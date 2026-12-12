@@ -3,6 +3,8 @@ package dev.kesherai.wearinstall;
 import android.app.Activity;
 import android.content.Context;
 import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.os.Build;
@@ -21,7 +23,9 @@ import com.google.android.gms.wearable.Wearable;
 
 import dev.kesherai.wearinstall.core.AdbClient;
 import dev.kesherai.wearinstall.core.InstallFlow;
+import dev.kesherai.wearinstall.core.AdbService;
 import dev.kesherai.wearinstall.core.LocalAddress;
+import dev.kesherai.wearinstall.core.NetworkHint;
 import dev.kesherai.wearinstall.core.Pairing;
 import dev.kesherai.wearinstall.core.Problem;
 import dev.kesherai.wearinstall.core.WearInstallException;
@@ -74,6 +78,8 @@ public class WearInstallPlugin extends Plugin {
     private final InstallFlow flow = new InstallFlow();
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private WearDiscovery discovery;
+    /** The last same-network check (refreshWifi): {vpn on, phone IPv4 on Wi-Fi, prefix length}. */
+    private volatile Object[] lastNetwork = {false, null, -1};
     private long watchVersion = -2; // -2 unknown, -1 not installed
     private Boolean watchAppFound;
     private boolean keepingScreenOn;
@@ -290,16 +296,21 @@ public class WearInstallPlugin extends Plugin {
 
     /** The typed "ip:port", or the one found on the network; null unless it is a local address. */
     private String[] address(String typed, boolean pairing) {
-        String[] p = typed == null || typed.trim().isEmpty() ? null : LocalAddress.split(typed);
-        if (p == null) {
-            synchronized (flow) {
-                String host = pairing ? flow.pairHost() : flow.connectHost();
-                int port = pairing ? flow.pairPort() : flow.connectPort();
-                if (host.isEmpty() || port <= 0) return null;
-                p = new String[] {host, String.valueOf(port)};
+        if (typed != null && !typed.trim().isEmpty()) {
+            // The manual fallback: the "ip:port" the user read off the watch.
+            AdbService s = AdbService.fromTyped(typed, pairing);
+            if (s != null) {
+                synchronized (flow) { flow.address(pairing, s.host, s.port); }
+                return new String[] {s.host, String.valueOf(s.port)};
             }
-        } else {
-            synchronized (flow) { flow.address(pairing, p[0], Integer.parseInt(p[1])); }
+            if (LocalAddress.split(typed) != null) return null; // an "ip:port", but not a local one
+        }
+        String[] p;
+        synchronized (flow) {
+            String host = pairing ? flow.pairHost() : flow.connectHost();
+            int port = pairing ? flow.pairPort() : flow.connectPort();
+            if (host.isEmpty() || port <= 0) return null;
+            p = new String[] {host, String.valueOf(port)};
         }
         return LocalAddress.isLocal(p[0]) ? p : null;
     }
@@ -322,15 +333,33 @@ public class WearInstallPlugin extends Plugin {
         synchronized (flow) { flow.watch(name); }
     }
 
+    /** Same-network check: on Wi-Fi? a VPN on? the phone's Wi-Fi IPv4 address and prefix, for the subnet hint. */
     private void refreshWifi() {
-        boolean wifi = false;
+        boolean wifi = false, vpn = false;
+        String ip = null;
+        int prefix = -1;
         ConnectivityManager cm = (ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
         if (cm != null) {
             for (Network n : cm.getAllNetworks()) {
                 NetworkCapabilities caps = cm.getNetworkCapabilities(n);
-                if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) wifi = true;
+                if (caps == null) continue;
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) vpn = true;
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                    wifi = true;
+                    LinkProperties lp = cm.getLinkProperties(n);
+                    if (lp != null && ip == null) {
+                        for (LinkAddress la : lp.getLinkAddresses()) {
+                            if (la.getAddress() instanceof java.net.Inet4Address) {
+                                ip = la.getAddress().getHostAddress();
+                                prefix = la.getPrefixLength();
+                                break;
+                            }
+                        }
+                    }
+                }
             }
         }
+        lastNetwork = new Object[] {vpn, ip, prefix};
         synchronized (flow) { flow.network(wifi); }
     }
 
@@ -376,6 +405,13 @@ public class WearInstallPlugin extends Plugin {
             o.put("watchName", flow.watchName());
             o.put("watchChecked", flow.watchChecked());
             o.put("phoneOnWifi", flow.phoneOnWifi());
+            String watchHost = !flow.connectHost().isEmpty() ? flow.connectHost() : flow.pairHost();
+            Object[] net = lastNetwork;
+            boolean vpn = (Boolean) net[0];
+            o.put("phoneVpn", vpn);
+            NetworkHint hint = NetworkHint.choose(flow.phoneOnWifi(), vpn, (String) net[1], (Integer) net[2], watchHost);
+            o.put("networkHint", hint.name());
+            o.put("networkHintText", new JSObject().put("he", hint.words(true)).put("en", hint.words(false)));
             o.put("paired", flow.paired());
             o.put("installed", flow.installed());
             o.put("pairAddress", flow.pairPort() > 0 ? flow.pairHost() + ":" + flow.pairPort() : "");

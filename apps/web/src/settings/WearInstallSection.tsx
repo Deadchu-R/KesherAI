@@ -134,6 +134,9 @@ export function WearInstallSection() {
           {s.phoneOnWifi ? L("הטלפון מחובר ל-Wi-Fi.", "This phone is on Wi-Fi.") : L("הטלפון לא מחובר ל-Wi-Fi.", "This phone is not on Wi-Fi.")}
         </p>
       )}
+      {(s.step === "NETWORK" || s.step === "WIRELESS") && s.networkHint && s.networkHint !== "OK" && s.networkHint !== "NO_WIFI" && s.networkHintText && (
+        <p className="wear-check" dir="auto">{L(s.networkHintText.he, s.networkHintText.en)}</p>
+      )}
       {s.step === "WIRELESS" && (
         <p className={`wear-check ${s.connectAddress ? "ok" : ""}`} dir="auto">
           {s.connectAddress ? L(`השעון נמצא ברשת: ${s.connectAddress}`, `Found the watch on the Wi-Fi: ${s.connectAddress}`) : L("מחפש את השעון ברשת… (אפשר להמשיך גם בלי)", "Looking for the watch on the Wi-Fi… (you can go on without it)")}
