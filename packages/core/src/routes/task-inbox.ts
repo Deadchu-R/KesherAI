@@ -366,6 +366,8 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
   app.post("/api/task-inbox/sensitivity/recheck", async (_req, reply) => inbox.recheckSensitivity().catch((e) => failed(reply, e)));
   app.put<{ Params: { id: string }; Body: { category?: unknown } }>("/api/task-inbox/tasks/:id/category", async (req, reply) => inbox.setCategory(req.params.id, String(req.body?.category ?? "")).catch((e) => failed(reply, e)));
   app.put<{ Params: { id: string }; Body: { on?: unknown } }>("/api/task-inbox/tasks/:id/only-this", async (req, reply) => inbox.setOnlyThis(req.params.id, req.body?.on === true).catch((e) => failed(reply, e)));
+  // "Send anyway" (12.12): the owner lets a task marked sensitive only by security words go to the relay.
+  app.put<{ Params: { id: string }; Body: { on?: unknown } }>("/api/task-inbox/tasks/:id/send-anyway", async (req, reply) => inbox.setSendAnyway(req.params.id, req.body?.on === true).catch((e) => failed(reply, e)));
   // Settings › Connections › Claude Code: check the install and the login again (Claude Code's own `auth status`).
   app.post("/api/task-inbox/claude/check", async (_req, reply) => (await inbox.claudeCheckNow()) ?? reply.code(404).send({ error: "Claude Code is not available here." }));
   app.post<{ Params: { id: string } }>("/api/task-inbox/tasks/:id/stop", async (req) => ({ stopped: await inbox.stop(req.params.id) }));

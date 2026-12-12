@@ -6,13 +6,13 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { FailureWatch, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
+import { FailureWatch, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, sensitivityHits, touchesSecurity, wordsOnlySensitivity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
 import { attentionNote, cleanBuiltNote, inAutonomousWindow, nextScheduleChange, normalizeSchedule, stuckMinutes, stuckNote, stuckOutcome, stuckStopActive, type StuckStopRecord, WINDOW_NOTE, validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
 import { replaceFile, uniqueTmp } from "./replace-file.js";
-import { applyStepRules, checkStepEdit, isEditedStep, stepCommandOf, stepRuleKey, changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
+import { applyStepRules, checkStepEdit, isEditedStep, stepCommandOf, stepRuleKey, changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff, scanPrompt } from "./inbox-policy.js";
 import { isPrivacySkip } from "./privacy-guard.js";
 import { buildChatCodeQueue, chatCodeEligible, chatCodeFiles, checkChatDiff, geminiChatRoom } from "./chat-code.js";
 import { buildChatCodeView, checkChatCodeFields, type ChatCodeCheck, type ChatCodeFields } from "./chat-code-view.js";
@@ -1099,7 +1099,7 @@ export class TaskInbox {
   private sensitivityOf(t: InboxTaskSpec): TaskSensitivity {
     const base = taskSensitivity(t);
     const text = [t.title, t.goal, t.readFirst, t.acceptance, t.outOfScope].filter(Boolean).join("\n");
-    if (!scanDiff(text.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length) return base;
+    if (!scanPrompt(text, this.d.me).length) return base;
     return { level: "sensitive", reasons: [...base.reasons.slice(0, 5), "private data"] };
   }
 
@@ -1112,7 +1112,7 @@ export class TaskInbox {
   private refreshSensitivity(t: InboxTaskView): boolean {
     const now = this.sensitivityOf(t);
     const was = t.sensitivity;
-    if (isTaskSensitivity(was) && was.level === now.level && was.reasons.join("|") === now.reasons.join("|")) return false;
+    if (isTaskSensitivity(was) && was.level === now.level && was.reasons.join("|") === now.reasons.join("|") && (was.mentions ?? []).join("|") === (now.mentions ?? []).join("|")) return false;
     t.sensitivity = now;
     return true;
   }
@@ -1224,14 +1224,16 @@ export class TaskInbox {
     const size = taskSize(t);
     const safe = safeForRelay(t);
     const sent = t.kind === "research" ? researchQuestion(t) : agentPrompt(t, t.branch);
-    const clean = !scanDiff(sent.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length;
+    const clean = !scanPrompt(sent, this.d.me).length;
     const relayOk = safe.ok && clean;
     // The intake mark (stored when the task was added, worked out again when its text changes) decides; no new text scan.
-    const sensitive = t.risk === "high" || /security|sensitive/.test(safe.why ?? "") || (isTaskSensitivity(t.sensitivity) ? t.sensitivity.level === "sensitive" : touchesSecurity(t));
+    const marked = t.risk === "high" || /security|sensitive/.test(safe.why ?? "") || (isTaskSensitivity(t.sensitivity) ? t.sensitivity.level === "sensitive" : touchesSecurity(t));
+    // The owner's "send anyway" (12.12) lifts a mark made of security words only; it still never goes to a service that trains.
+    const sensitive = marked && !(t.sendAnyway === true && safe.ok && isTaskSensitivity(t.sensitivity) && wordsOnlySensitivity(t.sensitivity));
     // Roee's rule (28.11): a task without security issues or private data may run on ANY provider, free ones that train
     // on data included. Only a sensitive, private or security-related task (or one the privacy scan flags) keeps the
     // restriction and never goes to a service that may train.
-    const trainOk = clean && !sensitive;
+    const trainOk = clean && !marked;
     // The count of quota moves restarts once the task has started somewhere after its last move.
     const started = t.startedAt !== undefined && t.startedAt >= (t.movedFrom?.at ?? 0);
     return { kind: t.kind ?? "code", size, risk: t.risk, status: t.status, executor: t.executor, runBy: t.runBy, relayOk, trainOk, sensitive, ...(t.onlyThis ? { onlyThis: true } : {}), moves: started ? 0 : t.moves ?? 0, ...(t.movedFrom ? { movedFrom: t.movedFrom } : {}) };
@@ -2941,7 +2943,7 @@ export class TaskInbox {
    */
   private async toGhostcli(t: InboxTaskView): Promise<boolean> {
     if (!this.gcTakesHeavy || taskSize(t) === "S" || !this.saved.relayHealth?.ok || this.ghostcliBlocked()) return false;
-    if (!safeForRelay(t).ok || scanDiff(agentPrompt(t, t.branch).split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length) return false;
+    if (!safeForRelay(t).ok || scanPrompt(agentPrompt(t, t.branch), this.d.me).length) return false;
     t.runBy = "ghostcli";
     if (t.model && !this.offersModel("ghostcli", t.model)) delete t.model;
     t.branch = branchFor(t, "ghostcli");
@@ -3090,7 +3092,7 @@ export class TaskInbox {
    */
   private ghostcliResearchOk(t: Pick<InboxTaskSpec, "title" | "goal" | "acceptance" | "outOfScope" | "risk" | "allowedPaths" | "readFirst">): boolean {
     if (this.ghostcliBlocked() || !this.d.research?.viaModel) return false;
-    return safeForRelay(t).ok && !scanDiff(researchQuestion(t).split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length;
+    return safeForRelay(t).ok && !scanPrompt(researchQuestion(t), this.d.me).length;
   }
 
   /**
@@ -3104,7 +3106,7 @@ export class TaskInbox {
    */
   private async runGhostcliResearch(t: InboxTaskView, c: NonNullable<TaskInboxDeps["coder"]>): Promise<void> {
     const via = this.d.research!.viaModel!;
-    const ok = safeForRelay(t).ok && !scanDiff(researchQuestion(t).split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length;
+    const ok = safeForRelay(t).ok && !scanPrompt(researchQuestion(t), this.d.me).length;
     const order = ok ? await this.ghostcliOrder(c, t.model) : [];
     if (!order.length) {
       Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: ok ? "GhostCLI has no model to offer now (check its key in Settings > Connections)." : `Not sent to GhostCLI: the task's text looks sensitive${relayRuleMark(t, researchQuestion(t), this.d.me)}.` });
@@ -3175,7 +3177,7 @@ export class TaskInbox {
     const icon = gh ? "👻" : gem ? "✧" : "◈";
     const cooldowns = (): Record<string, number> => (gh ? this.ghostcliCooldowns() : gem ? this.geminiCodeCooldowns() : this.opencodeCooldowns());
     const prompt = agentPrompt(t, t.branch);
-    const clean = scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
+    const clean = scanPrompt(prompt, this.d.me).length === 0;
     // Services that may train on prompts get a task only when the setting allows it, the task is low-risk and not about
     // security (safeForTrainingProvider), and the privacy scan finds nothing in the prompt.
     // Gemini code: the same rule with its own setting, and M tasks too (never L).
@@ -3864,7 +3866,7 @@ export class TaskInbox {
     this.d.notify("✳ Claude Code התחיל משימה", t.title, { path: `#/task-inbox/${t.id}`, phone: true, category: "bigTasks" });
     await this.installDeps(wt.path);
     const prompt = agentPrompt(t, wt.branch);
-    const canTrain = this.s.opencode?.freeTrainingOk !== false && safeForTrainingProvider({ ...t, size: taskSize(t) }).ok && scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
+    const canTrain = this.s.opencode?.freeTrainingOk !== false && safeForTrainingProvider({ ...t, size: taskSize(t) }).ok && scanPrompt(prompt, this.d.me).length === 0;
     let send: ((text: string) => Promise<void>) | undefined;
     const { guard, end } = this.startGuard(t, wt.path, {
       stop: (r) => {
@@ -4480,7 +4482,7 @@ export class TaskInbox {
     // The run guard (agent-watch.ts): stall, repeat, request budget and safety ceiling stop the run by cancelling the
     // turn; a rescue hint is sent as the next prompt (an ACP turn cannot take a message while it runs).
     const prompt0 = agentPrompt(t, t.branch);
-    const trainOk = this.s.opencode?.freeTrainingOk !== false && safeForTrainingProvider({ ...t, size: taskSize(t) }).ok && scanDiff(prompt0.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
+    const trainOk = this.s.opencode?.freeTrainingOk !== false && safeForTrainingProvider({ ...t, size: taskSize(t) }).ok && scanPrompt(prompt0, this.d.me).length === 0;
     const guardStop = new AbortController();
     const { guard, end: endGuard } = this.startGuard(t, worktree, {
       stop: (r) => {
@@ -4721,6 +4723,24 @@ export class TaskInbox {
     else delete t.onlyThis;
     await this.save();
     if (!on) await this.quotaFailover().catch(() => undefined);
+    return t;
+  }
+
+  /**
+   * The owner's "send anyway" on or off (12.12): a task marked sensitive only by security words may go to the relay.
+   * Refused when the mark has anything else (high risk, a security path, private data); the prompt scan still runs.
+   *
+   * @param id - The task.
+   * @param on - On or off.
+   */
+  async setSendAnyway(id: string, on: boolean): Promise<InboxTaskView> {
+    await this.load();
+    const t = this.find(id);
+    this.refreshSensitivity(t);
+    if (on && !(t.sensitivity && wordsOnlySensitivity(t.sensitivity))) throw new Error("Send anyway is only for a task marked sensitive by security words alone.");
+    if (on) t.sendAnyway = true;
+    else delete t.sendAnyway;
+    await this.save();
     return t;
   }
 
@@ -6751,9 +6771,14 @@ export function relayRuleMark(t: Parameters<typeof safeForRelay>[0], prompt: str
   if (!safe.ok) {
     const why = safe.why ?? "";
     const id = /high-risk/.test(why) ? "high-risk" : /no path limit/.test(why) ? "no-path-limit" : /sensitive or unlimited/.test(why) ? "sensitive-path" : /marked sensitive|security topic/.test(why) ? "security-words" : "relay";
-    return ` [rule: relay:${id}]`;
+    if (id !== "security-words") return ` [rule: relay:${id}]`;
+    // Which words, on which lines, and the owner's way out when only words made the mark (12.12).
+    const where = [...new Set(sensitivityHits(t).filter((h) => !h.instruction).map((h) => `${h.word} (${h.field} line ${h.line})`))].slice(0, 4).join(", ");
+    const mark = isTaskSensitivity(t.sensitivity) ? t.sensitivity : taskSensitivity(t);
+    const anyway = wordsOnlySensitivity(mark) ? "; the owner can choose Send anyway" : "";
+    return ` [rule: relay:security-words${where ? `: ${where}` : ""}${anyway}]`;
   }
-  const hit = scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), me)[0];
+  const hit = scanPrompt(prompt, me)[0];
   return hit ? ` [rule: scan:${hit.kind.replace(/[^\w .:/-]/g, "").slice(0, 40)}]` : "";
 }
 

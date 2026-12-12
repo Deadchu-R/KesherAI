@@ -1,7 +1,7 @@
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import ignore from "ignore";
 import type { AcpPermission } from "./acp.js";
-import { STEP_RULE_KEY_MAX, type StepRule } from "@kesher/shared";
+import { STEP_RULE_KEY_MAX, findLeaks, type LeakKind, type StepRule } from "@kesher/shared";
 import { isLocalSite } from "./control-policy.js";
 import { publicSite } from "./site-icon.js";
 
@@ -405,6 +405,27 @@ export function scanDiff(diff: string, me: { username?: string; home?: string } 
     if (home && low.replace(/\\/g, "/").includes(home)) hit("personal path");
     // The user name itself only as part of a path (a bare word can be anyone's name, and his name may be in git).
     if (me.username && me.username.length >= 2 && new RegExp(`[\\\\/]${me.username.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([\\\\/]|$)`, "i").test(add)) hit("user name");
+  }
+  return out;
+}
+
+/** The leak guard's kinds that also count in a prompt, with the scan's names (emails and paths are {@link scanDiff}'s). */
+const PROMPT_LEAKS: Partial<Record<LeakKind, string>> = { "private-key": "private key", key: "random-looking key", password: "secret setting value", card: "card number" };
+
+/**
+ * The privacy scan of a text that would be sent to a relay or a service that may train (12.12): {@link scanDiff}'s
+ * rules (keys by prefix, emails, personal paths) plus the leak guard's real-data finds: long random-looking keys (by
+ * entropy), values of secret-named settings and `.env` lines, and card numbers (Luhn). A security word alone ("never
+ * log tokens") is not private data and is never found here.
+ *
+ * @param text - The prompt.
+ * @param me - This computer's user name and home folder.
+ */
+export function scanPrompt(text: string, me: { username?: string; home?: string } = {}): ScanFinding[] {
+  const out = scanDiff(text.split("\n").map((l) => `+${l}`).join("\n"), me);
+  for (const h of findLeaks(text, me)) {
+    const kind = PROMPT_LEAKS[h.kind];
+    if (kind && !out.some((f) => f.kind === kind)) out.push({ file: "", kind });
   }
   return out;
 }

@@ -37,6 +37,7 @@ import { mergeById } from "../stable-rows";
 import { RunWidget, useTaskRuns } from "./RunsPage";
 import { FailureChip, SIDE_TEXT, WhyTasksFail } from "../FailureViews";
 import type { RunView } from "@kesher/shared";
+import { wordsOnlySensitivity } from "@kesher/shared";
 import { statusPillHref } from "../task-status-link";
 import { clipboardWrite } from "../clipboard";
 import { RefreshNow } from "../RefreshNow";
@@ -763,11 +764,19 @@ export const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAss
   // Antigravity and the local model have a line: "Add to queue" (the tap is the user's own start for the task).
   const queueable = (t.runBy === "antigravity" || t.runBy === "local") && ["waiting", "failed", "partial", "deferred-quota"].includes(t.status);
   const copy = () => void clipboardWrite(forClaude(t)).then(() => toast(L("הועתק", "Copied")), () => toast(forClaude(t)));
+  // "Send anyway" (12.12): only when security words alone made the task sensitive (no private data, no risky path).
+  const canSendAnyway = !t.sendAnyway && !!t.sensitivity && wordsOnlySensitivity(t.sensitivity);
+  const sendAnyway = () =>
+    void api(`/api/task-inbox/tasks/${encodeURIComponent(t.id)}/send-anyway`, { method: "PUT", body: { on: true } }).then(
+      () => (toast(L("נשלח בכל זאת: המשימה יכולה לעבור לממסר", "Send anyway: the task may go to the relay")), onAssigned?.()),
+      (e: Error) => toast(e.message),
+    );
   return (
     <div className={`tinbox-row stripe-start tone-${statusTone(t.status)}`}>
       <span className="tinbox-id small muted" dir="ltr">{t.id}</span>
       <div className="tinbox-title">
         <RankBadge t={t} /><button type="button" className="link" onClick={open} dir="auto">{t.label?.name || t.title}</button> <CategoryChip t={t} onDone={onAssigned} /> <SensitivityChip t={t} />
+        {canSendAnyway && <button type="button" className="link small" onClick={sendAnyway} title={t.sensitivity?.reasons.join(", ")}>{L("שלח בכל זאת", "Send anyway")}</button>}
         {t.label?.name && <div className="small muted alab-sub" dir="auto">{t.title}</div>}
         {orderLine(t.order, getLocale() === "he") && <div className="small muted tinbox-order" dir="auto">{orderLine(t.order, getLocale() === "he")}</div>}
         {t.label?.note && <div className="small alab-note" dir="auto">📝 {t.label.note}</div>}

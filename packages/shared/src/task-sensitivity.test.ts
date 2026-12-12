@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { byCategoryOrder, filterBySensitivity, isTaskSensitivity, sensitivityCounts, sensitivityReasonText, taskSensitivity, touchesSecurity } from "./index.js";
+import { byCategoryOrder, filterBySensitivity, isTaskSensitivity, safeForRelay, sensitivityCounts, sensitivityHits, sensitivityReasonText, taskSensitivity, touchesSecurity, wordsOnlySensitivity } from "./index.js";
 
 test("taskSensitivity: clean text is clean, with no reasons", () => {
   assert.deepEqual(taskSensitivity({ title: "Add a clear button", goal: "Add a Clear all button to the list.", allowedPaths: ["apps/web/src/**"] }), { level: "clean", reasons: [] });
@@ -86,4 +86,26 @@ test("taskSensitivity: real security subjects stay sensitive, English and Hebrew
     { title: "Login screen", goal: "x" },
   ];
   for (const t of sensitive) assert.equal(taskSensitivity(t).level, "sensitive", JSON.stringify(t));
+});
+
+test("taskSensitivity: words inside a 'do not' instruction are only noted, the same word elsewhere counts (12.12)", () => {
+  const r02 = taskSensitivity({ title: "GhostCLI sign-in state", goal: "Show the tokens used per run. Never log tokens; do not print the access token or store passwords in the log." });
+  assert.deepEqual(r02, { level: "clean", reasons: [], mentions: ["access token", "passwords"] });
+  assert.deepEqual(taskSensitivity({ title: "x", goal: "אל תרשום סיסמה בלוג." }).level, "clean");
+  // A real subject next to an instruction still counts.
+  assert.equal(taskSensitivity({ title: "x", goal: "Store the refresh token in the keychain, never log it." }).level, "sensitive");
+  assert.equal(taskSensitivity({ title: "x", goal: "Fix the login, no matter what." }).level, "sensitive");
+  assert.equal(taskSensitivity({ title: "x", goal: "Do not break the login screen." }).level, "sensitive");
+  const hits = sensitivityHits({ title: "Rotate the API key", goal: "a\nnever print the password" });
+  assert.deepEqual(hits.map((h) => [h.word, h.field, h.line, h.instruction]), [["api key", "title", 1, false], ["password", "goal", 2, true]]);
+});
+
+test("send anyway: only a words-only mark may be waved through, never private data or a risky path", () => {
+  const base = { risk: "low", allowedPaths: ["docs/**"], title: "Rotate the access token", goal: "x" };
+  assert.equal(wordsOnlySensitivity(taskSensitivity(base)), true);
+  assert.equal(safeForRelay(base).ok, false);
+  assert.equal(safeForRelay({ ...base, sendAnyway: true }).ok, true);
+  assert.equal(wordsOnlySensitivity({ level: "sensitive", reasons: ["word: token", "private data"] }), false);
+  assert.equal(safeForRelay({ ...base, sendAnyway: true, sensitivity: { level: "sensitive", reasons: ["word: token", "private data"] } }).ok, false);
+  assert.equal(safeForRelay({ ...base, sendAnyway: true, allowedPaths: ["packages/core/src/auth/**"] }).ok, false);
 });

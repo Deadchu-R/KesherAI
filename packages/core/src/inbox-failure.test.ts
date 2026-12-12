@@ -46,6 +46,29 @@ test("the privacy rule is named, the matched text is not", () => {
   assert.equal(relayRuleMark({ risk: "high", allowedPaths: ["docs/**"] }, ""), " [rule: relay:high-risk]");
 });
 
+// The r-20261212-02 kind of spec (12.12): generic security words in "do not" instructions, no private data.
+const R02 = {
+  risk: "low",
+  allowedPaths: ["packages/core/src/ghostcli*.ts"],
+  title: "GhostCLI: show the sign-in state and the tokens used per run",
+  goal: "Show whether GhostCLI is signed in and how many tokens each run used.\nNever log tokens. Do not print the access token or store passwords in the run log.",
+};
+
+test("privacy scan: generic security words in instructions do not block (r-20261212-02)", () => {
+  assert.equal(relayRuleMark(R02, `${R02.title}\n${R02.goal}`), "");
+});
+
+test("privacy scan: a real-looking key is still blocked, and a word block names its words and lines", () => {
+  const key = `ghp_${"aZ3kQ9mX7pL2wR8tY4vB6nC1dF5gH0jKsE2u"}`;
+  assert.match(relayRuleMark(R02, `${R02.goal}\nuse ${key}`), /^ \[rule: scan:/);
+  // Real data the old prefix scan missed: .env contents and a card number.
+  assert.equal(relayRuleMark(R02, `${R02.goal}\nDB_PASSWORD=hunter2hunter`), " [rule: scan:secret setting value]");
+  assert.equal(relayRuleMark(R02, `${R02.goal}\ncard 4111 1111 1111 1111 exp 12/29`), " [rule: scan:card number]");
+  const words = relayRuleMark({ ...R02, goal: "Rotate the access token.\nNever log tokens." }, "x");
+  assert.equal(words, " [rule: relay:security-words: access token (goal line 1); the owner can choose Send anyway]");
+  assert.ok(!words.includes("tokens (goal line 2)"));
+});
+
 test("a user's stop is never retried; the run row carries side and code", () => {
   assert.equal(retryable("Stopped by you."), false);
   const t = task("r", { note: "Stopped at the 45-minute safety limit.", startedAt: 0, endedAt: 60_000, status: "partial" });

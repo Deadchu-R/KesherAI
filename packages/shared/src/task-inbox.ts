@@ -358,7 +358,7 @@ export const relayProviderOf = (id: string): RelayProvider | undefined => RELAY_
  * @param t - The task (with its stored `sensitivity` when it has one).
  * @returns `ok`, or `why` (English) it stays with the other models.
  */
-export function safeForRelay(t: SensitivityInput & { sensitivity?: unknown }): { ok: boolean; why?: string } {
+export function safeForRelay(t: SensitivityInput & { sensitivity?: unknown; sendAnyway?: boolean }): { ok: boolean; why?: string } {
   if (t.risk === "high") return { ok: false, why: "high-risk tasks stay off the relay" };
   const paths = t.allowedPaths ?? [];
   if (!paths.length) return { ok: false, why: "the task has no path limit" };
@@ -366,7 +366,8 @@ export function safeForRelay(t: SensitivityInput & { sensitivity?: unknown }): {
   // `!== undefined`: an empty path ("") is found too, and it is falsy.
   if (bad !== undefined) return { ok: false, why: `its paths touch a sensitive or unlimited area (${bad || "an empty path"})` };
   const mark = storedSensitivity(t);
-  if (mark.level === "sensitive") return { ok: false, why: `it is marked sensitive (${mark.reasons.join(", ").slice(0, 120)})` };
+  // The owner's "send anyway" waves through a mark made of security words only (never private data or a risky path).
+  if (mark.level === "sensitive" && !(t.sendAnyway === true && wordsOnlySensitivity(mark))) return { ok: false, why: `it is marked sensitive (${mark.reasons.join(", ").slice(0, 120)})` };
   return { ok: true };
 }
 
@@ -392,6 +393,60 @@ export interface TaskSensitivity {
   level: "sensitive" | "clean";
   /** Why it is sensitive (English, short: `high-risk`, `path: <glob>`, `word: <matched word>`, `private data`); empty when clean. */
   reasons: string[];
+  /**
+   * Security words seen only inside a "do not" instruction (`never log tokens`, `do not print the password`): they do not
+   * make the task sensitive, only noted (12.12). Absent when there are none.
+   */
+  mentions?: string[];
+}
+
+/** One security word found in a task's text, and where ({@link sensitivityHits}). */
+export interface SensitivityHit {
+  /** The matched word, lower case. */
+  word: string;
+  /** The field it is in (`title`, `goal`, `readFirst`, `acceptance`, `outOfScope`). */
+  field: string;
+  /** Its line in that field (1-based). */
+  line: number;
+  /** True when it sits inside a "do not" instruction (`never log tokens`): noted, but it does not count. */
+  instruction: boolean;
+}
+
+/**
+ * A "do not" clause: a prohibition word up to the end of its clause. It only counts as an instruction when the clause
+ * also has a handling verb (log, print, store, send...), so "no matter what" or "without the sandbox" are not one.
+ */
+const PROHIBITION = /(?:\b(?:never|do not|don't|dont|does not|doesn't|must not|mustn't|should not|shouldn't|avoid|without|no)\b|(?<![א-ת])(?:אל|לא|אסור|בלי|לעולם)(?![א-ת]))[^.,;:!?()\n]*/gi;
+const HANDLING_VERB = /\b(?:log(?:s|ged|ging)?|print(?:s|ed|ing)?|stor(?:e|es|ed|ing)|sav(?:e|es|ed|ing)|commit(?:s|ted|ting)?|send(?:s|ing)?|sent|shar(?:e|es|ed|ing)|includ(?:e|es|ed|ing)|writ(?:e|es|ing|ten)|wrote|expos(?:e|es|ed|ing)|leak(?:s|ed|ing)?|hard-?cod(?:e|es|ed|ing)|past(?:e|es|ed|ing)|typ(?:e|es|ed|ing)|echo(?:es|ed|ing)?|record(?:s|ed|ing)?|keep(?:s|ing)?|kept|put|show(?:s|n|ed|ing)?|display(?:s|ed|ing)?|upload(?:s|ed|ing)?|push(?:es|ed|ing)?|output(?:s|ted|ting)?|dump(?:s|ed|ing)?)\b|רשו?ם|תעד|שמור|שלוח|שלח|הדפיס|תדפיס|הציג|תציג|כתוב|חשוף|הדביק|דחוף|רישום|תיעוד|לוג/i;
+
+/** The spans of a text that are "do not" instructions (start, end exclusive). */
+function instructionSpans(text: string): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  for (const m of text.matchAll(PROHIBITION)) if (HANDLING_VERB.test(m[0])) out.push([m.index, m.index + m[0].length]);
+  return out;
+}
+
+/**
+ * Every security word in a task's text, with its field, line and whether it sits inside a "do not" instruction, so a
+ * block can show what triggered it (12.12: a spec that said "never log tokens" was kept off the relay).
+ *
+ * @param t - The task (kind and text fields).
+ */
+export function sensitivityHits(t: SensitivityInput): SensitivityHit[] {
+  const scans = t.kind === "design" ? [SECURITY_WORDS] : [SECURITY_WORDS, SECURITY_CONTEXT_WORDS];
+  const hits: SensitivityHit[] = [];
+  for (const field of ["title", "goal", "readFirst", "acceptance", "outOfScope"] as const) {
+    const text = t[field];
+    if (!text) continue;
+    const spans = instructionSpans(text);
+    for (const re of scans) {
+      for (const m of text.matchAll(new RegExp(re.source, "gi"))) {
+        const at = m.index;
+        hits.push({ word: m[0].trim().toLowerCase(), field, line: text.slice(0, at).split("\n").length, instruction: spans.some(([s, e]) => at >= s && at < e) });
+      }
+    }
+  }
+  return hits;
 }
 
 /** The most reasons a stored sensitivity keeps (the chip's tooltip and the chat list stay short). */
@@ -415,12 +470,22 @@ export function taskSensitivity(t: SensitivityInput): TaskSensitivity {
   const reasons: string[] = [];
   if (t.risk === "high") reasons.push("high-risk");
   for (const g of t.allowedPaths ?? []) if (SECURITY_PATH.test(g) || /^\.github(\/|$)|(^|\/)\.env/.test(g)) reasons.push(`path: ${g}`);
-  const text = [t.title, t.goal, t.readFirst, t.acceptance, t.outOfScope].filter(Boolean).join("\n");
-  const words = new Set<string>();
-  const scans = t.kind === "design" ? [SECURITY_WORDS] : [SECURITY_WORDS, SECURITY_CONTEXT_WORDS];
-  for (const re of scans) for (const m of text.matchAll(new RegExp(re.source, "gi"))) words.add(m[0].trim().toLowerCase());
+  // A word inside a "do not" instruction ("never log tokens") is only noted (12.12); the same word elsewhere counts.
+  const hits = sensitivityHits(t);
+  const words = new Set(hits.filter((h) => !h.instruction).map((h) => h.word));
+  const mentions = [...new Set(hits.filter((h) => h.instruction && !words.has(h.word)).map((h) => h.word))].slice(0, MAX_SENSITIVITY_REASONS);
   for (const w of words) reasons.push(`word: ${w}`);
-  return { level: reasons.length ? "sensitive" : "clean", reasons: reasons.slice(0, MAX_SENSITIVITY_REASONS) };
+  return { level: reasons.length ? "sensitive" : "clean", reasons: reasons.slice(0, MAX_SENSITIVITY_REASONS), ...(mentions.length ? { mentions } : {}) };
+}
+
+/**
+ * Whether a sensitive mark comes from security words only (no high risk, security path or private data): the only
+ * kind the owner may wave through with "send anyway" ({@link InboxTaskSpec.sendAnyway}).
+ *
+ * @param s - The task's sensitivity.
+ */
+export function wordsOnlySensitivity(s: TaskSensitivity): boolean {
+  return s.level === "sensitive" && s.reasons.length > 0 && s.reasons.every((r) => r.startsWith("word: "));
 }
 
 /**
@@ -430,7 +495,7 @@ export function taskSensitivity(t: SensitivityInput): TaskSensitivity {
  */
 export function isTaskSensitivity(v: unknown): v is TaskSensitivity {
   const s = v as Partial<TaskSensitivity> | null;
-  return !!s && typeof s === "object" && (s.level === "sensitive" || s.level === "clean") && Array.isArray(s.reasons) && s.reasons.every((r) => typeof r === "string");
+  return !!s && typeof s === "object" && (s.level === "sensitive" || s.level === "clean") && Array.isArray(s.reasons) && s.reasons.every((r) => typeof r === "string") && (s.mentions === undefined || (Array.isArray(s.mentions) && s.mentions.every((r) => typeof r === "string")));
 }
 
 /** The free service a model id belongs to, when it is one of the free tier's models. */
@@ -636,6 +701,11 @@ export interface InboxTaskSpec {
    * with quota when its own has none.
    */
   onlyThis?: boolean;
+  /**
+   * The owner's "send anyway" (12.12): the task was marked sensitive only by security words (no high risk, no security
+   * path, no private data), and the owner let it go to any executor. The privacy scan of the prompt still runs.
+   */
+  sendAnyway?: boolean;
   /** `priority: high|low` (absent = normal): weighs the task's place in the dispatcher's order (dispatch-order.ts). */
   priority?: InboxPriority;
   /** Roee's category (task-category.ts): the dispatcher orders by it first. Absent: guessed from the words and saved on load. */
