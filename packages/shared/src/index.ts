@@ -125,6 +125,8 @@ export * from "./task-chat-starters.js";
 export * from "./agent-overlay.js";
 export * from "./sentence-stream.js";
 export * from "./task-handoff.js";
+export * from "./structured-handoff.js";
+export * from "./markdown-memory.js";
 export * from "./autonomy.js";
 export * from "./step-tiers.js";
 export * from "./control-edit.js";
