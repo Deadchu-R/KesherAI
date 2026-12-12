@@ -443,6 +443,43 @@ test("refresh is single-flight: five calls with an expiring token make one refre
   }
 });
 
+test("two KesherAI processes on one sign-in file: the second takes the rotated token from disk instead of spending the old one", async () => {
+  const f = await fake({ expiresIn: 30 });
+  const dir = await mkdtemp(join(tmpdir(), "kesher-oauth-"));
+  useSecretBox(fileSecretBox(join(dir, "key")));
+  const a = new McpManager(join(dir, "mcp.json"), join(dir, "mcp-auth.json"));
+  let b: McpManager | undefined;
+  try {
+    await a.load();
+    await a.upsert({ id: "hub", name: "Hub", transport: "http", url: `${f.base}/mcp`, enabled: false });
+    const s = await a.startSignIn("hub");
+    await approve(s.url);
+    await s.done;
+    // The second process reads the file now: it holds refresh-secret-1 in memory.
+    b = new McpManager(join(dir, "mcp.json"), join(dir, "mcp-auth.json"));
+    await b.load();
+    await a.connect("hub");
+    await a.call("hub", "kesher_tasks", {});
+    assert.equal(f.refreshes.length >= 2, true, "the first process rotated the refresh token");
+    await b.connect("hub");
+    assert.equal(mcpResultText(await b.call("hub", "kesher_tasks", {})).text, "ran kesher_tasks");
+    // No refresh was sent with a spent token, and both processes are still signed in.
+    // Each refresh used the newest refresh token of its moment (a spent one would be refused, and the sign-in lost).
+    const used = f.tokenForms.filter((x) => x.get("grant_type") === "refresh_token").map((x) => x.get("refresh_token"));
+    assert.deepEqual(used, f.refreshes.slice(0, used.length));
+    assert.equal(b.list().find((x) => x.id === "hub")?.signedIn, true);
+    assert.equal(mcpResultText(await a.call("hub", "kesher_tasks", {})).text, "ran kesher_tasks");
+    assert.equal(a.list().find((x) => x.id === "hub")?.signedIn, true);
+    const file = await readFile(join(dir, "mcp-auth.json"), "utf8");
+    for (const secret of [f.access, ...f.refreshes]) assert.ok(!file.includes(secret), "the file stays sealed");
+  } finally {
+    useSecretBox(undefined);
+    a.close();
+    b?.close();
+    f.close();
+  }
+});
+
 test("a chat tool call that needs a sign-in waits for it and runs again by itself; stopping the chat ends the wait", async () => {
   const f = await fake({ adminScope: "admin" });
   const dir = await mkdtemp(join(tmpdir(), "kesher-oauth-"));

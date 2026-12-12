@@ -204,11 +204,14 @@ export class HttpTransport implements Transport {
   private next = 1;
   private session?: string;
 
-  /** An online server; `token` gives the saved sign-in, `refresh` renews it once. */
+  /**
+   * An online server; `token` gives the saved sign-in, `refresh` renews it once (given the token the 401 came with,
+   * so a token someone else already renewed is not refreshed again).
+   */
   constructor(
     private readonly cfg: McpServerConfig,
     private readonly token: () => Promise<string | undefined>,
-    private readonly refresh: () => Promise<boolean>,
+    private readonly refresh: (stale?: string) => Promise<boolean>,
   ) {}
 
   private async post(body: Json, signal?: AbortSignal, retried = false): Promise<Response> {
@@ -227,7 +230,7 @@ export class HttpTransport implements Transport {
       signal: signal ?? AbortSignal.timeout(body.method === "tools/call" ? 300_000 : 60_000),
     });
     if (res.status === 401) {
-      if (!retried && tok && (await this.refresh())) return this.post(body, signal, true);
+      if (!retried && tok && (await this.refresh(tok))) return this.post(body, signal, true);
       const c = parseChallenge(res.headers.get("www-authenticate"));
       throw new McpNeedsSignIn(c.resourceMetadata, c.scope);
     }

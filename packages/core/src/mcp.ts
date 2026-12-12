@@ -7,6 +7,7 @@ import { childEnv } from "./child-env.js";
 import { HttpTransport, McpNeedsSignIn, PROTOCOL, presetHelp, StdioTransport, type Json, type Transport } from "./mcp-transports.js";
 import { authorizeUrl, discoverAuth, exchangeCode, mergeScopes, metadataDocumentClient, pickAuthMethod, pkcePair, refreshTokens, registerClient, revokeSignIn, startLoopback, TokenError, type AuthChallenge, type ClientAuthMethod, type OAuthClient } from "./mcp-oauth.js";
 import { sealText, unsealText } from "./config.js";
+import { atomicWriter, diskIsNewer, TokenRefreshGate } from "./mcp-token-store.js";
 import { remoteBridge } from "./mcp-import.js";
 import { checkPin, cleanSchema, makePin, stripInvisible, type McpPin } from "./mcp-pin.js";
 
@@ -256,8 +257,10 @@ export class McpManager {
   private signInWaiters = new Map<string, Set<(v: boolean) => void>>();
   /** Sign-ins waiting for the browser, by server: closes that one's listener. */
   private signingIn = new Map<string, () => void>();
-  /** Refreshes in flight, by server (two at once would spend a rotated refresh token twice). */
-  private refreshing = new Map<string, Promise<boolean>>();
+  /** Refreshes in flight, by server (two at once would spend a rotated refresh token twice; mcp-token-store.ts). */
+  private readonly refreshGate = new TokenRefreshGate();
+  /** Writes the sign-in file one save at a time, each renamed over the old (a half-written file loses a rotated token). */
+  private authWriter?: (text: string) => Promise<void>;
   private loaded?: Promise<void>;
   /** The last tool list of each packaged server, so it can sleep until its first call ({@link isLazy}). */
   private toolCache: Record<string, CachedTools> = {};
@@ -447,8 +450,8 @@ export class McpManager {
   }
 
   private async saveAuth() {
-    await mkdir(dirname(this.authFile), { recursive: true });
-    await writeFile(this.authFile, writeAuthStore({ signIns: this.auth, clientSecrets: this.clientSecrets, clients: this.clients }), { mode: 0o600 });
+    this.authWriter ??= atomicWriter(this.authFile);
+    await this.authWriter(writeAuthStore({ signIns: this.auth, clientSecrets: this.clientSecrets, clients: this.clients }));
   }
 
   /** @returns The servers, with secrets hidden. */
@@ -609,7 +612,7 @@ export class McpManager {
           ? new StdioTransport(spawnCfg, (why) => {
               if (this.live.get(id)?.t === t) this.setStatus(id, { state: "error", error: why, tools: [] });
             }, baseEnv)
-          : new HttpTransport(cfg, async () => (await this.tokenFor(id)) ?? (cfg.headers?.Authorization || cfg.headers?.authorization ? undefined : this.presetToken(cfg)), () => this.refreshToken(id));
+          : new HttpTransport(cfg, async () => (await this.tokenFor(id)) ?? (cfg.headers?.Authorization || cfg.headers?.authorization ? undefined : this.presetToken(cfg)), (stale) => this.refreshToken(id, stale));
       this.setStatus(id, { state: "connecting", tools: [] }, t);
       try {
         const hello = (await t.request("initialize", { protocolVersion: PROTOCOL, capabilities: { roots: { listChanged: false }, extensions: { "io.modelcontextprotocol/ui": { mimeTypes: [MCP_APP_MIME] } } }, clientInfo: CLIENT })) as { serverInfo?: { name?: string; version?: string } };
@@ -793,18 +796,26 @@ export class McpManager {
     return this.auth[id]?.accessToken;
   }
 
-  /** Renews a server's access token (one at a time per server); false when it could not. */
-  private refreshToken(id: string): Promise<boolean> {
-    const running = this.refreshing.get(id);
-    if (running) return running;
-    const p = this.doRefresh(id).finally(() => this.refreshing.delete(id));
-    this.refreshing.set(id, p);
-    return p;
+  /**
+   * Renews a server's access token: one refresh per server at a time, shared by everyone asking (rotation is never
+   * spent twice); false when it could not.
+   *
+   * @param stale - The access token a 401 came with: when it was already replaced, nothing is refreshed.
+   */
+  private refreshToken(id: string, stale?: string): Promise<boolean> {
+    return this.refreshGate.refresh(id, { current: () => this.auth[id]?.accessToken, ...(stale !== undefined ? { stale } : {}), renew: () => this.doRefresh(id) });
   }
 
   private async doRefresh(id: string): Promise<boolean> {
-    const a = this.auth[id];
+    let a = this.auth[id];
     if (!a?.refreshToken) return false;
+    // Another KesherAI process may have refreshed and saved a rotated token: take it instead of spending the old one.
+    const disk = readAuthStore(await readFile(this.authFile, "utf8").catch(() => "")).signIns[id];
+    if (disk && diskIsNewer(a, disk)) {
+      this.auth[id] = a = disk;
+      if (!disk.expiresAt || disk.expiresAt > Date.now() + 60_000) return true;
+    }
+    if (!a.refreshToken) return false;
     try {
       const t = await refreshTokens(a.tokenEndpoint, { clientId: a.clientId, ...(a.clientSecret ? { clientSecret: a.clientSecret } : {}), ...(a.authMethod ? { authMethod: a.authMethod } : {}) }, a.refreshToken, a.resource);
       const { expiresAt: _old, ...rest } = a;
