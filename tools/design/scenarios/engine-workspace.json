@@ -684,8 +684,8 @@
    ]
   },
   {
-   "id": "WorkspaceMaterials",
-   "title": "סביבת עבודה: חומרים ואנימציה (קריאה בלבד) וגרפים — שבע לשוניות שנגללות בטלפון, בשלט ובלי שהמנוע פתוח",
+       "id": "WorkspaceMaterials",
+       "title": "סביבת עבודה: חומרים ואנימציה (קריאה בלבד) — שבע לשוניות שנגללות בטלפון, בשלט ובלי שהמנוע פתוח",
    "route": "#/games",
    "viewports": [
     "desktop",
@@ -735,12 +735,38 @@
      "click": ".ws-tabs button:has-text(\"חומרים\")"
     },
     {
-     "wait": ".games-cp-files li"
-    }
-   ]
-  },
-  {
-   "id": "WorkspaceChatCard",
+           "wait": ".games-cp-files li"
+          }
+         ]
+        },
+        {
+         "id": "WorkspaceGraphs",
+         "title": "סביבת עבודה: גרפים — קישור לעורך הצמתים (Unity/Unreal) או הסבר ל-Godot, גם כשהמנוע סגור ובשלט",
+         "route": "#/games",
+         "viewports": [
+          "desktop",
+          "phone"
+         ],
+         "steps": [
+          {
+           "wait": ".games-card"
+          },
+          {
+           "click": ".games-card >> nth=1 >> button:has-text(\"סביבת עבודה\")"
+          },
+          {
+           "wait": ".ws"
+          },
+          {
+           "click": ".ws-tabs button:has-text(\"גרפים\")"
+          },
+          {
+           "wait": ".ws-graphs"
+          }
+         ]
+        },
+        {
+         "id": "WorkspaceChatCard",
    "title": "סביבת עבודה בצ'אט: כרטיס בהודעה (כפתור פתיחה) אחרי game_workspace — בלי עוד תור למודל",
    "route": "#/c/c51",
    "viewports": [
