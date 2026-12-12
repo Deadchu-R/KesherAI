@@ -156,35 +156,35 @@
  ],
  "boards": [
   {
-   "id": "NextEditSheet",
-   "title": "עורך קוד: עריכה הבאה בטלפון — גיליון תחתון עם 'עריכה מוצעת בקובץ (שורה) +2/-1', תצוגה מקדימה, החל/דחה, החלקה למטה סוגרת",
-   "titleEn": "Code editor: next edit on the phone — bottom sheet 'Suggested edit in FILE (line) +2/-1', preview, Apply/Dismiss, swipe down closes",
-   "route": "#/c/c9",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "height": {
-    "desktop": 820,
-    "phone": 844
-   },
-   "steps": [
-    {
-     "wait": ".code-card"
-    },
-    {
-     "click": ".code-card"
-    },
-    {
-     "wait": ".code-hunk"
-    },
-    {
-     "click": ".code-toolbar button:nth-child(3)"
-    },
-    {
-     "wait": ".next-edit-sheet"
-    }
-   ]
-  }
+       "id": "NextEditSheet",
+       "title": "עריכה הבאה בטלפון: גיליון תחתון קבוע עם ידית, כותרת וסטטיסטיקה, דיף בגובה 28dvh, כפתורי החל/דחה 44px, safe-area, אנימציית כניסה",
+       "titleEn": "Next edit on phone: fixed bottom sheet with grip, title and stats, 28dvh diff, 44px Apply/Dismiss buttons, safe-area, entry animation",
+       "route": "#/c/c9",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "height": {
+        "desktop": 820,
+        "phone": 844
+       },
+       "steps": [
+        {
+         "wait": ".code-card"
+        },
+        {
+         "click": ".code-card"
+        },
+        {
+         "wait": ".code-hunk"
+        },
+        {
+         "click": ".code-toolbar button:nth-child(3)"
+        },
+        {
+         "wait": ".next-edit-sheet"
+        }
+       ]
+      }
  ]
 }
