@@ -151,21 +151,23 @@
    ]
   },
   {
-   "url": "**/api/pins",
-   "method": "GET",
-   "json": {
-    "pins": [
-     "#/health",
-     "#/task-inbox?research"
-    ]
-   }
-  }
+       "url": "**/api/pins",
+       "method": "GET",
+       "json": {
+        "pins": [
+         "#/health",
+         "#/companion",
+         "#/images",
+         "#/docs"
+        ]
+       }
+      }
  ],
  "boards": [
   {
-   "id": "SidebarDefault",
-   "title": "התפריט הצדדי: צ'אט חדש, כלים מוצמדים, פרויקטים (KesherAI, טיול ליוון), אחרונים, ״משגרות (2)״, צ'אטים בארכיון והשורה התחתונה",
-   "titleEn": "Sidebar: New chat, pinned tools, projects (KesherAI, Greece trip), recents, \"From routines (2)\", archived chats and the footer row",
+       "id": "SidebarDefault",
+       "title": "התפריט הצדדי: צ׳אט חדש, כלים מוצמדים בצבעי קבוצות (בריאות, Companion, תמונות, מסמכים) עם גרירה לסידור, פרויקטים, אחרונים, ״משגרות (2)״, ארכיון ושורת רגל",
+       "titleEn": "Sidebar: New chat, group-colour pinned tools (Health, Companion, Images, Docs) with drag reorder, projects, recents, \"From routines (2)\", archived and footer",
    "route": "#/settings",
    "viewports": [
     "desktop",
@@ -200,7 +202,44 @@
    ]
   },
   {
-   "id": "SidebarProjectOpen",
+       "id": "SidebarPinsDragging",
+       "title": "סידור כלים מוצמדים בגרירה: הכלי שנגרר מסומן, האחרים בצבעי הקבוצה שלהם (system, create, work), והרשימה מסתדרת לפי המיקום החדש",
+       "titleEn": "Reordering pinned tools by drag: the dragged item is highlighted, others keep their group colours (system, create, work), and the list reflows to the new position",
+       "route": "#/settings",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 900,
+        "phone": 1000
+       },
+       "steps": [
+        {
+         "wait": ".sidebar .nav-pins"
+        },
+        {
+         "waitMs": 400
+        }
+       ],
+       "phoneSteps": [
+        {
+         "wait": ".appbar [data-slide-menu]"
+        },
+        {
+         "click": ".appbar [data-slide-menu]"
+        },
+        {
+         "wait": ".sidebar.open .nav-pins"
+        },
+        {
+         "waitMs": 600
+        }
+       ]
+      },
+      {
+       "id": "SidebarProjectOpen",
    "title": "התפריט הצדדי עם פרויקט פתוח: ״+ קוד חדש״ וצ'אט הקוד שבתוכו, מוזחים מתחת לשם הפרויקט",
    "titleEn": "Sidebar with a project open: \"+ New code\" and its code chat, indented under the project's name",
    "route": "#/settings",
