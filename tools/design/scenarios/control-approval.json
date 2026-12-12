@@ -1,0 +1,1465 @@
+{
+ "group": "שליטה · Control approval",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ControlApprovalTyping",
+   "title": "כרטיס אישור בצ'אט: KesherAI רוצה להקליד בתיבת החיפוש של shop.example.com, תמונת הרכיב, מה יקרה, למה, אשר/דחה/ערוך/עצור הכול ו-4:12",
+   "titleEn": "Approval card in chat: KesherAI wants to type into shop.example.com's search box, the picture, what happens, why, Allow/Deny/Edit/Stop and 4:12",
+   "route": "#/c/he1",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/he1",
+     "json": {
+      "id": "he1",
+      "projectId": null,
+      "title": "חיפוש באתר",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "he1",
+       "status": "waiting",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [
+        "r1"
+       ],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תמצא לי אוזניות עם ביטול רעשים עד 400 ש\"ח"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "אני מחפש באתר. לפני ההקלדה צריך את האישור שלך."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "approval_request",
+        "requestId": "r1",
+        "callId": "b1",
+        "name": "browser_type",
+        "input": {
+         "ref": "e7",
+         "text": "אוזניות אלחוטיות עם ביטול רעשים"
+        },
+        "preview": "type תיבת החיפוש",
+        "reason": "Manual mode: every browser action is asked.",
+        "purpose": "לחפש אוזניות עם ביטול רעשים בחנות",
+        "scope": "site:shop.example.com",
+        "control": {
+         "kind": "browser",
+         "verb": "type",
+         "site": "shop.example.com",
+         "target": "תיבת החיפוש",
+         "crop": "crop-search",
+         "why": [
+          "manual"
+         ],
+         "expiresAt": {
+          "$in": "252s"
+         },
+         "editField": "text"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/he1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/he1/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/conversations/he1/approvals/r1/match",
+     "json": {
+      "required": false
+     }
+    },
+    {
+     "url": "**/api/control/seen",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    },
+    {
+     "url": "**/api/assets/crop-search*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='120'><rect width='320' height='120' fill='#f4f4f6'/><rect x='30' y='40' width='260' height='40' rx='6' fill='#fff' stroke='#999'/><text x='44' y='66' font-size='16' fill='#666' font-family='sans-serif'>Search</text></svg>",
+     "contentType": "image/svg+xml"
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".cc-card"
+    },
+    {
+     "top": ".cc-card"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ControlApprovalEditOpen",
+   "title": "כרטיס אישור אחרי \"ערוך\": תיבת \"הטקסט שייכתב במקום\" עם הטקסט המקורי, \"אשר את הגרסה הערוכה\" ו\"ביטול\"",
+   "titleEn": "Approval card after Edit: the \"text to type instead\" box with the original text, \"Allow the edited action\" and Cancel",
+   "route": "#/c/he2",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/he2",
+     "json": {
+      "id": "he2",
+      "projectId": null,
+      "title": "חיפוש באתר",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "he2",
+       "status": "waiting",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [
+        "r1"
+       ],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תמצא לי אוזניות עם ביטול רעשים עד 400 ש\"ח"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "אני מחפש באתר. לפני ההקלדה צריך את האישור שלך."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "approval_request",
+        "requestId": "r1",
+        "callId": "b1",
+        "name": "browser_type",
+        "input": {
+         "ref": "e7",
+         "text": "אוזניות אלחוטיות עם ביטול רעשים"
+        },
+        "preview": "type תיבת החיפוש",
+        "reason": "Manual mode: every browser action is asked.",
+        "purpose": "לחפש אוזניות עם ביטול רעשים בחנות",
+        "scope": "site:shop.example.com",
+        "control": {
+         "kind": "browser",
+         "verb": "type",
+         "site": "shop.example.com",
+         "target": "תיבת החיפוש",
+         "crop": "crop-search",
+         "why": [
+          "manual"
+         ],
+         "expiresAt": {
+          "$in": "252s"
+         },
+         "editField": "text"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/he2/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/he2/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/conversations/he2/approvals/r1/match",
+     "json": {
+      "required": false
+     }
+    },
+    {
+     "url": "**/api/control/seen",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    },
+    {
+     "url": "**/api/assets/crop-search*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='120'><rect width='320' height='120' fill='#f4f4f6'/><rect x='30' y='40' width='260' height='40' rx='6' fill='#fff' stroke='#999'/><text x='44' y='66' font-size='16' fill='#666' font-family='sans-serif'>Search</text></svg>",
+     "contentType": "image/svg+xml"
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".cc-card"
+    },
+    {
+     "top": ".cc-card"
+    },
+    {
+     "click": ".cc-buttons button:has-text(\"ערוך\")"
+    },
+    {
+     "wait": ".cc-edit textarea"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ControlApprovalEditBlocked",
+   "title": "כרטיס אישור כשהעריכה נחסמה (409): \"העריכה נחסמה:\" עם הסיבה, והכרטיס ממשיך לחכות",
+   "titleEn": "Approval card when the edit is refused (409): \"The edit was refused:\" with the reason, and the card keeps waiting",
+   "route": "#/c/he5",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/he5/approvals/r1",
+     "method": "POST",
+     "status": 409,
+     "json": {
+      "error": "The edited text leaves this task's sites",
+      "blocked": true
+     }
+    },
+    {
+     "url": "**/api/conversations/he5",
+     "json": {
+      "id": "he5",
+      "projectId": null,
+      "title": "חיפוש באתר",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "he5",
+       "status": "waiting",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [
+        "r1"
+       ],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תמצא לי אוזניות עם ביטול רעשים עד 400 ש\"ח"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "אני מחפש באתר. לפני ההקלדה צריך את האישור שלך."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "approval_request",
+        "requestId": "r1",
+        "callId": "b1",
+        "name": "browser_type",
+        "input": {
+         "ref": "e7",
+         "text": "אוזניות אלחוטיות עם ביטול רעשים"
+        },
+        "preview": "type תיבת החיפוש",
+        "reason": "Manual mode: every browser action is asked.",
+        "purpose": "לחפש אוזניות עם ביטול רעשים בחנות",
+        "scope": "site:shop.example.com",
+        "control": {
+         "kind": "browser",
+         "verb": "type",
+         "site": "shop.example.com",
+         "target": "תיבת החיפוש",
+         "crop": "crop-search",
+         "why": [
+          "manual"
+         ],
+         "expiresAt": {
+          "$in": "252s"
+         },
+         "editField": "text"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/he5/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/he5/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/conversations/he5/approvals/r1/match",
+     "json": {
+      "required": false
+     }
+    },
+    {
+     "url": "**/api/control/seen",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    },
+    {
+     "url": "**/api/assets/crop-search*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='120'><rect width='320' height='120' fill='#f4f4f6'/><rect x='30' y='40' width='260' height='40' rx='6' fill='#fff' stroke='#999'/><text x='44' y='66' font-size='16' fill='#666' font-family='sans-serif'>Search</text></svg>",
+     "contentType": "image/svg+xml"
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".cc-card"
+    },
+    {
+     "top": ".cc-card"
+    },
+    {
+     "click": ".cc-buttons button:has-text(\"ערוך\")"
+    },
+    {
+     "fill": ".cc-edit textarea",
+     "value": "אוזניות ב-other.example.net"
+    },
+    {
+     "click": ".cc-edit button.primary"
+    },
+    {
+     "wait": ".cc-edit-err"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ControlApprovalAllowedEdited",
+   "title": "פעולה שכבר אושרה: שורה אחת \"להקליד ב תיבת החיפוש · shop.example.com · אושר · נערך לפני האישור\"",
+   "titleEn": "An action already answered: one line \"type into the search box · shop.example.com · allowed · edited first\"",
+   "route": "#/c/he3",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/he3",
+     "json": {
+      "id": "he3",
+      "projectId": null,
+      "title": "חיפוש באתר",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "he3",
+       "status": "idle",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תמצא לי אוזניות עם ביטול רעשים עד 400 ש\"ח"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "אני מחפש באתר. לפני ההקלדה צריך את האישור שלך."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "approval_request",
+        "requestId": "r1",
+        "callId": "b1",
+        "name": "browser_type",
+        "input": {
+         "ref": "e7",
+         "text": "אוזניות אלחוטיות עם ביטול רעשים"
+        },
+        "preview": "type תיבת החיפוש",
+        "reason": "Manual mode: every browser action is asked.",
+        "purpose": "לחפש אוזניות עם ביטול רעשים בחנות",
+        "scope": "site:shop.example.com",
+        "control": {
+         "kind": "browser",
+         "verb": "type",
+         "site": "shop.example.com",
+         "target": "תיבת החיפוש",
+         "crop": "crop-search",
+         "why": [
+          "manual"
+         ],
+         "expiresAt": {
+          "$in": "252s"
+         },
+         "editField": "text"
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "30s"
+        },
+        "type": "approval_result",
+        "requestId": "r1",
+        "decision": "allow",
+        "edited": "text: אוזניות סוני"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/he3/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/he3/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/conversations/he3/approvals/r1/match",
+     "json": {
+      "required": false
+     }
+    },
+    {
+     "url": "**/api/control/seen",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    },
+    {
+     "url": "**/api/assets/crop-search*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='120'><rect width='320' height='120' fill='#f4f4f6'/><rect x='30' y='40' width='260' height='40' rx='6' fill='#fff' stroke='#999'/><text x='44' y='66' font-size='16' fill='#666' font-family='sans-serif'>Search</text></svg>",
+     "contentType": "image/svg+xml"
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".approval-done"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ControlApprovalExpired",
+   "title": "פעולה שלא נענתה: \"לא נענה ב-5 דקות: נדחה\"",
+   "titleEn": "An unanswered action: \"No answer in 5 minutes: denied\"",
+   "route": "#/c/he4",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/he4",
+     "json": {
+      "id": "he4",
+      "projectId": null,
+      "title": "חיפוש באתר",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "he4",
+       "status": "idle",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תמצא לי אוזניות עם ביטול רעשים עד 400 ש\"ח"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "אני מחפש באתר. לפני ההקלדה צריך את האישור שלך."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "approval_request",
+        "requestId": "r1",
+        "callId": "b1",
+        "name": "browser_type",
+        "input": {
+         "ref": "e7",
+         "text": "אוזניות אלחוטיות עם ביטול רעשים"
+        },
+        "preview": "type תיבת החיפוש",
+        "reason": "Manual mode: every browser action is asked.",
+        "purpose": "לחפש אוזניות עם ביטול רעשים בחנות",
+        "scope": "site:shop.example.com",
+        "control": {
+         "kind": "browser",
+         "verb": "type",
+         "site": "shop.example.com",
+         "target": "תיבת החיפוש",
+         "crop": "crop-search",
+         "why": [
+          "manual"
+         ],
+         "expiresAt": {
+          "$in": "252s"
+         },
+         "editField": "text"
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "30s"
+        },
+        "type": "approval_result",
+        "requestId": "r1",
+        "decision": "expired"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/he4/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/he4/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/conversations/he4/approvals/r1/match",
+     "json": {
+      "required": false
+     }
+    },
+    {
+     "url": "**/api/control/seen",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    },
+    {
+     "url": "**/api/assets/crop-search*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='120'><rect width='320' height='120' fill='#f4f4f6'/><rect x='30' y='40' width='260' height='40' rx='6' fill='#fff' stroke='#999'/><text x='44' y='66' font-size='16' fill='#666' font-family='sans-serif'>Search</text></svg>",
+     "contentType": "image/svg+xml"
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".approval-done"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ControlApprovalSensitiveHelper",
+   "title": "סוכן עזר באתר בנק: אזהרות \"אתר רגיש: בנק\" ו\"יוצא מהאתרים של המשימה\", בלי \"תמיד\" (רק \"אשר פעם אחת\")",
+   "titleEn": "A helper on a bank site: warnings \"Sensitive site: bank\" and \"Leaves this task's sites\", no always (only Allow once)",
+   "route": "#/c/he6",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/he6",
+     "json": {
+      "id": "he6",
+      "projectId": null,
+      "title": "חיפוש באתר",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "he6",
+       "status": "waiting",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [
+        "r1"
+       ],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תמצא לי אוזניות עם ביטול רעשים עד 400 ש\"ח"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "אני מחפש באתר. לפני ההקלדה צריך את האישור שלך."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "approval_request",
+        "requestId": "r1",
+        "callId": "b1",
+        "name": "browser_click",
+        "input": {
+         "ref": "e2"
+        },
+        "preview": "click button \"העברה\"",
+        "reason": "Manual mode: every browser action is asked.",
+        "purpose": "לבדוק את יתרת החשבון",
+        "scope": "site:bank.example.com",
+        "control": {
+         "kind": "browser",
+         "verb": "click",
+         "site": "bank.example.com",
+         "target": "button \"העברה\"",
+         "why": [
+          "sensitive",
+          "origin"
+         ],
+         "sensitive": "bank",
+         "expiresAt": {
+          "$in": "180s"
+         }
+        },
+        "noAlways": true,
+        "helper": {
+         "id": "h1",
+         "title": "בודק היתרה",
+         "kind": "research"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/he6/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/he6/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/conversations/he6/approvals/r1/match",
+     "json": {
+      "required": false
+     }
+    },
+    {
+     "url": "**/api/control/seen",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    },
+    {
+     "url": "**/api/assets/crop-search*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='120'><rect width='320' height='120' fill='#f4f4f6'/><rect x='30' y='40' width='260' height='40' rx='6' fill='#fff' stroke='#999'/><text x='44' y='66' font-size='16' fill='#666' font-family='sans-serif'>Search</text></svg>",
+     "contentType": "image/svg+xml"
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".cc-card"
+    },
+    {
+     "top": ".cc-card"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ControlApprovalComputer",
+   "title": "אישור לשליטה במחשב: KesherAI רוצה ללחוץ על \"שמור\" באפליקציה Notepad, עם שם החלון",
+   "titleEn": "Computer control approval: KesherAI wants to press Save in Notepad, with the window's title",
+   "route": "#/c/he7",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/he7",
+     "json": {
+      "id": "he7",
+      "projectId": null,
+      "title": "חיפוש באתר",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "he7",
+       "status": "waiting",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [
+        "r1"
+       ],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תמצא לי אוזניות עם ביטול רעשים עד 400 ש\"ח"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "אני מחפש באתר. לפני ההקלדה צריך את האישור שלך."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "approval_request",
+        "requestId": "r1",
+        "callId": "b1",
+        "name": "computer_invoke",
+        "input": {
+         "name": "Save"
+        },
+        "preview": "invoke Save",
+        "reason": "Manual mode: every browser action is asked.",
+        "purpose": "לשמור את רשימת הקניות",
+        "scope": "site:Notepad",
+        "control": {
+         "kind": "computer",
+         "verb": "invoke",
+         "app": "Notepad",
+         "window": "רשימת קניות.txt - Notepad",
+         "target": "Save",
+         "why": [
+          "manual"
+         ],
+         "expiresAt": {
+          "$in": "252s"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/he7/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/he7/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/conversations/he7/approvals/r1/match",
+     "json": {
+      "required": false
+     }
+    },
+    {
+     "url": "**/api/control/seen",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    },
+    {
+     "url": "**/api/assets/crop-search*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='120'><rect width='320' height='120' fill='#f4f4f6'/><rect x='30' y='40' width='260' height='40' rx='6' fill='#fff' stroke='#999'/><text x='44' y='66' font-size='16' fill='#666' font-family='sans-serif'>Search</text></svg>",
+     "contentType": "image/svg+xml"
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".cc-card"
+    },
+    {
+     "top": ".cc-card"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ControlApprovalLongHebrew",
+   "title": "כרטיס אישור עם טקסט עברי ארוך: מטרה של שלוש שורות ושם רכיב ארוך, בלי לגלוש מהכרטיס",
+   "titleEn": "Approval card with long Hebrew text: a three-line purpose and a long element name, nothing spilling out",
+   "route": "#/c/he8",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/he8",
+     "json": {
+      "id": "he8",
+      "projectId": null,
+      "title": "חיפוש באתר",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "he8",
+       "status": "waiting",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [
+        "r1"
+       ],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תמצא לי אוזניות עם ביטול רעשים עד 400 ש\"ח"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "אני מחפש באתר. לפני ההקלדה צריך את האישור שלך."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "approval_request",
+        "requestId": "r1",
+        "callId": "b1",
+        "name": "browser_type",
+        "input": {
+         "ref": "e7",
+         "text": "אוזניות אלחוטיות עם ביטול רעשים"
+        },
+        "preview": "type תיבת החיפוש הראשית בראש הדף, ליד סל הקניות והתפריט",
+        "reason": "Manual mode: every browser action is asked.",
+        "purpose": "לחפש בחנות אוזניות אלחוטיות עם ביטול רעשים אקטיבי, סוללה של לפחות עשרים שעות ומיקרופון טוב לשיחות, ולהשוות בין שלוש האפשרויות הזולות ביותר שמתחת ל-400 ש\"ח כולל משלוח",
+        "scope": "site:shop.example.com",
+        "control": {
+         "kind": "browser",
+         "verb": "type",
+         "site": "shop.example.com",
+         "target": "תיבת החיפוש הראשית בראש הדף, ליד סל הקניות והתפריט",
+         "crop": "crop-search",
+         "why": [
+          "manual"
+         ],
+         "expiresAt": {
+          "$in": "252s"
+         },
+         "editField": "text"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/he8/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/he8/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/conversations/he8/approvals/r1/match",
+     "json": {
+      "required": false
+     }
+    },
+    {
+     "url": "**/api/control/seen",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    },
+    {
+     "url": "**/api/assets/crop-search*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='120'><rect width='320' height='120' fill='#f4f4f6'/><rect x='30' y='40' width='260' height='40' rx='6' fill='#fff' stroke='#999'/><text x='44' y='66' font-size='16' fill='#666' font-family='sans-serif'>Search</text></svg>",
+     "contentType": "image/svg+xml"
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".cc-card"
+    },
+    {
+     "top": ".cc-card"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ControlApprovalLoading",
+   "title": "צ'אט בטעינה: כרטיס האישור לא מוצג עד שהשיחה ואירועיה מגיעים מהשרת",
+   "titleEn": "Chat loading: the approval card shows nothing until the chat and its events arrive",
+   "route": "#/c/he9",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/he9",
+     "json": {
+      "id": "he9",
+      "projectId": null,
+      "title": "חיפוש באתר",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "he9",
+       "status": "waiting",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [
+        "r1"
+       ],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תמצא לי אוזניות עם ביטול רעשים עד 400 ש\"ח"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "אני מחפש באתר. לפני ההקלדה צריך את האישור שלך."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "approval_request",
+        "requestId": "r1",
+        "callId": "b1",
+        "name": "browser_type",
+        "input": {
+         "ref": "e7",
+         "text": "אוזניות אלחוטיות עם ביטול רעשים"
+        },
+        "preview": "type תיבת החיפוש",
+        "reason": "Manual mode: every browser action is asked.",
+        "purpose": "לחפש אוזניות עם ביטול רעשים בחנות",
+        "scope": "site:shop.example.com",
+        "control": {
+         "kind": "browser",
+         "verb": "type",
+         "site": "shop.example.com",
+         "target": "תיבת החיפוש",
+         "crop": "crop-search",
+         "why": [
+          "manual"
+         ],
+         "expiresAt": {
+          "$in": "252s"
+         },
+         "editField": "text"
+        }
+       }
+      ]
+     },
+     "delayMs": 20000
+    },
+    {
+     "url": "**/api/conversations/he9/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/he9/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/conversations/he9/approvals/r1/match",
+     "json": {
+      "required": false
+     }
+    },
+    {
+     "url": "**/api/control/seen",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    },
+    {
+     "url": "**/api/assets/crop-search*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='120'><rect width='320' height='120' fill='#f4f4f6'/><rect x='30' y='40' width='260' height='40' rx='6' fill='#fff' stroke='#999'/><text x='44' y='66' font-size='16' fill='#666' font-family='sans-serif'>Search</text></svg>",
+     "contentType": "image/svg+xml"
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "waitMs": 800
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ControlApprovalEn",
+   "title": "כרטיס אישור באנגלית: \"KesherAI wants to: type into the search box\", מה יקרה, למה והכפתורים",
+   "titleEn": "Approval card in English: \"KesherAI wants to: type into the search box\", what happens, why and the buttons",
+   "route": "#/c/en1",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/en1",
+     "json": {
+      "id": "en1",
+      "projectId": null,
+      "title": "Site search",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "en1",
+       "status": "waiting",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [
+        "r1"
+       ],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "Find me noise cancelling headphones under $100"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "Searching the shop. I need your yes before typing."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "approval_request",
+        "requestId": "r1",
+        "callId": "b1",
+        "name": "browser_type",
+        "input": {
+         "ref": "e7",
+         "text": "wireless noise cancelling headphones"
+        },
+        "preview": "type the search box",
+        "reason": "Manual mode: every browser action is asked.",
+        "purpose": "Search the shop for noise cancelling headphones",
+        "scope": "site:shop.example.com",
+        "control": {
+         "kind": "browser",
+         "verb": "type",
+         "site": "shop.example.com",
+         "target": "the search box",
+         "crop": "crop-search",
+         "why": [
+          "manual"
+         ],
+         "expiresAt": {
+          "$in": "252s"
+         },
+         "editField": "text"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/en1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/en1/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/conversations/en1/approvals/r1/match",
+     "json": {
+      "required": false
+     }
+    },
+    {
+     "url": "**/api/control/seen",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    },
+    {
+     "url": "**/api/assets/crop-search*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='120'><rect width='320' height='120' fill='#f4f4f6'/><rect x='30' y='40' width='260' height='40' rx='6' fill='#fff' stroke='#999'/><text x='44' y='66' font-size='16' fill='#666' font-family='sans-serif'>Search</text></svg>",
+     "contentType": "image/svg+xml"
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".cc-card"
+    },
+    {
+     "top": ".cc-card"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,1475 @@
+{
+ "group": "צ'אט · Activity group",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ActivityFolded",
+   "title": "קבוצת הצעדים בצ'אט, מקופלת: שורה אחת \"קרא, חיפש, ערך קובץ והריץ פקודה\" מתחת להודעה",
+   "titleEn": "The chat's step group, folded: one line \"read, searched, edited a file and ran a command\" under the message",
+   "route": "#/c/ac1",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/ac1",
+     "json": {
+      "id": "ac1",
+      "projectId": null,
+      "title": "תיקון בדיקה",
+      "kind": "code",
+      "modelId": "qwen3-coder",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 10,
+      "session": {
+       "id": "ac1",
+       "status": "idle",
+       "modelId": "qwen3-coder",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "8m"
+        },
+        "type": "user",
+        "text": "תתקן את הבדיקה של ההתחברות שנכשלת ותריץ את הבדיקות"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_call",
+        "callId": "a1",
+        "name": "read_file",
+        "input": {
+         "path": "src/auth/login.ts"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_result",
+        "callId": "a1",
+        "name": "read_file",
+        "ok": true,
+        "output": "export async function login() { … }"
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_call",
+        "callId": "a2",
+        "name": "search",
+        "input": {
+         "query": "expiresAt"
+        }
+       },
+       {
+        "seq": 5,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_result",
+        "callId": "a2",
+        "name": "search",
+        "ok": true,
+        "output": "src/auth/login.ts:42\nsrc/auth/login.test.ts:18"
+       },
+       {
+        "seq": 6,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "tool_call",
+        "callId": "a3",
+        "name": "edit_file",
+        "input": {
+         "path": "src/auth/login.ts",
+         "old": "expiresAt <",
+         "new": "expiresAt <="
+        }
+       },
+       {
+        "seq": 7,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "tool_result",
+        "callId": "a3",
+        "name": "edit_file",
+        "ok": true,
+        "output": "Edited src/auth/login.ts"
+       },
+       {
+        "seq": 8,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_call",
+        "callId": "a4",
+        "name": "run_command",
+        "input": {
+         "command": "pnpm test"
+        }
+       },
+       {
+        "seq": 9,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "tool_result",
+        "callId": "a4",
+        "name": "run_command",
+        "ok": true,
+        "output": "Tests: 48 passed"
+       },
+       {
+        "seq": 10,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "תיקנתי: בדיקת התפוגה הייתה מוקדמת בשנייה. כל 48 הבדיקות עוברות."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/ac1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/ac1/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".activity summary"
+    },
+    {
+     "top": ".activity"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ActivityOpen",
+   "title": "קבוצת הצעדים פתוחה: ארבעת הצעדים בסדר, כל אחד עם סימן הצליח",
+   "titleEn": "The step group open: the four steps in order, each marked done",
+   "route": "#/c/ac2",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/ac2",
+     "json": {
+      "id": "ac2",
+      "projectId": null,
+      "title": "תיקון בדיקה",
+      "kind": "code",
+      "modelId": "qwen3-coder",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 10,
+      "session": {
+       "id": "ac2",
+       "status": "idle",
+       "modelId": "qwen3-coder",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "8m"
+        },
+        "type": "user",
+        "text": "תתקן את הבדיקה של ההתחברות שנכשלת ותריץ את הבדיקות"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_call",
+        "callId": "a1",
+        "name": "read_file",
+        "input": {
+         "path": "src/auth/login.ts"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_result",
+        "callId": "a1",
+        "name": "read_file",
+        "ok": true,
+        "output": "export async function login() { … }"
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_call",
+        "callId": "a2",
+        "name": "search",
+        "input": {
+         "query": "expiresAt"
+        }
+       },
+       {
+        "seq": 5,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_result",
+        "callId": "a2",
+        "name": "search",
+        "ok": true,
+        "output": "src/auth/login.ts:42\nsrc/auth/login.test.ts:18"
+       },
+       {
+        "seq": 6,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "tool_call",
+        "callId": "a3",
+        "name": "edit_file",
+        "input": {
+         "path": "src/auth/login.ts",
+         "old": "expiresAt <",
+         "new": "expiresAt <="
+        }
+       },
+       {
+        "seq": 7,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "tool_result",
+        "callId": "a3",
+        "name": "edit_file",
+        "ok": true,
+        "output": "Edited src/auth/login.ts"
+       },
+       {
+        "seq": 8,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_call",
+        "callId": "a4",
+        "name": "run_command",
+        "input": {
+         "command": "pnpm test"
+        }
+       },
+       {
+        "seq": 9,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "tool_result",
+        "callId": "a4",
+        "name": "run_command",
+        "ok": true,
+        "output": "Tests: 48 passed"
+       },
+       {
+        "seq": 10,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "תיקנתי: בדיקת התפוגה הייתה מוקדמת בשנייה. כל 48 הבדיקות עוברות."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/ac2/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/ac2/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".activity summary"
+    },
+    {
+     "top": ".activity"
+    },
+    {
+     "click": ".activity summary"
+    },
+    {
+     "wait": ".activity details[open] .steps li"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ActivityLive",
+   "title": "קבוצת צעדים בזמן עבודה: פתוחה לבד, עיגול טעינה והצעד הנוכחי \"מריץ pnpm test\" עדיין בלי תוצאה",
+   "titleEn": "A step group while working: open by itself, a spinner and the current step \"pnpm test\" still without a result",
+   "route": "#/c/ac3",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/ac3",
+     "json": {
+      "id": "ac3",
+      "projectId": null,
+      "title": "תיקון בדיקה",
+      "kind": "code",
+      "modelId": "qwen3-coder",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 8,
+      "session": {
+       "id": "ac3",
+       "status": "running",
+       "modelId": "qwen3-coder",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "8m"
+        },
+        "type": "user",
+        "text": "תתקן את הבדיקה של ההתחברות שנכשלת ותריץ את הבדיקות"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_call",
+        "callId": "a1",
+        "name": "read_file",
+        "input": {
+         "path": "src/auth/login.ts"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_result",
+        "callId": "a1",
+        "name": "read_file",
+        "ok": true,
+        "output": "export async function login() { … }"
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_call",
+        "callId": "a2",
+        "name": "search",
+        "input": {
+         "query": "expiresAt"
+        }
+       },
+       {
+        "seq": 5,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_result",
+        "callId": "a2",
+        "name": "search",
+        "ok": true,
+        "output": "src/auth/login.ts:42\nsrc/auth/login.test.ts:18"
+       },
+       {
+        "seq": 6,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "tool_call",
+        "callId": "a3",
+        "name": "edit_file",
+        "input": {
+         "path": "src/auth/login.ts",
+         "old": "expiresAt <",
+         "new": "expiresAt <="
+        }
+       },
+       {
+        "seq": 7,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "tool_result",
+        "callId": "a3",
+        "name": "edit_file",
+        "ok": true,
+        "output": "Edited src/auth/login.ts"
+       },
+       {
+        "seq": 8,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_call",
+        "callId": "a4",
+        "name": "run_command",
+        "input": {
+         "command": "pnpm test"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/ac3/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/ac3/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".activity summary .spinner"
+    },
+    {
+     "top": ".activity"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ActivityFailed",
+   "title": "צעד שנכשל: התווית האדומה \"1 נכשלו\" בשורה המקופלת ומתחתיה \"✕ הריץ פקודה: 2 tests failed\" בלי לפתוח",
+   "titleEn": "A failed step: the red \"1 failed\" pill on the folded line and under it \"✕ ran a command: 2 tests failed\" without opening",
+   "route": "#/c/ac4",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/ac4",
+     "json": {
+      "id": "ac4",
+      "projectId": null,
+      "title": "תיקון בדיקה",
+      "kind": "code",
+      "modelId": "qwen3-coder",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 10,
+      "session": {
+       "id": "ac4",
+       "status": "idle",
+       "modelId": "qwen3-coder",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "8m"
+        },
+        "type": "user",
+        "text": "תתקן את הבדיקה של ההתחברות שנכשלת ותריץ את הבדיקות"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_call",
+        "callId": "a1",
+        "name": "read_file",
+        "input": {
+         "path": "src/auth/login.ts"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_result",
+        "callId": "a1",
+        "name": "read_file",
+        "ok": true,
+        "output": "export async function login() { … }"
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_call",
+        "callId": "a2",
+        "name": "search",
+        "input": {
+         "query": "expiresAt"
+        }
+       },
+       {
+        "seq": 5,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_result",
+        "callId": "a2",
+        "name": "search",
+        "ok": true,
+        "output": "src/auth/login.ts:42\nsrc/auth/login.test.ts:18"
+       },
+       {
+        "seq": 6,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "tool_call",
+        "callId": "a3",
+        "name": "edit_file",
+        "input": {
+         "path": "src/auth/login.ts",
+         "old": "expiresAt <",
+         "new": "expiresAt <="
+        }
+       },
+       {
+        "seq": 7,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "tool_result",
+        "callId": "a3",
+        "name": "edit_file",
+        "ok": true,
+        "output": "Edited src/auth/login.ts"
+       },
+       {
+        "seq": 8,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_call",
+        "callId": "a4",
+        "name": "run_command",
+        "input": {
+         "command": "pnpm test"
+        }
+       },
+       {
+        "seq": 9,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "tool_result",
+        "callId": "a4",
+        "name": "run_command",
+        "ok": false,
+        "output": "Error: 2 tests failed\nlogin.test.ts › refresh token expires"
+       },
+       {
+        "seq": 10,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "שתי בדיקות עדיין נופלות על רענון הטוקן. אני צריך לדעת מה כלל התפוגה הנכון."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/ac4/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/ac4/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".activity summary"
+    },
+    {
+     "top": ".activity"
+    },
+    {
+     "wait": ".activity-fails"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ActivityLoading",
+   "title": "צ'אט בטעינה: קבוצת הצעדים לא מוצגת עד שהשיחה ואירועיה מגיעים מהשרת",
+   "titleEn": "Chat loading: the step group shows nothing until the chat and its events arrive",
+   "route": "#/c/ac5",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/ac5",
+     "json": {
+      "id": "ac5",
+      "projectId": null,
+      "title": "תיקון בדיקה",
+      "kind": "code",
+      "modelId": "qwen3-coder",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 10,
+      "session": {
+       "id": "ac5",
+       "status": "idle",
+       "modelId": "qwen3-coder",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "8m"
+        },
+        "type": "user",
+        "text": "תתקן את הבדיקה של ההתחברות שנכשלת ותריץ את הבדיקות"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_call",
+        "callId": "a1",
+        "name": "read_file",
+        "input": {
+         "path": "src/auth/login.ts"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_result",
+        "callId": "a1",
+        "name": "read_file",
+        "ok": true,
+        "output": "export async function login() { … }"
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_call",
+        "callId": "a2",
+        "name": "search",
+        "input": {
+         "query": "expiresAt"
+        }
+       },
+       {
+        "seq": 5,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_result",
+        "callId": "a2",
+        "name": "search",
+        "ok": true,
+        "output": "src/auth/login.ts:42\nsrc/auth/login.test.ts:18"
+       },
+       {
+        "seq": 6,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "tool_call",
+        "callId": "a3",
+        "name": "edit_file",
+        "input": {
+         "path": "src/auth/login.ts",
+         "old": "expiresAt <",
+         "new": "expiresAt <="
+        }
+       },
+       {
+        "seq": 7,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "tool_result",
+        "callId": "a3",
+        "name": "edit_file",
+        "ok": true,
+        "output": "Edited src/auth/login.ts"
+       },
+       {
+        "seq": 8,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_call",
+        "callId": "a4",
+        "name": "run_command",
+        "input": {
+         "command": "pnpm test"
+        }
+       },
+       {
+        "seq": 9,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "tool_result",
+        "callId": "a4",
+        "name": "run_command",
+        "ok": true,
+        "output": "Tests: 48 passed"
+       },
+       {
+        "seq": 10,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "תיקנתי: בדיקת התפוגה הייתה מוקדמת בשנייה. כל 48 הבדיקות עוברות."
+       }
+      ]
+     },
+     "delayMs": 20000
+    },
+    {
+     "url": "**/api/conversations/ac5/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/ac5/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "waitMs": 800
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ActivityLongHebrew",
+   "title": "קבוצת צעדים עם טקסט עברי ארוך: בקשה ותשובה של כמה שורות סביב השורה המקופלת",
+   "titleEn": "A step group with long Hebrew text: a request and answer of several lines around the folded line",
+   "route": "#/c/ac6",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/ac6",
+     "json": {
+      "id": "ac6",
+      "projectId": null,
+      "title": "תיקון בדיקה",
+      "kind": "code",
+      "modelId": "qwen3-coder",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 10,
+      "session": {
+       "id": "ac6",
+       "status": "idle",
+       "modelId": "qwen3-coder",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "8m"
+        },
+        "type": "user",
+        "text": "תתקן את הבדיקה של ההתחברות שנכשלת, תריץ את כל הבדיקות, ואם משהו עדיין נופל תסביר לי בעברית פשוטה מה הבעיה ומה שינית בקבצים"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_call",
+        "callId": "a1",
+        "name": "read_file",
+        "input": {
+         "path": "src/auth/login.ts"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_result",
+        "callId": "a1",
+        "name": "read_file",
+        "ok": true,
+        "output": "export async function login() { … }"
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_call",
+        "callId": "a2",
+        "name": "search",
+        "input": {
+         "query": "expiresAt"
+        }
+       },
+       {
+        "seq": 5,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_result",
+        "callId": "a2",
+        "name": "search",
+        "ok": true,
+        "output": "src/auth/login.ts:42\nsrc/auth/login.test.ts:18"
+       },
+       {
+        "seq": 6,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "tool_call",
+        "callId": "a3",
+        "name": "edit_file",
+        "input": {
+         "path": "src/auth/login.ts",
+         "old": "expiresAt <",
+         "new": "expiresAt <="
+        }
+       },
+       {
+        "seq": 7,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "tool_result",
+        "callId": "a3",
+        "name": "edit_file",
+        "ok": true,
+        "output": "Edited src/auth/login.ts"
+       },
+       {
+        "seq": 8,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_call",
+        "callId": "a4",
+        "name": "run_command",
+        "input": {
+         "command": "pnpm test"
+        }
+       },
+       {
+        "seq": 9,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "tool_result",
+        "callId": "a4",
+        "name": "run_command",
+        "ok": true,
+        "output": "Tests: 48 passed"
+       },
+       {
+        "seq": 10,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "תיקנתי: בדיקת התפוגה הייתה מוקדמת בשנייה אחת, כי ההשוואה השתמשה בקטן-מ במקום קטן-או-שווה. שיניתי רק את src/auth/login.ts, וכל 48 הבדיקות עוברות עכשיו, כולל זו של רענון הטוקן."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/ac6/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/ac6/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".activity summary"
+    },
+    {
+     "top": ".activity"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ActivityEn",
+   "title": "קבוצת הצעדים באנגלית: מקופלת ואז פתוחה עם ארבעת הצעדים",
+   "titleEn": "The step group in English: folded, then open with the four steps",
+   "route": "#/c/ac7",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/ac7",
+     "json": {
+      "id": "ac7",
+      "projectId": null,
+      "title": "Fix a test",
+      "kind": "code",
+      "modelId": "qwen3-coder",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 10,
+      "session": {
+       "id": "ac7",
+       "status": "idle",
+       "modelId": "qwen3-coder",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "8m"
+        },
+        "type": "user",
+        "text": "Fix the failing login test and run the tests"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_call",
+        "callId": "a1",
+        "name": "read_file",
+        "input": {
+         "path": "src/auth/login.ts"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_result",
+        "callId": "a1",
+        "name": "read_file",
+        "ok": true,
+        "output": "export async function login() { … }"
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_call",
+        "callId": "a2",
+        "name": "search",
+        "input": {
+         "query": "expiresAt"
+        }
+       },
+       {
+        "seq": 5,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_result",
+        "callId": "a2",
+        "name": "search",
+        "ok": true,
+        "output": "src/auth/login.ts:42\nsrc/auth/login.test.ts:18"
+       },
+       {
+        "seq": 6,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "tool_call",
+        "callId": "a3",
+        "name": "edit_file",
+        "input": {
+         "path": "src/auth/login.ts",
+         "old": "expiresAt <",
+         "new": "expiresAt <="
+        }
+       },
+       {
+        "seq": 7,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "tool_result",
+        "callId": "a3",
+        "name": "edit_file",
+        "ok": true,
+        "output": "Edited src/auth/login.ts"
+       },
+       {
+        "seq": 8,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_call",
+        "callId": "a4",
+        "name": "run_command",
+        "input": {
+         "command": "pnpm test"
+        }
+       },
+       {
+        "seq": 9,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "tool_result",
+        "callId": "a4",
+        "name": "run_command",
+        "ok": true,
+        "output": "Tests: 48 passed"
+       },
+       {
+        "seq": 10,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "Fixed: the expiry check was off by one. All 48 tests pass."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/ac7/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/ac7/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".activity summary"
+    },
+    {
+     "top": ".activity"
+    },
+    {
+     "click": ".activity summary"
+    },
+    {
+     "wait": ".activity details[open] .steps li"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ActivityFailedEn",
+   "title": "צעד שנכשל באנגלית: \"1 failed\" ושורת השגיאה מתחת",
+   "titleEn": "A failed step in English: \"1 failed\" and the error line under it",
+   "route": "#/c/ac8",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/ac8",
+     "json": {
+      "id": "ac8",
+      "projectId": null,
+      "title": "Fix a test",
+      "kind": "code",
+      "modelId": "qwen3-coder",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 10,
+      "session": {
+       "id": "ac8",
+       "status": "idle",
+       "modelId": "qwen3-coder",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "8m"
+        },
+        "type": "user",
+        "text": "Fix the failing login test and run the tests"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_call",
+        "callId": "a1",
+        "name": "read_file",
+        "input": {
+         "path": "src/auth/login.ts"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_result",
+        "callId": "a1",
+        "name": "read_file",
+        "ok": true,
+        "output": "export async function login() { … }"
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_call",
+        "callId": "a2",
+        "name": "search",
+        "input": {
+         "query": "expiresAt"
+        }
+       },
+       {
+        "seq": 5,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_result",
+        "callId": "a2",
+        "name": "search",
+        "ok": true,
+        "output": "src/auth/login.ts:42\nsrc/auth/login.test.ts:18"
+       },
+       {
+        "seq": 6,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "tool_call",
+        "callId": "a3",
+        "name": "edit_file",
+        "input": {
+         "path": "src/auth/login.ts",
+         "old": "expiresAt <",
+         "new": "expiresAt <="
+        }
+       },
+       {
+        "seq": 7,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "tool_result",
+        "callId": "a3",
+        "name": "edit_file",
+        "ok": true,
+        "output": "Edited src/auth/login.ts"
+       },
+       {
+        "seq": 8,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_call",
+        "callId": "a4",
+        "name": "run_command",
+        "input": {
+         "command": "pnpm test"
+        }
+       },
+       {
+        "seq": 9,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "tool_result",
+        "callId": "a4",
+        "name": "run_command",
+        "ok": false,
+        "output": "Error: 2 tests failed\nlogin.test.ts › refresh token expires"
+       },
+       {
+        "seq": 10,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "Two tests still fail on the refresh token. I need the expected expiry rule."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/ac8/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/ac8/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".activity summary"
+    },
+    {
+     "top": ".activity"
+    },
+    {
+     "wait": ".activity-fails"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,295 @@
+{
+ "group": "עדכונים · Reconnect",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ReconnectWaiting",
+   "title": "\"מפעיל מחדש את KesherAI במחשב…\": חלון \"מחכה…\" עם עיגול טעינה, אחרי לחיצה על הפעלה מחדש בעמוד העדכונים",
+   "titleEn": "\"Restarting KesherAI on the computer…\": the \"Waiting…\" dialog with a spinner, after Restart on the Updates page",
+   "route": "#/updates",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/version",
+     "json": {
+      "version": "0.6.580",
+      "commit": "a1b2c3d",
+      "install": "installed"
+     }
+    },
+    {
+     "url": "**/api/updates/progress",
+     "json": {
+      "running": false
+     }
+    },
+    {
+     "url": "**/api/system/restart",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "p.row.muted.small button:has-text(\"KesherAI\")"
+    },
+    {
+     "click": "p.row.muted.small button:has-text(\"KesherAI\")"
+    },
+    {
+     "wait": ".dialog[role=alertdialog]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ReconnectAway",
+   "title": "הפעלה מחדש כשהמחשב לא עונה: \"המחשב בהפעלה מחדש. אתחבר מחדש לבד ברגע שהוא חוזר.\"",
+   "titleEn": "Restart while the computer does not answer: \"The computer's app is restarting. I will reconnect by myself as soon as it is back.\"",
+   "route": "#/updates",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/version",
+     "abort": true
+    },
+    {
+     "url": "**/api/updates/progress",
+     "json": {
+      "running": false
+     }
+    },
+    {
+     "url": "**/api/system/restart",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "p.row.muted.small button:has-text(\"KesherAI\")"
+    },
+    {
+     "click": "p.row.muted.small button:has-text(\"KesherAI\")"
+    },
+    {
+     "wait": ".dialog[role=alertdialog]"
+    },
+    {
+     "waitMs": 2600
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ReconnectError",
+   "title": "ההפעלה מחדש נכשלה: \"לא הצלחתי להפעיל מחדש\" עם הסיבה מהשרת, \"סגור\" ו\"התחבר מחדש\"",
+   "titleEn": "The restart failed: \"Could not restart\" with the server's reason, Close and Reconnect",
+   "route": "#/updates",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/version",
+     "json": {
+      "version": "0.6.580",
+      "commit": "a1b2c3d",
+      "install": "installed"
+     }
+    },
+    {
+     "url": "**/api/updates/progress",
+     "json": {
+      "running": false
+     }
+    },
+    {
+     "url": "**/api/system/restart",
+     "method": "POST",
+     "status": 500,
+     "json": {
+      "error": "הפעלה מחדש לא זמינה כשמריצים מקוד מקור"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "p.row.muted.small button:has-text(\"KesherAI\")"
+    },
+    {
+     "click": "p.row.muted.small button:has-text(\"KesherAI\")"
+    },
+    {
+     "wait": ".dialog[role=alertdialog]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ReconnectEn",
+   "title": "הפעלה מחדש באנגלית: \"Restarting KesherAI on the computer…\" ו-\"Waiting…\"",
+   "titleEn": "Restart in English: \"Restarting KesherAI on the computer…\" and \"Waiting…\"",
+   "route": "#/updates",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/version",
+     "json": {
+      "version": "0.6.580",
+      "commit": "a1b2c3d",
+      "install": "installed"
+     }
+    },
+    {
+     "url": "**/api/updates/progress",
+     "json": {
+      "running": false
+     }
+    },
+    {
+     "url": "**/api/system/restart",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "p.row.muted.small button:has-text(\"KesherAI\")"
+    },
+    {
+     "click": "p.row.muted.small button:has-text(\"KesherAI\")"
+    },
+    {
+     "wait": ".dialog[role=alertdialog]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ReconnectErrorEn",
+   "title": "ההפעלה מחדש נכשלה באנגלית: \"Could not restart\" עם הסיבה והכפתורים",
+   "titleEn": "The restart failed in English: \"Could not restart\" with the reason and the buttons",
+   "route": "#/updates",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/version",
+     "json": {
+      "version": "0.6.580",
+      "commit": "a1b2c3d",
+      "install": "installed"
+     }
+    },
+    {
+     "url": "**/api/updates/progress",
+     "json": {
+      "running": false
+     }
+    },
+    {
+     "url": "**/api/system/restart",
+     "method": "POST",
+     "status": 500,
+     "json": {
+      "error": "Restart is not available when running from source"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "p.row.muted.small button:has-text(\"KesherAI\")"
+    },
+    {
+     "click": "p.row.muted.small button:has-text(\"KesherAI\")"
+    },
+    {
+     "wait": ".dialog[role=alertdialog]"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
