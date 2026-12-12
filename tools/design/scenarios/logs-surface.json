@@ -106,19 +106,19 @@
  ],
  "boards": [
   {
-   "id": "LogsSurfaceCard",
-   "title": "יומנים בצ'אט: הכרטיס \"⚠ 1 מהדפוסים שהתעלמת מהם מזנקים שוב\" עם ×3.4, ושלושת הדפוסים הנפוצים עם הגרף הקטן",
-   "titleEn": "Logs in a chat: the card \"⚠ 1 ignored pattern(s) surging again\" with x3.4, and the three top patterns with their small chart",
-   "route": "#/c/c72",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1000,
-    "phone": 1400
-   },
+       "id": "LogsSurfaceCard",
+       "title": "יומנים בצ'אט: כרטיס עם ⚠ 1 מהדפוסים שהתעלמת מהם מזנקים שוב (×3.4), ושלושת הדפוסים הנפוצים עם גרף מגמה קטן",
+       "titleEn": "Logs in chat: card with ⚠ 1 ignored pattern surging again (×3.4) and the three top patterns with a small trend chart",
+       "route": "#/c/c72",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 420,
+        "phone": 360
+       },
    "mocks": [
     {
      "url": "**/api/conversations/c72",
@@ -427,19 +427,19 @@
    ]
   },
   {
-   "id": "LogsSurfacePanel",
-   "title": "יומנים בלוח הצד: בורר המקור, \"הוזנחו, אבל מזנקים\" עם המשך להתעלם / הפסק להתעלם / הצג שורות, והדפוסים הנפוצים",
-   "titleEn": "Logs side panel: the source picker, \"Ignored, but surging\" with Keep ignoring / Stop ignoring / Show lines, and the top patterns",
-   "route": "#/c/c72",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1500,
-    "phone": 2600
-   },
+       "id": "LogsSurfacePanel",
+       "title": "יומנים בלוח הצד: בורר מקור, \"הוזנחו, אבל מזנקים\" עם המשך/הפסק להתעלם והצג שורות, ועשרת הדפוסים הנפוצים",
+       "titleEn": "Logs side panel: source picker, \"Ignored, but surging\" with Keep/Stop ignoring and Show lines, plus the top ten patterns",
+       "route": "#/c/c72",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 880,
+        "phone": 960
+       },
    "mocks": [
     {
      "url": "**/api/conversations/c72",
@@ -754,19 +754,19 @@
    ]
   },
   {
-   "id": "LogsSurfaceLines",
-   "title": "יומנים בלוח הצד › \"הצג שורות\": חמש השורות האחרונות של הדפוס, LTR, ו\"הסתר שורות\"",
-   "titleEn": "Logs side panel › Show lines: the pattern's last five lines, LTR, and Hide lines",
-   "route": "#/c/c72",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1500,
-    "phone": 2600
-   },
+       "id": "LogsSurfaceLines",
+       "title": "יומנים בלוח הצד › \"הצג שורות\": חמש השורות האחרונות של הדפוס, LTR, ו\"הסתר שורות\"",
+       "titleEn": "Logs side panel › Show lines: the pattern's last five lines, LTR, and Hide lines",
+       "route": "#/c/c72",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 880,
+        "phone": 960
+       },
    "mocks": [
     {
      "url": "**/api/conversations/c72",
