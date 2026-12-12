@@ -4,19 +4,19 @@
  "mocks": [],
  "boards": [
   {
-   "id": "GitHubCloneClosed",
-   "title": "GitHub › \"שכפל מאגר לפרויקטים\": הכפתור בתחתית הכרטיס, לפני שנפתחת הרשימה",
-   "titleEn": "GitHub › \"Clone a repository into Projects\": the button at the bottom of the card, before the list opens",
-   "route": "#/connections",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1100,
-    "phone": 1700
-   },
+       "id": "GitHubCloneClosed",
+       "title": "GitHub › כרטיס מחובר: החלף חשבון, התנתק, קישור לביטול הרשאות, וכפתור שכפול מאגר",
+       "titleEn": "GitHub › Connected card: Switch account, Sign out, revoke link, and Clone a repository button",
+       "route": "#/connections",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 1200,
+        "phone": 1900
+       },
    "mocks": [
     {
      "url": "**/api/github",
@@ -864,19 +864,19 @@
    ]
   },
   {
-   "id": "GitHubCloneEn",
-   "title": "שכפול מאגר באנגלית: Search repositories…, Private, Clone",
-   "titleEn": "Clone a repository in English: Search repositories…, Private, Clone",
-   "route": "#/connections",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "en",
-   "height": {
-    "desktop": 1400,
-    "phone": 2200
-   },
+       "id": "GitHubCloneEn",
+       "title": "שכפול מאגר באנגלית: Switch account, Sign out, revoke link, Search repositories…, Private, Clone",
+       "titleEn": "Clone a repository in English: Switch account, Sign out, revoke link, Search repositories…, Private, Clone",
+       "route": "#/connections",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "en",
+       "height": {
+        "desktop": 1500,
+        "phone": 2400
+       },
    "mocks": [
     {
      "url": "**/api/github",
