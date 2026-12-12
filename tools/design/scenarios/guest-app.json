@@ -53,33 +53,177 @@
      }
     },
     {
-     "url": "**/api/guest/scenes",
-     "json": {
-      "scenes": [],
-      "editor": null
-     }
-    }
-   ],
-   "steps": [
-    {
-     "local": {
-      "key": "kesher-guest",
-      "value": "1"
-     }
-    },
-    {
-     "local": {
-      "key": "kesher-token",
-      "value": "guest-key-placeholder"
-     }
-    },
-    {
-     "wait": ".guest-chat"
-    }
-   ]
-  },
-  {
-   "id": "GuestAppEmpty",
+           "url": "**/api/guest/scenes",
+           "json": {
+            "scenes": [
+             {
+              "engine": "godot",
+              "project": ".",
+              "scene": "res://scenes/Main.tscn",
+              "open": false
+             },
+             {
+              "engine": "unity",
+              "project": ".",
+              "scene": "Assets/Scenes/Level3.unity",
+              "open": true
+             }
+            ],
+            "editor": {
+             "pluginId": "godot",
+             "file": "addons/kesher_bridge/editor.gd",
+             "title": "Godot Editor",
+             "uses": ["res://"],
+             "filesKey": "guest-files-key"
+            }
+           }
+          },
+          {
+           "url": "**/api/guest/locks",
+           "json": {
+            "locks": [
+             {
+              "key": "godot|.|res://scenes/Main.tscn",
+              "owner": "דנה",
+              "takenAt": "2026-12-12T00:55:00Z"
+             }
+            ],
+            "you": "אורח",
+            "canEdit": true
+           }
+          }
+         ],
+         "steps": [
+          {
+           "local": {
+            "key": "kesher-guest",
+            "value": "1"
+           }
+          },
+          {
+           "local": {
+            "key": "kesher-token",
+            "value": "guest-key-placeholder"
+           }
+          },
+          {
+           "wait": ".guest-chat"
+          }
+         ]
+        },
+        {
+         "id": "GuestAppScenesLocks",
+         "title": "אורח בלשונית סצנות: צ'יפ נעילה לכל סצנה (פנויה עם כפתור נעל, נעולה על ידי אחר, נעולה על ידך עם שחרור)",
+         "titleEn": "Guest on Scenes tab: lock chip per scene (free with lock button, locked by other, locked by you with release)",
+         "route": "#/",
+         "viewports": [
+          "desktop",
+          "phone"
+         ],
+         "height": {
+          "desktop": 700,
+          "phone": 900
+         },
+         "locale": "he",
+         "mocks": [
+          {
+           "url": "**/api/guest/me",
+           "json": {
+            "name": "אורח",
+            "project": "Platformer",
+            "role": "edit",
+            "left": 17,
+            "dailyLimit": 20
+           }
+          },
+          {
+           "url": "**/api/guest/chats",
+           "json": {
+            "chats": [
+             {
+              "id": "c1",
+              "title": "איך מוסיפים קפיצה כפולה לשחקן",
+              "updatedAt": "2026-12-12T00:40:00Z",
+              "mine": true
+             }
+            ]
+           }
+          },
+          {
+           "url": "**/api/guest/scenes",
+           "json": {
+            "scenes": [
+             {
+              "engine": "godot",
+              "project": ".",
+              "scene": "res://scenes/Main.tscn",
+              "open": false
+             },
+             {
+              "engine": "unity",
+              "project": ".",
+              "scene": "Assets/Scenes/Level3.unity",
+              "open": true
+             },
+             {
+              "engine": "godot",
+              "project": ".",
+              "scene": "res://scenes/Boss.tscn",
+              "open": false
+             }
+            ],
+            "editor": {
+             "pluginId": "godot",
+             "file": "addons/kesher_bridge/editor.gd",
+             "title": "Godot Editor",
+             "uses": ["res://"],
+             "filesKey": "guest-files-key"
+            }
+           }
+          },
+          {
+           "url": "**/api/guest/locks",
+           "json": {
+            "locks": [
+             {
+              "key": "unity|.|Assets/Scenes/Level3.unity",
+              "owner": "רועי",
+              "takenAt": "2026-12-12T00:50:00Z"
+             },
+             {
+              "key": "godot|.|res://scenes/Boss.tscn",
+              "owner": "אורח",
+              "takenAt": "2026-12-12T00:58:00Z"
+             }
+            ],
+            "you": "אורח",
+            "canEdit": true
+           }
+          }
+         ],
+         "steps": [
+          {
+           "local": {
+            "key": "kesher-guest",
+            "value": "1"
+           }
+          },
+          {
+           "local": {
+            "key": "kesher-token",
+            "value": "guest-key-placeholder"
+           }
+          },
+          {
+           "click": "button.on ~ button:not(.on)"
+          },
+          {
+           "wait": ".guest-scene-wrap"
+          }
+         ]
+        },
+        {
+         "id": "GuestAppEmpty",
    "title": "אורח בצפייה בלבד בפרויקט בלי צ'אטים: \"אין עדיין צ'אטים בפרויקט\", בלי כפתור צ'אט חדש",
    "titleEn": "A read-only guest in a project with no chats: \"No chats in this project yet\", no new-chat button",
    "route": "#/",
