@@ -6007,4 +6007,4 @@ that KesherAI support it, and then recommended adding a canvas like this one to 
   ffmpeg frames only when the user asks to look at the screen. No new dependency in the core.
 - **Tasks** → WORK_LIST "Backlog: Editors and media" › "Creative canvas like Unreal Canvas" (CV1–CV12), "Backlog: Chat and UI"
   › "Learn from a video link" (VL1–VL3), "Design alignment" › C (C15–C18).
-- **Stopped at:** research written and broken into tasks; nothing built. Next: CV1 (boards for the canvas) and VL1.
+- **Stopped at:** research written and broken into tasks; nothing built. Next: CV1 (boards for the canvas) and VL1. The canvas is now category 0d in the work order, after 0c (Roee 12.12 20:49).
