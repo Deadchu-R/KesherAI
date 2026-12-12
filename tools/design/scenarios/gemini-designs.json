@@ -179,6 +179,48 @@
     }
    ]
   },
-    {"id": "TaskInboxDesignsTab", "title": "משימות › עיצובים: משימות עיצוב, הצעות עם תמונה ו\"אשר לפרסום / החזר / סגור\", ממתינים לפרסום עם \"סמן כפורסם\", ופורסמו (זמן, מסמך וגרסה)", "route": "#/task-inbox?design", "height": {"desktop": 1800, "phone": 2800}, "steps": [{"wait": ".dtab-row"}, {"waitMs": 600}]}
-]
-}
+    {"id": "TaskInboxDesignsTab", "title": "משימות › עיצובים: משימות עיצוב, הצעות עם תמונה ו\"אשר לפרסום / החזר / סגור\", ממתינים לפרסום עם \"סמן כפורסם\", ופורסמו (זמן, מסמך וגרסה)", "route": "#/task-inbox?design", "height": {"desktop": 1800, "phone": 2800}, "steps": [{"wait": ".dtab-row"}, {"waitMs": 600}]},
+        {
+         "id": "GeminiDesignsPublishFolder",
+         "title": "עיצובים מ-Gemini › פרסום לתיקייה: פאנל פרסום עם סטטוס Drive, שגיאות אחרונות וקישורים ללוחות ש-Claude יכול לקרוא",
+         "titleEn": "Designs from Gemini › Publish to folder: publish panel with Drive status, last errors and links to boards Claude can read",
+         "route": "#/research/designs",
+         "viewports": ["desktop", "phone"],
+         "height": {"desktop": 1400, "phone": 1900},
+         "steps": [
+          {"wait": ".gdesign-card"},
+          {"click": ".gdesigns > .row > button:nth-of-type(2)"},
+          {"wait": ".publish-folder-panel"},
+          {"waitMs": 600}
+         ]
+        },
+        {
+         "id": "GeminiDesignsReplaceOrKeep",
+         "title": "עיצובים מ-Gemini › אישור כפול: דיאלוג החלפה או שמירת שני העיצובים כשמאושר כבר קיים לאותו מסך ומשימה",
+         "titleEn": "Designs from Gemini › Duplicate approval: replace-or-keep dialog when an approved design already exists for the same screen and task",
+         "route": "#/research/designs",
+         "viewports": ["desktop", "phone"],
+         "height": {"desktop": 1500, "phone": 2100},
+         "steps": [
+          {"wait": ".gdesign-card.gdesign-new"},
+          {"click": ".gdesign-card.gdesign-new button.primary"},
+          {"wait": ".ddup-choice"},
+          {"waitMs": 500}
+         ]
+        },
+        {
+         "id": "GeminiDesignsOlderVersions",
+         "title": "עיצובים מ-Gemini › גרסאות קודמות: תיבת השוואה ישן מול חדש וקיפול גרסאות ישנות עם מצב ותאריך",
+         "titleEn": "Designs from Gemini › Older versions: old-vs-new compare box and folded older arrivals with state and date",
+         "route": "#/research/designs",
+         "viewports": ["desktop", "phone"],
+         "height": {"desktop": 1600, "phone": 2300},
+         "steps": [
+          {"wait": ".ddup-update"},
+          {"click": ".ddup-older summary"},
+          {"wait": ".ddup-old"},
+          {"waitMs": 500}
+         ]
+        }
+      ]
+    }

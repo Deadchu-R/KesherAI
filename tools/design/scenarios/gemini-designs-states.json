@@ -2355,37 +2355,223 @@
    ]
   },
   {
-   "id": "GeminiDesignsStateEmptyEn",
-   "title": "עיצובים מ-Gemini ריק באנגלית: \"No designs waiting\"",
-   "titleEn": "Designs from Gemini, empty, in English: \"No designs waiting\"",
-   "route": "#/research/designs",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "en",
-   "height": {
-    "desktop": 800,
-    "phone": 1000
-   },
-   "mocks": [
-    {
-     "url": "**/api/design-proposals?*",
-     "method": "GET",
-     "json": {
-      "items": [],
-      "candidates": "design-proposals/candidates"
-     }
+       "id": "GeminiDesignsStateEmptyEn",
+       "title": "עיצובים מ-Gemini ריק באנגלית: \"No designs waiting\"",
+       "titleEn": "Designs from Gemini, empty, in English: \"No designs waiting\"",
+       "route": "#/research/designs",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "en",
+       "height": {
+        "desktop": 800,
+        "phone": 1000
+       },
+       "mocks": [
+        {
+         "url": "**/api/design-proposals?*",
+         "method": "GET",
+         "json": {
+          "items": [],
+          "candidates": "design-proposals/candidates"
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".gdesigns > p.muted:not(.small)"
+        },
+        {
+         "waitMs": 400
+        }
+       ]
+      },
+      {
+       "id": "GeminiDesignsPublishFolder",
+       "title": "עיצובים מ-Gemini › פרסום לתיקייה: פאנל פרסום עם סטטוס Drive, שגיאות אחרונות וקישורים ללוחות ש-Claude יכול לקרוא",
+       "titleEn": "Designs from Gemini › Publish to folder: publish panel with Drive status, last errors and links to boards Claude can read",
+       "route": "#/research/designs",
+       "viewports": ["desktop", "phone"],
+       "height": {"desktop": 1400, "phone": 1900},
+       "mocks": [
+        {
+         "url": "**/api/design-proposals?*",
+         "method": "GET",
+         "json": {
+          "items": [
+           {
+            "id": "d-20261212-pub1",
+            "group": "g-20261212-pub",
+            "title": "שיחת ניהול › כרטיס סטטוס — וריאנט A",
+            "screen": "שיחת ניהול",
+            "kind": "change",
+            "variant": "A",
+            "receivedAt": {"$ago": "2h"},
+            "state": "accepted",
+            "render": "done",
+            "taskId": "r-20261211-31",
+            "sizes": {"desktop": {"w": 1280, "h": 620}, "phone": {"w": 390, "h": 780}}
+           }
+          ],
+          "candidates": "design-proposals/candidates"
+         }
+        },
+        {
+         "url": "**/api/design-proposals/publish-folder",
+         "method": "GET",
+         "json": {
+          "dir": "G:\\My Drive\\KesherAI",
+          "isDefault": false,
+          "check": {"exists": true, "writable": true, "reason": "", "looksLikeDrive": true},
+          "approved": 1,
+          "drive": {"available": true, "on": true},
+          "lastDrive": {
+           "uploaded": 2,
+           "total": 2,
+           "pending": [],
+           "link": "https://drive.google.com/drive/folders/1kesherDesignsBatchPub",
+           "designs": [
+            {"folder": "lead-chat-r-20261211-31", "link": "https://drive.google.com/drive/folders/1kesherLead", "board": "https://drive.google.com/file/d/1kesherLeadBoard/view"}
+           ]
+          },
+          "incoming": []
+         }
+        }
+       ],
+       "steps": [
+        {"wait": ".gdesign-card"},
+        {"click": ".gdesigns > .row > button:nth-of-type(2)"},
+        {"wait": ".publish-folder-panel"},
+        {"waitMs": 600}
+       ]
+      },
+      {
+       "id": "GeminiDesignsReplaceOrKeep",
+       "title": "עיצובים מ-Gemini › אישור כפול: דיאלוג החלפה או שמירת שני העיצובים כשמאושר כבר קיים לאותו מסך ומשימה",
+       "titleEn": "Designs from Gemini › Duplicate approval: replace-or-keep dialog when an approved design already exists for the same screen and task",
+       "route": "#/research/designs",
+       "viewports": ["desktop", "phone"],
+       "height": {"desktop": 1500, "phone": 2100},
+       "mocks": [
+        {
+         "url": "**/api/design-proposals?*",
+         "method": "GET",
+         "json": {
+          "items": [
+           {
+            "id": "d-20261212-dup-old",
+            "group": "g-20261212-dup",
+            "title": "הגדרות › תיקיית פרסום — וריאנט A",
+            "screen": "הגדרות",
+            "kind": "new",
+            "variant": "A",
+            "receivedAt": {"$ago": "1d"},
+            "state": "accepted",
+            "render": "done",
+            "taskId": "r-20261211-32",
+            "sizes": {"desktop": {"w": 1280, "h": 620}, "phone": {"w": 390, "h": 780}}
+           },
+           {
+            "id": "d-20261212-dup-new",
+            "group": "g-20261212-dup",
+            "title": "הגדרות › תיקיית פרסום — וריאנט B",
+            "screen": "הגדרות",
+            "kind": "new",
+            "variant": "B",
+            "receivedAt": {"$ago": "30m"},
+            "state": "new",
+            "render": "done",
+            "taskId": "r-20261211-32",
+            "updateOf": "d-20261212-dup-old",
+            "sizes": {"desktop": {"w": 1280, "h": 620}, "phone": {"w": 390, "h": 780}}
+           }
+          ],
+          "candidates": "design-proposals/candidates"
+         }
+        },
+        {
+         "url": "**/api/design-proposals/d-20261212-dup-new/decide",
+         "method": "POST",
+         "status": 409,
+         "json": {"code": "approved-exists", "existing": "d-20261212-dup-old"}
+        }
+       ],
+       "steps": [
+        {"wait": ".gdesign-card.gdesign-new"},
+        {"click": ".gdesign-card.gdesign-new button.primary"},
+        {"wait": ".ddup-choice"},
+        {"waitMs": 500}
+       ]
+      },
+      {
+       "id": "GeminiDesignsOlderVersions",
+       "title": "עיצובים מ-Gemini › גרסאות קודמות: תיבת השוואה ישן מול חדש וקיפול גרסאות ישנות עם מצב ותאריך",
+       "titleEn": "Designs from Gemini › Older versions: old-vs-new compare box and folded older arrivals with state and date",
+       "route": "#/research/designs",
+       "viewports": ["desktop", "phone"],
+       "height": {"desktop": 1600, "phone": 2300},
+       "mocks": [
+        {
+         "url": "**/api/design-proposals?*",
+         "method": "GET",
+         "json": {
+          "items": [
+           {
+            "id": "d-20261212-ver-old1",
+            "group": "g-20261212-ver",
+            "title": "מסך ההורדות — וריאנט A",
+            "screen": "הורדות",
+            "kind": "change",
+            "variant": "A",
+            "receivedAt": {"$ago": "3d"},
+            "state": "superseded",
+            "was": "changes",
+            "render": "done",
+            "taskId": "r-20261210-12",
+            "supersededBy": "d-20261212-ver-new",
+            "sizes": {"desktop": {"w": 1280, "h": 620}, "phone": {"w": 390, "h": 780}}
+           },
+           {
+            "id": "d-20261212-ver-old2",
+            "group": "g-20261212-ver",
+            "title": "מסך ההורדות — וריאנט A",
+            "screen": "הורדות",
+            "kind": "change",
+            "variant": "A",
+            "receivedAt": {"$ago": "2d"},
+            "state": "superseded",
+            "was": "new",
+            "render": "done",
+            "taskId": "r-20261210-12",
+            "supersededBy": "d-20261212-ver-new",
+            "sizes": {"desktop": {"w": 1280, "h": 620}, "phone": {"w": 390, "h": 780}}
+           },
+           {
+            "id": "d-20261212-ver-new",
+            "group": "g-20261212-ver",
+            "title": "מסך ההורדות — וריאנט A",
+            "screen": "הורדות",
+            "kind": "change",
+            "variant": "A",
+            "receivedAt": {"$ago": "4h"},
+            "state": "new",
+            "render": "done",
+            "taskId": "r-20261210-12",
+            "updateOf": "d-20261212-ver-old2",
+            "sizes": {"desktop": {"w": 1280, "h": 620}, "phone": {"w": 390, "h": 780}}
+           }
+          ],
+          "candidates": "design-proposals/candidates"
+         }
+        }
+       ],
+       "steps": [
+        {"wait": ".ddup-update"},
+        {"click": ".ddup-older summary"},
+        {"wait": ".ddup-old"},
+        {"waitMs": 500}
+       ]
+      }
+     ]
     }
-   ],
-   "steps": [
-    {
-     "wait": ".gdesigns > p.muted:not(.small)"
-    },
-    {
-     "waitMs": 400
-    }
-   ]
-  }
- ]
-}
