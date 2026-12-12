@@ -2302,3 +2302,9 @@ Scope: `pnpm scan:diff` (1 finding, reviewed), watch Stop-task path and watch st
 - **Checked:** no keys, tokens or personal paths in tracked code (only public site names).
 - **Checked:** core top-level dependency scan and flaky-test scan are clean.
 - **Next:** the deeper code reviews of the connectors, computer control and the editors run on GhostCLI (docs/REVIEW_*_2026-12-10.md) and are merged by hand.
+
+## Tool-call capability gateway (r-20261205-143, 12.12.2026)
+
+- **Added:** `packages/core/src/capability-gateway.ts`. `CapabilityMinter` signs a request-scoped token with Ed25519 (node:crypto; raw-key handling shared with parts-manifest.ts): tool name, SHA-256 of the arguments' canonical JSON, workspace_root (absolute), expiry (60 s default) and a 16-byte nonce. `CapabilityGateway.authorize` refuses with a reason (`malformed`, `bad-signature`, `expired`, `tool-mismatch`, `args-mismatch`, `root-mismatch`, `path-outside`, `replayed`, `store-error`); every path-like argument (by name, at any depth, `file:` URLs included) must resolve inside workspace_root through the agent's `resolveInWorkspace` (`..`, absolute paths, symlinks and junctions, dangling links). The nonce is spent only when every check passes, in one synchronous check-and-set, optionally saved to a file before "ok". Tests in capability-gateway.test.ts.
+- **Which side:** the TypeScript gateway. The Rust version is not built: no Ed25519/SHA-256 crate is locked in any Cargo.lock in the repo and builds are offline; it needs `ed25519-dalek` + `sha2` approved first, and should follow these rules.
+- **Not yet wired:** `McpManager.call` and the agent's tool dispatch do not require a token yet. Next step: mint at the point the approval/policy allows a call, and authorize in `McpManager.call` for servers marked workspace-scoped (a user's own filesystem server outside the project must not be broken by the path rule).
