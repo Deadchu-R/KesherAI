@@ -463,7 +463,116 @@
    ]
   },
   {
-   "id": "DeepResearchSubmitted",
+       "id": "TasksResearchCardBatch",
+       "title": "מחקרים: כפתור ״העתק כאצווה״ בתוך כרטיס (עם מספר הבקשות), מתג מצב רגיל/מעמיק וכפתור העברה",
+       "titleEn": "Research: per-card Copy as batch button with count, regular/deep mode chip and move button",
+       "route": "#/task-inbox?research",
+       "height": {
+        "desktop": 1400,
+        "phone": 2200
+       },
+       "steps": [
+        {
+         "wait": ".research-prompt"
+        },
+        {
+         "waitMs": 600
+        }
+       ],
+       "shot": ".research-prompt",
+       "mocks": [
+        {
+         "url": "**/api/gemini-reader/prompts",
+         "method": "GET",
+         "json": {
+          "prompts": [
+           {
+            "id": 55,
+            "kind": "research",
+            "title": "KesherAI#55 Local TTS voice cloning",
+            "topic": "Local TTS voice cloning",
+            "at": 1764475200000,
+            "prompt": "KesherAI#55 Local TTS voice cloning\n\nResearch topic: Local TTS voice cloning",
+            "status": "not-sent"
+           },
+           {
+            "id": 54,
+            "kind": "research",
+            "title": "KesherAI#54 Offline maps for travel",
+            "topic": "Offline maps for travel",
+            "at": 1764471600000,
+            "prompt": "KesherAI#54 Offline maps for travel\n\nResearch topic: Offline maps for travel",
+            "status": "not-sent"
+           },
+           {
+            "id": 53,
+            "kind": "research",
+            "title": "KesherAI#53 Deep research example",
+            "topic": "Deep research example",
+            "at": 1764468000000,
+            "prompt": "KesherAI#53 Deep research example\n\nResearch topic: Deep research example",
+            "status": "not-sent",
+            "deep": true,
+            "deepSubmit": "Here is the Deep Research report for KesherAI#53."
+           }
+          ],
+          "next": 55
+         }
+        }
+       ]
+      },
+      {
+       "id": "TasksResearchMove",
+       "title": "מחקרים: כפתור העברה ל-Deep/רגיל בתוך הכרטיס (לפי המצב הנוכחי), עם ביטול מחקר לבקשות שלא נשלחו",
+       "titleEn": "Research: Move to deep/regular button inside the card and cancel for unsent prompts",
+       "route": "#/task-inbox?research",
+       "height": {
+       "desktop": 1200,
+       "phone": 1900
+       },
+       "steps": [
+       {
+       "wait": ".research-prompt"
+       },
+       {
+       "waitMs": 600
+       }
+       ],
+       "shot": ".research-prompt",
+       "mocks": [
+       {
+       "url": "**/api/gemini-reader/prompts",
+       "method": "GET",
+       "json": {
+       "prompts": [
+       {
+       "id": 56,
+       "kind": "research",
+       "title": "KesherAI#56 Plugin store reviews",
+       "topic": "Plugin store reviews",
+       "at": 1764475200000,
+       "prompt": "KesherAI#56 Plugin store reviews\n\nResearch topic: Plugin store reviews",
+       "status": "not-sent"
+       },
+       {
+       "id": 53,
+       "kind": "research",
+       "title": "KesherAI#53 Deep research example",
+       "topic": "Deep research example",
+       "at": 1764468000000,
+       "prompt": "KesherAI#53 Deep research example\n\nResearch topic: Deep research example",
+       "status": "not-sent",
+       "deep": true,
+       "deepSubmit": "Here is the Deep Research report for KesherAI#53."
+       }
+       ],
+       "next": 56
+       }
+       }
+       ]
+       },
+       {
+       "id": "DeepResearchSubmitted",
    "title": "משימות › מחקרים מעמיקים: שלב 2 דרך צ'אט Gemini רגיל (לא צ'אט ה-Deep Research), ואחרי ההגשה: הוגש, הדוח נשמר, כמה משימות בלוח",
    "titleEn": "Tasks > Deep Research: step 2 goes through a regular Gemini chat, and after submitting the card says Submitted with the task count",
    "route": "#/task-inbox?deep",
