@@ -1,0 +1,29 @@
+{
+  "group": "ראשי · Main",
+  "target": "main",
+  "now": "2026-12-12T04:44:00+02:00",
+  "boards": [
+    {
+      "id": "MainWearOS",
+      "title": "Wear OS: אישור מסוכן רק בטלפון, אריח וסיבוך עם מונה ממתין, חוזה משותף | High-risk Approve on phone only, Tile + complication with pending count, shared contract",
+      "route": "/design/main-wear",
+      "hub": {},
+      "height": {
+        "desktop": 980,
+        "phone": 1180
+      },
+      "steps": [
+        {
+          "wait": ".wrap"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/design/main-wear",
+          "body": "<!DOCTYPE html><html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#0f1116;font-family:'Heebo',system-ui,sans-serif;color:#e6e8ec;display:flex;justify-content:center;padding:24px 12px}.wrap{width:100%;max-width:780px;display:flex;flex-direction:column;gap:28px}.hdr{font-size:13px;color:#9aa3b5;text-align:center;margin-bottom:-8px}.row{display:flex;gap:18px;flex-wrap:wrap;justify-content:center}.card{background:#181b23;border:1px solid #2a2f3a;border-radius:18px;padding:18px;width:340px;display:flex;flex-direction:column;gap:10px}.lbl{font-size:11px;color:#8b95a8;letter-spacing:.3px;text-transform:uppercase}.ttl{font-size:15px;font-weight:600;color:#f0f2f5;line-height:1.35}.sub{font-size:12px;color:#b3bac9;line-height:1.45}.watch{width:220px;height:220px;margin:6px auto 0;border-radius:50%;background:#000;border:5px solid #2b303c;box-shadow:0 0 0 2px #3f4555;padding:24px 20px 16px;display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden}.whd{display:flex;align-items:center;gap:5px;font-size:10px;color:#a5adc0;margin-bottom:6px}.wic{width:14px;height:14px;border-radius:50%;background:#7ea6ff;color:#0b1220;display:grid;place-items:center;font-size:8px;font-weight:700}.wt{font-size:12px;font-weight:600;margin:4px 0 2px}.wq{font-size:11px;color:#c4c9d6;line-height:1.3}.wa{width:130px;text-align:center;border-radius:999px;padding:6px 0;font-size:12px;font-weight:600;margin-top:6px}.wa.p{background:#7ea6ff;color:#0b1220}.wa.r{background:#5f2b2b;color:#ffdada}.wn{font-size:10px;color:#8b95a8;margin-top:6px;line-height:1.35}.tile{width:160px;height:160px;background:#1c2029;border:1px solid #2f3542;border-radius:22px;margin:8px auto 0;padding:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center}.tc{font-size:36px;font-weight:700;color:#7ea6ff;line-height:1}.tl{font-size:11px;color:#b3bac9}.comp{display:inline-flex;align-items:center;gap:6px;background:#1c2029;border:1px solid #2f3542;border-radius:999px;padding:4px 12px 4px 8px;margin:6px auto 0;font-size:11px;color:#dce1eb}.cdot{width:8px;height:8px;border-radius:50%;background:#7ea6ff}.note{font-size:11px;color:#8b95a8;line-height:1.4;text-align:center;margin-top:4px}@media(max-width:740px){.card{width:100%}}</style></head><body><div class=\"wrap\"><div class=\"hdr\">Wear OS · שינוי בקוד main.tsx (commit 7870e66) · High-risk stays on phone, Tile + complication</div><div class=\"row\"><div class=\"card\"><div class=\"lbl\">אישור מסוכן בשעון · High-risk Approve</div><div class=\"ttl\">אין \"אשר\" בשעון לפעולות מסוכנות</div><div class=\"sub\">מחיקה, push בכוח, אתר תשלום או שליטה במסך → השעון מציג רק \"דחה\" ו\"פתח בטלפון\". האישור עצמו נעשה בטלפון עם נעילה.</div><div class=\"watch\"><div class=\"whd\"><span class=\"wic\">K</span>KesherAI</div><div class=\"wt\">מחכה לך: ניקוי</div><div class=\"wq\">run_command: למחוק תיקיית בנייה ישנה</div><div class=\"wa r\">דחה</div><div class=\"wa\">📱 פתח בטלפון</div><div class=\"wn\">High risk: no one-tap Approve on watch. \"Open on phone\" opens the full card with device lock.</div></div></div><div class=\"card\"><div class=\"lbl\">אריח וסיבוך · Tile + Complication</div><div class=\"ttl\">מונה ממתין על פרק כף היד</div><div class=\"sub\">האריח (Tile) והסיבוך (Complication) מציגים את מספר הבקשות שמחכות לאישור. החוזה בין הטלפון לשעון משותף (shared contract), כך שהמונה תמיד מסונכרן.</div><div class=\"tile\"><div class=\"tc\">3</div><div class=\"tl\">בקשות ממתינות<br/>Pending approvals</div></div><div class=\"comp\"><span class=\"cdot\"></span>3 ממתינות</div><div class=\"note\">הנתונים עוברים בחוזה המשותף (packages/shared). הסיבוך מתעדכן בכל שינוי גם כשהאפליקציה ברקע.</div></div></div></div></body></html>",
+          "contentType": "text/html; charset=utf-8"
+        }
+      ]
+    }
+  ]
+}
