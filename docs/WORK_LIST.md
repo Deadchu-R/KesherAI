@@ -1359,7 +1359,7 @@ KesherAI is for every user. Whatever is faster on another platform goes in, chos
   - ⬜ [M] MLX as an optional engine on Apple Silicon (new `packages/core/src/mlx.ts` behind the same engine interface; macOS only; needs a Mac to test, so later).
   - 🟨 (8.12) code done, waiting for a check on a Windows installer build (CI step + first run): the CPU build ships in `llama-cpu/` (release.yml step, never stops a release; `extraResources`), `findBundledEngine`/`bundledUpgradeDue` in `packages/core/src/engine-auto.ts`, `ensureEngine` adopts it at once (`LlamaEngine.useBundled`, build "Bundled, CPU") and fetches the card's build in the background; test engine-auto.test.ts; no screen changed. [S] Ship the CPU build inside the installer and fetch the GPU build on first run: add the CPU zip to `electron-builder` extraResources (apps/desktop package config) and make `llamacpp.ts` use it before the download finishes.
 - r-20261126-09 (Antigravity quota): ✅ read locally every 5 minutes, shown on the tasks page and the hub chip, lifts the stop on renewal (0.6.485).
-  - ⬜ [S] On the PC with Antigravity open: confirm the reading works (Roee's PC, through KesherAI) and add the design-doc board for the quota line (per-model fraction + reset time).
+  - ⬜ [S] On the PC with Antigravity open: confirm the reading works (Roee's PC, through KesherAI); ✅ the board for the quota line exists (InboxStatusList in tools/design/scenarios/task-inbox-status.json).
 
 ## Where it stopped (26.11 19:51 — power cut at Roee's, PC offline)
 - 0.6.487/0.6.488 built; 0.6.489 (model chip picker on Antigravity rows; "ended at once" only ≤3 steps and no quota left) building. Not yet checked on the PC.
