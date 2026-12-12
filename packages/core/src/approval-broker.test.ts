@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ApprovalBroker, classifyApproval, remoteMayApprove } from "./approval-broker.js";
+import { ApprovalBroker, classifyApproval, phoneApproveBlocked, remoteMayApprove } from "./approval-broker.js";
 
 // These tests only classify and sign strings: no command here is ever run.
 
@@ -102,4 +102,23 @@ test("a broken store file starts fresh with a new key (old challenges no longer 
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("phoneApproveBlocked: when on, a remote yes to a HIGH step is refused; off, LOW/MEDIUM, Deny and the computer are not", () => {
+  const high = { name: "run_command", input: { command: "ls && rm -rf ~" } };
+  const medium = { name: "run_command", input: { command: "npm install left-pad" } };
+  const low = { name: "run_command", input: { command: "git status" } };
+  const on = { setting: true, local: false, decision: "allow" };
+  assert.equal(phoneApproveBlocked(high, on), true);
+  assert.equal(phoneApproveBlocked(high, { ...on, decision: "always" }), true);
+  assert.equal(phoneApproveBlocked({ name: "browser_click", control: { kind: "browser" } }, on), true);
+  assert.equal(phoneApproveBlocked(low, { ...on, forceHigh: true }), true);
+  // Off (the default): as today.
+  assert.equal(phoneApproveBlocked(high, { ...on, setting: false }), false);
+  // LOW and MEDIUM are unaffected.
+  assert.equal(phoneApproveBlocked(medium, on), false);
+  assert.equal(phoneApproveBlocked(low, on), false);
+  // A Deny always works, and the computer itself may approve.
+  assert.equal(phoneApproveBlocked(high, { ...on, decision: "deny" }), false);
+  assert.equal(phoneApproveBlocked(high, { ...on, local: true }), false);
 });

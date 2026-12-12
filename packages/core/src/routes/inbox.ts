@@ -1,5 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
+import { PHONE_HIGH_RISK_REFUSED, phoneApproveBlocked } from "../approval-broker.js";
+import { isLocalRequest } from "../auth.js";
+import { askRisk } from "../notify.js";
 
 /** Something an agent waits for the user to approve, wherever it runs. */
 export interface InboxApproval {
@@ -68,6 +71,11 @@ export async function inboxRoutes(app: FastifyInstance, s: KesherServices): Prom
       return { ok: true };
     }
     const opened = conversationId ? await s.conversations.open(conversationId) : undefined;
+    // Settings › Phone › block high-risk approvals: a yes to a HIGH-risk step from another device is refused.
+    const ev = opened?.session.events.find((e) => e.type === "approval_request" && e.requestId === requestId);
+    if (ev?.type === "approval_request" && phoneApproveBlocked(ev, { setting: s.config.blockHighRiskPhone, local: isLocalRequest(req), decision, forceHigh: !!askRisk(ev) })) {
+      return reply.code(403).send({ error: PHONE_HIGH_RISK_REFUSED, desktopOnly: true });
+    }
     if (!opened?.session.approve(requestId, decision)) return reply.code(404).send({ error: "That request is no longer waiting." });
     return { ok: true };
   });
