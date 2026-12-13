@@ -97,7 +97,7 @@ export function ModelMenu({ models, value, onChange, thinking, auto, gate, debat
   const away = standby && current?.location === "local" ? standbyText(standby) : undefined;
   // Thinking levels this model's server can apply (none: the picker is hidden).
   const levels = thinking && current ? thinkingLevels(current.providerId, current.providerModelId || current.id, current.location) : [];
-  const levelName = (l: ThinkingLevel) => (l === "off" ? L("כבויה", "Off") : l === "low" ? L("נמוכה", "Low") : L("גבוהה", "High"));
+  const levelName = (l: ThinkingLevel) => (l === "off" ? L("מהירה", "Fast") : l === "low" ? L("בינונית", "Medium") : L("עמוקה", "Deep"));
   /** The user's other computers (My devices): each is a connection "device-…". */
   const deviceName = (providerId: string) => (names[providerId] ?? providerId).replace(/\s*\(your computer\)\s*$/i, "");
   const devices = useMemo(() => [...new Set(models.map((m) => m.providerId).filter((p) => p.startsWith("device-")))], [models]);
