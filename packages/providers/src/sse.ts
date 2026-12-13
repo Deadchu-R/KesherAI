@@ -14,6 +14,7 @@
  * }
  * ```
  */
+
 export async function* readSSE(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
   const decoder = new TextDecoder();
   let buffer = "";
