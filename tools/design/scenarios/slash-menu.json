@@ -1,0 +1,171 @@
+{
+  "group": "צ'אט · Chat",
+  "now": "2026-12-13T12:03:00Z",
+  "boards": [
+    {
+      "id": "SlashMenuCommands",
+      "title": "תפריט /: פקודות ופרומפטים שמורים עם בידוד כיוון (dir=auto) וסנכרון הרחבות לטלפון",
+      "titleEn": "Slash menu: commands and saved prompts with dir=auto isolation and extension sync to phone",
+      "route": "#/c/slash1",
+      "height": {
+        "desktop": 720,
+        "phone": 720
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "mocks": [
+        {
+          "url": "**/api/conversations/slash1",
+          "json": {
+            "id": "slash1",
+            "projectId": null,
+            "title": "בדיקת תפריט סלאש",
+            "kind": "code",
+            "modelId": "qwen3-coder",
+            "mode": "ask",
+            "workspace": null,
+            "createdAt": { "$ago": "5m" },
+            "updatedAt": { "$ago": "1m" },
+            "messageCount": 0,
+            "session": {
+              "id": "slash1",
+              "status": "idle",
+              "modelId": "qwen3-coder",
+              "mode": "ask",
+              "workspace": null,
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": []
+          }
+        },
+        {
+          "url": "**/api/conversations/slash1/helpers",
+          "json": { "runs": [], "agents": [] }
+        },
+        {
+          "url": "**/api/prompts",
+          "json": {
+            "prompts": [
+              { "id": "p1", "command": "review", "title": "סקירת קוד / Code review", "text": "סקור את הקוד הבא: {{input}}" },
+              { "id": "p2", "command": "translate", "title": "תרגום מסמך / Translate document", "text": "תרגם לעברית: {{input}}", "hint": "[file]" },
+              { "id": "p3", "command": "summarize", "title": "סיכום שיחה / Summarize chat", "text": "סכם את השיחה עד כה" }
+            ]
+          }
+        },
+        {
+          "url": "**/api/extensions/sync",
+          "method": "POST",
+          "json": {
+            "snapshot": {
+              "commands": [
+                { "command": "review", "title": "סקירת קוד / Code review" },
+                { "command": "translate", "title": "תרגום מסמך / Translate document", "hint": "[file]" },
+                { "command": "summarize", "title": "סיכום שיחה / Summarize chat" }
+              ]
+            }
+          }
+        }
+      ],
+      "steps": [
+        { "wait": "textarea" },
+        { "click": "textarea" },
+        { "type": "/" },
+        { "wait": ".slash-menu" },
+        { "wait": "text=/review" }
+      ],
+      "phoneSteps": [
+        { "wait": "textarea" },
+        { "click": "textarea" },
+        { "type": "/" },
+        { "wait": ".slash-menu" },
+        { "wait": "text=/review" }
+      ]
+    },
+    {
+      "id": "SlashMenuAtMention",
+      "title": "תפריט @: מודלים, ידע ודפים עם בידוד כיוון אוטומטי בעברית ובאנגלית",
+      "titleEn": "@ menu: models, knowledge and pages with automatic direction isolation in Hebrew and English",
+      "route": "#/c/slash2",
+      "height": {
+        "desktop": 720,
+        "phone": 720
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "mocks": [
+        {
+          "url": "**/api/conversations/slash2",
+          "json": {
+            "id": "slash2",
+            "projectId": null,
+            "title": "בדיקת תפריט @",
+            "kind": "code",
+            "modelId": "qwen3-coder",
+            "mode": "ask",
+            "workspace": null,
+            "createdAt": { "$ago": "4m" },
+            "updatedAt": { "$ago": "30s" },
+            "messageCount": 0,
+            "session": {
+              "id": "slash2",
+              "status": "idle",
+              "modelId": "qwen3-coder",
+              "mode": "ask",
+              "workspace": null,
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": []
+          }
+        },
+        {
+          "url": "**/api/conversations/slash2/helpers",
+          "json": { "runs": [], "agents": [] }
+        },
+        {
+          "url": "**/api/knowledge",
+          "json": {
+            "bases": [
+              { "id": "kb1", "name": "מדריך עיצוב / Design guide" },
+              { "id": "kb2", "name": "API Reference" }
+            ]
+          }
+        },
+        {
+          "url": "**/api/pages",
+          "json": {
+            "pages": [
+              { "id": "pg1", "title": "סיכום שבועי / Weekly summary" },
+              { "id": "pg2", "name": "release-notes" }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        { "wait": "textarea" },
+        { "click": "textarea" },
+        { "type": "@" },
+        { "wait": ".at-menu" },
+        { "wait": "text=@qwen" }
+      ],
+      "phoneSteps": [
+        { "wait": "textarea" },
+        { "click": "textarea" },
+        { "type": "@" },
+        { "wait": ".at-menu" },
+        { "wait": "text=@qwen" }
+      ]
+    }
+  ]
+}
