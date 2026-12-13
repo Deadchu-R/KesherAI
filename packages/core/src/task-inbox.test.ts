@@ -69,8 +69,8 @@ test("inbox: ids and branch names are checked strictly", () => {
 });
 
 test("inbox: KesherAI may push only agy/* branches and the inbox branch", async () => {
-  for (const ok of ["agy/c-1-x", "agy/c-1-x-partial", "kesher-inbox"]) assert.equal(pushAllowed(ok), true, ok);
-  for (const no of ["main", "release", "master", "local/c-1-x", "helper/c-1-x", "kesher/x", "agy", "agy/", "+agy/c-1", "agy/c-1:main", ":agy/c-1", "refs/tags/v1", "refs/heads/main", "--force", "agy/../main", "kesher-inbox2", "HEAD", ""]) assert.equal(pushAllowed(no), false, no);
+    for (const ok of ["agy/c-1-x", "agy/c-1-x-partial", "kesher-inbox", "gcode/r-20261202-33-fix", "gcode/c-1-task-r2"]) assert.equal(pushAllowed(ok), true, ok);
+    for (const no of ["main", "release", "master", "local/c-1-x", "helper/c-1-x", "kesher/x", "agy", "agy/", "+agy/c-1", "agy/c-1:main", ":agy/c-1", "refs/tags/v1", "refs/heads/main", "--force", "agy/../main", "kesher-inbox2", "HEAD", "", "gcode", "gcode/", "gcode/../main", "gcode/A"]) assert.equal(pushAllowed(no), false, no);
   // An inbox branch set to main (or anything with a slash) never makes main pushable.
   assert.equal(pushAllowed("main", "main"), false);
   assert.equal(pushAllowed("agy/x", "agy/x"), true);
