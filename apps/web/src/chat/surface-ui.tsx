@@ -41,12 +41,12 @@ const narrow = () => matchMedia("(max-width: 1099px)").matches;
  *
  * @param props - `item` (with its surface and chat), `live`: the model is still working.
  */
-export function SurfaceCard({ item, live = false }: { item: SurfaceItem; live?: boolean }) {
+export function SurfaceCard({ item, live = false, onStop }: { item: SurfaceItem; live?: boolean; onStop?: () => void }) {
   const s = findSurface(item.surface);
   if (s?.card) {
     if (!cards.has(s.id)) cards.set(s.id, lazy(s.card));
     const Card = cards.get(s.id)!;
-    return <Suspense fallback={null}><Card item={item} {...(item.ver ? { ver: item.ver } : {})} live={live} /></Suspense>;
+    return <Suspense fallback={null}><Card item={item} {...(item.ver ? { ver: item.ver } : {})} live={live} {...(onStop ? { onStop } : {})} /></Suspense>;
   }
   return <PlainCard item={item} live={live} name={s ? L(s.title.he, s.title.en) : ""} />;
 }

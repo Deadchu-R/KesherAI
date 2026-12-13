@@ -77,6 +77,8 @@ export interface SurfaceCardProps {
   ver?: number;
   /** The model is still working (a card that first shows then may open the panel on a wide screen). */
   live?: boolean;
+  /** When set, the card may ask the chat to stop sub-agents and finalize the response now. */
+  onStop?: () => void;
 }
 
 /** A selection in a surface's panel, for its "ask about this / change only this" message. */
