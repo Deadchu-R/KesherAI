@@ -18,6 +18,24 @@ Goal: reach Friday 13:00 with the least lost work. Until then:
 
 - Quick answers (13.12, task r-20261213-13): connector tool `kesher_ask` (one prompt, one short answer, no task) for outside agents such as the Bootkeh test game's AI players; code in `packages/core/src/quick-ask.ts`, op `ask` in shared hub-connector.ts; docs in CLAUDE_CONNECTOR.md. Check after the PC updates: kesher_ask "Reply with the word READY" answers READY in under 20 s.
 
+## Night plan 13→14.12 (Roee 22:15: "we can get more done"; written 22:25)
+Who: Claude (this session) + 2 Claude helpers at a time, each in its own worktree; GhostCLI, OpenCode Go and Antigravity take their own queues; the local model only 23:00–08:00. One set release in the morning (Claude), carrying kesher_ask and what merged tonight. Installing 0.6.635 waits for Roee's "תתקין".
+Order follows WORK_LIST (0a, 0a2, then 1, 5, 7, 8, 9, 10, backlog). Each task: search first; if built, mark it done with the commit; else build small, test, WORK_LIST line.
+
+| Cat | Closed in code by morning (expected) | Stays open, and why |
+|---|---|---|
+| 0a Autonomy | r-20261203-32 (key rotation only on 401/402/403/429, deterministic tools/JSON, no dynamic values in the cached prefix: check what exists, close the rest); self-release ready (fixed, waits for the first green PR) | PR CI `[identity]` until a PR run after Roee's 13.12 email setting passes; r-20261213-08 co-editing is a local-model task (night) |
+| 0a2 Architecture audit | nothing to build (report and plans done) | PC/phone checks in NEEDS_ROEE |
+| 0b Remote, several monitors | r-20261201-201 approval cards with 3 tiers (Always / Needs approval / Blocked) on desktop and 390 px phone | real 2-monitor check on the PC |
+| 0c Watch | Antigravity's 5 installer/ADB tasks run on their own (night) | watch + phone device checks; the BLE bridge tasks (r-135/136) need the phone/watch apps: stay open |
+| 1 Check what shipped | n/a | device re-runs |
+| 5 Task dispatcher | r-20261204-29 installer watchdog (installer exit, error shown, lock freed after a timeout, mutex) | the real update on the PC |
+| 7 Travel / sync | r-20261205-63 encrypted token store (safeStorage) + one refresh at a time per server | r-20261203-17 full history in SQLite with delta sync (L, needs a design pass); r-20261130-51 proxy deploy (needs an account) |
+| 8 Connectors and plugins | r-20261201-64 MCP manifest pinning, Unicode tag stripping, password/card field locks; r-20261130-97 plugins and slash commands listed and run from the phone (no secrets) | the Rust gateway / sandbox supervisor tasks (Antigravity) |
+| 9 Phone & hub | OpenCode Go: phone overlay mirror, trusted devices, credential storage, relays 1/3 and 3/3; GhostCLI: 3 design boards | phone checks after the update |
+| 10 Models / platform | r-20261203-20 the 6-point checklist made with each 5-release audit | r-20261201-205 rpc-server tunnel (L); r-20261201-190/192 mini-apps (L, design first) |
+| Backlog | local model 23:00–08:00 takes its 94 queued small tasks | editors at pro level, far future |
+
 ## Start a new chat with this one line
 > המשך עבודה על KesherAI: קרא docs/HANDOFF.md, docs/LEAD_GUIDE.md ו-docs/WORK_LIST.md, ותמשיך מהמשימה הבאה ברשימה.
 
