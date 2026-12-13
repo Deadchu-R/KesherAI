@@ -169,22 +169,22 @@
     "phone": 844
    },
    "steps": [
-    {
-     "wait": ".code-card"
-    },
-    {
-     "click": ".code-card"
-    },
-    {
-     "wait": ".code-hunk"
-    },
-    {
-     "click": ".code-toolbar button:nth-child(3)"
-    },
-    {
-     "wait": ".next-edit-sheet"
-    }
-   ]
+         {
+           "wait": ".code-card"
+         },
+         {
+           "click": ".code-card"
+         },
+         {
+           "wait": ".code-toolbar"
+         },
+         {
+           "click": ".code-toolbar button[title*='עריכה הבאה'], .code-toolbar button[title*='Next edit']"
+         },
+         {
+           "wait": ".next-edit-sheet"
+         }
+       ]
   }
  ]
 }
