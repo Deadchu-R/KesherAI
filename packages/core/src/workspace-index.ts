@@ -9,7 +9,7 @@
  * without changing callers.
  */
 import { readFile } from "node:fs/promises";
-import { basename, extname, relative, resolve } from "node:path";
+import { extname, relative } from "node:path";
 
 /** A symbol found in a source file. */
 export interface WorkspaceSymbol {
