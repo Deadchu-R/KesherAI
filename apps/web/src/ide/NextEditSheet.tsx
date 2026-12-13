@@ -5,18 +5,20 @@ import { editPreview, editStats, isSwipeDown, type NextEdit } from "./next-edit"
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 /**
- * The "next edit" card of the code editor. On a phone it is a bottom sheet in the thumb zone (no Tab or Esc key
- * there): "Suggested edit in FILE (line N) +2/-1" with a small preview and big Apply / Dismiss buttons. Tapping the
- * code outside it or swiping it down dismisses it; Esc does too. On a wide screen it is the same card, in the flow.
- * It acts by itself (no chat message): Apply changes the editor's text through `onApply`.
+ * The "next edit" card of the code editor. On a phone it is a 390 px action sheet in the thumb zone (no Tab or Esc
+ * key there): "Suggested edit in FILE (line N) +2/-1" with a small preview and Accept / Skip / Why buttons. Tapping
+ * the code outside it or swiping it down dismisses it; Esc does too. On a wide screen it is the same card, in the
+ * flow. It acts by itself (no chat message): Accept changes the editor's text through `onApply`; Why asks the model
+ * to explain the suggestion through `onWhy`.
  *
  * @param props.path - The file's name as shown (the folder part is cut).
  * @param props.doc - The text the edit refers to (for the preview and counts).
  * @param props.edit - The suggested edit.
- * @param props.onApply - Apply the edit.
- * @param props.onDismiss - Close without applying.
+ * @param props.onApply - Apply the edit (Accept).
+ * @param props.onDismiss - Close without applying (Skip).
+ * @param props.onWhy - Ask the model why it suggested this edit (Why). Optional; button hides when absent.
  */
-export default function NextEditSheet(p: { path: string; doc: string; edit: NextEdit; onApply: () => void; onDismiss: () => void }) {
+export default function NextEditSheet(p: { path: string; doc: string; edit: NextEdit; onApply: () => void; onDismiss: () => void; onWhy?: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
   const { added, removed } = editStats(p.doc, p.edit);
@@ -67,9 +69,10 @@ export default function NextEditSheet(p: { path: string; doc: string; edit: Next
         {next.map((l, i) => <span key={`n${i}`} className="next-edit-new">{`+ ${l}\n`}</span>)}
       </pre>
       <div className="next-edit-actions">
-        <button type="button" className="primary" onClick={p.onApply}>✓ {L("החל", "Apply")}</button>
-        <button type="button" onClick={p.onDismiss}>✕ {L("דחה", "Dismiss")}</button>
-      </div>
+                <button type="button" className="primary" onClick={p.onApply}>✓ {L("קבל", "Accept")}</button>
+                <button type="button" onClick={p.onDismiss}>✕ {L("דלג", "Skip")}</button>
+                {p.onWhy && <button type="button" onClick={p.onWhy}>? {L("למה", "Why")}</button>}
+              </div>
     </div>
   );
 }
