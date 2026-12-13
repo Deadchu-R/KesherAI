@@ -373,6 +373,32 @@ export const GATE_MAX_STEPS = 4;
 /** How long Stop waits for the running step to end before it leaves the step behind and marks the chat stopped. */
 export const STOP_GRACE_MS = 10_000;
 
+/** How long a step that only changes how the final answer is shown (links, translation, language) may take. */
+export const ANSWER_STEP_MS = 60_000;
+
+/**
+ * A promise's value, or undefined when it fails, takes longer than `ms`, or the signal aborts first (the late value is
+ * dropped).
+ *
+ * @param p - The step.
+ * @param ms - Its deadline.
+ * @param signal - The turn's stop.
+ */
+export function settleWithin<T>(p: Promise<T>, ms: number, signal?: AbortSignal): Promise<T | undefined> {
+  if (signal?.aborted) return Promise.resolve(undefined);
+  return new Promise((resolve) => {
+    const done = (v: T | undefined) => {
+      clearTimeout(t);
+      signal?.removeEventListener("abort", onAbort);
+      resolve(v);
+    };
+    const onAbort = () => done(undefined);
+    const t = setTimeout(() => done(undefined), ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+    p.then(done, () => done(undefined));
+  });
+}
+
 /** The note when Stop had to leave a step behind ({@link STOP_GRACE_MS}). */
 export const STOP_LEFT_BEHIND_NOTE = "Stopped. The last step did not end by itself and was left behind. / נעצר. הצעד האחרון לא הסתיים ונעזב.";
 /** The user messages of history the gate's model sees (its context is short): the last few exchanges only. */
@@ -2041,15 +2067,17 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         }
         let shown = result.text;
         // The final answer without links the app cannot open (invented players and file addresses).
-        if (result.toolCalls.length === 0 && shown) shown = await neutralizeLinks(shown, this.assetExists);
+        // Each step that only changes how the answer is shown has a deadline (found 13.12: a routine's answer came 2.5 h
+        // after the model gave it, every day; on a deadline or Stop the answer is shown as the model wrote it).
+        if (result.toolCalls.length === 0 && shown) shown = (await settleWithin(neutralizeLinks(shown, this.assetExists), ANSWER_STEP_MS, abort.signal)) ?? shown;
         // The live translation of the final answer (the English original stays attached); a failed one falls back to polishAnswer.
-        const translated = live && result.toolCalls.length === 0 && shown.trim() && !abort.signal.aborted ? await live.finish().catch(() => undefined) : undefined;
+        const translated = live && result.toolCalls.length === 0 && shown.trim() && !abort.signal.aborted ? await settleWithin(live.finish(), ANSWER_STEP_MS, abort.signal) : undefined;
         if (translated) shown = translated;
         // The final answer (no more tool calls) in the user's language, when the model wrote it in another one.
         if (!translated && !gated && result.toolCalls.length === 0 && shown.trim() && this.polishAnswer && !abort.signal.aborted) {
           const asked = [...this.messages].reverse().find((m) => m.role === "user");
           const userText = typeof asked?.content === "string" ? withoutNotes(asked.content) : "";
-          const better = await this.polishAnswer(shown, userText, abort.signal).catch(() => undefined);
+          const better = await settleWithin(this.polishAnswer(shown, userText, abort.signal), ANSWER_STEP_MS, abort.signal);
           if (better) shown = better;
         }
         if (shown) this.push({ type: "assistant", turn, text: shown, ...(shown !== result.text ? { original: result.text } : {}), ...(gated ? { by: "gate" as const } : {}) });

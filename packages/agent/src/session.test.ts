@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentEvent, ToolCall } from "@kesher/shared";
-import { AgentSession, STOP_GRACE_MS, STOP_LEFT_BEHIND_NOTE, sortSpecs, typedByUser, withoutNotes, type ModelTurn } from "./session.js";
+import { AgentSession, ANSWER_STEP_MS, settleWithin, STOP_GRACE_MS, STOP_LEFT_BEHIND_NOTE, sortSpecs, typedByUser, withoutNotes, type ModelTurn } from "./session.js";
 import { CODE_TOOLS, type AgentTool } from "./tools.js";
 import { dangerReason, decide } from "./permissions.js";
 import { globToRegExp, resolveInWorkspace } from "./workspace.js";
@@ -255,6 +255,33 @@ test("stop: a model call that ignores the abort is left behind and the chat is m
   assert.equal(session.busy, false);
   assert.equal(session.info().status, "idle");
   assert.ok(session.events.some((e) => e.type === "note" && e.text === `${STOP_LEFT_BEHIND_NOTE} (model m)`), "the note names the step left behind");
+});
+
+test("settleWithin: the value, or undefined on a failure, the deadline or a stop", async (t) => {
+  assert.equal(await settleWithin(Promise.resolve(3), 50), 3);
+  assert.equal(await settleWithin(Promise.reject(new Error("x")), 50), undefined);
+  const stop = new AbortController();
+  const pending = settleWithin(new Promise(() => undefined), 60_000, stop.signal);
+  stop.abort();
+  assert.equal(await pending, undefined);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const late = settleWithin(new Promise(() => undefined), 1000);
+  t.mock.timers.tick(1000);
+  assert.equal(await late, undefined);
+});
+
+test("a final-answer step that never ends does not hold the answer (13.12: routine answers came 2.5 h late)", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const session = new AgentSession({
+    id: "p", modelId: "m", model: async () => ({ text: "Found one item.", toolCalls: [] }), mode: "ask", tools: [], systemPrompt: "",
+    polishAnswer: () => new Promise<string | undefined>(() => undefined),
+  });
+  session.send("go");
+  for (let i = 0; i < 20 && !session.events.some((e) => e.type === "assistant"); i++) {
+    await new Promise((r) => setImmediate(r));
+    t.mock.timers.tick(ANSWER_STEP_MS);
+  }
+  assert.ok(session.events.some((e) => e.type === "assistant" && e.text === "Found one item."), "the answer is shown as the model wrote it");
 });
 
 test("a resumed session expires approvals that were never answered", () => {
