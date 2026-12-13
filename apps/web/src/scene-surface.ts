@@ -3,12 +3,15 @@
  * the Unity, Unreal and Godot tools returned, the diff built from the changes the user approved, and the "Ask about
  * this object" message. No React, so they run in `node:test`.
  */
-import { parseScenePreview, sceneCounts, type SceneDiff, type SceneEngine, type SceneObjectChange } from "@kesher/shared";
+import { parseScenePreview, sceneCounts, translateLayout, type SceneDiff, type SceneEngine, type SceneObjectChange } from "@kesher/shared";
 
 import { SCENE_TOOLS } from "./surface-files";
 
 /** The scene tools whose results open the surface, with their engine (defined in surface-files.ts for the small surface index). */
 export { SCENE_TOOLS };
+
+/** Cross-engine layout translate (GE-28): re-exported here so the scenes panel imports it from the surface module. */
+export { translateLayout };
 
 /** The engine's name for the card and panel. */
 export const ENGINE_TITLE: Record<SceneEngine, { he: string; en: string }> = {

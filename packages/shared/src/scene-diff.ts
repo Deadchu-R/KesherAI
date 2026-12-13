@@ -201,3 +201,75 @@ export function parseScenePreview(preview: string): { diff: SceneDiff; text: str
 export function previewText(preview: string): string {
   return parseScenePreview(preview)?.text ?? preview;
 }
+
+/**
+ * Maps a property name between Unity YAML and Unreal stand-in layouts for the cross-engine translate (GE-28).
+ * Returns undefined when there is no known equivalent, so the caller keeps the original name.
+ */
+const PROP_MAP: Record<string, Record<string, string>> = {
+  "unity:unreal": {
+    position: "RelativeLocation",
+    rotation: "RelativeRotation",
+    scale: "RelativeScale3D",
+    "Transform.position": "RelativeLocation",
+    "Transform.rotation": "RelativeRotation",
+    "Transform.localScale": "RelativeScale3D",
+    "m_LocalPosition": "RelativeLocation",
+    "m_LocalRotation": "RelativeRotation",
+    "m_LocalScale": "RelativeScale3D",
+  },
+  "unreal:unity": {
+    RelativeLocation: "position",
+    RelativeRotation: "rotation",
+    RelativeScale3D: "scale",
+  },
+};
+
+const TYPE_MAP: Record<string, Record<string, string>> = {
+  "unity:unreal": {
+    GameObject: "Actor",
+    Transform: "SceneComponent",
+    MeshRenderer: "StaticMeshComponent",
+    BoxCollider: "BoxCollisionComponent",
+    Rigidbody: "PrimitiveComponent",
+    Light: "PointLightComponent",
+    Camera: "CameraComponent",
+  },
+  "unreal:unity": {
+    Actor: "GameObject",
+    StaticMeshActor: "GameObject",
+    StaticMeshComponent: "MeshRenderer",
+    BoxCollisionComponent: "BoxCollider",
+    PointLightComponent: "Light",
+    CameraComponent: "Camera",
+    SceneComponent: "Transform",
+  },
+};
+
+/**
+ * Translates a scene diff's layout between Unity YAML and Unreal stand-in names so the same change can be read on
+ * either side of a cross-engine workflow (GE-28). Godot passes through unchanged. Pure: no engine access.
+ *
+ * When source and target are the same engine, the diff is returned as-is (no copy). Unknown props and types are
+ * kept, so nothing is lost on a partial map.
+ *
+ * @param diff - The source diff.
+ * @param target - The engine to translate into.
+ * @returns A new diff with mapped names/types/props, or the original when no translation applies.
+ */
+export function translateLayout(diff: SceneDiff, target: SceneEngine): SceneDiff {
+  if (diff.engine === target) return diff;
+  const key = `${diff.engine}:${target}` as const;
+  const propMap = PROP_MAP[key];
+  const typeMap = TYPE_MAP[key];
+  if (!propMap && !typeMap) return diff;
+  const objects = diff.objects.map((o): SceneObjectChange => {
+    const next: SceneObjectChange = { ...o };
+    if (typeMap && o.type && typeMap[o.type]) next.type = typeMap[o.type];
+    if (propMap && o.props?.length) {
+      next.props = o.props.map((p) => ({ ...p, ...(propMap[p.name] ? { name: propMap[p.name]! } : {}) }));
+    }
+    return next;
+  });
+  return { ...diff, engine: target, objects };
+}
