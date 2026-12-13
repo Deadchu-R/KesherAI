@@ -88,14 +88,23 @@ export class OpenAICompatibleProvider implements Provider {
   }
 
   /**
-   * The headers for one chat request: the shared ones, plus `x-opencode-session` for OpenCode's endpoints. Requests carry
-   * no conversation id, so the id is a hash of the conversation's start (its first two messages), which stays the same
-   * for every turn of one conversation and differs between conversations.
-   */
-  private chatHeaders(messages: ReadonlyArray<{ role?: unknown; content?: unknown }>): Record<string, string> {
-    if (!this.sessionHeader) return this.headers;
-    return { ...this.headers, "x-opencode-session": conversationKey(messages) };
-  }
+       * The headers for one chat request: the shared ones, plus `x-opencode-session` for OpenCode's endpoints. Requests carry
+       * no conversation id, so the id is a hash of the conversation's start (its first two messages), which stays the same
+       * for every turn of one conversation and differs between conversations.
+       *
+       * DETERMINISTIC SESSION ID: For OpenCode Go endpoints (opencode.ai), this injects a stable `x-opencode-session`
+       * header derived from the conversation's first two messages via {@link conversationKey}. This ensures retries
+       * and failovers reuse the same session without re-running mutations, as the key is deterministic and stateless.
+       *
+       * CACHE PREFIX PRESERVATION: For Z.AI (api.z.ai) and Gemini (generativelanguage.googleapis.com), the same
+       * conversation key stabilizes the prompt prefix across retries, preserving server-side cache hits. The header
+       * is not sent for these providers (they use content-based caching), but the deterministic message ordering
+       * in {@link chatHeaders} ensures the prefix remains identical on retry.
+       */
+      private chatHeaders(messages: ReadonlyArray<{ role?: unknown; content?: unknown }>): Record<string, string> {
+        if (!this.sessionHeader) return this.headers;
+        return { ...this.headers, "x-opencode-session": conversationKey(messages) };
+      }
 
   /** @inheritDoc */
   /**

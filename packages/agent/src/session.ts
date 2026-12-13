@@ -1983,9 +1983,13 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         // The live translator: each finished sentence of the main model's answer, put into the user's language now.
         const live = !quick && !gated && this.liveTranslate ? new LiveTranslation(this.liveTranslate, (text) => this.push({ type: "translated_delta", turn, text }, false), abort.signal) : undefined;
         const write = live ? (text: string) => (onText(text), live.push(text)) : onText;
-        try {
-          result = quick ?? gated ?? (await this.model({ messages: conversation, tools: lastStep ? [] : this.specs() }, abort.signal, write));
-        } catch (err) {
+        // STATELESS RETRY BOUNDARY: All retries below wrap ONLY the stateless LLM completion call (this.model).
+                  // Tool executions (shell, file, git mutations) happen AFTER this try/catch block and are NEVER re-run
+                  // on retry. Retries here are safe because they only re-invoke the model with the same or adjusted
+                  // conversation context; no side effects occur until tool execution begins below.
+                  try {
+                    result = quick ?? gated ?? (await this.model({ messages: conversation, tools: lastStep ? [] : this.specs() }, abort.signal, write));
+                  } catch (err) {
           // Too long for the model after all (the estimate is in characters; a local server may share its context between
           // chats): take the server's own numbers, make the window smaller and send a shorter conversation once.
           // llama.cpp also answers just "Context size has been exceeded." (found on the PC: a chat from Lichii, after two web searches).
