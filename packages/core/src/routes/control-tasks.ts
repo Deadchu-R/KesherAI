@@ -71,6 +71,38 @@ export async function controlTaskRoutes(app: FastifyInstance, s: KesherServices)
  *
  * @param s - Services.
  */
+/**
+ * CD-7: a computer-task bubble that waits gets a push after 10 s if nobody has seen it. Uses the existing
+ * notifier (``ask``) and the existing watchers: while the live view (or any screen showing the chat) is open, no
+ * push. Set by server.ts once (like the other notifier hooks); without it, no push.
+ *
+ * @param s - Services.
+ * @param taskId - The computer task's id.
+ * @param question - The question (truncated, no secrets).
+ */
+export const bubblePushTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const BUBBLE_AFTER_MS = 10_000;
+export function bubblePush(s: KesherServices, taskId: string, question: string): void {
+  const prev = bubblePushTimers.get(taskId);
+  if (prev) clearTimeout(prev);
+  const t = setTimeout(() => {
+    bubblePushTimers.delete(taskId);
+    if (s.conversations) {
+      const view = s.controlTasks?.view(taskId);
+      if (!view?.overlay?.bubble?.pending) return;
+    }
+    void s.notifier?.ask({
+      title: { he: "ממתין לתשובה", en: "Waiting for you" },
+      body: { he: "משימת המחשב ממתינה לתשובה. פתח את ״מה הסוכן עושה״ כדי לראות ולענות.", en: "A computer task is waiting for an answer. Open \u201cWhat the agent is doing\u201d to see and answer." },
+      tag: `control-task:${taskId}`,
+      convId: undefined,
+      actions: [{ id: "open", label: { he: "פתח", en: "Open" } }],
+    }).catch(() => undefined);
+  }, BUBBLE_AFTER_MS);
+  t.unref?.();
+  bubblePushTimers.set(taskId, t);
+}
+
 export function buildControlTasks(s: KesherServices): ControlTasks {
   const logFile = join(s.paths.root, "logs", "main.log");
   const gemini = geminiPlanner(s.registry);
@@ -99,6 +131,9 @@ export function buildControlTasks(s: KesherServices): ControlTasks {
         // a log that cannot be written never stops a task
       }
     },
+    // CD-7 phone mirror: a bubble that waits 10 s unseen gets a push (existing notifier). Imported lazily to avoid
+    // a cycle (notify.ts imports chat asks from conversations, not from here, but keep the wiring one-way).
+    onBubble: (taskId, question) => bubblePush(s, taskId, question),
   });
 }
 

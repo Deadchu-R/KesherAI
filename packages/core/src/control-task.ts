@@ -66,6 +66,14 @@ export interface ControlTaskHost {
   log(line: string): void;
   /** Tells screens that something changed (the live view polls anyway; optional). */
   changed?(): void;
+  /**
+   * CD-7: called when an overlay bubble starts waiting (a `needs-you` question). The server pushes a phone
+   * notification after 10 s if nobody has seen it; the app wires this to the existing notifier. Optional.
+   *
+   * @param taskId - The computer task's id.
+   * @param question - The question (truncated, no secrets).
+   */
+  onBubble?(taskId: string, question: string): void;
 }
 
 /** One step as screens show it. */
@@ -319,6 +327,8 @@ export class ControlTasks {
     this.host.log(scrubLog(`[computer-task] ${r.view.id} needs you: ${question}`));
     void this.lastShot(r);
     this.host.changed?.();
+    // CD-7: the phone gets this bubble (the live view polls the overlay); the server pushes after 10 s unseen.
+    this.host.onBubble?.(r.view.id, r.view.question);
     const answer = await new Promise<string | undefined>((resolve) => {
       const t = setTimeout(() => resolve(undefined), ANSWER_WAIT_MS);
       t.unref?.();
@@ -488,7 +498,11 @@ export class ControlTasks {
         }
         if (step.do === "ask") {
           const t0 = this.now();
+          r.view.overlay = { caption: stepWord(step), bubble: { text: (step.question || "The task needs you.").slice(0, 600), pending: true } };
+          this.host.changed?.();
           const a = await this.ask(r, step.question || "The task needs you.");
+          r.view.overlay = { caption: `Step ${r.view.step} of ${r.view.maxSteps}` };
+          this.host.changed?.();
           deadline += this.now() - t0;
           add({ action: "asked you", note: step.question ?? "", ok: true });
           history.push(`${r.view.step}. You asked the owner: ${step.question}. Owner answered: ${a}`);
@@ -516,7 +530,12 @@ export class ControlTasks {
           history.push(`${r.view.step}. REFUSED ${describe(step, target)}: ${verdict.reason}`);
           if (++refusals >= 3) {
             const t0 = this.now();
-            const a = await this.ask(r, `It keeps trying something that is not allowed (${verdict.reason}). Do that part yourself, then tell me how to go on.`);
+            const askText = `It keeps trying something that is not allowed (${verdict.reason}). Do that part yourself, then tell me how to go on.`;
+            r.view.overlay = { caption: describe(step, target), bubble: { text: askText.slice(0, 600), pending: true } };
+            this.host.changed?.();
+            const a = await this.ask(r, askText);
+            r.view.overlay = { caption: `Step ${r.view.step} of ${r.view.maxSteps}` };
+            this.host.changed?.();
             deadline += this.now() - t0;
             history.push(`${r.view.step}. Owner: ${a}`);
             refusals = 0;
@@ -528,7 +547,12 @@ export class ControlTasks {
           const app = (step.app ?? "").replace(/\.exe$/i, "");
           if (!allowed.has(app.toLowerCase())) {
             const t0 = this.now();
-            const a = await this.ask(r, `May it use ${app}? Answer yes, or tell it what to do instead.`);
+            const askText = `May it use ${app}? Answer yes, or tell it what to do instead.`;
+            r.view.overlay = { caption: `open ${app}`, bubble: { text: askText.slice(0, 600), pending: true } };
+            this.host.changed?.();
+            const a = await this.ask(r, askText);
+            r.view.overlay = { caption: `Step ${r.view.step} of ${r.view.maxSteps}` };
+            this.host.changed?.();
             deadline += this.now() - t0;
             if (!isYes(a)) {
               history.push(`${r.view.step}. The owner did not allow ${app}: ${a}`);
@@ -549,7 +573,12 @@ export class ControlTasks {
         const askWhy = verdict?.kind === "ask" ? verdict.reason : t.askFirst?.(run.input);
         if (askWhy) {
           const t0 = this.now();
-          const a = await this.ask(r, `${describe(step, target)}: ${askWhy} Answer yes to let it, or tell it what to do instead.`);
+          const askText = `${describe(step, target)}: ${askWhy} Answer yes to let it, or tell it what to do instead.`;
+          r.view.overlay = { caption: describe(step, target), bubble: { text: askText.slice(0, 600), pending: true } };
+          this.host.changed?.();
+          const a = await this.ask(r, askText);
+          r.view.overlay = { caption: `Step ${r.view.step} of ${r.view.maxSteps}` };
+          this.host.changed?.();
           deadline += this.now() - t0;
           if (!isYes(a)) {
             history.push(`${r.view.step}. The owner said no to ${describe(step, target)}: ${a}`);
@@ -557,6 +586,8 @@ export class ControlTasks {
           }
         }
         // 6. Act.
+        r.view.overlay = overlayForStep(stepWord(step, target), target);
+        this.host.changed?.();
         try {
           const out = await runTool(t, run.input);
           refusals = 0;
@@ -611,6 +642,28 @@ function isYes(a: string): boolean {
 /** Whether an error is computer control's Stop. */
 function isStop(e: unknown): boolean {
   return /pressed Stop/i.test((e as Error)?.message ?? "");
+}
+
+/**
+ * The overlay (phone mirror, CD-7) for one step: the step's words and the target's place from the screen's
+ * click point. A step that waits is shown as a caption plus a bubble; the code sets both explicitly.
+ *
+ * @param caption - The step's short text (`stepWord`).
+ * @param target - The screen point as "x,y" (from `clickPoint`); empty means no marker.
+ * @returns The overlay state for the phone mirror.
+ */
+export function overlayForStep(caption: string, target: string): NonNullable<ControlTaskView["overlay"]> {
+  const [xs, ys] = target.split(",");
+  const x = Number(xs);
+  const y = Number(ys);
+  const o: NonNullable<ControlTaskView["overlay"]> = { caption: caption.slice(0, 160) };
+  if (Number.isFinite(x) && Number.isFinite(y) && (x || y)) o.cursor = { x: Math.round(x), y: Math.round(y) };
+  return o;
+}
+
+/** The step's words for the overlay caption (mirrored on the phone in Hebrew by `stepWordHe`). */
+function stepWord(s: PlanStep, target?: { type?: string; name?: string }): string {
+  return describe(s, target);
 }
 
 /** A step in a few words for the steps list and the log (never the typed text: it may be private). */
