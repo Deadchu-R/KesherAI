@@ -251,14 +251,14 @@
    ]
   },
   {
-   "id": "UnityCompileFailed",
-   "title": "Unity: חבילת KesherAI לא התקמפלה בגרסה הזאת, עם השגיאה הראשונה ו\"המר עם AI\"",
-   "titleEn": "Unity: the KesherAI package did not compile in this version, with the first error and \"Convert with AI\"",
-   "route": "#/unity",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
+       "id": "UnityCompileFailed",
+       "title": "Unity: חבילת KesherAI לא התקמפלה בגרסה הזאת, עם השגיאה הראשונה ו\"המר עם AI\" (390px)",
+       "titleEn": "Unity: the KesherAI package did not compile in this version, with the first error and \"Convert with AI\" (390px)",
+       "route": "#/unity",
+       "viewports": [
+        "desktop",
+        "phone-390"
+       ],
    "height": {
     "desktop": 1100,
     "phone": 1900
@@ -415,15 +415,15 @@
         ]
        },
        {
-        "id": "UnityCompileFailedInChat",
-        "title": "Unity בצ'אט: חבילת KesherAI לא התקמפלה, השגיאה הראשונה ו\"המר עם AI\" בתוך ההודעה",
-        "titleEn": "Unity in chat: the KesherAI package did not compile, first error and \"Convert with AI\" inside the message",
-        "route": "#/c/c301",
-        "viewports": [
-         "desktop",
-         "phone"
-        ],
-        "locale": "he",
+                 "id": "UnityCompileFailedInChat",
+                 "title": "Unity בצ'אט: חבילת KesherAI לא התקמפלה, השגיאה הראשונה ו\"המר עם AI\" בתוך ההודעה (390px)",
+                 "titleEn": "Unity in chat: the KesherAI package did not compile, first error and \"Convert with AI\" inside the message (390px)",
+                 "route": "#/c/c301",
+                 "viewports": [
+                  "desktop",
+                  "phone-390"
+                 ],
+                 "locale": "he",
         "height": {
          "desktop": 800,
          "phone": 844
@@ -452,16 +452,62 @@
          }
         ],
         "steps": [
-         {
-          "wait": ".compile-failed"
-         },
-         {
-          "waitMs": 400
-         }
-        ]
-       },
-       {
-        "id": "EngineConvertedReady",
+                   {
+                    "wait": ".compile-failed"
+                   },
+                   {
+                    "waitMs": 400
+                   }
+                  ]
+                 },
+                 {
+                  "id": "UnityCompileFailedInChatEn",
+                  "title": "Unity in chat: the KesherAI package did not compile, first error and \"Convert with AI\" inside the message (390px)",
+                  "titleEn": "Unity in chat: the KesherAI package did not compile, first error and \"Convert with AI\" inside the message (390px)",
+                  "route": "#/c/c301",
+                  "viewports": [
+                   "desktop",
+                   "phone-390"
+                  ],
+                  "locale": "en",
+                  "height": {
+                   "desktop": 800,
+                   "phone": 844
+                  },
+                  "mocks": [
+                   {
+                    "url": "**/api/engine-plugins/unity-compile*",
+                    "json": {
+                     "project": "Door",
+                     "editor": "2020.3.48f1",
+                     "state": "failed",
+                     "version": "0.2.13",
+                     "errors": [
+                      "Editor/KesherGraph.cs(41,17): error CS0246: The type or namespace name 'GraphReference' could not be found",
+                      "Editor/KesherMoves.cs(88,9): error CS1061: 'SceneView' does not contain a definition for 'drawGizmos'"
+                     ]
+                    }
+                   },
+                   {
+                    "url": "**/api/engine-plugins/converted?*",
+                    "json": {
+                     "ready": [],
+                     "installed": [],
+                     "job": null
+                    }
+                   }
+                  ],
+                  "steps": [
+                   {
+                    "wait": ".compile-failed"
+                   },
+                   {
+                    "waitMs": 400
+                   }
+                  ]
+                 },
+                 {
+                  "id": "EngineConvertedReady",
    "title": "תוסף מנוע: \"תוסף שהומר ב-AI מוכן\" — סקירה (קבצים ושינויים, אזהרה) ו\"התקן עותק זה\"",
    "titleEn": "Engine plugin: \"AI-converted plugin is ready\" — review (files, changes, warning) and \"Install this copy\"",
    "route": "#/unity",
