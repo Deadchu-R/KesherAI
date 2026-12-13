@@ -165,8 +165,8 @@
      "wait": ".dialog[role=alertdialog]"
     },
     {
-     "waitMs": 245000
-    }
+           "waitMs": 241000
+          }
    ]
   },
   {
@@ -346,11 +346,66 @@
    ]
   },
   {
-   "viewports": [
-    "chat"
-   ],
-   "locale": "he",
-   "id": "ReconnectInChat",
+       "viewports": [
+        "phone"
+       ],
+       "locale": "he",
+       "id": "ReconnectAndroidRedirect",
+       "title": "הפניה לכתובת האפליקציה באנדרואיד: אחרי 75 שניות בלי תשובה, המסך מפנה ל-ANDROID_APP_ORIGIN כי localhost לא מהימן עוד",
+       "titleEn": "Android app redirect: after 75 s without a reply, the screen navigates to ANDROID_APP_ORIGIN because localhost is no longer trusted",
+       "route": "#/updates",
+       "height": {
+        "phone": 900
+       },
+       "mocks": [
+        {
+         "url": "**/api/version",
+         "abort": true
+        },
+        {
+         "url": "**/api/updates/progress",
+         "json": {
+          "running": false
+         }
+        },
+        {
+         "url": "**/api/system/restart",
+         "method": "POST",
+         "json": {
+          "ok": true
+         }
+        }
+       ],
+       "steps": [
+        {
+         "local": {
+          "key": "kesher-token",
+          "value": "design"
+         }
+        },
+        {
+         "eval": "Object.defineProperty(window, 'Capacitor', { value: { isNativePlatform: () => true }, configurable: true })"
+        },
+        {
+         "wait": "p.row.muted.small button:has-text(\"KesherAI\")"
+        },
+        {
+         "click": "p.row.muted.small button:has-text(\"KesherAI\")"
+        },
+        {
+         "wait": ".dialog[role=alertdialog]"
+        },
+        {
+         "waitMs": 76000
+        }
+       ]
+      },
+      {
+       "viewports": [
+        "chat"
+       ],
+       "locale": "he",
+       "id": "ReconnectInChat",
    "title": "מסך ההתחברות מחדש בתוך הצ'אט: דיאלוג זהה לזה שבדפדפן, מוצג ככרטיס בתוך זרם השיחה",
    "titleEn": "The Reconnect screen inside the chat: same dialog as the browser one, shown as a card in the conversation stream",
    "route": "#/chat",
