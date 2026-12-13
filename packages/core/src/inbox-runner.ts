@@ -513,6 +513,9 @@ export interface GhostcliRunLog {
   lanes: number;
 }
 
+/** The most tasks one GhostCLI pass takes from other executors' queues (each runs before the next is taken). */
+export const GHOSTCLI_PULLS_PER_PASS = 50;
+
 /** GhostCLI's most tasks at once (11.12: more than 3 heavy runs drew "too many requests"). */
 export const GHOSTCLI_MAX_LANES = 3;
 
@@ -528,6 +531,26 @@ export function ghostcliLanes(parallel: number | undefined, serialUntil: number,
   if (serialUntil > now) return 1;
   const n = Math.round(Number(parallel ?? 3));
   return Number.isFinite(n) ? Math.min(GHOSTCLI_MAX_LANES, Math.max(1, n)) : 3;
+}
+
+/**
+ * Whether a free GhostCLI lane may take this waiting task from OpenCode Go or Gemini code (13.12: GhostCLI sat idle
+ * all morning while 60 of its own tasks, handed on to OpenCode Go, waited there for OpenCode's daily cap). Only the
+ * first gate: the caller also checks the relay's content rule and the privacy scan before it moves the task.
+ *
+ * @param t - The task.
+ * @param busy - Ids of tasks running now on another executor.
+ */
+export function ghostcliMayPull(t: Pick<InboxTaskView, "id" | "runBy" | "executor" | "status" | "onlyThis" | "kind" | "risk" | "sensitivity">, busy: ReadonlySet<string>): boolean {
+  if (busy.has(t.id)) return false;
+  if (t.status !== "waiting" && t.status !== "deferred-quota") return false;
+  if (t.runBy !== "opencode" && t.runBy !== "gemini-code") return false;
+  if (t.kind === "research") return false;
+  // "Only this executor" on another executor is the user's lock; on GhostCLI it brings the task home.
+  if (t.onlyThis && t.executor !== "ghostcli") return false;
+  if (t.risk === "high") return false;
+  if (isTaskSensitivity(t.sensitivity) && t.sensitivity.level === "sensitive") return false;
+  return true;
 }
 
 /**
@@ -2956,6 +2979,40 @@ export class TaskInbox {
   }
 
   /**
+   * Moves one waiting OpenCode Go or Gemini code task to GhostCLI while GhostCLI has a free lane and nothing of its own:
+   * the next in the queue's order that passes {@link ghostcliMayPull}, the relay's content rule and the privacy scan.
+   * Nothing moves while GhostCLI is off, at its cap, cooling down or did not answer its last check.
+   *
+   * @returns True when a task was moved (the GhostCLI loop runs it).
+   */
+  private async pullToGhostcli(): Promise<boolean> {
+    if (!this.gc.enabled || !this.saved.relayHealth?.ok || this.ghostcliBlocked()) return false;
+    const busy = new Set([this.opencodeStop?.id, this.geminiCodeStop?.id].filter((x): x is string => !!x));
+    const skip = new Set<string>();
+    for (let i = 0; i < 25; i++) {
+      const t = this.pickNext((x) => !skip.has(x.id) && ghostcliMayPull(x, busy));
+      if (!t) return false;
+      const f = this.failoverTask(t);
+      if (!f.relayOk || f.sensitive) {
+        skip.add(t.id);
+        continue;
+      }
+      const from = EXECUTOR_NAMES[t.runBy] ?? t.runBy;
+      t.runBy = "ghostcli";
+      if (t.model && !this.offersModel("ghostcli", t.model)) delete t.model;
+      t.branch = branchFor(t, "ghostcli");
+      if (t.status === "deferred-quota") {
+        t.status = "waiting";
+        delete t.retryAt;
+      }
+      t.note = `GhostCLI had a free lane: it took this task from ${from} (no sensitive content).`;
+      await this.save();
+      return true;
+    }
+    return false;
+  }
+
+  /**
    * Runs the GhostCLI tasks by themselves, up to `ghostcli.parallel` at once ({@link ghostcliLanes}), beside OpenCode Go's (another service): the same coding
    * agent, its own on/off, daily cap, model order and 429 cooldowns. A task waits with a note while GhostCLI is off, has
    * no key or is at today's cap.
@@ -3045,6 +3102,7 @@ export class TaskInbox {
     const tried = new TryCounter(MAX_TRIES_PER_PASS); // a few tries per task per pass (see doOpencode)
     const lanes = new Set<Promise<void>>();
     let blocked = false;
+    let pulls = 0;
     for (;;) {
       if (blocked) break;
       // Every lane is busy: wait for one to end, or for a new task to be queued.
@@ -3055,6 +3113,11 @@ export class TaskInbox {
       if (this.dc.on) await this.refreshOrder().catch(() => undefined);
       const t = this.pickNext((x) => x.runBy === "ghostcli" && !this.ghostcliActive.has(x.id) && (x.status === "waiting" || x.status === "deferred-quota") && !(x.status === "deferred-quota" && (x.retryAt ?? 0) > this.now()) && !tried.spent(x.id));
       if (!t) {
+        // Nothing of its own: a free lane takes a safe task waiting on OpenCode Go or Gemini code.
+        if (pulls < GHOSTCLI_PULLS_PER_PASS && (await this.pullToGhostcli())) {
+          pulls++;
+          continue;
+        }
         if (!lanes.size) return;
         await this.ghostcliWait(lanes);
         continue;
