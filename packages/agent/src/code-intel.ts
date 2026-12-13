@@ -407,7 +407,7 @@ export const codeMapTool: AgentTool = {
   risk: "read",
   spec: {
     name: "code_map",
-    description: "Map of the project: source files with the classes, functions and methods they define, the files the rest of the project uses most first. Call it first in a project you do not know (with `query` for the task's words, e.g. 'health damage'), then read only the files you need. Much cheaper than list_files plus reading files. Optional `path`: a subfolder.",
+    description: "Project map: source files with the classes/functions/methods they define, most-used files first. Call first in an unknown project (with `query` = task words, e.g. 'health damage'), then read only what's needed — much cheaper than list_files + reading. Optional `path`: subfolder.",
     inputSchema: { type: "object", properties: { query: { type: "string", description: "Words of the task: matching files come first." }, path: { type: "string" } } },
   },
   async run(input, ctx) {

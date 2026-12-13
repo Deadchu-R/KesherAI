@@ -250,7 +250,7 @@ const listFiles: AgentTool = {
   spec: {
     name: "list_files",
     description:
-      "List files in the project folder, recursively. Use a glob to narrow it (e.g. \"src/**/*.ts\"). Skips .git, node_modules and build folders. Big files are marked with their size: do not read those whole.",
+      "List files in the project folder, recursively; narrow with a glob (e.g. \"src/**/*.ts\"). Skips .git/node_modules/build folders; big files are marked — don't read them whole.",
     inputSchema: {
       type: "object",
       properties: {
@@ -294,7 +294,7 @@ const readFileTool: AgentTool = {
   risk: "read",
   spec: {
     name: "read_file",
-    description: `Read a text file from the project. Returns numbered lines. A file of more than ${LARGE_FILE_LINES} lines is not returned whole: you get its first ${LARGE_FILE_HEAD} lines and the total line count. For a file that may be big (a log, a data file, a bundle; list_files marks big ones) do NOT ask for all of it: search for the word first, then read about 100 lines around the hit with offset and limit.`,
+    description: `Read a text file from the project (numbered lines). Over ${LARGE_FILE_LINES} lines: first ${LARGE_FILE_HEAD} lines + total count only. For a possibly-big file (log/data/bundle; list_files marks them) don't ask for all of it: search first, then read ~100 lines around the hit with offset/limit.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -603,13 +603,13 @@ const runCommandTool: AgentTool = {
   spec: {
     name: "run_command",
     description:
-      "Run a shell command in the project folder (cmd on Windows, sh elsewhere) and return its output and exit code. Use it to build, test, run git status, install packages. Use background:true for builds, installs, servers and anything over about 30 seconds: it returns at once with an id, you keep working, and the chat gets a new turn when it ends (read its output with command_output, tail or grep, never whole).",
+      "Run a shell command in the project folder (cmd on Windows, sh elsewhere); returns output and exit code. For builds/installs/servers or anything over ~30 s use background:true: it returns an id at once, you keep working, and the chat gets a new turn when it ends (read output with command_output, tail/grep, never whole).",
     inputSchema: {
       type: "object",
       properties: {
         command: { type: "string", description: "The command line." },
         purpose: { type: "string", description: "One short sentence for the user, in their language: what this command does and why it is needed now. Shown when they approve it." },
-        timeout_seconds: { type: "integer", description: "Stop after this many seconds (default 120, max 600). Not used with background. A command still running at the timeout is not stopped: it moves to the background (you get its id)." },
+        timeout_seconds: { type: "integer", description: "Seconds before stop (default 120, max 600); ignored with background. Still running at timeout: moves to background, returns its id." },
         background: { type: "boolean", description: "Start it and return at once (see above); the output goes to a file." },
         output_filter: { type: "string", enum: [...OUTPUT_FILTER_LEVELS], description: "Noise removed from the output: light (default: colours, progress rewrites, repeated lines), normal (also progress bars, download/compile chatter, passing tests when some fail), strict (long output: only errors, warnings and the end), off (everything)." },
       },
@@ -641,7 +641,7 @@ export const ASK_USER_TOOL = "ask_user";
 export const askUserSpec: ToolSpec = {
   name: ASK_USER_TOOL,
   description:
-    "Ask the user and wait for the answer. Use it when the request is ambiguous, when a choice is really theirs (e.g. which library, which style), or before something large or costly to redo. Ask up to 4 questions at once with `questions`: each a short header, the question, 2–4 options (the recommended one first, its label ending with \"(recommended)\"), a one-line description of what each option leads to, and multiSelect when several can be picked. The user can always type their own answer. Never ask what you can find out yourself.",
+    "Ask the user and wait. Use when the request is ambiguous, the choice is really theirs (library, style), or before something large/costly to redo. Up to 4 questions via `questions`: short header, question, 2–4 options (recommended first, label ending \"(recommended)\"), one line per option on what it leads to, multiSelect if several may be picked. The user can always type their own answer; never ask what you can find out yourself.",
   inputSchema: {
     type: "object",
     properties: {
