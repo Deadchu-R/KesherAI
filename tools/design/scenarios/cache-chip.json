@@ -1,7 +1,7 @@
 {
  "group": "צ'אט · Prompt cache chip",
- "now": "2026-12-13T15:27:00+02:00",
-   "note": "Re-checked 2026-12-13 against CacheChip.tsx after revert 87cb5c8; the existing boards (Soon/Expired/Quiet/Busy/Local + EN) already match the restored logic, so only metadata was updated.",
+ "now": "2026-12-13T12:27:00Z",
+   "note": "Re-checked 2026-12-13 against CacheChip.tsx after revert 87cb5c8: the chip boards (Soon/Expired/Quiet/Busy/Local + EN) match the restored logic - countdown in the last minute, \"פג\" for up to 30 minutes after, hidden while busy or without cacheTtl. Added CacheChipImgFork/CacheChipImgForkEn from commit 208b89b: after an image analysis the last answer offers \"Continue without the picture\" beside the expiry chip.",
  "mocks": [],
  "boards": [
   {
@@ -721,6 +721,226 @@
     },
     {
      "wait": ".cache-chip"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "CacheChipImgFork",
+   "title": "צ'אט אחרי ניתוח תמונה: התשובה האחרונה מציגה \"להמשיך בלי התמונה\" ושבב המטמון סופר לאחור 0:42",
+   "titleEn": "After an image analysis: the last answer offers \"Continue without the picture\" and the cache chip counts down 0:42",
+   "route": "#/c/cc8",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/cc8",
+     "json": {
+      "id": "cc8",
+      "projectId": null,
+      "title": "ניתוח תמונה",
+      "kind": "chat",
+      "modelId": "openrouter/deepseek-v4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "4m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "cc8",
+       "status": "idle",
+       "modelId": "openrouter/deepseek-v4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "מה רואים בתמונה שצירפתי?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "258s"
+        },
+        "type": "usage",
+        "role": "main",
+        "modelId": "openrouter/deepseek-v4",
+        "inputTokens": 52400,
+        "outputTokens": 260,
+        "cachedTokens": 46000,
+        "cacheTtl": 300,
+        "images": 1
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "258s"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "בתמונה רואים לוח עץ עם ארבעה ברגים וסימן X בעפרון בפינה הימנית."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/cc8/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/cc8/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".composer, textarea"
+    },
+    {
+     "waitMs": 500
+    },
+    {
+     "wait": ".cache-chip"
+    },
+    {
+     "wait": ".img-fork"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "CacheChipImgForkEn",
+   "title": "צ'אט באנגלית אחרי ניתוח תמונה: \"Continue without the picture\" על התשובה האחרונה, ושבב המטמון סופר לאחור 0:42",
+   "titleEn": "English chat after an image analysis: \"Continue without the picture\" on the last answer, cache chip counting down 0:42",
+   "route": "#/c/cc9",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/cc9",
+     "json": {
+      "id": "cc9",
+      "projectId": null,
+      "title": "Image analysis",
+      "kind": "chat",
+      "modelId": "openrouter/deepseek-v4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "4m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "cc9",
+       "status": "idle",
+       "modelId": "openrouter/deepseek-v4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "What do you see in the picture I attached?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "258s"
+        },
+        "type": "usage",
+        "role": "main",
+        "modelId": "openrouter/deepseek-v4",
+        "inputTokens": 52400,
+        "outputTokens": 260,
+        "cachedTokens": 46000,
+        "cacheTtl": 300,
+        "images": 1
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "258s"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "A wooden board with four screws and an X marked in pencil in the right corner."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/cc9/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/cc9/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".composer, textarea"
+    },
+    {
+     "waitMs": 500
+    },
+    {
+     "wait": ".cache-chip"
+    },
+    {
+     "wait": ".img-fork"
     }
    ]
   }
