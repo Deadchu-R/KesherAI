@@ -1,4 +1,5 @@
-// "Ask about this page" and "Save to course": the page's main text, as Markdown, without menus, ads and footers.
+// "Ask about this page" and "Save to course": the page's main text, as Markdown, without menus, ads and footers, and
+// its pictures shrunk to at most 1568 px on their long side (the cap Claude applies on its side anyway).
 //
 // How others do it (r-20261203-33): Firefox Reader View and most "chat with page" extensions run Mozilla's
 // Readability (find the block with the most paragraph text, drop link-heavy and "sidebar/comment/ad" parts), then
@@ -7,15 +8,17 @@
 // downloaded). The model gets structure and a third to a half less noise; a page with no clear article falls back to
 // the whole page's text, as before.
 //
-// `kesherReadPage` runs INSIDE the page (chrome.scripting.executeScript `func`), so it must stay self-contained: no
-// outside variables or helpers, everything defined inside it. It only reads the page; it never changes it.
+// `kesherReadPage` and `kesherShrinkImages` run INSIDE the page (chrome.scripting.executeScript `func`), so each must
+// stay self-contained: no outside variables or helpers, everything defined inside it. They only read the page; they
+// never change it. panel.js calls `kesherReadPage` for the text, then `kesherShrinkImages` with the picture URLs.
 
 /**
  * Reads the page in front as an article.
  *
  * @param {number} [max] - Most characters of text and of the selection (default 20000).
- * @returns {{ title: string, url: string, text: string, selection: string, article: boolean }} The title, the address,
- *   the main text as Markdown (`article` true) or the whole page's text (`article` false), and any selected text.
+ * @returns {{ title: string, url: string, text: string, selection: string, article: boolean, images: string[] }} The
+ *   title, the address, the main text as Markdown (`article` true) or the whole page's text (`article` false), any
+ *   selected text, and the URLs of the pictures to send along (shrunk by `kesherShrinkImages`).
  */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- used by panel.js (a classic script loaded before it)
 function kesherReadPage(max) {
@@ -130,7 +133,20 @@ function kesherReadPage(max) {
   };
 
   const selection = String(window.getSelection ? window.getSelection() : "").slice(0, LIMIT);
-  const base = { title: document.title, url: location.href, selection };
+  // The pictures to send with the text, from the same block the text came from: their URLs, in document order. A
+  // picture already loaded is checked here (an icon is dropped); one still waiting for lazy loading has no size yet,
+  // so kesherShrinkImages checks it when it shrinks. At most 10 are offered; at most 6 survive the shrinking.
+  const seen = new Set();
+  const images = [];
+  for (const el of (root || document.body || document).querySelectorAll("img")) {
+    if (images.length >= 10) break;
+    const src = el.currentSrc || el.src;
+    if (!src || seen.has(src)) continue;
+    if (el.complete && el.naturalWidth && Math.max(el.naturalWidth, el.naturalHeight) < 240) continue;
+    seen.add(src);
+    images.push(src);
+  }
+  const base = { title: document.title, url: location.href, selection, images };
   if (root) {
     // Spaces left around block breaks are tidied outside code blocks only (odd parts of the split are code).
     const text = md(root, {})
