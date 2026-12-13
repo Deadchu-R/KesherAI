@@ -35,7 +35,7 @@ Rules for any coding agent in this repository (KesherAI's own code chats and sel
 - Then these two lines, in Hebrew, for the update notes:
   - `Desktop-he: …` (what changed on the computer)
   - `Phone-he: …` (what changed on the phone)
-- Self-work never pushes, merges or releases. Releases are Roee's (or Claude's): the version bump in package.json, apps/desktop, apps/web, packages/agent and packages/core, then push to `main` and `release`.
+- Self-work never pushes, merges or releases. Releases are Roee's (or Claude's): the version bump in package.json, apps/desktop, apps/web, packages/agent, packages/core and packages/companion, then push to `main` and `release`.
 
 ## Safety
 - Never type passwords, keys or tokens. Never change system or security settings.
