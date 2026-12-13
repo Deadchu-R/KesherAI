@@ -1,6 +1,6 @@
 {
   "group": "המחשב · Computer",
-  "now": "2026-12-12T13:16:00Z",
+  "now": "2026-12-13T14:20:00Z",
   "mocks": [
     {
       "url": "**/api/pc-health*",
@@ -44,9 +44,10 @@
   ],
   "boards": [
     {
-      "id": "AppMemoryClosed",
-      "title": "בריאות המחשב: כרטיס הזיכרון סגור (שורת CardHead עם אייקון layers וכותרת)",
-      "titleEn": "PC Health: memory card closed (CardHead row with layers icon and title)",
+      "id": "AppMemoryCardClosed",
+      "replaces": "AppMemoryClosed",
+      "title": "הזיכרון של KesherAI (חדש) — סגור: שורת CardHead עם אייקון layers וכותרת",
+      "titleEn": "KesherAI's memory (new) — closed: CardHead row with layers icon and title",
       "route": "#/health",
       "viewports": ["desktop", "phone"],
       "height": { "desktop": 900, "phone": 1100 },
@@ -70,9 +71,10 @@
       ]
     },
     {
-      "id": "AppMemoryLoading",
-      "title": "הזיכרון של KesherAI: מצב טעינה (LoadingRows) מיד לאחר הפתיחה",
-      "titleEn": "KesherAI's memory: loading state (LoadingRows) right after opening",
+      "id": "AppMemoryCardLoading",
+      "replaces": "AppMemoryLoading",
+      "title": "הזיכרון של KesherAI (חדש) — טעינה: LoadingRows מיד לאחר הפתיחה",
+      "titleEn": "KesherAI's memory (new) — loading: LoadingRows right after opening",
       "route": "#/health",
       "viewports": ["desktop", "phone"],
       "height": { "desktop": 900, "phone": 1100 },
@@ -92,9 +94,10 @@
       ]
     },
     {
-      "id": "AppMemoryOpen",
-      "title": "הזיכרון של KesherAI: רשימת תהליכים (StatusRow) עם pid וסה״כ, לאחר המעבר לקומפוננטות משותפות",
-      "titleEn": "KesherAI's memory: process list (StatusRow) with pid and total, after shared components migration",
+      "id": "AppMemoryCardOpen",
+      "replaces": "AppMemoryOpen",
+      "title": "הזיכרון של KesherAI (חדש) — פתוח: רשימת תהליכים (StatusRow) עם pid וסה״כ",
+      "titleEn": "KesherAI's memory (new) — open: process list (StatusRow) with pid and total",
       "route": "#/health",
       "viewports": ["desktop", "phone"],
       "height": { "desktop": 900, "phone": 1100 },
@@ -125,9 +128,10 @@
       ]
     },
     {
-      "id": "AppMemoryNodeOnly",
-      "title": "הזיכרון של KesherAI בלי אפליקציית המחשב: רק תהליך ליבה והערה על חוסר פירוט",
-      "titleEn": "KesherAI's memory without desktop app: only core process and note about missing detail",
+      "id": "AppMemoryCardNodeOnly",
+      "replaces": "AppMemoryNodeOnly",
+      "title": "הזיכרון של KesherAI (חדש) — בלי אפליקציה: רק תהליך ליבה והערה",
+      "titleEn": "KesherAI's memory (new) — without the desktop app: only core process and note",
       "route": "#/health",
       "viewports": ["desktop", "phone"],
       "height": { "desktop": 900, "phone": 1100 },
@@ -150,9 +154,10 @@
       ]
     },
     {
-      "id": "AppMemoryError",
-      "title": "הזיכרון של KesherAI: שגיאה (ErrorRetry) עם כפתור ניסיון חוזר",
-      "titleEn": "KesherAI's memory: error state (ErrorRetry) with retry button",
+      "id": "AppMemoryCardError",
+      "replaces": "AppMemoryError",
+      "title": "הזיכרון של KesherAI (חדש) — שגיאה: ErrorRetry עם כפתור ניסיון חוזר",
+      "titleEn": "KesherAI's memory (new) — error: ErrorRetry with retry button",
       "route": "#/health",
       "viewports": ["desktop", "phone"],
       "height": { "desktop": 900, "phone": 1100 },
@@ -168,9 +173,10 @@
       ]
     },
     {
-      "id": "AppMemoryOpenEn",
-      "title": "KesherAI's memory באנגלית: רשימת תהליכים וסה״כ עם StatusRow",
-      "titleEn": "KesherAI's memory in English: process list and total with StatusRow",
+      "id": "AppMemoryCardOpenEn",
+      "replaces": "AppMemoryOpenEn",
+      "title": "הזיכרון של KesherAI (חדש) — באנגלית: רשימת תהליכים וסה״כ עם StatusRow",
+      "titleEn": "KesherAI's memory (new) — in English: process list and total with StatusRow",
       "route": "#/health",
       "viewports": ["desktop", "phone"],
       "height": { "desktop": 900, "phone": 1100 },
@@ -197,9 +203,27 @@
       ]
     },
     {
-      "id": "ChatAppMemory",
-      "title": "צ'אט: כרטיס הזיכרון בחלונית הצד (או מסך מלא בטלפון) עם רשימת תהליכים פתוחה",
-      "titleEn": "Chat: memory card in side panel (or full screen on phone) with process list open",
+      "id": "AppMemoryCardErrorEn",
+      "replaces": "AppMemoryErrorEn",
+      "title": "הזיכרון של KesherAI (חדש) — שגיאה באנגלית: ErrorRetry עם כפתור ניסיון חוזר",
+      "titleEn": "KesherAI's memory (new) — error in English: ErrorRetry with retry button",
+      "route": "#/health",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 900, "phone": 1100 },
+      "locale": "en",
+      "mocks": [{ "url": "**/api/pc-health/app-memory", "status": 500, "json": { "error": "failed" } }],
+      "steps": [
+        { "local": { "key": "kesher-token", "value": "design" } },
+        { "top": ".app-memory" },
+        { "click": ".app-memory summary" },
+        { "wait": ".app-memory p[dir=auto]" }
+      ]
+    },
+    {
+      "id": "ChatAppMemoryCard",
+      "replaces": "ChatAppMemory",
+      "title": "צ'אט (חדש): כרטיס הזיכרון בחלונית הצד עם רשימת תהליכים פתוחה",
+      "titleEn": "Chat (new): memory card in the side panel with the process list open",
       "route": "#/c/c41",
       "viewports": ["desktop", "phone"],
       "height": { "desktop": 900, "phone": 1100 },
