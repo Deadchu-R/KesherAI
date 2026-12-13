@@ -46,18 +46,38 @@ export const KesherConfigSchema = z.object({
    * one uses (empty: its free default).
    */
   freeCloud: z
-    .object({
-      order: z.array(z.string().max(40)).max(20).default([]),
-      disabled: z.array(z.string().max(40)).max(20).default([]),
-      chatFallback: z.boolean().default(false),
-      backgroundFallback: z.boolean().default(true),
-      models: z.record(z.string().max(40), z.string().max(120)).default({}),
-      /** Cloudflare's account id (part of its address; not a secret). */
-      cloudflareAccountId: z.string().max(64).optional(),
-      /** Zhipu: the mainland portal or the international z.ai. */
-      zhipuRegion: z.enum(["cn", "global"]).default("global"),
-    })
-    .prefault({}),
+        .object({
+          order: z.array(z.string().max(40)).max(20).default([]),
+          disabled: z.array(z.string().max(40)).max(20).default([]),
+          chatFallback: z.boolean().default(false),
+          backgroundFallback: z.boolean().default(true),
+          models: z.record(z.string().max(40), z.string().max(120)).default({}),
+          /** Cloudflare's account id (part of its address; not a secret). */
+          cloudflareAccountId: z.string().max(64).optional(),
+          /** Zhipu: the mainland portal or the international z.ai. */
+          zhipuRegion: z.enum(["cn", "global"]).default("global"),
+          /**
+           * Free-tier privacy consent gate (2026-12-14): the user must confirm they are 18+, acknowledge that unpaid-tier
+           * services may train on prompts and/or be human-reviewed, and see that AI Pro/Ultra coverage does not apply to
+           * these free helpers. Until all three are true, chat/background fallback stays off regardless of the toggles.
+           */
+          consent: z
+            .object({
+              ageConfirmed: z.boolean().default(false),
+              trainingAcknowledged: z.boolean().default(false),
+              proUltraNoted: z.boolean().default(false),
+              /** ISO timestamp when the user last confirmed the gate. */
+              confirmedAt: z.string().max(64).optional(),
+            })
+            .prefault({}),
+          /**
+           * EEA/CH/UK compliance guard (2026-12-14): when true, free-tier helpers that may train or human-review prompts
+           * are blocked for users in the European Economic Area, Switzerland or the United Kingdom, regardless of consent.
+           * The UI sets this from the user's declared region; the server treats it as an override.
+           */
+          eeaChUkBlocked: z.boolean().default(false),
+        })
+        .prefault({}),
   comfyui: z
     .object({
       /** ComfyUI's `models` folder. When set, image downloads go to its sub-folders. */
