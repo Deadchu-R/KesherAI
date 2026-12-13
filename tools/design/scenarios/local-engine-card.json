@@ -5,11 +5,12 @@
  "boards": [
   {
        "viewports": [
-        "desktop",
-        "phone"
-       ],
-       "locale": "he",
-       "id": "LocalEngineEmpty",
+                "desktop",
+                "phone",
+                "in-chat"
+               ],
+               "locale": "he",
+               "id": "LocalEngineEmpty",
        "title": "חיבורים › \"מנוע מקומי חיצוני\" ריק: כתובת, שם ומפתח לא חובה; \"בדוק חיבור\" ו\"הוסף\" כבויים עד שיש כתובת",
        "titleEn": "Connections › \"External local engine\" empty: Address, optional Name and Key; Test and Add stay off until there is an address",
        "route": "#/connections",
@@ -154,11 +155,12 @@
       },
   {
        "viewports": [
-        "desktop",
-        "phone"
-       ],
-       "locale": "he",
-       "id": "LocalEngineConnected",
+             "desktop",
+             "phone",
+             "in-chat"
+            ],
+            "locale": "he",
+            "id": "LocalEngineConnected",
        "title": "בדיקה הצליחה: \"מחובר (38 ms). מודלים: …\" בירוק עם 6 מודלים ו-\"+3\"; שדה שם ומפתח מוסתר",
        "titleEn": "Test passed: \"Connected (38 ms). Models: …\" in green, six models and \"+3\"; Name field and hidden key",
        "route": "#/connections",
@@ -340,11 +342,12 @@
       },
   {
    "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "id": "LocalEngineTesting",
+         "desktop",
+         "phone",
+         "in-chat"
+        ],
+        "locale": "he",
+        "id": "LocalEngineTesting",
    "title": "בזמן הבדיקה (POST /api/providers/local-engine/test מחכה): שני הכפתורים כבויים ואין עדיין שורת תוצאה",
    "titleEn": "While testing (POST /api/providers/local-engine/test is held): both buttons off and no result line yet",
    "route": "#/connections",
@@ -512,10 +515,11 @@
   {
    "viewports": [
     "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "id": "LocalEngineUnreachable",
+    "phone",
+    "in-chat"
+    ],
+    "locale": "he",
+    "id": "LocalEngineUnreachable",
    "title": "אין תשובה מהמנוע: \"אין תשובה. הפעל את המנוע (KesherAI לא מפעיל אותו) ובדוק את הפורט\" באדום",
    "titleEn": "No answer from the engine: \"No answer. Start the engine yourself (KesherAI never starts it) and check the port\" in red",
    "route": "#/connections",
@@ -681,10 +685,11 @@
   {
    "viewports": [
     "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "id": "LocalEngineNotLocal",
+    "phone",
+    "in-chat"
+    ],
+    "locale": "he",
+    "id": "LocalEngineNotLocal",
    "title": "\"הוסף\" לכתובת בענן נדחה (400 not-local): \"רק המחשב הזה או מחשב ברשת הביתית (למשל 127.0.0.1 או 192.168.x.x)\"",
    "titleEn": "Add with a cloud address is refused (400 not-local): \"Only this computer or one on your home network (for example 127.0.0.1 or 192.168.x.x)\"",
    "route": "#/connections",
@@ -848,10 +853,11 @@
   {
    "viewports": [
     "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "id": "LocalEngineNoModels",
+    "phone",
+    "in-chat"
+    ],
+    "locale": "he",
+    "id": "LocalEngineNoModels",
    "title": "המנוע פועל בלי מודל, וכתובת ארוכה מאוד ברשת הביתית: \"המנוע פועל אבל אין בו מודל טעון\", הכתובת נשארת בשדה בלי לשבור את הכרטיס",
    "titleEn": "The engine is up with no model, and a very long home-network address: \"The engine is up but lists no model\"; the address stays in its field",
    "route": "#/connections",
@@ -1017,10 +1023,11 @@
   {
    "viewports": [
     "desktop",
-    "phone"
-   ],
-   "locale": "en",
-   "id": "LocalEngineEnglish",
+    "phone",
+    "in-chat"
+    ],
+    "locale": "en",
+    "id": "LocalEngineEnglish",
    "title": "הכרטיס באנגלית: \"External local engine\", Test connection / Add ו-\"The engine wants a key, or the key is wrong\"",
    "titleEn": "The card in English: \"External local engine\", Test connection / Add and \"The engine wants a key, or the key is wrong\"",
    "route": "#/connections",
