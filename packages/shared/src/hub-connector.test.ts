@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CONNECTOR_LIMITS, CONNECTOR_RETRY_OPS, CONNECTOR_UPDATE_LIMITS, CONNECTOR_WRITE_OPS, codeArgsFault, connectorQueryStale, fitConnectorAnswer, GEMINI_CONNECTOR_OPS, mapConnectorText, parseConnectorAnswer, parseConnectorQuery, sentUnconfirmed } from "./hub-connector.js";
+import { askArgsFault, CONNECTOR_LIMITS, CONNECTOR_RETRY_OPS, CONNECTOR_UPDATE_LIMITS, CONNECTOR_WRITE_OPS, codeArgsFault, connectorQueryStale, fitConnectorAnswer, GEMINI_CONNECTOR_OPS, mapConnectorText, parseConnectorAnswer, parseConnectorQuery, sentUnconfirmed } from "./hub-connector.js";
 import { DEFAULT_OPT_IN, cleanOptIn, parseSealedBody } from "./hub-protocol.js";
 import { BUILT_NOTE_MAX, cleanBuiltNote } from "./built-note.js";
 
@@ -198,4 +198,17 @@ test("connector updates: update reads, update-act takes only the two actions; th
   assert.equal(parseConnectorAnswer({ queryId: "q1", ok: true, update: { installed: "../x" } })?.update, undefined);
   const scrubbed = mapConnectorText(a!, (s) => s.replace(/C:\\Users\\[^\\]+/g, "~"));
   assert.equal(scrubbed.update?.waits[0]!.what, "Chat working: ~\\x");
+});
+
+test("ask: the query keeps the prompt's lines and refuses one too long; the answer is capped and checked", () => {
+  const q = parseConnectorQuery({ queryId: "q1", op: "ask", prompt: "Line 1\nLine 2\u0007", system: "Be short", maxTokens: 9999, prefer: "cloud" });
+  assert.deepEqual(q && { prompt: q.prompt, system: q.system, maxTokens: q.maxTokens, prefer: q.prefer }, { prompt: "Line 1\nLine 2", system: "Be short", maxTokens: 2000, prefer: "cloud" });
+  assert.equal(parseConnectorQuery({ queryId: "q1", op: "ask", prompt: "x".repeat(8001) }), null);
+  assert.equal(parseConnectorQuery({ queryId: "q1", op: "ask", prompt: "  " }), null);
+  assert.equal(parseConnectorQuery({ queryId: "q1", op: "ask", prompt: "x", prefer: "gpu" })?.prefer, "auto");
+  const a = parseConnectorAnswer({ queryId: "q1", ok: true, at: 1, ask: { text: "y".repeat(5000), model: "m", ms: 12 } });
+  assert.equal(a?.ask && "text" in a.ask ? a.ask.text.length : 0, 3000);
+  assert.deepEqual(parseConnectorAnswer({ queryId: "q1", ok: true, at: 1, ask: { error: "timeout", ms: 90000 } })?.ask, { error: "timeout", ms: 90000 });
+  assert.equal(askArgsFault({ prompt: "x", maxTokens: 0 }) !== undefined, true);
+  assert.equal(askArgsFault({ prompt: "x" }), undefined);
 });

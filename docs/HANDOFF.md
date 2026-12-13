@@ -16,6 +16,8 @@ Goal: reach Friday 13:00 with the least lost work. Until then:
 - Branch `pic` (9.12, not merged): denoise in a Web Worker with live preview (image editor), phone Study reviews/streak/retention part, schedule row labels + model unload hours; all 🟨 in WORK_LIST, waiting for a device check.
 - Branch `gm` (9.12, not merged): Settings > Computer "Set up by itself" card (engine auto-install switch + starter-model consent size, `auto-setup.ts`, GET/PUT /api/engines/auto-setup; the quiet download now waits for a game) and 30 more offline Blueprint nodes; both 🟨 in WORK_LIST; board auto-setup.json not rendered.
 
+- Quick answers (13.12, task r-20261213-13): connector tool `kesher_ask` (one prompt, one short answer, no task) for outside agents such as the Bootkeh test game's AI players; code in `packages/core/src/quick-ask.ts`, op `ask` in shared hub-connector.ts; docs in CLAUDE_CONNECTOR.md. Check after the PC updates: kesher_ask "Reply with the word READY" answers READY in under 20 s.
+
 ## Start a new chat with this one line
 > המשך עבודה על KesherAI: קרא docs/HANDOFF.md, docs/LEAD_GUIDE.md ו-docs/WORK_LIST.md, ותמשיך מהמשימה הבאה ברשימה.
 

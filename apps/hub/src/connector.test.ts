@@ -285,7 +285,7 @@ test("mcp: initialize, tools/list, notifications, bad requests, a foreign Origin
   assert.ok(result.capabilities.tools);
   assert.equal(((await rpc(hub, access, "initialize", { protocolVersion: "1999-01-01" })).data.result as { protocolVersion: string }).protocolVersion, "2025-11-25");
   const tools = ((await rpc(hub, access, "tools/list")).data.result as { tools: Array<{ name: string }> }).tools.map((t) => t.name);
-  assert.deepEqual(tools, ["list_devices", "get_agent_status", "waiting_for_approval", "list_tasks", "send_task", "kesher_tasks", "kesher_add_design", "kesher_batch_items", "kesher_batch_plan", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task", "kesher_add_task", "kesher_task_action", "kesher_quotas", "kesher_approvals", "kesher_approve", "kesher_jobs", "kesher_job", "kesher_agents", "kesher_updates", "kesher_tools", "kesher_call"]);
+  assert.deepEqual(tools, ["list_devices", "get_agent_status", "waiting_for_approval", "list_tasks", "send_task", "kesher_tasks", "kesher_add_design", "kesher_batch_items", "kesher_batch_plan", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task", "kesher_add_task", "kesher_task_action", "kesher_ask", "kesher_quotas", "kesher_approvals", "kesher_approve", "kesher_jobs", "kesher_job", "kesher_agents", "kesher_updates", "kesher_tools", "kesher_call"]);
   const writes = ["send_task", "kesher_add_task", "kesher_add_design", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task_action", "kesher_approve", "kesher_job", "kesher_updates", "kesher_call"];
   assert.ok(MCP_TOOLS.filter((t) => !writes.includes(t.name)).every((t) => t.annotations.readOnlyHint));
   assert.ok(MCP_TOOLS.filter((t) => writes.includes(t.name)).every((t) => !t.annotations.readOnlyHint));
@@ -464,6 +464,27 @@ test("kesher_tasks kind filter, kesher_research_move and kesher_cancel: checked 
   assert.equal(seen.length, before, "nothing sealed for a bad request");
   await tool(hub, access, "kesher_cancel", { taskId: "r-1", confirm: true });
   assert.deepEqual({ op: seen.at(-1)!.op, taskId: seen.at(-1)!.taskId, confirm: seen.at(-1)!.confirm }, { op: "cancel", taskId: "r-1", confirm: true });
+});
+
+test("kesher_ask: one quick answer from the PC, checked on the hub; a timeout comes back as error timeout", async () => {
+  const { hub, sockets } = setup();
+  const { access } = await connect(hub);
+  const pc = await pair(hub, "pc", "Desk");
+  sockets.on.add(pc.id);
+  await hub.onOpen(pc.id);
+  await hub.onFrame(pc.id, JSON.stringify({ t: "hello", version: "0.6.636", busy: false, optIn: { appear: true, connector: true }, agents: [] }));
+  const seen = fakePc(hub, sockets, pc, (q) => (q.prompt === "slow" ? { ok: true, ask: { error: "timeout", ms: 90000 } } : { ok: true, ask: { text: "READY", model: "freecloud/auto", ms: 1200 } }));
+  const r = await tool(hub, access, "kesher_ask", { prompt: "Reply with the word READY", maxTokens: 20 });
+  assert.equal(r.isError, false);
+  assert.deepEqual(r.data, { text: "READY", model: "freecloud/auto", ms: 1200 });
+  assert.deepEqual({ op: seen.at(-1)!.op, prompt: seen.at(-1)!.prompt, maxTokens: seen.at(-1)!.maxTokens, prefer: seen.at(-1)!.prefer }, { op: "ask", prompt: "Reply with the word READY", maxTokens: 20, prefer: "auto" });
+  const slow = await tool(hub, access, "kesher_ask", { prompt: "slow" });
+  assert.equal(slow.isError, true);
+  assert.equal(slow.data.error, "timeout");
+  const before = seen.length;
+  assert.equal((await tool(hub, access, "kesher_ask", { prompt: "x".repeat(8001) })).isError, true);
+  assert.equal((await tool(hub, access, "kesher_ask", { prompt: "x", prefer: "gpu" })).isError, true);
+  assert.equal(seen.length, before, "nothing sealed for a bad request");
 });
 
 test("kesher_* tools: disallowed requests are refused before sealing; another PC's answer and a device's query are not taken", async () => {
