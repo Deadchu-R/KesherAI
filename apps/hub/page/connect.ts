@@ -58,7 +58,7 @@ function geminiCard(host: string): HTMLElement {
   return h("div", { class: "card stack pad", style: "text-align:start" },
     h("span", { class: "sm" }, L("חוזר אל: ", "Returns to: "), h("b", { class: "mono" }, host)),
     h("span", { class: "warn sm" }, L("אשרו רק אם הדבקתם עכשיו בעצמכם את כתובת המחבר ב-Gemini. קיבלתם את הקישור ממישהו? סרבו.", "Approve only if you just pasted the connector address into Gemini yourself. Got this link from someone? Refuse.")),
-    h("span", { class: "mut sm" }, L("יוכל: לשלוח ל-KesherAI מחקרים ועיצובי מסכים, ולקחת בקשות מחקר מהתור.", "It can: send research and screen designs to KesherAI, and take research prompts from the queue.")),
+    h("span", { class: "mut sm" }, L("יוכל: לשלוח ל-KesherAI מחקרים, עיצובי מסכים ומשימות קוד קטנות בסיכון נמוך, ולקחת מהתור בקשות מחקר ומשימות קוד.", "It can: send research, screen designs and small low-risk code tasks to KesherAI, and take research prompts and code tasks from the queue.")),
     h("span", { class: "mut sm" }, L("לא יוכל: לראות מכשירים או משימות, לשלוח משימות, לקרוא תוצאות או לאשר במקומך.", "It cannot: see devices or tasks, send tasks, read results or approve for you.")),
     h("span", { class: "mut xs" }, L("אפשר לנתק בכל רגע: הגדרות › אפליקציות מחוברות, או ביטול מחבר Gemini ב-KesherAI.", "Revoke any time: Settings › Connected apps, or revoke the Gemini connector in KesherAI.")),
   );
@@ -100,7 +100,7 @@ async function start(): Promise<void> {
   };
   show(
     gemini
-      ? h("p", { class: "sm" }, h("b", null, L("Gemini — שליחת מחקרים ועיצובים בלבד", "Gemini — send research and designs only")))
+      ? h("p", { class: "sm" }, h("b", null, L("Gemini — שליחת מחקרים, עיצובים ומשימות קוד קטנות בלבד", "Gemini — send research, designs and small code tasks only")))
       : h("p", { class: "sm" }, L(`"${String(r.data.clientName)}" מבקש גישה למרכז שלך.`, `"${String(r.data.clientName)}" asks to use your hub.`)),
     gemini ? geminiCard(host) : h("div", { class: "card stack pad", style: "text-align:start" },
       h("span", { class: "sm" }, L("חוזר אל: ", "Returns to: "), h("b", { class: "mono" }, host)),
