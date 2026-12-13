@@ -219,6 +219,64 @@ export function parseResearchCall(x: unknown): ResearchCall {
   return { ok: true, batch };
 }
 
+/** One S/M/L task a finished report gives: the task itself and how to check that it is done. */
+export interface ReportGeneratedTask {
+  /** S (quick), M (a few hours) or L (bigger). */
+  size: "S" | "M" | "L";
+  /** The task as the report writes it. */
+  task: string;
+  /** The acceptance check ("" when the report gives none). */
+  done_check: string;
+}
+
+/** A report task line: an optional number or id, a bullet or bold size, then the task (`- S: …`, `**M** — …`). */
+const TASK_LINE = /^(?:\d+[.)]\s*)?(?:[-*•]\s*)?(?:T\d+\s*[:.)]\s*)?(?:\*\*|__)?\s*\[?([SML])\]?\s*(?:\*\*|__)?\s*[:\-—–]\s*(.+)$/;
+/** The check in parentheses at the end of a task line: `(done when: …)`, `(how to check: …)`. */
+const TASK_PAREN = /\s*\((?:done when|how to check(?: it is done)?|acceptance|check)\s*:\s*([^)]+)\)\s*[.!]?\s*$/i;
+/** The check after a dash at the end of a task line: `— How to check: …`, `- done when: …`. */
+const TASK_DASH = /\s*[—–-]\s*(?:how to check(?: it is done)?|done when|acceptance|check)\s*:\s*(.+)$/i;
+
+/**
+ * The S/M/L tasks with their verification checks for a completed research report: the submission's own
+ * `tasks` when it carries them (the structured field, already checked), else the report's own task lines
+ * (`- S: task (done when: check)`, `S — task — How to check: check`, numbered or bold), so a report
+ * without the structured field still gives runnable inbox work.
+ *
+ * @param sub - The checked submission (the value of {@link parseResearchSubmission}).
+ * @returns At most {@link RESEARCH_LIMITS.tasks} tasks, in the report's order, each with its check.
+ */
+export function tasksFromReport(sub: ResearchSubmission): ReportGeneratedTask[] {
+  const given = sub.tasks.filter((t) => t.task.trim());
+  if (given.length) {
+    return given.slice(0, RESEARCH_LIMITS.tasks).map((t) => ({
+      size: t.size,
+      task: line(t.task).trim().slice(0, RESEARCH_LIMITS.taskChars),
+      done_check: line(t.done_check).trim().slice(0, RESEARCH_LIMITS.checkChars),
+    }));
+  }
+  const out: ReportGeneratedTask[] = [];
+  const seen = new Set<string>();
+  for (const raw of sub.report_markdown.split("\n")) {
+    const m = TASK_LINE.exec(line(raw).trim());
+    if (!m) continue;
+    let rest = m[2]!.trim();
+    let done = "";
+    const paren = TASK_PAREN.exec(rest);
+    const dash = paren ? undefined : TASK_DASH.exec(rest);
+    const hit = paren ?? dash;
+    if (hit) {
+      done = hit[1]!.trim();
+      rest = rest.slice(0, hit.index).trim();
+    }
+    rest = rest.replace(/[*_`]/g, " ").replace(/\s+/g, " ").trim().slice(0, RESEARCH_LIMITS.taskChars);
+    if (!rest || seen.has(rest.toLowerCase())) continue;
+    seen.add(rest.toLowerCase());
+    out.push({ size: m[1] as ReportGeneratedTask["size"], task: rest, done_check: done.slice(0, RESEARCH_LIMITS.checkChars) });
+    if (out.length >= RESEARCH_LIMITS.tasks) break;
+  }
+  return out;
+}
+
 /**
  * The key a submission is deduplicated by: SHA-256 of its title (lower case, one line) and its report.
  *
