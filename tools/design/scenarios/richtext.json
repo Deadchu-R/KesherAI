@@ -1,0 +1,76 @@
+{
+  "group": "צ'אט · Chat",
+  "now": "2026-12-13T13:57:00Z",
+  "boards": [
+    {
+      "id": "RichTextBidiChat",
+      "title": "RichText: בידוד סקריפטים אוטומטי (dir=auto + <bdi>) בבועות צ'אט, טבלאות ועורכים",
+      "route": "#/c/richtext-bidi",
+      "height": {
+        "desktop": 900,
+        "phone": 1400
+      },
+      "mocks": [
+        {
+          "url": "**/api/conversations/richtext-bidi",
+          "json": {
+            "id": "richtext-bidi",
+            "projectId": null,
+            "title": "בדיקת כיוון טקסט מעורב",
+            "kind": "chat",
+            "modelId": "qwen3-coder",
+            "mode": "ask",
+            "workspace": null,
+            "createdAt": { "$ago": "30m" },
+            "updatedAt": { "$ago": "1m" },
+            "messageCount": 4,
+            "session": {
+              "id": "richtext-bidi",
+              "status": "idle",
+              "modelId": "qwen3-coder",
+              "mode": "ask",
+              "workspace": null,
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": { "$ago": "30m" },
+                "type": "user",
+                "text": "הראה לי איך טקסט מעורב עברית ואנגלית מוצג עכשיו בצ'אט, בטבלה וברשימה."
+              },
+              {
+                "seq": 2,
+                "at": { "$ago": "29m" },
+                "type": "assistant",
+                "turn": 1,
+                "text": "## כותרת עם English בתוך משפט בעברית\n\nפסקה רגילה: המודל כתב תשובה עם מילים כמו `RichText.tsx` ו-path `/apps/web/src/bidi.ts` בתוך טקסט עברי.\n\n### טבלה מעורבת\n\n| שם הקובץ | תיאור | Status |\n|---|---|---|\n| RichText.tsx | רינדור Markdown עם בידוד | ✅ Done |\n| bidi.ts | פונקציות `isolateRuns` ו-`textDir` | ✅ Done |\n| chat.json | תרחיש בדיקה | 🔄 WIP |\n\n### רשימות\n\n- פריט ראשון עם **bold** ו-`code inline`\n- Item two is mostly English with some Hebrew מילים\n- 3. פריט שלישי מסודר עם מספרים\n\n> ציטוט: הטקסט כאן הוא RTL אבל המספר 123 והמילה LTR נשארים במקום הנכון.\n\nקישור לדף פנימי: [הגדרות](#/settings/appearance)\n\n```ts\n// קוד תמיד LTR\nexport function textDir(s: string): \"ltr\" | \"rtl\" | \"auto\" {\n  return hasRtl(s) ? \"rtl\" : \"ltr\";\n}\n```"
+              },
+              {
+                "seq": 3,
+                "at": { "$ago": "5m" },
+                "type": "user",
+                "text": "Show the same content in English to verify LTR isolation still works."
+              },
+              {
+                "seq": 4,
+                "at": { "$ago": "4m" },
+                "type": "assistant",
+                "turn": 2,
+                "text": "## Heading with עברית inside an English sentence\n\nA normal paragraph: the model wrote an answer with words like `RichText.tsx` and path `/apps/web/src/bidi.ts` inside English text.\n\n### Mixed table\n\n| File name | Description | מצב |\n|---|---|---|\n| RichText.tsx | Markdown rendering with isolation | ✅ Done |\n| bidi.ts | Functions `isolateRuns` and `textDir` | ✅ Done |\n| chat.json | Test scenario | 🔄 WIP |\n\n### Lists\n\n- First item with **bold** and `inline code`\n- פריט שני שהוא בעיקר עברית עם some English words\n- 3. Third ordered item with numbers\n\n> Quote: The text here is LTR but the number 123 and the word RTL stay in the right place.\n\nInternal page link: [Settings](#/settings/appearance)\n\n```ts\n// Code is always LTR\nexport function textDir(s: string): \"ltr\" | \"rtl\" | \"auto\" {\n  return hasRtl(s) ? \"rtl\" : \"ltr\";\n}\n```"
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/richtext-bidi/helpers",
+          "json": { "runs": [] }
+        }
+      ]
+    }
+  ]
+}
