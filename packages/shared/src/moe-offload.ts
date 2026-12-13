@@ -23,6 +23,49 @@ export interface MoeMachine {
   cpuThreads: number;
 }
 
+/**
+ * A detected hardware tier that may impose extra limits beyond raw VRAM/RAM sizes.
+ * Used to cap dense-model GPU usage on cards whose full VRAM cannot safely be filled
+ * (e.g. RTX 3090 SM86 24 GB with large system RAM, where Windows paging degrades perf).
+ */
+export interface HardwareProfile {
+  /** Compute capability (NVIDIA SM version), when known. */
+  computeCap?: number;
+  /** Total VRAM in GiB (not free). */
+  vramTotalGb: number;
+  /** Total system RAM in GiB. */
+  ramTotalGb: number;
+  /** Maximum VRAM in GiB that dense models should use on this profile. Undefined means no cap. */
+  denseVramCapGb?: number;
+}
+
+/**
+ * Detects a hardware profile from raw hardware numbers and applies known tier rules.
+ * Currently recognizes RTX 3090-class (SM86, ~24 GB VRAM) machines with ≥90 GB system RAM
+ * and caps dense GPU layers at 22.5 GB to avoid Windows paging-induced slowdowns.
+ *
+ * @param gpu - The primary GPU's total VRAM in bytes and optional compute capability.
+ * @param ramTotalBytes - Total system RAM in bytes.
+ * @returns The detected profile.
+ */
+export function detectHardwareProfile(
+  gpu: { vramTotal: number; computeCap?: number } | undefined,
+  ramTotalBytes: number,
+): HardwareProfile {
+  const vramTotalGb = gpu ? Math.round((gpu.vramTotal / GIB) * 10) / 10 : 0;
+  const ramTotalGb = Math.round((ramTotalBytes / GIB) * 10) / 10;
+  const computeCap = gpu?.computeCap;
+  // RTX 3090 / SM86 / 24 GB class with large system RAM: cap dense models at 22.5 GB.
+  const isRtx3090Class =
+    computeCap !== undefined &&
+    computeCap >= 8.6 &&
+    computeCap < 8.9 &&
+    vramTotalGb >= 23 &&
+    vramTotalGb <= 25;
+  const denseVramCapGb = isRtx3090Class && ramTotalGb >= 90 ? 22.5 : undefined;
+  return { computeCap, vramTotalGb, ramTotalGb, denseVramCapGb };
+}
+
 /** What to plan for. */
 export interface MoeOffloadOptions {
   /** Context tokens wanted (default 16384). */
