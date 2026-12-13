@@ -4,20 +4,22 @@
   "boards": [
     {
       "id": "EffortCardOff",
-      "title": "מודלים: מאמץ חשיבה מכויל כבוי — מתג off, הסבר בעברית ואנגלית",
-      "titleEn": "Models: Calibrated thinking effort off — toggle off, explanation in Hebrew and English",
+      "title": "מודלים › צ'אט: \"מאמץ חשיבה מכויל\" כבוי — תיבה ריקה, הסבר: חושב קלה תחילה, נבדק בקוד, רק כישלון רץ שוב",
+      "titleEn": "Models › Chat: \"Calibrated thinking effort\" off — unchecked box and the explanation: light thinking first, plain code checks it, only a failure reruns high",
       "route": "#/models",
-      "height": {
-        "desktop": 500,
-        "phone": 600
-      },
       "viewports": [
         "desktop",
         "phone"
       ],
+      "locale": "he",
+      "height": {
+        "desktop": 800,
+        "phone": 1000
+      },
       "mocks": [
         {
           "url": "**/api/chat/effort",
+          "method": "GET",
           "json": {
             "on": false
           }
@@ -25,31 +27,34 @@
       ],
       "steps": [
         {
-          "wait": ".card"
-        }
-      ],
-      "phoneSteps": [
+          "wait": "section[aria-label=\"מאמץ מכויל\"]"
+        },
         {
-          "wait": ".card"
+          "top": "section[aria-label=\"מאמץ מכויל\"]"
+        },
+        {
+          "waitMs": 300
         }
       ]
     },
     {
       "id": "EffortCardOn",
-      "title": "מודלים: מאמץ חשיבה מכויל דלוק — מתג on, כל צעד מתחיל בחשיבה קלה ונבדק בקוד",
-      "titleEn": "Models: Calibrated thinking effort on — toggle on, each step starts with light thinking checked by code",
+      "title": "מודלים › צ'אט: \"מאמץ חשיבה מכויל\" פועל — תיבה מסומנת: כל צעד מתחיל בחשיבה קלה ורק כישלון רץ שוב",
+      "titleEn": "Models › Chat: \"Calibrated thinking effort\" on — checked box: each step starts with light thinking, only a failed answer runs again at high",
       "route": "#/models",
-      "height": {
-        "desktop": 500,
-        "phone": 600
-      },
       "viewports": [
         "desktop",
         "phone"
       ],
+      "locale": "he",
+      "height": {
+        "desktop": 800,
+        "phone": 1000
+      },
       "mocks": [
         {
           "url": "**/api/chat/effort",
+          "method": "GET",
           "json": {
             "on": true
           }
@@ -57,31 +62,80 @@
       ],
       "steps": [
         {
-          "wait": ".card"
-        }
-      ],
-      "phoneSteps": [
+          "wait": "section[aria-label=\"מאמץ מכויל\"]"
+        },
         {
-          "wait": ".card"
+          "top": "section[aria-label=\"מאמץ מכויל\"]"
+        },
+        {
+          "waitMs": 300
         }
       ]
     },
     {
-      "id": "EffortCardChatOff",
-      "title": "צ׳אט: מאמץ חשיבה מכויל כבוי — הכרטיס בתוך שיחה, מתג off",
-      "titleEn": "Chat: Calibrated thinking effort off — card inside a conversation, toggle off",
-      "route": "#/chat",
-      "height": {
-        "desktop": 500,
-        "phone": 600
-      },
+      "id": "EffortCardSaveError",
+      "title": "מודלים › צ'אט: \"מאמץ חשיבה מכויל\" — שמירה נכשלה: הנורית \"Could not save the settings file.\" והתיבה נשארת כבויה",
+      "titleEn": "Models › Chat: \"Calibrated thinking effort\" — saving failed: the toast \"Could not save the settings file.\" and the box stays off",
+      "route": "#/models",
       "viewports": [
         "desktop",
         "phone"
       ],
+      "locale": "he",
+      "height": {
+        "desktop": 800,
+        "phone": 1000
+      },
       "mocks": [
         {
           "url": "**/api/chat/effort",
+          "method": "GET",
+          "json": {
+            "on": false
+          }
+        },
+        {
+          "url": "**/api/chat/effort",
+          "method": "PUT",
+          "status": 500,
+          "json": {
+            "error": "Could not save the settings file."
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": "section[aria-label=\"מאמץ מכויל\"]"
+        },
+        {
+          "top": "section[aria-label=\"מאמץ מכויל\"]"
+        },
+        {
+          "click": "section[aria-label=\"מאמץ מכויל\"] input[type=checkbox]"
+        },
+        {
+          "wait": ".toast"
+        }
+      ]
+    },
+    {
+      "id": "EffortCardOffEn",
+      "title": "מודלים › צ'אט באנגלית: \"Calibrated thinking effort\" כבוי — תיבה ריקה, שורת ההסבר בשפה האנגלית",
+      "titleEn": "Models › Chat in English: \"Calibrated thinking effort\" off — the unchecked box and the explanation in English",
+      "route": "#/models",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 800,
+        "phone": 1000
+      },
+      "mocks": [
+        {
+          "url": "**/api/chat/effort",
+          "method": "GET",
           "json": {
             "on": false
           }
@@ -89,31 +143,34 @@
       ],
       "steps": [
         {
-          "wait": ".card"
-        }
-      ],
-      "phoneSteps": [
+          "wait": "section[aria-label=\"Calibrated effort\"]"
+        },
         {
-          "wait": ".card"
+          "top": "section[aria-label=\"Calibrated effort\"]"
+        },
+        {
+          "waitMs": 300
         }
       ]
     },
     {
-      "id": "EffortCardChatOn",
-      "title": "צ׳אט: מאמץ חשיבה מכויל דלוק — הכרטיס בתוך שיחה, מתג on",
-      "titleEn": "Chat: Calibrated thinking effort on — card inside a conversation, toggle on",
-      "route": "#/chat",
-      "height": {
-        "desktop": 500,
-        "phone": 600
-      },
+      "id": "EffortCardOnEn",
+      "title": "מודלים › צ'אט באנגלית: \"Calibrated thinking effort\" פועל — תיבה מסומנת, ההסבר באנגלית: חושב קלה תחילה ורק כישלון רץ שוב",
+      "titleEn": "Models › Chat in English: \"Calibrated thinking effort\" on — the checked box and the explanation in English",
+      "route": "#/models",
       "viewports": [
         "desktop",
         "phone"
       ],
+      "locale": "en",
+      "height": {
+        "desktop": 800,
+        "phone": 1000
+      },
       "mocks": [
         {
           "url": "**/api/chat/effort",
+          "method": "GET",
           "json": {
             "on": true
           }
@@ -121,12 +178,13 @@
       ],
       "steps": [
         {
-          "wait": ".card"
-        }
-      ],
-      "phoneSteps": [
+          "wait": "section[aria-label=\"Calibrated effort\"]"
+        },
         {
-          "wait": ".card"
+          "top": "section[aria-label=\"Calibrated effort\"]"
+        },
+        {
+          "waitMs": 300
         }
       ]
     }
