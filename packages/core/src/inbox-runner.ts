@@ -822,10 +822,23 @@ export class TaskInbox {
     day.modelUntil = { ...day.modelUntil, [model]: this.now() + (wait && wait > 0 ? wait : 60 * 60_000) };
   }
 
-  /** The model Gemini code runs: the setting when it is a free Gemini Flash id, else the default (never a paid model). */
+  /** The model Gemini code runs: the setting when it is a free Gemini id, else the default (never a paid model). */
   private geminiCodeModel(): string {
     const m = this.gcode.model;
     return freeProviderOf(m)?.id === "gemini" ? m : GEMINI_CODE_DEFAULTS.model;
+  }
+
+  /**
+   * Whether a thinking level is allowed for a Gemini code model. The fallback gemini-3.8-flash rejects minimal (off/low)
+   * thinking: it needs at least medium effort to produce usable code diffs.
+   *
+   * @param model - The resolved Gemini code model id.
+   * @param effort - The configured effort preset.
+   * @returns True when the combination is allowed.
+   */
+  private geminiCodeEffortAllowed(model: string, effort: "medium" | "high" | undefined): boolean {
+    if (/gemini-3\.8-flash/i.test(model) && (!effort || effort !== "high")) return false;
+    return true;
   }
 
   /** The end of Gemini code's cooldown, when its model is cooling down (ms), else undefined. */
@@ -3282,8 +3295,16 @@ export class TaskInbox {
       // Started tasks count toward GhostCLI's own daily cap (never OpenCode Go's).
       this.gcToday().used++;
     } else if (gem) {
-      const gm = this.geminiCodeModel();
-      if (!trainOk && clean && this.gcode.freeTrainingOk !== false && safeForTrainingProvider({ ...t, size: taskSize(t) }, [...GEMINI_CODE_SIZES, "L"]).ok && (await this.tooLargeToClaude(t, safeTrain.why ?? "size L"))) {
+            const gm = this.geminiCodeModel();
+            if (!this.geminiCodeEffortAllowed(gm, this.gcode.effort)) {
+              t.note = `Not sent to Gemini code: ${gm} requires high effort (Settings > Task inbox > Gemini code > effort).`;
+              t.status = "failed";
+              t.endedAt = this.now();
+              this.rememberFail(t, "failed", this.now());
+              await this.save();
+              return;
+            }
+            if (!trainOk && clean && this.gcode.freeTrainingOk !== false && safeForTrainingProvider({ ...t, size: taskSize(t) }, [...GEMINI_CODE_SIZES, "L"]).ok && (await this.tooLargeToClaude(t, safeTrain.why ?? "size L"))) {
         // Only its size keeps it off Gemini code: Claude takes it instead of a failure (r-20261203-71).
         return;
       }

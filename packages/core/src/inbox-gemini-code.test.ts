@@ -82,7 +82,7 @@ function fakeCoder(o: { fail?: (model: string) => Error | undefined; geminiReady
   const coder: NonNullable<TaskInboxDeps["coder"]> = {
     ready: () => true,
     models: async () => ["opencode-go/mimo-v2.6-flash", "opencode-go/mimo-v2.6-pro"],
-    free: { gemini: { ready: () => o.geminiReady ?? !!key, models: async () => ["gemini/gemini-2.5-flash"] } },
+    free: { gemini: { ready: () => o.geminiReady ?? !!key, models: async () => ["gemini/gemini-4-hydrogen", "gemini/gemini-3.8-flash"] } },
     run: async (opts) => {
       runs.push({ model: opts.model, title: opts.title, prompt: opts.prompt, keys: Object.keys(opts) });
       const err = o.fail?.(opts.model);
@@ -139,7 +139,7 @@ test("gemini-code selection: S and M safe tasks only; never L, research, private
   assert.equal(safeForTrainingProvider({ ...base, size: "S", goal: "Rotate the API token." }, ["S", "M"]).ok, false);
   assert.equal(GEMINI_CODE_DEFAULTS.enabled, true);
   assert.equal(GEMINI_CODE_DEFAULTS.dailyCap, 30);
-  assert.match(GEMINI_CODE_DEFAULTS.model, /^gemini\/gemini-.*flash/);
+  assert.equal(GEMINI_CODE_DEFAULTS.model, "gemini/gemini-4-hydrogen");
 });
 
 test("gemini-code: a safe S task runs on the Gemini model on a gcode/* branch, counted on its own; an M task too; a private or L task never goes there", async () => {

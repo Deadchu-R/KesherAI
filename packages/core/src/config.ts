@@ -369,8 +369,10 @@ export const KesherConfigSchema = z.object({
       geminiCode: z
         .object({
           enabled: z.boolean().default(true),
-          // A Gemini Flash model of the "gemini" connection (`gemini/<id>`).
-          model: z.string().regex(/^gemini\/[\w.:-]+$/).max(120).default("gemini/gemini-2.5-flash"),
+          // A Gemini model of the "gemini" connection (`gemini/<id>`).
+                      model: z.string().regex(/^gemini\/[\w.:-]+$/).max(120).default("gemini/gemini-4-hydrogen"),
+                      // Reasoning effort: medium for background edits, high for multi-file debugging.
+                      effort: z.enum(["medium", "high"]).default("medium"),
           dailyCap: z.number().int().min(0).max(500).default(30),
           // The free tier may train on prompts: only low-risk non-security tasks go there; off stops them.
           freeTrainingOk: z.boolean().default(true),

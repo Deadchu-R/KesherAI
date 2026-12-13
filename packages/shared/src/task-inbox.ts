@@ -94,16 +94,18 @@ export const GHOSTCLI_DEFAULTS: GhostcliSettings = { enabled: true, dailyCap: 30
 export interface GeminiCodeSettings {
   /** Off: no task runs on Gemini code. */
   enabled: boolean;
-  /** The model (`gemini/<id>`, a Gemini Flash model); a Flash model by default. */
+  /** The model (`gemini/<id>`); gemini-4-hydrogen by default. */
   model: string;
+  /** Reasoning effort for the coding model: medium for background edits, high for multi-file debugging. */
+  effort?: "medium" | "high";
   /** Gemini code tasks a day (the free key's own daily limit is the real ceiling). */
   dailyCap: number;
   /** Allow tasks to go to the free tier although it may train on prompts (only low-risk, non-security tasks). Default on. */
   freeTrainingOk?: boolean;
 }
 
-/** Gemini code's defaults: on, a current Flash model, 30 tasks a day, training allowed for safe tasks. */
-export const GEMINI_CODE_DEFAULTS: GeminiCodeSettings = { enabled: true, model: "gemini/gemini-2.5-flash", dailyCap: 30, freeTrainingOk: true };
+/** Gemini code's defaults: on, gemini-4-hydrogen with medium effort (high for multi-file debugging), 30 tasks a day, training allowed for safe tasks. */
+export const GEMINI_CODE_DEFAULTS: GeminiCodeSettings = { enabled: true, model: "gemini/gemini-4-hydrogen", effort: "medium", dailyCap: 30, freeTrainingOk: true };
 
 /**
  * Settings > Task inbox > Gemini chat (config `taskInbox.geminiChat`; docs/GEMINI_MCP.md, "Code"): a Gemini chat agent that
@@ -251,7 +253,7 @@ const isCloudflareModel = (id: string): boolean => /^cloudflare-ai\/@cf\/[\w./:-
 const isGeminiFree = (id: string): boolean => /^gemini\/(models\/)?gemini-[\w.-]*flash[\w.-]*$/i.test(id) && isTextModelId(id);
 
 /** Gemini models known to run code tasks well, best first (compared without the `models/` part). */
-export const GEMINI_CODE_GOOD: readonly string[] = ["gemini/gemini-2.5-flash", "gemini/gemini-2.5-flash-lite"];
+export const GEMINI_CODE_GOOD: readonly string[] = ["gemini/gemini-4-hydrogen", "gemini/gemini-3.8-flash"];
 
 /**
  * Orders free Gemini models for a code task: the known good ones first ({@link GEMINI_CODE_GOOD}), then stable before
