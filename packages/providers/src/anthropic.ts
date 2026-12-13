@@ -206,8 +206,9 @@ export class AnthropicProvider implements Provider {
         return;
       }
     }
-    const { cacheWriteTokens: _write, ...done } = usage.result();
-    yield { type: "done", usage: done };
+    // The cache counts stay in too: the `message_delta` usage may carry them, and `done` reports the same
+    // `ProviderUsage` shape as `chatWithTools()` (cache hit rate, r-20261227-14).
+    yield { type: "done", usage: usage.result() };
   }
 
   /** @inheritDoc */

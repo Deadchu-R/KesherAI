@@ -134,6 +134,25 @@ test("Anthropic conversion merges tool results into one user turn", () => {
   ]);
 });
 
+test("cache counts carried by the message_delta usage are mapped into the prompt total", async () => {
+  const srv = await sseServer([
+    { type: "message_start", message: { usage: { input_tokens: 100 } } },
+    { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "ok" } },
+    { type: "message_delta", usage: { output_tokens: 3, cache_read_input_tokens: 700, cache_creation_input_tokens: 400 } },
+  ]);
+  try {
+    const p = new AnthropicProvider({ id: "a", type: "anthropic", apiKey: "k", baseUrl: `${srv.url}/v1` });
+    const out = await p.chatWithTools({ providerModelId: "claude", messages: history, tools: [] });
+    assert.deepEqual(out.usage, { inputTokens: 1200, outputTokens: 3, cachedTokens: 700, cacheWriteTokens: 400 });
+    const events: Array<{ type: string; usage?: { inputTokens?: number; outputTokens?: number; cachedTokens?: number; cacheWriteTokens?: number } }> = [];
+    for await (const ev of p.chat({ providerModelId: "claude", messages: history })) events.push(ev);
+    const done = events.find((e) => e.type === "done");
+    assert.deepEqual(done?.usage, { inputTokens: 1200, outputTokens: 3, cachedTokens: 700, cacheWriteTokens: 400 });
+  } finally {
+    srv.close();
+  }
+});
+
 test("Anthropic cache counts are read and added into the prompt total", async () => {
   const srv = await sseServer([
     { type: "message_start", message: { usage: { input_tokens: 10, cache_read_input_tokens: 900, cache_creation_input_tokens: 90 } } },

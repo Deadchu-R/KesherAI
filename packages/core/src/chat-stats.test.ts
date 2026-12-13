@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chatStats, parseChat } from "./chat-stats.js";
+import { cacheHitRate, chatStats, parseChat } from "./chat-stats.js";
+
+test("cache hit rate: cacheRead over the whole prompt the model read", () => {
+  assert.equal(cacheHitRate(100, 0, 900), 0.9, "cache read counts against input + written + read");
+  assert.equal(cacheHitRate(100, 400, 700), 700 / 1200, "written and read tokens join the denominator");
+  assert.equal(cacheHitRate(0, 0, 0), null, "no prompt at all has no rate");
+  assert.ok((cacheHitRate(50, 0, 950) ?? 0) > 0.8, "the >80% hit rate the research expects from turn 2 on");
+});
 
 test("reads WhatsApp exports (both date styles) and Telegram JSON, and counts who does what", () => {
   const wa = [
