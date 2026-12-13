@@ -528,6 +528,103 @@
    }
   },
   {
+   "url": "**/api/pc-health/disk/win-task",
+   "json": {
+    "freed": 0
+   }
+  },
+  {
+   "url": "**/api/pc-health/disk/vhdx/compact",
+   "json": {
+    "before": 68719476736,
+    "after": 51539607552,
+    "freed": 17179869184
+   }
+  },
+  {
+   "url": "**/api/pc-health/disk/vhdx*kind=move*",
+   "json": {
+    "ok": true,
+    "kind": "move",
+    "path": "C:\\Users\\me\\AppData\\Local\\Packages\\CanonicalGroupLimited.Ubuntu\\LocalState\\ext4.vhdx",
+    "bytes": 68719476736,
+    "steps": [
+     {
+      "id": "free-target",
+      "he": "ודא שבכונן היעד יש מקום לפחות כגודל הדיסק הווירטואלי",
+      "en": "Make sure the target drive has room for at least the virtual disk's size",
+      "runs": false
+     },
+     {
+      "id": "wsl-shutdown",
+      "he": "עצור את WSL",
+      "en": "Stop WSL",
+      "command": "wsl --shutdown",
+      "runs": false
+     },
+     {
+      "id": "wsl-move",
+      "he": "העבר את ההפצה לכונן אחר. WSL מעתיק ואז מחליף, והדיסק הישן לא נמחק על ידי שלב כלשהו",
+      "en": "Move the distribution to another drive. WSL copies, then switches; no step deletes the old disk",
+      "command": "wsl --manage <distro> --move <D:\\WSL\\distro>",
+      "runs": false
+     },
+     {
+      "id": "older-wsl",
+      "he": "ב-WSL ישן שאין בו --move: ייצא (wsl --export), ייבא בשם חדש לכונן אחר (wsl --import), בדוק שהכול עובד, ורק אתה מחליט אם למחוק את הישן",
+      "en": "On an older WSL without --move: export (wsl --export), import under a new name on another drive (wsl --import), check it all works, and only you decide whether to remove the old one",
+      "command": "wsl --export <distro> <D:\\backup\\distro.tar>",
+      "runs": false
+     },
+     {
+      "id": "docker",
+      "he": "Docker Desktop: הגדרות > Resources > Advanced > Disk image location",
+      "en": "Docker Desktop: Settings > Resources > Advanced > Disk image location",
+      "runs": false
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/pc-health/disk/vhdx*kind=compact*",
+   "json": {
+    "ok": true,
+    "kind": "compact",
+    "path": "C:\\Users\\me\\AppData\\Local\\Packages\\CanonicalGroupLimited.Ubuntu\\LocalState\\ext4.vhdx",
+    "bytes": 68719476736,
+    "steps": [
+     {
+      "id": "quit-docker",
+      "he": "סגור את Docker Desktop ואת חלונות WSL הפתוחים (עבודה שלא נשמרה בהם תאבד)",
+      "en": "Quit Docker Desktop and the open WSL windows (unsaved work in them is lost)",
+      "runs": false
+     },
+     {
+      "id": "wsl-shutdown",
+      "he": "עצירת WSL",
+      "en": "Stop WSL",
+      "command": "wsl --shutdown",
+      "runs": true,
+      "approval": true
+     },
+     {
+      "id": "compact",
+      "he": "כיווץ הדיסק הווירטואלי (דורש הרשאת מנהל, אישור אחד של Windows). הקבצים בתוכו לא משתנים",
+      "en": "Compact the virtual disk (needs administrator rights, one Windows prompt). The files inside do not change",
+      "command": "diskpart: select vdisk … / attach vdisk readonly / compact vdisk / detach vdisk",
+      "runs": true,
+      "approval": true
+     },
+     {
+      "id": "restart",
+      "he": "WSL מתעורר מעצמו בפעם הבאה שתפתח אותו",
+      "en": "WSL starts again by itself the next time you open it",
+      "runs": false
+     }
+    ]
+   }
+  },
+  {
    "url": "**/api/pc-health*",
    "json": {
     "reading": {
@@ -688,8 +785,8 @@
  "boards": [
   {
    "id": "DiskWinToolsList",
-   "title": "מנהל הדיסק › כלי הניקוי של Windows: רשימה קבועה (Windows.old עד 24 GB, DISM, שינה עמוקה עד 13 GB) עם הסיכון, ומתחת הדיסק הווירטואלי של WSL",
-   "titleEn": "Disk manager › Windows' own cleaning tools: a fixed list (Windows.old up to 24 GB, DISM, hibernation up to 13 GB) with the risk, then WSL's virtual disk",
+   "title": "מנהל הדיסק › כלי הניקוי של Windows (רשימה קבועה, עם הסיכון וכפתור Run…) והדיסקים הווירטואליים של WSL — בעברית",
+   "titleEn": "Disk manager › Windows' own cleaning tools (a fixed list, with the risk and a Run… button) and WSL's virtual disks — in Hebrew",
    "route": "#/health",
    "viewports": [
     "desktop",
@@ -791,8 +888,8 @@
   },
   {
    "id": "DiskWinToolsDone",
-   "title": "כלי הניקוי של Windows אחרי ריצה: ״שוחררו 24 GB״ בשורת המצב של מנהל הדיסק",
-   "titleEn": "Windows' cleaning tools after a run: \"Freed 24 GB\" on the disk manager's status line",
+   "title": "כלי הניקוי של Windows אחרי ריצה: ההודעה ״הכלי סיים. לא נמדד מקום חדש״ בשורת המצב של מנהל הדיסק",
+   "titleEn": "Windows' cleaning tools after a run: \"The tool finished. No new space measured\" on the disk manager's status line",
    "route": "#/health",
    "viewports": [
     "desktop",
@@ -880,8 +977,8 @@
   },
   {
    "id": "DiskWinToolsCompact",
-   "title": "דיסק וירטואלי של WSL: ״כווץ…״ — השלבים (wsl --shutdown, Optimize-VHD), תיבת ״אני מאשר לעצור את WSL״ ו״כווץ עכשיו״ מושבת עד הסימון",
-   "titleEn": "WSL virtual disk: Compact… — the steps (wsl --shutdown, Optimize-VHD), the \"I approve stopping WSL\" box and Compact now disabled until ticked",
+   "title": "דיסק וירטואלי של WSL: ״כווץ…״ — השלבים (wsl --shutdown, diskpart compact vdisk), תיבת ״אני מאשר לעצור את WSL״ ו״כווץ עכשיו״ מושבת עד הסימון",
+   "titleEn": "WSL virtual disk: Compact… — the steps (wsl --shutdown, diskpart compact vdisk), the \"I approve stopping WSL\" box and Compact now disabled until ticked",
    "route": "#/health",
    "viewports": [
     "desktop",
@@ -945,8 +1042,8 @@
   },
   {
    "id": "DiskWinToolsMove",
-   "title": "דיסק וירטואלי של WSL: ״העבר לכונן אחר…״ — שלושה שלבים לביצוע על ידך (export, unregister, import) עם הפקודות ב-LTR, וסגור",
-   "titleEn": "WSL virtual disk: Move to another drive… — three steps for you (export, unregister, import) with the commands LTR, and Close",
+   "title": "דיסק וירטואלי של WSL: ״העבר לכונן אחר…״ — חמישה שלבים לביצוע על ידך (wsl --manage --move), והדיסק הישן לא נמחק, וסגור",
+   "titleEn": "WSL virtual disk: Move to another drive… — five steps for you (wsl --manage --move), the old disk is not deleted, and Close",
    "route": "#/health",
    "viewports": [
     "desktop",
@@ -1173,8 +1270,8 @@
   },
   {
    "id": "DiskWinToolsEn",
-   "title": "כלי הניקוי של Windows באנגלית (LTR): Windows' own cleaning tools, Run… והדיסקים הווירטואליים",
-   "titleEn": "Windows' cleaning tools in English (LTR): Windows' own cleaning tools, Run… and the virtual disks",
+   "title": "מנהל הדיסק › כלי הניקוי של Windows באנגלית (LTR): הרשימה הקבועה עם הסיכון והדיסקים הווירטואליים",
+   "titleEn": "Disk manager › Windows' cleaning tools in English (LTR): the fixed list with the risk and the virtual disks",
    "route": "#/health",
    "viewports": [
     "desktop",
