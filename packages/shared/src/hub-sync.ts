@@ -45,6 +45,13 @@ export const SYNC_LIMITS = {
   agentWriteEveryMs: 5 * 60_000,
   /** A revision's file is deleted once a newer revision of its facet has existed this long. */
   compactAfterMs: 24 * 3600 * 1000,
+  /**
+   * An agent snapshot's older revision goes sooner: only the newest is ever read, and a going run writes one every
+   * {@link SYNC_LIMITS.agentWriteEveryMs} (scan 13.12: 216,000 of them had piled up in Drive and every sync walked them).
+   */
+  agentCompactAfterMs: 3600 * 1000,
+  /** Drive deletes compaction runs at once. */
+  compactParallel: 4,
   /** Files in one Drive `files.list` / `changes.list` page (Drive's largest). */
   driveListPage: 1000,
 } as const;

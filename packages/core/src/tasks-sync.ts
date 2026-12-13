@@ -42,8 +42,10 @@ import { replaceFile, uniqueTmp } from "./replace-file.js";
 
 /** How often it syncs while on (it also syncs soon after each change of the inbox). */
 export const TASKS_SYNC_EVERY_MS = 3 * 60_000;
-/** Compaction (deleting old revisions) runs at most this often. */
+/** Compaction (deleting old revisions) runs this often, and on every pass while it left a backlog. */
 const COMPACT_EVERY_MS = 6 * 3600_000;
+/** Drive deletes in one sync pass (while a backlog is left, every pass compacts again). */
+const COMPACT_DELETES = 400;
 /** The longest wait after failures in a row. */
 const MAX_BACKOFF_MS = 30 * 60_000;
 /** A change of the inbox is synced after this quiet time (several changes become one sync). */
@@ -460,8 +462,10 @@ export class TasksSync {
       const flushed = await sync.flush();
       if (flushed.sent) this.wrote = true;
       if (flushed.error) throw flushed.error;
-      if (this.now() - (this.saved.lastCompact ?? 0) >= COMPACT_EVERY_MS) {
-        await sync.compact(50);
+      // Every few hours, and every pass while a backlog is left (13.12: 50 deletes per 6 hours could not keep up with
+      // about 30,000 agent snapshots a day, and the 228,000 files Drive held made each pass and save slow).
+      if (sync.compactPending > 0 || this.now() - (this.saved.lastCompact ?? 0) >= COMPACT_EVERY_MS) {
+        await sync.compact(COMPACT_DELETES);
         this.saved.lastCompact = this.now();
       }
       this.saved.lastSync = new Date(this.now()).toISOString();
