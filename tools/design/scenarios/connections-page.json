@@ -1128,9 +1128,182 @@
           "click": "button:text('בדוק חיבור')"
          },
          {
-          "waitMs": 400
-         }
-        ]
-       }
-      ]
-     }
+                     "waitMs": 400
+                    }
+                   ]
+                  },
+                  {
+                   "viewports": [
+                    "desktop",
+                    "phone"
+                   ],
+                   "locale": "en",
+                   "id": "ConnectionsLocalEngineEn",
+                   "title": "External local engine: card with address, name and key; successful test shows \"Connected (42 ms). Models: qwen2.5, llama3\"",
+                   "titleEn": "External local engine: card with address, name and key; successful test shows \"Connected (42 ms). Models: qwen2.5, llama3\"",
+                   "route": "#/connections",
+                   "height": {
+                    "desktop": 1000,
+                    "phone": 1700
+                   },
+                   "mocks": [
+                    {
+                     "url": "**/api/providers",
+                     "method": "GET",
+                     "json": [
+                      {
+                       "id": "llamacpp",
+                       "type": "openai-compatible",
+                       "name": "llama.cpp (managed)",
+                       "baseUrl": "http://127.0.0.1:8081/v1",
+                       "location": "local",
+                       "hasApiKey": false,
+                       "healthy": true,
+                       "autodetected": false
+                      }
+                     ]
+                    },
+                    {
+                     "url": "**/api/providers/presets",
+                     "method": "GET",
+                     "json": []
+                    },
+                    {
+                     "url": "**/api/providers/types",
+                     "method": "GET",
+                     "json": [
+                      {
+                       "type": "openai-compatible",
+                       "displayName": "OpenAI-compatible"
+                      }
+                     ]
+                    },
+                    {
+                     "url": "**/api/plugins",
+                     "method": "GET",
+                     "json": []
+                    },
+                    {
+                     "url": "**/api/providers/local-engine/test",
+                     "method": "POST",
+                     "json": {
+                      "ok": true,
+                      "models": ["qwen2.5-7b-instruct", "llama3-8b"],
+                      "ms": 42
+                     }
+                    }
+                   ],
+                   "steps": [
+                    {
+                     "local": {
+                      "key": "kesher-token",
+                      "value": "design"
+                     }
+                    },
+                    {
+                     "wait": ".page h1"
+                    },
+                    {
+                     "scroll": "h2:text('External local engine')"
+                    },
+                    {
+                     "fill": "input[placeholder='127.0.0.1:8080']",
+                     "value": "127.0.0.1:8080"
+                    },
+                    {
+                     "click": "button:text('Test connection')"
+                    },
+                    {
+                     "waitMs": 400
+                    }
+                   ]
+                  },
+                  {
+                   "viewports": [
+                    "desktop",
+                    "phone"
+                   ],
+                   "locale": "en",
+                   "id": "ConnectionsLocalEngineErrorEn",
+                   "title": "External local engine — error: test fails with \"No answer. Start the engine and check the port\" when the address does not respond",
+                   "titleEn": "External local engine — error: test fails with \"No answer. Start the engine and check the port\" when the address does not respond",
+                   "route": "#/connections",
+                   "height": {
+                    "desktop": 1000,
+                    "phone": 1700
+                   },
+                   "mocks": [
+                    {
+                     "url": "**/api/providers",
+                     "method": "GET",
+                     "json": [
+                      {
+                       "id": "llamacpp",
+                       "type": "openai-compatible",
+                       "name": "llama.cpp (managed)",
+                       "baseUrl": "http://127.0.0.1:8081/v1",
+                       "location": "local",
+                       "hasApiKey": false,
+                       "healthy": true,
+                       "autodetected": false
+                      }
+                     ]
+                    },
+                    {
+                     "url": "**/api/providers/presets",
+                     "method": "GET",
+                     "json": []
+                    },
+                    {
+                     "url": "**/api/providers/types",
+                     "method": "GET",
+                     "json": [
+                      {
+                       "type": "openai-compatible",
+                       "displayName": "OpenAI-compatible"
+                      }
+                     ]
+                    },
+                    {
+                     "url": "**/api/plugins",
+                     "method": "GET",
+                     "json": []
+                    },
+                    {
+                     "url": "**/api/providers/local-engine/test",
+                     "method": "POST",
+                     "json": {
+                      "ok": false,
+                      "why": "unreachable",
+                      "models": [],
+                      "ms": 0
+                     }
+                    }
+                   ],
+                   "steps": [
+                    {
+                     "local": {
+                      "key": "kesher-token",
+                      "value": "design"
+                     }
+                    },
+                    {
+                     "wait": ".page h1"
+                    },
+                    {
+                     "scroll": "h2:text('External local engine')"
+                    },
+                    {
+                     "fill": "input[placeholder='127.0.0.1:8080']",
+                     "value": "192.168.1.99:9999"
+                    },
+                    {
+                     "click": "button:text('Test connection')"
+                    },
+                    {
+                     "waitMs": 400
+                    }
+                   ]
+                  }
+                 ]
+                }
