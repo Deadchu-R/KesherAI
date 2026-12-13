@@ -36,6 +36,10 @@ export interface DeviceEntry {
   profile?: DeviceProfile;
   version?: string;
   updatedAt: string;
+  /** MAC address of the primary network interface (for Wake-on-LAN from another device on the same LAN). */
+  mac?: string;
+  /** Broadcast address matching {@link mac} (e.g. `192.168.1.255`); required to send the magic packet. */
+  broadcast?: string;
 }
 
 /** What the settings page shows about another computer. */
@@ -263,6 +267,69 @@ export class Devices {
         this.beacon.send(msg, BEACON_PORT, bcast, () => undefined);
       }
     }
+  }
+
+  /**
+   * Builds the 102-byte Wake-on-LAN magic packet for a MAC address.
+   *
+   * Format: six `0xff` bytes, then the six-byte MAC repeated sixteen times.
+   * Accepts `:` or `-` separators; case-insensitive.
+   *
+   * @param mac - e.g. `aa:bb:cc:dd:ee:ff`.
+   * @returns The packet buffer, or `null` when the MAC is malformed.
+   */
+  export function buildMagicPacket(mac: string): Buffer | null {
+    const clean = mac.replace(/[:-]/g, "");
+    if (!/^[0-9a-f]{12}$/i.test(clean)) return null;
+    const bytes = Buffer.alloc(6);
+    for (let i = 0; i < 6; i++) bytes[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+    const packet = Buffer.allocUnsafe(102);
+    packet.fill(0xff, 0, 6);
+    for (let i = 0; i < 16; i++) bytes.copy(packet, 6 + i * 6);
+    return packet;
+  }
+
+  /**
+   * Sends a Wake-on-LAN magic packet over UDP broadcast on port 9.
+   *
+   * @param mac - Target MAC address.
+   * @param broadcast - Subnet broadcast address (e.g. `192.168.1.255`).
+   * @returns `true` when the socket sent the packet; `false` on bad input or send error.
+   */
+  export async function wakeOnLan(mac: string, broadcast: string): Promise<boolean> {
+    const packet = buildMagicPacket(mac);
+    if (!packet) return false;
+    return new Promise((resolve) => {
+      let sock: Socket | undefined;
+      try {
+        sock = createSocket({ type: "udp4", reuseAddr: true });
+        sock.on("error", () => {
+          try {
+            sock?.close();
+          } catch {
+            // closed
+          }
+          resolve(false);
+        });
+        sock.bind(() => {
+          try {
+            sock?.setBroadcast(true);
+          } catch {
+            // no broadcast permission: still try to send
+          }
+          sock?.send(packet, 0, packet.length, 9, broadcast, (err) => {
+            try {
+              sock?.close();
+            } catch {
+              // closed
+            }
+            resolve(!err);
+          });
+        });
+      } catch {
+        resolve(false);
+      }
+    });
   }
 
   /**
