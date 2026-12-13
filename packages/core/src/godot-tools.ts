@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
 import { scenePreview } from "@kesher/shared";
 import type { GodotBridge } from "./godot-bridge.js";
+import { loadClassDbCache, type GodotClassDbCache } from "./godot-classdb.js";
 import { captureGodotFrame, createGodotProject, formatGodotRun, runGodotScript } from "./godot-fast.js";
 import { godotEditDiff } from "./scene-diff-build.js";
 
@@ -26,6 +27,21 @@ export interface GodotClassInfo {
   methods: Array<{ name: string; args: Array<{ name: string; type: string }>; returns: string }>;
   signals: string[];
 }
+
+/** Input shape for godot_node_synthesize: a node tree with validated types and property overrides. */
+export interface GodotSynthesizeNode {
+  /** Node name inside the scene (no slashes, no leading dots). */
+  name: string;
+  /** Godot class name (must be instantiable per ClassDB cache or live bridge). */
+  type: string;
+  /** Optional property overrides applied after creation (values in Godot's own text form). */
+  properties?: Record<string, unknown>;
+  /** Child nodes, recursively. */
+  children?: GodotSynthesizeNode[];
+}
+
+const NODE_NAME_RE = /^[A-Za-z_][\w-]{0,63}$/;
+const CLASS_NAME_RE = /^[A-Za-z_][\w]{0,63}$/;
 
 /**
  * A class's answer as short lines for the model: `name: Type` properties, `name(arg: Type) -> Type` methods, signals.
@@ -247,13 +263,114 @@ export function godotTools(bridge: GodotBridge, saveImage: (png: Buffer) => Prom
       },
     },
     {
-      risk: "read",
-      spec: { name: "godot_screenshot", description: "A picture of the editor's 2D or 3D view, shown in the chat.", inputSchema: { type: "object", properties: { view: { type: "string", enum: ["2d", "3d"] } } } },
-      run: async (input) => {
-        const r = await req<{ png: string }>("screenshot", { view: input.view === "3d" ? "3d" : "2d" }, 20_000);
-        const id = await saveImage(Buffer.from(r.png, "base64"));
-        return { output: "The editor view is shown to the user.", assetIds: [id] };
-      },
-    },
-  ];
-}
+            risk: "read",
+            spec: { name: "godot_screenshot", description: "A picture of the editor's 2D or 3D view, shown in the chat.", inputSchema: { type: "object", properties: { view: { type: "string", enum: ["2d", "3d"] } } } },
+            run: async (input) => {
+              const r = await req<{ png: string }>("screenshot", { view: input.view === "3d" ? "3d" : "2d" }, 20_000);
+              const id = await saveImage(Buffer.from(r.png, "base64"));
+              return { output: "The editor view is shown to the user.", assetIds: [id] };
+            },
+          },
+          {
+            risk: "write",
+            spec: {
+              name: "godot_node_synthesize",
+              description: "Build a node tree in the open scene from a validated JSON plan: each node has a name, an instantiable Godot class (checked against the ClassDB cache when available, otherwise the live bridge), optional property overrides in Godot's own text form, and children. Returns the godot_edit ops that would create it so you can review before applying.",
+              inputSchema: {
+                type: "object",
+                properties: {
+                  parent: { type: "string", description: "Scene path where the root of this subtree will be added (empty for the scene root)." },
+                  nodes: { type: "array", items: { type: "object" }, description: "Root nodes of the subtree; each may have children." },
+                  apply: { type: "boolean", description: "When true, also sends the ops to godot_edit (one undo step per node). Default false (preview only)." },
+                },
+                required: ["nodes"],
+              },
+            },
+            preview: async (input) => {
+              const nodes = Array.isArray(input.nodes) ? (input.nodes as GodotSynthesizeNode[]) : [];
+              return `Synthesize ${nodes.length} root node(s) under "${String(input.parent ?? "") || "(scene root)"}"${input.apply ? " and apply" : ""}.`;
+            },
+            run: async (input) => {
+              const nodes = Array.isArray(input.nodes) ? (input.nodes as GodotSynthesizeNode[]) : [];
+              if (!nodes.length) return { output: "No nodes provided.", isError: true };
+              const parent = String(input.parent ?? "");
+              // Validate names and collect class names to check.
+              const classNames = new Set<string>();
+              const validate = (n: GodotSynthesizeNode, path: string): string | undefined => {
+                if (!NODE_NAME_RE.test(n.name)) return `${path}: invalid node name "${n.name}" (letters/digits/_/- only, no leading dot or slash).`;
+                if (!CLASS_NAME_RE.test(n.type)) return `${path}: invalid class name "${n.type}".`;
+                classNames.add(n.type);
+                if (n.children) {
+                  for (let i = 0; i < n.children.length; i++) {
+                    const err = validate(n.children[i]!, `${path}/${n.name}`);
+                    if (err) return err;
+                  }
+                }
+                return undefined;
+              };
+              for (let i = 0; i < nodes.length; i++) {
+                const err = validate(nodes[i]!, `$[${i}]`);
+                if (err) return { output: err, isError: true };
+              }
+              // Check classes against the cache first, then the live bridge for any misses.
+              let cache: GodotClassDbCache | undefined;
+              try {
+                // Cache lives next to the data dir the server already knows; fall back silently.
+                const dataDir = process.env.KESHER_DATA_DIR || join(tmpdir(), "kesher-data");
+                cache = await loadClassDbCache(join(dataDir, "godot", "classdb-cache.json"));
+              } catch {
+                /* ignore */
+              }
+              const missing: string[] = [];
+              const notInstantiable: string[] = [];
+              for (const cls of classNames) {
+                if (cache) {
+                  const entry = cache.classes[cls];
+                  if (!entry) {
+                    missing.push(cls);
+                  } else if (!entry.instantiable) {
+                    notInstantiable.push(cls);
+                  }
+                } else {
+                  // No cache: ask the bridge. A failure here means the class does not exist.
+                  try {
+                    const info = await req<GodotClassInfo>("class_info", { class: cls });
+                    if (!info?.class) missing.push(cls);
+                  } catch {
+                    missing.push(cls);
+                  }
+                }
+              }
+              if (notInstantiable.length) return { output: `Classes are not instantiable: ${notInstantiable.join(", ")}. Use a concrete subclass.`, isError: true };
+              if (missing.length) return { output: `Unknown classes: ${missing.join(", ")}. Run godot_connect to refresh the addon/cache, or check the spelling.`, isError: true };
+              // Flatten the tree into add + set ops. Children are added under their parent's path.
+              const ops: Array<Record<string, unknown>> = [];
+              const walk = (n: GodotSynthesizeNode, parentPath: string) => {
+                const nodePath = parentPath ? `${parentPath}/${n.name}` : n.name;
+                ops.push({ op: "add", parent: parentPath, type: n.type, name: n.name });
+                if (n.properties && typeof n.properties === "object") {
+                  for (const [prop, value] of Object.entries(n.properties)) {
+                    ops.push({ op: "set", path: nodePath, property: prop, value });
+                  }
+                }
+                if (n.children) for (const c of n.children) walk(c, nodePath);
+              };
+              for (const n of nodes) walk(n, parent);
+              if (input.apply !== true) {
+                return { output: cut(`Preview (${ops.length} ops):\n${JSON.stringify(ops, null, 2)}\n\nPass apply:true to create them.`) };
+              }
+              const lines: string[] = [];
+              for (const o of ops) {
+                const op = String(o.op ?? "");
+                if (!GODOT_EDIT_OPS.includes(op)) {
+                  lines.push(`✗ ${op}: unknown op`);
+                  continue;
+                }
+                const { op: _op, ...args } = o;
+                lines.push(await req(op, args).then((r) => `✓ ${op} ${JSON.stringify(r)}`, (e: Error) => `✗ ${op}: ${e.message}`));
+              }
+              return { output: cut(lines.join("\n") || "No ops.") };
+            },
+          },
+        ];
+      }

@@ -52,3 +52,31 @@ test("godot_class_info asks the bridge's ClassDB, reads short lines, refuses a b
   assert.match(o.output, /godot_connect/);
   assert.match(classInfoText({ class: "X", inherits: [], properties: [], methods: [], signals: [] }), /No members match/);
 });
+
+test("godot_node_synthesize validates names and classes, previews ops, and applies when asked", async () => {
+  const sent: Array<{ cmd: string; args: Record<string, unknown> }> = [];
+  const bridge = {
+    request: async (cmd: string, args: Record<string, unknown>) => {
+      sent.push({ cmd, args });
+      if (cmd === "class_info") return { class: String(args.class), inherits: [], properties: [], methods: [], signals: [] };
+      return { ok: true };
+    },
+  } as unknown as GodotBridge;
+  const tool = godotTools(bridge, async () => "a").find((t) => t.spec.name === "godot_node_synthesize")!;
+  // Bad name rejected.
+  const bad = await tool.run({ nodes: [{ name: "../evil", type: "Node3D" }] }, {} as never);
+  assert.equal(bad.isError, true);
+  assert.match(bad.output, /invalid node name/);
+  // Preview without apply returns ops but sends no add/set commands.
+  sent.length = 0;
+  const preview = await tool.run({ parent: "", nodes: [{ name: "Player", type: "CharacterBody3D", properties: { velocity: "Vector3(0,0,0)" }, children: [{ name: "Mesh", type: "MeshInstance3D" }] }] }, {} as never);
+  assert.ok(!preview.isError);
+  assert.match(preview.output, /Preview \(3 ops\)/);
+  assert.equal(sent.filter((s) => s.cmd === "add" || s.cmd === "set").length, 0);
+  // Apply sends add + set ops in order.
+  sent.length = 0;
+  const applied = await tool.run({ parent: "Root", nodes: [{ name: "A", type: "Node3D" }], apply: true }, {} as never);
+  assert.ok(!applied.isError);
+  assert.equal(sent[0]?.cmd, "add");
+  assert.deepEqual(sent[0]?.args, { parent: "Root", type: "Node3D", name: "A" });
+});
