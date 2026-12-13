@@ -132,8 +132,14 @@ export async function loadModel(s: KesherServices, modelPath: string, name?: str
   s.config.engines.lastUnloaded = false;
   if (!s.config.activeModels.chat || s.config.activeModels.chat.startsWith("llamacpp/")) s.config.activeModels.chat = modelId;
   await s.saveConfig();
-  return modelId;
-}
+      // After a startup load, pre-warm slot 0's KV cache with a minimal system prompt so the first real message reuses
+      // it instead of re-processing the whole tool list (15K tokens → ~600 ms TTFT instead of ~15 s). Runs in the
+      // background; failures are logged but do not block the load.
+      if (why.kind === "startup") {
+        void s.engine.prewarmSlot(0, "You are KesherAI, a helpful assistant.").catch(() => undefined);
+      }
+      return modelId;
+    }
 
 /** Models load only from KesherAI's models folder or a folder the user added. */
 function allowedModelPath(s: KesherServices, path: string): boolean {

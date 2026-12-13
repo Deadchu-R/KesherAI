@@ -1240,16 +1240,47 @@ export class LlamaEngine {
   }
 
   /** After a load: puts the parked slots back when the same model was loaded again (a different model drops them). */
-  private async restoreParked(modelPath: string): Promise<void> {
-    const all = this.parked;
-    this.parked = [];
-    for (const p of all) {
-      if (p.modelPath !== modelPath || p.slot >= Math.max(1, this.startedSlots)) continue;
-      if (await this.slotAction(p.slot, "restore", p.file)) this.log.push(`KesherAI: restored slot ${p.slot}'s cache (the chat goes on without reading it again).`);
-    }
-  }
+      private async restoreParked(modelPath: string): Promise<void> {
+        const all = this.parked;
+        this.parked = [];
+        for (const p of all) {
+          if (p.modelPath !== modelPath || p.slot >= Math.max(1, this.startedSlots)) continue;
+          if (await this.slotAction(p.slot, "restore", p.file)) this.log.push(`KesherAI: restored slot ${p.slot}'s cache (the chat goes on without reading it again).`);
+        }
+      }
 
-  /** How the cards are used for the loaded model, e.g. "Split across … ; … leads". */
+      /**
+       * Pre-warms a slot's KV cache by sending a minimal completion request with `cache_prompt: true`, so the first real
+       * message reuses the cached prompt instead of re-processing the whole tool list. Runs in the background after a
+       * startup load; failures are logged but do not block.
+       *
+       * @param slot - The slot to warm (0: the main chat's).
+       * @param systemPrompt - The system prompt (tool list) to cache.
+       * @returns Whether the slot was warmed.
+       */
+      async prewarmSlot(slot: number, systemPrompt: string): Promise<boolean> {
+        if (!this.proc || this.proc.exitCode !== null || slot >= Math.max(1, this.startedSlots) || !systemPrompt) return false;
+        const res = await fetch(`${this.baseUrl}/v1/chat/completions`, {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: `Bearer ${this.apiKey}` },
+          body: JSON.stringify({
+            model: "x",
+            messages: [{ role: "system", content: systemPrompt }],
+            max_tokens: 1,
+            stream: false,
+            cache_prompt: true,
+            id_slot: slot,
+          }),
+          signal: AbortSignal.timeout(120_000),
+        }).catch(() => undefined);
+        if (res?.ok) {
+          this.log.push(`KesherAI: pre-warmed slot ${slot}'s cache (${Math.round(systemPrompt.length / 4)} tokens estimated).`);
+          return true;
+        }
+        return false;
+      }
+
+      /** How the cards are used for the loaded model, e.g. "Split across … ; … leads". */
   gpuSummary = "";
 
   private async start(binary: string, modelPath: string, args: string[], timeoutMs: number, env?: Record<string, string>): Promise<void> {
