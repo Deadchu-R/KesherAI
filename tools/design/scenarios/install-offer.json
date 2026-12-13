@@ -961,8 +961,8 @@
        ],
        "locale": "he",
        "id": "InstallOfferLeanPackage",
-       "title": "התקנה רזה של חבילה: שבב \"צריך להתקין: עורך תמונות\" עם גודל MB וחלון התקנה שמציג 45 MB ו-\"התקנה\"",
-       "titleEn": "Lean package install: chip \"Needs installing: Image editor\" with MB size and an Install window showing 45 MB and Install",
+               "title": "התקנה רזה של חבילה: שבב \"צריך להתקין: עורך תמונות · 45 MB\" פותח דיאלוג עם גודל ונתיב, ואז \"התקנה\" מתחיל",
+               "titleEn": "Lean package install: chip \"Needs installing: Image editor · 45 MB\" opens a dialog with size and path, then Install starts it",
        "route": "#/c/io9",
        "height": {
         "desktop": 800,
@@ -1083,20 +1083,26 @@
          "top": ".install-offer"
         },
         {
-         "click": ".install-offer button.primary"
-        },
-        {
-         "wait": ".install-dialog"
-        }
-       ]
-      },
-      {
-       "viewports": [
-        "desktop",
-        "phone"
-       ],
-       "locale": "en",
-       "id": "InstallOfferEn",
+                   "click": ".install-offer button.primary"
+                  },
+                  {
+                   "wait": ".install-dialog"
+                  },
+                  {
+                   "click": ".install-dialog button.primary"
+                  },
+                  {
+                   "wait": ".install-dialog button.primary:disabled"
+                  }
+                 ]
+                },
+                {
+                 "viewports": [
+                  "desktop",
+                  "phone"
+                 ],
+                 "locale": "en",
+                 "id": "InstallOfferEn",
    "title": "הצעת התקנה באנגלית: \"Needs installing: Image model\" וחלון \"Install Image model?\"",
    "titleEn": "Install offer in English: \"Needs installing: Image model\" and the \"Install Image model?\" window",
    "route": "#/c/io8",
