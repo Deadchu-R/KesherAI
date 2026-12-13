@@ -22,6 +22,12 @@ export interface FanoutHop {
   report?: RoleReport;
   /** The role failed (its turn threw); `text` is empty. */
   failed?: boolean;
+  /** How many times this hop was retried after a failure (0 = first try succeeded or was not retried). */
+  retries?: number;
+  /** The last error message that triggered a retry or escalation, trimmed to keep prompts small. */
+  lastError?: string;
+  /** The worker escalated to the fallback/stronger model after exhausting retries. */
+  escalated?: boolean;
 }
 
 /** The roles and caps of one fan-out. */
@@ -29,6 +35,8 @@ export interface FanoutOptions {
   planner: ModelTurn;
   worker: ModelTurn;
   synthesizer: ModelTurn;
+  /** A stronger/fallback model tried after a worker exhausts its retries; when unset, the slice is marked failed and left for review. */
+  escalateWorker?: ModelTurn;
   /** How many small questions to ask for, clamped to 3-6 (default 3). */
   workers?: number;
   /** How many workers run at once, clamped to 1-2 (default 1: one local GPU). */
@@ -102,22 +110,56 @@ export async function fanoutSynthesize(question: string, opts: FanoutOptions, si
   if (!subtasks.length) subtasks = [question.slice(0, 300)];
 
   const reports: Array<RoleReport | undefined> = new Array(subtasks.length).fill(undefined);
-  let next = 0;
-  const lane = async () => {
-    while (!signal.aborted) {
-      const i = next++;
-      if (i >= subtasks.length) return;
-      const subtask = subtasks[i]!;
-      try {
-        const text = await ask(opts.worker, `You are a researcher answering one small question for a larger request. You see only this question and the request. ${ROLE_REPORT_INSTRUCTION}`, `Request:\n${question}\n\nYour question:\n${subtask}`, opts.workerTokens ?? 400, ROLE_REPORT_SCHEMA);
-        const report = roleReportOrText(text);
-        if (report.findings.length) reports[i] = report;
-        hop({ role: "worker", index: i, subtask, text, report });
-      } catch {
-        hop({ role: "worker", index: i, subtask, text: "", failed: true });
-      }
-    }
-  };
+      let next = 0;
+      const MAX_RETRIES = 2;
+      const trimError = (err: unknown): string => {
+        const raw = err instanceof Error ? err.message : String(err);
+        const line = raw.split(/\r?\n/)[0]?.trim() ?? "";
+        return line.length > 240 ? `${line.slice(0, 237)}…` : line || "unknown error";
+      };
+      const runWorker = async (model: ModelTurn, subtask: string, tokens: number): Promise<string> =>
+        ask(model, `You are a researcher answering one small question for a larger request. You see only this question and the request. ${ROLE_REPORT_INSTRUCTION}`, `Request:\n${question}\n\nYour question:\n${subtask}`, tokens, ROLE_REPORT_SCHEMA);
+      const lane = async () => {
+        while (!signal.aborted) {
+          const i = next++;
+          if (i >= subtasks.length) return;
+          const subtask = subtasks[i]!;
+          let retries = 0;
+          let lastError: string | undefined;
+          let text = "";
+          let report: RoleReport | undefined;
+          let failed = false;
+          let escalated = false;
+          while (!signal.aborted) {
+            try {
+              text = await runWorker(opts.worker, subtask, opts.workerTokens ?? 400);
+              report = roleReportOrText(text);
+              if (report.findings.length) reports[i] = report;
+              break;
+            } catch (err) {
+              lastError = trimError(err);
+              retries++;
+              if (retries <= MAX_RETRIES) continue;
+              if (opts.escalateWorker) {
+                escalated = true;
+                try {
+                  text = await runWorker(opts.escalateWorker, subtask, opts.workerTokens ?? 400);
+                  report = roleReportOrText(text);
+                  if (report.findings.length) reports[i] = report;
+                  failed = false;
+                } catch (escErr) {
+                  lastError = trimError(escErr);
+                  failed = true;
+                }
+              } else {
+                failed = true;
+              }
+              break;
+            }
+          }
+          hop({ role: "worker", index: i, subtask, text: failed ? "" : text, report, failed: failed && !report?.findings.length, retries: Math.max(0, retries - 1), lastError, escalated });
+        }
+      };
   await Promise.all(Array.from({ length: Math.min(slots, subtasks.length) }, lane));
 
   const used = reports.filter((r): r is RoleReport => !!r);
