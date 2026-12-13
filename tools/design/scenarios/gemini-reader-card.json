@@ -90,7 +90,8 @@
    "method": "GET",
    "json": {
     "maxInFlight": 10,
-    "perCopy": 4
+    "perCopy": 4,
+    "copyChars": 7000
    }
   },
   {
@@ -193,8 +194,8 @@
  "boards": [
   {
    "id": "GeminiReaderCardDefault",
-        "title": "קורא מחקרי Gemini: סטטוס, קרא עכשיו, הגדרות, פרומפט, תוצאות אחרונות ומגבלות שליחה מרוכזת ל-Gemini",
-        "titleEn": "Gemini research reader: status, Read now, settings, prompt, latest results and batch-send limits for Gemini",
+   "title": "קורא מחקרי Gemini: סטטוס, קרא עכשיו, הגדרות, פרומפט, תוצאות אחרונות ומגבלות שליחה מרוכזת ל-Gemini",
+   "titleEn": "Gemini research reader: status, Read now, settings, prompt, latest results and batch-send limits for Gemini",
    "route": "#/settings/inbox",
    "viewports": [
     "desktop",
@@ -818,33 +819,33 @@
     {
      "waitMs": 400
     }
-         ]
-        },
-        {
-         "id": "GeminiReaderCardBatchLimits",
-         "title": "קורא מחקרי Gemini: מגבלות שליחה מרוכזת — מקסימום בו זמנית, בהעתקה ובתווים, בתחתית הכרטיס",
-         "titleEn": "Gemini research reader: batch-send limits — most at once, per copy and characters, at the bottom of the card",
-         "route": "#/settings/inbox",
-         "viewports": [
-          "desktop",
-          "phone"
-         ],
-         "locale": "he",
-         "height": {
-          "desktop": 1500,
-          "phone": 2400
-         },
-         "steps": [
-          {
-           "wait": ".gbatch-tools"
-          },
-          {
-           "top": ".gbatch-tools"
-          },
-          {
-           "waitMs": 400
-          }
-         ]
-        }
-       ]
-      }
+   ]
+  },
+  {
+   "id": "GeminiReaderCardBatchLimits",
+   "title": "קורא מחקרי Gemini: מגבלות שליחה מרוכזת — מקסימום בו זמנית, בהעתקה ובתווים, בתחתית הכרטיס",
+   "titleEn": "Gemini research reader: batch-send limits — most at once, per copy and characters, at the bottom of the card",
+   "route": "#/settings/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1500,
+    "phone": 2400
+   },
+   "steps": [
+    {
+     "wait": ".gbatch-tools"
+    },
+    {
+     "top": ".gbatch-tools"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
