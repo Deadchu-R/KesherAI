@@ -45,6 +45,58 @@ function selectionAnchor(): { top: number; bottom: number; left: number; right: 
 type SpanEvent = { type: "delta"; text: string } | { type: "done"; text: string } | { type: "error"; message: string };
 
 /**
+ * Listens for text selection changes inside a container and calls `onSelect` with the new span whenever the user
+ * highlights text. Collapses and selections outside the container are ignored. The listener uses `selectionchange`
+ * on desktop and `pointerup` on coarse pointers so the popover opens reliably without stealing focus.
+ *
+ * @param containerRef - The element whose text content is selectable.
+ * @param onSelect - Called with the new span when a non-empty selection appears inside the container.
+ * @param enabled - When false, the listener is not attached.
+ */
+export function useSelectionListener(
+  containerRef: React.RefObject<HTMLElement | null>,
+  onSelect: (span: TextSpan) => void,
+  enabled = true,
+): void {
+  useEffect(() => {
+    if (!enabled) return;
+    const container = containerRef.current;
+    if (!container) return;
+    let lastSpan: TextSpan | null = null;
+    const emit = () => {
+      const s = getSelection();
+      if (!s || s.isCollapsed || !s.rangeCount || !container.contains(s.anchorNode)) {
+        lastSpan = null;
+        return;
+      }
+      const range = s.getRangeAt(0);
+      if (!container.contains(range.startContainer) || !container.contains(range.endContainer)) {
+        lastSpan = null;
+        return;
+      }
+      const start = textOffset(container, range.startContainer, range.startOffset);
+      const end = textOffset(container, range.endContainer, range.endOffset);
+      if (start === end) {
+        lastSpan = null;
+        return;
+      }
+      const next: TextSpan = { start: Math.min(start, end), end: Math.max(start, end) };
+      if (lastSpan && lastSpan.start === next.start && lastSpan.end === next.end) return;
+      lastSpan = next;
+      onSelect(next);
+    };
+    const doc = container.ownerDocument ?? document;
+    const coarse = matchMedia("(pointer: coarse)").matches;
+    if (coarse) {
+      container.addEventListener("pointerup", emit);
+      return () => container.removeEventListener("pointerup", emit);
+    }
+    doc.addEventListener("selectionchange", emit);
+    return () => doc.removeEventListener("selectionchange", emit);
+  }, [containerRef, onSelect, enabled]);
+}
+
+/**
  * The bubble, the request, and the diff for one selected span.
  *
  * @param props.source - The whole text now (a document's markdown, a page's code).
