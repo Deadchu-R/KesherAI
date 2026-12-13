@@ -77,8 +77,21 @@
   }
  ],
  "boards": [
-  {
-   "id": "OpenGradeFull",
+     {
+       "id": "OpenGradeInChat",
+       "title": "ציון פתוח בצ'אט: המודל משיב עם קישורי רובריקה ומילות מפתח, הכרטיס נפתח בפאנל בלי לצאת מהשיחה",
+       "titleEn": "Open grade in chat: model replies with rubric and key-term links, card opens in panel without leaving the conversation",
+       "route": "#/c/c30",
+       "viewports": ["desktop", "phone"],
+       "height": { "desktop": 820, "phone": 844 },
+       "steps": [
+         { "wait": ".item-card" },
+         { "click": ".item-card" },
+         { "wait": ".page-panel-body" }
+       ]
+     },
+     {
+       "id": "OpenGradeFull",
    "title": "ציון פתוח מלא: רובריקה עם ניקוד, נקודות שכוסו וחסרות, ומשוב; ציון ≥70 מסומן ✓ ירוק",
    "titleEn": "Full open grade: rubric with score, covered and missing points, feedback; ≥70 marked ✓ green",
    "route": "#/study/grade/full",
