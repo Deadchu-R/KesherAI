@@ -1,6 +1,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mergeSynced, type DevicesConfig } from "./devices.js";
+import { mergeSynced, buildMagicPacket, type DevicesConfig } from "./devices.js";
+
+test("CH-16: buildMagicPacket produces the 102-byte WoL frame and rejects bad MACs", () => {
+  const p = buildMagicPacket("AA:BB:CC:DD:EE:FF");
+  assert.ok(p, "valid MAC returns a buffer");
+  assert.equal(p.length, 102, "WoL magic packet is 102 bytes");
+  assert.ok(p.subarray(0, 6).every((b) => b === 0xff), "first 6 bytes are 0xFF");
+  for (let i = 0; i < 16; i++) {
+    const slice = p.subarray(6 + i * 6, 6 + (i + 1) * 6);
+    assert.deepEqual([...slice], [0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff], `repetition ${i}`);
+  }
+  assert.equal(buildMagicPacket("aa-bb-cc-dd-ee-ff")?.length, 102, "dash-separated MAC works");
+  assert.equal(buildMagicPacket("AABBCCDDEEFF")?.length, 102, "no-separator MAC works");
+  assert.equal(buildMagicPacket("ZZ:ZZ:ZZ:ZZ:ZZ:ZZ"), null, "non-hex MAC rejected");
+  assert.equal(buildMagicPacket("AA:BB:CC:DD:EE"), null, "short MAC rejected");
+});
 
 test("settings sync: new items arrive, the newer change wins, nothing ping-pongs", () => {
   const laptop: DevicesConfig["stamps"] = {};
