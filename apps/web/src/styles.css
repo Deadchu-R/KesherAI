@@ -5140,8 +5140,9 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 @media (max-width: 760px) { .ctx-pop { position: fixed; inset-inline: 8px; bottom: max(8px, env(safe-area-inset-bottom)); width: auto; z-index: 1000; } }
 /* The composer's prompt-cache chip (chat/CacheChip.tsx) and the answer's "continue without the picture" chip. */
 .cache-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; font-size: 12px; white-space: nowrap; flex: none; }
+.cache-chip.ok { color: var(--good); }
 .cache-chip.soon { color: var(--warn); }
-.cache-chip.expired { color: var(--muted); }
+.cache-chip.expired { color: var(--bad); }
 .cache-chip-text { font-variant-numeric: tabular-nums; }
 .img-fork { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; max-width: 100%; font-size: 12px; white-space: normal; overflow-wrap: anywhere; text-align: start; }
 /* The status line under a busy answer (chat/TurnStatusLine.tsx). */

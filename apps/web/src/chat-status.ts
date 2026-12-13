@@ -73,8 +73,8 @@ export function imageForkAt(events: readonly TimedLike[]): number | undefined {
 export interface CacheClock {
   /** Milliseconds left; at or below 0 the cache is gone. */
   leftMs: number;
-  /** `soon`: inside the last {@link CACHE_WARN_MS}; `expired`: gone (shown for {@link CACHE_EXPIRED_SHOW_MS}). */
-  state: "soon" | "expired";
+  /** `ok`: more than {@link CACHE_WARN_MS} left (green); `soon`: inside the last minute (yellow); `expired`: gone, red (shown for {@link CACHE_EXPIRED_SHOW_MS}). */
+  state: "ok" | "soon" | "expired";
 }
 
 /** From how long before the end the chat warns that the prompt cache is about to run out. */
@@ -84,11 +84,12 @@ export const CACHE_EXPIRED_SHOW_MS = 30 * 60_000;
 
 /**
  * The prompt cache's expiry for the composer's chip: taken from the last main call when its provider said the
- * cache runs out on its own (`cacheTtl`, cloud OpenAI-style servers). Quiet while plenty of time is left.
+ * cache runs out on its own (`cacheTtl`, cloud OpenAI-style servers). Shown the whole TTL (green, then yellow in the
+ * last minute, then red once gone for a while).
  *
  * @param events - The chat's events.
  * @param now - The current time in ms.
- * @returns The clock while the warning applies; undefined otherwise (no timed cache, plenty left, or long gone).
+ * @returns The clock while it is worth showing; undefined otherwise (no timed cache, or long gone).
  */
 export function cacheClock(events: readonly TimedLike[], now: number): CacheClock | undefined {
   let last: TimedLike | undefined;
@@ -97,6 +98,6 @@ export function cacheClock(events: readonly TimedLike[], now: number): CacheCloc
   const at = Date.parse(last.at);
   if (!Number.isFinite(at)) return undefined;
   const leftMs = at + last.cacheTtl * 1000 - now;
-  if (leftMs > CACHE_WARN_MS || leftMs < -CACHE_EXPIRED_SHOW_MS) return undefined;
-  return { leftMs, state: leftMs > 0 ? "soon" : "expired" };
+  if (leftMs < -CACHE_EXPIRED_SHOW_MS) return undefined;
+  return { leftMs, state: leftMs <= 0 ? "expired" : leftMs <= CACHE_WARN_MS ? "soon" : "ok" };
 }

@@ -23,23 +23,25 @@ const mmss = (ms: number) => {
 export function CacheChip(p: { events: readonly TimedLike[]; busy: boolean }) {
   const [now, setNow] = useState(() => Date.now());
   const clock = p.busy ? undefined : cacheClock(p.events, now);
-  const soon = clock?.state === "soon";
+  const expired = clock?.state === "expired";
+  const showingTime = clock && !expired;
   useEffect(() => {
-    // Every second while counting down, otherwise every 15 s (enough to notice the last minute begin).
-    const t = setInterval(() => setNow(Date.now()), soon ? 1000 : 15_000);
-    return () => clearInterval(t);
-  }, [soon]);
-  if (!clock) return null;
-  const label = soon
-    ? L(`זיכרון המטמון של הפרומפט נגמר בעוד ${mmss(clock.leftMs)}: הודעה עכשיו עדיין זולה`, `Prompt cache ends in ${mmss(clock.leftMs)}: a message now is still cheap`)
-    : L("זיכרון המטמון של הפרומפט נגמר: ההודעה הבאה תקרא שוב את כל הפרומפט במחיר מלא", "Prompt cache ran out: the next message reads the whole prompt again at full price");
+      // A live countdown while there is time left (update each second), slower once it ran out.
+      const t = setInterval(() => setNow(Date.now()), showingTime ? 1000 : 15_000);
+      return () => clearInterval(t);
+    }, [showingTime]);
+    if (!clock) return null;
+    const soon = clock.state === "soon";
+    const label = expired
+      ? L("זיכרון המטמון של הפרומפט נגמר: ההודעה הבאה תקרא שוב את כל הפרומפט במחיר מלא", "Prompt cache ran out: the next message reads the whole prompt again at full price")
+      : L(`זיכרון המטמון של הפרומפט ${soon ? "עומד להיגמר" : "פעיל"}: נגמר בעוד ${mmss(clock.leftMs)} — הודעה עכשיו עדיין זולה`, `Prompt cache ${soon ? "about to run out" : "active"}: ends in ${mmss(clock.leftMs)} — a message now is still cheap`);
   return (
     <span className={`chip cache-chip ${clock.state}`} role="status" title={label} aria-label={label}>
       <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
         <circle cx="8" cy="9" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
         <path d="M8 6v3l2 1.5M6.5 2h3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" fill="none" />
       </svg>
-      <span className="cache-chip-text" dir={soon ? "ltr" : "auto"}>{soon ? mmss(clock.leftMs) : L("פג", "expired")}</span>
+      <span className="cache-chip-text" dir={showingTime ? "ltr" : "auto"}>{showingTime ? mmss(clock.leftMs) : L("פג", "expired")}</span>
     </span>
   );
 }

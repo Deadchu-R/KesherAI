@@ -32,10 +32,10 @@ test("imageForkAt: the last answer of a turn whose main call carried a picture",
   assert.equal(imageForkAt([ev("user", 1), ev("usage", 2, { role: "main", images: 2 }), ev("usage", 3, { role: "reviewer" }), ev("assistant", 4, { text: "ok" })]), 4, "a teammate's call does not count");
 });
 
-test("cacheClock: quiet with time left, warns in the last minute, then says it ran out for half an hour", () => {
-  const at = Date.parse("2026-12-11T10:00:00Z");
-  const ev = [{ type: "usage", seq: 1, role: "main", at: new Date(at).toISOString(), cacheTtl: 300 }];
-  assert.equal(cacheClock(ev, at + 60_000), undefined);
+test("cacheClock: green with time left, yellow in the last minute, red once gone (shown half an hour)", () => {
+   const at = Date.parse("2026-12-11T10:00:00Z");
+   const ev = [{ type: "usage", seq: 1, role: "main", at: new Date(at).toISOString(), cacheTtl: 300 }];
+   assert.deepEqual(cacheClock(ev, at + 60_000), { leftMs: 240_000, state: "ok" });
   assert.deepEqual(cacheClock(ev, at + 250_000), { leftMs: 50_000, state: "soon" });
   assert.equal(cacheClock(ev, at + 301_000)?.state, "expired");
   assert.equal(cacheClock(ev, at + 300_000 + 31 * 60_000), undefined);
