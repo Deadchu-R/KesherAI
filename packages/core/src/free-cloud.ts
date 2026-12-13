@@ -175,6 +175,7 @@ export type ErrorClass =
   | { kind: "rpmTpm"; retryAfterMs: number }
   | { kind: "overloaded"; retryAfterMs: number }
   | { kind: "auth"; status: number }
+  | { kind: "safety"; status?: number; reason?: string }
   | { kind: "abort" }
   | { kind: "other" };
 
@@ -192,6 +193,10 @@ export function classifyProviderError(
   now: number,
 ): ErrorClass {
   if (/Stopped|aborted/i.test(message) && !status) return { kind: "abort" };
+  // Safety blocks (e.g. Gemini/Vertex "SAFETY", OpenAI "content_filter") are distinct from auth/rate limits.
+  if (/\bSAFETY\b|content.?filter|blocked.?by.?safety|moderation.?block/i.test(message)) {
+    return { kind: "safety", status, reason: message.slice(0, 120) };
+  }
   if (status === 401 || status === 403) return { kind: "auth", status };
   // Fail-fast statuses: bad request, payment required, forbidden (non-auth 403 already caught above but keep here for safety), explicit limit zero.
   if (status === 400 || status === 402 || status === 403) return { kind: "failFast", status };
@@ -209,6 +214,39 @@ export function classifyProviderError(
     return { kind: "overloaded", retryAfterMs: Math.max(1000, wait) };
   }
   return { kind: "other" };
+}
+
+/**
+ * Extracts provenance signals (SynthID, C2PA) from a provider's response metadata or headers.
+ *
+ * @param headers - HTTP headers from the provider response.
+ * @param meta - Optional JSON metadata body from the provider.
+ * @returns A partial provenance object with only the detected signals.
+ */
+export function extractProvenance(
+  headers: Record<string, string>,
+  meta?: Record<string, unknown>,
+): Pick<NonNullable<import("@kesher/shared").Asset["provenance"]>, "synthId" | "c2pa"> {
+  const out: Pick<NonNullable<import("@kesher/shared").Asset["provenance"]>, "synthId" | "c2pa"> = {};
+  const hSynth = /synthid|watermarked/i.test(headers["x-synthid"] ?? headers["x-goog-synthid"] ?? "");
+  const mSynth =
+    meta &&
+    (meta.synthId === true ||
+      meta.watermark === true ||
+      /\bsynthid\b/i.test(String(meta.watermarkType ?? meta.watermark_type ?? "")));
+  if (hSynth || mSynth) out.synthId = true;
+
+  const hC2pa = /c2pa|content.?credentials/i.test(
+    headers["x-c2pa"] ?? headers["content-credentials"] ?? "",
+  );
+  const mC2pa =
+    meta &&
+    (meta.c2pa === true ||
+      meta.contentCredentials === true ||
+      !!meta.c2paManifest ||
+      !!meta.content_credentials);
+  if (hC2pa || mC2pa) out.c2pa = true;
+  return out;
 }
 
 /**

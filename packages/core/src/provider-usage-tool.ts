@@ -10,12 +10,24 @@ import { quotasText, type FailureSummary, type ProviderQuota } from "@kesher/sha
 /** The one line the model gets when the tool is offered. */
 export const USAGE_NOTE = "Provider usage: provider_usage shows what each provider KesherAI's agents use has left per window, when it fills again, and its recent failures (provider limit, our own guard, the model). The page refreshes by itself; it only reads.";
 
+/** Provenance counters exposed alongside quota snapshots for local tracking. */
+export interface ProvenanceSummary {
+  /** Assets saved with a SynthID watermark signal. */
+  synthId: number;
+  /** Assets saved with a C2PA manifest signal. */
+  c2pa: number;
+  /** Requests classified as safety blocks (distinct from auth/rate). */
+  safetyBlocked: number;
+}
+
 /** What the tool reads. */
 export interface UsageToolDeps {
   /** The quota snapshot (server.ts `providerQuotas`). */
   quotas: () => Promise<ProviderQuota[]>;
   /** The failures of the last `days` days (the task inbox's summary), when the PC has a task inbox. */
   failures?: (days: number) => Promise<FailureSummary>;
+  /** Local provenance counters (SynthID, C2PA, safety blocks) aggregated across saved assets. */
+  provenance?: () => Promise<ProvenanceSummary>;
 }
 
 /**
@@ -46,11 +58,27 @@ export function usageTools(d: UsageToolDeps): AgentTool[] {
         inputSchema: { type: "object", properties: {} },
       },
       async run() {
-        const at = Date.now();
-        const [items, failures] = await Promise.all([d.quotas(), d.failures?.(7).catch(() => undefined)]);
-        const text = [quotasText(items) || "No provider is known yet.", ...(failures ? [failuresLine(failures)] : [])].join("\n");
-        return { output: text, surface: { kind: "provider-usage", data: { items, ...(failures ? { failures } : {}), at } } };
-      },
+                const at = Date.now();
+                const [items, failures, provenance] = await Promise.all([
+                  d.quotas(),
+                  d.failures?.(7).catch(() => undefined),
+                  d.provenance?.().catch(() => undefined),
+                ]);
+                const parts = [quotasText(items) || "No provider is known yet."];
+                if (failures) parts.push(failuresLine(failures));
+                if (provenance) {
+                  parts.push(
+                    `Provenance: ${provenance.synthId} SynthID, ${provenance.c2pa} C2PA, ${provenance.safetyBlocked} safety blocks.`,
+                  );
+                }
+                return {
+                  output: parts.join("\n"),
+                  surface: {
+                    kind: "provider-usage",
+                    data: { items, ...(failures ? { failures } : {}), ...(provenance ? { provenance } : {}), at },
+                  },
+                };
+              },
     },
   ];
 }
