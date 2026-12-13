@@ -5985,7 +5985,9 @@ export class TaskInbox {
     const free = t.runBy === "opencode" && this.paidRuns.get(t.id) === false;
     if (status === "done" || status === "partial" || status === "failed") t.chain = [...(t.chain ?? []), { by: t.runBy, ...(free ? { free: true } : {}), status, files: files.length, at: t.endedAt }].slice(-8);
     delete t.handoff;
-    const next = handOn && handoffWorth({ status, files: files.length, pushed: t.pushed, summary: t.summary, blocked }) ? this.nextForHandoff(t, files.length) : undefined;
+    // A stop for no progress is never handed on: the first goes back to the queue, the second waits for review (found
+    // 13.12: a task failed for review was handed to the next model and ran a third and fourth time).
+    const next = handOn && !stuck && handoffWorth({ status, files: files.length, pushed: t.pushed, summary: t.summary, blocked }) ? this.nextForHandoff(t, files.length) : undefined;
     // A run handed on counts as "handed off" in the usage log, not as failed.
     this.log(t, "run-end", next ? "warning" : status === "failed" ? "error" : status === "done" ? "info" : "warning", { requests: t.steps ?? 0, minutes: Math.round(((t.endedAt - (t.startedAt ?? t.endedAt)) / 60_000) * 10) / 10, files: files.length, ok: status === "done" ? 1 : 0, paid: this.paidRuns.get(t.id) === false ? 0 : 1 }, `${next ? `handed-off (${status})` : status}${t.note ? `: ${t.note}` : ""}`);
     // The first stop for no progress: back to the queue with the note (a partial branch keeps the work for the next run).
