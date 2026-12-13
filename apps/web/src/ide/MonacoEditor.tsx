@@ -7,7 +7,7 @@ import { fileUri, lspLink, registerLspProviders } from "./lsp-client";
 import { registerInlineSuggestions } from "./inline-suggest";
 import { ideLook, onIdeLook, type IdeLook } from "./ide-look";
 
-import type { EditorHandle, EditorProps } from "./editor-types";
+import type { EditorHandle, EditorProps, GhostDiffLine } from "./editor-types";
 
 /** Monaco's floating parts (suggestions, hovers) go here: outside the editor's clipping, and left to right even in a Hebrew page (else their text is pushed out of view). */
 let overflowHost: HTMLElement | undefined;
@@ -147,10 +147,55 @@ const MonacoEditor = forwardRef<EditorHandle, EditorProps>(function MonacoEditor
   }, [p.problems, p.path]);
 
   useEffect(() => {
-    ed.current?.updateOptions({ readOnly: !!p.readOnly });
-  }, [p.readOnly]);
+        ed.current?.updateOptions({ readOnly: !!p.readOnly });
+      }, [p.readOnly]);
 
-  useImperativeHandle(ref, () => ({
+      // Ghost diff: deletions as struck-through decorations, additions as reserved view zones.
+        useEffect(() => {
+          const e = ed.current;
+          const model = e?.getModel();
+          if (!e || !model) return;
+          const lines: readonly GhostDiffLine[] = p.ghostDiff ?? [];
+        // Deletions: line-level decoration with strikethrough and red background.
+        const deleteDecos: monaco.editor.IModelDeltaDecoration[] = [];
+        for (const g of lines) {
+          if (g.kind !== "delete") continue;
+          const ln = Math.min(Math.max(1, g.line), model.getLineCount());
+          deleteDecos.push({
+            range: new monaco.Range(ln, 1, ln, model.getLineMaxColumn(ln)),
+            options: {
+              isWholeLine: true,
+              className: "kesher-ghost-delete",
+              glyphMarginClassName: "kesher-ghost-delete-glyph",
+              hoverMessage: { value: g.text },
+            },
+          });
+        }
+        const decoIds = e.deltaDecorations([], deleteDecos);
+        // Additions: view zones that reserve space below the target line.
+        const zoneIds: string[] = [];
+        const lineHeight = e.getOption(monaco.editor.EditorOption.lineHeight);
+        for (const g of lines) {
+          if (g.kind !== "add") continue;
+          const ln = Math.min(Math.max(1, g.line), model.getLineCount());
+          const domNode = document.createElement("div");
+          domNode.className = "kesher-ghost-add";
+          domNode.textContent = g.text;
+          domNode.style.height = `${lineHeight}px`;
+          domNode.style.lineHeight = `${lineHeight}px`;
+          e.changeViewZones((acc) => {
+           acc.addZone({ afterLineNumber: ln, heightInLines: 1, domNode });
+           });
+        }
+        return () => {
+          e.deltaDecorations(decoIds, []);
+          e.changeViewZones((acc) => {
+            for (const id of zoneIds) acc.removeZone(id);
+          });
+        };
+      }, [p.ghostDiff, p.path]);
+
+      useImperativeHandle(ref, () => ({
     suggest: () => {
       ed.current?.focus();
       ed.current?.trigger("toolbar", "editor.action.triggerSuggest", {});
