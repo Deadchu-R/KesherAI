@@ -110,9 +110,12 @@ export function unrealRunner(d: UnrealRunnerDeps = {}): NightRunner {
     const args = ["BuildCookRun", `-project=${p.file}`, "-noP4", `-platform=${android ? "Android" : "Win64"}`, ...(android ? ["-cookflavor=ASTC"] : []), "-clientconfig=Development", "-build", "-cook", "-stage", "-pak", "-iostore", "-package", "-archive", `-archivedirectory=${r.outDir}`, "-unattended", "-utf8output"];
     const run = await runProgram(join(e.path, "Engine", "Build", "BatchFiles", "RunUAT.bat"), args, { env, timeoutMs: 3 * 3_600_000, log: r.logFile });
     const exe = android ? undefined : await findGameExe(r.outDir);
-    const made = android ? (await readdir(r.outDir, { recursive: true }).catch(() => [] as string[])).some((f) => /\.apk$/i.test(String(f))) : !!exe;
-    const ok = run.code === 0 && made;
-    const out: NightRun = { ok, log: run.out, ...(ok ? { sizeBytes: await folderBytes(r.outDir) } : {}) };
+    const files = android ? (await readdir(r.outDir, { recursive: true }).catch(() => [] as string[])).map(String) : [];
+    const hit = files.find((f) => /\.apk$/i.test(f));
+    const apkPath = hit ? join(r.outDir, hit) : undefined;
+    const ok = run.code === 0 && (android ? !!apkPath : !!exe);
+    const out: NightRun = { ok, log: run.out, ...(ok ? { sizeBytes: await folderBytes(r.outDir) } : {}), ...(ok && apkPath ? { apkPath } : {}) };
+    if (ok && apkPath) out.phoneInstalled = await installOnPhone(apkPath);
     if (ok && r.smoke) {
       const plans = await listPlans(p.dir).catch(() => []);
       if (plans[0] && d.playTest) out.smoke = playOk(await d.playTest(p.file, await loadPlan(p.dir, plans[0].name)).catch((x: unknown) => ({ passed: false, reason: x instanceof Error ? x.message : String(x) })));
@@ -120,6 +123,33 @@ export function unrealRunner(d: UnrealRunnerDeps = {}): NightRunner {
     }
     return out;
   };
+}
+
+/** The phones `adb devices` lists as ready (USB or over local Wi-Fi): their serials. */
+export function adbReadyDevices(out: string): string[] {
+  return out
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => /^\S+\s+device$/.test(l))
+    .map((l) => l.split(/\s+/)[0]!);
+}
+
+/**
+ * Installs an APK on the phone that is connected over USB or over local Wi-Fi (`adb install -r`).
+ * No phone connected: false at once, the scorecard then offers the APK to the phone instead.
+ *
+ * @param apk - The APK file to install.
+ * @returns Whether the phone reported the install as successful.
+ */
+export async function installOnPhone(apk: string): Promise<boolean> {
+  if (!existsSync(apk)) return false;
+  const a = await androidTools().catch(() => undefined);
+  const exe = process.platform === "win32" ? "adb.exe" : "adb";
+  const bin = a?.sdk && existsSync(join(a.sdk, "platform-tools", exe)) ? join(a.sdk, "platform-tools", exe) : exe;
+  const devices = await runProgram(bin, ["devices"], { timeoutMs: 30_000 }).catch(() => ({ code: 1, out: "" }));
+  if (devices.code !== 0 || !adbReadyDevices(devices.out).length) return false;
+  const r = await runProgram(bin, ["install", "-r", apk], { timeoutMs: 300_000 }).catch(() => ({ code: 1, out: "" }));
+  return r.code === 0 && /success/i.test(r.out);
 }
 
 /** Unity's build targets for the platforms. */
@@ -142,7 +172,8 @@ export function unityRunner(unity: Pick<UnityCli, "cliRaw">): NightRunner {
     const run = await unity.cliRaw(["build", r.project, "--target", t.id, "--output-path", out, "--timeout", "3600", "--format", "json"], 3_700_000);
     const log = `${run.stdout}\n${run.stderr}`.trim();
     const ok = run.code === 0 && existsSync(out);
-    const res: NightRun = { ok, log, ...(ok ? { sizeBytes: await folderBytes(r.outDir) } : {}) };
+    const res: NightRun = { ok, log, ...(ok ? { sizeBytes: await folderBytes(r.outDir) } : {}), ...(ok && r.platform === "android" ? { apkPath: out } : {}) };
+    if (ok && r.platform === "android") res.phoneInstalled = await installOnPhone(out);
     if (ok && r.smoke && r.platform === "windows") res.smoke = await smokeLaunch(out, SMOKE_SECONDS);
     return res;
   };
