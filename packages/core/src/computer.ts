@@ -79,6 +79,49 @@ export interface Foreground {
   title: string;
 }
 
+/** One waypoint on an eased cursor path (OS pixels, time offset in ms from the start). */
+export interface CursorWaypoint {
+  x: number;
+  y: number;
+  t: number;
+}
+
+/**
+ * Builds a 5-waypoint eased cursor path from `(fromX,fromY)` to `(toX,toY)` over about 80 ms
+ * (ease-out cubic). The overlay draws these so the user sees where the model's cursor is going
+ * before the click/drag lands (docs/research/SYNTHESIS-2026-11-22.md CD-3).
+ *
+ * @param fromX - Start x in OS pixels.
+ * @param fromY - Start y in OS pixels.
+ * @param toX - End x in OS pixels.
+ * @param toY - End y in OS pixels.
+ * @param durationMs - Total travel time in ms (default 80).
+ */
+export function buildCursorPath(
+  fromX: number,
+  fromY: number,
+  toX: number,
+  toY: number,
+  durationMs = 80,
+): CursorWaypoint[] {
+  const steps = 5;
+  const out: CursorWaypoint[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const p = i / steps;
+    // ease-out cubic: 1 - (1-p)^3
+    const e = 1 - Math.pow(1 - p, 3);
+    out.push({
+      x: Math.round(fromX + (toX - fromX) * e),
+      y: Math.round(fromY + (toY - fromY) * e),
+      t: Math.round(durationMs * p),
+    });
+  }
+  return out;
+}
+
+/** Most actions allowed in one turn before the agent must ask the user (CD-3 human pacing). */
+export const ACTIONS_PER_TURN_CAP = 15;
+
 /** A window's place on the desktop (the input code's units). */
 export interface WindowRect {
   x: number;
@@ -768,6 +811,8 @@ export class ComputerControl {
   private readonly uiaRefs = new Map<string, Map<string, UiaRef>>();
   /** Per conversation: the app in front as last seen (for rules that must answer at once). */
   private readonly front = new Map<string, Foreground>();
+  /** Per conversation: actions taken in the current turn (reset on screenshot; capped at ACTIONS_PER_TURN_CAP). */
+  private readonly turnActions = new Map<string, number>();
   /** The local vision models for computer_find (Phase 6); set later by the server when it has them. */
   vision: (() => Grounding | undefined) | undefined;
 
@@ -1017,16 +1062,22 @@ export class ComputerControl {
       return { shot, fg };
     };
     const act = async (
-      name: string,
-      need: "click" | "type",
-      input: Record<string, unknown>,
-      fn: () => Promise<void>,
-      describe: string,
-    ) => {
-      let fg: Foreground = { app: "", title: "" };
-      try {
-        fg = await this.check(conversationId, need);
-        await fn();
+            name: string,
+            need: "click" | "type",
+            input: Record<string, unknown>,
+            fn: () => Promise<void>,
+            describe: string,
+          ) => {
+            let fg: Foreground = { app: "", title: "" };
+            try {
+              fg = await this.check(conversationId, need);
+              const count = (this.turnActions.get(conversationId) ?? 0) + 1;
+              if (count > ACTIONS_PER_TURN_CAP)
+                throw new Error(
+                  `Step cap reached (${ACTIONS_PER_TURN_CAP} actions this turn). Take a screenshot to continue, or ask the user what to do next. / הגעת למכסת הצעדים (${ACTIONS_PER_TURN_CAP} פעולות בתור הזה). צלם מסך כדי להמשיך, או שאל את המשתמש מה לעשות הלאה.`,
+                );
+              this.turnActions.set(conversationId, count);
+              await fn();
         this.record({
           conversationId,
           action: describe,
@@ -1109,8 +1160,9 @@ export class ComputerControl {
           inputSchema: { type: "object", properties: {} },
         },
         run: async () => {
-          this.gate(conversationId);
-          const { shot, fg } = await shoot();
+                    this.gate(conversationId);
+                    this.turnActions.set(conversationId, 0);
+                    const { shot, fg } = await shoot();
           this.record({
             conversationId,
             action: "screenshot",

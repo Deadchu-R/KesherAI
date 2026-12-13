@@ -6,6 +6,8 @@ import {
   isSensitiveWindow,
   sendKeysCombo,
   sendKeysText,
+  buildCursorPath,
+  ACTIONS_PER_TURN_CAP,
 } from "./computer.js";
 
 function fake(front: { app: string; title: string }) {
@@ -234,4 +236,38 @@ test("window places are read from PowerShell, AppleScript and xdotool output (an
   assert.equal(parseWindowRect("1 2 0 5"), undefined, "no size");
   assert.equal(parseWindowRect("a b c d"), undefined);
   assert.deepEqual(parseShellNumbers("WINDOW=123\nX=-5\nY=40\nWIDTH=800\nHEIGHT=600\nSCREEN=0\n"), { WINDOW: 123, X: -5, Y: 40, WIDTH: 800, HEIGHT: 600, SCREEN: 0 });
+});
+
+test("buildCursorPath returns 6 waypoints with ease-out cubic over ~80 ms", () => {
+  const path = buildCursorPath(0, 0, 100, 200);
+  assert.equal(path.length, 6, "5 intervals → 6 waypoints");
+  assert.deepEqual(path[0], { x: 0, y: 0, t: 0 }, "starts at origin");
+  assert.deepEqual(path.at(-1), { x: 100, y: 200, t: 80 }, "ends at target in 80 ms");
+  // Ease-out cubic at p=0.5: e = 1 - (0.5)^3 = 0.875
+  const mid = path[3]!;
+  assert.equal(mid.t, 40);
+  assert.equal(mid.x, 88, "x ≈ 100 * 0.875 = 87.5 → 88");
+  assert.equal(mid.y, 175, "y ≈ 200 * 0.875 = 175");
+  // Monotonic times
+  for (let i = 1; i < path.length; i++) assert.ok(path[i]!.t >= path[i - 1]!.t);
+});
+
+test("step cap: 15 actions per turn, reset on screenshot", async () => {
+  const f = fake({ app: "notepad", title: "Untitled - Notepad" });
+  const cc = new ComputerControl(() => true, () => undefined, f.be);
+  const tool = (n: string) => cc.tools("c1").find((t) => t.spec.name === n)!;
+  const ctx = { signal: new AbortController().signal, recordChange: () => undefined };
+  await tool("computer_use_app").run({ app: "Notepad" }, ctx);
+  await tool("computer_screenshot").run({}, ctx);
+  for (let i = 0; i < ACTIONS_PER_TURN_CAP; i++) {
+    await tool("computer_click").run({ x: 10, y: 10 }, ctx);
+  }
+  await assert.rejects(
+    tool("computer_click").run({ x: 10, y: 10 }, ctx),
+    /Step cap reached.*15/,
+  );
+  // Screenshot resets the counter
+  await tool("computer_screenshot").run({}, ctx);
+  await tool("computer_click").run({ x: 10, y: 10 }, ctx);
+  assert.equal(f.done.filter((d) => d.startsWith("click")).length, ACTIONS_PER_TURN_CAP + 1);
 });
