@@ -54,6 +54,29 @@ export function PhoneSection() {
       setAnyBusy(false);
     }
   };
+  // The Go tsnet sidecar: a one-time QR through a tailnet node (docs/guides/sidecar-tsnet.md).
+  const [sidecar, setSidecar] = useState(false);
+  const [pair, setPair] = useState<{ link: string; image: string; exp: number } | null>(null);
+  const [pairBusy, setPairBusy] = useState(false);
+  const makeSidecarPair = async () => {
+    setPairBusy(true);
+    setNote("");
+    try {
+      const p = await api<{ link: string; exp: number }>("/api/sidecar/pair", { method: "POST" });
+      setPair({ ...p, image: await QRCode.toDataURL(p.link, { margin: 1, width: 220 }) });
+    } catch (e) {
+      setNote((e as Error).message);
+    } finally {
+      setPairBusy(false);
+    }
+  };
+  useEffect(() => {
+    // The sidecar is a separate program: the page offers it only when it is built, and only on this computer.
+    if (isRemote()) return;
+    api<{ available: boolean }>("/api/sidecar")
+      .then((s) => setSidecar(s.available))
+      .catch(() => setSidecar(false));
+  }, []);
   useEffect(() => {
     // From the phone app: pairing, the internet link and the tokens are changed only on the computer (asking would only be refused).
     if (isRemote()) return;
@@ -146,6 +169,27 @@ export function PhoneSection() {
           </p>
         )}
       </div>
+      {sidecar && (
+        <div className="card stack anywhere">
+          <strong>{t("sidecarQr")}</strong>
+          <p className="muted small">{t("sidecarHint")}</p>
+          <div className="row">
+            <button type="button" onClick={() => void makeSidecarPair()} disabled={pairBusy}>
+              {pair ? t("sidecarNew") : t("sidecarMake")}
+            </button>
+            {pair && <span className="muted small">{t("sidecarNote")}</span>}
+          </div>
+          {pair && (
+            <figure className="qr">
+              <img src={pair.image} alt={t("sidecarQr")} width={220} height={220} />
+              <figcaption className="mono muted" dir="ltr">{new Date(pair.exp * 1000).toLocaleTimeString()}</figcaption>
+              <button type="button" onClick={() => void clipboardWrite(pair.link).then(() => setCopied(pair.link), () => undefined)}>
+                {copied === pair.link ? t("copied") : t("copyLink")}
+              </button>
+            </figure>
+          )}
+        </div>
+      )}
       <p className="muted">{t("wakeHint")} <a href="https://github.com/Deadchu-R/KesherAI/blob/main/docs/WAKE_ON_LAN.md" target="_blank" rel="noreferrer">docs/WAKE_ON_LAN.md</a></p>
       <div className="row" style={{ alignItems: "flex-start" }}>
         {qr.map((q) => (

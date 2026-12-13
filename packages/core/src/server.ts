@@ -185,6 +185,7 @@ import { WhisperEngine } from "./whisper.js";
 import { trainingRoutes } from "./routes/training.js";
 import { resetRoutes } from "./routes/reset.js";
 import { remoteDeviceRoutes } from "./routes/remote-devices.js";
+import { sidecarRoutes } from "./routes/sidecar.js";
 import { watchPairingRoutes } from "./routes/watch-pairing.js";
 import { watchChatRoutes } from "./routes/watch-chats.js";
 import { guestRoutes } from "./routes/guests.js";
@@ -1752,6 +1753,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   services.deviceKeys = deviceKeys;
   // Paired devices (their own keys) and how the internet link lets them in: Settings → Phone.
   await remoteDeviceRoutes(app, services, deviceKeys, accessLog);
+  // The Go tsnet sidecar (docs/guides/sidecar-tsnet.md): a one-time QR through a userspace Tailscale node — the
+  // phone reaches this computer from anywhere, encrypted, with no port opened on the router.
+  await sidecarRoutes(app, { deviceKeys, dir: join(paths.root, "sidecar"), core: () => `http://127.0.0.1:${config.port}` });
   // Paired watches: scoped keys for approvals only, and "Revoke watch" (Settings → Phone → Watches).
   await watchPairingRoutes(app, {
     tokens: watchTokens,

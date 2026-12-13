@@ -842,6 +842,11 @@ const en = {
   phoneApp: "Scan the code with the phone camera: it opens the KesherAI Android app and connects. No app yet? Install it with the small code below, or copy the link into the phone's browser. Outside your home network, use the Tailscale address.",
   installApp: "Install the Android app",
   firewallHint: "Phone cannot connect? On Windows, run scripts\\windows\\allow-phone.cmd from the KesherAI folder once: it checks KesherAI is listening and allows it through the firewall on your home network.",
+  sidecarQr: "Through the sidecar (Tailscale, no ports)",
+  sidecarHint: "A one-time code through the Go sidecar: the phone reaches this computer from anywhere over the tailnet's encrypted tunnel, without opening a port on the router. The phone must be connected to Tailscale in the app.",
+  sidecarMake: "Make a code",
+  sidecarNew: "New code",
+  sidecarNote: "One code, one phone: it works for ten minutes and only for the first phone that scans it, and it gives that phone a key of its own instead of the shared token.",
   downloadApk: "Download the APK",
   saved: "Saved",
 } as const;
@@ -1682,6 +1687,11 @@ const he: Record<StringKey, string> = {
   phoneApp: "סרוק את הקוד במצלמת הטלפון: הוא פותח את אפליקציית KesherAI ומתחבר. עוד אין לך את האפליקציה? התקן אותה עם הקוד הקטן למטה, או העתק את הקישור לדפדפן בטלפון. מחוץ לבית השתמש בכתובת של Tailscale.",
   installApp: "התקן את אפליקציית האנדרואיד",
   firewallHint: "הטלפון לא מצליח להתחבר? ב-Windows הפעל פעם אחת את scripts\\windows\\allow-phone.cmd מתיקיית KesherAI: הוא בודק ש-KesherAI מאזין ומאשר אותו בחומת האש ברשת הביתית.",
+  sidecarQr: "דרך הסיידקאר (Tailscale, בלי פתיחת פורטים)",
+  sidecarHint: "קוד חד-פעמי דרך הסיידקאר: הטלפון מגיע למחשב הזה מכל מקום דרך המנהרה המוצפנת של ה-Tailnet, בלי לפתוח פורט בראוטר. הטלפון צריך להיות מחובר ל-Tailscale באפליקציה.",
+  sidecarMake: "צור קוד",
+  sidecarNew: "קוד חדש",
+  sidecarNote: "קוד אחד, טלפון אחד: הוא עובד עשר דקות ורק עבור הטלפון הראשון שסורק אותו, ונותן לו מפתח משלו במקום הטוקן המשותף.",
   downloadApk: "הורד APK",
   saved: "נשמר",
 };
