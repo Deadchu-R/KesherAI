@@ -114,13 +114,26 @@ export async function deviceRoutes(app: FastifyInstance, s: KesherServices): Pro
   });
 
   /** Another of my computers (it holds this one's token) says it is going to sleep, or is back. */
-  app.post<{ Body: { id?: string; state?: string; note?: unknown } }>("/api/devices/presence", async (req, reply) => {
-    const id = String(req.body?.id ?? "");
-    const state = req.body?.state;
-    if (!/^[\w-]{8,64}$/.test(id) || (state !== "asleep" && state !== "awake")) return reply.code(400).send({ error: "id and state (asleep or awake) are needed." });
-    if (!s.devices.presence(id, state, cleanAwayNote(req.body?.note))) return reply.code(404).send({ error: "Not one of your computers." });
-    return { ok: true };
-  });
+      app.post<{ Body: { id?: string; state?: string; note?: unknown } }>("/api/devices/presence", async (req, reply) => {
+        const id = String(req.body?.id ?? "");
+        const state = req.body?.state;
+        if (!/^[\w-]{8,64}$/.test(id) || (state !== "asleep" && state !== "awake")) return reply.code(400).send({ error: "id and state (asleep or awake) are needed." });
+        if (!s.devices.presence(id, state, cleanAwayNote(req.body?.note))) return reply.code(404).send({ error: "Not one of your computers." });
+        return { ok: true };
+      });
+
+      /**
+       * Wake another of the user's computers via Wake-on-LAN (CH-16): sends a magic
+       * packet to its MAC over UDP port 9. Only works from a device on the same LAN
+       * (the packet is a broadcast, not routable). The target must have published its
+       * MAC in its DeviceEntry. Returns `{ ok: true }` when a packet was sent.
+       */
+      app.post<{ Body: { id?: string } }>("/api/devices/wake", async (req, reply) => {
+        const id = String(req.body?.id ?? "");
+        if (!/^[\w-]{8,64}$/.test(id)) return reply.code(400).send({ error: "id is needed." });
+        if (!(await s.devices.wake(id))) return reply.code(409).send({ error: "Cannot wake: no MAC known or not on the same network." });
+        return { ok: true };
+      });
 
   /**
    * "Was this PC down?": the newest record (when it was down, why) and the last two days' records, for the Computer help

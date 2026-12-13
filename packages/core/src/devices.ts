@@ -36,6 +36,8 @@ export interface DeviceEntry {
   profile?: DeviceProfile;
   version?: string;
   updatedAt: string;
+  /** MAC address of the primary network interface, for Wake-on-LAN from another device on the same LAN. */
+  mac?: string;
 }
 
 /** What the settings page shows about another computer. */
@@ -404,10 +406,35 @@ export class Devices {
       void this.useDevice(e).then((nv) => (this.views = this.views.map((x) => (x.id === id ? nv : x))), () => undefined);
     }
     return true;
-  }
+        }
 
-  /**
-   * Tells the user's other online computers that this one is going away
+        /**
+         * Sends a Wake-on-LAN magic packet to another of the user's computers (CH-16).
+         * Only works when that computer published its MAC and this one is on the same LAN
+         * (the packet is a UDP broadcast on port 9, not routable). The "waking" state is
+         * shown until the target's next awake beacon.
+         *
+         * @param id - The target device's id.
+         * @returns Whether a packet was sent.
+         */
+        async wake(id: string): Promise<boolean> {
+          const e = this.entries.find((x) => x.id === id && x.id !== this.id);
+          if (!e?.mac) return false;
+          const v = this.views.find((x) => x.id === id);
+          if (!v) return false;
+          // Mark it as waking so the phone shows progress until the beacon arrives.
+          Object.assign(v, { online: false, asleepSince: undefined, asleepNote: undefined });
+          try {
+            const { sendWakeOnLan } = await import("./wake-on-lan.js");
+            await sendWakeOnLan(e.mac);
+          } catch {
+            return false;
+          }
+          return true;
+        }
+
+        /**
+         * Tells the user's other online computers that this one is going away
    * (sleep, shutdown) or is back. Quick: the system gives a moment before sleeping.
    *
    * @param state - "asleep" or "awake".
