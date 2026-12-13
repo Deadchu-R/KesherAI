@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { benchLine, summarizeBench, type BenchSample } from "../capture-bench.js";
 import { projectFileInFolder } from "../project-path.js";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import type { KesherServices } from "../services.js";
@@ -19,6 +19,7 @@ import { frameWidth, phoneFrame } from "../phone-frame.js";
 import { editorOpen, runningUnity, type UnityProcesses } from "../unity-running.js";
 import type { BlueprintJson, QueuedEdit } from "../unreal-bridge.js";
 import { makeDiff } from "@kesher/agent";
+import { ENGINE_PRESETS, ENGINE_PRESET_IDS, enginePreset, engineRulesFile, presetForFolder, projectKey, type EnginePresetId } from "@kesher/shared";
 import type { GameCheckpoint } from "../game-checkpoints.js";
 import { ValueQueue } from "../game-inspector.js";
 import { gameWebRoutes } from "./game-web.js";
@@ -57,7 +58,9 @@ export interface GameProjectState {
   canSync: boolean;
   /** Its page in the app. */
   page: string;
-}
+  /** The engine preset this project chose (Unreal Engine 5, Unity, Godot 4, Web/3D), if any. */
+  preset?: EnginePresetId;
+  }
 
 /** One clash on the Sync and conflicts sheet. */
 export interface GameClash {
@@ -158,11 +161,15 @@ export async function gamesRoutes(app: FastifyInstance, s: KesherServices, unity
     void projectIndex(root).catch(() => undefined);
   };
 
+  /** The engine preset the project chose (Unreal Engine 5, Unity, Godot 4, Web/3D), matched by folder key. */
+  const presetFor = (project: string): EnginePresetId | undefined => presetForFolder(s.config.enginePresets, project)?.id;
+
   app.get("/api/games", async () => {
     const [list, uq, unityQ, unrealProject, vals] = await Promise.all([found(), s.unreal.queue(), s.unity.queue(), s.unreal.project(), values.list()]);
     const godot = s.godot.status();
         const projects: GameProjectState[] = await Promise.all(list.map(async (p): Promise<GameProjectState> => {
-      const base = { engine: p.kind, name: p.name, path: p.path, ...(p.engine ? { version: p.engine } : {}) };
+      const chosen = presetFor(p.path);
+      const base = { engine: p.kind, name: p.name, path: p.path, ...(p.engine ? { version: p.engine } : {}), ...(chosen ? { preset: chosen } : {}) };
       if (p.kind === "unreal") {
         const mine = uq.filter((q) => q.project.toLowerCase() === p.name.toLowerCase());
         const current = !!unrealProject && unrealProject.toLowerCase() === p.name.toLowerCase();
@@ -429,6 +436,42 @@ export async function gamesRoutes(app: FastifyInstance, s: KesherServices, unity
     if (typeof b.shots === "boolean") s.config.engineAgentShots = b.shots;
     await s.saveConfig();
     return { mode: s.config.engineAgents, shots: s.config.engineAgentShots };
+  });
+
+  /**
+   * Engine specialist presets (Unreal Engine 5, Unity, Godot 4, Web/3D): the list with each preset's studio-role
+   * tier routing, and which one this project chose.
+   */
+  app.get<{ Querystring: { project?: string } }>("/api/games/engine-preset", async (req, reply) => {
+    const project = req.query?.project;
+    if (!project) return reply.code(400).send({ error: "A project folder is required." });
+    return {
+      preset: presetFor(project) ?? null,
+      presets: ENGINE_PRESETS.map((p) => ({ id: p.id, he: p.he, en: p.en, noteHe: p.noteHe, noteEn: p.noteEn, roles: p.roles })),
+    };
+  });
+
+  /**
+   * Choosing an engine preset for a project: it saves the choice, writes the preset's default path rules into the
+   * project's `docs/rules/engine-<id>.md` (a chat's `loadPathRules` picks it up) and drops the previous preset's
+   * file, so the project's path rules and model tier routing follow the preset.
+   */
+  app.put<{ Body: { project?: string; preset?: string } }>("/api/games/engine-preset", async (req, reply) => {
+    const b = req.body ?? {};
+    const id = enginePreset(b.preset)?.id;
+    if (!id) return reply.code(400).send({ error: "Choose an engine preset: unreal5, unity, godot4 or web3d." });
+    const project = typeof b.project === "string" ? b.project : "";
+    const st = project ? await stat(project).catch(() => undefined) : undefined;
+    if (!st?.isDirectory()) return reply.code(404).send({ error: "That project folder is not here." });
+    const dir = join(project, "docs", "rules");
+    await mkdir(dir, { recursive: true });
+    for (const other of ENGINE_PRESET_IDS) if (other !== id) await rm(join(dir, `engine-${other}.md`), { force: true }).catch(() => undefined);
+    await writeFile(join(dir, `engine-${id}.md`), engineRulesFile(enginePreset(id)!), "utf8");
+    const pkey = projectKey(project);
+    for (const k of Object.keys(s.config.enginePresets)) if (k !== project && projectKey(k) === pkey) delete s.config.enginePresets[k];
+    s.config.enginePresets[project] = id;
+    await s.saveConfig();
+    return { preset: id };
   });
 
   app.put<{ Body: { days?: number; maxMB?: number } }>("/api/games/checkpoints/settings", async (req, reply) => {

@@ -11,6 +11,7 @@ import { EngineWorkspace } from "../engine/EngineWorkspace";
 import { DrawChange } from "../DrawChange";
 import { NightBuilds } from "../engine/NightBuilds";
 import { EngineAgentsSetting } from "../engine/EngineAgentsSetting";
+import { EnginePresetSelect } from "../engine/EnginePresetSelect";
 import { WebPlay } from "../engine/WebPlay";
 import { startPolling } from "../poll";
 
@@ -18,6 +19,8 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 /** One project, as /api/games lists it. */
 interface Project {
+  /** The engine preset this project chose (Unreal Engine 5, Unity, Godot 4, Web/3D), if any. */
+  preset?: string;
   engine: "unity" | "unreal" | "godot";
   name: string;
   path: string;
@@ -205,6 +208,11 @@ export function GamesPage({ sync = false }: { sync?: boolean }) {
               <div className="row wrap games-actions">
                 {p.canSync && <button type="button" className="primary" disabled={p.running} onClick={() => syncNow(p)}>{L("סנכרן עכשיו", "Sync now")}</button>}
                 {(p.pending > 0 || p.clashes > 0) && <button type="button" onClick={() => setSheet({ project: p })}>{L("הצג ממתינים", "View pending")}</button>}
+                <EnginePresetSelect
+                  project={p.path}
+                  preset={p.preset}
+                  onSaved={(id) => setList((l) => l && { ...l, projects: l.projects.map((x) => (x.path === p.path ? { ...x, preset: id } : x)) })}
+                />
                 <button type="button" className="primary" onClick={() => setWork(p)}>🧩 {L("סביבת עבודה", "Workspace")}</button>
                 <button type="button" onClick={() => setCode({ engine: p.engine, path: p.path, name: p.name })}>{"</>"} {L("קוד", "Code")}</button>
                 <button type="button" onClick={() => setInspect(p)}>🔧 {L("מפקח", "Inspector")}</button>

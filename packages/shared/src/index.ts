@@ -28,6 +28,7 @@ export * from "./agent-label.js";
 export * from "./task-assign.js";
 export * from "./runs.js";
 export * from "./engine-specialists.js";
+export * from "./engine-presets.js";
 export * from "./engine-agents.js";
 export * from "./niagara-params.js";
 export * from "./store.js";

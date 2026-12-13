@@ -904,6 +904,12 @@ export const KesherConfigSchema = z.object({
   /** Experimental: the engine agents' verifier also takes a picture of the editor view. */
   engineAgentShots: z.boolean().default(false),
   /**
+   * The engine preset each project chose (engine-presets.ts: Unreal Engine 5, Unity, Godot 4, Web/3D): project
+   * folder → preset id. The preset's default path rules are written into the project's `docs/rules/`, and its
+   * studio-role tiers route the specialists and the coding helper (`chat-helpers.ts`).
+   */
+  enginePresets: z.record(z.string(), z.string()).default({}),
+  /**
    * Safety v2 for browser and computer control (control-policy.ts, Settings → Browser and computer): the chat's mode
    * (manual: ask each action; auto: a local reviewer first; skip: no asking, only with `controlSkipAllowed`), the
    * helpers' mode (never skip), the JavaScript policy, the user's sensitive sites (always asked) and blocked sites.

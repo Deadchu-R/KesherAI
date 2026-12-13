@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import type { AgentSession } from "@kesher/agent";
 import type { HelperKind, HelperRunInfo } from "@kesher/shared";
+import { presetForFolder, type PresetTier } from "@kesher/shared";
 import type { AgentDef } from "./agents.js";
 import type { ConversationDeps } from "./conversation-deps.js";
 import { reportFor, type HelperModel } from "./delegate.js";
@@ -225,7 +226,7 @@ export class ChatHelpers {
     const lead = this.host.leadModel(id) ?? "";
     const i = await this.inputs(lead);
     const settings = this.host.deps.config.helpers.models;
-    const choice = agent && agent.source !== "builtin" ? (agent.tier ?? "inherit") : kind === "external" ? "inherit" : settings[kind === "operate" ? "research" : kind];
+    const choice = this.presetTier(id, kind, agent) ?? (agent && agent.source !== "builtin" ? (agent.tier ?? "inherit") : kind === "external" ? "inherit" : settings[kind === "operate" ? "research" : kind]);
     const pick = pickHelperModel({ kind, choice, vramGiB: i.vramGiB, lead: i.lead, local: i.local, cloud: i.cloud(choice) ? [choice] : [] });
     const note = pick.why.en;
     const noteHe = pick.why.he;
@@ -282,6 +283,26 @@ export class ChatHelpers {
         }
       },
     };
+  }
+
+  /**
+   * The tier the project's engine preset routes this helper to (`packages/shared/src/engine-presets.ts`): a
+   * specialist by its role (materials, VFX, level) and a plain build as the coding role, when the chat's workspace
+   * is a project that chose a preset. Undefined otherwise — the settings decide as before.
+   *
+   * @param id - The chat.
+   * @param kind - The helper's kind.
+   * @param agent - The named agent being run, when there is one.
+   * @returns The tier choice, or undefined when no preset applies.
+   */
+  private presetTier(id: string, kind: HelperKind, agent?: AgentDef): PresetTier | undefined {
+    if (kind === "external") return undefined;
+    const ws = this.host.workspace(id);
+    const preset = ws ? presetForFolder(this.host.deps.config.enginePresets, ws) : undefined;
+    if (!preset) return undefined;
+    if (agent?.specialist) return preset.roles[agent.specialist];
+    if (!agent && kind === "build") return preset.roles.code;
+    return undefined;
   }
 
   /**
