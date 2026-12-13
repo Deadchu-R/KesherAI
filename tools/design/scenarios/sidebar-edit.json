@@ -99,11 +99,60 @@
     }
    ],
    "id": "SidebarEditDefault",
-        "title": "✏ עריכת התפריט: גרירה מהידית ⠿ עם סידור חי, חצים ו-✕, קיצורי דרך עם ✏, הוספה וחזרה לברירת המחדל",
-        "titleEn": "✏ Edit the menu: drag by the ⠿ handle with live reorder, arrows and ✕, shortcuts with ✏, add and back to default"
-            },
-            {
-             "viewports": [
+   "title": "✏ עריכת התפריט: \"כלים בתפריט\" עם ידית ⠿, חצים ו-✕, \"קיצורי דרך\" עם ✏, \"הוספה לתפריט\" ו\"חזרה לברירת המחדל\"",
+   "titleEn": "✏ Edit the menu: \"Tools in the menu\" with the ⠿ handle, arrows and ✕, \"Shortcuts\" with ✏, \"Add to the menu\" and \"Back to the default\""
+   },
+   {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "route": "#/settings",
+   "height": {
+    "desktop": 1000,
+    "phone": 1200
+   },
+   "steps": [
+    {
+     "wait": ".sidebar-foot button[aria-pressed]"
+    },
+    {
+     "click": ".sidebar-foot button[aria-pressed]"
+    },
+    {
+     "wait": ".side-edit"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "click": ".sidebar.open .sidebar-foot button[aria-pressed]"
+    },
+    {
+     "wait": ".side-edit"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "id": "SidebarEditDefaultBefore",
+   "title": "לפני עריכת התפריט: ✏ עריכת התפריט: \"כלים בתפריט\" עם ידית ⠿, חצים ו-✕, \"קיצורי דרך\" עם ✏, \"הוספה לתפריט\" ו\"חזרה לברירת המחדל\"",
+   "titleEn": "Before edit the menu: ✏ Edit the menu: \"Tools in the menu\" with the ⠿ handle, arrows and ✕, \"Shortcuts\" with ✏, \"Add to the menu\" and \"Back to the default\""
+   },
+   {
+   "viewports": [
               "desktop",
               "phone"
              ],
@@ -124,11 +173,10 @@
                "wait": ".side-edit"
               },
               {
-               "pointerDown": ".side-edit-list .side-edit-grip",
-               "index": 1
+               "click": ".side-edit-list li:nth-of-type(2) button[title=\"למטה\"]"
               },
               {
-               "waitMs": 150
+               "waitMs": 300
               }
              ],
              "phoneSteps": [
@@ -148,16 +196,15 @@
                "wait": ".side-edit"
               },
               {
-               "pointerDown": ".side-edit-list .side-edit-grip",
-               "index": 1
+               "click": ".side-edit-list li:nth-of-type(2) button[title=\"למטה\"]"
               },
               {
-               "waitMs": 200
+               "waitMs": 300
               }
              ],
              "id": "SidebarEditDragging",
-             "title": "גרירה בעריכת התפריט: השורה הנגררת מסומנת ב-dragging והסדר מתעדכן חי לפי reorderOver המשותף",
-             "titleEn": "Drag in edit mode: the dragged row is marked dragging and the order updates live via the shared reorderOver rule"
+             "title": "סידור מחדש בעריכת התפריט: לחיצה על החץ למטה מזיזה את השורה השנייה למקום השלישי, באותו כלל reorderOver המשותף והבדוק של גרירת הלחיצה-הארוכה",
+             "titleEn": "Reorder in edit mode: the down arrow moves the second row to third, by the shared tested reorderOver rule of the long-press drag"
             },
             {
    "viewports": [
