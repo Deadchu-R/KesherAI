@@ -601,26 +601,27 @@
        "titleEn": "Partial/null-safe answer: drives missing, movable not an array, freed empty — the card keeps the previous data and does not crash",
        "route": "#/settings/computer",
        "viewports": [
-        "desktop",
-        "phone"
-       ],
-       "locale": "he",
-       "height": {
-        "desktop": 700,
-        "phone": 1000
-       },
-       "mocks": [
-        {
-         "url": "**/api/storage/data-drive",
-         "method": "GET",
-         "json": {
-          "setting": "E:",
-          "next": "E:",
-          "active": "E:",
-          "onSystemDrive": false,
-          "folder": "E:\\KesherAI-data",
-          "sizes": null,
-          "movable": null,
+                "desktop",
+                "phone",
+                "in-chat"
+               ],
+               "locale": "he",
+               "height": {
+                "desktop": 700,
+                "phone": 1000
+               },
+               "mocks": [
+                {
+                 "url": "**/api/storage/data-drive",
+                 "method": "GET",
+                 "json": {
+                  "setting": "E:",
+                  "next": "E:",
+                  "active": "E:",
+                  "onSystemDrive": false,
+                  "folder": "E:\\KesherAI-data",
+                  "sizes": null,
+                  "movable": null,
           "move": {
            "state": "idle",
            "doneBytes": 0,
@@ -651,24 +652,25 @@
        "titleEn": "Legacy answer shape: movable as a bare number, freed without inner freed — withLists/listOf keep the card alive",
        "route": "#/settings/computer",
        "viewports": [
-        "desktop",
-        "phone"
-       ],
-       "locale": "he",
-       "height": {
-        "desktop": 700,
-        "phone": 1000
-       },
-       "mocks": [
-        {
-         "url": "**/api/storage/data-drive",
-         "method": "GET",
-         "json": {
-          "setting": "D:",
-          "next": "D:",
-          "active": "D:",
-          "onSystemDrive": false,
-          "folder": "D:\\KesherAI-data",
+                "desktop",
+                "phone",
+                "in-chat"
+               ],
+               "locale": "he",
+               "height": {
+                "desktop": 700,
+                "phone": 1000
+               },
+               "mocks": [
+                {
+                 "url": "**/api/storage/data-drive",
+                 "method": "GET",
+                 "json": {
+                  "setting": "D:",
+                  "next": "D:",
+                  "active": "D:",
+                  "onSystemDrive": false,
+                  "folder": "D:\\KesherAI-data",
           "drives": [
            {
             "id": "C:",
@@ -705,16 +707,67 @@
         }
        ],
        "steps": [
-        {
-         "wait": ".data-drive-card"
-        },
-        {
-         "top": ".data-drive-card"
-        },
-        {
-         "waitMs": 300
-        }
-       ]
-      }
-     ]
-    }
+                 {
+                  "wait": ".data-drive-card"
+                 },
+                 {
+                  "top": ".data-drive-card"
+                 },
+                 {
+                  "waitMs": 300
+                 }
+                ]
+               },
+               {
+                "id": "DataDriveInChat",
+                "title": "DataDriveSection בצ'אט: כרטיס null-safe עם תשובה חלקית, עד 560px, RTL",
+                "titleEn": "DataDriveSection in-chat: null-safe card with partial answer, max 560px, RTL",
+                "route": "#/settings/computer",
+                "viewports": [
+                 "desktop",
+                 "phone",
+                 "in-chat"
+                ],
+                "locale": "he",
+                "height": {
+                 "desktop": 700,
+                 "phone": 1000
+                },
+                "mocks": [
+                 {
+                  "url": "**/api/storage/data-drive",
+                  "method": "GET",
+                  "json": {
+                   "setting": "E:",
+                   "next": "E:",
+                   "active": "E:",
+                   "onSystemDrive": false,
+                   "folder": "E:\\KesherAI-data",
+                   "sizes": null,
+                   "movable": null,
+                   "move": {
+                    "state": "idle",
+                    "doneBytes": 0,
+                    "totalBytes": 0
+                   },
+                   "freed": {}
+                  }
+                 }
+                ],
+                "steps": [
+                 {
+                  "waitMs": 800
+                 },
+                 {
+                  "wait": ".data-drive-card"
+                 },
+                 {
+                  "top": ".data-drive-card"
+                 },
+                 {
+                  "waitMs": 300
+                 }
+                ]
+               }
+              ]
+             }
