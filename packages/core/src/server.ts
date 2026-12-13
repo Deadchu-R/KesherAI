@@ -209,6 +209,7 @@ import { registerRoutes } from "./server/routes.js";
 import { startEngines } from "./server/start-engines.js";
 import { fallbackModelList } from "./self-work-fallback.js";
 import { buildGameEngines, buildJournal, buildPipelines, buildRoutines, buildSelfWork } from "./server/build-extras.js";
+import { routineLocalHeld } from "./routines.js";
 import { Study } from "./study.js";
 import { VisionService, visionServiceOf } from "./vision-service.js";
 import { WebBuildServer } from "./web-build-server.js";
@@ -722,7 +723,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const updateDrain = new UpdateDrain();
   // The low-space guard (drive-guard.ts): no new agent task starts while the system drive is almost full.
   const driveGuard = new DriveGuard();
-  const routines = buildRoutines({ paths, pipelines, injectRef, chats: () => services.conversations, notifier, config, telegram, engine, othersBusy: () => guard.othersBusy(), draining: () => updateDrain.pending || driveGuard.paused });
+  const routines = buildRoutines({ paths, pipelines, injectRef, chats: () => services.conversations, notifier, config, telegram, engine, othersBusy: () => guard.othersBusy(), draining: () => updateDrain.pending || driveGuard.paused, localHeld: (modelId) => routineLocalHeld(registry, modelId ?? config.activeModels.chat, config.taskInbox.autonomousHours, Date.now()) });
   void routines.start();
   const { unityCli, unrealBridge, gameCheckpoints } = buildGameEngines(paths, config, persist);
   // The Godot editor's link (KesherAI Bridge addon); Godot editors are looked for once, for the chat's tools.

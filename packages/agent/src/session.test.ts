@@ -254,7 +254,7 @@ test("stop: a model call that ignores the abort is left behind and the chat is m
   t.mock.timers.tick(1);
   assert.equal(session.busy, false);
   assert.equal(session.info().status, "idle");
-  assert.ok(session.events.some((e) => e.type === "note" && e.text === STOP_LEFT_BEHIND_NOTE));
+  assert.ok(session.events.some((e) => e.type === "note" && e.text === `${STOP_LEFT_BEHIND_NOTE} (model m)`), "the note names the step left behind");
 });
 
 test("a resumed session expires approvals that were never answered", () => {

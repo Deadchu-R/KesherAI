@@ -1004,11 +1004,18 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     const t = setTimeout(() => {
       if (this.abort !== abort || !this.busy) return;
       this.abort = undefined;
-      this.push({ type: "note", text: STOP_LEFT_BEHIND_NOTE });
+      this.push({ type: "note", text: `${STOP_LEFT_BEHIND_NOTE} (${this.hungStep()})` });
       this.setStatus("idle");
       this.onChange?.(this);
     }, STOP_GRACE_MS);
     t.unref?.();
+  }
+
+  /** The step a Stop had to leave behind, for the note and the faults log: an open tool call by name, else the model. */
+  private hungStep(): string {
+    const done = new Set(this.events.flatMap((e) => (e.type === "tool_result" ? [e.callId] : [])));
+    const open = this.events.findLast((e) => e.type === "tool_call" && !done.has(e.callId));
+    return open?.type === "tool_call" ? `tool ${open.name}` : `model ${this.modelId}`;
   }
 
   /**

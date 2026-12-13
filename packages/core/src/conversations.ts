@@ -19,7 +19,7 @@ import { basename, dirname, isAbsolute, join, parse as parsePath, resolve as res
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { LightJobs, worthRewriting } from "./light-model.js";
-import { AgentSession, CODE_TOOLS, EffortCalibrator, effortTurn, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
+import { AgentSession, STOP_LEFT_BEHIND_NOTE, CODE_TOOLS, EffortCalibrator, effortTurn, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
 import { detectHardwareCached } from "@kesher/downloads";
 import { stuckMinutes, stuckResumePrompt, stuckStopActive, branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, thinkingLevels, type ThinkingLevel, type AgentEvent, type RerouteReason, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark, type RunChoice } from "@kesher/shared";
 import { heavyGate } from "./heavy-gate.js";
@@ -1301,8 +1301,10 @@ export class ConversationManager {
       void this.noteWorking(id, e.status === "running" || e.status === "waiting");
     });
     // A chat that failed goes into the fault log (its own doctor reads it).
-    session.on("event", (e: { type: string; status?: string; message?: string }) => {
+    session.on("event", (e: { type: string; status?: string; message?: string; text?: string }) => {
       if (e.type === "status" && e.status === "error") this.deps.faults?.add({ kind: "chat", where: `chat (${session.modelId})`, message: e.message ?? "failed", chatId: id });
+      // A step that ignored Stop (13.12): logged by name, so the next one shows which call does not watch the abort.
+      if (e.type === "note" && e.text?.startsWith(STOP_LEFT_BEHIND_NOTE)) this.deps.faults?.add({ kind: "chat", where: `chat (${session.modelId})`, message: `Stop left a step behind: ${e.text.slice(STOP_LEFT_BEHIND_NOTE.length).trim()}`, chatId: id });
     });
     // Unity: one Undo step per turn (unity-turns.ts). The turn's first Unity change opens a named group; its end folds
     // every step since into it, so one Ctrl+Z in Unity takes back the whole turn.
