@@ -369,6 +369,12 @@ const SMALL_TURN_CHARS = 16_000;
 
 /** The most steps (model calls) the gate's small model may take for one message before the main model takes over. */
 export const GATE_MAX_STEPS = 4;
+
+/** How long Stop waits for the running step to end before it leaves the step behind and marks the chat stopped. */
+export const STOP_GRACE_MS = 10_000;
+
+/** The note when Stop had to leave a step behind ({@link STOP_GRACE_MS}). */
+export const STOP_LEFT_BEHIND_NOTE = "Stopped. The last step did not end by itself and was left behind. / נעצר. הצעד האחרון לא הסתיים ונעזב.";
 /** The user messages of history the gate's model sees (its context is short): the last few exchanges only. */
 const GATE_HISTORY_TURNS = 3;
 
@@ -984,11 +990,25 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     return answer;
   }
 
-  /** Stops the current work: aborts the model and the running tool, denies open requests. */
+  /**
+   * Stops the current work: aborts the model and the running tool, denies open requests. A step that ignores the abort
+   * (found 13.12: a local-model chat stayed "running" for hours after its stuck-stop and every Stop, and held the
+   * update) is left behind after {@link STOP_GRACE_MS}: the chat is marked stopped so it can be used and updated again.
+   */
   stop(): void {
-    this.abort?.abort();
+    const abort = this.abort;
+    abort?.abort();
     for (const id of [...this.approvals.keys()]) this.approve(id, "deny", "The user pressed Stop.");
     for (const id of [...this.questions.keys()]) this.answer(id, "(The user pressed Stop without answering.)");
+    if (!abort) return;
+    const t = setTimeout(() => {
+      if (this.abort !== abort || !this.busy) return;
+      this.abort = undefined;
+      this.push({ type: "note", text: STOP_LEFT_BEHIND_NOTE });
+      this.setStatus("idle");
+      this.onChange?.(this);
+    }, STOP_GRACE_MS);
+    t.unref?.();
   }
 
   /**

@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentEvent, ToolCall } from "@kesher/shared";
-import { AgentSession, sortSpecs, typedByUser, withoutNotes, type ModelTurn } from "./session.js";
+import { AgentSession, STOP_GRACE_MS, STOP_LEFT_BEHIND_NOTE, sortSpecs, typedByUser, withoutNotes, type ModelTurn } from "./session.js";
 import { CODE_TOOLS, type AgentTool } from "./tools.js";
 import { dangerReason, decide } from "./permissions.js";
 import { globToRegExp, resolveInWorkspace } from "./workspace.js";
@@ -238,6 +238,23 @@ test("stop ends the run and denies a pending approval", async () => {
   await waitFor(session, (e) => e.type === "note" && e.text === "Stopped.");
   assert.equal(session.info().status, "idle");
   assert.equal(session.busy, false);
+});
+
+test("stop: a model call that ignores the abort is left behind and the chat is marked stopped (13.12)", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  // A model call that never settles and never looks at the signal (the zombie chat that held the update for hours).
+  const model: ModelTurn = () => new Promise(() => undefined);
+  const session = new AgentSession({ id: "z", modelId: "m", model, mode: "ask", tools: [], systemPrompt: "" });
+  session.send("go");
+  await new Promise((r) => setImmediate(r));
+  assert.equal(session.busy, true);
+  session.stop();
+  t.mock.timers.tick(STOP_GRACE_MS - 1);
+  assert.equal(session.busy, true, "it waits for the step first");
+  t.mock.timers.tick(1);
+  assert.equal(session.busy, false);
+  assert.equal(session.info().status, "idle");
+  assert.ok(session.events.some((e) => e.type === "note" && e.text === STOP_LEFT_BEHIND_NOTE));
 });
 
 test("a resumed session expires approvals that were never answered", () => {
