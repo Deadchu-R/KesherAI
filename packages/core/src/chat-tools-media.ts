@@ -626,8 +626,76 @@ export function flowTools(deps: ConversationDeps, notes: string[]): AgentTool[] 
       return { output: `Made the 3D model ${out} (GLB, ${colours ? "with its colours and materials" : "shape only"}); the user can download it and open it in Blender, Unreal or Unity.`, files: [out.split("\\").join("/")] };
     },
   };
-  return [music, sound, animate, model3d];
-}
+      // In-betweening between two pictures (Wan 2.2 TI2V 5B in ComfyUI): first and last frame anchor a generated
+      // transition (c-32 §4.2). Frames obey 4n+1 at 24 fps; the returned meta includes trimHeadSeconds = 1/24 so
+      // the editor can skip the duplicate anchor frame and avoid a stutter at the join.
+      const animateBetween: AgentTool = {
+        risk: "safe",
+        askFirst: askDownload("video-wan22-between"),
+        spec: {
+          name: "animate_between",
+          description: "Generate a 1–5 second video transition between two pictures (Wan 2.2 5B in ComfyUI, 24 fps): the first picture is the start, the last picture guides the end, and the prompt describes the motion between them. Use it to join two clips without a jump cut. Slow (minutes on a gaming graphics card).",
+          inputSchema: {
+            type: "object",
+            properties: {
+              first: { type: "string", description: "The first picture (start): the path the user attached it as (\"[Attached: …]\"), or a file in this chat's folder." },
+              last: { type: "string", description: "The last picture (end): same form as first." },
+              prompt: { type: "string", description: "The motion between them, in English: camera move, subject's action, mood." },
+              seconds: { type: "number", description: "Length, 1–5 (default 5)." },
+              download: { type: "boolean", description: "Only after the user agreed: download the model if it is missing." },
+            },
+            required: ["first", "last", "prompt"],
+          },
+        },
+        run: async (input, ctx) => {
+          const blocked = gate("video-wan22-between", input.download);
+          if (blocked) return { output: blocked };
+          if (!ctx.workspace) return { output: "There is no folder for this chat to read the pictures from." };
+          const { resolve: resolvePath, relative, basename } = await import("node:path");
+          const { readFile } = await import("node:fs/promises");
+          const readPic = async (raw: unknown): Promise<{ data: Uint8Array; name: string } | { error: string }> => {
+            const rel = String(raw ?? "").replace(/^\[?Attached:\s*/i, "").replace(/\]$/, "").trim();
+            const file = resolvePath(ctx.workspace!, rel);
+            if (relative(ctx.workspace!, file).startsWith("..")) return { error: "The pictures must be ones attached to this chat." };
+            const data = await readFile(file).catch(() => undefined);
+            if (!data) return { error: `No picture at ${rel}. Ask the user to attach it.` };
+            return { data: new Uint8Array(data), name: basename(file) };
+          };
+          const first = await readPic(input.first);
+          if ("error" in first) return { output: first.error };
+          const last = await readPic(input.last);
+          if ("error" in last) return { output: last.error };
+          // Wan 2.2 5B's sizes: wide 1280×704 or tall 704×1280, by the first picture's shape; frames 4n+1 at 24 fps.
+          const size = pictureSize(first.data);
+          const tall = size ? size.h > size.w : false;
+          const seconds = Math.min(5, Math.max(1, Number(input.seconds ?? 5) || 5));
+          const frames = 4 * Math.round((seconds * 24) / 4) + 1;
+          const prompt = (await englishOr(String(input.prompt ?? ""), ctx.signal)).slice(0, 1000);
+          const files = await flows.run("video-wan22-between", async (flow, upload) => {
+            flow["4"]!.inputs.image = await upload(first.data, `kesher-${randomInt(1e9)}-first-${first.name}`);
+            flow["13"]!.inputs.image = await upload(last.data, `kesher-${randomInt(1e9)}-last-${last.name}`);
+            flow["5"]!.inputs.text = prompt;
+            Object.assign(flow["7"]!.inputs, { width: tall ? 704 : 1280, height: tall ? 1280 : 704, length: frames });
+            flow["9"]!.inputs.seed = randomInt(2 ** 31);
+          }, ctx.signal, ctx.jobProgress);
+          const vid = files.find((f) => f.mimeType.startsWith("video/"));
+          if (!vid) return { output: "ComfyUI finished but saved no video." };
+          const asset = await deps.assets.save(vid.data, vid.mimeType, { sourceModelId: "comfyui/wan-2.2-ti2v-5b", meta: { prompt, kind: "between" } });
+          // 1/FPS trim compensation: the first generated frame duplicates the start anchor, so the editor skips
+          // 1/24 s at the head to avoid a stutter when joining to the preceding clip (c-32 §4.1).
+          const trimHeadSeconds = 1 / 24;
+          return {
+            output: `Made a ${seconds}-second transition between the two pictures; the user can watch it.`,
+            videoIds: [asset.id],
+            promptUsed: prompt,
+            trimHeadSeconds,
+            fps: 24,
+            frames,
+          };
+        },
+      };
+      return [music, sound, animate, animateBetween, model3d];
+    }
 
 /**
  * A picture of one object turned into a 3D model (GLB, shape only) with the ready flow Hunyuan3D 2 in ComfyUI, saved

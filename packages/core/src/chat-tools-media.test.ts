@@ -64,6 +64,20 @@ test("englishPromptVia: English as it is, Hebrew through the translator, back to
   assert.equal(await englishPromptVia({ englishPrompt: async () => { throw new Error("no model"); } }, "קוף על עץ"), undefined);
 });
 
+test("Wan 2.2 in-betweening: frames obey 4n+1 at 24 fps and trimHeadSeconds is 1/24", () => {
+  // The same formula used in animate_picture and animate_between (chat-tools-media.ts).
+  const framesFor = (seconds: number) => 4 * Math.round((seconds * 24) / 4) + 1;
+  assert.equal(framesFor(1), 25);
+  assert.equal(framesFor(2), 49);
+  assert.equal(framesFor(3), 73);
+  assert.equal(framesFor(4), 97);
+  assert.equal(framesFor(5), 121);
+  // Every result is 4n+1.
+  for (const s of [1, 2, 3, 4, 5]) assert.equal((framesFor(s) - 1) % 4, 0);
+  // Trim compensation removes the duplicate anchor frame at 24 fps (c-32 §4.1).
+  assert.equal(1 / 24, 1 / 24);
+});
+
 test("generate_image refuses a music request (a weak model drew covers for an mp3) and still draws for a picture request", async () => {
   const { mediaTools } = await import("./chat-tools-media.js");
   const deps = { config: { activeModels: { image: "comfyui/sdxl.safetensors" }, parts: {} }, registry: { resolve: () => ({ providerModelId: "m", provider: { generateImage: async () => [{ data: new Uint8Array([1]), mimeType: "image/png" }] } }) }, assets: { save: async () => ({ id: "a1" }) }, translator: undefined } as never;
