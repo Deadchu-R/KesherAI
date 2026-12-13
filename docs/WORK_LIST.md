@@ -1245,6 +1245,8 @@ Total: 13 lines (S 4, M 7, L 2). Rough cost for all of B: 400-500k tokens.
 - ⬜ Live avatar instead of the camera in video calls, with a warning to the user not built
 - ⬜ Approvals from a Wear OS watch not built → moved up to 0b/0c (30.11)
 - ⬜ Paid models fully supported for other users (not needed for himself) not built
+- ⬜ [M] X-35 Store page packager (c-38 idea 13): select a gameplay video → extract high-res screenshots, cut a 30s teaser, write bilingual store descriptions (Hebrew & English), compile localized marketing copy. Size M. Who AGY later. Not built.
+- ⬜ [M] X-35 Local-first docs generator (c-38 idea 20): continuously scan project C#/C++ classes, generate TSDoc/Doxygen-style Markdown with interactive Mermaid class diagrams and architecture maps, kept 100% local. Size M. Who AGY later. Not built.
 
 ### Roee's answers for the night of 2026-11-20 (22:46)
 - Downloads for browser/computer control (local vision model, Playwright browser etc.): allowed to drive E, no size limit, official sources only, through KesherAI; list them in the morning report.
