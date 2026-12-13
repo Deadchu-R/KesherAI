@@ -12,34 +12,39 @@ const mmss = (ms: number) => {
 
 /**
  * The composer's prompt-cache chip (task r-20261203-34): a cloud server keeps the start of the prompt cached for
- * about 5 minutes after the last call (`cacheTtl` on the usage event, chat-status.ts `cacheClock`). In the last
- * minute it counts down, so a reply sent now is still cheap; once the cache ran out it says the next message reads
- * the whole prompt again. Silent otherwise, for local engines (no time limit) and for Anthropic (kept warm itself).
+ * about 5 minutes after the last call (`cacheTtl` on the usage event, chat-status.ts `cacheClock`). Green while
+ * plenty of time is left, it counts down in the last minute, so a reply sent now is still cheap; once the cache
+ * ran out it turns red and says the next message reads the whole prompt again. Silent otherwise, for local
+ * engines (no time limit) and for Anthropic (kept warm itself).
  * Reads only the chat's events; no request, no model turn.
  *
  * @param props.events - The chat's events.
  * @param props.busy - While the chat works the chip hides (the call in flight refreshes the cache).
  */
+/* kesher-edit-probe-1 */
 export function CacheChip(p: { events: readonly TimedLike[]; busy: boolean }) {
   const [now, setNow] = useState(() => Date.now());
   const clock = p.busy ? undefined : cacheClock(p.events, now);
-  const soon = clock?.state === "soon";
+  const counting = clock?.state === "fresh" || clock?.state === "soon";
   useEffect(() => {
-    // Every second while counting down, otherwise every 15 s (enough to notice the last minute begin).
-    const t = setInterval(() => setNow(Date.now()), soon ? 1000 : 15_000);
+    // Every second while counting down, otherwise every 15 s (enough to notice the countdown begin).
+    const t = setInterval(() => setNow(Date.now()), counting ? 1000 : 15_000);
     return () => clearInterval(t);
-  }, [soon]);
+  }, [counting]);
   if (!clock) return null;
-  const label = soon
-    ? L(`זיכרון המטמון של הפרומפט נגמר בעוד ${mmss(clock.leftMs)}: הודעה עכשיו עדיין זולה`, `Prompt cache ends in ${mmss(clock.leftMs)}: a message now is still cheap`)
-    : L("זיכרון המטמון של הפרומפט נגמר: ההודעה הבאה תקרא שוב את כל הפרומפט במחיר מלא", "Prompt cache ran out: the next message reads the whole prompt again at full price");
+  const label =
+    clock.state === "expired"
+      ? L("זיכרון המטמון של הפרומפט נגמר: ההודעה הבאה תקרא שוב את כל הפרומפט במחיר מלא", "Prompt cache ran out: the next message reads the whole prompt again at full price")
+      : clock.state === "soon"
+        ? L(`זיכרון המטמון של הפרומפט נגמר בעוד ${mmss(clock.leftMs)}: הודעה עכשיו עדיין זולה`, `Prompt cache ends in ${mmss(clock.leftMs)}: a message now is still cheap`)
+        : L("זיכרון המטמון של הפרומפט בתוקף: הודעה עכשיו זולה", "Prompt cache is warm: a message now is cheap");
   return (
     <span className={`chip cache-chip ${clock.state}`} role="status" title={label} aria-label={label}>
       <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
         <circle cx="8" cy="9" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
         <path d="M8 6v3l2 1.5M6.5 2h3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" fill="none" />
       </svg>
-      <span className="cache-chip-text" dir={soon ? "ltr" : "auto"}>{soon ? mmss(clock.leftMs) : L("פג", "expired")}</span>
+      <span className="cache-chip-text" dir={counting ? "ltr" : "auto"}>{counting ? mmss(clock.leftMs) : L("פג", "expired")}</span>
     </span>
   );
 }
