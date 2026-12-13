@@ -422,9 +422,71 @@
               { "waitMs": 400 }
             ],
             "phoneSteps": [
-              { "wait": "[data-testid=moe-tune]" },
-              { "waitMs": 400 }
-            ]
-          }
-        ]
-      }
+                            { "wait": "[data-testid=moe-tune]" },
+                            { "waitMs": 400 }
+                          ]
+                        },
+                        {
+                          "id": "MoeTuneBenchmarkRoute",
+                          "title": "מודלים › כוונון: מסך Benchmark עם מדידה רצה (צעד/סך הכל), כפתור עצירה, הודעת משחק שנעצר ושורת תוצאה שמורה",
+                          "titleEn": "Models › Tune: benchmark screen with a running sweep (step/total), stop button, game-stopped notice and a saved result line",
+                          "route": "#/models/tune",
+                          "height": {
+                            "desktop": 720,
+                            "phone": 900
+                          },
+                          "viewports": ["desktop", "phone"],
+                          "mocks": [
+                            {
+                              "url": "**/api/models/moe-tune",
+                              "json": {
+                                "saved": {
+                                  "Qwen4-35B-A3B-Q4_K_M.gguf": {
+                                    "at": { "$ago": "8m" },
+                                    "build": "b9999",
+                                    "nCpuMoe": 22,
+                                    "source": "sweep",
+                                    "tg": 74,
+                                    "pp": 610,
+                                    "fits": true,
+                                    "rows": [],
+                                    "reason": { "he": "", "en": "" }
+                                  }
+                                },
+                                "build": "b9999",
+                                "run": {
+                                  "model": "Qwen4-35B-A3B-Q4_K_M.gguf",
+                                  "status": "running",
+                                  "step": 3,
+                                  "steps": 7,
+                                  "gameStopped": false
+                                }
+                              }
+                            },
+                            {
+                              "url": "**/api/models/moe-bench/stop",
+                              "method": "POST",
+                              "json": {}
+                            },
+                            {
+                              "url": "**/api/hardware",
+                              "json": {
+                                "platform": "win32",
+                                "ramTotal": 103079215104,
+                                "gpus": [{ "name": "RTX 3090", "vramTotal": 25769803776 }],
+                                "unifiedMemory": false
+                              }
+                            }
+                          ],
+                          "steps": [
+                            { "wait": "[data-testid=moe-tune]" },
+                            { "wait": "[data-testid=moe-tune-line]" },
+                            { "waitMs": 400 }
+                          ],
+                          "phoneSteps": [
+                            { "wait": "[data-testid=moe-tune]" },
+                            { "waitMs": 400 }
+                          ]
+                        }
+                      ]
+                    }
