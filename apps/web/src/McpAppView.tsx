@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { McpAppRef } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { appDocument, openLinkTarget, type AppCsp } from "./mcp-app-doc";
-import { McpAppHostBridge } from "./mcp-app-bridge";
+import { appThemeCss, McpAppHostBridge } from "./mcp-app-bridge";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -18,15 +18,23 @@ const allowedLinks = new Set<string>();
  */
 export function McpAppView({ app, onMessage }: { app: McpAppRef; onMessage?: (text: string) => void }) {
   const frame = useRef<HTMLIFrameElement>(null);
-  const [doc, setDoc] = useState<{ html: string; border: boolean; tools: string[] } | null>(null);
+  const [page, setPage] = useState<{ html: string; csp: AppCsp; border: boolean; tools: string[] } | null>(null);
   const [error, setError] = useState("");
   const [height, setHeight] = useState(320);
+  // The frame's document is rebuilt when the theme or the direction changes (the frame reloads, so the view reads
+  // its tokens again): the Claude/MCP tokens of the current theme, right-to-left for Hebrew.
+  const dir = getLocale() === "he" ? "rtl" : "ltr";
+  const theme = matchMedia("(prefers-color-scheme: dark)").matches || document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  const doc = useMemo(
+    () => page && { html: appDocument(page.html, page.csp, { style: appThemeCss({ theme, dir }), dir }), border: page.border, tools: page.tools },
+    [page, theme, dir],
+  );
 
   useEffect(() => {
     let off = false;
     void api<{ html: string; csp: AppCsp; prefersBorder: boolean; tools?: string[] }>(`/api/mcp/servers/${encodeURIComponent(app.server)}/ui?uri=${encodeURIComponent(app.uri)}`).then(
       // `tools`: what the server declared for its view (an older PC sends none: the view may then call no tool).
-      (r) => !off && setDoc({ html: appDocument(r.html, r.csp), border: r.prefersBorder, tools: r.tools ?? [] }),
+      (r) => !off && setPage({ html: r.html, csp: r.csp, border: r.prefersBorder, tools: r.tools ?? [] }),
       (e: Error) => !off && setError(e.message),
     );
     return () => {

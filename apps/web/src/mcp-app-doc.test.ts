@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { appDocument, openLinkTarget } from "./mcp-app-doc.js";
+import { appThemeCss } from "./mcp-app-bridge.js";
 
 const policyOf = (doc: string) => /content="([^"]*)"/.exec(doc)?.[1] ?? "";
 const directive = (doc: string, name: string) => policyOf(doc).split("; ").find((d) => d.startsWith(`${name} `)) ?? "";
@@ -46,4 +47,27 @@ test("ui/open-link: only https, without credentials", () => {
   assert.ok("error" in openLinkTarget("javascript:alert(1)"));
   assert.ok("error" in openLinkTarget("https://user:pw@example.com"));
   assert.ok("error" in openLinkTarget("not a url"));
+});
+
+test("the rendered document inherits the dark/light and RTL CSS tokens", () => {
+  const docWith = (theme: string, dir: string) =>
+    appDocument("<html><body>hi</body></html>", { connect: [], resource: [] }, { style: appThemeCss({ theme, dir }), dir });
+  const dark = docWith("dark", "rtl");
+  assert.match(dark, /^<!doctype html><html dir="rtl">/);
+  // The policy stays first; the tokens come right after it, before the view's own markup (the view may override them).
+  const meta = dark.indexOf('<meta http-equiv="Content-Security-Policy"');
+  const style = dark.indexOf("<style>");
+  assert.ok(meta >= 0 && style > meta, "the theme style must come after the CSP meta");
+  assert.ok(dark.indexOf("hi") > style, "the view's own markup must come after the tokens");
+  assert.match(dark, /color-scheme:dark/);
+  assert.match(dark, /--mcp-app-bg:#1f1e1c/);
+  assert.match(dark, /--mcp-app-text:#f5f4ef/);
+  assert.match(dark, /--mcp-app-dir:rtl/);
+  assert.match(dark, /html\[dir="rtl"\]\{--mcp-app-dir:rtl/);
+  const light = docWith("light", "ltr");
+  assert.match(light, /^<!doctype html><html dir="ltr">/);
+  assert.match(light, /color-scheme:light/);
+  assert.match(light, /--mcp-app-bg:#ffffff/);
+  assert.match(light, /--mcp-app-dir:ltr/);
+  assert.doesNotMatch(light, /color-scheme:dark/);
 });

@@ -35,6 +35,30 @@ export interface RpcRequest {
 /** What the bridge sends back: a result or an error for a request id. */
 export type RpcResponse = { jsonrpc: "2.0"; id: RpcId; result: unknown } | { jsonrpc: "2.0"; id: RpcId | null; error: { code: number; message: string } };
 
+/**
+ * The style the host injects into a view's document before it runs (the Claude/MCP theme): the `--mcp-app-*` tokens
+ * a view styles itself with in the app's current theme (`color-scheme` so its controls and scrollbars follow too),
+ * and the direction variables a Hebrew view needs — `--mcp-app-dir`, plus the start-side fade/shadow values that
+ * mirror with it. The document builder (mcp-app-doc.ts) puts it right after the CSP meta, so the view's own CSS can
+ * still override it.
+ */
+export function appThemeCss({ theme, dir }: { theme?: string; dir?: string } = {}): string {
+  const c =
+    theme === "dark"
+      ? { scheme: "dark", bg: "#1f1e1c", surface: "#30302e", border: "#4a4844", text: "#f5f4ef", muted: "#b8b6ae", accent: "#d97757" }
+      : { scheme: "light", bg: "#ffffff", surface: "#f5f4ef", border: "#e3e1da", text: "#1f1e1c", muted: "#6e6c66", accent: "#c96442" };
+  const rtl = dir === "rtl";
+  return (
+    `<style>` +
+    `:root{color-scheme:${c.scheme};--mcp-app-bg:${c.bg};--mcp-app-surface:${c.surface};--mcp-app-border:${c.border};` +
+    `--mcp-app-text:${c.text};--mcp-app-text-muted:${c.muted};--mcp-app-accent:${c.accent};--mcp-app-radius:8px;` +
+    `--mcp-app-font:ui-sans-serif,system-ui,sans-serif;--mcp-app-dir:${rtl ? "rtl" : "ltr"};` +
+    `--mcp-app-fade-start:${rtl ? "to left" : "to right"};--mcp-app-shadow-start:${rtl ? "-6px" : "6px"};}` +
+    `html[dir="rtl"]{--mcp-app-dir:rtl;--mcp-app-fade-start:to left;--mcp-app-shadow-start:-6px;}` +
+    `</style>`
+  );
+}
+
 /** The host context the view gets with `ui/initialize`. */
 export interface AppHostContext {
   theme: "light" | "dark";

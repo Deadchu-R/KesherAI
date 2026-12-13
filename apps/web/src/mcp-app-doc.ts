@@ -26,8 +26,11 @@ const sources = (list: string[] | undefined) => (list ?? []).filter((d) => SOURC
  *
  * @param html - The view, as the server sent it.
  * @param csp - Domains the server asked for.
+ * @param opts - `style`: the host's theme CSS (Claude/MCP tokens), injected right after the policy and before the
+ *   view's own markup, so the view inherits dark/light/RTL tokens and can still override them; `dir`: `"rtl"` puts
+ *   `dir="rtl"` on `<html>` (the view's own later `<html>` tag cannot take it back).
  */
-export function appDocument(html: string, csp: AppCsp): string {
+export function appDocument(html: string, csp: AppCsp, opts: { style?: string; dir?: string } = {}): string {
   const res = sources(csp.resource);
   const frame = sources(csp.frame);
   const policy = [
@@ -44,7 +47,8 @@ export function appDocument(html: string, csp: AppCsp): string {
     "base-uri 'none'",
   ].join("; ");
   const meta = `<meta http-equiv="Content-Security-Policy" content="${policy.replace(/"/g, "&quot;")}">`;
-  return `<!doctype html><html><head>${meta}${html.replace(/^\s*<!doctype[^>]*>/i, "")}`;
+  const dir = opts.dir === "rtl" || opts.dir === "ltr" ? ` dir="${opts.dir}"` : "";
+  return `<!doctype html><html${dir}><head>${meta}${opts.style ?? ""}${html.replace(/^\s*<!doctype[^>]*>/i, "")}`;
 }
 
 /**
