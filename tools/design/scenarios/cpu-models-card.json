@@ -1389,13 +1389,14 @@
         },
         {
          "id": "CpuModelsCardSettingsSegmented",
-         "title": "מודלים על המעבד, הגדרות פתוחות עם בורר משותף: \"המתרגם רץ על\" ו-\"כמה עונים בבת אחת\" כ-Segmented אחיד",
-         "titleEn": "CPU models, settings open with shared Segmented: \"The translator runs on\" and \"How many answer at once\" as the shared Segmented control",
-         "route": "#/health",
-         "viewports": [
-          "desktop",
-          "phone"
-         ],
+                   "title": "מודלים על המעבד: הגדרות עם Segmented משותף למתרגם ולכמות תשובות",
+                   "titleEn": "CPU models: settings open with shared Segmented for translator and answer count",
+                   "route": "#/health",
+                   "viewports": [
+                    "desktop",
+                    "phone",
+                    "in-chat"
+                   ],
          "height": {
           "desktop": 1900,
           "phone": 2600
@@ -1541,13 +1542,14 @@
         },
         {
          "id": "CpuModelsCardSettingsSegmentedEn",
-         "title": "CPU models, settings open with shared Segmented: \"The translator runs on\" and \"How many answer at once\" as the shared control",
-         "titleEn": "CPU models, settings open with shared Segmented: \"The translator runs on\" and \"How many answer at once\" as the shared control",
-         "route": "#/health",
-         "viewports": [
-          "desktop",
-          "phone"
-         ],
+                    "title": "CPU models: settings open with shared Segmented for translator and answer count",
+                    "titleEn": "CPU models: settings open with shared Segmented for translator and answer count",
+                    "route": "#/health",
+                    "viewports": [
+                     "desktop",
+                     "phone",
+                     "in-chat"
+                    ],
          "height": {
           "desktop": 1900,
           "phone": 2600
