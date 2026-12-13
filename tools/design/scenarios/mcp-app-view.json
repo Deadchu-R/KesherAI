@@ -1,0 +1,87 @@
+{
+  "group": "צ'אט · Chat",
+  "now": "2026-12-13T12:00:00Z",
+  "boards": [
+    {
+      "id": "McpAppViewLoading",
+      "title": "תצוגת כלי בצ'אט בטעינה: מסגרת ריקה עם טקסט ״…״ עד שה-HTML והכלים המותרים מגיעים מהשרת",
+      "titleEn": "Tool view in chat loading: empty frame with \"…\" until the HTML and allowed tools arrive from the server",
+      "route": "#/chat/c-mcp-load",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 420, "phone": 360 },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/mcp/servers/*/ui?uri=*",
+          "delayMs": 1200,
+          "json": { "html": "<!DOCTYPE html><html><body></body></html>", "csp": {}, "prefersBorder": true, "tools": [] }
+        }
+      ],
+      "steps": [{ "wait": ".mcp-app" }]
+    },
+    {
+      "id": "McpAppViewActive",
+      "title": "תצוגת כלי פעילה: הכלי קיבל input/result דרך ui/notifications, מבקש להפעיל כלי משנה ומבקש אישור לפני ביצוע",
+      "titleEn": "Active tool view: received input/result via ui/notifications, asks to run a declared tool and prompts before executing",
+      "route": "#/chat/c-mcp-active",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 520, "phone": 480 },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/mcp/servers/demo-server/ui?uri=demo://view",
+          "json": {
+            "html": "<!DOCTYPE html><html><body style='font-family:sans-serif;padding:16px'><p>Demo MCP view</p></body></html>",
+            "csp": {},
+            "prefersBorder": true,
+            "tools": ["demo_echo"]
+          }
+        },
+        {
+          "url": "**/api/mcp/servers/demo-server/app-call",
+          "status": 400,
+          "json": { "error": "needs-confirm" }
+        }
+      ],
+      "steps": [{ "wait": ".mcp-app.bordered" }]
+    },
+    {
+      "id": "McpAppViewOpenLink",
+      "title": "תצוגת כלי מבקשת לפתוח קישור חיצוני: דיאלוג אישור חד-פעמי לכל connector+origin לפני window.open",
+      "titleEn": "Tool view requests an external link: one-time approval dialog per connector+origin before window.open",
+      "route": "#/chat/c-mcp-link",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 480, "phone": 440 },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/mcp/servers/link-server/ui?uri=link://panel",
+          "json": {
+            "html": "<!DOCTYPE html><html><body style='font-family:sans-serif;padding:16px'><p>Link requester</p></body></html>",
+            "csp": {},
+            "prefersBorder": false,
+            "tools": []
+          }
+        }
+      ],
+      "steps": [{ "wait": ".mcp-app" }]
+    },
+    {
+      "id": "McpAppViewError",
+      "title": "תצוגת כלי שנכשלה: הודעת שגיאה מוצגת במקום המסגרת כשהשרת לא מחזיר HTML או CSP תקין",
+      "titleEn": "Failed tool view: error message shown instead of the frame when the server returns no valid HTML or CSP",
+      "route": "#/chat/c-mcp-error",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 320, "phone": 280 },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/mcp/servers/*/ui?uri=*",
+          "status": 500,
+          "text": "upstream timeout"
+        }
+      ],
+      "steps": [{ "wait": ".muted.small" }]
+    }
+  ]
+}
