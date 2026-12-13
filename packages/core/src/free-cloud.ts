@@ -613,13 +613,64 @@ export class FreeCloudPool {
       this.persist();
       return { ok: true, model };
     } catch (err) {
-      this.fail(m, err, key);
-      this.persist();
-      return { ok: false, message: m.lastError ?? "Failed.", model };
-    }
-  }
+            this.fail(m, err, key);
+            this.persist();
+            return { ok: false, message: m.lastError ?? "Failed.", model };
+          }
+        }
 
-  /** The state of every provider, for the cards and the phone. Never holds a key. */
+        /**
+         * A startup health-check probe for a provider: sends a 10-token request to each of the given models and reports
+         * specific remediation codes when the free tier refuses the key. Used on key save so background workers never start
+         * against an ineligible account.
+         *
+         * @param id - The connection id.
+         * @param models - The models to probe (in order).
+         * @param signal - Stops it.
+         * @returns One result per model: ok, or the HTTP status and reason code when refused.
+         */
+        async startupProbe(
+          id: string,
+          models: readonly string[],
+          signal?: AbortSignal,
+        ): Promise<{ model: string; ok: boolean; status?: number; code?: string; message?: string }[]> {
+          const provider = this.d.registry.get(id);
+          const key = this.config(id)?.apiKey;
+          if (!provider?.chatWithTools || !key) return models.map((m) => ({ model: m, ok: false, message: "No key is set." }));
+          const results: { model: string; ok: boolean; status?: number; code?: string; message?: string }[] = [];
+          for (const model of models) {
+            if (signal?.aborted) {
+              results.push({ model, ok: false, message: "Aborted." });
+              continue;
+            }
+            try {
+              await provider.chatWithTools(
+                { providerModelId: model, messages: [{ role: "user", content: "Reply with: ok" }], tools: [], maxTokens: 10 },
+                signal ?? AbortSignal.timeout(15_000),
+              );
+              results.push({ model, ok: true });
+            } catch (err) {
+              const e = err as Error & { status?: number; statusCode?: number; response?: { status?: number }; data?: { error?: { code?: string; status?: string; message?: string } } };
+              const status = e.status ?? e.statusCode ?? e.response?.status;
+              const rawCode = e.data?.error?.code ?? e.data?.error?.status;
+              const msg = e.data?.error?.message ?? e.message;
+              let code: string | undefined;
+              if (typeof rawCode === "string") {
+                if (/FREE_TIER_VERIFICATION_REQUIRED/i.test(rawCode)) code = "FREE_TIER_VERIFICATION_REQUIRED";
+                else if (/QUOTA_EXCEEDED|RESOURCE_EXHAUSTED/i.test(rawCode)) code = "QUOTA_EXCEEDED";
+                else code = rawCode;
+              }
+              if (!code && typeof msg === "string") {
+                if (/FREE_TIER_VERIFICATION_REQUIRED/i.test(msg)) code = "FREE_TIER_VERIFICATION_REQUIRED";
+                else if (/limit[:\s]*0|quota\s*[:=]\s*0/i.test(msg)) code = "LIMIT_ZERO";
+              }
+              results.push({ model, ok: false, ...(status ? { status } : {}), ...(code ? { code } : {}), message: msg });
+            }
+          }
+          return results;
+        }
+
+        /** The state of every provider, for the cards and the phone. Never holds a key. */
   status(): FreeProviderStatus[] {
     const now = this.now();
     const s = this.d.settings();
