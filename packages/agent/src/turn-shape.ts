@@ -6,7 +6,7 @@
  * answer in the wrong script.
  */
 
-import { todoOpenNudge, type TodoItem } from "@kesher/shared";
+import { todoOpenNudge, todoVerifyNudge, type TodoItem } from "@kesher/shared";
 
 /** The block offered on turns that have tools (session.ts). Short, English, model-agnostic. */
 export const TURN_SHAPE_PROMPT = [
@@ -134,7 +134,7 @@ export function asksPermission(answer: string, userText: string, askedUser: bool
 }
 
 /** What a final answer's post-check asks for. */
-export type FinishFollowUp = { kind: "open-steps" | "act" | "send-file"; message: string };
+export type FinishFollowUp = { kind: "open-steps" | "verify-step" | "act" | "send-file"; message: string };
 
 /** The user asks for a thing to keep: "make me a summary file", "write a report", "תכין לי קובץ סיכום". */
 const DELIVERABLE = /\b(?:file|files|summary|report|document|doc|script|spreadsheet|csv|pdf|readme|notes?)\b|קובץ|קבצים|סיכום|דוח|מסמך|סקריפט|טבלה/i;
@@ -168,6 +168,8 @@ export function finishFollowUp(o: { answer: string; userText: string; todo?: rea
   if (o.skip) return undefined;
   const open = todoOpenNudge(o.todo);
   if (open && !o.used.has("open-steps")) return { kind: "open-steps", message: open };
+  const verify = todoVerifyNudge(o.todo);
+  if (verify && !o.used.has("verify-step")) return { kind: "verify-step", message: verify };
   if (!o.used.has("act") && asksPermission(o.answer, o.userText, o.askedUser)) {
     return { kind: "act", message: "[KesherAI] The user already asked for this — do it. Do not ask for permission; use your tools now and finish with the outcome." };
   }

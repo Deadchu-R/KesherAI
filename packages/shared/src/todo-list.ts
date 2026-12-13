@@ -181,3 +181,30 @@ export function todoOpenNudge(items: readonly TodoItem[] | undefined): string | 
   if (!open.length) return undefined;
   return `[KesherAI] These steps are still open: ${open.map((i) => `${i.id}. ${i.title}`).join("; ")}. Continue, or mark them done/dropped with a reason.`;
 }
+
+/** Words that mark a step as a verification / output-check step (Hebrew and English). */
+const VERIFY_WORDS = /\b(check|verify|test|validate|confirm|run\s+(the\s+)?(tests?|build|lint|typecheck|check))\b|בדיקה|לבדוק|וידוא|אימות/i;
+
+/**
+ * Whether the list includes at least one step whose title looks like an output-verification step.
+ * Used by the session loop to nudge the model to add or run a check before marking the job done.
+ *
+ * @param items - The chat's list (may be undefined).
+ * @returns True when at least one step matches {@link VERIFY_WORDS}.
+ */
+export function hasVerificationStep(items: readonly TodoItem[] | undefined): boolean {
+  return (items ?? []).some((i) => VERIFY_WORDS.test(i.title));
+}
+
+/**
+ * The verification-gate message: sent once when the model gives a final answer on a multi-step job that has no
+ * verification step in its list (T10 of docs/research/r-20261127-09.md — mandatory output checking before task
+ * progression). Not sent for single-step jobs or when a check step already exists.
+ *
+ * @param items - The chat's list.
+ * @returns The message, or undefined when no nudge is needed.
+ */
+export function todoVerifyNudge(items: readonly TodoItem[] | undefined): string | undefined {
+  if (!items || items.length < 2 || hasVerificationStep(items)) return undefined;
+  return "[KesherAI] This job has several steps but no verification step. Add a check/test/run step and mark it done before you finish. / למשימה הזו יש כמה צעדים אבל אין צעד בדיקה. הוסף צעד בדיקה/הרצה וסמן אותו כבוצע לפני הסיום.";
+}
