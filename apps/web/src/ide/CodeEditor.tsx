@@ -136,7 +136,7 @@ export default function CodeEditor(p: EditorProps) {
       <Suspense fallback={<div className={`code-editor ${p.className ?? ""}`} />}>
         <Engine ref={ref} {...p} />
       </Suspense>
-      {nextEdit && <NextEditSheet path={p.path} doc={nextEdit.doc} edit={nextEdit.edit} onApply={applyNext} onDismiss={() => setNextEdit(null)} />}
+      {nextEdit && <NextEditSheet path={p.path} doc={nextEdit.doc} edit={nextEdit.edit} onApply={applyNext} onDismiss={() => setNextEdit(null)} onWhy={() => { const n = nextEdit; setNextEdit(null); if (n) void askNextEdit(); }} />}
     </div>
   );
 }
