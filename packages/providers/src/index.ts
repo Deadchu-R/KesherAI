@@ -22,7 +22,7 @@ export { CacheKeeper, MAX_IDLE_KEEPALIVES, type KeepAliveResult } from "./cache-
 export { ModelSwitchGuard, isQuotaError, cooldownFrom, type ModelSwitch } from "./model-switch.js";
 export { parseToolArguments } from "./tool-args.js";
 export { sortKeysDeep, stableTools } from "./stable-tools.js";
-export { GROUNDING_MODELS, groundingBody, groundingError, parseGrounding, type GroundedHit } from "./gemini-grounding.js";
+export { GROUNDING_MODELS, groundingBody, groundingError, isGeminiPaidOnly, parseGrounding, type GroundedHit } from "./gemini-grounding.js";
 export { ComfyUIProvider, comfyUIFactory, defaultTextToImageWorkflow, type ComfyWorkflow } from "./comfyui.js";
 
 /** The factories the core server registers before loading plugins. */

@@ -18,6 +18,23 @@ export interface GroundedHit {
 /** The models tried, in order (aliases Google keeps on the newest Flash; both have grounding on the free tier). */
 export const GROUNDING_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest"] as const;
 
+/**
+ * Paid-only Gemini model patterns that must be blocked when Free-Tier Safe Mode is on.
+ * Covers Pro, Ultra, A-series and other non-free tiers; Flash/Flash-Lite stay allowed.
+ */
+export const PAID_ONLY_GEMINI_PATTERNS = [/pro/i, /ultra/i, /\ba\d+\b/i, /preview/i] as const;
+
+/**
+ * Whether a Gemini model id is paid-only (not covered by the AI Studio free tier).
+ * Used by the Free-Tier Safe Mode filter to strip such models before dispatch.
+ *
+ * @param modelId - The provider model id (e.g. `gemini-2.5-pro`, `gemini-flash-latest`).
+ * @returns True when the model requires billing.
+ */
+export function isGeminiPaidOnly(modelId: string): boolean {
+  return PAID_ONLY_GEMINI_PATTERNS.some((p) => p.test(modelId));
+}
+
 /** The host of Google's grounding redirect links (each page's address is behind one). */
 export const GROUNDING_REDIRECT_HOST = "vertexaisearch.cloud.google.com";
 
