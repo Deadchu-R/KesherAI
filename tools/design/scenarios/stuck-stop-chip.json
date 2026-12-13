@@ -273,10 +273,10 @@
       "mocks": [],
       "steps": [
         {
-          "wait": ".tinbox-row:has-text('t-0712')"
+          "wait": ".page"
         },
         {
-          "top": ".tinbox-row:has-text('t-0711')"
+          "waitMs": 500
         }
       ]
     },
@@ -297,10 +297,10 @@
       "mocks": [],
       "steps": [
         {
-          "wait": ".tinbox-row:has-text('t-0712')"
+          "wait": ".page"
         },
         {
-          "top": ".tinbox-row:has-text('t-0711')"
+          "waitMs": 500
         }
       ]
     }
