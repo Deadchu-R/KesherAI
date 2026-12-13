@@ -14,7 +14,7 @@ import { join } from "node:path";
  */
 
 /** Bumped when a built-in skill's text changes, so older copies are replaced. */
-const VERSION = 1;
+const VERSION = 2;
 const MARK = (name: string) => `<!-- kesher-builtin: ${name} v${VERSION} (remove this line to keep your own edits) -->`;
 
 interface BuiltIn { name: string; description: string; body: string }
@@ -71,7 +71,39 @@ ${CHECK}`,
 ${CHECK}`,
   },
   {
-    name: "level-design-specialist",
+        name: "unity-cli",
+        description: "Use Unity's CLI (unity) for project creation, module installs, builds and editor management when the in-editor bridge is not available (pre-Unity 6 projects, headless servers, CI). Covers version detection, template selection, module installation and build targets.",
+        body: `# Unity CLI specialist
+
+  ## When to use this skill
+  - The project runs on Unity 2022.3 or earlier (no in-editor MCP graph commands).
+  - The editor is closed, or you are on a headless/CI machine.
+  - You need to install modules, create projects from templates, or run batch builds.
+
+  ## Version and template discovery
+  - List installed editors: \`unity editors --format json\`. Each entry has \`version\`, \`exePath\` and \`templates\`.
+  - Pick a template by id (\`com.unity.template.urp-blank\`, \`com.unity.template.2d\`, \`com.unity.template.3d\`). If unsure, prefer URP for new 3D work.
+  - Read a project's version without opening it: parse \`ProjectSettings/ProjectVersion.txt\` for \`m_EditorVersion:\`. KesherAI's \`readUnityVersion\` already handles BOM and UTF-16.
+
+  ## Project creation
+  - \`unity create --name <Name> --template <id> --editor-version <ver> [--path <dir>]\`. The command returns the new project path; use it as the active project for subsequent calls.
+  - After creation, verify \`Packages/manifest.json\` contains the expected pipeline package (\`com.unity.render-pipelines.universal\` for URP).
+
+  ## Module installation (Android, iOS, WebGL…)
+  - \`unity install-modules --editor-version <ver> --module <id> --child-modules --yes --accept-eula\`. This downloads several GB; run it in a visible PowerShell window so the user can approve UAC.
+  - Confirm success by re-running \`unity editors --format json\` and checking the module appears under the editor's \`modules\` list.
+
+  ## Batch builds
+  - \`unity build --project <path> --target <windows|mac|linux|android|ios|webgl> --output <dir>/Builds/<target>\`. Save the scene first when the editor is open.
+  - For Android, ensure the platform module is installed and \`PlayerSettings.Android\` fields (bundle id, keystore) are set before building.
+
+  ## Fallback routing note
+  When \`unitySupport(version).full\` is false (pre-Unity 6), prefer these CLI flows over in-editor graph tools. The KesherAI agent routes automatically; this skill documents what the fallback does.
+
+  ${CHECK}`,
+      },
+      {
+        name: "level-design-specialist",
     description: "Build or dress levels in Unreal or Unity: blockouts, scattering props/rocks/trees/enemies with rules (density, slope, spacing, keep paths clear), placing gameplay objects, lighting a scene, or explaining an existing PCG graph or level.",
     body: `# Level design specialist
 

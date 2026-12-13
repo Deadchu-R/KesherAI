@@ -23,6 +23,12 @@ export interface EngineSupport {
   known: boolean;
   /** Unity 6+ (the CLI graph commands) or Unreal 5.8+ (the engine's MCP server). */
   full: boolean;
+  /**
+   * True when the project is on a supported but pre-Unity 6 version (2021.3–2022.x):
+   * the in-editor bridge works, but graph/CLI-only features need the fallback MCP adapter.
+   * Always false for Unreal and for unknown versions.
+   */
+  fallback: boolean;
 }
 
 /** The oldest Unity the package installs on. */
@@ -45,8 +51,10 @@ const atLeast = (v: [number, number], min: readonly [number, number]) => v[0] > 
  */
 export function unitySupport(version: string | undefined): EngineSupport {
   const v = majorMinor(version);
-  if (!v) return { supported: true, known: false, full: false };
-  return { supported: atLeast(v, UNITY_MIN), known: true, full: v[0] >= 6000 };
+  if (!v) return { supported: true, known: false, full: false, fallback: false };
+  const supported = atLeast(v, UNITY_MIN);
+  const full = v[0] >= 6000;
+  return { supported, known: true, full, fallback: supported && !full };
 }
 
 /**
@@ -56,8 +64,8 @@ export function unitySupport(version: string | undefined): EngineSupport {
  */
 export function unrealSupport(version: string | undefined): EngineSupport {
   const v = majorMinor(version);
-  if (!v) return { supported: true, known: false, full: false };
-  return { supported: atLeast(v, UNREAL_MIN), known: true, full: atLeast(v, [5, 8]) };
+  if (!v) return { supported: true, known: false, full: false, fallback: false };
+  return { supported: atLeast(v, UNREAL_MIN), known: true, full: atLeast(v, [5, 8]), fallback: false };
 }
 
 /**
