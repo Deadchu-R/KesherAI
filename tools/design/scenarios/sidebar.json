@@ -1,6 +1,6 @@
 {
  "group": "צ'אט · Chat",
- "now": "2026-12-12T01:00:00Z",
+ "now": "2026-12-13T08:10:00Z",
  "mocks": [
   {
    "url": "**/api/projects",
@@ -155,8 +155,10 @@
    "method": "GET",
    "json": {
     "pins": [
+     "#/companion",
      "#/health",
-     "#/task-inbox?research"
+     "#/images",
+     "#/models"
     ]
    }
   }
@@ -164,8 +166,8 @@
  "boards": [
   {
    "id": "SidebarDefault",
-   "title": "התפריט הצדדי: צ'אט חדש, כלים מוצמדים, פרויקטים (KesherAI, טיול ליוון), אחרונים, ״משגרות (2)״, צ'אטים בארכיון והשורה התחתונה",
-   "titleEn": "Sidebar: New chat, pinned tools, projects (KesherAI, Greece trip), recents, \"From routines (2)\", archived chats and the footer row",
+   "title": "התפריט הצדדי: פעולות, כלים מוצמדים בצבעי קבוצה (Companion, בריאות המחשב, תמונות, מודלים), כל הכלים, פרויקטים ואחרונים",
+   "titleEn": "Sidebar: actions, colour-coded pinned tools (Companion, PC Health, Images, Models), All tools, projects and recents",
    "route": "#/settings",
    "viewports": [
     "desktop",
@@ -672,8 +674,8 @@
   },
   {
    "id": "SidebarInChat",
-   "title": "התפריט הצדדי בתוך צ'אט: הצ'אט הפתוח מסומן ברשימת האחרונים",
-   "titleEn": "Sidebar inside a chat: the open chat is marked in the recents list",
+   "title": "התפריט הצדדי בתוך צ׳אט: הצ׳אט הפתוח מסומן באחרונים, וגרסה מודגשת בהרכבה לצ׳אט בלבד",
+   "titleEn": "Sidebar inside a chat: the open chat is marked in recents, compact only when composed into a chat",
    "route": "#/c/s2",
    "viewports": [
     "desktop",
@@ -742,6 +744,274 @@
      "url": "**/api/conversations/s2/events*",
      "body": ": hi\n\n",
      "contentType": "text/event-stream"
+    }
+   ]
+  },
+  {
+   "id": "SidebarColourPins",
+   "title": "כלים מוצמדים בצבעי קבוצה: פס וסמל בצבע הקבוצה של הכלי (Companion ובריאות המחשב במערכת, תמונות ביצירה, מודלים במערכת)",
+   "titleEn": "Pinned tools in group colours: a stripe and icon in the tool group colour (Companion and PC Health in System, Images in Create, Models in System)",
+   "route": "#/settings",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "steps": [
+    {
+     "wait": ".sidebar .nav-pin.cat-coded"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "wait": ".sidebar .nav-pin.cat-coded"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "SidebarBeforeColourPins",
+   "title": "לפני: כלים מוצמדים בלי פס צבע וללא הבחנת קבוצה — אותו סיידבר, אותם נתונים",
+   "titleEn": "Before: pinned tools with no colour stripe and no group distinction — same sidebar, same data",
+   "route": "#/settings",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "replaces": "SidebarColourPins@before-colour-pins",
+   "steps": [
+    {
+     "wait": ".sidebar .nav-pin"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "wait": ".sidebar .nav-pin"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "SidebarDragPins",
+   "title": "סידור מחדש בגרירה: גרירת כלי מוצמד דוחפת את השאר, וההרכבה משתנה מיידית (גם בטלפון, בלי לגלול)",
+   "titleEn": "Drag to reorder: dragging a pinned tool pushes the others and the order changes at once (also on the phone, without scrolling)",
+   "route": "#/settings",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "replaces": "SidebarColourPins@drag-pins",
+   "steps": [
+    {
+     "wait": ".sidebar .nav-pins.reordering"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "wait": ".sidebar .nav-pins.reordering"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "SidebarAppsHealthLinks",
+   "title": "נקודות כניסה: ״כל הכלים״ (Apps) בפעולות הראשיות ו״בריאות המחשב״ בתוך הכלים המוצמדים — ומצב Companion כשורת סטטוס",
+   "titleEn": "Entry points: All tools (Apps) in the main actions and PC Health among the pinned tools — and the Companion state as a status row",
+   "route": "#/settings",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "replaces": "SidebarColourPins@apps-health-links",
+   "steps": [
+    {
+     "wait": ".sidebar [href=\"#/apps\"]"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "wait": ".sidebar [href=\"#/apps\"]"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "SidebarInChatCompact",
+   "title": "הסיידבר מוטמע בצ׳אט: מצב דחוס בלבד (טוקני צפיפות) ליד שיחה פתוחה, בלי כפילות של רשימות ההיסטוריה",
+   "titleEn": "Sidebar composed into a chat: compact density only, beside an open chat, without duplicating the history lists",
+   "route": "#/c/s2",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "replaces": "SidebarInChat@compact",
+   "mocks": [
+    {
+     "url": "**/api/conversations/s2",
+     "method": "GET",
+     "json": {
+      "id": "s2",
+      "projectId": "p1",
+      "title": "סיכום הפגישה עם הצוות",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "auto-edit",
+      "createdAt": {
+       "$ago": "2d"
+      },
+      "updatedAt": {
+       "$ago": "1h"
+      },
+      "pendingApprovals": [],
+      "pendingQuestions": [],
+      "canUndo": false,
+      "grants": [],
+      "queued": [],
+      "events": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".sidebar [aria-current=page]"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "SidebarEnPins",
+   "title": "הסיידבר באנגלית: Tools כולל Companion ו-PC Health, ו-All tools בפעולות הראשיות",
+   "titleEn": "Sidebar in English: Tools including Companion and PC Health, and All tools in the main actions",
+   "route": "#/settings",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "replaces": "SidebarColourPins@en",
+   "steps": [
+    {
+     "wait": ".sidebar [href=\"#/apps\"]"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "wait": ".sidebar [href=\"#/apps\"]"
+    },
+    {
+     "waitMs": 600
     }
    ]
   }
