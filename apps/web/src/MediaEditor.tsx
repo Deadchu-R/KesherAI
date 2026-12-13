@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { MediaEdit, TextOverlay } from "@kesher/shared";
 import { withToken } from "./api";
 import { toast } from "./library";
@@ -12,6 +12,13 @@ import { editLen, fitPps, history, locate, push, redo, removeClip, setClip, setT
 import SoundEditor from "./SoundEditor";
 import type { SurfaceItem } from "./surfaces";
 import "./media-editor.css";
+
+/** A word with its times in seconds, as returned by `/api/conversations/:id/files/transcript?words=true`. */
+interface TranscriptWord {
+  start: number;
+  end: number;
+  text: string;
+}
 
 /*
  * The phone video editor (design PhoneMediaEditor, PhoneMediaExport, PhoneMediaEditorText), one lazy chunk opened full
@@ -76,11 +83,34 @@ function VideoEditor({ item, info, peaks, title, onClose, onExported }: MediaEdi
   /** The songs of the music lanes: source 1 is `extras[0]` (the opened video is source 0). */
   const [extras, setExtras] = useState<PrepInfo[]>(() => kept?.extras ?? []);
   /** Whether there is something to lose: a change made here, or an edit brought back from before. */
-  const dirty = hist.past.length > 0 || !!kept;
-  // Keep the edit after every change, so a dropped connection or a reload does not lose it.
-  useEffect(() => {
-    if (dirty) keepEdit(keepStore(), info.id, { edit: hist.now, extras });
-  }, [hist.now, extras]);
+      const dirty = hist.past.length > 0 || !!kept;
+      /** Words from whisper (with times), fetched once for the opened file; undefined while loading or when unavailable. */
+       const [words, setWords] = useState<TranscriptWord[] | undefined>(undefined);
+       // Keep the edit after every change, so a dropped connection or a reload does not lose it.
+       useEffect(() => {
+       if (dirty) keepEdit(keepStore(), info.id, { edit: hist.now, extras });
+       }, [hist.now, extras]);
+       // Fetch word-level transcript for the opened video (whisper on this computer). Fails silently when STT is not set up
+       // or the file has no speech; the timeline simply shows no word bars then.
+       const fetchWords = useCallback(async () => {
+       if (!item.convId || !item.path) return;
+       try {
+       const res = await fetch(withToken(`/api/conversations/${item.convId}/files/transcript`), {
+       method: "POST",
+       headers: { "content-type": "application/json" },
+       body: JSON.stringify({ path: item.path, words: true }),
+       });
+       if (!res.ok) return;
+       const data = (await res.json()) as { parts?: Array<{ words?: TranscriptWord[] }> };
+       const all = (data.parts ?? []).flatMap((p) => p.words ?? []);
+       if (all.length) setWords(all);
+       } catch {
+       // Network or parse failure: leave the timeline without word bars.
+       }
+       }, [item.convId, item.path]);
+       useEffect(() => {
+       void fetchWords();
+       }, [fetchWords]);
   const vid = useRef<HTMLVideoElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const now = useRef({ edit, at, playing });
@@ -228,11 +258,12 @@ function VideoEditor({ item, info, peaks, title, onClose, onExported }: MediaEdi
   };
   /** The texts that show now (and the one being edited, drawn live), for the viewer. */
   const shown: TextOverlay[] = panel?.kind === "text" ? [panel.t] : (edit.texts ?? []).filter((t) => at >= t.from && at <= t.to);
-  /** The rows under the timeline: each text and each song, where it plays. */
-  const bars = [
-    ...(edit.texts ?? []).map((t) => ({ from: t.from, to: t.to, label: `T ${t.text}`, row: 0 })),
-    ...edit.lanes.map((l, k) => ({ from: l.start, to: l.start + laneLength(l, extras[l.src - 1]?.duration ?? 0), label: `♪ ${k + 1}`, row: 1 })),
-  ];
+  /** The rows under the timeline: each text, each song, and each spoken word (when whisper gave word times). */
+      const bars = [
+        ...(edit.texts ?? []).map((t) => ({ from: t.from, to: t.to, label: `T ${t.text}`, row: 0 })),
+        ...edit.lanes.map((l, k) => ({ from: l.start, to: l.start + laneLength(l, extras[l.src - 1]?.duration ?? 0), label: `♪ ${k + 1}`, row: 1 })),
+        ...(words ?? []).map((w) => ({ from: w.start, to: w.end, label: w.text, row: 2 })),
+      ];
   const sel = edit.video[selected];
   return (
     <div ref={root} className="media-editor" role="dialog" aria-modal="true" aria-label={`${L("עריכת וידאו", "Video editor")}: ${title}`} tabIndex={-1} onKeyDown={onKey}>

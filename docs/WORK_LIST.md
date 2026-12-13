@@ -781,6 +781,7 @@ Order (from the deep research c-20261121-38, RESEARCH_LOG 2026-11-21; S first):
 - ✅ Video: "continue this shot" (✦ With AI → Continue): the clip's last frame is set in motion through the chat's new
   animate_picture (Wan 2.2 5B), and goes in after it. Not run in ComfyUI on the PC yet.
 - ✅ Video: a different transition at each cut (the clip's "Comes in with"; plain cut or any kind; seen in the player).
+- ✅ Video: word-level timestamps in the timeline (X-17): whisper word times fetched on open and drawn as a row under texts and music (`apps/web/src/MediaEditor.tsx`). Filler removal not yet built.
 - ✅ Security scan 165: nothing to fix.
 
 - ✅ 3D models with colours: TRELLIS.2 (MIT, native in ComfyUI 0.34+): the 3D editor's "A model from words, with
