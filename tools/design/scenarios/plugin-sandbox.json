@@ -2779,8 +2779,8 @@
         },
         {
          "id": "PluginSandboxExtensionsHe",
-         "title": "הרחבות .mcpb בארגז חול עם חתימת מפרסם: Signed / Self-signed / Untrusted / Unsigned, והסיבה מתחת",
-         "titleEn": ".mcpb extensions in sandbox with publisher signature: Signed / Self-signed / Untrusted / Unsigned, reason below",
+         "title": "הרחבות .mcpb בארגז חול עם חתימת מפרסם: \"חתום\" / \"חתימה עצמית\" / \"חתימה לא מוכרת\" / \"לא חתום\", והסיבה מתחת",
+         "titleEn": ".mcpb extensions in sandbox with publisher signature: Signed / Self-signed / Unknown signer / Unsigned, reason below",
          "route": "#/c/c71",
          "viewports": [
           "desktop",
@@ -3134,7 +3134,7 @@
         },
         {
          "id": "PluginSandboxExtensionsEn",
-         "title": "Extensions in sandbox with signature pills: Signed by Anthropic, Self-signed, Untrusted CA, Unsigned — all sandboxed",
+         "title": "Extensions in sandbox with signature pills: Signed, Self-signed, Unknown signer, Unsigned — all sandboxed",
          "titleEn": "Extensions in sandbox with signature pills: Signed by Anthropic, Self-signed, Untrusted CA, Unsigned — all sandboxed",
          "route": "#/c/c71",
          "viewports": [
