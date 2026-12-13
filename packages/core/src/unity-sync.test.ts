@@ -155,3 +155,21 @@ test("temp ids replace the page's refs", () => {
   assert.equal(ops[0]!.ref, id);
   assert.equal((ops[1]!.to as { node: string }).node, id);
 });
+
+test("Unity closed: applyPendingMoves runs kesher_apply_pending_moves after a checkpoint", async () => {
+  const { u, runs, project } = await setup();
+  // Write a pending-moves.json so the method has something to apply.
+  await mkdir(join(project, "KesherAI"), { recursive: true });
+  await writeFile(join(project, "KesherAI", "pending-moves.json"), JSON.stringify({ "Assets/Scenes/Main.unity": [{ id: "1", name: "Cube", from: { position: [0, 0, 0], rotation: [0, 0, 0, 1] }, to: { position: [1, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] } }] }));
+  await mkdir(join(project, "Assets", "Scenes"), { recursive: true });
+  await writeFile(join(project, "Assets", "Scenes", "Main.unity"), "%YAML 1.1");
+  const checkpoints: import("./game-checkpoints.js").GameCheckpoints = {
+    beforeSave: async () => undefined,
+  } as unknown as import("./game-checkpoints.js").GameCheckpoints;
+  const before = runs.length;
+  const r = await u.applyPendingMoves(project, checkpoints);
+  assert.equal(r.applied, 1);
+  assert.equal(r.scenes, 1);
+  assert.equal(runs.length - before, 1, "one Unity run for the apply");
+  assert.equal(runs.at(-1)![3], "kesher_apply_pending_moves");
+});

@@ -830,14 +830,51 @@ export class UnityCli {
   }
 
   /**
-   * Roee's choice for a waiting change that clashes with an edit saved in Unity: "mine" applies it anyway (synced now),
-   * "engine" drops it (Unity's version stays), "skip" leaves it waiting without syncing it.
-   *
-   * @param id - The waiting change.
-   * @param choice - The choice.
-   * @returns Whether the change was there.
-   */
-  async decide(id: string, choice: ClashChoice): Promise<boolean> {
+       * Applies pending moves (KesherAI/pending-moves.json) headlessly through Unity batchmode, after taking a checkpoint
+       * of the scenes and the moves file. The KesherAI Unity package's `ApplyPendingMoves` executeMethod reads the file,
+       * applies every move as one Undo group per scene, saves, and clears the applied entries. With the editor open, the
+       * same call goes to the live editor instead (undo-grouped there too).
+       *
+       * @param folder - The project folder.
+       * @param checkpoints - Checkpoint store; when given, the scenes and the moves file are kept first.
+       * @returns How many moves were applied and how many scenes were touched.
+       */
+      async applyPendingMoves(folder: string, checkpoints?: import("./game-checkpoints.js").GameCheckpoints): Promise<{ applied: number; scenes: number }> {
+        if (!folder) throw new Error("Add a Unity project first.");
+        const file = join(folder, "KesherAI", "pending-moves.json");
+        let raw: Record<string, unknown[]>;
+        try {
+          raw = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown[]>;
+        } catch {
+          return { applied: 0, scenes: 0 };
+        }
+        const scenes = Object.keys(raw).filter((s) => Array.isArray(raw[s]) && raw[s]!.length > 0);
+        if (!scenes.length) return { applied: 0, scenes: 0 };
+        const files = [file, ...scenes.map((s) => join(folder, s))];
+        if (checkpoints) {
+          await checkpoints.beforeSave("unity", folder, "sync", `Apply pending moves: ${scenes.length} scene${scenes.length === 1 ? "" : "s"}`, files).catch(() => undefined);
+        }
+        const warm = await this.editorReady(folder);
+        const run = warm
+          ? await this.run(["command", "kesher_apply_pending_moves", "--project-path", folder, "--result-only", "--timeout", "600"], 605_000)
+          : await this.run(["run", folder, "--command", "kesher_apply_pending_moves", "--format", "ndjson"], 600_000);
+        if (run.code !== 0) throw failure(run);
+        const value = readResult(run.stdout) as { applied?: number; scenes?: number; error?: string } | undefined;
+        if (value && typeof value === "object" && typeof value.error === "string") throw new Error(value.error);
+        const applied = Number(value?.applied) || 0;
+        const touched = Number(value?.scenes) || scenes.length;
+        return { applied, scenes: touched };
+      }
+
+      /**
+       * Roee's choice for a waiting change that clashes with an edit saved in Unity: "mine" applies it anyway (synced now),
+       * "engine" drops it (Unity's version stays), "skip" leaves it waiting without syncing it.
+       *
+       * @param id - The waiting change.
+       * @param choice - The choice.
+       * @returns Whether the change was there.
+       */
+      async decide(id: string, choice: ClashChoice): Promise<boolean> {
     const all = await this.queue();
     const q = all.find((x) => x.id === id);
     if (!q) return false;
