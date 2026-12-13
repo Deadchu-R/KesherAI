@@ -35,15 +35,13 @@
        ]
      },
      {
-       "viewports": [
-         "desktop",
-         "phone"
-       ],
-       "locale": "he",
-       "id": "PromptsPageDefault",
-       "title": "פרומפטים בקבוצות צבע עם סינון משותף: \"עם טופס\", \"עם טקסט אחרי הפקודה\" ו\"טקסט קבוע\"",
-       "titleEn": "Prompts in colour-coded groups with a shared filter: With a form, Takes your text and Fixed text",
-   "route": "#/prompts",
+       "viewports": ["desktop", "phone"],
+               "locale": "he",
+               "id": "PromptsPageDefault",
+               "title": "פרומפטים בקבוצות צבע עם סינון משותף: \"עם טופס\", \"עם טקסט אחרי הפקודה\" ו\"טקסט קבוע\"",
+               "titleEn": "Prompts in colour-coded groups with a shared filter: With a form, Takes your text and Fixed text",
+               "route": "#/prompts",
+               "inChat": { "kind": "page", "page": "prompts" },
    "height": {
     "desktop": 1000,
     "phone": 1700
@@ -651,15 +649,13 @@
    ]
   },
   {
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "en",
-   "id": "PromptsPageEnglish",
-   "title": "הדף באנגלית: Prompts, With a form / Takes your text / Fixed text, Edit / Delete ו-Add with one click",
-   "titleEn": "The page in English: Prompts, With a form / Takes your text / Fixed text, Edit / Delete and Add with one click",
-   "route": "#/prompts",
+   "viewports": ["desktop", "phone"],
+        "locale": "en",
+        "id": "PromptsPageEnglish",
+        "title": "הדף באנגלית: Prompts, With a form / Takes your text / Fixed text, Edit / Delete ו-Add with one click",
+        "titleEn": "The page in English: Prompts, With a form / Takes your text / Fixed text, Edit / Delete and Add with one click",
+        "route": "#/prompts",
+        "inChat": { "kind": "page", "page": "prompts" },
    "height": {
     "desktop": 1000,
     "phone": 1700
