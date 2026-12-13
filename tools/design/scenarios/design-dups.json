@@ -1,6 +1,6 @@
 {
   "group": "עיצוב · Design",
-  "now": "2026-12-12T13:33:00Z",
+  "now": "2026-12-13T12:20:00Z",
   "mocks": [
     {
       "url": "**/api/design-proposals/d-20261207-b3/shot/phone*",
@@ -328,36 +328,47 @@
         "phone": 1500
       },
       "mocks": [
-        {
-          "url": "**/api/design-proposals/*/decide",
-          "method": "POST",
-          "status": 409,
-          "json": {
-            "error": "כבר יש עיצוב מאושר למסך ולמשימה האלה",
-            "code": "approved-exists"
-          }
-        }
-      ],
-      "steps": [
-        {
-          "wait": ".dtab-row:has(.ddup-update)"
-        },
-        {
-          "click": ".dtab-row:has(.ddup-update) button.primary"
-        },
-        {
-          "wait": ".ddup-choice"
-        },
-        {
-          "top": ".dtab-row:has(.ddup-update)"
-        },
-        {
-          "waitMs": 500
-        }
-      ]
-    },
-    {
-      "id": "DesignsDuplicateCardEn",
+                {
+                  "url": "**/api/design-proposals/*/decide",
+                  "method": "POST",
+                  "status": 409,
+                  "json": {
+                    "error": "כבר יש עיצוב מאושר למסך ולמשימה האלה",
+                    "code": "approved-exists"
+                  }
+                },
+                {
+                  "url": "**/api/design-proposals/d-20261207-a3/decide",
+                  "method": "POST",
+                  "status": 409,
+                  "json": {
+                    "error": "מפתח עיצוב כפול: כבר קיים אישור למסך הזה",
+                    "code": "duplicate-key",
+                    "existingId": "d-20261206-a2",
+                    "choice": "replace-or-keep"
+                  }
+                }
+              ],
+              "steps": [
+                {
+                  "wait": ".dtab-row:has(.ddup-update)"
+                },
+                {
+                  "click": ".dtab-row:has(.ddup-update) button.primary"
+                },
+                {
+                  "wait": ".ddup-choice"
+                },
+                {
+                  "top": ".dtab-row:has(.ddup-update)"
+                },
+                {
+                  "waitMs": 500
+                }
+              ]
+            },
+            {
+              "id": "DesignsDuplicateCardEn",
       "title": "משימות › עיצובים באנגלית: כרטיס אחד עם ×3, ישן מול חדש וגרסאות קודמות פתוחות",
       "titleEn": "Tasks › Designs in English: one card with ×3, old vs new, and Older versions open",
       "route": "#/task-inbox?design",
@@ -403,36 +414,47 @@
         "phone": 1500
       },
       "mocks": [
-        {
-          "url": "**/api/design-proposals/*/decide",
-          "method": "POST",
-          "status": 409,
-          "json": {
-            "error": "כבר יש עיצוב מאושר למסך ולמשימה האלה",
-            "code": "approved-exists"
-          }
-        }
-      ],
-      "steps": [
-        {
-          "wait": ".dtab-row:has(.ddup-update)"
-        },
-        {
-          "click": ".dtab-row:has(.ddup-update) button.primary"
-        },
-        {
-          "wait": ".ddup-choice"
-        },
-        {
-          "top": ".dtab-row:has(.ddup-update)"
-        },
-        {
-          "waitMs": 500
-        }
-      ]
-    },
-    {
-      "id": "ChatDesignsDuplicate",
+                {
+                  "url": "**/api/design-proposals/*/decide",
+                  "method": "POST",
+                  "status": 409,
+                  "json": {
+                    "error": "כבר יש עיצוב מאושר למסך ולמשימה האלה",
+                    "code": "approved-exists"
+                  }
+                },
+                {
+                  "url": "**/api/design-proposals/d-20261207-a3/decide",
+                  "method": "POST",
+                  "status": 409,
+                  "json": {
+                    "error": "Duplicate design key: this screen already has an approved design",
+                    "code": "duplicate-key",
+                    "existingId": "d-20261206-a2",
+                    "choice": "replace-or-keep"
+                  }
+                }
+              ],
+              "steps": [
+                {
+                  "wait": ".dtab-row:has(.ddup-update)"
+                },
+                {
+                  "click": ".dtab-row:has(.ddup-update) button.primary"
+                },
+                {
+                  "wait": ".ddup-choice"
+                },
+                {
+                  "top": ".dtab-row:has(.ddup-update)"
+                },
+                {
+                  "waitMs": 500
+                }
+              ]
+            },
+            {
+              "id": "ChatDesignsDuplicate",
       "title": "עיצובים כפולים בצ'אט: תיבת המשימות בחלון הצד (בטלפון מסך מלא), לשונית עיצובים — ×3, ישן מול חדש וגרסאות קודמות",
       "titleEn": "Duplicate designs in a chat: the task inbox in the side panel (full screen on the phone), Designs tab — ×3, old vs new and Older versions",
       "route": "#/c/c311",
