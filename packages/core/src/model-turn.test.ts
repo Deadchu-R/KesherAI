@@ -3,6 +3,38 @@ import assert from "node:assert/strict";
 import type { ProviderRegistry } from "@kesher/providers";
 import { modelTurnFor, onModelSettings } from "./model-turn.js";
 
+test("a dropped connection is retried with the very same request: only the completion runs again, the prompt untouched", async () => {
+  // The stateless retry boundary (task r-20261202-63): a retry may re-ask the model, and nothing else. The request it
+  // re-sends is the same object, so the prompt prefix (what Z.AI and Gemini cache) and the OpenCode session id, both
+  // derived from it, stay identical between attempts — and no shell, file or git step can run inside this loop.
+  const seen: Array<{ messages: unknown[]; tools: unknown[] }> = [];
+  let first = true;
+  const registry = {
+    resolve: () => ({
+      provider: {
+        id: "opencode-go",
+        chatWithTools: async (r: { messages: unknown[]; tools: unknown[] }) => {
+          seen.push(r);
+          if (first) {
+            first = false;
+            throw new Error("socket hang up");
+          }
+          return { text: "ok", toolCalls: [] };
+        },
+      },
+      providerModelId: "mimo-v2.6-pro",
+    }),
+  } as unknown as ProviderRegistry;
+  const turn = modelTurnFor(registry, "opencode-go/mimo-v2.6-pro");
+  const messages = [{ role: "user" as const, content: "fix the bug" }];
+  const tools = [{ name: "read_file", description: "Read a file", inputSchema: {} }];
+  const out = await turn({ messages, tools }, new AbortController().signal, () => undefined);
+  assert.equal(out.text, "ok");
+  assert.equal(seen.length, 2, "the second attempt is the retry of the completion");
+  assert.equal(seen[0]!.messages, seen[1]!.messages, "the retry re-sends the same messages: the prompt and its cache prefix are not rebuilt");
+  assert.equal(seen[0]!.tools, seen[1]!.tools, "the retry re-sends the same tools");
+});
+
 test("a model server that is not running is named as such, not as a too-long conversation", async () => {
   const refused = Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } });
   const registry = {
