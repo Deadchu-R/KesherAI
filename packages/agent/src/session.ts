@@ -267,6 +267,11 @@ export interface AgentSessionOptions {
   env?(): Record<string, string>;
   /** The chat's web search settings (read on each tool call). */
   web?(): import("@kesher/shared").WebPrefs | undefined;
+  /**
+   * Rules from `docs/rules/*.md` that apply to what this call touches (its file paths and tools), added to the first
+   * file-tool result that touches them (see `addRulesWith`); absent = no rule files here. Read on each file-tool call.
+   */
+  rules?: () => readonly string[];
   /** The chat's computer choice for heavy work (`Conversation.runOn`), read at each tool call; absent = auto. */
   runOn?(): string | undefined;
   /** Opens a page through Tor (read on each tool call; absent when Tor is off for this chat). */
