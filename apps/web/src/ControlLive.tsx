@@ -157,12 +157,25 @@ export function ControlLive() {
 
       <ControlTaskCard task={st.task} enabled={st.computer.enabled} onChange={() => setKick((k) => k + 1)} />
 
-      {st.approvals.map((a) => (
-        <div key={(a.ev as ApprovalEv).requestId} className="cl-approval">
-          <a className="small" href={`#/c/${a.conversationId}`} dir="auto">{a.title || L("צ׳אט", "Chat")}</a>
-          <ControlApproval convId={a.conversationId} ev={a.ev as ApprovalEv} pending />
-        </div>
-      ))}
+      {st.approvals.map((a) => {
+                const ev = a.ev as ApprovalEv;
+                const c = ev.control;
+                // A compact step line mirroring the PC overlay's waiting bubble: one sentence plus quick yes/no/stop,
+                // above the full card (which stays for details and edit). Phone users see the action at a glance without
+                // scrolling into the card.
+                const stepLine = c
+                  ? `${computerWord(c.verb)}${c.target ? `: ${c.target}` : ""}${c.site || c.app ? ` · ${c.site ?? c.app}` : ""}`
+                  : L("מחכה לאישור", "Waiting for approval");
+                return (
+                  <div key={ev.requestId} className="cl-approval">
+                    <p className="cl-step-line small" dir="auto" role="status">
+                      <span aria-hidden="true">⏳</span> {stepLine}
+                    </p>
+                    <a className="small" href={`#/c/${a.conversationId}`} dir="auto">{a.title || L("צ׳אט", "Chat")}</a>
+                    <ControlApproval convId={a.conversationId} ev={ev} pending />
+                  </div>
+                );
+              })}
 
       {sources.length > 0 ? (
         <div className="cl-view">
