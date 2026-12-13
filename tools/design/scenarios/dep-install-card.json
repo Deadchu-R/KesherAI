@@ -4,12 +4,60 @@
  "mocks": [],
  "boards": [
   {
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "id": "DepCardChatDefault",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "DepCardChatDefaultOld",
+       "title": "לפני: כרטיס התקנה ישן עם \"נדרשת חבילה נוספת\" וכפתור \"התקן חבילה\", ללא גודל וללא העתקה רזה",
+       "titleEn": "Before: old install card with \"Additional package required\" and \"Install package\", no size and no lean copy",
+       "route": "#/c/dc1-old",
+       "height": {
+        "desktop": 800,
+        "phone": 900
+       },
+       "mocks": [
+        {
+         "url": "**/api/conversations/dc1-old",
+         "json": {
+          "id": "dc1-old",
+          "projectId": null,
+          "title": "תקציב לוורד",
+          "kind": "chat",
+          "modelId": "qwen3-8b",
+          "mode": "ask",
+          "createdAt": { "$ago": "20m" },
+          "updatedAt": { "$ago": "1m" },
+          "messageCount": 4,
+          "session": { "id": "dc1-old", "status": "idle", "modelId": "qwen3-8b", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] },
+          "events": [
+           { "seq": 1, "at": { "$ago": "20m" }, "type": "user", "text": "תשמור לי את הטבלה של התקציב כקובץ Word" },
+           { "seq": 2, "at": { "$ago": "19m" }, "type": "tool_call", "callId": "w1", "name": "docx_save", "input": { "path": "C:/Users/me/Documents/budget.docx" } },
+           { "seq": 3, "at": { "$ago": "19m" }, "type": "tool_result", "callId": "w1", "name": "docx_save", "ok": false, "output": "Word export is not installed. [offer_install:dep-docx]" },
+           { "seq": 4, "at": { "$ago": "18m" }, "type": "assistant", "turn": 1, "text": "נדרשת חבילה נוספת כדי לשמור כ-Word." }
+          ]
+         }
+        },
+        {
+         "url": "**/api/installables/dep-docx",
+         "method": "GET",
+         "json": { "id": "dep-docx", "he": "ייצוא Word", "en": "Word export", "aboutHe": "שומר מסמכים וטבלאות כקובץ Word.", "aboutEn": "Saves documents and tables as a Word file.", "sizeMb": 2.1, "where": "C:/Users/me/AppData/Local/KesherAI/deps", "changeHref": "#/parts", "ready": false, "busy": false }
+        }
+       ],
+       "steps": [
+        { "local": { "key": "kesher-token", "value": "design" } },
+        { "wait": ".dep-card.idle" },
+        { "top": ".dep-card" }
+       ]
+      },
+      {
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "DepCardChatDefault",
    "title": "צ'אט: הכרטיס 📦 \"ייצוא Word צריך הורדה קטנה אחת\" מתחת לתשובה, מה זה, \"גודל ההורדה: 2.1 MB · יורד פעם אחת ונשאר\" וכפתור התקנה",
    "titleEn": "Chat: the 📦 card \"Word export needs one small download\" under the answer, what it is, \"Download size: 2.1 MB · downloads once and stays\" and Install",
    "route": "#/c/dc1",
@@ -1055,8 +1103,35 @@
         },
         {
          "viewports": [
-          "desktop",
-          "phone"
+         "desktop",
+         "phone"
+         ],
+         "locale": "he",
+         "id": "DepCardHostIdleOld",
+         "title": "לפני מחוץ לצ'אט: כרטיס ישן עם \"נדרשת חבילה\" וכפתור התקנה, ללא גודל וללא כפתור סגירה",
+         "titleEn": "Before outside chat: old card with \"Package required\" and Install, no size and no Close button",
+         "route": "#/settings/parts-old",
+         "height": {
+         "desktop": 800,
+         "phone": 900
+         },
+         "mocks": [
+         {
+         "url": "**/api/installables/dep-docx",
+         "method": "GET",
+         "json": { "id": "dep-docx", "he": "ייצוא Word", "en": "Word export", "aboutHe": "שומר מסמכים וטבלאות כקובץ Word.", "aboutEn": "Saves documents and tables as a Word file.", "sizeMb": 2.1, "where": "C:/Users/me/AppData/Local/KesherAI/deps", "changeHref": "#/parts", "ready": false, "busy": false }
+         }
+         ],
+         "steps": [
+         { "local": { "key": "kesher-token", "value": "design" } },
+         { "wait": ".dep-card.idle" },
+         { "top": ".dep-card" }
+         ]
+         },
+         {
+         "viewports": [
+         "desktop",
+         "phone"
          ],
          "locale": "he",
          "id": "DepCardHostIdle",
