@@ -97,6 +97,112 @@ export interface TextureDenoiseDeps {
 }
 
 /**
+ * Makes a picture tile seamlessly using the offset-and-blend method: the image is shifted by half its size in both
+ * axes, the discontinuity at the center is blended with a smooth gradient mask, and the result tiles without a seam.
+ * Pure function, no dependencies; works on RGBA byte arrays.
+ *
+ * @param data - The source picture (RGBA, 4 bytes per pixel).
+ * @param w - Width in pixels.
+ * @param h - Height in pixels.
+ * @param _fade - Ignored (kept for API compatibility); the blend zone is always half the smaller dimension.
+ * @returns A new RGBA array of the same size that tiles seamlessly.
+ */
+export function makeSeamlessTile(data: Uint8ClampedArray, w: number, h: number, _fade = 8): Uint8ClampedArray {
+ const out = new Uint8ClampedArray(w * h * 4);
+ if (w < 2 || h < 2) { out.set(data); return out; }
+ const hw = Math.floor(w / 2), hh = Math.floor(h / 2);
+ // Blend radius: half the smaller dimension, so the gradient covers the full discontinuity
+ const rx = hw, ry = hh;
+ for (let y = 0; y < h; y++) {
+ for (let x = 0; x < w; x++) {
+ // Offset pixel: shift by half the size so the original edges land in the center
+ const sx = (x + hw) % w, sy = (y + hh) % h;
+ const si = (sy * w + sx) * 4;
+ // Smoothstep gradient from center outward: 0 at center, 1 at the edge of the blend zone
+ const dx = (x - hw) / rx, dy = (y - hh) / ry;
+ const d = Math.sqrt(dx * dx + dy * dy);
+ const t = d >= 1 ? 1 : d * d * (3 - 2 * d); // smoothstep
+ const oi = (y * w + x) * 4;
+ for (let c = 0; c < 4; c++) {
+ // At center (t=0) use the offset pixel (which is the original edge); at border (t=1) use the original pixel
+ out[oi + c] = Math.round(data[si + c]! * (1 - t) + data[oi + c]! * t);
+ }
+ }
+ }
+ return out;
+}
+
+/**
+ * Generates a tangent-space normal map from a height or grayscale image using a 3×3 Sobel operator. The output is an
+ * RGB normal map where (128, 128, 255) is flat. Wraps around edges so the result tiles when the input tiles.
+ *
+ * @param data - The source picture (RGBA; only the red channel is read as height).
+ * @param w - Width in pixels.
+ * @param h - Height in pixels.
+ * @param strength - How pronounced the normals are (default 1.0; higher = steeper slopes).
+ * @returns A new RGBA array with the normal map.
+ */
+export function sobelNormalMap(data: Uint8ClampedArray, w: number, h: number, strength = 1.0): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(w * h * 4);
+  if (w < 1 || h < 1) return out;
+  const wrap = (v: number, n: number) => ((v % n) + n) % n;
+  const px = (x: number, y: number) => data[(wrap(y, h) * w + wrap(x, w)) * 4]! / 255;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      // Sobel 3×3 gradients
+      const gx =
+        -px(x - 1, y - 1) + px(x + 1, y - 1) +
+        -2 * px(x - 1, y) + 2 * px(x + 1, y) +
+        -px(x - 1, y + 1) + px(x + 1, y + 1);
+      const gy =
+        -px(x - 1, y - 1) - 2 * px(x, y - 1) - px(x + 1, y - 1) +
+        px(x - 1, y + 1) + 2 * px(x, y + 1) + px(x + 1, y + 1);
+      const nx = -gx * strength;
+      const ny = -gy * strength;
+      const nz = 1.0;
+      const len = Math.hypot(nx, ny, nz);
+      const i = (y * w + x) * 4;
+      out[i] = Math.round(((nx / len) * 0.5 + 0.5) * 255);
+      out[i + 1] = Math.round(((ny / len) * 0.5 + 0.5) * 255);
+      out[i + 2] = Math.round(((nz / len) * 0.5 + 0.5) * 255);
+      out[i + 3] = 255;
+    }
+  }
+  return out;
+}
+
+/**
+ * Packs three single-channel (grayscale) textures into one RGB image (ORM packing): R = occlusion, G = roughness,
+ * B = metallic. Each input is read from the red channel of its RGBA array. Missing channels default to white (255).
+ *
+ * @param occlusion - The AO map (RGBA), or undefined for all-white.
+ * @param roughness - The roughness map (RGBA), or undefined for all-white.
+ * @param metallic - The metallic map (RGBA), or undefined for all-white.
+ * @param w - Width in pixels (all inputs must match).
+ * @param h - Height in pixels (all inputs must match).
+ * @returns A new RGBA array with the packed ORM texture.
+ */
+export function packOrm(
+  occlusion: Uint8ClampedArray | undefined,
+  roughness: Uint8ClampedArray | undefined,
+  metallic: Uint8ClampedArray | undefined,
+  w: number,
+  h: number,
+): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) {
+    const o = occlusion ? occlusion[i * 4]! : 255;
+    const r = roughness ? roughness[i * 4]! : 255;
+    const m = metallic ? metallic[i * 4]! : 255;
+    out[i * 4] = o;
+    out[i * 4 + 1] = r;
+    out[i * 4 + 2] = m;
+    out[i * 4 + 3] = 255;
+  }
+  return out;
+}
+
+/**
  * The tool.
  *
  * @param deps - The manager's services.
