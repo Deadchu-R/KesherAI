@@ -638,10 +638,103 @@
   }
  ],
  "boards": [
-  {
-   "id": "DiskTreemapRoot",
-   "title": "מפת הכונן (treemap): שורש C:\\ — ריבוע לכל תיקייה לפי גודל, צבע לפי סיכון (אדום לא נוגעים, כחול רגיל) והמקרא מתחת",
-   "titleEn": "Drive treemap: the root of C:\\ — a tile per folder by size, colour by risk (red never, blue plain) and the legend under it",
+   {
+    "id": "DiskTreemapBefore",
+    "title": "לפני: עיון בכונן כרשימה בלבד — בלי מפת שטח, בלי תגיות גדילה, ובלי קישור בין הריבוע לשורה ברשימה",
+    "titleEn": "Before: Browse the drive as a list only — no treemap, no growth badges, and no link between a tile and its list row",
+    "route": "#/health/disk",
+    "viewports": [
+     "desktop",
+     "phone"
+    ],
+    "locale": "he",
+    "height": {
+     "desktop": 1300,
+     "phone": 1900
+    },
+    "mocks": [
+     {
+      "url": "**/api/pc-health/disk/browse**",
+      "json": {
+       "path": "C:\\",
+       "parent": null,
+       "bytes": 564540288000,
+       "files": 1480000,
+       "crumbs": [
+        {
+         "name": "C:\\",
+         "path": "C:\\"
+        }
+       ],
+       "entries": [
+        {
+         "name": "Users",
+         "path": "C:\\Users",
+         "bytes": 227633266688,
+         "kind": "dir",
+         "share": 0.403,
+         "open": true,
+         "files": 640000,
+         "risk": {
+          "risk": "never",
+          "protectedReason": "user-folder"
+         }
+        },
+        {
+         "name": "Windows",
+         "path": "C:\\Windows",
+         "bytes": 124000000000,
+         "kind": "dir",
+         "share": 0.22,
+         "open": true,
+         "files": 180000,
+         "risk": {
+          "risk": "never"
+         }
+        },
+        {
+         "name": "Program Files",
+         "path": "C:\\Program Files",
+         "bytes": 85000000000,
+         "kind": "dir",
+         "share": 0.151,
+         "open": true,
+         "files": 120000
+        },
+        {
+         "name": "pagefile.sys",
+         "path": "C:\\pagefile.sys",
+         "bytes": 17179869184,
+         "kind": "file",
+         "share": 0.03,
+         "open": false,
+         "risk": {
+          "risk": "never",
+          "ruleId": "pagefile",
+          "action": "advice"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "steps": [
+     {
+      "wait": ".disk-crumbs"
+     },
+     {
+      "top": ".disk-crumbs"
+     },
+     {
+      "waitMs": 800
+     }
+    ]
+   },
+   {
+    "id": "DiskTreemapRoot",
+    "replaces": "DiskTreemapBefore",
+    "title": "מפת הכונן (treemap): שורש C:\\ — ריבוע לכל תיקייה לפי גודל, צבע לפי סיכון (אדום לא נוגעים, כחול רגיל), תגיות גדילה, והמקרא מתחת",
+    "titleEn": "Drive treemap: the root of C:\\ — a tile per folder by size, colour by risk (red never, blue plain), growth badges, and the legend under it",
    "route": "#/health/disk",
    "viewports": [
     "desktop",
