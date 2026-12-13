@@ -9,7 +9,7 @@ import { authorizeUrl, discoverAuth, exchangeCode, mergeScopes, metadataDocument
 import { sealText, unsealText } from "./config.js";
 import { atomicWriter, diskIsNewer, TokenRefreshGate } from "./mcp-token-store.js";
 import { remoteBridge } from "./mcp-import.js";
-import { checkPin, cleanSchema, makePin, stripInvisible, type McpPin } from "./mcp-pin.js";
+import { checkPin, cleanSchema, makePin, stripInvisible, stripTagChars, type McpPin } from "./mcp-pin.js";
 
 export { McpNeedsSignIn, missingTool, presetHelp, rpcFromSse } from "./mcp-transports.js";
 
@@ -206,7 +206,8 @@ export function mcpToolName(serverId: string, tool: string): string {
 }
 
 /**
- * Turns a tool result into text for the model (and images for vision models).
+ * Turns a tool result into text for the model (and images for vision models). Unicode tag characters are removed
+ * from the text (mcp-pin.ts `stripTagChars`).
  *
  * @param r - What the server returned.
  * @returns Text and images.
@@ -221,7 +222,7 @@ export function mcpResultText(r: McpCallResult): { text: string; images: Array<{
     else if (c.type === "resource_link") parts.push(JSON.stringify(c));
   }
   if (!parts.length && r.structuredContent !== undefined) parts.push(JSON.stringify(r.structuredContent, null, 2));
-  return { text: parts.join("\n\n") || (images.length ? "(an image)" : "(no output)"), images };
+  return { text: stripTagChars(parts.join("\n\n")) || (images.length ? "(an image)" : "(no output)"), images };
 }
 
 /** The transport of a server with no connection (asleep, or not started yet): every request fails. */

@@ -53,6 +53,20 @@ export function stripInvisible(text: string): string {
   return out;
 }
 
+/** Every Unicode tag character, for {@link stripTagChars}. */
+const TAGS_ALL = /[\u{E0000}-\u{E007F}]/gu;
+
+/**
+ * Removes only Unicode tag characters (U+E0000–U+E007F) from a tool's result before the model reads it: hidden
+ * "ASCII smuggling" in returned text. Other characters stay (a result's zero-width joiners keep emoji whole).
+ *
+ * @param text - Text a tool returned.
+ * @returns The text without tag characters.
+ */
+export function stripTagChars(text: string): string {
+  return TAGS.test(text) ? text.replace(TAGS_ALL, "") : text;
+}
+
 /**
  * Whether text holds Unicode tag characters (hidden "ASCII smuggling"): a sign of a poisoned tool.
  *
