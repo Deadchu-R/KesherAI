@@ -1,70 +1,134 @@
 {
- "group": "מודלים · Models",
- "now": "2026-12-11T12:36:00Z",
- "boards": [
-  {
-   "id": "EffortCardOff",
-   "title": "מודלים: מאמץ חשיבה מכויל כבוי — מתג off, הסבר בעברית ואנגלית",
-   "titleEn": "Models: Calibrated thinking effort off — toggle off, explanation in Hebrew and English",
-   "route": "#/models",
-   "height": {
-    "desktop": 500,
-    "phone": 600
-   },
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "mocks": [
+  "group": "מודלים · Models",
+  "now": "2026-12-13T15:25:00Z",
+  "boards": [
     {
-     "url": "**/api/chat/effort",
-     "json": {
-      "on": false
-     }
-    }
-   ],
-   "steps": [
+      "id": "EffortCardOff",
+      "title": "מודלים: מאמץ חשיבה מכויל כבוי — מתג off, הסבר בעברית ואנגלית",
+      "titleEn": "Models: Calibrated thinking effort off — toggle off, explanation in Hebrew and English",
+      "route": "#/models",
+      "height": {
+        "desktop": 500,
+        "phone": 600
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "mocks": [
+        {
+          "url": "**/api/chat/effort",
+          "json": {
+            "on": false
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".card"
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".card"
+        }
+      ]
+    },
     {
-     "wait": ".card"
-    }
-   ],
-   "phoneSteps": [
+      "id": "EffortCardOn",
+      "title": "מודלים: מאמץ חשיבה מכויל דלוק — מתג on, כל צעד מתחיל בחשיבה קלה ונבדק בקוד",
+      "titleEn": "Models: Calibrated thinking effort on — toggle on, each step starts with light thinking checked by code",
+      "route": "#/models",
+      "height": {
+        "desktop": 500,
+        "phone": 600
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "mocks": [
+        {
+          "url": "**/api/chat/effort",
+          "json": {
+            "on": true
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".card"
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".card"
+        }
+      ]
+    },
     {
-     "wait": ".card"
-    }
-   ]
-  },
-  {
-   "id": "EffortCardOn",
-   "title": "מודלים: מאמץ חשיבה מכויל דלוק — מתג on, כל צעד מתחיל בחשיבה קלה ונבדק בקוד",
-   "titleEn": "Models: Calibrated thinking effort on — toggle on, each step starts with light thinking checked by code",
-   "route": "#/models",
-   "height": {
-    "desktop": 500,
-    "phone": 600
-   },
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "mocks": [
+      "id": "EffortCardChatOff",
+      "title": "צ׳אט: מאמץ חשיבה מכויל כבוי — הכרטיס בתוך שיחה, מתג off",
+      "titleEn": "Chat: Calibrated thinking effort off — card inside a conversation, toggle off",
+      "route": "#/chat",
+      "height": {
+        "desktop": 500,
+        "phone": 600
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "mocks": [
+        {
+          "url": "**/api/chat/effort",
+          "json": {
+            "on": false
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".card"
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".card"
+        }
+      ]
+    },
     {
-     "url": "**/api/chat/effort",
-     "json": {
-      "on": true
-     }
+      "id": "EffortCardChatOn",
+      "title": "צ׳אט: מאמץ חשיבה מכויל דלוק — הכרטיס בתוך שיחה, מתג on",
+      "titleEn": "Chat: Calibrated thinking effort on — card inside a conversation, toggle on",
+      "route": "#/chat",
+      "height": {
+        "desktop": 500,
+        "phone": 600
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "mocks": [
+        {
+          "url": "**/api/chat/effort",
+          "json": {
+            "on": true
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".card"
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".card"
+        }
+      ]
     }
-   ],
-   "steps": [
-    {
-     "wait": ".card"
-    }
-   ],
-   "phoneSteps": [
-    {
-     "wait": ".card"
-    }
-   ]
-  }
- ]
+  ]
 }
