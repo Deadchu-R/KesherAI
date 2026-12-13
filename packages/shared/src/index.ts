@@ -163,3 +163,4 @@ export * from "./own-tailnet.js";
 export * from "./scan-rules.js";
 export * from "./tool-exposure.js";
 export * from "./sync-ffi.js";
+export * from "./mini-app.js";
