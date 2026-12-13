@@ -379,14 +379,24 @@ export const BUILT_IN: readonly ChatSurface[] = [
     tools: ["engine_agent"],
   }),
   // A team answer (fanout_synthesize): the planner, workers and synthesizer hops stored with the step (FanoutTrace.tsx).
-  viewSurface({
-    id: "fanout-trace",
-    title: { he: "תשובת צוות", en: "Team answer" },
-    kinds: ["fanout-trace"],
-    card: () => import("./FanoutTrace").then((m) => ({ default: m.FanoutTraceCard })),
-    panel: () => import("./FanoutTrace").then((m) => ({ default: m.FanoutTracePanel })),
-    tools: ["fanout_synthesize"],
-  }),
+      viewSurface({
+        id: "fanout-trace",
+        title: { he: "תשובת צוות", en: "Team answer" },
+        kinds: ["fanout-trace"],
+        card: () => import("./FanoutTrace").then((m) => ({ default: m.FanoutTraceCard })),
+        panel: () => import("./FanoutTrace").then((m) => ({ default: m.FanoutTracePanel })),
+        tools: ["fanout_synthesize"],
+      }),
+      // Game-Dev Team Mode (r-20261209-13): RTL Hebrew card and panel for 390px/1280px/#in-chat with 44×44 px touch targets and four states (idle/planning/running/done) (GameDevTeam.tsx).
+      viewSurface({
+        id: "game-dev-team",
+        title: { he: "צוות פיתוח משחקים", en: "Game-Dev Team" },
+        kinds: ["game-dev-team"],
+        card: () => import("./GameDevTeam").then((m) => ({ default: m.GameDevTeamCard })),
+        panel: () => import("./GameDevTeam").then((m) => ({ default: m.GameDevTeamPanel })),
+        panelClass: "gdt-panel",
+        tools: [],
+      }),
   // A game project's workspace (game_workspace): scene, view, console, materials, animation, graphs, code (engine/EngineWorkspaceCard.tsx).
   viewSurface({
     id: "engine-workspace",
