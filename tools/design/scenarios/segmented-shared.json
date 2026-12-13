@@ -1,11 +1,11 @@
 {
   "group": "בסיס משותף · Shared base",
-  "now": "2026-12-12T14:22:00Z",
+  "now": "2026-12-13T14:21:00Z",
   "boards": [
     {
       "id": "SharedSegmentedHealthHe",
-      "title": "בורר משותף (Segmented) במסך בריאות: המחשב / כרטיס המסך / אוטומטי, מקלדת וגלישה בטלפון 390px",
-      "titleEn": "Shared Segmented on Health: Processor / Graphics card / Automatic, keyboard and swipe on a 390 px phone",
+      "title": "Segmented בבריאות: מעבד / כרטיס מסך / אוטומטי, מקלדת וגלישה בטלפון 390px",
+      "titleEn": "Shared Segmented on Health: Processor / GPU / Auto, keyboard and swipe on 390px phone",
       "route": "#/health",
       "viewports": ["desktop", "phone"],
       "height": { "desktop": 720, "phone": 840 },
@@ -81,8 +81,8 @@
     },
     {
       "id": "SharedSegmentedHealthEn",
-      "title": "בורר משותף (Segmented) באנגלית: Processor / Graphics card / Automatic, עם hover וקיצור טקסט ארוך",
-      "titleEn": "Shared Segmented in English: Processor / Graphics card / Automatic, with hover and long-text truncation",
+      "title": "Segmented באנגלית: Processor / GPU / Auto, עם hover וקיצור טקסט ארוך",
+      "titleEn": "Shared Segmented in English: Processor / GPU / Auto, with hover and long-text truncation",
       "route": "#/health",
       "viewports": ["desktop", "phone"],
       "height": { "desktop": 720, "phone": 840 },
@@ -155,6 +155,87 @@
         { "wait": "section.cpu-models" },
         { "click": "section.cpu-models details summary" },
         { "scroll": ".cpu-settings .seg-pills" }
+      ]
+    },
+    {
+      "id": "SharedSegmentedInChatHe",
+      "title": "Segmented בתוך הצ׳אט: בורר מעבד/כרטיס מסך/אוטומטי בהגדרות מודלים, בעברית",
+      "titleEn": "Segmented inside the chat: Processor/GPU/Auto selector in model settings, Hebrew",
+      "route": "#/c/c9",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 820, "phone": 844 },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/conversations/c9",
+          "method": "GET",
+          "json": {
+            "id": "c9",
+            "projectId": null,
+            "title": "הגדרות מודלים על המעבד",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": { "$ago": "30m" },
+            "updatedAt": { "$ago": "2m" },
+            "messageCount": 4,
+            "session": {
+              "id": "c9",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              { "seq": 1, "at": { "$ago": "5m" }, "type": "user", "text": "תפתח את הגדרות המודלים על המעבד" },
+              { "seq": 2, "at": { "$ago": "4m" }, "type": "assistant", "turn": 1, "text": "פתחתי את ההגדרות. אפשר לבחור בין מעבד, כרטיס מסך או אוטומטי." }
+            ]
+          }
+        },
+        {
+          "url": "**/api/cpu-pool",
+          "method": "GET",
+          "json": {
+            "available": true,
+            "engine": "router",
+            "pinnable": true,
+            "settings": {
+              "enabled": true,
+              "maxGenerating": 2,
+              "ramBudgetMb": 24576,
+              "idleWatchdog": 1,
+              "idleChat": 10,
+              "pinCcd": false,
+              "translatorDevice": "cpu"
+            },
+            "roles": [
+              { "role": "gate", "model": "Qwen3.5-0.8B-Q4_K_M.gguf", "state": "loaded", "threads": 4, "ramMb": 720, "tps": 96.2, "queued": 0 },
+              { "role": "chat", "state": "unloaded", "queued": 0 },
+              { "role": "watchdog", "model": "Qwen3.5-2B-Q4_K_M.gguf", "state": "running", "threads": 7, "ramMb": 1720, "tps": 38.4, "queued": 0 },
+              { "role": "translator", "model": "translategemma-4b-it-Q4_K_M.gguf", "state": "loaded", "threads": 7, "ramMb": 2960, "tps": 21.7, "queued": 1 },
+              { "role": "embeddings", "model": "Qwen3-Embedding-0.6B-Q8_0.gguf", "state": "unloaded", "queued": 2 }
+            ],
+            "running": 1,
+            "maxGenerating": 2,
+            "ramUsedMb": 5400,
+            "ramBudgetMb": 24576,
+            "threadsBudget": 14,
+            "playing": false,
+            "throttle": "none"
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".cpu-settings .seg-pills" },
+        { "click": ".cpu-settings .seg-pills >> nth=0 >> button >> nth=1" }
+      ],
+      "phoneSteps": [
+        { "wait": ".cpu-settings .seg-pills" },
+        { "click": ".cpu-settings .seg-pills >> nth=0 >> button >> nth=1" }
       ]
     }
   ]
