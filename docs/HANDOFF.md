@@ -113,6 +113,15 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 ## UI check (08.12)
 - `node scripts/ui-overflow-check.mjs [outDir]` (after the web build) opens this week's screens headless in Chrome (he/en x 390/1280), saves pictures and fails on overflow, clipping or a touch target under 40 px; run it after any screen change. `pnpm ui:check:all` runs it with ui-check.mjs and overflow-check.mjs (before every release; `release:check` reminds). Results: RESEARCH_LOG "2026-12-08 UI check". A real device check is still open for each item.
 
+## How a category is worked (Roee 13.12)
+1. Research: how competitors did it end to end (broad research → Gemini; code-dependent → Claude); results in RESEARCH_LOG.
+2. Break into tasks in WORK_LIST, incl. the fastest/lightest language/runtime per part.
+3. Design: every new screen/change goes into the design doc first (other models design, Claude reviews and publishes).
+4. Build in category order, helper agents on items of the current category; everything works in the chat and in remote (phone).
+5. Tests: only what changed while working; full suite before each build.
+6. Release the finished category as one set, then the next; security + performance scan after every 5 releases.
+7. Update COMPETITORS, HANDOFF and the task list.
+
 ## Work order (Roee 2026-12-05)
 - ALWAYS work by the priority categories of docs/WORK_LIST.md "Order of work by whole categories" (0a Autonomy, 0b, 0c, then 1, 2, 3 …, then the backlog categories 7–14 in that order). Finish a category, release it as a set, then the next. Give every helper agent an item of the category in progress; do not spread agents over new requests unless Roee says so. Taking over a failed provider task: do it, but keep the category order for new picks.
 - Don't waste time (Roee 2026-12-05, nights and long runs): always keep 4 helper agents busy; the moment one finishes, start the next item of the category in progress (by the category order) without waiting for a timer or for Roee; set the check timer only as a safety net; send each helper one item with the files, rules and report size it needs so it doesn't re-read the chat; Rust/native/CI-heavy items go on their own `night/<name>` branch (never main); one release per set (full suite alone first); when a category runs out of agent-doable items continue to the next one; keep the PC load light (the full suite runs alone, no parallel heavy jobs); items that only Roee can do are collected in the morning report instead of blocking the work.
