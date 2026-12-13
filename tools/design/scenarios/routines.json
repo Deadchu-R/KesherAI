@@ -1173,7 +1173,106 @@
     {
      "waitMs": 500
     }
-   ]
-  }
- ]
-}
+         ]
+        },
+        {
+         "viewports": [
+          "desktop",
+          "phone"
+         ],
+         "locale": "he",
+         "id": "RoutinesInboxRun",
+         "title": "שגרה חדשה: פעולת \"הרצת משימה מתיבת המשימות\" עם רשימת משימות מ-?fields=summary (waiting/failed/partial/deferred-quota)",
+         "titleEn": "New routine: \"Run an inbox task\" action with the task list from ?fields=summary (waiting/failed/partial/deferred-quota)",
+         "route": "#/pipelines",
+         "height": {
+          "desktop": 1000,
+          "phone": 1600
+         },
+         "mocks": [
+          {
+           "url": "**/api/pipelines",
+           "method": "GET",
+           "json": {
+            "pipelines": [],
+            "templates": []
+           }
+          },
+          {
+           "url": "**/api/pipelines/runs",
+           "method": "GET",
+           "json": []
+          },
+          {
+           "url": "**/api/routines",
+           "method": "GET",
+           "json": []
+          },
+          {
+           "url": "**/api/timers",
+           "method": "GET",
+           "json": {
+            "timers": []
+           }
+          },
+          {
+           "url": "**/api/inbox?fields=summary",
+           "method": "GET",
+           "json": {
+            "tasks": [
+             {
+              "id": "tk-821",
+              "title": "לתקן את הבדיקה שנכשלה ב-parser.ts",
+              "status": "waiting"
+             },
+             {
+              "id": "tk-743",
+              "title": "לעדכן את התיעוד של ה-API החדש",
+              "status": "failed"
+             },
+             {
+              "id": "tk-690",
+              "title": "לבדוק אם יש עדכון ל-Qwen",
+              "status": "partial"
+             }
+            ]
+           }
+          },
+          {
+           "url": "**/api/models",
+           "method": "GET",
+           "json": {
+            "models": []
+           }
+          },
+          {
+           "url": "**/api/routines",
+           "method": "POST",
+           "json": {
+            "ok": true
+           }
+          }
+         ],
+         "steps": [
+          {
+           "wait": "h2:has-text('שגרות')"
+          },
+          {
+           "click": "button:has-text('+ שגרה')"
+          },
+          {
+           "wait": "form"
+          },
+          {
+           "select": "select >> nth=1",
+           "values": [
+            "inbox-run"
+           ]
+          },
+          {
+           "waitMs": 500
+          }
+         ]
+        }
+       ]
+      }
