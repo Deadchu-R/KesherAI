@@ -1,0 +1,3 @@
+# Evals
+
+- **Hebrew quality of the small CPU models** — `hebrew-small-models.json` holds 10 fixed Hebrew prompts (short chat, a task title to translate, a three-line summary, and code-switching sentences with English product names), each with an `expect` note. Run them through the CPU pool's chat role: with the CPU models on (Settings › Computer › CPU models), send each `prompt` as one user message through that role (the `chat` completion behind the hub's Task chat, `cpuModels.complete("chat", …)`), keep the answers, and score each one by hand against its `expect` note (0–5); switch the chat role's model and run the set again to compare.
