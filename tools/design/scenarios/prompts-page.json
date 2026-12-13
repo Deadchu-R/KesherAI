@@ -10,8 +10,8 @@
    ],
    "locale": "he",
    "id": "PromptsPageDefault",
-   "title": "פרומפטים: שלושה שמורים בקבוצות \"עם טופס\", \"עם טקסט אחרי הפקודה\" ו\"טקסט קבוע\", סינון למעלה ו\"להוסיף בלחיצה\" לתבניות שחסרות",
-   "titleEn": "Prompts: three saved ones grouped \"With a form\", \"Takes your text\" and \"Fixed text\", the filter on top and \"Add with one click\" for missing templates",
+        "title": "פרומפטים: קבוצות צבעוניות (עם טופס / עם טקסט / קבוע) וסינון משותף למעלה; עריכה, מחיקה ו\"להוסיף בלחיצה\" לתבניות שחסרות",
+        "titleEn": "Prompts: colour-coded groups (With a form / Takes your text / Fixed) and a shared filter on top; Edit, Delete and Add with one click for missing templates",
    "route": "#/prompts",
    "height": {
     "desktop": 1000,
@@ -626,8 +626,8 @@
    ],
    "locale": "en",
    "id": "PromptsPageEnglish",
-   "title": "הדף באנגלית: Prompts, With a form / Takes your text / Fixed text, Edit / Delete ו-Add with one click",
-   "titleEn": "The page in English: Prompts, With a form / Takes your text / Fixed text, Edit / Delete and Add with one click",
+        "title": "הדף באנגלית: Prompts עם קבוצות צבעוניות (With a form / Takes your text / Fixed), סינון משותף, Edit/Delete ו-Add with one click",
+        "titleEn": "The page in English: Prompts with colour-coded groups (With a form / Takes your text / Fixed), shared filter, Edit/Delete and Add with one click",
    "route": "#/prompts",
    "height": {
     "desktop": 1000,
