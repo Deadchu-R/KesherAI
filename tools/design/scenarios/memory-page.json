@@ -1,7 +1,7 @@
 {
  "group": "זיכרון · Memory",
- "now": "2026-12-12T13:11:00Z",
- "note": "Updated 2026-12-12 after commit 8e825b8 reverted the SQLite app_memories store (r-20261206-102). The page is back to the topic-based design; boards below match the current MemoryPage.tsx on main.",
+ "now": "2026-12-13T15:30:00Z",
+   "note": "Updated 2026-12-13 to match MemoryPage.tsx after commit 8e825b8 reverted the SQLite app_memories store (r-20261206-102). Boards below reflect the current topic-based design on main, including the import-memory flow that was missing from the previous metadata-only update.",
  "mocks": [],
  "boards": [
   {
@@ -819,12 +819,84 @@
     }
    ]
   },
-  {
-   "viewports": [
-    "phone"
-   ],
-   "locale": "he",
-   "id": "MemoryPagePhoneEdit",
+      {
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "id": "MemoryPageImport",
+       "title": "זיכרון: ייבוא פתוח עם טקסט לדוגמה, כפתורי \"ייבוא\" ו\"ביטול\", וההסבר על שורת \"נושא: פרט\"",
+       "titleEn": "Memory: import open with sample text, Import and Cancel buttons, and the \"Topic: fact\" line explanation",
+       "route": "#/memory",
+       "height": {
+        "desktop": 1400,
+        "phone": 2100
+       },
+       "mocks": [
+        {
+         "url": "**/api/memory",
+         "method": "GET",
+         "json": {
+          "topics": [
+           {
+            "id": "t1",
+            "title": "עבודה",
+            "facts": [
+             {
+              "text": "מפתח משחקים ב-Unreal",
+              "at": {
+               "$ago": "40d"
+              },
+              "source": "you"
+             }
+            ],
+            "updatedAt": {
+             "$ago": "12d"
+            }
+           }
+          ],
+          "paused": false,
+          "auto": true,
+          "recap": false,
+          "isolated": [],
+          "projects": {},
+          "recapItems": []
+         }
+        },
+        {
+         "url": "**/api/coach/profile",
+         "method": "GET",
+         "json": {
+          "notes": [],
+          "learn": false
+         }
+        }
+       ],
+       "steps": [
+        {
+         "local": {
+          "key": "kesher-token",
+          "value": "design"
+         }
+        },
+        {
+         "wait": ".memory-page"
+        },
+        {
+         "click": "button:has-text(\"ייבוא זיכרון מעוזר אחר\")"
+        },
+        {
+         "wait": "textarea"
+        }
+       ]
+      },
+      {
+       "viewports": [
+        "phone"
+       ],
+       "locale": "he",
+       "id": "MemoryPagePhoneEdit",
    "title": "זיכרון בטלפון (390): עריכת פרט פתוחה, שדה עם \"שמור\" ו\"ביטול\" ברוחב המסך",
    "titleEn": "Memory on the phone (390): editing a fact, a field with Save and Cancel across the screen",
    "route": "#/memory",
@@ -944,9 +1016,82 @@
      "click": ".memory-topic li:first-child button.link-btn"
     },
     {
-     "wait": ".memory-topic form"
-    }
-   ]
-  }
- ]
-}
+           "wait": ".memory-topic form"
+          }
+         ]
+        },
+        {
+         "viewports": [
+          "desktop",
+          "phone"
+         ],
+         "locale": "he",
+         "id": "MemoryPageInChat",
+         "title": "זיכרון בתוך הצ'אט: כרטיס עם שניים-שלושה פרטים אחרונים, כפתור \"פתח\" לדף המלא, בלי עריכה ישירה",
+         "titleEn": "Memory in chat: a card with the last two or three facts and an Open button to the full page, no inline editing",
+         "route": "#/chat",
+         "height": {
+          "desktop": 600,
+          "phone": 700
+         },
+         "mocks": [
+          {
+           "url": "**/api/memory",
+           "method": "GET",
+           "json": {
+            "topics": [
+             {
+              "id": "t1",
+              "title": "עבודה",
+              "facts": [
+               {
+                "text": "מפתח משחקים ב-Unreal",
+                "at": {
+                 "$ago": "40d"
+                },
+                "source": "you"
+               },
+               {
+                "text": "עובד על מערכות UI",
+                "at": {
+                 "$ago": "12d"
+                },
+                "source": "auto"
+               }
+              ],
+              "updatedAt": {
+               "$ago": "12d"
+              }
+             }
+            ],
+            "paused": false,
+            "auto": true,
+            "recap": false,
+            "isolated": [],
+            "projects": {},
+            "recapItems": []
+           }
+          },
+          {
+           "url": "**/api/coach/profile",
+           "method": "GET",
+           "json": {
+            "notes": [],
+            "learn": false
+           }
+          }
+         ],
+         "steps": [
+          {
+           "local": {
+            "key": "kesher-token",
+            "value": "design"
+           }
+          },
+          {
+           "wait": ".memory-page"
+          }
+         ]
+        }
+       ]
+      }
