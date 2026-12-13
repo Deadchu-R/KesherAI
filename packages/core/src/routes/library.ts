@@ -1078,7 +1078,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   });
   // The model team (design ModelTeam): which model translates an answer written in another language than the user's.
   // Also the token budget's per-turn tool cap (budget.ts in the agent package) and model size per turn.
-  const team = () => ({ translator: s.config.translator ?? "main", toolCap: s.config.toolCap ?? DEFAULT_TOOL_CAP, smallTurns: s.config.smallTurns !== false, shortAnswers: s.config.shortAnswers !== false, shortAnswerLines: s.config.shortAnswerLines ?? 25, stopOnLowMemory: s.config.stopOnLowMemory !== false, runGuardAdvise: s.config.chat?.runGuardAdvise !== false, distill: s.config.distill?.on === true, distillModel: s.config.distill?.model ?? "" });
+  const team = () => ({ translator: s.config.translator ?? "main", toolCap: s.config.toolCap ?? DEFAULT_TOOL_CAP, smallTurns: s.config.smallTurns !== false, shortAnswers: s.config.shortAnswers !== false, shortAnswerLines: s.config.shortAnswerLines ?? 25, stopOnLowMemory: s.config.stopOnLowMemory !== false, runGuardAdvise: s.config.chat?.runGuardAdvise !== false, outputFilter: s.config.chat?.outputFilter ?? "light", distill: s.config.distill?.on === true, distillModel: s.config.distill?.model ?? "" });
   app.get("/api/model-team", async () => team());
   // The small model's light jobs (light-model.ts): chat titles, chat tags and the knowledge query rewrite, each off
   // unless turned on, with one hourly limit. Settings › Model team and the chat card (light_jobs_status) use these.
@@ -1091,7 +1091,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     await s.saveConfig();
     return lightView();
   });
-  app.put<{ Body: { translator?: string; toolCap?: number; smallTurns?: boolean; shortAnswers?: boolean; shortAnswerLines?: number; stopOnLowMemory?: boolean; runGuardAdvise?: boolean; distill?: boolean; distillModel?: string } }>("/api/model-team", async (req, reply) => {
+  app.put<{ Body: { translator?: string; toolCap?: number; smallTurns?: boolean; shortAnswers?: boolean; shortAnswerLines?: number; stopOnLowMemory?: boolean; runGuardAdvise?: boolean; outputFilter?: string; distill?: boolean; distillModel?: string } }>("/api/model-team", async (req, reply) => {
     if (req.body?.translator !== undefined) {
       const t = String(req.body.translator).trim();
       if (!t || t.length > 300) return reply.code(400).send({ error: "Choose a translator." });
@@ -1117,6 +1117,12 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       s.config.distill = m ? { ...rest, model: m } : rest;
     }
     if (typeof req.body?.runGuardAdvise === "boolean") s.config.chat = { ...s.config.chat, runGuardAdvise: req.body.runGuardAdvise };
+    // The default noise filter of run_command's output in chats (agent output-filter.ts); a call can still ask for its own.
+    if (req.body?.outputFilter !== undefined) {
+      const f = req.body.outputFilter;
+      if (f !== "off" && f !== "light" && f !== "normal" && f !== "strict") return reply.code(400).send({ error: "The output filter is off, light, normal or strict." });
+      s.config.chat = { ...s.config.chat, outputFilter: f };
+    }
     if (req.body?.shortAnswerLines !== undefined) {
       const n = Number(req.body.shortAnswerLines);
       if (!Number.isInteger(n) || n < 10 || n > 100) return reply.code(400).send({ error: "The length is a whole number of lines from 10 to 100." });

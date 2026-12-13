@@ -269,6 +269,8 @@ export interface AgentSessionOptions {
   web?(): import("@kesher/shared").WebPrefs | undefined;
   /** The chat's computer choice for heavy work (`Conversation.runOn`), read at each tool call; absent = auto. */
   runOn?(): string | undefined;
+  /** The default noise filter of command output (Settings › Models › model team), read on each tool call; absent = light. */
+  outputFilter?(): import("./output-filter.js").OutputFilterLevel | undefined;
   /** Opens a page through Tor (read on each tool call; absent when Tor is off for this chat). */
   viaTor?(): ((url: string, signal: AbortSignal) => Promise<{ url: string; status: number; type: string; body: string }>) | undefined;
   /** How many tokens the model can read (default 12 000, which fits a 16k-context local model). */
@@ -528,6 +530,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   private readonly webOf?: () => import("@kesher/shared").WebPrefs | undefined;
   private readonly runOnOf?: () => string | undefined;
   private readonly torOf?: AgentSessionOptions["viaTor"];
+  /** The default output filter of commands (see {@link AgentSessionOptions.outputFilter}). */
+  private readonly outputFilterOf?: AgentSessionOptions["outputFilter"];
   /** Tokens the model can read; see {@link AgentSessionOptions.contextTokens}. */
   contextTokens: number;
   private changes: Array<{ path: string; before: string | null }> = [];
@@ -695,6 +699,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.debugOf = opts.debug;
     this.warnOf = opts.warn;
     this.torOf = opts.viaTor;
+    this.outputFilterOf = opts.outputFilter;
     this.contextTokens = opts.contextTokens ?? 12_000;
     this.now = opts.now ?? (() => new Date());
     this.timeZone = opts.timeZone;
@@ -2620,6 +2625,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       ...(this.webOf?.() ? { web: this.webOf()! } : {}),
       ...(this.runOnOf?.() ? { runOn: this.runOnOf()! } : {}),
       ...(this.torOf?.() ? { viaTor: this.torOf()! } : {}),
+      ...(this.outputFilterOf?.() ? { outputFilter: this.outputFilterOf()! } : {}),
       ...(this.unattended ? {} : { handOver: (question: string, info: SignInInfo, watch?: (s: AbortSignal) => Promise<boolean>) => this.handOver(question, info, signal, watch) }),
     };
     // A scoped tool (the browser) is "always allowed" per site, not as a whole.

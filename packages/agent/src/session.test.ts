@@ -1519,3 +1519,24 @@ test("Edit on a gated action: a blocked edit keeps the card waiting; an allowed 
   assert.match(typeof told?.content === "string" ? told.content : "", /user edited this action before allowing it \(url: https:\/\/b\.example\/\)/);
   assert.equal((await session.approveEdited(id, edit("https://c.example/"))).ok, false, "answered: gone");
 });
+
+test("the default output filter from settings reaches each tool call, read again on every call", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "kesher-agent-"));
+  const seen: Array<string | undefined> = [];
+  let level: "strict" | undefined = "strict";
+  const probe: AgentTool = {
+    risk: "read",
+    spec: { name: "probe", description: "x", inputSchema: { type: "object", properties: {} } },
+    async run(_input, ctx) {
+      seen.push(ctx.outputFilter);
+      // The setting changes between the two calls.
+      level = undefined;
+      return { output: "ok" };
+    },
+  };
+  const { model } = scripted([{ calls: [{ name: "probe", arguments: {} }] }, { calls: [{ name: "probe", arguments: {} }] }, { text: "done" }]);
+  const session = new AgentSession({ id: "s", modelId: "m", model, mode: "auto", workspace, tools: [probe], systemPrompt: "sys", outputFilter: () => level });
+  session.send("go");
+  await waitFor(session, (e) => e.type === "assistant");
+  assert.deepEqual(seen, ["strict", undefined]);
+});
