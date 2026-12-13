@@ -562,13 +562,160 @@
         }
        ]
       },
-      {
-       "viewports": [
-        "desktop",
-        "phone"
-       ],
-       "locale": "en",
-       "id": "AppearanceEnglish",
+              {
+               "viewports": [
+                "desktop",
+                "phone"
+               ],
+               "locale": "en",
+               "id": "AppearanceAgentBarOffEn",
+               "title": "Settings › Appearance: agent bar off (the new default) — the box unticked and no green bar at the bottom even while agents work on the PC",
+               "titleEn": "Settings › Appearance: agent bar off (the new default) — the box unticked and no green bar at the bottom even while agents work on the PC",
+               "route": "#/settings/appearance",
+               "height": {
+                "desktop": 1300,
+                "phone": 2400
+               },
+               "mocks": [
+                {
+                 "url": "**/api/appearance",
+                 "method": "GET",
+                 "json": {
+                  "appearance": {},
+                  "canUndo": false
+                 }
+                },
+                {
+                 "url": "**/api/appearance/saved",
+                 "method": "GET",
+                 "json": {
+                  "looks": []
+                 }
+                },
+                {
+                 "url": "**/api/figma",
+                 "method": "GET",
+                 "json": {
+                  "connected": false
+                 }
+                },
+                {
+                 "url": "**/api/agent-overlay",
+                 "method": "GET",
+                 "json": {
+                  "enabled": true,
+                  "paused": false,
+                  "autoMinSec": 30,
+                  "pcMin": false,
+                  "runs": [
+                   {
+                    "kind": "task",
+                    "id": "r-20261212-01-en",
+                    "title": "Typecheck packages/core",
+                    "executor": "Antigravity",
+                    "startedAt": {
+                     "$agoMs": "4m"
+                    }
+                   }
+                  ]
+                 }
+                }
+               ],
+               "steps": [
+                {
+                 "wait": "label:has-text(\"Green bar at the bottom\")"
+                },
+                {
+                 "scroll": "label:has-text(\"Green bar at the bottom\")"
+                },
+                {
+                 "waitMs": 500
+                }
+               ]
+              },
+              {
+               "viewports": [
+                "desktop",
+                "phone"
+               ],
+               "locale": "en",
+               "id": "AppearanceAgentBarOnEn",
+               "title": "Settings › Appearance: agent bar on — the box ticked and a thin green bar appears at the bottom while an agent works on the PC itself",
+               "titleEn": "Settings › Appearance: agent bar on — the box ticked and a thin green bar appears at the bottom while an agent works on the PC itself",
+               "route": "#/settings/appearance",
+               "height": {
+                "desktop": 1300,
+                "phone": 2400
+               },
+               "mocks": [
+                {
+                 "url": "**/api/appearance",
+                 "method": "GET",
+                 "json": {
+                  "appearance": {
+                   "agentBar": true
+                  },
+                  "canUndo": true
+                 }
+                },
+                {
+                 "url": "**/api/appearance/saved",
+                 "method": "GET",
+                 "json": {
+                  "looks": []
+                 }
+                },
+                {
+                 "url": "**/api/figma",
+                 "method": "GET",
+                 "json": {
+                  "connected": false
+                 }
+                },
+                {
+                 "url": "**/api/agent-overlay",
+                 "method": "GET",
+                 "json": {
+                  "enabled": true,
+                  "paused": false,
+                  "autoMinSec": 30,
+                  "pcMin": false,
+                  "runs": [
+                   {
+                    "kind": "selfwork",
+                    "id": "sw-1212-1-en",
+                    "title": "Self-work: update design scenarios",
+                    "executor": "Local model",
+                    "startedAt": {
+                     "$agoMs": "2m"
+                    }
+                   }
+                  ]
+                 }
+                }
+               ],
+               "steps": [
+                {
+                 "wait": "label:has-text(\"Green bar at the bottom\")"
+                },
+                {
+                 "scroll": "label:has-text(\"Green bar at the bottom\")"
+                },
+                {
+                 "wait": ".ao-bar"
+                },
+                {
+                 "waitMs": 500
+                }
+               ]
+              },
+              {
+               "viewports": [
+                "desktop",
+                "phone"
+               ],
+               "locale": "en",
+               "id": "AppearanceEnglish",
    "title": "המראה באנגלית: Appearance, Undo, \"Say it in words\", My looks, Ready-made looks ו-Colours",
    "titleEn": "Appearance in English: Appearance, Undo, \"Say it in words\", My looks, Ready-made looks and Colours",
    "route": "#/settings/appearance",
