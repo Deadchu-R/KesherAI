@@ -5,7 +5,7 @@ import { builtinHelpers, HELPER_STEPS, type AgentDef } from "./agents.js";
 import { specialistAgents, specialistReady, specialistTools } from "./engine-specialists.js";
 import { runTestsTool } from "./helper-tests.js";
 import { UNTRUSTED_RULE } from "./browser-safety.js";
-import { HelperRuns, NOTE_CHARS, packEnd, reportPart, type HelperControl, type HelperJob, type NoteFrom, type SavedHelperRun } from "./helper-runs.js";
+import { HelperRuns, NOTE_CHARS, addUsage, packEnd, reportPart, type HelperControl, type HelperJob, type NoteFrom, type SavedHelperRun } from "./helper-runs.js";
 
 /**
  * Helpers: the chat's model hands independent parts of a job to other
@@ -425,10 +425,15 @@ export function helperWork(
           }
         : undefined;
       const last: { tests?: { ok: boolean; command: string } } = {};
-      const report = await runHelper({ task, kind, who, modelId, ...(agent ? { agent } : {}), ...(copy ? { copy: copy.path } : {}), maxSteps, webOnly }, o, ctl.signal, (step) => {
-        ctl.step(step);
-        progress?.(`${agent && agent.source !== "builtin" ? agent.name : kind} (${m.label}): ${step}\n`);
-      }, (u) => ctl.usage(u), { ...(resumed ? { resumed } : {}), ...(ctl.followUp ? { followUp: ctl.followUp } : {}), transcript: (msgs) => ctl.transcript(msgs), notes: (sink) => ctl.notes(sink) }, ask, (r) => {
+              const chatBudget = o.runs?.budget(o.chatId ?? "");
+              const report = await runHelper({ task, kind, who, modelId, ...(agent ? { agent } : {}), ...(copy ? { copy: copy.path } : {}), maxSteps, webOnly }, o, ctl.signal, (step) => {
+                ctl.step(step);
+                progress?.(`${agent && agent.source !== "builtin" ? agent.name : kind} (${m.label}): ${step}\n`);
+              }, (u) => {
+                ctl.usage(u);
+                // Record every call's tokens into the chat-wide budget so the circuit breaker sees cumulative spend.
+                chatBudget?.record(addUsage(undefined, u), 0);
+              }, { ...(resumed ? { resumed } : {}), ...(ctl.followUp ? { followUp: ctl.followUp } : {}), transcript: (msgs) => ctl.transcript(msgs), notes: (sink) => ctl.notes(sink) }, ask, (r) => {
         last.tests = r;
         ctl.update({ tests: r });
       });
@@ -765,10 +770,19 @@ export function delegateTool(o: DelegateOptions): AgentTool {
           continue;
         }
         const title = (typeof p.title === "string" && p.title.trim() ? p.title : String(p.task)).split("\n")[0]!.slice(0, 120);
-        const m = model;
-        const maxSteps = agent?.maxTurns ?? limits.steps?.[kind] ?? HELPER_STEPS[kind];
-        const bg = background && (p.background === true || agent?.background === true);
-        const info = runs.start({
+                  const m = model;
+                  const maxSteps = agent?.maxTurns ?? limits.steps?.[kind] ?? HELPER_STEPS[kind];
+                  const bg = background && (p.background === true || agent?.background === true);
+                  // Circuit breaker: when cumulative sub-agent spend hits 80% of the configured token or USD budget, stop
+                  // spawning new parts and tell the orchestrator to synthesise from what it already has.
+                  const budget = runs.budget(chatId);
+                  const tripped = budget?.tripped();
+                  if (tripped) {
+                    const unit = tripped.reason === "tokens" ? "tokens" : "USD";
+                    results.push(`## Part ${i + 1}\nNot run: the helpers' ${unit} budget is at ${Math.round((tripped.used / tripped.limit) * 100)}% of its limit (${tripped.used.toLocaleString()} / ${tripped.limit.toLocaleString()}). Synthesise now from the reports you already have instead of starting more sub-agents.`);
+                    continue;
+                  }
+                  const info = runs.start({
           chatId,
           kind,
           title,

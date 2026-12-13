@@ -214,14 +214,18 @@ export const KesherConfigSchema = z.object({
    * the time cap, and per project folder whether a cloud helper may read its files (asked once).
    */
   helpers: z
-    .object({
-      models: z.object({ lookup: z.string().default("auto"), research: z.string().default("auto"), build: z.string().default("auto") }).prefault({}),
-      steps: z.object({ lookup: z.number().int().min(2).max(60).default(8), research: z.number().int().min(2).max(60).default(20), build: z.number().int().min(2).max(60).default(30) }).prefault({}),
-      atOnce: z.number().int().min(1).max(4).optional(),
-      minutes: z.number().int().min(1).max(60).default(10),
-      cloudProjects: z.record(z.string(), z.boolean()).prefault({}),
-    })
-    .prefault({}),
+        .object({
+          models: z.object({ lookup: z.string().default("auto"), research: z.string().default("auto"), build: z.string().default("auto") }).prefault({}),
+          steps: z.object({ lookup: z.number().int().min(2).max(60).default(8), research: z.number().int().min(2).max(60).default(20), build: z.number().int().min(2).max(60).default(30) }).prefault({}),
+          atOnce: z.number().int().min(1).max(4).optional(),
+          minutes: z.number().int().min(1).max(60).default(10),
+          cloudProjects: z.record(z.string(), z.boolean()).prefault({}),
+          /** Cumulative token budget for all sub-agents in one chat (0 = unlimited). At 80% the orchestrator stops new spawns and triggers early synthesis. */
+          tokenBudget: z.number().int().min(0).max(10_000_000).default(0),
+          /** Cumulative USD budget for all sub-agents in one chat (0 = unlimited). At 80% the orchestrator stops new spawns and triggers early synthesis. */
+          usdBudget: z.number().min(0).max(1000).default(0),
+        })
+        .prefault({}),
   /** Active model per category id, e.g. `{ "chat": "llamacpp/Qwen3-8B-Q4_K_M", "image": "comfyui/flux1-dev.safetensors" }`. */
   activeModels: z.record(z.string(), z.string()).prefault({}),
   /** Google Drive sign-in. The client id defaults to the one in branding.config.ts. */

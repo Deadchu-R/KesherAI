@@ -212,6 +212,7 @@ export interface SavedHelperRun {
 /** The queue and the runs. */
 export class HelperRuns extends EventEmitter {
   private readonly runs = new Map<string, Run>();
+  private readonly budgets = new Map<string, HelperBudget>();
   private readonly now: () => number;
   /** The owner's name and note of a run (agent-labels.ts), merged into what the screens get; set by the app. */
   labelOf?: (id: string) => AgentLabel | undefined;
@@ -219,10 +220,25 @@ export class HelperRuns extends EventEmitter {
   /**
    * @param o.limit - How many local helpers may run at once now (helperLimit, read each time).
    * @param o.now - The clock (tests).
+   * @param o.budgetLimits - Per-chat helper budget limits (Settings > Helpers); absent = no breaker.
    */
-  constructor(private readonly o: { limit: () => number; now?: () => number }) {
+  constructor(private readonly o: { limit: () => number; now?: () => number; budgetLimits?: (chatId: string) => { tokenBudget: number; usdBudget: number } }) {
     super();
     this.now = o.now ?? Date.now;
+  }
+
+  /**
+   * The chat's budget tracker (created on first use). Records every run's usage as it reports, and says when the
+   * configured limit is close enough that new spawns must stop.
+   */
+  budget(chatId: string): HelperBudget | undefined {
+    if (!this.o.budgetLimits) return undefined;
+    let b = this.budgets.get(chatId);
+    if (!b) {
+      b = new HelperBudget(() => this.o.budgetLimits!(chatId));
+      this.budgets.set(chatId, b);
+    }
+    return b;
   }
 
   /**
@@ -774,4 +790,43 @@ export function addUsage(total: HelperUsage | undefined, u: { input: number; out
   const n = (v: number | undefined) => (Number.isFinite(v) && v! > 0 ? Math.round(v!) : 0);
   const t = total ?? { input: 0, output: 0, cached: 0, calls: 0, estimated: false };
   return { input: t.input + n(u.input), output: t.output + n(u.output), cached: t.cached + n(u.cached), calls: t.calls + 1, estimated: t.estimated || !!u.estimated };
+}
+
+/** The fraction of a budget at which the circuit breaker trips (80%). */
+export const BUDGET_BREAKER_FRACTION = 0.8;
+
+/**
+ * A chat-wide budget tracker for sub-agents: sums every run's tokens and USD as they report usage, and says when the
+ * configured limit is close enough that new spawns should stop and the orchestrator should synthesise early.
+ *
+ * The budgets come from Settings > Helpers (`tokenBudget`, `usdBudget`); 0 means unlimited.
+ */
+export class HelperBudget {
+  private tokens = 0;
+  private usd = 0;
+
+  /** Creates a budget tracker that reads its limits from Settings > Helpers each time it checks. */
+  constructor(private readonly limits: () => { tokenBudget: number; usdBudget: number }) {}
+
+  /** Records one helper's latest cumulative usage (tokens are summed; USD is taken as the run's current total). */
+  record(usage: HelperUsage | undefined, runUsd: number): void {
+    if (usage) this.tokens = Math.max(this.tokens, usage.input + usage.output);
+    if (Number.isFinite(runUsd) && runUsd > 0) this.usd = Math.max(this.usd, runUsd);
+  }
+
+  /**
+   * Whether the next spawn would push spend past the breaker threshold. When true the orchestrator must halt new
+   * spawns and trigger immediate synthesis instead.
+   */
+  tripped(): { reason: "tokens" | "usd"; used: number; limit: number } | undefined {
+    const l = this.limits();
+    if (l.tokenBudget > 0 && this.tokens >= l.tokenBudget * BUDGET_BREAKER_FRACTION) return { reason: "tokens", used: this.tokens, limit: l.tokenBudget };
+    if (l.usdBudget > 0 && this.usd >= l.usdBudget * BUDGET_BREAKER_FRACTION) return { reason: "usd", used: this.usd, limit: l.usdBudget };
+    return undefined;
+  }
+
+  /** The running totals (for tests and diagnostics). */
+  totals(): { tokens: number; usd: number } {
+    return { tokens: this.tokens, usd: this.usd };
+  }
 }
