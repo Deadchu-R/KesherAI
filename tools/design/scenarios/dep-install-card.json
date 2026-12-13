@@ -659,8 +659,8 @@
    ],
    "locale": "he",
    "id": "DepCardChatInstallError",
-   "title": "לחיצה על התקנה והשרת עונה 500: הכרטיס חוזר ל\"לנסות שוב\" עם \"ההתקנה לא הצליחה\" והודעת השרת",
-   "titleEn": "Install pressed and the server answers 500: the card goes back to Try again with \"The install did not work\" and the server's message",
+   "title": "לחיצה על התקנה והשרת עונה 500: הכפתור נשאר \"התקנה\", בשורה האדומה \"ההתקנה לא הצליחה, ושום דבר לא שונה.\" וודעת השרת",
+   "titleEn": "Install pressed and the server answers 500: the button stays Install, the red line says \"The install did not work, nothing changed\" plus the server message",
    "route": "#/c/dc6",
    "height": {
     "desktop": 800,
