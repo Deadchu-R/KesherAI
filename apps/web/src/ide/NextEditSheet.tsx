@@ -15,8 +15,9 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
  * @param props.edit - The suggested edit.
  * @param props.onApply - Apply the edit.
  * @param props.onDismiss - Close without applying.
+ * @param props.onWhy - Ask the model why it suggested this edit (optional; shown on the phone action sheet).
  */
-export default function NextEditSheet(p: { path: string; doc: string; edit: NextEdit; onApply: () => void; onDismiss: () => void }) {
+export default function NextEditSheet(p: { path: string; doc: string; edit: NextEdit; onApply: () => void; onDismiss: () => void; onWhy?: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
   const { added, removed } = editStats(p.doc, p.edit);
@@ -67,9 +68,10 @@ export default function NextEditSheet(p: { path: string; doc: string; edit: Next
         {next.map((l, i) => <span key={`n${i}`} className="next-edit-new">{`+ ${l}\n`}</span>)}
       </pre>
       <div className="next-edit-actions">
-        <button type="button" className="primary" onClick={p.onApply}>✓ {L("החל", "Apply")}</button>
-        <button type="button" onClick={p.onDismiss}>✕ {L("דחה", "Dismiss")}</button>
-      </div>
+                <button type="button" className="primary" onClick={p.onApply}>✓ {L("החל", "Apply")}</button>
+                {p.onWhy && <button type="button" onClick={p.onWhy}>? {L("למה", "Why")}</button>}
+                <button type="button" onClick={p.onDismiss}>✕ {L("דחה", "Skip")}</button>
+              </div>
     </div>
   );
 }

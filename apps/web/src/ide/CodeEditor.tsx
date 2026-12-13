@@ -26,8 +26,8 @@ export default function CodeEditor(p: EditorProps) {
   const ref = useRef<EditorHandle>(null);
   const [onTouch] = useState(touch);
   const [completing, setCompleting] = useState(false);
-  // The model's suggested next edit (card; a bottom sheet on a phone), with the text it was made for.
-  const [nextEdit, setNextEdit] = useState<{ edit: NextEdit; doc: string } | null>(null);
+  // The model's suggested next edit (card; a bottom sheet on a phone), with the text and path it was made for.
+   const [nextEdit, setNextEdit] = useState<{ edit: NextEdit; doc: string; path: string } | null>(null);
   const [asking, setAsking] = useState(false);
   const Engine = onTouch ? TouchEditor : MonacoEditor;
   // The person's own code editors (VS Code, Cursor, Rider…): their look here, and opening this file in one.
@@ -91,8 +91,8 @@ export default function CodeEditor(p: EditorProps) {
       const r = await api<{ edit: NextEdit | null; off?: boolean }>("/api/code/next-edit", { method: "POST", body: { text: doc, line: h.line(), language: p.language ?? "", path: p.path } });
       if (r.off) toast(L("בחרו מודל להצעות קוד בהגדרות ← מודלים פעילים ← \"הצעות קוד תוך כדי כתיבה\".", "Choose a model for code suggestions in Settings → Active models → \"Code suggestions while typing\"."));
       else if (r.edit) {
-        setNextEdit({ edit: r.edit, doc });
-        h.goTo(r.edit.startLine);
+       setNextEdit({ edit: r.edit, doc, path: p.path });
+       h.goTo(r.edit.startLine);
       } else toast(L("אין עריכה נוספת להציע כאן.", "No further edit to suggest here."));
     } catch (e) {
       toast((e as Error).message);
@@ -101,14 +101,25 @@ export default function CodeEditor(p: EditorProps) {
     }
   };
   /** Applies the card's edit when the file is still the one it was made for; otherwise says so. */
-  const applyNext = () => {
-    const n = nextEdit;
-    setNextEdit(null);
-    if (!n) return;
-    const out = n.doc === p.value ? applyNextEdit(p.value, n.edit) : null;
-    if (out === null) toast(L("הקובץ השתנה מאז ההצעה. בקשו עריכה חדשה.", "The file changed since the suggestion. Ask again."));
-    else p.onChange(out);
-  };
+      const applyNext = () => {
+        const n = nextEdit;
+        setNextEdit(null);
+        if (!n) return;
+        const out = n.doc === p.value ? applyNextEdit(p.value, n.edit) : null;
+        if (out === null) toast(L("הקובץ השתנה מאז ההצעה. בקשו עריכה חדשה.", "The file changed since the suggestion. Ask again."));
+        else p.onChange(out);
+      };
+      /** Asks the model why it suggested this edit: dismisses the sheet and shows the question as a toast (the chat is not wired here). */
+          const askWhy = () => {
+            const n = nextEdit;
+            setNextEdit(null);
+            if (!n) return;
+            const name = n.path.replace(/\\/g, "/").split("/").pop() || n.path;
+            toast(L(
+              `למה הצעת את העריכה ב-${name} בשורה ${n.edit.startLine}?`,
+              `Why did you suggest the edit in ${name} at line ${n.edit.startLine}?`,
+            ));
+          };
   return (
     <div className="code-editor-wrap">
       {!p.readOnly && (
@@ -136,7 +147,7 @@ export default function CodeEditor(p: EditorProps) {
       <Suspense fallback={<div className={`code-editor ${p.className ?? ""}`} />}>
         <Engine ref={ref} {...p} />
       </Suspense>
-      {nextEdit && <NextEditSheet path={p.path} doc={nextEdit.doc} edit={nextEdit.edit} onApply={applyNext} onDismiss={() => setNextEdit(null)} />}
+      {nextEdit && <NextEditSheet path={p.path} doc={nextEdit.doc} edit={nextEdit.edit} onApply={applyNext} onDismiss={() => setNextEdit(null)} onWhy={askWhy} />}
     </div>
   );
 }
