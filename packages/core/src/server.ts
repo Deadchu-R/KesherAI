@@ -1190,11 +1190,25 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // once to make room), above 30 GB they go on by themselves. The worker (self-work) reads the same guard.
   services.driveGuard = driveGuard;
   watchDrive(driveGuard, (paused, free) => {
-    if (options.worker) return;
-    const n = paused ? LOW_SPACE_NOTICE : RESUMED_NOTICE;
-    void notifier.send({ phone: true, title: n.title, body: `${n.body} (${(free / 1024 ** 3).toFixed(1)} GB free)`, path: DISK_ALERT_PATH }).catch(() => undefined);
-    if (paused) void runTempJanitor((l) => console.warn(l), { maxAgeMs: 30 * 60_000 }, true).then(() => freeBytesOf(tmpdir())).then((f) => driveGuard.update(f));
-  });
+        if (options.worker) return;
+        const n = paused ? LOW_SPACE_NOTICE : RESUMED_NOTICE;
+        void notifier.send({ phone: true, title: n.title, body: `${n.body} (${(free / 1024 ** 3).toFixed(1)} GB free)`, path: DISK_ALERT_PATH }).catch(() => undefined);
+        if (paused) {
+          const gb = (free / 1024 ** 3).toFixed(1);
+          config.taskInbox.paused = true;
+          config.taskInbox.pausedBy = "drive-guard";
+          config.taskInbox.pauseReason = `Drive almost full: ${gb} GB free`;
+          config.taskInbox.pausedAt = new Date().toISOString();
+                      void saveConfig(paths, config).catch(() => undefined);
+                      void runTempJanitor((l) => console.warn(l), { maxAgeMs: 30 * 60_000 }, true).then(() => freeBytesOf(tmpdir())).then((f) => driveGuard.update(f));
+        } else {
+          config.taskInbox.paused = false;
+          config.taskInbox.pausedBy = undefined;
+          config.taskInbox.pauseReason = undefined;
+          config.taskInbox.pausedAt = undefined;
+                      void saveConfig(paths, config).catch(() => undefined);
+                    }
+                  });
   // The chat's @antigravity agent asks the same "Run this in Antigravity?" before each message it sends.
   services.conversations.helpers.askAntigravity = (info) => taskInbox.askMessage(info);
   // Live agent activity for the hub page and the phone's Cloud tab (agent-activity.ts): off until the PC's opt-in.
@@ -1831,8 +1845,16 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       const host = features.remote && config.remote.enabled ? "0.0.0.0" : "127.0.0.1";
       await app.listen({ port: config.port, host });
       // After an update: the self-check within 3 minutes, and the rollback when it fails (update-guard.ts).
-      if (!options.worker) void services.updateGuard?.onStart().catch((err: Error) => console.warn(`[update-guard] ${err.message}`));
-      // The game origin: bound like the main server, on the next port (or a free one); shown in Settings › Phone.
+              if (!options.worker) void services.updateGuard?.onStart().catch((err: Error) => console.warn(`[update-guard] ${err.message}`));
+              // After a restart (update or otherwise): clear any stale pause metadata so the inbox is never left paused with no reason.
+              if (!options.worker && config.taskInbox.paused) {
+                config.taskInbox.paused = false;
+                config.taskInbox.pausedBy = undefined;
+                config.taskInbox.pauseReason = undefined;
+                config.taskInbox.pausedAt = undefined;
+                 void saveConfig(paths, config).catch(() => undefined);
+                 }
+                 // The game origin: bound like the main server, on the next port (or a free one); shown in Settings › Phone.
       if (!options.worker) await webBuilds.listen(host, config.port + 1).catch((err: Error) => console.warn(`[games] web build server: ${err.message}`));
       // Kesher Cloud: a paired PC that was on connects again when the app starts (before 0.6.402 it waited for the
       // On switch, so the hub page showed it Off). The main app only, never a worker.

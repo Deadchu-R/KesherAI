@@ -328,6 +328,12 @@ export const KesherConfigSchema = z.object({
     .object({
       enabled: z.boolean().default(false),
       paused: z.boolean().default(false),
+        /** Who or what paused the inbox (e.g. "drive-guard", "user"). */
+        pausedBy: z.string().max(100).optional(),
+        /** Why the inbox was paused (e.g. "Drive almost full: 18 GB free"). */
+        pauseReason: z.string().max(500).optional(),
+        /** When the inbox was paused (ISO 8601). */
+        pausedAt: z.string().max(50).optional(),
       repo: z.string().max(500).optional(),
       branch: z.string().max(60).default("kesher-inbox"),
       fetchMinutes: z.number().int().min(1).max(120).default(5),

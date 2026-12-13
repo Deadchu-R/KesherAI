@@ -66,9 +66,17 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
   let imported: ImportedFile | null | undefined;
   let importedSrc: ReturnType<typeof importedSource> | undefined;
   const loadImported = async () => {
-    if (imported === undefined) imported = await readFile(rulesFile, "utf8").then((t) => JSON.parse(t) as ImportedFile, () => null);
-    return imported;
-  };
+        if (imported === undefined) {
+          try {
+            const t = await readFile(rulesFile, "utf8");
+            const v: unknown = JSON.parse(t);
+            imported = (typeof v === "object" && v !== null && !Array.isArray(v) ? v : null) as ImportedFile | null;
+          } catch {
+            imported = null;
+          }
+        }
+        return imported;
+      };
   const extra = async () => {
     const f = await loadImported();
     if (!f) return undefined;
@@ -364,7 +372,18 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
   let dupes: DupeResult | undefined;
   let dupesRun: Promise<void> | undefined;
   let dupesProgress: DupeProgress | undefined;
-  const lastDupes = async () => (dupes ??= await readFile(dupesFile, "utf8").then((t) => JSON.parse(t) as DupeResult, () => undefined));
+  const lastDupes = async () => {
+      if (dupes === undefined) {
+        try {
+          const t = await readFile(dupesFile, "utf8");
+          const v: unknown = JSON.parse(t);
+          dupes = (typeof v === "object" && v !== null && !Array.isArray(v) ? v : undefined) as DupeResult | undefined;
+        } catch {
+          dupes = undefined;
+        }
+      }
+      return dupes;
+    };
   app.get("/api/pc-health/disk/dupes", async () => ({ running: !!dupesRun, ...(dupesProgress ? { progress: dupesProgress } : {}), result: (await lastDupes()) ?? null }));
   /** Starts a search in up to 10 chosen folders (absolute, existing, not a drive root). */
   app.post<{ Body: { folders?: unknown } }>("/api/pc-health/disk/dupes", async (req, reply) => {

@@ -71,8 +71,11 @@ export async function agentOverlayRoutes(app: FastifyInstance, s: KesherServices
   });
 
   app.post("/api/agent-overlay/pause-all", async () => {
-    s.config.taskInbox.paused = true;
-    await s.saveConfig();
+        s.config.taskInbox.paused = true;
+        s.config.taskInbox.pausedBy = "user";
+        s.config.taskInbox.pauseReason = "Manual pause from overlay";
+        s.config.taskInbox.pausedAt = new Date().toISOString();
+        await s.saveConfig();
     const f = await frame(true);
     const results = await Promise.all(
       f.runs.map(async (r) => {

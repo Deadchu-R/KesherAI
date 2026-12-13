@@ -201,6 +201,8 @@ export interface WhenFreeStatus {
   outsideHours?: boolean;
   /** Why the last install it started failed (it tries again after {@link RETRY_AFTER_FAIL_MS}). */
   lastError?: string;
+  /** Why the last tick did not install (e.g. "not-ready", "outside-hours", "busy", "gave-up", "paused"). */
+  skipReason?: string;
 }
 
 /** Waits for a free moment and installs the ready update then. */
@@ -218,6 +220,8 @@ export class InstallWhenFree {
   private lastError: string | undefined;
   /** The last look found the update hours closed. */
   private outsideHours = false;
+  /** Why the last tick did not install. */
+  private skipReason: string | undefined;
   /**
    * @param deps - Reads what is busy, whether a version is ready, and installs it.
    */
@@ -251,6 +255,7 @@ export class InstallWhenFree {
       blockedBy: [...this.blockedBy],
       ...(this.outsideHours ? { outsideHours: true } : {}),
       ...(this.lastError !== undefined ? { lastError: this.lastError } : {}),
+      ...(this.skipReason !== undefined ? { skipReason: this.skipReason } : {}),
     };
   }
 
@@ -293,56 +298,63 @@ export class InstallWhenFree {
    * @returns True when it started the install.
    */
   async tick(): Promise<boolean> {
-    if (this.busy || !this.timer) return false;
-    this.busy = true;
-    try {
-      if (!this.ready || Date.now() - this.lastCheck > (this.deps.checkEveryMs ?? 300_000)) {
-        this.lastCheck = Date.now();
-        this.ready = await within(this.deps.available(), this.deps.lookMs ?? LOOK_MS).catch(() => false);
+        if (this.busy || !this.timer) {
+          this.skipReason = "busy";
+          return false;
+        }
+        this.busy = true;
+        try {
+          if (!this.ready || Date.now() - this.lastCheck > (this.deps.checkEveryMs ?? 300_000)) {
+            this.lastCheck = Date.now();
+            this.ready = await within(this.deps.available(), this.deps.lookMs ?? LOOK_MS).catch(() => false);
+          }
+          const drain = this.deps.drain;
+          // Outside the update hours nothing installs by itself and nothing drains: work goes on until the hours open.
+          this.outsideHours = this.deps.allowed ? !this.deps.allowed() : false;
+          if (this.outsideHours) {
+            this.wait.waitingSince = undefined;
+            this.blockedBy = [];
+            this.skipReason = "outside-hours";
+            drain?.end(true);
+            return false;
+          }
+          const freeDue = !!this.deps.onFree && this.now() - this.lastFree >= (this.deps.freeEveryMs ?? 3_600_000);
+          // What is busy is read only when it matters (a ready version, or the plugins' turn), to keep the look light.
+          const paused = this.wait.gaveUpUntil !== undefined && this.now() < this.wait.gaveUpUntil;
+          this.blockedBy = (this.ready && !paused) || freeDue ? busyReasons(await within(this.deps.state(), this.deps.lookMs ?? LOOK_MS)) : [];
+          const step = waitStep(this.wait, this.now(), this.ready, this.blockedBy.length === 0, this.deps.giveUpMs);
+          // A ready version drains: running work finishes, nothing new starts (so a free moment comes). Gave up: work goes on.
+          if (step === "wait" || step === "install") drain?.begin();
+          else drain?.end();
+          if (step === "idle" && freeDue && this.blockedBy.length === 0) {
+            this.lastFree = this.now();
+            await this.deps.onFree?.().catch(() => undefined);
+          }
+          if (step !== "install") {
+            this.skipReason = step === "paused" ? "gave-up" : step === "wait" ? "busy" : step === "idle" ? "not-ready" : step;
+            if (step === "wait" && drain?.takeLongNotice()) await Promise.resolve(this.deps.onLongDrain?.()).catch(() => undefined);
+            return false;
+          }
+          this.skipReason = undefined;
+          // The drain stays on until the restart: no run may slip in between this look and the install.
+          this.halt();
+          await this.deps.beforeApply?.().catch(() => undefined);
+          this.applying = true;
+          this.lastError = undefined;
+          try {
+            await this.deps.apply();
+          } catch (err) {
+            // Could not start the install (no room, nothing to install): work goes on and the wait comes back later.
+            this.applyFailed((err as Error)?.message ?? String(err));
+            return false;
+          }
+          return true;
+        } catch {
+          this.skipReason = "error";
+          if (!this.timer) this.deps.drain?.end();
+          return false;
+        } finally {
+          this.busy = false;
+        }
       }
-      const drain = this.deps.drain;
-      // Outside the update hours nothing installs by itself and nothing drains: work goes on until the hours open.
-      this.outsideHours = this.deps.allowed ? !this.deps.allowed() : false;
-      if (this.outsideHours) {
-        this.wait.waitingSince = undefined;
-        this.blockedBy = [];
-        drain?.end(true);
-        return false;
-      }
-      const freeDue = !!this.deps.onFree && this.now() - this.lastFree >= (this.deps.freeEveryMs ?? 3_600_000);
-      // What is busy is read only when it matters (a ready version, or the plugins' turn), to keep the look light.
-      const paused = this.wait.gaveUpUntil !== undefined && this.now() < this.wait.gaveUpUntil;
-      this.blockedBy = (this.ready && !paused) || freeDue ? busyReasons(await within(this.deps.state(), this.deps.lookMs ?? LOOK_MS)) : [];
-      const step = waitStep(this.wait, this.now(), this.ready, this.blockedBy.length === 0, this.deps.giveUpMs);
-      // A ready version drains: running work finishes, nothing new starts (so a free moment comes). Gave up: work goes on.
-      if (step === "wait" || step === "install") drain?.begin();
-      else drain?.end();
-      if (step === "idle" && freeDue && this.blockedBy.length === 0) {
-        this.lastFree = this.now();
-        await this.deps.onFree?.().catch(() => undefined);
-      }
-      if (step !== "install") {
-        if (step === "wait" && drain?.takeLongNotice()) await Promise.resolve(this.deps.onLongDrain?.()).catch(() => undefined);
-        return false;
-      }
-      // The drain stays on until the restart: no run may slip in between this look and the install.
-      this.halt();
-      await this.deps.beforeApply?.().catch(() => undefined);
-      this.applying = true;
-      this.lastError = undefined;
-      try {
-        await this.deps.apply();
-      } catch (err) {
-        // Could not start the install (no room, nothing to install): work goes on and the wait comes back later.
-        this.applyFailed((err as Error)?.message ?? String(err));
-        return false;
-      }
-      return true;
-    } catch {
-      if (!this.timer) this.deps.drain?.end();
-      return false;
-    } finally {
-      this.busy = false;
-    }
-  }
 }

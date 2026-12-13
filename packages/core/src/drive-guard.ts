@@ -27,6 +27,8 @@ export const RESUMED_NOTICE = { title: "יש שוב מקום בדיסק — הס
 export class DriveGuard {
   private isPaused = false;
   private free: number | undefined;
+  /** Why the agents are paused now (e.g. "C: 18 GB free"). */
+  private pauseReason: string | undefined;
 
   /**
    * @param pauseBelow - Pause under this many free bytes.
@@ -44,6 +46,11 @@ export class DriveGuard {
     return this.free;
   }
 
+  /** Why the agents are paused now (undefined when not paused). */
+  get reason(): string | undefined {
+    return this.isPaused ? this.pauseReason : undefined;
+  }
+
   /**
    * Feeds one reading of the free space.
    *
@@ -54,8 +61,14 @@ export class DriveGuard {
     if (freeBytes === undefined || !Number.isFinite(freeBytes)) return { paused: this.isPaused, changed: false };
     this.free = freeBytes;
     const was = this.isPaused;
-    if (!was && freeBytes < this.pauseBelow) this.isPaused = true;
-    else if (was && freeBytes > this.resumeAbove) this.isPaused = false;
+    if (!was && freeBytes < this.pauseBelow) {
+      this.isPaused = true;
+      const gb = Math.round((freeBytes / 1024 ** 3) * 10) / 10;
+      this.pauseReason = `Drive almost full: ${gb} GB free`;
+    } else if (was && freeBytes > this.resumeAbove) {
+      this.isPaused = false;
+      this.pauseReason = undefined;
+    }
     return { paused: this.isPaused, changed: was !== this.isPaused };
   }
 }

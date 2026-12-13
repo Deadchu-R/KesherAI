@@ -907,6 +907,12 @@ export interface InboxSettings {
   /** Off: no fetching, no runs (the kill switch). */
   enabled: boolean;
   paused: boolean;
+    /** Who or what paused the inbox (e.g. "drive-guard", "user", "update"). */
+    pausedBy?: string;
+    /** Why the inbox was paused (e.g. "C: 18 GB free", "manual pause"). */
+    pauseReason?: string;
+    /** When the inbox was paused (ISO 8601). */
+    pausedAt?: string;
   /** The git project on this computer whose `origin` holds the inbox branch. */
   repo?: string;
   /** The inbox branch's name (default `kesher-inbox`). */
