@@ -46,6 +46,8 @@ export interface FreeCloudSettings {
   backgroundFallback: boolean;
   /** The model per provider (empty: the provider's default). */
   models: Record<string, string>;
+  /** Model ids the daily /v1/models diff found retired (route-watchdog.ts): skipped until the provider lists them again. */
+  retired?: Record<string, string[]>;
 }
 
 const MINUTE = 60_000;
@@ -346,6 +348,19 @@ export class CircuitBreaker {
     return this.openUntil > now ? this.openUntil : 0;
   }
 
+  /**
+   * The circuit's state for the route health watchdog (route-watchdog.ts): `active` while requests go, `half-open`
+   * once a pause has passed (the next answer decides), `open` while the pause still holds.
+   *
+   * @param now - Now (ms).
+   * @returns The state.
+   */
+  state(now: number): RouteState {
+    if (this.openUntil > now) return "open";
+    if (this.openUntil > 0) return "half-open";
+    return "active";
+  }
+
   /** A request worked. */
   success(): void {
     this.failures = 0;
@@ -364,6 +379,13 @@ export class CircuitBreaker {
     else if (this.failures >= this.threshold) this.openUntil = now + this.openMs;
   }
 }
+
+/**
+ * The circuit state of a route (the {@link CircuitBreaker} below): requests go (`active`), a pause has passed and the
+ * next answer decides (`half-open`) or it is skipped until the pause ends (`open`). The route health watchdog
+ * (route-watchdog.ts) probes the `active` and `half-open` ones.
+ */
+export type RouteState = "active" | "half-open" | "open";
 
 /** What a failed call means for the provider. */
 export type FailureKind = "limit" | "auth" | "error" | "abort";
@@ -455,9 +477,15 @@ export class FreeCloudPool {
     this.d.store.save(out);
   }
 
-  /** The model used for a provider: the user's choice, else the default. */
+  /**
+   * The model used for a provider: the user's choice, else the default. An id the daily /v1/models diff found retired
+   * (route-watchdog.ts) is skipped; "" means the provider lists neither of them any more, and the callers skip it.
+   */
   modelFor(id: string): string {
-    return this.d.settings().models[id] || freeProvider(id)?.defaultModel || "";
+    const s = this.d.settings();
+    const retired = new Set(s.retired?.[id] ?? []);
+    const pick = (m: string) => (m && !retired.has(m) ? m : "");
+    return pick(s.models[id] || "") || pick(freeProvider(id)?.defaultModel || "") || "";
   }
 
   /** @returns Whether the settings allow this use. */
@@ -513,6 +541,12 @@ export class FreeCloudPool {
       const m = this.members.get(id)!;
       const key = this.config(id)?.apiKey;
       const model = this.modelFor(id);
+      // A model the daily /v1/models diff found retired is skipped here, before any call (route-watchdog.ts).
+      if (!model) {
+        m.lastError = "The provider no longer lists this model (retired).";
+        last = m.lastError;
+        continue;
+      }
       // A model that costs money is refused here, before any call, and the next provider is tried.
       const paid = paidModelReason(id, model);
       if (paid) {
@@ -600,6 +634,8 @@ export class FreeCloudPool {
     if (!m || !provider?.chatWithTools || !key) return { ok: false, message: "No key is set.", model };
     const paid = paidModelReason(id, model);
     if (paid) return { ok: false, message: `Refused: ${paid}`, model };
+    // A model the daily /v1/models diff found retired reports as such (route-watchdog.ts).
+    if (!model) return { ok: false, message: "The provider no longer lists this model (retired).", model };
     const now = this.now();
     const blocked = m.limiter.check(now);
     if (!blocked.ok) return { ok: false, message: `At its free limit; try again in ${Math.max(1, Math.ceil((blocked.until - now) / MINUTE))}m.`, model };
