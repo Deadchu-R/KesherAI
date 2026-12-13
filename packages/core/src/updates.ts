@@ -709,8 +709,16 @@ export class Updater {
         }
         this.installerStartedAt = startedAt;
         this.installerEndedAt = undefined;
-        if (handle && typeof handle === "object" && "exited" in handle) this.watchInstaller(handle, to, line, saveLog);
-        line("The installer started; the app restarts when it finishes");
+        if (handle && typeof handle === "object" && "exited" in handle) {
+          this.watchInstaller(handle, to, line, saveLog);
+          line("The installer started; the app restarts when it finishes");
+        } else {
+          // No installer to watch: the window keeps it for the next time KesherAI closes (automatic updates), or the
+          // system opened it (macOS disk image). Nothing runs now, so the lock is not held for it (13.12: a kept
+          // installer showed "started" and held the lock for 10 minutes while the old version kept running).
+          this.freeLock(startedAt);
+          line("The new version is ready: it installs when KesherAI next closes or restarts (or now, if the installer opened)");
+        }
         this.packagedProgress = { ...this.packagedProgress, running: false, step: "Done", finishedAt: new Date().toISOString() } as UpdateProgress;
       } catch (err) {
         const msg = (err as Error).message;
