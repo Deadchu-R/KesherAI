@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { estimateFit, gpuBandwidth, parseNvidiaSmi, parseWindowsGpus, type HardwareInfo } from "./hardware.js";
+import { estimateFit, gpuBandwidth, parseNvidiaSmi, parseWindowsGpus, pickHardwareFrom, type HardwareInfo } from "./hardware.js";
 
 const GB = 1024 ** 3;
 const hw = (gpus: HardwareInfo["gpus"]): HardwareInfo => ({ platform: "win32", cpu: "x", ramTotal: 32 * GB, ramFree: 16 * GB, gpus, unifiedMemory: false });
@@ -40,6 +40,17 @@ test("Windows: AMD and Intel come from the PCI vendor id; NVIDIA and unknown car
   assert.equal(gpuBandwidth(hw([gpus[1]!])), 560);
   // Built-in graphics with no memory of their own count as the processor.
   assert.equal(gpuBandwidth(hw([gpus[2]!])), 0);
+});
+
+test("pickHardwareFrom bridges HardwareInfo to PickHardware", () => {
+  const GB = 1024 ** 3;
+  const gpus = parseNvidiaSmi("0, NVIDIA GeForce RTX 3090, 24576, 23000, 8.6\n");
+  const info: HardwareInfo = { platform: "win32", cpu: "x", ramTotal: 94 * GB, ramFree: 80 * GB, gpus, unifiedMemory: false };
+  const pick = pickHardwareFrom(info);
+  assert.equal(pick.vramGb, 24576 * 1024 ** 2 / 1024 ** 3);
+  assert.equal(pick.ramGb, 94);
+  const unified: HardwareInfo = { ...info, unifiedMemory: true, gpus: [] };
+  assert.equal(pickHardwareFrom(unified).vramGb, 94);
 });
 
 test("a mixed machine fits a model on the card with the most memory", () => {

@@ -49,6 +49,8 @@ export interface FreeState {
   engineBusy?: number;
   /** Local runs making a picture, video, music or 3D model (local-runs.ts). */
   localRuns?: number;
+  /** The lead session (Claude Code through KesherAI's MCP server) works now, within its cap (lead-session.ts). */
+  lead?: boolean;
 }
 
 /** A ready update that found no free moment this long gives up until the next day (the drain ends, work goes on). */
@@ -58,7 +60,7 @@ export const RETRY_AFTER_FAIL_MS = 3_600_000;
 
 /**
  * What holds the install back, as short keys for the Updates card (chat, self-work, download, update, study, agent,
- * engine, local-run). Never a game.
+ * engine, local-run, lead). Never a game.
  *
  * @param s - What is busy now.
  */
@@ -72,6 +74,7 @@ export function busyReasons(s: FreeState): string[] {
     ...(s.agentTask ? ["agent"] : []),
     ...(s.engineBusy ? ["engine"] : []),
     ...(s.localRuns ? ["local-run"] : []),
+    ...(s.lead ? ["lead"] : []),
   ];
 }
 

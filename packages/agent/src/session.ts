@@ -269,6 +269,8 @@ export interface AgentSessionOptions {
   web?(): import("@kesher/shared").WebPrefs | undefined;
   /** The chat's computer choice for heavy work (`Conversation.runOn`), read at each tool call; absent = auto. */
   runOn?(): string | undefined;
+  /** The default noise filter of command output (Settings › Models › model team), read on each tool call; absent = light. */
+  outputFilter?(): import("./output-filter.js").OutputFilterLevel | undefined;
   /** Opens a page through Tor (read on each tool call; absent when Tor is off for this chat). */
   viaTor?(): ((url: string, signal: AbortSignal) => Promise<{ url: string; status: number; type: string; body: string }>) | undefined;
   /** How many tokens the model can read (default 12 000, which fits a 16k-context local model). */
@@ -528,6 +530,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   private readonly webOf?: () => import("@kesher/shared").WebPrefs | undefined;
   private readonly runOnOf?: () => string | undefined;
   private readonly torOf?: AgentSessionOptions["viaTor"];
+  /** The default output filter of commands (see {@link AgentSessionOptions.outputFilter}). */
+  private readonly outputFilterOf?: AgentSessionOptions["outputFilter"];
   /** Tokens the model can read; see {@link AgentSessionOptions.contextTokens}. */
   contextTokens: number;
   private changes: Array<{ path: string; before: string | null }> = [];
@@ -695,6 +699,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.debugOf = opts.debug;
     this.warnOf = opts.warn;
     this.torOf = opts.viaTor;
+    this.outputFilterOf = opts.outputFilter;
     this.contextTokens = opts.contextTokens ?? 12_000;
     this.now = opts.now ?? (() => new Date());
     this.timeZone = opts.timeZone;
@@ -1978,9 +1983,13 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         // The live translator: each finished sentence of the main model's answer, put into the user's language now.
         const live = !quick && !gated && this.liveTranslate ? new LiveTranslation(this.liveTranslate, (text) => this.push({ type: "translated_delta", turn, text }, false), abort.signal) : undefined;
         const write = live ? (text: string) => (onText(text), live.push(text)) : onText;
-        try {
-          result = quick ?? gated ?? (await this.model({ messages: conversation, tools: lastStep ? [] : this.specs() }, abort.signal, write));
-        } catch (err) {
+        // STATELESS RETRY BOUNDARY: All retries below wrap ONLY the stateless LLM completion call (this.model).
+                  // Tool executions (shell, file, git mutations) happen AFTER this try/catch block and are NEVER re-run
+                  // on retry. Retries here are safe because they only re-invoke the model with the same or adjusted
+                  // conversation context; no side effects occur until tool execution begins below.
+                  try {
+                    result = quick ?? gated ?? (await this.model({ messages: conversation, tools: lastStep ? [] : this.specs() }, abort.signal, write));
+                  } catch (err) {
           // Too long for the model after all (the estimate is in characters; a local server may share its context between
           // chats): take the server's own numbers, make the window smaller and send a shorter conversation once.
           // llama.cpp also answers just "Context size has been exceeded." (found on the PC: a chat from Lichii, after two web searches).
@@ -2620,6 +2629,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       ...(this.webOf?.() ? { web: this.webOf()! } : {}),
       ...(this.runOnOf?.() ? { runOn: this.runOnOf()! } : {}),
       ...(this.torOf?.() ? { viaTor: this.torOf()! } : {}),
+      ...(this.outputFilterOf?.() ? { outputFilter: this.outputFilterOf()! } : {}),
       ...(this.unattended ? {} : { handOver: (question: string, info: SignInInfo, watch?: (s: AbortSignal) => Promise<boolean>) => this.handOver(question, info, signal, watch) }),
     };
     // A scoped tool (the browser) is "always allowed" per site, not as a whole.

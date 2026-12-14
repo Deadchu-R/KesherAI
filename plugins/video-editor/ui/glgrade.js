@@ -53,23 +53,50 @@
   }
 
   /**
-   * Looks a colour up in a packed LUT with trilinear blending, the way the shader does (the reference for the test).
-   * @param {{size:number, data:Uint8Array}} lut from `parseCube`
-   * @param {number[]} rgb three numbers between 0 and 1
-   * @returns {number[]} the new red, green, blue between 0 and 1
-   */
-  function lookup(lut, rgb) {
-    const n = lut.size, pos = rgb.map((v) => Math.min(1, Math.max(0, v)) * (n - 1));
-    const lo = pos.map((v) => Math.min(n - 2, Math.floor(v))), f = pos.map((v, i) => v - lo[i]);
-    const out = [0, 0, 0];
-    for (let i = 0; i < 8; i++) {
-      const dr = i & 1, dg = (i >> 1) & 1, db = (i >> 2) & 1;
-      const w = (dr ? f[0] : 1 - f[0]) * (dg ? f[1] : 1 - f[1]) * (db ? f[2] : 1 - f[2]);
-      const at = ((lo[1] + dg) * n * n + (lo[2] + db) * n + lo[0] + dr) * 4;
-      for (let k = 0; k < 3; k++) out[k] += w * lut.data[at + k] / 255;
-    }
-    return out;
-  }
+       * Looks a colour up in a packed LUT with trilinear blending, the way the shader does (the reference for the test).
+       * @param {{size:number, data:Uint8Array}} lut from `parseCube`
+       * @param {number[]} rgb three numbers between 0 and 1
+       * @returns {number[]} the new red, green, blue between 0 and 1
+       */
+      function lookup(lut, rgb) {
+        const n = lut.size, pos = rgb.map((v) => Math.min(1, Math.max(0, v)) * (n - 1));
+        const lo = pos.map((v) => Math.min(n - 2, Math.floor(v))), f = pos.map((v, i) => v - lo[i]);
+        const out = [0, 0, 0];
+        for (let i = 0; i < 8; i++) {
+          const dr = i & 1, dg = (i >> 1) & 1, db = (i >> 2) & 1;
+          const w = (dr ? f[0] : 1 - f[0]) * (dg ? f[1] : 1 - f[1]) * (db ? f[2] : 1 - f[2]);
+          const at = ((lo[1] + dg) * n * n + (lo[2] + db) * n + lo[0] + dr) * 4;
+          for (let k = 0; k < 3; k++) out[k] += w * lut.data[at + k] / 255;
+        }
+        return out;
+      }
+
+      /**
+       * Tetrahedral LUT lookup: splits each cube cell into 6 tetrahedra and interpolates across 4 vertices only.
+       * Matches DaVinci Resolve and FFmpeg's `lut3d=interp=tetrahedral`; eliminates diagonal banding that trilinear shows.
+       * @param {{size:number, data:Uint8Array}} lut from `parseCube`
+       * @param {number[]} rgb three numbers between 0 and 1
+       * @returns {number[]} the new red, green, blue between 0 and 1
+       */
+      function lookupTetra(lut, rgb) {
+        const n = lut.size;
+        const c = rgb.map((v) => Math.min(1, Math.max(0, v)) * (n - 1));
+        const r0 = Math.min(n - 2, Math.floor(c[0])), g0 = Math.min(n - 2, Math.floor(c[1])), b0 = Math.min(n - 2, Math.floor(c[2]));
+        const fr = c[0] - r0, fg = c[1] - g0, fb = c[2] - b0;
+        // The six tetrahedra cover all orderings of (fr, fg, fb). Each picks four corners of the unit cube cell.
+        let w0, w1, w2, w3, d1r, d1g, d1b, d2r, d2g, d2b, d3r, d3g, d3b;
+        if (fr >= fg && fg >= fb) { w0 = 1 - fr; w1 = fr - fg; w2 = fg - fb; w3 = fb; d1r = 1; d1g = 0; d1b = 0; d2r = 1; d2g = 1; d2b = 0; d3r = 1; d3g = 1; d3b = 1; }
+        else if (fr >= fb && fb >= fg) { w0 = 1 - fr; w1 = fr - fb; w2 = fb - fg; w3 = fg; d1r = 1; d1g = 0; d1b = 0; d2r = 1; d2g = 0; d2b = 1; d3r = 1; d3g = 1; d3b = 1; }
+        else if (fg >= fr && fr >= fb) { w0 = 1 - fg; w1 = fg - fr; w2 = fr - fb; w3 = fb; d1r = 0; d1g = 1; d1b = 0; d2r = 1; d2g = 1; d2b = 0; d3r = 1; d3g = 1; d3b = 1; }
+        else if (fg >= fb && fb >= fr) { w0 = 1 - fg; w1 = fg - fb; w2 = fb - fr; w3 = fr; d1r = 0; d1g = 1; d1b = 0; d2r = 0; d2g = 1; d2b = 1; d3r = 1; d3g = 1; d3b = 1; }
+        else if (fb >= fr && fr >= fg) { w0 = 1 - fb; w1 = fb - fr; w2 = fr - fg; w3 = fg; d1r = 0; d1g = 0; d1b = 1; d2r = 1; d2g = 0; d2b = 1; d3r = 1; d3g = 1; d3b = 1; }
+        else { w0 = 1 - fb; w1 = fb - fg; w2 = fg - fr; w3 = fr; d1r = 0; d1g = 0; d1b = 1; d2r = 0; d2g = 1; d2b = 1; d3r = 1; d3g = 1; d3b = 1; }
+        const at = (r, g, b) => ((g0 + g) * n * n + (b0 + b) * n + (r0 + r)) * 4;
+        const p0 = at(0, 0, 0), p1 = at(d1r, d1g, d1b), p2 = at(d2r, d2g, d2b), p3 = at(d3r, d3g, d3b);
+        const out = [0, 0, 0];
+        for (let k = 0; k < 3; k++) out[k] = (w0 * lut.data[p0 + k] + w1 * lut.data[p1 + k] + w2 * lut.data[p2 + k] + w3 * lut.data[p3 + k]) / 255;
+        return out;
+      }
 
   const VERT = "attribute vec2 p; varying vec2 uv; void main(){ uv = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); gl_Position = vec4(p, 0.0, 1.0); }";
   const FRAG = `precision highp float;
@@ -77,13 +104,43 @@ varying vec2 uv;
 uniform sampler2D frame, lut;
 uniform vec3 lift, gain, power;
 uniform float size, useLut;
-// Trilinear lookup in the strip: blue picks two slices, each read with the card's linear filter inside the slice.
+// Tetrahedral LUT lookup: splits each cube cell into 6 tetrahedra, interpolates across 4 vertices.
+// Matches DaVinci Resolve and FFmpeg's lut3d=interp=tetrahedral; eliminates diagonal banding.
 vec3 cube(vec3 c) {
-  float b = c.b * (size - 1.0), b0 = min(floor(b), size - 2.0), t = b - b0;
-  float w = size * size, py = 0.5 / size;
-  vec2 a = vec2((b0 * size + c.r * (size - 1.0) + 0.5) / w, c.g * (size - 1.0) / size + py);
-  vec2 d = vec2(((b0 + 1.0) * size + c.r * (size - 1.0) + 0.5) / w, a.y);
-  return mix(texture2D(lut, a).rgb, texture2D(lut, d).rgb, t);
+  float n = size - 1.0;
+  vec3 p = clamp(c, 0.0, 1.0) * n;
+  vec3 lo = floor(p);
+  vec3 fr = p - lo;
+  lo = min(lo, n - 1.0);
+  float w = size * size;
+  // Six tetrahedra cover all orderings of (fr.r, fr.g, fr.b).
+  vec4 v0, v1, v2, v3;
+  float w0, w1, w2, w3;
+  if (fr.r >= fr.g && fr.g >= fr.b) {
+    w0 = 1.0 - fr.r; w1 = fr.r - fr.g; w2 = fr.g - fr.b; w3 = fr.b;
+    v0 = vec4(lo, 0.0); v1 = vec4(lo + vec3(1,0,0), 0.0); v2 = vec4(lo + vec3(1,1,0), 0.0); v3 = vec4(lo + vec3(1,1,1), 0.0);
+  } else if (fr.r >= fr.b && fr.b >= fr.g) {
+    w0 = 1.0 - fr.r; w1 = fr.r - fr.b; w2 = fr.b - fr.g; w3 = fr.g;
+    v0 = vec4(lo, 0.0); v1 = vec4(lo + vec3(1,0,0), 0.0); v2 = vec4(lo + vec3(1,0,1), 0.0); v3 = vec4(lo + vec3(1,1,1), 0.0);
+  } else if (fr.g >= fr.r && fr.r >= fr.b) {
+    w0 = 1.0 - fr.g; w1 = fr.g - fr.r; w2 = fr.r - fr.b; w3 = fr.b;
+    v0 = vec4(lo, 0.0); v1 = vec4(lo + vec3(0,1,0), 0.0); v2 = vec4(lo + vec3(1,1,0), 0.0); v3 = vec4(lo + vec3(1,1,1), 0.0);
+  } else if (fr.g >= fr.b && fr.b >= fr.r) {
+    w0 = 1.0 - fr.g; w1 = fr.g - fr.b; w2 = fr.b - fr.r; w3 = fr.r;
+    v0 = vec4(lo, 0.0); v1 = vec4(lo + vec3(0,1,0), 0.0); v2 = vec4(lo + vec3(0,1,1), 0.0); v3 = vec4(lo + vec3(1,1,1), 0.0);
+  } else if (fr.b >= fr.r && fr.r >= fr.g) {
+    w0 = 1.0 - fr.b; w1 = fr.b - fr.r; w2 = fr.r - fr.g; w3 = fr.g;
+    v0 = vec4(lo, 0.0); v1 = vec4(lo + vec3(0,0,1), 0.0); v2 = vec4(lo + vec3(1,0,1), 0.0); v3 = vec4(lo + vec3(1,1,1), 0.0);
+  } else {
+    w0 = 1.0 - fr.b; w1 = fr.b - fr.g; w2 = fr.g - fr.r; w3 = fr.r;
+    v0 = vec4(lo, 0.0); v1 = vec4(lo + vec3(0,0,1), 0.0); v2 = vec4(lo + vec3(0,1,1), 0.0); v3 = vec4(lo + vec3(1,1,1), 0.0);
+  }
+  float py = 0.5 / size;
+  vec2 uv0 = vec2((v0.z * size + v0.x + 0.5) / w, v0.y / size + py);
+  vec2 uv1 = vec2((v1.z * size + v1.x + 0.5) / w, v1.y / size + py);
+  vec2 uv2 = vec2((v2.z * size + v2.x + 0.5) / w, v2.y / size + py);
+  vec2 uv3 = vec2((v3.z * size + v3.x + 0.5) / w, v3.y / size + py);
+  return w0 * texture2D(lut, uv0).rgb + w1 * texture2D(lut, uv1).rgb + w2 * texture2D(lut, uv2).rgb + w3 * texture2D(lut, uv3).rgb;
 }
 void main() {
   vec3 x = texture2D(frame, uv).rgb;
@@ -173,5 +230,5 @@ void main() {
     };
   }
 
-  globalThis.KGL = { parseCube, params, lookup, create };
+  globalThis.KGL = { parseCube, params, lookup, lookupTetra, create };
 })();

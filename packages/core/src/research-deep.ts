@@ -10,33 +10,21 @@
 
 import { DEEP_STEP2_RULE } from "@kesher/shared";
 
-/** A topic longer than this many characters counts as deep. */
-export const DEEP_MIN_LENGTH = 140;
-
 /** Prompt ids marked deep once, on load, because they were made before the flag existed (Roee, 02.12). */
 export const DEEP_BACKFILL_IDS: readonly number[] = [39, 42, 43];
 
 /**
- * Whether a topic should be a Deep Research: asked for outright ("deep" / "מעמיק"), long, or in several parts.
+ * Whether a topic should be a Deep Research: only when asked for outright ("deep" / "מעמיק") or when the caller passes
+ * an explicit flag. Length and part-count guesses are no longer used, so ordinary long prompts stay in the regular tab.
  *
  * @param topic - The research topic.
- * @param explicit - The caller's own choice (`deep` in the request); it wins over the guess.
+ * @param explicit - The caller's own choice (`deep` in the request); it wins over the keyword check.
  */
 export function isDeepTopic(topic: string, explicit?: unknown): boolean {
   if (typeof explicit === "boolean") return explicit;
   const t = topicPart(topic);
-  if (/\bdeep\b|מעמיק/i.test(t)) return true;
-  // Broad by nature: market, competitors, landscape, comparisons.
-  if (BROAD_WORDS.test(t)) return true;
-  if (t.length >= DEEP_MIN_LENGTH) return true;
-  // Several parts: three or more list separators ("; ", " / ", numbered items). A "+" joins tools of one
-  // implementation topic ("whisper.cpp + Kokoro TTS + FFmpeg"), so it does not count.
-  const parts = t.split(/;|\s\/\s|\(\d+\)|\b\d+[.)]\s/).filter((x) => x.trim()).length;
-  return parts >= 3;
+  return /\bdeep\b|מעמיק/i.test(t);
 }
-
-/** Words that make a topic broad (market, competitors, landscape, comparison). */
-const BROAD_WORDS = /\b(market|competitors?|competitive|landscape|compare|comparison|state of the art|survey)\b|שוק|מתחרים|השוואה/i;
 
 /**
  * The topic part of a prompt's text: without the leading size prefix ("L:", "M:", "S:") and without the

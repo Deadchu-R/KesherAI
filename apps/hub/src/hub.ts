@@ -1642,7 +1642,8 @@ export class Hub {
     if (on.length > 1) return { error: `More than one PC fits; name one (device): ${on.map((d) => d.name).join(", ")}.` };
     const pc = on[0]!;
     if (!pc.optIn.connector) return { error: `"${pc.name}" does not let the Claude connector in. On the PC: Settings › Kesher Cloud › tick "Claude connector may read and run".` };
-    if (!this.limits.take(`connectorAsk:${grantId}`, LIMITS.connectorAsk)) return { error: "Too many requests in a minute; try again shortly." };
+    const quick = q.op === "ask";
+    if (!this.limits.take(`${quick ? "connectorQuick" : "connectorAsk"}:${grantId}`, quick ? LIMITS.connectorQuick : LIMITS.connectorAsk)) return { error: "Too many requests in a minute; try again shortly." };
     return this.askPcRetry(pc, q, wait);
   }
 

@@ -315,3 +315,15 @@ export function detectHardwareCached(): Promise<HardwareInfo> {
   if (!cached || Date.now() - cached.at > 60_000) cached = { at: Date.now(), info: detectHardware() };
   return cached.info;
 }
+
+/**
+ * Bridges {@link HardwareInfo} to the picker's {@link import("@kesher/shared").PickHardware}: the biggest GPU's memory
+ * and total system RAM, both in GB. Pure, so tests feed it fixtures without touching the OS.
+ *
+ * @param hw - Result of {@link detectHardware}.
+ * @returns The picker's view of the machine.
+ */
+export function pickHardwareFrom(hw: HardwareInfo): { vramGb: number; ramGb: number } {
+  const vramBytes = hw.unifiedMemory ? hw.ramTotal : Math.max(0, ...hw.gpus.map((g) => g.vramTotal));
+  return { vramGb: vramBytes / 1024 ** 3, ramGb: hw.ramTotal / 1024 ** 3 };
+}
