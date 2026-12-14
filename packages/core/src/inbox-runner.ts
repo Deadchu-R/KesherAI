@@ -454,7 +454,7 @@ export function isQuotaError(msg: string): boolean {
  * @param msg - The error text.
  */
 export function isConcurrencyError(msg: string): boolean {
-  return /concurren|too many (requests )?(at once|in parallel|simultaneous)|parallel (request|limit)|simultaneous (request|limit)|at the same time|one request at a time/i.test(msg);
+  return /concurren|too many (requests )?(at once|in parallel|simultaneous)|parallel (request|limit)|simultaneous (request|limit)|at the same time|one request at a time|simultâneas?|muitas\s+solicita[cç][oõ]es/i.test(msg);
 }
 
 /** Provider HTTP statuses that mean "the server is down or busy for now" (gateway and Cloudflare 52x errors). */
@@ -3496,6 +3496,12 @@ export class TaskInbox {
           // (11.12: one task's error blocked Fable/Opus for an hour for all lanes and read as "too many requests").
           if (gh) {
             if (quota) this.blockGhostcliModel(model, wait);
+            else if (!isConcurrencyError(error) && !isProviderTransientError(error) && !run.why) {
+              // An unknown GhostCLI error (13.12: Portuguese "muitas solicitações simultâneas" was not matched): back off
+              // softly — drop to 1 lane for 15 min instead of continuing at full parallelism, so the usage report counts it
+              // and the next run does not draw the same answer again.
+              this.ghostcliSerialUntil = Math.max(this.ghostcliSerialUntil, this.now() + 15 * 60_000);
+            }
           } else if (gem) this.blockGeminiCodeModel(model, wait);
           else this.blockOpencodeModel(model, wait);
           tried.push(model);
@@ -3562,7 +3568,7 @@ export class TaskInbox {
     } else this.transientTries.delete(t.id);
     if (concurrent) {
       // Not a failure of the task: it waits and goes again while GhostCLI runs one task at a time.
-      Object.assign(t, { status: "waiting" as InboxStatus, note: "GhostCLI said too many requests at once: one task at a time for an hour; this task goes again." });
+      Object.assign(t, { status: "waiting" as InboxStatus, note: "GhostCLI: יותר מדי בקשות במקביל — משימה אחת בכל פעם לשעה; המשימה תרוץ שוב / too many requests at once: one task at a time for an hour; this task goes again." });
       for (const k of ["endedAt", "retryAt"] as const) delete t[k];
       await this.save();
       return;
