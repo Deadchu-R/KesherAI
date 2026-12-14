@@ -58,6 +58,14 @@ import type { ComfyManager } from "./comfy-manager.js";
 import type { ConversationSearch } from "./conversation-search.js";
 import type { Semantic } from "./semantic.js";
 
+/** The quick answers' models: the setting's device and model, what is loaded on each device, and every local GGUF. */
+export interface QuickModelsView {
+  device: "gpu" | "cpu";
+  model?: string;
+  loaded: Array<{ device: "gpu" | "cpu"; path: string; slots: number }>;
+  models: Array<{ name: string; path: string; sizeGiB: number; small: boolean }>;
+}
+
 /**
  * Everything a route needs, created once in `createKesherServer` and passed
  * to every route module. Routes never create services themselves, which
@@ -292,6 +300,8 @@ export interface KesherServices {
   gameSignal?: import("./game-signal.js").GameSignal;
   /** Quick answers (kesher_ask and POST /v1/ask, quick-ask.ts). */
   quickAsk?: { ask(input: import("./quick-ask.js").AskInput): Promise<import("./quick-ask.js").AskResult> };
+  /** The local models a quick answer may use, the setting's choice and what is loaded where (GET /v1/ask/models). */
+  quickModels?: () => Promise<QuickModelsView>;
   /** Pauses (`on`) or resumes the local runs in progress for a game (routes/self-work.ts); what was paused. */
   pauseRunsForGame?: (on: boolean, apps: string[]) => Promise<string[]>;
   /** The run watchdog's small model on loan (watchdog-model.ts): unloaded when a game starts. */

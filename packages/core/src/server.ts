@@ -14,7 +14,7 @@ import { connectorToolsTools } from "./connector-tools-tool.js";
 import { ClaudeUsageWatch } from "./claude-usage.js";
 import { claudeUsageRoutes } from "./routes/claude-usage.js";
 import { companionRoutes, readCompanionStatus, runCompanionCommand } from "./routes/companion.js";
-import { homedir, hostname, tmpdir } from "node:os";
+import { availableParallelism, homedir, hostname, tmpdir } from "node:os";
 import { LinkWatch } from "./link-watch.js";
 import { beaconPost, LinkBeaconPoster } from "./link-beacon-post.js";
 import { LipSync } from "./lipsync.js";
@@ -105,7 +105,8 @@ import { buildGate } from "./server/build-gate.js";
 import { GameWatch } from "./game-watch.js";
 import { TrainingRunner } from "./training-runner.js";
 import { FreeCloudPool, FreeCloudPoolProvider, FREE_POOL_PROVIDER, freeCloudFactory } from "./free-cloud.js";
-import { QuickAsk, quickLocalAllowed } from "./quick-ask.js";
+import { QUICK_SMALL_MAX_BYTES, QuickAsk, quickLocalAllowed } from "./quick-ask.js";
+import { QUICK_DEVICES, QUICK_PROVIDER, QuickEngines, type QuickDevice } from "./quick-engines.js";
 import { FREE_PROVIDER_IDS, freeProvider } from "./free-cloud-catalog.js";
 import { freeCloudFileStore } from "./routes/free-cloud.js";
 import { nextInLineTitle } from "./inbox-runner.js";
@@ -750,26 +751,25 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     idleMinutes: () => config.guard.idleTranslator ?? 5,
     pids: () => [],
   });
-  // The quick-answer model beside the main one (config.quickAsk.localModel): unloaded after its own idle minutes.
-  let quickUsed = 0;
-  let quickRunning = 0;
-  guard.add({
-    name: "quick-answer model",
-    providers: [SIDE_PROVIDER],
-    loaded: () => {
-      const st = besideEngine().status();
-      const want = config.quickAsk.localModel;
-      return st.running && !!want && st.modelPath?.toLowerCase() === want.toLowerCase();
-    },
-    unload: () => besideEngine().stop(),
-    idleMinutes: () => config.quickAsk.idleMinutes,
-    lastUsed: () => quickUsed,
-    // Busy while it answers; its own idle minutes hold at night too (the unload hours' one-minute rule would unload it
-    // between two turns of a game: Roee 14.12, never mid-game). A real game still frees it (play-standby, freeNow).
-    busy: () => quickRunning > 0,
-    ownIdleAtNight: true,
-    pids: () => [],
-  });
+  // The quick-answer models' own engines (quick-engines.ts): graphics card and processor, each loaded on the first ask
+  // and unloaded after its own idle minutes, which hold at night too (the unload hours' one-minute rule would unload it
+  // between two turns of a game: Roee 14.12, never mid-game). Busy while it answers; a real game still frees it.
+  const quickEngines = new QuickEngines({ dir: paths.engines, binary: () => engine.status().binaryPath, ...(config.engines.llamaVersion ? { version: config.engines.llamaVersion } : {}), threads: () => Math.max(1, Math.floor(availableParallelism() / 2)), registry, log: (line) => console.info(`[quick-ask] ${line}`) });
+  const quickUsed: Record<QuickDevice, number> = { gpu: 0, cpu: 0 };
+  const quickRunning: Record<QuickDevice, number> = { gpu: 0, cpu: 0 };
+  for (const device of QUICK_DEVICES) {
+    guard.add({
+      name: device === "gpu" ? "quick-answer model" : "quick-answer model (processor)",
+      providers: [QUICK_PROVIDER[device]],
+      loaded: () => !!quickEngines.loaded(device),
+      unload: () => quickEngines.stop(device),
+      idleMinutes: () => config.quickAsk.idleMinutes,
+      lastUsed: () => quickUsed[device],
+      busy: () => quickRunning[device] > 0,
+      ownIdleAtNight: true,
+      pids: () => [],
+    });
+  }
   // KesherAI's translator (translate.ts): English prompts for media models, and the Translate page.
   const translator = buildTranslator({ registry, engine, side: besideEngine, config, modelsDir: () => paths.models, cpu: () => services.cpuModels });
   const helperEngine: HelperEngine | undefined = worker
@@ -1338,69 +1338,82 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
    * kesher_ask (quick-ask.ts, r-20261213-13): one short answer, no task. The local model only in the autonomous hours
    * and while no game blocks it; else the free cloud pool, then the active chat model when it is a cloud one (GhostCLI).
    */
-  // Its own small model (config.quickAsk.localModel, 14.12): a GGUF KesherAI lists, loaded beside the main model on
-  // the first ask (never at start), unloaded by the guard after its idle minutes; may run in the daytime when small.
-  const quickFile = async (): Promise<{ path: string; size: number } | undefined> => {
-    const want = config.quickAsk.localModel;
-    if (!want || worker) return undefined;
-    const hit = (await localGgufs()).find((m) => m.path.toLowerCase() === want.toLowerCase());
-    return hit ? { path: hit.path, size: hit.size } : undefined;
+  // Its own small model (config.quickAsk, 14.12): a GGUF KesherAI lists, on the graphics card or the processor, chosen
+  // in Settings or per ask (device, model). Loaded on the first ask (never at start); a small one may run in the
+  // daytime, a large one only in the autonomous hours, none while a game runs.
+  const findGguf = async (want: string): Promise<{ path: string; size: number; name: string } | undefined> => {
+    const list = await localGgufs();
+    const w = want.trim().toLowerCase();
+    const stem = (p: string) => basename(p).replace(/\.gguf$/i, "").toLowerCase();
+    const exact = list.find((m) => m.path.toLowerCase() === w) ?? list.find((m) => stem(m.path) === w.replace(/\.gguf$/i, ""));
+    if (exact) return exact;
+    const part = list.filter((m) => stem(m.path).includes(w));
+    return part.length === 1 ? part[0] : undefined;
   };
-  const QUICK_ID = "quick-ask/local";
-  let quickTail: Promise<unknown> = Promise.resolve();
-  const quickLoad = <T,>(work: () => Promise<T>): Promise<T> => {
-    const run = quickTail.then(work, work);
-    quickTail = run.catch(() => undefined);
-    return run;
+  const quickIdOf = (device: QuickDevice, path: string): string => `quickask|${device}|${path}`;
+  const quickParse = (id: string): { device: QuickDevice; path: string } | undefined => {
+    const m = /^quickask\|(gpu|cpu)\|(.+)$/.exec(id);
+    return m ? { device: m[1] as QuickDevice, path: m[2]! } : undefined;
   };
+  const quickSizes = new Map<string, number>();
   const quickAsk = new QuickAsk({
-    localAllowed: async () => {
+    localAllowed: async (id) => {
       const game = (services.gameSignal?.blocksLocal() ?? false) || ((await services.gameSignal?.playing())?.length ?? 0) > 0;
       const inWindow = inAutonomousWindow(new Date(), config.taskInbox.autonomousHours);
-      const file = await quickFile();
-      if (file) return quickLocalAllowed({ game, inWindow, bytes: file.size, daytime: config.quickAsk.daytime });
+      const q = id ? quickParse(id) : undefined;
+      if (q) return quickLocalAllowed({ game, inWindow, bytes: quickSizes.get(q.path), daytime: config.quickAsk.daytime });
       return !game && inWindow;
     },
-    localSlots: () => {
-      const st = besideEngine().status();
-      const ours = !!config.quickAsk.localModel && st.running && st.modelPath?.toLowerCase() === config.quickAsk.localModel.toLowerCase();
-      return ours ? Math.max(1, besideEngine().slots()) : config.quickAsk.localModel ? config.quickAsk.parallel : 1;
+    localSlots: (id) => {
+      const q = id ? quickParse(id) : undefined;
+      if (!q) return 1;
+      return quickEngines.loaded(q.device)?.slots ?? (q.device === "cpu" ? 1 : config.quickAsk.parallel);
     },
-    localModel: () => (config.quickAsk.localModel && !worker ? QUICK_ID : config.activeModels.chat && isLocalModel(config.activeModels.chat) ? config.activeModels.chat : undefined),
+    localModel: async (choice) => {
+      if (worker) return undefined;
+      const device = choice?.device ?? config.quickAsk.device;
+      const want = choice?.model ?? config.quickAsk.localModel;
+      if (!want) {
+        if (choice?.device) return { error: "No quick-answer model is set (Settings › Connector › Quick answers, or send model)." };
+        return config.activeModels.chat && isLocalModel(config.activeModels.chat) ? config.activeModels.chat : undefined;
+      }
+      const hit = await findGguf(want);
+      if (!hit) return { error: `No local model matches "${want.slice(0, 80)}" (GET /v1/ask/models lists them).` };
+      quickSizes.set(hit.path, hit.size);
+      return quickIdOf(device, hit.path);
+    },
     cloudModels: () => [`${FREE_POOL_PROVIDER}/auto`, ...(config.activeModels.chat && !isLocalModel(config.activeModels.chat) ? [config.activeModels.chat] : [])],
     turn: (id, think) => {
       // Thinking only when the caller asks (think); off otherwise, as for every helper call.
       const opts = { unattended: () => true, ...(think ? { thinking: () => think } : {}) };
-      if (id !== QUICK_ID) return modelTurnFor(registry, id, undefined, undefined, opts);
+      const q = quickParse(id);
+      if (!q) return modelTurnFor(registry, id, undefined, undefined, opts);
       return async (req, signal, onText) => {
-        const file = await quickFile();
-        if (!file) throw new Error("The quick-answer model file was not found (Settings › quickAsk.localModel).");
-        // Loaded beside the main model on the first ask; one load at a time.
-        const modelId = await quickLoad(async () => {
-          const st = besideEngine().status();
-          if (st.running && st.modelId && st.modelPath?.toLowerCase() === file.path.toLowerCase()) return st.modelId;
-          // N asks at once with 32K of context each; when the card has no room for that, one at a time.
-          const n = config.quickAsk.parallel;
-          try {
-            return await besideEngine().load(file.path, { parallel: n, extraArgs: ["-c", String(32768 * n)] });
-          } catch (e) {
-            if (n <= 1) throw e;
-            console.info(`[quick-ask] ${n} at once did not load (${(e as Error).message.slice(0, 120)}); one at a time`);
-            return besideEngine().load(file.path, { parallel: 1, extraArgs: ["-c", "32768"] });
-          }
-        });
-        quickUsed = Date.now();
-        quickRunning++;
+        quickUsed[q.device] = Date.now();
+        quickRunning[q.device]++;
         try {
+          const modelId = await quickEngines.ensure(q.device, q.path, config.quickAsk.parallel);
           return await modelTurnFor(registry, modelId, undefined, undefined, opts)(req, signal, onText);
         } finally {
-          quickRunning--;
-          quickUsed = Date.now();
+          quickRunning[q.device]--;
+          quickUsed[q.device] = Date.now();
         }
       };
     },
     log: (line) => console.info(`[quick-ask] ${line}`),
   });
+  services.quickModels = async () => {
+    const list = await localGgufs();
+    return {
+      device: config.quickAsk.device,
+      ...(config.quickAsk.localModel ? { model: config.quickAsk.localModel } : {}),
+      loaded: QUICK_DEVICES.flatMap((d) => {
+        const l = quickEngines.loaded(d);
+        return l ? [{ device: d, path: l.path, slots: l.slots }] : [];
+      }),
+      models: list.map((m) => ({ name: basename(m.path).replace(/\.gguf$/i, ""), path: m.path, sizeGiB: Math.round((m.size / 1024 ** 3) * 10) / 10, small: m.size <= QUICK_SMALL_MAX_BYTES })).sort((a, b) => a.sizeGiB - b.sizeGiB),
+    };
+  };
   services.quickAsk = quickAsk;
   const providerQuotas = async () => {
     const st = await taskInbox.state(false);

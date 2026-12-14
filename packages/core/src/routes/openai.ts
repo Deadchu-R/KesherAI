@@ -94,9 +94,15 @@ export async function openAIRoutes(app: FastifyInstance, s: KesherServices): Pro
 
   /**
    * One quick answer (quick-ask.ts, the same as the connector's kesher_ask): `{ prompt, system?, maxTokens?, prefer?,
-   * schema? }` → `{ ok, text, model, ms }` or `{ ok: false, error, ms }`. With `schema` (a JSON schema) the text is
+   * schema?, think?, thinkTokens?, temperature?, timeoutSec?, device? ("gpu" | "cpu"), model? (a local model's name) }` → `{ ok, text, model, ms }` or `{ ok: false, error, ms }`. With `schema` (a JSON schema) the text is
    * JSON that follows it. The /v1 access-key rules apply (an app's own key, or this computer).
    */
+  /** The local models a quick answer may use (`model` takes a name or path from here), the setting's device and model, and what is loaded where. */
+  const quickModels = async (_req: unknown, reply: { code(n: number): { send(b: unknown): unknown } }) => (s.quickModels ? s.quickModels() : reply.code(503).send({ error: "Quick answers are not ready." }));
+  app.get("/v1/ask/models", quickModels);
+  // The same for the app's Settings card (desktop and phone).
+  app.get("/api/quick-ask/models", quickModels);
+
   app.post("/v1/ask", async (req, reply) => {
     const q = parseAsk(req.body);
     if ("error" in q) return reply.code(400).send({ ok: false, error: q.error });

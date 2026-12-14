@@ -177,3 +177,26 @@ test("quick ask: the local model answers as many at once as it has slots (2 for 
   assert.deepEqual(rs.map((r) => r.ok), [true, true, true, true, true]);
   assert.equal(most, 2);
 });
+
+test("quick ask: the caller chooses device and model per call; an unknown model is an error, not a quiet cloud answer", async () => {
+  assert.deepEqual(parseAsk({ prompt: "x", device: "cpu", model: " qwen3.5-9b " }), { prompt: "x", maxTokens: 1500, prefer: "auto", device: "cpu", model: "qwen3.5-9b" });
+  assert.match((parseAsk({ prompt: "x", device: "npu" }) as { error: string }).error, /device must be/);
+  assert.match((parseAsk({ prompt: "x", model: "q", prefer: "cloud" }) as { error: string }).error, /not with prefer cloud/);
+  const asked: unknown[] = [];
+  const used: string[] = [];
+  const q = new QuickAsk(deps({
+    localAllowed: (id) => id !== "quickask|gpu|big.gguf",
+    localModel: (c) => (asked.push(c), c?.model === "nope" ? { error: "No local model matches" } : `quickask|${c?.device ?? "gpu"}|${c?.model ?? "small"}.gguf`),
+    turns: {},
+    turn: (id) => (used.push(id), turnOf({ text: "ok" })),
+  }));
+  const cpu = await q.ask({ prompt: "x", maxTokens: 10, prefer: "auto", device: "cpu", model: "small" });
+  assert.equal(cpu.ok && cpu.model, "quickask|cpu|small.gguf");
+  const bad = await q.ask({ prompt: "x", maxTokens: 10, prefer: "auto", model: "nope" });
+  assert.match(!bad.ok ? bad.error : "", /No local model matches/);
+  const night = await q.ask({ prompt: "x", maxTokens: 10, prefer: "auto", model: "big" });
+  assert.match(!night.ok ? night.error : "", /may not run now/);
+  const plain = await q.ask({ prompt: "x", maxTokens: 10, prefer: "auto" });
+  assert.equal(plain.ok && plain.model, "quickask|gpu|small.gguf");
+  assert.deepEqual(used, ["quickask|cpu|small.gguf", "quickask|gpu|small.gguf"]);
+});

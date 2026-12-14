@@ -602,6 +602,8 @@ export const KesherConfigSchema = z.object({
     .object({
       /** The small model's GGUF file (unset: only the active chat model, when it is local). */
       localModel: z.string().max(500).optional(),
+      /** Where it runs: the graphics card (fast) or the processor (slower, leaves the card free). Each ask may choose. */
+      device: z.enum(["gpu", "cpu"]).default("gpu"),
       /** A small model (file up to 8 GiB) may answer outside the autonomous hours too (Roee, 14.12: the Bootkeh simulations). */
       daytime: z.boolean().default(true),
       /** Minutes without asks before it is unloaded (long, so a game's gap between turns never unloads it; also at night). */

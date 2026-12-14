@@ -86,6 +86,10 @@ export interface AskInput {
   temperature?: number;
   /** How long the model may take once it started (ms); unset: 2 minutes, 4 with thinking. */
   timeoutMs?: number;
+  /** Where the local model runs for this ask (graphics card or processor); unset: the setting's. */
+  device?: "gpu" | "cpu";
+  /** Which local model file answers this ask (its name or path, one KesherAI lists); unset: the setting's. */
+  model?: string;
 }
 
 /** How much a reasoning model may think before it answers. */
@@ -94,16 +98,22 @@ export type AskThink = "low" | "high";
 /** An ask's answer: the text, the model that wrote it and how long it took; or why there is none. */
 export type AskResult = { ok: true; text: string; model: string; ms: number } | { ok: false; error: string; ms: number };
 
+/** The caller's choice of local model for one ask: the device and a model file (name or path); unset: the setting's. */
+export interface LocalChoice {
+  device?: "gpu" | "cpu";
+  model?: string;
+}
+
 /** What {@link QuickAsk} needs from the server. */
 export interface QuickAskDeps {
   /** True while a local model may run now (the autonomous hours, no game running). */
-  localAllowed: () => boolean | Promise<boolean>;
+  localAllowed: (modelId?: string) => boolean | Promise<boolean>;
   /** The local chat model's id, when one is set up. */
-  localModel: () => string | undefined;
+  localModel: (choice?: LocalChoice) => string | { error: string } | undefined | Promise<string | { error: string } | undefined>;
   /** The cloud chat models to try, in order (each a registry id). */
   cloudModels: () => string[];
   /** How many asks the local model answers at once (its llama.cpp slots); unset: one. */
-  localSlots?: () => number;
+  localSlots?: (modelId?: string) => number;
   /** The model's turn (model-turn.ts `modelTurnFor`). */
   turn: (modelId: string, think?: AskThink) => ModelTurn;
   /** The clock (a fake in tests). */
@@ -120,7 +130,7 @@ const clean = (s: string): string => s.replace(/\p{Cc}/gu, (c) => (c === "\n" ||
  *
  * @param x - Untrusted arguments: prompt (required), system, maxTokens (the answer's room), prefer, schema (a JSON
  *   schema object), think (low/high), thinkTokens (thinking's room), temperature (0–2), timeoutSec (how long the model
- *   may take).
+ *   may take), device (gpu/cpu) and model (a local model's name or path) for the local model.
  * @returns The ask, or an error in words.
  */
 export function parseAsk(x: unknown): AskInput | { error: string } {
@@ -139,6 +149,9 @@ export function parseAsk(x: unknown): AskInput | { error: string } {
   if (a.thinkTokens !== undefined && !whole(a.thinkTokens, 100, L.thinkTokensCap)) return { error: `thinkTokens must be a whole number from 100 to ${L.thinkTokensCap}.` };
   if (a.temperature !== undefined && !(typeof a.temperature === "number" && a.temperature >= 0 && a.temperature <= 2)) return { error: "temperature must be a number from 0 to 2." };
   if (a.timeoutSec !== undefined && !whole(a.timeoutSec, 10, L.timeoutCapMs / 1000)) return { error: `timeoutSec must be a whole number from 10 to ${L.timeoutCapMs / 1000}.` };
+  if (a.device !== undefined && a.device !== "gpu" && a.device !== "cpu") return { error: "device must be gpu or cpu." };
+  if (a.model !== undefined && (typeof a.model !== "string" || !a.model.trim() || a.model.length > 500)) return { error: "model must be a local model's name or path (GET /v1/ask/models lists them)." };
+  if ((a.device !== undefined || a.model !== undefined) && a.prefer === "cloud") return { error: "device and model choose a local model: not with prefer cloud." };
   // thinkTokens alone turns thinking on (high).
   const think = (a.think as AskThink | undefined) ?? (a.thinkTokens !== undefined ? "high" : undefined);
   const system = typeof a.system === "string" ? clean(a.system).trim() : "";
@@ -152,6 +165,8 @@ export function parseAsk(x: unknown): AskInput | { error: string } {
     ...(a.thinkTokens !== undefined ? { thinkTokens: a.thinkTokens as number } : {}),
     ...(a.temperature !== undefined ? { temperature: a.temperature as number } : {}),
     ...(a.timeoutSec !== undefined ? { timeoutMs: (a.timeoutSec as number) * 1000 } : {}),
+    ...(a.device !== undefined ? { device: a.device as "gpu" | "cpu" } : {}),
+    ...(typeof a.model === "string" ? { model: a.model.trim() } : {}),
   };
 }
 
@@ -225,7 +240,15 @@ export function jsonOnly(s: string): string {
  */
 export class QuickAsk {
   private readonly cloud = new Lane(QUICK_ASK_LIMITS.cloudParallel);
-  private readonly local = new Lane(() => this.deps.localSlots?.() ?? QUICK_ASK_LIMITS.localParallel);
+  /** One line per local engine (the graphics card's and the processor's run apart). */
+  private readonly locals = new Map<string, Lane>();
+  private laneFor(id: string): Lane {
+    // `quickask|gpu|<file>`: one line per device, whatever the file; another local id: one per provider.
+    const key = id.startsWith("quickask|") ? id.split("|").slice(0, 2).join("|") : (id.split("/")[0] ?? id);
+    let lane = this.locals.get(key);
+    if (!lane) this.locals.set(key, (lane = new Lane(() => this.deps.localSlots?.(id) ?? QUICK_ASK_LIMITS.localParallel)));
+    return lane;
+  }
   private counts: DayCounts = { day: "", asks: 0, done: 0, failed: 0, timeouts: 0, msTotal: 0 };
   private readonly now: () => number;
 
@@ -248,11 +271,16 @@ export class QuickAsk {
    * The models an ask may go to, in order, with the lane of each.
    *
    * @param prefer - Where the caller wants it to go.
+   * @param choice - The caller's device and model, when it chose them.
    * @returns The models; empty when none may answer now (with the reason).
    */
-  async pick(prefer: AskPrefer): Promise<{ models: Array<{ id: string; local: boolean }>; why?: string }> {
-    const localId = this.deps.localModel();
-    const localOk = prefer !== "cloud" && !!localId && (await Promise.resolve(this.deps.localAllowed()).catch(() => false));
+  async pick(prefer: AskPrefer, choice: LocalChoice = {}): Promise<{ models: Array<{ id: string; local: boolean }>; why?: string }> {
+    const got = prefer === "cloud" ? undefined : await this.deps.localModel(choice);
+    // A model or device the caller named that cannot be had is an error, not a quiet move to the cloud.
+    if (got && typeof got === "object") return { models: [], why: got.error };
+    const localId = got;
+    const localOk = prefer !== "cloud" && !!localId && (await Promise.resolve(this.deps.localAllowed(localId)).catch(() => false));
+    if (localId && !localOk && (choice.model || choice.device)) return { models: [], why: "The chosen local model may not run now (never while a game runs; a large model only in the allowed hours)." };
     if (prefer === "local") return localOk ? { models: [{ id: localId!, local: true }] } : { models: [], why: localId ? "The local model may not run now (never while a game runs; a large model only in the allowed hours). Use prefer auto or cloud." : "No local chat model is set up." };
     if (localOk) return { models: [{ id: localId!, local: true }] };
     const cloud = [...new Set(this.deps.cloudModels().filter(Boolean))];
@@ -268,7 +296,7 @@ export class QuickAsk {
   async ask(input: AskInput): Promise<AskResult> {
     const start = this.now();
     const ms = (): number => Math.max(0, this.now() - start);
-    const { models, why } = await this.pick(input.prefer);
+    const { models, why } = await this.pick(input.prefer, { ...(input.device ? { device: input.device } : {}), ...(input.model ? { model: input.model } : {}) });
     if (!models.length) return this.note({ ok: false, error: why ?? "No model can answer now.", ms: ms() });
     // Waiting in line has its own limit; the model's time starts when it takes the ask (Roee 14.12: never refuse, queue).
     const queue = new AbortController();
@@ -290,7 +318,7 @@ export class QuickAsk {
         if (ctl.signal.aborted || queue.signal.aborted) break;
         let free: (() => void) | undefined;
         try {
-          free = await (m.local ? this.local : this.cloud).take(AbortSignal.any([queue.signal, ctl.signal]));
+          free = await (m.local ? this.laneFor(m.id) : this.cloud).take(AbortSignal.any([queue.signal, ctl.signal]));
           if (!timer) {
             timer = setTimeout(() => ctl.abort(), runMs);
             timer.unref?.();
