@@ -18,7 +18,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { excludeWorktrees, getWorktreesRoot, worktreeFolder, type Git, type SessionWorktree } from "./session-worktrees.js";
+import { excludeWorktrees, getWorktreesRoot, pruneWorktrees, removeWorktreeAt, worktreeFolder, type Git, type SessionWorktree } from "./session-worktrees.js";
 import { isOwnWorktree } from "./worktree-guard.js";
 
 /** How many reused folders one lane may keep (more tasks at once fall back to a folder per task). */
@@ -165,7 +165,7 @@ export class WorktreePool {
       await this.git(repo, ["worktree", "add", "--quiet", "-b", branch, path, base]);
     } catch {
       // The folder is gone but git still lists it ("missing but already registered"): forget it, then once more.
-      await this.git(repo, ["worktree", "prune"]).catch(() => "");
+      await pruneWorktrees((cwd, args) => this.git(cwd, args).then((out) => ({ code: 0, out }), () => ({ code: 1, out: "" })), repo).catch(() => false);
       await this.git(repo, ["branch", "-D", branch]).catch(() => "");
       await this.git(repo, ["worktree", "add", "--quiet", "-b", branch, path, base]);
     }
@@ -198,8 +198,9 @@ export class WorktreePool {
     } catch {
       // Could not be made clean: removed as before (a new folder is made for the next task).
       await rm(this.marker(path), { force: true }).catch(() => undefined);
-      await this.git(h.repo, ["worktree", "remove", "--force", path]).catch(() => "");
-      await this.git(h.repo, ["worktree", "prune"]).catch(() => "");
+      const resultGit = (cwd: string, args: string[]) => this.git(cwd, args).then((out) => ({ code: 0, out }), () => ({ code: 1, out: "" }));
+      await removeWorktreeAt(resultGit, h.repo, path).catch(() => false);
+      await pruneWorktrees(resultGit, h.repo).catch(() => false);
       this.log(worktreePerfLine("remove", this.ms() - t0, h.lane));
     } finally {
       this.held.delete(path);

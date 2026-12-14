@@ -20,7 +20,7 @@ import { DispatchAsk, measureDispatch, type DispatchMeasure } from "./dispatch-a
 import { DispatchLog, DispatchRuns, runRowOf } from "./dispatch-runs.js";
 import type { AskJson } from "./tool-router.js";
 import type { RunNoteKind } from "./run-notify.js";
-import { createSessionWorktree, excludeWorktrees, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, type Git } from "./session-worktrees.js";
+import { createSessionWorktree, excludeWorktrees, pruneWorktrees, removeWorktreeAt, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, type Git } from "./session-worktrees.js";
 import { isOwnWorktree, type GitText } from "./worktree-guard.js";
 import { WorktreePool, worktreePerfLine } from "./worktree-pool.js";
 import { heavyGate } from "./heavy-gate.js";
@@ -2714,7 +2714,7 @@ export class TaskInbox {
     const remote = (await this.d.git(repo, ["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${br}`])).code === 0;
     await excludeWorktrees(repo, this.gitStrict);
     await mkdir(dirname(wt), { recursive: true });
-    await this.d.git(repo, ["worktree", "prune"]);
+    await pruneWorktrees(this.d.git, repo);
     const local = (await this.d.git(repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${br}`])).code === 0;
     const made = local ? await this.d.git(repo, ["worktree", "add", wt, br]) : remote ? await this.d.git(repo, ["worktree", "add", "-b", br, wt, `refs/remotes/origin/${br}`]) : await this.d.git(repo, ["worktree", "add", "--orphan", "-b", br, wt]);
     if (made.code !== 0) throw new Error(made.out.slice(0, 300));
@@ -5419,14 +5419,14 @@ export class TaskInbox {
       return g.code === 0 ? g.out : "";
     };
     if (existsSync(wt) && !(await isOwnWorktree(wt, repo, text))) {
-      await this.d.git(repo, ["worktree", "remove", "--force", wt]);
-      await this.d.git(repo, ["worktree", "prune"]);
+      await removeWorktreeAt(this.d.git, repo, wt);
+      await pruneWorktrees(this.d.git, repo);
       if (existsSync(wt)) return undefined;
     }
     if (!existsSync(wt)) {
       await excludeWorktrees(repo, this.gitStrict);
       await mkdir(dirname(wt), { recursive: true });
-      await this.d.git(repo, ["worktree", "prune"]);
+      await pruneWorktrees(this.d.git, repo);
       const made = await this.d.git(repo, ["worktree", "add", "--detach", wt, "refs/remotes/origin/main"]);
       if (made.code !== 0) return undefined;
     }
@@ -6084,8 +6084,8 @@ export class TaskInbox {
     if (!blocked && (t.pushed || !files.length)) {
       if (!(await this.pool.release(worktree))) {
         const t0 = Date.now();
-        await this.d.git(repo, ["worktree", "remove", "--force", worktree]).catch(() => undefined);
-        await this.d.git(repo, ["worktree", "prune"]).catch(() => undefined);
+        await removeWorktreeAt(this.d.git, repo, worktree).catch(() => false);
+        await pruneWorktrees(this.d.git, repo).catch(() => false);
         console.info(worktreePerfLine("remove", Date.now() - t0, t.runBy));
         await tidyWorktreesRoot();
       }
@@ -6393,8 +6393,8 @@ export class TaskInbox {
     const drop = async (): Promise<void> => {
       // A pooled folder is given back (detached, so its branch can go); any other is removed as before.
       if (!(await this.pool.release(wt.path))) {
-        await this.d.git(repo, ["worktree", "remove", "--force", wt.path]).catch(() => undefined);
-        await this.d.git(repo, ["worktree", "prune"]).catch(() => undefined);
+        await removeWorktreeAt(this.d.git, repo, wt.path).catch(() => false);
+        await pruneWorktrees(this.d.git, repo).catch(() => false);
       }
       // The branch has no commit of its own yet: it goes with the folder.
       await this.d.git(repo, ["branch", "-D", wt.branch]).catch(() => undefined);

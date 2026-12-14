@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runIn } from "./run-in.js";
-import { assertCwdOutside, createSessionWorktree, cwdInside, ensureLongPaths, includedFiles, isTransientFsError, withBackoff, runBaseCommit, removeSessionWorktree, resolveWorktreesDir, setWorktreesRoot, sweepWorktrees, worktreeName, worktreeWork, type Git } from "./session-worktrees.js";
+import { assertCwdOutside, createSessionWorktree, cwdInside, ensureLongPaths, includedFiles, isTransientFsError, pruneWorktrees, removeWorktreeAt, withBackoff, runBaseCommit, removeSessionWorktree, resolveWorktreesDir, setWorktreesRoot, sweepWorktrees, worktreeName, worktreeWork, type Git } from "./session-worktrees.js";
 
 const git: Git = async (cwd, args) => {
   const r = await runIn(cwd, "git", args, false);
@@ -246,6 +246,24 @@ test("removing a worktree: retried while git hits EPERM, refused when this proce
   assert.equal(cwdInside(path, `${path}-2`), false);
   assert.throws(() => assertCwdOutside(path, path), /cannot remove it/);
   await rm(dir, { recursive: true, force: true });
+});
+
+test("removeWorktreeAt/pruneWorktrees: a result-shaped git is retried through the backoff, then gives up", async () => {
+  const calls: string[] = [];
+  let fails = 2;
+  const fake = async (_cwd: string, args: string[]) => {
+    calls.push(args.join(" "));
+    if (fails-- > 0) return { code: 1, out: "fatal: not a worktree" };
+    return { code: 0, out: "" };
+  };
+  const noWait = { delays: [1, 1, 1] as const, sleep: async () => undefined, random: () => 0.5 };
+  assert.equal(await removeWorktreeAt(fake, "/r", "/r/wt", noWait), true);
+  assert.deepEqual(calls, ["worktree remove --force /r/wt", "worktree remove --force /r/wt", "worktree remove --force /r/wt"]);
+  fails = 10;
+  calls.length = 0;
+  assert.equal(await removeWorktreeAt(fake, "/r", "/r/wt", noWait), false);
+  assert.equal(calls.length, 4, "one try plus three backoff retries, then it gives up");
+  assert.equal(await pruneWorktrees(async () => ({ code: 0, out: "" }), "/r", noWait), true);
 });
 
 test("core.longpaths is set once on Windows and left alone elsewhere", async () => {

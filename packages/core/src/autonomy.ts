@@ -28,6 +28,7 @@ import type { Checks, PrInfo } from "./github-pr.js";
 import { checkPaths } from "./inbox-policy.js";
 import { AUTOMERGE_POLICY_FILE, deletedFromDiff, policyWhy, readPolicyView, tightenSettings } from "./automerge-policy.js";
 import { pushAllowed, taskSize, validBranchName } from "./task-inbox.js";
+import { removeWorktreeAt } from "./session-worktrees.js";
 import type { SelfWorkState } from "./self-work.js";
 
 /** The title prefix of the loop's notes (like research's "🔬 מחקר:"). */
@@ -938,7 +939,7 @@ export class AutonomyLoop {
       st.plan = { ...plan, result: "failed", note: redactLeaks((e as Error).message, this.d.me).text.slice(0, 300) };
       this.note(`הגרסה לא יצאה / The release did not go out`, st.plan.note ?? "");
     } finally {
-      await git(["worktree", "remove", "--force", dir]).catch(() => undefined);
+      await removeWorktreeAt((cwd, args) => this.d.git(cwd, args, 5 * 60_000), w.repo, dir).catch(() => false);
       await rm(dir, { recursive: true, force: true }).catch(() => undefined);
     }
   }

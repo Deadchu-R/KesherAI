@@ -90,6 +90,48 @@ export async function withBackoff<T>(fn: () => Promise<T>, o: { delays?: readonl
   }
 }
 
+/** A git runner that reports a failure as a result instead of throwing (the pool, the inbox, autonomy, pc-fix). */
+export type GitResult = (cwd: string, args: string[]) => Promise<{ code: number; out: string }>;
+
+/**
+ * Runs one `git worktree remove --force` through the backoff above, for callers whose git reports
+ * `{ code, out }` instead of throwing (worktree-pool, inbox-runner, the autonomy release, pc-fix).
+ * On Windows the antivirus/indexer transiently grabs a file while it is being deleted; the remove
+ * then fails with EPERM/EBUSY and one more try a moment later usually lands. When every try fails
+ * the caller keeps its folder: the daily sweep retries there.
+ *
+ * @param git - The result-shaped git runner.
+ * @param repo - The main repo the worktree belongs to.
+ * @param path - The worktree folder to remove.
+ * @param o - The backoff options (tests pass a fake clock).
+ * @returns True when git removed the worktree.
+ */
+export async function removeWorktreeAt(git: GitResult, repo: string, path: string, o: { delays?: readonly number[]; sleep?: (ms: number) => Promise<void>; random?: () => number } = {}): Promise<boolean> {
+  return withBackoff(async () => {
+    const r = await git(repo, ["worktree", "remove", "--force", path]);
+    if (r.code !== 0) throw Object.assign(new Error(r.out), { code: "EPERM" });
+    return r.out;
+  }, o)
+    .then(() => true, () => false);
+}
+
+/**
+ * Runs `git worktree prune` through the backoff for a result-shaped git runner (see {@link removeWorktreeAt}).
+ *
+ * @param git - The result-shaped git runner.
+ * @param repo - The main repo whose stale worktree records are pruned.
+ * @param o - The backoff options (tests pass a fake clock).
+ * @returns True when prune ran.
+ */
+export async function pruneWorktrees(git: GitResult, repo: string, o: { delays?: readonly number[]; sleep?: (ms: number) => Promise<void>; random?: () => number } = {}): Promise<boolean> {
+  return withBackoff(async () => {
+    const r = await git(repo, ["worktree", "prune"]);
+    if (r.code !== 0) throw Object.assign(new Error(r.out), { code: "EPERM" });
+    return r.out;
+  }, o)
+    .then(() => true, () => false);
+}
+
 /** Whether `cwd` is `path` or inside it (Windows cannot remove a folder a process is in). */
 export function cwdInside(path: string, cwd = process.cwd()): boolean {
   const norm = (p: string) => {
