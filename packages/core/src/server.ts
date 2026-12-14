@@ -752,6 +752,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   });
   // The quick-answer model beside the main one (config.quickAsk.localModel): unloaded after its own idle minutes.
   let quickUsed = 0;
+  let quickRunning = 0;
   guard.add({
     name: "quick-answer model",
     providers: [SIDE_PROVIDER],
@@ -763,6 +764,10 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     unload: () => besideEngine().stop(),
     idleMinutes: () => config.quickAsk.idleMinutes,
     lastUsed: () => quickUsed,
+    // Busy while it answers; its own idle minutes hold at night too (the unload hours' one-minute rule would unload it
+    // between two turns of a game: Roee 14.12, never mid-game). A real game still frees it (play-standby, freeNow).
+    busy: () => quickRunning > 0,
+    ownIdleAtNight: true,
     pids: () => [],
   });
   // KesherAI's translator (translate.ts): English prompts for media models, and the Translate page.
@@ -1371,9 +1376,11 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
           return st.running && st.modelId && st.modelPath?.toLowerCase() === file.path.toLowerCase() ? st.modelId : besideEngine().load(file.path);
         });
         quickUsed = Date.now();
+        quickRunning++;
         try {
           return await modelTurnFor(registry, modelId, undefined, undefined, opts)(req, signal, onText);
         } finally {
+          quickRunning--;
           quickUsed = Date.now();
         }
       };

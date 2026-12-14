@@ -10,36 +10,40 @@
  *   falls through Zhipu GLM-4-Flash and the other free chat providers, then GhostCLI chat). A local model is never
  *   loaded outside the allowed hours.
  * - A model is tried only before it answered: an error moves to the next one; a timeout ends the ask ({@link
- *   QUICK_ASK_LIMITS.timeoutMs}), so the caller may try once more. Text never comes from two models.
+ *   QUICK_ASK_LIMITS.timeoutMs}, the caller may set its own), so the caller may try once more. Text never comes from two models.
  * - At most {@link QUICK_ASK_LIMITS.cloudParallel} asks at once on cloud models, one at a time on the local model;
- *   more wait in line (the wait counts toward the timeout).
+ *   more wait in line (up to {@link QUICK_ASK_LIMITS.queueWaitMs}; the wait does not count toward the timeout).
  * - Counted per UTC day, apart from tasks ({@link QuickAsk.quota}: a row of the Quotas view).
  */
 import type { ModelTurn } from "@kesher/agent";
 import type { ProviderQuota } from "@kesher/shared";
 
-/** The limits of one ask. */
+/**
+ * The limits of one ask. The local API's callers (the Bootkeh simulation: 8 players and a storyteller, each with its
+ * notebook, the rules and the day's history) need room: Roee's list of 14.12.
+ */
 export const QUICK_ASK_LIMITS = {
-  /** The prompt and the optional system text, in characters. */
-  promptChars: 8000,
-  systemChars: 2000,
-  /** The answer's length in tokens: the default and the most a caller may ask for. */
-  maxTokens: 400,
-  maxTokensCap: 2000,
-  /** With thinking on (`think`): the default and the most, thinking included. */
-  thinkMaxTokens: 3000,
-  thinkMaxTokensCap: 8000,
+  /** The prompt and the optional system text, in characters (32K tokens is about 120K characters). */
+  promptChars: 120_000,
+  systemChars: 40_000,
+  /** The answer's own room in tokens (thinking has its own on top): the default and the most a caller may ask for. */
+  maxTokens: 1500,
+  maxTokensCap: 8000,
   /** The most tokens a local model may think, by `think` (then it must answer; without a cap a 9B thought 6000+ tokens). */
   thinkBudget: { low: 1000, high: 2500 },
-  /** How long an ask with thinking on may take (ms). */
-  thinkTimeoutMs: 180_000,
+  /** The most thinking a caller may set (`thinkTokens`). */
+  thinkTokensCap: 16_000,
   /** A JSON schema the answer must follow, as JSON text, in characters. */
-  schemaChars: 4000,
-  /** The answer's text, in characters (it is sealed to the hub: see CONNECTOR_LIMITS.answerChars). */
-  answerChars: 3000,
-  /** How long one ask may take, waiting in line included (ms). */
-  timeoutMs: 90_000,
-  /** Asks running at once on cloud models, and on the local model. */
+  schemaChars: 8000,
+  /** The answer's text, in characters (the connector cuts its own to CONNECTOR_LIMITS.answerChars). */
+  answerChars: 40_000,
+  /** How long the model may take once it started (ms): the default, with thinking, and the most a caller may set. */
+  timeoutMs: 120_000,
+  thinkTimeoutMs: 240_000,
+  timeoutCapMs: 600_000,
+  /** How long an ask may wait in line for the model before it gives up (ms); the wait is not part of the timeout. */
+  queueWaitMs: 15 * 60_000,
+  /** Asks running at once on cloud models, and on the local model (more wait in line, never refused). */
   cloudParallel: 4,
   localParallel: 1,
 } as const;
@@ -76,6 +80,12 @@ export interface AskInput {
   schema?: Record<string, unknown>;
   /** Thinking before the answer (a reasoning model only; off when unset): more tokens and time, a better answer. */
   think?: AskThink;
+  /** Thinking's own room in tokens (default by `think`), on top of `maxTokens`. */
+  thinkTokens?: number;
+  /** Sampling temperature (0–2); unset: the model's default. */
+  temperature?: number;
+  /** How long the model may take once it started (ms); unset: 2 minutes, 4 with thinking. */
+  timeoutMs?: number;
 }
 
 /** How much a reasoning model may think before it answers. */
@@ -106,31 +116,40 @@ const clean = (s: string): string => s.replace(/\p{Cc}/gu, (c) => (c === "\n" ||
 /**
  * Checks an ask's arguments.
  *
- * @param x - Untrusted arguments: prompt (required), system, maxTokens, prefer, schema (a JSON schema object), think.
+ * @param x - Untrusted arguments: prompt (required), system, maxTokens (the answer's room), prefer, schema (a JSON
+ *   schema object), think (low/high), thinkTokens (thinking's room), temperature (0–2), timeoutSec (how long the model
+ *   may take).
  * @returns The ask, or an error in words.
  */
 export function parseAsk(x: unknown): AskInput | { error: string } {
+  const L = QUICK_ASK_LIMITS;
   const a = x && typeof x === "object" ? (x as Record<string, unknown>) : {};
-  if (typeof a.prompt !== "string" || !a.prompt.trim()) return { error: "prompt is required (the question, up to 8000 characters)." };
-  if (a.prompt.length > QUICK_ASK_LIMITS.promptChars) return { error: `prompt is longer than ${QUICK_ASK_LIMITS.promptChars} characters.` };
+  const whole = (v: unknown, lo: number, hi: number): boolean => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
+  if (typeof a.prompt !== "string" || !a.prompt.trim()) return { error: `prompt is required (the question, up to ${L.promptChars} characters).` };
+  if (a.prompt.length > L.promptChars) return { error: `prompt is longer than ${L.promptChars} characters.` };
   if (a.system !== undefined && typeof a.system !== "string") return { error: "system must be text." };
-  if (typeof a.system === "string" && a.system.length > QUICK_ASK_LIMITS.systemChars) return { error: `system is longer than ${QUICK_ASK_LIMITS.systemChars} characters.` };
+  if (typeof a.system === "string" && a.system.length > L.systemChars) return { error: `system is longer than ${L.systemChars} characters.` };
   if (a.maxTokens !== undefined && (!Number.isInteger(a.maxTokens) || (a.maxTokens as number) < 1)) return { error: "maxTokens must be a whole number from 1." };
   if (a.prefer !== undefined && a.prefer !== "auto" && a.prefer !== "local" && a.prefer !== "cloud") return { error: "prefer must be auto, local or cloud." };
   if (a.schema !== undefined && (!a.schema || typeof a.schema !== "object" || Array.isArray(a.schema))) return { error: "schema must be a JSON schema object." };
-  if (a.schema !== undefined && JSON.stringify(a.schema).length > QUICK_ASK_LIMITS.schemaChars) return { error: `schema is longer than ${QUICK_ASK_LIMITS.schemaChars} characters.` };
+  if (a.schema !== undefined && JSON.stringify(a.schema).length > L.schemaChars) return { error: `schema is longer than ${L.schemaChars} characters.` };
   if (a.think !== undefined && a.think !== "low" && a.think !== "high") return { error: "think must be low or high." };
-  const think = a.think as AskThink | undefined;
+  if (a.thinkTokens !== undefined && !whole(a.thinkTokens, 100, L.thinkTokensCap)) return { error: `thinkTokens must be a whole number from 100 to ${L.thinkTokensCap}.` };
+  if (a.temperature !== undefined && !(typeof a.temperature === "number" && a.temperature >= 0 && a.temperature <= 2)) return { error: "temperature must be a number from 0 to 2." };
+  if (a.timeoutSec !== undefined && !whole(a.timeoutSec, 10, L.timeoutCapMs / 1000)) return { error: `timeoutSec must be a whole number from 10 to ${L.timeoutCapMs / 1000}.` };
+  // thinkTokens alone turns thinking on (high).
+  const think = (a.think as AskThink | undefined) ?? (a.thinkTokens !== undefined ? "high" : undefined);
   const system = typeof a.system === "string" ? clean(a.system).trim() : "";
   return {
     prompt: clean(a.prompt).trim(),
     ...(system ? { system } : {}),
-    maxTokens: think
-      ? Math.min((a.maxTokens as number | undefined) ?? QUICK_ASK_LIMITS.thinkMaxTokens, QUICK_ASK_LIMITS.thinkMaxTokensCap)
-      : Math.min((a.maxTokens as number | undefined) ?? QUICK_ASK_LIMITS.maxTokens, QUICK_ASK_LIMITS.maxTokensCap),
+    maxTokens: Math.min((a.maxTokens as number | undefined) ?? L.maxTokens, L.maxTokensCap),
     prefer: (a.prefer as AskPrefer | undefined) ?? "auto",
     ...(a.schema ? { schema: a.schema as Record<string, unknown> } : {}),
     ...(think ? { think } : {}),
+    ...(a.thinkTokens !== undefined ? { thinkTokens: a.thinkTokens as number } : {}),
+    ...(a.temperature !== undefined ? { temperature: a.temperature as number } : {}),
+    ...(a.timeoutSec !== undefined ? { timeoutMs: (a.timeoutSec as number) * 1000 } : {}),
   };
 }
 
@@ -212,11 +231,13 @@ export class QuickAsk {
    * @param deps - The models and the rules.
    * @param timeoutMs - How long one ask may take (short in tests).
    * @param thinkTimeoutMs - How long an ask with thinking on may take.
+   * @param queueWaitMs - How long an ask may wait in line.
    */
   constructor(
     private readonly deps: QuickAskDeps,
     private readonly timeoutMs: number = QUICK_ASK_LIMITS.timeoutMs,
     private readonly thinkTimeoutMs: number = QUICK_ASK_LIMITS.thinkTimeoutMs,
+    private readonly queueWaitMs: number = QUICK_ASK_LIMITS.queueWaitMs,
   ) {
     this.now = deps.now ?? Date.now;
   }
@@ -247,9 +268,14 @@ export class QuickAsk {
     const ms = (): number => Math.max(0, this.now() - start);
     const { models, why } = await this.pick(input.prefer);
     if (!models.length) return this.note({ ok: false, error: why ?? "No model can answer now.", ms: ms() });
+    // Waiting in line has its own limit; the model's time starts when it takes the ask (Roee 14.12: never refuse, queue).
+    const queue = new AbortController();
+    const queueTimer = setTimeout(() => queue.abort(), this.queueWaitMs);
+    queueTimer.unref?.();
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), input.think ? Math.max(this.timeoutMs, this.thinkTimeoutMs) : this.timeoutMs);
-    timer.unref?.();
+    const runMs = Math.min(input.timeoutMs ?? (input.think ? this.thinkTimeoutMs : this.timeoutMs), QUICK_ASK_LIMITS.timeoutCapMs);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const budget = input.think ? (input.thinkTokens ?? QUICK_ASK_LIMITS.thinkBudget[input.think]) : 0;
     const schemaLine = input.schema ? `Answer with JSON only (no other text), following this JSON schema: ${JSON.stringify(input.schema)}` : "";
     const messagesFor = (local: boolean) => {
       // A local llama.cpp model is held to the schema by its grammar; a cloud model is told it.
@@ -259,12 +285,17 @@ export class QuickAsk {
     let last = "";
     try {
       for (const m of models) {
-        if (ctl.signal.aborted) break;
+        if (ctl.signal.aborted || queue.signal.aborted) break;
         let free: (() => void) | undefined;
         try {
-          free = await (m.local ? this.local : this.cloud).take(ctl.signal);
+          free = await (m.local ? this.local : this.cloud).take(AbortSignal.any([queue.signal, ctl.signal]));
+          if (!timer) {
+            timer = setTimeout(() => ctl.abort(), runMs);
+            timer.unref?.();
+          }
           const held = m.local && !!input.schema;
-          const r = await abortable(this.deps.turn(m.id, input.think)({ messages: messagesFor(m.local), tools: [], maxTokens: input.maxTokens, ...(m.local && input.think ? { thinkingBudget: QUICK_ASK_LIMITS.thinkBudget[input.think] } : {}), ...(held ? { jsonSchema: { name: "answer", schema: input.schema! } } : {}) }, ctl.signal, () => undefined), ctl.signal);
+          // Thinking has its own room on top of the answer's, so it never eats the answer (Roee 14.12, item 1).
+          const r = await abortable(this.deps.turn(m.id, input.think)({ messages: messagesFor(m.local), tools: [], maxTokens: input.maxTokens + budget, ...(budget && m.local ? { thinkingBudget: budget } : {}), ...(input.temperature !== undefined ? { temperature: input.temperature } : {}), ...(held ? { jsonSchema: { name: "answer", schema: input.schema! } } : {}) }, ctl.signal, () => undefined), ctl.signal);
           const call = held ? r.toolCalls[0] : undefined;
           const text = (call ? JSON.stringify(call.arguments) : input.schema ? jsonOnly(noThink(r.text)) : noThink(r.text)).slice(0, QUICK_ASK_LIMITS.answerChars);
           if (!text) {
@@ -273,7 +304,7 @@ export class QuickAsk {
           }
           return this.note({ ok: true, text, model: m.id, ms: ms() });
         } catch (e) {
-          if (ctl.signal.aborted) break;
+          if (ctl.signal.aborted || queue.signal.aborted) break;
           last = ((e as Error).message || "error").slice(0, 160);
           this.deps.log?.(`Quick answer: ${m.id} failed (${last.slice(0, 80)}); trying the next model`);
         } finally {
@@ -281,9 +312,11 @@ export class QuickAsk {
         }
       }
       if (ctl.signal.aborted) return this.note({ ok: false, error: "timeout", ms: ms() });
+      if (queue.signal.aborted) return this.note({ ok: false, error: "timeout: waited in line too long", ms: ms() });
       return this.note({ ok: false, error: `No model answered: ${last || "unknown"}`.slice(0, 280), ms: ms() });
     } finally {
       clearTimeout(timer);
+      clearTimeout(queueTimer);
     }
   }
 

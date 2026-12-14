@@ -358,6 +358,8 @@ export interface Unloadable {
    * change in Settings applies at once.
    */
   idleMinutes?(): number;
+  /** Its own idle minutes hold also inside the unload hours (not cut to one minute there): a game's model between turns. */
+  ownIdleAtNight?: boolean;
   /** True while it works on something the guard does not see (an index build, a job in ComfyUI's own editor): never unloaded then. */
   busy?(): boolean;
   /** When it was last used by itself (ms), for engines whose calls do not pass the guard (embeddings). */
@@ -489,7 +491,8 @@ export class GpuGuard {
     if (this.running > 0 || this.waiting > 0) return [];
     const cfg = this.config();
     return this.items.filter((item) => {
-      const minutes = idleMinutesNow(item.idleMinutes?.() ?? cfg.unloadAfterMinutes, cfg.unloadHours, now);
+      const base = item.idleMinutes?.() ?? cfg.unloadAfterMinutes;
+      const minutes = item.ownIdleAtNight ? base : idleMinutesNow(base, cfg.unloadHours, now);
       if (!(minutes > 0) || !item.loaded() || item.busy?.()) return false;
       const last = Math.max(this.usedAt.get(item) ?? 0, item.lastUsed?.() ?? 0);
       return now - last > minutes * 60_000;

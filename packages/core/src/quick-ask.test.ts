@@ -18,12 +18,16 @@ function deps(over: Partial<QuickAskDeps> & { turns: Record<string, ModelTurn> }
 }
 
 test("quick ask: the arguments are checked and the defaults filled in", () => {
-  assert.deepEqual(parseAsk({ prompt: " Reply with READY " }), { prompt: "Reply with READY", maxTokens: 400, prefer: "auto" });
+  assert.deepEqual(parseAsk({ prompt: " Reply with READY " }), { prompt: "Reply with READY", maxTokens: 1500, prefer: "auto" });
   assert.match((parseAsk({}) as { error: string }).error, /prompt is required/);
-  assert.match((parseAsk({ prompt: "x".repeat(8001) }) as { error: string }).error, /longer than 8000/);
-  assert.match((parseAsk({ prompt: "x", system: "y".repeat(2001) }) as { error: string }).error, /longer than 2000/);
+  assert.match((parseAsk({ prompt: "x".repeat(120_001) }) as { error: string }).error, /longer than 120000/);
+  assert.match((parseAsk({ prompt: "x", system: "y".repeat(40_001) }) as { error: string }).error, /longer than 40000/);
   assert.match((parseAsk({ prompt: "x", prefer: "gpu" }) as { error: string }).error, /prefer must be/);
-  assert.equal((parseAsk({ prompt: "x", maxTokens: 99999 }) as { maxTokens: number }).maxTokens, 2000);
+  assert.equal((parseAsk({ prompt: "x", maxTokens: 99999 }) as { maxTokens: number }).maxTokens, 8000);
+  assert.deepEqual(parseAsk({ prompt: "x", temperature: 0.9, timeoutSec: 300, thinkTokens: 4000 }), { prompt: "x", maxTokens: 1500, prefer: "auto", think: "high", thinkTokens: 4000, temperature: 0.9, timeoutMs: 300_000 });
+  assert.match((parseAsk({ prompt: "x", temperature: 3 }) as { error: string }).error, /temperature/);
+  assert.match((parseAsk({ prompt: "x", timeoutSec: 5 }) as { error: string }).error, /timeoutSec/);
+  assert.match((parseAsk({ prompt: "x", thinkTokens: 99_999 }) as { error: string }).error, /thinkTokens/);
 });
 
 test("quick ask: outside the allowed hours auto goes to the cloud and never touches the local model", async () => {
@@ -96,7 +100,7 @@ test("quick ask: a schema holds a local model by its grammar and is told to a cl
   const schema = { type: "object", properties: { move: { type: "string" } }, required: ["move"] };
   assert.deepEqual((parseAsk({ prompt: "x", schema }) as { schema: unknown }).schema, schema);
   assert.match((parseAsk({ prompt: "x", schema: [1] }) as { error: string }).error, /schema must be/);
-  assert.match((parseAsk({ prompt: "x", schema: { d: "y".repeat(4001) } }) as { error: string }).error, /schema is longer/);
+  assert.match((parseAsk({ prompt: "x", schema: { d: "y".repeat(8001) } }) as { error: string }).error, /schema is longer/);
   const seen: Array<{ system?: string; held: boolean }> = [];
   const turn = (local: boolean): ModelTurn => async (req) => {
     seen.push({ system: req.messages.find((m) => m.role === "system")?.content, held: !!req.jsonSchema });
@@ -115,8 +119,7 @@ test("quick ask: a schema holds a local model by its grammar and is told to a cl
 });
 
 test("quick ask: think turns thinking on for that ask, with more tokens and time (Blood on the Clocktower players)", async () => {
-  assert.deepEqual(parseAsk({ prompt: "x", think: "high" }), { prompt: "x", maxTokens: 3000, prefer: "auto", think: "high" });
-  assert.equal((parseAsk({ prompt: "x", think: "high", maxTokens: 99999 }) as { maxTokens: number }).maxTokens, 8000);
+  assert.deepEqual(parseAsk({ prompt: "x", think: "high" }), { prompt: "x", maxTokens: 1500, prefer: "auto", think: "high" });
   assert.match((parseAsk({ prompt: "x", think: "max" }) as { error: string }).error, /think must be/);
   const thinks: Array<string | undefined> = [];
   const q = new QuickAsk(deps({ localAllowed: () => true, turns: {}, turn: (_id, think) => (thinks.push(think), turnOf({ text: "<think>who lies?</think>Vote Alice", ms: 80 })) }), 20, 1000);
@@ -135,4 +138,27 @@ test("quick ask: a local model's thinking is capped by think (low 1000, high 250
   await q.ask({ prompt: "x", maxTokens: 3000, prefer: "cloud", think: "high" });
   await q.ask({ prompt: "x", maxTokens: 30, prefer: "local" });
   assert.deepEqual(budgets, [1000, 2500, undefined, undefined]);
+});
+
+test("quick ask: thinking has its own room on top of the answer's; the caller's temperature passes; waiting in line is not the timeout (Roee 14.12)", async () => {
+  const seen: Array<{ maxTokens?: number; thinkingBudget?: number; temperature?: number }> = [];
+  const turn: ModelTurn = async (req) => {
+    seen.push({ maxTokens: req.maxTokens, thinkingBudget: req.thinkingBudget, temperature: req.temperature });
+    await new Promise((r) => setTimeout(r, 60));
+    return { text: "ok", toolCalls: [] };
+  };
+  // Each ask may run 100 ms; three asks on the one local place take ~180 ms in all, and none times out.
+  const q = new QuickAsk(deps({ localAllowed: () => true, turns: { "llamacpp/qwen": turn } }), 100, 100, 5000);
+  const rs = await Promise.all([1, 2, 3].map(() => q.ask({ prompt: "x", maxTokens: 1500, prefer: "local", think: "high", temperature: 0.9 })));
+  assert.deepEqual(rs.map((r) => r.ok), [true, true, true]);
+  assert.deepEqual(seen[0], { maxTokens: 4000, thinkingBudget: 2500, temperature: 0.9 });
+  const own = await q.ask({ prompt: "x", maxTokens: 100, prefer: "local", think: "low", thinkTokens: 6000 });
+  assert.equal(own.ok, true);
+  assert.deepEqual(seen.at(-1), { maxTokens: 6100, thinkingBudget: 6000, temperature: undefined });
+  // A line too long for its own wait gives up with its own error.
+  const slow: ModelTurn = async () => (await new Promise((r) => setTimeout(r, 120)), { text: "ok", toolCalls: [] });
+  const tight = new QuickAsk(deps({ localAllowed: () => true, turns: { "llamacpp/qwen": slow } }), 1000, 1000, 50);
+  const [a, b] = await Promise.all([tight.ask({ prompt: "x", maxTokens: 10, prefer: "local" }), tight.ask({ prompt: "x", maxTokens: 10, prefer: "local" })]);
+  assert.equal(a.ok, true);
+  assert.match(!b.ok ? b.error : "", /waited in line/);
 });

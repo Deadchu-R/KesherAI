@@ -337,3 +337,16 @@ test("unload hours: inside them an idle engine is due after a minute; outside or
   assert.deepEqual(guard.idleDue(now), [], "outside the hours");
   assert.equal(loads, 0);
 });
+
+test("unload hours: an engine with ownIdleAtNight keeps its own idle minutes at night (the quick-answer model mid-game)", (t) => {
+  let now = new Date(2026, 11, 7, 2, 0, 0).getTime();
+  t.mock.method(Date, "now", () => now);
+  const night = { enabled: true, rows: [{ id: "r1", enabled: true, days: [0, 1, 2, 3, 4, 5, 6], from: "23:00", to: "08:00" }] };
+  const guard = new GpuGuard(() => ({ ...NO_CPU, enabled: false, unloadAfterMinutes: 30, unloadHours: night }), async () => { throw new Error("no nvidia-smi"); });
+  guard.add({ name: "quick-answer model", providers: ["llamacpp-beside"], loaded: () => true, unload: async () => undefined, idleMinutes: () => 30, ownIdleAtNight: true, pids: () => [] });
+  guard.touch("llamacpp-beside");
+  now += 5 * 60_000;
+  assert.deepEqual(guard.idleDue(now), [], "5 minutes between turns at night: still loaded");
+  now += 26 * 60_000;
+  assert.deepEqual(guard.idleDue(now).map((i) => i.name), ["quick-answer model"]);
+});

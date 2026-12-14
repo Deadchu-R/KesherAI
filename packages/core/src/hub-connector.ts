@@ -287,7 +287,7 @@ export class ConnectorDesk {
       case "ask": {
         if (!this.deps.ask) return { ok: false, text: "This PC does not answer quick questions yet (update KesherAI)." };
         const r = await this.deps.ask({ prompt: q.prompt ?? "", ...(q.system ? { system: q.system } : {}), maxTokens: q.maxTokens ?? 400, prefer: q.prefer ?? "auto" });
-        return r.ok ? { ok: true, ask: { text: r.text, model: r.model, ms: r.ms } } : { ok: true, ask: { error: r.error, ms: r.ms } };
+        return r.ok ? { ok: true, ask: { text: r.text.slice(0, 3000), model: r.model, ms: r.ms } } : { ok: true, ask: { error: r.error, ms: r.ms } };
       }
       case "quotas":
         if (!this.deps.quotas) return { ok: false, text: "This PC does not report quotas." };

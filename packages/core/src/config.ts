@@ -604,8 +604,8 @@ export const KesherConfigSchema = z.object({
       localModel: z.string().max(500).optional(),
       /** A small model (file up to 8 GiB) may answer outside the autonomous hours too (Roee, 14.12: the Bootkeh simulations). */
       daytime: z.boolean().default(true),
-      /** Minutes without asks before it is unloaded. */
-      idleMinutes: z.number().int().min(1).max(1440).default(5),
+      /** Minutes without asks before it is unloaded (long, so a game's gap between turns never unloads it; also at night). */
+      idleMinutes: z.number().int().min(1).max(1440).default(30),
     })
     .prefault({}),
   /** Protecting the graphics card: temperature limit, unloading idle models, low priority (see gpu-guard.ts). */
