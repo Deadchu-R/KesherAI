@@ -73,6 +73,44 @@ export function kvCacheBytes(billions: number, contextTokens: number, kvBytes = 
 }
 
 /**
+ * A KV-cache profile: the cache type to run with and whether flash attention is required.
+ */
+export interface KvProfile {
+  /** The cache type for K and V (`--cache-type-k` / `--cache-type-v`). */
+  kvType: "f16" | "q8_0" | "q4_0";
+  /** Flash attention (`-fa 1`) is required for the quantized cache types. */
+  flashAttention: boolean;
+}
+
+/**
+ * The KV-cache profile for a context size, from the memory budget (CH-13): small models and short contexts keep f16
+ * (fastest on some cards); a big model at a long context on a tight budget steps down to q8_0, then q4_0, which needs
+ * flash attention. Measured numbers (calibrate / llama-bench) override this table.
+ *
+ * @param billions - Parameters in billions.
+ * @param contextTokens - Context length in tokens.
+ * @param budget - From {@link budgetOf}.
+ * @returns The profile.
+ *
+ * @example
+ * ```ts
+ * kvProfileOf(32, 32768, { vram: 24 * 1024 ** 3, ram: 64 * 1024 ** 3, unified: false }).kvType; // "q8_0"
+ * kvProfileOf(32, 32768, { vram: 16 * 1024 ** 3, ram: 64 * 1024 ** 3, unified: false }).kvType; // "q4_0"
+ * kvProfileOf(8, 8192, { vram: 12 * 1024 ** 3, ram: 32 * 1024 ** 3, unified: false }).kvType; // "f16"
+ * ```
+ */
+export function kvProfileOf(billions: number, contextTokens: number, budget: MemoryBudget): KvProfile {
+  const cacheGiB = kvCacheBytes(billions, contextTokens, 2) / GB;
+  // Usable card memory minus room for the desktop, like estimateRunFit; the weights take roughly 0.6 GB per billion
+  // parameters at 4 bits, so the cache has what is left of that.
+  const usable = (budget.unified ? budget.vram : Math.max(0, budget.vram - Math.max(0.5 * GB, budget.vram * 0.06))) / GB;
+  const room = usable - billions * 0.6 - 0.5;
+  if (cacheGiB <= room) return { kvType: "f16", flashAttention: false };
+  if (cacheGiB / 2 <= room) return { kvType: "q8_0", flashAttention: true };
+  return { kvType: "q4_0", flashAttention: true };
+}
+
+/**
  * How a model of a given size runs on a given budget.
  *
  * @param fileBytes - Size of the weights (one file, or all parts of a split file).
