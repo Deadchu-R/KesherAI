@@ -33,14 +33,16 @@ export function isReasoningModel(name: string): boolean {
 /**
  * The levels the model menu offers for a model.
  *
- * @param providerId - The model's connection (`llamacpp`, `lmstudio`, `ollama`, …).
+ * @param providerId - The model's connection (`llamacpp`, `quick-gpu`, `lmstudio`, `ollama`, …).
  * @param name - The model's id or file name.
  * @param location - Where it runs; cloud models get none.
  * @returns The levels, or an empty list when the picker should be hidden.
  */
 export function thinkingLevels(providerId: string, name: string, location?: "local" | "server" | "cloud"): ThinkingLevel[] {
   if (location === "cloud" || providerId.startsWith("agent") || !isReasoningModel(name)) return [];
-  return providerId === "llamacpp" ? [...THINKING_LEVELS] : ["low", "high"];
+  // llama.cpp servers can turn thinking off; the quick-answer engines (quick-gpu, quick-cpu) are llama.cpp too, and an
+  // ask without think must get it off, or a thinking model spends every token thinking (Roee 14.12).
+  return providerId === "llamacpp" || providerId.startsWith("quick-") ? [...THINKING_LEVELS] : ["low", "high"];
 }
 
 /**

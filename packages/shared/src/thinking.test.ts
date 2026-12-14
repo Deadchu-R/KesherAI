@@ -10,6 +10,7 @@ test("isReasoningModel knows thinking families and leaves coder and instruct bui
 test("thinkingLevels: all three on llama.cpp, low/high on other local servers, none in the cloud", () => {
   assert.deepEqual(thinkingLevels("llamacpp", "qwen3-8b"), ["off", "low", "high"]);
   assert.deepEqual(thinkingLevels("lmstudio", "gpt-oss-20b", "server"), ["low", "high"]);
+  assert.deepEqual(thinkingLevels("quick-gpu", "Qwen3.5-9B-UD-Q4_K_XL"), ["off", "low", "high"]);
   assert.deepEqual(thinkingLevels("openai", "gpt-oss-120b", "cloud"), []);
   assert.deepEqual(thinkingLevels("llamacpp", "gemma-3-12b"), []);
 });
