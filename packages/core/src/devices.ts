@@ -36,6 +36,10 @@ export interface DeviceEntry {
   profile?: DeviceProfile;
   version?: string;
   updatedAt: string;
+  /** MAC address for Wake-on-LAN (e.g. "AA:BB:CC:DD:EE:FF"). */
+  mac?: string;
+  /** Broadcast address of the LAN where this computer sleeps (e.g. "192.168.1.255"). */
+  broadcast?: string;
 }
 
 /** What the settings page shows about another computer. */
@@ -95,6 +99,39 @@ export const networkSignature = (): string =>
     .map((a) => a.address)
     .sort()
     .join(",");
+
+/**
+ * Builds a Wake-on-LAN magic packet for the given MAC address.
+ * Format: 6 bytes of 0xFF followed by the MAC repeated 16 times (102 bytes total).
+ * Accepts MAC with `:`, `-` or no separator.
+ */
+export function buildMagicPacket(mac: string): Buffer {
+  const hex = mac.replace(/[:-]/g, "");
+  if (!/^[0-9a-f]{12}$/i.test(hex)) throw new Error(`Invalid MAC: ${mac}`);
+  const header = Buffer.alloc(6, 0xff);
+  const body = Buffer.from(hex.repeat(16), "hex");
+  return Buffer.concat([header, body]);
+}
+
+/**
+ * Sends a Wake-on-LAN magic packet to the given broadcast address on port 9.
+ * Only works from a device on the same LAN (routers drop WoL from the internet).
+ */
+export async function sendWakeOnLan(mac: string, broadcast: string): Promise<void> {
+  const packet = buildMagicPacket(mac);
+  const sock = createSocket("udp4");
+  await new Promise<void>((resolve, reject) => {
+    sock.once("error", (err) => {
+      sock.close();
+      reject(err);
+    });
+    sock.send(packet, 0, packet.length, 9, broadcast, (err) => {
+      sock.close();
+      if (err) reject(err);
+      else resolve();
+    });
+  });
+}
 const isLocalUrl = (u?: string) => !!u && /^https?:\/\/(localhost|127\.|\[::1\]|0\.0\.0\.0)/i.test(u);
 
 /**
