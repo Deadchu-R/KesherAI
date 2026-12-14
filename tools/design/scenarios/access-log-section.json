@@ -1,0 +1,645 @@
+{
+ "group": "חיבורים · Connections",
+ "now": "2026-12-14T09:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/remote/devices",
+   "method": "GET",
+   "json": {
+    "devices": [
+     {
+      "id": "phone-demo",
+      "name": "Pixel 9",
+      "createdAt": { "$ago": "7d" },
+      "lastSeen": { "$ago": "2m" },
+      "lastAddress": "192.0.2.24"
+     },
+     {
+      "id": "tablet-demo",
+      "name": "Galaxy Tab",
+      "createdAt": { "$ago": "3d" },
+      "lastSeen": { "$ago": "2h" }
+     }
+    ],
+    "devicesOnly": true,
+    "idleDays": 30
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "AccessLogSection",
+   "title": "הגדרות › טלפון › מכשירים מחוברים: נתק וחסום מופיע ליד כל מכשיר",
+   "titleEn": "Settings › Phone › Paired devices: Revoke link appears next to each device",
+   "route": "#/settings/phone",
+   "locale": "he",
+   "height": { "desktop": 900, "phone": 844 },
+   "replaces": "AccessLogSectionBeforeRevoke",
+   "steps": [
+    { "wait": ".device-key-row:first-child > .row > button.danger" },
+    { "top": "section.card:has(.device-key-row)" }
+   ]
+  },
+  {
+   "id": "AccessLogSectionConfirm",
+   "title": "????? ????? ??????: ???????? ?????? ??? ?????? ???? ???? ????? ?????",
+   "titleEn": "Confirm Revoke link: open connections close immediately and pairing again needs computer approval",
+   "route": "#/settings/phone",
+   "locale": "he",
+   "height": { "desktop": 900, "phone": 844 },
+   "steps": [
+    { "wait": ".device-key-row:first-child > .row > button.danger" },
+    { "top": "section.card:has(.device-key-row)" },
+    { "click": ".device-key-row:first-child > .row > button.danger" },
+    { "wait": ".device-revoke-confirm" },
+    { "top": "section.card:has(.device-key-row)" }
+   ]
+  },
+  {
+   "id": "AccessLogSectionRevoking",
+   "title": "????? ?????? ???????: ?????? ?????? ??????? ???????",
+   "titleEn": "Revoking: the confirm and Cancel buttons are disabled",
+   "route": "#/settings/phone",
+   "locale": "he",
+   "height": { "desktop": 900, "phone": 844 },
+   "mocks": [
+    {
+     "url": "**/api/remote/devices/phone-demo/revoke",
+     "method": "POST",
+     "delayMs": 20000,
+     "json": {
+      "ok": true
+     }
+    }
+   ],
+   "steps": [
+    { "wait": ".device-key-row:first-child > .row > button.danger" },
+    { "top": "section.card:has(.device-key-row)" },
+    { "click": ".device-key-row:first-child > .row > button.danger" },
+    { "wait": ".device-revoke-confirm" },
+    { "top": "section.card:has(.device-key-row)" },
+    { "click": ".device-revoke-confirm button.danger" },
+    { "wait": ".device-revoke-confirm button.danger:disabled" }
+   ]
+  },
+  {
+   "id": "AccessLogSectionBlocked",
+   "title": "???? ????? ??????: ?????? ????? ?????? ??????? ???? ???????? ????? ???????",
+   "titleEn": "After revoking: the device appears in Blocked and the other device stays paired",
+   "route": "#/settings/phone",
+   "locale": "he",
+   "height": { "desktop": 900, "phone": 844 },
+   "mocks": [
+    {
+     "url": "**/api/remote/devices",
+     "method": "GET",
+     "json": {
+      "devices": [
+       {
+        "id": "tablet-demo",
+        "name": "Galaxy Tab",
+        "createdAt": { "$ago": "3d" },
+        "lastSeen": { "$ago": "2h" }
+       }
+      ],
+      "devicesOnly": true,
+      "idleDays": 30,
+      "blocked": [
+       {
+        "name": "Pixel 9",
+        "at": { "$ago": "1m" }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    { "wait": "section.card:has(.device-key-row) > p:nth-last-child(3)" },
+    { "top": "section.card:has(.device-key-row)" }
+   ]
+  },
+  {
+   "id": "AccessLogSectionError",
+   "title": "????? ?????? ?????: ????? ?????, ??????? ???? ?????? ?? ?????? ??? ?????",
+   "titleEn": "Revoke link failed: an error message appears and the device stays paired with Revoke link available",
+   "route": "#/settings/phone",
+   "locale": "he",
+   "height": { "desktop": 900, "phone": 844 },
+   "mocks": [
+    {
+     "url": "**/api/remote/devices/phone-demo/revoke",
+     "method": "POST",
+     "status": 403,
+     "json": {
+      "error": "??? ???? ??????, ?? ????? ?? ??????? ????? ???."
+     }
+    }
+   ],
+   "steps": [
+    { "wait": ".device-key-row:first-child > .row > button.danger" },
+    { "top": "section.card:has(.device-key-row)" },
+    { "click": ".device-key-row:first-child > .row > button.danger" },
+    { "wait": ".device-revoke-confirm" },
+    { "top": "section.card:has(.device-key-row)" },
+    { "click": ".device-revoke-confirm button.danger" },
+    { "wait": ".toast[role=status]" },
+    { "wait": ".device-key-row:first-child > .row > button.danger" }
+   ]
+  },
+  {
+   "id": "AccessLogSectionEmpty",
+   "title": "??? ??????? ???????: ????? ?????? ???? ?????? ???? ???? ????",
+   "titleEn": "No paired devices: a device that pairs on the home network gets its own key",
+   "route": "#/settings/phone",
+   "locale": "he",
+   "height": { "desktop": 900, "phone": 844 },
+   "mocks": [
+    {
+     "url": "**/api/remote/devices",
+     "method": "GET",
+     "json": {
+      "devices": [],
+      "devicesOnly": true,
+      "idleDays": 30
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.card:has(> label input[type=checkbox]):has(> p:text-is(\"??? ??? ??????? ?? ???? ?????. ????? ?????? ?????? (????? ???? ??????) ???? ???.\"))"
+    },
+    {
+     "top": "section.card:has(> label input[type=checkbox]):has(> p:text-is(\"??? ??? ??????? ?? ???? ?????. ????? ?????? ?????? (????? ???? ??????) ???? ???.\"))"
+    }
+   ]
+  },
+  {
+   "id": "AccessLogSectionChatCard",
+   "title": "????? ????? ????? ?????: ?????? ???? ?? ?????? ??????",
+   "titleEn": "Phone and remote access in chat: the card opens phone settings",
+   "route": "#/c/paired-devices-he",
+   "locale": "he",
+   "height": { "desktop": 900, "phone": 844 },
+   "mocks": [
+    {
+     "url": "**/api/conversations/paired-devices-he",
+     "method": "GET",
+     "json": {
+      "id": "paired-devices-he",
+      "projectId": null,
+      "title": "??????? ??????? ?????",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": { "$ago": "30m" },
+      "updatedAt": { "$ago": "2m" },
+      "messageCount": 4,
+      "session": {
+       "id": "paired-devices-he",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": { "$ago": "10m" },
+        "type": "user",
+        "text": "??? ?? ?????? ??????."
+       },
+       {
+        "seq": 2,
+        "at": { "$ago": "9m" },
+        "type": "tool_call",
+        "callId": "open-phone",
+        "name": "open_in_chat",
+        "input": {
+         "item": "#/settings/phone"
+        }
+       },
+       {
+        "seq": 3,
+        "at": { "$ago": "8m" },
+        "type": "tool_result",
+        "callId": "open-phone",
+        "name": "open_in_chat",
+        "ok": true,
+        "output": "Opened in the chat: #/settings/phone\nThe user sees it in the side panel."
+       },
+       {
+        "seq": 4,
+        "at": { "$ago": "7m" },
+        "type": "assistant",
+        "turn": 1,
+        "text": "????? ?? ?????? ?????? ?????? ????? ???."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/paired-devices-he/events*",
+     "body": ": board\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    { "wait": "button.item-card" }
+   ]
+  },
+  {
+   "id": "AccessLogSectionChatConfirm",
+   "title": "????? ?????? ?????: ????? ???? ?????? ?????? ?????? ???",
+   "titleEn": "Revoke link in chat: inline confirmation in the Phone settings panel",
+   "route": "#/c/paired-devices-he",
+   "locale": "he",
+   "height": { "desktop": 900, "phone": 844 },
+   "mocks": [
+    {
+     "url": "**/api/conversations/paired-devices-he",
+     "method": "GET",
+     "json": {
+      "id": "paired-devices-he",
+      "projectId": null,
+      "title": "??????? ??????? ?????",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": { "$ago": "30m" },
+      "updatedAt": { "$ago": "2m" },
+      "messageCount": 4,
+      "session": {
+       "id": "paired-devices-he",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": { "$ago": "10m" },
+        "type": "user",
+        "text": "??? ?? ?????? ??????."
+       },
+       {
+        "seq": 2,
+        "at": { "$ago": "9m" },
+        "type": "tool_call",
+        "callId": "open-phone",
+        "name": "open_in_chat",
+        "input": {
+         "item": "#/settings/phone"
+        }
+       },
+       {
+        "seq": 3,
+        "at": { "$ago": "8m" },
+        "type": "tool_result",
+        "callId": "open-phone",
+        "name": "open_in_chat",
+        "ok": true,
+        "output": "Opened in the chat: #/settings/phone\nThe user sees it in the side panel."
+       },
+       {
+        "seq": 4,
+        "at": { "$ago": "7m" },
+        "type": "assistant",
+        "turn": 1,
+        "text": "????? ?? ?????? ?????? ?????? ????? ???."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/paired-devices-he/events*",
+     "body": ": board\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    { "wait": "button.item-card" },
+    { "click": "button.item-card" },
+    { "wait": ".page-panel-body .device-key-row:first-child > .row > button.danger" },
+    { "click": ".page-panel-body .device-key-row:first-child > .row > button.danger" },
+    { "wait": ".page-panel-body .device-revoke-confirm" },
+    { "top": ".page-panel-body section.card:has(.device-key-row)" }
+   ]
+  },
+  {
+   "id": "AccessLogSectionEn",
+   "title": "הגדרות › טלפון › מכשירים מחוברים: נתק וחסום מופיע ליד כל מכשיר",
+   "titleEn": "Settings › Phone › Paired devices: Revoke link appears next to each device",
+   "route": "#/settings/phone",
+   "locale": "en",
+   "height": { "desktop": 900, "phone": 844 },
+   "replaces": "AccessLogSectionBeforeRevokeEn",
+   "steps": [
+    { "wait": ".device-key-row:first-child > .row > button.danger" },
+    { "top": "section.card:has(.device-key-row)" }
+   ]
+  },
+  {
+   "id": "AccessLogSectionConfirmEn",
+   "title": "????? ????? ??????: ???????? ?????? ??? ?????? ???? ???? ????? ?????",
+   "titleEn": "Confirm Revoke link: open connections close immediately and pairing again needs computer approval",
+   "route": "#/settings/phone",
+   "locale": "en",
+   "height": { "desktop": 900, "phone": 844 },
+   "steps": [
+    { "wait": ".device-key-row:first-child > .row > button.danger" },
+    { "top": "section.card:has(.device-key-row)" },
+    { "click": ".device-key-row:first-child > .row > button.danger" },
+    { "wait": ".device-revoke-confirm" },
+    { "top": "section.card:has(.device-key-row)" }
+   ]
+  },
+  {
+   "id": "AccessLogSectionRevokingEn",
+   "title": "????? ?????? ???????: ?????? ?????? ??????? ???????",
+   "titleEn": "Revoking: the confirm and Cancel buttons are disabled",
+   "route": "#/settings/phone",
+   "locale": "en",
+   "height": { "desktop": 900, "phone": 844 },
+   "mocks": [
+    {
+     "url": "**/api/remote/devices/phone-demo/revoke",
+     "method": "POST",
+     "delayMs": 20000,
+     "json": {
+      "ok": true
+     }
+    }
+   ],
+   "steps": [
+    { "wait": ".device-key-row:first-child > .row > button.danger" },
+    { "top": "section.card:has(.device-key-row)" },
+    { "click": ".device-key-row:first-child > .row > button.danger" },
+    { "wait": ".device-revoke-confirm" },
+    { "top": "section.card:has(.device-key-row)" },
+    { "click": ".device-revoke-confirm button.danger" },
+    { "wait": ".device-revoke-confirm button.danger:disabled" }
+   ]
+  },
+  {
+   "id": "AccessLogSectionBlockedEn",
+   "title": "???? ????? ??????: ?????? ????? ?????? ??????? ???? ???????? ????? ???????",
+   "titleEn": "After revoking: the device appears in Blocked and the other device stays paired",
+   "route": "#/settings/phone",
+   "locale": "en",
+   "height": { "desktop": 900, "phone": 844 },
+   "mocks": [
+    {
+     "url": "**/api/remote/devices",
+     "method": "GET",
+     "json": {
+      "devices": [
+       {
+        "id": "tablet-demo",
+        "name": "Galaxy Tab",
+        "createdAt": { "$ago": "3d" },
+        "lastSeen": { "$ago": "2h" }
+       }
+      ],
+      "devicesOnly": true,
+      "idleDays": 30,
+      "blocked": [
+       {
+        "name": "Pixel 9",
+        "at": { "$ago": "1m" }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    { "wait": "section.card:has(.device-key-row) > p:nth-last-child(3)" },
+    { "top": "section.card:has(.device-key-row)" }
+   ]
+  },
+  {
+   "id": "AccessLogSectionErrorEn",
+   "title": "????? ?????? ?????: ????? ?????, ??????? ???? ?????? ?? ?????? ??? ?????",
+   "titleEn": "Revoke link failed: an error message appears and the device stays paired with Revoke link available",
+   "route": "#/settings/phone",
+   "locale": "en",
+   "height": { "desktop": 900, "phone": 844 },
+   "mocks": [
+    {
+     "url": "**/api/remote/devices/phone-demo/revoke",
+     "method": "POST",
+     "status": 403,
+     "json": {
+      "error": "Open Settings on this computer to revoke a link."
+     }
+    }
+   ],
+   "steps": [
+    { "wait": ".device-key-row:first-child > .row > button.danger" },
+    { "top": "section.card:has(.device-key-row)" },
+    { "click": ".device-key-row:first-child > .row > button.danger" },
+    { "wait": ".device-revoke-confirm" },
+    { "top": "section.card:has(.device-key-row)" },
+    { "click": ".device-revoke-confirm button.danger" },
+    { "wait": ".toast[role=status]" },
+    { "wait": ".device-key-row:first-child > .row > button.danger" }
+   ]
+  },
+  {
+   "id": "AccessLogSectionEmptyEn",
+   "title": "??? ??????? ???????: ????? ?????? ???? ?????? ???? ???? ????",
+   "titleEn": "No paired devices: a device that pairs on the home network gets its own key",
+   "route": "#/settings/phone",
+   "locale": "en",
+   "height": { "desktop": 900, "phone": 844 },
+   "mocks": [
+    {
+     "url": "**/api/remote/devices",
+     "method": "GET",
+     "json": {
+      "devices": [],
+      "devicesOnly": true,
+      "idleDays": 30
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.card:has(> label input[type=checkbox]):has(> p:text-is(\"No devices with their own key yet; a device that pairs from now on (on the home network) gets one.\"))"
+    },
+    {
+     "top": "section.card:has(> label input[type=checkbox]):has(> p:text-is(\"No devices with their own key yet; a device that pairs from now on (on the home network) gets one.\"))"
+    }
+   ]
+  },
+  {
+   "id": "AccessLogSectionChatCardEn",
+   "title": "????? ????? ????? ?????: ?????? ???? ?? ?????? ??????",
+   "titleEn": "Phone and remote access in chat: the card opens phone settings",
+   "route": "#/c/paired-devices-en",
+   "locale": "en",
+   "height": { "desktop": 900, "phone": 844 },
+   "mocks": [
+    {
+     "url": "**/api/conversations/paired-devices-en",
+     "method": "GET",
+     "json": {
+      "id": "paired-devices-en",
+      "projectId": null,
+      "title": "Paired devices in chat",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": { "$ago": "30m" },
+      "updatedAt": { "$ago": "2m" },
+      "messageCount": 4,
+      "session": {
+       "id": "paired-devices-en",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": { "$ago": "10m" },
+        "type": "user",
+        "text": "Open my phone settings."
+       },
+       {
+        "seq": 2,
+        "at": { "$ago": "9m" },
+        "type": "tool_call",
+        "callId": "open-phone",
+        "name": "open_in_chat",
+        "input": {
+         "item": "#/settings/phone"
+        }
+       },
+       {
+        "seq": 3,
+        "at": { "$ago": "8m" },
+        "type": "tool_result",
+        "callId": "open-phone",
+        "name": "open_in_chat",
+        "ok": true,
+        "output": "Opened in the chat: #/settings/phone\nThe user sees it in the side panel."
+       },
+       {
+        "seq": 4,
+        "at": { "$ago": "7m" },
+        "type": "assistant",
+        "turn": 1,
+        "text": "I opened Phone and remote access in the side panel."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/paired-devices-en/events*",
+     "body": ": board\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    { "wait": "button.item-card" }
+   ]
+  },
+  {
+   "id": "AccessLogSectionChatConfirmEn",
+   "title": "????? ?????? ?????: ????? ???? ?????? ?????? ?????? ???",
+   "titleEn": "Revoke link in chat: inline confirmation in the Phone settings panel",
+   "route": "#/c/paired-devices-en",
+   "locale": "en",
+   "height": { "desktop": 900, "phone": 844 },
+   "mocks": [
+    {
+     "url": "**/api/conversations/paired-devices-en",
+     "method": "GET",
+     "json": {
+      "id": "paired-devices-en",
+      "projectId": null,
+      "title": "Paired devices in chat",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": { "$ago": "30m" },
+      "updatedAt": { "$ago": "2m" },
+      "messageCount": 4,
+      "session": {
+       "id": "paired-devices-en",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": { "$ago": "10m" },
+        "type": "user",
+        "text": "Open my phone settings."
+       },
+       {
+        "seq": 2,
+        "at": { "$ago": "9m" },
+        "type": "tool_call",
+        "callId": "open-phone",
+        "name": "open_in_chat",
+        "input": {
+         "item": "#/settings/phone"
+        }
+       },
+       {
+        "seq": 3,
+        "at": { "$ago": "8m" },
+        "type": "tool_result",
+        "callId": "open-phone",
+        "name": "open_in_chat",
+        "ok": true,
+        "output": "Opened in the chat: #/settings/phone\nThe user sees it in the side panel."
+       },
+       {
+        "seq": 4,
+        "at": { "$ago": "7m" },
+        "type": "assistant",
+        "turn": 1,
+        "text": "I opened Phone and remote access in the side panel."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/paired-devices-en/events*",
+     "body": ": board\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    { "wait": "button.item-card" },
+    { "click": "button.item-card" },
+    { "wait": ".page-panel-body .device-key-row:first-child > .row > button.danger" },
+    { "click": ".page-panel-body .device-key-row:first-child > .row > button.danger" },
+    { "wait": ".page-panel-body .device-revoke-confirm" },
+    { "top": ".page-panel-body section.card:has(.device-key-row)" }
+   ]
+  }
+ ]
+}
