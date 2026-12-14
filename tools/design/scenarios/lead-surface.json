@@ -1835,7 +1835,7 @@
    ]
   },
       {
-       "id": "LeadSurfacePanel",
+       "id": "LeadSurfacePanelLive",
        "title": "שיחת ניהול בפאנל: LeadLive עם ספירות, אישורים, הצעות בוקר וערוץ קלוד, וכפתור \"לשיחת הניהול\"",
        "titleEn": "Lead chat panel: LeadLive with counts, approvals, morning proposals and the Claude channel, plus the Open button",
        "route": "#/chat?surface=lead-status&full=1",
