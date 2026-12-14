@@ -843,8 +843,17 @@ const en = {
   installApp: "Install the Android app",
   firewallHint: "Phone cannot connect? On Windows, run scripts\\windows\\allow-phone.cmd from the KesherAI folder once: it checks KesherAI is listening and allows it through the firewall on your home network.",
   downloadApk: "Download the APK",
-  saved: "Saved",
-} as const;
+      saved: "Saved",
+      studioTitle: "Game Studio",
+      studioStateIdle: "Ready",
+      studioStateBuilding: "Building",
+      studioStateLearning: "Learning",
+      studioStateReview: "Review",
+      studioVisualLabel: "Engine visual",
+      studioVisualPlaceholder: "Live engine view will appear here",
+      studioFeedLabel: "Learning feed",
+      studioFeedTitle: "Recent activity",
+    } as const;
 
 /** A key of the strings table. */
 export type StringKey = keyof typeof en;
