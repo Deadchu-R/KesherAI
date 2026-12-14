@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ENGINE_AGENT_DEFS, parseEngineAgentCard, reduceEngineAgent, routeJob, verifyPassed, type EngineAgentCard } from "./engine-agents.js";
+import { ENGINE_AGENT_DEFS, ENGINE_PRESETS, ENGINE_PRESET_IDS, isEnginePreset, parseEngineAgentCard, reduceEngineAgent, routeJob, verifyPassed, type EngineAgentCard } from "./engine-agents.js";
 
 test("router: a job goes to the agent its words name; none or a tie goes nowhere", () => {
   assert.equal(routeJob("Make a rusty metal PBR material for the door"), "materials");
@@ -38,4 +38,15 @@ test("step card reducer: steps, changes, a retry and the final state follow the 
   assert.equal(verifyPassed([{ step: "screenshot", ok: true, skipped: true, detail: "" }]), false, "only skipped checks is not a pass");
   assert.deepEqual(parseEngineAgentCard(JSON.parse(JSON.stringify(done))), done, "the card survives the trip to the phone");
   assert.equal(parseEngineAgentCard({ agent: "hacker", job: "x" }), undefined);
+});
+
+test("engine presets: every engine has path rules and both model tiers; ids are checked", () => {
+  assert.deepEqual([...ENGINE_PRESET_IDS].sort(), ["godot", "unity", "unreal", "web3d"]);
+  for (const id of ENGINE_PRESET_IDS) {
+    const p = ENGINE_PRESETS[id];
+    assert.equal(p.id, id);
+    assert.ok(p.pathRules.length > 0 && p.tiers.fast.length > 0 && p.tiers.heavy.length > 0);
+  }
+  assert.equal(isEnginePreset("unreal"), true);
+  assert.equal(isEnginePreset("cryengine"), false);
 });
