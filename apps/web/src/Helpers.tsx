@@ -430,13 +430,19 @@ export function DiffReview({ r, convId }: { r: HelperRunInfo; convId: string }) 
       setBusy(false);
     }
   };
-  const undoLast = () => {
-    const entry = undoStack.at(-1);
-    if (!entry) return;
-    setUndoStack((s) => s.slice(0, -1));
-    const opposite = entry.decision === "accepted" ? "rejected" : "accepted";
-    void send(opposite, entry.path, entry.hunk);
-  };
+  const undoLast = async () => {
+        const entry = undoStack.at(-1);
+        if (!entry) return;
+        setUndoStack((s) => s.slice(0, -1));
+        setBusy(true);
+        try {
+          await api(`/api/conversations/${convId}/runs/${r.id}/undo`, { method: "POST", body: { path: entry.path, hunk: entry.hunk } });
+        } catch (e) {
+          toast((e as Error).message);
+        } finally {
+          setBusy(false);
+        }
+      };
   const Buttons = ({ path, hunk, all }: { path?: string; hunk?: number; all?: boolean }) => (
     <span className="hrev-btns">
       <button type="button" className="small primary" disabled={busy} onClick={() => void send("accepted", path, hunk)}>{all ? L("אישור הכול", "Accept all") : L("אישור", "Accept")}</button>
