@@ -1,0 +1,316 @@
+{
+  "group": "סוכנים · Agents",
+  "now": "2026-12-14T10:00:00Z",
+  "boards": [
+    {
+      "id": "RunsLiveList",
+      "replaces": "RunsPage",
+      "title": "ריצות · התקדמות המשימה הפעילה והבדיקות שמחכות לאישור",
+      "titleEn": "Runs ? Progress on the active task and tests awaiting approval",
+      "route": "#/runs",
+      "locale": "he",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 800,
+        "phone": 844
+      },
+      "steps": [
+        {
+          "wait": ".runs-row .runs-last bdi"
+        }
+      ]
+    },
+    {
+      "id": "RunsLiveApproval",
+      "replaces": "RunsPageRun",
+      "title": "ריצות · בדיקות הנתב מחכות לאישור אחרי שלושה מתוך ארבעה שלבים",
+      "titleEn": "Runs · Router tests need approval after three of four steps",
+      "route": "#/runs/c-r0560",
+      "locale": "he",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 1000,
+        "phone": 1280
+      },
+      "steps": [
+        {
+          "wait": ".runs-side .approval"
+        },
+        {
+          "click": ".runs-side details summary"
+        }
+      ]
+    },
+    {
+      "id": "RunsLiveInChat",
+      "replaces": "RunsPageInChat",
+      "title": "ריצות בצ׳אט · אישור בדיקות מתוך הפאנל או הגיליון בטלפון",
+      "titleEn": "Runs in chat ? Review the test command in the side panel or phone sheet",
+      "route": "#/c/c41",
+      "locale": "he",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 1000,
+        "phone": 1280
+      },
+      "steps": [
+        {
+          "wait": ".item-card"
+        },
+        {
+          "click": ".item-card"
+        },
+        {
+          "wait": ".page-panel-body"
+        },
+        {
+          "wait": ".page-panel-body .runs-dot.ask"
+        },
+        {
+          "click": ".page-panel-body .runs-group:has(.runs-dot.ask) .runs-row"
+        },
+        {
+          "wait": ".page-panel-body .runs-side .approval"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/conversations/c41",
+          "method": "GET",
+          "json": {
+            "id": "c41",
+            "projectId": null,
+            "title": "הריצות של הסוכנים",
+            "kind": "chat",
+            "modelId": "llamacpp/Qwen3.8-27B-Q4",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "30m"
+            },
+            "updatedAt": {
+              "$ago": "2m"
+            },
+            "messageCount": 4,
+            "session": {
+              "id": "c41",
+              "status": "idle",
+              "modelId": "llamacpp/Qwen3.8-27B-Q4",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": [],
+              "contextTokens": 32768
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": {
+                  "$ago": "6m"
+                },
+                "type": "user",
+                "text": "תראה לי מה הסוכנים מריצים עכשיו"
+              },
+              {
+                "seq": 2,
+                "at": {
+                  "$ago": "5m"
+                },
+                "type": "tool_call",
+                "callId": "c41k0",
+                "name": "open_in_chat",
+                "input": {
+                  "item": "#/runs"
+                }
+              },
+              {
+                "seq": 3,
+                "at": {
+                  "$ago": "5m"
+                },
+                "type": "tool_result",
+                "callId": "c41k0",
+                "name": "open_in_chat",
+                "ok": true,
+                "output": "Opened in the chat: #/runs\nThe user sees it in the side panel."
+              },
+              {
+                "seq": 4,
+                "at": {
+                  "$ago": "4m"
+                },
+                "type": "assistant",
+                "turn": 1,
+                "text": "פתחתי בצד."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/c41/helpers",
+          "json": {
+            "runs": [],
+            "agents": []
+          }
+        },
+        {
+          "url": "**/api/conversations/c41/events*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+        },
+        {
+          "url": "**/api/comfy/live",
+          "json": {
+            "installed": false,
+            "up": false,
+            "managed": false,
+            "running": 0,
+            "pending": 0
+          }
+        },
+        {
+          "url": "**/api/models",
+          "json": {
+            "models": [
+              {
+                "id": "llamacpp/Qwen3.8-27B-Q4",
+                "name": "Qwen3.8 27B",
+                "providerId": "llamacpp",
+                "providerModelId": "Qwen3.8-27B-Q4",
+                "category": "chat",
+                "location": "local"
+              }
+            ],
+            "errors": []
+          }
+        },
+        {
+          "url": "**/api/parts",
+          "json": {
+            "simple": false,
+            "parts": []
+          }
+        },
+        {
+          "url": "**/api/plugins/ui",
+          "json": {
+            "pages": [],
+            "panels": [],
+            "surfaces": [],
+            "styles": [],
+            "composerActions": []
+          }
+        }
+      ]
+    }
+  ],
+  "mocks": [
+    {
+      "url": "**/api/runs?limit=200",
+      "json": [
+        {
+          "id": "c-wrap",
+          "conversationId": "c-wrap",
+          "title": "גלישת שורות בטלפון",
+          "executor": "opencode",
+          "model": "opencode-go/mimo-v2.6-pro",
+          "state": "working",
+          "startedAt": {
+            "$agoMs": "7m"
+          },
+          "updatedAt": {
+            "$ago": "10s"
+          },
+          "steps": {
+            "done": 1,
+            "total": 3,
+            "current": "עדכון כרטיס הריצה"
+          }
+        },
+        {
+          "id": "c-r0560",
+          "conversationId": "c-r0560",
+          "title": "בדיקות לנתב המודלים",
+          "executor": "ghostcli",
+          "model": "ghostcli/gpt-5-codex",
+          "taskId": "r-0560",
+          "branch": "gcli/r-0560",
+          "state": "approval",
+          "startedAt": {
+            "$agoMs": "25m"
+          },
+          "lastStep": {
+            "tool": "run_command",
+            "target": "pnpm -s test",
+            "at": {
+              "$agoMs": "3m"
+            }
+          },
+          "updatedAt": {
+            "$ago": "3m"
+          },
+          "steps": {
+            "done": 3,
+            "total": 4,
+            "current": "הרצת בדיקות"
+          }
+        }
+      ]
+    },
+    {
+      "url": "**/api/runs/c-r0560/transcript",
+      "json": {
+        "activity": {
+          "current": "pnpm -s test",
+          "receipt": false,
+          "changes": [
+            {
+              "path": "src/router.ts",
+              "added": 6,
+              "removed": 2
+            },
+            {
+              "path": "src/router.test.ts",
+              "added": 18,
+              "removed": 0
+            }
+          ],
+          "approvals": [
+            {
+              "type": "approval_request",
+              "requestId": "test-router",
+              "callId": "test",
+              "name": "run_command",
+              "input": {
+                "command": "pnpm -s test"
+              },
+              "preview": "pnpm -s test",
+              "reason": "הרצת פקודה דורשת אישור",
+              "purpose": "לוודא שהנתב בוחר מודל זמין גם כשהמודל הראשי לא זמין."
+            }
+          ]
+        },
+        "lines": [
+          {
+            "role": "user",
+            "text": "בדיקות לנתב המודלים"
+          },
+          {
+            "role": "tool",
+            "text": "edit_file src/router.test.ts"
+          }
+        ]
+      }
+    }
+  ]
+}
