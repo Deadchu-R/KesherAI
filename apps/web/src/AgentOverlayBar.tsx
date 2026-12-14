@@ -26,7 +26,8 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
  * phone over remote. The view model is the pure `agentOverlayView` (packages/shared).
  */
 export function AgentOverlayBar() {
-  // Off unless turned on in Settings > Appearance (or the chat's change_look); while off it does not even poll.
+  // Engine questions also work when the activity bar is off.
+  const [question, setQuestion] = useState<AgentOverlayFrame["point"]>();
   const barOn = agentBarOn(useAppearance());
   const [frame, setFrame] = useState<AgentOverlayFrame | undefined>();
   const [saved, setSaved] = useState<OverlayMode>(readAgentBarMode);
@@ -40,7 +41,8 @@ export function AgentOverlayBar() {
     // Every page carries this bar, so it does not poll at all while the tab is hidden (startPolling, poll.ts).
     if (!barOn) {
       setFrame(undefined);
-      return;
+      return startPolling(() => api<Pick<AgentOverlayFrame, "point">>("/api/agent-overlay/point")
+        .then((r) => setQuestion(r.point), () => setQuestion(undefined)), 4000, { whenHidden: "pause" });
     }
     return startPolling(() => api<AgentOverlayFrame>("/api/agent-overlay").then(setFrame, () => setFrame(undefined)), 4000, { whenHidden: "pause" });
   }, [barOn]);
@@ -59,6 +61,18 @@ export function AgentOverlayBar() {
     const t = window.setInterval(tick, 1000);
     return () => window.clearInterval(t);
   }, [view.visible]);
+  const point = barOn ? frame?.point : question;
+  if (point) {
+    const answer = (yes: boolean) => void api("/api/agent-overlay/point/answer", { method: "POST", body: { id: point.id, yes } })
+      .then(() => {
+        setQuestion(undefined);
+        setFrame((f) => f?.point?.id === point.id ? { ...f, point: undefined } : f);
+      }, () => toast(L("לא ניתן לשלוח תשובה", "Could not send answer")));
+    return <aside role="alert" style={{ position: "fixed", zIndex: 10000, bottom: "15%", insetInline: "5%", margin: "auto", maxWidth: 340, background: "#152535", color: "white", padding: 16, borderRadius: 14, overflowWrap: "anywhere" }}>
+      {L("זה האובייקט?", "Is this the object?")} <bdi>{point.target}</bdi>
+      <div><button onClick={() => answer(true)}>{L("כן", "Yes")}</button> <button onClick={() => answer(false)}>{L("לא", "No")}</button></div>
+    </aside>;
+  }
   if (!view.visible) return null;
   const act = (path: string, body: unknown) =>
     void api(path, { method: "POST", body }).then(

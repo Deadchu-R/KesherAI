@@ -25,6 +25,7 @@ import { displaySource } from "./displays.js";
 import { addonFile } from "./native-capture.js";
 import { controlBar } from "./control-bar.js";
 import { agentOverlay } from "./agent-overlay.js";
+import { pointBubble } from "./point-bubble.js";
 import { automationSwitches } from "./user-agent.js";
 import { connectComputer, forgetComputer, listComputers, openComputer } from "./computers.js";
 import { WORKER_PORT, workerHost } from "./worker.js";
@@ -1203,6 +1204,7 @@ function setupTray(coreUrl: string): void {
       });
       // The agents' overlay (agent-overlay.ts): the corner pill while something acts on this PC by itself.
       const ao = await fetch(`${base}/api/agent-overlay`).then((r) => (r.ok ? (r.json() as Promise<AgentOverlayFrame>) : undefined)).catch(() => undefined);
+      pointBubble(ao?.point, (id, yes) => post("/api/agent-overlay/point/answer", { id, yes }));
       agentOverlay(agentOverlayView(ao, Date.now()), {
         stop: (kind, id) => post("/api/agent-overlay/stop", { kind, id }),
         pause: () => post("/api/agent-overlay/pause-all"),

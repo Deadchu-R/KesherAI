@@ -1,6 +1,8 @@
 import type { FastifyInstance } from "fastify";
+import { randomUUID } from "node:crypto";
 import { runsOnPc, type AgentOverlayFrame, type OverlayRunFrame } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
+import { pointRequests } from "../point-confirm.js";
 
 /**
  * The agent overlay's data and its two buttons (view model: packages/shared/src/agent-overlay.ts). GET gives what runs
@@ -10,6 +12,64 @@ import type { KesherServices } from "../services.js";
  */
 export async function agentOverlayRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
   const enabled = () => s.config.agentOverlay !== false;
+  let point: AgentOverlayFrame["point"];
+  let answer: ((yes: boolean) => void) | undefined;
+  let projecting = false;
+  const path = "/api/agent-overlay/point";
+  app.get(path, async () => ({ point }));
+  const ask = async (engine: unknown, target: unknown, signal: AbortSignal) => {
+    if ((engine !== "unity" && engine !== "unreal") || typeof target !== "string" || !target.trim() || target.length > 512) {
+      return { status: 400, confirmed: false };
+    }
+    if (projecting || point) return { status: 409, confirmed: false };
+    projecting = true;
+    try {
+      const cmd = engine === "unity" ? "screen_point" : "world_to_pixel";
+      const pos = await s[engine].request<{ x: number; y: number; visible: boolean }>(cmd, { target }, 5000);
+      if (signal.aborted || pos?.visible !== true || !Number.isSafeInteger(pos.x) || !Number.isSafeInteger(pos.y)) {
+        return { status: 422, confirmed: false };
+      }
+      const id = randomUUID();
+      point = { id, target, x: pos.x, y: pos.y, expires: Date.now() + 60_000 };
+      return new Promise<{ status: number; confirmed: boolean }>((resolve) => {
+        const cancel = () => finish(false);
+        const timer = setTimeout(cancel, 60_000);
+        function finish(confirmed: boolean) {
+          clearTimeout(timer);
+          signal.removeEventListener("abort", cancel);
+          point = undefined;
+          answer = undefined;
+          resolve({ status: 200, confirmed });
+        }
+        answer = finish;
+        signal.addEventListener("abort", cancel);
+      });
+    } catch {
+      return { status: 503, confirmed: false };
+    } finally {
+      projecting = false;
+    }
+  };
+  for (const engine of ["unity", "unreal"] as const) {
+    const bridge = s[engine];
+    if (bridge) pointRequests.set(bridge, (target, signal) => ask(engine, target, signal));
+  }
+  app.post<{ Body: { engine?: unknown; target?: unknown } }>(path, async (req, reply) => {
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    reply.raw.once("close", cancel);
+    const { status, confirmed } = await ask(req.body?.engine, req.body?.target, controller.signal);
+    reply.raw.off("close", cancel);
+    return reply.code(status).send({ confirmed });
+  });
+  app.post<{ Body: { id?: unknown; yes?: unknown } }>(path + "/answer", async (req, reply) => {
+    const { id, yes } = req.body ?? {};
+    if (!point || point.id !== id || typeof yes !== "boolean" || Date.now() >= point.expires) {
+      return reply.code(409).send({ accepted: false });
+    }
+    answer?.(yes);
+    return { accepted: true };
+  });
 
   /**
    * What runs now. Cheap: in-memory lists. The overlay shows only what physically works on this PC ({@link runsOnPc}:
@@ -30,7 +90,7 @@ export async function agentOverlayRoutes(app: FastifyInstance, s: KesherServices
     return { enabled: enabled(), paused: !!s.config.taskInbox.paused && runs.length === 0, runs, autoMinSec: s.config.agentOverlayAutoMin ?? 0, pcMin: !!s.config.agentOverlayPcMin };
   };
 
-  app.get("/api/agent-overlay", async () => frame(false));
+  app.get("/api/agent-overlay", async () => ({ ...await frame(false), point }));
 
   app.put<{ Body: { on?: unknown; autoMinSec?: unknown; pcMin?: unknown } }>("/api/agent-overlay/settings", async (req) => {
     const b = req.body ?? {};

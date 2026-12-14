@@ -10,6 +10,7 @@ import { unrealProjectCheckTools } from "./unreal-project-check.js";
 import { folderOf } from "./project-path.js";
 import { basename, dirname, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
+import { pointTool } from "./point-confirm.js";
 import { androidPhoneTools } from "./android-phone.js";
 import type { ConversationDeps } from "./conversation-deps.js";
 import { graphTools } from "./graph-edit.js";
@@ -74,10 +75,12 @@ export function gameTools(p: { deps: ConversationDeps; id?: string; unityInChat:
   else if (unity.length) notes.push("Unity is installed here: for Unity work, make a new project with unity_create_project (seconds, URP by default), or ask the user to pick one (+ → Project, or the Unity page); unity_status shows what is ready.");
   // Graphs in words from any chat: Unity Script/State Graphs, and Unreal Blueprints (KesherAI Bridge plugin).
   if (unity.length && deps.unity?.activeProject) {
+    tools.push(pointTool("unity", deps.unity));
     tools.push(...graphTools("unity", deps.unity, deps.registry, p.chatModel));
     notes.push("unity_list_graphs, unity_read_graph and unity_change_graph see and change the project's Visual Scripting graphs (Script Graphs and State Graphs) in words; prefer them for graph logic.");
   }
   if (deps.unreal?.available) {
+    if (deps.unreal.connected) tools.push(pointTool("unreal", deps.unreal));
     tools.push(...graphTools("unreal", deps.unreal, deps.registry, p.chatModel, async (png) => (await deps.assets.save(png, "image/png", { meta: { use: "unreal-test" } })).id));
     notes.push((deps.unreal.connected ? "The user's Unreal Editor is connected (KesherAI Bridge)" : "The user's Unreal Editor is closed: graph tools start a headless editor (30-90 s a call, so batch a change into one unreal_change_graph)") + ": unreal_list_graphs, unreal_read_graph and unreal_change_graph see and change Blueprints in words (one undo step, then compiled); unreal_test_blueprint plays the game in the editor for a few seconds and returns the log and a picture, to check a change works.");
     // Gameplay tests (Enhanced Input or keys, conditions, checks, pictures), kept in Content/KesherTests.

@@ -29,6 +29,8 @@ export interface OverlayRunFrame {
 
 /** What `/api/agent-overlay` returns. */
 export interface AgentOverlayFrame {
+  /** A pending question at physical desktop pixels, independent of the activity bar. */
+  point?: { id: string; target: string; x: number; y: number; expires: number };
   /** Settings: the overlay is on (default). */
   enabled: boolean;
   /** Everything runs is paused (the inbox is paused and self-work stopped) and nothing runs now. */
