@@ -26,7 +26,7 @@ const DAY_MS = 86_400_000;
  * Common destinations (IATA airport or city codes) → [latitude, longitude], so most searches need no geocoding call.
  * City-level accuracy is enough for a weather score.
  */
-const PLACES: Readonly<Record<string, readonly [number, number]>> = {
+export const PLACES: Readonly<Record<string, readonly [number, number]>> = {
   TLV: [32.01, 34.89], ETM: [29.73, 35.01], ROM: [41.9, 12.5], FCO: [41.8, 12.24], CIA: [41.8, 12.59], MIL: [45.46, 9.19], MXP: [45.63, 8.72], BGY: [45.67, 9.7],
   VCE: [45.5, 12.35], NAP: [40.88, 14.29], BLQ: [44.53, 11.29], FLR: [43.81, 11.2], PSA: [43.68, 10.39], CTA: [37.47, 15.07], PMO: [38.18, 13.1], ATH: [37.94, 23.94],
   SKG: [40.52, 22.97], HER: [35.34, 25.18], RHO: [36.4, 28.09], CFU: [39.6, 19.91], JTR: [36.4, 25.48], JMK: [37.44, 25.35], LCA: [34.88, 33.63], PFO: [34.72, 32.49],

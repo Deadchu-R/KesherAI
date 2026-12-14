@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { placeRoutes } from "./travel-places.js";
 import type { SavedTravel, SavedItem } from "../travel/saved.js";
 import type { FlightQuery, StayQuery } from "../travel/types.js";
 import { watchLabel, type CheckLog, type TravelWatches, type Watch } from "../travel/watches.js";
@@ -75,6 +76,7 @@ export function trackTitle(s: Pick<SavedItem, "label" | "title" | "card">): stri
  * @param everyHours - The global wait of plain watches (read at each call).
  */
 export function travelSavedRoutes(app: FastifyInstance, saved: SavedTravel, watches: TravelWatches, everyHours: () => number = () => 6): void {
+  placeRoutes(app, saved.pinFile);
   const withTracking = async (items: SavedItem[]) => {
     const all = await watches.all();
     return items.map((s) => {

@@ -203,6 +203,11 @@ export class SavedTravel {
     private readonly toIls?: (amount: number, currency: string) => Promise<number | undefined>,
   ) {}
 
+  /** Separate storage for confirmed place pins beside the travel options. */
+  get pinFile(): string {
+    return this.file + ".pins.json";
+  }
+
   private load(): Promise<void> {
     this.ready ??= readFile(this.file, "utf8").then(
       (t) => {
