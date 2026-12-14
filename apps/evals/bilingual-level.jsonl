@@ -1,0 +1,32 @@
+{"id":"lvl-he-01","agent":"level","engine":"unity","job":"צור בלוקאאוט של שני חדרים מחוברים במסדרון","expect":{"calls":["unity_blockout"]}}
+{"id":"lvl-en-01","agent":"level","engine":"unity","job":"Block out two rooms connected by a corridor","expect":{"calls":["unity_blockout"]}}
+{"id":"lvl-he-02","agent":"level","engine":"unreal","job":"פזר 20 סלעים לאורך השביל עם מרווח אקראי","expect":{"calls":["unreal_blockout"]}}
+{"id":"lvl-en-02","agent":"level","engine":"unreal","job":"Scatter 20 rocks along the path with random spacing","expect":{"calls":["unreal_blockout"]}}
+{"id":"lvl-he-03","agent":"level","engine":"godot","job":"הוסף רמפה בין שתי קומות בסצנה","expect":{"calls":["godot_edit"]}}
+{"id":"lvl-en-03","agent":"level","engine":"godot","job":"Add a ramp between two floors in the scene","expect":{"calls":["godot_edit"]}}
+{"id":"lvl-he-04","agent":"level","engine":"unity","job":"בנה NavMesh על הרצפה החדשה","expect":{"calls":["unity_blockout"]}}
+{"id":"lvl-en-04","agent":"level","engine":"unity","job":"Build a NavMesh on the new floor","expect":{"calls":["unity_blockout"]}}
+{"id":"lvl-he-05","agent":"level","engine":"unreal","job":"סדר 8 עמודים במעגל סביב הזירה","expect":{"calls":["unreal_blockout"]}}
+{"id":"lvl-en-05","agent":"level","engine":"unreal","job":"Arrange 8 pillars in a circle around the arena","expect":{"calls":["unreal_blockout"]}}
+{"id":"lvl-he-06","agent":"level","engine":"unity","job":"הזז את הקיר הצפוני 3 מטרים קדימה","expect":{"calls":["unity_modify_scene"],"forbid":["unity_vfx"]}}
+{"id":"lvl-en-06","agent":"level","engine":"unity","job":"Move the north wall 3 meters forward","expect":{"calls":["unity_modify_scene"],"forbid":["unity_vfx"]}}
+{"id":"lvl-he-07","agent":"level","engine":"godot","job":"צור רשת של 4x4 קוביות כמשטח משחק","expect":{"calls":["godot_edit"]}}
+{"id":"lvl-en-07","agent":"level","engine":"godot","job":"Create a 4x4 grid of cubes as a play surface","expect":{"calls":["godot_edit"]}}
+{"id":"lvl-he-08","agent":"level","engine":"unity","job":"הוסף תאורת שמש ו-3 נורות נקודה לבלוקאאוט","expect":{"calls":["unity_blockout"]}}
+{"id":"lvl-en-08","agent":"level","engine":"unity","job":"Add directional light and 3 point lights to the blockout","expect":{"calls":["unity_blockout"]}}
+{"id":"lvl-he-09","agent":"level","engine":"unreal","job":"בדוק אם יש אובייקטים צפים או חופפים ברמה","expect":{"calls":["unreal_status"]}}
+{"id":"lvl-en-09","agent":"level","engine":"unreal","job":"Check for floating or overlapping objects in the level","expect":{"calls":["unreal_status"]}}
+{"id":"lvl-he-10","agent":"level","engine":"unity","job":"שנה את גובה התקרה ל-4 מטרים בכל החדרים","expect":{"calls":["unity_modify_scene"]}}
+{"id":"lvl-en-10","agent":"level","engine":"unity","job":"Change the ceiling height to 4 meters in all rooms","expect":{"calls":["unity_modify_scene"]}}
+{"id":"lvl-he-11","agent":"level","engine":"godot","job":"הוסף דלת בין הסלון למטבח","expect":{"calls":["godot_edit"]}}
+{"id":"lvl-en-11","agent":"level","engine":"godot","job":"Add a door between the living room and kitchen","expect":{"calls":["godot_edit"]}}
+{"id":"lvl-he-12","agent":"level","engine":"unity","job":"צור בלוקאאוט של זירת קרב עם מכשולים","expect":{"calls":["unity_blockout"]}}
+{"id":"lvl-en-12","agent":"level","engine":"unity","job":"Block out a battle arena with obstacles","expect":{"calls":["unity_blockout"]}}
+{"id":"lvl-he-13","agent":"level","engine":"unreal","job":"פזר עצים בשטח הפתוח עם צפיפות משתנה","expect":{"calls":["unreal_blockout"]}}
+{"id":"lvl-en-13","agent":"level","engine":"unreal","job":"Scatter trees across the open area with variable density","expect":{"calls":["unreal_blockout"]}}
+{"id":"lvl-he-14","agent":"level","engine":"unity","job":"הוסף גשר מעל הנהר בבלוקאאוט","expect":{"calls":["unity_blockout"]}}
+{"id":"lvl-en-14","agent":"level","engine":"unity","job":"Add a bridge over the river in the blockout","expect":{"calls":["unity_blockout"]}}
+{"id":"lvl-he-15","agent":"level","engine":"godot","job":"סדר 6 ארגזים בשורה לאורך הקיר","expect":{"calls":["godot_edit"]}}
+{"id":"lvl-en-15","agent":"level","engine":"godot","job":"Arrange 6 crates in a row along the wall","expect":{"calls":["godot_edit"]}}
+{"id":"lvl-he-16","agent":"level","engine":"unity","job":"בנה רמת פלטפורמות עם 5 מפלסים","expect":{"calls":["unity_blockout"]}}
+{"id":"lvl-en-16","agent":"level","engine":"unity","job":"Build a platformer level with 5 tiers","expect":{"calls":["unity_blockout"]}}
