@@ -3,6 +3,7 @@
         <!-- "Share → KesherAI" from any app: takes what was shared, then opens the app. -->
         <activity
             android:name="dev.kesherai.share.ShareActivity"
+            android:configChanges="keyboardHidden|orientation|screenLayout|screenSize"
             android:exported="true"
             android:label="KesherAI"
             android:excludeFromRecents="true"
