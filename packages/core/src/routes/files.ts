@@ -7,7 +7,9 @@ import { basename, extname, join, relative, sep } from "node:path";
 import { zipSync } from "../fflate-lazy.js";
 import { buildExecutableTool, csvRows, docxHtml, documentText, pptxSlides, resolveInWorkspace, xlsxSheets } from "@kesher/agent";
 import type { KesherServices } from "../services.js";
-import { ensureFfmpeg } from "../ffmpeg.js";
+import { ensureFfmpeg, findFfmpeg } from "../ffmpeg.js";
+import { visionServiceOf } from "../vision-service.js";
+import { extractVideoVenues } from "../video-venues.js";
 import { paintModel, pictureTo3d } from "../chat-tools-media.js";
 import { cleanRunChoice } from "@kesher/shared";
 import { gameBlockedMessage } from "../game-signal.js";
@@ -392,6 +394,26 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
       return { parts: await s.whisper.transcribeParts(wav, await pickLanguage({ whisper: s.whisper, speech: () => s.config.speech, providers: () => s.config.providers }, wav, s.config.speech?.language ?? "auto"), req.body?.words === true) };
     } catch (err) {
       return reply.code(500).send({ error: (err as Error).message });
+    }
+  });
+
+  app.post<{ Params: { id: string }; Body: { path?: string } }>("/api/conversations/:id/files/venues", async (req, reply) => {
+    const root = await folderOf(req.params.id);
+    if (!root) return reply.code(404).send({ error: "Conversation not found" });
+    const full = await resolveInWorkspace(root, req.body?.path ?? "").catch(() => undefined);
+    if (!full || !/\.(mp4|webm|mov|m4v|mkv)$/i.test(full) || !(await stat(full).catch(() => undefined))?.isFile()) return reply.code(404).send({ error: "Video not found" });
+    if (s.gameSignal?.blocksLocal()) return reply.code(409).send({ error: gameBlockedMessage(s.gameSignal.apps()).en, code: "game" });
+    const vision = visionServiceOf(s.config);
+    const ffmpeg = await findFfmpeg(s.paths.engines);
+    if (!vision || !ffmpeg) return reply.code(409).send({ error: "needs-setup", code: "needs-setup" });
+    if (scanning) return reply.code(429).send({ error: "Another video is being scanned" });
+    scanning = true;
+    try {
+      return await extractVideoVenues(full, ffmpeg, s.whisper, vision, s.config.speech?.language);
+    } catch (err) {
+      return reply.code(500).send({ error: (err as Error).message });
+    } finally {
+      scanning = false;
     }
   });
 
