@@ -42,6 +42,7 @@ export function CoachPanel({ convId, refresh, onUsePrompt }: { convId: string; r
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<{ suggestions: Suggestion[]; learned: string[]; modelId: string } | null>(null);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     api<RequestStats[]>(`/api/conversations/${convId}/usage`).then(setStats, () => undefined);
@@ -73,9 +74,19 @@ export function CoachPanel({ convId, refresh, onUsePrompt }: { convId: string; r
             {estimated ? ` · ${t("coachEstimated")}` : ""}
           </p>
         </div>
-        <button type="button" className="primary" disabled={busy || stats.length === 0} onClick={() => void ask()}>
-          {busy ? t("coachThinking") : t("coachAsk")}
-        </button>
+        <div style={{ display: "flex", gap: "var(--sp-2)", alignItems: "center" }}>
+                    <button
+                      type="button"
+                      className="magic-tab-pause"
+                      aria-pressed={paused}
+                      onClick={() => setPaused((p) => !p)}
+                    >
+                      {paused ? t("resume") : t("pause")}
+                    </button>
+                    <button type="button" className="primary" disabled={busy || stats.length === 0} onClick={() => void ask()}>
+                      {busy ? t("coachThinking") : t("coachAsk")}
+                    </button>
+                  </div>
       </div>
       {stats.length > 0 && (
         <ol className="coach-requests">
@@ -105,18 +116,18 @@ export function CoachPanel({ convId, refresh, onUsePrompt }: { convId: string; r
         <div className="coach-tips">
           {result.suggestions.length === 0 && <p className="muted">{t("coachNothing")}</p>}
           {result.suggestions.map((s, i) => (
-            <div key={i} className={`coach-tip ${s.kind}`}>
-              <span className="pill">{t(`coachKind_${s.kind}` as StringKey)}</span>
-              <strong dir="auto">{s.title}</strong>
-              <p dir="auto">{s.why}</p>
-              {s.example && (
-                <>
-                  <pre className="code" dir="auto">{s.example}</pre>
-                  <button type="button" onClick={() => onUsePrompt(s.example!)}>{t("coachUse")}</button>
-                </>
-              )}
-            </div>
-          ))}
+                        <div key={i} className={`coach-tip ${s.kind}`}>
+                          <span className="pill" dir="auto">{t(`coachKind_${s.kind}` as StringKey)}</span>
+                          <strong dir="auto">{s.title}</strong>
+                          <p dir="auto">{s.why}</p>
+                          {s.example && (
+                            <>
+                              <pre className="code" dir="auto">{s.example}</pre>
+                              <button type="button" dir="auto" onClick={() => onUsePrompt(s.example!)}>{t("coachUse")}</button>
+                            </>
+                          )}
+                        </div>
+                      ))}
           {result.learned.length > 0 && (
             <p className="muted small" dir="auto">
               {t("coachLearned")} {result.learned.join(" · ")} — <a href="#/usage">{t("coachManage")}</a>

@@ -637,6 +637,14 @@ html, body { overflow-x: hidden; }
 .coach-tip { display: grid; gap: 6px; padding: var(--sp-3); border-radius: calc(12px * var(--r-scale, 1)); background: var(--panel-2); border: 1px solid var(--border); justify-items: start; }
 .coach-tip p { margin: 0; line-height: 1.5; color: var(--text-2); }
 .coach-tip pre { width: 100%; white-space: pre-wrap; margin: 0; }
+.coach-tip button { min-height: 44px; padding: 0 var(--sp-3); }
+.magic-tab-pause { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 44px; padding: 0 var(--sp-3); border-radius: var(--r-pill); border: 1px solid var(--border-strong); background: transparent; color: var(--text); font-size: var(--fs-2); cursor: pointer; }
+.magic-tab-pause[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+@media (max-width: 480px) {
+  .coach-tips { gap: 8px; }
+  .coach-tip { gap: 8px; }
+  .coach-tip button, .magic-tab-pause { min-height: 44px; min-width: 44px; }
+}
 .usage-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--sp-3); }
 .usage-stats > div { display: flex; flex-direction: column; gap: 2px; padding: 14px var(--sp-4); border: 1px solid var(--border); border-radius: calc(14px * var(--r-scale, 1)); background: var(--panel); }
 .usage-stats .big { font-size: 26px; font-weight: 500; }
