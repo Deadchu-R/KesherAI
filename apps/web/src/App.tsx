@@ -96,6 +96,7 @@ const CompanionPage = lazy(() => import("./pages/CompanionPage").then((m) => ({ 
 const HealthPage = lazy(() => import("./pages/HealthPage").then((m) => ({ default: m.HealthPage })));
 const ResearchLibraryPage = lazy(() => import("./pages/ResearchLibraryPage").then((m) => ({ default: m.ResearchLibraryPage })));
 const LogsPage = lazy(() => import("./pages/LogsPage").then((m) => ({ default: m.LogsPage })));
+const PlacesPage = lazy(() => import("./pages/PlacesPage"));
 const CanvasPage = lazy(() => import("./pages/CanvasPage").then((m) => ({ default: m.CanvasPage })));
 const NodesPage = lazy(() => import("./pages/NodesPage").then((m) => ({ default: m.NodesPage })));
 const TrainingPage = lazy(() => import("./pages/TrainingPage").then((m) => ({ default: m.TrainingPage })));
@@ -373,6 +374,7 @@ export function App() {
   else if (hash === "#/lead") page = <LeadChatPage />;
   else if (hash === "#/logs" || hash.startsWith("#/logs?")) page = <LogsPage />;
   else if (hash === "#/research" || hash.startsWith("#/research/")) page = <ResearchLibraryPage key={hash} {...(hash.length > 11 ? { id: safeDecode(hash.slice(11)) } : {})} />;
+  else if (hash === "#/places") page = <PlacesPage />;
   else if (hash === "#/canvas" || hash.startsWith("#/canvas/")) page = <CanvasPage key={hash} {...(hash.length > 9 ? { id: hash.slice(9) } : {})} />;
   else if (hash === "#/remote") page = <RemotePage />;
   else if (hash === "#/nodes") page = <NodesPage />;

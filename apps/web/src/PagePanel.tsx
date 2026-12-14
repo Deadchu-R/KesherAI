@@ -13,6 +13,7 @@ const APP_VIEW = {
   usage: lazy(() => import("./pages/Usage").then((m) => ({ default: m.UsagePage }))),
   health: lazy(() => import("./pages/HealthPage").then((m) => ({ default: m.HealthPage }))),
   logs: lazy(() => import("./pages/LogsPage").then((m) => ({ default: m.LogsPage }))),
+  places: lazy(() => import("./pages/PlacesPage")),
   // The research library (saved Gemini reports), the same page inside the chat.
   research: lazy(() => import("./pages/ResearchLibraryPage").then((m) => ({ default: m.ResearchLibraryPage }))),
   updates: lazy(() => import("./pages/UpdatesPage").then((m) => ({ default: m.UpdatesPage }))),
