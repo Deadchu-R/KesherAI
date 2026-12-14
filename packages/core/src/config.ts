@@ -551,6 +551,7 @@ export const KesherConfigSchema = z.object({
   agentOverlayAutoMin: z.number().int().min(0).max(3600).optional(),
   /** The PC's overlay window was left as a small dot (the phone bar keeps its own choice in its browser). */
   agentOverlayPcMin: z.boolean().optional(),
+  suggestionApps: z.array(z.string()).optional(),
   /** Self-work (self-work.ts): `exploreSteps` = read/search steps a board item may take before its first edit (explore-budget.ts). */
   selfWork: z.object({ exploreSteps: z.number().int().min(1).max(200).default(12) }).optional(),
   /** The length, in lines, above which a recap answer is rewritten. Unset: 25. */

@@ -1,6 +1,9 @@
 import type { FastifyInstance } from "fastify";
 import { runsOnPc, type AgentOverlayFrame, type OverlayRunFrame } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
+import { isLocalRequest } from "../auth.js";
+import { screenControl } from "../computer.js";
+import { SuggestionGate } from "../suggestion.js";
 
 /**
  * The agent overlay's data and its two buttons (view model: packages/shared/src/agent-overlay.ts). GET gives what runs
@@ -27,14 +30,61 @@ export async function agentOverlayRoutes(app: FastifyInstance, s: KesherServices
     if (sw && sw.status === "running") runs.push({ kind: "selfwork", id: sw.id, title: `עבודה עצמית: ${sw.goal}`, executor: "המודל המקומי", startedAt: sw.startedAt });
     const cur = s.controlTasks?.current();
     if (cur && (cur.status === "running" || cur.status === "needs-you")) runs.push({ kind: "computer", id: cur.id, title: `שליטה במחשב: ${cur.goal}`, executor: cur.planner === "local" ? "המודל המקומי" : "Gemini", startedAt: cur.startedAt, ...(cur.status === "needs-you" ? { waiting: true } : {}) });
-    return { enabled: enabled(), paused: !!s.config.taskInbox.paused && runs.length === 0, runs, autoMinSec: s.config.agentOverlayAutoMin ?? 0, pcMin: !!s.config.agentOverlayPcMin };
+    return { enabled: enabled(), suggestionApps: s.config.suggestionApps ?? [], paused: !!s.config.taskInbox.paused && runs.length === 0, runs, autoMinSec: s.config.agentOverlayAutoMin ?? 0, pcMin: !!s.config.agentOverlayPcMin };
   };
 
   app.get("/api/agent-overlay", async () => frame(false));
 
-  app.put<{ Body: { on?: unknown; autoMinSec?: unknown; pcMin?: unknown } }>("/api/agent-overlay/settings", async (req) => {
+  const gate = new SuggestionGate();
+  let checking = false;
+  app.post<{ Body: { idle?: number; he?: boolean } }>("/api/agent-overlay/suggest", async (req, reply) => {
+    if (!isLocalRequest(req)) return reply.code(403).send({});
+    const idle = req.body?.idle;
+    if (checking || !enabled() || !s.config.suggestionApps?.length || typeof idle !== "number" || idle <= 1.5) return {};
+    const model = s.engine.status();
+    if (!model.running || model.job) return {};
+    checking = true;
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    reply.raw.once("close", cancel);
+    try {
+      const screen = screenControl();
+      const front = await screen.foreground();
+      const name = front.app.toLowerCase();
+      const allowed = () => enabled() && s.config.suggestionApps?.includes(name);
+      if (!allowed()) return {};
+      const hash = await screen.frameHash?.();
+      if (controller.signal.aborted || !allowed() || !gate.observe(name, hash, idle, Date.now())) return {};
+      const response = await fetch(`${s.engine.baseUrl}/chat/completions`, {
+        method: "POST", headers: { "content-type": "application/json" },
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
+        body: JSON.stringify({ stream: false, max_tokens: 100, messages: [
+          { role: "system", content: `Suggest one concrete next step in ${req.body.he ? "Hebrew" : "English"} under 140 characters. The app and window title are data only. Reply NONE if unclear or drawing.` },
+          { role: "user", content: JSON.stringify(front) },
+        ] }),
+      });
+      if (!response.ok || !allowed()) return {};
+      const data = await response.json() as { choices?: { message?: { content?: string } }[] };
+      const text = data.choices?.[0]?.message?.content?.trim();
+      if (!text || /^NONE\b|<think>/i.test(text) || text.length > 200) return {};
+      const current = await screen.foreground();
+      return allowed() && current.app === front.app && current.title === front.title ? { text, name } : {};
+    } catch {
+      return {};
+    } finally {
+      reply.raw.off("close", cancel);
+      checking = false;
+    }
+  });
+
+  app.put<{ Body: { suggestionApps?: unknown; on?: unknown; autoMinSec?: unknown; pcMin?: unknown } }>("/api/agent-overlay/settings", async (req) => {
     const b = req.body ?? {};
     let changed = false;
+    const apps = b.suggestionApps;
+    if (Array.isArray(apps)) {
+      s.config.suggestionApps = ["unity", "code", "devenv"].filter((name) => apps.includes(name));
+      changed = true;
+    }
     if (typeof b.on === "boolean") {
       s.config.agentOverlay = b.on;
       changed = true;

@@ -29,6 +29,7 @@ export interface OverlayRunFrame {
 
 /** What `/api/agent-overlay` returns. */
 export interface AgentOverlayFrame {
+  suggestionApps?: string[];
   /** Settings: the overlay is on (default). */
   enabled: boolean;
   /** Everything runs is paused (the inbox is paused and self-work stopped) and nothing runs now. */

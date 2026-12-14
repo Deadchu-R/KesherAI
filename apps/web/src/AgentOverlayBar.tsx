@@ -120,10 +120,11 @@ export function AgentOverlayBar() {
  * The setting that turns the overlay (the PC's corner window and this bar) on or off.
  */
 export function AgentOverlayToggle() {
+  const [apps, setApps] = useState<string[]>([]);
   const [on, setOn] = useState<boolean | undefined>();
   const [auto, setAuto] = useState(0);
   useEffect(() => {
-    void api<AgentOverlayFrame>("/api/agent-overlay").then((f) => { setOn(f.enabled); setAuto(f.autoMinSec ?? 0); }, () => undefined);
+    void api<AgentOverlayFrame>("/api/agent-overlay").then((f) => { setOn(f.enabled); setApps(f.suggestionApps ?? []); setAuto(f.autoMinSec ?? 0); }, () => undefined);
   }, []);
   if (on === undefined) return null;
   const setAutoSec = (v: number) => void api<{ autoMinSec: number }>("/api/agent-overlay/settings", { method: "PUT", body: { autoMinSec: v } }).then((r) => setAuto(r.autoMinSec), (e: Error) => toast(e.message));
@@ -133,6 +134,17 @@ export function AgentOverlayToggle() {
       <label className="row small">
         <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} /> {L("חלון צף על המחשב כשסוכנים פועלים עליו לבד (הפס הירוק באפליקציה: הגדרות › מראה)", "Floating window on the PC while agents act on it by themselves (the in-app green bar: Settings › Appearance)")}
       </label>
+      {on && <fieldset className="small">
+        <legend>{L("הצעות בזמן מנוחה לפי כותרת החלון (מודל מקומי, Windows)", "Idle suggestions from the window title (local model, Windows)")}</legend>
+        {Object.entries({ unity: "Unity", code: "VS Code", devenv: "Visual Studio" }).map(([name, label]) => (
+          <label className="row" key={name}>
+            <input type="checkbox" checked={apps.includes(name)} onChange={(e) => {
+              const suggestionApps = e.target.checked ? [...apps, name] : apps.filter((a) => a !== name);
+              void api("/api/agent-overlay/settings", { method: "PUT", body: { suggestionApps } }).then(() => setApps(suggestionApps), (err: Error) => toast(err.message));
+            }} /> {label}
+          </label>
+        ))}
+      </fieldset>}
       {on && (
         <label className="row small ao-auto">
           <span>{L("הקטנה לנקודה לבד אחרי", "Shrink to a dot by itself after")}</span>
