@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
+import { SheetHandle } from "../SheetHandle";
 import { toast } from "../library";
 import { GameSearch, type GameHit, type ProjectHits } from "../engine/GameSearch";
 import { GameSource } from "../engine/GameSource";
@@ -257,7 +258,7 @@ function SyncSheet({ project, onClose, onChange }: { project?: Project; onClose:
   return (
     <div className="hsheet-wrap" onClick={onClose}>
       <div className="hsheet games-sheet" role="dialog" aria-modal="true" aria-label={L("סנכרון והתנגשויות", "Sync and conflicts")} onClick={(e) => e.stopPropagation()}>
-        <div className="hsheet-handle" aria-hidden />
+        <SheetHandle onDismiss={onClose} />
         <div className="hd">
           <b className="grow">{L("סנכרון והתנגשויות", "Sync and conflicts")}{project ? ` · ${project.name}` : ""}</b>
           <button type="button" className="ghost small" onClick={onClose} aria-label={L("סגור", "Close")}>✕</button>

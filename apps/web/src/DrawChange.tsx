@@ -3,6 +3,7 @@ import { Annotator, type Annotated } from "./Annotator";
 import { api, withToken } from "./api";
 import { changeRequestText, type ChangeEngine } from "./chat/change-request";
 import { getLocale, he$, t } from "./i18n";
+import { SheetHandle } from "./SheetHandle";
 import { createConversation } from "./library";
 import { uploadToConversation } from "./phone";
 
@@ -103,7 +104,7 @@ export function DrawChange({ project, src, onClose }: { project?: GameRef; src?:
     return (
       <div className="hsheet-wrap" onClick={onClose}>
         <div className="hsheet draw-change" role="dialog" aria-modal="true" aria-label={L("לצייר שינוי", "Draw a change")} onClick={(e) => e.stopPropagation()}>
-          <div className="hsheet-handle" aria-hidden />
+          <SheetHandle onDismiss={onClose} />
           <div className="hd">
             <b className="grow">{L("לצייר שינוי", "Draw a change")}{project ? ` · ${project.name}` : ""}</b>
             <button type="button" className="ghost small" onClick={onClose} aria-label={L("סגור", "Close")}>✕</button>
@@ -127,7 +128,7 @@ export function DrawChange({ project, src, onClose }: { project?: GameRef; src?:
   return (
     <div className="hsheet-wrap" onClick={busy ? undefined : onClose}>
       <form className="hsheet draw-change stack" role="dialog" aria-modal="true" aria-label={L("לשלוח בקשת שינוי", "Send a change request")} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void send(); }}>
-        <div className="hsheet-handle" aria-hidden />
+        <SheetHandle onDismiss={busy ? undefined : onClose} />
         <div className="hd">
           <b className="grow">{L("בקשת שינוי למנוע", "Change request to the engine")}</b>
           <button type="button" className="ghost small" disabled={busy} onClick={onClose} aria-label={L("סגור", "Close")}>✕</button>

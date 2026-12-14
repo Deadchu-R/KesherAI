@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { getLocale, he$ } from "../i18n";
-import { editPreview, editStats, isSwipeDown, type NextEdit } from "./next-edit";
+import { SheetHandle } from "../SheetHandle";
+import { editPreview, editStats, type NextEdit } from "./next-edit";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -18,7 +19,6 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
  */
 export default function NextEditSheet(p: { path: string; doc: string; edit: NextEdit; onApply: () => void; onDismiss: () => void }) {
   const box = useRef<HTMLDivElement>(null);
-  const start = useRef<{ x: number; y: number } | null>(null);
   const { added, removed } = editStats(p.doc, p.edit);
   const { old, next } = editPreview(p.doc, p.edit);
   const name = p.path.replace(/\\/g, "/").split("/").pop() || p.path;
@@ -30,7 +30,7 @@ export default function NextEditSheet(p: { path: string; doc: string; edit: Next
     const key = (e: KeyboardEvent) => e.key === "Escape" && dismiss.current();
     const tap = (e: PointerEvent) => {
       const el = e.target as HTMLElement | null;
-      if (box.current && el && !box.current.contains(el) && !el.closest(".code-toolbar")) dismiss.current();
+      if (box.current && el && !box.current.contains(el) && !el.closest(".code-toolbar, img, .shot-lightbox")) dismiss.current();
     };
     document.addEventListener("keydown", key);
     document.addEventListener("pointerdown", tap);
@@ -46,15 +46,8 @@ export default function NextEditSheet(p: { path: string; doc: string; edit: Next
       className="next-edit-sheet"
       role="dialog"
       aria-label={L("עריכה מוצעת", "Suggested edit")}
-      onTouchStart={(e) => (start.current = { x: e.touches[0]!.clientX, y: e.touches[0]!.clientY })}
-      onTouchEnd={(e) => {
-        const s = start.current;
-        const t = e.changedTouches[0];
-        start.current = null;
-        if (s && t && isSwipeDown(s.x, s.y, t.clientX, t.clientY)) p.onDismiss();
-      }}
     >
-      <span className="next-edit-grip" aria-hidden="true" />
+      <SheetHandle className="next-edit-grip" onDismiss={p.onDismiss} />
       <div className="next-edit-head">
         <span aria-hidden="true">✨</span>
         <span className="next-edit-title">
