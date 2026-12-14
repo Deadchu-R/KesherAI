@@ -32,6 +32,7 @@ export async function buildLeadSession(root: string, s: KesherServices): Promise
     },
   });
   await lead.load();
-  setInterval(() => void lead.tick().catch((e: Error) => console.warn(`[lead] look failed: ${e.message}`)), 60_000).unref?.();
+  // Stopped by the server's close (server.ts), so no tick runs against closed services.
+  lead.start(60_000);
   return lead;
 }

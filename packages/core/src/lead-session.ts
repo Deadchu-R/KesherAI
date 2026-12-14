@@ -38,6 +38,7 @@ export class LeadSession {
   private readonly startedAt: number;
   private readonly now: () => number;
   private drainTold = false;
+  private look?: ReturnType<typeof setInterval>;
 
   /** @param d - The file, the clock, the channel, the wake, the notice and the drain flag. */
   constructor(private readonly d: LeadSessionDeps = {}) {
@@ -106,6 +107,28 @@ export class LeadSession {
   private async clear(): Promise<void> {
     delete this.note;
     if (this.d.file) await rm(this.d.file, { force: true }).catch(() => undefined);
+  }
+
+  /**
+   * Starts the repeating look ({@link tick}); a second call replaces the first. The timer does not keep the process up.
+   *
+   * @param everyMs - How often to look (the server uses one minute).
+   */
+  start(everyMs = 60_000): void {
+    this.stop();
+    this.look = setInterval(() => void this.tick().catch((e: Error) => console.warn(`[lead] look failed: ${e.message}`)), everyMs);
+    this.look.unref?.();
+  }
+
+  /** Stops the repeating look (the server's close), so no tick runs against closed services. */
+  stop(): void {
+    if (this.look) clearInterval(this.look);
+    this.look = undefined;
+  }
+
+  /** @returns Whether the repeating look is running (tests). */
+  looking(): boolean {
+    return this.look !== undefined;
   }
 
   /**

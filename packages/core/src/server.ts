@@ -1760,6 +1760,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // Background work started before the app existed: the reader's timer stops, and the gate's plan restore is awaited,
   // so nothing touches the data folder after close (tests remove it right after; Windows refused while it was open).
   app.addHook("onClose", async () => { services.geminiReader?.stop(); await gateRestore; });
+  app.addHook("onClose", async () => services.leadSession?.stop());
   app.addHook("onClose", async () => claudeUsage.stop());
   app.addHook("onClose", async () => pcAlive.stop());
   app.addHook("onClose", async () => services.cpuModels?.stop());

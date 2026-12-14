@@ -87,3 +87,14 @@ test("lead session: no note when the lead was quiet, and the drain notice goes o
   await lead.tick();
   assert.equal(posts.length, 2);
 });
+
+test("lead session: the repeating look starts once and stops on close", () => {
+  const lead = new LeadSession({ now: () => 0 });
+  assert.equal(lead.looking(), false);
+  lead.start(60_000);
+  lead.start(60_000);
+  assert.equal(lead.looking(), true);
+  lead.stop();
+  assert.equal(lead.looking(), false);
+  lead.stop();
+});
