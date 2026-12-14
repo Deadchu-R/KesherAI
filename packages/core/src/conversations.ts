@@ -37,6 +37,7 @@ import { doctorTool } from "./doctor.js";
 import { projectAgents, type AgentDef } from "./agents.js";
 import { findEngines, readProject } from "./unreal-install.js";
 import { JobStore } from "./jobs.js";
+import { SYNC_SUBFOLDER } from "./library.js";
 import { gameTools } from "./chat-tools-games.js";
 import { unityTurns } from "./unity-turns.js";
 import { asksToBrowse, CHAT_TOOL_GROUPS, computerGroup, connectorKey, forTelegram, groupOfTool, withoutOff } from "./chat-tool-groups.js";
@@ -212,13 +213,13 @@ export class ConversationManager {
   /** Whether an Unreal Engine is installed here (checked in the background). */
   private unrealEngines = false;
   private unrealCheckedAt = 0;
-  /** Long builds that keep running across a KesherAI restart (~/.kesher/jobs). */
-  private jobsStore?: JobStore;
-  /** @returns The long-job store (made on first use). */
-  jobs(): JobStore {
-    this.jobsStore ??= new JobStore(join(this.deps.outputsDir, "..", "jobs"));
-    return this.jobsStore;
-  }
+  /** Long builds that keep running across a KesherAI restart (Library/KesherAI/jobs). */
+    private jobsStore?: JobStore;
+    /** @returns The long-job store (made on first use). */
+    jobs(): JobStore {
+      this.jobsStore ??= new JobStore(join(this.deps.library.root, SYNC_SUBFOLDER, "jobs"));
+      return this.jobsStore;
+    }
 
   /** Looks for installed Unreal engines at most every 5 minutes, without waiting. */
   private checkUnreal(): void {

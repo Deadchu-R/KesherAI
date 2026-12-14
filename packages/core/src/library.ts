@@ -108,6 +108,11 @@ export class Library {
     private readonly syncFolder: () => string | undefined,
   ) {}
 
+  /** The library's root folder (used by subsystems that keep their own files beside it, e.g. jobs). */
+  get root(): string {
+    return this.dir;
+  }
+
   private path(kind: Kind, id: string, root = this.dir): string {
     if (!/^[\w-]+$/.test(id)) throw new Error(`Invalid id "${id}"`);
     return join(root, kind, `${id}.json`);
