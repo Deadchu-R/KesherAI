@@ -10,11 +10,12 @@
  * Pure (no I/O), so it runs on the PC, in the hub page and in tests alike.
  */
 import type { ClaudeState } from "./claude-code.js";
+import type { CodexState } from "./codex.js";
 import type { AntigravityQuota, FreeProviderState, GeminiChatState, GeminiCodeState, InboxExecutor, OpencodeState, RelayReport } from "./task-inbox.js";
 import { EXECUTOR_NAMES } from "./quota-failover.js";
 
 /** Which family a row belongs to: picks its icon on the page (the same as the Tasks tab's agent chips). */
-export type QuotaKind = "antigravity" | "ghostcli" | "opencode" | "gemini" | "gemini-code" | "gemini-chat" | "free" | "local" | "claude";
+export type QuotaKind = "antigravity" | "ghostcli" | "opencode" | "gemini" | "gemini-code" | "gemini-chat" | "free" | "local" | "claude" | "codex";
 
 /** A row's overall state: room left, under a fifth left, used up (or blocked), switched off / not set up, or unknown. */
 export type QuotaState = "ok" | "low" | "out" | "off" | "unknown";
@@ -110,6 +111,10 @@ export interface ProviderQuotaInput {
     geminiChat?: GeminiChatState;
     geminiChatDailyCap?: number;
     claude?: ClaudeState;
+    /** Codex (ChatGPT Plus, trial 14.12): its state and trial report, whether it is on, and its daily cap. */
+    codex?: CodexState;
+    codexEnabled?: boolean;
+    codexDailyCap?: number;
     free?: FreeProviderState[];
     /** Antigravity's plan ran out (InboxState.quota): back after `until`. */
     quota?: { until: number };
@@ -282,6 +287,11 @@ export function buildProviderQuotas(input: ProviderQuotaInput): ProviderQuota[] 
     out.push({ id: "claude", kind: "claude", group: "tasks", name: CLAUDE, state: apiKey ? "off" : until ? "out" : stateOf(bars), bars, today: { runs: c.used }, ...(c.tokensToday ? { tokensToday: c.tokensToday } : {}), ...(until ? { until } : {}), ...(q ? { readAt: q.at } : {}), ...(apiKey ? { offWhy: "api-key" as const } : {}) });
   } else out.push({ id: "claude", kind: "claude", group: "tasks", name: CLAUDE, state: "unknown", bars: [] });
 
+  // Codex (the ChatGPT Plus trial, 14.12): today's tasks against its cap, its limit, and its success per task with only
+  // failures on Codex's side counted (as GhostCLI's). Listed only when the PC has Codex support.
+  const cx = inbox.codex;
+  if (cx) out.push(codexRow(cx, inbox.codexEnabled === true, inbox.codexDailyCap, now));
+
   // The local model: no quota, only whether it is loaded now.
   const l = input.local;
   if (l) {
@@ -311,7 +321,39 @@ export function buildProviderQuotas(input: ProviderQuotaInput): ProviderQuota[] 
   return out.slice(0, QUOTA_LIMITS.items);
 }
 
-const KINDS: readonly QuotaKind[] = ["antigravity", "ghostcli", "opencode", "gemini", "gemini-code", "gemini-chat", "free", "local", "claude"];
+/**
+ * Codex's Quotas row: off with why (not installed, signed out, an API key, or turned off), else today's tasks against the
+ * cap, out until a limit's end, and the trial report per task (only failures on Codex's side count).
+ *
+ * @param cx - Codex's state.
+ * @param enabled - Settings › Task inbox › Codex is on.
+ * @param cap - Its daily cap.
+ * @param now - The clock (ms).
+ */
+function codexRow(cx: CodexState, enabled: boolean, cap: number | undefined, now: number): ProviderQuota {
+  const base = { id: "codex", kind: "codex" as const, group: "tasks" as const, name: EXECUTOR_NAMES.codex };
+  const r = cx.report;
+  const until = cx.until !== undefined && cx.until > now ? cx.until : undefined;
+  const bar: QuotaBar = { label: "day", used: cx.used, ...(cap ? { limit: cap } : {}), ...(cap && cx.used >= cap ? { resetAt: nextUtcDay(now) } : {}) };
+  const offWhy: QuotaOffWhy | undefined = !cx.installed ? "not-installed" : cx.loggedIn === false || cx.account === "none" ? "signed-out" : cx.account === "api-key" ? "api-key" : undefined;
+  const d = r?.today;
+  return {
+    ...base,
+    state: offWhy || !enabled ? "off" : until ? "out" : stateOf([bar]),
+    bars: cx.installed ? [bar] : [],
+    ...(offWhy ? { offWhy } : {}),
+    ...(d ? { today: { runs: d.runs, done: d.done, partial: d.partial, failed: d.failed, rateLimited: d.rateLimited } } : { today: { runs: cx.used } }),
+    ...(d?.byTask.tasks ? { todayByTask: { tasks: d.byTask.tasks, done: d.byTask.done, failed: d.byTask.failed, stopped: d.byTask.stopped, server: d.byTask.server, limited: d.byTask.limited, ...(d.successPct !== undefined ? { successPct: d.successPct } : {}) } } : {}),
+    ...(r?.byTask?.tasks ? { byTask: { tasks: r.byTask.tasks, done: r.byTask.done, failed: r.byTask.failed, stopped: r.byTask.stopped, server: r.byTask.server ?? 0, limited: r.byTask.limited, ...(r.taskSuccessPct !== undefined ? { successPct: r.taskSuccessPct } : {}), ...(r.taskSuccessPctAll !== undefined ? { successPctAll: r.taskSuccessPctAll } : {}) } } : {}),
+    ...(r?.runs ? { total: { runs: r.runs, done: r.done, partial: r.partial, failed: r.failed, rateLimited: r.rateLimited, ...(r.since ? { since: r.since } : {}) } } : {}),
+    ...(r?.avgMinutes !== undefined ? { avgMinutes: r.avgMinutes } : {}),
+    ...(cx.tokensToday ? { tokensToday: cx.tokensToday } : {}),
+    ...(until ? { until } : {}),
+    readAt: cx.checkedAt ?? now,
+  };
+}
+
+const KINDS: readonly QuotaKind[] = ["antigravity", "ghostcli", "opencode", "gemini", "gemini-code", "gemini-chat", "free", "local", "claude", "codex"];
 const STATES: readonly QuotaState[] = ["ok", "low", "out", "off", "unknown"];
 const OFF_WHY: readonly QuotaOffWhy[] = ["not-installed", "signed-out", "api-key"];
 const ID = /^[\w-]{1,64}$/;

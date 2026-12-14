@@ -263,5 +263,6 @@ export const EXECUTOR_NAMES = {
     "gemini-chat": "Gemini chat",
     local: "Local model",
     claude: "Claude Code",
+    codex: "Codex",
     opus: "Claude Opus",
 };

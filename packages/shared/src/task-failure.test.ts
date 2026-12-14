@@ -53,6 +53,7 @@ test("rate limit, quota, auth, timeout, network, stall", () => {
   assert.equal(c({ status: "deferred-quota", note: "OpenCode Go limit reached" })!.code, "quota");
   const a = c({ status: "failed", note: "401 Unauthorized", http: 401 })!;
   assert.deepEqual([a.side, a.code, a.detail], ["provider", "auth", "HTTP 401"]);
+  assert.deepEqual([c({ status: "failed", note: "Codex's sign-in failed (401 Unauthorized); sign in again: run codex login and sign in with ChatGPT." })!.side, c({ status: "failed", note: "Codex's sign-in failed (x); sign in again: run codex login." })!.code], ["user", "auth"]);
   assert.deepEqual([c({ status: "failed", note: "GhostCLI has no model to offer now (check its key in Settings > Connections)." })!.side], ["user"]);
   assert.equal(c({ status: "partial", note: "Stopped at the 45-minute safety limit." })!.code, "timeout");
   assert.equal(c({ status: "failed", note: "fetch failed: ECONNRESET" })!.code, "network");

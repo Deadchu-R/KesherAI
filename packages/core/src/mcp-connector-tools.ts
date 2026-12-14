@@ -224,7 +224,7 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
         properties: {
           taskId: TASK_ID,
           action: { type: "string", enum: [...CONNECTOR_ACTIONS] },
-          to: { type: "string", description: "assign only: antigravity, local, opencode, ghostcli, gemini-code, gemini, claude or claude-code." },
+          to: { type: "string", description: "assign only: antigravity, local, opencode, ghostcli, gemini-code, gemini, codex, claude or claude-code." },
           confirm: { type: "boolean", description: "assign only: yes to stopping a running task (or re-running an ended one) first." },
           note: { type: "string", maxLength: 200, description: "done only: the commit or file that shows it is built (optional)." },
         },

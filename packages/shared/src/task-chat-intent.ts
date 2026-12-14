@@ -94,6 +94,7 @@ const TARGETS: ReadonlyArray<[RegExp, AssignTo]> = [
   [/antigravity|אנטי\s*-?גרביטי/i, "antigravity"],
   [/open\s*code|אופן\s*קוד/i, "opencode"],
   [/ghost\s*-?cli|גוסט/i, "ghostcli"],
+  [/codex|קודקס/i, "codex"],
   [/claude\s*code|קלוד\s*קוד/i, "claude-code"],
   [/claude|opus|קלוד|אופוס/i, "claude"],
   [/local|מקומי/i, "local"],

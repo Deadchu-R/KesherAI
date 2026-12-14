@@ -1,0 +1,278 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { buildProviderQuotas, todayTasksText } from "@kesher/shared";
+import { TaskInbox, codexMayTake, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
+import type { CodexCheck, CodexRunEnd } from "./codex-exec.js";
+
+/**
+ * The `codex` executor (OpenAI Codex CLI on the PC with Roee's ChatGPT plan, the trial of 14.12): off by default; on,
+ * a task runs by itself in its own worktree on a `codex/*` branch with its steps counted, is checked and pushed like the
+ * others; an API-key sign-in, a usage limit and the daily cap hold it back; a sign-in problem fails it for the user; a
+ * secret in what it read moves it to Claude; a sensitive task never reaches it; its trial report counts only failures
+ * on Codex's side. A local bare repo and a fake Codex stand in for GitHub and the CLI.
+ */
+
+const gitConfig = join(mkdtempSync(join(tmpdir(), "kesher-gitcfg-")), "gitconfig");
+writeFileSync(gitConfig, "[user]\n\tname = Someone Real\n\temail = someone.real@example.com\n[init]\n\tdefaultBranch = main\n");
+const git: RunCmd = async (cwd, args) => {
+  const r = spawnSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_CONFIG_GLOBAL: gitConfig, GIT_CONFIG_NOSYSTEM: "1" } });
+  return { code: r.status ?? -1, out: `${r.stdout ?? ""}${r.stderr ?? ""}` };
+};
+const sh = async (cwd: string, ...args: string[]) => {
+  const r = await git(cwd, args);
+  assert.equal(r.code, 0, `git ${args.join(" ")}: ${r.out}`);
+  return r.out.trim();
+};
+
+const TASK = (id: string, o: { risk?: string; paths?: string; goal?: string; files?: number } = {}) => `---
+id: ${id}
+title: Add a clear button ${id}
+executor: codex
+risk: ${o.risk ?? "medium"}
+allowed_paths: [${o.paths ?? "apps/**"}]
+check: git status
+max_files: ${o.files ?? 5}
+---
+
+## Goal
+${o.goal ?? 'Add a "Clear all" button.'}
+
+## Acceptance
+The button empties the list.
+`;
+
+/** A project with an origin and these tasks on its inbox branch. */
+async function setup(tasks: Record<string, string>) {
+  const root = mkdtempSync(join(tmpdir(), "kesher-codex-inbox-"));
+  const origin = join(root, "origin.git");
+  const repo = join(root, "repo");
+  await sh(root, "init", "--quiet", "--bare", "-b", "main", origin);
+  await sh(root, "clone", "--quiet", origin, repo);
+  await sh(repo, "checkout", "-q", "-b", "main");
+  mkdirSync(join(repo, "apps"), { recursive: true });
+  writeFileSync(join(repo, "apps", "a.ts"), "export const a = 1;\n");
+  await sh(repo, "add", "-A");
+  await sh(repo, "commit", "-q", "-m", "init");
+  await sh(repo, "push", "-q", "origin", "main");
+  const lead = join(root, "lead");
+  await sh(root, "clone", "--quiet", origin, lead);
+  await sh(lead, "checkout", "-q", "--orphan", "kesher-inbox");
+  await sh(lead, "rm", "-rfq", ".");
+  mkdirSync(join(lead, "tasks"), { recursive: true });
+  writeFileSync(join(lead, "tasks", "README.md"), "inbox\n");
+  for (const [id, text] of Object.entries(tasks)) writeFileSync(join(lead, "tasks", `${id}.md`), text);
+  await sh(lead, "add", "-A");
+  await sh(lead, "commit", "-q", "-m", "tasks");
+  await sh(lead, "push", "-q", "origin", "kesher-inbox");
+  return { root, repo };
+}
+
+/** A fake Codex: edits a file and reports two steps, or ends the way `end` says (after `read` was printed). */
+function fakeCodex(o: { check?: Partial<CodexCheck>; read?: string; end?: () => Partial<CodexRunEnd> | undefined } = {}) {
+  const runs: Array<{ model: string }> = [];
+  const codex: NonNullable<TaskInboxDeps["codex"]> = {
+    check: async () => ({ installed: true, version: "0.73.0", loggedIn: true, account: "chatgpt", ...o.check }),
+    run: async ({ worktree, model, onEvent, signal }) => {
+      runs.push({ model });
+      onEvent({ kind: "thread", id: "th-1" });
+      onEvent({ kind: "step", id: "item_1", step: { tool: "shell", args: { command: "bash -lc 'cat apps/a.ts'" } } });
+      if (o.read) onEvent({ kind: "output", text: o.read });
+      if (signal.aborted) return { code: null, ok: false, text: "", stderr: "" };
+      const end = o.end?.();
+      if (end) return { code: 1, ok: false, text: "", stderr: "", ...end };
+      onEvent({ kind: "step", id: "item_2", step: { tool: "edit", args: { changes: [{ path: "apps/a.ts", kind: "update" }] } } });
+      writeFileSync(join(worktree, "apps", "a.ts"), `export const a = ${runs.length + 1};\n`);
+      return { code: 0, ok: true, text: "Changed apps/a.ts.", threadId: "th-1", tokens: 250, stderr: "" };
+    },
+  };
+  return { codex, runs };
+}
+
+function inboxFor(repo: string, root: string, codex: TaskInboxDeps["codex"], settings: Record<string, unknown> = {}, now = () => Date.now()) {
+  const notes: string[] = [];
+  const inbox = new TaskInbox({
+    settings: () => ({ enabled: true, repo, branch: "kesher-inbox", dailyCap: 10, commands: ["git status"], handoff: false, ...settings }),
+    file: join(root, "inbox.json"),
+    git,
+    run: async (cwd, args) => (args[0] === "git" ? git(cwd, args.slice(1)) : { code: 1, out: "not in tests" }),
+    startAgent: () => Promise.reject(new Error("Antigravity must not start for a Codex task")),
+    notify: (t, b) => void notes.push(`${t} ${b}`),
+    busy: async () => ({ free: true, reasons: [] }),
+    ...(codex ? { codex } : {}),
+    now,
+  });
+  return { inbox, notes };
+}
+
+test("codexMayTake: code tasks a relay and a training service may get; security, research and (by default) large ones stay off", () => {
+  const base = { kind: "code" as const, risk: "medium" as const, allowedPaths: ["apps/**"], title: "Add a button", goal: "Add a clear button.", check: "git status", maxFiles: 5 };
+  assert.deepEqual(codexMayTake(base, false), { ok: true });
+  assert.equal(codexMayTake({ ...base, risk: "high" }, false).ok, false);
+  assert.equal(codexMayTake({ ...base, kind: "research" }, false).ok, false);
+  assert.equal(codexMayTake({ ...base, allowedPaths: ["packages/core/src/auth/**"] }, false).ok, false);
+  assert.equal(codexMayTake({ ...base, goal: "Rotate the API token and fix the password check." }, false).ok, false);
+  const big = codexMayTake({ ...base, size: "L" }, false);
+  assert.deepEqual([big.ok, !big.ok && big.sizeOnly], [false, true], "only the size: it goes to Claude");
+  assert.deepEqual(codexMayTake({ ...base, size: "L" }, true), { ok: true });
+});
+
+test("codex: off by default; on and signed in with ChatGPT it runs by itself on a codex/* branch, checked, pushed and counted", async () => {
+  const id = "c-20261214-01";
+  const { root, repo } = await setup({ [id]: TASK(id) });
+  const { codex, runs } = fakeCodex();
+  let settings: Record<string, unknown> = {};
+  const { inbox, notes } = inboxFor(repo, root, codex, {}, () => Date.now());
+  // The settings are read on every call: the same inbox sees Codex turned on later.
+  const real = inbox as unknown as { d: { settings: () => Record<string, unknown> } };
+  const base = real.d.settings;
+  real.d.settings = () => ({ ...base(), ...settings });
+  try {
+    await inbox.sync();
+    await inbox.pumpCodex();
+    let t = await inbox.task(id);
+    assert.deepEqual([t.runBy, t.status, runs.length], ["codex", "waiting", 0], "off by default: nothing runs");
+    assert.match(t.note ?? "", /Codex is off/);
+    settings = { codex: { enabled: true, model: "gpt-5-codex" } };
+    await inbox.pumpCodex();
+    await inbox.idle();
+    t = await inbox.task(id);
+    assert.deepEqual([t.status, t.pushed, t.steps, t.modelUsed], ["done", true, 2, "Codex · gpt-5-codex"]);
+    assert.match(t.branch, /^codex\/c-20261214-01-/);
+    assert.deepEqual(runs, [{ model: "gpt-5-codex" }]);
+    assert.match(await sh(repo, "ls-remote", "origin", t.branch), /refs\/heads\/codex\//);
+    await sh(repo, "fetch", "-q", "origin", t.branch);
+    assert.match(await sh(repo, "log", "-1", "--format=%B", "FETCH_HEAD"), /run by Codex/);
+    assert.ok(notes.some((n) => n.startsWith("◎ Codex התחיל משימה")), notes.join("\n"));
+    const st = await inbox.state(true);
+    assert.deepEqual([st.codex?.installed, st.codex?.account, st.codex?.used, st.codex?.tokensToday], [true, "chatgpt", 1, 250]);
+    assert.deepEqual(st.codex?.report?.today?.byTask, { tasks: 1, done: 1, failed: 0, stopped: 0, server: 0, limited: 0, handedOff: 0 });
+    // The Quotas row and the connector's text.
+    const row = buildProviderQuotas({ now: Date.now(), inbox: { codex: st.codex, codexEnabled: true, codexDailyCap: 20 } }).find((r) => r.id === "codex");
+    assert.deepEqual([row?.state, row?.bars[0]?.used, row?.bars[0]?.limit, row?.todayByTask?.successPct], ["ok", 1, 20, 100]);
+    assert.match(todayTasksText(row!), /today: 1 of 1 tasks done, 100% on its side/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("codex: an API-key sign-in holds every task back; the daily cap does too", async () => {
+  const a = "c-20261214-02";
+  const { root, repo } = await setup({ [a]: TASK(a) });
+  try {
+    const key = fakeCodex({ check: { account: "api-key" } });
+    const one = inboxFor(repo, root, key.codex, { codex: { enabled: true } });
+    await one.inbox.sync();
+    await one.inbox.pumpCodex();
+    const t = await one.inbox.task(a);
+    assert.deepEqual([t.status, key.runs.length], ["waiting", 0]);
+    assert.match(t.note ?? "", /API key; sign in with ChatGPT/);
+    const capped = fakeCodex();
+    const two = inboxFor(repo, root, capped.codex, { codex: { enabled: true, dailyCap: 0 } });
+    await two.inbox.pumpCodex();
+    assert.match((await two.inbox.task(a)).note ?? "", /Today's limit of 0 Codex tasks/);
+    assert.equal(capped.runs.length, 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("codex: a usage limit defers the task until the reset Codex named and marks Codex out; the report counts it as Codex's", async () => {
+  const id = "c-20261214-03";
+  const { root, repo } = await setup({ [id]: TASK(id) });
+  const until = Date.now() + 3 * 3_600_000;
+  const { codex, runs } = fakeCodex({ end: () => (runs.length === 1 ? { error: "You've hit your usage limit.", limit: { until } } : undefined) });
+  const { inbox } = inboxFor(repo, root, codex, { codex: { enabled: true }, failover: { enabled: false } });
+  try {
+    await inbox.sync();
+    await inbox.pumpCodex();
+    await inbox.idle();
+    const t = await inbox.task(id);
+    assert.deepEqual([t.status, t.retryAt, runs.length], ["deferred-quota", until, 1]);
+    assert.match(t.note ?? "", /Codex's usage limit was reached/);
+    const st = await inbox.state(true);
+    assert.equal(st.codex?.until, until);
+    assert.ok(st.limits?.some((l) => l.provider === "codex" && l.until === until));
+    assert.equal(st.codex?.report?.today?.byTask.limited, 1);
+    assert.equal(st.codex?.report?.today?.successPct, 0);
+    await inbox.pumpCodex();
+    assert.equal(runs.length, 1, "nothing starts before the reset");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("codex: a sign-in problem fails the task for the user (sign in again) and is not counted against Codex", async () => {
+  const id = "c-20261214-04";
+  const { root, repo } = await setup({ [id]: TASK(id) });
+  const { codex } = fakeCodex({ end: () => ({ error: "401 Unauthorized: token expired", auth: true }) });
+  const { inbox } = inboxFor(repo, root, codex, { codex: { enabled: true } });
+  try {
+    await inbox.sync();
+    await inbox.pumpCodex();
+    await inbox.idle();
+    const t = await inbox.task(id);
+    assert.equal(t.status, "failed", "not retried: it would only fail the same way until the user signs in");
+    assert.match(t.note ?? "", /sign in again: run codex login/);
+    assert.deepEqual([t.failure?.code, t.failure?.side], ["auth", "user"]);
+    const st = await inbox.state(true);
+    assert.equal(st.codex?.loggedIn, false, "held back until it is checked again");
+    assert.deepEqual(st.codex?.report?.today?.byTask.stopped, 1);
+    assert.equal(st.codex?.report?.today?.successPct, undefined);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("codex: a sensitive task never reaches Codex (it goes to Claude); a secret in what it read stops the run and moves it to Claude", async () => {
+  const sens = "c-20261214-05";
+  const leak = "c-20261214-06";
+  const { root, repo } = await setup({ [sens]: TASK(sens, { paths: "packages/core/src/auth/**" }), [leak]: TASK(leak) });
+  // Built from parts, so no scanner mistakes this test file for a real token.
+  const key = "ghp" + "_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8";
+  const { codex, runs } = fakeCodex({ read: `TOKEN=${key}` });
+  const { inbox } = inboxFor(repo, root, codex, { codex: { enabled: true } });
+  try {
+    await inbox.sync();
+    // Each run's end starts the next pump by itself; a few rounds let both tasks settle.
+    for (let i = 0; i < 4; i++) {
+      await inbox.pumpCodex();
+      await inbox.idle();
+    }
+    const s = await inbox.task(sens);
+    assert.deepEqual([s.runBy, s.status, s.movedFrom?.from], ["claude", "waiting", "codex"]);
+    assert.match(s.note ?? "", /not for Codex/);
+    const l = await inbox.task(leak);
+    assert.equal(runs.length, 1, "only the clean task ran");
+    assert.deepEqual([l.runBy, l.movedFrom?.from], ["claude", "codex"]);
+    assert.match(l.note ?? "", /holds a secret/);
+    assert.ok(!(l.watchLog ?? []).some((w) => w.text.includes(key)), "the secret itself is never written down");
+    const st = await inbox.state(true);
+    assert.equal(st.codex?.report?.byTask?.stopped, 1, "a privacy stop is KesherAI's, not counted against Codex");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("codex: a server failure waits and goes again (serverDrops), counted as Codex's server", async () => {
+  const id = "c-20261214-07";
+  const { root, repo } = await setup({ [id]: TASK(id) });
+  const { codex } = fakeCodex({ end: () => ({ error: "stream disconnected: 503 Service Unavailable", server: true }) });
+  const { inbox } = inboxFor(repo, root, codex, { codex: { enabled: true }, failover: { enabled: false } });
+  try {
+    await inbox.sync();
+    await inbox.pumpCodex();
+    await inbox.idle();
+    const t = await inbox.task(id);
+    assert.deepEqual([t.status, t.serverDrops], ["deferred-quota", 1]);
+    assert.match(t.note ?? "", /Codex server unavailable, retrying in 2 min/);
+    assert.ok((t.retryAt ?? 0) > Date.now());
+    const st = await inbox.state(true);
+    assert.equal(st.codex?.report?.today?.byTask.server, 1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

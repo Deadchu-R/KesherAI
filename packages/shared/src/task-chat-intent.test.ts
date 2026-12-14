@@ -53,6 +53,8 @@ test("give to: Gemini code is not Gemini; an unknown target is left to the model
   assert.equal((r.actions[0] as { to: string }).to, "gemini-code");
   assert.equal((proposal("תן את דף הגדרות ל-GhostCLI").actions[0] as { to: string }).to, "ghostcli");
   assert.equal(parseIntent("give the travel page to the moon", board, NOW), undefined);
+  assert.equal((proposal("give the travel page to Codex").actions[0] as { to: string }).to, "codex");
+  assert.equal((proposal("תן את דף הגדרות לקודקס").actions[0] as { to: string }).to, "codex");
 });
 
 test("duplicates and finished work: skips only tasks that have not started, keeps the earliest, and is destructive", () => {

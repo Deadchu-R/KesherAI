@@ -6,14 +6,15 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { FailureWatch, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
+import { FailureWatch, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, codexSettingsOf, type CodexSettings, type CodexState, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
 import { attentionNote, cleanBuiltNote, inAutonomousWindow, nextScheduleChange, normalizeSchedule, stuckMinutes, stuckNote, stuckOutcome, stuckStopActive, type StuckStopRecord, WINDOW_NOTE, validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
 import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { applyStepRules, checkStepEdit, isEditedStep, stepCommandOf, stepRuleKey, changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
-import { isPrivacySkip } from "./privacy-guard.js";
+import { isPrivacySkip, readLeaks } from "./privacy-guard.js";
+import { codexCheckBlock, type CodexCheck, type CodexEvent, type CodexRunEnd } from "./codex-exec.js";
 import { buildChatCodeQueue, chatCodeEligible, chatCodeFiles, checkChatDiff, geminiChatRoom } from "./chat-code.js";
 import { buildChatCodeView, checkChatCodeFields, type ChatCodeCheck, type ChatCodeFields } from "./chat-code-view.js";
 import { DispatchAsk, measureDispatch, type DispatchMeasure } from "./dispatch-ask.js";
@@ -195,6 +196,16 @@ export interface TaskInboxDeps {
     run: (o: { worktree: string; prompt: string; model: string; commands: readonly string[]; signal: AbortSignal; onEvent: (e: ClaudeEvent) => void; attach: (send: (text: string) => Promise<void>) => void }) => Promise<ClaudeRunEnd>;
   };
   /**
+   * OpenAI Codex CLI on this PC (codex-exec.ts; absent: none can run), signed in with the user's ChatGPT plan. `check`:
+   * installed and signed in (`codex login status`; the login is never read). `run`: one task headless in the worktree;
+   * it resolves with how the run ended (a limit, a sign-in or a server problem told apart) and rejects only when the
+   * program could not start.
+   */
+  codex?: {
+    check: () => Promise<CodexCheck>;
+    run: (o: { worktree: string; prompt: string; model: string; signal: AbortSignal; onEvent: (e: CodexEvent) => void }) => Promise<CodexRunEnd>;
+  };
+  /**
    * Second models for the run guard (agent-watch.ts). `ask`: a model other than the agent's, for one rescue hint and the
    * end review: the local chat model when loaded and idle, else an open free provider, never a paid one; `canTrain`
    * false means a service that may train on prompts must not get it. `look`: the small local router model for the
@@ -280,6 +291,10 @@ interface Saved {
   chatAgents?: Record<string, ChatCodeSeen>;
   /** Claude Code: tasks started today (UTC), and the end of a usage limit its CLI reported (ms since epoch). */
   claude?: { date: string; used: number; tokens?: number; until?: number };
+  /** Codex: tasks started today (UTC), tokens reported, and the end of a usage limit it reported (ms since epoch). */
+  codex?: { date: string; used: number; tokens?: number; until?: number };
+  /** Codex's runs for its trial report (the shape of the relay's; per task, failures on Codex's side only), the last 200. */
+  codexLog?: RelayRun[];
   /** The free services (shared FREE_PROVIDERS), by connection id: today's requests (UTC; failed ones too), the day's limit when known, and a stop until a time (402, 429 or the limit). */
   free?: Record<string, { date: string; used: number; limit?: number; until?: number }>;
   /** Research → tasks (research-tasks.ts): reports read (path → blob id), tasks not made yet, and the ones made. */
@@ -759,7 +774,8 @@ export class TaskInbox {
     const fo = { ...FAILOVER_DEFAULTS, ...((given.failover as Partial<FailoverSettings> | undefined) ?? {}) };
     const failover: FailoverSettings = { ...fo, code: cleanFailoverOrder("code", fo.code), research: cleanFailoverOrder("research", fo.research) };
     const dispatch = dispatchConfigOf(given.dispatch as Partial<DispatchConfig> | undefined);
-    return { ...INBOX_DEFAULTS, ...given, askBeforeNext: ask, opencode, ghostcli, geminiCode, geminiChat, claude, failover, dispatch } as InboxSettings;
+    const codex = codexSettingsOf(given.codex);
+    return { ...INBOX_DEFAULTS, ...given, askBeforeNext: ask, opencode, ghostcli, geminiCode, geminiChat, claude, codex, failover, dispatch } as InboxSettings;
   }
 
   /** The dispatcher's settings (D6), with the defaults filled in. */
@@ -1204,6 +1220,7 @@ export class TaskInbox {
     // Antigravity searches by itself.
     const searchUntil = t.kind === "research" && t.searchTries && (this.saved.searchUntil ?? 0) > now ? this.saved.searchUntil : undefined;
     const claude = this.claudeBlocked();
+    const codexNo = this.d.codex ? this.codexBlocked({ ignoreRun: true }) : undefined;
     const at = (ms: number | undefined) => (ms ? ` till ${hhmmUtc(ms)}` : "");
     const out = (until: number | undefined, reason: string): ExecutorRoom => ({ open: false, reason, ...(until ? { until } : {}) });
     // What is left of a daily allowance, for choosing the target with the most room and for the note.
@@ -1218,6 +1235,8 @@ export class TaskInbox {
       local: { open: mine("local") || !!this.d.board, left: 0 },
       // Claude Code is never a target (not in a fallback order); only whether a task on it is stopped by its limits.
       claude: claude && claude.code === 429 && claude.until ? out(claude.until, `limit reached${at(claude.until)}`) : { open: true },
+      // Codex is never a target (not in a fallback order); only whether a task on it is held by its limit or today's cap.
+      codex: codexNo && codexNo.code === 429 ? { ...out(codexNo.until, codexNo.until && codexNo.until !== midnight ? `limit reached${at(codexNo.until)}` : "daily cap reached"), relay: true, training: true } : { open: mine("codex"), relay: true, training: true },
       opus: { open: true },
     }, this.saved.limits, now);
   }
@@ -1375,6 +1394,40 @@ export class TaskInbox {
   }
 
   /**
+   * After a server cut (GhostCLI's or Codex's server answered 502/503/504/52x or cut the answer): not a failure of the
+   * task. The next run continues from the work kept so far; it waits (2, 5 min) and goes again; the third cut moves it to
+   * another executor when it is not marked sensitive (Roee, 11.12), else it waits 15 min once more and then stops. The
+   * count is kept on the task (`serverDrops`), so a restart or the last wait does not start it again from one (14.12:
+   * endless retries).
+   *
+   * @param t - The task whose run was cut (already through finish).
+   * @param lane - The executor's name for the notes ("GhostCLI", "Codex").
+   */
+  private async serverDropped(t: InboxTaskView, lane: string): Promise<void> {
+    const tries = (t.serverDrops ?? 0) + 1;
+    t.serverDrops = tries;
+    const kept = t.pushed && t.branch.endsWith("-partial") ? t.branch : undefined;
+    t.handoff = { from: t.runBy, to: t.runBy as HandoffTarget, at: this.now(), ...(kept ? { branch: kept } : {}), note: serverDropNote({ drops: tries, ...(kept ? { branch: kept } : {}), ...(t.summary ? { summary: t.summary } : {}), ...(t.acceptance ? { acceptance: t.acceptance } : {}) }, this.d.me ?? {}) };
+    if (tries >= SERVER_DROPS_BEFORE_MOVE && (await this.moveOffGhostcli(t, `its server cut ${tries} runs in a row`))) {
+      delete t.serverDrops;
+      await this.save();
+      return;
+    }
+    const mins = TRANSIENT_BACKOFF_MIN[tries - 1];
+    if (mins !== undefined) {
+      Object.assign(t, { status: "deferred-quota" as InboxStatus, retryAt: this.now() + mins * 60_000, note: `שרת ${lane} לא זמין — ננסה שוב בעוד ${mins} דק' / ${lane} server unavailable, retrying in ${mins} min` });
+      delete t.endedAt;
+      await this.save();
+      return;
+    }
+    // Out of waits and nowhere to move: it stops here for review (the work so far stays on its -partial branch).
+    Object.assign(t, { status: "failed" as InboxStatus, note: `שרת ${lane} חתך את המשימה ${tries} פעמים ברצף — נעצרה לבדיקה / ${lane}'s server cut this task ${tries} times in a row: stopped for review.` });
+    delete t.retryAt;
+    delete t.serverDrops;
+    await this.save();
+  }
+
+  /**
    * Moves a GhostCLI task to the next executor in its fallback order that may take it (Roee, 11.12): after
    * {@link SERVER_DROPS_BEFORE_MOVE} cut runs in a row. OpenCode Go or a free service come first (they start by themselves); never a task marked sensitive at intake,
    * never one locked to "only this executor". The work kept so far goes with it (the -partial branch and the note at the
@@ -1469,7 +1522,7 @@ export class TaskInbox {
     this.loaded = true;
     try {
       const raw = JSON.parse(await readFile(this.d.file, "utf8")) as Saved;
-      this.saved = { tasks: Array.isArray(raw.tasks) ? raw.tasks : [], today: raw.today ?? { date: "", used: 0 }, ...(raw.quota ? { quota: raw.quota } : {}), ...(Array.isArray(raw.stepRules) && raw.stepRules.length ? { stepRules: stepRulesOf(raw.stepRules) } : {}), ...(raw.geminiUntil ? { geminiUntil: raw.geminiUntil } : {}), ...(raw.searchUntil ? { searchUntil: raw.searchUntil } : {}), ...(raw.opencode ? { opencode: raw.opencode } : {}), ...(raw.ghostcli ? { ghostcli: raw.ghostcli } : {}), ...(raw.geminiCode ? { geminiCode: raw.geminiCode } : {}), ...(raw.geminiChat ? { geminiChat: raw.geminiChat } : {}), ...(raw.claude ? { claude: raw.claude } : {}), ...(raw.free ? { free: raw.free } : {}), ...(raw.lastFetch ? { lastFetch: raw.lastFetch } : {}), ...(Array.isArray(raw.closedIds) ? { closedIds: raw.closedIds } : {}), ...(raw.idSeq && typeof raw.idSeq.day === "string" && Number.isFinite(raw.idSeq.n) ? { idSeq: raw.idSeq } : {}), ...(Array.isArray(raw.relayLog) ? { relayLog: raw.relayLog } : {}), ...(raw.relayHealth ? { relayHealth: raw.relayHealth } : {}), ...(raw.relayHours?.bands?.length === 8 ? { relayHours: raw.relayHours } : {}) };
+      this.saved = { tasks: Array.isArray(raw.tasks) ? raw.tasks : [], today: raw.today ?? { date: "", used: 0 }, ...(raw.quota ? { quota: raw.quota } : {}), ...(Array.isArray(raw.stepRules) && raw.stepRules.length ? { stepRules: stepRulesOf(raw.stepRules) } : {}), ...(raw.geminiUntil ? { geminiUntil: raw.geminiUntil } : {}), ...(raw.searchUntil ? { searchUntil: raw.searchUntil } : {}), ...(raw.opencode ? { opencode: raw.opencode } : {}), ...(raw.ghostcli ? { ghostcli: raw.ghostcli } : {}), ...(raw.geminiCode ? { geminiCode: raw.geminiCode } : {}), ...(raw.geminiChat ? { geminiChat: raw.geminiChat } : {}), ...(raw.claude ? { claude: raw.claude } : {}), ...(raw.codex ? { codex: raw.codex } : {}), ...(Array.isArray(raw.codexLog) ? { codexLog: raw.codexLog } : {}), ...(raw.free ? { free: raw.free } : {}), ...(raw.lastFetch ? { lastFetch: raw.lastFetch } : {}), ...(Array.isArray(raw.closedIds) ? { closedIds: raw.closedIds } : {}), ...(raw.idSeq && typeof raw.idSeq.day === "string" && Number.isFinite(raw.idSeq.n) ? { idSeq: raw.idSeq } : {}), ...(Array.isArray(raw.relayLog) ? { relayLog: raw.relayLog } : {}), ...(raw.relayHealth ? { relayHealth: raw.relayHealth } : {}), ...(raw.relayHours?.bands?.length === 8 ? { relayHours: raw.relayHours } : {}) };
     } catch {
       this.saved = { tasks: [], today: { date: "", used: 0 } };
     }
@@ -1483,7 +1536,7 @@ export class TaskInbox {
       if (t.status === "running" || t.status === "needs-approval") {
         // Cut off by a restart, not by the agent: back in line where it was (creation order), ready for Run again.
         t.status = t.runBy === "local" ? "queued" : "waiting";
-        t.note = t.runBy === "opencode" || t.runBy === "ghostcli" || t.runBy === "gemini-code" || (t.runBy === "claude" && !this.cs.askRun) ? "KesherAI restarted during the run; it starts again by itself." : "KesherAI restarted during the run; it is back in line — press Run again.";
+        t.note = t.runBy === "opencode" || t.runBy === "ghostcli" || t.runBy === "gemini-code" || t.runBy === "codex" || (t.runBy === "claude" && !this.cs.askRun) ? "KesherAI restarted during the run; it starts again by itself." : "KesherAI restarted during the run; it is back in line — press Run again.";
         delete t.pending;
       } else if (t.note?.startsWith("Queued") && RUNNABLE.has(t.status)) {
         // The line was in memory only: it is gone, the task waits for Run again.
@@ -1866,7 +1919,7 @@ export class TaskInbox {
    * @returns true when it ran (false: a task is running; tried again at the next loop tick).
    */
   async gcIdleOnce(): Promise<boolean> {
-    const busy = !!this.active || !!this.claudeStop || !!this.opencodeStop || !!this.geminiCodeStop || this.ghostcliStops.size > 0 || this.pool.busyCount > 0;
+    const busy = !!this.active || !!this.claudeStop || !!this.codexStop || !!this.opencodeStop || !!this.geminiCodeStop || this.ghostcliStops.size > 0 || this.pool.busyCount > 0;
     if (busy) return false;
     const t0 = Date.now();
     const r = await this.d.git(this.repo(), ["-c", "gc.auto=6700", "-c", "gc.autoDetach=false", "gc", "--auto", "--quiet"], 30 * 60_000);
@@ -1910,6 +1963,7 @@ export class TaskInbox {
       ...(this.saved.agQuotaWhy ? { agQuotaWhy: this.saved.agQuotaWhy } : {}),
       ...(this.saved.relayLog?.length ? { relay: { ...relayReport(this.saved.relayLog, tzOffsetMinutes, nextUtcMidnight(this.now()) - 86_400_000), ...(this.saved.relayHealth ? { health: this.saved.relayHealth } : {}) } } : {}),
       ...(this.d.claude ? { claude: await this.claudeState() } : {}),
+      ...(this.d.codex ? { codex: await this.codexState(tzOffsetMinutes) } : {}),
       ...(await this.freeStates()),
       loop: this.loopNow(),
       ...this.windowState(),
@@ -1958,6 +2012,7 @@ export class TaskInbox {
     await this.ghostcliRun;
     await this.geminiCodeRun;
     await this.claudeRun;
+    await this.codexRun;
   }
 
   /**
@@ -2025,7 +2080,7 @@ export class TaskInbox {
       this.claudeStop.why = "stop";
       this.claudeStop.ctl.abort();
     }
-    for (const r of [this.opencodeStop, ...this.ghostcliStops.values(), this.geminiCodeStop]) {
+    for (const r of [this.opencodeStop, ...this.ghostcliStops.values(), this.geminiCodeStop, this.codexStop]) {
       if (!r) continue;
       r.why = "stop";
       r.ctl.abort();
@@ -2090,6 +2145,7 @@ export class TaskInbox {
     void this.pumpGhostcli().catch(() => undefined);
     void this.pumpGeminiCode().catch(() => undefined);
     void this.pumpClaude().catch(() => undefined);
+    void this.pumpCodex().catch(() => undefined);
     void this.pump().catch(() => undefined);
   }
 
@@ -2307,12 +2363,12 @@ export class TaskInbox {
       addedAt: this.now(),
       runBy,
       branch: branchFor(spec, runBy),
-      status: runBy === "antigravity" || runBy === "gemini" || runBy === "opencode" || runBy === "ghostcli" || runBy === "gemini-code" || runBy === "claude" ? "waiting" : "queued",
-      ...(runBy === "claude" ? { note: this.claudeNote() } : runBy === "opus" ? { note: OPUS_WAIT_NOTE } : runBy === "local" ? { note: "Self-work takes it from the task board." } : runBy === "gemini" ? { note: "Runs by itself with the free Gemini key." } : runBy === "opencode" ? { note: opencodeNote(spec, this.oc, spec.executor === "auto") } : runBy === "gemini-code" ? { note: GEMINI_CODE_NOTE } : runBy === "ghostcli" ? { note: spec.kind === "research" ? "GhostCLI writes this research by itself (no sensitive content)." : "Runs on GhostCLI (its models, no sensitive content)." } : {}),
+      status: runBy === "antigravity" || runBy === "gemini" || runBy === "opencode" || runBy === "ghostcli" || runBy === "gemini-code" || runBy === "claude" || runBy === "codex" ? "waiting" : "queued",
+      ...(runBy === "claude" ? { note: this.claudeNote() } : runBy === "codex" ? { note: CODEX_NOTE } : runBy === "opus" ? { note: OPUS_WAIT_NOTE } : runBy === "local" ? { note: "Self-work takes it from the task board." } : runBy === "gemini" ? { note: "Runs by itself with the free Gemini key." } : runBy === "opencode" ? { note: opencodeNote(spec, this.oc, spec.executor === "auto") } : runBy === "gemini-code" ? { note: GEMINI_CODE_NOTE } : runBy === "ghostcli" ? { note: spec.kind === "research" ? "GhostCLI writes this research by itself (no sensitive content)." : "Runs on GhostCLI (its models, no sensitive content)." } : {}),
     };
     if (boardId) t.boardId = boardId;
     else if (this.d.board) {
-      const b = await this.d.board.change("claude", [{ op: "add", title: `[Inbox ${spec.id}] ${spec.title}`, details: [`From the task inbox (tasks/${spec.id}.md on ${this.s.branch}).`, `Executor: ${runBy}${runBy === "antigravity" ? " (waits for Run on the PC)" : runBy === "gemini" ? " (automatic, free Gemini)" : runBy === "gemini-code" ? " (automatic, free Gemini key)" : runBy === "opencode" ? ` (automatic, OpenCode Go · ${opencodeModelName(opencodeModelFor({ ...spec, size: taskSize(spec) }, this.oc))})` : runBy === "claude" ? ` (Claude Code on the PC${this.cs.askRun ? ", waits for Run" : ", automatic"})` : ""}.`, ...(runBy === "gemini" ? [] : [`Branch: ${t.branch}`])].join("\n"), size: boardSizeFor(spec, runBy) }]).catch(() => undefined);
+      const b = await this.d.board.change("claude", [{ op: "add", title: `[Inbox ${spec.id}] ${spec.title}`, details: [`From the task inbox (tasks/${spec.id}.md on ${this.s.branch}).`, `Executor: ${runBy}${runBy === "antigravity" ? " (waits for Run on the PC)" : runBy === "gemini" ? " (automatic, free Gemini)" : runBy === "gemini-code" ? " (automatic, free Gemini key)" : runBy === "opencode" ? ` (automatic, OpenCode Go · ${opencodeModelName(opencodeModelFor({ ...spec, size: taskSize(spec) }, this.oc))})` : runBy === "claude" ? ` (Claude Code on the PC${this.cs.askRun ? ", waits for Run" : ", automatic"})` : runBy === "codex" ? " (Codex on the PC, automatic, ChatGPT plan)" : ""}.`, ...(runBy === "gemini" ? [] : [`Branch: ${t.branch}`])].join("\n"), size: boardSizeFor(spec, runBy) }]).catch(() => undefined);
       const added = b?.tasks.at(-1);
       if (added) {
         t.boardId = added.id;
@@ -2331,6 +2387,7 @@ export class TaskInbox {
       if (!asked && !(runBy === "claude" && this.cs.askRun && this.makeAsk(t))) this.burst.add({ id: spec.id, title: spec.title, kind: "auto", single: () => this.d.notify("📥 A new task in the inbox", `${spec.id}: ${spec.title}`) });
     }
     if (runBy === "claude" && !this.cs.askRun) void this.pumpClaude().catch(() => undefined);
+    if (runBy === "codex") void this.pumpCodex().catch(() => undefined);
     return t;
   }
 
@@ -2424,7 +2481,7 @@ export class TaskInbox {
       if (same) throw fail(`A design proposal for this screen waits for review (${same.proposal}, Designs tab), so no new design task was made.`, 409);
     }
     const id = this.newTaskId();
-    const executor = ["auto", "antigravity", "local", "opus", "opencode", "ghostcli", "gemini-code", "claude", "gemini"].includes(String(input.executor)) ? (input.executor as InboxTaskSpec["executor"]) : "auto";
+    const executor = ["auto", "antigravity", "local", "opus", "opencode", "ghostcli", "gemini-code", "claude", "codex", "gemini"].includes(String(input.executor)) ? (input.executor as InboxTaskSpec["executor"]) : "auto";
     const size = ["S", "M", "L"].includes(String(input.size)) ? (input.size as InboxTaskSpec["size"]) : undefined;
     const risk = ["low", "medium", "high"].includes(String(input.risk)) ? (input.risk as InboxTaskSpec["risk"]) : "medium";
     const own = (input.paths ?? []).slice(0, 20);
@@ -2439,6 +2496,7 @@ export class TaskInbox {
     void this.pumpOpencode().catch(() => undefined);
     void this.pumpGhostcli().catch(() => undefined);
     void this.pumpGeminiCode().catch(() => undefined);
+    void this.pumpCodex().catch(() => undefined);
     // The branch copy is a mirror: the task is saved above. Its write waits behind a running commit (pull and push, up
     // to a minute), so the caller does not (06.12: the connector's add timed out on the hub while a push ran).
     this.mirror([[`tasks/${spec.id}.md`, taskFileText(parsed.spec)]], `inbox: task ${spec.id}`, "the task");
@@ -3548,31 +3606,7 @@ export class TaskInbox {
       this.ghostcliRunLog.splice(0, Math.max(0, this.ghostcliRunLog.length - 100));
     }
     if (transient) {
-      // GhostCLI's server answered 502/503/504/52x or cut the answer: not a failure of the task. The next run continues
-      // from the work kept so far; it waits (2, 5 min) and goes again; the third cut moves it to another executor when it
-      // is not marked sensitive (Roee, 11.12), else it waits 15 min once more and then stops. The count is kept on the
-      // task (`serverDrops`), so a restart or the last wait does not start it again from one (14.12: endless retries).
-      const tries = (t.serverDrops ?? 0) + 1;
-      t.serverDrops = tries;
-      const kept = t.pushed && t.branch.endsWith("-partial") ? t.branch : undefined;
-      t.handoff = { from: t.runBy, to: t.runBy as HandoffTarget, at: this.now(), ...(kept ? { branch: kept } : {}), note: serverDropNote({ drops: tries, ...(kept ? { branch: kept } : {}), ...(t.summary ? { summary: t.summary } : {}), ...(t.acceptance ? { acceptance: t.acceptance } : {}) }, this.d.me ?? {}) };
-      if (tries >= SERVER_DROPS_BEFORE_MOVE && (await this.moveOffGhostcli(t, `its server cut ${tries} runs in a row`))) {
-        delete t.serverDrops;
-        await this.save();
-        return;
-      }
-      const mins = TRANSIENT_BACKOFF_MIN[tries - 1];
-      if (mins !== undefined) {
-        Object.assign(t, { status: "deferred-quota" as InboxStatus, retryAt: this.now() + mins * 60_000, note: `שרת GhostCLI לא זמין — ננסה שוב בעוד ${mins} דק' / GhostCLI server unavailable, retrying in ${mins} min` });
-        delete t.endedAt;
-        await this.save();
-        return;
-      }
-      // Out of waits and nowhere to move: it stops here for review (the work so far stays on its -partial branch).
-      Object.assign(t, { status: "failed" as InboxStatus, note: `שרת GhostCLI חתך את המשימה ${tries} פעמים ברצף — נעצרה לבדיקה / GhostCLI's server cut this task ${tries} times in a row: stopped for review.` });
-      delete t.retryAt;
-      delete t.serverDrops;
-      await this.save();
+      await this.serverDropped(t, lane);
       return;
     } else delete t.serverDrops;
     if (concurrent) {
@@ -4052,6 +4086,275 @@ export class TaskInbox {
     await this.finish(t, wt.path, baseSha, repo, !!out.result?.ok && !run.why && !limited, why, limited ? "deferred-quota" : undefined);
   }
 
+  // ---- Codex: OpenAI Codex CLI on this PC (the ChatGPT Plus trial, 14.12; codex-exec.ts, docs/CODEX_TRIAL.md) ----
+
+  /** Tasks whose run ends with no hand-on (a privacy stop: the task goes to Claude instead; see {@link finish}). */
+  private readonly noHandoff = new Set<string>();
+  /** The Codex run going on now (one at a time), and how to stop it. */
+  private codexRun?: Promise<void>;
+  private codexStop?: { id: string; ctl: AbortController; why?: "stop" | "privacy" | StopReason };
+  /** The last install and sign-in check of Codex (refreshed by {@link refreshCodex}). */
+  private codexCache: { check?: CodexCheck; checkedAt?: number } = {};
+
+  /** The Codex settings, cleaned, with the defaults filled in (off by default). */
+  private get cx(): CodexSettings {
+    return codexSettingsOf(this.s.codex);
+  }
+
+  /** Today's Codex count (UTC); a usage limit's end stays across the day. */
+  private codexToday(): { date: string; used: number; tokens?: number; until?: number } {
+    const date = new Date(this.now()).toISOString().slice(0, 10);
+    if (this.saved.codex?.date !== date) this.saved.codex = { date, used: 0, ...(this.saved.codex?.until ? { until: this.saved.codex.until } : {}) };
+    return this.saved.codex;
+  }
+
+  /** Checks Codex's install and sign-in again when the last check is older than 10 minutes (or `force`). */
+  private async refreshCodex(force = false): Promise<void> {
+    const c = this.d.codex;
+    if (!c) return;
+    if (force || !this.codexCache.checkedAt || this.now() - this.codexCache.checkedAt > 10 * 60_000) {
+      this.codexCache.check = await c.check().catch(() => ({ installed: false }));
+      this.codexCache.checkedAt = this.now();
+    }
+  }
+
+  /**
+   * Why a Codex task cannot start now (undefined: it can): off, not installed, not signed in with ChatGPT, a usage
+   * limit it reported (429, with its end), today's cap (429, until the next UTC midnight), or another Codex task running.
+   *
+   * @param o - `ignoreRun`: a running Codex task is not counted.
+   */
+  private codexBlocked(o: { ignoreRun?: boolean } = {}): { msg: string; code: number; until?: number } | undefined {
+    if (!this.d.codex) return { msg: "Codex is not available in this KesherAI.", code: 409 };
+    if (!this.s.enabled) return { msg: "The inbox is off (Settings > Task inbox).", code: 409 };
+    if (this.s.paused) return { msg: "The inbox is paused.", code: 409 };
+    if (!this.cx.enabled) return { msg: "Codex is off (Settings › Task inbox › Codex).", code: 409 };
+    const signIn = codexCheckBlock(this.codexCache.check);
+    if (signIn) return { msg: signIn, code: 409 };
+    const now = this.now();
+    const day = this.codexToday();
+    const until = Math.max(day.until ?? 0, limitUntil(this.saved.limits, "codex", now) ?? 0);
+    if (until > now) return { msg: `Codex's usage limit was reached; it can run again at ${new Date(until).toISOString()}.`, code: 429, until };
+    if (day.used >= this.cx.dailyCap) return { msg: `Today's limit of ${this.cx.dailyCap} Codex tasks is reached (Settings › Task inbox › Codex).`, code: 429, until: nextUtcMidnight(now) };
+    if (this.codexRun && !o.ignoreRun) return { msg: "Codex is running another task; one at a time.", code: 409 };
+    return undefined;
+  }
+
+  /**
+   * Codex's state for Settings and the quotas: the install and sign-in, today's count and tokens, its limit, why it is
+   * held back, and its trial report (per task, failures on Codex's side only).
+   *
+   * @param tzOffsetMinutes - The viewer's timezone offset, for the report's hour bands.
+   */
+  private async codexState(tzOffsetMinutes?: number): Promise<CodexState> {
+    await this.refreshCodex();
+    const c = this.codexCache.check ?? { installed: false };
+    const day = this.codexToday();
+    const no = this.codexBlocked();
+    const blocked = no && !this.codexRun ? { why: no.msg, ...(no.until ? { until: no.until } : {}) } : undefined;
+    const log = this.saved.codexLog ?? [];
+    return {
+      ...c,
+      used: day.used,
+      ...(day.tokens ? { tokensToday: day.tokens } : {}),
+      ...(day.until && day.until > this.now() ? { until: day.until } : {}),
+      ...(blocked ? { blocked } : {}),
+      ...(this.codexCache.checkedAt ? { checkedAt: this.codexCache.checkedAt } : {}),
+      ...(log.length ? { report: relayReport(log, tzOffsetMinutes, nextUtcMidnight(this.now()) - 86_400_000) } : {}),
+    };
+  }
+
+  /**
+   * Checks Codex's install and sign-in now (Settings › Task inbox › Codex › "Check again").
+   *
+   * @returns Its state (undefined when this KesherAI has no Codex support).
+   */
+  async codexCheckNow(): Promise<CodexState | undefined> {
+    if (!this.d.codex) return undefined;
+    await this.load();
+    await this.refreshCodex(true);
+    return this.codexState();
+  }
+
+  /** Adds one Codex run to its trial report (the last 200 are kept). */
+  private noteCodex(r: RelayRun): void {
+    this.saved.codexLog = [...(this.saved.codexLog ?? []), r].slice(-200);
+  }
+
+  /**
+   * Runs the waiting Codex tasks by themselves, one at a time, while nothing holds Codex back (the task keeps the reason
+   * as its note). A limit or today's cap lets the quota failover move them on by its usual rules.
+   *
+   * @returns Resolves when no task is left to start now.
+   */
+  async pumpCodex(): Promise<void> {
+    await this.load();
+    const s = this.s;
+    if (!this.d.codex || !s.enabled || s.paused || !s.repo || this.codexRun) return;
+    const t = this.pickNext((x) => x.runBy === "codex" && (x.status === "waiting" || (x.status === "deferred-quota" && (x.retryAt ?? 0) <= this.now())));
+    if (!t) return;
+    if (await this.drainNote(t)) return;
+    await this.refreshCodex();
+    // Another pump started a run while this one waited: it picks the next task when it ends.
+    if (this.codexRun) return;
+    const no = this.codexBlocked();
+    if (no) {
+      if (t.note !== no.msg) {
+        t.note = no.msg;
+        await this.save();
+      }
+      if (no.code === 429) await this.quotaFailover().catch(() => undefined);
+      return;
+    }
+    this.codexRun = this.runCodexTask(t)
+      .catch(async (e: unknown) => {
+        this.codexStop = undefined;
+        if (t.status !== "running") return;
+        Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: `Codex could not run: ${((e as Error).message || String(e)).slice(0, 200)}` });
+        await this.save();
+      })
+      .finally(() => {
+        this.codexRun = undefined;
+        void this.pumpCodex().catch(() => undefined);
+      });
+  }
+
+  /**
+   * One Codex task: the privacy rules first (only a task a relay may get and a service that may train may see, its
+   * prompt clean; a large one only with "take heavy tasks"), then its own worktree and `codex/*` branch, Codex headless
+   * in it with every step on the task and the run guard (stall, repeat, budget, danger), what its commands printed
+   * through the privacy scan, then the same checks, review, commit and push as the others'. A usage limit defers it; a
+   * sign-in problem fails it with a note to sign in again; a server failure is a server cut (three move it on).
+   */
+  private async runCodexTask(t: InboxTaskView): Promise<void> {
+    const c = this.d.codex!;
+    if (this.pool.holds(t.id)) return void console.info(`[task-inbox] ${t.id} is already running; the second start was dropped.`);
+    const prompt = agentPrompt(t, t.branch, this.s.baseCheck);
+    const clean = scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
+    const may = codexMayTake(t, this.cx.takeHeavy);
+    if (!may.ok && may.sizeOnly && clean && (await this.tooLargeToClaude(t, may.why))) return;
+    if (!clean || !may.ok) {
+      // Private, security-related or marked sensitive: Codex never sees it, Claude takes it (as after GhostCLI's privacy stop).
+      await this.moveToClaude(t, !clean ? `not sent to Codex: the task's text looks sensitive (the privacy scan found something)${relayRuleMark(t, prompt, this.d.me)}` : `not for Codex: ${may.ok ? "" : may.why}`, { tag: "privacy" });
+      return;
+    }
+    const repo = this.repo();
+    const run: { id: string; ctl: AbortController; why?: "stop" | "privacy" | StopReason } = { id: t.id, ctl: new AbortController() };
+    this.codexStop = run;
+    t.status = "running";
+    t.note = "Starting…";
+    await this.save();
+    await fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin"], repairLog);
+    const taskBase = t.base.startsWith("origin/") ? `refs/remotes/${t.base}` : t.base;
+    const resume = await this.resumeRef(repo, t);
+    const base = resume ?? taskBase;
+    const attempt = t.startedAt ? Number(/-r(\d+)$/.exec(t.branch.replace(/-partial$/, ""))?.[1] ?? 1) + 1 : 1;
+    const branch = `${branchFor(t, "codex")}${attempt > 1 ? `-r${attempt}` : ""}`;
+    let wt: Awaited<ReturnType<typeof createSessionWorktree>>;
+    try {
+      if (!validBranchName(branch)) throw new Error("Bad branch name.");
+      wt = await this.taskWorktree(repo, t, `codex-${t.id}-${attempt}`.slice(0, 60), branch, base);
+    } catch (e) {
+      this.codexStop = undefined;
+      Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: `Could not make the work folder: ${(e as Error).message.slice(0, 200)}` });
+      await this.save();
+      return;
+    }
+    const baseSha = await runBaseCommit(this.gitStrict, repo, base, taskBase).catch(() => wt.base);
+    t.baseSha = baseSha;
+    const model = this.cx.model;
+    const attemptAt = this.now();
+    Object.assign(t, { status: "running" as InboxStatus, branch: wt.branch, startedAt: attemptAt, steps: 0, checks: [], files: [], pushed: false, resultWritten: false, modelUsed: `Codex${model ? ` · ${model}` : ""}`, mayTrain: true });
+    for (const k of ["endedAt", "note", "summary", "headSha", "diff", "modelFallback", "retryAt", "plan", "decisions", "watchLog", "review"] as const) delete t[k];
+    if (resume) t.note = `Continuing from the partial branch ${resume.replace(/^refs\/(heads|remotes\/origin)\//, "")}.`;
+    // A started task counts in today's tally (a failed one too: it used the plan's window).
+    this.codexToday().used++;
+    await this.save();
+    this.d.notify("◎ Codex התחיל משימה", t.title, { path: `#/task-inbox/${t.id}`, phone: true, category: "bigTasks" });
+    await this.installDeps(wt.path);
+    // No rescue hint: `codex exec` takes no message while it runs.
+    const { guard, end } = this.startGuard(t, wt.path, {
+      stop: (r) => {
+        run.why ??= r;
+        run.ctl.abort();
+      },
+      canTrain: true,
+      signal: run.ctl.signal,
+    });
+    let leak: string | undefined;
+    let out: CodexRunEnd;
+    try {
+      if (run.ctl.signal.aborted) throw new Error("Stopped before Codex started.");
+      out = await c.run({
+        worktree: wt.path,
+        prompt: agentPrompt(t, wt.branch, this.s.baseCheck),
+        model,
+        signal: run.ctl.signal,
+        onEvent: (e) => {
+          if (e.kind === "output" && !leak) {
+            // What a command printed is what Codex read: a secret in it stops the run (privacy-guard readLeaks).
+            leak = readLeaks(e.text);
+            if (leak) {
+              run.why ??= "privacy";
+              t.watchLog = [...(t.watchLog ?? []), { at: this.now(), text: `Privacy: a file Codex read holds ${leak}; the run is stopped.` }].slice(-30);
+              run.ctl.abort();
+            }
+            return;
+          }
+          if (e.kind !== "step") return;
+          t.steps = (t.steps ?? 0) + 1;
+          guard.step(e.step);
+          void this.save();
+        },
+      });
+    } catch (e) {
+      out = { code: -1, ok: false, text: "", stderr: (e as Error).message };
+    } finally {
+      end();
+      this.codexStop = undefined;
+    }
+    this.paidRuns.set(t.id, false);
+    if (out.tokens) this.codexToday().tokens = (this.codexToday().tokens ?? 0) + out.tokens;
+    t.summary = out.text.trim().slice(-2000) || undefined;
+    const said = (out.error || out.stderr || `exit code ${out.code}`).slice(0, 300);
+    const limited = !run.why && !!out.limit;
+    const server = !run.why && !limited && !!out.server;
+    let why = "";
+    if (limited) {
+      // The reset Codex named, else an hour (estimated); remembered so failover and the quotas row see it too.
+      const until = out.limit!.until ?? this.now() + 60 * 60_000;
+      this.codexToday().until = until;
+      this.saved.limits = rememberLimit(this.saved.limits, "codex", { kind: "session", until, estimated: !out.limit!.until }, this.now());
+      this.log(t, "quota", "warning", { requests: t.steps ?? 0 }, said.slice(0, 160));
+      why = `Codex's usage limit was reached; it can run again at ${new Date(until).toISOString()}${out.limit!.until ? "" : " (estimated)"}.`;
+    } else if (run.why === "stop") why = USER_STOP;
+    else if (run.why === "privacy") why = `Privacy guard: a file Codex read holds ${leak ?? "a secret"}; it goes to Claude.`;
+    else if (run.why) why = this.stopText(t, run.why);
+    else if (out.auth) why = `Codex's sign-in failed (${said.slice(0, 160)}); sign in again: run codex login and sign in with ChatGPT.`;
+    else if (server) why = `Codex's server did not complete the request (${said.slice(0, 160)}); the work so far is kept.`;
+    else if (!out.ok) why = `Codex failed: ${said}`;
+    if (out.auth) this.codexCache.check = { ...(this.codexCache.check ?? { installed: true }), loggedIn: false, account: "none" };
+    if (run.why === "privacy") this.noHandoff.add(t.id);
+    await this.finish(t, wt.path, baseSha, repo, out.ok && !run.why && !limited, why, limited || server ? "deferred-quota" : undefined);
+    // Put off by the limit and still Codex's (the failover may have moved it): it goes again by itself at the reset.
+    if (limited && t.runBy === "codex" && (t.status as InboxStatus) === "deferred-quota") t.retryAt = this.codexToday().until;
+    const ended = t.status as InboxStatus;
+    const status: RelayRun["status"] = limited ? "rate-limited" : t.handoff && t.handoff.at >= attemptAt ? "handed-off" : ended;
+    // KesherAI's own stops (you, the guard, privacy) and a sign-in problem are kept apart; a server cut counts against Codex.
+    const runWhy = run.why ? run.why : out.auth ? "auth" : server ? "server" : undefined;
+    this.noteCodex({ at: this.now(), id: t.id, model: model || "codex", status: status === "deferred-quota" ? "failed" : status, ms: this.now() - attemptAt, ...(runWhy ? { why: runWhy } : {}) });
+    if (server) {
+      await this.serverDropped(t, "Codex");
+      return;
+    }
+    delete t.serverDrops;
+    if (run.why === "privacy" && (ended === "failed" || ended === "partial")) {
+      await this.moveToClaude(t, "a file Codex read holds a secret, so it stays with Claude");
+      return;
+    }
+    await this.save();
+  }
+
   /**
    * Starts the run guard for one run (agent-watch.ts): the hard rules (stall, repeat, request budget, safety ceiling), the
    * rescue and the watchdog. It stops the run only through `stop`; the timer is checked every {@link TaskInboxDeps.watchEveryMs}.
@@ -4310,7 +4613,7 @@ export class TaskInbox {
     if (s.paused) return { msg: "The inbox is paused.", code: 409 };
     if (viaQueue && t.runBy === "local") return RUNNABLE.has(t.status) ? undefined : { msg: "This task cannot be run now.", code: 409 };
     if (t.runBy === "claude") return RUNNABLE.has(t.status) ? this.claudeBlocked() : { msg: "This task cannot be run now.", code: 409 };
-    if (t.runBy !== "antigravity") return { msg: t.runBy === "local" ? "Self-work runs this task from the board." : t.runBy === "gemini" ? "This research runs by itself with the free Gemini key." : t.runBy === "opencode" || t.runBy === "ghostcli" || t.runBy === "gemini-code" ? `${EXECUTOR_NAMES[t.runBy]} starts this task by itself, in its own line; use "Add to queue" to move it up.` : "Claude runs this task.", code: 409 };
+    if (t.runBy !== "antigravity") return { msg: t.runBy === "local" ? "Self-work runs this task from the board." : t.runBy === "gemini" ? "This research runs by itself with the free Gemini key." : t.runBy === "opencode" || t.runBy === "ghostcli" || t.runBy === "gemini-code" || t.runBy === "codex" ? `${EXECUTOR_NAMES[t.runBy]} starts this task by itself, in its own line; use "Add to queue" to move it up.` : "Claude runs this task.", code: 409 };
     if (this.active && !ignoreActive) return { msg: BUSY_RUN_TEXT.he, code: 409 };
     if (!RUNNABLE.has(t.status)) return { msg: "This task cannot be run now.", code: 409 };
     if (this.saved.quota && this.saved.quota.until > this.now()) return { msg: `Antigravity's quota ran out; it can run again at ${new Date(this.saved.quota.until).toISOString()}.`, code: 429 };
@@ -5053,6 +5356,13 @@ export class TaskInbox {
     const task = this.saved.tasks.find((x) => x.id === id);
     // A user's stop is final for this attempt: the end of the run does not send it back to the queue (retryLater).
     if (task && (task.status === "running" || task.status === "needs-approval")) this.userStops.add(id);
+    const cx = this.codexStop;
+    if (cx?.id === id) {
+      cx.why = "stop";
+      cx.ctl.abort();
+      await this.codexRun;
+      return true;
+    }
     const cl = this.claudeStop;
     if (cl?.id === id) {
       cl.why = "stop";
@@ -5136,7 +5446,7 @@ export class TaskInbox {
     await this.load();
     const t = this.find(id);
     if (!by) throw fail("Only your paired phone or this computer can queue a task.", 403);
-    if ((t.runBy === "opencode" || t.runBy === "ghostcli" || t.runBy === "gemini-code") && (t.status === "waiting" || t.status === "deferred-quota" || t.status === "failed" || t.status === "partial")) {
+    if ((t.runBy === "opencode" || t.runBy === "ghostcli" || t.runBy === "gemini-code" || t.runBy === "codex") && (t.status === "waiting" || t.status === "deferred-quota" || t.status === "failed" || t.status === "partial")) {
       // OpenCode Go takes the first waiting task in the list: queuing one moves it to the front. A failed or partial
       // one goes back to waiting (a partial run continues from its pushed branch).
       if (t.status === "failed" || t.status === "partial") Object.assign(t, { status: "waiting", resultWritten: false });
@@ -5147,9 +5457,9 @@ export class TaskInbox {
       this.userNext.add(t.id);
       this.byHand.add(t.id);
       if (t.status === "deferred-quota") delete t.retryAt;
-      t.note = t.runBy === "ghostcli" ? "Next for GhostCLI." : t.runBy === "gemini-code" ? "Next for Gemini code." : "Next for OpenCode Go.";
+      t.note = t.runBy === "ghostcli" ? "Next for GhostCLI." : t.runBy === "gemini-code" ? "Next for Gemini code." : t.runBy === "codex" ? "Next for Codex." : "Next for OpenCode Go.";
       await this.save();
-      void (t.runBy === "ghostcli" ? this.pumpGhostcli() : t.runBy === "gemini-code" ? this.pumpGeminiCode() : this.pumpOpencode());
+      void (t.runBy === "ghostcli" ? this.pumpGhostcli() : t.runBy === "gemini-code" ? this.pumpGeminiCode() : t.runBy === "codex" ? this.pumpCodex() : this.pumpOpencode());
       return this.withPlace(t);
     }
     if (t.runBy !== "antigravity" && t.runBy !== "local") throw fail(t.runBy === "gemini" ? "Free-Gemini research runs by itself; no queue is needed." : t.runBy === "claude" ? "Claude Code runs one task per Run; press Run on it." : t.runBy === "opencode" ? "This OpenCode Go task cannot be queued now (it is running or finished)." : "Claude runs this task; it has no queue here.", 409);
@@ -6029,7 +6339,9 @@ export class TaskInbox {
       }
     }
     // A failed run that changed files keeps them on a -partial branch too when the next agent may continue it (handoff).
-    const handOn = this.s.handoff !== false && !blocked && !why.startsWith(USER_STOP) && t.runBy !== "gemini-chat";
+    // A run stopped because a file it read holds a secret is not handed on: its caller moves it to Claude.
+    const keepHere = this.noHandoff.delete(t.id);
+    const handOn = this.s.handoff !== false && !blocked && !why.startsWith(USER_STOP) && t.runBy !== "gemini-chat" && !keepHere;
     if (status === "partial" || (status === "deferred-quota" && files.length) || (status === "failed" && files.length && handOn)) {
       const partial = `${t.branch}-partial`;
       if (validBranchName(partial) && (await git(["branch", "-m", partial])).code === 0) t.branch = partial;
@@ -6037,7 +6349,7 @@ export class TaskInbox {
     t.note = blocked ? `${why ? `${why} ` : ""}Not committed or pushed: ${checks.filter((c) => !c.ok).map((c) => c.note).join("; ")}. The work stays on this PC only (${t.branch}).` : why || (files.length ? undefined : "The agent changed no files.");
     if (!t.note) delete t.note;
     if (files.length && !blocked) {
-      const msg = [`${status === "partial" ? "partial: " : ""}Inbox ${t.id}: ${t.title}`.slice(0, 120), "", `From the task inbox (${t.from}), run by ${t.runBy === "opencode" ? "OpenCode Go" : t.runBy === "claude" ? "Claude Code" : t.runBy === "gemini-chat" ? "a Gemini chat agent" : "Antigravity"}${t.modelUsed ? ` (${t.modelUsed})` : ""}; checked by KesherAI: ${checks.map((c) => `${c.name} ${c.ok ? "ok" : "failed"}`).join(", ")}.`, ...(status !== "done" ? [`Status: ${status}.`] : []), "", `Desktop-he: משימה מתיבת המשימות: ${t.title}`.slice(0, 200), `Phone-he: משימה מתיבת המשימות: ${t.title}`.slice(0, 200)].join("\n");
+      const msg = [`${status === "partial" ? "partial: " : ""}Inbox ${t.id}: ${t.title}`.slice(0, 120), "", `From the task inbox (${t.from}), run by ${t.runBy === "opencode" ? "OpenCode Go" : t.runBy === "claude" ? "Claude Code" : t.runBy === "codex" ? "Codex" : t.runBy === "gemini-chat" ? "a Gemini chat agent" : "Antigravity"}${t.modelUsed ? ` (${t.modelUsed})` : ""}; checked by KesherAI: ${checks.map((c) => `${c.name} ${c.ok ? "ok" : "failed"}`).join(", ")}.`, ...(status !== "done" ? [`Status: ${status}.`] : []), "", `Desktop-he: משימה מתיבת המשימות: ${t.title}`.slice(0, 200), `Phone-he: משימה מתיבת המשימות: ${t.title}`.slice(0, 200)].join("\n");
       const c = await git([...AUTHOR, "commit", "--quiet", "--no-verify", "-m", msg]);
       if (c.code === 0) {
         t.headSha = (await git(["rev-parse", "HEAD"])).out.trim().slice(0, 40);
@@ -6191,6 +6503,7 @@ export class TaskInbox {
     if (t.runBy === "opencode") void this.pumpOpencode().catch(() => undefined);
     if (t.runBy === "ghostcli") void this.pumpGhostcli().catch(() => undefined);
     if (t.runBy === "gemini-code") void this.pumpGeminiCode().catch(() => undefined);
+    if (t.runBy === "codex") void this.pumpCodex().catch(() => undefined);
     if (t.runBy === "gemini") void this.pumpGemini().catch(() => undefined);
     if (t.runBy === "antigravity") this.makeAsk(t);
   }
@@ -6538,7 +6851,7 @@ export class TaskInbox {
     const to = t.runBy;
     // A chat agent sent its diff once and is gone: its branch goes to the owner's review, not back for a CI fix.
     if (to === "gemini-chat") throw fail("A Gemini chat diff does not go back for another run; review its branch.", 409);
-    if (to === "claude") throw fail("This executor does not take a task back for another run.", 409);
+    if (to === "claude" || to === "codex") throw fail("This executor does not take a task back for another run.", 409);
     const repo = this.repoFolder();
     let branch = t.branch;
     if (repo && !branch.endsWith("-partial")) {
@@ -6621,7 +6934,7 @@ export class TaskInbox {
    * @param to - The local model (self-work, through the board), Claude's Opus agent, or Antigravity (waits for Run).
    * @param o.again - Run a finished task again with the new executor (the user confirmed).
    */
-  async reassign(id: string, to: "local" | "opus" | "antigravity" | "gemini" | "opencode" | "ghostcli" | "gemini-code" | "claude", o: { again?: boolean } = {}): Promise<InboxTaskView> {
+  async reassign(id: string, to: "local" | "opus" | "antigravity" | "gemini" | "opencode" | "ghostcli" | "gemini-code" | "claude" | "codex", o: { again?: boolean } = {}): Promise<InboxTaskView> {
     await this.load();
     const t = this.find(id);
     if (t.status === "running" || t.status === "needs-approval") throw fail("Stop it first.", 409);
@@ -6640,6 +6953,12 @@ export class TaskInbox {
       if (!safe.ok) throw fail(`Not for Gemini code: ${safe.why}`, 409);
     }
     if (to === "claude" && t.kind === "research") throw fail("Claude Code here does only code tasks.", 409);
+    // Codex (ChatGPT Plus trial): only code tasks a relay and a service that may train may get (any size the setting allows).
+    if (to === "codex") {
+      if (!this.d.codex) throw fail("Codex is not available in this KesherAI.", 409);
+      const may = codexMayTake(t, this.cx.takeHeavy);
+      if (!may.ok) throw fail(`Not for Codex: ${may.why}`, 409);
+    }
     this.lines.remove(id);
     delete t.boardState;
     t.runBy = to;
@@ -6648,13 +6967,13 @@ export class TaskInbox {
     delete t.moves;
     if (t.model && !this.offersModel(to, t.model)) delete t.model;
     delete t.retryAt;
-    t.status = to === "antigravity" || to === "gemini" || to === "opencode" || to === "ghostcli" || to === "gemini-code" || to === "claude" ? "waiting" : "queued";
+    t.status = to === "antigravity" || to === "gemini" || to === "opencode" || to === "ghostcli" || to === "gemini-code" || to === "claude" || to === "codex" ? "waiting" : "queued";
     // A partial attempt's branch stays: the next attempt continues from it (resumeRef).
-    if (!(t.headSha && t.branch.endsWith("-partial") && (to === "opencode" || to === "ghostcli" || to === "gemini-code" || to === "antigravity" || to === "claude"))) t.branch = branchFor(t, to);
+    if (!(t.headSha && t.branch.endsWith("-partial") && (to === "opencode" || to === "ghostcli" || to === "gemini-code" || to === "antigravity" || to === "claude" || to === "codex"))) t.branch = branchFor(t, to);
     delete t.endedAt;
     delete t.runAsk;
     t.resultWritten = false;
-    t.note = to === "ghostcli" ? "Runs on GhostCLI (its models, no sensitive content)." : to === "gemini-code" ? GEMINI_CODE_NOTE : to === "claude" ? this.claudeNote() : to === "opencode" ? opencodeNote(t, this.oc, false) : to === "gemini" ? "Runs by itself with the free Gemini key." : to === "local" ? "Self-work takes it from the task board." : to === "opus" ? OPUS_WAIT_NOTE : "Antigravity runs it after your Run.";
+    t.note = to === "ghostcli" ? "Runs on GhostCLI (its models, no sensitive content)." : to === "gemini-code" ? GEMINI_CODE_NOTE : to === "codex" ? CODEX_NOTE : to === "claude" ? this.claudeNote() : to === "opencode" ? opencodeNote(t, this.oc, false) : to === "gemini" ? "Runs by itself with the free Gemini key." : to === "local" ? "Self-work takes it from the task board." : to === "opus" ? OPUS_WAIT_NOTE : "Antigravity runs it after your Run.";
     if (t.boardId) await this.d.board?.change("roee", [{ op: "reopen", id: t.boardId }, { op: "edit", id: t.boardId, size: to === "local" ? "small" : "big", forKesher: to === "local" }]).catch(() => undefined);
     await this.save();
     // Antigravity asks "Run this?" on the PC and the phone, as for a new task.
@@ -6664,6 +6983,7 @@ export class TaskInbox {
     if (to === "opencode") void this.pumpOpencode().catch(() => undefined);
     if (to === "ghostcli") void this.pumpGhostcli().catch(() => undefined);
     if (to === "gemini-code") void this.pumpGeminiCode().catch(() => undefined);
+    if (to === "codex") void this.pumpCodex().catch(() => undefined);
     return t;
   }
 
@@ -6695,6 +7015,31 @@ const researchQuestion = (t: Pick<InboxTaskSpec, "title" | "goal" | "acceptance"
 /** "HH:MM UTC" of a time, for notes written on the PC (the pages show their own local time from the number). */
 const hhmmUtc = (ms: number): string => `${new Date(ms).toISOString().slice(11, 16)} UTC`;
 /** The note of a task given to Gemini code. */
+/** The note of a task that waits for Codex. */
+const CODEX_NOTE = "Runs by itself with Codex on this PC (your ChatGPT plan; code tasks without sensitive content).";
+
+/**
+ * Whether Codex may take a task (the ChatGPT Plus trial, 14.12; the plan may train on what it is sent): a code task a
+ * relay may get (`safeForRelay`: not high-risk, a path limit away from security areas, not marked sensitive) whose
+ * paths and marks also pass the training-service rule (`safeForTrainingProvider`, any risk below high), small or
+ * medium, or large too with "take heavy tasks".
+ *
+ * @param t - The task.
+ * @param takeHeavy - Settings › Task inbox › Codex › take heavy tasks.
+ * @returns `ok`, or `why` (English) and `sizeOnly` when only its size keeps it off (it then goes to Claude).
+ */
+export function codexMayTake(t: Pick<InboxTaskView, "kind" | "risk" | "allowedPaths" | "title" | "goal" | "check" | "maxFiles" | "size" | "sensitivity"> & Partial<Pick<InboxTaskView, "acceptance" | "forbiddenPaths">>, takeHeavy: boolean): { ok: true } | { ok: false; why: string; sizeOnly?: boolean } {
+  if (t.kind === "research") return { ok: false, why: "Codex here does only code tasks" };
+  const relay = safeForRelay(t);
+  if (!relay.ok) return { ok: false, why: relay.why ?? "not safe for a relay" };
+  if (touchesSecurity(t)) return { ok: false, why: "it touches security" };
+  const size = taskSize(t);
+  const train = safeForTrainingProvider({ ...t, risk: "low", size }, ["S", "M", "L"]);
+  if (!train.ok) return { ok: false, why: train.why ?? "not safe for a service that may train" };
+  if (size === "L" && !takeHeavy) return { ok: false, why: "a large task (Codex takes heavy tasks only when that setting is on)", sizeOnly: true };
+  return { ok: true };
+}
+
 const GEMINI_CODE_NOTE = "Runs by itself with your free Gemini key (S/M code tasks, no sensitive content).";
 const modelLabel = (model: string): string => `${relayProviderOf(model)?.name ?? freeProviderOf(model)?.name ?? "OpenCode Go"} · ${opencodeModelName(model).replace(/^ghostcli\//, "")}`;
 
@@ -6787,7 +7132,8 @@ const AUTO_RETRIES = 2;
  * @param note - Why it failed.
  */
 export function retryable(note?: string): boolean {
-  return !/^\s*stopped by you|privacy guard|may not use|outside the allowed paths|personal path|user name|declined|security|forbidden/i.test(note ?? "");
+  // "sign in again": the user has to sign in first (Codex, 14.12); a retry would only fail the same way.
+  return !/^\s*stopped by you|privacy guard|may not use|outside the allowed paths|personal path|user name|declined|security|forbidden|sign in again/i.test(note ?? "");
 }
 
 /** How long a research whose web search found nothing waits before its one retry (the engines' block cooldown). */

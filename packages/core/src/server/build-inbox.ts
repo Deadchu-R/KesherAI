@@ -1,6 +1,6 @@
 import { runNoteAllowed } from "../run-notify.js";
 import { spawn } from "node:child_process";
-import { stat } from "node:fs/promises";
+import { mkdir, rm, stat } from "node:fs/promises";
 import { homedir, setPriority, userInfo } from "node:os";
 import { join } from "node:path";
 import { AGENT_GIT_IDENTITY, searchWeb, webFetchTool, type ModelTurn, type ToolContext } from "@kesher/agent";
@@ -14,6 +14,7 @@ import { fetchFreeUsage } from "../openrouter-free.js";
 import { AcpAgent } from "../acp.js";
 import { agyPath } from "../agy-path.js";
 import { checkClaude, claudeArgs, claudeEnv, claudeOnce, fileExists, findClaude, mergeClaudeLimit, readClaudeQuota, runClaude, writeClaudeSettings } from "../claude-exec.js";
+import { checkCodex, codexArgs, codexEnv, findCodex, runCodex } from "../codex-exec.js";
 import type { KesherConfig } from "../config.js";
 import { modelTurnFor, withFilter, type ConversationManager } from "../conversations.js";
 import { researchReport } from "../deep-research.js";
@@ -258,6 +259,37 @@ export function inboxHelpers(p: { config: KesherConfig; registry: ProviderRegist
 }
 
 /**
+ * OpenAI Codex CLI on this PC for the inbox (the `codex` executor, codex-exec.ts; the ChatGPT Plus trial, 14.12): the
+ * user's own `codex` program and ChatGPT sign-in (never read; only `codex login status`), no API key in its
+ * environment, and its last message written to a file in KesherAI's own folder (`<data>/codex`), never the worktree.
+ *
+ * @param p.root - KesherAI's data folder.
+ * @returns The inbox's `codex`.
+ */
+export function codexCode(p: { root: string }): NonNullable<TaskInboxDeps["codex"]> {
+  const dir = join(p.root, "codex");
+  // Looked up each time: Roee may install or sign in while KesherAI runs.
+  const cli = () => findCodex({ platform: process.platform, env: process.env, home: homedir(), exists: fileExists });
+  return {
+    check: async () => {
+      const c = cli();
+      return c ? checkCodex(claudeOnce(c, codexEnv(process.env))) : { installed: false };
+    },
+    run: async (o) => {
+      const c = cli();
+      if (!c) throw new Error("Codex is not installed on this PC.");
+      await mkdir(dir, { recursive: true });
+      const lastFile = join(dir, `last-${process.pid}-${Date.now()}.txt`);
+      try {
+        return await runCodex({ cli: c, cwd: o.worktree, args: codexArgs({ cwd: o.worktree, lastFile, model: o.model }), lastFile, prompt: o.prompt, env: codexEnv(process.env), signal: o.signal, onEvent: o.onEvent });
+      } finally {
+        await rm(lastFile, { force: true }).catch(() => undefined);
+      }
+    },
+  };
+}
+
+/**
  * Claude Code on this PC for the inbox (the `claude` executor, claude-exec.ts): the user's own `claude` program and
  * login, KesherAI's status-line settings in its own folder (`<data>/claude-code`, never the user's global settings),
  * and the quota file that status line and the stream's rate-limit events write.
@@ -419,6 +451,7 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     },
     ...(p.chats ? { coder: opencodeCoder({ config: p.config, registry: p.registry, chats: p.chats }) } : {}),
     claude: claudeCode({ root: p.root }),
+    codex: codexCode({ root: p.root }),
     usage: new UsageLog(join(p.root, "usage-log")),
     helpers: inboxHelpers({ config: p.config, registry: p.registry, ...(p.freeCloud ? { freeCloud: p.freeCloud } : {}), ...(p.localChat ? { localChat: p.localChat } : {}), ...(p.watchdog ? { watchdog: p.watchdog } : {}) }),
     board: p.board,

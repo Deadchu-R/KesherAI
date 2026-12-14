@@ -89,12 +89,12 @@ export const CONNECTOR_ACTIONS: readonly ConnectorAction[] = ["run", "queue", "u
 export type ConnectorFilter = "open" | "running" | "ended" | "all";
 
 /** Executors a new task may name (`auto`: the PC's own routing, the same as "+ Task"). */
-export const CONNECTOR_EXECUTORS = ["auto", "antigravity", "local", "opus", "gemini", "opencode", "ghostcli", "gemini-code"] as const;
+export const CONNECTOR_EXECUTORS = ["auto", "antigravity", "local", "opus", "gemini", "opencode", "ghostcli", "gemini-code", "codex"] as const;
 /** One of {@link CONNECTOR_EXECUTORS}. */
 export type ConnectorExecutor = (typeof CONNECTOR_EXECUTORS)[number];
 
 /** Who may do a `kesher_add_code` task (the executors of the task inbox that write code). */
-export const CODE_EXECUTORS = ["auto", "antigravity", "local", "opencode", "ghostcli", "gemini-code", "claude"] as const;
+export const CODE_EXECUTORS = ["auto", "antigravity", "local", "opencode", "ghostcli", "gemini-code", "claude", "codex"] as const;
 
 /** The risk of a `kesher_add_code` task (the inbox's `medium` is called `normal` here). */
 export type CodeRisk = "low" | "normal" | "high";

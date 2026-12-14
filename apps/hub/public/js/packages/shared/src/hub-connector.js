@@ -57,9 +57,9 @@ export const GEMINI_CONNECTOR_OPS = ["batch-claim", "batch-done", "batch-get"];
 export const CONNECTOR_KINDS = ["research", "deep-research", "design", "code", "task"];
 export const CONNECTOR_ACTIONS = ["run", "queue", "unqueue", "stop", "assign", "done"];
 /** Executors a new task may name (`auto`: the PC's own routing, the same as "+ Task"). */
-export const CONNECTOR_EXECUTORS = ["auto", "antigravity", "local", "opus", "gemini", "opencode", "ghostcli", "gemini-code"];
+export const CONNECTOR_EXECUTORS = ["auto", "antigravity", "local", "opus", "gemini", "opencode", "ghostcli", "gemini-code", "codex"];
 /** Who may do a `kesher_add_code` task (the executors of the task inbox that write code). */
-export const CODE_EXECUTORS = ["auto", "antigravity", "local", "opencode", "ghostcli", "gemini-code", "claude"];
+export const CODE_EXECUTORS = ["auto", "antigravity", "local", "opencode", "ghostcli", "gemini-code", "claude", "codex"];
 /** The most allowed paths one `kesher_add_code` task names. */
 export const CODE_PATHS_MAX = 20;
 /** A path (or glob) the connector may name: plain characters only (no spaces, quotes, `~`, backslash, `;`, `,` or braces). */

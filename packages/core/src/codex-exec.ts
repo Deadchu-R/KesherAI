@@ -168,7 +168,8 @@ export function parseCodexLine(line: string): CodexEvent[] {
   const withId = id ? { id } : {};
   if (it === "command_execution") {
     const out: CodexEvent[] = [];
-    if (typeof item.command === "string" && item.command.trim()) out.push({ kind: "step", ...withId, step: { tool: "shell", args: { command: item.command } } });
+    const command = Array.isArray(item.command) ? item.command.map(String).join(" ") : item.command;
+    if (typeof command === "string" && command.trim()) out.push({ kind: "step", ...withId, step: { tool: "shell", args: { command } } });
     const printed = item.aggregated_output ?? item.output;
     if (done && typeof printed === "string" && printed.trim()) out.push({ kind: "output", text: printed });
     return out;

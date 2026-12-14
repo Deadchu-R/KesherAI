@@ -9,6 +9,7 @@ import type { AgentLabel } from "./agent-label.js";
 import { freeTierTrains } from "./training-risk.js";
 import { isTextModelId, textModelsOnly } from "./text-models.js";
 import type { ClaudeSettings, ClaudeState } from "./claude-code.js";
+import type { CodexSettings, CodexState } from "./codex.js";
 import type { InboxCounts } from "./inbox-counts.js";
 
 /**
@@ -17,8 +18,10 @@ import type { InboxCounts } from "./inbox-counts.js";
  * user's own API key, not an agent's account), on a cheap model for size S and a strong one for M and L.
  * `claude`: a code task for Claude Code on this PC (claude-code.ts), signed in with the user's own subscription; it
  * waits for the user's Run tap by default. Never picked by `auto` (it spends the same limits as the Claude app).
+ * `codex`: a code task for OpenAI Codex CLI on this PC (codex.ts), signed in with the user's ChatGPT plan; only tasks
+ * safe for a service that may train. Never picked by `auto`, off by default (the ChatGPT Plus trial, 14.12).
  */
-export type InboxExecutor = "auto" | "antigravity" | "local" | "opus" | "gemini" | "opencode" | "ghostcli" | "gemini-code" | "gemini-chat" | "claude";
+export type InboxExecutor = "auto" | "antigravity" | "local" | "opus" | "gemini" | "opencode" | "ghostcli" | "gemini-code" | "gemini-chat" | "claude" | "codex";
 
 /** How big a task is (research reports' "Size S/M/L"; picks the OpenCode Go model). */
 export type InboxSize = "S" | "M" | "L";
@@ -855,7 +858,8 @@ export interface HandoffStep {
 /** The handoff waiting for the next run (cleared when that run ends). */
 export interface InboxHandoff {
   from: Exclude<InboxExecutor, "auto">;
-  to: HandoffTarget;
+  /** The next executor (Codex only for its own server cuts: the same task goes again on it). */
+  to: HandoffTarget | "codex";
   /** When it was handed on (ms). */
   at: number;
   /** The branch the work continues from (absent when nothing was pushed). */
@@ -929,6 +933,8 @@ export interface InboxSettings {
   geminiChat?: GeminiChatSettings;
   /** Claude Code on this PC (absent: the defaults, CLAUDE_DEFAULTS). */
   claude?: ClaudeSettings;
+  /** OpenAI Codex CLI on this PC (absent: the defaults, CODEX_DEFAULTS: off). */
+  codex?: CodexSettings;
   /** When a quota runs out: move waiting tasks to an executor with quota left (absent: FAILOVER_DEFAULTS). */
   failover?: Partial<import("./quota-failover.js").FailoverSettings>;
   /** Alerts to Claude through the lead channel when failures repeat (lead-alerts.ts; absent: off, 3 failures in 60 minutes). */
@@ -1443,6 +1449,8 @@ export interface InboxState {
   agQuotaWhy?: string;
   /** Claude Code on this PC: installed, signed in, its quota reading and whether a task may start. */
   claude?: ClaudeState;
+  /** OpenAI Codex CLI on this PC: installed, signed in, today's count, its limit and its trial report (absent: no Codex support). */
+  codex?: CodexState;
   /** The connected free services (OpenRouter, Z.ai, Mistral, NVIDIA, ...) that take S tasks after Beam Free. */
   free?: FreeProviderState[];
   /**

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { CodexState } from "./codex.js";
 import { antigravityGroup, buildProviderQuotas, cleanProviderQuotas, nextUtcDay, shareLeft } from "./provider-quotas.js";
 
 const NOW = Date.UTC(2026, 10, 27, 10, 0, 0);
@@ -225,4 +226,20 @@ test("a remembered usage limit marks the provider's row out until the reset", ()
   const rows = buildProviderQuotas({ now, inbox: { limits: [{ provider: "ghostcli", until: now + 60_000 }] } }, now);
   const g = rows.find((r) => r.id === "ghostcli");
   assert.deepEqual([g?.state, g?.until], ["out", now + 60_000]);
+});
+
+test("codex: its own row (ChatGPT Plus trial): off until it is installed, signed in with ChatGPT and on; per task today", () => {
+  const NOW_ = Date.UTC(2026, 11, 14, 12);
+  const row = (codex: CodexState, enabled = true) =>
+    buildProviderQuotas({ now: NOW_, inbox: { codex, codexEnabled: enabled, codexDailyCap: 20 } }).find((r) => r.id === "codex")!;
+  assert.equal(buildProviderQuotas({ now: NOW_, inbox: {} }).find((r) => r.id === "codex"), undefined, "no Codex support: no row");
+  assert.deepEqual([row({ installed: false, used: 0 }).state, row({ installed: false, used: 0 }).offWhy], ["off", "not-installed"]);
+  assert.equal(row({ installed: true, loggedIn: false, account: "none", used: 0 }).offWhy, "signed-out");
+  assert.equal(row({ installed: true, loggedIn: true, account: "api-key", used: 0 }).offWhy, "api-key");
+  assert.deepEqual([row({ installed: true, loggedIn: true, account: "chatgpt", used: 0 }, false).state, row({ installed: true, loggedIn: true, account: "chatgpt", used: 0 }, false).offWhy], ["off", undefined], "off by the switch");
+  const out = row({ installed: true, loggedIn: true, account: "chatgpt", used: 3, until: NOW_ + 3_600_000 });
+  assert.deepEqual([out.state, out.until, out.bars[0]?.used, out.bars[0]?.limit], ["out", NOW_ + 3_600_000, 3, 20]);
+  const capped = row({ installed: true, loggedIn: true, account: "chatgpt", used: 20 });
+  assert.equal(capped.bars[0]?.resetAt, nextUtcDay(NOW_));
+  assert.equal(cleanProviderQuotas([out])[0]?.kind, "codex");
 });

@@ -71,7 +71,7 @@ export interface TaskChatAsk {
 }
 
 /** The executors a new task or "Who does it" may name in this chat (a short list a small model can hold). */
-export const TASK_CHAT_EXECUTORS = ["auto", "antigravity", "local", "gemini", "opencode", "ghostcli", "gemini-code", "opus", "claude"] as const;
+export const TASK_CHAT_EXECUTORS = ["auto", "antigravity", "local", "gemini", "opencode", "ghostcli", "gemini-code", "opus", "claude", "codex"] as const;
 /** One of {@link TASK_CHAT_EXECUTORS}. */
 export type TaskChatExecutor = (typeof TASK_CHAT_EXECUTORS)[number];
 

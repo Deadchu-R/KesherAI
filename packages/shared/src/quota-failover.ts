@@ -351,5 +351,6 @@ export const EXECUTOR_NAMES: Readonly<Record<Exclude<InboxExecutor, "auto">, str
   "gemini-chat": "Gemini chat",
   local: "Local model",
   claude: "Claude Code",
+  codex: "Codex",
   opus: "Claude Opus",
 };

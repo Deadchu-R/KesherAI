@@ -8,7 +8,7 @@
 import { shareLeft } from "../../../packages/shared/src/provider-quotas.js";
 import { h, L } from "./dom.js";
 /** The same icons as the Tasks tab's agent chips (work.ts). */
-const ICON = { antigravity: "✦", gemini: "✧", "gemini-code": "✧", "gemini-chat": "✧", opencode: "◈", ghostcli: "👻", local: "◆", claude: "✷", free: "☁" };
+const ICON = { antigravity: "✦", gemini: "✧", "gemini-code": "✧", "gemini-chat": "✧", opencode: "◈", ghostcli: "👻", local: "◆", claude: "✷", codex: "◎", free: "☁" };
 const STATE = {
     ok: ["יש מכסה", "Available", "t-ok"],
     low: ["נמוך", "Low", "t-wait"],
@@ -22,6 +22,12 @@ const OFF_WHY = {
     "not-installed": ["Claude Code לא מותקן במחשב", "Claude Code is not installed on the PC"],
     "signed-out": ["Claude Code לא מחובר למנוי", "Claude Code is not signed in to the plan"],
     "api-key": ["מחובר במפתח API (לא בשימוש: רק המנוי)", "Signed in with an API key (not used: the plan only)"],
+};
+/** The same for Codex (the ChatGPT Plus trial): its own program and sign-in. */
+const CODEX_OFF_WHY = {
+    "not-installed": ["Codex לא מותקן במחשב", "Codex is not installed on the PC"],
+    "signed-out": ["Codex לא מחובר ל-ChatGPT", "Codex is not signed in with ChatGPT"],
+    "api-key": ["מחובר במפתח API (לא בשימוש: רק ChatGPT)", "Signed in with an API key (not used: ChatGPT only)"],
 };
 const LABEL = { "5h": ["5 שעות", "5 hours"], week: ["שבוע", "Week"], day: ["היום", "Today"], month: ["חודש", "Month"] };
 /** "HH:MM" today, or the weekday and time when it is another day. */
@@ -57,14 +63,14 @@ function counts(q) {
     if (!t && !all)
         return null;
     const part = (c) => [L(`${c.runs} ריצות`, `${c.runs} runs`), c.done !== undefined ? L(`${c.done} הושלמו`, `${c.done} done`) : "", c.partial ? L(`${c.partial} חלקיות`, `${c.partial} partial`) : "", c.failed ? L(`${c.failed} נכשלו`, `${c.failed} failed`) : "", c.rateLimited ? L(`${c.rateLimited} הגבלות קצב`, `${c.rateLimited} rate-limited`) : ""].filter(Boolean).join(" · ");
-    return h("div", { class: "xs q-facts" }, t ? h("div", null, h("b", null, L("היום: ", "Today: ")), part(t)) : null, all && q.kind === "ghostcli" ? h("div", { class: "mut" }, L("מאז ההתחלה: ", "Since the start: "), part(all), q.avgMinutes !== undefined ? L(` · ממוצע ${q.avgMinutes} דק׳`, ` · avg ${q.avgMinutes} min`) : "") : null);
+    return h("div", { class: "xs q-facts" }, t ? h("div", null, h("b", null, L("היום: ", "Today: ")), part(t)) : null, all && (q.kind === "ghostcli" || q.kind === "codex") ? h("div", { class: "mut" }, L("מאז ההתחלה: ", "Since the start: "), part(all), q.avgMinutes !== undefined ? L(` · ממוצע ${q.avgMinutes} דק׳`, ` · avg ${q.avgMinutes} min`) : "") : null);
 }
 /** One provider's row. */
 function row(q, now) {
     const st = STATE[q.state];
     const blocked = q.until && q.until > now ? q.until : undefined;
     const name = q.kind === "local" ? L("סוכן מקומי", "Local model") : q.id === "claude" ? L("Claude (מנוי)", "Claude (subscription)") : q.name;
-    return h("div", { class: `q-row q-${q.state}`, "data-id": q.id }, h("div", { class: "row wrap q-head" }, h("span", { class: "q-ic", "aria-hidden": "true" }, ICON[q.kind]), h("b", { class: "grow min0 ell1", dir: "auto" }, name), h("span", { class: `tag ${st[2]}` }, L(st[0], st[1]))), blocked ? h("div", { class: "xs warn" }, L(`חסום עד ${clock(blocked, now)}`, `Blocked until ${clock(blocked, now)}`)) : null, q.kind === "local" ? h("div", { class: "xs mut", dir: "auto" }, q.state === "ok" ? L(`טעון${q.model ? `: ${q.model}` : ""} · אין מכסה, רק המחשב`, `Loaded${q.model ? `: ${q.model}` : ""} · no quota, only the PC`) : q.state === "off" ? L("לא טעון עכשיו", "Not loaded now") : L("לא ידוע", "Unknown")) : null, q.health ? h("div", { class: `xs ${q.health.ok ? "mut" : "warn"}`, dir: "auto" }, q.health.ok ? L(`בדיקה אחרונה: ענה (${q.health.model}, ${(q.health.ms / 1000).toFixed(1)} ש׳) ${ago(q.health.at, now)}`, `Last check: answered (${q.health.model}, ${(q.health.ms / 1000).toFixed(1)} s) ${ago(q.health.at, now)}`) : L(`בדיקה אחרונה: לא ענה ${ago(q.health.at, now)}`, `Last check: no answer ${ago(q.health.at, now)}`)) : null, q.offWhy ? h("div", { class: "xs mut" }, L(...OFF_WHY[q.offWhy])) : null, q.bars.map((b) => bar(b, now)), counts(q), q.movedTo?.length ? h("div", { class: "xs q-moved", dir: "auto" }, L("↪ העבודה עברה ל: ", "↪ Its work went to: "), q.movedTo.map((m) => L(`${m.name} (${m.tasks} משימות)`, `${m.name} (${m.tasks} ${m.tasks === 1 ? "task" : "tasks"})`)).join(" · ")) : null, q.lastRateLimitAt ? h("div", { class: "xs mut" }, L(`הגבלת קצב אחרונה ${ago(q.lastRateLimitAt, now)}`, `Last rate limit ${ago(q.lastRateLimitAt, now)}`)) : null, !q.bars.length && !q.offWhy && q.kind !== "local" && q.kind !== "ghostcli" ? h("div", { class: "xs mut" }, q.state === "unknown" ? L("המחשב עוד לא קרא את המכסה", "The PC has not read its quota yet") : L("אין מכסה מדווחת", "No quota reported")) : null, h("div", { class: "xs mut q-age" }, q.readAt ? L(`נקרא ${ago(q.readAt, now)}`, `Read ${ago(q.readAt, now)}`) : L("לא נקרא", "Not read")));
+    return h("div", { class: `q-row q-${q.state}`, "data-id": q.id }, h("div", { class: "row wrap q-head" }, h("span", { class: "q-ic", "aria-hidden": "true" }, ICON[q.kind]), h("b", { class: "grow min0 ell1", dir: "auto" }, name), h("span", { class: `tag ${st[2]}` }, L(st[0], st[1]))), blocked ? h("div", { class: "xs warn" }, L(`חסום עד ${clock(blocked, now)}`, `Blocked until ${clock(blocked, now)}`)) : null, q.kind === "local" ? h("div", { class: "xs mut", dir: "auto" }, q.state === "ok" ? L(`טעון${q.model ? `: ${q.model}` : ""} · אין מכסה, רק המחשב`, `Loaded${q.model ? `: ${q.model}` : ""} · no quota, only the PC`) : q.state === "off" ? L("לא טעון עכשיו", "Not loaded now") : L("לא ידוע", "Unknown")) : null, q.health ? h("div", { class: `xs ${q.health.ok ? "mut" : "warn"}`, dir: "auto" }, q.health.ok ? L(`בדיקה אחרונה: ענה (${q.health.model}, ${(q.health.ms / 1000).toFixed(1)} ש׳) ${ago(q.health.at, now)}`, `Last check: answered (${q.health.model}, ${(q.health.ms / 1000).toFixed(1)} s) ${ago(q.health.at, now)}`) : L(`בדיקה אחרונה: לא ענה ${ago(q.health.at, now)}`, `Last check: no answer ${ago(q.health.at, now)}`)) : null, q.offWhy ? h("div", { class: "xs mut" }, L(...(q.kind === "codex" ? CODEX_OFF_WHY : OFF_WHY)[q.offWhy])) : null, q.bars.map((b) => bar(b, now)), counts(q), q.movedTo?.length ? h("div", { class: "xs q-moved", dir: "auto" }, L("↪ העבודה עברה ל: ", "↪ Its work went to: "), q.movedTo.map((m) => L(`${m.name} (${m.tasks} משימות)`, `${m.name} (${m.tasks} ${m.tasks === 1 ? "task" : "tasks"})`)).join(" · ")) : null, q.lastRateLimitAt ? h("div", { class: "xs mut" }, L(`הגבלת קצב אחרונה ${ago(q.lastRateLimitAt, now)}`, `Last rate limit ${ago(q.lastRateLimitAt, now)}`)) : null, !q.bars.length && !q.offWhy && q.kind !== "local" && q.kind !== "ghostcli" ? h("div", { class: "xs mut" }, q.state === "unknown" ? L("המחשב עוד לא קרא את המכסה", "The PC has not read its quota yet") : L("אין מכסה מדווחת", "No quota reported")) : null, h("div", { class: "xs mut q-age" }, q.readAt ? L(`נקרא ${ago(q.readAt, now)}`, `Read ${ago(q.readAt, now)}`) : L("לא נקרא", "Not read")));
 }
 /** One PC's rows: the task agents, then the chat's free cloud helpers. */
 function pcQuotas(pc, snap, single, now) {

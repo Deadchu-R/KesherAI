@@ -16,7 +16,7 @@ import { decisionRefusal } from "../task-review.js";
 import { rateWindow } from "../rate-window.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
 import { usageQueryOf } from "../usage-log.js";
-import { agentBoardOf, cleanAutonomousHours, localDayOf, inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
+import { agentBoardOf, codexSettingsOf, cleanAutonomousHours, localDayOf, inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
 
 /**
  * The task inbox (inbox-runner.ts): the queue, a task's page, Run / Stop / Skip, answers to the PC's "Run this task
@@ -368,12 +368,14 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
   app.put<{ Params: { id: string }; Body: { on?: unknown } }>("/api/task-inbox/tasks/:id/only-this", async (req, reply) => inbox.setOnlyThis(req.params.id, req.body?.on === true).catch((e) => failed(reply, e)));
   // Settings › Connections › Claude Code: check the install and the login again (Claude Code's own `auth status`).
   app.post("/api/task-inbox/claude/check", async (_req, reply) => (await inbox.claudeCheckNow()) ?? reply.code(404).send({ error: "Claude Code is not available here." }));
+  // Settings › Task inbox › Codex: check the install and the sign-in again (`codex login status`; the login is never read).
+  app.post("/api/task-inbox/codex/check", async (_req, reply) => (await inbox.codexCheckNow()) ?? reply.code(404).send({ error: "Codex is not available here." }));
   app.post<{ Params: { id: string } }>("/api/task-inbox/tasks/:id/stop", async (req) => ({ stopped: await inbox.stop(req.params.id) }));
   // "Already built": the feature is found in the code; the task ends as done with an optional commit or file note.
   app.post<{ Params: { id: string }; Body: { note?: unknown } }>("/api/task-inbox/tasks/:id/built", async (req, reply) => inbox.markBuilt(req.params.id, typeof req.body?.note === "string" ? req.body.note : undefined).catch((e) => failed(reply, e)));
   app.post<{ Params: { id: string } }>("/api/task-inbox/tasks/:id/skip", async (req, reply) => inbox.skip(req.params.id).catch((e) => failed(reply, e)));
   app.post<{ Params: { id: string }; Body: { to?: string } }>("/api/task-inbox/tasks/:id/reassign", async (req, reply) => {
-    const ALL = ["local", "opus", "antigravity", "gemini", "opencode", "ghostcli", "gemini-code", "claude"] as const;
+    const ALL = ["local", "opus", "antigravity", "gemini", "opencode", "ghostcli", "gemini-code", "claude", "codex"] as const;
     const to = ALL.find((x) => x === req.body?.to);
     if (!to) return reply.code(400).send({ error: `to is ${ALL.join(", ")}.` });
     return inbox.reassign(req.params.id, to).catch((e) => failed(reply, e));
@@ -669,6 +671,24 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
           cl.model = m;
         }
         cur.claude = cl;
+      }
+      // Codex (Settings › Task inbox › Codex; the ChatGPT Plus trial): on/off, the daily cap, the model, heavy tasks.
+      if (b.codex && typeof b.codex === "object") {
+        const o = b.codex as Record<string, unknown>;
+        const cx = codexSettingsOf(cur.codex);
+        if (typeof o.enabled === "boolean") cx.enabled = o.enabled;
+        if (typeof o.takeHeavy === "boolean") cx.takeHeavy = o.takeHeavy;
+        if (o.dailyCap !== undefined) {
+          const v = Number(o.dailyCap);
+          if (!Number.isInteger(v) || v < 0 || v > 200) throw new Error("The Codex daily limit must be 0–200.");
+          cx.dailyCap = v;
+        }
+        if (o.model !== undefined) {
+          const m = String(o.model).trim();
+          if (m.length > 80 || !/^[\w.:/-]*$/.test(m)) throw new Error("The Codex model name has odd characters.");
+          cx.model = m;
+        }
+        cur.codex = cx;
       }
       if (typeof b.model === "string") {
         if (b.model.length > 80 || !/^[\w .:/()-]*$/.test(b.model)) throw new Error("The model name has odd characters.");

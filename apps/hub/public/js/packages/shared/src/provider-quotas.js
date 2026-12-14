@@ -91,7 +91,10 @@ export function buildProviderQuotas(input) {
             name: "GhostCLI",
             state: h && !h.ok ? "low" : limitedRecently ? "low" : h || r.runs ? "ok" : "unknown",
             bars: [],
-            today: { runs: todays.length, done: count("done"), partial: count("partial"), failed: count("failed"), rateLimited: count("rate-limited") },
+            // The whole day from the report (14.12: `recent` holds only the last 20 attempts, so the day read "20 runs"), with
+            // only failures on GhostCLI's side counted; the last 20 are the fallback for an older report.
+            today: r.today ? { runs: r.today.runs, done: r.today.done, partial: r.today.partial, failed: r.today.failed, rateLimited: r.today.rateLimited } : { runs: todays.length, done: count("done"), partial: count("partial"), failed: todays.filter((x) => x.status === "failed" && (!x.why || x.why === "server")).length, rateLimited: count("rate-limited") },
+            ...(r.today?.byTask.tasks ? { todayByTask: { tasks: r.today.byTask.tasks, done: r.today.byTask.done, failed: r.today.byTask.failed, stopped: r.today.byTask.stopped, server: r.today.byTask.server, limited: r.today.byTask.limited, ...(r.today.successPct !== undefined ? { successPct: r.today.successPct } : {}) } } : {}),
             total: { runs: r.runs, done: r.done, partial: r.partial, failed: r.failed, rateLimited: r.rateLimited, ...(r.since ? { since: r.since } : {}) },
             ...(r.avgMinutes !== undefined ? { avgMinutes: r.avgMinutes } : {}),
             ...(r.byTask?.tasks ? { byTask: { tasks: r.byTask.tasks, done: r.byTask.done, failed: r.byTask.failed, stopped: r.byTask.stopped, server: r.byTask.server ?? 0, limited: r.byTask.limited, ...(r.taskSuccessPct !== undefined ? { successPct: r.taskSuccessPct } : {}), ...(r.taskSuccessPctAll !== undefined ? { successPctAll: r.taskSuccessPctAll } : {}) } } : {}),
@@ -159,6 +162,11 @@ export function buildProviderQuotas(input) {
     }
     else
         out.push({ id: "claude", kind: "claude", group: "tasks", name: CLAUDE, state: "unknown", bars: [] });
+    // Codex (the ChatGPT Plus trial, 14.12): today's tasks against its cap, its limit, and its success per task with only
+    // failures on Codex's side counted (as GhostCLI's). Listed only when the PC has Codex support.
+    const cx = inbox.codex;
+    if (cx)
+        out.push(codexRow(cx, inbox.codexEnabled === true, inbox.codexDailyCap, now));
     // The local model: no quota, only whether it is loaded now.
     const l = input.local;
     if (l) {
@@ -193,7 +201,38 @@ export function buildProviderQuotas(input) {
     }
     return out.slice(0, QUOTA_LIMITS.items);
 }
-const KINDS = ["antigravity", "ghostcli", "opencode", "gemini", "gemini-code", "gemini-chat", "free", "local", "claude"];
+/**
+ * Codex's Quotas row: off with why (not installed, signed out, an API key, or turned off), else today's tasks against the
+ * cap, out until a limit's end, and the trial report per task (only failures on Codex's side count).
+ *
+ * @param cx - Codex's state.
+ * @param enabled - Settings › Task inbox › Codex is on.
+ * @param cap - Its daily cap.
+ * @param now - The clock (ms).
+ */
+function codexRow(cx, enabled, cap, now) {
+    const base = { id: "codex", kind: "codex", group: "tasks", name: EXECUTOR_NAMES.codex };
+    const r = cx.report;
+    const until = cx.until !== undefined && cx.until > now ? cx.until : undefined;
+    const bar = { label: "day", used: cx.used, ...(cap ? { limit: cap } : {}), ...(cap && cx.used >= cap ? { resetAt: nextUtcDay(now) } : {}) };
+    const offWhy = !cx.installed ? "not-installed" : cx.loggedIn === false || cx.account === "none" ? "signed-out" : cx.account === "api-key" ? "api-key" : undefined;
+    const d = r?.today;
+    return {
+        ...base,
+        state: offWhy || !enabled ? "off" : until ? "out" : stateOf([bar]),
+        bars: cx.installed ? [bar] : [],
+        ...(offWhy ? { offWhy } : {}),
+        ...(d ? { today: { runs: d.runs, done: d.done, partial: d.partial, failed: d.failed, rateLimited: d.rateLimited } } : { today: { runs: cx.used } }),
+        ...(d?.byTask.tasks ? { todayByTask: { tasks: d.byTask.tasks, done: d.byTask.done, failed: d.byTask.failed, stopped: d.byTask.stopped, server: d.byTask.server, limited: d.byTask.limited, ...(d.successPct !== undefined ? { successPct: d.successPct } : {}) } } : {}),
+        ...(r?.byTask?.tasks ? { byTask: { tasks: r.byTask.tasks, done: r.byTask.done, failed: r.byTask.failed, stopped: r.byTask.stopped, server: r.byTask.server ?? 0, limited: r.byTask.limited, ...(r.taskSuccessPct !== undefined ? { successPct: r.taskSuccessPct } : {}), ...(r.taskSuccessPctAll !== undefined ? { successPctAll: r.taskSuccessPctAll } : {}) } } : {}),
+        ...(r?.runs ? { total: { runs: r.runs, done: r.done, partial: r.partial, failed: r.failed, rateLimited: r.rateLimited, ...(r.since ? { since: r.since } : {}) } } : {}),
+        ...(r?.avgMinutes !== undefined ? { avgMinutes: r.avgMinutes } : {}),
+        ...(cx.tokensToday ? { tokensToday: cx.tokensToday } : {}),
+        ...(until ? { until } : {}),
+        readAt: cx.checkedAt ?? now,
+    };
+}
+const KINDS = ["antigravity", "ghostcli", "opencode", "gemini", "gemini-code", "gemini-chat", "free", "local", "claude", "codex"];
 const STATES = ["ok", "low", "out", "off", "unknown"];
 const OFF_WHY = ["not-installed", "signed-out", "api-key"];
 const ID = /^[\w-]{1,64}$/;
@@ -210,6 +249,18 @@ function cleanCounts(x) {
     if (runs === undefined)
         return undefined;
     return { runs, ...opt("done", n0(c.done)), ...opt("partial", n0(c.partial)), ...opt("failed", n0(c.failed)), ...opt("rateLimited", n0(c.rateLimited)) };
+}
+/**
+ * GhostCLI's per-task counts for today from untrusted input (as {@link cleanByTask}, without the second percent).
+ *
+ * @param x - The raw value.
+ */
+function cleanTodayByTask(x) {
+    const b = cleanByTask(x);
+    if (!b)
+        return undefined;
+    const { successPctAll: _all, ...rest } = b;
+    return rest;
 }
 /** GhostCLI's per-task counts from untrusted input: whole counts, a percent from 0 to 100. */
 function cleanByTask(x) {
@@ -282,6 +333,7 @@ export function cleanProviderQuotas(x) {
             ...opt("total", total ? { ...total, ...opt("since", since || undefined) } : undefined),
             ...opt("avgMinutes", avg),
             ...opt("byTask", cleanByTask(q.byTask)),
+            ...opt("todayByTask", cleanTodayByTask(q.todayByTask)),
             ...opt("health", h && ms !== undefined && at ? { ok: h.ok === true, model: line(h.model, QUOTA_LIMITS.nameChars), ms, at } : undefined),
             ...opt("until", n0(q.until) || undefined),
             ...opt("lastRateLimitAt", n0(q.lastRateLimitAt) || undefined),

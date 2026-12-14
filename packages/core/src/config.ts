@@ -395,6 +395,15 @@ export const KesherConfigSchema = z.object({
           model: z.string().max(80).default(""),
         })
         .prefault({}),
+      // OpenAI Codex CLI on this PC (codex-exec.ts; the ChatGPT Plus trial, 14.12): off until Roee turns it on after `codex login`.
+      codex: z
+        .object({
+          enabled: z.boolean().default(false),
+          dailyCap: z.number().int().min(0).max(200).default(20),
+          model: z.string().max(80).default(""),
+          takeHeavy: z.boolean().default(false),
+        })
+        .prefault({}),
       // Quota failover (quota-failover.ts): waiting tasks move to an executor with quota left; the two fallback orders.
       failover: z
         .object({

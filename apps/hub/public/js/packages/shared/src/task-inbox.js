@@ -552,14 +552,46 @@ export function relayTaskOutcomes(runs) {
     return out;
 }
 /**
+ * GhostCLI's success in percent, by task: done ÷ (done + failed + server + limited); KesherAI's stops do not count.
+ *
+ * @param b - The per-task counts.
+ * @returns The percent, or undefined when no task ended either way on GhostCLI's side.
+ */
+export function relaySuccessPct(b) {
+    const n = b.done + b.failed + b.server + b.limited;
+    return n ? Math.round((b.done / n) * 100) : undefined;
+}
+/**
+ * Sums one day of relay attempts (check messages already left out).
+ *
+ * @param runs - The day's attempts.
+ * @returns Attempts by outcome, failures on GhostCLI's side only, and the tasks once each.
+ */
+export function relayDay(runs) {
+    const failedish = (r) => r.status === "failed" || r.status === "declined";
+    const byTask = relayTaskOutcomes(runs);
+    const pct = relaySuccessPct(byTask);
+    return {
+        runs: runs.length,
+        done: runs.filter((r) => r.status === "done").length,
+        partial: runs.filter((r) => r.status === "partial").length,
+        failed: runs.filter((r) => failedish(r) && (!r.why || r.why === "server")).length,
+        stopped: runs.filter((r) => failedish(r) && !!r.why && r.why !== "server").length,
+        rateLimited: runs.filter((r) => r.status === "rate-limited").length,
+        byTask,
+        ...(pct !== undefined ? { successPct: pct } : {}),
+    };
+}
+/**
  * Sums relay attempts into the trial report.
  *
  * @param log - The attempts, oldest first.
  * @param tzOffsetMinutes - The viewer's timezone offset (minutes west of UTC, as `Date.getTimezoneOffset()`), for the
  *   results by hour band; omitted = the host's own offset.
+ * @param dayStart - When today began (ms): the report then also holds `today`.
  * @returns The report.
  */
-export function relayReport(log, tzOffsetMinutes = new Date().getTimezoneOffset()) {
+export function relayReport(log, tzOffsetMinutes = new Date().getTimezoneOffset(), dayStart) {
     const probes = log.filter((r) => r.status === "probe-ok" || r.status === "probe-failed");
     const tasks = log.filter((r) => r.status !== "probe-ok" && r.status !== "probe-failed");
     const finished = tasks.filter((r) => r.status === "done" || r.status === "partial");
@@ -579,6 +611,7 @@ export function relayReport(log, tzOffsetMinutes = new Date().getTimezoneOffset(
         }
     }
     const byTask = relayTaskOutcomes(tasks);
+    const todays = dayStart === undefined ? [] : tasks.filter((r) => r.at >= dayStart);
     return {
         probes: probes.length,
         probesOk: probes.filter((r) => r.status === "probe-ok").length,
@@ -592,12 +625,13 @@ export function relayReport(log, tzOffsetMinutes = new Date().getTimezoneOffset(
         rateLimited: limited.length,
         byTask,
         ...(byTask.done + byTask.failed ? { taskSuccessPct: Math.round((byTask.done / (byTask.done + byTask.failed)) * 100) } : {}),
-        ...(byTask.done + byTask.failed + byTask.server + byTask.limited ? { taskSuccessPctAll: Math.round((byTask.done / (byTask.done + byTask.failed + byTask.server + byTask.limited)) * 100) } : {}),
+        ...(relaySuccessPct(byTask) !== undefined ? { taskSuccessPctAll: relaySuccessPct(byTask) } : {}),
         ...(limited.length ? { lastRateLimitAt: limited[limited.length - 1].at } : {}),
         ...(finished.length ? { avgMinutes: Math.round(finished.reduce((n, r) => n + r.ms, 0) / finished.length / 6_000) / 10 } : {}),
         ...(tasks.length ? { since: tasks[0].at } : {}),
         recent: tasks.slice(-20).reverse(),
         byHour,
+        ...(dayStart !== undefined && todays.length ? { today: relayDay(todays) } : {}),
     };
 }
 /** What the PC answers (HTTP 409) when Run is pressed on an Antigravity task while another one runs. */

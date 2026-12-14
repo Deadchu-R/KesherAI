@@ -47,7 +47,7 @@ export const RULES = [
     { code: "guard-refused", test: (i, n) => (i.status === "declined" || /privacy guard|may not use|personal path|user name|declined|forbidden|secret file|not on the command list/i.test(n) ? "" : undefined) },
     // A run whose own failed steps were refused by the path guard: the model kept trying, and every write was refused.
     { code: "path-not-allowed", test: (i) => i.stepLog?.map(stepPath).find((p) => p !== undefined) },
-    { code: "auth", side: "user", test: noteIs(/check its key|has no model to offer|no (?:api )?key|add google gemini with a/i) },
+    { code: "auth", side: "user", test: noteIs(/check its key|has no model to offer|no (?:api )?key|add google gemini with a|sign in again: run codex login/i) },
     { code: "auth", test: (i, n) => (i.http === 401 || i.http === 403 || /\b40[13]\b|unauthori[sz]ed|invalid api key|authentication|not logged in|permission denied/i.test(n) ? (i.http ? `HTTP ${i.http}` : "") : undefined) },
     // A cut answer is put off like a limit stop (its work is kept), but it is the provider's server, not a quota (11.12).
     { code: "provider-error", test: noteIs(/did not complete the request/i) },

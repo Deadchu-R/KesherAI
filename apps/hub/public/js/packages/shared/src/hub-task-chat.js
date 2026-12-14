@@ -44,7 +44,7 @@ export const TASK_CHAT_LIMITS = {
     maxTokens: 400,
 };
 /** The executors a new task or "Who does it" may name in this chat (a short list a small model can hold). */
-export const TASK_CHAT_EXECUTORS = ["auto", "antigravity", "local", "gemini", "opencode", "ghostcli", "gemini-code", "opus", "claude"];
+export const TASK_CHAT_EXECUTORS = ["auto", "antigravity", "local", "gemini", "opencode", "ghostcli", "gemini-code", "opus", "claude", "codex"];
 /** The ops only the lead chat makes (see {@link TaskChatAction}); the small model's schema does not list them. */
 export const LEAD_CHAT_OPS = ["research", "companion"];
 /** Every action's `op`. `run` starts a task that has not started; `stop` stops a running one (its work so far is kept). */

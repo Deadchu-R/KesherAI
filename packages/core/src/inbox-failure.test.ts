@@ -48,6 +48,7 @@ test("the privacy rule is named, the matched text is not", () => {
 
 test("a user's stop is never retried; the run row carries side and code", () => {
   assert.equal(retryable("Stopped by you."), false);
+  assert.equal(retryable("Codex's sign-in failed (401); sign in again: run codex login and sign in with ChatGPT."), false);
   const t = task("r", { note: "Stopped at the 45-minute safety limit.", startedAt: 0, endedAt: 60_000, status: "partial" });
   stampFailure(t, 60_000);
   const row = runRowOf(t, 60_000)!;
