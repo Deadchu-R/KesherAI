@@ -1383,6 +1383,15 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       return quickIdOf(device, hit.path);
     },
     cloudModels: () => [`${FREE_POOL_PROVIDER}/auto`, ...(config.activeModels.chat && !isLocalModel(config.activeModels.chat) ? [config.activeModels.chat] : [])],
+    // prefer "codex" (Roee 14.12, the Bootkeh simulations on his ChatGPT plan): the inbox's Codex rules (on, signed in,
+    // no usage limit, today's quick-answer cap), then one read-only `codex exec` at low reasoning.
+    codex: async ({ text, effort, signal, used }) => {
+      const may = await taskInbox.codexQuick(used);
+      if ("error" in may) return { ok: false, error: may.error };
+      const r = await may.ask({ prompt: text, model: may.model, effort, signal });
+      if (r.ok && r.text.trim()) return { ok: true, text: r.text.trim(), model: `codex${may.model ? `/${may.model}` : ""}` };
+      return { ok: false, error: r.limit ? "Codex's usage limit was reached." : r.auth ? "Codex needs a new sign-in (codex login)." : (r.error ?? r.stderr ?? "Codex did not answer").slice(0, 200) };
+    },
     turn: (id, think) => {
       // Thinking only when the caller asks (think); off otherwise, as for every helper call.
       const opts = { unattended: () => true, ...(think ? { thinking: () => think } : {}) };

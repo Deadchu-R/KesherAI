@@ -204,6 +204,8 @@ export interface TaskInboxDeps {
   codex?: {
     check: () => Promise<CodexCheck>;
     run: (o: { worktree: string; prompt: string; model: string; signal: AbortSignal; onEvent: (e: CodexEvent) => void }) => Promise<CodexRunEnd>;
+    /** One quick answer (quick-ask.ts, prefer "codex"): read-only in an empty folder, at the given reasoning effort. */
+    ask?: (o: { prompt: string; model: string; effort: "minimal" | "low" | "medium"; signal: AbortSignal }) => Promise<CodexRunEnd>;
   };
   /**
    * Second models for the run guard (agent-watch.ts). `ask`: a model other than the agent's, for one rescue hint and the
@@ -4164,6 +4166,30 @@ export class TaskInbox {
     if (day.used >= this.cx.dailyCap) return { msg: `Today's limit of ${this.cx.dailyCap} Codex tasks is reached (Settings › Task inbox › Codex).`, code: 429, until: nextUtcMidnight(now) };
     if (this.codexRun && !o.ignoreRun) return { msg: "Codex is running another task; one at a time.", code: 409 };
     return undefined;
+  }
+
+  /**
+   * Whether Codex may answer a quick question now (`/v1/ask` with prefer "codex", Roee 14.12 for the Bootkeh
+   * simulations), and the runner. Quick answers never wait for Codex's code task (a separate process) and do not count
+   * in its daily task limit; Codex off, its sign-in, its usage limit and today's quick-answer cap
+   * (`taskInbox.codex.askCap`) hold them back.
+   *
+   * @param used - Quick answers Codex gave today (counted by quick-ask.ts).
+   * @returns The runner and model, or why not.
+   */
+  async codexQuick(used: number): Promise<{ ask: NonNullable<NonNullable<TaskInboxDeps["codex"]>["ask"]>; model: string } | { error: string }> {
+    await this.load();
+    const c = this.d.codex;
+    if (!c?.ask) return { error: "Codex is not available in this KesherAI." };
+    if (!this.cx.enabled) return { error: "Codex is off (Settings › Task inbox › Codex)." };
+    if (used >= this.cx.askCap) return { error: `Today's limit of ${this.cx.askCap} Codex quick answers is reached (Settings › Task inbox › Codex).` };
+    if (!this.codexCache.check) await this.refreshCodex();
+    const signIn = codexCheckBlock(this.codexCache.check);
+    if (signIn) return { error: signIn };
+    const now = this.now();
+    const until = Math.max(this.codexToday().until ?? 0, limitUntil(this.saved.limits, "codex", now) ?? 0);
+    if (until > now) return { error: `Codex's usage limit was reached; it can answer again at ${new Date(until).toISOString()}.` };
+    return { ask: c.ask, model: this.cx.model };
   }
 
   /**

@@ -91,6 +91,19 @@ export function codexArgs(o: { cwd: string; lastFile: string; model?: string }):
   return [...CODEX_APPROVAL, "exec", "--json", "-C", o.cwd, "--sandbox", "workspace-write", "--skip-git-repo-check", "-o", o.lastFile, ...(o.model?.trim() ? ["-m", o.model.trim()] : []), "-"];
 }
 
+/**
+ * Codex's arguments for one quick answer (`/v1/ask` with prefer "codex"): read-only in an empty folder (no files, no
+ * changes), low reasoning by default so it answers in seconds and spends little of the plan.
+ *
+ * @param o.cwd - An empty folder made for the ask.
+ * @param o.lastFile - Where Codex writes the answer (`-o`).
+ * @param o.effort - The reasoning effort (`model_reasoning_effort`).
+ * @param o.model - The model (empty: Codex's own default).
+ */
+export function codexAskArgs(o: { cwd: string; lastFile: string; effort: "minimal" | "low" | "medium"; model?: string }): string[] {
+  return [...CODEX_APPROVAL, "exec", "--json", "-C", o.cwd, "--sandbox", "read-only", "--skip-git-repo-check", "-c", `model_reasoning_effort=${o.effort}`, "-o", o.lastFile, ...(o.model?.trim() ? ["-m", o.model.trim()] : []), "-"];
+}
+
 /** One thing a run's stream said, in KesherAI's terms. */
 export type CodexEvent =
   | { kind: "thread"; id: string }

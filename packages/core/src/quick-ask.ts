@@ -46,6 +46,8 @@ export const QUICK_ASK_LIMITS = {
   /** Asks running at once on cloud models, and on the local model (more wait in line, never refused). */
   cloudParallel: 4,
   localParallel: 1,
+  /** Asks running at once on Codex (prefer "codex"; each is a `codex exec` process). */
+  codexParallel: 2,
 } as const;
 
 /** The longest one-off "large models in the daytime" (ms): 12 hours, so it never stays on by accident. */
@@ -97,8 +99,11 @@ export function quickLocalAllowed(o: { game: boolean; inWindow: boolean; bytes?:
   return o.daytime && o.bytes !== undefined && o.bytes > 0 && o.bytes <= QUICK_SMALL_MAX_BYTES;
 }
 
-/** Where an ask may go: `auto` (local when allowed, else cloud), `local` (only local), `cloud` (never local). */
-export type AskPrefer = "auto" | "local" | "cloud";
+/**
+ * Where an ask may go: `auto` (local when allowed, else cloud), `local` (only local), `cloud` (never local), `codex`
+ * (OpenAI Codex with Roee's ChatGPT plan, low reasoning, nothing else; Roee 14.12 for the Bootkeh simulations).
+ */
+export type AskPrefer = "auto" | "local" | "cloud" | "codex";
 
 /** One ask, already checked ({@link parseAsk}). */
 export interface AskInput {
@@ -142,6 +147,11 @@ export interface QuickAskDeps {
   localModel: (choice?: LocalChoice) => string | { error: string } | undefined | Promise<string | { error: string } | undefined>;
   /** The cloud chat models to try, in order (each a registry id). */
   cloudModels: () => string[];
+  /**
+   * Codex for prefer "codex": one answer to the whole text (system, schema and question), read-only, at this effort.
+   * `used` is today's count of Codex answers, for its daily cap. Absent: prefer "codex" is refused.
+   */
+  codex?: (o: { text: string; effort: "low" | "medium"; signal: AbortSignal; used: number }) => Promise<{ ok: true; text: string; model: string } | { ok: false; error: string }>;
   /** How many asks the local model answers at once (its llama.cpp slots); unset: one. */
   localSlots?: (modelId?: string) => number;
   /** The model's turn (model-turn.ts `modelTurnFor`). */
@@ -172,7 +182,7 @@ export function parseAsk(x: unknown): AskInput | { error: string } {
   if (a.system !== undefined && typeof a.system !== "string") return { error: "system must be text." };
   if (typeof a.system === "string" && a.system.length > L.systemChars) return { error: `system is longer than ${L.systemChars} characters.` };
   if (a.maxTokens !== undefined && (!Number.isInteger(a.maxTokens) || (a.maxTokens as number) < 1)) return { error: "maxTokens must be a whole number from 1." };
-  if (a.prefer !== undefined && a.prefer !== "auto" && a.prefer !== "local" && a.prefer !== "cloud") return { error: "prefer must be auto, local or cloud." };
+  if (a.prefer !== undefined && a.prefer !== "auto" && a.prefer !== "local" && a.prefer !== "cloud" && a.prefer !== "codex") return { error: "prefer must be auto, local, cloud or codex." };
   if (a.schema !== undefined && (!a.schema || typeof a.schema !== "object" || Array.isArray(a.schema))) return { error: "schema must be a JSON schema object." };
   if (a.schema !== undefined && JSON.stringify(a.schema).length > L.schemaChars) return { error: `schema is longer than ${L.schemaChars} characters.` };
   if (a.think !== undefined && a.think !== "low" && a.think !== "high") return { error: "think must be low or high." };
@@ -181,7 +191,7 @@ export function parseAsk(x: unknown): AskInput | { error: string } {
   if (a.timeoutSec !== undefined && !whole(a.timeoutSec, 10, L.timeoutCapMs / 1000)) return { error: `timeoutSec must be a whole number from 10 to ${L.timeoutCapMs / 1000}.` };
   if (a.device !== undefined && a.device !== "gpu" && a.device !== "cpu") return { error: "device must be gpu or cpu." };
   if (a.model !== undefined && (typeof a.model !== "string" || !a.model.trim() || a.model.length > 500)) return { error: "model must be a local model's name or path (GET /v1/ask/models lists them)." };
-  if ((a.device !== undefined || a.model !== undefined) && a.prefer === "cloud") return { error: "device and model choose a local model: not with prefer cloud." };
+  if ((a.device !== undefined || a.model !== undefined) && (a.prefer === "cloud" || a.prefer === "codex")) return { error: `device and model choose a local model: not with prefer ${a.prefer}.` };
   // thinkTokens alone turns thinking on (high).
   const think = (a.think as AskThink | undefined) ?? (a.thinkTokens !== undefined ? "high" : undefined);
   const system = typeof a.system === "string" ? clean(a.system).trim() : "";
@@ -249,6 +259,8 @@ interface DayCounts {
   timeouts: number;
   msTotal: number;
   lastModel?: string;
+  /** Asks Codex answered or tried (its daily cap). */
+  codex: number;
 }
 
 /** Takes the reasoning out of an answer (`<think>…</think>`), as ask_model does. */
@@ -270,6 +282,7 @@ export function jsonOnly(s: string): string {
  */
 export class QuickAsk {
   private readonly cloud = new Lane(QUICK_ASK_LIMITS.cloudParallel);
+  private readonly codexLane = new Lane(QUICK_ASK_LIMITS.codexParallel);
   /** One line per local engine (the graphics card's and the processor's run apart). */
   private readonly locals = new Map<string, Lane>();
   private laneFor(id: string): Lane {
@@ -279,7 +292,7 @@ export class QuickAsk {
     if (!lane) this.locals.set(key, (lane = new Lane(() => this.deps.localSlots?.(id) ?? QUICK_ASK_LIMITS.localParallel)));
     return lane;
   }
-  private counts: DayCounts = { day: "", asks: 0, done: 0, failed: 0, timeouts: 0, msTotal: 0 };
+  private counts: DayCounts = { day: "", asks: 0, done: 0, failed: 0, timeouts: 0, msTotal: 0, codex: 0 };
   private readonly now: () => number;
 
   /**
@@ -326,6 +339,7 @@ export class QuickAsk {
   async ask(input: AskInput): Promise<AskResult> {
     const start = this.now();
     const ms = (): number => Math.max(0, this.now() - start);
+    if (input.prefer === "codex") return this.askCodex(input, start);
     const { models, why } = await this.pick(input.prefer, { ...(input.device ? { device: input.device } : {}), ...(input.model ? { model: input.model } : {}) });
     if (!models.length) return this.note({ ok: false, error: why ?? "No model can answer now.", ms: ms() });
     // Waiting in line has its own limit; the model's time starts when it takes the ask (Roee 14.12: never refuse, queue).
@@ -381,6 +395,41 @@ export class QuickAsk {
   }
 
   /**
+   * One ask on Codex (prefer "codex"): its own line (two at a time; Codex's code task never waits for it), low
+   * reasoning (medium with `think`), the system text, the schema and the question in one message.
+   */
+  private async askCodex(input: AskInput, start: number): Promise<AskResult> {
+    const ms = (): number => Math.max(0, this.now() - start);
+    if (!this.deps.codex) return this.note({ ok: false, error: "Codex is not available in this KesherAI.", ms: ms() });
+    const schemaLine = input.schema ? `Answer with JSON only (no other text), following this JSON schema: ${JSON.stringify(input.schema)}` : "";
+    const text = [input.system ?? "", schemaLine, input.prompt, "Answer directly; do not run commands or read files."].filter(Boolean).join("\n\n");
+    const queue = new AbortController();
+    const queueTimer = setTimeout(() => queue.abort(), this.queueWaitMs);
+    queueTimer.unref?.();
+    const ctl = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let free: (() => void) | undefined;
+    try {
+      free = await this.codexLane.take(queue.signal);
+      clearTimeout(queueTimer);
+      timer = setTimeout(() => ctl.abort(), Math.min(input.timeoutMs ?? this.timeoutMs, QUICK_ASK_LIMITS.timeoutCapMs));
+      timer.unref?.();
+      const used = this.today().codex++;
+      const r = await abortable(this.deps.codex({ text, effort: input.think ? "medium" : "low", signal: ctl.signal, used }), ctl.signal);
+      if (!r.ok) return this.note({ ok: false, error: r.error.slice(0, 280), ms: ms() });
+      const out = (input.schema ? jsonOnly(r.text) : r.text).trim().slice(0, QUICK_ASK_LIMITS.answerChars);
+      return this.note(out ? { ok: true, text: out, model: r.model, ms: ms() } : { ok: false, error: "Codex gave an empty answer", ms: ms() });
+    } catch {
+      return this.note({ ok: false, error: queue.signal.aborted && !free ? "timeout: waited in line too long" : "timeout", ms: ms() });
+    } finally {
+      ctl.abort();
+      free?.();
+      clearTimeout(timer);
+      clearTimeout(queueTimer);
+    }
+  }
+
+  /**
    * Today's quick answers as a row of the Quotas view (counted apart from tasks).
    *
    * @returns The row; undefined before the first ask of the day.
@@ -404,7 +453,7 @@ export class QuickAsk {
   /** Today's counts, started again on a new UTC day. */
   private today(): DayCounts {
     const day = new Date(this.now()).toISOString().slice(0, 10);
-    if (this.counts.day !== day) this.counts = { day, asks: 0, done: 0, failed: 0, timeouts: 0, msTotal: 0 };
+    if (this.counts.day !== day) this.counts = { day, asks: 0, done: 0, failed: 0, timeouts: 0, msTotal: 0, codex: 0 };
     return this.counts;
   }
 

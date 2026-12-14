@@ -287,7 +287,7 @@ export const ASK_TOOL = {
       prompt: { type: "string", maxLength: 8000, description: "The question (up to 8000 characters)." },
       system: { type: "string", maxLength: 2000, description: "Optional instructions (up to 2000 characters)." },
       maxTokens: { type: "integer", minimum: 1, maximum: 2000, description: "The longest answer in tokens (default 400)." },
-      prefer: { type: "string", enum: ["auto", "local", "cloud"], description: "Where it may run (default auto)." },
+      prefer: { type: "string", enum: ["auto", "local", "cloud", "codex"], description: "Where it may run (default auto). codex: OpenAI Codex on the PC with the owner's ChatGPT plan, low reasoning, a few seconds." },
     },
     required: ["prompt"],
     additionalProperties: false,
@@ -359,7 +359,7 @@ export function askArgsFault(args: Record<string, unknown>): string | undefined 
   if (args.prompt.length > CONNECTOR_LIMITS.askPromptChars) return `prompt is longer than ${CONNECTOR_LIMITS.askPromptChars} characters.`;
   if (args.system !== undefined && (typeof args.system !== "string" || args.system.length > CONNECTOR_LIMITS.askSystemChars)) return `system must be text of up to ${CONNECTOR_LIMITS.askSystemChars} characters.`;
   if (args.maxTokens !== undefined && (!Number.isInteger(args.maxTokens) || (args.maxTokens as number) < 1 || (args.maxTokens as number) > CONNECTOR_LIMITS.askMaxTokens)) return `maxTokens must be a whole number from 1 to ${CONNECTOR_LIMITS.askMaxTokens}.`;
-  if (args.prefer !== undefined && args.prefer !== "auto" && args.prefer !== "local" && args.prefer !== "cloud") return "prefer must be auto, local or cloud.";
+  if (args.prefer !== undefined && args.prefer !== "auto" && args.prefer !== "local" && args.prefer !== "cloud" && args.prefer !== "codex") return "prefer must be auto, local, cloud or codex.";
   return undefined;
 }
 

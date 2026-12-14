@@ -14,7 +14,7 @@ import { fetchFreeUsage } from "../openrouter-free.js";
 import { AcpAgent } from "../acp.js";
 import { agyPath } from "../agy-path.js";
 import { checkClaude, claudeArgs, claudeEnv, claudeOnce, fileExists, findClaude, mergeClaudeLimit, readClaudeQuota, runClaude, writeClaudeSettings } from "../claude-exec.js";
-import { checkCodex, codexArgs, codexEnv, findCodex, runCodex } from "../codex-exec.js";
+import { checkCodex, codexArgs, codexAskArgs, codexEnv, findCodex, runCodex } from "../codex-exec.js";
 import type { KesherConfig } from "../config.js";
 import { modelTurnFor, withFilter, type ConversationManager } from "../conversations.js";
 import { researchReport } from "../deep-research.js";
@@ -284,6 +284,19 @@ export function codexCode(p: { root: string }): NonNullable<TaskInboxDeps["codex
         return await runCodex({ cli: c, cwd: o.worktree, args: codexArgs({ cwd: o.worktree, lastFile, model: o.model }), lastFile, prompt: o.prompt, env: codexEnv(process.env), signal: o.signal, onEvent: o.onEvent });
       } finally {
         await rm(lastFile, { force: true }).catch(() => undefined);
+      }
+    },
+    ask: async (o) => {
+      const c = cli();
+      if (!c) throw new Error("Codex is not installed on this PC.");
+      // An empty folder of its own (read-only: Codex sees no files and changes nothing), removed afterwards.
+      const cwd = join(dir, `ask-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+      await mkdir(cwd, { recursive: true });
+      const lastFile = join(cwd, "answer.txt");
+      try {
+        return await runCodex({ cli: c, cwd, args: codexAskArgs({ cwd, lastFile, effort: o.effort, model: o.model }), lastFile, prompt: o.prompt, env: codexEnv(process.env), signal: o.signal, onEvent: () => undefined });
+      } finally {
+        await rm(cwd, { recursive: true, force: true }).catch(() => undefined);
       }
     },
   };

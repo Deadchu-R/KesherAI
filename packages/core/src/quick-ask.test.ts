@@ -217,3 +217,28 @@ test("quick ask: the one-off's end is a clock time (today, or tomorrow once pass
   assert.match((quickLargeEnd(now, { hours: 13 }) as { error: string }).error, /at most 12/);
   assert.match((quickLargeEnd(now, {}) as { error: string }).error, /HH:MM/);
 });
+
+test("quick ask: prefer codex goes only to Codex at low reasoning (medium with think), never to another model", async () => {
+  const seen: Array<{ text: string; effort: string; used: number }> = [];
+  const q = new QuickAsk(deps({
+    turns: { "freecloud/auto": turnOf({ text: "cloud" }) },
+    codex: async (o) => {
+      seen.push({ text: o.text, effort: o.effort, used: o.used });
+      return o.used >= 2 ? { ok: false, error: "Today's limit of 2 Codex quick answers is reached." } : { ok: true, text: "```json\n{\"a\":1}\n```", model: "codex" };
+    },
+  }));
+  const a = await q.ask({ ...(parseAsk({ prompt: "Hi?", prefer: "codex", system: "Be short.", schema: { type: "object" } }) as Exclude<ReturnType<typeof parseAsk>, { error: string }>) });
+  assert.deepEqual(a.ok && [a.text, a.model], ['{"a":1}', "codex"]);
+  assert.equal(seen[0]?.effort, "low");
+  assert.match(seen[0]?.text ?? "", /Be short\.[\s\S]*JSON schema[\s\S]*Hi\?/);
+  const b = await q.ask({ ...(parseAsk({ prompt: "Why?", prefer: "codex", think: "low" }) as Exclude<ReturnType<typeof parseAsk>, { error: string }>) });
+  assert.equal(seen[1]?.effort, "medium");
+  assert.equal(b.ok, true);
+  // Over its cap: refused with the reason, and no other model answers instead.
+  const c = await q.ask({ ...(parseAsk({ prompt: "Again?", prefer: "codex" }) as Exclude<ReturnType<typeof parseAsk>, { error: string }>) });
+  assert.deepEqual([c.ok, !c.ok && c.error], [false, "Today's limit of 2 Codex quick answers is reached."]);
+  // Without Codex wired: refused.
+  const none = await new QuickAsk(deps({ turns: {} })).ask({ ...(parseAsk({ prompt: "x", prefer: "codex" }) as Exclude<ReturnType<typeof parseAsk>, { error: string }>) });
+  assert.equal(none.ok, false);
+  assert.ok("error" in parseAsk({ prompt: "x", prefer: "codex", device: "gpu" }), "device is for a local model only");
+});

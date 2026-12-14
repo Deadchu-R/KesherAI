@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, posix, win32 } from "node:path";
-import { checkCodex, codexArgs, codexAuthProblem, codexCheckBlock, codexEnv, codexLimitOf, codexServerProblem, codexTokens, findCodex, parseCodexLine, runCodex, type CodexEvent } from "./codex-exec.js";
+import { checkCodex, codexArgs, codexAskArgs, codexAuthProblem, codexCheckBlock, codexEnv, codexLimitOf, codexServerProblem, codexTokens, findCodex, parseCodexLine, runCodex, type CodexEvent } from "./codex-exec.js";
 
 /**
  * Codex CLI as an executor (codex-exec.ts): the JSONL parser on lines in the shape `codex exec --json` prints, the
@@ -187,4 +187,14 @@ test("runCodex: abort ends a hung run", async () => {
   setTimeout(() => ctl.abort(), 300);
   const end = await p;
   assert.equal(end.ok, false);
+});
+
+test("codexAskArgs: a quick answer runs read-only in its folder at the given reasoning effort", () => {
+  const a = codexAskArgs({ cwd: "/tmp/ask", lastFile: "/tmp/ask/answer.txt", effort: "low" });
+  assert.deepEqual(a.slice(0, 3), ["-a", "never", "exec"]);
+  assert.equal(a[a.indexOf("--sandbox") + 1], "read-only");
+  assert.ok(a.includes("model_reasoning_effort=low"));
+  assert.equal(a.at(-1), "-");
+  assert.ok(!a.includes("workspace-write"));
+  assert.deepEqual(codexAskArgs({ cwd: "c", lastFile: "l", effort: "medium", model: "gpt-5-codex" }).slice(-3), ["-m", "gpt-5-codex", "-"]);
 });

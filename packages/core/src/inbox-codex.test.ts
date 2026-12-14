@@ -324,3 +324,23 @@ test("codex: with nothing of its own it takes the next allowed task from another
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("codexQuick: quick answers need Codex on and signed in, stay under their own daily cap, and ignore a running task", async () => {
+  const { root, repo } = await setup({});
+  try {
+    const f = fakeCodex();
+    const ask: NonNullable<NonNullable<TaskInboxDeps["codex"]>["ask"]> = async () => ({ code: 0, ok: true, text: "Blue", stderr: "" });
+    const off = inboxFor(repo, root, { ...f.codex, ask }, {});
+    assert.match(((await off.inbox.codexQuick(0)) as { error: string }).error, /Codex is off/);
+    const on = inboxFor(repo, root, { ...f.codex, ask }, { codex: { enabled: true, askCap: 3 } });
+    const ok = await on.inbox.codexQuick(2);
+    assert.ok("ask" in ok && ok.ask === ask);
+    assert.match(((await on.inbox.codexQuick(3)) as { error: string }).error, /limit of 3 Codex quick answers/);
+    const key = inboxFor(repo, root, { ...fakeCodex({ check: { account: "api-key" } }).codex, ask }, { codex: { enabled: true } });
+    assert.match(((await key.inbox.codexQuick(0)) as { error: string }).error, /API key/);
+    const none = inboxFor(repo, root, f.codex, { codex: { enabled: true } });
+    assert.match(((await none.inbox.codexQuick(0)) as { error: string }).error, /not available/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

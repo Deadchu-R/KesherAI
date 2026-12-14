@@ -679,6 +679,11 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         if (typeof o.enabled === "boolean") cx.enabled = o.enabled;
         if (typeof o.takeHeavy === "boolean") cx.takeHeavy = o.takeHeavy;
         if (typeof o.pull === "boolean") cx.pull = o.pull;
+        if (o.askCap !== undefined) {
+          const v = Number(o.askCap);
+          if (!Number.isInteger(v) || v < 0 || v > 2000) throw new Error("The Codex quick-answer limit must be 0–2000.");
+          cx.askCap = v;
+        }
         if (o.dailyCap !== undefined) {
           const v = Number(o.dailyCap);
           if (!Number.isInteger(v) || v < 0 || v > 200) throw new Error("The Codex daily limit must be 0–200.");
