@@ -94,7 +94,7 @@ import { TaskBoard } from "./task-board.js";
 import { saveHubDiag } from "./hub-diag.js";
 import { HubClient } from "./hub-client.js";
 import { TasksSync } from "./tasks-sync.js";
-import { buildAutonomy, buildTaskInbox, inboxHelpers } from "./server/build-inbox.js";
+import { buildAutonomy, buildTaskInbox, claudeCode, inboxHelpers } from "./server/build-inbox.js";
 import { resolveWorktreesDir, setWorktreesRoot } from "./session-worktrees.js";
 import { buildWatchdog } from "./server/build-watchdog.js";
 import { buildCpuModels } from "./server/build-cpu-pool.js";
@@ -1040,7 +1040,33 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     notify: (n) => void notifier.send({ title: `☀ ${n} הצעות מהבוקר / ${n} morning proposals`, body: "שיחת ניהול / Lead chat", path: "#/lead" }).catch(() => undefined),
   }).load();
   services.leadMorning.start();
-  // The autonomy loop's code half (autonomy.ts): PRs for agent work, CI gate, auto-merge of small tasks, self-release.
+      // The night lead watchdog (night-lead-watchdog.ts): between 23:00 and 08:00, every 2 hours, checks that the lead
+      // session answers; if not, wakes it with the night plan and records the event for the morning report. No local model,
+      // no approval prompt; only the existing lead-session wake path (Claude Code, owner's subscription). Main app only.
+      if (!options.worker) {
+        const { NightLeadWatchdog } = await import("./night-lead-watchdog.js");
+        const nightWatchdog = new NightLeadWatchdog({
+          file: join(paths.root, "night-lead-watchdog.json"),
+          leadLastSeen: () => services.leadSession?.last(),
+          wake: async () => {
+            const claude = claudeCode({ root: paths.root });
+            const repo = config.taskInbox.repo;
+            if (!repo) throw new Error("no project folder (Task inbox › project) to run the lead in");
+            const state = await claude.check();
+            if (!state.installed) throw new Error("Claude Code is not installed on this PC");
+            const prompt = "Continue the night plan from docs/HANDOFF.md and docs/WORK_LIST.md. Do not ask for approvals; work autonomously until the morning pass.";
+            void claude
+              .run({ worktree: repo, prompt, model: "", commands: ["pnpm -s typecheck", "pnpm -s test", "pnpm -s lint", "node tools/test-changed.js"], signal: AbortSignal.timeout(2 * 3600_000), attach: () => undefined, onEvent: () => services.leadSession?.seen() })
+              .catch((e: Error) => console.warn(`[night-watchdog] wake failed: ${e.message}`));
+          },
+          post: (text) => void services.leadInbox?.send("question", text),
+          notify: (text) => void notifier.send({ phone: true, title: "שיחת הניהול לילה", body: text, path: "#/lead" }).catch(() => undefined),
+        });
+        await nightWatchdog.load();
+        nightWatchdog.start();
+        services.nightLeadWatchdog = nightWatchdog;
+      }
+      // The autonomy loop's code half (autonomy.ts): PRs for agent work, CI gate, auto-merge of small tasks, self-release.
   services.autonomy = buildAutonomy({
     config, root: paths.root, inbox: taskInbox, notifier, registry, freeCloud, github, forClaude: (kind, text) => void services.leadInbox?.send(kind, text),
     githubToken: () => github.pushToken(),

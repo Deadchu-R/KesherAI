@@ -213,7 +213,9 @@ export interface KesherServices {
   /** The lead session's life signs, its hold on updates and its resume after a restart (lead-session.ts). */
   leadSession?: import("./lead-session.js").LeadSession;
   /** The lead's morning pass and its decision memory (lead-morning.ts). */
-  leadMorning?: import("./lead-morning.js").LeadMorning;
+      leadMorning?: import("./lead-morning.js").LeadMorning;
+      /** The night lead watchdog (night-lead-watchdog.ts): checks every 2 h between 23:00–08:00 that the lead answers. */
+      nightLeadWatchdog?: import("./night-lead-watchdog.js").NightLeadWatchdog;
   /** The link to the Kesher Cloud hub (off until the user turns it on). */
   hub?: HubClient;
   /** The "was the PC down?" record (pc-alive.ts): when it was down, why, and the last few. */
