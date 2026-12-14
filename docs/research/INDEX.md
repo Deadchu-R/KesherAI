@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261214-66 | Gemini research: Share a place from social media to KesherAI: identify the place in a Reel/post, pin it on a personal map, plan trips from saved places | [r-20261214-66.md](r-20261214-66.md) |
 | r-20261214-57 | Gemini research: Social-to-Map Place Extraction and Trip Planning Plan for KesherAI | [r-20261214-57.md](r-20261214-57.md) |
 | r-20261214-30 | Gemini research: Is OpenAI Codex with its newest model (Dec 2026) better than Claude Code for KesherAI's coding tasks, and is a plan worth adding? | [r-20261214-30.md](r-20261214-30.md) |
 | r-20261214-25 | Gemini research: Can Codex (ChatGPT plan) fully replace Claude / Claude Code subscription for KesherAI work, including remote control from a phone? | [r-20261214-25.md](r-20261214-25.md) |
