@@ -30,3 +30,20 @@ test("the user's shares, leader and card choice win", () => {
   assert.equal(userChoseGpus(["-ngl", "99", "--tensor-split", "1,1"]), true);
   assert.equal(userChoseGpus(["-ngl", "99"]), false);
 });
+
+test("side workload pins to the non-chat card when two are present", () => {
+  const chat = planGpus(pair, { mode: "auto" }, 14 * GB);
+  const side = planSideGpus(pair, { mode: "auto" }, chat.cards[0]!);
+  assert.deepEqual(side.args, ["--split-mode", "none"]);
+  assert.equal(side.env.CUDA_VISIBLE_DEVICES, "0");
+  assert.deepEqual(side.cards, [0]);
+  assert.match(side.summary, /3090/);
+});
+
+test("side workload returns empty on a single-card PC", () => {
+  const one: Gpu[] = [{ index: 0, name: "NVIDIA GeForce RTX 3090", vramTotal: 24 * GB, vramFree: 23 * GB, computeCap: 8.6 }];
+  const side = planSideGpus(one, { mode: "auto" }, 0);
+  assert.deepEqual(side.args, []);
+  assert.deepEqual(side.env, {});
+  assert.deepEqual(side.cards, []);
+});

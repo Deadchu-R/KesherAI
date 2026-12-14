@@ -85,6 +85,8 @@ export interface VisionDeps {
   binary: () => string | undefined;
   /** Makes a llama.cpp server (tests pass a fake). */
   makeEngine?: (port: number) => VisionEngine;
+  /** Pins the vision server to a non-chat card when two cards are present (gpus.ts planSideGpus). */
+  sideGpuPlan?: () => Promise<{ args: string[]; env: Record<string, string> }>;
 }
 
 /** What the service needs of a llama.cpp server. */
@@ -239,19 +241,20 @@ export class VisionService implements Grounding {
       const binary = this.d.binary();
       if (!this.d.makeEngine && !binary) throw new Error("Install the built-in chat engine first (Models → Chat).");
       const engine =
-        this.d.makeEngine?.(port) ??
-        new LlamaEngine({
-          label: "vision",
-          dir: this.d.paths.engines,
-          binaryPath: binary!,
-          ...(this.d.config.engines.llamaVersion ? { version: this.d.config.engines.llamaVersion } : {}),
-          port,
-          // One request at a time, a screenshot's worth of context, the projector named (no guessing).
-          // Flash attention and small ubatch for vision speed; no speculative decoding with projector (MTP doesn't work with images).
-          args: ["-c", "8192", "--flash-attn", "on", "--ubatch-size", "512", "--mmproj", files.mmproj],
-          parallel: 1,
-          mtpDraft: 0,
-        });
+                this.d.makeEngine?.(port) ??
+                new LlamaEngine({
+                  label: "vision",
+                  dir: this.d.paths.engines,
+                  binaryPath: binary!,
+                  ...(this.d.config.engines.llamaVersion ? { version: this.d.config.engines.llamaVersion } : {}),
+                  port,
+                  // One request at a time, a screenshot's worth of context, the projector named (no guessing).
+                  // Flash attention and small ubatch for vision speed; no speculative decoding with projector (MTP doesn't work with images).
+                  args: ["-c", "8192", "--flash-attn", "on", "--ubatch-size", "512", "--mmproj", files.mmproj, ...(this.d.sideGpuPlan ? (await this.d.sideGpuPlan()).args : [])],
+                  parallel: 1,
+                  mtpDraft: 0,
+                  ...(this.d.sideGpuPlan ? { gpuPlan: async () => { const p = await this.d.sideGpuPlan!(); return { args: p.args, env: p.env, cards: [], parts: [], summary: "" }; } } : {}),
+                });
       await engine.load(files.model);
       this.engine = engine;
       this.loaded = m.id;

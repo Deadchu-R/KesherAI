@@ -105,6 +105,32 @@ export function planGpus(gpus: readonly Gpu[], prefs: GpuPrefs, modelBytes = 0, 
 }
 
 /**
+ * Plans how a side workload (side engine, vision server) uses the graphics cards. When two or more cards are present
+ * and the user did not restrict the pool, it pins the workload to one card that is *not* the chat leader, so the chat
+ * model keeps its full memory and the side workload never splits across cards (`--split-mode none`). With one card, or
+ * when the user already chose specific cards, it returns an empty plan (the caller falls back to the main GPU plan).
+ *
+ * @param gpus - Detected NVIDIA cards.
+ * @param prefs - The user's chat-card choice.
+ * @param chatLeader - The index of the card the chat model leads on (from {@link planGpus}).
+ */
+export function planSideGpus(gpus: readonly Gpu[], prefs: GpuPrefs, chatLeader: number): GpuPlan {
+  const env: Record<string, string> = { CUDA_DEVICE_ORDER: "PCI_BUS_ID" };
+  const pool = gpus.filter((g) => !prefs.use || prefs.use.includes(g.index));
+  if (pool.length <= 1) return { args: [], env: {}, cards: [], parts: [], summary: "" };
+  const others = pool.filter((g) => g.index !== chatLeader);
+  const pick = others.length > 0 ? bySpeed(others)[0]! : bySpeed(pool)[0]!;
+  env.CUDA_VISIBLE_DEVICES = String(pick.index);
+  return {
+    args: ["--split-mode", "none"],
+    env,
+    cards: [pick.index],
+    parts: [{ index: pick.index, share: 100 }],
+    summary: `Pinned to ${pick.name} (chat runs on another card)`,
+  };
+}
+
+/**
  * Whether the user's own llama-server arguments already choose the cards,
  * in which case KesherAI adds nothing.
  *

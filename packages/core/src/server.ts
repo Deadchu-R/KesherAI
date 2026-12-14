@@ -57,6 +57,7 @@ import { Tailscale } from "./tailscale.js";
 import { ensureEngine, loadModel, modelsOnComputer } from "./routes/engine.js";
 import { buildDispatchEngine } from "./server/build-dispatch-engine.js";
 import { SIDE_PROVIDER, SideEngine, sideEngineOf } from "./side-engine.js";
+import { planGpus, planSideGpus } from "./gpus.js";
 import { buildTranslator, findTranslationFile } from "./server/build-translator.js";
 import type { HelperEngine } from "./chat-helpers.js";
 import { StudyModelSwitch } from "./study-model.js";
@@ -319,10 +320,10 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // The local vision models for computer_find and browser_find_visual (Phase 6): their own llama.cpp slot, on the main
   // app only (a self-work worker shares the main app's graphics card and does not load a second model).
   if (!worker) {
-    const vision = visionServiceOf(config, () => new VisionService({ paths, config, downloads, binary: () => engine.status().binaryPath }))!;
-    void vision.refresh();
-    computer.vision = () => vision;
-  }
+        const vision = visionServiceOf(config, () => new VisionService({ paths, config, downloads, binary: () => engine.status().binaryPath, sideGpuPlan: async () => { const gpus = await nvidiaGpus(); const chat = planGpus(gpus, config.engines.gpus, 0); return planSideGpus(gpus, config.engines.gpus, chat.cards[0] ?? 0); } }))!;
+        void vision.refresh();
+        computer.vision = () => vision;
+      }
   downloads.limit = config.downloadLimitMBps * 1024 * 1024;
   downloads.parts = config.downloadParts;
   downloads.slowWhenBusy = config.downloadSlowWhenBusy;
