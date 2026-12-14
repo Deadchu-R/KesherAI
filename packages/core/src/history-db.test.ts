@@ -16,6 +16,7 @@ import {
   wireHistory,
   type HistoryStore,
 } from "./history-db.js";
+import { waitFor } from "./test-util.js";
 
 function chat(over: Partial<Conversation> = {}): Conversation {
   return {
@@ -186,20 +187,20 @@ test("wireHistory copies chats after their saves, removes deleted ones, copies c
     chats.set("c2", chat({ id: "c2", title: "Second", updatedAt: "2026-12-02T00:00:00.000Z" }));
     for (let i = 0; i < 3; i++) libListener!({ kind: "conversations", id: "c2", deleted: false });
     assert.equal(await store.get("chat", "c2"), undefined);
-    await new Promise((r) => setTimeout(r, 40));
+    await waitFor(async () => (await store.get("chat", "c2"))?.title === "Second");
     assert.equal(reads, 1);
     assert.equal((await store.get("chat", "c2"))?.title, "Second");
 
     // Deleted chat: gone from history too.
     chats.delete("c1");
     libListener!({ kind: "conversations", id: "c1", deleted: true });
-    await new Promise((r) => setTimeout(r, 5));
+    await waitFor(async () => (await store.get("chat", "c1")) === undefined);
     assert.equal(await store.get("chat", "c1"), undefined);
 
     // A task that changed status is written again; a task that left the board stays in history.
     tasks = [task({ id: "r-2", title: "Other", status: "failed" } as Partial<InboxTaskView>)];
     inboxListener!();
-    await new Promise((r) => setTimeout(r, 5));
+    await waitFor(async () => (await store.get("task", "r-2"))?.meta?.status === "failed");
     assert.equal((await store.get("task", "r-2"))?.meta?.status, "failed");
     assert.equal((await store.get("task", "r-1"))?.title, "Add history");
 
