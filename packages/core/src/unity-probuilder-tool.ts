@@ -112,6 +112,48 @@ export function probuilderDiff(plan: Exclude<PbPlan, { action: "describe" }>): S
 /** C# that answers "installed" or "missing" without naming a ProBuilder type (so it compiles without the package). */
 export const PROBUILDER_PROBE_CS = `return System.Type.GetType("UnityEngine.ProBuilder.ProBuilderMesh, Unity.ProBuilder") != null ? "installed" : "missing";`;
 
+/**
+ * C# that registers an Undo.undoRedoPerformed listener (once) to restore ProBuilder mesh data and wireframes on
+ * Ctrl+Z / Ctrl+Y. Research: docs/research/gemini/gemini-2026-12-01-kesherai-engines-automating-un.md line 107.
+ * The listener calls ToMesh(), Refresh() and ProBuilderEditor.Refresh() on every ProBuilderMesh in the open scenes
+ * so the serialized mesh and the Scene view wireframe stay in sync after undo/redo.
+ *
+ * Uses a static flag so repeated evals do not add duplicate listeners. Safe to prepend to any ProBuilder C# call.
+ */
+export const PROBUILDER_UNDO_LISTENER_CS = `
+if (!KesherProBuilderUndoListener.Registered) { KesherProBuilderUndoListener.Register(); }
+`;
+
+/** The C# class definition for the undo listener (included once via the prelude below). */
+const PROBUILDER_UNDO_CLASS_CS = `
+static class KesherProBuilderUndoListener {
+    internal static bool Registered;
+    internal static void Register() {
+        UnityEditor.Undo.undoRedoPerformed += OnUndoRedo;
+        Registered = true;
+    }
+    static void OnUndoRedo() {
+        var t = System.Type.GetType("UnityEngine.ProBuilder.ProBuilderMesh, Unity.ProBuilder");
+        if (t == null) return;
+        foreach (var sc in UnityEditor.SceneManagement.EditorSceneManager.GetLoadedScenes()) {
+            if (!sc.isLoaded) continue;
+            foreach (var r in sc.GetRootGameObjects()) {
+                foreach (var c in r.GetComponentsInChildren(t, true)) {
+                    var m = c as UnityEngine.Component;
+                    if (m == null) continue;
+                    var tm = t.GetMethod("ToMesh", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public);
+                    var rf = t.GetMethod("Refresh", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public);
+                    tm?.Invoke(m, null);
+                    rf?.Invoke(m, null);
+                }
+            }
+        }
+        var ed = System.Type.GetType("UnityEditor.ProBuilder.ProBuilderEditor, Unity.ProBuilder.Editor");
+        ed?.GetMethod("Refresh", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public)?.Invoke(null, null);
+    }
+}
+`;
+
 /** What the tool says when ProBuilder is not in the project. */
 export const PROBUILDER_MISSING = "ProBuilder is not installed in this Unity project: add the package com.unity.probuilder (Window > Package Manager), then run again. Until then unity_blockout makes plain boxes.";
 
@@ -137,17 +179,19 @@ function makeShapeCs(s: PbShapeSpec): string {
  * @returns C# for the Editor (returns a summary line).
  */
 export function probuilderCreateCs(plan: Extract<PbPlan, { action: "create" }>): string {
-  const shapes = plan.shapes.map((s) => `{ ${PB}.ProBuilderMesh pb = null;
-  ${makeShapeCs(s)}
-  var go = pb.gameObject; go.name = ${csString(s.name)}; UnityEditor.Undo.RegisterCreatedObjectUndo(go, "KesherAI: ProBuilder");
-  go.transform.SetParent(root.transform, false);
-  go.transform.localPosition = new UnityEngine.Vector3(${f(s.position[0])}, ${f(s.position[1] + s.size[1] / 2)}, ${f(s.position[2])});
-  go.transform.localRotation = UnityEngine.Quaternion.Euler(0f, ${f(s.yaw)}, 0f);
-  var mr = go.GetComponent<UnityEngine.MeshRenderer>(); if (mr != null) mr.sharedMaterial = ${PB}.BuiltinMaterials.defaultMaterial;
-  if (go.GetComponent<UnityEngine.MeshCollider>() == null) UnityEditor.Undo.AddComponent<UnityEngine.MeshCollider>(go);
-  go.isStatic = true; pb.ToMesh(); pb.Refresh(); made++; }`);
-  return `UnityEditor.Undo.IncrementCurrentGroup(); var group = UnityEditor.Undo.GetCurrentGroup(); UnityEditor.Undo.SetCurrentGroupName("KesherAI: ProBuilder");
-${SCENE_PRELUDE}
+    const shapes = plan.shapes.map((s) => `{ ${PB}.ProBuilderMesh pb = null;
+    ${makeShapeCs(s)}
+    var go = pb.gameObject; go.name = ${csString(s.name)}; UnityEditor.Undo.RegisterCreatedObjectUndo(go, "KesherAI: ProBuilder");
+    go.transform.SetParent(root.transform, false);
+    go.transform.localPosition = new UnityEngine.Vector3(${f(s.position[0])}, ${f(s.position[1] + s.size[1] / 2)}, ${f(s.position[2])});
+    go.transform.localRotation = UnityEngine.Quaternion.Euler(0f, ${f(s.yaw)}, 0f);
+    var mr = go.GetComponent<UnityEngine.MeshRenderer>(); if (mr != null) mr.sharedMaterial = ${PB}.BuiltinMaterials.defaultMaterial;
+    if (go.GetComponent<UnityEngine.MeshCollider>() == null) UnityEditor.Undo.AddComponent<UnityEngine.MeshCollider>(go);
+    go.isStatic = true; pb.ToMesh(); pb.Refresh(); made++; }`);
+    return `${PROBUILDER_UNDO_CLASS_CS}
+UnityEditor.Undo.IncrementCurrentGroup(); var group = UnityEditor.Undo.GetCurrentGroup(); UnityEditor.Undo.SetCurrentGroupName("KesherAI: ProBuilder");
+${PROBUILDER_UNDO_LISTENER_CS}
+  ${SCENE_PRELUDE}
 var root = Resolve(${csString(plan.parent)});
 if (root == null) { root = new UnityEngine.GameObject(${csString(plan.parent)}); UnityEditor.Undo.RegisterCreatedObjectUndo(root, "KesherAI: ProBuilder"); }
 var made = 0;
@@ -167,8 +211,10 @@ return "Made " + made + " ProBuilder shape(s) under " + root.name + " (one Undo 
  * @returns C# for the Editor (returns a summary line).
  */
 export function probuilderExtrudeCs(plan: Extract<PbPlan, { action: "extrude" }>): string {
-  const [x, y, z] = FACING_VECTOR[plan.facing];
-  return `${SCENE_PRELUDE}
+ const [x, y, z] = FACING_VECTOR[plan.facing];
+ return `${PROBUILDER_UNDO_CLASS_CS}
+${SCENE_PRELUDE}
+${PROBUILDER_UNDO_LISTENER_CS}
 var go = Resolve(${csString(plan.target)});
 if (go == null) return "No object at " + ${csString(plan.target)} + ": unity_scene lists the objects with their paths and ids.";
 var pb = go.GetComponent<${PB}.ProBuilderMesh>();
