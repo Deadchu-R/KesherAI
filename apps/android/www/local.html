@@ -337,6 +337,7 @@
       <button type="button" role="radio" data-a="p" data-raw data-he="רבים (כתבו)" data-en="Plural">רבים (כתבו)</button>
     </div>
     <div class="lbl"><span data-he="חיבור למחשב" data-en="Connecting to the computer">חיבור למחשב</span></div>
+    <label class="switch-row" id="nanoWhenRow" hidden><span><span data-he="Gemini Nano: מתי הוא עונה" data-en="Gemini Nano: when it answers">Gemini Nano: מתי הוא עונה</span><small data-he="המודל המובנה של הטלפון, בלי אינטרנט" data-en="The phone's built-in model, offline">המודל המובנה של הטלפון, בלי אינטרנט</small></span><select id="nanoWhen"><option value="offline" data-he="רק כשהמחשב לא זמין (מומלץ)" data-en="Only when the computer is offline (recommended)">רק כשהמחשב לא זמין (מומלץ)</option><option value="always" data-he="תמיד בצ'אט בטלפון" data-en="Always in the phone chat">תמיד בצ'אט בטלפון</option><option value="off" data-he="אף פעם" data-en="Never">אף פעם</option></select></label>
     <label class="switch-row"><span><span data-he="להתחבר אוטומטית למחשב כשאפשר" data-en="Connect to the computer automatically when possible">להתחבר אוטומטית למחשב כשאפשר</span><small data-he="כשהמחשב השמור זמין, האפליקציה עוברת אליו לבד. כבוי: נשארת בטלפון עד שבוחרים." data-en="When the saved computer is reachable, the app moves to it. Off: it stays on the phone until you choose.">כשהמחשב השמור זמין, האפליקציה עוברת אליו לבד. כבוי: נשארת בטלפון עד שבוחרים.</small></span><input type="checkbox" id="autoConnect" /></label>
     <div class="lbl"><span data-he="מה מופיע באפליקציה" data-en="What the app shows">מה מופיע באפליקציה</span></div>
     <div id="partList"></div>
@@ -945,6 +946,15 @@
   void checkPhoneUpdate().catch(() => undefined);
   $("autoConnect").onchange = () => localStorage.setItem("kesherai-auto-connect", $("autoConnect").checked ? "1" : "0");
   $("setModels").onclick = () => openPart("chat");
+  // Gemini Nano's "when it answers" also on the main Settings page (Roee 14.12: it was only inside Models on the phone).
+  // After the whole script ran (nanoStatus and nanoUse are defined further down).
+  setTimeout(async () => {
+    if (typeof PM === "undefined" || !PM) return;
+    if ((await nanoStatus()) === "unsupported") return;
+    $("nanoWhenRow").hidden = false;
+    $("nanoWhen").value = nanoUse();
+    $("nanoWhen").onchange = () => localStorage.setItem(PM.PHONE_MODEL_USE_KEY, $("nanoWhen").value);
+  }, 0);
   $("setComputers").onclick = () => (location.href = "index.html?switch=1");
   $("setLang").onclick = () => { localStorage.setItem("lang", he ? "en" : "he"); location.reload(); };
   // "On the computer": the saved computer, or the screen for connecting one (it never closes the app on failure).
@@ -2519,6 +2529,9 @@
     if (!SPEECH) { addMsg("note", T("שיחה חיה זמינה באפליקציה.", "Live conversation works in the app.")); return; }
     live = { ended: false, paused: false, cam: null, began: Date.now() };
     $("live").hidden = false;
+    // Sharing the screen only helps a model that sees pictures (not Gemini Nano or a text-only phone model).
+    const seesPictures = !!current?.item?.api || !!current?.item?.native?.file?.endsWith(".litertlm");
+    $("liveScreenBtn").hidden = !SCREEN || !seesPictures;
     // Who is on the call, and for how long.
     const net = String(current?.url || "").startsWith("api:");
     $("liveWho").textContent = current?.item?.name || "";
@@ -2565,7 +2578,9 @@
       $("liveScreenBtn").classList.add("on");
       $("liveSaid").textContent = T("אני רואה את המסך. אפשר לעבור לאפליקציה אחרת ולהמשיך לדבר איתי.", "I can see your screen. You can switch to another app and keep talking to me.");
     } catch (e) {
-      addMsg("note", T("שיתוף המסך לא אושר.", "Screen sharing was not allowed.") + (e?.message ? ` (${e.message})` : ""));
+      // Said once per call, and not for the user's own Cancel in Android's dialog (Roee 14.12: shown twice unasked).
+      if (!live.screenRefused && !/cancel|denied by user|user denied/i.test(String(e?.message ?? ""))) addMsg("note", T("שיתוף המסך לא אושר.", "Screen sharing was not allowed.") + (e?.message ? ` (${e.message})` : ""));
+      live.screenRefused = true;
     }
   };
   $("liveCamBtn").onclick = async () => {
@@ -2676,11 +2691,16 @@
     if (!typed && !queue.length && !attachments.length && SPEECH) { $("goLive").click(); return; }
     const text = typed || queue.shift() || (attachments.length ? T("מה רואים כאן?", "What is in this?") : "");
     if (typed === "" && text) paintQueue();
-    if (!text || (!current?.item.api && !current?.item.native && !current?.item.nano && !wllama.isModelLoaded())) return;
+    if (!text || (!current?.item.api && !current?.item.native && !current?.item.nano && !wllama.isModelLoaded())) {
+      // A live call waits for this answer: tell it, instead of leaving it listening for nothing (Roee 14.12).
+      if (live?.onAnswer) { live.onAnswer(T("אין מודל פתוח בצ'אט הזה. בחרו מודל ונסו שוב.", "No model is open in this chat. Pick one and try again.")); live.onAnswer = null; }
+      return;
+    }
     // "Draw …" / "צייר …": the picture is made on the phone, from a prompt the chat model writes in English.
     if (/^(\/draw\b|draw\b|paint\b|make (me )?(a |an )?(picture|image|drawing)|צייר|תצייר|ציירי|צור (לי )?תמונה|תיצור (לי )?תמונה|תעשה (לי )?תמונה)/i.test(text) && (await imageReady())) {
       $("input").value = "";
       autosize();
+      if (live?.onAnswer) { live.onAnswer(T("מצייר את זה בצ'אט.", "Drawing it in the chat.")); live.onAnswer = null; }
       return drawInChat(text.replace(/^\/draw\s*/i, ""));
     }
     $("input").value = "";
@@ -2738,8 +2758,17 @@
         await apiAnswer(current.item.api, [system, ...recent], abort.signal, onText);
       } else if (current.item.nano) {
         // Gemini Nano: a short instruction, the last few turns (its window is under 4,000 tokens), web results if any.
-        const nanoSystem = (hebrew ? "You are a helpful assistant. The user writes in Hebrew: answer in clear, correct Hebrew, briefly." : "You are a helpful assistant. Answer briefly, in the user's language.") + aboutMe() + (found ? `\n\nWeb results (today is ${new Date().toLocaleDateString("en-GB")}):\n${found.slice(0, 1500)}` : "");
-        const r = await nanoAnswer([{ role: "system", content: nanoSystem }, ...recent.slice(-6)], abort.signal, onText);
+        // Search results go into the question itself (Roee 14.12: in the system part Nano answered "I cannot browse"); an
+        // earlier "I cannot browse" answer is left out so it does not repeat it.
+        const nanoSystem = (hebrew ? "You are a helpful assistant. The user writes in Hebrew: answer in clear, correct Hebrew, briefly." : "You are a helpful assistant. Answer briefly, in the user's language.") + aboutMe();
+        let nanoTurns = recent.slice(-6);
+        if (found && nanoTurns.length) {
+          nanoTurns = nanoTurns.filter((m, i) => i === nanoTurns.length - 1 || !(m.role === "assistant" && /can(no|')t (browse|search|access the internet)|אין לי גישה לאינטרנט|לא יכול(ה)? לגלוש/i.test(typeof m.content === "string" ? m.content : "")));
+          const last = nanoTurns[nanoTurns.length - 1];
+          const ask = typeof last.content === "string" ? last.content : last.content.map((p) => p.text ?? "").join(" ");
+          nanoTurns[nanoTurns.length - 1] = { ...last, content: `I searched the web just now (today is ${new Date().toLocaleDateString("en-GB")}). Results:\n${found.slice(0, 1500)}\n\nUsing these results, answer my question and give the links you used. Do not say you cannot search the web: the results are above.\n\nMy question: ${ask}` };
+        }
+        const r = await nanoAnswer([{ role: "system", content: nanoSystem }, ...nanoTurns], abort.signal, onText);
         if (r?.firstMs) $("status").textContent = `${T("תחילת תשובה", "First text")} ${r.firstMs} ${T("מ״ש", "ms")} · Gemini Nano`;
       } else if (current.item.native) {
         // Small phone models: a short context works much better than a long one.
