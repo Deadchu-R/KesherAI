@@ -47,6 +47,40 @@ export function nextEditPrompt(o: { language: string; path: string; text: string
 }
 
 /**
+ * What the model is asked when the person taps Why on a shown suggestion: the same numbered window,
+ * the edit itself, and a short explanation request.
+ *
+ * @param o - The file's text and path, and the edit to explain.
+ */
+export function nextEditExplainPrompt(o: { path: string; text: string; edit: NextEdit }): string {
+  const { s, e } = { s: o.edit.startLine, e: o.edit.endLine };
+  const range = e >= s ? `lines ${s}..${e}` : `an insertion before line ${s}`;
+  return [
+    `In ${o.path || "this file"}, the model suggested replacing ${range} with:\n---\n${o.edit.text}\n---`,
+    "Explain in 1-3 short sentences why this edit is suggested, in the same language the file's comments use. Answer with ONLY JSON: {\"why\":\"...\"}",
+    "",
+    editWindow(o.text, Math.max(1, s)).body,
+  ].join("\n");
+}
+
+/**
+ * The model's explanation from a Why answer, or null: tolerant of fences and thinking text.
+ *
+ * @param answer - The model's raw text.
+ */
+export function parseNextEditWhy(answer: string): string | null {
+  const t = answer.replace(/<think>[\s\S]*?<\/think>/g, "");
+  const m = /\{[\s\S]*\}/.exec(t);
+  if (!m) return null;
+  try {
+    const why = (JSON.parse(m[0]) as Record<string, unknown>).why;
+    return typeof why === "string" && why.trim() ? why.trim().slice(0, 1000) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The model's answer as a safe edit for `doc`, or null when there is none: tolerant of fences and thinking text,
  * strict about the range (inside the file, small), the size, and that the edit changes something.
  *
