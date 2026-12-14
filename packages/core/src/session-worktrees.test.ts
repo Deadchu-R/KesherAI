@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runIn } from "./run-in.js";
-import { createSessionWorktree, includedFiles, runBaseCommit, removeSessionWorktree, resolveWorktreesDir, setWorktreesRoot, sweepWorktrees, worktreeName, worktreeWork, type Git } from "./session-worktrees.js";
+import { createSessionWorktree, dropDeps, includedFiles, removeFolder, runBaseCommit, removeSessionWorktree, resolveWorktreesDir, setWorktreesRoot, sweepWorktrees, worktreeName, worktreeWork, type Git } from "./session-worktrees.js";
 
 const git: Git = async (cwd, args) => {
   const r = await runIn(cwd, "git", args, false);
@@ -198,4 +198,56 @@ test("the run's base commit stays the one it started from while main moves on (r
   assert.match(await git(wt.path, ["diff", "--cached", base, "--", "package.json"]), /\+\s*"version": "9\.9\.9"/);
   // With the moved main as the base (the old bug) main's own files would have been listed as the run's.
   assert.ok((await git(wt.path, ["diff", "--cached", "--name-only", "main"])).includes("new-feature.tsx"));
+});
+
+test("the sweep: a closed task's worktree goes at once, idle task runs lose only their packages, chats and busy ones are kept", async () => {
+  const { repo, dir } = await repoWithRemote();
+  const root = join(dir, "worktrees");
+  setWorktreesRoot(root);
+  try {
+    const { mkdir, writeFile: wf } = await import("node:fs/promises");
+    const closed = await createSessionWorktree(repo, "gcli-r-20261208-36-2", git);
+    const idle = await createSessionWorktree(repo, "codex-r-20261214-63-1", git);
+    const busy = await createSessionWorktree(repo, "gcli-r-20261214-70-1", git);
+    const chat = await createSessionWorktree(repo, "fix-login", git);
+    // An uncommitted file in the closed one: the task was skipped or merged, so it goes anyway.
+    await wf(join(closed.path, "scratch.txt"), "x");
+    for (const w of [idle, busy, chat]) await mkdir(join(w.path, "node_modules", "pkg"), { recursive: true });
+    await mkdir(join(idle.path, "packages", "core", "node_modules", "x"), { recursive: true });
+    const o = { isBusy: (p: string) => p.includes("-r-20261214-70-"), isClosed: (p: string) => p.includes("-r-20261208-36-"), maxWithDeps: 0 };
+    const gone = await sweepWorktrees(repo, git, o);
+    assert.equal(existsSync(closed.path), false, "closed: removed without the day's wait");
+    const leaf = (p: string) => p.split(/[\\/]/).pop();
+    assert.ok(gone.some((g) => leaf(g.path) === leaf(closed.path) && !g.deps));
+    // The idle task run keeps its folder and work, not its packages (over the cap of 0).
+    assert.equal(existsSync(idle.path), true);
+    assert.equal(existsSync(join(idle.path, "node_modules")), false);
+    assert.equal(existsSync(join(idle.path, "packages", "core", "node_modules")), false);
+    assert.ok(gone.some((g) => leaf(g.path) === leaf(idle.path) && g.deps));
+    // A running task's folder and a chat's worktree keep everything.
+    assert.equal(existsSync(join(busy.path, "node_modules")), true);
+    assert.equal(existsSync(join(chat.path, "node_modules")), true);
+    // Under the cap and young: packages stay.
+    await mkdir(join(idle.path, "node_modules", "pkg"), { recursive: true });
+    await sweepWorktrees(repo, git, { ...o, maxWithDeps: 20, minFreeGB: 0 });
+    assert.equal(existsSync(join(idle.path, "node_modules")), true);
+  } finally {
+    setWorktreesRoot(undefined);
+  }
+});
+
+test("removeFolder and dropDeps remove nested folders and leave the rest", async () => {
+  const { mkdir, mkdtemp, writeFile: wf } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const d = await mkdtemp(join(tmpdir(), "kesher-rm-"));
+  await mkdir(join(d, "w", "node_modules", "a", "b"), { recursive: true });
+  await mkdir(join(d, "w", "apps", "web", "node_modules", "c"), { recursive: true });
+  await wf(join(d, "w", "keep.ts"), "x");
+  assert.equal(await dropDeps(join(d, "w")), true);
+  assert.equal(existsSync(join(d, "w", "keep.ts")), true);
+  assert.equal(existsSync(join(d, "w", "node_modules")), false);
+  assert.equal(existsSync(join(d, "w", "apps", "web", "node_modules")), false);
+  assert.equal(await removeFolder(join(d, "w")), true);
+  assert.equal(existsSync(join(d, "w")), false);
+  await removeFolder(d);
 });

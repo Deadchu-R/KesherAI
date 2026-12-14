@@ -15,7 +15,8 @@
  */
 import { copyFile, mkdir, readFile, appendFile } from "node:fs/promises";
 import { existsSync, realpathSync } from "node:fs";
-import { readdir, rm, rmdir, stat } from "node:fs/promises";
+import { readdir, rm, rmdir, stat, statfs } from "node:fs/promises";
+import { spawn } from "node:child_process";
 import { basename, dirname, isAbsolute, join, resolve, sep, win32 } from "node:path";
 import ignore from "ignore";
 
@@ -246,20 +247,87 @@ export interface SweptWorktree {
   branch?: string;
   /** A leftover folder git no longer knows (its registration was pruned), removed as a plain folder. */
   orphan?: true;
+  /** Only its packages (node_modules) were removed; the folder and its work stay. */
+  deps?: true;
+}
+
+/** A task run's worktree folder: `<lane>-<task id>-<try>`, e.g. `gcli-r-20261208-36-2` or `codex-r-20261214-63-1`. */
+const TASK_RUN_FOLDER = /^[a-z]+-[a-z]-\d{8}-\d+(-\d+)+$/;
+
+/** Options of {@link sweepWorktrees}. */
+export interface SweepOptions {
+  /** Whether a task still uses this folder (running, waiting, needing approval): never touched. */
+  isBusy?: (path: string) => boolean;
+  /** Whether this folder's task is closed (merged, skipped, declined, or gone from the list): removed without the day's wait. */
+  isClosed?: (path: string) => boolean;
+  /** The time (ms). */
+  now?: number;
+  /** How old a finished worktree or a leftover folder must be before it goes; default 1 day. */
+  minAgeMs?: number;
+  /** How long an idle worktree keeps its packages (node_modules, rebuilt at the next run); default 1 day. */
+  depsAfterMs?: number;
+  /** At most this many idle folders keep their packages, the newest; older ones lose them first. Default 20. */
+  maxWithDeps?: number;
+  /** Below this much free space (GB) on the worktrees drive every idle folder loses its packages at once. Default 50. */
+  minFreeGB?: number;
+}
+
+/** The package folders of a checkout: `node_modules` at its root and in each workspace package (packages, apps, tools). */
+async function depsFolders(path: string): Promise<string[]> {
+  const out = [join(path, "node_modules")];
+  for (const group of ["packages", "apps", "tools"]) for (const d of await readdir(join(path, group)).catch(() => [])) out.push(join(path, group, d, "node_modules"));
+  return out.filter((p) => existsSync(p));
 }
 
 /**
- * The daily sweep: removes worktrees of `repo` that are done with. A worktree goes when it is one KesherAI made (under
- * the worktrees folder or `<repo>/.kesher/worktrees`), no task runs in it, it was last touched more than a day ago,
- * it has no uncommitted or untracked files and its HEAD is on a remote branch (so the work is safe on the remote).
- * Everything else stays. Then `git worktree prune`.
+ * Removes a folder for good, also when Node cannot (14.12: hundreds of worktree folders stayed half-removed because
+ * `git worktree remove` and `rm` gave up on long package paths). On Windows the fallback is `rmdir /s /q` on the long
+ * `\\?\` path, which removes junctions without following them, so nothing outside the folder is touched.
+ *
+ * @param path - The folder.
+ * @returns Whether it is gone.
+ */
+export async function removeFolder(path: string): Promise<boolean> {
+  await rm(path, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
+  if (existsSync(path) && process.platform === "win32") {
+    const long = `\\\\?\\${resolve(path)}`;
+    await new Promise<void>((done) => {
+      const p = spawn("cmd.exe", ["/d", "/c", "rmdir", "/s", "/q", long], { windowsHide: true, stdio: "ignore" });
+      p.on("error", () => done());
+      p.on("close", () => done());
+    });
+  }
+  return !existsSync(path);
+}
+
+/**
+ * Removes a checkout's packages (node_modules), which are most of its size and are installed again at the next run.
+ *
+ * @param path - The checkout.
+ * @returns Whether any were removed.
+ */
+export async function dropDeps(path: string): Promise<boolean> {
+  let any = false;
+  for (const d of await depsFolders(path)) if (await removeFolder(d)) any = true;
+  return any;
+}
+
+/**
+ * The sweep (every few hours): cleans the worktrees of `repo` that KesherAI made (under the worktrees folder or
+ * `<repo>/.kesher/worktrees`). A folder a task still uses is never touched. Then:
+ * - A worktree goes when its task is closed (merged, skipped, declined, gone from the list), or when it was last touched over a day ago, has no uncommitted or untracked files and its HEAD is on a remote branch.
+ *   A folder git leaves half-removed is removed in full ({@link removeFolder}).
+ * - A leftover folder git no longer knows goes after a day.
+ * - The packages (node_modules) of an idle worktree go after a day, and beyond the newest `maxWithDeps` at once, and
+ *   all of them when the drive has under `minFreeGB` free; its work (commits, files) stays.
+ * Then `git worktree prune`.
  *
  * @param repo - The repo root.
  * @param git - Runs git.
- * @param o - `isBusy`: whether a task still uses this folder; `now`: the time (ms); `minAgeMs`: how old, default 1 day.
- * @returns The worktrees removed.
+ * @param o - See {@link SweepOptions}.
+ * @returns What was removed.
  */
-export async function sweepWorktrees(repo: string, git: Git, o: { isBusy?: (path: string) => boolean; now?: number; minAgeMs?: number } = {}): Promise<SweptWorktree[]> {
+export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {}): Promise<SweptWorktree[]> {
   const now = o.now ?? Date.now();
   const minAge = o.minAgeMs ?? 24 * 3600_000;
   // Real, long paths on both sides: git prints long paths with "/", while a folder can be reached through a short 8.3
@@ -283,13 +351,19 @@ export async function sweepWorktrees(repo: string, git: Git, o: { isBusy?: (path
     if (o.isBusy?.(path)) continue;
     const branch = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1]?.trim();
     const touched = await stat(path).then((st) => st.mtimeMs).catch(() => undefined);
-    if (touched !== undefined && now - touched < minAge) continue;
     if (touched !== undefined) {
-      // Uncommitted work, or a HEAD no remote branch holds, keeps the folder.
-      const dirty = (await git(path, ["status", "--porcelain"]).catch(() => "x")).trim();
       const onRemote = (await git(path, ["branch", "-r", "--contains", "HEAD"]).catch(() => "")).trim();
-      if (dirty || !onRemote) continue;
+      // Closed: its task was merged, skipped or dropped. Then the day's wait does not apply. (Not "HEAD on main": a new
+      // chat's worktree is on main too. A pool slot, `pool-<lane>-<n>`, sits on main between tasks: the old rule only.)
+      const closed = !basename(path).startsWith("pool-") && o.isClosed?.(path) === true;
+      if (!closed) {
+        if (now - touched < minAge) continue;
+        // Uncommitted work, or a HEAD no remote branch holds, keeps the folder.
+        const dirty = (await git(path, ["status", "--porcelain"]).catch(() => "x")).trim();
+        if (dirty || !onRemote) continue;
+      }
       await git(repo, ["worktree", "remove", "--force", path]).catch(() => "");
+      if (existsSync(path) && !(await removeFolder(path))) continue;
     }
     removed.push({ path, ...(branch ? { branch } : {}) });
   }
@@ -301,8 +375,29 @@ export async function sweepWorktrees(repo: string, git: Git, o: { isBusy?: (path
       if (known.has(real(path)) || o.isBusy?.(path)) continue;
       const touched = await stat(path).then((st) => (st.isDirectory() ? st.mtimeMs : undefined)).catch(() => undefined);
       if (touched === undefined || now - touched < minAge) continue;
-      await rm(path, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
-      if (!existsSync(path)) removed.push({ path, orphan: true });
+      if (await removeFolder(path)) removed.push({ path, orphan: true });
+    }
+  }
+  // Packages of idle folders: after a day, beyond the newest few, or all when the drive runs low.
+  const depsAfter = o.depsAfterMs ?? 24 * 3600_000;
+  const keep = o.maxWithDeps ?? 20;
+  const minFree = (o.minFreeGB ?? 50) * 1024 ** 3;
+  for (const root of roots) {
+    const low = await statfs(root).then((f) => f.bavail * f.bsize < minFree).catch(() => false);
+    const withDeps: Array<{ path: string; touched: number }> = [];
+    for (const d of await readdir(root).catch(() => [])) {
+      const path = join(root, d);
+      // Pool slots keep their packages (that is what makes the next start quick) unless the drive runs low.
+      // Only a task run's folder (`<lane>-<task id>-<try>`): a code chat's worktree may be in use without a task knowing.
+      if (!TASK_RUN_FOLDER.test(d) && !(low && d.startsWith("pool-"))) continue;
+      if (o.isBusy?.(path) || !existsSync(join(path, "node_modules"))) continue;
+      const touched = await stat(path).then((st) => (st.isDirectory() ? st.mtimeMs : undefined)).catch(() => undefined);
+      if (touched !== undefined) withDeps.push({ path, touched });
+    }
+    withDeps.sort((x, y) => y.touched - x.touched);
+    for (const [i, w] of withDeps.entries()) {
+      if (!low && i < keep && now - w.touched < depsAfter) continue;
+      if (await dropDeps(w.path)) removed.push({ path: w.path, deps: true });
     }
   }
   return removed;

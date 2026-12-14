@@ -4506,6 +4506,9 @@ export class TaskInbox {
 
   /** The day the savings finder last ran (once a day, in memory: a restart may run it once more, never twice the same text). */
   private savingsDay = "";
+  /** When the worktree sweep last ran (see {@link SWEEP_EVERY_MS}). */
+  private sweptAt = 0;
+  private sweeping = false;
   /** The local day the idle `git gc --auto` last ran ({@link gcIdleOnce}). */
   private gcDay = "";
 
@@ -6109,14 +6112,38 @@ export class TaskInbox {
    * @returns The folders removed.
    */
   async sweepWorktreesOnce(): Promise<string[]> {
-    const ids = this.saved.tasks.filter((t) => t.status === "running" || t.status === "needs-approval" || t.status === "waiting").map((t) => `-${t.id}-`);
+    // One sweep at a time (the start's sweep and the loop's could meet).
+    if (this.sweeping) return [];
+    this.sweeping = true;
+    this.sweptAt = this.now();
+    try {
+      return await this.sweepNow();
+    } finally {
+      this.sweeping = false;
+    }
+  }
+
+  private async sweepNow(): Promise<string[]> {
+    const open = new Set<InboxStatus>(["running", "needs-approval", "waiting", "queued", "deferred-quota"]);
+    const ids = this.saved.tasks.filter((t) => open.has(t.status)).map((t) => `-${t.id}-`);
+    // Closed (Roee 14.12: "once the task is merged or closed"): merged, skipped or declined, or dropped from the list.
+    // A done task still waiting for review is not closed: it keeps its folder (only its packages go after a day).
+    const listed = new Set(this.saved.tasks.map((t) => t.id));
+    const closed = [
+      ...this.saved.tasks.filter((t) => !open.has(t.status) && (t.merged || t.status === "skipped" || t.status === "declined")).map((t) => t.id),
+      ...(this.saved.closedIds ?? []).filter((id) => !listed.has(id)),
+    ].map((id) => `-${id}-`);
+    const named = (p: string, list: string[]) => {
+      const name = `-${basename(p)}-`;
+      return list.some((id) => name.includes(id));
+    };
     const gone = await sweepWorktrees(this.repo(), async (cwd, args) => {
       const r = await this.d.git(cwd, args);
       if (r.code) throw new Error(r.out.trim());
       return r.out;
-    }, { isBusy: (p) => ids.some((id) => p.includes(id)) || this.pool.isBusy(p) });
+    }, { isBusy: (p) => named(p, ids) || this.pool.isBusy(p), isClosed: (p) => named(p, closed) });
     await tidyWorktreesRoot();
-    for (const w of gone) void this.d.usage?.append({ level: "info", executor: "inbox", event: "cleanup", why: `Removed ${w.orphan ? "leftover worktree folder" : "finished worktree"} ${basename(w.path)}${w.branch ? ` (${w.branch})` : ""}${w.orphan ? "" : ": pushed and clean"}.` });
+    for (const w of gone) void this.d.usage?.append({ level: "info", executor: "inbox", event: "cleanup", why: w.deps ? `Removed the packages (node_modules) of idle worktree ${basename(w.path)}; its work stays.` : `Removed ${w.orphan ? "leftover worktree folder" : "finished worktree"} ${basename(w.path)}${w.branch ? ` (${w.branch})` : ""}${w.orphan ? "" : ": closed, or pushed and clean"}.` });
     return gone.map((w) => w.path);
   }
 
@@ -6131,6 +6158,10 @@ export class TaskInbox {
     if (this.savingsDay !== day) {
       this.savingsDay = day;
       await this.savingsPass().catch(() => undefined);
+    }
+    // The worktree sweep every 3 hours (it was daily: 14.12, hundreds of folders and their packages piled up between).
+    if (this.now() - this.sweptAt >= SWEEP_EVERY_MS) {
+      this.sweptAt = this.now();
       await this.sweepWorktreesOnce().catch(() => undefined);
     }
     // The daily `git gc --auto`, at the first tick of the day with no task running.
@@ -7112,6 +7143,9 @@ export function codexMayTake(t: Pick<InboxTaskView, "kind" | "risk" | "allowedPa
 
 const GEMINI_CODE_NOTE = "Runs by itself with your free Gemini key (S/M code tasks, no sensitive content).";
 const modelLabel = (model: string): string => `${relayProviderOf(model)?.name ?? freeProviderOf(model)?.name ?? "OpenCode Go"} · ${opencodeModelName(model).replace(/^ghostcli\//, "")}`;
+
+/** How often the work loop runs the worktree sweep (session-worktrees.ts `sweepWorktrees`). */
+const SWEEP_EVERY_MS = 3 * 3_600_000;
 
 /** A sync or loop look in flight longer than this is considered stuck and let go (its pumps are woken by the next tick). */
 const STALE_SYNC_MS = 10 * 60_000;
