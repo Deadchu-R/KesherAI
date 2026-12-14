@@ -11,6 +11,9 @@
 import { lstat, readdir } from "node:fs/promises";
 import { homedir, platform as osPlatform, tmpdir } from "node:os";
 import { join, win32 } from "node:path";
+import type { AskJson } from "./tool-router.js";
+import type { DiskEnv } from "./disk-rules.js";
+import { classifyFolder, type AiFolderLabel } from "./ai-classifier.js";
 
 /** One folder in the scan, with its largest sub-folders. */
 export interface BigFolder {
@@ -21,6 +24,12 @@ export interface BigFolder {
   partial?: boolean;
   /** The largest sub-folders, largest first (to the depth limit). */
   children?: BigFolder[];
+  /**
+   * AI-generated owner label and safety tier for an unrecognized folder. Added after the scan by
+   * {@link labelBigFolders}; absent when no classification was requested or when the folder matched a known rule.
+   * Only anonymized metadata (path pattern, extension shares, age shares) was sent to the model.
+   */
+  aiLabel?: AiFolderLabel;
 }
 
 /** One whole scan. */
@@ -258,4 +267,42 @@ export const LOW_DISK_BYTES = 30 * 1024 ** 3;
  */
 export function shouldWarnLowDisk(freeBytes: number, lastToldAt: number | undefined, now = Date.now()): boolean {
   return freeBytes < LOW_DISK_BYTES && (lastToldAt === undefined || now - lastToldAt > 12 * 3_600_000);
+}
+
+/**
+ * Labels unrecognized large folders with an AI-generated owner and safety tier, sending only anonymized metadata to
+ * the model. Walks the tree depth-first and classifies each folder whose bytes are at least `minBytes`; folders that
+ * already have a known rule (passed via `isKnown`) are skipped. The scan itself is unchanged — this runs after it.
+ *
+ * @param roots - The scan result's roots (mutated in place: `aiLabel` is set on classified folders).
+ * @param ask - The model's JSON call (from tool-router.ts).
+ * @param e - The places of this computer (for anonymizing paths).
+ * @param lang - Language of the `reason` field (`he` or `en`).
+ * @param signal - Stops any in-flight model call.
+ * @param o.minBytes - Least size worth classifying (default 100 MB).
+ * @param o.isKnown - Whether a folder path already matches a known rule (skip classification when true).
+ * @param o.maxMsPerFolder - Time limit per folder profile (default 5 s).
+ */
+export async function labelBigFolders(
+  roots: BigFolder[],
+  ask: AskJson,
+  e: Pick<DiskEnv, "home" | "plat">,
+  lang: "he" | "en",
+  signal: AbortSignal,
+  o: { minBytes?: number; isKnown?: (path: string) => boolean; maxMsPerFolder?: number } = {},
+): Promise<void> {
+  const minBytes = o.minBytes ?? 100 * 1024 * 1024;
+  const maxMs = o.maxMsPerFolder ?? 5_000;
+  const sep = e.plat === "win32" ? "\\" : "/";
+  const walk = async (f: BigFolder, path: string) => {
+    if (f.bytes >= minBytes && !o.isKnown?.(path)) {
+      try {
+        f.aiLabel = await classifyFolder(path, ask, e, lang, signal, { maxMs });
+      } catch {
+        // Model unavailable or aborted: leave aiLabel absent, the folder still shows its size.
+      }
+    }
+    for (const k of f.children ?? []) await walk(k, `${path}${sep}${k.name}`);
+  };
+  for (const r of roots) await walk(r, r.name);
 }
