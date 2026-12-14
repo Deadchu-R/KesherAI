@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261214-25 | Gemini research: Can Codex (ChatGPT plan) fully replace Claude / Claude Code subscription for KesherAI work, including remote control from a phone? | [r-20261214-25.md](r-20261214-25.md) |
 | r-20261214-03 | Gemini research: Model Workspace Protocol (folder… | [r-20261214-03.md](r-20261214-03.md) |
 | r-20261210-25 | Research: Nano Banana Pro (Gemini 3 Pro Image) as an optional image provider | [r-20261210-25.md](r-20261210-25.md) |
 | r-20261207-38 | עיצוב: ProcessorModelsInMemory | [r-20261207-38.md](r-20261207-38.md) |
