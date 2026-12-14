@@ -6,6 +6,8 @@ import { languageOf } from "./languages";
 import { fileUri, lspLink, registerLspProviders } from "./lsp-client";
 import { registerInlineSuggestions } from "./inline-suggest";
 import { ideLook, onIdeLook, type IdeLook } from "./ide-look";
+import { registerGhostDiffKeys, showGhostDiff, getDebounceDelay } from "./ghost-diff";
+import { api } from "../api";
 
 import type { EditorHandle, EditorProps } from "./editor-types";
 
@@ -148,6 +150,47 @@ const MonacoEditor = forwardRef<EditorHandle, EditorProps>(function MonacoEditor
 
   useEffect(() => {
     ed.current?.updateOptions({ readOnly: !!p.readOnly });
+  }, [p.readOnly]);
+
+  // Ghost diff: register Tab/Esc keys once.
+  useEffect(() => {
+    const e = ed.current;
+    if (!e || p.readOnly) return;
+    registerGhostDiffKeys(e);
+  }, [p.readOnly]);
+
+  // Adaptive debounce for next-edit suggestions.
+  useEffect(() => {
+    const e = ed.current;
+    if (!e || p.readOnly) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const ctl = new AbortController();
+    const sub = e.onDidChangeCursorPosition((ev) => {
+      if (timer) clearTimeout(timer);
+      const model = e.getModel();
+      if (!model) return;
+      const delay = getDebounceDelay(model, ev.position);
+      timer = setTimeout(async () => {
+        if (ctl.signal.aborted) return;
+        const pos = e.getPosition();
+        if (!pos) return;
+        const prefix = model.getValueInRange(new monaco.Range(1, 1, pos.lineNumber, pos.column));
+        const suffix = model.getValueInRange(new monaco.Range(pos.lineNumber, pos.column, model.getLineCount(), model.getLineMaxColumn(model.getLineCount())));
+        try {
+         const r = await api<{ startLine?: number; endLine?: number; newText?: string }>("/api/code/next-edit", { method: "POST", body: { prefix, suffix, language: model.getLanguageId(), path: model.uri.path }, signal: ctl.signal }).catch(() => ({}));
+         if (r && typeof r === "object" && "startLine" in r && "endLine" in r && "newText" in r) {
+          showGhostDiff(e, { startLine: r.startLine as number, endLine: r.endLine as number, newText: r.newText as string });
+         }
+         } catch {
+          // silent
+        }
+      }, delay);
+    });
+    return () => {
+      sub.dispose();
+      ctl.abort();
+      if (timer) clearTimeout(timer);
+    };
   }, [p.readOnly]);
 
   useImperativeHandle(ref, () => ({
