@@ -36,8 +36,9 @@ export const AUTOMERGE_POLICY_DEFAULTS = { maxFiles: 5, maxLines: 150 } as const
 
 /**
  * Paths that never merge by themselves, whatever the file says (a file's `protected_paths` only add to these):
- * CI and the policy folder, auth and approval code, and manifests (a new dependency or permission runs code or widens
- * what the app may do). Gitignore-style, like the other lists.
+ * CI and the policy folder, auth and approval code, the agent's own rules and risk checks (AGENTS.md, CLAUDE.md, .claude/,
+ * the command and desktop risk classifiers, path rules, hidden-character stripping, MCP tool pinning), and manifests (a
+ * new dependency or permission runs code or widens what the app may do). Gitignore-style, like the other lists.
  */
 export const AUTOMERGE_PROTECTED_DEFAULTS: readonly string[] = [
   ".github/",
@@ -46,6 +47,14 @@ export const AUTOMERGE_PROTECTED_DEFAULTS: readonly string[] = [
   "oauth.ts",
   "permissions.ts",
   "approval*.ts",
+  "AGENTS.md",
+  "CLAUDE.md",
+  ".claude/",
+  "command-parse.ts",
+  "desktop-risk.ts",
+  "path-rules.ts",
+  "hidden-chars.ts",
+  "mcp-pin.ts",
   "package.json",
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",

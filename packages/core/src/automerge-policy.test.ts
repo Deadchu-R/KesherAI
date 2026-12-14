@@ -75,7 +75,7 @@ test("evaluateAutomerge: every rule blocks on its own", () => {
   assert.match(why([{ path: "a.ts", added: 100, removed: 51 }]), /151 lines \(policy allows 150\)/);
   assert.match(why(f("packages/core/src/a.ts"), "allowed_paths: [apps/web/src/]"), /outside \.kesher\/automerge\.yml/);
   assert.match(why(f("apps/web/src/x.ts"), "forbidden_paths: [apps/web/]"), /outside/);
-  for (const p of [".github/workflows/ci.yml", ".kesher/automerge.yml", "packages/core/src/auth.ts", "packages/agent/src/permissions.ts", "packages/core/src/approval-rules.ts", "apps/web/package.json", "pnpm-lock.yaml", "apps/android/app/src/main/AndroidManifest.xml", "apps/desktop/electron-builder.yml"]) {
+  for (const p of [".github/workflows/ci.yml", ".kesher/automerge.yml", "packages/core/src/auth.ts", "packages/agent/src/permissions.ts", "packages/core/src/approval-rules.ts", "apps/web/package.json", "pnpm-lock.yaml", "apps/android/app/src/main/AndroidManifest.xml", "apps/desktop/electron-builder.yml", "AGENTS.md", "packages/web/CLAUDE.md", ".claude/settings.json", "packages/agent/src/command-parse.ts", "packages/agent/src/desktop-risk.ts", "packages/agent/src/path-rules.ts", "packages/shared/src/hidden-chars.ts", "packages/core/src/mcp-pin.ts"]) {
     assert.match(why(f(p)), /protected paths/, p);
   }
   assert.match(why(f("apps/web/src/a.ts"), "protected_paths: [apps/web/]"), /protected paths/, "a file's protected paths add to the defaults");
