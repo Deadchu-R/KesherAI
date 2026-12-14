@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { ownMac, sendWake } from "./wake.js";
 import { hostname, networkInterfaces } from "node:os";
 import { createSocket, type Socket } from "node:dgram";
 import type { ProviderConfig, ProviderRegistry } from "@kesher/providers";
@@ -31,6 +32,8 @@ export interface DeviceEntry {
   /** Addresses to try, best first. */
   urls: string[];
   token: string;
+  /** Its MAC address (`aa:bb:cc:dd:ee:ff`), published so another computer can wake it (wake.ts). */
+  mac?: string;
   gpu?: string;
   /** Memory, graphics memory and power (device-profile.ts), so heavy work goes to the computer that can carry it. */
   profile?: DeviceProfile;
@@ -56,6 +59,9 @@ export interface DeviceView {
   asleepSince?: string;
   /** What was running on it when it went to sleep (counts). */
   asleepNote?: AwayNote;
+  /** A wake packet was sent to it (wake.ts) and it has not come back yet (since). */
+  wakingSince?: string;
+
   /** Its memory, graphics memory and power, as it last published them. */
   profile?: DeviceProfile;
 }
@@ -399,12 +405,39 @@ export class Devices {
       if (v) {
         delete v.asleepSince;
         delete v.asleepNote;
+        // It is back: a wake packet sent to it is done with (the awake beacon arrived).
+        delete v.wakingSince;
       }
+
       // Reach it again now (it may have a new address after waking).
       void this.useDevice(e).then((nv) => (this.views = this.views.map((x) => (x.id === id ? nv : x))), () => undefined);
-    }
-    return true;
-  }
+      }
+      return true;
+      }
+
+      /**
+      * Wake-on-LAN for one of My devices (CH-16): sends that computer's magic packet on the home
+      * network (wake.ts, UDP port 9) and remembers "waking the PC" until the computer answers with
+      * its awake beacon (its UDP beacon, or its presence saying "awake").
+      *
+      * @param id - The device to wake.
+      * @returns Whether the packet went out, and a line for the caller (Hebrew and English).
+      */
+      async wake(id: string): Promise<{ sent: boolean; text: string }> {
+      const e = this.entries.find((x) => x.id === id);
+      if (!e) return { sent: false, text: "זו לא אחת מהמחשבים שלך / This is not one of your computers." };
+      if (e.id === this.id) return { sent: false, text: "המחשב הזה כבר ער / This computer is awake already." };
+      if (!e.mac) return { sent: false, text: "כתובת ה-MAC עדיין לא ידועה — נסה שוב בעוד דקה / The MAC address is not known yet — try again in a minute." };
+      try {
+      await sendWake(e.mac);
+      } catch (err) {
+      return { sent: false, text: `לא ניתן לשלוח את החבילה / Could not send the wake packet: ${(err as Error).message}` };
+      }
+      const v = this.views.find((x) => x.id === e.id);
+      if (v) v.wakingSince = new Date().toISOString();
+      return { sent: true, text: "נשלחה החבילה להעיר את המחשב / The wake packet was sent to wake the computer." };
+      }
+
 
   /**
    * Tells the user's other online computers that this one is going away
@@ -541,7 +574,9 @@ export class Devices {
         const urls = [...(https ? [https] : []), ...(tunnel ? [tunnel] : []), ...this.lanUrls()];
         const gpu = await this.d.gpu().catch(() => undefined);
         const profile = await this.d.profile?.().catch(() => undefined);
-        devices = [...devices, { id: this.id, name: hostname(), platform: process.platform, urls, token: this.d.remote.token, ...(gpu ? { gpu } : {}), ...(profile ? { profile } : {}), version: await this.d.version(), updatedAt: new Date().toISOString() }];
+        const mac = ownMac();
+        devices = [...devices, { id: this.id, name: hostname(), platform: process.platform, urls, token: this.d.remote.token, ...(mac ? { mac } : {}), ...(gpu ? { gpu } : {}), ...(profile ? { profile } : {}), version: await this.d.version(), updatedAt: new Date().toISOString() }];
+
       }
       this.step = "checking which computers answer";
       for (const x of devices) if (x.id !== this.id) this.checking.set(x.id, { name: x.name, state: "checking" });
@@ -595,6 +630,9 @@ export class Devices {
     }
     this.checking.set(x.id, { name: x.name, state: prev?.asleepSince ? "asleep" : "offline" });
     if (prev?.asleepSince) Object.assign(view, { asleepSince: prev.asleepSince, ...(prev.asleepNote ? { asleepNote: prev.asleepNote } : {}) });
+    // Still asleep after a wake packet: keep "waking" until the computer answers (it is dropped above once it does).
+    if (prev?.wakingSince) Object.assign(view, { wakingSince: prev.wakingSince });
+
     // Not reachable now (asleep, restarting, offline): keep its connection, so a chat that uses its model
     // still knows it and says it cannot reach the computer, and works again the moment it is back.
     const url = x.urls[0]?.replace(/\/$/, "");

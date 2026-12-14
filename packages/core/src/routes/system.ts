@@ -12,6 +12,7 @@ import { currentBusy } from "../busy.js";
 import { heavyGate } from "../heavy-gate.js";
 import { ALREADY_ANSWERED } from "../ask-note.js";
 import { ignoreQuickBody } from "./quick-body.js";
+import { broadcastOf } from "../wake.js";
 
 /** Left by Terminate in the data folder: the next start loads no model and starts no ComfyUI (once). */
 export const TERMINATED_FILE = "terminated";
@@ -339,19 +340,6 @@ export async function systemRoutes(app: FastifyInstance, s: KesherServices): Pro
       return s.tunnel.status();
     });
   }
-}
-
-/**
- * The broadcast address of a network, where Wake-on-LAN packets are sent.
- *
- * @param address - IPv4 address, e.g. `192.168.1.20`.
- * @param netmask - e.g. `255.255.255.0`.
- * @returns e.g. `192.168.1.255`.
- */
-export function broadcastOf(address: string, netmask: string): string {
-  const a = address.split(".").map(Number);
-  const m = netmask.split(".").map(Number);
-  return a.map((octet, i) => (octet | (~(m[i] ?? 0) & 255)) & 255).join(".");
 }
 
 /** Turns the screens off (Windows: the monitor power message; macOS: display sleep; Linux X11: DPMS). */
