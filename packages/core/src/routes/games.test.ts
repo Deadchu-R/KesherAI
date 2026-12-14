@@ -4,7 +4,7 @@ import Fastify from "fastify";
 import { mkdir, mkdtemp, readFile, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gamesRoutes, syncNote } from "./games.js";
+import { gamesRoutes, renderBackAfterBatch, syncNote } from "./games.js";
 import { UnityCli, type CliRunner } from "../unity-cli.js";
 import { UnrealBridge } from "../unreal-bridge.js";
 import type { KesherServices } from "../services.js";
@@ -180,5 +180,36 @@ test("Live scene view: the phone gets a smaller JPEG frame, this computer the fu
   } finally {
     process.env.HOME = oldHome;
     await app.close();
+  }
+});
+
+test("GE-13: renderBackAfterBatch captures a WebP and sends a phone card after a successful sync", async () => {
+  const home = await mkdtemp(join(tmpdir(), "kesher-games-rb-"));
+  const project = join(home, "Game");
+  await mkdir(join(project, "Assets"), { recursive: true });
+  await mkdir(join(project, "ProjectSettings"));
+  const png = encodePng(new Uint8Array(4 * 100 * 100).fill(255), 100, 100);
+  const sent: Note[] = [];
+  const s = {
+    config: { unity: { projects: [project], active: project } },
+    paths: { root: join(home, "data") },
+    godot: { status: () => ({ connected: false, latest: "" }) },
+    unity: { hasProject: (p: string) => p === project },
+    notifier: { send: async (n: Note) => { sent.push(n); return []; } },
+  } as unknown as KesherServices;
+  // Stub unityCapture to return our fake PNG without invoking the real CLI.
+  const original = await import("../unity-tools.js");
+  const stub = async () => png;
+  Object.assign(original, { unityCapture: stub });
+  try {
+    await renderBackAfterBatch(s, { engine: "unity", project, applied: 2, failed: 0, clashes: 0 });
+    assert.equal(sent.length, 1, "one notification sent");
+    assert.match(sent[0]!.title, /Viewport updated/);
+    assert.equal(sent[0]!.phone, true);
+    assert.equal(sent[0]!.tags?.[0], "camera");
+    const shot = await readFile(join(home, "data", "game-shots", "unity-Game-last.webp"));
+    assert.ok(shot.length > 0, "WebP saved");
+  } finally {
+    Object.assign(original, { unityCapture: undefined });
   }
 });
