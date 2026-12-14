@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildProviderQuotas, todayTasksText } from "@kesher/shared";
-import { TaskInbox, codexMayPull, codexMayTake, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
+import { TaskInbox, codingAlternate, codexMayPull, codexMayTake, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
 import type { CodexCheck, CodexRunEnd } from "./codex-exec.js";
 
 /**
@@ -180,6 +180,17 @@ test("codex: an API-key sign-in holds every task back; the daily cap does too", 
   }
 });
 
+test("coding fallback follows the latest attempt and skips stops and reassigned tasks", () => {
+  const first = { agent: "codex", status: "deferred-quota", limited: true, at: 1200, ms: 200, stopped: false } as const;
+  const second = { ...first, agent: "claude", status: "failed", limited: false, at: 1800 } as const;
+  assert.equal(codingAlternate({ runBy: "codex", status: first.status, codingRuns: [first] }), "claude");
+  const task = { runBy: second.agent, status: second.status, codingRuns: [first, second] };
+  assert.equal(codingAlternate(task), "codex");
+  assert.equal(codingAlternate({ ...task, status: "waiting" }), undefined);
+  assert.equal(codingAlternate({ ...task, codingRuns: [{ ...second, stopped: true }] }), undefined);
+  assert.equal(codingAlternate({ ...task, status: "done", codingRuns: [{ ...second, status: "done" }] }), undefined);
+});
+
 test("codex: a usage limit defers the task until the reset Codex named and marks Codex out; the report counts it as Codex's", async () => {
   const id = "c-20261214-03";
   const { root, repo } = await setup({ [id]: TASK(id) });
@@ -192,6 +203,7 @@ test("codex: a usage limit defers the task until the reset Codex named and marks
     await inbox.idle();
     const t = await inbox.task(id);
     assert.deepEqual([t.status, t.retryAt, runs.length], ["deferred-quota", until, 1]);
+    assert.deepEqual(t.codingRuns, [{ agent: "codex", status: t.status, at: t.endedAt, ms: t.endedAt! - t.startedAt!, limited: true, stopped: false }]);
     assert.match(t.note ?? "", /Codex's usage limit was reached/);
     const st = await inbox.state(true);
     assert.equal(st.codex?.until, until);

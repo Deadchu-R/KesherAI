@@ -717,6 +717,10 @@ export interface InboxCheck {
 
 /** A task with everything the queue and the task page show. */
 export interface InboxTaskView extends InboxTaskSpec {
+  /** Last 20 coding CLI attempts, oldest first, retained across reassignment. */
+  codingRuns?: { agent: "codex" | "claude"; at: number; ms: number; status: InboxStatus; limited: boolean; stopped: boolean }[];
+  /** Eligible alternate for the current unsuccessful attempt. */
+  codingFallback?: "codex" | "claude";
   status: InboxStatus;
   /** The owner's own name and note for its agent run (agent-labels.ts; added by the route, not stored with it). */
   label?: AgentLabel;

@@ -930,6 +930,8 @@ export function TaskPage({ id, state, act, busy, run, initial }: { id: string; s
   const st = statusChip(t);
   const ex = executorChip(t.runBy, t.kind);
   const auto = (t.decisions ?? []).filter((d) => d.verdict === "allow").length;
+  const attempts = Array.isArray(t.codingRuns) ? t.codingRuns.filter((r) => r && Number.isFinite(r.ms) && Number.isFinite(r.at)) : [];
+  const alternate = t.codingFallback;
   const denied = (t.decisions ?? []).filter((d) => d.verdict === "deny");
   const minutes = t.startedAt && t.endedAt ? Math.round((t.endedAt - t.startedAt) / 6000) / 10 : undefined;
   const copy = () => void clipboardWrite(forClaude(t)).then(() => toast(L("הועתק", "Copied")), () => toast(forClaude(t)));
@@ -949,6 +951,29 @@ export function TaskPage({ id, state, act, busy, run, initial }: { id: string; s
         {t.status !== "declined" && t.status !== "skipped" && <AssignPicker id={t.id} current={assignOfExecutor(t.runBy, t.model)} {...modelProp(t, state)} {...onlyProp(t)} />}
       </div>
       <MovedLine t={t} />
+      {attempts.length > 0 && (
+        <section>
+          <h3>{L("ניסיונות ביצוע", "Task attempts")}</h3>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
+            {(["codex", "claude"] as const).map((agent) => {
+              const rows = attempts.filter((r) => r.agent === agent).reverse();
+              return <div key={agent}>
+                <b>{agent === "codex" ? "Codex" : "Claude Code"} ({rows.length})</b>
+                {rows.map((r, i) => (
+                  <p className="small" key={i}>
+                    {r.limited ? L("מגבלת שימוש", "Usage limit") : r.stopped ? L("נעצר", "Stopped") : statusChip({ ...t, status: r.status }).text}
+                    {" · "}{Math.round(r.ms / 100) / 10} {L("שנ׳", "s")}<br />
+                    <time dir="auto">{new Date(r.at).toLocaleString()}</time>
+                  </p>
+                ))}
+              </div>;
+            })}
+          </div>
+          {alternate && <button type="button" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${encodeURIComponent(t.id)}/reassign`, { to: alternate })}>
+            {L("העבר ל־", "Move to ")}{alternate === "codex" ? "Codex" : "Claude Code"}
+          </button>}
+        </section>
+      )}
       <HandoffLine t={t} />
       {t.modelFallback && <p className="small warn" dir="auto">↘ {L("המודל שנבחר לא היה זמין (מכסה), עבר אוטומטית:", "The chosen model could not run (quota), switched by itself:")} <span dir="ltr">{t.modelFallback}</span></p>}
       <AgentLabelLines title={t.title} name={t.label?.name} note={t.label?.note} doing={t.status === "running" ? agentDoing({ state: "running", tool: t.decisions?.at(-1)?.what?.split(/\s+/)[0] }) : undefined} />

@@ -180,6 +180,8 @@ test("claude: a usage-limit message holds Claude Code: the held tasks go to Clau
     await inbox.run(ids[0]!, { here: true });
     await inbox.idle();
     // The run ended deferred; the pump after it hands both unstarted tasks to Claude's own agent (r-20261203-71).
+    const attempts = (await inbox.task(ids[0]!)).codingRuns;
+    assert.deepEqual(attempts?.map((r) => [r.agent, r.limited]), [["claude", true]]);
     await inbox.pumpClaude();
     for (const id of ids) {
       const t = await inbox.task(id);
