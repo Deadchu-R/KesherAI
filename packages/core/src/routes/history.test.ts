@@ -33,3 +33,20 @@ test("without a store the history routes answer 503", async () => {
   assert.equal((await app.inject({ url: "/api/history" })).statusCode, 503);
   await app.close();
 });
+
+test("GET /api/history/changes sends only what changed after the cursor", async () => {
+  const store = new SqliteHistoryStore(new DatabaseSync(":memory:"));
+  await store.put({ kind: "task", id: "r-1", title: "Sync", updatedAt: "2026-12-01T00:00:00.000Z", text: "t" });
+  const app = Fastify();
+  await historyRoutes(app, store);
+  const first = (await app.inject({ url: "/api/history/changes" })).json() as { next: number; more: boolean; changes: Array<{ id: string; item?: { text: string } }> };
+  assert.deepEqual(first.changes.map((c) => [c.id, c.item?.text]), [["r-1", "t"]]);
+  assert.equal(first.more, false);
+  await store.remove("task", "r-1");
+  const next = (await app.inject({ url: `/api/history/changes?since=${first.next}&limit=10` })).json() as { changes: Array<{ id: string; deleted?: boolean }> };
+  assert.deepEqual(next.changes.map((c) => [c.id, c.deleted]), [["r-1", true]]);
+  assert.equal((await app.inject({ url: "/api/history/changes?since=-1" })).statusCode, 400);
+  assert.equal((await app.inject({ url: "/api/history/changes?since=abc" })).statusCode, 400);
+  await app.close();
+  store.close();
+});

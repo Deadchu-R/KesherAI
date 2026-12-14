@@ -6,6 +6,8 @@ import { isHistoryKind, type HistoryStore } from "../history-db.js";
  * result. Read-only; the store is filled by `wireHistory`.
  *
  * - `GET /api/history?kind=chat|task|research&q=words&before=ISO&limit=N` — newest first, without the full text.
+ * - `GET /api/history/changes?since=N&limit=N` — the change feed for the phone's own copy: items written (with
+ *   their text) and removed after change number N, oldest first, in a bounded page (`next` cursor, `more`).
  * - `GET /api/history/:kind/:id` — one item with its text.
  *
  * @param app - Fastify instance.
@@ -19,6 +21,15 @@ export async function historyRoutes(app: FastifyInstance, store: HistoryStore | 
     const limit = q.limit === undefined ? undefined : Number(q.limit);
     const items = await store.list({ kind: q.kind as never, q: q.q?.slice(0, 200), before: q.before, limit: Number.isFinite(limit) ? limit : undefined });
     return { backend: store.backend, items };
+  });
+  app.get("/api/history/changes", async (req, reply) => {
+    if (!store) return reply.code(503).send({ error: "History is not available on this computer." });
+    const q = req.query as Record<string, string | undefined>;
+    const since = q.since === undefined ? 0 : Number(q.since);
+    if (!Number.isFinite(since) || since < 0) return reply.code(400).send({ error: "since must be a change number (0 or more)." });
+    const limit = q.limit === undefined ? undefined : Number(q.limit);
+    const page = await store.changes({ since, limit: Number.isFinite(limit) ? limit : undefined });
+    return { backend: store.backend, ...page };
   });
   app.get("/api/history/:kind/:id", async (req, reply) => {
     if (!store) return reply.code(503).send({ error: "History is not available on this computer." });

@@ -238,3 +238,102 @@ test("wireHistory gathers a burst of inbox saves into one pass over the tasks, a
   await wire.stop();
   assert.equal((await store.get("task", "r-3"))?.title, "Late");
 });
+
+/** The change feed, the same for both backends: numbers grow, deletions leave tombstones, pages are bounded. */
+async function exerciseChanges(store: HistoryStore): Promise<void> {
+  const at = "2026-12-01T00:00:00.000Z";
+  await store.put({ kind: "chat", id: "a", title: "A", updatedAt: at, text: "one" });
+  await store.put({ kind: "task", id: "b", title: "B", updatedAt: at, text: "two" });
+  const first = await store.changes();
+  assert.deepEqual(first.changes.map((c) => [c.kind, c.id, c.item?.text]), [["chat", "a", "one"], ["task", "b", "two"]]);
+  assert.equal(first.more, false);
+  assert.ok(first.changes[0]!.seq < first.changes[1]!.seq);
+  assert.equal(first.next, first.changes[1]!.seq);
+  // Nothing new: an empty page that keeps the cursor.
+  assert.deepEqual(await store.changes({ since: first.next }), { changes: [], next: first.next, more: false });
+
+  // Only what changed after the cursor travels: a rewrite and a deletion (a tombstone, no text).
+  await store.put({ kind: "chat", id: "a", title: "A2", updatedAt: at, text: "one more" });
+  await store.remove("task", "b");
+  await store.remove("task", "never-there");
+  const delta = await store.changes({ since: first.next });
+  assert.deepEqual(delta.changes.map((c) => [c.id, c.deleted ?? false, c.item?.title]), [["a", false, "A2"], ["b", true, undefined]]);
+  // Written again after its deletion: no tombstone any more.
+  await store.put({ kind: "task", id: "b", title: "B again", updatedAt: at, text: "back" });
+  const all = await store.changes();
+  assert.deepEqual(all.changes.map((c) => [c.id, c.deleted ?? false]), [["a", false], ["b", false]]);
+
+  // Bounded pages: the limit, and the byte cap (one big item always goes alone).
+  for (let i = 0; i < 5; i++) await store.put({ kind: "research", id: `r${i}`, title: "R", updatedAt: at, text: "x".repeat(40_000) });
+  const page = await store.changes({ since: delta.next, limit: 2 });
+  assert.equal(page.changes.length, 2);
+  assert.equal(page.more, true);
+  const capped = await store.changes({ since: delta.next, maxBytes: 64 * 1024 });
+  assert.ok(capped.changes.length >= 1 && capped.changes.length < 6, `${capped.changes.length}`);
+  assert.equal(capped.more, true);
+  let cursor = 0;
+  const seen: string[] = [];
+  for (let guard = 0; guard < 20; guard++) {
+    const p = await store.changes({ since: cursor, limit: 2 });
+    seen.push(...p.changes.map((c) => c.id));
+    cursor = p.next;
+    if (!p.more) break;
+  }
+  assert.deepEqual(seen, ["a", "b", "r0", "r1", "r2", "r3", "r4"]);
+}
+
+test("the SQLite change feed: numbers, tombstones and bounded pages", async () => {
+  const store = new SqliteHistoryStore(new DatabaseSync(":memory:"));
+  await exerciseChanges(store);
+  store.close();
+});
+
+test("the file store's change feed does the same, and its numbers and tombstones survive a restart", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "history-"));
+  try {
+    const store = new FileHistoryStore(join(dir, "history"));
+    await exerciseChanges(store);
+    await store.remove("chat", "a");
+    const before = await store.changes();
+    const again = new FileHistoryStore(join(dir, "history"));
+    assert.deepEqual(await again.changes(), before);
+    // A new write after the restart gets a bigger number than any before it.
+    await again.put({ kind: "chat", id: "z", title: "Z", updatedAt: "2026-12-02T00:00:00.000Z", text: "z" });
+    const after = await again.changes({ since: before.next });
+    assert.deepEqual(after.changes.map((c) => c.id), ["z"]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("rows saved before the change feed get numbers on first open, oldest first (both backends)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "history-"));
+  try {
+    // An old history.db: the table without its seq column.
+    const file = join(dir, "history.db");
+    const old = new DatabaseSync(file);
+    old.exec("CREATE TABLE history (kind TEXT NOT NULL, id TEXT NOT NULL, title TEXT NOT NULL, updated_at TEXT NOT NULL, saved_at INTEGER NOT NULL, text TEXT NOT NULL, meta TEXT, PRIMARY KEY (kind, id))");
+    old.prepare("INSERT INTO history VALUES (?, ?, ?, ?, 0, ?, NULL)").run("chat", "new", "N", "2026-12-03T00:00:00.000Z", "n");
+    old.prepare("INSERT INTO history VALUES (?, ?, ?, ?, 0, ?, NULL)").run("task", "old", "O", "2026-11-01T00:00:00.000Z", "o");
+    old.close();
+    const db = new SqliteHistoryStore(new DatabaseSync(file));
+    assert.deepEqual((await db.changes()).changes.map((c) => [c.id, c.seq]), [["old", 1], ["new", 2]]);
+    await db.put({ kind: "chat", id: "x", title: "X", updatedAt: "2026-12-04T00:00:00.000Z", text: "x" });
+    assert.deepEqual((await db.changes({ since: 2 })).changes.map((c) => [c.id, c.seq]), [["x", 3]]);
+    db.close();
+
+    // Old item files (no seq inside) are numbered and rewritten once.
+    const folder = join(dir, "history");
+    await mkdir(join(folder, "chat"), { recursive: true });
+    await writeFile(join(folder, "chat", "b.json"), JSON.stringify({ kind: "chat", id: "b", title: "B", updatedAt: "2026-12-02T00:00:00.000Z", text: "b" }));
+    await writeFile(join(folder, "chat", "a.json"), JSON.stringify({ kind: "chat", id: "a", title: "A", updatedAt: "2026-12-01T00:00:00.000Z", text: "a" }));
+    const files = new FileHistoryStore(folder);
+    const page = await files.changes();
+    assert.deepEqual(page.changes.map((c) => [c.id, c.seq]), [["a", 1], ["b", 2]]);
+    assert.deepEqual(await new FileHistoryStore(folder).changes(), page);
+    assert.equal((await files.get("chat", "a"))?.title, "A");
+    assert.equal("seq" in ((await files.get("chat", "a")) ?? {}), false);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

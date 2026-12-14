@@ -11,6 +11,9 @@
  * events, which stay in the library's own file); a task's title, goal, acceptance, summary, note and research report
  * with its status; a research report's Markdown. Incognito and test chats are never copied. Deleting a chat deletes
  * its history row too.
+ *
+ * Change feed (for the phone's own copy): every write gets the next change number (`seq`), and a deletion leaves a
+ * small tombstone with its own number, so `GET /api/history/changes?since=N` sends only what changed after N.
  */
 
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -62,6 +65,37 @@ export interface HistoryQuery {
   limit?: number;
 }
 
+/** One entry of the change feed: an item written (with its text) or removed (a tombstone). */
+export interface HistoryChange {
+  /** The change number (grows with every write and deletion). */
+  seq: number;
+  kind: HistoryKind;
+  id: string;
+  /** The item is gone. */
+  deleted?: true;
+  /** The item with its text (absent for a deletion). */
+  item?: HistoryItem;
+}
+
+/** What a change-feed read asks for. */
+export interface HistoryChangesQuery {
+  /** Only changes after this number (0 or absent: from the start). */
+  since?: number;
+  /** At most this many changes (1–500, default 200). */
+  limit?: number;
+  /** About this many bytes of text and titles at most (64 KB–4 MB, default 1 MB); one change is always sent. */
+  maxBytes?: number;
+}
+
+/** One page of the change feed. */
+export interface HistoryChangesPage {
+  changes: HistoryChange[];
+  /** The cursor for the next read (the last change's number, or `since` when there was none). */
+  next: number;
+  /** More changes wait after `next`. */
+  more: boolean;
+}
+
 /** The store both backends answer. */
 export interface HistoryStore {
   /** `sqlite` (history.db) or `files` (the Node 20 fallback). */
@@ -98,6 +132,12 @@ export interface HistoryStore {
    * @param kind - The kind.
    */
   stamps(kind: HistoryKind): Promise<Map<string, string>>;
+  /**
+   * The changes after a change number, oldest first, in a bounded page.
+   *
+   * @param query - The cursor and the page's size.
+   */
+  changes(query?: HistoryChangesQuery): Promise<HistoryChangesPage>;
   /** Closes the file. */
   close(): void;
 }
@@ -131,6 +171,40 @@ export function snippetOf(text: string, q?: string): string {
 
 function clampLimit(n: number | undefined): number {
   return Math.min(200, Math.max(1, Math.floor(n ?? 50) || 50));
+}
+
+/** The head of a change before its text is read: its number, key, whether it is a deletion and its size. */
+interface ChangeHead {
+  seq: number;
+  kind: HistoryKind;
+  id: string;
+  deleted: boolean;
+  size: number;
+}
+
+/**
+ * Which changes go into one page: oldest first, at most `limit`, and stopping before the byte cap (one always goes).
+ *
+ * @param heads - The changes after the cursor, oldest first (one more than the limit is enough to know `more`).
+ * @param query - The page's size.
+ */
+function pickPage(heads: ChangeHead[], query: HistoryChangesQuery): { picked: ChangeHead[]; more: boolean } {
+  const limit = Math.min(500, Math.max(1, Math.floor(query.limit ?? 200) || 200));
+  const cap = Math.min(4 * 1024 * 1024, Math.max(64 * 1024, Math.floor(query.maxBytes ?? 1024 * 1024) || 1024 * 1024));
+  const picked: ChangeHead[] = [];
+  let bytes = 0;
+  for (const h of heads) {
+    if (picked.length >= limit || (picked.length > 0 && bytes + h.size > cap)) return { picked, more: true };
+    picked.push(h);
+    bytes += h.size + 64;
+  }
+  return { picked, more: false };
+}
+
+/** The cursor from a request: a whole number ≥ 0. */
+function sinceOf(query: HistoryChangesQuery): number {
+  const n = Math.floor(query.since ?? 0);
+  return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
 /**
@@ -216,7 +290,14 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS history (
   PRIMARY KEY (kind, id)
 );
 CREATE INDEX IF NOT EXISTS history_updated ON history (updated_at DESC);
-CREATE INDEX IF NOT EXISTS history_kind_updated ON history (kind, updated_at DESC);`;
+CREATE INDEX IF NOT EXISTS history_kind_updated ON history (kind, updated_at DESC);
+CREATE TABLE IF NOT EXISTS history_deleted (
+  kind TEXT NOT NULL,
+  id TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  PRIMARY KEY (kind, id)
+);
+CREATE INDEX IF NOT EXISTS history_deleted_seq ON history_deleted (seq);`;
 
 type Row = { kind: HistoryKind; id: string; title: string; updated_at: string; text: string; meta: string | null };
 
@@ -232,6 +313,8 @@ function parseMeta(meta: string | null): Record<string, unknown> | undefined {
 /** The SQLite backend (`history.db`). */
 export class SqliteHistoryStore implements HistoryStore {
   readonly backend = "sqlite" as const;
+  /** The last change number given. */
+  private seq = 0;
 
   /**
    * Uses an open database and makes sure the `history` table exists (WAL, so a reader never waits for a write).
@@ -249,18 +332,39 @@ export class SqliteHistoryStore implements HistoryStore {
       // `:memory:` and some file systems keep their own journal mode.
     }
     db.exec(SCHEMA);
+    // A history.db from before the change feed gets its `seq` column, and its rows numbers in the order they changed.
+    const cols = db.prepare("PRAGMA table_info(history)").all() as Array<{ name: string }>;
+    if (!cols.some((c) => c.name === "seq")) db.exec("ALTER TABLE history ADD COLUMN seq INTEGER");
+    db.exec("CREATE INDEX IF NOT EXISTS history_seq ON history (seq)");
+    const top = db.prepare("SELECT max(s) AS s FROM (SELECT max(seq) AS s FROM history UNION ALL SELECT max(seq) FROM history_deleted)").get() as { s: number | null } | undefined;
+    this.seq = Number(top?.s ?? 0);
+    const legacy = db.prepare("SELECT kind, id FROM history WHERE seq IS NULL ORDER BY updated_at, kind, id").all() as Array<{ kind: string; id: string }>;
+    if (legacy.length) {
+      const set = db.prepare("UPDATE history SET seq = ? WHERE kind = ? AND id = ?");
+      db.exec("BEGIN");
+      try {
+        for (const r of legacy) set.run(++this.seq, r.kind, r.id);
+        db.exec("COMMIT");
+      } catch (e) {
+        db.exec("ROLLBACK");
+        throw e;
+      }
+    }
   }
 
   /** {@inheritDoc HistoryStore.put} */
   async put(item: HistoryItem): Promise<void> {
     this.db
-      .prepare("INSERT OR REPLACE INTO history (kind, id, title, updated_at, saved_at, text, meta) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .run(item.kind, item.id, item.title, item.updatedAt, this.now(), item.text, item.meta ? JSON.stringify(item.meta) : null);
+      .prepare("INSERT OR REPLACE INTO history (kind, id, title, updated_at, saved_at, text, meta, seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+      .run(item.kind, item.id, item.title, item.updatedAt, this.now(), item.text, item.meta ? JSON.stringify(item.meta) : null, ++this.seq);
+    this.db.prepare("DELETE FROM history_deleted WHERE kind = ? AND id = ?").run(item.kind, item.id);
   }
 
   /** {@inheritDoc HistoryStore.remove} */
   async remove(kind: HistoryKind, id: string): Promise<void> {
-    this.db.prepare("DELETE FROM history WHERE kind = ? AND id = ?").run(kind, id);
+    const gone = this.db.prepare("DELETE FROM history WHERE kind = ? AND id = ?").run(kind, id);
+    // Only a row that was there leaves a tombstone (an incognito chat's saves remove nothing, again and again).
+    if (Number(gone.changes) > 0) this.db.prepare("INSERT OR REPLACE INTO history_deleted (kind, id, seq) VALUES (?, ?, ?)").run(kind, id, ++this.seq);
   }
 
   /** {@inheritDoc HistoryStore.get} */
@@ -300,6 +404,29 @@ export class SqliteHistoryStore implements HistoryStore {
     return new Map(rows.map((r) => [r.id, r.updated_at]));
   }
 
+  /** {@inheritDoc HistoryStore.changes} */
+  async changes(query: HistoryChangesQuery = {}): Promise<HistoryChangesPage> {
+    const since = sinceOf(query);
+    const rows = this.db
+      .prepare(
+        `SELECT seq, kind, id, deleted, size FROM (
+           SELECT seq, kind, id, 0 AS deleted, length(text) + length(title) + length(coalesce(meta, '')) AS size FROM history WHERE seq > ?
+           UNION ALL SELECT seq, kind, id, 1 AS deleted, 0 AS size FROM history_deleted WHERE seq > ?
+         ) ORDER BY seq LIMIT 501`,
+      )
+      .all(since, since) as Array<{ seq: number; kind: HistoryKind; id: string; deleted: number; size: number }>;
+    const { picked, more } = pickPage(rows.map((r) => ({ seq: Number(r.seq), kind: r.kind, id: r.id, deleted: !!r.deleted, size: Number(r.size) })), query);
+    const changes: HistoryChange[] = [];
+    for (const h of picked) {
+      if (h.deleted) changes.push({ seq: h.seq, kind: h.kind, id: h.id, deleted: true });
+      else {
+        const item = await this.get(h.kind, h.id);
+        if (item) changes.push({ seq: h.seq, kind: h.kind, id: h.id, item });
+      }
+    }
+    return { changes, next: picked.at(-1)?.seq ?? since, more };
+  }
+
   /** {@inheritDoc HistoryStore.close} */
   close(): void {
     try {
@@ -315,10 +442,19 @@ function fileNameOf(id: string): string {
   return `${id.replace(/[^\w.-]|^\./g, (c) => `%${c.charCodeAt(0).toString(16)}`)}.json`;
 }
 
-/** The Node 20 backend: one JSON file per item under `<dir>/<kind>/`, with a small index kept in memory. */
+/** A stored item file: the item and its change number. */
+type StoredItem = HistoryItem & { seq?: number };
+
+/**
+ * The Node 20 backend: one JSON file per item under `<dir>/<kind>/` (with its change number), the tombstones of removed
+ * items in `<dir>/deleted.json`, and a small index kept in memory.
+ */
 export class FileHistoryStore implements HistoryStore {
   readonly backend = "files" as const;
-  private readonly index = new Map<string, HistorySummary & { search: string }>();
+  private readonly index = new Map<string, HistorySummary & { search: string; seq: number; size: number }>();
+  private readonly tombstones = new Map<string, { kind: HistoryKind; id: string; seq: number }>();
+  private seq = 0;
+  private saving: Promise<void> = Promise.resolve();
   private loaded?: Promise<void>;
 
   /** @param dir - The folder (`<data>/history`). */
@@ -328,18 +464,32 @@ export class FileHistoryStore implements HistoryStore {
     return join(this.dir, kind, fileNameOf(id));
   }
 
-  private static async read(path: string): Promise<HistoryItem | undefined> {
+  private static async read(path: string): Promise<{ item: HistoryItem; seq?: number } | undefined> {
     try {
       const buf = await readFile(path);
       const text = buf[0] === 0x1f && buf[1] === 0x8b ? gunzipSync(buf).toString("utf8") : buf.toString("utf8");
-      const item = JSON.parse(text) as HistoryItem;
-      return isHistoryKind(item?.kind) && typeof item.id === "string" ? item : undefined;
+      const { seq, ...item } = JSON.parse(text) as StoredItem;
+      return isHistoryKind(item?.kind) && typeof item.id === "string" ? { item, seq: typeof seq === "number" ? seq : undefined } : undefined;
     } catch {
       return undefined;
     }
   }
 
-  private remember(item: HistoryItem): void {
+  private async write(item: HistoryItem, seq: number): Promise<void> {
+    await mkdir(join(this.dir, item.kind), { recursive: true });
+    await writeFile(this.path(item.kind, item.id), await encodeJson({ ...item, seq } satisfies StoredItem));
+  }
+
+  /** Writes deleted.json (one write at a time, the newest state last). */
+  private saveTombstones(): Promise<void> {
+    this.saving = this.saving.then(async () => {
+      await mkdir(this.dir, { recursive: true });
+      await writeFile(join(this.dir, "deleted.json"), JSON.stringify([...this.tombstones.values()]));
+    });
+    return this.saving;
+  }
+
+  private remember(item: HistoryItem, seq: number): void {
     // The index keeps the title and the first 4 KB of text for search; a full search reads nothing from disk.
     this.index.set(`${item.kind}/${item.id}`, {
       kind: item.kind,
@@ -349,18 +499,40 @@ export class FileHistoryStore implements HistoryStore {
       snippet: snippetOf(item.text),
       meta: item.meta,
       search: `${item.title}\n${item.text.slice(0, 4096)}`.toLowerCase(),
+      seq,
+      size: item.text.length + item.title.length + (item.meta ? JSON.stringify(item.meta).length : 0),
     });
   }
 
   private load(): Promise<void> {
     this.loaded ??= (async () => {
+      const dead = await readFile(join(this.dir, "deleted.json"), "utf8").then((t) => JSON.parse(t) as unknown, () => []);
+      for (const t of Array.isArray(dead) ? (dead as Array<{ kind: unknown; id: unknown; seq: unknown }>) : []) {
+        if (isHistoryKind(t?.kind) && typeof t.id === "string" && typeof t.seq === "number") {
+          this.tombstones.set(`${t.kind}/${t.id}`, { kind: t.kind, id: t.id, seq: t.seq });
+          this.seq = Math.max(this.seq, t.seq);
+        }
+      }
+      const legacy: HistoryItem[] = [];
       for (const kind of HISTORY_KINDS) {
         const files = await readdir(join(this.dir, kind)).catch(() => [] as string[]);
         for (const f of files) {
           if (!f.endsWith(".json")) continue;
-          const item = await FileHistoryStore.read(join(this.dir, kind, f));
-          if (item) this.remember(item);
+          const got = await FileHistoryStore.read(join(this.dir, kind, f));
+          if (!got) continue;
+          if (got.seq === undefined) legacy.push(got.item);
+          else {
+            this.remember(got.item, got.seq);
+            this.seq = Math.max(this.seq, got.seq);
+          }
         }
+      }
+      // Items from before the change feed get numbers in the order they changed, written once into their files.
+      legacy.sort((a, b) => (a.updatedAt < b.updatedAt ? -1 : a.updatedAt > b.updatedAt ? 1 : 0));
+      for (const item of legacy) {
+        const seq = ++this.seq;
+        this.remember(item, seq);
+        await this.write(item, seq).catch(() => undefined);
       }
     })();
     return this.loaded;
@@ -369,22 +541,26 @@ export class FileHistoryStore implements HistoryStore {
   /** {@inheritDoc HistoryStore.put} */
   async put(item: HistoryItem): Promise<void> {
     await this.load();
-    await mkdir(join(this.dir, item.kind), { recursive: true });
-    await writeFile(this.path(item.kind, item.id), await encodeJson(item));
-    this.remember(item);
+    const seq = ++this.seq;
+    await this.write(item, seq);
+    this.remember(item, seq);
+    if (this.tombstones.delete(`${item.kind}/${item.id}`)) await this.saveTombstones();
   }
 
   /** {@inheritDoc HistoryStore.remove} */
   async remove(kind: HistoryKind, id: string): Promise<void> {
     await this.load();
-    this.index.delete(`${kind}/${id}`);
+    const key = `${kind}/${id}`;
+    if (!this.index.delete(key)) return;
+    this.tombstones.set(key, { kind, id, seq: ++this.seq });
     await rm(this.path(kind, id), { force: true });
+    await this.saveTombstones();
   }
 
   /** {@inheritDoc HistoryStore.get} */
   async get(kind: HistoryKind, id: string): Promise<HistoryItem | undefined> {
     await this.load();
-    return this.index.has(`${kind}/${id}`) ? FileHistoryStore.read(this.path(kind, id)) : undefined;
+    return this.index.has(`${kind}/${id}`) ? (await FileHistoryStore.read(this.path(kind, id)))?.item : undefined;
   }
 
   /** {@inheritDoc HistoryStore.list} */
@@ -395,13 +571,34 @@ export class FileHistoryStore implements HistoryStore {
       (s) => (!query.kind || s.kind === query.kind) && (!query.before || s.updatedAt < query.before) && (!q || s.search.includes(q)),
     );
     found.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
-    return found.slice(0, clampLimit(query.limit)).map(({ search, ...s }) => ({ ...s, snippet: q ? snippetOf(search, q) : s.snippet }));
+    return found.slice(0, clampLimit(query.limit)).map(({ search, seq: _seq, size: _size, ...s }) => ({ ...s, snippet: q ? snippetOf(search, q) : s.snippet }));
   }
 
   /** {@inheritDoc HistoryStore.stamps} */
   async stamps(kind: HistoryKind): Promise<Map<string, string>> {
     await this.load();
     return new Map([...this.index.values()].filter((s) => s.kind === kind).map((s) => [s.id, s.updatedAt]));
+  }
+
+  /** {@inheritDoc HistoryStore.changes} */
+  async changes(query: HistoryChangesQuery = {}): Promise<HistoryChangesPage> {
+    await this.load();
+    const since = sinceOf(query);
+    const heads: ChangeHead[] = [];
+    for (const s of this.index.values()) if (s.seq > since) heads.push({ seq: s.seq, kind: s.kind, id: s.id, deleted: false, size: s.size });
+    for (const t of this.tombstones.values()) if (t.seq > since) heads.push({ ...t, deleted: true, size: 0 });
+    heads.sort((a, b) => a.seq - b.seq);
+    const { picked, more } = pickPage(heads.slice(0, 501), query);
+    const changes: HistoryChange[] = [];
+    for (const h of picked) {
+      if (h.deleted) changes.push({ seq: h.seq, kind: h.kind, id: h.id, deleted: true });
+      else {
+        // Removed while this page was read: its tombstone comes in a later page.
+        const item = await this.get(h.kind, h.id);
+        if (item) changes.push({ seq: h.seq, kind: h.kind, id: h.id, item });
+      }
+    }
+    return { changes, next: picked.at(-1)?.seq ?? since, more };
   }
 
   /** {@inheritDoc HistoryStore.close} */
