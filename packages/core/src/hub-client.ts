@@ -214,6 +214,8 @@ export interface HubClientDeps {
   updates?: ConnectorDeps["updates"];
   /** The connector's `kesher_ask`: one quick answer from a chat model (quick-ask.ts). */
   ask?: ConnectorDeps["ask"];
+  /** `kesher_quick_large`: the one-off "large local model in the daytime" (ConnectorDeps.quickLarge). */
+  quickLarge?: ConnectorDeps["quickLarge"];
   moveResearch?: ConnectorDeps["moveResearch"];
   cancelResearch?: ConnectorDeps["cancelResearch"];
   /** The connector's research queue entry (the Research tab's "New research"). */
@@ -586,6 +588,7 @@ export class HubClient {
         ...(deps.tools ? { tools: deps.tools } : {}),
         ...(deps.updates ? { updates: deps.updates } : {}),
         ...(deps.ask ? { ask: deps.ask } : {}),
+        ...(deps.quickLarge ? { quickLarge: deps.quickLarge } : {}),
         ...(deps.approvals ? { approvals: { pending: () => deps.approvals!.pending(), answer: (c, r, d, from, m) => deps.approvals!.answer(c, r, d, from, m) } } : {}),
         ...(deps.allowApprovals ? { allowApprovals: deps.allowApprovals } : {}),
         ...(deps.log ? { log: deps.log } : {}),

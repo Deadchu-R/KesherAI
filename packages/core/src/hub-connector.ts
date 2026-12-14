@@ -114,6 +114,11 @@ export interface ConnectorDeps {
     act(action: ConnectorUpdateAction, confirm: boolean): Promise<{ ok: boolean; text: string; update?: ConnectorUpdate }>;
   };
   /**
+   * `kesher_quick_large`: the one-off "large local model in the daytime" (quick-ask.ts): read it, turn it on until a
+   * clock time or for some hours (12 at most; it ends by itself), or end it now. Answers in words with the end time.
+   */
+  quickLarge?: (action: "status" | "on" | "off", end?: { until?: string; hours?: number }) => Promise<{ ok: boolean; text: string }>;
+  /**
    * `kesher_ask` (quick-ask.ts): one short answer from a chat model, with no task, branch or file. Its answer comes
    * back as it is: the text, the model and the time, or an error (`timeout` after 90 s).
    */
@@ -418,6 +423,11 @@ export class ConnectorDesk {
         if (!this.deps.tools || !q.jobId) return { ok: false, text: "This PC does not open its tools to other apps (an older KesherAI)." };
         const j = q.toolAction === "cancel" ? this.deps.tools.cancel(q.jobId) : this.deps.tools.job(q.jobId);
         return j ? { ok: true, text: JSON.stringify(exposureJobData(j)) } : { ok: false, text: "No such job (it may be older than an hour, or the PC restarted)." };
+      }
+      case "quick-large": {
+        if (!this.deps.quickLarge) return { ok: false, text: "This PC has no quick-answer model switch (an older KesherAI: update it)." };
+        const r = await this.deps.quickLarge(q.largeAction ?? "status", { ...(q.largeUntil ? { until: q.largeUntil } : {}), ...(q.largeHours ? { hours: q.largeHours } : {}) });
+        return { ok: r.ok, text: r.text };
       }
       case "update":
         if (!this.deps.updates) return { ok: false, text: "This PC cannot report its updates here (an older KesherAI: update it once from its Updates page)." };

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { askArgsFault, CONNECTOR_LIMITS, CONNECTOR_RETRY_OPS, CONNECTOR_UPDATE_LIMITS, CONNECTOR_WRITE_OPS, codeArgsFault, connectorQueryStale, fitConnectorAnswer, GEMINI_CONNECTOR_OPS, mapConnectorText, parseConnectorAnswer, parseConnectorQuery, sentUnconfirmed } from "./hub-connector.js";
+import { askArgsFault, CONNECTOR_LIMITS, CONNECTOR_RETRY_OPS, CONNECTOR_UPDATE_LIMITS, CONNECTOR_WRITE_OPS, codeArgsFault, connectorQueryStale, fitConnectorAnswer, GEMINI_CONNECTOR_OPS, mapConnectorText, parseConnectorAnswer, parseConnectorQuery, quickLargeQuery, sentUnconfirmed } from "./hub-connector.js";
 import { DEFAULT_OPT_IN, cleanOptIn, parseSealedBody } from "./hub-protocol.js";
 import { BUILT_NOTE_MAX, cleanBuiltNote } from "./built-note.js";
 
@@ -127,7 +127,7 @@ test("parseConnectorQuery: batch-items and batch-plan keep a checked selection (
 });
 
 test("batch-get: a checked copy or link and part; the answer keeps the part's lines, capped, with a sane place", () => {
-  const base = { queryId: "q1", at: 1 };
+  const base = { queryId: "q1" };
   assert.deepEqual(parseConnectorQuery({ ...base, op: "batch-get", copy: "a-1", part: 2 }), { ...base, op: "batch-get", copy: "a-1", part: 2 });
   assert.deepEqual(parseConnectorQuery({ ...base, op: "batch-get", link: "B".repeat(22) }), { ...base, op: "batch-get", link: "B".repeat(22), part: 1 });
   assert.equal(parseConnectorQuery({ ...base, op: "batch-get", copy: "bad" }), null);
@@ -211,4 +211,19 @@ test("ask: the query keeps the prompt's lines and refuses one too long; the answ
   assert.deepEqual(parseConnectorAnswer({ queryId: "q1", ok: true, at: 1, ask: { error: "timeout", ms: 90000 } })?.ask, { error: "timeout", ms: 90000 });
   assert.equal(askArgsFault({ prompt: "x", maxTokens: 0 }) !== undefined, true);
   assert.equal(askArgsFault({ prompt: "x" }), undefined);
+});
+
+test("kesher_quick_large: on needs its end (a clock time or hours, not both, 12 hours at most); the PC parses it again", () => {
+  assert.deepEqual(quickLargeQuery({}), { op: "quick-large", largeAction: "status" });
+  assert.deepEqual(quickLargeQuery({ action: "off" }), { op: "quick-large", largeAction: "off" });
+  assert.deepEqual(quickLargeQuery({ action: "on", until: "18:00" }), { op: "quick-large", largeAction: "on", largeUntil: "18:00" });
+  assert.deepEqual(quickLargeQuery({ action: "on", hours: 3 }), { op: "quick-large", largeAction: "on", largeHours: 3 });
+  assert.match((quickLargeQuery({ action: "on" }) as { fault: string }).fault, /needs when it ends/);
+  assert.match((quickLargeQuery({ action: "on", until: "18:00", hours: 2 }) as { fault: string }).fault, /not both/);
+  assert.match((quickLargeQuery({ action: "on", hours: 13 }) as { fault: string }).fault, /at most 12/);
+  assert.match((quickLargeQuery({ action: "on", until: "6pm" }) as { fault: string }).fault, /HH:MM/);
+  const base = { queryId: "q1" };
+  assert.deepEqual(parseConnectorQuery({ ...base, op: "quick-large", largeAction: "on", largeHours: 2 }), { ...base, op: "quick-large", largeAction: "on", largeHours: 2 });
+  assert.equal(parseConnectorQuery({ ...base, op: "quick-large", largeAction: "on" }), null);
+  assert.equal(parseConnectorQuery({ ...base, op: "quick-large", largeAction: "on", largeHours: 2, largeUntil: "18:00" }), null);
 });

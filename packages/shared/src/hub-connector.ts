@@ -19,17 +19,17 @@ import type { StepNote } from "./task-steps.js";
 import { AGENT_STATES, ATTENTION_REASONS, type AgentState, type AttentionReason } from "./agent-board.js";
 
 /** What the connector may ask a PC for (anything else is refused before it is sealed, and again on the PC). */
-export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "add" | "research" | "action" | "approvals" | "approve" | "batch-items" | "batch-plan" | "research-move" | "cancel" | "batch-claim" | "batch-done" | "batch-get" | "jobs" | "job-action" | "tool-list" | "tool-call" | "tool-job" | "update" | "update-act" | "ask";
+export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "add" | "research" | "action" | "approvals" | "approve" | "batch-items" | "batch-plan" | "research-move" | "cancel" | "batch-claim" | "batch-done" | "batch-get" | "jobs" | "job-action" | "tool-list" | "tool-call" | "tool-job" | "update" | "update-act" | "ask" | "quick-large";
 
 /**
  * The ops the hub may send a second time after a try without an answer: reads (nothing changes) and the ones that
  * ignore a repeat (`research` returns the number it already made, `research-move` and `cancel` set a state). `add`,
  * `action`, `approve` and `job-action` are never repeated by the hub: the first may have been done.
  */
-export const CONNECTOR_RETRY_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "approvals", "batch-items", "batch-plan", "batch-get", "jobs", "tool-list", "research", "research-move", "cancel", "update"];
+export const CONNECTOR_RETRY_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "approvals", "batch-items", "batch-plan", "batch-get", "jobs", "tool-list", "research", "research-move", "cancel", "update", "quick-large"];
 
 /** The ops that change something on the PC (the rest only read). A timeout on one of these leaves the outcome unknown. */
-export const CONNECTOR_WRITE_OPS: readonly ConnectorOp[] = ["add", "research", "research-move", "cancel", "action", "approve", "job-action", "tool-call", "tool-job", "batch-claim", "batch-done", "update-act"];
+export const CONNECTOR_WRITE_OPS: readonly ConnectorOp[] = ["add", "research", "research-move", "cancel", "action", "approve", "job-action", "tool-call", "tool-job", "batch-claim", "batch-done", "update-act", "quick-large"];
 
 /** What the connector says when a write was sent to the PC but no answer came back: "accepted, not yet received". */
 export interface SentUnconfirmed {
@@ -66,7 +66,7 @@ export function sentUnconfirmed(op: ConnectorOp, why = ""): SentUnconfirmed | nu
 /** The reads the PC's fast lane may answer from their last good answer while a fresh one is slow. */
 export const CONNECTOR_LANE_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "jobs", "update"];
 
-export const CONNECTOR_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action", "tool-list", "tool-call", "tool-job", "update", "update-act", "ask"];
+export const CONNECTOR_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action", "tool-list", "tool-call", "tool-job", "update", "update-act", "ask", "quick-large"];
 
 /**
  * The ops the Gemini connector sends (its `kesher_batch_claim` / `kesher_batch_done`, gemini-batch-claim.ts, and
@@ -255,6 +255,13 @@ export interface ConnectorQuery {
   toolAction?: "status" | "cancel";
   /** `update-act`: install when the PC is free, or stop everything and install now (`now` also needs `confirm`). */
   updateAction?: ConnectorUpdateAction;
+  /**
+   * `quick-large` (kesher_quick_large): show, turn on or turn off the one-off "large local model in the daytime". On
+   * needs its end: a clock time on the PC (`largeUntil`, "HH:MM") or a number of hours (`largeHours`), 12 hours at most.
+   */
+  largeAction?: "status" | "on" | "off";
+  largeUntil?: string;
+  largeHours?: number;
   /** `ask` (kesher_ask): the question, optional instructions, the longest answer in tokens, and where it may run. */
   prompt?: string;
   system?: string;
@@ -287,6 +294,49 @@ export const ASK_TOOL = {
   },
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true },
 } as const;
+
+/** The longest one-off "large local model in the daytime" (hours); it ends by itself. */
+export const QUICK_LARGE_MAX_HOURS = 12;
+
+/**
+ * `kesher_quick_large` (14.12): the one-off that lets a large local model (over 8 GB) answer quick asks in the
+ * daytime too. Turning it on needs its end (a clock time or hours); it turns itself off then, and never runs during a
+ * game. KesherAI's own MCP server lists the same tool (mcp-connector-tools.ts).
+ */
+export const QUICK_LARGE_TOOL = {
+  name: "kesher_quick_large",
+  title: "Large local model in the daytime",
+  description: "The one-off that lets a large local model (over 8 GB) answer kesher_ask and /v1/ask in the daytime too (normally only 23:00-08:00). action status (default) shows whether it is on and until when; action on needs when it ends, either until (a clock time on the PC, \"HH:MM\", e.g. \"18:00\") or hours (e.g. 3; at most 12), and answers with the end time; action off ends it now. It turns itself off at that time and never runs while a game plays. Ask the owner when it should end if they did not say.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      action: { type: "string", enum: ["status", "on", "off"], description: "status (default): read only. on: allow large models until the end given. off: end it now." },
+      until: { type: "string", pattern: "^([01]?[0-9]|2[0-3]):[0-5][0-9]$", description: "on only: the clock time it ends, on the PC's clock (\"HH:MM\"). Give this or hours." },
+      hours: { type: "number", exclusiveMinimum: 0, maximum: QUICK_LARGE_MAX_HOURS, description: "on only: how many hours it stays on (at most 12). Give this or until." },
+    },
+    additionalProperties: false,
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+} as const;
+
+/**
+ * A `kesher_quick_large` call as a `quick-large` query, or what is wrong with it in words (on needs exactly one end).
+ *
+ * @param args - The tool's arguments.
+ * @returns The query without its id and time, or `{ fault }`.
+ */
+export function quickLargeQuery(args: Record<string, unknown>): { op: "quick-large"; largeAction: "status" | "on" | "off"; largeUntil?: string; largeHours?: number } | { fault: string } {
+  const action = args.action === undefined ? "status" : args.action;
+  if (action !== "status" && action !== "on" && action !== "off") return { fault: "action must be status, on or off." };
+  if (action !== "on") return { op: "quick-large", largeAction: action };
+  const until = typeof args.until === "string" ? args.until.trim() : undefined;
+  const hours = args.hours;
+  if (until === undefined && hours === undefined) return { fault: "on needs when it ends: until (\"HH:MM\", e.g. \"18:00\") or hours (e.g. 3, at most 12). Ask the owner." };
+  if (until !== undefined && hours !== undefined) return { fault: "Give until or hours, not both." };
+  if (until !== undefined && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(until)) return { fault: "until must be a clock time, \"HH:MM\" (e.g. \"18:00\")." };
+  if (hours !== undefined && (typeof hours !== "number" || !Number.isFinite(hours) || hours <= 0 || hours > QUICK_LARGE_MAX_HOURS)) return { fault: `hours must be a number above 0 and at most ${QUICK_LARGE_MAX_HOURS}.` };
+  return { op: "quick-large", largeAction: "on", ...(until !== undefined ? { largeUntil: until } : { largeHours: hours as number }) };
+}
 
 /**
  * The fields of a `kesher_ask` call as an `ask` query (the PC checks them again).
@@ -628,6 +678,15 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
       const maxTokens = num(q.maxTokens);
       const prefer = q.prefer === "local" || q.prefer === "cloud" ? q.prefer : "auto";
       return { ...base, prompt, ...(system ? { system } : {}), ...(maxTokens ? { maxTokens: Math.min(maxTokens, CONNECTOR_LIMITS.askMaxTokens) } : {}), prefer };
+    }
+    case "quick-large": {
+      const largeAction = q.largeAction === "on" || q.largeAction === "off" ? q.largeAction : "status";
+      if (largeAction !== "on") return { ...base, largeAction };
+      const until = typeof q.largeUntil === "string" && /^([01]?\d|2[0-3]):[0-5]\d$/.test(q.largeUntil.trim()) ? q.largeUntil.trim() : undefined;
+      const hours = typeof q.largeHours === "number" && Number.isFinite(q.largeHours) && q.largeHours > 0 && q.largeHours <= QUICK_LARGE_MAX_HOURS ? q.largeHours : undefined;
+      // On always says when it ends (Roee 14.12): exactly one of the two.
+      if (!until === !hours) return null;
+      return { ...base, largeAction, ...(until ? { largeUntil: until } : { largeHours: hours }) };
     }
     case "update-act": {
       const updateAction = CONNECTOR_UPDATE_ACTIONS.find((u) => u === q.updateAction);

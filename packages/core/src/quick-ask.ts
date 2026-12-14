@@ -51,6 +51,32 @@ export const QUICK_ASK_LIMITS = {
 /** The longest one-off "large models in the daytime" (ms): 12 hours, so it never stays on by accident. */
 export const QUICK_LARGE_MAX_MS = 12 * 60 * 60_000;
 
+/**
+ * When a one-off "large model in the daytime" turned on now ends: a clock time ("HH:MM", today, or tomorrow when it
+ * has passed) or a number of hours. Never more than {@link QUICK_LARGE_MAX_MS} ahead.
+ *
+ * @param now - The PC's time.
+ * @param o.until - A clock time on the PC, "HH:MM".
+ * @param o.hours - Hours from now.
+ * @returns The end (ms), or why it cannot be.
+ */
+export function quickLargeEnd(now: Date, o: { until?: string; hours?: number }): number | { error: string } {
+  if (o.hours !== undefined) {
+    if (!(o.hours > 0) || o.hours * 3_600_000 > QUICK_LARGE_MAX_MS) return { error: "hours must be above 0 and at most 12." };
+    return now.getTime() + Math.round(o.hours * 3_600_000);
+  }
+  const m = /^(\d{1,2}):(\d{2})$/.exec(o.until?.trim() ?? "");
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return { error: 'until must be a clock time, "HH:MM".' };
+  const end = new Date(now);
+  end.setHours(Number(m[1]), Number(m[2]), 0, 0);
+  if (end.getTime() <= now.getTime()) end.setDate(end.getDate() + 1);
+  if (end.getTime() - now.getTime() > QUICK_LARGE_MAX_MS) return { error: `${o.until} is more than 12 hours from now (it is ${hhmm(now.getTime())} on the PC).` };
+  return end.getTime();
+}
+
+/** A time as "HH:MM" on the PC's clock. */
+export const hhmm = (ms: number): string => new Date(ms).toTimeString().slice(0, 5);
+
 /** The biggest GGUF file that counts as a small model (may answer in the daytime): 8 GiB. */
 export const QUICK_SMALL_MAX_BYTES = 8 * 1024 ** 3;
 

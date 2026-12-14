@@ -7,7 +7,7 @@
  * hub page, where the owner's browser opens the sealed content. `send_task` is sealed by the hub with its own key (see
  * {@link Hub.sendConnectorTask}). Every call is written to the hub's activity log (tool name and connection only).
  */
-import { askArgsFault, askQuery, ASK_TOOL, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_LIMITS, CONNECTOR_KINDS, codeArgsFault, CONNECTOR_EXECUTORS, mapConnectorText, redactLeaks, type ConnectorAnswer } from "../../../packages/shared/src/hub.js";
+import { askArgsFault, askQuery, ASK_TOOL, QUICK_LARGE_TOOL, quickLargeQuery, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_LIMITS, CONNECTOR_KINDS, codeArgsFault, CONNECTOR_EXECUTORS, mapConnectorText, redactLeaks, type ConnectorAnswer } from "../../../packages/shared/src/hub.js";
 import { sentUnconfirmed, type ConnectorOp } from "../../../packages/shared/src/hub-connector.js";
 import { parseResearchCall, RESEARCH_INPUT_SCHEMA, type ResearchSubmission } from "../../../packages/shared/src/research-submit.js";
 import { AGENT_LIMITS, batchCount, batchHowTo } from "../../../packages/shared/src/research-agents.js";
@@ -302,6 +302,10 @@ export const MCP_TOOLS = [
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
   },
   {
+    ...QUICK_LARGE_TOOL,
+    inputSchema: { ...QUICK_LARGE_TOOL.inputSchema, properties: { ...QUICK_LARGE_TOOL.inputSchema.properties, device: DEVICE_ARG } },
+  },
+  {
     ...ASK_TOOL,
     inputSchema: { ...ASK_TOOL.inputSchema, properties: { ...ASK_TOOL.inputSchema.properties, device: DEVICE_ARG } },
   },
@@ -487,6 +491,12 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
       return viaPc(hub, grantId, args, { op: "cancel", taskId: args.taskId, confirm: args.confirm }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Cancelled." }));
     case "kesher_task_action":
       return viaPc(hub, grantId, args, { op: "action", taskId: args.taskId, action: args.action, to: args.to, confirm: args.confirm, note: args.note }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Done." }));
+    case "kesher_quick_large": {
+      // On needs its end (a clock time or hours): refused here before anything is sent; the PC checks it again.
+      const q = quickLargeQuery(args);
+      if ("fault" in q) return toolError(q.fault);
+      return viaPc(hub, grantId, args, q, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Done." }));
+    }
     case "kesher_ask": {
       // One quick answer (quick-ask.ts on the PC): its own longer wait, never retried by the hub (the caller may try once more).
       const fault = askArgsFault(args);

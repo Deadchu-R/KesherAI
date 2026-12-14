@@ -105,7 +105,7 @@ import { buildGate } from "./server/build-gate.js";
 import { GameWatch } from "./game-watch.js";
 import { TrainingRunner } from "./training-runner.js";
 import { FreeCloudPool, FreeCloudPoolProvider, FREE_POOL_PROVIDER, freeCloudFactory } from "./free-cloud.js";
-import { QUICK_SMALL_MAX_BYTES, QuickAsk, quickLocalAllowed } from "./quick-ask.js";
+import { hhmm, QUICK_SMALL_MAX_BYTES, QuickAsk, quickLargeEnd, quickLocalAllowed } from "./quick-ask.js";
 import { QUICK_DEVICES, QUICK_PROVIDER, QuickEngines, type QuickDevice } from "./quick-engines.js";
 import { FREE_PROVIDER_IDS, freeProvider } from "./free-cloud-catalog.js";
 import { freeCloudFileStore } from "./routes/free-cloud.js";
@@ -1595,6 +1595,24 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     // kesher_updates: the version and the Updates page's two buttons, through the server's own update routes.
     // kesher_ask: one quick answer from a chat model (no task, branch or file).
     ask: (q) => quickAsk.ask(q),
+    // kesher_quick_large: the one-off "large local model in the daytime" (the same as the Quick answers card).
+    quickLarge: async (action, end) => {
+      const now = Date.now();
+      const on = (config.quickAsk.largeUntil ?? 0) > now;
+      if (action === "off") {
+        delete config.quickAsk.largeUntil;
+        await saveConfig(paths, config);
+        return { ok: true, text: on ? "Turned off: large local models answer only 23:00-08:00 again." : "It was already off (large local models answer only 23:00-08:00)." };
+      }
+      if (action === "on") {
+        const until = quickLargeEnd(new Date(now), end ?? {});
+        if (typeof until !== "number") return { ok: false, text: until.error };
+        config.quickAsk.largeUntil = until;
+        await saveConfig(paths, config);
+        return { ok: true, text: `On: a large local model may answer in the daytime until ${hhmm(until)} (PC time), then it turns itself off. Never while a game plays.` };
+      }
+      return { ok: true, text: on ? `On until ${hhmm(config.quickAsk.largeUntil!)} (PC time); it turns itself off then. Never while a game plays.` : "Off: large local models answer only 23:00-08:00 (small ones any time)." };
+    },
     updates: connectorUpdates(<T,>(method: "GET" | "POST", path: string, body?: unknown) => localCall<T>(config.port, method, path, body)),
     // The connector's approval cards also need "let the connected app answer approval cards" (Settings › MCP server).
     allowApprovals: () => config.mcpServer.allowApprovals === true,

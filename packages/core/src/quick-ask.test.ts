@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ModelTurn } from "@kesher/agent";
-import { QUICK_SMALL_MAX_BYTES, QuickAsk, jsonOnly, parseAsk, quickLocalAllowed, type QuickAskDeps } from "./quick-ask.js";
+import { QUICK_SMALL_MAX_BYTES, QuickAsk, jsonOnly, parseAsk, quickLargeEnd, quickLocalAllowed, type QuickAskDeps } from "./quick-ask.js";
 
 /** A turn that answers `text` after `ms`, or fails with `fail`. */
 function turnOf(o: { text?: string; ms?: number; fail?: string; seen?: string[] }): ModelTurn {
@@ -206,4 +206,14 @@ test("quick ask: the one-off lets a large model answer in the daytime, never dur
   assert.equal(quickLocalAllowed({ game: false, inWindow: false, bytes: big, daytime: true }), false);
   assert.equal(quickLocalAllowed({ game: false, inWindow: false, bytes: big, daytime: true, largeNow: true }), true);
   assert.equal(quickLocalAllowed({ game: true, inWindow: false, bytes: big, daytime: true, largeNow: true }), false);
+});
+
+test("quick ask: the one-off's end is a clock time (today, or tomorrow once passed) or hours, never over 12 hours", () => {
+  const now = new Date(2026, 11, 14, 15, 0, 0);
+  assert.equal(quickLargeEnd(now, { until: "18:00" }), new Date(2026, 11, 14, 18, 0, 0).getTime());
+  assert.equal(quickLargeEnd(now, { hours: 3 }), now.getTime() + 3 * 3_600_000);
+  assert.equal(quickLargeEnd(now, { until: "2:30" }), new Date(2026, 11, 15, 2, 30, 0).getTime());
+  assert.match((quickLargeEnd(now, { until: "14:00" }) as { error: string }).error, /more than 12 hours/);
+  assert.match((quickLargeEnd(now, { hours: 13 }) as { error: string }).error, /at most 12/);
+  assert.match((quickLargeEnd(now, {}) as { error: string }).error, /HH:MM/);
 });
