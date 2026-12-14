@@ -218,3 +218,23 @@ test("wireHistory copies chats after their saves, removes deleted ones, copies c
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("wireHistory gathers a burst of inbox saves into one pass over the tasks, and stop() writes a waiting one", async () => {
+  const store = new SqliteHistoryStore(new DatabaseSync(":memory:"));
+  let inboxListener: (() => void) | undefined;
+  let tasks = [task()];
+  let lists = 0;
+  const wire = wireHistory(store, {
+    inbox: { onChange: (cb) => ((inboxListener = cb), () => (inboxListener = undefined)), list: async () => (lists++, tasks) },
+    chatDelayMs: 10,
+  });
+  for (let i = 0; i < 20; i++) inboxListener!();
+  assert.equal(lists, 0, "nothing is read during the burst");
+  await waitFor(async () => (await store.get("task", "r-1")) !== undefined);
+  assert.equal(lists, 1);
+  // A save just before stop() is still written by it.
+  tasks = [task({ id: "r-3", title: "Late" } as Partial<InboxTaskView>)];
+  inboxListener!();
+  await wire.stop();
+  assert.equal((await store.get("task", "r-3"))?.title, "Late");
+});

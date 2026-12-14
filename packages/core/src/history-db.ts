@@ -215,7 +215,8 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS history (
   meta TEXT,
   PRIMARY KEY (kind, id)
 );
-CREATE INDEX IF NOT EXISTS history_updated ON history (updated_at DESC);`;
+CREATE INDEX IF NOT EXISTS history_updated ON history (updated_at DESC);
+CREATE INDEX IF NOT EXISTS history_kind_updated ON history (kind, updated_at DESC);`;
 
 type Row = { kind: HistoryKind; id: string; title: string; updated_at: string; text: string; meta: string | null };
 
@@ -436,7 +437,10 @@ export interface HistorySources {
   inbox?: { onChange(cb: () => void): () => void; list(): Promise<InboxTaskView[]> };
   /** The research library's folder (its `*.md` reports). */
   researchDir?: () => Promise<string | undefined>;
-  /** How long a chat's saves are gathered before it is copied (ms; a running answer saves often). Default 5 s. */
+  /**
+   * How long a chat's saves (and the task inbox's saves) are gathered before they are copied (ms; a running answer and
+   * a busy inbox save often). Default 5 s.
+   */
   chatDelayMs?: number;
   /** Logs a failed copy (never thrown). */
   log?: (line: string) => void;
@@ -505,7 +509,33 @@ export function wireHistory(store: HistoryStore, src: HistorySources): HistoryWi
       }),
     );
   }
-  if (src.inbox) offs.push(src.inbox.onChange(() => void copyTasks().catch((e) => log(`history: tasks: ${String(e)}`))));
+  // The inbox saves dozens of times a minute: its changes are gathered, and one pass runs at a time (a change during a
+  // pass runs one more after it), instead of a full pass over every task per save.
+  let taskTimer: ReturnType<typeof setTimeout> | undefined;
+  let taskPass: Promise<void> | undefined;
+  let taskAgain = false;
+  const runTasks = (): void => {
+    taskTimer = undefined;
+    if (taskPass) {
+      taskAgain = true;
+      return;
+    }
+    taskPass = copyTasks()
+      .catch((e) => log(`history: tasks: ${String(e)}`))
+      .finally(() => {
+        taskPass = undefined;
+        if (taskAgain) {
+          taskAgain = false;
+          scheduleTasks();
+        }
+      });
+  };
+  const scheduleTasks = (): void => {
+    if (taskTimer) return;
+    taskTimer = setTimeout(runTasks, delay);
+    taskTimer.unref?.();
+  };
+  if (src.inbox) offs.push(src.inbox.onChange(scheduleTasks));
 
   return {
     async backfill() {
@@ -534,6 +564,14 @@ export function wireHistory(store: HistoryStore, src: HistorySources): HistoryWi
     },
     async stop() {
       for (const off of offs) off();
+      if (taskTimer) {
+        clearTimeout(taskTimer);
+        taskTimer = undefined;
+        taskAgain = false;
+        await taskPass;
+        await copyTasks().catch((e) => log(`history: tasks: ${String(e)}`));
+      }
+      await taskPass;
       await Promise.all([...waiting.keys()].map((id) => flushChat(id)));
     },
   };
