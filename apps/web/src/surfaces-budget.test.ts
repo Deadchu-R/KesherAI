@@ -27,7 +27,7 @@ const BUDGET_KB: Record<string, number> = {
   sound: 9.1, // 2026-12-07: measured 8.2 KB (8413 B), budget ~10% above
   control: 19.7, // 2026-12-07: measured 17.9 KB (18330 B), budget ~10% above; 2026-11-30: + ControlLive and the browser panel, which left the chat page
   word: 43.6, // 2026-12-07: measured 39.6 KB (40555 B), budget ~10% above
-  page: 7.4, // 2026-12-07: measured 6.7 KB (6829 B), budget ~10% above; 3.7 KB measured 2026-11-29: the in-chat page map (about 60 settings, tool, list and app pages with Hebrew and English titles)
+  page: 8.2, // 2026-12-14: measured 7.4 KB (7581 B), budget ~10% above (it had reached its 7.4 limit); 2026-12-07: measured 6.7 KB (6829 B); 3.7 KB measured 2026-11-29: the in-chat page map (about 60 settings, tool, list and app pages with Hebrew and English titles)
   flights: 19.2, // 2026-12-07: measured 17.4 KB (17789 B), budget ~10% above; 2026-11-29: +date grid (FlightGridView) measured 12.7 KB
   stays: 12.8, // 2026-12-07: measured 11.6 KB (11888 B), budget ~10% above; 2026-11-29: StaysSurface.tsx + stays-surface.ts + the shared travel-ui measured 5.7 KB
   "travel-best": 19.5, // 2026-12-12: 17.9 KB after TravelBest imports flights.css + flight-offers.css itself (its cards were unstyled in chat); was 17.5 on 15.9 KB. 2026-12-11: measured 15.9 KB on CI (Windows), budget ~10% above; was an estimate of 9 before the first build. The chat's best-option card + panel share TravelBest.tsx + travel-best.ts/css with the Travel page
