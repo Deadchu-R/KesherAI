@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, readdir, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { KIND_SPECS, TrainingRunner, supportFor, type Hardware, type TrainRunner } from "./training-runner.js";
+import { canSymlink, NO_SYMLINK } from "./test-utils.js";
 
 const hw = (over: Partial<Hardware> = {}): Hardware => ({ vramGb: 12, gameRunning: false, engines: { embeddings: true, "chat-lora": true }, ...over });
 
@@ -63,7 +64,7 @@ test("a result outside the work folder or of the wrong type is refused", async (
   assert.match((await done(wrong.r)).message!, /expected/);
 });
 
-test("a dataset outside the datasets folder (also through a link) and a game are refused", async () => {
+test("a dataset outside the datasets folder (also through a link) and a game are refused", { skip: !(await canSymlink()) && NO_SYMLINK }, async () => {
   const fake: TrainRunner = { run: async () => "" };
   const { r, root, dataset } = await setup(fake);
   const secret = join(root, "secret.jsonl");

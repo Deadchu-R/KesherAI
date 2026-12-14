@@ -1,0 +1,286 @@
+/**
+ * Quick answers (`kesher_ask`, task r-20261213-13): one prompt in, one short text answer out, for outside agents that
+ * need a single decision (first user: the AI players of the Bootkeh test game). No branch, no files, no task inbox
+ * entry: a GhostCLI task that changes no file counts as failed and is retried, and a one-word answer took over 6
+ * minutes that way.
+ *
+ * - Model choice ({@link QuickAsk.pick}): `local` only while local models are allowed (the autonomous hours and no
+ *   game running); `auto` takes the local model then, else the cloud list in order (the free cloud pool, which itself
+ *   falls through Zhipu GLM-4-Flash and the other free chat providers, then GhostCLI chat). A local model is never
+ *   loaded outside the allowed hours.
+ * - A model is tried only before it answered: an error moves to the next one; a timeout ends the ask ({@link
+ *   QUICK_ASK_LIMITS.timeoutMs}), so the caller may try once more. Text never comes from two models.
+ * - At most {@link QUICK_ASK_LIMITS.cloudParallel} asks at once on cloud models, one at a time on the local model;
+ *   more wait in line (the wait counts toward the timeout).
+ * - Counted per UTC day, apart from tasks ({@link QuickAsk.quota}: a row of the Quotas view).
+ */
+import type { ModelTurn } from "@kesher/agent";
+import type { ProviderQuota } from "@kesher/shared";
+
+/** The limits of one ask. */
+export const QUICK_ASK_LIMITS = {
+  /** The prompt and the optional system text, in characters. */
+  promptChars: 8000,
+  systemChars: 2000,
+  /** The answer's length in tokens: the default and the most a caller may ask for. */
+  maxTokens: 400,
+  maxTokensCap: 2000,
+  /** The answer's text, in characters (it is sealed to the hub: see CONNECTOR_LIMITS.answerChars). */
+  answerChars: 3000,
+  /** How long one ask may take, waiting in line included (ms). */
+  timeoutMs: 90_000,
+  /** Asks running at once on cloud models, and on the local model. */
+  cloudParallel: 4,
+  localParallel: 1,
+} as const;
+
+/** Where an ask may go: `auto` (local when allowed, else cloud), `local` (only local), `cloud` (never local). */
+export type AskPrefer = "auto" | "local" | "cloud";
+
+/** One ask, already checked ({@link parseAsk}). */
+export interface AskInput {
+  prompt: string;
+  system?: string;
+  maxTokens: number;
+  prefer: AskPrefer;
+}
+
+/** An ask's answer: the text, the model that wrote it and how long it took; or why there is none. */
+export type AskResult = { ok: true; text: string; model: string; ms: number } | { ok: false; error: string; ms: number };
+
+/** What {@link QuickAsk} needs from the server. */
+export interface QuickAskDeps {
+  /** True while a local model may run now (the autonomous hours, no game running). */
+  localAllowed: () => boolean | Promise<boolean>;
+  /** The local chat model's id, when one is set up. */
+  localModel: () => string | undefined;
+  /** The cloud chat models to try, in order (each a registry id). */
+  cloudModels: () => string[];
+  /** The model's turn (model-turn.ts `modelTurnFor`). */
+  turn: (modelId: string) => ModelTurn;
+  /** The clock (a fake in tests). */
+  now?: () => number;
+  /** One line to the app's log (never the prompt or the answer). */
+  log?: (line: string) => void;
+}
+
+/** Control characters other than line breaks and tabs become spaces. */
+const clean = (s: string): string => s.replace(/\p{Cc}/gu, (c) => (c === "\n" || c === "\t" ? c : " "));
+
+/**
+ * Checks an ask's arguments.
+ *
+ * @param x - Untrusted arguments: prompt (required), system, maxTokens, prefer.
+ * @returns The ask, or an error in words.
+ */
+export function parseAsk(x: unknown): AskInput | { error: string } {
+  const a = x && typeof x === "object" ? (x as Record<string, unknown>) : {};
+  if (typeof a.prompt !== "string" || !a.prompt.trim()) return { error: "prompt is required (the question, up to 8000 characters)." };
+  if (a.prompt.length > QUICK_ASK_LIMITS.promptChars) return { error: `prompt is longer than ${QUICK_ASK_LIMITS.promptChars} characters.` };
+  if (a.system !== undefined && typeof a.system !== "string") return { error: "system must be text." };
+  if (typeof a.system === "string" && a.system.length > QUICK_ASK_LIMITS.systemChars) return { error: `system is longer than ${QUICK_ASK_LIMITS.systemChars} characters.` };
+  if (a.maxTokens !== undefined && (!Number.isInteger(a.maxTokens) || (a.maxTokens as number) < 1)) return { error: "maxTokens must be a whole number from 1." };
+  if (a.prefer !== undefined && a.prefer !== "auto" && a.prefer !== "local" && a.prefer !== "cloud") return { error: "prefer must be auto, local or cloud." };
+  const system = typeof a.system === "string" ? clean(a.system).trim() : "";
+  return {
+    prompt: clean(a.prompt).trim(),
+    ...(system ? { system } : {}),
+    maxTokens: Math.min((a.maxTokens as number | undefined) ?? QUICK_ASK_LIMITS.maxTokens, QUICK_ASK_LIMITS.maxTokensCap),
+    prefer: (a.prefer as AskPrefer | undefined) ?? "auto",
+  };
+}
+
+/** A line of waiting asks with a fixed number of places. */
+class Lane {
+  private busy = 0;
+  private readonly waiting: Array<() => void> = [];
+
+  /** @param size - How many may run at once. */
+  constructor(private readonly size: number) {}
+
+  /**
+   * Waits for a place (or gives up when the signal aborts) and returns the function that frees it.
+   *
+   * @param signal - Aborts the wait.
+   */
+  async take(signal: AbortSignal): Promise<() => void> {
+    if (this.busy >= this.size) {
+      await new Promise<void>((resolve, reject) => {
+        const go = (): void => {
+          signal.removeEventListener("abort", stop);
+          resolve();
+        };
+        const stop = (): void => {
+          const i = this.waiting.indexOf(go);
+          if (i >= 0) this.waiting.splice(i, 1);
+          reject(new Error("timeout"));
+        };
+        this.waiting.push(go);
+        signal.addEventListener("abort", stop, { once: true });
+      });
+    } else this.busy++;
+    let freed = false;
+    return () => {
+      if (freed) return;
+      freed = true;
+      const next = this.waiting.shift();
+      if (next) next();
+      else this.busy--;
+    };
+  }
+}
+
+/** Today's counts (UTC day). */
+interface DayCounts {
+  day: string;
+  asks: number;
+  done: number;
+  failed: number;
+  timeouts: number;
+  msTotal: number;
+  lastModel?: string;
+}
+
+/** Takes the reasoning out of an answer (`<think>…</think>`), as ask_model does. */
+const noThink = (s: string): string => s.replace(/<think>[\s\S]*?<\/think>\s*/g, "").replace(/^[\s\S]*?<\/think>\s*/, "").trim();
+
+/**
+ * Runs quick answers on this PC.
+ */
+export class QuickAsk {
+  private readonly cloud = new Lane(QUICK_ASK_LIMITS.cloudParallel);
+  private readonly local = new Lane(QUICK_ASK_LIMITS.localParallel);
+  private counts: DayCounts = { day: "", asks: 0, done: 0, failed: 0, timeouts: 0, msTotal: 0 };
+  private readonly now: () => number;
+
+  /**
+   * @param deps - The models and the rules.
+   * @param timeoutMs - How long one ask may take (short in tests).
+   */
+  constructor(
+    private readonly deps: QuickAskDeps,
+    private readonly timeoutMs: number = QUICK_ASK_LIMITS.timeoutMs,
+  ) {
+    this.now = deps.now ?? Date.now;
+  }
+
+  /**
+   * The models an ask may go to, in order, with the lane of each.
+   *
+   * @param prefer - Where the caller wants it to go.
+   * @returns The models; empty when none may answer now (with the reason).
+   */
+  async pick(prefer: AskPrefer): Promise<{ models: Array<{ id: string; local: boolean }>; why?: string }> {
+    const localId = this.deps.localModel();
+    const localOk = prefer !== "cloud" && !!localId && (await Promise.resolve(this.deps.localAllowed()).catch(() => false));
+    if (prefer === "local") return localOk ? { models: [{ id: localId!, local: true }] } : { models: [], why: localId ? "The local model may not run now (only in the allowed hours, and not while a game runs). Use prefer auto or cloud." : "No local chat model is set up." };
+    if (localOk) return { models: [{ id: localId!, local: true }] };
+    const cloud = [...new Set(this.deps.cloudModels().filter(Boolean))];
+    return cloud.length ? { models: cloud.map((id) => ({ id, local: false })) } : { models: [], why: "No cloud chat model is set up (Settings › Free cloud helpers, or GhostCLI)." };
+  }
+
+  /**
+   * One ask: the first model that answers, within the time limit.
+   *
+   * @param input - The checked ask.
+   * @returns The text, the model and the time; or an error (`timeout` when the time ran out).
+   */
+  async ask(input: AskInput): Promise<AskResult> {
+    const start = this.now();
+    const ms = (): number => Math.max(0, this.now() - start);
+    const { models, why } = await this.pick(input.prefer);
+    if (!models.length) return this.note({ ok: false, error: why ?? "No model can answer now.", ms: ms() });
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), this.timeoutMs);
+    timer.unref?.();
+    const messages = [...(input.system ? [{ role: "system" as const, content: input.system }] : []), { role: "user" as const, content: input.prompt }];
+    let last = "";
+    try {
+      for (const m of models) {
+        if (ctl.signal.aborted) break;
+        let free: (() => void) | undefined;
+        try {
+          free = await (m.local ? this.local : this.cloud).take(ctl.signal);
+          const r = await abortable(this.deps.turn(m.id)({ messages, tools: [], maxTokens: input.maxTokens }, ctl.signal, () => undefined), ctl.signal);
+          const text = noThink(r.text).slice(0, QUICK_ASK_LIMITS.answerChars);
+          if (!text) {
+            last = `${m.id} gave an empty answer`;
+            continue;
+          }
+          return this.note({ ok: true, text, model: m.id, ms: ms() });
+        } catch (e) {
+          if (ctl.signal.aborted) break;
+          last = ((e as Error).message || "error").slice(0, 160);
+          this.deps.log?.(`Quick answer: ${m.id} failed (${last.slice(0, 80)}); trying the next model`);
+        } finally {
+          free?.();
+        }
+      }
+      if (ctl.signal.aborted) return this.note({ ok: false, error: "timeout", ms: ms() });
+      return this.note({ ok: false, error: `No model answered: ${last || "unknown"}`.slice(0, 280), ms: ms() });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * Today's quick answers as a row of the Quotas view (counted apart from tasks).
+   *
+   * @returns The row; undefined before the first ask of the day.
+   */
+  quota(): ProviderQuota | undefined {
+    const c = this.today();
+    if (!c.asks) return undefined;
+    return {
+      id: "quick-ask",
+      kind: "free",
+      group: "chat",
+      name: "Quick answers (kesher_ask)",
+      state: "ok",
+      bars: [],
+      today: { runs: c.asks, done: c.done, failed: c.failed + c.timeouts },
+      ...(c.done ? { avgMinutes: Math.round((c.msTotal / c.done / 60_000) * 100) / 100 } : {}),
+      ...(c.lastModel ? { model: c.lastModel } : {}),
+    };
+  }
+
+  /** Today's counts, started again on a new UTC day. */
+  private today(): DayCounts {
+    const day = new Date(this.now()).toISOString().slice(0, 10);
+    if (this.counts.day !== day) this.counts = { day, asks: 0, done: 0, failed: 0, timeouts: 0, msTotal: 0 };
+    return this.counts;
+  }
+
+  /** Counts an ask and logs one line (model, time, outcome; never the prompt or the answer). */
+  private note(r: AskResult): AskResult {
+    const c = this.today();
+    c.asks++;
+    if (r.ok) {
+      c.done++;
+      c.msTotal += r.ms;
+      c.lastModel = r.model;
+    } else if (r.error === "timeout") c.timeouts++;
+    else c.failed++;
+    this.deps.log?.(`Quick answer: ${r.ok ? `${r.model} in ${r.ms} ms` : `none (${r.error.slice(0, 80)})`}`);
+    return r;
+  }
+}
+
+/** A promise that rejects when the signal aborts (a model that ignores the signal still ends the ask on time). */
+function abortable<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(new Error("timeout"));
+  return new Promise<T>((resolve, reject) => {
+    const stop = (): void => reject(new Error("timeout"));
+    signal.addEventListener("abort", stop, { once: true });
+    p.then(
+      (v) => {
+        signal.removeEventListener("abort", stop);
+        resolve(v);
+      },
+      (e) => {
+        signal.removeEventListener("abort", stop);
+        reject(e);
+      },
+    );
+  });
+}

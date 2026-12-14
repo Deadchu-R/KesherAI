@@ -21,6 +21,8 @@ export function ModelTeamSection() {
   const [shortAnswers, setShortAnswers] = useState(true);
   const [stopOnLow, setStopOnLow] = useState(true);
   const [guardAdvise, setGuardAdvise] = useState(true);
+  // The default noise filter of command output in chats (agent output-filter.ts): off / light / normal / strict.
+  const [outFilter, setOutFilter] = useState("light");
   // The small model's light jobs (light-model.ts): titles, tags, query rewrite; each off by default.
   const [light, setLight] = useState<LightJobs | null>(null);
   // Long command output shortened by a small local model (agent distill.ts): off by default; "" = the model beside.
@@ -34,13 +36,14 @@ export function ModelTeamSection() {
     void api<LightJobs>("/api/light-jobs").then(setLight, () => undefined);
   }, []);
   useEffect(() => {
-    void api<{ translator: string; toolCap?: number; smallTurns?: boolean; shortAnswers?: boolean; stopOnLowMemory?: boolean; runGuardAdvise?: boolean; distill?: boolean; distillModel?: string }>("/api/model-team").then((r) => {
+    void api<{ translator: string; toolCap?: number; smallTurns?: boolean; shortAnswers?: boolean; stopOnLowMemory?: boolean; runGuardAdvise?: boolean; outputFilter?: string; distill?: boolean; distillModel?: string }>("/api/model-team").then((r) => {
       setTranslator(r.translator);
       if (r.toolCap) setToolCap(r.toolCap);
       setSmallTurns(r.smallTurns !== false);
       setShortAnswers(r.shortAnswers !== false);
       setStopOnLow(r.stopOnLowMemory !== false);
       setGuardAdvise(r.runGuardAdvise !== false);
+      setOutFilter(r.outputFilter ?? "light");
       setDistill(r.distill === true);
       setDistillModel(r.distillModel ?? "");
     }, () => undefined);
@@ -68,6 +71,10 @@ export function ModelTeamSection() {
   const saveGuard = (on: boolean) => {
     setGuardAdvise(on);
     void api("/api/model-team", { method: "PUT", body: { runGuardAdvise: on } }).catch((e: Error) => toast(e.message));
+  };
+  const saveFilter = (v: string) => {
+    setOutFilter(v);
+    void api("/api/model-team", { method: "PUT", body: { outputFilter: v } }).catch((e: Error) => toast(e.message));
   };
   const saveDistill = (body: { distill?: boolean; distillModel?: string }) => {
     if (body.distill !== undefined) setDistill(body.distill);
@@ -142,6 +149,16 @@ export function ModelTeamSection() {
           <LightJobsRow value={light} save={saveLight} />
         </>
       )}
+      <label className="row">
+        <span className="grow" dir="auto">🧹 {L("ניקוי פלט של פקודות", "Command output cleanup")}</span>
+        <select value={outFilter} onChange={(e) => saveFilter(e.target.value)}>
+          <option value="off">{L("כבוי (הכול)", "Off (everything)")}</option>
+          <option value="light">{L("קל (ברירת מחדל)", "Light (default)")}</option>
+          <option value="normal">{L("רגיל", "Normal")}</option>
+          <option value="strict">{L("חזק", "Strict")}</option>
+        </select>
+      </label>
+      <p className="muted small" dir="auto">{L("מה מוסר מפלט של פקודה לפני שהמודל קורא אותו: קל מוריד צבעים, שורות התקדמות וחזרות; רגיל וחזק מקצרים עוד. פחות טוקנים, ואותו פלט נשמר כמו שהוא בהיסטוריה.", "What is removed from a command's output before the model reads it: light drops colours, progress lines and repeats; normal and strict shorten more. Fewer tokens; the history keeps the same filtered text.")}</p>
       <label className="row">
         <input type="checkbox" checked={guardAdvise} onChange={(e) => saveGuard(e.target.checked)} />
         <span className="grow" dir="auto">🧭 {L("להגיד כשנראה שהסוכן תקוע", "Say when the agent may be stuck")}</span>

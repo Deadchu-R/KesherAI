@@ -46,7 +46,13 @@ export interface Transport {
  * @returns A clearer message, when there is one.
  */
 export function presetHelp(cfg: McpServerConfig, error: string): string | undefined {
-  if (cfg.preset === "unreal" && /fetch failed|ECONNREFUSED|Could not reach/i.test(error)) return "Unreal is not answering on 127.0.0.1:8000. Open your project in Unreal Engine 5.8 or newer, enable the Unreal MCP plugin and All Toolsets (Edit → Plugins), and turn on Auto Start Server (Editor Preferences → General → Model Context Protocol). Then press Reconnect.";
+  if (cfg.preset === "unreal") {
+    if (/fetch failed|ECONNREFUSED|Could not reach/i.test(error)) return "Unreal is not answering on 127.0.0.1:8000. Open your project in Unreal Engine 5.8 or newer, enable the Unreal MCP plugin and All Toolsets (Edit → Plugins), and turn on Auto Start Server (Editor Preferences → General → Model Context Protocol). Then press Reconnect.";
+    // Experimental Unreal MCP tools change between engine versions; a tool the agent knew may be gone or renamed.
+    // Surface that as a capability gap instead of a generic JSON-RPC error so the agent can adapt (list_toolsets,
+    // describe_toolset) rather than retrying the same call.
+    if (/tool.*not found|unknown tool|method not found|-32601|-32602/i.test(error)) return `The Unreal MCP tool you called is not available on this editor version. Experimental tools change between Unreal releases: run list_toolsets then describe_toolset on the toolset you need to see what this version offers, and use the exact names it returns.`;
+  }
   if (cfg.preset === "unity-mcp" && /Unity|connect|refused|bridge/i.test(error) && !/not recognized as an internal|ENOENT|command not found/i.test(error)) return "MCP for Unity is not reaching the editor. Open your project in Unity with the MCP for Unity package installed (Window → MCP for Unity shows it connected), then press Reconnect.";
   if (cfg.preset === "unity" && /ENOENT|not recognized|not found|No such file/i.test(error)) return "Unity's MCP relay is not installed yet. In your Unity project add the AI Assistant package (com.unity.ai.assistant), open the editor and check Edit → Project Settings → AI → Unity MCP Server shows Running. Then press Reconnect, and accept KesherAI under Pending Connections.";
   return undefined;
@@ -84,6 +90,7 @@ export class StdioTransport implements Transport {
     const win = process.platform === "win32";
     this.proc = spawn(cfg.command!, cfg.args ?? [], {
       env: { ...baseEnv, ...cfg.env },
+      ...(cfg.cwd ? { cwd: cfg.cwd } : {}),
       stdio: ["pipe", "pipe", "pipe"],
       // npx, uvx and friends are .cmd files on Windows (they need the shell); a full path to an .exe
       // (Unity's relay) runs directly, so spaces in the user's folder name are fine.
@@ -204,11 +211,14 @@ export class HttpTransport implements Transport {
   private next = 1;
   private session?: string;
 
-  /** An online server; `token` gives the saved sign-in, `refresh` renews it once. */
+  /**
+   * An online server; `token` gives the saved sign-in, `refresh` renews it once (given the token the 401 came with,
+   * so a token someone else already renewed is not refreshed again).
+   */
   constructor(
     private readonly cfg: McpServerConfig,
     private readonly token: () => Promise<string | undefined>,
-    private readonly refresh: () => Promise<boolean>,
+    private readonly refresh: (stale?: string) => Promise<boolean>,
   ) {}
 
   private async post(body: Json, signal?: AbortSignal, retried = false): Promise<Response> {
@@ -227,7 +237,7 @@ export class HttpTransport implements Transport {
       signal: signal ?? AbortSignal.timeout(body.method === "tools/call" ? 300_000 : 60_000),
     });
     if (res.status === 401) {
-      if (!retried && tok && (await this.refresh())) return this.post(body, signal, true);
+      if (!retried && tok && (await this.refresh(tok))) return this.post(body, signal, true);
       const c = parseChallenge(res.headers.get("www-authenticate"));
       throw new McpNeedsSignIn(c.resourceMetadata, c.scope);
     }

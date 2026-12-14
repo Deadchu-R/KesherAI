@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, us
 import { api } from "./api";
 import { fillCommandArgs, fillPromptFields, promptFields, usesCommandArgs, type PromptField } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
+import { loadExtensionSnapshot, promptsFromSnapshot, syncExtensions } from "./extension-sync-cache";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -19,12 +20,17 @@ export async function refreshPrompts(): Promise<SavedPrompt[]> {
   return r.prompts;
 }
 
-/** @returns The prompt library (loads it once). */
+/**
+ * @returns The prompt library (loads it once). Until the live list comes (or when the PC cannot be reached), the
+ * commands this device kept from the PC's last extension sync are shown (extension-sync-cache.ts).
+ */
 export function usePrompts(): SavedPrompt[] {
-  const [list, setList] = useState<SavedPrompt[]>(cache ?? []);
+  const [list, setList] = useState<SavedPrompt[]>(() => cache ?? promptsFromSnapshot(loadExtensionSnapshot()));
   useEffect(() => {
     listeners.add(setList);
     if (!cache) void refreshPrompts().catch(() => undefined);
+    // Once per visit: keep the PC's extensions and commands on this device for next time.
+    void syncExtensions(() => api("/api/extensions/sync"));
     return () => void listeners.delete(setList);
   }, []);
   return list;

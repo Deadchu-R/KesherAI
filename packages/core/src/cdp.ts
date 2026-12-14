@@ -16,6 +16,7 @@
  */
 import { redactBody, redactHeaders, redactUrl } from "./browser-safety.js";
 import { SecretFieldError, SIGN_IN_PROBE, type SignInMarkers } from "./browser-signin.js";
+import { keyAllowedInSecretField, secretFieldOf, secretFieldRefusal, type SecretFieldKind } from "./secret-fields.js";
 
 /** A CDP connection to one page: commands, and every event. */
 export interface CdpTransport {
@@ -158,6 +159,25 @@ const INSPECT_STYLES = ["display", "position", "width", "height", "margin", "pad
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const str = (v: unknown) => (v === undefined || v === null ? "" : String(v));
+
+/** A described DOM node's tag (lower case) and attributes by lower-case name. */
+function attributesOf(node: { nodeName?: string; attributes?: string[] } | undefined): { tag: string; attrs: Record<string, string> } {
+  const attrs: Record<string, string> = {};
+  const a = node?.attributes ?? [];
+  for (let i = 0; i + 1 < a.length; i += 2) attrs[a[i]!.toLowerCase()] = a[i + 1]!;
+  return { tag: str(node?.nodeName).toLowerCase(), attrs };
+}
+
+/** Refuses a write into a secret field: the sign-in card for passwords and codes, a plain refusal for cards. */
+function refuseWrite(kind: SecretFieldKind): never {
+  if (kind === "password") throw new SecretFieldError("login");
+  if (kind === "otp") throw new SecretFieldError("code");
+  throw new Error(secretFieldRefusal(kind, "write"));
+}
+
+/** The element with the keyboard focus, through open shadow roots and same-site frames. */
+const FOCUSED_ELEMENT =
+  "(() => { let e = document.activeElement; for (let i = 0; e && i < 20; i++) { let n = null; try { n = (e.shadowRoot && e.shadowRoot.activeElement) || (e.contentDocument && e.contentDocument.activeElement); } catch { n = null; } if (!n || n === e) break; e = n; } return e; })()";
 
 /**
  * One tab driven over CDP. Create it when the tab opens (so its console and network are kept from the start), then
@@ -357,6 +377,15 @@ export class CdpPage {
     const { nodes } = (await this.t.send("Accessibility.getFullAXTree")) as { nodes: AxNode[] };
     const byId = new Map(nodes.map((n) => [n.nodeId, n]));
     const root = nodes.find((n) => !n.parentId || !byId.has(n.parentId));
+    // A password, code or card field's value never reaches the model (secret-fields.ts): checked for each field with one.
+    const hidden = new Set<string>();
+    await Promise.all(
+      nodes
+        .filter((n) => !n.ignored && n.backendDOMNodeId !== undefined && str(n.value?.value) !== "")
+        .map(async (n) => {
+          if (await this.secretOf(n.backendDOMNodeId!, str(n.name?.value))) hidden.add(n.nodeId);
+        }),
+    );
     // The user's Elements view keeps its own refs, so looking there never breaks the model's.
     const refs = o.forUser ? new Map<string, number>() : this.refs;
     const labels = o.forUser ? new Map<string, string>() : this.labels;
@@ -375,7 +404,7 @@ export class CdpPage {
         if (role === "StaticText") line = `- text: ${name.slice(0, 300)}`;
         else {
           const props = (node.properties ?? []).filter((p) => SHOWN.includes(p.name) && p.value?.value !== undefined && p.value.value !== false && p.value.value !== "false").map((p) => (p.value.value === true ? p.name : `${p.name}=${str(p.value.value)}`));
-          const value = str(node.value?.value).slice(0, 200);
+          const value = hidden.has(node.nodeId) ? "(hidden)" : str(node.value?.value).slice(0, 200);
           let ref = "";
           if (ACTIONABLE.has(role) && node.backendDOMNodeId !== undefined) {
             ref = `e${++n}`;
@@ -449,11 +478,32 @@ export class CdpPage {
 
   /** The attributes of a node, by name. */
   private async attributes(backendNodeId: number): Promise<{ tag: string; attrs: Record<string, string> }> {
-    const { node } = (await this.t.send("DOM.describeNode", { backendNodeId })) as { node: { nodeName?: string; attributes?: string[] } };
-    const attrs: Record<string, string> = {};
-    const a = node.attributes ?? [];
-    for (let i = 0; i + 1 < a.length; i += 2) attrs[a[i]!.toLowerCase()] = a[i + 1]!;
-    return { tag: str(node.nodeName).toLowerCase(), attrs };
+    const { node } = (await this.t.send("DOM.describeNode", { backendNodeId })) as { node?: { nodeName?: string; attributes?: string[] } };
+    return attributesOf(node);
+  }
+
+  /**
+   * Whether a node is a password, one-time-code or payment-card field (secret-fields.ts). When its attributes cannot
+   * be read, only its label counts.
+   *
+   * @param backendNodeId - The node.
+   * @param label - Its accessible name, when known.
+   */
+  private async secretOf(backendNodeId: number, label?: string): Promise<SecretFieldKind | undefined> {
+    const d = await this.attributes(backendNodeId).catch(() => undefined);
+    return secretFieldOf({ ...(d?.tag ? { tag: d.tag } : {}), attrs: d?.attrs ?? {}, ...(label ? { label } : {}) });
+  }
+
+  /** The kind of secret field that has the keyboard focus now (through shadow roots and same-site frames), if any. */
+  private async focusedSecret(): Promise<SecretFieldKind | undefined> {
+    const r = (await this.t.send("Runtime.evaluate", { expression: FOCUSED_ELEMENT, returnByValue: false, objectGroup: "kesher-focus" }).catch(() => undefined)) as { result?: { objectId?: string } } | undefined;
+    const objectId = r?.result?.objectId;
+    if (!objectId) return undefined;
+    const d = (await this.t.send("DOM.describeNode", { objectId }).catch(() => undefined)) as { node?: { nodeName?: string; attributes?: string[] } } | undefined;
+    void this.t.send("Runtime.releaseObjectGroup", { objectGroup: "kesher-focus" }).catch(() => undefined);
+    if (!d?.node) return undefined;
+    const { tag, attrs } = attributesOf(d.node);
+    return secretFieldOf({ tag, attrs });
   }
 
   /** Calls a function with the node as `this` in the page. */
@@ -474,13 +524,9 @@ export class CdpPage {
   async type(ref: string, text: string, submit = false): Promise<void> {
     this.noDialog();
     await this.onNode(ref, async (id) => {
-      const { attrs } = await this.attributes(id);
-      const auto = (attrs.autocomplete ?? "").toLowerCase();
-      // Passwords and codes: the sign-in card takes over (browser-signin.ts). Card fields: refused.
-      if (attrs.type?.toLowerCase() === "password" || /current-password|new-password/.test(auto)) throw new SecretFieldError("login");
-      if (/one-time-code/.test(auto)) throw new SecretFieldError("code");
-      if (/^cc-/.test(auto) || /card.?num|cvv|cvc|security.?code/i.test(`${attrs.name ?? ""} ${attrs.id ?? ""}`))
-        throw new Error("This is a card or security-code field: KesherAI never types there. Ask the user to type it themselves.");
+      // Passwords and codes: the sign-in card takes over (browser-signin.ts). Card fields: refused (secret-fields.ts).
+      const kind = await this.secretOf(id, this.labels.get(ref.trim()));
+      if (kind) refuseWrite(kind);
       await this.t.send("DOM.focus", { backendNodeId: id }).catch(() => undefined);
       // Select what is there, so the typing replaces it.
       await this.callOn(id, "function () { this.focus(); if (typeof this.select === 'function') this.select(); else if (this.isContentEditable) { const r = document.createRange(); r.selectNodeContents(this); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } }");
@@ -498,8 +544,11 @@ export class CdpPage {
   async select(ref: string, values: string[]): Promise<string[]> {
     this.noDialog();
     return this.onNode(ref, async (id) => {
-      const { tag } = await this.attributes(id);
+      const { tag, attrs } = await this.attributes(id);
       if (tag !== "select") throw new Error(`Ref ${ref} is not a list box (<select>): click it, then click the option's ref.`);
+      // A card's expiry month or year list: never chosen by the agent.
+      const kind = secretFieldOf({ tag, attrs, label: this.labels.get(ref.trim()) ?? "" });
+      if (kind) refuseWrite(kind);
       const chosen = (await this.callOn(
         id,
         `function (wanted) {
@@ -547,6 +596,11 @@ export class CdpPage {
    */
   async pressKey(combo: string): Promise<void> {
     this.noDialog();
+    // Characters, Backspace, paste or copy into a focused password, code or card field: refused (secret-fields.ts).
+    if (!keyAllowedInSecretField(combo)) {
+      const kind = await this.focusedSecret();
+      if (kind) refuseWrite(kind);
+    }
     const parts = combo.split("+").map((p) => p.trim()).filter(Boolean);
     const name = parts.pop() ?? "";
     let modifiers = 0;
@@ -795,13 +849,15 @@ export class CdpPage {
       if (id === undefined) throw new Error("There is no element at that point.");
     }
     const backendNodeId = id;
+    // A password, code or card field (secret-fields.ts): its value and text are hidden.
+    const secretField = !!(await this.secretOf(backendNodeId));
     const info = (await this.callOn(
       backendNodeId,
-      `function (names) {
+      `function (names, secretField) {
         let el = this.nodeType === 1 ? this : this.parentElement;
         if (!el) return null;
         const secret = /pass|token|secret|csrf|auth|session|key|otp|card|cvv|cvc/i;
-        const pw = el.tagName === "INPUT" && /password/i.test(el.type || "");
+        const pw = secretField || (el.tagName === "INPUT" && /password/i.test(el.type || ""));
         const attributes = {};
         for (const a of el.attributes) attributes[a.name] = (secret.test(a.name) || (pw && a.name === "value")) ? "(hidden)" : a.value.slice(0, 300);
         const r = el.getBoundingClientRect();
@@ -816,7 +872,7 @@ export class CdpPage {
         html = html.replace(/(\\s(?:[\\w-]*(?:pass|token|secret|csrf|auth|session|key|otp|card|cvv|cvc)[\\w-]*)=")[^"]*"/gi, '$1(hidden)"');
         return { tag: el.tagName.toLowerCase(), attributes, box: { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }, styles, text: pw ? "" : (el.innerText || el.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 300), html: html.slice(0, 1500), cut };
       }`,
-      [INSPECT_STYLES],
+      [INSPECT_STYLES, secretField],
     )) as InspectInfo | null;
     if (!info) throw new Error("That is not an element.");
     if (at.highlight) {

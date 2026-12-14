@@ -8,7 +8,7 @@ import { agent } from "@agentclientprotocol/sdk";
 import { INBOX_GIT_MISSING, type InboxTaskView } from "@kesher/shared";
 import { AcpAgent } from "./acp.js";
 import { modelAgent } from "./acp-models.test.js";
-import { TaskInbox, isQuotaError, rememberFail, nextInLineTitle, quotaUntil, requeueBranchFailures, requeueSearchFailures, searchRetryDue, SEARCH_RETRY_MS, type RunCmd } from "./inbox-runner.js";
+import { TaskInbox, ghostcliMayPull, isQuotaError, rememberFail, nextInLineTitle, quotaUntil, requeueBranchFailures, requeueSearchFailures, searchRetryDue, SEARCH_RETRY_MS, type RunCmd } from "./inbox-runner.js";
 import { DispatchLog, DispatchRuns } from "./dispatch-runs.js";
 import { TaskBoard } from "./task-board.js";
 import { Notifier, inboxAskButtons } from "./notify.js";
@@ -1604,4 +1604,18 @@ test("inbox tiers: remembered rules load, show in the state and can be taken bac
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("a free GhostCLI lane may take only a clean waiting OpenCode Go / Gemini code task", () => {
+  const base = { id: "t1", runBy: "opencode", executor: "ghostcli", status: "deferred-quota", kind: "code", risk: "medium", sensitivity: { level: "clean", reasons: [] } } as unknown as InboxTaskView;
+  const none = new Set<string>();
+  assert.equal(ghostcliMayPull(base, none), true);
+  assert.equal(ghostcliMayPull({ ...base, onlyThis: true }, none), true);
+  assert.equal(ghostcliMayPull({ ...base, executor: "opencode", onlyThis: true }, none), false);
+  assert.equal(ghostcliMayPull({ ...base, runBy: "antigravity" }, none), false);
+  assert.equal(ghostcliMayPull({ ...base, status: "running" }, none), false);
+  assert.equal(ghostcliMayPull({ ...base, kind: "research" }, none), false);
+  assert.equal(ghostcliMayPull({ ...base, risk: "high" }, none), false);
+  assert.equal(ghostcliMayPull({ ...base, sensitivity: { level: "sensitive", reasons: ["word: secrets"] } } as InboxTaskView, none), false);
+  assert.equal(ghostcliMayPull(base, new Set(["t1"])), false);
 });

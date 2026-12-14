@@ -168,7 +168,10 @@ test("gemini-code: a safe S task runs on the Gemini model on a gcode/* branch, c
     assert.ok(runs.every((r) => !/c-20261201-0[34]/.test(r.title)));
     assert.equal((await inbox.task("c-20261201-03")).status, "failed");
     assert.match((await inbox.task("c-20261201-03")).note ?? "", /Not sent to Gemini code/);
-    assert.notEqual((await inbox.task("c-20261201-04")).status, "done");
+    // Too large for Gemini code: handed to Claude instead of waiting (r-20261203-71); no Claude Code here, so Claude's own agent.
+    const big = await inbox.task("c-20261201-04");
+    assert.deepEqual([big.runBy, big.executor, big.status, big.movedFrom?.from], ["opus", "opus", "waiting", "gemini-code"]);
+    assert.match(big.note ?? "", /Moved to Claude's own agent: too large for Gemini code \(it takes S and M tasks only\)/);
     const st = await inbox.state(true);
     assert.equal(st.geminiCode?.used, 2);
     assert.equal(st.opencode?.used, 0);

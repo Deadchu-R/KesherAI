@@ -50,5 +50,8 @@ test("the speech-model scan is reused for a short time, and a different models f
   const first = speechModelsOnComputer(a);
   assert.equal(speechModelsOnComputer(a), first, "the second ask shares the first scan");
   assert.notEqual(speechModelsOnComputer(mk("/nowhere/kesher-b")), first, "another folder is a new scan");
-  assert.deepEqual(await first, []);
+  // Nothing from the (missing) KesherAI folders; other apps' models on this computer (LM Studio, Ollama) may appear.
+  const found = await first;
+  assert.ok(Array.isArray(found));
+  assert.ok(found.every((m) => !m.path.replace(/\\/g, "/").startsWith("/nowhere/")));
 });

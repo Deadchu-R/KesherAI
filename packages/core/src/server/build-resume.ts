@@ -60,5 +60,15 @@ export function buildResume(root: string, s: KesherServices): ResumeBoard {
       engine === "unreal" ? (await s.unreal.queue()).filter((q) => q.decision !== "skip" && q.project.toLowerCase() === project.toLowerCase()).length : (await s.unity.queue()).filter((q) => sameFolder(q.project, project)).length,
     sync: (engine, project) => (engine === "unreal" ? s.unreal.syncNow() : s.unity.syncNow(project)),
   }));
+  // The lead session (lead-session.ts): no card item; it writes its own resume note, and after the start KesherAI tells
+  // the lead it is back or starts it again with its plan. Every close passes here, "Stop everything and update now" too.
+  board.add("lead", {
+    snapshot: async (reason) => {
+      await s.leadSession?.beforeRestart(reason);
+      return [];
+    },
+    continue: async () => undefined,
+    drop: async () => undefined,
+  });
   return board;
 }

@@ -14,12 +14,13 @@ import { fileURLToPath } from "node:url";
 import { createApi, Tickets } from "./api.js";
 import { ChatService } from "./chat.js";
 import { ClaudeCliRunner, defaultBin, defaultKillTree, defaultSpawn } from "./claude-cli.js";
+import { claudeHealth } from "./claude-health.js";
 import { commandHandler, type CommandDeps } from "./commands.js";
 import { FolderBook, HandoffManager } from "./handoff.js";
 import * as platform from "./platform.js";
 import { CompanionRemote } from "./remote.js";
 import { NATIVE_TRAY_FILE, startTray } from "./tray.js";
-import type { CommandResult, CompanionStatus, Say, UpdatePhase } from "./types.js";
+import type { ClaudeCliHealth, CommandResult, CompanionStatus, Say, UpdatePhase } from "./types.js";
 import { companionFilesChanged, updateKesher } from "./updater.js";
 import { Watchdog } from "./watchdog.js";
 import { homedir, tmpdir } from "node:os";
@@ -95,6 +96,17 @@ async function main(): Promise<void> {
     update = { phase, ...(extra.latest ?? update.latest ? { latest: extra.latest ?? update.latest } : {}), ...(extra.available ?? update.available ? { available: extra.available ?? update.available } : {}), ...(extra.error ? { error: extra.error } : {}) };
   };
 
+  // Claude CLI's health (install + login): checked in the background and cached, so the status never waits for it —
+  // once at start, then every 10 minutes (the login changes when the user signs in or out).
+  let claude: ClaudeCliHealth | undefined;
+  const checkClaude = () => {
+    void claudeHealth(process.env.KESHER_CLAUDE_BIN ?? defaultBin())
+      .then((h) => (claude = h))
+      .catch(() => undefined);
+  };
+  checkClaude();
+  const claudeTimer = setInterval(checkClaude, 10 * 60_000);
+
   const readStatus = async (): Promise<CompanionStatus> => {
     const health = await platform.askApp(await platform.appPort(root));
     // A running process that does not answer is hung or still starting; the process list is asked only then (it is slower).
@@ -109,6 +121,7 @@ async function main(): Promise<void> {
       watchdog: watchdog.usage(Date.now()),
       update,
       autostart: await platform.autostartOn(),
+      ...(claude ? { claude } : {}),
       system: process.platform,
     };
   };
@@ -218,6 +231,7 @@ async function main(): Promise<void> {
 
   const shutdown = () => {
     clearInterval(timer);
+    clearInterval(claudeTimer);
     remote.stop();
     tray?.close();
     server?.close();

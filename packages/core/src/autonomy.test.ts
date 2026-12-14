@@ -134,7 +134,8 @@ async function setup(o: { tasks: InboxTaskView[]; settings?: Partial<AutonomySet
         const wt = args[3]!;
         for (const p of VERSION_FILES) {
           await mkdir(join(wt, ...p.split("/").slice(0, -1)), { recursive: true });
-          await writeFile(join(wt, ...p.split("/")), '{\n  "version": "0.6.538"\n}\n');
+          // The Companion's lags behind, as hand releases left it (13.12): it follows the release anyway.
+          await writeFile(join(wt, ...p.split("/")), p === "packages/companion/package.json" ? '{\n  "version": "0.6.500"\n}\n' : '{\n  "version": "0.6.538"\n}\n');
         }
         const pkg = await readFile(join(wt, "apps/web/package.json"), "utf8");
         assert.match(pkg, /0\.6\.538/);

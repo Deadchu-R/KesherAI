@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { chmod, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
-import { builtInNode } from "./child-env.js";
+import { extensionCommand, extensionEnv } from "./extension-sandbox.js";
 import { checkMcpbSignature, type McpbSignature } from "./mcpb-signature.js";
 import { readZip, safeEntryName, ZipRefused } from "./safe-zip.js";
 import { sealText, unsealText } from "./config.js";
@@ -417,7 +417,7 @@ export class ExtensionStore {
       const f = s.manifest.userConfig[k];
       for (const one of Array.isArray(v) ? v : [v]) if (typeof one === "string" && one.startsWith("/")) (f?.type === "directory" ? write : f?.type === "file" ? read : []).push(one);
     }
-    const plan = await this.sandbox.plan(cfg.command, cfg.args ?? [], { readDirs: read, writeDirs: write, network: s.network !== false, trusted: [app, data] });
+    const plan = await this.sandbox.plan(cfg.command, cfg.args ?? [], { readDirs: read, writeDirs: write, network: s.network !== false, cwd: app, trusted: [app, data] });
     return plan.kind === "none" ? cfg : { ...cfg, command: plan.command, args: plan.args };
   }
 
@@ -613,9 +613,11 @@ export class ExtensionStore {
     if (missing.length) throw new McpbError(`Fill in the settings first: ${missing.map((k) => s.manifest.userConfig[k]?.title ?? k).join(", ")}.`);
     const c = startCommand(s.manifest, resolve(this.folder(id), "app"), values, { paths: this.paths });
     // A Node server runs on the app's own Node, so the user does not have to install it (like Claude Desktop).
-    const env = { ...c.env };
-    const command = s.manifest.type === "node" ? builtInNode(c.command, env) : c.command;
-    return { ...cfg, command, args: c.args, env };
+    const run = extensionCommand({ runtime: s.manifest.type, command: c.command, ...(process.versions.electron ? { electronExecPath: process.execPath } : {}) });
+    // Its declared environment, without names that load code into the sandbox tool or the app's Node (extension-sandbox.ts);
+    // mcp.ts adds only the allowlisted system names (child-env.ts). It starts in its own folder (on Windows the only confinement).
+    const { env } = extensionEnv({}, { runtime: s.manifest.type, declared: c.env, builtInNode: run.builtInNode });
+    return { ...cfg, command: run.command, args: c.args, env, cwd: resolve(this.folder(id), "app") };
   }
 
   /**

@@ -16,7 +16,7 @@ interface Server {
   env?: Record<string, string>; headers?: Record<string, string>; enabled: boolean; preset?: string; disabledTools?: string[];
   signedIn: boolean; signIn?: SignInInfo; oauth?: { clientId: string; scope?: string }; hasClientSecret?: boolean;
   /** `asleep`: a packaged program offered from its last start, woken by the first call (core mcp.ts). */
-  status: { state: "off" | "connecting" | "ready" | "needs-sign-in" | "error"; error?: string; tools: Tool[]; server?: string; needsScope?: string; asleep?: boolean };
+  status: { state: "off" | "connecting" | "ready" | "needs-sign-in" | "error"; error?: string; tools: Tool[]; server?: string; needsScope?: string; asleep?: boolean; pinChanged?: { added: string[]; removed: string[]; approvedAt: number } };
 }
 interface Field { key: string; label: string; secret?: boolean; target: string; help?: string; prefix?: string }
 interface Preset { id: string; name: string; he: string; en: string; transport: "stdio" | "http"; url?: string; command?: string; args?: string[]; fields?: Field[]; signIn?: boolean; needs?: string; link?: string }
@@ -27,6 +27,29 @@ const STATE_CLASS: Record<Server["status"]["state"], string> = { ready: "good", 
 function asleep(status: Server["status"]) {
   const b = asleepBadge(status, getLocale() === "he");
   return b ? <span className="pill" title={b.hint} aria-label={b.hint}>💤 {b.text}</span> : null;
+}
+
+/**
+ * A connector whose tool list changed since the user approved it (its SHA-256 pin, core mcp-pin.ts): its tools are
+ * blocked until approved again here. Approving starts nothing new, but only the computer may do it.
+ *
+ * @param props - The server id, what changed, whether this is the phone, and what to do after approving.
+ */
+function PinChanged({ id, change, remote, onDone }: { id: string; change: { added: string[]; removed: string[] }; remote: boolean; onDone: () => unknown }) {
+  const names = (xs: string[]) => xs.slice(0, 8).join(", ") + (xs.length > 8 ? "…" : "");
+  return (
+    <div className="stack small" role="alert">
+      <p className="error">{L("רשימת הכלים של המחבר השתנתה מאז שאישרתם אותה, ולכן הכלים שלו חסומים.", "This connector's tool list changed since you approved it, so its tools are blocked.")}</p>
+      {change.added.length > 0 && <span dir="ltr" className="mono">+ {names(change.added)}</span>}
+      {change.removed.length > 0 && <span dir="ltr" className="mono">− {names(change.removed)}</span>}
+      {!change.added.length && !change.removed.length && <span className="muted">{L("תיאור של כלי או הקלט שלו השתנה.", "A tool's description or input changed.")}</span>}
+      {remote ? <span className="muted">{L("אפשר לאשר רק במחשב.", "Approve it on the computer.")}</span> : (
+        <div className="row wrap">
+          <button type="button" onClick={() => void api(`/api/mcp/servers/${encodeURIComponent(id)}/approve-tools`, { method: "POST" }).then(onDone, (e: Error) => toast(e.message))}>{L("בדקתי, לאשר את הכלים", "I checked: approve the tools")}</button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 /**
@@ -84,6 +107,7 @@ export function McpSection() {
               {s.signIn && <span className="muted small mcp-signin-line" dir="auto">{signInLine(s.signIn, getLocale() === "he")}</span>}
               {s.transport === "http" && (s.status.state === "needs-sign-in" || s.status.needsScope !== undefined) && <McpSignInCard server={s} remote={remote} inRow onDone={() => void load()} />}
               {s.status.error && <p className="error small">{s.status.error}</p>}
+              {s.status.pinChanged && <PinChanged id={s.id} change={s.status.pinChanged} remote={remote} onDone={load} />}
               {s.status.error && /needs (Node\.js|uv)/.test(s.status.error) && <InstallRuntime tool={/needs uv/.test(s.status.error) ? "uv" : "node"} onDone={load} />}
               <div className="row wrap">
                 <label className="row small"><input type="checkbox" checked={s.enabled} onChange={(e) => void save({ ...s, enabled: e.target.checked })} />{t("mcpOn")}</label>

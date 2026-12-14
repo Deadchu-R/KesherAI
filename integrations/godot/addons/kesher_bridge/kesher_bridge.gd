@@ -3,7 +3,7 @@ extends EditorPlugin
 ## KesherAI Bridge: connects the Godot editor to KesherAI on this computer (never the other way round) and answers
 ## its commands. Every change goes through the editor's undo history, so Ctrl+Z takes it back.
 
-const VERSION := "0.1.3"
+const VERSION := "0.1.4"
 const URL := "ws://127.0.0.1:7420/api/godot/ws"
 
 var _ws := WebSocketPeer.new()
@@ -132,6 +132,35 @@ func _run(cmd: String, a: Dictionary):
 				if p.usage & PROPERTY_USAGE_EDITOR and not String(p.name).begins_with("_"):
 					props[p.name] = _value(n.get(p.name))
 			return {"name": n.name, "type": n.get_class(), "properties": props}
+		"class_info":
+			# One engine class from ClassDB (read only): its parents and its own editor properties, methods and signals
+			# (inherited ones too with "inherited"), names filtered by "filter", at most 150 of each.
+			var c := String(a.get("class", ""))
+			if not ClassDB.class_exists(c):
+				return {"error": "Unknown class: " + c}
+			var own := not bool(a.get("inherited", false))
+			var f := String(a.get("filter", "")).to_lower()
+			var chain := []
+			var up := ClassDB.get_parent_class(c)
+			while up != "":
+				chain.append(String(up))
+				up = ClassDB.get_parent_class(up)
+			var props := []
+			for x in ClassDB.class_get_property_list(c, own):
+				if props.size() < 150 and x.usage & PROPERTY_USAGE_EDITOR and (f == "" or String(x.name).to_lower().contains(f)):
+					props.append({"name": String(x.name), "type": type_string(x.type)})
+			var methods := []
+			for m in ClassDB.class_get_method_list(c, own):
+				if methods.size() < 150 and not String(m.name).begins_with("_") and (f == "" or String(m.name).to_lower().contains(f)):
+					var args := []
+					for g in m.args:
+						args.append({"name": String(g.name), "type": type_string(g.type)})
+					methods.append({"name": String(m.name), "args": args, "returns": type_string(m["return"].type)})
+			var sigs := []
+			for sg in ClassDB.class_get_signal_list(c, own):
+				if sigs.size() < 150 and (f == "" or String(sg.name).to_lower().contains(f)):
+					sigs.append(String(sg.name))
+			return {"class": c, "inherits": chain, "properties": props, "methods": methods, "signals": sigs}
 		"add":
 			var parent := _node(String(a.get("parent", "")))
 			if parent == null:

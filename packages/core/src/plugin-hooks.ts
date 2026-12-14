@@ -19,7 +19,7 @@
  * only a clear "block" answer does (exit code 2, or `{"decision":"block"}`).
  */
 import { spawn } from "node:child_process";
-import type { SessionHooks } from "@kesher/agent";
+import { killTree, type SessionHooks } from "@kesher/agent";
 import { childEnv } from "./child-env.js";
 import type { AskJson } from "./tool-router.js";
 
@@ -102,30 +102,46 @@ export function matchesTool(matcher: string | undefined, tool: string): boolean 
   }
 }
 
-/** The real runner: a shell command, killed at the timeout, with its output kept short. */
+/** How long a hook may hold its output pipes after it was stopped at its timeout before its answer is given anyway. */
+export const HOOK_KILL_GRACE_MS = 2_000;
+
+/**
+ * The real runner: a shell command, stopped with its children at the timeout, with its output kept short.
+ * A program the hook started can keep the output pipes open after the shell itself is gone (Windows stops only the
+ * shell), which held the chat's turn until that program ended; so after the timeout the answer comes within
+ * {@link HOOK_KILL_GRACE_MS} whatever the pipes do.
+ */
 export const runHookCommand: HookExec = (o) =>
   new Promise((done) => {
     let stdout = "";
     let stderr = "";
     let timedOut = false;
+    let ended = false;
     const opts = { cwd: o.cwd, env: childEnv(process.env, o.env), stdio: ["pipe", "pipe", "pipe"] as ["pipe", "pipe", "pipe"], windowsHide: true };
     const p = o.launch ? spawn(o.launch.command, o.launch.args, opts) : spawn(o.command, { ...opts, shell: true });
+    const finish = (r: HookResult) => {
+      if (ended) return;
+      ended = true;
+      clearTimeout(timer);
+      done(r);
+    };
     const timer = setTimeout(() => {
       timedOut = true;
-      p.kill("SIGKILL");
+      killTree(p.pid, p);
+      setTimeout(() => {
+        p.stdout.destroy();
+        p.stderr.destroy();
+        finish({ code: null, stdout, stderr, timedOut });
+      }, HOOK_KILL_GRACE_MS).unref();
     }, o.timeoutMs);
     const keep = (cur: string, d: Buffer) => (cur.length < 64 * 1024 ? cur + d.toString("utf8") : cur);
     p.stdout.on("data", (d: Buffer) => void (stdout = keep(stdout, d)));
     p.stderr.on("data", (d: Buffer) => void (stderr = keep(stderr, d)));
+    p.stdout.on("error", () => undefined);
+    p.stderr.on("error", () => undefined);
     p.stdin.on("error", () => undefined);
-    p.on("error", (e) => {
-      clearTimeout(timer);
-      done({ code: null, stdout, stderr: stderr || e.message, timedOut });
-    });
-    p.on("close", (code) => {
-      clearTimeout(timer);
-      done({ code, stdout, stderr, timedOut });
-    });
+    p.on("error", (e) => finish({ code: null, stdout, stderr: stderr || e.message, timedOut }));
+    p.on("close", (code) => finish({ code, stdout, stderr, timedOut }));
     p.stdin.end(o.stdin);
   });
 

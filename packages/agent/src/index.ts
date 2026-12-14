@@ -6,7 +6,7 @@
  *
  * @packageDocumentation
  */
-export { AgentSession, lineDelta, type AgentSessionOptions, type SessionHooks, type RunFiles, type UndoStore, type ExternalAgent, type ExternalIO, type ContextView, type ModelTurn, type TeamMember, type GateTurn, gateView, GATE_MAX_STEPS } from "./session.js";
+export { AgentSession, lineDelta, type AgentSessionOptions, type SessionHooks, type RunFiles, type UndoStore, type ExternalAgent, type ExternalIO, type ContextView, type ModelTurn, type TeamMember, type GateTurn, gateView, GATE_MAX_STEPS, STOP_GRACE_MS, STOP_LEFT_BEHIND_NOTE } from "./session.js";
 export { CODE_TOOLS, ASK_USER_TOOL, askUserSpec, makeDiff, truncate, type AgentTool, type GateInfo, type GateResult, type ToolContext, type ToolOutput } from "./tools.js";
 export { DEDUPED_MARK, HAIKU_5_5_TOKENS, MASKED_MARK, OBSERVATION_MASK_M, compactProjection, dedupeToolCalls, isHaiku55, maskLine, maskObservations, PRUNED_TASK_LINE, projectProviderHistory, projectionTokens, pruneTaskBoundary, restoreCheckpoint, type Checkpoint, type Compaction, type DedupeResult, type MaskResult, type Projection, type ProjectionOptions, type TaskPruneResult } from "./projection.js";
 export { EffortCalibrator, calibratedTurn, effortTurn, verifyTurn, type CalibratedOptions, type EffortTurnOptions, type TurnResult, type Verdict } from "./effort.js";
@@ -16,6 +16,7 @@ export { ApprovalNonces, APPROVAL_TTL_MS, SUMMARY_MAX, approvalSummary, classify
 export { modelReviewer, parseReview, reviewPrompt, REVIEW_SYSTEM, type Reviewer, type ReviewRequest, type ReviewVerdict } from "./reviewer.js";
 export { resolveInWorkspace, displayPath, globToRegExp, IGNORED_DIRS } from "./workspace.js";
 export { PathRules, loadPathRules, parseRule, RULE_DIRS, type PathRule } from "./path-rules.js";
+export { readAcpProjectContext, type AcpProjectContext, type AcpServerOptions, type AcpSkillSummary } from "./acp-server.js";
 export { buildSystemPrompt, readProjectGuide, splitPrompt, CHAT_CONTEXT_MARK, type PromptOptions } from "./prompt.js";
 export * from "./system-tools.js";
 export { assertPublicUrl, fetchPublic, privateAddress } from "./public-url.js";

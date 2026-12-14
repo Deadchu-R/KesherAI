@@ -3,6 +3,7 @@ import { existsSync, watch, type FSWatcher } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
 import { validTaskId } from "./task-inbox.js";
+import { inAutonomousWindow } from "@kesher/shared";
 
 /**
  * Routines: work that runs by itself on a schedule — a pipeline, or a
@@ -111,6 +112,14 @@ export interface RoutineDeps {
   busy?(): boolean;
   /** Whether an update waits for a free moment: routines that start agents wait (update-drain.ts); the others run. */
   draining?(): boolean;
+  /**
+   * Whether a run on this model must wait now: a local model outside the autonomous hours (23:00–08:00 by default;
+   * found 13.12: "feature research" loaded the 27B model after every daytime update restart). Background and start-up
+   * prompt routines stay due until it is false.
+   *
+   * @param modelId - The routine's model (undefined: the default chat model).
+   */
+  localHeld?(modelId?: string): boolean;
   notify(title: string, body: string, path: string): Promise<void>;
   /** Removes the chat a quiet run made when it found nothing. */
   discard?(link: string): Promise<void>;
@@ -445,7 +454,8 @@ export class Routines {
     }
     // While an update waits for a free moment, nothing that starts an agent starts (it stays due and goes after the restart).
     const draining = this.deps.draining?.() ?? false;
-    const due = this.list_.filter((r) => r.enabled && (this.due.get(r.id) ?? Infinity) <= t && !(busy && waits(r)) && !(draining && startsAgent(r)));
+    const held = (r: Routine) => r.action.type === "prompt" && waits(r) && (this.deps.localHeld?.(r.action.modelId) ?? false);
+    const due = this.list_.filter((r) => r.enabled && (this.due.get(r.id) ?? Infinity) <= t && !(busy && waits(r)) && !(draining && startsAgent(r)) && !held(r));
     await Promise.all(due.map((r) => (r.schedule.kind === "page" ? this.checkPage(r) : this.runNow(r.id))));
   }
 
@@ -524,5 +534,65 @@ export class Routines {
     for (const w of this.watchers.values()) w.close();
     this.watchers.clear();
     for (const t of this.settle.values()) clearTimeout(t);
+  }
+}
+
+/** How long a routine's chat may run before the routine stops it (found 13.12: a routine's chat ran 6 hours). */
+export const ROUTINE_CHAT_LIMIT_MS = 30 * 60_000;
+
+/** What {@link awaitRoutineChat} reads from the chat each time it looks. */
+export interface RoutineChatLook {
+  /** The chat's status. */
+  status?: string;
+  /** Its events (the last answer and the last error are read). */
+  events: ReadonlyArray<{ type: string; text?: string; status?: string; message?: string }>;
+}
+
+/**
+ * Waits for a routine's chat to end (or to wait for an approval) and returns the routine's result. A chat still running
+ * at the limit is stopped, so a routine never leaves a chat working on its own (found 13.12: "feature research" ran on
+ * the local model from 02:46 to 08:45 and held two updates; the routine had already reported done at 03:16).
+ *
+ * @param o - `look` reads the chat, `stop` stops it, `link` opens it; `limitMs`, `now` and `sleep` for tests.
+ * @returns The routine's result.
+ */
+export async function awaitRoutineChat(o: { look: () => Promise<RoutineChatLook | undefined>; stop: () => void; link: string; limitMs?: number; now?: () => number; sleep?: (ms: number) => Promise<void> }): Promise<{ ok: boolean; message: string; link: string }> {
+  const now = o.now ?? Date.now;
+  const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const end = now() + (o.limitMs ?? ROUTINE_CHAT_LIMIT_MS);
+  for (;;) {
+    await sleep(1500);
+    const seen = await o.look();
+    const st = seen?.status;
+    if (st === "waiting") return { ok: true, message: "Waiting for your approval.", link: o.link };
+    const over = st === "running" && now() > end;
+    if (over) o.stop();
+    if (st !== "running" || over) {
+      const events = seen?.events ?? [];
+      const last = [...events].reverse().find((e) => e.type === "assistant");
+      const lastErr = [...events].reverse().find((e) => e.type === "status" && e.status === "error");
+      const err = st === "error" ? lastErr?.message : undefined;
+      const said = last?.text ? last.text.replace(/\s+/g, " ").slice(0, 300) : undefined;
+      if (over) return { ok: false, message: `Stopped after ${Math.round((o.limitMs ?? ROUTINE_CHAT_LIMIT_MS) / 60_000)} min${said ? `: ${said}` : "."}`, link: o.link };
+      return { ok: st !== "error" && !!last, message: said ?? (err ? `It stopped: ${err.slice(0, 280)}` : "No answer."), link: o.link };
+    }
+  }
+}
+
+/**
+ * Whether a routine on this model must wait now: the model runs on this PC (not cloud) and the autonomous hours are
+ * closed (Roee 12.12: local models only 23:00–08:00). An unknown model never holds.
+ *
+ * @param registry - Resolves the model to its provider.
+ * @param modelId - The routine's model.
+ * @param hours - The task inbox's autonomous hours setting.
+ * @param now - The time.
+ */
+export function routineLocalHeld(registry: { resolve(id: string): { provider: { location?: string } } }, modelId: string | undefined, hours: unknown, now: number): boolean {
+  if (!modelId || inAutonomousWindow(new Date(now), hours)) return false;
+  try {
+    return registry.resolve(modelId).provider.location !== "cloud";
+  } catch {
+    return false;
   }
 }

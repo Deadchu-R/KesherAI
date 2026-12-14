@@ -246,3 +246,22 @@ test("RunGuard: without a workspace (a chat or self-work with its own gate) a da
 test("stopNote: the danger stop says so", () => {
   assert.match(stopNote("danger", { stallMinutes: 1, maxRequests: 1, ceilingMinutes: 1 }), /dangerous command/);
 });
+
+test("RunWatch: going round between a few steps is not progress; a new step is", async () => {
+  const c = clock();
+  const w = new RunWatch({ ...limits, maxRequests: 1000 }, c.now);
+  w.step({ tool: "search", args: { pattern: "a" } });
+  w.step({ tool: "search", args: { pattern: "b" } });
+  // An hour of A, B, A, B … (the 13.12 agent chat): no step is new, so the stall window runs out.
+  for (let i = 0; i < 12; i++) {
+    c.add(MIN);
+    w.step({ tool: "search", args: { pattern: i % 2 ? "b" : "a" } });
+  }
+  assert.equal(await w.check(), "stall");
+  const fresh = new RunWatch({ ...limits, maxRequests: 1000 }, c.now);
+  for (let i = 0; i < 12; i++) {
+    c.add(MIN);
+    fresh.step({ tool: "read_file", args: { path: `f${i}.ts` } });
+  }
+  assert.equal(await fresh.check(), undefined, "every step new: progress");
+});

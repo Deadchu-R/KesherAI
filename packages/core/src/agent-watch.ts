@@ -114,6 +114,9 @@ export function stopNote(reason: StopReason, o: { stallMinutes: number; maxReque
   }
 }
 
+/** How many recent steps a new step is compared with (a step among them is not progress). */
+export const RECENT_STEPS = 8;
+
 /** The hard rules: counts steps, tells progress from no progress, and says when a limit is reached. */
 export class RunWatch {
   /** Steps taken so far (every one is a request). */
@@ -126,6 +129,8 @@ export class RunWatch {
   private fp: string | undefined;
   private files: string[] = [];
   private prevKey: string | undefined;
+  /** The keys of the last {@link RECENT_STEPS} steps: a step among them is a loop, not progress. */
+  private recentKeys: string[] = [];
   private streak = 0;
   private lines: string[] = [];
   private unseen: string[] = [];
@@ -150,22 +155,22 @@ export class RunWatch {
     this.requests = 0;
     this.streak = 0;
     this.prevKey = undefined;
+    this.recentKeys = [];
     this.lastProgress = this.now();
   }
 
   /**
-   * Records one step. A step that is not a repeat of the one before counts as progress.
+   * Records one step. A step that is none of the last {@link RECENT_STEPS} counts as progress, so a run that goes round
+   * between a few steps (search A, search B, search A …; found 13.12: an agent chat did that for an hour) stalls.
    *
    * @returns `budget` or `repeat` when this step reached that limit.
    */
   step(s: AgentStep): StopReason | undefined {
     this.requests++;
     const key = stepKey(s.tool, s.args);
-    if (key === this.prevKey) this.streak++;
-    else {
-      this.streak = 1;
-      this.lastProgress = this.now();
-    }
+    this.streak = key === this.prevKey ? this.streak + 1 : 1;
+    if (!this.recentKeys.includes(key)) this.lastProgress = this.now();
+    this.recentKeys = [...this.recentKeys, key].slice(-RECENT_STEPS);
     this.prevKey = key;
     const line = stepLine(s);
     this.lines = [...this.lines, line].slice(-KEEP_LINES);

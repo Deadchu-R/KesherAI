@@ -212,6 +212,8 @@ export interface HubClientDeps {
   tools?: ConnectorDeps["tools"];
   /** The PC's update for the connector's `kesher_updates` (connector-updates.ts). */
   updates?: ConnectorDeps["updates"];
+  /** The connector's `kesher_ask`: one quick answer from a chat model (quick-ask.ts). */
+  ask?: ConnectorDeps["ask"];
   moveResearch?: ConnectorDeps["moveResearch"];
   cancelResearch?: ConnectorDeps["cancelResearch"];
   /** The connector's research queue entry (the Research tab's "New research"). */
@@ -583,6 +585,7 @@ export class HubClient {
         ...(deps.modelJobs ? { modelJobs: deps.modelJobs } : {}),
         ...(deps.tools ? { tools: deps.tools } : {}),
         ...(deps.updates ? { updates: deps.updates } : {}),
+        ...(deps.ask ? { ask: deps.ask } : {}),
         ...(deps.approvals ? { approvals: { pending: () => deps.approvals!.pending(), answer: (c, r, d, from, m) => deps.approvals!.answer(c, r, d, from, m) } } : {}),
         ...(deps.allowApprovals ? { allowApprovals: deps.allowApprovals } : {}),
         ...(deps.log ? { log: deps.log } : {}),
@@ -977,6 +980,20 @@ export class HubClient {
       return importPrivateJwk(this.s.key);
     })();
     return this.key;
+  }
+
+  /**
+   * Leaves this computer's sealed address on the hub for one phone's topic (the address finder, link-beacon.ts;
+   * Roee 12.12 "hub route"): the phone reads it there first, ntfy.sh only without a hub.
+   *
+   * @param topic - The phone's 40-hex topic (`kai…`, from beaconTopic).
+   * @param sealed - The sealed address (sealLink).
+   * @returns true when the hub kept it; false when there is no paired hub or it refused.
+   */
+  async postBeacon(topic: string, sealed: string): Promise<boolean> {
+    if (!this.s.token || !this.relayUrl) return false;
+    const r = await this.post("/api/beacon", { topic, sealed }, this.s.token).catch(() => undefined);
+    return r?.status === 200;
   }
 
   private async post(path: string, body: unknown, token?: string): Promise<{ status: number; data: Record<string, unknown>; note?: string }> {
@@ -1554,9 +1571,12 @@ export class HubClient {
         const { type: _type, ...q } = body;
         // A query from long ago (replayed after a restart cleared the replay memory) is refused, never acted on.
         const stale = connectorQueryStale(q, (this.deps.now ?? Date.now)());
+        // A quick answer (kesher_ask) may take up to 90 s: the envelope is acknowledged first, so the hub never holds it as undelivered.
+        if (q.op === "ask") ack();
         const a = stale ? this.desk.refuse(q, stale) : await this.desk.answer(q, cleanOptIn(this.s.optIn).connector);
         await this.sendSealed("hub", "connector_answer", { type: "connector_answer", ...a }, 60);
-        return ack();
+        if (q.op !== "ask") ack();
+        return;
       }
       case "taskchat": {
         // The owner's paired phone or hub page only; the answer is sealed back to that device.

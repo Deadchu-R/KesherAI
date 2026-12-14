@@ -445,6 +445,8 @@ export const KesherConfigSchema = z.object({
       updateHours: weeklyScheduleSchema.optional(),
       // Wait after an Antigravity run that failed quickly, before a remote start (agy-start.ts; absent: 90 s, 0: off).
       agyRestartGapSec: z.number().int().min(0).max(3600).optional(),
+      // Restart a lead that did not come back after a KesherAI restart as a headless Claude Code run (off unless true).
+      leadAutoResume: z.boolean().optional(),
       // Research → tasks loop (research-tasks.ts): on unless turned off.
       loop: z.boolean().optional(),
       // The autonomy loop's code half (autonomy.ts): PRs, CI gate, auto-merge of small tasks, self-release (dry run first).
@@ -498,7 +500,7 @@ export const KesherConfigSchema = z.object({
    * model (TranslateGemma), "off" turns it off. Unset: "main".
    */
   translator: z.string().max(300).optional(),
-  /** Tool search for local models (only everyday tools in full; the rest loaded on demand). On unless false. */
+  /** Tool search (only everyday tools in full; the rest loaded on demand): local models always, cloud models when their tools are big (cloud-tool-search.ts). On unless false. */
   toolSearch: z.boolean().optional(),
   /** With tool search: the most tools sent in full per turn (the rest are listed in more_tools). Unset: 24. */
   toolCap: z.number().int().min(8).max(80).optional(),
@@ -531,7 +533,7 @@ export const KesherConfigSchema = z.object({
    * Settings › Chats. `runGuardAdvise`: the run guard (chat-run-guard.ts) shows "the agent may be stuck: hint / stop?"
    * under a turn that looks stuck; it never stops the turn or changes what the model sees. On unless false.
    */
-  chat: z.object({ runGuardAdvise: z.boolean().optional() }).optional(),
+  chat: z.object({ runGuardAdvise: z.boolean().optional(), outputFilter: z.enum(["off", "light", "normal", "strict"]).optional() }).optional(),
   /** The "agents are acting on this PC" overlay (agent-overlay.ts): on unless false. */
   agentOverlay: z.boolean().optional(),
   /** The overlay shrinks to a dot by itself after this many quiet seconds (0 or unset = never). */

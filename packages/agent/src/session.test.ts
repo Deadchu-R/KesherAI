@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentEvent, ToolCall } from "@kesher/shared";
-import { AgentSession, sortSpecs, typedByUser, withoutNotes, type ModelTurn } from "./session.js";
+import { AgentSession, ANSWER_STEP_MS, settleWithin, STOP_GRACE_MS, STOP_LEFT_BEHIND_NOTE, sortSpecs, typedByUser, withoutNotes, type ModelTurn } from "./session.js";
 import { CODE_TOOLS, type AgentTool } from "./tools.js";
 import { dangerReason, decide } from "./permissions.js";
 import { globToRegExp, resolveInWorkspace } from "./workspace.js";
@@ -238,6 +238,50 @@ test("stop ends the run and denies a pending approval", async () => {
   await waitFor(session, (e) => e.type === "note" && e.text === "Stopped.");
   assert.equal(session.info().status, "idle");
   assert.equal(session.busy, false);
+});
+
+test("stop: a model call that ignores the abort is left behind and the chat is marked stopped (13.12)", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  // A model call that never settles and never looks at the signal (the zombie chat that held the update for hours).
+  const model: ModelTurn = () => new Promise(() => undefined);
+  const session = new AgentSession({ id: "z", modelId: "m", model, mode: "ask", tools: [], systemPrompt: "" });
+  session.send("go");
+  await new Promise((r) => setImmediate(r));
+  assert.equal(session.busy, true);
+  session.stop();
+  t.mock.timers.tick(STOP_GRACE_MS - 1);
+  assert.equal(session.busy, true, "it waits for the step first");
+  t.mock.timers.tick(1);
+  assert.equal(session.busy, false);
+  assert.equal(session.info().status, "idle");
+  assert.ok(session.events.some((e) => e.type === "note" && e.text === `${STOP_LEFT_BEHIND_NOTE} (model m)`), "the note names the step left behind");
+});
+
+test("settleWithin: the value, or undefined on a failure, the deadline or a stop", async (t) => {
+  assert.equal(await settleWithin(Promise.resolve(3), 50), 3);
+  assert.equal(await settleWithin(Promise.reject(new Error("x")), 50), undefined);
+  const stop = new AbortController();
+  const pending = settleWithin(new Promise(() => undefined), 60_000, stop.signal);
+  stop.abort();
+  assert.equal(await pending, undefined);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const late = settleWithin(new Promise(() => undefined), 1000);
+  t.mock.timers.tick(1000);
+  assert.equal(await late, undefined);
+});
+
+test("a final-answer step that never ends does not hold the answer (13.12: routine answers came 2.5 h late)", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const session = new AgentSession({
+    id: "p", modelId: "m", model: async () => ({ text: "Found one item.", toolCalls: [] }), mode: "ask", tools: [], systemPrompt: "",
+    polishAnswer: () => new Promise<string | undefined>(() => undefined),
+  });
+  session.send("go");
+  for (let i = 0; i < 20 && !session.events.some((e) => e.type === "assistant"); i++) {
+    await new Promise((r) => setImmediate(r));
+    t.mock.timers.tick(ANSWER_STEP_MS);
+  }
+  assert.ok(session.events.some((e) => e.type === "assistant" && e.text === "Found one item."), "the answer is shown as the model wrote it");
 });
 
 test("a resumed session expires approvals that were never answered", () => {
@@ -1474,4 +1518,25 @@ test("Edit on a gated action: a blocked edit keeps the card waiting; an allowed 
   const told = seen[1]?.messages.at(-1);
   assert.match(typeof told?.content === "string" ? told.content : "", /user edited this action before allowing it \(url: https:\/\/b\.example\/\)/);
   assert.equal((await session.approveEdited(id, edit("https://c.example/"))).ok, false, "answered: gone");
+});
+
+test("the default output filter from settings reaches each tool call, read again on every call", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "kesher-agent-"));
+  const seen: Array<string | undefined> = [];
+  let level: "strict" | undefined = "strict";
+  const probe: AgentTool = {
+    risk: "read",
+    spec: { name: "probe", description: "x", inputSchema: { type: "object", properties: {} } },
+    async run(_input, ctx) {
+      seen.push(ctx.outputFilter);
+      // The setting changes between the two calls.
+      level = undefined;
+      return { output: "ok" };
+    },
+  };
+  const { model } = scripted([{ calls: [{ name: "probe", arguments: {} }] }, { calls: [{ name: "probe", arguments: {} }] }, { text: "done" }]);
+  const session = new AgentSession({ id: "s", modelId: "m", model, mode: "auto", workspace, tools: [probe], systemPrompt: "sys", outputFilter: () => level });
+  session.send("go");
+  await waitFor(session, (e) => e.type === "assistant");
+  assert.deepEqual(seen, ["strict", undefined]);
 });

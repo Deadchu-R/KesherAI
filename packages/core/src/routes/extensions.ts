@@ -7,6 +7,7 @@ import { importFromClaude, scanClaude } from "../claude-import.js";
 import { importSettingsHooks, scanSettingsHooks } from "../claude-settings-hooks.js";
 import { compatInputFrom, compatReport } from "../connector-compat-tool.js";
 import { join } from "node:path";
+import { buildExtensionSnapshot } from "@kesher/shared";
 
 /**
  * Claude Desktop extensions (`.mcpb`), Claude Code plugins with their marketplaces, and "Import from Claude". Everyone
@@ -31,6 +32,16 @@ export async function extensionRoutes(app: FastifyInstance, s: KesherServices): 
 
   // --- Claude Desktop extensions (.mcpb / .dxt) ---
   app.get("/api/extensions", async () => ({ extensions: await s.extensions.list() }));
+  /**
+   * Extension sync (r-20261130-97, shared extension-sync.ts): the installed extensions' and plugins' manifests and the
+   * slash commands (saved prompts and enabled plugins' commands), without folders, start commands, setting values or
+   * credentials, for the phone to keep. Readable like the lists above.
+   */
+  app.get("/api/extensions/sync", async () => {
+    await s.claudePlugins.load();
+    const commands = [...(await s.prompts.list()), ...s.claudePlugins.commands().map((c) => ({ command: c.command, title: c.title, text: c.text, plugin: c.command.split(":")[0]!, ...(c.hint ? { hint: c.hint } : {}) }))];
+    return buildExtensionSnapshot({ extensions: await s.extensions.list(), plugins: await s.claudePlugins.list(), commands }, Date.now());
+  });
 
   // The file itself is the body (the page sends the picked or dropped file as it is).
   app.addContentTypeParser("application/x-mcpb", { parseAs: "buffer", bodyLimit: 200 * 1024 * 1024 }, (_req, body, done) => done(null, body));

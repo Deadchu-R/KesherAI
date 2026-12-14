@@ -1,4 +1,4 @@
-import { createHash, createPrivateKey, createPublicKey, sign, verify } from "node:crypto";
+import { createHash, createPrivateKey, createPublicKey, sign, verify, type KeyObject } from "node:crypto";
 import { compareVersions } from "./updates.js";
 
 /**
@@ -111,6 +111,28 @@ const PRIVATE_PREFIX = Buffer.from("302e020100300506032b657004220420", "hex");
 const PUBLIC_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
 
 /**
+ * Turns a raw 32-byte Ed25519 seed into a node:crypto private key (shared with capability-gateway.ts).
+ * @param seed - The raw 32-byte seed.
+ * @returns The private key object.
+ * @throws Error when the seed is not 32 bytes.
+ */
+export function ed25519PrivateKey(seed: Uint8Array): KeyObject {
+  if (seed.length !== 32) throw new Error("an Ed25519 seed must be 32 bytes");
+  return createPrivateKey({ key: Buffer.concat([PRIVATE_PREFIX, seed]), format: "der", type: "pkcs8" });
+}
+
+/**
+ * Turns a raw 32-byte Ed25519 public key into a node:crypto public key (shared with capability-gateway.ts).
+ * @param raw - The raw 32-byte public key.
+ * @returns The public key object.
+ * @throws Error when the key is not 32 bytes.
+ */
+export function ed25519PublicKey(raw: Uint8Array): KeyObject {
+  if (raw.length !== 32) throw new Error("an Ed25519 public key must be 32 bytes");
+  return createPublicKey({ key: Buffer.concat([PUBLIC_PREFIX, raw]), format: "der", type: "spki" });
+}
+
+/**
  * Signs a manifest.
  * @param m - The manifest.
  * @param privateKeyBase64 - The raw 32-byte Ed25519 seed, base64 (the CI secret).
@@ -119,7 +141,7 @@ const PUBLIC_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
 export function signManifest(m: PartsManifest, privateKeyBase64: string): string {
   const seed = Buffer.from(privateKeyBase64, "base64");
   if (seed.length !== 32) throw new Error("the signing key must be a 32-byte Ed25519 seed (base64)");
-  const key = createPrivateKey({ key: Buffer.concat([PRIVATE_PREFIX, seed]), format: "der", type: "pkcs8" });
+  const key = ed25519PrivateKey(seed);
   return sign(null, Buffer.from(canonicalManifest(m)), key).toString("base64");
 }
 
@@ -136,7 +158,7 @@ export function verifyManifest(manifestJson: string, signatureBase64: string, pu
     if (manifestProblem(m)) return undefined;
     const raw = Buffer.from(publicKeyBase64, "base64");
     if (raw.length !== 32) return undefined;
-    const key = createPublicKey({ key: Buffer.concat([PUBLIC_PREFIX, raw]), format: "der", type: "spki" });
+    const key = ed25519PublicKey(raw);
     return verify(null, Buffer.from(canonicalManifest(m)), key, Buffer.from(signatureBase64, "base64")) ? m : undefined;
   } catch {
     return undefined;

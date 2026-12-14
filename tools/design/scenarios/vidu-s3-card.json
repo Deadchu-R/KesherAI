@@ -1,0 +1,138 @@
+{
+ "group": "הגדרות · Settings",
+ "now": "2026-12-12T14:00:00Z",
+ "boards": [
+  {
+   "id": "ViduS3CardSettings",
+   "title": "הגדרות › כרטיס Vidu S3: מודל אופציונלי עם מתג הפעלה, סטטוס התקנה ופעולת \"פתח בצ'אט\"",
+   "titleEn": "Settings › Vidu S3 card: optional model with enable toggle, install status and \"Open in chat\" action",
+   "route": "#/settings/models",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/models/vidu-s3",
+     "method": "GET",
+     "json": {
+      "available": true,
+      "enabled": false,
+      "installed": true,
+      "version": "1.2.0",
+      "sizeMb": 4200,
+      "lastUsed": null,
+      "capabilities": [
+       "video-generation",
+       "text-to-video"
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "section.vidu-s3"
+    }
+   ]
+  },
+  {
+   "id": "ViduS3CardInChat",
+   "title": "צ'אט › כרטיס Vidu S3 בתוך השיחה: מצב מופעל עם כפתור יצירה וסטטוס זמין",
+   "titleEn": "Chat › Vidu S3 in-chat card: enabled state with create button and ready status",
+   "route": "#/chat",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 700,
+    "phone": 900
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/models/vidu-s3",
+     "method": "GET",
+     "json": {
+      "available": true,
+      "enabled": true,
+      "installed": true,
+      "version": "1.2.0",
+      "sizeMb": 4200,
+      "lastUsed": "2026-12-12T13:45:00Z",
+      "capabilities": [
+       "video-generation",
+       "text-to-video"
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "chat.vidu-s3-card"
+    }
+   ]
+  },
+  {
+   "id": "ViduS3CardNotInstalled",
+   "title": "הגדרות › Vidu S3 לא מותקן: הודעת התקנה נדרשת עם גודל הקובץ וכפתור \"התקן\"",
+   "titleEn": "Settings › Vidu S3 not installed: install required message with file size and \"Install\" button",
+   "route": "#/settings/models",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/models/vidu-s3",
+     "method": "GET",
+     "json": {
+      "available": true,
+      "enabled": false,
+      "installed": false,
+      "version": "1.2.0",
+      "sizeMb": 4200,
+      "lastUsed": null,
+      "capabilities": [
+       "video-generation",
+       "text-to-video"
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "section.vidu-s3"
+    }
+   ]
+  }
+ ]
+}

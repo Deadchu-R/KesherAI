@@ -1,0 +1,150 @@
+{
+ "group": "הגדרות · Settings",
+ "now": "2026-12-13T07:30:00Z",
+ "boards": [
+  {
+   "id": "StuckStopRecentHe",
+   "title": "הגדרות › תיבת משימות: \"נעצרו לאחרונה\" מתחת ל\"לעצור לבד\" — צ'אט שממתין, משימה שחזרה לתור, וכותרת ארוכה",
+   "titleEn": "Settings › Task inbox: \"Stopped lately\" under \"Stop by itself\" — a waiting chat, a requeued task and a long title",
+   "route": "#/settings/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/settings",
+     "method": "GET",
+     "json": {
+      "taskInbox": {
+       "stuckStop": {
+        "enabled": true,
+        "minutes": 15
+       }
+      }
+     }
+    },
+    {
+     "url": "**/api/task-inbox/stuck-stops",
+     "method": "GET",
+     "json": {
+      "stops": [
+       {
+        "kind": "chat",
+        "ref": "c-night-1",
+        "title": "Refactor the hub client's reconnect loop",
+        "minutes": 15,
+        "outcome": "waits",
+        "at": 1797144600000
+       },
+       {
+        "kind": "task",
+        "ref": "r-20261212-13",
+        "title": "עיצוב: GameSaveBackup",
+        "minutes": 15,
+        "outcome": "requeue",
+        "at": 1797138000000
+       },
+       {
+        "kind": "task",
+        "ref": "r-20261130-57",
+        "title": "Integrate Local Tree-sitter Workspace Graph & Hybrid Routing — a very long task title that has to wrap on a 390 px phone without clipping",
+        "minutes": 20,
+        "outcome": "waits",
+        "at": 1797053400000
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".stuck-stop-recent"
+    },
+    {
+     "scroll": ".stuck-stop"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "StuckStopRecentEn",
+   "title": "Settings › Task inbox: Stopped lately (English)",
+   "titleEn": "Settings › Task inbox: Stopped lately (English)",
+   "route": "#/settings/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/settings",
+     "method": "GET",
+     "json": {
+      "taskInbox": {
+       "stuckStop": {
+        "enabled": true,
+        "minutes": 15
+       }
+      }
+     }
+    },
+    {
+     "url": "**/api/task-inbox/stuck-stops",
+     "method": "GET",
+     "json": {
+      "stops": [
+       {
+        "kind": "chat",
+        "ref": "c-night-1",
+        "title": "Refactor the hub client's reconnect loop",
+        "minutes": 15,
+        "outcome": "waits",
+        "at": 1797144600000
+       },
+       {
+        "kind": "task",
+        "ref": "r-20261212-13",
+        "title": "עיצוב: GameSaveBackup",
+        "minutes": 15,
+        "outcome": "requeue",
+        "at": 1797138000000
+       },
+       {
+        "kind": "task",
+        "ref": "r-20261130-57",
+        "title": "Integrate Local Tree-sitter Workspace Graph & Hybrid Routing — a very long task title that has to wrap on a 390 px phone without clipping",
+        "minutes": 20,
+        "outcome": "waits",
+        "at": 1797053400000
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".stuck-stop-recent"
+    },
+    {
+     "scroll": ".stuck-stop"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}

@@ -62,16 +62,18 @@ const norm = (s: string): string => s.normalize("NFKC").toLowerCase().replace(/[
 /**
  * The alliance of one carrier.
  *
- * @param carrier - A name ("Turkish Airlines") or a 2-character IATA code ("TK"); a code in brackets after the name
- *   ("Lufthansa (LH)") is read too.
+ * @param carrier - A name ("Turkish Airlines"), a 2-character IATA code ("TK"), or a name followed by its code, in
+ *   brackets ("Lufthansa (LH)") or not ("Aegean A3").
  * @returns The alliance, or undefined when the carrier is in none or is not known.
  */
 export function allianceOfCarrier(carrier: string): Alliance | undefined {
   const raw = carrier.trim();
   if (!raw) return undefined;
-  const code = /^([A-Z0-9]{2})$/.exec(raw)?.[1] ?? /\(([A-Z0-9]{2})\)\s*$/.exec(raw)?.[1];
+  // A trailing code needs a space before it and must be upper case, so a name's own last word ("Air", "Jet") is not one.
+  const tail = /^(.*\S)\s+\(?([A-Z0-9]{2})\)?$/.exec(raw) ?? /^(.*\S)\s*\(([A-Z0-9]{2})\)$/.exec(raw);
+  const code = /^\(?([A-Z0-9]{2})\)?$/.exec(raw)?.[1] ?? tail?.[2];
   if (code && BY_CODE.has(code)) return BY_CODE.get(code);
-  const n = norm(raw.replace(/\([A-Z0-9]{2}\)\s*$/, ""));
+  const n = norm(tail ? tail[1]! : raw);
   return BY_NAME.get(n) ?? BY_NAME.get(n.replace(/ (airlines|airways|air lines)$/, ""));
 }
 

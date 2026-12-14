@@ -284,6 +284,7 @@ public class KesherLlmPlugin extends Plugin {
         final long started = System.currentTimeMillis();
         final StringBuilder all = new StringBuilder();
         final int[] chunks = { 0 };
+        final boolean[] capped = { false };
         work.execute(() -> {
             LlmInferenceSession s = null;
             try {
@@ -292,22 +293,28 @@ public class KesherLlmPlugin extends Plugin {
                                       .setTopK(topK)
                                       .setTopP(topP)
                                       .setTemperature(temperature)
-                                      .setMaxTokens(maxTokensCap)
                                       .build());
                 session = s;
+                final LlmInferenceSession running = s;
                 s.addQueryChunk(prompt);
+                // The session options have no output limit (the engine's maxTokens is fixed at load), so the
+                // thermal/battery-saver cap counts streamed chunks here and cancels the session when it is reached.
                 s.generateResponseAsync((partial, isDone) -> {
-                    if (partial != null && !partial.isEmpty() && !stopRequested) {
+                    if (partial != null && !partial.isEmpty() && !stopRequested && !capped[0]) {
                         all.append(partial);
                         chunks[0]++;
                         JSObject e = new JSObject();
                         e.put("text", partial);
                         notifyListeners("token", e);
+                        if (chunks[0] >= maxTokensCap) {
+                            capped[0] = true;
+                            try { running.getClass().getMethod("cancelGenerateResponseAsync").invoke(running); } catch (Exception ignored) { }
+                        }
                     }
                 }).get();
                 finish(call, all, chunks[0], started, stopRequested);
             } catch (Exception e) {
-                if (stopRequested) finish(call, all, chunks[0], started, true);
+                if (stopRequested || capped[0]) finish(call, all, chunks[0], started, stopRequested);
                 else call.reject(e.getMessage() == null ? e.toString() : e.getMessage());
             } finally {
                 session = null;

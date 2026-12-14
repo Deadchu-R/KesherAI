@@ -78,3 +78,23 @@ test("stuck stop: switched off, a stall is stopped by the older limit and never 
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+// A guard only: here the "not the same executor a third time" rule would also stop the handoff. On the PC (13.12) the
+// chain alternated OpenCode's free and paid models, and a task failed for review ran a third and fourth time.
+test("stuck stop: with handoff on, a stuck task is never handed to the next model (second stop waits for review)", async () => {
+  const { root, repo } = await setup({ "c-20261213-01": TASK("c-20261213-01", "opencode") });
+  const skew = { ms: 0 };
+  const g = stuckCoder(skew);
+  const { inbox } = inboxFor(repo, root, g.coder, { stuckStop: { minutes: 5 } }, () => Date.now() + skew.ms, { watchEveryMs: 5 });
+  try {
+    await syncAndRun(inbox);
+    await inbox.idle();
+    const t = await inbox.task("c-20261213-01");
+    assert.equal(g.runs(), 2, "one requeue, then it stops: no handoff runs");
+    assert.equal(t.stuckStops, 2);
+    assert.ok(t.status === "failed" || t.status === "partial", `left for review: ${t.status}`);
+    assert.ok(!t.handoff, "not handed on");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

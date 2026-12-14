@@ -7,7 +7,7 @@
  * hub page, where the owner's browser opens the sealed content. `send_task` is sealed by the hub with its own key (see
  * {@link Hub.sendConnectorTask}). Every call is written to the hub's activity log (tool name and connection only).
  */
-import { CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_KINDS, codeArgsFault, CONNECTOR_EXECUTORS, mapConnectorText, redactLeaks, type ConnectorAnswer } from "../../../packages/shared/src/hub.js";
+import { askArgsFault, askQuery, ASK_TOOL, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_LIMITS, CONNECTOR_KINDS, codeArgsFault, CONNECTOR_EXECUTORS, mapConnectorText, redactLeaks, type ConnectorAnswer } from "../../../packages/shared/src/hub.js";
 import { sentUnconfirmed, type ConnectorOp } from "../../../packages/shared/src/hub-connector.js";
 import { parseResearchCall, RESEARCH_INPUT_SCHEMA, type ResearchSubmission } from "../../../packages/shared/src/research-submit.js";
 import { AGENT_LIMITS, batchCount, batchHowTo } from "../../../packages/shared/src/research-agents.js";
@@ -302,6 +302,10 @@ export const MCP_TOOLS = [
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
   },
   {
+    ...ASK_TOOL,
+    inputSchema: { ...ASK_TOOL.inputSchema, properties: { ...ASK_TOOL.inputSchema.properties, device: DEVICE_ARG } },
+  },
+  {
     name: "kesher_quotas",
     title: "Provider quotas",
     description: "What is left of each provider the PC's agents use (Antigravity, GhostCLI, OpenCode Go, Gemini, Claude, the local model): share or count left per window, and when it fills again.",
@@ -483,6 +487,16 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
       return viaPc(hub, grantId, args, { op: "cancel", taskId: args.taskId, confirm: args.confirm }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Cancelled." }));
     case "kesher_task_action":
       return viaPc(hub, grantId, args, { op: "action", taskId: args.taskId, action: args.action, to: args.to, confirm: args.confirm, note: args.note }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Done." }));
+    case "kesher_ask": {
+      // One quick answer (quick-ask.ts on the PC): its own longer wait, never retried by the hub (the caller may try once more).
+      const fault = askArgsFault(args);
+      if (fault) return toolError(fault);
+      const r = await hub.connectorAsk(askQuery(args), grantId, str(args.device, 64), CONNECTOR_LIMITS.askWaitMs);
+      if ("error" in r) return toolError(r.error);
+      const a = mapConnectorText(r.answer, connectorScrub);
+      if (!a.ok || !a.ask) return toolError(a.text ?? "The PC gave no answer.");
+      return "text" in a.ask ? toolResult({ text: a.ask.text, model: a.ask.model, ms: a.ask.ms }) : { ...toolResult({ error: a.ask.error, ms: a.ask.ms }), isError: true };
+    }
     case "kesher_quotas":
       return viaPc(hub, grantId, args, { op: "quotas" }, (a, pc) => ({
         data: { pc, quotas: a.quotas ?? [] },

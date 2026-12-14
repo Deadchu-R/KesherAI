@@ -1,0 +1,1053 @@
+{
+  "group": "עדכונים ואוטונומיה · Updates and Autonomy",
+  "now": "2026-12-12T08:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/version",
+      "method": "GET",
+      "json": {
+        "version": "0.6.662",
+        "commit": "e53950c",
+        "install": "packaged"
+      }
+    },
+    {
+      "url": "**/api/devices",
+      "method": "GET",
+      "json": {
+        "devices": [
+          {
+            "me": true
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/jobs",
+      "method": "GET",
+      "json": {
+        "running": []
+      }
+    },
+    {
+      "url": "**/api/schedules/updates",
+      "method": "GET",
+      "json": {
+        "use": "updates",
+        "value": {
+          "enabled": true,
+          "rows": [
+            {
+              "id": "r1",
+              "enabled": true,
+              "days": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6
+              ],
+              "from": "02:00",
+              "to": "06:00"
+            },
+            {
+              "id": "r2",
+              "enabled": true,
+              "days": [
+                5,
+                6
+              ],
+              "from": "13:00",
+              "to": "16:00"
+            }
+          ]
+        },
+        "active": false
+      }
+    },
+    {
+      "url": "**/api/updates/waiting",
+      "method": "GET",
+      "json": {
+        "holding": 2,
+        "canForce": true,
+        "items": [
+          {
+            "kind": "chat",
+            "id": "c501",
+            "name": "עיצוב דף העדכונים",
+            "holds": true,
+            "forceable": true,
+            "since": 12
+          },
+          {
+            "kind": "download",
+            "id": "d-0612",
+            "name": "Qwen3.8-27B-Q4.gguf",
+            "holds": true,
+            "forceable": true,
+            "since": 4
+          },
+          {
+            "kind": "waiting-chat",
+            "id": "c502",
+            "name": "שאלה על הגדרות",
+            "holds": false,
+            "forceable": true
+          },
+          {
+            "kind": "build",
+            "name": "unreal-package",
+            "holds": false,
+            "forceable": true,
+            "since": 5
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/updates/progress",
+      "method": "GET",
+      "json": {
+        "running": false,
+        "step": "Idle",
+        "log": []
+      }
+    },
+    {
+      "url": "**/api/updates/ready",
+      "method": "GET",
+      "json": {
+        "chats": 0,
+        "selfWork": false,
+        "downloads": 0,
+        "updating": false,
+        "whenFree": false,
+        "guard": {
+          "bad": [],
+          "checking": "idle"
+        }
+      }
+    },
+    {
+      "url": "**/api/updates",
+      "method": "GET",
+      "json": {
+        "version": "0.6.662",
+        "install": "packaged",
+        "newCommits": [],
+        "localChanges": [],
+        "lastAttempts": []
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "UpdatesPageWatchdogHe",
+      "title": "דף העדכונים: שומר ההתקנה — העדכון לא הותקן (נשאר 0.6.662), נסה שוב, שני הניסיונות האחרונים (חלקים שנכשלו, מתקין בלי החלפה) והיומן",
+      "titleEn": "Updates page: the installer watchdog — the update did not install (still 0.6.662), Retry, the last two tries (parts failed, no replace) and the log",
+      "route": "#/updates",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1150,
+        "phone": 1750
+      },
+      "mocks": [
+        {
+          "url": "**/api/updates/progress",
+          "method": "GET",
+          "json": {
+            "running": false,
+            "step": "Done",
+            "installFailed": true,
+            "error": "ההתקנה לא הסתיימה — נסה שוב",
+            "log": [
+              "[0.2 s] Update in parts: 0.6.662 → 0.6.663 (ui, 3.4 MB)",
+              "[2.9 s] Update in parts failed: The ZIP file is damaged; the full installer runs instead",
+              "[3.1 s] Updating to KesherAI-Setup-0.6.663.exe (97 MB) from GitHub",
+              "[44.0 s] Downloaded; starting the installer (install lock taken)",
+              "[98.4 s] The installer ended (exit code 0); waiting for the app to restart",
+              "[218.4 s] The installer ended but the version did not change: still 0.6.662; install lock freed"
+            ]
+          }
+        },
+        {
+          "url": "**/api/updates/ready",
+          "method": "GET",
+          "json": {
+            "chats": 0,
+            "selfWork": false,
+            "downloads": 0,
+            "updating": false,
+            "whenFree": false,
+            "guard": {
+              "bad": [],
+              "checking": "idle",
+              "lastNotInstalled": {
+                "from": "0.6.662",
+                "to": "0.6.663",
+                "startedAt": {
+                  "$agoMs": "6m"
+                },
+                "at": {
+                  "$agoMs": "2m"
+                }
+              }
+            }
+          }
+        },
+        {
+          "url": "**/api/updates",
+          "method": "GET",
+          "json": {
+            "version": "0.6.662",
+            "install": "packaged",
+            "latestVersion": "0.6.663",
+            "newCommits": [
+              {
+                "hash": "9c41d07",
+                "subject": "0.6.663: Travel page: hotel cards show the ₪ price first"
+              }
+            ],
+            "localChanges": [],
+            "lastAttempts": [
+              {
+                "at": "2026-12-12T07:58:00Z",
+                "from": "0.6.662",
+                "to": "0.6.663",
+                "exitCode": 0,
+                "ok": false,
+                "reason": "the installer ended without replacing the version (still 0.6.662)"
+              },
+              {
+                "at": "2026-12-12T07:54:00Z",
+                "from": "0.6.662",
+                "to": "0.6.663",
+                "exitCode": null,
+                "ok": false,
+                "reason": "update in parts failed: The ZIP file is damaged"
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".page > section.has-head .error"
+        },
+        {
+          "click": ".page > section.has-head > div.row > button >> nth=0"
+        },
+        {
+          "wait": ".commits"
+        },
+        {
+          "click": ".page > section.has-head > details > summary"
+        },
+        {
+          "waitMs": 400
+        }
+      ],
+      "replaces": "UpdateInstallFailed"
+    },
+    {
+      "id": "UpdatesPageHoursHe",
+      "title": "דף העדכונים: מחוץ לשעות העדכון — ממתין לרגע פנוי, הרשימה עם עצור הכל ועדכן עכשיו, ומתחת הלוח השבועי של שעות העדכון",
+      "titleEn": "Updates page: outside the update hours — waiting for a free moment, the list with Stop everything and update now, and the weekly update hours below",
+      "route": "#/updates",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1500,
+        "phone": 2500
+      },
+      "mocks": [
+        {
+          "url": "**/api/updates/ready",
+          "method": "GET",
+          "json": {
+            "chats": 1,
+            "selfWork": false,
+            "downloads": 1,
+            "updating": false,
+            "whenFree": true,
+            "wait": {
+              "waitingSince": {
+                "$agoMs": "35m"
+              },
+              "blockedBy": [
+                "chats",
+                "downloads"
+              ],
+              "outsideHours": true
+            },
+            "waits": {
+              "holding": 2,
+              "canForce": true,
+              "items": [
+                {
+                  "kind": "chat",
+                  "id": "c501",
+                  "name": "עיצוב דף העדכונים",
+                  "holds": true,
+                  "forceable": true,
+                  "since": 12
+                },
+                {
+                  "kind": "download",
+                  "id": "d-0612",
+                  "name": "Qwen3.8-27B-Q4.gguf",
+                  "holds": true,
+                  "forceable": true,
+                  "since": 4
+                },
+                {
+                  "kind": "waiting-chat",
+                  "id": "c502",
+                  "name": "שאלה על הגדרות",
+                  "holds": false,
+                  "forceable": true
+                },
+                {
+                  "kind": "build",
+                  "name": "unreal-package",
+                  "holds": false,
+                  "forceable": true,
+                  "since": 5
+                }
+              ]
+            },
+            "guard": {
+              "bad": [],
+              "checking": "idle"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".update-ready"
+        },
+        {
+          "wait": ".update-waits"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "UpdatesPageLockedHe",
+      "title": "דף העדכונים: התקן עדכון כשהתקנה אחרת כבר רצה — \"עדכון כבר מותקן עכשיו\" (נעילת ההתקנה) מתחת לרשימת השינויים",
+      "titleEn": "Updates page: Install while another install runs — \"An update is being installed now\" (the install lock) under the change list",
+      "route": "#/updates",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1300
+      },
+      "mocks": [
+        {
+          "url": "**/api/updates/apply",
+          "method": "POST",
+          "status": 409,
+          "json": {
+            "error": "An update is being installed now (started 2 minutes ago)",
+            "code": "install-locked"
+          }
+        },
+        {
+          "url": "**/api/updates",
+          "method": "GET",
+          "json": {
+            "version": "0.6.662",
+            "install": "packaged",
+            "latestVersion": "0.6.663",
+            "newCommits": [
+              {
+                "hash": "9c41d07",
+                "subject": "0.6.663: Travel page: hotel cards show the ₪ price first"
+              },
+              {
+                "hash": "4be2a19",
+                "subject": "Installer watchdog: the lock is freed after a failed install"
+              }
+            ],
+            "localChanges": [],
+            "lastAttempts": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".page > section.has-head"
+        },
+        {
+          "click": ".page > section.has-head > div.row > button >> nth=0"
+        },
+        {
+          "wait": ".commits"
+        },
+        {
+          "click": ".page > section.has-head > div.row > button.primary"
+        },
+        {
+          "wait": ".page > section.has-head > p.error"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "UpdatesPageWatchdogEn",
+      "title": "דף העדכונים באנגלית: שומר ההתקנה — לא הותקן, Retry, הניסיונות האחרונים והיומן",
+      "titleEn": "Updates page in English: the installer watchdog — did not install, Retry, the last tries and the log",
+      "route": "#/updates",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 1150,
+        "phone": 1750
+      },
+      "mocks": [
+        {
+          "url": "**/api/updates/progress",
+          "method": "GET",
+          "json": {
+            "running": false,
+            "step": "Done",
+            "installFailed": true,
+            "error": "ההתקנה לא הסתיימה — נסה שוב",
+            "log": [
+              "[0.2 s] Update in parts: 0.6.662 → 0.6.663 (ui, 3.4 MB)",
+              "[2.9 s] Update in parts failed: The ZIP file is damaged; the full installer runs instead",
+              "[3.1 s] Updating to KesherAI-Setup-0.6.663.exe (97 MB) from GitHub",
+              "[44.0 s] Downloaded; starting the installer (install lock taken)",
+              "[98.4 s] The installer ended (exit code 0); waiting for the app to restart",
+              "[218.4 s] The installer ended but the version did not change: still 0.6.662; install lock freed"
+            ]
+          }
+        },
+        {
+          "url": "**/api/updates/ready",
+          "method": "GET",
+          "json": {
+            "chats": 0,
+            "selfWork": false,
+            "downloads": 0,
+            "updating": false,
+            "whenFree": false,
+            "guard": {
+              "bad": [],
+              "checking": "idle",
+              "lastNotInstalled": {
+                "from": "0.6.662",
+                "to": "0.6.663",
+                "startedAt": {
+                  "$agoMs": "6m"
+                },
+                "at": {
+                  "$agoMs": "2m"
+                }
+              }
+            }
+          }
+        },
+        {
+          "url": "**/api/updates",
+          "method": "GET",
+          "json": {
+            "version": "0.6.662",
+            "install": "packaged",
+            "latestVersion": "0.6.663",
+            "newCommits": [
+              {
+                "hash": "9c41d07",
+                "subject": "0.6.663: Travel page: hotel cards show the ₪ price first"
+              }
+            ],
+            "localChanges": [],
+            "lastAttempts": [
+              {
+                "at": "2026-12-12T07:58:00Z",
+                "from": "0.6.662",
+                "to": "0.6.663",
+                "exitCode": 0,
+                "ok": false,
+                "reason": "the installer ended without replacing the version (still 0.6.662)"
+              },
+              {
+                "at": "2026-12-12T07:54:00Z",
+                "from": "0.6.662",
+                "to": "0.6.663",
+                "exitCode": null,
+                "ok": false,
+                "reason": "update in parts failed: The ZIP file is damaged"
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".page > section.has-head .error"
+        },
+        {
+          "click": ".page > section.has-head > div.row > button >> nth=0"
+        },
+        {
+          "wait": ".commits"
+        },
+        {
+          "click": ".page > section.has-head > details > summary"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "UpdatesPageHoursEn",
+      "title": "דף העדכונים באנגלית: מחוץ לשעות העדכון, הרשימה עם Stop everything and update now, ולוח שעות העדכון",
+      "titleEn": "Updates page in English: outside the update hours, the wait list with Stop everything and update now, and the update hours",
+      "route": "#/updates",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 1500,
+        "phone": 2500
+      },
+      "mocks": [
+        {
+          "url": "**/api/updates/ready",
+          "method": "GET",
+          "json": {
+            "chats": 1,
+            "selfWork": false,
+            "downloads": 1,
+            "updating": false,
+            "whenFree": true,
+            "wait": {
+              "waitingSince": {
+                "$agoMs": "35m"
+              },
+              "blockedBy": [
+                "chats",
+                "downloads"
+              ],
+              "outsideHours": true
+            },
+            "waits": {
+              "holding": 2,
+              "canForce": true,
+              "items": [
+                {
+                  "kind": "chat",
+                  "id": "c501",
+                  "name": "עיצוב דף העדכונים",
+                  "holds": true,
+                  "forceable": true,
+                  "since": 12
+                },
+                {
+                  "kind": "download",
+                  "id": "d-0612",
+                  "name": "Qwen3.8-27B-Q4.gguf",
+                  "holds": true,
+                  "forceable": true,
+                  "since": 4
+                },
+                {
+                  "kind": "waiting-chat",
+                  "id": "c502",
+                  "name": "שאלה על הגדרות",
+                  "holds": false,
+                  "forceable": true
+                },
+                {
+                  "kind": "build",
+                  "name": "unreal-package",
+                  "holds": false,
+                  "forceable": true,
+                  "since": 5
+                }
+              ]
+            },
+            "guard": {
+              "bad": [],
+              "checking": "idle"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".update-ready"
+        },
+        {
+          "wait": ".update-waits"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "UpdatesPageLockedEn",
+      "title": "דף העדכונים באנגלית: התקנה שנייה נחסמת — \"An update is being installed now\" מתחת לשינויים",
+      "titleEn": "Updates page in English: a second install is refused — \"An update is being installed now\" under the changes",
+      "route": "#/updates",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 900,
+        "phone": 1300
+      },
+      "mocks": [
+        {
+          "url": "**/api/updates/apply",
+          "method": "POST",
+          "status": 409,
+          "json": {
+            "error": "An update is being installed now (started 2 minutes ago)",
+            "code": "install-locked"
+          }
+        },
+        {
+          "url": "**/api/updates",
+          "method": "GET",
+          "json": {
+            "version": "0.6.662",
+            "install": "packaged",
+            "latestVersion": "0.6.663",
+            "newCommits": [
+              {
+                "hash": "9c41d07",
+                "subject": "0.6.663: Travel page: hotel cards show the ₪ price first"
+              },
+              {
+                "hash": "4be2a19",
+                "subject": "Installer watchdog: the lock is freed after a failed install"
+              }
+            ],
+            "localChanges": [],
+            "lastAttempts": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".page > section.has-head"
+        },
+        {
+          "click": ".page > section.has-head > div.row > button >> nth=0"
+        },
+        {
+          "wait": ".commits"
+        },
+        {
+          "click": ".page > section.has-head > div.row > button.primary"
+        },
+        {
+          "wait": ".page > section.has-head > p.error"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatAppUpdatesFailedHe",
+      "title": "עדכונים בצ'אט: הכרטיס אחרי התקנה שנכשלה — \"ההתקנה האחרונה נכשלה: ניסיון נוסף ב…\", מחכה לצ׳אט ולהורדה, ועצור הכל ועדכן עכשיו",
+      "titleEn": "Updates in a chat: the card after a failed install — \"The last install failed: tries again…\", waiting for a chat and a download, Stop everything and update now",
+      "route": "#/c/c361",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/conversations/c361",
+          "method": "GET",
+          "json": {
+            "id": "c361",
+            "projectId": null,
+            "title": "עדכון שנכשל",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "20m"
+            },
+            "updatedAt": {
+              "$ago": "2m"
+            },
+            "messageCount": 4,
+            "session": {
+              "id": "c361",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "user",
+                "text": "למה העדכון לא הותקן?"
+              },
+              {
+                "seq": 2,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "tool_call",
+                "callId": "c361t",
+                "name": "app_update_status",
+                "input": {}
+              },
+              {
+                "seq": 3,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "tool_result",
+                "callId": "c361t",
+                "name": "app_update_status",
+                "ok": true,
+                "output": "KesherAI v0.6.662 is installed. The install of 0.6.663 failed (the installer ended without replacing the version); it tries again in an hour. A chat and a download are working.",
+                "surface": {
+                  "kind": "app-updates",
+                  "data": {
+                    "at": {
+                      "$agoMs": "3m"
+                    }
+                  }
+                }
+              },
+              {
+                "seq": 4,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "assistant",
+                "turn": 1,
+                "text": "ההתקנה של 0.6.663 הסתיימה בלי להחליף את הגרסה, אז נשארת על 0.6.662 והנעילה שוחררה. ניסיון נוסף בעוד שעה, כשהצ׳אט וההורדה יסתיימו; אפשר גם לעצור הכל ולעדכן עכשיו מהכרטיס."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/updates/ready",
+          "method": "GET",
+          "json": {
+            "chats": 1,
+            "selfWork": false,
+            "downloads": 1,
+            "updating": false,
+            "whenFree": true,
+            "wait": {
+              "gaveUpUntil": {
+                "$inMs": "58m"
+              },
+              "blockedBy": [
+                "chats",
+                "downloads"
+              ],
+              "lastError": "the installer ended without replacing the version"
+            },
+            "waits": {
+              "holding": 2,
+              "canForce": true,
+              "items": [
+                {
+                  "kind": "chat",
+                  "id": "c501",
+                  "name": "עיצוב דף העדכונים",
+                  "holds": true,
+                  "forceable": true,
+                  "since": 12
+                },
+                {
+                  "kind": "download",
+                  "id": "d-0612",
+                  "name": "Qwen3.8-27B-Q4.gguf",
+                  "holds": true,
+                  "forceable": true,
+                  "since": 4
+                },
+                {
+                  "kind": "waiting-chat",
+                  "id": "c502",
+                  "name": "שאלה על הגדרות",
+                  "holds": false,
+                  "forceable": true
+                },
+                {
+                  "kind": "build",
+                  "name": "unreal-package",
+                  "holds": false,
+                  "forceable": true,
+                  "since": 5
+                }
+              ]
+            },
+            "guard": {
+              "bad": [],
+              "checking": "idle",
+              "lastNotInstalled": {
+                "from": "0.6.662",
+                "to": "0.6.663",
+                "startedAt": {
+                  "$agoMs": "6m"
+                },
+                "at": {
+                  "$agoMs": "2m"
+                }
+              }
+            }
+          }
+        },
+        {
+          "url": "**/api/conversations/c361/helpers",
+          "json": {
+            "runs": [],
+            "agents": []
+          }
+        },
+        {
+          "url": "**/api/conversations/c361/events*",
+          "json": null
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card.status-done"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatAppUpdatesFailedEn",
+      "title": "עדכונים בצ'אט באנגלית: הכרטיס אחרי התקנה שנכשלה, מחכה ל־, ו-Stop everything and update now",
+      "titleEn": "Updates in a chat, in English: the card after a failed install, Waiting for, and Stop everything and update now",
+      "route": "#/c/c362",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/conversations/c362",
+          "method": "GET",
+          "json": {
+            "id": "c362",
+            "projectId": null,
+            "title": "A failed update",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "20m"
+            },
+            "updatedAt": {
+              "$ago": "2m"
+            },
+            "messageCount": 4,
+            "session": {
+              "id": "c362",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "user",
+                "text": "Why did the update not install?"
+              },
+              {
+                "seq": 2,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "tool_call",
+                "callId": "c362t",
+                "name": "app_update_status",
+                "input": {}
+              },
+              {
+                "seq": 3,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "tool_result",
+                "callId": "c362t",
+                "name": "app_update_status",
+                "ok": true,
+                "output": "KesherAI v0.6.662 is installed. The install of 0.6.663 failed (the installer ended without replacing the version); it tries again in an hour. A chat and a download are working.",
+                "surface": {
+                  "kind": "app-updates",
+                  "data": {
+                    "at": {
+                      "$agoMs": "3m"
+                    }
+                  }
+                }
+              },
+              {
+                "seq": 4,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "assistant",
+                "turn": 1,
+                "text": "The 0.6.663 install ended without replacing the version, so you are still on 0.6.662 and the lock was freed. It tries again in an hour, once the chat and the download end; you can also stop everything and update now from the card."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/updates/ready",
+          "method": "GET",
+          "json": {
+            "chats": 1,
+            "selfWork": false,
+            "downloads": 1,
+            "updating": false,
+            "whenFree": true,
+            "wait": {
+              "gaveUpUntil": {
+                "$inMs": "58m"
+              },
+              "blockedBy": [
+                "chats",
+                "downloads"
+              ],
+              "lastError": "the installer ended without replacing the version"
+            },
+            "waits": {
+              "holding": 2,
+              "canForce": true,
+              "items": [
+                {
+                  "kind": "chat",
+                  "id": "c501",
+                  "name": "עיצוב דף העדכונים",
+                  "holds": true,
+                  "forceable": true,
+                  "since": 12
+                },
+                {
+                  "kind": "download",
+                  "id": "d-0612",
+                  "name": "Qwen3.8-27B-Q4.gguf",
+                  "holds": true,
+                  "forceable": true,
+                  "since": 4
+                },
+                {
+                  "kind": "waiting-chat",
+                  "id": "c502",
+                  "name": "שאלה על הגדרות",
+                  "holds": false,
+                  "forceable": true
+                },
+                {
+                  "kind": "build",
+                  "name": "unreal-package",
+                  "holds": false,
+                  "forceable": true,
+                  "since": 5
+                }
+              ]
+            },
+            "guard": {
+              "bad": [],
+              "checking": "idle",
+              "lastNotInstalled": {
+                "from": "0.6.662",
+                "to": "0.6.663",
+                "startedAt": {
+                  "$agoMs": "6m"
+                },
+                "at": {
+                  "$agoMs": "2m"
+                }
+              }
+            }
+          }
+        },
+        {
+          "url": "**/api/conversations/c362/helpers",
+          "json": {
+            "runs": [],
+            "agents": []
+          }
+        },
+        {
+          "url": "**/api/conversations/c362/events*",
+          "json": null
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card.status-done"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    }
+  ]
+}

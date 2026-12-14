@@ -29,8 +29,21 @@ final class Prefs {
         return l;
     }
 
+    /**
+     * This phone's key for the computer (`kd_…`), kept Tink-encrypted in {@link SecureStore}. A key in the plain
+     * preferences (written by pairing, or by an older app) is newer: it is moved into the store and removed from the
+     * plain file; if the Keystore cannot be used it stays where it is, so the phone keeps working.
+     *
+     * @param c - Any context (not on the main thread on the first call: it reads the store).
+     * @return The key, or "" when the phone is not paired.
+     */
     static String key(Context c) {
-        return of(c).getString("key", "");
+        String plain = of(c).getString("key", "");
+        if (!plain.isEmpty()) {
+            if (SecureStore.put(c, "key", plain)) of(c).edit().remove("key").apply();
+            return plain;
+        }
+        return SecureStore.get(c, "key");
     }
 
     static boolean live(Context c) {

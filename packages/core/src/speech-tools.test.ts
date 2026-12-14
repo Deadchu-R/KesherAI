@@ -74,3 +74,23 @@ test("transcribeWith detects from my languages, falls back to the app's language
   const r3 = await transcribeWith(d, wav, ".wav", "ru");
   assert.deepEqual([calls.at(-1), r3.detected?.forced], ["ru", true]);
 });
+
+test("frameTimes: frames at shot changes, near ones dropped, many spread, few filled, none evenly", async () => {
+  const { frameTimes } = await import("./speech-tools.js");
+  // No shot changes: evenly spread, as before.
+  assert.deepEqual(frameTimes(100, [], 4), [12.5, 37.5, 62.5, 87.5]);
+  // Three cuts: start plus just after each cut.
+  assert.deepEqual(frameTimes(100, [20, 50, 80], 4), [0.5, 20.3, 50.3, 80.3]);
+  // A cut 3 s after another (under 8 % of 100 s) is the same picture: dropped, and an even time fills its place.
+  const near = frameTimes(100, [20, 23, 60], 4);
+  assert.equal(near.length, 4);
+  assert.ok(!near.includes(23.3));
+  // Twenty cuts: four frames spread over them, in order.
+  const many = frameTimes(200, Array.from({ length: 20 }, (_, i) => 5 + i * 10), 4);
+  assert.equal(many.length, 4);
+  assert.deepEqual([...many].sort((a, b) => a - b), many);
+  assert.ok(many.at(-1)! > 100);
+  // A cut past the end and an unknown length.
+  assert.deepEqual(frameTimes(10, [9.9], 2), [2.5, 7.5]);
+  assert.deepEqual(frameTimes(0, [1], 4), []);
+});
