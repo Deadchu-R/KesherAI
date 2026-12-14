@@ -102,7 +102,7 @@ export async function nightBuildRoutes(app: FastifyInstance, s: KesherServices):
     if (!r || !r.apkPath) return reply.code(404).send({ error: "No APK for this build." });
     const st = await stat(r.apkPath).catch(() => undefined);
     if (!st || !st.isFile()) return reply.code(404).send({ error: "APK file missing." });
-    const name = `${r.name}-${r.slot}.apk`;
+    const name = `${r.name}-${r.slot}.apk`.replace(/[^\w.-]+/g, "_");
     return reply.header("content-length", st.size).header("content-disposition", `attachment; filename="${name}"`).type("application/vnd.android.package-archive").send(createReadStream(r.apkPath));
   });
 }
