@@ -1,0 +1,403 @@
+{
+  "group": "סוכנים · Agents",
+  "now": "2026-12-02T08:24:00Z",
+  "boards": [
+    {
+      "id": "FailureChips",
+      "title": "תיבת משימות: שלושה כישלונות עם צ'יפים — אצלנו (נתיב לא מותר), אצל הספק (שגיאת ספק), המודל (בלי תוצאה)",
+      "titleEn": "Task inbox: three failures with chips — ours (path not allowed), provider (provider error), model (no output)",
+      "route": "#/task-inbox",
+      "height": {
+        "desktop": 720,
+        "phone": 880
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/task-inbox?full=*",
+          "json": {
+            "tasks": [
+              {
+                "id": "t-fail-ours",
+                "title": "עדכון קובץ הגדרות מחוץ לנתיבים המותרים",
+                "status": "failed",
+                "runBy": "antigravity",
+                "executor": "antigravity",
+                "model": "claude-sonnet-4-5",
+                "failure": {
+                  "side": "ours",
+                  "code": "path-not-allowed",
+                  "detail": "tools/design/x.json",
+                  "hint": {
+                    "he": "המשימה ניסתה לכתוב מחוץ לנתיבים המותרים שלה. הוסיפו את הנתיב ל-allowedPaths ותנו לה לרוץ שוב.",
+                    "en": "The task tried to write outside its allowed paths. Add the path to allowedPaths and run it again."
+                  },
+                  "at": 1733127600000
+                },
+                "updatedAt": "2026-12-02T10:20:00+02:00"
+              },
+              {
+                "id": "t-fail-provider",
+                "title": "סיכום מאמר ארוך בענן",
+                "status": "failed",
+                "runBy": "opencode",
+                "executor": "opencode",
+                "model": "gpt-5-mini",
+                "failure": {
+                  "side": "provider",
+                  "code": "provider-error",
+                  "detail": "HTTP 503",
+                  "hint": {
+                    "he": "שגיאה אצל הספק (שרת או מודל לא זמין). נסו שוב מאוחר יותר או העבירו לספק אחר.",
+                    "en": "An error on the provider's side (a server or model that is not available). Try again later or move it to another provider."
+                  },
+                  "at": 1733127300000
+                },
+                "updatedAt": "2026-12-02T10:15:00+02:00"
+              },
+              {
+                "id": "t-fail-model",
+                "title": "כתיבת טסט לקומפוננטה חדשה",
+                "status": "failed",
+                "runBy": "antigravity",
+                "executor": "antigravity",
+                "model": "gemini-3-flash",
+                "failure": {
+                  "side": "model",
+                  "code": "no-output",
+                  "hint": {
+                    "he": "הריצה הסתיימה בלי שינוי ובלי ענף. המודל לא כתב כלום; נסחו את המשימה ברור יותר או נסו מודל אחר.",
+                    "en": "The run ended with no change and no branch. The model wrote nothing; make the task clearer or try another model."
+                  },
+                  "at": 1733127000000
+                },
+                "updatedAt": "2026-12-02T10:10:00+02:00"
+              }
+            ],
+            "models": [],
+            "quota": {
+              "used": 12,
+              "limit": 200,
+              "resetsAt": "2026-12-03T00:00:00Z"
+            }
+          }
+        },
+        {
+          "url": "**/api/task-inbox/failures*",
+          "json": {
+            "days": 7,
+            "total": 3,
+            "bySide": {
+              "ours": 1,
+              "provider": 1,
+              "model": 1,
+              "user": 0,
+              "unknown": 0
+            },
+            "byCode": [
+              {
+                "code": "path-not-allowed",
+                "side": "ours",
+                "count": 1,
+                "example": {
+                  "id": "t-fail-ours",
+                  "title": "עדכון קובץ הגדרות מחוץ לנתיבים המותרים",
+                  "executor": "antigravity",
+                  "detail": "tools/design/x.json"
+                }
+              },
+              {
+                "code": "provider-error",
+                "side": "provider",
+                "count": 1,
+                "example": {
+                  "id": "t-fail-provider",
+                  "title": "סיכום מאמר ארוך בענן",
+                  "executor": "opencode",
+                  "detail": "HTTP 503"
+                }
+              },
+              {
+                "code": "no-output",
+                "side": "model",
+                "count": 1,
+                "example": {
+                  "id": "t-fail-model",
+                  "title": "כתיבת טסט לקומפוננטה חדשה",
+                  "executor": "antigravity"
+                }
+              }
+            ],
+            "top": [
+              {
+                "code": "path-not-allowed",
+                "side": "ours",
+                "count": 1,
+                "example": {
+                  "id": "t-fail-ours",
+                  "title": "עדכון קובץ הגדרות מחוץ לנתיבים המותרים",
+                  "executor": "antigravity",
+                  "detail": "tools/design/x.json"
+                }
+              },
+              {
+                "code": "provider-error",
+                "side": "provider",
+                "count": 1,
+                "example": {
+                  "id": "t-fail-provider",
+                  "title": "סיכום מאמר ארוך בענן",
+                  "executor": "opencode",
+                  "detail": "HTTP 503"
+                }
+              },
+              {
+                "code": "no-output",
+                "side": "model",
+                "count": 1,
+                "example": {
+                  "id": "t-fail-model",
+                  "title": "כתיבת טסט לקומפוננטה חדשה",
+                  "executor": "antigravity"
+                }
+              }
+            ],
+            "byExecutor": [
+              {
+                "executor": "antigravity",
+                "total": 2,
+                "bySide": {
+                  "ours": 1,
+                  "provider": 0,
+                  "model": 1,
+                  "user": 0,
+                  "unknown": 0
+                },
+                "topCode": "path-not-allowed"
+              },
+              {
+                "executor": "opencode",
+                "total": 1,
+                "bySide": {
+                  "ours": 0,
+                  "provider": 1,
+                  "model": 0,
+                  "user": 0,
+                  "unknown": 0
+                },
+                "topCode": "provider-error"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "WhyTasksFail",
+      "title": "למה נכשלו: פאנל סיכום 7 ימים עם ספירות לפי צד, קוד ומבצע, וחמשת הקודים הנפוצים עם דוגמה",
+      "titleEn": "Why tasks fail: 7-day summary panel with counts by side, code and executor, and the top five codes with an example",
+      "route": "#/task-inbox",
+      "height": {
+        "desktop": 680,
+        "phone": 840
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/task-inbox?full=*",
+          "json": {
+            "tasks": [],
+            "models": [],
+            "quota": {
+              "used": 12,
+              "limit": 200,
+              "resetsAt": "2026-12-03T00:00:00Z"
+            }
+          }
+        },
+        {
+          "url": "**/api/task-inbox/failures*",
+          "json": {
+            "days": 7,
+            "total": 14,
+            "bySide": {
+              "ours": 4,
+              "provider": 5,
+              "model": 3,
+              "user": 1,
+              "unknown": 1
+            },
+            "byCode": [
+              {
+                "code": "rate-limit",
+                "side": "provider",
+                "count": 4,
+                "example": {
+                  "id": "t-rate-1",
+                  "title": "עיבוד batch גדול של תמונות",
+                  "executor": "opencode",
+                  "detail": "HTTP 429"
+                }
+              },
+              {
+                "code": "path-not-allowed",
+                "side": "ours",
+                "count": 3,
+                "example": {
+                  "id": "t-path-1",
+                  "title": "עדכון README בתיקיית docs",
+                  "executor": "antigravity",
+                  "detail": "docs/CHANGELOG.md"
+                }
+              },
+              {
+                "code": "no-output",
+                "side": "model",
+                "count": 3,
+                "example": {
+                  "id": "t-noout-1",
+                  "title": "Refactor של parser ישן",
+                  "executor": "antigravity"
+                }
+              },
+              {
+                "code": "provider-error",
+                "side": "provider",
+                "count": 1,
+                "example": {
+                  "id": "t-prov-1",
+                  "title": "תרגום מסמך ארוך",
+                  "executor": "ghostcli",
+                  "detail": "HTTP 502"
+                }
+              },
+              {
+                "code": "stopped-by-user",
+                "side": "user",
+                "count": 1,
+                "example": {
+                  "id": "t-stop-1",
+                  "title": "בדיקת ביצועים ידנית",
+                  "executor": "claude"
+                }
+              }
+            ],
+            "top": [
+              {
+                "code": "rate-limit",
+                "side": "provider",
+                "count": 4,
+                "example": {
+                  "id": "t-rate-1",
+                  "title": "עיבוד batch גדול של תמונות",
+                  "executor": "opencode",
+                  "detail": "HTTP 429"
+                }
+              },
+              {
+                "code": "path-not-allowed",
+                "side": "ours",
+                "count": 3,
+                "example": {
+                  "id": "t-path-1",
+                  "title": "עדכון README בתיקיית docs",
+                  "executor": "antigravity",
+                  "detail": "docs/CHANGELOG.md"
+                }
+              },
+              {
+                "code": "no-output",
+                "side": "model",
+                "count": 3,
+                "example": {
+                  "id": "t-noout-1",
+                  "title": "Refactor של parser ישן",
+                  "executor": "antigravity"
+                }
+              },
+              {
+                "code": "provider-error",
+                "side": "provider",
+                "count": 1,
+                "example": {
+                  "id": "t-prov-1",
+                  "title": "תרגום מסמך ארוך",
+                  "executor": "ghostcli",
+                  "detail": "HTTP 502"
+                }
+              },
+              {
+                "code": "stopped-by-user",
+                "side": "user",
+                "count": 1,
+                "example": {
+                  "id": "t-stop-1",
+                  "title": "בדיקת ביצועים ידנית",
+                  "executor": "claude"
+                }
+              }
+            ],
+            "byExecutor": [
+              {
+                "executor": "antigravity",
+                "total": 7,
+                "bySide": {
+                  "ours": 3,
+                  "provider": 1,
+                  "model": 3,
+                  "user": 0,
+                  "unknown": 0
+                },
+                "topCode": "path-not-allowed"
+              },
+              {
+                "executor": "opencode",
+                "total": 5,
+                "bySide": {
+                  "ours": 1,
+                  "provider": 4,
+                  "model": 0,
+                  "user": 0,
+                  "unknown": 0
+                },
+                "topCode": "rate-limit"
+              },
+              {
+                "executor": "ghostcli",
+                "total": 1,
+                "bySide": {
+                  "ours": 0,
+                  "provider": 1,
+                  "model": 0,
+                  "user": 0,
+                  "unknown": 0
+                },
+                "topCode": "provider-error"
+              },
+              {
+                "executor": "claude",
+                "total": 1,
+                "bySide": {
+                  "ours": 0,
+                  "provider": 0,
+                  "model": 0,
+                  "user": 1,
+                  "unknown": 0
+                },
+                "topCode": "stopped-by-user"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
