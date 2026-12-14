@@ -58,7 +58,7 @@
       "steps": [{ "wait": ".server-busy[data-reach=timeout]" }]
     },
     {
-      "id": "ServerBusySlow",
+      "id": "ServerBusyDelayed",
       "title": "המחשב עונה לאט: \"המחשב עסוק (למשל מסיים עדכון). הנתונים נטענים לאט, אין צורך לעשות כלום.\" וכפתור \"נסה עכשיו\"",
       "titleEn": "PC answers slowly: \"The computer is busy (for example finishing an update). Data is loading slowly; nothing is lost.\" with Try now",
       "route": "#/health",
@@ -69,7 +69,7 @@
       "steps": [{ "wait": ".server-busy[data-reach=slow]" }, { "waitMs": 400 }]
     },
     {
-      "id": "ServerBusySlowEn",
+      "id": "ServerBusyDelayedEn",
       "title": "הפס \"המחשב עסוק\" באנגלית: \"The computer is busy… nothing is lost\", ובטלפון 390 פיקסלים הטקסט נשבר בתוך הפס",
       "titleEn": "The \"busy\" strip in English: \"The computer is busy… nothing is lost\"; on a 390 px phone the text wraps inside the strip",
       "route": "#/health",
@@ -80,7 +80,7 @@
       "steps": [{ "wait": ".server-busy[data-reach=slow]" }, { "waitMs": 400 }]
     },
     {
-      "id": "ServerBusySlowRetry",
+      "id": "ServerBusyDelayedRetry",
       "title": "לחיצה על \"נסה עכשיו\" כשהמחשב עסוק: הכפתור אפור בזמן הבדיקה האחת, והפס נשאר עד שמגיעה תשובה",
       "titleEn": "Tapping Try now while the PC is busy: the button is greyed out during its one check; the strip stays until an answer comes",
       "route": "#/settings",
@@ -91,7 +91,7 @@
       "steps": [{ "wait": ".server-busy[data-reach=slow]" }, { "click": ".server-busy button" }, { "waitMs": 500 }]
     },
     {
-      "id": "ServerBusySlowInChat",
+      "id": "ServerBusyDelayedInChat",
       "title": "הפס \"המחשב עסוק\" מעל צ'אט שנטען לאט: אותו פס בראש העמוד, גם בטלפון המחובר מרחוק",
       "titleEn": "The \"busy\" strip over a chat that loads slowly: the same strip on top of the page, also on the phone in remote",
       "route": "#/c/c921",
