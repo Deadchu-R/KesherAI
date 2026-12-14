@@ -5,13 +5,20 @@
  * server and transition maps) or in the `MapsToCook` list of `Config/DefaultGame.ini` that has no `.umap` in `Content/`
  * (the editor opens an empty level, a packaged game shows a black screen).
  *
+ * Also exposes a UE4.27 preflight check: validates that `PythonScriptPlugin` and `EditorScriptingUtilities` are enabled
+ * in the `.uproject` and that `bEnableRemoteExecution=True` is set under `[/Script/PythonScript.PythonScriptPluginSettings]`
+ * in `Config/DefaultEngine.ini`. The companion patcher writes the missing pieces while keeping a `.kesher-backup` of each
+ * touched file and leaving every other INI section untouched.
+ *
  * Only `/Game/...` paths are checked (plugin content mounts are not guessed), every path is kept inside `Content/`.
  *
- * Safety: read only; each file read is at most {@link MAX_FILE_BYTES}.
+ * Safety: read only unless the patcher is called; each file read is at most {@link MAX_FILE_BYTES}.
  */
-import { readFile, readdir, stat } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 import type { AgentTool } from "@kesher/agent";
+import { setIniKey } from "./unreal-install.js";
 
 /** The biggest text file read. */
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
@@ -61,6 +68,127 @@ export function mapFile(content: string, path: string): string | undefined {
   const full = resolve(content, ...parts) + ".umap";
   const back = relative(content, full);
   return back.startsWith("..") || back.split(sep).includes("..") ? undefined : full;
+}
+
+/** The result of a UE4.27 preflight check. */
+export interface Ue4Preflight {
+  /** PythonScriptPlugin is enabled in the .uproject. */
+  pythonPlugin: boolean;
+  /** EditorScriptingUtilities is enabled in the .uproject. */
+  editorUtils: boolean;
+  /** bEnableRemoteExecution=True is set under [/Script/PythonScript.PythonScriptPluginSettings] in DefaultEngine.ini. */
+  remoteExec: boolean;
+  /** True when all three requirements are met. */
+  ok: boolean;
+}
+
+/** Required plugins for UE4.27 AI automation. */
+const UE4_REQUIRED_PLUGINS = ["PythonScriptPlugin", "EditorScriptingUtilities"];
+/** The INI section and key for remote execution. */
+const UE4_REMOTE_SECTION = "[/Script/PythonScript.PythonScriptPluginSettings]";
+const UE4_REMOTE_KEY = "bEnableRemoteExecution";
+
+/** Checks whether a .uproject text enables the required UE4.27 plugins. */
+function ue4PluginsEnabled(text: string): { python: boolean; utils: boolean } {
+  try {
+    const j = JSON.parse(text.replace(/^\uFEFF/, "")) as { Plugins?: Array<{ Name?: string; Enabled?: boolean }> };
+    const list = Array.isArray(j.Plugins) ? j.Plugins : [];
+    return {
+      python: list.some((p) => p?.Name === "PythonScriptPlugin" && p.Enabled === true),
+      utils: list.some((p) => p?.Name === "EditorScriptingUtilities" && p.Enabled === true),
+    };
+  } catch {
+    return { python: false, utils: false };
+  }
+}
+
+/** Checks whether an INI text has bEnableRemoteExecution=True under the Python section. */
+function iniHasRemoteExec(text: string): boolean {
+  const lines = text.split(/\r?\n/);
+  let inSection = false;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (/^\[.*\]\s*$/.test(trimmed)) {
+      inSection = trimmed === UE4_REMOTE_SECTION;
+      continue;
+    }
+    if (inSection) {
+            const m = /^([+-]?\w+)\s*=\s*(.+?)\s*$/.exec(trimmed);
+            if (m && m[1] === UE4_REMOTE_KEY) return /^(true|1)$/i.test(m[2]!);
+          }
+  }
+  return false;
+}
+
+/**
+ * Runs the UE4.27 preflight check on a project folder.
+ *
+ * @param project - The folder that holds the `.uproject`.
+ */
+export async function checkUe4Preflight(project: string): Promise<Ue4Preflight> {
+  const root = resolve(project);
+  const uproject = (await readdir(root).catch(() => [])).find((f) => /\.uproject$/i.test(f));
+  const plugins = uproject
+    ? ue4PluginsEnabled(await readSmall(join(root, uproject)))
+    : { python: false, utils: false };
+  const iniPath = join(root, "Config", "DefaultEngine.ini");
+  const remote = iniHasRemoteExec(await readSmall(iniPath));
+  return {
+    pythonPlugin: plugins.python,
+    editorUtils: plugins.utils,
+    remoteExec: remote,
+    ok: plugins.python && plugins.utils && remote,
+  };
+}
+
+/** Describes a UE4.27 preflight result in words. */
+export function describeUe4Preflight(r: Ue4Preflight): string {
+  if (r.ok) return "UE4.27 preflight passed: PythonScriptPlugin and EditorScriptingUtilities are enabled, and bEnableRemoteExecution=True is set.";
+  const missing: string[] = [];
+  if (!r.pythonPlugin) missing.push("PythonScriptPlugin not enabled in .uproject");
+  if (!r.editorUtils) missing.push("EditorScriptingUtilities not enabled in .uproject");
+  if (!r.remoteExec) missing.push(`${UE4_REMOTE_KEY}=True missing under ${UE4_REMOTE_SECTION} in DefaultEngine.ini`);
+  return `UE4.27 preflight failed:\n${missing.map((m) => `- ${m}`).join("\n")}`;
+}
+
+/**
+ * Patches a UE4.27 project to satisfy the preflight check. Writes a `.kesher-backup` beside each touched file
+ * (only the first original is kept) and leaves every other INI section untouched.
+ *
+ * @param project - The folder that holds the `.uproject`.
+ * @returns What changed, or "" when nothing had to.
+ */
+export async function patchUe4Preflight(project: string): Promise<string> {
+  const root = resolve(project);
+  const uprojectFile = (await readdir(root).catch(() => [])).find((f) => /\.uproject$/i.test(f));
+  if (!uprojectFile) return "";
+  const upPath = join(root, uprojectFile);
+  const rawUp = await readFile(upPath, "utf8");
+  const bom = rawUp.startsWith("\uFEFF");
+  const textUp = bom ? rawUp.slice(1) : rawUp;
+  const j = JSON.parse(textUp) as { Plugins?: Array<Record<string, unknown> & { Name?: string; Enabled?: boolean }> };
+  const plugins = Array.isArray(j.Plugins) ? j.Plugins : [];
+  let upChanged = false;
+  for (const name of UE4_REQUIRED_PLUGINS) {
+    const p = plugins.find((x) => x?.Name === name);
+    if (!p) { plugins.push({ Name: name, Enabled: true }); upChanged = true; }
+    else if (p.Enabled !== true) { p.Enabled = true; upChanged = true; }
+  }
+  if (upChanged) {
+    if (!existsSync(`${upPath}.kesher-backup`)) await writeFile(`${upPath}.kesher-backup`, rawUp);
+    j.Plugins = plugins;
+    const out = `${JSON.stringify(j, null, "\t")}\n`;
+    await writeFile(upPath, `${bom ? "\uFEFF" : ""}${textUp.includes("\r\n") ? out.replace(/\n/g, "\r\n") : out}`);
+  }
+  const iniPath = join(root, "Config", "DefaultEngine.ini");
+  const rawIni = await readFile(iniPath, "utf8").catch(() => "");
+  if (!iniHasRemoteExec(rawIni)) {
+    if (rawIni && !existsSync(`${iniPath}.kesher-backup`)) await writeFile(`${iniPath}.kesher-backup`, rawIni);
+    const patched = setIniKey(rawIni, UE4_REMOTE_SECTION, UE4_REMOTE_KEY, "True");
+    await writeFile(iniPath, patched);
+  }
+  const r = await checkUe4Preflight(root);
+  return r.ok ? `UE4.27 preflight patched in ${uprojectFile} and Config/DefaultEngine.ini (backups beside each).` : describeUe4Preflight(r);
 }
 
 const exists = (p: string): Promise<boolean> => stat(p).then(() => true, () => false);
