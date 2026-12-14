@@ -22,7 +22,7 @@ test("quick ask: the arguments are checked and the defaults filled in", () => {
   assert.match((parseAsk({}) as { error: string }).error, /prompt is required/);
   assert.match((parseAsk({ prompt: "x".repeat(120_001) }) as { error: string }).error, /longer than 120000/);
   assert.match((parseAsk({ prompt: "x", system: "y".repeat(40_001) }) as { error: string }).error, /longer than 40000/);
-  assert.match((parseAsk({ prompt: "x", prefer: "gpu" }) as { error: string }).error, /prefer must be/);
+  assert.match((parseAsk({ prompt: "x", prefer: "GPU!" }) as { error: string }).error, /prefer must be/);
   assert.equal((parseAsk({ prompt: "x", maxTokens: 99999 }) as { maxTokens: number }).maxTokens, 8000);
   assert.deepEqual(parseAsk({ prompt: "x", temperature: 0.9, timeoutSec: 300, thinkTokens: 4000 }), { prompt: "x", maxTokens: 1500, prefer: "auto", think: "high", thinkTokens: 4000, temperature: 0.9, timeoutMs: 300_000 });
   assert.match((parseAsk({ prompt: "x", temperature: 3 }) as { error: string }).error, /temperature/);
@@ -218,27 +218,29 @@ test("quick ask: the one-off's end is a clock time (today, or tomorrow once pass
   assert.match((quickLargeEnd(now, {}) as { error: string }).error, /HH:MM/);
 });
 
-test("quick ask: prefer codex goes only to Codex at low reasoning (medium with think), never to another model", async () => {
-  const seen: Array<{ text: string; effort: string; used: number }> = [];
+test("quick ask: prefer <provider> goes only to that provider at low reasoning (medium with think), with its count", async () => {
+  const seen: Array<{ provider: string; used: number; effort?: string; schemaLine?: string; model?: string }> = [];
   const q = new QuickAsk(deps({
     turns: { "freecloud/auto": turnOf({ text: "cloud" }) },
-    codex: async (o) => {
-      seen.push({ text: o.text, effort: o.effort, used: o.used });
-      return o.used >= 2 ? { ok: false, error: "Today's limit of 2 Codex quick answers is reached." } : { ok: true, text: "```json\n{\"a\":1}\n```", model: "codex" };
+    named: async (provider, o) => {
+      if (o.used >= 2) return { error: `Today's limit of 2 quick answers from ${provider} is reached.` };
+      return { model: `${provider}/m`, run: async (a) => (seen.push({ provider, used: o.used, effort: a.effort, schemaLine: a.schemaLine, ...(o.model ? { model: o.model } : {}) }), { ok: true, text: "```json\n{\"a\":1}\n```" }) };
     },
   }));
-  const a = await q.ask({ ...(parseAsk({ prompt: "Hi?", prefer: "codex", system: "Be short.", schema: { type: "object" } }) as Exclude<ReturnType<typeof parseAsk>, { error: string }>) });
-  assert.deepEqual(a.ok && [a.text, a.model], ['{"a":1}', "codex"]);
-  assert.equal(seen[0]?.effort, "low");
-  assert.match(seen[0]?.text ?? "", /Be short\.[\s\S]*JSON schema[\s\S]*Hi\?/);
-  const b = await q.ask({ ...(parseAsk({ prompt: "Why?", prefer: "codex", think: "low" }) as Exclude<ReturnType<typeof parseAsk>, { error: string }>) });
+  const ok = (x: ReturnType<typeof parseAsk>) => x as Exclude<ReturnType<typeof parseAsk>, { error: string }>;
+  const a = await q.ask(ok(parseAsk({ prompt: "Hi?", prefer: "codex", schema: { type: "object" } })));
+  assert.deepEqual(a.ok && [a.text, a.model], ['{"a":1}', "codex/m"]);
+  assert.deepEqual([seen[0]?.effort, /JSON schema/.test(seen[0]?.schemaLine ?? "")], ["low", true]);
+  await q.ask(ok(parseAsk({ prompt: "Why?", prefer: "codex", think: "low" })));
   assert.equal(seen[1]?.effort, "medium");
-  assert.equal(b.ok, true);
-  // Over its cap: refused with the reason, and no other model answers instead.
-  const c = await q.ask({ ...(parseAsk({ prompt: "Again?", prefer: "codex" }) as Exclude<ReturnType<typeof parseAsk>, { error: string }>) });
-  assert.deepEqual([c.ok, !c.ok && c.error], [false, "Today's limit of 2 Codex quick answers is reached."]);
-  // Without Codex wired: refused.
-  const none = await new QuickAsk(deps({ turns: {} })).ask({ ...(parseAsk({ prompt: "x", prefer: "codex" }) as Exclude<ReturnType<typeof parseAsk>, { error: string }>) });
-  assert.equal(none.ok, false);
-  assert.ok("error" in parseAsk({ prompt: "x", prefer: "codex", device: "gpu" }), "device is for a local model only");
+  // Each provider has its own count; over its cap the reason comes back and no other model answers.
+  const c = await q.ask(ok(parseAsk({ prompt: "Again?", prefer: "codex" })));
+  assert.deepEqual([c.ok, !c.ok && c.error], [false, "Today's limit of 2 quick answers from codex is reached."]);
+  const g = await q.ask(ok(parseAsk({ prompt: "x", prefer: "ghostcli", model: "claude-sonnet-5" })));
+  assert.deepEqual([g.ok, seen.at(-1)?.provider, seen.at(-1)?.used, seen.at(-1)?.model], [true, "ghostcli", 0, "claude-sonnet-5"]);
+  // Not wired: refused.
+  assert.equal((await new QuickAsk(deps({ turns: {} })).ask(ok(parseAsk({ prompt: "x", prefer: "codex" })))).ok, false);
+  assert.ok("error" in parseAsk({ prompt: "x", prefer: "codex", device: "gpu" }), "device is for the local model only");
+  assert.ok("error" in parseAsk({ prompt: "x", prefer: "Bad Name!" }));
+  assert.ok("error" in parseAsk({ prompt: "x", prefer: "cloud", model: "m" }));
 });

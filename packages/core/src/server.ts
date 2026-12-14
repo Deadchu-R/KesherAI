@@ -106,6 +106,8 @@ import { GameWatch } from "./game-watch.js";
 import { TrainingRunner } from "./training-runner.js";
 import { FreeCloudPool, FreeCloudPoolProvider, FREE_POOL_PROVIDER, freeCloudFactory } from "./free-cloud.js";
 import { hhmm, QUICK_SMALL_MAX_BYTES, QuickAsk, quickLargeEnd, quickLocalAllowed } from "./quick-ask.js";
+import { namedQuick } from "./quick-named.js";
+import { claudeEnv, fileExists as claudeFileExists, findClaude, runClaudeAsk } from "./claude-exec.js";
 import { QUICK_DEVICES, QUICK_PROVIDER, QuickEngines, type QuickDevice } from "./quick-engines.js";
 import { FREE_PROVIDER_IDS, freeProvider } from "./free-cloud-catalog.js";
 import { freeCloudFileStore } from "./routes/free-cloud.js";
@@ -1383,15 +1385,19 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       return quickIdOf(device, hit.path);
     },
     cloudModels: () => [`${FREE_POOL_PROVIDER}/auto`, ...(config.activeModels.chat && !isLocalModel(config.activeModels.chat) ? [config.activeModels.chat] : [])],
-    // prefer "codex" (Roee 14.12, the Bootkeh simulations on his ChatGPT plan): the inbox's Codex rules (on, signed in,
-    // no usage limit, today's quick-answer cap), then one read-only `codex exec` at low reasoning.
-    codex: async ({ text, effort, signal, used }) => {
-      const may = await taskInbox.codexQuick(used);
-      if ("error" in may) return { ok: false, error: may.error };
-      const r = await may.ask({ prompt: text, model: may.model, effort, signal });
-      if (r.ok && r.text.trim()) return { ok: true, text: r.text.trim(), model: `codex${may.model ? `/${may.model}` : ""}` };
-      return { ok: false, error: r.limit ? "Codex's usage limit was reached." : r.auth ? "Codex needs a new sign-in (codex login)." : (r.error ?? r.stderr ?? "Codex did not answer").slice(0, 200) };
-    },
+    // prefer "<provider>" (Roee 14.12: every provider answers quick asks, as Codex does for the Bootkeh simulations).
+    named: namedQuick({
+      chatModels: async () => (await registry.listAllModels()).models.filter((m) => m.category === "chat" && !m.providerId.startsWith("device-")).map((m) => m.id),
+      turn: (id, effort) => modelTurnFor(registry, id, undefined, undefined, { unattended: () => true, ...(effort === "medium" ? { thinking: () => "low" as const } : {}) }),
+      codex: (used) => taskInbox.codexQuick(used),
+      claude: (o) => {
+        const cli = findClaude({ platform: process.platform, env: process.env, home: homedir(), exists: claudeFileExists });
+        return cli ? runClaudeAsk({ cli, env: claudeEnv(process.env), ...o }) : undefined;
+      },
+      scratch: join(paths.root, "quick-ask"),
+      limitUntil: (executor) => taskInbox.limitsView().find((l) => l.provider === executor)?.until,
+      cap: (provider) => config.quickAsk.providerCaps[provider] ?? config.quickAsk.providerCap,
+    }),
     turn: (id, think) => {
       // Thinking only when the caller asks (think); off otherwise, as for every helper call.
       const opts = { unattended: () => true, ...(think ? { thinking: () => think } : {}) };

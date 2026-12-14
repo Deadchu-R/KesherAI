@@ -10,6 +10,7 @@ so a new chat starts from a few small files.
 - Antigravity needs Roee's OK per run: send its tasks to GhostCLI (Roee 12.12) unless security-sensitive.
 - Outside projects (Bootkeh, game launcher…) stay separate from KesherAI's code (Roee 12.12).
 - Claude helper agents: at most 2 at once; other agents (providers) unlimited (Roee 11.12 evening).
+- Every provider answers quick asks (Roee 14.12, "כל פרוביידר אמור לתמוך בפעולה כזאת"): `/v1/ask` and the connector's ask take `prefer: "<provider>"` for each one, same pattern as Codex (12-CQ): low reasoning (medium only with `think`), its own daily cap, its own line so it never blocks that provider's task work, and stopped while it is signed out or its limit is reached. A new provider gets this in the same change that adds it (quick-named.ts). Exceptions are written there with the reason (Antigravity: runs only inside its editor; the local engines go through prefer "local").
 
 ## Connector rule (Roee 14.12: "הכל צריך לפעול דרך המחבר")
 - Every task added through the Claude connector (`kesher_add_task` / `_code` / `_research` / `_design`) is started through the connector right away (`kesher_task_action` run, or assign then run); never leave it waiting for Roee's Run on the PC.

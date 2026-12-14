@@ -614,6 +614,10 @@ export const KesherConfigSchema = z.object({
       idleMinutes: z.number().int().min(1).max(1440).default(30),
       /** Asks it answers at once, each with 32K of context (Qwen3.5 9B: 1 = 6.2 GB, 2 = 6.9 GB; a round of 9 calls 97 s vs 63 s). */
       parallel: z.number().int().min(1).max(4).default(2),
+      /** Quick answers a day from each named provider (prefer "<provider>"; Codex has its own, taskInbox.codex.askCap). */
+      providerCap: z.number().int().min(0).max(5000).default(300),
+      /** Caps for single providers by name (e.g. { "ghostcli": 100 }); a provider not here uses providerCap. */
+      providerCaps: z.record(z.string(), z.number().int().min(0).max(5000)).default({}),
     })
     .prefault({}),
   /** Protecting the graphics card: temperature limit, unloading idle models, low priority (see gpu-guard.ts). */

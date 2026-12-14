@@ -439,5 +439,61 @@ export function claudeOnce(cli: ClaudeCli, env: NodeJS.ProcessEnv, timeoutMs = 2
     });
 }
 
+/**
+ * Claude Code's arguments for one quick answer (`/v1/ask` with prefer "claude"): print mode, one turn, no tools, JSON
+ * out (the question goes on stdin).
+ *
+ * @param model - The model (`haiku`, `sonnet`, a full id).
+ */
+export function claudeAskArgs(model: string): string[] {
+  return ["-p", "--model", model, "--max-turns", "1", "--output-format", "json", "--tools", ""];
+}
+
+/**
+ * Reads Claude Code's JSON answer (`--output-format json`): the text, or the error it reported.
+ *
+ * @param out - What it printed.
+ * @returns The answer, or why there is none.
+ */
+export function claudeAskAnswer(out: string): { ok: true; text: string } | { ok: false; error: string } {
+  const line = out.trim().split(/\r?\n/).reverse().find((l) => l.trim().startsWith("{"));
+  try {
+    const j = JSON.parse(line ?? "") as { result?: unknown; is_error?: unknown; subtype?: unknown };
+    if (j.is_error === true || typeof j.result !== "string") return { ok: false, error: `Claude Code: ${String(j.result ?? j.subtype ?? "no answer").slice(0, 200)}` };
+    return { ok: true, text: j.result };
+  } catch {
+    return { ok: false, error: `Claude Code gave no answer: ${out.trim().slice(0, 160)}` };
+  }
+}
+
+/**
+ * Runs one quick answer with Claude Code: the question on stdin, in an empty folder, ended by the signal.
+ *
+ * @param o.cli - How to start it.
+ * @param o.env - {@link claudeEnv}.
+ * @param o.cwd - An empty folder.
+ * @param o.model - The model.
+ * @param o.prompt - The whole question.
+ * @param o.signal - Ends it.
+ */
+export function runClaudeAsk(o: { cli: ClaudeCli; env: NodeJS.ProcessEnv; cwd: string; model: string; prompt: string; signal: AbortSignal }): Promise<{ ok: true; text: string } | { ok: false; error: string }> {
+  return new Promise((resolve) => {
+    const p = spawn(o.cli.program, [...o.cli.pre, ...claudeAskArgs(o.model)], { cwd: o.cwd, env: o.env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    let out = "";
+    let err = "";
+    const stop = (): void => void p.kill();
+    o.signal.addEventListener("abort", stop, { once: true });
+    p.stdout.on("data", (d: Buffer) => (out = (out + d.toString("utf8")).slice(-200_000)));
+    p.stderr.on("data", (d: Buffer) => (err = (err + d.toString("utf8")).slice(-4000)));
+    p.on("error", (e) => resolve({ ok: false, error: `Claude Code could not start: ${e.message.slice(0, 160)}` }));
+    p.on("close", () => {
+      o.signal.removeEventListener("abort", stop);
+      const r = claudeAskAnswer(out);
+      resolve(r.ok || !err.trim() ? r : { ok: false, error: `${r.error} ${err.trim().slice(-160)}` });
+    });
+    p.stdin.end(o.prompt);
+  });
+}
+
 /** Whether a path exists (the default for {@link findClaude}). */
 export const fileExists = (p: string): boolean => existsSync(p);
