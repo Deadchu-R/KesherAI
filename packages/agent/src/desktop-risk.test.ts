@@ -29,6 +29,11 @@ test("policy files are protected from shell writes, not reads", () => {
   assert.equal(dangerReason("echo hi >> AGENTS.md"), "changes KesherAI's own safety rules");
 });
 
+test("classifyCommand: git branch only reads when it lists", () => {
+  for (const c of ["git branch", "git branch -a", "git branch --show-current", "git branch -vv"]) assert.equal(classifyCommand(c).level, "LOW", c);
+  for (const c of ["git branch -D old", "git branch -m a b", "git branch new-name", "git branch --delete x"]) assert.notEqual(classifyCommand(c).level, "LOW", c);
+});
+
 test("classifyCommand: the riskiest part of a chain wins", () => {
   assert.equal(classifyCommand("git status && ls").level, "LOW");
   assert.equal(classifyCommand("ls && pnpm install").level, "MEDIUM");

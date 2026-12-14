@@ -25,8 +25,8 @@ export interface RiskVerdict {
 /** Commands that only look (no changes): LOW when every part of the chain is one of them. */
 const READ_ONLY = /^(ls|dir|cat|type|head|tail|less|more|grep|rg|findstr|pwd|cd|echo|printf|wc|uniq|diff|which|where|whoami|date|get-childitem|gci|get-content|gc|get-item|get-location|select-string|test-path|true|false)$/i;
 
-/** Read-only git and package-manager subcommands. */
-const READ_ONLY_SUB = /^(git\s+(status|log|diff|show|branch|rev-parse|ls-files|blame|remote\s+-v)\b|(pnpm|npm|yarn)\s+(-s\s+)?(test|typecheck|lint|run\s+(test|typecheck|lint|build))\b)/i;
+/** Read-only git and package-manager subcommands. `git branch` only when it lists (not `-D x`, `-m`, or a new name). */
+const READ_ONLY_SUB = /^(git\s+(status|log|diff|show|rev-parse|ls-files|blame|remote\s+-v)\b|git\s+branch(\s+(-a|-r|-v|-vv|--all|--remotes|--list|--show-current|--verbose))*\s*$|(pnpm|npm|yarn)\s+(-s\s+)?(test|typecheck|lint|run\s+(test|typecheck|lint|build))\b)/i;
 
 /**
  * Classifies a shell command. Every part of a chain is checked (`ls && rm -rf ~` is HIGH); the highest part wins.
