@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decideModel, defaultStrengths, NeedClassifier, needByWords, nextSticky, parseNeed, STICKY_TURNS, type DecideInput, type RouteCandidate } from "./model-router.js";
+import { compactForMobile, decideModel, defaultStrengths, MOBILE_CONTEXT_CHARS, NeedClassifier, needByWords, nextSticky, parseNeed, PC_HEALTH_TIMEOUT_MS, probePcHealth, routeFailover, STICKY_TURNS, type ChatTurn, type DecideInput, type RouteCandidate } from "./model-router.js";
 
 const QWEN: RouteCandidate = { id: "llamacpp/Qwen3.6-27B-Q4_K_M", name: "Qwen3.6-27B", where: "local", strengths: ["tools", "code"], ready: true };
 const DICTA: RouteCandidate = { id: "llamacpp/DictaLM-3.0-24B-Q4_K_M", name: "DictaLM-3.0-24B", where: "local", strengths: ["hebrew"], ready: false, loadSec: 16 };
@@ -112,4 +112,83 @@ test("stickiness: the choice holds for the next turns of the task, then ends", (
   assert.equal(p.modelId, QWEN.id);
   assert.equal(nextSticky(sticky, p, true)?.modelId, QWEN.id);
   assert.equal(nextSticky({ modelId: DICTA.id, left: 1 }, { modelId: DICTA.id, why: "general", swap: false }, false), undefined);
-});
+    });
+
+    // ---- PC ↔ Android failover router (r-20261130-82) ----
+
+    test("PC_HEALTH_TIMEOUT_MS is 300ms per the research spec", () => {
+      assert.equal(PC_HEALTH_TIMEOUT_MS, 300);
+    });
+
+    test("compactForMobile keeps system + newest user + recent turns within budget", () => {
+      const sys: ChatTurn = { role: "system", text: "S".repeat(100) };
+      const old: ChatTurn = { role: "user", text: "O".repeat(5000) };
+      const mid: ChatTurn = { role: "assistant", text: "M".repeat(4000) };
+      const last: ChatTurn = { role: "user", text: "L".repeat(1000) };
+      const { turns, compacted } = compactForMobile([sys, old, mid, last], 6000);
+      assert.ok(compacted, "dropped at least one turn");
+      assert.equal(turns[0]?.role, "system", "system prompt always kept");
+      assert.equal(turns[turns.length - 1]?.role, "user", "newest user message always kept");
+      assert.ok(turns.some((t) => t.text === last.text), "newest user text present");
+      const total = turns.reduce((s, t) => s + t.text.length, 0);
+      assert.ok(total <= 6000, `total ${total} exceeds budget 6000`);
+    });
+
+    test("compactForMobile reports compacted=false when everything fits", () => {
+      const turns: ChatTurn[] = [{ role: "user", text: "hi" }];
+      const r = compactForMobile(turns);
+      assert.equal(r.compacted, false);
+      assert.deepEqual(r.turns, turns);
+    });
+
+    test("routeFailover passes through unchanged when PC is reachable", () => {
+      const turns: ChatTurn[] = [{ role: "user", text: "hello" }];
+      const d = routeFailover({ turns, pcReachable: true, probeMs: 42, pcOnlyTools: ["shell"] });
+      assert.equal(d.runtime, "pc");
+      assert.equal(d.compacted, false);
+      assert.deepEqual(d.filteredTools, []);
+      assert.equal(d.badge.runtime, "pc");
+      assert.equal(d.badge.pcReachable, true);
+      assert.equal(d.badge.probeMs, 42);
+      assert.equal(d.badge.compacted, false);
+      assert.equal(d.turns, turns, "same reference: no copy when PC is up");
+    });
+
+    test("routeFailover falls back to android, compacts context, and strips PC-only tools", () => {
+      const big: ChatTurn[] = [
+        { role: "system", text: "S".repeat(200) },
+        { role: "user", text: "U".repeat(8000) },
+        { role: "assistant", text: "A".repeat(8000) },
+        { role: "user", text: "last question" },
+      ];
+      const d = routeFailover({ turns: big, pcReachable: false, probeMs: 350, pcOnlyTools: ["shell", "filesystem"] });
+      assert.equal(d.runtime, "android");
+      assert.ok(d.compacted, "context was compacted for mobile");
+      assert.ok(d.turns.length < big.length, "some turns dropped");
+      const total = d.turns.reduce((s, t) => s + t.text.length, 0);
+      assert.ok(total <= MOBILE_CONTEXT_CHARS, `compacted size ${total} exceeds ${MOBILE_CONTEXT_CHARS}`);
+      assert.deepEqual([...d.filteredTools].sort(), ["filesystem", "shell"]);
+      assert.equal(d.badge.runtime, "android");
+      assert.equal(d.badge.pcReachable, false);
+      assert.equal(d.badge.probeMs, 350);
+      assert.equal(d.badge.compacted, true);
+    });
+
+    test("routeFailover on android with no PC-only tools returns empty filtered list", () => {
+     const d = routeFailover({ turns: [{ role: "user", text: "hi" }], pcReachable: false });
+     assert.equal(d.runtime, "android");
+     assert.deepEqual(d.filteredTools, []);
+     });
+
+     test("probePcHealth resolves true on 200 within budget, false on timeout or error", async () => {
+     const okFetch = async () => ({ ok: true }) as Response;
+     assert.equal(await probePcHealth("http://x/api/health", 300, okFetch), true);
+     const slowFetch = async (_u: string, init?: RequestInit) => {
+     await new Promise((r) => setTimeout(r, 50));
+     if (init?.signal?.aborted) throw new DOMException("aborted", "AbortError");
+     return { ok: true } as Response;
+     };
+     assert.equal(await probePcHealth("http://x/api/health", 10, slowFetch), false, "aborted before answer");
+     const errFetch = async () => { throw new Error("down"); };
+     assert.equal(await probePcHealth("http://x/api/health", 300, errFetch), false);
+     });

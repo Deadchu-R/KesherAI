@@ -303,3 +303,148 @@ export class NeedClassifier {
 
 /** Cloud model ids that are not for chat (pictures, speech, embeddings): never an Auto pick. */
 export const NOT_CHAT = /image|imagen|veo|tts|embed|audio|live|whisper|dall-?e|moderation|transcri|realtime/i;
+
+// ---- PC ↔ Android failover router (research r-20261130-66, task r-20261130-82) ----
+
+/** How long the PC health probe may take before we consider it unreachable (ms). */
+export const PC_HEALTH_TIMEOUT_MS = 300;
+
+/** The mobile context window budget in characters (~4K tokens × ~3 chars/token, with safety margin). */
+export const MOBILE_CONTEXT_CHARS = 11000;
+
+/** Where inference runs right now. */
+export type FailoverRuntime = "pc" | "android";
+
+/** What the UI badge shows about the active runtime. */
+export interface RuntimeBadge {
+  runtime: FailoverRuntime;
+  /** Whether the PC was reachable at the last probe. */
+  pcReachable: boolean;
+  /** Milliseconds the last health probe took (undefined if never probed). */
+  probeMs?: number;
+  /** Whether context was compacted for the current request. */
+  compacted: boolean;
+}
+
+/** A conversation turn, as the router sees it. */
+export interface ChatTurn {
+  role: "user" | "assistant" | "system";
+  text: string;
+}
+
+/** Input to the failover router for one request. */
+export interface FailoverInput {
+  /** The conversation so far (oldest first). */
+  turns: readonly ChatTurn[];
+  /** Whether the PC answered the last health probe within {@link PC_HEALTH_TIMEOUT_MS}. */
+  pcReachable: boolean;
+  /** Time the last health probe took (ms), for the badge. */
+  probeMs?: number;
+  /** Tool names available on the PC side (filtered out when offline). */
+  pcOnlyTools?: readonly string[];
+}
+
+/** The router's decision for one request. */
+export interface FailoverDecision {
+  /** Which runtime answers this request. */
+  runtime: FailoverRuntime;
+  /** The conversation after compaction (fits the mobile window when on Android). */
+  turns: readonly ChatTurn[];
+  /** Tool names removed because they are PC-only and we fell back to Android. */
+  filteredTools: readonly string[];
+  /** Whether compaction happened. */
+  compacted: boolean;
+  /** Badge state for the UI. */
+  badge: RuntimeBadge;
+}
+
+/**
+ * Compacts a conversation to fit the mobile 4K context window. Keeps the system prompt (if any),
+ * the newest user message, and as many recent turns as fit; drops older turns from the front.
+ *
+ * @param turns - The conversation, oldest first.
+ * @param budget - Character budget (default {@link MOBILE_CONTEXT_CHARS}).
+ * @returns The compacted conversation and whether anything was dropped.
+ */
+export function compactForMobile(turns: readonly ChatTurn[], budget = MOBILE_CONTEXT_CHARS): { turns: ChatTurn[]; compacted: boolean } {
+  if (!turns.length) return { turns: [], compacted: false };
+  const head = turns[0]?.role === "system" ? [turns[0]] : [];
+  const rest = head.length ? turns.slice(1) : [...turns];
+  // Always keep the newest user message.
+  const lastUserIdx = rest.map((t, i) => t.role === "user" ? i : -1).filter((i) => i >= 0).pop();
+  const lastUser = lastUserIdx !== undefined ? rest[lastUserIdx] : undefined;
+  const kept: ChatTurn[] = [...head];
+  let used = head.reduce((s, t) => s + t.text.length, 0);
+  if (lastUser) {
+    kept.push(lastUser);
+    used += lastUser.text.length;
+  }
+  // Fill backwards from the end, skipping the last user we already added.
+  for (let i = rest.length - 1; i >= 0 && used < budget; i--) {
+    if (i === lastUserIdx) continue;
+    const t = rest[i]!;
+    if (used + t.text.length > budget) break;
+    kept.splice(head.length, 0, t);
+    used += t.text.length;
+  }
+  return { turns: kept, compacted: kept.length < turns.length };
+}
+
+/**
+ * Probes the PC's health endpoint with a 300ms timeout. Resolves true when the
+ * PC answers in time, false otherwise. The caller uses this result to drive
+ * {@link routeFailover}.
+ *
+ * @param healthUrl - The PC's health endpoint (e.g. `http://127.0.0.1:PORT/api/health`).
+ * @param timeoutMs - Probe budget in ms (default {@link PC_HEALTH_TIMEOUT_MS}).
+ * @param fetchFn - Override for testing; defaults to globalThis.fetch.
+ * @returns Whether the PC answered within the budget.
+ */
+export async function probePcHealth(
+  healthUrl: string,
+  timeoutMs = PC_HEALTH_TIMEOUT_MS,
+  fetchFn: typeof fetch = fetch,
+): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetchFn(healthUrl, { signal: controller.signal });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Decides which runtime answers a request and prepares the conversation for it.
+ * When the PC is reachable, passes everything through unchanged. When it is not,
+ * falls back to Android: compacts the context to 4K and strips PC-only tools.
+ *
+ * Pure function — no timers, no network. The caller runs the health probe
+ * ({@link probePcHealth}) and passes its result here.
+ *
+ * @param input - The conversation, PC reachability, and tool list.
+ * @returns The runtime, the (possibly compacted) turns, filtered tools, and badge state.
+ */
+export function routeFailover(input: FailoverInput): FailoverDecision {
+  if (input.pcReachable) {
+    return {
+      runtime: "pc",
+      turns: input.turns,
+      filteredTools: [],
+      compacted: false,
+      badge: { runtime: "pc", pcReachable: true, probeMs: input.probeMs, compacted: false },
+    };
+  }
+  const { turns, compacted } = compactForMobile(input.turns);
+  const pcOnly = new Set(input.pcOnlyTools ?? []);
+  return {
+    runtime: "android",
+    turns,
+    filteredTools: input.pcOnlyTools?.length ? [...pcOnly] : [],
+    compacted,
+    badge: { runtime: "android", pcReachable: false, probeMs: input.probeMs, compacted },
+  };
+}
