@@ -59,7 +59,7 @@ export function parseEvalJobs(text: string): EvalJob[] {
     const line = raw.trim();
     if (!line || line.startsWith("//")) continue;
     const j = JSON.parse(line) as EvalJob;
-    if (typeof j.id !== "string" || !SPECIALIST_IDS.includes(j.agent) || !["unity", "unreal", "godot"].includes(j.engine) || typeof j.job !== "string" || typeof j.expect !== "object")
+    if (typeof j.id !== "string" || !SPECIALIST_IDS.includes(j.agent) || !["unity", "unreal", "godot", "web3d"].includes(j.engine) || typeof j.job !== "string" || typeof j.expect !== "object")
       throw new Error(`Line ${i + 1}: needs id, agent, engine, job and expect.`);
     out.push(j);
   }
@@ -68,10 +68,11 @@ export function parseEvalJobs(text: string): EvalJob[] {
 
 /** Each engine's tools in the fake: reads, its console, and every agent's write tools (so a forbidden call is seen). */
 const FAKE: Record<GameEngineId, { reads: string[]; console: string; writes: string[] }> = {
-  unity: { reads: ["unity_status", "unity_inspect_object", "level_describe", "game_find", "read_file"], console: "unity_console", writes: ["unity_create_pbr_material", "unity_texture_settings", "unity_vfx", "unity_blockout", "unity_probuilder", "unity_modify_scene", "unity_create_gameobject", "unity_scene", "make_pbr_texture"] },
-  unreal: { reads: ["unreal_status", "unreal_inspect_level", "game_find", "read_file"], console: "unreal_status", writes: ["unreal_apply_material", "unreal_vfx", "unreal_blockout", "make_pbr_texture"] },
-  godot: { reads: ["godot_status", "godot_tree", "godot_get", "game_find", "read_file"], console: "godot_log", writes: ["godot_edit", "godot_scene"] },
-};
+    unity: { reads: ["unity_status", "unity_inspect_object", "level_describe", "game_find", "read_file"], console: "unity_console", writes: ["unity_create_pbr_material", "unity_texture_settings", "unity_vfx", "unity_blockout", "unity_probuilder", "unity_modify_scene", "unity_create_gameobject", "unity_scene", "make_pbr_texture"] },
+    unreal: { reads: ["unreal_status", "unreal_inspect_level", "game_find", "read_file"], console: "unreal_status", writes: ["unreal_apply_material", "unreal_vfx", "unreal_blockout", "make_pbr_texture"] },
+    godot: { reads: ["godot_status", "godot_tree", "godot_get", "game_find", "read_file"], console: "godot_log", writes: ["godot_edit", "godot_scene"] },
+    web3d: { reads: ["list_files", "read_file", "search"], console: "run_command", writes: ["write_file", "edit_file"] },
+  };
 
 /**
  * A fake engine for one job: every tool answers plausibly and records its call; the console follows the job's script.

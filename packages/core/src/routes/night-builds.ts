@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
-import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { createReadStream, existsSync } from "node:fs";
+import { readFile, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { KesherServices } from "../services.js";
 import { findGameProjects, type GameProject } from "../game-projects.js";
@@ -90,5 +90,19 @@ export async function nightBuildRoutes(app: FastifyInstance, s: KesherServices):
     const log = await readFile(r.logFile, "utf8").catch(() => "");
     if (req.query.full === "1") return { text: log.split(/\r?\n/).slice(-400).join("\n").slice(-60_000), errors: trimLog(log).errors };
     return trimLog(log);
+  });
+
+  /**
+   * Serves the APK of a night build for install over local Wi-Fi/hub. The phone opens this link from the scorecard;
+   * the browser triggers the install prompt on Android. Only local requests are allowed.
+   */
+  app.get<{ Params: { id: string } }>("/api/games/night/:id/apk", async (req, reply) => {
+    if (!isLocalRequest(req)) return reply.code(403).send({ error: "Local only." });
+    const r = (await store.results()).find((x) => x.id === req.params.id);
+    if (!r || !r.apkPath) return reply.code(404).send({ error: "No APK for this build." });
+    const st = await stat(r.apkPath).catch(() => undefined);
+    if (!st || !st.isFile()) return reply.code(404).send({ error: "APK file missing." });
+    const name = `${r.name}-${r.slot}.apk`.replace(/[^\w.-]+/g, "_");
+    return reply.header("content-length", st.size).header("content-disposition", `attachment; filename="${name}"`).type("application/vnd.android.package-archive").send(createReadStream(r.apkPath));
   });
 }

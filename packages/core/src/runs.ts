@@ -61,21 +61,21 @@ export async function markOldRunChats(library: Library, markerFile: string, task
 
 /**
  * Archives finished runs (done or failed) that ended more than {@link RUN_ARCHIVE_DAYS} days ago: they get `archivedAt`
- * and leave the Runs list (GET /api/runs?archived=1 still lists them). The conversation itself is never deleted.
+ * and leave the Runs list (GET /api/runs?archived=1 still lists them). Drop the step log but keep the messages.
  *
  * @param library - The loaded library.
  * @param setRun - Patches a run's mark (ConversationManager.setRun).
  * @param now - The time (ms).
  * @returns The folders of the archived runs' chats, for the worktree sweep.
  */
-export async function archiveOldRuns(library: Pick<Library, "listConversations">, setRun: (id: string, patch: { archivedAt: number }) => Promise<unknown>, now = Date.now()): Promise<string[]> {
+export async function archiveOldRuns(library: Pick<Library, "listConversations">, setRun: (id: string, patch: { archivedAt: number; logDeletedAt: number }) => Promise<unknown>, now = Date.now()): Promise<string[]> {
   const limit = now - RUN_ARCHIVE_DAYS * 86_400_000;
   const folders: string[] = [];
   for (const c of library.listConversations()) {
     const r = c.run;
     if (!r || r.archivedAt || (r.status !== "done" && r.status !== "failed")) continue;
     if ((r.endedAt || r.startedAt) >= limit) continue;
-    await setRun(c.id, { archivedAt: now });
+    await setRun(c.id, { archivedAt: now, logDeletedAt: now });
     const dir = c.worktree?.path ?? c.workspace;
     if (dir) folders.push(dir);
   }

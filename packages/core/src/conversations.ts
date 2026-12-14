@@ -1042,6 +1042,8 @@ export class ConversationManager {
       session?.setUnattended(false);
       return this.deps.library.saveConversation(base);
     }
+    // Clear the live log too so a later session save cannot restore archived steps.
+    if (patch.logDeletedAt !== undefined) base.events.length = 0;
     return this.deps.library.saveConversation({ ...base, run: { ...run, ...patch } });
   }
 

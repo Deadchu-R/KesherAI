@@ -16,7 +16,7 @@ export const CHECK_NAMES: Readonly<Record<VerifyStep, { he: string; en: string }
 };
 
 /** The engines' names on the card. */
-export const ENGINE_NAMES = { unity: "Unity", unreal: "Unreal", godot: "Godot" } as const;
+export const ENGINE_NAMES = { unity: "Unity", unreal: "Unreal", godot: "Godot", web3d: "Web/3D" } as const;
 
 /** @returns The mark a check shows: ✓ passed, ✗ failed, – did not run. */
 export function checkMark(c: VerifyCheck): "✓" | "✗" | "–" {
