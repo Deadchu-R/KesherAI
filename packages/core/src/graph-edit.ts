@@ -133,9 +133,8 @@ export function graphTools(kind: "unreal" | "unity", b: Bridge, registry: Provid
         // response so the model gets actionable fallback instructions instead
         // of a stack trace.
         if (kind === "unreal") {
-          const info = await (b as UnrealBridge).info?.().catch(() => undefined);
-          const engine = String(info?.engine ?? "").trim();
-          if (/^4\.27\b/.test(engine)) {
+                    const engine = String((b as UnrealBridge).engineVersion() ?? "").trim();
+                    if (/^4\.27\b/.test(engine)) {
             return {
               output: JSON.stringify({
                 unsupported_on_ue4_27: true,

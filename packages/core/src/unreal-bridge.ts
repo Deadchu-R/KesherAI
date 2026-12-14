@@ -1103,6 +1103,11 @@ export class UnrealBridge {
     return { path, queued: true };
   }
 
+  /** The engine version reported by the connected editor (e.g. "4.27.2", "5.4.0"), or undefined when unknown. */
+  engineVersion(): string | undefined {
+    return this.info?.engine;
+  }
+
   /** When a Blueprint last compiled in the editor (ms), for the page to read the graph again. */
   private changedAt = 0;
 
