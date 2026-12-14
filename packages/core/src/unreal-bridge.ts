@@ -50,7 +50,7 @@ export interface QueuedEdit {
    * specialist (unreal_blockout): `path` is the level, `ops` the actors for `level_spawn`. "vfx": a Niagara system
    * made by the VFX specialist (unreal_vfx): `path` is the new asset, `ops` has one spec for `vfx_create`.
    */
-  kind?: "create" | "material" | "spawn" | "vfx";
+  kind?: "create" | "material" | "niagara_params" | "niagara_scalability" | "spawn" | "vfx";
   /** For "create": the parent class (Actor, Pawn, Character, GameModeBase, PlayerController, ActorComponent, UserWidget…). */
   parent?: string;
   at: string;
