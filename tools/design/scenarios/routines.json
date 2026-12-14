@@ -581,7 +581,7 @@
            "wait": "form.pl-inputs"
           },
           {
-           "select": "select >> nth=1",
+           "fill": "select >> nth=1",
            "value": "inbox-run"
           },
           {
@@ -1181,7 +1181,7 @@
           "phone"
          ],
          "locale": "he",
-         "id": "RoutinesInboxRun",
+         "id": "RoutinesInboxRunSummary",
          "title": "שגרה חדשה: פעולת \"הרצת משימה מתיבת המשימות\" עם רשימת משימות מ-?fields=summary (waiting/failed/partial/deferred-quota)",
          "titleEn": "New routine: \"Run an inbox task\" action with the task list from ?fields=summary (waiting/failed/partial/deferred-quota)",
          "route": "#/pipelines",
@@ -1264,10 +1264,8 @@
            "wait": "form"
           },
           {
-           "select": "select >> nth=1",
-           "values": [
-            "inbox-run"
-           ]
+           "fill": "select >> nth=1",
+           "value": "inbox-run"
           },
           {
            "waitMs": 500

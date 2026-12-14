@@ -224,10 +224,12 @@ class CdpLocator implements PwLocator {
   async fill(v: string, o: { timeout?: number } = {}): Promise<void> {
     await this.need(o.timeout);
     // The native setter and an input event, so frameworks that track the value see it.
-    await this.page.evaluate(probe(this.sel, `el.focus(); const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    await this.page.evaluate(probe(this.sel, `el.focus(); const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
       const set = Object.getOwnPropertyDescriptor(proto, "value")?.set; if (set) set.call(el, ${JSON.stringify(v)}); else el.value = ${JSON.stringify(v)};
       el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); return true;`));
   }
+  /** Chooses the option with this value (a <select> takes it the same way as fill). */
+  async selectOption(v: string, o: { timeout?: number } = {}): Promise<unknown> { return this.fill(v, o); }
   async scrollIntoViewIfNeeded(o: { timeout?: number } = {}): Promise<void> { await this.need(o.timeout, false); }
   async evaluate(fn: (el: Element) => void): Promise<void> {
     // A compiled arrow may call esbuild's `__name`: given an empty one so it still runs in the page.

@@ -159,6 +159,7 @@ export interface PwLocator {
   click(o?: { timeout?: number; force?: boolean }): Promise<void>;
   waitFor(o?: { timeout?: number }): Promise<void>;
   fill(v: string, o?: { timeout?: number }): Promise<void>;
+  selectOption(v: string, o?: { timeout?: number }): Promise<unknown>;
   hover(o?: { timeout?: number }): Promise<void>;
   scrollIntoViewIfNeeded(o?: { timeout?: number }): Promise<void>;
   evaluate(fn: (el: Element) => void): Promise<void>;
@@ -203,7 +204,14 @@ async function runStep(page: PwPage, s: DesignStep): Promise<void> {
     await page.evaluate(`localStorage.setItem(${JSON.stringify(s.local.key)}, ${JSON.stringify(s.local.value)}); location.reload()`);
     await page.waitForTimeout(1200);
   }
-  else if ("fill" in s) await page.locator(s.fill).first().fill(s.value, T);
+  else if ("fill" in s) {
+    // A <select> takes its value as the chosen option (Playwright's fill refuses a select at once).
+    const el = page.locator(s.fill).first();
+    await el.fill(s.value, T).catch(async (e: unknown) => {
+      if (!/not an? <input>|<select>/i.test(String((e as Error)?.message))) throw e;
+      await el.selectOption(s.value, T);
+    });
+  }
   else if ("hover" in s) await page.locator(s.hover).first().hover(T);
   else if ("scroll" in s) await page.locator(s.scroll).first().scrollIntoViewIfNeeded(T);
   else if ("top" in s) {
