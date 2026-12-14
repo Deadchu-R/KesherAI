@@ -19,6 +19,7 @@ export { FlightSiteSearch, type FlightRowsResult } from "./flight-sites.js";
 export { StaySearchService, type StaysResult } from "./stays.js";
 export { TourSearchService, type ToursResult } from "./tours.js";
 export { tripFromLink, tripFromLinkText, type TripFromLinkResult, type TripPlace } from "./trip-from-link.js";
+export { runSocialMediaWorker, type SocialMediaResult, type SocialMediaWorkerOptions } from "./social-media-worker.js";
 export type { PageRead, PrivateReader } from "./site-read.js";
 export { TripWeather } from "./weather.js";
 export { SavedTravel, type SavedItem } from "./saved.js";
