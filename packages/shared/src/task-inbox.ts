@@ -818,6 +818,11 @@ export interface InboxTaskView extends InboxTaskSpec {
    * executor is expected back (the row shows "↪ moved from X (quota)").
    */
   movedFrom?: InboxMove;
+  /**
+   * GhostCLI server cuts (502/52x, "did not complete the request") in a row for this task: kept on the task so a restart
+   * does not reset it; cleared when a run ends any other way or the task moves on.
+   */
+  serverDrops?: number;
   /** When a stale-Run pass sent it to Claude's lead channel (the chain's `claude` step; sent once per task). */
   staleLeadAt?: number;
   /** Quota moves since the task last started (quota-failover.ts: at most 3 without a start in between). */

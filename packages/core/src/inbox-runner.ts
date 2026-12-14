@@ -541,8 +541,11 @@ export function ghostcliLanes(parallel: number | undefined, serialUntil: number,
  * @param t - The task.
  * @param busy - Ids of tasks running now on another executor.
  */
-export function ghostcliMayPull(t: Pick<InboxTaskView, "id" | "runBy" | "executor" | "status" | "onlyThis" | "kind" | "risk" | "sensitivity">, busy: ReadonlySet<string>): boolean {
+export function ghostcliMayPull(t: Pick<InboxTaskView, "id" | "runBy" | "executor" | "status" | "onlyThis" | "kind" | "risk" | "sensitivity" | "movedFrom">, busy: ReadonlySet<string>): boolean {
   if (busy.has(t.id)) return false;
+  // A task that already left GhostCLI (its server cut it, or a limit) never comes back by a free lane: no bouncing
+  // (14.12: tasks moved off after 3 server cuts were pulled back at once and cut again, 15 times each).
+  if (t.movedFrom && (t.movedFrom.from === "ghostcli" || t.movedFrom.via?.includes("ghostcli"))) return false;
   if (t.status !== "waiting" && t.status !== "deferred-quota") return false;
   if (t.runBy !== "opencode" && t.runBy !== "gemini-code") return false;
   if (t.kind === "research") return false;
@@ -672,8 +675,6 @@ export class TaskInbox {
   private ghostcliWake?: () => void;
   /** After a "too many at once" answer: until when GhostCLI runs one task at a time (ms). */
   private ghostcliSerialUntil = 0;
-  /** Transient (5xx) GhostCLI failures per task id, for the retry backoff. */
-  private readonly transientTries = new Map<string, number>();
   /** The last GhostCLI runs (start, end, model, outcome, error class) for a support report; the last 100. */
   private readonly ghostcliRunLog: GhostcliRunLog[] = [];
   /** The Gemini code loop (one task at a time, beside the other services') and the stop for its running task. */
@@ -3548,13 +3549,15 @@ export class TaskInbox {
     if (transient) {
       // GhostCLI's server answered 502/503/504/52x or cut the answer: not a failure of the task. The next run continues
       // from the work kept so far; it waits (2, 5 min) and goes again; the third cut moves it to another executor when it
-      // is not marked sensitive (Roee, 11.12), else it waits 15 min once more and then stops.
-      const tries = (this.transientTries.get(t.id) ?? 0) + 1;
-      this.transientTries.set(t.id, tries);
+      // is not marked sensitive (Roee, 11.12), else it waits 15 min once more and then stops. The count is kept on the
+      // task (`serverDrops`), so a restart or the last wait does not start it again from one (14.12: endless retries).
+      const tries = (t.serverDrops ?? 0) + 1;
+      t.serverDrops = tries;
       const kept = t.pushed && t.branch.endsWith("-partial") ? t.branch : undefined;
       t.handoff = { from: t.runBy, to: t.runBy as HandoffTarget, at: this.now(), ...(kept ? { branch: kept } : {}), note: serverDropNote({ drops: tries, ...(kept ? { branch: kept } : {}), ...(t.summary ? { summary: t.summary } : {}), ...(t.acceptance ? { acceptance: t.acceptance } : {}) }, this.d.me ?? {}) };
       if (tries >= SERVER_DROPS_BEFORE_MOVE && (await this.moveOffGhostcli(t, `its server cut ${tries} runs in a row`))) {
-        this.transientTries.delete(t.id);
+        delete t.serverDrops;
+        await this.save();
         return;
       }
       const mins = TRANSIENT_BACKOFF_MIN[tries - 1];
@@ -3564,8 +3567,13 @@ export class TaskInbox {
         await this.save();
         return;
       }
-      this.transientTries.delete(t.id);
-    } else this.transientTries.delete(t.id);
+      // Out of waits and nowhere to move: it stops here for review (the work so far stays on its -partial branch).
+      Object.assign(t, { status: "failed" as InboxStatus, note: `שרת GhostCLI חתך את המשימה ${tries} פעמים ברצף — נעצרה לבדיקה / GhostCLI's server cut this task ${tries} times in a row: stopped for review.` });
+      delete t.retryAt;
+      delete t.serverDrops;
+      await this.save();
+      return;
+    } else delete t.serverDrops;
     if (concurrent) {
       // Not a failure of the task: it waits and goes again while GhostCLI runs one task at a time.
       Object.assign(t, { status: "waiting" as InboxStatus, note: "GhostCLI: יותר מדי בקשות במקביל — משימה אחת בכל פעם לשעה; המשימה תרוץ שוב / too many requests at once: one task at a time for an hour; this task goes again." });

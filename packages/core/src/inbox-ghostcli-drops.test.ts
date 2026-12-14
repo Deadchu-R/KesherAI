@@ -78,6 +78,41 @@ test("ghostcli: a cut answer keeps the work and the next run continues it; the t
   }
 });
 
+test("ghostcli: with nowhere to move, the cut count survives a restart and the fourth cut stops the task (14.12: no endless retries)", async () => {
+  const id = "c-20261214-91";
+  const { root, repo } = await setup({ [id]: TASK(id, "ghostcli") });
+  const { coder, runs } = cuttingCoder();
+  let clock = Date.now();
+  const noMove = { ...settings, failover: { enabled: false } };
+  try {
+    const first = inboxFor(repo, root, coder, noMove, () => clock).inbox;
+    await first.sync();
+    await first.pumpGhostcli();
+    await first.idle();
+    assert.equal((await first.task(id)).serverDrops, 1);
+    // A restart (a new inbox on the same data) keeps the count.
+    const { inbox } = inboxFor(repo, root, coder, noMove, () => clock);
+    await inbox.sync();
+    assert.equal((await inbox.task(id)).serverDrops, 1, "the count is saved with the task");
+    for (const wait of [3, 6, 16]) {
+      clock += wait * 60_000;
+      await inbox.pumpGhostcli();
+      await inbox.idle();
+    }
+    const t = await inbox.task(id);
+    assert.equal(runs.length, 4);
+    assert.equal(t.status, "failed", t.note);
+    assert.match(t.note ?? "", /cut this task 4 times in a row: stopped for review/);
+    assert.equal(t.serverDrops, undefined);
+    clock += 60 * 60_000;
+    await inbox.pumpGhostcli();
+    await inbox.idle();
+    assert.equal(runs.length, 4, "a stopped task does not run again by itself");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("ghostcli: a task marked sensitive at intake is never sent to GhostCLI, so no cut can move it to another provider", async () => {
   const id = "c-20261211-72";
   const { root, repo } = await setup({ [id]: TASK(id, "ghostcli").replace("Add a clear button", "Rotate the API token") });
