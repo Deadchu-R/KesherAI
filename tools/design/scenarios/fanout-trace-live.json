@@ -1,0 +1,387 @@
+{
+ "group": "צ'אט · Chat",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/conversations/c911",
+   "method": "GET",
+   "json": {
+    "id": "c911",
+    "projectId": null,
+    "title": "מנועי הקראה בעברית",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "20m"
+    },
+    "updatedAt": {
+     "$ago": "3m"
+    },
+    "messageCount": 3,
+    "session": {
+     "id": "c911",
+     "status": "running",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "4m"
+      },
+      "type": "user",
+      "text": "תבדוק עם צוות אילו מנועי הקראה בעברית רצים אצלי"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "4m"
+      },
+      "type": "tool_call",
+      "callId": "c911t",
+      "name": "fanout_synthesize",
+      "input": {
+       "question": "אילו מנועי הקראה בעברית רצים מקומית על כרטיס 12 GB, ומה האיכות של כל אחד?"
+      }
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "tool_result",
+      "callId": "c911t",
+      "name": "fanout_synthesize",
+      "ok": true,
+      "output": "Team answer ready.",
+      "surface": {
+       "kind": "fanout-trace",
+       "data": {
+        "question": "אילו מנועי הקראה בעברית רצים מקומית על כרטיס 12 GB, ומה האיכות של כל אחד?",
+        "at": {
+         "$agoMs": "3m"
+        },
+        "ms": 26400,
+        "hops": [
+         {
+          "role": "planner",
+          "model": "llamacpp/Qwen3.8-27B-Q4_K_M",
+          "ms": 2100,
+          "text": "חילקתי לשלוש שאלות קטנות."
+         },
+         {
+          "role": "worker",
+          "index": 0,
+          "subtask": "מנועי TTS בעברית שרצים בלי ענן",
+          "model": "google/gemini-flash-latest",
+          "ms": 14200,
+          "findings": [
+           "Piper עם קול עברי פתוח",
+           "Coqui XTTS v2 תומך עברית חלקית"
+          ],
+          "confidence": 0.82,
+          "tokens": 1240
+         },
+         {
+          "role": "worker",
+          "index": 1,
+          "subtask": "כמה זיכרון כרטיס כל מנוע צריך",
+          "model": "llamacpp/qwen3-14b-q4",
+          "ms": 9800,
+          "findings": [
+           "Piper פחות מ-1 GB",
+           "XTTS בערך 4 GB"
+          ],
+          "confidence": 0.74,
+          "tokens": 860
+         },
+         {
+          "role": "worker",
+          "index": 2,
+          "subtask": "השוואת איכות לפי מבחני שמיעה",
+          "model": "openrouter/deepseek-v3.2",
+          "ms": 21500,
+          "findings": [
+           "XTTS טבעי יותר",
+           "Piper מהיר פי 6"
+          ],
+          "confidence": 0.66,
+          "openQuestions": [
+           "האם יש קול נשי עברי לפייפר?"
+          ],
+          "tokens": 1520
+         }
+        ]
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/c911/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  },
+  {
+   "url": "**/api/conversations/c914",
+   "method": "GET",
+   "json": {
+    "id": "c914",
+    "projectId": null,
+    "title": "Hebrew TTS engines",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "20m"
+    },
+    "updatedAt": {
+     "$ago": "3m"
+    },
+    "messageCount": 3,
+    "session": {
+     "id": "c914",
+     "status": "running",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "4m"
+      },
+      "type": "user",
+      "text": "Ask a team which Hebrew TTS engines run here"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "4m"
+      },
+      "type": "tool_call",
+      "callId": "c914t",
+      "name": "fanout_synthesize",
+      "input": {
+       "question": "Which Hebrew text-to-speech engines run locally on a 12 GB card, and how good is each?"
+      }
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "tool_result",
+      "callId": "c914t",
+      "name": "fanout_synthesize",
+      "ok": true,
+      "output": "Team answer ready.",
+      "surface": {
+       "kind": "fanout-trace",
+       "data": {
+        "question": "Which Hebrew text-to-speech engines run locally on a 12 GB card, and how good is each?",
+        "at": {
+         "$agoMs": "3m"
+        },
+        "ms": 26400,
+        "hops": [
+         {
+          "role": "planner",
+          "model": "llamacpp/Qwen3.8-27B-Q4_K_M",
+          "ms": 2100,
+          "text": "Split into 3 questions."
+         },
+         {
+          "role": "worker",
+          "index": 0,
+          "subtask": "Hebrew TTS engines that run without the cloud",
+          "model": "google/gemini-flash-latest",
+          "ms": 14200,
+          "findings": [
+           "Piper with an open Hebrew voice",
+           "Coqui XTTS v2 has partial Hebrew"
+          ],
+          "confidence": 0.82,
+          "tokens": 1240
+         },
+         {
+          "role": "worker",
+          "index": 1,
+          "subtask": "How much video memory each engine needs",
+          "model": "llamacpp/qwen3-14b-q4",
+          "ms": 9800,
+          "findings": [
+           "Piper under 1 GB",
+           "XTTS about 4 GB"
+          ],
+          "confidence": 0.74,
+          "tokens": 860
+         },
+         {
+          "role": "worker",
+          "index": 2,
+          "subtask": "Quality from listening tests",
+          "model": "openrouter/deepseek-v3.2",
+          "ms": 21500,
+          "findings": [
+           "XTTS sounds more natural",
+           "Piper is 6x faster"
+          ],
+          "confidence": 0.66,
+          "openQuestions": [
+           "Is there a female Hebrew voice for Piper?"
+          ],
+          "tokens": 1520
+         }
+        ]
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/c914/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  }
+ ],
+ "boards": [
+  {
+   "id": "FanoutTraceLive",
+   "title": "תשובת צוות בצ׳אט בזמן עבודה · עקבות סגורות ועצירה למענה עכשיו",
+   "titleEn": "Live team answer in chat · Collapsed trace and stop to answer now",
+   "replaces": "FanoutTraceCard",
+   "locale": "he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "route": "#/c/c911",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "steps": [
+    {
+     "wait": ".ft-card .ft-toggle[aria-expanded=\"false\"]"
+    },
+    {
+     "wait": ".ft-card .ft-foot button:first-child:not(:last-child)"
+    },
+    {
+     "top": ".ft-card"
+    }
+   ]
+  },
+  {
+   "id": "FanoutTraceLiveExpanded",
+   "title": "תשובת צוות בצ׳אט · עקבות פתוחות עם משימה, מודל, זמן וטוקנים לכל עובד",
+   "titleEn": "Team answer in chat · Expanded trace with each worker’s task, model, duration and tokens",
+   "locale": "he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "route": "#/c/c911",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "steps": [
+    {
+     "wait": ".ft-card .ft-toggle[aria-expanded=\"false\"]"
+    },
+    {
+     "click": ".ft-card .ft-toggle"
+    },
+    {
+     "wait": ".ft-card .ft-toggle[aria-expanded=\"true\"]"
+    },
+    {
+     "wait": ".ft-card .ft-workers li"
+    },
+    {
+     "wait": ".ft-card .ft-foot button:first-child:not(:last-child)"
+    },
+    {
+     "top": ".ft-card"
+    }
+   ]
+  },
+  {
+   "id": "FanoutTraceLiveEnglish",
+   "title": "תשובת צוות בצ׳אט באנגלית · עקבות סגורות ועצירה למענה עכשיו",
+   "titleEn": "Live team answer in English · Collapsed trace and stop to answer now",
+   "locale": "en",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "route": "#/c/c914",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "steps": [
+    {
+     "wait": ".ft-card .ft-toggle[aria-expanded=\"false\"]"
+    },
+    {
+     "wait": ".ft-card .ft-foot button:first-child:not(:last-child)"
+    },
+    {
+     "top": ".ft-card"
+    }
+   ]
+  },
+  {
+   "id": "FanoutTraceLiveExpandedEnglish",
+   "title": "תשובת צוות בצ׳אט באנגלית · עקבות פתוחות עם עלות בטוקנים לכל עובד",
+   "titleEn": "Team answer in English · Expanded trace with per-worker token cost",
+   "locale": "en",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "route": "#/c/c914",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "steps": [
+    {
+     "wait": ".ft-card .ft-toggle[aria-expanded=\"false\"]"
+    },
+    {
+     "click": ".ft-card .ft-toggle"
+    },
+    {
+     "wait": ".ft-card .ft-toggle[aria-expanded=\"true\"]"
+    },
+    {
+     "wait": ".ft-card .ft-workers li"
+    },
+    {
+     "wait": ".ft-card .ft-foot button:first-child:not(:last-child)"
+    },
+    {
+     "top": ".ft-card"
+    }
+   ]
+  }
+ ]
+}
