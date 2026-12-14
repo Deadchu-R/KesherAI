@@ -259,6 +259,8 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     if (!text || !s.leadInbox) return reply.code(400).send({ error: "Write what Claude should look at." });
     return s.leadInbox.send(String(req.body?.kind ?? "question"), text);
   });
+  /** The night lead watchdog (night-lead-watchdog.ts): its events and the morning report's section (Markdown). */
+  app.get("/api/night-lead", async () => ({ events: s.nightLead?.list() ?? [], report: s.nightLead?.report() ?? "" }));
 
   /**
    * The lead's morning pass (lead-morning.ts): the proposals waiting as approval cards, the owner's answer to one
