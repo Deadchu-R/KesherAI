@@ -61,6 +61,55 @@ export function estimateTaskSteps(t: StepEstimateInput): number {
   return Math.min(MAX_STEPS, Math.max(MIN_STEPS, Math.round(n)));
 }
 
+// ── Predictive token budget and runaway interceptor (CH-5): a task's token budget from its step estimate, and one
+// reflection nudge when the run runs away (past RUNAWAY_FACTOR steps with no accepted edit).
+
+/** The rough tokens of one agent step (a model call plus its tool calls and results). */
+export const TOKENS_PER_STEP = 3_000;
+/** A run is a runaway when it has taken this many times its estimated steps. */
+export const RUNAWAY_FACTOR = 2.5;
+
+/**
+ * The rough token budget for a task: its step estimate times the tokens of one step.
+ *
+ * @param t - The task's own fields (the same input as {@link estimateTaskSteps}).
+ * @returns A whole number of tokens.
+ */
+export function estimateTaskTokenBudget(t: StepEstimateInput): number {
+  return estimateTaskSteps(t) * TOKENS_PER_STEP;
+}
+
+/** What {@link runawayNudge} reads. */
+export interface RunawayInput {
+  /** Tool steps so far. */
+  steps: number;
+  /** The estimate made when the task was queued. */
+  estSteps: number;
+  /** Accepted edits so far (0: nothing the task changed was accepted). */
+  acceptedEdits: number;
+  /** The nudge already fired once for this run. */
+  nudged?: boolean;
+}
+
+/** The runaway reflection nudge, Hebrew. */
+export const RUNAWAY_NUDGE_HE = "[KesherAI] הרצה ארוכה יותר מהצפוי מאוד בלי שינוי שאושר: עצור, בדוק את מה שנעשה עד כה וסיכם את התוצאה או החסמים, במקום להמשיך באותו כיוון.";
+/** The runaway reflection nudge, English. */
+export const RUNAWAY_NUDGE_EN = "[KesherAI] This run is far past its expected steps with no accepted edit: stop, review what was done so far and summarize the result or the blockers, instead of continuing the same way.";
+
+/**
+ * The runaway interceptor's one reflection nudge: when a run has taken {@link RUNAWAY_FACTOR} times its estimated
+ * steps with no accepted edit, it is asked once to reflect instead of looping on.
+ *
+ * @param r - The run's progress.
+ * @param he - Hebrew (else English).
+ * @returns The nudge text, or undefined when it does not fire (already past it, an edit was accepted, or it fired).
+ */
+export function runawayNudge(r: RunawayInput, he: boolean): string | undefined {
+  if (r.nudged || r.acceptedEdits > 0 || r.estSteps <= 0) return undefined;
+  if (r.steps < r.estSteps * RUNAWAY_FACTOR) return undefined;
+  return he ? RUNAWAY_NUDGE_HE : RUNAWAY_NUDGE_EN;
+}
+
 // ── Readable steps (Roee, 24.11: "it isn't clear what each step means"): an agent's step (a tool and its arguments) as
 // one plain line for the task card, the hub and the phone. Only a short target is kept, the user folder as `~`.
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { estimateTaskSteps, researchParts } from "./task-steps.js";
+import { estimateTaskSteps, estimateTaskTokenBudget, TOKENS_PER_STEP, runawayNudge, RUNAWAY_FACTOR, researchParts } from "./task-steps.js";
 
 const base = { runBy: "antigravity", maxFiles: 4, goal: "x".repeat(100), check: "" } as const;
 
@@ -40,7 +40,29 @@ test("a step in plain words, with the user folder hidden", async () => {
 });
 
 test("a summary task (no check field, as /api/task-inbox?fields=summary sends it) does not throw", () => {
-  const light = { runBy: "antigravity", maxFiles: 4, goal: "x".repeat(100) } as unknown as Parameters<typeof estimateTaskSteps>[0];
+  test("the token budget is the step estimate times the tokens of one step", () => {
+  const est = estimateTaskSteps(base);
+  assert.equal(estimateTaskTokenBudget(base), est * TOKENS_PER_STEP);
+  assert.equal(estimateTaskTokenBudget({ ...base, kind: "research" }), estimateTaskSteps({ ...base, kind: "research" }) * TOKENS_PER_STEP);
+});
+
+const est = estimateTaskSteps(base);
+test("the runaway nudge fires once, at 2.5x the estimate with no accepted edit", () => {
+  // Not yet a runaway: under the factor, or an edit was accepted, or it already fired.
+  assert.equal(runawayNudge({ steps: est * 2, estSteps: est, acceptedEdits: 0 }, true), undefined);
+  assert.equal(runawayNudge({ steps: est * 3, estSteps: est, acceptedEdits: 1 }, true), undefined);
+  assert.equal(runawayNudge({ steps: est * 3, estSteps: est, acceptedEdits: 0, nudged: true }, true), undefined);
+  // At 2.5x with no accepted edit: one nudge, Hebrew and English.
+  const he = runawayNudge({ steps: est * 2.5, estSteps: est, acceptedEdits: 0 }, true);
+  const en = runawayNudge({ steps: est * 2.5, estSteps: est, acceptedEdits: 0 }, false);
+  assert.match(he!, /^\[KesherAI\] /);
+  assert.match(en!, /^\[KesherAI\] /);
+  assert.notEqual(he, en);
+  // A zero estimate never nudges.
+  assert.equal(runawayNudge({ steps: 100, estSteps: 0, acceptedEdits: 0 }, false), undefined);
+});
+
+const light = { runBy: "antigravity", maxFiles: 4, goal: "x".repeat(100) } as unknown as Parameters<typeof estimateTaskSteps>[0];
   assert.equal(estimateTaskSteps(light), estimateTaskSteps({ ...base }));
 });
 
