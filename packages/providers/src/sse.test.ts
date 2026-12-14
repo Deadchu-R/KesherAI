@@ -1,6 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readSSE } from "./sse.js";
+import { fetchOk, readSSE, type HttpError } from "./sse.js";
+
+test("fetchOk retains a long error body only in memory alongside quota headers", async (t) => {
+  const body = JSON.stringify({ message: "x".repeat(500), status: "RESOURCE_EXHAUSTED" });
+  t.mock.method(globalThis, "fetch", async () => new Response(body, { status: 429, headers: { "Retry-After": "17", "X-RateLimit-Remaining": "0" } }));
+  await assert.rejects(fetchOk("mock", {}), (error: HttpError) => {
+    assert.equal(error.status, 429);
+    assert.deepEqual(error.rateHeaders, { "retry-after": "17", "x-ratelimit-remaining": "0" });
+    assert.equal(error.body, body);
+    assert.ok(!JSON.stringify(error).includes("RESOURCE_EXHAUSTED"));
+    return true;
+  });
+});
 
 function streamOf(...chunks: string[]): ReadableStream<Uint8Array> {
   const enc = new TextEncoder();

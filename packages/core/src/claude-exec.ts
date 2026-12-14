@@ -316,6 +316,8 @@ export function killTree(child: ChildProcess): void {
 
 /** How one run ended. */
 export interface ClaudeRunEnd {
+  /** Original failed result for in-memory quota parsing only. */
+  rawError?: unknown;
   code: number | null;
   /** The last `result` (undefined when it ended without one). */
   result?: { ok: boolean; text: string; subtype?: string };
@@ -349,6 +351,7 @@ export function runClaude(o: { cli: ClaudeCli; cwd: string; args: string[]; prom
     let pending = 0;
     let closed = false;
     let stderr = "";
+    let rawError: unknown;
     let result: ClaudeRunEnd["result"];
     let limit: ClaudeRunEnd["limit"];
     let tokens = 0;
@@ -373,6 +376,7 @@ export function runClaude(o: { cli: ClaudeCli; cwd: string; args: string[]; prom
       for (const e of parseClaudeLine(line)) {
         if (e.kind === "limit" && e.status === "rejected") limit = { ...(e.resetsAt ? { until: e.resetsAt } : {}) };
         if (e.kind === "result") {
+          rawError = e.ok ? undefined : line;
           result = { ok: e.ok, text: e.text, ...(e.subtype ? { subtype: e.subtype } : {}) };
           tokens += e.tokens ?? 0;
           const l = !e.ok ? usageLimitOf(e.text) : undefined;
@@ -393,7 +397,8 @@ export function runClaude(o: { cli: ClaudeCli; cwd: string; args: string[]; prom
         const l = usageLimitOf(stderr);
         if (l) limit = l;
       }
-      resolve({ code, ...(result ? { result } : {}), ...(tokens ? { tokens } : {}), ...(limit ? { limit } : {}), stderr: stderr.trim() });
+      const end = { code, ...(result ? { result } : {}), ...(tokens ? { tokens } : {}), ...(limit ? { limit } : {}), stderr: stderr.trim() };
+      resolve(Object.defineProperty(end, "rawError", { value: rawError }));
     });
     void send(o.prompt);
     o.attach?.(send);

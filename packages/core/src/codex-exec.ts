@@ -240,6 +240,8 @@ export function codexServerProblem(text: string): boolean {
 
 /** How one run ended. */
 export interface CodexRunEnd {
+  /** Original CLI error events, kept off serialized run summaries. */
+  rawError?: string[];
   code: number | null;
   /** A turn completed and none failed. */
   ok: boolean;
@@ -283,6 +285,7 @@ export function runCodex(o: { cli: CodexCli; cwd: string; args: string[]; lastFi
   return new Promise((resolve, reject) => {
     const child = (o.spawn ?? realSpawn)(o.cli.program, [...o.cli.pre, ...o.args], { cwd: o.cwd, env: o.env });
     let stderr = "";
+    const rawError: string[] = [];
     let threadId: string | undefined;
     let completed = false;
     let failed = false;
@@ -303,6 +306,10 @@ export function runCodex(o: { cli: CodexCli; cwd: string; args: string[]; lastFi
     const lines = createInterface({ input: child.stdout! });
     lines.on("line", (line) => {
       for (const e of parseCodexLine(line)) {
+        if (e.kind === "error" || (e.kind === "turn" && !e.ok)) {
+          rawError.push(line);
+          if (rawError.length > 4) rawError.shift();
+        }
         if (e.kind === "step" && e.id) {
           if (seen.has(e.id)) continue;
           seen.add(e.id);
@@ -328,7 +335,8 @@ export function runCodex(o: { cli: CodexCli; cwd: string; args: string[]; lastFi
         const limit = ok ? undefined : codexLimitOf(said, now());
         const auth = !ok && !limit && codexAuthProblem(said);
         const server = !ok && !limit && !auth && codexServerProblem(said);
-        resolve({ code, ok, text: (last.trim() || text).slice(-4000), ...(threadId ? { threadId } : {}), ...(tokens ? { tokens } : {}), ...(error ? { error } : {}), ...(limit ? { limit } : {}), ...(auth ? { auth } : {}), ...(server ? { server } : {}), stderr: stderr.trim() });
+        const end = { code, ok, text: (last.trim() || text).slice(-4000), ...(threadId ? { threadId } : {}), ...(tokens ? { tokens } : {}), ...(error ? { error } : {}), ...(limit ? { limit } : {}), ...(auth ? { auth } : {}), ...(server ? { server } : {}), stderr: stderr.trim() };
+        resolve(Object.defineProperty(end, "rawError", { value: rawError }));
       })();
     });
     child.stdin?.end(o.prompt);

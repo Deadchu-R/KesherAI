@@ -42,6 +42,8 @@ export interface HttpError extends Error {
   status: number;
   /** `retry-after` and the `x-ratelimit-*` / `ratelimit-*` headers of the answer, lower-cased. */
   rateHeaders: Record<string, string>;
+  /** Full error payload for in-memory parsing, excluded from JSON logs. */
+  body?: string;
 }
 
 /**
@@ -72,7 +74,8 @@ export async function fetchOk(url: string, init?: RequestInit): Promise<Response
   const res = await fetch(url, init);
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    throw Object.assign(new Error(`${init?.method ?? "GET"} ${url} → ${res.status} ${res.statusText}: ${text.slice(0, 300)}`), { status: res.status, rateHeaders: rateHeadersOf(res.headers) }) as HttpError;
+    const error = Object.assign(new Error(`${init?.method ?? "GET"} ${url} → ${res.status} ${res.statusText}: ${text.slice(0, 300)}`), { status: res.status, rateHeaders: rateHeadersOf(res.headers) });
+    throw Object.defineProperty(error, "body", { value: text });
   }
   return res;
 }
