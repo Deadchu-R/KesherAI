@@ -369,15 +369,26 @@ export const BUILT_IN: readonly ChatSurface[] = [
     tools: ["research_reader_status"],
   }),
   // A specialised engine agent's job (engine_agent): the step card with its verification (EngineAgentCard.tsx).
-  viewSurface({
-    id: "engine-agent",
-    title: { he: "סוכן מנוע", en: "Engine agent" },
-    kinds: ["engine-agent"],
-    card: () => import("./EngineAgentCard").then((m) => ({ default: m.EngineAgentStepCard })),
-    panel: () => import("./EngineAgentCard").then((m) => ({ default: m.EngineAgentPanel })),
-    panelClass: "ea-panel",
-    tools: ["engine_agent"],
-  }),
+      viewSurface({
+        id: "engine-agent",
+        title: { he: "סוכן מנוע", en: "Engine agent" },
+        kinds: ["engine-agent"],
+        card: () => import("./EngineAgentCard").then((m) => ({ default: m.EngineAgentStepCard })),
+        panel: () => import("./EngineAgentCard").then((m) => ({ default: m.EngineAgentPanel })),
+        panelClass: "ea-panel",
+        tools: ["engine_agent"],
+      }),
+      // Game-Studio Mode (research gemini-2026-12-09-game-studio-mode-in-kesherai-c): live engine visual, learning feed,
+      // four states (idle/building/playing/reviewing), RTL Hebrew, 44 px touch targets, no horizontal overflow.
+      viewSurface({
+        id: "game-studio",
+        title: { he: "סטודיו משחקים", en: "Game Studio" },
+        kinds: ["game-studio"],
+        card: () => import("./GameStudioSurface").then((m) => ({ default: m.GameStudioCard })),
+        panel: () => import("./GameStudioSurface").then((m) => ({ default: m.GameStudioPanel })),
+        panelClass: "game-studio-panel",
+        tools: [],
+      }),
   // A team answer (fanout_synthesize): the planner, workers and synthesizer hops stored with the step (FanoutTrace.tsx).
   viewSurface({
     id: "fanout-trace",

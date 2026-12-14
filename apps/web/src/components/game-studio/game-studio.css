@@ -1,0 +1,175 @@
+/* Game-Studio Mode styles: RTL-safe, 390 px phone + 1280 px desktop + #in-chat card.
+   Touch targets ≥44×44 px; no horizontal overflow. Palette: teal/slate (dev-tool feel). */
+
+.gs-root {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 100%;
+  overflow-x: hidden;
+  padding: 12px;
+  font-family: inherit;
+  color: var(--text-primary, #e2e8f0);
+  background: var(--surface-1, #0f172a);
+  border-radius: 12px;
+}
+
+.gs-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-height: 44px;
+}
+
+.gs-state-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  min-height: 44px;
+  border-radius: 999px;
+  background: var(--accent-soft, #14b8a622);
+  color: var(--accent, #2dd4bf);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.gs-state-icon {
+  font-size: 1.1em;
+  line-height: 1;
+}
+
+.gs-project {
+  font-size: 0.95rem;
+  opacity: 0.9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.gs-viewport {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 360px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface-2, #1e293b);
+  border: 1px solid var(--border, #334155);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gs-viewport-inner {
+  padding: 16px;
+  text-align: center;
+  max-width: 100%;
+}
+
+.gs-viewport-placeholder {
+  margin: 0;
+  font-size: 0.9rem;
+  opacity: 0.7;
+}
+
+.gs-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0; /* prevent overflow in flex children */
+}
+
+.gs-feed-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.gs-feed-list {
+  margin: 0;
+  padding-inline-start: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  list-style: disc;
+}
+
+.gs-feed-item {
+  font-size: 0.88rem;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.gs-feed-item--active {
+  color: var(--accent, #2dd4bf);
+  font-weight: 600;
+}
+
+.gs-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.gs-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent, #14b8a6);
+  color: var(--on-accent, #042f2e);
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: opacity 0.15s ease;
+}
+
+.gs-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.gs-btn--ghost {
+  background: transparent;
+  color: var(--text-secondary, #94a3b8);
+  border: 1px solid var(--border, #334155);
+}
+
+.gs-btn:not(:disabled):hover {
+  opacity: 0.9;
+}
+
+/* Phone: stack actions vertically, keep everything within 390 px */
+@media (max-width: 480px) {
+  .gs-root {
+    padding: 10px;
+    gap: 10px;
+  }
+
+  .gs-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .gs-viewport {
+    max-height: 220px;
+  }
+}
+
+/* Inside #in-chat card: tighter padding, still 44 px targets */
+#in-chat .gs-root,
+.in-chat .gs-root {
+  padding: 8px;
+  gap: 8px;
+  border-radius: 8px;
+}
+
+#in-chat .gs-viewport,
+.in-chat .gs-viewport {
+  max-height: 180px;
+}
