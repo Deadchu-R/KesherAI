@@ -10,6 +10,9 @@ so a new chat starts from a few small files.
 - Antigravity needs Roee's OK per run: send its tasks to GhostCLI (Roee 12.12) unless security-sensitive.
 - Outside projects (Bootkeh, game launcher…) stay separate from KesherAI's code (Roee 12.12).
 - Claude helper agents: at most 2 at once; other agents (providers) unlimited (Roee 11.12 evening).
+- Every provider has a model picker and a reasoning-level choice, with an explicit cheap default (Roee 14.12: "עד עכשיו בנינו בצורה הזאת"). Never leave a provider on its own default model: on 14.12 Codex's empty model meant Codex's default, gpt-6.3-astra, and 24 runs used the ChatGPT Plus 5-hour window in about 2 hours. A new provider ships with both choices and a written cheap default in the same change; an existing one without them is a bug (WORK_LIST 12-MP lists them).
+- The night plan follows WORK_LIST's category order and is packed (Roee 14.12: "תכנית הלילה היא השערה מושכלת שצריך להכניס בה כמה שיותר עבודה"): every open code item of an earlier category (0a, 0b, 0c, 2, 3, 5, 7, 8, 9…) goes in before a later one (10, 14, 16…), spread over every agent that is up (Codex on Sol, GhostCLI, the local model 23:00–08:00 for small tasks, Claude for sensitive ones). A provider that is out (Antigravity without Roee's OK, a spent plan) does not hold its tasks: they move to one that is up, by the privacy rules. Checks that need Roee are left out of the plan, not counted as work.
+- Tools in the chat is a standing rule, not a closed category (Roee 14.12): every tool or setting added from now on is also reachable from the chat (a chat tool, `change_setting` key or chat surface), in the same change, next to the 28.11 rule that every page also works inside the chat. Missing ones go to WORK_LIST category 3.
 - Every provider answers quick asks (Roee 14.12, "כל פרוביידר אמור לתמוך בפעולה כזאת"): `/v1/ask` and the connector's ask take `prefer: "<provider>"` for each one, same pattern as Codex (12-CQ): low reasoning (medium only with `think`), its own daily cap, its own line so it never blocks that provider's task work, and stopped while it is signed out or its limit is reached. A new provider gets this in the same change that adds it (quick-named.ts). Exceptions are written there with the reason (Antigravity: runs only inside its editor; the local engines go through prefer "local").
 
 ## Connector rule (Roee 14.12: "הכל צריך לפעול דרך המחבר")
@@ -195,6 +198,18 @@ No dependency is mandatory in the core: each loads only when its tool is used, a
 - Generated hub page JS (`apps/hub/public/js`, committed because the hub deploys `public/` as it is): after changing `apps/hub/page/*.ts` or a shared file it imports, run `pnpm --filter @kesher/hub build:page` and commit the output; CI fails otherwise (`pnpm check:hub-js`).
 
 ## State (update on each move)
+- Night 14→15.12 plan (Roee 23:34: category order, packed; code only, no checks that need Roee). Agents: Codex on gpt-6.2-sol from 00:06 (13 small boards given, takes more from the queues by itself), GhostCLI (44% used at 23:30; 15 moved from Antigravity), the local model 23:00–08:00 (small queued tasks), Claude (this lead + ≤2 helpers) for sensitive tasks and chat paths. Antigravity is out: its clean tasks in 0b/7/9 moved to GhostCLI/Codex at 23:45; its sensitive ones stay for Claude.
+  - 0a: model-load reason; closeWindow for local tasks now on a cloud executor (Claude).
+  - 0b: r-20261214-29 pre-execution safety hooks (GhostCLI, L); connector kesher_approve Edit answer (Claude).
+  - 0c: watch/BLE/ADB tasks are sensitive native work (Claude only): at most one tonight, the rest stay open.
+  - 2: r-20261214-37 already built (marked); r-20261201-192 (Claude).
+  - 3: 3-CX, 3-QA, 3-QL, 3-WT, 3-RS chat paths (Claude, tonight).
+  - 5: r-20261214-07 watchdog (GhostCLI partial: review and finish), r-20261214-88 installer watchdog (local).
+  - 7: r-62/67/69/70 (GhostCLI), r-58/59/60/61 (local), r-65/68 (Claude), r-63 (in Antigravity's run), relays 2/3 (Claude, later).
+  - 8: r-20261205-49 extension sandbox supervisor (Claude, L).
+  - 9: 26 design boards (GhostCLI/Codex), phone items r-07/15/22 (local); sensitive: relays 1/3 and 3/3, credential storage, trusted devices, -130 and three boards (Claude).
+  - 10: r-20261204-68 Models board (GhostCLI), r-20261203-19 audit script (Claude).
+  - Then 12, 13, 15, 14, 16, 17 by whatever is left.
 - 14.12 evening: 0.6.650 released (quick answers: model and device per call, the daytime large-model switch with an end, connector `kesher_quick_large`, thinking off). Roee's PC runs 0.6.648; 0.6.650 installs when free.
 - Quick answers (13.12, task r-20261213-13): connector tool `kesher_ask` (one prompt, one short answer, no task) for outside agents such as the Bootkeh test game's AI players; code in `packages/core/src/quick-ask.ts`, op `ask` in shared hub-connector.ts; docs in CLAUDE_CONNECTOR.md. Check after the PC updates: kesher_ask "Reply with the word READY" answers READY in under 20 s.
 - Codex (ChatGPT Plus trial from 14.12, docs/CODEX_TRIAL.md): CLI installed and signed in on the PC, executor ON (20 a day, no heavy tasks); first comparison against Fable running.
