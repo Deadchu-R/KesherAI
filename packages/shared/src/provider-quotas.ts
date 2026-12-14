@@ -67,9 +67,12 @@ export interface ProviderQuota {
   /**
    * GhostCLI per task, not per attempt (11.12): done = some model finished it; stopped = KesherAI or you stopped it;
    * server = only the server's "did not complete"; limited = only "too many requests"; successPct = done ÷ (done +
-   * failed); successPctAll = done ÷ (done + failed + server + limited).
+   * failed); successPctAll = done ÷ (done + failed + server + limited): GhostCLI's success, only failures on its side
+   * (Roee, 14.12: KesherAI's stops, guards, bugs and retries do not count).
    */
   byTask?: { tasks: number; done: number; failed: number; stopped: number; server: number; limited: number; successPct?: number; successPctAll?: number };
+  /** The same per task for today (UTC day); successPct = GhostCLI's side only, as `byTask.successPctAll`. */
+  todayByTask?: { tasks: number; done: number; failed: number; stopped: number; server: number; limited: number; successPct?: number };
   /** The last small "are you there" check. */
   health?: { ok: boolean; model: string; ms: number; at: number };
   /** Nothing starts before this (a 429, a used-up plan). */
@@ -213,7 +216,10 @@ export function buildProviderQuotas(input: ProviderQuotaInput): ProviderQuota[] 
       name: "GhostCLI",
       state: h && !h.ok ? "low" : limitedRecently ? "low" : h || r.runs ? "ok" : "unknown",
       bars: [],
-      today: { runs: todays.length, done: count("done"), partial: count("partial"), failed: count("failed"), rateLimited: count("rate-limited") },
+      // The whole day from the report (14.12: `recent` holds only the last 20 attempts, so the day read "20 runs"), with
+      // only failures on GhostCLI's side counted; the last 20 are the fallback for an older report.
+      today: r.today ? { runs: r.today.runs, done: r.today.done, partial: r.today.partial, failed: r.today.failed, rateLimited: r.today.rateLimited } : { runs: todays.length, done: count("done"), partial: count("partial"), failed: todays.filter((x) => x.status === "failed" && (!x.why || x.why === "server")).length, rateLimited: count("rate-limited") },
+      ...(r.today?.byTask.tasks ? { todayByTask: { tasks: r.today.byTask.tasks, done: r.today.byTask.done, failed: r.today.byTask.failed, stopped: r.today.byTask.stopped, server: r.today.byTask.server, limited: r.today.byTask.limited, ...(r.today.successPct !== undefined ? { successPct: r.today.successPct } : {}) } } : {}),
       total: { runs: r.runs, done: r.done, partial: r.partial, failed: r.failed, rateLimited: r.rateLimited, ...(r.since ? { since: r.since } : {}) },
       ...(r.avgMinutes !== undefined ? { avgMinutes: r.avgMinutes } : {}),
       ...(r.byTask?.tasks ? { byTask: { tasks: r.byTask.tasks, done: r.byTask.done, failed: r.byTask.failed, stopped: r.byTask.stopped, server: r.byTask.server ?? 0, limited: r.byTask.limited, ...(r.taskSuccessPct !== undefined ? { successPct: r.taskSuccessPct } : {}), ...(r.taskSuccessPctAll !== undefined ? { successPctAll: r.taskSuccessPctAll } : {}) } } : {}),
@@ -323,6 +329,18 @@ function cleanCounts(x: unknown): QuotaCounts | undefined {
   return { runs, ...opt("done", n0(c.done)), ...opt("partial", n0(c.partial)), ...opt("failed", n0(c.failed)), ...opt("rateLimited", n0(c.rateLimited)) };
 }
 
+/**
+ * GhostCLI's per-task counts for today from untrusted input (as {@link cleanByTask}, without the second percent).
+ *
+ * @param x - The raw value.
+ */
+function cleanTodayByTask(x: unknown): ProviderQuota["todayByTask"] {
+  const b = cleanByTask(x);
+  if (!b) return undefined;
+  const { successPctAll: _all, ...rest } = b;
+  return rest;
+}
+
 /** GhostCLI's per-task counts from untrusted input: whole counts, a percent from 0 to 100. */
 function cleanByTask(x: unknown): ProviderQuota["byTask"] {
   if (!x || typeof x !== "object") return undefined;
@@ -389,6 +407,7 @@ export function cleanProviderQuotas(x: unknown): ProviderQuota[] {
       ...opt("total", total ? { ...total, ...opt("since", since || undefined) } : undefined),
       ...opt("avgMinutes", avg),
       ...opt("byTask", cleanByTask(q.byTask)),
+      ...opt("todayByTask", cleanTodayByTask(q.todayByTask)),
       ...opt("health", h && ms !== undefined && at ? { ok: h.ok === true, model: line(h.model, QUOTA_LIMITS.nameChars), ms, at } : undefined),
       ...opt("until", n0(q.until) || undefined),
       ...opt("lastRateLimitAt", n0(q.lastRateLimitAt) || undefined),

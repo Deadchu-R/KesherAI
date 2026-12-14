@@ -1033,9 +1033,25 @@ export interface RelayRun {
    * Why it ended, when it was not the model's own failure (Roee, 11.12: measure success without them): `server` =
    * GhostCLI's server did not complete the request (502/503/504, "did not complete the request"); else KesherAI's own
    * stop: `stop` = stopped by you, a watch reason (`stall`, `repeat`, `budget`, `ceiling`, `danger`), or `privacy` (a
-   * file it read held a secret).
+   * file it read held a secret), or `guard` (one of KesherAI's own rules refused it: a path, a command, a folder; 14.12).
+   * Only failures on GhostCLI's side count against it: the model's own failure (no `why`), `server` and limits.
    */
   why?: string;
+}
+
+/** One day of GhostCLI runs: attempts by how they ended, and tasks once each (see `RelayReport.byTask`). */
+export interface RelayDay {
+  runs: number;
+  done: number;
+  partial: number;
+  /** Attempts that failed on GhostCLI's side: the model's own failure or its server (not KesherAI's stops). */
+  failed: number;
+  /** Attempts KesherAI or you stopped (not counted against GhostCLI). */
+  stopped: number;
+  rateLimited: number;
+  byTask: NonNullable<RelayReport["byTask"]>;
+  /** Tasks done ÷ (done + failed + server + limited): GhostCLI's side only. */
+  successPct?: number;
 }
 
 /** The relay's last small "are you there" message. */
@@ -1083,8 +1099,13 @@ export interface RelayReport {
   byTask?: { tasks: number; done: number; failed: number; stopped: number; server: number; limited: number; handedOff: number };
   /** Tasks done ÷ (done + failed), in percent: the models' own work, without KesherAI's stops, server errors and limits. */
   taskSuccessPct?: number;
-  /** Tasks done ÷ (done + failed + server + limited), in percent: with the server's errors and limits counted as failures. */
+  /**
+   * GhostCLI's success (Roee, 14.12): tasks done ÷ (done + failed + server + limited), in percent: only failures on its
+   * side (the model, its server, its limits) count; KesherAI's stops, guards and bugs and the retries of one task do not.
+   */
   taskSuccessPctAll?: number;
+  /** The same for today (from `dayStart`, when the report was asked with one): attempts, and tasks once each. */
+  today?: RelayDay;
   /** The last one (ms). */
   lastRateLimitAt?: number;
   /** Average minutes of a finished (done or partial) run. */
@@ -1302,14 +1323,48 @@ export function relayTaskOutcomes(runs: readonly RelayRun[]): NonNullable<RelayR
 }
 
 /**
+ * GhostCLI's success in percent, by task: done ÷ (done + failed + server + limited); KesherAI's stops do not count.
+ *
+ * @param b - The per-task counts.
+ * @returns The percent, or undefined when no task ended either way on GhostCLI's side.
+ */
+export function relaySuccessPct(b: NonNullable<RelayReport["byTask"]>): number | undefined {
+  const n = b.done + b.failed + b.server + b.limited;
+  return n ? Math.round((b.done / n) * 100) : undefined;
+}
+
+/**
+ * Sums one day of relay attempts (check messages already left out).
+ *
+ * @param runs - The day's attempts.
+ * @returns Attempts by outcome, failures on GhostCLI's side only, and the tasks once each.
+ */
+export function relayDay(runs: readonly RelayRun[]): RelayDay {
+  const failedish = (r: RelayRun) => r.status === "failed" || r.status === "declined";
+  const byTask = relayTaskOutcomes(runs);
+  const pct = relaySuccessPct(byTask);
+  return {
+    runs: runs.length,
+    done: runs.filter((r) => r.status === "done").length,
+    partial: runs.filter((r) => r.status === "partial").length,
+    failed: runs.filter((r) => failedish(r) && (!r.why || r.why === "server")).length,
+    stopped: runs.filter((r) => failedish(r) && !!r.why && r.why !== "server").length,
+    rateLimited: runs.filter((r) => r.status === "rate-limited").length,
+    byTask,
+    ...(pct !== undefined ? { successPct: pct } : {}),
+  };
+}
+
+/**
  * Sums relay attempts into the trial report.
  *
  * @param log - The attempts, oldest first.
  * @param tzOffsetMinutes - The viewer's timezone offset (minutes west of UTC, as `Date.getTimezoneOffset()`), for the
  *   results by hour band; omitted = the host's own offset.
+ * @param dayStart - When today began (ms): the report then also holds `today`.
  * @returns The report.
  */
-export function relayReport(log: readonly RelayRun[], tzOffsetMinutes = new Date().getTimezoneOffset()): RelayReport {
+export function relayReport(log: readonly RelayRun[], tzOffsetMinutes = new Date().getTimezoneOffset(), dayStart?: number): RelayReport {
   const probes = log.filter((r) => r.status === "probe-ok" || r.status === "probe-failed");
   const tasks = log.filter((r) => r.status !== "probe-ok" && r.status !== "probe-failed");
   const finished = tasks.filter((r) => r.status === "done" || r.status === "partial");
@@ -1326,6 +1381,7 @@ export function relayReport(log: readonly RelayRun[], tzOffsetMinutes = new Date
     }
   }
   const byTask = relayTaskOutcomes(tasks);
+  const todays = dayStart === undefined ? [] : tasks.filter((r) => r.at >= dayStart);
   return {
     probes: probes.length,
     probesOk: probes.filter((r) => r.status === "probe-ok").length,
@@ -1339,12 +1395,13 @@ export function relayReport(log: readonly RelayRun[], tzOffsetMinutes = new Date
     rateLimited: limited.length,
     byTask,
     ...(byTask.done + byTask.failed ? { taskSuccessPct: Math.round((byTask.done / (byTask.done + byTask.failed)) * 100) } : {}),
-    ...(byTask.done + byTask.failed + byTask.server + byTask.limited ? { taskSuccessPctAll: Math.round((byTask.done / (byTask.done + byTask.failed + byTask.server + byTask.limited)) * 100) } : {}),
+    ...(relaySuccessPct(byTask) !== undefined ? { taskSuccessPctAll: relaySuccessPct(byTask) } : {}),
     ...(limited.length ? { lastRateLimitAt: limited[limited.length - 1]!.at } : {}),
     ...(finished.length ? { avgMinutes: Math.round(finished.reduce((n, r) => n + r.ms, 0) / finished.length / 6_000) / 10 } : {}),
     ...(tasks.length ? { since: tasks[0]!.at } : {}),
     recent: tasks.slice(-20).reverse(),
     byHour,
+    ...(dayStart !== undefined && todays.length ? { today: relayDay(todays) } : {}),
   };
 }
 

@@ -39,7 +39,21 @@ export function taskText(a: ConnectorAnswer): string {
  * @returns One line per provider.
  */
 export function quotasText(quotas: readonly ProviderQuota[]): string {
-  return quotas.map((q) => `${q.name}: ${q.state}${q.tokensToday ? ` · ${q.tokensToday} tokens today` : ""}${q.state === "out" && q.until ? ` · not before ${new Date(q.until).toISOString().slice(0, 16)}Z` : ""}${q.bars.map((b) => ` · ${b.label} ${typeof b.left === "number" ? `${Math.round(b.left * 100)}% left` : typeof b.used === "number" ? `${b.used}${b.limit ? `/${b.limit}` : ""} used` : "?"}${b.resetAt ? ` (back ${new Date(b.resetAt).toISOString().slice(0, 16)}Z)` : ""}${b.outAt && (!b.resetAt || b.outAt < b.resetAt) ? ` (at this pace empty ${new Date(b.outAt).toISOString().slice(0, 16)}Z)` : ""}`).join("")}`).join("\n") || "No quotas reported.";
+  return quotas.map((q) => `${q.name}: ${q.state}${q.tokensToday ? ` · ${q.tokensToday} tokens today` : ""}${q.state === "out" && q.until ? ` · not before ${new Date(q.until).toISOString().slice(0, 16)}Z` : ""}${q.bars.map((b) => ` · ${b.label} ${typeof b.left === "number" ? `${Math.round(b.left * 100)}% left` : typeof b.used === "number" ? `${b.used}${b.limit ? `/${b.limit}` : ""} used` : "?"}${b.resetAt ? ` (back ${new Date(b.resetAt).toISOString().slice(0, 16)}Z)` : ""}${b.outAt && (!b.resetAt || b.outAt < b.resetAt) ? ` (at this pace empty ${new Date(b.outAt).toISOString().slice(0, 16)}Z)` : ""}`).join("")}${todayTasksText(q)}`).join("\n") || "No quotas reported.";
+}
+
+/**
+ * GhostCLI's day by task for the quotas text (Roee, 14.12): tasks done, its success with only failures on its side,
+ * and what KesherAI stopped (not counted against it).
+ *
+ * @param q - One row of the quotas list.
+ * @returns " · today: …", or "" when the row has no day by task.
+ */
+export function todayTasksText(q: Pick<ProviderQuota, "todayByTask" | "today">): string {
+  const b = q.todayByTask;
+  if (!b?.tasks) return "";
+  const theirs = b.failed + b.server + b.limited;
+  return ` · today: ${b.done} of ${b.tasks} tasks done${b.successPct !== undefined ? `, ${b.successPct}% on its side` : ""} (${theirs} failed on its side: ${b.server} server, ${b.failed} model, ${b.limited} limits; ${b.stopped} stopped by KesherAI, not counted${q.today ? `; ${q.today.runs} attempts` : ""})`;
 }
 
 /**

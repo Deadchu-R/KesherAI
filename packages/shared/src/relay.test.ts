@@ -155,3 +155,36 @@ test("relayReport counts each task once: done if any model finished it, KesherAI
   assert.equal(r.server, 2);
   assert.equal(r.runs, 9);
 });
+
+test("GhostCLI's success counts only failures on its side, by task, and today holds the whole day (14.12)", async () => {
+  const { relayReport } = await import("./task-inbox.js");
+  const { quotasText } = await import("./connector-text.js");
+  const { buildProviderQuotas, cleanProviderQuotas } = await import("./provider-quotas.js");
+  const m = "ghostcli/claude-fable-5-2";
+  const day = 1_000_000;
+  const log = [
+    { at: day - 5, id: "old", model: m, status: "failed" as const, ms: 1, why: "server" },
+    // a: cut 15 times, then done: one task, done (the retries do not count).
+    ...Array.from({ length: 15 }, (_, i) => ({ at: day + i, id: "a", model: m, status: "failed" as const, ms: 1, why: "server" })),
+    { at: day + 20, id: "a", model: m, status: "done" as const, ms: 600_000 },
+    // b: only server cuts: failed on GhostCLI's side.
+    { at: day + 21, id: "b", model: m, status: "failed" as const, ms: 1, why: "server" },
+    // c: KesherAI's privacy guard and d: its path guard: not counted.
+    { at: day + 22, id: "c", model: m, status: "failed" as const, ms: 1, why: "privacy" },
+    { at: day + 23, id: "d", model: m, status: "failed" as const, ms: 1, why: "guard" },
+    // e: the model failed on its own: counted.
+    { at: day + 24, id: "e", model: m, status: "failed" as const, ms: 1 },
+    ...Array.from({ length: 10 }, (_, i) => ({ at: day + 30 + i, id: `ok${i}`, model: m, status: "done" as const, ms: 600_000 })),
+  ];
+  const r = relayReport(log, 0, day);
+  assert.equal(r.today?.runs, log.length - 1, "the whole day, not the last 20");
+  assert.deepEqual([r.today?.byTask.tasks, r.today?.byTask.done, r.today?.byTask.server, r.today?.byTask.failed, r.today?.byTask.stopped], [15, 11, 1, 1, 2]);
+  assert.equal(r.today?.successPct, Math.round((11 / 13) * 100), "done ÷ (done + its own failures); KesherAI's stops left out");
+  assert.equal(r.today?.failed, 17, "attempts failed on its side: 16 server + 1 model");
+  assert.equal(r.today?.stopped, 2);
+  assert.equal(relayReport(log, 0).today, undefined, "no day asked, no day given");
+  const row = cleanProviderQuotas(buildProviderQuotas({ inbox: { relay: r }, now: day + 100 } as never)).find((q) => q.id === "ghostcli");
+  assert.equal(row?.today?.runs, log.length - 1);
+  assert.equal(row?.todayByTask?.successPct, 85);
+  assert.match(quotasText(row ? [row] : []), /today: 11 of 15 tasks done, 85% on its side \(2 failed on its side: 1 server, 1 model, 0 limits; 2 stopped by KesherAI, not counted; 30 attempts\)/);
+});
