@@ -61,6 +61,20 @@ export async function packExtension(folder: string, target: "chrome" | "firefox"
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 /**
+ * Whether a change of the control settings must be refused because it turns approvals off from another device:
+ * "Allow Skip", its second bucket (click, type, forms) and Skip mode are turned on only on this computer, like the other
+ * security choices (number match, block high-risk approvals); turning them off works from anywhere.
+ *
+ * @param b - The request body.
+ * @param local - Whether the request was made on this computer.
+ * @returns The refusal message, or undefined when the change may go on.
+ */
+export function controlSkipRefusal(b: { skipAllowed?: unknown; skipActs?: unknown; mode?: unknown }, local: boolean): string | undefined {
+  if (local) return undefined;
+  return b.skipAllowed === true || b.skipActs === true || b.mode === "skip" ? "Skip (no approvals) can only be turned on at the computer. / אפשר להפעיל דילוג על אישורים רק במחשב עצמו." : undefined;
+}
+
+/**
  * The browser extension: its status and pairing key (on this computer only),
  * and the WebSocket it connects to. Only an extension on this computer can
  * connect (a browser extension's origin, the key), never a web page.
@@ -140,6 +154,8 @@ export async function browserRoutes(app: FastifyInstance, s: KesherServices): Pr
   app.get("/api/control/settings", async () => controlSettings());
   app.put<{ Body: { browserPreferred?: string; mode?: string; helperMode?: string; skipAllowed?: boolean; skipActs?: boolean; stepBudget?: number; js?: string; sensitive?: unknown; blocked?: unknown } }>("/api/control/settings", async (req, reply) => {
     const b = req.body ?? {};
+    const refused = controlSkipRefusal(b, isLocalRequest(req));
+    if (refused) return reply.code(403).send({ error: refused });
     const sites = (v: unknown) =>
       Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string").map((x) => x.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0]!).filter((x) => /^[a-z0-9.*:-]{1,253}$/.test(x)))].slice(0, 200) : undefined;
     if (b.mode !== undefined && !["manual", "auto", "skip"].includes(b.mode)) return reply.code(400).send({ error: "mode is manual, auto or skip" });
