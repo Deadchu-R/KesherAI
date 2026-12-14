@@ -331,8 +331,9 @@ export function godotTools(bridge: GodotBridge, saveImage: (png: Buffer) => Prom
                   } else if (!entry.instantiable) {
                     notInstantiable.push(cls);
                   }
-                } else {
-                  // No cache: ask the bridge. A failure here means the class does not exist.
+                } else if (input.apply !== true) {
+                  // No cache: on a preview, ask the bridge. A failure here means the class does not exist.
+                  // On apply the bridge's own add op reports an unknown class, so the first command sent is the add.
                   try {
                     const info = await req<GodotClassInfo>("class_info", { class: cls });
                     if (!info?.class) missing.push(cls);
