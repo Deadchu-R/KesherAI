@@ -1,9 +1,56 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { parseQuotaSignal, SqliteQuotaStateStore, type QuotaSignal } from "./quota-state-store.js";
+import { mkdtempSync, unlinkSync, rmdirSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { recordQuotaError, parseQuotaSignal, SqliteQuotaStateStore, type QuotaSignal } from "./quota-state-store.js";
 
 describe("parseQuotaSignal", () => {
+  test("ACP cause retains RPC and HTTP details across database reopen", () => {
+    const dir = mkdtempSync(join(tmpdir(), "quota-test-"));
+    const file = join(dir, "quota.sqlite");
+    const body = JSON.stringify({ error: { message: "x".repeat(5000), status: "RESOURCE_EXHAUSTED" } });
+    const cause = Object.assign(new Error("RPC failure"), {
+      code: -32000,
+      data: { response: { status: 429, body, rateHeaders: {
+        "Retry-After": "17", "X-RateLimit-Remaining-Requests": "0", "X-RateLimit-Limit-Requests": "50",
+        "X-RateLimit-Reset-Requests": "1m2s", "X-RateLimit-Other": "a".repeat(250),
+      } } },
+    });
+    recordQuotaError(file, "acp", new Error("CLI failed", { cause }));
+    const store = new SqliteQuotaStateStore(new DatabaseSync(file));
+    try {
+      const s = store.get("acp")!;
+      assert.equal(s.status, 429);
+      assert.equal(s.kind, "quota");
+      assert.equal(s.resourceExhausted, true);
+      assert.equal(s.retryAfterMs, 17000);
+      assert.equal(s.remaining, 0);
+      assert.equal(s.limit, 50);
+      assert.equal(s.resetAtMs, s.at + 62000);
+      assert.equal(s.raw.body, body);
+      assert.equal(s.raw.message, "CLI failed");
+      assert.ok(s.raw.messages?.includes("RPC failure"));
+      assert.deepEqual(s.raw.codes, [-32000, 429, "RESOURCE_EXHAUSTED"]);
+      assert.equal(s.raw.headers?.["x-ratelimit-other"], "a".repeat(250));
+    } finally {
+      store.close();
+      unlinkSync(file);
+      rmdirSync(dir);
+    }
+  });
+
+  test("CLI stderr carries HTTP date and JSON error codes", () => {
+    const stderr = 'HTTP 429\nRetry-After: Sun, 06 Nov 1994 08:49:37 GMT\nX-RateLimit-Remaining: 0\n{"error":{"code":"RESOURCE_EXHAUSTED"}}';
+    const s = parseQuotaSignal({ provider: "cli", error: { stderr }, now: Date.parse("1994-11-06T08:49:30Z") });
+    assert.equal(s.retryAfterMs, 7000);
+    assert.equal(s.remaining, 0);
+    assert.equal(s.status, 429);
+    assert.equal(s.raw.message, stderr);
+    assert.deepEqual(s.raw.codes, ["RESOURCE_EXHAUSTED"]);
+  });
+
   test("429 with Retry-After seconds is parsed and raw headers are preserved", () => {
     const s = parseQuotaSignal({
       provider: "gemini",

@@ -3,11 +3,12 @@
  *
  * Persists the latest quota/rate-limit signal per (provider, endpoint) pair so 429 / RESOURCE_EXHAUSTED /
  * Retry-After / x-ratelimit-* context survives CLI and ACP wrappers that otherwise flatten errors into strings.
- * Uses `better-sqlite3` (already a project dependency) for synchronous, crash-safe writes.
+ * Uses `node:sqlite` for synchronous, crash-safe writes.
  */
 
-import type Database from "better-sqlite3";
+import type { DatabaseSync, StatementSync } from "node:sqlite";
 
+/** Latest quota and raw response for one endpoint. */
 export interface QuotaRecord {
   provider: string;
   endpoint: string;
@@ -16,6 +17,7 @@ export interface QuotaRecord {
   rawError: string;
 }
 
+/** Endpoint observation with optional counters. */
 export interface QuotaUpdate {
   provider: string;
   endpoint: string;
@@ -24,6 +26,7 @@ export interface QuotaUpdate {
   rawError: string;
 }
 
+/** Storage contract for endpoint observations. */
 export interface QuotaStateStore {
   updateQuota(update: QuotaUpdate): void;
   get(provider: string, endpoint: string): QuotaRecord | undefined;
@@ -32,7 +35,7 @@ export interface QuotaStateStore {
 }
 
 const CREATE_SQL = `
-CREATE TABLE IF NOT EXISTS quota_state (
+CREATE TABLE IF NOT EXISTS endpoint_quota_state (
   provider TEXT NOT NULL,
   endpoint TEXT NOT NULL,
   remaining INTEGER,
@@ -43,15 +46,17 @@ CREATE TABLE IF NOT EXISTS quota_state (
 );
 `;
 
+/** SQLite storage keyed by provider and endpoint. */
 export class SqliteQuotaStateStore implements QuotaStateStore {
-  private readonly upsert: Database.Statement;
-  private readonly selectOne: Database.Statement;
-  private readonly selectAll: Database.Statement;
+  private readonly upsert: StatementSync;
+  private readonly selectOne: StatementSync;
+  private readonly selectAll: StatementSync;
 
-  constructor(private readonly db: Database.Database) {
+  /** Initialize the table in the supplied database. */
+  constructor(private readonly db: DatabaseSync) {
     this.db.exec(CREATE_SQL);
     this.upsert = this.db.prepare(
-      `INSERT INTO quota_state (provider, endpoint, remaining, reset_at, raw_error, updated_at)
+      `INSERT INTO endpoint_quota_state (provider, endpoint, remaining, reset_at, raw_error, updated_at)
        VALUES (@provider, @endpoint, @remaining, @resetAt, @rawError, @updatedAt)
        ON CONFLICT(provider, endpoint) DO UPDATE SET
          remaining=excluded.remaining,
@@ -59,30 +64,34 @@ export class SqliteQuotaStateStore implements QuotaStateStore {
          raw_error=excluded.raw_error,
          updated_at=excluded.updated_at`,
     );
-    this.selectOne = this.db.prepare("SELECT * FROM quota_state WHERE provider = ? AND endpoint = ?");
-    this.selectAll = this.db.prepare("SELECT * FROM quota_state ORDER BY updated_at DESC");
+    this.selectOne = this.db.prepare("SELECT * FROM endpoint_quota_state WHERE provider = ? AND endpoint = ?");
+    this.selectAll = this.db.prepare("SELECT * FROM endpoint_quota_state ORDER BY updated_at DESC, rowid DESC");
   }
 
+  /** Replace the observation for the supplied provider and endpoint. */
   updateQuota(update: QuotaUpdate): void {
     this.upsert.run({
-      provider: update.provider.slice(0, 64),
-      endpoint: update.endpoint.slice(0, 512),
+      provider: update.provider,
+      endpoint: update.endpoint,
       remaining: update.remaining ?? null,
       resetAt: update.resetAt ?? null,
-      rawError: update.rawError.slice(0, 8000),
+      rawError: update.rawError,
       updatedAt: Date.now(),
     });
   }
 
+  /** Look up the last observation for the supplied key. */
   get(provider: string, endpoint: string): QuotaRecord | undefined {
     const row = this.selectOne.get(provider, endpoint) as Record<string, unknown> | undefined;
     return row ? toRecord(row) : undefined;
   }
 
+  /** Return observations with the most recent first. */
   list(): QuotaRecord[] {
     return (this.selectAll.all() as Array<Record<string, unknown>>).map(toRecord);
   }
 
+  /** Close the supplied database. */
   close(): void {
     this.db.close();
   }

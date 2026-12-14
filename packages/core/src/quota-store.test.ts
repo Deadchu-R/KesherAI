@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import Database from "better-sqlite3";
+import { DatabaseSync as Database } from "node:sqlite";
 import { SqliteQuotaStateStore, type QuotaUpdate } from "./quota-store.js";
 
 describe("SqliteQuotaStateStore", () => {

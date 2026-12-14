@@ -319,7 +319,9 @@ export interface ClaudeRunEnd {
   tokens?: number;
   /** The subscription's limit stopped it (`until` when known). */
   limit?: { until?: number };
-  /** The end of its error output, for the note. */
+  /** Structured failed result for quota parsing before the display text is shortened. */
+  failure?: unknown;
+  /** Error output, including any leading HTTP headers. */
   stderr: string;
 }
 
@@ -346,6 +348,7 @@ export function runClaude(o: { cli: ClaudeCli; cwd: string; args: string[]; prom
     let closed = false;
     let stderr = "";
     let result: ClaudeRunEnd["result"];
+    let failure: unknown;
     let limit: ClaudeRunEnd["limit"];
     let tokens = 0;
     const message = (text: string) => `${JSON.stringify({ type: "user", message: { role: "user", content: [{ type: "text", text }] } })}\n`;
@@ -362,13 +365,14 @@ export function runClaude(o: { cli: ClaudeCli; cwd: string; args: string[]; prom
     });
     child.stdin?.on("error", () => undefined);
     child.stderr?.on("data", (d: Buffer) => {
-      stderr = (stderr + d.toString()).slice(-4000);
+      stderr += d.toString();
     });
     const lines = createInterface({ input: child.stdout! });
     lines.on("line", (line) => {
       for (const e of parseClaudeLine(line)) {
         if (e.kind === "limit" && e.status === "rejected") limit = { ...(e.resetsAt ? { until: e.resetsAt } : {}) };
         if (e.kind === "result") {
+          failure = e.ok ? undefined : JSON.parse(line);
           result = { ok: e.ok, text: e.text, ...(e.subtype ? { subtype: e.subtype } : {}) };
           tokens += e.tokens ?? 0;
           const l = !e.ok ? usageLimitOf(e.text) : undefined;
@@ -389,7 +393,7 @@ export function runClaude(o: { cli: ClaudeCli; cwd: string; args: string[]; prom
         const l = usageLimitOf(stderr);
         if (l) limit = l;
       }
-      resolve({ code, ...(result ? { result } : {}), ...(tokens ? { tokens } : {}), ...(limit ? { limit } : {}), stderr: stderr.trim() });
+      resolve({ code, ...(failure ? { failure } : {}), ...(result ? { result } : {}), ...(tokens ? { tokens } : {}), ...(limit ? { limit } : {}), stderr: stderr.trim() });
     });
     void send(o.prompt);
     o.attach?.(send);

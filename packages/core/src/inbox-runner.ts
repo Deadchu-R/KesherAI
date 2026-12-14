@@ -29,6 +29,7 @@ import { UsageLog, baselineOf, overBaseline, type UsageEntry } from "./usage-log
 import { findSavings } from "./savings.js";
 import type { ClaudeEvent, ClaudeRunEnd } from "./claude-exec.js";
 import { limitsFor, parseReview, parseWatchVerdict, reviewPrompt, rescuePrompt, RunGuard, RunWatch, stopNote, watchdogPrompt, type AgentStep, type GuardHooks, type StopReason } from "./agent-watch.js";
+import { recordQuotaError } from "./quota-state-store.js";
 import { retryAfterMs } from "./free-cloud.js";
 import { nextUtcMidnight, type FreeUsage } from "./openrouter-free.js";
 import { claudeMayPull, ghostcliFailed, pickClaudePull } from "./claude-pull.js";
@@ -2839,6 +2840,9 @@ export class TaskInbox {
       t.summary = clean.slice(0, 2000);
     } catch (e) {
       const msg = (e as Error).message || String(e);
+      if (!stop.signal.aborted && !msg.includes(NO_SEARCH_START) && !gh) {
+        recordQuotaError(join(dirname(this.d.file), "quota.sqlite"), t.runBy ?? "gemini", e);
+      }
       if (!stop.signal.aborted && msg.includes(NO_SEARCH_START) && (t.searchTries ?? 0) < MAX_SEARCH_TRIES) {
         // The web search found nothing (engines blocking or down), not the model: it waits and tries again, each wait
         // twice the one before (30, 60, 120 minutes), unless another executor takes it meanwhile (the failover below).
@@ -3195,6 +3199,7 @@ export class TaskInbox {
             return report;
           } catch (e) {
             last = e as Error;
+            recordQuotaError(join(dirname(this.d.file), "quota.sqlite"), "ghostcli", e);
             const quota = isQuotaError(last.message);
             this.noteRelay({ at: this.now(), id: t.id, model, status: quota ? "rate-limited" : "failed", ms: this.now() - (t.startedAt ?? this.now()) });
             if (signal.aborted || !(quota || /\b(500|502|503|504)\b|UNAVAILABLE|overloaded/i.test(last.message))) throw last;
@@ -3445,6 +3450,7 @@ export class TaskInbox {
           break;
         } catch (e) {
           error = (e as Error).message || String(e);
+          recordQuotaError(join(dirname(this.d.file), "quota.sqlite"), t.runBy ?? model, e);
           const quota = isQuotaError(error);
           if (gh && !run.why && !quota && !isConcurrencyError(error) && isProviderTransientError(error)) {
             // A 502/503/504/52x, "did not complete the request" (11.12) or an HTML error page: GhostCLI's server is down
@@ -3992,6 +3998,7 @@ export class TaskInbox {
       signal: run.ctl.signal,
     });
     let out: ClaudeRunEnd;
+    let failure: unknown;
     try {
       if (run.ctl.signal.aborted) throw new Error("Stopped before Claude Code started.");
       out = await c.run({
@@ -4012,6 +4019,7 @@ export class TaskInbox {
         },
       });
     } catch (e) {
+      failure = e;
       out = { code: -1, stderr: (e as Error).message };
     } finally {
       end();
@@ -4020,6 +4028,9 @@ export class TaskInbox {
     this.paidRuns.set(t.id, false);
     if (out.tokens) this.claudeToday().tokens = (this.claudeToday().tokens ?? 0) + out.tokens;
     t.summary = out.result?.text.trim().slice(-2000) || undefined;
+    if (out.limit || !out.result?.ok) {
+      recordQuotaError(join(dirname(this.d.file), "quota.sqlite"), "claude", failure ?? { cause: out.failure, stderr: out.stderr, message: out.result?.text });
+    }
     const limited = !run.why && !!out.limit;
     let why = "";
     if (limited) {
@@ -4673,6 +4684,7 @@ export class TaskInbox {
           // The turn was cancelled to send a rescue hint: not a failure.
           if (a.hint && !a.why) break;
           if (a.why || at + 1 >= chain.length || !isModelUnavailable(msg)) throw e;
+          recordQuotaError(join(dirname(this.d.file), "quota.sqlite"), "antigravity", e);
           tried.push(`${t.modelUsed ?? chain[at]!.name} (${isQuotaError(msg) ? "quota" : "unavailable"})`);
           const fam = chain[at] ? familyOf(chain[at]!.name) : undefined;
           if (fam && isQuotaError(msg)) {
@@ -4704,6 +4716,7 @@ export class TaskInbox {
         stop = await agent.prompt(codeNudge());
       }
     } catch (e) {
+      recordQuotaError(join(dirname(this.d.file), "quota.sqlite"), "antigravity", e);
       error = (e as Error).message || String(e);
     } finally {
       endGuard();

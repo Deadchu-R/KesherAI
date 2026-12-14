@@ -158,6 +158,15 @@ test("runClaude with a fake CLI: the prompt on stdin, every event in order, ends
   assert.deepEqual(events.map((e) => e.kind), ["init", "text", "step", "limit", "step", "result"]);
 });
 
+test("runClaude keeps structured quota errors behind a short result", async () => {
+  const result = { type: "result", is_error: true, result: "failed", error: {
+    code: 429, status: "RESOURCE_EXHAUSTED", headers: { "Retry-After": "21" },
+  } };
+  const f = fake([result]);
+  const end = await runClaude({ cli: f.cli, cwd: f.dir, args: [], prompt: "p", env: f.env, signal: new AbortController().signal, onEvent: () => undefined });
+  assert.deepEqual(end.failure, result, end.stderr);
+});
+
 test("runClaude: a usage-limit result is reported with its reset", async () => {
   const f = fake([RUN_LINES[0], { type: "result", subtype: "success", is_error: true, result: "Claude AI usage limit reached|1795003600" }]);
   const end = await runClaude({ cli: f.cli, cwd: f.dir, args: [], prompt: "p", env: f.env, signal: new AbortController().signal, onEvent: () => undefined });

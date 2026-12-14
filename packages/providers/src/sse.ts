@@ -14,7 +14,6 @@
  * }
  * ```
  */
-
 export async function* readSSE(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
   const decoder = new TextDecoder();
   let buffer = "";
@@ -39,6 +38,8 @@ export async function* readSSE(body: ReadableStream<Uint8Array>): AsyncGenerator
 
 /** An error from a non-2xx answer: the status and the rate-limit headers the server sent (never the request's own headers). */
 export interface HttpError extends Error {
+  /** Full response behind the short display message. */
+  body?: string;
   /** The HTTP status. */
   status: number;
   /** `retry-after` and the `x-ratelimit-*` / `ratelimit-*` headers of the answer, lower-cased. */
@@ -73,7 +74,7 @@ export async function fetchOk(url: string, init?: RequestInit): Promise<Response
   const res = await fetch(url, init);
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    throw Object.assign(new Error(`${init?.method ?? "GET"} ${url} → ${res.status} ${res.statusText}: ${text.slice(0, 300)}`), { status: res.status, rateHeaders: rateHeadersOf(res.headers) }) as HttpError;
+    throw Object.assign(new Error(`${init?.method ?? "GET"} ${url} → ${res.status} ${res.statusText}: ${text.slice(0, 300)}`), { status: res.status, body: text, rateHeaders: rateHeadersOf(res.headers) }) as HttpError;
   }
   return res;
 }
