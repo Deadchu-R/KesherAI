@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
+import { SheetHandle } from "../SheetHandle";
 import { toast } from "../library";
 import { Diff } from "../ChatCards";
 
@@ -98,7 +99,7 @@ export function GameCheckpoints({ project, onClose }: { project?: { engine: stri
   return (
     <div className="hsheet-wrap" onClick={onClose}>
       <div className="hsheet games-sheet" role="dialog" aria-modal="true" aria-label={L("נקודות שחזור", "Checkpoints")} onClick={(e) => e.stopPropagation()}>
-        <div className="hsheet-handle" aria-hidden />
+        <SheetHandle onDismiss={onClose} />
         <div className="hd">
           <b className="grow" dir="auto">{L("נקודות שחזור", "Checkpoints")}{project ? ` · ${project.name}` : ""}</b>
           <button type="button" className="ghost small" onClick={onClose} aria-label={L("סגור", "Close")}>✕</button>

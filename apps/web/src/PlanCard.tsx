@@ -1,6 +1,7 @@
 import { Suspense, lazy, useState } from "react";
 import { SPECIALISTS, type HelperRunInfo } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
+import { SheetHandle } from "./SheetHandle";
 import { clock, going, HelperCard, helperIcon, helperKindName, ModelChip, StateMark, stop, useNow } from "./Helpers";
 import { planCollapsed, type PlanView } from "./plan-view";
 
@@ -160,7 +161,7 @@ export function PlanSheet({ view: v, convId, onOpen, onClose }: { view: PlanView
   return (
     <div className="hsheet-wrap" onClick={onClose}>
       <div className="hsheet" role="dialog" aria-modal="true" aria-label={`${research ? L("מחקר מעמיק", "Deep research") : L("תוכנית", "Plan")}: ${v.plan.goal}`} onClick={(e) => e.stopPropagation()}>
-        <div className="hsheet-handle" aria-hidden />
+        <SheetHandle onDismiss={onClose} />
         <div className="hd">
           <span aria-hidden>{research ? "🔬" : "🗺️"}</span>
           <b>{research ? L("מחקר מעמיק", "Deep research") : L("תוכנית", "Plan")}</b>

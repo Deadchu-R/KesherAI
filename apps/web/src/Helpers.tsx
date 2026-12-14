@@ -3,6 +3,7 @@ import { agentDoing, isSpecialist, parseDiff, SPECIALISTS, stepTool, type AgentL
 import { AgentLabelEditor, AgentLabelLines, words } from "./AgentLabel";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
+import { SheetHandle } from "./SheetHandle";
 import { RichText } from "./RichText";
 import { toast } from "./library";
 import { kTokens } from "./chat-status";
@@ -605,7 +606,7 @@ export function HelperSheet({ run: r, convId, onClose }: { run: HelperRunInfo; c
   return (
     <div className="hsheet-wrap" onClick={onClose}>
       <div className="hsheet" role="dialog" aria-modal="true" aria-label={`${helperKindName(r)}: ${helperName(r)}`} onClick={(e) => e.stopPropagation()}>
-        <div className="hsheet-handle" aria-hidden />
+        <SheetHandle onDismiss={onClose} />
         <div className="hd">
           <StateMark r={r} />
           <span aria-hidden>{helperIcon(r)}</span>

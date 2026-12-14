@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
+import { SheetHandle } from "../SheetHandle";
 import { toast } from "../library";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -59,7 +60,7 @@ export function GameSearch({ project, initial = "", onOpen, onClose }: { project
   return (
     <div className="hsheet-wrap" onClick={onClose}>
       <div className="hsheet games-sheet games-search" role="dialog" aria-modal="true" aria-label={L("חיפוש בפרויקט", "Search the project")} onClick={(e) => e.stopPropagation()}>
-        <div className="hsheet-handle" aria-hidden />
+        <SheetHandle onDismiss={onClose} />
         <div className="hd">
           <b className="grow">{L("חיפוש", "Search")}{project ? ` · ${project.name}` : L(" בכל הפרויקטים", " in all projects")}</b>
           <button type="button" className="ghost small" onClick={onClose} aria-label={L("סגור", "Close")}>✕</button>

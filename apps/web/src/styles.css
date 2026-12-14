@@ -4719,6 +4719,8 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .draw-change-notes { margin: 0; padding-inline-start: 20px; overflow-wrap: anywhere; }
 .draw-change-actions { gap: var(--sp-2); justify-content: flex-end; }
 .draw-change textarea, .draw-change select { width: 100%; box-sizing: border-box; }
+.hsheet-handle, .next-edit-grip { position: relative; flex-shrink: 0; touch-action: none; user-select: none; }
+.hsheet-handle::before, .next-edit-grip::before { content: ""; position: absolute; inset: -10px -20px; }
 .hsheet-handle { width: 40px; height: 4px; border-radius: 4px; background: var(--border-strong); align-self: center; }
 .hsheet-task { font-size: var(--fs-4); font-weight: 600; }
 .hsheet .row { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
