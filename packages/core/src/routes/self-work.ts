@@ -348,7 +348,10 @@ export async function selfWorkRoutes(app: FastifyInstance, s: KesherServices): P
         const r = await current();
         if (r?.status === "done") {
           // The goal was met but tasks wait for the local model: a new run with the same goal.
-          const again = { repo: r.repo, goal: r.goal, check: r.check, hours: 2, ...(r.modelId ? { modelId: r.modelId } : {}) };
+          // The run's copy goes where the Start button puts it (the self-work folder setting, else the worktrees drive), never
+          // the `<project>-self-work` default next to the project on C: (14.12: a restart left 1.9 GB there).
+          const worktrees = s.config.selfWorkDir ?? getWorktreesRoot();
+          const again = { repo: r.repo, goal: r.goal, check: r.check, hours: 2, ...(r.modelId ? { modelId: r.modelId } : {}), ...(worktrees ? { worktrees } : {}) };
           if (host) await toWorker("/api/self-work/start", "POST", again, true);
           else if (s.selfWork) await s.selfWork.start(again);
           else throw new Error("Self-work is not available.");
