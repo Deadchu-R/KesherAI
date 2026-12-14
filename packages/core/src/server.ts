@@ -71,6 +71,7 @@ import { localCall } from "./local-call.js";
 import { connectorUpdates } from "./connector-updates.js";
 import { buildComponents, buildUpdateGuard } from "./server/build-update-guard.js";
 import { buildResume } from "./server/build-resume.js";
+import { buildLeadSession } from "./server/build-lead-session.js";
 import { matchRecommended, scanComputer, scanFolder } from "./model-scan.js";
 import { Prompts } from "./prompts.js";
 import { Notifier } from "./notify.js";
@@ -900,6 +901,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   services.workerHost = options.workerHost;
   services.board = taskBoard;
   services.leadInbox = await new LeadInbox(join(paths.root, "lead-inbox.json")).load();
+  // The lead session (lead-session.ts; 14.12): an active lead holds install-when-free (20 min of quiet ends it, 2 h caps
+  // it), is written down before any restart and resumed after it. The main app only, never a worker.
+  if (!options.worker) services.leadSession = await buildLeadSession(paths.root, services);
   // KesherAI's tools for other AI apps (MCP): the registry reads the chat's tool list; gated by the connector opt-in and the area switches.
   services.toolExposure = new ToolExposure({
     catalog: () => services.conversations.exposableTools(),
