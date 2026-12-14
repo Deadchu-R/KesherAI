@@ -9,6 +9,7 @@ import { DispatcherCard } from "./DispatcherCard";
 import { GeminiReaderCard } from "./GeminiReaderCard";
 import { GhostCliHours } from "./GhostCliHours";
 import { GhostCliTrialCard } from "./GhostCliTrialCard";
+import { CodexCard } from "./CodexCard";
 import { StaleChainList } from "./StaleChain";
 import { LimitWaiting } from "./LimitFallback";
 import { inboxSummaryPath } from "../inbox-delta";
@@ -512,6 +513,7 @@ export function TaskInboxSection() {
       <GhostCliTrialCard s={s} />
 
       <ClaudeSettingsCard s={s} put={put} />
+      <CodexCard s={s} put={put} />
 
       <DispatcherCard s={s} put={put} />
       <GeminiReaderCard />
@@ -526,11 +528,12 @@ export function TaskInboxSection() {
         <span><span className="tinbox-ex ocgo">◈ OpenCode Go</span> {L("רץ לבד, משימות קוד קטנות ובינוניות כש-Antigravity נגמר.", "Runs by itself: small and medium code tasks while Antigravity is out.")}</span>
         <span><span className="tinbox-ex gcli">👻 GhostCLI</span> {L("רץ לבד: קוד ומחקר בלי מידע רגיש, עם הסף שלו.", "Runs by itself: code and research without sensitive content, with its own limit.")}</span>
         <span><span className="tinbox-ex claude">✳ Claude Code</span> {L('רק משימות שנשלחו אליו, ב"הפעל" (ברירת מחדל), עם המנוי שלך.', "Only tasks sent to it, on Run (default), with your subscription.")}</span>
+        <span><span className="tinbox-ex ocgo">◎ Codex</span> {L("רק משימות שנשלחו אליו, לבד, עם ChatGPT שלך; בלי מידע רגיש. כבוי עד שתפעיל.", "Only tasks sent to it, by itself, with your ChatGPT; no sensitive content. Off until you turn it on.")}</span>
         <span><span className="tinbox-ex opus">{L("✷ סוכן Opus", "✷ Opus agent")}</span> {L("של Claude, לא רץ במחשב. Claude מחליט.", "Claude's own, not on this PC. Claude decides.")}</span>
       </div>
 
       <h3>Git</h3>
-      <p className="small">{L(`KesherAI דוחף רק ענפי agy/*, ocgo/*, gcli/* ו-claude/* ואת ${c.branch}.`, `KesherAI pushes only agy/*, ocgo/*, gcli/* and claude/* branches and ${c.branch}.`)}</p>
+      <p className="small">{L(`KesherAI דוחף רק ענפי agy/*, ocgo/*, gcli/*, claude/* ו-codex/* ואת ${c.branch}.`, `KesherAI pushes only agy/*, ocgo/*, gcli/*, claude/* and codex/* branches and ${c.branch}.`)}</p>
       <p className="small">✕ {L("אף פעם לא: main, תגיות, מחיקת ענפים, force push.", "Never: main, tags, deleting branches, force push.")}</p>
       <p className="small">✕ {L("לסוכן עצמו אין הרשאת push: רק KesherAI, אחרי הבדיקות.", "The agent itself cannot push: only KesherAI, after its checks.")}</p>
 

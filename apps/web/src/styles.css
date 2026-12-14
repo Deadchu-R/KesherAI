@@ -4828,6 +4828,9 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 /* Claude Code's cards (Settings › Connections, Settings › Task inbox): the quota line wraps on a 390 px phone. */
 .claude-quota { overflow-wrap: anywhere; }
 .tinbox-claude select, .tinbox-claude input { max-width: 100%; min-width: 0; }
+/* Codex's card (Settings › Task inbox; the ChatGPT Plus trial): fields and long reasons wrap on a 390 px phone. */
+.tinbox-codex select, .tinbox-codex input { max-width: 100%; min-width: 0; }
+.tinbox-codex p, .tinbox-codex li { overflow-wrap: anywhere; }
 .tinbox-st { display: inline-block; padding: 2px 9px; border-radius: var(--r-pill); font-size: 12px; background: var(--panel-2); color: var(--text-2); }
 .tinbox-st-link { text-decoration: none; max-width: 100%; overflow-wrap: anywhere; min-height: 24px; }
 .tinbox-st-link:hover { filter: brightness(1.15); }
