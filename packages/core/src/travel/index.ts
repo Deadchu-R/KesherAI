@@ -12,6 +12,7 @@ import { TripWeather } from "./weather.js";
 import { SavedTravel } from "./saved.js";
 
 export { travelTools, TRAVEL_NOTE } from "./tools.js";
+export { geocodeVenue, type Venue, type VenueQuery, type VenueRegion } from "./places.js";
 export { TravelService, type TravelSettings } from "./service.js";
 export { TravelWatches, type Watch } from "./watches.js";
 export { FlightPricesService, type FlightPricesResult } from "./flights.js";
