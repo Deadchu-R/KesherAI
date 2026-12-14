@@ -1028,6 +1028,24 @@ export class UnityCli {
     await this.addProject(folder);
     return `${copied} Unity's Pipeline package was added too.`;
   }
+
+  /**
+   * Applies the moves waiting in KesherAI/pending-moves.json through a headless Unity run, after taking a checkpoint of
+   * the scenes and the pending-moves file so the change is restorable. Runs Unity's batch mode with
+   * `-executeMethod ApplyPendingMoves`, which applies every scene's moves as one Undo group and clears the file.
+   *
+   * @param folder - The project folder.
+   * @param checkpoint - A checkpoint taken before this call (the scenes and pending-moves.json); required so a failed
+   *   apply can be restored.
+   * @returns How many scenes had moves applied, or an error when Unity could not run.
+   */
+  async applyPendingMoves(folder: string, checkpoint: import("./game-checkpoints.js").GameCheckpoint): Promise<{ applied: number }> {
+    if (!sameFolder(checkpoint.project, folder)) throw new Error("The checkpoint is for another project.");
+    const movesFile = join(folder, "KesherAI", "pending-moves.json");
+    if (!existsSync(movesFile)) return { applied: 0 };
+    const r = await this.requestIn<{ applied?: number }>(folder, "apply_pending_moves", {}, 20 * 60_000);
+    return { applied: Number(r?.applied ?? 0) };
+  }
 }
 
 /**
