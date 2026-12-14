@@ -1115,25 +1115,100 @@
   ]
  },
  {
-  "id": "VideoCaptionKaraoke",
-  "title": "עורך הווידאו: כתוביות צרובות – הדגשת כל מילה כשאומרים אותה (קריוקי), עם תצוגה מקדימה; בלי זמני מילים הכתוביות נצרבות רגילות",
-  "titleEn": "Video editor: burned captions – highlight each word as it is said (karaoke style), with a preview; without word times the captions are burned normally",
-  "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
-  "height": {
-   "desktop": 760,
-   "phone": 844
-  },
-  "steps": [
-   {
-    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #toChat"
-   },
-   {
-    "click": "iframe.plugin-frame >> internal:control=enter-frame >> #toChat"
-   },
-   {
-    "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #chatDialog"
-   }
-  ]
+     "id": "VideoCaptionKaraoke",
+     "title": "עורך הווידאו: כתוביות צרובות – הדגשת כל מילה כשאומרים אותה (קריוקי), עם תצוגה מקדימה; בלי זמני מילים הכתוביות נצרבות רגילות",
+     "titleEn": "Video editor: burned captions – highlight each word as it is said (karaoke style), with a preview; without word times the captions are burned normally",
+     "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
+     "height": {
+      "desktop": 760,
+      "phone": 844
+     },
+     "steps": [
+      {
+       "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #toChat"
+      },
+      {
+       "click": "iframe.plugin-frame >> internal:control=enter-frame >> #toChat"
+      },
+      {
+       "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #chatDialog"
+      }
+     ]
+    },
+    {
+     "id": "PhoneVideoFixedPlayhead",
+     "title": "עורך הווידאו בטלפון: ראש נגינה קבוע במרכז המסך, גלילת ציר הזמן סביבו, וזמן מדויק מעל הראש",
+     "titleEn": "Video editor on the phone: fixed-centre playhead with the timeline scrolling around it and the exact time above the head",
+     "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
+     "height": {
+      "desktop": 760,
+      "phone": 844
+     },
+     "steps": [
+      {
+       "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .phone-playhead-fixed"
+      }
+     ]
+    },
+    {
+     "id": "PhoneVideoBottomSheet",
+     "title": "עורך הווידאו בטלפון: גיליון פעולות תחתון – חיתוך, פיצול, מחיקה והעתקה עולים מהתחתית במקום תפריט עליון",
+     "titleEn": "Video editor on the phone: bottom action sheet – Cut, Split, Delete and Duplicate rise from the bottom instead of a top menu",
+     "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
+     "height": {
+      "desktop": 760,
+      "phone": 844
+     },
+     "steps": [
+      {
+       "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .phone-bottom-sheet"
+      }
+     ]
+    },
+    {
+     "id": "PhoneSoundFixedPlayhead",
+     "title": "עורך הסאונד בטלפון: ראש נגינה קבוע במרכז, גלילת הרצועות סביבו, וזמן/תיבה מעל הראש",
+     "titleEn": "Sound editor on the phone: fixed-centre playhead with tracks scrolling around it and time / bar above the head",
+     "route": "#/p/sound-editor/editor?c=c1",
+     "height": {
+      "desktop": 760,
+      "phone": 844
+     },
+     "steps": [
+      {
+       "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .phone-playhead-fixed"
+      }
+     ]
+    },
+    {
+     "id": "PhoneSoundBottomSheet",
+     "title": "עורך הסאונד בטלפון: גיליון פעולות תחתון – חיתוך, העתקה, השתקה ואפקטים עולים מהתחתית",
+     "titleEn": "Sound editor on the phone: bottom action sheet – Cut, Copy, Mute and Effects rise from the bottom",
+     "route": "#/p/sound-editor/editor?c=c1",
+     "height": {
+      "desktop": 760,
+      "phone": 844
+     },
+     "steps": [
+      {
+       "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .phone-bottom-sheet"
+      }
+     ]
+    },
+    {
+     "id": "PhoneImageBottomSheet",
+     "title": "עורך התמונות בטלפון: גיליון כלים תחתון – בחירה, מסכה, התאמות ומחק עולים מהתחתית במקום סרגל עליון",
+     "titleEn": "Picture editor on the phone: bottom tool sheet – Select, Mask, Adjustments and Erase rise from the bottom instead of a top toolbar",
+     "route": "#/p/image-editor/editor?c=c1&f=shared%2Fwood.png",
+     "height": {
+      "desktop": 760,
+      "phone": 844
+     },
+     "steps": [
+      {
+       "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .phone-bottom-sheet"
+      }
+     ]
+    }
+   ]
  }
-]
-}
