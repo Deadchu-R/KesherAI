@@ -1,0 +1,179 @@
+{
+ "group": "הגדרות · Settings",
+ "now": "2026-12-14T14:50:00Z",
+ "boards": [
+  {
+   "id": "LanClusterSectionBefore",
+   "title": "הלוח הישן של \"המחשבים שלי\" (לפני שינוי r-20261201-207): רשימת מחשבים בלי VRAM משותף ובלי מהירות קישור",
+   "titleEn": "The old \"My computers\" board (before change r-20261201-207): a computer list with no pooled VRAM and no link speed",
+   "route": "#/settings/computer",
+   "viewports": ["desktop", "phone"],
+   "height": { "desktop": 700, "phone": 900 },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/cluster/status",
+     "json": {
+      "multi": true,
+      "choice": "auto",
+      "placement": { "kind": "split", "nodes": ["this", "studio"], "why": "pooled-wired" },
+      "rows": [
+       { "id": "this", "state": "self", "role": "part", "capacityGb": 22.4, "light": false, "busy": false },
+       { "id": "studio", "name": "סטודיו", "state": "wired", "role": "part", "capacityGb": 11.8, "light": false, "busy": false, "rttMs": 1 }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    { "local": { "key": "kesher-token", "value": "design" } },
+    { "wait": ".cluster-status" }
+   ]
+  },
+  {
+   "id": "LanClusterSectionPooled",
+   "title": "כרטיס ה-LAN Cluster החדש: VRAM משופך \"34.2 GB מאוחד\", מהירות קישור 2.1 GB/s, והמודל מפוצל בכבל",
+   "titleEn": "The new LAN Cluster card: pooled VRAM \"34.2 GB pooled\", link speed 2.1 GB/s, and the model split over the cable",
+   "route": "#/settings/computer",
+   "viewports": ["desktop", "phone"],
+   "height": { "desktop": 760, "phone": 950 },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/cluster/status",
+     "json": {
+      "multi": true,
+      "choice": "auto",
+      "placement": { "kind": "split", "nodes": ["this", "studio"], "why": "pooled-wired" },
+      "pooledVramGb": 34.2,
+      "linkSpeedGbs": 2.1,
+      "rows": [
+       { "id": "this", "name": "המחשב הזה", "state": "self", "role": "part", "capacityGb": 22.4, "light": false, "busy": false },
+       { "id": "studio", "name": "סטודיו", "state": "wired", "role": "part", "capacityGb": 11.8, "light": false, "busy": false, "rttMs": 1 }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    { "local": { "key": "kesher-token", "value": "design" } },
+    { "wait": ".cluster-status" }
+   ]
+  },
+  {
+   "id": "LanClusterSectionWifiSplit",
+   "title": "אזהרת פיצול Wi-Fi: \"יש מקום בסך הכול, אבל פיצול דורש חיבור בכבל. ב-Wi-Fi זה איטי מדי\" עם מהירות קישור איטית",
+   "titleEn": "Wi-Fi split warning: \"room in total, but a split needs a cable. Wi-Fi is too slow\" with a slow link speed",
+   "route": "#/settings/computer",
+   "viewports": ["desktop", "phone"],
+   "height": { "desktop": 760, "phone": 950 },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/cluster/status",
+     "json": {
+      "multi": true,
+      "choice": "auto",
+      "placement": { "kind": "none", "why": "split-needs-wired-link" },
+      "pooledVramGb": 26.8,
+      "linkSpeedGbs": 0.09,
+      "rows": [
+       { "id": "this", "state": "self", "role": "idle", "capacityGb": 11.2, "light": false, "busy": false },
+       { "id": "den", "name": "חדר עבודה", "state": "wifi", "role": "idle", "capacityGb": 15.6, "light": false, "busy": false, "rttMs": 22 }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    { "local": { "key": "kesher-token", "value": "design" } },
+    { "wait": ".cluster-status" }
+   ]
+  },
+  {
+   "id": "LanClusterSectionPhoneWrap",
+   "title": "כרטיס ה-LAN Cluster בטלפון 390: VRAM משופך, מהירות קישור ואזהרת Wi-Fi נשברים בלי לחרוג",
+   "titleEn": "The LAN Cluster card on a 390 phone: pooled VRAM, link speed and the Wi-Fi warning all wrapping within bounds",
+   "route": "#/settings/computer",
+   "viewports": ["phone"],
+   "height": { "phone": 1000 },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/cluster/status",
+     "json": {
+      "multi": true,
+      "choice": "auto",
+      "placement": { "kind": "none", "why": "split-needs-wired-link" },
+      "pooledVramGb": 26.8,
+      "linkSpeedGbs": 0.09,
+      "rows": [
+       { "id": "this", "name": "המחשב הגדול בחדר העבודה ליד החלון", "state": "self", "role": "part", "capacityGb": 22.4, "light": false, "busy": false },
+       { "id": "b", "name": "מחשב המשחקים החדש בסלון", "state": "wifi", "role": "idle", "capacityGb": 11.8, "light": false, "busy": true, "rttMs": 31 }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    { "local": { "key": "kesher-token", "value": "design" } },
+    { "wait": ".cluster-status" }
+   ]
+  },
+  {
+   "id": "LanClusterSectionEnglish",
+   "title": "כרטיס ה-LAN Cluster באנגלית: \"34.2 GB pooled\", \"2.1 GB/s\" והאזהרה \"a split needs a cable\"",
+   "titleEn": "The LAN Cluster card in English: \"34.2 GB pooled\", \"2.1 GB/s\" and the \"a split needs a cable\" warning",
+   "route": "#/settings/computer",
+   "viewports": ["desktop", "phone"],
+   "height": { "desktop": 760, "phone": 950 },
+   "locale": "en",
+   "mocks": [
+    {
+     "url": "**/api/cluster/status",
+     "json": {
+      "multi": true,
+      "choice": "auto",
+      "placement": { "kind": "split", "nodes": ["this", "studio"], "why": "pooled-wired" },
+      "pooledVramGb": 34.2,
+      "linkSpeedGbs": 2.1,
+      "rows": [
+       { "id": "this", "state": "self", "role": "part", "capacityGb": 22.4, "light": false, "busy": false },
+       { "id": "studio", "name": "Studio", "state": "wired", "role": "part", "capacityGb": 11.8, "light": false, "busy": false, "rttMs": 1 },
+       { "id": "laptop", "name": "Laptop", "state": "wifi", "role": "idle", "capacityGb": 9.5, "light": true, "busy": false, "rttMs": 18 }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    { "local": { "key": "kesher-token", "value": "design" } },
+    { "wait": ".cluster-status" }
+   ]
+  },
+  {
+   "id": "LanClusterSectionInChat",
+   "title": "כרטיס ה-LAN Cluster בתוך הצ'אט: אותם נתונים (VRAM משופך, מהירות קישור, אזהרת Wi-Fi) ככרטיס במסר",
+   "titleEn": "The LAN Cluster card inside the chat: the same data (pooled VRAM, link speed, Wi-Fi warning) as a card in a message",
+   "route": "#/chat",
+   "viewports": ["desktop", "phone"],
+   "height": { "desktop": 900, "phone": 1000 },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/cluster/status",
+     "json": {
+      "multi": true,
+      "choice": "auto",
+      "placement": { "kind": "none", "why": "split-needs-wired-link" },
+      "pooledVramGb": 26.8,
+      "linkSpeedGbs": 0.09,
+      "rows": [
+       { "id": "this", "state": "self", "role": "idle", "capacityGb": 11.2, "light": false, "busy": false },
+       { "id": "den", "name": "חדר עבודה", "state": "wifi", "role": "idle", "capacityGb": 15.6, "light": false, "busy": false, "rttMs": 22 }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    { "local": { "key": "kesher-token", "value": "design" } },
+    { "wait": ".cluster-status" }
+   ]
+  }
+ ]
+}
