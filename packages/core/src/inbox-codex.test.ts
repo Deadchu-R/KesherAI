@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildProviderQuotas, todayTasksText } from "@kesher/shared";
-import { TaskInbox, codexMayTake, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
+import { TaskInbox, codexMayPull, codexMayTake, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
 import type { CodexCheck, CodexRunEnd } from "./codex-exec.js";
 
 /**
@@ -28,10 +28,10 @@ const sh = async (cwd: string, ...args: string[]) => {
   return r.out.trim();
 };
 
-const TASK = (id: string, o: { risk?: string; paths?: string; goal?: string; files?: number } = {}) => `---
+const TASK = (id: string, o: { risk?: string; paths?: string; goal?: string; files?: number; executor?: string } = {}) => `---
 id: ${id}
 title: Add a clear button ${id}
-executor: codex
+executor: ${o.executor ?? "codex"}
 risk: ${o.risk ?? "medium"}
 allowed_paths: [${o.paths ?? "apps/**"}]
 check: git status
@@ -272,6 +272,54 @@ test("codex: a server failure waits and goes again (serverDrops), counted as Cod
     assert.ok((t.retryAt ?? 0) > Date.now());
     const st = await inbox.state(true);
     assert.equal(st.codex?.report?.today?.byTask.server, 1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("codexMayPull: an unstarted code task of another queue that Codex's rules allow; never one locked, sensitive, started or that left Codex", () => {
+  const now = Date.now();
+  const base = { id: "t1", kind: "code", risk: "medium", runBy: "ghostcli", executor: "ghostcli", status: "waiting", allowedPaths: ["apps/**"], title: "Add a button", goal: "Add a clear button.", check: "git status", maxFiles: 5 } as unknown as Parameters<typeof codexMayPull>[0];
+  const none = new Set<string>();
+  assert.equal(codexMayPull(base, none, false, now), true);
+  assert.equal(codexMayPull({ ...base, runBy: "local", status: "queued" }, none, false, now), true, "a self-work task waiting for the night");
+  assert.equal(codexMayPull(base, new Set(["t1"]), false, now), false, "running");
+  assert.equal(codexMayPull({ ...base, status: "done" }, none, false, now), false);
+  assert.equal(codexMayPull({ ...base, runBy: "claude" }, none, false, now), false, "Claude's own tasks stay");
+  assert.equal(codexMayPull({ ...base, runBy: "codex" }, none, false, now), false, "already Codex's");
+  assert.equal(codexMayPull({ ...base, kind: "research" }, none, false, now), false);
+  assert.equal(codexMayPull({ ...base, onlyThis: true }, none, false, now), false, "locked to its executor");
+  assert.equal(codexMayPull({ ...base, risk: "high" }, none, false, now), false);
+  assert.equal(codexMayPull({ ...base, sensitivity: { level: "sensitive", reasons: ["x"] } }, none, false, now), false);
+  assert.equal(codexMayPull({ ...base, goal: "Rotate the API token and fix the password check." }, none, false, now), false, "security");
+  assert.equal(codexMayPull({ ...base, movedFrom: { from: "codex", at: now } } as typeof base, none, false, now), false, "no bouncing back");
+  assert.equal(codexMayPull({ ...base, status: "deferred-quota", retryAt: now + 60_000 }, none, false, now), false, "still waiting for its retry");
+  assert.equal(codexMayPull({ ...base, size: "L" }, none, false, now), false, "large only with take heavy tasks");
+  assert.equal(codexMayPull({ ...base, size: "L" }, none, true, now), true);
+});
+
+test("codex: with nothing of its own it takes the next allowed task from another queue and runs it; pull off takes none", async () => {
+  const a = "c-20261214-11";
+  const b = "c-20261214-12";
+  const { root, repo } = await setup({ [a]: TASK(a, { executor: "ghostcli" }), [b]: TASK(b, { executor: "ghostcli", goal: "Rotate the API token and fix the password check." }) });
+  try {
+    const off = fakeCodex();
+    const held = inboxFor(repo, root, off.codex, { codex: { enabled: true, pull: false } });
+    await held.inbox.sync();
+    await held.inbox.pumpCodex();
+    await held.inbox.idle();
+    assert.equal((await held.inbox.task(a)).runBy, "ghostcli", "pull off: it stays");
+    assert.equal(off.runs.length, 0);
+    const { codex, runs } = fakeCodex();
+    const { inbox } = inboxFor(repo, root, codex, { codex: { enabled: true } });
+    await inbox.sync();
+    await inbox.pumpCodex();
+    await inbox.idle();
+    const t = await inbox.task(a);
+    assert.equal(t.runBy, "codex");
+    assert.match(t.branch, /^codex\//);
+    assert.equal(runs.length, 1);
+    assert.equal((await inbox.task(b)).runBy, "ghostcli", "a security task is never taken");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

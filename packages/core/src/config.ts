@@ -402,6 +402,7 @@ export const KesherConfigSchema = z.object({
           dailyCap: z.number().int().min(0).max(200).default(20),
           model: z.string().max(80).default(""),
           takeHeavy: z.boolean().default(false),
+          pull: z.boolean().default(true),
         })
         .prefault({}),
       // Quota failover (quota-failover.ts): waiting tasks move to an executor with quota left; the two fallback orders.

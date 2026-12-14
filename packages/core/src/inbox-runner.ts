@@ -571,6 +571,32 @@ export function ghostcliMayPull(t: Pick<InboxTaskView, "id" | "runBy" | "executo
   return true;
 }
 
+/** The queues Codex takes unstarted tasks from while it has nothing of its own ({@link codexMayPull}). */
+export const CODEX_PULL_FROM: readonly string[] = ["antigravity", "opus", "local", "opencode", "gemini-code", "ghostcli"];
+
+/**
+ * Whether Codex may take this task from another queue by itself (Roee 14.12: "like the other providers"): an unstarted
+ * code or design task of another executor that Codex's own rules allow ({@link codexMayTake}: not research, not
+ * security, safe for a relay and for a service that may train, a large one only with "take heavy tasks"), not marked
+ * sensitive or high-risk, not locked to its executor, and not one that already left Codex (no bouncing).
+ *
+ * @param t - The task.
+ * @param busy - Ids of tasks running now.
+ * @param takeHeavy - Codex's "take heavy tasks" setting.
+ * @param now - The time now (a deferred task waits for its retry time).
+ */
+export function codexMayPull(t: InboxTaskView, busy: ReadonlySet<string>, takeHeavy: boolean, now: number): boolean {
+  if (busy.has(t.id) || !CODEX_PULL_FROM.includes(t.runBy)) return false;
+  const ready = t.status === "waiting" || (t.status === "queued" && t.runBy === "local") || (t.status === "deferred-quota" && (t.retryAt ?? 0) <= now);
+  if (!ready) return false;
+  if (t.kind === "research") return false;
+  if (t.movedFrom && (t.movedFrom.from === "codex" || t.movedFrom.via?.includes("codex"))) return false;
+  if (t.onlyThis && t.executor !== "codex") return false;
+  if (t.risk === "high") return false;
+  if (isTaskSensitivity(t.sensitivity) && t.sensitivity.level === "sensitive") return false;
+  return codexMayTake(t, takeHeavy).ok;
+}
+
 /**
  * The title of the ask after a task ended ("Done: X. Next in line: Y — Start?"), at most 160 characters: each title is
  * cut so the sentence always fits.
@@ -4191,7 +4217,13 @@ export class TaskInbox {
     await this.load();
     const s = this.s;
     if (!this.d.codex || !s.enabled || s.paused || !s.repo || this.codexRun) return;
-    const t = this.pickNext((x) => x.runBy === "codex" && (x.status === "waiting" || (x.status === "deferred-quota" && (x.retryAt ?? 0) <= this.now())));
+    let t = this.pickNext((x) => x.runBy === "codex" && (x.status === "waiting" || (x.status === "deferred-quota" && (x.retryAt ?? 0) <= this.now())));
+    if (!t && this.cx.pull) {
+      // Nothing of its own: take the next allowed task from the other queues, in their category order.
+      await this.refreshCodex();
+      if (this.codexRun || this.codexBlocked()) return;
+      t = await this.pullToCodex();
+    }
     if (!t) return;
     if (await this.drainNote(t)) return;
     await this.refreshCodex();
@@ -4217,6 +4249,44 @@ export class TaskInbox {
         this.codexRun = undefined;
         void this.pumpCodex().catch(() => undefined);
       });
+  }
+
+  /**
+   * Moves the next unstarted task Codex may take ({@link codexMayPull}) from another queue to Codex: the first in the
+   * queue's order (categories first) whose prompt also passes the privacy scan and the relay's content rule. Called only
+   * while Codex is on, free, within its limits and has nothing of its own.
+   *
+   * @returns The task, now Codex's, or undefined when none may move.
+   */
+  private async pullToCodex(): Promise<InboxTaskView | undefined> {
+    const busy = new Set(this.saved.tasks.filter((x) => x.status === "running").map((x) => x.id));
+    const skip = new Set<string>();
+    const now = this.now();
+    for (let i = 0; i < 25; i++) {
+      const t = this.pickNext((x) => !skip.has(x.id) && !this.pool.holds(x.id) && codexMayPull(x, busy, this.cx.takeHeavy, now));
+      if (!t) return undefined;
+      const f = this.failoverTask(t);
+      const prompt = agentPrompt(t, t.branch, this.s.baseCheck);
+      const clean = scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
+      if (!f.relayOk || f.sensitive || !clean) {
+        skip.add(t.id);
+        continue;
+      }
+      const from = EXECUTOR_NAMES[t.runBy] ?? t.runBy;
+      // Off its old line and, for a self-work task, off the night worker's board (as a reassign does).
+      this.lines.remove(t.id);
+      delete t.boardState;
+      if (t.boardId) await this.d.board?.change("roee", [{ op: "reopen", id: t.boardId }, { op: "edit", id: t.boardId, size: "big", forKesher: false }]).catch(() => undefined);
+      t.runBy = "codex";
+      delete t.model;
+      t.branch = branchFor(t, "codex");
+      t.status = "waiting";
+      delete t.retryAt;
+      t.note = `Codex had nothing of its own: it took this task from ${from} (code, no sensitive content).`;
+      await this.save();
+      return t;
+    }
+    return undefined;
   }
 
   /**

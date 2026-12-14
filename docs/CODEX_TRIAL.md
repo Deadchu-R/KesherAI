@@ -7,9 +7,14 @@ more executor in the task inbox next to Claude Code, GhostCLI and OpenCode Go?
 ## How it runs
 - Executor `codex` in the task inbox (Settings › Task inbox › Codex). **Off by default**; daily limit 20; model empty
   (Codex's own default); "take heavy tasks" off (an L task goes to Claude instead).
-- Only tasks given to it: assign on the Tasks page, `kesher_task_action assign` / `kesher_add_code` with `codex`, or
-  "give … to Codex" in the task chat. Auto routing never picks it and the quota failover never moves a task to it, so
-  a task that left Codex never comes back.
+- Takes tasks by itself (Roee 14.12 evening, "open the queue to Codex"): while it is on, free and has nothing of its
+  own, it takes the next unstarted task from the other queues (Antigravity, Opus, self-work, OpenCode Go, Gemini code,
+  GhostCLI) in the queue's category order, only one its rules allow: code or design (no research), not security, not
+  marked sensitive or high-risk, not locked to its executor ("only this"), safe for a relay and a service that may
+  train, its prompt clean in the privacy scan, a large one only with "take heavy tasks", and never one that already left
+  Codex. Switch: Settings › Task inbox › Codex › "Takes tasks from the queue by itself" (`taskInbox.codex.pull`, on).
+  Tasks can still be given to it by hand (Tasks page, connector, task chat). The quota failover still never moves a
+  task to it. Every branch goes through the same review before a merge.
 - Command (packages/core/src/codex-exec.ts): `codex -a never exec --json -C <worktree> [-m <model>] --sandbox
   workspace-write --skip-git-repo-check -o <last message file> -`, the prompt on stdin. Every `*_API_KEY` (and
   OpenAI's base URL / org / project variables) is removed from its environment, so it can only use the ChatGPT sign-in.

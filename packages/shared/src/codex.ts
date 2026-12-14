@@ -22,10 +22,16 @@ export interface CodexSettings {
   model: string;
   /** Take large (L) tasks too (default off: small and medium only; a large one goes to Claude). */
   takeHeavy: boolean;
+  /**
+   * Take tasks from the other queues by itself while it has nothing of its own (Roee 14.12: like the other providers),
+   * in the queue's category order, only those its rules allow (code, not security, not sensitive, safe for a service that
+   * may train). Default on; it does nothing while Codex is off.
+   */
+  pull: boolean;
 }
 
-/** The defaults: off, 20 tasks a day, Codex's own model, no large tasks. */
-export const CODEX_DEFAULTS: CodexSettings = { enabled: false, dailyCap: 20, model: "", takeHeavy: false };
+/** The defaults: off, 20 tasks a day, Codex's own model, no large tasks, takes from the queue once it is on. */
+export const CODEX_DEFAULTS: CodexSettings = { enabled: false, dailyCap: 20, model: "", takeHeavy: false, pull: true };
 
 /**
  * The settings as saved, cleaned (anything odd falls back to the default).
@@ -37,7 +43,7 @@ export function codexSettingsOf(x: unknown): CodexSettings {
   const o = x && typeof x === "object" ? (x as Partial<Record<keyof CodexSettings, unknown>>) : {};
   const cap = typeof o.dailyCap === "number" && Number.isFinite(o.dailyCap) ? Math.max(0, Math.min(200, Math.round(o.dailyCap))) : CODEX_DEFAULTS.dailyCap;
   const model = typeof o.model === "string" && /^[\w.:/-]{0,80}$/.test(o.model.trim()) ? o.model.trim() : CODEX_DEFAULTS.model;
-  return { enabled: o.enabled === true, dailyCap: cap, model, takeHeavy: o.takeHeavy === true };
+  return { enabled: o.enabled === true, dailyCap: cap, model, takeHeavy: o.takeHeavy === true, pull: o.pull !== false };
 }
 
 /** What the inbox, Settings and the quotas page show about Codex on this PC. */

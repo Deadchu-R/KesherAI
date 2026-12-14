@@ -69,8 +69,12 @@ export function CodexCard({ s, put }: { s: InboxState; put: (body: Record<string
       <label className="row wrap small">
         <span className="grow">{L(`סף יומי (היום ${st.used})`, `Daily limit (today ${st.used})`)}</span>
         <select value={c.dailyCap} disabled={!c.enabled} onChange={(e) => set({ dailyCap: Number(e.target.value) })} aria-label={L("סף יומי ל-Codex", "Codex daily limit")}>
-          {[...new Set([5, 10, 20, 30, 50, 80, c.dailyCap])].sort((a, b) => a - b).map((x) => <option key={x} value={x}>{x}</option>)}
+          {[...new Set([5, 10, 20, 30, 50, 80, 120, 200, c.dailyCap])].sort((a, b) => a - b).map((x) => <option key={x} value={x}>{x}</option>)}
         </select>
+      </label>
+      <label className="row wrap small">
+        <input type="checkbox" checked={c.pull} disabled={!c.enabled} onChange={(e) => set({ pull: e.target.checked })} />
+        <span className="grow">{L("לוקח משימות מהתור לבד, לפי סדר הקטגוריות (רק קוד, בלי אבטחה ובלי תוכן רגיש)", "Takes tasks from the queue by itself, in category order (code only, no security or sensitive content)")}</span>
       </label>
       <label className="row wrap small">
         <input type="checkbox" checked={c.takeHeavy} disabled={!c.enabled} onChange={(e) => set({ takeHeavy: e.target.checked })} />
