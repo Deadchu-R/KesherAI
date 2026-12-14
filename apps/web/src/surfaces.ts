@@ -379,6 +379,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     tools: ["engine_agent"],
   }),
   // A team answer (fanout_synthesize): the planner, workers and synthesizer hops stored with the step (FanoutTrace.tsx).
+    viewSurface({
+      id: "game-studio",
+      title: { he: "סטודיו משחקים", en: "Game Studio" },
+      kinds: ["game-studio"],
+      card: () => import("./GameStudio").then((m) => ({ default: m.GameStudioCard })),
+      panel: () => import("./GameStudio").then((m) => ({ default: m.GameStudioPanel })),
+      panelClass: "gs-panel",
+      tools: [],
+    }),
   viewSurface({
     id: "fanout-trace",
     title: { he: "תשובת צוות", en: "Team answer" },
