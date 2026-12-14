@@ -93,6 +93,72 @@ export function isMiniAppHotkey(s: string): boolean {
   return HOTKEY_KEY.test(key);
 }
 
+/** One permission a newer manifest asks for that the approved one did not have. */
+export interface MiniAppPermissionChange {
+  /** `app` for the app's own tier, or `tool` for one tool (new or raised). */
+  scope: "app" | "tool";
+  /** The tool's name (for `tool`). */
+  name?: string;
+  /** The approved tier (undefined for a new tool). */
+  from?: MiniAppPermission;
+  to: MiniAppPermission;
+}
+
+/**
+ * Lists what a newer manifest asks for beyond the approved one: a higher app tier, a new tool above "sandboxed", or a
+ * tool whose tier went up. An empty list means the update can be applied without asking the user again.
+ *
+ * @param approved - The manifest the user approved (the current version).
+ * @param next - The newer manifest.
+ * @returns Every change that needs the user's approval again.
+ */
+export function miniAppPermissionChanges(approved: MiniAppManifest, next: MiniAppManifest): MiniAppPermissionChange[] {
+  const out: MiniAppPermissionChange[] = [];
+  if (!miniAppPermissionWithin(next.permission, approved.permission)) out.push({ scope: "app", from: approved.permission, to: next.permission });
+  const before = new Map(approved.tools.map((t) => [t.name, t.permission]));
+  for (const t of next.tools) {
+    const was = before.get(t.name);
+    if (was === undefined ? t.permission !== "sandboxed" : !miniAppPermissionWithin(t.permission, was)) {
+      out.push(was === undefined ? { scope: "tool", name: t.name, to: t.permission } : { scope: "tool", name: t.name, from: was, to: t.permission });
+    }
+  }
+  return out;
+}
+
+/**
+ * The iframe `sandbox` of a mini-app page: scripts and forms only. No same-origin (so no KesherAI cookies, storage or
+ * API), no top navigation, no popups.
+ */
+export const MINI_APP_IFRAME_SANDBOX = "allow-scripts allow-forms";
+
+/**
+ * The Content-Security-Policy a mini-app page is served with: everything comes from the page itself (inline script
+ * and style, `data:`/`blob:` pictures and fonts), so it works offline and cannot reach the network. A page that needs
+ * the network must ask for the "network" tier, and that tier's bridge is a later step.
+ */
+export const MINI_APP_PAGE_CSP = [
+  "default-src 'none'",
+  "script-src 'unsafe-inline'",
+  "style-src 'unsafe-inline'",
+  "img-src data: blob:",
+  "font-src data:",
+  "media-src data: blob:",
+  "connect-src 'none'",
+  "form-action 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'self'",
+].join("; ");
+
+/**
+ * Checks a page path from a URL before it is joined to the app's folder.
+ *
+ * @param p - The relative path.
+ * @returns True when it stays inside the app folder.
+ */
+export function isMiniAppRelPath(p: string): boolean {
+  return isSafeRelPath(p);
+}
+
 /** A relative path inside the app folder: no leading slash or drive, no `..`, no backslashes. */
 function isSafeRelPath(p: string): boolean {
   if (!p || p.length > 200 || p.includes("\\") || p.startsWith("/") || /^[A-Za-z]:/.test(p)) return false;

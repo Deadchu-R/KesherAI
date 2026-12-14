@@ -40,6 +40,8 @@ export interface MiniAppStore {
   newVersion(manifest: unknown): MiniAppRecord;
   /** Makes an earlier saved version current again. */
   rollback(id: string, version: number): MiniAppRecord;
+  /** Uninstalls an app with all its versions. Returns false when it was not there. */
+  remove(id: string): boolean;
   close(): void;
 }
 
@@ -175,6 +177,15 @@ class SqliteMiniAppStore implements MiniAppStore {
       if (!has) throw new Error(`mini-app ${id} has no version ${version}`);
       this.db.prepare("UPDATE mini_apps SET current_version = ?, updated_at = ? WHERE id = ?").run(version, Date.now(), id);
       return this.mustGet(id);
+    });
+  }
+
+  remove(id: string): boolean {
+    return this.tx(() => {
+      if (!this.row(id)) return false;
+      this.db.prepare("DELETE FROM mini_app_versions WHERE app_id = ?").run(id);
+      this.db.prepare("DELETE FROM mini_apps WHERE id = ?").run(id);
+      return true;
     });
   }
 

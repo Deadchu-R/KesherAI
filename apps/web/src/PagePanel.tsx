@@ -62,6 +62,7 @@ const APP_VIEW = {
   training: lazy(() => import("./pages/TrainingPage").then((m) => ({ default: m.TrainingPage }))),
   community: lazy(() => import("./pages/Community").then((m) => ({ default: m.CommunityPage }))),
   apps: lazy(() => import("./pages/AppsPage").then((m) => ({ default: m.AppsPage }))),
+  "mini-apps": lazy(() => import("./pages/MiniAppsPage").then((m) => ({ default: m.MiniAppsPage }))),
   watch: lazy(() => import("./pages/InboxPage").then((m) => ({ default: () => <m.InboxPage tab="screen" /> }))),
   inbox: lazy(() => import("./pages/InboxPage").then((m) => ({ default: () => <m.InboxPage /> }))),
 } as const;

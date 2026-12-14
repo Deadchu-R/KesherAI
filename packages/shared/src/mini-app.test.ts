@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isMiniAppHotkey, miniAppPermissionWithin, parseMiniAppManifest } from "./mini-app.js";
+import { isMiniAppHotkey, isMiniAppRelPath, MINI_APP_PAGE_CSP, miniAppPermissionChanges, miniAppPermissionWithin, parseMiniAppManifest } from "./mini-app.js";
 
 const good = () => ({
   schema: 1,
@@ -101,4 +101,37 @@ test("permission order", () => {
   assert.ok(miniAppPermissionWithin("sandboxed", "system"));
   assert.ok(miniAppPermissionWithin("files", "files"));
   assert.equal(miniAppPermissionWithin("system", "network"), false);
+});
+
+test("permission changes: a higher app tier, a new tool above sandboxed and a raised tool need approval", () => {
+  const a = parseMiniAppManifest(good());
+  assert.ok(a.ok);
+  const same = parseMiniAppManifest({ ...good(), tools: [...good().tools, { name: "peek", description: "Reads", permission: "sandboxed" }] });
+  assert.ok(same.ok);
+  assert.deepEqual(miniAppPermissionChanges(a.manifest, same.manifest), []);
+  const up = parseMiniAppManifest({
+    ...good(),
+    permission: "network",
+    tools: [
+      { name: "add_expense", description: "Adds one expense", permission: "files" },
+      { name: "sync", description: "Sends", permission: "network" },
+    ],
+  });
+  assert.ok(up.ok);
+  assert.deepEqual(miniAppPermissionChanges(a.manifest, up.manifest), [
+    { scope: "app", from: "files", to: "network" },
+    { scope: "tool", name: "add_expense", from: "sandboxed", to: "files" },
+    { scope: "tool", name: "sync", to: "network" },
+  ]);
+  // A lower tier never asks again.
+  assert.deepEqual(miniAppPermissionChanges(up.manifest, a.manifest), []);
+});
+
+test("page CSP is offline: no network, no default sources", () => {
+  assert.match(MINI_APP_PAGE_CSP, /default-src 'none'/);
+  assert.match(MINI_APP_PAGE_CSP, /connect-src 'none'/);
+  assert.doesNotMatch(MINI_APP_PAGE_CSP, /https?:/);
+  assert.ok(isMiniAppRelPath("pages/main.html"));
+  assert.equal(isMiniAppRelPath("../x.html"), false);
+  assert.equal(isMiniAppRelPath("C:/x.html"), false);
 });
