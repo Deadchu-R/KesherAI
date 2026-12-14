@@ -107,6 +107,69 @@
    ]
   },
   {
+   "id": "SheetHandle",
+   "title": "ידית הגיליון מעל התמונה: משיכה מטה מהידית סוגרת את הגיליון. גרירה על התמונה משאירה אותו פתוח",
+   "titleEn": "Sheet grip above the image: pull down from the grip to dismiss. Dragging on the image leaves the sheet open",
+   "route": "#/games",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "steps": [
+    {
+     "click": ".games-card button:has-text(\"לצייר שינוי\")"
+    },
+    {
+     "click": ".annot-canvas"
+    },
+    {
+     "fill": ".annot-notes input",
+     "value": "להזיז את הקובייה"
+    },
+    {
+     "click": ".annot-bar .primary"
+    },
+    {
+     "wait": ".draw-change-preview"
+    },
+    {
+     "wait": ".draw-change .hsheet-handle"
+    }
+   ]
+  },
+  {
+   "id": "SheetHandleEn",
+   "title": "ידית הגיליון באנגלית: משיכה מטה מהידית סוגרת את הגיליון. גרירה על התמונה משאירה אותו פתוח",
+   "titleEn": "Sheet grip (English): pull down from the grip to dismiss. Dragging on the image leaves the sheet open",
+   "route": "#/games",
+   "locale": "en",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "steps": [
+    {
+     "click": ".games-card button:has-text(\"Draw a change\")"
+    },
+    {
+     "click": ".annot-canvas"
+    },
+    {
+     "fill": ".annot-notes input",
+     "value": "Move the block"
+    },
+    {
+     "click": ".annot-bar .primary"
+    },
+    {
+     "wait": ".draw-change-preview"
+    },
+    {
+     "wait": ".draw-change .hsheet-handle"
+    }
+   ]
+  },
+  {
    "id": "DrawChangeNoShot",
    "title": "משחקים: אין צילום מהמנוע — לבחור תמונה",
    "route": "#/games",

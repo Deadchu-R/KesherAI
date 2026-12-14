@@ -157,8 +157,8 @@
  "boards": [
   {
    "id": "NextEditSheet",
-   "title": "עורך קוד: עריכה הבאה בטלפון — גיליון תחתון עם 'עריכה מוצעת בקובץ (שורה) +2/-1', תצוגה מקדימה, החל/דחה, החלקה למטה סוגרת",
-   "titleEn": "Code editor: next edit on the phone — bottom sheet 'Suggested edit in FILE (line) +2/-1', preview, Apply/Dismiss, swipe down closes",
+   "title": "עריכה מוצעת בצ׳אט: בטלפון, משיכה מטה מהידית סוגרת את הגיליון. גרירה בתצוגה המקדימה משאירה אותו פתוח",
+   "titleEn": "Suggested edit in chat: on phone, pull down from the grip to dismiss. Dragging in the preview leaves the sheet open",
    "route": "#/c/c9",
    "viewports": [
     "desktop",
@@ -182,7 +182,39 @@
      "click": ".code-toolbar button:nth-child(3)"
     },
     {
-     "wait": ".next-edit-sheet"
+     "wait": ".next-edit-sheet:has(.next-edit-grip)"
+    }
+   ]
+  },
+  {
+   "id": "NextEditSheetEn",
+   "title": "עריכה מוצעת בצ׳אט באנגלית: בטלפון, משיכה מטה מהידית סוגרת את הגיליון. גרירה בתצוגה המקדימה משאירה אותו פתוח",
+   "titleEn": "Suggested edit in chat (English): on phone, pull down from the grip to dismiss. Dragging in the preview leaves the sheet open",
+   "route": "#/c/c9",
+   "locale": "en",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 820,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".code-card"
+    },
+    {
+     "click": ".code-card"
+    },
+    {
+     "wait": ".code-hunk"
+    },
+    {
+     "click": ".code-toolbar button:nth-child(3)"
+    },
+    {
+     "wait": ".next-edit-sheet:has(.next-edit-grip)"
     }
    ]
   }
