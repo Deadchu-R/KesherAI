@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mergeSynced, type DevicesConfig } from "./devices.js";
+import { createSocket } from "node:dgram";
+import { magicPacket, mergeSynced, sendMagicPacket, type DevicesConfig } from "./devices.js";
 
 test("settings sync: new items arrive, the newer change wins, nothing ping-pongs", () => {
   const laptop: DevicesConfig["stamps"] = {};
@@ -87,4 +88,51 @@ test("CH-15: two registered fake devices; heavy work leaves the laptop on batter
   inner.views[0]!.asleepSince = "2026-12-07T10:00:00Z";
   assert.deepEqual(await d.target({ kind: "video", minVramMb: 16000 }).then((t) => [t.target, t.reason]), ["none", "low-vram"], "the PC is asleep and the old one is too small");
   d.close();
+});
+
+test("the Wake-on-LAN magic packet is 6 x 0xff and the MAC 16 times (102 bytes)", () => {
+  const p = magicPacket("aa:bb:cc:dd:ee:ff");
+  assert.ok(p);
+  assert.equal(p.length, 102);
+  assert.deepEqual([...p.subarray(0, 6)], [0xff, 0xff, 0xff, 0xff, 0xff, 0xff]);
+  const mac = [0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff];
+  for (let i = 0; i < 16; i++) assert.deepEqual([...p.subarray(6 + i * 6, 12 + i * 6)], mac);
+});
+
+test("the magic packet takes a MAC with dashes, uppercase, or no separator - and nothing else", () => {
+  const dash = magicPacket("AA-BB-CC-DD-EE-FF");
+  const bare = magicPacket("aabbccddeeff");
+  assert.ok(dash);
+  assert.ok(bare);
+  assert.deepEqual([...dash], [...bare]);
+  assert.equal(magicPacket("aa:bb:cc:dd:ee"), undefined);
+  assert.equal(magicPacket("gg:bb:cc:dd:ee:ff"), undefined);
+  assert.equal(magicPacket(""), undefined);
+});
+
+test("CH-16: sendMagicPacket sends exactly those bytes to the given address and port", async () => {
+  const listener = createSocket({ type: "udp4", reuseAddr: true });
+  await new Promise<void>((resolve, reject) => {
+    listener.once("error", reject);
+    listener.bind(0, "127.0.0.1", () => resolve());
+  });
+  try {
+    const expected = magicPacket("aa:bb:cc:dd:ee:ff");
+    assert.ok(expected);
+    const got = new Promise<Buffer>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("no packet within 3 s")), 3000);
+      listener.once("message", (msg) => {
+        clearTimeout(timer);
+        resolve(msg);
+      });
+    });
+    assert.equal(await sendMagicPacket("aa:bb:cc:dd:ee:ff", ["127.0.0.1"], listener.address().port), true);
+    assert.ok((await got).equals(expected));
+  } finally {
+    listener.close();
+  }
+});
+
+test("CH-16: sendMagicPacket refuses a MAC address that is not one", async () => {
+  assert.equal(await sendMagicPacket("not-a-mac", ["127.0.0.1"], 9), false);
 });

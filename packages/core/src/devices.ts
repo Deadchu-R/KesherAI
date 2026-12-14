@@ -96,6 +96,75 @@ export const networkSignature = (): string =>
     .sort()
     .join(",");
 const isLocalUrl = (u?: string) => !!u && /^https?:\/\/(localhost|127\.|\[::1\]|0\.0\.0\.0)/i.test(u);
+/** The Wake-on-LAN UDP port: where a network card listens for the magic packet. */
+const WOL_PORT = 9;
+
+/**
+ * The Wake-on-LAN magic packet (c-06 §5.4): 6 × 0xff followed by the target's
+ * MAC address 16 times — the 102 bytes a network card looks for to power on.
+ *
+ * @param mac - The computer's MAC address (`aa:bb:cc:dd:ee:ff`, `-` separated, or 12 hex digits).
+ * @returns The packet bytes, or undefined when that is not a MAC address.
+ */
+export function magicPacket(mac: string): Buffer | undefined {
+  const hex = mac.trim().toLowerCase().replace(/[:-]/g, "");
+  if (!/^[0-9a-f]{12}$/.test(hex)) return undefined;
+  const id = Buffer.from(hex, "hex");
+  return Buffer.concat([Buffer.alloc(6, 0xff), ...Array.from({ length: 16 }, () => id)]);
+}
+
+/**
+ * This network's broadcast addresses: each adapter's own subnet broadcast
+ * plus the whole-network one — where a magic packet has to go to be heard.
+ */
+const lanBroadcasts = (): string[] => {
+  const out = new Set<string>(["255.255.255.255"]);
+  for (const a of Object.values(networkInterfaces()).flatMap((l) => l ?? [])) {
+    if (a.family !== "IPv4" || a.internal || !a.cidr) continue;
+    const [addr, bits] = a.cidr.split("/");
+    if (!addr || !bits) continue;
+    const mask = Number(bits) === 0 ? 0 : (0xffffffff << (32 - Number(bits))) >>> 0;
+    const ip = addr.split(".").reduce((n, o) => (((n << 8) + Number(o)) >>> 0), 0);
+    const b = (((ip & mask) >>> 0) | ((~mask) >>> 0)) >>> 0;
+    out.add([b >>> 24, (b >>> 16) & 255, (b >>> 8) & 255, b & 255].join("."));
+  }
+  return [...out];
+};
+
+/**
+ * Sends the Wake-on-LAN magic packet (c-06 §5.4): a UDP broadcast so the target
+ * computer powers on. A broadcast never crosses networks, so this only wakes a
+ * computer on the same network as the computer that sends it.
+ *
+ * @param mac - The target computer's MAC address.
+ * @param addresses - Where to send the packet (default: this network's broadcast addresses).
+ * @param port - The UDP port (default 9, the Wake-on-LAN port).
+ * @returns Whether the packet was sent to every address.
+ */
+export async function sendMagicPacket(mac: string, addresses: string[] = lanBroadcasts(), port = WOL_PORT): Promise<boolean> {
+  const packet = magicPacket(mac);
+  if (!packet || !addresses.length) return false;
+  const socket = createSocket({ type: "udp4", reuseAddr: true });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      socket.once("error", reject);
+      socket.bind(() => resolve());
+    });
+    socket.setBroadcast(true);
+    for (const addr of addresses) {
+      await new Promise<void>((resolve, reject) => socket.send(packet, port, addr, (err) => (err ? reject(err) : resolve())));
+    }
+    return true;
+  } catch {
+    return false;
+  } finally {
+    try {
+      socket.close();
+    } catch {
+      // never bound
+    }
+  }
+}
 
 /**
  * Merges this computer's items with the ones in Drive: the newer change wins
