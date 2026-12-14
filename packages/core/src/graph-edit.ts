@@ -127,15 +127,36 @@ export function graphTools(kind: "unreal" | "unity", b: Bridge, registry: Provid
       },
       preview: async (input) => Array.isArray(input.ops) ? `Apply ${input.ops.length} accepted change(s) to ${String(input.path ?? "")}${input.graph ? ` · ${String(input.graph)}` : ""}` : `${input.propose === true ? "Propose changes to" : "Change"} ${String(input.path ?? "")}${input.graph ? ` · ${String(input.graph)}` : ""}:\n${String(input.request ?? "")}`,
       run: async (input, ctx) => {
-        const model = modelId();
-        if (!model) return { output: "No chat model is chosen to write the change." };
-        const r = await editGraph(kind, b, registry, model, { path: String(input.path ?? ""), ...(input.graph ? { graph: String(input.graph) } : {}), request: String(input.request ?? "").slice(0, 2000), signal: ctx.signal, ...(Array.isArray(input.ops) ? { ops: input.ops } : {}), ...(input.propose === true ? { propose: true } : {}) });
-        if (r.proposal) return { output: `${r.note}\nProposed ${r.ops.length} change(s); nothing is applied. The user reviews them in the chat and the accepted ones come back as an unreal_change_graph / unity_change_graph call with "ops".\n[graph-proposal] ${JSON.stringify(r.proposal)}`.slice(0, 40_000) };
-        if (!r.applied) return { output: r.queued ? `Saved the change to apply when the project opens in Unreal (${r.ops.length} operations). ${r.note}` : r.note };
-        const failed = r.result?.failed ?? 0;
-        const errors = (r.compile?.messages ?? []).filter((m) => /error/i.test(m.severity)).map((m) => m.text);
-        return { output: `${r.note}\nApplied ${r.ops.length - failed}/${r.ops.length} operations.${failed ? ` Failed: ${(r.result?.results ?? []).filter((x) => !x.ok).map((x) => x.error).join("; ")}` : ""}${r.compile ? (r.compile.ok ? " Compiled with no errors." : ` Compile errors: ${errors.join("; ") || "see the editor"}`) : ""}${r.change ? `\n${changeLine(r.change)}` : ""}` };
-      },
+                const model = modelId();
+                if (!model) return { output: "No chat model is chosen to write the change." };
+                const r = await editGraph(kind, b, registry, model, { path: String(input.path ?? ""), ...(input.graph ? { graph: String(input.graph) } : {}), request: String(input.request ?? "").slice(0, 2000), signal: ctx.signal, ...(Array.isArray(input.ops) ? { ops: input.ops } : {}), ...(input.propose === true ? { propose: true } : {}) });
+                if (r.proposal) return { output: `${r.note}\nProposed ${r.ops.length} change(s); nothing is applied. The user reviews them in the chat and the accepted ones come back as an unreal_change_graph / unity_change_graph call with "ops".\n[graph-proposal] ${JSON.stringify(r.proposal)}`.slice(0, 40_000) };
+                if (!r.applied) return { output: r.queued ? `Saved the change to apply when the project opens in Unreal (${r.ops.length} operations). ${r.note}` : r.note };
+                const failed = r.result?.failed ?? 0;
+                const errors = (r.compile?.messages ?? []).filter((m) => /error/i.test(m.severity)).map((m) => m.text);
+                // After a successful scene/graph modification, capture the editor viewport and pass it to the vision check
+                // before reporting completion. Falls back silently when the editor or plugin cannot provide a screenshot.
+                let viewportId: string | undefined;
+                let viewportImage: { mimeType: string; data: string } | undefined;
+                if (kind === "unreal" && saveImage && (b as UnrealBridge).connected && failed === 0) {
+                  try {
+                    const shot = await (b as UnrealBridge).request<{ picture?: string }>("viewport_screenshot", {}, 15_000);
+                    if (shot?.picture) {
+                      const { readFile } = await import("node:fs/promises");
+                      const png = await readFile(shot.picture).catch(() => undefined);
+                      if (png && png.length > 0) {
+                        viewportId = await saveImage(png);
+                        viewportImage = { mimeType: "image/png", data: png.toString("base64") };
+                      }
+                    }
+                  } catch {
+                    // Viewport capture is best-effort: the change still succeeded without it.
+                  }
+                }
+                const base = `${r.note}\nApplied ${r.ops.length - failed}/${r.ops.length} operations.${failed ? ` Failed: ${(r.result?.results ?? []).filter((x) => !x.ok).map((x) => x.error).join("; ")}` : ""}${r.compile ? (r.compile.ok ? " Compiled with no errors." : ` Compile errors: ${errors.join("; ") || "see the editor"}`) : ""}${r.change ? `\n${changeLine(r.change)}` : ""}`;
+                const output = viewportId ? `${base}\nViewport captured and passed to vision check.` : base;
+                return { output, ...(viewportId ? { assetIds: [viewportId] } : {}), ...(viewportImage ? { images: [viewportImage] } : {}) };
+              },
     },
   ];
   if (kind === "unreal") {
