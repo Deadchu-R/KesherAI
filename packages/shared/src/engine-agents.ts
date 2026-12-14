@@ -10,7 +10,75 @@
 import { SPECIALIST_IDS, SPECIALISTS, type SpecialistId } from "./engine-specialists.js";
 
 /** The engines an agent can work in. */
-export type GameEngineId = "unity" | "unreal" | "godot";
+export type GameEngineId = "unity" | "unreal" | "godot" | "web3d";
+
+/** One engine preset: default path rules and model tier routing for a project type. */
+export interface EnginePreset {
+  id: GameEngineId;
+  en: string;
+  he: string;
+  /** Glob patterns that mark this engine's source files (for path rules). */
+  pathRules: readonly string[];
+  /** Model tier routing: which roles use fast local vs heavy coding models. */
+  tiers: {
+    /** Fast local model roles (lookup, small edits, readback). */
+    fast: readonly string[];
+    /** Heavy coding model roles (build, complex generation, graph editing). */
+    heavy: readonly string[];
+  };
+}
+
+/** Engine specialist presets: selecting one populates default path rules and model tier routing. */
+export const ENGINE_PRESETS: Readonly<Record<GameEngineId, EnginePreset>> = {
+  unreal: {
+    id: "unreal",
+    en: "Unreal Engine 5",
+    he: "Unreal Engine 5",
+    pathRules: ["Source/**/*.cpp", "Source/**/*.h", "Content/**/*.uasset", "Config/**/*.ini", "*.uproject"],
+    tiers: {
+      fast: ["lookup", "readback", "inspect", "list_source"],
+      heavy: ["build", "materials", "vfx", "level", "graph", "compile"],
+    },
+  },
+  unity: {
+    id: "unity",
+    en: "Unity",
+    he: "Unity",
+    pathRules: ["Assets/**/*.cs", "Assets/**/*.shader", "Assets/**/*.unity", "Packages/**/*.json", "ProjectSettings/**/*"],
+    tiers: {
+      fast: ["lookup", "readback", "inspect", "console"],
+      heavy: ["build", "materials", "vfx", "level", "script_eval", "recompile"],
+    },
+  },
+  godot: {
+    id: "godot",
+    en: "Godot 4",
+    he: "Godot 4",
+    pathRules: ["**/*.gd", "**/*.tscn", "**/*.tres", "**/*.shader", "project.godot"],
+    tiers: {
+      fast: ["lookup", "readback", "tree", "get"],
+      heavy: ["build", "materials", "vfx", "level", "edit", "run_script"],
+    },
+  },
+  web3d: {
+    id: "web3d",
+    en: "Web/3D",
+    he: "Web/3D",
+    pathRules: ["src/**/*.ts", "src/**/*.tsx", "src/**/*.js", "src/**/*.jsx", "**/*.glsl", "**/*.wgsl", "package.json"],
+    tiers: {
+      fast: ["lookup", "readback", "lint", "typecheck"],
+      heavy: ["build", "materials", "vfx", "level", "test", "bundle"],
+    },
+  },
+};
+
+/** The preset ids, in display order. */
+export const ENGINE_PRESET_IDS = Object.keys(ENGINE_PRESETS) as readonly GameEngineId[];
+
+/** Whether a value is an engine preset id. */
+export function isEnginePreset(x: unknown): x is GameEngineId {
+  return typeof x === "string" && ENGINE_PRESET_IDS.includes(x as GameEngineId);
+}
 
 /** The verifier's checks, in the order they run. */
 export type VerifyStep = "readback" | "compile" | "screenshot";
@@ -204,7 +272,7 @@ const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is
 export function parseEngineAgentCard(v: unknown): EngineAgentCard | undefined {
   if (!isObj(v) || !SPECIALIST_IDS.includes(v.agent as SpecialistId) || typeof v.job !== "string") return undefined;
   const states = ["running", "verifying", "done", "failed"];
-  const engines = ["unity", "unreal", "godot"];
+  const engines = ["unity", "unreal", "godot", "web3d"];
   const steps: VerifyStep[] = ["readback", "compile", "screenshot"];
   return {
     agent: v.agent as SpecialistId,
