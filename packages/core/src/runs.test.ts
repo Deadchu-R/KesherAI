@@ -63,6 +63,29 @@ test("archiveOldRuns: finished runs over 30 days get archivedAt, the rest stay; 
   assert.deepEqual((await listRuns(src, { archived: true })).map((r) => r.id).sort(), ["again", "old-done", "old-failed"]);
 });
 
+test("archiveOldRuns drops the step log immediately and keeps the summary", async () => {
+  const server = await createKesherServer({ dataDir: await mkdtemp(join(tmpdir(), "kesher-archive-")), autodetect: false, pluginRoots: [] });
+  try {
+    const { library, conversations } = server.services;
+    const now = Date.now();
+    const endedAt = now - 31 * 86_400_000;
+    const messages = [{ role: "assistant", content: "Fixed the login." }] as unknown as Conversation["messages"];
+    await library.saveConversation(conv("finished", "Fix login", {
+      run: { executor: "opencode", model: "m", status: "done", startedAt: endedAt - 1000, endedAt },
+      events: [{ type: "text", text: "step" }] as unknown as Conversation["events"],
+      messages,
+    }));
+    await archiveOldRuns(library, (id, patch) => conversations.setRun(id, patch), now);
+    const saved = await library.getConversation("finished");
+    assert.deepEqual(saved?.events, []);
+    assert.deepEqual(saved?.messages, messages);
+    assert.equal(saved?.run?.archivedAt, now);
+    assert.equal(saved?.run?.logDeletedAt, now);
+  } finally {
+    await server.close();
+  }
+});
+
 test("deleteArchivedRunLogs: the step log goes 7 days after archiving, the messages and the mark stay, once only", async () => {
   const day = 86_400_000;
   const now = Date.now();
