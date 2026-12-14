@@ -1,8 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { FailureSummary, ProviderQuota } from "@kesher/shared";
-import { barView, failuresOf, inWords, otherFailures, parseUsage, tokensToday, usageFromResult, usageLine } from "./provider-usage.js";
+import { barView, failuresOf, inWords, otherFailures, parseUsage, presetHint, tokensToday, usageFromResult, usageLine } from "./provider-usage.js";
 import { BUILT_IN, findSurface, itemFromResult, loadSurfaceReaders, resultExtra } from "./surfaces.js";
+
+test("coding presets suggest only a healthy alternative and distinguish Claude Code from Opus", () => {
+  const rows = [{ id: "codex", state: "low" }, { id: "claude", state: "ok" }] as const;
+  assert.equal(presetHint("codex", rows)?.en, "Near usage limit. Try Claude Code.");
+  assert.equal(presetHint("claude-code", rows), undefined);
+  const out = { id: "claude", state: "out" } as const;
+  assert.equal(presetHint("claude", [out]), undefined);
+  assert.equal(presetHint("claude-code", [out, rows[0]])?.en, "Usage limit reached.");
+  assert.match(presetHint("claude-code", [out, { id: "codex", state: "ok" }])!.he, /Codex/);
+  assert.equal(presetHint("codex", []), undefined);
+});
 
 // The readers (what each tool step made) load on first use in the app; load them before the tests read results.
 await loadSurfaceReaders();

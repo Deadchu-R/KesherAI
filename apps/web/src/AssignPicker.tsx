@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { Fragment, useEffect, useState } from "react";
+import { parseUsage, presetHint, type UsageData } from "./provider-usage";
 import { ASSIGN_CHOICES, assignQuestion, KNOWN_MODELS, type AssignResult, type AssignTo, type InboxModel, type ModelFamily } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
@@ -13,6 +14,9 @@ import { toast } from "./library";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
+const coding = ASSIGN_CHOICES.filter((c) => c.to === "codex" || c.to === "claude-code");
+const choices = [...coding, ...ASSIGN_CHOICES.filter((c) => !coding.includes(c))];
+
 /**
  * @param p.id - The inbox task id, or the work-list item id (`w-…`).
  * @param p.current - Who has it now (marked in the list).
@@ -25,6 +29,16 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
  */
 export function AssignPicker({ id, current, label, onDone, model, only }: { id: string; current?: AssignTo; label?: string; onDone?: () => void; model?: { list: InboxModel[]; pick: string; auto: ModelFamily }; only?: { on: boolean } }) {
   const [open, setOpen] = useState(false);
+  const [usage, setUsage] = useState<UsageData>();
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    setUsage(undefined);
+    void api<unknown>("/api/provider-quotas").then((data) => {
+      if (active) setUsage(parseUsage(data));
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [open]);
   const [busy, setBusy] = useState(false);
   const send = async (to: AssignTo, confirm = false): Promise<void> => {
     setBusy(true);
@@ -77,15 +91,23 @@ export function AssignPicker({ id, current, label, onDone, model, only }: { id: 
       </button>
       {open && (
         <span className="assign-list" role="group" aria-label={L("למי לתת את המשימה", "Who to give the task to")}>
-          {ASSIGN_CHOICES.map((c) => (
-            <button type="button" key={c.to} className={`assign-opt${c.to === current ? " on" : ""}`} aria-pressed={c.to === current} disabled={busy} onClick={() => void send(c.to)}>
-              <span aria-hidden>{c.icon}</span>
-              <span className="assign-t">
-                <b>{L(c.he, c.en)}</b>
-                <span className="small muted">{c.to === current ? L("אצלו עכשיו", "Has it now") : L(c.noteHe, c.noteEn)}</span>
-              </span>
-            </button>
-          ))}
+          <b className="small">{L("בחירה למשימת קוד", "Coding presets")}</b>
+          {choices.map((c, index) => {
+            const hint = presetHint(c.to, usage?.items ?? []);
+            return (
+              <Fragment key={c.to}>
+                {index === coding.length && <b className="small">{L("סוכנים נוספים", "Other agents")}</b>}
+                <button type="button" className={`assign-opt${c.to === current ? " on" : ""}`} aria-pressed={c.to === current} disabled={busy} onClick={() => void send(c.to)}>
+                  <span aria-hidden>{c.icon}</span>
+                  <span className="assign-t">
+                    <b>{L(c.he, c.en)}</b>
+                    <span className="small muted">{c.to === current ? L("אצלו עכשיו", "Has it now") : L(c.noteHe, c.noteEn)}</span>
+                    {hint && <span className="small" role="status">⚠ {L(hint.he, hint.en)}</span>}
+                  </span>
+                </button>
+              </Fragment>
+            );
+          })}
           {only && (
             <label className="assign-only small">
               <input type="checkbox" role="switch" checked={only.on} disabled={busy} onChange={(e) => void setOnly(e.target.checked)} />
