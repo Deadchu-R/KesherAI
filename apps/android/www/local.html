@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <script src="crash-note.js"></script>
+  <script src="phone-log.js"></script>
   <script src="vendor/address.js"></script>
   <script src="vendor/phone-model.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
@@ -345,6 +346,11 @@
     <button type="button" class="rec" id="setModels" data-he="מודלים בטלפון" data-en="Models on the phone">מודלים בטלפון</button>
     <button type="button" class="rec" id="setComputers" data-he="המחשבים שלי" data-en="My computers">המחשבים שלי</button>
     <button type="button" class="rec" id="setLang">English</button>
+    <div class="lbl"><span data-he="יומן הטלפון" data-en="Phone log">יומן הטלפון</span></div>
+    <p class="about-sub" data-he="מה האפליקציה עשתה ומה נכשל, בלי תוכן הצ'אטים ובלי מפתחות. נשמר בטלפון עד ששולחים." data-en="What the app did and what failed, without chat text or keys. Kept on the phone until you send it.">מה האפליקציה עשתה ומה נכשל, בלי תוכן הצ'אטים ובלי מפתחות. נשמר בטלפון עד ששולחים.</p>
+    <button type="button" class="rec" id="logToPc" data-he="שליחת היומן למחשב" data-en="Send the log to the computer">שליחת היומן למחשב</button>
+    <button type="button" class="rec" id="logShare" data-he="שיתוף היומן (מייל ועוד)" data-en="Share the log (e-mail and more)">שיתוף היומן (מייל ועוד)</button>
+    <p class="upd-msg" id="logMsg" aria-live="polite"></p>
     <div class="lbl"><span data-he="עדכונים" data-en="Updates">עדכונים</span></div>
     <button type="button" class="rec" id="setUpdate" data-he="בדיקת עדכונים לאפליקציה" data-en="Check for app updates">בדיקת עדכונים לאפליקציה</button>
     <p class="upd-msg" id="setUpdateMsg" aria-live="polite"></p>
@@ -956,6 +962,29 @@
     $("nanoWhen").onchange = () => localStorage.setItem(PM.PHONE_MODEL_USE_KEY, $("nanoWhen").value);
   }, 0);
   $("setComputers").onclick = () => (location.href = "index.html?switch=1");
+  /** Writes a line to the phone log (phone-log.js); never the user's words. */
+  const plog = (tag, msg) => { try { window.kesherLog?.add(tag, msg); } catch { /* no log */ } };
+  const logText = () => `KesherAI phone log · ${new Date().toISOString()}\n${window.kesherLog?.text() || "(empty)"}`;
+  $("logToPc").onclick = async () => {
+    const pc = computer();
+    if (!pc) { $("logMsg").textContent = T("אין מחשב מחובר. אפשר לשתף במייל.", "No computer paired. You can share it by e-mail."); return; }
+    $("logMsg").textContent = T("שולח…", "Sending…");
+    const body = { text: logText(), app: document.documentElement.dataset.version || "", device: String(navigator.userAgent).replace(/^.*?\(([^)]*)\).*$/, "$1").slice(0, 60) };
+    const headers = { Authorization: `Bearer ${pc.token}`, "Content-Type": "application/json" };
+    try {
+      const h = http();
+      const r = h ? await h.post({ url: `${pc.base}/api/phone/log`, headers, data: body, connectTimeout: 6000, readTimeout: 20000 }) : await fetch(`${pc.base}/api/phone/log`, { method: "POST", headers, body: JSON.stringify(body) }).then(async (x) => ({ status: x.status, data: await x.json() }));
+      const data = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
+      if (r.status >= 400 || !data?.ok) throw new Error(String(data?.error ?? r.status));
+      $("logMsg").textContent = T("נשלח למחשב.", "Sent to the computer.");
+    } catch (e) {
+      $("logMsg").textContent = T("לא הגיע למחשב (", "Did not reach the computer (") + (e.message || e) + T("). אפשר לשתף במייל.", "). You can share it by e-mail.");
+    }
+  };
+  $("logShare").onclick = async () => {
+    const text = logText();
+    try { if (navigator.share) await navigator.share({ title: "KesherAI phone log", text }); else { await navigator.clipboard.writeText(text); $("logMsg").textContent = T("הועתק.", "Copied."); } } catch { /* cancelled */ }
+  };
   $("setLang").onclick = () => { localStorage.setItem("lang", he ? "en" : "he"); location.reload(); };
   // "On the computer": the saved computer, or the screen for connecting one (it never closes the app on failure).
   $("whereComputer").onclick = () => (location.href = localStorage.getItem("kesherai-server") ? "index.html" : "index.html?switch=1");
@@ -1595,7 +1624,9 @@
   const nanoUse = () => (PM ? PM.parsePhoneModelUse(localStorage.getItem(PM.PHONE_MODEL_USE_KEY)) : "off");
   /** Asks Android whether Gemini Nano is ready, downloadable, downloading or not on this phone. */
   async function nanoStatus() {
-    try { nanoState = NANO && PM ? PM.phoneModelState(await NANO.status()) : "unsupported"; } catch { nanoState = "unsupported"; }
+    const was = nanoState;
+    try { nanoState = NANO && PM ? PM.phoneModelState(await NANO.status()) : "unsupported"; } catch (e) { nanoState = "unsupported"; plog("nano", `status failed: ${e?.message || e}`); }
+    if (was !== nanoState) plog("nano", `state ${nanoState}`);
     return nanoState;
   }
   /** Answers with Gemini Nano, streaming; the Prompt API takes one text, so the turns are folded into it. */
@@ -1604,13 +1635,18 @@
     const sys = msgs[0]?.role === "system" ? text(msgs[0]) : "";
     const turns = msgs.slice(sys ? 1 : 0, -1).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", text: text(m) }));
     const prompt = PM.phonePrompt(sys, turns, text(msgs.at(-1)));
+    plog("nano", `ask: ${turns.length} earlier turns, prompt ${prompt.length} chars`);
     const sub = await NANO.addListener("token", (e) => onText(e.text));
     const stop = () => NANO.stop();
     signal.addEventListener("abort", stop, { once: true });
     try {
       const r = await NANO.generate({ prompt });
+      plog("nano", `done: first text ${r?.firstMs ?? "?"} ms, ${r?.chunks ?? "?"} pieces, ${r?.ms ?? "?"} ms, ${String(r?.text ?? "").length} chars`);
       if (signal.aborted) throw new DOMException("stopped", "AbortError");
       return r;
+    } catch (e) {
+      plog("nano", `failed: ${e?.message || e}`);
+      throw e;
     } finally {
       sub.remove?.();
       signal.removeEventListener("abort", stop);
@@ -2482,7 +2518,8 @@
       if (live.paused) { set("", T("המיקרופון מושתק. נגיעה בכפתור המיקרופון ממשיכה.", "The microphone is muted. Tap it to go on.")); await new Promise((r) => (live.resume = r)); continue; }
       set("listening", T("מקשיב…", "Listening…"));
       let said = "";
-      try { said = await listenOnce((p) => liveCaption(T("את:", "You:"), p, true)); } catch (e) { set("", String(e.message || e)); break; }
+      try { said = await listenOnce((p) => liveCaption(T("את:", "You:"), p, true)); } catch (e) { plog("live", `listen failed: ${e.message || e}`); set("", String(e.message || e)); break; }
+      plog("live", `heard ${said.trim().length} chars`);
       if (!live || live.ended) break;
       if (!said.trim()) continue;
       liveCaption(T("את:", "You:"), said, true);
@@ -2530,6 +2567,7 @@
     live = { ended: false, paused: false, cam: null, began: Date.now() };
     $("live").hidden = false;
     // Sharing the screen only helps a model that sees pictures (not Gemini Nano or a text-only phone model).
+    plog("live", `start with ${current?.item?.nano ? "nano" : current?.item?.api ? "api" : current?.item?.native ? "native" : current?.item ? "wllama" : "no model"}`);
     const seesPictures = !!current?.item?.api || !!current?.item?.native?.file?.endsWith(".litertlm");
     $("liveScreenBtn").hidden = !SCREEN || !seesPictures;
     // Who is on the call, and for how long.
@@ -2581,6 +2619,7 @@
       // Said once per call, and not for the user's own Cancel in Android's dialog (Roee 14.12: shown twice unasked).
       if (!live.screenRefused && !/cancel|denied by user|user denied/i.test(String(e?.message ?? ""))) addMsg("note", T("שיתוף המסך לא אושר.", "Screen sharing was not allowed.") + (e?.message ? ` (${e.message})` : ""));
       live.screenRefused = true;
+      plog("live", `screen share refused: ${e?.message || e}`);
     }
   };
   $("liveCamBtn").onclick = async () => {
@@ -2719,6 +2758,7 @@
     let reply = "";
     // Why this answer failed, for a live call (its overlay hides the chat's notes; Roee 14.12: Nano "did not work" in a call).
     let failedWhy = "";
+    plog("chat", `ask ${current.item.nano ? "nano" : current.item.api ? "api" : current.item.native ? "native" : "wllama"}${live ? " (live call)" : ""}, ${text.length} chars${webOn() ? ", web on" : ""}`);
     bg("answer", { title: T(`${current.item.name} עונה`, `${current.item.name} is answering`), text: text.slice(0, 80) });
     const started = performance.now();
     let tokens = 0;
@@ -2734,6 +2774,7 @@
         if (results.length) {
           found = results.slice(0, current.item.native || !current.item.api ? 3 : 6).map((r, i) => `${i + 1}. ${r.title}\n${r.url}\n${r.snippet.slice(0, 300)}`).join("\n");
           addMsg("note", T(`חיפשתי באינטרנט: ${results.length} תוצאות`, `Searched the web: ${results.length} results`));
+          plog("chat", `web: ${results.length} results`);
         }
         $("status").textContent = T("חושב…", "Thinking…");
       }
@@ -2801,7 +2842,7 @@
       }
     } catch (err) {
       if (abort?.signal.aborted) { reply += T(" (נעצר)", " (stopped)"); stoppedByUser = true; }
-      else { failedWhy = String(err.message || err).slice(0, 200); addMsg("note", T("שגיאה: ", "Error: ") + failedWhy); $("status").textContent = ""; }
+      else { failedWhy = String(err.message || err).slice(0, 200); plog("chat", `failed: ${failedWhy}`); addMsg("note", T("שגיאה: ", "Error: ") + failedWhy); $("status").textContent = ""; }
     } finally {
       abort = null;
       paintSend();
@@ -2817,6 +2858,7 @@
     out.textContent = asked ? asked.text : clean;
     if (asked) out.append(questionsCard(asked.items));
     messages.push({ role: "assistant", content: clean });
+    plog("chat", `answer ${clean.length} chars in ${Math.round((performance.now() - started) / 100) / 10} s`);
     // A live call always hears something: the answer, or why there is none.
     if (live?.onAnswer) { live.onAnswer(clean || (failedWhy ? T("לא הצלחתי לענות: ", "I could not answer: ") + failedWhy : T("המודל לא החזיר תשובה. נסו לשאול שוב.", "The model gave no answer. Try asking again."))); live.onAnswer = null; }
     if (clean) out.append(answerActions(clean, out));
