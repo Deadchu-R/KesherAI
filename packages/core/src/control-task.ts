@@ -66,6 +66,10 @@ export interface ControlTaskHost {
   log(line: string): void;
   /** Tells screens that something changed (the live view polls anyway; optional). */
   changed?(): void;
+  /** Whether a screen shows the live view now, so a waiting bubble needs no phone note (optional: unknown = unseen). */
+  seen?(): boolean;
+  /** The phone's note for a bubble that waited unseen for 10 s (CD-7); absent: no notifier. */
+  notify?(question: string): void;
 }
 
 /** One step as screens show it. */
@@ -135,6 +139,8 @@ Rules (code enforces them too):
 
 /** The longest a task waits for an answer before it stops. */
 const ANSWER_WAIT_MS = 30 * 60_000;
+/** How long a bubble may wait before the phone gets a note and no screen has seen it (CD-7). */
+const BUBBLE_PUSH_MS = 10_000;
 /** The planner's sent picture width; thumbnails' width. */
 const SEND_W = 1024;
 const THUMB_W = 200;
@@ -316,9 +322,20 @@ export class ControlTasks {
   private async ask(r: Running, question: string): Promise<string> {
     r.view.status = "needs-you";
     r.view.question = question.slice(0, 600);
+    // The phone's mirror (CD-7): the bubble the overlay shows, while it waits.
+    r.view.overlay = { ...(r.view.overlay ?? { caption: "" }), bubble: { text: r.view.question, pending: true } };
     this.host.log(scrubLog(`[computer-task] ${r.view.id} needs you: ${question}`));
     void this.lastShot(r);
     this.host.changed?.();
+    // CD-7: 10 s with the bubble unseen (no screen shows the live view) and the phone gets a note.
+    if (this.host.notify) {
+      void this.sleep(BUBBLE_PUSH_MS, r.abort.signal)
+        .then(() => {
+          if (r.view.status === "needs-you" && r.view.question === question.slice(0, 600) && !this.host.seen?.())
+            this.host.notify?.(question);
+        })
+        .catch(() => undefined);
+    }
     const answer = await new Promise<string | undefined>((resolve) => {
       const t = setTimeout(() => resolve(undefined), ANSWER_WAIT_MS);
       t.unref?.();
@@ -329,6 +346,7 @@ export class ControlTasks {
     });
     delete r.waiter;
     delete r.view.question;
+    if (r.view.overlay?.bubble) r.view.overlay = { ...r.view.overlay, bubble: { ...r.view.overlay.bubble, pending: false } };
     if (r.abort.signal.aborted) throw new Stopped();
     if (answer === undefined) throw Object.assign(new Stopped(), { message: "No answer came in 30 minutes." });
     r.view.status = "running";
@@ -364,6 +382,8 @@ export class ControlTasks {
     const add = (step: Omit<ControlTaskStep, "n">) => {
       r.view.steps.push({ n: r.view.step, ...step });
       if (r.view.steps.length > 60) r.view.steps.splice(0, r.view.steps.length - 60);
+      // The phone's mirror (CD-7): the overlay's caption is the step it is on now.
+      r.view.overlay = { ...r.view.overlay, caption: `${step.action}${step.note ? ` — ${step.note}` : ""}`.slice(0, 160) };
       this.host.log(scrubLog(`[computer-task] ${r.view.id} step ${r.view.step}: ${step.action}${step.ok ? "" : " (refused or failed)"} — ${step.note}`));
       this.host.changed?.();
     };

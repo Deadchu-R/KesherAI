@@ -36,6 +36,15 @@ export interface ControlTaskView {
   question?: string;
   startedAt: number;
   endedAt?: number;
+  /** The overlay pieces the phone mirrors (CD-7): the step it is on now and a yes/no bubble. */
+  overlay?: {
+    /** Short text describing the current action. */
+    caption: string;
+    /** Target cursor position in OS pixels (for the phone to show a marker). */
+    cursor?: { x: number; y: number };
+    /** Yes/no confirmation waiting for the user. */
+    bubble?: { text: string; pending: boolean };
+  };
 }
 
 /**
@@ -93,4 +102,17 @@ const STEP_HE: Array<[RegExp, string]> = [
 export function stepWordHe(action: string): string {
   const hit = STEP_HE.find(([re]) => re.test(action));
   return hit ? action.replace(hit[0], hit[1]) : action;
+}
+
+/**
+ * The overlay pieces ControlLive mirrors (CD-7): the line of the step the task is on now, and the yes/no bubble's
+ * text while it waits for an answer.
+ *
+ * @param v - The task as the server gives it (none: nothing is running).
+ * @returns The line ("" when there is none) and the waiting bubble's text, if any.
+ */
+export function overlayMirror(v?: ControlTaskView): { line: string; bubble?: string } {
+  const line = v?.overlay?.caption ?? "";
+  if (v?.status !== "needs-you") return { line };
+  return { line, bubble: v.overlay?.bubble?.text ?? v.question ?? "" };
 }

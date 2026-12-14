@@ -2,6 +2,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ProviderRegistry } from "@kesher/providers";
+import { askQuestionLine } from "../ask-note.js";
 import { isLocalRequest, pairedDeviceIdOf, pairedDeviceOf } from "../auth.js";
 import { ControlTasks, type ControlPlanner } from "../control-task.js";
 import { parseTaskRequest } from "../control-task-rules.js";
@@ -98,6 +99,19 @@ export function buildControlTasks(s: KesherServices): ControlTasks {
       } catch {
         // a log that cannot be written never stops a task
       }
+    },
+    // CD-7: the phone gets a note about a waiting bubble only while no screen shows the live view.
+    seen: () => s.controlWatchers.watching("control-task"),
+    notify: (question) => {
+      void s.notifier
+        .send({
+          phone: true,
+          title: "משימת המחשב מחכה לך / A computer task waits for you",
+          body: askQuestionLine(question),
+          path: "#/watch",
+          tags: ["hand"],
+        })
+        .catch(() => undefined);
     },
   });
 }

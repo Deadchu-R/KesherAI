@@ -6,7 +6,7 @@ import { toast } from "./library";
 import { actionWord } from "./BrowserPanel";
 import { ControlApproval } from "./ControlApproval";
 import { ControlTaskCard } from "./ControlTaskCard";
-import { liveSources, pickSource, type LiveSource, type LiveState } from "./control-live-view";
+import { liveSources, overlayMirror, pickSource, stepWordHe, type LiveSource, type LiveState } from "./control-live-view";
 import "./control-card.css";
 
 /**
@@ -57,6 +57,8 @@ export function ControlLive() {
   const ticks = useRef(0);
   /** Read again now (after starting, answering or stopping a computer task). */
   const [kick, setKick] = useState(0);
+  /** The typed answer to a bubble that waits (the mirror's free-text box, CD-7). */
+  const [typed, setTyped] = useState("");
   // One read every 2 seconds while the page is on screen; `watch=1` tells the computer a screen shows the approvals.
   useEffect(() => {
     let alive = true;
@@ -113,8 +115,22 @@ export function ControlLive() {
 
   const giveBack = () => run(() => api<{ takenOver: boolean }>("/api/browser/takeover", { method: "POST", body: { on: false } }).then((r) => setSt((s) => (s ? { ...s, takenOver: r.takenOver } : s))));
 
+  // The mirror of a bubble that waits (CD-7): yes/no or a typed answer, straight through the task's own API —
+  // never by sending a chat message or waiting for a model turn.
+  const answerTask = (id: string, text: string) =>
+    run(
+      () => api(`/api/control/tasks/${id}/answer`, { method: "POST", body: { text } }).then(() => {
+        setTyped("");
+        setKick((k) => k + 1);
+      }),
+      L("נשלחה תשובה", "Answer sent"),
+    );
+  const stopTask = (id: string) => run(() => api(`/api/control/tasks/${id}/stop`, { method: "POST" }).then(() => setKick((k) => k + 1)), L("המשימה נעצרה", "The task was stopped."));
+
   if (!st) return <section className="stack">{error ? <p className="error small">{error}</p> : <p className="muted">{L("טוען…", "Loading…")}</p>}</section>;
   const sources = liveSources(st);
+  const task = st.task;
+  const mirror = overlayMirror(task);
   return (
     <section className="stack cl-live" aria-label={L("מה הסוכן עושה", "What the agent is doing")}>
       <button type="button" className={`cl-stop${active ? " on" : ""}`} disabled={busy} onClick={() => void stopAll()} title={L("עוצר כל פעולה בדפדפן ובמחשב של כל הצ׳אטים וסוכני העזר (גם Ctrl+Alt+Esc במחשב)", "Stops every browser and computer action of every chat and helper (also Ctrl+Alt+Esc on the computer)")}>
@@ -154,6 +170,42 @@ export function ControlLive() {
         <span className="cl-k">{st.paused ? L("מושהה", "Paused") : active ? L("עכשיו", "Now") : L("אחרון", "Last")}</span>{" "}
         {st.paused ? L("פעולות חדשות בדפדפן ובמחשב מחכות עד שתמשיכו. הצ׳אטים ממשיכים.", "New browser and computer actions wait until you resume. The chats go on.") : last ? lineText(last) : L("הסוכן עוד לא השתמש בדפדפן או במחשב.", "The agent has not used the browser or the computer yet.")}
       </p>
+
+      {task && (
+        <>
+          {mirror.line && (
+            <p className="cl-step" dir="auto">
+              <span className="cl-k">{L("עושה", "Doing")}</span> {getLocale() === "he" ? stepWordHe(mirror.line) : mirror.line}
+            </p>
+          )}
+          {mirror.bubble !== undefined && (
+            <div className="cl-bubble" role="status" dir="auto">
+              <p className="cl-bubble-text">{mirror.bubble}</p>
+              <div className="cl-bubble-btns">
+                <button type="button" className="ct-answer" disabled={busy} onClick={() => void answerTask(task.id, "yes")}>
+                  {L("כן", "Yes")}
+                </button>
+                <button type="button" className="ct-answer" disabled={busy} onClick={() => void answerTask(task.id, "no")}>
+                  {L("לא", "No")}
+                </button>
+                <button type="button" className="ct-stop" disabled={busy} onClick={() => void stopTask(task.id)}>
+                  ■ {L("עצור", "Stop")}
+                </button>
+              </div>
+              <form
+                className="cl-bubble-more"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (typed.trim()) void answerTask(task.id, typed.trim());
+                }}
+              >
+                <input dir="auto" value={typed} maxLength={1000} onChange={(e) => setTyped(e.target.value)} placeholder={L("או כתוב תשובה…", "Or type an answer…")} aria-label={L("התשובה שלך", "Your answer")} />
+                <button type="submit" disabled={busy || !typed.trim()}>{L("שלח", "Send")}</button>
+              </form>
+            </div>
+          )}
+        </>
+      )}
 
       <ControlTaskCard task={st.task} enabled={st.computer.enabled} onChange={() => setKick((k) => k + 1)} />
 
