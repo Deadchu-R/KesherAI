@@ -32,6 +32,7 @@
     "gen:optional-deps": "node scripts/gen-optional-deps.mjs",
     "scan:core-deps": "node scripts/scan-core-deps.mjs",
     "scan:diff": "node --conditions=source --import tsx scripts/scan-diff.ts",
+    "audit:checklist": "node --conditions=source --import tsx scripts/audit-checklist.ts",
     "audit:check": "node --conditions=source --import tsx scripts/audit-check.ts",
     "plugin:check": "node --conditions=source --import tsx scripts/plugin-check.ts",
     "clean": "rm -rf packages/*/dist plugins/*/dist apps/*/dist apps/*/out packages/*/tsconfig.tsbuildinfo plugins/*/tsconfig.tsbuildinfo"
