@@ -61,6 +61,9 @@ function bar(b: QuotaBar, now: number): HTMLElement {
   return h(
     "div",
     { class: "q-bar" },
+    b.outAt && b.outAt > now && (!b.resetAt || b.outAt < b.resetAt)
+      ? h("span", { class: "xs mut" }, L(`צפוי להיגמר ב-${clock(b.outAt, now)}`, `Estimated to run out at ${clock(b.outAt, now)}`))
+      : null,
     h("div", { class: "row wrap xs q-bar-head" }, h("span", { class: "grow", dir: "auto" }, label), count ? h("span", { class: "mono" }, count) : null, h("span", { class: "mono" }, pct === undefined ? (count ? "" : L("לא ידוע", "unknown")) : L(`${pct}% נשאר`, `${pct}% left`)), back ? h("span", { class: left !== undefined && left <= 0 ? "warn" : "mut" }, back) : null),
     pct === undefined ? null : h("div", { class: `q-track${cls}`, role: "meter", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(pct), "aria-label": `${label}: ${pct}%` }, h("i", { style: `width:${pct}%` })),
   );
@@ -117,11 +120,11 @@ function row(q: ProviderQuota, now: number): HTMLElement {
                   ? L(` · 429=${q.telemetry.error429 ?? 0} · 5xx=${q.telemetry.error5xx ?? 0}`, ` · 429=${q.telemetry.error429 ?? 0} · 5xx=${q.telemetry.error5xx ?? 0}`)
                   : null,
                 typeof q.telemetry.cacheHitRatio === "number" ? L(` · cache ${(q.telemetry.cacheHitRatio * 100).toFixed(0)}%`, ` · cache ${(q.telemetry.cacheHitRatio * 100).toFixed(0)}%`) : null,
-                typeof q.telemetry.zaiPeakMultiplier === "number" ? L(` · Z.AI peak ×${q.telemetry.zaiPeakMultiplier.toFixed(2)}`, ` · Z.AI peak ×${q.telemetry.zaiPeakMultiplier.toFixed(2)}`) : null,
+                typeof q.telemetry.zaiPeakMultiplier === "number" ? L(` · Z.AI תרחיש שיא ×${q.telemetry.zaiPeakMultiplier.toFixed(2)}`, ` · Z.AI peak scenario ×${q.telemetry.zaiPeakMultiplier.toFixed(2)}`) : null,
                 typeof q.telemetry.opencode5hPace === "number" || typeof q.telemetry.opencodeWeeklyPace === "number"
                   ? L(
-                      ` · OpenCode Go 5h=${typeof q.telemetry.opencode5hPace === "number" ? `${(q.telemetry.opencode5hPace * 100).toFixed(0)}%` : "?"} weekly=${typeof q.telemetry.opencodeWeeklyPace === "number" ? `${(q.telemetry.opencodeWeeklyPace * 100).toFixed(0)}%` : "?"}`,
-                      ` · OpenCode Go 5h=${typeof q.telemetry.opencode5hPace === "number" ? `${(q.telemetry.opencode5hPace * 100).toFixed(0)}%` : "?"} weekly=${typeof q.telemetry.opencodeWeeklyPace === "number" ? `${(q.telemetry.opencodeWeeklyPace * 100).toFixed(0)}%` : "?"}`,
+                      ` · OpenCode Go קצב משוער לפי המכסה היומית 5h=${typeof q.telemetry.opencode5hPace === "number" ? `${(q.telemetry.opencode5hPace * 100).toFixed(0)}%` : "?"} weekly=${typeof q.telemetry.opencodeWeeklyPace === "number" ? `${(q.telemetry.opencodeWeeklyPace * 100).toFixed(0)}%` : "?"}`,
+                      ` · OpenCode Go estimated daily-cap pacing 5h=${typeof q.telemetry.opencode5hPace === "number" ? `${(q.telemetry.opencode5hPace * 100).toFixed(0)}%` : "?"} weekly=${typeof q.telemetry.opencodeWeeklyPace === "number" ? `${(q.telemetry.opencodeWeeklyPace * 100).toFixed(0)}%` : "?"}`,
                     )
                   : null,
                 q.telemetry.at ? L(` (${ago(q.telemetry.at, now)})`, ` (${ago(q.telemetry.at, now)})`) : null,

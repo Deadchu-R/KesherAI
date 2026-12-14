@@ -28,7 +28,8 @@ import { appendFileSync, existsSync, readFileSync, rmSync, statSync } from "node
 import { readFile, writeFile } from "node:fs/promises";
 import { clearCodeIntelCache } from "@kesher/agent";
 import { ensureMemoryWatchdog, registerCache } from "./memory-watchdog.js";
-import { BUILT_IN_FACTORIES, onUsageTelemetry, ProviderRegistry } from "@kesher/providers";
+import { BUILT_IN_FACTORIES, observeStreams, onUsageTelemetry, ProviderRegistry } from "@kesher/providers";
+import { ProviderMetrics } from "./provider-telemetry.js";
 import { DownloadManager } from "@kesher/downloads";
 import { ASSIGN_CHOICES, beaconSecret, branding, BurnTracker, buildProviderQuotas, cleanQuietHint, features, inAutonomousWindow, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL } from "@kesher/shared";
 import type { HelperRunInfo } from "@kesher/shared";
@@ -1302,6 +1303,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
    * Quotas section, the connector's kesher_quotas and the Provider usage page (GET /api/provider-quotas).
    */
   const burn = new BurnTracker();
+  const metrics = new ProviderMetrics();
   /** A chat model's provider is on this computer (an unknown model counts as not local). */
   const isLocalModel = (id: string): boolean => {
     try {
@@ -1324,12 +1326,14 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const providerQuotas = async () => {
     const st = await taskInbox.state(false);
     const eng = engine.status();
-    return burn.annotate(buildProviderQuotas({
-      now: Date.now(),
+    const now = Date.now();
+    const rows = burn.annotate(buildProviderQuotas({
+      now,
       inbox: { agQuota: st.agQuota, relay: st.relay, opencode: st.opencode, opencodeDailyCap: st.settings.opencode?.dailyCap, geminiCode: st.geminiCode, geminiCodeDailyCap: st.settings.geminiCode?.dailyCap, geminiChat: st.geminiChat, geminiChatDailyCap: (st.settings.geminiChat ?? GEMINI_CHAT_DEFAULTS).dailyCap, claude: st.claude, free: st.free, quota: st.quota, moves: await taskInbox.quotaMoves(), limits: taskInbox.limitsView() },
       freeCloud: freeCloud.status().map((p) => ({ ...p, name: freeProvider(p.id)?.name ?? p.id })),
       local: { loaded: eng.running && !!eng.modelPath, ...(eng.modelPath ? { model: eng.modelPath } : {}) },
-    }).concat(quickAsk.quota() ?? []), Date.now());
+    }).concat(quickAsk.quota() ?? []), now);
+    return metrics.annotate(rows, st.tasks, now);
   };
   // "Was the PC down?": the last-alive time is written every minute; the start compares it with the system's boot time.
   const pcAlive = new PcAlive(paths.root);
@@ -1599,6 +1603,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
 
   // 25 MB for a request (model APIs with pictures); the few routes that take more say so themselves.
   const app = Fastify({ logger: options.logger ?? false, bodyLimit: 25 * 1024 * 1024 });
+  const unsubscribe = observeStreams((sample) => metrics.record(sample));
+  app.addHook("onClose", async () => unsubscribe());
   // Server errors go into the fault log (the route, the message and the top of the stack; never the request's body).
   app.addHook("onError", async (req, _reply, err) => {
     // Only real failures: an answer like "not set up yet" (a 4xx the page explains) is not a fault (audit 2026-11:

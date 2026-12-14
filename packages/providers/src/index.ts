@@ -8,6 +8,7 @@
 import { anthropicFactory } from "./anthropic.js";
 import { comfyUIFactory } from "./comfyui.js";
 import { openAICompatibleFactory } from "./openai-compatible.js";
+export { observeStreams, type StreamSample } from "./openai-compatible.js";
 import { localEngineFactory } from "./local-engine.js";
 import type { ProviderFactory } from "./provider.js";
 

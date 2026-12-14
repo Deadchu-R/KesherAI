@@ -13,6 +13,37 @@ import type {
 import { parseToolArguments } from "./tool-args.js";
 import { stableTools } from "./stable-tools.js";
 import { fetchOk, readSSE } from "./sse.js";
+
+/** One HTTP attempt, without prompts, responses or error messages. */
+export interface StreamSample {
+  id: string;
+  elapsed: number;
+  first?: number;
+  status?: number;
+  usage?: ProviderUsage;
+}
+
+const listeners = new Set<(sample: StreamSample) => void>();
+
+/** Subscribe a metrics sink to completed attempts and return its unsubscribe function. */
+export function observeStreams(sink: (sample: StreamSample) => void): () => void {
+  listeners.add(sink);
+  return () => listeners.delete(sink);
+}
+
+function measure(id: string) {
+  const start = performance.now();
+  let first: number | undefined;
+  return {
+    token() { first ??= Math.round(performance.now() - start); },
+    finish(usage?: ProviderUsage, error?: unknown) {
+      const status = (error as { status?: number } | undefined)?.status;
+      if (error && !status) return;
+      const elapsed = performance.now() - start;
+      for (const sink of listeners) sink({ id, elapsed, first, usage, status });
+    },
+  };
+}
 import { SERIAL_PROVIDERS, providerLine } from "./rate-limit.js";
 import { ThinkSplitter } from "./think-split.js";
 import { GROUNDING_MODELS, GROUNDING_REDIRECT_HOST, groundingBody, groundingError, parseGrounding, type GroundedHit } from "./gemini-grounding.js";
@@ -184,6 +215,16 @@ export class OpenAICompatibleProvider implements Provider {
 
   /** One chat request, streamed (see {@link chat}, which may queue it first). */
   private async *chatNow(request: ProviderChatRequest, signal?: AbortSignal): AsyncIterable<ChatStreamEvent> {
+    const timing = measure(this.id);
+    try {
+      yield* this.streamChat(request, signal, timing);
+    } catch (error) {
+      timing.finish(undefined, error);
+      throw error;
+    }
+  }
+
+  private async *streamChat(request: ProviderChatRequest, signal: AbortSignal | undefined, timing: ReturnType<typeof measure>): AsyncIterable<ChatStreamEvent> {
     const res = await fetchOk(`${this.baseUrl}/chat/completions`, {
       method: "POST",
       headers: this.chatHeaders(request.messages),
@@ -216,6 +257,7 @@ export class OpenAICompatibleProvider implements Provider {
       const choice = chunk.choices?.[0];
       if (choice?.finish_reason === "length") cutOff = true;
       const think = choice?.delta?.reasoning_content ?? choice?.delta?.reasoning;
+      if (think || choice?.delta?.content) timing.token();
       if (think) {
         thought = true;
         yield { type: "reasoning", text: think };
@@ -244,6 +286,7 @@ export class OpenAICompatibleProvider implements Provider {
       yield { type: "error", message: THINKING_BUDGET_MESSAGE };
       return;
     }
+    timing.finish(usage);
     yield { type: "done", ...(usage ? { usage } : {}) };
   }
 
@@ -288,6 +331,18 @@ export class OpenAICompatibleProvider implements Provider {
     signal?: AbortSignal,
     onText?: (delta: string) => void,
   ): Promise<ProviderToolChatResult> {
+    const timing = measure(this.id);
+    try {
+      const result = await this.streamTools(request, signal, onText, timing.token);
+      timing.finish(result.usage);
+      return result;
+    } catch (error) {
+      timing.finish(undefined, error);
+      throw error;
+    }
+  }
+
+  private async streamTools(request: ProviderToolChatRequest, signal: AbortSignal | undefined, onText: ((delta: string) => void) | undefined, token: () => void): Promise<ProviderToolChatResult> {
     // Only llama.cpp takes `json_schema` (see ProviderToolChatRequest.jsonSchema).
     const constrained = !!this.llamaCpp && !!request.jsonSchema;
     const res = await this.reach(() => fetchOk(`${this.baseUrl}/chat/completions`, {
@@ -348,6 +403,7 @@ export class OpenAICompatibleProvider implements Provider {
       };
       if (chunk.error) throw new Error(chunk.error.message ?? "Model server error");
       const delta = chunk.choices?.[0]?.delta;
+      if (delta?.content || delta?.reasoning_content || delta?.reasoning || delta?.tool_calls?.length) token();
       if (chunk.choices?.[0]?.finish_reason === "length") truncated = true;
       if (delta?.reasoning_content || delta?.reasoning) {
         thought = true;
