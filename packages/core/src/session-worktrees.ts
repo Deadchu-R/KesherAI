@@ -53,6 +53,83 @@ export async function runBaseCommit(git: Git, repo: string, start: string, taskB
   return /^[0-9a-f]{40}$/.test(mb) ? mb : sha;
 }
 
+/** Waits before each retry of a worktree removal or prune (Windows: an editor, indexer or antivirus holds a file). */
+export const REMOVE_BACKOFF_MS = [200, 600, 1800] as const;
+
+/**
+ * Whether an error is a passing Windows lock (EPERM, EBUSY, EACCES, ENOTEMPTY, or git's text for them), worth a retry.
+ *
+ * @param e - The error (a Node error or git's error text).
+ */
+export function isTransientFsError(e: unknown): boolean {
+  const code = (e as { code?: unknown } | null)?.code;
+  if (typeof code === "string" && ["EPERM", "EBUSY", "EACCES", "ENOTEMPTY"].includes(code)) return true;
+  const text = e instanceof Error ? e.message : String(e);
+  return /EPERM|EBUSY|EACCES|ENOTEMPTY|Permission denied|being used by another process|Directory not empty|Device or resource busy|unable to (unlink|rmdir)/i.test(text);
+}
+
+/**
+ * Runs `fn`, retrying after 200, 600 and 1800 ms (each ±25% jitter, so two sweeps do not retry in step) while it fails
+ * with a passing lock ({@link isTransientFsError}). Other errors, and the last one, are thrown.
+ *
+ * @param fn - The work (a `worktree remove`, a prune, an `rm`).
+ * @param o - `delays`: the waits; `sleep`, `random`: for tests; `transient`: which errors to retry.
+ */
+export async function withBackoff<T>(fn: () => Promise<T>, o: { delays?: readonly number[]; sleep?: (ms: number) => Promise<void>; random?: () => number; transient?: (e: unknown) => boolean } = {}): Promise<T> {
+  const delays = o.delays ?? REMOVE_BACKOFF_MS;
+  const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const random = o.random ?? Math.random;
+  const transient = o.transient ?? isTransientFsError;
+  for (let i = 0; ; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (i >= delays.length || !transient(e)) throw e;
+      await sleep(Math.round(delays[i]! * (0.75 + random() * 0.5)));
+    }
+  }
+}
+
+/** Whether `cwd` is `path` or inside it (Windows cannot remove a folder a process is in). */
+export function cwdInside(path: string, cwd = process.cwd()): boolean {
+  const norm = (p: string) => {
+    const r = resolve(p);
+    return process.platform === "win32" || /^[A-Za-z]:/.test(r) ? r.toLowerCase() : r;
+  };
+  const p = norm(path);
+  const c = norm(cwd);
+  return c === p || c.startsWith(p.endsWith(sep) ? p : `${p}${sep}`);
+}
+
+/**
+ * Throws when this process works inside the folder about to be removed: Windows refuses the removal (EPERM) and a
+ * half-removed worktree is left. The message is in English and Hebrew.
+ *
+ * @param path - The worktree folder.
+ * @param cwd - The current folder (default the process's).
+ */
+export function assertCwdOutside(path: string, cwd = process.cwd()): void {
+  if (cwdInside(path, cwd)) {
+    throw new Error(`KesherAI is running inside the work folder ${path}, so it cannot remove it. / KesherAI רץ בתוך תיקיית העבודה ${path}, ולכן אי אפשר למחוק אותה.`);
+  }
+}
+
+/**
+ * On Windows, lets git use paths longer than 260 characters in this repo (`core.longpaths`): a worktree under
+ * `<worktrees>/<repo>/<name>` adds its own depth, and deep `node_modules` paths then fail to check out or remove.
+ * Best effort; set once, only when not already set.
+ *
+ * @param repo - The repo root.
+ * @param git - Runs git.
+ * @param platform - The OS (default this one).
+ */
+export async function ensureLongPaths(repo: string, git: Git, platform: NodeJS.Platform = process.platform): Promise<void> {
+  if (platform !== "win32") return;
+  const now = (await git(repo, ["config", "--get", "core.longpaths"]).catch(() => "")).trim().toLowerCase();
+  if (now === "true") return;
+  await git(repo, ["config", "core.longpaths", "true"]).catch(() => "");
+}
+
 /** The configured worktrees folder (set once at start-up from {@link resolveWorktreesDir}); undefined: inside each repo. */
 let worktreesRoot: string | undefined;
 
@@ -200,6 +277,7 @@ export async function createSessionWorktree(folder: string, name: string, git: G
   }
   const branch = opts.branch ?? `kesher/${name}`;
   if (!worktreesRoot) await excludeWorktrees(repo, git);
+  await ensureLongPaths(repo, git);
   await mkdir(dirname(path), { recursive: true });
   const onBranch = await addWorktreeOnBranch(git, repo, path, branch, base);
   // .worktreeinclude: ignored files (.env and the like) the new checkout needs.
@@ -228,14 +306,24 @@ export async function worktreeWork(wt: SessionWorktree, git: Git): Promise<{ cha
 /**
  * Removes a session's worktree and its branch.
  *
+ * On Windows a file held for a moment (EPERM, EBUSY) is retried after 200, 600 and 1800 ms ({@link withBackoff}); a
+ * removal that took the folder but failed on git's bookkeeping ends with a prune.
+ *
  * @param force - Remove even with work in it (the user said so).
+ * @param backoff - The retry options (tests pass a fake sleep).
  * @returns false when it holds work and `force` was not given.
  */
-export async function removeSessionWorktree(wt: SessionWorktree, git: Git, force = false): Promise<boolean> {
+export async function removeSessionWorktree(wt: SessionWorktree, git: Git, force = false, backoff: Parameters<typeof withBackoff>[1] = {}): Promise<boolean> {
   const work = await worktreeWork(wt, git);
   if (!force && (work.changed || work.commits)) return false;
-  if (!work.gone) await git(wt.repo, ["worktree", "remove", "--force", wt.path]);
-  else await git(wt.repo, ["worktree", "prune"]).catch(() => "");
+  assertCwdOutside(wt.path);
+  if (!work.gone) {
+    await withBackoff(async () => {
+      // An earlier try may have removed the folder and failed after: then only git's record is left.
+      if (!existsSync(wt.path)) return git(wt.repo, ["worktree", "prune"]);
+      return git(wt.repo, ["worktree", "remove", "--force", wt.path]);
+    }, backoff);
+  } else await withBackoff(() => git(wt.repo, ["worktree", "prune"]), backoff).catch(() => "");
   await git(wt.repo, ["branch", "-D", wt.branch]).catch(() => "");
   return true;
 }
@@ -256,10 +344,11 @@ export interface SweptWorktree {
  *
  * @param repo - The repo root.
  * @param git - Runs git.
- * @param o - `isBusy`: whether a task still uses this folder; `now`: the time (ms); `minAgeMs`: how old, default 1 day.
+ * @param o - `isBusy`: whether a task still uses this folder; `now`: the time (ms); `minAgeMs`: how old, default 1 day;
+ *   `backoff`: the retry options for remove and prune ({@link withBackoff}). A folder this process is in is skipped.
  * @returns The worktrees removed.
  */
-export async function sweepWorktrees(repo: string, git: Git, o: { isBusy?: (path: string) => boolean; now?: number; minAgeMs?: number } = {}): Promise<SweptWorktree[]> {
+export async function sweepWorktrees(repo: string, git: Git, o: { isBusy?: (path: string) => boolean; now?: number; minAgeMs?: number; backoff?: Parameters<typeof withBackoff>[1] } = {}): Promise<SweptWorktree[]> {
   const now = o.now ?? Date.now();
   const minAge = o.minAgeMs ?? 24 * 3600_000;
   // Real, long paths on both sides: git prints long paths with "/", while a folder can be reached through a short 8.3
@@ -280,7 +369,7 @@ export async function sweepWorktrees(repo: string, git: Git, o: { isBusy?: (path
     const path = /^worktree (.+)$/m.exec(block)?.[1]?.trim();
     if (path) known.add(real(path));
     if (!path || !roots.some((r) => inside(path, r))) continue;
-    if (o.isBusy?.(path)) continue;
+    if (o.isBusy?.(path) || cwdInside(path)) continue;
     const branch = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1]?.trim();
     const touched = await stat(path).then((st) => st.mtimeMs).catch(() => undefined);
     if (touched !== undefined && now - touched < minAge) continue;
@@ -289,16 +378,16 @@ export async function sweepWorktrees(repo: string, git: Git, o: { isBusy?: (path
       const dirty = (await git(path, ["status", "--porcelain"]).catch(() => "x")).trim();
       const onRemote = (await git(path, ["branch", "-r", "--contains", "HEAD"]).catch(() => "")).trim();
       if (dirty || !onRemote) continue;
-      await git(repo, ["worktree", "remove", "--force", path]).catch(() => "");
+      await withBackoff(() => git(repo, ["worktree", "remove", "--force", path]), o.backoff).catch(() => "");
     }
     removed.push({ path, ...(branch ? { branch } : {}) });
   }
-  await git(repo, ["worktree", "prune"]).catch(() => "");
+  await withBackoff(() => git(repo, ["worktree", "prune"]), o.backoff).catch(() => "");
   // Orphans: folders directly under a worktrees folder that git has forgotten (a pushed branch kept the work).
   for (const root of roots) {
     for (const d of await readdir(root).catch(() => [])) {
       const path = join(root, d);
-      if (known.has(real(path)) || o.isBusy?.(path)) continue;
+      if (known.has(real(path)) || o.isBusy?.(path) || cwdInside(path)) continue;
       const touched = await stat(path).then((st) => (st.isDirectory() ? st.mtimeMs : undefined)).catch(() => undefined);
       if (touched === undefined || now - touched < minAge) continue;
       await rm(path, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);

@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runIn } from "./run-in.js";
-import { createSessionWorktree, includedFiles, runBaseCommit, removeSessionWorktree, resolveWorktreesDir, setWorktreesRoot, sweepWorktrees, worktreeName, worktreeWork, type Git } from "./session-worktrees.js";
+import { assertCwdOutside, createSessionWorktree, cwdInside, ensureLongPaths, includedFiles, isTransientFsError, withBackoff, runBaseCommit, removeSessionWorktree, resolveWorktreesDir, setWorktreesRoot, sweepWorktrees, worktreeName, worktreeWork, type Git } from "./session-worktrees.js";
 
 const git: Git = async (cwd, args) => {
   const r = await runIn(cwd, "git", args, false);
@@ -198,4 +198,68 @@ test("the run's base commit stays the one it started from while main moves on (r
   assert.match(await git(wt.path, ["diff", "--cached", base, "--", "package.json"]), /\+\s*"version": "9\.9\.9"/);
   // With the moved main as the base (the old bug) main's own files would have been listed as the run's.
   assert.ok((await git(wt.path, ["diff", "--cached", "--name-only", "main"])).includes("new-feature.tsx"));
+});
+
+test("withBackoff retries a passing Windows lock after 200/600/1800 ms with jitter, and gives up on other errors", async () => {
+  const waits: number[] = [];
+  const sleep = async (ms: number) => { waits.push(ms); };
+  let n = 0;
+  const ok = await withBackoff(async () => {
+    if (++n < 3) throw Object.assign(new Error("rm failed"), { code: "EPERM" });
+    return "done";
+  }, { sleep, random: () => 0.5 });
+  assert.equal(ok, "done");
+  assert.deepEqual(waits, [200, 600]);
+  // Jitter stays within ±25%.
+  waits.length = 0;
+  await assert.rejects(withBackoff(async () => { throw new Error("error: unable to unlink old 'x': Permission denied"); }, { sleep, random: () => 1 }), /Permission denied/);
+  assert.deepEqual(waits, [250, 750, 2250]);
+  // Not a lock: no retry.
+  waits.length = 0;
+  await assert.rejects(withBackoff(async () => { throw new Error("fatal: not a working tree"); }, { sleep }), /not a working tree/);
+  assert.deepEqual(waits, []);
+  assert.equal(isTransientFsError(Object.assign(new Error("x"), { code: "EBUSY" })), true);
+  assert.equal(isTransientFsError(new Error("fatal: bad revision")), false);
+});
+
+test("removing a worktree: retried while git hits EPERM, refused when this process is inside it", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-wtrm-"));
+  const path = join(dir, "wt");
+  await mkdir(path);
+  const calls: string[] = [];
+  let fails = 2;
+  const fake: Git = async (_cwd, args) => {
+    calls.push(args.join(" "));
+    if (args[0] === "status") return "";
+    if (args[0] === "rev-list") return "0";
+    if (args[0] === "worktree" && args[1] === "remove" && fails-- > 0) throw new Error("error: failed to delete 'x': Permission denied");
+    return "";
+  };
+  const wt = { repo: dir, path, branch: "kesher/wt", base: "abc" };
+  const waits: number[] = [];
+  assert.equal(await removeSessionWorktree(wt, fake, true, { sleep: async (ms) => { waits.push(ms); }, random: () => 0.5 }), true);
+  assert.equal(calls.filter((c) => c.startsWith("worktree remove")).length, 3);
+  assert.deepEqual(waits, [200, 600]);
+  assert.ok(calls.includes("branch -D kesher/wt"));
+  // The process's own folder inside the worktree: no removal at all.
+  assert.equal(cwdInside(path, join(path, "sub")), true);
+  assert.equal(cwdInside(path, `${path}-2`), false);
+  assert.throws(() => assertCwdOutside(path, path), /cannot remove it/);
+  await rm(dir, { recursive: true, force: true });
+});
+
+test("core.longpaths is set once on Windows and left alone elsewhere", async () => {
+  const calls: string[] = [];
+  let value = "";
+  const fake: Git = async (_cwd, args) => {
+    calls.push(args.join(" "));
+    if (args[1] === "--get") return value;
+    value = "true";
+    return "";
+  };
+  await ensureLongPaths("/r", fake, "linux");
+  assert.deepEqual(calls, []);
+  await ensureLongPaths("/r", fake, "win32");
+  await ensureLongPaths("/r", fake, "win32");
+  assert.deepEqual(calls, ["config --get core.longpaths", "config core.longpaths true", "config --get core.longpaths"]);
 });
