@@ -483,7 +483,7 @@ test("kesher_ask: one quick answer from the PC, checked on the hub; a timeout co
   assert.equal(slow.data.error, "timeout");
   const before = seen.length;
   assert.equal((await tool(hub, access, "kesher_ask", { prompt: "x".repeat(8001) })).isError, true);
-  assert.equal((await tool(hub, access, "kesher_ask", { prompt: "x", prefer: "gpu" })).isError, true);
+  assert.equal((await tool(hub, access, "kesher_ask", { prompt: "x", prefer: "GPU!" })).isError, true);
   assert.equal(seen.length, before, "nothing sealed for a bad request");
 });
 

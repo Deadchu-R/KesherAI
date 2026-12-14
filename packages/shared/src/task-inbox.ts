@@ -755,6 +755,8 @@ export interface InboxTaskView extends InboxTaskSpec {
   steps?: number;
   /** How many times this task was stopped for no progress and put back (stuck-stop.ts; the second stop marks it failed). */
   stuckStops?: number;
+  /** The branch of a run a KesherAI close (update, restart, crash) cut off: its work is saved and continued at the next start. */
+  cutOff?: string;
   /** The executors whose runs of this task failed (not by the user), for "failed on most providers"; cleared once it is done. */
   failedOn?: string[];
   /** Times a failure sent it back to the queue by itself (at most 2). */

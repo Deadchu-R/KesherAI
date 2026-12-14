@@ -266,7 +266,8 @@ export interface ConnectorQuery {
   prompt?: string;
   system?: string;
   maxTokens?: number;
-  prefer?: "auto" | "local" | "cloud";
+  /** auto, local, cloud, or one provider by name (codex, claude, ghostcli, …). */
+  prefer?: string;
 }
 
 /** `ask`'s answer: the text, the model that wrote it and how long it took (ms); or why there is none (`timeout`). */
@@ -676,7 +677,7 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
       const system = keep(q.system, CONNECTOR_LIMITS.askSystemChars);
       if (!prompt || system === null) return null;
       const maxTokens = num(q.maxTokens);
-      const prefer = q.prefer === "local" || q.prefer === "cloud" ? q.prefer : "auto";
+      const prefer = typeof q.prefer === "string" && /^[a-z][a-z0-9-]{1,39}$/.test(q.prefer) ? q.prefer : "auto";
       return { ...base, prompt, ...(system ? { system } : {}), ...(maxTokens ? { maxTokens: Math.min(maxTokens, CONNECTOR_LIMITS.askMaxTokens) } : {}), prefer };
     }
     case "quick-large": {

@@ -793,3 +793,36 @@ test("ghostcli: a 429 cools that GhostCLI model only and the next one goes on; O
   }
 });
 
+
+test("restart: a run a KesherAI close cut off keeps its changes; the next run continues from them with a note (Roee 14.12)", async () => {
+  const { root, repo } = await setup({ "c-20261214-91": TASK("c-20261214-91", "opencode", "size: S\n") });
+  const first = guardedCoder({ steps: [{ tool: "edit", args: 1 }], hang: true, value: 5 });
+  const old = inboxFor(repo, root, first.coder);
+  try {
+    await old.inbox.sync();
+    void old.inbox.pumpOpencode();
+    for (let i = 0; i < 200 && first.runs() === 0; i++) await new Promise((r) => setTimeout(r, 20));
+    await new Promise((r) => setTimeout(r, 100));
+    const cut = await old.inbox.task("c-20261214-91");
+    assert.equal(cut.status, "running");
+    // KesherAI starts again while the run's change is still uncommitted in its folder.
+    let prompt = "";
+    const second: NonNullable<TaskInboxDeps["coder"]> = { ...guardedCoder({ steps: [{ tool: "edit", args: 2 }], value: 6 }).coder };
+    const run2 = second.run;
+    second.run = async (o) => ((prompt = o.prompt), run2(o));
+    const fresh = inboxFor(repo, root, second);
+    const back = await fresh.inbox.task("c-20261214-91");
+    assert.equal(back.status, "waiting");
+    assert.match(back.note ?? "", /continues from what it had done/);
+    await fresh.inbox.pumpOpencode();
+    await fresh.inbox.idle();
+    const done = await fresh.inbox.task("c-20261214-91");
+    assert.match(prompt, /KesherAI restarted[\s\S]*Do not start over/);
+    assert.equal(done.status, "done");
+    // The new branch starts from the cut-off run's saved commit.
+    assert.match(await sh(repo, "log", "--format=%s", done.branch), /wip: Inbox c-20261214-91 cut off by a KesherAI restart/);
+  } finally {
+    await old.inbox.stopAll().catch(() => undefined);
+    rmSync(root, { recursive: true, force: true });
+  }
+});

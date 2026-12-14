@@ -122,7 +122,7 @@ export interface ConnectorDeps {
    * `kesher_ask` (quick-ask.ts): one short answer from a chat model, with no task, branch or file. Its answer comes
    * back as it is: the text, the model and the time, or an error (`timeout` after 90 s).
    */
-  ask?: (q: { prompt: string; system?: string; maxTokens: number; prefer: "auto" | "local" | "cloud" }) => Promise<{ ok: true; text: string; model: string; ms: number } | { ok: false; error: string; ms: number }>;
+  ask?: (q: { prompt: string; system?: string; maxTokens: number; prefer: string }) => Promise<{ ok: true; text: string; model: string; ms: number } | { ok: false; error: string; ms: number }>;
   /** One line to the app's log. */
   log?: (line: string) => void;
 }

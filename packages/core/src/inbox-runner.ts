@@ -1564,7 +1564,9 @@ export class TaskInbox {
       if (t.status === "running" || t.status === "needs-approval") {
         // Cut off by a restart, not by the agent: back in line where it was (creation order), ready for Run again.
         t.status = t.runBy === "local" ? "queued" : "waiting";
-        t.note = t.runBy === "opencode" || t.runBy === "ghostcli" || t.runBy === "gemini-code" || t.runBy === "codex" || (t.runBy === "claude" && !this.cs.askRun) ? "KesherAI restarted during the run; it starts again by itself." : "KesherAI restarted during the run; it is back in line — press Run again.";
+        // Its work so far is saved and continued at the next start (salvageCut), not started again from zero (Roee 14.12).
+        if (t.status === "waiting" && t.startedAt && t.branch && validBranchName(t.branch) && t.runBy !== "gemini-chat") t.cutOff = t.branch;
+        t.note = t.runBy === "opencode" || t.runBy === "ghostcli" || t.runBy === "gemini-code" || t.runBy === "codex" || (t.runBy === "claude" && !this.cs.askRun) ? "KesherAI restarted during the run; it starts again by itself and continues from what it had done." : "KesherAI restarted during the run; it is back in line — press Run again (it continues from what it had done).";
         delete t.pending;
       } else if (t.note?.startsWith("Queued") && RUNNABLE.has(t.status)) {
         // The line was in memory only: it is gone, the task waits for Run again.
@@ -3325,6 +3327,7 @@ export class TaskInbox {
   private async runOpencode(t: InboxTaskView, c: NonNullable<TaskInboxDeps["coder"]>): Promise<void> {
     // A second start of a task that already works in a pooled folder: the first run goes on, nothing new is made.
     if (this.pool.holds(t.id)) return void console.info(`[task-inbox] ${t.id} is already running; the second start was dropped.`);
+    if (t.cutOff) await this.salvageCut(this.repo(), t).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not save the cut-off run's work: ${(e as Error).message.slice(0, 200)}`));
     const gh = t.runBy === "ghostcli";
     const gem = t.runBy === "gemini-code";
     const lane = gh ? "GhostCLI" : gem ? "Gemini code" : "OpenCode Go";
@@ -4020,6 +4023,7 @@ export class TaskInbox {
   private async runClaudeTask(t: InboxTaskView): Promise<void> {
     const c = this.d.claude!;
     if (this.pool.holds(t.id)) return void console.info(`[task-inbox] ${t.id} is already running; the second start was dropped.`);
+    if (t.cutOff) await this.salvageCut(this.repo(), t).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not save the cut-off run's work: ${(e as Error).message.slice(0, 200)}`));
     const repo = this.repo();
     // Stop works from here on (also while the worktree is made and the packages are installed).
     const run: { id: string; ctl: AbortController; why?: "stop" | StopReason } = { id: t.id, ctl: new AbortController() };
@@ -4325,6 +4329,7 @@ export class TaskInbox {
   private async runCodexTask(t: InboxTaskView): Promise<void> {
     const c = this.d.codex!;
     if (this.pool.holds(t.id)) return void console.info(`[task-inbox] ${t.id} is already running; the second start was dropped.`);
+    if (t.cutOff) await this.salvageCut(this.repo(), t).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not save the cut-off run's work: ${(e as Error).message.slice(0, 200)}`));
     const prompt = agentPrompt(t, t.branch, this.s.baseCheck);
     const clean = scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
     const may = codexMayTake(t, this.cx.takeHeavy);
@@ -4642,11 +4647,44 @@ export class TaskInbox {
    * @param t - The task, before its fields are reset.
    */
   private async resumeRef(repo: string, t: InboxTaskView): Promise<string | undefined> {
+    if (t.cutOff) await this.salvageCut(repo, t).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not save the cut-off run's work: ${(e as Error).message.slice(0, 200)}`));
     if (!t.branch.endsWith("-partial") || !t.headSha || !validBranchName(t.branch)) return undefined;
     for (const ref of [`refs/heads/${t.branch}`, `refs/remotes/origin/${t.branch}`]) {
       if ((await this.d.git(repo, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`])).code === 0) return ref;
     }
     return undefined;
+  }
+
+  /**
+   * A run a KesherAI close cut off (an update, a restart, a crash; Roee 14.12: "continue from where it stopped"): its
+   * changes still in its work folder are committed there (local only), its branch becomes `-partial` and the next run
+   * starts from it with a note to check the done parts and finish the rest, like a handoff to the same agent. The
+   * next run's checks and review still cover all of it before anything is pushed. Nothing to save: it starts as before.
+   *
+   * @param repo - The project.
+   * @param t - The task (its `cutOff` names the cut run's branch).
+   */
+  private async salvageCut(repo: string, t: InboxTaskView): Promise<void> {
+    const branch = t.cutOff!;
+    delete t.cutOff;
+    if (!validBranchName(branch) || branch.endsWith("-partial")) return;
+    const list = (await this.d.git(repo, ["worktree", "list", "--porcelain"])).out.split(/\r?\n\r?\n/);
+    const wt = list.map((b) => ({ path: /^worktree (.+)$/m.exec(b)?.[1], br: /^branch refs\/heads\/(.+)$/m.exec(b)?.[1] })).find((w) => w.br === branch)?.path;
+    if (wt && (await this.d.git(wt, ["status", "--porcelain"])).out.trim()) {
+      await this.d.git(wt, ["add", "-A"]);
+      await this.d.git(wt, [...AUTHOR, "commit", "--quiet", "--no-verify", "-m", `wip: Inbox ${t.id} cut off by a KesherAI restart`]);
+    }
+    if ((await this.d.git(repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}^{commit}`])).code !== 0) return;
+    const taskBase = t.base.startsWith("origin/") ? `refs/remotes/${t.base}` : t.base;
+    const ahead = Number((await this.d.git(repo, ["rev-list", "--count", `${taskBase}..refs/heads/${branch}`])).out.trim()) || 0;
+    if (!ahead) return;
+    const partial = `${branch}-partial`;
+    if (!validBranchName(partial) || (await this.d.git(repo, ["branch", "-m", branch, partial])).code !== 0) return;
+    t.branch = partial;
+    t.headSha = (await this.d.git(repo, ["rev-parse", `refs/heads/${partial}`])).out.trim().slice(0, 40);
+    t.handoff = { from: t.runBy as Exclude<InboxTaskView["runBy"], "auto">, to: t.runBy as HandoffTarget, at: this.now(), branch: partial, note: "KesherAI restarted (an update or a restart) during the earlier run of this task. That run's changes so far are already committed in this branch: look at them first (git log, git diff against the base), keep what is right, and finish only what is left. Do not start over." };
+    this.log(t, "handoff", "info", { commits: ahead }, `restart: ${ahead} commit(s) of the cut-off run kept on ${partial}`);
+    await this.save();
   }
 
   /** Task ids whose watchdog said "off-task" in this run (kept for the end review). */

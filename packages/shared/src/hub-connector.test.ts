@@ -205,7 +205,8 @@ test("ask: the query keeps the prompt's lines and refuses one too long; the answ
   assert.deepEqual(q && { prompt: q.prompt, system: q.system, maxTokens: q.maxTokens, prefer: q.prefer }, { prompt: "Line 1\nLine 2", system: "Be short", maxTokens: 2000, prefer: "cloud" });
   assert.equal(parseConnectorQuery({ queryId: "q1", op: "ask", prompt: "x".repeat(8001) }), null);
   assert.equal(parseConnectorQuery({ queryId: "q1", op: "ask", prompt: "  " }), null);
-  assert.equal(parseConnectorQuery({ queryId: "q1", op: "ask", prompt: "x", prefer: "gpu" })?.prefer, "auto");
+  assert.equal(parseConnectorQuery({ queryId: "q1", op: "ask", prompt: "x", prefer: "GPU!" })?.prefer, "auto");
+  assert.equal(parseConnectorQuery({ queryId: "q1", op: "ask", prompt: "x", prefer: "codex" })?.prefer, "codex", "a provider by name reaches the PC");
   const a = parseConnectorAnswer({ queryId: "q1", ok: true, at: 1, ask: { text: "y".repeat(5000), model: "m", ms: 12 } });
   assert.equal(a?.ask && "text" in a.ask ? a.ask.text.length : 0, 3000);
   assert.deepEqual(parseConnectorAnswer({ queryId: "q1", ok: true, at: 1, ask: { error: "timeout", ms: 90000 } })?.ask, { error: "timeout", ms: 90000 });

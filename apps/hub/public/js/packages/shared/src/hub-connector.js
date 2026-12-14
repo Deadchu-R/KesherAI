@@ -404,7 +404,7 @@ export function parseConnectorQuery(x) {
             if (!prompt || system === null)
                 return null;
             const maxTokens = num(q.maxTokens);
-            const prefer = q.prefer === "local" || q.prefer === "cloud" ? q.prefer : "auto";
+            const prefer = typeof q.prefer === "string" && /^[a-z][a-z0-9-]{1,39}$/.test(q.prefer) ? q.prefer : "auto";
             return { ...base, prompt, ...(system ? { system } : {}), ...(maxTokens ? { maxTokens: Math.min(maxTokens, CONNECTOR_LIMITS.askMaxTokens) } : {}), prefer };
         }
         case "quick-large": {
