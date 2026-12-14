@@ -72,6 +72,14 @@ export interface RunLine {
   text: string;
 }
 
+/** Compact session details returned alongside a run's transcript. */
+export interface RunActivity {
+  approvals: Extract<import("./agent.js").AgentEvent, { type: "approval_request" }>[];
+  changes: { path: string; added: number; removed: number }[];
+  current?: string;
+  receipt: boolean;
+}
+
 /**
  * The title of a run chat the task inbox made before runs had a mark (inbox-runner.ts: `${icon} ${lane} · ${title}`):
  * "◈ <lane> · …" or "👻 GhostCLI · …". The one-time migration marks these.
