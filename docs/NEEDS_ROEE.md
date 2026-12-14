@@ -18,6 +18,13 @@ Checks on his devices
   switch on "Faster capture (experimental)" in Settings > Computer > Remote control and press Measure (no commands; see
   docs/DEVICE_CHECKS.md), then the phone runs in docs/REMOTE_CAPTURE.md "How Roee measures" (latency, quality). Never run yet.
 
+- Codex (ChatGPT Plus trial, 14.12; code done on branch day/codex, not released; docs/CODEX_TRIAL.md):
+  1. Install it: `npm i -g @openai/codex` (a download, so it is his yes; Claude does not run it).
+  2. Run `codex login` and sign in with ChatGPT in the browser (his step; never an API key: KesherAI refuses that sign-in).
+  3. Optional: ChatGPT › Settings › Data controls › "Improve the model for everyone" off (KesherAI already sends Codex only tasks a training service may see).
+  4. Settings › Task inbox › Codex › "Check again", then turn it on (off by default; 20 tasks a day).
+  5. Reminder: cancel the Plus plan before it renews (ChatGPT › Settings › Account) unless the trial numbers say keep it.
+
 - Watch app from the phone (code done, waiting for a check on device; branch wear-install): phone app > Settings > Watch > "Install on watch", follow the 7 steps with a Wear OS 3+ watch on the same Wi-Fi. Check: the watch is found, the address fills in by itself, a right code pairs, a wrong code is explained, install shows progress and opens the app on the watch, "Install again / update" updates in place. If anything fails, the screen's "Details" line is what Claude needs.
 
 Answered 8.12 15:07: hub deploy approved; the hub already deploys itself from GitHub (Cloudflare Workers Builds), 0.6.606 is live, nothing left to do. Quiet-part button kept (marks quiet parts, he then selects and deletes).
