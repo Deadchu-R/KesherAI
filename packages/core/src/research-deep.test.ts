@@ -2,26 +2,29 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildDeepPrompt, buildDeepSubmitPrompt, isDeepTopic, SUBMIT_TOOL, topicPart, submitEnding } from "./research-deep.js";
 
-test("isDeepTopic: explicit wins, then keyword, length and parts", () => {
+test("isDeepTopic: explicit wins, then keyword only (length and parts no longer trigger deep)", () => {
   assert.equal(isDeepTopic("short topic"), false);
   assert.equal(isDeepTopic("short topic", true), true);
   assert.equal(isDeepTopic("deep dive into editors", false), false);
   assert.equal(isDeepTopic("deep dive into editors"), true);
-  assert.equal(isDeepTopic("x".repeat(150)), true);
-  assert.equal(isDeepTopic("a; b; c"), true);
-  assert.equal(isDeepTopic("a; b"), false);
+  assert.equal(isDeepTopic("מחקר מעמיק על עורכים"), true);
+  assert.equal(isDeepTopic("x".repeat(200)), false);
+  assert.equal(isDeepTopic("a; b; c"), false);
+  assert.equal(isDeepTopic("compare Cursor and Windsurf"), false);
+  assert.equal(isDeepTopic("שוק עורכי התמונות"), false);
 });
 
-test("isDeepTopic: measures the topic only (no size prefix, no done-when tail) and keeps broad topics deep", () => {
+test("isDeepTopic: measures the topic only (no size prefix, no done-when tail); broad topics are no longer auto-deep", () => {
   const tail = " (done when: " + "the report lists the libraries, their licences, the sizes and a recommendation. ".repeat(3) + ")";
   assert.equal(isDeepTopic("L: Repo Map with Tree-sitter" + tail), false);
   assert.equal(isDeepTopic("M: Readability+Turndown, Accessibility Snapshots, Stagehand-style action cache" + tail), false);
   assert.equal(isDeepTopic("L: whisper.cpp + Kokoro TTS + FFmpeg keyframes" + tail), false);
-  assert.equal(isDeepTopic("S: Competitor landscape for local AI editors" + tail), true);
-  assert.equal(isDeepTopic("compare Cursor and Windsurf"), true);
-  assert.equal(isDeepTopic("שוק עורכי התמונות"), true);
-  assert.equal(isDeepTopic("L: " + "x".repeat(150)), true);
+  assert.equal(isDeepTopic("S: Competitor landscape for local AI editors" + tail), false);
+  assert.equal(isDeepTopic("compare Cursor and Windsurf"), false);
+  assert.equal(isDeepTopic("שוק עורכי התמונות"), false);
+  assert.equal(isDeepTopic("L: " + "x".repeat(200)), false);
   assert.equal(topicPart("M: Foo (done when: bar)"), "Foo");
+  assert.equal(isDeepTopic("L: Deep analysis of Foo" + tail), true);
   assert.equal(isDeepTopic("L: Foo" + tail, true), true);
 });
 

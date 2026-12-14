@@ -1321,7 +1321,9 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
 
   // "Install when the computer is free": waits for no chat, no self-work, no download, then installs. One reading
   // (update-waits.ts) feeds the waiter's counts and the named list every screen shows.
-  const freeState = async (): Promise<FreeState> => freeStateOf(await readUpdateFacts(s));
+  // The waiter's own wait start (read only after it exists): the lead session holds at most two hours from it (lead-session.ts).
+  const waitStart = (): number | undefined => whenFree.status().waitingSince;
+  const freeState = async (): Promise<FreeState> => freeStateOf(await readUpdateFacts(s, waitStart()));
   const drain = s.updateDrain;
   /** The version the automatic update would install (noted for the self-check after the restart). */
   let offered: string | undefined;
@@ -1348,7 +1350,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
           drain,
           // A long wait: the phone is told once, with a one-tap "Install now" (the one-time code is the key, like quick-run).
           onLongDrain: async () => {
-            const w = await readUpdateWaits(s);
+            const w = await readUpdateWaits(s, waitStart());
             return s.notifier.send({
               title: "Update waiting for: " + (updateWaitsLine(w, false) || "running work"),
               body: "עדכון ממתין ל: " + (updateWaitsLine(w, true) || "עבודה שרצה") + ". The update installs when they end; tap to stop them and update now (Continue what was running brings them back).",
@@ -1386,14 +1388,14 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       .catch(() => undefined);
   app.get("/api/updates/ready", async () => {
     const now = Date.now();
-    const facts = await readUpdateFacts(s);
+    const facts = await readUpdateFacts(s, waitStart());
     return { ...freeStateOf(facts), whenFree: whenFree.on, wait: whenFree.status(), waits: updateWaitsOf(facts, now), guard: s.updateGuard?.view() ?? null };
   });
   /**
    * What an update waits for now, by name and why (update-waits.ts): the Updates page, the chat's Updates surface, the
    * phone, "Update in parts" and the desktop tray's "Restart and update" all show this one list.
    */
-  app.get("/api/updates/waiting", async () => readUpdateWaits(s));
+  app.get("/api/updates/waiting", async () => readUpdateWaits(s, waitStart()));
   /** Per-component versions (the app and the engine plugins in the user's projects) and the plugins' last idle run. */
   app.get("/api/updates/components", async () => ({
     app: (await s.updater.version()).version,

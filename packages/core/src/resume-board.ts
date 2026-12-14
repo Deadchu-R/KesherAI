@@ -55,8 +55,12 @@ export interface ResumeContext {
 
 /** One area's part of the card. */
 export interface ResumeSource {
-  /** At shutdown or before an update: what is running now that this area can bring back. */
-  snapshot?(): Promise<ResumeItem[]> | ResumeItem[];
+  /**
+   * At shutdown or before an update: what is running now that this area can bring back.
+   *
+   * @param reason - Why KesherAI closes (an area may write its own note, as the lead session does).
+   */
+  snapshot?(reason: ResumeReason): Promise<ResumeItem[]> | ResumeItem[];
   /**
    * After the start: the items this area's own store kept. Receives the record's items of this source, so it can
    * keep their detail (the record knows which tool a chat was in; the chat's interrupted list does not).
@@ -163,7 +167,7 @@ export class ResumeBoard {
     const now: ResumeItem[] = [];
     for (const [name, src] of this.sources) {
       if (!src.snapshot) continue;
-      const items = await within(src.snapshot(), SNAPSHOT_MS, [] as ResumeItem[]);
+      const items = await within(src.snapshot(reason), SNAPSHOT_MS, [] as ResumeItem[]);
       now.push(...items.filter((i) => i.source === name && isResumeItem(i)));
     }
     const fresh = new Set(now.map((i) => i.id));

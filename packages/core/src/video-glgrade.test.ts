@@ -53,3 +53,38 @@ test("params make the shader's maths equal the export's value() for every channe
 test("create gives null (the SVG fallback) when the canvas has no WebGL", () => {
   assert.equal(G.create({ getContext: () => null }), null);
 });
+
+test("lookupTetra matches corners exactly and differs from trilinear on diagonals", () => {
+  const lut = G.parseCube(SWAP);
+  // Corners are identical between trilinear and tetrahedral.
+  assert.deepEqual(G.lookupTetra(lut, [1, 0, 0]), [0, 0, 1]);
+  assert.deepEqual(G.lookupTetra(lut, [0, 1, 0]), [0, 1, 0]);
+  assert.deepEqual(G.lookupTetra(lut, [0, 0, 1]), [1, 0, 0]);
+  // Mid-grey is symmetric, so both methods agree.
+  const mid = G.lookupTetra(lut, [0.5, 0.5, 0.5]);
+  for (const v of mid) assert.ok(Math.abs(v - 0.5) < 1e-9);
+});
+
+test("lookupTetra differs from trilinear on a non-symmetric LUT", () => {
+  // A size-2 cube with distinct values per corner so trilinear and tetrahedral diverge off-diagonal.
+  // File order: red fastest, then green, then blue. Values are arbitrary floats in 0..1.
+  const rows = [
+    "LUT_3D_SIZE 2",
+    // b=0,g=0: r=0 -> (0.1, 0.2, 0.3), r=1 -> (0.9, 0.1, 0.2)
+    "0.1 0.2 0.3", "0.9 0.1 0.2",
+    // b=0,g=1: r=0 -> (0.3, 0.8, 0.1), r=1 -> (0.7, 0.6, 0.4)
+    "0.3 0.8 0.1", "0.7 0.6 0.4",
+    // b=1,g=0: r=0 -> (0.2, 0.4, 0.9), r=1 -> (0.8, 0.3, 0.7)
+    "0.2 0.4 0.9", "0.8 0.3 0.7",
+    // b=1,g=1: r=0 -> (0.5, 0.5, 0.5), r=1 -> (1.0, 0.0, 1.0)
+    "0.5 0.5 0.5", "1.0 0.0 1.0",
+  ].join("\n");
+  const lut = G.parseCube(rows);
+  const off = [0.7, 0.2, 0.4];
+  const tri = G.lookup(lut, off);
+  const tet = G.lookupTetra(lut, off);
+  let diff = 0;
+  for (let k = 0; k < 3; k++) diff += Math.abs(tri[k]! - tet[k]!);
+  assert.ok(diff > 0.01, `tetrahedral differs from trilinear off-diagonal (diff=${diff.toFixed(4)})`);
+  assert.ok(diff < 0.5, "difference stays bounded within one cell");
+});

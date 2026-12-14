@@ -94,6 +94,42 @@ export function needGb(m: PickModel, contextTokens: number): number {
   return Math.round((m.weightsGb + m.mmprojGb + (m.kvGbPer32k * contextTokens) / 32_768 + VRAM_HEADROOM_GB) * 100) / 100;
 }
 
+/**
+ * Exact VRAM fit check for a GGUF model with Q8_0 KV cache and an optional mmproj projector.
+ *
+ * The calculation matches llama.cpp's runtime layout: weights (the GGUF file size scaled by the quantisation factor),
+ * the vision projector when present, the KV cache at Q8_0 (one byte per element × layers × heads × head_dim × 2 for
+ * K+V × context), and a fixed runtime overhead for compute buffers and the desktop. No spillover: everything must fit
+ * in video memory, or the model is rejected. System RAM is only a fallback budget for CPU offload, which this checker
+ * does not consider — it answers "will it run fully on the GPU".
+ *
+ * @param opts.weightsBytes - Size of the GGUF weights file, bytes.
+ * @param opts.quantFactor - Multiplier for the weights once loaded (dequantisation buffers); 1.05 for Q4_K_M, 1.03 for Q8_0/F16.
+ * @param opts.mmprojBytes - Size of the vision projector file, bytes; 0 when text-only.
+ * @param opts.kvQ80BytesPerToken - Bytes of Q8_0 KV cache per token (layers × heads × head_dim × 2). Measured per model.
+ * @param opts.contextTokens - Context length the model is loaded with.
+ * @param opts.vramBytes - Free video memory available for the model, bytes.
+ * @param opts.runtimeOverheadBytes - Fixed overhead for the runtime and the desktop, bytes (default 512 MB).
+ * @returns Whether the model fits entirely in video memory, and the breakdown in bytes.
+ */
+export function exactVramFit(opts: {
+  weightsBytes: number;
+  quantFactor: number;
+  mmprojBytes: number;
+  kvQ80BytesPerToken: number;
+  contextTokens: number;
+  vramBytes: number;
+  runtimeOverheadBytes?: number;
+}): { fits: boolean; weightsLoaded: number; mmproj: number; kvCache: number; overhead: number; total: number; freeAfter: number } {
+  const weightsLoaded = Math.round(opts.weightsBytes * opts.quantFactor);
+  const mmproj = opts.mmprojBytes;
+  const kvCache = Math.max(0, opts.kvQ80BytesPerToken) * Math.max(0, opts.contextTokens);
+  const overhead = opts.runtimeOverheadBytes ?? 512 * 1024 ** 2;
+  const total = weightsLoaded + mmproj + kvCache + overhead;
+  const freeAfter = opts.vramBytes - total;
+  return { fits: freeAfter >= 0, weightsLoaded, mmproj, kvCache, overhead, total, freeAfter };
+}
+
 /** How much a task weighs speed against quality (the router lives on speed). */
 const SPEED_WEIGHT: Record<PickTask, number> = { chat: 0.25, code: 0.25, vision: 0.2, hebrew: 0.15, router: 0.5 };
 

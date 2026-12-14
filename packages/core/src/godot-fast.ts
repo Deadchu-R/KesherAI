@@ -16,14 +16,14 @@ import { isAbsolute, join } from "node:path";
  *   so the exit code alone is never trusted.
  */
 
-/** A script or parse error read from Godot's output. */
+/** A script, parse or test error read from Godot's output. */
 export interface GodotDiagnostic {
   /** `res://…` path, or "" when Godot named none. */
   file: string;
   /** 1-based, 0 when unknown. */
   line: number;
   message: string;
-  kind: "parse" | "script" | "error";
+  kind: "parse" | "script" | "error" | "assert";
 }
 
 /** What a headless run reports. */
@@ -76,13 +76,33 @@ export function parseGodotErrors(text: string): GodotDiagnostic[] {
       continue;
     }
     m = /^(SCRIPT ERROR|ERROR):\s*(?:(Parse Error|Compile Error):\s*)?(.+)$/.exec(l);
-    if (!m) continue;
-    // The location is on the next "at:" line.
-    const at = /^at:\s.*?\((res:\/\/[^:)]+):(\d+)\)/.exec((lines[i + 1] ?? "").trim());
-    push({ file: at?.[1] ?? "", line: at ? Number(at[2]) : 0, message: m[3]!.trim(), kind: m[2] ? "parse" : m[1] === "SCRIPT ERROR" ? "script" : "error" });
-  }
-  return out;
-}
+          if (!m) {
+            // GUT: "FAILED: expected X but got Y" at res://path.gd:line
+            const gut = /^(?:\[[A-Z]+\]\s*)?FAILED:\s*(.+?)\s*at\s+(res:\/\/\S+?):(\d+)/i.exec(l);
+            if (gut) {
+              push({ file: gut[2]!, line: Number(gut[3]), message: gut[1]!.trim(), kind: "assert" });
+              continue;
+            }
+            // GdUnit4: "[ERROR] (file:line) message" or "GdUnit4AssertError: msg at res://file.gd:line"
+                    const gdunit = /^\[(?:ERROR|FAIL)\]\s*\(([^)]+)\)\s*(.+)$/i.exec(l);
+                    if (gdunit) {
+                      const loc = /^(res:\/\/\S+?):(\d+)$/.exec(gdunit[1]!);
+                      push({ file: loc?.[1] ?? "", line: loc ? Number(loc[2]) : 0, message: gdunit[2]!.trim(), kind: "assert" });
+                      continue;
+                    }
+            const gdErr = /^GdUnit4AssertError:\s*(.+?)\s+at\s+(res:\/\/\S+?):(\d+)$/i.exec(l);
+            if (gdErr) {
+              push({ file: gdErr[2]!, line: Number(gdErr[3]), message: gdErr[1]!.trim(), kind: "assert" });
+              continue;
+            }
+            continue;
+          }
+          // The location is on the next "at:" line.
+          const at = /^at:\s.*?\((res:\/\/[^:)]+):(\d+)\)/.exec((lines[i + 1] ?? "").trim());
+          push({ file: at?.[1] ?? "", line: at ? Number(at[2]) : 0, message: m[3]!.trim(), kind: m[2] ? "parse" : m[1] === "SCRIPT ERROR" ? "script" : "error" });
+        }
+        return out;
+      }
 
 /**
  * Runs a headless Godot command and reads the errors from its output.
@@ -131,6 +151,18 @@ export async function createGodotProject(exe: string, dir: string, name: string,
 }
 
 /**
+ * Scaffolds a minimal Godot 4 project (`config_version=5`) with a `.gitignore`
+ * and runs `godot --headless --path <dir> --import` to populate `.godot/` caches
+ * and UIDs. Alias of {@link createGodotProject} for callers that expect this name.
+ *
+ * @param exe - The Godot 4 executable.
+ * @param dir - Absolute path of the new project folder (must not already hold a project.godot).
+ * @param name - Project name written into `project.godot`.
+ * @param opts - Optional timeout and test exec override.
+ */
+export const createMinimalGodotProject = createGodotProject;
+
+/**
  * Runs a GDScript (a `SceneTree` or `MainLoop` script) headless, or only checks its syntax.
  *
  * @param exe - The Godot 4 executable.
@@ -143,6 +175,27 @@ export async function runGodotScript(exe: string, dir: string, script: string, o
   if (!existsSync(join(dir, "project.godot"))) throw new Error("That folder has no project.godot.");
   const args = ["--path", dir, ...(opts.checkOnly ? ["--check-only"] : []), "-s", script];
   return headless(exe, args, opts.timeoutMs ?? 60_000, opts.exec ?? execGodot);
+}
+
+/**
+ * Runs GUT or GdUnit4 tests headless and parses assertion failures from the output.
+ *
+ * Both frameworks may exit with code 0 even when assertions fail, so the exit
+ * code alone is never trusted. The runner looks for GUT's `FAILED:` lines and
+ * GdUnit4's `[ERROR]` / `[FAIL]` markers, in addition to the usual Godot
+ * `SCRIPT ERROR` and `Parse Error` messages.
+ *
+ * @param exe - The Godot 4 executable.
+ * @param dir - The project folder.
+ * @param script - `res://` path of the test runner script (GUT's `gut_cmdln.gd`
+ *   or a GdUnit4 runner). Anything else, or `..`, is refused.
+ * @param opts - `timeoutMs` (default 120 s, tests can be slow); a test exec.
+ */
+export async function runGodotTests(exe: string, dir: string, script: string, opts: { timeoutMs?: number; exec?: GodotExec } = {}): Promise<GodotRun> {
+  if (!/^res:\/\/[\w./ -]+\.gd$/.test(script) || script.split("/").includes("..")) throw new Error("The script must be a res://….gd path inside the project.");
+  if (!existsSync(join(dir, "project.godot"))) throw new Error("That folder has no project.godot.");
+  const args = ["--path", dir, "-s", script];
+  return headless(exe, args, opts.timeoutMs ?? 120_000, opts.exec ?? execGodot);
 }
 
 /**

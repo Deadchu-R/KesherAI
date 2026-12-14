@@ -60,9 +60,15 @@ function startPeekWatch(): void {
   peekTimer = setInterval(() => {
     if (!win || win.isDestroyed() || !lastView || !lastActions) return;
     const near = cursorNear(screen.getCursorScreenPoint(), win.getBounds(), PEEK_MARGIN);
-    if (near === peek) return;
-    peek = near;
-    agentOverlay(lastView, lastActions);
+          if (near === peek) return;
+          peek = near;
+          // Click-through only when the mouse is away; over the bubble we accept clicks so buttons work.
+          try {
+            win.setIgnoreMouseEvents(!near, { forward: true });
+          } catch {
+            // Window may have been destroyed between the check and the call.
+          }
+          agentOverlay(lastView, lastActions);
   }, PEEK_POLL_MS);
   peekTimer.unref();
 }
@@ -144,9 +150,11 @@ export function agentOverlay(view: AgentOverlayView, actions: { stop: (kind: str
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
   });
   win.setAlwaysOnTop(true, "screen-saver");
-  win.setVisibleOnAllWorkspaces(true);
-  win.setContentProtection(true);
-  const contents = win.webContents;
+      win.setVisibleOnAllWorkspaces(true);
+      win.setContentProtection(true);
+      // Click-through when the mouse is away; forward lets us detect hover so we can re-enable clicks over the bubble.
+      win.setIgnoreMouseEvents(true, { forward: true });
+      const contents = win.webContents;
   contents.on("will-navigate", (e, url) => {
     e.preventDefault();
     if (!url.startsWith(SCHEME)) return;

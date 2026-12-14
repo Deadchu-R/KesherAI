@@ -2773,9 +2773,719 @@
      "wait": ".sandbox-panel .mcp-row"
     },
     {
-     "waitMs": 400
-    }
-   ]
-  }
- ]
-}
+           "waitMs": 400
+          }
+         ]
+        },
+        {
+         "id": "PluginSandboxExtensionsHe",
+         "title": "הרחבות .mcpb בארגז חול עם חתימת מפרסם: \"חתום\" / \"חתימה עצמית\" / \"חתימה לא מוכרת\" / \"לא חתום\", והסיבה מתחת",
+         "titleEn": ".mcpb extensions in sandbox with publisher signature: Signed / Self-signed / Unknown signer / Unsigned, reason below",
+         "route": "#/c/c71",
+         "viewports": [
+          "desktop",
+          "phone"
+         ],
+         "locale": "he",
+         "height": {
+          "desktop": 1600,
+          "phone": 2800
+         },
+         "mocks": [
+          {
+           "url": "**/api/conversations/c71",
+           "method": "GET",
+           "json": {
+            "id": "c71",
+            "projectId": null,
+            "title": "ארגז חול לתוספים",
+            "kind": "chat",
+            "modelId": "llamacpp/Qwen3.8-27B-Q4",
+            "mode": "ask",
+            "createdAt": {
+             "$ago": "20m"
+            },
+            "updatedAt": {
+             "$ago": "1m"
+            },
+            "messageCount": 4,
+            "session": {
+             "id": "c71",
+             "status": "idle",
+             "modelId": "llamacpp/Qwen3.8-27B-Q4",
+             "mode": "ask",
+             "pendingApprovals": [],
+             "pendingQuestions": [],
+             "canUndo": false,
+             "grants": [],
+             "queued": [],
+             "contextTokens": 32768
+            },
+            "events": [
+             {
+              "seq": 1,
+              "at": {
+               "$ago": "3m"
+              },
+              "type": "user",
+              "text": "ההרחבות שלי רצות בארגז חול?"
+             },
+             {
+              "seq": 2,
+              "at": {
+               "$ago": "2m"
+              },
+              "type": "tool_call",
+              "callId": "c71k0",
+              "name": "plugin_sandbox_status",
+              "input": {}
+             },
+             {
+              "seq": 3,
+              "at": {
+               "$ago": "2m"
+              },
+              "type": "tool_result",
+              "callId": "c71k0",
+              "name": "plugin_sandbox_status",
+              "ok": true,
+              "output": "Sandbox on (bwrap). 4 extensions sandboxed.",
+              "surface": {
+               "kind": "plugin-sandbox",
+               "data": {
+                "at": {
+                 "$agoMs": "2m"
+                }
+               }
+              }
+             },
+             {
+              "seq": 4,
+              "at": {
+               "$ago": "2m"
+              },
+              "type": "assistant",
+              "turn": 1,
+              "text": "ארבע הרחבות בארגז חול. החתימות מוצגות בכרטיס."
+             }
+            ]
+           }
+          },
+          {
+           "url": "**/api/conversations/c71/helpers",
+           "json": {
+            "runs": [],
+            "agents": []
+           }
+          },
+          {
+           "url": "**/api/conversations/c71/events*",
+           "body": ": hi\n\n",
+           "contentType": "text/event-stream"
+          },
+          {
+           "url": "**/api/comfy/live",
+           "json": {
+            "installed": false,
+            "up": false,
+            "managed": false,
+            "running": 0,
+            "pending": 0
+           }
+          },
+          {
+           "url": "**/api/models",
+           "json": {
+            "models": [
+             {
+              "id": "llamacpp/Qwen3.8-27B-Q4",
+              "name": "Qwen3.8 27B",
+              "providerId": "llamacpp",
+              "providerModelId": "Qwen3.8-27B-Q4",
+              "category": "chat",
+              "location": "local"
+             }
+            ],
+            "errors": []
+           }
+          },
+          {
+           "url": "**/api/parts",
+           "json": {
+            "simple": false,
+            "parts": []
+           }
+          },
+          {
+           "url": "**/api/plugins/ui",
+           "json": {
+            "pages": [],
+            "panels": [],
+            "surfaces": [],
+            "styles": [],
+            "composerActions": []
+           }
+          },
+          {
+           "url": "**/api/claude-plugins/sandbox",
+           "method": "GET",
+           "json": {
+            "on": true,
+            "status": {
+             "active": true,
+             "tool": "bwrap"
+            }
+           }
+          },
+          {
+           "url": "**/api/claude-plugins",
+           "method": "GET",
+           "json": {
+            "plugins": [],
+            "marketplaces": []
+           }
+          },
+          {
+           "url": "**/api/extensions",
+           "method": "GET",
+           "json": {
+            "extensions": [
+             {
+              "id": "ext-files",
+              "name": "files",
+              "displayName": "Files",
+              "version": "1.2.0",
+              "description": "Read and search files in folders you pick.",
+              "author": "Anthropic",
+              "type": "node",
+              "runtimes": {
+               "node": ">=18"
+              },
+              "tools": [
+               {
+                "name": "files_search",
+                "description": "Search"
+               }
+              ],
+              "fields": [],
+              "ready": true,
+              "installedAt": "2026-12-05T09:00:00Z",
+              "runs": {
+               "command": "node",
+               "args": [
+                "${__dirname}/server/index.js"
+               ]
+              },
+              "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+              "approved": true,
+              "sandbox": {
+               "state": "on",
+               "tool": "bwrap",
+               "network": false
+              },
+              "signature": {
+               "status": "signed",
+               "publisher": "Anthropic, PBC",
+               "issuer": "DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1",
+               "validFrom": "2026-01-10T00:00:00Z",
+               "validTo": "2027-01-10T00:00:00Z",
+               "fingerprint": "a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1"
+              }
+             },
+             {
+              "id": "ext-notes",
+              "name": "notes",
+              "displayName": "Notes",
+              "version": "1.2.0",
+              "description": "Search and edit your notes from the chat.",
+              "author": "Acme",
+              "type": "node",
+              "runtimes": {
+               "node": ">=18"
+              },
+              "tools": [
+               {
+                "name": "notes_search",
+                "description": "Search"
+               }
+              ],
+              "fields": [],
+              "ready": true,
+              "installedAt": "2026-12-05T09:00:00Z",
+              "runs": {
+               "command": "node",
+               "args": [
+                "${__dirname}/server/index.js"
+               ]
+              },
+              "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+              "approved": true,
+              "sandbox": {
+               "state": "on",
+               "tool": "bwrap",
+               "network": true
+              },
+              "signature": {
+               "status": "self-signed",
+               "publisher": "Acme Notes Developer",
+               "issuer": "Acme Notes Developer",
+               "fingerprint": "b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2"
+              }
+             },
+             {
+              "id": "ext-warehouse",
+              "name": "warehouse",
+              "displayName": "Northwind Warehouse Inventory Connector",
+              "version": "1.2.0",
+              "description": "Look up stock levels, purchase orders and shipments in the Northwind warehouse system from any chat.",
+              "author": "Northwind Traders International Logistics Ltd.",
+              "type": "node",
+              "runtimes": {
+               "node": ">=18"
+              },
+              "tools": [
+               {
+                "name": "warehouse_search",
+                "description": "Search"
+               }
+              ],
+              "fields": [],
+              "ready": true,
+              "installedAt": "2026-12-05T09:00:00Z",
+              "runs": {
+               "command": "node",
+               "args": [
+                "${__dirname}/server/index.js"
+               ]
+              },
+              "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+              "approved": true,
+              "sandbox": {
+               "state": "on",
+               "tool": "bwrap",
+               "network": false
+              },
+              "signature": {
+               "status": "untrusted",
+               "publisher": "Northwind Traders International Logistics Ltd.",
+               "issuer": "Northwind Internal Root CA 2025",
+               "fingerprint": "c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3",
+               "reason": "unable to get local issuer certificate"
+              }
+             },
+             {
+              "id": "ext-todo",
+              "name": "todo",
+              "displayName": "Todo",
+              "version": "1.2.0",
+              "description": "A simple to-do list.",
+              "author": "Someone",
+              "type": "node",
+              "runtimes": {
+               "node": ">=18"
+              },
+              "tools": [
+               {
+                "name": "todo_search",
+                "description": "Search"
+               }
+              ],
+              "fields": [],
+              "ready": false,
+              "installedAt": "2026-12-05T09:00:00Z",
+              "runs": {
+               "command": "node",
+               "args": [
+                "${__dirname}/server/index.js"
+               ]
+              },
+              "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+              "approved": false,
+              "sandbox": {
+               "state": "on",
+               "tool": "bwrap",
+               "network": false
+              },
+              "signature": {
+               "status": "unsigned"
+              }
+             }
+            ]
+           }
+          }
+         ],
+         "steps": [
+          {
+           "wait": ".sandbox-card"
+          },
+          {
+           "click": ".sandbox-card"
+          },
+          {
+           "wait": ".sandbox-panel .sandbox-setting"
+          },
+          {
+           "wait": ".sandbox-panel .mcp-row"
+          },
+          {
+           "waitMs": 400
+          }
+         ]
+        },
+        {
+         "id": "PluginSandboxExtensionsEn",
+         "title": "Extensions in sandbox with signature pills: Signed, Self-signed, Unknown signer, Unsigned — all sandboxed",
+         "titleEn": "Extensions in sandbox with signature pills: Signed by Anthropic, Self-signed, Untrusted CA, Unsigned — all sandboxed",
+         "route": "#/c/c71",
+         "viewports": [
+          "desktop",
+          "phone"
+         ],
+         "locale": "en",
+         "height": {
+          "desktop": 1600,
+          "phone": 2800
+         },
+         "mocks": [
+          {
+           "url": "**/api/conversations/c71",
+           "method": "GET",
+           "json": {
+            "id": "c71",
+            "projectId": null,
+            "title": "Plugin Sandbox",
+            "kind": "chat",
+            "modelId": "llamacpp/Qwen3.8-27B-Q4",
+            "mode": "ask",
+            "createdAt": {
+             "$ago": "20m"
+            },
+            "updatedAt": {
+             "$ago": "1m"
+            },
+            "messageCount": 4,
+            "session": {
+             "id": "c71",
+             "status": "idle",
+             "modelId": "llamacpp/Qwen3.8-27B-Q4",
+             "mode": "ask",
+             "pendingApprovals": [],
+             "pendingQuestions": [],
+             "canUndo": false,
+             "grants": [],
+             "queued": [],
+             "contextTokens": 32768
+            },
+            "events": [
+             {
+              "seq": 1,
+              "at": {
+               "$ago": "3m"
+              },
+              "type": "user",
+              "text": "Are my extensions sandboxed?"
+             },
+             {
+              "seq": 2,
+              "at": {
+               "$ago": "2m"
+              },
+              "type": "tool_call",
+              "callId": "c71k0",
+              "name": "plugin_sandbox_status",
+              "input": {}
+             },
+             {
+              "seq": 3,
+              "at": {
+               "$ago": "2m"
+              },
+              "type": "tool_result",
+              "callId": "c71k0",
+              "name": "plugin_sandbox_status",
+              "ok": true,
+              "output": "Sandbox on (bwrap). 4 extensions sandboxed.",
+              "surface": {
+               "kind": "plugin-sandbox",
+               "data": {
+                "at": {
+                 "$agoMs": "2m"
+                }
+               }
+              }
+             },
+             {
+              "seq": 4,
+              "at": {
+               "$ago": "2m"
+              },
+              "type": "assistant",
+              "turn": 1,
+              "text": "Four extensions are sandboxed. Their signatures are shown in the card."
+             }
+            ]
+           }
+          },
+          {
+           "url": "**/api/conversations/c71/helpers",
+           "json": {
+            "runs": [],
+            "agents": []
+           }
+          },
+          {
+           "url": "**/api/conversations/c71/events*",
+           "body": ": hi\n\n",
+           "contentType": "text/event-stream"
+          },
+          {
+           "url": "**/api/comfy/live",
+           "json": {
+            "installed": false,
+            "up": false,
+            "managed": false,
+            "running": 0,
+            "pending": 0
+           }
+          },
+          {
+           "url": "**/api/models",
+           "json": {
+            "models": [
+             {
+              "id": "llamacpp/Qwen3.8-27B-Q4",
+              "name": "Qwen3.8 27B",
+              "providerId": "llamacpp",
+              "providerModelId": "Qwen3.8-27B-Q4",
+              "category": "chat",
+              "location": "local"
+             }
+            ],
+            "errors": []
+           }
+          },
+          {
+           "url": "**/api/parts",
+           "json": {
+            "simple": false,
+            "parts": []
+           }
+          },
+          {
+           "url": "**/api/plugins/ui",
+           "json": {
+            "pages": [],
+            "panels": [],
+            "surfaces": [],
+            "styles": [],
+            "composerActions": []
+           }
+          },
+          {
+           "url": "**/api/claude-plugins/sandbox",
+           "method": "GET",
+           "json": {
+            "on": true,
+            "status": {
+             "active": true,
+             "tool": "bwrap"
+            }
+           }
+          },
+          {
+           "url": "**/api/claude-plugins",
+           "method": "GET",
+           "json": {
+            "plugins": [],
+            "marketplaces": []
+           }
+          },
+          {
+           "url": "**/api/extensions",
+           "method": "GET",
+           "json": {
+            "extensions": [
+             {
+              "id": "ext-files",
+              "name": "files",
+              "displayName": "Files",
+              "version": "1.2.0",
+              "description": "Read and search files in folders you pick.",
+              "author": "Anthropic",
+              "type": "node",
+              "runtimes": {
+               "node": ">=18"
+              },
+              "tools": [
+               {
+                "name": "files_search",
+                "description": "Search"
+               }
+              ],
+              "fields": [],
+              "ready": true,
+              "installedAt": "2026-12-05T09:00:00Z",
+              "runs": {
+               "command": "node",
+               "args": [
+                "${__dirname}/server/index.js"
+               ]
+              },
+              "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+              "approved": true,
+              "sandbox": {
+               "state": "on",
+               "tool": "bwrap",
+               "network": false
+              },
+              "signature": {
+               "status": "signed",
+               "publisher": "Anthropic, PBC",
+               "issuer": "DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1",
+               "validFrom": "2026-01-10T00:00:00Z",
+               "validTo": "2027-01-10T00:00:00Z",
+               "fingerprint": "a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1:a1a1"
+              }
+             },
+             {
+              "id": "ext-notes",
+              "name": "notes",
+              "displayName": "Notes",
+              "version": "1.2.0",
+              "description": "Search and edit your notes from the chat.",
+              "author": "Acme",
+              "type": "node",
+              "runtimes": {
+               "node": ">=18"
+              },
+              "tools": [
+               {
+                "name": "notes_search",
+                "description": "Search"
+               }
+              ],
+              "fields": [],
+              "ready": true,
+              "installedAt": "2026-12-05T09:00:00Z",
+              "runs": {
+               "command": "node",
+               "args": [
+                "${__dirname}/server/index.js"
+               ]
+              },
+              "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+              "approved": true,
+              "sandbox": {
+               "state": "on",
+               "tool": "bwrap",
+               "network": true
+              },
+              "signature": {
+               "status": "self-signed",
+               "publisher": "Acme Notes Developer",
+               "issuer": "Acme Notes Developer",
+               "fingerprint": "b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2"
+              }
+             },
+             {
+              "id": "ext-warehouse",
+              "name": "warehouse",
+              "displayName": "Northwind Warehouse Inventory Connector",
+              "version": "1.2.0",
+              "description": "Look up stock levels, purchase orders and shipments in the Northwind warehouse system from any chat.",
+              "author": "Northwind Traders International Logistics Ltd.",
+              "type": "node",
+              "runtimes": {
+               "node": ">=18"
+              },
+              "tools": [
+               {
+                "name": "warehouse_search",
+                "description": "Search"
+               }
+              ],
+              "fields": [],
+              "ready": true,
+              "installedAt": "2026-12-05T09:00:00Z",
+              "runs": {
+               "command": "node",
+               "args": [
+                "${__dirname}/server/index.js"
+               ]
+              },
+              "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+              "approved": true,
+              "sandbox": {
+               "state": "on",
+               "tool": "bwrap",
+               "network": false
+              },
+              "signature": {
+               "status": "untrusted",
+               "publisher": "Northwind Traders International Logistics Ltd.",
+               "issuer": "Northwind Internal Root CA 2025",
+               "fingerprint": "c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3:c3c3",
+               "reason": "unable to get local issuer certificate"
+              }
+             },
+             {
+              "id": "ext-todo",
+              "name": "todo",
+              "displayName": "Todo",
+              "version": "1.2.0",
+              "description": "A simple to-do list.",
+              "author": "Someone",
+              "type": "node",
+              "runtimes": {
+               "node": ">=18"
+              },
+              "tools": [
+               {
+                "name": "todo_search",
+                "description": "Search"
+               }
+              ],
+              "fields": [],
+              "ready": false,
+              "installedAt": "2026-12-05T09:00:00Z",
+              "runs": {
+               "command": "node",
+               "args": [
+                "${__dirname}/server/index.js"
+               ]
+              },
+              "runHash": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+              "approved": false,
+              "sandbox": {
+               "state": "on",
+               "tool": "bwrap",
+               "network": false
+              },
+              "signature": {
+               "status": "unsigned"
+              }
+             }
+            ]
+           }
+          }
+         ],
+         "steps": [
+          {
+           "wait": ".sandbox-card"
+          },
+          {
+           "click": ".sandbox-card"
+          },
+          {
+           "wait": ".sandbox-panel .sandbox-setting"
+          },
+          {
+           "wait": ".sandbox-panel .mcp-row"
+          },
+          {
+           "waitMs": 400
+          }
+         ]
+        }
+       ]
+      }

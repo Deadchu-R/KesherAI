@@ -9,6 +9,8 @@
 export const GONE_TTL_MS = 6 * 60 * 60 * 1000;
 
 const gone = new Map<string, number>();
+/** Per-model quota/rate-limit cooldowns: model id → epoch ms when it may be tried again. */
+const cooldowns = new Map<string, number>();
 
 /**
  * Whether an error says the model itself is retired or unknown to this key (not a busy server or a bad request).
@@ -37,12 +39,32 @@ export function markModelGone(modelId: string, now = Date.now()): void {
  */
 export function isMarkedGone(modelId: string, now = Date.now()): boolean {
   const until = gone.get(modelId);
-  if (until === undefined) return false;
-  if (until <= now) gone.delete(modelId);
-  return until > now;
+  if (until !== undefined) {
+    if (until <= now) gone.delete(modelId);
+    else return true;
+  }
+  const cool = cooldowns.get(modelId);
+  if (cool === undefined) return false;
+  if (cool <= now) {
+    cooldowns.delete(modelId);
+    return false;
+  }
+  return true;
 }
 
-/** Forgets every mark (tests). */
+/**
+ * Remembers a model as temporarily unavailable because of a quota or rate limit.
+ * Unlike {@link markModelGone}, this expires at the given reset time so Auto can retry automatically.
+ *
+ * @param modelId - Its global id.
+ * @param retryAt - Epoch ms when the provider said to try again.
+ */
+export function markModelCooldown(modelId: string, retryAt: number): void {
+  if (retryAt > Date.now()) cooldowns.set(modelId, retryAt);
+}
+
+/** Forgets every mark and cooldown (tests). */
 export function clearModelGone(): void {
   gone.clear();
+  cooldowns.clear();
 }

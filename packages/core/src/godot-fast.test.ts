@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { captureGodotFrame, createGodotProject, formatGodotRun, parseGodotErrors, projectGodotText, runGodotScript, type GodotExec } from "./godot-fast.js";
+import { captureGodotFrame, createGodotProject, formatGodotRun, parseGodotErrors, projectGodotText, runGodotScript, runGodotTests, type GodotExec } from "./godot-fast.js";
 
 const scratch = () => mkdtemp(join(tmpdir(), "kesher-godot-fast-"));
 
@@ -22,6 +22,21 @@ test("parseGodotErrors: script, parse, check-only and plain errors with file and
   assert.deepEqual(e[1], { file: "res://b.gd", line: 3, message: "Unexpected \"}\" in class body.", kind: "parse" });
   assert.equal(e[2]?.kind, "error");
   assert.deepEqual([e[3]?.file, e[3]?.line, e[3]?.kind], ["res://c.gd", 5, "script"]);
+  assert.equal(e.length, 4);
+});
+
+test("parseGodotErrors: GUT FAILED and GdUnit4 assertion lines are parsed as assert kind", () => {
+  const text = [
+    "[GUT] FAILED: expected 1 but got 2 at res://tests/test_math.gd:42",
+    "[ERROR] (res://tests/test_player.gd:18) Player health should be 100",
+    "GdUnit4AssertError: Expected true but was false at res://tests/test_ui.gd:7",
+    "[FAIL] (res://tests/test_inv.gd:33) Inventory not empty",
+  ].join("\n");
+  const e = parseGodotErrors(text);
+  assert.deepEqual(e[0], { file: "res://tests/test_math.gd", line: 42, message: "expected 1 but got 2", kind: "assert" });
+  assert.deepEqual(e[1], { file: "res://tests/test_player.gd", line: 18, message: "Player health should be 100", kind: "assert" });
+  assert.deepEqual(e[2], { file: "res://tests/test_ui.gd", line: 7, message: "Expected true but was false", kind: "assert" });
+  assert.deepEqual(e[3], { file: "res://tests/test_inv.gd", line: 33, message: "Inventory not empty", kind: "assert" });
   assert.equal(e.length, 4);
 });
 
@@ -57,6 +72,27 @@ test("runGodotScript: errors found even with exit code 0; check-only flag; path 
   await assert.rejects(runGodotScript("godot", dir, "C:/x.gd", { exec: good }), /res:\/\//);
   const slow: GodotExec = async () => ({ code: 1, out: "", timedOut: true });
   assert.match(formatGodotRun(await runGodotScript("godot", dir, "res://s/a.gd", { exec: slow })), /did not finish/);
+});
+
+test("runGodotTests: parses assertion failures and script errors; path confinement", async () => {
+  const dir = await scratch();
+  await writeFile(join(dir, "project.godot"), "config_version=5\n");
+  let seen: string[] = [];
+  const fail: GodotExec = async (_e, args) => (
+    (seen = args),
+    {
+      code: 0,
+      out: "[GUT] FAILED: expected 1 but got 2 at res://tests/t.gd:10\nSCRIPT ERROR: Parse Error: x\n at: GDScript::reload (res://tests/t.gd:5)",
+      timedOut: false,
+    }
+  );
+  const r = await runGodotTests("godot", dir, "res://tests/run.gd", { exec: fail });
+  assert.equal(r.ok, false);
+  assert.deepEqual(seen, ["--headless", "--path", dir, "-s", "res://tests/run.gd"]);
+  assert.equal(r.errors.length, 2);
+  assert.equal(r.errors[0]?.kind, "assert");
+  assert.equal(r.errors[1]?.kind, "parse");
+  await assert.rejects(runGodotTests("godot", dir, "res://../x.gd", { exec: fail }), /res:\/\//);
 });
 
 test("captureGodotFrame: Movie Maker args (no --headless), the last frame is returned, bad paths are refused", async () => {
