@@ -19,8 +19,10 @@ import { createReadStream, existsSync } from "node:fs";
 import { open, readdir, readFile, stat } from "node:fs/promises";
 import { homedir, platform } from "node:os";
 import { basename, dirname, extname, join, resolve, sep } from "node:path";
+import type { DatabaseSync } from "node:sqlite";
 import type { DriveKind, LocalDrive } from "./drives.js";
 import { walkDrive, type DriveFileTag } from "./drive-scan.js";
+import { persistSnapshot, computeGrowthDeltas, type GrowthDeltas } from "./storage-snapshot.js";
 
 /** What a file is. */
 export type FileKind = "video" | "image" | "audio" | "document" | "archive" | "other";
@@ -275,26 +277,31 @@ export interface CompressedOriginal {
 type Found = { path: string; bytes: number; mtime: number; folder: string; inProject?: true };
 
 /** Keeps the files of the last scan and the programs of the last list, by id. */
-export class Storage {
-  private files = new Map<string, string>();
-  /**
-   * Originals of videos KesherAI made smaller, by the original's id, with their copy. Kept across scans (a new scan
-   * lists only the biggest files, so it may leave these out), so "Original to the bin" keeps working.
-   */
-  private compressed = new Map<string, { original: string; copy: string; checked: boolean }>();
-  /** Pairs the last scan found on disk (copies from an earlier session), for the compressions list. */
-  private found: Array<{ original: StorageFile; result: StorageFile }> = [];
-  private apps = new Map<string, { app: InstalledApp; uninstall: { file: string; args: string[] } }>();
-  private scanning: Promise<StorageScan> | undefined;
-  last: StorageScan | undefined;
-  /** Files of the last drives scan, by id (kept apart: a new scan of the person's folders does not forget them). */
-  private driveFiles = new Map<string, string>();
-  private drivesAbort: AbortController | undefined;
-  /** The last drives scan. */
-  lastDrives: DriveScan[] | undefined;
+  export class Storage {
+    private files = new Map<string, string>();
+    /**
+     * Originals of videos KesherAI made smaller, by the original's id, with their copy. Kept across scans (a new scan
+     * lists only the biggest files, so it may leave these out), so "Original to the bin" keeps working.
+     */
+    private compressed = new Map<string, { original: string; copy: string; checked: boolean }>();
+    /** Pairs the last scan found on disk (copies from an earlier session), for the compressions list. */
+    private found: Array<{ original: StorageFile; result: StorageFile }> = [];
+    private apps = new Map<string, { app: InstalledApp; uninstall: { file: string; args: string[] } }>();
+    private scanning: Promise<StorageScan> | undefined;
+    last: StorageScan | undefined;
+    /** Files of the last drives scan, by id (kept apart: a new scan of the person's folders does not forget them). */
+    private driveFiles = new Map<string, string>();
+    private drivesAbort: AbortController | undefined;
+    /** The last drives scan. */
+    lastDrives: DriveScan[] | undefined;
+    /** SQLite database for directory size snapshots. */
+    private snapshotDb: DatabaseSync | undefined;
 
-  /** @param home - The home folder (a test gives its own). */
-  constructor(private home = homedir()) {}
+    /**
+     * @param home - The home folder (a test gives its own).
+     * @param dataDir - Where to store the snapshot database (optional; no persistence when omitted).
+     */
+    constructor(private home = homedir(), private dataDir?: string) {}
 
   private short(path: string): string {
     return path.startsWith(this.home) ? `~${path.slice(this.home.length)}` : path;
@@ -402,9 +409,21 @@ export class Storage {
       card("duplicates", await this.duplicates(bySize, started)),
     ].filter((c) => c.files.length > 0);
     const result: StorageScan = { at: new Date().toISOString(), kinds, folders: folders.map((f) => ({ name: f.name, bytes: totals.get(f.name) ?? 0 })), top, cards, partial };
-    this.last = result;
-    return result;
-  }
+          this.last = result;
+          // Persist folder sizes to SQLite if a data directory was provided.
+          if (this.dataDir) {
+            try {
+              if (!this.snapshotDb) {
+                const { openSnapshotDb } = await import("./storage-snapshot.js");
+                this.snapshotDb = openSnapshotDb(this.dataDir);
+              }
+              persistSnapshot(this.snapshotDb, result.at, result.folders);
+            } catch {
+              // Persistence failure should not break the scan result.
+            }
+          }
+          return result;
+        }
 
   /**
    * Scans drives other than the system's, side by side (each its own disk), within each walk's budget. The files
@@ -615,52 +634,60 @@ export class Storage {
   }
 
   /** Every program on the computer, biggest first. */
-  async listApps(): Promise<InstalledApp[]> {
-    this.apps.clear();
-    const add = (app: Omit<InstalledApp, "id">, uninstall?: { file: string; args: string[] }) => {
-      const id = createHash("sha1").update(`${app.source}:${app.name}:${app.installed ?? ""}`).digest("hex").slice(0, 16);
-      if (this.apps.has(id)) return;
-      const full = { ...app, id, canUninstall: !!uninstall };
-      this.apps.set(id, { app: full, uninstall: uninstall ?? { file: "", args: [] } });
-    };
-    if (platform() === "win32") {
-      const ps = "$k='HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'; Get-ItemProperty $k -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -and $_.SystemComponent -ne 1 -and -not $_.ParentKeyName } | Select-Object DisplayName,Publisher,EstimatedSize,InstallDate,UninstallString,InstallLocation,DisplayIcon | ConvertTo-Json -Compress";
-      const r = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], 30_000);
-      let rows: Array<{ DisplayName: string; Publisher?: string; EstimatedSize?: number; InstallDate?: string; UninstallString?: string; InstallLocation?: string; DisplayIcon?: string }> = [];
-      try {
-        const j = JSON.parse(r.out || "[]") as unknown;
-        rows = (Array.isArray(j) ? j : [j]) as typeof rows;
-      } catch {
-        /* none */
-      }
-      for (const a of rows) {
-        const u = String(a.UninstallString ?? "").trim();
-        const date = /^(\d{4})(\d{2})(\d{2})$/.exec(String(a.InstallDate ?? ""));
-        // The install folder when the program gives one, else where its icon or uninstaller is (MsiExec has none).
-        const drive = driveOf(String(a.InstallLocation ?? "")) ?? driveOf(String(a.DisplayIcon ?? "")) ?? driveOf(u);
-        add(
-          { name: String(a.DisplayName).slice(0, 200), ...(a.Publisher ? { publisher: String(a.Publisher).slice(0, 120) } : {}), ...(a.EstimatedSize ? { bytes: Number(a.EstimatedSize) * 1024 } : {}), ...(date ? { installed: `${date[1]}-${date[2]}-${date[3]}` } : {}), ...(drive ? { drive } : {}), canUninstall: false, source: "windows" },
-          u ? { file: "cmd.exe", args: ["/d", "/s", "/c", `start "" ${u}`] } : undefined,
-        );
-      }
-    } else if (platform() === "linux") {
-      const fp = await run("flatpak", ["list", "--app", "--columns=application,name,size,installation"]);
-      for (const line of fp.out.split("\n").filter(Boolean)) {
-        const [appId, name, size, where] = line.split("\t");
-        if (!appId) continue;
-        const bytes = parseSize(size ?? "");
-        add({ name: name || appId, ...(bytes ? { bytes } : {}), canUninstall: false, source: "flatpak" }, { file: "flatpak", args: ["uninstall", "-y", ...(where === "user" ? ["--user"] : []), appId] });
-      }
-      const dp = await run("dpkg-query", ["-W", "-f", "${Package}\t${Installed-Size}\t${Priority}\n"]);
-      for (const line of dp.out.split("\n").filter(Boolean)) {
-        const [pkg, kb, prio] = line.split("\t");
-        if (!pkg || prio === "required" || prio === "important") continue;
-        // Removing a system package needs the administrator: listed, removed by the person (sudo apt remove).
-        add({ name: pkg, ...(kb ? { bytes: Number(kb) * 1024 } : {}), canUninstall: false, source: "dpkg" });
-      }
-    }
-    return [...this.apps.values()].map((a) => a.app).sort((a, b) => (b.bytes ?? 0) - (a.bytes ?? 0));
-  }
+   async listApps(): Promise<InstalledApp[]> {
+   this.apps.clear();
+   const add = (app: Omit<InstalledApp, "id">, uninstall?: { file: string; args: string[] }) => {
+   const id = createHash("sha1").update(`${app.source}:${app.name}:${app.installed ?? ""}`).digest("hex").slice(0, 16);
+   if (this.apps.has(id)) return;
+   const full = { ...app, id, canUninstall: !!uninstall };
+   this.apps.set(id, { app: full, uninstall: uninstall ?? { file: "", args: [] } });
+   };
+   if (platform() === "win32") {
+   const ps = "$k='HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'; Get-ItemProperty $k -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -and $_.SystemComponent -ne 1 -and -not $_.ParentKeyName } | Select-Object DisplayName,Publisher,EstimatedSize,InstallDate,UninstallString,InstallLocation,DisplayIcon | ConvertTo-Json -Compress";
+   const r = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], 30_000);
+   let rows: Array<{ DisplayName: string; Publisher?: string; EstimatedSize?: number; InstallDate?: string; UninstallString?: string; InstallLocation?: string; DisplayIcon?: string }> = [];
+   try {
+   const j = JSON.parse(r.out || "[]") as unknown;
+   rows = (Array.isArray(j) ? j : [j]) as typeof rows;
+   } catch {
+   /* none */
+   }
+   for (const a of rows) {
+   const u = String(a.UninstallString ?? "").trim();
+   const date = /^(\d{4})(\d{2})(\d{2})$/.exec(String(a.InstallDate ?? ""));
+   // The install folder when the program gives one, else where its icon or uninstaller is (MsiExec has none).
+   const drive = driveOf(String(a.InstallLocation ?? "")) ?? driveOf(String(a.DisplayIcon ?? "")) ?? driveOf(u);
+   add(
+   { name: String(a.DisplayName).slice(0, 200), ...(a.Publisher ? { publisher: String(a.Publisher).slice(0, 120) } : {}), ...(a.EstimatedSize ? { bytes: Number(a.EstimatedSize) * 1024 } : {}), ...(date ? { installed: `${date[1]}-${date[2]}-${date[3]}` } : {}), ...(drive ? { drive } : {}), canUninstall: false, source: "windows" },
+   u ? { file: "cmd.exe", args: ["/d", "/s", "/c", `start "" ${u}`] } : undefined,
+   );
+   }
+   } else if (platform() === "linux") {
+   const fp = await run("flatpak", ["list", "--app", "--columns=application,name,size,installation"]);
+   for (const line of fp.out.split("\n").filter(Boolean)) {
+   const [appId, name, size, where] = line.split("\t");
+   if (!appId) continue;
+   const bytes = parseSize(size ?? "");
+   add({ name: name || appId, ...(bytes ? { bytes } : {}), canUninstall: false, source: "flatpak" }, { file: "flatpak", args: ["uninstall", "-y", ...(where === "user" ? ["--user"] : []), appId] });
+   }
+   const dp = await run("dpkg-query", ["-W", "-f", "${Package}\t${Installed-Size}\t${Priority}\n"]);
+   for (const line of dp.out.split("\n").filter(Boolean)) {
+   const [pkg, kb, prio] = line.split("\t");
+   if (!pkg || prio === "required" || prio === "important") continue;
+   // Removing a system package needs the administrator: listed, removed by the person (sudo apt remove).
+   add({ name: pkg, ...(kb ? { bytes: Number(kb) * 1024 } : {}), canUninstall: false, source: "dpkg" });
+   }
+   }
+   return [...this.apps.values()].map((a) => a.app).sort((a, b) => (b.bytes ?? 0) - (a.bytes ?? 0));
+   }
+
+   /**
+   * Returns folder growth deltas between the two latest scans, if available.
+   */
+   async folderGrowthDeltas(): Promise<GrowthDeltas | undefined> {
+   if (!this.snapshotDb) return undefined;
+   return computeGrowthDeltas(this.snapshotDb);
+   }
 
   /** Starts a program's own uninstaller (it asks the person itself). */
   async uninstall(id: string): Promise<void> {
