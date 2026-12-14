@@ -886,6 +886,7 @@ export function browserTools(b: BrowserBridge, saveShot?: (data: Buffer, mimeTyp
       ...(site ? { site } : {}),
       ...(url ? { url } : {}),
       ...(label ? { target: label } : {}),
+      browser: target(input),
       // Typing into a password or code field is refused inside the tool (the sign-in card): no approval card first.
       ...(secret ? { secretField: true } : {}),
       ...(typeof input.text === "string" ? { typedChars: input.text.length } : {}),

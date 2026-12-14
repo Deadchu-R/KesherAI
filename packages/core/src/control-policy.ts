@@ -12,7 +12,10 @@
  *   own always-ask list (uploads, clipboard, deleting…) asks; JS follows its policy (ask / local / off).
  * - Origin gate: a task's sites are the ones the user named or approved in this chat; acting or navigating outside
  *   them asks first ("this leaves the task's sites").
+ * - Take-over (takeover.ts): input on a sign-in page, a payment / checkout page or a form's final button is never
+ *   sent; the user does that step themselves and presses Continue.
  */
+import { classifyTakeover, type TakeoverKind } from "./takeover.js";
 
 /** How browser and computer actions are approved. */
 export type ControlMode = "manual" | "auto" | "skip";
@@ -73,12 +76,17 @@ export interface PolicyCall {
   mustAsk?: string;
   /** The chat is in plan mode: only reading. */
   plan?: boolean;
+  /** What the call acts on, from the last read or snapshot (`button "Place order" (ref e3)`), for the take-over check. */
+  target?: string;
 }
 
 /** The engine's answer. */
 export interface PolicyDecision {
-  /** allow: run; review: ask the local reviewer (it may allow, otherwise ask); ask: the user; deny: never. */
-  action: "allow" | "review" | "ask" | "deny";
+  /**
+   * allow: run; review: ask the local reviewer (it may allow, otherwise ask); ask: the user; deny: never; takeover:
+   * never run it, the user does this step themselves (sign-in, payment / checkout, a final submit button).
+   */
+  action: "allow" | "review" | "ask" | "deny" | "takeover";
   /** One English sentence (the model reads it on deny; the card shows it on ask). */
   reason: string;
   /** Short tags for the card and the log, e.g. ["sensitive"], ["origin"], ["manual"]. */
@@ -87,6 +95,8 @@ export interface PolicyDecision {
   noAlways: boolean;
   /** The sensitive list's reason, when the site is on it. */
   sensitive?: SensitiveKind;
+  /** Why the user takes over (action `takeover`). */
+  takeover?: TakeoverKind;
 }
 
 /** Built-in sensitive sites by kind: a host matches itself and its subdomains. */
@@ -261,6 +271,10 @@ export function decideControl(c: PolicyCall, s: PolicySettings): PolicyDecision 
     return { action: "deny", reason: "Plan mode: you may only read and look around. Put this step in your plan and finish with present_plan.", why: ["plan"], noAlways: true };
   if (c.action === "eval" && s.js === "off")
     return { action: "deny", reason: "Running JavaScript on pages is turned off (Settings → Browser and computer → JavaScript).", why: ["js"], noAlways: true };
+  // Take-over (r-20261201-215): sign-in, payment / checkout and a form's final button are the user's own step, in
+  // every mode and with every "Always": the input is never sent.
+  const takeover = c.kind === "browser" ? classifyTakeover({ tool: c.tool, ...(c.url ? { url: c.url } : c.site ? { url: `https://${c.site}/` } : {}), ...(c.target ? { target: c.target } : {}) }) : undefined;
+  if (takeover) return { action: "takeover", reason: takeover.reason, why: ["takeover"], noAlways: true, takeover: takeover.kind };
   const sensitive = c.kind === "browser" ? sensitiveKind(c.site, c.url, s.sensitive) : undefined;
   if (sensitive)
     return { action: "ask", reason: `${where} is ${KIND_WORDS[sensitive]}, so every action there is asked, in every mode.`, why: ["sensitive"], noAlways: true, sensitive };

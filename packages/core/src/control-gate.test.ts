@@ -100,3 +100,28 @@ test("control gate Edit: a click has no Edit, and a helper's card never offers i
   const h = await g.gate!({ url: "https://shop.example/a" }, ctx, info({ helper: "Shopper" }));
   assert.equal(h.control?.editField, undefined);
 });
+
+test("control gate take-over: a final button waits for the user and sends no input; Continue tells the model to read again", async () => {
+  let ran = 0;
+  const pay: AgentTool = withControlInfo(
+    { spec: { name: "browser_click", description: "", inputSchema: { type: "object" } }, risk: "exec", run: async () => (ran++, { output: "clicked" }) },
+    async () => ({ site: "shop.example", url: "https://shop.example/cart", target: 'button "Place order" (ref e7)', browser: "chrome" as const }),
+  );
+  const log = new ControlLog();
+  const [g] = gateControlTools([pay], { chatId: "c1", settings: () => ({ ...settings, mode: "skip", skipAllowed: true, skipActs: true }), reviewer: () => undefined, log, sites: new Set() });
+  const cards: Array<{ question: string; info: unknown }> = [];
+  const handOver = async (question: string, i: unknown) => (cards.push({ question, info: i }), "continue");
+  const r = await g!.gate!({ ref: "e7" }, { ...ctx, handOver } as never, info());
+  assert.equal(r.action, "deny", "the command itself never runs");
+  assert.match(r.reason, /TAKE-OVER[\s\S]*did not run[\s\S]*read the page again/);
+  assert.equal(ran, 0, "no input was sent");
+  assert.equal(cards.length, 1);
+  assert.match(cards[0]!.question, /Waiting for you to take over on shop\.example/);
+  assert.deepEqual(cards[0]!.info, { wall: "login", site: "shop.example", browser: "chrome", takeover: "submit", step: 'button "Place order"' });
+  assert.equal(log.last()[0]!.decision, "deny");
+  // No one to ask (an unattended run): it stops and tells the model to hand the step to the user.
+  const r2 = await g!.gate!({ ref: "e7" }, ctx, info());
+  assert.equal(r2.action, "deny");
+  assert.match(r2.reason, /Stop the browser work/);
+  assert.equal(ran, 0);
+});

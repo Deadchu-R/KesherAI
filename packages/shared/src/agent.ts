@@ -334,6 +334,14 @@ export interface SignInInfo {
   /** The site's host, e.g. `accounts.example.com`. */
   site: string;
   browser: "pane" | "chrome";
+  /**
+   * Take-over pause (r-20261201-215): the agent stopped before a sensitive step and waits for the user to do it
+   * themselves: `login` a sign-in, `payment` a payment / checkout step, `submit` a form's final button. Absent for a
+   * plain sign-in wall.
+   */
+  takeover?: "login" | "payment" | "submit";
+  /** The step waiting for the user, e.g. `button "Place order"` (take-over only). */
+  step?: string;
 }
 
 /** Why the chat offers to answer through the free cloud: the local model gave no word for a while, ran out of memory, or is off. */

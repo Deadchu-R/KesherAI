@@ -5,6 +5,7 @@
  */
 import type { AgentTool, GateResult, ToolContext } from "@kesher/agent";
 import { controlEditField, type ControlCard } from "@kesher/shared";
+import { takeoverQuestion, takeoverResult } from "./takeover.js";
 import { CONTROL_APPROVAL_MS, ControlLog, actionClassOf, controlKindOf, decideControl, hostMatches, sitesInText, type PolicySettings } from "./control-policy.js";
 import type { ControlReviewer } from "./control-reviewer.js";
 
@@ -25,6 +26,8 @@ export interface ControlTarget {
   typedChars?: number;
   /** Typing into a password or code field: the tool refuses it and shows the sign-in card, so no approval card first. */
   secretField?: boolean;
+  /** Which browser the call goes to (the take-over card names it). */
+  browser?: "pane" | "chrome";
   /** A PNG of the target cut from a screenshot, for the card (only made when the card is shown). */
   crop?: () => Promise<Buffer | undefined>;
 }
@@ -96,7 +99,7 @@ export function gateControlTools(tools: AgentTool[], d: ControlGateDeps): AgentT
       const taskSites = [...new Set([...namedSites, ...d.sites])];
       const mustAsk = t.askFirst?.(input);
       const always = gi.always || where.granted === true;
-      const dec = decideControl({ kind, tool: t.spec.name, action, ...(site ? { site } : {}), ...(where.url ? { url: where.url } : {}), ...(app ? { app } : {}), ...(gi.helper ? { helper: gi.helper } : {}), always, taskSites, namedSites, ...(mustAsk ? { mustAsk } : {}), plan: gi.plan }, s);
+      const dec = decideControl({ kind, tool: t.spec.name, action, ...(site ? { site } : {}), ...(where.url ? { url: where.url } : {}), ...(app ? { app } : {}), ...(gi.helper ? { helper: gi.helper } : {}), always, taskSites, namedSites, ...(mustAsk ? { mustAsk } : {}), plan: gi.plan, ...(where.target ? { target: where.target } : {}) }, s);
       const entry = { chatId: d.chatId, ...(gi.helper ? { helper: gi.helper } : {}), kind, tool: t.spec.name, ...(site ? { site } : {}), ...(app ? { app } : {}), ...(where.target ? { target: where.target } : {}) };
       // Reading is not logged as a decision (the activity strip has it); everything else is.
       if (dec.action === "allow") {
@@ -106,6 +109,14 @@ export function gateControlTools(tools: AgentTool[], d: ControlGateDeps): AgentT
       if (dec.action === "deny") {
         d.log.add({ ...entry, decision: "deny", by: "policy", reason: dec.reason });
         return { action: "deny", reason: dec.reason };
+      }
+      if (dec.action === "takeover" && dec.takeover) {
+        // Take-over: the command never runs. The chat shows "Waiting for you to take over" and waits for Continue.
+        const t = { kind: dec.takeover, reason: dec.reason };
+        const step = where.target?.replace(/\s*\(ref [^)]*\)$/, "").slice(0, 160);
+        const answer = ctx.handOver ? await ctx.handOver(takeoverQuestion(t, site ?? "this page"), { wall: "login", site: site ?? "", browser: where.browser ?? "pane", takeover: dec.takeover, ...(step ? { step } : {}) }).catch(() => "cancel") : undefined;
+        d.log.add({ ...entry, decision: "deny", by: "policy", reason: `Take-over: ${dec.reason}${answer === undefined ? "" : ` (${answer})`}` });
+        return { action: "deny", reason: takeoverResult(t, answer) };
       }
       let reason = dec.reason;
       const why = [...dec.why];
@@ -150,9 +161,9 @@ export function gateControlTools(tools: AgentTool[], d: ControlGateDeps): AgentT
         const url = typeof edited.url === "string" ? edited.url : where.url;
         const site2 = w.site ?? (editField === "url" && url ? hostOf(url) : site);
         const mustAsk2 = t.askFirst?.(edited);
-        const dec2 = decideControl({ kind, tool: t.spec.name, action: actionClassOf(t.spec.name, edited), ...(site2 ? { site: site2 } : {}), ...(url ? { url } : {}), ...(app ? { app } : {}), always: false, taskSites, namedSites, ...(mustAsk2 ? { mustAsk: mustAsk2 } : {}), plan: gi.plan }, d.settings());
+        const dec2 = decideControl({ kind, tool: t.spec.name, action: actionClassOf(t.spec.name, edited), ...(site2 ? { site: site2 } : {}), ...(url ? { url } : {}), ...(app ? { app } : {}), always: false, taskSites, namedSites, ...(mustAsk2 ? { mustAsk: mustAsk2 } : {}), plan: gi.plan, ...(w.target ? { target: w.target } : {}) }, d.settings());
         const entry2 = { ...entry, ...(site2 ? { site: site2 } : {}), ...(w.target ? { target: w.target } : {}), edited: summary };
-        const refused = dec2.action === "deny" ? dec2.reason : dec2.sensitive && !dec.sensitive ? "The edited action is on a sensitive site: deny this one and let the agent ask for it on its own card." : undefined;
+        const refused = dec2.action === "deny" ? dec2.reason : dec2.action === "takeover" ? `${dec2.reason} Do this step yourself in the browser.` : dec2.sensitive && !dec.sensitive ? "The edited action is on a sensitive site: deny this one and let the agent ask for it on its own card." : undefined;
         if (refused) {
           d.log.add({ ...entry2, decision: "deny", by: "policy", reason: refused });
           return { action: "deny", reason: refused };

@@ -481,8 +481,10 @@ export function QuestionCard({ convId, ev, pending, answer }: { convId: string; 
  */
 export function SignInCard({ info, pending, answer, send }: { info: NonNullable<Ev<"question">["signIn"]>; pending: boolean; answer?: Ev<"answer"> | undefined; send: (text: string) => void }) {
   const where = info.browser === "pane" ? L("בדפדפן של KesherAI", "in KesherAI's browser") : L("ב-Chrome שלך", "in your Chrome");
-  const title = info.wall === "captcha" ? L("צריך לאשר שאתה לא רובוט", "Check that you're human") : info.wall === "code" ? L("צריך קוד אימות", "Verification code needed") : L("צריך להתחבר", "Sign in needed");
-  const what = info.wall === "captcha" ? L("עשה את הבדיקה", "Do the check") : info.wall === "code" ? L("הזן את הקוד", "Enter the code") : L("התחבר", "Sign in");
+  // Take-over pause (takeover.ts): the agent stopped before a sensitive step; the user does it, then Continue.
+  const tk = info.takeover;
+  const title = tk ? L("ממתין שתמשיך בעצמך", "Waiting for you to take over") : info.wall === "captcha" ? L("צריך לאשר שאתה לא רובוט", "Check that you're human") : info.wall === "code" ? L("צריך קוד אימות", "Verification code needed") : L("צריך להתחבר", "Sign in needed");
+  const what = tk === "payment" ? L("בצע את שלב התשלום", "Do the payment step") : tk === "submit" ? L("לחץ בעצמך על", "Press") : info.wall === "captcha" ? L("עשה את הבדיקה", "Do the check") : info.wall === "code" ? L("הזן את הקוד", "Enter the code") : L("התחבר", "Sign in");
   const done = answer?.text ?? "";
   const result = done.startsWith("continue")
     ? done === "continue:auto" ? L("✓ ההתחברות הסתיימה, ממשיך", "✓ Signed in, continuing") : L("✓ ממשיך", "✓ Continued")
@@ -497,9 +499,9 @@ export function SignInCard({ info, pending, answer, send }: { info: NonNullable<
       {pending ? (
         <>
           <p dir="auto">
-            {what} {L("ב-", "on ")}<b dir="ltr">{info.site}</b> {where} {L("במחשב, ואז לחץ המשך.", "on the PC, then press Continue.")}
+            {what} {tk === "submit" && info.step ? <><b dir="auto">{info.step}</b> </> : null}{L("ב-", "on ")}<b dir="ltr">{info.site}</b> {where} {L("במחשב, ואז לחץ המשך.", "on the PC, then press Continue.")}
           </p>
-          <p className="muted small">{L("KesherAI לא מקליד סיסמאות או קודים. ממשיך לבד כשהדף עובר הלאה.", "KesherAI never types passwords or codes. It goes on by itself when the page moves on.")}</p>
+          <p className="muted small">{tk ? L("KesherAI עצר לפני השלב הזה ולא שלח שום הקלדה או לחיצה. ממשיך כשתלחץ המשך.", "KesherAI stopped before this step and sent no typing or click. It goes on when you press Continue.") : L("KesherAI לא מקליד סיסמאות או קודים. ממשיך לבד כשהדף עובר הלאה.", "KesherAI never types passwords or codes. It goes on by itself when the page moves on.")}</p>
           <div className="row">
             <button type="button" className="primary" onClick={() => send("continue")}>{L("המשך", "Continue")}</button>
             <button type="button" onClick={() => send("cancel")}>{L("ביטול", "Cancel")}</button>
