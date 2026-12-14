@@ -326,6 +326,8 @@ export async function mcpServerRoutes(app: FastifyInstance, s: KesherServices): 
       case "tools/call": {
         const tool = toolsOf(s).find((t) => t.name === params?.name);
         if (!tool) return fail(-32602, `Unknown tool: ${String(params?.name)}`);
+        // A life sign for the night lead watchdog (night-lead-watchdog.ts): the lead session works through these tools.
+        s.nightLead?.seen();
         const abort = new AbortController();
         reply.raw.on("close", () => !reply.raw.writableFinished && abort.abort());
         try {

@@ -93,7 +93,8 @@ import { TaskBoard } from "./task-board.js";
 import { saveHubDiag } from "./hub-diag.js";
 import { HubClient } from "./hub-client.js";
 import { TasksSync } from "./tasks-sync.js";
-import { buildAutonomy, buildTaskInbox, inboxHelpers } from "./server/build-inbox.js";
+import { buildAutonomy, buildTaskInbox, claudeCode, inboxHelpers } from "./server/build-inbox.js";
+import { NightLeadWatchdog } from "./night-lead-watchdog.js";
 import { resolveWorktreesDir, setWorktreesRoot } from "./session-worktrees.js";
 import { buildWatchdog } from "./server/build-watchdog.js";
 import { buildCpuModels } from "./server/build-cpu-pool.js";
@@ -900,6 +901,25 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   services.workerHost = options.workerHost;
   services.board = taskBoard;
   services.leadInbox = await new LeadInbox(join(paths.root, "lead-inbox.json")).load();
+  // Night lead watchdog (night-lead-watchdog.ts; 13→14.12): 23:00–08:00, every 2 hours, the lead must answer; else a fresh
+  // headless Claude Code run (no prompts, never a local model) picks up the night plan. Life signs: MCP calls, replies, run steps.
+  const nightClaude = claudeCode({ root: paths.root });
+  const nightLead = new NightLeadWatchdog({
+    file: join(paths.root, "night-lead.json"),
+    ping: (text) => void services.leadInbox?.send("night-watchdog", text),
+    notify: (text) => void notifier.send({ phone: true, title: "שומר הלילה", body: text, path: "#/lead" }).catch(() => undefined),
+    wake: async (prompt) => {
+      const repo = config.taskInbox.repo;
+      if (!repo) throw new Error("no project folder (Task inbox › project) to run the night plan in");
+      const state = await nightClaude.check();
+      if (!state.installed) throw new Error("Claude Code is not installed on this PC");
+      void nightClaude
+        .run({ worktree: repo, prompt, model: "", commands: ["pnpm -s typecheck", "pnpm -s test", "pnpm -s lint", "node tools/test-changed.js"], signal: AbortSignal.timeout(10 * 3600_000), attach: () => undefined, onEvent: () => nightLead.seen() })
+        .catch((e: Error) => console.warn(`[night-lead] the woken run failed: ${e.message}`));
+    },
+  });
+  services.nightLead = await nightLead.load();
+  setInterval(() => void nightLead.tick().catch((e: Error) => console.warn(`[night-lead] check failed: ${e.message}`)), 5 * 60_000).unref?.();
   // KesherAI's tools for other AI apps (MCP): the registry reads the chat's tool list; gated by the connector opt-in and the area switches.
   services.toolExposure = new ToolExposure({
     catalog: () => services.conversations.exposableTools(),
