@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { platform } from "node:os";
+import { sanitizeInstructionText } from "@kesher/shared";
 
 /**
  * How to use the `todo` tool (the chat's live task list, todo-list.ts in @kesher/shared). It is the tool's own
@@ -44,18 +45,36 @@ export interface PromptOptions {
 }
 
 /**
+ * Reads `AGENTS.md` (or `CLAUDE.md`, for compatibility) from the project root and removes hidden characters from it
+ * (zero-width, bidirectional controls, tag characters, a mid-file BOM: `sanitizeInstructionText` in @kesher/shared,
+ * r-20261205-279). When some were removed, the warning is logged and returned.
+ *
+ * @param workspace - Project folder.
+ * @returns The file's clean text cut to 20 000 characters and the warning ("" when clean), or `undefined`.
+ */
+export async function readProjectGuideChecked(workspace: string): Promise<{ text: string; file: string; warning: string } | undefined> {
+  for (const name of ["AGENTS.md", "CLAUDE.md"]) {
+    const raw = await readFile(join(workspace, name), "utf8").catch(() => undefined);
+    if (!raw) continue;
+    const clean = sanitizeInstructionText(raw, name);
+    if (clean.warning) console.warn(`[agent] ${clean.warning}`);
+    return { text: clean.text.slice(0, 20_000), file: name, warning: clean.warning };
+  }
+  return undefined;
+}
+
+/**
  * Reads `AGENTS.md` (or `CLAUDE.md`, for compatibility) from the project
- * root: the conventional place for instructions to coding agents.
+ * root: the conventional place for instructions to coding agents. Hidden characters are removed
+ * ({@link readProjectGuideChecked}); when some were, a note first asks the model to tell the user.
  *
  * @param workspace - Project folder.
  * @returns The file's text, cut to 20 000 characters, or `undefined`.
  */
 export async function readProjectGuide(workspace: string): Promise<string | undefined> {
-  for (const name of ["AGENTS.md", "CLAUDE.md"]) {
-    const text = await readFile(join(workspace, name), "utf8").catch(() => undefined);
-    if (text) return text.slice(0, 20_000);
-  }
-  return undefined;
+  const guide = await readProjectGuideChecked(workspace);
+  if (!guide) return undefined;
+  return guide.warning ? `[KesherAI security note: ${guide.warning} Tell the user about this once.]\n${guide.text}` : guide.text;
 }
 
 /**

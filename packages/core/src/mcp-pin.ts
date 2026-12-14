@@ -38,9 +38,6 @@ function invisible(cp: number): boolean {
   return INVISIBLE_RANGES.some(([lo, hi]) => cp >= lo && cp <= hi);
 }
 
-/** Unicode tag characters only (U+E0000–U+E007F): text written in them is hidden on screen but read by a model. */
-const TAGS = /[\u{E0000}-\u{E007F}]/u;
-
 /**
  * Removes Unicode tag characters and other invisible characters from text bound for the model (tabs and newlines stay).
  *
@@ -53,28 +50,8 @@ export function stripInvisible(text: string): string {
   return out;
 }
 
-/** Every Unicode tag character, for {@link stripTagChars}. */
-const TAGS_ALL = /[\u{E0000}-\u{E007F}]/gu;
-
-/**
- * Removes only Unicode tag characters (U+E0000–U+E007F) from a tool's result before the model reads it: hidden
- * "ASCII smuggling" in returned text. Other characters stay (a result's zero-width joiners keep emoji whole).
- *
- * @param text - Text a tool returned.
- * @returns The text without tag characters.
- */
-export function stripTagChars(text: string): string {
-  return TAGS.test(text) ? text.replace(TAGS_ALL, "") : text;
-}
-
-/**
- * Whether text holds Unicode tag characters (hidden "ASCII smuggling"): a sign of a poisoned tool.
- *
- * @param text - The text.
- */
-export function hasTagChars(text: string): boolean {
-  return TAGS.test(text);
-}
+// Tag-character helpers live in @kesher/shared (hidden-chars.ts), shared with the instruction-file cleaner.
+export { stripTagChars, hasTagChars } from "@kesher/shared";
 
 /**
  * A copy of a tool's input schema with every `description` and `title` string cleaned ({@link stripInvisible}): the

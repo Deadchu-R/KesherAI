@@ -13,6 +13,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { loadPathRules, type PathRule } from "./path-rules.js";
+import { sanitizeInstructionText } from "@kesher/shared";
 import { readProjectGuide } from "./prompt.js";
 
 /** A skill summary exposed to ACP clients (same shape as `@kesher/skills` but without the folder path). */
@@ -70,7 +71,7 @@ async function discoverWorkspaceSkills(workspace: string, extraRoots: string[]):
       if (!entry.isDirectory()) continue;
       const text = await readFile(join(root, entry.name, "SKILL.md"), "utf8").catch(() => undefined);
       if (!text) continue;
-      const fm = parseSimpleFrontmatter(text);
+      const fm = parseSimpleFrontmatter(sanitizeInstructionText(text, `${entry.name}/SKILL.md`).text);
       const name = fm.name || entry.name;
       const description = fm.description;
       if (!description || seen.has(name)) continue;

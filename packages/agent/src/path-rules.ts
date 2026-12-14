@@ -1,5 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { sanitizeInstructionText } from "@kesher/shared";
 import { globToRegExp } from "./workspace.js";
 
 /**
@@ -23,6 +24,8 @@ export interface PathRule {
   paths: string[];
   /** Its text, without the front-matter. */
   body: string;
+  /** What hidden characters were removed from it (r-20261205-279), or absent when it was clean. */
+  warning?: string;
 }
 
 /**
@@ -65,9 +68,12 @@ export async function loadPathRules(workspace: string): Promise<PathRule[]> {
   for (const dir of RULE_DIRS) {
     const names = (await readdir(join(workspace, dir)).catch(() => [] as string[])).filter((n) => n.toLowerCase().endsWith(".md")).sort();
     for (const name of names) {
-      const text = await readFile(join(workspace, dir, name), "utf8").catch(() => "");
-      const rule = parseRule(text.slice(0, 20_000));
-      if (rule) rules.push({ file: `${dir}/${name}`, ...rule });
+      const file = `${dir}/${name}`;
+      const clean = sanitizeInstructionText(await readFile(join(workspace, dir, name), "utf8").catch(() => ""), file);
+      const rule = parseRule(clean.text.slice(0, 20_000));
+      if (!rule) continue;
+      if (clean.warning) console.warn(`[agent] ${clean.warning}`);
+      rules.push({ file, ...rule, ...(clean.warning ? { warning: clean.warning } : {}) });
     }
   }
   return rules;
@@ -99,6 +105,6 @@ export class PathRules {
     if (!rel || rel.startsWith("..") || isAbsolute(rel)) return "";
     const fresh = list.filter((r) => !this.told.has(r.file) && r.res.some((re) => re.test(rel) || re.test(`${rel}/`)));
     for (const r of fresh) this.told.add(r.file);
-    return fresh.map((r) => `[Project rules for ${r.paths.join(", ")} (${r.file}); follow them while working there]\n${r.body}`).join("\n\n");
+    return fresh.map((r) => `${r.warning ? `[KesherAI security note: ${r.warning} Tell the user about this once.]\n` : ""}[Project rules for ${r.paths.join(", ")} (${r.file}); follow them while working there]\n${r.body}`).join("\n\n");
   }
 }

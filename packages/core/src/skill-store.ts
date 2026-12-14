@@ -2,6 +2,7 @@ import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { discoverSkills, loadSkillBody, parseSkillMarkdown, skillsPromptSection, type SkillSummary } from "@kesher/skills";
 import type { AgentTool } from "@kesher/agent";
+import { sanitizeInstructionText } from "@kesher/shared";
 
 /**
  * Skills: folders with a SKILL.md (the open format Claude Code and others
@@ -174,7 +175,13 @@ export class SkillStore {
    * @returns The section, or an empty string.
    */
   async promptSection(workspace?: string): Promise<string> {
-    const list = await this.list(workspace).catch(() => []);
+    // Hidden characters never reach the prompt through a skill's name or description (r-20261205-279).
+    const list = (await this.list(workspace).catch(() => [])).map((s) => {
+      const name = sanitizeInstructionText(s.name, `${s.dir}/SKILL.md`);
+      const desc = sanitizeInstructionText(s.description, `${s.dir}/SKILL.md`);
+      if (name.warning || desc.warning) console.warn(`[skills] ${desc.warning || name.warning}`);
+      return { ...s, name: name.text, description: desc.text };
+    });
     return list.length ? `${skillsPromptSection(list.slice(0, 60))}\nTo load one, call use_skill with its name.` : "";
   }
 
@@ -192,14 +199,16 @@ export class SkillStore {
         inputSchema: { type: "object", properties: { name: { type: "string" }, file: { type: "string", description: "A file in the skill's folder, as listed." } }, required: ["name"] },
       },
       run: async (input, ctx) => {
-        const s = (await this.list(ctx.workspace)).find((x) => x.name === String(input.name ?? ""));
+        const s = (await this.list(ctx.workspace)).find((x) => x.name === String(input.name ?? "") || sanitizeInstructionText(x.name, "").text === String(input.name ?? ""));
         if (!s) return { output: `No skill named "${String(input.name)}". Skills: ${(await this.list(ctx.workspace)).map((x) => x.name).join(", ") || "none"}.` };
         if (typeof input.file === "string" && input.file.trim()) {
           const p = resolve(s.dir, input.file);
           if (!p.startsWith(resolve(s.dir) + sep)) throw new Error("That file is not in the skill's folder.");
           const st = await stat(p);
           if (st.size > 400_000) throw new Error("That file is too big to read here.");
-          return { output: await readFile(p, "utf8") };
+          const file = sanitizeInstructionText(await readFile(p, "utf8"), `skill ${s.name}: ${input.file}`);
+          if (file.warning) console.warn(`[skills] ${file.warning}`);
+          return { output: file.warning ? `[KesherAI security note: ${file.warning} Tell the user about this once.]\n${file.text}` : file.text };
         }
         const others: string[] = [];
         const walk = async (d: string, depth: number) => {
@@ -211,7 +220,12 @@ export class SkillStore {
           }
         };
         await walk(s.dir, 0);
-        return { output: `# Skill: ${s.name}\n\n${await loadSkillBody(s)}${others.length ? `\n\n(Files in this skill: ${others.join(", ")} — read one with use_skill { name, file }.)` : ""}` };
+        // SKILL.md loses hidden characters (zero-width, bidi controls, tag characters, a mid-file BOM) before the model
+        // reads it, and the tool step says so (r-20261205-279).
+        const body = sanitizeInstructionText(await loadSkillBody(s), `skill ${s.name} (SKILL.md)`);
+        if (body.warning) console.warn(`[skills] ${body.warning}`);
+        const warn = body.warning ? `[KesherAI security note: ${body.warning} Tell the user about this once.]\n\n` : "";
+        return { output: `${warn}# Skill: ${s.name}\n\n${body.text}${others.length ? `\n\n(Files in this skill: ${others.join(", ")} — read one with use_skill { name, file }.)` : ""}` };
       },
     };
   }
