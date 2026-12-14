@@ -97,6 +97,11 @@ export interface ReadyResult {
 export const READY_FILE = join("Temp", "kesher_ready.json");
 /** The file KesherAI writes so an editor opened without the arguments can find the port (`Temp/kesher_link.json`). */
 export const ENDPOINT_FILE = join("Temp", "kesher_link.json");
+/**
+ * A stable connector descriptor the local agent runtime reads to reach this KesherAI instance
+ * (`bridge.json` at the project root). Same payload as {@link ENDPOINT_FILE}, written at the same time.
+ */
+export const BRIDGE_FILE = "bridge.json";
 
 /**
  * The loopback server. One per KesherAI process; projects connect to it as their editors start or reload.

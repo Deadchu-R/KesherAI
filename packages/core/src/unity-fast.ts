@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { addToManifest, argPath, compareVersions, createProjectArgs, findUnityEditors, parseCompilerMessages, parsePackageRef, pickTemplate, projectEditorVersion, warmEditorArgs, type CompilerMessage, type UnityEditorInstall } from "./unity-hub.js";
-import { ENDPOINT_FILE, UnityLink, projectKey, type ReadyResult } from "./unity-link.js";
+import { BRIDGE_FILE, ENDPOINT_FILE, UnityLink, projectKey, type ReadyResult } from "./unity-link.js";
 import { projectPath } from "./unity-tools.js";
 
 /**
@@ -177,6 +177,7 @@ export class UnityFast {
     if (existsSync(join(p, "Temp", "UnityLockfile")) && !this.warm.has(projectKey(p))) {
       // An editor seems to have the project open: tell its KesherLink where to connect.
       await writeFile(join(p, ENDPOINT_FILE), JSON.stringify({ port, token: this.deps.link.token }));
+        await writeFile(join(p, BRIDGE_FILE), JSON.stringify({ port, token: this.deps.link.token }));
       const ready = await this.deps.link.waitReady(p, { timeoutMs: Math.min(timeoutMs, 60_000) });
       if (ready.state === "ready") return { how: "open-editor", ready };
       if (this.deps.link.connected(p)) return { how: "open-editor", ready };
