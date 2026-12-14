@@ -98,7 +98,7 @@ describe("extractLargeDocSections reads headings up to the threshold", () => {
   const doc = ["# Intro", "text", "## Setup", "more", "### Detail", "line", "## Later", "past"].join("\n");
 
   test("headings are extracted with line numbers and levels", () => {
-    const sections = extractLargeDocSections(baseCfg("full"), doc);
+    const sections = extractLargeDocSections({ ...baseCfg("full"), largeDocLineThreshold: 100 }, doc);
     assert.equal(sections.length, 4);
     assert.deepEqual(sections[0], { title: "Intro", line: 1, level: 1 });
     assert.deepEqual(sections[1], { title: "Setup", line: 3, level: 2 });
