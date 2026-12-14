@@ -1212,13 +1212,27 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     remote: { enabled: s.config.remote.enabled, keepAwake: s.config.remote.keepAwake },
     numberMatch: s.config.numberMatch,
     blockHighRiskPhone: s.config.blockHighRiskPhone,
+    quickAsk: s.config.quickAsk,
   }));
 
   /** Cloud folders found on this computer (OneDrive, Google Drive, Dropbox, iCloud), to back up to with one click. */
   app.get("/api/sync/suggestions", async () => cloudFolders());
 
-  app.put<{ Body: { activeModels?: Record<string, string>; syncFolder?: string | null; remote?: { enabled?: boolean; keepAwake?: boolean }; numberMatch?: boolean; blockHighRiskPhone?: boolean } }>("/api/settings", async (req, reply) => {
+  app.put<{ Body: { activeModels?: Record<string, string>; syncFolder?: string | null; remote?: { enabled?: boolean; keepAwake?: boolean }; numberMatch?: boolean; blockHighRiskPhone?: boolean; quickAsk?: { localModel?: string | null; daytime?: boolean; idleMinutes?: number } } }>("/api/settings", async (req, reply) => {
     const b = req.body ?? {};
+    // The quick-answer model (quick-ask.ts): a GGUF file, whether a small one may run in the daytime, its idle minutes.
+    if (b.quickAsk !== undefined) {
+      if (!isLocalRequest(req)) return reply.code(403).send({ error: "The quick-answer model can only be changed on this computer." });
+      const q = b.quickAsk;
+      if (!q || typeof q !== "object") return reply.code(400).send({ error: "quickAsk must be an object" });
+      if (q.localModel !== undefined && q.localModel !== null && (typeof q.localModel !== "string" || !/\.gguf$/i.test(q.localModel) || q.localModel.length > 500)) return reply.code(400).send({ error: "quickAsk.localModel must be a .gguf file (or null)" });
+      if (q.daytime !== undefined && typeof q.daytime !== "boolean") return reply.code(400).send({ error: "quickAsk.daytime must be true or false" });
+      if (q.idleMinutes !== undefined && (!Number.isInteger(q.idleMinutes) || q.idleMinutes < 1 || q.idleMinutes > 1440)) return reply.code(400).send({ error: "quickAsk.idleMinutes must be 1–1440" });
+      if (q.localModel === null) delete s.config.quickAsk.localModel;
+      else if (typeof q.localModel === "string") s.config.quickAsk.localModel = q.localModel;
+      if (typeof q.daytime === "boolean") s.config.quickAsk.daytime = q.daytime;
+      if (typeof q.idleMinutes === "number") s.config.quickAsk.idleMinutes = q.idleMinutes;
+    }
     // Like the number match: a security choice, changed only on this computer, and only to true or false.
     if (b.blockHighRiskPhone !== undefined && !isLocalRequest(req)) return reply.code(403).send({ error: "This setting can only be changed on this computer." });
     if (b.blockHighRiskPhone !== undefined && typeof b.blockHighRiskPhone !== "boolean") return reply.code(400).send({ error: "blockHighRiskPhone must be true or false" });

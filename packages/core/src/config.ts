@@ -594,6 +594,20 @@ export const KesherConfigSchema = z.object({
       simple: z.boolean().optional(),
     })
     .prefault({}),
+  /**
+   * Quick answers (kesher_ask and POST /v1/ask, quick-ask.ts): a small local chat model of their own, loaded beside the
+   * main model on the first ask (never at start) and unloaded after `idleMinutes` without asks.
+   */
+  quickAsk: z
+    .object({
+      /** The small model's GGUF file (unset: only the active chat model, when it is local). */
+      localModel: z.string().max(500).optional(),
+      /** A small model (file up to 8 GiB) may answer outside the autonomous hours too (Roee, 14.12: the Bootkeh simulations). */
+      daytime: z.boolean().default(true),
+      /** Minutes without asks before it is unloaded. */
+      idleMinutes: z.number().int().min(1).max(1440).default(5),
+    })
+    .prefault({}),
   /** Protecting the graphics card: temperature limit, unloading idle models, low priority (see gpu-guard.ts). */
   guard: z
     .object({

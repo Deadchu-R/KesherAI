@@ -273,7 +273,7 @@ export const ASK_TOOL = {
   name: "kesher_ask",
   title: "Quick answer",
   description:
-    "Asks one of KesherAI's chat models a single question and returns a short text answer: {text, model, ms}. For quick decisions (a game move, a yes/no, a short line), not for coding: no task, branch or file is made. prefer auto (default) uses the local model only in its allowed night hours, otherwise a free cloud model (then GhostCLI chat); local runs only on the local model; cloud never uses it. Up to 90 s; on {error: \"timeout\"} you may try once more. Do not send private data: the prompt may go to a cloud provider.",
+    "Asks one of KesherAI's chat models a single question and returns a short text answer: {text, model, ms}. For quick decisions (a game move, a yes/no, a short line), not for coding: no task, branch or file is made. prefer auto (default) uses the local model while it may run (a small quick-answer model at any hour, a large one only in the night hours, never while a game runs), otherwise a free cloud model (then GhostCLI chat); local runs only on the local model; cloud never uses it. Up to 90 s; on {error: \"timeout\"} you may try once more. Do not send private data: the prompt may go to a cloud provider.",
   inputSchema: {
     type: "object",
     properties: {

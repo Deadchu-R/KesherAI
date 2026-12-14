@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ModelTurn } from "@kesher/agent";
-import { QuickAsk, parseAsk, type QuickAskDeps } from "./quick-ask.js";
+import { QUICK_SMALL_MAX_BYTES, QuickAsk, jsonOnly, parseAsk, quickLocalAllowed, type QuickAskDeps } from "./quick-ask.js";
 
 /** A turn that answers `text` after `ms`, or fails with `fail`. */
 function turnOf(o: { text?: string; ms?: number; fail?: string; seen?: string[] }): ModelTurn {
@@ -80,4 +80,36 @@ test("quick ask: four cloud asks run at once, the local model takes one at a tim
   const row = q.quota();
   assert.equal(row?.id, "quick-ask");
   assert.deepEqual(row?.today, { runs: 6, done: 6, failed: 0 });
+});
+
+test("quick ask: a small local model may answer in the daytime, a large one only in the hours, none while a game runs (14.12)", () => {
+  const small = 4.5 * 1024 ** 3;
+  assert.equal(quickLocalAllowed({ game: false, inWindow: false, bytes: small, daytime: true }), true);
+  assert.equal(quickLocalAllowed({ game: false, inWindow: false, bytes: small, daytime: false }), false);
+  assert.equal(quickLocalAllowed({ game: false, inWindow: false, bytes: QUICK_SMALL_MAX_BYTES + 1, daytime: true }), false);
+  assert.equal(quickLocalAllowed({ game: false, inWindow: false, daytime: true }), false, "an unknown size is not small");
+  assert.equal(quickLocalAllowed({ game: false, inWindow: true, bytes: 18 * 1024 ** 3, daytime: true }), true);
+  assert.equal(quickLocalAllowed({ game: true, inWindow: true, bytes: small, daytime: true }), false);
+});
+
+test("quick ask: a schema holds a local model by its grammar and is told to a cloud model", async () => {
+  const schema = { type: "object", properties: { move: { type: "string" } }, required: ["move"] };
+  assert.deepEqual((parseAsk({ prompt: "x", schema }) as { schema: unknown }).schema, schema);
+  assert.match((parseAsk({ prompt: "x", schema: [1] }) as { error: string }).error, /schema must be/);
+  assert.match((parseAsk({ prompt: "x", schema: { d: "y".repeat(4001) } }) as { error: string }).error, /schema is longer/);
+  const seen: Array<{ system?: string; held: boolean }> = [];
+  const turn = (local: boolean): ModelTurn => async (req) => {
+    seen.push({ system: req.messages.find((m) => m.role === "system")?.content, held: !!req.jsonSchema });
+    return local ? { text: "", toolCalls: [{ id: "1", name: "answer", arguments: { move: "שמאלה" } }] } : { text: '```json\n{"move":"right"}\n```', toolCalls: [] };
+  };
+  const local = new QuickAsk(deps({ localAllowed: () => true, turns: { "llamacpp/qwen": turn(true) } }));
+  const a = await local.ask({ prompt: "x", maxTokens: 50, prefer: "local", schema });
+  assert.deepEqual(a.ok && JSON.parse(a.text), { move: "שמאלה" });
+  const cloud = new QuickAsk(deps({ turns: { "freecloud/auto": turn(false) } }));
+  const c = await cloud.ask({ prompt: "x", system: "You play.", maxTokens: 50, prefer: "cloud", schema });
+  assert.deepEqual(c.ok && JSON.parse(c.text), { move: "right" });
+  assert.deepEqual(seen.map((s) => s.held), [true, false]);
+  assert.equal(seen[0]!.system, undefined);
+  assert.match(seen[1]!.system ?? "", /^You play\.\n\nAnswer with JSON only/);
+  assert.equal(jsonOnly("plain"), "plain");
 });

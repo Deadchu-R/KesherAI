@@ -4,8 +4,9 @@
  * entry: a GhostCLI task that changes no file counts as failed and is retried, and a one-word answer took over 6
  * minutes that way.
  *
- * - Model choice ({@link QuickAsk.pick}): `local` only while local models are allowed (the autonomous hours and no
- *   game running); `auto` takes the local model then, else the cloud list in order (the free cloud pool, which itself
+ * - Model choice ({@link QuickAsk.pick}): `local` only while local models are allowed (no game running, and the
+ *   autonomous hours, except the small quick-answer model of `quickAsk.localModel`, which may also run in the daytime:
+ *   Roee, 14.12, for the Bootkeh simulations); `auto` takes the local model then, else the cloud list in order (the free cloud pool, which itself
  *   falls through Zhipu GLM-4-Flash and the other free chat providers, then GhostCLI chat). A local model is never
  *   loaded outside the allowed hours.
  * - A model is tried only before it answered: an error moves to the next one; a timeout ends the ask ({@link
@@ -25,6 +26,8 @@ export const QUICK_ASK_LIMITS = {
   /** The answer's length in tokens: the default and the most a caller may ask for. */
   maxTokens: 400,
   maxTokensCap: 2000,
+  /** A JSON schema the answer must follow, as JSON text, in characters. */
+  schemaChars: 4000,
   /** The answer's text, in characters (it is sealed to the hub: see CONNECTOR_LIMITS.answerChars). */
   answerChars: 3000,
   /** How long one ask may take, waiting in line included (ms). */
@@ -33,6 +36,25 @@ export const QUICK_ASK_LIMITS = {
   cloudParallel: 4,
   localParallel: 1,
 } as const;
+
+/** The biggest GGUF file that counts as a small model (may answer in the daytime): 8 GiB. */
+export const QUICK_SMALL_MAX_BYTES = 8 * 1024 ** 3;
+
+/**
+ * Whether the local quick-answer model may run now (Roee, 14.12): never while a game runs; a small model (its file up
+ * to {@link QUICK_SMALL_MAX_BYTES}) at any hour when `daytime` is on; any other local model only in the autonomous hours.
+ *
+ * @param o.game - A game runs on the PC (or blocks local models).
+ * @param o.inWindow - Now is inside the autonomous hours.
+ * @param o.bytes - The model file's size (undefined: unknown, so not small).
+ * @param o.daytime - The setting that lets a small model run outside the hours.
+ * @returns True when it may run.
+ */
+export function quickLocalAllowed(o: { game: boolean; inWindow: boolean; bytes?: number; daytime: boolean }): boolean {
+  if (o.game) return false;
+  if (o.inWindow) return true;
+  return o.daytime && o.bytes !== undefined && o.bytes > 0 && o.bytes <= QUICK_SMALL_MAX_BYTES;
+}
 
 /** Where an ask may go: `auto` (local when allowed, else cloud), `local` (only local), `cloud` (never local). */
 export type AskPrefer = "auto" | "local" | "cloud";
@@ -43,6 +65,8 @@ export interface AskInput {
   system?: string;
   maxTokens: number;
   prefer: AskPrefer;
+  /** A JSON schema the answer must follow: a local model is held to it, a cloud model is told it in the system text. */
+  schema?: Record<string, unknown>;
 }
 
 /** An ask's answer: the text, the model that wrote it and how long it took; or why there is none. */
@@ -70,7 +94,7 @@ const clean = (s: string): string => s.replace(/\p{Cc}/gu, (c) => (c === "\n" ||
 /**
  * Checks an ask's arguments.
  *
- * @param x - Untrusted arguments: prompt (required), system, maxTokens, prefer.
+ * @param x - Untrusted arguments: prompt (required), system, maxTokens, prefer, schema (a JSON schema object).
  * @returns The ask, or an error in words.
  */
 export function parseAsk(x: unknown): AskInput | { error: string } {
@@ -81,12 +105,15 @@ export function parseAsk(x: unknown): AskInput | { error: string } {
   if (typeof a.system === "string" && a.system.length > QUICK_ASK_LIMITS.systemChars) return { error: `system is longer than ${QUICK_ASK_LIMITS.systemChars} characters.` };
   if (a.maxTokens !== undefined && (!Number.isInteger(a.maxTokens) || (a.maxTokens as number) < 1)) return { error: "maxTokens must be a whole number from 1." };
   if (a.prefer !== undefined && a.prefer !== "auto" && a.prefer !== "local" && a.prefer !== "cloud") return { error: "prefer must be auto, local or cloud." };
+  if (a.schema !== undefined && (!a.schema || typeof a.schema !== "object" || Array.isArray(a.schema))) return { error: "schema must be a JSON schema object." };
+  if (a.schema !== undefined && JSON.stringify(a.schema).length > QUICK_ASK_LIMITS.schemaChars) return { error: `schema is longer than ${QUICK_ASK_LIMITS.schemaChars} characters.` };
   const system = typeof a.system === "string" ? clean(a.system).trim() : "";
   return {
     prompt: clean(a.prompt).trim(),
     ...(system ? { system } : {}),
     maxTokens: Math.min((a.maxTokens as number | undefined) ?? QUICK_ASK_LIMITS.maxTokens, QUICK_ASK_LIMITS.maxTokensCap),
     prefer: (a.prefer as AskPrefer | undefined) ?? "auto",
+    ...(a.schema ? { schema: a.schema as Record<string, unknown> } : {}),
   };
 }
 
@@ -145,6 +172,17 @@ interface DayCounts {
 const noThink = (s: string): string => s.replace(/<think>[\s\S]*?<\/think>\s*/g, "").replace(/^[\s\S]*?<\/think>\s*/, "").trim();
 
 /**
+ * A cloud model's JSON answer without the code fence some models put around it.
+ *
+ * @param s - The answer.
+ * @returns The JSON text inside a ```json fence, else the answer as it is.
+ */
+export function jsonOnly(s: string): string {
+  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(s.trim());
+  return fenced ? fenced[1]!.trim() : s;
+}
+
+/**
  * Runs quick answers on this PC.
  */
 export class QuickAsk {
@@ -173,7 +211,7 @@ export class QuickAsk {
   async pick(prefer: AskPrefer): Promise<{ models: Array<{ id: string; local: boolean }>; why?: string }> {
     const localId = this.deps.localModel();
     const localOk = prefer !== "cloud" && !!localId && (await Promise.resolve(this.deps.localAllowed()).catch(() => false));
-    if (prefer === "local") return localOk ? { models: [{ id: localId!, local: true }] } : { models: [], why: localId ? "The local model may not run now (only in the allowed hours, and not while a game runs). Use prefer auto or cloud." : "No local chat model is set up." };
+    if (prefer === "local") return localOk ? { models: [{ id: localId!, local: true }] } : { models: [], why: localId ? "The local model may not run now (never while a game runs; a large model only in the allowed hours). Use prefer auto or cloud." : "No local chat model is set up." };
     if (localOk) return { models: [{ id: localId!, local: true }] };
     const cloud = [...new Set(this.deps.cloudModels().filter(Boolean))];
     return cloud.length ? { models: cloud.map((id) => ({ id, local: false })) } : { models: [], why: "No cloud chat model is set up (Settings › Free cloud helpers, or GhostCLI)." };
@@ -193,7 +231,12 @@ export class QuickAsk {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), this.timeoutMs);
     timer.unref?.();
-    const messages = [...(input.system ? [{ role: "system" as const, content: input.system }] : []), { role: "user" as const, content: input.prompt }];
+    const schemaLine = input.schema ? `Answer with JSON only (no other text), following this JSON schema: ${JSON.stringify(input.schema)}` : "";
+    const messagesFor = (local: boolean) => {
+      // A local llama.cpp model is held to the schema by its grammar; a cloud model is told it.
+      const system = [input.system ?? "", local ? "" : schemaLine].filter(Boolean).join("\n\n");
+      return [...(system ? [{ role: "system" as const, content: system }] : []), { role: "user" as const, content: input.prompt }];
+    };
     let last = "";
     try {
       for (const m of models) {
@@ -201,8 +244,10 @@ export class QuickAsk {
         let free: (() => void) | undefined;
         try {
           free = await (m.local ? this.local : this.cloud).take(ctl.signal);
-          const r = await abortable(this.deps.turn(m.id)({ messages, tools: [], maxTokens: input.maxTokens }, ctl.signal, () => undefined), ctl.signal);
-          const text = noThink(r.text).slice(0, QUICK_ASK_LIMITS.answerChars);
+          const held = m.local && !!input.schema;
+          const r = await abortable(this.deps.turn(m.id)({ messages: messagesFor(m.local), tools: [], maxTokens: input.maxTokens, ...(held ? { jsonSchema: { name: "answer", schema: input.schema! } } : {}) }, ctl.signal, () => undefined), ctl.signal);
+          const call = held ? r.toolCalls[0] : undefined;
+          const text = (call ? JSON.stringify(call.arguments) : input.schema ? jsonOnly(noThink(r.text)) : noThink(r.text)).slice(0, QUICK_ASK_LIMITS.answerChars);
           if (!text) {
             last = `${m.id} gave an empty answer`;
             continue;

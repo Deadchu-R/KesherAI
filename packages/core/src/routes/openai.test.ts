@@ -53,3 +53,15 @@ test("/v1/chat/completions passes tools and tool calls through (one computer usi
   assert.equal(msgs[1]!.toolCallId, "c0");
   await app.close();
 });
+
+test("/v1/ask checks the ask and returns the quick answer (14.12, the Bootkeh simulations)", async () => {
+  const app = Fastify();
+  const asked: unknown[] = [];
+  await openAIRoutes(app, { registry: new ProviderRegistry(), quickAsk: { ask: async (q: unknown) => (asked.push(q), { ok: true, text: '{"move":"up"}', model: "quick-ask/local", ms: 5 }) } } as unknown as KesherServices);
+  const bad = await app.inject({ method: "POST", url: "/v1/ask", payload: {} });
+  assert.equal(bad.statusCode, 400);
+  const res = await app.inject({ method: "POST", url: "/v1/ask", payload: { prompt: "your move", prefer: "local", schema: { type: "object" } } });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.json(), { ok: true, text: '{"move":"up"}', model: "quick-ask/local", ms: 5 });
+  assert.deepEqual(asked, [{ prompt: "your move", maxTokens: 400, prefer: "local", schema: { type: "object" } }]);
+});

@@ -105,7 +105,7 @@ import { buildGate } from "./server/build-gate.js";
 import { GameWatch } from "./game-watch.js";
 import { TrainingRunner } from "./training-runner.js";
 import { FreeCloudPool, FreeCloudPoolProvider, FREE_POOL_PROVIDER, freeCloudFactory } from "./free-cloud.js";
-import { QuickAsk } from "./quick-ask.js";
+import { QuickAsk, quickLocalAllowed } from "./quick-ask.js";
 import { FREE_PROVIDER_IDS, freeProvider } from "./free-cloud-catalog.js";
 import { freeCloudFileStore } from "./routes/free-cloud.js";
 import { nextInLineTitle } from "./inbox-runner.js";
@@ -750,6 +750,21 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     idleMinutes: () => config.guard.idleTranslator ?? 5,
     pids: () => [],
   });
+  // The quick-answer model beside the main one (config.quickAsk.localModel): unloaded after its own idle minutes.
+  let quickUsed = 0;
+  guard.add({
+    name: "quick-answer model",
+    providers: [SIDE_PROVIDER],
+    loaded: () => {
+      const st = besideEngine().status();
+      const want = config.quickAsk.localModel;
+      return st.running && !!want && st.modelPath?.toLowerCase() === want.toLowerCase();
+    },
+    unload: () => besideEngine().stop(),
+    idleMinutes: () => config.quickAsk.idleMinutes,
+    lastUsed: () => quickUsed,
+    pids: () => [],
+  });
   // KesherAI's translator (translate.ts): English prompts for media models, and the Translate page.
   const translator = buildTranslator({ registry, engine, side: besideEngine, config, modelsDir: () => paths.models, cpu: () => services.cpuModels });
   const helperEngine: HelperEngine | undefined = worker
@@ -1318,13 +1333,52 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
    * kesher_ask (quick-ask.ts, r-20261213-13): one short answer, no task. The local model only in the autonomous hours
    * and while no game blocks it; else the free cloud pool, then the active chat model when it is a cloud one (GhostCLI).
    */
+  // Its own small model (config.quickAsk.localModel, 14.12): a GGUF KesherAI lists, loaded beside the main model on
+  // the first ask (never at start), unloaded by the guard after its idle minutes; may run in the daytime when small.
+  const quickFile = async (): Promise<{ path: string; size: number } | undefined> => {
+    const want = config.quickAsk.localModel;
+    if (!want || worker) return undefined;
+    const hit = (await localGgufs()).find((m) => m.path.toLowerCase() === want.toLowerCase());
+    return hit ? { path: hit.path, size: hit.size } : undefined;
+  };
+  const QUICK_ID = "quick-ask/local";
+  let quickTail: Promise<unknown> = Promise.resolve();
+  const quickLoad = <T,>(work: () => Promise<T>): Promise<T> => {
+    const run = quickTail.then(work, work);
+    quickTail = run.catch(() => undefined);
+    return run;
+  };
   const quickAsk = new QuickAsk({
-    localAllowed: async () => inAutonomousWindow(new Date(), config.taskInbox.autonomousHours) && !(services.gameSignal?.blocksLocal() ?? false) && !((await services.gameSignal?.playing())?.length ?? 0),
-    localModel: () => (config.activeModels.chat && isLocalModel(config.activeModels.chat) ? config.activeModels.chat : undefined),
+    localAllowed: async () => {
+      const game = (services.gameSignal?.blocksLocal() ?? false) || ((await services.gameSignal?.playing())?.length ?? 0) > 0;
+      const inWindow = inAutonomousWindow(new Date(), config.taskInbox.autonomousHours);
+      const file = await quickFile();
+      if (file) return quickLocalAllowed({ game, inWindow, bytes: file.size, daytime: config.quickAsk.daytime });
+      return !game && inWindow;
+    },
+    localModel: () => (config.quickAsk.localModel && !worker ? QUICK_ID : config.activeModels.chat && isLocalModel(config.activeModels.chat) ? config.activeModels.chat : undefined),
     cloudModels: () => [`${FREE_POOL_PROVIDER}/auto`, ...(config.activeModels.chat && !isLocalModel(config.activeModels.chat) ? [config.activeModels.chat] : [])],
-    turn: (id) => modelTurnFor(registry, id, undefined, undefined, { unattended: () => true }),
+    turn: (id) => {
+      if (id !== QUICK_ID) return modelTurnFor(registry, id, undefined, undefined, { unattended: () => true });
+      return async (req, signal, onText) => {
+        const file = await quickFile();
+        if (!file) throw new Error("The quick-answer model file was not found (Settings › quickAsk.localModel).");
+        // Loaded beside the main model on the first ask; one load at a time.
+        const modelId = await quickLoad(async () => {
+          const st = besideEngine().status();
+          return st.running && st.modelId && st.modelPath?.toLowerCase() === file.path.toLowerCase() ? st.modelId : besideEngine().load(file.path);
+        });
+        quickUsed = Date.now();
+        try {
+          return await modelTurnFor(registry, modelId, undefined, undefined, { unattended: () => true })(req, signal, onText);
+        } finally {
+          quickUsed = Date.now();
+        }
+      };
+    },
     log: (line) => console.info(`[quick-ask] ${line}`),
   });
+  services.quickAsk = quickAsk;
   const providerQuotas = async () => {
     const st = await taskInbox.state(false);
     const eng = engine.status();

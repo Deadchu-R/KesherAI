@@ -290,6 +290,8 @@ export interface KesherServices {
   lightProfile?: import("./heavy-app.js").LightProfile;
   /** "A game is running", the one signal every part reads (game-signal.ts); written by the light profile. */
   gameSignal?: import("./game-signal.js").GameSignal;
+  /** Quick answers (kesher_ask and POST /v1/ask, quick-ask.ts). */
+  quickAsk?: { ask(input: import("./quick-ask.js").AskInput): Promise<import("./quick-ask.js").AskResult> };
   /** Pauses (`on`) or resumes the local runs in progress for a game (routes/self-work.ts); what was paused. */
   pauseRunsForGame?: (on: boolean, apps: string[]) => Promise<string[]>;
   /** The run watchdog's small model on loan (watchdog-model.ts): unloaded when a game starts. */

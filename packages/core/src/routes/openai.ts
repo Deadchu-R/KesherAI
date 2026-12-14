@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { AgentMessage, ChatMessage, ToolSpec } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { startSSE } from "../sse.js";
+import { parseAsk } from "../quick-ask.js";
 
 /** The subset of an OpenAI chat completion request KesherAI understands. */
 interface OpenAIChatBody {
@@ -89,6 +90,19 @@ export async function openAIRoutes(app: FastifyInstance, s: KesherServices): Pro
       object: "list",
       data: models.filter((m) => m.category === "chat").map((m) => ({ id: m.id, object: "model", created: 0, owned_by: m.providerId })),
     };
+  });
+
+  /**
+   * One quick answer (quick-ask.ts, the same as the connector's kesher_ask): `{ prompt, system?, maxTokens?, prefer?,
+   * schema? }` → `{ ok, text, model, ms }` or `{ ok: false, error, ms }`. With `schema` (a JSON schema) the text is
+   * JSON that follows it. The /v1 access-key rules apply (an app's own key, or this computer).
+   */
+  app.post("/v1/ask", async (req, reply) => {
+    const q = parseAsk(req.body);
+    if ("error" in q) return reply.code(400).send({ ok: false, error: q.error });
+    if (!s.quickAsk) return reply.code(503).send({ ok: false, error: "Quick answers are not ready." });
+    const r = await s.quickAsk.ask(q);
+    return reply.code(r.ok ? 200 : r.error === "timeout" ? 504 : 503).send(r);
   });
 
   app.post<{ Body: OpenAIChatBody }>("/v1/chat/completions", async (req, reply) => {
