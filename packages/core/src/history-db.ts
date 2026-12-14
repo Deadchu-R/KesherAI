@@ -94,6 +94,11 @@ export interface HistoryChangesPage {
   next: number;
   /** More changes wait after `next`. */
   more: boolean;
+  /**
+   * The newest change number on this computer. A copy whose cursor is bigger than this was made from another (or a
+   * recreated) history and starts again from 0.
+   */
+  last: number;
 }
 
 /** The store both backends answer. */
@@ -424,7 +429,7 @@ export class SqliteHistoryStore implements HistoryStore {
         if (item) changes.push({ seq: h.seq, kind: h.kind, id: h.id, item });
       }
     }
-    return { changes, next: picked.at(-1)?.seq ?? since, more };
+    return { changes, next: picked.at(-1)?.seq ?? since, more, last: this.seq };
   }
 
   /** {@inheritDoc HistoryStore.close} */
@@ -598,7 +603,7 @@ export class FileHistoryStore implements HistoryStore {
         if (item) changes.push({ seq: h.seq, kind: h.kind, id: h.id, item });
       }
     }
-    return { changes, next: picked.at(-1)?.seq ?? since, more };
+    return { changes, next: picked.at(-1)?.seq ?? since, more, last: this.seq };
   }
 
   /** {@inheritDoc HistoryStore.close} */

@@ -250,7 +250,7 @@ async function exerciseChanges(store: HistoryStore): Promise<void> {
   assert.ok(first.changes[0]!.seq < first.changes[1]!.seq);
   assert.equal(first.next, first.changes[1]!.seq);
   // Nothing new: an empty page that keeps the cursor.
-  assert.deepEqual(await store.changes({ since: first.next }), { changes: [], next: first.next, more: false });
+  assert.deepEqual(await store.changes({ since: first.next }), { changes: [], next: first.next, more: false, last: first.next });
 
   // Only what changed after the cursor travels: a rewrite and a deletion (a tombstone, no text).
   await store.put({ kind: "chat", id: "a", title: "A2", updatedAt: at, text: "one more" });
