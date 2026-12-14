@@ -134,3 +134,19 @@ export function checkText(modelId: string, text: string): { risk: ReturnType<typ
   const r = redactLeaks(text, ctx);
   return { risk, mode, found: leakSummary(r.hits), hidden: r.text };
 }
+
+/**
+ * What a file an outside coder read holds that must not go to a service that may train (Codex on a consumer ChatGPT
+ * plan): the same rule as an unattended run's "privacy skip" in {@link guardMessages} (keys, passwords, emails and the
+ * rest; the user folder and name, and made-up keys in tests, do not count). The coder runs its own commands, so this
+ * reads what they printed after the fact; the run is then stopped and the task goes to a model that does not train.
+ *
+ * @param text - What a command printed.
+ * @returns A short English list of what was found ("1 key or token"), or undefined when nothing stops the run.
+ */
+export function readLeaks(text: string): string | undefined {
+  if (!text) return undefined;
+  const { ctx } = privacyContext();
+  const hits = redact(text, ctx).hits.filter((h) => h.kind !== "path" && h.kind !== "user" && !(h.kind === "key" && looksFakeKey(text.slice(h.start, h.end))));
+  return hits.length ? describe(hits) : undefined;
+}

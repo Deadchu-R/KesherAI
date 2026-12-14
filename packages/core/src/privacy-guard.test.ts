@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentMessage } from "@kesher/shared";
-import { checkText, guardMessages, isPrivacySkip, setPrivacyGuard } from "./privacy-guard.js";
+import { checkText, guardMessages, isPrivacySkip, readLeaks, setPrivacyGuard } from "./privacy-guard.js";
 
 // Built from parts, so no scanner mistakes this test file for a real token.
 const key = "ghp" + "_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8";
@@ -80,4 +80,12 @@ test("a made-up key in a file an unattended run read is hidden but does not stop
   const r = guardMessages("opencode-go/big-pickle-contributor-free", read, { unattended: true });
   assert.ok(r.hidden >= 1);
   assert.ok(!JSON.stringify(r.messages).includes(fake));
+});
+
+test("readLeaks: what a command printed stops an outside coder for a password or key, not for the user's folder", () => {
+  set("ask");
+  assert.match(readLeaks("DB_PASSWORD=hunter2hunter")!, /password/);
+  assert.ok(readLeaks(`token ${key}`));
+  assert.equal(readLeaks("/home/dana/app/src/a.ts:1: export const a = 1;"), undefined);
+  assert.equal(readLeaks(""), undefined);
 });

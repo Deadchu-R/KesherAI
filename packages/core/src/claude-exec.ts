@@ -303,8 +303,12 @@ export type SpawnFn = (program: string, args: string[], o: { cwd: string; env: N
 
 const realSpawn: SpawnFn = (program, args, o) => spawn(program, args, { cwd: o.cwd, env: o.env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
 
-/** Ends a run and everything it started (on Windows the whole process tree). */
-function kill(child: ChildProcess): void {
+/**
+ * Ends a run and everything it started (on Windows the whole process tree).
+ *
+ * @param child - The running program.
+ */
+export function killTree(child: ChildProcess): void {
   if (child.exitCode !== null || child.killed) return;
   if (process.platform === "win32" && child.pid) spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true }).on("error", () => child.kill());
   else child.kill("SIGTERM");
@@ -354,7 +358,7 @@ export function runClaude(o: { cli: ClaudeCli; cwd: string; args: string[]; prom
       pending++;
       child.stdin.write(message(text));
     };
-    const onAbort = () => kill(child);
+    const onAbort = () => killTree(child);
     o.signal.addEventListener("abort", onAbort, { once: true });
     child.on("error", (e) => {
       o.signal.removeEventListener("abort", onAbort);
