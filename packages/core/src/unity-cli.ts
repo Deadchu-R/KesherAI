@@ -440,6 +440,7 @@ export class UnityCli {
     const name = `kesher_${cmd === "compile" ? "check" : cmd}`;
     const flags = Object.entries(args).flatMap(([k, v]) => (v === undefined || v === "" ? [] : [`--${k}`, typeof v === "string" ? v : JSON.stringify(v)]));
     const warm = await this.editorReady(path);
+    if (!warm && cmd === "screen_point") throw new Error("No live Unity viewport.");
     const run = warm
       ? await this.run(["command", name, ...flags, "--project-path", path, "--result-only", "--timeout", String(Math.ceil(timeoutMs / 1000))], timeoutMs + 5000)
       : await this.run(["run", path, "--command", name, "--format", "ndjson", "--", ...flags], Math.max(timeoutMs, 600_000));

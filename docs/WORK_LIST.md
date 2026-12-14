@@ -1,5 +1,7 @@
 # Work list (Roee and Claude)
 
+- CD-6 (partial) — `ground-target.ts` orders live engine projection, UIA and local vision for `computer_find`. Chat activity shows the winning tier. Fake tiers covered. Remaining CD-5 work in native integrations: implement Unity `screen_point` and Unreal `world_to_pixel` accepting `query` and returning OS-pixel `{x,y}` or `{found:false}`, then verify the desktop overlay and compare Unity viewport vs Notepad on a live PC.
+
 Full backlog: see the 'Backlog' sections at the end. Categories: one numbered list, in "Order of work by whole categories".
 
 The running list of what is being worked on, what is next and what waits on Roee. Claude keeps it up to date after

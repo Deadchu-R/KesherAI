@@ -206,6 +206,25 @@ test("batch, zoom, other monitors and bringing an app to the front", async () =>
   assert.equal(r2.isError, true);
 });
 
+test("computer_find projects only an allowed foreground editor into screenshot pixels", async () => {
+  const f = fake({ app: "Unity", title: "Scene" });
+  const cc = new ComputerControl(() => true, () => undefined, f.be, { uia: null });
+  const requests: string[] = [];
+  cc.enginePoint = async (app, query) => {
+    requests.push(`${app}:${query}`);
+    return { x: 1280, y: 720 };
+  };
+  const tool = (name: string) => cc.tools("c1").find((t) => t.spec.name === name)!;
+  const ctx = { signal: new AbortController().signal, recordChange: () => undefined };
+  await tool("computer_use_app").run({ app: "Notepad" }, ctx);
+  await tool("computer_find").run({ query: "door" }, ctx);
+  assert.deepEqual(requests, []);
+  await tool("computer_use_app").run({ app: "Unity" }, ctx);
+  const found = await tool("computer_find").run({ query: "door" }, ctx);
+  assert.deepEqual(requests, ["unity:door"]);
+  assert.match(found.output, /^\[tier:engine\].*x=640, y=360/);
+});
+
 test("computer_find: the local vision model's point maps to the same screen pixels computer_click uses", async () => {
   const f = fake({ app: "notepad", title: "Untitled - Notepad" });
   const { VISION_MODELS } = await import("@kesher/shared");

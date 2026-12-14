@@ -265,6 +265,13 @@ export function ActivityGroup({ steps, live, renderStep, convId, liveOutput, aft
       {live && steps.filter((s) => !s.result && MEDIA_JOB.test(s.call.name)).map((s) => <JobProgressView key={s.call.callId} callId={s.call.callId} />)}
       {after && after.length > 0 && <div className="hcards">{after}</div>}
       {stepButtons.map((b) => <ResultActions key={b.key} actions={b.list} label={t("actionsStep")} />)}
+      {steps.map(({ call, result }) => {
+        if (call.name !== "computer_find" || !result?.ok) return null;
+        const tier = /^\[tier:(engine|uia|vlm)\]/.exec(result.output)?.[1];
+        if (!tier) return null;
+        const L = (he: string, en: string) => getLocale() === "he" ? he : en;
+        return <small key={call.callId} dir="auto">{tier === "engine" ? L("זיהוי דרך מנוע המשחק", "Found by game engine") : tier === "uia" ? L("זיהוי דרך עץ הנגישות (UIA)", "Found by accessibility tree (UIA)") : L("זיהוי דרך מודל ראייה (VLM)", "Found by vision model (VLM)")}</small>;
+      })}
       {cards.length > 0 && convId && <div className="made">{cards.map((c) => <SentFileCard key={`${c.path}`} convId={convId} card={c} />)}</div>}
       {made.length > 0 && convId && <div className="made">{made.map((f) => <FileCard key={f} convId={convId} path={f} />)}</div>}
       {offers.length > 0 && <div className="memory-chips">{offers.map((o) => o.id.startsWith("dep-") ? <DepInstallCard key={o.key} id={o.id} {...(convId ? { convId } : {})} /> : <InstallOffer key={o.key} id={o.id} {...(o.why ? { why: o.why } : {})} {...(convId ? { convId } : {})} />)}</div>}

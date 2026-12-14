@@ -731,6 +731,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const routines = buildRoutines({ paths, pipelines, injectRef, chats: () => services.conversations, notifier, config, telegram, engine, othersBusy: () => guard.othersBusy(), draining: () => updateDrain.pending || driveGuard.paused, localHeld: (modelId) => routineLocalHeld(registry, modelId ?? config.activeModels.chat, config.taskInbox.autonomousHours, Date.now()) });
   void routines.start();
   const { unityCli, unrealBridge, gameCheckpoints } = buildGameEngines(paths, config, persist);
+  computer.enginePoint = (app, query) => app === "unity"
+    ? unityCli.request("screen_point", { query }, 2000)
+    : unrealBridge.request("world_to_pixel", { query }, 2000);
   // The Godot editor's link (KesherAI Bridge addon); Godot editors are looked for once, for the chat's tools.
   const godot = new GodotBridge(paths.engines);
   void godot.findGodot().then((g) => (godot.installed = g.length > 0), () => undefined);

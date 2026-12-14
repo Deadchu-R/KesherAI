@@ -770,6 +770,8 @@ export class ComputerControl {
   private readonly front = new Map<string, Foreground>();
   /** The local vision models for computer_find (Phase 6); set later by the server when it has them. */
   vision: (() => Grounding | undefined) | undefined;
+  /** Live editor projection in OS pixels. */
+  enginePoint?: (app: "unity" | "unrealeditor", query: string) => Promise<{ x: number; y: number; found?: boolean } | undefined>;
 
   /**
    * @param enabled - Whether the user turned computer control on.
@@ -1469,12 +1471,25 @@ export class ComputerControl {
         }),
       );
     }
-    // computer_find (Phase 6): the window's controls first, then the local vision model on a screenshot.
+    // Only query a live editor when it is in front and allowed in this chat.
     const zoomFn = this.be.zoom?.bind(this.be);
     list.push(
       computerFindTool({
         gate: () => this.gate(conversationId),
         shoot: async () => (await shoot()).shot,
+        engineMatch: async (query) => {
+          if (!this.enginePoint) return undefined;
+          const front = await this.foregroundNow();
+          const app = front.app.replace(/\.exe$/i, "").toLowerCase();
+          if ((app !== "unity" && app !== "unrealeditor") || !this.allowed.get(conversationId)?.has(app) || isSecureWindow(front.app, front.title)) return undefined;
+          const point = await this.enginePoint(app, query);
+          if (!point || point.found === false || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return undefined;
+          const { shot, fg } = await shoot();
+          if (fg.app !== front.app || fg.title !== front.title) return undefined;
+          const x = Math.round((point.x - (shot.left ?? 0)) * shot.scale);
+          const y = Math.round((point.y - (shot.top ?? 0)) * shot.scale);
+          return x >= 0 && y >= 0 && x < shot.width && y < shot.height ? { x, y } : undefined;
+        },
         ...(uia
           ? {
               treeMatch: async (query: string, signal?: AbortSignal) => {
@@ -1489,7 +1504,8 @@ export class ComputerControl {
                 this.uiaRefs.set(conversationId, refs);
                 refs.set(n.ref, { node: n, window: r.window });
                 const cx = n.rect[0] + n.rect[2] / 2, cy = n.rect[1] + n.rect[3] / 2;
-                return { x: Math.round((cx - v.left) * v.scale), y: Math.round((cy - v.top) * v.scale), label: `${n.type} "${n.name.slice(0, 80)}"`, ref: n.ref };
+                const box: [number, number, number, number] = [n.rect[0] - v.left, n.rect[1] - v.top, n.rect[2], n.rect[3]].map((a) => Math.round(a * v.scale)) as [number, number, number, number];
+                return { x: Math.round((cx - v.left) * v.scale), y: Math.round((cy - v.top) * v.scale), box, label: `${n.type} "${n.name.slice(0, 80)}"`, ref: n.ref };
               },
             }
           : {}),
