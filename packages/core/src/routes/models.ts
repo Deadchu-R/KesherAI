@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { activeFractionOf } from "../gguf.js";
+import { activeFractionOf, readGgufHeader } from "../gguf.js";
 import { mkdir, readdir, rmdir, stat, unlink } from "node:fs/promises";
 import { createReadStream } from "node:fs";
 import { createHash } from "node:crypto";
@@ -156,15 +156,18 @@ export async function modelRoutes(app: FastifyInstance, s: KesherServices): Prom
       Promise.all(s.config.modelFolders.map((f) => scanFolder(f))),
     ]);
     const own = await Promise.all(
-      files.map(async (path) => {
-        const st = await stat(path);
-        const size = st.size;
-        const measured = await s.speeds.get(basename(path));
-        // Mixture-of-experts models read only their chosen experts per token: much faster than their size says.
-        const activeFraction = await activeFractionOf(path, size, st.mtimeMs);
-        return { path, name: relative(s.paths.models, path), size, source: "KesherAI", gguf: path.toLowerCase().endsWith(".gguf"), estimate: estimatePerformance(size, hw, activeFraction ? { activeFraction } : {}), ...(measured ? { measured } : {}) };
-      }),
-    );
+            files.map(async (path) => {
+              const st = await stat(path);
+              const size = st.size;
+              const measured = await s.speeds.get(basename(path));
+              // Mixture-of-experts models read only their chosen experts per token: much faster than their size says.
+              const activeFraction = await activeFractionOf(path, size, st.mtimeMs);
+              const header = path.toLowerCase().endsWith(".gguf") ? await readGgufHeader(path, 4 * 1024 ** 2, (k) => k.startsWith("tokenizer.")).catch(() => undefined) : undefined;
+              const license = header?.get("general.license");
+                              const sha256 = header?.get("general.file_sha256");
+                              return { path, name: relative(s.paths.models, path), size, source: "KesherAI", gguf: path.toLowerCase().endsWith(".gguf"), estimate: estimatePerformance(size, hw, activeFraction ? { activeFraction } : {}), ...(measured ? { measured } : {}), ...(typeof license === "string" ? { license } : {}), ...(typeof sha256 === "string" ? { sha256 } : {}) };
+            }),
+          );
     const others = await Promise.all(extra.flat().map(async (m) => {
       const measured = await s.speeds.get(basename(m.path));
       const st = m.format === "gguf" ? await stat(m.path).catch(() => undefined) : undefined;
