@@ -131,6 +131,18 @@ export async function createGodotProject(exe: string, dir: string, name: string,
 }
 
 /**
+ * Scaffolds a minimal Godot 4 project (`config_version=5`) with a `.gitignore`
+ * and runs `godot --headless --path <dir> --import` to populate `.godot/` caches
+ * and UIDs. Alias of {@link createGodotProject} for callers that expect this name.
+ *
+ * @param exe - The Godot 4 executable.
+ * @param dir - Absolute path of the new project folder (must not already hold a project.godot).
+ * @param name - Project name written into `project.godot`.
+ * @param opts - Optional timeout and test exec override.
+ */
+export const createMinimalGodotProject = createGodotProject;
+
+/**
  * Runs a GDScript (a `SceneTree` or `MainLoop` script) headless, or only checks its syntax.
  *
  * @param exe - The Godot 4 executable.
