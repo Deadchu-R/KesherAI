@@ -144,11 +144,12 @@
   },
   {
    "url": "**/api/code/next-edit",
+   "method": "POST",
    "json": {
     "edit": {
      "startLine": 6,
      "endLine": 6,
-     "text": "  return Math.abs(fox.x - this.x) < 16 && Math.abs(fox.y - this.y) < 16;"
+     "text": "  fox.vy = -Math.max(0, power);"
     },
     "model": "qwen3"
    }
@@ -156,35 +157,54 @@
  ],
  "boards": [
   {
-   "id": "NextEditSheet",
-   "title": "עורך קוד: עריכה הבאה בטלפון — גיליון תחתון עם 'עריכה מוצעת בקובץ (שורה) +2/-1', תצוגה מקדימה, החל/דחה, החלקה למטה סוגרת",
-   "titleEn": "Code editor: next edit on the phone — bottom sheet 'Suggested edit in FILE (line) +2/-1', preview, Apply/Dismiss, swipe down closes",
+   "id": "NextEditSheetDesktop",
+   "title": "עריכה מוצעת בתוך עורך הקוד · תצוגת השינויים, החל ודחה",
+   "titleEn": "Suggested edit inline in the code editor · diff preview, Apply and Dismiss",
    "route": "#/c/c9",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "height": {
-    "desktop": 820,
-    "phone": 844
-   },
+   "viewports": ["desktop"],
+   "height": 820,
    "steps": [
-    {
-     "wait": ".code-card"
-    },
-    {
-     "click": ".code-card"
-    },
-    {
-     "wait": ".code-hunk"
-    },
-    {
-     "click": ".code-toolbar button:nth-child(3)"
-    },
-    {
-     "wait": ".next-edit-sheet"
-    }
+    { "click": ".code-card" },
+    { "click": ".code-sf-tools > button.ghost:not([aria-pressed]):enabled" },
+    { "wait": ".code-editor-wrap .monaco-editor .view-lines" },
+    { "click": ".code-toolbar button[title='המודל מציע את העריכה הבאה']" },
+    { "wait": ".next-edit-sheet .next-edit-actions" }
    ]
+  },
+  {
+   "id": "NextEditSheetDesktopEn",
+   "title": "עריכה מוצעת בתוך עורך הקוד · אנגלית",
+   "titleEn": "Suggested edit inline in the code editor · diff preview, Apply and Dismiss",
+   "route": "#/c/c9",
+   "locale": "en",
+   "viewports": ["desktop"],
+   "height": 820,
+   "steps": [
+    { "click": ".code-card" },
+    { "click": ".code-sf-tools > button.ghost:not([aria-pressed]):enabled" },
+    { "wait": ".code-editor-wrap .monaco-editor .view-lines" },
+    { "click": ".code-toolbar button[title='The model suggests the next edit']" },
+    { "wait": ".next-edit-sheet .next-edit-actions" }
+   ]
+  },
+  {
+   "id": "NextEditSheetChat",
+   "title": "כרטיס הקובץ בצ׳אט הקוד · פתיחת העורך",
+   "titleEn": "File card in code chat · open the editor",
+   "route": "#/c/c9",
+   "viewports": ["desktop", "phone"],
+   "height": { "desktop": 820, "phone": 844 },
+   "steps": [{ "scroll": ".code-card" }]
+  },
+  {
+   "id": "NextEditSheetChatEn",
+   "title": "כרטיס הקובץ בצ׳אט הקוד · אנגלית",
+   "titleEn": "File card in code chat · open the editor",
+   "route": "#/c/c9",
+   "locale": "en",
+   "viewports": ["desktop", "phone"],
+   "height": { "desktop": 820, "phone": 844 },
+   "steps": [{ "scroll": ".code-card" }]
   }
  ]
 }
