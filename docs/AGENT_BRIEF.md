@@ -27,6 +27,10 @@ when the task needs it: [CODE_GUIDE.md](CODE_GUIDE.md), [ARCHITECTURE.md](ARCHIT
   (the phone app talking to the PC through the server; never assume the page runs on the PC).
 - Editors are independent plugins (`plugins/*-editor/ui/`). Shared helpers such as `add-media.js` are copied into
   each editor, not imported across plugins. A change to one copy goes into every copy.
+- Local models vs. cloud (Roee 11.12): cloud-model work may run at any hour; work on the PC's own local models only 23:00-08:00, and from 08:00 no local model may stay loaded. A game always wins: nothing local loads or runs while one is detected. Every model load must record who asked and why.
+- Outside projects run through KesherAI (programs not part of KesherAI, e.g. Bootkeh or the game launcher) stay separate: never move or merge their code, tests or docs into this repo (Roee 12.12).
+- No mandatory dependency in the core: anything new is optional and installed only with the tool that needs it (`pnpm scan:core-deps`).
+- Never bypass git hooks (no `--no-verify`, no `core.hooksPath` changes).
 - New or changed screens: say so in the report (which screen, what changed), so the lead updates the design doc.
 
 ## Tokens (Roee's top priority)

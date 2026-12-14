@@ -18,6 +18,14 @@ Goal: reach Friday 13:00 with the least lost work. Until then:
 
 - Quick answers (13.12, task r-20261213-13): connector tool `kesher_ask` (one prompt, one short answer, no task) for outside agents such as the Bootkeh test game's AI players; code in `packages/core/src/quick-ask.ts`, op `ask` in shared hub-connector.ts; docs in CLAUDE_CONNECTOR.md. Check after the PC updates: kesher_ask "Reply with the word READY" answers READY in under 20 s.
 
+## Standing rules added 11-14.12 (also in AGENT_BRIEF for every agent)
+- Cloud tasks any hour; local-model work only 23:00-08:00 and no local model loaded from 08:00; a game always wins.
+- Everything through the connector: a task added through it is started through it (see Connector rule).
+- Antigravity needs Roee's OK per run: send its tasks to GhostCLI (Roee 12.12) unless security-sensitive.
+- Outside projects (Bootkeh, game launcher…) stay separate from KesherAI's code (Roee 12.12).
+- Claude helper agents: at most 2 at once; other agents (providers) unlimited (Roee 11.12 evening).
+- Still to confirm done (from 11.12): every model load records a reason (the unexplained 12:32 load); base/non-instruct code models (e.g. starcoder2) filtered from code picks; Roee's calls: merge agent/c3 (GPU poll 30 s), add `.kesher/automerge.yml`, hub route instead of ntfy.sh.
+
 ## Connector rule (Roee 14.12: "הכל צריך לפעול דרך המחבר")
 - Every task added through the Claude connector (`kesher_add_task` / `_code` / `_research` / `_design`) is started through the connector right away (`kesher_task_action` run, or assign then run); never leave it waiting for Roee's Run on the PC.
 - Why: on 13→14.12 the lead session stopped after 22:32 (likely cut off by the 0.6.637 auto-install around 00:00), so the night's Claude work never ran and nothing else started it. Two tasks answer that: r-20261214-07 night lead watchdog (checks every 2 h that the lead answers, wakes it if not) and r-20261214-08 (an update waits while the lead works and the lead resumes after the restart).
