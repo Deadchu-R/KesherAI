@@ -17,7 +17,7 @@ import { readUassetFile, type UassetHeader } from "./uasset.js";
 import type { Phone } from "./phones.js";
 import type { UnrealBridge } from "./unreal-bridge.js";
 import { profileLevel, profileText } from "./unreal-profile.js";
-import { unrealNiagaraCheckTools } from "./unreal-niagara-check.js";
+import { unrealNiagaraCheckTools, unrealNiagaraWriteTools } from "./unreal-niagara-check.js";
 
 /** A level actor as the bridge's `level` command reads it (KesherLevel.cpp). */
 export interface LevelActor {
@@ -306,6 +306,8 @@ export function unrealLevelTools(d: UnrealLevelDeps): AgentTool[] {
       },
     },
     // A planned Niagara system checked against the weakest phone (no engine needed; unreal-niagara-check.ts).
-    ...unrealNiagaraCheckTools(() => d.phones?.() ?? []),
+          ...unrealNiagaraCheckTools(() => d.phones?.() ?? []),
+          // Typed writers for User Parameters and scalability: validated before anything reaches Unreal.
+          ...unrealNiagaraWriteTools({ bridge: d.bridge, phones: () => d.phones?.() ?? [] }),
   ];
 }

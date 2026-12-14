@@ -371,3 +371,16 @@ test("connector desk: action done goes to the PC as inbox-built with its note", 
   assert.deepEqual(did, ["inbox-built r-1 connector"]);
   assert.deepEqual(notes, ["commit abc"]);
 });
+
+test("ask: a quick answer runs past the fast lane's 5 s limit, has its own minute count, and needs the opt-in", async () => {
+  let asked = 0;
+  const lane = { softMs: 10, hardMs: 20, staleMs: 1000 };
+  const d = new ConnectorDesk({ ask: async (q) => (asked++, await new Promise((r) => setTimeout(r, 60)), { ok: true, text: `ok ${q.prompt}`, model: "freecloud/auto", ms: 60 }) }, Date.now, { home: HOME, username: "someone" }, lane);
+  const a = await d.answer({ queryId: "q1", op: "ask", prompt: "move?", maxTokens: 50, prefer: "auto" }, true);
+  assert.deepEqual([a.ok, a.ask], [true, { text: "ok move?", model: "freecloud/auto", ms: 60 }]);
+  const off = await d.answer({ queryId: "q2", op: "ask", prompt: "x" }, false);
+  assert.equal(off.ok, false);
+  assert.equal(asked, 1);
+  const none = await new ConnectorDesk({}, Date.now, { home: HOME, username: "someone" }).answer({ queryId: "q3", op: "ask", prompt: "x" }, true);
+  assert.match(none.text ?? "", /does not answer quick questions/);
+});

@@ -16,6 +16,33 @@ Goal: reach Friday 13:00 with the least lost work. Until then:
 - Branch `pic` (9.12, not merged): denoise in a Web Worker with live preview (image editor), phone Study reviews/streak/retention part, schedule row labels + model unload hours; all 🟨 in WORK_LIST, waiting for a device check.
 - Branch `gm` (9.12, not merged): Settings > Computer "Set up by itself" card (engine auto-install switch + starter-model consent size, `auto-setup.ts`, GET/PUT /api/engines/auto-setup; the quiet download now waits for a game) and 30 more offline Blueprint nodes; both 🟨 in WORK_LIST; board auto-setup.json not rendered.
 
+- Quick answers (13.12, task r-20261213-13): connector tool `kesher_ask` (one prompt, one short answer, no task) for outside agents such as the Bootkeh test game's AI players; code in `packages/core/src/quick-ask.ts`, op `ask` in shared hub-connector.ts; docs in CLAUDE_CONNECTOR.md. Check after the PC updates: kesher_ask "Reply with the word READY" answers READY in under 20 s.
+
+## Connector rule (Roee 14.12: "הכל צריך לפעול דרך המחבר")
+- Every task added through the Claude connector (`kesher_add_task` / `_code` / `_research` / `_design`) is started through the connector right away (`kesher_task_action` run, or assign then run); never leave it waiting for Roee's Run on the PC.
+- Why: on 13→14.12 the lead session stopped after 22:32 (likely cut off by the 0.6.637 auto-install around 00:00), so the night's Claude work never ran and nothing else started it. Two tasks answer that: r-20261214-07 night lead watchdog (checks every 2 h that the lead answers, wakes it if not) and r-20261214-08 (an update waits while the lead works and the lead resumes after the restart).
+
+## Day 14.12 (Roee 08:1x: everything keeps running all day; what the night missed is ready by 14:00)
+- Night items 0a r-20261203-32, 0b r-20261201-201, 5 r-20261204-29, 7 r-20261205-63, 8 r-20261201-64 / r-20261130-97 were already on main (closed in the inbox as built). Built today: 10 r-20261203-20 (audit checklist), r-20261214-08, r-20261214-09 (this rule); the 55 provider PRs of the night reviewed; docs/MORNING_REPORT.md for 14.12; one release before 14:00.
+
+## Night plan 13→14.12 (Roee 22:15: "we can get more done"; written 22:25)
+Who: Claude (this session) + 2 Claude helpers at a time, each in its own worktree; GhostCLI, OpenCode Go and Antigravity take their own queues; the local model only 23:00–08:00. One set release in the morning (Claude), carrying kesher_ask and what merged tonight. Installing 0.6.635 waits for Roee's "תתקין".
+Order follows WORK_LIST (0a, 0a2, then 1, 5, 7, 8, 9, 10, backlog). Each task: search first; if built, mark it done with the commit; else build small, test, WORK_LIST line.
+
+| Cat | Closed in code by morning (expected) | Stays open, and why |
+|---|---|---|
+| 0a Autonomy | r-20261203-32 (key rotation only on 401/402/403/429, deterministic tools/JSON, no dynamic values in the cached prefix: check what exists, close the rest); self-release ready (fixed, waits for the first green PR) | PR CI `[identity]` until a PR run after Roee's 13.12 email setting passes; r-20261213-08 co-editing is a local-model task (night) |
+| 0a2 Architecture audit | nothing to build (report and plans done) | PC/phone checks in NEEDS_ROEE |
+| 0b Remote, several monitors | r-20261201-201 approval cards with 3 tiers (Always / Needs approval / Blocked) on desktop and 390 px phone | real 2-monitor check on the PC |
+| 0c Watch | Antigravity's 5 installer/ADB tasks run on their own (night) | watch + phone device checks; the BLE bridge tasks (r-135/136) need the phone/watch apps: stay open |
+| 1 Check what shipped | n/a | device re-runs |
+| 5 Task dispatcher | r-20261204-29 installer watchdog (installer exit, error shown, lock freed after a timeout, mutex) | the real update on the PC |
+| 7 Travel / sync | r-20261205-63 encrypted token store (safeStorage) + one refresh at a time per server | r-20261203-17 full history in SQLite with delta sync (L, needs a design pass); r-20261130-51 proxy deploy (needs an account) |
+| 8 Connectors and plugins | r-20261201-64 MCP manifest pinning, Unicode tag stripping, password/card field locks; r-20261130-97 plugins and slash commands listed and run from the phone (no secrets) | the Rust gateway / sandbox supervisor tasks (Antigravity) |
+| 9 Phone & hub | OpenCode Go: phone overlay mirror, trusted devices, credential storage, relays 1/3 and 3/3; GhostCLI: 3 design boards | phone checks after the update |
+| 10 Models / platform | r-20261203-20 the 6-point checklist made with each 5-release audit | r-20261201-205 rpc-server tunnel (L); r-20261201-190/192 mini-apps (L, design first) |
+| Backlog | local model 23:00–08:00 takes its 94 queued small tasks | editors at pro level, far future |
+
 ## Start a new chat with this one line
 > המשך עבודה על KesherAI: קרא docs/HANDOFF.md, docs/LEAD_GUIDE.md ו-docs/WORK_LIST.md, ותמשיך מהמשימה הבאה ברשימה.
 
@@ -210,6 +237,7 @@ No dependency is mandatory in the core: each loads only when its tool is used, a
 - In a clean clone: pull --rebase → lint → `pnpm test:flake-scan` (must print "no flaky patterns found") → build → hub build:page → `pnpm ui:check:all` (needs the web build; Chrome via `CHROME_PATH` or /usr/bin/google-chrome) → full tests (NODE_OPTIONS=--max-old-space-size=4096)
   → bump all package.json → commit with the repo's configured git identity (name and GitHub nickname only; no email)
   → push main → `git push -qf origin HEAD:release`.
+- Every 5th release (with the security + performance scan): run `pnpm audit:checklist` and work through `docs/audits/audit-<version>.md` (6 points: security, sandbox, quota, 390 px, RTL, performance).
 - Then send_later ~20 min to check `gh run list -b release` and /api/version → updates 2/3, 3/3.
 - After the release is available: nothing to do by hand. KesherAI prepares itself (the drain: no new inbox task or agent routine starts),
   installs once the running work ends, and continues it after the restart; a running game never holds an update.
