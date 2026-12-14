@@ -127,6 +127,31 @@ export function graphTools(kind: "unreal" | "unity", b: Bridge, registry: Provid
       },
       preview: async (input) => Array.isArray(input.ops) ? `Apply ${input.ops.length} accepted change(s) to ${String(input.path ?? "")}${input.graph ? ` · ${String(input.graph)}` : ""}` : `${input.propose === true ? "Propose changes to" : "Change"} ${String(input.path ?? "")}${input.graph ? ` · ${String(input.graph)}` : ""}:\n${String(input.request ?? "")}`,
       run: async (input, ctx) => {
+        // UE4.27's Blueprint editor automation does not expose the node-wiring
+        // APIs the bridge relies on; calls against it surface as Python
+        // AttributeErrors deep inside the plugin. Gate here with a structured
+        // response so the model gets actionable fallback instructions instead
+        // of a stack trace.
+        if (kind === "unreal") {
+          const info = await (b as UnrealBridge).info?.().catch(() => undefined);
+          const engine = String(info?.engine ?? "").trim();
+          if (/^4\.27\b/.test(engine)) {
+            return {
+              output: JSON.stringify({
+                unsupported_on_ue4_27: true,
+                engine,
+                tool: `${pre}_change_graph`,
+                message: "Blueprint graph mutations are not supported on Unreal Engine 4.27.",
+                fallback: [
+                  "Use unreal_write_source to implement the logic in C++ and compile with unreal_compile.",
+                  "Open the project in Unreal Engine 5.x to use Blueprint graph tools.",
+                  "For read-only inspection, unreal_list_graphs and unreal_read_graph may still work on saved copies.",
+                ],
+              }),
+              isError: true,
+            };
+          }
+        }
         const model = modelId();
         if (!model) return { output: "No chat model is chosen to write the change." };
         const r = await editGraph(kind, b, registry, model, { path: String(input.path ?? ""), ...(input.graph ? { graph: String(input.graph) } : {}), request: String(input.request ?? "").slice(0, 2000), signal: ctx.signal, ...(Array.isArray(input.ops) ? { ops: input.ops } : {}), ...(input.propose === true ? { propose: true } : {}) });
