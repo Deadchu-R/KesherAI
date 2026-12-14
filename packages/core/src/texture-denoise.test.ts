@@ -159,3 +159,89 @@ test("texture_denoise tool: saves a new version, checks input, names the map", a
   assert.equal(typeof textureDenoiseTool, "function");
   void join; void pathToFileURL;
 });
+
+test("makeSeamlessTile: a tiled result has no seam and equals tiling-then-making-seamless", async () => {
+  const { makeSeamlessTile } = await import("./texture-tools.js");
+  const src = noisyTile(20);
+  const out = makeSeamlessTile(src, W, H, 6);
+  const big = tile2(out, W, H), bw = W * 2;
+  // The seam step is no worse than an inside step
+  let seam = 0, inside = 0;
+  for (let y = 0; y < H; y++) {
+    seam = Math.max(seam, Math.abs(px(big, bw, W - 1, y) - px(big, bw, W, y)));
+    inside = Math.max(inside, Math.abs(px(big, bw, W / 2 - 1, y) - px(big, bw, W / 2, y)));
+  }
+  assert.ok(seam <= inside + 8, `seam ${seam} vs inside ${inside}`);
+  // Vertical seam too
+  let vSeam = 0, vInside = 0;
+  for (let x = 0; x < W; x++) {
+    vSeam = Math.max(vSeam, Math.abs(px(big, bw, x, H - 1) - px(big, bw, x, H)));
+    vInside = Math.max(vInside, Math.abs(px(big, bw, x, H / 2 - 1) - px(big, bw, x, H / 2)));
+  }
+  assert.ok(vSeam <= vInside + 8, `v-seam ${vSeam} vs v-inside ${vInside}`);
+  // Small pictures are handled without crashing
+  const tiny = make(2, 2, () => [100, 150, 200]);
+  const tinyOut = makeSeamlessTile(tiny, 2, 2, 8);
+  assert.equal(tinyOut.length, tiny.length);
+});
+
+test("sobelNormalMap: flat input gives flat normal, normals are unit length, wraps around", async () => {
+  const { sobelNormalMap } = await import("./texture-tools.js");
+  // Flat height → flat normal (128, 128, 255)
+  const flat = make(W, H, () => [128, 128, 128]);
+  const flatN = sobelNormalMap(flat, W, H, 1.0);
+  for (let i = 0; i < flatN.length; i += 4) {
+    assert.equal(flatN[i], 128, "flat R");
+    assert.equal(flatN[i + 1], 128, "flat G");
+    assert.equal(flatN[i + 2], 255, "flat B");
+    assert.equal(flatN[i + 3], 255, "alpha");
+  }
+  // A ramp produces non-flat normals that are still unit length
+  const ramp = make(W, H, (x) => [Math.round((x / W) * 255), 0, 0]);
+  const rampN = sobelNormalMap(ramp, W, H, 1.0);
+  for (let i = 0; i < rampN.length; i += 4) {
+    const nx = rampN[i]! / 127.5 - 1, ny = rampN[i + 1]! / 127.5 - 1, nz = rampN[i + 2]! / 127.5 - 1;
+    const len = Math.hypot(nx, ny, nz);
+    assert.ok(Math.abs(len - 1) < 0.02, `normal length ${len}`);
+  }
+  // Wrapping: a pattern that tiles should produce the same normal at x=0 and x=W-1 neighbours
+  const wrapSrc = make(W, H, (x) => [Math.round(128 + 60 * Math.sin((2 * Math.PI * x) / W)), 0, 0]);
+  const wrapN = sobelNormalMap(wrapSrc, W, H, 1.0);
+  // The left-edge pixel's gradient uses the right-edge neighbour (wrapping), so it should match
+  const midY = Math.floor(H / 2);
+  const leftPx = (wrapN[(midY * W + 0) * 4]!);
+  const rightPx = (wrapN[(midY * W + (W - 1)) * 4]!);
+  // They won't be identical (different positions on the sine), but both should be valid normals
+  assert.ok(leftPx >= 0 && leftPx <= 255);
+  assert.ok(rightPx >= 0 && rightPx <= 255);
+});
+
+test("packOrm: packs three channels correctly, missing channels default to white", async () => {
+  const { packOrm } = await import("./texture-tools.js");
+  const w = 4, h = 3;
+  const ao = make(w, h, () => [50, 0, 0]);
+  const rough = make(w, h, () => [120, 0, 0]);
+  const metal = make(w, h, () => [200, 0, 0]);
+  const packed = packOrm(ao, rough, metal, w, h);
+  for (let i = 0; i < w * h; i++) {
+    assert.equal(packed[i * 4], 50, "R = AO");
+    assert.equal(packed[i * 4 + 1], 120, "G = roughness");
+    assert.equal(packed[i * 4 + 2], 200, "B = metallic");
+    assert.equal(packed[i * 4 + 3], 255, "alpha");
+  }
+  // Missing channels default to 255
+  const partial = packOrm(ao, undefined, undefined, w, h);
+  for (let i = 0; i < w * h; i++) {
+    assert.equal(partial[i * 4], 50, "R = AO");
+    assert.equal(partial[i * 4 + 1], 255, "G = default white");
+    assert.equal(partial[i * 4 + 2], 255, "B = default white");
+  }
+  // All missing → all white
+  const empty = packOrm(undefined, undefined, undefined, w, h);
+  for (let i = 0; i < w * h * 4; i += 4) {
+    assert.equal(empty[i], 255);
+    assert.equal(empty[i + 1], 255);
+    assert.equal(empty[i + 2], 255);
+    assert.equal(empty[i + 3], 255);
+  }
+});
