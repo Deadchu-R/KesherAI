@@ -162,3 +162,18 @@ test("quick ask: thinking has its own room on top of the answer's; the caller's 
   assert.equal(a.ok, true);
   assert.match(!b.ok ? b.error : "", /waited in line/);
 });
+
+test("quick ask: the local model answers as many at once as it has slots (2 for a game's round), more wait in line", async () => {
+  let running = 0;
+  let most = 0;
+  const turn: ModelTurn = async () => {
+    most = Math.max(most, ++running);
+    await new Promise((r) => setTimeout(r, 40));
+    running--;
+    return { text: "ok", toolCalls: [] };
+  };
+  const q = new QuickAsk(deps({ localAllowed: () => true, localSlots: () => 2, turns: { "llamacpp/qwen": turn } }));
+  const rs = await Promise.all(Array.from({ length: 5 }, () => q.ask({ prompt: "x", maxTokens: 10, prefer: "local" })));
+  assert.deepEqual(rs.map((r) => r.ok), [true, true, true, true, true]);
+  assert.equal(most, 2);
+});

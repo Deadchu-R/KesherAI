@@ -1218,7 +1218,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   /** Cloud folders found on this computer (OneDrive, Google Drive, Dropbox, iCloud), to back up to with one click. */
   app.get("/api/sync/suggestions", async () => cloudFolders());
 
-  app.put<{ Body: { activeModels?: Record<string, string>; syncFolder?: string | null; remote?: { enabled?: boolean; keepAwake?: boolean }; numberMatch?: boolean; blockHighRiskPhone?: boolean; quickAsk?: { localModel?: string | null; daytime?: boolean; idleMinutes?: number } } }>("/api/settings", async (req, reply) => {
+  app.put<{ Body: { activeModels?: Record<string, string>; syncFolder?: string | null; remote?: { enabled?: boolean; keepAwake?: boolean }; numberMatch?: boolean; blockHighRiskPhone?: boolean; quickAsk?: { localModel?: string | null; daytime?: boolean; idleMinutes?: number; parallel?: number } } }>("/api/settings", async (req, reply) => {
     const b = req.body ?? {};
     // The quick-answer model (quick-ask.ts): a GGUF file, whether a small one may run in the daytime, its idle minutes.
     if (b.quickAsk !== undefined) {
@@ -1228,6 +1228,8 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       if (q.localModel !== undefined && q.localModel !== null && (typeof q.localModel !== "string" || !/\.gguf$/i.test(q.localModel) || q.localModel.length > 500)) return reply.code(400).send({ error: "quickAsk.localModel must be a .gguf file (or null)" });
       if (q.daytime !== undefined && typeof q.daytime !== "boolean") return reply.code(400).send({ error: "quickAsk.daytime must be true or false" });
       if (q.idleMinutes !== undefined && (!Number.isInteger(q.idleMinutes) || q.idleMinutes < 1 || q.idleMinutes > 1440)) return reply.code(400).send({ error: "quickAsk.idleMinutes must be 1–1440" });
+      if (q.parallel !== undefined && (!Number.isInteger(q.parallel) || q.parallel < 1 || q.parallel > 4)) return reply.code(400).send({ error: "quickAsk.parallel must be 1–4" });
+      if (typeof q.parallel === "number") s.config.quickAsk.parallel = q.parallel;
       if (q.localModel === null) delete s.config.quickAsk.localModel;
       else if (typeof q.localModel === "string") s.config.quickAsk.localModel = q.localModel;
       if (typeof q.daytime === "boolean") s.config.quickAsk.daytime = q.daytime;

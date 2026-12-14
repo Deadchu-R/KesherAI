@@ -606,6 +606,8 @@ export const KesherConfigSchema = z.object({
       daytime: z.boolean().default(true),
       /** Minutes without asks before it is unloaded (long, so a game's gap between turns never unloads it; also at night). */
       idleMinutes: z.number().int().min(1).max(1440).default(30),
+      /** Asks it answers at once, each with 32K of context (Qwen3.5 9B: 1 = 6.2 GB, 2 = 6.9 GB; a round of 9 calls 97 s vs 63 s). */
+      parallel: z.number().int().min(1).max(4).default(2),
     })
     .prefault({}),
   /** Protecting the graphics card: temperature limit, unloading idle models, low priority (see gpu-guard.ts). */

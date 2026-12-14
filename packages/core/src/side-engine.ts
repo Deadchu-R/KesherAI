@@ -43,13 +43,15 @@ export class SideEngine {
    * Loads a model beside the main one (a model already there is unloaded first).
    *
    * @param modelPath - A GGUF file the caller already checked (allowed folder, a real GGUF).
+   * @param opts.parallel - Asks it answers at once (llama.cpp slots; default 1).
+   * @param opts.extraArgs - More llama-server arguments (e.g. `-c`), after the main engine's.
    * @returns Its model id.
    */
-  async load(modelPath: string): Promise<string> {
+  async load(modelPath: string, opts: { parallel?: number; extraArgs?: string[] } = {}): Promise<string> {
     const binary = this.deps.binary();
     if (!binary) throw new Error("Install the engine first (Models → Chat).");
     await this.stop();
-    this.engine = new LlamaEngine({ label: "beside the main model", dir: this.deps.dir, binaryPath: binary, ...(this.deps.version ? { version: this.deps.version } : {}), port: await freePort(), args: this.deps.args, parallel: 1, ...(this.deps.gpuPlan ? { gpuPlan: this.deps.gpuPlan } : {}) });
+    this.engine = new LlamaEngine({ label: "beside the main model", dir: this.deps.dir, binaryPath: binary, ...(this.deps.version ? { version: this.deps.version } : {}), port: await freePort(), args: [...this.deps.args, ...(opts.extraArgs ?? [])], parallel: opts.parallel ?? 1, ...(this.deps.gpuPlan ? { gpuPlan: this.deps.gpuPlan } : {}) });
     await this.engine.load(modelPath);
     this.deps.registry.remove(SIDE_PROVIDER);
     this.deps.registry.add({ id: SIDE_PROVIDER, type: "openai-compatible", name: "KesherAI engine, beside (llama.cpp)", location: "local", baseUrl: this.engine.baseUrl, apiKey: this.engine.apiKey, options: { llamaCpp: { slots: () => this.engine?.slots() ?? 0 } } });
@@ -70,6 +72,11 @@ export class SideEngine {
   endpoint(): { baseUrl: string; apiKey: string } | undefined {
     const e = this.engine;
     return e && e.status().running && e.status().modelPath ? { baseUrl: e.baseUrl, apiKey: e.apiKey } : undefined;
+  }
+
+  /** @returns How many asks it answers at once (0 while nothing is loaded). */
+  slots(): number {
+    return this.engine?.slots() ?? 0;
   }
 
   /** Unloads it (frees its memory) and stops offering it. */

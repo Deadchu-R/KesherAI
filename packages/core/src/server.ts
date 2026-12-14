@@ -1361,6 +1361,11 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       if (file) return quickLocalAllowed({ game, inWindow, bytes: file.size, daytime: config.quickAsk.daytime });
       return !game && inWindow;
     },
+    localSlots: () => {
+      const st = besideEngine().status();
+      const ours = !!config.quickAsk.localModel && st.running && st.modelPath?.toLowerCase() === config.quickAsk.localModel.toLowerCase();
+      return ours ? Math.max(1, besideEngine().slots()) : config.quickAsk.localModel ? config.quickAsk.parallel : 1;
+    },
     localModel: () => (config.quickAsk.localModel && !worker ? QUICK_ID : config.activeModels.chat && isLocalModel(config.activeModels.chat) ? config.activeModels.chat : undefined),
     cloudModels: () => [`${FREE_POOL_PROVIDER}/auto`, ...(config.activeModels.chat && !isLocalModel(config.activeModels.chat) ? [config.activeModels.chat] : [])],
     turn: (id, think) => {
@@ -1373,7 +1378,16 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
         // Loaded beside the main model on the first ask; one load at a time.
         const modelId = await quickLoad(async () => {
           const st = besideEngine().status();
-          return st.running && st.modelId && st.modelPath?.toLowerCase() === file.path.toLowerCase() ? st.modelId : besideEngine().load(file.path);
+          if (st.running && st.modelId && st.modelPath?.toLowerCase() === file.path.toLowerCase()) return st.modelId;
+          // N asks at once with 32K of context each; when the card has no room for that, one at a time.
+          const n = config.quickAsk.parallel;
+          try {
+            return await besideEngine().load(file.path, { parallel: n, extraArgs: ["-c", String(32768 * n)] });
+          } catch (e) {
+            if (n <= 1) throw e;
+            console.info(`[quick-ask] ${n} at once did not load (${(e as Error).message.slice(0, 120)}); one at a time`);
+            return besideEngine().load(file.path, { parallel: 1, extraArgs: ["-c", "32768"] });
+          }
         });
         quickUsed = Date.now();
         quickRunning++;

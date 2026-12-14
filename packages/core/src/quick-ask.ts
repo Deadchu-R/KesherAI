@@ -102,6 +102,8 @@ export interface QuickAskDeps {
   localModel: () => string | undefined;
   /** The cloud chat models to try, in order (each a registry id). */
   cloudModels: () => string[];
+  /** How many asks the local model answers at once (its llama.cpp slots); unset: one. */
+  localSlots?: () => number;
   /** The model's turn (model-turn.ts `modelTurnFor`). */
   turn: (modelId: string, think?: AskThink) => ModelTurn;
   /** The clock (a fake in tests). */
@@ -158,8 +160,8 @@ class Lane {
   private busy = 0;
   private readonly waiting: Array<() => void> = [];
 
-  /** @param size - How many may run at once. */
-  constructor(private readonly size: number) {}
+  /** @param size - How many may run at once (read at each ask: the local model's slots can change). */
+  constructor(private readonly size: number | (() => number)) {}
 
   /**
    * Waits for a place (or gives up when the signal aborts) and returns the function that frees it.
@@ -167,7 +169,7 @@ class Lane {
    * @param signal - Aborts the wait.
    */
   async take(signal: AbortSignal): Promise<() => void> {
-    if (this.busy >= this.size) {
+    if (this.busy >= Math.max(1, typeof this.size === "number" ? this.size : this.size())) {
       await new Promise<void>((resolve, reject) => {
         const go = (): void => {
           signal.removeEventListener("abort", stop);
@@ -223,7 +225,7 @@ export function jsonOnly(s: string): string {
  */
 export class QuickAsk {
   private readonly cloud = new Lane(QUICK_ASK_LIMITS.cloudParallel);
-  private readonly local = new Lane(QUICK_ASK_LIMITS.localParallel);
+  private readonly local = new Lane(() => this.deps.localSlots?.() ?? QUICK_ASK_LIMITS.localParallel);
   private counts: DayCounts = { day: "", asks: 0, done: 0, failed: 0, timeouts: 0, msTotal: 0 };
   private readonly now: () => number;
 
