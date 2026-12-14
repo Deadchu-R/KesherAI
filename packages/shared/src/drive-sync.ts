@@ -405,6 +405,9 @@ export class DriveSync {
   /** The state (mutated in place, saved through `save`). */
   readonly state: DriveSyncState;
   private flushing: Promise<FlushResult> | undefined;
+  /** See {@link DriveSync.topRevs}. */
+  private revs: Map<string, number> | undefined;
+  private compactLeft = 0;
 
   private constructor(opts: DriveSyncOptions) {
     this.opts = opts;
@@ -470,6 +473,7 @@ export class DriveSync {
     const files: DriveSyncState["files"] = {};
     for (const f of await listAll(this.drive, RECORD_FILE_PREFIX)) if (headOfName(f.name)) files[f.id] = { name: f.name, at: f.createdAt };
     this.state.files = files;
+    this.revs = undefined;
     this.state.changeToken = token;
   }
 
@@ -480,7 +484,10 @@ export class DriveSync {
       const page = await this.drive.changes(token);
       for (const c of page.changes) {
         if (c.removed) delete this.state.files[c.fileId];
-        else if (c.file && headOfName(c.file.name)) this.state.files[c.fileId] = { name: c.file.name, at: c.file.createdAt };
+        else if (c.file && headOfName(c.file.name)) {
+          this.state.files[c.fileId] = { name: c.file.name, at: c.file.createdAt };
+          this.noteRev(c.file.name);
+        }
       }
       if (page.newStartPageToken) {
         this.state.changeToken = page.newStartPageToken;
@@ -488,6 +495,31 @@ export class DriveSync {
       }
       token = page.nextPageToken!;
     }
+  }
+
+  /**
+   * The highest revision among the known files of each facet, kept up to date as files are added (a write used to walk
+   * every file). Never lowered when a file goes: a revision number only has to be above the others, not next to them.
+   */
+  private topRevs(): Map<string, number> {
+    if (!this.revs) {
+      this.revs = new Map();
+      for (const f of Object.values(this.state.files)) this.noteRev(f.name);
+    }
+    return this.revs;
+  }
+
+  /** Counts a file's revision in {@link DriveSync.topRevs} (once that index exists). */
+  private noteRev(name: string): void {
+    const h = headOfName(name);
+    if (!h || !this.revs) return;
+    const k = facetKey(h.kind, h.id);
+    if (h.rev > (this.revs.get(k) ?? 0)) this.revs.set(k, h.rev);
+  }
+
+  /** Files compaction found it may delete but left for a later call (its per-call limit); 0 until it first runs. */
+  get compactPending(): number {
+    return this.compactLeft;
   }
 
   /** The files of each facet, the winner first. */
@@ -551,11 +583,8 @@ export class DriveSync {
    * @param id - The record id.
    */
   nextRev(kind: SyncKind, id: string): number {
-    let rev = this.state.records[facetKey(kind, id)]?.head.rev ?? 0;
-    for (const f of Object.values(this.state.files)) {
-      const h = headOfName(f.name);
-      if (h && h.kind === kind && h.id === id) rev = Math.max(rev, h.rev);
-    }
+    const k = facetKey(kind, id);
+    let rev = Math.max(this.state.records[k]?.head.rev ?? 0, this.topRevs().get(k) ?? 0);
     for (const o of this.state.outbox) {
       const h = headOfName(o.name);
       if (h && h.kind === kind && h.id === id) rev = Math.max(rev, h.rev);
@@ -627,6 +656,7 @@ export class DriveSync {
         box.shift();
         sent++;
         this.state.files[info.id] = { name: item.name, at: info.createdAt };
+        this.noteRev(item.name);
         const head = headOfName(item.name);
         const local = head && this.state.records[facetKey(head.kind, head.id)];
         if (local && head && recordFileName(local.head) === item.name) local.file = info.id;
@@ -641,7 +671,8 @@ export class DriveSync {
 
   /**
    * Deletes files no device needs any more (any device may run it; a file already gone is fine): a revision once a
-   * newer one of its facet has existed for {@link SYNC_LIMITS.compactAfterMs}; a whole task (every facet) once its
+   * newer one of its facet has existed for {@link SYNC_LIMITS.compactAfterMs} ({@link SYNC_LIMITS.agentCompactAfterMs} for an
+   * agent snapshot); a whole task (every facet) once its
    * run has been done for {@link SYNC_LIMITS.doneKeepMs}; a tombstone after {@link SYNC_LIMITS.tombstoneKeepMs}; an
    * agent snapshot after {@link SYNC_LIMITS.agentKeepMs}. Forgotten facets also leave this device's records.
    *
@@ -658,7 +689,7 @@ export class DriveSync {
     for (const [k, list] of facets) {
       const win = list[0]!;
       const age = win.at ? now - win.at : 0;
-      if (age >= L.compactAfterMs) for (const f of list.slice(1)) drop.add(f.id);
+      if (age >= (win.head.kind === "agent" ? L.agentCompactAfterMs : L.compactAfterMs)) for (const f of list.slice(1)) drop.add(f.id);
       if ((win.head.deleted && age >= L.tombstoneKeepMs) || (win.head.kind === "agent" && age >= L.agentKeepMs)) {
         for (const f of list) drop.add(f.id);
         forget.add(k);
@@ -670,12 +701,28 @@ export class DriveSync {
         for (const f of list) drop.add(f.id);
         forget.add(k);
       }
+    // A few deletes at once (one at a time, a backlog of 200,000 took days); the first error stops the rest and is
+    // thrown after what was deleted is saved, so the next call goes on from there.
+    const queue = [...drop].slice(0, maxDeletes);
     let deleted = 0;
-    for (const id of drop) {
-      if (deleted >= maxDeletes) break;
-      await this.drive.delete(id);
-      delete this.state.files[id];
-      deleted++;
+    let failed: unknown;
+    const lane = async (): Promise<void> => {
+      for (let id = queue.shift(); id !== undefined && failed === undefined; id = queue.shift()) {
+        try {
+          await this.drive.delete(id);
+        } catch (e) {
+          failed ??= e;
+          return;
+        }
+        delete this.state.files[id];
+        deleted++;
+      }
+    };
+    await Promise.all(Array.from({ length: Math.max(1, L.compactParallel) }, lane));
+    this.compactLeft = drop.size - deleted;
+    if (failed !== undefined) {
+      await this.save();
+      throw failed;
     }
     // A record whose files are all gone was compacted (here, or by another device: only compaction deletes a facet's
     // winning file). Records still waiting in the outbox, or never sent, stay.

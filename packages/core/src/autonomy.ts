@@ -39,6 +39,13 @@ export const CODE_PATH = "#/task-inbox?code";
 /** The 6 package.json files a release bumps (the Companion's is the sixth: its in-app version is the app's) (the project's release recipe, AGENTS.md). */
 export const VERSION_FILES = ["package.json", "apps/desktop/package.json", "apps/web/package.json", "packages/agent/package.json", "packages/core/package.json", "packages/companion/package.json"] as const;
 
+/**
+ * Version files that follow the release from whatever they hold: hand releases (AGENTS.md lists five files) left the
+ * Companion's behind (0.6.569 while the app was 0.6.632, found 13.12), and the strict check then stopped every
+ * self-release. The others must hold the version being replaced.
+ */
+export const FOLLOW_VERSION_FILES: ReadonlySet<string> = new Set(["packages/companion/package.json"]);
+
 /** The base branch PRs go to. */
 const BASE = "main";
 
@@ -909,7 +916,9 @@ export class AutonomyLoop {
       if ((await git(["worktree", "add", "--detach", dir, sha])).code !== 0) throw new Error("could not make the release copy");
       for (const f of VERSION_FILES) {
         const file = join(dir, ...f.split("/"));
-        await writeFile(file, setVersion(await readFile(file, "utf8"), from, version));
+        const text = await readFile(file, "utf8");
+        const own = FOLLOW_VERSION_FILES.has(f) ? /"version"\s*:\s*"([^"]+)"/.exec(text)?.[1] ?? from : from;
+        await writeFile(file, setVersion(text, own, version));
       }
       if ((await git(["add", "--", ...VERSION_FILES], dir)).code !== 0) throw new Error("git add failed");
       if ((await git(["commit", "--quiet", "--no-verify", "-m", plan.message], dir)).code !== 0) throw new Error("git commit failed");

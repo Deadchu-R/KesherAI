@@ -86,8 +86,8 @@ export interface RunOutcome {
 
 const MAX_LINE = 1_000_000;
 const MAX_RESULT = 20_000;
-/** Variables that would make the CLI bill an API key instead of the user's subscription. */
-const DROP_ENV = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ELECTRON_RUN_AS_NODE"];
+/** Environment variables the CLI never gets: an API key must never bill or read as a sign-in, and Node stays in Node mode. */
+export const DROP_ENV = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ELECTRON_RUN_AS_NODE"];
 
 const cut = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);

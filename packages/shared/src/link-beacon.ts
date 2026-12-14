@@ -1,8 +1,9 @@
 /**
  * Finding the computer again when its internet address changes (Roee, 2026-11-17: "I want the student to connect to
  * her computer from anywhere without hassle"). A quick Cloudflare address changes when KesherAI restarts; the phone
- * then knew only the old one. Now the computer leaves its new address, encrypted, in a public ntfy topic; the phone
- * reads it there when the old address does not answer.
+ * then knew only the old one. Now the computer leaves its new address, encrypted, under a topic only the phone can
+ * name: on the paired hub (Roee 12.12 "hub route": apps/hub `/api/beacon`), else in a public ntfy topic; the phone
+ * reads it there (the hub first) when the old address does not answer.
  *
  * Both the topic's name and the encryption key come from the phone's own key, which only the phone and the computer
  * know: the computer keeps the SHA-256 of each device key (device-keys.ts), the phone hashes the key it holds. So

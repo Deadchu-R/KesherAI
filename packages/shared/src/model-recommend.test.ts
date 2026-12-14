@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PICK_MODELS, mergePickModels, needGb, parseCuratedUpdate, rankForTask, recommendPerTask } from "./model-recommend.js";
+import { PICK_MODELS, exactVramFit, mergePickModels, needGb, parseCuratedUpdate, rankForTask, recommendPerTask } from "./model-recommend.js";
 
 test("parseCuratedUpdate keeps valid rows, drops broken ones, clamps quality", () => {
   const good = { id: "new-9b", name: "New 9B", quant: "Q4_K_M", weightsGb: 5.5, kvGbPer32k: 0.5, refTps: 100, quality: { chat: 140, code: 70, bogus: 5 } };
@@ -53,4 +53,38 @@ test("a small card spills the big models last and flags them; a tiny computer dr
 test("needGb grows with the context", () => {
   const m = PICK_MODELS[0]!;
   assert.ok(needGb(m, 65_536) > needGb(m, 32_768));
+});
+
+test("exactVramFit accounts for weights, mmproj, Q8_0 KV cache and overhead", () => {
+  const GB = 1024 ** 3;
+  const fit = exactVramFit({
+    weightsBytes: 17 * GB,
+    quantFactor: 1.05,
+    mmprojBytes: 1 * GB,
+    kvQ80BytesPerToken: 32,
+    contextTokens: 32_768,
+    vramBytes: 24 * GB,
+  });
+  assert.equal(fit.fits, true);
+  assert.equal(fit.weightsLoaded, Math.round(17 * GB * 1.05));
+  assert.equal(fit.mmproj, 1 * GB);
+  assert.equal(fit.kvCache, 32 * 32_768);
+  assert.equal(fit.overhead, 512 * 1024 ** 2);
+  assert.equal(fit.total, fit.weightsLoaded + fit.mmproj + fit.kvCache + fit.overhead);
+  assert.equal(fit.freeAfter, 24 * GB - fit.total);
+});
+
+test("exactVramFit rejects when the model exceeds VRAM", () => {
+  const GB = 1024 ** 3;
+  const fit = exactVramFit({
+    weightsBytes: 30 * GB,
+    quantFactor: 1.08,
+    mmprojBytes: 0,
+    kvQ80BytesPerToken: 64,
+    contextTokens: 65_536,
+    vramBytes: 24 * GB,
+    runtimeOverheadBytes: 0,
+  });
+  assert.equal(fit.fits, false);
+  assert.ok(fit.freeAfter < 0);
 });

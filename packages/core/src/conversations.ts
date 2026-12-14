@@ -1,4 +1,5 @@
 import type { Checkpoints } from "./checkpoints.js";
+import { cloudNeedsToolSearch } from "./cloud-tool-search.js";
 import { UNTRUSTED_RULE } from "./browser-safety.js";
 import { gateControlTools } from "./control-gate.js";
 import { ControlLog } from "./control-policy.js";
@@ -18,7 +19,7 @@ import { basename, dirname, isAbsolute, join, parse as parsePath, resolve as res
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { LightJobs, worthRewriting } from "./light-model.js";
-import { AgentSession, CODE_TOOLS, EffortCalibrator, effortTurn, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
+import { AgentSession, STOP_LEFT_BEHIND_NOTE, CODE_TOOLS, EffortCalibrator, effortTurn, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
 import { detectHardwareCached } from "@kesher/downloads";
 import { stuckMinutes, stuckResumePrompt, stuckStopActive, branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, thinkingLevels, type ThinkingLevel, type AgentEvent, type RerouteReason, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark, type RunChoice } from "@kesher/shared";
 import { heavyGate } from "./heavy-gate.js";
@@ -1149,17 +1150,21 @@ export class ConversationManager {
           }, this.deps.board ? [dirname(this.deps.board.file)] : [])
         : undefined;
     if (outside) this.outside.set(id, outside);
-    // Tool search for local models with many tools: the everyday tools in full, the rest loaded on demand.
-    const toolSearch = (): string[] | undefined => {
-      const c = this.deps.library.summary(id);
-      const model = c?.modelId ?? "";
-      let local = true;
+    // Tool search for local models with many tools: the everyday tools in full, the rest loaded on demand. A cloud
+    // model too when this chat's tools are bigger than the budget (a big MCP server: cloud-tool-search.ts); decided
+    // once here, so the cloud's prompt cache keeps the same tool list from turn to turn.
+    const cloudSearch = cloudNeedsToolSearch(tools, this.deps.config.toolSearch);
+    /** Whether this chat's model runs on this computer (read each time: the model can change). */
+    const isLocal = (): boolean => {
       try {
-        local = this.deps.registry.resolve(model).provider.location !== "cloud";
+        return this.deps.registry.resolve(this.deps.library.summary(id)?.modelId ?? "").provider.location !== "cloud";
       } catch {
-        local = true;
+        return true;
       }
-      if (!(local && this.deps.config.toolSearch !== false)) return undefined;
+    };
+    const toolSearch = (): string[] | undefined => {
+      const local = isLocal();
+      if (!(local ? this.deps.config.toolSearch !== false : cloudSearch)) return undefined;
       // A Unity chat gets every Unity tool in full, so the model never works blind and guesses.
       // Only in a chat that is about Unity: the project is chosen for the whole app, and every other chat paid
       // ~1,600 tokens of Unity tools plus its guide (found on the PC: 8,300 tokens before the first word).
@@ -1218,7 +1223,7 @@ export class ConversationManager {
         const note = [missing, intentNote(r.intent, r.tools), musicNote(r.music, r.tools), scheduleNote(r.recurring, r.tools)].filter(Boolean).join("\n") || undefined;
         // Model size per turn: a simple message on a local chat goes to the small model loaded beside the main one.
         const kind = this.deps.library.summary(id)?.kind ?? conversation.kind;
-        const small = this.deps.config.smallTurns !== false && kind !== "code" && toolSearch() && isSimpleTurn(text, r.groups) ? this.deps.smallModel?.() : undefined;
+        const small = this.deps.config.smallTurns !== false && kind !== "code" && isLocal() && toolSearch() && isSimpleTurn(text, r.groups) ? this.deps.smallModel?.() : undefined;
         const main = this.deps.library.summary(id)?.modelId ?? conversation.modelId;
         return { tools: missing ? [...r.tools, OFFER_INSTALL_TOOL] : r.tools, ...(r.noSearch ? { hide: SEARCH_TOOLS } : {}), ...(note ? { note } : {}), ...(small && small !== main && !gated?.gate ? { small: { modelId: small, model: modelTurnFor(this.deps.registry, small, undefined, "other") } } : {}), ...(gated?.gate ? { gate: gated.gate } : {}), ...(gated?.translate ? { translate: gated.translate } : {}) };
       },
@@ -1263,6 +1268,8 @@ export class ConversationManager {
       web: () => withFilter(this.deps.library.summary(id)?.web, this.deps.config.webFilter, this.deps.tor?.installed() === true),
       // The chat's computer choice for heavy work (Settings of the chat: the model menu's "Heavy work" row).
       runOn: () => this.deps.library.summary(id)?.runOn,
+      // The default noise filter of command output (Settings › Models › model team; unset = light).
+      outputFilter: () => this.deps.config.chat?.outputFilter,
       // A blocked page once more through Tor, when it is installed and the chat did not switch it off.
       viaTor: () => {
         const tor = this.deps.tor;
@@ -1296,8 +1303,10 @@ export class ConversationManager {
       void this.noteWorking(id, e.status === "running" || e.status === "waiting");
     });
     // A chat that failed goes into the fault log (its own doctor reads it).
-    session.on("event", (e: { type: string; status?: string; message?: string }) => {
+    session.on("event", (e: { type: string; status?: string; message?: string; text?: string }) => {
       if (e.type === "status" && e.status === "error") this.deps.faults?.add({ kind: "chat", where: `chat (${session.modelId})`, message: e.message ?? "failed", chatId: id });
+      // A step that ignored Stop (13.12): logged by name, so the next one shows which call does not watch the abort.
+      if (e.type === "note" && e.text?.startsWith(STOP_LEFT_BEHIND_NOTE)) this.deps.faults?.add({ kind: "chat", where: `chat (${session.modelId})`, message: `Stop left a step behind: ${e.text.slice(STOP_LEFT_BEHIND_NOTE.length).trim()}`, chatId: id });
     });
     // Unity: one Undo step per turn (unity-turns.ts). The turn's first Unity change opens a named group; its end folds
     // every step since into it, so one Ctrl+Z in Unity takes back the whole turn.
@@ -2615,6 +2624,16 @@ export class ConversationManager {
    */
   liveEvents(id: string): readonly AgentEvent[] | undefined {
     return this.opening.has(id) ? undefined : this.sessions.get(id)?.events;
+  }
+
+  /**
+   * Whether a chat is working on a turn right now (only an open chat can be).
+   *
+   * @param id - The chat.
+   * @returns true while its session is busy.
+   */
+  isBusy(id: string): boolean {
+    return this.sessions.get(id)?.busy === true;
   }
 
   /**

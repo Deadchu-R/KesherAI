@@ -36,12 +36,15 @@ test("the hook logs the route pattern, not the address with its ids", async () =
 test("the loop-lag watch sees a blocked loop", async () => {
   const lines: string[] = [];
   const stop = startLoopLagMonitor((l) => lines.push(l), 300);
-  await new Promise((r) => setTimeout(r, 50));
-  // Hold the loop for a margin far above the threshold, so a slow runner's timer jitter cannot hide it.
-  const until = Date.now() + 1000;
-  while (Date.now() < until) { /* hold the loop */ }
-  // Wait for the window that saw it (polling, not one fixed wait), up to 5 s.
-  for (let i = 0; i < 100 && !lines.some((l) => /^\[perf\] loop-lag ms=\d+/.test(l)); i++) await new Promise((r) => setTimeout(r, 50));
+  const seen = () => lines.some((l) => /^\[perf\] loop-lag ms=\d+/.test(l));
+  // Hold the loop for a margin far above the threshold, then wait for the window that saw it (polling, up to 2 s).
+  // Up to three holds: on a busy Windows CI runner one window was missed once (13.12) while the monitor works.
+  for (let attempt = 0; attempt < 3 && !seen(); attempt++) {
+    await new Promise((r) => setTimeout(r, 50));
+    const until = Date.now() + 1000;
+    while (Date.now() < until) { /* hold the loop */ }
+    for (let i = 0; i < 40 && !seen(); i++) await new Promise((r) => setTimeout(r, 50));
+  }
   stop();
   assert.ok(lines.some((l) => /^\[perf\] loop-lag ms=\d+/.test(l)), lines.join("\n"));
 });

@@ -1,0 +1,264 @@
+{
+  "group": "דפדפן ומחשב · Browser & computer",
+  "now": "2026-12-13T08:00:00Z",
+  "boards": [
+    {
+      "id": "AutonomyBudgetDefaultHe",
+      "title": "הגדרות › בטיחות בדפדפן ובמחשב: שורת \"תקציב צעדים\" — 40 צעדים (ברירת מחדל) והסבר שזו גם התקרה",
+      "titleEn": "Settings › Browser and computer safety: the \"step budget\" row at 40 steps (default), with the line that it is also the ceiling",
+      "route": "#/settings/developers",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 700,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/control/settings",
+          "json": {
+            "mode": "manual",
+            "helperMode": "manual",
+            "skipAllowed": false,
+            "js": "ask",
+            "sensitive": [
+              "portal.mycorp.example"
+            ],
+            "blocked": [
+              "ads.tracker.example"
+            ],
+            "helperAlways": false,
+            "stepBudget": 40
+          }
+        },
+        {
+          "url": "**/api/control/decisions*",
+          "json": {
+            "decisions": [
+              {
+                "at": "2026-11-21T09:58:00Z",
+                "kind": "browser",
+                "tool": "browser_open",
+                "site": "shop.example",
+                "decision": "allow",
+                "by": "user"
+              },
+              {
+                "at": "2026-11-21T10:00:00Z",
+                "helper": "כותב המייל",
+                "kind": "browser",
+                "tool": "browser_type",
+                "site": "mail.example.com",
+                "target": "textbox \"To\"",
+                "decision": "allow",
+                "by": "user"
+              },
+              {
+                "at": "2026-11-21T10:02:00Z",
+                "kind": "computer",
+                "tool": "computer_invoke",
+                "app": "notepad",
+                "target": "Button \"Save\"",
+                "decision": "allow",
+                "by": "reviewer"
+              },
+              {
+                "at": "2026-11-21T10:03:00Z",
+                "helper": "Researcher",
+                "kind": "browser",
+                "tool": "browser_click",
+                "site": "bank.example",
+                "target": "link \"Transfer\"",
+                "decision": "expired",
+                "by": "timeout"
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".autonomy-budget"
+        },
+        {
+          "top": ".autonomy-budget"
+        }
+      ]
+    },
+    {
+      "id": "AutonomyBudgetCustomHe",
+      "title": "אותה שורה עם ערך שנבחר: 80 צעדים",
+      "titleEn": "The same row with a chosen value: 80 steps",
+      "route": "#/settings/developers",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 700,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/control/settings",
+          "json": {
+            "mode": "manual",
+            "helperMode": "manual",
+            "skipAllowed": false,
+            "js": "ask",
+            "sensitive": [
+              "portal.mycorp.example"
+            ],
+            "blocked": [
+              "ads.tracker.example"
+            ],
+            "helperAlways": false,
+            "stepBudget": 80
+          }
+        },
+        {
+          "url": "**/api/control/decisions*",
+          "json": {
+            "decisions": [
+              {
+                "at": "2026-11-21T09:58:00Z",
+                "kind": "browser",
+                "tool": "browser_open",
+                "site": "shop.example",
+                "decision": "allow",
+                "by": "user"
+              },
+              {
+                "at": "2026-11-21T10:00:00Z",
+                "helper": "כותב המייל",
+                "kind": "browser",
+                "tool": "browser_type",
+                "site": "mail.example.com",
+                "target": "textbox \"To\"",
+                "decision": "allow",
+                "by": "user"
+              },
+              {
+                "at": "2026-11-21T10:02:00Z",
+                "kind": "computer",
+                "tool": "computer_invoke",
+                "app": "notepad",
+                "target": "Button \"Save\"",
+                "decision": "allow",
+                "by": "reviewer"
+              },
+              {
+                "at": "2026-11-21T10:03:00Z",
+                "helper": "Researcher",
+                "kind": "browser",
+                "tool": "browser_click",
+                "site": "bank.example",
+                "target": "link \"Transfer\"",
+                "decision": "expired",
+                "by": "timeout"
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".autonomy-budget"
+        },
+        {
+          "top": ".autonomy-budget"
+        }
+      ]
+    },
+    {
+      "id": "AutonomyBudgetEn",
+      "title": "השורה באנגלית",
+      "titleEn": "The row in English",
+      "route": "#/settings/developers",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 700,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/control/settings",
+          "json": {
+            "mode": "manual",
+            "helperMode": "manual",
+            "skipAllowed": false,
+            "js": "ask",
+            "sensitive": [
+              "portal.mycorp.example"
+            ],
+            "blocked": [
+              "ads.tracker.example"
+            ],
+            "helperAlways": false,
+            "stepBudget": 40
+          }
+        },
+        {
+          "url": "**/api/control/decisions*",
+          "json": {
+            "decisions": [
+              {
+                "at": "2026-11-21T09:58:00Z",
+                "kind": "browser",
+                "tool": "browser_open",
+                "site": "shop.example",
+                "decision": "allow",
+                "by": "user"
+              },
+              {
+                "at": "2026-11-21T10:00:00Z",
+                "helper": "כותב המייל",
+                "kind": "browser",
+                "tool": "browser_type",
+                "site": "mail.example.com",
+                "target": "textbox \"To\"",
+                "decision": "allow",
+                "by": "user"
+              },
+              {
+                "at": "2026-11-21T10:02:00Z",
+                "kind": "computer",
+                "tool": "computer_invoke",
+                "app": "notepad",
+                "target": "Button \"Save\"",
+                "decision": "allow",
+                "by": "reviewer"
+              },
+              {
+                "at": "2026-11-21T10:03:00Z",
+                "helper": "Researcher",
+                "kind": "browser",
+                "tool": "browser_click",
+                "site": "bank.example",
+                "target": "link \"Transfer\"",
+                "decision": "expired",
+                "by": "timeout"
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".autonomy-budget"
+        },
+        {
+          "top": ".autonomy-budget"
+        }
+      ]
+    }
+  ]
+}

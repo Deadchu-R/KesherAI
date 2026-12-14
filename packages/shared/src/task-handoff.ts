@@ -155,6 +155,12 @@ export function pickHandoff(t: FailoverTask, rooms: Partial<Record<Executor, Exe
   const prefer: readonly FailoverTarget[] = t.size === "S" ? ["local", "opencode"] : ["antigravity", "ghostcli"];
   const order = cleanFailoverOrder(kind, s[kind]);
   const ranked = [...order.filter((x) => prefer.includes(x)), ...order.filter((x) => !prefer.includes(x))];
+  // "Only this executor" is the user's lock: the leftover stays there (13.12: 34 "Only GhostCLI" tasks were handed on to
+  // OpenCode Go and waited there for its daily cap while GhostCLI sat idle).
+  if (t.onlyThis) {
+    const own = stopped as FailoverTarget;
+    return order.includes(own) && !failoverBlock(t, own, rooms[own]) ? { to: own, why: "only this executor" } : undefined;
+  }
   const twice = stopsInRow(chain, stopped) >= 2;
   const tries = [...ranked.filter((x) => x !== stopped), ...(!twice && ranked.includes(stopped as FailoverTarget) ? [stopped as FailoverTarget] : [])];
   for (const to of tries) {

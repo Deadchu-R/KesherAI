@@ -57,3 +57,25 @@ test("chat guard: off (the setting, a persona or a group chat) means no advice",
   assert.equal(chatGuardOn({ group: ["a", "b"] }), false, "group chat");
   assert.equal(chatGuardOn({ unattended: true }), false, "self-work and the inbox have their own guard");
 });
+
+test("chat guard: tool results and compactions of a search loop are not progress; an autonomous turn stops", async () => {
+  const { EventEmitter } = await import("node:events");
+  let t = 1_000_000;
+  const chat = Object.assign(new EventEmitter(), { notes: [] as string[], stopped: 0, runGuardAdvice: () => undefined, note(x: string) { this.notes.push(x); }, stop() { this.stopped++; } });
+  const stuck: number[] = [];
+  const off = watchChatTurns(chat, { on: () => false, limits: () => ({ maxMinutes: 600 }), now: () => t, everyMs: 5, autoStop: () => 15, onStuck: (m) => stuck.push(m) });
+  const emit = (e: object) => chat.emit("event", e);
+  emit({ type: "status", status: "running" });
+  emit({ type: "user", text: "embed Readability" });
+  for (let i = 0; i < 20; i++) {
+    t += 60_000;
+    emit({ type: "tool_call", callId: `c${i}`, name: "search", input: { pattern: i % 2 ? "docx_save_guard" : "test_docx_save_guard" } });
+    emit({ type: "tool_result", callId: `c${i}`, name: "search", ok: true, output: "" });
+    if (i % 3 === 0) emit({ type: "compacted", upTo: i, summary: "…" });
+    await new Promise((r) => setTimeout(r, 12));
+  }
+  off();
+  assert.equal(chat.stopped, 1, "stopped once");
+  assert.deepEqual(stuck, [15]);
+  assert.ok(chat.notes.some((n) => n.startsWith("Stopped: no progress")));
+});

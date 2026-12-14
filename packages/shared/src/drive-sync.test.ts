@@ -277,3 +277,27 @@ test("compaction: old revisions after 24 h, done tasks after 90 days, tombstones
   assert.ok(gone.length >= 1);
   assert.deepEqual(fake.names(), ["key.1"], "the key file stays");
 });
+
+test("compaction: an agent snapshot's older revisions go after an hour, a few at a time, and what is left is counted", async () => {
+  const fake = new FakeDrive();
+  const pc = await device(fake, "pc1");
+  const id = "a-0123456789abcdef0123";
+  for (let i = 0; i < 6; i++) {
+    await pc.write("agent", id, { type: "agent", title: "run", source: "inbox", state: "running" });
+    fake.now += 1000;
+  }
+  assert.equal(pc.nextRev("agent", id), 7, "the next revision is above every file, without walking them");
+  const count = () => fake.names().filter((n) => n.startsWith("r1.")).length;
+  assert.equal(count(), 6);
+  assert.equal(await pc.compact(), 0, "nothing is an hour old yet");
+  assert.equal(pc.compactPending, 0);
+  fake.now += SYNC_LIMITS.agentCompactAfterMs;
+  assert.equal(await pc.compact(3), 3, "at most the limit");
+  assert.equal(pc.compactPending, 2, "the rest waits for the next call");
+  assert.equal(await pc.compact(), 2);
+  assert.equal(pc.compactPending, 0);
+  assert.equal(count(), 1, "the newest snapshot stays");
+  assert.equal(pc.records().length, 1);
+  await pc.write("agent", id, { type: "agent", title: "run", source: "inbox", state: "done" });
+  assert.equal(pc.nextRev("agent", id), 8);
+});

@@ -210,6 +210,8 @@ export interface KesherServices {
   toolExposure?: import("./tool-exposure.js").ToolExposure;
   /** The lead chat's channel to Claude (lead-inbox.ts; the MCP tools kesher_lead_inbox and kesher_lead_reply). */
   leadInbox?: import("./lead-inbox.js").LeadInbox;
+  /** The lead session's life signs, its hold on updates and its resume after a restart (lead-session.ts). */
+  leadSession?: import("./lead-session.js").LeadSession;
   /** The lead's morning pass and its decision memory (lead-morning.ts). */
   leadMorning?: import("./lead-morning.js").LeadMorning;
   /** The link to the Kesher Cloud hub (off until the user turns it on). */

@@ -1,0 +1,308 @@
+{
+  "group": "סוכנים · Agents",
+  "now": "2026-12-12T10:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/task-inbox?*",
+      "method": "GET",
+      "json": {
+        "settings": {
+          "enabled": true,
+          "paused": false,
+          "repo": "D:/Projects/KesherAI",
+          "branch": "kesher-inbox",
+          "fetchMinutes": 10,
+          "dailyCap": 10,
+          "maxMinutes": 30,
+          "model": "",
+          "allowedPaths": [],
+          "forbiddenPaths": [],
+          "commands": [
+            "pnpm -s typecheck"
+          ],
+          "notWhileGame": true,
+          "notWhileEditor": false,
+          "gpuBusyPercent": 0
+        },
+        "today": {
+          "date": "2026-12-12",
+          "used": 4
+        },
+        "busy": {
+          "free": true,
+          "reasons": []
+        },
+        "runHere": true,
+        "project": "KesherAI",
+        "lastFetch": {
+          "$agoMs": "2m"
+        },
+        "tasks": [
+          {
+            "executor": "auto",
+            "risk": "low",
+            "base": "main",
+            "allowedPaths": [
+              "apps/web/"
+            ],
+            "forbiddenPaths": [],
+            "check": "pnpm -s typecheck",
+            "maxMinutes": 30,
+            "maxFiles": 6,
+            "from": "claude",
+            "id": "t-0711",
+            "title": "לסדר את רשימת ההורדות בטלפון",
+            "goal": "לסדר את רשימת ההורדות בטלפון",
+            "status": "waiting",
+            "runBy": "ghostcli",
+            "branch": "gh/t-0711",
+            "note": "Stopped: no progress for 15 min (autonomous mode). Back in the queue once.",
+            "stuckStops": 1
+          },
+          {
+            "executor": "auto",
+            "risk": "low",
+            "base": "main",
+            "allowedPaths": [
+              "apps/web/"
+            ],
+            "forbiddenPaths": [],
+            "check": "pnpm -s typecheck",
+            "maxMinutes": 30,
+            "maxFiles": 6,
+            "from": "claude",
+            "id": "t-0712",
+            "title": "לתקן את גלילת הצ'אט כשמגיעה תמונה ארוכה במיוחד מהמחשב לטלפון",
+            "goal": "לתקן את גלילת הצ'אט כשמגיעה תמונה ארוכה במיוחד מהמחשב לטלפון",
+            "status": "failed",
+            "runBy": "opencode",
+            "branch": "op/t-0712",
+            "note": "Stopped: no progress for 15 min (autonomous mode). Stopped a second time: needs review.",
+            "stuckStops": 2
+          },
+          {
+            "executor": "auto",
+            "risk": "low",
+            "base": "main",
+            "allowedPaths": [
+              "apps/web/"
+            ],
+            "forbiddenPaths": [],
+            "check": "pnpm -s typecheck",
+            "maxMinutes": 30,
+            "maxFiles": 6,
+            "from": "claude",
+            "id": "t-0713",
+            "title": "להוסיף ייצוא CSV ליומן השימוש",
+            "goal": "להוסיף ייצוא CSV ליומן השימוש",
+            "status": "running",
+            "runBy": "ghostcli",
+            "branch": "gh/t-0713",
+            "startedAt": {
+              "$agoMs": "6m"
+            },
+            "steps": 4
+          },
+          {
+            "executor": "auto",
+            "risk": "low",
+            "base": "main",
+            "allowedPaths": [
+              "apps/web/"
+            ],
+            "forbiddenPaths": [],
+            "check": "pnpm -s typecheck",
+            "maxMinutes": 30,
+            "maxFiles": 6,
+            "from": "claude",
+            "id": "t-0714",
+            "title": "לקצר את כותרות הכרטיסים",
+            "goal": "לקצר את כותרות הכרטיסים",
+            "status": "waiting",
+            "runBy": "local",
+            "branch": "lo/t-0714"
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/task-inbox",
+      "method": "GET",
+      "json": {
+        "settings": {
+          "enabled": true,
+          "paused": false,
+          "repo": "D:/Projects/KesherAI",
+          "branch": "kesher-inbox",
+          "fetchMinutes": 10,
+          "dailyCap": 10,
+          "maxMinutes": 30,
+          "model": "",
+          "allowedPaths": [],
+          "forbiddenPaths": [],
+          "commands": [
+            "pnpm -s typecheck"
+          ],
+          "notWhileGame": true,
+          "notWhileEditor": false,
+          "gpuBusyPercent": 0
+        },
+        "today": {
+          "date": "2026-12-12",
+          "used": 4
+        },
+        "busy": {
+          "free": true,
+          "reasons": []
+        },
+        "runHere": true,
+        "project": "KesherAI",
+        "lastFetch": {
+          "$agoMs": "2m"
+        },
+        "tasks": [
+          {
+            "executor": "auto",
+            "risk": "low",
+            "base": "main",
+            "allowedPaths": [
+              "apps/web/"
+            ],
+            "forbiddenPaths": [],
+            "check": "pnpm -s typecheck",
+            "maxMinutes": 30,
+            "maxFiles": 6,
+            "from": "claude",
+            "id": "t-0711",
+            "title": "לסדר את רשימת ההורדות בטלפון",
+            "goal": "לסדר את רשימת ההורדות בטלפון",
+            "status": "waiting",
+            "runBy": "ghostcli",
+            "branch": "gh/t-0711",
+            "note": "Stopped: no progress for 15 min (autonomous mode). Back in the queue once.",
+            "stuckStops": 1
+          },
+          {
+            "executor": "auto",
+            "risk": "low",
+            "base": "main",
+            "allowedPaths": [
+              "apps/web/"
+            ],
+            "forbiddenPaths": [],
+            "check": "pnpm -s typecheck",
+            "maxMinutes": 30,
+            "maxFiles": 6,
+            "from": "claude",
+            "id": "t-0712",
+            "title": "לתקן את גלילת הצ'אט כשמגיעה תמונה ארוכה במיוחד מהמחשב לטלפון",
+            "goal": "לתקן את גלילת הצ'אט כשמגיעה תמונה ארוכה במיוחד מהמחשב לטלפון",
+            "status": "failed",
+            "runBy": "opencode",
+            "branch": "op/t-0712",
+            "note": "Stopped: no progress for 15 min (autonomous mode). Stopped a second time: needs review.",
+            "stuckStops": 2
+          },
+          {
+            "executor": "auto",
+            "risk": "low",
+            "base": "main",
+            "allowedPaths": [
+              "apps/web/"
+            ],
+            "forbiddenPaths": [],
+            "check": "pnpm -s typecheck",
+            "maxMinutes": 30,
+            "maxFiles": 6,
+            "from": "claude",
+            "id": "t-0713",
+            "title": "להוסיף ייצוא CSV ליומן השימוש",
+            "goal": "להוסיף ייצוא CSV ליומן השימוש",
+            "status": "running",
+            "runBy": "ghostcli",
+            "branch": "gh/t-0713",
+            "startedAt": {
+              "$agoMs": "6m"
+            },
+            "steps": 4
+          },
+          {
+            "executor": "auto",
+            "risk": "low",
+            "base": "main",
+            "allowedPaths": [
+              "apps/web/"
+            ],
+            "forbiddenPaths": [],
+            "check": "pnpm -s typecheck",
+            "maxMinutes": 30,
+            "maxFiles": 6,
+            "from": "claude",
+            "id": "t-0714",
+            "title": "לקצר את כותרות הכרטיסים",
+            "goal": "לקצר את כותרות הכרטיסים",
+            "status": "waiting",
+            "runBy": "local",
+            "branch": "lo/t-0714"
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/task-inbox/work-list",
+      "json": {
+        "items": []
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "StuckChipHe",
+      "title": "שורות המשימות: הצ'יפ \"נעצר: אין התקדמות\" — בפעם הראשונה חוזר לתור (כתום), בפעם השנייה לבדיקה (אדום); כותרת ארוכה נשברת בטלפון",
+      "titleEn": "Task rows: the \"Stopped for no progress\" chip: first time back in the queue (amber), second time needs review (red); a long title wraps on the phone",
+      "route": "#/task-inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1200
+      },
+      "mocks": [],
+      "steps": [
+        {
+          "wait": ".page"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    },
+    {
+      "id": "StuckChipEn",
+      "title": "שורות המשימות באנגלית: \"Stopped for no progress · back in the queue\" / \"· needs review\"",
+      "titleEn": "Task rows in English: \"Stopped for no progress · back in the queue\" / \"· needs review\"",
+      "route": "#/task-inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 900,
+        "phone": 1200
+      },
+      "mocks": [],
+      "steps": [
+        {
+          "wait": ".page"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    }
+  ]
+}

@@ -19,7 +19,7 @@ import { transcribeWith } from "../speech-tools.js";
 import type { WhisperEngine } from "../whisper.js";
 import { IMAGE_SUPPORT_FILE } from "../chat-tools-media.js";
 import type { LlamaEngine } from "../llamacpp.js";
-import { DEFAULT_ROUTINES, Routines } from "../routines.js";
+import { DEFAULT_ROUTINES, Routines, awaitRoutineChat } from "../routines.js";
 import { buildDigest, DIGEST_FILE, digestSince } from "../inbox-digest.js";
 import type { AgentEvent, InboxState, InboxTaskView } from "@kesher/shared";
 import { runIn } from "../run-in.js";
@@ -48,7 +48,7 @@ export interface InjectRef {
  *   routine runs), the notifier, the settings and Telegram.
  * @returns The routines.
  */
-export function buildRoutines(p: { paths: DataPaths; pipelines: Pipelines; injectRef: InjectRef; chats: () => ConversationManager; notifier: Notifier; config: KesherConfig; telegram: TelegramBridge; engine?: Pick<LlamaEngine, "note" | "status">; othersBusy?: () => boolean; draining?: () => boolean }): Routines {
+export function buildRoutines(p: { paths: DataPaths; pipelines: Pipelines; injectRef: InjectRef; chats: () => ConversationManager; notifier: Notifier; config: KesherConfig; telegram: TelegramBridge; engine?: Pick<LlamaEngine, "note" | "status">; othersBusy?: () => boolean; draining?: () => boolean; localHeld?: (modelId?: string) => boolean }): Routines {
   const { paths, pipelines, injectRef, chats, notifier, config, telegram, engine } = p;
   return new Routines(join(paths.root, "routines.json"), {
     runPipeline: async (id, inputs) => {
@@ -109,19 +109,14 @@ export function buildRoutines(p: { paths: DataPaths; pipelines: Pipelines; injec
         await (await chats().open(c.id))?.session.grant(opts.folder);
       }
       await chats().send(c.id, opts.folder ? `${prompt}\n\n(Your folder for this: ${opts.folder})` : prompt, opts.web ? { web: true } : {});
-      const end = Date.now() + 30 * 60_000;
-      for (;;) {
-        await new Promise((r) => setTimeout(r, 1500));
-        const opened = await chats().open(c.id);
-        const st = opened?.session.info().status;
-        if (st === "waiting") return { ok: true, message: "Waiting for your approval.", link: `#/c/${c.id}` };
-        if (st !== "running" || Date.now() > end) {
-          const last = [...(opened?.session.events ?? [])].reverse().find((e) => e.type === "assistant");
-          const lastErr = [...(opened?.session.events ?? [])].reverse().find((e) => e.type === "status" && e.status === "error");
-          const err = st === "error" && lastErr?.type === "status" ? lastErr.message : undefined;
-          return { ok: st !== "error" && !!last, message: last && last.type === "assistant" ? last.text.replace(/\s+/g, " ").slice(0, 300) : err ? `It stopped: ${err.slice(0, 280)}` : "No answer.", link: `#/c/${c.id}` };
-        }
-      }
+      return awaitRoutineChat({
+        link: `#/c/${c.id}`,
+        stop: () => chats().stop(c.id),
+        look: async () => {
+          const opened = await chats().open(c.id);
+          return opened ? { status: opened.session.info().status, events: opened.session.events } : undefined;
+        },
+      });
     },
     notify: async (title, body, path) => void (await notifier.send({ title, category: "reminders", body: config.notifications.includeText ? body : body.length > 80 ? "Done — open KesherAI to read it." : body, path, tags: ["alarm_clock"] })),
     discard: async (link) => {
@@ -139,6 +134,7 @@ export function buildRoutines(p: { paths: DataPaths; pipelines: Pipelines; injec
     // Also while another program works the graphics card hard (a game, a shader build): a background routine would
     // load a model under it.
     ...(p.draining ? { draining: p.draining } : {}),
+    ...(p.localHeld ? { localHeld: p.localHeld } : {}),
     busy: () => Object.keys(chats().activity()).length > 0 || engine?.status().job?.phase === "loading" || !!p.othersBusy?.(),
   }, Date.now, DEFAULT_ROUTINES);
 }

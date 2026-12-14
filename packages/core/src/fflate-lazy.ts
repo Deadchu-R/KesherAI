@@ -5,6 +5,8 @@
 import { lazyRequire } from "./lazy-deps.js";
 
 type F = typeof import("fflate");
+/** The zip input type (fflate's `Zippable`). */
+export type Zippable = import("fflate").Zippable;
 const f = lazyRequire<F>("fflate", "Zip files", "קבצי zip");
 
 export const zipSync: F["zipSync"] = ((...a: Parameters<F["zipSync"]>) => f().zipSync(...a)) as F["zipSync"];

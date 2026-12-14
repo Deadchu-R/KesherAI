@@ -371,3 +371,13 @@ newreleases.io AnythingLLM v1.15.0; theneuron.ai GPT-5.6 desktop guide.
 ## Padius (found 9.12, from a Hebrew community post; no public site found)
 Claims: one workspace for Claude Code and OpenAI Codex agents, split roles and tasks, several Claude subscriptions with switch when one hits its limit, parallel projects, Git, an agent browser, Remote Control, a local Rust engine; free, uses the user's own subscriptions.
 We have: multi agents with worktrees and a shared board, Git/GitHub, phone remote control, many providers with quota tracking. Missing or partial: per-agent review pane, same-provider account fallback (terms), agent browser (planned), Rust engine (ours is Node/TS), Codex as a working agent. See WORK_LIST 04-08.
+
+### Its post pattern, as a template for KesherAI's launch post (night 12-13; WORK_LIST 08)
+What worked in Padius's post: one promise in the first line ("free, uses the subscriptions you already have"), a short list of what it does, a screenshot, and a feedback ask with exactly five questions, so readers answer instead of just liking it. Our version keeps only claims the code backs today (no several accounts of one provider: their terms; no Rust engine).
+
+Draft (Hebrew first, English under it; fill the screenshot and the link at release):
+- Line 1, the promise: "KesherAI: כל המודלים והסוכנים שלך במקום אחד, על המחשב שלך — חינם, עם המנויים שכבר יש לך." / "KesherAI: all your models and agents in one place, on your own computer: free, with the subscriptions you already have."
+- What it does (5 lines at most): local models that fit your card, picked and tuned for you; agents (Claude Code, Gemini, OpenCode, GhostCLI, local) on one task board, each in its own worktree, with a review before anything lands; the phone (and watch) as a remote for the computer: chats, approvals, the computer's load; quotas of every provider in one strip, and a task waits or moves when one runs out; editors for code, pictures, sound and 3D, plus game engines (Unity, Unreal, Godot) through the chat.
+- One screenshot: the task board with two agents running and the quota strip.
+- The five questions: (1) Which of your subscriptions would you connect first? (2) What would you hand to an agent at night? (3) What stopped you from running a local model so far? (4) What should the phone do for the computer that it does not? (5) What one thing would make you uninstall it?
+- Close: the download link, "Hebrew and English", and where to answer (the post's comments or the feedback form).

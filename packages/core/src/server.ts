@@ -16,7 +16,7 @@ import { claudeUsageRoutes } from "./routes/claude-usage.js";
 import { companionRoutes, readCompanionStatus, runCompanionCommand } from "./routes/companion.js";
 import { homedir, hostname, tmpdir } from "node:os";
 import { LinkWatch } from "./link-watch.js";
-import { LinkBeaconPoster } from "./link-beacon-post.js";
+import { beaconPost, LinkBeaconPoster } from "./link-beacon-post.js";
 import { LipSync } from "./lipsync.js";
 import { basename, join } from "node:path";
 import Fastify from "fastify";
@@ -30,7 +30,7 @@ import { clearCodeIntelCache } from "@kesher/agent";
 import { ensureMemoryWatchdog, registerCache } from "./memory-watchdog.js";
 import { BUILT_IN_FACTORIES, onUsageTelemetry, ProviderRegistry } from "@kesher/providers";
 import { DownloadManager } from "@kesher/downloads";
-import { ASSIGN_CHOICES, beaconSecret, branding, BurnTracker, buildProviderQuotas, cleanQuietHint, features, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL } from "@kesher/shared";
+import { ASSIGN_CHOICES, beaconSecret, branding, BurnTracker, buildProviderQuotas, cleanQuietHint, features, inAutonomousWindow, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL } from "@kesher/shared";
 import type { HelperRunInfo } from "@kesher/shared";
 import { privacyContext } from "./privacy-guard.js";
 import { saveConfig } from "./config.js";
@@ -71,6 +71,7 @@ import { localCall } from "./local-call.js";
 import { connectorUpdates } from "./connector-updates.js";
 import { buildComponents, buildUpdateGuard } from "./server/build-update-guard.js";
 import { buildResume } from "./server/build-resume.js";
+import { buildLeadSession } from "./server/build-lead-session.js";
 import { matchRecommended, scanComputer, scanFolder } from "./model-scan.js";
 import { Prompts } from "./prompts.js";
 import { Notifier } from "./notify.js";
@@ -104,6 +105,7 @@ import { buildGate } from "./server/build-gate.js";
 import { GameWatch } from "./game-watch.js";
 import { TrainingRunner } from "./training-runner.js";
 import { FreeCloudPool, FreeCloudPoolProvider, FREE_POOL_PROVIDER, freeCloudFactory } from "./free-cloud.js";
+import { QuickAsk } from "./quick-ask.js";
 import { FREE_PROVIDER_IDS, freeProvider } from "./free-cloud-catalog.js";
 import { freeCloudFileStore } from "./routes/free-cloud.js";
 import { nextInLineTitle } from "./inbox-runner.js";
@@ -186,6 +188,7 @@ import { trainingRoutes } from "./routes/training.js";
 import { resetRoutes } from "./routes/reset.js";
 import { remoteDeviceRoutes } from "./routes/remote-devices.js";
 import { watchPairingRoutes } from "./routes/watch-pairing.js";
+import { watchChatRoutes } from "./routes/watch-chats.js";
 import { guestRoutes } from "./routes/guests.js";
 import { CanvasStore } from "./canvas.js";
 import { GitHubAuth } from "./github.js";
@@ -208,11 +211,14 @@ import { registerRoutes } from "./server/routes.js";
 import { startEngines } from "./server/start-engines.js";
 import { fallbackModelList } from "./self-work-fallback.js";
 import { buildGameEngines, buildJournal, buildPipelines, buildRoutines, buildSelfWork } from "./server/build-extras.js";
+import { routineLocalHeld } from "./routines.js";
 import { Study } from "./study.js";
 import { VisionService, visionServiceOf } from "./vision-service.js";
 import { WebBuildServer } from "./web-build-server.js";
 import { buildNotifier, buildTelegram, buildTunnel, setupRemoteAccess, watchDisk } from "./server/build-remote.js";
 import { TailscaleWatch } from "./tailscale-watch.js";
+import { openHistoryStore, wireHistory, type HistoryWiring } from "./history-db.js";
+import { historyRoutes } from "./routes/history.js";
 
 export { amdCardOnLinux } from "./server/build-engines.js";
 
@@ -719,7 +725,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const updateDrain = new UpdateDrain();
   // The low-space guard (drive-guard.ts): no new agent task starts while the system drive is almost full.
   const driveGuard = new DriveGuard();
-  const routines = buildRoutines({ paths, pipelines, injectRef, chats: () => services.conversations, notifier, config, telegram, engine, othersBusy: () => guard.othersBusy(), draining: () => updateDrain.pending || driveGuard.paused });
+  const routines = buildRoutines({ paths, pipelines, injectRef, chats: () => services.conversations, notifier, config, telegram, engine, othersBusy: () => guard.othersBusy(), draining: () => updateDrain.pending || driveGuard.paused, localHeld: (modelId) => routineLocalHeld(registry, modelId ?? config.activeModels.chat, config.taskInbox.autonomousHours, Date.now()) });
   void routines.start();
   const { unityCli, unrealBridge, gameCheckpoints } = buildGameEngines(paths, config, persist);
   // The Godot editor's link (KesherAI Bridge addon); Godot editors are looked for once, for the chat's tools.
@@ -895,6 +901,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   services.workerHost = options.workerHost;
   services.board = taskBoard;
   services.leadInbox = await new LeadInbox(join(paths.root, "lead-inbox.json")).load();
+  // The lead session (lead-session.ts; 14.12): an active lead holds install-when-free (20 min of quiet ends it, 2 h caps
+  // it), is written down before any restart and resumed after it. The main app only, never a worker.
+  if (!options.worker) services.leadSession = await buildLeadSession(paths.root, services);
   // KesherAI's tools for other AI apps (MCP): the registry reads the chat's tool list; gated by the connector opt-in and the area switches.
   services.toolExposure = new ToolExposure({
     catalog: () => services.conversations.exposableTools(),
@@ -983,6 +992,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     resume: (item) => void services.resume?.push(item).catch(() => undefined),
     lang: () => notifier.lang(),
   });
+  // The PC's local history (history-db.ts): set up after the research library exists, below.
+  let historyWire: HistoryWiring | undefined;
   const taskInbox = buildTaskInbox({
     dispatchModel: { ask: (model, threads) => dispatchEngine.ask(model, threads), peakRssMb: () => dispatchEngine.peakRssMb() },
     config, root: paths.root, board: taskBoard, notifier, guard, registry, freeCloud, chats: () => services.conversations, watchdog,
@@ -991,7 +1002,11 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     lowSpace: () => driveGuard.paused,
     selfWorkDown: () => services.selfWorkDown === true,
     // A finished research task's report also goes into the research library (the Research page).
-    saveReport: (name, text) => services.geminiReader?.saveInboxReport(name, text) ?? Promise.resolve(false),
+    saveReport: async (name, text) => {
+      const wrote = (await services.geminiReader?.saveInboxReport(name, text)) ?? false;
+      if (wrote) await historyWire?.research(name, text);
+      return wrote;
+    },
     // Repeated failures go to Claude through the lead channel (lead-alerts.ts).
     forClaude: (kind, text) => void services.leadInbox?.send(kind, text),
     // A task a Gemini chat agent may take changed (leased, taken in, refused): the outbox goes out again.
@@ -1291,6 +1306,25 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
    * Quotas section, the connector's kesher_quotas and the Provider usage page (GET /api/provider-quotas).
    */
   const burn = new BurnTracker();
+  /** A chat model's provider is on this computer (an unknown model counts as not local). */
+  const isLocalModel = (id: string): boolean => {
+    try {
+      return registry.resolve(id).provider.location !== "cloud";
+    } catch {
+      return false;
+    }
+  };
+  /**
+   * kesher_ask (quick-ask.ts, r-20261213-13): one short answer, no task. The local model only in the autonomous hours
+   * and while no game blocks it; else the free cloud pool, then the active chat model when it is a cloud one (GhostCLI).
+   */
+  const quickAsk = new QuickAsk({
+    localAllowed: async () => inAutonomousWindow(new Date(), config.taskInbox.autonomousHours) && !(services.gameSignal?.blocksLocal() ?? false) && !((await services.gameSignal?.playing())?.length ?? 0),
+    localModel: () => (config.activeModels.chat && isLocalModel(config.activeModels.chat) ? config.activeModels.chat : undefined),
+    cloudModels: () => [`${FREE_POOL_PROVIDER}/auto`, ...(config.activeModels.chat && !isLocalModel(config.activeModels.chat) ? [config.activeModels.chat] : [])],
+    turn: (id) => modelTurnFor(registry, id, undefined, undefined, { unattended: () => true }),
+    log: (line) => console.info(`[quick-ask] ${line}`),
+  });
   const providerQuotas = async () => {
     const st = await taskInbox.state(false);
     const eng = engine.status();
@@ -1299,7 +1333,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       inbox: { agQuota: st.agQuota, relay: st.relay, opencode: st.opencode, opencodeDailyCap: st.settings.opencode?.dailyCap, geminiCode: st.geminiCode, geminiCodeDailyCap: st.settings.geminiCode?.dailyCap, geminiChat: st.geminiChat, geminiChatDailyCap: (st.settings.geminiChat ?? GEMINI_CHAT_DEFAULTS).dailyCap, claude: st.claude, free: st.free, quota: st.quota, moves: await taskInbox.quotaMoves(), limits: taskInbox.limitsView() },
       freeCloud: freeCloud.status().map((p) => ({ ...p, name: freeProvider(p.id)?.name ?? p.id })),
       local: { loaded: eng.running && !!eng.modelPath, ...(eng.modelPath ? { model: eng.modelPath } : {}) },
-    }), Date.now());
+    }).concat(quickAsk.quota() ?? []), Date.now());
   };
   // "Was the PC down?": the last-alive time is written every minute; the start compares it with the system's boot time.
   const pcAlive = new PcAlive(paths.root);
@@ -1469,6 +1503,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       cancel: (id) => services.toolExposure?.cancel(id),
     },
     // kesher_updates: the version and the Updates page's two buttons, through the server's own update routes.
+    // kesher_ask: one quick answer from a chat model (no task, branch or file).
+    ask: (q) => quickAsk.ask(q),
     updates: connectorUpdates(<T,>(method: "GET" | "POST", path: string, body?: unknown) => localCall<T>(config.port, method, path, body)),
     // The connector's approval cards also need "let the connected app answer approval cards" (Settings › MCP server).
     allowApprovals: () => config.mcpServer.allowApprovals === true,
@@ -1712,6 +1748,15 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     onUsageTelemetry((e) => telemetry.log(e.surface, e.usage, e.tokens));
     app.addHook("onClose", async () => { onUsageTelemetry(undefined); telemetry.close(); });
   }
+  // The PC's local history (r-20261203-17): every chat, inbox task and research report is copied into history.db
+  // (node:sqlite) or, on the desktop app's Node 20, into the history/ folder; GET /api/history reads it back.
+  const history = await openHistoryStore(paths.root).catch(() => undefined);
+  if (history) {
+    historyWire = wireHistory(history, { library, inbox: taskInbox, researchDir: () => geminiReader.researchDir(), log: (l) => app.log.warn(l) });
+    const backfill = historyWire.backfill().catch((e) => app.log.warn(`history backfill: ${String(e)}`));
+    app.addHook("onClose", async () => { await backfill; await historyWire?.stop(); history.close(); });
+  }
+  await historyRoutes(app, history);
   // Background work started before the app existed: the reader's timer stops, and the gate's plan restore is awaited,
   // so nothing touches the data folder after close (tests remove it right after; Windows refused while it was open).
   app.addHook("onClose", async () => { services.geminiReader?.stop(); await gateRestore; });
@@ -1741,6 +1786,23 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     approvals: () => services.conversations.pendingApprovals(),
     controlIds: () => new Set(services.conversations.pendingControl().map((c) => c.ev.requestId)),
     answer: async (conversationId, requestId, decision) => !!(await services.conversations.open(conversationId))?.session.approve(requestId, decision),
+  });
+  // The watch's chats, relayed by the phone with its own key (Roee 12.12; a watch's own key never opens them).
+  await watchChatRoutes(app, {
+    list: () => library.listConversations(),
+    summary: (id) => library.summary(id),
+    events: async (id) => services.conversations.liveEvents(id) ?? (await library.getConversation(id))?.events,
+    busy: (id) => services.conversations.isBusy(id),
+    send: async (id, text) => {
+      services.conversations.touch(id);
+      await services.conversations.send(id, text, { web: false });
+      services.notifier.messageFromPhone(id);
+    },
+    stop: async (id) => {
+      if (!(await services.conversations.open(id))) return false;
+      services.conversations.stop(id);
+      return true;
+    },
   });
   await guestRoutes(app, services);
 
@@ -1828,6 +1890,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
           () => (config.remote.anywhere && config.remote.linkBeacon ? services.tunnel.status().url : undefined),
           async () => [...config.remote.devices.filter((d) => !d.scope).map((d) => d.hash), ...(config.remote.token ? [await beaconSecret(config.remote.token)] : [])],
           () => hostname(),
+          // The paired hub first (Roee 12.12 "hub route"); ntfy.sh only without a hub, or when the hub refuses.
+          beaconPost(() => services.hub),
         );
         linkBeacon.start();
       }

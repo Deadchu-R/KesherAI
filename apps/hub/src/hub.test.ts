@@ -900,3 +900,38 @@ test("Companion channel: a phone's sealed command waits for the Companion's poll
   }
   assert.equal(store.queued(comp.id).length, 5);
 });
+
+test("address finder: a PC leaves its sealed address per phone topic; phones read it for a day; others cannot take the topic", async () => {
+  const { hub, tick } = await setup();
+  const pc = await pair(hub, "pc", "PC");
+  const pc2 = await pair(hub, "pc", "Laptop");
+  const phone = await pair(hub, "phone", "Phone");
+  const topic = `kai${"a".repeat(40)}`;
+  const sealed = "A".repeat(40);
+  assert.deepEqual(await hub.beaconPut(pc.token, { topic, sealed }), { ok: true });
+  const got = await hub.beaconGet("5.6.7.8", topic);
+  assert.ok(!isHubError(got) && got.sealed === sealed);
+  // Only a PC writes, only good topics and blobs, and a fresh topic stays with its PC.
+  assert.equal((await hub.beaconPut(phone.token, { topic, sealed }) as { status: number }).status, 403);
+  assert.equal((await hub.beaconPut("nope", { topic, sealed }) as { status: number }).status, 401);
+  assert.equal((await hub.beaconPut(pc.token, { topic: "kaiXYZ", sealed }) as { status: number }).status, 400);
+  assert.equal((await hub.beaconPut(pc.token, { topic, sealed: "x".repeat(2000) }) as { status: number }).status, 400);
+  assert.equal((await hub.beaconPut(pc2.token, { topic, sealed: "B".repeat(40) }) as { status: number }).status, 409);
+  assert.equal((await hub.beaconGet("5.6.7.8", "kai123") as { status: number }).status, 400);
+  assert.equal((await hub.beaconGet("5.6.7.8", `kai${"b".repeat(40)}`) as { status: number }).status, 404);
+  // The same PC replaces its own; after a day it is gone and another PC may use the topic.
+  assert.deepEqual(await hub.beaconPut(pc.token, { topic, sealed: "C".repeat(40) }), { ok: true });
+  assert.equal((await hub.beaconGet("5.6.7.8", topic) as { sealed: string }).sealed, "C".repeat(40));
+  tick(25 * 3_600_000);
+  assert.equal((await hub.beaconGet("5.6.7.9", topic) as { status: number }).status, 404);
+  assert.deepEqual(await hub.beaconPut(pc2.token, { topic, sealed: "B".repeat(40) }), { ok: true });
+});
+
+test("address finder: reads are rate limited per caller address", async () => {
+  const { hub } = await setup();
+  const topic = `kai${"c".repeat(40)}`;
+  let limited = false;
+  for (let i = 0; i <= LIMITS.beaconGet.burst; i++) limited = (await hub.beaconGet("9.9.9.9", topic) as { status: number }).status === 429;
+  assert.ok(limited);
+  assert.equal((await hub.beaconGet("9.9.9.8", topic) as { status: number }).status, 404);
+});

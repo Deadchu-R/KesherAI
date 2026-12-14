@@ -198,12 +198,14 @@ export const HEAVY_AFTER_LOOKS = 2;
 export const LIGHT_AFTER_MS = 60_000;
 
 /**
- * A program's key for the list: lower case without the folder or `.exe`.
+ * A program's key for the list: lower case without the folder or `.exe`. `nvidia-smi pmon` cuts names to 15
+ * characters, so `llama-server.exe` arrives as `llama-server.ex` (found 13.12: KesherAI's own engine then counted as
+ * a game and paused local work); a cut-off `.e` / `.ex` goes too.
  *
  * @param name - A process or game name.
  */
 export function programKey(name: string): string {
-  return name.trim().replace(/^.*[\\/]/, "").replace(/\.exe$/i, "").toLowerCase();
+  return name.trim().replace(/^.*[\\/]/, "").replace(/\.(exe|ex|e)$/i, "").toLowerCase();
 }
 
 /** Why one program counts as a game: which rule, and the number that tripped it (for the "why is this a game" line). */

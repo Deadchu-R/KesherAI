@@ -20,11 +20,25 @@
             </intent-filter>
         </service>
         <receiver android:name="dev.kesherai.notify.ActionReceiver" android:exported="false" />
-        <!-- Answers from the KesherAI Wear OS app (apps/android/wear): only the watch's Data Layer reaches it. -->
+        <!-- Messages from the KesherAI Wear OS app (apps/android/wear): only the watch's Data Layer reaches it, and it
+             acts only on the allowlisted paths (WearRelay). /kesher/state was missing here, so the watch's
+             notification state never arrived. -->
         <service android:name="dev.kesherai.notify.WearAnswerService" android:exported="true">
             <intent-filter>
                 <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/kesher/answer" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/kesher/state" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/kesher/pc/ask" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:path="/kesher/rpc" />
             </intent-filter>
         </service>
         <!-- Other apps' notifications for the Translate block: works only after the owner allows it in Android's

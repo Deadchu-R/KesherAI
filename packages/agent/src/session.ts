@@ -269,6 +269,8 @@ export interface AgentSessionOptions {
   web?(): import("@kesher/shared").WebPrefs | undefined;
   /** The chat's computer choice for heavy work (`Conversation.runOn`), read at each tool call; absent = auto. */
   runOn?(): string | undefined;
+  /** The default noise filter of command output (Settings › Models › model team), read on each tool call; absent = light. */
+  outputFilter?(): import("./output-filter.js").OutputFilterLevel | undefined;
   /** Opens a page through Tor (read on each tool call; absent when Tor is off for this chat). */
   viaTor?(): ((url: string, signal: AbortSignal) => Promise<{ url: string; status: number; type: string; body: string }>) | undefined;
   /** How many tokens the model can read (default 12 000, which fits a 16k-context local model). */
@@ -369,6 +371,38 @@ const SMALL_TURN_CHARS = 16_000;
 
 /** The most steps (model calls) the gate's small model may take for one message before the main model takes over. */
 export const GATE_MAX_STEPS = 4;
+
+/** How long Stop waits for the running step to end before it leaves the step behind and marks the chat stopped. */
+export const STOP_GRACE_MS = 10_000;
+
+/** How long a step that only changes how the final answer is shown (links, translation, language) may take. */
+export const ANSWER_STEP_MS = 60_000;
+
+/**
+ * A promise's value, or undefined when it fails, takes longer than `ms`, or the signal aborts first (the late value is
+ * dropped).
+ *
+ * @param p - The step.
+ * @param ms - Its deadline.
+ * @param signal - The turn's stop.
+ */
+export function settleWithin<T>(p: Promise<T>, ms: number, signal?: AbortSignal): Promise<T | undefined> {
+  if (signal?.aborted) return Promise.resolve(undefined);
+  return new Promise((resolve) => {
+    const done = (v: T | undefined) => {
+      clearTimeout(t);
+      signal?.removeEventListener("abort", onAbort);
+      resolve(v);
+    };
+    const onAbort = () => done(undefined);
+    const t = setTimeout(() => done(undefined), ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+    p.then(done, () => done(undefined));
+  });
+}
+
+/** The note when Stop had to leave a step behind ({@link STOP_GRACE_MS}). */
+export const STOP_LEFT_BEHIND_NOTE = "Stopped. The last step did not end by itself and was left behind. / נעצר. הצעד האחרון לא הסתיים ונעזב.";
 /** The user messages of history the gate's model sees (its context is short): the last few exchanges only. */
 const GATE_HISTORY_TURNS = 3;
 
@@ -496,6 +530,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   private readonly webOf?: () => import("@kesher/shared").WebPrefs | undefined;
   private readonly runOnOf?: () => string | undefined;
   private readonly torOf?: AgentSessionOptions["viaTor"];
+  /** The default output filter of commands (see {@link AgentSessionOptions.outputFilter}). */
+  private readonly outputFilterOf?: AgentSessionOptions["outputFilter"];
   /** Tokens the model can read; see {@link AgentSessionOptions.contextTokens}. */
   contextTokens: number;
   private changes: Array<{ path: string; before: string | null }> = [];
@@ -663,6 +699,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.debugOf = opts.debug;
     this.warnOf = opts.warn;
     this.torOf = opts.viaTor;
+    this.outputFilterOf = opts.outputFilter;
     this.contextTokens = opts.contextTokens ?? 12_000;
     this.now = opts.now ?? (() => new Date());
     this.timeZone = opts.timeZone;
@@ -984,11 +1021,32 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     return answer;
   }
 
-  /** Stops the current work: aborts the model and the running tool, denies open requests. */
+  /**
+   * Stops the current work: aborts the model and the running tool, denies open requests. A step that ignores the abort
+   * (found 13.12: a local-model chat stayed "running" for hours after its stuck-stop and every Stop, and held the
+   * update) is left behind after {@link STOP_GRACE_MS}: the chat is marked stopped so it can be used and updated again.
+   */
   stop(): void {
-    this.abort?.abort();
+    const abort = this.abort;
+    abort?.abort();
     for (const id of [...this.approvals.keys()]) this.approve(id, "deny", "The user pressed Stop.");
     for (const id of [...this.questions.keys()]) this.answer(id, "(The user pressed Stop without answering.)");
+    if (!abort) return;
+    const t = setTimeout(() => {
+      if (this.abort !== abort || !this.busy) return;
+      this.abort = undefined;
+      this.push({ type: "note", text: `${STOP_LEFT_BEHIND_NOTE} (${this.hungStep()})` });
+      this.setStatus("idle");
+      this.onChange?.(this);
+    }, STOP_GRACE_MS);
+    t.unref?.();
+  }
+
+  /** The step a Stop had to leave behind, for the note and the faults log: an open tool call by name, else the model. */
+  private hungStep(): string {
+    const done = new Set(this.events.flatMap((e) => (e.type === "tool_result" ? [e.callId] : [])));
+    const open = this.events.findLast((e) => e.type === "tool_call" && !done.has(e.callId));
+    return open?.type === "tool_call" ? `tool ${open.name}` : `model ${this.modelId}`;
   }
 
   /**
@@ -1925,9 +1983,13 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         // The live translator: each finished sentence of the main model's answer, put into the user's language now.
         const live = !quick && !gated && this.liveTranslate ? new LiveTranslation(this.liveTranslate, (text) => this.push({ type: "translated_delta", turn, text }, false), abort.signal) : undefined;
         const write = live ? (text: string) => (onText(text), live.push(text)) : onText;
-        try {
-          result = quick ?? gated ?? (await this.model({ messages: conversation, tools: lastStep ? [] : this.specs() }, abort.signal, write));
-        } catch (err) {
+        // STATELESS RETRY BOUNDARY: All retries below wrap ONLY the stateless LLM completion call (this.model).
+                  // Tool executions (shell, file, git mutations) happen AFTER this try/catch block and are NEVER re-run
+                  // on retry. Retries here are safe because they only re-invoke the model with the same or adjusted
+                  // conversation context; no side effects occur until tool execution begins below.
+                  try {
+                    result = quick ?? gated ?? (await this.model({ messages: conversation, tools: lastStep ? [] : this.specs() }, abort.signal, write));
+                  } catch (err) {
           // Too long for the model after all (the estimate is in characters; a local server may share its context between
           // chats): take the server's own numbers, make the window smaller and send a shorter conversation once.
           // llama.cpp also answers just "Context size has been exceeded." (found on the PC: a chat from Lichii, after two web searches).
@@ -2014,15 +2076,17 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         }
         let shown = result.text;
         // The final answer without links the app cannot open (invented players and file addresses).
-        if (result.toolCalls.length === 0 && shown) shown = await neutralizeLinks(shown, this.assetExists);
+        // Each step that only changes how the answer is shown has a deadline (found 13.12: a routine's answer came 2.5 h
+        // after the model gave it, every day; on a deadline or Stop the answer is shown as the model wrote it).
+        if (result.toolCalls.length === 0 && shown) shown = (await settleWithin(neutralizeLinks(shown, this.assetExists), ANSWER_STEP_MS, abort.signal)) ?? shown;
         // The live translation of the final answer (the English original stays attached); a failed one falls back to polishAnswer.
-        const translated = live && result.toolCalls.length === 0 && shown.trim() && !abort.signal.aborted ? await live.finish().catch(() => undefined) : undefined;
+        const translated = live && result.toolCalls.length === 0 && shown.trim() && !abort.signal.aborted ? await settleWithin(live.finish(), ANSWER_STEP_MS, abort.signal) : undefined;
         if (translated) shown = translated;
         // The final answer (no more tool calls) in the user's language, when the model wrote it in another one.
         if (!translated && !gated && result.toolCalls.length === 0 && shown.trim() && this.polishAnswer && !abort.signal.aborted) {
           const asked = [...this.messages].reverse().find((m) => m.role === "user");
           const userText = typeof asked?.content === "string" ? withoutNotes(asked.content) : "";
-          const better = await this.polishAnswer(shown, userText, abort.signal).catch(() => undefined);
+          const better = await settleWithin(this.polishAnswer(shown, userText, abort.signal), ANSWER_STEP_MS, abort.signal);
           if (better) shown = better;
         }
         if (shown) this.push({ type: "assistant", turn, text: shown, ...(shown !== result.text ? { original: result.text } : {}), ...(gated ? { by: "gate" as const } : {}) });
@@ -2565,6 +2629,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       ...(this.webOf?.() ? { web: this.webOf()! } : {}),
       ...(this.runOnOf?.() ? { runOn: this.runOnOf()! } : {}),
       ...(this.torOf?.() ? { viaTor: this.torOf()! } : {}),
+      ...(this.outputFilterOf?.() ? { outputFilter: this.outputFilterOf()! } : {}),
       ...(this.unattended ? {} : { handOver: (question: string, info: SignInInfo, watch?: (s: AbortSignal) => Promise<boolean>) => this.handOver(question, info, signal, watch) }),
     };
     // A scoped tool (the browser) is "always allowed" per site, not as a whole.

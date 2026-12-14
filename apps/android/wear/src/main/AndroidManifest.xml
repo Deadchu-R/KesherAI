@@ -4,11 +4,14 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Direct pairing (WatchKey): the watch calls the computer itself on the home network or Tailscale. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="false"
+        android:usesCleartextTraffic="true"
         android:theme="@android:style/Theme.DeviceDefault">
         <uses-library android:name="com.google.android.wearable" android:required="true" />
         <meta-data android:name="com.google.android.wearable.standalone" android:value="false" />
@@ -32,6 +35,15 @@
                 <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/kesher/status" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/kesher/pc/address" />
+            </intent-filter>
+            <!-- The phone's answers to the watch's chat calls (ChatRelay). -->
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/kesher/rpc/result" />
+            </intent-filter>
         </service>
         <!-- The "Approvals waiting" Tile (PendingTileService): the count, the newest ask, a tap opens the app. -->
         <service android:name=".PendingTileService" android:exported="true" android:label="@string/tile_label"
@@ -41,17 +53,7 @@
                 <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
             </intent-filter>
             <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/kesher_pending" />
-            </service>
-            <!-- The Java twin of the Tile (PendingApprovalsTileService.java): onStartListening fetches the pending approval
-                 count from the card store and updates the Tile. -->
-            <service android:name=".PendingApprovalsTileService" android:exported="true" android:label="@string/tile_label"
-                android:icon="@drawable/kesher_pending"
-                android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
-                <intent-filter>
-                    <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
-                </intent-filter>
-                <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/kesher_pending" />
-            </service>
+        </service>
         <!-- The watch-face complication: the pending count as short text. Pushed on every change (CardStore); the
              5-minute period only catches a card that expired in between. -->
         <service android:name=".PendingComplicationService" android:exported="true" android:label="@string/complication_label"

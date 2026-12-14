@@ -240,6 +240,40 @@ test("400/402 fail fast with zero retries: pool skips provider immediately", asy
   assert.equal(status?.state, "paused");
 });
 
+test("a message naming the hour to come back ('try again after <date>') is read as that wait", () => {
+  const now = Date.UTC(2026, 11, 4); // Fri, 04 Dec 2026 00:00 UTC
+  const at = Date.parse("Fri, 04 Dec 2026 04:19:43 GMT");
+  assert.equal(retryAfterMs({}, "503: model overloaded. try again after Fri, 04 Dec 2026 04:19:43 GMT", now), at - now);
+  assert.equal(retryAfterMs({}, "429: model exhausted. try again after Fri, 04 Dec 2026 04:19:43 GMT.", now), at - now);
+  assert.equal(retryAfterMs({}, "try again after 30m", now), 30 * 60_000);
+  assert.equal(retryAfterMs({}, "try again after lunch", now), undefined);
+});
+
+test("a provider that names its return time is skipped until then, not retried in a loop", async () => {
+  const t = setup();
+  const at = "Fri, 04 Dec 2026 04:19:43 GMT";
+  t.fail["fc-groq"] = { status: 503, message: `model overloaded. try again after ${at}` };
+  const first = await t.ask();
+  assert.equal(first.providerId, "fc-openrouter"); // groq's answer was refused, openrouter took it
+
+  // Right after, groq is not asked again: the hour it named has not come.
+  t.calls.length = 0;
+  await t.ask();
+  assert.deepEqual(t.calls, ["fc-openrouter"], "groq waits for the time it named");
+
+  // The state card shows it as limited until exactly that time.
+  const s = t.pool.status().find((x) => x.id === "fc-groq");
+  assert.equal(s?.state, "limited");
+  assert.equal(s?.until, Date.parse(at));
+
+  // Once that time passed, it is tried again.
+  t.fail["fc-groq"] = undefined;
+  t.advance(Date.parse(at) - Date.UTC(2026, 10, 22, 10, 0, 0) + 1000);
+  t.calls.length = 0;
+  await t.ask();
+  assert.deepEqual(t.calls, ["fc-groq"]);
+});
+
 test("RPD exhaustion parks until PT midnight, not UTC midnight", async () => {
   const t = setup();
   // setup()'s clock is fixed at Date.UTC(2026, 10, 22, 10, 0, 0) = Nov 22 2026 10:00 UTC = 02:00 PT.

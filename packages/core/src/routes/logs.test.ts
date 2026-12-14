@@ -108,7 +108,11 @@ test("GET /api/logs/merged: merged by time, limited, refuses unknown sources", a
     } as unknown as KesherServices;
     logRoutes(app, s);
 
-    const src = ((await app.inject({ url: "/api/logs/sources" })).json() as { sources: Array<{ id: string }> }).sources.map((y) => y.id);
+    // Only this test's own two logs: the reader also lists logs of the real computer (Unity's player logs in the
+    // home folder), and on a developer's PC those pushed the list past the five a merge takes (400).
+    const listed = ((await app.inject({ url: "/api/logs/sources" })).json() as { sources: Array<{ id: string }> }).sources.map((y) => y.id);
+    const src = listed.filter((id) => id === "kesher-main" || id === "kesher-faults");
+    assert.equal(src.length, 2);
     const merged = await app.inject({ url: `/api/logs/merged?sources=${src.join(",")}&q=Hub` });
     assert.equal(merged.statusCode, 200);
     const body = merged.json() as { lines: Array<{ source: string; entry: { msg: string; t?: number } }>; matched: number; truncated: boolean };

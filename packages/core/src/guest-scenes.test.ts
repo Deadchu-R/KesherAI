@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { guestEngineProjects, guestPathPrivate, guestProjectFolder } from "./guest-scenes.js";
-import { canSymlink } from "./test-utils.js";
+import { NO_SYMLINK, canSymlink } from "./test-utils.js";
 
 async function shared() {
   const root = await mkdtemp(join(tmpdir(), "kesher-guest-scenes-"));
@@ -33,7 +33,7 @@ test("the engine projects in the shared folder: Godot and Unity, never hidden fo
   ]);
 });
 
-test("a guest's project path: only inside the shared folder, after links; 403 for anything outside", async () => {
+test("a guest's project path: only inside the shared folder, after links; 403 for anything outside", { skip: !(await canSymlink()) && NO_SYMLINK }, async () => {
   const { ws } = await shared();
   assert.match(await guestProjectFolder(ws, "games/level"), /games[\\/]level$/);
   assert.match(await guestProjectFolder(ws, "games\\level"), /games[\\/]level$/);

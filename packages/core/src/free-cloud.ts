@@ -125,7 +125,8 @@ export function nextPtMidnight(now: number): number {
 /**
  * How long a 429 says to wait: `Retry-After` (seconds or a date), then the provider's reset headers
  * (`x-ratelimit-reset-requests`, `x-ratelimit-reset-tokens`, `x-ratelimit-reset` as an epoch in ms or seconds,
- * `ratelimit-reset`), then "try again in 7.66s" in the message. A per-day limit waits for the next 00:00 UTC.
+ * `ratelimit-reset`), then "try again in 7.66s" or "try again after Fri, 04 Dec 2026 04:19:43 GMT" in the
+ * message. A per-day limit waits for the next 00:00 UTC.
  *
  * @param headers - The answer's rate-limit headers (lower-case).
  * @param message - The error text.
@@ -151,6 +152,14 @@ export function retryAfterMs(headers: Record<string, string>, message: string, n
   if (wait === undefined) {
     const m = /try again in\s+([0-9hms.]+)/i.exec(message)?.[1];
     if (m) wait = parseDuration(m);
+  }
+  // "try again after Fri, 04 Dec 2026 04:19:43 GMT": a date in the message (Gemini names the hour itself).
+  if (wait === undefined) {
+    const said = /try again after\s+([^\n]+)/i.exec(message)?.[1]?.replace(/[^A-Za-z0-9]+$/, "").trim();
+    if (said) {
+      const date = Date.parse(said);
+      wait = Number.isNaN(date) ? parseDuration(said) : Math.max(0, date - now);
+    }
   }
   if (/per day|daily|\bRPD\b|free-models-per-day|requests per day/i.test(message)) wait = Math.max(wait ?? 0, nextPtMidnight(now) - now);
   return wait;

@@ -19,6 +19,10 @@ test("rules: a game, a full-screen app, a program set to light, a heavy graphics
   assert.deepEqual(heavyHits(gpu(400, 90), {}), [], "needs more than 500 MB");
   assert.deepEqual(heavyHits(gpu(900, 10), {}), [], "needs more than 30% 3D");
   assert.deepEqual(heavyHits(gpu(9000, 90, "llama-server.exe"), {}), [], "KesherAI's own engines never count");
+  // nvidia-smi pmon cuts names to 15 characters (found 13.12: the engine paused local work as a "game").
+  assert.deepEqual(heavyHits(gpu(9000, 90, "llama-server.ex"), {}), [], "a cut-off name is still KesherAI's engine");
+  assert.equal(programKey("llama-server.ex"), "llama-server");
+  assert.equal(programKey("C:\\Games\\GTA5.exe"), "gta5");
   assert.deepEqual(heavyHits({ games: ["A"], fullscreen: "a.exe" }, {}), ["A"], "one entry per program");
 });
 

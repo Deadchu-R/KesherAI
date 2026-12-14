@@ -57,6 +57,12 @@ jobs:
           mkdir -p _site
           cp -r landing/KesherAI/. _site/
           cp -r docs/api _site/api
+          # release.json: the newest version and its files, so the landing page shows them even when GitHub's API refuses
+          # a visitor (60 unauthenticated requests an hour per address). Same shape the page caches; a failure only skips it.
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=15" > rels.json || echo '[]' > rels.json
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/android-latest" > and.json || echo '{}' > and.json
+          node scripts/site-release-json.mjs rels.json and.json > _site/release.json || rm -f _site/release.json
+          rm -f rels.json and.json
           # The design boards (/design/) come from the last good "Design boards" run (design.yml), which starts this workflow
           # when it has a new set; without one yet the site simply has no /design/.
           # (or from the run named by design_run, when "Design boards" had no deployed site to add its boards to).

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { claudeToolName, gateAskForGame, HOOK_INPUT_MAX, HookRunner, matchesTool, promptHookText, readPromptVerdict, readVerdict, runHookCommand, type HookCommand, type HookExec, type HookResult } from "./plugin-hooks.js";
+import { claudeToolName, gateAskForGame, HOOK_INPUT_MAX, HOOK_KILL_GRACE_MS, HookRunner, matchesTool, promptHookText, readPromptVerdict, readVerdict, runHookCommand, type HookCommand, type HookExec, type HookResult } from "./plugin-hooks.js";
 
 const hook = (over: Partial<HookCommand> = {}): HookCommand => ({ plugin: "acme", root: "/p/acme", event: "PreToolUse", command: "check", timeoutMs: 5000, ...over });
 const result = (over: Partial<HookResult> = {}): HookResult => ({ code: 0, stdout: "", stderr: "", timedOut: false, ...over });
@@ -90,6 +90,17 @@ test("a real command gets the event on stdin, and is killed at its timeout", asy
   assert.equal(echo.stdout, "7:ROOT");
   const slow = await runHookCommand({ command: `${node} -e "setTimeout(()=>{},20000)"`, cwd: undefined, env: {}, stdin: "{}", timeoutMs: 300 });
   assert.equal(slow.timedOut, true);
+});
+
+test("a hook whose own child keeps the output open still answers soon after its timeout", async () => {
+  // The hook starts a second program that shares its output pipes and lives on (on Windows, stopping the shell leaves it).
+  const node = `"${process.execPath}"`;
+  const inner = "setTimeout(()=>{},30000)";
+  const command = `${node} -e "require('child_process').spawn(process.execPath,['-e','${inner}'],{stdio:'inherit'});setTimeout(()=>{},30000)"`;
+  const t0 = Date.now();
+  const r = await runHookCommand({ command, cwd: undefined, env: {}, stdin: "{}", timeoutMs: 300 });
+  assert.equal(r.timedOut, true);
+  assert.ok(Date.now() - t0 < 300 + HOOK_KILL_GRACE_MS + 4_000, `answered after ${Date.now() - t0} ms`);
 });
 
 test("SessionStart runs once before the first message, its output is context and it cannot refuse", async () => {

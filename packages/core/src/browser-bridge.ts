@@ -7,6 +7,7 @@ import { withControlInfo } from "./control-gate.js";
 import { CdpPage, type CdpTransport } from "./cdp.js";
 import { cdpBrowserTools, isCdpRef, snapshotText } from "./browser-cdp-tools.js";
 import { resolveSignIn, SecretFieldError, secretFieldKind } from "./browser-signin.js";
+import { isCardLabel, secretFieldRefusal } from "./secret-fields.js";
 import { ExtensionCdp, extensionHasCdp } from "./browser-ext-cdp.js";
 import { browserFindTool, matchSnapshot } from "./vision-find-tools.js";
 import type { Grounding } from "./vision-service.js";
@@ -792,8 +793,11 @@ export function browserTools(b: BrowserBridge, saveShot?: (data: Buffer, mimeTyp
       preview: async (input, ctx) => `Type "${String(input.text).slice(0, 200)}" into ${await labelOf(input, ctx.signal)}${await onSite(input, ctx.signal)}${input.submit ? " and press Enter" : ""}`,
       async run(input, ctx) {
         // A password or code field: nothing is typed, the sign-in card takes over (signInChecked below).
-        const secret = secretFieldKind(await labelOf(input, ctx.signal)) ?? secretCalls.get(input);
+        const fieldLabel = await labelOf(input, ctx.signal);
+        const secret = secretFieldKind(fieldLabel) ?? secretCalls.get(input);
         if (secret) throw new SecretFieldError(secret);
+        // A card number, CVV/CVC or expiry field (secret-fields.ts): refused, whatever the browser path.
+        if (isCardLabel(fieldLabel)) throw new Error(secretFieldRefusal("card", "write"));
         if (viaCdp(input)) return { output: await b.withCdp(input, async (p) => (await p.type(String(input.ref), String(input.text ?? ""), !!input.submit), snapshotText(p)), ctx.signal) };
         return { output: pageText(await b.call("type", { ref: Number(input.ref), text: String(input.text ?? ""), submit: !!input.submit, tabId: input.tabId, browser: input.browser }, ctx.signal), input) };
       },

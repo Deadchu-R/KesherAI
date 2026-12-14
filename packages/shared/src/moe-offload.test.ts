@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { GgufMoeHeader } from "./gguf-moe.js";
 import { checkLoadSettings } from "./model-args.js";
-import { planMoeOffload, type MoeMachine } from "./moe-offload.js";
+import { detectHardwareProfile, planMoeOffload, type MoeMachine } from "./moe-offload.js";
 
 const GIB = 1024 ** 3;
 /** A header with sizes in GiB (Qwen-like 35B-A3B at about 4 bits, and a gpt-oss-120B-like model). */
@@ -74,9 +74,33 @@ test("a dense model gets no --n-cpu-moe", () => {
 });
 
 test("useOverride gives the same split as an -ot pattern", () => {
-  const p = planMoeOffload(big, gpu(24), { useOverride: true });
-  assert.ok(!p.flags.includes("--n-cpu-moe"));
-  const pattern = p.flags[p.flags.indexOf("-ot") + 1]!;
-  assert.match(pattern, /^blk\\\.\(0\|1\|/);
-  assert.ok(pattern.endsWith("=CPU"));
-});
+    const p = planMoeOffload(big, gpu(24), { useOverride: true });
+    assert.ok(!p.flags.includes("--n-cpu-moe"));
+    const pattern = p.flags[p.flags.indexOf("-ot") + 1]!;
+    assert.match(pattern, /^blk\\\.\(0\|1\|/);
+    assert.ok(pattern.endsWith("=CPU"));
+  });
+
+  test("detectHardwareProfile: RTX 3090 SM86 24 GB + 94 GB RAM caps dense VRAM at 22.5 GB", () => {
+    const p = detectHardwareProfile({ vramTotal: 24 * GIB, computeCap: 8.6 }, 94 * GIB);
+    assert.equal(p.vramTotalGb, 24);
+    assert.equal(p.ramTotalGb, 94);
+    assert.equal(p.computeCap, 8.6);
+    assert.equal(p.denseVramCapGb, 22.5);
+  });
+
+  test("detectHardwareProfile: RTX 3090 SM86 24 GB + 64 GB RAM has no cap", () => {
+    const p = detectHardwareProfile({ vramTotal: 24 * GIB, computeCap: 8.6 }, 64 * GIB);
+    assert.equal(p.denseVramCapGb, undefined);
+  });
+
+  test("detectHardwareProfile: RTX 4090 SM89 24 GB + 94 GB RAM has no cap", () => {
+    const p = detectHardwareProfile({ vramTotal: 24 * GIB, computeCap: 8.9 }, 94 * GIB);
+    assert.equal(p.denseVramCapGb, undefined);
+  });
+
+  test("detectHardwareProfile: no GPU returns zero VRAM and no cap", () => {
+    const p = detectHardwareProfile(undefined, 94 * GIB);
+    assert.equal(p.vramTotalGb, 0);
+    assert.equal(p.denseVramCapGb, undefined);
+  });

@@ -1,0 +1,219 @@
+{
+ "group": "הגדרות · Settings",
+ "now": "2026-12-13T10:00:00Z",
+ "boards": [
+  {
+   "id": "AskAnswersHe",
+   "title": "הגדרות › שעון: \"נענו מהמכשירים\" — מה נענה מהשעון, מהטלפון ומ-ntfy, כולל סיכון גבוה ותשובה שאיחרה",
+   "titleEn": "Settings › Watch: \"Answered from your devices\" — answers from the watch, the phone and ntfy, with a high-risk one and a late tap",
+   "route": "#/settings/watch",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1100,
+    "phone": 1500
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/notifications/answers",
+     "method": "GET",
+     "json": {
+      "answers": [
+       {
+        "at": 1797155820000,
+        "kind": "deny",
+        "via": "watch",
+        "device": "OnePlus 13",
+        "risk": "high",
+        "title": "Run a command: rm -rf build/ (in KesherAI)",
+        "ok": true
+       },
+       {
+        "at": 1797155280000,
+        "kind": "approve",
+        "via": "watch",
+        "device": "OnePlus 13",
+        "risk": "normal",
+        "title": "Edit apps/web/src/App.tsx",
+        "ok": true
+       },
+       {
+        "at": 1797153600000,
+        "kind": "run",
+        "via": "phone",
+        "device": "OnePlus 13",
+        "risk": "normal",
+        "title": "Task r-20261212-08: snapshot upload to Google Drive",
+        "ok": true
+       },
+       {
+        "at": 1797150300000,
+        "kind": "approve",
+        "via": "ntfy",
+        "risk": "normal",
+        "title": "Open a page in the browser pane: github.com",
+        "ok": false
+       },
+       {
+        "at": 1797138000000,
+        "kind": "answer",
+        "via": "phone",
+        "device": "Galaxy Tab",
+        "risk": "normal",
+        "title": "Which branch should the release use? → main",
+        "ok": true
+       },
+       {
+        "at": 1797066000000,
+        "kind": "stop",
+        "via": "watch",
+        "device": "OnePlus 13",
+        "risk": "normal",
+        "title": "מחקר: מחירי טיסות לאתונה בפברואר — עצירה",
+        "ok": true
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "section.ask-answers"
+    }
+   ]
+  },
+  {
+   "id": "AskAnswersEn",
+   "title": "Settings › Watch: Answered from your devices (English)",
+   "titleEn": "Settings › Watch: Answered from your devices (English)",
+   "route": "#/settings/watch",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1100,
+    "phone": 1500
+   },
+   "locale": "en",
+   "mocks": [
+    {
+     "url": "**/api/notifications/answers",
+     "method": "GET",
+     "json": {
+      "answers": [
+       {
+        "at": 1797155820000,
+        "kind": "deny",
+        "via": "watch",
+        "device": "OnePlus 13",
+        "risk": "high",
+        "title": "Run a command: rm -rf build/ (in KesherAI)",
+        "ok": true
+       },
+       {
+        "at": 1797155280000,
+        "kind": "approve",
+        "via": "watch",
+        "device": "OnePlus 13",
+        "risk": "normal",
+        "title": "Edit apps/web/src/App.tsx",
+        "ok": true
+       },
+       {
+        "at": 1797153600000,
+        "kind": "run",
+        "via": "phone",
+        "device": "OnePlus 13",
+        "risk": "normal",
+        "title": "Task r-20261212-08: snapshot upload to Google Drive",
+        "ok": true
+       },
+       {
+        "at": 1797150300000,
+        "kind": "approve",
+        "via": "ntfy",
+        "risk": "normal",
+        "title": "Open a page in the browser pane: github.com",
+        "ok": false
+       },
+       {
+        "at": 1797138000000,
+        "kind": "answer",
+        "via": "phone",
+        "device": "Galaxy Tab",
+        "risk": "normal",
+        "title": "Which branch should the release use? → main",
+        "ok": true
+       },
+       {
+        "at": 1797066000000,
+        "kind": "stop",
+        "via": "watch",
+        "device": "OnePlus 13",
+        "risk": "normal",
+        "title": "מחקר: מחירי טיסות לאתונה בפברואר — עצירה",
+        "ok": true
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "section.ask-answers"
+    }
+   ]
+  },
+  {
+   "id": "AskAnswersEmpty",
+   "title": "הגדרות › שעון: עוד לא נענתה בקשה מהמכשירים",
+   "titleEn": "Settings › Watch: no answers from devices yet",
+   "route": "#/settings/watch",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1100,
+    "phone": 1500
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/notifications/answers",
+     "method": "GET",
+     "json": {
+      "answers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": "section.ask-answers"
+    }
+   ]
+  }
+ ]
+}

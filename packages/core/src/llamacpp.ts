@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { createConnection, createServer } from "node:net";
 import { chmod, mkdir, readdir, rm, stat } from "node:fs/promises";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { totalmem } from "node:os";
 import { parseFit, parseFitPrint, type FitPlan } from "./fit-preview.js";
 import { mtpLayers } from "./gguf.js";
@@ -206,9 +206,9 @@ export async function findLlamaRelease(signal?: AbortSignal): Promise<Release> {
   return withBins;
 }
 
-function run(cmd: string, args: string[]): Promise<void> {
+function run(cmd: string, args: string[], cwd?: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    const p = spawn(cmd, args, { windowsHide: true, stdio: "ignore" });
+    const p = spawn(cmd, args, { windowsHide: true, stdio: "ignore", ...(cwd ? { cwd } : {}) });
     p.on("error", reject);
     p.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`${cmd} exited with ${code}`))));
   });
@@ -225,7 +225,11 @@ function run(cmd: string, args: string[]): Promise<void> {
 export async function extractArchive(archive: string, dest: string): Promise<void> {
   await mkdir(dest, { recursive: true });
   try {
-    await run("tar", ["-xf", archive, "-C", dest]);
+    // The archive by its bare name from its own folder and the target with forward slashes: GNU tar (Git for Windows,
+    // when it comes first on PATH) reads "C:\…" after -f as a remote host and cannot open it after -C; Windows' own
+    // bsdtar takes both forms.
+    const to = process.platform === "win32" ? resolve(dest).replace(/\\/g, "/") : resolve(dest);
+    await run("tar", ["-xf", basename(archive), "-C", to], dirname(archive));
   } catch (err) {
     if (!archive.endsWith(".zip")) throw err;
     await run("unzip", ["-o", "-q", archive, "-d", dest]);
@@ -361,7 +365,7 @@ export class LlamaEngine {
    * @param opts.label - Who runs it, in a few words (`main chat model`, `task dispatcher`…), shown on the Processor card.
    */
   constructor(
-    private readonly opts: { dir: string; binaryPath?: string; version?: string; port: number; args: string[]; label?: string; parallel?: number; mtpDraft?: number; lookup?: boolean; ramCache?: boolean; kindSlots?: boolean; fitTargetMiB?: number; kvType?: "f16" | "q8_0" | "q4_0"; modelArgs?: (modelPath: string) => string[]; gpuPlan?: (modelPath: string) => Promise<GpuPlan>; onLoad?: (modelPath: string) => void },
+    private readonly opts: { dir: string; binaryPath?: string; version?: string; port: number; args: string[]; label?: string; parallel?: number; mtpDraft?: number; lookup?: boolean; ramCache?: boolean; kindSlots?: boolean; draftModel?: string; fitTargetMiB?: number; kvType?: "f16" | "q8_0" | "q4_0"; modelArgs?: (modelPath: string) => string[]; gpuPlan?: (modelPath: string) => Promise<GpuPlan>; onLoad?: (modelPath: string) => void },
   ) {}
 
   /**
@@ -692,9 +696,12 @@ export class LlamaEngine {
    * @param opts.ramCache - The "Keep chats' prompts in RAM" setting (default on).
    * @param opts.ramGiB - The computer's RAM in GB (default: this computer's).
    * @param opts.kindSlots - The "fixed slot per agent kind" setting (default off): see {@link LlamaEngine.kindSlotArgs}.
+   * @param opts.draftModel - Path to a draft model (e.g. 0.5B) for speculative decoding; undefined means off.
+   * @param opts.temp - The sampling temperature of this turn; speculative decoding is disabled above 0.8.
+   * @param opts.strictJson - True when the turn demands strict JSON or tool-call output (speculative decoding hurts reliability there).
    * @returns The arguments to add and a short list of the features turned on (for the log).
    */
-  static speedArgs(args: readonly string[], version: string | undefined, opts: { lookup?: boolean; vision?: boolean; ramCache?: boolean; ramGiB?: number; kindSlots?: boolean } = {}): { args: string[]; features: string[] } {
+  static speedArgs(args: readonly string[], version: string | undefined, opts: { lookup?: boolean; vision?: boolean; ramCache?: boolean; ramGiB?: number; kindSlots?: boolean; draftModel?: string; temp?: number; strictJson?: boolean } = {}): { args: string[]; features: string[] } {
     const build = Number(/^b(\d+)$/.exec(version ?? "")?.[1] ?? 0);
     const add: string[] = [];
     const features: string[] = [];
@@ -703,7 +710,12 @@ export class LlamaEngine {
       features.push("prompt reuse");
     }
     const spec = args.some((a) => a.startsWith("--spec") || a === "-md" || a === "--model-draft");
-    if (build >= 12000 && opts.lookup !== false && !opts.vision && !spec) {
+    const draftAllowed = !opts.vision && (opts.temp ?? 0) <= 0.8 && !opts.strictJson;
+    if (opts.draftModel && draftAllowed && !spec) {
+      add.push("-md", opts.draftModel);
+      features.push(`draft model ${basename(opts.draftModel)}`);
+    }
+    if (build >= 12000 && opts.lookup !== false && !opts.vision && !spec && !(opts.draftModel && draftAllowed)) {
       add.push("--spec-type", "ngram-simple", "--spec-draft-n-max", "16");
       features.push("lookup decoding");
     }
@@ -1282,7 +1294,11 @@ export class LlamaEngine {
       }
     }
     const vision = args.includes("--mmproj");
-    const fast = speed ? LlamaEngine.speedArgs(args, this.opts.version, { ...(this.opts.lookup !== undefined ? { lookup: this.opts.lookup } : {}), ...(this.opts.kindSlots !== undefined ? { kindSlots: this.opts.kindSlots } : {}), ...(this.opts.ramCache !== undefined ? { ramCache: this.opts.ramCache } : {}), vision }) : { args: [], features: [] };
+          // Extract runtime hints for speculative-decoding policy from the existing args when the caller did not pass them explicitly.
+          const tempArg = args.findIndex((a) => a === "--temp" || a === "-t");
+          const tempFromArgs = tempArg >= 0 ? Number(args[tempArg + 1]) : undefined;
+          const strictJson = args.some((a) => a === "--json-schema" || a === "--grammar" || a === "--gbnf");
+          const fast = speed ? LlamaEngine.speedArgs(args, this.opts.version, { ...(this.opts.lookup !== undefined ? { lookup: this.opts.lookup } : {}), ...(this.opts.kindSlots !== undefined ? { kindSlots: this.opts.kindSlots } : {}), ...(this.opts.ramCache !== undefined ? { ramCache: this.opts.ramCache } : {}), ...(this.opts.draftModel !== undefined ? { draftModel: this.opts.draftModel } : {}), vision, ...(tempFromArgs !== undefined && !Number.isNaN(tempFromArgs) ? { temp: tempFromArgs } : {}), strictJson }) : { args: [], features: [] };
     if (fast.features.length) this.log.push(`KesherAI: speed features on: ${fast.features.join(", ")}.`);
     const plain = args;
     args = [...args, ...fast.args];

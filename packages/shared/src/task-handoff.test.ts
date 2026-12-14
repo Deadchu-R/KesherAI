@@ -101,3 +101,8 @@ test("the chain text, in English and Hebrew, with the run going on now", () => {
   assert.equal(handoffChainText([step("ghostcli", "failed", 1)], false, { by: "antigravity", status: "waiting" }), "GhostCLI (failed: 1 file) → Antigravity (waiting)");
   assert.equal(handoffChainText([step("ghostcli")], false), "");
 });
+
+test("an \"only this executor\" task's leftover stays on its executor, never handed on to another", () => {
+  assert.equal(pickHandoff(task({ size: "S", onlyThis: true }), rooms(), FAILOVER_DEFAULTS, [step("ghostcli")])?.to, "ghostcli");
+  assert.equal(pickHandoff(task({ size: "M", onlyThis: true }), rooms({ ghostcli: { open: false } }), FAILOVER_DEFAULTS, [step("ghostcli")]), undefined);
+});

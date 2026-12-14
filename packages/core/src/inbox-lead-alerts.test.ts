@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { InboxTaskView } from "@kesher/shared";
-import { FAILED_ON_MOST, failureReason, rememberFail, sendFailedOnMost, sendTooBigForClaude } from "./inbox-runner.js";
+import { claudeHandoffTarget, FAILED_ON_MOST, failureReason, rememberFail, sendFailedOnMost, sendTooBigForClaude } from "./inbox-runner.js";
 
 const task = (o: Partial<InboxTaskView> = {}): InboxTaskView => ({ id: "t-1", title: "Fix the thing", status: "failed", executor: "auto", ...o }) as InboxTaskView;
 
@@ -62,4 +62,22 @@ test("a Claude Code task held by the quota guard goes to the channel once as tas
   assert.equal(sendTooBigForClaude(task({ id: "t-3", runBy: "claude" }), undefined, () => undefined, asked), false);
   // The failed-on-most set is shared but keyed apart: the same task may still get its failed-on-most message.
   assert.ok(asked.has("big:t-1") && !asked.has("t-1"));
+});
+
+test("claudeHandoffTarget: too large goes to Claude Code while it is free, else to Claude's own agent; the quota guard moves a Claude Code task (r-20261203-71)", () => {
+  const quota = { code: 429 };
+  const off = { code: 409 };
+  // Too large for another executor: Claude Code when nothing holds it, Claude's own agent when something does.
+  assert.equal(claudeHandoffTarget(task({ runBy: "gemini-code" }), undefined), "claude");
+  assert.equal(claudeHandoffTarget(task({ runBy: "gemini-code" }), quota), "opus");
+  assert.equal(claudeHandoffTarget(task({ runBy: "gemini-code" }), off), "opus");
+  assert.equal(claudeHandoffTarget(task({ runBy: "ghostcli", kind: "research" }), undefined), "opus");
+  // A Claude Code task moves only for the quota guard (code 429), never for "off" or "not installed".
+  assert.equal(claudeHandoffTarget(task({ runBy: "claude" }), quota), "opus");
+  assert.equal(claudeHandoffTarget(task({ runBy: "claude" }), off), undefined);
+  assert.equal(claudeHandoffTarget(task({ runBy: "claude" }), undefined), undefined);
+  // Locked to "only this executor", or already on Claude's own agent: it stays.
+  assert.equal(claudeHandoffTarget(task({ runBy: "claude", onlyThis: true }), quota), undefined);
+  assert.equal(claudeHandoffTarget(task({ runBy: "gemini-code", onlyThis: true }), undefined), undefined);
+  assert.equal(claudeHandoffTarget(task({ runBy: "opus" }), quota), undefined);
 });

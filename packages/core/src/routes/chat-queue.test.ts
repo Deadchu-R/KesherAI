@@ -27,6 +27,9 @@ const slowFactory: ProviderFactory = {
     chatWithTools: async (req, signal) => {
       const last = req.messages.at(-1) as AgentMessage;
       if (last.role === "user" && last.content.startsWith("You keep a memory about the user")) return { text: '{"add":[],"forget":[]}', toolCalls: [] };
+      // A helper call (the summary when the chat outgrows its context, as on a PC whose local context is small):
+      // answered at once, so only the chat's own turns wait for the test.
+      if (!req.tools?.length) return { text: "ok", toolCalls: [] };
       // A local chat puts its own part before the first message (session.ts stabilize): hear only what the user typed.
       if (last.role === "user") heard.push(last.content.replace(/^\[Instructions and context for this chat\][\s\S]*?\[End of the instructions and context\]\n\n/, "").replace(/\n*\[KesherAI\][^\n]*/g, "").trimStart());
       await new Promise<void>((done, fail) => {

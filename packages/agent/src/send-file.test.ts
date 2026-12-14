@@ -7,6 +7,18 @@ import { MAX_FILE_CARDS_PER_TURN } from "@kesher/shared";
 import { openInChatTool, resolveSendable, sendFileTool } from "./send-file.js";
 import type { ToolContext } from "./tools.js";
 
+/** Windows without Developer Mode refuses symlinks (EPERM): the link checks then run only in CI. */
+const canLink = await (async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-link-probe-"));
+  try {
+    await writeFile(join(dir, "t"), "");
+    await symlink(join(dir, "t"), join(dir, "l"));
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
 async function setup() {
   const base = await mkdtemp(join(tmpdir(), "kesher-send-"));
   const workspace = join(base, "chat");
@@ -20,7 +32,7 @@ async function setup() {
   return { base, workspace, granted, outside, ctx };
 }
 
-test("send_file path guard: refuses .., outside folders and links out, folders and missing files", async () => {
+test("send_file path guard: refuses .., outside folders and links out, folders and missing files", { skip: !canLink && "symlinks need Developer Mode on Windows" }, async () => {
   const { workspace, outside, ctx } = await setup();
   const c = ctx();
   await assert.rejects(resolveSendable(c, "../secret/key.txt"), /outside|folders/);

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DEFAULT_ROUTINES, Routines, nextRun, pageChange, parseAt } from "./routines.js";
+import { DEFAULT_ROUTINES, Routines, awaitRoutineChat, nextRun, pageChange, parseAt, routineLocalHeld, type RoutineChatLook } from "./routines.js";
 import { waitFor } from "./test-util.js";
 
 test("next run: daily at a time on chosen days, and every N minutes", () => {
@@ -349,4 +349,49 @@ test("foundNothing: small models' ways of saying nothing stay quiet; a real repo
   const { foundNothing } = await import("./routines.js");
   for (const quiet of ["NOTHING", "NO", "No.", "**None**", "N/A", "Nothing new.", "אין", "אין חדש", "כלום", "", "  "]) assert.equal(foundNothing(quiet), true, JSON.stringify(quiet));
   for (const real of ["Unity 6.4 shipped MCP support", "No new Unreal release, but Godot 4.6 beta 2 is out", "לא נמצא עדכון ל-Unreal, אבל Unity 6.4 יצא"]) assert.equal(foundNothing(real), false, real);
+});
+
+test("a routine's chat still running at the limit is stopped (13.12: one ran 6 hours on the local model)", async () => {
+  let t = 0;
+  let stopped = 0;
+  const look = async (): Promise<RoutineChatLook> => ({ status: stopped ? "idle" : "running", events: [{ type: "assistant", text: "Looking for news…" }] });
+  const r = await awaitRoutineChat({ look, stop: () => void stopped++, link: "#/c/x", limitMs: 10_000, now: () => t, sleep: async (ms) => void (t += ms) });
+  assert.equal(stopped, 1, "stopped once");
+  assert.equal(r.ok, false);
+  assert.match(r.message, /^Stopped after 0 min: Looking for news/);
+  // A chat that ends by itself is not stopped.
+  let n = 0;
+  const done = await awaitRoutineChat({ look: async () => ({ status: n++ < 2 ? "running" : "idle", events: [{ type: "assistant", text: "Found 2 items." }] }), stop: () => assert.fail("not stopped"), link: "#/c/y", now: () => 0, sleep: async () => undefined });
+  assert.deepEqual(done, { ok: true, message: "Found 2 items.", link: "#/c/y" });
+});
+
+test("routineLocalHeld: a local model waits outside the autonomous hours; a cloud model and the night never hold", () => {
+  const registry = { resolve: (id: string) => ({ provider: { location: id.startsWith("llamacpp/") ? "local" : "cloud" } }) };
+  const hours = { enabled: true, from: "23:00", to: "08:00" };
+  const day = new Date(2026, 11, 13, 8, 45).getTime();
+  const night = new Date(2026, 11, 13, 2, 46).getTime();
+  assert.equal(routineLocalHeld(registry, "llamacpp/Qwen-27B", hours, day), true, "13.12 08:45: the 27B must not load");
+  assert.equal(routineLocalHeld(registry, "llamacpp/Qwen-27B", hours, night), false);
+  assert.equal(routineLocalHeld(registry, "gemini/flash", hours, day), false);
+  assert.equal(routineLocalHeld(registry, undefined, hours, day), false);
+  assert.equal(routineLocalHeld({ resolve: () => { throw new Error("unknown"); } }, "x", hours, day), false);
+});
+
+test("routines: a start-up prompt routine on a held model stays due and runs once the hold ends", async () => {
+  let now = new Date(2026, 11, 13, 8, 45).getTime();
+  let held = true;
+  const asked: string[] = [];
+  const r = new Routines(join(await mkdtemp(join(tmpdir(), "kesher-rt-hold-")), "routines.json"), {
+    runPrompt: async (_n, prompt) => (asked.push(prompt), { ok: true, message: "ok", link: "#/c/a" }),
+    notify: async () => undefined,
+    localHeld: () => held,
+  }, () => now);
+  await r.save({ name: "Research", schedule: { kind: "startup", delayMinutes: 0 }, action: { type: "prompt", prompt: "news" } });
+  now += 60_000;
+  await r.tick();
+  assert.deepEqual(asked, [], "held: it waits");
+  held = false;
+  await r.tick();
+  assert.deepEqual(asked, ["news"], "runs once the hold ends");
+  r.close();
 });

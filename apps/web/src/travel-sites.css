@@ -10,7 +10,9 @@
 }
 /* The stays price-by-distance map (StayMap in StaysSurface.tsx): the SVG scales to the panel width, never wider. */
 .ts-map { max-width: 100%; }
-.ts-map-svg { display: block; width: 100%; max-width: 100%; height: auto; }
+/* The axes run left to right in both languages (near and cheap is bottom-left), so the labels' text-anchor is read in
+   LTR: in an RTL page "end" would push the right-end distance label past the edge ("km" cut to "kn"). */
+.ts-map-svg { display: block; width: 100%; max-width: 100%; height: auto; direction: ltr; unicode-bidi: isolate; }
 .ts-map-axis { stroke: var(--border, currentColor); stroke-width: 1; opacity: 0.6; }
 .ts-map-tick { fill: currentColor; font-size: 10px; opacity: 0.7; }
 .ts-map-dot { fill: var(--muted, #888); cursor: pointer; }

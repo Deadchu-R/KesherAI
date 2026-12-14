@@ -89,6 +89,63 @@ test("cdp: keys and combinations become key events", async () => {
   await assert.rejects(p.pressKey("NoSuchKey"), /Unknown key/);
 });
 
+/** A checkout page: an e-mail field, a card number with its value, a CVC by name, and an expiry list. */
+const CHECKOUT = {
+  nodes: [
+    { nodeId: "1", role: { value: "RootWebArea" }, name: { value: "Pay" }, childIds: ["2", "3", "4", "5"] },
+    { nodeId: "2", parentId: "1", role: { value: "textbox" }, name: { value: "E-mail" }, value: { value: "dana@x" }, backendDOMNodeId: 20 },
+    { nodeId: "3", parentId: "1", role: { value: "textbox" }, name: { value: "Number" }, value: { value: "4111 1111 1111 1111" }, backendDOMNodeId: 30 },
+    { nodeId: "4", parentId: "1", role: { value: "textbox" }, name: { value: "Code" }, value: { value: "123" }, backendDOMNodeId: 40 },
+    { nodeId: "5", parentId: "1", role: { value: "combobox" }, name: { value: "Month" }, value: { value: "07" }, backendDOMNodeId: 50 },
+  ],
+};
+const CHECKOUT_ATTRS: Record<number, [string, string[]]> = {
+  20: ["INPUT", ["type", "email", "autocomplete", "email"]],
+  30: ["INPUT", ["type", "text", "autocomplete", "cc-number"]],
+  40: ["INPUT", ["type", "text", "name", "cvc"]],
+  50: ["SELECT", ["name", "exp-month"]],
+};
+
+test("cdp: card fields are locked: their values are hidden, typing, choosing and keys into them are refused", async () => {
+  let focused = 20;
+  const f = fakeCdp({
+    "Accessibility.getFullAXTree": () => CHECKOUT,
+    "DOM.describeNode": (q) => {
+      const id = q.objectId === "focus" ? focused : Number(q.backendNodeId);
+      const [nodeName, attributes] = CHECKOUT_ATTRS[id]!;
+      return { node: { nodeName, attributes } };
+    },
+    "DOM.resolveNode": () => ({ object: { objectId: "o1" } }),
+    "Runtime.callFunctionOn": (q) => ({ result: { value: q.functionDeclaration && String(q.functionDeclaration).includes("wanted") ? ["July"] : { tag: "input", attributes: {}, box: {}, styles: {}, text: "", html: "", cut: false, hidden: (q.arguments as Array<{ value: unknown }> | undefined)?.[1]?.value } } }),
+    "Runtime.evaluate": () => ({ result: { objectId: "focus" } }),
+  });
+  const p = new CdpPage(f.t);
+  const { tree } = await p.snapshot();
+  assert.match(tree, /textbox "E-mail" \[ref=e1\]: dana@x/);
+  assert.doesNotMatch(tree, /4111|: 123|: 07/);
+  assert.match(tree, /textbox "Number" \[ref=e2\]: \(hidden\)/);
+  assert.match(tree, /textbox "Code" \[ref=e3\]: \(hidden\)/);
+  // Writes: typing into the card number or CVC, choosing an expiry month.
+  await assert.rejects(p.type("e2", "4111111111111111"), /payment-card field/);
+  await assert.rejects(p.type("e3", "123"), /payment-card field/);
+  await assert.rejects(p.select("e4", ["07"]), /payment-card field/);
+  assert.equal(f.sent.filter((s) => s.method === "Input.insertText").length, 0);
+  // Keys: characters and paste into a focused card field are refused; Tab still moves on.
+  focused = 30;
+  await assert.rejects(p.pressKey("4"), /payment-card field/);
+  await assert.rejects(p.pressKey("Control+v"), /payment-card field/);
+  await p.pressKey("Tab");
+  focused = 20;
+  await p.pressKey("a");
+  assert.equal(f.sent.filter((s) => s.method === "Input.dispatchKeyEvent" && s.params.type !== "keyUp").length, 2);
+  // Reads: inspect tells the page script to hide the value of a card field, not of an ordinary one.
+  assert.equal(((await p.inspect({ ref: "e2" })) as unknown as { hidden: boolean }).hidden, true);
+  assert.equal(((await p.inspect({ ref: "e1" })) as unknown as { hidden: boolean }).hidden, false);
+  // An ordinary field still takes typing.
+  await p.type("e1", "noa@x");
+  assert.deepEqual(f.sent.find((s) => s.method === "Input.insertText")?.params, { text: "noa@x" });
+});
+
 test("cdp: console and network are kept, with sign-ins hidden", async () => {
   const f = fakeCdp({ "Network.getResponseBody": () => ({ body: '{"ok":true,"token":"abc"}', base64Encoded: false }) });
   const p = new CdpPage(f.t);
