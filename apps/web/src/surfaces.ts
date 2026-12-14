@@ -368,9 +368,19 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./ResearchReaderSurface").then((m) => ({ default: m.ReaderPanel })),
     tools: ["research_reader_status"],
   }),
-  // A specialised engine agent's job (engine_agent): the step card with its verification (EngineAgentCard.tsx).
-  viewSurface({
-    id: "engine-agent",
+  // KesherAI status: VRAM yielded to games, fallback mode and the one-tap toggle (KesherStatusSurface.tsx).
+      viewSurface({
+        id: "kesher-status",
+        title: { he: "מצב KesherAI", en: "KesherAI status" },
+        kinds: ["kesher-status"],
+        card: () => import("./KesherStatusSurface").then((m) => ({ default: m.KesherStatusCard })),
+        panel: () => import("./KesherStatusSurface").then((m) => ({ default: m.KesherStatusPanel })),
+        panelClass: "kesher-status-panel",
+        tools: ["processor_status"],
+      }),
+      // A specialised engine agent's job (engine_agent): the step card with its verification (EngineAgentCard.tsx).
+      viewSurface({
+        id: "engine-agent",
     title: { he: "סוכן מנוע", en: "Engine agent" },
     kinds: ["engine-agent"],
     card: () => import("./EngineAgentCard").then((m) => ({ default: m.EngineAgentStepCard })),
