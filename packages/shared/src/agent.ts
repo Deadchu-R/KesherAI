@@ -204,6 +204,8 @@ export interface ControlCard {
   expiresAt: string;
   /** The field the card's "Edit" answer may change (control-edit.ts); absent when the action has no Edit. */
   editField?: ControlEditField;
+  /** The target is a password, one-time code or payment-card field (secret-fields.ts): the tool refuses to type it. */
+  secret?: "password" | "otp" | "card";
 }
 
 /** The sub-agent behind an approval request shown in its chat (the card and the notification name it). */

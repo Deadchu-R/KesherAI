@@ -12,6 +12,19 @@
 .cc-card .cc-buttons { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .cc-card .cc-buttons button { flex: 1 1 auto; min-height: 40px; white-space: normal; }
 .cc-card .cc-left { margin: 0; }
+/* The receipt (r-20261201-160): risk tag (icon + word), the secret-field note, target and payload left-to-right. */
+.cc-card .cc-title:focus { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-1, 6px); }
+.cc-card .cc-risk { margin: 0; display: inline-flex; align-items: center; gap: var(--sp-1); align-self: flex-start; font-size: var(--fs-2); font-weight: 600; padding: 2px var(--sp-2); border-radius: 999px; border: 1px solid var(--border); }
+.cc-card .cc-risk-icon { flex: none; }
+.cc-card .cc-risk-high { color: var(--bad); border-color: var(--bad); }
+.cc-card .cc-risk-medium { color: var(--warn); border-color: var(--warn); }
+.cc-card .cc-risk-low { color: var(--good); border-color: var(--good); }
+.cc-card .cc-secret { margin: 0; display: flex; gap: var(--sp-2); align-items: flex-start; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm, 10px); border: 1px solid var(--bad); font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.cc-card .cc-secret svg { flex: none; margin-top: 2px; }
+.cc-card .cc-receipt { margin: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.cc-card .cc-receipt > div { min-width: 0; }
+.cc-card .cc-receipt dd { margin: 2px 0 0; padding: var(--sp-1) var(--sp-2); border-radius: var(--r-1, 6px); background: var(--panel-2); font-family: var(--mono, monospace); font-size: var(--fs-2); text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 9em; overflow: auto; }
+.cc-card .cc-receipt dd.cc-masked { letter-spacing: 0.15em; }
 
 /* Settings → Browser and computer safety (settings/ControlSafetySection.tsx). */
 .cs-section h3 { margin: 6px 0 0; font-size: var(--fs-4); }

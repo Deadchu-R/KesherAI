@@ -8,6 +8,7 @@ import { controlEditField, type ControlCard } from "@kesher/shared";
 import { takeoverQuestion, takeoverResult } from "./takeover.js";
 import { CONTROL_APPROVAL_MS, ControlLog, actionClassOf, controlKindOf, decideControl, hostMatches, sitesInText, type PolicySettings } from "./control-policy.js";
 import type { ControlReviewer } from "./control-reviewer.js";
+import { isCardLabel } from "./secret-fields.js";
 
 /** Where a call acts, as its tool knows it. */
 export interface ControlTarget {
@@ -150,6 +151,8 @@ export function gateControlTools(tools: AgentTool[], d: ControlGateDeps): AgentT
         ...(dec.sensitive ? { sensitive: dec.sensitive } : {}),
         expiresAt: new Date(Date.now() + CONTROL_APPROVAL_MS).toISOString(),
         ...(editField ? { editField } : {}),
+        // A card number, CVV or expiry field: the tool refuses it after any answer, so the card says so up front.
+        ...(where.target && isCardLabel(where.target) ? { secret: "card" as const } : {}),
       };
       /**
        * The owner's edit, checked by the same policy as the agent's own call (never as "Always"): a rule that blocks

@@ -125,3 +125,16 @@ test("control gate take-over: a final button waits for the user and sends no inp
   assert.match(r2.reason, /Stop the browser work/);
   assert.equal(ran, 0);
 });
+
+test("control gate: a card-number field's card says it is a secret field (the receipt's blocked note)", async () => {
+  const type: AgentTool = withControlInfo(
+    { spec: { name: "browser_type", description: "", inputSchema: { type: "object" } }, risk: "exec", run: async () => ({ output: "ok" }) },
+    async () => ({ site: "shop.example", target: 'textbox "Card number"', typedChars: 16 }),
+  );
+  const [t] = gateControlTools([type], { chatId: "c1", settings: () => settings, reviewer: () => undefined, log: new ControlLog(), sites: new Set() });
+  const g = await t!.gate!({ ref: "e3", text: "4580" }, ctx, info());
+  // A card field on a shop page is a payment step: the take-over pause wins before any approval card (takeover.ts).
+  assert.equal(g.action, "deny");
+  const { c } = setup();
+  assert.equal((await c.gate!({ ref: "e2" }, ctx, info())).control?.secret, undefined);
+});

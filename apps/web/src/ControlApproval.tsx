@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CONTROL_EDIT_MAX, cleanControlEdit, type AgentEvent, type ControlEditField } from "@kesher/shared";
 import { api, ApiError, withToken } from "./api";
 import { getLocale, he$, t } from "./i18n";
 import { helperAskerName } from "./Helpers";
 import { useNumberMatch } from "./chat/NumberMatch";
 import { allowLabel, GrantPicker, type GrantChoice } from "./GrantChoice";
+import { buildReceipt, type ReceiptRisk } from "./control-receipt";
 import "./control-card.css";
 
 /**
@@ -14,7 +15,13 @@ import "./control-card.css";
  * decides that; the countdown only shows it). Buttons: Allow (this time, or for this chat, 1 hour or until revoked
  * on that site or app, only where the server allows it), Deny, Edit (the address, text or keys, where the server
  * offers it: the edited action is checked by the same policy, a blocked edit keeps the card waiting with the reason,
- * and an allowed one runs once), Stop everything. The same card shows on the phone (it is the chat's own thread).
+ * and an allowed one runs once), Stop task. The same card shows on the phone (it is the chat's own thread).
+ *
+ * The receipt (r-20261201-160, control-receipt.ts): the target and the payload (text, address, keys, value; masked for
+ * a password, code or card field or a value that looks like one) in a left-to-right block, a risk tag that is an icon
+ * and a word, and "blocked" for a secret field (no Allow then: the tool refuses it anyway). Nothing on the card takes
+ * the focus by itself except its title, and Enter on Allow in the first moment of a write action is ignored, so a
+ * stray Enter never approves.
  */
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -107,6 +114,28 @@ function editLabel(f: ControlEditField): string {
   }
 }
 
+/** Enter on Allow this soon after a write action's card shows is ignored (a stray Enter must not approve). */
+const ENTER_GUARD_MS = 1500;
+
+/** The risk tag's icon: a line icon (circle, pencil, triangle), never the only sign: the word goes with it. */
+function RiskIcon({ risk }: { risk: ReceiptRisk }) {
+  return (
+    <svg className="cc-risk-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {risk === "high" ? <><path d="M8 2 14.5 13.5h-13Z" /><path d="M8 6.5v3.2M8 11.6v.1" /></> : risk === "medium" ? <path d="m10.5 2.5 3 3-8 8H2.5v-3Z" /> : <><circle cx="8" cy="8" r="6" /><path d="m5.5 8 1.8 1.8 3.2-3.4" /></>}
+    </svg>
+  );
+}
+
+/** A lock, for the "blocked: never types passwords or cards" note. */
+function LockIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+      <rect x="3" y="7" width="10" height="7" rx="1.5" />
+      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+    </svg>
+  );
+}
+
 /** "4:12" left until the card counts as denied. */
 function useLeft(until: string): string {
   const [now, setNow] = useState(() => Date.now());
@@ -140,6 +169,20 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
   const [draft, setDraft] = useState<string | undefined>(undefined);
   const [editErr, setEditErr] = useState("");
   const edited = field && draft !== undefined ? cleanControlEdit(field, draft) : undefined;
+  const he = getLocale() === "he";
+  const receipt = buildReceipt(c, ev.input, he);
+  // The card's title takes the focus when nothing else has it (never Allow): Enter on a title does nothing.
+  const headRef = useRef<HTMLElement>(null);
+  const shownAt = useRef(Date.now());
+  useEffect(() => {
+    if (!pending) return;
+    shownAt.current = Date.now();
+    const a = document.activeElement;
+    if (!a || a === document.body || (a.tagName === "BUTTON" && a.closest(".cc-card"))) headRef.current?.focus({ preventScroll: true });
+  }, [pending]);
+  const enterGuard = (e: React.KeyboardEvent) => {
+    if (receipt.write && (e.key === "Enter" || e.key === " ") && Date.now() - shownAt.current < ENTER_GUARD_MS) e.preventDefault();
+  };
   // While the card waits on a screen that is in front, the computer is told so: no phone notification for it then.
   useEffect(() => {
     if (!pending) return;
@@ -167,7 +210,7 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
   };
   const stopAll = async () => {
     setBusy(true);
-    await Promise.all([api("/api/browser/stop", { method: "POST" }), api("/api/computer/stop", { method: "POST" }), api(`/api/conversations/${convId}/approvals/${ev.requestId}`, { method: "POST", body: { decision: "deny", feedback: "The user pressed Stop everything." } })].map((p) => p.catch(() => undefined)));
+    await Promise.all([api("/api/browser/stop", { method: "POST" }), api("/api/computer/stop", { method: "POST" }), api(`/api/conversations/${convId}/approvals/${ev.requestId}`, { method: "POST", body: { decision: "deny", feedback: "The user pressed Stop task." } })].map((p) => p.catch(() => undefined)));
     setBusy(false);
   };
   const where = c.kind === "browser" ? c.site : c.app;
@@ -182,16 +225,28 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
   }
   const asker = ev.helper ? helperAskerName(ev.helper) : undefined;
   const warn = c.why.some((w) => w === "sensitive" || w === "origin" || w === "js");
-  const canAlways = !ev.noAlways && !!where;
+  const canAlways = !ev.noAlways && !!where && !receipt.secret;
+  // A password, code or card field: the tool refuses it whatever the answer, so the card offers Deny and Stop only.
+  const denyOnly = nm.denyOnly || !!receipt.secret;
   return (
-    <div className={`card approval cc-card${warn ? " cc-warn" : ""}${ev.helper ? " ap-helper" : ""}`} role="group" aria-label={`${ev.helper?.title ?? "KesherAI"}: ${verbText(c.verb)} ${c.target ?? ""}`} data-guard="">
+    <div className={`card approval cc-card${warn || receipt.risk === "high" ? " cc-warn" : ""}${ev.helper ? " ap-helper" : ""}`} role="group" aria-label={`${ev.helper?.title ?? "KesherAI"}: ${verbText(c.verb)} ${c.target ?? ""} · ${receipt.riskText}`} data-guard="">
       <p className="ap-asker" dir="auto">
         <span aria-hidden="true">{asker?.icon ?? (c.kind === "browser" ? "🌐" : "🖥")}</span>{" "}
         <b>{ev.helper?.title ?? "KesherAI"}</b>{asker && <span className="muted"> ({asker.role})</span>} {L("רוצה", "wants to")}:
       </p>
-      <strong className="cc-title" dir="auto">
+      <strong className="cc-title" dir="auto" tabIndex={-1} ref={headRef}>
         {verbText(c.verb)} {c.target && <bdi className="cc-target">{c.target}</bdi>}
       </strong>
+      <p className={`cc-risk cc-risk-${receipt.risk}`} dir="auto"><RiskIcon risk={receipt.risk} /> <span>{he ? he$(receipt.riskText) : receipt.riskText}</span></p>
+      {receipt.secretNote && <p className="cc-secret" role="note" dir="auto"><LockIcon /> <span>{he ? he$(receipt.secretNote) : receipt.secretNote}</span></p>}
+      {(receipt.target || receipt.payload.length > 0) && (
+        <dl className="cc-receipt">
+          {receipt.target && <div><dt className="muted small" dir="auto">{L("על מה", "Target")}</dt><dd dir="ltr">{receipt.target}</dd></div>}
+          {receipt.payload.map((p, i) => (
+            <div key={i}><dt className="muted small" dir="auto">{p.label}{p.masked ? ` (${L("מוסתר", "hidden")})` : ""}</dt><dd dir="ltr" className={p.masked ? "cc-masked" : undefined}>{p.value}</dd></div>
+          ))}
+        </dl>
+      )}
       <div className="cc-body">
         {c.crop && <img className="cc-crop" src={withToken(`/api/assets/${c.crop}`)} alt={L("תמונה של הרכיב", "Picture of the element")} />}
         <div className="cc-facts">
@@ -201,7 +256,7 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
           {c.window && <p className="muted small cc-window" dir="auto"><span>{L("חלון", "Window")}</span> <bdi>{c.window}</bdi></p>}
           <div className="ap-why">
             <span className="muted small">{L("מה יקרה אם תאשר", "What happens if you approve")}</span>
-            <p dir="auto">{effectText(c, ev.input)}</p>
+            <p dir="auto">{receipt.secret ? receipt.summary : effectText(c, ev.input)}</p>
           </div>
         </div>
       </div>
@@ -220,20 +275,20 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
       {nm.panel}
       <div className="cc-buttons">
         {/* Settings › Phone › block high-risk approvals: on the phone this card offers Deny (and Stop) only. */}
-        {!nm.denyOnly && <button type="button" className="primary" disabled={busy || nm.blocked} onClick={() => void decide("allow", canAlways ? grant : "once")}>{canAlways ? allowLabel(grant) : L("אשר פעם אחת", "Allow once")}</button>}
+        {!denyOnly && <button type="button" className="primary" disabled={busy || nm.blocked} onKeyDown={enterGuard} onClick={() => void decide("allow", canAlways ? grant : "once")}>{canAlways ? allowLabel(grant) : L("אשר פעם אחת", "Allow once")}</button>}
         {/* Only there (this site or app): this time, this chat, 1 hour, or until revoked in Settings › Approvals. */}
-        {canAlways && !nm.denyOnly && <GrantPicker value={grant} onChange={setGrant} helper={!!ev.helper} where={c.kind === "browser" ? L(`ב-${where}`, `on ${where}`) : L(`ב-${where}`, `in ${where}`)} />}
+        {canAlways && !denyOnly && <GrantPicker value={grant} onChange={setGrant} helper={!!ev.helper} where={c.kind === "browser" ? L(`ב-${where}`, `on ${where}`) : L(`ב-${where}`, `in ${where}`)} />}
         <button type="button" disabled={busy} onClick={() => void decide("deny")}>{t("deny")}</button>
-        {field && !nm.denyOnly && draft === undefined && <button type="button" disabled={busy} onClick={() => setDraft(original)}>✎ {L("ערוך", "Edit")}</button>}
-        <button type="button" className="danger-btn" disabled={busy} onClick={() => void stopAll()}>■ {L("עצור הכול", "Stop everything")}</button>
+        {field && !denyOnly && draft === undefined && <button type="button" disabled={busy} onClick={() => setDraft(original)}>✎ {L("ערוך", "Edit")}</button>}
+        <button type="button" className="danger-btn" disabled={busy} onClick={() => void stopAll()} title={L("עוצר את הדפדפן והמחשב ודוחה את הבקשה", "Stops the browser and the computer and denies this")}>■ {L("עצור את המשימה", "Stop task")}</button>
       </div>
-      {field && !nm.denyOnly && draft !== undefined && (
+      {field && !denyOnly && draft !== undefined && (
         <div className="stack cc-edit">
           <label className="small" dir="auto" htmlFor={`cc-edit-${ev.requestId}`}>{editLabel(field)} <span className="muted">{L("KesherAI בודק אותו באותם כללים, ומאשר פעם אחת.", "KesherAI checks it by the same rules and allows it once.")}</span></label>
           <textarea id={`cc-edit-${ev.requestId}`} className="cc-edit-text" dir={field === "text" || field === "value" ? "auto" : "ltr"} rows={field === "text" || field === "value" ? 3 : 2} maxLength={CONTROL_EDIT_MAX[field]} spellCheck={false} value={draft} onChange={(e) => (setEditErr(""), setDraft(field === "text" || field === "value" ? e.target.value : e.target.value.replace(/[\r\n\t]+/g, "")))} />
           {editErr && <p className="small cc-edit-err" role="alert" dir="auto">{L("העריכה נחסמה:", "The edit was refused:")} <bdi>{editErr}</bdi></p>}
           <div className="cc-buttons">
-            <button type="button" className="primary" disabled={busy || nm.blocked || !edited || edited === original} onClick={() => void sendEdit()}>✓ {L("אשר את הגרסה הערוכה", "Allow the edited action")}</button>
+            <button type="button" className="primary" disabled={busy || nm.blocked || !edited || edited === original} onKeyDown={enterGuard} onClick={() => void sendEdit()}>✓ {L("אשר את הגרסה הערוכה", "Allow the edited action")}</button>
             <button type="button" disabled={busy} onClick={() => (setDraft(undefined), setEditErr(""))}>{L("ביטול", "Cancel")}</button>
           </div>
         </div>
