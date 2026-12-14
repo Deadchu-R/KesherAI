@@ -8,6 +8,8 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 /** The quick answers' settings as GET /api/settings gives them. */
 interface QuickSettings {
   localModel?: string;
+  /** The one-off "large models in the daytime" ends at this time (ms). */
+  largeUntil?: number;
   device: "gpu" | "cpu";
   daytime: boolean;
   idleMinutes: number;
@@ -37,13 +39,21 @@ export function QuickAskCard() {
     void api<QuickModels>("/api/quick-ask/models").then(setM, () => undefined);
   }, []);
   if (!q) return null;
-  const put = (v: Partial<Omit<QuickSettings, "localModel">> & { localModel?: string | null }) => {
+  const put = (v: Partial<Omit<QuickSettings, "localModel" | "largeUntil">> & { localModel?: string | null; largeUntil?: number | null }) => {
     const before = q;
-    setQ({ ...q, ...(v.localModel === null ? { localModel: undefined } : v) } as QuickSettings);
+    setQ({ ...q, ...v, ...(v.localModel === null ? { localModel: undefined } : {}), ...(v.largeUntil === null ? { largeUntil: undefined } : {}) } as QuickSettings);
     void api("/api/settings", { method: "PUT", body: { quickAsk: v } }).catch((e) => {
       setQ(before);
       toast((e as Error).message);
     });
+  };
+  const largeOn = (q.largeUntil ?? 0) > Date.now();
+  const hhmm = (ms: number) => new Date(ms).toLocaleTimeString(getLocale() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
+  /** Today at 23:00, when the night hours start anyway (or 12 hours ahead, the most). */
+  const tonight = () => {
+    const d = new Date();
+    d.setHours(23, 0, 0, 0);
+    return Math.min(d.getTime() > Date.now() + 60_000 ? d.getTime() : Date.now() + 12 * 3_600_000, Date.now() + 12 * 3_600_000);
   };
   const chosen = m?.models.find((x) => x.path.toLowerCase() === (q.localModel ?? "").toLowerCase());
   return (
@@ -78,6 +88,17 @@ export function QuickAskCard() {
         <input type="checkbox" checked={q.daytime} onChange={(e) => put({ daytime: e.target.checked })} />
         <span className="grow">{L("מודל קטן מותר גם ביום", "A small model may run in the daytime too")}</span>
       </label>
+      <div className="row wrap small" role="group" aria-label={L("מודל גדול ביום, חד-פעמי", "Large model in the daytime, one-off")}>
+        <span className="grow" dir="auto">{largeOn ? L(`⚠ מודלים גדולים מותרים עכשיו עד ${hhmm(q.largeUntil!)} (נכבה לבד; לא בזמן משחק)`, `⚠ Large models allowed now until ${hhmm(q.largeUntil!)} (turns itself off; never during a game)`) : L("מודל גדול ביום, חד-פעמי (נכבה לבד):", "Large model in the daytime, one-off (turns itself off):")}</span>
+        {largeOn ? (
+          <button type="button" className="chip-text" onClick={() => put({ largeUntil: null })}>{L("כבה עכשיו", "Turn off now")}</button>
+        ) : (
+          <>
+            <button type="button" className="chip-text" onClick={() => put({ largeUntil: Date.now() + 2 * 3_600_000 })}>{L("לשעתיים", "2 hours")}</button>
+            <button type="button" className="chip-text" onClick={() => put({ largeUntil: tonight() })}>{L("עד 23:00", "Until 23:00")}</button>
+          </>
+        )}
+      </div>
       {!!m?.loaded.length && (
         <p className="small muted" dir="auto">{L("טעון עכשיו: ", "Loaded now: ")}{m.loaded.map((x) => `${nameOf(x.path)} (${x.device === "gpu" ? L("כרטיס", "card") : L("מעבד", "processor")}, ×${x.slots})`).join(" · ")}</p>
       )}

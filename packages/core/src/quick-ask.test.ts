@@ -200,3 +200,10 @@ test("quick ask: the caller chooses device and model per call; an unknown model 
   assert.equal(plain.ok && plain.model, "quickask|gpu|small.gguf");
   assert.deepEqual(used, ["quickask|cpu|small.gguf", "quickask|gpu|small.gguf"]);
 });
+
+test("quick ask: the one-off lets a large model answer in the daytime, never during a game", () => {
+  const big = 18 * 1024 ** 3;
+  assert.equal(quickLocalAllowed({ game: false, inWindow: false, bytes: big, daytime: true }), false);
+  assert.equal(quickLocalAllowed({ game: false, inWindow: false, bytes: big, daytime: true, largeNow: true }), true);
+  assert.equal(quickLocalAllowed({ game: true, inWindow: false, bytes: big, daytime: true, largeNow: true }), false);
+});

@@ -604,6 +604,8 @@ export const KesherConfigSchema = z.object({
       localModel: z.string().max(500).optional(),
       /** Where it runs: the graphics card (fast) or the processor (slower, leaves the card free). Each ask may choose. */
       device: z.enum(["gpu", "cpu"]).default("gpu"),
+      /** A one-off: large local models may answer in the daytime until this time (ms); it ends by itself (12 h at most). */
+      largeUntil: z.number().int().min(0).optional(),
       /** A small model (file up to 8 GiB) may answer outside the autonomous hours too (Roee, 14.12: the Bootkeh simulations). */
       daytime: z.boolean().default(true),
       /** Minutes without asks before it is unloaded (long, so a game's gap between turns never unloads it; also at night). */

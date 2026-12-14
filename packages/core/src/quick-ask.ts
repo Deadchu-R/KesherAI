@@ -48,6 +48,9 @@ export const QUICK_ASK_LIMITS = {
   localParallel: 1,
 } as const;
 
+/** The longest one-off "large models in the daytime" (ms): 12 hours, so it never stays on by accident. */
+export const QUICK_LARGE_MAX_MS = 12 * 60 * 60_000;
+
 /** The biggest GGUF file that counts as a small model (may answer in the daytime): 8 GiB. */
 export const QUICK_SMALL_MAX_BYTES = 8 * 1024 ** 3;
 
@@ -59,11 +62,12 @@ export const QUICK_SMALL_MAX_BYTES = 8 * 1024 ** 3;
  * @param o.inWindow - Now is inside the autonomous hours.
  * @param o.bytes - The model file's size (undefined: unknown, so not small).
  * @param o.daytime - The setting that lets a small model run outside the hours.
+ * @param o.largeNow - Roee's one-off "large models in the daytime" is on now (it ends by itself; never during a game).
  * @returns True when it may run.
  */
-export function quickLocalAllowed(o: { game: boolean; inWindow: boolean; bytes?: number; daytime: boolean }): boolean {
+export function quickLocalAllowed(o: { game: boolean; inWindow: boolean; bytes?: number; daytime: boolean; largeNow?: boolean }): boolean {
   if (o.game) return false;
-  if (o.inWindow) return true;
+  if (o.inWindow || o.largeNow) return true;
   return o.daytime && o.bytes !== undefined && o.bytes > 0 && o.bytes <= QUICK_SMALL_MAX_BYTES;
 }
 
@@ -280,8 +284,8 @@ export class QuickAsk {
     if (got && typeof got === "object") return { models: [], why: got.error };
     const localId = got;
     const localOk = prefer !== "cloud" && !!localId && (await Promise.resolve(this.deps.localAllowed(localId)).catch(() => false));
-    if (localId && !localOk && (choice.model || choice.device)) return { models: [], why: "The chosen local model may not run now (never while a game runs; a large model only in the allowed hours)." };
-    if (prefer === "local") return localOk ? { models: [{ id: localId!, local: true }] } : { models: [], why: localId ? "The local model may not run now (never while a game runs; a large model only in the allowed hours). Use prefer auto or cloud." : "No local chat model is set up." };
+    if (localId && !localOk && (choice.model || choice.device)) return { models: [], why: "The chosen local model may not run now (never while a game runs; a large model only in the allowed hours, or after Settings › Connector › Quick answers › 'Large model in the daytime')." };
+    if (prefer === "local") return localOk ? { models: [{ id: localId!, local: true }] } : { models: [], why: localId ? "The local model may not run now (never while a game runs; a large model only in the allowed hours, or after Settings › Connector › Quick answers › 'Large model in the daytime'). Use prefer auto or cloud." : "No local chat model is set up." };
     if (localOk) return { models: [{ id: localId!, local: true }] };
     const cloud = [...new Set(this.deps.cloudModels().filter(Boolean))];
     return cloud.length ? { models: cloud.map((id) => ({ id, local: false })) } : { models: [], why: "No cloud chat model is set up (Settings › Free cloud helpers, or GhostCLI)." };

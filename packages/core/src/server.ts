@@ -1361,7 +1361,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       const game = (services.gameSignal?.blocksLocal() ?? false) || ((await services.gameSignal?.playing())?.length ?? 0) > 0;
       const inWindow = inAutonomousWindow(new Date(), config.taskInbox.autonomousHours);
       const q = id ? quickParse(id) : undefined;
-      if (q) return quickLocalAllowed({ game, inWindow, bytes: quickSizes.get(q.path), daytime: config.quickAsk.daytime });
+      if (q) return quickLocalAllowed({ game, inWindow, bytes: quickSizes.get(q.path), daytime: config.quickAsk.daytime, largeNow: (config.quickAsk.largeUntil ?? 0) > Date.now() });
       return !game && inWindow;
     },
     localSlots: (id) => {
