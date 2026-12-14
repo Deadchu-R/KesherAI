@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { rmRetry } from "../../core/src/test-util.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkerFor, clearCodeIntelCache, CODE_INDEX_LIMITS, codeIntelCacheSize, codeMap, indexProject, problemsFrom, symbolsOf } from "./code-intel.js";
+import { checkerFor, clearCodeIntelCache, CODE_INDEX_LIMITS, codeIntelCacheSize, codeMap, indexProject, problemsFrom, repoOutline, REPO_OUTLINE_BUDGET, symbolsOf } from "./code-intel.js";
 
 test("symbols for C#, C++ (Unreal) and TypeScript", () => {
   assert.deepEqual(symbolsOf("public class Player : MonoBehaviour {\n  private void Update() {\n    if (x) {}\n  }\n  public IEnumerator Jump(float h) {}\n}", ".cs"), ["class Player", "Update()", "Jump()"]);
@@ -132,7 +132,22 @@ test("the index cache stays under its word budget, skips minified files and keep
     // Same answer a second time (cache or not).
     assert.deepEqual((await indexProject(root)).map((f) => f.path), files.map((f) => f.path));
   } finally {
-    Object.assign(CODE_INDEX_LIMITS, saved);
-    clearCodeIntelCache();
-  }
-});
+        Object.assign(CODE_INDEX_LIMITS, saved);
+        clearCodeIntelCache();
+      }
+    });
+
+    test("repoOutline never exceeds the hard 1,024-token ceiling", async () => {
+      const root = await mkdtemp(join(tmpdir(), "kesher-outline-"));
+      // Many files with long symbol lists: without a ceiling the map would be tens of KB.
+      for (let i = 0; i < 80; i++) {
+        const syms = Array.from({ length: 30 }, (_, j) => `export function Fn_${i}_${j}() {}`).join("\n");
+        await writeFile(join(root, `m${i}.ts`), `${syms}\n`);
+      }
+      const out = await repoOutline(root);
+      assert.ok(out.length <= REPO_OUTLINE_BUDGET, `outline ${out.length} > budget ${REPO_OUTLINE_BUDGET}`);
+      // Query still works inside the budget.
+      const q = await repoOutline(root, ".", "Fn_77");
+      assert.ok(q.length <= REPO_OUTLINE_BUDGET);
+      assert.match(q.split("\n")[0]!, /m77\.ts/);
+    });

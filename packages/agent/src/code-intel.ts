@@ -262,9 +262,60 @@ export async function codeMap(root: string, under = ".", budget = 8_000, query =
     size += line.length + 1;
   }
   return lines.join("\n") + (skipped ? `\n… ${skipped} more files (give a query or a subfolder to see them)` : "");
-}
+    }
 
-/**
+  /** Hard ceiling for the repo outline: 1,024 tokens ≈ 4,096 characters. */
+  export const REPO_OUTLINE_BUDGET = 4_096;
+
+  /**
+   * A compact project outline within a hard token ceiling (1,024 tokens ≈ 4,096 chars).
+   * Reuses {@link codeMap}'s index and ranking but enforces the budget strictly so the
+   * model always gets an answer that fits in one turn, even on large projects.
+   *
+   * @param root - The project folder.
+   * @param under - Only this subfolder (relative), if given.
+   * @param query - Words: files whose path or names match come first.
+   * @returns The outline, at most {@link REPO_OUTLINE_BUDGET} characters.
+   */
+  export async function repoOutline(root: string, under = ".", query = ""): Promise<string> {
+    const map = await codeMap(root, under, REPO_OUTLINE_BUDGET, query);
+    // Belt-and-braces: codeMap already respects the budget, but we never let the
+    // output grow past the ceiling (a caller could raise it by mistake).
+    if (map.length <= REPO_OUTLINE_BUDGET) return map;
+    const cut = map.slice(0, REPO_OUTLINE_BUDGET);
+    const lastNl = cut.lastIndexOf("\n");
+    return (lastNl > 0 ? cut.slice(0, lastNl) : cut) + "\n… (truncated to 1,024 tokens)";
+  }
+
+  /**
+   * Repo outline tool: a 1,024-token project map of exported symbols, so the model
+   * finds the right file without reading the whole project. Hebrew and English description.
+   */
+  export const repoOutlineTool: AgentTool = {
+    risk: "read",
+    spec: {
+      name: "get_repo_outline",
+      description:
+        "A compact project outline (≤1,024 tokens): every source file with its exported classes, functions and methods, the most-used files first. Use it instead of reading many files when you need to find where something lives. / מתאר פרויקט קצר (עד 1,024 טוקנים): כל קובץ מקור עם המחלקות והפונקציות המיוצאות שלו, הקבצים השימושיים ביותר ראשונים.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          path: { type: "string", description: "Subfolder to scope the outline to (relative). Leave out for the whole project. / תת-תיקייה לצמצום המתאר (יחסית). השאר ריק לכל הפרויקט." },
+          query: { type: "string", description: "Words: files whose path or symbol names match come first. / מילים: קבצים שהנתיב או השמות שלהם תואמים יופיעו ראשונים." },
+        },
+      },
+    },
+    async run(input, ctx) {
+      const root = (ctx as ToolContext & { workspace?: string }).workspace;
+      if (!root) throw new Error("No workspace open.");
+      const under = str(input, "path").trim() || ".";
+      const query = str(input, "query").trim();
+      const out = await repoOutline(root, under, query);
+      return { output: out };
+    },
+  };
+
+  /**
  * Where a name is defined (file:line) and which files use it.
  *
  * @param root - The project folder.
