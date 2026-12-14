@@ -388,6 +388,83 @@
           "wait": ".harness-dialog .harness-row"
         }
       ]
-    }
-  ]
-}
+      },
+      {
+      "id": "ModelHarnessRunning",
+      "title": "מודלים: בדיקת מודל בריצה — הדיאלוג מראה 'הבדיקה רצה…' ומתעדכן כל 3 שניות, גם מהטלפון",
+      "titleEn": "Models: model test running — the dialog shows Testing… and polls every 3 s, also from the phone",
+      "route": "#/models",
+      "viewports": ["phone", "desktop"],
+      "height": { "phone": 800, "desktop": 700 },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/models/local",
+          "method": "GET",
+          "json": [
+            {
+              "path": "/models/Qwen3.6-27B-Q4_K_M.gguf",
+              "name": "Qwen3.6-27B-Q4_K_M.gguf",
+              "size": 17716740096,
+              "gguf": true,
+              "source": "KesherAI"
+            }
+          ]
+        },
+        {
+          "url": "**/api/models/harness**",
+          "method": "GET",
+          "json": {
+            "state": "running",
+            "since": { "$agoMs": "40s" }
+          }
+        }
+      ],
+      "steps": [
+        { "local": { "key": "kesher-token", "value": "design" } },
+        { "wait": ".harness-open" },
+        { "click": ".harness-open" },
+        { "wait": ".harness-dialog [role='status']" }
+      ]
+      },
+      {
+      "id": "ModelHarnessError",
+      "title": "מודלים: בדיקת מודל נכשלה — הודעת שגיאה בדיאלוג עם כפתור 'בדוק שוב'",
+      "titleEn": "Models: model test failed — an error message in the dialog with a Test again button",
+      "route": "#/models",
+      "viewports": ["phone", "desktop"],
+      "height": { "phone": 800, "desktop": 700 },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/models/local",
+          "method": "GET",
+          "json": [
+            {
+              "path": "/models/Qwen3.6-27B-Q4_K_M.gguf",
+              "name": "Qwen3.6-27B-Q4_K_M.gguf",
+              "size": 17716740096,
+              "gguf": true,
+              "source": "KesherAI"
+            }
+          ]
+        },
+        {
+          "url": "**/api/models/harness**",
+          "method": "GET",
+          "json": {
+            "state": "error",
+            "at": { "$agoMs": "1m" },
+            "error": "llama-server failed to start: not enough free video memory (21 GB needed)"
+          }
+        }
+      ],
+      "steps": [
+        { "local": { "key": "kesher-token", "value": "design" } },
+        { "wait": ".harness-open" },
+        { "click": ".harness-open" },
+        { "wait": ".harness-dialog .error" }
+      ]
+      }
+      ]
+      }
