@@ -125,3 +125,14 @@ test("quick ask: think turns thinking on for that ask, with more tokens and time
   await q.ask({ prompt: "x", maxTokens: 10, prefer: "local" }).catch(() => undefined);
   assert.deepEqual(thinks, ["high", undefined]);
 });
+
+test("quick ask: a local model's thinking is capped by think (low 1000, high 2500 tokens); a cloud model gets no cap", async () => {
+  const budgets: Array<number | undefined> = [];
+  const turn: ModelTurn = async (req) => (budgets.push(req.thinkingBudget), { text: "ok", toolCalls: [] });
+  const q = new QuickAsk(deps({ localAllowed: () => true, turns: { "llamacpp/qwen": turn, "freecloud/auto": turn } }));
+  await q.ask({ prompt: "x", maxTokens: 3000, prefer: "local", think: "low" });
+  await q.ask({ prompt: "x", maxTokens: 3000, prefer: "local", think: "high" });
+  await q.ask({ prompt: "x", maxTokens: 3000, prefer: "cloud", think: "high" });
+  await q.ask({ prompt: "x", maxTokens: 30, prefer: "local" });
+  assert.deepEqual(budgets, [1000, 2500, undefined, undefined]);
+});

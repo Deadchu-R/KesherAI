@@ -315,6 +315,7 @@ export class OpenAICompatibleProvider implements Provider {
             }
           : {}),
         ...(constrained ? { json_schema: request.jsonSchema!.schema } : {}),
+        ...(this.llamaCpp && request.thinkingBudget ? { thinking_budget_tokens: request.thinkingBudget } : {}),
         temperature: request.temperature,
         ...(request.topP !== undefined ? { top_p: request.topP } : {}),
         ...(request.topK !== undefined ? { top_k: request.topK } : {}),

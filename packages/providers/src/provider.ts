@@ -82,6 +82,8 @@ export interface ProviderToolChatRequest {
    * Other providers ignore it (and answer as usual).
    */
   jsonSchema?: { name: string; schema: Record<string, unknown> };
+  /** llama.cpp only: the most tokens the model may think before it answers (sent as `thinking_budget_tokens`). */
+  thinkingBudget?: number;
 }
 
 /** Which agent asks: the chat's main model, a helper (sub-agent), or anything else (router, teammate, side jobs). */

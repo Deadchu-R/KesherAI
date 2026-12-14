@@ -29,6 +29,8 @@ export const QUICK_ASK_LIMITS = {
   /** With thinking on (`think`): the default and the most, thinking included. */
   thinkMaxTokens: 3000,
   thinkMaxTokensCap: 8000,
+  /** The most tokens a local model may think, by `think` (then it must answer; without a cap a 9B thought 6000+ tokens). */
+  thinkBudget: { low: 1000, high: 2500 },
   /** How long an ask with thinking on may take (ms). */
   thinkTimeoutMs: 180_000,
   /** A JSON schema the answer must follow, as JSON text, in characters. */
@@ -262,7 +264,7 @@ export class QuickAsk {
         try {
           free = await (m.local ? this.local : this.cloud).take(ctl.signal);
           const held = m.local && !!input.schema;
-          const r = await abortable(this.deps.turn(m.id, input.think)({ messages: messagesFor(m.local), tools: [], maxTokens: input.maxTokens, ...(held ? { jsonSchema: { name: "answer", schema: input.schema! } } : {}) }, ctl.signal, () => undefined), ctl.signal);
+          const r = await abortable(this.deps.turn(m.id, input.think)({ messages: messagesFor(m.local), tools: [], maxTokens: input.maxTokens, ...(m.local && input.think ? { thinkingBudget: QUICK_ASK_LIMITS.thinkBudget[input.think] } : {}), ...(held ? { jsonSchema: { name: "answer", schema: input.schema! } } : {}) }, ctl.signal, () => undefined), ctl.signal);
           const call = held ? r.toolCalls[0] : undefined;
           const text = (call ? JSON.stringify(call.arguments) : input.schema ? jsonOnly(noThink(r.text)) : noThink(r.text)).slice(0, QUICK_ASK_LIMITS.answerChars);
           if (!text) {
