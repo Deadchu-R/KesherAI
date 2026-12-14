@@ -2717,6 +2717,8 @@
     paintSend();
     $("status").textContent = T("חושב…", "Thinking…");
     let reply = "";
+    // Why this answer failed, for a live call (its overlay hides the chat's notes; Roee 14.12: Nano "did not work" in a call).
+    let failedWhy = "";
     bg("answer", { title: T(`${current.item.name} עונה`, `${current.item.name} is answering`), text: text.slice(0, 80) });
     const started = performance.now();
     let tokens = 0;
@@ -2799,7 +2801,7 @@
       }
     } catch (err) {
       if (abort?.signal.aborted) { reply += T(" (נעצר)", " (stopped)"); stoppedByUser = true; }
-      else { addMsg("note", T("שגיאה: ", "Error: ") + (err.message || err)); $("status").textContent = ""; }
+      else { failedWhy = String(err.message || err).slice(0, 200); addMsg("note", T("שגיאה: ", "Error: ") + failedWhy); $("status").textContent = ""; }
     } finally {
       abort = null;
       paintSend();
@@ -2815,7 +2817,8 @@
     out.textContent = asked ? asked.text : clean;
     if (asked) out.append(questionsCard(asked.items));
     messages.push({ role: "assistant", content: clean });
-    if (live?.onAnswer) { live.onAnswer(clean); live.onAnswer = null; }
+    // A live call always hears something: the answer, or why there is none.
+    if (live?.onAnswer) { live.onAnswer(clean || (failedWhy ? T("לא הצלחתי לענות: ", "I could not answer: ") + failedWhy : T("המודל לא החזיר תשובה. נסו לשאול שוב.", "The model gave no answer. Try asking again."))); live.onAnswer = null; }
     if (clean) out.append(answerActions(clean, out));
     doneNotice(T("התשובה מוכנה", "The answer is ready"), clean.slice(0, 120));
     // Next in the queue, if any (not after Stop).
