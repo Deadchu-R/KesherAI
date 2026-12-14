@@ -166,3 +166,4 @@ export * from "./tool-exposure.js";
 export * from "./sync-ffi.js";
 export * from "./mini-app.js";
 export * from "./hidden-chars.js";
+export * from "./page-snapshot.js";
