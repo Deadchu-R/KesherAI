@@ -6,6 +6,7 @@ import { specialistAgents, specialistReady, specialistTools } from "./engine-spe
 import { runTestsTool } from "./helper-tests.js";
 import { UNTRUSTED_RULE } from "./browser-safety.js";
 import { HelperRuns, NOTE_CHARS, packEnd, reportPart, type HelperControl, type HelperJob, type NoteFrom, type SavedHelperRun } from "./helper-runs.js";
+import { formatRollup, parseRollup } from "./helper-rollup.js";
 
 /**
  * Helpers: the chat's model hands independent parts of a job to other
@@ -438,7 +439,10 @@ export function helperWork(
       // A specialist's checklist, as its report says it (the plan card shows ✓ / ○ per line).
       if (agent?.specialist) ctl.update({ checklist: parseChecklist(agent.specialist, report) });
       const checked = last.tests ? `\n\nChecks in its copy: ${last.tests.ok ? "passed" : "FAILED"} (${last.tests.command}).` : write ? "\n\nChecks in its copy: not run." : "";
-      return { report: report + checked, ...(diff !== undefined ? { diff } : {}) };
+              // CH-2: cap what enters the parent context to ~400 tokens. The full transcript (with tool logs) is still kept
+              // for follow-ups and the card; only the rolled-up summary goes into the lead's messages and SSE report line.
+              const rolled = formatRollup(parseRollup(report));
+              return { report: rolled + checked, ...(diff !== undefined ? { diff } : {}) };
     } finally {
       await copy?.finish().catch(() => "");
       await m.release?.(ctl, title).catch(() => undefined);
