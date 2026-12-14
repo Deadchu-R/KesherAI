@@ -3,7 +3,7 @@ import type { SceneEngine } from "@kesher/shared";
 import { api, isRemote, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { onFrameSend, setPendingFrame, setFramePair } from "./scene-frame";
-import { FRAME_LONG_EDGE, frameDownscale, imageCostText, imageTokens, isLocalLocation, liveViewDefault, modelSeesDefault, stepBudget, tokenProvider, type FrameSize } from "./scene-live";
+import { FRAME_LONG_EDGE, frameDownscale, imageCostText, imageTokens, isLocalLocation, liveViewDefault, logStepImages, modelSeesDefault, stepBudget, stepImages, tokenProvider, type FrameSize } from "./scene-live";
 import { useModels } from "./useModels";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -148,7 +148,7 @@ export function SceneLive({ conv, engine }: { conv: string; engine: SceneEngine 
   // S4: the per-step image budget and the log of what the last step sent.
   const pairOn = pairPref ?? false;
   useEffect(() => { setFramePair(conv, pairOn && seesOn); }, [conv, pairOn, seesOn]);
-  useEffect(() => { return onFrameSend((s) => { if (s.conv === conv) setSent(s.images); }); }, [conv]);
+  useEffect(() => { return onFrameSend((s) => { if (s.conv === conv) { setSent(s.images); if (feed.size) logStepImages(s.images, feed.size, tokenProvider(modelId)); } }); }, [conv, feed.size, modelId]);
   // Nothing goes to the model when the switch is off, the pane is hidden or the panel closes.
   useEffect(() => { if (!seesOn || !active) setPendingFrame(conv); }, [conv, seesOn, active]);
   useEffect(() => () => setPendingFrame(conv), [conv]);
@@ -156,6 +156,9 @@ export function SceneLive({ conv, engine }: { conv: string; engine: SceneEngine 
   const engineName = engine === "unity" ? "Unity" : engine === "unreal" ? "Unreal" : "Godot";
   const local = isLocalLocation(location);
   const cost = feed.size ? imageCostText(tokenProvider(modelId), imageTokens(tokenProvider(modelId), feed.size)) : { he: "", en: "" };
+  // S4's per-step log: what the last step actually sent, in images and estimated tokens.
+  const stepLog = stepImages();
+  const stepCost = stepLog.images ? imageCostText(tokenProvider(modelId), stepLog.tokens) : { he: "", en: "" };
 
   return (
     <section className="scenes-live" ref={box} aria-label={L("תצוגה חיה", "Live view")}>
@@ -181,7 +184,7 @@ export function SceneLive({ conv, engine }: { conv: string; engine: SceneEngine 
             note={seesOn && viewOn ? L(`התמונה האחרונה (עד ${FRAME_LONG_EDGE} px) נשלחת עם ההודעה הבאה`, `The newest frame (up to ${FRAME_LONG_EDGE} px) goes with your next message`) : undefined} />
           {seesOn ? (
             <Toggle on={pairOn} label={L("לפני ואחרי בכל שלב", "Before and after each step")} onChange={(v) => { setPairPref(v); remember(KEY_PAIR, v); }}
-              note={sent ? L(`ההודעה האחרונה שלחה ${sent} תמונות (תקציב לשלב: ${stepBudget(pairOn, true)})`, `The last message sent ${sent} image(s) (budget per step: ${stepBudget(pairOn, true)})`) : L(`תקציב לשלב: ${stepBudget(pairOn, true)} ${pairOn ? "תמונות (לפני ואחרי)" : "תמונה (אחרי השלב)"}`, `Budget per step: ${stepBudget(pairOn, true)} ${pairOn ? "images (before and after)" : "image (after the step)"}`)} />
+              note={sent ? L(`ההודעה האחרונה שלחה ${sent} תמונות${stepCost.he ? ` · ${stepCost.he}` : ""} (תקציב לשלב: ${stepBudget(pairOn, true)})`, `The last message sent ${sent} image(s)${stepCost.en ? ` · ${stepCost.en}` : ""} (budget per step: ${stepBudget(pairOn, true)})`) : L(`תקציב לשלב: ${stepBudget(pairOn, true)} ${pairOn ? "תמונות (לפני ואחרי)" : "תמונה (אחרי השלב)"}`, `Budget per step: ${stepBudget(pairOn, true)} ${pairOn ? "images (before and after)" : "image (after the step)"}`)} />
           ) : null}
           {!isRemote() ? <BenchButton engine={engine} /> : null}
           <p className="scenes-live-cost small" dir="auto">

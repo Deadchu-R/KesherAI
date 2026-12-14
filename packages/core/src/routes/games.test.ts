@@ -175,6 +175,11 @@ test("Live scene view: the phone gets a smaller JPEG frame, this computer the fu
     // The client's own width wins (also from this computer).
     const asked = await app.inject({ method: "POST", url: "/api/games/screenshot?w=480", payload, headers: local });
     assert.deepEqual(imageSize(asked.rawPayload), { width: 480, height: 270 });
+    // The flag the phone's live view sends: ?w=960 — 960 px JPEG, measured against the full PNG fixture.
+    const w960 = await app.inject({ method: "POST", url: "/api/games/screenshot?w=960", payload, headers: local });
+    assert.equal(w960.headers["content-type"], "image/jpeg");
+    assert.deepEqual(imageSize(w960.rawPayload), { width: 960, height: 540 });
+    assert.ok(w960.rawPayload.length < png.length / 2, `960 px frame ${w960.rawPayload.length} B vs full PNG ${png.length} B`);
     const webp = await app.inject({ method: "POST", url: "/api/games/screenshot?w=480&format=webp", payload, headers: local });
     assert.equal(webp.headers["content-type"], "image/webp");
   } finally {

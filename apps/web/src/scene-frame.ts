@@ -62,9 +62,13 @@ export function onFrameSend(fn: (s: FrameSend) => void): () => void {
  * folder like any attached picture.
  *
  * @param conv - The chat.
+ * @param upload - How a frame reaches the chat's folder; the real upload by default, a stand-in in tests.
  * @returns The `[attached: path]` line to add to the message, or "" when there is no frame or it failed to upload.
  */
-export async function takeFrameLine(conv: string): Promise<string> {
+export async function takeFrameLine(
+  conv: string,
+  upload: (conv: string, name: string, blob: Blob) => Promise<string> = uploadToConversation,
+): Promise<string> {
   const jpeg = frames.get(conv);
   if (!jpeg) return "";
   frames.delete(conv);
@@ -73,8 +77,8 @@ export async function takeFrameLine(conv: string): Promise<string> {
   const before = pair ? befores.get(conv) : undefined;
   try {
     const paths: string[] = [];
-    if (before) paths.push(await uploadToConversation(conv, "scene-view-before.jpg", before));
-    paths.push(await uploadToConversation(conv, "scene-view.jpg", jpeg));
+    if (before) paths.push(await upload(conv, "scene-view-before.jpg", before));
+    paths.push(await upload(conv, "scene-view.jpg", jpeg));
     if (pair) befores.set(conv, jpeg);
     else befores.delete(conv);
     for (const fn of sends) fn({ conv, images: paths.length });

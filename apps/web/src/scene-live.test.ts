@@ -6,7 +6,10 @@ import {
   imageCostText,
   imageTokens,
   liveViewDefault,
+  logStepImages,
   modelSeesDefault,
+  stepBudget,
+  stepImages,
   tokenProvider,
 } from "./scene-live";
 
@@ -58,4 +61,30 @@ test("defaults: model sees the view on for a local model, off for a cloud one", 
   assert.equal(modelSeesDefault("local"), true);
   assert.equal(modelSeesDefault("server"), true);
   assert.equal(modelSeesDefault("cloud"), false);
+});
+
+test("per-step budget: one after-frame by default, a pair only when the switch is on", () => {
+  // Default: only the frame taken after the step goes to the model, even when a before-frame exists.
+  assert.equal(stepBudget(false, false), 1);
+  assert.equal(stepBudget(false, true), 1);
+  // Switch on: before + after, but the first step of a chat has no before yet.
+  assert.equal(stepBudget(true, false), 1);
+  assert.equal(stepBudget(true, true), 2);
+});
+
+test("per-step log: images and their token estimate are recorded for the pane", () => {
+  // Before the first send there is nothing to show.
+  assert.deepEqual(stepImages(), { images: 0, tokens: 0 });
+  // One frame after the step: one frame's worth of tokens.
+  const one = logStepImages(1, { w: 1024, h: 576 }, "anthropic");
+  assert.equal(one.images, 1);
+  assert.equal(one.tokens, imageTokens("anthropic", { w: 1024, h: 576 }));
+  // A "before + after" step carries twice that.
+  const two = logStepImages(2, { w: 1024, h: 576 }, "anthropic");
+  assert.equal(two.images, 2);
+  assert.equal(two.tokens, imageTokens("anthropic", { w: 1024, h: 576 }) * 2);
+  // The pane reads the last step back.
+  assert.deepEqual(stepImages(), two);
+  // A provider without a known cost logs the images without tokens.
+  assert.deepEqual(logStepImages(1, { w: 1024, h: 576 }, "other"), { images: 1, tokens: imageTokens("other", { w: 1024, h: 576 }) });
 });
