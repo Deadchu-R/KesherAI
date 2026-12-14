@@ -41,6 +41,10 @@
         "to": "softcam"
       },
       {
+        "from": "sqlite",
+        "to": "sqlite"
+      },
+      {
         "from": "disk-scan",
         "to": "disk-scan"
       },
