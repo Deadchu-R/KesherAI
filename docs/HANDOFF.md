@@ -22,6 +22,8 @@ Goal: reach Friday 13:00 with the least lost work. Until then:
 - Every task added through the Claude connector (`kesher_add_task` / `_code` / `_research` / `_design`) is started through the connector right away (`kesher_task_action` run, or assign then run); never leave it waiting for Roee's Run on the PC.
 - Why: on 13→14.12 the lead session stopped after 22:32 (likely cut off by the 0.6.637 auto-install around 00:00), so the night's Claude work never ran and nothing else started it. Two tasks answer that: r-20261214-07 night lead watchdog (checks every 2 h that the lead answers, wakes it if not) and r-20261214-08 (an update waits while the lead works and the lead resumes after the restart).
 
+- Lead auto-resume ON (Roee 14.12 morning): `taskInbox.leadAutoResume` = true in the PC's config. A lead that does not come back within 10 min after a KesherAI restart is started again as a headless Claude Code run (2 h cap) in the task inbox's project with its plan (server/build-lead-session.ts). Check it is still true after the next install (0.6.637 does not know the key and may drop it on a settings save); set it again if gone.
+
 ## Day 14.12 (Roee 08:1x: everything keeps running all day; what the night missed is ready by 14:00)
 - Night items 0a r-20261203-32, 0b r-20261201-201, 5 r-20261204-29, 7 r-20261205-63, 8 r-20261201-64 / r-20261130-97 were already on main (closed in the inbox as built). Built today: 10 r-20261203-20 (audit checklist), r-20261214-08, r-20261214-09 (this rule); the 55 provider PRs of the night reviewed; docs/MORNING_REPORT.md for 14.12; one release before 14:00.
 
