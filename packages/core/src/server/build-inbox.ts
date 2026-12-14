@@ -281,7 +281,7 @@ export function codexCode(p: { root: string }): NonNullable<TaskInboxDeps["codex
       await mkdir(dir, { recursive: true });
       const lastFile = join(dir, `last-${process.pid}-${Date.now()}.txt`);
       try {
-        return await runCodex({ cli: c, cwd: o.worktree, args: codexArgs({ cwd: o.worktree, lastFile, model: o.model }), lastFile, prompt: o.prompt, env: codexEnv(process.env), signal: o.signal, onEvent: o.onEvent });
+        return await runCodex({ cli: c, cwd: o.worktree, args: codexArgs({ cwd: o.worktree, lastFile, model: o.model, ...(o.effort ? { effort: o.effort } : {}) }), lastFile, prompt: o.prompt, env: codexEnv(process.env), signal: o.signal, onEvent: o.onEvent });
       } finally {
         await rm(lastFile, { force: true }).catch(() => undefined);
       }

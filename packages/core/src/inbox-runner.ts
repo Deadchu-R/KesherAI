@@ -6,7 +6,7 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { FailureWatch, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, codexSettingsOf, type CodexSettings, type CodexState, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
+import { FailureWatch, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, codexSettingsOf, codexRunChoice, isCodexModel, type CodexSettings, type CodexState, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
@@ -203,9 +203,9 @@ export interface TaskInboxDeps {
    */
   codex?: {
     check: () => Promise<CodexCheck>;
-    run: (o: { worktree: string; prompt: string; model: string; signal: AbortSignal; onEvent: (e: CodexEvent) => void }) => Promise<CodexRunEnd>;
+    run: (o: { worktree: string; prompt: string; model: string; effort?: "low" | "medium" | "high"; signal: AbortSignal; onEvent: (e: CodexEvent) => void }) => Promise<CodexRunEnd>;
     /** One quick answer (quick-ask.ts, prefer "codex"): read-only in an empty folder, at the given reasoning effort. */
-    ask?: (o: { prompt: string; model: string; effort: "minimal" | "low" | "medium"; signal: AbortSignal }) => Promise<CodexRunEnd>;
+    ask?: (o: { prompt: string; model: string; effort: "low" | "medium" | "high"; signal: AbortSignal }) => Promise<CodexRunEnd>;
   };
   /**
    * Second models for the run guard (agent-watch.ts). `ask`: a model other than the agent's, for one rescue hint and the
@@ -4181,7 +4181,7 @@ export class TaskInbox {
    * @param used - Quick answers Codex gave today (counted by quick-ask.ts).
    * @returns The runner and model, or why not.
    */
-  async codexQuick(used: number): Promise<{ ask: NonNullable<NonNullable<TaskInboxDeps["codex"]>["ask"]>; model: string } | { error: string }> {
+  async codexQuick(used: number): Promise<{ ask: NonNullable<NonNullable<TaskInboxDeps["codex"]>["ask"]>; model: string; effort: "low" | "medium" | "high" } | { error: string }> {
     await this.load();
     const c = this.d.codex;
     if (!c?.ask) return { error: "Codex is not available in this KesherAI." };
@@ -4193,7 +4193,7 @@ export class TaskInbox {
     const now = this.now();
     const until = Math.max(this.codexToday().until ?? 0, limitUntil(this.saved.limits, "codex", now) ?? 0);
     if (until > now) return { error: `Codex's usage limit was reached; it can answer again at ${new Date(until).toISOString()}.` };
-    return { ask: c.ask, model: this.cx.model };
+    return { ask: c.ask, model: this.cx.askModel || this.cx.model, effort: this.cx.askEffort };
   }
 
   /**
@@ -4363,9 +4363,10 @@ export class TaskInbox {
     }
     const baseSha = await runBaseCommit(this.gitStrict, repo, base, taskBase).catch(() => wt.base);
     t.baseSha = baseSha;
-    const model = this.cx.model;
+    // The task's own choice (`<model>@<effort>`) over the settings (Sol at medium by default; Roee 14.12).
+    const { model, effort } = codexRunChoice(t.model, this.cx);
     const attemptAt = this.now();
-    Object.assign(t, { status: "running" as InboxStatus, branch: wt.branch, startedAt: attemptAt, steps: 0, checks: [], files: [], pushed: false, resultWritten: false, modelUsed: `Codex${model ? ` · ${model}` : ""}`, mayTrain: true });
+    Object.assign(t, { status: "running" as InboxStatus, branch: wt.branch, startedAt: attemptAt, steps: 0, checks: [], files: [], pushed: false, resultWritten: false, modelUsed: `Codex${model ? ` · ${model}` : ""} · ${effort}`, mayTrain: true });
     for (const k of ["endedAt", "note", "summary", "headSha", "diff", "modelFallback", "retryAt", "plan", "decisions", "watchLog", "review"] as const) delete t[k];
     if (resume) t.note = `Continuing from the partial branch ${resume.replace(/^refs\/(heads|remotes\/origin)\//, "")}.`;
     // A started task counts in today's tally (a failed one too: it used the plan's window).
@@ -4390,6 +4391,7 @@ export class TaskInbox {
         worktree: wt.path,
         prompt: agentPrompt(t, wt.branch, this.s.baseCheck),
         model,
+        effort,
         signal: run.ctl.signal,
         onEvent: (e) => {
           if (e.kind === "output" && !leak) {
@@ -5309,7 +5311,12 @@ export class TaskInbox {
     if (t.status === "running" || t.status === "needs-approval") throw fail("The task is running; its model cannot change now.", 409);
     const want = model.trim();
     if (!want) delete t.model;
-    else if (t.runBy === "opencode" || t.runBy === "ghostcli") {
+    else if (t.runBy === "codex") {
+      // `<model>`, `<model>@<effort>` or `@<effort>` (codexRunChoice): e.g. gpt-6.3-astra@high for one large task.
+      const m = /^([^@]*)(?:@(low|medium|high))?$/.exec(want);
+      if (!m || (m[1] && !isCodexModel(m[1]))) throw fail("A Codex model is a model id, optionally with @low, @medium or @high (e.g. gpt-6.3-astra@high).", 400);
+      t.model = want;
+    } else if (t.runBy === "opencode" || t.runBy === "ghostcli") {
       const m = this.opencodeModelChoice(t, want);
       if (m) t.model = m;
       else delete t.model;

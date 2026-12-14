@@ -64,6 +64,8 @@ export interface ConnectorDeps {
   inboxCommand?: (action: HubCommandAction, taskId: string, from: { id: string; kind: string }, on?: boolean, note?: string) => Promise<{ ok: boolean; text: string }>;
   /** "Who does it" (task-assign.ts). */
   assign?: (taskId: string, to: AssignTo, confirm: boolean) => Promise<AssignResult>;
+  /** Sets a task's own model (the `model` action; empty: the executor's setting). */
+  setModel?: (taskId: string, model: string) => Promise<unknown>;
   /** "+ Task": a new inbox task (inbox-runner.ts `add`). */
   addTask?: (t: { title: string; goal: string; executor: string; kind?: string; risk?: string; check?: string; paths?: string[]; maxFiles?: number }) => Promise<InboxTaskView>;
   /** The task inbox settings' paths: what `kesher_add_code` checks its paths against (connector-code.ts). */
@@ -122,7 +124,7 @@ export interface ConnectorDeps {
    * `kesher_ask` (quick-ask.ts): one short answer from a chat model, with no task, branch or file. Its answer comes
    * back as it is: the text, the model and the time, or an error (`timeout` after 90 s).
    */
-  ask?: (q: { prompt: string; system?: string; maxTokens: number; prefer: string }) => Promise<{ ok: true; text: string; model: string; ms: number } | { ok: false; error: string; ms: number }>;
+  ask?: (q: { prompt: string; system?: string; maxTokens: number; prefer: string; model?: string }) => Promise<{ ok: true; text: string; model: string; ms: number } | { ok: false; error: string; ms: number }>;
   /** One line to the app's log. */
   log?: (line: string) => void;
 }
@@ -291,7 +293,7 @@ export class ConnectorDesk {
       }
       case "ask": {
         if (!this.deps.ask) return { ok: false, text: "This PC does not answer quick questions yet (update KesherAI)." };
-        const r = await this.deps.ask({ prompt: q.prompt ?? "", ...(q.system ? { system: q.system } : {}), maxTokens: q.maxTokens ?? 400, prefer: q.prefer ?? "auto" });
+        const r = await this.deps.ask({ prompt: q.prompt ?? "", ...(q.system ? { system: q.system } : {}), maxTokens: q.maxTokens ?? 400, prefer: q.prefer ?? "auto", ...(q.model ? { model: q.model } : {}) });
         return r.ok ? { ok: true, ask: { text: r.text.slice(0, 3000), model: r.model, ms: r.ms } } : { ok: true, ask: { error: r.error, ms: r.ms } };
       }
       case "quotas":
@@ -459,6 +461,10 @@ export class ConnectorDesk {
           if (!this.deps.assign || !q.to) return { ok: false, text: "This PC cannot give tasks to others yet." };
           const r = await this.deps.assign(id, q.to, q.confirm === true);
           return { ok: r.ok, text: r.ask ? `${r.text} (call again with confirm: true to go on)` : r.text };
+        }
+        if (q.action === "model") {
+          if (!this.deps.setModel) return { ok: false, text: "This PC cannot set a task's model yet." };
+          return this.deps.setModel(id, q.model ?? "").then(() => ({ ok: true, text: q.model ? `The task runs on ${q.model}.` : "The task uses the executor's setting again." }), (e: unknown) => ({ ok: false, text: ((e as Error).message || "Could not set the model.").slice(0, 300) }));
         }
         if (!this.deps.inboxCommand || !q.action) return { ok: false, text: "This PC has no task inbox." };
         return this.deps.inboxCommand(ACTION_COMMAND[q.action], id, FROM, false, q.action === "done" ? q.note : undefined);

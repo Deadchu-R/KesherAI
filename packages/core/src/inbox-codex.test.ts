@@ -73,11 +73,11 @@ async function setup(tasks: Record<string, string>) {
 
 /** A fake Codex: edits a file and reports two steps, or ends the way `end` says (after `read` was printed). */
 function fakeCodex(o: { check?: Partial<CodexCheck>; read?: string; end?: () => Partial<CodexRunEnd> | undefined } = {}) {
-  const runs: Array<{ model: string }> = [];
+  const runs: Array<{ model: string; effort?: string }> = [];
   const codex: NonNullable<TaskInboxDeps["codex"]> = {
     check: async () => ({ installed: true, version: "0.73.0", loggedIn: true, account: "chatgpt", ...o.check }),
-    run: async ({ worktree, model, onEvent, signal }) => {
-      runs.push({ model });
+    run: async ({ worktree, model, effort, onEvent, signal }) => {
+      runs.push({ model, ...(effort ? { effort } : {}) });
       onEvent({ kind: "thread", id: "th-1" });
       onEvent({ kind: "step", id: "item_1", step: { tool: "shell", args: { command: "bash -lc 'cat apps/a.ts'" } } });
       if (o.read) onEvent({ kind: "output", text: o.read });
@@ -140,9 +140,9 @@ test("codex: off by default; on and signed in with ChatGPT it runs by itself on 
     await inbox.pumpCodex();
     await inbox.idle();
     t = await inbox.task(id);
-    assert.deepEqual([t.status, t.pushed, t.steps, t.modelUsed], ["done", true, 2, "Codex · gpt-5-codex"]);
+    assert.deepEqual([t.status, t.pushed, t.steps, t.modelUsed], ["done", true, 2, "Codex · gpt-5-codex · medium"]);
     assert.match(t.branch, /^codex\/c-20261214-01-/);
-    assert.deepEqual(runs, [{ model: "gpt-5-codex" }]);
+    assert.deepEqual(runs, [{ model: "gpt-5-codex", effort: "medium" }]);
     assert.match(await sh(repo, "ls-remote", "origin", t.branch), /refs\/heads\/codex\//);
     await sh(repo, "fetch", "-q", "origin", t.branch);
     assert.match(await sh(repo, "log", "-1", "--format=%B", "FETCH_HEAD"), /run by Codex/);
@@ -340,6 +340,27 @@ test("codexQuick: quick answers need Codex on and signed in, stay under their ow
     assert.match(((await key.inbox.codexQuick(0)) as { error: string }).error, /API key/);
     const none = inboxFor(repo, root, f.codex, { codex: { enabled: true } });
     assert.match(((await none.inbox.codexQuick(0)) as { error: string }).error, /not available/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("codex: a task's own model and reasoning (gpt-6.3-astra@high) win over the settings; another provider's name is refused", async () => {
+  const id = "c-20261214-02";
+  const { root, repo } = await setup({ [id]: TASK(id) });
+  const { codex, runs } = fakeCodex();
+  const { inbox } = inboxFor(repo, root, codex, { codex: { enabled: false } });
+  try {
+    await inbox.sync();
+    await assert.rejects(inbox.setModel(id, "a b"), /Codex model/);
+    await inbox.setModel(id, "gpt-6.3-astra@high");
+    const real = inbox as unknown as { d: { settings: () => Record<string, unknown> } };
+    const base = real.d.settings;
+    real.d.settings = () => ({ ...base(), codex: { enabled: true } });
+    await inbox.pumpCodex();
+    await inbox.idle();
+    assert.deepEqual(runs, [{ model: "gpt-6.3-astra", effort: "high" }]);
+    assert.equal((await inbox.task(id)).modelUsed, "Codex · gpt-6.3-astra · high");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -207,6 +207,9 @@ test("ask: the query keeps the prompt's lines and refuses one too long; the answ
   assert.equal(parseConnectorQuery({ queryId: "q1", op: "ask", prompt: "  " }), null);
   assert.equal(parseConnectorQuery({ queryId: "q1", op: "ask", prompt: "x", prefer: "GPU!" })?.prefer, "auto");
   assert.equal(parseConnectorQuery({ queryId: "q1", op: "ask", prompt: "x", prefer: "codex" })?.prefer, "codex", "a provider by name reaches the PC");
+  assert.equal(parseConnectorQuery({ queryId: "q1", op: "ask", prompt: "x", prefer: "codex", model: "gpt-6.2-sol" })?.model, "gpt-6.2-sol");
+  assert.equal(parseConnectorQuery({ queryId: "q1", op: "action", taskId: "r-20261214-48", action: "model", model: "gpt-6.3-astra@high" })?.model, "gpt-6.3-astra@high");
+  assert.equal(parseConnectorQuery({ queryId: "q1", op: "action", taskId: "r-20261214-48", action: "model", model: "a b" }), null);
   const a = parseConnectorAnswer({ queryId: "q1", ok: true, at: 1, ask: { text: "y".repeat(5000), model: "m", ms: 12 } });
   assert.equal(a?.ask && "text" in a.ask ? a.ask.text.length : 0, 3000);
   assert.deepEqual(parseConnectorAnswer({ queryId: "q1", ok: true, at: 1, ask: { error: "timeout", ms: 90000 } })?.ask, { error: "timeout", ms: 90000 });

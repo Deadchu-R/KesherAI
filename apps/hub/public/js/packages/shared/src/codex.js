@@ -1,5 +1,31 @@
-/** The defaults: off, 20 tasks a day, Codex's own model, no large tasks, takes from the queue once it is on, 300 quick answers a day. */
-export const CODEX_DEFAULTS = { enabled: false, dailyCap: 20, model: "", takeHeavy: false, pull: true, askCap: 300 };
+/** Codex's reasoning levels KesherAI offers (Codex has more; the higher ones cost far more of the plan). */
+export const CODEX_EFFORTS = ["low", "medium", "high"];
+/** The models Settings offers (Codex's list on 14.12, cheapest family first; any other id may be typed). */
+export const CODEX_MODELS = [
+    { id: "gpt-6.2-sol", he: "Sol 6.2 (ברירת מחדל, חסכוני)", en: "Sol 6.2 (default, economical)" },
+    { id: "gpt-6-luna", he: "Luna 6 (הכי זול, למשימות קטנות)", en: "Luna 6 (cheapest, small tasks)" },
+    { id: "gpt-6.1-terra", he: "Terra 6.1", en: "Terra 6.1" },
+    { id: "gpt-6.3-astra", he: "Astra 6.3 (הכי חזק, אוכל מכסה מהר)", en: "Astra 6.3 (strongest, uses the plan fast)" },
+];
+/** The defaults: off, 20 tasks a day, Sol at medium for code and at low for quick answers, no large tasks, takes from the queue once it is on, 300 quick answers a day. */
+export const CODEX_DEFAULTS = { enabled: false, dailyCap: 20, model: "gpt-6.2-sol", effort: "medium", askModel: "", askEffort: "low", takeHeavy: false, pull: true, askCap: 300 };
+/** Whether a text is a Codex model id (letters, digits, dots, dashes; e.g. gpt-6.2-sol). */
+export function isCodexModel(x) {
+    return /^[a-z][\w.:-]{1,60}$/i.test(x);
+}
+/**
+ * A task's own Codex choice (the task's model field): `<model>`, `<model>@<effort>` or `@<effort>`; the settings fill
+ * what it leaves out. Anything else (another provider's model name) is ignored.
+ *
+ * @param pick - The task's model field.
+ * @param s - The Codex settings.
+ * @returns The model ("" = Codex's default) and effort for the run.
+ */
+export function codexRunChoice(pick, s) {
+    const m = /^([^@]*)(?:@(low|medium|high))?$/.exec((pick ?? "").trim());
+    const model = m?.[1] && isCodexModel(m[1]) && !m[1].includes("/") ? m[1] : s.model;
+    return { model, effort: m?.[2] ?? s.effort };
+}
 /**
  * The settings as saved, cleaned (anything odd falls back to the default).
  *
@@ -11,5 +37,7 @@ export function codexSettingsOf(x) {
     const cap = typeof o.dailyCap === "number" && Number.isFinite(o.dailyCap) ? Math.max(0, Math.min(200, Math.round(o.dailyCap))) : CODEX_DEFAULTS.dailyCap;
     const model = typeof o.model === "string" && /^[\w.:/-]{0,80}$/.test(o.model.trim()) ? o.model.trim() : CODEX_DEFAULTS.model;
     const askCap = typeof o.askCap === "number" && Number.isFinite(o.askCap) ? Math.max(0, Math.min(2000, Math.round(o.askCap))) : CODEX_DEFAULTS.askCap;
-    return { enabled: o.enabled === true, dailyCap: cap, model, takeHeavy: o.takeHeavy === true, pull: o.pull !== false, askCap };
+    const effortOf = (v, d) => (CODEX_EFFORTS.includes(v) ? v : d);
+    const askModel = typeof o.askModel === "string" && /^[\w.:/-]{0,80}$/.test(o.askModel.trim()) ? o.askModel.trim() : CODEX_DEFAULTS.askModel;
+    return { enabled: o.enabled === true, dailyCap: cap, model, effort: effortOf(o.effort, CODEX_DEFAULTS.effort), askModel, askEffort: effortOf(o.askEffort, CODEX_DEFAULTS.askEffort), takeHeavy: o.takeHeavy === true, pull: o.pull !== false, askCap };
 }

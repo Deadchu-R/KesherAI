@@ -87,8 +87,8 @@ export const CODEX_APPROVAL = ["-a", "never"] as const;
  * @param o.lastFile - Where Codex writes its last message (`-o`).
  * @param o.model - The model (empty: Codex's own default).
  */
-export function codexArgs(o: { cwd: string; lastFile: string; model?: string }): string[] {
-  return [...CODEX_APPROVAL, "exec", "--json", "-C", o.cwd, "--sandbox", "workspace-write", "--skip-git-repo-check", "-o", o.lastFile, ...(o.model?.trim() ? ["-m", o.model.trim()] : []), "-"];
+export function codexArgs(o: { cwd: string; lastFile: string; model?: string; effort?: "low" | "medium" | "high" }): string[] {
+  return [...CODEX_APPROVAL, "exec", "--json", "-C", o.cwd, "--sandbox", "workspace-write", "--skip-git-repo-check", ...(o.effort ? ["-c", `model_reasoning_effort=${o.effort}`] : []), "-o", o.lastFile, ...(o.model?.trim() ? ["-m", o.model.trim()] : []), "-"];
 }
 
 /**
@@ -100,7 +100,7 @@ export function codexArgs(o: { cwd: string; lastFile: string; model?: string }):
  * @param o.effort - The reasoning effort (`model_reasoning_effort`).
  * @param o.model - The model (empty: Codex's own default).
  */
-export function codexAskArgs(o: { cwd: string; lastFile: string; effort: "minimal" | "low" | "medium"; model?: string }): string[] {
+export function codexAskArgs(o: { cwd: string; lastFile: string; effort: "low" | "medium" | "high"; model?: string }): string[] {
   return [...CODEX_APPROVAL, "exec", "--json", "-C", o.cwd, "--sandbox", "read-only", "--skip-git-repo-check", "-c", `model_reasoning_effort=${o.effort}`, "-o", o.lastFile, ...(o.model?.trim() ? ["-m", o.model.trim()] : []), "-"];
 }
 

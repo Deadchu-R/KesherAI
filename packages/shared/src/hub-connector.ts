@@ -81,9 +81,12 @@ export type ConnectorKind = "research" | "deep-research" | "design" | "code" | "
 export const CONNECTOR_KINDS: readonly ConnectorKind[] = ["research", "deep-research", "design", "code", "task"];
 
 /** The task actions the hub page already offers, and nothing else: Run, add to / take out of the queue, Stop, "Who does it", "Already built" (`done`). */
-export type ConnectorAction = "run" | "queue" | "unqueue" | "stop" | "assign" | "done";
+export type ConnectorAction = "run" | "queue" | "unqueue" | "stop" | "assign" | "done" | "model";
 
-export const CONNECTOR_ACTIONS: readonly ConnectorAction[] = ["run", "queue", "unqueue", "stop", "assign", "done"];
+export const CONNECTOR_ACTIONS: readonly ConnectorAction[] = ["run", "queue", "unqueue", "stop", "assign", "done", "model"];
+
+/** A task's model as the connector may set it (`model` action; empty = the executor's setting; Codex: `<model>@<effort>`). */
+export const CONNECTOR_MODEL = /^[\w.:/@-]{0,80}$/;
 
 /** Which tasks `tasks` lists: still to do (waiting, queued, deferred), running now, ended, or all of them. */
 export type ConnectorFilter = "open" | "running" | "ended" | "all";
@@ -238,6 +241,8 @@ export interface ConnectorQuery {
   confirm?: boolean;
   /** `action` `done` ("already built"): an optional commit or file that shows it (see `cleanBuiltNote`). */
   note?: string;
+  /** `model` action: the task's model (empty: the executor's setting; Codex: `<model>@<effort>`). `ask`: a model of the named provider, or the local model's name. */
+  model?: string;
   /** `approve`: the chat and the request (from `approvals`), the decision, and for `allow` how long to keep allowing that tool in that chat. */
   conversationId?: string;
   requestId?: string;
@@ -288,6 +293,7 @@ export const ASK_TOOL = {
       prompt: { type: "string", maxLength: 8000, description: "The question (up to 8000 characters)." },
       system: { type: "string", maxLength: 2000, description: "Optional instructions (up to 2000 characters)." },
       maxTokens: { type: "integer", minimum: 1, maximum: 2000, description: "The longest answer in tokens (default 400)." },
+      model: { type: "string", pattern: "^[\\w.:/@-]{1,120}$", description: "Optional: a model of the provider named in prefer (e.g. gpt-6.2-sol for codex, claude-sonnet-5 for ghostcli), or the local model's name with prefer local." },
       prefer: { type: "string", pattern: "^[a-z][a-z0-9-]{1,39}$", description: "Where it may run (default auto): auto, local, cloud, or one provider by name, low reasoning and its own daily cap: codex, claude, ghostcli, gemini, opencode-go, nvidia-nim, freecloud, fc-mistral, fc-openrouter, fc-cloudflare, fc-zhipu (not antigravity)." },
     },
     required: ["prompt"],
@@ -346,7 +352,7 @@ export function quickLargeQuery(args: Record<string, unknown>): { op: "quick-lar
  * @returns The query without its id and time.
  */
 export function askQuery(args: Record<string, unknown>): Record<string, unknown> {
-  return { op: "ask", prompt: args.prompt, system: args.system, maxTokens: args.maxTokens, prefer: args.prefer };
+  return { op: "ask", prompt: args.prompt, system: args.system, maxTokens: args.maxTokens, prefer: args.prefer, model: args.model };
 }
 
 /**
@@ -361,6 +367,7 @@ export function askArgsFault(args: Record<string, unknown>): string | undefined 
   if (args.system !== undefined && (typeof args.system !== "string" || args.system.length > CONNECTOR_LIMITS.askSystemChars)) return `system must be text of up to ${CONNECTOR_LIMITS.askSystemChars} characters.`;
   if (args.maxTokens !== undefined && (!Number.isInteger(args.maxTokens) || (args.maxTokens as number) < 1 || (args.maxTokens as number) > CONNECTOR_LIMITS.askMaxTokens)) return `maxTokens must be a whole number from 1 to ${CONNECTOR_LIMITS.askMaxTokens}.`;
   if (args.prefer !== undefined && (typeof args.prefer !== "string" || !/^[a-z][a-z0-9-]{1,39}$/.test(args.prefer))) return "prefer must be auto, local, cloud or a provider's name (codex, claude, ghostcli, gemini, …).";
+  if (args.model !== undefined && (typeof args.model !== "string" || !/^[\w.:/@-]{1,120}$/.test(args.model))) return "model must be a model's name (the local model's, or one of the named provider's, e.g. gpt-6.2-sol).";
   return undefined;
 }
 
@@ -635,6 +642,7 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
         const note = cleanBuiltNote(q.note);
         return { ...base, taskId: q.taskId, action, ...(note ? { note } : {}) };
       }
+      if (action === "model") return typeof q.model === "string" && CONNECTOR_MODEL.test(q.model) ? { ...base, taskId: q.taskId, action, model: q.model } : null;
       if (action !== "assign") return { ...base, taskId: q.taskId, action };
       const to = parseAssignTo(q.to);
       return to ? { ...base, taskId: q.taskId, action, to, ...(q.confirm === true ? { confirm: true } : {}) } : null;
@@ -678,7 +686,8 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
       if (!prompt || system === null) return null;
       const maxTokens = num(q.maxTokens);
       const prefer = typeof q.prefer === "string" && /^[a-z][a-z0-9-]{1,39}$/.test(q.prefer) ? q.prefer : "auto";
-      return { ...base, prompt, ...(system ? { system } : {}), ...(maxTokens ? { maxTokens: Math.min(maxTokens, CONNECTOR_LIMITS.askMaxTokens) } : {}), prefer };
+      const model = typeof q.model === "string" && /^[\w.:/@-]{1,120}$/.test(q.model) ? q.model : undefined;
+      return { ...base, prompt, ...(system ? { system } : {}), ...(maxTokens ? { maxTokens: Math.min(maxTokens, CONNECTOR_LIMITS.askMaxTokens) } : {}), prefer, ...(model ? { model } : {}) };
     }
     case "quick-large": {
       const largeAction = q.largeAction === "on" || q.largeAction === "off" ? q.largeAction : "status";

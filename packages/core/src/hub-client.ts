@@ -177,6 +177,8 @@ export interface HubClientDeps {
   inboxCommand?: (action: HubCommandAction, taskId: string, from: { id: string; kind: string }, on?: boolean, note?: string) => Promise<{ ok: boolean; text: string }>;
   /** "Who does it" for a task or a work-list item, from the owner's phone or hub page (task-assign.ts). */
   assign?: (taskId: string, to: AssignTo, confirm: boolean) => Promise<AssignResult>;
+  /** Sets a task's own model (the connector's `model` action). */
+  setModel?: (taskId: string, model: string) => Promise<unknown>;
   /** The models Antigravity offers (names, inbox-models.ts `pickableModels`), sent with tasks that have not started. */
   inboxModels?: () => string[];
   /** Antigravity's quota on this PC now (antigravity-quota.ts), for its tasks' cards in the hub. */
@@ -576,6 +578,7 @@ export class HubClient {
         ...(deps.agents ? { agents: deps.agents } : {}),
         ...(deps.inboxCommand ? { inboxCommand: deps.inboxCommand } : {}),
         ...(deps.assign ? { assign: deps.assign } : {}),
+        ...(deps.setModel ? { setModel: deps.setModel } : {}),
         ...(deps.addTask ? { addTask: deps.addTask } : {}),
         ...(deps.codeLimits ? { codeLimits: deps.codeLimits } : {}),
         ...(deps.addResearch ? { addResearch: deps.addResearch } : {}),

@@ -16,7 +16,7 @@ import { decisionRefusal } from "../task-review.js";
 import { rateWindow } from "../rate-window.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
 import { usageQueryOf } from "../usage-log.js";
-import { agentBoardOf, codexSettingsOf, cleanAutonomousHours, localDayOf, inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
+import { agentBoardOf, codexSettingsOf, CODEX_EFFORTS, isCodexModel, type CodexEffort, cleanAutonomousHours, localDayOf, inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
 
 /**
  * The task inbox (inbox-runner.ts): the queue, a task's page, Run / Stop / Skip, answers to the PC's "Run this task
@@ -679,6 +679,16 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         if (typeof o.enabled === "boolean") cx.enabled = o.enabled;
         if (typeof o.takeHeavy === "boolean") cx.takeHeavy = o.takeHeavy;
         if (typeof o.pull === "boolean") cx.pull = o.pull;
+        for (const k of ["effort", "askEffort"] as const) {
+          if (o[k] === undefined) continue;
+          if (!(CODEX_EFFORTS as readonly unknown[]).includes(o[k])) throw new Error("Codex's reasoning must be low, medium or high.");
+          cx[k] = o[k] as CodexEffort;
+        }
+        if (o.askModel !== undefined) {
+          const m = String(o.askModel).trim();
+          if (m && !isCodexModel(m)) throw new Error("The Codex model name has odd characters.");
+          cx.askModel = m;
+        }
         if (o.askCap !== undefined) {
           const v = Number(o.askCap);
           if (!Number.isInteger(v) || v < 0 || v > 2000) throw new Error("The Codex quick-answer limit must be 0–2000.");

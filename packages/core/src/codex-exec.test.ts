@@ -198,3 +198,10 @@ test("codexAskArgs: a quick answer runs read-only in its folder at the given rea
   assert.ok(!a.includes("workspace-write"));
   assert.deepEqual(codexAskArgs({ cwd: "c", lastFile: "l", effort: "medium", model: "gpt-5-codex" }).slice(-3), ["-m", "gpt-5-codex", "-"]);
 });
+
+test("codexArgs: a code task's reasoning level goes as model_reasoning_effort; none: Codex's own", () => {
+  const a = codexArgs({ cwd: "w", lastFile: "l", model: "gpt-6.2-sol", effort: "medium" });
+  assert.ok(a.includes("model_reasoning_effort=medium"));
+  assert.deepEqual(a.slice(-3), ["-m", "gpt-6.2-sol", "-"]);
+  assert.ok(!codexArgs({ cwd: "w", lastFile: "l" }).some((x) => x.startsWith("model_reasoning_effort")));
+});

@@ -1481,6 +1481,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       ),
     // "Who does it" for a task or a work-list item, from the owner's phone or hub page (task-assign.ts).
     assign: (taskId, to, confirm) => assignTask(assignDeps, taskId, to, confirm),
+    setModel: (taskId, model) => taskInbox.setModel(taskId, model),
     // The model an Antigravity task runs on, picked on the phone or the hub page (inbox-models.ts).
     inboxModels: () => taskInbox.modelNames(),
     inboxAgQuota: () => taskInbox.agQuotaSummary(),

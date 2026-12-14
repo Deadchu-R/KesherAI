@@ -36,7 +36,7 @@ export interface NamedQuickDeps {
   /** One model turn (thinking off for "low"; a little for "medium"). */
   turn: (id: string, effort: "low" | "medium") => ModelTurn;
   /** The inbox's Codex rules for a quick answer (inbox-runner.ts `codexQuick`). */
-  codex?: (used: number) => Promise<{ ask: (o: { prompt: string; model: string; effort: "minimal" | "low" | "medium"; signal: AbortSignal }) => Promise<CodexRunEnd>; model: string } | { error: string }>;
+  codex?: (used: number) => Promise<{ ask: (o: { prompt: string; model: string; effort: "low" | "medium" | "high"; signal: AbortSignal }) => Promise<CodexRunEnd>; model: string; effort?: "low" | "medium" | "high" } | { error: string }>;
   /** Claude Code: one answer to the whole question with this model in an empty folder, or undefined when it is not installed. */
   claude?: (o: { model: string; prompt: string; cwd: string; signal: AbortSignal }) => Promise<{ ok: true; text: string } | { ok: false; error: string }> | undefined;
   /** Where empty folders for Claude Code's asks are made (removed after each). */
@@ -73,9 +73,11 @@ export function namedQuick(d: NamedQuickDeps): (provider: string, o: { model?: s
       const may = await d.codex(o.used);
       if ("error" in may) return may;
       return {
-        model: `codex${may.model ? `/${may.model}` : ""}`,
+        model: `codex/${o.model ?? (may.model || "default")}`,
         run: async (a) => {
-          const r = await may.ask({ prompt: oneText(a), model: o.model ?? may.model, effort: a.effort, signal: a.signal });
+          // The setting's level (low by default); an ask with think gets medium at least.
+          const set = may.effort ?? "low";
+          const r = await may.ask({ prompt: oneText(a), model: o.model ?? may.model, effort: a.effort === "medium" && set === "low" ? "medium" : set, signal: a.signal });
           if (r.ok && r.text.trim()) return { ok: true, text: r.text.trim() };
           return { ok: false, error: r.limit ? "Codex's usage limit was reached." : r.auth ? "Codex needs a new sign-in (codex login)." : (r.error ?? r.stderr ?? "Codex did not answer").slice(0, 200) };
         },

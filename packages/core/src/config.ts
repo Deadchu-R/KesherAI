@@ -400,7 +400,12 @@ export const KesherConfigSchema = z.object({
         .object({
           enabled: z.boolean().default(false),
           dailyCap: z.number().int().min(0).max(200).default(20),
-          model: z.string().max(80).default(""),
+          /** Code tasks: Sol at medium (Roee 14.12; empty = Codex's own default, Astra, which ate the plan). */
+          model: z.string().max(80).default("gpt-6.2-sol"),
+          effort: z.enum(["low", "medium", "high"]).default("medium"),
+          /** Quick answers: the code model unless set, at low. */
+          askModel: z.string().max(80).default(""),
+          askEffort: z.enum(["low", "medium", "high"]).default("low"),
           takeHeavy: z.boolean().default(false),
           pull: z.boolean().default(true),
           askCap: z.number().int().min(0).max(2000).default(300),

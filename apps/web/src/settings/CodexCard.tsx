@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { codexSettingsOf, type CodexState, type InboxState } from "@kesher/shared";
+import { CODEX_EFFORTS, CODEX_MODELS, codexSettingsOf, type CodexEffort, type CodexState, type InboxState } from "@kesher/shared";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
@@ -80,10 +80,30 @@ export function CodexCard({ s, put }: { s: InboxState; put: (body: Record<string
         <input type="checkbox" checked={c.takeHeavy} disabled={!c.enabled} onChange={(e) => set({ takeHeavy: e.target.checked })} />
         <span className="grow">{L("לקחת גם משימות כבדות (L); כבוי: משימה גדולה עוברת ל-Claude", "Take heavy (L) tasks too; off: a large task goes to Claude")}</span>
       </label>
+      <datalist id="codex-models">
+        {CODEX_MODELS.map((m) => (
+          <option key={m.id} value={m.id}>{L(m.he, m.en)}</option>
+        ))}
+      </datalist>
       <label className="row wrap small">
-        <span className="grow">{L("מודל (ריק: ברירת המחדל של Codex)", "Model (empty: Codex's default)")}</span>
-        <input dir="ltr" defaultValue={c.model} placeholder="gpt-5-codex" maxLength={80} disabled={!c.enabled} onBlur={(e) => e.target.value.trim() !== c.model && set({ model: e.target.value.trim() })} aria-label={L("מודל ל-Codex", "Codex model")} />
+        <span className="grow">{L("משימות קוד: מודל וחשיבה (משימה אחת יכולה לבחור אחרת, למשל gpt-6.3-astra@high)", "Code tasks: model and reasoning (one task may choose another, e.g. gpt-6.3-astra@high)")}</span>
+        <input dir="ltr" list="codex-models" defaultValue={c.model} placeholder="gpt-6.2-sol" maxLength={80} disabled={!c.enabled} onBlur={(e) => e.target.value.trim() !== c.model && set({ model: e.target.value.trim() })} aria-label={L("מודל למשימות קוד", "Model for code tasks")} />
+        <select value={c.effort} disabled={!c.enabled} onChange={(e) => set({ effort: e.target.value as CodexEffort })} aria-label={L("חשיבה למשימות קוד", "Reasoning for code tasks")}>
+          {CODEX_EFFORTS.map((x) => (
+            <option key={x} value={x}>{effortWord(x)}</option>
+          ))}
+        </select>
       </label>
+      <label className="row wrap small">
+        <span className="grow">{L("שאלות מהירות: מודל (ריק: כמו משימות הקוד) וחשיבה", "Quick answers: model (empty: as for code tasks) and reasoning")}</span>
+        <input dir="ltr" list="codex-models" defaultValue={c.askModel} placeholder={c.model || "gpt-6.2-sol"} maxLength={80} disabled={!c.enabled} onBlur={(e) => e.target.value.trim() !== c.askModel && set({ askModel: e.target.value.trim() })} aria-label={L("מודל לשאלות מהירות", "Model for quick answers")} />
+        <select value={c.askEffort} disabled={!c.enabled} onChange={(e) => set({ askEffort: e.target.value as CodexEffort })} aria-label={L("חשיבה לשאלות מהירות", "Reasoning for quick answers")}>
+          {CODEX_EFFORTS.map((x) => (
+            <option key={x} value={x}>{effortWord(x)}</option>
+          ))}
+        </select>
+      </label>
+      {/astra/i.test(c.model) && <p className="small warn">{L("Astra הוא המודל היקר: הוא גמר את חלון 5 השעות בשעתיים (14.12). עדיף Sol, ו-Astra רק למשימה גדולה אחת.", "Astra is the expensive model: it used the 5-hour window in two hours (14.12). Prefer Sol, and Astra only for one large task.")}</p>}
       {(n.today || n.all) && (
         <ul className="small tinbox-trial-facts" dir="auto">
           {n.today && <li><b>{L("היום: ", "Today: ")}</b>{trialLine(n.today)}</li>}
@@ -93,4 +113,10 @@ export function CodexCard({ s, put }: { s: InboxState; put: (body: Record<string
       )}
     </div>
   );
+}
+
+/** A reasoning level in the reader's language. */
+function effortWord(x: CodexEffort): string {
+  const he = getLocale() === "he";
+  return x === "low" ? (he ? "נמוכה" : "low") : x === "medium" ? (he ? "בינונית" : "medium") : he ? "גבוהה (יקר)" : "high (costly)";
 }

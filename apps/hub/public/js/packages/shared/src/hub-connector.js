@@ -55,7 +55,9 @@ export const CONNECTOR_OPS = ["tasks", "task", "quotas", "agents", "add", "resea
  */
 export const GEMINI_CONNECTOR_OPS = ["batch-claim", "batch-done", "batch-get"];
 export const CONNECTOR_KINDS = ["research", "deep-research", "design", "code", "task"];
-export const CONNECTOR_ACTIONS = ["run", "queue", "unqueue", "stop", "assign", "done"];
+export const CONNECTOR_ACTIONS = ["run", "queue", "unqueue", "stop", "assign", "done", "model"];
+/** A task's model as the connector may set it (`model` action; empty = the executor's setting; Codex: `<model>@<effort>`). */
+export const CONNECTOR_MODEL = /^[\w.:/@-]{0,80}$/;
 /** Executors a new task may name (`auto`: the PC's own routing, the same as "+ Task"). */
 export const CONNECTOR_EXECUTORS = ["auto", "antigravity", "local", "opus", "gemini", "opencode", "ghostcli", "gemini-code", "codex"];
 /** Who may do a `kesher_add_code` task (the executors of the task inbox that write code). */
@@ -169,6 +171,7 @@ export const ASK_TOOL = {
             prompt: { type: "string", maxLength: 8000, description: "The question (up to 8000 characters)." },
             system: { type: "string", maxLength: 2000, description: "Optional instructions (up to 2000 characters)." },
             maxTokens: { type: "integer", minimum: 1, maximum: 2000, description: "The longest answer in tokens (default 400)." },
+            model: { type: "string", pattern: "^[\\w.:/@-]{1,120}$", description: "Optional: a model of the provider named in prefer (e.g. gpt-6.2-sol for codex, claude-sonnet-5 for ghostcli), or the local model's name with prefer local." },
             prefer: { type: "string", pattern: "^[a-z][a-z0-9-]{1,39}$", description: "Where it may run (default auto): auto, local, cloud, or one provider by name, low reasoning and its own daily cap: codex, claude, ghostcli, gemini, opencode-go, nvidia-nim, freecloud, fc-mistral, fc-openrouter, fc-cloudflare, fc-zhipu (not antigravity)." },
         },
         required: ["prompt"],
@@ -229,7 +232,7 @@ export function quickLargeQuery(args) {
  * @returns The query without its id and time.
  */
 export function askQuery(args) {
-    return { op: "ask", prompt: args.prompt, system: args.system, maxTokens: args.maxTokens, prefer: args.prefer };
+    return { op: "ask", prompt: args.prompt, system: args.system, maxTokens: args.maxTokens, prefer: args.prefer, model: args.model };
 }
 /**
  * What is wrong with a `kesher_ask` call's arguments, in words, before anything is sent.
@@ -248,6 +251,8 @@ export function askArgsFault(args) {
         return `maxTokens must be a whole number from 1 to ${CONNECTOR_LIMITS.askMaxTokens}.`;
     if (args.prefer !== undefined && (typeof args.prefer !== "string" || !/^[a-z][a-z0-9-]{1,39}$/.test(args.prefer)))
         return "prefer must be auto, local, cloud or a provider's name (codex, claude, ghostcli, gemini, …).";
+    if (args.model !== undefined && (typeof args.model !== "string" || !/^[\w.:/@-]{1,120}$/.test(args.model)))
+        return "model must be a model's name (the local model's, or one of the named provider's, e.g. gpt-6.2-sol).";
     return undefined;
 }
 export const CONNECTOR_UPDATE_ACTIONS = ["when-free", "now"];
@@ -355,6 +360,8 @@ export function parseConnectorQuery(x) {
                 const note = cleanBuiltNote(q.note);
                 return { ...base, taskId: q.taskId, action, ...(note ? { note } : {}) };
             }
+            if (action === "model")
+                return typeof q.model === "string" && CONNECTOR_MODEL.test(q.model) ? { ...base, taskId: q.taskId, action, model: q.model } : null;
             if (action !== "assign")
                 return { ...base, taskId: q.taskId, action };
             const to = parseAssignTo(q.to);
@@ -405,7 +412,8 @@ export function parseConnectorQuery(x) {
                 return null;
             const maxTokens = num(q.maxTokens);
             const prefer = typeof q.prefer === "string" && /^[a-z][a-z0-9-]{1,39}$/.test(q.prefer) ? q.prefer : "auto";
-            return { ...base, prompt, ...(system ? { system } : {}), ...(maxTokens ? { maxTokens: Math.min(maxTokens, CONNECTOR_LIMITS.askMaxTokens) } : {}), prefer };
+            const model = typeof q.model === "string" && /^[\w.:/@-]{1,120}$/.test(q.model) ? q.model : undefined;
+            return { ...base, prompt, ...(system ? { system } : {}), ...(maxTokens ? { maxTokens: Math.min(maxTokens, CONNECTOR_LIMITS.askMaxTokens) } : {}), prefer, ...(model ? { model } : {}) };
         }
         case "quick-large": {
             const largeAction = q.largeAction === "on" || q.largeAction === "off" ? q.largeAction : "status";
