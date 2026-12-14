@@ -1,0 +1,170 @@
+{
+ "group": "סוכנים · Agents",
+ "mocks": [
+  {
+   "url": "**/api/task-inbox?*",
+   "method": "GET",
+   "json": {
+    "settings": { "enabled": true, "dailyCap": 10 },
+    "today": { "date": "2026-12-14", "used": 2 },
+    "busy": { "free": true, "reasons": [] },
+    "runHere": true,
+    "tasks": [
+     {
+      "id": "t-0412",
+      "title": "Settings search",
+      "kind": "code",
+      "status": "waiting",
+      "executor": "antigravity",
+      "runBy": "antigravity"
+     }
+    ],
+    "models": [
+     { "id": "sonnet", "name": "Claude Sonnet 4.6 (Thinking)", "available": true },
+     { "id": "flash", "name": "Gemini 3.8 Flash (Medium)", "available": true }
+    ]
+   }
+  },
+  {
+   "url": "**/api/provider-quotas",
+   "method": "GET",
+   "json": {
+    "items": [
+     { "id": "claude", "kind": "claude", "name": "Claude Code", "state": "ok" },
+     { "id": "codex", "kind": "codex", "name": "Codex", "state": "low" }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/assign-picker",
+   "method": "GET",
+   "json": {
+    "id": "assign-picker",
+    "projectId": null,
+    "title": "AssignPicker",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": { "$ago": "10m" },
+    "updatedAt": { "$ago": "2m" },
+    "messageCount": 2,
+    "session": {
+     "id": "assign-picker",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": { "$ago": "3m" },
+      "type": "tool_call",
+      "callId": "open-inbox",
+      "name": "open_in_chat",
+      "input": { "item": "#/task-inbox" }
+     },
+     {
+      "seq": 2,
+      "at": { "$ago": "2m" },
+      "type": "tool_result",
+      "callId": "open-inbox",
+      "name": "open_in_chat",
+      "ok": true,
+      "output": "Opened in the chat: #/task-inbox\nThe user sees it in the side panel."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/assign-picker/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  }
+ ],
+ "boards": [
+  {
+   "id": "AssignPicker",
+   "replaces": "InboxAssign",
+   "title": "מי עושה · בחירה למשימת קוד והצעה לעבור ל-Claude Code כשהמכסה של Codex עומדת להיגמר",
+   "titleEn": "Who does it · coding presets and a suggestion to use Claude Code when Codex nears its limit",
+   "route": "#/task-inbox",
+   "fullPage": true,
+   "height": { "desktop": 1080, "phone": 1960 },
+   "steps": [
+    { "click": ".tinbox-row:has(.tinbox-title) .assign > button" },
+    { "wait": ".assign-list .assign-opt [role=status]" },
+    { "wait": ".assign-list .assign-models .chip-text.on" }
+   ]
+  },
+  {
+   "id": "AssignPickerEn",
+   "title": "מי עושה · בחירה למשימת קוד ומכסה שעומדת להיגמר (אנגלית)",
+   "titleEn": "Who does it · coding presets and a near-limit warning (English)",
+   "route": "#/task-inbox",
+   "locale": "en",
+   "fullPage": true,
+   "height": { "desktop": 1080, "phone": 1960 },
+   "steps": [
+    { "click": ".tinbox-row:has(.tinbox-title) .assign > button" },
+    { "wait": ".assign-list .assign-opt [role=status]" },
+    { "wait": ".assign-list .assign-models .chip-text.on" }
+   ]
+  },
+  {
+   "id": "AssignPickerInChat",
+   "title": "מי עושה בצ׳אט · המכסה של Codex נגמרה, ואפשר לבחור ב-Claude Code",
+   "titleEn": "Who does it in chat · Codex is out of quota and Claude Code is available",
+   "route": "#/c/assign-picker",
+   "height": { "desktop": 1800, "phone": 1960 },
+   "mocks": [
+    {
+     "url": "**/api/provider-quotas",
+     "method": "GET",
+     "json": {
+      "items": [
+       { "id": "claude", "kind": "claude", "name": "Claude Code", "state": "ok" },
+       { "id": "codex", "kind": "codex", "name": "Codex", "state": "out" }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    { "click": ".item-card" },
+    { "click": ".page-panel-body .tinbox-row:has(.tinbox-title) .assign > button" },
+    { "wait": ".page-panel-body .assign-list .assign-opt [role=status]" },
+    { "wait": ".page-panel-body .assign-list .assign-models .chip-text.on" }
+   ]
+  },
+  {
+   "id": "AssignPickerInChatEn",
+   "title": "מי עושה בצ׳אט · המכסה של Codex נגמרה, ואפשר לבחור ב-Claude Code (אנגלית)",
+   "titleEn": "Who does it in chat · Codex is out of quota and Claude Code is available (English)",
+   "route": "#/c/assign-picker",
+   "locale": "en",
+   "height": { "desktop": 1800, "phone": 1960 },
+   "mocks": [
+    {
+     "url": "**/api/provider-quotas",
+     "method": "GET",
+     "json": {
+      "items": [
+       { "id": "claude", "kind": "claude", "name": "Claude Code", "state": "ok" },
+       { "id": "codex", "kind": "codex", "name": "Codex", "state": "out" }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    { "click": ".item-card" },
+    { "click": ".page-panel-body .tinbox-row:has(.tinbox-title) .assign > button" },
+    { "wait": ".page-panel-body .assign-list .assign-opt [role=status]" },
+    { "wait": ".page-panel-body .assign-list .assign-models .chip-text.on" }
+   ]
+  }
+ ]
+}
