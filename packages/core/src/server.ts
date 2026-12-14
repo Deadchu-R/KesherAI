@@ -1358,8 +1358,10 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     },
     localModel: () => (config.quickAsk.localModel && !worker ? QUICK_ID : config.activeModels.chat && isLocalModel(config.activeModels.chat) ? config.activeModels.chat : undefined),
     cloudModels: () => [`${FREE_POOL_PROVIDER}/auto`, ...(config.activeModels.chat && !isLocalModel(config.activeModels.chat) ? [config.activeModels.chat] : [])],
-    turn: (id) => {
-      if (id !== QUICK_ID) return modelTurnFor(registry, id, undefined, undefined, { unattended: () => true });
+    turn: (id, think) => {
+      // Thinking only when the caller asks (think); off otherwise, as for every helper call.
+      const opts = { unattended: () => true, ...(think ? { thinking: () => think } : {}) };
+      if (id !== QUICK_ID) return modelTurnFor(registry, id, undefined, undefined, opts);
       return async (req, signal, onText) => {
         const file = await quickFile();
         if (!file) throw new Error("The quick-answer model file was not found (Settings › quickAsk.localModel).");
@@ -1370,7 +1372,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
         });
         quickUsed = Date.now();
         try {
-          return await modelTurnFor(registry, modelId, undefined, undefined, { unattended: () => true })(req, signal, onText);
+          return await modelTurnFor(registry, modelId, undefined, undefined, opts)(req, signal, onText);
         } finally {
           quickUsed = Date.now();
         }

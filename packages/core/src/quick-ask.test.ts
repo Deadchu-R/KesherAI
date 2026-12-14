@@ -113,3 +113,15 @@ test("quick ask: a schema holds a local model by its grammar and is told to a cl
   assert.match(seen[1]!.system ?? "", /^You play\.\n\nAnswer with JSON only/);
   assert.equal(jsonOnly("plain"), "plain");
 });
+
+test("quick ask: think turns thinking on for that ask, with more tokens and time (Blood on the Clocktower players)", async () => {
+  assert.deepEqual(parseAsk({ prompt: "x", think: "high" }), { prompt: "x", maxTokens: 3000, prefer: "auto", think: "high" });
+  assert.equal((parseAsk({ prompt: "x", think: "high", maxTokens: 99999 }) as { maxTokens: number }).maxTokens, 8000);
+  assert.match((parseAsk({ prompt: "x", think: "max" }) as { error: string }).error, /think must be/);
+  const thinks: Array<string | undefined> = [];
+  const q = new QuickAsk(deps({ localAllowed: () => true, turns: {}, turn: (_id, think) => (thinks.push(think), turnOf({ text: "<think>who lies?</think>Vote Alice", ms: 80 })) }), 20, 1000);
+  const r = await q.ask({ prompt: "x", maxTokens: 3000, prefer: "local", think: "high" });
+  assert.deepEqual(r.ok && r.text, "Vote Alice", "the longer think timeout applies");
+  await q.ask({ prompt: "x", maxTokens: 10, prefer: "local" }).catch(() => undefined);
+  assert.deepEqual(thinks, ["high", undefined]);
+});

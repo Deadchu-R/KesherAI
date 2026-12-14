@@ -26,6 +26,11 @@ export const QUICK_ASK_LIMITS = {
   /** The answer's length in tokens: the default and the most a caller may ask for. */
   maxTokens: 400,
   maxTokensCap: 2000,
+  /** With thinking on (`think`): the default and the most, thinking included. */
+  thinkMaxTokens: 3000,
+  thinkMaxTokensCap: 8000,
+  /** How long an ask with thinking on may take (ms). */
+  thinkTimeoutMs: 180_000,
   /** A JSON schema the answer must follow, as JSON text, in characters. */
   schemaChars: 4000,
   /** The answer's text, in characters (it is sealed to the hub: see CONNECTOR_LIMITS.answerChars). */
@@ -67,7 +72,12 @@ export interface AskInput {
   prefer: AskPrefer;
   /** A JSON schema the answer must follow: a local model is held to it, a cloud model is told it in the system text. */
   schema?: Record<string, unknown>;
+  /** Thinking before the answer (a reasoning model only; off when unset): more tokens and time, a better answer. */
+  think?: AskThink;
 }
+
+/** How much a reasoning model may think before it answers. */
+export type AskThink = "low" | "high";
 
 /** An ask's answer: the text, the model that wrote it and how long it took; or why there is none. */
 export type AskResult = { ok: true; text: string; model: string; ms: number } | { ok: false; error: string; ms: number };
@@ -81,7 +91,7 @@ export interface QuickAskDeps {
   /** The cloud chat models to try, in order (each a registry id). */
   cloudModels: () => string[];
   /** The model's turn (model-turn.ts `modelTurnFor`). */
-  turn: (modelId: string) => ModelTurn;
+  turn: (modelId: string, think?: AskThink) => ModelTurn;
   /** The clock (a fake in tests). */
   now?: () => number;
   /** One line to the app's log (never the prompt or the answer). */
@@ -94,7 +104,7 @@ const clean = (s: string): string => s.replace(/\p{Cc}/gu, (c) => (c === "\n" ||
 /**
  * Checks an ask's arguments.
  *
- * @param x - Untrusted arguments: prompt (required), system, maxTokens, prefer, schema (a JSON schema object).
+ * @param x - Untrusted arguments: prompt (required), system, maxTokens, prefer, schema (a JSON schema object), think.
  * @returns The ask, or an error in words.
  */
 export function parseAsk(x: unknown): AskInput | { error: string } {
@@ -107,13 +117,18 @@ export function parseAsk(x: unknown): AskInput | { error: string } {
   if (a.prefer !== undefined && a.prefer !== "auto" && a.prefer !== "local" && a.prefer !== "cloud") return { error: "prefer must be auto, local or cloud." };
   if (a.schema !== undefined && (!a.schema || typeof a.schema !== "object" || Array.isArray(a.schema))) return { error: "schema must be a JSON schema object." };
   if (a.schema !== undefined && JSON.stringify(a.schema).length > QUICK_ASK_LIMITS.schemaChars) return { error: `schema is longer than ${QUICK_ASK_LIMITS.schemaChars} characters.` };
+  if (a.think !== undefined && a.think !== "low" && a.think !== "high") return { error: "think must be low or high." };
+  const think = a.think as AskThink | undefined;
   const system = typeof a.system === "string" ? clean(a.system).trim() : "";
   return {
     prompt: clean(a.prompt).trim(),
     ...(system ? { system } : {}),
-    maxTokens: Math.min((a.maxTokens as number | undefined) ?? QUICK_ASK_LIMITS.maxTokens, QUICK_ASK_LIMITS.maxTokensCap),
+    maxTokens: think
+      ? Math.min((a.maxTokens as number | undefined) ?? QUICK_ASK_LIMITS.thinkMaxTokens, QUICK_ASK_LIMITS.thinkMaxTokensCap)
+      : Math.min((a.maxTokens as number | undefined) ?? QUICK_ASK_LIMITS.maxTokens, QUICK_ASK_LIMITS.maxTokensCap),
     prefer: (a.prefer as AskPrefer | undefined) ?? "auto",
     ...(a.schema ? { schema: a.schema as Record<string, unknown> } : {}),
+    ...(think ? { think } : {}),
   };
 }
 
@@ -194,10 +209,12 @@ export class QuickAsk {
   /**
    * @param deps - The models and the rules.
    * @param timeoutMs - How long one ask may take (short in tests).
+   * @param thinkTimeoutMs - How long an ask with thinking on may take.
    */
   constructor(
     private readonly deps: QuickAskDeps,
     private readonly timeoutMs: number = QUICK_ASK_LIMITS.timeoutMs,
+    private readonly thinkTimeoutMs: number = QUICK_ASK_LIMITS.thinkTimeoutMs,
   ) {
     this.now = deps.now ?? Date.now;
   }
@@ -229,7 +246,7 @@ export class QuickAsk {
     const { models, why } = await this.pick(input.prefer);
     if (!models.length) return this.note({ ok: false, error: why ?? "No model can answer now.", ms: ms() });
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), this.timeoutMs);
+    const timer = setTimeout(() => ctl.abort(), input.think ? Math.max(this.timeoutMs, this.thinkTimeoutMs) : this.timeoutMs);
     timer.unref?.();
     const schemaLine = input.schema ? `Answer with JSON only (no other text), following this JSON schema: ${JSON.stringify(input.schema)}` : "";
     const messagesFor = (local: boolean) => {
@@ -245,7 +262,7 @@ export class QuickAsk {
         try {
           free = await (m.local ? this.local : this.cloud).take(ctl.signal);
           const held = m.local && !!input.schema;
-          const r = await abortable(this.deps.turn(m.id)({ messages: messagesFor(m.local), tools: [], maxTokens: input.maxTokens, ...(held ? { jsonSchema: { name: "answer", schema: input.schema! } } : {}) }, ctl.signal, () => undefined), ctl.signal);
+          const r = await abortable(this.deps.turn(m.id, input.think)({ messages: messagesFor(m.local), tools: [], maxTokens: input.maxTokens, ...(held ? { jsonSchema: { name: "answer", schema: input.schema! } } : {}) }, ctl.signal, () => undefined), ctl.signal);
           const call = held ? r.toolCalls[0] : undefined;
           const text = (call ? JSON.stringify(call.arguments) : input.schema ? jsonOnly(noThink(r.text)) : noThink(r.text)).slice(0, QUICK_ASK_LIMITS.answerChars);
           if (!text) {
