@@ -11,7 +11,7 @@ import type { ConversationDeps } from "./conversation-deps.js";
 import { checkRect, cropImage, imageSize, rectMaskPng, resizeImage, rotateImage, versionMeta, type SharpLoader } from "./image-ops.js";
 
 /** The edits the tool offers. */
-export const EDIT_OPS = ["crop", "rotate", "resize", "inpaint"] as const;
+export const EDIT_OPS = ["crop", "rotate", "resize", "inpaint", "lama_remove", "upscale"] as const;
 /** One of {@link EDIT_OPS}. */
 export type EditOp = (typeof EDIT_OPS)[number];
 
@@ -26,8 +26,12 @@ export interface ImageToolIo {
   /** Saves the new version. */
   save(data: Uint8Array, mimeType: string, meta: Record<string, unknown>, sourceModelId?: string): Promise<{ id: string }>;
   /** Repaints the area (inpaint); undefined when no image model runs here. */
-  inpaint?(o: { image: Uint8Array; mask: Uint8Array; prompt: string; width: number; height: number; signal?: AbortSignal }): Promise<{ data: Uint8Array; mimeType: string; model: string } | undefined>;
-  sharp?: SharpLoader;
+      inpaint?(o: { image: Uint8Array; mask: Uint8Array; prompt: string; width: number; height: number; signal?: AbortSignal }): Promise<{ data: Uint8Array; mimeType: string; model: string } | undefined>;
+      /** LaMa fast local object removal: returns the inpainted patch and a mask of the removed region as a non-destructive layer. */
+      lamaRemove?(o: { image: Uint8Array; mask: Uint8Array; width: number; height: number; signal?: AbortSignal }): Promise<{ patch: Uint8Array; mask: Uint8Array; mimeType: string; model: string } | undefined>;
+      /** Real-ESRGAN tiled upscale (2x or 4x) that returns the upscaled image plus an alpha mask covering the valid region. */
+      upscaleTiled?(o: { image: Uint8Array; scale: 2 | 4; tile: number; signal?: AbortSignal }): Promise<{ data: Uint8Array; mask: Uint8Array; mimeType: string; model: string } | undefined>;
+      sharp?: SharpLoader;
 }
 
 /**
@@ -66,17 +70,38 @@ export async function editImage(input: Record<string, unknown>, io: ImageToolIo,
       const h = input.height === undefined ? undefined : Number(input.height);
       out = (await resizeImage(src.data, { ...(w !== undefined ? { width: w } : {}), ...(h !== undefined ? { height: h } : {}), keep: input.keep === true }, io.sharp))?.data;
       what = `resized${w ? ` to width ${w}` : ""}${h ? ` height ${h}` : ""}`;
-    } else {
-      if (!size) return { output: "Cannot read this picture's size (only PNG, JPEG and GIF can be repainted)." };
-      const prompt = String(input.prompt ?? "").trim().slice(0, 1000);
-      if (!prompt) return { output: "Give a prompt (in English) for what to paint in the area." };
-      const r = checkRect(input, size);
-      if (!io.inpaint) return { output: "No image model that can repaint is ready. Ask the user to pick one under Models → Images." };
-      const done = await io.inpaint({ image: src.data, mask: rectMaskPng(size.width, size.height, r), prompt, width: size.width, height: size.height, ...(signal ? { signal } : {}) });
-      if (!done) return { output: "No image model that can repaint is ready. Ask the user to pick one under Models → Images." };
-      ({ data: out, mimeType: mime, model } = done);
-      what = `repainted in the area ${r.width} x ${r.height} at ${r.x},${r.y}`;
-    }
+    } else if (op === "lama_remove") {
+            if (!size) return { output: "Cannot read this picture's size for LaMa removal." };
+            const r = checkRect(input, size);
+            if (!io.lamaRemove) return { output: "LaMa object removal is not available on this computer." };
+            const mask = rectMaskPng(size.width, size.height, r);
+            const done = await io.lamaRemove({ image: src.data, mask, width: size.width, height: size.height, ...(signal ? { signal } : {}) });
+            if (!done) return { output: "LaMa object removal failed or is not ready." };
+            out = done.patch;
+            mime = done.mimeType;
+            model = done.model;
+            what = `removed object in area ${r.width} x ${r.height} at ${r.x},${r.y} (non-destructive)`;
+          } else if (op === "upscale") {
+            const scale = Number(input.scale) === 4 ? 4 : 2;
+            const tile = Number(input.tile) || 512;
+            if (!io.upscaleTiled) return { output: "Real-ESRGAN tiled upscaling is not available on this computer." };
+            const done = await io.upscaleTiled({ image: src.data, scale, tile, ...(signal ? { signal } : {}) });
+            if (!done) return { output: "Real-ESRGAN upscaling failed or is not ready." };
+            out = done.data;
+            mime = done.mimeType;
+            model = done.model;
+            what = `upscaled ${scale}x with Real-ESRGAN (tiled ${tile}px, non-destructive)`;
+          } else {
+            if (!size) return { output: "Cannot read this picture's size (only PNG, JPEG and GIF can be repainted)." };
+            const prompt = String(input.prompt ?? "").trim().slice(0, 1000);
+            if (!prompt) return { output: "Give a prompt (in English) for what to paint in the area." };
+            const r = checkRect(input, size);
+            if (!io.inpaint) return { output: "No image model that can repaint is ready. Ask the user to pick one under Models → Images." };
+            const done = await io.inpaint({ image: src.data, mask: rectMaskPng(size.width, size.height, r), prompt, width: size.width, height: size.height, ...(signal ? { signal } : {}) });
+            if (!done) return { output: "No image model that can repaint is ready. Ask the user to pick one under Models → Images." };
+            ({ data: out, mimeType: mime, model } = done);
+            what = `repainted in the area ${r.width} x ${r.height} at ${r.x},${r.y}`;
+          }
   } catch (err) {
     return { output: `Not edited: ${(err as Error).message}` };
   }
@@ -151,7 +176,9 @@ export function editImageTool(deps: ConversationDeps, usableModel: () => string 
           height: { type: "integer", description: "crop / inpaint: the area's height; resize: the new height (1-8192)." },
           keep: { type: "boolean", description: "resize: keep the proportions (fit inside)." },
           degrees: { type: "integer", description: "rotate: 90, 180, 270 or -90, clockwise." },
-          prompt: { type: "string", description: "inpaint: what to paint in the area, in English." },
+                      prompt: { type: "string", description: "inpaint: what to paint in the area, in English." },
+                      scale: { type: "integer", enum: [2, 4], description: "upscale: Real-ESRGAN scale factor (2x or 4x)." },
+                      tile: { type: "integer", description: "upscale: tile size in pixels for VRAM-safe tiling (default 512)." },
         },
         required: ["image", "op"],
       },
