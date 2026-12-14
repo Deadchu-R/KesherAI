@@ -1,0 +1,11 @@
+{
+  "url": "https://example.com/dashboard",
+  "title": "Dashboard – Example",
+  "capturedAt": "2026-12-14T10:00:00.000Z",
+  "elements": [
+    { "ref": "@e1", "tag": "a", "text": "Settings", "role": "link" },
+    { "ref": "@e2", "tag": "button", "text": "Save", "role": "button" },
+    { "ref": "@e3", "tag": "input", "text": "", "role": "textbox" },
+    { "ref": "@e12", "tag": "button", "text": "Logout" }
+  ]
+}

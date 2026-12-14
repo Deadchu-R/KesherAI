@@ -1,0 +1,10 @@
+{
+  "url": "https://m.example.com/inbox",
+  "title": "Inbox",
+  "capturedAt": "2026-12-14T10:05:00.000Z",
+  "elements": [
+    { "ref": "@e1", "tag": "button", "text": "", "role": "menu" },
+    { "ref": "@e7", "tag": "a", "text": "New message", "role": "link" },
+    { "ref": "@e9", "tag": "div", "text": "No unread chats", "role": "status" }
+  ]
+}
