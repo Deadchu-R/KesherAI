@@ -7,7 +7,7 @@ import type { FastifyInstance } from "fastify";
 import { timingSafeEqual } from "node:crypto";
 import type { AccessLog } from "../access-log.js";
 import type { DeviceKeys } from "../device-keys.js";
-import { isLocalRequest } from "../auth.js";
+import { clientAddress, isLocalRequest } from "../auth.js";
 import type { KesherServices } from "../services.js";
 
 /**
@@ -19,7 +19,7 @@ import type { KesherServices } from "../services.js";
  * @param accessLog - Who came in from outside.
  */
 export async function remoteDeviceRoutes(app: FastifyInstance, s: KesherServices, deviceKeys: DeviceKeys, accessLog: AccessLog): Promise<void> {
-  app.get("/api/remote/devices", async () => ({ devices: deviceKeys.devices(), devicesOnly: s.config.remote.anywhereDevicesOnly, idleDays: s.config.remote.anywhereIdleDays }));
+  app.get("/api/remote/devices", async () => ({ devices: deviceKeys.devices(), blocked: deviceKeys.blocked(), devicesOnly: s.config.remote.anywhereDevicesOnly, idleDays: s.config.remote.anywhereIdleDays }));
   /**
    * A device that came in with the shared token (found through Google, or the QR code) trades it for a
    * key of its own, so it keeps working when "only paired devices" is on, and can be removed alone.
@@ -29,6 +29,10 @@ export async function remoteDeviceRoutes(app: FastifyInstance, s: KesherServices
     const token = s.config.remote.token ?? "";
     if (isLocalRequest(req) || !token || given.length !== token.length || !timingSafeEqual(Buffer.from(given), Buffer.from(token))) {
       return reply.code(400).send({ error: "Only a device that uses the shared token can trade it for its own key." });
+    }
+    // A device whose link was revoked comes back only through a pairing the user allows on the computer.
+    if (deviceKeys.isBlocked(String(req.body?.device ?? "Device"), clientAddress(req))) {
+      return reply.code(403).send({ error: "This device's link was revoked. Pair it again on the home network; the computer asks first." });
     }
     return { token: await deviceKeys.issue(String(req.body?.device ?? "Device")) };
   });
@@ -72,6 +76,17 @@ export async function remoteDeviceRoutes(app: FastifyInstance, s: KesherServices
   app.delete<{ Params: { id: string } }>("/api/remote/devices/:id", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Devices are removed on the computer that runs KesherAI." });
     return { ok: await deviceKeys.remove(req.params.id) };
+  });
+  /**
+   * "Revoke link" (one tap in Settings → Phone, on this computer): the key stops working, the device's open streams and
+   * websockets close at once, and it is blocked, so it can come back only through a pairing the user allows.
+   */
+  app.post<{ Params: { id: string } }>("/api/remote/devices/:id/revoke", async (req, reply) => {
+    if (!isLocalRequest(req)) return reply.code(403).send({ error: "Devices are revoked on the computer that runs KesherAI." });
+    const r = await deviceKeys.revoke(req.params.id);
+    if (!r) return reply.code(404).send({ error: "No such device (it may have been removed already)." });
+    void s.notifier.send({ title: "A device's link was revoked", body: `"${r.name}" was disconnected and blocked. It can come back only if you allow its pairing on the computer.`, path: "#/settings/phone", tags: ["key"], priority: 3, phone: true }).catch(() => undefined);
+    return { ok: true, closed: r.closed };
   });
   app.put<{ Body: { devicesOnly?: boolean; idleDays?: number } }>("/api/remote/devices", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "This is set on the computer that runs KesherAI." });

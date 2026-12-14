@@ -1780,6 +1780,11 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 .access-log h3 { margin: 6px 0 0; font-size: var(--fs-3); color: var(--muted); }
 .al-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); font-size: 13px; max-height: 260px; overflow-y: auto; }
 .al-list li { padding: 6px var(--sp-2); border-radius: var(--radius-sm); background: var(--panel-2); overflow-wrap: anywhere; }
+/* "Revoke link" in Settings → Phone: the second tap sits in a small warning box under the device. */
+.device-key-row { gap: var(--sp-2); }
+.device-key-row .row { flex-wrap: wrap; gap: var(--sp-2); }
+.device-revoke-confirm { gap: var(--sp-2); padding: var(--sp-2); border: 1px solid var(--bad); border-radius: var(--radius-sm); }
+@media (max-width: 640px) { .device-key-row button { min-height: 44px; } }
 .bad-list li { border-inline-start: 3px solid var(--bad); }
 .pl-preview { margin-top: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); padding: 14px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--panel-2); }
 .pl-warn { margin: 0; padding-inline-start: var(--sp-1); list-style: none; display: flex; flex-direction: column; gap: var(--sp-1); font-size: 13.5px; color: var(--warn); }

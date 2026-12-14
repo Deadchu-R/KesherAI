@@ -80,10 +80,19 @@ export function AccessLogSection() {
  * alone), and how strictly the internet link lets devices in.
  */
 export function DeviceKeysSection() {
-  const [d, setD] = useState<{ devices: Dev[]; devicesOnly: boolean; idleDays: number } | null>(null);
+  const [d, setD] = useState<{ devices: Dev[]; blocked?: Array<{ name: string; at: string }>; devicesOnly: boolean; idleDays: number } | null>(null);
+  // The device whose "Revoke link" waits for the second tap, and the one being revoked.
+  const [asking, setAsking] = useState<string | null>(null);
+  const [revoking, setRevoking] = useState<string | null>(null);
   const load = () => void api<unknown>("/api/remote/devices").then((r) => setD(withLists<NonNullable<typeof d>>(r, ["devices"]) ?? null), () => undefined);
   useEffect(load, []);
   if (!d) return null;
+  const revoke = (x: Dev) => {
+    setRevoking(x.id);
+    void api(`/api/remote/devices/${x.id}/revoke`, { method: "POST" })
+      .then(() => toast(L(`${x.name} נותק ונחסם`, `${x.name} was disconnected and blocked`)), (e: Error) => toast(e.message))
+      .finally(() => (setRevoking(null), setAsking(null), load()));
+  };
   const put = (body: Record<string, unknown>) => void api<unknown>("/api/remote/devices", { method: "PUT", body }).then((r) => setD((old) => withLists<NonNullable<typeof d>>(r, ["devices"]) ?? old), (e: Error) => toast(e.message));
   return (
     <section className="card stack">
@@ -92,13 +101,25 @@ export function DeviceKeysSection() {
       {d.devices.length ? (
         <ul className="al-list">
           {d.devices.map((x) => (
-            <li key={x.id} className="row">
-              <span className="grow"><b>{x.name}</b> <span className="muted">· {L("חובר", "paired")} {when(x.createdAt)}{x.lastSeen ? ` · ${L("נראה לאחרונה", "last seen")} ${when(x.lastSeen)}` : ""}{x.lastAddress ? ` · ${x.lastAddress}` : ""}</span></span>
-              <button type="button" onClick={() => confirm(L(`לנתק את ${x.name}? המפתח שלו יפסיק לעבוד מיד.`, `Remove ${x.name}? Its key stops working at once.`)) && void api(`/api/remote/devices/${x.id}`, { method: "DELETE" }).then(load, (e: Error) => toast(e.message))}>{L("נתק", "Remove")}</button>
+            <li key={x.id} className="stack device-key-row">
+              <div className="row wrap">
+                <span className="grow"><b>{x.name}</b> <span className="muted">· {L("חובר", "paired")} {when(x.createdAt)}{x.lastSeen ? ` · ${L("נראה לאחרונה", "last seen")} ${when(x.lastSeen)}` : ""}{x.lastAddress ? <> · <bdi dir="ltr">{x.lastAddress}</bdi></> : ""}</span></span>
+                {asking !== x.id && <button type="button" className="danger" onClick={() => setAsking(x.id)} aria-label={L(`נתק וחסום את ${x.name}`, `Revoke ${x.name}'s link`)}>{L("נתק וחסום", "Revoke link")}</button>}
+              </div>
+              {asking === x.id && (
+                <div className="device-revoke-confirm stack" role="alert">
+                  <span className="small">{L(`${x.name} יתנתק מיד: המפתח שלו מפסיק לעבוד והחיבורים הפתוחים שלו נסגרים. כדי לחזור הוא יצטרך לבקש חיבור מחדש ואתה תאשר במחשב.`, `${x.name} is disconnected at once: its key stops working and its open connections close. To come back it must pair again, and you approve it on the computer.`)}</span>
+                  <div className="row wrap">
+                    <button type="button" className="danger" disabled={revoking === x.id} onClick={() => revoke(x)} aria-label={L(`אישור: נתק וחסום את ${x.name}`, `Confirm: revoke ${x.name}'s link`)}>{revoking === x.id ? L("מנתק…", "Revoking…") : L("נתק וחסום", "Revoke link")}</button>
+                    <button type="button" disabled={revoking === x.id} onClick={() => setAsking(null)}>{L("ביטול", "Cancel")}</button>
+                  </div>
+                </div>
+              )}
             </li>
           ))}
         </ul>
       ) : <p className="muted small">{L("עוד אין מכשירים עם מפתח משלהם. מכשיר שמתחבר מעכשיו (חיבור ברשת הביתית) יקבל אחד.", "No devices with their own key yet; a device that pairs from now on (on the home network) gets one.")}</p>}
+      {!!d.blocked?.length && <p className="muted small">{L("חסומים (יחזרו רק אם תאשר חיבור מחדש במחשב):", "Blocked (they come back only if you approve a new pairing on the computer):")} {d.blocked.slice(-5).map((b) => b.name).join(", ")}</p>}
       <label className="row small"><input type="checkbox" checked={d.devicesOnly} onChange={(e) => put({ devicesOnly: e.target.checked })} /> {L("דרך האינטרנט: רק מכשירים מחוברים עם מפתח משלהם (מומלץ). הטוקן המשותף והקוד QR יעבדו רק ברשת הביתית.", "Through the internet: only paired devices with their own key (recommended). The shared token and the QR code then work only on the home network.")}</label>
       <label className="row small">{L("מכשיר שלא היה בשימוש", "A device not used for")}
         <Select value={d.idleDays} onChange={(e) => put({ idleDays: Number(e.target.value) })}>

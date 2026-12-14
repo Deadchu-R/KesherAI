@@ -1,4 +1,5 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { watchScopeAllows } from "./watch-tokens.js";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { ANDROID_APP_ORIGIN } from "@kesher/shared";
@@ -250,6 +251,8 @@ export function registerRemoteAuth(
       devices!.seen(device, who);
       deviceOf.set(request.raw, device.name);
       markPairedDevice(request.raw, device.name, device.id);
+      // Kept until it ends, so "Revoke link" closes its open streams and websockets at once (device-keys.ts).
+      if (device.id) devices!.track?.(device.id, request.raw, reply.raw);
       return;
     }
     if (shared && viaTunnel && devices?.devicesOnly()) {
@@ -272,6 +275,8 @@ export interface DeviceAuth {
   devicesOnly(): boolean;
   /** Through the internet link, a device key unused this many days stops working (0 = never). */
   idleDays(): number;
+  /** Remembers a device's open request, so revoking the device closes it at once. */
+  track?(id: string, req: IncomingMessage, res: ServerResponse): void;
 }
 
 /** Paired watches' keys, for registerRemoteAuth (see watch-tokens.ts). */

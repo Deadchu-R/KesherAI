@@ -5,7 +5,7 @@ import { getLocale, he$ } from "./i18n";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
-interface Request { id: string; code: string; device: string; from: string }
+interface Request { id: string; code: string; device: string; from: string; /** Its link was revoked earlier ("Revoke link"). */ blocked?: boolean }
 
 /** On this computer: a phone that found it on the network asks to connect; the user allows or denies. */
 export function PairPrompt() {
@@ -38,6 +38,7 @@ export function PairPrompt() {
       <div className="dialog card stack" role="alertdialog" aria-modal="true" aria-labelledby="pair-title">
         <strong id="pair-title">{L(`"${r.device}" רוצה להתחבר למחשב הזה`, `"${r.device}" wants to connect to this computer`)}</strong>
         <p className="muted small">{L(`מהרשת: ${r.from}. אשר רק אם זה הטלפון שלך ומופיע עליו אותו קוד.`, `From the network: ${r.from}. Allow only if it is your phone and it shows the same code.`)}</p>
+        {r.blocked && <p className="small danger-text" role="alert">{L("את הקישור של המכשיר הזה ניתקת וחסמת קודם. אשר רק אם אתה רוצה להחזיר אותו.", "You revoked this device's link earlier. Allow it only if you want it back.")}</p>}
         <p className="pair-code" dir="ltr">{r.code}</p>
         <div className="row" style={{ justifyContent: "flex-end" }}>
           <button type="button" onClick={() => answer(false)}>{L("דחה", "Deny")}</button>

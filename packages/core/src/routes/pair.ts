@@ -67,13 +67,16 @@ export async function pairRoutes(app: FastifyInstance, s: KesherServices): Promi
   app.get("/api/pair", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Only available on this computer" });
     sweep();
-    return [...requests.values()].filter((r) => r.state === "pending").map(({ id, code, device, from, at }) => ({ id, code, device, from, at }));
+    // A device whose link was revoked is marked, so the user sees it before allowing it back.
+    return [...requests.values()].filter((r) => r.state === "pending").map(({ id, code, device, from, at }) => ({ id, code, device, from, at, ...(s.deviceKeys?.isBlocked(device, from) ? { blocked: true } : {}) }));
   });
   app.post<{ Params: { id: string }; Body: { allow?: boolean } }>("/api/pair/:id", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Only available on this computer" });
     const r = requests.get(req.params.id);
     if (!r || r.state !== "pending") return reply.code(404).send({ error: "No such request" });
     r.state = req.body?.allow === true ? "allowed" : "denied";
+    // The user allowed it here: a revoked device's block is lifted (this is the normal pairing approval).
+    if (r.state === "allowed") await s.deviceKeys?.unblock(r.device, r.from);
     return { ok: true };
   });
 }
