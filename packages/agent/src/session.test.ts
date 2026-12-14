@@ -1024,7 +1024,8 @@ test("token budget: tool results from before the last two turns go as a summary 
     { calls: [{ name: "tool_output", arguments: { id: "c1_0" } }] },
     { text: "third" },
   ]);
-  const session = new AgentSession({ id: "p", modelId: "m", model, mode: "auto", workspace, tools: [...CODE_TOOLS], systemPrompt: "sys" });
+  const debugLines: string[] = [];
+  const session = new AgentSession({ id: "p", modelId: "m", model, mode: "auto", workspace, tools: [...CODE_TOOLS], systemPrompt: "sys", debug: (line) => debugLines.push(line) });
   for (const text of ["read big.txt", "thanks", "and again"]) {
     const idle = new Promise<void>((resolve) => {
       const on = (e: AgentEvent) => { if (e.type === "status" && e.status === "idle") { session.off("event", on); resolve(); } };
@@ -1041,6 +1042,8 @@ test("token budget: tool results from before the last two turns go as a summary 
   assert.ok(session.events.some((e) => e.type === "usage" && (e.pruned ?? 0) > 500));
   const saved = session.events.reduce((n, e) => (e.type === "usage" ? n + (e.pruned ?? 0) : n), 0);
   assert.equal(session.info().savedTokens, saved, "the session's total of tokens not sent");
+  // CH-3 check: prunedChars is logged per session step (the debug line recordUsage writes).
+  assert.ok(debugLines.some((l) => { const m = /prunedChars=(\d+)/.exec(l); return m !== null && Number(m[1]) > -1; }), "prunedChars is logged per session step");
   // Pinned: sent in full again.
   session.pinOutput("c1_0", true);
   assert.equal(session.contextView().messages.find((m) => m.toolName === "read_file")!.pruned, undefined);
