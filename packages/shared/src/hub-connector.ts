@@ -19,7 +19,7 @@ import type { StepNote } from "./task-steps.js";
 import { AGENT_STATES, ATTENTION_REASONS, type AgentState, type AttentionReason } from "./agent-board.js";
 
 /** What the connector may ask a PC for (anything else is refused before it is sealed, and again on the PC). */
-export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "add" | "research" | "action" | "approvals" | "approve" | "batch-items" | "batch-plan" | "research-move" | "cancel" | "batch-claim" | "batch-done" | "batch-get" | "jobs" | "job-action" | "tool-list" | "tool-call" | "tool-job" | "update" | "update-act";
+export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "add" | "research" | "action" | "approvals" | "approve" | "batch-items" | "batch-plan" | "research-move" | "cancel" | "batch-claim" | "batch-done" | "batch-get" | "jobs" | "job-action" | "tool-list" | "tool-call" | "tool-job" | "update" | "update-act" | "ask";
 
 /**
  * The ops the hub may send a second time after a try without an answer: reads (nothing changes) and the ones that
@@ -66,7 +66,7 @@ export function sentUnconfirmed(op: ConnectorOp, why = ""): SentUnconfirmed | nu
 /** The reads the PC's fast lane may answer from their last good answer while a fresh one is slow. */
 export const CONNECTOR_LANE_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "jobs", "update"];
 
-export const CONNECTOR_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action", "tool-list", "tool-call", "tool-job", "update", "update-act"];
+export const CONNECTOR_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action", "tool-list", "tool-call", "tool-job", "update", "update-act", "ask"];
 
 /**
  * The ops the Gemini connector sends (its `kesher_batch_claim` / `kesher_batch_done`, gemini-batch-claim.ts, and
@@ -179,6 +179,18 @@ export const CONNECTOR_LIMITS = {
   maxSkewMs: 5 * 60_000,
   /** Queries a PC takes in a minute (and the hub sends per connection). */
   perMinute: 30,
+  /**
+   * `ask` (kesher_ask, quick-ask.ts): how long the hub waits for the answer (the PC gives up after 90 s and says
+   * "timeout"; a little more for the way there and back), the prompt and system text in characters, the most tokens,
+   * the answer's text in characters (Hebrew is two bytes a character: the sealed answer must stay small), and the asks
+   * a PC takes in a minute (apart from `perMinute`: a game asks often).
+   */
+  askWaitMs: 95_000,
+  askPromptChars: 8000,
+  askSystemChars: 2000,
+  askMaxTokens: 2000,
+  askAnswerChars: 3000,
+  askPerMinute: 60,
 } as const;
 
 /** One question from the connector (sealed from the hub to one PC). */
@@ -243,6 +255,62 @@ export interface ConnectorQuery {
   toolAction?: "status" | "cancel";
   /** `update-act`: install when the PC is free, or stop everything and install now (`now` also needs `confirm`). */
   updateAction?: ConnectorUpdateAction;
+  /** `ask` (kesher_ask): the question, optional instructions, the longest answer in tokens, and where it may run. */
+  prompt?: string;
+  system?: string;
+  maxTokens?: number;
+  prefer?: "auto" | "local" | "cloud";
+}
+
+/** `ask`'s answer: the text, the model that wrote it and how long it took (ms); or why there is none (`timeout`). */
+export type ConnectorAskAnswer = { text: string; model: string; ms: number } | { error: string; ms: number };
+
+/**
+ * `kesher_ask`, as both the hub's MCP server and KesherAI's own list it (task r-20261213-13): one question, one short
+ * text answer, no task, branch or file. `device` is added by the hub (it serves more than one PC).
+ */
+export const ASK_TOOL = {
+  name: "kesher_ask",
+  title: "Quick answer",
+  description:
+    "Asks one of KesherAI's chat models a single question and returns a short text answer: {text, model, ms}. For quick decisions (a game move, a yes/no, a short line), not for coding: no task, branch or file is made. prefer auto (default) uses the local model only in its allowed night hours, otherwise a free cloud model (then GhostCLI chat); local runs only on the local model; cloud never uses it. Up to 90 s; on {error: \"timeout\"} you may try once more. Do not send private data: the prompt may go to a cloud provider.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      prompt: { type: "string", maxLength: 8000, description: "The question (up to 8000 characters)." },
+      system: { type: "string", maxLength: 2000, description: "Optional instructions (up to 2000 characters)." },
+      maxTokens: { type: "integer", minimum: 1, maximum: 2000, description: "The longest answer in tokens (default 400)." },
+      prefer: { type: "string", enum: ["auto", "local", "cloud"], description: "Where it may run (default auto)." },
+    },
+    required: ["prompt"],
+    additionalProperties: false,
+  },
+  annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+} as const;
+
+/**
+ * The fields of a `kesher_ask` call as an `ask` query (the PC checks them again).
+ *
+ * @param args - The tool's arguments.
+ * @returns The query without its id and time.
+ */
+export function askQuery(args: Record<string, unknown>): Record<string, unknown> {
+  return { op: "ask", prompt: args.prompt, system: args.system, maxTokens: args.maxTokens, prefer: args.prefer };
+}
+
+/**
+ * What is wrong with a `kesher_ask` call's arguments, in words, before anything is sent.
+ *
+ * @param args - The tool's arguments.
+ * @returns Undefined when they are fine.
+ */
+export function askArgsFault(args: Record<string, unknown>): string | undefined {
+  if (typeof args.prompt !== "string" || !args.prompt.trim()) return "prompt is required (the question, up to 8000 characters).";
+  if (args.prompt.length > CONNECTOR_LIMITS.askPromptChars) return `prompt is longer than ${CONNECTOR_LIMITS.askPromptChars} characters.`;
+  if (args.system !== undefined && (typeof args.system !== "string" || args.system.length > CONNECTOR_LIMITS.askSystemChars)) return `system must be text of up to ${CONNECTOR_LIMITS.askSystemChars} characters.`;
+  if (args.maxTokens !== undefined && (!Number.isInteger(args.maxTokens) || (args.maxTokens as number) < 1 || (args.maxTokens as number) > CONNECTOR_LIMITS.askMaxTokens)) return `maxTokens must be a whole number from 1 to ${CONNECTOR_LIMITS.askMaxTokens}.`;
+  if (args.prefer !== undefined && args.prefer !== "auto" && args.prefer !== "local" && args.prefer !== "cloud") return "prefer must be auto, local or cloud.";
+  return undefined;
 }
 
 /**
@@ -418,6 +486,8 @@ export interface ConnectorAnswer {
   parts?: number;
   /** `update` / `update-act`: the PC's version and its update. */
   update?: ConnectorUpdate;
+  /** `ask`: the quick answer, or why there is none. */
+  ask?: ConnectorAskAnswer;
   /** When the PC built it (ms). */
   at: number;
 }
@@ -549,6 +619,16 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
     }
     case "update":
       return base;
+    case "ask": {
+      // The prompt keeps its lines (other control characters become spaces); too long is refused, not cut.
+      const keep = (v: unknown, max: number): string | null => (typeof v !== "string" ? "" : v.length > max ? null : v.replace(/\p{Cc}/gu, (c) => (c === "\n" || c === "\t" ? c : " ")).trim());
+      const prompt = keep(q.prompt, CONNECTOR_LIMITS.askPromptChars);
+      const system = keep(q.system, CONNECTOR_LIMITS.askSystemChars);
+      if (!prompt || system === null) return null;
+      const maxTokens = num(q.maxTokens);
+      const prefer = q.prefer === "local" || q.prefer === "cloud" ? q.prefer : "auto";
+      return { ...base, prompt, ...(system ? { system } : {}), ...(maxTokens ? { maxTokens: Math.min(maxTokens, CONNECTOR_LIMITS.askMaxTokens) } : {}), prefer };
+    }
     case "update-act": {
       const updateAction = CONNECTOR_UPDATE_ACTIONS.find((u) => u === q.updateAction);
       return updateAction ? { ...base, updateAction, ...(q.confirm === true ? { confirm: true } : {}) } : null;
@@ -645,6 +725,24 @@ export function cleanConnectorUpdate(x: unknown): ConnectorUpdate | undefined {
 }
 
 /**
+ * An `ask` answer from untrusted input: the text keeps its lines (capped), the model one short line, the time a number.
+ *
+ * @param x - The PC's `ask` field.
+ * @returns The answer, or undefined when it has neither text nor error.
+ */
+export function cleanAskAnswer(x: unknown): ConnectorAskAnswer | undefined {
+  if (!x || typeof x !== "object") return undefined;
+  const r = x as Record<string, unknown>;
+  const ms = Math.min(num(r.ms) ?? 0, 600_000);
+  if (typeof r.text === "string" && r.text.trim()) {
+    const text = r.text.replace(/\p{Cc}/gu, (c) => (c === "\n" || c === "\t" ? c : " ")).slice(0, CONNECTOR_LIMITS.askAnswerChars);
+    return { text, model: str(r.model, 120).trim() || "unknown", ms };
+  }
+  const error = str(r.error, 280).trim();
+  return error ? { error, ms } : undefined;
+}
+
+/**
  * Checks an answer (on the hub after opening it): fields capped, unknown ones dropped.
  *
  * @param x - The decrypted JSON.
@@ -676,6 +774,8 @@ export function parseConnectorAnswer(x: unknown): ConnectorAnswer | null {
     });
   }
   if (typeof a.canAnswer === "boolean") out.canAnswer = a.canAnswer;
+  const ask = cleanAskAnswer(a.ask);
+  if (ask) out.ask = ask;
   const update = cleanConnectorUpdate(a.update);
   if (update) out.update = update;
   if (Array.isArray(a.jobs)) out.jobs = a.jobs.slice(0, CONNECTOR_LIMITS.jobs).flatMap(cleanJob);
@@ -756,6 +856,7 @@ export function mapConnectorText(a: ConnectorAnswer, fn: (s: string) => string):
     ...(a.quotas ? { quotas: a.quotas.map((q) => ({ ...q, name: fn(q.name), ...(q.model ? { model: fn(q.model) } : {}), ...(q.health ? { health: { ...q.health, model: fn(q.health.model) } } : {}), ...(q.movedTo ? { movedTo: q.movedTo.map((m) => ({ ...m, name: fn(m.name) })) } : {}) })) } : {}),
     ...(a.approvals ? { approvals: a.approvals.map((x) => ({ ...x, title: fn(x.title), tool: fn(x.tool), preview: fn(x.preview), reason: fn(x.reason), ...(x.who ? { who: fn(x.who) } : {}) })) } : {}),
     ...(a.jobs ? { jobs: a.jobs.map((j) => ({ ...j, title: fn(j.title), ...(j.firstFile ? { firstFile: fn(j.firstFile) } : {}), ...(j.error ? { error: fn(j.error) } : {}) })) } : {}),
+    ...(a.ask ? { ask: "text" in a.ask ? { ...a.ask, text: fn(a.ask.text), model: fn(a.ask.model) } : { ...a.ask, error: fn(a.ask.error) } } : {}),
     ...(a.update
       ? { update: { ...a.update, notes: a.update.notes.map(fn), waits: a.update.waits.map((w) => ({ what: fn(w.what), why: fn(w.why) })), ...(a.update.step ? { step: fn(a.update.step) } : {}), ...(a.update.error ? { error: fn(a.update.error) } : {}), ...(a.update.checkError ? { checkError: fn(a.update.checkError) } : {}) } }
       : {}),

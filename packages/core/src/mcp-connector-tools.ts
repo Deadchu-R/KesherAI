@@ -5,7 +5,7 @@
  * With the opt-in off every tool says so, as the hub's do. Nothing here reaches approvals (the server's own
  * `kesher_approve` does that, behind its own switch), settings or files.
  */
-import { agentsText, codeArgsFault, parseConnectorQuery, quotasText, taskText, tasksText, updateText, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, CONNECTOR_KINDS, type ConnectorAnswer, type ConnectorQuery } from "@kesher/shared";
+import { agentsText, askArgsFault, askQuery, ASK_TOOL, codeArgsFault, parseConnectorQuery, quotasText, taskText, tasksText, updateText, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, CONNECTOR_KINDS, type ConnectorAnswer, type ConnectorQuery } from "@kesher/shared";
 import { randomUUID } from "node:crypto";
 import { designTaskGoal } from "@kesher/shared";
 import type { LeadInbox } from "./lead-inbox.js";
@@ -101,7 +101,7 @@ function leadTools(lead: LeadChannel | undefined): ConnectorTool[] {
  * The connector's tools for the local MCP server.
  *
  * @param ask - The PC's connector desk.
- * @returns kesher_tasks, kesher_task, kesher_add_task, kesher_add_design, kesher_batch_items, kesher_batch_plan, kesher_add_research, kesher_research_move, kesher_cancel, kesher_add_code, kesher_task_action, kesher_quotas, kesher_agents.
+ * @returns kesher_tasks, kesher_task, kesher_add_task, kesher_add_design, kesher_batch_items, kesher_batch_plan, kesher_add_research, kesher_research_move, kesher_cancel, kesher_add_code, kesher_task_action, kesher_quotas, kesher_agents, kesher_updates, kesher_ask.
  */
 export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel): ConnectorTool[] {
   return [
@@ -266,6 +266,18 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
         if (!action) throw new Error("action must be check, when_free or now.");
         const shape = (a: ConnectorAnswer): string => (a.update ? updateText(a.update, action === "check" ? "" : a.text ?? "") : a.text ?? "Done.");
         return viaDesk(ask, action === "check" ? { op: "update" } : { op: "update-act", updateAction: action, ...(args.confirm === true ? { confirm: true } : {}) }, shape);
+      },
+    },
+    {
+      // The hub's kesher_ask (shared ASK_TOOL): one quick answer, {text, model, ms} or {error, ms}, as JSON text.
+      name: ASK_TOOL.name,
+      description: ASK_TOOL.description,
+      inputSchema: ASK_TOOL.inputSchema,
+      annotations: { readOnlyHint: true, destructiveHint: false },
+      run: async (args) => {
+        const fault = askArgsFault(args);
+        if (fault) throw new Error(fault);
+        return viaDesk(ask, askQuery(args), (a) => JSON.stringify(a.ask ?? { error: a.text ?? "No answer." }));
       },
     },
   ];

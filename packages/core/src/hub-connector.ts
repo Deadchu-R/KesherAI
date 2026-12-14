@@ -113,6 +113,11 @@ export interface ConnectorDeps {
     view(): Promise<ConnectorUpdate>;
     act(action: ConnectorUpdateAction, confirm: boolean): Promise<{ ok: boolean; text: string; update?: ConnectorUpdate }>;
   };
+  /**
+   * `kesher_ask` (quick-ask.ts): one short answer from a chat model, with no task, branch or file. Its answer comes
+   * back as it is: the text, the model and the time, or an error (`timeout` after 90 s).
+   */
+  ask?: (q: { prompt: string; system?: string; maxTokens: number; prefer: "auto" | "local" | "cloud" }) => Promise<{ ok: true; text: string; model: string; ms: number } | { ok: false; error: string; ms: number }>;
   /** One line to the app's log. */
   log?: (line: string) => void;
 }
@@ -143,6 +148,8 @@ const AGENT_OF: Record<string, string> = { antigravity: "antigravity", local: "l
  */
 export class ConnectorDesk {
   private calls: number[] = [];
+  /** `ask`'s own minute count (CONNECTOR_LIMITS.askPerMinute): a game asks often, and must not use up the other tools' count. */
+  private asks: number[] = [];
   private readonly scrub: (s: string) => string;
   /** The fast lane's memory: each read's last good answer, and the reads running now (shared by equal calls). */
   private readonly lastGood = new Map<string, { at: number; value: Omit<ConnectorAnswer, "queryId" | "at"> }>();
@@ -181,11 +188,15 @@ export class ConnectorDesk {
     // Turned off: forget the fast lane's remembered answers, so none comes back (stale) when it is turned on again.
     if (!optedIn) this.lastGood.clear();
     if (!optedIn && !GEMINI_CONNECTOR_OPS.includes(q.op)) return done({ ok: false, text: "This PC does not let the Claude connector in (on the PC: Settings › Kesher Cloud › Claude connector may read and run)." });
-    this.calls = this.calls.filter((t) => at - t < 60_000);
-    if (this.calls.length >= CONNECTOR_LIMITS.perMinute) return done({ ok: false, text: "Too many requests in a minute; try again shortly." });
-    this.calls.push(at);
+    const ask = q.op === "ask";
+    const counted = ask ? this.asks.filter((t) => at - t < 60_000) : this.calls.filter((t) => at - t < 60_000);
+    if (ask) this.asks = counted;
+    else this.calls = counted;
+    if (counted.length >= (ask ? CONNECTOR_LIMITS.askPerMinute : CONNECTOR_LIMITS.perMinute)) return done({ ok: false, text: "Too many requests in a minute; try again shortly." });
+    counted.push(at);
     try {
-      return done(await this.inLane(q, at));
+      // A quick answer takes up to 90 s by design: not the fast lane (it would answer "busy" after 5 s).
+      return done(ask ? await this.run(q, at) : await this.inLane(q, at));
     } catch (e) {
       return done({ ok: false, text: ((e as Error).message || "It did not work.").slice(0, 300) });
     }
@@ -272,6 +283,11 @@ export class ConnectorDesk {
         const detail = detailOf(found.r, found.t, kindOf(found.t, modes));
         const review = await this.reviewOf(found.t.id);
         return { ok: true, task: review ? { ...detail, review } : detail };
+      }
+      case "ask": {
+        if (!this.deps.ask) return { ok: false, text: "This PC does not answer quick questions yet (update KesherAI)." };
+        const r = await this.deps.ask({ prompt: q.prompt ?? "", ...(q.system ? { system: q.system } : {}), maxTokens: q.maxTokens ?? 400, prefer: q.prefer ?? "auto" });
+        return r.ok ? { ok: true, ask: { text: r.text, model: r.model, ms: r.ms } } : { ok: true, ask: { error: r.error, ms: r.ms } };
       }
       case "quotas":
         if (!this.deps.quotas) return { ok: false, text: "This PC does not report quotas." };

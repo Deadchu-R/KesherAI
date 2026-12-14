@@ -1172,30 +1172,74 @@
    ]
   },
   {
-   "id": "DiskWinToolsEn",
-   "title": "כלי הניקוי של Windows באנגלית (LTR): Windows' own cleaning tools, Run… והדיסקים הווירטואליים",
-   "titleEn": "Windows' cleaning tools in English (LTR): Windows' own cleaning tools, Run… and the virtual disks",
-   "route": "#/health",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "en",
-   "height": {
-    "desktop": 1300,
-    "phone": 1900
-   },
-   "steps": [
-    {
-     "wait": ".disk-wintools"
-    },
-    {
-     "top": ".disk-wintools"
-    },
-    {
-     "waitMs": 400
+       "id": "DiskWinToolsEn",
+       "title": "כלי הניקוי של Windows באנגלית (LTR): Windows' own cleaning tools, Run… והדיסקים הווירטואליים",
+       "titleEn": "Windows' cleaning tools in English (LTR): Windows' own cleaning tools, Run… and the virtual disks",
+       "route": "#/health",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "en",
+       "height": {
+        "desktop": 1300,
+        "phone": 1900
+       },
+       "steps": [
+        {
+         "wait": ".disk-wintools"
+        },
+        {
+         "top": ".disk-wintools"
+        },
+        {
+         "waitMs": 400
+        }
+       ]
+      },
+      {
+       "id": "DiskWinToolsChatCard",
+       "title": "כלי ניקוי Windows בצ'אט: כרטיס בהודעה עם הרשימה הקבועה והדיסק הווירטואלי, פתיחה בפאנל הצד",
+       "titleEn": "Windows cleaning tools in chat: a card in the message with the fixed list and the virtual disk, open in the side panel",
+       "route": "#/c/c8",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "height": {
+        "desktop": 800,
+        "phone": 844
+       },
+       "steps": [
+        {
+         "wait": ".surface-open-card"
+        }
+       ]
+      },
+      {
+       "id": "DiskWinToolsChatPanel",
+       "title": "כלי ניקוי Windows בצ'אט: הפאנל בצד פתוח על הרשימה; בטלפון במסך מלא עם חזרה לצ'אט",
+       "titleEn": "Windows cleaning tools in chat: side panel open on the list; on phone full screen with back to chat",
+       "route": "#/c/c8",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "height": {
+        "desktop": 800,
+        "phone": 844
+       },
+       "steps": [
+        {
+         "wait": "button.item-card"
+        },
+        {
+         "click": "button.item-card"
+        },
+        {
+         "wait": ".disk-wintools"
+        }
+       ]
+      }
+     ]
     }
-   ]
-  }
- ]
-}

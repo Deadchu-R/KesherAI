@@ -1,0 +1,83 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { ModelTurn } from "@kesher/agent";
+import { QuickAsk, parseAsk, type QuickAskDeps } from "./quick-ask.js";
+
+/** A turn that answers `text` after `ms`, or fails with `fail`. */
+function turnOf(o: { text?: string; ms?: number; fail?: string; seen?: string[] }): ModelTurn {
+  return async (req) => {
+    o.seen?.push(String(req.messages.at(-1)?.content ?? ""));
+    await new Promise((r) => setTimeout(r, o.ms ?? 0));
+    if (o.fail) throw new Error(o.fail);
+    return { text: o.text ?? "", toolCalls: [] };
+  };
+}
+
+function deps(over: Partial<QuickAskDeps> & { turns: Record<string, ModelTurn> }): QuickAskDeps {
+  return { localAllowed: () => false, localModel: () => "llamacpp/qwen", cloudModels: () => ["freecloud/auto", "ghostcli/m"], turn: (id) => over.turns[id] ?? turnOf({ fail: "no such model" }), ...over };
+}
+
+test("quick ask: the arguments are checked and the defaults filled in", () => {
+  assert.deepEqual(parseAsk({ prompt: " Reply with READY " }), { prompt: "Reply with READY", maxTokens: 400, prefer: "auto" });
+  assert.match((parseAsk({}) as { error: string }).error, /prompt is required/);
+  assert.match((parseAsk({ prompt: "x".repeat(8001) }) as { error: string }).error, /longer than 8000/);
+  assert.match((parseAsk({ prompt: "x", system: "y".repeat(2001) }) as { error: string }).error, /longer than 2000/);
+  assert.match((parseAsk({ prompt: "x", prefer: "gpu" }) as { error: string }).error, /prefer must be/);
+  assert.equal((parseAsk({ prompt: "x", maxTokens: 99999 }) as { maxTokens: number }).maxTokens, 2000);
+});
+
+test("quick ask: outside the allowed hours auto goes to the cloud and never touches the local model", async () => {
+  const used: string[] = [];
+  const turns: Record<string, ModelTurn> = { "freecloud/auto": turnOf({ text: "<think>hm</think>READY" }), "llamacpp/qwen": turnOf({ text: "local" }) };
+  const q = new QuickAsk(deps({ turns, turn: (id) => {
+    used.push(id);
+    return turns[id]!;
+  } }));
+  const r = await q.ask({ prompt: "Reply with the word READY", maxTokens: 400, prefer: "auto" });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.ok && { text: r.text, model: r.model }, { text: "READY", model: "freecloud/auto" });
+  assert.deepEqual(used, ["freecloud/auto"]);
+  const local = await q.ask({ prompt: "x", maxTokens: 10, prefer: "local" });
+  assert.equal(local.ok, false);
+  assert.match(!local.ok ? local.error : "", /may not run now/);
+});
+
+test("quick ask: in the allowed hours auto uses the local model; cloud stays cloud", async () => {
+  const q = new QuickAsk(deps({ localAllowed: () => true, turns: { "llamacpp/qwen": turnOf({ text: "local" }), "freecloud/auto": turnOf({ text: "cloud" }) } }));
+  const a = await q.ask({ prompt: "x", maxTokens: 10, prefer: "auto" });
+  assert.equal(a.ok && a.model, "llamacpp/qwen");
+  const c = await q.ask({ prompt: "x", maxTokens: 10, prefer: "cloud" });
+  assert.equal(c.ok && c.model, "freecloud/auto");
+});
+
+test("quick ask: a model that fails goes to the next one; a timeout ends the ask with error timeout", async () => {
+  const q = new QuickAsk(deps({ turns: { "freecloud/auto": turnOf({ fail: "429 too many" }), "ghostcli/m": turnOf({ text: "yes" }) } }));
+  const r = await q.ask({ prompt: "x", maxTokens: 10, prefer: "auto" });
+  assert.equal(r.ok && r.model, "ghostcli/m");
+  const slow = new QuickAsk(deps({ turns: { "freecloud/auto": turnOf({ text: "late", ms: 500 }), "ghostcli/m": turnOf({ text: "never" }) } }), 50);
+  const t = await slow.ask({ prompt: "x", maxTokens: 10, prefer: "auto" });
+  assert.deepEqual(t.ok ? "" : t.error, "timeout");
+  assert.ok(t.ms < 400);
+});
+
+test("quick ask: four cloud asks run at once, the local model takes one at a time, and the asks are counted", async () => {
+  let running = 0;
+  let most = 0;
+  const counting = (ms: number): ModelTurn => async () => {
+    running++;
+    most = Math.max(most, running);
+    await new Promise((r) => setTimeout(r, ms));
+    running--;
+    return { text: "ok", toolCalls: [] };
+  };
+  const q = new QuickAsk(deps({ turns: { "freecloud/auto": counting(40) } }));
+  await Promise.all(Array.from({ length: 6 }, () => q.ask({ prompt: "x", maxTokens: 10, prefer: "cloud" })));
+  assert.equal(most, 4);
+  most = 0;
+  const l = new QuickAsk(deps({ localAllowed: () => true, turns: { "llamacpp/qwen": counting(20) } }));
+  await Promise.all(Array.from({ length: 3 }, () => l.ask({ prompt: "x", maxTokens: 10, prefer: "local" })));
+  assert.equal(most, 1);
+  const row = q.quota();
+  assert.equal(row?.id, "quick-ask");
+  assert.deepEqual(row?.today, { runs: 6, done: 6, failed: 0 });
+});

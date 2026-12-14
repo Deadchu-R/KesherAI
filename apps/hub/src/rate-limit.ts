@@ -33,6 +33,8 @@ export const LIMITS = {
   mcp: { burst: 120, perMs: 60_000 },
   /** The connector's sealed questions to a PC (hub-connector.ts), per connection: 30 a minute (the PC has its own 30). */
   connectorAsk: { burst: 30, perMs: 60_000 },
+  /** kesher_ask (quick answers): a game asks often, so it has its own count beside the other connector calls. */
+  connectorQuick: { burst: 60, perMs: 60_000 },
   /** Reads of a batch link (`/gb/<id>`, gemini-batch-remote.ts) per caller IP, before the PC is asked: 20 a minute. */
   batchLink: { burst: 20, perMs: 60_000 },
   /** The Gemini connector's `kesher_next_research` (research agents, all together): 30 an hour. */

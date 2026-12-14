@@ -1078,7 +1078,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   });
   // The model team (design ModelTeam): which model translates an answer written in another language than the user's.
   // Also the token budget's per-turn tool cap (budget.ts in the agent package) and model size per turn.
-  const team = () => ({ translator: s.config.translator ?? "main", toolCap: s.config.toolCap ?? DEFAULT_TOOL_CAP, smallTurns: s.config.smallTurns !== false, shortAnswers: s.config.shortAnswers !== false, shortAnswerLines: s.config.shortAnswerLines ?? 25, stopOnLowMemory: s.config.stopOnLowMemory !== false, runGuardAdvise: s.config.chat?.runGuardAdvise !== false, distill: s.config.distill?.on === true, distillModel: s.config.distill?.model ?? "" });
+  const team = () => ({ translator: s.config.translator ?? "main", toolCap: s.config.toolCap ?? DEFAULT_TOOL_CAP, smallTurns: s.config.smallTurns !== false, shortAnswers: s.config.shortAnswers !== false, shortAnswerLines: s.config.shortAnswerLines ?? 25, stopOnLowMemory: s.config.stopOnLowMemory !== false, runGuardAdvise: s.config.chat?.runGuardAdvise !== false, outputFilter: s.config.chat?.outputFilter ?? "light", distill: s.config.distill?.on === true, distillModel: s.config.distill?.model ?? "" });
   app.get("/api/model-team", async () => team());
   // The small model's light jobs (light-model.ts): chat titles, chat tags and the knowledge query rewrite, each off
   // unless turned on, with one hourly limit. Settings › Model team and the chat card (light_jobs_status) use these.
@@ -1091,7 +1091,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     await s.saveConfig();
     return lightView();
   });
-  app.put<{ Body: { translator?: string; toolCap?: number; smallTurns?: boolean; shortAnswers?: boolean; shortAnswerLines?: number; stopOnLowMemory?: boolean; runGuardAdvise?: boolean; distill?: boolean; distillModel?: string } }>("/api/model-team", async (req, reply) => {
+  app.put<{ Body: { translator?: string; toolCap?: number; smallTurns?: boolean; shortAnswers?: boolean; shortAnswerLines?: number; stopOnLowMemory?: boolean; runGuardAdvise?: boolean; outputFilter?: string; distill?: boolean; distillModel?: string } }>("/api/model-team", async (req, reply) => {
     if (req.body?.translator !== undefined) {
       const t = String(req.body.translator).trim();
       if (!t || t.length > 300) return reply.code(400).send({ error: "Choose a translator." });
@@ -1117,6 +1117,12 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       s.config.distill = m ? { ...rest, model: m } : rest;
     }
     if (typeof req.body?.runGuardAdvise === "boolean") s.config.chat = { ...s.config.chat, runGuardAdvise: req.body.runGuardAdvise };
+    // The default noise filter of run_command's output in chats (agent output-filter.ts); a call can still ask for its own.
+    if (req.body?.outputFilter !== undefined) {
+      const f = req.body.outputFilter;
+      if (f !== "off" && f !== "light" && f !== "normal" && f !== "strict") return reply.code(400).send({ error: "The output filter is off, light, normal or strict." });
+      s.config.chat = { ...s.config.chat, outputFilter: f };
+    }
     if (req.body?.shortAnswerLines !== undefined) {
       const n = Number(req.body.shortAnswerLines);
       if (!Number.isInteger(n) || n < 10 || n > 100) return reply.code(400).send({ error: "The length is a whole number of lines from 10 to 100." });
@@ -1315,7 +1321,9 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
 
   // "Install when the computer is free": waits for no chat, no self-work, no download, then installs. One reading
   // (update-waits.ts) feeds the waiter's counts and the named list every screen shows.
-  const freeState = async (): Promise<FreeState> => freeStateOf(await readUpdateFacts(s));
+  // The waiter's own wait start (read only after it exists): the lead session holds at most two hours from it (lead-session.ts).
+  const waitStart = (): number | undefined => whenFree.status().waitingSince;
+  const freeState = async (): Promise<FreeState> => freeStateOf(await readUpdateFacts(s, waitStart()));
   const drain = s.updateDrain;
   /** The version the automatic update would install (noted for the self-check after the restart). */
   let offered: string | undefined;
@@ -1342,7 +1350,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
           drain,
           // A long wait: the phone is told once, with a one-tap "Install now" (the one-time code is the key, like quick-run).
           onLongDrain: async () => {
-            const w = await readUpdateWaits(s);
+            const w = await readUpdateWaits(s, waitStart());
             return s.notifier.send({
               title: "Update waiting for: " + (updateWaitsLine(w, false) || "running work"),
               body: "עדכון ממתין ל: " + (updateWaitsLine(w, true) || "עבודה שרצה") + ". The update installs when they end; tap to stop them and update now (Continue what was running brings them back).",
@@ -1380,14 +1388,14 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       .catch(() => undefined);
   app.get("/api/updates/ready", async () => {
     const now = Date.now();
-    const facts = await readUpdateFacts(s);
+    const facts = await readUpdateFacts(s, waitStart());
     return { ...freeStateOf(facts), whenFree: whenFree.on, wait: whenFree.status(), waits: updateWaitsOf(facts, now), guard: s.updateGuard?.view() ?? null };
   });
   /**
    * What an update waits for now, by name and why (update-waits.ts): the Updates page, the chat's Updates surface, the
    * phone, "Update in parts" and the desktop tray's "Restart and update" all show this one list.
    */
-  app.get("/api/updates/waiting", async () => readUpdateWaits(s));
+  app.get("/api/updates/waiting", async () => readUpdateWaits(s, waitStart()));
   /** Per-component versions (the app and the engine plugins in the user's projects) and the plugins' last idle run. */
   app.get("/api/updates/components", async () => ({
     app: (await s.updater.version()).version,

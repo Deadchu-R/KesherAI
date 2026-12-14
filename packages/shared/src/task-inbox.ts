@@ -986,6 +986,11 @@ export interface InboxSettings {
    * minutes (agy-start.ts; absent: 90, 0: off). A press of Run on the PC itself never waits.
    */
   agyRestartGapSec?: number;
+  /**
+   * Start the lead again as a headless Claude Code run when it did not come back within 10 minutes after a restart
+   * (lead-session.ts; absent or false: off, only the phone notice and the lead-channel note).
+   */
+  leadAutoResume?: boolean;
   /** Busy rules: Run waits while a game, an editor, or a busy graphics card is on. */
   notWhileGame: boolean;
   notWhileEditor: boolean;

@@ -1268,6 +1268,8 @@ export class ConversationManager {
       web: () => withFilter(this.deps.library.summary(id)?.web, this.deps.config.webFilter, this.deps.tor?.installed() === true),
       // The chat's computer choice for heavy work (Settings of the chat: the model menu's "Heavy work" row).
       runOn: () => this.deps.library.summary(id)?.runOn,
+      // The default noise filter of command output (Settings › Models › model team; unset = light).
+      outputFilter: () => this.deps.config.chat?.outputFilter,
       // A blocked page once more through Tor, when it is installed and the chat did not switch it off.
       viaTor: () => {
         const tor = this.deps.tor;

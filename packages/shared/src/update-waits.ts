@@ -9,7 +9,7 @@
  */
 
 /** What kind of work an item is. */
-export type UpdateWaitKind = "chat" | "waiting-chat" | "self-work" | "download" | "update" | "study" | "agent" | "engine" | "build" | "local-run";
+export type UpdateWaitKind = "chat" | "waiting-chat" | "self-work" | "download" | "update" | "study" | "agent" | "engine" | "build" | "local-run" | "lead";
 
 /*
  * A running game is never on this list and never holds an update (Roee 2026-12-08: "games must not affect updates").
@@ -73,6 +73,11 @@ export interface UpdateWaitFacts {
   builds: Array<{ key: string; since?: number }>;
   /** Local runs making a picture, video, music or 3D model on this PC (core local-runs.ts); absent on older servers. */
   localRuns?: Array<{ kind: "image" | "video" | "music" | "3d"; since?: number }>;
+  /**
+   * The lead session (a Claude Code session working through KesherAI's MCP server; lead-session.ts), when it called
+   * KesherAI recently. `capped`: the update already waited the longest it waits for the lead, so it no longer holds.
+   */
+  lead?: { lastSeen: number; capped?: boolean } | undefined;
 }
 
 /** The longest name kept (a chat title can be long; the screens wrap, the phone notification must stay short). */
@@ -111,6 +116,8 @@ export function updateWaitsOf(f: UpdateWaitFacts, now: number): UpdateWaits {
   if (f.engineBusy > 0) items.push({ kind: "engine", count: f.engineBusy, holds: true, forceable: true });
   // A local run (picture, video, music, 3D): one item per run; cut off, it can be made again after the restart.
   for (const r of (f.localRuns ?? []).slice(0, PER_KIND)) items.push({ kind: "local-run", name: r.kind, ...(r.since !== undefined ? { since: r.since } : {}), holds: true, forceable: true });
+  // The lead session holds until it is quiet or the wait reached its cap; cut off, KesherAI starts it again after the restart.
+  if (f.lead) items.push({ kind: "lead", since: f.lead.lastSeen, holds: !f.lead.capped, forceable: true });
   // An install already running: a second one must never start over it.
   if (f.updating) items.push({ kind: "update", holds: true, forceable: false });
   for (const b of f.builds.slice(0, PER_KIND)) items.push({ kind: "build", name: short(b.key.split(":")[0] ?? b.key), ...(b.since !== undefined ? { since: b.since } : {}), holds: false, forceable: true });
@@ -171,6 +178,14 @@ export function updateWaitText(i: UpdateWaitItem, he: boolean): { what: string; 
         ? { what: `יצירה מקומית: ${heWhat}`, why: "מודל במחשב יוצר אותה עכשיו; העדכון יעצור אותה באמצע, ואחריו צריך ליצור אותה שוב." }
         : { what: `Local run: making ${enWhat}`, why: "A model on this PC is making it now; the update would stop it midway, and it would have to be made again." };
     }
+    case "lead":
+      if (!i.holds)
+        return he
+          ? { what: "שיחת הניהול (Claude Code) עובדת", why: "לא מעכבת עוד: העדכון חיכה לה שעתיים; הוא יותקן, ואחרי ההפעלה מחדש KesherAI ימשיך אותה לבד." }
+          : { what: "Lead session (Claude Code) working", why: "No longer holds it: the update waited two hours for it; it installs, and after the restart KesherAI resumes the lead by itself." };
+      return he
+        ? { what: "שיחת הניהול (Claude Code) עובדת", why: "העדכון מחכה שתסיים את הפריט הנוכחי (עד שעתיים); אחרי ההפעלה מחדש KesherAI ממשיך אותה לבד." }
+        : { what: "Lead session (Claude Code) working", why: "The update waits for it to finish its current item (up to two hours); after the restart KesherAI resumes the lead by itself." };
     case "update":
       return he
         ? { what: "עדכון כבר מותקן", why: "התקנה אחת כבר רצה; אי אפשר להתחיל עוד אחת מעליה." }
