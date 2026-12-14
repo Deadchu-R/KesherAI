@@ -53,3 +53,16 @@ more executor in the task inbox next to Claude Code, GhostCLI and OpenCode Go?
 ## Log
 - 14.12: built on branch day/codex (not released): the executor, the Settings card, the Quotas row and this log. Codex
   is not installed or signed in on the PC yet (docs/NEEDS_ROEE.md). The first real run starts the count.
+- 14.12 evening: installed (codex-cli 0.177.4, signed in with ChatGPT) and switched on (20 a day, no heavy tasks).
+- 14.12 first comparison with Fable (GhostCLI, claude-fable-5.2), on real inbox tasks of the same kind (S/M code,
+  clean, no security):
+
+  | | Codex | Fable via GhostCLI (today) |
+  |---|---|---|
+  | Tasks / done on its side | 4 / 3 done + 1 correctly "already built" (100%) | 31 / 10 done (40%; 36 server cuts) |
+  | Average minutes per finished run | 5.4 | 9.6 |
+  | Branches reviewed 14.12 (CI-level checks, wired in, safe) | 3 code branches: 2 merged (r-20261204-46, r-20261203-45), 1 sent back (r-20261202-59) | 27 branches: 5 merged (2 of them docs only), 22 sent back |
+  | Typical reason sent back | r-59: static `node:sqlite` import (Electron Node 20 has none), uncapped stderr, full error bodies on disk, store read by nothing | code not wired in (a prop, setting or surface nobody uses), stubs, only a WORK_LIST note, re-indented unrelated code |
+
+  Early read (4 tasks): Codex is faster, finishes more of what it starts and its merged work was clean and wired in;
+  it can still miss a platform limit (r-59). Too few tasks to decide; the count goes on through the month.
