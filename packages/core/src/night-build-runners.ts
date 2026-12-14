@@ -112,7 +112,8 @@ export function unrealRunner(d: UnrealRunnerDeps = {}): NightRunner {
     const exe = android ? undefined : await findGameExe(r.outDir);
     const made = android ? (await readdir(r.outDir, { recursive: true }).catch(() => [] as string[])).some((f) => /\.apk$/i.test(String(f))) : !!exe;
     const ok = run.code === 0 && made;
-    const out: NightRun = { ok, log: run.out, ...(ok ? { sizeBytes: await folderBytes(r.outDir) } : {}) };
+    const apkFile = android ? (await readdir(r.outDir, { recursive: true }).catch(() => [] as string[])).find((f) => /\.apk$/i.test(String(f))) : undefined;
+      const out: NightRun = { ok, log: run.out, ...(ok ? { sizeBytes: await folderBytes(r.outDir) } : {}), ...(ok && apkFile ? { apkPath: join(r.outDir, apkFile) } : {}) };
     if (ok && r.smoke) {
       const plans = await listPlans(p.dir).catch(() => []);
       if (plans[0] && d.playTest) out.smoke = playOk(await d.playTest(p.file, await loadPlan(p.dir, plans[0].name)).catch((x: unknown) => ({ passed: false, reason: x instanceof Error ? x.message : String(x) })));
@@ -142,7 +143,7 @@ export function unityRunner(unity: Pick<UnityCli, "cliRaw">): NightRunner {
     const run = await unity.cliRaw(["build", r.project, "--target", t.id, "--output-path", out, "--timeout", "3600", "--format", "json"], 3_700_000);
     const log = `${run.stdout}\n${run.stderr}`.trim();
     const ok = run.code === 0 && existsSync(out);
-    const res: NightRun = { ok, log, ...(ok ? { sizeBytes: await folderBytes(r.outDir) } : {}) };
+          const res: NightRun = { ok, log, ...(ok ? { sizeBytes: await folderBytes(r.outDir) } : {}), ...(ok && r.platform === "android" ? { apkPath: out } : {}) };
     if (ok && r.smoke && r.platform === "windows") res.smoke = await smokeLaunch(out, SMOKE_SECONDS);
     return res;
   };
