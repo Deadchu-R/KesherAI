@@ -18,6 +18,13 @@ Goal: reach Friday 13:00 with the least lost work. Until then:
 
 - Quick answers (13.12, task r-20261213-13): connector tool `kesher_ask` (one prompt, one short answer, no task) for outside agents such as the Bootkeh test game's AI players; code in `packages/core/src/quick-ask.ts`, op `ask` in shared hub-connector.ts; docs in CLAUDE_CONNECTOR.md. Check after the PC updates: kesher_ask "Reply with the word READY" answers READY in under 20 s.
 
+## Connector rule (Roee 14.12: "הכל צריך לפעול דרך המחבר")
+- Every task added through the Claude connector (`kesher_add_task` / `_code` / `_research` / `_design`) is started through the connector right away (`kesher_task_action` run, or assign then run); never leave it waiting for Roee's Run on the PC.
+- Why: on 13→14.12 the lead session stopped after 22:32 (likely cut off by the 0.6.637 auto-install around 00:00), so the night's Claude work never ran and nothing else started it. Two tasks answer that: r-20261214-07 night lead watchdog (checks every 2 h that the lead answers, wakes it if not) and r-20261214-08 (an update waits while the lead works and the lead resumes after the restart).
+
+## Day 14.12 (Roee 08:1x: everything keeps running all day; what the night missed is ready by 14:00)
+- Night items 0a r-20261203-32, 0b r-20261201-201, 5 r-20261204-29, 7 r-20261205-63, 8 r-20261201-64 / r-20261130-97 were already on main (closed in the inbox as built). Built today: 10 r-20261203-20 (audit checklist), r-20261214-08, r-20261214-09 (this rule); the 55 provider PRs of the night reviewed; docs/MORNING_REPORT.md for 14.12; one release before 14:00.
+
 ## Night plan 13→14.12 (Roee 22:15: "we can get more done"; written 22:25)
 Who: Claude (this session) + 2 Claude helpers at a time, each in its own worktree; GhostCLI, OpenCode Go and Antigravity take their own queues; the local model only 23:00–08:00. One set release in the morning (Claude), carrying kesher_ask and what merged tonight. Installing 0.6.635 waits for Roee's "תתקין".
 Order follows WORK_LIST (0a, 0a2, then 1, 5, 7, 8, 9, 10, backlog). Each task: search first; if built, mark it done with the commit; else build small, test, WORK_LIST line.
