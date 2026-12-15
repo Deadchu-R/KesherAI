@@ -156,6 +156,12 @@ async function readAll(): Promise<string> {
 
 async function main(): Promise<void> {
   switch (command) {
+    case "agent": {
+      if (rest.length !== 1 || rest[0] !== "status") throw new Error("Usage: kesher agent status");
+      const { agentStatus } = await import("./agent-runtimes.js");
+      console.log(await agentStatus());
+      return;
+    }
     case "serve": {
       // The same server the app runs, without a window.
       process.argv = [process.argv[0]!, process.argv[1]!, ...process.argv.slice(3)];
@@ -224,6 +230,7 @@ async function main(): Promise<void> {
   kesher search <words>                  search your knowledge bases
   kesher run <pipeline> [name=value …]   run a pipeline
   kesher status                          what is running
+  kesher agent status                    local agent binaries and versions
 
   --url / KESHER_URL and --token / KESHER_TOKEN reach KesherAI on another computer.`);
       if (command && command !== "help" && !values.help) process.exitCode = 1;
