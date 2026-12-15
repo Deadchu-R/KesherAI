@@ -1470,6 +1470,614 @@
      "wait": ".activity-fails"
     }
    ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ActivityGroundingBefore",
+   "title": "פעילות בצ׳אט לפני הצגת מקור הזיהוי",
+   "titleEn": "Activity in chat before the detection source was shown",
+   "route": "#/c/activitygroundingbefore",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/activitygroundingbefore",
+     "json": {
+      "id": "activitygroundingbefore",
+      "projectId": null,
+      "title": "איתור פקדים על המסך",
+      "kind": "code",
+      "modelId": "qwen3-coder",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 8,
+      "session": {
+       "id": "activitygroundingbefore",
+       "status": "idle",
+       "modelId": "qwen3-coder",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "8m"
+        },
+        "type": "user",
+        "text": "מצא את כפתור ההפעלה במשחק, את כפתור השמירה בחלון ואת סמל העזרה על המסך."
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_call",
+        "callId": "find-1",
+        "name": "computer_find",
+        "input": {
+         "query": "כפתור ההפעלה במשחק"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "tool_result",
+        "callId": "find-1",
+        "name": "computer_find",
+        "ok": true,
+        "output": "Found in the viewport at x=640, y=360 in screenshot pixels for computer_click."
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_call",
+        "callId": "find-2",
+        "name": "computer_find",
+        "input": {
+         "query": "כפתור השמירה בחלון"
+        }
+       },
+       {
+        "seq": 5,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "tool_result",
+        "callId": "find-2",
+        "name": "computer_find",
+        "ok": true,
+        "output": "Found in the window's controls: Save (ref 3), at x=184, y=92 in the screenshot's pixels. Prefer computer_invoke with ref 3; or computer_click at that point."
+       },
+       {
+        "seq": 6,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "find-3",
+        "name": "computer_find",
+        "input": {
+         "query": "סמל העזרה על המסך"
+        }
+       },
+       {
+        "seq": 7,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "find-3",
+        "name": "computer_find",
+        "ok": true,
+        "output": "Found at x=813, y=212 in screenshot pixels for computer_click."
+       },
+       {
+        "seq": 8,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "מצאתי את שלושת הפריטים."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/activitygroundingbefore/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/activitygroundingbefore/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".activity details:not([open]) > summary"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ActivityGrounding",
+   "title": "פעילות בצ׳אט: מקור הזיהוי מוצג מתחת לשורת הצעדים המקופלת",
+   "titleEn": "Activity in chat: the detection source appears below the folded steps",
+   "replaces": "ActivityGroundingBefore",
+   "route": "#/c/activitygrounding",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/activitygrounding",
+     "json": {
+      "id": "activitygrounding",
+      "projectId": null,
+      "title": "איתור פקדים על המסך",
+      "kind": "code",
+      "modelId": "qwen3-coder",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 8,
+      "session": {
+       "id": "activitygrounding",
+       "status": "idle",
+       "modelId": "qwen3-coder",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "8m"
+        },
+        "type": "user",
+        "text": "מצא את כפתור ההפעלה במשחק, את כפתור השמירה בחלון ואת סמל העזרה על המסך."
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_call",
+        "callId": "find-1",
+        "name": "computer_find",
+        "input": {
+         "query": "כפתור ההפעלה במשחק"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "tool_result",
+        "callId": "find-1",
+        "name": "computer_find",
+        "ok": true,
+        "output": "[tier:engine] Found in the viewport at x=640, y=360 in screenshot pixels for computer_click."
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_call",
+        "callId": "find-2",
+        "name": "computer_find",
+        "input": {
+         "query": "כפתור השמירה בחלון"
+        }
+       },
+       {
+        "seq": 5,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "tool_result",
+        "callId": "find-2",
+        "name": "computer_find",
+        "ok": true,
+        "output": "[tier:uia] Found in the window's controls: Save (ref 3), at x=184, y=92 in the screenshot's pixels. Prefer computer_invoke with ref 3; or computer_click at that point."
+       },
+       {
+        "seq": 6,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "find-3",
+        "name": "computer_find",
+        "input": {
+         "query": "סמל העזרה על המסך"
+        }
+       },
+       {
+        "seq": 7,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "find-3",
+        "name": "computer_find",
+        "ok": true,
+        "output": "[tier:vlm] Found at x=813, y=212 in screenshot pixels for computer_click."
+       },
+       {
+        "seq": 8,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "מצאתי את שלושת הפריטים."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/activitygrounding/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/activitygrounding/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".activity details:not([open]) > summary"
+    },
+    {
+     "wait": ".activity > small:nth-of-type(3)"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ActivityGroundingEnBefore",
+   "title": "פעילות בצ׳אט לפני הצגת מקור הזיהוי",
+   "titleEn": "Activity in chat before the detection source was shown",
+   "route": "#/c/activitygroundingenbefore",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/activitygroundingenbefore",
+     "json": {
+      "id": "activitygroundingenbefore",
+      "projectId": null,
+      "title": "Find on-screen controls",
+      "kind": "code",
+      "modelId": "qwen3-coder",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 8,
+      "session": {
+       "id": "activitygroundingenbefore",
+       "status": "idle",
+       "modelId": "qwen3-coder",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "8m"
+        },
+        "type": "user",
+        "text": "Find the play button in the game, the Save button in the window, and the help icon on the screen."
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_call",
+        "callId": "find-1",
+        "name": "computer_find",
+        "input": {
+         "query": "Play button in the game"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "tool_result",
+        "callId": "find-1",
+        "name": "computer_find",
+        "ok": true,
+        "output": "Found in the viewport at x=640, y=360 in screenshot pixels for computer_click."
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_call",
+        "callId": "find-2",
+        "name": "computer_find",
+        "input": {
+         "query": "Save button in the window"
+        }
+       },
+       {
+        "seq": 5,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "tool_result",
+        "callId": "find-2",
+        "name": "computer_find",
+        "ok": true,
+        "output": "Found in the window's controls: Save (ref 3), at x=184, y=92 in the screenshot's pixels. Prefer computer_invoke with ref 3; or computer_click at that point."
+       },
+       {
+        "seq": 6,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "find-3",
+        "name": "computer_find",
+        "input": {
+         "query": "Help icon on the screen"
+        }
+       },
+       {
+        "seq": 7,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "find-3",
+        "name": "computer_find",
+        "ok": true,
+        "output": "Found at x=813, y=212 in screenshot pixels for computer_click."
+       },
+       {
+        "seq": 8,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "I found all three items."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/activitygroundingenbefore/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/activitygroundingenbefore/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".activity details:not([open]) > summary"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ActivityGroundingEn",
+   "title": "פעילות בצ׳אט: מקור הזיהוי מוצג מתחת לשורת הצעדים המקופלת",
+   "titleEn": "Activity in chat: the detection source appears below the folded steps",
+   "replaces": "ActivityGroundingEnBefore",
+   "route": "#/c/activitygroundingen",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/activitygroundingen",
+     "json": {
+      "id": "activitygroundingen",
+      "projectId": null,
+      "title": "Find on-screen controls",
+      "kind": "code",
+      "modelId": "qwen3-coder",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 8,
+      "session": {
+       "id": "activitygroundingen",
+       "status": "idle",
+       "modelId": "qwen3-coder",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "8m"
+        },
+        "type": "user",
+        "text": "Find the play button in the game, the Save button in the window, and the help icon on the screen."
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "tool_call",
+        "callId": "find-1",
+        "name": "computer_find",
+        "input": {
+         "query": "Play button in the game"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "tool_result",
+        "callId": "find-1",
+        "name": "computer_find",
+        "ok": true,
+        "output": "[tier:engine] Found in the viewport at x=640, y=360 in screenshot pixels for computer_click."
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_call",
+        "callId": "find-2",
+        "name": "computer_find",
+        "input": {
+         "query": "Save button in the window"
+        }
+       },
+       {
+        "seq": 5,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "tool_result",
+        "callId": "find-2",
+        "name": "computer_find",
+        "ok": true,
+        "output": "[tier:uia] Found in the window's controls: Save (ref 3), at x=184, y=92 in the screenshot's pixels. Prefer computer_invoke with ref 3; or computer_click at that point."
+       },
+       {
+        "seq": 6,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "find-3",
+        "name": "computer_find",
+        "input": {
+         "query": "Help icon on the screen"
+        }
+       },
+       {
+        "seq": 7,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "find-3",
+        "name": "computer_find",
+        "ok": true,
+        "output": "[tier:vlm] Found at x=813, y=212 in screenshot pixels for computer_click."
+       },
+       {
+        "seq": 8,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "I found all three items."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/activitygroundingen/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/activitygroundingen/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".activity details:not([open]) > summary"
+    },
+    {
+     "wait": ".activity > small:nth-of-type(3)"
+    }
+   ]
   }
  ]
 }
