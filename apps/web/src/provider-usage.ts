@@ -95,6 +95,20 @@ export function parseUsage(raw: unknown): UsageData | undefined {
   return { items, ...(failures ? { failures } : {}), at: typeof raw.at === "number" && Number.isFinite(raw.at) ? raw.at : 0 };
 }
 
+/** Warn for assignment target `to` using the latest quota rows in `items`. */
+export function presetHint(to: string, items: readonly Pick<ProviderQuota, "id" | "state">[]): Words | undefined {
+  if (to !== "codex" && to !== "claude-code") return undefined;
+  const codex = to === "codex";
+  const state = items.find((q) => q.id === (codex ? "codex" : "claude"))?.state;
+  if (state !== "low" && state !== "out") return undefined;
+  const alternative = items.some((q) => q.id === (codex ? "claude" : "codex") && q.state === "ok")
+    ? (codex ? "Claude Code" : "Codex") : undefined;
+  return {
+    he: (state === "low" ? "המכסה כמעט נגמרה." : "המכסה נגמרה.") + (alternative ? ` אפשר לבחור ב־${alternative}.` : ""),
+    en: (state === "low" ? "Near usage limit." : "Usage limit reached.") + (alternative ? ` Try ${alternative}.` : ""),
+  };
+}
+
 /**
  * A wait in short words: "now", "in 40m", "in 3h 5m", "in 2d 4h".
  *
