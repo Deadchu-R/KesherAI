@@ -6,14 +6,16 @@
  * Stored under `<data>/playtest-receipts/<project>/<date>/` as JSON files.
  *
  * **Anomaly detectors** run over a stream of position samples and log lines
- * to find common problems: stuck player, fall-through-floor, shader errors,
- * fps drops.
+ * to find common problems: stuck player, fall-through-floor, clipping through
+ * a wall, shader errors, fps drops. `receiptToolOutput` makes the chat card.
  *
  * Based on docs/research/c-20261122-19.md and SYNTHESIS-2026-11-22.md GE-1.
  */
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { ToolOutput } from "@kesher/agent";
+import type { FileCardInfo } from "@kesher/shared";
 import type { TestLine } from "./blueprint-test.js";
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -215,6 +217,8 @@ const DEFAULTS = {
   /** FPS is considered a drop when it falls below this for this many samples. */
   fpsThreshold: 15,
   fpsSampleCount: 5,
+  /** A clip (through a wall or floor) is a jump between two samples faster than this (units per second). */
+  clipMaxSpeed: 50,
   /** Shader error log categories. */
   shaderCategories: ["LogShaderCompilers", "Shader", "shader"],
 };
@@ -225,6 +229,7 @@ interface DetectorConfig {
   fallThreshold: number;
   fpsThreshold: number;
   fpsSampleCount: number;
+  clipMaxSpeed: number;
   shaderCategories: string[];
 }
 
@@ -293,6 +298,24 @@ export function detectAnomalies(
         reason: `Player y position (${s.position.y}) below threshold (${cfg.fallThreshold})`,
       });
       break; // One fall-through per run
+    }
+  }
+
+  // Clip detection: a jump between two samples no walk or fall could make (pushed through a wall or floor)
+  for (let i = 1; i < samples.length; i++) {
+    const a = samples[i - 1]!;
+    const b = samples[i]!;
+    const dt = (b.t_ms - a.t_ms) / 1000;
+    if (dt <= 0) continue;
+    const dist = Math.hypot(b.position.x - a.position.x, b.position.y - a.position.y, b.position.z - a.position.z);
+    if (dist / dt > cfg.clipMaxSpeed) {
+      anomalies.push({
+        kind: "CLIP",
+        sampleIndex: i,
+        t_ms: b.t_ms,
+        reason: `Player moved ${dist.toFixed(1)} in ${dt.toFixed(2)} s (over ${cfg.clipMaxSpeed}/s)`,
+      });
+      break; // One clip per run
     }
   }
 
@@ -412,5 +435,59 @@ export function buildReceipt(
     exploration_seconds_elapsed: anomaly.t_ms / 1000,
     total_run_seconds: totalSeconds,
     agent_phase: agentPhase,
+  };
+}
+
+// ── Chat card ─────────────────────────────────────────────────────────────
+
+/** The anomaly kinds in words the user reads (Hebrew, English). */
+export const ANOMALY_TEXT: Record<AnomalyKind, { he: string; en: string }> = {
+  STUCK: { he: "השחקן נתקע", en: "Player stuck" },
+  FALL_THROUGH: { he: "נפילה דרך הרצפה", en: "Fell through the floor" },
+  CLIP: { he: "מעבר דרך קיר", en: "Clipped through a wall" },
+  SHADER_ERROR: { he: "שגיאת שיידר", en: "Shader error" },
+  FPS_DROP: { he: "ירידה בקצב פריימים", en: "Frame rate drop" },
+};
+
+/** The screenshot as the chat sees it: a copy inside the chat's folder, and its bytes for the model. */
+export interface ReceiptShot {
+  /** Path inside the chat's folder, with `/`. */
+  path: string;
+  size: number;
+  /** PNG bytes in base64, so a vision model can look at the picture too. */
+  base64?: string;
+}
+
+/**
+ * Turns a receipt into a tool result: a short text for the model and a picture card with the screenshot
+ * (the phone shows it in the chat). The caption carries Hebrew and English.
+ *
+ * @param receipt - The receipt.
+ * @param shot - The screenshot copied into the chat's folder; without it the card is text only.
+ * @returns A `ToolOutput` for the chat.
+ */
+export function receiptToolOutput(receipt: BugReceipt, shot?: ReceiptShot): ToolOutput {
+  const words = ANOMALY_TEXT[receipt.anomaly_type];
+  const p = receipt.player_transform.position;
+  const at = `(${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)})`;
+  const log = receipt.engine_log_trace.slice(-5).map((l) => `  ${l.kind} ${l.category}: ${l.text}`);
+  const output = [
+    `Playtest receipt ${receipt.receipt_id}: ${receipt.anomaly_type} (${receipt.severity}) in ${receipt.scene_or_level} at ${at}, ${receipt.exploration_seconds_elapsed.toFixed(1)} s, ${receipt.fps_at_detection} fps.`,
+    ...receipt.reproduction_steps.map((s, i) => `${i + 1}. ${s}`),
+    ...(log.length ? ["Log:", ...log] : []),
+  ].join("\n");
+  if (!shot) return { output };
+  const card: FileCardInfo = {
+    path: shot.path,
+    name: shot.path.split("/").pop() ?? shot.path,
+    size: shot.size,
+    kind: "image",
+    display: "render",
+    caption: `${words.he} ${at} · ${words.en} ${at}`,
+  };
+  return {
+    output,
+    cards: [card],
+    ...(shot.base64 ? { images: [{ mimeType: "image/png", data: shot.base64 }] } : {}),
   };
 }

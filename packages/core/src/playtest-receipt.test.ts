@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TestLine } from "./blueprint-test.js";
 import type { PositionSample } from "./playtest-receipt.js";
-import { detectAnomalies, buildReceipt, saveReceipt, loadReceipt, findReceiptFiles, anomalySeverity, receiptDir } from "./playtest-receipt.js";
+import { detectAnomalies, buildReceipt, saveReceipt, loadReceipt, findReceiptFiles, anomalySeverity, receiptDir, receiptToolOutput, ANOMALY_TEXT } from "./playtest-receipt.js";
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -250,5 +250,56 @@ describe("receipt storage", () => {
     assert.ok(dir.includes("playtest-receipts"), "path includes playtest-receipts");
     assert.ok(dir.includes("MyGame"), "path includes project name");
     assert.ok(dir.includes("2026-11-22"), "path includes date");
+  });
+});
+
+describe("CLIP detector", () => {
+  it("detects a jump no walk could make (through a wall)", () => {
+    const samples: PositionSample[] = [
+      sample(0, 0, 0, 0, 3, 0, 0),
+      sample(100, 0.3, 0, 0, 3, 0, 0),
+      sample(200, 12, 0, 0, 3, 0, 0),
+      sample(300, 12.3, 0, 0, 3, 0, 0),
+    ];
+    const clip = detectAnomalies(samples, []).anomalies.find((a) => a.kind === "CLIP");
+    assert.ok(clip, "should detect clip");
+    assert.equal(clip.sampleIndex, 2);
+    assert.equal(clip.t_ms, 200);
+  });
+
+  it("does NOT fire on a normal run or repeated timestamps", () => {
+    const samples: PositionSample[] = [
+      sample(0, 0, 0, 0, 5, 0, 0),
+      sample(100, 0.5, 0, 0, 5, 0, 0),
+      sample(100, 0.5, 0, 0, 5, 0, 0),
+      sample(200, 1, 0, 0, 5, 0, 0),
+    ];
+    assert.ok(!detectAnomalies(samples, []).anomalies.some((a) => a.kind === "CLIP"));
+  });
+});
+
+describe("receiptToolOutput", () => {
+  const anomaly = { kind: "FALL_THROUGH" as const, sampleIndex: 1, t_ms: 4200, reason: "y below -100" };
+  const logs: TestLine[] = [{ kind: "error", category: "LogPhysics", text: "Collider missing" }];
+  const receipt = buildReceipt(anomaly, sample(4200, 3, -120, 7), "unity", "MyGame", "Level1", logs, "shot.png", 60, "explore");
+
+  it("shows the screenshot as a picture card with Hebrew and English", () => {
+    const out = receiptToolOutput(receipt, { path: "playtest/shot.png", size: 2048, base64: "iVBOR" });
+    assert.match(out.output, /FALL_THROUGH \(critical\) in Level1 at \(3\.0, -120\.0, 7\.0\)/);
+    assert.match(out.output, /LogPhysics: Collider missing/);
+    assert.equal(out.cards?.length, 1);
+    const card = out.cards![0]!;
+    assert.equal(card.kind, "image");
+    assert.equal(card.display, "render");
+    assert.equal(card.name, "shot.png");
+    assert.ok(card.caption?.includes(ANOMALY_TEXT.FALL_THROUGH.he) && card.caption.includes(ANOMALY_TEXT.FALL_THROUGH.en));
+    assert.deepEqual(out.images, [{ mimeType: "image/png", data: "iVBOR" }]);
+  });
+
+  it("is text only without a screenshot", () => {
+    const out = receiptToolOutput(receipt);
+    assert.equal(out.cards, undefined);
+    assert.equal(out.images, undefined);
+    assert.match(out.output, /Playtest receipt/);
   });
 });

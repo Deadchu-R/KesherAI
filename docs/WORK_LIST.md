@@ -1054,6 +1054,11 @@ Total: 13 lines (S 4, M 7, L 2). Rough cost for all of B: 400-500k tokens.
 
 ## Backlog 11 – Game engines
 - ✅ Unity: Test button that enters Play mode and reports result and console (in code: unity-test.ts)
+- ✅ Playtest bug-report receipts (GE-1, 15.12): `packages/core/src/playtest-receipt.ts` has the receipt schema, storage
+  under `<data>/playtest-receipts/<project>/<date>/`, detectors STUCK / FALL_THROUGH / CLIP / SHADER_ERROR / FPS_DROP
+  over a position stream and log lines, and `receiptToolOutput` (a picture card with the screenshot, Hebrew and
+  English caption). ⬜ Left: no tool or route calls it yet (needs the position stream from the bridges, GE-2/GE-3, and
+  the exploration loop GE-4); the caller copies the screenshot into the chat's folder; check the card on a real phone.
 - ✅ Unity: checkpoint and rollback before every agent edit (4c3f6da)
 - ✅ Unity: reconnect after a domain reload; show "waiting for Unity" and retry the command (f13881b)
 - ✅ Unity: one Undo group per chat turn (also for unity_command and script_eval) (498e496)
