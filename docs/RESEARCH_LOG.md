@@ -2,6 +2,12 @@
 
 Research done while nothing could run on the PC and no release could ship. Each entry: what was looked at, what was found, what it changed, and **where it stopped** (the next session starts there).
 
+## 2026-12-15 · Bounded code-side research (0a)
+
+- Added Quick defaults to `kesher-research`: 12 searches, 2 experiments, and 10 minutes for a code-side go/no-go decision. Category 10 Autoresearch requires an explicit performance target, a fixed evaluator, and a trial limit. Broad competitor and market research goes to Gemini.
+- **Trial status.** This offline worktree lacked the upstream `weaponized-curiosity` files and a commit pin. The named trial briefs and their usage records were also absent from the worktree. No upstream trial, baseline comparison, or token savings measurement was possible. `.research/` was outside this task's write scope and the sample checkpoint path was visible to Git, so this run created no checkpoint files.
+- **Stopped at:** Supply the upstream snapshot with its full commit SHA and license, plus one trial brief. Run two fresh sessions with the same model, prompt, worktree revision, and tool access, one with the pinned skill and one without it. Capture provider-reported input and output tokens for both and report cached tokens separately when available. Score both reports against the same criteria: a supported go/no-go decision, reproducible evidence, stated uncertainty, and a specific result that would flip the decision. A worse score or no token savings would weigh against adopting the skill for Quick trials.
+
 ## 2026-11-10
 
 ### Running models without other apps (llama.cpp, Jan, LM Studio)
