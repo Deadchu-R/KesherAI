@@ -11,6 +11,21 @@ What runs on every version, and how to run it yourself. A release is published o
 | End-to-end suite | The key flows in a real browser, on computer and phone, plus security checks | `scripts/e2e.mjs` (CI job `e2e`) |
 | Windows | Windows-only code (cmd quoting, paths with spaces) | CI job `windows` |
 | Security scans | `pnpm audit`, gitleaks, Semgrep, CodeQL | CI job `security`, `semgrep.yml`, `codeql.yml` |
+| 5-release audit | Semgrep, CodeQL, `pnpm audit`, bundle budget, Lighthouse, k6 load, one pass/fail report | `docs/audits/five-release-audit.yml` (below) |
+
+## The 5-release audit
+
+Every fifth release, one run checks security and speed together and writes a report with a PASS / FAIL / SKIPPED
+row per gate: `five-release-audit-<version>.md` (readable) and `.json` (for tools).
+
+- Workflow: `docs/audits/five-release-audit.yml`. Copy it to `.github/workflows/` to turn it on (agents cannot
+  write there); it runs on demand and on `v0.6.*0` / `v0.6.*5` tags, in strict mode (a tool with no output fails).
+- Budgets: `docs/audits/five-release-budgets.json` (Semgrep severities, CodeQL security-severity, bundle bytes,
+  Lighthouse scores, k6 p95 and error rate). Dependency exceptions stay in `docs/audit-ignore.json`.
+- Locally: put the tool outputs in `audit-out/` (`semgrep.json`, `codeql/*.sarif`, `npm-audit.json`,
+  `lighthouse.json`, `k6-summary.json`), build the interface, then
+  `node --conditions=source --import tsx packages/core/src/five-release-audit-cli.ts --run-audit`.
+  Missing outputs show as SKIPPED; add `--strict` to fail on them. The manual checklist stays `pnpm audit:checklist`.
 
 ## The end-to-end suite (`pnpm e2e`)
 
