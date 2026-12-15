@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261215-87 | Gemini research: Design overhaul: easy discoverability like Claude's connectors and apps page, plus selectable theme presets including Liquid Glass | [r-20261215-87.md](r-20261215-87.md) |
 | r-20261215-74 | Gemini research: Android phone-control agent (like Skydive/computer use) on Gemini Nano: AccessibilityService, screen capture, on-device limits, hybrid with PC | [r-20261215-74.md](r-20261215-74.md) |
 | r-20261215-62 | Gemini research: System overhaul: how RustyFiles made Windows file browsing ~1000x faster, and how to apply that to KesherAI's speed | [r-20261215-62.md](r-20261215-62.md) |
 | r-20261215-52 | Gemini research: Live screen video for an Android agent… | [r-20261215-52.md](r-20261215-52.md) |
