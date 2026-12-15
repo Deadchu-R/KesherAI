@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
-import { listRuns, parseRunStates, runStepsReader, transcriptOf, type RunSources } from "../runs.js";
+import { listRuns, parseRunStates, runActivity, runStepsReader, transcriptOf, type RunSources } from "../runs.js";
 
 /**
  * Agent runs (runs.ts): the Runs page's list, one run, its read-only transcript, and "Continue as a chat" (the run's
@@ -40,10 +40,13 @@ export async function runsRoutes(app: FastifyInstance, s: KesherServices): Promi
     if (!s.library.summary(req.params.id)?.run) return reply.code(404).send({ error: "Run not found" });
     // A working run is read from memory (its file is rewritten every few seconds, MBs to read and parse each poll).
     const mem = s.conversations.liveEvents(req.params.id);
-    if (mem) return { lines: transcriptOf(mem) };
+    if (mem) {
+      const pending = new Set(s.conversations.pendingApprovals().filter((a) => a.conversationId === req.params.id).map((a) => a.requestId));
+      return { lines: transcriptOf(mem), activity: runActivity(mem, pending) };
+    }
     const c = await s.library.getConversation(req.params.id);
     if (!c) return reply.code(404).send({ error: "Run not found" });
-    return { lines: transcriptOf(c.events) };
+    return { lines: transcriptOf(c.events), activity: runActivity(c.events, new Set()) };
   });
 
   /** "Continue as a chat": the run's mark comes off and it joins the chat list; the page then opens the chat. */

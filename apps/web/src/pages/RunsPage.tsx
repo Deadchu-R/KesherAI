@@ -12,6 +12,9 @@ import "../runs-page.css";
 import { useEffect, useMemo, useState } from "react";
 import { describeStep, EXECUTOR_NAMES, groupRunsByTask, RUN_STATES, safeRunLines, safeRunViews, type RunLine, type RunState, type RunView } from "@kesher/shared";
 import { api } from "../api";
+import type { RunActivity } from "@kesher/shared";
+import { ApprovalCard } from "../ChatCards";
+import { ControlApproval } from "../ControlApproval";
 import { startPolling } from "../poll";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
@@ -153,7 +156,7 @@ export function RunsPage({ id }: { id?: string }) {
                           </span>
                           <span className="small muted runs-who" dir="ltr">{agentName(r.executor)} · {modelName(r.model)}</span>
                           {r.failure && <FailureChip f={r.failure} flat />}
-                          {r.lastStep && <span className="small runs-last" dir="auto">{describeStep(r.lastStep, getLocale() === "he")}</span>}
+                          <RunProgress run={r} />
                           {r.branch && <span className="small muted runs-branch" dir="ltr">⎇ {r.branch}</span>}
                         </button>
                         {!!g.attempts.length && (
@@ -186,25 +189,43 @@ export function RunsPage({ id }: { id?: string }) {
               );
             })}
           </div>
-          {picked && (run ? <RunTranscript run={run} onBack={() => open(undefined)} onContinued={reload} /> : <div className="card runs-side"><p className="muted small" role="status">{L("הריצה לא נמצאה (אולי כבר הועברה לצ'אט).", "Run not found (it may have moved to a chat already).")}</p><button type="button" onClick={() => open(undefined)}>‹ {L("לכל הריצות", "All runs")}</button></div>)}
+          {picked && (run ? <RunTranscript key={run.id} run={run} onBack={() => open(undefined)} onContinued={reload} /> : <div className="card runs-side"><p className="muted small" role="status">{L("הריצה לא נמצאה (אולי כבר הועברה לצ'אט).", "Run not found (it may have moved to a chat already).")}</p><button type="button" onClick={() => open(undefined)}>‹ {L("לכל הריצות", "All runs")}</button></div>)}
         </div>
       )}
     </div>
   );
 }
 
+function RunProgress({ run }: { run: RunView }) {
+  const { steps, lastStep } = run;
+  const label = steps?.current || (lastStep && describeStep(lastStep, getLocale() === "he"));
+  if (!steps && !label) return null;
+  return <span className="small runs-last" dir="auto">
+    {steps && <bdi>{steps.done}/{steps.total} {L("שלבים", "steps")} </bdi>}{label}
+  </span>;
+}
+
 /**
- * One run's transcript, read-only, with "Continue as a chat".
+ * One run's live activity, approvals and transcript.
  *
  * @param props - The run, "back to the list", and what to do after it moved to the chat list.
  */
 function RunTranscript({ run, onBack, onContinued }: { run: RunView; onBack: () => void; onContinued: () => void }) {
   const [lines, setLines] = useState<RunLine[] | null>(null);
+  const [activity, setActivity] = useState<RunActivity>();
+  const [stale, setStale] = useState(false);
   const [busy, setBusy] = useState(false);
   const live = run.state === "working" || run.state === "approval";
   useEffect(() => {
     let on = true;
-    const get = () => api<{ lines?: unknown }>(`/api/runs/${encodeURIComponent(run.id)}/transcript`).then((r) => on && setLines(safeRunLines(r?.lines)), () => on && setLines((l) => l ?? []));
+    const get = () => api<{ lines?: unknown; activity?: RunActivity }>(`/api/runs/${encodeURIComponent(run.id)}/transcript`).then((r) => {
+      if (!on) return;
+      setLines(safeRunLines(r?.lines));
+      setActivity(r?.activity);
+      setStale(false);
+    }, () => {
+      if (on) setStale(true);
+    });
     // A live run is followed every 4 s (10 s while the tab is hidden, never two reads at once: poll.ts); a finished one is read once.
     const stop = live ? startPolling(get, 4000) : (void get(), undefined);
     return () => {
@@ -239,6 +260,24 @@ function RunTranscript({ run, onBack, onContinued }: { run: RunView; onBack: () 
         <button type="button" className="primary" disabled={busy} onClick={promote} title={L("הריצה תופיע ברשימת הצ'אטים ואפשר להמשיך לכתוב בה", "The run joins the chat list and you can keep writing in it")}>💬 {L("המשך כצ'אט", "Continue as a chat")}</button>
         {run.taskId && <a className="small" href={`#/task-inbox/${encodeURIComponent(run.taskId)}`}>📥 {L("המשימה", "The task")}</a>}
       </div>
+      {stale && <p role="alert">{L("עדכון הריצה נכשל", "Could not refresh this run")}</p>}
+      {live && <div role="status" style={{ overflowWrap: "anywhere" }}>
+        <RunProgress run={run} />
+        {activity?.current && <div dir="ltr">{activity.current}</div>}
+      </div>}
+      {activity && activity.changes.length > 0 && (
+        <details className="card small">
+          <summary>
+            {activity.receipt ? L("שינויים", "Changes") : L("עריכות מצטברות", "Cumulative edits")}
+            {" · "}{activity.changes.length} {L("קבצים", "files")}{" "}
+            <bdi dir="ltr">+{activity.changes.reduce((n, f) => n + f.added, 0)} −{activity.changes.reduce((n, f) => n + f.removed, 0)}</bdi>
+          </summary>
+          {activity.changes.map((f) => <div key={f.path} dir="ltr" style={{ overflowWrap: "anywhere" }}>{f.path} +{f.added} −{f.removed}</div>)}
+        </details>
+      )}
+      {live && !stale && activity?.approvals.map((ev) => ev.control
+        ? <ControlApproval key={ev.requestId} convId={run.conversationId} ev={ev} pending />
+        : <ApprovalCard key={ev.requestId} convId={run.conversationId} ev={ev} pending />)}
       {run.failure && <FailureChip f={run.failure} />}
       <p className="small muted">🔒 {L("לקריאה בלבד", "Read-only")}</p>
       <ol className="runs-lines" aria-live={live ? "polite" : "off"}>

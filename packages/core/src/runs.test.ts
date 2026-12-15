@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Conversation, InboxTaskView, RunView } from "@kesher/shared";
 import { Library } from "./library.js";
-import { archiveOldRuns, deleteArchivedRunLogs, listRuns, markOldRunChats, parseRunStates, runStepsReader, transcriptOf } from "./runs.js";
+import { archiveOldRuns, deleteArchivedRunLogs, listRuns, markOldRunChats, parseRunStates, runActivity, runStepsReader, transcriptOf } from "./runs.js";
 import { createKesherServer } from "./server.js";
 
 const at = "2026-11-20T10:00:00.000Z";
@@ -166,6 +166,24 @@ test("run steps of an open chat come from memory, the file is not read", async (
   assert.equal(reads, 1);
 });
 
+test("live edits count hunk lines and expose only outstanding requests", () => {
+  const events = [
+    { type: "tool_call", name: "edit_file", callId: "a", input: { path: "a.ts" } },
+    { type: "tool_result", callId: "a", ok: true, diff: "--- a.ts\n+++ a.ts\n@@ -1 +1,2 @@\n-old\n+new\n+++value" },
+    { type: "tool_call", name: "check", callId: "b", input: {} },
+    { type: "approval_request", requestId: "old" },
+    { type: "approval_request", requestId: "open" },
+  ];
+  const live = runActivity(events as never, new Set(["open"]));
+  assert.equal(live.current, "check");
+  assert.deepEqual(live.changes, [{ path: "a.ts", added: 2, removed: 1 }]);
+  assert.deepEqual(live.approvals, [events[4]]);
+  const files = [{ path: "a.ts", added: 1, removed: 0 }];
+  const finished = runActivity([...events, { type: "receipt", files }] as never, new Set());
+  assert.deepEqual(finished.changes, files);
+  assert.deepEqual(finished.approvals, []);
+});
+
 test("a run's transcript: messages, one line per tool step (its target only), errors", () => {
   const lines = transcriptOf([
     { seq: 1, type: "user", text: "Do it" },
@@ -192,7 +210,7 @@ test("the chat list leaves runs out; /api/runs lists them; Continue as a chat pu
     assert.deepEqual(await ids("/api/runs?status=done"), []);
     assert.equal(((await app.inject({ url: `/api/runs/${run.id}` })).json() as RunView).conversationId, run.id);
     assert.equal((await app.inject({ url: `/api/runs/${mine.id}` })).statusCode, 404);
-    assert.deepEqual((await app.inject({ url: `/api/runs/${run.id}/transcript` })).json(), { lines: [] });
+    assert.deepEqual((await app.inject({ url: `/api/runs/${run.id}/transcript` })).json(), { lines: [], activity: { approvals: [], changes: [], receipt: false } });
 
     // The run ends: its mark says how.
     await chats.setRun(run.id, { status: "done", endedAt: Date.now() });

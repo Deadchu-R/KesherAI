@@ -241,3 +241,42 @@ export function transcriptOf(events: readonly AgentEvent[]): RunLine[] {
   }
   return lines.slice(-TRANSCRIPT_LINES);
 }
+
+/**
+ * Summarize successful edits without sending file contents to the run viewer.
+ * @param events - Events from this run's conversation.
+ * @param pending - Request ids still awaiting a decision in this session.
+ */
+export function runActivity(events: readonly AgentEvent[], pending: ReadonlySet<string>): import("@kesher/shared").RunActivity {
+  const activity: import("@kesher/shared").RunActivity = { approvals: [], changes: [], receipt: false };
+  const calls = new Map<string, { name: string; path?: string }>();
+  const edits = new Map<string, { path: string; added: number; removed: number }>();
+  for (const e of events) {
+    if (e.type === "approval_request" && pending.has(e.requestId)) activity.approvals.push(e);
+    if (e.type === "tool_call") {
+      const path = e.input.path ?? e.input.file;
+      calls.set(e.callId, { name: e.name, path: typeof path === "string" ? path : undefined });
+    } else if (e.type === "tool_result") {
+      const call = calls.get(e.callId);
+      calls.delete(e.callId);
+      if (!e.ok || !e.diff) continue;
+      const path = call?.path ?? e.diff.match(/^\+\+\+ (?:b\/)?([^\r\n\t]+)/m)?.[1] ?? e.name;
+      const edit = edits.get(path) ?? { path, added: 0, removed: 0 };
+      let hunk = false;
+      for (const line of e.diff.split("\n")) {
+        if (line.startsWith("@@")) hunk = true;
+        else if (hunk && line.startsWith("+")) edit.added++;
+        else if (hunk && line.startsWith("-")) edit.removed++;
+      }
+      edits.set(path, edit);
+      activity.receipt = false;
+    } else if (e.type === "receipt") {
+      activity.changes = e.files;
+      activity.receipt = true;
+    }
+  }
+  if (!activity.receipt) activity.changes = [...edits.values()];
+  const current = [...calls.values()].at(-1);
+  if (current) activity.current = [current.name, current.path].filter(Boolean).join(" ");
+  return activity;
+}
