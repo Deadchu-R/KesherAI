@@ -165,6 +165,7 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 
 ## The full wish list
 - docs/WORK_LIST.md (now / next / waiting on Roee) and docs/FUTURE_FEATURES.md (longer term).
+- [Category 17](WORK_LIST.md#backlog-17--far-future) records the optional “Agents at work” live view and overnight time-lapse as a future idea. agent-theater uses PolyForm Internal Use 1.0.0, which forbids distribution. Any implementation must use original code and assets, with no dependency on agent-theater.
 
 ## Writing tests that don't flake
 Three releases failed one CI test each (Windows file import, racy queue test, Ubuntu random ciphertext). Rules; `pnpm test:flake-scan` (scripts/test-flake-scan.mjs) checks rules 1, 2 and 3.
