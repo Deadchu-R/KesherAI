@@ -1,0 +1,546 @@
+{
+ "group": "צ'אט · Chat",
+ "mocks": [
+  {
+   "url": "**/api/conversations/c21/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  },
+  {
+   "url": "**/api/parts",
+   "json": {
+    "simple": false,
+    "parts": []
+   }
+  },
+  {
+   "url": "**/api/plugins/ui",
+   "json": {
+    "pages": [],
+    "panels": [],
+    "surfaces": [],
+    "styles": [],
+    "composerActions": []
+   }
+  },
+  {
+   "url": "**/api/conversations/c23",
+   "method": "GET",
+   "json": {
+    "id": "c23",
+    "projectId": null,
+    "title": "המפה שלי",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "30m"
+    },
+    "updatedAt": {
+     "$ago": "2m"
+    },
+    "messageCount": 4,
+    "session": {
+     "id": "c21",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "10m"
+      },
+      "type": "user",
+      "text": "הצג את המקומות ששמרתי במפה."
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "9m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "```html\n<!doctype html><html dir=\"rtl\"><head><title>המפה שלי</title></head><body style=\"font-family:system-ui\"><h3>המפה שלי</h3><svg viewBox=\"0 0 320 164\" width=\"100%\" fill=\"currentColor\"><path opacity=\".12\" d=\"M0 0H320V164H0Z\"/><path opacity=\".25\" d=\"M0 0H90Q38 70 68 164H0Z\"/><g fill=\"none\" stroke=\"currentColor\" opacity=\".4\"><path d=\"M70 0L180 164M140 0L246 164M240 0L320 112M56 70L220 0M52 142L320 22M130 164L320 80\"/></g><circle cx=\"110\" cy=\"44\" r=\"6\"/><circle cx=\"216\" cy=\"103\" r=\"6\"/><text x=\"110\" y=\"30\" text-anchor=\"middle\">הנמל</text><text x=\"216\" y=\"130\" text-anchor=\"middle\">גן הפסלים</text></svg><p>קפה בנמל</p><p>גן הפסלים</p></body></html>\n```"
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "8m"
+      },
+      "type": "user",
+      "text": "הוסף תגיות, מצב וסיבה לשמירה."
+     },
+     {
+      "seq": 4,
+      "at": {
+       "$ago": "7m"
+      },
+      "type": "assistant",
+      "turn": 2,
+      "text": "```html\n<!doctype html><html dir=\"rtl\"><head><title>המפה שלי</title></head><body style=\"font-family:system-ui\"><h3>המפה שלי</h3><p><button aria-pressed=\"true\">✓ הכול (2)</button> <button>קפה (1)</button> <button>אמנות (1)</button></p><svg viewBox=\"0 0 320 164\" width=\"100%\" fill=\"currentColor\"><path opacity=\".12\" d=\"M0 0H320V164H0Z\"/><path opacity=\".25\" d=\"M0 0H90Q38 70 68 164H0Z\"/><g fill=\"none\" stroke=\"currentColor\" opacity=\".4\"><path d=\"M70 0L180 164M140 0L246 164M240 0L320 112M56 70L220 0M52 142L320 22M130 164L320 80\"/></g><circle cx=\"110\" cy=\"44\" r=\"6\"/><circle cx=\"216\" cy=\"103\" r=\"6\"/><text x=\"110\" y=\"30\" text-anchor=\"middle\">הנמל</text><text x=\"216\" y=\"130\" text-anchor=\"middle\">גן הפסלים</text></svg><p>לנסות · קפה בנמל<br>חצר שקטה מול הים</p><p>ביקרתי · גן הפסלים<br>שביל מוצל ליד המוזיאון</p></body></html>\n```"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/c24",
+   "method": "GET",
+   "json": {
+    "id": "c24",
+    "projectId": null,
+    "title": "My map",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "30m"
+    },
+    "updatedAt": {
+     "$ago": "2m"
+    },
+    "messageCount": 4,
+    "session": {
+     "id": "c21",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "10m"
+      },
+      "type": "user",
+      "text": "Map my saved places."
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "9m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "```html\n<!doctype html><html dir=\"ltr\"><head><title>My map</title></head><body style=\"font-family:system-ui\"><h3>My map</h3><svg viewBox=\"0 0 320 164\" width=\"100%\" fill=\"currentColor\"><path opacity=\".12\" d=\"M0 0H320V164H0Z\"/><path opacity=\".25\" d=\"M0 0H90Q38 70 68 164H0Z\"/><g fill=\"none\" stroke=\"currentColor\" opacity=\".4\"><path d=\"M70 0L180 164M140 0L246 164M240 0L320 112M56 70L220 0M52 142L320 22M130 164L320 80\"/></g><circle cx=\"110\" cy=\"44\" r=\"6\"/><circle cx=\"216\" cy=\"103\" r=\"6\"/><text x=\"110\" y=\"30\" text-anchor=\"middle\">Harbor</text><text x=\"216\" y=\"130\" text-anchor=\"middle\">Sculpture Garden</text></svg><p>Harbor Café</p><p>Sculpture Garden</p></body></html>\n```"
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "8m"
+      },
+      "type": "user",
+      "text": "Add tags, visit status and why I saved each place."
+     },
+     {
+      "seq": 4,
+      "at": {
+       "$ago": "7m"
+      },
+      "type": "assistant",
+      "turn": 2,
+      "text": "```html\n<!doctype html><html dir=\"ltr\"><head><title>My map</title></head><body style=\"font-family:system-ui\"><h3>My map</h3><p><button aria-pressed=\"true\">✓ All (2)</button> <button>Coffee (1)</button> <button>Art (1)</button></p><svg viewBox=\"0 0 320 164\" width=\"100%\" fill=\"currentColor\"><path opacity=\".12\" d=\"M0 0H320V164H0Z\"/><path opacity=\".25\" d=\"M0 0H90Q38 70 68 164H0Z\"/><g fill=\"none\" stroke=\"currentColor\" opacity=\".4\"><path d=\"M70 0L180 164M140 0L246 164M240 0L320 112M56 70L220 0M52 142L320 22M130 164L320 80\"/></g><circle cx=\"110\" cy=\"44\" r=\"6\"/><circle cx=\"216\" cy=\"103\" r=\"6\"/><text x=\"110\" y=\"30\" text-anchor=\"middle\">Harbor</text><text x=\"216\" y=\"130\" text-anchor=\"middle\">Sculpture Garden</text></svg><p>To try · Harbor Café<br>quiet courtyard by the sea</p><p>Tried · Sculpture Garden<br>shaded path by the museum</p></body></html>\n```"
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "PagePanel",
+   "title": "מקומות שמורים בזיכרון בעברית · לצד הצ׳אט במחשב ובמסך מלא בטלפון",
+   "titleEn": "Saved places in Memory in Hebrew · beside the chat on desktop and full screen on phone",
+   "route": "#/c/c22",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 820,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c22",
+     "method": "GET",
+     "json": {
+      "id": "c22",
+      "projectId": null,
+      "title": "מקומות ששמרתי",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c21",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "10m"
+        },
+        "type": "user",
+        "text": "אילו מקומות שמרתי לסוף השבוע?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "9m"
+        },
+        "type": "tool_call",
+        "callId": "c22k0",
+        "name": "open_in_chat",
+        "input": {
+         "item": "#/memory"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "8m"
+        },
+        "type": "tool_result",
+        "callId": "c22k0",
+        "name": "open_in_chat",
+        "ok": true,
+        "output": "Opened in the chat: #/memory\nThe user sees it in the side panel."
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "פתחתי את הזיכרון עם ההערות על שני המקומות."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/memory",
+     "method": "GET",
+     "json": {
+      "topics": [
+       {
+        "id": "t1",
+        "title": "מקומות ששמרתי",
+        "updatedAt": "2026-11-29T08:00:00Z",
+        "facts": [
+         {
+          "text": "לנסות · קפה בנמל — חצר שקטה מול הים",
+          "at": "2026-11-28T08:00:00Z",
+          "source": "you"
+         },
+         {
+          "text": "ביקרתי · גן הפסלים — שביל מוצל ליד המוזיאון",
+          "at": "2026-11-28T08:00:00Z",
+          "source": "you"
+         }
+        ]
+       }
+      ],
+      "paused": false,
+      "auto": true,
+      "recap": false,
+      "isolated": [],
+      "projects": {},
+      "recapItems": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".page-panel-body .memory-page"
+    },
+    {
+     "top": ".page-panel-body .memory-search"
+    }
+   ]
+  },
+  {
+   "id": "PagePanelEn",
+   "title": "מקומות שמורים בזיכרון באנגלית · לצד הצ׳אט במחשב ובמסך מלא בטלפון",
+   "titleEn": "Saved places in Memory in English · beside the chat on desktop and full screen on phone",
+   "route": "#/c/c22",
+   "locale": "en",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 820,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c22",
+     "method": "GET",
+     "json": {
+      "id": "c22",
+      "projectId": null,
+      "title": "Saved places",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c21",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "10m"
+        },
+        "type": "user",
+        "text": "Which places did I save for the weekend?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "9m"
+        },
+        "type": "tool_call",
+        "callId": "c22k0",
+        "name": "open_in_chat",
+        "input": {
+         "item": "#/memory"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "8m"
+        },
+        "type": "tool_result",
+        "callId": "c22k0",
+        "name": "open_in_chat",
+        "ok": true,
+        "output": "Opened in the chat: #/memory\nThe user sees it in the side panel."
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "7m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "I opened Memory with your notes on both places."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/memory",
+     "method": "GET",
+     "json": {
+      "topics": [
+       {
+        "id": "t1",
+        "title": "Saved places",
+        "updatedAt": "2026-11-29T08:00:00Z",
+        "facts": [
+         {
+          "text": "To try · Harbor Café — quiet courtyard by the sea",
+          "at": "2026-11-28T08:00:00Z",
+          "source": "you"
+         },
+         {
+          "text": "Tried · Sculpture Garden — shaded path by the museum",
+          "at": "2026-11-28T08:00:00Z",
+          "source": "you"
+         }
+        ]
+       }
+      ],
+      "paused": false,
+      "auto": true,
+      "recap": false,
+      "isolated": [],
+      "projects": {},
+      "recapItems": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".page-panel-body .memory-page"
+    },
+    {
+     "top": ".page-panel-body .memory-search"
+    }
+   ]
+  },
+  {
+   "id": "PagePanelMapHeBefore",
+   "title": "דוגמה במפה אישית · עברית · חזרה לגרסה 1 עם שמות המקומות",
+   "titleEn": "Personal map mockup · Hebrew · Back to version 1 with place names",
+   "route": "#/c/c23",
+   "locale": "he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 820,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "[data-artifact] >> nth=1"
+    },
+    {
+     "click": "[data-artifact] .md-code-bar .primary >> nth=0"
+    },
+    {
+     "wait": ".artifact-bar select"
+    },
+    {
+     "wait": ".artifact-frame"
+    }
+   ]
+  },
+  {
+   "id": "PagePanelMapHe",
+   "replaces": "PagePanelMapHeBefore",
+   "title": "דוגמה במפה אישית · עברית · גרסה 2 עם תגיות, מצב וסיבות לשמירה",
+   "titleEn": "Personal map mockup · Hebrew · Version 2 with tags, visit status and saved notes",
+   "route": "#/c/c23",
+   "locale": "he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 820,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "[data-artifact] >> nth=1"
+    },
+    {
+     "click": "[data-artifact] .md-code-bar .primary >> nth=1"
+    },
+    {
+     "wait": ".artifact-bar select"
+    },
+    {
+     "wait": ".artifact-frame"
+    }
+   ]
+  },
+  {
+   "id": "PagePanelMapEnBefore",
+   "title": "דוגמה במפה אישית · אנגלית · חזרה לגרסה 1 עם שמות המקומות",
+   "titleEn": "Personal map mockup · English · Back to version 1 with place names",
+   "route": "#/c/c24",
+   "locale": "en",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 820,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "[data-artifact] >> nth=1"
+    },
+    {
+     "click": "[data-artifact] .md-code-bar .primary >> nth=0"
+    },
+    {
+     "wait": ".artifact-bar select"
+    },
+    {
+     "wait": ".artifact-frame"
+    }
+   ]
+  },
+  {
+   "id": "PagePanelMapEn",
+   "replaces": "PagePanelMapEnBefore",
+   "title": "דוגמה במפה אישית · אנגלית · גרסה 2 עם תגיות, מצב וסיבות לשמירה",
+   "titleEn": "Personal map mockup · English · Version 2 with tags, visit status and saved notes",
+   "route": "#/c/c24",
+   "locale": "en",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 820,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "[data-artifact] >> nth=1"
+    },
+    {
+     "click": "[data-artifact] .md-code-bar .primary >> nth=1"
+    },
+    {
+     "wait": ".artifact-bar select"
+    },
+    {
+     "wait": ".artifact-frame"
+    }
+   ]
+  }
+ ]
+}
