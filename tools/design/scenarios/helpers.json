@@ -1,0 +1,150 @@
+{
+  "group": "סוכנים · Agents",
+  "mocks": [
+    {
+      "url": "**/api/conversations/helpers-review",
+      "method": "GET",
+      "json": {
+        "id": "helpers-review",
+        "projectId": null,
+        "title": "formatCount",
+        "kind": "code",
+        "modelId": "qwen3-coder",
+        "mode": "ask",
+        "createdAt": { "$ago": "3m" },
+        "updatedAt": { "$ago": "1m" },
+        "messageCount": 0,
+        "session": {
+          "id": "helpers-review",
+          "status": "idle",
+          "modelId": "qwen3-coder",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": []
+      }
+    },
+    {
+      "url": "**/api/conversations/helpers-review/helpers",
+      "method": "GET",
+      "json": {
+        "runs": [
+          {
+            "id": "build-review",
+            "kind": "build",
+            "model": "Qwen3-Coder-30B",
+            "state": "done",
+            "title": "formatCount",
+            "queuedAt": { "$agoMs": "3m" },
+            "startedAt": { "$agoMs": "2m" },
+            "endedAt": { "$agoMs": "1m" },
+            "step": 2,
+            "maxSteps": 8,
+            "steps": [],
+            "report": "`formatCount()`",
+            "diff": "diff --git a/src/files.ts b/src/files.ts\n--- a/src/files.ts\n+++ b/src/files.ts\n@@ -4 +4 @@\n-return files.length;\n+return formatCount(files.length);\n@@ -12 +12 @@\n-return 'No items';\n+return 'No files';\ndiff --git a/src/folders.ts b/src/folders.ts\n--- a/src/folders.ts\n+++ b/src/folders.ts\n@@ -6 +6 @@\n-return folders.length;\n+return formatCount(folders.length);",
+            "review": {
+              "src/files.ts": { "1": "rejected" },
+              "src/folders.ts": { "0": "accepted" }
+            }
+          }
+        ],
+        "agents": []
+      }
+    },
+    {
+      "url": "**/api/conversations/helpers-review/helpers/build-review/review",
+      "method": "POST",
+      "json": {
+        "conflicts": [
+          { "path": "src/files.ts", "hunk": 0, "reason": "The file changed since review began." }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/helpers-review/events*",
+      "contentType": "text/event-stream",
+      "body": ": ready\n\n"
+    }
+  ],
+  "boards": [
+    {
+      "id": "HelpersReviewBefore",
+      "title": "סוכני משנה לפני העדכון · אישור ודחייה לכל מקטע",
+      "titleEn": "Helpers before the update · Accept or reject each hunk",
+      "route": "#/c/helpers-review/h/build-review",
+      "shot": { "desktop": "#helper-build-review" },
+      "height": { "phone": 940 },
+      "steps": [
+        { "click": "#helper-build-review .hdiff summary" },
+        { "wait": "#helper-build-review .hrev-hunk" }
+      ],
+      "phoneSteps": [
+        { "click": ".hsheet .hdiff summary" },
+        { "wait": ".hsheet .hrev-hunk" }
+      ]
+    },
+    {
+      "id": "HelpersReviewSwipeUndo",
+      "title": "סוכני משנה · החלקה ימינה לאישור ושמאלה לדחייה, ביטול ההחלטה האחרונה",
+      "titleEn": "Helpers · Swipe right to accept or left to reject, undo the last decision",
+      "replaces": "HelpersReviewBefore",
+      "route": "#/c/helpers-review/h/build-review",
+      "shot": { "desktop": "#helper-build-review" },
+      "height": { "phone": 940 },
+      "steps": [
+        { "click": "#helper-build-review .hdiff summary" },
+        { "click": "#helper-build-review .hrev-hunk .hrev-row button.primary" },
+        { "wait": "#helper-build-review .hrev-top button[title]:enabled" },
+        { "wait": "#helper-build-review .hrev-row .bad" }
+      ],
+      "phoneSteps": [
+        { "click": ".hsheet .hdiff summary" },
+        { "click": ".hsheet .hrev-hunk .hrev-row button.primary" },
+        { "wait": ".hsheet .hrev-top button[title]:enabled" },
+        { "wait": ".hsheet .hrev-row .bad" }
+      ]
+    },
+    {
+      "id": "HelpersReviewBeforeEn",
+      "title": "Helpers before the update · Accept or reject each hunk",
+      "locale": "en",
+      "route": "#/c/helpers-review/h/build-review",
+      "shot": { "desktop": "#helper-build-review" },
+      "height": { "phone": 940 },
+      "steps": [
+        { "click": "#helper-build-review .hdiff summary" },
+        { "wait": "#helper-build-review .hrev-hunk" }
+      ],
+      "phoneSteps": [
+        { "click": ".hsheet .hdiff summary" },
+        { "wait": ".hsheet .hrev-hunk" }
+      ]
+    },
+    {
+      "id": "HelpersReviewSwipeUndoEn",
+      "title": "Helpers · Swipe right to accept or left to reject, undo the last decision",
+      "locale": "en",
+      "replaces": "HelpersReviewBeforeEn",
+      "route": "#/c/helpers-review/h/build-review",
+      "shot": { "desktop": "#helper-build-review" },
+      "height": { "phone": 940 },
+      "steps": [
+        { "click": "#helper-build-review .hdiff summary" },
+        { "click": "#helper-build-review .hrev-hunk .hrev-row button.primary" },
+        { "wait": "#helper-build-review .hrev-top button[title]:enabled" },
+        { "wait": "#helper-build-review .hrev-row .bad" }
+      ],
+      "phoneSteps": [
+        { "click": ".hsheet .hdiff summary" },
+        { "click": ".hsheet .hrev-hunk .hrev-row button.primary" },
+        { "wait": ".hsheet .hrev-top button[title]:enabled" },
+        { "wait": ".hsheet .hrev-row .bad" }
+      ]
+    }
+  ]
+}
