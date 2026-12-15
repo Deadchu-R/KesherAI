@@ -48,17 +48,23 @@ test("connectChecks: ✓ / ✕ / — per check, stamped", () => {
   assert.ok(rows.every((r) => r.at === 5));
 });
 
-test("shouldAutoTailscale: only away from home, PC not known to be away, once in 10 minutes", () => {
+test("shouldAutoTailscale: never unless the user chose Tailscale (the VPN blocks other apps; r-20261215-22)", () => {
+  assert.equal(shouldAutoTailscale(away, {}, 1_000_000_000), false);
+  assert.equal(shouldAutoTailscale({ ...away, pcOnHub: "online" }, { preferTailscale: false }, 1_000_000_000), false);
+});
+
+test("shouldAutoTailscale (chosen): only away from home, PC not known to be away, once in 10 minutes", () => {
   const now = 1_000_000_000;
-  assert.equal(shouldAutoTailscale(away, {}, now), true);
-  assert.equal(shouldAutoTailscale({ ...away, pcOnHub: "online" }, {}, now), true);
-  assert.equal(shouldAutoTailscale(away, { atHome: true }, now), false);
-  assert.equal(shouldAutoTailscale({ ...away, pcOnHub: "restarting" }, {}, now), false);
-  assert.equal(shouldAutoTailscale({ ...away, internet: false }, {}, now), false);
-  assert.equal(shouldAutoTailscale({ ...away, hasTailscalePath: false }, {}, now), false);
-  assert.equal(shouldAutoTailscale({ ...away, direct: "unauthorized" }, {}, now), false);
-  assert.equal(shouldAutoTailscale(away, { lastTried: now - 60_000 }, now), false);
-  assert.equal(shouldAutoTailscale(away, { lastTried: now - 11 * 60_000 }, now), true);
+  const on = { preferTailscale: true };
+  assert.equal(shouldAutoTailscale(away, on, now), true);
+  assert.equal(shouldAutoTailscale({ ...away, pcOnHub: "online" }, on, now), true);
+  assert.equal(shouldAutoTailscale(away, { ...on, atHome: true }, now), false);
+  assert.equal(shouldAutoTailscale({ ...away, pcOnHub: "restarting" }, on, now), false);
+  assert.equal(shouldAutoTailscale({ ...away, internet: false }, on, now), false);
+  assert.equal(shouldAutoTailscale({ ...away, hasTailscalePath: false }, on, now), false);
+  assert.equal(shouldAutoTailscale({ ...away, direct: "unauthorized" }, on, now), false);
+  assert.equal(shouldAutoTailscale(away, { ...on, lastTried: now - 60_000 }, now), false);
+  assert.equal(shouldAutoTailscale(away, { ...on, lastTried: now - 11 * 60_000 }, now), true);
 });
 
 const noWait = async () => undefined;

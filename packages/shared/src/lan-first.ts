@@ -4,8 +4,12 @@
  * direct address answered. Before this the phone tried "the last address that worked" first, so once it had used the
  * tunnel away from home it kept going through Cloudflare even on the same Wi-Fi as the PC.
  *
- * Order: home network (private IPv4, `.local`) → Tailscale direct (tailnet HTTPS, 100.x) → relay (any other address:
- * the trycloudflare tunnel, a custom domain). Inside a group the last address that worked stays first. A home address
+ * Order: home network (private IPv4, `.local`) → relay (any other address: the trycloudflare tunnel, a custom domain)
+ * → Tailscale direct (tailnet HTTPS, 100.x). Inside a group the last address that worked stays first.
+ *
+ * Tailscale is an optional extra (task r-20261215-22): its addresses answer only while the phone's VPN is on, so
+ * trying them before the relay (as before) made the phone wait on them away from home. It goes before the relay only
+ * when the user chose it (`preferTailscale`). A home address
  * gets a short timeout (a PC on the same network answers in milliseconds; away from home the address simply does not
  * answer), so falling back costs about 1.5 s per stale LAN address, not 5 s.
  *
@@ -25,7 +29,15 @@ export const LINK_ROUTE_LABELS: Record<LinkRoute, { he: string; en: string }> = 
   relay: { he: "דרך Cloudflare", en: "Through Cloudflare" },
 };
 
-const ORDER: Record<LinkRoute, number> = { lan: 0, tailscale: 1, relay: 2 };
+const ORDER: Record<LinkRoute, number> = { lan: 0, relay: 1, tailscale: 2 };
+/** The order when the user chose Tailscale before the relay. */
+const ORDER_TAILSCALE_FIRST: Record<LinkRoute, number> = { lan: 0, tailscale: 1, relay: 2 };
+
+/** How to order a PC's addresses. */
+export interface LinkOrderOptions {
+  /** The user chose Tailscale before the relay (the phone's VPN is on anyway); off by default. */
+  preferTailscale?: boolean;
+}
 
 /**
  * Whether an IPv4 address is a private home-network one (10/8, 172.16/12, 192.168/16) or link-local (169.254/16).
@@ -60,18 +72,21 @@ export function linkRoute(link: string): LinkRoute {
 }
 
 /**
- * The order to try a PC's addresses: home network first, then Tailscale, then the relay; inside each group the
- * address that worked last comes first, the rest keep their saved order. Duplicates are dropped.
+ * The order to try a PC's addresses: home network first, then the relay (no VPN needed), then Tailscale (Tailscale
+ * before the relay with `preferTailscale`); inside each group the address that worked last comes first, the rest
+ * keep their saved order. Duplicates are dropped.
  *
  * @param links - The saved addresses (in the order they were saved).
  * @param lastWorked - The address that answered last time, if known.
+ * @param opts - Whether the user chose Tailscale first.
  * @returns The addresses to try, best first.
  */
-export function orderLinks(links: readonly string[], lastWorked?: string): string[] {
+export function orderLinks(links: readonly string[], lastWorked?: string, opts: LinkOrderOptions = {}): string[] {
   const unique = [...new Set(links)];
+  const order = opts.preferTailscale ? ORDER_TAILSCALE_FIRST : ORDER;
   return unique
     .map((link, i) => ({ link, i, route: linkRoute(link), last: link === lastWorked ? 0 : 1 }))
-    .sort((a, b) => ORDER[a.route] - ORDER[b.route] || a.last - b.last || a.i - b.i)
+    .sort((a, b) => order[a.route] - order[b.route] || a.last - b.last || a.i - b.i)
     .map((x) => x.link);
 }
 
@@ -89,11 +104,12 @@ export interface LinkProbe {
  * @param links - The PC's addresses.
  * @param probes - How each tried address answered (addresses not tried are simply absent).
  * @param lastWorked - The address that answered last time.
+ * @param opts - Whether the user chose Tailscale first.
  * @returns The chosen address and route, or undefined when none answered.
  */
-export function chooseLink(links: readonly string[], probes: readonly LinkProbe[], lastWorked?: string): { link: string; route: LinkRoute; fellBack: boolean } | undefined {
+export function chooseLink(links: readonly string[], probes: readonly LinkProbe[], lastWorked?: string, opts: LinkOrderOptions = {}): { link: string; route: LinkRoute; fellBack: boolean } | undefined {
   const okSet = new Set(probes.filter((p) => p.ok).map((p) => p.link));
-  const ordered = orderLinks(links, lastWorked);
+  const ordered = orderLinks(links, lastWorked, opts);
   const link = ordered.find((l) => okSet.has(l));
   if (!link) return undefined;
   const route = linkRoute(link);
@@ -108,6 +124,7 @@ export function chooseLink(links: readonly string[], probes: readonly LinkProbe[
  * @param probe - Checks one address (e.g. `fetch(link + "/api/health")`); resolves true when it answered well.
  * @param lastWorked - The address that answered last time.
  * @param shouldStop - Returns true to stop early (the user pressed Cancel).
+ * @param opts - Whether the user chose Tailscale first.
  * @returns The decision, or undefined when none answered.
  */
 export async function connectLanFirst(
@@ -115,13 +132,14 @@ export async function connectLanFirst(
   probe: (link: string, timeoutMs: number) => Promise<boolean>,
   lastWorked?: string,
   shouldStop: () => boolean = () => false,
+  opts: LinkOrderOptions = {},
 ): Promise<{ link: string; route: LinkRoute; fellBack: boolean } | undefined> {
   const probes: LinkProbe[] = [];
-  for (const link of orderLinks(links, lastWorked)) {
+  for (const link of orderLinks(links, lastWorked, opts)) {
     if (shouldStop()) break;
     const ok = await probe(link, LINK_TIMEOUT_MS[linkRoute(link)]).catch(() => false);
     probes.push({ link, ok });
     if (ok) break;
   }
-  return chooseLink(links, probes, lastWorked);
+  return chooseLink(links, probes, lastWorked, opts);
 }

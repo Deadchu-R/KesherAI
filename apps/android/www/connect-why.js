@@ -120,9 +120,11 @@
     record({ via: g.facts.hasTailscalePath ? "tailscale" : "home", ok: verdict.reason === "connected", reason: verdict.reason });
     if (verdict.reason === "connected") { close(); o.onRetry?.(); return; }
     draw(sheet, g, verdict, c, o);
-    // Away from home with the PC online (or not known): turn Tailscale on by itself, once in 10 minutes.
+    // Away from home with the PC online (or not known): turn Tailscale on by itself, once in 10 minutes, only when she
+    // chose Tailscale (kesherai-prefer-tailscale); by default the relay is the way and the VPN stays off.
     const last = Number(localStorage.getItem(TS_TRIED) || 0);
-    if (o.auto !== false && Ts() && W.shouldAutoTailscale(g.facts, { atHome: g.atHome, lastTried: last }, Date.now())) {
+    const preferTailscale = localStorage.getItem("kesherai-prefer-tailscale") === "1";
+    if (o.auto !== false && Ts() && W.shouldAutoTailscale(g.facts, { atHome: g.atHome, lastTried: last, preferTailscale }, Date.now())) {
       localStorage.setItem(TS_TRIED, String(Date.now()));
       void tailscale(sheet, g, c, o);
     }

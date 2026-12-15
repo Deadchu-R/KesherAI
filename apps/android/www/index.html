@@ -296,10 +296,12 @@
       const direct = c.links.filter(isTailscaleLink);
       c = { ...c, links: direct.length ? direct : globalThis.kesherPath?.directUrls(c.tailscale) ?? [] };
     }
-    // LAN first (lan-first.ts): the home-network address before Tailscale and the Cloudflare tunnel, even when the
-    // tunnel worked last; c.links[0] is the one that worked last, so it stays first inside its group.
+    // LAN first (lan-first.ts): the home-network address, then the Cloudflare tunnel (no VPN), then Tailscale, even
+    // when the tunnel worked last; c.links[0] is the one that worked last, so it stays first inside its group.
+    // Tailscale before the tunnel only when she chose it (kesherai-prefer-tailscale, r-20261215-22).
     const lp = globalThis.kesherPath;
-    if (lp?.orderLinks) c = { ...c, links: lp.orderLinks(c.links, c.links[0]) };
+    const preferTailscale = localStorage.getItem("kesherai-prefer-tailscale") === "1";
+    if (lp?.orderLinks) c = { ...c, links: lp.orderLinks(c.links, c.links[0], { preferTailscale }) };
     const hasLan = !!lp?.linkRoute && c.links.some((l) => lp.linkRoute(l) === "lan");
     for (let i = 0; i < c.links.length && !cancelled; i++) {
       $("status").className = "";
