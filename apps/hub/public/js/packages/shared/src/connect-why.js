@@ -105,14 +105,19 @@ export function connectChecks(f, at) {
 /**
  * Whether to try turning Tailscale on by itself: the direct link failed, the device has internet, the PC has a
  * Tailscale address, the PC is not known to be away, the device is not on the home network (there the home address
- * is the way), and it was not tried in the last 10 minutes (so it never loops).
+ * is the way), and it was not tried in the last 10 minutes (so it never loops). Only when the user chose Tailscale
+ * (`preferTailscale`): away from home the relay is the way by default, and Tailscale's VPN blocks other apps
+ * (r-20261215-22).
  *
  * @param f - What was found out.
- * @param o - Whether this device is on the PC's home network, and when it was last tried (ms).
+ * @param o - Whether this device is on the PC's home network, when it was last tried (ms), and whether the user
+ *   chose Tailscale.
  * @param now - Now (ms).
  * @returns True to send the Tailscale "connect" by itself.
  */
 export function shouldAutoTailscale(f, o, now) {
+    if (!o.preferTailscale)
+        return false;
     if (f.direct !== "fail" || f.internet === false || !f.hasTailscalePath || o.atHome)
         return false;
     if (f.pcOnHub && f.pcOnHub !== "online")
