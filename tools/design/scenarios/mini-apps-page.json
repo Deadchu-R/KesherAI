@@ -1,0 +1,265 @@
+{
+  "group": "מיני-אפליקציות · Mini-Apps",
+  "now": "2026-12-15T08:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/mini-apps",
+      "method": "GET",
+      "json": {
+        "apps": [
+          {
+            "id": "reading-list",
+            "currentVersion": 2,
+            "latestVersion": 3,
+            "updatedAt": { "$agoMs": "12m" },
+            "manifest": {
+              "name": "רשימת קריאה · Reading list",
+              "permission": "sandboxed",
+              "pages": [
+                { "id": "reading", "title": "רשימת הקריאה המלאה עם הערות וסיכומים שנשמרו לקריאה בלי רשת · Complete reading list with saved notes and summaries for offline use" },
+                { "id": "archive", "title": "Archive · ארכיון" }
+              ]
+            },
+            "pending": {
+              "version": 3,
+              "changes": [
+                { "scope": "app", "from": "sandboxed", "to": "files" },
+                { "scope": "tool", "name": "export_reading_list", "to": "files" }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/mini-apps/reading-list/versions",
+      "method": "GET",
+      "json": {
+        "versions": [
+          { "version": 3, "createdAt": { "$agoMs": "12m" }, "permission": "files", "changes": [{ "scope": "app", "from": "sandboxed", "to": "files" }, { "scope": "tool", "name": "export_reading_list", "to": "files" }] },
+          { "version": 2, "createdAt": { "$agoMs": "2d" }, "permission": "sandboxed", "changes": [] },
+          { "version": 1, "createdAt": { "$agoMs": "7d" }, "permission": "sandboxed", "changes": [] }
+        ]
+      }
+    },
+    {
+      "url": "**/api/mini-apps/reading-list/pages/reading*",
+      "method": "GET",
+      "contentType": "text/html; charset=utf-8",
+      "body": "<!doctype html><html lang='en'><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><title>Reading list</title><main><h2><bdi lang='he' dir='rtl'>רשימת קריאה</bdi> · Reading list</h2><ul><li><bdi lang='he' dir='rtl'>הערות על טיפוגרפיה</bdi> · Notes on typography</li><li><bdi lang='he' dir='rtl'>מדריך לשבילים מקומיים</bdi> · Field guide to local trails</li></ul></main></html>"
+    },
+    {
+      "url": "**/api/conversations/mini-apps-design",
+      "method": "GET",
+      "json": {
+        "id": "mini-apps-design",
+        "projectId": null,
+        "title": "מיני-אפליקציות · Mini-Apps",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": { "$ago": "30m" },
+        "updatedAt": { "$ago": "2m" },
+        "messageCount": 2,
+        "session": { "id": "mini-apps-design", "status": "idle", "modelId": "qwen3", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] },
+        "events": [
+          { "seq": 1, "at": { "$ago": "4m" }, "type": "user", "text": "פתח את המיני-אפליקציות בצ׳אט · Open my mini-apps here" },
+          { "seq": 2, "at": { "$ago": "3m" }, "type": "tool_call", "callId": "open-mini-apps", "name": "open_in_chat", "input": { "item": "#/mini-apps" } },
+          { "seq": 3, "at": { "$ago": "2m" }, "type": "tool_result", "callId": "open-mini-apps", "name": "open_in_chat", "ok": true, "output": "Opened in the chat: #/mini-apps\nThe user sees it in the side panel." }
+        ]
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "MiniAppsPageBeforeWrap",
+      "title": "מיני-אפליקציות מותקנות › לפני התיקון, שם עמוד ארוך בכפתור בגובה קבוע",
+      "titleEn": "Installed Mini-Apps › Before the fix, a long page title in a fixed-height button",
+      "route": "#/mini-apps",
+      "locale": "he",
+      "viewports": ["desktop", "phone"],
+      "mocks": [
+        {
+          "url": "**/",
+          "method": "GET",
+          "contentType": "text/html; charset=utf-8",
+          "body": "<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><title>Mini-Apps before title wrapping</title><style>body { margin: 0; } iframe { display: block; border: 0; inline-size: 100%; block-size: 100dvh; }</style><iframe title='Mini-Apps before title wrapping' src='/?before-wrap=1#/mini-apps'></iframe><script>const frame = document.querySelector('iframe'); frame.addEventListener('load', () => { const doc = frame.contentDocument; const restorePreviousButtons = () => { const buttons = doc.querySelectorAll('main .card button[style*=overflow-wrap]'); if (buttons.length === 0) return; buttons.forEach(button => button.removeAttribute('style')); frame.dataset.ready = 'true'; }; new MutationObserver(restorePreviousButtons).observe(doc.body, { childList: true, subtree: true }); restorePreviousButtons(); });</script>"
+        }
+      ],
+      "steps": [{ "wait": "iframe[data-ready='true']" }]
+    },
+    {
+      "id": "MiniAppsPage",
+      "title": "מיני-אפליקציות מותקנות › עדכון ממתין ושם עמוד ארוך שנשאר בתוך הכפתור",
+      "titleEn": "Installed Mini-Apps › Pending update and a long page title that wraps inside its button",
+      "route": "#/mini-apps",
+      "locale": "he",
+      "viewports": ["desktop", "phone"],
+      "replaces": "MiniAppsPageBeforeWrap",
+      "steps": [{ "wait": "main .card button[style*=overflow-wrap]" }]
+    },
+    {
+      "id": "MiniAppsPageEn",
+      "title": "מיני-אפליקציות באנגלית › עדכון ממתין ושם עמוד ארוך בכפתור",
+      "titleEn": "Installed Mini-Apps in English › Pending update and a long page title that wraps inside its button",
+      "route": "#/mini-apps",
+      "locale": "en",
+      "viewports": ["desktop", "phone"],
+      "steps": [{ "wait": "main .card button[style*=overflow-wrap]" }]
+    },
+    {
+      "id": "MiniAppsOfflineHe",
+      "title": "מיני-אפליקציות › רשימת הקריאה פתוחה בארגז חול ללא רשת",
+      "titleEn": "Mini-Apps › Reading list open in the offline sandbox",
+      "route": "#/mini-apps",
+      "locale": "he",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 930, "phone": 1060 },
+      "steps": [{ "click": "main .card button[style*=overflow-wrap]" }, { "wait": "main .card iframe[sandbox]" }]
+    },
+    {
+      "id": "MiniAppsOfflineEn",
+      "title": "מיני-אפליקציות באנגלית › רשימת הקריאה פתוחה בארגז חול",
+      "titleEn": "Mini-Apps in English › Reading list open in the offline sandbox",
+      "route": "#/mini-apps",
+      "locale": "en",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 930, "phone": 1060 },
+      "steps": [{ "click": "main .card button[style*=overflow-wrap]" }, { "wait": "main .card iframe[sandbox]" }]
+    },
+    {
+      "id": "MiniAppsPermissionHe",
+      "title": "מיני-אפליקציות › אישור הרשאות קבצים לעדכון גרסה ולכלי ייצוא חדש",
+      "titleEn": "Mini-Apps › Approve file access for the version update and new export tool",
+      "route": "#/mini-apps",
+      "locale": "he",
+      "viewports": ["desktop", "phone"],
+      "steps": [{ "click": "main .card button.primary" }, { "wait": "main [role=alertdialog]" }]
+    },
+    {
+      "id": "MiniAppsPermissionEn",
+      "title": "מיני-אפליקציות באנגלית › אישור הרשאות לעדכון ולכלי ייצוא חדש",
+      "titleEn": "Mini-Apps in English › Approve file access for the update and new export tool",
+      "route": "#/mini-apps",
+      "locale": "en",
+      "viewports": ["desktop", "phone"],
+      "steps": [{ "click": "main .card button.primary" }, { "wait": "main [role=alertdialog]" }]
+    },
+    {
+      "id": "MiniAppsVersionsHe",
+      "title": "מיני-אפליקציות › גרסאות שמורות, הגרסה בשימוש וחזרה לגרסה קודמת",
+      "titleEn": "Mini-Apps › Saved versions, the version in use, and rollback to an earlier version",
+      "route": "#/mini-apps",
+      "locale": "he",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 800, "phone": 950 },
+      "steps": [{ "click": "main .card button:text-is('גרסאות')" }, { "wait": "main .card li button:text-is('לחזור לגרסה הזו')" }]
+    },
+    {
+      "id": "MiniAppsVersionsEn",
+      "title": "מיני-אפליקציות באנגלית › גרסאות שמורות וחזרה לגרסה קודמת",
+      "titleEn": "Mini-Apps in English › Saved versions and rollback to an earlier version",
+      "route": "#/mini-apps",
+      "locale": "en",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 800, "phone": 950 },
+      "steps": [{ "click": "main .card button:text-is('Versions')" }, { "wait": "main .card li button:text-is('Roll back to this')" }]
+    },
+    {
+      "id": "MiniAppsChatCardHe",
+      "title": "מיני-אפליקציות › כרטיס פתיחה בצ׳אט",
+      "titleEn": "Mini-Apps › Open from the chat card",
+      "route": "#/c/mini-apps-design",
+      "locale": "he",
+      "viewports": ["desktop", "phone"],
+      "steps": [{ "wait": ".item-card:has-text('מיני-אפליקציות')" }]
+    },
+    {
+      "id": "MiniAppsChatCardEn",
+      "title": "מיני-אפליקציות באנגלית › כרטיס פתיחה בצ׳אט",
+      "titleEn": "Mini-Apps in English › Open from the chat card",
+      "route": "#/c/mini-apps-design",
+      "locale": "en",
+      "viewports": ["desktop", "phone"],
+      "steps": [{ "wait": ".item-card:has-text('Mini-apps')" }]
+    },
+    {
+      "id": "MiniAppsChatPanelHe",
+      "title": "מיני-אפליקציות › הפאנל בתוך הצ׳אט עם עדכון ממתין",
+      "titleEn": "Mini-Apps › In-chat panel with a pending update",
+      "route": "#/c/mini-apps-design",
+      "locale": "he",
+      "viewports": ["desktop", "phone"],
+      "steps": [{ "click": ".item-card:has-text('מיני-אפליקציות')" }, { "wait": ".page-panel-body .card button[style*=overflow-wrap]" }]
+    },
+    {
+      "id": "MiniAppsChatPanelEn",
+      "title": "מיני-אפליקציות באנגלית › הפאנל בתוך הצ׳אט עם עדכון ממתין",
+      "titleEn": "Mini-Apps in English › In-chat panel with a pending update",
+      "route": "#/c/mini-apps-design",
+      "locale": "en",
+      "viewports": ["desktop", "phone"],
+      "steps": [{ "click": ".item-card:has-text('Mini-apps')" }, { "wait": ".page-panel-body .card button[style*=overflow-wrap]" }]
+    },
+    {
+      "id": "MiniAppsEmptyHe",
+      "title": "מיני-אפליקציות › עדיין אין אפליקציות מותקנות",
+      "titleEn": "Mini-Apps › No apps installed yet",
+      "route": "#/mini-apps",
+      "locale": "he",
+      "viewports": ["desktop", "phone"],
+      "mocks": [{ "url": "**/api/mini-apps", "method": "GET", "json": { "apps": [] } }],
+      "steps": [{ "wait": "main p:text-is('עוד אין מיני-אפליקציות מותקנות.')" }]
+    },
+    {
+      "id": "MiniAppsEmptyEn",
+      "title": "מיני-אפליקציות באנגלית › עדיין אין אפליקציות מותקנות",
+      "titleEn": "Mini-Apps in English › No apps installed yet",
+      "route": "#/mini-apps",
+      "locale": "en",
+      "viewports": ["desktop", "phone"],
+      "mocks": [{ "url": "**/api/mini-apps", "method": "GET", "json": { "apps": [] } }],
+      "steps": [{ "wait": "main p:text-is('No mini-apps installed yet.')" }]
+    },
+    {
+      "id": "MiniAppsLoadingHe",
+      "title": "מיני-אפליקציות › רשימת האפליקציות בטעינה",
+      "titleEn": "Mini-Apps › Loading the installed apps",
+      "route": "#/mini-apps",
+      "locale": "he",
+      "viewports": ["desktop", "phone"],
+      "mocks": [{ "url": "**/api/mini-apps", "method": "GET", "delayMs": 30000, "json": { "apps": [] } }],
+      "steps": [{ "wait": "main .page > .page-loading" }]
+    },
+    {
+      "id": "MiniAppsLoadingEn",
+      "title": "מיני-אפליקציות באנגלית › רשימת האפליקציות בטעינה",
+      "titleEn": "Mini-Apps in English › Loading the installed apps",
+      "route": "#/mini-apps",
+      "locale": "en",
+      "viewports": ["desktop", "phone"],
+      "mocks": [{ "url": "**/api/mini-apps", "method": "GET", "delayMs": 30000, "json": { "apps": [] } }],
+      "steps": [{ "wait": "main .page > .page-loading" }]
+    },
+    {
+      "id": "MiniAppsErrorHe",
+      "title": "מיני-אפליקציות › שגיאה בטעינת האפליקציות המותקנות",
+      "titleEn": "Mini-Apps › Failed to load installed apps",
+      "route": "#/mini-apps",
+      "locale": "he",
+      "viewports": ["desktop", "phone"],
+      "mocks": [{ "url": "**/api/mini-apps", "method": "GET", "status": 500, "json": { "error": "לא ניתן לקרוא את רשימת האפליקציות המותקנות." } }],
+      "steps": [{ "wait": "main .page > .error" }]
+    },
+    {
+      "id": "MiniAppsErrorEn",
+      "title": "מיני-אפליקציות באנגלית › שגיאה בטעינת האפליקציות המותקנות",
+      "titleEn": "Mini-Apps in English › Failed to load installed apps",
+      "route": "#/mini-apps",
+      "locale": "en",
+      "viewports": ["desktop", "phone"],
+      "mocks": [{ "url": "**/api/mini-apps", "method": "GET", "status": 500, "json": { "error": "Could not read the installed apps list." } }],
+      "steps": [{ "wait": "main .page > .error" }]
+    }
+  ]
+}
