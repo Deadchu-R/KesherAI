@@ -1,0 +1,26 @@
+flowchart LR
+  subgraph clients[Client surfaces]
+    web[React UI / Electron shell]
+    phone[Phone client]
+  end
+  subgraph host[KesherAI host]
+    core[Local Fastify core]
+    agent[Agent session and tools]
+    providers[Provider adapters]
+    plugins[Plugin hosts and editors]
+    storage[Local data and workspaces]
+    engines[Local model engines]
+  end
+  subgraph services[Connected services]
+    relay[Optional hub relay]
+    cloud[Cloud model APIs]
+  end
+  web -->|HTTP + SSE| core
+  phone -->|Remote access| relay
+  relay -->|Relayed traffic| core
+  core -->|Runs sessions| agent
+  core -->|Loads plugins| plugins
+  core -->|Reads and writes| storage
+  agent -->|Model calls| providers
+  providers -->|Local inference| engines
+  providers -->|Cloud inference| cloud

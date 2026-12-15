@@ -5935,3 +5935,38 @@ Tasks: Reconstruct brush; custom export size; refine preview and mask brush. Sto
 - Language and weight: TypeScript in core and the hub, no new dependency; the PC side is a thin client of the server's own routes (one GitHub check raced against 3.5 s so the connector's 5 s lane is not hit; the fast lane keeps the last good answer).
 - Stopped at: built on main; a real call waits for the release.
 
+## 2026-12-15 Architecture diagrams: open-diagram and draw.io
+
+0a (`r-20261215-154`), paired with `r-20261215-123` (drawio-design). Both source files use the same three groups,
+ten components and nine labeled flows from the [architecture audit](../ARCHITECTURE_AUDIT.md#1-high-level-architecture).
+The [editable draw.io diagram](design/architecture-today.drawio) fixes panel and connector positions. The
+[Mermaid source](design/architecture-today.mmd) is the open-diagram input candidate. The
+[`ArchitectureToday` design scenario](../tools/design/scenarios/architecture-today.json) has a static SVG preview
+of the draw.io layout prepared offline. A structural check matched the three groups, ten components and nine flows
+across the sources and preview. The preview's connectors cleared unrelated boxes. The paired task's output was
+unavailable in this worktree.
+
+| Criterion | draw.io | open-diagram |
+| --- | --- | --- |
+| Clarity | The reference layout isolates client, host and service boundaries and gives each labeled flow its own route. | Same content in Mermaid. Font fit, placement and routing await the native SVG. |
+| Layout errors | The source fixes connector waypoints and label offsets. Native editor and export checks await a draw.io run. | The task describes named collision and panel-crossing failures. Detection and diagnostic quality await a native run. |
+| Effort and agent use | Editable shapes and groups are suited to visual review. Source edits carry extra geometry and XML. | Mermaid changes name the components and flows directly. The CLI is the first candidate for repeatable agent builds, with MCP for interactive use if needed. Installation and render time are unmeasured. |
+
+**Interim verdict.** Use draw.io for manual design reviews. Qualify open-diagram for agent-maintained architecture SVGs
+by rendering the same graph and testing its diagnostics. For the side-apps diagram from research #97, use open-diagram
+if it passes that comparison. Use draw.io if it cannot reproduce the reference graph cleanly or report actionable layout errors.
+
+**Language and weight.** Prefer the optional Rust CLI for CPU-only SVG and measure cold start, render time, peak RSS and
+installed size on Windows, macOS and Linux. The Python route adds an interpreter and the draw.io editor carries a browser
+or desktop runtime, so measure those separately. Check font fit on each desktop OS and phone readability on Android.
+Keep rendering off the phone. Compare SVG first on CPU-only hosts. For PNG, measure Chrome or Edge startup separately
+and check that exports match on available NVIDIA, AMD and Apple systems. [open-diagram project](https://github.com/lukendeasy/open-diagram)
+
+**Next tasks.** On an approved render host, verify the upstream release and install an exact `open-diagram==<version>` in
+an isolated environment, or pin the upstream Rust release and build with `cargo --locked`. Keep it outside the core
+build and runtime. Exchange native exports with `r-20261215-123`, render clean inputs, then lengthen a label until it
+collides and route an edge through an unrelated panel. Record each tool's diagnostic, time the repair and compare the
+fixed exports on the same canvas. Publish the two exports and apply the verdict to research #97's side-apps view.
+The offline worktree supplied neither native renderer and prohibited installs, so native output and layout failure
+results remain open.
+

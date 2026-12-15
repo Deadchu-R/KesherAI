@@ -113,6 +113,10 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
   2) KesherAI renders (or `pnpm design:render`); 3) publish_files with the entries of `publish.json` and
   base_version = BASE_VERSION; 4) write the new version to BASE_VERSION (that tells KesherAI it was published: the
   newest marks and publish.json start over at the next render). New boards: add a scenario, not a one-off script.
+- Architecture diagrams (0a, 15.12): use draw.io for visual editing and keep open-diagram as an optional candidate
+  for checked, agent-authored SVG. Use the [architecture comparison](RESEARCH_LOG.md#2026-12-15-architecture-diagrams-open-diagram-and-drawio)
+  with `r-20261215-123` before choosing the renderer for the side-apps view from research #97. The `ArchitectureToday`
+  design scenario carries the reference layout. Render and publish it through the normal Design workflow.
 
 - 9.12 (branch next-i): Deep Research step 2 runs in a regular Gemini chat (DEEP_STEP2_RULE in the prompt, Copy-many and board hint); done research cards say "Submitted" with the task count; board DeepResearchSubmitted not rendered yet.
 ## UI check (08.12)

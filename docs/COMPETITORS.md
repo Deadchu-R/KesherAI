@@ -21,6 +21,12 @@ Last full competitor review: November 2026. Status: ✅ done in KesherAI · 🟡
 
 ## Feature-by-feature
 
+### Architecture diagrams
+
+draw.io gives reviewers editable visual layouts. [open-diagram](https://github.com/lukendeasy/open-diagram) is the
+optional agent authoring candidate, with collision and panel-crossing diagnostics to verify. The shared KesherAI today
+diagram and interim decision are in the [architecture comparison](RESEARCH_LOG.md#2026-12-15-architecture-diagrams-open-diagram-and-drawio).
+
 ### Running models without other apps
 
 | Idea (who) | Their weak spot | KesherAI upgrade | Status |
