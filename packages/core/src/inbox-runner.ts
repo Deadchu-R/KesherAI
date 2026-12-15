@@ -550,6 +550,20 @@ export function ghostcliLanes(parallel: number | undefined, serialUntil: number,
   return Number.isFinite(n) ? Math.min(GHOSTCLI_MAX_LANES, Math.max(1, n)) : 3;
 }
 
+/** Minutes GhostCLI rests after each "too many at once" answer in a row (the first only drops it to one lane). */
+export const GHOSTCLI_BUSY_WAITS_MIN = [0, 5, 15, 30, 60, 120] as const;
+
+/**
+ * How long all of GhostCLI rests after refusals in a row (14→15.12: 94 of 96 runs in one night were refused, each tried
+ * again within minutes).
+ *
+ * @param refusals - "Too many at once" answers since it last answered a run (1 for the first).
+ * @returns The wait in ms.
+ */
+export function ghostcliBusyWait(refusals: number): number {
+  return (GHOSTCLI_BUSY_WAITS_MIN[Math.min(Math.max(refusals, 1), GHOSTCLI_BUSY_WAITS_MIN.length) - 1] ?? 0) * 60_000;
+}
+
 /**
  * Whether a free GhostCLI lane may take this waiting task from OpenCode Go or Gemini code (13.12: GhostCLI sat idle
  * all morning while 60 of its own tasks, handed on to OpenCode Go, waited there for OpenCode's daily cap). Only the
@@ -718,6 +732,8 @@ export class TaskInbox {
   private ghostcliWake?: () => void;
   /** After a "too many at once" answer: until when GhostCLI runs one task at a time (ms). */
   private ghostcliSerialUntil = 0;
+  /** "Too many at once" answers in a row, when the last one came, and until when GhostCLI rests ({@link ghostcliBusyWait}). */
+  private readonly ghostcliBusy = { refusals: 0, at: 0, until: 0 };
   /** The last GhostCLI runs (start, end, model, outcome, error class) for a support report; the last 100. */
   private readonly ghostcliRunLog: GhostcliRunLog[] = [];
   /** The Gemini code loop (one task at a time, beside the other services') and the stop for its running task. */
@@ -986,6 +1002,8 @@ export class TaskInbox {
     if (!this.d.coder?.free?.ghostcli?.ready()) return "Waiting for the GhostCLI connection: add it with your key (Settings > Connections).";
     if (this.gcToday().used >= this.gc.dailyCap) return `Today's limit of ${this.gc.dailyCap} GhostCLI tasks is reached (Settings > Task inbox > GhostCLI).`;
     // Outside its good hours (Roee, 29.11): the task waits; the checks and the cooldown clocks run on.
+    const busy = this.ghostcliBusy;
+    if (busy.until > this.now()) return `GhostCLI עמוס (${busy.refusals} סירובים ברצף): מנסים שוב ב-${this.localClock(busy.until)} / GhostCLI is busy (${busy.refusals} refusals in a row): it goes again at ${this.localClock(busy.until)}`;
     const wait = this.ghostcliHours().waitingUntil;
     if (wait) return `ממתין לשעות הטובות של GhostCLI (מ-${this.localClock(wait)}) / Waiting for GhostCLI's good hours (from ${this.localClock(wait)})`;
     return undefined;
@@ -3548,6 +3566,11 @@ export class TaskInbox {
           if (gh && !run.why && isConcurrencyError(error)) {
             concurrent = true;
             this.ghostcliSerialUntil = this.now() + 60 * 60_000;
+            // Lanes refused together count once: only a run that started after the last refusal adds to the row.
+            const busy = this.ghostcliBusy;
+            if (runStart >= busy.at) busy.refusals++;
+            busy.at = this.now();
+            busy.until = this.now() + ghostcliBusyWait(busy.refusals);
             break;
           }
           // The relay's trial report: a failed attempt, or a "too many requests" answer (is "unlimited" real?).
@@ -3632,8 +3655,10 @@ export class TaskInbox {
     const why = transient ? `${lane}'s server did not complete the request (${cleanProviderError(error)}); the work so far is kept.` : exhausted && limited && !gh && !gem ? `No free model could do it (${opencodeModelName(model)}: ${error.slice(0, 120)}) and today's paid limit is reached: it goes again by itself at ${new Date(until ?? this.now()).toISOString()} or when a free model is open.` : limited ? `${lane} limit reached until ${new Date(until ?? this.now()).toISOString()} (${opencodeModelName(model)}).` : run.why === "stop" ? USER_STOP : run.why ? this.stopText(t, run.why) : error ? `${lane} failed: ${cleanProviderError(error)}` : "";
     // A cut answer (transient) is kept like a limit stop: the files go to the -partial branch, no hand-off, and the next
     // run continues from them (11.12, checkpoints: a drop loses only the stage in progress).
-    await this.finish(t, wt.path, baseSha, repo, !error && !run.why, why, limited || transient ? "deferred-quota" : undefined);
+    await this.finish(t, wt.path, baseSha, repo, !error && !run.why, why, limited || transient || concurrent ? "deferred-quota" : undefined);
     if (gh) {
+      // It answered (the task ended, or failed for its own reason): the next refusal starts the waits again.
+      if (!concurrent && !transient && !limited && !run.why) Object.assign(this.ghostcliBusy, { refusals: 0, until: 0 });
       this.ghostcliRunLog.push({ id: t.id, startedAt: runStart, endedAt: this.now(), model, outcome: concurrent ? "retry" : t.status, errorClass: ghostcliErrorClass(error, run.why === "stop"), lanes: lanesAtStart });
       this.ghostcliRunLog.splice(0, Math.max(0, this.ghostcliRunLog.length - 100));
     }

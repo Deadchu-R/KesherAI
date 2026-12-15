@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { TaskInbox, cleanProviderError, isProviderTransientError, ghostcliErrorClass, ghostcliLanes, isConcurrencyError, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
+import { TaskInbox, cleanProviderError, isProviderTransientError, ghostcliBusyWait, ghostcliErrorClass, ghostcliLanes, isConcurrencyError, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
 
 /** GhostCLI's parallel lanes: the lane count, the one-at-a-time fallback after a "too many at once" answer, and no double start. */
 
@@ -99,7 +99,7 @@ function lanesCoder(o: { fail?: (id: string, n: number) => Error | undefined; ga
   return { coder, state };
 }
 
-function inboxFor(repo: string, root: string, coder: TaskInboxDeps["coder"], ghostcli: Record<string, unknown>) {
+function inboxFor(repo: string, root: string, coder: TaskInboxDeps["coder"], ghostcli: Record<string, unknown>, now?: () => number) {
   return new TaskInbox({
     settings: () => ({ enabled: true, repo, branch: "kesher-inbox", dailyCap: 10, opencode: { enabled: false }, failover: { enabled: false }, ghostcli: { goodHoursOnly: false, ...ghostcli } }),
     file: join(root, "inbox.json"),
@@ -109,6 +109,7 @@ function inboxFor(repo: string, root: string, coder: TaskInboxDeps["coder"], gho
     notify: () => undefined,
     busy: async () => ({ free: true, reasons: [] }),
     ...(coder ? { coder } : {}),
+    ...(now ? { now } : {}),
   } as TaskInboxDeps);
 }
 
@@ -187,6 +188,39 @@ test("ghostcli parallel: a too-many-at-once answer drops to one lane and the tas
     assert.equal(rows.filter((r) => r.id === IDS[0]).length, 2, "the task ran again");
     assert.ok(state.starts.filter((i) => i === IDS[0]).length === 2);
     assert.ok(rows.filter((r) => r.startedAt > hit.endedAt).every((r) => r.lanes === 1), "later runs are one at a time");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("ghostcli: refusals in a row rest the whole provider longer each time, and an answer starts the count again", async () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 40].map((n) => ghostcliBusyWait(n) / 60_000), [0, 5, 15, 30, 60, 120, 120]);
+  const { root, repo } = await setup(Object.fromEntries(IDS.slice(0, 2).map((id) => [id, TASK(id, "ghostcli")])));
+  let now = Date.now();
+  let busy = true;
+  const { coder, state } = lanesCoder({ fail: () => (busy ? new Error("O modelo está com muitas solicitações simultâneas. Tente novamente em instantes.") : undefined) });
+  const inbox = inboxFor(repo, root, coder, { parallel: 1 }, () => now);
+  const pass = async () => {
+    await inbox.pumpGhostcli();
+    await inbox.idle();
+  };
+  try {
+    await inbox.sync();
+    await pass();
+    assert.equal(state.starts.length, 2, "the second refusal in a row stops the pass");
+    await pass();
+    assert.equal(state.starts.length, 2, "nothing starts while it rests");
+    for (const id of IDS.slice(0, 2)) assert.equal((await inbox.task(id)).status, "waiting", "a refusal is not the task's failure");
+    now += 5 * 60_000 + 1;
+    await pass();
+    assert.equal(state.starts.length, 3, "one try after the first rest");
+    now += 5 * 60_000 + 1;
+    await pass();
+    assert.equal(state.starts.length, 3, "the next rest is longer");
+    now += 10 * 60_000 + 1;
+    busy = false;
+    await pass();
+    for (const id of IDS.slice(0, 2)) assert.equal((await inbox.task(id)).status, "done", id);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
