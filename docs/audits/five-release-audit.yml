@@ -1,0 +1,103 @@
+name: 5-release audit
+
+# The every-5-releases security and performance audit (docs/TESTING.md → "5-release audit").
+# Copy this file to .github/workflows/five-release-audit.yml to turn it on (agents may not write .github/).
+# Runs Semgrep, CodeQL, pnpm audit, the web bundle budget, Lighthouse and a k6 load test, then
+# packages/core/src/five-release-audit-cli.ts judges every output against docs/audits/five-release-budgets.json
+# and writes docs/audits/five-release-audit-<version>.md / .json (uploaded as an artifact and shown in the job summary).
+# Strict mode: a tool that produced no output fails the run, so a broken step cannot pass silently.
+# Each tool step uses `continue-on-error`: every gate runs even when an earlier one fails; the judge step decides.
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v0.6.*0", "v0.6.*5"]  # every fifth release (versions ending in 0 or 5)
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: mkdir -p audit-out/codeql
+
+      # 1. Semgrep (project rules plus the community TypeScript set), in Semgrep's own image.
+      - name: Semgrep
+        continue-on-error: true
+        run: >
+          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.185.0
+          semgrep scan --config .semgrep/electron.yml --config p/typescript --metrics=off --json
+          --output audit-out/semgrep.json apps/desktop/src packages/core/src apps/web/src
+
+      # 2. CodeQL, SARIF written into audit-out/codeql/.
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          queries: security-extended
+      - uses: github/codeql-action/analyze@v3
+        continue-on-error: true
+        with:
+          output: audit-out/codeql
+          upload: never
+
+      # 3. Dependency audit (judged with docs/audit-ignore.json, like the release gate).
+      - name: pnpm audit
+        continue-on-error: true
+        run: pnpm audit --prod --json > audit-out/npm-audit.json || true
+
+      # 4. Build: the bundle gate measures apps/web/dist; the server is needed for Lighthouse and k6.
+      - run: pnpm build:packages && pnpm --filter @kesher/web build
+      - name: Start the local server
+        run: |
+          mkdir -p "$RUNNER_TEMP/kesher-data"
+          node packages/core/dist/main.js --port 8188 --data-dir "$RUNNER_TEMP/kesher-data" --no-autodetect > audit-out/server.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8188/api/health && break; sleep 1; done
+
+      # 5. Lighthouse on the interface (mobile preset by default).
+      - name: Lighthouse
+        continue-on-error: true
+        run: >
+          npx --yes lighthouse@12 http://127.0.0.1:8188/ --quiet --chrome-flags="--headless=new --no-sandbox"
+          --only-categories=performance,accessibility,best-practices --output=json --output-path=audit-out/lighthouse.json
+
+      # 6. k6 load test: 20 virtual users for 30 s on the health route; thresholds are checked again by the judge.
+      - uses: grafana/setup-k6-action@v1
+      - name: k6
+        continue-on-error: true
+        run: |
+          cat > "$RUNNER_TEMP/load.js" <<'EOF'
+          import http from "k6/http";
+          import { check } from "k6";
+          export const options = {
+            vus: 20,
+            duration: "30s",
+            thresholds: { http_req_duration: ["p(95)<500"], http_req_failed: ["rate<0.01"] },
+          };
+          export default function () {
+            const r = http.get("http://127.0.0.1:8188/api/health");
+            check(r, { "status 200": (res) => res.status === 200 });
+          }
+          EOF
+          k6 run --summary-export audit-out/k6-summary.json "$RUNNER_TEMP/load.js"
+
+      # Judge every gate and write the report (exit 1 when a gate fails or, in strict mode, did not run).
+      - name: Report
+        run: node --conditions=source --import tsx packages/core/src/five-release-audit-cli.ts --dir audit-out --out audit-out/report --strict
+      - name: Job summary
+        if: always()
+        run: cat audit-out/report/five-release-audit-*.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: five-release-audit
+          path: audit-out/
