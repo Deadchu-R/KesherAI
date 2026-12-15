@@ -1,0 +1,173 @@
+{
+ "group": "צ'אט · Chat",
+ "now": "2026-12-14T12:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/pins",
+   "method": "GET",
+   "json": { "pins": ["#/browser", "#/travel"] }
+  },
+  {
+   "url": "**/api/projects",
+   "method": "GET",
+   "json": []
+  },
+  {
+   "url": "**/api/shortcuts",
+   "method": "GET",
+   "json": { "shortcuts": [] }
+  },
+  {
+   "url": "**/api/conversations",
+   "method": "GET",
+   "json": [
+    {
+     "id": "sidebar-map",
+     "projectId": null,
+     "title": "Athens",
+     "kind": "chat",
+     "modelId": "llamacpp/Qwen3.8-27B-Q4",
+     "mode": "auto-edit",
+     "createdAt": { "$ago": "2h" },
+     "updatedAt": { "$ago": "2h" }
+    }
+   ]
+  },
+  {
+   "url": "**/api/conversations/sidebar-map",
+   "method": "GET",
+   "json": {
+    "id": "sidebar-map",
+    "projectId": null,
+    "title": "Athens",
+    "kind": "chat",
+    "modelId": "llamacpp/Qwen3.8-27B-Q4",
+    "mode": "auto-edit",
+    "createdAt": { "$ago": "2h" },
+    "updatedAt": { "$ago": "2h" },
+    "messageCount": 0,
+    "session": {
+     "id": "sidebar-map",
+     "status": "idle",
+     "modelId": "llamacpp/Qwen3.8-27B-Q4",
+     "mode": "auto-edit",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": []
+   }
+  },
+  {
+   "url": "**/api/conversations/sidebar-map/events*",
+   "body": ": ready\n\n",
+   "contentType": "text/event-stream"
+  }
+ ],
+ "boards": [
+  {
+   "id": "SidebarPlacesBeforeHe",
+   "title": "התפריט הצדדי בתוך צ'אט לפני הוספת המקומות שלי",
+   "titleEn": "Sidebar in chat before My places",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "route": "#/c/sidebar-map",
+   "steps": [{ "wait": ".sidebar a[href='#/travel']" }],
+   "phoneSteps": [
+    { "click": ".appbar [data-slide-menu]" },
+    { "wait": ".sidebar.open a[href='#/travel']" }
+   ]
+  },
+  {
+   "id": "SidebarPlacesHe",
+   "replaces": "SidebarPlacesBeforeHe",
+   "title": "התפריט הצדדי בתוך צ'אט עם המקומות שלי מוצמד בין כלי הדפדפן והטיולים",
+   "titleEn": "Sidebar in chat with My places pinned between Browser and Travel",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "route": "#/c/sidebar-map",
+   "mocks": [
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": { "pins": ["#/browser", "#/places", "#/travel"] }
+    }
+   ],
+   "steps": [{ "wait": ".sidebar a[href='#/places']" }],
+   "phoneSteps": [
+    { "click": ".appbar [data-slide-menu]" },
+    { "wait": ".sidebar.open a[href='#/places']" }
+   ]
+  },
+  {
+   "id": "SidebarPlacesBeforeEn",
+   "title": "התפריט הצדדי באנגלית בתוך צ'אט לפני הוספת המקומות שלי",
+   "titleEn": "English sidebar in chat before My places",
+   "viewports": ["desktop", "phone"],
+   "locale": "en",
+   "route": "#/c/sidebar-map",
+   "steps": [{ "wait": ".sidebar a[href='#/travel']" }],
+   "phoneSteps": [
+    { "click": ".appbar [data-slide-menu]" },
+    { "wait": ".sidebar.open a[href='#/travel']" }
+   ]
+  },
+  {
+   "id": "SidebarPlacesEn",
+   "replaces": "SidebarPlacesBeforeEn",
+   "title": "התפריט הצדדי באנגלית בתוך צ'אט עם המקומות שלי מוצמד בין כלי הדפדפן והטיולים",
+   "titleEn": "English sidebar in chat with My places pinned between Browser and Travel",
+   "viewports": ["desktop", "phone"],
+   "locale": "en",
+   "route": "#/c/sidebar-map",
+   "mocks": [
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": { "pins": ["#/browser", "#/places", "#/travel"] }
+    }
+   ],
+   "steps": [{ "wait": ".sidebar a[href='#/places']" }],
+   "phoneSteps": [
+    { "click": ".appbar [data-slide-menu]" },
+    { "wait": ".sidebar.open a[href='#/places']" }
+   ]
+  },
+  {
+   "id": "SidebarPlacesAddHe",
+   "title": "עריכת התפריט הצדדי בעברית עם האפשרות להוסיף את המקומות שלי",
+   "titleEn": "Hebrew sidebar editor with My places available to add",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "route": "#/c/sidebar-map",
+   "steps": [
+    { "click": ".sidebar-foot button[aria-pressed]" },
+    { "scroll": ".side-edit button[aria-label='הוסף: המקומות שלי']" }
+   ],
+   "phoneSteps": [
+    { "click": ".appbar [data-slide-menu]" },
+    { "click": ".sidebar.open .sidebar-foot button[aria-pressed]" },
+    { "scroll": ".side-edit button[aria-label='הוסף: המקומות שלי']" }
+   ]
+  },
+  {
+   "id": "SidebarPlacesAddEn",
+   "title": "עריכת התפריט הצדדי באנגלית עם האפשרות להוסיף את המקומות שלי",
+   "titleEn": "English sidebar editor with My places available to add",
+   "viewports": ["desktop", "phone"],
+   "locale": "en",
+   "route": "#/c/sidebar-map",
+   "steps": [
+    { "click": ".sidebar-foot button[aria-pressed]" },
+    { "scroll": ".side-edit button[aria-label='Add: My places']" }
+   ],
+   "phoneSteps": [
+    { "click": ".appbar [data-slide-menu]" },
+    { "click": ".sidebar.open .sidebar-foot button[aria-pressed]" },
+    { "scroll": ".side-edit button[aria-label='Add: My places']" }
+   ]
+  }
+ ]
+}
