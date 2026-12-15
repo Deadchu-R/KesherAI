@@ -155,6 +155,8 @@ export const CONNECTOR_LIMITS = {
   jobTitleChars: 100,
   /** An approval's preview and reason, in characters (the card on the PC keeps the whole text). */
   previewChars: 700,
+  /** The new text of an `approve` `edit` (control-edit.ts caps each field again). */
+  editedChars: 4000,
   reasonChars: 240,
   /** The longest "Allow for a while" the connector may ask for, in minutes (the view offers 10). */
   maxAllowMinutes: 60,
@@ -246,8 +248,10 @@ export interface ConnectorQuery {
   /** `approve`: the chat and the request (from `approvals`), the decision, and for `allow` how long to keep allowing that tool in that chat. */
   conversationId?: string;
   requestId?: string;
-  decision?: "allow" | "deny";
+  /** `edit`: allow once with `edited` in place of the card's editable field. Its own word, so an older PC refuses it instead of allowing the card as it was. */
+  decision?: "allow" | "deny" | "edit";
   forMinutes?: number;
+  edited?: string;
   /** `job-action`: a model job (from `jobs`) and what to do with it. */
   jobId?: string;
   jobAction?: ConnectorJobAction;
@@ -520,6 +524,8 @@ export interface ConnectorApproval {
   forWhile?: boolean;
   /** True when only the user may allow it, in KesherAI (a dangerous command, screen control): Deny still works. */
   locked?: boolean;
+  /** The one field `edit` may change before allowing it (control-edit.ts); none for a card without Edit. */
+  editField?: string;
   /** When it asked (ISO time). */
   at?: string;
 }
@@ -704,6 +710,10 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
     }
     case "approve": {
       if (typeof q.conversationId !== "string" || !ID.test(q.conversationId) || typeof q.requestId !== "string" || !ID.test(q.requestId)) return null;
+      if (q.decision === "edit") {
+        if (typeof q.edited !== "string" || !q.edited.trim() || q.edited.length > CONNECTOR_LIMITS.editedChars) return null;
+        return { ...base, conversationId: q.conversationId, requestId: q.requestId, decision: "edit", edited: q.edited };
+      }
       if (q.decision !== "allow" && q.decision !== "deny") return null;
       const minutes = q.decision === "allow" ? num(q.forMinutes) : undefined;
       return { ...base, conversationId: q.conversationId, requestId: q.requestId, decision: q.decision, ...(minutes ? { forMinutes: Math.min(minutes, CONNECTOR_LIMITS.maxAllowMinutes) } : {}) };
@@ -839,7 +849,7 @@ export function parseConnectorAnswer(x: unknown): ConnectorAnswer | null {
       if (typeof r.conversationId !== "string" || !ID.test(r.conversationId) || typeof r.requestId !== "string" || !ID.test(r.requestId)) return [];
       // The preview keeps its lines (other control characters become spaces).
       const preview = (typeof r.preview === "string" ? r.preview : "").replace(/\p{Cc}/gu, (c) => (c === "\n" || c === "\t" ? c : " ")).slice(0, CONNECTOR_LIMITS.previewChars);
-      return [{ conversationId: r.conversationId, requestId: r.requestId, title: str(r.title, CONNECTOR_LIMITS.titleChars).trim(), tool: str(r.tool, 60).trim() || "tool", preview, reason: str(r.reason, CONNECTOR_LIMITS.reasonChars).trim(), ...optStr("who", r.who, 80), ...(r.forWhile === true ? { forWhile: true } : {}), ...(r.locked === true ? { locked: true } : {}), ...optStr("at", r.at, 40) }];
+      return [{ conversationId: r.conversationId, requestId: r.requestId, title: str(r.title, CONNECTOR_LIMITS.titleChars).trim(), tool: str(r.tool, 60).trim() || "tool", preview, reason: str(r.reason, CONNECTOR_LIMITS.reasonChars).trim(), ...optStr("who", r.who, 80), ...(r.forWhile === true ? { forWhile: true } : {}), ...(r.locked === true ? { locked: true } : {}), ...optStr("editField", r.editField, 20), ...optStr("at", r.at, 40) }];
     });
   }
   if (typeof a.canAnswer === "boolean") out.canAnswer = a.canAnswer;

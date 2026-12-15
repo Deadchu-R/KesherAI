@@ -218,6 +218,28 @@ test("connector desk: lists chat approval cards only (not Antigravity asks), scr
   assert.equal((await d.answer({ queryId: "q", op: "approvals" }, false)).ok, false, "the opt-in gates it");
 });
 
+test("connector desk: edit changes only a card that has an editable field, behind the same switch and locks", async () => {
+  const base = { title: "t", preview: "p", reason: "Leaves the task's sites.", tool: "browser_open", conversationId: "c-1" };
+  const edits: string[] = [];
+  const make = (allow: boolean) => desk({
+    approvals: {
+      pending: () => [{ ...base, requestId: "e-1", editField: "url" }, { ...base, requestId: "e-2" }, { ...base, requestId: "e-3", editField: "url", userOnly: true }],
+      answer: async () => assert.fail("an edit never falls back to a plain allow"),
+      edit: async (c, r, e) => (edits.push(`${c}/${r} ${e}`), { ok: true, text: "Edited and allowed once." }),
+    },
+    allowApprovals: () => allow,
+  }).d;
+  const edit = (d: ReturnType<typeof make>, requestId: string) => d.answer({ queryId: "q", op: "approve", conversationId: "c-1", requestId, decision: "edit", edited: "https://b.example/" }, true);
+  assert.equal((await edit(make(false), "e-1")).ok, false, "the switch gates it");
+  const d = make(true);
+  assert.match((await edit(d, "e-2")).text!, /cannot be edited/);
+  assert.match((await edit(d, "e-3")).text!, /own approval/);
+  assert.deepEqual(edits, []);
+  assert.equal((await edit(d, "e-1")).text, "Edited and allowed once.");
+  assert.deepEqual(edits, ["c-1/e-1 https://b.example/"]);
+  assert.deepEqual((await d.answer({ queryId: "q", op: "approvals" }, true)).approvals!.map((a) => a.editField), ["url", undefined, undefined]);
+});
+
 test("connector desk: approve answers only when the user allows connected apps, and never a dangerous command or screen control", async () => {
   const off = approvalsDesk(false);
   const refused = await off.d.answer({ queryId: "q", op: "approve", conversationId: "c-1", requestId: "q-1", decision: "allow" }, true);

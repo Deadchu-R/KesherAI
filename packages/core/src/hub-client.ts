@@ -129,6 +129,8 @@ export interface PendingApproval {
   userOnly?: boolean;
   /** A background task's command step the owner may Edit before allowing it (the answer then carries `edited`). */
   editable?: boolean;
+  /** The field a chat card's Edit answer may change (control-edit.ts), for the connector's `approve` `edit`. */
+  editField?: string;
   /** When it was asked (ISO time). */
   at?: string;
   /** When the ask ends (ISO time); otherwise 30 minutes after `at` (the life of a sealed answer). */
@@ -161,6 +163,8 @@ export interface HubClientDeps {
      * `edited`: the owner's edited command for an editable step (checked again by the app's own policy).
      */
     answer(conversationId: string, requestId: string, decision: "allow" | "deny" | "clear", from?: { id: string; kind?: string }, forMinutes?: number, edited?: string): Promise<boolean>;
+    /** A connected app's Edit of a chat's card: checked again by the gate, allowed once, or why not. */
+    edit?(conversationId: string, requestId: string, edited: string): Promise<{ ok: boolean; text: string }>;
   };
   fetch?: typeof fetch;
   openSocket?: (url: string, on: HubSocketEvents) => HubSocket;
@@ -595,7 +599,7 @@ export class HubClient {
         ...(deps.updates ? { updates: deps.updates } : {}),
         ...(deps.ask ? { ask: deps.ask } : {}),
         ...(deps.quickLarge ? { quickLarge: deps.quickLarge } : {}),
-        ...(deps.approvals ? { approvals: { pending: () => deps.approvals!.pending(), answer: (c, r, d, from, m) => deps.approvals!.answer(c, r, d, from, m) } } : {}),
+        ...(deps.approvals ? { approvals: { pending: () => deps.approvals!.pending(), answer: (c, r, d, from, m) => deps.approvals!.answer(c, r, d, from, m), ...(deps.approvals.edit ? { edit: (c, r, e) => deps.approvals!.edit!(c, r, e) } : {}) } } : {}),
         ...(deps.allowApprovals ? { allowApprovals: deps.allowApprovals } : {}),
         ...(deps.log ? { log: deps.log } : {}),
       },

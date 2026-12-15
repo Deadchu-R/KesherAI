@@ -112,7 +112,7 @@ import { QUICK_DEVICES, QUICK_PROVIDER, QuickEngines, type QuickDevice } from ".
 import { FREE_PROVIDER_IDS, freeProvider } from "./free-cloud-catalog.js";
 import { freeCloudFileStore } from "./routes/free-cloud.js";
 import { nextInLineTitle } from "./inbox-runner.js";
-import { answerFromHub, isDangerousReason, userOnlyApproval } from "./hub-approvals.js";
+import { answerFromHub, editFromApp, isDangerousReason, userOnlyApproval } from "./hub-approvals.js";
 import { boardCommand } from "./hub-board.js";
 import { agentLabelCommand, inboxCommand } from "./hub-commands.js";
 import type { TaskChatLogEntry } from "./hub-task-chat.js";
@@ -1648,7 +1648,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
         // A chat's own steps and its sub-agents' steps (`helper` names who asks; the hub page shows it as "who").
         ...services.conversations.pendingApprovals().map((a) => {
           const helper = a.helper;
-          return { conversationId: a.conversationId, requestId: a.requestId, title: helper ? `${helper} (sub-agent) · ${a.title}`.slice(0, 200) : a.title, tool: a.tool, preview: a.preview, reason: a.purpose ? `${a.reason} ${a.purpose}`.trim() : a.reason, ...(helper ? { who: helper } : {}), forWhile: !isDangerousReason(a.reason), ...(userOnlyApproval(a) ? { userOnly: true } : {}), at: a.at };
+          return { conversationId: a.conversationId, requestId: a.requestId, title: helper ? `${helper} (sub-agent) · ${a.title}`.slice(0, 200) : a.title, tool: a.tool, preview: a.preview, reason: a.purpose ? `${a.reason} ${a.purpose}`.trim() : a.reason, ...(helper ? { who: helper } : {}), forWhile: !isDangerousReason(a.reason), ...(userOnlyApproval(a) ? { userOnly: true } : {}), ...(a.editField ? { editField: a.editField } : {}), at: a.at };
         }),
         // A background task's step at a Needs-approval gate (0b approval cards): Approve once / Edit / Deny on the phone.
         // No "Allow for a while": every step is asked on its own; Always-allow and Block stay on the PC's own card.
@@ -1656,6 +1656,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
         // The PC's "Run this task in Antigravity?" asks, so the phone can answer away from home.
         ...taskInbox.openAsks().map(({ title, text, where, ask }) => ({ conversationId: INBOX_ASKS, requestId: ask.requestId, title: ask.next ? nextInLineTitle(ask.next.done, title) : `Run in Antigravity? ${title}`.slice(0, 200), ...(ask.next ? { next: true as const } : {}), tool: "antigravity", preview: [text.slice(0, 1200), "", `Project: ${config.taskInbox.repo ? basename(config.taskInbox.repo) : "?"} · ${where} · Left today: ${ask.left}`].join("\n"), reason: "One tap runs this once. The ask expires in 30 minutes.", who: "Antigravity", kind: "run" as const, at: new Date(ask.at).toISOString(), until: new Date(ask.until).toISOString() })),
       ],
+      edit: async (conversationId, requestId, edited) => editFromApp((await services.conversations.open(conversationId))?.session, requestId, edited),
       answer: async (conversationId, requestId, decision, from, forMinutes, edited) => {
         // An agent card's yes/no (a helper's ask) or an Antigravity step's approval: only from a paired phone.
         if (conversationId === HELPER_ASKS) return from?.kind === "phone" && helperRuns.answer(requestId, decision === "allow");

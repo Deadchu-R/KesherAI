@@ -6,7 +6,7 @@ import { findBridgeFile, mcpbFromDisk } from "../claude-extension.js";
 import { connectorTools } from "../mcp-connector-tools.js";
 import { travelMcpTools } from "../mcp-travel-tools.js";
 import { exposureMcpTools } from "../mcp-exposure-tools.js";
-import { userOnlyApproval } from "../hub-approvals.js";
+import { editFromApp, userOnlyApproval } from "../hub-approvals.js";
 import type { FastifyInstance } from "fastify";
 import { branding } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
@@ -142,8 +142,8 @@ function ownTools(s: KesherServices): Tool[] {
     },
     {
       name: "kesher_approve",
-      description: "Answer an approval card in a KesherAI chat (allow or deny a change or command it asked to make). Works only when the user turned it on in KesherAI (Settings → Use KesherAI from other apps); dangerous commands always stay the user's to approve.",
-      inputSchema: { type: "object", properties: { conversation_id: { type: "string" }, request_id: { type: "string" }, decision: { type: "string", enum: ["allow", "deny"] }, feedback: { type: "string" } }, required: ["conversation_id", "request_id", "decision"] },
+      description: "Answer an approval card in a KesherAI chat (allow or deny a change or command it asked to make). Works only when the user turned it on in KesherAI (Settings → Use KesherAI from other apps); dangerous commands always stay the user's to approve. decision edit (browser and computer steps with an address, text or keys) allows it once with `edited` in place of that field; KesherAI checks the edited step again.",
+      inputSchema: { type: "object", properties: { conversation_id: { type: "string" }, request_id: { type: "string" }, decision: { type: "string", enum: ["allow", "deny", "edit"] }, edited: { type: "string", maxLength: 4000, description: "edit only: the field's new value." }, feedback: { type: "string" } }, required: ["conversation_id", "request_id", "decision"] },
       async run(args, signal) {
         if (!s.config.mcpServer.allowApprovals) throw new Error("The user has not let other apps approve KesherAI's cards (KesherAI → Settings → Use KesherAI from other apps). Ask the user to approve it in KesherAI.");
         const id = String(args.conversation_id ?? "");
@@ -152,13 +152,16 @@ function ownTools(s: KesherServices): Tool[] {
         const req = (opened.session.events as unknown as Ev[]).find((e) => e.type === "approval_request" && e.requestId === args.request_id);
         if (!req) throw new Error("No such approval card.");
         // A command KesherAI marks dangerous (deleting, installing programs…) "always needs your approval": the user's only.
-        if (args.decision === "allow" && /always needs your approval/i.test(String(req.reason))) throw new Error("This command always needs the user's own approval in KesherAI.");
+        if (args.decision !== "deny" && /always needs your approval/i.test(String(req.reason))) throw new Error("This command always needs the user's own approval in KesherAI.");
         // Letting the model see and control the screen, and a browser/computer step asked every time (a sensitive site,
         // an upload, JavaScript), stay the user's own decision, whoever asks.
         const why = (req.control as { why?: unknown } | undefined)?.why;
-        if (args.decision === "allow" && userOnlyApproval({ tool: String(req.name), reason: String(req.reason), ...(Array.isArray(why) ? { why: why.map(String) } : {}) })) throw new Error("This one is approved only by the user, in KesherAI (screen control or a sensitive step).");
+        if (args.decision !== "deny" && userOnlyApproval({ tool: String(req.name), reason: String(req.reason), ...(Array.isArray(why) ? { why: why.map(String) } : {}) })) throw new Error("This one is approved only by the user, in KesherAI (screen control or a sensitive step).");
         const since = opened.session.events.at(-1)?.seq ?? 0;
-        if (!opened.session.approve(String(args.request_id), args.decision === "allow" ? "allow" : "deny", typeof args.feedback === "string" ? args.feedback : undefined)) throw new Error("That card is no longer waiting.");
+        if (args.decision === "edit") {
+          const r = await editFromApp(opened.session, String(args.request_id), String(args.edited ?? ""), typeof args.feedback === "string" ? args.feedback : undefined);
+          if (!r.ok) throw new Error(r.text);
+        } else if (!opened.session.approve(String(args.request_id), args.decision === "allow" ? "allow" : "deny", typeof args.feedback === "string" ? args.feedback : undefined)) throw new Error("That card is no longer waiting.");
         await new Promise((r) => setTimeout(r, 300));
         const session = await settle(id, 120, signal);
         return report(id, session, since);

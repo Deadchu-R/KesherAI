@@ -9,6 +9,7 @@ import { takeoverQuestion, takeoverResult } from "./takeover.js";
 import { CONTROL_APPROVAL_MS, ControlLog, actionClassOf, controlKindOf, decideControl, hostMatches, sitesInText, type PolicySettings } from "./control-policy.js";
 import type { ControlReviewer } from "./control-reviewer.js";
 import { isCardLabel } from "./secret-fields.js";
+import { userOnlyApproval } from "./hub-approvals.js";
 
 /** Where a call acts, as its tool knows it. */
 export interface ControlTarget {
@@ -157,23 +158,26 @@ export function gateControlTools(tools: AgentTool[], d: ControlGateDeps): AgentT
       /**
        * The owner's edit, checked by the same policy as the agent's own call (never as "Always"): a rule that blocks
        * it refuses it, and an edit that moves to a sensitive site the card was not about is refused too (that needs
-       * its own card, with the phone's number match). Both answers are logged with what was changed.
+       * its own card, with the phone's number match). Both answers are logged with what was changed. A connected
+       * app's edit (`by` "app") is also refused when the edited step is one only the user may allow, and the site it
+       * opens does not join the task's sites.
        */
-      const recheck = async (edited: Record<string, unknown>, summary: string): Promise<{ action: "allow" | "deny"; reason: string }> => {
+      const recheck = async (edited: Record<string, unknown>, summary: string, by: "user" | "app" = "user"): Promise<{ action: "allow" | "deny"; reason: string }> => {
         const w: ControlTarget = (await info?.(edited, ctx).catch(() => undefined)) ?? {};
         const url = typeof edited.url === "string" ? edited.url : where.url;
         const site2 = w.site ?? (editField === "url" && url ? hostOf(url) : site);
         const mustAsk2 = t.askFirst?.(edited);
         const dec2 = decideControl({ kind, tool: t.spec.name, action: actionClassOf(t.spec.name, edited), ...(site2 ? { site: site2 } : {}), ...(url ? { url } : {}), ...(app ? { app } : {}), always: false, taskSites, namedSites, ...(mustAsk2 ? { mustAsk: mustAsk2 } : {}), plan: gi.plan, ...(w.target ? { target: w.target } : {}) }, d.settings());
         const entry2 = { ...entry, ...(site2 ? { site: site2 } : {}), ...(w.target ? { target: w.target } : {}), edited: summary };
-        const refused = dec2.action === "deny" ? dec2.reason : dec2.action === "takeover" ? `${dec2.reason} Do this step yourself in the browser.` : dec2.sensitive && !dec.sensitive ? "The edited action is on a sensitive site: deny this one and let the agent ask for it on its own card." : undefined;
+        const refused = dec2.action === "deny" ? dec2.reason : dec2.action === "takeover" ? `${dec2.reason} Do this step yourself in the browser.` : dec2.sensitive && !dec.sensitive ? "The edited action is on a sensitive site: deny this one and let the agent ask for it on its own card." : by === "app" && userOnlyApproval({ tool: t.spec.name, reason: dec2.reason, why: dec2.why }) ? "The edited action is one only the user may allow, in KesherAI." : undefined;
         if (refused) {
           d.log.add({ ...entry2, decision: "deny", by: "policy", reason: refused });
           return { action: "deny", reason: refused };
         }
-        d.log.add({ ...entry2, decision: "allow", by: "user", reason: "Edited by you, then allowed once." });
-        if (site2 && kind === "browser" && !dec2.sensitive && ![...d.sites].some((x) => hostMatches(site2, x))) d.sites.add(site2);
-        return { action: "allow", reason: "Edited by you, then allowed once." };
+        const reason = by === "app" ? "Edited by a connected app you let answer cards, then allowed once." : "Edited by you, then allowed once.";
+        d.log.add({ ...entry2, decision: "allow", by: "user", reason });
+        if (by === "user" && site2 && kind === "browser" && !dec2.sensitive && ![...d.sites].some((x) => hostMatches(site2, x))) d.sites.add(site2);
+        return { action: "allow", reason };
       };
       return {
         action: "ask",

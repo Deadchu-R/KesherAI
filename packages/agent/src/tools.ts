@@ -121,8 +121,10 @@ export interface GateResult {
   /**
    * The card's "Edit" answer: checks the owner's edited input with the same policy and logs the answer. "deny" keeps
    * the card waiting (the edit is refused and the owner can answer again); "allow" runs the edited input once.
+   *
+   * @param by - Who edited: the owner, or an app connected to KesherAI (held to stricter rules).
    */
-  recheck?(input: Record<string, unknown>, summary: string): Promise<{ action: "allow" | "deny"; reason: string }>;
+  recheck?(input: Record<string, unknown>, summary: string, by?: "user" | "app"): Promise<{ action: "allow" | "deny"; reason: string }>;
 }
 
 /**

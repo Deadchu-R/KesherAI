@@ -5,6 +5,8 @@
  * copy of its own, so the rule's end holds). A sub-agent's
  * step gets a `helper:<tool>` rule (delegate.ts), kept apart from the chat's own rules, as on the card.
  */
+import type { AgentSession } from "@kesher/agent";
+import { applyControlEdit } from "@kesher/shared";
 import type { KesherConfig } from "./config.js";
 import { HELPER_RULE } from "./delegate.js";
 
@@ -63,6 +65,23 @@ export interface WaitingRequest {
   scope?: string;
   /** Set when a sub-agent asks: its rule is `helper:<tool>`, kept apart from the chat's own rules. */
   helper?: unknown;
+}
+
+/**
+ * A connected app's Edit of a chat's card (the connector's `approve` `edit`, the MCP server's `kesher_approve`): the
+ * one editable field is changed, the gate checks the edited step again with the stricter rules for an app, and it runs
+ * once. A refused edit leaves the card waiting.
+ *
+ * @param session - The chat's session (undefined: the chat is gone).
+ * @param requestId - The card.
+ * @param edited - The field's new value.
+ * @param feedback - Optional note for the model.
+ * @returns Whether it was allowed, and a line that says so or why not.
+ */
+export async function editFromApp(session: Pick<AgentSession, "approveEdited"> | undefined, requestId: string, edited: string, feedback?: string): Promise<{ ok: boolean; text: string }> {
+  const r = await session?.approveEdited(requestId, (name, input) => applyControlEdit(name, input, edited), feedback, "app");
+  if (!r) return { ok: false, text: "That card is no longer waiting." };
+  return r.ok ? { ok: true, text: "Edited and allowed once." } : { ok: false, text: r.why === "gone" ? "That card is no longer waiting." : `Not allowed: ${r.reason} The card still waits.` };
 }
 
 /** What answering needs from the app. */

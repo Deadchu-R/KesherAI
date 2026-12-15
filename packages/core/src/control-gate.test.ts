@@ -91,6 +91,21 @@ test("control gate Edit: an edit onto a blocked site stays blocked and is logged
   assert.match(sensitive.reason, /sensitive site/);
 });
 
+test("control gate Edit: a connected app's edit is refused for a step only the user may allow, and adds no site to the task", async () => {
+  const { g, log, sites } = openSetup({ sensitive: ["bank.example"] });
+  const r = await g.gate!({ url: "https://shop.example/a" }, ctx, info({ asked: ["hello"] }));
+  assert.equal((await r.recheck!({ url: "https://bank.example/" }, "url", "app")).action, "deny");
+  // The card itself is on the sensitive site: the owner may edit it, an app may not.
+  const bank = await g.gate!({ url: "https://bank.example/a" }, ctx, info({ asked: ["hello"] }));
+  const no = await bank.recheck!({ url: "https://bank.example/b" }, "url", "app");
+  assert.equal(no.action, "deny");
+  assert.match(no.reason, /only the user may allow/);
+  const ok = await r.recheck!({ url: "https://docs.example/b" }, "url: https://docs.example/b", "app");
+  assert.equal(ok.action, "allow");
+  assert.ok(log.last().some((e) => e.decision === "allow" && e.edited === "url: https://docs.example/b" && /connected app/.test(e.reason)));
+  assert.ok(!sites.has("docs.example"));
+});
+
 test("control gate Edit: a click has no Edit, and a helper's card never offers it", async () => {
   const { c } = setup();
   const r = await c.gate!({ ref: "e2" }, ctx, info());

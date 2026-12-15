@@ -329,13 +329,14 @@ export const MCP_TOOLS = [
   {
     name: "kesher_approve",
     title: "Answer an approval card",
-    description: "Allows or denies one waiting approval card (conversationId and requestId from kesher_approvals). Works only when the user also turned on \"let the connected app answer approval cards\" in KesherAI (Settings › Use KesherAI from other apps); dangerous commands and screen control always stay the user's own to approve. forMinutes (allow only, e.g. 10) keeps allowing that tool in that chat for a while. Show the user what the card does before you allow it.",
+    description: "Allows or denies one waiting approval card (conversationId and requestId from kesher_approvals). Works only when the user also turned on \"let the connected app answer approval cards\" in KesherAI (Settings › Use KesherAI from other apps); dangerous commands and screen control always stay the user's own to approve. forMinutes (allow only, e.g. 10) keeps allowing that tool in that chat for a while. decision edit (only a card marked editable) allows it once with `edited` in place of its one field (an address, text or keys); the PC checks the edited step again and may refuse it. Show the user what the card does, and your edit, before you allow it.",
     inputSchema: {
       type: "object",
       properties: {
         conversationId: { type: "string", description: "The chat's id (from kesher_approvals).", pattern: "^[\\w-]{1,64}$" },
         requestId: { type: "string", description: "The card's id (from kesher_approvals).", pattern: "^[\\w-]{1,64}$" },
-        decision: { type: "string", enum: ["allow", "deny"] },
+        decision: { type: "string", enum: ["allow", "deny", "edit"] },
+        edited: { type: "string", minLength: 1, maxLength: 4000, description: "edit only: the new value of the card's editable field." },
         forMinutes: { type: "integer", minimum: 1, maximum: 60, description: "allow only: also keep allowing this tool in this chat for this many minutes." },
         device: DEVICE_ARG,
       },
@@ -542,7 +543,7 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
         return viaPc(hub, grantId, args, { op: "tool-job", jobId: args.jobId, toolAction: args.action === "cancel" ? "cancel" : "status" }, (a, pc) => exposureAnswer(a, pc));
       return viaPc(hub, grantId, args, { op: "job-action", jobId: args.jobId, jobAction: args.action }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Done." }));
     case "kesher_approve":
-      return viaPc(hub, grantId, args, { op: "approve", conversationId: args.conversationId, requestId: args.requestId, decision: args.decision, forMinutes: args.forMinutes }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Done." }));
+      return viaPc(hub, grantId, args, { op: "approve", conversationId: args.conversationId, requestId: args.requestId, decision: args.decision, forMinutes: args.forMinutes, edited: args.edited }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Done." }));
     case "list_devices":
       return toolResult({
         devices: hub.presence().map((d) => ({

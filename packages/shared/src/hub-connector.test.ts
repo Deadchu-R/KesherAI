@@ -57,6 +57,9 @@ test("connector approvals: approve needs ids and a decision; the allowance is on
   assert.deepEqual(parseConnectorQuery({ ...ids, op: "approve", decision: "allow", forMinutes: 10 }), { ...ids, op: "approve", decision: "allow", forMinutes: 10 });
   assert.equal(parseConnectorQuery({ ...ids, op: "approve", decision: "allow", forMinutes: 99999 })!.forMinutes, CONNECTOR_LIMITS.maxAllowMinutes);
   assert.equal(parseConnectorQuery({ ...ids, op: "approve", decision: "deny", forMinutes: 10 })!.forMinutes, undefined, "deny never carries an allowance");
+  assert.deepEqual(parseConnectorQuery({ ...ids, op: "approve", decision: "edit", edited: "https://a.example/", forMinutes: 10 }), { ...ids, op: "approve", decision: "edit", edited: "https://a.example/" }, "an edit is once");
+  for (const edited of [undefined, "  ", "x".repeat(4001)]) assert.equal(parseConnectorQuery({ ...ids, op: "approve", decision: "edit", edited }), null);
+  assert.equal(parseConnectorQuery({ ...ids, op: "approve", decision: "allow", edited: "x" })!.edited, undefined, "only an edit carries text");
 });
 
 test("connector approvals: answers are cleaned, capped, scrubbed and fitted", () => {

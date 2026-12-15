@@ -94,6 +94,8 @@ export interface ConnectorDeps {
   approvals?: {
     pending(): PendingApproval[];
     answer(conversationId: string, requestId: string, decision: "allow" | "deny", from: { id: string; kind: string }, forMinutes?: number): Promise<boolean>;
+    /** Allow once with the card's editable field changed; the PC's policy checks the edited step again. */
+    edit?(conversationId: string, requestId: string, edited: string): Promise<{ ok: boolean; text: string }>;
   };
   /** The PC's ComfyUI jobs and what Claude may do with one (comfy-jobs.ts); undefined from `list` when ComfyUI is not up. */
   modelJobs?: {
@@ -451,9 +453,13 @@ export class ConnectorDesk {
       case "approve": {
         const found = this.waiting().find((a) => a.conversationId === q.conversationId && a.requestId === q.requestId);
         if (!this.deps.approvals || !found) return { ok: false, text: "That card is no longer waiting." };
-        if (q.decision === "allow") {
+        if (q.decision === "allow" || q.decision === "edit") {
           if (!this.canAnswer()) return { ok: false, text: "The user has not let connected apps answer KesherAI's approval cards (KesherAI › Settings › Use KesherAI from other apps). Ask them to approve it in KesherAI." };
           if (lockedToUser(found)) return { ok: false, text: "This one needs the user's own approval in KesherAI (a dangerous command, screen control, or a step on a sensitive site)." };
+        }
+        if (q.decision === "edit") {
+          if (!this.deps.approvals.edit || !found.editField) return { ok: false, text: "This card cannot be edited: allow or deny it." };
+          return await this.deps.approvals.edit(found.conversationId, found.requestId, q.edited ?? "");
         }
         const minutes = q.decision === "allow" && found.forWhile !== false ? q.forMinutes : undefined;
         const done = await this.deps.approvals.answer(found.conversationId, found.requestId, q.decision === "allow" ? "allow" : "deny", FROM, minutes);
@@ -554,7 +560,7 @@ function toConnectorApproval(a: PendingApproval): ConnectorApproval {
     reason: a.reason.slice(0, CONNECTOR_LIMITS.reasonChars),
     ...(a.who ? { who: a.who.slice(0, 80) } : {}),
     ...(a.forWhile !== false ? { forWhile: true } : {}),
-    ...(lockedToUser(a) ? { locked: true } : {}),
+    ...(lockedToUser(a) ? { locked: true } : a.editField ? { editField: a.editField } : {}),
     ...(a.at ? { at: a.at } : {}),
   };
 }

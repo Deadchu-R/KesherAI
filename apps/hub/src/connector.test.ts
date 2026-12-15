@@ -573,8 +573,10 @@ test("kesher_approvals and kesher_approve: asked of the PC, sealed, scrubbed; ba
   const ok = await tool(hub, access, "kesher_approve", { conversationId: "c-1", requestId: "q-1", decision: "allow", forMinutes: 10 });
   assert.equal(ok.text, "Allowed once.");
   assert.deepEqual({ op: seen.at(-1)!.op, d: seen.at(-1)!.decision, m: seen.at(-1)!.forMinutes, c: seen.at(-1)!.conversationId }, { op: "approve", d: "allow", m: 10, c: "c-1" });
+  await tool(hub, access, "kesher_approve", { conversationId: "c-1", requestId: "q-1", decision: "edit", edited: "https://b.example/" });
+  assert.deepEqual([seen.at(-1)!.decision, seen.at(-1)!.edited], ["edit", "https://b.example/"]);
   const sent = seen.length;
-  for (const args of [{ conversationId: "c-1", requestId: "q-1", decision: "always" }, { conversationId: "../x", requestId: "q-1", decision: "allow" }, { conversationId: "c-1", decision: "deny" }]) {
+  for (const args of [{ conversationId: "c-1", requestId: "q-1", decision: "edit" }, { conversationId: "c-1", requestId: "q-1", decision: "always" }, { conversationId: "../x", requestId: "q-1", decision: "allow" }, { conversationId: "c-1", decision: "deny" }]) {
     assert.equal((await tool(hub, access, "kesher_approve", args)).isError, true, JSON.stringify(args));
   }
   assert.equal(seen.length, sent, "nothing was sent to the PC");

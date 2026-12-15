@@ -905,19 +905,21 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
    * @param requestId - From the `approval_request` event.
    * @param edit - Builds the edited input from the tool's name and the asked input (`applyControlEdit`), or an error.
    * @param feedback - Optional note for the model.
+   * @param by - Who edited: the owner (default) or a connected app.
    * @returns `ok`, or why not: `gone` (no such request waits), `invalid` (the edit itself is wrong) or `blocked`.
    */
   async approveEdited(
     requestId: string,
     edit: (name: string, input: Record<string, unknown>) => { input: Record<string, unknown>; summary: string } | { error: string },
     feedback?: string,
+    by: "user" | "app" = "user",
   ): Promise<{ ok: true } | { ok: false; why: "gone" | "invalid" | "blocked"; reason: string }> {
     const check = this.editChecks.get(requestId);
     if (!this.approvals.has(requestId)) return { ok: false, why: "gone", reason: "That request is no longer waiting." };
     if (!check) return { ok: false, why: "invalid", reason: "This action cannot be edited." };
     const made = edit(check.name, check.input);
     if ("error" in made) return { ok: false, why: "invalid", reason: made.error };
-    const verdict = await check.recheck(made.input, made.summary).catch((e: Error) => ({ action: "deny" as const, reason: `The safety check failed (${e.message}).` }));
+    const verdict = await check.recheck(made.input, made.summary, by).catch((e: Error) => ({ action: "deny" as const, reason: `The safety check failed (${e.message}).` }));
     if (verdict.action === "deny") return { ok: false, why: "blocked", reason: verdict.reason };
     // The card may have been answered (or timed out) while the edit was checked.
     const resolve = this.approvals.get(requestId);

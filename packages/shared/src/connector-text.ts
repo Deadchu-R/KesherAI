@@ -75,7 +75,7 @@ export function agentsText(agents: readonly ConnectorAgent[]): string {
  */
 export function approvalsText(items: readonly ConnectorApproval[], canAnswer: boolean | undefined): string {
   if (!items.length) return "Nothing waits for approval.";
-  const lines = items.map((a) => `${a.requestId} (chat ${a.conversationId}) ${a.tool}${a.who ? ` by ${a.who}` : ""} · ${a.reason}${a.locked ? " [only the user may allow this, in KesherAI]" : ""}\n${a.preview}`);
+  const lines = items.map((a) => `${a.requestId} (chat ${a.conversationId}) ${a.tool}${a.who ? ` by ${a.who}` : ""} · ${a.reason}${a.locked ? " [only the user may allow this, in KesherAI]" : a.editField ? ` [can be edited: ${a.editField}]` : ""}\n${a.preview}`);
   return [...lines, canAnswer === false ? "The PC does not let the connector answer these (KesherAI › Settings › Use KesherAI from other apps › let the connected app answer approval cards)." : ""].filter(Boolean).join("\n\n");
 }
 
