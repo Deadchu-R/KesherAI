@@ -4,14 +4,66 @@
  "mocks": [],
  "boards": [
   {
+   "id": "AppearanceLiquidGlassInChat",
+   "title": "ערכות הנושא בפאנל הצ׳אט עם זכוכית נוזלית בגוון",
+   "titleEn": "Theme presets in the chat panel with Liquid Glass set to Tinted",
+   "route": "#/c/c92",
+   "locale": "en",
+   "viewports": ["desktop", "phone"],
+   "height": { "desktop": 900, "phone": 844 },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c92",
+     "method": "GET",
+     "json": {
+      "id": "c92",
+      "projectId": null,
+      "title": "Appearance in chat",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": { "$ago": "30m" },
+      "updatedAt": { "$ago": "2m" },
+      "messageCount": 2,
+      "session": {
+       "id": "c92",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       { "seq": 1, "at": { "$ago": "10m" }, "type": "user", "text": "Open Appearance settings." },
+       { "seq": 2, "at": { "$ago": "9m" }, "type": "tool_call", "callId": "c92k0", "name": "open_in_chat", "input": { "item": "#/settings/appearance" } },
+       { "seq": 3, "at": { "$ago": "8m" }, "type": "tool_result", "callId": "c92k0", "name": "open_in_chat", "ok": true, "output": "Opened in the chat: #/settings/appearance\nThe user sees it in the side panel." },
+       { "seq": 4, "at": { "$ago": "7m" }, "type": "assistant", "turn": 1, "text": "Appearance settings are open in the panel." }
+      ]
+     }
+    },
+    { "url": "**/api/conversations/c92/events*", "body": ": hi\n\n", "contentType": "text/event-stream" },
+    { "url": "**/api/appearance", "method": "GET", "json": { "appearance": { "preset": "liquid-glass", "glass": "tinted" }, "canUndo": true } },
+    { "url": "**/api/appearance/saved", "method": "GET", "json": { "looks": [] } },
+    { "url": "**/api/figma", "method": "GET", "json": { "connected": false } }
+   ],
+   "steps": [
+    { "wait": ".item-card" },
+    { "click": ".item-card" },
+    { "wait": ".page-panel-body .look-glass input[aria-valuetext='Tinted']" }
+   ]
+  },
+  {
    "viewports": [
     "desktop",
     "phone"
    ],
    "locale": "he",
    "id": "AppearanceDefault",
-   "title": "הגדרות › מראה: \"בטל שינוי\" אפור, \"תגיד במילים\", רקע מהאינטרנט, \"עוד לא שמרת מראות\", מראות מוכנים (גרפיט מסומן) וצבעים",
-   "titleEn": "Settings › Appearance: Undo greyed out, \"Say it in words\", web background, \"No saved looks yet\", ready-made looks (Graphite on) and colours",
+   "title": "הגדרות › מראה: שש ערכות נושא, קשר כהה מסומנת, ומחוון שקיפות הזכוכית",
+   "titleEn": "Settings › Appearance: six theme presets, Kesher Dark selected, and the Liquid Glass slider",
    "route": "#/settings/appearance",
    "height": {
     "desktop": 1300,

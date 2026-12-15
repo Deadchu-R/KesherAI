@@ -1703,17 +1703,33 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 .look h3 { margin: 10px 0 0; font-size: var(--fs-3); font-weight: 600; color: var(--muted); }
 .look-words { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: var(--radius); background: var(--accent-soft); }
 .look-words label { font-weight: 600; }
-.look-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+.look-presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 118px), 1fr)); gap: var(--sp-2); }
 .look-preset { display: flex; flex-direction: column; gap: var(--sp-2); height: auto; padding: var(--sp-2); text-align: start; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); }
-.look-preset.on { border-color: var(--accent); }
+.look-preset.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .look-mine { position: relative; display: inline-flex; }
 .look-mine .look-preset { width: 100%; }
 .look-mine-del { position: absolute; top: 4px; inset-inline-end: 4px; width: 26px; height: 26px; min-height: 0; padding: 0; border-radius: 50%; font-size: 12px; background: var(--panel); opacity: 0.85; }
-.look-swatch { position: relative; height: 58px; border-radius: var(--radius-sm); border: 1px solid var(--border); overflow: hidden; }
+.look-swatch { --glass-opacity: 100%; position: relative; align-self: stretch; height: 58px; border-radius: var(--radius-sm); border: 1px solid var(--border); overflow: hidden; }
 .look-swatch i { position: absolute; bottom: 8px; height: 14px; border-radius: 4px; }
 .look-swatch i:first-child { inset-inline-start: 8px; width: 46%; }
 .look-swatch i:last-of-type { inset-inline-end: 8px; width: 22%; }
 .look-swatch b { position: absolute; top: 6px; inset-inline-start: 10px; font-size: 16px; }
+.look-glass { display: grid; gap: var(--sp-1); max-width: 360px; }
+.look-glass input { width: 100%; margin: 0; accent-color: var(--accent); }
+.look-glass-labels { display: flex; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-2); color: var(--muted); }
+.look-glass-labels .on { color: var(--text); font-weight: 600; }
+[data-glass="clear"] { --glass-opacity: 36%; --glass-filter: saturate(145%) blur(10px); }
+[data-glass="balanced"] { --glass-opacity: 62%; --glass-filter: saturate(135%) blur(16px); }
+[data-glass="tinted"] { --glass-opacity: 86%; --glass-filter: saturate(120%) blur(22px); }
+:root[data-preset="liquid-glass"] :is(.appbar, .phone-tabs, .composer .box, .home-composer .box, .look) {
+  background: color-mix(in srgb, var(--panel) var(--glass-opacity), transparent);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+:root[data-preset="liquid-glass"] .look-swatch[data-glass] i:first-child { border: 1px solid rgb(255 255 255 / 0.26); }
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-glass] { --glass-opacity: 100%; --glass-filter: none; }
+}
 .look-colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--sp-2); }
 .look .look-color { display: flex; flex-direction: row; align-items: center; gap: var(--sp-2); font-size: 13.5px; color: var(--text); }
 .look-color input[type="color"] { width: 36px; height: 30px; padding: 0; border: 1px solid var(--border-strong); border-radius: 8px; background: none; cursor: pointer; }

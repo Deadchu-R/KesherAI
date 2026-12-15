@@ -11,6 +11,11 @@ export const APPEARANCE_COLORS = ["bg", "panel", "panel-2", "raised", "text", "m
 /** One of APPEARANCE_COLORS. */
 export type AppearanceColor = (typeof APPEARANCE_COLORS)[number];
 
+/** The three levels of translucency in the Liquid Glass preset, from clear to tinted. */
+export const APPEARANCE_GLASS_LEVELS = ["clear", "balanced", "tinted"] as const;
+/** A supported Liquid Glass translucency level. */
+export type AppearanceGlass = (typeof APPEARANCE_GLASS_LEVELS)[number];
+
 /** Fonts that ship with KesherAI (no download, work offline). The first is the default. */
 export const APPEARANCE_FONTS: Array<{ id: string; title: string; stack: string; hebrew: boolean }> = [
   { id: "heebo", title: "Heebo", stack: "Heebo, Rubik, system-ui, sans-serif", hebrew: true },
@@ -29,6 +34,7 @@ export const APPEARANCE_NAV_GROUPS = ["create", "work", "assistant", "system"] a
 export interface Appearance {
   /** A ready-made look the rest is applied on top of. */
   preset?: string;
+  glass?: AppearanceGlass;
   colors?: Partial<Record<AppearanceColor, string>>;
   /** An id from APPEARANCE_FONTS. */
   font?: string;
@@ -95,15 +101,76 @@ export const PHONE_TABS = ["chats", "new", "tools", "settings"] as const;
 /** One button of the phone bar. */
 export type PhoneTab = (typeof PHONE_TABS)[number];
 
-/** Ready-made looks. Graphite is the default look. */
-export const APPEARANCE_PRESETS: Array<{ id: string; title: { en: string; he: string }; look: Appearance }> = [
-  { id: "graphite", title: { en: "Graphite (default)", he: "גרפיט (ברירת מחדל)" }, look: {} },
+type Oklch = readonly [lightness: number, chroma: number, hue: number];
+type Palette = Record<AppearanceColor, Oklch>;
+
+function palette(bg: Oklch, panel: Oklch, field: Oklch, raised: Oklch, text: Oklch, muted: Oklch, accent: Oklch): Palette {
+  return { bg, panel, "panel-2": field, raised, text, muted, accent };
+}
+
+function paletteHex([l, c, h]: Oklch): string {
+  const angle = h * Math.PI / 180;
+  const a = c * Math.cos(angle);
+  const b = c * Math.sin(angle);
+  // Convert through LMS to linear sRGB, then encode the channels for native colour inputs.
+  const long = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const medium = (l - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const short = (l - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const channels = [
+    4.0767416621 * long - 3.3077115913 * medium + 0.2309699292 * short,
+    -1.2684380046 * long + 2.6097574011 * medium - 0.3413193965 * short,
+    -0.0041960863 * long - 0.7034186147 * medium + 1.707614701 * short,
+  ];
+  return "#" + channels.map((value) => {
+    const linear = Math.max(0, Math.min(1, value));
+    const srgb = linear <= 0.0031308 ? 12.92 * linear : 1.055 * linear ** (1 / 2.4) - 0.055;
+    return Math.round(srgb * 255).toString(16).padStart(2, "0");
+  }).join("");
+}
+
+type Preset = { id: string; title: { en: string; he: string }; look: Appearance };
+type OklchPreset = Preset & { tokens: Record<AppearanceColor, string> };
+
+function preset(id: string, en: string, he: string, colors: Palette, look: Appearance = {}): OklchPreset {
+  const hex = {} as Record<AppearanceColor, string>;
+  const tokens = {} as Record<AppearanceColor, string>;
+  for (const key of APPEARANCE_COLORS) {
+    hex[key] = paletteHex(colors[key]);
+    tokens[key] = `oklch(${colors[key].join(" ")})`;
+  }
+  return { id, title: { en, he }, look: { ...look, colors: hex }, tokens };
+}
+
+/** Theme choices shown in Appearance. The hex equivalents serve native colour inputs and browser chrome. */
+export const THEME_PRESETS = [
+  preset("graphite", "Kesher Dark", "קשר כהה", palette(
+    [.18264, .00202, 286.2], [.20989, .0039, 286.06], [.24053, .00566, 285.97], [.28254, .00726, 285.93],
+    [.94639, .00133, 286.37], [.66909, .01168, 286.08], [.74421, .13296, 277.46],
+  )),
+  preset("kesher-light", "Kesher Light", "קשר בהיר", palette(
+    [.974, .006, 265], [.996, .002, 265], [.947, .012, 265], [.913, .02, 265], [.233, .024, 265], [.486, .033, 265], [.478, .174, 271],
+  )),
+  preset("liquid-glass", "Liquid Glass", "זכוכית נוזלית", palette(
+    [.244, .066, 269], [.341, .073, 266], [.386, .081, 270], [.452, .091, 273], [.964, .017, 245], [.807, .039, 254], [.838, .104, 211],
+  ), { background: { kind: "gradient", from: "#21214b", to: "#183b55", angle: 145 } }),
+  preset("fulldark", "OLED Midnight", "חצות OLED", palette(
+    [0, 0, 0], [.148, .006, 275], [.191, .012, 274], [.238, .02, 274], [.970, .006, 270], [.733, .023, 273], [.73, .146, 278],
+  ), { background: { kind: "plain" }, motion: "none" }),
+  preset("warm-paper", "Warm Paper", "נייר חמים", palette(
+    [.947, .031, 80], [.979, .022, 82], [.924, .039, 78], [.888, .05, 75], [.279, .045, 55], [.471, .046, 62], [.452, .121, 48],
+  )),
+  preset("contrast", "High Contrast", "ניגודיות גבוהה", palette(
+    [0, 0, 0], [.164, 0, 0], [.2, 0, 0], [.252, 0, 0], [1, 0, 0], [.857, 0, 0], [.883, .149, 90],
+  ), { fontSize: 16, motion: "none" }),
+];
+
+/** All supported preset IDs, including looks saved before the OKLCH picker. */
+export const APPEARANCE_PRESETS: Preset[] = [
+  ...THEME_PRESETS,
   { id: "midnight", title: { en: "Midnight", he: "חצות" }, look: { colors: { bg: "#0b0d14", panel: "#11141f", "panel-2": "#171b2a", raised: "#202538", text: "#e8ebf4", muted: "#9aa3b8", accent: "#7cc4ff" } } },
   { id: "paper", title: { en: "Paper (light)", he: "נייר (בהיר)" }, look: { colors: { bg: "#f6f5f2", panel: "#ffffff", "panel-2": "#f0efeb", raised: "#e7e5df", text: "#1d1d1f", muted: "#6b6b73", accent: "#4f5bd5" } } },
   { id: "forest", title: { en: "Forest", he: "יער" }, look: { colors: { bg: "#101411", panel: "#151b17", "panel-2": "#1b231e", raised: "#243029", text: "#e9efe9", muted: "#94a398", accent: "#7fd6a0" } } },
   { id: "sunset", title: { en: "Sunset", he: "שקיעה" }, look: { colors: { accent: "#ffa27a" }, background: { kind: "gradient", from: "#1a1214", to: "#121213", angle: 160 } } },
-  { id: "fulldark", title: { en: "Full dark (night, OLED, HDR)", he: "חושך מלא (לילה, OLED, HDR)" }, look: { colors: { bg: "#000000", panel: "#0a0a0b", "panel-2": "#141416", raised: "#202024", text: "#f4f4f6", muted: "#a8a8b3", accent: "#8f9aff" }, background: { kind: "plain" }, motion: "none" } },
-  { id: "contrast", title: { en: "High contrast", he: "ניגודיות גבוהה" }, look: { colors: { bg: "#000000", panel: "#0d0d0d", "panel-2": "#161616", raised: "#222222", text: "#ffffff", muted: "#c8c8c8", accent: "#ffd34d" }, fontSize: 16 } },
 ];
 
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
@@ -131,6 +198,7 @@ export function cleanAppearance(input: unknown): Appearance {
   const o = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const out: Appearance = {};
   if (typeof o.preset === "string" && APPEARANCE_PRESETS.some((p) => p.id === o.preset)) out.preset = o.preset;
+  if (o.glass === "clear" || o.glass === "balanced" || o.glass === "tinted") out.glass = o.glass;
   if (o.colors && typeof o.colors === "object") {
     const colors: Partial<Record<AppearanceColor, string>> = {};
     for (const k of APPEARANCE_COLORS) {
@@ -362,6 +430,15 @@ export function cleanCss(css: string): string {
 export function resolveAppearance(a: Appearance): Appearance {
   const base = APPEARANCE_PRESETS.find((p) => p.id === a.preset)?.look ?? {};
   return { ...base, ...a, colors: { ...base.colors, ...a.colors } };
+}
+
+/**
+ * @param a - The saved look, whose explicit colours override the preset.
+ * @returns CSS colours in their native colour space.
+ */
+export function appearanceTokens(a: Appearance): NonNullable<Appearance["colors"]> {
+  const base = THEME_PRESETS.find((p) => p.id === a.preset);
+  return base ? { ...base.tokens, ...a.colors } : resolveAppearance(a).colors ?? {};
 }
 
 /** @returns Whether a colour is light (for the light colour scheme and for text on the accent). */

@@ -11,10 +11,10 @@
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <title>KesherAI</title>
-    <!-- No white flash while the app loads: the dark (or light) page colour before any CSS file arrives. -->
+    <!-- The boot guard restores the cached paint before the app stylesheet and theme engine take over. -->
     <style>
-      html:has([data-boot-wait]), body:has([data-boot-wait]) { background: #121213; color: #e8e8ea; }
-      @media (prefers-color-scheme: light) { html:has([data-boot-wait]), body:has([data-boot-wait]) { background: #fafafa; color: #1d1d1f; } }
+      html { background: var(--boot-background, var(--bg, #121213)); }
+      body:has([data-boot-wait]) { margin: 0; background: var(--boot-background, var(--bg, #121213)); color: var(--boot-text, var(--text, #ededee)); }
     </style>
     <!-- A white window for ever becomes a note with Reload (public/boot-guard.js). -->
     <script src="./boot-guard.js"></script>

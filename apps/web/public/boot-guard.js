@@ -6,6 +6,25 @@
  * The app marks itself as drawn with `window.__kesherBooted = true` (main.tsx).
  */
 (function () {
+  try {
+    var paint = JSON.parse(localStorage.getItem("kesher.look.paint") || "null");
+    var hex = /^#[0-9a-f]{6}$/i;
+    if (paint && hex.test(paint.bg) && hex.test(paint.text)) {
+      var rootStyle = document.documentElement.style;
+      var gradient = paint.gradient;
+      var background = gradient && hex.test(gradient.from) && hex.test(gradient.to) && Number.isFinite(gradient.angle)
+        ? "linear-gradient(" + gradient.angle + "deg, " + gradient.from + ", " + gradient.to + ") fixed"
+        : paint.bg;
+      rootStyle.setProperty("--boot-background", background);
+      rootStyle.setProperty("--boot-text", paint.text);
+      rootStyle.colorScheme = paint.light === true ? "light" : "dark";
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", paint.bg);
+    }
+  } catch {
+    /* The app will fetch the look if storage is unavailable. */
+  }
+
   var WAIT_MS = 15000;
   var AUTO_KEY = "kesher-boot-reloaded";
   var he = (function () {

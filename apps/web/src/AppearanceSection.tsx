@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { APPEARANCE_COLORS, APPEARANCE_FONTS, APPEARANCE_PRESETS, HOME_SECTIONS, PHONE_TABS, resolveAppearance, type Appearance, type AppearanceColor } from "@kesher/shared";
+import { useEffect, useId, useRef, useState } from "react";
+import { APPEARANCE_COLORS, APPEARANCE_FONTS, APPEARANCE_GLASS_LEVELS, HOME_SECTIONS, PHONE_TABS, THEME_PRESETS, appearanceTokens, resolveAppearance, type Appearance, type AppearanceColor, type AppearanceGlass } from "@kesher/shared";
 import { api, withToken } from "./api";
 import { applyAppearance, saveAppearance, undoAppearance, useAppearance } from "./appearance";
 import { getLocale, t, he$ } from "./i18n";
@@ -27,6 +27,24 @@ const TAB_NAMES: Record<string, [string, string]> = { chats: ["צ'אטים", "Ch
 
 /** The default colours (styles.css), for the pickers when nothing is set. */
 const DEFAULTS: Record<AppearanceColor, string> = { bg: "#121213", panel: "#18181a", "panel-2": "#1f1f22", raised: "#29292d", text: "#ededee", muted: "#94949c", accent: "#98a3ff" };
+const GLASS_NAMES: Record<AppearanceGlass, [string, string]> = {
+  clear: ["שקוף", "Clear"],
+  balanced: ["מאוזן", "Balanced"],
+  tinted: ["עם גוון", "Tinted"],
+};
+
+function swatch(a: Appearance) {
+  const c = { ...DEFAULTS, ...appearanceTokens(a) };
+  const bg = resolveAppearance(a).background;
+  const background = bg?.kind === "gradient" ? `linear-gradient(${bg.angle ?? 160}deg, ${bg.from}, ${bg.to})` : bg?.kind === "image" ? `center / cover url("${withToken(`/api/assets/${bg.assetId}`)}"), ${c.bg}` : c.bg;
+  return (
+    <span aria-hidden="true" className="look-swatch" data-glass={a.preset === "liquid-glass" ? a.glass ?? "balanced" : undefined} style={{ background }}>
+      <i style={{ background: `color-mix(in srgb, ${c.panel} var(--glass-opacity, 100%), transparent)` }} />
+      <i style={{ background: c.accent }} />
+      <b style={{ color: c.text }}>Aa</b>
+    </span>
+  );
+}
 
 /**
  * Settings → Appearance: ready-made looks, colours, font, sizes, spacing,
@@ -40,7 +58,10 @@ export function AppearanceSection() {
   const [cssDraft, setCssDraft] = useState<string | null>(null);
   const [found, setFound] = useState<string[]>([]);
   const timer = useRef<number | undefined>(undefined);
+  const glassId = useId();
   const look = resolveAppearance(saved);
+  const glass = saved.glass ?? "balanced";
+  const hasGlass = saved.preset === "liquid-glass";
 
   const [myLooks, setMyLooks] = useState<Array<{ name: string; appearance: Appearance }>>([]);
   const [lookName, setLookName] = useState("");
@@ -73,24 +94,14 @@ export function AppearanceSection() {
   };
   const deleteLook = (name: string) =>
     void api<{ looks: Array<{ name: string; appearance: Appearance }> }>(`/api/appearance/saved?name=${encodeURIComponent(name)}`, { method: "DELETE" }).then((r) => setMyLooks(r.looks), (e: Error) => toast(e.message));
-  const swatch = (a: Appearance) => {
-    const c = { ...DEFAULTS, ...APPEARANCE_PRESETS.find((p) => p.id === (a.preset ?? "graphite"))?.look.colors, ...a.colors };
-    const bg = a.background;
-    const background = bg?.kind === "gradient" ? `linear-gradient(${bg.angle ?? 160}deg, ${bg.from}, ${bg.to})` : bg?.kind === "image" ? `center / cover url("${withToken(`/api/assets/${bg.assetId}`)}"), ${c.bg}` : c.bg;
-    return (
-      <span className="look-swatch" style={{ background }}>
-        <i style={{ background: c.panel }} />
-        <i style={{ background: c.accent }} />
-        <b style={{ color: c.text }}>Aa</b>
-      </span>
-    );
-  };
-
   /** Shows a change at once; saves it a moment later (sliders and colour pickers send many). */
   const change = (next: Appearance, now = false) => {
     applyAppearance(next);
     window.clearTimeout(timer.current);
-    const save = () => void saveAppearance(next).then(setCanUndo, (e: Error) => toast(e.message));
+    const save = () => {
+      timer.current = undefined;
+      void saveAppearance(next).then(setCanUndo, (e: Error) => toast(e.message));
+    };
     if (now) save();
     else timer.current = window.setTimeout(save, 450);
   };
@@ -148,11 +159,39 @@ export function AppearanceSection() {
     <section className="card stack look">
       <div className="row">
         <h2 className="grow">{L("מראה", "Appearance")}</h2>
-        <button type="button" disabled={!canUndo} onClick={() => void undoAppearance().then(setCanUndo, (e: Error) => toast(e.message))}>{L("בטל שינוי", "Undo")}</button>
+        <button type="button" disabled={!canUndo} onClick={() => {
+          if (timer.current !== undefined) change(saved, true);
+          void undoAppearance().then(setCanUndo, (e: Error) => toast(e.message));
+        }}>{L("בטל שינוי", "Undo")}</button>
         <button type="button" onClick={() => { change({}, true); toast(L("העיצוב אופס לברירת המחדל. \"בטל שינוי\" מחזיר.", "Back to the default look. Undo brings yours back.")); }}>↺ {L("איפוס עיצוב לברירת מחדל", "Reset to the default look")}</button>
       </div>
 
       <small className="muted">{L("כל שינוי כאן חל מיד ונשמר לבד, בלי כפתור אישור. \"בטל שינוי\" מחזיר צעד אחורה.", "Every change here applies at once and saves itself; no Apply button needed. Undo goes back a step.")}</small>
+
+      <h3>{L("ערכות נושא", "Theme presets")}</h3>
+      <div className="look-presets">
+        {THEME_PRESETS.map((p) => {
+          const on = (saved.preset ?? "graphite") === p.id;
+          return (
+            <button key={p.id} type="button" className={`look-preset${on ? " on" : ""}`} aria-pressed={on} onClick={() => change({ ...saved, preset: p.id, colors: undefined, background: undefined }, true)}>
+              {swatch({ preset: p.id, glass })}
+              <span>{L(p.title.he, p.title.en)}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="look-glass">
+        <label htmlFor={glassId}>{L("שקיפות הזכוכית הנוזלית", "Liquid Glass transparency")}</label>
+        <input id={glassId} type="range" min={0} max={APPEARANCE_GLASS_LEVELS.length - 1} step={1}
+          value={APPEARANCE_GLASS_LEVELS.indexOf(glass)} disabled={!hasGlass}
+          aria-valuetext={L(...GLASS_NAMES[glass])}
+          onChange={(e) => patch({ glass: APPEARANCE_GLASS_LEVELS[e.currentTarget.valueAsNumber] })} />
+        <div className="look-glass-labels" aria-hidden="true">
+          {APPEARANCE_GLASS_LEVELS.map((level) => (
+            <span key={level} className={level === glass ? "on" : undefined}>{L(...GLASS_NAMES[level])}</span>
+          ))}
+        </div>
+      </div>
 
       <div className="look-words">
         <label htmlFor="look-words">{L("תגיד במילים, והמודל המקומי ישנה", "Say it in words, and the local model changes it")}</label>
@@ -190,24 +229,6 @@ export function AppearanceSection() {
       ) : (
         <small className="muted">{L("עוד לא שמרת מראות. עצב כמו שאתה אוהב ושמור בשם, כדי לחזור אליו בלחיצה.", "No saved looks yet. Make one you like and save it by name to come back to it in one tap.")}</small>
       )}
-
-      <h3>{L("מראות מוכנים", "Ready-made looks")}</h3>
-      <div className="look-presets">
-        {APPEARANCE_PRESETS.map((p) => {
-          const c = { ...DEFAULTS, ...p.look.colors };
-          const on = (saved.preset ?? "graphite") === p.id && !saved.colors;
-          return (
-            <button key={p.id} type="button" className={`look-preset${on ? " on" : ""}`} aria-pressed={on} onClick={() => change({ ...saved, preset: p.id, colors: undefined, background: p.look.background }, true)}>
-              <span className="look-swatch" style={{ background: p.look.background?.kind === "gradient" ? `linear-gradient(${p.look.background.angle ?? 160}deg, ${p.look.background.from}, ${p.look.background.to})` : c.bg }}>
-                <i style={{ background: c.panel }} />
-                <i style={{ background: c.accent }} />
-                <b style={{ color: c.text }}>Aa</b>
-              </span>
-              <span>{getLocale() === "he" ? p.title.he : p.title.en}</span>
-            </button>
-          );
-        })}
-      </div>
 
       <h3>{L("צבעים", "Colours")}</h3>
       <div className="look-colors">
