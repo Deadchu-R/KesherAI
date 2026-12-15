@@ -1,0 +1,330 @@
+{
+  "group": "הגדרות · Settings",
+  "mocks": [
+    {
+      "url": "**/api/parts",
+      "json": {
+        "simple": false,
+        "parts": []
+      }
+    },
+    {
+      "url": "**/api/plugins/ui",
+      "json": {
+        "pages": [],
+        "panels": [],
+        "surfaces": [],
+        "styles": [],
+        "composerActions": []
+      }
+    },
+    {
+      "url": "**/api/memory",
+      "method": "GET",
+      "json": {
+        "topics": [
+          {
+            "id": "t1",
+            "title": "עליך",
+            "updatedAt": "2026-11-29T08:00:00Z",
+            "facts": [
+              {
+                "text": "מפתח משחקים, כותב בעברית",
+                "at": "2026-11-28T08:00:00Z",
+                "source": "you"
+              },
+              {
+                "text": "מעדיף תשובות קצרות",
+                "at": "2026-11-28T08:00:00Z",
+                "source": "you"
+              }
+            ]
+          },
+          {
+            "id": "t2",
+            "title": "פרויקטים",
+            "updatedAt": "2026-11-29T08:00:00Z",
+            "facts": [
+              {
+                "text": "KesherAI: אפליקציה מקומית",
+                "at": "2026-11-28T08:00:00Z",
+                "source": "you"
+              }
+            ]
+          }
+        ],
+        "paused": false,
+        "auto": true,
+        "recap": false,
+        "isolated": [],
+        "projects": {},
+        "recapItems": []
+      }
+    },
+    {
+      "url": "**/api/settings",
+      "method": "GET",
+      "json": {
+        "quickAsk": {
+          "localModel": "models/Qwen3.5-4B-Q4_K_M.gguf",
+          "device": "gpu",
+          "daytime": true,
+          "idleMinutes": 10,
+          "parallel": 2
+        }
+      }
+    },
+    {
+      "url": "**/api/connector-tools",
+      "method": "GET",
+      "json": {
+        "connectorOn": true,
+        "areas": [],
+        "pending": [],
+        "recent": [],
+        "log": []
+      }
+    },
+    {
+      "url": "**/api/quick-ask/models",
+      "method": "GET",
+      "json": {
+        "models": [
+          {
+            "name": "Qwen3.5-4B-Q4_K_M",
+            "path": "models/Qwen3.5-4B-Q4_K_M.gguf",
+            "sizeGiB": 3.4,
+            "small": true
+          },
+          {
+            "name": "Qwen3.5-27B-Q4_K_M",
+            "path": "models/Qwen3.5-27B-Q4_K_M.gguf",
+            "sizeGiB": 15.4,
+            "small": false
+          }
+        ],
+        "loaded": [
+          {
+            "device": "gpu",
+            "path": "models/Qwen3.5-4B-Q4_K_M.gguf",
+            "slots": 2
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/design-quick-answers-he",
+      "method": "GET",
+      "json": {
+        "id": "design-quick-answers-he",
+        "projectId": null,
+        "title": "תשובות מהירות בצ׳אט: הגדרות המחבר בפאנל",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "30m"
+        },
+        "updatedAt": {
+          "$ago": "2m"
+        },
+        "messageCount": 6,
+        "session": {
+          "id": "design-quick-answers-he",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "10m"
+            },
+            "type": "user",
+            "text": "פתח את הגדרות התשובות המהירות."
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "9m"
+            },
+            "type": "tool_call",
+            "callId": "design-quick-answers-he-open",
+            "name": "open_in_chat",
+            "input": {
+              "item": "#/settings/connector"
+            }
+          },
+          {
+            "seq": 3,
+            "at": {
+              "$ago": "8m"
+            },
+            "type": "tool_result",
+            "callId": "design-quick-answers-he-open",
+            "name": "open_in_chat",
+            "ok": true,
+            "output": "Opened in the chat: #/settings/connector\nThe user sees it in the side panel."
+          },
+          {
+            "seq": 4,
+            "at": {
+              "$ago": "7m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "הגדרות התשובות המהירות פתוחות במחבר."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/design-quick-answers-he/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    },
+    {
+      "url": "**/api/conversations/design-quick-answers-en",
+      "method": "GET",
+      "json": {
+        "id": "design-quick-answers-en",
+        "projectId": null,
+        "title": "תשובות מהירות בצ׳אט באנגלית: הגדרות המחבר בפאנל",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "30m"
+        },
+        "updatedAt": {
+          "$ago": "2m"
+        },
+        "messageCount": 6,
+        "session": {
+          "id": "design-quick-answers-en",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "10m"
+            },
+            "type": "user",
+            "text": "Open the Quick answers settings."
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "9m"
+            },
+            "type": "tool_call",
+            "callId": "design-quick-answers-en-open",
+            "name": "open_in_chat",
+            "input": {
+              "item": "#/settings/connector"
+            }
+          },
+          {
+            "seq": 3,
+            "at": {
+              "$ago": "8m"
+            },
+            "type": "tool_result",
+            "callId": "design-quick-answers-en-open",
+            "name": "open_in_chat",
+            "ok": true,
+            "output": "Opened in the chat: #/settings/connector\nThe user sees it in the side panel."
+          },
+          {
+            "seq": 4,
+            "at": {
+              "$ago": "7m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "Quick answers settings are open under Connector."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/design-quick-answers-en/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    }
+  ],
+  "boards": [
+    {
+      "id": "SettingsQuickAnswersChat",
+      "title": "תשובות מהירות בצ׳אט: הגדרות המחבר בפאנל",
+      "titleEn": "Quick answers in chat: Connector settings panel",
+      "route": "#/c/design-quick-answers-he",
+      "locale": "he",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 844
+      },
+      "steps": [
+        {
+          "wait": ".item-card"
+        },
+        {
+          "click": ".item-card"
+        },
+        {
+          "wait": ".page-panel-body .settings-body > section:has(select[aria-label=\"מודל לתשובות מהירות\"]) select:has(option[value=\"models/Qwen3.5-4B-Q4_K_M.gguf\"])"
+        },
+        {
+          "top": ".page-panel-body .settings-body > section:has(select[aria-label=\"מודל לתשובות מהירות\"])"
+        }
+      ]
+    },
+    {
+      "id": "SettingsQuickAnswersChatEn",
+      "title": "תשובות מהירות בצ׳אט באנגלית: הגדרות המחבר בפאנל",
+      "titleEn": "Quick answers in English chat: Connector settings panel",
+      "route": "#/c/design-quick-answers-en",
+      "locale": "en",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 844
+      },
+      "steps": [
+        {
+          "wait": ".item-card"
+        },
+        {
+          "click": ".item-card"
+        },
+        {
+          "wait": ".page-panel-body .settings-body > section:has(select[aria-label=\"Quick-answer model\"]) select:has(option[value=\"models/Qwen3.5-4B-Q4_K_M.gguf\"])"
+        },
+        {
+          "top": ".page-panel-body .settings-body > section:has(select[aria-label=\"Quick-answer model\"])"
+        }
+      ]
+    }
+  ]
+}
