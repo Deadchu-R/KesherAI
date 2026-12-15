@@ -1,0 +1,80 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-15T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/task-inbox?fields=summary&tz=*",
+   "method": "GET",
+   "json": {
+    "settings": {
+     "enabled": true,
+     "branch": "design-inbox",
+     "fetchMinutes": 10,
+     "dailyCap": 10,
+     "maxMinutes": 30,
+     "model": "",
+     "allowedPaths": [],
+     "forbiddenPaths": [],
+     "commands": [],
+     "codex": {
+      "enabled": false
+     }
+    },
+    "today": {
+     "date": "2026-12-15",
+     "used": 0
+    },
+    "busy": {
+     "free": true,
+     "reasons": [],
+     "games": 0
+    },
+    "runHere": true,
+    "tasks": [],
+    "codex": {
+     "installed": true,
+     "version": "0.77.0",
+     "account": "chatgpt",
+     "loggedIn": true,
+     "used": 0
+    }
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "CodexCardOff",
+   "title": "תיבת המשימות › Codex כבוי: השדות מוצגים, הניסיון יתחיל בהפעלה",
+   "titleEn": "Task inbox › Codex off: settings stay visible and the trial starts when enabled",
+   "route": "#/settings/inbox",
+   "locale": "he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "steps": [
+    {
+     "wait": ".tinbox-codex select:disabled"
+    }
+   ],
+   "shot": ".tinbox-codex"
+  },
+  {
+   "id": "CodexCardOffEn",
+   "title": "תיבת המשימות › Codex כבוי: השדות מוצגים, הניסיון יתחיל בהפעלה",
+   "titleEn": "Task inbox › Codex off: settings stay visible and the trial starts when enabled",
+   "route": "#/settings/inbox",
+   "locale": "en",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "steps": [
+    {
+     "wait": ".tinbox-codex select:disabled"
+    }
+   ],
+   "shot": ".tinbox-codex"
+  }
+ ]
+}

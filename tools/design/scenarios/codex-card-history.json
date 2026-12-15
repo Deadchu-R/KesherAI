@@ -1,0 +1,158 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-15T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/assets/index-*.js",
+   "method": "GET",
+   "contentType": "application/javascript",
+   "body": "// Restore the settings rows from cfc3225 / f08bf2b using the live card and its CSS.\nconst original = location.hash.endsWith('?before=queue');\nconst restore = new MutationObserver(() => {\n  const card = document.querySelector('.tinbox-codex');\n  if (!card || card.dataset.codexHistory) return;\n  const [code, quick] = card.querySelectorAll('input[list=\"codex-models\"]');\n  if (!quick) return;\n  const codeRow = code.closest('label');\n  const he = document.documentElement.dir === 'rtl';\n  const label = he ? 'מודל (ריק: ברירת המחדל של Codex)' : \"Model (empty: Codex's default)\";\n  codeRow.querySelector('span').textContent = label;\n  codeRow.querySelector('select').remove();\n  code.removeAttribute('list');\n  code.value = '';\n  code.placeholder = 'gpt-5-codex';\n  code.setAttribute('aria-label', he ? 'מודל ל-Codex' : 'Codex model');\n  quick.closest('label').remove();\n  card.querySelector('#codex-models').remove();\n  if (original) {\n    card.querySelectorAll('input[type=\"checkbox\"]')[1].closest('label').remove();\n    for (const option of card.querySelectorAll('select option[value=\"120\"], select option[value=\"200\"]')) option.remove();\n  }\n  card.dataset.codexHistory = 'ready';\n  restore.disconnect();\n});\nrestore.observe(document.body, { childList: true, subtree: true });\nconst entry = new URL(import.meta.url);\nentry.searchParams.set('codex-history', 'app');\nawait import(entry.href);"
+  },
+  {
+   "url": "**/api/task-inbox?fields=summary&tz=*",
+   "method": "GET",
+   "json": {
+    "settings": {
+     "enabled": true,
+     "branch": "design-inbox",
+     "fetchMinutes": 10,
+     "dailyCap": 10,
+     "maxMinutes": 30,
+     "model": "",
+     "allowedPaths": [],
+     "forbiddenPaths": [],
+     "commands": [],
+     "codex": {
+      "enabled": true,
+      "dailyCap": 20,
+      "pull": true,
+      "takeHeavy": false
+     }
+    },
+    "today": {
+     "date": "2026-12-15",
+     "used": 0
+    },
+    "busy": {
+     "free": true,
+     "reasons": [],
+     "games": 0
+    },
+    "runHere": true,
+    "tasks": [],
+    "codex": {
+     "installed": true,
+     "version": "0.77.0",
+     "account": "chatgpt",
+     "loggedIn": true,
+     "used": 4,
+     "tokensToday": 24800,
+     "report": {
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 13,
+      "done": 9,
+      "partial": 0,
+      "failed": 2,
+      "handedOff": 0,
+      "stopped": 2,
+      "rateLimited": 0,
+      "byTask": {
+       "tasks": 12,
+       "done": 9,
+       "failed": 2,
+       "stopped": 1,
+       "server": 0,
+       "limited": 0,
+       "handedOff": 0
+      },
+      "taskSuccessPctAll": 82,
+      "avgMinutes": 8,
+      "today": {
+       "byTask": {
+        "tasks": 4,
+        "done": 2,
+        "failed": 1,
+        "stopped": 1,
+        "server": 0,
+        "limited": 0,
+        "handedOff": 0
+       },
+       "successPct": 67
+      }
+     }
+    }
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "CodexCardTrial",
+   "title": "תיבת המשימות › Codex: כרטיס הניסיון המקורי עם מודל יחיד",
+   "titleEn": "Task inbox › Codex: original trial card with one model field",
+   "route": "#/settings/inbox?before=queue",
+   "steps": [
+    {
+     "wait": ".tinbox-codex[data-codex-history=\"ready\"]"
+    }
+   ],
+   "shot": ".tinbox-codex",
+   "locale": "he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "CodexCardTrialEn",
+   "title": "תיבת המשימות › Codex: כרטיס הניסיון המקורי עם מודל יחיד",
+   "titleEn": "Task inbox › Codex: original trial card with one model field",
+   "route": "#/settings/inbox?before=queue",
+   "steps": [
+    {
+     "wait": ".tinbox-codex[data-codex-history=\"ready\"]"
+    }
+   ],
+   "shot": ".tinbox-codex",
+   "locale": "en",
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "CodexCardQueue",
+   "title": "תיבת המשימות › Codex: תור לפי קטגוריות לפני בחירת החשיבה",
+   "titleEn": "Task inbox › Codex: category queue before reasoning controls",
+   "route": "#/settings/inbox?before=reasoning",
+   "steps": [
+    {
+     "wait": ".tinbox-codex[data-codex-history=\"ready\"]"
+    }
+   ],
+   "shot": ".tinbox-codex",
+   "locale": "he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "CodexCardQueueEn",
+   "title": "תיבת המשימות › Codex: תור לפי קטגוריות לפני בחירת החשיבה",
+   "titleEn": "Task inbox › Codex: category queue before reasoning controls",
+   "route": "#/settings/inbox?before=reasoning",
+   "steps": [
+    {
+     "wait": ".tinbox-codex[data-codex-history=\"ready\"]"
+    }
+   ],
+   "shot": ".tinbox-codex",
+   "locale": "en",
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  }
+ ]
+}
