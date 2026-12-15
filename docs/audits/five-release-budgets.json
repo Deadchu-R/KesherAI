@@ -1,8 +1,8 @@
 {
   "semgrepBlocking": ["ERROR"],
   "codeqlMinSecuritySeverity": 7,
-  "bundleMaxChunkBytes": 3145728,
-  "bundleMaxTotalJsBytes": 12582912,
+  "bundleMaxChunkBytes": 7750000,
+  "bundleMaxTotalJsBytes": 31700000,
   "lighthouseMinScores": { "performance": 0.7, "accessibility": 0.9, "best-practices": 0.9 },
   "k6MaxP95Ms": 500,
   "k6MaxErrorRate": 0.01

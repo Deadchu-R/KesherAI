@@ -61,6 +61,7 @@ const PLATFORM_PAGES: Readonly<Record<string, { he: string; en: string }>> = {
   training: { he: "אימון", en: "Training" },
   community: { he: "קהילה", en: "Community" },
   apps: { he: "אפליקציות", en: "Apps" },
+  "mini-apps": { he: "מיני-אפליקציות", en: "Mini-apps" },
   watch: { he: "מסך חי", en: "Watch" },
   inbox: { he: "תיבת התראות", en: "Inbox" },
 };

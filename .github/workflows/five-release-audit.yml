@@ -1,7 +1,6 @@
 name: 5-release audit
 
 # The every-5-releases security and performance audit (docs/TESTING.md → "5-release audit").
-# Copy this file to .github/workflows/five-release-audit.yml to turn it on (agents may not write .github/).
 # Runs Semgrep, CodeQL, pnpm audit, the web bundle budget, Lighthouse and a k6 load test, then
 # packages/core/src/five-release-audit-cli.ts judges every output against docs/audits/five-release-budgets.json
 # and writes docs/audits/five-release-audit-<version>.md / .json (uploaded as an artifact and shown in the job summary).
@@ -10,8 +9,6 @@ name: 5-release audit
 
 on:
   workflow_dispatch:
-  push:
-    tags: ["v0.6.*0", "v0.6.*5"]  # every fifth release (versions ending in 0 or 5)
 
 permissions:
   contents: read

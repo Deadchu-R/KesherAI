@@ -9,7 +9,7 @@
  * Files read from `--dir` (each missing one makes its gate `skipped`): `semgrep.json`, `codeql/*.sarif` (or `codeql.sarif`),
  * `npm-audit.json` (with `--run-audit`, `pnpm audit --prod --json` is run when it is missing), `lighthouse.json`,
  * `k6-summary.json`. The bundle gate measures `--build` itself. Exit code 1 when the overall result is `fail`.
- * The CI workflow is docs/audits/five-release-audit.yml.
+ * The CI workflow is .github/workflows/five-release-audit.yml.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";

@@ -20,6 +20,7 @@ const PAGE_LINES: Record<string, { he: string; en: string }> = {
   "#/batch": { he: "אותה פעולה על הרבה תמונות בבת אחת.", en: "The same change on many pictures at once." },
   "#/training": { he: "לימוד סגנון או דמות משלך למודל התמונות (LoRA).", en: "Teach the image model your own style or character (a LoRA)." },
   "#/libraries": { he: "ספריות ידע מוכנות להורדה: תיעוד של מנועים, שפות וכלים.", en: "Ready-made knowledge to download: docs of engines, languages and tools." },
+  "#/mini-apps": { he: "אפליקציות קטנות שנבנו בצ'אט: להפעיל, לעדכן, לחזור לגרסה קודמת או להסיר.", en: "Small apps built in chat: run, update, go back a version or uninstall." },
   "#/inbox": { he: "אישורים שמחכים לך, והודעות מהסוכנים.", en: "Approvals waiting for you, and notes from the agents." },
   "#/self-work": { he: "KesherAI עובד לבד על פרויקט קוד, משימה אחרי משימה.", en: "KesherAI works on a code project by itself, task after task." },
   "#/personas": { he: "דמויות עם הוראות, מודל וסגנון משלהן.", en: "Characters with their own instructions, model and style." },
