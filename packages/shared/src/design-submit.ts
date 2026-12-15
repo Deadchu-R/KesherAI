@@ -453,25 +453,25 @@ export async function unpackGeminiSubmission(parts: readonly string[]): Promise<
 // ---- the design prompt (Research tab › Design prompt) ----
 
 /**
- * KesherAI's look, as the design prompt gives it to Gemini. The values are apps/web/src/styles.css's `:root` tokens
- * (design-submit.test.ts checks they still match).
+ * KesherAI's default look for standalone design previews. The values are the
+ * resolved OKLCH roles from apps/web/src/styles.css, checked by design-submit.test.ts.
  */
 export const DESIGN_TOKENS: Readonly<Record<string, string>> = {
-  "--bg": "#121213",
-  "--panel": "#18181a",
-  "--panel-2": "#1f1f22",
-  "--raised": "#29292d",
-  "--border": "rgb(255 255 255 / 0.07)",
-  "--border-strong": "rgb(255 255 255 / 0.12)",
-  "--text": "#ededee",
-  "--text-2": "#c6c6cb",
-  "--muted": "#94949c",
-  "--accent": "#98a3ff",
-  "--accent-ink": "#121213",
-  "--accent-soft": "rgb(152 163 255 / 0.13)",
-  "--good": "#6fd3a5",
-  "--warn": "#f2b66d",
-  "--bad": "#f08a8a",
+  "--bg": "oklch(0.183 0.002 286)",
+  "--panel": "oklch(0.20989 0.0039 286.06)",
+  "--panel-2": "oklch(0.24053 0.00566 285.97)",
+  "--raised": "oklch(0.28254 0.00726 285.93)",
+  "--border": "oklch(1 0 0 / 0.07)",
+  "--border-strong": "oklch(1 0 0 / 0.12)",
+  "--text": "oklch(0.94639 0.00133 286.37)",
+  "--text-2": "oklch(0.82804 0.0069 286.25)",
+  "--muted": "oklch(0.66909 0.01168 286.08)",
+  "--accent": "oklch(0.74421 0.13296 277.46)",
+  "--accent-ink": "oklch(0.183 0.002 286)",
+  "--accent-soft": "oklch(0.74421 0.13296 277.46 / 0.13)",
+  "--good": "oklch(0.79345 0.1162 162.2)",
+  "--warn": "oklch(0.81658 0.11411 70.5)",
+  "--bad": "oklch(0.74255 0.1246 20.48)",
 };
 
 /** What the design prompt asks for. */

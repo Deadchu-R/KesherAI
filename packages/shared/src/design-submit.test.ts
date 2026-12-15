@@ -114,7 +114,7 @@ test("pack: a design and a research result share the parts and are told apart on
 
 test("design prompt: KesherAI's rules, RTL, both widths, two variants, ends with kesher_submit_design", () => {
   const p = designPrompt({ screen: "Research tab", kind: "change", goal: "Show designs", current: "A list of prompts" });
-  for (const want of ["--bg: #121213", "--accent: #98a3ff", "dir=\"rtl\"", "390px", "1280px", "no orange glow", "2 variants", "A list of prompts", "16px", "999px"]) assert.ok(p.includes(want), want);
+  for (const want of ["--bg: oklch(", "--accent: oklch(", "dir=\"rtl\"", "390px", "1280px", "no orange glow", "2 variants", "A list of prompts", "16px", "999px"]) assert.ok(p.includes(want), want);
   assert.match(p.trim().split("\n").pop()!, /^When done, call kesher_submit_design for each variant/);
   assert.doesNotMatch(designPrompt({ screen: "X", kind: "new" }), /as it is now/);
 });
@@ -122,7 +122,17 @@ test("design prompt: KesherAI's rules, RTL, both widths, two variants, ends with
 test("design tokens: the prompt's colours are still apps/web/src/styles.css's :root tokens", () => {
   const css = readFileSync(join(import.meta.dirname, "../../../apps/web/src/styles.css"), "utf8");
   const root = css.slice(css.indexOf(":root {"), css.indexOf("}", css.indexOf(":root {")));
-  for (const [k, v] of Object.entries(DESIGN_TOKENS)) assert.ok(root.includes(`${k}: ${v};`), `${k} changed in styles.css: update DESIGN_TOKENS`);
+  const declarations = new Map(Array.from(root.matchAll(/(--[\w-]+):\s*([^;]+);/g), ([, name, value]) => [name!, value!]));
+  const resolve = (name: string, chain: string[] = []): string => {
+    assert.ok(!chain.includes(name), `Circular colour alias: ${[...chain, name].join(" → ")}`);
+    const value = declarations.get(name);
+    assert.ok(value, `${name} is missing in styles.css`);
+    return value.replace(/var\((--[\w-]+)\)/g, (_, reference: string) => resolve(reference, [...chain, name]));
+  };
+  for (const [name, value] of Object.entries(DESIGN_TOKENS)) {
+    const resolved = resolve(name).replace(/^oklch\(from oklch\(([^)]+)\) l c h \/ ([\d.]+)\)$/, "oklch($1 / $2)");
+    assert.equal(resolved, value, `${name} changed in styles.css: update DESIGN_TOKENS`);
+  }
 });
 
 test("a design may name its task and agent (kesher_next_design); both are checked", () => {
