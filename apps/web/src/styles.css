@@ -5766,6 +5766,7 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .big-folder summary { cursor: pointer; list-style-position: inside; }
 .big-folder summary .big-folder-head { display: inline-flex; width: calc(100% - 1.2em); }
 .big-folder-head bdi { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.big-folder-head .grow > bdi { white-space: normal; overflow-wrap: anywhere; } /* a long path beside its note wraps; nowrap left the card on a phone */
 .glance-grow { color: var(--warn); }
 .glance-now .glance-chip { display: inline-block; margin: 2px var(--sp-1) 2px 0; padding: 1px var(--sp-2); border-radius: 999px; background: var(--raised); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .health-chat-card .glance-dot { margin-top: 0; }
