@@ -57,6 +57,15 @@ const Icon = {
 /** Opens the "new code session" dialog the sidebar owns. */
 export const NEW_CODE_EVENT = "kesher:new-code";
 
+function supportsChromeRefraction(): boolean {
+  const browser = navigator as Navigator & { userAgentData?: { brands: { brand: string }[]; mobile: boolean } };
+  const chromium = browser.userAgentData
+    ? !browser.userAgentData.mobile && browser.userAgentData.brands.some(({ brand }) => brand === "Chromium")
+    : /\b(?:Chrome|Chromium)\/\d+/.test(browser.userAgent) && !/Android|iPhone|iPad|Mobile/.test(browser.userAgent);
+  return chromium && CSS.supports("backdrop-filter", 'url("#kesher-chrome-refraction")') &&
+    typeof SVGFEDisplacementMapElement !== "undefined";
+}
+
 /**
  * @param props.hash - Current route.
  * @param props.online - Whether the KesherAI server answers.
@@ -65,6 +74,7 @@ export const NEW_CODE_EVENT = "kesher:new-code";
  * @param props.onLocale - Called after the language changes.
  */
 export function AppBar({ hash, online, sidebarOpen, onSidebar, onLocale }: { hash: string; online: boolean | null; sidebarOpen: boolean; onSidebar: () => void; onLocale: () => void }) {
+  const [refract] = useState(supportsChromeRefraction);
   const [menu, setMenu] = useState(false);
   // The menu's ✏ (the phone has no sidebar on screen, so the edit list opens as a dialog).
   const [editMenu, setEditMenu] = useState(false);
@@ -89,7 +99,15 @@ export function AppBar({ hash, online, sidebarOpen, onSidebar, onLocale }: { has
   const status = online === null ? t("barChecking") : online ? t("computerOn", { name: host || location.hostname }) : t("serverOffline");
 
   return (
-    <header className="appbar">
+    <header className="appbar" data-native-material={desktop()?.nativeWindowMaterial || undefined}>
+      {refract && (
+        <svg className="chrome-glass-defs" width="0" height="0" aria-hidden="true" focusable="false">
+          <filter id="kesher-chrome-refraction" x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
+            <feTurbulence type="fractalNoise" baseFrequency=".045 .075" numOctaves="1" result="map" />
+            <feDisplacementMap in="SourceGraphic" in2="map" scale="4" xChannelSelector="R" yChannelSelector="G" />
+          </filter>
+        </svg>
+      )}
       <div className="appbar-start">
         <Menu
           className="appbar-menu"
@@ -146,7 +164,7 @@ export function AppBar({ hash, online, sidebarOpen, onSidebar, onLocale }: { has
         )}
         {/* Home, from every screen (computer, remote and phone). */}
         <a href="#/" className="bar-btn appbar-home" aria-label={getLocale() === "he" ? "בית" : "Home"} title={getLocale() === "he" ? "בית" : "Home"} aria-current={hash === "#/" || hash === "" ? "page" : undefined}>{Icon.home}</a>
-        <div className="bar-seg" role="group" aria-label={t("chatOrCode")}>
+        <div className="bar-seg" data-chrome-refraction={refract || undefined} role="group" aria-label={t("chatOrCode")}>
           <a href="#/" className={!inCode ? "on" : ""} aria-label={t("chatSide")} title={t("chatSide")}>{Icon.chat}</a>
           {/* Code, like the Claude app's Code side: its own start screen, the folder chosen in the message box (no dialog). */}
           {!simple && <a href="#/code" className={inCode ? "on" : ""} aria-label={t("codeSide")} title={t("codeSide")}>{Icon.code}</a>}

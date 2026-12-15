@@ -11,12 +11,13 @@
  * server serves from `resources/web`.
  */
 import { virtualCamera } from "./virtual-camera.js";
-import { app, BrowserWindow, shell, dialog, ipcMain, powerSaveBlocker, globalShortcut, Tray, Menu, Notification, nativeImage, desktopCapturer, powerMonitor, safeStorage, screen as displays, utilityProcess } from "electron";
+import { app, BrowserWindow, shell, dialog, ipcMain, powerSaveBlocker, globalShortcut, Tray, Menu, Notification, nativeImage, nativeTheme, desktopCapturer, powerMonitor, safeStorage, screen as displays, utilityProcess } from "electron";
 import { join, resolve, sep } from "node:path";
 import { chmod, copyFile, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
-import { totalmem, tmpdir } from "node:os";
+import { release, totalmem, tmpdir } from "node:os";
+import { loadWindowGlass, windowMaterialOptions } from "./window-material.js";
 import { RequestLogGate, checkInstallerFile, installerRejectText } from "./host-guards.js";
 import type { KesherServer } from "@kesher/core";
 import { SHORTCUTS, agentOverlayView, branding, shortcutKey, toAccelerator, type AgentOverlayFrame, type ShortcutMap, type UpdateWaits } from "@kesher/shared";
@@ -672,6 +673,9 @@ let mainWin: BrowserWindow | undefined;
 
 async function createWindow(url: string): Promise<void> {
   const last = lastWindow();
+  const supportedMaterial = nativeTheme.shouldUseHighContrastColors ? {} : windowMaterialOptions(process.platform, release());
+  const attachGlass = supportedMaterial.transparent ? loadWindowGlass(app.isPackaged) : undefined;
+  const material = supportedMaterial.transparent && !attachGlass ? {} : supportedMaterial;
   const win = new BrowserWindow({
     width: last?.width ?? 1440,
     height: last?.height ?? 900,
@@ -680,6 +684,7 @@ async function createWindow(url: string): Promise<void> {
     minHeight: 600,
     title: branding.productName,
     backgroundColor: "#121213",
+    ...material,
     // Hidden until the page's first paint (or 3 s at most): no empty frame at start (first-show.ts).
     show: false,
     webPreferences: {
@@ -687,8 +692,12 @@ async function createWindow(url: string): Promise<void> {
       sandbox: true,
       nodeIntegration: false,
       preload: join(import.meta.dirname, "preload.cjs"),
+      additionalArguments: material.transparent || material.backgroundMaterial ? ["--kesher-native-window-material"] : [],
     },
   });
+  if (attachGlass && !attachGlass(win)) {
+    win.setBackgroundColor("#121213");
+  }
   mainWin = win;
   // Windows shutting down, restarting or signing out (powerMonitor's "shutdown" is Linux and macOS only): tell the
   // phone and my other computers "off" before the session ends.

@@ -736,7 +736,32 @@ html, body { overflow-x: hidden; }
 .hub-actions a { color: var(--accent); text-decoration: none; }
 
 /* ---------- modern polish: light instead of lines, glass top bar, softer controls ---------- */
-.appbar { background: color-mix(in srgb, var(--bg) calc(0.72 * 100%), transparent); backdrop-filter: saturate(140%) blur(14px); -webkit-backdrop-filter: saturate(140%) blur(14px); border-bottom-color: var(--border); }
+.chrome-glass-defs { position: absolute; pointer-events: none; }
+@media (not (prefers-reduced-transparency: reduce)) and (forced-colors: none) and (prefers-contrast: no-preference) {
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .appbar { background: transparent; }
+    /* Keep the bar blur and the small pill on separate elements to avoid nested backdrop roots. */
+    .appbar::before {
+      content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+      background: color-mix(in srgb, var(--bg) 80%, transparent);
+      -webkit-backdrop-filter: blur(12px) saturate(135%); backdrop-filter: blur(12px) saturate(135%);
+    }
+    html:not(.nodes-full):has(body:not([style*="background"]) .app > .appbar[data-native-material="true"]) { background: transparent; }
+    html:not(.nodes-full) body:not([style*="background"]):has(.app > .appbar[data-native-material="true"]) { background: transparent; }
+    html:not(.nodes-full) body:not([style*="background"]) .app:has(> .appbar[data-native-material="true"]) {
+      background: linear-gradient(transparent var(--bar-h), var(--bg) var(--bar-h));
+    }
+  }
+}
+@media (not (prefers-reduced-transparency: reduce)) and (forced-colors: none) and (prefers-contrast: no-preference) and (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  @supports (backdrop-filter: url("#kesher-chrome-refraction")) {
+    /* One static 72 × 32 CSS-pixel layer, with no filter animation or permanent promotion. */
+    .appbar .bar-seg[data-chrome-refraction="true"] {
+      background: color-mix(in srgb, var(--raised) 65%, transparent);
+      backdrop-filter: url("#kesher-chrome-refraction");
+    }
+  }
+}
 .appbar-start, .app.sidebar-hidden .appbar-start { background: transparent; border-inline-end: 0; }
 .sidebar { background: var(--bg); border-inline-end: 1px solid var(--border); }
 .nav-link { border-radius: calc(9px * var(--r-scale, 1)); transition: background .12s, color .12s; }
@@ -751,7 +776,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 
 .composer .box:focus-within, .home-composer .box:focus-within { border-color: rgb(152 163 255 / 0.45); box-shadow: var(--shadow-1), 0 0 0 4px var(--accent-soft); }
 .msg.user { background: var(--raised); border-radius: calc(18px * var(--r-scale, 1)); }
 .bar-pop, .model-pop, .team-pop, .hub-pop { background: color-mix(in srgb, var(--panel-2) calc(0.985 * 100%), transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); box-shadow: var(--shadow-2); }
-/* Inside the app bar, which is blurred itself, a second blur fails in Chrome and the page reads through: the menus there are solid. */
+/* Keep popovers over the app bar solid for readability. */
 .appbar .bar-pop, .appbar .hub-pop { background: var(--panel-2); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .greeting { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; }
 .pill { border-color: var(--border-strong); }
@@ -1619,7 +1644,12 @@ button.big { padding: var(--sp-3) 22px; font-size: 16px; border-radius: calc(12p
 /* Phone bottom bar */
 .phone-tabs { display: none; }
 @media (max-width: 760px) {
-  .phone-tabs { position: fixed; z-index: 40; inset-inline: 0; bottom: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--bg) calc(0.86 * 100%), transparent); backdrop-filter: saturate(140%) blur(14px); -webkit-backdrop-filter: saturate(140%) blur(14px); border-top: 1px solid var(--border); }
+  .phone-tabs { position: fixed; z-index: 40; inset-inline: 0; bottom: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--border); }
+  @media (not (prefers-reduced-transparency: reduce)) and (forced-colors: none) and (prefers-contrast: no-preference) {
+    @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+      .phone-tabs { background: color-mix(in srgb, var(--bg) 86%, transparent); -webkit-backdrop-filter: blur(12px) saturate(135%); backdrop-filter: blur(12px) saturate(135%); }
+    }
+  }
   .phone-tabs .tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; background: none; border: 0; color: var(--muted); text-decoration: none; border-radius: calc(12px * var(--r-scale, 1)); font: inherit; }
   .phone-tabs .tab span { font-size: 19px; line-height: 1; }
   .phone-tabs .tab small { font-size: var(--fs-1); }

@@ -39,6 +39,8 @@ export function useLibrary() {
 
 /** Desktop-only helpers the Electron preload script exposes. */
 interface DesktopBridge {
+  /** Whether the main window has a native backdrop available for app chrome. */
+  nativeWindowMaterial?: boolean;
   pickFolder(): Promise<string | null>;
   /** Missing in desktop apps older than 0.3.2. */
   restart?(): Promise<void>;
