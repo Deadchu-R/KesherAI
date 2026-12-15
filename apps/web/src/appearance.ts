@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { APPEARANCE_FONTS, APPEARANCE_NAV_GROUPS, cleanAppearance, isLight, resolveAppearance, type Appearance } from "@kesher/shared";
+import { APPEARANCE_FONTS, APPEARANCE_NAV_GROUPS, cleanAppearance, isLight, resolveAppearance, type Appearance, type AppearanceColor } from "@kesher/shared";
 import { api, withToken } from "./api";
 
 /**
@@ -28,17 +28,22 @@ const CACHE = "kesher.look";
 const GUARD = `@layer kesher-guard, kesher-look;
 @layer kesher-guard {
   [data-guard] {
-    --bg: #121213; --panel: #18181a; --panel-2: #1f1f22; --raised: #29292d; --text: #ededee; --text-2: #c6c6cb; --muted: #94949c;
-    --accent: #98a3ff; --accent-ink: #121213; --accent-soft: rgb(152 163 255 / 0.13); --border: rgb(255 255 255 / 0.07); --border-strong: rgb(255 255 255 / 0.12);
+    --guard-text: oklch(0.94639 0.00133 286.37) !important;
+    --guard-ink: oklch(0.18264 0.00202 286.2) !important;
+    --guard-accent: oklch(0.74421 0.13296 277.46) !important;
+    --guard-raised: oklch(0.28254 0.00726 285.93) !important;
+    --guard-approval: oklch(0.22462 0.01283 77.97) !important;
+    --bg: var(--guard-ink); --panel: oklch(0.20989 0.0039 286.06); --panel-2: oklch(0.24053 0.00566 285.97); --raised: var(--guard-raised); --text: var(--guard-text); --text-2: oklch(0.82804 0.0069 286.25); --muted: oklch(0.66909 0.01168 286.08);
+    --accent: var(--guard-accent); --accent-ink: var(--guard-ink); --accent-soft: oklch(from var(--guard-accent) l c h / 0.13); --border: oklch(1 0 0 / 0.07); --border-strong: oklch(1 0 0 / 0.12);
     visibility: visible !important; opacity: 1 !important; filter: none !important; clip-path: none !important; mask: none !important;
-    pointer-events: auto !important; color: #ededee !important; font-size: 15px !important; z-index: 100000 !important;
+    pointer-events: auto !important; color: var(--guard-text) !important; font-size: 15px !important; z-index: 100000 !important;
   }
-  .approval[data-guard] { display: flex !important; flex-direction: column !important; position: relative !important; transform: none !important; background: #1f1b15 !important; max-height: none !important; overflow: visible !important; }
+  .approval[data-guard] { display: flex !important; flex-direction: column !important; position: relative !important; transform: none !important; background: var(--guard-approval) !important; max-height: none !important; overflow: visible !important; }
   [data-guard] * { visibility: visible !important; opacity: 1 !important; filter: none !important; clip-path: none !important; mask: none !important; transform: none !important; order: 0 !important; text-indent: 0 !important; letter-spacing: normal !important; font-size: clamp(11px, 1em, 32px) !important; }
   [data-guard] .row { flex-direction: row !important; }
   [data-guard]::before, [data-guard]::after, [data-guard] *::before, [data-guard] *::after { content: none !important; }
-  [data-guard] button { color: #ededee !important; background: #29292d !important; }
-  [data-guard] button.primary { color: #121213 !important; background: #98a3ff !important; }
+  [data-guard] button { color: var(--guard-text) !important; background: var(--guard-raised) !important; }
+  [data-guard] button.primary { color: var(--guard-ink) !important; background: var(--guard-accent) !important; }
 }`;
 
 function setStyle(id: string, css: string): void {
@@ -53,7 +58,18 @@ function setStyle(id: string, css: string): void {
 let current: Appearance = {};
 const listeners = new Set<(a: Appearance) => void>();
 
-const hexToRgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(" ");
+const THEME_ROLE: Record<AppearanceColor, string> = {
+  bg: "--theme-canvas",
+  panel: "--theme-panel",
+  "panel-2": "--theme-panel-alt",
+  raised: "--theme-raised",
+  text: "--theme-text",
+  muted: "--theme-text-muted",
+  accent: "--theme-accent",
+};
+
+// Saved looks and native colour inputs use hex. Resolve to OKLCH at the CSS boundary.
+const themeColor = (color: string) => `oklch(from ${color} l c h)`;
 
 /** @param saved - The look as saved (before its preset is applied). */
 export function applyAppearance(input: Appearance, local = true): void {
@@ -65,36 +81,24 @@ export function applyAppearance(input: Appearance, local = true): void {
   const root = document.documentElement;
   const st = root.style;
   for (const p of [...st]) if (p.startsWith("--") || p === "font-family" || p === "font-size" || p === "color-scheme" || p === "dynamic-range-limit") st.removeProperty(p);
-  for (const [k, v] of Object.entries(a.colors ?? {})) if (v) st.setProperty(`--${k}`, v);
+  for (const key of Object.keys(THEME_ROLE) as AppearanceColor[]) {
+    const color = a.colors?.[key];
+    if (color) st.setProperty(THEME_ROLE[key], themeColor(color));
+  }
   const bg = a.colors?.bg;
   const light = !!bg && isLight(bg);
-  if (light) {
-    st.setProperty("color-scheme", "light");
-    st.setProperty("--border", "rgb(0 0 0 / 0.08)");
-    st.setProperty("--border-strong", "rgb(0 0 0 / 0.14)");
-    st.setProperty("--text-2", a.colors?.text ?? "#2a2a2e");
-    st.setProperty("--shadow-1", "0 1px 2px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 0 0 / 0.06)");
-    st.setProperty("--shadow-2", "0 2px 6px rgb(0 0 0 / 0.08), 0 24px 64px rgb(0 0 0 / 0.12)");
-  }
+  if (light) st.setProperty("--theme-text-secondary", a.colors?.text ? "var(--theme-text)" : "oklch(0.28661 0.00723 285.93)");
   root.dataset.light = light ? "1" : "";
   const accent = a.colors?.accent;
-  if (accent) {
-    st.setProperty("--accent-soft", `rgb(${hexToRgb(accent)} / ${light ? 0.14 : 0.13})`);
-    st.setProperty("--accent-ink", isLight(accent) ? "#121213" : "#ffffff");
-  }
+  if (accent) st.setProperty("--theme-accent-ink", isLight(accent) ? "var(--color-graphite-950)" : "var(--color-white)");
   // Full dark: true black for OLED and night. On an HDR screen the accent uses the wider (P3) colours,
   // and bright HDR pictures are held near normal white so they do not glare out of the black.
   root.dataset.preset = a.preset ?? "";
   if (a.preset === "fulldark") {
-    st.setProperty("color-scheme", "dark");
-    // Clear edges: on true black, fields and buttons are seen by their borders.
-    st.setProperty("--border", "rgb(255 255 255 / 0.16)");
-    st.setProperty("--border-strong", "rgb(255 255 255 / 0.26)");
-    st.setProperty("--text-2", a.colors?.text ?? "#f4f4f6");
-    st.setProperty("--shadow-1", "none");
-    st.setProperty("--shadow-2", "0 0 0 1px rgb(255 255 255 / 0.18)");
-    st.setProperty("dynamic-range-limit", "constrained");
-    if (!saved.colors?.accent && matchMedia("(dynamic-range: high)").matches) st.setProperty("--accent", "color(display-p3 0.56 0.6 1)");
+    st.setProperty("--theme-text-secondary", "var(--theme-text)");
+    if (!saved.colors?.accent && matchMedia("(dynamic-range: high)").matches) {
+      st.setProperty("--theme-accent", themeColor("color(display-p3 0.56 0.6 1)"));
+    }
   }
   const font = APPEARANCE_FONTS.find((f) => f.id === a.font);
   if (font && font.id !== "heebo") {
@@ -112,11 +116,11 @@ export function applyAppearance(input: Appearance, local = true): void {
   const veil = (dim: number) => `color-mix(in srgb, var(--bg) ${dim}%, transparent)`;
   document.body.style.background =
     back?.kind === "gradient"
-      ? `linear-gradient(${back.angle ?? 160}deg, ${back.from}, ${back.to}) fixed`
+      ? `linear-gradient(${back.angle ?? 160}deg in srgb, ${themeColor(back.from)}, ${themeColor(back.to)}) fixed`
       : back?.kind === "image"
         ? `linear-gradient(${veil(back.dim ?? 55)}, ${veil(back.dim ?? 55)}), url("${withToken(`/api/assets/${back.assetId}`)}") center / cover fixed`
         : "";
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg ?? "#121213");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg ?? "rgb(18 18 19)");
   try {
     localStorage.setItem(CACHE, JSON.stringify(saved));
   } catch {

@@ -13,21 +13,38 @@ const a11y = read("./a11y.css");
 const styles = read("./styles.css");
 const dark = read("./dark-mode.css");
 
-/** WCAG relative luminance of a #rrggbb colour. */
+/** WCAG relative luminance of an absolute OKLCH or legacy hex colour. */
 function lum(hex: string): number {
+  const oklch = /^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/.exec(hex);
+  if (oklch) {
+    const [, lightness = 0, chroma = 0, hue = 0] = oklch.map(Number);
+    const angle = hue * Math.PI / 180;
+    const a = chroma * Math.cos(angle);
+    const b = chroma * Math.sin(angle);
+    const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+    const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+    const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    const r = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
+    const g = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
+    const blue = -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s;
+    return 0.2126 * r + 0.7152 * g + 0.0722 * blue;
+  }
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
 }
-/** WCAG contrast ratio of two #rrggbb colours. */
+/** WCAG contrast ratio of two palette colours. */
 function ratio(a: string, b: string): number {
   const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
   return (hi! + 0.05) / (lo! + 0.05);
 }
-/** The value of a `--token: #rrggbb;` declaration in the first block that has it. */
-function token(css: string, name: string): string {
-  const m = new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})\\b`).exec(css);
-  assert.ok(m, `token ${name} is missing`);
-  return m[1]!;
+/** Resolves the first declaration of a token and its aliases. */
+function token(css: string, name: string, seen = new Set<string>()): string {
+  assert.ok(!seen.has(name), `cyclic token reference to ${name}`);
+  seen.add(name);
+  const value = new RegExp(`(?:^|[\\s;{])${name}:\\s*([^;]+);`).exec(css)?.[1]?.trim();
+  assert.ok(value, `token ${name} is missing`);
+  const alias = /^var\((--[\w-]+)\)$/.exec(value);
+  return alias ? token(css, alias[1]!, seen) : value;
 }
 
 test("viewport: covers the notch, resizes with the keyboard, never blocks zoom", () => {
@@ -55,7 +72,7 @@ test("colour tokens: text 4.5:1 on every surface, control border 3:1", () => {
   for (const t of ["--text", "--text-2", "--muted", "--accent"]) {
     for (const s of surfaces) assert.ok(ratio(token(styles, t), s) >= 4.5, `${t} on ${s}`);
   }
-  const border = token(a11y, "--border-control");
+  const border = token(styles, "--border-control");
   for (const s of surfaces) assert.ok(ratio(border, s) >= 3, `--border-control on ${s}`);
 });
 
