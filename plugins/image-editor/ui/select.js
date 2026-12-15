@@ -10,6 +10,37 @@ export function colorDistance(d, i, r, g, b, a) {
 /** The slider's tolerance (0-255) as a distance limit; the same scale the Fill tool already uses. */
 export const toleranceLimit = (tolerance) => Math.max(0, Math.min(255, Number(tolerance) || 0)) * 1.5;
 
+// sRGB byte -> linear light, once (the Lab wand reads it for every pixel it tests).
+const LINEAR = new Float32Array(256);
+for (let v = 0; v < 256; v++) { const c = v / 255; LINEAR[v] = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }
+const labF = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+
+/**
+ * CIE Lab (D65) of one sRGB colour: L 0-100, a and b about -128..128. The wand compares colours here, so a
+ * tolerance means the same "how different it looks" in dark and light areas (Photoshop's Colour Range works in Lab).
+ * @returns `[L, a, b]`.
+ */
+export function labOf(r, g, b) {
+  const R = LINEAR[r & 255], G = LINEAR[g & 255], B = LINEAR[b & 255];
+  const x = labF((0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047);
+  const y = labF(0.2126 * R + 0.7152 * G + 0.0722 * B);
+  const z = labF((0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+
+/**
+ * Lab distance (ΔE 1976) between the pixel at byte `i` of `d` and the colour `lab` with alpha `a`, plus the alpha
+ * difference on the same 0-100 scale (so a clear pixel is never "near" an opaque one of the same colour).
+ */
+export function labDistance(d, i, lab, a) {
+  const p = labOf(d[i], d[i + 1], d[i + 2]);
+  const dl = p[0] - lab[0], da = p[1] - lab[1], db = p[2] - lab[2];
+  return Math.sqrt(dl * dl + da * da + db * db) + (Math.abs(d[i + 3] - a) * 100) / 255;
+}
+
+/** The slider's tolerance (0-255) as a Lab ΔE limit: 32 (the default) is about 12.5, a clearly visible step. */
+export const labLimit = (tolerance) => Math.max(0, Math.min(255, Number(tolerance) || 0)) * 0.39;
+
 /**
  * One layer's pixels placed on a picture-sized RGBA buffer at (`x`, `y`), transparent everywhere the layer is not: what the
  * magic wand reads when it samples "this layer only" (Photoshop's Sample: Current Layer). Parts outside the picture are cut.
@@ -32,17 +63,26 @@ export function placeLayer(src, sw, sh, x, y, w, h) {
  * Magic wand: the pixels whose colour is near the one at (x, y).
  * @param d RGBA bytes (w*h*4), @param w width, @param h height, @param x,y the clicked pixel (outside = nothing)
  * @param opts `tolerance` 0-255 (slider), `contiguous` true = only the connected area (flood), false = every
- *   matching pixel of the picture (Colour Range).
+ *   matching pixel of the picture (Colour Range), `space` "rgb" (the Fill tool's channel sum) or "lab" (how
+ *   different the colours look, ΔE; the editor's wand uses it).
  * @returns a w*h mask, 1 = selected.
  */
-export function wandMask(d, w, h, x, y, { tolerance = 32, contiguous = true } = {}) {
+export function wandMask(d, w, h, x, y, { tolerance = 32, contiguous = true, space = "rgb" } = {}) {
   const out = new Uint8Array(w * h);
   x = Math.floor(x); y = Math.floor(y);
   if (!(w > 0 && h > 0) || x < 0 || y < 0 || x >= w || y >= h) return out;
   const s = (y * w + x) * 4;
   const r = d[s], g = d[s + 1], b = d[s + 2], a = d[s + 3];
-  const limit = toleranceLimit(tolerance);
-  const near = (p) => colorDistance(d, p * 4, r, g, b, a) <= limit;
+  let near;
+  if (space === "lab") {
+    const lab = labOf(r, g, b), limit = labLimit(tolerance);
+    // Each pixel's answer is kept: the flood looks at a pixel from up to three rows.
+    const seen = new Uint8Array(w * h); // 0 = not asked, 1 = near, 2 = far
+    near = (p) => (seen[p] || (seen[p] = labDistance(d, p * 4, lab, a) <= limit ? 1 : 2)) === 1;
+  } else {
+    const limit = toleranceLimit(tolerance);
+    near = (p) => colorDistance(d, p * 4, r, g, b, a) <= limit;
+  }
   if (!contiguous) {
     for (let p = 0; p < w * h; p++) if (near(p)) out[p] = 1;
     return out;

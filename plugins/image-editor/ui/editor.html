@@ -52,6 +52,12 @@
         <button id="selAll" data-t="selAll">Select all</button>
         <button id="selNone" data-t="selNone">Deselect</button>
         <button id="selInvert" data-t="selInvert">Invert</button>
+        <button id="selSubject" data-t="selSubject" title="Select the main subject in one click (on your computer; Shift adds)">👤 Subject</button>
+        <select id="subjModel" title="Subject model" aria-label="Subject model">
+          <option value="birefnet-general">BiRefNet</option>
+          <option value="birefnet-general-lite" data-t="subjLite">BiRefNet lite (quicker)</option>
+          <option value="bria-rmbg" data-t="subjRmbg">RMBG-2.0 (non-commercial)</option>
+        </select>
         <button id="selGrow" data-t="selGrow">Grow</button>
         <button id="selShrink" data-t="selShrink">Shrink</button>
         <label title="Feather radius in pixels"><span data-t="featherPx">Feather</span> <input type="range" id="featherPx" min="1" max="100" value="8" /> <output id="featherOut">8</output></label>

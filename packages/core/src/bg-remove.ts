@@ -20,9 +20,11 @@ export interface BgRemoveState {
 
 /**
  * The models she can pick: BiRefNet (the sharpest edges, hair), a light one that is quicker on the processor, and SAM
- * (Segment Anything, Apache-2.0) for "select the object I tap", which needs a point.
+ * (Segment Anything, Apache-2.0) for "select the object I tap", which needs a point. RMBG-2.0 (rembg's "bria-rmbg",
+ * CC BY-NC 4.0: non-commercial use only) is offered for the editor's Select Subject, never the default; rembg fetches
+ * it the first time it is picked.
  */
-export const BG_MODELS = ["birefnet-general", "birefnet-general-lite", "isnet-general-use", "sam"] as const;
+export const BG_MODELS = ["birefnet-general", "birefnet-general-lite", "isnet-general-use", "sam", "bria-rmbg"] as const;
 
 /** Our runner: one picture in, the cut-out PNG out (with the edges of the mask cleaned). */
 const RUNNER = `import json, sys

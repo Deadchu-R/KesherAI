@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { addStop, applyColourGradient, applyGradient, setStopColour, stopColour, cleanStops, moveStop, removeStop, reverseStops, stopsCss, stopValue, combineMasks, featherMask, gradientPosition, growMask, maskCount, maskToRgba, selectMode, smoothMask, placeLayer, wandMask } from "../../../plugins/image-editor/ui/select.js";
+import { addStop, applyColourGradient, applyGradient, setStopColour, stopColour, cleanStops, moveStop, removeStop, reverseStops, stopsCss, stopValue, combineMasks, featherMask, gradientPosition, growMask, maskCount, maskToRgba, selectMode, smoothMask, placeLayer, wandMask, labOf } from "../../../plugins/image-editor/ui/select.js";
 
 /** A w*h picture from a string rows ("." = black, "#" = white, "g" = near-black grey). */
 function pic(rows: string[]) {
@@ -213,4 +213,18 @@ test("the wand on a placed layer ignores what other layers show", () => {
   const data = placeLayer(src, 2, 1, 1, 0, 4, 1);
   const hit = wandMask(data, 4, 1, 1, 0, { tolerance: 10, contiguous: true });
   assert.deepEqual([...hit], [0, 1, 1, 0]);
+});
+
+test("Lab wand: white is L 100, a dark step counts like a light one, and a 2000x2000 flood stays quick", () => {
+  const [L, a, b] = labOf(255, 255, 255);
+  assert.ok(Math.abs(L - 100) < 0.1 && Math.abs(a) < 0.1 && Math.abs(b) < 0.1);
+  // Two dark greys 8 apart look more different than two light greys 8 apart: Lab sees it, the RGB sum does not.
+  const row = new Uint8ClampedArray([20, 20, 20, 255, 28, 28, 28, 255, 230, 230, 230, 255, 238, 238, 238, 255]);
+  assert.deepEqual([...wandMask(row, 4, 1, 2, 0, { tolerance: 8, space: "lab" })], [0, 0, 1, 1]);
+  assert.deepEqual([...wandMask(row, 4, 1, 0, 0, { tolerance: 8, space: "lab" })], [1, 0, 0, 0]);
+  const n = 2000, big = new Uint8ClampedArray(n * n * 4).fill(128);
+  const t0 = performance.now();
+  const hit = wandMask(big, n, n, 5, 5, { tolerance: 32, space: "lab" });
+  assert.equal(hit[n * n - 1], 1);
+  assert.ok(performance.now() - t0 < 3000, "the Lab flood is not pathological");
 });
