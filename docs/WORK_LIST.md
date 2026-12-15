@@ -719,6 +719,9 @@ runs). Builds on: the hub task chat (8a5f061, CPU chat role, Apply/Cancel propos
   pong; back to the hub after 2 minutes of answers; listens on all relays at once, copies dropped by envelope id; use
   counted locally (80% of the free plan → last fallback); the phone shows "ההאב לא זמין · דרך Ably"; Settings shows
   the path, each relay's health and its % of the free plan. CSP allows rest.ably.io / realtime.ably.io / *.supabase.co.
+  Checked again 15.12 (rerun -07-r2): nothing missing. Tests: relay-failover.test.ts (order, 503/1101/pong, back to the
+  hub after 2 min, the 80% rule, monthly count), hub-client.test.ts "three relays" (copies dropped by id), and
+  relay-transport.test.ts all pass; the phone path line is relayLine in apps/hub/page/app.ts, labels in direct.ts.
 - [x] a-20261122-08 offline-first hub page (packages/shared/src/hub-offline.ts): the service worker (sw.js, and
   sw-basic.js the simple way) keeps the page shell network-first (the page, style, icons and every module app.js
   imports; never an API answer) and serves the kept copy when the hub gives no answer in 5 s or a 5xx (Cloudflare's
