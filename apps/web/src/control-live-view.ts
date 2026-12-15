@@ -34,6 +34,7 @@ export interface ControlTaskView {
   summary: string;
   lastShot?: string;
   question?: string;
+  overlay?: { caption: string; bubble?: { id: string; text: string; pending: boolean } };
   startedAt: number;
   endedAt?: number;
 }

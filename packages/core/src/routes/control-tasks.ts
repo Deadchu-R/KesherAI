@@ -17,7 +17,7 @@ import { visionServiceOf } from "../vision-service.js";
  * - POST /api/control/tasks `{ goal, apps?, maxSteps? (the Settings step budget, 40 unless changed; a larger one is lowered to it), maxMinutes? (15), model? ("auto"|"gemini"|"local") }` → `{ id }`
  * - GET  /api/control/tasks/:id → `{ status, step, steps, summary, lastShot, question? … }`
  * - POST /api/control/tasks/:id/stop
- * - POST /api/control/tasks/:id/answer `{ text }` (when status is needs-you)
+ * - POST /api/control/tasks/:id/answer `{ text, bubbleId? }` (when status is needs-you)
  * - GET  /api/control/tasks → `{ current }` (the running task, or the last one for 10 minutes)
  *
  * @param app - Fastify instance.
@@ -58,11 +58,13 @@ export async function controlTaskRoutes(app: FastifyInstance, s: KesherServices)
     return tasks.stop(req.params.id) ? { ok: true } : reply.code(409).send({ error: "That task is not running." });
   });
 
-  app.post<{ Params: { id: string }; Body: { text?: unknown } }>("/api/control/tasks/:id/answer", async (req, reply) => {
+  app.post<{ Params: { id: string }; Body: { text?: unknown; bubbleId?: unknown } }>("/api/control/tasks/:id/answer", async (req, reply) => {
     if (!verifiedBy(req)) return reply.code(403).send(refuse);
     const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
     if (!text) return reply.code(400).send({ error: "Send { text }." });
-    return tasks.answer(req.params.id, text) ? { ok: true } : reply.code(409).send({ error: "That task is not waiting for an answer." });
+    const bubbleId = req.body?.bubbleId;
+    if (bubbleId !== undefined && typeof bubbleId !== "string") return reply.code(400).send({ error: "Invalid confirmation bubble." });
+    return tasks.answer(req.params.id, text, bubbleId) ? { ok: true } : reply.code(409).send({ error: "That task is not waiting for this answer." });
   });
 }
 
@@ -82,6 +84,17 @@ export function buildControlTasks(s: KesherServices): ControlTasks {
     allow: (id, a) => s.computer.allow(id, a),
     front: () => s.computer.foregroundNow(),
     watch: (w) => s.computer.watch(w),
+    notifyUnseen: () => {
+      if (!s.config.notifications.waiting) return;
+      const english = s.notifier.lang() === "en";
+      void s.notifier.send({
+        title: english ? "Computer task needs you" : "משימת המחשב מחכה לך",
+        body: english ? "Open Live Control to answer or stop the task." : "פתחו את השליטה החיה כדי לענות או לעצור את המשימה.",
+        path: "#/watch",
+        phone: true,
+        category: "approvals",
+      }).catch(() => undefined);
+    },
     planners: () => {
       const v = visionServiceOf(s.config);
       const local: ControlPlanner | undefined = v?.model()

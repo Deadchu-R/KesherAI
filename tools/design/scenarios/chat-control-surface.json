@@ -170,7 +170,7 @@
         "EpicGamesLauncher"
        ],
        "planner": "gemini",
-       "status": "running",
+       "status": "needs-you",
        "step": 3,
        "maxSteps": 40,
        "steps": [
@@ -194,6 +194,14 @@
         }
        ],
        "summary": "",
+       "overlay": {
+        "caption": "בחירת הגרסה להתקנה",
+        "bubble": {
+         "id": "board-chat-confirmation",
+         "text": "להתקין את גרסה 5.5?",
+         "pending": true
+        }
+       },
        "startedAt": 0
       }
      }
@@ -213,6 +221,9 @@
     },
     {
      "wait": ".cl-shot"
+    },
+    {
+     "wait": ".ct-card .ct-ask"
     },
     {
      "waitMs": 400

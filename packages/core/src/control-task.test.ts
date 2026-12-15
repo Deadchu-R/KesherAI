@@ -164,8 +164,13 @@ test("computer control's own always-ask becomes a question; a UAC window waits f
   const f = fake({ gemini: s.p });
   const tasks = new ControlTasks(f.host, Date.now, instant);
   const { id } = tasks.start(req(), "pc");
-  assert.match((await until(tasks, id, "needs-you")).question ?? "", /delete files/);
-  tasks.answer(id, "no, leave it");
+  const waiting = await until(tasks, id, "needs-you");
+  assert.match(waiting.question ?? "", /delete files/);
+  assert.equal(waiting.overlay?.caption, "keys delete");
+  assert.equal(waiting.overlay?.bubble?.text, waiting.question);
+  assert.equal(tasks.answer(id, "yes", "stale-bubble"), false);
+  assert.ok(waiting.overlay?.bubble?.id);
+  assert.equal(tasks.answer(id, "no, leave it", waiting.overlay.bubble.id), true);
   await until(tasks, id, "done");
   assert.ok(!f.calls.some((c) => c.name === "computer_key"));
   assert.match(s.seen[1]!.user, /said no .*leave it/);
@@ -178,6 +183,40 @@ test("computer control's own always-ask becomes a question; a UAC window waits f
   uac = false;
   t2.answer(r.id, "done");
   await until(t2, r.id, "done");
+});
+
+test("a task notifies once after ten seconds only while its bubble is unseen and waiting", async (t) => {
+  for (const action of ["unseen", "seen", "answer", "stop"] as const) {
+    await t.test(action, async (sub) => {
+      sub.mock.timers.enable({ apis: ["setTimeout"] });
+      const planner = script(['{"do":"ask","question":"Is this the right window?"}', '{"do":"done"}']);
+      const f = fake({ gemini: planner.p });
+      let notifications = 0;
+      const ready = Promise.withResolvers<void>();
+      const tasks = new ControlTasks({
+        ...f.host,
+        changed: () => {
+          if (tasks.current()?.status === "needs-you") ready.resolve();
+        },
+        notifyUnseen: () => { notifications++; },
+      }, Date.now, instant);
+      const { id } = tasks.start(req(), "pc");
+      await ready.promise;
+      const bubble = tasks.get(id)?.overlay?.bubble;
+      assert.ok(bubble);
+      sub.mock.timers.tick(9_999);
+      assert.equal(notifications, 0);
+      tasks.markBubbleSeen("stale-bubble");
+      if (action === "seen") tasks.markBubbleSeen(bubble.id);
+      if (action === "answer") assert.ok(tasks.answer(id, "yes", bubble.id));
+      if (action === "stop") assert.ok(tasks.stop(id));
+      sub.mock.timers.tick(1);
+      assert.equal(notifications, action === "unseen" ? 1 : 0);
+      sub.mock.timers.tick(10_000);
+      assert.equal(notifications, action === "unseen" ? 1 : 0);
+      tasks.stop(id);
+    });
+  }
 });
 
 test("when the free Gemini key is at its limit, auto falls back to the local model; one task at a time", async () => {
