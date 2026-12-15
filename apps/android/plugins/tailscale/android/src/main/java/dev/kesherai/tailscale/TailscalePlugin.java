@@ -25,6 +25,7 @@ public class TailscalePlugin extends Plugin {
     private static final String PACKAGE = "com.tailscale.ipn";
     private static final String RECEIVER = "com.tailscale.ipn.IPNReceiver";
     private static final String CONNECT = "com.tailscale.ipn.CONNECT_VPN";
+    private static final String DISCONNECT = "com.tailscale.ipn.DISCONNECT_VPN";
 
     /** Whether the Tailscale app is installed: { installed: boolean }. */
     @PluginMethod
@@ -37,17 +38,27 @@ public class TailscalePlugin extends Plugin {
     /** Sends Tailscale's CONNECT_VPN broadcast to its receiver (explicit: only Tailscale gets it). */
     @PluginMethod
     public void connect(PluginCall call) {
+        send(call, CONNECT);
+    }
+
+    /** Sends Tailscale's DISCONNECT_VPN broadcast: the phone's page calls it only for a VPN that KesherAI turned on. */
+    @PluginMethod
+    public void disconnect(PluginCall call) {
+        send(call, DISCONNECT);
+    }
+
+    private void send(PluginCall call, String action) {
         if (!isInstalled()) {
             call.reject("Tailscale is not installed", "NOT_INSTALLED");
             return;
         }
         try {
-            Intent intent = new Intent(CONNECT);
+            Intent intent = new Intent(action);
             intent.setComponent(new ComponentName(PACKAGE, RECEIVER));
             getContext().sendBroadcast(intent);
             call.resolve();
         } catch (Exception e) {
-            call.reject("Could not ask Tailscale to connect: " + e.getMessage(), "SEND_FAILED");
+            call.reject("Could not ask Tailscale: " + e.getMessage(), "SEND_FAILED");
         }
     }
 

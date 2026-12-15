@@ -396,6 +396,16 @@
   addEventListener("keydown", (e) => e.key === "Escape" && close());
   window.kesherDrawer = { open, close };
 
+  // ---------- Tailscale off again ----------
+  /** Turns the Tailscale VPN off, only when KesherAI turned it on (connect-why.js): left on, it blocks other apps. */
+  window.kesherTailscaleOff = () => {
+    if (localStorage.getItem("kesherai-ts-on") !== "1") return;
+    localStorage.removeItem("kesherai-ts-on");
+    void window.Capacitor?.Plugins?.KesherTailscale?.disconnect?.().catch(() => {}); // no Tailscale, or an older app
+  };
+  // Back on the phone: the computer is not in use over Tailscale any more (cloud.html, without this file, does the same).
+  if (here === "local.html") window.kesherTailscaleOff();
+
   // ---------- "Share → KesherAI" and the home-screen widget, on the phone's own screens ----------
   // When the last chat was with a computer, the computer's page takes them (it opens after connecting).
   const Share = window.Capacitor?.Plugins?.KesherShare;

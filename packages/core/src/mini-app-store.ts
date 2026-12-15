@@ -3,8 +3,11 @@
  * adds a version and makes it current; a rollback only moves the "current" pointer back, so no version is lost.
  * Every manifest goes through the strict `parseMiniAppManifest` before it touches the database.
  *
- * Storage: `node:sqlite` (`mini-apps.db` in KesherAI's data folder), WAL mode, like `kesher-spec-store.ts`.
+ * Storage: `node:sqlite` (`mini-apps.db` in KesherAI's data folder), WAL mode, like `kesher-spec-store.ts`. The
+ * desktop app's Electron runs Node 20, which has no `node:sqlite`: there the same data is in `mini-apps.json`.
  */
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { parseMiniAppManifest, type MiniAppManifest } from "@kesher/shared";
 
 /** One stored app, with its current manifest. */
@@ -194,15 +197,129 @@ class SqliteMiniAppStore implements MiniAppStore {
   }
 }
 
+/** One app in the JSON file. */
+interface JsonApp {
+  id: string;
+  currentVersion: number;
+  createdAt: number;
+  updatedAt: number;
+  versions: MiniAppVersion[];
+}
+
 /**
- * Opens the mini-apps store.
- *
- * @param dataRoot - KesherAI's data folder (the file is `mini-apps.db` inside it).
- * @throws When `node:sqlite` is unavailable.
+ * JSON-file storage for runtimes without `node:sqlite`. Every call reads the file and every change writes it whole (a
+ * temp file, then a rename), so the page's routes and the chat tool can each hold their own store.
  */
-export async function openMiniAppStore(dataRoot: string): Promise<MiniAppStore> {
-  const { join } = await import("node:path");
-  const mod = await import("node:sqlite");
-  const db = new (mod as unknown as { DatabaseSync: new (p: string) => Db }).DatabaseSync(join(dataRoot, "mini-apps.db"));
-  return new SqliteMiniAppStore(db);
+class JsonMiniAppStore implements MiniAppStore {
+  constructor(private readonly file: string) {}
+
+  /** The apps in the file. A missing file is an empty list; a damaged one throws, so it is never written over. */
+  private load(): JsonApp[] {
+    if (!existsSync(this.file)) return [];
+    const d = JSON.parse(readFileSync(this.file, "utf8")) as { apps?: unknown };
+    if (!Array.isArray(d?.apps)) throw new Error("mini-apps.json is damaged");
+    return d.apps as JsonApp[];
+  }
+
+  private save(apps: JsonApp[]): void {
+    const tmp = `${this.file}.${process.pid}.tmp`;
+    try {
+      writeFileSync(tmp, JSON.stringify({ v: 1, apps }), "utf8");
+      renameSync(tmp, this.file);
+    } catch (err) {
+      rmSync(tmp, { force: true });
+      throw err;
+    }
+  }
+
+  private toRecord(a: JsonApp): MiniAppRecord {
+    return {
+      id: a.id,
+      currentVersion: a.currentVersion,
+      latestVersion: a.versions.at(-1)!.version,
+      manifest: a.versions.find((v) => v.version === a.currentVersion)!.manifest,
+      createdAt: a.createdAt,
+      updatedAt: a.updatedAt,
+    };
+  }
+
+  /** Changes one existing app and saves. */
+  private change(id: string, fn: (a: JsonApp) => void): MiniAppRecord {
+    const apps = this.load();
+    const a = apps.find((x) => x.id === id);
+    if (!a) throw new Error(`mini-app not found: ${id}`);
+    fn(a);
+    this.save(apps);
+    return this.toRecord(a);
+  }
+
+  create(manifest: unknown): MiniAppRecord {
+    const m = cleanManifest(manifest);
+    const apps = this.load();
+    if (apps.some((a) => a.id === m.id)) throw new Error(`mini-app already exists: ${m.id}`);
+    const now = Date.now();
+    const a: JsonApp = { id: m.id, currentVersion: 1, createdAt: now, updatedAt: now, versions: [{ version: 1, manifest: m, createdAt: now }] };
+    this.save([...apps, a]);
+    return this.toRecord(a);
+  }
+
+  list(): MiniAppRecord[] {
+    return this.load()
+      .sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1))
+      .map((a) => this.toRecord(a));
+  }
+
+  get(id: string): MiniAppRecord | undefined {
+    const a = this.load().find((x) => x.id === id);
+    return a && this.toRecord(a);
+  }
+
+  versions(id: string): MiniAppVersion[] {
+    return this.load().find((a) => a.id === id)?.versions ?? [];
+  }
+
+  newVersion(manifest: unknown): MiniAppRecord {
+    const m = cleanManifest(manifest);
+    return this.change(m.id, (a) => {
+      const now = Date.now();
+      const version = a.versions.at(-1)!.version + 1;
+      a.versions.push({ version, manifest: m, createdAt: now });
+      a.currentVersion = version;
+      a.updatedAt = now;
+    });
+  }
+
+  rollback(id: string, version: number): MiniAppRecord {
+    if (!Number.isSafeInteger(version) || version < 1) throw new Error(`bad version: ${version}`);
+    return this.change(id, (a) => {
+      if (!a.versions.some((v) => v.version === version)) throw new Error(`mini-app ${id} has no version ${version}`);
+      a.currentVersion = version;
+      a.updatedAt = Date.now();
+    });
+  }
+
+  remove(id: string): boolean {
+    const apps = this.load();
+    const left = apps.filter((a) => a.id !== id);
+    if (left.length === apps.length) return false;
+    this.save(left);
+    return true;
+  }
+
+  close(): void {}
+}
+
+/**
+ * Opens the mini-apps store: SQLite when the runtime has `node:sqlite`, otherwise the JSON file. A JSON file that is
+ * already there stays in use, so a newer runtime never hides the apps saved before it.
+ *
+ * @param dataRoot - KesherAI's data folder (the file is `mini-apps.db` or `mini-apps.json` inside it).
+ * @param o.forceJson - Use the JSON file even where SQLite is there (tests).
+ */
+export async function openMiniAppStore(dataRoot: string, o: { forceJson?: boolean } = {}): Promise<MiniAppStore> {
+  // Loaded on demand: a static import would stop the server from starting on Node 20.
+  const mod = o.forceJson ? undefined : await import("node:sqlite").catch(() => undefined);
+  const json = join(dataRoot, "mini-apps.json");
+  if (!mod || existsSync(json)) return new JsonMiniAppStore(json);
+  return new SqliteMiniAppStore(new (mod as unknown as { DatabaseSync: new (p: string) => Db }).DatabaseSync(join(dataRoot, "mini-apps.db")));
 }

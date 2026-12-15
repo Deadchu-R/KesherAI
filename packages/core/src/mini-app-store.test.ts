@@ -1,15 +1,20 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { openMiniAppStore, type MiniAppStore } from "./mini-app-store.js";
 
+/** Runs the test on both storages: SQLite, and the JSON file the desktop app uses (Node 20). */
 async function withStore(fn: (store: MiniAppStore, dir: string) => Promise<void> | void): Promise<void> {
+  for (const forceJson of [false, true]) await withOne(forceJson, fn);
+}
+
+async function withOne(forceJson: boolean, fn: (store: MiniAppStore, dir: string) => Promise<void> | void): Promise<void> {
   const dir = await mkdtemp(join(tmpdir(), "kesher-miniapp-"));
   let store: MiniAppStore | undefined;
   try {
-    store = await openMiniAppStore(dir);
+    store = await openMiniAppStore(dir, { forceJson });
     await fn(store, dir);
   } finally {
     store?.close();
@@ -85,6 +90,23 @@ test("survives reopening", async () => {
     const b = await openMiniAppStore(dir);
     assert.equal(b.get("notes")?.currentVersion, 2);
     b.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("the JSON file: survives reopening, stays in use on a newer runtime, and a damaged one is never written over", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-miniapp-"));
+  try {
+    const a = await openMiniAppStore(dir, { forceJson: true });
+    a.create(manifest("Notes"));
+    a.newVersion(manifest("Notes 2"));
+    const b = await openMiniAppStore(dir);
+    assert.equal(b.get("notes")?.currentVersion, 2);
+    b.close();
+    await writeFile(join(dir, "mini-apps.json"), "{ broken");
+    assert.throws(() => a.create(manifest("Timer", "timer")));
+    assert.throws(() => a.list());
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

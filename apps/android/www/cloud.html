@@ -56,6 +56,13 @@
   <p class="small" data-he="ההיסטוריה של משימות הענן נשמרת בטלפון. המרכז רק מעביר." data-en="The history of cloud tasks is kept on the phone. The hub only relays.">ההיסטוריה של משימות הענן נשמרת בטלפון. המרכז רק מעביר.</p>
 </main>
 <script>
+  // The cloud page needs no VPN: a Tailscale that KesherAI turned on goes off (drawer.js does it on the phone's page).
+  if (localStorage.getItem("kesherai-ts-on") === "1") {
+    localStorage.removeItem("kesherai-ts-on");
+    void window.Capacitor?.Plugins?.KesherTailscale?.disconnect?.().catch(() => {});
+  }
+</script>
+<script>
   // The hub address is remembered here (the app's own storage), so the Cloud tab works when the PC is off.
   const KEY = "kesherai-hub";
   const $ = (id) => document.getElementById(id);
