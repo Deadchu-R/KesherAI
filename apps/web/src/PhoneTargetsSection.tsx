@@ -2,6 +2,7 @@ import { withLists } from "./safe-answer";
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
+import { AndroidInputDiagnostics } from "./AndroidInputDiagnostics";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -55,6 +56,7 @@ export function PhoneTargetsSection() {
         <button type="button" onClick={detect} disabled={busy}>{busy ? L("קורא…", "Reading…") : L("📱 הוסף את הטלפון שמחובר למחשב ב-USB", "📱 Add the phone connected to the computer by USB")}</button>
         {msg && <span className="muted small" dir="auto">{msg}</span>}
       </div>
+      <AndroidInputDiagnostics />
       {v.custom.length > 0 && <div className="stack">{v.custom.map(row)}</div>}
       {brands.map((b) => (
         <details key={b} open={v.catalog.some((p) => p.brand === b && v.targets.includes(p.id))}>

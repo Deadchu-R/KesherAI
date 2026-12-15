@@ -1,7 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
 import { PHONES, chosenPhones, phoneNote, summarize, type Phone } from "../phones.js";
-import { readPluggedPhone } from "../android-phone.js";
+import { diagnoseUsbAndroidInput, readPluggedPhone } from "../android-phone.js";
+import { isLocalRequest } from "../auth.js";
 
 /**
  * Target phones (Settings → For developers): the catalog, the chosen
@@ -22,6 +23,14 @@ export async function phoneRoutes(app: FastifyInstance, s: KesherServices): Prom
   };
 
   app.get("/api/phones", async () => view());
+
+  let checkingInput = false;
+  app.post("/api/phones/input-diagnostics", async (req, reply) => {
+    if (!isLocalRequest(req)) return reply.code(403).send({ status: "local-only" });
+    if (checkingInput) return reply.code(429).send({ status: "busy" });
+    checkingInput = true;
+    return diagnoseUsbAndroidInput().finally(() => (checkingInput = false));
+  });
 
   /** The chosen phones (ids from the catalog or read over USB). */
   app.put<{ Body: { targets?: unknown } }>("/api/phones/targets", async (req, reply) => {

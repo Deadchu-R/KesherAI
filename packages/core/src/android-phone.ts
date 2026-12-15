@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
 import { androidTools } from "./unreal-tools.js";
 import { maxFps, parseGetprop, phoneFromProps, type Phone } from "./phones.js";
+import { androidInputOem, androidInputStatus } from "./android-input-diagnostics.js";
 
 /**
  * Runs a game on the user's Android phone over USB and reads why it closed.
@@ -34,7 +35,7 @@ function adb(
   bin: string,
   args: string[],
   timeoutMs = 60_000,
-): Promise<{ code: number; out: string }> {
+): Promise<{ code: number; out: string; stdout: string }> {
   return new Promise((res) =>
     execFile(
       bin,
@@ -48,6 +49,7 @@ function adb(
               : 1
             : 0,
           out: `${stdout ?? ""}${stderr ?? ""}`,
+          stdout: stdout ?? "",
         }),
     ),
   );
@@ -106,7 +108,29 @@ export function crashSummary(lines: string[]): string[] {
   );
 }
 
-/** The phone tools for a chat with a game project in use. */
+/** Checks OEM properties and input permission on the single Android device connected by USB. */
+export async function diagnoseUsbAndroidInput() {
+  const bin = adbPath((await androidTools()).sdk);
+  const device = await adb(bin, ["-d", "get-serialno"], 10_000);
+  if (device.code !== 0) {
+    if (/more than one/i.test(device.out)) return { status: "multiple" } as const;
+    if (/unauthorized/i.test(device.out)) return { status: "unauthorized" } as const;
+    return { status: "unavailable" } as const;
+  }
+
+  const serial = device.stdout.trim();
+  if (!serial || serial === "unknown") return { status: "unavailable" } as const;
+  const target = ["-s", serial, "shell"];
+  const props = await adb(bin, [...target, "getprop"], 10_000);
+  if (props.code !== 0) {
+    return { status: /unauthorized/i.test(props.out) ? "unauthorized" : "unavailable" } as const;
+  }
+  const oem = androidInputOem(parseGetprop(props.stdout));
+  // KEYCODE_UNKNOWN has no assigned Android action and still exercises the input permission check.
+  const probe = await adb(bin, [...target, "input", "keyevent", "0"], 10_000);
+  return { ...oem, status: androidInputStatus(probe) };
+}
+
 /**
  * Reads the phone plugged in by USB (USB debugging on): its model, chip,
  * GPU, Android version, screen and refresh rate, for "Target phones".

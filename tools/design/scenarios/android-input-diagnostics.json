@@ -1,0 +1,80 @@
+{
+ "group": "Settings",
+ "mocks": [
+  {
+   "url": "**/api/phones",
+   "method": "GET",
+   "json": { "catalog": [], "custom": [], "targets": [] }
+  },
+  {
+   "url": "**/api/phones/input-diagnostics",
+   "method": "POST",
+   "json": { "manufacturer": "Samsung", "guide": "samsung", "status": "inject-events" }
+  },
+  {
+   "url": "**/api/conversations/c96",
+   "method": "GET",
+   "json": {
+    "id": "c96",
+    "projectId": null,
+    "title": "Android USB input",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": { "$ago": "10m" },
+    "updatedAt": { "$ago": "2m" },
+    "messageCount": 3,
+    "session": {
+     "id": "c96",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     { "seq": 1, "at": { "$ago": "5m" }, "type": "user", "text": "Open Android input diagnostics." },
+     { "seq": 2, "at": { "$ago": "4m" }, "type": "tool_call", "callId": "c96k0", "name": "open_in_chat", "input": { "item": "#/settings/developers" } },
+     { "seq": 3, "at": { "$ago": "3m" }, "type": "tool_result", "callId": "c96k0", "name": "open_in_chat", "ok": true, "output": "Opened in the chat: #/settings/developers" }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/c96/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  }
+ ],
+ "boards": [
+  {
+   "id": "AndroidInputDiagnostics",
+   "title": "אבחון קלט דרך USB בהגדרות",
+   "titleEn": "Android USB input diagnostics in Settings",
+   "route": "#/settings/developers",
+   "locale": "en",
+   "viewports": ["desktop", "phone"],
+   "steps": [
+    { "click": "button:text-is('Check USB input')" },
+    { "wait": "h4:text-is('Samsung Auto Blocker')" },
+    { "scroll": "h3:text-is('Android input diagnostics')" }
+   ]
+  },
+  {
+   "id": "AndroidInputDiagnosticsInChat",
+   "title": "אבחון קלט דרך USB בפאנל הצ'אט",
+   "titleEn": "Android USB input diagnostics in the chat panel",
+   "route": "#/c/c96",
+   "locale": "en",
+   "viewports": ["desktop", "phone"],
+   "steps": [
+    { "click": ".item-card" },
+    { "click": ".page-panel-body button:text-is('Check USB input')" },
+    { "wait": ".page-panel-body h4:text-is('Samsung Auto Blocker')" },
+    { "scroll": ".page-panel-body h3:text-is('Android input diagnostics')" }
+   ]
+  }
+ ]
+}
