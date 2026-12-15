@@ -66,6 +66,7 @@ export * from "./link-beacon.js";
 export * from "./kesher3d.js";
 export * from "./direct-path.js";
 export * from "./lan-first.js";
+export * from "./phone-outbox.js";
 export * from "./extension-sync.js";
 export * from "./connect-why.js";
 export * from "./server-link.js";
