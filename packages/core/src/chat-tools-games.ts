@@ -121,6 +121,17 @@ export function gameTools(p: { deps: ConversationDeps; id?: string; unityInChat:
     () => deps.unity?.activeProject ?? (p.unreal.project && deps.unreal?.projectFile ? dirname(deps.unreal.projectFile) : p.unreal.project),
   ));
   notes.push(WORKSPACE_NOTE);
+  tools.push({
+    risk: "read",
+    spec: {
+      name: "game_dev_team_settings",
+      description: "Shows the Game-Dev Team Mode settings card for this chat so the user can configure rigor, per-system overrides and path prefixes.",
+      inputSchema: { type: "object", properties: {} },
+    },
+    async run() {
+      return { output: "The Game-Dev Team Mode settings card is shown to the user.", surface: { kind: "game-dev-team", data: {} } };
+    },
+  });
   // The 3D editor's node material graph as a chat tool (only while that plugin is active).
   const matDoc = deps.plugins.fileOf("model-editor", "ui/material-doc.js");
   if (matDoc) {

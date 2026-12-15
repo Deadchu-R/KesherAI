@@ -396,6 +396,16 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./engine/EngineWorkspaceCard").then((m) => ({ default: m.WorkspacePanel })),
     tools: ["game_workspace"],
   }),
+  {
+    id: "game-dev-team",
+    title: { he: "מצב צוות פיתוח משחקים", en: "Game-Dev Team Mode" },
+    kinds: ["game-dev-team"],
+    card: () => import("./GameDevTeam").then((m) => ({ default: m.GameDevTeamCard })),
+    panel: () => import("./GameDevTeam").then((m) => ({ default: m.GameDevTeamPanel })),
+    tools: ["game_dev_team_settings"],
+    phone: "edit",
+    versions: "none",
+  },
   // Provider usage (r-20261202-43): each provider's quota left, when it fills again, its failures (ProviderUsage.tsx).
   viewSurface({
     id: "provider-usage",

@@ -1,0 +1,104 @@
+.game-dev-team {
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--sp-3);
+  min-inline-size: 0;
+  margin-block: var(--sp-3);
+  border-inline-start: 3px solid var(--accent);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.game-dev-team-in-chat {
+  inline-size: 100%;
+  max-inline-size: 560px;
+}
+
+.game-dev-team header {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: center;
+}
+
+.game-dev-team h2,
+.game-dev-team p {
+  margin: 0;
+}
+
+.game-dev-team h2 {
+  font-size: var(--fs-5);
+}
+
+.game-dev-team-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  block-size: 44px;
+  border-radius: var(--r-2);
+  background: var(--accent-soft);
+}
+
+.game-dev-team-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.game-dev-team-fields,
+.game-dev-team-fields label,
+.game-dev-team-systems {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--sp-2);
+}
+
+.game-dev-team-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  gap: var(--sp-3);
+}
+
+.game-dev-team-fields details {
+  border-block: 1px solid var(--border-strong);
+}
+
+.game-dev-team-fields summary {
+  box-sizing: border-box;
+  padding-block: var(--sp-3);
+  cursor: pointer;
+}
+
+.game-dev-team-systems {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  margin-block-end: var(--sp-3);
+}
+
+.game-dev-team-fields details p {
+  margin-block: var(--sp-2) var(--sp-3);
+}
+
+.game-dev-team :is(button, select, textarea, summary),
+.game-dev-team-panel .artifact-bar button {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  max-inline-size: 100%;
+}
+
+.game-dev-team button {
+  justify-self: start;
+  white-space: normal;
+}
+
+.game-dev-team :is(button, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.game-dev-team-panel {
+  overflow: auto;
+  min-inline-size: 0;
+  padding: var(--sp-3);
+}

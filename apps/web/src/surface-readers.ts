@@ -105,6 +105,11 @@ export const READERS: Readonly<Record<string, SurfaceReader>> = {
   "engine-agent": { fromResult: (tool, ok, _output, extra) => engineAgentFromResult(tool, ok, extra) },
   "fanout-trace": { fromResult: (tool, ok, _output, extra) => fanoutFromResult(tool, ok, extra) },
   "engine-workspace": { fromResult: (tool, ok, _output, extra) => workspaceFromResult(tool, ok, extra) },
+  "game-dev-team": {
+    fromResult: (tool, ok, _output, extra) => ok && tool === "game_dev_team_settings" && extra?.surface?.kind === "game-dev-team"
+      ? { kind: "game-dev-team", id: "game-dev-team" }
+      : undefined,
+  },
   "gemini-code": { fromResult: (tool, ok, _output, extra) => gcodeFromResult(tool, ok, extra) },
   "provider-usage": { fromResult: (tool, ok, _output, extra) => usageFromResult(tool, ok, extra) },
   "lead-status": { fromResult: (tool, ok, _output, extra) => leadFromResult(tool, ok, extra) },
