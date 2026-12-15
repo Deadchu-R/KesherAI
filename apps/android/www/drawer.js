@@ -32,6 +32,12 @@
   const css = document.createElement("style");
   css.textContent = `
     .kd-btn { position: fixed; bottom: max(18px, env(safe-area-inset-bottom)); right: 16px; z-index: 50; width: 56px; height: 56px; min-height: 56px; padding: 0; border-radius: 18px; border: 1px solid var(--border); background: rgb(31 31 34 / 0.86); backdrop-filter: blur(14px); color: var(--text); font-size: 22px; box-shadow: 0 10px 30px rgb(0 0 0 / .45); touch-action: none; }
+    @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+      .kd-btn { background: #1f1f22; backdrop-filter: none; color: #ededee; border-color: #94949c; }
+    }
+    @media (forced-colors: active) {
+      .kd-btn { background: ButtonFace; color: ButtonText; border-color: ButtonText; }
+    }
     .kd-bar-btn { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: var(--text, #ededee); }
     .kd-bar-btn:active { background: rgb(255 255 255 / 0.08); }
     .kd-scrim { position: fixed; inset: 0; z-index: 60; background: rgb(0 0 0 / 0.35); opacity: 0; pointer-events: none; transition: opacity .16s; }
