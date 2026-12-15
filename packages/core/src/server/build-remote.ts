@@ -125,8 +125,9 @@ export function buildNotifier(p: { config: KesherConfig; phonePush: PhonePush; w
     ...(worker ? {} : { history: join(paths.root, "notifications.json") }),
     // Asks answered from the watch, the phone or ntfy (ask-answers.ts; Settings › Watch shows them).
     ...(worker ? {} : { answers: new AskAnswers(join(paths.root, "ask-answers.json")) }),
-    // Signed single-use 120 s challenges for remote approvals (approval-broker.ts); its key and spent nonces in one file.
-    ...(worker ? {} : { broker: new ApprovalBroker(join(paths.root, "approval-broker.json")) }),
+    // Signed single-use 120 s challenges for remote approvals (approval-broker.ts): its keys in the JSON file, the spent
+    // nonces in SQLite where the runtime has node:sqlite (else in the JSON file too).
+    ...(worker ? {} : { broker: new ApprovalBroker(join(paths.root, "approval-broker.json"), undefined, undefined, { nonceDb: join(paths.root, "approval-nonces.db") }) }),
   });
 }
 

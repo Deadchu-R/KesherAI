@@ -104,6 +104,65 @@ test("a broken store file starts fresh with a new key (old challenges no longer 
   }
 });
 
+test("Ed25519: the challenge checks with the public key alone, survives a restart, and a tampered one is refused", async () => {
+  const { createPublicKey, verify } = await import("node:crypto");
+  const dir = await mkdtemp(join(tmpdir(), "kesher-broker-"));
+  try {
+    const file = join(dir, "approval-broker.json");
+    const b = new ApprovalBroker(file, undefined, undefined, { alg: "ed25519" });
+    assert.equal(b.alg, "ed25519");
+    const pub = await b.publicKey();
+    assert.ok(pub);
+    const { token } = await b.issue("c", "r", { level: "MEDIUM", blocked: false });
+    const [payload, sig] = token.split(".") as [string, string];
+    // What a watch does: verify with the public key only.
+    const key = createPublicKey({ key: Buffer.from(pub, "base64url"), format: "der", type: "spki" });
+    assert.equal(verify(null, Buffer.from(`kesher-approval-v1.${payload}`), key, Buffer.from(sig, "base64url")), true);
+    const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Record<string, unknown>;
+    const raised = Buffer.from(JSON.stringify({ ...claims, e: (claims.e as number) + 1e9 })).toString("base64url");
+    assert.equal(await b.verify(`${raised}.${sig}`, "allow", "remote"), "bad-signature");
+    // The same key after a restart; an HMAC broker does not accept it.
+    const again = new ApprovalBroker(file, undefined, undefined, { alg: "ed25519" });
+    assert.equal(await again.publicKey(), pub);
+    assert.equal(await again.verify(token, "allow", "remote"), "ok");
+    assert.equal(await new ApprovalBroker().verify(token, "allow", "remote"), "bad-signature");
+    assert.equal(await new ApprovalBroker().publicKey(), undefined);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("SQLite nonce store: one answer of many wins, a replay after a restart is refused, JSON nonces move over", async (t) => {
+  const has = await import("node:sqlite").then(() => true, () => false);
+  if (!has) return t.skip("node:sqlite is missing in this runtime (the JSON store is used, tested above)");
+  const dir = await mkdtemp(join(tmpdir(), "kesher-broker-"));
+  try {
+    const file = join(dir, "approval-broker.json");
+    const nonceDb = join(dir, "approval-nonces.db");
+    // A JSON-only broker spends one nonce first; the SQLite one must still refuse it.
+    const old = new ApprovalBroker(file);
+    const before = await old.issue("c", "r0", { level: "LOW", blocked: false });
+    assert.equal(await old.verify(before.token, "allow", "remote"), "ok");
+    const b = new ApprovalBroker(file, undefined, undefined, { nonceDb });
+    assert.equal(await b.nonceStore(), "sqlite");
+    assert.equal(await b.verify(before.token, "allow", "remote"), "replayed");
+    const saved = JSON.parse(await readFile(file, "utf8")) as { spent: Record<string, number> };
+    assert.deepEqual(saved.spent, {}, "the nonces now live in SQLite only");
+    const { token } = await b.issue("c", "r", { level: "MEDIUM", blocked: false });
+    const results = await Promise.all(Array.from({ length: 8 }, () => b.verify(token, "allow", "remote")));
+    assert.deepEqual([results.filter((r) => r === "ok").length, results.filter((r) => r === "replayed").length], [1, 7]);
+    // A second broker on the same files (a restart, or another process) refuses the replay.
+    const second = new ApprovalBroker(file, undefined, undefined, { nonceDb });
+    assert.equal(await second.verify(token, "allow", "remote"), "replayed");
+    const fresh = await second.issue("c", "r2", { level: "LOW", blocked: false });
+    assert.equal(await second.verify(fresh.token, "deny", "remote"), "ok");
+    b.close();
+    second.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  }
+});
+
 test("phoneApproveBlocked: when on, a remote yes to a HIGH step is refused; off, LOW/MEDIUM, Deny and the computer are not", () => {
   const high = { name: "run_command", input: { command: "ls && rm -rf ~" } };
   const medium = { name: "run_command", input: { command: "npm install left-pad" } };

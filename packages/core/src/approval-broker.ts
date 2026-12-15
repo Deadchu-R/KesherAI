@@ -4,18 +4,22 @@
  * when that challenge checks out:
  *
  * - **Risk:** the step is classified LOW / MEDIUM / HIGH by the agent's desktop classifier (desktop-risk.ts).
- * - **Signed:** the challenge (nonce, task, step, risk, expiry) is signed with HMAC-SHA256 under a key that never
- *   leaves this computer (node:crypto only), so a changed risk, step or expiry is refused.
+ * - **Signed:** the challenge (nonce, task, step, risk, expiry) is signed with HMAC-SHA256 (default) or Ed25519
+ *   ({@link BrokerOptions.alg}) under a key that never leaves this computer (node:crypto only), so a changed risk,
+ *   step or expiry is refused. With Ed25519 a watch or phone can also check that a challenge came from this computer
+ *   with {@link ApprovalBroker.publicKey} (it never holds a secret).
  * - **Short:** it works for 120 s ({@link APPROVAL_TTL_MS}); after that the answer belongs to the card at the desktop.
- * - **Single use:** the nonce is spent in one synchronous check-and-set (Node runs it without interleaving), then
- *   written to disk before the answer counts, so a replay after a restart is refused too.
+ * - **Single use:** the nonce is spent atomically before the answer counts, so a replay (also after a restart) is
+ *   refused: in SQLite one `INSERT OR IGNORE` on the nonce's primary key (one row changed: the first answer);
+ *   otherwise one synchronous check-and-set (Node runs it without interleaving), then written to disk.
  * - **HIGH stays home:** a HIGH or blocked step may only be denied remotely; Approve is for the desktop.
  *
- * Persistence: an atomic JSON file (temp file + rename) in the data folder. Not `node:sqlite`: the desktop app's
- * Electron runs Node 20, where it is missing (server.ts loads it on demand for that reason), and this check must
- * never be unavailable.
+ * Persistence: the keys in an atomic JSON file (temp file + rename) in the data folder; the spent nonces in SQLite
+ * (`node:sqlite`, {@link BrokerOptions.nonceDb}) where the runtime has it. The desktop app's Electron runs Node 20,
+ * where it is missing (server.ts loads it on demand for that reason), so there the nonces stay in the JSON file:
+ * this check must never be unavailable.
  */
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes, sign as edSign, timingSafeEqual, verify as edVerify, type KeyObject } from "node:crypto";
 import { readFile, rename, writeFile, unlink } from "node:fs/promises";
 import { APPROVAL_TTL_MS, classifyCommand, classifyFileChange, type RiskLevel, type RiskVerdict } from "@kesher/agent";
 
@@ -92,37 +96,104 @@ export interface ChallengeClaims {
 /** What a remote answer gave: accepted, or why not (then the desktop card decides). */
 export type BrokerResult = "ok" | "malformed" | "bad-signature" | "mismatch" | "expired" | "replayed" | "desktop-only" | "store-error";
 
-/** The file the broker keeps: its key and the nonces spent while they could still be used. */
+/** The file the broker keeps: its keys and (without SQLite) the nonces spent while they could still be used. */
 interface BrokerFile {
   v: 1;
+  /** The HMAC key (32 bytes, base64url). */
   key: string;
+  /** The Ed25519 private key (PKCS#8 DER, base64url), made the first time it is needed. */
+  ed?: string;
   spent: Record<string, number>;
 }
 
+/** How challenges are signed: HMAC-SHA256 (a shared secret) or Ed25519 (anyone with the public key can check). */
+export type BrokerAlg = "hmac" | "ed25519";
+
+/** Optional broker settings. */
+export interface BrokerOptions {
+  /** The signature (default "hmac"). */
+  alg?: BrokerAlg;
+  /** The SQLite file for spent nonces; used when the runtime has `node:sqlite`, else the JSON file keeps them. */
+  nonceDb?: string;
+}
+
+/** The smallest piece of `node:sqlite` used here (so the type does not need the module at build time on Node 20). */
+interface NonceDb {
+  exec(sql: string): void;
+  prepare(sql: string): { run(...a: unknown[]): { changes: number | bigint } };
+  close(): void;
+}
+
 const DOMAIN = "kesher-approval-v1.";
+
+/** The saved Ed25519 private key, or undefined when it is missing or not an Ed25519 key. */
+function readEdKey(ed: unknown): KeyObject | undefined {
+  if (typeof ed !== "string") return undefined;
+  try {
+    const key = createPrivateKey({ key: Buffer.from(ed, "base64url"), format: "der", type: "pkcs8" });
+    return key.asymmetricKeyType === "ed25519" ? key : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const NONCE_SCHEMA = "CREATE TABLE IF NOT EXISTS spent (nonce TEXT PRIMARY KEY, exp INTEGER NOT NULL) WITHOUT ROWID;";
 
 /**
  * Mints and checks signed single-use challenges for remote approvals (see the file's notes).
  */
 export class ApprovalBroker {
   private key?: Buffer;
-  /** Spent nonce → its challenge's expiry (kept until then; a later answer is expired anyway). */
+  private edKey?: KeyObject;
+  private edPublic?: KeyObject;
+  /** Spent nonce → its challenge's expiry (kept until then; a later answer is expired anyway). Without SQLite only. */
   private readonly spent = new Map<string, number>();
+  private db?: NonceDb;
   private ready?: Promise<void>;
   private writing: Promise<void> = Promise.resolve();
+  /** The signature this broker uses. */
+  readonly alg: BrokerAlg;
+  private readonly nonceDb?: string;
 
   /**
    * @param file - The JSON file in the data folder; absent: kept in memory only (tests, worker mode).
    * @param ttlMs - How long a challenge works (default 120 s).
    * @param now - The clock (tests move it).
+   * @param opts - The signature (HMAC or Ed25519) and the SQLite nonce file.
    */
   constructor(
     private readonly file?: string,
     readonly ttlMs = APPROVAL_TTL_MS,
     private readonly now: () => number = Date.now,
-  ) {}
+    opts: BrokerOptions = {},
+  ) {
+    this.alg = opts.alg ?? "hmac";
+    this.nonceDb = opts.nonceDb;
+  }
 
-  /** Loads the key and spent nonces once (a missing or broken file starts fresh with a new key). */
+  /** Closes the SQLite nonce file (tests; the server keeps it open while it runs). */
+  close(): void {
+    this.db?.close();
+    this.db = undefined;
+  }
+
+  /** Where spent nonces live: "sqlite" once loaded with a usable `node:sqlite`, otherwise "json". */
+  async nonceStore(): Promise<"sqlite" | "json"> {
+    await this.load();
+    return this.db ? "sqlite" : "json";
+  }
+
+  /**
+   * The Ed25519 public key (SPKI DER, base64url) a watch or phone keeps to check challenges came from this computer.
+   *
+   * @returns The key, or undefined when this broker signs with HMAC.
+   */
+  async publicKey(): Promise<string | undefined> {
+    await this.load();
+    return this.edPublic?.export({ format: "der", type: "spki" }).toString("base64url");
+  }
+
+  /** Loads the keys and spent nonces once (a missing or broken file starts fresh with new keys). */
   private load(): Promise<void> {
     this.ready ??= (async () => {
       const raw = this.file ? await readFile(this.file, "utf8").catch(() => "") : "";
@@ -133,12 +204,58 @@ export class ApprovalBroker {
         data = {};
       }
       const key = typeof data.key === "string" ? Buffer.from(data.key, "base64url") : undefined;
-      this.key = key && key.length === 32 ? key : randomBytes(32);
+      let fresh = !key || key.length !== 32;
+      this.key = key && !fresh ? key : randomBytes(32);
+      // An Ed25519 key made earlier is kept (also in HMAC mode, so switching back does not lose it).
+      this.edKey = fresh ? undefined : readEdKey(data.ed);
+      if (this.alg === "ed25519") {
+        if (!this.edKey) {
+          this.edKey = generateKeyPairSync("ed25519").privateKey;
+          fresh = true;
+        }
+        this.edPublic = createPublicKey(this.edKey);
+      }
+      if (this.nonceDb) {
+        const path = this.nonceDb;
+        this.db = await import("node:sqlite")
+          .then((m) => {
+            const db = new m.DatabaseSync(path) as unknown as NonceDb;
+            db.exec("PRAGMA journal_mode = WAL;");
+            db.exec(NONCE_SCHEMA);
+            return db;
+          })
+          .catch(() => undefined);
+      }
       const now = this.now();
-      for (const [n, e] of Object.entries(data.spent ?? {})) if (typeof e === "number" && e >= now) this.spent.set(n, e);
-      if (!key || key.length !== 32) await this.persist();
+      for (const [n, e] of Object.entries(data.spent ?? {})) {
+        if (typeof e !== "number" || e < now) continue;
+        // Moving from the JSON file to SQLite: carry over the nonces still in their 120 s.
+        if (this.db) this.db.prepare("INSERT OR IGNORE INTO spent (nonce, exp) VALUES (?, ?)").run(n, e);
+        else this.spent.set(n, e);
+      }
+      if (fresh || (this.db && Object.keys(data.spent ?? {}).length)) await this.persist();
     })();
     return this.ready;
+  }
+
+  /**
+   * Spends a nonce: "ok" for the first answer only, then "replayed". In SQLite the primary key makes the insert the atomic step (also
+   * across processes); in the map the check and set run in one synchronous block, then the file is written.
+   */
+  private async spend(nonce: string, exp: number): Promise<"ok" | "replayed" | "store-error"> {
+    if (this.db) {
+      try {
+        const now = this.now();
+        this.db.prepare("DELETE FROM spent WHERE exp < ?").run(now);
+        const { changes } = this.db.prepare("INSERT OR IGNORE INTO spent (nonce, exp) VALUES (?, ?)").run(nonce, exp);
+        return Number(changes) === 1 ? "ok" : "replayed";
+      } catch {
+        return "store-error";
+      }
+    }
+    if (this.spent.has(nonce)) return "replayed";
+    this.spent.set(nonce, exp);
+    return (await this.persist()) ? "ok" : "store-error";
   }
 
   /** Writes the file atomically (temp file + rename), one write at a time. Resolves false when it failed. */
@@ -148,7 +265,8 @@ export class ApprovalBroker {
     const run = this.writing.then(async () => {
       const now = this.now();
       for (const [n, e] of this.spent) if (e < now) this.spent.delete(n);
-      const body: BrokerFile = { v: 1, key: this.key!.toString("base64url"), spent: Object.fromEntries(this.spent) };
+      const ed = this.edKey?.export({ format: "der", type: "pkcs8" }).toString("base64url");
+      const body: BrokerFile = { v: 1, key: this.key!.toString("base64url"), ...(ed ? { ed } : {}), spent: Object.fromEntries(this.spent) };
       const tmp = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
       try {
         await writeFile(tmp, JSON.stringify(body), { encoding: "utf8", mode: 0o600 });
@@ -163,9 +281,17 @@ export class ApprovalBroker {
     return run;
   }
 
-  /** The signature of an encoded payload. */
+  /** The signature of an encoded payload (HMAC-SHA256 or Ed25519, by {@link alg}). */
   private sign(payload: string): Buffer {
-    return createHmac("sha256", this.key!).update(DOMAIN + payload).digest();
+    const data = Buffer.from(DOMAIN + payload);
+    return this.alg === "ed25519" ? edSign(null, data, this.edKey!) : createHmac("sha256", this.key!).update(data).digest();
+  }
+
+  /** Whether a signature is this computer's for the payload (constant-time for HMAC). */
+  private signatureOk(payload: string, got: Buffer): boolean {
+    if (this.alg === "ed25519") return got.length === 64 && edVerify(null, Buffer.from(DOMAIN + payload), this.edPublic!, got);
+    const want = this.sign(payload);
+    return got.length === want.length && timingSafeEqual(got, want);
   }
 
   /**
@@ -201,10 +327,9 @@ export class ApprovalBroker {
     if (typeof claims === "string") return claims;
     if (expect && (claims.t !== expect.taskId || claims.s !== expect.step)) return "mismatch";
     if (this.now() > claims.e) return "expired";
-    // The atomic part: check and set in one synchronous block.
-    if (this.spent.has(claims.n)) return "replayed";
-    this.spent.set(claims.n, claims.e);
-    if (!(await this.persist())) return "store-error";
+    // The atomic part (see spend).
+    const spent = await this.spend(claims.n, claims.e);
+    if (spent !== "ok") return spent;
     if (from === "remote" && decision === "allow" && !remoteMayApprove({ level: claims.r, blocked: claims.b === 1 })) return "desktop-only";
     return "ok";
   }
@@ -214,9 +339,7 @@ export class ApprovalBroker {
     if (typeof token !== "string" || token.length > 2048) return "malformed";
     const [payload, sig, extra] = token.split(".");
     if (!payload || !sig || extra !== undefined || !/^[\w-]+$/.test(payload) || !/^[\w-]+$/.test(sig)) return "malformed";
-    const got = Buffer.from(sig, "base64url");
-    const want = this.sign(payload);
-    if (got.length !== want.length || !timingSafeEqual(got, want)) return "bad-signature";
+    if (!this.signatureOk(payload, Buffer.from(sig, "base64url"))) return "bad-signature";
     let c: Partial<ChallengeClaims>;
     try {
       c = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Partial<ChallengeClaims>;
