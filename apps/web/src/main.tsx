@@ -13,7 +13,6 @@ import "@fontsource/heebo/700.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import "./styles.css";
 import "./a11y.css";
-import { startPhoneShare } from "./phone";
 import { installSlideMenus } from "./slideMenus";
 import { loadAppearance } from "./appearance";
 import { startPlacement } from "./placement";
@@ -76,7 +75,7 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) {
 }
 
 // Inside the Android app: things shared from other apps, and the home-screen widget.
-startPhoneShare();
+if ((window as unknown as { Capacitor?: { Plugins?: { KesherShare?: unknown } } }).Capacitor?.Plugins?.KesherShare) void import("./phone-share").then((m) => m.startPhoneShare());
 // The Android app's own notifications: open the page a tapped notification asked for.
 startPhoneNotify();
 startAppLock();
