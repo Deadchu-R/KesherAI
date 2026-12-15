@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>וידאו מקוד C++ · Code to Video (C++)</title>
+<style>
+  :root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; background: #101217; color: #f1f3f8; }
+  body { margin: 0; }
+  main { max-width: 1100px; margin: auto; padding: clamp(16px, 4vw, 40px); }
+  h1, h2, h3, p { margin-block: 0 .65rem; }
+  h1 { font-size: clamp(1.6rem, 4vw, 2.25rem); }
+  h2 { font-size: 1.25rem; }
+  h3 { font-size: 1rem; }
+  .muted { color: #b5bed0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+  article, .card { background: #191e27; border: 1px solid #363f50; border-radius: 12px; padding: 16px; min-width: 0; }
+  .card { background: #111620; margin-block-start: 12px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .action { display: inline-block; box-sizing: border-box; min-height: 44px; border-radius: 8px; border: 1px solid #52627b; padding: 9px 12px; font-weight: 650; }
+  .primary { color: #101a2e; background: #a6c6ff; border-color: #a6c6ff; }
+  .disabled { color: #b5bed0; background: #272d39; }
+  progress { display: block; width: 100%; margin-block: 8px; accent-color: #a6c6ff; }
+</style>
+<main>
+  <p class="muted" data-en="Editors › Video">עורכים › וידאו</p>
+  <h1 data-en="Code to Video (C++)">וידאו מקוד <bdi>C++</bdi></h1>
+  <div class="grid">
+    <article>
+      <h2 data-en="3D style library">ספריית סגנונות תלת־ממד</h2>
+      <p class="muted" data-en="630 styles · Optional download · 1.1 GB">630 סגנונות · הורדה אופציונלית · <bdi>1.1 GB</bdi></p>
+      <div class="card">
+        <h3 data-en="Library available to download">הספרייה זמינה להורדה</h3>
+        <p data-en="Version v1.0.0 · Destination on this PC: E:">גרסה <bdi>v1.0.0</bdi> · כונן יעד <bdi>E:</bdi> במחשב</p>
+        <span class="action primary" data-en="Download library">הורדת הספרייה</span>
+      </div>
+      <div class="card">
+        <h3 id="downloading" data-en="Downloading the style library">מתבצעת הורדה של ספריית הסגנונות</h3>
+        <progress aria-labelledby="downloading" max="100" value="38"></progress>
+        <div class="actions"><span class="action" data-en="Cancel download">ביטול הורדה</span></div>
+      </div>
+      <div class="card">
+        <h3 data-en="Download interrupted">ההורדה הופסקה</h3>
+        <span class="action" data-en="Retry">ניסיון חוזר</span>
+      </div>
+      <div class="card">
+        <h3 data-en="Library ready">הספרייה מוכנה</h3>
+        <p data-en="630 styles available on drive E:">630 סגנונות זמינים בכונן <bdi>E:</bdi></p>
+        <span class="action" data-en="Choose a style">בחירת סגנון</span>
+      </div>
+    </article>
+    <article>
+      <h2 data-en="In chat">בצ׳אט</h2>
+      <div class="card">
+        <h3 data-en="Ferry lights">אורות המעבורת</h3>
+        <p class="muted" data-en="Code to Video (C++) · 12 seconds">וידאו מקוד <bdi>C++</bdi> · 12 שניות</p>
+        <div class="actions"><span class="action primary" data-en="Open in chat panel">פתיחה בחלונית הצ׳אט</span><span class="action" data-en="Open video area">פתיחת אזור הווידאו</span></div>
+      </div>
+    </article>
+    <article>
+      <h2 data-en="Phone › Remote">טלפון › <bdi>Remote</bdi></h2>
+      <p class="muted" data-en="Rendering runs on the connected PC.">הרינדור מתבצע במחשב המחובר.</p>
+      <div class="card">
+        <h3 data-en="Approval required before the first render">נדרש אישור לפני הרינדור הראשון</h3>
+        <p data-en="Install the C++ tools and FFmpeg on the connected PC?">להתקין את כלי <bdi>C++</bdi> ואת <bdi>FFmpeg</bdi> במחשב המחובר?</p>
+        <div class="actions"><span class="action primary" data-en="Approve installation">אישור התקנה</span><span class="action" data-en="Cancel">ביטול</span></div>
+      </div>
+      <div class="card">
+        <h3 data-en="A game is running on the PC">משחק פעיל במחשב</h3>
+        <p data-en="Rendering can start when the game closes.">אפשר להתחיל רינדור לאחר סגירת המשחק.</p>
+        <span class="action disabled" data-en="Start render">התחלת רינדור</span>
+      </div>
+      <div class="card">
+        <h3 data-en="Render complete">הרינדור הושלם</h3>
+        <p data-en="Ferry lights · 12 seconds">אורות המעבורת · 12 שניות</p>
+        <div class="actions"><span class="action primary" data-en="Open MP4">פתיחת <bdi>MP4</bdi></span><span class="action" data-en="Open C++ source">פתיחת קוד <bdi>C++</bdi></span></div>
+      </div>
+    </article>
+  </div>
+</main>
+<script>
+  if (location.hash === '#en') {
+    document.documentElement.lang = 'en';
+    document.documentElement.dir = 'ltr';
+    for (const element of document.querySelectorAll('[data-en]')) {
+      element.textContent = element.dataset.en;
+    }
+  }
+</script>
+</html>
