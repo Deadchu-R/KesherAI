@@ -579,6 +579,56 @@
    ]
   },
   {
+   "id": "GamesSyncGrip",
+   "title": "משחקים · סנכרון והתנגשויות · רק גרירה מטה שמתחילה בידית סוגרת את החלונית",
+   "titleEn": "Games · Sync and conflicts · Only a downward drag starting on the grip closes the sheet",
+   "route": "#/games",
+   "locale": "he",
+   "viewports": ["desktop", "phone"],
+   "mocks": [
+    {
+     "url": "**/api/games",
+     "json": {
+      "projects": [
+       { "engine": "unity", "name": "Platformer", "path": "D:/Games/Platformer", "open": false, "pending": 3, "clashes": 2, "canSync": true, "page": "#/unity" }
+      ],
+      "clashes": 2
+     }
+    }
+   ],
+   "steps": [
+    { "click": ".games-clash-banner" },
+    { "wait": ".games-sheet > .hsheet-handle" },
+    { "wait": ".games-sheet .games-clash" },
+    { "wait": ".games-sheet .games-waiting" }
+   ]
+  },
+  {
+   "id": "GamesSyncGripEn",
+   "title": "משחקים באנגלית · סנכרון והתנגשויות · רק גרירה מטה שמתחילה בידית סוגרת את החלונית",
+   "titleEn": "Games in English · Sync and conflicts · Only a downward drag starting on the grip closes the sheet",
+   "route": "#/games",
+   "locale": "en",
+   "viewports": ["desktop", "phone"],
+   "mocks": [
+    {
+     "url": "**/api/games",
+     "json": {
+      "projects": [
+       { "engine": "unity", "name": "Platformer", "path": "D:/Games/Platformer", "open": false, "pending": 3, "clashes": 2, "canSync": true, "page": "#/unity" }
+      ],
+      "clashes": 2
+     }
+    }
+   ],
+   "steps": [
+    { "click": ".games-clash-banner" },
+    { "wait": ".games-sheet > .hsheet-handle" },
+    { "wait": ".games-sheet .games-clash" },
+    { "wait": ".games-sheet .games-waiting" }
+   ]
+  },
+  {
    "id": "GamesUnrealAsset",
    "title": "משחקים: נכס Unreal נקרא מהכותרת, בלי המנוע",
    "route": "#/games",

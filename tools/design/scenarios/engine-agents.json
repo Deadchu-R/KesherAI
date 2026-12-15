@@ -503,6 +503,40 @@
    ]
   },
   {
+   "id": "PlanSheetGrip",
+   "title": "תוכנית · שלבי העבודה בצ׳אט · בטלפון גרירה מטה מהידית לסגירת החלונית",
+   "titleEn": "Plan · Steps in chat · On phone, drag down from the grip to close the sheet",
+   "route": "#/c/c1",
+   "locale": "he",
+   "viewports": ["desktop", "phone"],
+   "shot": { "desktop": "#plan-p-arena01" },
+   "steps": [
+    { "wait": "#plan-p-arena01 .plan-row" }
+   ],
+   "phoneSteps": [
+    { "click": ".hchip-plan .hchip-open" },
+    { "wait": ".hsheet > .hsheet-handle" },
+    { "wait": ".hsheet .plan-row" }
+   ]
+  },
+  {
+   "id": "PlanSheetGripEn",
+   "title": "תוכנית באנגלית · שלבי העבודה בצ׳אט · בטלפון גרירה מטה מהידית לסגירת החלונית",
+   "titleEn": "Plan in English · Steps in chat · On phone, drag down from the grip to close the sheet",
+   "route": "#/c/c1",
+   "locale": "en",
+   "viewports": ["desktop", "phone"],
+   "shot": { "desktop": "#plan-p-arena01" },
+   "steps": [
+    { "wait": "#plan-p-arena01 .plan-row" }
+   ],
+   "phoneSteps": [
+    { "click": ".hchip-plan .hchip-open" },
+    { "wait": ".hsheet > .hsheet-handle" },
+    { "wait": ".hsheet .plan-row" }
+   ]
+  },
+  {
    "id": "EngineAgentStepCard",
    "title": "סוכן מנוע מתמחה: כרטיס השלבים בצ'אט עם בדיקה ✓ (סוכן, מנוע, שלבים, אימות, שינויים)",
    "titleEn": "Specialised engine agent: the step card in the chat with verification ✓ (agent, engine, steps, checks, diffs)",

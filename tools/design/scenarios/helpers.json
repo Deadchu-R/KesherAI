@@ -145,6 +145,42 @@
         { "wait": ".hsheet .hrev-top button[title]:enabled" },
         { "wait": ".hsheet .hrev-row .bad" }
       ]
+    },
+    {
+      "id": "HelpersSheetGrip",
+      "title": "סוכני משנה · כרטיס סקירה בצ׳אט · בטלפון גרירה מטה מהידית לסגירת החלונית",
+      "titleEn": "Helpers · Review card in chat · On phone, drag down from the grip to close the sheet",
+      "locale": "he",
+      "route": "#/c/helpers-review/h/build-review",
+      "viewports": ["desktop", "phone"],
+      "shot": { "desktop": "#helper-build-review" },
+      "steps": [
+        { "click": "#helper-build-review .hdiff summary" },
+        { "wait": "#helper-build-review .hrev-hunk" }
+      ],
+      "phoneSteps": [
+        { "wait": ".hsheet > .hsheet-handle" },
+        { "click": ".hsheet .hdiff summary" },
+        { "wait": ".hsheet .hrev-hunk" }
+      ]
+    },
+    {
+      "id": "HelpersSheetGripEn",
+      "title": "סוכני משנה באנגלית · כרטיס סקירה בצ׳אט · בטלפון גרירה מטה מהידית לסגירת החלונית",
+      "titleEn": "Helpers in English · Review card in chat · On phone, drag down from the grip to close the sheet",
+      "locale": "en",
+      "route": "#/c/helpers-review/h/build-review",
+      "viewports": ["desktop", "phone"],
+      "shot": { "desktop": "#helper-build-review" },
+      "steps": [
+        { "click": "#helper-build-review .hdiff summary" },
+        { "wait": "#helper-build-review .hrev-hunk" }
+      ],
+      "phoneSteps": [
+        { "wait": ".hsheet > .hsheet-handle" },
+        { "click": ".hsheet .hdiff summary" },
+        { "wait": ".hsheet .hrev-hunk" }
+      ]
     }
   ]
 }
