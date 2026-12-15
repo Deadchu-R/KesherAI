@@ -5,7 +5,11 @@
    A fork restyles the app here and in @kesher/shared's branding.config.ts.
    The Android app's connect screen (apps/android/www) uses the same values. */
 :root {
-  --bg: #121213;
+  /* Layers 0–3: palette, theme roles, UI roles, then the public surface bindings. */
+  --color-graphite-950: oklch(0.183 0.002 286);
+  --theme-canvas: var(--color-graphite-950);
+  --surface-canvas: var(--theme-canvas);
+  --bg: var(--surface-canvas);
   --panel: #18181a;
   --panel-2: #1f1f22;
   --raised: #29292d;
