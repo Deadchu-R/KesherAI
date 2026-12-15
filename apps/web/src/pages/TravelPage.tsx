@@ -22,6 +22,8 @@ import "../travel-page.css";
 
 /** The chat's month-calendar panel, loaded on first use so the surface stays its own lazy chunk (surfaces-budget test). */
 const FlightsPanel = lazy(() => import("../FlightsSurface").then((m) => ({ default: m.FlightsPanel })));
+/** The personal place map, its own chunk (its tile reader and canvas drawing load only when the tab opens). */
+const PlaceMap = lazy(() => import("../PlaceMap").then((m) => ({ default: m.PlaceMap })));
 
 /** What `GET /api/travel` gives the page: which keys are set (never the keys), the home airport and the watches. */
 interface TravelState {
@@ -374,6 +376,7 @@ const TAB_LABEL: Record<TravelTab, () => string> = {
   tours: () => `🏛 ${L("סיורים", "Tours")}`,
   link: () => `🔗 ${L("מקישור", "From a link")}`,
   saved: () => `☆ ${L("שמורים", "Saved")}`,
+  map: () => `📍 ${L("המפה שלי", "My map")}`,
 };
 
 /**
@@ -419,6 +422,7 @@ export function TravelPage() {
           {tab === "tours" && <ToursTab key={seed} init={pre?.tab === "tours" ? pre.tours : undefined} />}
           {tab === "link" && <LinkTab />}
           {tab === "saved" && <SavedTab />}
+          {tab === "map" && <Suspense fallback={null}><PlaceMap /></Suspense>}
           <Watches st={st} reload={load} />
         </>
       )}
