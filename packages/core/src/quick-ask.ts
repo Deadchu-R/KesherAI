@@ -79,6 +79,33 @@ export function quickLargeEnd(now: Date, o: { until?: string; hours?: number }):
 /** A time as "HH:MM" on the PC's clock. */
 export const hhmm = (ms: number): string => new Date(ms).toTimeString().slice(0, 5);
 
+/**
+ * Shows or changes the end of the daytime allowance for large local quick-answer models.
+ *
+ * @param settings - The live quick-answer settings.
+ * @param save - Persists the settings after a change.
+ * @param action - Show the status, turn the allowance on, or turn it off.
+ * @param end - The end as a PC clock time or a number of hours for the on action.
+ * @returns The status or why it could not be changed.
+ */
+export async function changeQuickLarge(settings: { largeUntil?: number | undefined }, save: () => Promise<void>, action: "status" | "on" | "off", end?: { until?: string; hours?: number }): Promise<{ ok: boolean; text: string }> {
+  const now = Date.now();
+  const on = (settings.largeUntil ?? 0) > now;
+  if (action === "off") {
+    delete settings.largeUntil;
+    await save();
+    return { ok: true, text: on ? "Turned off: large local models answer only 23:00-08:00 again." : "It was already off (large local models answer only 23:00-08:00)." };
+  }
+  if (action === "on") {
+    const until = quickLargeEnd(new Date(now), end ?? {});
+    if (typeof until !== "number") return { ok: false, text: until.error };
+    settings.largeUntil = until;
+    await save();
+    return { ok: true, text: `On: a large local model may answer in the daytime until ${hhmm(until)} (PC time), then it turns itself off. Never while a game plays.` };
+  }
+  return { ok: true, text: on ? `On until ${hhmm(settings.largeUntil!)} (PC time); it turns itself off then. Never while a game plays.` : "Off: large local models answer only 23:00-08:00 (small ones any time)." };
+}
+
 /** The biggest GGUF file that counts as a small model (may answer in the daytime): 8 GiB. */
 export const QUICK_SMALL_MAX_BYTES = 8 * 1024 ** 3;
 

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { applySetting, currentSetting, settingsTool } from "./chat-tools-settings.js";
+import { KesherConfigSchema } from "./config.js";
 import type { KesherConfig } from "./config.js";
 
 const config = () => ({ meetings: { keepRecording: false, keepRecordingDays: 30, speakers: true }, notifications: { desktop: true, minSeconds: 60 }, speech: { language: "auto" }, activeModels: {}, taskInbox: {}, remote: { enabled: false } }) as unknown as KesherConfig;
@@ -22,3 +23,29 @@ test("change_setting: only listed keys, checked values, always a card with old �
   assert.equal(tool.spec.name, "change_setting");
   assert.match(tool.askFirst!({ key: "meetings.keepRecording", value: true }) ?? "", /false → true/, "the card always shows old → new");
 });
+
+for (const [key, before, value, invalid] of [
+  ["taskInbox.codex.model", "gpt-6.2-sol", "gpt-6-luna", "model@high"],
+  ["taskInbox.codex.effort", "medium", "high", "ultra"],
+  ["taskInbox.codex.askModel", "", "gpt-6.1-terra", "model with spaces"],
+  ["taskInbox.codex.askEffort", "low", "medium", ""],
+  ["taskInbox.codex.askCap", 300, 0, 2001],
+  ["quickAsk.providerCap", 300, 5000, false],
+] as const) {
+  test(`change_setting: ${key} checks values and saves after approval`, async () => {
+    const c = KesherConfigSchema.parse({});
+    let saved = 0;
+    const tool = settingsTool(c, () => void saved++);
+    assert.equal(currentSetting(c, key), before);
+    assert.ok(tool.askFirst!({ key, value })?.includes(`${before} → ${value}`));
+    assert.equal(currentSetting(c, key), before);
+    assert.equal(saved, 0);
+    assert.match(await applySetting(c, key, invalid, () => void saved++), /^Not changed/);
+    assert.equal(currentSetting(c, key), before);
+    assert.equal(saved, 0);
+    await applySetting(c, key, value, () => void saved++);
+    assert.equal(currentSetting(c, key), value);
+    assert.equal(saved, 1);
+    assert.equal(c.taskInbox.codex.enabled, false);
+  });
+}

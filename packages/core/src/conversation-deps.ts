@@ -71,6 +71,8 @@ export interface ConversationDeps {
   board?: TaskBoard;
   /** The task chat's desk (hub-task-chat.ts), for the `manage_tasks` tool: manage the task list from any chat. */
   taskChat?: import("./task-manage-tool.js").TaskChatCall;
+  /** Provider quick answers, per-task models and the daytime large-model switch. */
+  quickChatTools?: () => AgentTool[];
   /** The KesherAI Bridge plugin in Unreal: the chat's Blueprint tools (when the editor is connected). */
   unreal?: UnrealBridge;
   /** The Godot editor's link: the chat's Godot tools. */
