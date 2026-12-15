@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanFailoverOrder, cleanStaleChain, STALE_CHAIN_DEFAULTS, staleChainOf, failoverBlock, failoverOrder, failoverWhy, FAILOVER_DEFAULTS, MAX_QUOTA_MOVES, pickFailover, pickStaleMove, staleBackup, staleMoveLine, staleRunHours, type ExecutorRoom, type FailoverTask } from "./quota-failover.js";
+import { cleanFailoverOrder, cleanStaleChain, STALE_CHAIN_DEFAULTS, staleChainOf, failoverBlock, failoverOrder, failoverWhy, FAILOVER_DEFAULTS, keepsFailing, MAX_QUOTA_MOVES, pickFailover, pickStaleMove, staleBackup, staleMoveLine, staleRunHours, type ExecutorRoom, type FailoverTask } from "./quota-failover.js";
 
 const task = (o: Partial<FailoverTask> = {}): FailoverTask => ({ kind: "code", size: "M", risk: "low", status: "waiting", executor: "auto", runBy: "antigravity", relayOk: true, trainOk: false, sensitive: false, ...o });
 const open: ExecutorRoom = { open: true };
@@ -235,4 +235,25 @@ test("failover: a medium- or high-risk task never moves to Gemini code, which ru
   assert.deepEqual(pickFailover(t, r, FAILOVER_DEFAULTS), { action: "move", to: "opencode" });
   assert.match(failoverBlock(t, "gemini-code", r["gemini-code"]) ?? "", /only low-risk/);
   assert.equal(failoverBlock({ ...t, risk: "low" }, "gemini-code", r["gemini-code"]), undefined);
+});
+
+test("keepsFailing: the last 3 counted runs all failed; KesherAI's own stops and limits do not count, one success clears it", () => {
+  const now = 100 * 86_400_000;
+  const run = (status: string, why?: string, ago = 60_000) => ({ at: now - ago, status, ...(why ? { why } : {}) });
+  assert.equal(keepsFailing([run("failed"), run("failed"), run("failed")], now), true);
+  assert.equal(keepsFailing([run("failed"), run("failed", "server"), run("failed")], now), true, "a server cut counts against it");
+  assert.equal(keepsFailing([run("failed"), run("failed"), run("done")], now), false);
+  assert.equal(keepsFailing([run("failed"), run("failed"), run("failed", "stall")], now), false, "a guard stop is KesherAI's own");
+  assert.equal(keepsFailing([run("failed"), run("failed"), run("rate-limited")], now), false, "a limit is not a failure");
+  assert.equal(keepsFailing([run("failed", undefined, 2 * 86_400_000), run("failed"), run("failed")], now), false, "older than a day");
+  assert.equal(keepsFailing(undefined, now), false);
+});
+
+test("15.12: a Codex task out of quota is never moved to a GhostCLI whose runs keep failing", () => {
+  const t = task({ runBy: "codex", relayOk: true, trainOk: true });
+  const closed: ExecutorRoom = { open: false };
+  const r = rooms({ codex: { open: false, until: 5_000 }, ghostcli: { open: true, relay: true, failing: true }, opencode: closed, gemini: closed, "gemini-code": closed, local: closed });
+  assert.deepEqual(pickFailover(t, r, FAILOVER_DEFAULTS), { action: "stay", why: "no other executor has quota and may take it" });
+  assert.match(failoverBlock(t, "ghostcli", r.ghostcli) ?? "", /keeps failing/);
+  assert.deepEqual(pickFailover(t, { ...r, opencode: open }, FAILOVER_DEFAULTS), { action: "move", to: "opencode", back: 5_000 }, "a healthy one is picked instead");
 });
