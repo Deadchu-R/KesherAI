@@ -7,7 +7,9 @@
  * Safety: edits only inside the worktree (`--permission-mode acceptEdits`), shell commands only the inbox's allowed
  * check commands, no push, no web fetch, none of the user's own settings, hooks or MCP servers (`--setting-sources
  * project`, `--strict-mcp-config`); any other permission ask is refused by `-p` itself. API-key variables are removed
- * from the child's environment so a run can never bill pay-per-use. KesherAI never reads the login token.
+ * from the child's environment so a run can never bill pay-per-use. KesherAI never reads the login token. A fixed
+ * PreToolUse hook of KesherAI's own ({@link SAFETY_HOOK_SCRIPT}) refuses, with exit code 2 before the call runs, any
+ * edit outside the worktree and any blocked command, so the rules hold even if a permission rule lets something by.
  *
  * Quota: a status-line command (given through `--settings` for KesherAI's own runs only, never the user's global
  * settings) writes the subscription's `rate_limits` (5-hour and weekly percent and reset) to a file KesherAI reads;
@@ -98,23 +100,118 @@ process.stdin.on("end", () => {
 `;
 
 /**
- * Writes the status-line script and the settings file for KesherAI's runs (only `statusLine`; given with
- * `--settings`, so the user's own settings are never touched).
+ * The pre-execution safety hook of KesherAI's unattended runs (fixed text, no input from a task): Claude Code runs it
+ * before every Bash, Edit, Write, MultiEdit and NotebookEdit call with the call's JSON on stdin. It decides with fixed
+ * rules, no model: a file edit outside the worktree (the run's project folder), inside `.git`, or on a secret file,
+ * and a command that pushes, changes history or branches, installs, reaches the network, escalates, or deletes or
+ * writes outside the worktree, are refused with exit code 2 (Claude Code then does not run the call and tells the
+ * model why on stderr). Input it cannot read is refused too. A second wall behind `--allowedTools`/`--disallowedTools`.
+ */
+export const SAFETY_HOOK_SCRIPT = `// KesherAI: the safety hook of KesherAI's own Claude Code runs. Exit 2 refuses the call before it runs.
+const fs = require("fs");
+const path = require("path");
+const win = process.platform === "win32";
+const block = (why) => { process.stderr.write("KesherAI safety hook: " + why + "\\n"); process.exit(2); };
+const same = (p) => (win ? p.toLowerCase() : p);
+// The real path of the nearest folder that exists (so a link inside the worktree cannot point out of it).
+const real = (p) => {
+  let cur = p, rest = [];
+  for (;;) {
+    try { return path.join(fs.realpathSync.native(cur), ...rest); } catch {}
+    const up = path.dirname(cur);
+    if (up === cur) return p;
+    rest.unshift(path.basename(cur));
+    cur = up;
+  }
+};
+const inside = (root, p) => { const r = path.relative(same(root), same(p)); return r === "" || (!!r && !r.startsWith("..") && !path.isAbsolute(r)); };
+const SECRET = /(^|[\\\\/])(\\.env(\\.[^\\\\/]*)?|[^\\\\/]*\\.(pem|key|p12|pfx)|id_(rsa|ed25519|ecdsa)[^\\\\/]*|\\.npmrc|\\.netrc|credentials(\\.json)?)$/i;
+const GIT_DENIED = new Set(["push", "remote", "reset", "rebase", "checkout", "switch", "commit", "merge", "pull", "fetch", "clone", "clean", "config", "update-ref", "filter-branch", "filter-repo", "stash", "worktree", "branch", "tag", "cherry-pick", "revert", "am", "submodule", "gc", "prune", "reflog"]);
+const NET = new Set(["curl", "wget", "ssh", "scp", "sftp", "ftp", "nc", "ncat", "telnet", "invoke-webrequest", "iwr", "invoke-restmethod", "irm", "start-bitstransfer", "certutil", "bitsadmin"]);
+const ESCALATE = new Set(["sudo", "su", "doas", "runas", "start-process", "reg", "regedit", "set-executionpolicy", "netsh", "schtasks", "crontab", "chown", "icacls", "takeown", "setx", "shutdown", "format", "diskpart", "mkfs", "dd"]);
+const INSTALLERS = new Set(["npm", "pnpm", "yarn", "bun", "npx", "pnpx", "pip", "pip3", "pipx", "uv", "cargo", "go", "gem", "brew", "apt", "apt-get", "choco", "winget", "scoop"]);
+const INSTALL_VERBS = new Set(["install", "i", "add", "ci", "update", "upgrade", "up", "remove", "rm", "uninstall", "un", "link", "publish", "get", "dlx", "exec", "x", "global"]);
+const WRITERS = new Set(["rm", "rmdir", "del", "erase", "rd", "remove-item", "ri", "mv", "move", "move-item", "mi", "cp", "copy", "copy-item", "ci", "cpi", "set-content", "sc", "add-content", "ac", "out-file", "new-item", "ni", "mkdir", "md", "touch", "ln", "rename-item", "ren", "tee", "tee-object", "truncate", "shred"]);
+let input;
+try { input = JSON.parse(fs.readFileSync(0, "utf8")); } catch { block("the call could not be read"); }
+if (!input || typeof input !== "object") block("the call could not be read");
+const root = real(path.resolve(process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd()));
+const cwd = path.resolve(root, typeof input.cwd === "string" && input.cwd ? input.cwd : root);
+const ti = input.tool_input && typeof input.tool_input === "object" ? input.tool_input : {};
+const checkPath = (raw, what) => {
+  const p = real(path.resolve(cwd, raw));
+  if (!inside(root, p)) block(what + " outside the worktree: " + raw);
+  const rel = path.relative(same(root), same(p)).split(path.sep);
+  if (rel[0] === ".git") block(what + " inside .git: " + raw);
+  if (SECRET.test(p)) block(what + " on a secret file: " + raw);
+};
+const tool = String(input.tool_name || "");
+if (/^(Edit|Write|MultiEdit|NotebookEdit)$/.test(tool)) {
+  const f = ti.file_path ?? ti.notebook_path;
+  if (typeof f !== "string" || !f.trim()) block(tool + " without a file path");
+  checkPath(f, "an edit");
+} else if (tool === "Bash" || tool === "PowerShell") {
+  const command = String(ti.command ?? "");
+  if (!command.trim()) process.exit(0);
+  // Each simple command of the line (inside quotes and $(...) too: stricter, never looser).
+  const parts = command.split(/\\r?\\n|;|&&|\\|\\||\\||&|\`|\\$\\(|\\(|\\)/);
+  for (const part of parts) {
+    let toks = part.trim().split(/\\s+/).map((t) => t.replace(/^["']+|["']+$/g, "")).filter(Boolean);
+    while (toks.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(toks[0]) || /^(env|command|exec|nohup|time|call|\\.)$/i.test(toks[0]))) toks = toks.slice(1);
+    if (!toks.length) continue;
+    const prog = path.basename(toks[0]).toLowerCase().replace(/\\.(exe|cmd|bat|ps1)$/, "");
+    const lower = toks.map((t) => t.toLowerCase());
+    if (prog === "git") {
+      let i = 1;
+      while (i < toks.length && toks[i].startsWith("-")) {
+        if (toks[i] === "-C" && toks[i + 1]) checkPath(toks[i + 1], "git -C");
+        i += /^-(C|c)$|^--(git-dir|work-tree|namespace)$/.test(toks[i]) ? 2 : 1;
+      }
+      if (toks.slice(1, i).some((t) => t === "-c" || t.startsWith("--git-dir") || t.startsWith("--work-tree"))) block("git with another git folder or config: " + part.trim());
+      const sub = lower[i];
+      if (sub && GIT_DENIED.has(sub)) block("git " + sub + " is not allowed in an unattended run");
+    }
+    if (NET.has(prog)) block(prog + " reaches the network");
+    if (ESCALATE.has(prog)) block(prog + " changes the system or its permissions");
+    const verb = lower.slice(1).find((t) => !t.startsWith("-"));
+    if (INSTALLERS.has(prog) && (prog === "npx" || prog === "pnpx" || (verb && INSTALL_VERBS.has(verb)))) block("installing or running packages is not allowed: " + part.trim());
+    if (lower.some((t) => SECRET.test(t))) block("a secret file in a command: " + part.trim());
+    // Arguments up to a redirection (the redirection itself is checked below).
+    const redirect = toks.findIndex((t, k) => k > 0 && /^\\d?>/.test(t));
+    const args = toks.slice(1, redirect > 0 ? redirect : toks.length);
+    if (WRITERS.has(prog)) for (const t of args) if (!t.startsWith("-") && (path.isAbsolute(t) || /^~/.test(t) || t.includes(".."))) checkPath(t.replace(/^~/, require("os").homedir()), prog);
+  }
+  // Redirections into a file outside the worktree.
+  for (const m of command.matchAll(/\\d?>>?\\s*("[^"]+"|'[^']+'|[^\\s;&|]+)/g)) {
+    const t = m[1].replace(/^["']|["']$/g, "");
+    if (/^&\\d$|^\\/dev\\/null$|^nul$|^\\$null$/i.test(t)) continue;
+    checkPath(t.replace(/^~/, require("os").homedir()), "a write");
+  }
+}
+process.exit(0);
+`;
+
+/**
+ * Writes the status-line script, the safety hook and the settings file for KesherAI's runs (`statusLine` and a
+ * `PreToolUse` hook; given with `--settings`, so the user's own settings are never touched).
  *
  * @param dir - KesherAI's folder for Claude Code (its data folder).
- * @param node - The Node program that runs the script.
- * @returns The settings file and the quota file the script writes.
+ * @param node - The Node program that runs the scripts.
+ * @returns The settings file, the quota file the status line writes, and the safety hook script.
  */
-export async function writeClaudeSettings(dir: string, node = process.execPath): Promise<{ settings: string; quota: string }> {
+export async function writeClaudeSettings(dir: string, node = process.execPath): Promise<{ settings: string; quota: string; hook: string }> {
   await mkdir(dir, { recursive: true });
   const script = join(dir, "statusline.cjs");
+  const hook = join(dir, "safety-hook.cjs");
   const quota = join(dir, "quota.json");
   const settings = join(dir, "settings.json");
   await writeFile(script, STATUS_LINE_SCRIPT);
+  await writeFile(hook, SAFETY_HOOK_SCRIPT);
   // Forward slashes work for Node on Windows and need no escaping in either shell.
   const q = (p: string) => `"${p.replace(/\\/g, "/")}"`;
-  await writeFile(settings, JSON.stringify({ statusLine: { type: "command", command: `${q(node)} ${q(script)} ${q(quota)}`, padding: 0 } }, null, 1));
-  return { settings, quota };
+  const hooks = { PreToolUse: [{ matcher: "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit", hooks: [{ type: "command", command: `${q(node)} ${q(hook)}`, timeout: 10 }] }] };
+  await writeFile(settings, JSON.stringify({ statusLine: { type: "command", command: `${q(node)} ${q(script)} ${q(quota)}`, padding: 0 }, hooks }, null, 1));
+  return { settings, quota, hook };
 }
 
 /** Builtin tools a run never gets: the web (a task's text must not leave through it) and pushing. */

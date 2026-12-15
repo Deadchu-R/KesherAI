@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, posix, win32 } from "node:path";
+import { dirname, join, posix, win32 } from "node:path";
 import { checkClaude, claudeArgs, claudeEnv, findClaude, mergeClaudeLimit, parseClaudeLine, readClaudeQuota, resultTokens, runClaude, usageLimitOf, writeClaudeSettings, type ClaudeEvent } from "./claude-exec.js";
 import { claudeQuotaBlock } from "@kesher/shared";
 
@@ -105,6 +105,51 @@ test("the status-line script writes only rate_limits to the quota file KesherAI 
   assert.deepEqual(next?.fiveHour, { usedPercentage: 90, resetsAt: 1795000500000 });
   assert.deepEqual(next?.sevenDay, q?.sevenDay);
   assert.equal(await readClaudeQuota(join(dir, "none.json")), undefined);
+});
+
+test("the safety hook refuses a blocked command or an edit outside the worktree with exit code 2, before it runs", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kesher-claude-"));
+  const f = await writeClaudeSettings(dir, process.execPath);
+  const settings = JSON.parse(readFileSync(f.settings, "utf8")) as { hooks: { PreToolUse: { matcher: string; hooks: { type: string; command: string }[] }[] } };
+  const pre = settings.hooks.PreToolUse[0]!;
+  assert.match(pre.matcher, /Bash/);
+  assert.match(pre.matcher, /Edit/);
+  assert.ok(pre.hooks[0]!.command.includes("safety-hook.cjs") && !pre.hooks[0]!.command.includes("\\"));
+  const worktree = mkdtempSync(join(tmpdir(), "kesher-wt-"));
+  const outside = join(dirname(worktree), "kesher-outside-marker.txt");
+  const run = (tool_name: string, tool_input: Record<string, unknown>) =>
+    spawnSync(process.execPath, [f.hook], { input: JSON.stringify({ hook_event_name: "PreToolUse", cwd: worktree, tool_name, tool_input }), encoding: "utf8", env: { ...process.env, CLAUDE_PROJECT_DIR: worktree, ELECTRON_RUN_AS_NODE: "1" } });
+  const blocked = (tool: string, input: Record<string, unknown>, why: RegExp) => {
+    const r = run(tool, input);
+    assert.equal(r.status, 2, `${tool} ${JSON.stringify(input)} must be refused`);
+    assert.match(r.stderr, why);
+  };
+  // A file edit outside the worktree (absolute, through "..", in .git, a secret file).
+  blocked("Write", { file_path: outside, content: "x" }, /outside the worktree/);
+  blocked("Edit", { file_path: "../escape.ts", old_string: "a", new_string: "b" }, /outside the worktree/);
+  blocked("Edit", { file_path: ".git/config", old_string: "a", new_string: "b" }, /\.git/);
+  blocked("Write", { file_path: "apps/.env", content: "K=v" }, /secret/);
+  // Blocked commands: push and other history changes, the network, installs, writes outside the worktree.
+  blocked("Bash", { command: "git push origin main" }, /git push/);
+  blocked("Bash", { command: "pnpm -s typecheck && git -C . reset --hard HEAD~1" }, /git reset/);
+  blocked("Bash", { command: "curl https://example.com" }, /network/);
+  blocked("Bash", { command: "pnpm add left-pad" }, /installing/);
+  blocked("Bash", { command: `rm -rf ${outside}` }, /outside the worktree/);
+  blocked("Bash", { command: `echo x > ${outside.replace(/\\/g, "/")}` }, /outside the worktree/);
+  blocked("Bash", { command: "cat .env" }, /secret/);
+  // Nothing ran: the file outside was never written.
+  assert.equal(existsSync(outside), false);
+  // Unreadable input is refused too (fail closed).
+  assert.equal(spawnSync(process.execPath, [f.hook], { input: "not json", encoding: "utf8" }).status, 2);
+  // Allowed work inside the worktree passes.
+  for (const [tool, input] of [
+    ["Edit", { file_path: join(worktree, "apps", "a.ts"), old_string: "a", new_string: "b" }],
+    ["Write", { file_path: "packages/core/src/x.ts", content: "x" }],
+    ["Bash", { command: "pnpm -s typecheck && pnpm -s test 2>&1" }],
+    ["Bash", { command: "git status && git diff --stat" }],
+    ["Bash", { command: "rm -f apps/tmp.txt > /dev/null" }],
+    ["Read", { file_path: "README.md" }],
+  ] as const) assert.equal(run(tool, input).status, 0, `${tool} ${JSON.stringify(input)} must pass`);
 });
 
 test("claudeQuotaBlock: the thresholds, a reset window and an unknown one", () => {
