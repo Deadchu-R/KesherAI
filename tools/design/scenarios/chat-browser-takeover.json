@@ -1,0 +1,540 @@
+{
+  "group": "צ'אט · Chat",
+  "now": "2026-12-14T12:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/conversations/takeover-login-he",
+      "json": {
+        "id": "takeover-login-he",
+        "projectId": null,
+        "title": "חשבונית במייל",
+        "kind": "chat",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "4m"
+        },
+        "updatedAt": {
+          "$ago": "20s"
+        },
+        "messageCount": 2,
+        "session": {
+          "id": "takeover-login-he",
+          "status": "waiting",
+          "modelId": "llamacpp/Qwen3.8-27B-Q4",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [
+            "q-takeover-login-he"
+          ],
+          "canUndo": false,
+          "grants": [],
+          "queued": [],
+          "contextTokens": 32768
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "user",
+            "text": "תיכנס לחשבון המייל שלי ותבדוק אם הגיעה החשבונית מהחנות"
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "20s"
+            },
+            "type": "question",
+            "questionId": "q-takeover-login-he",
+            "question": "Sign in to accounts.example.com on the PC, then press Continue.",
+            "kind": "signin",
+            "signIn": {
+              "wall": "login",
+              "site": "accounts.example.com",
+              "browser": "pane",
+              "takeover": "login"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/signin-wall-en",
+      "json": {
+        "id": "signin-wall-en",
+        "projectId": null,
+        "title": "Invoice in email",
+        "kind": "chat",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "4m"
+        },
+        "updatedAt": {
+          "$ago": "20s"
+        },
+        "messageCount": 2,
+        "session": {
+          "id": "signin-wall-en",
+          "status": "waiting",
+          "modelId": "llamacpp/Qwen3.8-27B-Q4",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [
+            "q-signin-wall-en"
+          ],
+          "canUndo": false,
+          "grants": [],
+          "queued": [],
+          "contextTokens": 32768
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "user",
+            "text": "Check whether the store invoice arrived in my email."
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "20s"
+            },
+            "type": "question",
+            "questionId": "q-signin-wall-en",
+            "question": "Sign in to accounts.example.com on the PC, then press Continue.",
+            "kind": "signin",
+            "signIn": {
+              "wall": "login",
+              "site": "accounts.example.com",
+              "browser": "pane"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/takeover-login-en",
+      "json": {
+        "id": "takeover-login-en",
+        "projectId": null,
+        "title": "Invoice in email",
+        "kind": "chat",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "4m"
+        },
+        "updatedAt": {
+          "$ago": "20s"
+        },
+        "messageCount": 2,
+        "session": {
+          "id": "takeover-login-en",
+          "status": "waiting",
+          "modelId": "llamacpp/Qwen3.8-27B-Q4",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [
+            "q-takeover-login-en"
+          ],
+          "canUndo": false,
+          "grants": [],
+          "queued": [],
+          "contextTokens": 32768
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "user",
+            "text": "Check whether the store invoice arrived in my email."
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "20s"
+            },
+            "type": "question",
+            "questionId": "q-takeover-login-en",
+            "question": "Sign in to accounts.example.com on the PC, then press Continue.",
+            "kind": "signin",
+            "signIn": {
+              "wall": "login",
+              "site": "accounts.example.com",
+              "browser": "pane",
+              "takeover": "login"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/takeover-payment-he",
+      "json": {
+        "id": "takeover-payment-he",
+        "projectId": null,
+        "title": "הזמנה מהחנות",
+        "kind": "chat",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "4m"
+        },
+        "updatedAt": {
+          "$ago": "20s"
+        },
+        "messageCount": 2,
+        "session": {
+          "id": "takeover-payment-he",
+          "status": "waiting",
+          "modelId": "llamacpp/Qwen3.8-27B-Q4",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [
+            "q-takeover-payment-he"
+          ],
+          "canUndo": false,
+          "grants": [],
+          "queued": [],
+          "contextTokens": 32768
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "user",
+            "text": "תכין את ההזמנה בחנות עד לשלב התשלום."
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "20s"
+            },
+            "type": "question",
+            "questionId": "q-takeover-payment-he",
+            "question": "Complete the payment step on shop.example.com on the PC, then press Continue.",
+            "kind": "signin",
+            "signIn": {
+              "wall": "login",
+              "site": "shop.example.com",
+              "browser": "chrome",
+              "takeover": "payment"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/takeover-payment-en",
+      "json": {
+        "id": "takeover-payment-en",
+        "projectId": null,
+        "title": "Store order",
+        "kind": "chat",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "4m"
+        },
+        "updatedAt": {
+          "$ago": "20s"
+        },
+        "messageCount": 2,
+        "session": {
+          "id": "takeover-payment-en",
+          "status": "waiting",
+          "modelId": "llamacpp/Qwen3.8-27B-Q4",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [
+            "q-takeover-payment-en"
+          ],
+          "canUndo": false,
+          "grants": [],
+          "queued": [],
+          "contextTokens": 32768
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "user",
+            "text": "Get the store order ready for checkout."
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "20s"
+            },
+            "type": "question",
+            "questionId": "q-takeover-payment-en",
+            "question": "Complete the payment step on shop.example.com on the PC, then press Continue.",
+            "kind": "signin",
+            "signIn": {
+              "wall": "login",
+              "site": "shop.example.com",
+              "browser": "chrome",
+              "takeover": "payment"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/takeover-submit-he",
+      "json": {
+        "id": "takeover-submit-he",
+        "projectId": null,
+        "title": "בקשת שירות",
+        "kind": "chat",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "4m"
+        },
+        "updatedAt": {
+          "$ago": "20s"
+        },
+        "messageCount": 2,
+        "session": {
+          "id": "takeover-submit-he",
+          "status": "waiting",
+          "modelId": "llamacpp/Qwen3.8-27B-Q4",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [
+            "q-takeover-submit-he"
+          ],
+          "canUndo": false,
+          "grants": [],
+          "queued": [],
+          "contextTokens": 32768
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "user",
+            "text": "תמלא את הטופס לבקשת השירות."
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "20s"
+            },
+            "type": "question",
+            "questionId": "q-takeover-submit-he",
+            "question": "Press the final button on forms.example.com on the PC, then press Continue.",
+            "kind": "signin",
+            "signIn": {
+              "wall": "login",
+              "site": "forms.example.com",
+              "browser": "pane",
+              "takeover": "submit",
+              "step": "button \"שליחת הבקשה\""
+            }
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/takeover-submit-en",
+      "json": {
+        "id": "takeover-submit-en",
+        "projectId": null,
+        "title": "Service request",
+        "kind": "chat",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "4m"
+        },
+        "updatedAt": {
+          "$ago": "20s"
+        },
+        "messageCount": 2,
+        "session": {
+          "id": "takeover-submit-en",
+          "status": "waiting",
+          "modelId": "llamacpp/Qwen3.8-27B-Q4",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [
+            "q-takeover-submit-en"
+          ],
+          "canUndo": false,
+          "grants": [],
+          "queued": [],
+          "contextTokens": 32768
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "user",
+            "text": "Fill in the service request form."
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "20s"
+            },
+            "type": "question",
+            "questionId": "q-takeover-submit-en",
+            "question": "Press the final button on forms.example.com on the PC, then press Continue.",
+            "kind": "signin",
+            "signIn": {
+              "wall": "login",
+              "site": "forms.example.com",
+              "browser": "pane",
+              "takeover": "submit",
+              "step": "button \"Send request\""
+            }
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/*/helpers",
+      "json": {
+        "runs": [],
+        "agents": []
+      }
+    },
+    {
+      "url": "**/api/conversations/*/events*",
+      "json": null
+    }
+  ],
+  "boards": [
+    {
+      "id": "ChatTakeoverLogin",
+      "title": "צ׳אט · עצירה לפני התחברות",
+      "titleEn": "Chat · Pause before sign-in",
+      "replaces": "ChatSignInCard",
+      "locale": "he",
+      "route": "#/c/takeover-login-he",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "steps": [
+        {
+          "wait": ".card.signin:not(.done)"
+        }
+      ]
+    },
+    {
+      "id": "ChatSignInCardEn",
+      "title": "צ׳אט · דף התחברות",
+      "titleEn": "Chat · Sign-in page",
+      "locale": "en",
+      "route": "#/c/signin-wall-en",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "steps": [
+        {
+          "wait": ".card.signin:not(.done)"
+        }
+      ]
+    },
+    {
+      "id": "ChatTakeoverLoginEn",
+      "title": "צ׳אט · עצירה לפני התחברות",
+      "titleEn": "Chat · Pause before sign-in",
+      "replaces": "ChatSignInCardEn",
+      "locale": "en",
+      "route": "#/c/takeover-login-en",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "steps": [
+        {
+          "wait": ".card.signin:not(.done)"
+        }
+      ]
+    },
+    {
+      "id": "ChatTakeoverPayment",
+      "title": "צ׳אט · עצירה לפני תשלום",
+      "titleEn": "Chat · Pause before checkout",
+      "locale": "he",
+      "route": "#/c/takeover-payment-he",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "steps": [
+        {
+          "wait": ".card.signin:not(.done)"
+        }
+      ]
+    },
+    {
+      "id": "ChatTakeoverPaymentEn",
+      "title": "צ׳אט · עצירה לפני תשלום",
+      "titleEn": "Chat · Pause before checkout",
+      "locale": "en",
+      "route": "#/c/takeover-payment-en",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "steps": [
+        {
+          "wait": ".card.signin:not(.done)"
+        }
+      ]
+    },
+    {
+      "id": "ChatTakeoverSubmit",
+      "title": "צ׳אט · עצירה לפני שליחת טופס",
+      "titleEn": "Chat · Pause before final form submission",
+      "locale": "he",
+      "route": "#/c/takeover-submit-he",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "steps": [
+        {
+          "wait": ".card.signin:not(.done)"
+        }
+      ]
+    },
+    {
+      "id": "ChatTakeoverSubmitEn",
+      "title": "צ׳אט · עצירה לפני שליחת טופס",
+      "titleEn": "Chat · Pause before final form submission",
+      "locale": "en",
+      "route": "#/c/takeover-submit-en",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "steps": [
+        {
+          "wait": ".card.signin:not(.done)"
+        }
+      ]
+    }
+  ]
+}
