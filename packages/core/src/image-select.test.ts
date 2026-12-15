@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { addStop, applyColourGradient, applyGradient, setStopColour, stopColour, cleanStops, moveStop, removeStop, reverseStops, stopsCss, stopValue, combineMasks, featherMask, gradientPosition, growMask, maskCount, maskToRgba, selectMode, smoothMask, placeLayer, wandMask } from "../../../plugins/image-editor/ui/select.js";
+import { addStop, applyColourGradient, applyGradient, setStopColour, stopColour, cleanStops, moveStop, removeStop, reverseStops, stopsCss, stopValue, combineMasks, cropAround, featherMask, gradientPosition, growMask, keepHole, maskBox, maskCount, maskToRgba, punchHole, selectMode, smoothMask, placeLayer, wandMask } from "../../../plugins/image-editor/ui/select.js";
 
 /** A w*h picture from a string rows ("." = black, "#" = white, "g" = near-black grey). */
 function pic(rows: string[]) {
@@ -213,4 +213,23 @@ test("the wand on a placed layer ignores what other layers show", () => {
   const data = placeLayer(src, 2, 1, 1, 0, 4, 1);
   const hit = wandMask(data, 4, 1, 1, 0, { tolerance: 10, contiguous: true });
   assert.deepEqual([...hit], [0, 1, 1, 0]);
+});
+
+test("crop-and-stitch: the box around the selection, a square crop with room, the hole punched and kept", () => {
+  const w = 200, h = 100, m = new Uint8Array(w * h);
+  for (let y = 40; y < 50; y++) for (let x = 90; x < 110; x++) m[y * w + x] = 1;
+  assert.equal(maskBox(new Uint8Array(4), 2, 2), null);
+  const box = maskBox(m, w, h);
+  assert.deepEqual(box, { x: 90, y: 40, w: 20, h: 10 });
+  const c = cropAround(box, w, h);
+  assert.deepEqual(c, { x: 58, y: 3, w: 84, h: 84 }, "square, 32 px of room, kept inside the picture");
+  assert.deepEqual(cropAround({ x: 0, y: 0, w: 200, h: 100 }, w, h), { x: 0, y: 0, w: 200, h: 100 }, "never bigger than the picture");
+  const rgba = new Uint8ClampedArray(c.w * c.h * 4);
+  punchHole(rgba, m, w, c);
+  const at = (x: number, y: number) => ((y - c.y) * c.w + (x - c.x)) * 4 + 3;
+  assert.equal(rgba[at(95, 45)], 0, "the selected pixel is the hole");
+  assert.equal(rgba[at(60, 10)], 255, "the rest is opaque");
+  keepHole(rgba.fill(255), m, w, c);
+  assert.equal(rgba[at(95, 45)], 255);
+  assert.equal(rgba[at(60, 10)], 0, "outside the selection the stitch leaves the picture as it was");
 });

@@ -19,10 +19,48 @@ export interface BgRemoveState {
 }
 
 /**
- * The models she can pick: BiRefNet (the sharpest edges, hair), a light one that is quicker on the processor, and SAM
- * (Segment Anything, Apache-2.0) for "select the object I tap", which needs a point.
+ * The models she can pick: BiRefNet (the sharpest edges, hair), a light one that is quicker on the processor, SAM
+ * (Segment Anything, Apache-2.0) for "select the object I tap", which needs a point, and LaMa (Apache-2.0) for "erase
+ * the object": a PNG whose clear pixels are the hole comes in, the hole filled from what is around it comes out.
  */
-export const BG_MODELS = ["birefnet-general", "birefnet-general-lite", "isnet-general-use", "sam"] as const;
+export const BG_MODELS = ["birefnet-general", "birefnet-general-lite", "isnet-general-use", "sam", "lama"] as const;
+
+/** LaMa's weights as one ONNX file (about 200 MB, fetched on the first erase into the engine's models folder). */
+export const LAMA_URL = "https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx";
+
+/**
+ * The eraser's runner (onnxruntime and numpy come with rembg): the picture's clear pixels are the hole; LaMa sees it at
+ * 512×512 (the editor sends only a crop around the hole, so little is lost), and only the hole's pixels are replaced.
+ */
+export const LAMA_RUNNER = `import json, os, sys, urllib.request
+import numpy as np
+import onnxruntime as ort
+from PIL import Image
+a = json.loads(sys.argv[1])
+w = a["weights"]
+if not os.path.exists(w):
+    os.makedirs(os.path.dirname(w), exist_ok=True)
+    urllib.request.urlretrieve(a["url"], w + ".part")
+    os.replace(w + ".part", w)
+src = Image.open(a["in"]).convert("RGBA")
+hole = Image.fromarray(((np.asarray(src.getchannel("A")) < 128) * 255).astype(np.uint8))
+rgb = src.convert("RGB")
+S = 512
+img = np.asarray(rgb.resize((S, S), Image.LANCZOS), dtype=np.float32).transpose(2, 0, 1)[None] / 255.0
+m = (np.asarray(hole.resize((S, S), Image.NEAREST), dtype=np.float32)[None, None] > 127).astype(np.float32)
+img = img * (1 - m)
+have = ort.get_available_providers()
+s = ort.InferenceSession(w, providers=[p for p in ("CUDAExecutionProvider", "DmlExecutionProvider", "CPUExecutionProvider") if p in have])
+names = [i.name for i in s.get_inputs()]
+feed = {"image": img, "mask": m} if set(names) >= {"image", "mask"} else {names[0]: img, names[1]: m}
+out = s.run(None, feed)[0][0]
+if out.max() <= 1.5:
+    out = out * 255
+res = Image.fromarray(np.clip(out.transpose(1, 2, 0), 0, 255).astype(np.uint8)).resize(rgb.size, Image.LANCZOS)
+rgb.paste(res, (0, 0), hole)
+rgb.save(a["out"], "PNG")
+print("DONE")
+`;
 
 /** Our runner: one picture in, the cut-out PNG out (with the edges of the mask cleaned). */
 const RUNNER = `import json, sys
@@ -130,16 +168,22 @@ export class BgRemover {
     if (free !== undefined && free < 2 * 1024 ** 3) throw Object.assign(new Error(`The graphics card is full (${(free / 1024 ** 3).toFixed(1)} GB free; the background remover needs about 2 GB). Unload the model in Models, or wait for self-work to finish.`), { statusCode: 409, code: "gpu-full" });
     if (!(BG_MODELS as readonly string[]).includes(model)) throw Object.assign(new Error("Unknown model."), { statusCode: 400 });
     if (model === "sam" && !opts.point) throw Object.assign(new Error("Tap a point for Segment Anything."), { statusCode: 400 });
+    const lama = model === "lama";
+    if (lama && picture.subarray(0, 4).toString("hex") !== "89504e47") throw Object.assign(new Error("The eraser needs a PNG whose clear pixels are the hole."), { statusCode: 400 });
     const point = opts.point && opts.point.every((n) => Number.isInteger(n) && n >= 0 && n < 100_000) ? opts.point : undefined;
     const kind = picture.subarray(0, 4).toString("hex");
     if (!/^(89504e47|ffd8ff..|52494646)$/.test(kind)) throw Object.assign(new Error("Send a PNG, JPEG or WebP picture."), { statusCode: 400 });
     const work = join(this.dir, "work", randomUUID());
     const job = (async () => {
-      Object.assign(this.state, { phase: "working", message: "Removing the background…" });
+      Object.assign(this.state, { phase: "working", message: lama ? "Erasing the object…" : "Removing the background…" });
       await mkdir(work, { recursive: true });
       try {
         await writeFile(join(work, "in"), picture);
-        await this.run(this.python, [join(this.dir, "runner.py"), JSON.stringify({ model, in: join(work, "in"), out: join(work, "out.png"), ...(point ? { point } : {}), ...(opts.mask ? { mask: true } : {}) })], 5 * 60_000);
+        if (lama) {
+          // Written each time, so a remover set up before the eraser existed gets it without setting up again.
+          await writeFile(join(this.dir, "lama.py"), LAMA_RUNNER);
+          await this.run(this.python, [join(this.dir, "lama.py"), JSON.stringify({ in: join(work, "in"), out: join(work, "out.png"), weights: join(this.dir, "models", "lama_fp32.onnx"), url: LAMA_URL })], 10 * 60_000);
+        } else await this.run(this.python, [join(this.dir, "runner.py"), JSON.stringify({ model, in: join(work, "in"), out: join(work, "out.png"), ...(point ? { point } : {}), ...(opts.mask ? { mask: true } : {}) })], 5 * 60_000);
         Object.assign(this.state, { phase: undefined, message: "Done." });
         return await readFile(join(work, "out.png"));
       } catch (e) {

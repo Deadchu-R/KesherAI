@@ -483,7 +483,7 @@ export function PluginFrame({ pluginId, file, title, conversationId, onInsertPro
         case "image.bg.setup": {
           need("image");
           const he = getLocale() === "he";
-          if (!confirm(he ? "להסרת רקע ולבחירה בהקשה KesherAI יוריד את rembg עם BiRefNet (רישיון MIT): Python, onnxruntime והמודל, כ-1 GB פעם אחת, ו-Segment Anything (כ-400 MB) בבחירה הראשונה בהקשה. זה רץ במחשב שלך. להוריד?" : "To remove backgrounds and select by tapping, KesherAI downloads rembg with BiRefNet (MIT licence): Python, onnxruntime and the model, about 1 GB once, and Segment Anything (about 400 MB) on the first tap selection. It runs on your computer. Download?")) return false;
+          if (!confirm(he ? "להסרת רקע ולבחירה בהקשה KesherAI יוריד את rembg עם BiRefNet (רישיון MIT): Python, onnxruntime והמודל, כ-1 GB פעם אחת, ו-Segment Anything (כ-400 MB) בבחירה הראשונה בהקשה, ו-LaMa (כ-200 MB, Apache-2.0) במחיקת האובייקט הראשונה. זה רץ במחשב שלך. להוריד?" : "To remove backgrounds and select by tapping, KesherAI downloads rembg with BiRefNet (MIT licence): Python, onnxruntime and the model, about 1 GB once, Segment Anything (about 400 MB) on the first tap selection, and LaMa (about 200 MB, Apache-2.0) on the first object erase. It runs on your computer. Download?")) return false;
           await api("/api/bg-remove/install", { method: "POST" });
           return true;
         }

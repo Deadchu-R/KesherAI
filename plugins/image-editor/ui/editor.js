@@ -12,7 +12,7 @@
     editIn: "ערוך ב…", editInT: "פותח את העורך השני; \"חזרה ל…\" שם מחזירה אותך", make3d: "צור מודל תלת ממד מזה", make3dHint: "חפץ אחד, במחשב שלך", making3d: "יוצר את מודל התלת ממד… (כמה דקות, במחשב שלך)", model3dDownloading: "מודל התלת ממד בהורדה (עיגול ההורדות); נסה שוב כשיסתיים.",
     new: "חדש…", open: "פתח תמונה…", openRecent: "פתח אחרונים…", placeChat: "הוסף מהקבצים של הצ׳אט…", placeBank: "הוסף מבנק היצירות…", fromProject: "פתח מפרויקט משחק…", hPlace: "הוספת תמונה", openProject: "פתח פרויקט…", saveProject: "שמור פרויקט", export: "ייצא PNG", fit: "התאם",
     brushH: "מברשת", hardness: "קשיחות", flow: "אטימות", selectionH: "בחירה", selAll: "הכל", selNone: "בטל", selInvert: "הפוך", selGrow: "הרחב", selShrink: "צמצם", wandNew: "חדשה", wandAdd: "הוסף", wandSub: "הסר", wandContig: "רק האזור הצמוד", wandLayer: "רק השכבה הזו", wandHint: "הקש על צבע · Shift מוסיף · Alt מסיר", wandNone: "לא נבחר כלום; נסה סבילות גבוהה יותר", hWand: "שרביט קסמים", hSelGrow: "הרחבת הבחירה", featherPx: "מריחה", selFeather: "מרח קצוות", selSmooth: "החלק", hSelFeather: "מריחת קצוות הבחירה", hSelSmooth: "החלקת קצוות הבחירה", selNeed: "אין בחירה; בחר משהו קודם", gradLinear: "ישר", gradRadial: "מעגלי", gradReverse: "הפוך", gradStopV: "מוצג", gradTarget: "צייר על", gradOnMask: "מסכה", gradOnColour: "צבע", gradStopC: "צבע העצירה", gradHintColour: "גרור על התמונה: הצבעים והשקיפות של העצירות נצבעים על השכבה", hGradientColour: "מעבר צבע על השכבה", gradStopDel: "✕ עצירה", gradHint: "גרור על התמונה: המסכה מראה בהתחלה ומסתירה בסוף", maskGradient: "מעבר", hGradient: "מעבר צבע במסכה", gradAdded: "נוספה מסכה והמעבר צויר עליה. אפשר לצייר עליה עוד.", hSelShrink: "צמצום הבחירה", clear: "נקה",
-    aiH: "AI (מודל התמונות שלך)", promptPh: "תאר מה לצייר…", aiLayer: "שכבה חדשה ממילים", aiInpaint: "צייר מחדש את הבחירה", strength: "כמה לשנות", aiUpscale: "הגדל פי 4", aiNoBg: "✂ הסרת רקע", aiExpand: "⤢ הרחבה ב-AI", expandAll: "‎+25% מכל הצדדים", expandSame: "התמונה כבר בצורה הזאת", hExpand: "הרחבה", expandLayer: "הקצוות שהורחבו", tapSel: "🎯 בחירה בהקשה", tapWorking: "מחפש את האובייקט… (Segment Anything במחשב)", tapNone: "לא נמצא שם כלום; הקש באמצע האובייקט", tapDone: "נבחר. Shift והקשה מוסיפים; שורת המשימות עובדת עליו.", maskH: "מסכה", maskApply: "החל", maskInvert: "הפוך", maskDelete: "מחק", hMask: "הוספת מסכה", hMaskApply: "החלת מסכה", hMaskInvert: "היפוך מסכה", hMaskDelete: "מחיקת מסכה", maskThumb: "המסכה: לבן מראה, שקוף מסתיר. הקש כדי לצייר עליה", maskHint: "מציירים עכשיו על המסכה: המכחול מראה, המחק מסתיר. הקש על התמונה הקטנה כדי לחזור לצייר על השכבה.", noBgWorking: "מסיר את הרקע… (BiRefNet במחשב)", noBgSetup: "מתקין את מסיר הרקע… (פעם אחת)", noBgLayer: "בלי רקע", hNoBg: "הסרת רקע",
+    aiH: "AI (מודל התמונות שלך)", promptPh: "תאר מה לצייר…", aiLayer: "שכבה חדשה ממילים", aiInpaint: "צייר מחדש את הבחירה", strength: "כמה לשנות", aiUpscale: "הגדל פי 4", aiNoBg: "✂ הסרת רקע", aiExpand: "⤢ הרחבה ב-AI", expandAll: "‎+25% מכל הצדדים", expandSame: "התמונה כבר בצורה הזאת", hExpand: "הרחבה", expandLayer: "הקצוות שהורחבו", tapSel: "🎯 בחירה בהקשה", tapWorking: "מחפש את האובייקט… (Segment Anything במחשב)", tapNone: "לא נמצא שם כלום; הקש באמצע האובייקט", tapDone: "נבחר. Shift והקשה מוסיפים; שורת המשימות עובדת עליו.", maskH: "מסכה", maskApply: "החל", maskInvert: "הפוך", maskDelete: "מחק", hMask: "הוספת מסכה", hMaskApply: "החלת מסכה", hMaskInvert: "היפוך מסכה", hMaskDelete: "מחיקת מסכה", maskThumb: "המסכה: לבן מראה, שקוף מסתיר. הקש כדי לצייר עליה", maskHint: "מציירים עכשיו על המסכה: המכחול מראה, המחק מסתיר. הקש על התמונה הקטנה כדי לחזור לצייר על השכבה.", noBgWorking: "מסיר את הרקע… (BiRefNet במחשב)", noBgSetup: "מתקין את מסיר הרקע… (פעם אחת)", noBgLayer: "בלי רקע", hNoBg: "הסרת רקע", aiErase: "🧽 מחיקת האובייקט שנבחר", eraseWorking: "מוחק את האובייקט… (LaMa במחשב; בפעם הראשונה מוריד כ-200 MB)", eraseLayer: "נמחק", hErase: "מחיקת אובייקט",
     filtersH: "פילטרים (לשכבה הפעילה)", apply: "החל", layersH: "שכבות", layerOpacity: "אטימות שכבה",
     newH: "תמונה חדשה", width: "רוחב", height: "גובה", whiteBg: "רקע לבן", cancel: "ביטול", create: "צור",
     background: "רקע", layer: "שכבה", aiWorking: "המודל מצייר… (זה יכול לקחת דקה)", upscaling: "מגדיל…", needSelection: "קודם בחר אזור (מלבן, אליפסה או לאסו).", needPrompt: "כתוב מה לצייר.",
@@ -544,7 +544,7 @@
     renderLayers();
     draw();
   }
-  function stroke(from, to) {
+  function stroke(from, to, quiet) {
     const size = +$("size").value;
     const color = $("color").value;
     const hard = +$("hardness").value / 100;
@@ -555,7 +555,7 @@
       const t = dist ? i / dist : 0;
       brushDab(ctx, from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t, size, tool === "eraser" ? "#ff5a5a" : color, hard);
     }
-    draw();
+    if (!quiet) draw();
   }
   function commitStroke() {
     const l = onMask ? maskHost() : active();
@@ -660,7 +660,12 @@
       cam.y = drag.cy + e.clientY - drag.sy;
       draw();
     } else if (drag.t === "brush" || drag.t === "eraser") {
-      stroke(drag.last, p);
+      // Every point the pen or finger passed since the last frame (coalesced events), not only the last one, so a quick
+      // curve stays a curve on a phone; one redraw for them all.
+      const pts = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents().map(toDoc) : [];
+      let from = drag.last;
+      for (const q of pts.length ? pts : [p]) { stroke(from, q, true); from = q; }
+      draw();
     } else if (drag.t === "liquify" && drag.liquify && l) {
       if (liquifyStroke(l, drag.last, p, drag.liquify.mode)) draw();
     } else if (drag.t === "refinebrush" && drag.refineBrush && l) {
@@ -2920,6 +2925,39 @@
       l.ctx.drawImage(img, 0, 0, l.canvas.width, l.canvas.height);
       src.visible = false;
       addLayer(l, doc.active + 1);
+      msg(T("done", "Done"));
+    } catch (e) { msg(e.message, true); } finally { busy(""); }
+  };
+  // Erase the selected object (Photoshop's Remove tool, Canva's Magic Eraser): LaMa on the computer fills the selection
+  // from what is around it. Crop-and-stitch (select.js): only a square around the selection goes to the model, and the
+  // answer lands in a new layer of that size that shows only the selection (grown 3 px so no outline is left).
+  $("aiErase").onclick = async () => {
+    const bits = selectionBits();
+    const box = bits && S.maskBox(bits, doc.w, doc.h);
+    if (!box) return msg(T("needSelection", "Select an area first (rectangle, ellipse or lasso)."), true);
+    const c = S.cropAround(box, doc.w, doc.h);
+    const sub = new Uint8Array(c.w * c.h);
+    for (let y = 0; y < c.h; y++) sub.set(bits.subarray((c.y + y) * doc.w + c.x, (c.y + y) * doc.w + c.x + c.w), y * c.w);
+    const hole = S.growMask(sub, c.w, c.h, 3), whole = { x: 0, y: 0, w: c.w, h: c.h };
+    try {
+      if (!(await bgReady())) return;
+      busy(T("eraseWorking", "Erasing the object… (LaMa on your computer; the first time downloads about 200 MB)"));
+      const crop = document.createElement("canvas");
+      crop.width = c.w; crop.height = c.h;
+      const g = crop.getContext("2d", { willReadFrequently: true });
+      g.drawImage(flatten(), -c.x, -c.y);
+      const px = g.getImageData(0, 0, c.w, c.h);
+      S.punchHole(px.data, hole, c.w, whole);
+      g.putImageData(px, 0, 0);
+      const img = await loadImage(await kesher.call("image.bg.remove", { data: crop.toDataURL("image/png"), model: "lama" }));
+      remember(T("hErase", "Erase object"));
+      const l = makeLayer(T("eraseLayer", "erased"), c.w, c.h);
+      Object.assign(l, { x: c.x, y: c.y });
+      l.ctx.drawImage(img, 0, 0, c.w, c.h);
+      const out = l.ctx.getImageData(0, 0, c.w, c.h);
+      S.keepHole(out.data, hole, c.w, whole);
+      l.ctx.putImageData(out, 0, 0);
+      addLayer(l, doc.layers.length);
       msg(T("done", "Done"));
     } catch (e) { msg(e.message, true); } finally { busy(""); }
   };

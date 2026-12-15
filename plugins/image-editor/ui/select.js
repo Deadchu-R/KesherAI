@@ -132,6 +132,60 @@ export function maskToRgba(m) {
   return out;
 }
 
+// ---------- crop-and-stitch (Erase object with LaMa): only the part around the selection goes to the model ----------
+
+/** The smallest box around the selected pixels: { x, y, w, h }, or null when nothing is selected. */
+export function maskBox(m, w, h) {
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!m[y * w + x]) continue;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+  }
+  return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+
+/**
+ * The crop sent to the model: the selection's box with room around it (the model fills the hole from what it sees
+ * there), made square when the picture allows (LaMa works on a 512×512 square, so a square is not stretched), inside
+ * the picture. @param box from maskBox, @param w,h the picture's size, @param minPad the least room on each side.
+ */
+export function cropAround(box, w, h, minPad = 32) {
+  const pad = Math.max(minPad, Math.round(Math.max(box.w, box.h) * 0.5));
+  const side = Math.min(Math.max(box.w, box.h) + pad * 2, Math.max(w, h));
+  const cw = Math.min(w, Math.max(side, box.w)), ch = Math.min(h, Math.max(side, box.h));
+  const clamp = (v, size, max) => Math.max(0, Math.min(max - size, v));
+  return {
+    x: clamp(Math.round(box.x + box.w / 2 - cw / 2), cw, w),
+    y: clamp(Math.round(box.y + box.h / 2 - ch / 2), ch, h),
+    w: cw,
+    h: ch,
+  };
+}
+
+/**
+ * Marks the hole in the crop's RGBA bytes for the eraser: opaque everywhere, clear (alpha 0) on the selected pixels.
+ * @param rgba the crop's bytes (changed in place), @param m the picture-sized mask, @param w the picture's width, @param c the crop
+ */
+export function punchHole(rgba, m, w, c) {
+  for (let y = 0; y < c.h; y++) {
+    for (let x = 0; x < c.w; x++) rgba[(y * c.w + x) * 4 + 3] = m[(c.y + y) * w + c.x + x] ? 0 : 255;
+  }
+  return rgba;
+}
+
+/** The stitch: the model's crop kept only on the selected pixels (clear elsewhere), so the rest of the picture is untouched. */
+export function keepHole(rgba, m, w, c) {
+  for (let y = 0; y < c.h; y++) {
+    for (let x = 0; x < c.w; x++) if (!m[(c.y + y) * w + c.x + x]) rgba[(y * c.w + x) * 4 + 3] = 0;
+  }
+  return rgba;
+}
+
 // ---------- gradient on a layer mask, feather and smooth (Photoshop's Gradient tool, Select > Modify > Feather / Smooth) ----------
 
 /**
