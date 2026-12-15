@@ -36,7 +36,7 @@ export function MoeCatalogCard() {
                 <span className={`pill ${r.licenseOpen ? "good" : "warn"}`} dir="ltr" title={r.licenseOpen ? (he ? "רישיון קוד פתוח רגיל" : "Standard open-source licence") : (he ? "לא רישיון קוד פתוח רגיל: כדאי לקרוא אותו" : "Not a standard open-source licence: read it first")}>{r.license}</span>
               </div>
               <span className="muted small" dir="auto">{he ? r.note.he : r.note.en}</span>
-              <a className="small mono" dir="ltr" href={`https://huggingface.co/${r.repo}`} target="_blank" rel="noopener noreferrer">{r.repo}</a>
+              <a className="small mono moe-repo" dir="ltr" href={`https://huggingface.co/${r.repo}`} target="_blank" rel="noopener noreferrer">{r.repo}</a>
             </div>
           );
         })}

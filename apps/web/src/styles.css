@@ -2409,6 +2409,7 @@ main h1[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 .side-edit-add { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px var(--sp-3); }
 .side-edit-reset { margin: var(--sp-3) var(--sp-3) 0; font-size: 13px; }
 .foot-btn.on { background: var(--panel-2); color: var(--accent); }
+@media (max-width: 600px) { .card .icon-btn { min-width: 40px; min-height: 40px; } .moe-repo { display: inline-flex; align-items: center; min-height: 40px; } }
 @media (pointer: coarse) { .side-edit-row .icon-btn { min-width: 40px; min-height: 40px; } .pill-btn { min-height: 40px; } }
 .bar-panel .ue-ask { flex-wrap: nowrap; }
 .bar-panel .ue-ask input { flex-basis: auto; min-width: 0; }
@@ -5706,11 +5707,15 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .research-queue-item .grow { flex: 1 1 140px; min-width: min(140px, 100%); overflow-wrap: break-word; word-break: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .research-queue-actions { gap: 2px; margin-inline-start: auto; }
 .research-queue-meta { gap: 6px; flex-wrap: wrap; min-width: 0; }
+/* CategorySelect: .chip alone is a 32 px square, so the select stood outside it; the name gives way first. */
+.chip.tinbox-cat { width: auto; height: auto; min-height: 32px; margin: 0; padding: 0 var(--sp-2); display: inline-flex; flex-direction: row; align-items: center; font-size: var(--fs-2); gap: 4px; max-width: 100%; min-width: 0; }
+.chip.tinbox-cat > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip.tinbox-cat > select { flex: none; margin: 0; }
 .research-queue-actions button { white-space: nowrap; display: inline-flex; align-items: center; gap: var(--sp-1); }
 /* A 390 px phone: the title line, a compact meta line (status + category, never wrapped letter by letter), then the
    buttons on their own wrapping line with 44 px targets. */
 @media (max-width: 600px) {
-  .research-queue-item { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
+  .research-queue-item.row.wrap { flex-direction: column; align-items: stretch; flex-wrap: nowrap; } /* as strong as .row.wrap: column + wrap put the buttons in a second column off the screen */
   .research-queue-meta { flex-wrap: nowrap; overflow: hidden; }
   .research-queue-meta > * { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; min-width: 0; flex: 0 1 auto; }
   .research-queue-actions { flex-wrap: wrap; margin-inline-start: 0; gap: 6px; }
@@ -5756,11 +5761,11 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .glance-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
 .glance-drive { display: grid; gap: var(--sp-1); }
 /* What's big on the drive (BigFoldersCard): a folded tree, indented, each with a thin bar. */
-.big-folders { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.big-folders { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .big-folders .big-folders { padding-inline-start: 14px; margin-top: 6px; }
 .big-folder summary { cursor: pointer; list-style-position: inside; }
 .big-folder summary .big-folder-head { display: inline-flex; width: calc(100% - 1.2em); }
-.big-folder-head bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.big-folder-head bdi { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .glance-grow { color: var(--warn); }
 .glance-now .glance-chip { display: inline-block; margin: 2px var(--sp-1) 2px 0; padding: 1px var(--sp-2); border-radius: 999px; background: var(--raised); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .health-chat-card .glance-dot { margin-top: 0; }
