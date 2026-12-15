@@ -8,6 +8,7 @@ import { unityRelay } from "./mcp.js";
 import { findAddress } from "./device-address.js";
 import { cleanAwayNote, type AwayNote, type RunChoice } from "@kesher/shared";
 import { cleanProfile, pickWithChoice, type DeviceProfile, type JobNeed, type JobTarget } from "./device-profile.js";
+import { sendWakePacket, wakeAdapters, wakeDestinations, type WakeAdapter } from "./wake-on-lan.js";
 
 /**
  * "My devices": computers signed in to the same Google account find each
@@ -30,6 +31,8 @@ export interface DeviceEntry {
   platform: string;
   /** Addresses to try, best first. */
   urls: string[];
+  /** LAN adapters last seen on this computer, used for Wake-on-LAN. */
+  wakeAdapters?: WakeAdapter[];
   token: string;
   gpu?: string;
   /** Memory, graphics memory and power (device-profile.ts), so heavy work goes to the computer that can carry it. */
@@ -46,6 +49,9 @@ export interface DeviceView {
   gpu?: string;
   me: boolean;
   online: boolean;
+  canWake?: boolean;
+  waking?: boolean;
+  wakeTimedOut?: boolean;
   url?: string;
   models: number;
   lastSeen: string;
@@ -138,6 +144,7 @@ export class Devices {
   private timer?: NodeJS.Timeout;
   private views: DeviceView[] = [];
   private entries: DeviceEntry[] = [];
+  private readonly wakeUntil = new Map<string, number>();
   private lastError?: string;
   private lastRun?: string;
   private running?: Promise<void>;
@@ -323,18 +330,50 @@ export class Devices {
 
   /** @returns The settings page's view. */
   status() {
+    const entries = new Map(this.entries.map((e) => [e.id, e]));
     return {
       connected: this.d.google.connected,
       share: this.d.config.share,
       syncSettings: this.d.config.syncSettings,
       me: { id: this.id, name: hostname() },
-      devices: this.views,
+      devices: this.views.map((v) => {
+        if (v.me || v.online) return v;
+        const deadline = this.wakeUntil.get(v.id);
+        return {
+          ...v,
+          canWake: wakeDestinations(entries.get(v.id)?.wakeAdapters).length > 0,
+          waking: deadline !== undefined && deadline > Date.now(),
+          wakeTimedOut: deadline !== undefined && deadline <= Date.now(),
+        };
+      }),
       lastRun: this.lastRun ?? null,
       error: this.lastError ?? null,
       running: !!this.running,
       step: this.step ?? null,
       checking: [...this.checking.values()],
     };
+  }
+
+  /**
+   * Wakes a known offline computer using this computer's matching LAN interface.
+   * @param id - The peer's device id.
+   * @returns Whether the peer is reachable, already waking, or was sent a packet.
+   */
+  async wake(id: string): Promise<boolean> {
+    const view = this.views.find((v) => v.id === id && !v.me);
+    if (!view) return false;
+    if (view.online || (this.wakeUntil.get(id) ?? 0) > Date.now()) return true;
+    const peer = this.entries.find((e) => e.id === id);
+    const destinations = wakeDestinations(peer?.wakeAdapters);
+    if (!destinations.length) return false;
+    this.wakeUntil.set(id, Date.now() + 90_000);
+    try {
+      await Promise.any(destinations.map(({ mac, source, broadcast }) => sendWakePacket(mac, source, broadcast)));
+      return true;
+    } catch {
+      this.wakeUntil.delete(id);
+      throw new Error("Wake packet could not be sent");
+    }
   }
 
   /**
@@ -541,7 +580,7 @@ export class Devices {
         const urls = [...(https ? [https] : []), ...(tunnel ? [tunnel] : []), ...this.lanUrls()];
         const gpu = await this.d.gpu().catch(() => undefined);
         const profile = await this.d.profile?.().catch(() => undefined);
-        devices = [...devices, { id: this.id, name: hostname(), platform: process.platform, urls, token: this.d.remote.token, ...(gpu ? { gpu } : {}), ...(profile ? { profile } : {}), version: await this.d.version(), updatedAt: new Date().toISOString() }];
+        devices = [...devices, { id: this.id, name: hostname(), platform: process.platform, urls, wakeAdapters: wakeAdapters(), token: this.d.remote.token, ...(gpu ? { gpu } : {}), ...(profile ? { profile } : {}), version: await this.d.version(), updatedAt: new Date().toISOString() }];
       }
       this.step = "checking which computers answer";
       for (const x of devices) if (x.id !== this.id) this.checking.set(x.id, { name: x.name, state: "checking" });
@@ -549,6 +588,8 @@ export class Devices {
       const [views] = await Promise.all([Promise.all(devices.map((x) => this.useDevice(x))), this.d.google.writeJson("devices.json", { devices })]);
       this.entries = devices;
       this.views = views;
+      const knownIds = new Set(devices.map((device) => device.id));
+      for (const id of this.wakeUntil.keys()) if (!knownIds.has(id)) this.wakeUntil.delete(id);
       this.retryStep = 0;
       this.planRetry();
       if (this.d.config.syncSettings) await this.syncSettings();
@@ -577,6 +618,7 @@ export class Devices {
       return j.data?.length ?? 0;
     });
     if (found) {
+      this.wakeUntil.delete(x.id);
       const { url, value: count } = found;
       if (this.d.config.lastUrls?.[x.id] !== url) {
         (this.d.config.lastUrls ??= {})[x.id] = url;

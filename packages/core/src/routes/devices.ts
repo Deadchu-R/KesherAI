@@ -27,6 +27,15 @@ async function awayNote(s: KesherServices): Promise<AwayNote> {
 export async function deviceRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
   app.get("/api/devices", async () => s.devices.status());
 
+  app.post<{ Params: { id: string } }>("/api/devices/:id/wake", async (req, reply) => {
+    try {
+      if (await s.devices.wake(req.params.id)) return s.devices.status();
+      return reply.code(409).send({ error: "No matching LAN adapter for this computer." });
+    } catch {
+      return reply.code(502).send({ error: "The wake packet could not be sent." });
+    }
+  });
+
   app.put<{ Body: { share?: boolean; syncSettings?: boolean } }>("/api/devices", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Change this on the computer itself." });
     if (typeof req.body?.share === "boolean") await s.devices.setShare(req.body.share);

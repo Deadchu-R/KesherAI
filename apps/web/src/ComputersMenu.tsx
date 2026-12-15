@@ -34,6 +34,7 @@ function why(r: ComputerRow) {
  */
 export function ComputersPanel() {
   const [rows, setRows] = useState<ComputerRow[]>([]);
+  const [sendingWake, setSendingWake] = useState<string | null>(null);
   const [active, setActive] = useState(activeComputer);
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<ComputerFilter>("all");
@@ -63,6 +64,12 @@ export function ComputersPanel() {
     else if (bridge?.openDevice) void bridge.openDevice(r.id).then((x) => x.error && toast(x.error), (e: Error) => toast(e.message));
   };
   const canOpen = (r: ComputerRow) => r.online && !r.me && (!!home || (!!bridge?.openDevice && !isRemote()));
+  const wake = (id: string) => {
+    setSendingWake(id);
+    void api<{ devices: ComputerRow[] }>(`/api/devices/${encodeURIComponent(id)}/wake`, { method: "POST" })
+      .then((r) => setRows(r.devices), () => toast(L("לא ניתן לשלוח בקשת הערה. ודא שהמחשבים באותה רשת מקומית.", "Could not send the wake request. Check that both computers are on the same local network.")))
+      .finally(() => setSendingWake(null));
+  };
   return (
     <div className="pcs">
       {rows.length > 1 && (
@@ -85,12 +92,13 @@ export function ComputersPanel() {
             <span className={`hub-led ${state === "online" ? "ok" : state === "asleep" ? "asleep" : "off"}`} aria-hidden />
             <div className="pcs-main">
               <b dir="auto">{r.name}</b>
-              <span className="muted small" dir="auto">
-                {computerLine(r, inUse, Date.now(), he)}
+              <span className="muted small" dir="auto" role={r.waking || r.wakeTimedOut ? "status" : undefined}>
+                {r.waking ? L("מעיר את המחשב…", "Waking the PC…") : r.wakeTimedOut ? L("המחשב עדיין לא עונה.", "The PC still hasn’t responded.") : computerLine(r, inUse, Date.now(), he)}
               </span>
               {why(r)}
             </div>
             <div className="pcs-acts">
+              {r.canWake && !r.waking && <button type="button" disabled={sendingWake !== null} onClick={() => wake(r.id)}>{L("הער את המחשב", "Wake PC")}</button>}
               {!r.me && r.providerId && r.online && !inUse && <button type="button" onClick={() => setActiveComputer(r.providerId!)}>{L("השתמש בו בכל הצ'אטים", "Use for all chats")}</button>}
               {inUse && !r.me && <button type="button" onClick={() => setActiveComputer("")}>{L("חזרה למחשב המחובר", "Back to the connected one")}</button>}
               {canOpen(r) && <button type="button" onClick={() => open(r)}>{L("עבור אליו", "Switch to it")}</button>}
