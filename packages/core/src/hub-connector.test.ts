@@ -4,9 +4,12 @@ import { mkdtemp } from "node:fs/promises";
 import { rmRetry } from "./test-util.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { generateHubKeys, importPrivateJwk, openEnvelope, sealMessage, type InboxTaskView, type SealedEnvelope } from "@kesher/shared";
+import { applyControlEdit, generateHubKeys, importPrivateJwk, openEnvelope, sealMessage, type InboxTaskView, type SealedEnvelope } from "@kesher/shared";
+import type { AgentTool } from "@kesher/agent";
 import { HubClient, type HubSettings, type HubSocketEvents } from "./hub-client.js";
 import { ConnectorDesk, type ConnectorDeps } from "./hub-connector.js";
+import { gateControlTools, withControlInfo } from "./control-gate.js";
+import { ControlLog, type PolicySettings } from "./control-policy.js";
 import { TaskBoard } from "./task-board.js";
 
 const HOME = "/home/someone";
@@ -243,6 +246,78 @@ test("connector desk: approve answers only when the user allows connected apps, 
   for (const [c, r] of [["c-9", "q-1"], ["task-inbox", "q-4"]]) assert.match((await on.d.answer({ queryId: "q", op: "approve", conversationId: c!, requestId: r!, decision: "allow" }, true)).text!, /no longer waiting/);
   assert.equal((await on.d.answer({ queryId: "q", op: "approve", conversationId: "c-1", requestId: "q-1", decision: "allow" }, false)).ok, false, "the opt-in gates it");
   assert.ok(on.log.every((l) => !/q-1|Fix the build/.test(l.replace(/approve:\w+/, ""))), "the log has no card text");
+});
+
+/**
+ * A chat card for browser_open on shop.example, answered through the real control gate's recheck (control-gate.ts)
+ * and applyControlEdit, as the server's `approvals.edit` does through the session's `approveEdited`.
+ */
+async function editDesk(allow: boolean) {
+  const open: AgentTool = withControlInfo(
+    { spec: { name: "browser_open", description: "", inputSchema: { type: "object" } }, risk: "exec", run: async () => ({ output: "ok" }) },
+    async (input) => ({ site: new URL(String(input.url)).hostname, url: String(input.url) }),
+  );
+  const policy: PolicySettings = { mode: "manual", helperMode: "manual", skipAllowed: false, js: "ask", sensitive: ["bank.example"], blocked: ["bad.example"], helperAlways: false };
+  const controlLog = new ControlLog();
+  const [g] = gateControlTools([open], { chatId: "c-4", settings: () => policy, reviewer: () => undefined, log: controlLog, sites: new Set<string>() });
+  const asked = { url: "https://shop.example/a" };
+  const gate = await g!.gate!(asked, { signal: new AbortController().signal, recordChange: () => undefined }, { always: false, asked: ["hello"], plan: false, sessionId: "c-4" });
+  const ran: string[] = [];
+  const answered: string[] = [];
+  const card = { title: "Open a page", preview: asked.url, at: "2026-12-15T10:00:00.000Z", conversationId: "c-4", requestId: "q-7", tool: "browser_open", reason: "Opens a page.", forWhile: false };
+  const h = desk({
+    approvals: {
+      pending: () => [card],
+      answer: async (c, r, d, from, m) => (answered.push(`${c}/${r} ${d} ${from.kind} ${m ?? "-"}`), true),
+      edit: async (_c, _r, raw) => {
+        const made = applyControlEdit("browser_open", asked, raw);
+        if ("error" in made) return { ok: false, why: "invalid", reason: made.error };
+        const v = await gate.recheck!(made.input, made.summary);
+        if (v.action === "deny") return { ok: false, why: "blocked", reason: v.reason };
+        ran.push(String(made.input.url));
+        return { ok: true };
+      },
+    },
+    allowApprovals: () => allow,
+  });
+  return { ...h, ran, answered, controlLog };
+}
+
+test("connector desk Edit: an allowed edit is checked again, runs once (never for a while) and is logged as edited", async () => {
+  const { d, ran, answered, controlLog } = await editDesk(true);
+  const r = await d.answer({ queryId: "q", op: "approve", conversationId: "c-4", requestId: "q-7", decision: "allow", edit: "https://docs.example/b", forMinutes: 10 }, true);
+  assert.deepEqual([r.ok, r.text], [true, "Edited, then allowed once."]);
+  assert.deepEqual(ran, ["https://docs.example/b"]);
+  assert.deepEqual(answered, [], "no plain allow and no allowance for a while");
+  const last = controlLog.last()[0]!;
+  assert.deepEqual([last.decision, last.by, last.edited], ["allow", "user", "url: https://docs.example/b"]);
+});
+
+test("connector desk Edit: an edit onto a blocked site stays blocked, one onto a new sensitive site is refused, a bad one is invalid", async () => {
+  const { d, ran, controlLog } = await editDesk(true);
+  const blocked = await d.answer({ queryId: "q", op: "approve", conversationId: "c-4", requestId: "q-7", decision: "allow", edit: "https://bad.example/" }, true);
+  assert.equal(blocked.ok, false);
+  assert.match(blocked.text!, /edit was refused.*blocked list/);
+  assert.deepEqual([controlLog.last()[0]!.decision, controlLog.last()[0]!.by, controlLog.last()[0]!.edited], ["deny", "policy", "url: https://bad.example/"]);
+  const sensitive = await d.answer({ queryId: "q", op: "approve", conversationId: "c-4", requestId: "q-7", decision: "allow", edit: "https://bank.example/" }, true);
+  assert.equal(sensitive.ok, false);
+  assert.match(sensitive.text!, /edit was refused.*sensitive site/);
+  const bad = await d.answer({ queryId: "q", op: "approve", conversationId: "c-4", requestId: "q-7", decision: "allow", edit: "javascript:alert(1)" }, true);
+  assert.equal(bad.ok, false);
+  assert.match(bad.text!, /must start with http/);
+  assert.deepEqual(ran, [], "nothing ran");
+});
+
+test("connector desk Edit: refused without the user's switch, on a deny, and for a card that is gone", async () => {
+  const off = await editDesk(false);
+  const r = await off.d.answer({ queryId: "q", op: "approve", conversationId: "c-4", requestId: "q-7", decision: "allow", edit: "https://docs.example/b" }, true);
+  assert.equal(r.ok, false);
+  assert.match(r.text!, /not let connected apps answer/);
+  assert.deepEqual(off.ran, []);
+  const on = await editDesk(true);
+  assert.match((await on.d.answer({ queryId: "q", op: "approve", conversationId: "c-4", requestId: "q-7", decision: "deny", edit: "https://docs.example/b" }, true)).text!, /an Allow answer/);
+  assert.match((await on.d.answer({ queryId: "q", op: "approve", conversationId: "c-4", requestId: "q-9", decision: "allow", edit: "https://docs.example/b" }, true)).text!, /no longer waiting/);
+  assert.deepEqual([on.ran, on.answered], [[], []]);
 });
 
 test("connector desk: kesher_add_code adds one checked code task and says if the Gemini code chat may take it", async () => {

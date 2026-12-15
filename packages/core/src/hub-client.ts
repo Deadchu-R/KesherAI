@@ -161,6 +161,8 @@ export interface HubClientDeps {
      * `edited`: the owner's edited command for an editable step (checked again by the app's own policy).
      */
     answer(conversationId: string, requestId: string, decision: "allow" | "deny" | "clear", from?: { id: string; kind?: string }, forMinutes?: number, edited?: string): Promise<boolean>;
+    /** A chat card's "Edit" from the Claude connector (hub-connector.ts `approvals.edit`): checked again, allowed once. */
+    edit?(conversationId: string, requestId: string, raw: string, from: { id: string; kind: string }): Promise<{ ok: true } | { ok: false; why: "gone" | "invalid" | "blocked"; reason: string }>;
   };
   fetch?: typeof fetch;
   openSocket?: (url: string, on: HubSocketEvents) => HubSocket;
@@ -595,7 +597,7 @@ export class HubClient {
         ...(deps.updates ? { updates: deps.updates } : {}),
         ...(deps.ask ? { ask: deps.ask } : {}),
         ...(deps.quickLarge ? { quickLarge: deps.quickLarge } : {}),
-        ...(deps.approvals ? { approvals: { pending: () => deps.approvals!.pending(), answer: (c, r, d, from, m) => deps.approvals!.answer(c, r, d, from, m) } } : {}),
+        ...(deps.approvals ? { approvals: { pending: () => deps.approvals!.pending(), answer: (c, r, d, from, m) => deps.approvals!.answer(c, r, d, from, m), ...(deps.approvals.edit ? { edit: (c: string, r: string, raw: string, from: { id: string; kind: string }) => deps.approvals!.edit!(c, r, raw, from) } : {}) } } : {}),
         ...(deps.allowApprovals ? { allowApprovals: deps.allowApprovals } : {}),
         ...(deps.log ? { log: deps.log } : {}),
       },

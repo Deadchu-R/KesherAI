@@ -337,6 +337,7 @@ export const MCP_TOOLS = [
         requestId: { type: "string", description: "The card's id (from kesher_approvals).", pattern: "^[\\w-]{1,64}$" },
         decision: { type: "string", enum: ["allow", "deny"] },
         forMinutes: { type: "integer", minimum: 1, maximum: 60, description: "allow only: also keep allowing this tool in this chat for this many minutes." },
+        edit: { type: "string", minLength: 1, maxLength: 4000, description: "allow only, for a browser or computer card that can be edited: the corrected address, text or keys to use instead. The PC checks the edit again with the same rules (a blocked one stays blocked; a move onto a new sensitive site is refused) and runs it once, never for a while." },
         device: DEVICE_ARG,
       },
       required: ["conversationId", "requestId", "decision"],
@@ -542,7 +543,7 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
         return viaPc(hub, grantId, args, { op: "tool-job", jobId: args.jobId, toolAction: args.action === "cancel" ? "cancel" : "status" }, (a, pc) => exposureAnswer(a, pc));
       return viaPc(hub, grantId, args, { op: "job-action", jobId: args.jobId, jobAction: args.action }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Done." }));
     case "kesher_approve":
-      return viaPc(hub, grantId, args, { op: "approve", conversationId: args.conversationId, requestId: args.requestId, decision: args.decision, forMinutes: args.forMinutes }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Done." }));
+      return viaPc(hub, grantId, args, { op: "approve", conversationId: args.conversationId, requestId: args.requestId, decision: args.decision, forMinutes: args.forMinutes, edit: args.edit }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Done." }));
     case "list_devices":
       return toolResult({
         devices: hub.presence().map((d) => ({

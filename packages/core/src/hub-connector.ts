@@ -94,6 +94,11 @@ export interface ConnectorDeps {
   approvals?: {
     pending(): PendingApproval[];
     answer(conversationId: string, requestId: string, decision: "allow" | "deny", from: { id: string; kind: string }, forMinutes?: number): Promise<boolean>;
+    /**
+     * A card's "Edit" answer (control-edit.ts): the chat's session checks the edited action with the same policy
+     * (control-gate.ts `recheck`, which logs it as edited) and runs it once. A refused edit leaves the card waiting.
+     */
+    edit?(conversationId: string, requestId: string, raw: string, from: { id: string; kind: string }): Promise<{ ok: true } | { ok: false; why: "gone" | "invalid" | "blocked"; reason: string }>;
   };
   /** The PC's ComfyUI jobs and what Claude may do with one (comfy-jobs.ts); undefined from `list` when ComfyUI is not up. */
   modelJobs?: {
@@ -454,6 +459,14 @@ export class ConnectorDesk {
         if (q.decision === "allow") {
           if (!this.canAnswer()) return { ok: false, text: "The user has not let connected apps answer KesherAI's approval cards (KesherAI › Settings › Use KesherAI from other apps). Ask them to approve it in KesherAI." };
           if (lockedToUser(found)) return { ok: false, text: "This one needs the user's own approval in KesherAI (a dangerous command, screen control, or a step on a sensitive site)." };
+        }
+        // "Edit": checked again by the chat's own policy, allowed once (never for a while); a refused edit keeps the card waiting.
+        if (q.edit !== undefined) {
+          if (q.decision !== "allow") return { ok: false, text: "An edit is an Allow answer." };
+          if (!this.deps.approvals.edit) return { ok: false, text: "This PC cannot take an edited answer from here (update KesherAI)." };
+          const r = await this.deps.approvals.edit(found.conversationId, found.requestId, q.edit, FROM);
+          if (r.ok) return { ok: true, text: "Edited, then allowed once." };
+          return { ok: false, text: r.why === "blocked" ? `The edit was refused: ${r.reason}` : r.why === "gone" ? "That card is no longer waiting." : r.reason };
         }
         const minutes = q.decision === "allow" && found.forWhile !== false ? q.forMinutes : undefined;
         const done = await this.deps.approvals.answer(found.conversationId, found.requestId, q.decision === "allow" ? "allow" : "deny", FROM, minutes);

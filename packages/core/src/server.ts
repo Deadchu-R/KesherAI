@@ -30,7 +30,7 @@ import { clearCodeIntelCache } from "@kesher/agent";
 import { ensureMemoryWatchdog, registerCache } from "./memory-watchdog.js";
 import { BUILT_IN_FACTORIES, onUsageTelemetry, ProviderRegistry } from "@kesher/providers";
 import { DownloadManager } from "@kesher/downloads";
-import { ASSIGN_CHOICES, beaconSecret, branding, BurnTracker, buildProviderQuotas, cleanQuietHint, features, inAutonomousWindow, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL } from "@kesher/shared";
+import { applyControlEdit, ASSIGN_CHOICES, beaconSecret, branding, BurnTracker, buildProviderQuotas, cleanQuietHint, features, inAutonomousWindow, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL } from "@kesher/shared";
 import type { HelperRunInfo } from "@kesher/shared";
 import { privacyContext } from "./privacy-guard.js";
 import { saveConfig } from "./config.js";
@@ -1690,6 +1690,13 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
           decision === "allow" ? "allow" : "deny",
           forMinutes,
         );
+      },
+      // A chat card's "Edit" from the Claude connector: the same path as the card's own Edit (library.ts approvals
+      // route): the session's gate checks the edited action again, logs it as edited and runs it once.
+      edit: async (conversationId, requestId, raw) => {
+        const session = (await services.conversations.open(conversationId))?.session;
+        if (!session) return { ok: false, why: "gone", reason: "That request is no longer waiting." };
+        return session.approveEdited(requestId, (name, input) => applyControlEdit(name, input, raw));
       },
     },
   });

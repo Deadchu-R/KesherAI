@@ -580,6 +580,28 @@ test("kesher_approvals and kesher_approve: asked of the PC, sealed, scrubbed; ba
   assert.equal(seen.length, sent, "nothing was sent to the PC");
 });
 
+test("kesher_approve with an edit: sent once to the PC (never for a while), an edit on deny never leaves the hub, a refusal comes back as an error", async () => {
+  const { hub, sockets } = setup();
+  const { access } = await connect(hub);
+  const pc = await pair(hub, "pc", "Desk");
+  sockets.on.add(pc.id);
+  await hub.onOpen(pc.id);
+  await hub.onFrame(pc.id, JSON.stringify({ t: "hello", busy: false, optIn: { appear: true, connector: true }, agents: [] }));
+  const seen = fakePc(hub, sockets, pc, (q) => (q.edit === "https://docs.example/a" ? { ok: true, text: "Edited, then allowed once." } : { ok: false, text: "The edit was refused: blocked by a rule." }));
+  const ok = await tool(hub, access, "kesher_approve", { conversationId: "c-1", requestId: "q-1", decision: "allow", edit: "https://docs.example/a", forMinutes: 10 });
+  assert.equal(ok.isError, false, ok.text);
+  assert.equal(ok.text, "Edited, then allowed once.");
+  assert.deepEqual({ op: seen.at(-1)!.op, d: seen.at(-1)!.decision, e: seen.at(-1)!.edit, m: seen.at(-1)!.forMinutes }, { op: "approve", d: "allow", e: "https://docs.example/a", m: undefined });
+  const refused = await tool(hub, access, "kesher_approve", { conversationId: "c-1", requestId: "q-1", decision: "allow", edit: "https://bank.example" });
+  assert.equal(refused.isError, true);
+  assert.match(refused.text, /refused/);
+  const sent = seen.length;
+  for (const args of [{ conversationId: "c-1", requestId: "q-1", decision: "deny", edit: "x" }, { conversationId: "c-1", requestId: "q-1", decision: "allow", edit: "  " }]) {
+    assert.equal((await tool(hub, access, "kesher_approve", args)).isError, true, JSON.stringify(args));
+  }
+  assert.equal(seen.length, sent, "nothing was sent to the PC");
+});
+
 test("MCP Apps: tools name their views; resources/list and resources/read serve small self-contained HTML", async () => {
   const { hub } = setup();
   const { access } = await connect(hub);

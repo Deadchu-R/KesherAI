@@ -15,6 +15,7 @@ import type { ProviderQuota } from "./provider-quotas.js";
 import { cleanProviderQuotas } from "./provider-quotas.js";
 import { parseAssignTo, type AssignTo } from "./task-assign.js";
 import { cleanBuiltNote } from "./built-note.js";
+import { CONTROL_EDIT_MAX } from "./control-edit.js";
 import type { StepNote } from "./task-steps.js";
 import { AGENT_STATES, ATTENTION_REASONS, type AgentState, type AttentionReason } from "./agent-board.js";
 
@@ -248,6 +249,11 @@ export interface ConnectorQuery {
   requestId?: string;
   decision?: "allow" | "deny";
   forMinutes?: number;
+  /**
+   * `approve` (allow only): the owner's "Edit" of a browser or computer card (control-edit.ts): the new address, text
+   * or keys. The PC checks it again with the same policy; an edit is allowed once, never for a while.
+   */
+  edit?: string;
   /** `job-action`: a model job (from `jobs`) and what to do with it. */
   jobId?: string;
   jobAction?: ConnectorJobAction;
@@ -705,6 +711,11 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
     case "approve": {
       if (typeof q.conversationId !== "string" || !ID.test(q.conversationId) || typeof q.requestId !== "string" || !ID.test(q.requestId)) return null;
       if (q.decision !== "allow" && q.decision !== "deny") return null;
+      // An edit is an Allow answer, once (control-edit.ts: never "Always" or for a while); its field is cleaned on the PC.
+      if (q.edit !== undefined) {
+        if (q.decision !== "allow" || typeof q.edit !== "string" || !q.edit.trim() || q.edit.length > CONTROL_EDIT_MAX.text) return null;
+        return { ...base, conversationId: q.conversationId, requestId: q.requestId, decision: "allow", edit: q.edit };
+      }
       const minutes = q.decision === "allow" ? num(q.forMinutes) : undefined;
       return { ...base, conversationId: q.conversationId, requestId: q.requestId, decision: q.decision, ...(minutes ? { forMinutes: Math.min(minutes, CONNECTOR_LIMITS.maxAllowMinutes) } : {}) };
     }
