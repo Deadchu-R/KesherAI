@@ -301,9 +301,11 @@ class SqlitePlacesStore implements PlacesStore {
       .map((r) => ({ id: r.id, kind: r.kind, label: r.label, createdAt: r.created_at }));
     const trips = (this.db.prepare("SELECT * FROM trips ORDER BY created_at").all() as unknown[] as Array<{ id: string; title: string; created_at: number }>)
       .map((r) => ({ id: r.id, title: r.title, createdAt: r.created_at }));
+    const mentions = (this.db.prepare("SELECT place_id, source_id, ref, snippet, created_at FROM place_mentions ORDER BY created_at").all() as unknown[] as Array<{ place_id: string; source_id: string; ref: string; snippet: string; created_at: number }>)
+      .map((r) => ({ placeId: r.place_id, sourceId: r.source_id, ref: r.ref, snippet: r.snippet, createdAt: r.created_at }));
     const stops: TripStop[] = [];
     for (const t of trips) stops.push(...(await this.tripStops(t.id)));
-    return { sources, places: await this.places(), mentions: [], trips, stops };
+    return { sources, places: await this.places(), mentions, trips, stops };
   }
 
   close(): void {
