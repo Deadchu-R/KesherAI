@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanFailoverOrder, cleanStaleChain, STALE_CHAIN_DEFAULTS, staleChainOf, failoverBlock, failoverOrder, failoverWhy, FAILOVER_DEFAULTS, MAX_QUOTA_MOVES, pickFailover, pickStaleMove, staleBackup, staleMoveLine, staleRunHours, type ExecutorRoom, type FailoverTask } from "./quota-failover.js";
+import { cleanFailoverOrder, cleanStaleChain, STALE_CHAIN_DEFAULTS, staleChainOf, failoverBlock, failoverOrder, failoverWhy, FAILOVER_DEFAULTS, keepsFailing, MAX_QUOTA_MOVES, pickFailover, pickStaleMove, staleBackup, staleMoveLine, staleRunHours, type ExecutorRoom, type FailoverTask } from "./quota-failover.js";
 
 const task = (o: Partial<FailoverTask> = {}): FailoverTask => ({ kind: "code", size: "M", risk: "low", status: "waiting", executor: "auto", runBy: "antigravity", relayOk: true, trainOk: false, sensitive: false, ...o });
 const open: ExecutorRoom = { open: true };
@@ -22,6 +22,27 @@ test("an executor out of quota: the task moves to the first in the code order (G
 
 test("the order goes on when the next one is out too: GhostCLI capped → OpenCode Go", () => {
   assert.deepEqual(pickFailover(task(), rooms({ ghostcli: { open: false, relay: true } }), FAILOVER_DEFAULTS), { action: "move", to: "opencode", back: 1_000 });
+});
+
+test("keepsFailing: 3 failed runs in 12 hours with none done since; KesherAI's stops and old runs do not count", () => {
+  const now = 100 * 3_600_000;
+  const fail = (h: number, why?: string) => ({ at: now - h * 3_600_000, status: "failed", ...(why ? { why } : {}) });
+  assert.equal(keepsFailing([fail(3), fail(2), fail(1)], now), true);
+  assert.equal(keepsFailing([fail(3), fail(2, "server"), fail(1)], now), true);
+  assert.equal(keepsFailing([fail(3), fail(2), { at: now - 3_600_000 * 1.5, status: "done" }, fail(1)], now), false);
+  assert.equal(keepsFailing([fail(3), fail(2, "stop"), fail(1, "privacy")], now), false);
+  assert.equal(keepsFailing([fail(20), fail(15), fail(1)], now), false);
+  assert.equal(keepsFailing(undefined, now), false);
+});
+
+test("a target whose runs keep failing is never picked (15.12: Codex tasks bounced to a GhostCLI with 0 done, 7 failed)", () => {
+  const bad = { open: true, relay: true, failing: true };
+  assert.match(failoverBlock(task(), "ghostcli", bad) ?? "", /keep failing/);
+  assert.deepEqual(pickFailover(task(), rooms({ ghostcli: bad }), FAILOVER_DEFAULTS), { action: "move", to: "opencode", back: 1_000 });
+  // No healthy target: the task stays queued on its own executor.
+  const codexTask = task({ runBy: "codex", executor: "codex" });
+  const none = rooms({ codex: { open: false, until: 2_000 }, ghostcli: bad, opencode: { open: false }, local: { open: false }, gemini: { open: false }, "gemini-code": { open: false }, antigravity: { open: false } });
+  assert.equal(pickFailover(codexTask, none, FAILOVER_DEFAULTS).action, "stay");
 });
 
 test("an executor with quota keeps its task", () => {

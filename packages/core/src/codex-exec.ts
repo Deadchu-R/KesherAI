@@ -199,16 +199,34 @@ export function parseCodexLine(line: string): CodexEvent[] {
   return [];
 }
 
-/** Codex's words for a usage limit of the ChatGPT plan (or a rate limit). */
-const LIMIT_RE = /usage limit|rate.?limit|\b429\b|too many requests|try again (at|in)\b|quota exceeded|exceeded (your|the) (quota|limit)/i;
+/**
+ * Codex's words for a real usage limit of the ChatGPT plan ("You've hit your usage limit ... try again in 1 hour").
+ * A bare 429, "too many requests", a rate limit or a concurrency error is not one (15.12: Codex was marked out twice
+ * while the plan had 100% of its 5-hour window left): those are {@link codexBusyProblem}.
+ */
+const LIMIT_RE = /usage limit|quota exceeded|exceeded (your|the) (quota|usage)|insufficient_quota|hit your (usage |session )?limit/i;
+
+/** A short "busy" refusal: a rate limit, a 429, too many requests, or too many sessions or tasks at once. */
+const BUSY_RE = /rate.?limit|\b429\b|too many (requests|concurrent|sessions|tasks|connections)|concurren(t|cy) (limit|request|session|task)s?/i;
 
 /**
- * Whether a message is a Codex usage or rate limit, and when it ends when it says so: "try again in 2 days 3 hours 4
- * minutes", "try again in 37 minutes", "try again at Dec 17th, 2026 5:48 PM", "retry after 120".
+ * Whether a message is a short "busy" refusal of Codex (a rate limit, a 429, too many tasks at once), not a usage limit
+ * of the plan: the task waits and goes again, and Codex is not marked out.
+ *
+ * @param text - The message.
+ */
+export function codexBusyProblem(text: string): boolean {
+  return BUSY_RE.test(text) && !LIMIT_RE.test(text);
+}
+
+/**
+ * Whether a message is a Codex usage limit of the plan, and when it ends when it says so: "try again in 2 days 3 hours
+ * 4 minutes", "try again in 37 minutes", "try again at Dec 17th, 2026 5:48 PM". The reset is read from Codex's words,
+ * never guessed.
  *
  * @param text - The message (an `error`, a `turn.failed`, stderr).
  * @param now - The clock (ms).
- * @returns `{ until }` (undefined when it did not say), or undefined when it is not a limit message.
+ * @returns `{ until }` (undefined when it did not say), or undefined when it is not a usage-limit message.
  */
 export function codexLimitOf(text: string, now: number): { until?: number } | undefined {
   if (!LIMIT_RE.test(text)) return undefined;
@@ -248,7 +266,7 @@ const SERVER_RE = /\b5\d\d\b|server error|internal error|bad gateway|service una
  * @param text - The message.
  */
 export function codexServerProblem(text: string): boolean {
-  return SERVER_RE.test(text) && !codexAuthProblem(text) && !LIMIT_RE.test(text);
+  return (SERVER_RE.test(text) || codexBusyProblem(text)) && !codexAuthProblem(text) && !LIMIT_RE.test(text);
 }
 
 /** How one run ended. */
@@ -337,7 +355,9 @@ export function runCodex(o: { cli: CodexCli; cwd: string; args: string[]; lastFi
       void (async () => {
         const last = o.lastFile ? await readFile(o.lastFile, "utf8").catch(() => "") : "";
         const ok = completed && !failed && !o.signal.aborted;
-        const said = ok ? "" : `${error ?? ""}\n${stderr}`;
+        // Codex's own error event is the answer; stderr (its retry log, which may say "429" on a passing retry) counts
+        // only when there was no error event.
+        const said = ok ? "" : error?.trim() ? error : stderr;
         const limit = ok ? undefined : codexLimitOf(said, now());
         const auth = !ok && !limit && codexAuthProblem(said);
         const server = !ok && !limit && !auth && codexServerProblem(said);

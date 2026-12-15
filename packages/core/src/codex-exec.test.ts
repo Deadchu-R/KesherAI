@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, posix, win32 } from "node:path";
-import { checkCodex, codexArgs, codexAskArgs, codexAuthProblem, codexCheckBlock, codexEnv, codexLimitOf, codexServerProblem, codexTokens, findCodex, parseCodexLine, runCodex, type CodexEvent } from "./codex-exec.js";
+import { checkCodex, codexArgs, codexAskArgs, codexAuthProblem, codexBusyProblem, codexCheckBlock, codexEnv, codexLimitOf, codexServerProblem, codexTokens, findCodex, parseCodexLine, runCodex, type CodexEvent } from "./codex-exec.js";
 
 /**
  * Codex CLI as an executor (codex-exec.ts): the JSONL parser on lines in the shape `codex exec --json` prints, the
@@ -55,8 +55,20 @@ test("codexLimitOf: the limit messages with their reset (in days/hours/minutes, 
   assert.deepEqual(codexLimitOf("You've hit your usage limit. Try again in 37 minutes.", now), { until: now + 37 * 60_000 });
   const at = codexLimitOf("You've hit your usage limit. Try again at Dec 15th, 2026 5:48 PM.", now);
   assert.equal(at?.until, Date.parse("Dec 15, 2026 5:48 PM"));
-  assert.deepEqual(codexLimitOf("exceeded retry limit, last status: 429 Too Many Requests", now), {});
+  assert.deepEqual(codexLimitOf("You've hit your usage limit.", now), {}, "a limit without a time: no reset is guessed");
+  // 15.12: a 429, a rate limit or too many tasks at once is not the plan's usage limit (it had 100% left).
+  assert.equal(codexLimitOf("exceeded retry limit, last status: 429 Too Many Requests", now), undefined);
+  assert.equal(codexLimitOf("Rate limit reached for requests. Please try again in 20s.", now), undefined);
+  assert.equal(codexLimitOf("too many concurrent sessions for this account", now), undefined);
   assert.equal(codexLimitOf("tests failed in apps/a.test.ts", now), undefined);
+});
+
+test("codexBusyProblem: a 429, a rate limit or too many at once is busy; the plan's usage limit is not", () => {
+  assert.ok(codexBusyProblem("exceeded retry limit, last status: 429 Too Many Requests"));
+  assert.ok(codexBusyProblem("Rate limit reached for requests"));
+  assert.ok(codexBusyProblem("too many concurrent sessions for this account"));
+  assert.ok(!codexBusyProblem("You've hit your usage limit. Try again in 37 minutes."));
+  assert.ok(!codexBusyProblem("tests failed"));
 });
 
 test("codexAuthProblem and codexServerProblem tell sign-in and server failures apart", () => {
@@ -65,7 +77,8 @@ test("codexAuthProblem and codexServerProblem tell sign-in and server failures a
   assert.ok(!codexAuthProblem("tests failed"));
   assert.ok(codexServerProblem("unexpected status 502 Bad Gateway"));
   assert.ok(codexServerProblem("stream disconnected before completion"));
-  assert.ok(!codexServerProblem("429 Too Many Requests"), "a limit is not a server failure");
+  assert.ok(codexServerProblem("429 Too Many Requests"), "a busy refusal passes like a server failure");
+  assert.ok(!codexServerProblem("You've hit your usage limit."), "a usage limit is not a server failure");
   assert.ok(!codexServerProblem("401 Unauthorized"));
 });
 
@@ -178,6 +191,12 @@ test("runCodex: a usage limit, a sign-in problem and a server failure are report
   const plain = await run([{ type: "turn.started" }, { type: "turn.failed", error: { message: "I could not find the file." } }]);
   assert.equal(plain.ok, false);
   assert.ok(!plain.limit && !plain.auth && !plain.server, "the model's own failure");
+  // 15.12: a 429 in stderr's retry log beside Codex's own error is not a limit, and a 429 alone is busy, not a limit.
+  const retried = await run([{ type: "turn.started" }, { type: "turn.failed", error: { message: "I could not find the file." } }], { FAKE_CODE: "1", FAKE_STDERR: "stream error: 429 Too Many Requests; retrying 1/5" });
+  assert.ok(!retried.limit && !retried.server, "Codex's own error is the answer");
+  const busy = await run([{ type: "turn.started" }, { type: "turn.failed", error: { message: "too many concurrent sessions for this account" } }], { FAKE_CODE: "1" });
+  assert.equal(busy.limit, undefined);
+  assert.equal(busy.server, true);
 });
 
 test("runCodex: abort ends a hung run", async () => {

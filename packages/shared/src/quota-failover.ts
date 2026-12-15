@@ -80,6 +80,31 @@ export interface ExecutorRoom {
   leftText?: string;
   /** Why it is not open, in words for the note ("cooling down till 10:58", "daily cap reached"). */
   reason?: string;
+  /** Its recent runs keep failing ({@link keepsFailing}): never a target, whatever quota it has. */
+  failing?: boolean;
+}
+
+/** How many failed runs with none done in the window mark an executor as failing. */
+export const FAILING_RUNS = 3;
+/** The window {@link keepsFailing} looks at (ms): the last 12 hours. */
+export const FAILING_WINDOW_MS = 12 * 3_600_000;
+
+/**
+ * Whether an executor's recent runs keep failing (15.12: GhostCLI had 0 done and 7 failed, and failover still sent it
+ * about 30 Codex tasks): at least {@link FAILING_RUNS} failed runs in the last 12 hours and none done since the first
+ * of them. KesherAI's own stops (you, the watch, privacy) and limits are not the executor's failure.
+ *
+ * @param runs - Its run log (oldest first), as RelayRun rows.
+ * @param now - The clock (ms).
+ */
+export function keepsFailing(runs: readonly { at: number; status: string; why?: string }[] | undefined, now: number): boolean {
+  let failed = 0;
+  for (const r of runs ?? []) {
+    if (r.at < now - FAILING_WINDOW_MS) continue;
+    if (r.status === "done" || r.status === "partial") failed = 0;
+    else if (r.status === "failed" && (!r.why || r.why === "server")) failed++;
+  }
+  return failed >= FAILING_RUNS;
 }
 
 /** The most times a task moves without having started anywhere in between (no endless juggling). */
@@ -142,6 +167,7 @@ export function failoverBlock(t: FailoverTask, to: FailoverTarget, room: Executo
   if (to === "gemini-code" && t.risk !== "low") return "Gemini code takes only low-risk tasks";
   // Big work stays off OpenCode Go (Roee, 21.11: L tasks go to Antigravity, or to GhostCLI when safe).
   if (to === "opencode" && t.size === "L") return "L tasks stay off OpenCode Go";
+  if (room.failing) return `${to}'s recent runs keep failing`;
   if (!room.open) return `${to} has no quota now`;
   return undefined;
 }

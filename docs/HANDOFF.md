@@ -213,6 +213,7 @@ No dependency is mandatory in the core: each loads only when its tool is used, a
 - 14.12 evening: 0.6.650 released (quick answers: model and device per call, the daytime large-model switch with an end, connector `kesher_quick_large`, thinking off). Roee's PC runs 0.6.648; 0.6.650 installs when free.
 - Quick answers (13.12, task r-20261213-13): connector tool `kesher_ask` (one prompt, one short answer, no task) for outside agents such as the Bootkeh test game's AI players; code in `packages/core/src/quick-ask.ts`, op `ask` in shared hub-connector.ts; docs in CLAUDE_CONNECTOR.md. Check after the PC updates: kesher_ask "Reply with the word READY" answers READY in under 20 s.
 - Codex (ChatGPT Plus trial from 14.12, docs/CODEX_TRIAL.md): CLI installed and signed in on the PC, executor ON (20 a day, no heavy tasks); first comparison against Fable running.
+- Codex false "limit reached" (15.12, r-20261215-27, not released): only a real usage-limit message with a reset time marks Codex out; a 429, "too many concurrent" or a limit with no time only puts that task off. Failover skips an executor whose recent runs keep failing (`keepsFailing`, 3 failed in 12 h with none done since). Check after the update: Codex tasks run on Codex while the ChatGPT app shows quota, and none go to a failing GhostCLI.
 
 **New rules 11.12 (also in Claude's memory):**
 - Tasks may run at any hour (cloud agents, task inbox). Only local work that uses the PC's own compute (local models, self-work) is limited to 23:00-08:00, and a game always beats everything.

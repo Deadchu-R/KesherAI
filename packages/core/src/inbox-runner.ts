@@ -6,7 +6,7 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { FailureWatch, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, codexSettingsOf, codexRunChoice, isCodexModel, type CodexSettings, type CodexState, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
+import { FailureWatch, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, codexSettingsOf, codexRunChoice, isCodexModel, type CodexSettings, type CodexState, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, keepsFailing, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
@@ -1272,7 +1272,10 @@ export class TaskInbox {
     const out = (until: number | undefined, reason: string): ExecutorRoom => ({ open: false, reason, ...(until ? { until } : {}) });
     // What is left of a daily allowance, for choosing the target with the most room and for the note.
     const left = (used: number, cap: number): Pick<ExecutorRoom, "left" | "leftText"> => (cap > 0 ? { left: Math.max(0, 1 - used / cap), leftText: `${Math.max(0, cap - used)}/${cap} left` } : {});
-    return withLimits({
+    // An executor whose recent runs keep failing is never a target (15.12: about 30 Codex tasks bounced to a GhostCLI
+    // with 0 done and 7 failed); the task stays queued where it is, or goes to a healthy one.
+    const failing = (runs: RelayRun[] | undefined): Pick<ExecutorRoom, "failing"> => (keepsFailing(runs, now) ? { failing: true } : {});
+    const rooms = withLimits({
       antigravity: agOut ? { ...out(agUntil, `is out of quota${at(agUntil)}`), needsTap: true } : { open: mine("antigravity") || this.agQuotaLeft(), needsTap: true, ...left(this.today().used, this.s.dailyCap) },
       opencode: ocLimit || ocCapped ? out(ocLimit ?? midnight, ocLimit ? `plan limit${at(ocLimit)}` : "daily cap reached") : { open: mine("opencode") || ocReady, ...left(this.ocToday().used, this.oc.dailyCap) },
       ghostcli: searchUntil ? { ...out(searchUntil, `web search blocked${at(searchUntil)}`), relay: true } : gcCool || gcCapped ? { ...out(gcCool ?? midnight, gcCool ? (gcCool === gcHours ? `outside its good hours${at(gcCool)}` : `cooling down${at(gcCool)}`) : "daily cap reached"), relay: true } : { open: mine("ghostcli") || gcReady, relay: true, ...left(this.gcToday().used, this.gc.dailyCap) },
@@ -1286,6 +1289,7 @@ export class TaskInbox {
       codex: codexNo && codexNo.code === 429 ? { ...out(codexNo.until, codexNo.until && codexNo.until !== midnight ? `limit reached${at(codexNo.until)}` : "daily cap reached"), relay: true, training: true } : { open: mine("codex"), relay: true, training: true },
       opus: { open: true },
     }, this.saved.limits, now);
+    return { ...rooms, ghostcli: { ...rooms.ghostcli!, ...failing(this.saved.relayLog) }, codex: { ...rooms.codex!, ...failing(this.saved.codexLog) } };
   }
 
   /**
@@ -4450,16 +4454,18 @@ export class TaskInbox {
     if (out.tokens) this.codexToday().tokens = (this.codexToday().tokens ?? 0) + out.tokens;
     t.summary = out.text.trim().slice(-2000) || undefined;
     const said = (out.error || out.stderr || `exit code ${out.code}`).slice(0, 300);
-    const limited = !run.why && !!out.limit;
-    const server = !run.why && !limited && !!out.server;
+    // Codex is marked out only on a usage limit that named its reset (15.12: a guessed hour marked it out twice while
+    // the plan had quota); a limit text without a time, a 429 or "too many at once" only puts this task off.
+    const limited = !run.why && !!out.limit?.until;
+    const server = !run.why && !limited && (!!out.server || !!out.limit);
     let why = "";
     if (limited) {
-      // The reset Codex named, else an hour (estimated); remembered so failover and the quotas row see it too.
-      const until = out.limit!.until ?? this.now() + 60 * 60_000;
+      // The reset Codex named; remembered so failover and the quotas row see it too.
+      const until = out.limit!.until!;
       this.codexToday().until = until;
-      this.saved.limits = rememberLimit(this.saved.limits, "codex", { kind: "session", until, estimated: !out.limit!.until }, this.now());
+      this.saved.limits = rememberLimit(this.saved.limits, "codex", { kind: "session", until, estimated: false }, this.now());
       this.log(t, "quota", "warning", { requests: t.steps ?? 0 }, said.slice(0, 160));
-      why = `Codex's usage limit was reached; it can run again at ${new Date(until).toISOString()}${out.limit!.until ? "" : " (estimated)"}.`;
+      why = `Codex's usage limit was reached; it can run again at ${new Date(until).toISOString()}.`;
     } else if (run.why === "stop") why = USER_STOP;
     else if (run.why === "privacy") why = `Privacy guard: a file Codex read holds ${leak ?? "a secret"}; it goes to Claude.`;
     else if (run.why) why = this.stopText(t, run.why);
