@@ -256,6 +256,8 @@ const TASK_RUN_FOLDER = /^[a-z]+-[a-z]-\d{8}-\d+(-\d+)+$/;
 
 /** Options of {@link sweepWorktrees}. */
 export interface SweepOptions {
+  /** Report the candidates without removing anything or pruning git metadata. */
+  preview?: boolean;
   /** Whether a task still uses this folder (running, waiting, needing approval): never touched. */
   isBusy?: (path: string) => boolean;
   /** Whether this folder's task is closed (merged, skipped, declined, or gone from the list): removed without the day's wait. */
@@ -325,7 +327,7 @@ export async function dropDeps(path: string): Promise<boolean> {
  * @param repo - The repo root.
  * @param git - Runs git.
  * @param o - See {@link SweepOptions}.
- * @returns What was removed.
+ * @returns What was removed, or what would be removed in preview mode.
  */
 export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {}): Promise<SweptWorktree[]> {
   const now = o.now ?? Date.now();
@@ -341,8 +343,9 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
   };
   const inside = (p: string, root: string) => real(p).startsWith(`${real(root)}${sep}`);
   const roots = [join(repo, ".kesher", "worktrees"), ...(worktreesRoot ? [join(worktreesRoot, basename(repo))] : [])];
-  const listed = (await git(repo, ["worktree", "list", "--porcelain"]).catch(() => "")).split(/\r?\n\r?\n/);
+  const listed = (await git(repo, ["worktree", "list", "--porcelain"])).split(/\r?\n\r?\n/);
   const removed: SweptWorktree[] = [];
+  const removedPaths = new Set<string>();
   const known = new Set<string>();
   for (const block of listed) {
     const path = /^worktree (.+)$/m.exec(block)?.[1]?.trim();
@@ -362,12 +365,16 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
         const dirty = (await git(path, ["status", "--porcelain"]).catch(() => "x")).trim();
         if (dirty || !onRemote) continue;
       }
-      await git(repo, ["worktree", "remove", "--force", path]).catch(() => "");
-      if (existsSync(path) && !(await removeFolder(path))) continue;
+      if (o.isBusy?.(path)) continue;
+      if (!o.preview) {
+        await git(repo, ["worktree", "remove", "--force", path]).catch(() => "");
+        if (existsSync(path) && (o.isBusy?.(path) || !(await removeFolder(path)))) continue;
+      }
     }
+    removedPaths.add(real(path));
     removed.push({ path, ...(branch ? { branch } : {}) });
   }
-  await git(repo, ["worktree", "prune"]).catch(() => "");
+  if (!o.preview) await git(repo, ["worktree", "prune"]).catch(() => "");
   // Orphans: folders directly under a worktrees folder that git has forgotten (a pushed branch kept the work).
   for (const root of roots) {
     for (const d of await readdir(root).catch(() => [])) {
@@ -375,7 +382,11 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
       if (known.has(real(path)) || o.isBusy?.(path)) continue;
       const touched = await stat(path).then((st) => (st.isDirectory() ? st.mtimeMs : undefined)).catch(() => undefined);
       if (touched === undefined || now - touched < minAge) continue;
-      if (await removeFolder(path)) removed.push({ path, orphan: true });
+      if (o.isBusy?.(path)) continue;
+      if (o.preview || await removeFolder(path)) {
+        removedPaths.add(real(path));
+        removed.push({ path, orphan: true });
+      }
     }
   }
   // Packages of idle folders: after a day, beyond the newest few, or all when the drive runs low.
@@ -390,14 +401,15 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
       // Pool slots keep their packages (that is what makes the next start quick) unless the drive runs low.
       // Only a task run's folder (`<lane>-<task id>-<try>`): a code chat's worktree may be in use without a task knowing.
       if (!TASK_RUN_FOLDER.test(d) && !(low && d.startsWith("pool-"))) continue;
-      if (o.isBusy?.(path) || !existsSync(join(path, "node_modules"))) continue;
+      if (removedPaths.has(real(path)) || o.isBusy?.(path) || !existsSync(join(path, "node_modules"))) continue;
       const touched = await stat(path).then((st) => (st.isDirectory() ? st.mtimeMs : undefined)).catch(() => undefined);
       if (touched !== undefined) withDeps.push({ path, touched });
     }
     withDeps.sort((x, y) => y.touched - x.touched);
     for (const [i, w] of withDeps.entries()) {
       if (!low && i < keep && now - w.touched < depsAfter) continue;
-      if (await dropDeps(w.path)) removed.push({ path: w.path, deps: true });
+      if (o.isBusy?.(w.path)) continue;
+      if (o.preview || await dropDeps(w.path)) removed.push({ path: w.path, deps: true });
     }
   }
   return removed;
