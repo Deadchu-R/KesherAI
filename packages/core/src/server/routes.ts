@@ -152,6 +152,7 @@ import { terminalRoutes } from "../routes/terminal.js";
 import websocket from "@fastify/websocket";
 import { googleRoutes } from "../routes/google.js";
 import { onedriveRoutes } from "../routes/onedrive.js";
+import { miniAppRoutes } from "../routes/mini-apps.js";
 
 /**
  * Registers the routes of every area, and starts Telegram once its routes are in.
@@ -182,6 +183,8 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await checkpointRoutes(app, services);
   await dataDriveRoutes(app, services);
   await agentOverlayRoutes(app, services);
+  // Installed mini-apps: install, live versions with re-approval, rollback, uninstall, the sandboxed offline pages.
+  await miniAppRoutes(app, services);
   // The smart log reader (Logs page): sources, search, patterns, labels, Explain.
   logRoutes(app, services);
   await webSearchCheckRoutes(app, services);

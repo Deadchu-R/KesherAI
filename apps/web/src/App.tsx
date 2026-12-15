@@ -116,6 +116,7 @@ const DownloadsPage = lazy(() => import("./pages/DownloadsPage").then((m) => ({ 
 const ModelsPage = lazy(() => import("./pages/Models").then((m) => ({ default: m.ModelsPage })));
 const SettingsPage = lazy(() => import("./pages/Settings").then((m) => ({ default: m.SettingsPage })));
 const AppsPage = lazy(() => import("./pages/AppsPage").then((m) => ({ default: m.AppsPage })));
+const MiniAppsPage = lazy(() => import("./pages/MiniAppsPage").then((m) => ({ default: m.MiniAppsPage })));
 const UpdatesPage = lazy(() => import("./pages/UpdatesPage").then((m) => ({ default: m.UpdatesPage })));
 
 /** Moves focus to the page's heading (or the page itself), for the skip link and after opening a page from the sidebar. */
@@ -400,6 +401,7 @@ export function App() {
   else if (hash === "#/training") page = <TrainingPage />;
   else if (hash === "#/parts" || hash === "#/connections" || hash === "#/plugins") page = <CustomizePage hash={hash} />;
   else if (hash === "#/apps") page = <AppsPage />;
+  else if (hash === "#/mini-apps") page = <MiniAppsPage />;
   // The older "Pages" are documents now (same ids): old links and pins open them.
   else if (hash === "#/pages" || hash.startsWith("#/pages/")) page = <DocsPage key={hash} {...(hash.length > 8 ? { id: hash.slice(8) } : {})} />;
   else if (hash === "#/updates") page = <UpdatesPage />;

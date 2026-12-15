@@ -31,6 +31,18 @@ test("create, get and list", () =>
     assert.equal(s.get("missing"), undefined);
   }));
 
+test("remove uninstalls an app with its versions", () =>
+  withStore((s) => {
+    s.create(manifest("Notes"));
+    s.newVersion(manifest("Notes 2"));
+    assert.equal(s.remove("notes"), true);
+    assert.equal(s.get("notes"), undefined);
+    assert.deepEqual(s.versions("notes"), []);
+    assert.equal(s.remove("notes"), false);
+    // The id can be installed again from version 1.
+    assert.equal(s.create(manifest("Notes")).currentVersion, 1);
+  }));
+
 test("create refuses a bad manifest and a duplicate id", () =>
   withStore((s) => {
     assert.throws(() => s.create({ schema: 1, id: "x" }), /bad mini-app manifest/);
