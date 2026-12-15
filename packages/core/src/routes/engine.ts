@@ -731,10 +731,9 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
 
   /**
    * Settings "My computers" card: this computer's room for a model and every other computer that discovery found
-   * ("My devices": Google Drive list plus the home-network beacon), each with its measured link (the 2 s probe,
-   * cached for a minute) and what it would do for a job of `modelGb` GB. Read-only, nothing is loaded. Query:
-   * `modelGb` (0..2000, default 0) and `heavy` ("1"). The probe only calls each peer's own health address with
-   * that peer's token.
+   * ("My devices": Google Drive list plus the home-network beacon), each with its measured link (cached for a
+   * minute) and what it would do for a job of `modelGb` GB. Read-only, nothing is loaded. Query: `modelGb`
+   * (0..2000, default 0) and `heavy` ("1"). Reachable peers are sampled via their own health address and token.
    */
   const linkProbes = new LinkProbes();
   app.get<{ Querystring: { modelGb?: string; heavy?: string; conversation?: string; runOn?: string } }>("/api/cluster/status", async (req) => {

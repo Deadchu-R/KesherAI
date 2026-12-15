@@ -4,6 +4,7 @@
  */
 
 import { spawn, type ChildProcess } from "node:child_process";
+import { probeTcp } from "@kesher/shared";
 import type { McpServerConfig } from "./mcp.js";
 import { parseChallenge } from "./mcp-oauth.js";
 
@@ -253,6 +254,10 @@ export class HttpTransport implements Transport {
 
   /** Sends a request and waits for its answer. */
   async request(method: string, params?: Json, signal?: AbortSignal): Promise<unknown> {
+    if (method === "initialize" && !(await probeTcp(this.cfg.url!, signal))) {
+      signal?.throwIfAborted();
+      throw new Error("fetch failed");
+    }
     const id = this.next++;
     const res = await this.post({ jsonrpc: "2.0", id, method, ...(params ? { params } : {}) }, signal);
     if (res.status === 404 && this.session && method !== "initialize") {

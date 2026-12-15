@@ -8,6 +8,7 @@
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { CdpTransport } from "@kesher/core";
+import { probeTcp } from "@kesher/shared";
 import { IpcBridge, type BridgePort } from "./ipc-bridge.js";
 import { ServerSupervisor, type ServerChild, type SupervisorOptions } from "./server-supervisor.js";
 import type { HostInit, HostStatus, InstallRequest } from "./server-protocol.js";
@@ -248,7 +249,10 @@ export async function startSeparateServer(o: { fork: ForkFn; entry?: string; hea
   const sup = new ServerSupervisor(
     {
       spawn,
-      health: o.health ?? (async (url) => (await fetch(`${url.replace(/\/$/, "")}/api/health`, { signal: AbortSignal.timeout(2000) }).catch(() => undefined))?.ok === true),
+      health: o.health ?? (async (url) => {
+        if (!(await probeTcp(url))) return false;
+        return (await fetch(`${url.replace(/\/$/, "")}/api/health`, { signal: AbortSignal.timeout(2000) }).catch(() => undefined))?.ok === true;
+      }),
       log: (line) => o.hooks.log(line),
     },
     {

@@ -19,7 +19,7 @@ import { spawn } from "node:child_process";
 import { totalmem, tmpdir } from "node:os";
 import { RequestLogGate, checkInstallerFile, installerRejectText } from "./host-guards.js";
 import type { KesherServer } from "@kesher/core";
-import { SHORTCUTS, agentOverlayView, branding, shortcutKey, toAccelerator, type AgentOverlayFrame, type ShortcutMap, type UpdateWaits } from "@kesher/shared";
+import { SHORTCUTS, agentOverlayView, branding, probeTcp, shortcutKey, toAccelerator, type AgentOverlayFrame, type ShortcutMap, type UpdateWaits } from "@kesher/shared";
 import { BrowserPane } from "./browser-pane.js";
 import { displaySource } from "./displays.js";
 import { addonFile } from "./native-capture.js";
@@ -152,6 +152,7 @@ function resourcesDir(): string {
 
 async function runningCore(port: number): Promise<string | undefined> {
   const url = `http://127.0.0.1:${port}`;
+  if (!(await probeTcp(url))) return undefined;
   const health = (await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(1500) }).then((r) => r.json()).catch(() => null)) as { productName?: string } | null;
   if (health?.productName !== branding.productName) return undefined;
   // A developer copy (`pnpm dev`) may run without the built interface.
@@ -326,8 +327,12 @@ function watchCore(url: string): void {
   // The server said it is busy with a long job (reading an Unreal level): it answers slowly, not never.
   let busy = false;
   const timer = setInterval(() => {
-    void fetch(`${url}/api/health`, { signal: AbortSignal.timeout(busy ? 20_000 : 3000) }).then(
+    void probeTcp(url).then((reachable) => reachable ? fetch(`${url}/api/health`, { signal: AbortSignal.timeout(busy ? 20_000 : 3000) }) : undefined).then(
       async (r) => {
+        if (!r) {
+          misses++;
+          return;
+        }
         misses = r.ok ? 0 : misses + 1;
         busy = r.ok && !!((await r.json().catch(() => null)) as { busy?: string } | null)?.busy;
       },

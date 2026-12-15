@@ -85,6 +85,7 @@ export * from "./pc-downtime.js";
 export * from "./cluster-placement.js";
 export * from "./cluster-choice.js";
 export * from "./cluster-probe.js";
+export { probeTcp } from "./tcp-probe.js";
 export * from "./cluster-split.js";
 export * from "./cluster-status.js";
 export * from "./auto-setup.js";

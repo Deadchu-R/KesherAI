@@ -19,6 +19,9 @@ import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { hostname } from "node:os";
 import { join } from "node:path";
+import { probeTcp } from "@kesher/shared";
+
+const COMPUTER_UNREACHABLE = "The other computer did not answer. Is it on, with KesherAI running?";
 
 export interface SavedComputer {
   name: string;
@@ -72,9 +75,10 @@ export function parseLink(raw: string): { origin: string; key: string } | { erro
 
 /** Checks the link with the other computer and trades the shared token for this device's own key. */
 async function check(origin: string, key: string): Promise<{ name: string; key: string }> {
+  if (!(await probeTcp(origin))) throw new Error(COMPUTER_UNREACHABLE);
   const auth = { authorization: `Bearer ${key}` };
   const health = await fetch(`${origin}/api/health`, { headers: auth, signal: AbortSignal.timeout(10_000) }).catch(() => undefined);
-  if (!health) throw new Error("The other computer did not answer. Is it on, with KesherAI running?");
+  if (!health) throw new Error(COMPUTER_UNREACHABLE);
   if (health.status === 401 || health.status === 403) throw new Error("The other computer refused the key. Make a new link there.");
   if (!health.ok) throw new Error(`The other computer answered ${health.status}. It may be starting; try again in a minute.`);
   const hello = (await fetch(`${origin}/api/hello`, { signal: AbortSignal.timeout(5000) }).then((r) => r.json(), () => ({}))) as { product?: string; name?: string };
@@ -166,6 +170,8 @@ export async function openComputer(origin: string, icon?: string): Promise<{ err
   const c = (await load()).find((x) => x.origin === origin);
   if (!c) return { error: "That computer is not saved here." };
   try {
+    const open = windows.get(origin);
+    if ((!open || open.isDestroyed()) && !(await probeTcp(origin))) throw new Error(COMPUTER_UNREACHABLE);
     await show(c, icon);
     return {};
   } catch (err) {
