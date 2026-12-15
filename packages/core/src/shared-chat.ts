@@ -262,10 +262,12 @@ export function guestThread(events: readonly AgentEvent[], messages: readonly Ag
 export function guestTurnTools(tools: readonly AgentTool[], guest: { name: string; tools: boolean }): AgentTool[] {
   if (!guest.tools) return [];
   const reason = `${guest.name} (a guest) asked for this. Guests' actions always need your yes.`;
+  const discoveryGate = async (): Promise<GateResult> => ({ action: "ask", reason, noAlways: true });
   return tools
     .filter((t) => !NEVER_FOR_GUESTS.test(t.spec.name))
     .map((t): AgentTool => ({
       ...t,
+      ...(t.toolset ? { toolset: { ...t.toolset, discoveryGate } } : {}),
       // Never "allow" on its own: a tool's own gate may only make it stricter (deny), and the card offers no "Always".
       async gate(input, ctx, info): Promise<GateResult> {
         const own = t.gate ? await t.gate(input, ctx, { ...info, always: false }).catch(() => undefined) : undefined;

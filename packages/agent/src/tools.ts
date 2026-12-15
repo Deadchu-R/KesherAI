@@ -132,6 +132,12 @@ export interface GateResult {
 export interface AgentTool {
   /** Name, description and JSON Schema, as sent to the model. */
   spec: ToolSpec;
+  /** Connector tools that share a discovery catalogue in the agent. */
+  toolset?: { id: string; label: string; name: string; discoveryGate?: AgentTool["gate"] };
+  /** Offers a toolset's small discovery interface alongside the core tools. */
+  navigator?: true;
+  /** Dispatches a navigator call to its original tool before the session applies permissions. */
+  resolveTool?(input: Record<string, unknown>): { tool: AgentTool; input: Record<string, unknown> };
   /** Decides when the tool needs approval; see `decide` in permissions.ts. */
   risk: ToolRisk;
   /** For `exec` tools: the command line, checked against the dangerous list. */

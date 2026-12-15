@@ -28,6 +28,7 @@ import { SAY_ONLY_NUDGE, cleanSaid, SAY_FIRST_STEPS_NUDGE, STEPS_NOTE, TURN_SHAP
 import { DISTILLED_MARK, RESTORE_TOOL, distillOutput, openOriginal, type DistillAsk } from "./distill.js";
 import { DEFAULT_TOOL_CAP, OPEN_CHARS, PRUNED_MARK, SUPERSEDED_MARK, TOOL_OUTPUT_TOOL, capTools, isTurnStart, openToolOutput, pinnedBefore, pinnedOutputs, pruneToolOutputs } from "./budget.js";
 import { ASK_USER_TOOL, TODO_TOOL, offersTodo, todoSpec, makeDiff, undoHunk, PRESENT_PLAN_TOOL, REQUEST_ACCESS_TOOL, askUserSpec, presentPlanSpec, requestAccessSpec, truncate, type AgentTool, type GateResult, type ToolContext } from "./tools.js";
+import { navigateToolsets } from "./toolset-navigator.js";
 
 import { splitPrompt } from "./prompt.js";
 import { PrefixWatch, prefixTokens } from "./prefix-watch.js";
@@ -680,7 +681,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.mode = opts.mode;
     if (opts.workspace) this.workspace = opts.workspace;
     this.systemPrompt = opts.systemPrompt;
-    this.tools = new Map(opts.tools.map((t) => [t.spec.name, t]));
+    this.tools = navigateToolsets(opts.tools);
     this.maxSteps = opts.maxSteps ?? 60;
     this.finalStepReport = opts.finalStepReport ?? false;
     this.onChange = opts.onChange;
@@ -799,7 +800,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
    * @param tools - New tool list, without `ask_user`.
    */
   setTools(tools: AgentTool[]): void {
-    this.tools = new Map(tools.map((t) => [t.spec.name, t]));
+    this.tools = navigateToolsets(tools);
   }
 
   /** @returns The names of the tools this session has now (sorted). */
@@ -1811,13 +1812,14 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     if (this.toolsUnsupported) return [];
     // By name, not by the order tools were registered (MCP servers and plugins connect in any order), so the tool
     // list, which sits at the top of the prompt, stays the same from turn to turn and the engine keeps its cache.
-    const all = sortSpecs([...this.tools.values()].map((t) => t.spec).filter((t) => this.stablePrefix?.() || !this.hidden.has(t.name)));
+    const visible = sortSpecs([...this.tools.values()].map((t) => t.spec).filter((t) => this.stablePrefix?.() || !this.hidden.has(t.name)));
+    const all = visible.filter((t) => !this.tools.get(t.name)?.navigator);
     const core = this.toolSearch?.();
     const list = latestTodo(this.events);
     const todo = offersTodo(all.map((t) => t.name), !!list?.length && !todoProgress(list).finished) ? [todoSpec] : [];
     // The tools every chat sends come first and never move (the chat template puts them right after the system turn,
     // so they are part of the prompt cache's start); what depends on this chat or message comes after them.
-    const always = [askUserSpec, requestAccessSpec];
+    const always = [askUserSpec, requestAccessSpec, ...visible.filter((t) => this.tools.get(t.name)?.navigator)];
     const extra = [...todo, ...(this.mode === "plan" ? [presentPlanSpec] : []), ...(this.pruned().ids.length || (this.masking() && this.messages.some((m) => m.role === "tool")) ? [toolOutputSpec] : []), ...(this.messages.some((m) => m.original !== undefined) ? [restoreSpec] : [])];
     if (!core?.length) return [...always, ...all, ...extra];
     // Tool search: the core tools and the ones loaded so far in full; the rest by name only. Loaded tools come after
@@ -2546,7 +2548,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       }
     }
 
-    const tool = this.tools.get(call.name);
+    let tool = this.tools.get(call.name);
     // A name the model made up: say so plainly, so it answers with what it has instead of ending the turn.
     if (!tool) return fail(`There is no tool called "${call.name}". Do not call it again: use one of your tools, or answer in words.`);
     // A tool that exists but was not sent in full this turn (tool search): it runs, and is loaded so that its full
@@ -2554,6 +2556,15 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     if (this.toolSearch?.()?.length && !this.toolSearch()!.includes(call.name) && !this.loadedTools.has(call.name)) this.loadTool(call.name);
     // With stablePrefix a held-back tool stays in the list (so the list reads the same in every chat) but is refused.
     if (this.stablePrefix?.() && this.hidden.has(call.name)) return fail(`${call.name} is not needed for this request: answer or make it directly, without looking things up.`);
+    if (tool.resolveTool) {
+      try {
+        const target = tool.resolveTool(call.arguments);
+        tool = target.tool;
+        call = { ...call, name: tool.spec.name, arguments: target.input };
+      } catch (err) {
+        return fail((err as Error).message);
+      }
+    }
     const gated = this.callGate?.({ name: call.name, risk: tool.risk, ...(typeof call.arguments.path === "string" ? { path: call.arguments.path } : {}) });
     if (gated) {
       this.push({ type: "tool_result", callId: call.id, name: call.name, ok: false, output: gated });

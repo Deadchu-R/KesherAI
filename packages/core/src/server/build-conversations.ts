@@ -39,6 +39,7 @@ import { ffmpegRunner } from "../media-prep.js";
 import { googleTools } from "../google-tools.js";
 import { knowledgeTools } from "../knowledge.js";
 import { appUri, mcpResultText } from "../mcp.js";
+import { stripInvisible } from "../mcp-pin.js";
 import { memoryTools } from "../memory-tools.js";
 import { buildTravel, travelTools } from "../travel/index.js";
 import { pastChatTools } from "../past-chat-tools.js";
@@ -298,13 +299,10 @@ export function buildConversations(p: ConversationParts): ConversationManager {
       ...(config.parts.voice === false ? [] : speechTools({ whisper, speech: () => config.speech, providers: () => config.providers, ffmpeg: () => ensureFfmpeg({ dir: paths.engines, downloads }) })),
       ...(() => {
                 const mcpAll = mcp.tools();
-                const byServer = new Map<string, number>();
-                for (const t of mcpAll) byServer.set(t.server.id, (byServer.get(t.server.id) ?? 0) + 1);
                 return mcpAll.map(({ server, tool, spec }): AgentTool => {
-                  const defer = (byServer.get(server.id) ?? 0) >= 10;
-                  const fullSpec: typeof spec = defer ? { ...spec, defer_loading: true } : spec;
                   return {
-                    spec: fullSpec,
+                    spec,
+                    toolset: { id: server.id, label: stripInvisible(server.name).slice(0, 80), name: tool.name },
                     // Tools that only read run without asking; the rest ask, like any command.
                     risk: tool.annotations?.readOnlyHint && !tool.annotations.destructiveHint ? ("read" as const) : ("exec" as const),
                     preview: async (input) => `${server.name} → ${tool.annotations?.title ?? tool.name}\n${JSON.stringify(input, null, 2)}`,
