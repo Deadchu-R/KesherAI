@@ -2078,7 +2078,11 @@ export class TaskInbox {
   /** One task with its diff. */
   async task(id: string): Promise<InboxTaskView> {
     await this.load();
-    return this.find(id);
+    const t = this.find(id);
+    const alternate = codingAlternate(t);
+    if (alternate === "claude" && this.d.claude && this.cs.enabled) return { ...t, codingFallback: alternate };
+    if (alternate === "codex" && this.d.codex && this.cx.enabled && codexMayTake(t, this.cx.takeHeavy).ok) return { ...t, codingFallback: alternate };
+    return t;
   }
 
   /** Starts fetching every few minutes while the inbox is on (Settings); call again after a settings change. */
@@ -4141,7 +4145,7 @@ export class TaskInbox {
     } else if (run.why === "stop") why = USER_STOP;
     else if (run.why) why = this.stopText(t, run.why);
     else if (!out.result?.ok) why = `Claude Code failed: ${(out.result?.text || out.stderr || `exit code ${out.code}`).slice(0, 300)}`;
-    await this.finish(t, wt.path, baseSha, repo, !!out.result?.ok && !run.why && !limited, why, limited ? "deferred-quota" : undefined);
+    await this.finish(t, wt.path, baseSha, repo, !!out.result?.ok && !run.why && !limited, why, limited ? "deferred-quota" : undefined, limited);
   }
 
   // ---- Codex: OpenAI Codex CLI on this PC (the ChatGPT Plus trial, 14.12; codex-exec.ts, docs/CODEX_TRIAL.md) ----
@@ -4464,7 +4468,7 @@ export class TaskInbox {
     else if (!out.ok) why = `Codex failed: ${said}`;
     if (out.auth) this.codexCache.check = { ...(this.codexCache.check ?? { installed: true }), loggedIn: false, account: "none" };
     if (run.why === "privacy") this.noHandoff.add(t.id);
-    await this.finish(t, wt.path, baseSha, repo, out.ok && !run.why && !limited, why, limited || server ? "deferred-quota" : undefined);
+    await this.finish(t, wt.path, baseSha, repo, out.ok && !run.why && !limited, why, limited || server ? "deferred-quota" : undefined, limited);
     // Put off by the limit and still Codex's (the failover may have moved it): it goes again by itself at the reset.
     if (limited && t.runBy === "codex" && (t.status as InboxStatus) === "deferred-quota") t.retryAt = this.codexToday().until;
     const ended = t.status as InboxStatus;
@@ -6455,7 +6459,7 @@ export class TaskInbox {
   }
 
   /** After the turn: KesherAI's own checks, commit, push of that one branch, the result file and the board. */
-  private async finish(t: InboxTaskView, worktree: string, base: string, repo: string, ok: boolean, why: string, forced?: InboxStatus): Promise<void> {
+  private async finish(t: InboxTaskView, worktree: string, base: string, repo: string, ok: boolean, why: string, forced?: InboxStatus, limited = false): Promise<void> {
     const git = (args: string[]) => this.d.git(worktree, args);
     const checks: InboxCheck[] = [];
     await git(["add", "-A"]);
@@ -6568,6 +6572,11 @@ export class TaskInbox {
     }
     t.status = status;
     t.endedAt = this.now();
+    // Capture the original executor before a handoff changes the task back to waiting.
+    if ((t.runBy === "codex" || t.runBy === "claude") && t.startedAt !== undefined) {
+      const attempt = { agent: t.runBy, at: t.endedAt, ms: Math.max(0, t.endedAt - t.startedAt), status, limited, stopped: why.startsWith(USER_STOP) || blocked || stuck };
+      t.codingRuns = [...(t.codingRuns ?? []), attempt].slice(-20);
+    }
     if (!requeue) stampFailure(t, t.endedAt);
     // The chain of runs (the task page shows it once there was a handoff); the last handoff's note is used up.
     const free = t.runBy === "opencode" && this.paidRuns.get(t.id) === false;
@@ -7272,6 +7281,15 @@ export const OPENCODE_LIMIT_MS = 5 * 3_600_000;
 
 /** A run's note when the user stopped it: such a run is never handed to another agent. */
 const USER_STOP = "Stopped by you.";
+
+/** Suggest the other CLI for a failed task or one parked with Opus after a limit. */
+export function codingAlternate(t: Pick<InboxTaskView, "codingRuns" | "runBy" | "status" | "movedFrom">): "claude" | "codex" | undefined {
+  const last = t.codingRuns?.at(-1);
+  if (!last || last.stopped || (last.status !== "failed" && last.status !== "deferred-quota")) return;
+  const parked = t.runBy === "opus" && t.status === "waiting" && last.limited && t.movedFrom?.from === last.agent;
+  if (!parked && (t.runBy !== last.agent || t.status !== last.status)) return;
+  return last.agent === "codex" ? "claude" : "codex";
+}
 
 /** An OpenCode Go task's end, in Hebrew, for the notification. */
 const OPENCODE_END_HE: Partial<Record<InboxStatus, string>> = { done: "סיים משימה", partial: "סיים חלקית", failed: "נכשל", "deferred-quota": "הגיע למגבלה" };
