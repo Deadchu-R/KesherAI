@@ -67,6 +67,41 @@ public class KesherScreenPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** Captures one frame for the phone agent using Android's enabled accessibility service. */
+    @PluginMethod
+    public void takeScreenshot(PluginCall call) {
+        ScreenshotService.capture(call, this::isOwnPage);
+    }
+
+    /** Read on the main thread because the bridge is also available to paired computer pages. */
+    private boolean isOwnPage() {
+        String page = getBridge().getWebView().getUrl();
+        String local = getBridge().getLocalUrl();
+        return page != null && (page.equals(local) || page.startsWith(local + "/"));
+    }
+
+    /** Maps model-image pixel coordinates using the native dimensions returned with that capture. */
+    @PluginMethod
+    public void unmapScreenshotPoint(PluginCall call) {
+        Double x = call.getDouble("x");
+        Double y = call.getDouble("y");
+        Integer nativeWidth = call.getInt("nativeWidth");
+        Integer nativeHeight = call.getInt("nativeHeight");
+        if (x == null || y == null || nativeWidth == null || nativeHeight == null) {
+            call.reject("Supply x, y, nativeWidth and nativeHeight.", "INVALID_SCREENSHOT_POINT");
+            return;
+        }
+        try {
+            ScreenshotGeometry geometry = new ScreenshotGeometry(nativeWidth, nativeHeight);
+            JSObject point = new JSObject();
+            point.put("x", geometry.nativeX(x));
+            point.put("y", geometry.nativeY(y));
+            call.resolve(point);
+        } catch (IllegalArgumentException e) {
+            call.reject(e.getMessage(), "INVALID_SCREENSHOT_POINT");
+        }
+    }
+
     /** Stops sharing. */
     @PluginMethod
     public void stop(PluginCall call) {
