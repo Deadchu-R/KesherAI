@@ -269,8 +269,13 @@ export class Tunnel {
    */
   async start(port: number): Promise<string> {
     const mode = this.opts.mode?.() ?? "quick";
-    if (mode === "tailscale") return this.startTailscale(port);
+    // A Funnel is public: it is the "anywhere" address by itself.
+    if (mode === "tailscale" && this.opts.allowFunnel?.()) return this.startTailscale(port);
     if ((this.child || this.adopted) && this.state.url) return this.state.url;
+    // Tailnet-only serve answers only devices with Tailscale's VPN on (r-20261215-22: since serve replaced Funnel,
+    // mode "tailscale" left the phone no address away from home without the VPN). It stays an extra (the phone keeps
+    // it as its direct path) and the Cloudflare quick tunnel below is the "anywhere" address, as before Tailscale.
+    if (mode === "tailscale") await this.serveTailnet(port);
     const kept = this.adopt(port);
     if (kept) return kept;
     if (mode === "cloudflare") return this.startNamed(port);
@@ -364,6 +369,18 @@ export class Tunnel {
     this.funnelOn = true;
     this.state = { installed: existsSync(this.exe), running: true, url: st.url };
     return st.url;
+  }
+
+  /**
+   * Turns tailnet-only serve on as an extra next to the Cloudflare tunnel; the tunnel's state is kept, and a Tailscale
+   * that is not running is only logged (the tunnel still starts).
+   *
+   * @param port - KesherAI's port.
+   */
+  private async serveTailnet(port: number): Promise<void> {
+    const kept = this.state;
+    await this.startTailscale(port).catch((err: unknown) => console.warn(`[tailscale] tailnet serve not on: ${err instanceof Error ? err.message : String(err)}`));
+    this.state = kept;
   }
 
   /** The user's own Cloudflare tunnel: a fixed address in their domain. */

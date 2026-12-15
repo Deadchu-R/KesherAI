@@ -51,6 +51,32 @@ test("requests through a tunnel are remote even though they come from 127.0.0.1"
   }
 });
 
+test("mode tailscale without Funnel keeps tailnet serve as an extra and the Cloudflare tunnel as the address (r-20261215-22)", { skip: process.platform === "win32" }, async () => {
+  const { mkdtemp, writeFile: write, chmod: mode } = await import("node:fs/promises");
+  const { tmpdir: tmp } = await import("node:os");
+  const { join: j } = await import("node:path");
+  const { Tunnel } = await import("./tunnel.js");
+  const dir = await mkdtemp(j(tmp(), "tunnel-"));
+  await write(j(dir, "cloudflared"), "#!/bin/sh\necho 'INF |  https://calm-heron-lake-bold.trycloudflare.com  |'\nexec sleep 30\n");
+  await mode(j(dir, "cloudflared"), 0o755);
+  const served: string[] = [];
+  const tailscale = {
+    self: async () => ({ ip: "100.101.102.103" }),
+    funnelActive: async () => false,
+    funnelOff: async () => undefined,
+    enable: async (_port: number, target: string) => (served.push(target), { url: "https://pc.tail1234.ts.net" }),
+  } as never;
+  const t = new Tunnel(dir, {} as never, { mode: () => "tailscale", tailscale, allowFunnel: () => false });
+  try {
+    // The address the phone gets as "anywhere" works without Tailscale's VPN; serve still went up for the tailnet.
+    assert.equal(await t.start(7998), "https://calm-heron-lake-bold.trycloudflare.com");
+    assert.deepEqual(served, ["100.101.102.103"]);
+    assert.equal(t.status().url, "https://calm-heron-lake-bold.trycloudflare.com");
+  } finally {
+    t.stop();
+  }
+});
+
 test("a restart keeps the tunnel and the next start takes it over", { skip: process.platform === "win32" }, async () => {
   const { mkdtemp, writeFile: write, chmod: mode } = await import("node:fs/promises");
   const { tmpdir: tmp } = await import("node:os");

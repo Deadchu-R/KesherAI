@@ -22,8 +22,10 @@ test("linkRoute sorts addresses into home network, Tailscale and relay", () => {
   assert.equal(linkRoute("not a url"), "relay");
 });
 
-test("orderLinks puts the home network first even when the tunnel worked last", () => {
-  assert.deepEqual(orderLinks([CF, TS, LAN, TS_IP, LAN2], CF), [LAN, LAN2, TS, TS_IP, CF]);
+test("orderLinks puts the home network first even when the tunnel worked last, then the relay, then Tailscale", () => {
+  assert.deepEqual(orderLinks([CF, TS, LAN, TS_IP, LAN2], CF), [LAN, LAN2, CF, TS, TS_IP]);
+  // Tailscale before the relay only when the user chose it.
+  assert.deepEqual(orderLinks([CF, TS, LAN, TS_IP, LAN2], CF, { preferTailscale: true }), [LAN, LAN2, TS, TS_IP, CF]);
   // Inside a group the last one that worked comes first; duplicates go.
   assert.deepEqual(orderLinks([LAN, LAN2, LAN, CF], LAN2), [LAN2, LAN, CF]);
 });
@@ -37,11 +39,27 @@ test("chooseLink: LAN when it answers, else falls back to the relay and says so"
   assert.equal(chooseLink(links, [{ link: LAN, ok: false }, { link: CF, ok: false }]), undefined);
 });
 
-test("connectLanFirst tries the LAN with a short timeout, then Tailscale, then Cloudflare, and stops at the first answer", async () => {
+test("away from home without Tailscale's VPN the relay is used (r-20261215-22), and Tailscale is never tried", async () => {
+  // The phone's saved addresses as after Tailscale was added: home, the PC's ts.net and 100.x, the Cloudflare tunnel.
+  // Away from home with the VPN off only the relay answers.
   const tried: Array<[string, number]> = [];
-  const away = await connectLanFirst([CF, TS, LAN], async (l, ms) => (tried.push([l, ms]), l === CF), CF);
-  assert.deepEqual(tried, [[LAN, LAN_MS()], [TS, LINK_TIMEOUT_MS.tailscale], [CF, LINK_TIMEOUT_MS.relay]]);
+  const away = await connectLanFirst([TS, TS_IP, CF, LAN], async (l, ms) => (tried.push([l, ms]), l === CF), TS);
+  assert.deepEqual(tried, [[LAN, LAN_MS()], [CF, LINK_TIMEOUT_MS.relay]]);
   assert.deepEqual(away, { link: CF, route: "relay", fellBack: true });
+  // Even with no home address saved, the relay comes before Tailscale.
+  assert.deepEqual(orderLinks([TS, CF], TS)[0], CF);
+  // With Tailscale chosen first and the VPN off it still falls back to the relay.
+  tried.length = 0;
+  const chosen = await connectLanFirst([TS, CF, LAN], async (l, ms) => (tried.push([l, ms]), l === CF), TS, () => false, { preferTailscale: true });
+  assert.deepEqual(tried, [[LAN, LAN_MS()], [TS, LINK_TIMEOUT_MS.tailscale], [CF, LINK_TIMEOUT_MS.relay]]);
+  assert.equal(chosen?.route, "relay");
+});
+
+test("connectLanFirst tries the LAN with a short timeout, then Cloudflare, then Tailscale, and stops at the first answer", async () => {
+  const tried: Array<[string, number]> = [];
+  const viaTs = await connectLanFirst([CF, TS, LAN], async (l, ms) => (tried.push([l, ms]), l === TS), CF);
+  assert.deepEqual(tried, [[LAN, LAN_MS()], [CF, LINK_TIMEOUT_MS.relay], [TS, LINK_TIMEOUT_MS.tailscale]]);
+  assert.deepEqual(viaTs, { link: TS, route: "tailscale", fellBack: true });
 
   tried.length = 0;
   const home = await connectLanFirst([CF, TS, LAN], async (l, ms) => (tried.push([l, ms]), true), CF);
