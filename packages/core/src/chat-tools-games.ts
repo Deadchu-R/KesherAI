@@ -10,7 +10,7 @@ import { unrealProjectCheckTools } from "./unreal-project-check.js";
 import { folderOf } from "./project-path.js";
 import { basename, dirname, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
-import { androidPhoneTools } from "./android-phone.js";
+import { androidBackgroundPhoneTool, androidPhoneTools } from "./android-phone.js";
 import type { ConversationDeps } from "./conversation-deps.js";
 import { graphTools } from "./graph-edit.js";
 import type { JobStore } from "./jobs.js";
@@ -229,6 +229,7 @@ export function gameTools(p: { deps: ConversationDeps; id?: string; unityInChat:
     }));
     notes.push(LEVEL_NOTE);
   }
+  if (p.id) tools.push(androidBackgroundPhoneTool(p.id));
   // A game project in use: running its Android build on the user's phone and reading why it closed.
   if (p.unreal.project || deps.unity?.activeProject) {
     tools.push(...androidPhoneTools());

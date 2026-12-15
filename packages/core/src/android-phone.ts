@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
+import { androidVirtualDisplayTool } from "./android-virtual-display.js";
 import { androidTools } from "./unreal-tools.js";
 import { maxFps, parseGetprop, phoneFromProps, type Phone } from "./phones.js";
 
@@ -28,6 +29,11 @@ function adbPath(sdk?: string): string {
   if (sdk && existsSync(join(sdk, "platform-tools", exe)))
     return join(sdk, "platform-tools", exe);
   return exe;
+}
+
+/** Add background phone control to a chat using the Android SDK's adb when available. */
+export function androidBackgroundPhoneTool(chatId: string): AgentTool {
+  return androidVirtualDisplayTool(chatId, async () => adbPath((await androidTools()).sdk));
 }
 
 function adb(
