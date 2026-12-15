@@ -109,6 +109,10 @@ Fast CPU model (gate) and the Gemini research reader turned on on the PC tonight
 10. ⬜ Morning: design-doc publish ~10:00 with tonight's boards; morning report.
 Skipped until their Gemini research arrives: GitHub sign-in from the browser (OAuth device flow), shared travel key
 service (Travelpayouts terms), Unity-like workspace, phone's own model, models as a team, ideal local model.
+- ⬜ Download baseline GGUF candidates (research docs/research/gemini/gemini-2026-11-30-the-ideal-local-model-for-hebr.md):
+  Qwen3.6-35B-A3B-Q4_K_M, DictaLM-3.0-24B-Instruct-Q4_K_M, DictaLM-3.0-1.7B-Instruct-Q8_0, Qwen3.5-4B-Q8_0 into the
+  local model folder; check SHA-256 against the Hugging Face page and a llama-server start with all layers on the GPU
+  (no OOM, no CPU offload). Waits for Roee's yes (~35 GB of downloads); a self-work run has no network and cannot do it.
 
 ## Night 28→29.11 plan (Roee 21:47; artifact next at 07:00)
 1. ✅ Release 0.6.516 installed; chat checks 14/15 (english-reply answered in Hebrew). ⬜ re-queue the failed research
