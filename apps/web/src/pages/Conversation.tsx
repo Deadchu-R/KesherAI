@@ -448,6 +448,10 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
   }, [events]);
   /** Tokens per answer (model, in/out, prompt cache) for the token line under each answer. */
   const tokensByAnswer = useMemo(() => answerTokens(events), [events]);
+  const lastAnswer = useMemo(
+    () => voice ? events.findLast((e): e is Ev<"assistant"> => e.type === "assistant") : undefined,
+    [events, voice],
+  );
   /** Tool results the user pinned (always sent to the model in full). */
   const pinnedResults = useMemo(() => pinnedCalls(events), [events]);
   /** The last main call's prompt size: the composer's context ring. */
@@ -496,8 +500,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
         turnOf.set(e.seq, user);
       }
     }
-    const lastUser = [...events].reverse().find((e) => e.type === "user" && !e.steered)?.seq ?? 0;
-    return { shown, total, lastAnswerOf, turnOf, lastUser };
+    return { shown, total, lastAnswerOf, turnOf, lastUser: user };
   }, [events, chosenVersion]);
   const blocks = useMemo(() => {
     const out: Array<{ kind: "event"; e: AgentEvent } | { kind: "group"; key: number; steps: Step[] } | { kind: "day"; key: number; day: string }> = [];
@@ -856,7 +859,6 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
     ? models
     : [{ id: conv.modelId, name: conv.modelId, providerId: "", providerModelId: "", category: "chat", location: "local" }, ...models];
 
-  const lastAnswer = [...events].reverse().find((e): e is Ev<"assistant"> => e.type === "assistant");
   return (
     <>
       {askPhoto && (
