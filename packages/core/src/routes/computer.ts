@@ -25,6 +25,8 @@ export async function computerRoutes(app: FastifyInstance, s: KesherServices): P
 
   /** Stops every conversation that is controlling the computer, and the browser tools too (one Stop). */
   app.post("/api/computer/stop", async () => {
+    const task = s.controlTasks?.current();
+    if (task) s.controlTasks?.stop(task.id);
     s.computer.stop();
     return { ok: true };
   });

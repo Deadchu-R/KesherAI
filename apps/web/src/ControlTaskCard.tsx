@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { parseApps, stepWordHe, type ControlTaskView } from "./control-live-view";
@@ -34,6 +34,27 @@ export function ControlTaskCard({ task, enabled, onChange }: { task: ControlTask
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const live = task && (task.status === "running" || task.status === "needs-you");
+  const bubbleId = task?.overlay?.bubble?.id;
+  const bubbleRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = bubbleRef.current;
+    if (!el || !bubbleId) return;
+    let visible = false;
+    const seen = () => {
+      if (!visible || document.hidden) return;
+      void api("/api/control/seen", { method: "POST", body: { bubbleId } }).catch(() => undefined);
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry?.isIntersecting === true;
+      seen();
+    });
+    observer.observe(el);
+    document.addEventListener("visibilitychange", seen);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", seen);
+    };
+  }, [bubbleId]);
   const send = async (fn: () => Promise<unknown>) => {
     setBusy(true);
     setError("");
@@ -50,9 +71,9 @@ export function ControlTaskCard({ task, enabled, onChange }: { task: ControlTask
       await api("/api/control/tasks", { method: "POST", body: { goal: goal.trim(), apps: parseApps(apps) } });
       setGoal("");
     });
-  const reply = () =>
+  const reply = (text = answer.trim()) =>
     send(async () => {
-      await api(`/api/control/tasks/${task!.id}/answer`, { method: "POST", body: { text: answer.trim() } });
+      await api(`/api/control/tasks/${task!.id}/answer`, { method: "POST", body: { text, bubbleId } });
       setAnswer("");
     });
   const stop = () => send(() => api(`/api/control/tasks/${task!.id}/stop`, { method: "POST" }));
@@ -96,12 +117,14 @@ export function ControlTaskCard({ task, enabled, onChange }: { task: ControlTask
         )}
       </div>
 
+      {live && task.overlay?.caption && <p className="small ct-caption" dir="auto">{task.overlay.caption}</p>}
       {task.status === "needs-you" && (
-        <div className="ct-ask">
-          <p dir="auto">{task.question}</p>
+        <div className="ct-ask" ref={bubbleRef}>
+          <p dir="auto">{task.overlay?.bubble?.text ?? task.question}</p>
           <div className="ct-answer">
             <input dir="auto" value={answer} maxLength={1000} onChange={(e) => setAnswer(e.target.value)} onKeyDown={(e) => e.key === "Enter" && answer.trim() && void reply()} placeholder={L("התשובה שלך (כן, או מה לעשות)", "Your answer (yes, or what to do)")} aria-label={L("התשובה שלך", "Your answer")} />
-            <button type="button" disabled={busy} onClick={() => void send(async () => { await api(`/api/control/tasks/${task.id}/answer`, { method: "POST", body: { text: "yes" } }); })}>{L("כן", "Yes")}</button>
+            <button type="button" disabled={busy} onClick={() => void reply("yes")}>{L("כן", "Yes")}</button>
+            <button type="button" disabled={busy} onClick={() => void reply("no")}>{L("לא", "No")}</button>
             <button type="button" className="primary" disabled={busy || !answer.trim()} onClick={() => void reply()}>{L("שלח", "Send")}</button>
           </div>
         </div>

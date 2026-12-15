@@ -502,7 +502,10 @@
    },
    "steps": [
     {
-     "wait": ".ct-card"
+     "wait": ".ct-card .ct-caption"
+    },
+    {
+     "wait": ".ct-ask .ct-answer button:nth-of-type(2)"
     }
    ],
    "mocks": [
@@ -626,6 +629,14 @@
        ],
        "summary": "",
        "question": "A Windows permission or sign-in window is open (User Account Control). Answer it on the computer, then answer here to go on.",
+       "overlay": {
+        "caption": "מחכה לאישור לפתיחת מנהל ההתקנה",
+        "bubble": {
+         "id": "board-confirmation",
+         "text": "מנהל ההתקנה פתוח. להמשיך לשלב הבא?",
+         "pending": true
+        }
+       },
        "startedAt": 0
       }
      }

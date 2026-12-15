@@ -66,6 +66,8 @@ export interface ControlTaskHost {
   log(line: string): void;
   /** Tells screens that something changed (the live view polls anyway; optional). */
   changed?(): void;
+  /** Notifies the owner when a waiting bubble has gone unseen for ten seconds. */
+  notifyUnseen?(): void;
 }
 
 /** One step as screens show it. */
@@ -105,7 +107,7 @@ export interface ControlTaskView {
     /** Target cursor position in OS pixels (for the phone to show a marker). */
     cursor?: { x: number; y: number };
     /** Yes/no confirmation waiting for the user. */
-    bubble?: { text: string; pending: boolean };
+    bubble?: { id: string; text: string; pending: boolean };
   };
 }
 
@@ -195,6 +197,7 @@ interface Running {
   view: ControlTaskView;
   abort: AbortController;
   waiter?: (answer: string | undefined) => void;
+  seenBubble?: string;
 }
 
 /** Thrown inside a task when the user pressed Stop. */
@@ -236,7 +239,7 @@ export class ControlTasks {
       throw Object.assign(new Error(req.model === "local" ? "No local vision model is installed (Settings → Privacy → vision models)." : "No free Gemini key is set up (Settings → Connections → Google Gemini), and no local vision model is installed."), { code: 503 });
     const id = `ct-${randomUUID().slice(0, 8)}`;
     const r: Running = {
-      view: { id, goal: req.goal, apps: req.apps, model: req.model, status: "running", step: 0, maxSteps: req.maxSteps, steps: [], summary: "", startedAt: this.now(), by, overlay: { caption: "starting…" } },
+      view: { id, goal: req.goal, apps: req.apps, model: req.model, status: "running", step: 0, maxSteps: req.maxSteps, steps: [], summary: "", startedAt: this.now(), by },
       abort: new AbortController(),
     };
     this.tasks.set(id, r);
@@ -263,6 +266,15 @@ export class ControlTasks {
   }
 
   /**
+   * Records that a waiting bubble was visible in the live view.
+   * @param bubbleId - The bubble displayed on screen.
+   */
+  markBubbleSeen(bubbleId: string): void {
+    const r = this.active;
+    if (r?.view.overlay?.bubble?.id === bubbleId) r.seenBubble = bubbleId;
+  }
+
+  /**
    * Stops a task (its current action is cancelled).
    *
    * @returns False when there is no such task or it already ended.
@@ -280,11 +292,13 @@ export class ControlTasks {
    *
    * @param id - The task.
    * @param text - The answer ("yes" lets an asked action run; anything else goes to the planner as guidance).
+   * @param bubbleId - The bubble shown when the answer was sent, when supplied by the client.
    * @returns False when the task does not wait for an answer.
    */
-  answer(id: string, text: string): boolean {
+  answer(id: string, text: string, bubbleId?: string): boolean {
     const r = this.tasks.get(id);
     if (!r || r.view.status !== "needs-you" || !r.waiter) return false;
+    if (bubbleId !== undefined && bubbleId !== r.view.overlay?.bubble?.id) return false;
     r.waiter(text.slice(0, 1000));
     return true;
   }
@@ -316,19 +330,29 @@ export class ControlTasks {
   private async ask(r: Running, question: string): Promise<string> {
     r.view.status = "needs-you";
     r.view.question = question.slice(0, 600);
+    const caption = r.view.overlay?.caption ?? "";
+    const bubble = { id: randomUUID(), text: r.view.question, pending: true };
+    r.view.overlay = { caption, bubble };
     this.host.log(scrubLog(`[computer-task] ${r.view.id} needs you: ${question}`));
     void this.lastShot(r);
     this.host.changed?.();
     const answer = await new Promise<string | undefined>((resolve) => {
-      const t = setTimeout(() => resolve(undefined), ANSWER_WAIT_MS);
-      t.unref?.();
-      r.waiter = (a) => {
+      const notify = setTimeout(() => {
+        if (r.seenBubble !== bubble.id) this.host.notifyUnseen?.();
+      }, 10_000);
+      notify.unref?.();
+      const settle = (a: string | undefined) => {
         clearTimeout(t);
+        clearTimeout(notify);
+        delete r.waiter;
         resolve(a);
       };
+      const t = setTimeout(() => settle(undefined), ANSWER_WAIT_MS);
+      t.unref?.();
+      r.waiter = settle;
     });
-    delete r.waiter;
     delete r.view.question;
+    r.view.overlay = { caption };
     if (r.abort.signal.aborted) throw new Stopped();
     if (answer === undefined) throw Object.assign(new Stopped(), { message: "No answer came in 30 minutes." });
     r.view.status = "running";
@@ -391,6 +415,7 @@ export class ControlTasks {
           continue;
         }
         r.view.step++;
+        r.view.overlay = undefined;
         // 1. What is in front: a UAC or sign-in window is the user's.
         let fg: { app: string; title: string };
         try {
@@ -477,6 +502,7 @@ export class ControlTasks {
         }
         badAnswers = 0;
         const note = (step.note ?? "").slice(0, 200);
+        r.view.overlay = { caption: note || (step.do === "ask" ? "" : describe(step)) };
         // 4. Steps without an action.
         if (step.do === "done") {
           add({ action: "done", note: step.summary ?? "", ok: true, ...(thumb ? { shotThumb: thumb } : {}) });

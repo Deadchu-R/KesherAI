@@ -219,10 +219,11 @@ export async function browserRoutes(app: FastifyInstance, s: KesherServices): Pr
       })(),
     };
   });
-  /** A screen shows these chats' browser/computer approval cards now (`{ chats }`): their notification waits. */
-  app.post<{ Body: { chats?: unknown } }>("/api/control/seen", async (req) => {
+  /** A screen shows control approvals or a computer-task bubble now, so their notifications wait. */
+  app.post<{ Body: { chats?: unknown; bubbleId?: unknown } }>("/api/control/seen", async (req) => {
     const chats = Array.isArray(req.body?.chats) ? req.body.chats.filter((x): x is string => typeof x === "string") : [];
     s.controlWatchers.mark(chats);
+    if (typeof req.body?.bubbleId === "string") s.controlTasks?.markBubbleSeen(req.body.bubbleId);
     return { ok: true };
   });
   /** Pause or resume browser and computer control (`{ on }`): new actions are refused until resumed; chats go on. */

@@ -87,7 +87,7 @@ export function ControlLive() {
   useEffect(() => {
     setMissing(false);
   }, [source, frame]);
-  const active = !!st && (st.browser.active || st.computer.active);
+  const active = !!st && (st.browser.active || st.computer.active || st.task?.status === "running" || st.task?.status === "needs-you");
   const last = st?.log.at(-1);
   // Pictures as wide as the phone's screen in real pixels, at most 1280.
   const width = Math.min(1280, Math.round(window.innerWidth * (window.devicePixelRatio || 1)));
@@ -105,7 +105,10 @@ export function ControlLive() {
   };
   const stopAll = () =>
     run(
-      () => Promise.all([api("/api/browser/stop", { method: "POST" }), api("/api/computer/stop", { method: "POST" })]).then(() => setSt((s) => (s ? { ...s, browser: { ...s.browser, active: false }, computer: { ...s.computer, active: false } } : s))),
+      async () => {
+        await Promise.all([api("/api/browser/stop", { method: "POST" }), api("/api/computer/stop", { method: "POST" })]);
+        setKick((k) => k + 1);
+      },
       L("נעצר: הדפדפן והמחשב.", "Stopped: the browser and the computer."),
     );
   const setMode = (mode: "manual" | "auto") => run(() => api<{ mode: LiveState["mode"] }>("/api/control/settings", { method: "PUT", body: { mode } }).then((r) => setSt((s) => (s ? { ...s, mode: r.mode } : s))));
