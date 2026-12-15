@@ -1,0 +1,156 @@
+{
+ "group": "המחשב · Computer",
+ "now": "2026-12-15T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/conversations",
+   "method": "GET",
+   "json": [
+    {
+     "id": "ms1",
+     "projectId": null,
+     "title": "תוכנית לטיול ביוון",
+     "kind": "chat",
+     "modelId": "llamacpp/Qwen3.8-27B-Q4",
+     "mode": "auto-edit",
+     "createdAt": { "$ago": "5m" },
+     "updatedAt": { "$ago": "5m" }
+    },
+    {
+     "id": "ms2",
+     "projectId": null,
+     "title": "Meeting notes for the team",
+     "kind": "chat",
+     "modelId": "llamacpp/Qwen3.8-27B-Q4",
+     "mode": "auto-edit",
+     "createdAt": { "$ago": "2h" },
+     "updatedAt": { "$ago": "2h" }
+    }
+   ]
+  },
+  {
+   "url": "**/api/user",
+   "method": "GET",
+   "json": { "name": "רועי" }
+  },
+  {
+   "url": "**/api/conversations/ms1",
+   "json": {
+    "id": "ms1",
+    "projectId": null,
+    "title": "תוכנית לטיול ביוון",
+    "kind": "chat",
+    "modelId": "llamacpp/Qwen3.8-27B-Q4",
+    "mode": "auto-edit",
+    "createdAt": { "$ago": "5m" },
+    "updatedAt": { "$ago": "1m" },
+    "messageCount": 2,
+    "session": {
+     "id": "ms1",
+     "status": "idle",
+     "modelId": "llamacpp/Qwen3.8-27B-Q4",
+     "mode": "auto-edit",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": [],
+     "contextTokens": 32768
+    },
+    "events": [
+     { "seq": 1, "at": { "$ago": "3m" }, "type": "user", "text": "תכנן לי 5 ימים באתונה ובאיים, עם Ferry בין האיים" },
+     { "seq": 2, "at": { "$ago": "2m" }, "type": "assistant", "turn": 1, "text": "יום 1-2: אתונה (האקרופוליס, פלאקה). יום 3: Ferry מפיראוס לנקסוס (כ-4 שעות). יום 4: נקסוס. יום 5: חזרה לאתונה." }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/ms2",
+   "json": {
+    "id": "ms2",
+    "projectId": null,
+    "title": "Meeting notes for the team",
+    "kind": "chat",
+    "modelId": "llamacpp/Qwen3.8-27B-Q4",
+    "mode": "auto-edit",
+    "createdAt": { "$ago": "2h" },
+    "updatedAt": { "$ago": "2h" },
+    "messageCount": 2,
+    "session": {
+     "id": "ms2",
+     "status": "idle",
+     "modelId": "llamacpp/Qwen3.8-27B-Q4",
+     "mode": "auto-edit",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": [],
+     "contextTokens": 32768
+    },
+    "events": [
+     { "seq": 1, "at": { "$ago": "2h" }, "type": "user", "text": "Summarize today's meeting in three short points" },
+     { "seq": 2, "at": { "$ago": "2h" }, "type": "assistant", "turn": 1, "text": "1. The release moves to Thursday. 2. The phone menu gets one more tab. 3. Next review on Monday." }
+    ]
+   }
+  },
+  { "url": "**/api/conversations/*/helpers", "json": { "runs": [], "agents": [] } },
+  { "url": "**/api/conversations/*/events*", "json": null }
+ ],
+ "boards": [
+  {
+   "id": "MainSurfaceHome",
+   "title": "שורש האפליקציה (main.tsx): כל המסך עטוף ב-SurfaceProvider עם lang ו-dir מפורשים; מסך הבית בעברית מימין לשמאל",
+   "titleEn": "App root (main.tsx): the whole screen inside SurfaceProvider with explicit lang and dir; Home in Hebrew, right to left",
+   "route": "#/",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "steps": [
+    { "local": { "key": "kesher-about-later", "value": "1" } },
+    { "wait": ".home .greeting" },
+    { "waitMs": 400 }
+   ]
+  },
+  {
+   "id": "MainSurfaceHomeEn",
+   "title": "שורש האפליקציה באנגלית: lang=en ו-dir=ltr על העטיפה, אותו מסך בית משמאל לימין",
+   "titleEn": "App root in English: lang=en and dir=ltr on the wrapper, the same Home left to right",
+   "route": "#/",
+   "viewports": ["desktop", "phone"],
+   "locale": "en",
+   "mocks": [
+    { "url": "**/api/user", "method": "GET", "json": { "name": "Roee" } }
+   ],
+   "steps": [
+    { "local": { "key": "kesher-about-later", "value": "1" } },
+    { "wait": ".home .greeting" },
+    { "waitMs": 400 }
+   ]
+  },
+  {
+   "id": "MainSurfaceChat",
+   "title": "בתוך צ'אט, בעברית: ההודעות, תיבת ההודעה והתפריטים יורשים את הכיוון מהעטיפה; מילים באנגלית (Ferry) נשארות במקומן",
+   "titleEn": "Inside a chat, in Hebrew: messages, the message box and menus take the direction from the wrapper; English words (Ferry) stay in place",
+   "route": "#/c/ms1",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "height": { "desktop": 800, "phone": 844 },
+   "steps": [
+    { "wait": "text=תכנן לי 5 ימים" },
+    { "waitMs": 400 }
+   ]
+  },
+  {
+   "id": "MainSurfaceChatEn",
+   "title": "בתוך צ'אט, באנגלית: אותו צ'אט משמאל לימין, העטיפה עם lang=en",
+   "titleEn": "Inside a chat, in English: the same chat left to right, the wrapper with lang=en",
+   "route": "#/c/ms2",
+   "viewports": ["desktop", "phone"],
+   "locale": "en",
+   "height": { "desktop": 800, "phone": 844 },
+   "steps": [
+    { "wait": "text=Summarize today's meeting" },
+    { "waitMs": 400 }
+   ]
+  }
+ ]
+}
