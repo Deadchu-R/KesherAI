@@ -276,6 +276,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panelClass: "control-panel",
     tools: ["computer_screenshot", "computer_click", "computer_type", "computer_key", "computer_open_app", "computer_tree", "computer_invoke", "computer_set_value", "computer_windows"],
   }),
+  {
+    id: "android-control",
+    title: { he: "שליטה ב-Android", en: "Android control" },
+    kinds: ["android-control"],
+    panel: () => import("./AndroidControl").then((m) => ({ default: m.AndroidControlPanel })),
+    tools: ["android_run_on_phone"],
+    phone: "edit",
+    versions: "none",
+  },
   // Remote control of the PC (remote_control_status, remote_capture_*): the card shows the state, the panel is the Remote page (monitor picker, live picture, taps, trackpad, and the "Faster capture" switch with its measurement) (RemoteSurface.tsx).
   viewSurface({
     id: "remote-control",

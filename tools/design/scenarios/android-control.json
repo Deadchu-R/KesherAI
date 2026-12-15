@@ -1,0 +1,154 @@
+{
+  "group": "Android",
+  "mocks": [
+    {
+      "url": "**/api/phones",
+      "method": "GET",
+      "json": {
+        "catalog": [],
+        "custom": [],
+        "targets": []
+      }
+    },
+    {
+      "url": "**/api/phones/control/devices",
+      "method": "GET",
+      "json": {
+        "devices": [
+          "demo-android"
+        ]
+      }
+    },
+    {
+      "url": "**/api/phones/control/demo-android/screen",
+      "method": "GET",
+      "contentType": "image/png",
+      "bodyBase64": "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"
+    },
+    {
+      "url": "**/api/phones/control/demo-android/recording",
+      "method": "GET",
+      "json": {
+        "state": "ready"
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "AndroidControlSettings",
+      "title": "שליטה ב-Android מההגדרות",
+      "titleEn": "Android control from Settings",
+      "route": "#/settings/developers",
+      "locale": "en",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "steps": [
+        {
+          "click": ".open-android-control"
+        },
+        {
+          "wait": ".artifact-panel img"
+        }
+      ]
+    },
+    {
+      "id": "AndroidControlChat",
+      "title": "שליטה ב-Android בצ׳אט",
+      "titleEn": "Android control in chat",
+      "route": "#/c/demo-android-chat",
+      "locale": "he",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "steps": [
+        {
+          "click": ".item-card[aria-label$=\": Android\"]"
+        },
+        {
+          "wait": ".artifact-panel img"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/conversations/demo-android-chat",
+          "method": "GET",
+          "json": {
+            "id": "demo-android-chat",
+            "projectId": null,
+            "title": "Android demo",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "5m"
+            },
+            "updatedAt": {
+              "$ago": "5m"
+            },
+            "messageCount": 4,
+            "session": {
+              "id": "demo-android-chat",
+              "status": "idle",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": {
+                  "$ago": "5m"
+                },
+                "type": "user",
+                "text": "Run the demo on the Android phone."
+              },
+              {
+                "seq": 2,
+                "at": {
+                  "$ago": "5m"
+                },
+                "type": "tool_call",
+                "callId": "android-run",
+                "name": "android_run_on_phone",
+                "input": {
+                  "package": "dev.demo.app"
+                }
+              },
+              {
+                "seq": 3,
+                "at": {
+                  "$ago": "5m"
+                },
+                "type": "tool_result",
+                "callId": "android-run",
+                "name": "android_run_on_phone",
+                "ok": true,
+                "output": "The demo started on Android."
+              },
+              {
+                "seq": 4,
+                "at": {
+                  "$ago": "5m"
+                },
+                "type": "assistant",
+                "turn": 1,
+                "text": "The Android demo is running."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/demo-android-chat/events*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+        }
+      ]
+    }
+  ]
+}

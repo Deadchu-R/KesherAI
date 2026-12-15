@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
 import { PHONES, chosenPhones, phoneNote, summarize, type Phone } from "../phones.js";
 import { readPluggedPhone } from "../android-phone.js";
+import { androidControlRoutes } from "./android-control.js";
 
 /**
  * Target phones (Settings → For developers): the catalog, the chosen
@@ -11,6 +12,7 @@ import { readPluggedPhone } from "../android-phone.js";
  * @param s - Services.
  */
 export async function phoneRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
+  await app.register(androidControlRoutes, { prefix: "/api/phones/control" });
   const view = () => {
     const chosen = chosenPhones(s.config.phones.targets, s.config.phones.custom as Phone[]);
     return {

@@ -26,6 +26,7 @@ const BUDGET_KB: Record<string, number> = {
   video: 9.1, // 2026-12-07: measured 8.2 KB (8413 B), budget ~10% above
   sound: 9.1, // 2026-12-07: measured 8.2 KB (8413 B), budget ~10% above
   control: 19.7, // 2026-12-07: measured 17.9 KB (18330 B), budget ~10% above; 2026-11-30: + ControlLive and the browser panel, which left the chat page
+  "android-control": 5,
   word: 43.6, // 2026-12-07: measured 39.6 KB (40555 B), budget ~10% above
   page: 8.2, // 2026-12-14: measured 7.4 KB (7581 B), budget ~10% above (it had reached its 7.4 limit); 2026-12-07: measured 6.7 KB (6829 B); 3.7 KB measured 2026-11-29: the in-chat page map (about 60 settings, tool, list and app pages with Hebrew and English titles)
   flights: 19.2, // 2026-12-07: measured 17.4 KB (17789 B), budget ~10% above; 2026-11-29: +date grid (FlightGridView) measured 12.7 KB
@@ -117,7 +118,8 @@ test("every budget belongs to a surface", { skip }, async () => {
  */
 // 5.3 on 2026-12-10: the "stuck-stop" entry took the index to 5.0 KB, "task-sensitivity" to 5.2 (every surface adds about 0.1 KB); the goal stays 5.
 // 5.5 on 2026-12-11: "light-jobs" and "sites" (two more surfaces, about 0.1 KB each) took it to 5.3+.
-const REGISTRY_BUDGET_KB = 5.5;
+// The Android control panel adds one lazy registry entry.
+const REGISTRY_BUDGET_KB = 5.6;
 
 test("the surface registry stays within its gzip budget (needs no build)", async () => {
   const r = await lib.measureRegistry();

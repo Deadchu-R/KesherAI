@@ -145,6 +145,19 @@ export function withToken(url: string): string {
 /** How long a plain read (GET) waits for the computer before it gives up. */
 export const GET_TIMEOUT_MS = 30_000;
 
+/** Sends a request for a binary API resource using the same authentication as the JSON client. */
+export async function apiResponse(path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  const tk = token();
+  if (tk) headers.set("authorization", `Bearer ${tk}`);
+  const response = await fetch(path, { ...init, headers });
+  if (!response.ok) {
+    const problem = await response.json().catch(() => null) as { error?: string } | null;
+    throw new ApiError(problem?.error ?? response.statusText, response.status);
+  }
+  return response;
+}
+
 /**
  * Calls the API and parses JSON. Throws with the server's error message.
  *

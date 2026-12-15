@@ -93,6 +93,9 @@ export const READERS: Readonly<Record<string, SurfaceReader>> = {
   video: { fromResult: fromAssets("video", /^(generate_video|animate_picture)$/) },
   sound: { fromResult: fromAssets("audio", /^(make_music|make_sound|speak_text)$/) },
   control: { fromResult: (tool, ok) => controlFromResult(tool, ok) },
+  "android-control": { fromResult: (tool, ok) => ok && tool === "android_run_on_phone"
+    ? { kind: "android-control", id: "android-control", title: "Android" }
+    : undefined },
   "remote-control": { fromResult: (tool, ok, _output, extra) => remoteFromResult(tool, ok, extra) },
   word: { fromResult: (tool, ok, output) => wordFromResult(tool, ok, output) },
   page: { fromResult: (tool, ok, output) => pageFromResult(tool, ok, output) },

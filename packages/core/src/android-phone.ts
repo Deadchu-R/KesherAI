@@ -30,6 +30,11 @@ function adbPath(sdk?: string): string {
   return exe;
 }
 
+/** Resolves the system ADB executable using the existing Android SDK discovery. */
+export async function systemAdb(): Promise<string> {
+  return adbPath((await androidTools()).sdk);
+}
+
 function adb(
   bin: string,
   args: string[],
@@ -115,7 +120,7 @@ export function crashSummary(lines: string[]): string[] {
  * @returns The phone, or what the user has to do on the phone first.
  */
 export async function readPluggedPhone(): Promise<{ phone?: Phone; problem?: string }> {
-  const bin = adbPath((await androidTools()).sdk);
+  const bin = await systemAdb();
   const dev = await adb(bin, ["devices"], 20_000);
   if (dev.code !== 0 && !dev.out.includes("List of devices")) return { problem: "adb was not found: the Android SDK's platform-tools are needed (Unity's Android module or Android Studio has them)." };
   const rows = dev.out.split(/\r?\n/).slice(1).map((l) => l.trim().split(/\s+/)).filter((r) => r.length >= 2 && r[0]);
@@ -170,7 +175,7 @@ export function androidPhoneTools(): AgentTool[] {
             isError: true,
           };
         const seconds = Math.min(Math.max(Number(input.seconds) || 20, 3), 120);
-        const bin = adbPath((await androidTools()).sdk);
+        const bin = await systemAdb();
         const dev = await adb(bin, ["devices"], 20_000);
         if (dev.code !== 0 && !dev.out.includes("List of devices"))
           return {
