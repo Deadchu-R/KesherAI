@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { STEP_COPY, PROBLEM_COPY, WEAR_STEPS, cleanAddress, cleanCode, typingAddress, isLocalAddress, problemText, versionLine, installStatusLine } from "./wear-install";
+import { STEP_COPY, PROBLEM_COPY, WEAR_STEPS, cleanAddress, cleanCode, typingAddress, isLocalAddress, problemText, versionLine, installStatusLine, versionRows, diagnosticsText, type WearState } from "./wear-install";
 
 test("every step and problem has Hebrew and English, and steps warn about something", () => {
   for (const s of WEAR_STEPS) {
@@ -48,6 +48,30 @@ test("typing an address keeps a last dot or colon, so the user can go on typing"
   assert.equal(typingAddress(" 192.168.1.50 : 4123 "), "192.168.1.50:4123");
   assert.equal(typingAddress("192,168,1,50\u003a41235"), "192.168.1.50:41235");
   assert.equal(cleanAddress("192.168.1.50:41235."), "192.168.1.50:41235");
+});
+
+test("version rows compare the phone's watch app with the watch's", () => {
+  const bundled = { available: true, versionCode: 412, versionName: "0.6.610" };
+  const rows = versionRows({ bundled, watchVersion: 400 }, false);
+  assert.deepEqual(rows.map((r) => r.value), ["0.6.610 (412)", "400"]);
+  assert.equal(versionRows({ bundled, watchVersion: -1 }, false)[1]?.value, "Not installed");
+  assert.equal(versionRows({ bundled, watchVersion: -2, watchAppFound: true }, false)[1]?.value, "Installed, version unknown");
+  assert.equal(versionRows({ bundled, watchVersion: 412, verifiedVersion: "0.6.610 (412)" }, true).length, 3);
+  assert.equal(versionRows({ bundled: { ...bundled, available: false }, watchVersion: -2 }, false)[0]?.value, "None");
+});
+
+test("diagnostics text has the versions and problem but no addresses or watch name", () => {
+  const s: WearState = {
+    step: "INSTALL", status: "ERROR", problem: "UNREACHABLE", detail: "connect 192.168.1.50:41235 refused", percent: 0,
+    askOnWatch: false, canNext: false, canBack: true, revision: 3, watchName: "Galaxy Watch6 (ABCD)", watchChecked: true,
+    phoneOnWifi: true, paired: true, installed: false, pairAddress: "192.168.1.50:37123", connectAddress: "192.168.1.50:41235",
+    watchVersion: 400, phoneSupported: true, bundled: { available: true, versionCode: 412, versionName: "0.6.610" },
+  };
+  const t = diagnosticsText(s);
+  assert.match(t, /problem: UNREACHABLE/);
+  assert.match(t, /On the watch: 400/);
+  assert.match(t, /<address>/);
+  assert.doesNotMatch(t, /192\.168|Galaxy/);
 });
 
 test("install status: connecting, sending, checking the version, done with the checked version", () => {

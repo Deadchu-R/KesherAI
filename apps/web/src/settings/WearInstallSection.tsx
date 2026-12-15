@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getLocale, he$ } from "../i18n";
-import { STEP_COPY, WEAR_STEPS, cleanAddress, cleanCode, typingAddress, installStatusLine, isLocalAddress, pick, problemText, versionLine, type WearState } from "./wear-install";
+import { STEP_COPY, WEAR_STEPS, cleanAddress, cleanCode, diagnosticsText, typingAddress, installStatusLine, isLocalAddress, pick, problemText, versionLine, versionRows, type WearState } from "./wear-install";
+import { copyText } from "../clipboard";
 import { ACTION_COPY, DEBUG_OFF_REMINDER, actionSends, diagnose, installAction, type RecoveryAction } from "./wear-diagnose";
 import { SavedWatches } from "./SavedWatches";
 import { loadWatches, rememberWatch, type SavedWatch } from "./wear-saved";
@@ -41,6 +42,7 @@ export function WearInstallSection() {
   const [pairAt, setPairAt] = useState("");
   const [connectAt, setConnectAt] = useState("");
   const [showDetail, setShowDetail] = useState(false);
+  const [copied, setCopied] = useState(false);
   // Watches installed on before (phone-private storage); with any, the screen opens on them and the guide is one tap away.
   const [watches, setWatches] = useState<SavedWatch[]>(() => (p ? loadWatches(window.localStorage) : []));
   const [guide, setGuide] = useState(false);
@@ -187,6 +189,7 @@ export function WearInstallSection() {
           <p className={action === "upToDate" ? "wear-check ok" : "muted"} dir="auto">
             {action === "upToDate" ? `${pick(ACTION_COPY.upToDate, he)}: ` : ""}{versionLine(s, he)}
           </p>
+          <VersionTable s={s} he={he} />
           <label dir="auto">{L("כתובת השעון (IP:פורט)", "Watch address (IP:port)")}
             <input dir="ltr" inputMode="text" autoCapitalize="off" autoCorrect="off" spellCheck={false} value={connectAt} onChange={(e) => setConnectAt(typingAddress(e.target.value))} placeholder="192.168.1.50:41235" disabled={working} />
           </label>
@@ -227,9 +230,13 @@ export function WearInstallSection() {
             <button className="wear-link" onClick={() => setShowDetail(!showDetail)}>{showDetail ? L("להסתיר פרטים", "Hide details") : L("פרטים", "Details")}</button>
           )}
           {showDetail && s.detail && <pre className="wear-detail" dir="ltr">{s.detail}</pre>}
+          <button className="wear-link" onClick={() => { void copyText(diagnosticsText(s)).then((ok) => setCopied(ok), () => undefined); }}>
+            {copied ? L("הועתק", "Copied") : L("להעתיק אבחון (בלי כתובות)", "Copy diagnostics (no addresses)")}
+          </button>
         </div>
       )}
 
+      {s.step === "FINISH" && <VersionTable s={s} he={he} />}
       {s.step === "FINISH" && (
         <div className="wear-check ask wear-reminder" role="status" dir="auto">
           <p>{pick(DEBUG_OFF_REMINDER.title, he)}</p>
@@ -256,5 +263,16 @@ export function WearInstallSection() {
             </button>}
       </div>
     </div>
+  );
+}
+
+/** The bundled-vs-watch version comparison (and the version checked after an install). */
+function VersionTable({ s, he }: { s: WearState; he: boolean }) {
+  return (
+    <dl className="wear-versions" dir="auto" aria-label={L("גרסאות", "Versions")}>
+      {versionRows(s, he).map((r) => (
+        <div key={r.label}><dt>{r.label}</dt><dd dir="ltr">{r.value}</dd></div>
+      ))}
+    </dl>
   );
 }

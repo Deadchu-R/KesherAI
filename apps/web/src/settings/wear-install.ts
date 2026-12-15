@@ -216,6 +216,62 @@ export function versionLine(s: Pick<WearState, "bundled" | "watchVersion">, he: 
   return he ? `גרסת השעון שבטלפון: ${name}.` : `Watch app in this phone: ${name}.`;
 }
 
+/** One row of the version comparison: a label and its value. */
+export interface VersionRow {
+  label: string;
+  value: string;
+}
+
+/**
+ * The bundled-vs-watch comparison shown above the install button: what this phone carries, what the watch has, and
+ * after an install the version the watch confirmed.
+ *
+ * @param s the plugin's state (only the version fields are read)
+ * @param he true for Hebrew
+ * @returns two or three rows; the watch row says "not installed" (-1) or "unknown" (-2, or installed with no number)
+ */
+export function versionRows(
+  s: Pick<WearState, "bundled" | "watchVersion" | "watchAppFound" | "verifiedVersion">,
+  he: boolean,
+): VersionRow[] {
+  const phone = !s.bundled.available
+    ? (he ? "אין" : "None")
+    : s.bundled.versionName ? `${s.bundled.versionName} (${s.bundled.versionCode})` : String(s.bundled.versionCode);
+  let watch: string;
+  if (s.watchVersion >= 0) watch = String(s.watchVersion);
+  else if (s.watchVersion === -1 && !s.watchAppFound) watch = he ? "לא מותקן" : "Not installed";
+  else watch = s.watchAppFound ? (he ? "מותקן, גרסה לא ידועה" : "Installed, version unknown") : (he ? "לא ידוע" : "Unknown");
+  const rows: VersionRow[] = [
+    { label: he ? "בטלפון" : "In this phone", value: phone },
+    { label: he ? "בשעון" : "On the watch", value: watch },
+  ];
+  if (s.verifiedVersion) rows.push({ label: he ? "נבדק אחרי ההתקנה" : "Checked after install", value: s.verifiedVersion });
+  return rows;
+}
+
+/**
+ * A plain diagnostics summary the user can copy into a bug report or a chat: step, status, problem, network and
+ * versions. Addresses, codes and the watch name are left out on purpose (they identify the home network and device).
+ *
+ * @param s the plugin's state
+ * @returns English lines (support reads them; the screen itself stays in the user's language)
+ */
+export function diagnosticsText(s: WearState): string {
+  const lines = [
+    "KesherAI watch install diagnostics",
+    `step: ${s.step} (${s.status})`,
+    `problem: ${s.problem ?? "none"}`,
+    `phone supported: ${s.phoneSupported ? "yes" : "no"}`,
+    `phone on Wi-Fi: ${s.phoneOnWifi ? "yes" : "no"}${s.phoneVpn ? ", VPN on" : ""}`,
+    `network hint: ${s.networkHint ?? "n/a"}`,
+    `watch found: ${s.watchName ? "yes" : s.watchChecked ? "no" : "not checked"}; watch app answered: ${s.watchAppFound === undefined ? "n/a" : s.watchAppFound ? "yes" : "no"}`,
+    `paired: ${s.paired ? "yes" : "no"}; installed: ${s.installed ? "yes" : "no"}`,
+    ...versionRows(s, false).map((r) => `${r.label}: ${r.value}`),
+  ];
+  if (s.detail) lines.push(`detail: ${s.detail.replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5})?\b/g, "<address>").slice(0, 500)}`);
+  return lines.join("\n");
+}
+
 /**
  * The install step's status line: connecting, sending with a percentage, checking the version, or done (with the
  * version the watch confirmed). Empty when there is nothing to say.
