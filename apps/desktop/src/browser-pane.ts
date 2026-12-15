@@ -143,6 +143,39 @@ export function addressFrom(text: string): string {
   return `https://duckduckgo.com/?q=${encodeURIComponent(t)}`;
 }
 
+/**
+ * The social reader's page script (`socialRead`): a visible password or payment-card field stops it (`{ blocked }`);
+ * otherwise it returns the visible caption and location tags only. It never reads a field's value.
+ */
+const SOCIAL_READ_SCRIPT = `(() => {
+  const vis = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none"; };
+  const secret = (el) => {
+    const type = (el.getAttribute("type") || "").toLowerCase();
+    const ac = (el.getAttribute("autocomplete") || "").toLowerCase();
+    if (type === "password" || ac.includes("password") || ac === "one-time-code") return "password";
+    const words = [el.getAttribute("name"), el.id, el.getAttribute("aria-label"), el.getAttribute("placeholder")].join(" ");
+    if (ac.startsWith("cc-") || /card.?num|cc.?num|cvv|cvc|security.?code|expir/i.test(words)) return "card";
+    return undefined;
+  };
+  for (const el of document.querySelectorAll("input, textarea")) {
+    if (!vis(el)) continue;
+    const kind = secret(el);
+    if (kind) return { blocked: kind };
+  }
+  const text = (el) => (el.innerText || "").trim();
+  const locations = [];
+  for (const el of document.querySelectorAll('a[href*="/explore/locations/"], a[href*="/place/"], a[href*="/places/"], [data-e2e*="location"], [data-e2e*="poi"]')) {
+    const t = vis(el) ? text(el) : "";
+    if (t && t.length <= 120) locations.push(t);
+  }
+  const caps = [];
+  for (const el of document.querySelectorAll('h1, figcaption, [data-e2e="browse-video-desc"], [data-e2e="video-desc"], [data-testid="tweetText"], [data-ad-preview="message"], #description-inline-expander')) {
+    const t = vis(el) ? text(el) : "";
+    if (t) caps.push(t);
+  }
+  return { caption: [...new Set(caps)].join("\\n\\n").slice(0, 8000), locations: locations.slice(0, 40) };
+})()`;
+
 /** The browser pane of one window: its tabs, where they are drawn, and the model's commands (see the top of this file). */
 export class BrowserPane {
   private tabs: Tab[] = [];
@@ -715,6 +748,7 @@ export class BrowserPane {
         this.close(t.id);
       }
     }
+    if (action === "social-read") return this.socialRead(String(a.url ?? ""));
     if (action.startsWith("reader-")) return this.readerTab(action, a);
     if (action === "fab-search") return this.fabSearch(String(a.path ?? ""));
     if (action === "moodle") return this.moodle(a);
@@ -760,6 +794,36 @@ export class BrowserPane {
    *
    * @param t - The tab (the research reader's).
    */
+  /**
+   * Social-to-map (packages/core/src/travel/social-read.ts, after the user approved the post): one social post read in the
+   * user's signed-in profile, in a background tab closed after. No click, no typing. A visible password or payment-card
+   * field (a login wall, a checkout) stops the read: only `{ blocked }` comes back. Otherwise only the visible caption and
+   * the location tags; field values are never read.
+   *
+   * @param url - An https post on one of the social sites.
+   */
+  private async socialRead(url: string): Promise<unknown> {
+    let host = "";
+    try {
+      const u = new URL(url);
+      if (u.protocol === "https:") host = u.hostname.toLowerCase();
+    } catch {
+      // Not an address: refused below.
+    }
+    const social = ["instagram.com", "tiktok.com", "facebook.com", "threads.net", "x.com", "twitter.com", "pinterest.com", "youtube.com", "youtu.be"];
+    if (!social.some((s) => host === s || host.endsWith(`.${s}`))) throw new Error("The social reader opens https posts on social sites only.");
+    const t = this.newTab(url, { owner: "agent", instance: this.currentInstance() });
+    this.desktopSize(t);
+    try {
+      await this.settle(t, 20_000);
+      // Captions and location tags fill in after the load event.
+      await new Promise((r) => setTimeout(r, 3000));
+      return await t.view.webContents.executeJavaScriptInIsolatedWorld(1001, [{ code: SOCIAL_READ_SCRIPT }], true);
+    } finally {
+      this.close(t.id);
+    }
+  }
+
   private desktopSize(t: Tab): void {
     const helper = this.host.get(this.hostSize(), "model");
     if (!helper.contentView.children.includes(t.view)) helper.contentView.addChildView(t.view);

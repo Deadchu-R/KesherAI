@@ -3,6 +3,7 @@ import { FlightSiteSearch } from "./flight-sites.js";
 import { EcbRates, FlightPriceStore, FlightPricesService, travelpayouts } from "./flights.js";
 import { IlsRates } from "./ils.js";
 import type { PrivateReader } from "./site-read.js";
+import type { SocialReader } from "./social-read.js";
 import { StaySearchService } from "./stays.js";
 import { TourSearchService } from "./tours.js";
 import { NO_KEY_TEXT, TravelService, type TravelSettings } from "./service.js";
@@ -45,8 +46,8 @@ export function buildTravel(
   settings: () => TravelSettings,
   notify: (title: string, body: string) => Promise<void>,
   http: HttpFetch = realFetch,
-  browser: { reader: () => PrivateReader | undefined; log?: (host: string, ok: boolean, note: string) => void } = { reader: () => undefined },
-): { service: TravelService; watches: TravelWatches; flights: FlightPricesService; flightSites: FlightSiteSearch; stays: StaySearchService; tours: TourSearchService; weather: TripWeather; saved: SavedTravel } {
+  browser: { reader: () => PrivateReader | undefined; social?: () => SocialReader | undefined; log?: (host: string, ok: boolean, note: string) => void } = { reader: () => undefined },
+): { service: TravelService; watches: TravelWatches; flights: FlightPricesService; flightSites: FlightSiteSearch; stays: StaySearchService; tours: TourSearchService; weather: TripWeather; saved: SavedTravel; social?: () => SocialReader | undefined } {
   const service = new TravelService(settings, http, new IlsRates(http, join(dir, "travel-rates.json")));
   const watches = new TravelWatches(join(dir, "travel-watches.json"), {
     notify,
@@ -68,7 +69,7 @@ export function buildTravel(
   const flightSites = new FlightSiteSearch({ reader: browser.reader, rates: ecb, log: browser.log });
   const stays = new StaySearchService({ reader: browser.reader, rates: ecb, log: browser.log });
   const tours = new TourSearchService({ reader: browser.reader, rates: ecb, log: browser.log });
-  return { service, watches, flights, flightSites, stays, tours, weather: new TripWeather(http), saved: new SavedTravel(join(dir, "travel-saved.json"), Date.now, (amount, currency) => toIls(ecb, amount, currency)) };
+  return { service, watches, flights, flightSites, stays, tours, weather: new TripWeather(http), saved: new SavedTravel(join(dir, "travel-saved.json"), Date.now, (amount, currency) => toIls(ecb, amount, currency)), ...(browser.social ? { social: browser.social } : {}) };
 }
 
 /** @returns `amount` of `currency` in shekels at the ECB rate, or undefined when a rate is unknown. */

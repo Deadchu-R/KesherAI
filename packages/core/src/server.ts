@@ -721,6 +721,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // The stay and tour searches read one results page each in KesherAI's own browser pane (a fresh private tab), when there is one.
   const travel = buildTravel(paths.root, () => config.travel, async (title, body) => void (await notifier.send({ title, body, path: "#/travel", tags: ["airplane"], phone: true })), undefined, {
     reader: () => (browser.status().pane ? (url, signal) => browser.call<PageRead | undefined>("private-read", { url }, signal) : undefined),
+    // A social post behind a login wall or a carousel: the pane reads its visible caption and location tags, after the
+    // user approves (travel/social-read.ts).
+    social: () => (browser.status().pane ? (url, signal) => browser.call<unknown>("social-read", { url }, signal) : undefined),
     log: (host, ok, note) => browser.log.add({ tool: "travel_search", site: host, ok, note }),
   });
   travel.watches.start();

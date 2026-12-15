@@ -23,7 +23,7 @@ export interface TripPlace {
 /** What the travel tool gets back. */
 export interface TripFromLinkResult {
   url: string;
-  kind: "youtube" | "article";
+  kind: "youtube" | "article" | "social";
   /** True when the local model read the text; false means only the excerpt is real (no places, dates or prices). */
   extracted: boolean;
   /** One or two sentences about the link (empty when not extracted). */
@@ -269,17 +269,32 @@ export async function tripFromLink(url: string, deps: TripFromLinkDeps, signal?:
     if (body.length > MAX_PAGE_BYTES) throw new Error(`Page too large (${Math.round(body.length / 1024)} KB; limit ${MAX_PAGE_BYTES / 1024} KB).`);
     text = stripHtml(body);
   }
+  return tripFromText(url, kind, text, deps, combined);
+}
+
+/**
+ * The model step of {@link tripFromLink}, for a text read some other way (the built-in browser's caption and location
+ * tags of a social post, social-read.ts).
+ *
+ * @param url - The link the text came from.
+ * @param kind - What the text is.
+ * @param text - The text (only its first {@link MODEL_TEXT_CHARS} chars go to the model).
+ * @param deps - The local model's JSON call (none: the excerpt only).
+ * @param signal - Cancellation.
+ * @returns The result; `extracted` is false without a model or a usable answer.
+ */
+export async function tripFromText(url: string, kind: TripFromLinkResult["kind"], text: string, deps: Pick<TripFromLinkDeps, "ask">, signal: AbortSignal): Promise<TripFromLinkResult> {
   const excerpt = text.slice(0, EXCERPT_CHARS);
   const none: TripFromLinkResult = { url, kind, extracted: false, summary: "", places: [], dates: [], prices: [], order: [], excerpt };
   const ask = deps.ask?.();
   if (!ask || !text) return none;
-  const answer = cleanExtraction(await askJson(ask, SYSTEM, text.slice(0, MODEL_TEXT_CHARS), SCHEMA as unknown as Record<string, unknown>, combined, (v) => cleanExtraction(v) !== undefined));
+  const answer = cleanExtraction(await askJson(ask, SYSTEM, text.slice(0, MODEL_TEXT_CHARS), SCHEMA as unknown as Record<string, unknown>, signal, (v) => cleanExtraction(v) !== undefined));
   return answer ? { url, kind, extracted: true, ...answer, excerpt } : none;
 }
 
 /** The short text the chat model reads after the link was read. */
 export function tripFromLinkText(r: TripFromLinkResult): string {
-  const lines = [`Read ${r.kind === "youtube" ? "YouTube video" : "article"}: ${r.url}`];
+  const lines = [`Read ${r.kind === "youtube" ? "YouTube video" : r.kind === "social" ? "social post (in the built-in browser)" : "article"}: ${r.url}`];
   if (!r.extracted) {
     lines.push("Places, dates and prices could not be extracted (no local model is loaded or it gave no usable answer). Do not guess them; tell the user, and offer to try again once a model is loaded.");
     lines.push(`Text excerpt: ${r.excerpt}`);

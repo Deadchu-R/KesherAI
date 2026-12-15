@@ -10,6 +10,7 @@ import { cleanStaySearch, type StaySearchService, type StaysResult } from "./sta
 import { cleanTourSearch, type TourSearchService, type ToursResult } from "./tours.js";
 import { isGateCall } from "../gate/gate-turn.js";
 import { publicHttp, tripFromLink, tripFromLinkText } from "./trip-from-link.js";
+import { needsBrowser, SOCIAL_HINT, socialPostTool, type SocialReader } from "./social-read.js";
 import { TravelError, type FlightQuery, type HttpFetch, type StayQuery } from "./types.js";
 import { MAX_POLLS_PER_DAY, MAX_WATCHES, watchLabel, type TravelWatches, type Watch } from "./watches.js";
 import { BEST_MAX_OPTIONS, bestText } from "./best-option.js";
@@ -48,6 +49,8 @@ export interface TravelToolDeps {
   weather?: TripWeather;
   /** The CPU pool's gate model's JSON call: `trip_from_link` uses it when the gate itself calls the tool (gate-turn.ts). */
   gateAsk?: () => AskJson | undefined;
+  /** The built-in browser's read of a social post (social-read.ts); without it there is no `trip_from_social_post`. */
+  social?: () => SocialReader | undefined;
 }
 
 /** What `flight_prices` says without a Travelpayouts token (Hebrew and English; never asks for the key in the chat). */
@@ -554,12 +557,18 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
           // Called by the gate (its call ids start with GATE_CALL_PREFIX): the small CPU model reads the page, so the big
           // model is not loaded for it; else the loaded chat model, as before.
           const ask = isGateCall(ctx.callId) && d.gateAsk ? d.gateAsk : d.ask;
-          return { output: tripFromLinkText(await tripFromLink(url, { http, ...(ask ? { ask } : {}) }, ctx.signal)) };
+          const r = await tripFromLink(url, { http, ...(ask ? { ask } : {}) }, ctx.signal);
+          // A carousel or a reel: almost no text. The built-in browser can read its caption, after the user approves.
+          const hint = d.social && needsBrowser(url, undefined, r.excerpt.length) ? `\n${SOCIAL_HINT}` : "";
+          return { output: tripFromLinkText(r) + hint };
         } catch (e) {
-          return { output: `Error: ${e instanceof Error ? e.message : "could not read the link."}` };
+          const message = e instanceof Error ? e.message : "could not read the link.";
+          // A login wall on a social post: offer the built-in browser (asks the user first).
+          return { output: `Error: ${message}${d.social && needsBrowser(url, message) ? `\n${SOCIAL_HINT}` : ""}` };
         }
       },
     },
+    ...(d.social ? [socialPostTool({ reader: d.social, ...(d.ask ? { ask: d.ask } : {}) })] : []),
     ...(d.saved ? [compareTool(d.saved)] : []),
   ];
   // "Best option" reuses this very list's flights search, so the chat and the Travel page rank with the same rules.
