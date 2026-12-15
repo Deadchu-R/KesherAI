@@ -16,7 +16,7 @@ function decrypt(body: Buffer, ua: ReturnType<typeof createECDH>, auth: Buffer):
   const cek = Buffer.from(hkdfSync("sha256", ikm, salt, Buffer.from("Content-Encoding: aes128gcm\0"), 16));
   const nonce = Buffer.from(hkdfSync("sha256", ikm, salt, Buffer.from("Content-Encoding: nonce\0"), 12));
   const data = body.subarray(21 + idlen);
-  const d = createDecipheriv("aes-128-gcm", cek, nonce);
+  const d = createDecipheriv("aes-128-gcm", cek, nonce, { authTagLength: 16 });
   d.setAuthTag(data.subarray(data.length - 16));
   const plain = Buffer.concat([d.update(data.subarray(0, data.length - 16)), d.final()]);
   assert.equal(plain[plain.length - 1], 2, "last record delimiter");

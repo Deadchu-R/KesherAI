@@ -37,7 +37,7 @@ export function fileSecretBox(keyFile: string): SecretBox {
     unseal(text) {
       if (!text.startsWith(TAG)) throw new Error("Not sealed by the key file.");
       const raw = Buffer.from(text.slice(TAG.length), "base64");
-      const d = createDecipheriv("aes-256-gcm", key, raw.subarray(0, 12));
+      const d = createDecipheriv("aes-256-gcm", key, raw.subarray(0, 12), { authTagLength: 16 });
       d.setAuthTag(raw.subarray(12, 28));
       return Buffer.concat([d.update(raw.subarray(28)), d.final()]).toString("utf8");
     },

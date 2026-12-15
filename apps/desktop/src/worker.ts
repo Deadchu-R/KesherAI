@@ -50,6 +50,7 @@ const URL_ = `http://127.0.0.1:${WORKER_PORT}`;
 interface Health { run: { status: string } | null; version?: string }
 
 async function health(): Promise<Health | undefined> {
+  // This computer only (loopback). nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
   const r = await fetch(`${URL_}/api/self-work`, { signal: AbortSignal.timeout(2000) }).catch(() => undefined);
   if (!r?.ok) return undefined;
   return (await r.json().catch(() => undefined)) as Health | undefined;
@@ -115,6 +116,7 @@ export function workerHost(o: { dataDir: string; version: string; exe: string; m
       if (h) {
         if (h.version && h.version !== o.version && asked !== h.version) {
           asked = h.version;
+          // This computer only (loopback). nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
           await fetch(`${URL_}/api/self-work/upgrade`, { method: "POST", signal: AbortSignal.timeout(3000) }).catch(() => undefined);
         }
         return;

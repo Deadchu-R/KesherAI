@@ -154,6 +154,7 @@ export async function androidTools(): Promise<{ sdk?: string; ndk?: string; jdk?
 /** Does the editor's MCP server (Unreal 5.8, port 8000) answer? */
 async function mcpUp(): Promise<boolean> {
   try {
+    // This computer only (loopback). nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
     const r = await fetch("http://127.0.0.1:8000/mcp", { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }), signal: AbortSignal.timeout(2000) });
     return r.status < 500;
   } catch {

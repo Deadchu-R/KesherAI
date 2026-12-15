@@ -54,7 +54,7 @@ export function keySeal(key: Uint8Array, text: string): string {
 export function keyUnseal(key: Uint8Array, text: string): string {
   if (!text.startsWith(KEY_TAG)) throw new Error("Not sealed with the server key.");
   const raw = Buffer.from(text.slice(KEY_TAG.length), "base64");
-  const d = createDecipheriv("aes-256-gcm", key, raw.subarray(0, 12));
+  const d = createDecipheriv("aes-256-gcm", key, raw.subarray(0, 12), { authTagLength: 16 });
   d.setAuthTag(raw.subarray(12, 28));
   return Buffer.concat([d.update(raw.subarray(28)), d.final()]).toString("utf8");
 }
