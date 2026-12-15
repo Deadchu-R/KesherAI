@@ -47,6 +47,12 @@ export type ConnectReason =
 /** A button the sheet offers: turn Tailscale on, open the PC through the hub, wake the PC, try again. */
 export type ConnectAction = "tailscale" | "hub" | "wake" | "retry";
 
+/** When KesherAI may turn Tailscale on by itself: never by default (Roee 15.12 — the VPN on the phone also blocks other apps); "ask" means only the sheet's button, "auto" keeps the old automatic try. */
+export type TailscaleMode = "never" | "ask" | "auto";
+
+/** Whether the phone's Tailscale VPN was turned on by KesherAI (so it can be turned off on disconnect). */
+export const TS_VPN_FLAG = "kesherai-ts-vpn";
+
 /** A text in Hebrew and English. */
 export interface Words {
   he: string;
@@ -163,19 +169,32 @@ export function connectChecks(f: ConnectFacts, at: number): ConnectCheck[] {
 }
 
 /**
- * Whether to try turning Tailscale on by itself: the direct link failed, the device has internet, the PC has a
- * Tailscale address, the PC is not known to be away, the device is not on the home network (there the home address
- * is the way), and it was not tried in the last 10 minutes (so it never loops).
+ * Whether to try turning Tailscale on by itself: only when the mode is "auto" (the person allowed it in Settings ›
+ * Connection), the direct link failed, the device has internet, the PC has a Tailscale address, the PC is not known
+ * to be away, the device is not on the home network (there the home address is the way), and it was not tried in the
+ * last 10 minutes (so it never loops). "ask" and "never" (the default) never connect by themselves.
  *
  * @param f - What was found out.
- * @param o - Whether this device is on the PC's home network, and when it was last tried (ms).
+ * @param o - The mode (default "never"), whether this device is on the PC's home network, and when it was last tried (ms).
  * @param now - Now (ms).
  * @returns True to send the Tailscale "connect" by itself.
  */
-export function shouldAutoTailscale(f: ConnectFacts, o: { atHome?: boolean; lastTried?: number }, now: number): boolean {
+export function shouldAutoTailscale(f: ConnectFacts, o: { mode?: TailscaleMode; atHome?: boolean; lastTried?: number }, now: number): boolean {
+  if ((o.mode ?? "never") !== "auto") return false;
   if (f.direct !== "fail" || f.internet === false || !f.hasTailscalePath || o.atHome) return false;
   if (f.pcOnHub && f.pcOnHub !== "online") return false;
   return !o.lastTried || now - o.lastTried > 10 * 60_000;
+}
+
+/**
+ * Whether to turn the Tailscale VPN off now: only when KesherAI is the one that turned it on (so we never disconnect
+ * a VPN the person started for something else).
+ *
+ * @param onByUs - KesherAI turned Tailscale on during this session.
+ * @returns True to send the Tailscale "disconnect".
+ */
+export function shouldDisconnectTailscale(onByUs: boolean): boolean {
+  return onByUs;
 }
 
 /** The Android plugin's two calls (apps/android/plugins/tailscale): Tailscale's own broadcast, and opening its app. */
