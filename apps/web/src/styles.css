@@ -737,6 +737,30 @@ html, body { overflow-x: hidden; }
 
 /* ---------- modern polish: light instead of lines, glass top bar, softer controls ---------- */
 .appbar { background: color-mix(in srgb, var(--bg) calc(0.72 * 100%), transparent); backdrop-filter: saturate(140%) blur(14px); -webkit-backdrop-filter: saturate(140%) blur(14px); border-bottom-color: var(--border); }
+/* Fade scroll content into the chrome without covering controls or catching input. */
+.appbar::after, .conv-split > .chat::before, .composer:not(.home-composer)::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: var(--sp-4);
+  pointer-events: none;
+}
+.appbar::after, .conv-split > .chat::before {
+  background: linear-gradient(to bottom, var(--bg), transparent);
+}
+.appbar::after { top: 100%; }
+/* The transcript scrolls separately below the app bar and conversation tools. */
+.conv-split > .chat::before {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex: none;
+  margin-bottom: calc(-1 * var(--sp-4));
+}
+.composer:not(.home-composer)::before {
+  bottom: 100%;
+  background: linear-gradient(to top, var(--bg), transparent);
+}
 .appbar-start, .app.sidebar-hidden .appbar-start { background: transparent; border-inline-end: 0; }
 .sidebar { background: var(--bg); border-inline-end: 1px solid var(--border); }
 .nav-link { border-radius: calc(9px * var(--r-scale, 1)); transition: background .12s, color .12s; }
