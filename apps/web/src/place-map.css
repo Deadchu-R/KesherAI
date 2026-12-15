@@ -1,0 +1,19 @@
+/* The personal place map (PlaceMap.tsx, Travel page › Map). Works at 390 px: the map box is full width. */
+.place-map { display: flex; flex-direction: column; gap: var(--sp-2); }
+.pm-box { position: relative; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-sm); touch-action: none; cursor: grab; user-select: none; }
+.pm-box canvas { display: block; }
+.pm-pin { position: absolute; transform: translate(-50%, -100%); min-width: 26px; height: 26px; padding: 0 4px; border-radius: 13px 13px 13px 2px; border: 2px solid #fff; background: #e0533d; color: #fff; font-size: 13px; line-height: 1; cursor: pointer; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
+.pm-pin.tried { background: #3a8f5c; }
+.pm-pin.on { outline: 3px solid var(--text); z-index: 2; }
+.pm-zoom { position: absolute; inset-inline-end: 8px; top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.pm-zoom button { width: 32px; height: 32px; padding: 0; border-radius: var(--radius-sm); background: var(--panel); border: 1px solid var(--border); color: var(--text); }
+.pm-tags { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.pm-tag { border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; background: var(--panel); color: var(--text); }
+.pm-tag.on { border-color: var(--text); font-weight: 600; }
+.pm-card { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.pm-card h3, .pm-merge h3 { margin: 0; }
+.pm-merge { display: flex; flex-direction: column; gap: var(--sp-2); }
+.pm-merge-row { display: flex; gap: var(--sp-2); align-items: flex-start; }
+.pm-sources { margin: 0; padding-inline-start: var(--sp-3); overflow-wrap: anywhere; }
+.pm-pick { cursor: pointer; }
+.pm-err { color: var(--danger, #c0392b); }
