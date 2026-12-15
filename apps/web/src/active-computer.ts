@@ -54,6 +54,9 @@ export interface ComputerRow {
   name: string;
   me: boolean;
   online: boolean;
+  canWake?: boolean;
+  waking?: boolean;
+  wakeTimedOut?: boolean;
   lastSeen?: string;
   version?: string;
   providerId?: string;

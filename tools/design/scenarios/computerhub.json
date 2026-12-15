@@ -140,8 +140,10 @@
                 "name": "Laptop-TLV",
                 "platform": "win32",
                 "me": false,
-                "online": true,
-                "models": 1,
+                "online": false,
+                "canWake": true,
+                "waking": true,
+                "models": 0,
                 "lastSeen": {
                   "$ago": "12m"
                 },
