@@ -1,8 +1,8 @@
 /**
- * Night lead watchdog (shared/night-lead-watchdog.ts; 14.12): between 23:00 and 08:00, every 2 hours, checks that
- * the lead session is alive (its last MCP tool call is recent enough). When it is not, wakes the lead with the night
- * plan from docs/HANDOFF.md / WORK_LIST and records the event so the morning report shows it. Does not use local
- * models outside the night window and never triggers approval prompts.
+ * Night lead watchdog (task r-20261214-07; the night 14→15.12, when the lead ended its turn at 01:04 and nothing started
+ * it again): between 23:00 and 08:00, every 2 hours, looks whether a lead that worked has gone silent, and starts it
+ * again the way a restart does (lead-session.ts `restart`), so only when the owner turned on `taskInbox.leadAutoResume`.
+ * A night on which no lead worked since KesherAI started is left alone. Every wake is kept in a small file.
  */
 import { readFile, writeFile } from "node:fs/promises";
 
@@ -10,8 +10,8 @@ import { readFile, writeFile } from "node:fs/promises";
 export interface NightWakeEvent {
   /** When the check ran (ms). */
   at: number;
-  /** The lead's last life sign before the wake (ms), if any. */
-  lastSeen?: number;
+  /** The lead's last life sign before the wake (ms). */
+  lastSeen: number;
   /** Why the lead was considered dead. */
   reason: string;
   /** Whether the wake succeeded. */
@@ -28,8 +28,8 @@ export interface NightLeadWatchdogDeps {
   now?: () => number;
   /** The lead's last life sign (ms), if any. */
   lastSeen?: () => number | undefined;
-  /** Reads the night plan (HANDOFF + WORK_LIST); returns empty when unavailable. */
-  readPlan?: () => Promise<string>;
+  /** Whether the owner let KesherAI start the lead by itself (absent: yes, as in tests). */
+  enabled?: () => boolean;
   /** Wakes the lead with the given prompt; rejects on failure. */
   wake?: (prompt: string) => Promise<void>;
   /** Tells the owner (phone and PC) about a wake attempt. */
@@ -56,11 +56,19 @@ export function inNightWindow(d: Date): boolean {
   return h >= NIGHT_START_HOUR || h < NIGHT_END_HOUR;
 }
 
-/** Builds the wake prompt from the night plan. */
-export function buildWakePrompt(plan: string): string {
-  const trimmed = plan.trim();
-  if (!trimmed) return "Night watchdog: the lead session stopped overnight. Resume the night plan from docs/HANDOFF.md and docs/WORK_LIST.md.";
-  return `Night watchdog: the lead session stopped overnight. Resume with this plan:\n\n${trimmed}`;
+/**
+ * The prompt of a lead started again at night: where the plan is and what to check first (the files are named, never
+ * pasted: the work list alone is far too long for a prompt).
+ *
+ * @param lastSeen - The lead's last life sign (ms).
+ */
+export function nightWakePrompt(lastSeen: number): string {
+  return [
+    `You are KesherAI's lead (Claude Code). The previous lead session went silent at ${new Date(lastSeen).toISOString()} during the night; KesherAI started you to carry on.`,
+    "1. Read AGENTS.md, then read the lead channel (kesher_lead_inbox) and search docs/HANDOFF.md and docs/WORK_LIST.md for the night plan (search, do not read whole files).",
+    "2. Check what already finished (git log, the task inbox: kesher_tasks) and carry on from the next open item; do not redo finished items.",
+    "3. Do nothing that needs an approval prompt; skip such steps and list them for the morning report. If nothing is open, post one line with kesher_lead_reply and stop.",
+  ].join("\n");
 }
 
 /** The night lead watchdog: timer, events and one check. */
@@ -70,7 +78,7 @@ export class NightLeadWatchdog {
   private saving?: Promise<void>;
   private loaded = false;
 
-  /** Creates the watchdog with optional file, clock, lead checker, plan reader, wake function and notifier. */
+  /** Creates the watchdog from its file, clock, life sign, switch, wake function and notifier. */
   constructor(private readonly d: NightLeadWatchdogDeps = {}) {}
 
   private now(): number {
@@ -116,25 +124,24 @@ export class NightLeadWatchdog {
   }
 
   /**
-   * One check: runs only inside the night window. When the lead is silent for too long, wakes it with the night plan
+   * One check: runs only inside the night window. When a lead that worked is silent for too long, starts it again
    * and records the event.
    *
    * @returns The event recorded, or undefined when nothing happened.
    */
   async tick(): Promise<NightWakeEvent | undefined> {
     const now = this.now();
-    if (!inNightWindow(new Date(now))) return undefined;
-    await this.load();
+    if (!inNightWindow(new Date(now)) || this.d.enabled?.() === false) return undefined;
     const lastSeen = this.d.lastSeen?.();
-    const silentFor = lastSeen ? now - lastSeen : Infinity;
-    if (silentFor < DEAD_AFTER_MS) return undefined;
-    const reason = lastSeen ? `silent for ${Math.round(silentFor / 60_000)} min` : "no life sign since start";
+    // No lead worked since KesherAI started: nothing to carry on (a lead cut off by a restart has its own resume note).
+    if (lastSeen === undefined || now - lastSeen < DEAD_AFTER_MS) return undefined;
+    await this.load();
+    const reason = `silent for ${Math.round((now - lastSeen) / 60_000)} min`;
     let ok = false;
     let error: string | undefined;
     try {
-      const plan = (await this.d.readPlan?.()) ?? "";
       if (!this.d.wake) throw new Error("no way to wake the lead on this PC");
-      await this.d.wake(buildWakePrompt(plan));
+      await this.d.wake(nightWakePrompt(lastSeen));
       ok = true;
       this.d.notify?.("שיחת הניהול נעצרה בלילה — KesherAI הפעיל אותה שוב עם תוכנית הלילה.");
     } catch (e) {

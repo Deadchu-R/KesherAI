@@ -112,6 +112,7 @@ import { QUICK_DEVICES, QUICK_PROVIDER, QuickEngines, type QuickDevice } from ".
 import { FREE_PROVIDER_IDS, freeProvider } from "./free-cloud-catalog.js";
 import { freeCloudFileStore } from "./routes/free-cloud.js";
 import { nextInLineTitle } from "./inbox-runner.js";
+import { NightLeadWatchdog } from "./night-lead-watchdog.js";
 import { answerFromHub, editFromApp, isDangerousReason, userOnlyApproval } from "./hub-approvals.js";
 import { boardCommand } from "./hub-board.js";
 import { agentLabelCommand, inboxCommand } from "./hub-commands.js";
@@ -926,33 +927,18 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // The lead session (lead-session.ts; 14.12): an active lead holds install-when-free (20 min of quiet ends it, 2 h caps
   // it), is written down before any restart and resumed after it. The main app only, never a worker.
   if (!options.worker) services.leadSession = await buildLeadSession(paths.root, services);
-    // Night lead watchdog (night-lead-watchdog.ts; 14.12): between 23:00 and 08:00, every 2 hours, checks that the lead
-    // session is alive and wakes it with the night plan when it is not. Main app only, never a worker.
-    if (!options.worker) {
-      const { NightLeadWatchdog } = await import("./night-lead-watchdog.js");
-      const nightDog = new NightLeadWatchdog({
-        file: join(paths.root, "night-lead-watchdog.json"),
-        lastSeen: () => services.leadSession?.last(),
-        readPlan: async () => {
-          const repo = config.taskInbox.repo;
-          if (!repo) return "";
-          const [handoff, workList] = await Promise.all([
-            readFile(join(repo, "docs", "HANDOFF.md"), "utf8").catch(() => ""),
-            readFile(join(repo, "docs", "WORK_LIST.md"), "utf8").catch(() => ""),
-          ]);
-          return [handoff, workList].filter(Boolean).join("\n\n---\n\n");
-        },
-        wake: async (prompt) => {
-          const inbox = services.leadInbox;
-          if (!inbox) throw new Error("no lead inbox");
-          inbox.send("night-watchdog", prompt);
-        },
-        notify: (text) => services.notifier?.send({ title: "Night lead watchdog", body: text, category: "tasks" }),
-      });
-      await nightDog.load();
-      nightDog.start();
-      services.nightLeadWatchdog = nightDog;
-    }
+  // The night lead watchdog (night-lead-watchdog.ts): 23:00–08:00, every 2 hours, a lead that went silent is started again.
+  if (services.leadSession) {
+    const lead = services.leadSession;
+    services.nightLeadWatchdog = new NightLeadWatchdog({
+      file: join(paths.root, "night-lead-watchdog.json"),
+      lastSeen: () => lead.last(),
+      enabled: () => config.taskInbox?.leadAutoResume === true,
+      wake: (prompt) => lead.restart(prompt),
+      notify: (text) => void services.notifier.send({ phone: true, title: "שיחת הניהול", body: text, path: "#/lead" }).catch(() => undefined),
+    });
+    services.nightLeadWatchdog.start();
+  }
   // KesherAI's tools for other AI apps (MCP): the registry reads the chat's tool list; gated by the connector opt-in and the area switches.
   services.toolExposure = new ToolExposure({
     catalog: () => services.conversations.exposableTools(),
@@ -1913,7 +1899,10 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // Background work started before the app existed: the reader's timer stops, and the gate's plan restore is awaited,
   // so nothing touches the data folder after close (tests remove it right after; Windows refused while it was open).
   app.addHook("onClose", async () => { services.geminiReader?.stop(); await gateRestore; });
-  app.addHook("onClose", async () => services.leadSession?.stop());
+  app.addHook("onClose", async () => {
+    services.leadSession?.stop();
+    services.nightLeadWatchdog?.stop();
+  });
   app.addHook("onClose", async () => claudeUsage.stop());
   app.addHook("onClose", async () => pcAlive.stop());
   app.addHook("onClose", async () => services.cpuModels?.stop());

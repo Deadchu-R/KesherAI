@@ -67,6 +67,24 @@ export class LeadSession {
     this.lastSeen = at;
   }
 
+  /**
+   * Starts the lead again now (the night watchdog). Counts as life from now, so a run that just started is not taken
+   * for a dead lead; a start that fails puts the last life sign back.
+   *
+   * @param prompt - What the new lead is told.
+   */
+  async restart(prompt: string): Promise<void> {
+    if (!this.d.wake) throw new Error("no way to start the lead on this PC");
+    const was = this.lastSeen;
+    this.lastSeen = this.now();
+    try {
+      await this.d.wake(prompt);
+    } catch (e) {
+      this.lastSeen = was;
+      throw e;
+    }
+  }
+
   /** When the lead last called KesherAI (ms), if since this start. */
   last(): number | undefined {
     return this.lastSeen;

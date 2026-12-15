@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { NightLeadWatchdog, inNightWindow, buildWakePrompt } from "./night-lead-watchdog.js";
+import { NightLeadWatchdog, inNightWindow, nightWakePrompt } from "./night-lead-watchdog.js";
 
 /** A fixed night-time clock (02:00 local). */
 const NIGHT_MS = new Date(2026, 11, 14, 2, 0, 0).getTime();
@@ -14,16 +14,10 @@ describe("inNightWindow", () => {
   test("boundary: 08:00 is outside", () => assert.ok(!inNightWindow(new Date(2026, 11, 14, 8, 0, 0))));
 });
 
-describe("buildWakePrompt", () => {
-  test("with plan includes it", () => {
-    const p = buildWakePrompt("## Night\n- task one");
-    assert.match(p, /task one/);
-    assert.match(p, /Night watchdog/);
-  });
-  test("empty plan falls back", () => {
-    const p = buildWakePrompt("");
-    assert.match(p, /docs\/HANDOFF\.md/);
-  });
+test("the wake prompt names the plan's files and never pastes them", () => {
+  const p = nightWakePrompt(NIGHT_MS);
+  assert.match(p, /docs\/HANDOFF\.md/);
+  assert.ok(p.length < 1500);
 });
 
 describe("NightLeadWatchdog", () => {
@@ -57,7 +51,6 @@ describe("NightLeadWatchdog", () => {
     const dog = new NightLeadWatchdog({
       now: () => NIGHT_MS,
       lastSeen: () => NIGHT_MS - 3 * 60 * 60_000, // 3 hours ago
-      readPlan: async () => "## Night\n- run the board",
       wake: async (p) => { wakes.push(p); },
       notify: (t) => { notes.push(t); },
     });
@@ -65,18 +58,26 @@ describe("NightLeadWatchdog", () => {
     assert.ok(ev, "an event was recorded");
     assert.equal(ev.ok, true);
     assert.equal(wakes.length, 1);
-    assert.match(wakes[0], /run the board/);
+    assert.match(wakes[0]!, /went silent/);
     assert.equal(notes.length, 1);
-    assert.match(notes[0], /שיחת הניהול/);
+    assert.match(notes[0]!, /שיחת הניהול/);
     const list = dog.list();
     assert.equal(list.length, 1);
-    assert.equal(list[0].ok, true);
+    assert.equal(list[0]!.ok, true);
+  });
+
+  test("tick leaves a night with no lead alone, and one where the owner did not turn it on", async () => {
+    let woke = 0;
+    const wake = async () => { woke++; };
+    assert.equal(await new NightLeadWatchdog({ now: () => NIGHT_MS, lastSeen: () => undefined, wake }).tick(), undefined);
+    assert.equal(await new NightLeadWatchdog({ now: () => NIGHT_MS, lastSeen: () => NIGHT_MS - 3 * 60 * 60_000, enabled: () => false, wake }).tick(), undefined);
+    assert.equal(woke, 0);
   });
 
   test("tick records a failed wake", async () => {
     const dog = new NightLeadWatchdog({
       now: () => NIGHT_MS,
-      lastSeen: () => undefined,
+      lastSeen: () => NIGHT_MS - 3 * 60 * 60_000,
       wake: async () => { throw new Error("spawn failed"); },
     });
     const ev = await dog.tick();
@@ -88,7 +89,7 @@ describe("NightLeadWatchdog", () => {
   test("tick without a wake function records failure", async () => {
     const dog = new NightLeadWatchdog({
       now: () => NIGHT_MS,
-      lastSeen: () => undefined,
+      lastSeen: () => NIGHT_MS - 3 * 60 * 60_000,
     });
     const ev = await dog.tick();
     assert.ok(ev);
