@@ -1,0 +1,278 @@
+{
+  "group": "גילוי מחברים · Explore",
+  "mocks": [
+    {
+      "url": "**/api/mcp",
+      "method": "GET",
+      "json": {
+        "presets": [
+          {
+            "id": "notion",
+            "name": "Notion",
+            "he": "חיפוש ועריכה של דפים ומסדי נתונים.",
+            "en": "Search and edit pages and databases.",
+            "transport": "http",
+            "url": "https://connector.invalid/mcp",
+            "signIn": true
+          },
+          {
+            "id": "github",
+            "name": "GitHub",
+            "he": "מאגרים, סוגיות ובקשות מיזוג.",
+            "en": "Repositories, issues, and pull requests.",
+            "transport": "http",
+            "url": "https://connector.invalid/mcp",
+            "signIn": true
+          },
+          {
+            "id": "linear",
+            "name": "Linear",
+            "he": "משימות, פרויקטים ותגובות.",
+            "en": "Issues, projects, and comments.",
+            "transport": "http",
+            "url": "https://connector.invalid/mcp",
+            "signIn": true
+          },
+          {
+            "id": "atlassian",
+            "name": "Jira & Confluence",
+            "he": "ניהול משימות ועבודה משותפת על דפים.",
+            "en": "Manage issues and collaborate on pages.",
+            "transport": "http",
+            "url": "https://connector.invalid/mcp",
+            "signIn": true
+          },
+          {
+            "id": "vercel",
+            "name": "Vercel",
+            "he": "פריסות ולוגים של פרויקטים.",
+            "en": "Project deployments and logs.",
+            "transport": "http",
+            "url": "https://connector.invalid/mcp",
+            "signIn": true
+          },
+          {
+            "id": "sentry",
+            "name": "Sentry",
+            "he": "מעקב אחר שגיאות באפליקציות.",
+            "en": "Track errors in your apps.",
+            "transport": "http",
+            "url": "https://connector.invalid/mcp",
+            "signIn": true
+          },
+          {
+            "id": "unreal",
+            "name": "Unreal Engine",
+            "he": "כלים לעבודה בעורך Unreal.",
+            "en": "Tools for working in the Unreal Editor.",
+            "transport": "http",
+            "url": "https://connector.invalid/mcp",
+            "signIn": true
+          },
+          {
+            "id": "filesystem",
+            "name": "Files",
+            "he": "גישה לתיקייה שתבחרו.",
+            "en": "Access a folder you choose.",
+            "transport": "stdio"
+          }
+        ],
+        "servers": [
+          {
+            "id": "sentry",
+            "preset": "sentry",
+            "name": "Sentry",
+            "transport": "http",
+            "enabled": true,
+            "signedIn": true,
+            "status": {
+              "state": "ready",
+              "tools": []
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "ExploreHebrew",
+      "title": "גילוי מחברים בעברית",
+      "titleEn": "Explore connectors in Hebrew",
+      "locale": "he",
+      "route": "#/explore",
+      "height": {
+        "desktop": 900,
+        "phone": 950
+      },
+      "steps": [
+        {
+          "wait": ".connector-directory-grid .connector-tile"
+        }
+      ]
+    },
+    {
+      "id": "ExploreEnglish",
+      "title": "גילוי מחברים באנגלית",
+      "titleEn": "Explore connectors in English",
+      "locale": "en",
+      "route": "#/explore",
+      "height": {
+        "desktop": 900,
+        "phone": 950
+      },
+      "steps": [
+        {
+          "wait": ".connector-directory-grid .connector-tile"
+        }
+      ]
+    },
+    {
+      "id": "ExploreLoading",
+      "title": "המחברים נטענים",
+      "titleEn": "Connector directory loading",
+      "locale": "en",
+      "route": "#/explore",
+      "height": {
+        "desktop": 900,
+        "phone": 950
+      },
+      "steps": [
+        {
+          "wait": ".connector-directory [aria-busy=true]"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/mcp",
+          "method": "GET",
+          "json": {
+            "presets": [],
+            "servers": []
+          },
+          "delayMs": 10000
+        }
+      ]
+    },
+    {
+      "id": "ExploreEmpty",
+      "title": "אין מחברים זמינים",
+      "titleEn": "Empty connector directory",
+      "locale": "he",
+      "route": "#/explore",
+      "height": {
+        "desktop": 900,
+        "phone": 950
+      },
+      "steps": [
+        {
+          "wait": ".connector-directory-state [role=status]"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/mcp",
+          "method": "GET",
+          "json": {
+            "presets": [],
+            "servers": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "ExploreError",
+      "title": "טעינת המחברים נכשלה",
+      "titleEn": "Connector directory with retry",
+      "locale": "en",
+      "route": "#/explore",
+      "height": {
+        "desktop": 900,
+        "phone": 950
+      },
+      "steps": [
+        {
+          "wait": ".connector-directory-state [role=alert]"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/mcp",
+          "method": "GET",
+          "json": {
+            "error": "Catalog unavailable"
+          },
+          "status": 503
+        }
+      ]
+    },
+    {
+      "id": "ExploreInChat",
+      "title": "גילוי מחברים בתוך הצ׳אט",
+      "titleEn": "Explore connectors in chat",
+      "locale": "he",
+      "route": "#/c/c35",
+      "height": {
+        "desktop": 900,
+        "phone": 950
+      },
+      "steps": [
+        {
+          "wait": ".item-card"
+        },
+        {
+          "click": ".item-card"
+        },
+        {
+          "wait": ".page-panel-body .connector-directory-grid .connector-tile"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/conversations/c35",
+          "method": "GET",
+          "json": {
+            "id": "c35",
+            "title": "גילוי מחברים",
+            "kind": "chat",
+            "mode": "ask",
+            "messageCount": 2,
+            "session": null,
+            "events": [
+              {
+                "seq": 1,
+                "type": "user",
+                "text": "פתח את ספריית המחברים",
+                "at": "2026-12-15T09:00:00Z"
+              },
+              {
+                "seq": 2,
+                "type": "tool_call",
+                "callId": "explore-1",
+                "name": "open_in_chat",
+                "input": {
+                  "item": "#/explore"
+                },
+                "at": "2026-12-15T09:00:00Z"
+              },
+              {
+                "seq": 3,
+                "type": "tool_result",
+                "callId": "explore-1",
+                "name": "open_in_chat",
+                "ok": true,
+                "output": "Opened in the chat: #/explore",
+                "at": "2026-12-15T09:00:00Z"
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/c35/events*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+        }
+      ]
+    }
+  ]
+}

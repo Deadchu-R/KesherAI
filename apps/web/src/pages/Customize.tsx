@@ -4,10 +4,12 @@ import { t } from "../i18n";
 const ConnectionsPage = lazy(() => import("./Connections").then((m) => ({ default: m.ConnectionsPage })));
 const PluginsPage = lazy(() => import("./Plugins").then((m) => ({ default: m.PluginsPage })));
 const PartsPage = lazy(() => import("./PartsPage").then((m) => ({ default: m.PartsPage })));
+const ExplorePage = lazy(() => import("./Explore").then((m) => ({ default: m.ExplorePage })));
 
 /** The tabs, each at the address it always had (links and pins keep working). */
 const TABS = [
   { href: "#/connections", label: "connections" },
+  { href: "#/explore", label: "exploreNav" },
   { href: "#/plugins", label: "pluginsNav" },
   { href: "#/parts", label: "partsNav" },
 ] as const;
@@ -31,7 +33,8 @@ export function CustomizePage({ hash }: { hash: string }) {
         ))}
       </nav>
       <Suspense fallback={<div className="page-loading" aria-busy="true" />}>
-        {tab.href === "#/connections" ? <ConnectionsPage /> : tab.href === "#/plugins" ? <PluginsPage /> : <PartsPage />}
+        {tab.href === "#/connections" ? <ConnectionsPage /> : tab.href === "#/explore" ? <ExplorePage />
+          : tab.href === "#/plugins" ? <PluginsPage /> : <PartsPage />}
       </Suspense>
     </div>
   );

@@ -51,6 +51,7 @@ const APP_VIEW = {
   models: lazy(() => import("./pages/Models").then((m) => ({ default: m.ModelsPage }))),
   parts: lazy(() => import("./pages/Customize").then((m) => ({ default: () => <m.CustomizePage hash="#/parts" /> }))),
   connections: lazy(() => import("./pages/Customize").then((m) => ({ default: () => <m.CustomizePage hash="#/connections" /> }))),
+  explore: lazy(() => import("./pages/Explore").then((m) => ({ default: m.ExplorePage }))),
   plugins: lazy(() => import("./pages/Customize").then((m) => ({ default: () => <m.CustomizePage hash="#/plugins" /> }))),
   remote: lazy(() => import("./pages/RemotePage").then((m) => ({ default: m.RemotePage }))),
   // Group 5, PC-only or platform pages (on the phone the PC-only ones are a card, see PcOnlyCard).

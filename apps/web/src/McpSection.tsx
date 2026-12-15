@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { api, isRemote } from "./api";
 import { getLocale, t, he$ } from "./i18n";
 import { toast } from "./library";
@@ -7,6 +7,7 @@ import { McpSignInCard } from "./chat/McpSignInCard";
 import { asleepBadge, checkConnectorUrl, connectorId, signInLine, type SignInInfo } from "./chat/connector-sign-in";
 import { clipboardWrite } from "./clipboard";
 import { startPolling } from "./poll";
+import { ConnectorDirectory, type DirectoryConnector } from "./ConnectorDirectory";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -58,14 +59,19 @@ function PinChanged({ id, change, remote, onDone }: { id: string; change: { adde
  * a form for any other server, or paste a Claude Desktop / Cursor config.
  */
 export function McpSection() {
-  const [servers, setServers] = useState<Server[]>([]);
-  const [presets, setPresets] = useState<Preset[]>([]);
+  const [catalog, setCatalog] = useState<{ status: "loading" | "error" } | { status: "ready"; servers: Server[]; presets: Preset[] }>({ status: "loading" });
+  const servers = catalog.status === "ready" ? catalog.servers : [];
+  const presets = catalog.status === "ready" ? catalog.presets : [];
+  const manageId = useId();
   const [adding, setAdding] = useState<Preset | "custom" | "import" | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [gh, setGh] = useState<{ configured: boolean; connected: boolean; login: string | null } | null>(null);
   const [ghDialog, setGhDialog] = useState(false);
   useEffect(() => void api<{ configured: boolean; connected: boolean; login: string | null }>("/api/github").then(setGh, () => undefined), []);
-  const load = () => api<{ servers: Server[]; presets: Preset[] }>("/api/mcp").then((r) => { setServers(r.servers); setPresets(r.presets); }, () => undefined);
+  const load = useCallback(() => api<{ servers: Server[]; presets: Preset[] }>("/api/mcp").then(
+    (result) => setCatalog({ ...result, status: "ready" }),
+    () => setCatalog((current) => current.status === "ready" ? current : { status: "error" }),
+  ), []);
   /** Adds the official GitHub MCP server with the account signed in above (Settings › Connections › GitHub). */
   const addGitHub = async () => {
     const preset = presets.find((x) => x.id === "github");
@@ -74,10 +80,9 @@ export function McpSection() {
     await load();
   };
   useEffect(() => {
-    void load();
-    const id = startPolling(load, 3000, { whenHidden: "pause", skipFirst: true });
-    return id;
-  }, []);
+    const stop = startPolling(load, 3000, { whenHidden: "pause" });
+    return stop;
+  }, [load]);
 
   const remote = isRemote();
   /** On the PC: the system browser. On the phone: the PC's browser, shown here to drive (the answer stays on the PC). */
@@ -88,16 +93,37 @@ export function McpSection() {
     await load();
   };
   const unused = presets.filter((p) => !servers.some((s) => s.preset === p.id || s.id === p.id));
+  const connectors: DirectoryConnector[] = [
+    ...servers.map((s) => {
+      const preset = presets.find((p) => p.id === (s.preset ?? s.id));
+      return {
+        id: s.id, preset: s.preset, name: s.name, configured: true,
+        he: preset?.he ?? "מחבר שהוספתם ל-KesherAI.",
+        en: preset?.en ?? "A connector you've added to KesherAI.",
+        open: () => document.getElementById(`${manageId}-${s.id}`)?.focus(),
+      };
+    }),
+    ...unused.map((p) => ({
+      ...p,
+      open: () => {
+        if (p.id === "github" && gh?.connected) void addGitHub();
+        else if (p.id === "github" && gh?.configured) setGhDialog(true);
+        else setAdding(p);
+      },
+    })),
+  ];
 
   return (
-    <section className="card stack">
-      <h2>{t("mcpTitle")}</h2>
-      <p className="muted small">{t("mcpIntro")}</p>
+    <section className="card stack connector-hub">
+      <ConnectorDirectory state={catalog.status === "ready" ? { status: "ready", connectors } : catalog.status === "loading"
+        ? { status: "loading" }
+        : { status: "error", retry: () => { setCatalog({ status: "loading" }); void load(); } }} />
 
       {servers.length > 0 && (
         <div className="mcp-list">
+          <h3>{L("המחברים שלי", "My connectors")}</h3>
           {servers.map((s) => (
-            <div key={s.id} className="mcp-row">
+            <div key={s.id} className="mcp-row" id={`${manageId}-${s.id}`} tabIndex={-1}>
               <div className="row">
                 <strong className="grow">{s.name}</strong>
                 <span className={`pill ${STATE_CLASS[s.status.state]}`} title={s.status.error}>{t(`mcpState_${s.status.state.replace(/-/g, "_")}` as "mcpState_ready", { n: String(s.status.tools.length) })}</span>
@@ -140,17 +166,7 @@ export function McpSection() {
         </div>
       )}
 
-      {unused.length > 0 && (
-        <div className="mcp-presets">
-          {unused.map((p) => (
-            <button key={p.id} type="button" className="mcp-preset" onClick={() => (p.id === "github" && gh?.connected ? void addGitHub() : p.id === "github" && gh?.configured ? setGhDialog(true) : setAdding(p))} title={getLocale() === "he" ? p.he : p.en}>
-              <strong>{p.name}</strong>
-              <span className="muted small">{getLocale() === "he" ? p.he : p.en}</span>
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="row">
+      <div className="row connector-hub-actions">
         <button type="button" className="mcp-add-url" onClick={() => setAdding("custom")}>{L("הוסף מחבר לפי כתובת", "Add a connector by URL")}</button>
         <button type="button" onClick={() => setAdding("import")}>{t("mcpImport")}</button>
       </div>

@@ -40,6 +40,7 @@ const SETTINGS_PAGES: Readonly<Record<string, { he: string; en: string }>> = {
   models: { he: "מודלים", en: "Models" },
   parts: { he: "חלקי KesherAI", en: "Parts" },
   connections: { he: "חיבורים", en: "Connections" },
+  explore: { he: "גילוי מחברים", en: "Explore connectors" },
   plugins: { he: "תוספים", en: "Plugins" },
   settings: { he: "הגדרות", en: "Settings" },
   remote: { he: "שלט מרחוק", en: "Remote" },

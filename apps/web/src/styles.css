@@ -2977,6 +2977,7 @@ html.handheld .palette-list button { min-height: 44px; }
 
 /* Customize: one row of tabs over Connections, Plugins and Parts (each its own page below). */
 .customize-tabs { padding: var(--sp-2) 28px 0; }
+.customize-tabs a { min-block-size: 44px; min-inline-size: 44px; }
 @media (max-width: 760px) { .customize-tabs { padding: var(--sp-1) var(--sp-4) 0; } }
 
 /* Short screens (a laptop at 860 px): the recent chats keep at least 40% of the sidebar, and the pinned tools above
@@ -5290,7 +5291,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
   .settings-search input { height: 40px; }
   .row:has(> strong.grow + .segmented) > strong.grow { flex: 1 1 auto; }
   details > summary.muted.small { min-height: 40px; display: flex; align-items: center; }
-  .page button:not(.link):not(.chip):not(.chip-text):not(.model-chip) { min-height: 40px; }
+  .page button:not(.link):not(.chip):not(.chip-text):not(.model-chip):not(:where(.connector-hub button)) { min-height: 40px; }
   /* Phone UI check (scripts/ui-overflow-check.mjs): finger-size chips in the task inbox, the composer's model menu and the study back link. */
   .tinbox .chip-text, .tinbox-gcli-hours .chip-text, .tinbox-fo-item .chip-text { min-height: 40px; min-width: 40px; }
   .model-where button { min-height: 40px; }

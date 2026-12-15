@@ -98,6 +98,7 @@ for (const [route, he, en] of LIST_AND_TOOL_PAGES) {
 // Groups 2 and 5: settings pages and the PC-only or platform pages.
 const GROUP_2_AND_5_PAGES: Array<[string, string, string]> = [
   ["models", "מודלים", "Models"], ["parts", "חלקי KesherAI", "Parts"], ["connections", "חיבורים", "Connections"], ["plugins", "תוספים", "Plugins"],
+  ["explore", "גילוי מחברים", "Explore connectors"],
   ["settings", "הגדרות", "Settings"], ["remote", "שלט מרחוק", "Remote"],
   ["games", "משחקים", "Games"], ["stremio", "Stremio", "Stremio"], ["unreal", "Unreal", "Unreal"], ["unity", "Unity", "Unity"], ["godot", "Godot", "Godot"],
   ["training", "אימון", "Training"], ["community", "קהילה", "Community"], ["apps", "אפליקציות", "Apps"], ["watch", "מסך חי", "Watch"], ["inbox", "תיבת התראות", "Inbox"],

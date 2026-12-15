@@ -399,7 +399,7 @@ export function App() {
   else if (hash === "#/docs" || hash.startsWith("#/docs/")) page = <DocsPage key={hash} {...(hash.length > 7 ? { id: hash.slice(7) } : {})} />;
   else if (hash === "#/slides" || hash.startsWith("#/slides/")) page = <SlidesPage key={hash} {...(hash.length > 9 ? { id: hash.slice(9) } : {})} />;
   else if (hash === "#/training") page = <TrainingPage />;
-  else if (hash === "#/parts" || hash === "#/connections" || hash === "#/plugins") page = <CustomizePage hash={hash} />;
+  else if (hash === "#/parts" || hash === "#/connections" || hash === "#/plugins" || hash === "#/explore") page = <CustomizePage hash={hash} />;
   else if (hash === "#/apps") page = <AppsPage />;
   else if (hash === "#/mini-apps") page = <MiniAppsPage />;
   // The older "Pages" are documents now (same ids): old links and pins open them.
