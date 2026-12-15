@@ -366,16 +366,18 @@ export const KesherConfigSchema = z.object({
         })
         .prefault({}),
       // Gemini code (inbox-runner.ts): the free AI Studio Gemini key as a code executor for S/M tasks without sensitive content.
-      geminiCode: z
-        .object({
-          enabled: z.boolean().default(true),
-          // A Gemini Flash model of the "gemini" connection (`gemini/<id>`).
-          model: z.string().regex(/^gemini\/[\w.:-]+$/).max(120).default("gemini/gemini-2.5-flash"),
-          dailyCap: z.number().int().min(0).max(500).default(30),
-          // The free tier may train on prompts: only low-risk non-security tasks go there; off stops them.
-          freeTrainingOk: z.boolean().default(true),
-        })
-        .prefault({}),
+              geminiCode: z
+                .object({
+                  enabled: z.boolean().default(true),
+                  // A Gemini Flash model of the "gemini" connection (`gemini/<id>`).
+                  model: z.string().regex(/^gemini\/[\w.:-]+$/).max(120).default("gemini/gemini-2.5-flash"),
+                  dailyCap: z.number().int().min(0).max(500).default(30),
+                  // The free tier may train on prompts: only low-risk non-security tasks go there; off stops them.
+                  freeTrainingOk: z.boolean().default(true),
+                  // Free-Tier Safe Mode: when on, paid-only models, Search/Maps grounding on Gemini 3+/4, and Batch/Flex routes are stripped before dispatch.
+                  freeTierSafeMode: z.boolean().default(false),
+                })
+                .prefault({}),
       // Gemini chat (chat-code.ts): a chat agent of the Gemini connector takes small low-risk code tasks and sends diffs.
       geminiChat: z
         .object({

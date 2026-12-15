@@ -15,7 +15,7 @@ import { stableTools } from "./stable-tools.js";
 import { fetchOk, readSSE } from "./sse.js";
 import { SERIAL_PROVIDERS, providerLine } from "./rate-limit.js";
 import { ThinkSplitter } from "./think-split.js";
-import { GROUNDING_MODELS, GROUNDING_REDIRECT_HOST, groundingBody, groundingError, parseGrounding, type GroundedHit } from "./gemini-grounding.js";
+import { GROUNDING_MODELS, GROUNDING_REDIRECT_HOST, groundingBody, groundingError, isGeminiPaidOnly, parseGrounding, type GroundedHit } from "./gemini-grounding.js";
 
 /**
  * Provider for any server that speaks the OpenAI Chat Completions API.
@@ -51,9 +51,11 @@ export class OpenAICompatibleProvider implements Provider {
   /** Set for llama.cpp's server: how many slots it has now (see {@link llamaCppFields}). */
   private readonly llamaCpp?: { slots?: () => number; parallelChats?: () => number };
   /** Google's Gemini API only: the key, for the native search-grounding request ({@link googleSearch}). Never logged. */
-  private readonly geminiKey?: string;
-  /** Set only on a Gemini API connection with a key: Google Search grounding (see {@link Provider.webSearch}). */
-  readonly webSearch?: (query: string, signal?: AbortSignal) => Promise<GroundedHit[]>;
+      private readonly geminiKey?: string;
+      /** Free-Tier Safe Mode: when true, paid-only models, Search/Maps grounding and Batch/Flex routes are stripped before dispatch. */
+      private readonly geminiSafeMode: boolean;
+      /** Set only on a Gemini API connection with a key: Google Search grounding (see {@link Provider.webSearch}). */
+      readonly webSearch?: (query: string, signal?: AbortSignal) => Promise<GroundedHit[]>;
 
   /**
    * @param config - Needs `baseUrl` ending in `/v1` (or the API's equivalent).
@@ -73,9 +75,13 @@ export class OpenAICompatibleProvider implements Provider {
     // to name themselves instead of a generic HTTP library (opencode.ai/docs/console/go, "Where can I use it").
     this.sessionHeader = /(^|\.)opencode\.ai$/i.test(hostOf(this.baseUrl));
     if (config.apiKey && hostOf(this.baseUrl) === "generativelanguage.googleapis.com") {
-      this.geminiKey = config.apiKey;
-      this.webSearch = (query, signal) => this.googleSearch(query, signal);
-    }
+            this.geminiKey = config.apiKey;
+            this.geminiSafeMode = !!config.options?.freeTierSafeMode;
+            // Free-Tier Safe Mode: disable Search/Maps grounding entirely when on.
+            this.webSearch = this.geminiSafeMode ? undefined : (query, signal) => this.googleSearch(query, signal);
+          } else {
+            this.geminiSafeMode = false;
+          }
     this.headers = {
       "content-type": "application/json",
       ...(this.sessionHeader ? { "user-agent": "KesherAI/1.0" } : {}),
@@ -118,8 +124,12 @@ export class OpenAICompatibleProvider implements Provider {
    */
   private async googleSearch(query: string, signal?: AbortSignal): Promise<GroundedHit[]> {
     const root = this.baseUrl.replace(/\/openai$/, "");
+    // Free-Tier Safe Mode: strip paid-only models and block Search/Maps grounding on Gemini 3+/4 before dispatch.
+    const safeMode = !!this.geminiSafeMode;
+    const models = safeMode ? GROUNDING_MODELS.filter((m) => !isGeminiPaidOnly(m)) : [...GROUNDING_MODELS];
+    if (safeMode && models.length === 0) throw new Error("Gemini search: Free-Tier Safe Mode blocks all grounding models.");
     let last = "Gemini search: no model answered.";
-    for (const model of GROUNDING_MODELS) {
+    for (const model of models) {
       const res = await fetch(`${root}/models/${model}:generateContent`, {
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": this.geminiKey! },
@@ -151,7 +161,7 @@ export class OpenAICompatibleProvider implements Provider {
   async listModels(signal?: AbortSignal): Promise<ModelInfo[]> {
     const res = await fetchOk(`${this.baseUrl}/models`, { headers: this.headers, signal });
     const json = (await res.json()) as { data?: Array<{ id: string; owned_by?: string }> };
-    return (json.data ?? []).map((m) => ({
+    const all = (json.data ?? []).map((m) => ({
       id: makeModelId(this.id, m.id),
       providerId: this.id,
       providerModelId: m.id,
@@ -160,6 +170,9 @@ export class OpenAICompatibleProvider implements Provider {
       location: this.location,
       ...(m.owned_by ? { details: { ownedBy: m.owned_by } } : {}),
     }));
+    // Free-Tier Safe Mode: strip paid-only Gemini models and Batch/Flex endpoints before they reach the UI or dispatcher.
+    if (!this.geminiSafeMode) return all;
+    return all.filter((m) => !isGeminiPaidOnly(m.providerModelId) && !/:batch$|:batchPredict$|:predict$/i.test(m.providerModelId));
   }
 
   /** @inheritDoc */
