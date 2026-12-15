@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261215-43 | Gemini research: KesherAI controls an Android phone from the PC over USB/ADB (scrcpy-style screen, debug, shell, AI agent) and any provider drives the phone age | [r-20261215-43.md](r-20261215-43.md) |
 | r-20261215-33 | Gemini research: Screen-aware co-pilot that both proactively suggests and acts on request (like OpenAI Skydive): live screen video vs screenshots, local+cloud s | [r-20261215-33.md](r-20261215-33.md) |
 | r-20261214-66 | Gemini research: Share a place from social media to KesherAI: identify the place in a Reel/post, pin it on a personal map, plan trips from saved places | [r-20261214-66.md](r-20261214-66.md) |
 | r-20261214-57 | Gemini research: Social-to-Map Place Extraction and Trip Planning Plan for KesherAI | [r-20261214-57.md](r-20261214-57.md) |
