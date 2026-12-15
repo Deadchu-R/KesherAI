@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { applySetting, currentSetting, settingsTool } from "./chat-tools-settings.js";
 import type { KesherConfig } from "./config.js";
 
-const config = () => ({ meetings: { keepRecording: false, keepRecordingDays: 30, speakers: true }, notifications: { desktop: true, minSeconds: 60 }, speech: { language: "auto" }, activeModels: {}, remote: { enabled: false } }) as unknown as KesherConfig;
+const config = () => ({ meetings: { keepRecording: false, keepRecordingDays: 30, speakers: true }, notifications: { desktop: true, minSeconds: 60 }, speech: { language: "auto" }, activeModels: {}, taskInbox: {}, remote: { enabled: false } }) as unknown as KesherConfig;
 
 test("change_setting: only listed keys, checked values, always a card with old → new", async () => {
   const c = config();
@@ -17,6 +17,7 @@ test("change_setting: only listed keys, checked values, always a card with old �
   assert.match(await applySetting(c, "speech.language", "he; rm -rf", save), /^Not changed/);
   assert.match(await applySetting(c, "activeModels.image", "sdcpp/x/y.gguf", save), /→ sdcpp\/x\/y.gguf/);
   assert.equal(saved, 2);
+  assert.match(await applySetting(c, "taskInbox.leadAutoResume", true, save), /\(not set\) → true/);
   const tool = settingsTool(c, save);
   assert.equal(tool.spec.name, "change_setting");
   assert.match(tool.askFirst!({ key: "meetings.keepRecording", value: true }) ?? "", /false → true/, "the card always shows old → new");

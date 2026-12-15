@@ -135,7 +135,7 @@ export function buildDispatchEngine(p: { dir: string; config: KesherConfig; bina
         if (cur?.key !== key) {
           await drop();
           const engine = await make(binaryPath, threads);
-          const loading = engine.load(file).catch((e) => {
+          const loading = engine.load(file, { kind: "request", by: "the task dispatcher" }).catch((e) => {
             p.log(`dispatcher model: ${e instanceof Error ? e.message : String(e)}`);
             if (cur?.engine === engine) cur = undefined;
             throw e;

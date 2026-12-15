@@ -327,7 +327,8 @@ export async function mcpServerRoutes(app: FastifyInstance, s: KesherServices): 
         const tool = toolsOf(s).find((t) => t.name === params?.name);
         if (!tool) return fail(-32602, `Unknown tool: ${String(params?.name)}`);
         // The lead session works through these tools: a life sign that holds an update and resumes it (lead-session.ts).
-        s.leadSession?.seen();
+        // Quick answers come from outside programs (a game's players), not from a lead.
+        if (tool.name !== "kesher_ask") s.leadSession?.seen();
         const abort = new AbortController();
         reply.raw.on("close", () => !reply.raw.writableFinished && abort.abort());
         try {

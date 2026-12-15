@@ -52,7 +52,7 @@ export class SideEngine {
     if (!binary) throw new Error("Install the engine first (Models → Chat).");
     await this.stop();
     this.engine = new LlamaEngine({ label: "beside the main model", dir: this.deps.dir, binaryPath: binary, ...(this.deps.version ? { version: this.deps.version } : {}), port: await freePort(), args: [...this.deps.args, ...(opts.extraArgs ?? [])], parallel: opts.parallel ?? 1, ...(this.deps.gpuPlan ? { gpuPlan: this.deps.gpuPlan } : {}) });
-    await this.engine.load(modelPath);
+    await this.engine.load(modelPath, { kind: "request", by: "a model beside the main one" });
     this.deps.registry.remove(SIDE_PROVIDER);
     this.deps.registry.add({ id: SIDE_PROVIDER, type: "openai-compatible", name: "KesherAI engine, beside (llama.cpp)", location: "local", baseUrl: this.engine.baseUrl, apiKey: this.engine.apiKey, options: { llamaCpp: { slots: () => this.engine?.slots() ?? 0 } } });
     return SideEngine.idOf(modelPath);

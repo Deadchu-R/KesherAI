@@ -1,7 +1,7 @@
 /**
  * The PC's side of the lead session and updates (shared/lead-session.ts; 14.12, when the midnight install-when-free cut
  * off the Claude Code session that led the night). Life signs are the lead's tool calls on KesherAI's MCP server
- * ({@link LeadSession.seen}, routes/mcp-server.ts). The update waiter reads {@link LeadSession.hold}; before any restart
+ * and through the cloud connector, quick answers aside ({@link LeadSession.seen}, routes/mcp-server.ts, hub-connector.ts). The update waiter reads {@link LeadSession.hold}; before any restart
  * the resume board asks {@link LeadSession.beforeRestart} to write the resume note; after the start
  * {@link LeadSession.tick} (every minute) tells the lead in its channel that KesherAI is back, and starts it again with
  * its plan when it does not come back by itself. While an update waits (the drain), an active lead is told once to finish

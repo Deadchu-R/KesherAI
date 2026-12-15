@@ -112,14 +112,13 @@ const REASON_TEXT: Record<LoadKind, string> = {
  */
 export async function loadModel(s: KesherServices, modelPath: string, name?: string, why: LoadReason = { kind: "chosen" }): Promise<string> {
   s.engine.note(`loading ${basename(modelPath)} (${why.kind === "helper" && why.back ? "back after a sub-agent" : REASON_TEXT[why.kind]}${why.chats?.length ? `: "${why.chats.join('", "')}"` : ""}${why.helper ? `: ${why.helperKind ? `${why.helperKind} agent` : "sub-agent"}, "${why.helper}"` : ""})`);
-  s.engine.loadedFor = { ...why, at: Date.now() };
   // Before too: the guard checks every few seconds, and a load takes up to a minute; after a long idle time it
   // stopped the server while it was still loading (found on the PC: "stopped: unused for a while" twice in a row).
   s.guard.touch("llamacpp");
   // A big model (8 GB and more) is a heavy job: it waits for a running build or install, and they wait for it.
   const big = ((await stat(modelPath).catch(() => undefined))?.size ?? 0) >= 8 * 1024 ** 3;
-  if (big) await heavyGate.run({ en: `loading ${basename(modelPath)}`, he: `טעינת המודל ${basename(modelPath)}` }, () => s.engine.load(modelPath));
-  else await s.engine.load(modelPath);
+  if (big) await heavyGate.run({ en: `loading ${basename(modelPath)}`, he: `טעינת המודל ${basename(modelPath)}` }, () => s.engine.load(modelPath, why));
+  else await s.engine.load(modelPath, why);
   // A model just loaded is in use: without this, the idle unloader (20 minutes by default) stopped it seconds after
   // loading when nothing had run for a while (found on the PC: Qwen3.6 loaded, then unloaded 3 s later).
   s.guard.touch("llamacpp");

@@ -749,15 +749,16 @@ export class TaskInbox {
   }
 
   /**
-   * The window closed: each running task the user did not start by hand is stopped (at this safe point, the loop's
+   * The window closed: each task running on the local model that the user did not start by hand is stopped (at this safe point, the loop's
    * 5-minute look) and goes back to the queue with {@link WINDOW_NOTE}, not as a failure. Its work so far is kept as a
    * partial branch, and the next run continues from it. Board work of self-work is the worker's own and is left alone.
    */
   private async closeWindow(): Promise<void> {
     if (!this.windowClosed()) return;
     // Roee 11.12: tasks may run at any hour; only work that needs this PC's own compute (the local model) is kept to the
-    // night. Cloud executors (Antigravity, OpenCode Go, GhostCLI, Gemini, Claude) are never stopped by the window.
-    for (const t of this.saved.tasks.filter((x) => x.status === "running" && !this.byHand.has(x.id) && x.runBy !== "local" && x.executor === "local")) {
+    // night. Cloud executors (Antigravity, OpenCode Go, GhostCLI, Gemini, Claude) are never stopped by the window,
+    // also when the task was written for the local model and another executor took it: what counts is who runs it (runBy).
+    for (const t of this.saved.tasks.filter((x) => x.status === "running" && !this.byHand.has(x.id) && x.runBy === "local")) {
       if (!(await this.stop(t.id).catch(() => false))) continue;
       this.userStops.delete(t.id);
       Object.assign(t, { status: "waiting" as InboxStatus, note: WINDOW_NOTE, resultWritten: false });

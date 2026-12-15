@@ -137,6 +137,8 @@ export interface PendingApproval {
 
 /** What the client needs from the app. */
 export interface HubClientDeps {
+  /** A life sign of the lead session working through the cloud connector (hub-connector.ts). */
+  leadSeen?: () => void;
   /** The live config section (changed in place, then saved with `persist`). */
   settings: () => HubSettings;
   persist: () => Promise<void>;
@@ -573,6 +575,7 @@ export class HubClient {
     this.fetch = deps.fetch ?? fetch;
     this.desk = new ConnectorDesk(
       {
+        ...(deps.leadSeen ? { leadSeen: deps.leadSeen } : {}),
         ...(deps.inboxTasks ? { inboxTasks: deps.inboxTasks } : {}),
         ...(deps.quotas ? { quotas: deps.quotas } : {}),
         ...(deps.agents ? { agents: deps.agents } : {}),

@@ -95,7 +95,7 @@ export class QuickEngines {
       const start = async (n: number): Promise<Slot> => {
         const engine = new LlamaEngine({ label: `quick answers (${device === "gpu" ? "graphics card" : "processor"})`, dir: this.deps.dir, binaryPath: binary, ...(this.deps.version ? { version: this.deps.version } : {}), port: await freePort(), args: quickArgs(device, n, this.deps.threads()), parallel: n, ...(device === "gpu" && this.deps.gpuPlan ? { gpuPlan: this.deps.gpuPlan } : {}) });
         try {
-          await engine.load(modelPath);
+          await engine.load(modelPath, { kind: "request", by: "quick answers" });
         } catch (e) {
           await engine.stop("unloaded").catch(() => undefined);
           throw e;

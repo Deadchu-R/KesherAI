@@ -49,6 +49,17 @@ test("connector desk: refused while the opt-in is off, and nothing is read or do
   assert.deepEqual(log, ["Claude connector: tasks -> refused", "Claude connector: action:run r-1 -> refused"]);
 });
 
+test("connector desk: an allowed call is a life sign of the lead, a refused one and a quick answer are not", async () => {
+  let seen = 0;
+  const { d } = desk({ leadSeen: () => void seen++, ask: async () => ({ ok: true, text: "ok", model: "m", ms: 1 }) });
+  await d.answer({ queryId: "q1", op: "tasks" }, false);
+  assert.equal(seen, 0, "the opt-in is off");
+  await d.answer({ queryId: "q2", op: "ask", prompt: "move?" }, true);
+  assert.equal(seen, 0, "an outside program's question is not the lead");
+  await d.answer({ queryId: "q3", op: "tasks" }, true);
+  assert.equal(seen, 1);
+});
+
 test("connector desk: lists tasks by filter with short fields, never the goal; hub tasks included", async () => {
   const { d } = desk();
   const all = await d.answer({ queryId: "q", op: "tasks", filter: "all" }, true);

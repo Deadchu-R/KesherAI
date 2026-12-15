@@ -378,7 +378,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     load: async (path) => {
       engine.note(`loading ${path.split(/[\\/]/).pop()} (a course's model)`);
       guard.touch("llamacpp");
-      await engine.load(path);
+      await engine.load(path, { kind: "request", by: "a course's model" });
       guard.touch("llamacpp");
       services.registerEngineProvider();
     },
@@ -1452,6 +1452,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     persist,
     board: taskBoard,
     inbox: (t, boardId) => taskInbox.fromHub(t, boardId),
+    leadSeen: () => services.leadSession?.seen(),
     inboxTasks: () => taskInbox.list(),
     inboxAskNext: () => ({ antigravity: config.taskInbox.askBeforeNext.antigravity, local: config.taskInbox.askBeforeNext.local }),
     // Run / Cancel pressed on the owner's phone or hub page (hub-client.ts checks the sender; hub-commands.ts).

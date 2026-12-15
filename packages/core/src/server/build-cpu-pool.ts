@@ -334,7 +334,7 @@ class InstancesBackend implements Backend {
     const e = new LlamaEngine({ label: `CPU pool: ${role}`, dir: this.d.dir, binaryPath, ...(this.d.version ? { version: this.d.version } : {}), port: await freePort(), args, parallel: 1, ramCache: false });
     this.engines.set(role, e);
     try {
-      await e.load(spec.file, 180_000);
+      await e.load(spec.file, { kind: "request", by: `the CPU pool's ${role} role` }, 180_000);
     } catch (err) {
       this.engines.delete(role);
       throw err;

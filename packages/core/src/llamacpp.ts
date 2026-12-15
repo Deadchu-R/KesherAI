@@ -286,6 +286,8 @@ export interface LoadReason {
   helperKind?: "lookup" | "research" | "build" | "operate" | "external";
   /** "helper": the chat's model coming back after the helper ended. */
   back?: boolean;
+  /** Who asked, in a few words, when the kind alone does not say it (e.g. "a course's model"); for the log. */
+  by?: string;
   /** When it was loaded (ms since 1970). */
   at?: number;
 }
@@ -1082,10 +1084,12 @@ export class LlamaEngine {
    * Starts llama-server with a model and waits until it answers.
    *
    * @param modelPath - Absolute path of a `.gguf` file.
+   * @param why - Who asked and why. Required, so every load has a name in the log and in {@link EngineStatus.loadedFor}.
    * @param timeoutMs - How long loading may take (by default 5 minutes, more for big files: see loadTimeout).
-   * @throws Error if the engine is not installed, or the server exits or does not become ready.
+   * @throws Error if no reason is given, the engine is not installed, or the server exits or does not become ready.
    */
-  async load(modelPath: string, timeoutMs?: number): Promise<void> {
+  async load(modelPath: string, why: LoadReason, timeoutMs?: number): Promise<void> {
+    if (!why?.kind) throw new Error(`A model load needs a reason (${basename(modelPath)}).`);
     this.opts.onLoad?.(modelPath);
     // Same model and settings: a load already under way is joined, a running server is kept (no unload/reload churn);
     // a different one waits for the first, so two servers never start at once (the old one is stopped by startOnce).
@@ -1098,7 +1102,11 @@ export class LlamaEngine {
         LlamaEngine.perf(`llama-server reuse model=${basename(modelPath)} port=${this.opts.port}`);
         return;
       }
+      // Kept aside: the start stops the old server first, and a stop forgets why that one was loaded.
+      this.nextWhy = { ...why, at: why.at ?? Date.now() };
+      console.info(`model load: ${basename(modelPath)} in ${this.opts.label ?? "KesherAI"}, reason ${why.kind}${why.by ? ` (${why.by})` : ""}`);
       await this.loadNow(modelPath, timeoutMs);
+      this.loadedFor = this.nextWhy;
       this.loadedKey = key;
     })();
     const entry = { key, done };
@@ -1110,6 +1118,8 @@ export class LlamaEngine {
     }
   }
 
+  /** Why the load in progress was asked for; becomes {@link loadedFor} once the old server is stopped. */
+  private nextWhy?: LoadReason;
   /** The load in progress (see {@link load}). */
   private loading?: { key: string; done: Promise<void> };
   /** The model and settings of the server that runs now. */
@@ -1270,6 +1280,7 @@ export class LlamaEngine {
    */
   private async startOnce(binary: string, modelPath: string, args: string[], timeoutMs: number, env: Record<string, string> | undefined, speed: boolean): Promise<void> {
     await this.stop();
+    this.loadedFor = this.nextWhy;
     // A fresh log for this load, keeping the line that says who asked for it (see note()).
     const why = this.log.filter((l) => l.startsWith("KesherAI: loading ")).slice(-1);
     this.log.length = 0;

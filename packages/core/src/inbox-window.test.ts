@@ -145,6 +145,31 @@ test("night window: closed, a queued local-model task waits in its line with the
   }
 });
 
+test("night window: closing leaves a task written for the local model alone when a cloud executor runs it", async () => {
+  const id = "c-20261215-01";
+  const { root, repo } = await setup({ [id]: TASK(id, "opencode", "only_this: true\n") });
+  let release!: () => void;
+  const { coder } = fakeCoder(new Promise<void>((r) => (release = r)));
+  const inbox = inboxFor(repo, root, coder);
+  try {
+    await inbox.sync();
+    // As after a hand-over: the task's own executor is still the local model, the one that runs it is not.
+    const saved = (inbox as unknown as { saved: { tasks: { id: string; executor: string; runBy: string }[] } }).saved.tasks.find((t) => t.id === id)!;
+    saved.executor = "local";
+    void inbox.pumpOpencode();
+    await waitFor(async () => (await inbox.task(id)).status === "running");
+    assert.deepEqual([saved.executor, saved.runBy], ["local", "opencode"]);
+    await (inbox as unknown as Inner).closeWindow();
+    assert.equal((await inbox.task(id)).status, "running");
+    release();
+    await waitFor(async () => (await inbox.task(id)).status === "done");
+    await inbox.idle();
+  } finally {
+    release?.();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("night window: closing leaves a running cloud task alone; it finishes", async () => {
   const id = "c-20261211-04";
   const { root, repo } = await setup({ [id]: TASK(id, "opencode", "only_this: true\n") });

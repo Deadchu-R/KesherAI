@@ -463,6 +463,8 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
       bool("notWhileGame");
       bool("notWhileEditor");
       if (typeof b.loop === "boolean") cur.loop = b.loop;
+      // Starts the lead session again after a restart it did not come back from (lead-session.ts).
+      if (typeof b.leadAutoResume === "boolean") cur.leadAutoResume = b.leadAutoResume;
       // "Ask before the next task" per executor (inbox-queue.ts).
       if (b.askBeforeNext && typeof b.askBeforeNext === "object") {
         const a = b.askBeforeNext as Record<string, unknown>;

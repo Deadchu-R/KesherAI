@@ -35,6 +35,7 @@ export const SETTABLE: Record<string, Settable> = {
   "notifications.waiting": bool("Tell when an agent waits for an approval or an answer."),
   "notifications.minSeconds": int("Notify only for work that took at least this many seconds.", 0, 86_400),
   "notifications.includeText": bool("Put the start of the answer in the notification."),
+  "taskInbox.leadAutoResume": bool("Start the lead session again, as a Claude Code run on this PC (uses the Claude plan), when it does not come back after KesherAI restarts."),
   "speech.language": { about: 'The spoken language for dictation, e.g. "he", "en" or "auto".', check: (v) => (typeof v === "string" && /^(auto|[a-z]{2,3}(-[A-Za-z]{2})?)$/.test(v) ? { value: v } : { error: 'Give a language code like "he" or "auto".' }) },
   ...Object.fromEntries(
     MODEL_KINDS.map((k): [string, Settable] => [

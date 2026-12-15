@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { LlamaEngine, pickLlamaAssets } from "./llamacpp.js";
+import { LlamaEngine, pickLlamaAssets, type LoadReason } from "./llamacpp.js";
 
 // Real asset names from llama.cpp build b12110 (November 2026).
 const ASSETS = [
@@ -222,6 +222,9 @@ test("the slot's context is read from old and new llama-server logs, and from it
   assert.equal(LlamaEngine.slotFromArgs([]), undefined);
 });
 
+/** The reason these tests load with. */
+const WHY: LoadReason = { kind: "chosen" };
+
 /** An engine whose real start is replaced by a counter (no llama-server needed). */
 function countingEngine(args: string[] = []) {
   const e = new LlamaEngine({ dir: "", port: 1, args });
@@ -243,20 +246,35 @@ function countingEngine(args: string[] = []) {
 
 test("load: the same model and settings reuse the running server and join a load in progress", async () => {
   const { e, priv } = countingEngine();
-  await Promise.all([e.load("/m/a.gguf"), e.load("/m/a.gguf")]);
+  await Promise.all([e.load("/m/a.gguf", WHY), e.load("/m/a.gguf", WHY)]);
   assert.equal(priv.starts, 1, "two callers at once start one server");
-  await e.load("/m/a.gguf");
+  await e.load("/m/a.gguf", WHY);
   assert.equal(priv.starts, 1, "a running server for the same model is kept");
 });
 
 test("load: another model waits for the first (never two starting at once) and a stop makes the next load start again", async () => {
   const { e, priv } = countingEngine();
-  await Promise.all([e.load("/m/a.gguf"), e.load("/m/b.gguf")]);
+  await Promise.all([e.load("/m/a.gguf", WHY), e.load("/m/b.gguf", WHY)]);
   assert.equal(priv.starts, 2);
   assert.equal(priv.max, 1, "the second start began only after the first ended");
   await e.stop("test");
-  await e.load("/m/b.gguf");
+  await e.load("/m/b.gguf", WHY);
   assert.equal(priv.starts, 3);
+});
+
+test("load: needs a reason, and the reason outlives the stop of the old server", async () => {
+  const { e, priv } = countingEngine();
+  await assert.rejects(e.load("/m/a.gguf", undefined as unknown as LoadReason), /needs a reason/);
+  assert.equal(priv.starts, 0, "nothing starts without a reason");
+  const inner = priv.loadNow;
+  // The real start stops the old server first, which forgets its reason.
+  priv.loadNow = async (m) => (await e.stop("switch"), inner(m));
+  await e.load("/m/a.gguf", { kind: "startup" });
+  assert.equal(e.loadedFor?.kind, "startup");
+  await e.load("/m/b.gguf", { kind: "request", by: "a report" });
+  assert.deepEqual([e.loadedFor?.kind, e.loadedFor?.by, typeof e.loadedFor?.at], ["request", "a report", "number"]);
+  await e.stop("test");
+  assert.equal(e.loadedFor, undefined);
 });
 
 test("kindSlotArgs: three slots on one shared context pool, only when asked for and nothing else owns the slots", () => {

@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { listHubFiles, type DownloadManager, type HubFile } from "@kesher/downloads";
 import { LOCAL_VISION_ID, VISION_MODELS, pickVisionModel, type VisionChoice, type VisionModel } from "@kesher/shared";
 import { suggestHeavyDir } from "./heavy-folder.js";
-import { LlamaEngine, freePort, waitForDownload } from "./llamacpp.js";
+import { LlamaEngine, freePort, waitForDownload, type LoadReason } from "./llamacpp.js";
 import { VisionGrounder, type GroundResult, type VisionAnswer, type VisionAsk } from "./vision-ground.js";
 import type { BenchRun } from "./vision-bench.js";
 import { findLocalVision, localVisionModel, type LocalVision } from "./vision-local.js";
@@ -89,7 +89,7 @@ export interface VisionDeps {
 
 /** What the service needs of a llama.cpp server. */
 export interface VisionEngine {
-  load(modelPath: string): Promise<void>;
+  load(modelPath: string, why: LoadReason): Promise<void>;
   stop(reason?: string): Promise<void>;
   readonly baseUrl: string;
   readonly apiKey: string;
@@ -252,7 +252,7 @@ export class VisionService implements Grounding {
           parallel: 1,
           mtpDraft: 0,
         });
-      await engine.load(files.model);
+      await engine.load(files.model, { kind: "request", by: "reading a picture" });
       this.engine = engine;
       this.loaded = m.id;
     })();

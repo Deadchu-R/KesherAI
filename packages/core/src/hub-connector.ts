@@ -52,6 +52,8 @@ import type { GeminiBatchBuilt, GeminiBatchList } from "./gemini-batch.js";
 
 /** What the connector's answers read and do (the same functions the hub page's commands use). */
 export interface ConnectorDeps {
+  /** A life sign of the lead session: called for every allowed question except quick answers and the Gemini ops (lead-session.ts). */
+  leadSeen?: () => void;
   /** A task's review (task-review.ts): `kesher_task` shows its changed files read only. */
   review?: (taskId: string) => Promise<import("@kesher/shared").TaskReview>;
   /** The task inbox's tasks (oldest first). */
@@ -201,6 +203,9 @@ export class ConnectorDesk {
     else this.calls = counted;
     if (counted.length >= (ask ? CONNECTOR_LIMITS.askPerMinute : CONNECTOR_LIMITS.perMinute)) return done({ ok: false, text: "Too many requests in a minute; try again shortly." });
     counted.push(at);
+    // A lead that works through the cloud connector is as alive as one on the local /mcp (14→15.12: it was not counted,
+    // so an update did not wait for it and nothing brought it back). Quick answers come from outside programs.
+    if (optedIn && !ask && !GEMINI_CONNECTOR_OPS.includes(q.op)) this.deps.leadSeen?.();
     try {
       // A quick answer takes up to 90 s by design: not the fast lane (it would answer "busy" after 5 s).
       return done(ask ? await this.run(q, at) : await this.inLane(q, at));

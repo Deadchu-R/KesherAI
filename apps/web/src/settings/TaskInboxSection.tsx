@@ -493,6 +493,14 @@ export function TaskInboxSection() {
           <span className="muted">{L("כל 5 דק׳: משימות ממחקרים ומ-docs/research/BACKLOG.md ממלאות את התורים (עד 3 בכל תור), שאלה \"להריץ את מה לחקור הבא?\" כשהרשימה ריקה (פעם ביום), עצירה עד שהמכסה מתאפסת, וסיכום לטלפון ב-21:00. משימות Antigravity ממתינות ללחיצת Run/Start שלך (הטלפון והמחשב שואלים); מחקר במפתח Gemini החינמי ומשימות OpenCode Go ומקומיות רצים מעצמם.", "Every 5 min: tasks from research reports and docs/research/BACKLOG.md fill the lines (up to 3 each), \"Run what to research next?\" when the list is empty (once a day), a pause until the quota resets, and a summary on the phone at 21:00. Antigravity tasks wait for your Run/Start tap (the phone and the PC ask); Gemini-key research and OpenCode Go/local tasks run by themselves.")}</span>
         </span>
       </label>
+      <label className="row small">
+        <input type="checkbox" checked={c.leadAutoResume === true} onChange={(e) => put({ leadAutoResume: e.target.checked })} />
+        <span>
+          <b>{L("להחזיר את שיחת הניהול אחרי הפעלה מחדש", "Bring the lead session back after a restart")}</b>
+          <br />
+          <span className="muted">{L("אם שיחת הניהול עבדה לפני ש-KesherAI הופעל מחדש ולא חזרה תוך 10 דקות, KesherAI מפעיל אותה שוב כריצת Claude Code ברקע, עד שעתיים, על המנוי שלך.", "If the lead session was working before KesherAI restarted and is not back within 10 minutes, KesherAI starts it again as a background Claude Code run, up to two hours, on your plan.")}</span>
+        </span>
+      </label>
       <p className="small muted">{L('"כבה" עוצר גם את המשיכה מ-GitHub, מיד.', '"Off" also stops fetching from GitHub, at once.')}</p>
 
       <h3>✦ Antigravity</h3>

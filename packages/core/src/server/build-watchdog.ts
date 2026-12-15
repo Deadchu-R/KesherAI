@@ -49,7 +49,7 @@ export function buildWatchdog(p: { paths: DataPaths; config: KesherConfig; binar
         ramCache: false,
       });
       return {
-        load: (file) => e.load(file),
+        load: (file) => e.load(file, { kind: "request", by: "the run watchdog" }),
         stop: (reason) => e.stop(reason),
         ask: async (system, prompt, signal) => {
           const res = await fetch(`${e.baseUrl}/chat/completions`, {
