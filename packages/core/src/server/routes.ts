@@ -27,6 +27,7 @@ import { skillRoutes } from "../routes/skills.js";
 import { libraryStoreRoutes } from "../routes/library-store.js";
 import { comfyRoutes } from "../routes/comfy.js";
 import { installableRoutes } from "../routes/installables.js";
+import { saveSnapshotRoutes } from "../routes/save-snapshots.js";
 import { diagnosticsRoutes } from "../routes/diagnostics.js";
 import { phoneLogRoutes } from "../routes/phone-log.js";
 import { pipelineRoutes } from "../routes/pipelines.js";
@@ -264,6 +265,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await pipelineRoutes(app, services);
   await comfyRoutes(app, services);
   await installableRoutes(app, services);
+  await saveSnapshotRoutes(app, services);
   await diagnosticsRoutes(app, services);
   await phoneLogRoutes(app, services);
   await notificationRoutes(app, services);
