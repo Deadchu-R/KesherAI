@@ -25,12 +25,20 @@
    "method": "POST",
    "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1280\" height=\"720\"><rect width=\"1280\" height=\"720\" fill=\"#7ec8ff\"/><rect y=\"560\" width=\"1280\" height=\"160\" fill=\"#4a8f3c\"/><rect x=\"180\" y=\"440\" width=\"70\" height=\"120\" fill=\"#d94f4f\"/><rect x=\"620\" y=\"380\" width=\"120\" height=\"180\" fill=\"#8a5a2b\"/><circle cx=\"980\" cy=\"420\" r=\"34\" fill=\"#ffd60a\"/><rect x=\"380\" y=\"470\" width=\"160\" height=\"24\" fill=\"#6b4a2b\"/></svg>",
    "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/conversations/draw-change-example/events*",
+   "method": "GET",
+   "body": "",
+   "contentType": "text/event-stream"
   }
  ],
  "boards": [
   {
    "id": "DrawChangeMark",
-   "title": "משחקים: לצייר שינוי על צילום המשחק",
+   "title": "לצייר שינוי · סימון על צילום המשחק",
+   "titleEn": "Draw a change · Mark the game screenshot",
+   "locale": "he",
    "route": "#/games",
    "viewports": [
     "desktop",
@@ -64,7 +72,9 @@
   },
   {
    "id": "DrawChangeSend",
-   "title": "משחקים: בקשת שינוי נשלחת לצ׳אט עם הפרויקט",
+   "title": "לצייר שינוי · תצוגה מקדימה וגרירה מטה מהידית לסגירה",
+   "titleEn": "Draw a change · Review the request and drag down from the grip to dismiss",
+   "locale": "he",
    "route": "#/games",
    "viewports": [
     "desktop",
@@ -101,6 +111,9 @@
      "wait": ".draw-change-preview"
     },
     {
+     "wait": ".draw-change .hsheet-handle"
+    },
+    {
      "fill": ".draw-change textarea",
      "value": "וגם להגדיל את המטבע"
     }
@@ -108,9 +121,12 @@
   },
   {
    "id": "DrawChangeNoShot",
-   "title": "משחקים: אין צילום מהמנוע — לבחור תמונה",
+   "title": "לצייר שינוי · אין צילום מהמנוע, אפשר לבחור תמונה",
+   "titleEn": "Draw a change · Choose a photo when there is no engine screenshot",
+   "locale": "he",
    "route": "#/games",
    "viewports": [
+    "desktop",
     "phone"
    ],
    "height": {
@@ -155,7 +171,155 @@
     },
     {
      "wait": ".draw-change .error"
+    },
+    {
+     "wait": ".draw-change .hsheet-handle"
     }
+   ]
+  },
+  {
+   "id": "DrawChangeMarkEn",
+   "title": "לצייר שינוי · סימון על צילום המשחק באנגלית",
+   "titleEn": "Draw a change · Mark the game screenshot",
+   "locale": "en",
+   "route": "#/games",
+   "viewports": ["desktop", "phone"],
+   "height": { "desktop": 800, "phone": 844 },
+   "steps": [
+    { "click": ".games-card button:has-text(\"Draw a change\")" },
+    { "click": ".annot-canvas" },
+    { "fill": ".annot-notes input", "value": "Move the door to the right" }
+   ]
+  },
+  {
+   "id": "DrawChangeSendEn",
+   "title": "לצייר שינוי · תצוגה מקדימה וסגירה מהידית באנגלית",
+   "titleEn": "Draw a change · Review the request and drag down from the grip to dismiss",
+   "locale": "en",
+   "route": "#/games",
+   "viewports": ["desktop", "phone"],
+   "height": { "desktop": 900, "phone": 1000 },
+   "steps": [
+    { "click": ".games-card button:has-text(\"Draw a change\")" },
+    { "click": ".annot-canvas" },
+    { "fill": ".annot-notes input", "value": "Move the door to the right" },
+    { "click": ".annot-bar .primary" },
+    { "wait": ".draw-change-preview" },
+    { "wait": ".draw-change .hsheet-handle" },
+    { "fill": ".draw-change textarea", "value": "Make the coin bigger too" }
+   ]
+  },
+  {
+   "id": "DrawChangeNoShotEn",
+   "title": "לצייר שינוי · בחירת תמונה כשאין צילום מהמנוע, באנגלית",
+   "titleEn": "Draw a change · Choose a photo when there is no engine screenshot",
+   "locale": "en",
+   "route": "#/games",
+   "viewports": ["desktop", "phone"],
+   "mocks": [
+    {
+     "url": "**/api/games/screenshot*",
+     "method": "POST",
+     "status": 409,
+     "json": {
+      "error": "Unreal gives no picture of its view to KesherAI yet. On the phone, use Remote control's screen view and \"Draw a change\" there, or choose a photo.",
+      "code": "no-shot"
+     }
+    },
+    {
+     "url": "**/api/games",
+     "json": {
+      "projects": [
+       {
+        "engine": "unreal",
+        "name": "Shooter",
+        "path": "D:/Games/Shooter",
+        "version": "5.8",
+        "open": false,
+        "pending": 0,
+        "clashes": 0,
+        "canSync": false,
+        "page": "#/unreal"
+       }
+      ],
+      "clashes": 0
+     }
+    }
+   ],
+   "steps": [
+    { "click": ".games-card button:has-text(\"Draw a change\")" },
+    { "wait": ".draw-change .error" },
+    { "wait": ".draw-change .hsheet-handle" }
+   ]
+  },
+  {
+   "id": "DrawChangeChat",
+   "title": "לצייר שינוי · בקשת השינוי בצ׳אט עם התמונה המסומנת",
+   "titleEn": "Draw a change · The request and marked screenshot attachment in chat",
+   "locale": "he",
+   "route": "#/c/draw-change-example",
+   "viewports": ["desktop", "phone"],
+   "mocks": [
+    {
+     "url": "**/api/conversations/draw-change-example",
+     "method": "GET",
+     "json": {
+      "id": "draw-change-example",
+      "projectId": null,
+      "title": "בקשת שינוי · Platformer",
+      "kind": "chat",
+      "mode": "ask",
+      "createdAt": { "$ago": "1m" },
+      "updatedAt": { "$ago": "1m" },
+      "messageCount": 1,
+      "events": [
+       {
+        "seq": 1,
+        "at": { "$ago": "1m" },
+        "type": "user",
+        "text": "Change request for the Unity project \"Platformer\", drawn on a screenshot of the Unity view.\n[Unity project: Platformer — D:/Games/Platformer]\n[מצורף: uploads/change-request-example.png]\n\nWhat I want:\nוגם להגדיל את המטבע\n\nThe marks on the screenshot:\n1: להזיז את הדלת ימינה\n\nLook at the screenshot first (the arrows, circles, boxes and numbered pins show where). Then make the change in the Unity editor with the unity_* tools: find the objects the marks point at, and change only what is asked. One change per step, so I can approve each one and see the scene change in the approval card. If a mark is unclear, ask me before changing anything. At the end, take a new screenshot of the same view so I can compare."
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    { "wait": ".msg.user .attach-chip" }
+   ]
+  },
+  {
+   "id": "DrawChangeChatEn",
+   "title": "לצייר שינוי · בקשת השינוי בצ׳אט באנגלית",
+   "titleEn": "Draw a change · The request and marked screenshot attachment in chat",
+   "locale": "en",
+   "route": "#/c/draw-change-example",
+   "viewports": ["desktop", "phone"],
+   "mocks": [
+    {
+     "url": "**/api/conversations/draw-change-example",
+     "method": "GET",
+     "json": {
+      "id": "draw-change-example",
+      "projectId": null,
+      "title": "Change request · Platformer",
+      "kind": "chat",
+      "mode": "ask",
+      "createdAt": { "$ago": "1m" },
+      "updatedAt": { "$ago": "1m" },
+      "messageCount": 1,
+      "events": [
+       {
+        "seq": 1,
+        "at": { "$ago": "1m" },
+        "type": "user",
+        "text": "Change request for the Unity project \"Platformer\", drawn on a screenshot of the Unity view.\n[Unity project: Platformer — D:/Games/Platformer]\n[Attached: uploads/change-request-example.png]\n\nWhat I want:\nMake the coin bigger too\n\nThe marks on the screenshot:\n1: Move the door to the right\n\nLook at the screenshot first (the arrows, circles, boxes and numbered pins show where). Then make the change in the Unity editor with the unity_* tools: find the objects the marks point at, and change only what is asked. One change per step, so I can approve each one and see the scene change in the approval card. If a mark is unclear, ask me before changing anything. At the end, take a new screenshot of the same view so I can compare."
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    { "wait": ".msg.user .attach-chip" }
    ]
   }
  ]
