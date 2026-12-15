@@ -1,0 +1,8 @@
+<resources>
+    <string name="phone_control_name">KesherAI phone control</string>
+    <string name="phone_control_description">Lets KesherAI read visible interface content and interact with apps during a phone control session you start. Tap the Stop button on your screen to end the session.</string>
+    <string name="phone_control_consent_title">Start phone control?</string>
+    <string name="phone_control_consent_message">KesherAI can read visible interface content and tap, swipe, or type in apps during this session. Tap the Stop button on your screen to end the session.</string>
+    <string name="phone_control_start">Start</string>
+    <string name="phone_control_stop">Stop phone control</string>
+</resources>

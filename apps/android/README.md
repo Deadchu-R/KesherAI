@@ -17,6 +17,17 @@ pnpm add        # once: generates the android/ project
 pnpm apk        # → android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
+## Phone control
+
+Enable **KesherAI phone control** in Android Accessibility settings. In the app's WebView, use `window.Capacitor.Plugins.KesherPhoneControl`. Register a `controlTree` listener before calling `startControl()`, then confirm the Android dialog. `controlStatus()` reports whether the service is available and the session is active.
+
+- `controlTree` emits `treeId`, `packageName`, `screen`, `nodes`, and `truncated`. The flat node list uses `parentId` to link each retained node to its nearest retained ancestor. Bounds are in screen pixels. Password nodes and nodes Android reports as `accessibilityDataSensitive` omit text, descriptions, descendants, and actions. Android may withhold sensitive nodes from the service.
+- `controlNode({ treeId, nodeId, action, text? })` returns `{ performed }`. Use an action listed on the node. For `setText`, supply the replacement text.
+- `controlGesture({ treeId, x, y, endX?, endY? })` returns `{ completed }` after Android reports the result. Supply both end coordinates for a swipe. Commands use the latest tree and can return false when the screen changes.
+- Tap **Stop phone control** or call `stopControl()` to end the session. The overlay disappears and the client receives `controlStopped`.
+
+To check on a device, start a session and open a scrollable app. Watch for trees after the screen changes, run a listed node action, and try a tap and a swipe. On Android 14 or later, try a screen with a password field or a sensitive view and check that protected text is absent. Tap **Stop phone control** while another app is open, then check that tree events cease and commands using the last tree return false.
+
 ## Connecting from outside your home
 
 The phone talks to the computer over plain HTTP with the pairing token. Inside your home network that is fine. Outside it, install [Tailscale](https://tailscale.com) on both the computer and the phone and use the `100.x.x.x` link Settings → Phone shows; Tailscale encrypts the connection. Never forward KesherAI's port on your router.
