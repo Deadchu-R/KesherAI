@@ -156,7 +156,7 @@ export function MiniAppsPage() {
           )}
           <div className="row">
             {app.manifest.pages.map((p) => (
-              <button type="button" key={p.id} onClick={() => setOpen(open?.id === app.id && open.page === p.id ? undefined : { id: app.id, page: p.id })}>
+              <button type="button" key={p.id} style={{ height: "auto", minHeight: 40, maxWidth: "100%", overflowWrap: "anywhere" }} onClick={() => setOpen(open?.id === app.id && open.page === p.id ? undefined : { id: app.id, page: p.id })}>
                 {p.title}
               </button>
             ))}
