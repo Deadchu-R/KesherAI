@@ -1,0 +1,154 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="kesher-today" name="KesherAI today">
+    <mxGraphModel grid="0" page="1" pageScale="1" pageWidth="1240" pageHeight="900" background="#ffffff">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="title" value="KesherAI today" style="rounded=0;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=0;spacingRight=0;fontFamily=Arial;fontSize=34;fontColor=#14263b;fillColor=none;strokeColor=none;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="32" y="14" width="1176" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="subtitle" value="Current processes, request paths and persistent state" style="rounded=0;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=0;spacingRight=0;fontFamily=Arial;fontSize=16;fontColor=#40566c;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="32" y="65" width="1176" height="28" as="geometry"/>
+        </mxCell>
+        <mxCell id="desktop" value="Electron main · apps/desktop&#xa;Windows and tray&#xa;Native actions via preload IPC" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=12;spacingRight=12;fontFamily=Arial;fontSize=16;fontColor=#253e54;fillColor=#eaf2fa;strokeColor=#a7b9c9;" vertex="1" parent="1">
+          <mxGeometry x="32" y="107" width="258" height="88" as="geometry"/>
+        </mxCell>
+        <mxCell id="web" value="React SPA · apps/web&#xa;Electron renderer or browser&#xa;Chat, settings and panels" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=12;spacingRight=12;fontFamily=Arial;fontSize=16;fontColor=#253e54;fillColor=#eaf2fa;strokeColor=#a7b9c9;" vertex="1" parent="1">
+          <mxGeometry x="328" y="107" width="258" height="88" as="geometry"/>
+        </mxCell>
+        <mxCell id="watch" value="Wear OS watch&#xa;Approvals and status&#xa;Chat access via the phone" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=12;spacingRight=12;fontFamily=Arial;fontSize=16;fontColor=#253e54;fillColor=#eaf2fa;strokeColor=#a7b9c9;" vertex="1" parent="1">
+          <mxGeometry x="624" y="107" width="258" height="88" as="geometry"/>
+        </mxCell>
+        <mxCell id="phone" value="Phone · Android app / mobile web&#xa;Hub relay; direct PC via Tailscale&#xa;where configured" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=12;spacingRight=12;fontFamily=Arial;fontSize=16;fontColor=#253e54;fillColor=#eaf2fa;strokeColor=#a7b9c9;" vertex="1" parent="1">
+          <mxGeometry x="920" y="107" width="288" height="88" as="geometry"/>
+        </mxCell>
+        <mxCell id="worker" value="Optional self-work worker&#xa;Separate core copy · port 7461&#xa;Installed desktop only" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=12;spacingRight=12;fontFamily=Arial;fontSize=16;fontColor=#253e54;fillColor=#eaf2fa;strokeColor=#a7b9c9;" vertex="1" parent="1">
+          <mxGeometry x="32" y="248" width="258" height="85" as="geometry"/>
+        </mxCell>
+        <mxCell id="connector" value="Connected AI apps&#xa;Cloud MCP connector&#xa;Consent and tool scopes" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=12;spacingRight=12;fontFamily=Arial;fontSize=16;fontColor=#4c3868;fillColor=#f2ecfa;strokeColor=#a7b9c9;" vertex="1" parent="1">
+          <mxGeometry x="624" y="248" width="258" height="85" as="geometry"/>
+        </mxCell>
+        <mxCell id="hub" value="Cloudflare Worker · apps/hub&#xa;Durable Object + SQLite&#xa;Sealed relay and device metadata" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=12;spacingRight=12;fontFamily=Arial;fontSize=16;fontColor=#4c3868;fillColor=#f2ecfa;strokeColor=#a7b9c9;" vertex="1" parent="1">
+          <mxGeometry x="920" y="248" width="288" height="85" as="geometry"/>
+        </mxCell>
+        <mxCell id="core-boundary" value="" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=12;spacingRight=12;fontFamily=Arial;fontSize=14;fontColor=#253e54;fillColor=#eff5f7;strokeColor=#c6d8de;" vertex="1" parent="1">
+          <mxGeometry x="24" y="388" width="1192" height="267" as="geometry"/>
+        </mxCell>
+        <mxCell id="core-title" value="packages/core · local Fastify server · default port 7420" style="rounded=0;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=0;spacingRight=0;fontFamily=Arial;fontSize=21;fontColor=#14263b;fillColor=none;strokeColor=none;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="485" y="395" width="550" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="shared" value="Shared types · @kesher/shared" style="rounded=0;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=0;spacingRight=0;fontFamily=Arial;fontSize=14;fontColor=#40566c;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="44" y="400" width="250" height="26" as="geometry"/>
+        </mxCell>
+        <mxCell id="ingress" value="Core server and transport adapters&#xa;Serves the SPA, /api + SSE, /v1 and local /mcp. Hub client and connector bridge handle remote requests." style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=12;spacingRight=12;fontFamily=Arial;fontSize=16;fontColor=#253e54;fillColor=#ffffff;strokeColor=#a7b9c9;" vertex="1" parent="1">
+          <mxGeometry x="44" y="436" width="1152" height="67" as="geometry"/>
+        </mxCell>
+        <mxCell id="conversation" value="ConversationManager&#xa;@kesher/agent · AgentSession&#xa;Chat gate, tool routing and turns" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=12;spacingRight=12;fontFamily=Arial;fontSize=16;fontColor=#253e54;fillColor=#ffffff;strokeColor=#a7b9c9;" vertex="1" parent="1">
+          <mxGeometry x="44" y="546" width="276" height="88" as="geometry"/>
+        </mxCell>
+        <mxCell id="providers" value="@kesher/providers&#xa;ProviderRegistry and model turns&#xa;CPU pool and GPU guard in core" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=12;spacingRight=12;fontFamily=Arial;fontSize=16;fontColor=#253e54;fillColor=#ffffff;strokeColor=#a7b9c9;" vertex="1" parent="1">
+          <mxGeometry x="336" y="546" width="276" height="88" as="geometry"/>
+        </mxCell>
+        <mxCell id="tools" value="Chat tools and extensions&#xa;Skills, MCP and PluginHost&#xa;Model files via @kesher/downloads" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=12;spacingRight=12;fontFamily=Arial;fontSize=15;fontColor=#253e54;fillColor=#ffffff;strokeColor=#a7b9c9;" vertex="1" parent="1">
+          <mxGeometry x="628" y="546" width="276" height="88" as="geometry"/>
+        </mxCell>
+        <mxCell id="inbox" value="TaskInbox and dispatch&#xa;Worktree jobs and executor choice&#xa;Gemini Reader for research" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=12;spacingRight=12;fontFamily=Arial;fontSize=16;fontColor=#253e54;fillColor=#ffffff;strokeColor=#a7b9c9;" vertex="1" parent="1">
+          <mxGeometry x="920" y="546" width="276" height="88" as="geometry"/>
+        </mxCell>
+        <mxCell id="storage" value="PC data directory&#xa;Chat library, settings and memory&#xa;Assets, docs, decks and sheets&#xa;Canvases, models and job state" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=12;spacingRight=12;fontFamily=Arial;fontSize=16;fontColor=#355245;fillColor=#edf5ee;strokeColor=#a7b9c9;" vertex="1" parent="1">
+          <mxGeometry x="44" y="714" width="276" height="112" as="geometry"/>
+        </mxCell>
+        <mxCell id="models" value="Model backends&#xa;llama.cpp · chat / side / CPU&#xa;ComfyUI&#xa;Cloud model APIs · Anthropic,&#xa;Gemini, OpenAI-compatible" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=12;spacingRight=12;fontFamily=Arial;fontSize=16;fontColor=#355245;fillColor=#edf5ee;strokeColor=#a7b9c9;" vertex="1" parent="1">
+          <mxGeometry x="336" y="714" width="276" height="112" as="geometry"/>
+        </mxCell>
+        <mxCell id="runtimes" value="Tool and plugin processes&#xa;FFmpeg, Whisper and Python&#xa;Sandboxed plugin processes&#xa;Unity, Unreal and Godot bridges" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=12;spacingRight=12;fontFamily=Arial;fontSize=16;fontColor=#355245;fillColor=#edf5ee;strokeColor=#a7b9c9;" vertex="1" parent="1">
+          <mxGeometry x="628" y="714" width="276" height="112" as="geometry"/>
+        </mxCell>
+        <mxCell id="executors" value="Coding executors&#xa;Built-in agent and CLI executors&#xa;Claude Code, Codex and others" style="rounded=1;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=12;spacingRight=12;fontFamily=Arial;fontSize=16;fontColor=#355245;fillColor=#edf5ee;strokeColor=#a7b9c9;" vertex="1" parent="1">
+          <mxGeometry x="920" y="714" width="276" height="112" as="geometry"/>
+        </mxCell>
+        <mxCell id="footer" value="Sources: ARCHITECTURE_AUDIT.md and docs/ARCHITECTURE_AUDIT_PLANS.md" style="rounded=0;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=0;spacingRight=0;fontFamily=Arial;fontSize=14;fontColor=#40566c;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="32" y="851" width="1176" height="25" as="geometry"/>
+        </mxCell>
+        <mxCell id="worker-label" value="starts worker" style="rounded=0;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=0;spacingRight=0;fontFamily=Arial;fontSize=13;fontColor=#40566c;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="43" y="211" width="119" height="25" as="geometry"/>
+        </mxCell>
+        <mxCell id="ipc-label" value="Typed IPC to utilityProcess&#xa;Fallback runs inside main" style="rounded=0;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=0;spacingRight=0;fontFamily=Arial;fontSize=13;fontColor=#40566c;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="313" y="225" width="218" height="42" as="geometry"/>
+        </mxCell>
+        <mxCell id="api-label" value="HTTP + SSE" style="rounded=0;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=0;spacingRight=0;fontFamily=Arial;fontSize=13;fontColor=#40566c;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="470" y="346" width="149" height="25" as="geometry"/>
+        </mxCell>
+        <mxCell id="relay-label" value="Hub relay" style="rounded=0;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=0;spacingRight=0;fontFamily=Arial;fontSize=13;fontColor=#4c3868;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="1077" y="210" width="122" height="25" as="geometry"/>
+        </mxCell>
+        <mxCell id="hub-label" value="Sealed device channel" style="rounded=0;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=0;spacingRight=0;fontFamily=Arial;fontSize=13;fontColor=#4c3868;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="886" y="351" width="165" height="25" as="geometry"/>
+        </mxCell>
+        <mxCell id="direct-label" value="Direct PC path" style="rounded=0;arcSize=10;whiteSpace=wrap;html=0;align=left;verticalAlign=middle;spacingLeft=0;spacingRight=0;fontFamily=Arial;fontSize=13;fontColor=#40566c;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="351" width="123" height="25" as="geometry"/>
+        </mxCell>
+        <mxCell id="load" style="edgeStyle=segmentEdgeStyle;rounded=0;html=0;strokeColor=#647d93;strokeWidth=1.5;endArrow=block;endSize=6;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="desktop" target="web">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="wear" style="edgeStyle=segmentEdgeStyle;rounded=0;html=0;strokeColor=#647d93;strokeWidth=1.5;endArrow=block;endSize=6;startArrow=block;startSize=6;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="watch" target="phone">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="spawn" style="edgeStyle=segmentEdgeStyle;rounded=0;html=0;strokeColor=#647d93;strokeWidth=1.5;endArrow=block;endSize=6;exitX=0.5348837209302325;exitY=1;entryX=0.5348837209302325;entryY=0;" edge="1" parent="1" source="desktop" target="worker">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="ipc" style="edgeStyle=segmentEdgeStyle;rounded=0;html=0;strokeColor=#647d93;strokeWidth=1.5;endArrow=block;endSize=6;startArrow=block;startSize=6;exitX=0.9108527131782945;exitY=1;entryX=0.2248263888888889;entryY=0;" edge="1" parent="1" source="desktop" target="ingress">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="267" y="214"/><mxPoint x="303" y="214"/></Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="local-http" style="edgeStyle=segmentEdgeStyle;rounded=0;html=0;strokeColor=#647d93;strokeWidth=1.5;endArrow=block;endSize=6;startArrow=block;startSize=6;exitX=0.5;exitY=1;entryX=0.3585069444444444;entryY=0;" edge="1" parent="1" source="web" target="ingress">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="457" y="209"/><mxPoint x="557" y="209"/><mxPoint x="557" y="336"/><mxPoint x="457" y="336"/></Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="phone-relay" style="edgeStyle=segmentEdgeStyle;rounded=0;html=0;strokeColor=#647d93;strokeWidth=1.5;endArrow=block;endSize=6;startArrow=block;startSize=6;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="phone" target="hub">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="mcp" style="edgeStyle=segmentEdgeStyle;rounded=0;html=0;strokeColor=#647d93;strokeWidth=1.5;endArrow=block;endSize=6;startArrow=block;startSize=6;exitX=1;exitY=0.49411764705882355;entryX=0;entryY=0.49411764705882355;" edge="1" parent="1" source="connector" target="hub">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="sealed" style="edgeStyle=segmentEdgeStyle;rounded=0;html=0;strokeColor=#647d93;strokeWidth=1.5;endArrow=block;endSize=6;startArrow=block;startSize=6;exitX=0.5;exitY=1;entryX=0.8854166666666666;entryY=0;" edge="1" parent="1" source="hub" target="ingress">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="direct" style="edgeStyle=segmentEdgeStyle;rounded=0;html=0;strokeColor=#647d93;strokeWidth=1.5;endArrow=block;endSize=6;startArrow=block;startSize=6;dashed=1;exitX=0.9548611111111112;exitY=1;entryX=1;entryY=0.47761194029850745;" edge="1" parent="1" source="phone" target="ingress">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="1195" y="202"/><mxPoint x="1226" y="202"/><mxPoint x="1226" y="468"/></Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="route-conversation" style="edgeStyle=segmentEdgeStyle;rounded=0;html=0;strokeColor=#647d93;strokeWidth=1.5;endArrow=block;endSize=6;exitX=0.11979166666666667;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="ingress" target="conversation">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="route-providers" style="edgeStyle=segmentEdgeStyle;rounded=0;html=0;strokeColor=#647d93;strokeWidth=1.5;endArrow=block;endSize=6;exitX=0.3732638888888889;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="ingress" target="providers">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="route-tools" style="edgeStyle=segmentEdgeStyle;rounded=0;html=0;strokeColor=#647d93;strokeWidth=1.5;endArrow=block;endSize=6;exitX=0.6267361111111112;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="ingress" target="tools">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="route-inbox" style="edgeStyle=segmentEdgeStyle;rounded=0;html=0;strokeColor=#647d93;strokeWidth=1.5;endArrow=block;endSize=6;exitX=0.8802083333333334;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="ingress" target="inbox">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="run-storage" style="edgeStyle=segmentEdgeStyle;rounded=0;html=0;strokeColor=#647d93;strokeWidth=1.5;endArrow=block;endSize=6;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="conversation" target="storage">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="run-models" style="edgeStyle=segmentEdgeStyle;rounded=0;html=0;strokeColor=#647d93;strokeWidth=1.5;endArrow=block;endSize=6;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="providers" target="models">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="run-runtimes" style="edgeStyle=segmentEdgeStyle;rounded=0;html=0;strokeColor=#647d93;strokeWidth=1.5;endArrow=block;endSize=6;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="tools" target="runtimes">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="run-executors" style="edgeStyle=segmentEdgeStyle;rounded=0;html=0;strokeColor=#647d93;strokeWidth=1.5;endArrow=block;endSize=6;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="inbox" target="executors">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="model-turn" style="edgeStyle=segmentEdgeStyle;rounded=0;html=0;strokeColor=#647d93;strokeWidth=1.5;endArrow=block;endSize=6;exitX=1;exitY=0.375;entryX=0;entryY=0.375;" edge="1" parent="1" source="conversation" target="providers">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
