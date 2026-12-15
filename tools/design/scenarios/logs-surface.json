@@ -2765,8 +2765,8 @@
   },
   {
    "id": "LogsSurfaceEn",
-   "title": "יומנים בצ'אט באנגלית: Logs, \"1 ignored pattern(s) surging again\", x3.4 vs before, Ignored, but surging",
-   "titleEn": "Logs in a chat in English: Logs, \"1 ignored pattern(s) surging again\", x3.4 vs before, Ignored, but surging",
+   "title": "יומנים בצ׳אט באנגלית עם מסנני logcat פתוחים",
+   "titleEn": "Logs in a chat in English with the logcat filters open",
    "route": "#/c/c72",
    "viewports": [
     "desktop",
@@ -3084,6 +3084,9 @@
     },
     {
      "wait": ".logs-surface-panel select"
+    },
+    {
+     "click": ".logs-surface-panel .android-logcat summary"
     },
     {
      "waitMs": 400

@@ -13,6 +13,7 @@ import { getLocale } from "../i18n";
 import { L, StateNote, StatusCard, StatusPanel, useLive } from "../StatusSurfaceShell";
 import { loadState } from "../status-surfaces-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
+import { AndroidLogcat } from "./AndroidLogcat";
 import "./logs-surface.css";
 
 /** A log source as `/api/logs/sources` sends it (the part read here). */
@@ -106,6 +107,7 @@ export function LogsPanel({ full, onFull }: SurfacePanelProps) {
   const top = data ? topPatterns(data.patterns.filter((p) => !p.surging), 10) : [];
   return (
     <StatusPanel icon="📜" title={L("יומנים", "Logs")} full={full} onFull={onFull} className="logs-surface-panel">
+      <AndroidLogcat />
       {state !== "done" || !data ? <StateNote state={state} empty="" error={error} retry={reload} /> : (
         <>
           <label className="stack small">

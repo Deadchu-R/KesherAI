@@ -1,0 +1,32 @@
+.android-logcat {
+  min-width: 0;
+  padding: 12px;
+}
+
+.android-logcat summary {
+  cursor: pointer;
+}
+
+.android-logcat-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 8px;
+  margin-block: 12px;
+}
+
+.android-logcat-filters :is(input, select) {
+  width: 100%;
+  min-width: 0;
+}
+
+.android-logcat button {
+  min-height: 44px;
+}
+
+.android-logcat-output {
+  max-height: 20rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  margin-block: 8px 0;
+}

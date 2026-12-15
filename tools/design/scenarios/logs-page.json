@@ -833,8 +833,8 @@
    ],
    "locale": "en",
    "id": "LogsPageEn",
-   "title": "Logs in English (LTR): the sources by group, Patterns / Lines, the levels and the patterns with their counts",
-   "titleEn": "Logs in English (LTR): the sources by group, Patterns / Lines, the levels and the patterns with their counts",
+   "title": "Logs in English with the USB Android logcat filters open",
+   "titleEn": "Logs in English with the USB Android logcat filters open",
    "route": "#/logs",
    "height": {
     "desktop": 1100,
@@ -843,6 +843,9 @@
    "steps": [
     {
      "wait": ".log-pattern"
+    },
+    {
+     "click": ".android-logcat summary"
     },
     {
      "waitMs": 300

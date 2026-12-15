@@ -23,7 +23,8 @@ import { maxFps, parseGetprop, phoneFromProps, type Phone } from "./phones.js";
 
 const PKG = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/;
 
-function adbPath(sdk?: string): string {
+/** Resolves the ADB executable, preferring the given Android SDK's platform-tools. */
+export function adbPath(sdk?: string): string {
   const exe = process.platform === "win32" ? "adb.exe" : "adb";
   if (sdk && existsSync(join(sdk, "platform-tools", exe)))
     return join(sdk, "platform-tools", exe);
