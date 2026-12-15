@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
+import { totalmem } from "node:os";
 
 /**
  * Removing a picture's background (the image editor's "Remove background", as Photoshop's and Canva's): rembg with
@@ -19,10 +20,27 @@ export interface BgRemoveState {
 }
 
 /**
- * The models she can pick: BiRefNet (the sharpest edges, hair), a light one that is quicker on the processor, and SAM
- * (Segment Anything, Apache-2.0) for "select the object I tap", which needs a point.
+ * The models she can pick, all run by onnxruntime through rembg: BiRefNet v2 (MIT; the sharpest edges, hair; about
+ * 625 MB), its Lite build (MIT; quicker, for phones and computers with little memory), BEN2 (MIT; strong on hair and
+ * see-through edges), IS-Net, and SAM (Segment Anything, Apache-2.0) for "select the object I tap", which needs a point.
  */
-export const BG_MODELS = ["birefnet-general", "birefnet-general-lite", "isnet-general-use", "sam"] as const;
+export const BG_MODELS = ["birefnet-general", "birefnet-general-lite", "ben2-base", "isnet-general-use", "sam"] as const;
+
+/** Below this much memory the computer gets BiRefNet Lite when she asks for "auto". */
+export const BG_HQ_MIN_RAM = 12 * 1024 ** 3;
+
+/**
+ * Picks the model for a one-click "Remove background": "auto" (or none) is BiRefNet HQ on a computer with enough
+ * memory and BiRefNet Lite on a phone (lite) or a low-memory computer; a named model is kept as it is.
+ *
+ * @param model - A BG_MODELS name, "auto" or empty.
+ * @param opts - lite: the request came from a phone or a low-memory device; ram: the computer's memory in bytes.
+ * @returns The model to run.
+ */
+export function pickBgModel(model: string | undefined, opts: { lite?: boolean; ram?: number } = {}): string {
+  if (model && model !== "auto") return model;
+  return opts.lite || (opts.ram ?? totalmem()) < BG_HQ_MIN_RAM ? "birefnet-general-lite" : "birefnet-general";
+}
 
 /** Our runner: one picture in, the cut-out PNG out (with the edges of the mask cleaned). */
 const RUNNER = `import json, sys

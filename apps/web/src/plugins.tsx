@@ -495,6 +495,7 @@ export function PluginFrame({ pluginId, file, title, conversationId, onInsertPro
           if (model) q.set("model", model);
           if (Array.isArray(p.point) && p.point.length === 2) { q.set("x", String(Math.round(Number(p.point[0])))); q.set("y", String(Math.round(Number(p.point[1])))); }
           if (p.mask === true) q.set("mask", "1");
+          if (p.lite === true) q.set("lite", "1");
           const res = await fetch(withToken(`/api/bg-remove/remove${q.size ? `?${q}` : ""}`), { method: "POST", headers: { "content-type": "application/octet-stream" }, body: bytes });
           if (!res.ok) throw Object.assign(new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? String(res.status)), { code: res.status });
           const png = new Uint8Array(await res.arrayBuffer());

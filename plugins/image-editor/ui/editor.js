@@ -12,7 +12,7 @@
     editIn: "ערוך ב…", editInT: "פותח את העורך השני; \"חזרה ל…\" שם מחזירה אותך", make3d: "צור מודל תלת ממד מזה", make3dHint: "חפץ אחד, במחשב שלך", making3d: "יוצר את מודל התלת ממד… (כמה דקות, במחשב שלך)", model3dDownloading: "מודל התלת ממד בהורדה (עיגול ההורדות); נסה שוב כשיסתיים.",
     new: "חדש…", open: "פתח תמונה…", openRecent: "פתח אחרונים…", placeChat: "הוסף מהקבצים של הצ׳אט…", placeBank: "הוסף מבנק היצירות…", fromProject: "פתח מפרויקט משחק…", hPlace: "הוספת תמונה", openProject: "פתח פרויקט…", saveProject: "שמור פרויקט", export: "ייצא PNG", fit: "התאם",
     brushH: "מברשת", hardness: "קשיחות", flow: "אטימות", selectionH: "בחירה", selAll: "הכל", selNone: "בטל", selInvert: "הפוך", selGrow: "הרחב", selShrink: "צמצם", wandNew: "חדשה", wandAdd: "הוסף", wandSub: "הסר", wandContig: "רק האזור הצמוד", wandLayer: "רק השכבה הזו", wandHint: "הקש על צבע · Shift מוסיף · Alt מסיר", wandNone: "לא נבחר כלום; נסה סבילות גבוהה יותר", hWand: "שרביט קסמים", hSelGrow: "הרחבת הבחירה", featherPx: "מריחה", selFeather: "מרח קצוות", selSmooth: "החלק", hSelFeather: "מריחת קצוות הבחירה", hSelSmooth: "החלקת קצוות הבחירה", selNeed: "אין בחירה; בחר משהו קודם", gradLinear: "ישר", gradRadial: "מעגלי", gradReverse: "הפוך", gradStopV: "מוצג", gradTarget: "צייר על", gradOnMask: "מסכה", gradOnColour: "צבע", gradStopC: "צבע העצירה", gradHintColour: "גרור על התמונה: הצבעים והשקיפות של העצירות נצבעים על השכבה", hGradientColour: "מעבר צבע על השכבה", gradStopDel: "✕ עצירה", gradHint: "גרור על התמונה: המסכה מראה בהתחלה ומסתירה בסוף", maskGradient: "מעבר", hGradient: "מעבר צבע במסכה", gradAdded: "נוספה מסכה והמעבר צויר עליה. אפשר לצייר עליה עוד.", hSelShrink: "צמצום הבחירה", clear: "נקה",
-    aiH: "AI (מודל התמונות שלך)", promptPh: "תאר מה לצייר…", aiLayer: "שכבה חדשה ממילים", aiInpaint: "צייר מחדש את הבחירה", strength: "כמה לשנות", aiUpscale: "הגדל פי 4", aiNoBg: "✂ הסרת רקע", aiExpand: "⤢ הרחבה ב-AI", expandAll: "‎+25% מכל הצדדים", expandSame: "התמונה כבר בצורה הזאת", hExpand: "הרחבה", expandLayer: "הקצוות שהורחבו", tapSel: "🎯 בחירה בהקשה", tapWorking: "מחפש את האובייקט… (Segment Anything במחשב)", tapNone: "לא נמצא שם כלום; הקש באמצע האובייקט", tapDone: "נבחר. Shift והקשה מוסיפים; שורת המשימות עובדת עליו.", maskH: "מסכה", maskApply: "החל", maskInvert: "הפוך", maskDelete: "מחק", hMask: "הוספת מסכה", hMaskApply: "החלת מסכה", hMaskInvert: "היפוך מסכה", hMaskDelete: "מחיקת מסכה", maskThumb: "המסכה: לבן מראה, שקוף מסתיר. הקש כדי לצייר עליה", maskHint: "מציירים עכשיו על המסכה: המכחול מראה, המחק מסתיר. הקש על התמונה הקטנה כדי לחזור לצייר על השכבה.", noBgWorking: "מסיר את הרקע… (BiRefNet במחשב)", noBgSetup: "מתקין את מסיר הרקע… (פעם אחת)", noBgLayer: "בלי רקע", hNoBg: "הסרת רקע",
+    aiH: "AI (מודל התמונות שלך)", promptPh: "תאר מה לצייר…", aiLayer: "שכבה חדשה ממילים", aiInpaint: "צייר מחדש את הבחירה", strength: "כמה לשנות", aiUpscale: "הגדל פי 4", aiNoBg: "✂ הסרת רקע", aiExpand: "⤢ הרחבה ב-AI", expandAll: "‎+25% מכל הצדדים", expandSame: "התמונה כבר בצורה הזאת", hExpand: "הרחבה", expandLayer: "הקצוות שהורחבו", tapSel: "🎯 בחירה בהקשה", tapWorking: "מחפש את האובייקט… (Segment Anything במחשב)", tapNone: "לא נמצא שם כלום; הקש באמצע האובייקט", tapDone: "נבחר. Shift והקשה מוסיפים; שורת המשימות עובדת עליו.", maskH: "מסכה", maskApply: "החל", maskInvert: "הפוך", maskDelete: "מחק", hMask: "הוספת מסכה", hMaskApply: "החלת מסכה", hMaskInvert: "היפוך מסכה", hMaskDelete: "מחיקת מסכה", maskThumb: "המסכה: לבן מראה, שקוף מסתיר. הקש כדי לצייר עליה", maskHint: "מציירים עכשיו על המסכה: המכחול מראה, המחק מסתיר. הקש על התמונה הקטנה כדי לחזור לצייר על השכבה.", noBgWorking: "מסיר את הרקע… (BiRefNet במחשב)", noBgSetup: "מתקין את מסיר הרקע… (פעם אחת)", noBgLayer: "בלי רקע", noBgAuto: "אוטומטי", noBgDone: "בוצע: הרקע מוסתר במסכת שכבה. צייר על המסכה כדי לתקן קצה.", hNoBg: "הסרת רקע",
     filtersH: "פילטרים (לשכבה הפעילה)", apply: "החל", layersH: "שכבות", layerOpacity: "אטימות שכבה",
     newH: "תמונה חדשה", width: "רוחב", height: "גובה", whiteBg: "רקע לבן", cancel: "ביטול", create: "צור",
     background: "רקע", layer: "שכבה", aiWorking: "המודל מצייר… (זה יכול לקחת דקה)", upscaling: "מגדיל…", needSelection: "קודם בחר אזור (מלבן, אליפסה או לאסו).", needPrompt: "כתוב מה לצייר.",
@@ -2890,8 +2890,9 @@
       msg(T("tapDone", "Selected. Shift+tap adds more; the task bar works on it."));
     } catch (e) { msg(e.message, true); } finally { busy(""); }
   }
-  // Remove background (Photoshop's and Canva's): rembg + BiRefNet on the computer, set up the first time (asks first).
-  // The cut-out goes in a new layer above, and the original is hidden, not deleted, so nothing is lost.
+  // Remove background (Photoshop's and Canva's): rembg + BiRefNet v2 (HQ, or Lite on a phone / low memory) or BEN2,
+  // via onnxruntime on the computer, set up the first time (asks first). The model's mask becomes the layer's mask, so
+  // no pixel is erased: paint on the mask to fix an edge, or delete the mask to undo it.
   async function bgReady() {
     let s = await kesher.call("image.bg.status");
     if (s.installed) return true;
@@ -2913,14 +2914,24 @@
     try {
       if (!(await bgReady())) return;
       busy(T("noBgWorking", "Removing the background… (BiRefNet on your computer)"));
-      const img = await loadImage(await kesher.call("image.bg.remove", { data: src.canvas.toDataURL("image/png") }));
+      // A phone, or a device with little memory, asks for the light model when the choice is Auto.
+      const lite = matchMedia("(max-width: 760px)").matches || (window.navigator.deviceMemory ?? 8) <= 4;
+      const img = await loadImage(await kesher.call("image.bg.remove", { data: src.canvas.toDataURL("image/png"), model: $("noBgModel").value, lite, mask: true }));
       remember(T("hNoBg", "Remove background"));
-      const l = makeLayer(`${src.name} · ${T("noBgLayer", "no background")}`);
-      Object.assign(l, { x: src.x, y: src.y, opacity: src.opacity, blend: src.blend });
-      l.ctx.drawImage(img, 0, 0, l.canvas.width, l.canvas.height);
-      src.visible = false;
-      addLayer(l, doc.active + 1);
-      msg(T("done", "Done"));
+      // The mask's brightness is how much shows, as makeMask's from a selection.
+      const m = document.createElement("canvas");
+      m.width = src.canvas.width;
+      m.height = src.canvas.height;
+      const g = m.getContext("2d", { willReadFrequently: true });
+      g.drawImage(img, 0, 0, m.width, m.height);
+      const d = g.getImageData(0, 0, m.width, m.height);
+      for (let i = 0; i < d.data.length; i += 4) { d.data[i + 3] = Math.round((d.data[i] * d.data[i + 3]) / 255); d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; }
+      g.putImageData(d, 0, 0);
+      src.mask = m;
+      onMask = false;
+      renderLayers();
+      draw();
+      msg(T("noBgDone", "Done: the background is hidden by a layer mask. Paint on the mask to fix an edge."));
     } catch (e) { msg(e.message, true); } finally { busy(""); }
   };
 
