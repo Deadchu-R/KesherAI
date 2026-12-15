@@ -19,11 +19,41 @@ import { frameWidth, phoneFrame } from "../phone-frame.js";
 import { editorOpen, runningUnity, type UnityProcesses } from "../unity-running.js";
 import type { BlueprintJson, QueuedEdit } from "../unreal-bridge.js";
 import { makeDiff } from "@kesher/agent";
+import { isGameDevRigor, isGameDevSystemId, type GameDevTeamConfig } from "@kesher/shared";
+import { createHash } from "node:crypto";
+import { pairedDeviceOf } from "../request-origin.js";
+import { isRecord, writeJsonAtomic } from "../safe-json.js";
 import type { GameCheckpoint } from "../game-checkpoints.js";
 import { ValueQueue } from "../game-inspector.js";
 import { gameWebRoutes } from "./game-web.js";
 import { execFile } from "node:child_process";
 import { gameInspectorRoutes, syncValues, valueClashLines } from "./game-inspector.js";
+
+function parseTeamConfig(value: unknown): GameDevTeamConfig | undefined {
+  if (!isRecord(value) || !isGameDevRigor(value.rigor)) return undefined;
+  const overrides: NonNullable<GameDevTeamConfig["overrides"]> = {};
+  if (isRecord(value.overrides)) {
+    for (const [system, rigor] of Object.entries(value.overrides)) {
+      if (isGameDevSystemId(system) && isGameDevRigor(rigor)) overrides[system] = rigor;
+    }
+  }
+  const boundaryPaths = Array.isArray(value.boundaryPaths)
+    ? [...new Set(value.boundaryPaths.filter((path): path is string => typeof path === "string").map((path) => path.trim().replace(/\\/g, "/")).filter(Boolean))]
+    : [];
+  if (boundaryPaths.some((path) => /^(?:\/|[a-z]:)|(?:^|\/)\.\.(?:\/|$)/i.test(path))) return undefined;
+  return { rigor: value.rigor, overrides, boundaryPaths };
+}
+
+async function readTeamConfig(file: string): Promise<GameDevTeamConfig | null> {
+  const raw = await readFile(file, "utf8").catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return undefined;
+    throw error;
+  });
+  if (raw === undefined) return null;
+  const config = parseTeamConfig(JSON.parse(raw));
+  if (!config) throw new Error("Invalid game-dev team settings.");
+  return config;
+}
 
 /**
  * The Game projects home (RESEARCH_LOG "Gap list: engine work without the engine open", 2026-11-20, step 1): one page
@@ -107,6 +137,27 @@ export function syncNote(r: SyncReport): { title: string; body: string } | undef
  * @param unityProcesses - The running Unity editors (tests give their own).
  */
 export async function gamesRoutes(app: FastifyInstance, s: KesherServices, unityProcesses: () => Promise<UnityProcesses | undefined> = runningUnity): Promise<void> {
+  const teamDefaults = join(s.paths.root, "game-dev-team.json");
+  app.route<{ Querystring: { conversation?: string }; Body: unknown }>({
+    method: ["GET", "PUT"],
+    url: "/api/games/team-mode",
+    async handler(req, reply) {
+      if (!isLocalRequest(req) && !pairedDeviceOf(req)) return reply.code(403).send({ error: "Only on this computer or a paired device." });
+      const chat = req.query.conversation;
+      if (chat !== undefined && (typeof chat !== "string" || !s.library.summary(chat))) return reply.code(404).send({ error: "Chat not found." });
+      const file = chat ? join(s.paths.root, `game-dev-team-${createHash("sha256").update(chat).digest("hex")}.json`) : teamDefaults;
+      if (req.method === "PUT") {
+        const config = parseTeamConfig(req.body);
+        if (!config) return reply.code(400).send({ error: "Use a valid rigor and project-relative paths." });
+        await writeJsonAtomic(file, config);
+        return config;
+      }
+      const config = await readTeamConfig(file);
+      const defaults = chat && !config ? await readTeamConfig(teamDefaults) : null;
+      return { config, defaults: defaults ?? { rigor: "standard" } };
+    },
+  });
+
   // Notify only on a failure or a clash; tapping the note opens the Sync and conflicts sheet.
   const onSync = (r: SyncReport) => {
     const n = syncNote(r);

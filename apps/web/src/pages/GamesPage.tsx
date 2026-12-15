@@ -12,6 +12,7 @@ import { EngineWorkspace } from "../engine/EngineWorkspace";
 import { DrawChange } from "../DrawChange";
 import { NightBuilds } from "../engine/NightBuilds";
 import { EngineAgentsSetting } from "../engine/EngineAgentsSetting";
+import { GameDevTeam } from "../GameDevTeam";
 import { WebPlay } from "../engine/WebPlay";
 import { startPolling } from "../poll";
 
@@ -173,6 +174,7 @@ export function GamesPage({ sync = false }: { sync?: boolean }) {
       <ProjectSaves />
       <NightBuilds />
       <EngineAgentsSetting />
+      <GameDevTeam />
       {!list ? (
         <p className="muted">…</p>
       ) : !list.projects.length ? (
