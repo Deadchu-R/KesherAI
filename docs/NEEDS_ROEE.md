@@ -1,5 +1,11 @@
 # Waiting on Roee (kept short; Claude repeats the open ones in the morning message)
 
+New 15.12 (night 14→15.12; details in docs/MORNING_REPORT.md)
+- Decision: may Claude Code start inbox tasks by itself? "Run tap per task" (`taskInbox.claude.askRun`) is on, so with no lead session awake no Claude task starts (r-20261203-19, r-20261214-65, r-20261214-68, r-20261214-29, r-20261214-67, r-20261214-39 wait for a Run now). Off = they run one at a time within the existing guards (80% of the 5-hour window, 85% of the week; 23% of the week was left on 15.12 07:40). Claude does not change it without his yes. Until then the lead starts them one by one.
+- Decision: is a Mac installer needed? The macOS part of the 0.6.652, 0.6.654 and 0.6.655 releases was cancelled, so GitHub marks those releases failed and they have no Mac installer. Windows and Linux were published.
+- r-20261205-49 (extension sandbox) is back in Antigravity's line, which needs his OK per run; the lead can take it instead.
+- Correction to "Answered 14.12: lead auto-resume ON" below: the key `taskInbox.leadAutoResume` was not in the PC's config on 15.12, and no lead session was recorded, so nothing brought the lead back after 01:04. No action from him; the fix is in WORK_LIST 0a.
+
 Decisions
 - Architecture audit: Q1-Q8 approved (Q4-Q8 on 11.12); Q4-Q7 released in 0.6.627. Q8 (Roee 11.12: "everything now"): the Android app moved to its own https address on main, not released; after that release the phone needs one re-pair of each computer and a new Google sign-in (its local data resets once). The Structural refactors R1-R11 still wait for his pick (Roee 12.12: maybe at the weekend, not before).
 - Self-release switch (Settings > Task inbox > Autonomy).
