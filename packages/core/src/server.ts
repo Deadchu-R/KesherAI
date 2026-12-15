@@ -926,6 +926,33 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // The lead session (lead-session.ts; 14.12): an active lead holds install-when-free (20 min of quiet ends it, 2 h caps
   // it), is written down before any restart and resumed after it. The main app only, never a worker.
   if (!options.worker) services.leadSession = await buildLeadSession(paths.root, services);
+    // Night lead watchdog (night-lead-watchdog.ts; 14.12): between 23:00 and 08:00, every 2 hours, checks that the lead
+    // session is alive and wakes it with the night plan when it is not. Main app only, never a worker.
+    if (!options.worker) {
+      const { NightLeadWatchdog } = await import("./night-lead-watchdog.js");
+      const nightDog = new NightLeadWatchdog({
+        file: join(paths.root, "night-lead-watchdog.json"),
+        lastSeen: () => services.leadSession?.last(),
+        readPlan: async () => {
+          const repo = config.taskInbox.repo;
+          if (!repo) return "";
+          const [handoff, workList] = await Promise.all([
+            readFile(join(repo, "docs", "HANDOFF.md"), "utf8").catch(() => ""),
+            readFile(join(repo, "docs", "WORK_LIST.md"), "utf8").catch(() => ""),
+          ]);
+          return [handoff, workList].filter(Boolean).join("\n\n---\n\n");
+        },
+        wake: async (prompt) => {
+          const inbox = services.leadInbox;
+          if (!inbox) throw new Error("no lead inbox");
+          inbox.send("night-watchdog", prompt);
+        },
+        notify: (text) => services.notifier?.send({ title: "Night lead watchdog", body: text, category: "tasks" }),
+      });
+      await nightDog.load();
+      nightDog.start();
+      services.nightLeadWatchdog = nightDog;
+    }
   // KesherAI's tools for other AI apps (MCP): the registry reads the chat's tool list; gated by the connector opt-in and the area switches.
   services.toolExposure = new ToolExposure({
     catalog: () => services.conversations.exposableTools(),
