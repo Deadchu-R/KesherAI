@@ -11,7 +11,7 @@ import { askJson } from "./ask-json.js";
 import { sameTask } from "./research-tasks.js";
 import { categoryOrder, cleanRefill, openCategoryIds, cleanTopic, dayOf, NEXT_REF, nextTopicsPrompt, REFILL, REFILL_DEFAULTS, refillDue, refillPlan, skippedForResearch, workListResearch, type RefillCandidate, type RefillState, type TakenTopic } from "./research-refill.js";
 import { slugOf } from "./task-inbox.js";
-import { buildDeepPrompt, buildDeepSubmitPrompt, DEEP_BACKFILL_IDS, isDeepTopic, submitEnding } from "./research-deep.js";
+import { buildDeepPrompt, buildDeepSubmitPrompt, DEEP_BACKFILL_IDS, isDeepTopic, RESEARCH_SOURCE_RULE, submitEnding } from "./research-deep.js";
 import { deleteHints, libraryEntry, nextPrompt, promptIdOf, promptStatus, reportParts, reportTasks, researchQueuePlan, withSchedule, type ChatRecord, type DeleteHint, type PromptStatus, type QueuePlanItem, type ReportLinks, type ReportTask } from "./research-status.js";
 import { designBoards, isMegaChat, MAX_MEGA_CHATS, MEGA_MAX_TEXT, MEGA_TAIL, megaFromHere, megaPending, megaSegments, megaTail, megaText, newMegaSegments, nextMegaMemo, segmentText, type MegaMemo, type MegaSegment } from "./gemini-mega.js";
 import { batchIds, buildBatchPrompt, MAX_BATCH, splitBatch, splitBatchWithModel, type BatchItem } from "./research-batch.js";
@@ -972,6 +972,21 @@ export function taskLine(t: SplitTask, date: string, file: string, id?: string):
 /** How a saved research came: the Gemini connector, a research agent's chat read by the reader, or (unset) any read chat. */
 export type SaveVia = "connector" | "reader-agent";
 
+/** Restores source bullets in Gemini's plain-text format as HTTPS Markdown links. */
+function restoreResearchSources(text: string): string {
+  return text.replace(/^(\s*[-*][ \t]+)(.+?)[ \t]+—[ \t]+(.+?)[ \t]+—[ \t]+([a-z\d-]+(?:\[\.\][a-z\d-]+)*\[\.\][a-z]{2,})([ \t]*[/?#][^\r\n]*)?[ \t]*$/gim,
+    (line, bullet: string, title: string, site: string, domain: string, suffix = "") => {
+      const host = domain.replaceAll("[.]", ".");
+      const path = suffix.trim().replace(/[ \t]*\/[ \t]*/g, "/");
+      if (/[\s\\<>`]/.test(path)) return line;
+      const url = URL.parse(`https://${host}${path}`);
+      if (!url || url.hostname !== host.toLowerCase()) return line;
+      const href = url.href.replace(/[()[\]"']/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+      const label = `${title} — ${site}`.replace(/[[\]\\]/g, "");
+      return `${bullet}[${label}](${href})`;
+    });
+}
+
 /** @returns The saved research file's text: a header, then the chat text (or the report the connector delivered). */
 export function researchFileText(title: string, date: string, text: string, via?: SaveVia): string {
   const source = via === "connector" ? `Gemini, sent through KesherAI's Gemini connector on ${date}` : via === "reader-agent" ? `Gemini research agent's scheduled chat, read by KesherAI on ${date}` : `Gemini scheduled action, read by KesherAI on ${date}`;
@@ -1060,7 +1075,7 @@ export function cleanSettings(raw: unknown, base: ReaderSettings = READER_DEFAUL
 }
 
 /** What every generated prompt asks of the answer, when the project has no GEMINI_RESEARCH_PROMPTS.md. */
-export const DEFAULT_OUTPUT_RULE = "Answer as a report: what each competitor does (with links), what to take and what to leave, a concrete plan for KesherAI in numbered steps, which language or runtime suits each part, and a last line \"Tasks:\" with the buildable tasks (S, M or L). Use public sources only and name them.";
+export const DEFAULT_OUTPUT_RULE = "Answer as a report: what each competitor does (with sources), what to take and what to leave, a concrete plan for KesherAI in numbered steps, which language or runtime suits each part, and a last line \"Tasks:\" with the buildable tasks (S, M or L). Use public sources only and name them.";
 
 const KESHER_CONTEXT = "KesherAI is an open-source, local-first AI app for the computer and the phone (chat, images, video, audio, coding agents, a built-in browser). Its code and plans are public on GitHub.";
 
@@ -2285,6 +2300,7 @@ export class GeminiReader {
    */
   private async saveResearch(chatTitle: string, text: string, signal: AbortSignal, given?: { tasks: SplitTask[]; raw: ReportTask[]; links: string[]; via: "connector"; researchId?: string }, readVia?: "reader-agent"): Promise<string> {
     const s = this.saved.settings;
+    text = restoreResearchSources(text);
     // The request this report answers: the id in its title first, then the connector's research_id, else its topic text.
     const idInTitle = chatKind(chatTitle, s)?.id;
     const req = (idInTitle !== undefined ? this.saved.requests[String(idInTitle)] : undefined) ?? requestForReport(this.saved.requests, { title: chatTitle, ...(given?.researchId ? { researchId: given.researchId } : {}) });
@@ -2309,7 +2325,8 @@ export class GeminiReader {
     const lined = given ? [] : own.map((t): SplitTask => ({ title: scrub(`${t.title}${t.check ? ` (done when: ${t.check})` : ""}`).slice(0, 400), size: t.size, category: "from Gemini" }));
     const picked = given || lined.length ? undefined : pickAsk(this.d.cpuAsk, this.d.gpuAsk);
     const tasks = given ? given.tasks : lined.length ? lined : picked ? await splitTasks(picked.ask, title, text, signal).catch(() => []) : [];
-    await appendFile(lay.log, logEntry(title, date, file, given ? given.links : topLinks(text), tasks.length, reqId !== undefined ? { id: reqId, ...(req?.ref ? { ref: req.ref } : {}) } : undefined, given?.via ?? readVia));
+    const links = [...new Set([...(given?.links ?? []), ...topLinks(text)])].slice(0, 5);
+    await appendFile(lay.log, logEntry(title, date, file, links, tasks.length, reqId !== undefined ? { id: reqId, ...(req?.ref ? { ref: req.ref } : {}) } : undefined, given?.via ?? readVia));
     if (tasks.length) {
       const list = await readFile(lay.workList, "utf8").catch(() => "");
       await writeFile(lay.workList, addToWorkList(list, tasks.map((t) => taskLine(t, date, file, reqId !== undefined ? `KesherAI#${reqId}` : undefined))));
@@ -2835,7 +2852,8 @@ export class GeminiReader {
     await this.load();
     const q = this.queueState();
     const queue = queueOrder(q, await this.waitingPrompts());
-    const r = buildOutbox(q, queue, `Output rule: ${await this.outputRule()}`, (t) => this.leaks(t), randomB64url(9), this.now());
+    const ending = `Output rule: ${await this.outputRule()}\n\n${RESEARCH_SOURCE_RULE} If a connector submission is refused or fails, paste each full report that did not go through in this chat and stop. Do not retry.`;
+    const r = buildOutbox(q, queue, ending, (t) => this.leaks(t), randomB64url(9), this.now());
     if (r.held.length) this.d.log?.(`research agents: ${r.held.length} prompt(s) held back by the privacy scan`);
     // Reports read from the agents' chats: the hub closes their leases (as kesher_submit_research does).
     const done = (this.saved.agentDone ?? []).map(String);

@@ -43,10 +43,13 @@ export function topicPart(topic: string): string {
 /** The KesherAI connector's tool that takes a finished research report (docs/GEMINI_MCP.md). */
 export const SUBMIT_TOOL = "kesher_submit_research";
 
+/** How Gemini writes sources before sending a report through the connector. */
+export const RESEARCH_SOURCE_RULE = "Put each source on a separate plain-text bullet in report_markdown. Example: \"- Page title — Site name — developers[.]google[.]com / ml-kit / genai / prompt / android / get-started\". Preserve the path, query and fragment, spacing the slashes as shown. Use no live URLs or Markdown links anywhere in the submission. Send sources as [].";
+
 /**
  * The ending of every research prompt (single, Deep Research, batch; Roee, 03.12): submit the FULL report through the
- * KesherAI connector with its exact `KesherAI#<n>` title, retry once after an error, keep the full report in the chat
- * when there is no tool access (the reader takes it from there; the reader skips a prompt the connector already
+ * KesherAI connector with its exact `KesherAI#<n>` title, keep the full report in the chat if submission fails
+ * (the reader takes it from there; the reader skips a prompt the connector already
  * delivered, so a report is never saved twice), and one closing line that says which ids went in and which did not.
  *
  * @param ids - The prompt ids the prompt asks for, in order (one for a single research, several for a batch).
@@ -57,9 +60,9 @@ export function submitEnding(ids: readonly number[]): string {
   const one = ids.length === 1;
   return [
     "Delivery (do this last):",
-    `- Submit the FULL report${one ? "" : " of each research"} (the whole text, not a summary) with the KesherAI connector's ${SUBMIT_TOOL} tool${one ? "" : ", one call per research"}. Its title must start with "KesherAI#<n>" exactly as written in this prompt${one ? ` (KesherAI#${ids[0]})` : ""}.`,
-    `- If the tool returns an error, copy the error text into the chat and try the same call once more.`,
-    `- If you have no access to the tool, leave the FULL report${one ? "" : "s"} here in the chat (KesherAI reads ${one ? "it" : "them"} from here).`,
+    `- Submit the FULL report${one ? "" : " of each research"} (the whole text, not a summary) with the KesherAI connector's ${SUBMIT_TOOL} tool once per report. Its title must start with "KesherAI#<n>" exactly as written in this prompt${one ? ` (KesherAI#${ids[0]})` : ""}.`,
+    `- ${RESEARCH_SOURCE_RULE}`,
+    `- If submission is refused, returns an error, or the tool is unavailable, paste the FULL report${one ? "" : "s that did not go through"} here in the chat. Do not retry.`,
     `- End your answer with one last line alone: "נחקרו: ${tags}" for the ids submitted, or "לא הוגשו: #<n> <reason>" for any id that was not submitted (both lines when some were and some were not).`,
   ].join("\n");
 }
@@ -84,5 +87,5 @@ export function buildDeepPrompt(p: { id: number; title: string; topic: string; c
  * @param id - The prompt's number.
  */
 export function buildDeepSubmitPrompt(id: number): string {
-  return `Here is the Deep Research report for KesherAI#${id}. Submit it as-is with the title KesherAI#${id}.\n\n${DEEP_STEP2_RULE}\n\n[paste the report here]`;
+  return `Here is the Deep Research report for KesherAI#${id}. Keep the full report, converting any live citations to the plain-text source format below. Use the title KesherAI#${id}.\n\n${DEEP_STEP2_RULE}\n\n${submitEnding([id])}\n\n[paste the report here]`;
 }

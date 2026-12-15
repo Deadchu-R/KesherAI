@@ -116,7 +116,11 @@ test("submit: validated, sealed to the PC in parts, queued while it is off, a re
   assert.equal(store.queued(pc.id).length, 0);
 
   // The PC is off: queued, sealed (no plain text in the store).
-  const big = submission({ report_markdown: Array.from({ length: 3000 }, (_, i) => `Finding ${i}: ${Math.cos(i).toString(36)}`).join("\n") });
+  const report = Array.from({ length: 3000 }, (_, i) => `Finding ${i}: ${Math.cos(i).toString(36)}`).join("\n");
+  const big = submission({
+    report_markdown: `${report}\n\n## Sources\n\n- API guide — Example Docs — docs[.]example[.]com / guide`,
+    sources: [],
+  });
   const first = await call(big);
   const res = first.data.result as { isError?: boolean; structuredContent: { delivered: boolean; duplicate: boolean } };
   assert.ok(!res.isError);
@@ -132,6 +136,7 @@ test("submit: validated, sealed to the PC in parts, queued while it is off, a re
   const back = await unpackResearch(parts.map((p) => p!.data));
   assert.equal(back?.title, "Voice modes");
   assert.equal(back?.report_markdown, big.report_markdown);
+  assert.deepEqual(back?.sources, []);
 
   // The same title and report again: answered, not sent again.
   const again = await call(big);

@@ -9,10 +9,15 @@ Common ending (paste at the end of every prompt):
 
 > Context: KesherAI is an open-source, local-first AI desktop app (Electron + Node + React; Windows/macOS/Linux; a phone
 > app connected to the PC). Main PC: RTX 3090 24 GB, Ryzen 9 9950X3D, 96 GB RAM; local models via llama.cpp.
-> Output: 1) a short report with sources (links); 2) a "Language and weight" part: for each part, the language/runtime
+> Output: 1) a short report with sources; 2) a "Language and weight" part: for each part, the language/runtime
 > that runs fastest and lightest on a PC, and what to measure first; 3) a list of concrete tasks, each "S/M/L — task —
 > how to check it is done".
-> When done, call the KesherAI connector tool kesher_submit_research with the title, the report, the sources and the tasks.
+
+For a prompt copied by hand, put each source on a plain-text bullet in the report, for example
+`- Page title — Site name — developers[.]google[.]com / ml-kit / genai / prompt / android / get-started`.
+Use this format for every citation and leave out live URLs throughout the submission. Call `kesher_submit_research`
+once with the title, full report, tasks and `sources: []`. If the connector refuses or is unavailable, paste the
+full report in the chat and stop.
 
 1. **KesherAI research: game engines — a Unity-like workspace inside an AI app**
    How do Unity, Unreal, Godot and AI tools (Unity Muse/AI, Cursor, Copilot in editors, Bezi, Rosebud) let a user edit

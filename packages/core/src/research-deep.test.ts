@@ -32,24 +32,25 @@ test("deep prompts: step 1 ends with the delivery ending (full report in chat wh
   const p = buildDeepPrompt({ id: 7, title: "KesherAI#7 t", topic: "t", context: "c", rule: "r" });
   assert.match(p, /Title the final report KesherAI#7\.\n\n/);
   assert.ok(p.endsWith(submitEnding([7])));
-  assert.match(p, /no access to the tool, leave the FULL report here in the chat/);
+  assert.match(p, /tool is unavailable, paste the FULL report here in the chat\. Do not retry/);
   const s = buildDeepSubmitPrompt(7);
-  assert.match(s, /Submit it as-is with the title KesherAI#7\./);
+  assert.match(s, /converting any live citations to the plain-text source format below\. Use the title KesherAI#7\./);
   assert.match(s, /\[paste the report here\]$/);
   assert.match(s, /regular Gemini chat with the KesherAI connector on, not the Deep Research chat/);
 });
 
-test("submit ending: full report through the connector with the exact KesherAI#N title, one retry, chat fallback, closing line", () => {
+test("submit ending: full report with plain-text sources, one attempt, and a chat fallback", () => {
   const one = submitEnding([12]);
   assert.match(one, new RegExp(`Submit the FULL report \\(the whole text, not a summary\\) with the KesherAI connector's ${SUBMIT_TOOL} tool`));
   assert.match(one, /title must start with "KesherAI#<n>" exactly as written in this prompt \(KesherAI#12\)/);
-  assert.match(one, /returns an error, copy the error text into the chat and try the same call once more/);
-  assert.match(one, /no access to the tool, leave the FULL report here in the chat/);
+  assert.match(one, /developers\[\.\]google\[\.\]com \/ ml-kit \/ genai \/ prompt \/ android \/ get-started/);
+  assert.match(one, /Use no live URLs or Markdown links anywhere in the submission\. Send sources as \[\]/);
+  assert.match(one, /If submission is refused, returns an error, or the tool is unavailable, paste the FULL report here in the chat\. Do not retry/);
   const last = one.split("\n").at(-1)!;
   assert.match(last, /"נחקרו: #12"/);
   assert.match(last, /"לא הוגשו: #<n> <reason>"/);
   const many = submitEnding([3, 5]);
-  assert.match(many, /one call per research/);
+  assert.match(many, /once per report/);
   assert.match(many, /"נחקרו: #3 #5"/);
-  assert.match(many, /FULL reports here/);
+  assert.match(many, /FULL reports that did not go through here/);
 });

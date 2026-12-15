@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { rmRetry } from "../test-util.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,6 +22,39 @@ async function setup() {
 }
 
 const LONG_TAIL = ` (done when: ${"the report lists the libraries, the sizes and a recommendation. ".repeat(3)})`;
+
+test("research library shows restored links from a connector report with an empty sources array", async (t) => {
+  const { app, reader, root } = await setup();
+  t.after(async () => {
+    await app.close();
+    await rmRetry(root);
+  });
+  const saved = await reader.submitted({
+    title: "API comparison",
+    report_markdown: [
+      "Findings.",
+      "",
+      "## Sources",
+      "",
+      "- API guide — Example Docs — docs[.]example[.]com / guide / start?view=all#setup",
+      "- Project homepage — Example — example[.]org",
+      "- Unrecognized address — Example — javascript:alert(1)",
+    ].join("\n"),
+    sources: [],
+    tasks: [],
+  });
+  assert.ok(saved.saved && saved.file);
+  const file = saved.file.split("/").at(-1)!;
+  const text = await readFile(join(await reader.researchDir(), file), "utf8");
+  const link = "[API guide — Example Docs](https://docs.example.com/guide/start?view=all#setup)";
+  assert.ok(text.includes(link));
+  const response = await app.inject({ url: `/api/research/${file.replace(/\.md$/, "")}` });
+  assert.equal(response.statusCode, 200);
+  const { report } = response.json<{ report: string }>();
+  assert.ok(report.includes(link));
+  assert.ok(report.includes("[Project homepage — Example](https://example.org/)"));
+  assert.ok(report.includes("- Unrecognized address — Example — javascript:alert(1)"));
+});
 
 test("deep toggle: a narrow topic with a size prefix and a done-when tail is regular, and the route moves it both ways", async () => {
   const s = await setup();
