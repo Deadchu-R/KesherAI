@@ -5935,3 +5935,21 @@ Tasks: Reconstruct brush; custom export size; refine preview and mask brush. Sto
 - Language and weight: TypeScript in core and the hub, no new dependency; the PC side is a thin client of the server's own routes (one GitHub check raced against 3.5 s so the connector's 5 s lane is not hit; the fast lane keeps the last good answer).
 - Stopped at: built on main; a real call waits for the release.
 
+## 2026-12-15 — BasinKV on the RTX 3090 (task 12, benchmark blocked)
+
+**No-go for integration pending a local comparison.** The task identifies [BasinKV v0.1](https://github.com/zellige-ai/basinkv) as an early Apache-2.0 implementation that limits GPU KV cache per head and prefetches the offloaded cache from RAM or NVMe. The task cites upstream claims of 256K context on 24 GB and 1.5–2.3× speed. These claims were not verified in this offline run.
+
+The worktree had no BasinKV source, stock `llama-server` binary, or GGUF weights available for the comparison. The run was limited to offline access inside the worktree and edits under the task's allowed paths. The separate build on E: requires offline access to the source and a permitted build directory. The comparison also needs access to the current stock executable, the installed GGUFs, and the active self-work launch settings. No build or model process was started, so there was nothing to unload or remove.
+
+| Model | Context sizes to test | Stock llama-server | BasinKV llama.cpp |
+|---|---|---|---|
+| Qwen3.5-9B | 32K / 64K / 128K / 256K | Unmeasured | Unmeasured |
+| Active self-work 27B | 32K / 64K / 128K / 256K | Unmeasured | Unmeasured |
+| Active self-work 35B, if installed | 32K / 64K / 128K / 256K | Unmeasured | Unmeasured |
+
+For each pair, record the engine revisions and exact GGUF, start from the current stock settings, and hold the prompt, sampling, and output budget constant. Record any engine-specific flag differences and the actual prompt token count near each context target. Measure decode tok/s, peak VRAM and host RAM, and time from request to first streamed token with an empty prompt cache. Check exact passkey recovery at multiple depths and compare a few real KesherAI tasks against their existing acceptance criteria. Record unsupported configurations and failed runs explicitly. Run only from 23:00 to 08:00 local time with no game running, and unload the benchmark models at the end.
+
+**Language and weight.** The candidate is a separate native llama.cpp build. A smaller GPU cache may trade VRAM for host RAM, disk I/O, and higher first-token latency. Start with 32K on Windows/NVIDIA to verify model support and establish overhead, then measure whether the trade allows larger contexts with acceptable speed and quality. macOS/Apple GPU, Linux, AMD GPU, CPU-only, and Android have no compatibility or performance results from this run.
+
+Revisit the decision after the paired benchmark. A go would warrant a separate task for an optional, off-by-default engine with an optional download.
+
