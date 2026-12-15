@@ -1,0 +1,76 @@
+a11y.css .sr-only
+agent-overlay.css .ao-bar .ao-stop
+control-card.css .ct-stop
+flight-grid.css .fg-b
+flights.css .fl-day b
+flights.css .fl-day u
+flights.css .fl-pr
+media-editor.css .me-steps li, .me-steps button
+styles.css .nav-link
+styles.css .hub-row-stats
+styles.css .tabs button, .tabs a
+styles.css .comfy-chip > button
+styles.css .model-chip-auto
+styles.css .cc-banner a
+styles.css .nodes-ask button
+styles.css .ue-tabs button
+styles.css .welcome-tool-size
+styles.css .welcome-cats a
+styles.css .settings-cats a
+styles.css .model-chip-device
+styles.css .script-pure
+styles.css .sr-only
+styles.css .checkback-chip
+styles.css .bgcmd-chip
+styles.css .bar-update
+styles.css .tk-chip
+styles.css .browser-private
+styles.css .browser-debug-seg button, .browser-debug-actions button, .browser-debug-row > button:not(.link)
+styles.css .storage-tag
+styles.css .bp-ctx
+styles.css .bp-wire-tip
+styles.css .pad-hint
+styles.css .kbd-combo
+styles.css .canvas-head > *
+styles.css .side-tests-clean
+styles.css .seg-pills button
+styles.css .conn-state
+styles.css .study-lab-table td
+styles.css .avatar-steps button
+styles.css .pc-tabs > button
+styles.css .cr-chapter-names button
+styles.css .plugin-saved
+styles.css .item-card-open
+styles.css .design-label
+styles.css .video-chapters button
+styles.css .fgraph-fn
+styles.css .browser-to-course
+styles.css .lens-over
+styles.css .study-where-spot > .muted
+styles.css .load-settings .preset-mark
+styles.css .guest-live
+styles.css .htag
+styles.css .hstrip-title, .hstrip-count
+styles.css .hchip-open
+styles.css .hdone
+styles.css .tinbox-chip
+styles.css .tinbox-ex
+styles.css .plan-row .plan-role
+styles.css .plan-row .plan-state
+styles.css .plan-check li
+styles.css .games-chip
+styles.css .quick-actions .chip-text
+styles.css .hub-file .pill
+styles.css .cache-chip
+styles.css .train-tag
+styles.css .travel-table th, .travel-table td
+styles.css .code-sf-tools > button
+styles.css .img-sf-tools .chip-text
+styles.css .bp-sf-tabs .chip-text
+styles.css .model-sf-tools > *, .scenes-tabs > button
+styles.css .research-queue-actions button
+styles.css .ws-tabs button
+styles.css .tinbox-tab, .tinbox-cats .chip-text
+styles.css .refresh-now button
+styles.css .status-counts .chip-text
+travel-saved.css .tc tbody th
