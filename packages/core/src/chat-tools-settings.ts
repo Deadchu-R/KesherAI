@@ -5,6 +5,7 @@
  * keys, remote control, permissions and business settings never can (they stay in Settings).
  */
 import type { AgentTool } from "@kesher/agent";
+import { CODEX_DEFAULTS, CODEX_EFFORTS, isCodexModel } from "@kesher/shared";
 import type { KesherConfig } from "./config.js";
 
 /** One setting the chat may change: what it means, and how a value is checked. */
@@ -26,6 +27,28 @@ const int = (about: string, min: number, max: number): Settable => ({
 /** Kinds of model the active-models settings have. */
 const MODEL_KINDS = ["chat", "image", "video", "music", "speech-to-text", "text-to-speech", "embedding", "3d"];
 
+const codexModel = (about: string, valid: (model: string) => boolean): Settable => ({
+  about,
+  check: (v) => typeof v === "string" && (v.trim() === "" || valid(v.trim()))
+    ? { value: v.trim() }
+    : { error: "Enter a Codex model ID or an empty string. הזינו מזהה מודל של Codex או מחרוזת ריקה." },
+});
+const codexEffort = (about: string): Settable => ({
+  about,
+  check: (v) => (CODEX_EFFORTS as readonly unknown[]).includes(v)
+    ? { value: v }
+    : { error: "Choose low, medium or high. בחרו low, medium או high." },
+});
+const dailyCap = (about: string, max: number): Settable => ({
+  about,
+  check: (v) => {
+    const n = typeof v === "string" && /^\d+$/.test(v.trim()) ? Number(v) : v;
+    return typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= max
+      ? { value: n }
+      : { error: `Enter a whole number from 0 to ${max}. הזינו מספר שלם בין 0 ל־${max}.` };
+  },
+});
+
 /** The settings the chat may change, by key. */
 export const SETTABLE: Record<string, Settable> = {
   "meetings.keepRecording": bool("Keep meeting recordings (off: deleted after the write-up)."),
@@ -36,6 +59,12 @@ export const SETTABLE: Record<string, Settable> = {
   "notifications.minSeconds": int("Notify only for work that took at least this many seconds.", 0, 86_400),
   "notifications.includeText": bool("Put the start of the answer in the notification."),
   "taskInbox.leadAutoResume": bool("Start the lead session again, as a Claude Code run on this PC (uses the Claude plan), when it does not come back after KesherAI restarts."),
+  "taskInbox.codex.model": codexModel(`Codex task model (default ${CODEX_DEFAULTS.model}; empty uses the CLI default). מודל Codex למשימות.`, (v) => /^[\w.:/-]{1,80}$/.test(v)),
+  "taskInbox.codex.effort": codexEffort(`Codex task reasoning (low, medium, high; default ${CODEX_DEFAULTS.effort}). רמת חשיבה למשימות Codex.`),
+  "taskInbox.codex.askModel": codexModel("Codex quick-answer model (empty uses the task model). מודל Codex לתשובות מהירות.", isCodexModel),
+  "taskInbox.codex.askEffort": codexEffort(`Codex quick-answer reasoning (low, medium, high; default ${CODEX_DEFAULTS.askEffort}). רמת חשיבה לתשובות מהירות של Codex.`),
+  "taskInbox.codex.askCap": dailyCap("Codex quick answers per day (0 disables them). מכסה יומית לתשובות מהירות של Codex.", 2000),
+  "quickAsk.providerCap": dailyCap("Default daily cap per named quick-answer provider (0 disables it). מכסה יומית לתשובות מהירות לכל ספק.", 5000),
   "speech.language": { about: 'The spoken language for dictation, e.g. "he", "en" or "auto".', check: (v) => (typeof v === "string" && /^(auto|[a-z]{2,3}(-[A-Za-z]{2})?)$/.test(v) ? { value: v } : { error: 'Give a language code like "he" or "auto".' }) },
   ...Object.fromEntries(
     MODEL_KINDS.map((k): [string, Settable] => [
@@ -53,8 +82,16 @@ export const SETTABLE: Record<string, Settable> = {
  * @returns The value, or undefined.
  */
 export function currentSetting(config: KesherConfig, key: string): unknown {
-  const [group, name] = key.split(".") as [string, string];
-  return (config as unknown as Record<string, Record<string, unknown> | undefined>)[group]?.[name];
+  if (!Object.hasOwn(SETTABLE, key)) return undefined;
+  const { target, name } = settingTarget(config, key);
+  return target?.[name];
+}
+
+function settingTarget(config: KesherConfig, key: string): { target: Record<string, unknown> | undefined; name: string } {
+  const parts = key.split(".");
+  const name = parts.pop()!;
+  const target = parts.reduce<unknown>((value, part) => (value as Record<string, unknown> | undefined)?.[part], config);
+  return { target: target as Record<string, unknown> | undefined, name };
 }
 
 /**
@@ -68,11 +105,10 @@ export function currentSetting(config: KesherConfig, key: string): unknown {
  */
 export async function applySetting(config: KesherConfig, key: string, value: unknown, save: () => Promise<void> | void): Promise<string> {
   const s = SETTABLE[key];
-  if (!s) return `That setting can only be changed in Settings. These can change from a chat: ${Object.keys(SETTABLE).join(", ")}.`;
+  if (!s || !Object.hasOwn(SETTABLE, key)) return `That setting can only be changed in Settings. These can change from a chat: ${Object.keys(SETTABLE).join(", ")}.`;
   const r = s.check(value);
   if ("error" in r) return `Not changed: ${r.error}`;
-  const [group, name] = key.split(".") as [string, string];
-  const target = (config as unknown as Record<string, Record<string, unknown>>)[group];
+  const { target, name } = settingTarget(config, key);
   if (!target) return "Not changed: that part of the settings is missing.";
   const before = target[name];
   target[name] = r.value;
@@ -91,7 +127,11 @@ const show = (v: unknown) => (v === undefined ? "(not set)" : typeof v === "stri
  * @returns The tool.
  */
 export function settingsTool(config: KesherConfig, save: () => Promise<void> | void): AgentTool {
-  const card = (input: Record<string, unknown>) => `${String(input.key)}: ${show(currentSetting(config, String(input.key)))} → ${show(input.value)}`;
+  const card = (input: Record<string, unknown>) => {
+    const key = String(input.key);
+    const checked = Object.hasOwn(SETTABLE, key) ? SETTABLE[key]!.check(input.value) : undefined;
+    return `${key}: ${show(currentSetting(config, key))} → ${show(checked && "value" in checked ? checked.value : input.value)}`;
+  };
   return {
     risk: "exec",
     askFirst: (input) => `${KEY_NOTE} ${card(input)}`,

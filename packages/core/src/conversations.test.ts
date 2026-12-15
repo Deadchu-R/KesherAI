@@ -281,6 +281,23 @@ test("branches: copy up to a reply, or edit an earlier message and resend it", a
   }
 });
 
+test("quick_ask: in a chat, and never in an incognito one (its text is not sent to the cloud)", async () => {
+  const { server } = await setup();
+  const app = server.app;
+  try {
+    await app.inject({ method: "PUT", url: "/api/settings", payload: { activeModels: { chat: "fake/m" } } });
+    const manager = server.services.conversations as unknown as { allToolsFor(kind: string, id: string): { tools: Array<{ spec: { name: string } }> } };
+    for (const incognito of [false, true]) {
+      const c = (await app.inject({ method: "POST", url: "/api/conversations", payload: { kind: "chat", incognito } })).json() as { id: string };
+      const names = manager.allToolsFor("chat", c.id).tools.map((t) => t.spec.name);
+      assert.equal(names.includes("quick_ask"), !incognito);
+      assert.ok(names.includes("quick_large"));
+    }
+  } finally {
+    await server.close();
+  }
+});
+
 test("context explorer: shows the system prompt, tools and messages with sizes", async () => {
   const { server } = await setup();
   const app = server.app;

@@ -464,6 +464,9 @@ export class ConversationManager {
     if (kind === "code" && this.deps.board) split.push(taskBoardTool(this.deps.board));
     // Manage the task list by talking, in any chat (the same desk as the hub page's and the Tasks page's task chat).
     if (this.deps.taskChat) split.push(manageTasksTool(this.deps.taskChat));
+    // An incognito chat is never sent to the cloud, so it cannot ask a provider (quick_ask).
+    const noCloud = !!id && !!this.deps.library.summary(id)?.incognito;
+    split.push(...(this.deps.quickChatTools?.() ?? []).filter((t) => !noCloud || t.spec.name !== "quick_ask"));
     // The task's steps: the session's own `todo` tool (packages/agent), offered only in turns with tools that do work,
     // so its lines are no longer in every chat's prompt (set_steps and its note are gone; old chats still show theirs).
     // "Check my change" (like Claude's browser pane): in a code chat with KesherAI's own browser, look at the result.

@@ -154,6 +154,8 @@ export interface ConversationParts {
   readerTools?: () => AgentTool[];
   /** The provider usage tool (provider-usage-tool.ts). */
   usageTools?: () => AgentTool[];
+  /** Quick answers and task model tools in chat. */
+  quickChatTools?: () => AgentTool[];
   /** The disk tools (disk-tools.ts), read only. */
   diskTools?: () => AgentTool[];
   /** The worker's link to the main app (a window-less KesherAI that runs self-work), if this is the worker. */
@@ -422,6 +424,7 @@ export function buildConversations(p: ConversationParts): ConversationManager {
     travelTools: () => travelTools({ ...travel, gateAsk: () => manager.gate?.askModel(true), ask: () => (worker ? undefined : engineAsk({ baseUrl: () => engine.baseUrl, apiKey: engine.apiKey, ready: () => engine.status().running && !!engine.status().modelPath, slots: () => engine.slots(), parallelChats: () => engine.parallelChats(), maxTokens: 1500 })) }),
     ...(p.readerTools ? { readerTools: p.readerTools } : {}),
     ...(p.usageTools ? { usageTools: p.usageTools } : {}),
+    ...(p.quickChatTools ? { quickChatTools: p.quickChatTools } : {}),
     ...(p.diskTools ? { diskTools: p.diskTools } : {}),
     // None in an incognito chat: a timer is written to disk (scan 65).
     // The chat's canvas and its slide deck (design DeckEditor): none in an incognito chat.
