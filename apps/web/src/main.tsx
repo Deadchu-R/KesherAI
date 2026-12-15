@@ -17,6 +17,7 @@ import { installSlideMenus } from "./slideMenus";
 import { loadAppearance } from "./appearance";
 import { startPlacement } from "./placement";
 import { startTabKeys, startTabSwipes } from "./ui/tabKeys";
+import { startAutoDir } from "./auto-dir";
 import { startPhoneNotify } from "./phoneNotify";
 import { startAppLock } from "./appLock";
 import { refocusAfterDialogs } from "./ui/refocus";
@@ -41,6 +42,8 @@ startPlacement();
 startKeyboardInset();
 startTabKeys();
 startTabSwipes();
+// Text boxes follow what is typed in them (Hebrew or English), not the page (auto-dir.ts).
+startAutoDir();
 
 // After an update the server has the new version's files while this page is still the old one:
 // a part that loads later is gone. Clear the kept copies and load the page again once (not in a loop)

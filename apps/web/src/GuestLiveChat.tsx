@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
-import { RichText } from "./RichText";
+import { BidiText, RichText } from "./RichText";
+import { textDir } from "./bidi";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -100,9 +101,9 @@ export function GuestLiveChat({ id, me, onLeft }: { id: string; me: string; onLe
   return (
     <section className="stack guest-chat-view">
       {live.messages.map((m) => (
-        <div key={m.seq} className={m.role === "user" ? `msg user${m.guest ? " from-guest" : ""}` : "msg"} dir="auto">
+        <div key={m.seq} className={m.role === "user" ? `msg user${m.guest ? " from-guest" : ""}` : "msg"} dir={m.role === "user" ? textDir(m.text) : "auto"}>
           <span className="guest-from" dir="auto">{who(m)}</span>
-          {m.text === REMOVED ? <span className="muted guest-removed">{L("(הבעלים מחק את ההודעה)", REMOVED)}</span> : m.role === "user" ? m.text : <RichText text={m.text} />}
+          {m.text === REMOVED ? <span className="muted guest-removed">{L("(הבעלים מחק את ההודעה)", REMOVED)}</span> : m.role === "user" ? <BidiText text={m.text} /> : <RichText text={m.text} />}
         </div>
       ))}
       {live.busy && (live.writing ? (

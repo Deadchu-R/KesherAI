@@ -13,7 +13,8 @@ import { api, withToken } from "../api";
 import { desktop, refreshLibrary, toast, useActivity, useLibrary } from "../library";
 import { chatStatus, contextShare, imageForkAt, kTokens } from "../chat-status";
 import { useModels } from "../useModels";
-import { RichText } from "../RichText";
+import { BidiText, RichText } from "../RichText";
+import { textDir } from "../bidi";
 import { PromptTextarea, expandSlash, type SlashCommand } from "../SlashMenu";
 import { SideChat } from "../chat/SideChat";
 import { QueueChips, queueMode } from "../chat/QueueChips";
@@ -1097,7 +1098,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                     </div>
                   </form>
                 ) : (
-                  <div key={e.seq} className={GUEST_LABEL.test(e.text) ? "msg user from-guest" : "msg user"} dir="auto" data-seq={e.seq}>
+                  <div key={e.seq} className={GUEST_LABEL.test(e.text) ? "msg user from-guest" : "msg user"} dir={textDir(e.text.replace(GUEST_LABEL, ""))} data-seq={e.seq}>
                     {(() => {
                       // A guest's message in a shared chat ("Allow replies", core shared-chat.ts): who wrote it.
                       const guest = GUEST_LABEL.exec(e.text)?.[1];
@@ -1109,7 +1110,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                       // A guest message the owner deleted (core shared-chat.ts REMOVED), in the owner's language.
                       if (GUEST_LABEL.test(e.text) && e.text.replace(GUEST_LABEL, "") === "(removed by the owner)") return <span className="muted guest-removed">{L("(ההודעה נמחקה)", "(removed by the owner)")}</span>;
                       const { body, files } = splitAttachments(e.text.replace(GUEST_LABEL, ""));
-                      return files.length ? <>{body}<AttachmentChips convId={id} files={files} /></> : e.text.replace(GUEST_LABEL, "");
+                      return files.length ? <><BidiText text={body} /><AttachmentChips convId={id} files={files} /></> : <BidiText text={e.text.replace(GUEST_LABEL, "")} />;
                     })()}
                     {gate.inputs.has(e.seq) && <GateInputToggle text={gate.inputs.get(e.seq)!} />}
                     {(() => {

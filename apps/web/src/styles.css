@@ -3033,6 +3033,8 @@ html.handheld .palette-list button { min-height: 44px; }
 .side-chat-thread { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
 .side-q { align-self: flex-start; max-width: 90%; background: var(--panel-2); border-radius: 14px; padding: var(--sp-2) var(--sp-3); }
 .side-a { font-size: 14.5px; line-height: 1.6; }
+/* One line of a plain-text message (RichText BidiText): its own direction, from its first letter. */
+.bidi-line { display: block; text-align: start; }
 .side-chat-box { display: flex; gap: var(--sp-2); }
 .side-chat-box input { flex: 1; min-width: 0; height: 40px; }
 @media (max-width: 760px) { .side-chat { inset: auto 0 0 0; width: auto; height: 70vh; border-radius: var(--radius) var(--radius) 0 0; } }

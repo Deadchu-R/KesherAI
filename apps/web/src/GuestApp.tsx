@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
-import { RichText } from "./RichText";
+import { BidiText, RichText } from "./RichText";
+import { textDir } from "./bidi";
 import { PluginFrame, type GuestSceneInput } from "./plugins";
 import { GuestLiveChat } from "./GuestLiveChat";
 import { SceneLockChip, useSceneLocks } from "./SceneLockChip";
@@ -300,8 +301,8 @@ export function GuestApp() {
       ) : (
         <section className="stack guest-chat-view">
           {open.messages.map((m) => (
-            <div key={m.seq} className={m.role === "user" ? "msg user" : "msg"} dir="auto">
-              {m.role === "user" ? m.text : <RichText text={m.text} />}
+            <div key={m.seq} className={m.role === "user" ? "msg user" : "msg"} dir={m.role === "user" ? textDir(m.text) : "auto"}>
+              {m.role === "user" ? <BidiText text={m.text} /> : <RichText text={m.text} />}
             </div>
           ))}
           {open.busy && <p className="muted small" role="status">{L("עונה…", "Answering…")}</p>}

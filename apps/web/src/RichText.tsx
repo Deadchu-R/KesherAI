@@ -54,6 +54,19 @@ function bidiText(text: string, key: string): React.ReactNode {
 }
 
 /**
+ * Plain text that is not Markdown (the user's own message, a side question): each line takes its direction from its
+ * first letter, and inside a Hebrew line the English words, paths, model names and numbers are isolated, so
+ * "הרצתי את src/app.ts עם qwen3-coder." keeps its full stop on the left. Give the parent `dir={textDir(text)}`.
+ *
+ * @param text - The plain text; line breaks are kept.
+ */
+export function BidiText({ text }: { text: string }) {
+  const lines = text.split("\n");
+  if (lines.length === 1) return <>{bidiText(text, "l")}</>;
+  return <>{lines.map((line, n) => <span key={n} className="bidi-line" dir={textDir(line)}>{line ? bidiText(line, `l${n}`) : <br />}</span>)}</>;
+}
+
+/**
  * Inline Markdown: **bold**, *italic*, ~~struck~~, `code`, $math$, [links](https://…), pictures, bare https links, and
  * ||spoilers|| (Discord's mark; the game helper's guides hide story and solutions this way). A spoiler's bars touch its
  * text, so "a || b" in prose stays as it is.

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
-import { RichText } from "../RichText";
+import { BidiText, RichText } from "../RichText";
+import { textDir } from "../bidi";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -61,7 +62,7 @@ export function SideChat({ convId, first, onClose }: { convId: string; first?: s
       </div>
       <p className="muted small">{L("שאלה בצד: המודל רואה את הצ׳אט, אבל שום דבר מכאן לא נכנס אליו.", "A question on the side: the model sees the chat, but nothing here goes into it.")}</p>
       <div className="side-chat-thread">
-        {thread.map((t, i) => (t.role === "user" ? <div key={i} className="side-q" dir="auto">{t.text}</div> : <div key={i} className="side-a"><RichText text={t.text} /></div>))}
+        {thread.map((t, i) => (t.role === "user" ? <div key={i} className="side-q" dir={textDir(t.text)}><BidiText text={t.text} /></div> : <div key={i} className="side-a"><RichText text={t.text} /></div>))}
         {busy && <p className="muted small">{L("חושב…", "Thinking…")}</p>}
         {error && <p className="error small">{error}</p>}
         <div ref={end} />
