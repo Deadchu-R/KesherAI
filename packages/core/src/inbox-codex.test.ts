@@ -217,6 +217,36 @@ test("codex: a usage limit defers the task until the reset Codex named and marks
   }
 });
 
+test("15.12: a 429 or a limit with no reset named never marks Codex out; the task stays on Codex and tries again soon", async () => {
+  const id = "c-20261215-04";
+  const { root, repo } = await setup({ [id]: TASK(id) });
+  const { codex, runs } = fakeCodex({ end: () => (runs.length === 1 ? { error: "exceeded retry limit, last status: 429 Too Many Requests", busy: true } : runs.length === 2 ? { error: "You've hit your usage limit.", limit: {} } : undefined) });
+  const { inbox } = inboxFor(repo, root, codex, { codex: { enabled: true }, failover: { enabled: true } });
+  try {
+    await inbox.sync();
+    await inbox.pumpCodex();
+    await inbox.idle();
+    let t = await inbox.task(id);
+    assert.deepEqual([t.status, t.runBy, runs.length], ["deferred-quota", "codex", 1]);
+    assert.ok((t.retryAt ?? 0) > Date.now(), "it tries again in a few minutes");
+    assert.match(t.note ?? "", /not a used-up plan/);
+    let st = await inbox.state(true);
+    assert.equal(st.codex?.until, undefined, "Codex is not marked out");
+    assert.ok(!st.limits?.some((l) => l.provider === "codex"));
+    // The second try: a limit with no reset named; still no guessed reset.
+    (await inbox.task(id)).retryAt = 0;
+    await inbox.pumpCodex();
+    await inbox.idle();
+    t = await inbox.task(id);
+    assert.deepEqual([t.status, t.runBy, runs.length], ["deferred-quota", "codex", 2]);
+    st = await inbox.state(true);
+    assert.equal(st.codex?.until, undefined);
+    assert.ok(!st.limits?.some((l) => l.provider === "codex"));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("codex: a sign-in problem fails the task for the user (sign in again) and is not counted against Codex", async () => {
   const id = "c-20261214-04";
   const { root, repo } = await setup({ [id]: TASK(id) });

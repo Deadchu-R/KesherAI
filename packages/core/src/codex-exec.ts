@@ -199,16 +199,49 @@ export function parseCodexLine(line: string): CodexEvent[] {
   return [];
 }
 
-/** Codex's words for a usage limit of the ChatGPT plan (or a rate limit). */
-const LIMIT_RE = /usage limit|rate.?limit|\b429\b|too many requests|try again (at|in)\b|quota exceeded|exceeded (your|the) (quota|limit)/i;
+/**
+ * Codex's words for a real usage limit of the ChatGPT plan (the 5-hour or weekly window used up). A plain 429, "too many
+ * requests", a rate limit or a concurrency refusal is not one ({@link codexBusyOf}): 15.12, Codex was marked out twice
+ * while the plan had 100% of its 5-hour window left, and every task moved to a failing GhostCLI.
+ */
+const LIMIT_RE = /usage limit|you.?ve (hit|reached) your (usage |weekly |session )?limit|quota (exceeded|reached)|exceeded (your|the) (quota|usage)|insufficient_quota/i;
+
+/** A short refusal that passes by itself: a rate limit, a 429, too many requests or sessions at once. */
+const BUSY_RE = /rate.?limit(ed)?\b|\b429\b|too many (requests|concurrent|sessions|active)|concurren(cy|t) (limit|request|session)/i;
+
+/** Log lines Codex prints on stderr (`2026-12-15T08:00:00Z INFO …`, `rate_limits` snapshots): never an error by themselves. */
+const LOG_LINE_RE = /^\s*(\S*\d{2}:\d{2}:\d{2}\S*\s+)?(TRACE|DEBUG|INFO)\b|rate_limits/;
 
 /**
- * Whether a message is a Codex usage or rate limit, and when it ends when it says so: "try again in 2 days 3 hours 4
- * minutes", "try again in 37 minutes", "try again at Dec 17th, 2026 5:48 PM", "retry after 120".
+ * The text a limit is read from: Codex's own error, and stderr without its log lines (a "rate_limits" status line in a
+ * log is no error).
+ *
+ * @param error - The error Codex reported (a failed turn, an `error` event).
+ * @param stderr - What it printed on stderr.
+ */
+export function codexErrorText(error: string | undefined, stderr: string): string {
+  const errs = stderr.split(/\r?\n/).filter((l) => l.trim() && !LOG_LINE_RE.test(l));
+  return `${error ?? ""}\n${errs.join("\n")}`;
+}
+
+/**
+ * Whether a message is a short refusal that passes by itself (a rate limit, a 429, a concurrency limit), not the plan's
+ * usage limit: the task waits a few minutes and Codex is never marked out for it.
+ *
+ * @param text - The message.
+ */
+export function codexBusyOf(text: string): boolean {
+  return !LIMIT_RE.test(text) && BUSY_RE.test(text);
+}
+
+/**
+ * Whether a message is Codex's usage limit, and when it ends when it says so: "try again in 2 days 3 hours 4 minutes",
+ * "try again in 37 minutes", "try again at Dec 17th, 2026 5:48 PM", "try again at 8:59 AM", "retry after 120". The end
+ * is only ever read from the text, never guessed.
  *
  * @param text - The message (an `error`, a `turn.failed`, stderr).
  * @param now - The clock (ms).
- * @returns `{ until }` (undefined when it did not say), or undefined when it is not a limit message.
+ * @returns `{ until }` (undefined when it did not say), or undefined when it is not a usage-limit message.
  */
 export function codexLimitOf(text: string, now: number): { until?: number } | undefined {
   if (!LIMIT_RE.test(text)) return undefined;
@@ -222,6 +255,15 @@ export function codexLimitOf(text: string, now: number): { until?: number } | un
   if (at) {
     const parsed = Date.parse(at.replace(/(\d)(st|nd|rd|th)\b/gi, "$1"));
     if (Number.isFinite(parsed) && parsed > now && parsed - now < 8 * 86_400_000) return { until: parsed };
+    // Only a clock ("8:59 AM", "14:05"): its next time on this PC's clock.
+    const clock = /^(\d{1,2}):(\d{2})\s*(AM|PM)?\b/i.exec(at.trim());
+    if (clock) {
+      const h = (Number(clock[1]) % (clock[3] ? 12 : 24)) + (/pm/i.test(clock[3] ?? "") ? 12 : 0);
+      const d = new Date(now);
+      d.setHours(h, Number(clock[2]), 0, 0);
+      if (d.getTime() <= now) d.setDate(d.getDate() + 1);
+      return { until: d.getTime() };
+    }
   }
   const hit = detectLimit(text, now);
   return hit && !hit.estimated ? { until: hit.until } : {};
@@ -248,7 +290,7 @@ const SERVER_RE = /\b5\d\d\b|server error|internal error|bad gateway|service una
  * @param text - The message.
  */
 export function codexServerProblem(text: string): boolean {
-  return SERVER_RE.test(text) && !codexAuthProblem(text) && !LIMIT_RE.test(text);
+  return SERVER_RE.test(text) && !codexAuthProblem(text) && !LIMIT_RE.test(text) && !BUSY_RE.test(text);
 }
 
 /** How one run ended. */
@@ -263,8 +305,10 @@ export interface CodexRunEnd {
   tokens?: number;
   /** The last error Codex reported (a failed turn or an `error` event). */
   error?: string;
-  /** A usage or rate limit stopped it (`until` when the text said). */
+  /** The plan's usage limit stopped it (`until` only when Codex's own text said). */
   limit?: { until?: number };
+  /** A short refusal stopped it (a rate limit, a 429, too many at once): not the plan's limit. */
+  busy?: boolean;
   /** A sign-in problem stopped it. */
   auth?: boolean;
   /** Codex's server failed (5xx, a cut stream). */
@@ -337,11 +381,12 @@ export function runCodex(o: { cli: CodexCli; cwd: string; args: string[]; lastFi
       void (async () => {
         const last = o.lastFile ? await readFile(o.lastFile, "utf8").catch(() => "") : "";
         const ok = completed && !failed && !o.signal.aborted;
-        const said = ok ? "" : `${error ?? ""}\n${stderr}`;
+        const said = ok ? "" : codexErrorText(error, stderr);
         const limit = ok ? undefined : codexLimitOf(said, now());
         const auth = !ok && !limit && codexAuthProblem(said);
-        const server = !ok && !limit && !auth && codexServerProblem(said);
-        resolve({ code, ok, text: (last.trim() || text).slice(-4000), ...(threadId ? { threadId } : {}), ...(tokens ? { tokens } : {}), ...(error ? { error } : {}), ...(limit ? { limit } : {}), ...(auth ? { auth } : {}), ...(server ? { server } : {}), stderr: stderr.trim() });
+        const busy = !ok && !limit && !auth && codexBusyOf(said);
+        const server = !ok && !limit && !auth && !busy && codexServerProblem(said);
+        resolve({ code, ok, text: (last.trim() || text).slice(-4000), ...(threadId ? { threadId } : {}), ...(tokens ? { tokens } : {}), ...(error ? { error } : {}), ...(limit ? { limit } : {}), ...(auth ? { auth } : {}), ...(busy ? { busy } : {}), ...(server ? { server } : {}), stderr: stderr.trim() });
       })();
     });
     child.stdin?.end(o.prompt);

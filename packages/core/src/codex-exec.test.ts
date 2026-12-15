@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, posix, win32 } from "node:path";
-import { checkCodex, codexArgs, codexAskArgs, codexAuthProblem, codexCheckBlock, codexEnv, codexLimitOf, codexServerProblem, codexTokens, findCodex, parseCodexLine, runCodex, type CodexEvent } from "./codex-exec.js";
+import { checkCodex, codexArgs, codexAskArgs, codexAuthProblem, codexBusyOf, codexCheckBlock, codexEnv, codexErrorText, codexLimitOf, codexServerProblem, codexTokens, findCodex, parseCodexLine, runCodex, type CodexEvent } from "./codex-exec.js";
 
 /**
  * Codex CLI as an executor (codex-exec.ts): the JSONL parser on lines in the shape `codex exec --json` prints, the
@@ -55,8 +55,29 @@ test("codexLimitOf: the limit messages with their reset (in days/hours/minutes, 
   assert.deepEqual(codexLimitOf("You've hit your usage limit. Try again in 37 minutes.", now), { until: now + 37 * 60_000 });
   const at = codexLimitOf("You've hit your usage limit. Try again at Dec 15th, 2026 5:48 PM.", now);
   assert.equal(at?.until, Date.parse("Dec 15, 2026 5:48 PM"));
-  assert.deepEqual(codexLimitOf("exceeded retry limit, last status: 429 Too Many Requests", now), {});
+  assert.deepEqual(codexLimitOf("You've hit your usage limit. Upgrade to Pro or try again later.", now), {}, "a real limit with no time named: no guessed reset");
   assert.equal(codexLimitOf("tests failed in apps/a.test.ts", now), undefined);
+  // 15.12: a 429 or a concurrency refusal is no used-up plan (the ChatGPT app showed 100% of the 5-hour window left).
+  assert.equal(codexLimitOf("exceeded retry limit, last status: 429 Too Many Requests", now), undefined);
+  assert.equal(codexLimitOf("Rate limit reached for requests; too many concurrent requests", now), undefined);
+  assert.ok(codexBusyOf("exceeded retry limit, last status: 429 Too Many Requests"));
+  assert.ok(codexBusyOf("too many concurrent sessions"));
+  assert.ok(!codexBusyOf("You've hit your usage limit. Try again in 37 minutes."));
+  assert.ok(!codexBusyOf("tests failed"));
+});
+
+test("codexLimitOf: 'try again at' a bare clock is its next time on this PC's clock", () => {
+  const now = new Date(2026, 11, 15, 8, 0).getTime();
+  assert.equal(codexLimitOf("You've hit your usage limit. Try again at 8:59 AM.", now)?.until, new Date(2026, 11, 15, 8, 59).getTime());
+  assert.equal(codexLimitOf("You've hit your usage limit. Try again at 7:30 AM.", now)?.until, new Date(2026, 11, 16, 7, 30).getTime());
+  assert.equal(codexLimitOf("You've hit your usage limit. Try again at 2:05 PM.", now)?.until, new Date(2026, 11, 15, 14, 5).getTime());
+});
+
+test("codexErrorText: stderr log lines and rate_limits snapshots are no error", () => {
+  const t = codexErrorText(undefined, "2026-12-15T08:00:01Z INFO rate_limits primary used_percent=0\n2026-12-15T08:00:02Z DEBUG Too many requests (retrying)\nError: boom");
+  assert.equal(codexLimitOf(t, Date.now()), undefined);
+  assert.ok(!codexBusyOf(t));
+  assert.match(t, /Error: boom/);
 });
 
 test("codexAuthProblem and codexServerProblem tell sign-in and server failures apart", () => {
@@ -178,6 +199,9 @@ test("runCodex: a usage limit, a sign-in problem and a server failure are report
   const plain = await run([{ type: "turn.started" }, { type: "turn.failed", error: { message: "I could not find the file." } }]);
   assert.equal(plain.ok, false);
   assert.ok(!plain.limit && !plain.auth && !plain.server, "the model's own failure");
+  const busy = await run([{ type: "turn.started" }, { type: "turn.failed", error: { message: "exceeded retry limit, last status: 429 Too Many Requests" } }], { FAKE_CODE: "1" });
+  assert.equal(busy.busy, true);
+  assert.ok(!busy.limit && !busy.server, "a 429 is a short refusal, not the plan's limit");
 });
 
 test("runCodex: abort ends a hung run", async () => {
