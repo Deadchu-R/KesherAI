@@ -12,6 +12,10 @@ import { lintUnrealSource, shortErrors } from "./unreal-lint.js";
 import { UBT_MSBUILD_FLAGS, formatUbtDiagnostics, parseUbtDiagnostics } from "./unreal-build-errors.js";
 import { projectPath } from "./unity-tools.js";
 import type { JobStore } from "./jobs.js";
+import { UnrealPump, installPump } from "./unreal-pump.js";
+
+/** The one game-thread pump for an editor opened by unreal_open_editor (unreal-pump.ts). */
+export const unrealPump = new UnrealPump();
 
 /**
  * Unreal in the chat, the way the Unity tools work: the model sees the
@@ -48,6 +52,9 @@ export const UNREAL_TOOL_NAMES = [
   "unreal_compile",
   "unreal_python",
   "unreal_open_editor",
+  "unreal_editor_python",
+  "unreal_save_levels",
+  "unreal_viewport_shot",
   "unreal_package",
   "unreal_plugins",
   "unreal_port_plugin",
@@ -55,7 +62,7 @@ export const UNREAL_TOOL_NAMES = [
 
 export const UNREAL_NOTE =
   // Kept short (it goes with every message while a project is open); each tool's own description carries its details.
-  "Unreal: work on the user's project with the unreal_ tools; never say something was made, compiled or packaged unless a tool result here shows it. Loop: unreal_status → (unreal_create_project | unreal_use_project) → unreal_list_source/unreal_read_source → unreal_write_source (fix what it flags at once) → unreal_compile until it compiles. Game logic in C++, spawning what it needs in code (engine shapes /Engine/BasicShapes/Cube.Cube with BasicShapeMaterial and a dynamic \"Color\"); text with AHUD::DrawText; touch through APlayerController. Light for phones: few objects, no dynamic shadows or post effects. If a knowledge base \"Library: Unreal Engine C++ API\" exists, look classes up with search_knowledge instead of guessing. unreal_python runs editor Python headless; unreal_open_editor shows it (5.8: its MCP tools appear). unreal_package builds for android/windows when asked (long; joins a running build after a restart; a game closing on the phone → android_run_on_phone). unreal_plugins / unreal_port_plugin for plugins. Never install system software; say what is missing and stop. For materials, effects (Niagara) or level dressing, first load the skill: use_skill materials-specialist / vfx-specialist / level-design-specialist. End with exactly what changed.";
+  "Unreal: work on the user's project with the unreal_ tools; never say something was made, compiled or packaged unless a tool result here shows it. Loop: unreal_status → (unreal_create_project | unreal_use_project) → unreal_list_source/unreal_read_source → unreal_write_source (fix what it flags at once) → unreal_compile until it compiles. Game logic in C++, spawning what it needs in code (engine shapes /Engine/BasicShapes/Cube.Cube with BasicShapeMaterial and a dynamic \"Color\"); text with AHUD::DrawText; touch through APlayerController. Light for phones: few objects, no dynamic shadows or post effects. If a knowledge base \"Library: Unreal Engine C++ API\" exists, look classes up with search_knowledge instead of guessing. unreal_python runs editor Python headless; unreal_open_editor shows it (5.8: its MCP tools appear); with it open, unreal_editor_python, unreal_save_levels and unreal_viewport_shot work live. unreal_package builds for android/windows when asked (long; joins a running build after a restart; a game closing on the phone → android_run_on_phone). unreal_plugins / unreal_port_plugin for plugins. Never install system software; say what is missing and stop. For materials, effects (Niagara) or level dressing, first load the skill: use_skill materials-specialist / vfx-specialist / level-design-specialist. End with exactly what changed.";
 
 type Run = { code: number; out: string };
 /** Runs a program with arguments (no shell) and collects its output; the log file gets everything. */
@@ -469,8 +476,53 @@ export function unrealTools(state: { project?: string }, logsDir: string, jobs?:
       run: async () => {
         const p = await need();
         const e = await engineOf(p.engine);
-        spawn(editorExe(e.path), [p.file], { detached: true, stdio: "ignore" }).unref();
-        return { output: `Opening ${p.file} in Unreal ${e.version}. It takes a minute or more the first time (shaders).` };
+        // The game-thread pump (unreal-pump.ts): init_unreal.py connects back with this session's port and token.
+        const note = await installPump(p.dir).catch((err: Error) => `The live editor tools were not set up: ${err.message}`);
+        const env = await unrealPump.listen().then((v) => ({ ...process.env, ...v }), () => process.env);
+        spawn(editorExe(e.path), [p.file], { detached: true, stdio: "ignore", env }).unref();
+        return { output: `Opening ${p.file} in Unreal ${e.version}. It takes a minute or more the first time (shaders). Once it is up, unreal_editor_python, unreal_save_levels and unreal_viewport_shot work on the open editor.${note ? `\n${note}` : ""}` };
+      },
+    },
+    {
+      risk: "exec",
+      spec: {
+        name: "unreal_editor_python",
+        description: "Run a Python snippet inside the OPEN Unreal Editor (opened with unreal_open_editor), on its game thread; `unreal` is already imported and print() output comes back. Changes are live in the editor; save them with unreal_save_levels. When the editor is closed use unreal_python.",
+        inputSchema: { type: "object", properties: { code: { type: "string" } }, required: ["code"] },
+      },
+      preview: async (input) => `Unreal Editor Python (live):\n${String(input.code ?? "").slice(0, 2000)}`,
+      run: async (input) => {
+        const r = await unrealPump.execPython(String(input.code ?? ""));
+        return { output: `${r.ok ? "Ran." : "The snippet FAILED: fix it and run again."}\n${cut([r.output, r.error ?? ""].filter(Boolean).join("\n"))}`, ...(r.ok ? {} : { isError: true }) };
+      },
+    },
+    {
+      risk: "write",
+      spec: {
+        name: "unreal_save_levels",
+        description: "Save every changed level in the open Unreal Editor (and changed assets, unless content is false), without dialogs.",
+        inputSchema: { type: "object", properties: { content: { type: "boolean", description: "Also save changed assets (default true)." } } },
+      },
+      preview: async (input) => `Save the open editor's changed levels${input.content === false ? "" : " and assets"}`,
+      run: async (input) => {
+        const r = await unrealPump.saveLevels(input.content !== false);
+        if (!r.ok) return { output: `Unreal did not save everything (changed: ${r.saved.join(", ") || "none"}). Check the editor's Output Log.`, isError: true };
+        return { output: r.saved.length ? `Saved: ${r.saved.join(", ")}` : "Nothing was changed; nothing to save." };
+      },
+    },
+    {
+      risk: "read",
+      spec: {
+        name: "unreal_viewport_shot",
+        description: "A screenshot of the open Unreal Editor's level viewport (1280x720 unless asked), to look at the level after a change. Returns once the PNG is fully written.",
+        inputSchema: { type: "object", properties: { width: { type: "integer" }, height: { type: "integer" } } },
+      },
+      run: async (input) => {
+        const p = await need();
+        const size = (v: unknown, d: number) => (Number.isInteger(v) && Number(v) >= 64 && Number(v) <= 3840 ? Number(v) : d);
+        const file = join(p.dir, "Saved", "KesherAI", "viewport.png");
+        const shot = await unrealPump.screenshot(file, size(input.width, 1280), size(input.height, 720));
+        return { output: `Viewport ${shot.width}x${shot.height}, saved at ${shot.path}.`, images: [{ mimeType: "image/png", data: shot.png.toString("base64") }] };
       },
     },
     {
