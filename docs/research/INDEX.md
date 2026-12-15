@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261215-62 | Gemini research: System overhaul: how RustyFiles made Windows file browsing ~1000x faster, and how to apply that to KesherAI's speed | [r-20261215-62.md](r-20261215-62.md) |
 | r-20261215-52 | Gemini research: Live screen video for an Android agent… | [r-20261215-52.md](r-20261215-52.md) |
 | r-20261215-43 | Gemini research: KesherAI controls an Android phone from the PC over USB/ADB (scrcpy-style screen, debug, shell, AI agent) and any provider drives the phone age | [r-20261215-43.md](r-20261215-43.md) |
 | r-20261215-33 | Gemini research: Screen-aware co-pilot that both proactively suggests and acts on request (like OpenAI Skydive): live screen video vs screenshots, local+cloud s | [r-20261215-33.md](r-20261215-33.md) |
