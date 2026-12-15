@@ -26,6 +26,12 @@ import { PageBoundary } from "./PageBoundary";
 import { confirmServerLink } from "./server-link-card";
 
 setLocale(getLocale());
+if (new URLSearchParams(window.location.search).get("frame-hud") === "1") {
+  void import("./frame-time-hud").then(({ startFrameTimeHud }) => {
+    const stop = startFrameTimeHud();
+    import.meta.hot?.dispose(stop);
+  });
+}
 refocusAfterDialogs();
 // Pages refresh themselves every few seconds; in a hidden tab (or the phone app in the background)
 // those refreshes wait until it shows again, which saves battery and the computer's work.

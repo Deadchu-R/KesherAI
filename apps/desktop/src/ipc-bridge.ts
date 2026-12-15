@@ -11,6 +11,8 @@
  * No Electron import here: the module runs in both processes and in plain Node tests.
  */
 
+import { logIpcPayload } from "./performance-diagnostics.js";
+
 /** The part of a message channel the bridge uses. */
 export interface BridgePort {
   /** Sends one message (structured clone: plain objects, arrays, strings, numbers, Uint8Array). */
@@ -74,10 +76,12 @@ export class IpcBridge {
   /**
    * @param port - The message channel to the other process.
    * @param timers - Timer functions (tests pass their own).
+   * @param log - The main process's diagnostic log sink for both directions.
    */
   constructor(
     private readonly port: BridgePort,
     private readonly timers: { set: (fn: () => void, ms: number) => ReturnType<typeof setTimeout>; clear: (t: ReturnType<typeof setTimeout>) => void } = { set: setTimeout, clear: clearTimeout },
+    private readonly log?: (line: string) => void,
   ) {
     this.stop = port.onMessage((m) => this.receive(m));
   }
@@ -166,7 +170,14 @@ export class IpcBridge {
     this.pending.delete(id);
   }
 
-  private safePost(m: Wire): boolean {
+  private notePayload(m: Wire, direction: string, replyType?: string): void {
+    if (!this.log) return;
+    if (m.k !== "res") logIpcPayload(m.t, direction, m.p, this.log);
+    else logIpcPayload(replyType ?? "reply", direction, m.ok ? m.v : m.e, this.log);
+  }
+
+  private safePost(m: Wire, replyType?: string): boolean {
+    this.notePayload(m, "main → server", replyType);
     try {
       this.port.post(m);
       return true;
@@ -179,12 +190,14 @@ export class IpcBridge {
     if (this.closed || !isWire(m)) return;
     if (m.k === "res") {
       const p = this.pending.get(m.id);
+      this.notePayload(m, "server → main", p?.type);
       if (!p) return; // answered after its timeout: dropped
       this.settle(m.id);
       if (m.ok) p.resolve(m.v);
       else p.reject(new Error(m.e));
       return;
     }
+    this.notePayload(m, "server → main");
     if (m.k === "ev") {
       for (const fn of this.listeners.get(m.t) ?? []) {
         try {
@@ -197,7 +210,7 @@ export class IpcBridge {
     }
     const fn = this.handlers.get(m.t);
     if (!fn) {
-      this.safePost({ k: "res", id: m.id, ok: false, e: `Nothing answers "${m.t}" here.` });
+      this.safePost({ k: "res", id: m.id, ok: false, e: `Nothing answers "${m.t}" here.` }, m.t);
       return;
     }
     void Promise.resolve()
@@ -205,10 +218,10 @@ export class IpcBridge {
       .then(
         (v) => {
           // An answer that cannot be copied (a function, a native object) is sent as an error, never left unanswered.
-          if (!this.closed && !this.safePost({ k: "res", id: m.id, ok: true, v })) this.safePost({ k: "res", id: m.id, ok: false, e: `The answer to "${m.t}" could not be sent.` });
+          if (!this.closed && !this.safePost({ k: "res", id: m.id, ok: true, v }, m.t)) this.safePost({ k: "res", id: m.id, ok: false, e: `The answer to "${m.t}" could not be sent.` }, m.t);
         },
         (err: unknown) => {
-          if (!this.closed) this.safePost({ k: "res", id: m.id, ok: false, e: err instanceof Error ? err.message : String(err) });
+          if (!this.closed) this.safePost({ k: "res", id: m.id, ok: false, e: err instanceof Error ? err.message : String(err) }, m.t);
         },
       );
   }

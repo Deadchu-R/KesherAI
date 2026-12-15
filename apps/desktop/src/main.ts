@@ -42,6 +42,7 @@ import { confirmParts, startParts, type ActiveParts } from "./parts-active.js";
 import { PARTS_PUBLIC_KEYS } from "./update-keys.js";
 import { updateConfirmBox } from "./update-confirm.js";
 import { IPC_CHANNELS } from "./ipc-channels.js";
+import { logIpcPayload, startIdleCpuWatchdog } from "./performance-diagnostics.js";
 import { allowPermission, originOf } from "./app-permissions.js";
 import { appWindow } from "./window-factory.js";
 
@@ -583,6 +584,30 @@ else if (process.env.KESHER_DATA_DIR) app.setPath("userData", join(process.env.K
 
 /** The app's own log (logs/main.log), once this copy runs. */
 let mainLog: ((line: string) => void) | undefined;
+const logDiagnostic = (line: string) => mainLog?.(line);
+
+/** Registers an IPC invoke handler with request and reply size diagnostics. */
+function handleIpc<Args extends unknown[], Result>(
+  channel: string,
+  handler: (event: Electron.IpcMainInvokeEvent, ...args: Args) => Result,
+): void {
+  if (process.env.KESHER_IPC_LOG !== "1") {
+    ipcMain.handle(channel, handler);
+    return;
+  }
+  ipcMain.handle(channel, async (event, ...args: Args) => {
+    logIpcPayload(channel, "renderer → main", args, logDiagnostic);
+    const result = await handler(event, ...args);
+    logIpcPayload(channel, "main → renderer reply", result, logDiagnostic);
+    return result;
+  });
+}
+
+/** Sends a renderer event with size diagnostics. */
+function sendIpc(contents: Electron.WebContents, channel: string, ...args: unknown[]): void {
+  logIpcPayload(channel, "main → renderer event", args, logDiagnostic);
+  contents.send(channel, ...args);
+}
 
 // Windows names a notification by the app's model id; without it the toast said "electron.app.KesherAI" (NVDA
 // pass, t50). The installer's shortcut carries the same id (package.json build.appId), so toasts say "KesherAI".
@@ -793,7 +818,7 @@ function setupBrowserPane(): BrowserPane | undefined {
   // `remote`: the owner's phone drives the pane now ("Open the PC's browser"); the pane shows a note.
   const send = () => {
     const win = paneWin;
-    if (win && !win.isDestroyed() && pane) win.webContents.send(IPC_CHANNELS.browserState, { ...pane.state(), remote: bridge.driving() });
+    if (win && !win.isDestroyed() && pane) sendIpc(win.webContents, IPC_CHANNELS.browserState, { ...pane.state(), remote: bridge.driving() });
   };
   bridge.onDriving = send;
   // A switch that marks the app as automated (navigator.webdriver) would make sign-ins fail; KesherAI never sets one.
@@ -945,7 +970,7 @@ async function registerGlobalKeys(): Promise<Record<string, "ok" | "taken" | "of
 }
 
 // Settings → Keyboard: register the global keys again after a change, and say which ones another program holds.
-ipcMain.handle(IPC_CHANNELS.keys, async (event, reload: unknown) => {
+handleIpc(IPC_CHANNELS.keys, async (event, reload: unknown) => {
   if (!fromApp(event)) return {};
   return reload === true ? await registerGlobalKeys() : globalKeyState;
 });
@@ -985,7 +1010,7 @@ async function toggleLens(coreUrl: string): Promise<void> {
 }
 
 // The lens window: close itself, or open a chat in the main window ("continue in chat"). Only from the lens window.
-ipcMain.handle(IPC_CHANNELS.lens, async (event, cmd: unknown, arg: unknown) => {
+handleIpc(IPC_CHANNELS.lens, async (event, cmd: unknown, arg: unknown) => {
   if (!fromApp(event) || !lensWin || lensWin.isDestroyed() || event.sender !== lensWin.webContents) return { error: "Not allowed." };
   lensWin.hide();
   if (cmd === "open" && typeof arg === "string" && /^#\/c\/[\w-]{1,80}$/.test(arg) && mainWin && !mainWin.isDestroyed()) {
@@ -1007,7 +1032,7 @@ let dictWin: BrowserWindow | undefined;
  */
 async function toggleDictation(coreUrl: string): Promise<void> {
   if (dictWin && !dictWin.isDestroyed() && dictWin.isVisible()) {
-    dictWin.webContents.send(IPC_CHANNELS.dictateStop);
+    sendIpc(dictWin.webContents, IPC_CHANNELS.dictateStop);
     return;
   }
   const base = coreUrl.replace(/\/$/, "");
@@ -1024,13 +1049,13 @@ async function toggleDictation(coreUrl: string): Promise<void> {
     await dictWin.loadURL(`${base}/#/dictate`);
   } else {
     dictWin.setBounds(bounds);
-    dictWin.webContents.send(IPC_CHANNELS.dictateStart);
+    sendIpc(dictWin.webContents, IPC_CHANNELS.dictateStart);
   }
   dictWin.showInactive();
 }
 
 // The dictation bar's words: typed where the cursor is (only from that bar's own window).
-ipcMain.handle(IPC_CHANNELS.dictateDone, async (event, text: unknown) => {
+handleIpc(IPC_CHANNELS.dictateDone, async (event, text: unknown) => {
   if (!fromApp(event) || !dictWin || dictWin.isDestroyed() || event.sender !== dictWin.webContents) return { error: "Not allowed." };
   dictWin.hide();
   if (typeof text !== "string" || !text.trim() || text.length > 20_000) return { pasted: false };
@@ -1039,7 +1064,7 @@ ipcMain.handle(IPC_CHANNELS.dictateDone, async (event, text: unknown) => {
 });
 
 // The Text Helper's "Replace": only its own window may paste into the app behind it.
-ipcMain.handle(IPC_CHANNELS.textPaste, async (event, text: unknown) => {
+handleIpc(IPC_CHANNELS.textPaste, async (event, text: unknown) => {
   if (!fromApp(event) || !textWin || textWin.isDestroyed() || event.sender !== textWin.webContents || typeof text !== "string" || !text || text.length > 50_000) return { error: "Not allowed." };
   textWin.hide();
   // Give Windows a moment to bring back the app that had the selection.
@@ -1048,7 +1073,7 @@ ipcMain.handle(IPC_CHANNELS.textPaste, async (event, text: unknown) => {
   return { pasted };
 });
 
-ipcMain.handle(IPC_CHANNELS.browser, async (event, cmd: unknown, arg: unknown) => {
+handleIpc(IPC_CHANNELS.browser, async (event, cmd: unknown, arg: unknown) => {
   if (!fromApp(event) || !pane) return { error: "Not allowed." };
   try {
     if (cmd === "state") return pane.state();
@@ -1240,7 +1265,8 @@ async function madeByKesher(path: string): Promise<boolean> {
 
 // The folder picker for "New code session" and the sync folder setting.
 // After a confirm() or alert(): blur and focus the window so its page takes typing again (Electron on Windows).
-ipcMain.on(IPC_CHANNELS.refocus, (event) => {
+ipcMain.on(IPC_CHANNELS.refocus, (event, ...args: unknown[]) => {
+  logIpcPayload(IPC_CHANNELS.refocus, "renderer → main event", args, logDiagnostic);
   if (!fromApp(event)) return;
   const win = BrowserWindow.fromWebContents(event.sender);
   if (!win || win.isDestroyed()) return;
@@ -1251,7 +1277,7 @@ ipcMain.on(IPC_CHANNELS.refocus, (event) => {
   setTimeout(() => { if (!win.isDestroyed()) { win.focus(); event.sender.focus(); } }, 120);
 });
 
-ipcMain.handle(IPC_CHANNELS.pickFolder, async (event) => {
+handleIpc(IPC_CHANNELS.pickFolder, async (event) => {
   if (!fromApp(event)) return null;
   const win = BrowserWindow.fromWebContents(event.sender);
   const result = win ? await dialog.showOpenDialog(win, { properties: ["openDirectory", "createDirectory"] }) : await dialog.showOpenDialog({ properties: ["openDirectory"] });
@@ -1259,7 +1285,7 @@ ipcMain.handle(IPC_CHANNELS.pickFolder, async (event) => {
 });
 
 // The paper-clip button in a conversation: attach files for the agent to use.
-ipcMain.handle(IPC_CHANNELS.pickFiles, async (event) => {
+handleIpc(IPC_CHANNELS.pickFiles, async (event) => {
   if (!fromApp(event)) return [];
   const win = BrowserWindow.fromWebContents(event.sender);
   const opts = { properties: ["openFile", "multiSelections"] as Array<"openFile" | "multiSelections"> };
@@ -1268,7 +1294,7 @@ ipcMain.handle(IPC_CHANNELS.pickFiles, async (event) => {
 });
 
 // "Open folder" in a conversation's Files panel. Only folders, never files, so nothing is run.
-ipcMain.handle(IPC_CHANNELS.openPath, async (event, path: unknown) => {
+handleIpc(IPC_CHANNELS.openPath, async (event, path: unknown) => {
   if (!fromApp(event) || typeof path !== "string") return;
   const st = await stat(path).catch(() => undefined);
   if (st?.isDirectory()) await shell.openPath(path);
@@ -1276,7 +1302,7 @@ ipcMain.handle(IPC_CHANNELS.openPath, async (event, path: unknown) => {
 
 // "Run" on a program the agent built. Only files inside KesherAI's outputs folder or a
 // conversation's folder reach here, and only when the user clicks.
-ipcMain.handle(IPC_CHANNELS.runFile, async (event, path: unknown) => {
+handleIpc(IPC_CHANNELS.runFile, async (event, path: unknown) => {
   if (!fromApp(event) || typeof path !== "string" || !(await madeByKesher(path))) return;
   const st = await stat(path).catch(() => undefined);
   if (st?.isFile()) await shell.openPath(path);
@@ -1284,7 +1310,7 @@ ipcMain.handle(IPC_CHANNELS.runFile, async (event, path: unknown) => {
 
 // After an update: start the app again with the new code.
 /** Start with the computer, in the background (no window): `{ on }`, or read it. */
-ipcMain.handle(IPC_CHANNELS.startup, (event, on: unknown) => {
+handleIpc(IPC_CHANNELS.startup, (event, on: unknown) => {
   if (typeof on === "boolean" && fromApp(event)) app.setLoginItemSettings({ openAtLogin: on, args: ["--headless"] });
   return app.getLoginItemSettings({ args: ["--headless"] }).openAtLogin;
 });
@@ -1308,7 +1334,7 @@ async function renderPdf(html: string): Promise<Uint8Array | undefined> {
 }
 
 /** Saves a chat as a PDF: its print-ready page, printed in a hidden window. */
-ipcMain.handle(IPC_CHANNELS.chatPdf, async (event, id: unknown) => {
+handleIpc(IPC_CHANNELS.chatPdf, async (event, id: unknown) => {
   if (!fromApp(event) || typeof id !== "string" || !/^[\w-]{1,80}$/.test(id) || !core) return null;
   const page = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true } });
   try {
@@ -1329,21 +1355,21 @@ ipcMain.handle(IPC_CHANNELS.chatPdf, async (event, id: unknown) => {
 
 // Another computer with KesherAI (Settings → Phone → "Connect this app to another computer").
 const appIcon = () => join(app.isPackaged ? join(resourcesDir(), "web") : join(resourcesDir(), "apps/web/dist"), "icon-192.png");
-ipcMain.handle(IPC_CHANNELS.computers, async (event) => (fromApp(event) ? listComputers() : []));
-ipcMain.handle(IPC_CHANNELS.computerConnect, async (event, link: unknown) => (fromApp(event) && typeof link === "string" && link.length < 2000 ? connectComputer(link, appIcon()) : { error: "Not allowed." }));
-ipcMain.handle(IPC_CHANNELS.computerOpen, async (event, origin: unknown) => (fromApp(event) && typeof origin === "string" ? openComputer(origin, appIcon()) : { error: "Not allowed." }));
+handleIpc(IPC_CHANNELS.computers, async (event) => (fromApp(event) ? listComputers() : []));
+handleIpc(IPC_CHANNELS.computerConnect, async (event, link: unknown) => (fromApp(event) && typeof link === "string" && link.length < 2000 ? connectComputer(link, appIcon()) : { error: "Not allowed." }));
+handleIpc(IPC_CHANNELS.computerOpen, async (event, origin: unknown) => (fromApp(event) && typeof origin === "string" ? openComputer(origin, appIcon()) : { error: "Not allowed." }));
 // "My devices" (same Google account): open one of them; the address and token stay in this process.
-ipcMain.handle(IPC_CHANNELS.openDevice, async (event, id: unknown) => {
+handleIpc(IPC_CHANNELS.openDevice, async (event, id: unknown) => {
   if (!fromApp(event) || typeof id !== "string" || !core) return { error: "Not allowed." };
   const p = await core.devicePeer(id).catch(() => undefined);
   if (!p) return { error: "That computer is not in My devices any more. Press Check now." };
   return connectComputer(`${p.url.replace(/\/$/, "")}/?token=${encodeURIComponent(p.token)}`, appIcon());
 });
-ipcMain.handle(IPC_CHANNELS.computerForget, async (event, origin: unknown) => {
+handleIpc(IPC_CHANNELS.computerForget, async (event, origin: unknown) => {
   if (fromApp(event) && typeof origin === "string") await forgetComputer(origin);
 });
 
-ipcMain.handle(IPC_CHANNELS.restart, (event) => {
+handleIpc(IPC_CHANNELS.restart, (event) => {
   if (!fromApp(event)) return;
   app.relaunch({ args: relaunchArgs(process.argv) });
   app.quit();
@@ -1413,6 +1439,13 @@ app.whenReady().then(async () => {
     if (!headless) await createWindow(process.env.KESHER_DEV_URL ?? coreUrl);
     watchCore(coreUrl);
     setupTray(coreUrl);
+    if (process.env.KESHER_IDLE_CPU_WATCH === "1") {
+      const stop = startIdleCpuWatchdog({
+        getAppMetrics: () => app.getAppMetrics(),
+        getSystemIdleTime: () => powerMonitor.getSystemIdleTime(),
+      }, logDiagnostic);
+      app.once("before-quit", stop);
+    }
     // Going to sleep or shutting down: tell my other computers and the phone at once, so they show "Sleeping since
     // 21:10" / "Off since 21:10" instead of guessing from a timeout; and when back. Going away to install an update
     // says which version, so the phone and the hub show "restarting for 0.6.N".
