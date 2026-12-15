@@ -40,16 +40,13 @@ import java.util.UUID;
 public class KesherSpeechPlugin extends Plugin {
     private SpeechRecognizer recognizer;
     private PluginCall listening;
+    private boolean resumed;
     private TextToSpeech tts;
     private boolean ttsReady = false;
     private final Handler main = new Handler(Looper.getMainLooper());
 
     @PluginMethod
     public void start(PluginCall call) {
-        if (getPermissionState("microphone") != PermissionState.GRANTED) {
-            requestPermissionForAlias("microphone", call, "afterMic");
-            return;
-        }
         listen(call);
     }
 
@@ -60,8 +57,19 @@ public class KesherSpeechPlugin extends Plugin {
     }
 
     private void listen(PluginCall call) {
-        call.setKeepAlive(true);
         main.post(() -> {
+            if (!resumed) {
+                call.reject("Speech recognition requires the app to be in the foreground.");
+                return;
+            }
+            if (listening != null) {
+                call.reject("Speech recognition is already running.");
+                return;
+            }
+            if (getPermissionState("microphone") != PermissionState.GRANTED) {
+                requestPermissionForAlias("microphone", call, "afterMic");
+                return;
+            }
             if (!SpeechRecognizer.isRecognitionAvailable(getContext())) {
                 call.reject("This phone has no speech recognition.");
                 return;
@@ -73,6 +81,7 @@ public class KesherSpeechPlugin extends Plugin {
                 public void onReadyForSpeech(Bundle b) {}
                 public void onBeginningOfSpeech() {}
                 public void onRmsChanged(float db) {
+                    if (listening != call) return;
                     JSObject e = new JSObject();
                     e.put("level", Math.max(0, Math.min(1, (db + 2) / 12)));
                     notifyListeners("level", e);
@@ -80,27 +89,24 @@ public class KesherSpeechPlugin extends Plugin {
                 public void onBufferReceived(byte[] buffer) {}
                 public void onEndOfSpeech() {}
                 public void onError(int error) {
-                    PluginCall c = listening;
+                    if (listening != call) return;
                     listening = null;
-                    if (c == null) return;
                     if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
                         JSObject r = new JSObject();
                         r.put("text", "");
-                        c.resolve(r);
-                    } else c.reject("Speech recognition error " + error);
-                    c.setKeepAlive(false);
+                        call.resolve(r);
+                    } else call.reject("Speech recognition error " + error);
                 }
                 public void onResults(Bundle results) {
-                    PluginCall c = listening;
+                    if (listening != call) return;
                     listening = null;
-                    if (c == null) return;
                     ArrayList<String> list = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                     JSObject r = new JSObject();
                     r.put("text", list != null && !list.isEmpty() ? list.get(0) : "");
-                    c.resolve(r);
-                    c.setKeepAlive(false);
+                    call.resolve(r);
                 }
                 public void onPartialResults(Bundle partial) {
+                    if (listening != call) return;
                     ArrayList<String> list = partial.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                     if (list == null || list.isEmpty()) return;
                     JSObject e = new JSObject();
@@ -173,8 +179,29 @@ public class KesherSpeechPlugin extends Plugin {
     }
 
     @Override
+    protected void handleOnResume() {
+        resumed = true;
+    }
+
+    @Override
+    protected void handleOnPause() {
+        resumed = false;
+        PluginCall call = listening;
+        listening = null;
+        if (recognizer != null) {
+            recognizer.cancel();
+            recognizer.destroy();
+            recognizer = null;
+        }
+        if (call != null) {
+            JSObject result = new JSObject();
+            result.put("text", "");
+            call.resolve(result);
+        }
+    }
+
+    @Override
     protected void handleOnDestroy() {
-        if (recognizer != null) recognizer.destroy();
         if (tts != null) tts.shutdown();
     }
 
