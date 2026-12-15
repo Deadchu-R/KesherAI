@@ -37,7 +37,7 @@ test("code and address cleanup", () => {
 test("version line: install, update, already current, missing", () => {
   const bundled = { available: true, versionCode: 412, versionName: "0.6.610 (412)" };
   assert.match(versionLine({ bundled, watchVersion: -2 }, false), /Watch app in this phone/);
-  assert.match(versionLine({ bundled, watchVersion: 400 }, false), /Updates the watch/);
+  assert.match(versionLine({ bundled, watchVersion: 400 }, false), /Updates the watch from build 400 to 0\.6\.610 \(412\)/);
   assert.match(versionLine({ bundled, watchVersion: 412 }, true), /כבר/);
   assert.equal(versionLine({ bundled: { ...bundled, available: false }, watchVersion: -1 }, false), PROBLEM_COPY.NO_APK_IN_BUILD[1]);
 });

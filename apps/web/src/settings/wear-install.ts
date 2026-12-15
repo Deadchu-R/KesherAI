@@ -212,7 +212,7 @@ export function versionLine(s: Pick<WearState, "bundled" | "watchVersion">, he: 
   if (!s.bundled.available) return pick(PROBLEM_COPY.NO_APK_IN_BUILD, he);
   if (s.watchVersion >= 0 && s.watchVersion === s.bundled.versionCode) return he ? `בשעון כבר יש את הגרסה הזאת (${name}).` : `The watch already has this version (${name}).`;
   if (s.watchVersion > s.bundled.versionCode) return pick(PROBLEM_COPY.DOWNGRADE, he);
-  if (s.watchVersion >= 0) return he ? `עדכון בשעון לגרסה ${name}.` : `Updates the watch to ${name}.`;
+  if (s.watchVersion >= 0) return he ? `עדכון בשעון מבנייה ${s.watchVersion} לגרסה ${name}.` : `Updates the watch from build ${s.watchVersion} to ${name}.`;
   return he ? `גרסת השעון שבטלפון: ${name}.` : `Watch app in this phone: ${name}.`;
 }
 
