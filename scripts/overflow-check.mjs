@@ -52,7 +52,7 @@ const measure = () => {
     const parent = el.parentElement?.getBoundingClientRect();
     const ownText = Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim());
     const cut = ownText && cs.overflowX === "visible" && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 && cs.display !== "inline";
-    const outOfParent = parent && parent.width > 0 && (r.right > parent.right + 2 || r.left < parent.left - 2) && getComputedStyle(el.parentElement).display !== "contents";
+    const outOfParent = !el.matches(".dl-count") /* sits on its button's corner on purpose, as in ui-overflow-check.mjs */ && parent && parent.width > 0 && (r.right > parent.right + 2 || r.left < parent.left - 2) && getComputedStyle(el.parentElement).display !== "contents";
     const offScreen = r.right > W + 2 || r.left < -2;
     if (cut || outOfParent || offScreen) out.push(`${name(el)} ${cut ? "text-cut " : ""}${outOfParent ? "past-parent " : ""}${offScreen ? "off-screen " : ""}(${Math.round(r.left)}-${Math.round(r.right)})`);
     if (out.length >= 8) break;

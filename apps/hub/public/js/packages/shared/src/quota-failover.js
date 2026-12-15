@@ -21,6 +21,21 @@ export function cleanFailoverOrder(kind, saved) {
     const given = Array.isArray(saved) ? saved.filter((x) => allowed.includes(x)) : [];
     return [...new Set([...given, ...allowed])];
 }
+/** How many of a provider's last counted runs must all have failed for it to count as failing. */
+export const FAILING_RUNS = 3;
+/**
+ * Whether a provider's recent runs keep failing (15.12: GhostCLI had 0 done and 7 failed that day, yet every Codex task
+ * was moved to it). Counted: its runs of the last 24 hours that ended on its own side (done, partial, failed); limits, KesherAI's own stops (a `why` other than `server`), hand-offs and check messages are left out. Failing: the last
+ * {@link FAILING_RUNS} counted runs all failed. One run that finishes clears it.
+ *
+ * @param runs - Its run log, oldest first (RelayRun-shaped).
+ * @param now - The clock (ms).
+ */
+export function keepsFailing(runs, now) {
+    const counted = (runs ?? []).filter((r) => now - r.at < 86_400_000 && (!r.why || r.why === "server") && ["done", "partial", "failed"].includes(r.status));
+    const last = counted.slice(-FAILING_RUNS);
+    return last.length === FAILING_RUNS && last.every((r) => r.status === "failed");
+}
 /** The most times a task moves without having started anywhere in between (no endless juggling). */
 export const MAX_QUOTA_MOVES = 3;
 /** Statuses of a task that has not started (or stopped on its quota) and may move. */
@@ -60,6 +75,8 @@ export function failoverBlock(t, to, room) {
         return "L tasks stay off OpenCode Go";
     if (!room.open)
         return `${to} has no quota now`;
+    if (room.failing)
+        return `${to} keeps failing`;
     return undefined;
 }
 /**
