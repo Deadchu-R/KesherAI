@@ -1,6 +1,6 @@
 name: Release
 
-# Builds installers for Windows, macOS and Linux when a version tag is pushed
+# Builds installers for Windows and Linux when a version tag is pushed
 # (git tag v0.1.0 && git push --tags), or when main is pushed to the `release`
 # branch, and publishes them as a release (installed copies update from it).
 
@@ -47,7 +47,9 @@ jobs:
       # One system failing should not cancel the others' installers.
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # No macOS for now (Roee 15.12: no one to test it, and its cancelled part marked whole releases as failed).
+        # To bring it back, add macos-latest here.
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
