@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import Fastify from "fastify";
+import { markPairedDevice } from "../request-origin.js";
 import { SceneRooms } from "../scene-rooms.js";
 import { roomRoutes } from "./rooms.js";
 
@@ -40,6 +41,42 @@ test("two tabs co-edit one scene: last writer wins per property, a drag locks th
     await post("/api/rooms/edit", { tab: "b", grab: "Lamp" });
     await post("/api/rooms/leave", { tab: "b" });
     assert.deepEqual((await post("/api/rooms/beat", { tab: "a" })).body.drags, []);
+  } finally {
+    await app.close();
+  }
+});
+
+test("a paired phone shares presence, camera and drag locks with a desktop tab", async () => {
+  const app = Fastify();
+  app.addHook("onRequest", async (req) => {
+    if (req.headers["x-test-device"] === "phone") markPairedDevice(req.raw, "Phone", "phone");
+  });
+  await roomRoutes(app, new SceneRooms());
+  const post = async (action: string, payload: Record<string, unknown> = {}, phone = false) => {
+    const response = await app.inject({
+      method: "POST",
+      url: `/api/rooms/${action}`,
+      headers: phone ? { "x-test-device": "phone" } : {},
+      payload: { room: "godot|/nowhere/game|res://a.tscn", tab: "same-tab", ...payload },
+    });
+    assert.equal(response.statusCode, 200);
+    return response.json();
+  };
+  const phoneCamera = { p: [1, 2, 3], t: [0, 0, 0], fov: 50 };
+  try {
+    await post("beat");
+    const phone = await post("beat", { camera: phoneCamera, selection: ["Crate"] }, true);
+    assert.equal(phone.others[0].name, "This computer");
+    await post("edit", { grab: "Crate" }, true);
+    const desktop = await post("beat");
+    assert.equal(desktop.others[0].name, "Phone");
+    assert.deepEqual(desktop.others[0].camera, phoneCamera);
+    assert.deepEqual(desktop.others[0].selection, ["Crate"]);
+    assert.deepEqual(desktop.drags.map(({ object, holder }: { object: string; holder: string }) => [object, holder]), [["Crate", "Phone"]]);
+    await post("leave", {}, true);
+    const after = await post("beat");
+    assert.deepEqual(after.others, []);
+    assert.deepEqual(after.drags, []);
   } finally {
     await app.close();
   }
