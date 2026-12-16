@@ -373,6 +373,7 @@ $("followStop").onclick = () => { following = null; drawPeople(); };
 // A drag here grabs the object on the main PC, streams its position/rotation/scale, and lets go at the end. An object
 // someone else drags shows a chip with their name and the gizmo leaves it alone; each beat brings the others' writes.
 let lastRev = 0; // the highest edit revision applied here
+let beating = false;
 let drags = []; // the drag locks in the room now: [{ object, holder, colour }]
 let myDrag = null; // { id, part, start: [p, r, s], clashed, sent } while this tab drags an object of the scene
 const dragChips = new Map(); // object id → its chip sprite
@@ -467,12 +468,14 @@ function coDragEnd() {
   myDrag = null;
 }
 async function beat() {
-  if (document.hidden || !model) return;
+  if (document.hidden || !model || beating) return;
   const chosenId = idOf(chosen) ?? (() => { for (let o = chosen; o; o = o.parent) if (idOf(o)) return idOf(o); return undefined; })();
   let r;
+  beating = true;
   try {
-    r = await kesher.call("room.beat", { tab, camera: { p: camera.position.toArray(), t: controls.target.toArray(), fov: camera.fov }, selection: chosenId && guestRole !== "read" ? [chosenId] : [], since: lastRev });
+    r = await kesher.call("room.beat", { tab, camera: { p: camera.position.toArray(), t: controls.target.toArray(), fov: camera.fov }, selection: chosenId && guestRole !== "read" ? [chosenId] : [], since: lastRev, dragging: myDrag?.clashed ? undefined : myDrag?.id });
   } catch { return; }
+  finally { beating = false; }
   // Live co-editing: the others' writes since the last revision, and who drags what (the chips).
   applyEdits(r?.edits);
   if (typeof r?.rev === "number") lastRev = Math.max(lastRev, r.rev);

@@ -142,6 +142,17 @@ export class SceneEdits {
     return { ok: true, lock: publicLock(lock) };
   }
 
+  /** Keeps a live drag locked while the pointer is still, without taking an expired or released lock.
+   * @param room - The scene's key.
+   * @param member - The member holding the drag lock.
+   * @param object - The object still being dragged.
+   */
+  renewDrag(room: string, member: string, object: string): void {
+    const held = this.rooms.get(room)?.drags.get(object);
+    const t = this.now();
+    if (held?.member === member && held.expiresAt > t) held.expiresAt = t + EDIT_LIMITS.dragTtlMs;
+  }
+
   /**
    * Lets go of drag locks (the drag ended): the given objects, or every lock of the member when none is named.
    *
@@ -180,6 +191,14 @@ export class SceneEdits {
     if (!r) return [];
     this.sweep(r, this.now());
     return [...r.drags.values()].map(publicLock);
+  }
+
+  /** Returns the current drag locks and, when requested by the editor, accepted writes after its revision.
+   * @param room - The scene's key.
+   * @param after - The revision supplied in the beat, if any.
+   */
+  beatState(room: string, after: unknown): { drags: DragLock[]; edits?: AcceptedEdit[]; rev?: number } {
+    return { drags: this.locks(room), ...(typeof after === "number" ? this.since(room, after) : {}) };
   }
 
   /**

@@ -348,7 +348,7 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
   });
 
   /** A guest's beat in a scene: at most two a second; the owner hears once (in 10 minutes) that they came in. */
-  app.post<{ Body: { engine?: string; project?: string; scene?: string; tab?: string; camera?: unknown; selection?: unknown } }>("/api/guest/rooms/beat", { bodyLimit: 32 * 1024 }, async (req, reply) => {
+  app.post<{ Body: { engine?: string; project?: string; scene?: string; tab?: string; camera?: unknown; selection?: unknown; since?: unknown } }>("/api/guest/rooms/beat", { bodyLimit: 32 * 1024 }, async (req, reply) => {
     const g = guestBehind(req);
     if (!g) return refuse(reply);
     if (!beats.allow(g.id)) return reply.code(429).send({ error: "Too many beats: at most two a second.", code: "slow" });
@@ -367,8 +367,12 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
         const project = s.library.getProject(g.projectId)?.name ?? "";
         void s.notifier.send({ title: "KesherAI: a guest", body: `${who} opened the scene ${sc.scene.split("/").pop()} in "${project}" with you (${g.role === "edit" ? "can select" : "watching"}).`, tags: ["busts_in_silhouette"] }).catch(() => undefined);
       }
-      // Guests see who is dragging what (the chips) too; they never write.
-      return { others: r.others, drags: rooms.edits.locks(sc.room), ...(refused.length ? { refused } : {}) };
+      // Guests receive live transforms for the scene they can view; they never write.
+      const { drags, edits, rev } = rooms.edits.beatState(sc.room, req.body.since);
+      const transforms = edits?.filter(({ property, value }) =>
+        (property === "position" || property === "rotation" || property === "scale") &&
+        Array.isArray(value) && value.length === 3 && value.every((component) => typeof component === "number"));
+      return { others: r.others, drags, ...(transforms ? { edits: transforms, rev } : {}), ...(refused.length ? { refused } : {}) };
     } catch (e) {
       return failed(reply, e);
     }

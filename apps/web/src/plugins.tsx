@@ -247,7 +247,7 @@ async function guestCall(g: GuestSceneInput, pluginId: string, uses: string[], m
     // The room: "waiting" while nobody of the owner's has the scene open, "full" past six guests; a beat over the
     // limit (429) throws, so the page keeps what it shows.
     case "room.beat": {
-      const res = await fetch(withToken("/api/guest/rooms/beat"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...where, tab: String(p.tab ?? ""), camera: p.camera, selection: p.selection }) });
+      const res = await fetch(withToken("/api/guest/rooms/beat"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...where, tab: String(p.tab ?? ""), camera: p.camera, selection: p.selection, since: p.since }) });
       const j = (await res.json().catch(() => ({}))) as { others?: unknown[]; code?: string; error?: string };
       if (res.status === 409) return { others: [], waiting: j.code === "not-open", full: j.code === "full" };
       if (!res.ok) throw new Error(j.error ?? String(res.status));
@@ -638,7 +638,7 @@ export function PluginFrame({ pluginId, file, title, conversationId, onInsertPro
           if (!room) return msg.method === "room.edit" ? { accepted: [], clashes: [], rejected: 0, rev: 0, drags: [] } : { others: [] };
           if (msg.method === "room.leave") return api("/api/rooms/leave", { method: "POST", body: { room, tab: String(p.tab ?? "") } });
           if (msg.method === "room.edit") return api("/api/rooms/edit", { method: "POST", body: { room, tab: String(p.tab ?? ""), ops: p.ops, drag: p.drag === true, grab: typeof p.grab === "string" ? p.grab : undefined, release: p.release } });
-          return api("/api/rooms/beat", { method: "POST", body: { room, tab: String(p.tab ?? ""), camera: p.camera, selection: p.selection, ...(typeof p.since === "number" ? { since: p.since } : {}) } });
+          return api("/api/rooms/beat", { method: "POST", body: { room, tab: String(p.tab ?? ""), camera: p.camera, selection: p.selection, dragging: p.dragging, ...(typeof p.since === "number" ? { since: p.since } : {}) } });
         }
         case "media.list": {
           if (!["video", "sound", "model", "image"].some((u) => uses.includes(u))) need("video");

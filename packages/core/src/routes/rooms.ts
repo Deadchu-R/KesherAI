@@ -16,13 +16,14 @@ export async function roomRoutes(app: FastifyInstance, rooms: SceneRooms): Promi
   const memberOf = (req: Parameters<typeof pairedDeviceOf>[0], tab: unknown) => `${pairedDeviceIdOf(req) ?? "this-computer"}:${String(tab ?? "").replace(/[^\w-]/g, "").slice(0, 40)}`;
 
   // A beat also answers the drag locks (the chips) and, with `since`, the writes accepted after that revision.
-  app.post<{ Body: { room?: string; tab?: string; camera?: unknown; selection?: unknown; since?: unknown } }>("/api/rooms/beat", { bodyLimit: 32 * 1024 }, async (req, reply) => {
+  app.post<{ Body: { room?: string; tab?: string; camera?: unknown; selection?: unknown; since?: unknown; dragging?: unknown } }>("/api/rooms/beat", { bodyLimit: 32 * 1024 }, async (req, reply) => {
     if (!req.body?.room || !req.body?.tab) return reply.code(400).send({ error: "Say which scene and which tab." });
     const key = await roomKey(req.body.room);
-    const r = rooms.beat(key, memberOf(req, req.body.tab), pairedDeviceOf(req) ?? "This computer", req.body);
+    const member = memberOf(req, req.body.tab);
+    const r = rooms.beat(key, member, pairedDeviceOf(req) ?? "This computer", req.body);
     if ("error" in r) return reply.code(409).send(r);
-    const since = typeof req.body.since === "number" ? rooms.edits.since(key, req.body.since) : undefined;
-    return { others: r.others, drags: rooms.edits.locks(key), ...(since ? { edits: since.edits, rev: since.rev } : {}) };
+    if (typeof req.body.dragging === "string") rooms.edits.renewDrag(key, member, req.body.dragging);
+    return { others: r.others, ...rooms.edits.beatState(key, req.body.since) };
   });
 
   // Live co-editing (scene-edits.ts, COLLAB_PLAN.md GE-10): writes per property, last writer wins; `drag: true` holds a

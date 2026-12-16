@@ -10,6 +10,25 @@ function setup() {
   return { clock, e: new SceneEdits(() => clock.t) };
 }
 
+test("only the holder's heartbeat keeps a stationary drag alive, and a late beat cannot take it back", () => {
+  const { clock, e } = setup();
+  e.grab("s", "pc:1", PC, "Crate");
+  const expiry = clock.t + EDIT_LIMITS.dragTtlMs;
+  clock.t = expiry - 1;
+  e.renewDrag("s", "ph:1", "Crate");
+  assert.equal(e.locks("s")[0]?.expiresAt, expiry);
+  e.renewDrag("s", "pc:1", "Crate");
+  clock.t = expiry;
+  assert.equal(e.locks("s")[0]?.holder, PC.name);
+  e.release("s", "pc:1", ["Crate"]);
+  e.renewDrag("s", "pc:1", "Crate");
+  assert.deepEqual(e.locks("s"), []);
+  e.grab("s", "pc:1", PC, "Crate");
+  clock.t += EDIT_LIMITS.dragTtlMs;
+  e.renewDrag("s", "pc:1", "Crate");
+  assert.deepEqual(e.locks("s"), []);
+});
+
 test("last writer wins per property: different properties and objects never fight", () => {
   const { e } = setup();
   e.apply("s", "pc:1", PC, [{ object: "Crate", property: "position", value: [0, 0, 0] }]);
