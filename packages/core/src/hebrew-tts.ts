@@ -18,12 +18,21 @@ import { createInterface } from "node:readline";
  */
 
 /** The Hebrew voice engines the Settings choice offers. `system`: the computer's (or the phone's) own voice. */
-export const HEBREW_TTS_ENGINES = ["system", "f5", "zonos"] as const;
+export const HEBREW_TTS_ENGINES = ["system", "f5", "zonos", "kokoro"] as const;
 /** One of {@link HEBREW_TTS_ENGINES}. */
 export type HebrewTtsEngine = (typeof HEBREW_TTS_ENGINES)[number];
 
 /** The Hugging Face repo of the Hebrew F5-TTS fine-tune (downloaded only when it is not on the computer). */
 export const F5_HEBREW_REPO = "Yzamari/f5tts-hebrew-v2";
+
+/**
+ * Kokoro Hebrew voice: `avris/kokoro-hebrew-saspeech` fine-tune with Phonikud ONNX diacritics.
+ * License is non-commercial (CC-BY-NC-SA 4.0): shown in Settings, kept off by default.
+ * Streams chunks over websocket; about 330 MB total (model + phonikud). Size M. Who AGY. Deps none.
+ */
+export const KOKORO_HEBREW_REPO = "avris/kokoro-hebrew-saspeech";
+/** About how much the Kokoro Hebrew engine downloads once (model + phonikud ONNX), in GB. */
+export const KOKORO_HEBREW_GB = 0.33;
 /** About how much the engine downloads once (Python, PyTorch with CUDA, f5-tts, Phonikud), in GB. */
 export const F5_ENGINE_GB = 3.6;
 /** The fine-tune's size, in GB (downloaded only when it is not on the computer). */
