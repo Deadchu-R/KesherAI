@@ -1,6 +1,25 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { categoryOf, categoryRank, classifyCategory, isTaskCategory, orderQueue, type OrderInput } from "./index.js";
+import { categoryFromTitle, categoryOf, categoryRank, classifyCategory, isTaskCategory, orderQueue, type OrderInput } from "./index.js";
+
+test("categoryFromTitle: the title's leading number names the category; 0a2 is 0a, 11-17 are the word ids", () => {
+  assert.equal(categoryFromTitle("0a – אוטונומיה: התור לפי סדר הקטגוריות"), "0a");
+  assert.equal(categoryFromTitle("0a2 – architecture audit"), "0a");
+  assert.equal(categoryFromTitle("cat 0c: watch"), "0c");
+  assert.equal(categoryFromTitle("16 – Redesign the inbox"), "redesign");
+  assert.equal(categoryFromTitle("11 - Godot bridge"), "engines");
+  assert.equal(categoryFromTitle("3 – tools in chat"), "3");
+  assert.equal(categoryFromTitle("3D viewer for the scene"), undefined);
+  assert.equal(categoryFromTitle("2 bugs in the chat"), undefined);
+  assert.equal(categoryFromTitle(undefined), undefined);
+});
+
+test("categoryOf: the user's pick wins, then the title's number, then the saved category, then the guess", () => {
+  assert.equal(categoryOf({ title: "0a – the queue", category: "redesign" }), "0a");
+  assert.equal(categoryOf({ title: "0a – the queue", category: "redesign", categoryManual: true }), "redesign");
+  assert.equal(categoryOf({ title: "a redesign of the inbox", category: "7" }), "7");
+  assert.equal(classifyCategory({ title: "0b – something about a redesign" }), "0b");
+});
 
 test("classifyCategory: top categories, nouns, and the default", () => {
   assert.equal(classifyCategory({ title: "Trackpad mode for the multi-monitor remote control" }), "0b");

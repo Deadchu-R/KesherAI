@@ -46,6 +46,23 @@ export function categoryRank(c: TaskCategory | undefined): number {
   return i < 0 ? TASK_CATEGORIES.length : i;
 }
 
+/** The numbered list's numbers (WORK_LIST "Order of work by whole categories") for the ids that are words; 0a2 is part of 0a. */
+const NUMBERED: Record<string, TaskCategory> = { "0a2": "0a", "11": "engines", "12": "models", "13": "editors", "14": "study", "15": "platform", "16": "redesign", "17": "future" };
+
+/**
+ * The category a title names with its leading number, e.g. "0a – אוטונומיה: …", "16 – Redesign …", "cat 0a2 – …".
+ * The number must be followed by a dash or a colon, so "3D viewer" or "2 bugs" name nothing.
+ *
+ * @param title - The task's title.
+ * @returns The category, or undefined when the title does not start with one.
+ */
+export function categoryFromTitle(title: string | undefined): TaskCategory | undefined {
+  const m = /^\s*(?:cat\.?\s*)?(0a2|0a|0b|0c|1[0-7]|[1-9])\s*[–—:-]/i.exec(title ?? "");
+  if (!m) return undefined;
+  const id = m[1]!.toLowerCase();
+  return NUMBERED[id] ?? (isTaskCategory(id) ? id : undefined);
+}
+
 /** First match wins: the specific top categories, then the distinct nouns (editors, engines, study), then the weak words. */
 const RULES: Array<[TaskCategory, RegExp]> = [
   ["0c", /wear ?os|\bwatch\b|smart ?watch|שעון/i],
@@ -77,16 +94,21 @@ const RULES: Array<[TaskCategory, RegExp]> = [
  * @returns The first category whose words appear, else `future`.
  */
 export function classifyCategory(t: { title?: string; goal?: string; source?: string; section?: string }): TaskCategory {
+  const named = categoryFromTitle(t.title);
+  if (named) return named;
   const text = [t.section, t.title, t.source, (t.goal ?? "").slice(0, 600)].filter(Boolean).join("\n");
   for (const [c, re] of RULES) if (re.test(text)) return c;
   return "future";
 }
 
 /**
- * A task's category: the user's pick or the file's (`category`), else the guess. A guess is not saved over the user's pick.
+ * A task's category: the user's own pick (`categoryManual`), else the number its title starts with, else the file's or
+ * the saved one (`category`), else the guess. A guess is not saved over the user's pick.
  *
  * @param t - The task.
  */
-export function categoryOf(t: { category?: TaskCategory; title?: string; goal?: string; source?: string }): TaskCategory {
-  return t.category && isTaskCategory(t.category) ? t.category : classifyCategory(t);
+export function categoryOf(t: { category?: TaskCategory; categoryManual?: boolean; title?: string; goal?: string; source?: string }): TaskCategory {
+  const own = t.category && isTaskCategory(t.category) ? t.category : undefined;
+  if (own && t.categoryManual) return own;
+  return categoryFromTitle(t.title) ?? own ?? classifyCategory(t);
 }

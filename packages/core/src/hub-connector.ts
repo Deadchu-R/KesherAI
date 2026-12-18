@@ -501,7 +501,8 @@ export class ConnectorDesk {
       const base = hubInboxTask(asReported(t), at);
       if (!base) return [];
       const waits = base.state === "waiting" || base.state === "waiting-run";
-      const r = waits ? hubInboxTask(asReported(t), at, { queuePos: ++place }) ?? base : base;
+      // The place in the line by category order (the PC's `order.rank`, Roee 18.12), not the list's order.
+      const r = waits ? hubInboxTask(asReported(t), at, { queuePos: t.order?.rank ?? ++place }) ?? base : base;
       return [{ r, t }];
     });
   }
