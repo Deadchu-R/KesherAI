@@ -176,6 +176,25 @@ Three releases failed one CI test each (Windows file import, racy queue test, Ub
 6. Paths: build expected paths with `join` / `resolve`, never a hand-written `/` or `\\`; compare case-sensitively only what you created; do not assume `/tmp` (use `tmpdir()`), and use `lf()` from test-util.ts for text read back from disk.
 7. Run a changed test file 5 times (`for i in 1 2 3 4 5`) before committing; one red run in five is a flake, not luck.
 
+## Model-based tests (cat 15, 18.12; the tear trial)
+Seeded random runs of actions, each step checked against a plain model of what should happen. They run with
+`pnpm test` like any other test, so CI runs them. The same seeds (1..25 or 1..40) run every time, so they are deterministic.
+- `packages/core/src/router-model.test.ts`: the task router. Covers fallback moves (`movedFrom`/`via`), the GhostCLI
+  and Codex pull gates (never back to a provider the task left), GhostCLI lanes and rests after "too many at once",
+  and quota/limit readings (`quotaUntil`, `ghostcliErrorClass`).
+- `packages/core/src/install-when-free-model.test.ts`: install-when-free while the lead session, chats, self-work and
+  downloads come and go. It checks install, drain, the 6-hour give-up, and the 1-hour wait after a failed install.
+- Run only these: `node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test packages/core/src/*-model.test.ts`.
+  To replay a failure, use the seed in its message: `MODEL_SEED=7` before the same command.
+- The driver is `packages/core/src/model-check.ts` (seeded random, `pick`, `int`, `seeds`). New model tests use it.
+- Bugs found are kept as `{ todo }` tests named "finding: …". They print ⚠, run on every pass and do not fail CI.
+  When you fix one, remove its `todo` so it guards the fix.
+- tear (github.com/anomalyco/tear, `@anomaly/tear`) is **not added yet**. Its license was not checked: that run had no
+  network. Adding it also needs a pnpm-lock.yaml change, which self-work may not make. Next step (Roee or Claude with
+  network): read its LICENSE. If it allows use, `pnpm add -D -w @anomaly/tear` (root devDependency only, never core or
+  the installer) and let its driver replace `seeds()`/`rng()` in model-check.ts. The models stay the same. tear's TS
+  package runs on Vitest, and our tests run on node:test, so check that it can run without Vitest before you switch.
+
 ## Core stays light (Roee 9.12)
 No dependency is mandatory in the core: each loads only when its tool is used, and nothing heavy loads at app start.
 - Heavy, feature-specific packages (`HEAVY` in scripts/scan-core-deps.mjs: docx, mammoth, sharp, tesseract.js, ts-fsrs, node-pty, ACP sdk, fflate) are listed under `optionalDependencies` of packages/core and are never imported at the top of a file. Use `lazyImport` (async) or `lazyRequire` (sync, CommonJS build) from packages/core/src/lazy-deps.ts; zip code imports from `fflate-lazy.ts`, the study scheduler from `fsrs-lazy.ts`. Types: `import type` is free.
