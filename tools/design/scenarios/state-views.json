@@ -1,0 +1,38 @@
+{
+  "group": "בסיס משותף · Shared base",
+  "now": "2026-12-10T21:26:00Z",
+  "boards": [
+    {
+      "id": "StateViewsShared",
+      "title": "StateViews: מצבי ריק/טעינה/שגיאה + שורות סטטוס ומתג + כותרת כרטיס, בעברית ובאנגלית, בטלפון 390px ובתצוגת צ'אט",
+      "titleEn": "StateViews: empty/loading/error states + status & switch rows + card head, Hebrew & English, 390 px phone and in-chat view",
+      "route": "#/settings",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 840 },
+      "locale": "he",
+      "steps": [
+        { "wait": ".state-view" },
+        { "wait": ".card-head" },
+        { "wait": ".status-row" },
+        { "wait": ".switch-row" }
+      ],
+      "notes": "Shared primitives from apps/web/src/ui/StateViews.tsx and Rows.tsx (commit 34c3819). EmptyState uses dir=\"auto\" and a 44 px action; LoadingRows shows seconds after 10 s; ErrorRetry disables Retry while busy; CardHead pairs icon+title+state tone; StatusRow stacks at 390 px so the action is never squeezed; SwitchRow renders a real role=\"switch\" checkbox with text state ('פעיל/כבוי' or 'on/off') and optional '(ברירת מחדל)/(default)'."
+    },
+    {
+      "id": "StateViewsSharedEn",
+      "title": "StateViews (EN): empty/loading/error + status & switch rows + card head, phone 390 px and in-chat",
+      "titleEn": "StateViews (EN): empty/loading/error + status & switch rows + card head, phone 390 px and in-chat",
+      "route": "#/settings",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 720, "phone": 840 },
+      "locale": "en",
+      "steps": [
+        { "wait": ".state-view" },
+        { "wait": ".card-head" },
+        { "wait": ".status-row" },
+        { "wait": ".switch-row" }
+      ],
+      "notes": "English counterpart of StateViewsShared to verify L() strings, LTR numbers in StatusRow value, and that SwitchRow prints 'on/off (default)' correctly."
+    }
+  ]
+}
