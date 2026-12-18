@@ -99,6 +99,29 @@ test("turn/interrupt ends a paused turn cleanly", async () => {
   });
 });
 
+test("a client that leaves while a turn is paused declines the approval and aborts the turn", async () => {
+  let ended: Promise<string> | undefined;
+  const server = new AppIpcServer({
+    runTurn: (ctx) => {
+      ended = ctx.requestApproval({ reason: "wait" }).then((decision) => `${decision}:${ctx.signal.aborted}`);
+      return ended.then(() => undefined);
+    },
+  });
+  await server.listen(ipcEndpoint(`test-${randomUUID().slice(0, 8)}`));
+  try {
+    const client = await connectIpc(server.address);
+    const paused = new Promise<void>((resolve) => client.onNotification("turn/paused", () => resolve()));
+    client.onRequest("item/requestApproval", () => new Promise(() => undefined));
+    const { thread } = await client.request<{ thread: { id: string } }>("thread/start", {});
+    await client.request("turn/start", { threadId: thread.id });
+    await paused;
+    client.close();
+    assert.equal(await ended, "decline:true");
+  } finally {
+    await server.close();
+  }
+});
+
 test("unknown methods and bad params answer with JSON-RPC errors", async () => {
   await withServer(runner, async (client) => {
     await assert.rejects(client.request("nope"), (error: RpcError) => error.code === -32601);
