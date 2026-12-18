@@ -733,6 +733,8 @@ runs). Builds on: the hub task chat (8a5f061, CPU chat role, Apply/Cancel propos
   sends through Ably/Supabase; no answer or a Cloudflare 5xx at the start fails over at once (not after 20 s); a
   paused hub never fails over; "forget this browser" now also drops the relays' keys. The Android Cloud tab says
   "opening the copy kept on this phone" when the hub does not answer. Settings › Kesher Cloud status line was -07.
+  Re-checked 18.12 (run r2): already built in 76aca4cc4; typecheck + lint pass, hub-offline / relay-failover /
+  relay-transport / hub-client / hub page tests pass (53/53); nothing rebuilt.
 - Left: live agent activity (`agents` frames) and Drive `sync` pings stay hub-only; a relay does not queue for an
   offline device (the hub does), so from the last known list a task reaches only a PC that is on (no receipt until
   its first progress); a phone that never opened the page while the hub was up has no kept copy. A PC "here" beacon
