@@ -1082,6 +1082,8 @@ export const KesherConfigSchema = z.object({
     .prefault({}),
   /** Parts of KesherAI turned off (Settings → Parts); see PARTS in @kesher/shared. Missing = on. */
   parts: z.record(z.string(), z.boolean()).prefault({}),
+  /** Songe night trial (songe.ts; read with readSongeSettings, which fills the defaults). Absent = off. */
+  songe: z.record(z.string(), z.unknown()).optional(),
   /** Target phones for builds (Settings → For developers → Target phones). */
   phones: z
     .object({
