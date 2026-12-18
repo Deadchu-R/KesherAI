@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dispatchConfigOf, idDate, orderFactors, orderQueue, type OrderInput } from "./dispatch-order.js";
+import { dispatchConfigOf, idDate, lineOrder, lineReason, orderFactors, orderQueue, type OrderInput } from "./dispatch-order.js";
+import { categoryOf } from "./task-category.js";
 
 const NOW = Date.UTC(2026, 10, 29, 12);
 const H = 3_600_000;
@@ -64,4 +65,33 @@ test("dispatchConfigOf: the model is a plain file name (else off); threads clamp
 test("idDate: the date in a task id, else undefined", () => {
   assert.equal(idDate("t-20261128-06"), Date.UTC(2026, 10, 28));
   assert.equal(idDate("clear-downloads"), undefined);
+});
+
+test("lineOrder: a new 0a task added after 200 waiting redesign (16) tasks is next in the line", () => {
+  const old = Array.from({ length: 200 }, (_, i) => ({ id: `r-20261210-${i}`, category: categoryOf({ title: `16 – עיצוב מחדש: board ${i}` }), addedAt: NOW - (300 - i) * H }));
+  const fresh = { id: "r-20261218-57", category: categoryOf({ title: "0a – אוטונומיה: the queue by category" }), addedAt: NOW };
+  const line = lineOrder([...old, fresh]);
+  assert.equal(line[0]?.id, "r-20261218-57");
+  assert.equal(line[1]?.id, "r-20261210-0");
+  assert.equal(line.length, 201);
+});
+
+test("lineOrder: taps, then urgent whatever the category, then category, the dispatcher's rank, the oldest; no category last", () => {
+  const line = lineOrder([
+    { id: "none-old", addedAt: NOW - 99 * H },
+    { id: "c9-old", category: "9", addedAt: NOW - 50 * H },
+    { id: "c0b", category: "0b", addedAt: NOW },
+    { id: "c0a-new", category: "0a", addedAt: NOW },
+    { id: "c0a-old", category: "0a", addedAt: NOW - H },
+    { id: "c0a-ranked", category: "0a", addedAt: NOW, rank: 1 },
+    { id: "future-urgent", category: "future", urgent: true, addedAt: NOW },
+    { id: "redesign-tapped", category: "redesign", tapped: true, addedAt: NOW },
+  ]);
+  assert.deepEqual(line.map((t) => t.id), ["redesign-tapped", "future-urgent", "c0a-ranked", "c0a-old", "c0a-new", "c0b", "c9-old", "none-old"]);
+});
+
+test("lineReason: the place and why, in Hebrew and English", () => {
+  assert.equal(lineReason({ id: "a", category: "0a" }, 1, "GhostCLI").en, "Next in GhostCLI's line: category 0a autonomy");
+  assert.equal(lineReason({ id: "a", category: "redesign", urgent: true }, 3, "Claude Code").en, "#3 in Claude Code's line: urgent");
+  assert.match(lineReason({ id: "a" }, 2, "GhostCLI").he, /בלי קטגוריה/);
 });

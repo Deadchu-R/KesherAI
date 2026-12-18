@@ -6,7 +6,7 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { FailureWatch, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, codexSettingsOf, codexRunChoice, isCodexModel, type CodexSettings, type CodexState, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, keepsFailing, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, claudeKeeps, partialOnTwo, stoppedExecutors, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
+import { FailureWatch, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, codexSettingsOf, codexRunChoice, isCodexModel, type CodexSettings, type CodexState, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, keepsFailing, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, claudeKeeps, partialOnTwo, stoppedExecutors, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, lineOrder, lineReason, type LineInput, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
@@ -1637,19 +1637,25 @@ export class TaskInbox {
   }
 
   /**
-   * An executor's queued task ids in priority order: oldest created first (Roee, 2026-11-22), not the order of the taps;
-   * with the dispatcher on, by its order (D4; tasks it has not ranked yet keep that order, after the ranked ones).
+   * An executor's queued task ids in line order ({@link lineOrder}, Roee 18.12): the taps and urgent tasks, then by
+   * category, then the dispatcher's rank (D4), then the oldest created (Roee, 2026-11-22). A task the dispatcher has not
+   * ranked yet still gets its category's place, not the end of the line.
    */
   private ordered(ex: QueueExecutor): string[] {
     const inLine = new Set(this.lines.ids(ex));
-    const ids = this.saved.tasks.filter((t) => inLine.has(t.id)).map((t) => t.id);
-    return this.dc.on && this.orderCache.size ? this.byOrder(ids) : ids;
+    return this.inLineOrder(this.saved.tasks.filter((t) => inLine.has(t.id))).map((t) => t.id);
   }
 
-  /** Ids sorted by the dispatcher's rank, stable (unranked ones last, in the order given). */
-  private byOrder(ids: string[]): string[] {
-    const rank = (id: string) => this.orderCache.get(id)?.rank ?? Number.POSITIVE_INFINITY;
-    return ids.map((id, i) => ({ id, i, r: rank(id) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.id);
+  /** A task as {@link lineOrder} needs it: its category (the title's number first), the user's tap, urgent, the dispatcher's rank. */
+  private lineInput(t: InboxTaskView): LineInput {
+    const rank = this.dc.on ? this.orderCache.get(t.id)?.rank : undefined;
+    return { id: t.id, category: categoryOf(t), ...(this.userNext.has(t.id) ? { tapped: true } : {}), ...(t.priority === "high" ? { urgent: true } : {}), ...(rank !== undefined ? { rank } : {}), ...(t.addedAt ? { addedAt: t.addedAt } : {}) };
+  }
+
+  /** Tasks in their executor's line order (Roee 18.12): by category, not by where they sit in the queue file. */
+  private inLineOrder(tasks: InboxTaskView[]): InboxTaskView[] {
+    const by = new Map(tasks.map((t) => [t.id, t]));
+    return lineOrder(tasks.map((t) => this.lineInput(t))).map((x) => by.get(x.id)!);
   }
 
   /** The next queued task of an executor (the oldest created, or the dispatcher's first), taken out of its line. */
@@ -1672,14 +1678,13 @@ export class TaskInbox {
    * @param pred - Which tasks may start now.
    */
   private pickNext(pred: (t: InboxTaskView) => boolean): InboxTaskView | undefined {
-    const first = this.saved.tasks.find(pred);
-    if (!first || !this.dc.on) return first;
-    // The user's own "Queue" tap (moved to the front of the list) goes before the dispatcher's order.
-    const tapped = this.userNext.size ? this.saved.tasks.find((t) => this.userNext.has(t.id) && pred(t)) : undefined;
-    if (tapped || !this.orderCache.size) return tapped ?? first;
-    const ids = this.byOrder(this.saved.tasks.filter(pred).map((t) => t.id));
-    const best = this.saved.tasks.find((t) => t.id === ids[0]) ?? first;
-    if (best !== first) this.logOrder(best.id);
+    const can = this.saved.tasks.filter(pred);
+    const first = can[0];
+    if (!first) return undefined;
+    // Every executor's line goes by category (Roee 18.12): the user's own "Queue" tap and urgent tasks first, then
+    // 0a, 0b, 0c, 1 … 17, the dispatcher's rank inside one category, then the oldest (lineOrder).
+    const best = this.inLineOrder(can)[0] ?? first;
+    if (best !== first && this.dc.on && !this.userNext.has(best.id)) this.logOrder(best.id);
     return best;
   }
 
@@ -1800,20 +1805,46 @@ export class TaskInbox {
   }
 
   /** A copy of a task with its place in the user's line (never stored). */
-  private withPlace<T extends InboxTaskView>(t: T): T {
+  private withPlace<T extends InboxTaskView>(t: T, places?: Map<string, { rank: number; reason: DispatchText }>): T {
     // A task kept for Claude's own agent never runs here: the page says so, whatever its note was before.
     if (t.runBy === "opus" && t.status === "queued") t = { ...t, note: OPUS_WAIT_NOTE };
     const ex: QueueExecutor | undefined = t.runBy === "antigravity" || t.runBy === "local" ? t.runBy : undefined;
     const queued = ex && this.lines.has(t.id) ? this.ordered(ex).indexOf(t.id) + 1 : 0;
-    // The dispatcher's place and reason (D4), on waiting rows only.
-    const o = this.dc.on && (t.status === "waiting" || t.status === "queued" || t.status === "deferred-quota") ? this.orderCache.get(t.id) : undefined;
-    return { ...t, ...(queued ? { queued } : {}), ...(o ? { order: { rank: o.rank, reason: o.reason } } : {}) };
+    // Its place in its executor's line and why (category, urgent, tapped), on waiting rows only.
+    const line = (places ?? this.linePlaces([t.runBy])).get(t.id);
+    // The dispatcher's own reason (D4: its score, "GhostCLI: 9/10 succeeded") when it ranked the task; the place is the line's.
+    const d = this.dc.on ? this.orderCache.get(t.id) : undefined;
+    const o = line && d ? { rank: line.rank, reason: d.reason } : line;
+    return { ...t, category: categoryOf(t), ...(queued ? { queued } : {}), ...(o ? { order: o } : {}) };
   }
 
-  /** The tasks as they are now, oldest first, without their diffs. */
+  /**
+   * Every waiting task's place: `rank` in the whole inbox ({@link lineOrder} over all waiting tasks, so the Task inbox
+   * lists them by category), and a reason with its place in its own executor's line, e.g. "#3 in GhostCLI's line:
+   * category 0a autonomy". The Task inbox rows and the lead chat's task list show it.
+   *
+   * @param only - Only these executors' tasks (absent: all).
+   */
+  private linePlaces(only?: readonly string[]): Map<string, { rank: number; reason: DispatchText }> {
+    const waiting = this.saved.tasks.filter((t) => (t.status === "waiting" || t.status === "queued" || t.status === "deferred-quota") && this.active?.id !== t.id && (!only || only.includes(t.runBy)));
+    const runBy = new Map(waiting.map((t) => [t.id, t.runBy as string]));
+    const seen = new Map<string, number>();
+    const out = new Map<string, { rank: number; reason: DispatchText }>();
+    lineOrder(waiting.map((t) => this.lineInput(t))).forEach((x, i) => {
+      const ex = runBy.get(x.id) ?? "";
+      const place = (seen.get(ex) ?? 0) + 1;
+      seen.set(ex, place);
+      const name = ex in EXECUTOR_NAMES ? EXECUTOR_NAMES[ex as keyof typeof EXECUTOR_NAMES] : ex;
+      out.set(x.id, { rank: i + 1, reason: lineReason(x, place, name) });
+    });
+    return out;
+  }
+
+  /** The tasks as they are now, oldest first, without their diffs; each waiting one with its place in its line. */
   async list(): Promise<InboxTaskView[]> {
     await this.load();
-    return this.saved.tasks.map(({ diff: _d, ...t }) => this.withPlace(t));
+    const places = this.linePlaces();
+    return this.saved.tasks.map(({ diff: _d, ...t }) => this.withPlace(t, places));
   }
 
   /** Writes the queue file (one write at a time, write then rename). */
@@ -3972,7 +4003,10 @@ export class TaskInbox {
     if (!this.d.claude || !s.enabled || s.paused || !s.repo || this.claudeRun) return;
     // The quota guard holds Claude Code: its unstarted tasks go to Claude's own agent instead of waiting (r-20261203-71).
     if (await this.handHeldToClaude()) return;
-    if (this.cs.askRun) {
+    // A task the user queued for Claude Code (Queue tap, or the connector's queue action) is its own start: it begins
+    // by itself when Claude Code is free, in line order, even with "Run tap per task" on (Roee 18.12).
+    const queued = this.cs.askRun ? this.pickNext((x) => x.runBy === "claude" && this.userNext.has(x.id) && (x.status === "waiting" || x.status === "deferred-quota")) : undefined;
+    if (this.cs.askRun && !queued) {
       // Run tap per task: a pulled task waits for the Run like any other Claude task.
       const p = await this.pullForClaude();
       if (p) this.makeAsk(p);
@@ -3980,7 +4014,7 @@ export class TaskInbox {
     }
     if (this.dc.on) await this.refreshOrder().catch(() => undefined);
     if (this.claudeRun) return;
-    const t = this.pickNext((x) => x.runBy === "claude" && (x.status === "waiting" || x.status === "deferred-quota")) ?? (await this.pullForClaude());
+    const t = (queued && this.saved.tasks.includes(queued) && (queued.status === "waiting" || queued.status === "deferred-quota") ? queued : undefined) ?? (this.cs.askRun ? undefined : this.pickNext((x) => x.runBy === "claude" && (x.status === "waiting" || x.status === "deferred-quota")) ?? (await this.pullForClaude()));
     if (!t) return;
     if (await this.drainNote(t)) return;
     await this.refreshClaude();
@@ -5659,7 +5693,7 @@ export class TaskInbox {
     await this.load();
     const t = this.find(id);
     if (!by) throw fail("Only your paired phone or this computer can queue a task.", 403);
-    if ((t.runBy === "opencode" || t.runBy === "ghostcli" || t.runBy === "gemini-code" || t.runBy === "codex") && (t.status === "waiting" || t.status === "deferred-quota" || t.status === "failed" || t.status === "partial")) {
+    if ((t.runBy === "opencode" || t.runBy === "ghostcli" || t.runBy === "gemini-code" || t.runBy === "codex" || t.runBy === "claude") && (t.status === "waiting" || t.status === "deferred-quota" || t.status === "failed" || t.status === "partial")) {
       // OpenCode Go takes the first waiting task in the list: queuing one moves it to the front. A failed or partial
       // one goes back to waiting (a partial run continues from its pushed branch).
       if (t.status === "failed" || t.status === "partial") Object.assign(t, { status: "waiting", resultWritten: false });
@@ -5670,12 +5704,14 @@ export class TaskInbox {
       this.userNext.add(t.id);
       this.byHand.add(t.id);
       if (t.status === "deferred-quota") delete t.retryAt;
-      t.note = t.runBy === "ghostcli" ? "Next for GhostCLI." : t.runBy === "gemini-code" ? "Next for Gemini code." : t.runBy === "codex" ? "Next for Codex." : "Next for OpenCode Go.";
+      if (t.runBy === "claude") delete t.runAsk;
+      t.note = t.runBy === "ghostcli" ? "Next for GhostCLI." : t.runBy === "gemini-code" ? "Next for Gemini code." : t.runBy === "codex" ? "Next for Codex." : t.runBy === "claude" ? (this.claudeRun ? "Queued for Claude Code: it starts by itself when the task now running ends." : "Next for Claude Code.") : "Next for OpenCode Go.";
       await this.save();
-      void (t.runBy === "ghostcli" ? this.pumpGhostcli() : t.runBy === "gemini-code" ? this.pumpGeminiCode() : t.runBy === "codex" ? this.pumpCodex() : this.pumpOpencode());
+      // Claude Code keeps its own line too (Roee 18.12): no "one task per Run" refusal; pumpClaude starts it when free.
+      void (t.runBy === "ghostcli" ? this.pumpGhostcli() : t.runBy === "gemini-code" ? this.pumpGeminiCode() : t.runBy === "codex" ? this.pumpCodex() : t.runBy === "claude" ? this.pumpClaude() : this.pumpOpencode()).catch(() => undefined);
       return this.withPlace(t);
     }
-    if (t.runBy !== "antigravity" && t.runBy !== "local") throw fail(t.runBy === "gemini" ? "Free-Gemini research runs by itself; no queue is needed." : t.runBy === "claude" ? "Claude Code runs one task per Run; press Run on it." : t.runBy === "opencode" ? "This OpenCode Go task cannot be queued now (it is running or finished)." : "Claude runs this task; it has no queue here.", 409);
+    if (t.runBy !== "antigravity" && t.runBy !== "local") throw fail(t.runBy === "gemini" ? "Free-Gemini research runs by itself; no queue is needed." : t.runBy === "claude" ? "This Claude Code task cannot be queued now (it is running or finished)." : t.runBy === "opencode" ? "This OpenCode Go task cannot be queued now (it is running or finished)." : "Claude runs this task; it has no queue here.", 409);
     const no = this.cannotRun(t, true, true);
     if (no) throw fail(no.msg, no.code);
     const ex: QueueExecutor = t.runBy;

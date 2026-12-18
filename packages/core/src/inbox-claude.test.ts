@@ -29,9 +29,9 @@ const sh = async (cwd: string, ...args: string[]) => {
   return r.out.trim();
 };
 
-const TASK = (id: string) => `---
+const TASK = (id: string, title = `Add a clear button ${id}`) => `---
 id: ${id}
-title: Add a clear button ${id}
+title: ${title}
 executor: claude
 risk: medium
 allowed_paths: [apps/**]
@@ -47,7 +47,7 @@ The button empties the list.
 `;
 
 /** A project with an origin and these tasks on its inbox branch. */
-async function setup(ids: string[]) {
+async function setup(ids: string[], titles: Record<string, string> = {}) {
   const root = mkdtempSync(join(tmpdir(), "kesher-claude-inbox-"));
   const origin = join(root, "origin.git");
   const repo = join(root, "repo");
@@ -65,7 +65,7 @@ async function setup(ids: string[]) {
   await sh(lead, "rm", "-rfq", ".");
   mkdirSync(join(lead, "tasks"), { recursive: true });
   writeFileSync(join(lead, "tasks", "README.md"), "inbox\n");
-  for (const id of ids) writeFileSync(join(lead, "tasks", `${id}.md`), TASK(id));
+  for (const id of ids) writeFileSync(join(lead, "tasks", `${id}.md`), TASK(id, titles[id]));
   await sh(lead, "add", "-A");
   await sh(lead, "commit", "-q", "-m", "tasks");
   await sh(lead, "push", "-q", "origin", "kesher-inbox");
@@ -304,6 +304,60 @@ test("claude: with Run tap per task off, its tasks run by themselves, one at a t
     await inbox.idle();
     assert.deepEqual(await Promise.all(ids.map(async (x) => (await inbox.task(x)).status)), ["done", "done"]);
     assert.equal((await inbox.task(ids[0]!)).runAsk, undefined, "no ask when it runs by itself");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("claude: Claude Code keeps its own line: a task queued while another runs starts by itself when it ends", async () => {
+  const ids = ["c-20261218-01", "c-20261218-02"];
+  const { root, repo } = await setup(ids);
+  const f = fakeClaude();
+  // Run tap per task stays on (the default): the Queue tap is the user's start for the second task.
+  const { inbox } = inboxFor(repo, root, f.claude);
+  try {
+    await inbox.sync();
+    await inbox.run(ids[0]!, { here: true });
+    const q = await inbox.queueAdd(ids[1]!, "pc");
+    assert.match(q.note ?? "", /Claude Code/);
+    for (let i = 0; i < 100 && f.runs.length < 2; i++) {
+      await inbox.idle();
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    await inbox.idle();
+    assert.deepEqual(await Promise.all(ids.map(async (x) => (await inbox.task(x)).status)), ["done", "done"]);
+    assert.equal(f.runs.length, 2);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("claude: its line goes by category: a later 0a task runs before an earlier 16 one", async () => {
+  const ids = ["c-20261218-03", "c-20261218-04"];
+  const { root, repo } = await setup(ids, { [ids[0]!]: "16 – Redesign the clear button", [ids[1]!]: "0a – Autonomy: the queue by category" });
+  const f = fakeClaude();
+  const { inbox } = inboxFor(repo, root, f.claude, { claude: { askRun: false } });
+  try {
+    await inbox.sync();
+    const rows = await inbox.list();
+    const row = rows.find((t) => t.id === ids[1]);
+    assert.equal(row?.category, "0a");
+    // The sync may already have started Claude Code on it (it is first in line); else it waits as next.
+    if (row?.status === "waiting") {
+      assert.equal(row.order?.rank, 1);
+      assert.match(row.order?.reason.en ?? "", /^Next in Claude Code's line: category 0a autonomy/);
+    } else {
+      assert.notEqual(rows.find((t) => t.id === ids[0])?.status, "running", "the 16 task did not start first");
+    }
+    await inbox.pumpClaude();
+    for (let i = 0; i < 100 && f.runs.length < 2; i++) {
+      await inbox.idle();
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    await inbox.idle();
+    const [late16, early0a] = await Promise.all(ids.map((x) => inbox.task(x)));
+    assert.deepEqual([late16?.status, early0a?.status], ["done", "done"]);
+    assert.ok((early0a?.startedAt ?? Infinity) <= (late16?.startedAt ?? 0), "the 0a task started first");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

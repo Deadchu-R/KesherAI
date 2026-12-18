@@ -1846,7 +1846,7 @@ export class HubClient {
       if (++n % 25 === 0) await new Promise<void>((r) => setImmediate(r));
       const base = hubInboxTask(t, now);
       const waits = base?.state === "waiting" || base?.state === "waiting-run";
-      const report = base && hubInboxTask(t, now, { ...(agQuota ? { agQuota } : {}), ...(askNext ? { askNext } : {}), ...(models?.length ? { models } : {}), ...(t.boardId && prio.has(t.boardId) ? { priority: prio.get(t.boardId)! } : {}), ...(waits ? { queuePos: ++place } : {}) });
+      const report = base && hubInboxTask(t, now, { ...(agQuota ? { agQuota } : {}), ...(askNext ? { askNext } : {}), ...(models?.length ? { models } : {}), ...(t.boardId && prio.has(t.boardId) ? { priority: prio.get(t.boardId)! } : {}), ...(waits ? { queuePos: t.order?.rank ?? ++place } : {}) });
       if (!report) continue;
       const { at: _at, ...shape } = report;
       const hash = createHash("sha256").update(JSON.stringify(shape)).digest("base64url").slice(0, 16);

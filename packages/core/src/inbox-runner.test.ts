@@ -1333,7 +1333,8 @@ test("dispatcher: the hard rules hold (a sensitive task goes only to Claude, nev
     await off.inbox.sync();
     const st = await off.inbox.state(true);
     assert.deepEqual(st.tasks.map((t) => t.runBy), ["gemini", "gemini"], "the routing table, as before the dispatcher");
-    assert.ok(st.tasks.every((t) => t.order === undefined));
+    // Off: no dispatcher reason; a waiting row shows only its place in its executor's line (by category, 18.12).
+    assert.ok(st.tasks.every((t) => t.order === undefined || / line: /.test(t.order.reason.en)), JSON.stringify(st.tasks.map((t) => t.order)));
     assert.deepEqual(await off.log.newest(), []);
     assert.deepEqual(st.settings.dispatch, { on: false, exploration: 0.3, threads: 4 });
   } finally {
