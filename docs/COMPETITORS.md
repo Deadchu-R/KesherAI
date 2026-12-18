@@ -381,3 +381,6 @@ Draft (Hebrew first, English under it; fill the screenshot and the link at relea
 - One screenshot: the task board with two agents running and the quota strip.
 - The five questions: (1) Which of your subscriptions would you connect first? (2) What would you hand to an agent at night? (3) What stopped you from running a local model so far? (4) What should the phone do for the computer that it does not? (5) What one thing would make you uninstall it?
 - Close: the download link, "Hebrew and English", and where to answer (the post's comments or the feedback form).
+
+## Inspiration: game servers (18.12, idea only; WORK_LIST "Backlog 17 – Far future")
+minecraft-server-on-orange-cloud (github.com/sshkeda/minecraft-server-on-orange-cloud, MIT): a Minecraft server on Cloudflare that starts when a player connects, sleeps when nobody plays and backs the world up. Not a competitor: it is hosted and paid, and does not run on Windows. We take only the idea (wake on connect, sleep when empty, automatic backups) for a possible KesherAI side app that hosts game servers on the user's own PC, with backups to E: or Google Drive and control from the phone over remote, while still pausing KesherAI's heavy work when a game runs. Nothing built.

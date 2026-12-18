@@ -165,6 +165,10 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 
 ## The full wish list
 - docs/WORK_LIST.md (now / next / waiting on Roee) and docs/FUTURE_FEATURES.md (longer term).
+- 17 – עתיד idea (18.12, docs only, not built): a local game-server manager side app (Minecraft Paper first) that wakes
+  the server when a player connects, sleeps it when empty, backs worlds up to E: or Google Drive, and is controlled
+  from the phone over remote; it must respect "pause heavy work while a game runs". Details: WORK_LIST "Backlog 17 –
+  Far future"; inspiration in COMPETITORS "Inspiration: game servers".
 
 ## Writing tests that don't flake
 Three releases failed one CI test each (Windows file import, racy queue test, Ubuntu random ciphertext). Rules; `pnpm test:flake-scan` (scripts/test-flake-scan.mjs) checks rules 1, 2 and 3.

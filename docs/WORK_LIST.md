@@ -1307,6 +1307,7 @@ Total: 13 lines (S 4, M 7, L 2). Rough cost for all of B: 400-500k tokens.
 - ⬜ Live avatar instead of the camera in video calls, with a warning to the user not built
 - ⬜ Approvals from a Wear OS watch not built → moved up to 0b/0c (30.11)
 - ⬜ Paid models fully supported for other users (not needed for himself) not built
+- ⬜ (idea only, 18.12) Local game-server manager for gamers, a KesherAI side app: hosts game servers (first Minecraft Paper) on the user's own PC. The server starts when a player connects and sleeps when it is empty, so it takes no resources while idle; automatic world backups to E: or Google Drive (like VI Launcher's save backup); status and start/stop/backup from the phone over remote. Must respect the standing rule that KesherAI pauses heavy work while a game runs (the server is the user's own choice, but KesherAI's own heavy jobs still wait). Inspiration: github.com/sshkeda/minecraft-server-on-orange-cloud (MIT; runs on Cloudflare, paid, no Windows, so only the wake/sleep/backup idea is taken). Not built, no code yet; first step would be a Gemini research (wake-on-connect proxies, Paper licence, port forwarding vs. a tunnel). See COMPETITORS "Inspiration: game servers".
 
 ### Roee's answers for the night of 2026-11-20 (22:46)
 - Downloads for browser/computer control (local vision model, Playwright browser etc.): allowed to drive E, no size limit, official sources only, through KesherAI; list them in the morning report.
