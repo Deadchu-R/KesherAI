@@ -60,6 +60,10 @@ export interface ToolContext {
   jobProgress?(p: import("@kesher/shared").JobProgress): void;
   /** The model's id for this call (a helper's card in the thread belongs to its `delegate` call). */
   callId?: string;
+  /** The chat's id (the session's), for logs that name who acted (the browser's action log). */
+  chatId?: string;
+  /** The helper's name when a helper's session calls; absent in the chat itself. */
+  helper?: string;
   /** The user's latest message as typed (without attached files or KesherAI's routing notes), for tools that check what was asked. */
   lastUser?: string;
   /** Environment variables for commands (the project's environment). */

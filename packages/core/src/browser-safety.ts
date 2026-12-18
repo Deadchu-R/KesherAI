@@ -78,6 +78,10 @@ export interface BrowserAction {
   ok: boolean;
   /** The error, or "Stopped by the user". */
   note?: string;
+  /** Which chat made the call (its id), when a chat did. */
+  chat?: string;
+  /** The helper that made the call, when a helper did. */
+  helper?: string;
 }
 
 /** The browser tools' action log: the last 300 actions of the last day. */

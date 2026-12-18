@@ -220,6 +220,24 @@ Roee was asleep; these were taken so Phases 0 and 1 could be built, and each can
   computer_* tool in Hebrew and English (`chat-tool-groups.ts`). Checked: node:test (merge, watchers, notifier, Pause in
   bridge and computer, router phrasings, source picking) and design boards ControlLiveBrowser/Computer/Paused at 390 px.
   Not checked here: a real Chrome tab picture through the extension, the phone app's notification on a device.
+- **Live agent view, browser part (task 0a, 2026-12-18):** the view showed the user's tab in front (often none), so
+  "No tab is open" while an agent worked in its own background tab. Design (in the live view's own style, the same
+  `cl-` card language, 390 px and 1280 px):
+  - *Agent has a tab:* above the picture an address pill (`.cl-url`): a dot (red `--live` while the agent acted in
+    the last 15 s, grey when idle) and the address on one line, cut with "…" (never wider than its box; the title is
+    its tooltip and the picture's alt). The picture is the **model's own tab** (`GET /api/browser/pane/shot?agent=1`,
+    pane `pane-agent-shot`, painted off-screen when it is in the background), refreshed on every 2 s read while the
+    agent acts, every 6 s when idle. The address comes with the read (`browser.page` in `/api/control/live`, pane
+    `pane-agent-page`, no picture). Same in remote: all through the server's routes.
+  - *No agent tab:* a dashed box (`.cl-empty`): "No agent is using KesherAI's browser right now. When an agent
+    opens a page, it shows here live." The computer tab says the same for the screen.
+  - *Action log:* each browser line ends with who acted (`· chat title` as a link to the chat, or the helper's name;
+    `ToolContext.chatId`/`helper` → `BrowserAction.chat`/`helper` → `LiveAction.by`/`chat`).
+  - *Robustness:* a page action (run code, click, type, snapshot…) with no model tab opens one (the address it asked
+    for in the last 10 min, else `about:blank`) and tries once more (`BrowserBridge.openForAgent`, in `call` and in
+    `paneTabId` for CDP tools); the log says "Opened by KesherAI: the agent acted with no tab open".
+  - *Lazy:* nothing starts at app start; the picture is only taken while the view is on screen and the pane has an
+    agent tab. A real stream (CDP `Page.startScreencast`) is the next step for every tool's live view.
 
 ## 6. Open questions for Roee
 1. The extension needs Chrome's `debugger` permission (Chrome shows a yellow "started debugging this browser" bar while it works; Claude in Chrome has the same). OK?

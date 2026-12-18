@@ -815,6 +815,8 @@ function setupBrowserPane(): BrowserPane | undefined {
   bridge.attachPane(async (action, a) => {
     if (action === "pane-state") return { ...p.state(), remote: bridge.driving() };
     if (action === "pane-shot") return p.shot();
+    if (action === "pane-agent-shot") return p.agentShot();
+    if (action === "pane-agent-page") return p.agentPage();
     if (action === "pane-tap") return p.tap(Number(a.x), Number(a.y));
     if (action === "pane-go") return (await p.userOpen(String(a.url ?? ""), idOf(a.id)), true);
     if (action === "pane-nav") return p.nav(navWhat(a.what), idOf(a.id));

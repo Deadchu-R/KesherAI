@@ -200,14 +200,18 @@ export async function browserRoutes(app: FastifyInstance, s: KesherServices): Pr
     const b = s.browser.activity(40);
     const c = s.computer.status();
     const st = s.browser.status();
+    // The model's own tab in KesherAI's browser (address and title, no picture), for the live view's address line.
+    const page = st.pane && !lite ? await s.browser.paneCall<{ id: number; url: string; title: string } | null>("pane-agent-page").catch(() => null) : null;
+    // Chat titles only when a line names a chat.
+    const titles = b.log.some((a) => a.chat) ? new Map(s.library.listConversations().map((x) => [x.id, x.title])) : undefined;
     return {
       paused: s.browser.paused(),
       takenOver: s.browser.takenOver(),
       mode: s.config.controlMode,
       skipAllowed: s.config.controlSkipAllowed === true,
-      browser: { active: b.active, pane: st.pane, chrome: s.browser.chromeDriving() },
+      browser: { active: b.active, pane: st.pane, chrome: s.browser.chromeDriving(), ...(page ? { page: { url: page.url, title: page.title } } : {}) },
       computer: { enabled: c.enabled, active: c.active, app: c.app },
-      log: mergeControlLog(b.log, c.log, lite ? 1 : 40),
+      log: mergeControlLog(b.log, c.log, lite ? 1 : 40, (id) => titles?.get(id)),
       approvals: lite ? [] : s.conversations.pendingControl(),
       // The computer task (control-task.ts), running or ended in the last 10 minutes; lite: without its pictures.
       task: (() => {
@@ -261,9 +265,10 @@ export async function browserRoutes(app: FastifyInstance, s: KesherServices): Pr
     }
   };
   app.get("/api/browser/pane", (_req, reply) => pane(reply, () => s.browser.paneCall("pane-state")));
-  app.get("/api/browser/pane/shot", async (_req, reply) => {
+  // `agent=1`: the model's own tab (even in the background), for "What the agent is doing".
+  app.get<{ Querystring: { agent?: string } }>("/api/browser/pane/shot", async (req, reply) => {
     try {
-      const jpg = await s.browser.paneCall<Buffer | null>("pane-shot");
+      const jpg = await s.browser.paneCall<Buffer | null>(req.query.agent === "1" ? "pane-agent-shot" : "pane-shot");
       if (!jpg) return reply.code(404).send({ error: "No tab is open." });
       return reply.header("cache-control", "no-store").type("image/jpeg").send(jpg);
     } catch (err) {

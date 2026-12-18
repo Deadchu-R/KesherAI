@@ -13,9 +13,11 @@ export interface LiveState {
   takenOver?: boolean;
   mode: "manual" | "auto" | "skip";
   skipAllowed: boolean;
-  browser: { active: boolean; pane: boolean; chrome?: string };
+  /** `page`: the model's own tab in KesherAI's browser (absent when no agent has one open). */
+  browser: { active: boolean; pane: boolean; chrome?: string; page?: { url: string; title: string } };
   computer: { enabled: boolean; active: boolean; app: string };
-  log: Array<{ at: string; kind: "browser" | "computer"; action: string; where?: string; target?: string; ok: boolean; note?: string }>;
+  /** `by`: who acted (a helper's name or the chat's title); `chat`: that chat's id. */
+  log: Array<{ at: string; kind: "browser" | "computer"; action: string; where?: string; target?: string; ok: boolean; note?: string; chat?: string; by?: string }>;
   approvals: Array<{ conversationId: string; title: string; ev: unknown }>;
   /** The computer task, running or ended in the last 10 minutes (routes/control-tasks.ts); null when none. */
   task?: ControlTaskView | null;

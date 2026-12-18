@@ -59,6 +59,9 @@ export function paneLimit(action: string): number {
   return action === "hidden-read" || action.startsWith("reader-") ? 180_000 : 60_000;
 }
 
+/** The pane's answers when the model has no tab open (browser-pane.ts `tab`, `agentTarget`). */
+const NO_TAB = /no tab (is )?open in KesherAI's browser/i;
+
 export const USER_DRIVING_MESSAGE = "That tab is the user's: they are using it from their phone right now. Work in your own tab instead (browser_open opens a page in it); the user's tab stays theirs.";
 
 /** Sends the agent's browser commands to KesherAI's own pane or to the user's browser (the extension). */
@@ -267,12 +270,38 @@ export class BrowserBridge {
   }
 
   /** The pane's tab a call means: its `tabId`, or the model's current tab (the pane marks it `active` for the model). */
-  async paneTabId(input: Record<string, unknown>, signal?: AbortSignal): Promise<number> {
+  async paneTabId(input: Record<string, unknown>, signal?: AbortSignal, open = false): Promise<number> {
     if (typeof input.tabId === "number") return input.tabId;
-    const tabs = await this.call<BrowserTab[]>("tabs", {}, signal);
-    const t = tabs.find((x) => x.active);
+    const front = async () => (await this.call<BrowserTab[]>("tabs", {}, signal)).find((x) => x.active);
+    let t = await front();
+    if (!t && open) {
+      // A page action (run code, click, type) with no tab open: open one for the model, then try once more.
+      await this.openForAgent(signal);
+      t = await front();
+      // The new tab's debugger attaches as it opens; give it a moment.
+      for (let i = 0; t && !this.cdpTabs.has(t.id) && i < 15; i++) await new Promise((r) => setTimeout(r, 200));
+    }
     if (!t) throw new Error("No tab is open in KesherAI's browser: open one with browser_open.");
     return t.id;
+  }
+
+  /** The last address the model asked to open in the pane, and when (an automatic tab opens it again for 10 minutes). */
+  private lastAsked: { url: string; at: number } | undefined;
+
+  /**
+   * Opens a tab of the model's own in the pane, because a page action came with none open: the address it last asked
+   * for (in the last 10 minutes), else a blank page. Logged, so the action log shows why a tab appeared.
+   */
+  private async openForAgent(signal?: AbortSignal): Promise<void> {
+    const pane = this.pane;
+    if (!pane) throw new Error("This tool needs KesherAI's own browser, which runs in the desktop app.");
+    const url = this.lastAsked && Date.now() - this.lastAsked.at < 10 * 60_000 ? this.lastAsked.url : "about:blank";
+    // The pane reads the new page after opening it; a blank page may have nothing to read, but the tab is open, so the
+    // retry goes on (it fails with the first error if no tab came). A Stop or Pause still ends it.
+    await this.guarded("open", () => pane("open", { url }), signal, undefined, paneLimit("open")).catch((e: Error) => {
+      if (signal?.aborted || /Stop|pause/i.test(e.message)) throw e;
+    });
+    this.log.add({ tool: "browser_open", ...(url === "about:blank" ? {} : { site: hostOf(url) }), target: url, ok: true, note: "Opened by KesherAI: the agent acted with no tab open" });
   }
 
   /**
@@ -307,7 +336,7 @@ export class BrowserBridge {
       return this.guarded("cdp", () => fn(p, tabId), signal);
     }
     if (!this.pane) throw new Error("This tool needs KesherAI's own browser, which runs in the desktop app.");
-    const tabId = await this.paneTabId(input, signal);
+    const tabId = await this.paneTabId(input, signal, true);
     if (tabId === this.drivingNow?.tabId) throw new Error(USER_DRIVING_MESSAGE);
     const page = this.cdpTabs.get(tabId);
     if (!page) throw new Error("KesherAI cannot inspect this tab now (are its developer tools open? close them and try again).");
@@ -510,7 +539,18 @@ export class BrowserBridge {
       // The tab the owner drives from the phone is theirs (the pane itself also keeps the model to its own tabs).
       if (typeof args.tabId === "number" && args.tabId === this.drivingNow?.tabId) return Promise.reject(new Error(USER_DRIVING_MESSAGE));
       const { browser: _b, ...rest } = args;
-      return this.guarded(action, () => pane(action, rest) as Promise<T>, signal, undefined, paneLimit(action));
+      const run = () => this.guarded(action, () => pane(action, rest) as Promise<T>, signal, undefined, paneLimit(action));
+      if (action === "open") {
+        if (typeof rest.url === "string" && /^https?:\/\//i.test(rest.url)) this.lastAsked = { url: rest.url, at: Date.now() };
+        return run();
+      }
+      // A page action with no tab of the model's open: open one (blank, or the address it last asked for) and try once more.
+      if (typeof rest.tabId === "number") return run();
+      return run().catch(async (e: Error) => {
+        if (!NO_TAB.test(e.message)) throw e;
+        await this.openForAgent(signal);
+        return run();
+      });
     }
     if (!this.socket) return Promise.reject(new Error("The KesherAI browser extension is not connected. Install it from Settings → Browser, and keep the browser open."));
     let id = "";
@@ -684,13 +724,15 @@ export function browserTools(b: BrowserBridge, saveShot?: (data: Buffer, mimeTyp
       const wall0 = input === input0 ? undefined : secretCalls.get(input0);
       if (wall0) secretCalls.set(input, wall0);
       const what = input.url ? String(input.url) : input.ref !== undefined ? await labelOf(input, ctx.signal) : undefined;
+      // Who made the call, so the action log names the chat or helper.
+      const who = { ...(ctx.chatId ? { chat: ctx.chatId } : {}), ...(ctx.helper ? { helper: ctx.helper } : {}) };
       try {
         const out = await t.run(input, ctx);
         const url = /\n(https?:\/\/\S+)\n/.exec(out.output)?.[1];
-        b.log.add({ tool: t.spec.name, ...(url ? { site: hostOf(url) } : {}), ...(what ? { target: what } : {}), ok: true });
+        b.log.add({ tool: t.spec.name, ...(url ? { site: hostOf(url) } : {}), ...(what ? { target: what } : {}), ok: true, ...who });
         return out;
       } catch (e) {
-        b.log.add({ tool: t.spec.name, ...(what ? { target: what } : {}), ok: false, note: (e as Error).message });
+        b.log.add({ tool: t.spec.name, ...(what ? { target: what } : {}), ok: false, note: (e as Error).message, ...who });
         throw e;
       }
     },

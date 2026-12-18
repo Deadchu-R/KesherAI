@@ -91,7 +91,9 @@ export function ControlLive() {
   const last = st?.log.at(-1);
   // Pictures as wide as the phone's screen in real pixels, at most 1280.
   const width = Math.min(1280, Math.round(window.innerWidth * (window.devicePixelRatio || 1)));
-  const shot = source === "pane" ? `/api/browser/pane/shot?n=${frame}` : source === "chrome" ? `/api/browser/chrome/shot?w=${width}&n=${frame}` : source === "computer" ? `/api/computer/screen?w=${width}&f=${frame}` : "";
+  // KesherAI's browser: the model's own tab (even while it works in the background), not the user's tab in front.
+  const paneOpen = !!st?.browser.page;
+  const shot = source === "pane" ? `/api/browser/pane/shot?agent=1&n=${frame}` : source === "chrome" ? `/api/browser/chrome/shot?w=${width}&n=${frame}` : source === "computer" ? `/api/computer/screen?w=${width}&f=${frame}` : "";
 
   const run = async (fn: () => Promise<unknown>, done?: string) => {
     setBusy(true);
@@ -178,10 +180,22 @@ export function ControlLive() {
               ))}
             </div>
           )}
-          {source && !missing ? (
-            <img className="cl-shot" src={withToken(shot)} alt={SOURCE_WORDS[source]()} onError={() => setMissing(true)} onLoad={() => setMissing(false)} />
+          {source === "pane" && st.browser.page && (
+            <p className="cl-url small" dir="ltr" title={st.browser.page.title || st.browser.page.url}>
+              <span className={`cl-dot${st.browser.active ? " on" : ""}`} aria-hidden="true" />
+              <span className="cl-url-text">{st.browser.page.url === "about:blank" ? L("דף ריק", "Blank page") : st.browser.page.url}</span>
+            </p>
+          )}
+          {source && !missing && (source !== "pane" || paneOpen) ? (
+            <img className="cl-shot" src={withToken(shot)} alt={source === "pane" && st.browser.page?.title ? st.browser.page.title : SOURCE_WORDS[source]()} onError={() => setMissing(true)} onLoad={() => setMissing(false)} />
           ) : (
-            <p className="muted small">{source === "pane" ? L("אין לשונית פתוחה בדפדפן של KesherAI.", "No tab is open in KesherAI's browser.") : L("אין תמונה כרגע.", "No picture right now.")}</p>
+            <p className="cl-empty muted small" dir="auto">
+              {source === "pane"
+                ? L("אף סוכן לא משתמש עכשיו בדפדפן של KesherAI. כשסוכן יפתח דף, הוא יופיע כאן בשידור חי.", "No agent is using KesherAI's browser right now. When an agent opens a page, it shows here live.")
+                : source === "computer"
+                  ? L("אף סוכן לא משתמש עכשיו במחשב. כשסוכן יפעל, המסך יופיע כאן בשידור חי.", "No agent is using the computer right now. When one acts, the screen shows here live.")
+                  : L("אין תמונה כרגע.", "No picture right now.")}
+            </p>
           )}
         </div>
       ) : (
@@ -198,6 +212,12 @@ export function ControlLive() {
               <li key={`${a.at}-${i}`} className={a.ok ? "" : "bad"} dir="auto">
                 <time className="muted" dir="ltr">{new Date(a.at).toLocaleTimeString(getLocale() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time>{" "}
                 <span aria-hidden="true">{a.kind === "browser" ? "🌐" : "🖥"}</span> {lineText(a)}
+                {a.by ? (
+                  <>
+                    {" · "}
+                    {a.chat ? <a className="cl-by" href={`#/c/${a.chat}`}>{a.by}</a> : <span className="cl-by">{a.by}</span>}
+                  </>
+                ) : null}
                 {a.note ? <span className="muted"> — {a.note}</span> : null}
               </li>
             ))}

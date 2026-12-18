@@ -1039,6 +1039,23 @@ export class BrowserPane {
   }
 
 
+  /** The model's current tab (its address and title), for "What the agent is doing"; null when it has none. */
+  agentPage(): { id: number; url: string; title: string } | null {
+    const id = this.book.agentTarget();
+    const t = id === undefined ? undefined : this.tabs.find((x) => x.id === id);
+    if (!t || t.view.webContents.isDestroyed()) return null;
+    return { id: t.id, url: t.view.webContents.getURL(), title: t.view.webContents.getTitle() };
+  }
+
+  /** A picture of the model's current tab (even in the background), as JPEG; null when it has none. */
+  async agentShot(): Promise<Buffer | null> {
+    const id = this.book.agentTarget();
+    const t = id === undefined ? undefined : this.tabs.find((x) => x.id === id);
+    if (!t) return null;
+    const img = await this.picture(t);
+    return img.isEmpty() ? null : img.toJPEG(70);
+  }
+
   /** A picture of the tab in front (for the phone), as JPEG. */
   async shot(): Promise<Buffer | null> {
     const t = this.tabs.find((x) => x.id === this.active);

@@ -19,6 +19,10 @@ export interface LiveAction {
   target?: string;
   ok: boolean;
   note?: string;
+  /** The chat that made the call (its id, for a link), when known. */
+  chat?: string;
+  /** Who made the call in words: the helper's name, else the chat's title. */
+  by?: string;
 }
 
 /**
@@ -27,11 +31,18 @@ export interface LiveAction {
  * @param browser - The browser tools' last actions.
  * @param computer - The computer's last actions.
  * @param n - How many to keep (the newest).
+ * @param titleOf - A chat's title by its id, so a line names the chat that acted.
  * @returns The merged log.
  */
-export function mergeControlLog(browser: BrowserAction[], computer: ComputerAction[], n = 40): LiveAction[] {
+export function mergeControlLog(browser: BrowserAction[], computer: ComputerAction[], n = 40, titleOf?: (chatId: string) => string | undefined): LiveAction[] {
+  const who = (a: BrowserAction): Partial<LiveAction> => {
+    // A helper's session id is not a chat's: link only an id that names a chat.
+    const title = a.chat ? titleOf?.(a.chat) : undefined;
+    const by = a.helper || title;
+    return { ...(a.chat && title !== undefined ? { chat: a.chat } : {}), ...(by ? { by } : {}) };
+  };
   const all: LiveAction[] = [
-    ...browser.map((a): LiveAction => ({ at: a.at, kind: "browser", action: a.tool, ...(a.site ? { where: a.site } : {}), ...(a.target ? { target: a.target } : {}), ok: a.ok, ...(a.note ? { note: a.note } : {}) })),
+    ...browser.map((a): LiveAction => ({ at: a.at, kind: "browser", action: a.tool, ...(a.site ? { where: a.site } : {}), ...(a.target ? { target: a.target } : {}), ok: a.ok, ...(a.note ? { note: a.note } : {}), ...who(a) })),
     ...computer.map((a): LiveAction => ({ at: a.at, kind: "computer", action: a.action, ...(a.app ? { where: a.app } : {}), ok: a.ok, ...(a.note ? { note: a.note } : {}) })),
   ];
   // A Stop is logged by both (one Stop ends both): show it once.
