@@ -185,6 +185,11 @@ No dependency is mandatory in the core: each loads only when its tool is used, a
 - Audit of the next batch: apps/web (37 deps) is bundled by Vite and already split (pages lazy, Monaco in its own chunk); dist is 60 MB, about 20 MB of it Monaco + its workers + Excalidraw + three + mermaid: candidate for a downloaded "code editor" part (not done, needs the editor to load its files from the PC). packages/plugin-sdk (zod only) and apps/android (Capacitor plugins, wllama) have nothing optional that is cheap to split; the Android bundle is native, so it is untouched.
 - `pnpm scan:core-deps` fails on a new top-level import of a heavy package (a deliberate exception: `// core-deps-ok: why`); `pnpm scan:core-deps --measure` (after `pnpm build:packages`) prints the boot import time, the packages the boot really loads and each heavy package's own load time. Run it when adding a dependency; a new dependency goes in `optionalDependencies` unless the server cannot start without it (fastify, ws, zod, ignore).
 
+## At start only what must (Roee 18.12: "בעלייה רק מה שחייב")
+Only what the interface, the phone remote and the connector need runs when KesherAI starts. Everything else loads on
+first use, or after the latest delay that still does its job, and only when nothing else runs. The list of what does
+start, with the reason for each, is docs/STARTUP.md. Add a line there for every new start-up timer, process or watcher.
+
 ## Release recipe
 - Version in the six package.json files (root, apps/desktop, apps/web, packages/agent, packages/core, packages/companion); commit `0.6.NN: …`
   with the Desktop-he / Phone-he lines (AGENTS.md "Commits").

@@ -139,7 +139,14 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
   setInterval(() => void sampleFree(), 10 * 60_000).unref();
   // Every 6 hours (first one 15 minutes after start), so "growing fast" has two scans to compare.
   // The timed scans wait while a game runs (game-signal.ts); a scan the user asks for does not.
-  const timedScan = () => void waitForNoGame(() => s.gameSignal).then(scanDisk);
+  // Nothing that is not needed at start (Roee 18.12): a restart (an update) does not scan again while the saved scan is
+  // under 5 hours old; the page's own "scan now" still scans at once.
+  const timedScan = () =>
+    void waitForNoGame(() => s.gameSignal).then(async () => {
+      const { last } = await loadScans();
+      if (last && Date.now() - Date.parse(last.at) < 5 * 3_600_000) return;
+      await scanDisk();
+    });
   setTimeout(timedScan, 15 * 60_000).unref();
   setInterval(timedScan, 6 * 3_600_000).unref();
 

@@ -539,7 +539,9 @@ export async function buildCpuModels(p: {
   let ticks = 0;
   const watch = setInterval(() => {
     ticks++;
-    if (pool.active || ticks % 5 === 0) void sample().catch(() => undefined);
+    // Idle and the last reading found no llama-server at all: no PowerShell every 5 minutes for nothing (Roee 18.12,
+    // "nothing that is not needed"); a load, an unload and the cards' own readings look again.
+    if (pool.active || (ticks % 5 === 0 && last.views.length > 0)) void sample().catch(() => undefined);
   }, 60_000);
   watch.unref?.();
   // At start: what an earlier run left (the supervisor's restart and an update end the server without its children).
