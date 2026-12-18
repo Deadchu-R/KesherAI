@@ -41,7 +41,8 @@ test("without the fix, typing after confirm() is lost (the bug)", () => {
 test("typing in the chat composer and a Settings field works after confirm, alert and prompt", () => {
   const p = fakePage();
   let calls = 0;
-  installRefocus(p.page, () => { calls++; p.refocus(); });
+  const soft: unknown[] = [];
+  installRefocus(p.page, (s) => { calls++; soft.push(s); p.refocus(); });
   const box = composer();
   const field = settingsField();
   assert.equal(p.page.confirm("Delete this chat?"), true);
@@ -53,12 +54,14 @@ test("typing in the chat composer and a Settings field works after confirm, aler
   assert.equal(box.value, "hello again");
   assert.equal(field.value, "my-model");
   assert.equal(calls, 3);
+  assert.deepEqual(soft, [undefined, undefined, undefined], "after a dialog the full refocus (blur, then focus the window)");
 });
 
 test("clicking a field while the page has lost the keyboard brings it back; other clicks do nothing", () => {
   const p = fakePage();
   let calls = 0;
-  installRefocus(p.page, () => { calls++; p.refocus(); });
+  let soft: unknown;
+  installRefocus(p.page, (s) => { calls++; soft = s; p.refocus(); });
   const field = settingsField();
   p.click(field);
   assert.equal(calls, 0, "no refocus while the page already has the keyboard");
@@ -69,6 +72,7 @@ test("clicking a field while the page has lost the keyboard brings it back; othe
   p.type(field, "abc");
   assert.equal(field.value, "abc");
   assert.equal(calls, 1);
+  assert.equal(soft, true, "a click only gives the page the keyboard (no window blur)");
 });
 
 test("isTypingField knows inputs, textareas, selects and contenteditable", () => {

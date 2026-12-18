@@ -22,9 +22,10 @@ export function isTypingField(el: unknown): boolean {
  * dialog closes (or after the window was shown by a global key), so the lead chat box, Settings and every other field took
  * no typing until the window was switched away and back (Roee, 18.12: "can't type anywhere").
  * @param page The window to patch.
- * @param refocus The desktop bridge's refocus (blur, then focus the window).
+ * @param refocus The desktop bridge's refocus (blur, then focus the window); `soft` for the click self-heal (the page
+ *   only, when the window already has the system focus).
  */
-export function installRefocus(page: RefocusPage, refocus: () => void): void {
+export function installRefocus(page: RefocusPage, refocus: (soft?: boolean) => void): void {
   const wrap = <A extends unknown[], R>(fn: (...args: A) => R) => (...args: A): R => {
     try {
       return fn(...args);
@@ -37,13 +38,13 @@ export function installRefocus(page: RefocusPage, refocus: () => void): void {
   page.prompt = wrap(page.prompt.bind(page));
   // The self-heal: a click into a field while the page has lost the keyboard brings it back, whatever took it.
   page.addEventListener("pointerdown", (e) => {
-    if (!page.document.hasFocus() && isTypingField(e.target)) refocus();
+    if (!page.document.hasFocus() && isTypingField(e.target)) refocus(true);
   }, true);
 }
 
 /** In the desktop app, {@link installRefocus} on this window; a browser or the phone app is left as it is. */
 export function refocusAfterDialogs(): void {
-  const bridge = (window as unknown as { kesherDesktop?: { refocus?(): void } }).kesherDesktop;
+  const bridge = (window as unknown as { kesherDesktop?: { refocus?(soft?: boolean): void } }).kesherDesktop;
   const refocus = bridge?.refocus?.bind(bridge);
   if (!refocus) return;
   installRefocus(window as unknown as RefocusPage, refocus);
