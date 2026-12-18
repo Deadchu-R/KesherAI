@@ -66,6 +66,9 @@ export function sentUnconfirmed(op: ConnectorOp, why = ""): SentUnconfirmed | nu
 /** The reads the PC's fast lane may answer from their last good answer while a fresh one is slow. */
 export const CONNECTOR_LANE_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "jobs", "update"];
 
+/** The writes the PC does once per content (see CONNECTOR_LIMITS.onceMs): a repeat gets the first call's answer. */
+export const CONNECTOR_ONCE_OPS: readonly ConnectorOp[] = ["add", "action"];
+
 export const CONNECTOR_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action", "tool-list", "tool-call", "tool-job", "update", "update-act", "ask", "quick-large"];
 
 /**
@@ -177,6 +180,15 @@ export const CONNECTOR_LIMITS = {
   laneHardMs: 5_000,
   laneStaleMs: 5 * 60_000,
   /**
+   * A write that is done once (CONNECTOR_ONCE_OPS: `add`, `action`) and still running after `laneReceivedMs` is answered
+   * "received" at once and goes on in the background (18.12: run / queue / add timed out after 8 s with no answer, while
+   * some of them were done). The same write again (same op and fields) within `onceMs` (`add`) or `onceActionMs`
+   * (`action`) is not done a second time: it gets the first one's answer.
+   */
+  laneReceivedMs: 1_500,
+  onceMs: 10 * 60_000,
+  onceActionMs: 2 * 60_000,
+  /**
    * How far a query's time (`at`, set by the hub) may be from the PC's clock, either way: an older query is refused,
    * so one captured and delivered again after the PC restarted (its replay memory is gone) does nothing. Wide enough
    * for a PC clock a few minutes off.
@@ -219,6 +231,8 @@ export interface ConnectorQuery {
   deep?: boolean;
   /** `add`: `design` makes a design task (the Designs tab); `code` is `kesher_add_code` (with the fields below); none is the plain "+ Task". */
   kind?: "design" | "code";
+  /** `add`: an urgent task goes to the head of its executor's queue (priority `high`), not after the hundreds that wait (18.12). */
+  urgent?: boolean;
   /** `add` with kind `code`: the done-when line or test command (one line), the allowed paths, the most files (1-60) and the risk. */
   check?: string;
   paths?: string[];
@@ -601,15 +615,16 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
       // The goal keeps its lines (other control characters become spaces).
       const goal = (typeof q.goal === "string" ? q.goal : "").replace(/\p{Cc}/gu, (c) => (c === "\n" || c === "\t" ? c : " ")).slice(0, CONNECTOR_LIMITS.goalChars).trim();
       if (!title) return null;
+      const urgent = q.urgent === true ? { urgent: true } : {};
       if (q.kind === "code") {
         // kesher_add_code: the extra fields are checked here, on the hub before sealing and on the PC after opening (a bad one refuses the query).
         if (codeArgsFault({ ...(q.paths !== undefined ? { paths: q.paths } : {}), ...(q.check !== undefined ? { check: q.check } : {}), ...(q.maxFiles !== undefined ? { max_files: q.maxFiles } : {}), ...(q.risk !== undefined ? { risk: q.risk } : {}) })) return null;
         const codeExecutor = CODE_EXECUTORS.find((e) => e === q.executor) ?? "auto";
         const check = typeof q.check === "string" ? q.check.trim().slice(0, 300) : "";
-        return { ...base, title, goal: goal || title, executor: codeExecutor, kind: "code" as const, ...(check ? { check } : {}), ...(Array.isArray(q.paths) && q.paths.length ? { paths: [...new Set(q.paths as string[])] } : {}), ...(typeof q.maxFiles === "number" ? { maxFiles: q.maxFiles } : {}), ...(q.risk ? { risk: q.risk as CodeRisk } : {}) };
+        return { ...base, title, goal: goal || title, executor: codeExecutor, kind: "code" as const, ...urgent, ...(check ? { check } : {}), ...(Array.isArray(q.paths) && q.paths.length ? { paths: [...new Set(q.paths as string[])] } : {}), ...(typeof q.maxFiles === "number" ? { maxFiles: q.maxFiles } : {}), ...(q.risk ? { risk: q.risk as CodeRisk } : {}) };
       }
       const executor = CONNECTOR_EXECUTORS.find((e) => e === q.executor) ?? "auto";
-      return { ...base, title, goal: goal || title, executor, ...(q.kind === "design" ? { kind: "design" as const } : {}) };
+      return { ...base, title, goal: goal || title, executor, ...urgent, ...(q.kind === "design" ? { kind: "design" as const } : {}) };
     }
     case "research": {
       // A topic for the research queue (Tasks › Research or Deep Research): the PC builds the prompt, Gemini runs it.

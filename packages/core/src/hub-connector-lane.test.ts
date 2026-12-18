@@ -35,7 +35,7 @@ test("fast lane: a slow handler does not delay the replies of other ops", async 
   slow = false;
 });
 
-test("fast lane: a read slower than the soft limit is answered from its last good answer, and a write is answered busy, not cancelled", async () => {
+test("fast lane: a read slower than the soft limit is answered from its last good answer, and a write is answered received, not cancelled", async () => {
   let slow = false;
   let wrote = 0;
   const d = desk({
@@ -51,13 +51,54 @@ test("fast lane: a read slower than the soft limit is answered from its last goo
   assert.equal(again.ok, true, "served from the last good answer");
   assert.equal(again.tasks!.length, 1);
   assert.ok(Date.now() - t0 < 200, `waited ${Date.now() - t0} ms`);
-  // A write that takes longer than the hard limit says busy (and still finishes behind the scenes).
+  // A slow write is answered "received" at once (18.12: not 8 s of silence) and still finishes behind the scenes.
   const tight = new ConnectorDesk({ addTask: async (t) => (await wait(300), (wrote++, { ...row, id: "t-4", title: t.title } as InboxTaskView)) }, () => 10_000, { home: "/h", username: "someone" }, { softMs: 20, hardMs: 60, staleMs: 1000 });
   const b = await tight.answer({ queryId: "q4", op: "add", title: "x", goal: "y" }, true);
-  assert.equal(b.ok, false);
-  assert.match(b.text!, /^busy: add is still running.*check before repeating/);
+  assert.equal(b.ok, true);
+  assert.match(b.text!, /^Received: add goes on on this PC in the background.*does not do it twice/);
   await waitFor(() => wrote === 1);
-  assert.equal(wrote, 1, "the busy write still finished");
+  assert.equal(wrote, 1, "the received write still finished");
+  // The same call again (a new query id, as a retry has) is not done twice: it gets the first one's result.
+  const repeat = await tight.answer({ queryId: "q5", op: "add", title: "x", goal: "y" }, true);
+  assert.equal(repeat.ok, true);
+  assert.match(repeat.text!, /^Already done once.*Added to the task inbox as t-4/);
+  assert.equal(wrote, 1);
+});
+
+test("once: 20 writes in a row are each answered within 2 s, and repeats do nothing twice (18.12)", async () => {
+  const ran: string[] = [];
+  const d = new ConnectorDesk(
+    {
+      // A run that takes 3 s (longer than the hub's wait used to allow), and a quick add.
+      inboxCommand: async (action, id) => (await wait(action === "inbox-run" ? 3_000 : 5), ran.push(`${action} ${id}`), { ok: true, text: `${action} ${id}` }),
+      addTask: async (t) => (ran.push(`add ${t.title}`), { ...row, id: `t-${ran.length}`, title: t.title } as InboxTaskView),
+    },
+    () => 10_000,
+    { home: "/h", username: "someone" },
+    { softMs: 40, hardMs: 150, staleMs: 1000, receivedMs: 50 },
+  );
+  const calls = Array.from({ length: 20 }, (_, i) =>
+    i % 4 === 0 ? { op: "action" as const, taskId: "r-1", action: "run" as const } : i % 4 === 1 ? { op: "action" as const, taskId: `r-${i}`, action: "queue" as const } : { op: "add" as const, title: `Task ${i % 8}`, goal: "g" },
+  );
+  for (const [i, c] of calls.entries()) {
+    const t0 = Date.now();
+    const a = await d.answer({ queryId: `q${i}`, ...c }, true);
+    assert.ok(Date.now() - t0 < 2_000, `call ${i} waited ${Date.now() - t0} ms`);
+    assert.equal(a.ok, true, a.text);
+  }
+  await waitFor(() => ran.includes("inbox-run r-1"), 5_000);
+  // One run of r-1 (asked five times), one queue per task, one add per distinct title.
+  assert.equal(ran.filter((r) => r === "inbox-run r-1").length, 1);
+  assert.equal(ran.filter((r) => r.startsWith("add ")).length, new Set(calls.filter((c) => c.op === "add").map((c) => (c as { title: string }).title)).size);
+  assert.equal(ran.filter((r) => r.startsWith("inbox-queue")).length, 5);
+});
+
+test("once: a failed write is forgotten, so trying it again does it again", async () => {
+  let tries = 0;
+  const d = desk({ inboxCommand: async () => (tries++, { ok: tries > 1, text: tries > 1 ? "Started." : "Not now." }) });
+  assert.equal((await d.answer({ queryId: "q1", op: "action", taskId: "r-1", action: "run" }, true)).ok, false);
+  assert.equal((await d.answer({ queryId: "q2", op: "action", taskId: "r-1", action: "run" }, true)).ok, true);
+  assert.equal(tries, 2);
 });
 
 test("fast lane: equal reads running at once share one run", async () => {

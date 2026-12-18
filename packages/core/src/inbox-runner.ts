@@ -1643,7 +1643,10 @@ export class TaskInbox {
   private ordered(ex: QueueExecutor): string[] {
     const inLine = new Set(this.lines.ids(ex));
     const ids = this.saved.tasks.filter((t) => inLine.has(t.id)).map((t) => t.id);
-    return this.dc.on && this.orderCache.size ? this.byOrder(ids) : ids;
+    const ranked = this.dc.on && this.orderCache.size ? this.byOrder(ids) : ids;
+    // Urgent first (priority high: the connector's `urgent`, 18.12: an urgent task got place 295), in the same order otherwise.
+    const high = new Set(this.saved.tasks.filter((t) => t.priority === "high" && inLine.has(t.id)).map((t) => t.id));
+    return high.size ? [...ranked.filter((id) => high.has(id)), ...ranked.filter((id) => !high.has(id))] : ranked;
   }
 
   /** Ids sorted by the dispatcher's rank, stable (unranked ones last, in the order given). */

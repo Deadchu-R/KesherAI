@@ -66,6 +66,8 @@ const BATCH_SELECT = {
   additionalProperties: false,
 } as const;
 const DEVICE_ARG = { type: "string", description: "The PC's id or name (optional when one PC lets the connector in)." } as const;
+/** `urgent` of the two add tools: the task goes to the head of its executor's queue (priority high). */
+const URGENT_ARG = { type: "boolean", description: "Put it at the head of the queue, before the tasks that wait (default false)." } as const;
 const TASK_ID_ARG = { type: "string", description: "The task's id (from kesher_tasks).", pattern: "^[\\w-]{1,64}$" } as const;
 
 /**
@@ -249,6 +251,7 @@ export const MCP_TOOLS = [
         max_files: { type: "integer", description: "Most files it may change, 1 to 60 (default 15).", minimum: 1, maximum: 60 },
         risk: { type: "string", enum: ["low", "normal", "high"], description: "Default normal." },
         executor: { type: "string", enum: [...CODE_EXECUTORS], description: "Who does it (default auto)." },
+        urgent: URGENT_ARG,
         device: DEVICE_ARG,
       },
       required: ["title", "goal"],
@@ -274,6 +277,7 @@ export const MCP_TOOLS = [
         title: { type: "string", description: "Short title (up to 200 characters).", maxLength: 200 },
         goal: { type: "string", description: "What to do and how to check it (up to 6000 characters).", maxLength: 6000 },
         executor: { type: "string", enum: [...CONNECTOR_EXECUTORS], description: "Who does it (default auto)." },
+        urgent: URGENT_ARG,
         device: DEVICE_ARG,
       },
       required: ["title", "goal"],
@@ -471,7 +475,7 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
     case "kesher_task":
       return viaPc(hub, grantId, args, { op: "task", taskId: args.taskId }, (a, pc) => ({ data: { pc, ...(a.task ? { task: a.task } : {}) }, text: a.task ? taskText(a) : a.text ?? "No such task." }));
     case "kesher_add_task":
-      return viaPc(hub, grantId, args, { op: "add", title: args.title, goal: args.goal, executor: args.executor }, (a, pc) => ({ data: { pc, text: a.text ?? "Added.", ...(a.task ? { task: a.task } : {}) }, text: a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added." }));
+      return viaPc(hub, grantId, args, { op: "add", title: args.title, goal: args.goal, executor: args.executor, urgent: args.urgent === true }, (a, pc) => ({ data: { pc, text: a.text ?? "Added.", ...(a.task ? { task: a.task } : {}) }, text: a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added." }));
     case "kesher_add_design": {
       const screen = String(args.screen ?? "").slice(0, 120);
       return viaPc(hub, grantId, args, { op: "add", title: `עיצוב: ${screen}`.slice(0, 200), goal: designTaskGoal({ screen, change: String(args.change ?? ""), refs: String(args.refs ?? "") }), executor: args.executor ?? "antigravity", kind: "design" }, (a, pc) => ({ data: { pc, text: a.text ?? "Added.", ...(a.task ? { task: a.task } : {}) }, text: a.text ?? "Added." }));
@@ -483,7 +487,7 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
     case "kesher_add_code": {
       const fault = codeArgsFault(args);
       if (fault) return toolError(fault);
-      return viaPc(hub, grantId, args, { op: "add", kind: "code", title: args.title, goal: args.goal, executor: args.executor, check: args.check, paths: args.paths, maxFiles: args.max_files, risk: args.risk }, (a, pc) => ({ data: { pc, text: a.text ?? "Added.", ...(a.task ? { task: a.task } : {}) }, text: a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added." }));
+      return viaPc(hub, grantId, args, { op: "add", kind: "code", title: args.title, goal: args.goal, executor: args.executor, check: args.check, paths: args.paths, maxFiles: args.max_files, risk: args.risk, urgent: args.urgent === true }, (a, pc) => ({ data: { pc, text: a.text ?? "Added.", ...(a.task ? { task: a.task } : {}) }, text: a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added." }));
     }
     case "kesher_add_research":
       return viaPc(hub, grantId, args, { op: "research", title: args.topic, goal: args.context, deep: args.deep === true }, (a, pc) => ({ data: { pc, text: a.text ?? "Queued." }, text: a.text ?? "Queued." }));

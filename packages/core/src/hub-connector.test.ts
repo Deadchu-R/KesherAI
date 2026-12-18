@@ -4,7 +4,7 @@ import { mkdtemp } from "node:fs/promises";
 import { rmRetry } from "./test-util.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { generateHubKeys, importPrivateJwk, openEnvelope, sealMessage, type InboxTaskView, type SealedEnvelope } from "@kesher/shared";
+import { generateHubKeys, importPrivateJwk, openEnvelope, parseConnectorQuery, sealMessage, type InboxTaskView, type SealedEnvelope } from "@kesher/shared";
 import { HubClient, type HubSettings, type HubSocketEvents } from "./hub-client.js";
 import { ConnectorDesk, type ConnectorDeps } from "./hub-connector.js";
 import { TaskBoard } from "./task-board.js";
@@ -302,7 +302,8 @@ test("connector desk: kesher_add_design for a screen with an open design task na
   });
   const q = { queryId: "q", op: "add" as const, kind: "design", title: "עיצוב: Health", goal: "Design the screen \"Health\"", executor: "antigravity" };
   assert.match((await d.answer(q, true)).text!, /^Added to the task inbox as r-9\./);
-  const again = await d.answer(q, true);
+  // Another change for the same screen (the very same call again would get the first answer: see the once tests).
+  const again = await d.answer({ ...q, goal: `${q.goal} with a header` }, true);
   assert.equal(again.ok, true);
   assert.match(again.text!, /already open: r-9\. The change was added to its goal; no new task/);
   const refused = await d.answer({ ...q, title: "עיצוב: Runs" }, true);
@@ -403,6 +404,34 @@ test("connector desk: action done goes to the PC as inbox-built with its note", 
   assert.deepEqual([a.ok, a.text], [true, "Marked as already built."]);
   assert.deepEqual(did, ["inbox-built r-1 connector"]);
   assert.deepEqual(notes, ["commit abc"]);
+});
+
+test("kesher_tasks filters: running and kind=code (as the hub seals them) find their tasks; a long list keeps running and waiting first (18.12)", async () => {
+  const base = sampleTasks()[0]!;
+  const many = [
+    ...Array.from({ length: 40 }, (_, i) => ({ ...base, id: `d-${i}`, title: `Old ${i}`, status: "done" })),
+    { ...base, id: "c-1", title: "Code it", kind: "code", runBy: "local", executor: "local", status: "running", startedAt: 1000 },
+    ...Array.from({ length: 5 }, (_, i) => ({ ...base, id: `w-${i}`, title: `Wait ${i}`, runBy: "local", executor: "local", status: "waiting" })),
+    { ...base, id: "u-1", title: "Urgent", runBy: "local", executor: "local", status: "waiting", priority: "high" },
+  ] as unknown as InboxTaskView[];
+  const { d } = desk({ inboxTasks: async () => many });
+  // The hub parses the tool's arguments (`kind`) and seals the parsed query (`taskKind`); the PC parses it again.
+  const sealed = (args: Record<string, unknown>) => parseConnectorQuery({ ...parseConnectorQuery({ queryId: "q", op: "tasks", ...args })! })!;
+  assert.deepEqual((await d.answer(sealed({ filter: "running" }), true)).tasks!.map((t) => t.taskId), ["c-1"]);
+  assert.deepEqual((await d.answer(sealed({ kind: "code" }), true)).tasks!.map((t) => t.taskId), ["c-1"]);
+  const all = await d.answer(sealed({}), true);
+  assert.equal(all.tasks!.length, 30);
+  assert.deepEqual(all.tasks!.slice(0, 3).map((t) => t.taskId), ["c-1", "u-1", "w-0"], "running, then the urgent one at place 1");
+  assert.equal(all.tasks![1]!.queuePos, 1);
+  assert.match(all.text!, /30 of 47 tasks shown/);
+});
+
+test("kesher_add_task urgent: the task is added with priority high", async () => {
+  const added: Array<Record<string, unknown>> = [];
+  const { d } = desk({ addTask: async (t) => (added.push(t), { ...sampleTasks()[0]!, id: "r-9", title: t.title }) });
+  await d.answer(parseConnectorQuery({ queryId: "q", op: "add", title: "Now", goal: "g", urgent: true })!, true);
+  await d.answer(parseConnectorQuery({ queryId: "q", op: "add", title: "Later", goal: "g" })!, true);
+  assert.deepEqual(added.map((t) => t.priority), ["high", undefined]);
 });
 
 test("ask: a quick answer runs past the fast lane's 5 s limit, has its own minute count, and needs the opt-in", async () => {

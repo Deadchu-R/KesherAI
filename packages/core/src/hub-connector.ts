@@ -15,6 +15,7 @@ import {
   CONNECTOR_FILTER_STATES,
   CONNECTOR_LANE_OPS,
   CONNECTOR_LIMITS,
+  CONNECTOR_ONCE_OPS,
   fitConnectorAnswer,
   mapConnectorText,
   redactLeaks,
@@ -69,7 +70,7 @@ export interface ConnectorDeps {
   /** Sets a task's own model (the `model` action; empty: the executor's setting). */
   setModel?: (taskId: string, model: string) => Promise<unknown>;
   /** "+ Task": a new inbox task (inbox-runner.ts `add`). */
-  addTask?: (t: { title: string; goal: string; executor: string; kind?: string; risk?: string; check?: string; paths?: string[]; maxFiles?: number }) => Promise<InboxTaskView>;
+  addTask?: (t: { title: string; goal: string; executor: string; kind?: string; risk?: string; check?: string; paths?: string[]; maxFiles?: number; priority?: string }) => Promise<InboxTaskView>;
   /** The task inbox settings' paths: what `kesher_add_code` checks its paths against (connector-code.ts). */
   codeLimits?: () => CodeLimits;
   /** Puts a topic into the research queue (normal or deep), as the Research tab's "New research" does; answers the prompt's number and title. */
@@ -139,6 +140,12 @@ const ACTION_COMMAND: Record<"run" | "queue" | "unqueue" | "stop" | "done", HubC
 /** How many last good answers the fast lane keeps. */
 const LANE_MEMORY_MAX = 64;
 
+/** How many writes the once-memory keeps (CONNECTOR_ONCE_OPS; older ones go first). */
+const ONCE_MEMORY_MAX = 200;
+
+/** An answer before the desk adds its query id and time. */
+type LaneAnswer = Omit<ConnectorAnswer, "queryId" | "at">;
+
 /** Who pressed it, as the inbox records it (`hub:connector`). */
 const FROM = { id: "connector", kind: "connector" };
 
@@ -165,6 +172,8 @@ export class ConnectorDesk {
   /** The fast lane's memory: each read's last good answer, and the reads running now (shared by equal calls). */
   private readonly lastGood = new Map<string, { at: number; value: Omit<ConnectorAnswer, "queryId" | "at"> }>();
   private readonly running = new Map<string, Promise<Omit<ConnectorAnswer, "queryId" | "at">>>();
+  /** The writes done once per content (see {@link onceWork}), by their fields. */
+  private readonly once = new Map<string, { at: number; keep: number; work: Promise<LaneAnswer> }>();
 
   /**
    * @param deps - What it reads and does.
@@ -176,7 +185,7 @@ export class ConnectorDesk {
     private readonly deps: ConnectorDeps,
     private readonly now: () => number = Date.now,
     leak: { home?: string; username?: string } = safeLeakContext(),
-    private readonly lane: { softMs: number; hardMs: number; staleMs: number } = { softMs: CONNECTOR_LIMITS.laneSoftMs, hardMs: CONNECTOR_LIMITS.laneHardMs, staleMs: CONNECTOR_LIMITS.laneStaleMs },
+    private readonly lane: { softMs: number; hardMs: number; staleMs: number; receivedMs?: number } = { softMs: CONNECTOR_LIMITS.laneSoftMs, hardMs: CONNECTOR_LIMITS.laneHardMs, staleMs: CONNECTOR_LIMITS.laneStaleMs },
   ) {
     this.scrub = (s) => redactLeaks(s, leak).text;
   }
@@ -239,6 +248,9 @@ export class ConnectorDesk {
     const read = CONNECTOR_LANE_OPS.includes(q.op);
     const key = read ? JSON.stringify([q.op, q.taskId ?? "", q.filter ?? "", q.executor ?? "", q.taskKind ?? ""]) : "";
     let work = read ? this.running.get(key) : undefined;
+    // A write done once per content (add, action): the same call again shares the first one's work and answer.
+    const once = CONNECTOR_ONCE_OPS.includes(q.op) ? this.onceWork(q, at) : undefined;
+    if (once) work = once.work;
     if (!work) {
       work = this.run(q, at);
       if (read) {
@@ -257,7 +269,7 @@ export class ConnectorDesk {
     }
     const stale = read ? this.lastGood.get(key) : undefined;
     const usable = stale && Date.now() - stale.at < this.lane.staleMs ? stale : undefined;
-    const soft = usable ? this.lane.softMs : this.lane.hardMs;
+    const soft = usable ? this.lane.softMs : once ? (this.lane.receivedMs ?? CONNECTOR_LIMITS.laneReceivedMs) : this.lane.hardMs;
     const slow = Symbol("slow");
     let timer: NodeJS.Timeout | undefined;
     const late = new Promise<typeof slow>((r) => {
@@ -266,7 +278,12 @@ export class ConnectorDesk {
     });
     try {
       const got = await Promise.race([work, late]);
-      if (got !== slow) return got;
+      if (got !== slow) return once?.repeat && got.ok ? { ...got, text: `Already done once (the same call came again within ${once.minutes} minutes, so it was not done twice). ${got.text ?? ""}`.trim() } : got;
+      if (once) {
+        work.catch(() => undefined);
+        // Received: the write goes on here (18.12: the hub's 8 s ran out while the PC was still on it, so nobody knew).
+        return { ok: true, text: `Received: ${q.op}${q.action ? ` ${q.action}` : ""}${q.taskId ? ` ${q.taskId}` : ""} goes on on this PC in the background${once.repeat ? " (the same call is already running, so it is not done twice)" : ""}. Calling it again with the same fields within ${once.minutes} minutes does not do it twice: it answers with the result. kesher_tasks shows it.` };
+      }
       if (usable) {
         this.deps.log?.(`Claude connector: ${q.op} -> answered from ${Math.round((Date.now() - usable.at) / 1000)} s ago (a fresh read was slow)`);
         return usable.value;
@@ -279,6 +296,29 @@ export class ConnectorDesk {
     }
   }
 
+  /**
+   * The work of a write done once per content (CONNECTOR_ONCE_OPS): the same op with the same fields within its window
+   * shares the first call's work (`repeat`); a new one starts it. A failed write is forgotten, so trying again does it again.
+   */
+  private onceWork(q: ConnectorQuery, at: number): { work: Promise<LaneAnswer>; repeat: boolean; minutes: number } {
+    const keep = q.op === "action" ? CONNECTOR_LIMITS.onceActionMs : CONNECTOR_LIMITS.onceMs;
+    const minutes = Math.round(keep / 60_000);
+    for (const [k, v] of this.once) if (at - v.at >= v.keep || at < v.at) this.once.delete(k);
+    const { queryId: _id, at: _at, ...fields } = q;
+    const key = JSON.stringify(fields);
+    const seen = this.once.get(key);
+    if (seen) return { work: seen.work, repeat: true, minutes };
+    const work = this.run(q, at);
+    if (this.once.size >= ONCE_MEMORY_MAX) this.once.delete(this.once.keys().next().value as string);
+    const entry = { at, keep, work };
+    this.once.set(key, entry);
+    const forget = () => {
+      if (this.once.get(key) === entry) this.once.delete(key);
+    };
+    void work.then((v) => (v.ok ? undefined : forget()), forget);
+    return { work, repeat: false, minutes };
+  }
+
   /** The op itself. */
   private async run(q: ConnectorQuery, at: number): Promise<Omit<ConnectorAnswer, "queryId" | "at">> {
     switch (q.op) {
@@ -288,7 +328,7 @@ export class ConnectorDesk {
         const modes = (await this.deps.researchModes?.().catch(() => undefined)) ?? [];
         const overlaps = findOverlaps(reports.map(({ t }) => t));
         const rows = reports.filter(({ r }) => (!states || states.includes(r.state)) && (!q.executor || r.executor === q.executor)).map(({ r, t }) => rowOf(r, kindOf(t, modes), attentionOf(t, overlaps))).filter((row) => !q.taskKind || row.kind === q.taskKind);
-        return { ok: true, tasks: rows.slice(-CONNECTOR_LIMITS.tasks) };
+        return listRows(rows);
       }
       case "task": {
         const found = (await this.reports(at)).find(({ r }) => r.taskId === q.taskId);
@@ -315,13 +355,13 @@ export class ConnectorDesk {
           if (!this.deps.codeLimits) return { ok: false, text: "This PC has no task inbox settings to check the paths against." };
           const plan = planCodeTask(q, this.deps.codeLimits());
           if (!plan.ok) return { ok: false, text: plan.text };
-          const t = await this.deps.addTask(plan.input);
+          const t = await this.deps.addTask({ ...plan.input, ...(q.urgent ? { priority: "high" } : {}) });
           const r = hubInboxTask(asReported(t), at);
           return { ok: true, text: `Added to the task inbox as ${t.id}. ${geminiNote(plan.gemini, plan.input.executor)}`, ...(r ? { task: detailOf(r, t) } : {}) };
         }
         let t: Awaited<ReturnType<NonNullable<typeof this.deps.addTask>>>;
         try {
-          t = await this.deps.addTask({ title: q.title ?? "", goal: q.goal ?? q.title ?? "", executor: q.executor ?? "auto", ...(q.kind ? { kind: q.kind } : {}) });
+          t = await this.deps.addTask({ title: q.title ?? "", goal: q.goal ?? q.title ?? "", executor: q.executor ?? "auto", ...(q.kind ? { kind: q.kind } : {}), ...(q.urgent ? { priority: "high" } : {}) });
         } catch (e) {
           // The design duplicate guard's refusal (a proposal for the screen waits for review) is said as it is.
           if ((e as { code?: number }).code === 409) return { ok: false, text: (e as Error).message.slice(0, 280) };
@@ -496,12 +536,18 @@ export class ConnectorDesk {
   /** The inbox's tasks as the hub lists them, with their queue places (oldest first). */
   private async reports(at: number): Promise<Array<{ r: HubInboxTask; t: InboxTaskView }>> {
     const tasks = (await this.deps.inboxTasks?.()) ?? [];
-    let place = 0;
+    // Places as the queue takes them: urgent ones (priority high) first, then the oldest (inbox-runner.ts `ordered`).
+    const places = new Map<string, number>();
+    const waiting = tasks.filter((t) => {
+      const s = hubInboxTask(asReported(t), at)?.state;
+      return s === "waiting" || s === "waiting-run";
+    });
+    for (const t of [...waiting.filter((t) => t.priority === "high"), ...waiting.filter((t) => t.priority !== "high")]) places.set(t.id, places.size + 1);
     return tasks.flatMap((t) => {
       const base = hubInboxTask(asReported(t), at);
       if (!base) return [];
-      const waits = base.state === "waiting" || base.state === "waiting-run";
-      const r = waits ? hubInboxTask(asReported(t), at, { queuePos: ++place }) ?? base : base;
+      const place = places.get(t.id);
+      const r = place ? hubInboxTask(asReported(t), at, { queuePos: place }) ?? base : base;
       return [{ r, t }];
     });
   }
@@ -584,6 +630,24 @@ function attentionOf(t: InboxTaskView, overlaps: ReturnType<typeof findOverlaps>
   const a = agentAttentionOf(t);
   const with_ = overlaps.filter((o) => o.a === t.id || o.b === t.id).map((o) => (o.a === t.id ? o.b : o.a)).slice(0, 5);
   return { attention: a.state, ...(a.reason ? { attentionReason: a.reason } : {}), ...(with_.length ? { overlaps: with_ } : {}) };
+}
+
+/**
+ * The `tasks` answer when more rows match than one answer carries (18.12: the list stopped after about 30, so a running
+ * or newly queued task was missing): running tasks first, then the open ones in queue order, then the newest ended; a
+ * line says how many were left out and how to see them.
+ *
+ * @param rows - The matching rows, oldest first.
+ */
+export function listRows(rows: ConnectorTaskRow[]): { ok: true; tasks: ConnectorTaskRow[]; text?: string } {
+  const max = CONNECTOR_LIMITS.tasks;
+  if (rows.length <= max) return { ok: true, tasks: rows };
+  const ended = (r: ConnectorTaskRow) => r.state === "done" || r.state === "partial" || r.state === "failed";
+  const running = rows.filter((r) => r.state === "running");
+  const open = rows.filter((r) => r.state !== "running" && !ended(r)).sort((a, b) => (a.queuePos ?? Infinity) - (b.queuePos ?? Infinity));
+  const done = rows.filter(ended).reverse();
+  const tasks = [...running, ...open, ...done].slice(0, max);
+  return { ok: true, tasks, text: `${tasks.length} of ${rows.length} tasks shown (running, then waiting in queue order, then the newest ended). Use filter (open, running, ended), kind or executor to see the others.` };
 }
 
 /** A list row: short fields only. */
