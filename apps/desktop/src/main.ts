@@ -1240,10 +1240,16 @@ async function madeByKesher(path: string): Promise<boolean> {
 
 // The folder picker for "New code session" and the sync folder setting.
 // After a confirm() or alert(): blur and focus the window so its page takes typing again (Electron on Windows).
-ipcMain.on(IPC_CHANNELS.refocus, (event) => {
+ipcMain.on(IPC_CHANNELS.refocus, (event, soft: unknown) => {
   if (!fromApp(event)) return;
   const win = BrowserWindow.fromWebContents(event.sender);
   if (!win || win.isDestroyed()) return;
+  // A click into a field while the page had lost the keyboard (`soft`, 18.12) and the window has the system focus:
+  // give the page the keyboard only. Blurring the window the user just clicked could hand the foreground to another app.
+  if (soft === true && win.isFocused()) {
+    event.sender.focus();
+    return;
+  }
   win.blur();
   win.focus();
   event.sender.focus();

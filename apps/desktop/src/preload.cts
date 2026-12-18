@@ -66,7 +66,7 @@ contextBridge.exposeInMainWorld("kesherDesktop", {
    * without keyboard focus once one closes, so nothing could be typed (found by Roee's brother: delete a chat, then
    * New chat).
    */
-  refocus: (): void => ipcRenderer.send(CH.refocus),
+  refocus: (soft?: boolean): void => ipcRenderer.send(CH.refocus, soft === true),
   /** Opens the system folder picker. Resolves with the path, or null if cancelled. */
   pickFolder: (): Promise<string | null> => ipcRenderer.invoke(CH.pickFolder),
   /** Start with the computer in the background; pass nothing to read it. */

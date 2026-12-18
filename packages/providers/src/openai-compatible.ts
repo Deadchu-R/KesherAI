@@ -87,9 +87,15 @@ export class OpenAICompatibleProvider implements Provider {
       // OpenRouter asks apps to name themselves (openrouter.ai/docs/api-reference/overview, "Headers"): its rankings and
       // abuse checks read these two. Public project info only; a connection's own `options.headers` still win.
       ...(/(^|\.)openrouter\.ai$/i.test(hostOf(this.baseUrl)) ? { "http-referer": "https://github.com/Deadchu-R/KesherAI", "x-title": "KesherAI" } : {}),
-      ...(config.apiKey ? { authorization: `Bearer ${config.apiKey}` } : {}),
       ...((config.options?.headers as Record<string, string> | undefined) ?? {}),
     };
+    // The key wins over any `Authorization` in the connection's own headers (any casing, often an empty leftover), and a
+    // pasted key loses its spaces and line breaks: GhostCLI answered 401 "Missing Authorization: Bearer <key>" (18.12).
+    const key = config.apiKey?.trim();
+    if (key) {
+      for (const name of Object.keys(this.headers)) if (name.toLowerCase() === "authorization") delete this.headers[name];
+      this.headers.authorization = `Bearer ${key}`;
+    }
   }
 
   /**
