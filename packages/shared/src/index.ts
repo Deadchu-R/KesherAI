@@ -69,6 +69,7 @@ export * from "./lan-first.js";
 export * from "./phone-outbox.js";
 export * from "./extension-sync.js";
 export * from "./connect-why.js";
+export * from "./desktop-bridge.js";
 export * from "./server-link.js";
 export * from "./android-app.js";
 export * from "./fanout-trace.js";

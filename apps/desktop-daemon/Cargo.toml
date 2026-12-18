@@ -1,0 +1,15 @@
+# KesherAI desktop daemon for Mode B (LAN hybrid): QR pairing, pruned UI trees as AG-UI events, server-side approvals.
+# This crate holds the pure, platform-free protocol parts (no dependencies, `cargo test` runs offline). The wire format
+# matches packages/shared/src/desktop-bridge.ts. The mTLS listener (rustls + tungstenite) goes in a separate binary
+# crate so testing this one never downloads anything (see README.md).
+[package]
+name = "kesher-desktop-daemon"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
