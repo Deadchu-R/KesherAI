@@ -1,0 +1,183 @@
+{
+ "group": "עיצוב · בדיקת tokens והערות",
+ "now": "2026-12-18T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/design-proposals/d-20261218-t1/shot/phone*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"390\" height=\"800\" viewBox=\"0 0 390 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"390\" height=\"800\" fill=\"#15171c\"/><rect width=\"390\" height=\"56\" fill=\"#1d2027\"/><text x=\"374\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\">בדיקת סטייה מ־tokens</text><rect x=\"16\" y=\"80\" width=\"358\" height=\"64\" rx=\"12\" fill=\"#2a1d20\" stroke=\"#e5484d\"/><text x=\"358\" y=\"108\" fill=\"#ffb4b6\" font-size=\"16\" font-weight=\"700\">4 סטיות מה־tokens בלוח החדש</text><text x=\"358\" y=\"130\" fill=\"#c9a3a5\" font-size=\"13\">נבדק אוטומטית: ב־CI ובכל לוח עיצוב חדש</text><rect x=\"20\" y=\"168\" width=\"350\" height=\"60\" rx=\"10\" fill=\"none\" stroke=\"#e5484d\" stroke-dasharray=\"5 4\" stroke-width=\"2\"/><rect x=\"24\" y=\"172\" width=\"342\" height=\"52\" rx=\"7\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"350\" y=\"204\" fill=\"#d9dce4\" font-size=\"14\">רדיוס 7px · צריך --radius-md</text><circle cx=\"46\" cy=\"198\" r=\"11\" fill=\"#e5484d\"/><text x=\"50\" y=\"203\" fill=\"#fff\" font-size=\"13\" font-weight=\"700\">1</text><rect x=\"20\" y=\"244\" width=\"350\" height=\"60\" rx=\"10\" fill=\"none\" stroke=\"#e5484d\" stroke-dasharray=\"5 4\" stroke-width=\"2\"/><rect x=\"24\" y=\"248\" width=\"342\" height=\"52\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"350\" y=\"280\" fill=\"#d9dce4\" font-size=\"14\">צבע #3b82f6 · צריך --accent</text><circle cx=\"46\" cy=\"274\" r=\"11\" fill=\"#e5484d\"/><text x=\"50\" y=\"279\" fill=\"#fff\" font-size=\"13\" font-weight=\"700\">2</text><rect x=\"20\" y=\"320\" width=\"350\" height=\"60\" rx=\"10\" fill=\"none\" stroke=\"#e5484d\" stroke-dasharray=\"5 4\" stroke-width=\"2\"/><rect x=\"24\" y=\"324\" width=\"342\" height=\"52\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"350\" y=\"356\" fill=\"#d9dce4\" font-size=\"14\">גופן 15px · צריך --fs-body</text><circle cx=\"46\" cy=\"350\" r=\"11\" fill=\"#e5484d\"/><text x=\"50\" y=\"355\" fill=\"#fff\" font-size=\"13\" font-weight=\"700\">3</text><rect x=\"20\" y=\"396\" width=\"350\" height=\"60\" rx=\"10\" fill=\"none\" stroke=\"#e5484d\" stroke-dasharray=\"5 4\" stroke-width=\"2\"/><rect x=\"24\" y=\"400\" width=\"342\" height=\"52\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"350\" y=\"432\" fill=\"#d9dce4\" font-size=\"14\">ריווח 13px · צריך --sp-3</text><circle cx=\"46\" cy=\"426\" r=\"11\" fill=\"#e5484d\"/><text x=\"50\" y=\"431\" fill=\"#fff\" font-size=\"13\" font-weight=\"700\">4</text><rect x=\"16\" y=\"488\" width=\"170\" height=\"44\" rx=\"10\" fill=\"#4f8cff\"/><text x=\"156\" y=\"516\" fill=\"#fff\" font-size=\"15\" font-weight=\"600\">תקן ל־tokens</text><rect x=\"198\" y=\"488\" width=\"150\" height=\"44\" rx=\"10\" fill=\"none\" stroke=\"#3a404c\"/><text x=\"316\" y=\"516\" fill=\"#d9dce4\" font-size=\"15\">שלח לסוכן</text><text x=\"366\" y=\"568\" fill=\"#9aa1b2\" font-size=\"13\">גם פס לשוניות שלא מהרכיב המשותף מסומן</text></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/design-proposals/d-20261218-t1/shot/desktop*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1280\" height=\"800\" viewBox=\"0 0 1280 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"1280\" height=\"800\" fill=\"#15171c\"/><rect width=\"1280\" height=\"56\" fill=\"#1d2027\"/><text x=\"1248\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\">בדיקת סטייה מ־tokens: 4 סטיות מסומנות על לוח חדש</text><rect x=\"1060\" y=\"56\" width=\"220\" height=\"744\" fill=\"#1a1c22\"/><text x=\"1256\" y=\"100\" fill=\"#9aa1b2\" font-size=\"15\">צ'אט</text><text x=\"1256\" y=\"140\" fill=\"#9aa1b2\" font-size=\"15\">משימות</text><text x=\"1256\" y=\"180\" fill=\"#e8eaf0\" font-size=\"15\">עיצוב</text><text x=\"1256\" y=\"220\" fill=\"#9aa1b2\" font-size=\"15\">הגדרות</text><rect x=\"32\" y=\"80\" width=\"996\" height=\"64\" rx=\"12\" fill=\"#2a1d20\" stroke=\"#e5484d\"/><text x=\"1012\" y=\"108\" fill=\"#ffb4b6\" font-size=\"16\" font-weight=\"700\">4 סטיות מה־tokens בלוח החדש</text><text x=\"1012\" y=\"130\" fill=\"#c9a3a5\" font-size=\"13\">נבדק אוטומטית: ב־CI ובכל לוח עיצוב חדש · מול tokens.css המשותף (OKLCH) וערכת הנושא שנבחרה</text><rect x=\"36\" y=\"168\" width=\"988\" height=\"60\" rx=\"10\" fill=\"none\" stroke=\"#e5484d\" stroke-dasharray=\"5 4\" stroke-width=\"2\"/><rect x=\"40\" y=\"172\" width=\"980\" height=\"52\" rx=\"7\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"1004\" y=\"204\" fill=\"#d9dce4\" font-size=\"15\">רדיוס 7px בכרטיס הסיכום · צריך --radius-md (8px)</text><circle cx=\"62\" cy=\"198\" r=\"11\" fill=\"#e5484d\"/><text x=\"66\" y=\"203\" fill=\"#fff\" font-size=\"13\" font-weight=\"700\">1</text><rect x=\"36\" y=\"244\" width=\"988\" height=\"60\" rx=\"10\" fill=\"none\" stroke=\"#e5484d\" stroke-dasharray=\"5 4\" stroke-width=\"2\"/><rect x=\"40\" y=\"248\" width=\"980\" height=\"52\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"1004\" y=\"280\" fill=\"#d9dce4\" font-size=\"15\">צבע #3b82f6 בקישור · צריך --accent</text><circle cx=\"62\" cy=\"274\" r=\"11\" fill=\"#e5484d\"/><text x=\"66\" y=\"279\" fill=\"#fff\" font-size=\"13\" font-weight=\"700\">2</text><rect x=\"36\" y=\"320\" width=\"988\" height=\"60\" rx=\"10\" fill=\"none\" stroke=\"#e5484d\" stroke-dasharray=\"5 4\" stroke-width=\"2\"/><rect x=\"40\" y=\"324\" width=\"980\" height=\"52\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"1004\" y=\"356\" fill=\"#d9dce4\" font-size=\"15\">גופן 15px בגוף הטקסט · צריך --fs-body (16px)</text><circle cx=\"62\" cy=\"350\" r=\"11\" fill=\"#e5484d\"/><text x=\"66\" y=\"355\" fill=\"#fff\" font-size=\"13\" font-weight=\"700\">3</text><rect x=\"36\" y=\"396\" width=\"988\" height=\"60\" rx=\"10\" fill=\"none\" stroke=\"#e5484d\" stroke-dasharray=\"5 4\" stroke-width=\"2\"/><rect x=\"40\" y=\"400\" width=\"980\" height=\"52\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"1004\" y=\"432\" fill=\"#d9dce4\" font-size=\"15\">ריווח 13px בין הכרטיסים · צריך --sp-3 (12px)</text><circle cx=\"62\" cy=\"426\" r=\"11\" fill=\"#e5484d\"/><text x=\"66\" y=\"431\" fill=\"#fff\" font-size=\"13\" font-weight=\"700\">4</text><rect x=\"32\" y=\"488\" width=\"200\" height=\"44\" rx=\"10\" fill=\"#4f8cff\"/><text x=\"192\" y=\"516\" fill=\"#fff\" font-size=\"15\" font-weight=\"600\">תקן ל־tokens</text><rect x=\"244\" y=\"488\" width=\"160\" height=\"44\" rx=\"10\" fill=\"none\" stroke=\"#3a404c\"/><text x=\"372\" y=\"516\" fill=\"#d9dce4\" font-size=\"15\">שלח לסוכן</text><text x=\"1020\" y=\"568\" fill=\"#9aa1b2\" font-size=\"13\">גם פס לשוניות שלא מהרכיב המשותף מסומן</text></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/design-proposals/d-20261218-t2/shot/phone*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"390\" height=\"800\" viewBox=\"0 0 390 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"390\" height=\"800\" fill=\"#15171c\"/><rect width=\"390\" height=\"56\" fill=\"#1d2027\"/><text x=\"374\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\">הערה מוצמדת לכפתור</text><rect x=\"16\" y=\"88\" width=\"358\" height=\"72\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"358\" y=\"130\" fill=\"#d9dce4\" font-size=\"16\">סיכום: 3 החלטות, 2 משימות פתוחות</text><rect x=\"16\" y=\"180\" width=\"96\" height=\"32\" rx=\"8\" fill=\"#4f8cff\"/><text x=\"92\" y=\"201\" fill=\"#fff\" font-size=\"13\">המשך</text><rect x=\"13\" y=\"177\" width=\"102\" height=\"38\" rx=\"10\" fill=\"none\" stroke=\"#f5a524\" stroke-width=\"2\"/><circle cx=\"124\" cy=\"180\" r=\"13\" fill=\"#f5a524\"/><text x=\"128\" y=\"185\" fill=\"#15171c\" font-size=\"14\" font-weight=\"700\">1</text><rect x=\"16\" y=\"236\" width=\"358\" height=\"132\" rx=\"12\" fill=\"#2a2418\" stroke=\"#f5a524\"/><text x=\"358\" y=\"266\" fill=\"#f5c46a\" font-size=\"14\" font-weight=\"700\">הערה 1 · על הכפתור ״המשך״</text><text x=\"358\" y=\"294\" fill=\"#e8eaf0\" font-size=\"15\">הכפתור קטן מדי בטלפון: לפחות 44px</text><text x=\"358\" y=\"320\" fill=\"#9aa1b2\" font-size=\"13\">נשלחה לסוכן של ״צ'אט › כרטיס סיכום״</text><rect x=\"28\" y=\"332\" width=\"130\" height=\"26\" rx=\"13\" fill=\"#1f3326\"/><text x=\"146\" y=\"350\" fill=\"#7ad19a\" font-size=\"12\">✓ בתיבת המשימות</text></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/design-proposals/d-20261218-t2/shot/desktop*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1280\" height=\"800\" viewBox=\"0 0 1280 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"1280\" height=\"800\" fill=\"#15171c\"/><rect width=\"1280\" height=\"56\" fill=\"#1d2027\"/><text x=\"1248\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\">הערה מוצמדת לכפתור בקנבס, נשלחת לסוכן של המסך</text><rect x=\"1060\" y=\"56\" width=\"220\" height=\"744\" fill=\"#1a1c22\"/><text x=\"1256\" y=\"100\" fill=\"#9aa1b2\" font-size=\"15\">צ'אט</text><text x=\"1256\" y=\"140\" fill=\"#9aa1b2\" font-size=\"15\">משימות</text><text x=\"1256\" y=\"180\" fill=\"#e8eaf0\" font-size=\"15\">עיצוב</text><text x=\"1256\" y=\"220\" fill=\"#9aa1b2\" font-size=\"15\">הגדרות</text><rect x=\"32\" y=\"88\" width=\"996\" height=\"72\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"1012\" y=\"130\" fill=\"#d9dce4\" font-size=\"16\">סיכום: 3 החלטות, 2 משימות פתוחות</text><rect x=\"32\" y=\"180\" width=\"96\" height=\"32\" rx=\"8\" fill=\"#4f8cff\"/><text x=\"108\" y=\"201\" fill=\"#fff\" font-size=\"13\">המשך</text><rect x=\"29\" y=\"177\" width=\"102\" height=\"38\" rx=\"10\" fill=\"none\" stroke=\"#f5a524\" stroke-width=\"2\"/><circle cx=\"140\" cy=\"180\" r=\"13\" fill=\"#f5a524\"/><text x=\"144\" y=\"185\" fill=\"#15171c\" font-size=\"14\" font-weight=\"700\">1</text><rect x=\"162\" y=\"160\" width=\"420\" height=\"132\" rx=\"12\" fill=\"#2a2418\" stroke=\"#f5a524\"/><text x=\"566\" y=\"190\" fill=\"#f5c46a\" font-size=\"14\" font-weight=\"700\">הערה 1 · על הכפתור ״המשך״</text><text x=\"566\" y=\"218\" fill=\"#e8eaf0\" font-size=\"15\">הכפתור קטן מדי בטלפון: לפחות 44px</text><text x=\"566\" y=\"244\" fill=\"#9aa1b2\" font-size=\"13\">נשלחה לסוכן שעובד על ״צ'אט › כרטיס סיכום״</text><rect x=\"174\" y=\"256\" width=\"130\" height=\"26\" rx=\"13\" fill=\"#1f3326\"/><text x=\"292\" y=\"274\" fill=\"#7ad19a\" font-size=\"12\">✓ בתיבת המשימות</text></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/design-proposals/d-20261218-t3/shot/phone*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"390\" height=\"800\" viewBox=\"0 0 390 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"390\" height=\"800\" fill=\"#15171c\"/><rect width=\"390\" height=\"56\" fill=\"#1d2027\"/><text x=\"374\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\">תיבת המשימות של הסוכן</text><rect x=\"16\" y=\"116\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"368\" y=\"126\" width=\"4\" height=\"36\" rx=\"2\" fill=\"#f5a524\"/><text x=\"354\" y=\"150\" fill=\"#d9dce4\" font-size=\"14\">הערה 1: הכפתור קטן מדי בטלפון</text><text x=\"32\" y=\"150\" fill=\"#f5a524\" font-size=\"13\" text-anchor=\"end\">חדש</text><rect x=\"16\" y=\"184\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"368\" y=\"194\" width=\"4\" height=\"36\" rx=\"2\" fill=\"#e5484d\"/><text x=\"354\" y=\"218\" fill=\"#d9dce4\" font-size=\"14\">סטייה: רדיוס 7px בכרטיס</text><text x=\"32\" y=\"218\" fill=\"#e5484d\" font-size=\"13\" text-anchor=\"end\">חדש</text><rect x=\"16\" y=\"252\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"368\" y=\"262\" width=\"4\" height=\"36\" rx=\"2\" fill=\"#38b27a\"/><text x=\"354\" y=\"286\" fill=\"#d9dce4\" font-size=\"14\">הערה: צבע הקישור לא --accent</text><text x=\"32\" y=\"286\" fill=\"#38b27a\" font-size=\"13\" text-anchor=\"end\">תוקן</text><rect x=\"16\" y=\"336\" width=\"358\" height=\"120\" rx=\"12\" fill=\"#171a20\" stroke=\"#2c313b\"/><text x=\"28\" y=\"366\" fill=\"#9aa1b2\" font-size=\"11\" font-family=\"Consolas,monospace\" direction=\"ltr\" text-anchor=\"start\">get_design_notes(\"chat/summary-card\")</text><text x=\"28\" y=\"394\" fill=\"#7ad19a\" font-size=\"11\" font-family=\"Consolas,monospace\" direction=\"ltr\" text-anchor=\"start\">→ note 1 · pinned on button.continue</text><text x=\"28\" y=\"422\" fill=\"#9aa1b2\" font-size=\"11\" font-family=\"Consolas,monospace\" direction=\"ltr\" text-anchor=\"start\">resolve_design_note(1, \"after\")</text></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/design-proposals/d-20261218-t3/shot/desktop*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1280\" height=\"800\" viewBox=\"0 0 1280 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"1280\" height=\"800\" fill=\"#15171c\"/><rect width=\"1280\" height=\"56\" fill=\"#1d2027\"/><text x=\"1248\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\">תיבת המשימות של הסוכן: הערות וסטיות דרך get_design_notes</text><rect x=\"1060\" y=\"56\" width=\"220\" height=\"744\" fill=\"#1a1c22\"/><text x=\"1256\" y=\"100\" fill=\"#9aa1b2\" font-size=\"15\">צ'אט</text><text x=\"1256\" y=\"140\" fill=\"#e8eaf0\" font-size=\"15\">משימות</text><text x=\"1256\" y=\"180\" fill=\"#9aa1b2\" font-size=\"15\">עיצוב</text><text x=\"1256\" y=\"220\" fill=\"#9aa1b2\" font-size=\"15\">הגדרות</text><rect x=\"32\" y=\"116\" width=\"996\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"1022\" y=\"126\" width=\"4\" height=\"36\" rx=\"2\" fill=\"#f5a524\"/><text x=\"1008\" y=\"150\" fill=\"#d9dce4\" font-size=\"15\">הערה 1 מהקנבס: הכפתור ״המשך״ קטן מדי בטלפון (44px)</text><text x=\"48\" y=\"150\" fill=\"#f5a524\" font-size=\"13\" text-anchor=\"end\">חדש</text><rect x=\"32\" y=\"184\" width=\"996\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"1022\" y=\"194\" width=\"4\" height=\"36\" rx=\"2\" fill=\"#e5484d\"/><text x=\"1008\" y=\"218\" fill=\"#d9dce4\" font-size=\"15\">סטייה מ־tokens: רדיוס 7px בכרטיס הסיכום</text><text x=\"48\" y=\"218\" fill=\"#e5484d\" font-size=\"13\" text-anchor=\"end\">חדש</text><rect x=\"32\" y=\"252\" width=\"996\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"1022\" y=\"262\" width=\"4\" height=\"36\" rx=\"2\" fill=\"#38b27a\"/><text x=\"1008\" y=\"286\" fill=\"#d9dce4\" font-size=\"15\">הערה: צבע הקישור לא --accent</text><text x=\"48\" y=\"286\" fill=\"#38b27a\" font-size=\"13\" text-anchor=\"end\">תוקן</text><rect x=\"32\" y=\"336\" width=\"996\" height=\"120\" rx=\"12\" fill=\"#171a20\" stroke=\"#2c313b\"/><text x=\"48\" y=\"366\" fill=\"#9aa1b2\" font-size=\"13\" font-family=\"Consolas,monospace\" direction=\"ltr\" text-anchor=\"start\">get_design_notes(\"chat/summary-card\")</text><text x=\"48\" y=\"394\" fill=\"#7ad19a\" font-size=\"13\" font-family=\"Consolas,monospace\" direction=\"ltr\" text-anchor=\"start\">→ note 1 · pinned on button.continue · \"at least 44px on the phone\"</text><text x=\"48\" y=\"422\" fill=\"#9aa1b2\" font-size=\"13\" font-family=\"Consolas,monospace\" direction=\"ltr\" text-anchor=\"start\">resolve_design_note(1, \"after\")  // the fixed board goes next to the note</text></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/design-proposals/d-20261218-t4/shot/phone*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"390\" height=\"800\" viewBox=\"0 0 390 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"390\" height=\"800\" fill=\"#15171c\"/><rect width=\"390\" height=\"56\" fill=\"#1d2027\"/><text x=\"374\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\">התיקון ליד ההערה</text><text x=\"366\" y=\"102\" fill=\"#9aa1b2\" font-size=\"13\">לפני</text><rect x=\"16\" y=\"112\" width=\"358\" height=\"170\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"358\" y=\"152\" fill=\"#d9dce4\" font-size=\"15\">סיכום: 3 החלטות</text><rect x=\"32\" y=\"182\" width=\"96\" height=\"32\" rx=\"8\" fill=\"#4f8cff\"/><text x=\"100\" y=\"203\" fill=\"#fff\" font-size=\"13\">המשך</text><text x=\"366\" y=\"320\" fill=\"#9aa1b2\" font-size=\"13\">אחרי · תוקן</text><rect x=\"16\" y=\"330\" width=\"358\" height=\"170\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"358\" y=\"370\" fill=\"#d9dce4\" font-size=\"15\">סיכום: 3 החלטות</text><rect x=\"32\" y=\"400\" width=\"96\" height=\"44\" rx=\"8\" fill=\"#4f8cff\"/><text x=\"100\" y=\"427\" fill=\"#fff\" font-size=\"13\">המשך</text><rect x=\"29\" y=\"397\" width=\"102\" height=\"50\" rx=\"10\" fill=\"none\" stroke=\"#38b27a\" stroke-width=\"2\"/><rect x=\"16\" y=\"540\" width=\"358\" height=\"100\" rx=\"12\" fill=\"#1f2a22\" stroke=\"#38b27a\"/><text x=\"358\" y=\"570\" fill=\"#7ad19a\" font-size=\"15\" font-weight=\"700\">✓ הערה 1 תוקנה · הכפתור 44px</text><text x=\"358\" y=\"596\" fill=\"#c9d6cc\" font-size=\"13\">לוח ״אחרי״ ליד ההערה · 0 סטיות</text><rect x=\"28\" y=\"606\" width=\"90\" height=\"24\" rx=\"12\" fill=\"#4f8cff\"/><text x=\"86\" y=\"623\" fill=\"#fff\" font-size=\"12\">אשר</text></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/design-proposals/d-20261218-t4/shot/desktop*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1280\" height=\"800\" viewBox=\"0 0 1280 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"1280\" height=\"800\" fill=\"#15171c\"/><rect width=\"1280\" height=\"56\" fill=\"#1d2027\"/><text x=\"1248\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\">התיקון מוצג ליד ההערה: לפני / אחרי</text><rect x=\"1060\" y=\"56\" width=\"220\" height=\"744\" fill=\"#1a1c22\"/><text x=\"1256\" y=\"100\" fill=\"#9aa1b2\" font-size=\"15\">צ'אט</text><text x=\"1256\" y=\"140\" fill=\"#9aa1b2\" font-size=\"15\">משימות</text><text x=\"1256\" y=\"180\" fill=\"#e8eaf0\" font-size=\"15\">עיצוב</text><text x=\"1256\" y=\"220\" fill=\"#9aa1b2\" font-size=\"15\">הגדרות</text><text x=\"510\" y=\"102\" fill=\"#9aa1b2\" font-size=\"13\">לפני</text><rect x=\"32\" y=\"112\" width=\"486\" height=\"170\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"502\" y=\"152\" fill=\"#d9dce4\" font-size=\"15\">סיכום: 3 החלטות</text><rect x=\"48\" y=\"182\" width=\"96\" height=\"32\" rx=\"8\" fill=\"#4f8cff\"/><text x=\"116\" y=\"203\" fill=\"#fff\" font-size=\"13\">המשך</text><text x=\"1020\" y=\"102\" fill=\"#9aa1b2\" font-size=\"13\">אחרי · תוקן</text><rect x=\"542\" y=\"112\" width=\"486\" height=\"170\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"1012\" y=\"152\" fill=\"#d9dce4\" font-size=\"15\">סיכום: 3 החלטות</text><rect x=\"558\" y=\"182\" width=\"96\" height=\"44\" rx=\"8\" fill=\"#4f8cff\"/><text x=\"626\" y=\"209\" fill=\"#fff\" font-size=\"13\">המשך</text><rect x=\"555\" y=\"179\" width=\"102\" height=\"50\" rx=\"10\" fill=\"none\" stroke=\"#38b27a\" stroke-width=\"2\"/><rect x=\"32\" y=\"320\" width=\"996\" height=\"100\" rx=\"12\" fill=\"#1f2a22\" stroke=\"#38b27a\"/><text x=\"1012\" y=\"350\" fill=\"#7ad19a\" font-size=\"15\" font-weight=\"700\">✓ הערה 1 תוקנה · הכפתור 44px</text><text x=\"1012\" y=\"376\" fill=\"#c9d6cc\" font-size=\"13\">הסוכן צירף לוח ״אחרי״ ליד ההערה · בדיקת ה־tokens: 0 סטיות</text><rect x=\"44\" y=\"386\" width=\"90\" height=\"24\" rx=\"12\" fill=\"#4f8cff\"/><text x=\"102\" y=\"403\" fill=\"#fff\" font-size=\"12\">אשר</text></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/design-proposals/*/decide",
+   "method": "POST",
+   "json": {
+    "ok": true
+   }
+  },
+  {
+   "url": "**/api/design-proposals*",
+   "json": {
+    "items": [
+     {
+      "id": "d-20261218-t1",
+      "title": "בדיקת סטייה מ־tokens: 4 סטיות מסומנות על לוח חדש",
+      "screen": "עיצוב › בדיקת tokens",
+      "state": "new",
+      "receivedAt": {
+       "$ago": "15m"
+      },
+      "render": "done"
+     },
+     {
+      "id": "d-20261218-t2",
+      "title": "הערה מוצמדת לכפתור בקנבס, נשלחת לסוכן של המסך",
+      "screen": "עיצוב › הערות מהקנבס",
+      "state": "new",
+      "receivedAt": {
+       "$ago": "30m"
+      },
+      "render": "done"
+     },
+     {
+      "id": "d-20261218-t3",
+      "title": "תיבת המשימות של הסוכן: הערות וסטיות דרך get_design_notes",
+      "screen": "עיצוב › הערות מהקנבס",
+      "state": "changes",
+      "receivedAt": {
+       "$ago": "2h"
+      },
+      "render": "done",
+      "note": "להראות גם את מספר ההערה ליד המשימה"
+     },
+     {
+      "id": "d-20261218-t4",
+      "title": "התיקון מוצג ליד ההערה: לפני / אחרי",
+      "screen": "עיצוב › הערות מהקנבס",
+      "state": "accepted",
+      "receivedAt": {
+       "$ago": "5h"
+      },
+      "render": "done"
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "TokenDriftNotes",
+   "title": "קנבס: בדיקת סטייה מ־tokens (רדיוס, צבע, גופן, ריווח) והערה מוצמדת שמגיעה לסוכן ומוצגת עם התיקון; בטלפון לחיצה פותחת סרגל בחירה",
+   "titleEn": "Canvas: token drift check (radius, colour, font, spacing) and a pinned note that reaches the agent and shows the fix; on phone a tap opens the selection bar",
+   "route": "#/design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".dcv-side"
+    },
+    {
+     "wait": "[data-testid=dcv-bar-d-20261218-t1]"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".dcv-art .dcv-frame.desktop"
+    },
+    {
+     "click": ".dcv-art .dcv-frame.desktop"
+    },
+    {
+     "wait": ".dcv-selbar"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "TokenDriftNotesEn",
+   "title": "קנבס באנגלית: בדיקת סטייה מ־tokens והערה מוצמדת שמגיעה לסוכן ומוצגת עם התיקון; בטלפון לחיצה פותחת סרגל בחירה",
+   "titleEn": "Canvas in English: token drift check and a pinned note that reaches the agent and shows the fix; on phone a tap opens the selection bar",
+   "route": "#/design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1300,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".dcv-side"
+    },
+    {
+     "wait": "[data-testid=dcv-bar-d-20261218-t1]"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".dcv-art .dcv-frame.desktop"
+    },
+    {
+     "click": ".dcv-art .dcv-frame.desktop"
+    },
+    {
+     "wait": ".dcv-selbar"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  }
+ ]
+}
