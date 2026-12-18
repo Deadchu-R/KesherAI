@@ -1,0 +1,21 @@
+{
+  "id": "pixel-kit",
+  "name": "Pixel kit",
+  "version": "0.1.0",
+  "description": "Pixel-art tools for the game agents: sprite stacking (fake 3D from a pile of slices) and pixel effects (outline, palette with ordered dither, hit flash), with a demo scene. Optional; nothing in the core needs it.",
+  "author": "KesherAI contributors",
+  "kesher": {
+    "apiVersion": 1
+  },
+  "ui": {
+    "pages": [
+      {
+        "id": "demo",
+        "title": "Pixel kit",
+        "icon": "🧱",
+        "file": "ui/demo.html",
+        "layout": "app"
+      }
+    ]
+  }
+}

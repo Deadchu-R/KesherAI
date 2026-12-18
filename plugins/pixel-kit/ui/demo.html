@@ -1,0 +1,31 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pixel kit demo</title>
+  <style>
+    body { margin: 0; background: #14141c; color: #e8e8f0; font: 14px system-ui, sans-serif; }
+    .app { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px; }
+    canvas { width: min(92vw, 512px); aspect-ratio: 4 / 3; image-rendering: pixelated; background: #2a2a3a; border-radius: 6px; }
+    .bar { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+    button { min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid #44445a; background: #22222e; color: inherit; font: inherit; }
+    button[aria-pressed="true"] { background: #b13e53; border-color: #b13e53; }
+    .muted { color: #9a9ab0; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <canvas id="view" width="128" height="96"></canvas>
+    <div class="bar">
+      <button id="fx-outline" aria-pressed="true">Outline</button>
+      <button id="fx-palette" aria-pressed="true">Palette + dither</button>
+      <button id="fx-flash" aria-pressed="false">Hit flash</button>
+      <button id="spin" aria-pressed="true">Turn</button>
+    </div>
+    <span id="stats" class="muted" dir="ltr"></span>
+    <span class="muted">Drag to turn the cottage; tap it for a hit flash.</span>
+  </div>
+  <script type="module" src="demo.js"></script>
+</body>
+</html>
