@@ -40,6 +40,32 @@ test("a session maps taps from the picture to the desktop, and ends", async () =
   await assert.rejects(rd.input(s, { kind: "type", text: "x" }), /ended/);
 });
 
+test("the privacy switch stops capture at once and resumes it; input keeps working", async () => {
+  let shots = 0;
+  const seen: boolean[] = [];
+  const be = {
+    screenshot: async () => (shots++, { png: Buffer.from("x"), scale: 1, width: 10, height: 10 }),
+    type: async () => undefined,
+  } as unknown as Backend;
+  const rd = new RemoteDesktop(() => ({ enabled: true, pinHash: hashPin("246810") }), () => be, () => undefined, { privacy: (on) => void seen.push(on) });
+  assert.equal(rd.privacy(true), false, "no session: nothing to pause");
+  const s = rd.start("246810", "phone");
+  await rd.frame(s, 960);
+  assert.equal(rd.privacy(true), true);
+  assert.equal(rd.status().privacy, true);
+  await assert.rejects(rd.frame(s, 960), (e: unknown) => e instanceof CaptureError && e.reason === "privacy");
+  assert.equal(shots, 1, "no picture taken while privacy is on");
+  assert.equal(rd.nativeTarget(s), undefined);
+  assert.ok(await rd.input(s, { kind: "type", text: "x" }));
+  rd.privacy(false);
+  await rd.frame(s, 960);
+  assert.equal(shots, 2);
+  assert.deepEqual(seen, [true, false]);
+  rd.privacy(true);
+  rd.end();
+  assert.equal(rd.status().privacy, undefined, "a new session starts unpaused");
+});
+
 test("without the PIN: the owner allows once or always; an allowed phone starts at once", async () => {
   const { deviceHash } = await import("./remote-desktop.js");
   const settings = { enabled: true, trusted: [] as Array<{ id: string; name: string; at: string }> };

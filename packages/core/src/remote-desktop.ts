@@ -125,7 +125,7 @@ export class RemoteDesktop {
     const s = this.settings();
     const on = this.session;
     const screens = on?.screens && Date.now() - on.screens.at < SCREENS_FRESH_MS ? on.screens.state : undefined;
-    return { enabled: s.enabled, hasPin: !!s.pinHash, google: !!s.google, active: !!on, ...(on ? { since: new Date(on.started).toISOString(), device: on.device, ...(on.display ? { display: on.display } : {}), ...(screens ? { screens } : {}) } : {}), locked: Date.now() < this.lockedUntil, ...(this.privacy ? { privacy: true } : {}) };
+    return { enabled: s.enabled, hasPin: !!s.pinHash, google: !!s.google, active: !!on, ...(on ? { since: new Date(on.started).toISOString(), device: on.device, ...(on.display ? { display: on.display } : {}), ...(screens ? { screens } : {}) } : {}), locked: Date.now() < this.lockedUntil, ...(this.privacyOn ? { privacy: true } : {}) };
   }
 
   /**
@@ -145,11 +145,11 @@ export class RemoteDesktop {
       delete this.session.privacy;
       this.hooks.privacy?.(false);
     }
-    return this.privacy;
+    return this.privacyOn;
   }
 
   /** Whether the screen must not be captured right now (the privacy switch is on). */
-  get privacy(): boolean {
+  get privacyOn(): boolean {
     return !!this.session?.privacy;
   }
 
@@ -298,7 +298,7 @@ export class RemoteDesktop {
   async thumbs(token: string): Promise<Array<{ id: string; src: string }>> {
     this.check(token);
     const src = this.screens();
-    if (!src || this.monitors().length < 2) return [];
+    if (!src || this.privacyOn || this.monitors().length < 2) return [];
     const shots = await src.capture(160);
     return shots.map((t) => ({ id: t.id, src: `data:${t.type};base64,${t.image.toString("base64")}` }));
   }
@@ -310,6 +310,8 @@ export class RemoteDesktop {
    */
   async frame(token: string, maxWidth: number, display?: string): Promise<{ image: Buffer; type: string; width: number; height: number; display: string; key: string; dark?: boolean }> {
     this.check(token);
+    // The privacy switch is on: nothing is taken, before any capture call.
+    if (this.privacyOn) throw new CaptureError("privacy", "Privacy is on: the screen is not shared.");
     const w = Math.min(1920, Math.max(320, Math.round(maxWidth) || 1280));
     const list = this.monitors();
     const key = topologyKey(list);
@@ -347,6 +349,7 @@ export class RemoteDesktop {
    */
   nativeTarget(token: string, display?: string): { list: DisplayInfo[]; key: string; display: string } | undefined {
     this.check(token);
+    if (this.privacyOn) return undefined;
     const list = this.monitors();
     const src = this.screens();
     if (!src || !list.length || display === "all") return undefined;

@@ -226,6 +226,8 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
   const [frozen, setFrozen] = useState<string | null>(null);
   /** Why the picture is missing or black (monitors asleep/off, none attached); null while the picture is fine. */
   const [screenNote, setScreenNoteState] = useState<ScreenNote | null>(null);
+  /** The one-tap privacy switch: on, the computer takes and sends no picture (the session and input stay). */
+  const [privacy, setPrivacy] = useState(false);
   const noteRef = useRef<ScreenNote | null>(null);
   const setScreenNote = (n: ScreenNote | null) => {
     if (noteRef.current === n) return;
@@ -463,7 +465,7 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
       s.onmessage = (e) => {
         lastMsg = Date.now();
         if (typeof e.data === "string") {
-          const m = JSON.parse(e.data) as { t: string; error?: string; reason?: string; retryMs?: number; dark?: boolean; display?: string; key?: string; video?: boolean; codec?: string; keyframe?: boolean; width?: number; height?: number; n?: number };
+          const m = JSON.parse(e.data) as { t: string; on?: boolean; error?: string; reason?: string; retryMs?: number; dark?: boolean; display?: string; key?: string; video?: boolean; codec?: string; keyframe?: boolean; width?: number; height?: number; n?: number };
           if (m.t === "frame") {
             setScreenNote(m.dark ? "dark" : null);
             wakeOn(m.dark ? "dark" : "picture");
@@ -478,6 +480,7 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
             rtt.current = rtt.current ? rtt.current * 0.7 + r * 0.3 : r;
             sendView();
           } else if (m.t === "video-off") giveUpVideo();
+          else if (m.t === "privacy") setPrivacy(m.on === true);
           else if (m.t === "end") {
             closed = true;
             endRef.current(m.error ?? L("הסשן נגמר.", "The session ended."));
@@ -804,6 +807,24 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
     setNoteAt(Date.now());
   };
   const stopWatching = () => void api("/api/remote-desktop/end", { method: "POST" }).finally(() => endRef.current());
+  /** One tap: the computer stops taking and sending pictures at once (or starts again); mouse and keyboard keep working. */
+  const togglePrivacy = () => {
+    const next = !privacy;
+    setPrivacy(next);
+    const s = ws.current;
+    if (s?.readyState === WebSocket.OPEN) return s.send(JSON.stringify({ t: "privacy", on: next }));
+    void api<{ privacy?: boolean }>("/api/remote-desktop/privacy", { method: "POST", body: { s: token, on: next } }).then((r) => setPrivacy(r.privacy === true), (e: Error) => endRef.current(e.message));
+  };
+  const privacyNote = privacy && (
+    <div className="remote-note row wrap" role="status">
+      <span className="remote-note-icon" aria-hidden="true">⏸</span>
+      <div className="grow remote-note-text">
+        <b>{L("השיתוף מושהה", "Sharing is paused")}</b>
+        <p className="small">{L("המחשב לא מצלם ולא שולח את המסך. העכבר והמקלדת עדיין עובדים.", "The computer is not capturing or sending its screen. Mouse and keyboard still work.")}</p>
+      </div>
+      <button type="button" className="primary" onClick={togglePrivacy}>▶ {L("המשך שיתוף", "Resume")}</button>
+    </div>
+  );
 
   // The note above the picture (brief 09): never colour alone (icon + words), buttons 44 px, text wraps at 390 px.
   const note = screenNote === "dark" ? (
@@ -860,6 +881,7 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
       <button type="button" aria-label={L("גלול למעלה", "Scroll up")} onClick={() => send({ kind: "scroll", ...mid(), amount: -5, ...on() })}>▲</button>
       <button type="button" aria-label={L("גלול למטה", "Scroll down")} onClick={() => send({ kind: "scroll", ...mid(), amount: 5, ...on() })}>▼</button>
       <button type="button" disabled={!live} onClick={drawChange}>✎ {L("לצייר שינוי", "Draw a change")}</button>
+      <button type="button" aria-pressed={privacy} onClick={togglePrivacy}>{privacy ? `▶ ${L("המשך שיתוף", "Resume")}` : `⏸ ${L("עצור שיתוף", "Pause sharing")}`}</button>
       <button type="button" className="danger" onClick={() => void api("/api/remote-desktop/end", { method: "POST" }).finally(() => endRef.current())}>{L("נתק", "Disconnect")}</button>
     </div>
   );
@@ -867,7 +889,8 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
   return (
     <div ref={desk} className={`remote-desk${full ? " full" : ""}`}>
       {(!full || hud) && picker}
-      {note}
+      {privacyNote}
+      {!privacy && note}
       <div
         ref={box}
         className="remote-screen"
