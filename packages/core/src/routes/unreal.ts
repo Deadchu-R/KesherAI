@@ -206,9 +206,24 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
     });
     app.get(`${base}/play-tests/run`, async () => live ?? { running: false });
     app.post(`${base}/play-tests/stop`, async () => {
-      stopRun?.abort();
-      return { ok: true };
-    });
+            stopRun?.abort();
+            return { ok: true };
+          });
+          // Inject an Enhanced Input action into the running PIE session (GE-3, plugin 0.1.34+).
+          app.post<{ Body: { action?: string; value?: unknown } }>(`${base}/inject-input`, async (req, reply) => {
+            const action = String(req.body?.action ?? "").trim();
+            if (!action) return reply.code(400).send({ error: "Missing 'action' (the InputAction asset path)." });
+            try {
+              const v = req.body?.value;
+              let value: boolean | number | [number, number] | [number, number, number] | undefined;
+              if (typeof v === "boolean" || typeof v === "number") value = v;
+              else if (Array.isArray(v) && (v.length === 2 || v.length === 3) && v.every((n) => typeof n === "number")) value = v as [number, number] | [number, number, number];
+              else if (v !== undefined && v !== null) return reply.code(400).send({ error: "Value must be a boolean, number, or [x,y] / [x,y,z] array." });
+              return await unreal.injectInput(action, value);
+            } catch (err) {
+              return reply.code((err as { code?: number }).code === 409 ? 409 : 502).send({ error: (err as Error).message });
+            }
+          });
     app.post<{ Body: { name?: string; kind?: string } }>(`${base}/play-tests/stub`, async (req, reply) => {
       try {
         return { text: functionalTestStub(await loadPlan(dir(), String(req.body?.name ?? "")), req.body?.kind === "blueprint" ? "blueprint" : "cpp") };
