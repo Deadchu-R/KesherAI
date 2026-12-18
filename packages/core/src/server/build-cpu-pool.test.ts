@@ -35,7 +35,7 @@ test("the router's preset has one section per role, named after it", () => {
   assert.equal(ini.match(/^cache-ram = 0$/gm)?.length, 2);
 });
 
-test("the router check line says which preset roles are listed and whether their arguments match", () => {
+test("the router check line says which preset roles are listed, their status and whether their arguments match", () => {
   const entries = [
     { role: "gate" as const, spec: { file: "/m/small-2b.gguf", ramMb: 1 }, threads: 4 },
     { role: "chat" as const, spec: { file: "C:\\m\\chat.gguf", ramMb: 1 }, threads: 6 },
@@ -44,10 +44,13 @@ test("the router check line says which preset roles are listed and whether their
   const list = {
     data: [
       { id: "gate", status: { value: "unloaded", args: ["llama-server", "-m", "/m/small-2b.gguf", "--threads", "4", "--ctx-size", "8192"] } },
-      { id: "chat", status: { value: "unloaded", args: ["llama-server", "-m", "C:\\m\\chat.gguf", "--threads=8", "-c", "8192"] } },
+      { id: "chat", status: { value: "loaded", failed: true, args: ["llama-server", "-m", "C:\\m\\chat.gguf", "--threads=8", "-c", "8192"] } },
     ],
   };
-  assert.equal(presetCheckLine(list, entries), "CPU pool: router started with 2/3 preset models (gate ok; chat differs: threads 8≠6; watchdog missing).");
-  assert.match(presetCheckLine({ data: [{ id: "gate", status: {} }] }, entries.slice(0, 1)), /1\/1 .*gate listed \(no args shown\)/);
+  const line = presetCheckLine(list, entries);
+  // Model keys and statuses only, never a path: the log is enough to see that the router really started.
+  assert.equal(line, "CPU pool: router started with 2/3 preset models (gate ok [unloaded]; chat differs: threads 8≠6 [loaded failed]; watchdog missing).");
+  assert.doesNotMatch(line, /gguf|\/m\/|[A-Z]:\\/);
+  assert.match(presetCheckLine({ data: [{ id: "gate", status: {} }] }, entries.slice(0, 1)), /1\/1 .*gate listed \(no args shown\) \[no status\]/);
   assert.match(presetCheckLine("not json", entries.slice(0, 1)), /0\/1 .*gate missing/);
 });

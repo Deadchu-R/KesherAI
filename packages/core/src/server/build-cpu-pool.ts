@@ -92,22 +92,26 @@ export function presetIni(entries: Array<{ role: CpuRole; spec: RoleSpec; thread
 }
 
 /**
- * One log line on whether the router really read its preset: each role should be listed by `GET /models`, and when
- * the router shows a model's arguments (`status.args`), they should carry the preset's file name, threads and context.
+ * One log line on whether the router really read its preset: each role should be listed by `GET /models` with its
+ * status (`status.value`, e.g. `unloaded` right after a start), and when the router shows a model's arguments
+ * (`status.args`), they should carry the preset's file name, threads and context. Model keys and statuses only —
+ * never a path — so the PC check "the router really started" can be read straight from the log.
  *
  * @param list - The router's `GET /models` answer.
  * @param entries - The roles written into the preset.
- * @returns The line, e.g. "CPU pool: router started with 2/2 preset models (gate ok, chat ok)."
+ * @returns The line, e.g. "CPU pool: router started with 2/2 preset models (gate ok [unloaded]; chat ok [unloaded])."
  */
 export function presetCheckLine(list: unknown, entries: Array<{ role: CpuRole; spec: RoleSpec; threads: number }>): string {
-  const data = Array.isArray((list as { data?: unknown } | undefined)?.data) ? ((list as { data: unknown[] }).data as Array<{ id?: unknown; status?: { args?: unknown } }>) : [];
+  const data = Array.isArray((list as { data?: unknown } | undefined)?.data) ? ((list as { data: unknown[] }).data as Array<{ id?: unknown; status?: { args?: unknown; value?: unknown; failed?: unknown } }>) : [];
   let listed = 0;
   const parts = entries.map((e) => {
     const m = data.find((x) => x.id === e.role);
     if (!m) return `${e.role} missing`;
     listed++;
+    // The router's own state word for this key, plus its failure flag when it says so.
+    const at = ` [${m.status?.value === undefined ? "no status" : String(m.status.value)}${m.status?.failed ? " failed" : ""}]`;
     const args = Array.isArray(m.status?.args) ? m.status.args.map(String) : undefined;
-    if (!args) return `${e.role} listed (no args shown)`;
+    if (!args) return `${e.role} listed (no args shown)${at}`;
     // The value right after a flag (`--threads 4`, `-t 4`, or `--threads=4`).
     const after = (...flags: string[]) => {
       for (let i = 0; i < args.length; i++) {
@@ -126,7 +130,7 @@ export function presetCheckLine(list: unknown, entries: Array<{ role: CpuRole; s
     if (t !== undefined && t !== String(e.threads)) wrong.push(`threads ${t}≠${e.threads}`);
     const c = after("--ctx-size", "-c");
     if (c !== undefined && c !== String(CTX[e.role])) wrong.push(`ctx ${c}≠${CTX[e.role]}`);
-    return wrong.length ? `${e.role} differs: ${wrong.join(", ")}` : `${e.role} ok`;
+    return wrong.length ? `${e.role} differs: ${wrong.join(", ")}${at}` : `${e.role} ok${at}`;
   });
   return `CPU pool: router started with ${listed}/${entries.length} preset models (${parts.join("; ") || "none"}).`;
 }
