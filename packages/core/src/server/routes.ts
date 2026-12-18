@@ -71,6 +71,7 @@ import { checkpointRoutes } from "../routes/checkpoints.js";
 import { dataDriveRoutes } from "../routes/data-drive.js";
 import { diskManagerRoutes } from "../routes/disk-manager.js";
 import { agentOverlayRoutes } from "../routes/agent-overlay.js";
+import { teachCanvasRoutes } from "../routes/teach-canvas.js";
 import { logRoutes } from "../routes/logs.js";
 import { travelRoutes } from "../routes/travel.js";
 import { travelPageRoutes } from "../routes/travel-page.js";
@@ -183,6 +184,8 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await checkpointRoutes(app, services);
   await dataDriveRoutes(app, services);
   await agentOverlayRoutes(app, services);
+  // The teaching canvas's arrows, highlights and notes (the desktop app draws them over the screen).
+  await teachCanvasRoutes(app);
   // Installed mini-apps: install, live versions with re-approval, rollback, uninstall, the sandboxed offline pages.
   await miniAppRoutes(app, services);
   // The smart log reader (Logs page): sources, search, patterns, labels, Explain.

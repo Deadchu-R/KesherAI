@@ -23,6 +23,7 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
   { id: "textHelper", scope: "global", key: "Ctrl+Alt+K", mac: "Ctrl+Alt+K", en: "Text helper (selected text in any app)", he: "עוזר טקסט (טקסט מסומן בכל אפליקציה)" },
   { id: "screenLens", scope: "global", key: "Ctrl+Alt+L", mac: "Ctrl+Alt+L", en: "Screen lens (ask, search, translate a part of the screen)", he: "עדשת מסך (לשאול, לחפש, לתרגם חלק מהמסך)" },
   { id: "dictate", scope: "global", key: "Ctrl+Alt+D", mac: "Ctrl+Alt+D", en: "Dictation into any app", he: "הכתבה לכל אפליקציה" },
+  { id: "teachCanvas", scope: "global", key: "Ctrl+Alt+T", mac: "Ctrl+Alt+T", en: "Teaching canvas (show or hide KesherAI's arrows and notes on the screen)", he: "לוח הדרכה (הצגה או הסתרה של החצים וההערות של KesherAI על המסך)" },
   { id: "gameHelper", scope: "global", key: "Ctrl+Alt+G", mac: "Cmd+Alt+G", en: "Game helper", he: "עוזר משחקים" },
   { id: "stopComputer", scope: "global", key: "Ctrl+Alt+Escape", mac: "Cmd+Shift+Escape", en: "Stop computer control", he: "עצירת שליטה במחשב" },
 ];

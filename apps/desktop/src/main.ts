@@ -25,6 +25,7 @@ import { displaySource } from "./displays.js";
 import { addonFile } from "./native-capture.js";
 import { controlBar } from "./control-bar.js";
 import { agentOverlay } from "./agent-overlay.js";
+import { hideTeachCanvas, toggleTeachCanvas } from "./teach-canvas.js";
 import { automationSwitches } from "./user-agent.js";
 import { connectComputer, forgetComputer, listComputers, openComputer } from "./computers.js";
 import { WORKER_PORT, workerHost } from "./worker.js";
@@ -923,6 +924,7 @@ async function registerGlobalKeys(): Promise<Record<string, "ok" | "taken" | "of
     textHelper: () => void toggleTextHelper(base),
     dictate: () => void toggleDictation(base),
     screenLens: () => void toggleLens(base),
+    teachCanvas: () => toggleTeachCanvas(base),
   };
   globalShortcut.unregisterAll();
   const state: Record<string, "ok" | "taken" | "off"> = {};
@@ -1143,8 +1145,20 @@ function setupTray(coreUrl: string): void {
     }
     await runInstaller(file);
   };
+  /**
+   * The kill switch: stops everything that acts on this PC at once (computer control, the browser, self-work and the
+   * task inbox, which stays paused), clears and closes the teaching canvas.
+   */
+  const killSwitch = () => {
+    hideTeachCanvas();
+    post("/api/computer/stop");
+    post("/api/browser/stop");
+    post("/api/agent-overlay/pause-all");
+    void fetch(`${base}/api/teach-canvas`, { method: "DELETE" }).catch(() => undefined);
+  };
   const menu = () =>
     Menu.buildFromTemplate([
+      { label: "■ Stop all actions now (kill switch)", click: killSwitch },
       { label: `Open ${branding.productName}`, click: showWindow },
       ...(status ? [{ label: status, enabled: false }] : []),
       ...(recording ? [{ label: "● My day is recording the screen", enabled: false }, { label: "Pause My day for an hour", click: () => post("/api/journal/pause", { minutes: 60 }) }] : []),
