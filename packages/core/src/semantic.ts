@@ -24,6 +24,12 @@ export const EMBEDDING_MODEL = { repo: "Qwen/Qwen3-Embedding-0.6B-GGUF", pattern
 export const EMBED_PROVIDER = "llamacpp-embed";
 
 /**
+ * The built-in embedding engine's llama-server arguments: on the processor, and `--cache-ram 0` (an embedding never
+ * reuses a prompt; without it LlamaEngine gave it the chat model's 20 GB host-RAM prompt cache on 64 GB, 18.12).
+ */
+export const EMBED_ARGS: readonly string[] = ["--embedding", "-ngl", "0", "-c", "8192", "-ub", "8192", "-b", "8192", "--cache-ram", "0"];
+
+/**
  * Words some embedding models want before a question or a passage.
  *
  * @param modelId - The model.
@@ -116,7 +122,7 @@ export class Semantic {
   private async startEngine(path: string): Promise<void> {
     // On the processor: a 0.6B embedding model is fast enough there, and the graphics card stays for the chat model
     // (found on the PC: with this model, Unreal and Unity on a 24 GB card, Qwen3 Coder read prompts at 20 tokens/s).
-    this.engine ??= new LlamaEngine({ label: "search by meaning", dir: this.d.enginesDir, binaryPath: await this.d.binary(), ...(this.d.config.engines.llamaVersion ? { version: this.d.config.engines.llamaVersion } : {}), port: 8082, args: ["--embedding", "-ngl", "0", "-c", "8192", "-ub", "8192", "-b", "8192"] });
+    this.engine ??= new LlamaEngine({ label: "search by meaning", dir: this.d.enginesDir, binaryPath: await this.d.binary(), ...(this.d.config.engines.llamaVersion ? { version: this.d.config.engines.llamaVersion } : {}), port: 8082, args: [...EMBED_ARGS] });
     await this.engine.load(path, { kind: "request", by: "search by meaning" }, 180_000);
     this.lastUse = Date.now();
     if (!this.d.registry.get(EMBED_PROVIDER)) this.d.registry.add({ id: EMBED_PROVIDER, type: "openai-compatible", name: "KesherAI embeddings (llama.cpp)", location: "local", baseUrl: this.engine.baseUrl, apiKey: this.engine.apiKey });
@@ -161,13 +167,12 @@ export class Semantic {
   }
 
   /**
-   * On start: nothing is loaded (load on demand, Roee 2026-11-21); the engine starts with the first search or index
-   * build. Kept loaded (Settings → load on demand → 0) it starts now, as before.
+   * On start: nothing is loaded (load on demand, Roee 2026-11-21 and 18.12); the engine starts with the first search
+   * or index build, also when it is kept loaded (Settings → load on demand → 0: then it is never unloaded after that).
    */
   async resume(): Promise<void> {
     const p = this.builtInFile();
     if (!p || (this.d.config.activeModels.embedding && !this.d.config.activeModels.embedding.startsWith(`${EMBED_PROVIDER}/`))) return;
-    if (this.d.config.guard.idleEmbeddings === 0) return void (await this.load(p));
     if (!this.d.config.activeModels.embedding) {
       this.d.config.activeModels.embedding = `${EMBED_PROVIDER}/${basename(p).replace(/\.gguf$/i, "")}`;
       await this.d.save();

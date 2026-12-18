@@ -139,6 +139,22 @@ async function oneBase(dir: string, id: string, folders: string[] = []) {
   await writeFile(join(dir, "bases.json"), JSON.stringify([{ id, name: "Old", folders, urls: [], createdAt: "2026-01-01" }]));
 }
 
+test("loading does not embed (no model starts with KesherAI); the first search starts the catch-up", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-kc-"));
+  const docs = await mkdtemp(join(tmpdir(), "kesher-kc-docs-"));
+  await writeFile(join(docs, "a.txt"), "The build server is called Atlas.");
+  await oneBase(dir, "d", [docs]);
+  let embeds = 0;
+  const k = new Knowledge(dir, () => ({ id: "toy", embed: async (t) => (embeds++, t.map(() => [0.6, 0.8])) }));
+  await k.load();
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(embeds, 0);
+  await k.search("Atlas");
+  for (let i = 0; i < 50 && !embeds; i++) await new Promise((r) => setTimeout(r, 50));
+  assert.ok(embeds > 0);
+  k.close();
+});
+
 test("an old index (format 0: vectors in the JSON) moves to the streamed format and still finds by words and meaning", async () => {
   const dir = await mkdtemp(join(tmpdir(), "kesher-kx-"));
   await oneBase(dir, "b");

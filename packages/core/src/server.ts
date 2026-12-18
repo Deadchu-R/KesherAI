@@ -996,8 +996,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     services.conversations.gate = buildGate({ config, cpu: cpuModels, guard, engine: () => engine.status(), lightProfile: () => services.lightProfile, translator: () => services.translator, scheduledFile: join(paths.root, "gate-scheduled.json"), log: (line) => console.info(`[gate] ${line}`) });
     // Plan steps scheduled for later come back with the app (and show in the Scheduled list again).
     gateRestore = services.conversations.restoreGatePlans().catch(() => undefined);
-    // Started with the gate on: its model loads in the background (only while it is on).
-    services.conversations.gate.warm();
+    // No warm-up on start (Roee 18.12: no model loads when KesherAI starts): the gate's model loads with the first
+    // message that needs it (chat-gate.ts `decide`) or when the gate is turned on.
     // While the light profile is on, chat goes to the small model (conversations.ts `gateRoute`).
     services.conversations.chatOnCpu = () => (services.lightProfile?.chatsOnCpu().length ?? 0) > 0;
     // Auto asks the pool's gate model first when it is loaded and idle, instead of a small model of its own.

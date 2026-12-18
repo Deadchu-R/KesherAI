@@ -276,12 +276,23 @@ export class Knowledge {
         }
         this.watch(b);
       }
-      // One base at a time, so the work (and the memory of one file's passages) never piles up.
-      if (this.options.reindexOnLoad !== false) void (async () => {
-        for (const b of this.bases) await this.reindex(b.id).catch(() => undefined);
-      })();
+      // The catch-up (files changed while KesherAI was closed) waits for the first search: it embeds, and that would
+      // start the embedding model right when KesherAI starts (Roee 18.12: no model loads on start).
+      this.catchUp = this.options.reindexOnLoad !== false;
     })();
     return this.loaded;
+  }
+
+  /** The bases still to catch up after loading (see {@link load}). */
+  private catchUp = false;
+
+  /** Starts the catch-up once, in the background, one base at a time (the memory of one file's passages at a time). */
+  private startCatchUp(): void {
+    if (!this.catchUp) return;
+    this.catchUp = false;
+    void (async () => {
+      for (const b of this.bases) await this.reindex(b.id).catch(() => undefined);
+    })();
   }
 
   private async saveBases() {
@@ -597,6 +608,8 @@ export class Knowledge {
    */
   async search(query: string, baseName?: string, k = 8): Promise<KnowledgeHit[]> {
     await this.load();
+    // The first use: the indexes catch up now (this search answers from what is on disk).
+    this.startCatchUp();
     const pick = baseName?.trim().toLowerCase();
     const bases = (pick ? this.bases.filter((b) => b.id === pick || b.name.toLowerCase() === pick || b.name.toLowerCase().includes(pick)) : this.bases)
       .map((b) => ({ b, m: this.manifests.get(b.id) ?? emptyManifest() }));
@@ -730,6 +743,7 @@ export class Knowledge {
   /** Indexes every base again (e.g. for new vectors after the embedding model changed). */
   async reindexAll(): Promise<void> {
     await this.load();
+    this.catchUp = false;
     for (const b of this.bases) await this.reindex(b.id).catch(() => undefined);
   }
 
