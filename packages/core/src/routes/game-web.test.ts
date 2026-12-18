@@ -96,11 +96,19 @@ test("only a project found on this computer, and only a folder inside it", async
   assert.equal((await post({ projectId: proj, folder: "/tmp" })).statusCode, 400);
 });
 
-test("build for web: Unity runs the WebGL build, Godot needs a Web preset, Unreal says why not", async () => {
+test("build for web: Unity runs the WebGL build with GE-21 preset, Godot needs a Web preset, Unreal says why not", async () => {
   const u = await setup("unity");
   assert.equal((await u.app.inject({ method: "POST", url: "/api/games/web-builds/build", payload: { projectId: u.proj } })).statusCode, 202);
   await waitFor(() => u.calls.length > 0);
   assert.deepEqual(u.calls[0]?.slice(2, 4), ["--target", "WebGL"]);
+  // GE-21 preset: WASM32, 256 MB heap, Brotli compression (applied by default).
+  const args = u.calls[0] ?? [];
+  assert.ok(args.includes("--web-preset"), "GE-21 preset flag missing");
+  assert.ok(args.includes("wasm32"), "WASM32 target missing from preset");
+  assert.ok(args.includes("--web-initial-memory"), "initial memory flag missing");
+  assert.ok(args.includes("268435456"), "256 MB heap value missing");
+  assert.ok(args.includes("--web-compression"), "compression flag missing");
+  assert.ok(args.includes("brotli"), "Brotli compression missing");
   const stNow = async () => (await u.app.inject({ url: `/api/games/web-builds?projectId=${encodeURIComponent(u.proj)}` })).json() as { canBuild: boolean; job: { state: string } };
   await waitFor(async () => (await stNow()).job?.state !== "running");
   const st = await stNow();
