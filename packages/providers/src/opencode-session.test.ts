@@ -55,3 +55,20 @@ test("OpenRouter endpoints name the app (HTTP-Referer, X-Title); a connection's 
   assert.equal(seen[1]?.["x-title"], "Mine");
   assert.equal(seen[2]?.["x-title"], undefined);
 });
+
+test("the key's Authorization header wins over an empty one in the connection's headers (GhostCLI 401)", async () => {
+  const seen: Array<Record<string, string>> = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (_u: unknown, init?: { headers?: Record<string, string> }) => {
+    seen.push({ ...(init?.headers ?? {}) });
+    return new Response(JSON.stringify({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }] }), { status: 200, headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+  try {
+    const p = new OpenAICompatibleProvider({ id: "ghostcli", type: "openai-compatible", baseUrl: "https://ghostcli.cloud/v1", apiKey: " test-key\n", options: { headers: { Authorization: "" } } });
+    await p.chatWithTools({ providerModelId: "m", messages: [{ role: "user", content: "hi" }], tools: [] } as never).catch(() => undefined);
+  } finally {
+    globalThis.fetch = real;
+  }
+  const auth = Object.entries(seen[0] ?? {}).filter(([k]) => k.toLowerCase() === "authorization");
+  assert.deepEqual(auth, [["authorization", "Bearer test-key"]]);
+});
