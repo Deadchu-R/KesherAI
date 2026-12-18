@@ -1,0 +1,171 @@
+{
+  "group": "סוכנים · Agents",
+  "now": "2026-12-10T23:28:00+02:00",
+  "boards": [
+    {
+      "id": "ChipRowTaskInbox",
+      "title": "ChipRow: שורת סינון במשימות עם קיפול +N, ספירה ו-check (B1)",
+      "titleEn": "ChipRow: task inbox filter row with +N fold, counts and check mark (B1)",
+      "route": "#/task-inbox",
+      "height": {
+        "desktop": 900,
+        "phone": 900
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "mocks": [
+        {
+          "url": "**/api/task-inbox",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 10,
+              "dailyCap": 10,
+              "maxMinutes": 30,
+              "model": "",
+              "allowedPaths": [],
+              "forbiddenPaths": [],
+              "commands": [
+                "pnpm -s typecheck"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0
+            },
+            "today": {
+              "date": "2026-12-10",
+              "used": 1
+            },
+            "busy": {
+              "free": true,
+              "reasons": []
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "1m"
+            },
+            "tasks": [
+              {
+                "id": "t-0501",
+                "title": "ליישר את ChipRow לעיצוב B1",
+                "executor": "antigravity",
+                "risk": "low",
+                "from": "claude",
+                "base": "main",
+                "allowedPaths": [
+                  "apps/web/src/ui/"
+                ],
+                "forbiddenPaths": [],
+                "check": "pnpm -s typecheck",
+                "maxMinutes": 30,
+                "maxFiles": 4,
+                "goal": "ליישר את ChipRow לעיצוב B1",
+                "status": "waiting",
+                "runBy": "antigravity",
+                "branch": "agy/t-0501",
+                "label": {
+                  "name": "יישור ChipRow",
+                  "note": "B1: settings cards, task and research chip rows"
+                }
+              },
+              {
+                "id": "t-0500",
+                "title": "להוסיף בדיקות ל-ResearchTab",
+                "executor": "auto",
+                "risk": "low",
+                "from": "self-work",
+                "base": "main",
+                "allowedPaths": [
+                  "apps/web/src/pages/"
+                ],
+                "forbiddenPaths": [],
+                "check": "pnpm -s test",
+                "maxMinutes": 20,
+                "maxFiles": 3,
+                "goal": "להוסיף בדיקות ל-ResearchTab",
+                "status": "running",
+                "runBy": "local",
+                "branch": "agy/t-0500"
+              },
+              {
+                "id": "t-0499",
+                "title": "לתקן כותרת בכרטיס צ'אט",
+                "executor": "opus",
+                "risk": "medium",
+                "from": "claude",
+                "base": "main",
+                "allowedPaths": [
+                  "apps/web/src/"
+                ],
+                "forbiddenPaths": [],
+                "check": "pnpm -s typecheck",
+                "maxMinutes": 30,
+                "maxFiles": 5,
+                "goal": "לתקן כותרת בכרטיס צ'אט",
+                "status": "ended",
+                "runBy": "opus",
+                "branch": "agy/t-0499"
+              }
+            ],
+            "counts": {
+              "open": 1,
+              "all": 3,
+              "waiting": 1,
+              "running": 1,
+              "ask": 0,
+              "ended": 1
+            },
+            "categories": {
+              "code": 2,
+              "design": 1,
+              "research": 0
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".chip-row button.chip-text"
+        },
+        {
+          "assert": {
+            "selector": ".chip-row button.chip-text[aria-pressed='true']",
+            "count": 1,
+            "message": "Exactly one status chip is pressed by default"
+          }
+        },
+        {
+          "click": ".chip-row button.chip-more"
+        },
+        {
+          "wait": ".chip-row button.chip-text[aria-expanded='true']"
+        },
+        {
+          "assert": {
+            "selector": ".chip-row button.chip-text",
+            "minCount": 6,
+            "message": "All chips are visible after expanding the +N fold"
+          }
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".chip-row button.chip-text"
+        },
+        {
+          "click": ".chip-row button.chip-more",
+          "optional": true
+        },
+        {
+          "wait": ".chip-row button.chip-text"
+        }
+      ]
+    }
+  ]
+}
