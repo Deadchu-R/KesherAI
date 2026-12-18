@@ -1,0 +1,149 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><link rel="stylesheet" href="style.css" /></head>
+<body>
+  <div class="top">
+    <div>
+      <h1 data-t="title">Repo backups</h1>
+      <div class="muted" data-t="sub">Mirrors your Git repos on a schedule and keeps the newest copies.</div>
+    </div>
+    <div class="row">
+      <button id="pauseAll"></button>
+      <button class="primary" id="runAll" data-t="runAll">Back up all now</button>
+    </div>
+  </div>
+
+  <div class="panel settings row">
+    <label><span data-t="every">Every</span> <input class="num" id="every" type="number" min="0" step="1" /> <span data-t="hours">hours</span></label>
+    <label><span data-t="keep">Keep</span> <input class="num" id="keep" type="number" min="1" max="100" /> <span data-t="copies">copies</span></label>
+    <label class="grow"><span data-t="target">Folder</span> <input id="target" /></label>
+    <button id="saveSettings" data-t="save">Save</button>
+  </div>
+
+  <h2 data-t="repos">Repos</h2>
+  <div id="repos"></div>
+
+  <div class="panel">
+    <div class="row">
+      <input id="newName" data-p="name" placeholder="Name" style="flex: 1 1 140px" />
+      <input id="newUrl" data-p="url" placeholder="https://… or a local folder" style="flex: 3 1 260px" />
+      <input id="newToken" type="password" autocomplete="off" data-p="token" placeholder="Token (private repos, optional)" style="flex: 2 1 200px" />
+      <button class="primary" id="add" data-t="add">Add repo</button>
+    </div>
+    <div class="muted" data-t="tokenNote">Tokens stay on this computer, encrypted. They are never written to the repo, its URL or git's settings.</div>
+  </div>
+
+  <div id="msg" class="muted"></div>
+
+  <h2 data-t="history">History</h2>
+  <div class="panel"><table><thead><tr><th data-t="when">When</th><th data-t="repo">Repo</th><th data-t="what">What</th><th data-t="result">Result</th></tr></thead><tbody id="hist"></tbody></table></div>
+
+  <script src="kesher.js"></script>
+  <script>
+    /* global kesher, document, setTimeout, Intl */
+    const HE = {
+      title: "גיבוי ריפואים", sub: "שומר מראה של ריפואי Git לפי לוח זמנים, ומשאיר את העותקים האחרונים.", runAll: "גיבוי של הכול עכשיו",
+      every: "כל", hours: "שעות", keep: "לשמור", copies: "עותקים", target: "תיקייה", save: "שמירה", repos: "ריפואים", add: "הוספת ריפו",
+      tokenNote: "הטוקנים נשמרים רק במחשב הזה, מוצפנים. הם לא נכתבים לריפו, לכתובת או להגדרות של git.",
+      history: "היסטוריה", when: "מתי", repo: "ריפו", what: "מה", result: "תוצאה", name: "שם", url: "https://… או תיקייה מקומית",
+      token: "טוקן (לריפו פרטי, לא חובה)", pauseAll: "השהיית הכול", resumeAll: "המשך הכול", pause: "השהיה", resume: "המשך",
+      now: "גיבוי עכשיו", check: "בדיקת שחזור", setToken: "טוקן", remove: "הסרה", running: "מגבה…", paused: "מושהה",
+      never: "עוד לא גובה", ok: "תקין", failed: "נכשל", next: "הבא", last: "אחרון", backup: "גיבוי", restore: "בדיקת שחזור",
+      empty: "עוד אין ריפואים. הוסיפו ריפו למטה.", saved: "נשמר", restoreOk: "השחזור עבד", askToken: "טוקן חדש (ריק = מחיקה):",
+      askRemove: "להסיר את הריפו מהרשימה? הגיבויים בתיקייה נשארים.", soon: "בקרוב", snaps: "עותקים",
+    };
+    const EN = {
+      name: "Name", url: "https://… or a local folder", token: "Token (private repos, optional)", pauseAll: "Pause all", resumeAll: "Resume all",
+      pause: "Pause", resume: "Resume", now: "Back up now", check: "Check restore", setToken: "Token", remove: "Remove", running: "Backing up…",
+      paused: "Paused", never: "Not backed up yet", ok: "OK", failed: "Failed", next: "Next", last: "Last", backup: "Backup", restore: "Restore check",
+      empty: "No repos yet. Add one below.", saved: "Saved", restoreOk: "Restore works", askToken: "New token (empty = remove):",
+      askRemove: "Remove this repo from the list? Its backups in the folder stay.", soon: "soon", snaps: "copies",
+    };
+    let he = false;
+    const t = (k) => (he ? HE[k] : EN[k]) ?? EN[k] ?? k;
+    const $ = (id) => document.getElementById(id);
+    const el = (tag, attrs = {}, ...kids) => {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) if (k === "onclick") n.onclick = v; else n.setAttribute(k, v);
+      for (const c of kids) if (c !== null && c !== undefined) n.append(c);
+      return n;
+    };
+    const when = (ms) => (ms ? new Intl.DateTimeFormat(he ? "he" : "en", { dateStyle: "short", timeStyle: "short" }).format(ms) : "");
+    const size = (b) => (b > 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`);
+    const say = (text) => { $("msg").textContent = text; };
+    const tool = (name, input = {}) => kesher.call("runTool", { name, input });
+    let state;
+
+    async function act(fn) {
+      try { await fn(); } catch (e) { say(String(e.message ?? e)); }
+      await load();
+    }
+
+    function chip(r) {
+      if (r.running) return el("span", { class: "chip run" }, el("span", { class: "dot" }), t("running"));
+      if (r.paused || state.paused) return el("span", { class: "chip paused" }, el("span", { class: "dot" }), t("paused"));
+      if (!r.last) return el("span", { class: "chip" }, el("span", { class: "dot" }), t("never"));
+      return el("span", { class: `chip ${r.last.ok ? "ok" : "bad"}` }, el("span", { class: "dot" }), r.last.ok ? t("ok") : t("failed"));
+    }
+
+    function repoCard(r) {
+      const facts = [
+        r.last ? `${t("last")}: ${when(r.last.at)}${r.last.bytes ? ` · ${size(r.last.bytes)}` : ""}` : null,
+        r.nextAt && !r.paused && !state.paused ? `${t("next")}: ${r.nextAt <= Date.now() ? t("soon") : when(r.nextAt)}` : null,
+        `${r.snapshots.length}/${state.keep} ${t("snaps")}`,
+      ].filter(Boolean).join(" · ");
+      return el("div", { class: "panel repo" },
+        el("div", { class: "head" }, el("div", {}, el("div", { class: "name" }, r.name), el("div", { class: "url" }, r.url)), chip(r)),
+        el("div", { class: "muted" }, facts),
+        r.last && !r.last.ok ? el("div", { class: "muted", style: "color: var(--bad)" }, r.last.error) : null,
+        el("div", { class: "row" },
+          el("button", { class: "primary", onclick: () => act(() => tool("repo_backup_run", { repo: r.id })) }, t("now")),
+          el("button", { onclick: () => act(() => tool("repo_backup_save", { repo: { id: r.id, paused: !r.paused } })) }, r.paused ? t("resume") : t("pause")),
+          el("button", { onclick: () => act(async () => { const v = await tool("repo_backup_check_restore", { repo: r.id }); say(`${t("restoreOk")}: ${v.refs} refs · ${v.commit}`); }) }, t("check")),
+          el("button", { onclick: () => { const v = globalThis.prompt(t("askToken")); if (v !== null) act(() => tool("repo_backup_set_token", { repo: r.id, token: v })); } }, `${t("setToken")}${r.hasToken ? " ✓" : ""}`),
+          el("button", { class: "danger", onclick: () => { if (globalThis.confirm(t("askRemove"))) act(() => tool("repo_backup_save", { remove: r.id })); } }, t("remove")),
+        ));
+    }
+
+    async function load() {
+      state = await tool("repo_backup_status");
+      $("pauseAll").textContent = state.paused ? t("resumeAll") : t("pauseAll");
+      if (document.activeElement?.tagName !== "INPUT") {
+        $("every").value = state.everyHours;
+        $("keep").value = state.keep;
+        $("target").value = state.target;
+      }
+      $("repos").replaceChildren(...(state.repos.length ? state.repos.map(repoCard) : [el("div", { class: "panel empty" }, t("empty"))]));
+      const names = Object.fromEntries(state.repos.map((r) => [r.id, r.name]));
+      $("hist").replaceChildren(...state.history.map((h) => el("tr", {},
+        el("td", {}, when(h.at)),
+        el("td", {}, names[h.repo] ?? h.repo),
+        el("td", {}, h.kind === "backup" ? t("backup") : t("restore")),
+        h.ok ? el("td", {}, `${t("ok")}${h.bytes ? ` · ${size(h.bytes)}` : ""}${h.ms ? ` · ${Math.round(h.ms / 1000)}s` : ""}`) : el("td", { class: "err" }, h.error ?? t("failed")),
+      )));
+      if (state.repos.some((r) => r.running)) setTimeout(load, 4000);
+    }
+
+    $("pauseAll").onclick = () => act(() => tool("repo_backup_save", { paused: !state.paused }));
+    $("runAll").onclick = () => act(() => tool("repo_backup_run"));
+    $("saveSettings").onclick = () => act(async () => {
+      await tool("repo_backup_save", { everyHours: Number($("every").value), keep: Number($("keep").value), target: $("target").value });
+      say(t("saved"));
+    });
+    $("add").onclick = () => act(async () => {
+      const s = await tool("repo_backup_save", { repo: { name: $("newName").value, url: $("newUrl").value } });
+      const added = s.repos.at(-1);
+      if ($("newToken").value && added) await tool("repo_backup_set_token", { repo: added.id, token: $("newToken").value });
+      for (const id of ["newName", "newUrl", "newToken"]) $(id).value = "";
+    });
+
+    kesher.call("info").then((i) => {
+      he = i.locale === "he";
+      if (he) document.dir = "rtl";
+      if (he) for (const n of document.querySelectorAll("[data-t]")) n.textContent = t(n.dataset.t);
+      if (he) for (const n of document.querySelectorAll("[data-p]")) n.placeholder = t(n.dataset.p);
+      return load();
+    }).catch((e) => say(String(e.message ?? e)));
+  </script>
+</body>
+</html>

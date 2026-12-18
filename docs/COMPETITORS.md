@@ -381,3 +381,18 @@ Draft (Hebrew first, English under it; fill the screenshot and the link at relea
 - One screenshot: the task board with two agents running and the quota strip.
 - The five questions: (1) Which of your subscriptions would you connect first? (2) What would you hand to an agent at night? (3) What stopped you from running a local model so far? (4) What should the phone do for the computer that it does not? (5) What one thing would make you uninstall it?
 - Close: the download link, "Hebrew and English", and where to answer (the post's comments or the feedback form).
+
+## GitSave (repo backups; checked 18.12, task r-20261215-159)
+
+[GitSave](https://github.com/TimWitzdam/GitSave) (Apache-2.0, free) backs up Git repos on a schedule: a web UI with a
+job per repo, a cron schedule, how many backups to keep, pause and resume, a history of runs, and an SMB share as the
+target. Its gaps for us: it needs Docker and its own web server, a login of its own, and tokens kept in its database.
+
+| GitSave | KesherAI | Status |
+| --- | --- | --- |
+| Job per repo, cron schedule, keep N, pause/resume, history | Side app `plugins/repo-backup` (no build step, no Docker, nothing from the core): every N hours, keep N snapshot bundles, pause all or one repo, history of backups and restore checks | ⏳ |
+| Backup = an archive of a fresh clone | A mirror clone once, then `git remote update --prune`; each snapshot is a `git bundle --all` (one file; cloning the bundle restores it) | ✅ |
+| No proof a backup restores | "Check restore": clones the newest bundle into a temp folder and runs `git fsck` | ✅ |
+| Tokens in its database | Encrypted on this computer (AES-256-GCM, key file beside them in the plugin's data folder), never in git, the URL or git's config: given to git as an HTTP header for one command | ✅ |
+| SMB target | Any folder (default `E:\KesherAI\repo-backups` when E: exists); an SMB share works as a `\\server\share` path | 🟡 |
+| Web UI with its own login | A KesherAI page (`#/p/repo-backup/backups`), so it opens on the phone over remote with the app's own sign-in | ⏳ |

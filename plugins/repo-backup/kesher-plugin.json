@@ -1,0 +1,13 @@
+{
+  "id": "repo-backup",
+  "name": "Repo backups",
+  "version": "0.1.0",
+  "description": "Backs up Git repos on a schedule (a mirror plus the last N snapshot bundles), with pause and resume, history and a restore check. No Docker, no build step. Inspired by GitSave (Apache-2.0).",
+  "author": "KesherAI contributors",
+  "main": "app.mjs",
+  "kesher": { "apiVersion": 1 },
+  "permissions": ["filesystem", "shell", "network"],
+  "ui": {
+    "pages": [{ "id": "backups", "title": "Repo backups", "icon": "🗄", "file": "ui/backups.html" }]
+  }
+}

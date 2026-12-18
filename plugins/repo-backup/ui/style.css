@@ -1,0 +1,39 @@
+/* Plugin pages get no styles from the app; these match its look (same tokens as example-notes). */
+:root { color-scheme: dark; --bg: #0f1420; --panel: #131927; --raised: #1f2840; --border: #232c42; --text: #e8ecf4; --muted: #9aa3b8; --accent: #8b9cff; --ok: #5fd39a; --bad: #ff7b8a; --warn: #f2c45e; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); font: 15px/1.55 system-ui, sans-serif; max-width: 980px; }
+h1 { font-size: 22px; font-weight: 500; margin: 0; }
+h2 { font-size: 16px; font-weight: 500; margin: 22px 0 8px; }
+button, input { font: inherit; color: var(--text); }
+button { min-height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--raised); cursor: pointer; }
+button.primary { background: var(--accent); color: var(--bg); border: 0; }
+button.danger { color: var(--bad); }
+button:disabled { opacity: .5; cursor: default; }
+input { height: 38px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); min-width: 0; }
+input.num { width: 80px; }
+.top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.muted { color: var(--muted); font-size: 13px; }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-top: 12px; }
+.settings label { display: flex; gap: 6px; align-items: center; }
+.settings .grow { flex: 1 1 260px; }
+.settings .grow input { flex: 1; }
+.repo { display: grid; gap: 8px; }
+.repo .head { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.repo .name { font-weight: 500; }
+.repo .url { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; background: var(--raised); font-size: 13px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.ok .dot { background: var(--ok); } .bad .dot { background: var(--bad); } .paused .dot { background: var(--warn); } .run .dot { background: var(--accent); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: start; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+td.err { color: var(--bad); overflow-wrap: anywhere; }
+.empty { color: var(--muted); padding: 18px; text-align: center; }
+#msg { min-height: 20px; }
+/* Phone (works over remote too): one column, full-width buttons, bigger touch targets. */
+@media (max-width: 600px) {
+  body { padding: 12px; }
+  button, input { min-height: 44px; }
+  .repo .row button { flex: 1 1 45%; }
+  .hide-phone { display: none; }
+}

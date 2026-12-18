@@ -1,0 +1,71 @@
+{
+ "group": "כל הכלים · All tools",
+ "now": "2026-12-18T09:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/plugins/ui",
+   "json": {
+    "pages": [
+     { "pluginId": "repo-backup", "id": "backups", "title": "Repo backups", "icon": "🗄", "file": "ui/backups.html", "layout": "page", "uses": [] }
+    ],
+    "panels": [],
+    "surfaces": [],
+    "styles": [],
+    "composerActions": [],
+    "filesKey": "local"
+   }
+  },
+  {
+   "url": "**/api/tools/repo_backup_status",
+   "method": "POST",
+   "json": {
+    "result": {
+     "everyHours": 24,
+     "keep": 7,
+     "paused": false,
+     "target": "E:\\KesherAI\\repo-backups",
+     "repos": [
+      {
+       "id": "kesherai", "name": "KesherAI", "url": "https://github.com/example/KesherAI.git", "paused": false, "hasToken": true, "running": false,
+       "snapshots": ["kesherai-20261218-020000.bundle", "kesherai-20261217-020000.bundle", "kesherai-20261216-020000.bundle", "kesherai-20261215-020000.bundle", "kesherai-20261214-020000.bundle", "kesherai-20261213-020000.bundle", "kesherai-20261212-020000.bundle"],
+       "last": { "at": 1766023200000, "repo": "kesherai", "kind": "backup", "ok": true, "bytes": 412000000, "ms": 48000 },
+       "nextAt": 1766109600000
+      },
+      {
+       "id": "game-jam", "name": "Game jam", "url": "https://github.com/example/game-jam.git", "paused": true, "hasToken": false, "running": false,
+       "snapshots": ["game-jam-20261210-020000.bundle", "game-jam-20261209-020000.bundle"],
+       "last": { "at": 1765332000000, "repo": "game-jam", "kind": "backup", "ok": true, "bytes": 38000000, "ms": 6000 },
+       "nextAt": null
+      },
+      {
+       "id": "notes-site", "name": "Notes site", "url": "https://github.com/example/notes-site.git", "paused": false, "hasToken": false, "running": false,
+       "snapshots": [],
+       "last": { "at": 1766023260000, "repo": "notes-site", "kind": "backup", "ok": false, "error": "git clone: remote: Repository not found. (private? add a token)", "ms": 900 },
+       "nextAt": 1766109660000
+      }
+     ],
+     "history": [
+      { "at": 1766024000000, "repo": "kesherai", "kind": "restore-check", "ok": true, "refs": 214, "commit": "96d8ce8 0.6.658" },
+      { "at": 1766023260000, "repo": "notes-site", "kind": "backup", "ok": false, "error": "git clone: remote: Repository not found. (private? add a token)", "ms": 900 },
+      { "at": 1766023200000, "repo": "kesherai", "kind": "backup", "ok": true, "bytes": 412000000, "ms": 48000 },
+      { "at": 1765936800000, "repo": "kesherai", "kind": "backup", "ok": true, "bytes": 410000000, "ms": 51000 }
+     ]
+    }
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "RepoBackup",
+   "title": "גיבוי ריפואים (תוכנה צדדית, בהשראת GitSave): השהיית הכול וגיבוי עכשיו למעלה, כל כמה שעות / כמה עותקים / תיקייה, כרטיס לכל ריפו (מצב, אחרון, הבא, עותקים, גיבוי עכשיו, השהיה, בדיקת שחזור, טוקן מוצפן), הוספת ריפו והיסטוריה. בטלפון: עמודה אחת וכפתורים גדולים",
+   "titleEn": "Repo backups (side app, after GitSave): pause all and back up now on top; every N hours / keep N copies / folder; a card per repo (state, last, next, copies, back up now, pause, check restore, encrypted token); add a repo; history. Phone: one column, big buttons",
+   "route": "#/p/repo-backup/backups",
+   "viewports": ["desktop", "phone"],
+   "height": { "desktop": 1100, "phone": 1600 },
+   "steps": [
+    { "wait": "iframe.plugin-frame" },
+    { "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .repo" }
+   ]
+  }
+ ]
+}
