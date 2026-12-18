@@ -1082,6 +1082,8 @@ export const KesherConfigSchema = z.object({
     .prefault({}),
   /** Parts of KesherAI turned off (Settings → Parts); see PARTS in @kesher/shared. Missing = on. */
   parts: z.record(z.string(), z.boolean()).prefault({}),
+  /** When each part starts (Settings › Computer › What starts at start-up); see STARTUP_PARTS in @kesher/shared. Missing = its default. Read at start. */
+  startup: z.record(z.string(), z.enum(["boot", "first-use", "off"])).prefault({}),
   /** Target phones for builds (Settings → For developers → Target phones). */
   phones: z
     .object({

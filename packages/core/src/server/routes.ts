@@ -7,7 +7,8 @@ import { roomRoutes } from "../routes/rooms.js";
 import { SceneRooms } from "../scene-rooms.js";
 import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
-import { features } from "@kesher/shared";
+import { features, startupMode } from "@kesher/shared";
+import { startupRoutes } from "../routes/startup.js";
 import type { ApiKeys } from "../api-keys.js";
 import type { CanvasStore } from "../canvas.js";
 import type { ChatTimers } from "../chat-timers.js";
@@ -366,8 +367,10 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await browserRoutes(app, services);
   await comfyUiRoutes(app, services);
   await partsRoutes(app, services);
+  startupRoutes(app, services);
   await telegramRoutes(app, telegram);
-  telegram.start();
+  // Settings › What starts at start-up: "off" leaves the bot stopped until the next start.
+  if (startupMode(services.config.startup, "telegram") !== "off") telegram.start();
   if (services.hub) {
     await hubRoutes(app, services.hub);
     services.hub.start();

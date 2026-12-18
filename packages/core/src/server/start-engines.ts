@@ -8,6 +8,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import type { FastifyInstance } from "fastify";
 import type { ProviderRegistry } from "@kesher/providers";
+import { startupMode } from "@kesher/shared";
 import type { ComfyManager } from "../comfy-manager.js";
 import type { KesherConfig } from "../config.js";
 import type { FaultLog } from "../fault-log.js";
@@ -167,7 +168,10 @@ export function startEngines(p: { app: FastifyInstance; services: KesherServices
   if (last && existsSync(last) && engine.status().installed) services.registerEngineProvider();
   // Nothing heavy at start (Roee, 2026-11-21): the last model comes back at start only when it is kept loaded
   // (Settings → load on demand → chat model: keep loaded); otherwise the first message loads it through the guard.
-  if (config.engines.autoLoadLast && config.guard.unloadAfterMinutes === 0 && !afterTerminate && !config.engines.lastUnloaded && last && existsSync(last) && engine.status().installed) {
+  // Settings › What starts at start-up decides when it was chosen there; otherwise the older rule above.
+  const chosen = config.startup?.["chat-model"];
+  const atBoot = chosen ? startupMode(config.startup, "chat-model") === "boot" : config.engines.autoLoadLast && config.guard.unloadAfterMinutes === 0;
+  if (atBoot && !afterTerminate && !config.engines.lastUnloaded && last && existsSync(last) && engine.status().installed) {
     startLoad = loadModel(services, last, undefined, { kind: "startup" })
       .catch((err) => engine.fail(err))
       .finally(() => (startLoad = undefined));

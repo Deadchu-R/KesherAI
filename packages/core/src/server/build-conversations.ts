@@ -53,7 +53,7 @@ import { distillAsk, llamaOnDemand } from "../distill-model.js";
 import { parkChatFor, vramShort } from "../slot-park.js";
 import { type AgentTool } from "@kesher/agent";
 import { ComfyUIProvider } from "@kesher/providers";
-import { cleanAppearance, type JobProgress } from "@kesher/shared";
+import { cleanAppearance, startupMode, type JobProgress } from "@kesher/shared";
 import { existsSync, statSync } from "node:fs";
 import { readFile as readFileFs, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -183,7 +183,10 @@ export function buildConversations(p: ConversationParts): ConversationManager {
     if (!registry.permitted("comfyui")) throw new Error("ComfyUI is turned off by business mode.");
     if (comfy.status().running) return;
     const up = await fetch(`${comfy.status().url}/system_stats`, { signal: AbortSignal.timeout(1500) }).then((r) => r.ok, () => false);
-    if (!up) await comfy.start();
+    if (up) return;
+    // Settings › What starts at start-up: "off" never starts it by itself.
+    if (startupMode(config.startup, "comfyui") === "off") throw new Error("The image engine is off in Settings › Computer › What starts at start-up.");
+    await comfy.start();
   };
   /** The files ComfyUI lists in one of its model folders. */
   const comfyList = (folder: string) => fetch(`${comfy.status().url}/models/${folder}`).then((r) => (r.ok ? (r.json() as Promise<string[]>) : []), () => [] as string[]);

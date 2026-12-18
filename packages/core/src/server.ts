@@ -30,7 +30,7 @@ import { clearCodeIntelCache } from "@kesher/agent";
 import { ensureMemoryWatchdog, registerCache } from "./memory-watchdog.js";
 import { BUILT_IN_FACTORIES, onUsageTelemetry, ProviderRegistry } from "@kesher/providers";
 import { DownloadManager } from "@kesher/downloads";
-import { ASSIGN_CHOICES, beaconSecret, branding, BurnTracker, buildProviderQuotas, cleanQuietHint, features, inAutonomousWindow, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL } from "@kesher/shared";
+import { ASSIGN_CHOICES, beaconSecret, branding, BurnTracker, buildProviderQuotas, cleanQuietHint, features, inAutonomousWindow, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL, startupMode } from "@kesher/shared";
 import type { HelperRunInfo } from "@kesher/shared";
 import { privacyContext } from "./privacy-guard.js";
 import { saveConfig } from "./config.js";
@@ -676,7 +676,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   if (existsSync(terminatedFile)) rmSync(terminatedFile, { force: true });
   // Load on demand (Roee, 2026-11-21): ComfyUI starts with the first job that needs it; at start only when it is kept
   // running (Settings → load on demand → ComfyUI: keep).
-  if (config.comfyui.autoStart && config.guard.idleComfy === 0 && config.parts.nodes !== false && !afterTerminate) void comfy.start().catch(() => undefined);
+  // Settings › What starts at start-up decides when it was chosen there; otherwise the older rule.
+  const comfyAtBoot = config.startup?.comfyui ? startupMode(config.startup, "comfyui") === "boot" : config.comfyui.autoStart && config.guard.idleComfy === 0;
+  if (comfyAtBoot && config.parts.nodes !== false && !afterTerminate) void comfy.start().catch(() => undefined);
   semantic = new Semantic({
     config,
     registry,
@@ -726,7 +728,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     reader: () => (browser.status().pane ? (url, signal) => browser.call<PageRead | undefined>("private-read", { url }, signal) : undefined),
     log: (host, ok, note) => browser.log.add({ tool: "travel_search", site: host, ok, note }),
   });
-  travel.watches.start();
+  // Settings › What starts at start-up: "off" leaves the price watches stopped until the next start.
+  if (startupMode(config.startup, "travel") !== "off") travel.watches.start();
   // While an update waits for a free moment no new agent run starts (inbox, work loop, routines): update-drain.ts.
   const updateDrain = new UpdateDrain();
   // The low-space guard (drive-guard.ts): no new agent task starts while the system drive is almost full.

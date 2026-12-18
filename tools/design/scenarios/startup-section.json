@@ -1,0 +1,38 @@
+{
+ "group": "הגדרות · Settings",
+ "now": "2026-12-18T10:00:00Z",
+ "boards": [
+  {
+   "id": "StartupSectionDefault",
+   "title": "הגדרות › המחשב וכרטיס המסך: מה עולה בהדלקה — הליבה נעולה עם הסבר, מודל הצ'אט ומנוע התמונות בשימוש הראשון, טלגרם בהדלקה, מעקב טיסות כבוי",
+   "titleEn": "Settings › Computer and graphics card: What starts at start-up — the core locked with why, the chat model and the image engine on first use, Telegram at start-up, flight watches off",
+   "route": "#/settings/computer/startup",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/startup",
+     "method": "GET",
+     "json": {
+      "parts": [
+       { "id": "ui", "he": "הממשק", "en": "The interface", "whatHe": "השרת המקומי שמגיש את הדפים ואת הצ'אט.", "whatEn": "The local server that serves the pages and the chat.", "ramMb": 250, "modes": ["boot"], "default": "boot", "lockedHe": "הליבה: בלעדיה אין ממשק, אין גישה מהטלפון ואין חיבור לכלים, ולכן היא תמיד עולה בהדלקה.", "lockedEn": "The core: without it there is no interface, no phone access and no tools, so it always starts at start-up.", "mode": "boot" },
+       { "id": "remote", "he": "גישה מרחוק", "en": "Remote access", "whatHe": "הטלפון והשעון מתחברים למחשב.", "whatEn": "The phone and the watch connect to the computer.", "ramMb": 40, "modes": ["boot"], "default": "boot", "lockedHe": "הליבה: בלעדיה אין ממשק, אין גישה מהטלפון ואין חיבור לכלים, ולכן היא תמיד עולה בהדלקה.", "lockedEn": "The core: without it there is no interface, no phone access and no tools, so it always starts at start-up.", "mode": "boot" },
+       { "id": "connector", "he": "המחבר", "en": "The connector", "whatHe": "מחבר את הכלים, התוספים והמחשבים האחרים.", "whatEn": "Connects the tools, the plugins and your other computers.", "ramMb": 30, "modes": ["boot"], "default": "boot", "lockedHe": "הליבה: בלעדיה אין ממשק, אין גישה מהטלפון ואין חיבור לכלים, ולכן היא תמיד עולה בהדלקה.", "lockedEn": "The core: without it there is no interface, no phone access and no tools, so it always starts at start-up.", "mode": "boot" },
+       { "id": "chat-model", "he": "מודל הצ'אט האחרון", "en": "The last chat model", "whatHe": "המודל המקומי שהיה טעון בפעם הקודמת. בשימוש הראשון: נטען עם ההודעה הראשונה.", "whatEn": "The local model loaded last time. On first use: it loads with the first message.", "ramMb": 9716, "modes": ["boot", "first-use"], "default": "first-use", "mode": "first-use" },
+       { "id": "comfyui", "he": "מנוע התמונות (ComfyUI)", "en": "Image engine (ComfyUI)", "whatHe": "יוצר תמונות ווידאו. כבוי: לא עולה לבד, גם לא לעבודה.", "whatEn": "Makes pictures and video. Off: never starts by itself, not even for a job.", "ramMb": 1500, "modes": ["boot", "first-use", "off"], "default": "first-use", "mode": "first-use" },
+       { "id": "telegram", "he": "בוט הטלגרם", "en": "Telegram bot", "whatHe": "מקבל הודעות מטלגרם, כשהוא מוגדר.", "whatEn": "Receives messages from Telegram, when it is set up.", "ramMb": 20, "modes": ["boot", "off"], "default": "boot", "mode": "boot" },
+       { "id": "travel", "he": "מעקב טיסות ומלונות", "en": "Flight and hotel watches", "whatHe": "בודק מחירים לפי המעקבים שלך.", "whatEn": "Checks prices for your watches.", "ramMb": 30, "modes": ["boot", "off"], "default": "boot", "mode": "off" }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}
