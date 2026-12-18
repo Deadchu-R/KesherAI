@@ -108,6 +108,25 @@ test("install unpacks the bundle, adds a server that stays off until required se
   await assert.rejects(() => s.resolve(entry), /Fill in the settings first: API key/);
 });
 
+test("the pre-install audit says what a bundle runs and asks for, and writes nothing", async () => {
+  const { dir, servers, store: s } = await store();
+  const a = await s.audit(bundle());
+  assert.equal(a.id, "ext-my-tool");
+  assert.equal(a.files, 2);
+  assert.ok(a.runs.command.startsWith("node"));
+  assert.deepEqual(a.tools.map((t) => t.name), ["do_it"]);
+  assert.equal(a.fields.find((f) => f.key === "api_key")?.sensitive, true);
+  assert.equal(a.sandbox.network, false);
+  assert.equal(a.replaces, undefined);
+  assert.equal(servers.size, 0);
+  assert.deepEqual(await s.list(), []);
+  await assert.rejects(() => readFile(join(dir, a.id, "extension.json"), "utf8"));
+  await assert.rejects(() => s.audit(zipSync({ "server/index.js": strToU8("x") })), /no manifest.json/);
+  // Auditing a newer version of an installed extension names the version it replaces.
+  await s.install(bundle());
+  assert.equal((await s.audit(bundle(manifestJson({ version: "2.0.0" })))).replaces, "1.2.0");
+});
+
 test("a sensitive setting is stored sealed, never shown again, and reaches the server only when it starts", async () => {
   const { dir, servers, store: s } = await store();
   const { id, runHash } = await s.install(bundle());

@@ -305,6 +305,20 @@ export interface ExtensionInfo {
   installedAt: string;
 }
 
+/**
+ * The pre-install permission audit of a bundle (see `ExtensionStore.audit`): what it would run and ask for, before
+ * anything is written. Field defaults are the manifest's; no setting value is in it.
+ */
+export interface ExtensionAudit extends Pick<ExtensionInfo, "id" | "name" | "displayName" | "version" | "description" | "author" | "type" | "runtimes" | "tools" | "runs" | "sandbox" | "signature"> {
+  /** The settings it will ask for (a `sensitive` one is sealed by the system's protection, never in `mcp.json`). */
+  fields: Array<McpbField & { key: string }>;
+  /** How many files the bundle has and their size in bytes. */
+  files: number;
+  size: number;
+  /** The installed version this file replaces (an update keeps its settings, but needs a new approval). */
+  replaces?: string;
+}
+
 /** What is saved for one extension (`extension.json`). */
 interface Saved {
   manifest: McpbManifest;
@@ -452,6 +466,52 @@ export class ExtensionStore {
       // The signature block is cut off before unpacking, so its bytes are never read as part of the ZIP.
       const { content, signature } = checkMcpbSignature(bytes);
       return await this.installFiles(readZip(content), {}, signature);
+    } catch (e) {
+      if (e instanceof ZipRefused) throw new McpbError(e.message);
+      throw e;
+    }
+  }
+
+  /**
+   * The pre-install permission audit (r-20261205-48): reads a `.mcpb` / `.dxt` file the way {@link install} does and says
+   * what it would run and ask for, without writing or starting anything. The page shows it before the user installs.
+   *
+   * @param bytes - The file.
+   * @returns What the bundle asks for.
+   * @throws {McpbError} When the file is not a safe, valid extension.
+   */
+  async audit(bytes: Uint8Array): Promise<ExtensionAudit> {
+    try {
+      const { content, signature } = checkMcpbSignature(bytes);
+      const files = readZip(content);
+      const mf = files.get("manifest.json");
+      if (!mf) throw new McpbError("The file has no manifest.json at its top.");
+      const manifest = parseManifest(new TextDecoder().decode(mf));
+      if (!files.has(manifest.entryPoint)) throw new McpbError(`The entry point ${manifest.entryPoint} is not in the bundle.`);
+      const id = ExtensionStore.idOf(manifest.name);
+      const old = await this.read(id);
+      const sb = await this.sandbox?.status();
+      const over = manifest.overrides[process.platform as McpbPlatform];
+      let size = 0;
+      for (const data of files.values()) size += data.byteLength;
+      return {
+        id,
+        name: manifest.name,
+        displayName: manifest.displayName,
+        version: manifest.version,
+        description: manifest.description,
+        ...(manifest.author ? { author: manifest.author } : {}),
+        type: manifest.type,
+        runtimes: manifest.runtimes,
+        tools: manifest.tools,
+        fields: Object.entries(manifest.userConfig).map(([key, f]) => ({ key, ...f })),
+        runs: { command: over?.command ?? manifest.config.command, args: over?.args ?? manifest.config.args },
+        files: files.size,
+        size,
+        sandbox: { state: sb?.active ? "on" : (sb?.reason ?? "no-tool"), ...(sb?.active && sb.tool ? { tool: sb.tool } : {}), network: old ? old.network !== false : false },
+        ...(signature ? { signature } : {}),
+        ...(old ? { replaces: old.manifest.version } : {}),
+      };
     } catch (e) {
       if (e instanceof ZipRefused) throw new McpbError(e.message);
       throw e;

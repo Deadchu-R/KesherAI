@@ -50,6 +50,26 @@ export interface Ext {
   signature?: ExtSignature;
 }
 
+/** The pre-install permission audit of a `.mcpb` file (`POST /api/extensions/audit`): nothing is installed yet. */
+export interface ExtAudit {
+  id: string;
+  displayName: string;
+  version: string;
+  description: string;
+  author?: string;
+  type: string;
+  tools: Array<{ name: string; description: string }>;
+  /** The settings it will ask for (no values). */
+  fields: Array<Omit<ExtField, "value" | "has">>;
+  runs: { command: string; args: string[] };
+  files: number;
+  size: number;
+  sandbox: PluginSandboxInfo;
+  signature?: ExtSignature;
+  /** The installed version this file replaces. */
+  replaces?: string;
+}
+
 /** An installed Claude Code plugin. */
 export interface Plug {
   name: string;
@@ -109,6 +129,7 @@ export function ClaudeExtensions() {
   const [markets, setMarkets] = useState<Market[]>([]);
   const [busy, setBusy] = useState("");
   const [form, setForm] = useState<Ext | null>(null);
+  const [pending, setPending] = useState<{ file: File; audit: ExtAudit } | null>(null);
   const [view, setView] = useState<Plug | null>(null);
   const [drag, setDrag] = useState(false);
   const [source, setSource] = useState("");
@@ -145,10 +166,21 @@ export function ClaudeExtensions() {
     }
   };
 
-  /** Sends the picked or dropped file as it is (the server checks it before it unpacks anything). */
-  const install = (f: File | undefined) => {
+  /** The pre-install permission audit: the server reads the picked or dropped file and says what it asks for; nothing is installed yet. */
+  const audit = (f: File | undefined) => {
     if (!f) return;
     if (!/\.(mcpb|dxt)$/i.test(f.name)) return toast(L("זה לא קובץ .mcpb או .dxt.", "That is not a .mcpb or .dxt file."));
+    void act("audit", async () => {
+      const res = await fetch(withToken("/api/extensions/audit"), { method: "POST", headers: { "content-type": "application/x-mcpb" }, body: f });
+      const j = (await res.json().catch(() => ({}))) as { audit?: ExtAudit; error?: string };
+      if (!res.ok || !j.audit) throw new Error(j.error ?? L("לא הצלחנו לקרוא את הקובץ.", "Could not read the file."));
+      setPending({ file: f, audit: j.audit });
+    });
+  };
+
+  /** Sends the audited file as it is (the server checks it again before it unpacks anything). */
+  const install = (f: File) => {
+    setPending(null);
     void act("install", async () => {
       const res = await fetch(withToken("/api/extensions/install"), { method: "POST", headers: { "content-type": "application/x-mcpb" }, body: f });
       const j = (await res.json().catch(() => ({}))) as { extension?: Ext; error?: string };
@@ -171,11 +203,11 @@ export function ClaudeExtensions() {
 
       <h3>{L("הרחבות (.mcpb)", "Extensions (.mcpb)")}</h3>
       {!remote && (
-        <button type="button" className={`claude-drop${drag ? " on" : ""}`} disabled={busy === "install"} onClick={() => file.current?.click()} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); install(e.dataTransfer.files[0]); }}>
-          {busy === "install" ? L("מתקין…", "Installing…") : L("גררו קובץ .mcpb לכאן, או לחצו לבחירה", "Drop a .mcpb file here, or tap to pick one")}
+        <button type="button" className={`claude-drop${drag ? " on" : ""}`} disabled={busy === "audit" || busy === "install"} onClick={() => file.current?.click()} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); audit(e.dataTransfer.files[0]); }}>
+          {busy === "audit" ? L("בודק…", "Checking…") : busy === "install" ? L("מתקין…", "Installing…") : L("גררו קובץ .mcpb לכאן, או לחצו לבחירה", "Drop a .mcpb file here, or tap to pick one")}
         </button>
       )}
-      <input ref={file} type="file" accept=".mcpb,.dxt" hidden onChange={(e) => { install(e.target.files?.[0]); e.target.value = ""; }} />
+      <input ref={file} type="file" accept=".mcpb,.dxt" hidden onChange={(e) => { audit(e.target.files?.[0]); e.target.value = ""; }} />
       {exts.length === 0 && <p className="muted small">{L("עוד לא הותקנו הרחבות.", "No extensions installed yet.")}</p>}
       {exts.map((x) => (
         <div key={x.id} className="mcp-row">
@@ -273,9 +305,50 @@ export function ClaudeExtensions() {
       )}
       <a className="small" href="#/claude-import">{L("ייבוא מ-Claude: הרחבות, תוספים, כישורים ופקודות שכבר יש לכם", "Import from Claude: the extensions, plugins, skills and commands you already have")}</a>
 
+      {pending && <AuditCard audit={pending.audit} onCancel={() => setPending(null)} onInstall={() => install(pending.file)} />}
       {form && <ExtensionForm ext={form} url={`/api/extensions/${form.id}/config`} onClose={() => setForm(null)} onSaved={async () => { setForm(null); await load(); }} />}
       {view && <PluginView plugin={view} remote={remote} onClose={() => setView(null)} onChanged={load} />}
     </section>
+  );
+}
+
+/**
+ * The pre-install permission audit card: what the bundle runs, the tools it says it has, the settings it will ask for
+ * (secret ones marked: they are stored sealed by the system's protection), its signature and sandbox. Installing writes
+ * the files only; the program still waits for the approval on its row.
+ */
+function AuditCard({ audit: a, onCancel, onInstall }: { audit: ExtAudit; onCancel: () => void; onInstall: () => void }) {
+  const kb = Math.max(1, Math.round(a.size / 1024));
+  return (
+    <div className="dialog-backdrop" role="presentation" onClick={onCancel}>
+      <div className="dialog card stack ext-audit" role="dialog" aria-modal="true" aria-label={L("בדיקת הרשאות לפני התקנה", "Permission check before installing")} onClick={(e) => e.stopPropagation()}>
+        <strong dir="auto">{L(`לפני התקנה: ${a.displayName}`, `Before installing: ${a.displayName}`)} <span className="muted small mono">v{a.version}</span></strong>
+        {a.author && <span className="muted small" dir="auto">{L("מאת ", "By ")}{a.author}</span>}
+        {a.replaces && <p className="small" dir="auto">{L(`מחליף את גרסה ${a.replaces}. ההגדרות נשמרות, וצריך לאשר שוב את ההרצה.`, `Replaces version ${a.replaces}. Its settings are kept; running it needs a new approval.`)}</p>}
+        <p className="muted small" dir="auto">{a.description}</p>
+        <SignatureBadge sig={a.signature} />
+        <SandboxBadge info={a.sandbox} kind="extension" />
+        <p className="small" dir="auto">{a.sandbox.network ? L("רשת: פתוחה (כמו בגרסה המותקנת).", "Network: open (as the installed version had it).") : L("רשת: סגורה עד שתפתחו אותה.", "Network: closed until you open it.")}</p>
+        <p className="small" dir="auto">{L("התוכנה שתרוץ במחשב (רק אחרי שתאשרו):", "The program it runs on this computer (only after you approve it):")}</p>
+        <code className="mono small" dir="ltr">{[a.runs.command, ...a.runs.args].join(" ")}</code>
+        <p className="muted small" dir="auto">{L(`סוג: ${a.type} · ${a.files} קבצים · ${kb} KB`, `Type: ${a.type} · ${a.files} files · ${kb} KB`)}</p>
+        {a.tools.length > 0 && <p className="muted small" dir="auto">{L("כלים שהיא מצהירה עליהם: ", "Tools it says it has: ")}{a.tools.map((t) => t.name).join(", ")}</p>}
+        {a.fields.length > 0 && (
+          <div className="stack">
+            <span className="small" dir="auto">{L("הגדרות שהיא תבקש:", "Settings it will ask for:")}</span>
+            <ul className="small">
+              {a.fields.map((f) => (
+                <li key={f.key} dir="auto">{f.title}{f.required ? " *" : ""}{f.sensitive ? ` · ${L("סודי: נשמר מוצפן", "secret: stored sealed")}` : ""}{f.type === "directory" ? ` · ${L("תיקייה שהיא תוכל לכתוב בה", "a folder it may write to")}` : f.type === "file" ? ` · ${L("קובץ שהיא תוכל לקרוא", "a file it may read")}` : ""}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div className="row" style={{ justifyContent: "flex-end" }}>
+          <button type="button" onClick={onCancel}>{L("ביטול", "Cancel")}</button>
+          <button type="button" className="primary" onClick={onInstall}>{L("התקן", "Install")}</button>
+        </div>
+      </div>
+    </div>
   );
 }
 
