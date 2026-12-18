@@ -1,5 +1,5 @@
 import type { AgentTool } from "@kesher/agent";
-import { ASK_TOOL, QUICK_LARGE_TOOL, quickLargeQuery } from "@kesher/shared";
+import { ASK_TOOL, DECIDE_TOOL, QUICK_LARGE_TOOL, parseDecide, quickLargeQuery, type DecideInput } from "@kesher/shared";
 import { parseAsk, type AskInput, type AskResult } from "./quick-ask.js";
 
 type QuickLargeAction = "status" | "on" | "off";
@@ -9,6 +9,8 @@ interface QuickChatOps {
   ask(input: AskInput): Promise<AskResult>;
   setModel(id: string, model: string): Promise<{ model?: string }>;
   large(action: QuickLargeAction, end?: { until?: string; hours?: number }): Promise<{ ok: boolean; text: string }>;
+  /** The local decision model (POST /v1/decide): per-option probabilities, or why it may not run now. */
+  decide?(input: DecideInput): Promise<unknown>;
 }
 
 function chatLargeQuery(input: Record<string, unknown>): ReturnType<typeof quickLargeQuery> {
@@ -105,5 +107,22 @@ export function quickChatTools(ops: QuickChatOps): AgentTool[] {
         return { output: result.text };
       },
     },
+    ...(ops.decide
+      ? [
+          {
+            risk: "read" as const,
+            spec: {
+              name: "decide",
+              description: "Ask the local decision model (Nemotron 3.5 Decision 8B) to pick among a fixed list of options; returns each option's probability (POST /v1/decide). Use when the user asks to decide or rank between given options. בחירה בין אפשרויות עם מודל ההחלטות המקומי.",
+              inputSchema: DECIDE_TOOL.inputSchema,
+            },
+            async run(input: Record<string, unknown>) {
+              const q = parseDecide(input);
+              if ("error" in q) throw new Error(q.error);
+              return { output: JSON.stringify(await ops.decide!(q)) };
+            },
+          },
+        ]
+      : []),
   ];
 }

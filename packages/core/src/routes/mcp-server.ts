@@ -8,7 +8,9 @@ import { travelMcpTools } from "../mcp-travel-tools.js";
 import { exposureMcpTools } from "../mcp-exposure-tools.js";
 import { editFromApp, userOnlyApproval } from "../hub-approvals.js";
 import type { FastifyInstance } from "fastify";
-import { branding } from "@kesher/shared";
+import { branding, DECIDE_TOOL, parseDecide } from "@kesher/shared";
+import { DecideBlocked } from "../decision-service.js";
+import { decisionFor } from "./decide.js";
 import type { KesherServices } from "../services.js";
 import { modelTurnFor } from "../conversations.js";
 import { speechTools } from "../speech-tools.js";
@@ -61,7 +63,27 @@ export function summarizeEvents(events: Ev[], since: number, pending: Set<string
 
 /** All the server's tools: its own, the travel searches (read-only), then the Claude connector's task tools (the same desk and opt-in as the hub's). */
 function toolsOf(s: KesherServices): Tool[] {
-  return [...ownTools(s), ...travelMcpTools(s.conversations.travelSearchTools()), ...exposureMcpTools(s.toolExposure), ...connectorTools(s.hub ? (q) => s.hub!.askConnector(q) : undefined, s.leadInbox && s.hub ? { inbox: s.leadInbox, allowed: () => s.hub!.connectorOn() } : undefined)];
+  return [...ownTools(s), decideTool(s), ...travelMcpTools(s.conversations.travelSearchTools()), ...exposureMcpTools(s.toolExposure), ...connectorTools(s.hub ? (q) => s.hub!.askConnector(q) : undefined, s.leadInbox && s.hub ? { inbox: s.leadInbox, allowed: () => s.hub!.connectorOn() } : undefined)];
+}
+
+/** `kesher_decide` (shared DECIDE_TOOL): the local decision model's per-option probabilities, as JSON text. */
+function decideTool(s: KesherServices): Tool {
+  return {
+    name: DECIDE_TOOL.name,
+    description: DECIDE_TOOL.description,
+    inputSchema: DECIDE_TOOL.inputSchema,
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    run: async (args, signal) => {
+      const q = parseDecide(args);
+      if ("error" in q) throw new Error(q.error);
+      try {
+        return text(JSON.stringify(await decisionFor(s).decide(q, signal)));
+      } catch (err) {
+        if (err instanceof DecideBlocked) return text(JSON.stringify({ reason: err.reason, error: err.message }));
+        throw err;
+      }
+    },
+  };
 }
 
 function ownTools(s: KesherServices): Tool[] {

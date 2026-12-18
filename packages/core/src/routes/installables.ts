@@ -7,7 +7,8 @@ import { INSTALLABLES, type InstallableInfo } from "../installables.js";
 import { ensureImageModel, ensureVideoModel, imageModelPick, videoStatus } from "../sdcpp.js";
 import { ensureFfmpeg, ffmpegInstalled } from "../ffmpeg.js";
 import { ensureEngine } from "./engine.js";
-import { PARTS, VISION_MODELS, partOn } from "@kesher/shared";
+import { DECISION_MODELS, PARTS, VISION_MODELS, partOn } from "@kesher/shared";
+import { decisionFor } from "./decide.js";
 import { apply as applyParts } from "./parts.js";
 import { visionServiceOf } from "../vision-service.js";
 import { OPTIONAL_DEPS } from "../optional-deps.js";
@@ -127,6 +128,19 @@ function liveOf(s: KesherServices): Record<string, Live> {
             if (!v) throw new Error("Vision models run in the main KesherAI app.");
             void v.install(m).catch(() => undefined);
           },
+        },
+      ]),
+    ),
+    // The decision model (decision-service.ts): optional, downloaded only from here or the Models screen.
+    ...Object.fromEntries(
+      DECISION_MODELS.map((m): [string, Live] => [
+        m.installId,
+        {
+          ready: async () => !!(await decisionFor(s).file(m)),
+          busy: async () => decisionFor(s).busy(m.id),
+          sizeGb: async () => decisionFor(s).sizeGb(m),
+          approx: true,
+          start: async () => void decisionFor(s).install(m).catch(() => undefined),
         },
       ]),
     ),

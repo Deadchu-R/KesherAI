@@ -6,10 +6,13 @@ import { ComfySection } from "../ComfySection";
 import { useEffect, useState } from "react";
 import { BUILT_IN_CATEGORIES, VISION_CATEGORY, pickSetup, type ResourceLevel } from "@kesher/shared";
 import { VisionModelsSection } from "../settings/VisionModelsSection";
+import { DecisionModelsSection } from "../settings/DecisionModelsSection";
 import { api } from "../api";
 import { getLocale, t, he$ } from "../i18n";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
+/** The Models screen's tab for the optional decision models (DecisionModelsSection). */
+const DECISION_TAB = "decision";
 import { EstimateDetails, RatingBadge, type Estimate } from "../Estimate";
 import { toast } from "../library";
 import { HubBrowser } from "../HubBrowser";
@@ -399,7 +402,7 @@ export function ModelsPage() {
     { id: "video", label: categoryLabel("video"), kinds: ["video"] },
     { id: "music", label: categoryLabel("music"), kinds: ["music"] },
     { id: "speech", label: L("דיבור", "Speech"), kinds: ["speech-to-text", "text-to-speech"] },
-    { id: "more", label: L("עוד", "More"), kinds: ["embedding", "3d", VISION_CATEGORY.id] },
+    { id: "more", label: L("עוד", "More"), kinds: ["embedding", "3d", VISION_CATEGORY.id, DECISION_TAB] },
     { id: "storage", label: t("storage"), kinds: ["storage"] },
   ];
   const group = groups.find((g) => g.kinds.includes(tab)) ?? groups[0]!;
@@ -454,10 +457,11 @@ export function ModelsPage() {
       {(tab === "video" || tab === "speech-to-text" || tab === "text-to-speech" || tab === "embedding") && <ModelKindCard kind={tab} />}
       {(tab === "music" || tab === "3d") && <ComfyOnlyKind kind={tab} />}
       {tab === VISION_CATEGORY.id && <VisionModelsSection compact />}
+      {tab === DECISION_TAB && <DecisionModelsSection />}
       {(tab === "video" || tab === "music" || tab === "3d") && <ComfySection />}
       {current.engine === "soon" && <p className="card muted">{t("engineSoon", { category: current.label })}</p>}
 
-      {tab !== "storage" && tab !== VISION_CATEGORY.id && (
+      {tab !== "storage" && tab !== VISION_CATEGORY.id && tab !== DECISION_TAB && (
         <>
           {local.filter(ofTab).length > 0 && (
             <section className="card stack">
@@ -592,6 +596,7 @@ function BesideButton({ path }: { path: string }) {
 
 function categoryLabel(id: string): string {
   if (id === VISION_CATEGORY.id) return VISION_CATEGORY.label[getLocale() === "he" ? "he" : "en"];
+  if (id === DECISION_TAB) return L("החלטות", "Decision");
   const c = BUILT_IN_CATEGORIES.find((x) => x.id === id);
   return c ? (c.label[getLocale()] ?? c.label.en) : id;
 }

@@ -136,6 +136,7 @@ import { modelRoutes } from "../routes/models.js";
 import { generateRoutes } from "../routes/generate.js";
 import { downloadRoutes } from "../routes/downloads.js";
 import { openAIRoutes } from "../routes/openai.js";
+import { decideRoutes } from "../routes/decide.js";
 import { libraryRoutes } from "../routes/library.js";
 import { partsUpdateRoutes } from "../routes/parts-update.js";
 import { editorUploadRoutes } from "../routes/editor-upload.js";
@@ -171,6 +172,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   if (features.downloads) await downloadRoutes(app, services);
   if (features.openaiCompatibleApi) {
     await openAIRoutes(app, services);
+    await decideRoutes(app, services);
     await anthropicRoutes(app, services);
   }
   await apiKeyRoutes(app, services, apiKeys);
