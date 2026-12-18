@@ -35,6 +35,19 @@ accent #98a3ff, text #ededee, muted #94949c, waiting #f0b37e), Heebo, RTL, 44px 
 - Stage 2: 13–16 and 18 are in (0.6.240–0.6.244); 17 for computers in 0.6.245; 19 already existed.
 
 ## Later (asked by Roee)
+- **antialgorithm for the new design (asked 2026-12-18, board 16, waits for the redesign stage #93):**
+  github.com/mankidev/antialgorithm (MIT) is a skill for agents that pushes a model away from its first, generic
+  choice in creative work (names, UI, logos, posters). Its tools: `seed.py` (random starting points), `moves.py`
+  (a log of moves already made, so they are not repeated), `rough.py` (adds roughness to an SVG) and `check.py`
+  (checks an SVG for text leaving its box, contrast and size; this matches our rule that no text leaves its box).
+  When the redesign starts:
+  1. Give the providers that draw the boards (Gemini, GhostCLI) the skill; the brief line is already in
+     docs/design-prompts/INDEX.md.
+  2. Run `check.py` as a check on the boards in the Designs page (the board-side twin of `scripts/ui-overflow-check.mjs`, which checks the app), and show
+     its findings beside the board, never on it.
+  3. Consider the idea as an optional side tool: off by default, nothing in packages/core or packages/agent depends
+     on it, and KesherAI works the same without it. Read the repo (license, Python needs) before adding anything;
+     no new dependency without asking.
 - **Addressing her right in Hebrew (asked 2026-11-16):** on first start the interface asks how to address you
   (female / male / plural or neutral), and every Hebrew string has the matching form ("כתבי" / "כתוב" / "כתבו",
   "התחילי" / "התחל"), on the computer, in remote and in the phone app; the chat models get the same as a system
