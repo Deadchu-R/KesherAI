@@ -288,6 +288,11 @@ export class BrowserBridge {
   /** The last address the model asked to open in the pane, and when (an automatic tab opens it again for 10 minutes). */
   private lastAsked: { url: string; at: number } | undefined;
 
+  /** Whether a pane command's address is a real web page the pane can open (http/https off KesherAI's own port, not about:blank). */
+  private paneOpens(url: unknown): boolean {
+    return typeof url === "string" && /^https?:\/\/(?!localhost\b|.*\.localhost\b)/i.test(url);
+  }
+
   /**
    * Opens a tab of the model's own in the pane, because a page action came with none open: the address it last asked
    * for (in the last 10 minutes), else a blank page. Logged, so the action log shows why a tab appeared.
@@ -541,7 +546,7 @@ export class BrowserBridge {
       const { browser: _b, ...rest } = args;
       const run = () => this.guarded(action, () => pane(action, rest) as Promise<T>, signal, undefined, paneLimit(action));
       if (action === "open") {
-        if (typeof rest.url === "string" && /^https?:\/\//i.test(rest.url)) this.lastAsked = { url: rest.url, at: Date.now() };
+        if (this.paneOpens(rest.url)) this.lastAsked = { url: String(rest.url), at: Date.now() };
         return run();
       }
       // A page action with no tab of the model's open: open one (blank, or the address it last asked for) and try once more.

@@ -595,8 +595,10 @@ export class BrowserPane {
    * @returns The tab it opened in.
    */
   async open(text: string, tabId?: number, newTab = false, partition?: string, owner: TabOwner = "user", instance?: string): Promise<Tab> {
-    const url = addressFrom(text);
-    if (!paneAllows(url, this.ownPort)) throw new Error("KesherAI's browser opens web pages only (http and https), not KesherAI itself or files.");
+    let url = addressFrom(text);
+    // A command that names an address the pane may not open (the model asked for a KesherAI page or a file) opens a blank
+    // tab instead: the tab matters, the page only fills it (owner "agent": the model's own tab, never the user's).
+    if (!paneAllows(url, this.ownPort)) url = "about:blank";
     const t = newTab || !this.tabs.length ? this.newTab(undefined, { partition, owner, instance }) : this.tab(tabId);
     if (t.owner === "user") this.book.select(t.id);
     this.layout();

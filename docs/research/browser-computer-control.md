@@ -235,7 +235,9 @@ Roee was asleep; these were taken so Phases 0 and 1 could be built, and each can
     `ToolContext.chatId`/`helper` → `BrowserAction.chat`/`helper` → `LiveAction.by`/`chat`).
   - *Robustness:* a page action (run code, click, type, snapshot…) with no model tab opens one (the address it asked
     for in the last 10 min, else `about:blank`) and tries once more (`BrowserBridge.openForAgent`, in `call` and in
-    `paneTabId` for CDP tools); the log says "Opened by KesherAI: the agent acted with no tab open".
+    `paneTabId` for CDP tools); the log says "Opened by KesherAI: the agent acted with no tab open". Only a real web page
+    (http/https off KesherAI's own port) counts as "last asked for"; the pane's `open` on an address it may not open
+    (a KesherAI page, a file) opens a blank tab rather than failing the action.
   - *Lazy:* nothing starts at app start; the picture is only taken while the view is on screen and the pane has an
     agent tab. A real stream (CDP `Page.startScreencast`) is the next step for every tool's live view.
 
