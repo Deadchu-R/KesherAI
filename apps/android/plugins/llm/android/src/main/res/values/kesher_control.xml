@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kesher_control_a11y_description">KesherAI phone control (Mode A): when you give it a goal, the on-device model reads the screen and taps, types or scrolls to reach it, offline. It does nothing until you start a goal, and never pays, deletes or changes security settings.</string>
+</resources>

@@ -163,8 +163,12 @@ public class KesherLlmPlugin extends Plugin {
                 File f = new File(dir(), name);
                 if (!f.exists()) throw new Exception("The model is not downloaded.");
                 if (name.endsWith(".litertlm")) {
-                    if (lm == null) lm = new LiteRtLm(getContext().getCacheDir().getPath());
-                    String usedLm = lm.load(f.getAbsolutePath(), !"cpu".equals(backend));
+                    if (lm == null) lm = sharedLm();
+                    // "auto" negotiates NPU, then GPU, then CPU (shared/phone-control.ts backendOrder).
+                    java.util.List<String> order = "cpu".equals(backend) ? java.util.Arrays.asList("cpu")
+                        : "auto".equals(backend) && lm.hasNpu() ? java.util.Arrays.asList("npu", "gpu", "cpu")
+                        : java.util.Arrays.asList("gpu", "cpu");
+                    String usedLm = lm.load(f.getAbsolutePath(), order, true);
                     lmLoaded = true;
                     loaded = name;
                     JSObject r = new JSObject();
@@ -227,7 +231,8 @@ public class KesherLlmPlugin extends Plugin {
                     stopRequested = true;
                     LlmInferenceSession s = session;
                     if (s != null) try { s.getClass().getMethod("cancelGenerateResponseAsync").invoke(s); } catch (Exception ignored) {}
-                    if (lm != null && lmLoaded) {
+                    // Mode A's foreground service keeps the shared runtime answering in the background: leave it running.
+                    if (lm != null && lmLoaded && !ControlService.isRunning()) {
                         lm.stop();
                         java.util.concurrent.CountDownLatch e = lmEnd;
                         if (e != null) e.countDown();
@@ -502,6 +507,86 @@ public class KesherLlmPlugin extends Plugin {
             closeModel();
             call.resolve();
         });
+    }
+
+    // ---------- Mode A: the phone controls itself offline with Gemma 4 (shared/phone-control.ts) ----------
+
+    /** The process-wide LiteRT-LM runtime, shared with Mode A's foreground service. */
+    private LiteRtLm sharedLm() {
+        return LiteRtLm.shared(getContext().getCacheDir().getPath(), getContext().getApplicationInfo().nativeLibraryDir);
+    }
+
+    /**
+     * Loads a downloaded .litertlm model (Gemma 4 E2B/E4B) into the shared runtime, negotiating NPU, then GPU, then
+     * CPU, and warms it up with one tiny answer. Resolves { name, backend, warmMs, npu }.
+     */
+    @PluginMethod
+    public void warmUp(PluginCall call) {
+        String name = safe(call.getString("name", ""));
+        work.execute(() -> {
+            try {
+                File f = new File(dir(), name);
+                if (!name.endsWith(".litertlm") || !f.exists()) throw new Exception("The Gemma 4 model is not downloaded.");
+                if (lm == null) lm = sharedLm();
+                if (llm != null) { try { llm.close(); } catch (Exception ignored) {} llm = null; }
+                registerGuards();
+                boolean npu = lm.hasNpu();
+                String used = lm.load(f.getAbsolutePath(), npu ? java.util.Arrays.asList("npu", "gpu", "cpu") : java.util.Arrays.asList("gpu", "cpu"), false);
+                lmLoaded = true;
+                loaded = name;
+                long ms = lm.warmUp();
+                JSObject r = new JSObject();
+                r.put("name", name);
+                r.put("backend", used);
+                r.put("warmMs", ms);
+                r.put("npu", npu);
+                call.resolve(r);
+            } catch (Throwable e) {
+                call.reject(e.getMessage() == null ? e.toString() : e.getMessage());
+            }
+        });
+    }
+
+    /** Whether KesherAI's accessibility service (the screen reader Mode A acts through) is turned on. */
+    @PluginMethod
+    public void controlStatus(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("accessibility", ControlA11y.isOn());
+        r.put("running", ControlService.isRunning());
+        r.put("status", ControlService.lastStatus());
+        r.put("backend", lm == null ? "" : lm.getBackend());
+        call.resolve(r);
+    }
+
+    /** Opens Android's accessibility settings, where the person turns on KesherAI's service for Mode A. */
+    @PluginMethod
+    public void openAccessibility(PluginCall call) {
+        android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS);
+        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(i);
+        call.resolve();
+    }
+
+    /**
+     * Starts Mode A for one goal in the foreground service: { goal, name } (name: the .litertlm model file). Progress
+     * comes as a notification; controlStatus() reads the last step.
+     */
+    @PluginMethod
+    public void startControl(PluginCall call) {
+        String goal = call.getString("goal", "").trim();
+        String name = safe(call.getString("name", ""));
+        if (goal.isEmpty()) { call.reject("No goal"); return; }
+        if (!ControlA11y.isOn()) { call.reject("Turn on KesherAI in the phone's accessibility settings first."); return; }
+        File f = new File(dir(), name);
+        if (!name.endsWith(".litertlm") || !f.exists()) { call.reject("The Gemma 4 model is not downloaded."); return; }
+        ControlService.start(getContext(), goal, f.getAbsolutePath());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void stopControl(PluginCall call) {
+        ControlService.stop(getContext());
+        call.resolve();
     }
 
     // ---------- Phone Health: apps and games, cleaning, memory (as on the computer, within what Android allows) ----------
