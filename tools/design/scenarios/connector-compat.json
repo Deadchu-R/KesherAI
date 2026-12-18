@@ -1,0 +1,213 @@
+{
+  "group": "תאימות מחברים ותוספים · Connector and plugin compatibility",
+  "now": "2026-12-10T23:24:00Z",
+  "mocks": [],
+  "boards": [
+    {
+      "id": "ConnectionsCompatSection",
+      "title": "חיבורים › \"האם הכל עובד כאן?\": רשימת מחברים, הרחבות ותוספים עם סימון עובד / חלקי / לא + סיבה ושורת משימה; שורת \"לא usable here\" תחת marketplace",
+      "titleEn": "Connections › \"Does everything work here?\": list of connectors, extensions and plugins marked works / partly / not with reason and to-do line; \"Not usable here\" line under a marketplace",
+      "route": "#/connections",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 1400, "phone": 2400 },
+      "mocks": [
+        {
+          "url": "**/api/connector-compat",
+          "json": {
+            "items": [
+              {
+                "kind": "connector",
+                "name": "Linear (Claude Desktop)",
+                "status": "works",
+                "reasonHe": null,
+                "reasonEn": null,
+                "todoHe": null,
+                "todoEn": null
+              },
+              {
+                "kind": "extension",
+                "name": "Notes",
+                "status": "partly",
+                "reasonHe": "חסר טוקן API — חיפוש עובד, עריכה לא",
+                "reasonEn": "Missing API token — search works, edit does not",
+                "todoHe": "הזן טוקן בהגדרות ההרחבה",
+                "todoEn": "Enter the token in the extension settings"
+              },
+              {
+                "kind": "plugin",
+                "name": "acme",
+                "marketplace": "market",
+                "status": "not",
+                "reasonHe": "ה-Hook של SessionStart לא נתמך ב-KesherAI",
+                "reasonEn": "The SessionStart hook is not supported in KesherAI",
+                "todoHe": "הסר את ה-Hook או עדכן את התוסף",
+                "todoEn": "Remove the hook or update the plugin"
+              }
+            ],
+            "marketplaces": [
+              {
+                "name": "market",
+                "usable": false,
+                "lineHe": "לא ניתן לשימוש כאן: דורש גרסת Claude Code ≥ 1.5",
+                "lineEn": "Not usable here: requires Claude Code ≥ 1.5"
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".connector-compat-section" },
+        { "top": ".connector-compat-section" }
+      ]
+    },
+    {
+      "id": "ChatConnectorCompatCard",
+      "title": "צ'אט › כרטיס connector-compat: תקציר בדיקת תאימות (2 עובדים, 1 חלקי, 1 לא) עם פתיחה לפאנל; עברית ואנגלית, 390px",
+      "titleEn": "Chat › connector-compat card: compatibility check summary (2 works, 1 partly, 1 not) with panel open; Hebrew and English, 390 px",
+      "route": "#/c/cc1",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 900, "phone": 1300 },
+      "mocks": [
+        {
+          "url": "**/api/conversations/cc1",
+          "json": {
+            "id": "cc1",
+            "projectId": null,
+            "title": "בדיקת תאימות",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": { "$ago": "5m" },
+            "updatedAt": { "$ago": "30s" },
+            "messageCount": 2,
+            "session": {
+              "id": "cc1",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": { "$ago": "4m" },
+                "type": "user",
+                "text": "האם כל המחברים והתוספים שלי עובדים כאן?"
+              },
+              {
+                "seq": 2,
+                "at": { "$ago": "3m" },
+                "type": "assistant",
+                "turn": 1,
+                "text": "בדקתי את התאימות. בכרטיס למטה יש תקציר, ובפאנל הצדדי אפשר לראות את הפירוט המלא."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/cc1/helpers",
+          "json": { "runs": [], "agents": [] }
+        },
+        {
+          "url": "**/api/conversations/cc1/events*",
+          "json": null
+        },
+        {
+          "url": "**/api/connector-compat",
+          "json": {
+            "summary": { "works": 2, "partly": 1, "not": 1 },
+            "panelRoute": "#/panel/connector-compat"
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".connector-compat-card" }
+      ]
+    },
+    {
+      "id": "PanelConnectorCompat",
+      "title": "פאנל › connector-compat: רשימת פריטים עם סטטוס, סיבה ושורת משימה; שורות תלויות בתוסף; שורת \"לא usable here\" מתחת ל-marketplace; עברית ואנגלית",
+      "titleEn": "Panel › connector-compat: item list with status, reason and to-do line; dependency rows inside a plugin card; \"Not usable here\" line under a marketplace; Hebrew and English",
+      "route": "#/panel/connector-compat",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 1200, "phone": 2000 },
+      "mocks": [
+        {
+          "url": "**/api/connector-compat",
+          "json": {
+            "items": [
+              {
+                "kind": "connector",
+                "name": "KesherAI hub",
+                "status": "works",
+                "reasonHe": null,
+                "reasonEn": null,
+                "todoHe": null,
+                "todoEn": null
+              },
+              {
+                "kind": "connector",
+                "name": "Linear (Claude Desktop)",
+                "status": "works",
+                "reasonHe": null,
+                "reasonEn": null,
+                "todoHe": null,
+                "todoEn": null
+              },
+              {
+                "kind": "extension",
+                "name": "Notes",
+                "status": "partly",
+                "reasonHe": "חסר טוקן API — חיפוש עובד, עריכה לא",
+                "reasonEn": "Missing API token — search works, edit does not",
+                "todoHe": "הזן טוקן בהגדרות ההרחבה",
+                "todoEn": "Enter the token in the extension settings"
+              },
+              {
+                "kind": "plugin",
+                "name": "acme",
+                "marketplace": "market",
+                "status": "not",
+                "reasonHe": "ה-Hook של SessionStart לא נתמך ב-KesherAI",
+                "reasonEn": "The SessionStart hook is not supported in KesherAI",
+                "todoHe": "הסר את ה-Hook או עדכן את התוסף",
+                "todoEn": "Remove the hook or update the plugin",
+                "dependencies": [
+                  {
+                    "name": "db (MCP stdio)",
+                    "status": "works"
+                  },
+                  {
+                    "name": "SessionStart hook",
+                    "status": "not",
+                    "reasonHe": "לא נתמך ב-KesherAI",
+                    "reasonEn": "Not supported in KesherAI"
+                  }
+                ]
+              }
+            ],
+            "marketplaces": [
+              {
+                "name": "market",
+                "usable": false,
+                "lineHe": "לא ניתן לשימוש כאן: דורש גרסת Claude Code ≥ 1.5",
+                "lineEn": "Not usable here: requires Claude Code ≥ 1.5"
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".connector-compat-panel" },
+        { "top": ".connector-compat-panel" }
+      ]
+    }
+  ]
+}
