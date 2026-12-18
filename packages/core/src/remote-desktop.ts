@@ -82,10 +82,11 @@ export const SCREENS_FRESH_MS = 15_000;
  */
 export class CaptureError extends Error {
   /**
-   * @param reason - `no-display` (no monitor on or attached) or `failed`.
+   * @param reason - `no-display` (no monitor on or attached), `failed`, or `privacy` (the one-tap switch is on: nothing
+   *   is taken on purpose, and this is not an error the phone retries).
    * @param message - The system's own message.
    */
-  constructor(readonly reason: "no-display" | "failed", message: string) {
+  constructor(readonly reason: "no-display" | "failed" | "privacy", message: string) {
     super(message);
     this.name = "CaptureError";
   }
@@ -93,7 +94,7 @@ export class CaptureError extends Error {
 
 /** The remote session: PIN check, pictures, input. */
 export class RemoteDesktop {
-  private session: { token: string; at: number; started: number; device: string; display?: string; sub?: string; screens?: { state: "off" | "none"; at: number } } | undefined;
+  private session: { token: string; at: number; started: number; device: string; display?: string; sub?: string; screens?: { state: "off" | "none"; at: number }; privacy?: number } | undefined;
   /** Google sign-ins in progress and their tickets (remote-google.ts). */
   readonly gate = new GoogleGate();
   /** How many times in a row the PIN lock came on (each lock lasts twice as long, up to 6 hours). */
@@ -112,19 +113,44 @@ export class RemoteDesktop {
    * @param be - The screen and input (the real one; a test gives its own).
    * @param screens - The monitors, from the desktop app (absent without it: the whole desktop as one picture).
    */
-  constructor(private settings: () => RemoteDesktopSettings, private be: () => Backend = screenControl, private screens: () => DisplaySource | undefined = () => undefined) {}
+  constructor(private settings: () => RemoteDesktopSettings, private be: () => Backend = screenControl, private screens: () => DisplaySource | undefined = () => undefined, private hooks: { privacy?: (on: boolean) => void } = {}) {}
 
   /**
    * For the computer's banner, Settings and the chat card; `display` is the monitor the phone is on ("all" or absent:
    * all). `screens` is set while a session's last picture was black (`off`: the monitors sleep) or found no monitor
    * (`none`), and only for `SCREENS_FRESH_MS` after that picture, so a viewer that stopped watching never leaves it.
    */
-  status(): { enabled: boolean; hasPin: boolean; active: boolean; since?: string; device?: string; display?: string; screens?: "off" | "none"; locked: boolean; google: boolean } {
+  status(): { enabled: boolean; hasPin: boolean; active: boolean; since?: string; device?: string; display?: string; screens?: "off" | "none"; locked: boolean; google: boolean; privacy?: boolean } {
     this.expire();
     const s = this.settings();
     const on = this.session;
     const screens = on?.screens && Date.now() - on.screens.at < SCREENS_FRESH_MS ? on.screens.state : undefined;
-    return { enabled: s.enabled, hasPin: !!s.pinHash, google: !!s.google, active: !!on, ...(on ? { since: new Date(on.started).toISOString(), device: on.device, ...(on.display ? { display: on.display } : {}), ...(screens ? { screens } : {}) } : {}), locked: Date.now() < this.lockedUntil };
+    return { enabled: s.enabled, hasPin: !!s.pinHash, google: !!s.google, active: !!on, ...(on ? { since: new Date(on.started).toISOString(), device: on.device, ...(on.display ? { display: on.display } : {}), ...(screens ? { screens } : {}) } : {}), locked: Date.now() < this.lockedUntil, ...(this.privacy ? { privacy: true } : {}) };
+  }
+
+  /**
+   * The one-tap privacy switch (the computer's bar, the viewer). While it is on, no picture of the screen is taken and
+   * none is sent: the live loop stops calling `frame` or the native target, and a still picture throws `CaptureError("privacy")`.
+   * The session, the mouse and the keyboard keep working, so the owner can carry on without showing anything.
+   *
+   * @param on - Whether to switch privacy on or off.
+   * @returns Whether privacy is on now.
+   */
+  privacy(on: boolean): boolean {
+    if (!this.session) return false;
+    if (on) {
+      this.session.privacy = Date.now();
+      this.hooks.privacy?.(true);
+    } else {
+      delete this.session.privacy;
+      this.hooks.privacy?.(false);
+    }
+    return this.privacy;
+  }
+
+  /** Whether the screen must not be captured right now (the privacy switch is on). */
+  get privacy(): boolean {
+    return !!this.session?.privacy;
   }
 
   /** Notes what the last picture showed: black (`off`), no monitor (`none`) or a lit picture (clears it). */
