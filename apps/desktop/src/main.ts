@@ -1349,6 +1349,27 @@ ipcMain.handle(IPC_CHANNELS.computerForget, async (event, origin: unknown) => {
   if (fromApp(event) && typeof origin === "string") await forgetComputer(origin);
 });
 
+// kesher-code, the Coding Agent side app: one standalone window per code session (its own worktree and terminal).
+const codeWins = new Map<string, BrowserWindow>();
+ipcMain.handle(IPC_CHANNELS.codeApp, async (event, convId: unknown) => {
+  if (!fromApp(event) || typeof convId !== "string" || !/^[\w-]{1,80}$/.test(convId) || !globalKeysUrl) return { error: "Not allowed." };
+  const have = codeWins.get(convId);
+  if (have && !have.isDestroyed()) {
+    have.show();
+    have.focus();
+    return {};
+  }
+  const base = globalKeysUrl.replace(/\/$/, "");
+  const area = displays.getDisplayNearestPoint(displays.getCursorScreenPoint()).workArea;
+  const bounds = { x: area.x + 40, y: area.y + 40, width: Math.min(1100, area.width - 80), height: Math.min(760, area.height - 80) };
+  const win = appWindow({ base, bounds, backgroundColor: "#0f1420", icon: appIcon() });
+  codeWins.set(convId, win);
+  win.on("closed", () => codeWins.delete(convId));
+  await win.loadURL(`${base}/#/kesher-code/${encodeURIComponent(convId)}`);
+  win.show();
+  return {};
+});
+
 ipcMain.handle(IPC_CHANNELS.restart, (event) => {
   if (!fromApp(event)) return;
   app.relaunch({ args: relaunchArgs(process.argv) });

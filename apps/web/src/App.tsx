@@ -64,6 +64,7 @@ import { ConsoleMode } from "./pages/ConsoleMode";
 const GameHelper = lazy(() => import("./pages/GameHelper").then((m) => ({ default: m.GameHelper })));
 const TextHelper = lazy(() => import("./pages/TextHelper").then((m) => ({ default: m.TextHelper })));
 const Dictate = lazy(() => import("./pages/Dictate").then((m) => ({ default: m.Dictate })));
+const KesherCode = lazy(() => import("./pages/KesherCode").then((m) => ({ default: m.KesherCode })));
 const AvatarFeed = lazy(() => import("./pages/AvatarCamera").then((m) => ({ default: m.AvatarFeed })));
 const CodeHome = lazy(() => import("./pages/CodeHome").then((m) => ({ default: m.CodeHome })));
 const SelfWorkPage = lazy(() => import("./pages/SelfWorkPage").then((m) => ({ default: m.SelfWorkPage })));
@@ -444,6 +445,8 @@ export function App() {
   if (hash === "#/console" || hash.startsWith("#/console/")) return <ConsoleMode hash={hash} />;
   if (hash.startsWith("#/text/")) return <Suspense fallback={null}><TextHelper hash={hash} /></Suspense>;
   if (hash === "#/dictate") return <Suspense fallback={null}><Dictate /></Suspense>;
+  // kesher-code, the Coding Agent side app: its own window, only the session's terminal and undo.
+  if (hash.startsWith("#/kesher-code/")) { const cid = /^#\/kesher-code\/([\w-]{1,80})/.exec(hash)?.[1]; if (cid) return <Suspense fallback={null}><KesherCode key={cid} convId={cid} /></Suspense>; }
   // The screen lens: the frozen screen (its own window) or a chosen picture, nothing else on the page.
   if (hash === "#/lens" || hash.startsWith("#/lens/") || hash.startsWith("#/lens?")) { const lid = /^#\/lens\/([\w-]+)/.exec(hash)?.[1]; return <Suspense fallback={null}><LensPage key={lid ?? "pick"} {...(lid ? { id: lid } : {})} /></Suspense>; }
   // The avatar camera for OBS: only the video.

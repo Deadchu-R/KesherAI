@@ -59,6 +59,8 @@ interface DesktopBridge {
   connectComputer?(link: string): Promise<{ name?: string; error?: string }>;
   openComputer?(origin: string): Promise<{ error?: string }>;
   forgetComputer?(origin: string): Promise<void>;
+  /** Opens kesher-code (the Coding Agent side app) for a conversation in its own window. */
+  openCodeApp?(convId: string): Promise<{ error?: string }>;
   /** KesherAI's own browser pane (desktop app 0.6.136 and newer). */
   browser?: { call(cmd: string, arg?: unknown): Promise<unknown>; onState(fn: (s: unknown) => void): () => void; /** Private tabs (`call("private", url)`), T7. */ privateTabs?: boolean };
   /** Opens one of "My devices" (same Google account). Missing before 0.5.22. */

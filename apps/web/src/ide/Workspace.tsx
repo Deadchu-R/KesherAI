@@ -13,6 +13,7 @@ import { useSessionEnv } from "../CodeEnvironment";
 import { GitPanel } from "./GitPanel";
 import { AgentCliBar } from "./AgentCliBar";
 import { Segmented } from "../ui/Segmented";
+import { desktop, toast } from "../library";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -181,6 +182,12 @@ export function Workspace({ convId, events, refresh, onFixInChat }: { convId: st
       {terminalStarted && (
         <div className="ws-terminal" hidden={tab !== "terminal"}>
           <AgentCliBar convId={convId} onRun={(r) => setTermRun({ run: r, n: termRun.n + 1 })} />
+          {/* kesher-code: the same session in its own window, in its own Git worktree with undo points (desktop app). */}
+          {desktop()?.openCodeApp && (
+            <div className="row ws-actions small">
+              <button type="button" onClick={() => void desktop()?.openCodeApp?.(convId).then((r) => r.error && toast(r.error))}>⧉ {L("kesher-code בחלון נפרד", "kesher-code in its own window")}</button>
+            </div>
+          )}
           {/* The folder's environment actions (Dev server, Tests): each starts in a fresh terminal. */}
           {(env?.actions.length ?? 0) > 0 && (
             <div className="row ws-actions small">
