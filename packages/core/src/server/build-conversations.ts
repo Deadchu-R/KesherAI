@@ -53,7 +53,7 @@ import { distillAsk, llamaOnDemand } from "../distill-model.js";
 import { parkChatFor, vramShort } from "../slot-park.js";
 import { type AgentTool } from "@kesher/agent";
 import { ComfyUIProvider } from "@kesher/providers";
-import { cleanAppearance, type JobProgress } from "@kesher/shared";
+import { cleanAppearance, connectorDecision, type JobProgress } from "@kesher/shared";
 import { existsSync, statSync } from "node:fs";
 import { readFile as readFileFs, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -309,6 +309,16 @@ export function buildConversations(p: ConversationParts): ConversationManager {
                     spec: fullSpec,
                     // Tools that only read run without asking; the rest ask, like any command.
                     risk: tool.annotations?.readOnlyHint && !tool.annotations.destructiveHint ? ("read" as const) : ("exec" as const),
+                    // The connector's tier from its detail sheet (Always ask / Read only / Low-risk / Auto) decides
+                    // instead of the chat's mode; read live, so a change applies to the next call.
+                    ...(server.permission
+                      ? { gate: async (_input: Record<string, unknown>, _ctx: unknown, info: { plan?: boolean }) => {
+                          const tier = mcp.list().find((s) => s.id === server.id)?.permission;
+                          // Cleared since the chat started: read-only tools run, the rest ask (as before tiers).
+                          if (!tier && !(tool.annotations?.readOnlyHint && !tool.annotations.destructiveHint)) return { action: "ask" as const, reason: `${server.name} wants to run ${tool.annotations?.title ?? tool.name}.` };
+                          return connectorDecision(tier ?? "read", tool.annotations, info.plan === true);
+                        } }
+                      : {}),
                     preview: async (input) => `${server.name} → ${tool.annotations?.title ?? tool.name}\n${JSON.stringify(input, null, 2)}`,
                     run: async (input, ctx) => {
                       // Needs a sign-in (or more access): waits for the card in the chat, then runs again by itself.

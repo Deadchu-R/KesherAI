@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, posix, win32 } from "node:path";
 import { homedir } from "node:os";
-import type { ToolSpec } from "@kesher/shared";
+import { asConnectorPermission, type ConnectorPermission, type ToolSpec } from "@kesher/shared";
 import { childEnv } from "./child-env.js";
 import { HttpTransport, McpNeedsSignIn, PROTOCOL, presetHelp, StdioTransport, type Json, type Transport } from "./mcp-transports.js";
 import { authorizeUrl, discoverAuth, exchangeCode, mergeScopes, metadataDocumentClient, pickAuthMethod, pkcePair, refreshTokens, registerClient, revokeSignIn, startLoopback, TokenError, type AuthChallenge, type ClientAuthMethod, type OAuthClient } from "./mcp-oauth.js";
@@ -60,6 +60,8 @@ export interface McpServerConfig {
   preset?: string;
   /** Tools the user turned off for this server. */
   disabledTools?: string[];
+  /** The connector detail sheet's tier (shared connector-permission.ts); none keeps the chat mode's rule. */
+  permission?: ConnectorPermission;
   /**
    * The server belongs to an installed Claude Desktop extension or a Claude Code plugin: its real command is worked out
    * when it starts ({@link McpManager.setResolver}), so keys the user typed are not kept in `mcp.json`.
@@ -531,6 +533,7 @@ export class McpManager {
       ...(cfg.transport === "http" && cfg.oauth?.clientId?.trim() ? { oauth: { clientId: cfg.oauth.clientId.trim().slice(0, 200), ...(cfg.oauth.scope?.trim() ? { scope: cfg.oauth.scope.trim().slice(0, 500) } : {}) } } : {}),
       ...(cfg.preset ? { preset: cfg.preset } : {}),
       ...(cfg.disabledTools?.length ? { disabledTools: cfg.disabledTools } : {}),
+      ...(asConnectorPermission(cfg.permission) ? { permission: cfg.permission } : {}),
       ...(cfg.managed ? { managed: cfg.managed } : {}),
     };
     this.servers = old ? this.servers.map((s) => (s.id === cfg.id ? merged : s)) : [...this.servers, merged];

@@ -7,13 +7,15 @@ import { McpSignInCard } from "./chat/McpSignInCard";
 import { asleepBadge, checkConnectorUrl, connectorId, signInLine, type SignInInfo } from "./chat/connector-sign-in";
 import { clipboardWrite } from "./clipboard";
 import { startPolling } from "./poll";
+import { ConnectorDetailSheet } from "./ConnectorDetailSheet";
+import type { ConnectorPermission } from "@kesher/shared";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 interface Tool { name: string; description?: string; annotations?: { readOnlyHint?: boolean; title?: string }; _meta?: { ui?: { resourceUri?: string } } }
 interface Server {
   id: string; name: string; transport: "stdio" | "http"; command?: string; args?: string[]; url?: string;
-  env?: Record<string, string>; headers?: Record<string, string>; enabled: boolean; preset?: string; disabledTools?: string[];
+  env?: Record<string, string>; headers?: Record<string, string>; enabled: boolean; preset?: string; disabledTools?: string[]; permission?: ConnectorPermission;
   signedIn: boolean; signIn?: SignInInfo; oauth?: { clientId: string; scope?: string }; hasClientSecret?: boolean;
   /** `asleep`: a packaged program offered from its last start, woken by the first call (core mcp.ts). */
   status: { state: "off" | "connecting" | "ready" | "needs-sign-in" | "error"; error?: string; tools: Tool[]; server?: string; needsScope?: string; asleep?: boolean; pinChanged?: { added: string[]; removed: string[]; approvedAt: number } };
@@ -64,6 +66,7 @@ export function McpSection() {
   const [open, setOpen] = useState<string | null>(null);
   const [gh, setGh] = useState<{ configured: boolean; connected: boolean; login: string | null } | null>(null);
   const [ghDialog, setGhDialog] = useState(false);
+  const [detail, setDetail] = useState<string | null>(null);
   useEffect(() => void api<{ configured: boolean; connected: boolean; login: string | null }>("/api/github").then(setGh, () => undefined), []);
   const load = () => api<{ servers: Server[]; presets: Preset[] }>("/api/mcp").then((r) => { setServers(r.servers); setPresets(r.presets); }, () => undefined);
   /** Adds the official GitHub MCP server with the account signed in above (Settings › Connections › GitHub). */
@@ -87,6 +90,8 @@ export function McpSection() {
     await api("/api/mcp/servers", { method: "PUT", body: cfg }).catch((e: Error) => toast(e.message));
     await load();
   };
+  const signOut = (id: string) => api<{ tokens?: string }>(`/api/mcp/servers/${id}/sign-out`, { method: "POST" }).then((r) => { toast(r.tokens === "revoked" ? L("התנתקתם, והשירות ביטל את ההרשאה.", "Signed out, and the service cancelled the access.") : L("התנתקתם. השירות לא מציע ביטול מרחוק, אז ההרשאה נשכחה רק כאן.", "Signed out. The service has no remote revoke, so the access was only forgotten here.")); return load(); });
+  const shown = servers.find((s) => s.id === detail);
   const unused = presets.filter((p) => !servers.some((s) => s.preset === p.id || s.id === p.id));
 
   return (
@@ -99,7 +104,7 @@ export function McpSection() {
           {servers.map((s) => (
             <div key={s.id} className="mcp-row">
               <div className="row">
-                <strong className="grow">{s.name}</strong>
+                <button type="button" className="link-btn grow mcp-name" title={L("פרטים, הרשאות וכלים", "Details, permissions and tools")} onClick={() => setDetail(s.id)}><strong>{s.name}</strong> ›</button>
                 <span className={`pill ${STATE_CLASS[s.status.state]}`} title={s.status.error}>{t(`mcpState_${s.status.state.replace(/-/g, "_")}` as "mcpState_ready", { n: String(s.status.tools.length) })}</span>
                 {asleep(s.status)}
               </div>
@@ -114,7 +119,7 @@ export function McpSection() {
                 {s.status.tools.length > 0 && <button type="button" className="link-btn" onClick={() => setOpen(open === s.id ? null : s.id)}>{open === s.id ? t("mcpHideTools") : t("mcpShowTools")}</button>}
                 <span className="grow" />
                 <button type="button" onClick={() => void api(`/api/mcp/servers/${s.id}/reconnect`, { method: "POST" }).then(load)}>{t("mcpReconnect")}</button>
-                {s.signedIn && <button type="button" onClick={() => void api<{ tokens?: string }>(`/api/mcp/servers/${s.id}/sign-out`, { method: "POST" }).then((r) => { toast(r.tokens === "revoked" ? L("התנתקתם, והשירות ביטל את ההרשאה.", "Signed out, and the service cancelled the access.") : L("התנתקתם. השירות לא מציע ביטול מרחוק, אז ההרשאה נשכחה רק כאן.", "Signed out. The service has no remote revoke, so the access was only forgotten here.")); return load(); })}>{t("mcpSignOut")}</button>}
+                {s.signedIn && <button type="button" onClick={() => void signOut(s.id)}>{t("mcpSignOut")}</button>}
                 <button type="button" onClick={() => void api(`/api/mcp/servers/${s.id}`, { method: "DELETE" }).then(load)}>{t("remove")}</button>
               </div>
               {open === s.id && (
@@ -183,6 +188,7 @@ export function McpSection() {
           }}
         />
       )}
+      {shown && <ConnectorDetailSheet key={shown.id} server={shown} remote={remote} onSave={(next) => save(next as unknown as Server)} onSignIn={() => void signIn(shown.id)} onSignOut={() => void signOut(shown.id)} onClose={() => setDetail(null)} />}
     </section>
   );
 }
