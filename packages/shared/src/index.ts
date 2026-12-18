@@ -71,6 +71,7 @@ export * from "./extension-sync.js";
 export * from "./connect-why.js";
 export * from "./server-link.js";
 export * from "./android-app.js";
+export * from "./phone-action-guard.js";
 export * from "./fanout-trace.js";
 export * from "./release-check.js";
 export * from "./relay-transport.js";
