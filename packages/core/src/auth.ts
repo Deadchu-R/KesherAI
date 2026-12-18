@@ -187,7 +187,7 @@ export function registerRemoteAuth(
       // The phone app sends its own key with these: when it is a paired phone's (not a guest or connector key), the
       // answers log names the device (ask-answers.ts). The code is still the only key: nothing else is checked here.
       const d = given ? devices?.find(given) : undefined;
-      if (d && !(d as { scope?: string }).scope) markPairedDevice(request.raw, d.name, d.id);
+      if (d && !(d as { scope?: string }).scope && d.trust !== "pending") markPairedDevice(request.raw, d.name, d.id);
       return;
     }
     // The long-wait update notification's Install now button (update-drain.ts): a one-time code.
@@ -196,7 +196,7 @@ export function registerRemoteAuth(
     if (request.method === "POST" && /^\/api\/remote-desktop\/decide\/[0-9a-f]{32}$/.test(path)) return;
     // A guest opening an invite link (guests.ts): the one-time token is the key; only this route takes it.
     if (/^\/api\/join\/[A-Za-z0-9_-]{32,64}(\/google)?$/.test(path) && (request.method === "GET" || request.method === "POST")) return;
-    // A watch trading its one-time pairing code for its own key (routes/watch.ts): the code is the key.
+    // A watch trading its one-time pairing code for its own key (routes/watch-pairing.ts): the code is the key.
     if (request.method === "POST" && path === "/api/watch/redeem") return;
     if (path === "/api/pair" || /^\/api\/pair\/[0-9a-f-]{36}$/.test(path)) {
       if (request.method === "POST" && path === "/api/pair") return;
@@ -275,7 +275,7 @@ export function registerRemoteAuth(
 
 /** Device keys, for registerRemoteAuth (see device-keys.ts). */
 export interface DeviceAuth {
-  find(key: string | undefined): { id?: string; name: string; lastSeen?: string } | undefined;
+  find(key: string | undefined): { id?: string; name: string; lastSeen?: string; trust?: "pending" | "trusted" } | undefined;
   seen(device: { name: string; lastSeen?: string }, address: string): void;
   /** Through the internet link, only device keys (not the shared token). */
   devicesOnly(): boolean;

@@ -9,7 +9,7 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const when = (iso: string) => new Date(iso).toLocaleString(getLocale() === "he" ? "he-IL" : undefined, { dateStyle: "short", timeStyle: "short" });
 
 interface Req { at: string; address: string; method: string; path: string; status: number; via: "tunnel" | "network"; device?: string; ms?: number }
-interface Dev { id: string; name: string; createdAt: string; lastSeen?: string; lastAddress?: string }
+interface Dev { id: string; name: string; createdAt: string; lastSeen?: string; lastAddress?: string; trust?: "pending" | "trusted" }
 
 interface Log {
   requests?: Req[];
@@ -93,7 +93,8 @@ export function DeviceKeysSection() {
         <ul className="al-list">
           {d.devices.map((x) => (
             <li key={x.id} className="row">
-              <span className="grow"><b>{x.name}</b> <span className="muted">· {L("חובר", "paired")} {when(x.createdAt)}{x.lastSeen ? ` · ${L("נראה לאחרונה", "last seen")} ${when(x.lastSeen)}` : ""}{x.lastAddress ? ` · ${x.lastAddress}` : ""}</span></span>
+              <span className="grow"><b>{x.name}</b>{x.trust === "pending" ? <> <b style={{ color: "var(--warn, #c90)" }}>· {L("ממתין לאישור שלך", "waiting for your approval")}</b></> : null} <span className="muted">· {L("חובר", "paired")} {when(x.createdAt)}{x.lastSeen ? ` · ${L("נראה לאחרונה", "last seen")} ${when(x.lastSeen)}` : ""}{x.lastAddress ? ` · ${x.lastAddress}` : ""}</span></span>
+              {x.trust === "pending" ? <button type="button" className="primary" onClick={() => confirm(L(`לאשר את ${x.name}? הוא יוכל לפתוח שיחות ולשלוט ב-KesherAI.`, `Allow ${x.name}? It can then open chats and steer KesherAI.`)) && void api(`/api/remote/devices/${x.id}/approve`, { method: "POST" }).then(load, (e: Error) => toast(e.message))}>{L("אשר", "Allow")}</button> : null}
               <button type="button" onClick={() => confirm(L(`לנתק את ${x.name}? המפתח שלו יפסיק לעבוד מיד.`, `Remove ${x.name}? Its key stops working at once.`)) && void api(`/api/remote/devices/${x.id}`, { method: "DELETE" }).then(load, (e: Error) => toast(e.message))}>{L("נתק", "Remove")}</button>
             </li>
           ))}

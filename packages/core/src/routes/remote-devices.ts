@@ -8,6 +8,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { AccessLog } from "../access-log.js";
 import type { DeviceKeys } from "../device-keys.js";
 import { isLocalRequest } from "../auth.js";
+import { closeDeviceSockets } from "../device-sockets.js";
 import type { KesherServices } from "../services.js";
 
 /**
@@ -30,7 +31,17 @@ export async function remoteDeviceRoutes(app: FastifyInstance, s: KesherServices
     if (isLocalRequest(req) || !token || given.length !== token.length || !timingSafeEqual(Buffer.from(given), Buffer.from(token))) {
       return reply.code(400).send({ error: "Only a device that uses the shared token can trade it for its own key." });
     }
-    return { token: await deviceKeys.issue(String(req.body?.device ?? "Device")) };
+    // Trusted Devices: the new key waits for approval on the computer before it opens anything (auth.ts answers
+    // 403 "device-pending" until then); the computer and the paired phones are told so the user can allow it.
+    const name = String(req.body?.device ?? "Device").replace(/[^\p{L}\p{N} ._()-]/gu, "").slice(0, 40) || "Device";
+    const key = await deviceKeys.issue(name, undefined, undefined, true);
+    void s.notifier.send({ title: "A new device asks to connect", body: `"${name}" paired with KesherAI and waits for your approval. Allow or remove it in Settings → Phone on the computer.`, path: "#/settings/phone", tags: ["key"], priority: 4 }).catch(() => undefined);
+    return { token: key, pending: true };
+  });
+  /** Allows a device that waits for approval (on this computer only, like removing one). */
+  app.post<{ Params: { id: string } }>("/api/remote/devices/:id/approve", async (req, reply) => {
+    if (!isLocalRequest(req)) return reply.code(403).send({ error: "Devices are allowed on the computer that runs KesherAI." });
+    return { ok: await deviceKeys.approve(req.params.id), devices: deviceKeys.devices() };
   });
   /**
    * A link for another device of the user's (a laptop's KesherAI, a browser): a key of its own, through
@@ -71,7 +82,10 @@ export async function remoteDeviceRoutes(app: FastifyInstance, s: KesherServices
   });
   app.delete<{ Params: { id: string } }>("/api/remote/devices/:id", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Devices are removed on the computer that runs KesherAI." });
-    return { ok: await deviceKeys.remove(req.params.id) };
+    const ok = await deviceKeys.remove(req.params.id);
+    // Its open connections (the phone's stream, requests it holds) close now, not when it next reconnects.
+    const closed = closeDeviceSockets(req.params.id);
+    return { ok, closed };
   });
   app.put<{ Body: { devicesOnly?: boolean; idleDays?: number } }>("/api/remote/devices", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "This is set on the computer that runs KesherAI." });
