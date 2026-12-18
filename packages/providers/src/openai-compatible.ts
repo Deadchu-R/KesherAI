@@ -76,14 +76,20 @@ export class OpenAICompatibleProvider implements Provider {
       this.geminiKey = config.apiKey;
       this.webSearch = (query, signal) => this.googleSearch(query, signal);
     }
+    // A connection's own headers, with lowercase names and without empty values: an empty or differently cased
+    // `Authorization` there must not blank or duplicate the key's (GhostCLI answered 401 "Missing Authorization", 18.12).
+    const own = Object.fromEntries(Object.entries((config.options?.headers as Record<string, unknown> | undefined) ?? {})
+      .filter((e): e is [string, string] => typeof e[1] === "string" && e[1].trim() !== "")
+      .map(([k, v]) => [k.toLowerCase(), v]));
+    const key = typeof config.apiKey === "string" ? config.apiKey.trim() : "";
     this.headers = {
       "content-type": "application/json",
       ...(this.sessionHeader ? { "user-agent": "KesherAI/1.0" } : {}),
       // OpenRouter asks apps to name themselves (openrouter.ai/docs/api-reference/overview, "Headers"): its rankings and
       // abuse checks read these two. Public project info only; a connection's own `options.headers` still win.
       ...(/(^|\.)openrouter\.ai$/i.test(hostOf(this.baseUrl)) ? { "http-referer": "https://github.com/Deadchu-R/KesherAI", "x-title": "KesherAI" } : {}),
-      ...(config.apiKey ? { authorization: `Bearer ${config.apiKey}` } : {}),
-      ...((config.options?.headers as Record<string, string> | undefined) ?? {}),
+      ...(key ? { authorization: `Bearer ${key}` } : {}),
+      ...own,
     };
   }
 

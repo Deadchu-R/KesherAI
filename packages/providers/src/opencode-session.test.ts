@@ -55,3 +55,30 @@ test("OpenRouter endpoints name the app (HTTP-Referer, X-Title); a connection's 
   assert.equal(seen[1]?.["x-title"], "Mine");
   assert.equal(seen[2]?.["x-title"], undefined);
 });
+
+test("GhostCLI requests carry the key as Authorization: Bearer; empty or differently cased own headers do not blank it", async () => {
+  const seen: Array<Record<string, string>> = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (_u: unknown, init?: { headers?: Record<string, string> }) => {
+    seen.push({ ...(init?.headers ?? {}) });
+    return new Response(JSON.stringify({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }] }), { status: 200, headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+  try {
+    const cfgs = [
+      { apiKey: "test-key" },
+      { apiKey: " test-key\n", options: { headers: { Authorization: "", authorization: "  " } } },
+      { apiKey: "test-key", options: { headers: { Authorization: "Bearer own" } } },
+    ];
+    for (const c of cfgs) {
+      const p = new OpenAICompatibleProvider({ id: "ghostcli", type: "openai-compatible", name: "GhostCLI", baseUrl: "https://ghostcli.cloud/v1", location: "cloud", ...c });
+      await p.chatWithTools({ providerModelId: "m", messages: [{ role: "user", content: "hi" }], tools: [] } as never).catch(() => undefined);
+    }
+  } finally {
+    globalThis.fetch = real;
+  }
+  assert.equal(seen[0]?.authorization, "Bearer test-key");
+  assert.equal(seen[1]?.authorization, "Bearer test-key");
+  assert.equal(seen[1]?.Authorization, undefined);
+  assert.equal(seen[2]?.authorization, "Bearer own");
+  assert.equal(seen[2]?.Authorization, undefined);
+});
