@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CLAUDE_DEFAULTS, leadAlertSettings, leadMorningSettings, cleanFailoverOrder, FAILOVER_DEFAULTS, staleChainOf, staleMoveLine, staleRunHours, type FailoverTarget, GEMINI_CHAT_DEFAULTS, GEMINI_CODE_DEFAULTS, GHOSTCLI_DEFAULTS, OPENCODE_DEFAULTS, OPENCODE_MONTHLY_REQUESTS, opencodeModelName, type InboxState } from "@kesher/shared";
+import { CLAUDE_DEFAULTS, leadAlertSettings, leadMorningSettings, cleanFailoverOrder, FAILOVER_DEFAULTS, staleChainOf, staleMoveLine, staleRunHours, type FailoverTarget, GEMINI_CHAT_DEFAULTS, GEMINI_CODE_DEFAULTS, GHOSTCLI_DEFAULTS, GHOSTCLI_THINKING, ghostcliFeatured, OPENCODE_DEFAULTS, OPENCODE_MONTHLY_REQUESTS, opencodeModelName, type InboxState } from "@kesher/shared";
 import { ClaudeQuotaLine, claudeWhen } from "../ClaudeCodeCard";
 import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
@@ -127,6 +127,9 @@ function GhostcliSettings({ s, put }: { s: InboxState; put: (body: Record<string
   const rest = (st?.models ?? []).filter((m) => !order.includes(m));
   const cool = st?.cooldowns ?? {};
   const hhmm = (ms: number) => new Date(ms).toLocaleTimeString(getLocale() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
+  // Fable and the newest GPT model (Roee 18.12), marked in the list; each model has a reasoning level, default its own.
+  const featured = ghostcliFeatured([...order, ...rest]);
+  const thinkingName = (l: string) => (l === "off" ? L("בלי חשיבה", "No reasoning") : l === "low" ? L("חשיבה נמוכה", "Low reasoning") : L("חשיבה גבוהה", "High reasoning"));
   return (
     <div className="stack tinbox-gcli">
       <div className="row">
@@ -159,7 +162,13 @@ function GhostcliSettings({ s, put }: { s: InboxState; put: (body: Record<string
           <li key={m} className="row wrap">
             <button type="button" className="chip-text grow" disabled={!c.enabled || i === 0} onClick={() => set({ models: [m, ...[...order, ...rest].filter((x) => x !== m)].slice(0, 10) })}>
               {i + 1}. {name(m)}
+              {m === featured.fable && <span className="muted"> · Fable</span>}
+              {m === featured.gpt && <span className="muted"> · {L("GPT החדש", "newest GPT")}</span>}
             </button>
+            <select value={c.thinking?.[m] ?? ""} disabled={!c.enabled} onChange={(e) => set({ thinking: { model: m, level: e.target.value } })} aria-label={L(`חשיבה ל-${name(m)}`, `Reasoning for ${name(m)}`)}>
+              <option value="">{L("ברירת המחדל של המודל (חסכוני)", "Model's default (economical)")}</option>
+              {GHOSTCLI_THINKING.map((l) => <option key={l} value={l}>{thinkingName(l)}</option>)}
+            </select>
             {cool[m] !== undefined && <span className="tinbox-err">⏸ {L(`חסום עד ${hhmm(cool[m]!)}`, `blocked until ${hhmm(cool[m]!)}`)}</span>}
           </li>
         ))}

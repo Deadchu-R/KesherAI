@@ -16,7 +16,7 @@ import { decisionRefusal } from "../task-review.js";
 import { rateWindow } from "../rate-window.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
 import { usageQueryOf } from "../usage-log.js";
-import { agentBoardOf, codexSettingsOf, CODEX_EFFORTS, isCodexModel, type CodexEffort, cleanAutonomousHours, localDayOf, inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
+import { agentBoardOf, codexSettingsOf, CODEX_EFFORTS, isCodexModel, type CodexEffort, cleanAutonomousHours, localDayOf, inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, relayProviderOf, type InboxTaskView } from "@kesher/shared";
 
 /**
  * The task inbox (inbox-runner.ts): the queue, a task's page, Run / Stop / Skip, answers to the PC's "Run this task
@@ -609,6 +609,16 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
           const list = Array.isArray(o.hours) ? o.hours.map(Number) : [];
           if (list.length > 8 || list.some((n) => !Number.isInteger(n) || n < 0 || n > 7)) throw new Error("GhostCLI hours are bands 0–7.");
           gc.hours = [...new Set(list)].sort((a, b) => a - b);
+        }
+        // One model's reasoning level: { thinking: { model, level } }; level "" goes back to the model's own default.
+        if (o.thinking && typeof o.thinking === "object") {
+          const { model, level } = o.thinking as { model?: unknown; level?: unknown };
+          if (typeof model !== "string" || !relayProviderOf(model)) throw new Error("A GhostCLI model id is ghostcli/<model>.");
+          const next = { ...gc.thinking };
+          if (level === "" || level === undefined) delete next[model];
+          else if (level === "off" || level === "low" || level === "high") next[model] = level;
+          else throw new Error("A reasoning level is off, low or high.");
+          gc.thinking = next;
         }
         if (o.dailyCap !== undefined) {
           const n = Number(o.dailyCap);

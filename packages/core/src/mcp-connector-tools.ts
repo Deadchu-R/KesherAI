@@ -218,7 +218,7 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
     },
     {
       name: "kesher_task_action",
-      description: "Does what the task buttons do: run (start it now), queue / unqueue (its executor's line), stop (stops a running task, cancels a waiting one), assign (give it to another executor: to), done (mark it already built: the feature is in the code; it ends as done without a run, with an optional note: the commit or file), model (the task's own model: model; for Codex `<model>@<low|medium|high>`, e.g. gpt-6.3-astra@high for one large task; empty: the setting).",
+      description: "Does what the task buttons do: run (start it now), queue / unqueue (its executor's line), stop (stops a running task, cancels a waiting one), assign (give it to another executor: to), done (mark it already built: the feature is in the code; it ends as done without a run, with an optional note: the commit or file), model (the task's own model: model; for Codex `<model>@<low|medium|high>`, e.g. gpt-6.3-astra@high for one large task; for GhostCLI `ghostcli/<model>` with an optional `@<off|low|high>` reasoning level, e.g. ghostcli/claude-fable-5.2 or a GPT model GhostCLI lists, ghostcli/<gpt-id>@high; empty: the setting).",
       inputSchema: {
         type: "object",
         properties: {

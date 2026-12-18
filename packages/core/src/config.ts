@@ -363,6 +363,8 @@ export const KesherConfigSchema = z.object({
           // Tasks that run at once, each in its own worktree (1–5).
           parallel: z.number().int().min(1).max(5).default(3),
           hours: z.array(z.number().int().min(0).max(7)).max(8).optional(),
+          // The reasoning level per model (`ghostcli/<model>`); a model not in it runs with its own (cheap) default.
+          thinking: z.record(z.string().max(120), z.enum(["off", "low", "high"])).optional(),
         })
         .prefault({}),
       // Gemini code (inbox-runner.ts): the free AI Studio Gemini key as a code executor for S/M tasks without sensitive content.

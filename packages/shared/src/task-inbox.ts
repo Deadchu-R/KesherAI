@@ -83,10 +83,50 @@ export interface GhostcliSettings {
   parallel: number;
   /** Manual list of allowed bands (0 = 00–03 … 7 = 21–24, the PC's local day); empty or absent: the learned bands. */
   hours?: number[];
+  /**
+   * The reasoning level per model (`ghostcli/<model>` → off/low/high; Roee 18.12: every provider has a model and
+   * reasoning picker). A model not in it runs with its own default (no reasoning field sent: the cheap default).
+   */
+  thinking?: Record<string, GhostcliThinking>;
 }
 
-/** GhostCLI's defaults: on, 30 tasks a day, the relay's own best-first order, only at its good hours. */
+/** A reasoning level for a GhostCLI model (the chat's levels: `reasoning_effort` on the OpenAI-style API). */
+export type GhostcliThinking = "off" | "low" | "high";
+
+/** The reasoning levels the GhostCLI picker offers, after "the model's default". */
+export const GHOSTCLI_THINKING: readonly GhostcliThinking[] = ["off", "low", "high"];
+
+/** GhostCLI's defaults: on, 30 tasks a day, the relay's own best-first order, only at its good hours, each model's own reasoning. */
 export const GHOSTCLI_DEFAULTS: GhostcliSettings = { enabled: true, dailyCap: 300, models: [], goodHoursOnly: true, parallel: 3 };
+
+/** A GPT model's version as a number (gpt-6.3-astra → 6.3); 0 for any other id. */
+const gptVersion = (id: string): number => Number(/(?:^|\/)gpt-(\d+(?:\.\d+)?)/i.exec(id)?.[1] ?? 0);
+
+/**
+ * The two models Roee asked for on GhostCLI (18.12): Fable (the newest Fable id it lists) and its newest, strongest GPT
+ * model (the highest version, not a mini/nano/flash one). Shown marked in the picker and offered to a task's own model.
+ *
+ * @param listed - The relay's models (`ghostcli/<model>`).
+ * @returns Fable's and the GPT model's ids (each absent when the relay does not list one).
+ */
+export function ghostcliFeatured(listed: readonly string[]): { fable?: string; gpt?: string } {
+  const fable = listed.filter((m) => /fable/i.test(m)).sort().at(-1);
+  const gpts = listed.filter((m) => gptVersion(m) > 0 && !/mini|nano|flash|oss/i.test(m));
+  const gpt = gpts.sort((a, b) => gptVersion(b) - gptVersion(a) || (/astra|pro/i.test(b) ? 1 : 0) - (/astra|pro/i.test(a) ? 1 : 0))[0];
+  return { ...(fable ? { fable } : {}), ...(gpt ? { gpt } : {}) };
+}
+
+/**
+ * Splits a task's GhostCLI pick `ghostcli/<model>@<off|low|high>` (kesher_task_action model) into the model and its
+ * reasoning level for that one task.
+ *
+ * @param pick - The task's model text.
+ * @returns The model id and the level (absent: the setting's level, or the model's default).
+ */
+export function ghostcliPick(pick: string): { model: string; thinking?: GhostcliThinking } {
+  const m = /^(.*)@(off|low|high)$/.exec(pick.trim());
+  return m ? { model: m[1]!, thinking: m[2] as GhostcliThinking } : { model: pick.trim() };
+}
 
 /**
  * Settings > Task inbox > Gemini code (config `taskInbox.geminiCode`): the user's free AI Studio Gemini key (the one the
@@ -751,6 +791,8 @@ export interface InboxTaskView extends InboxTaskSpec {
   boardState?: "open" | "claimed";
   /** The model it ran on, as the agent named it. */
   modelUsed?: string;
+  /** A GhostCLI task's own reasoning level for its picked model (kesher_task_action model `ghostcli/<model>@high`). */
+  thinking?: GhostcliThinking;
   /** It ran on a free service that may use prompts for training (the card says so). */
   mayTrain?: boolean;
   /** Set when the chosen model could not run (quota, unavailable) and another took over, e.g. "Claude Opus 4.6 → Claude Sonnet 4.6 (quota)". */

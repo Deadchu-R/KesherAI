@@ -41,3 +41,34 @@ Rules: no sensitive content or private data goes through it; heavy code, review 
   - Still ours, noted for later: 2 Gemini code runs were logged under GhostCLI in the run log (r-20261202-63, r-20261213-15: a task handed to Gemini kept GhostCLI as its lane in the log); they are left out of the numbers above.
 - 14.12 13:55: listed GhostCLI tasks: 22 done (code: telemetry dashboard + quota runway, quota cooldown fallback, Unreal MCP diagnostics, AGENTS.md/SKILL.md/ACP, VRAM-yield card, Model Manager parts, Game-Studio mode UI/config/presets, error handling 400/403/429, texture tools, phone next-edit, folder-stage workspace; designs: 9 boards), 3 partial (Magic Tab chips, Model Manager UI, night lead watchdog), 4 failed — all 4 are the Bootkeh agent-game experiments of 13.12 (an outside project, not a normal KesherAI task; check whether they count). Quota ok; lane was idle at 13:55 → 4 clean design tasks moved from Antigravity and queued (agent-overlay.css, LanClusterSection, Settings, styles.css); 1 refused as sensitive.
 - 15.12 13:55: KesherAI's own count (kesher_quotas): today 0 of 9 GhostCLI tasks done, 7 failed on its side, ALL "model" failures (0 server, 0 limits), 2 stopped by KesherAI (not counted), 10 attempts. Lane is full (1 running: Trip Planner; ~25 waiting), so no refill. One failed design task r-20261214-55 shows its Hebrew title as "?????" (title saved through a non-UTF-8 path: bug to find). Compare: Codex today 11 of 21 done, its 9 failures all limits.
+
+## Fable and the newest GPT model vs claude-sonnet-5 (Roee 18.12 17:42)
+
+Roee: "do you also use GhostCLI's Fable? It also has GPT's new strong one". Until now GhostCLI tasks ran on
+claude-sonnet-5 and claude-opus-5-5; claude-fable-5.2 only answered the health check.
+
+What changed (code):
+- Settings › Task inbox › GhostCLI › model order: every model GhostCLI's connection lists (GET /v1/models, kept up to
+  10 min) is shown; Fable and the newest full GPT model (highest `gpt-<version>`, not mini/nano/oss) are marked
+  (`ghostcliFeatured`). Each model has a reasoning picker: the model's default (the cheap one, nothing sent; the
+  default for every model), no reasoning, low, high (`ghostcli.thinking`, sent as `reasoning_effort` by the chat).
+- The automatic order is unchanged (Fable, Opus, Sonnet; GPT only when picked).
+- A task picks its own GhostCLI model: `kesher_task_action` model `ghostcli/claude-fable-5.2` or
+  `ghostcli/<gpt-id>@high` (`@off|@low|@high`: that task's reasoning level, `ghostcliPick`).
+
+How the trial runs: 3 small, non-sensitive waiting GhostCLI tasks pinned to Fable, 3 pinned to the GPT model,
+each compared with claude-sonnet-5 on the same kind of task (S code, checks pass). Counted as in the 14.12 rule: by task,
+failures only on GhostCLI's side. Fill each row from the task card (steps, time) and the run log.
+
+| # | Task | Model (reasoning) | Result | Steps | Minutes | Failure | Sonnet on a like task |
+|---|------|-------------------|--------|-------|---------|---------|-----------------------|
+| 1 | not run yet | claude-fable-5.2 (default) | | | | | |
+| 2 | not run yet | claude-fable-5.2 (default) | | | | | |
+| 3 | not run yet | claude-fable-5.2 (high) | | | | | |
+| 4 | not run yet | GPT, newest listed (default) | | | | | |
+| 5 | not run yet | GPT, newest listed (default) | | | | | |
+| 6 | not run yet | GPT, newest listed (high) | | | | | |
+
+- 18.12: the code above was built in a worktree with no network and no access to the task inbox, so the GPT
+  model's exact id and the 6 runs are still open: after the release, read the list in the picker, pin the 6 tasks with
+  `kesher_task_action` model, and fill the table.

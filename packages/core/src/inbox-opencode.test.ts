@@ -693,6 +693,9 @@ test("model button: an OpenCode task takes a plan/free model; a GhostCLI model m
     const moved = await inbox.setModel("c-20261127-51", "ghostcli/claude-sonnet-5");
     assert.equal(moved.runBy, "ghostcli");
     assert.equal(moved.model, "ghostcli/claude-sonnet-5");
+    const fable = await inbox.setModel("c-20261127-51", "ghostcli/claude-fable-5.2@high");
+    assert.deepEqual([fable.model, fable.thinking], ["ghostcli/claude-fable-5.2", "high"], "a task picks Fable with its own reasoning");
+    assert.equal((await inbox.setModel("c-20261127-51", "ghostcli/gpt-6.3-astra")).thinking, undefined, "no level: the setting's, or the model's default");
     assert.equal((await inbox.setModel("c-20261127-51", RELAY_PIN)).model, undefined, "the old mark means GhostCLI's own order");
     await assert.rejects(inbox.setModel("c-20261127-51", "opencode-go/mimo-v2.6-pro"), /GhostCLI does not offer that model/);
     assert.equal((await inbox.setModel("c-20261127-51", "")).model, undefined);

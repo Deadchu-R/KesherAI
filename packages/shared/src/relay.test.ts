@@ -116,6 +116,15 @@ test("GhostCLI's automatic order puts Fable before Opus and Sonnet", async () =>
   assert.equal(got[1], "ghostcli/claude-opus-5-5");
 });
 
+test("GhostCLI's picker marks Fable and the newest full GPT model; a task's pick may carry a reasoning level (18.12)", async () => {
+  const { ghostcliFeatured, ghostcliPick } = await import("./task-inbox.js");
+  const listed = ["ghostcli/claude-sonnet-5", "ghostcli/claude-fable-5.2", "ghostcli/gpt-6.2-sol", "ghostcli/gpt-6.3-astra", "ghostcli/gpt-6.4-mini", "ghostcli/gpt-oss-120b"];
+  assert.deepEqual(ghostcliFeatured(listed), { fable: "ghostcli/claude-fable-5.2", gpt: "ghostcli/gpt-6.3-astra" });
+  assert.deepEqual(ghostcliFeatured(["ghostcli/claude-sonnet-5"]), {});
+  assert.deepEqual(ghostcliPick("ghostcli/gpt-6.3-astra@high"), { model: "ghostcli/gpt-6.3-astra", thinking: "high" });
+  assert.deepEqual(ghostcliPick("ghostcli/claude-fable-5.2"), { model: "ghostcli/claude-fable-5.2" });
+});
+
 test("the relay goes by the task's stored intake mark, not a new scan of its text (Roee 11.12)", () => {
   const base = { risk: "low", allowedPaths: ["apps/web/**"], title: "Tidy the list" };
   assert.equal(safeForRelay({ ...base, sensitivity: { level: "sensitive", reasons: ["word: secret"] } }).ok, false);
