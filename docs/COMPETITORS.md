@@ -381,3 +381,15 @@ Draft (Hebrew first, English under it; fill the screenshot and the link at relea
 - One screenshot: the task board with two agents running and the quota strip.
 - The five questions: (1) Which of your subscriptions would you connect first? (2) What would you hand to an agent at night? (3) What stopped you from running a local model so far? (4) What should the phone do for the computer that it does not? (5) What one thing would make you uninstall it?
 - Close: the download link, "Hebrew and English", and where to answer (the post's comments or the feedback form).
+
+## MR Office / MRNote (looked at 18.12, research r-20261215-174; from knowledge, no network this run)
+- github.com/XinaTian/MROffice, now github.com/mrnote-ai/MRNote, **AGPL-3.0** (ideas only; no code in KesherAI; at most a
+  separate side app). An AI office suite: browser editors for real .docx/.xlsx/.pptx/PDF/code files, an AI beside each
+  document that edits the real file, live co-editing, an embed SDK (npm `mroffice-embed`) and an MCP server for AI apps.
+- Ahead of KesherAI: edits the real file in place (KesherAI's Word goes through Markdown and loses styles/comments;
+  Excel/PowerPoint are read-only; PDF is text only); per-change approve (track changes, cell and slide level); formula
+  safety in sheets; an MCP that lets other AI apps edit files.
+- KesherAI ahead: local models and agents on the person's own PC, phone over remote, Hebrew/RTL in Word export, one app
+  for chat, code, media and documents.
+- Borrowed as ideas: typed edit operations + approve per change, formula guard, selection-bound side chat, office tools
+  through the Claude connector. Details: RESEARCH_LOG 2026-12-18; tasks: WORK_LIST Backlog 15 (15-mr1…15-mr9).

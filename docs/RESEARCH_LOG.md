@@ -5935,3 +5935,83 @@ Tasks: Reconstruct brush; custom export size; refine preview and mask brush. Sto
 - Language and weight: TypeScript in core and the hub, no new dependency; the PC side is a thin client of the server's own routes (one GitHub check raced against 3.5 s so the connector's 5 s lane is not hit; the fast lane keeps the last good answer).
 - Stopped at: built on main; a real call waits for the release.
 
+
+## 2026-12-18 MR Office / MRNote: AI that edits real Office and PDF files (research r-20261215-174, WORK_LIST 15)
+Asked: learn from github.com/XinaTian/MROffice (AGPL-3.0, continued as github.com/mrnote-ai/MRNote) for KesherAI's
+artifacts (documents, sheets, decks, PDF). **Ideas only: no code copied; AGPL code could only ever run as a separate
+side app.** This run had no network, so the product description below is from the task text and earlier knowledge, not a
+fresh read of its docs or demo; the first WORK_LIST item re-checks it.
+
+### What MR Office is
+- An AI office suite in the browser: editors for real .docx, .xlsx, .pptx, PDF and code files; the AI works beside each
+  open document and edits the real file (not a Markdown copy); live co-editing; an embed SDK (npm `mroffice-embed`, an
+  iframe editor any web app can host) and an MCP server so other AI apps (Claude, Cursor…) can open and edit the files.
+- How the AI edits (the pattern worth borrowing): the model does not rewrite the whole file. It sends small, addressed
+  operations (a paragraph/range in Word, a cell or range in a sheet, a slide/shape in a deck, an annotation/form field
+  in a PDF); the editor shows them as a pending change (track-changes style in Word, highlighted cells, a slide
+  before/after) and the person approves or rejects each one, then the file is written. Formula safety: the model writes
+  formulas, not computed values, the sheet engine recalculates, and a change that turns a formula into a constant or
+  breaks references is flagged before it is accepted.
+- Editor UX: the file opens in a full editor (not a preview), the AI panel is a side column bound to the open file and the
+  selection ("this table", "these cells"), changes land in the document's history (undo).
+- MCP surface (as described): open/list files, read a structured view (paragraphs, sheet ranges, slides), apply edits,
+  export (PDF). That is the same split KesherAI's connector already uses for documents.
+
+### KesherAI today (code audit, this branch)
+- Word: a real round trip, but through Markdown: `docx-io.ts` (mammoth in, `docx` out, RTL by letters), `docx-service.ts`
+  tools `docx_open`/`docx_save` with one `.bak`; `WordPanel.tsx` edits the Markdown document. Lost on save: styles,
+  comments, tracked changes, headers/footers, fields, anything Markdown cannot hold. No per-change approve; the model
+  rewrites the document text.
+- Excel and PowerPoint: read-only as text for the model (`packages/agent/src/office.ts`, its own zip reader with
+  zip-bomb limits). The Sheets and Slides pages are KesherAI's own formats; no real .xlsx/.pptx write.
+- PDF: text only (`documentText`, files.ts/imports.ts); no annotate, fill, sign, merge or page edits.
+- Artifacts: `ArtifactPanel.tsx` + the surface registry (`surfaces.ts`, lazy panels, 3 KB gzip registry) already gives the
+  "card in chat, full editor in the side panel" shape MR Office has; design canvas (r-20261215-147) has frames and
+  approve/reject per board; open-artifact (r-20261215-169) is the generic artifact page. Not found in docs on this
+  branch, so the comparison uses their task titles only.
+
+### What we lack / what to borrow (ideas)
+1. **Edit operations, not rewrites**: a small typed op list per file kind (`docx`: replace/insert/delete paragraph by
+   index or anchor text, set style; `xlsx`: set cell value/formula, insert rows; `pptx`: replace text in shape, add/remove
+   slide; `pdf`: add annotation, fill field). The model proposes ops; the file is written only after approval.
+2. **Approve per change**: the same pending-change card the design canvas uses (approve/reject per board) applied to
+   each op; "approve all" for small sets; the phone gets the same card (no editor needed to approve).
+3. **Formula safety**: never let the model overwrite a formula cell with a value silently; recalc after ops and show cells
+   whose value changed; refuse ops that create `#REF!`.
+4. **Keep the real file**: write back into the original package (change only the touched XML parts) instead of
+   regenerating; keeps styles, comments, macros-free parts. One `.bak` as today.
+5. **Selection-bound AI**: the side chat knows the editor's selection (range/paragraph/slide) and sends it as context.
+6. **MCP**: expose the op tools through the existing Claude connector (`office_read`, `office_propose`, `office_apply`) so
+   Claude Desktop can edit the PC's files with the person approving in KesherAI.
+7. Not borrowed: live multi-user co-editing (KesherAI is one person on several devices; the existing doc versions are
+   enough), the embed SDK (no outside host needs it).
+
+### Runtime / library (permissive only), lightest on the PC, works from the phone
+- **Edit in place, server side (recommended first)**: the files are zips of XML. KesherAI already has a safe zip reader
+  (`office.ts`); add a zip writer (Node zlib `deflateRawSync`, no new dependency) and edit only the touched parts with a
+  small XML patcher. Cost: near zero on the PC, works over remote because the PC does the work and the phone sees a
+  rendered preview + the approve card. Limits: no layout engine, so no page-accurate preview.
+- **Sheets**: SheetJS CE (Apache-2.0; the npm-registry build is old, the current one is on their CDN) or ExcelJS (MIT) for
+  read/write with formulas kept; **HyperFormula** is GPL/commercial, so **not** usable; for recalculation use
+  formula.js-style evaluation (MIT) or let LibreOffice recalc on export. Univer (Apache-2.0) is a full sheet/doc/slide
+  editor in the browser: strongest real-editor option for a side app, but heavy (several MB) — only as a lazy side app.
+- **Word**: `docx` (MIT, already used) for new files; in-place edits via the XML patcher above; mammoth (BSD-2) for
+  reading as today. docx-preview (Apache-2.0) renders a .docx in the browser for a faithful preview (lazy chunk).
+- **Decks**: PptxGenJS (MIT) for new decks; in-place text edits via the XML patcher; preview by rendering slides to PNG
+  with LibreOffice headless on the PC (MPL-2.0, run as a separate program, optional install) and sending images to the
+  phone.
+- **PDF**: pdf-lib (MIT) for forms, annotations, merge/split/rotate on the PC; PDF.js (Apache-2.0) to view in the app
+  (already the standard viewer in browsers; lazy).
+- **Avoid**: ONLYOFFICE Docs and Collabora (AGPL, heavy servers), MR Office/MRNote itself (AGPL) except as an optional
+  separate side app the person installs.
+
+### Language and weight (research rule)
+- All parts in TypeScript on the PC's Node (core); the zip/XML patcher has no native code and runs on every platform
+  (Windows, macOS, Linux; Android only views). Gain: real-file edits with no new dependency for docx/pptx text ops. Cost:
+  ExcelJS (~1 MB, lazy import) for sheets; LibreOffice only if the person installs it (previews and recalc). Measure
+  first: time and memory to open/patch/save a 5 MB .xlsx and a 50-slide .pptx on the PC, and the size of the preview
+  sent to a phone over remote.
+
+### Stopped at
+Findings written; tasks in WORK_LIST "Backlog 15" (15-mr1…15-mr9). First task: re-read MR Office/MRNote docs and MCP
+tool list (network) to confirm the op names and the approve flow described above.
