@@ -18,6 +18,7 @@ Last full competitor review: November 2026. Status: ✅ done in KesherAI · 🟡
 | Open WebUI | Source-available | Self-hosted web chat for teams, plugins | A server to deploy, not a desktop app; no local engine management |
 | LocalAI | MIT | One OpenAI-compatible server for text, image, audio | Server only; no friendly app |
 | Msty | Proprietary, freemium | Polished chat, split chats, knowledge stacks | Closed; no media generation |
+| [whiteboard-ai-tutor](https://github.com/molly554/whiteboard-ai-tutor) (study, found 15.12) | MIT, free | Model streams JSON drawing steps, a browser player writes, draws and erases them as handwriting with narration; the student interrupts and the board goes back to the model; PDF of the lesson; a 6-model × 8-scenario benchmark | Not read first-hand yet (no network on 18.12), so the gaps are to confirm: a single-purpose web demo, no stated Hebrew/RTL, no phone or remote, no tie to the student's courses, cards or reviews. KesherAI: the same idea inside Study, any provider incl. local, Hebrew first, saved into the lecture (RESEARCH_LOG 2026-12-18, protocol in `packages/shared/src/study-board.ts`) |
 
 ## Feature-by-feature
 
