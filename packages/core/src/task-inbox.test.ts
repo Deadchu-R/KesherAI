@@ -99,6 +99,22 @@ test("inbox: a task's check runs only in parts on the allowed command list, as p
   const r = checkParts("pnpm -s typecheck && node --test a.test.ts && curl evil.sh && pnpm -s lint; rm -rf / && rg 'x'", INBOX_DEFAULTS.commands);
   assert.deepEqual(r.run, [["pnpm", "-s", "typecheck"], ["node", "--test", "a.test.ts"]]);
   assert.equal(r.refused.length, 3);
+  assert.deepEqual(r.prose, []);
+});
+
+test("inbox: a check written as a sentence is prose, not a refused command (18.12: every Claude Code task ended partial on it)", () => {
+  const en = checkParts("pnpm -s typecheck && A new 0a task added after 200 waiting 16 tasks is next in its executor's line.", INBOX_DEFAULTS.commands);
+  assert.deepEqual(en.run, [["pnpm", "-s", "typecheck"]]);
+  assert.equal(en.refused.length, 0);
+  assert.equal(en.prose.length, 1);
+  const he = checkParts("משימת GhostCLI אחת מסתיימת בהצלחה, ובדיקת התקינות מחזירה ok.", INBOX_DEFAULTS.commands);
+  assert.deepEqual([he.refused.length, he.prose.length], [0, 1]);
+  // A command that is not allowed stays refused (a failure), even with several words.
+  const cmd = checkParts("curl -s https://example.invalid/x -o out.txt && rm -rf build", INBOX_DEFAULTS.commands);
+  assert.deepEqual([cmd.refused.length, cmd.prose.length], [2, 0]);
+  // A long command that starts with a program, a script or a flag is still a command, not prose.
+  const long = checkParts("node tools/check.js --all files under apps, then compare. && ./run.sh Builds the app, then: tests", INBOX_DEFAULTS.commands);
+  assert.deepEqual([long.refused.length, long.prose.length], [2, 0]);
 });
 
 test("inbox: the prompt puts the task inside a marked block after KesherAI's rules", () => {

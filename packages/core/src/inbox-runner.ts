@@ -6,7 +6,7 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { FailureWatch, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, codexSettingsOf, codexRunChoice, isCodexModel, type CodexSettings, type CodexState, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, keepsFailing, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
+import { FailureWatch, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, codexSettingsOf, codexRunChoice, isCodexModel, type CodexSettings, type CodexState, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, keepsFailing, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, claudeKeeps, partialOnTwo, stoppedExecutors, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
@@ -6514,6 +6514,9 @@ export class TaskInbox {
     if (files.length && !blocked) {
       const parts = checkParts(runCheckOf(t, this.s.baseCheck), this.s.commands);
       for (const r of parts.refused) checks.push({ name: "check", command: r, ok: false, note: "not on the allowed command list, so KesherAI did not run it" });
+      // A sentence describing the check is not a command: not run and not a failure (18.12: every Claude Code task
+      // ended "partial" on it and was handed on); the review reads the diff against it.
+      for (const r of parts.prose) checks.push({ name: "check (described)", command: r, ok: true, note: "a description, not a command: left to the agent's report and the review" });
       for (const argv of parts.run.slice(0, 6)) {
         const r = await this.d.run(worktree, argv, 10 * 60_000).catch((e) => ({ code: 1, out: (e as Error).message }));
         const last = r.out.trim().split(/\r?\n/).slice(-3).join(" ").slice(0, 200);
@@ -6595,16 +6598,36 @@ export class TaskInbox {
     delete t.handoff;
     // A stop for no progress is never handed on: the first goes back to the queue, the second waits for review (found
     // 13.12: a task failed for review was handed to the next model and ran a third and fourth time).
-    const next = handOn && !stuck && handoffWorth({ status, files: files.length, pushed: t.pushed, summary: t.summary, blocked }) ? this.nextForHandoff(t, files.length) : undefined;
+    const worth = handOn && !stuck && handoffWorth({ status, files: files.length, pushed: t.pushed, summary: t.summary, blocked });
+    // A partial Claude Code run stays on Claude Code and continues from its -partial branch next time (18.12: they were
+    // handed to Antigravity, which ended each in 2 minutes with no steps); only a second partial there goes on.
+    const keepOnClaude = worth && claudeKeeps({ runBy: t.runBy, status }, t.chain ?? []);
+    const pick = worth && !keepOnClaude ? this.nextForHandoff(t, files.length) : undefined;
+    const next = pick?.to;
+    // Unfinished on two executors: to the lead chat with the reason, not around again.
+    const toLead = worth && !keepOnClaude && !next && partialOnTwo(t.chain ?? []);
+    const lastStep = t.chain?.[t.chain.length - 1];
+    if (lastStep && (keepOnClaude || pick || toLead)) {
+      lastStep.why = keepOnClaude ? `stays on Claude Code${t.pushed ? `, continues from ${t.branch}` : ""}` : pick ? `handed to ${EXECUTOR_NAMES[pick.to]}: ${pick.why}` : `to the lead chat: unfinished on ${stoppedExecutors(t.chain ?? []).map((e) => EXECUTOR_NAMES[e]).join(" and ")}`;
+    }
     // A run handed on counts as "handed off" in the usage log, not as failed.
     this.log(t, "run-end", next ? "warning" : status === "failed" ? "error" : status === "done" ? "info" : "warning", { requests: t.steps ?? 0, minutes: Math.round(((t.endedAt - (t.startedAt ?? t.endedAt)) / 60_000) * 10) / 10, files: files.length, ok: status === "done" ? 1 : 0, paid: this.paidRuns.get(t.id) === false ? 0 : 1 }, `${next ? `handed-off (${status})` : status}${t.note ? `: ${t.note}` : ""}`);
     // The first stop for no progress: back to the queue with the note (a partial branch keeps the work for the next run).
-    if (requeue) {
+    if (requeue || keepOnClaude) {
       status = "waiting";
       t.status = "waiting";
       delete t.endedAt;
       t.resultWritten = false;
       this.userNext.delete(t.id);
+    }
+    if (keepOnClaude) t.note = `Partial on Claude Code${files.length ? ` (${files.length} file${files.length === 1 ? "" : "s"})` : ""}; it stays there and continues${t.pushed ? ` from ${t.branch}` : ""} in its next run.${t.note ? ` ${t.note}` : ""}`.slice(0, 600);
+    if (toLead) {
+      const why = `unfinished on ${stoppedExecutors(t.chain ?? []).map((e) => EXECUTOR_NAMES[e]).join(" and ")}`;
+      t.note = `Sent to the lead chat: ${why}; not handed on again.${t.note ? ` ${t.note}` : ""}`.slice(0, 600);
+      if (this.d.forClaude && !this.claudeAsked.has(`two:${t.id}`)) {
+        this.claudeAsked.add(`two:${t.id}`);
+        this.d.forClaude("partial-on-two", `Task ${t.id} "${t.title.slice(0, 80)}" ended ${status} ${why}${t.pushed ? `; its work is on ${t.branch}` : ""}. It is not handed on again: please decide.`);
+      }
     }
     this.paidRuns.delete(t.id);
     delete t.pending;
@@ -6646,6 +6669,11 @@ export class TaskInbox {
     this.rememberFail(t, status, this.now());
     await this.save();
     await this.retryLater(t);
+    // Kept on Claude Code: its next run (resumeRef) continues from the partial branch.
+    if (keepOnClaude && t.status === "waiting") {
+      if (this.cs.askRun) this.makeAsk(t);
+      else void this.pumpClaude().catch(() => undefined);
+    }
     if (t.status === "deferred-quota") await this.quotaFailover().catch(() => undefined);
   }
 
@@ -6656,9 +6684,9 @@ export class TaskInbox {
    * @param t - The task that just ended (its chain includes this run).
    * @param filesDone - Files the run changed.
    */
-  private nextForHandoff(t: InboxTaskView, filesDone: number): HandoffTarget | undefined {
+  private nextForHandoff(t: InboxTaskView, filesDone: number): { to: HandoffTarget; why: string } | undefined {
     const task = { ...this.failoverTask(t), size: leftoverSize(taskSize(t), filesDone) };
-    return pickHandoff(task, this.failoverRooms(t), { ...FAILOVER_DEFAULTS, ...this.s.failover }, t.chain ?? [])?.to;
+    return pickHandoff(task, this.failoverRooms(t), { ...FAILOVER_DEFAULTS, ...this.s.failover }, t.chain ?? []);
   }
 
   /**

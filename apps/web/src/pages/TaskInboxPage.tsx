@@ -234,8 +234,11 @@ function HandoffLine({ t }: { t: InboxTaskSummary }) {
   const ended = t.status === "done" || t.status === "partial" || t.status === "failed";
   const he = getLocale() === "he";
   const text = handoffChainText(t.chain ?? [], he, ended ? undefined : { by: t.runBy, status: t.status });
-  if (!text || (!t.handoff && (t.chain ?? []).every((c) => c.by === t.runBy))) return null;
-  return <div className="small tinbox-chain" dir={he ? "rtl" : "ltr"} title={t.handoff ? L("ממשיך עבודה של סוכן אחר", "Continues another agent's work") : undefined}>⇄ {text}</div>;
+  // The last move's reason ("handed to GhostCLI: a bigger leftover", "stays on Claude Code"), from the PC, in English.
+  const why = [...(t.chain ?? [])].reverse().find((c) => c.why)?.why;
+  if (!text && why) return <div className="small tinbox-chain" dir="ltr">⇄ {why}</div>;
+  if (!text || (!t.handoff && !why && (t.chain ?? []).every((c) => c.by === t.runBy))) return null;
+  return <div className="small tinbox-chain" dir={he ? "rtl" : "ltr"} title={t.handoff ? L("ממשיך עבודה של סוכן אחר", "Continues another agent's work") : undefined}>⇄ {text}{why ? <span dir="ltr"> · {why}</span> : null}</div>;
 }
 
 const fromName = (f: InboxTaskSummary["from"]) => ({ claude: "Claude", roee: L("רועי", "Roee"), "self-work": L("עבודה עצמית", "self-work"), hub: L("ענן Kesher", "Kesher Cloud"), device: L("מכשיר אחר", "another device") })[f];

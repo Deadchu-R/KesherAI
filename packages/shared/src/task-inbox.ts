@@ -859,6 +859,8 @@ export interface HandoffStep {
   files: number;
   /** When it ended (ms). */
   at: number;
+  /** What happened next and why ("handed to GhostCLI: a bigger leftover", "stays on Claude Code"); the task row shows the last one. */
+  why?: string;
 }
 
 /** The handoff waiting for the next run (cleared when that run ends). */
