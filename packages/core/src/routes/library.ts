@@ -24,6 +24,7 @@ import { assertWritableFolder } from "../library.js";
 import { isLocalRequest } from "../auth.js";
 import { ASK_CODE_MS } from "../ask-note.js";
 import { askRisk } from "../notify.js";
+import { APPROVAL_DEVICE_HEADER, irreversibleAsk, liveDevices, MAX_PAIR_DAYS, pairDevice, publicDevice, trustedDevice } from "../approval-devices.js";
 import { PHONE_HIGH_RISK_REFUSED, phoneApproveBlocked } from "../approval-broker.js";
 import { DEFAULT_TOOL_CAP } from "@kesher/agent";
 import { applyLightChange, lightJobsView } from "../light-jobs-tools.js";
@@ -662,19 +663,61 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     if (!ev || ev.type !== "approval_request") return false;
     return phoneApproveBlocked(ev, { setting: s.config.blockHighRiskPhone, local, decision, forceHigh: !!askRisk(ev) });
   };
+  /**
+   * The paired device (approval-devices.ts) a request comes from, when it may skip the number for this ask: its token
+   * is known, not ended, from the same browser, and the ask is not one that cannot be undone while the "code for these
+   * too" setting is on.
+   */
+  const pairedFor = (req: { headers: Record<string, string | string[] | undefined>; body?: unknown }, ev: AgentEvent) => {
+    // The token comes in its header, or in the approval's body (`device`) when the card posts it.
+    const sent = req.headers[APPROVAL_DEVICE_HEADER] ?? (req.body as { device?: unknown } | undefined)?.device;
+    const d = trustedDevice(s.config.approvalDevices.list, sent, req.headers["user-agent"] as string | undefined);
+    if (!d || ev.type !== "approval_request") return undefined;
+    return s.config.approvalDevices.codeForIrreversible && irreversibleAsk(ev.name, ev.input, ev.reason) ? undefined : d;
+  };
   app.get<{ Params: { id: string; requestId: string } }>("/api/conversations/:id/approvals/:requestId/match", async (req, reply) => {
     const opened = await s.conversations.open(req.params.id);
     if (!opened) return reply.code(404).send({ error: "Conversation not found" });
     // Settings › Phone › block high-risk approvals: a HIGH-risk ask on another device shows Deny only.
     if (phoneBlockedAsk(opened.session.events, req.params.requestId, isLocalRequest(req))) return { required: false, phoneBlocked: true };
-    if (!matchAsk(opened.session.events, req.params.requestId)) return { required: false };
+    const ask = matchAsk(opened.session.events, req.params.requestId);
+    if (!ask) return { required: false };
+    // A paired device approves with one tap (the number was its pairing).
+    if (!isLocalRequest(req) && pairedFor(req, ask)) return { required: false, paired: true };
     const v = numberMatch.issue(req.params.requestId, ASK_CODE_MS);
     if (!v) return { required: true, spent: true };
     // The code goes only to a request from this computer; the phone gets the numbers to choose from.
-    return isLocalRequest(req) ? { required: true, ...v } : { required: true, ...phoneView(v) };
+    // The phone also hears how long a pairing lasts ("remember this device for N days").
+    return isLocalRequest(req) ? { required: true, ...v } : { required: true, ...phoneView(v), pairDays: s.config.approvalDevices.days };
   });
 
-  app.post<{ Params: { id: string; requestId: string }; Body: { decision?: "allow" | "always" | "deny"; match?: string; feedback?: string; scope?: "conversation" | "model" | "everywhere"; minutes?: number; command?: string; grant?: GrantChoice; edit?: string } }>(
+  // Devices paired for approvals (approval-devices.ts): the list with when each ends, its settings, and removing one.
+  app.get("/api/approval-devices", async (req) => {
+    const now = Date.now();
+    const me = trustedDevice(s.config.approvalDevices.list, req.headers[APPROVAL_DEVICE_HEADER], req.headers["user-agent"], now);
+    return { days: s.config.approvalDevices.days, codeForIrreversible: s.config.approvalDevices.codeForIrreversible, devices: liveDevices(s.config.approvalDevices.list, now).map((d) => publicDevice(d, d.id === me?.id)) };
+  });
+  app.put<{ Body: { days?: number; codeForIrreversible?: boolean } }>("/api/approval-devices", async (req, reply) => {
+    // A security choice, like the number match: only on this computer.
+    if (!isLocalRequest(req)) return reply.code(403).send({ error: "This setting can only be changed on this computer." });
+    const b = req.body ?? {};
+    if (b.days !== undefined && (!Number.isInteger(b.days) || b.days < 1 || b.days > MAX_PAIR_DAYS)) return reply.code(400).send({ error: `days must be 1–${MAX_PAIR_DAYS}` });
+    if (b.codeForIrreversible !== undefined && typeof b.codeForIrreversible !== "boolean") return reply.code(400).send({ error: "codeForIrreversible must be true or false" });
+    if (typeof b.days === "number") s.config.approvalDevices.days = b.days;
+    if (typeof b.codeForIrreversible === "boolean") s.config.approvalDevices.codeForIrreversible = b.codeForIrreversible;
+    await s.saveConfig();
+    return { ok: true };
+  });
+  // Removing a pairing only takes trust away, so any signed-in device may (a lost phone is removed from another one).
+  app.delete<{ Params: { deviceId: string } }>("/api/approval-devices/:deviceId", async (req, reply) => {
+    const list = s.config.approvalDevices.list;
+    if (!list.some((d) => d.id === req.params.deviceId)) return reply.code(404).send({ error: "No such device" });
+    s.config.approvalDevices.list = list.filter((d) => d.id !== req.params.deviceId);
+    await s.saveConfig();
+    return { ok: true };
+  });
+
+  app.post<{ Params: { id: string; requestId: string }; Body: { decision?: "allow" | "always" | "deny"; match?: string; remember?: boolean; device?: string; feedback?: string; scope?: "conversation" | "model" | "everywhere"; minutes?: number; command?: string; grant?: GrantChoice; edit?: string } }>(
     "/api/conversations/:id/approvals/:requestId",
     async (req, reply) => {
       const opened = await s.conversations.open(req.params.id);
@@ -686,7 +729,14 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       // whatever the client sent (the phone's card shows Deny only).
       if (phoneBlockedAsk(opened.session.events, req.params.requestId, isLocalRequest(req), d)) return reply.code(403).send({ error: PHONE_HIGH_RISK_REFUSED, desktopOnly: true });
       // A high-risk ask from another device (the phone) needs the matching number first: a wrong one is a Deny, logged.
-      if (d !== "deny" && !isLocalRequest(req) && matchAsk(opened.session.events, req.params.requestId)) {
+      // A paired device skips it (one tap); the right number with "remember" pairs the device (approval-devices.ts).
+      const ask = d !== "deny" && !isLocalRequest(req) ? matchAsk(opened.session.events, req.params.requestId) : undefined;
+      let paired: { token: string; expiresAt: number } | undefined;
+      const known = ask ? pairedFor(req, ask) : undefined;
+      if (known) {
+        known.usedAt = Date.now();
+        await s.saveConfig();
+      } else if (ask) {
         const picked = req.body.match;
         if (typeof picked !== "string" || !picked) return reply.code(428).send({ error: "Pick the number shown on the computer first.", needsMatch: true });
         const r = numberMatch.check(req.params.requestId, picked);
@@ -696,7 +746,15 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
           return reply.code(403).send({ error: "Wrong number: the ask was denied.", denied: true });
         }
         if (r !== "ok") return reply.code(409).send({ error: "That code is no longer valid.", match: r });
+        if (req.body.remember === true) {
+          const p = pairDevice(s.config.approvalDevices.list, req.headers["user-agent"], s.config.approvalDevices.days);
+          s.config.approvalDevices.list = p.list;
+          await s.saveConfig();
+          app.log.info({ device: p.device.label }, "approval device paired");
+          paired = { token: p.token, expiresAt: p.device.expiresAt };
+        }
       }
+      const withPair = (res: { ok: true }) => (paired ? { ...res, paired } : res);
       // Approval card v2's "Edit": the owner's version of the action, checked by the same policy, allowed once. A
       // blocked edit is refused (409) and the card keeps waiting; no grant or "Always" comes with an edit.
       if (req.body.edit !== undefined) {
@@ -704,7 +762,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
         const edit = req.body.edit;
         const r = await opened.session.approveEdited(req.params.requestId, (name, input) => applyControlEdit(name, input, edit), req.body.feedback);
         if (!r.ok) return reply.code(r.why === "gone" ? 404 : r.why === "invalid" ? 400 : 409).send({ error: r.reason, ...(r.why === "blocked" ? { blocked: true } : {}) });
-        return { ok: true };
+        return withPair({ ok: true });
       }
       // The card's "This time / For this chat / For 1 hour / Until I revoke" (approval-grants.ts): one grant for the
       // tool and where it acts, a helper's kept apart and stricter, never for an always-ask step. The session itself
@@ -756,7 +814,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
         }
       }
       if (!opened.session.approve(req.params.requestId, d, req.body.feedback)) return reply.code(404).send({ error: "That request is no longer waiting" });
-      return { ok: true };
+      return withPair({ ok: true });
     },
   );
 

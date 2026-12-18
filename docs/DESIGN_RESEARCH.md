@@ -274,3 +274,8 @@ Ordered by what protects the user first, then what most users feel, then what de
 - [Obsidian: the future of plugins](https://obsidian.md/blog/future-of-plugins/)
 
 Stopped at: game-mod ecosystems (Factorio's mod portal and its data and control stages) were searched but the page could not be read; worth another look before the public plugin list is designed.
+
+## 2026-12-18 Approvals on a paired device (task 0a)
+- Approval card on another device, not paired: the three numbers as today, then a checkbox under them, on by default: "Remember this device for N days: approve with one tap, no number". Wraps at 390 px; Hebrew first, RTL.
+- Paired device: no numbers; one muted line above the buttons, "Paired for approvals: one tap is enough", then Approve / Deny as on the computer.
+- Settings > Phone, under "block high-risk approvals": "Devices paired for approvals". One row per device (name such as "Android · Chrome", "this device" on the one in hand, paired date and end date) with a Remove button; an empty state line; the days field (1-365); the "still ask the number for steps that can't be undone" checkbox (off). Errors in the usual red small line.

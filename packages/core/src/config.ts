@@ -807,6 +807,18 @@ export const KesherConfigSchema = z.object({
    * one is sent. Off by default (the phone keeps today's number-match approval); only this computer can change it.
    */
   blockHighRiskPhone: z.boolean().default(false),
+  /**
+   * Devices paired for approvals (approval-devices.ts): a device that picked the number once approves with one tap until
+   * its pairing ends (`days`). `codeForIrreversible` keeps the number for deletes, payments and sending outside even on
+   * a paired device. Only this computer changes the settings; any device can remove a pairing.
+   */
+  approvalDevices: z
+    .object({
+      days: z.number().int().min(1).max(365).default(30),
+      codeForIrreversible: z.boolean().default(false),
+      list: z.array(z.object({ id: z.string(), label: z.string(), hash: z.string().default(""), ua: z.string(), pairedAt: z.number(), expiresAt: z.number(), usedAt: z.number().optional() })).default([]),
+    })
+    .prefault({}),
   /** A cloud-synced folder (Google Drive for desktop, OneDrive, Dropbox) to mirror projects and conversations to. */
   syncFolder: z.string().optional(),
   /** A folder with an installer this computer built (electron-builder's output: latest.yml and the installer), passed on to my other computers. */
@@ -1237,6 +1249,9 @@ function secretSlots(c: Record<string, unknown>): Array<{ obj: Record<string, un
   }
   // Travel search keys (Amadeus key and secret, Duffel token, Travelpayouts token).
   if (c.travel && typeof c.travel === "object") for (const k of ["amadeusKey", "amadeusSecret", "duffelToken", "travelpayoutsToken"]) slots.push({ obj: c.travel as Record<string, unknown>, key: k, slot: `travel:${k}` });
+  // Devices paired for approvals: each token's hash, sealed on top (approval-devices.ts).
+  const ad = c.approvalDevices as Record<string, unknown> | undefined;
+  if (ad && Array.isArray(ad.list)) for (const d of ad.list as Array<Record<string, unknown>>) if (d && typeof d === "object") slots.push({ obj: d, key: "hash", slot: `approvalDevices:${String(d.id)}` });
   slots.push({ obj: c, key: "browserKey", slot: "browserKey" });
   return slots;
 }

@@ -9,6 +9,7 @@ import { StartupToggle } from "./StartupToggle";
 import { HttpsCard } from "./HttpsCard";
 import { NumberMatchToggle } from "./NumberMatchToggle";
 import { BlockHighRiskToggle } from "./BlockHighRiskToggle";
+import { ApprovalDevicesSection } from "./ApprovalDevicesSection";
 import { clipboardWrite } from "../clipboard";
 
 /** The newest Android app, published by .github/workflows/android.yml. */
@@ -112,6 +113,7 @@ export function PhoneSection() {
       <StartupToggle />
       <NumberMatchToggle />
       <BlockHighRiskToggle />
+      <ApprovalDevicesSection />
       <HttpsCard />
       {note && <p className="error">{note}</p>}
       <div className="card stack anywhere">

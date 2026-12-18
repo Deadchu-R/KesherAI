@@ -310,7 +310,7 @@ export function ApprovalCard({ convId, ev, pending, result }: { convId: string; 
     const onlyThis = firstCmd && onlyCmd && prefix.trim() ? { command: prefix.trim() } : {};
     const always = decision === "always" ? { ...(minutes > 0 ? { minutes } : {}), ...onlyThis } : {};
     const granted = decision === "allow" && choice && choice !== "once" ? { grant: choice, ...onlyThis } : {};
-    await api(`/api/conversations/${convId}/approvals/${ev.requestId}`, { method: "POST", body: { decision, ...(decision === "deny" ? {} : nm.body), ...(scope ? { scope } : {}), ...always, ...granted, ...(note ? { feedback: note } : {}) } }).catch(nm.fail);
+    await api(`/api/conversations/${convId}/approvals/${ev.requestId}`, { method: "POST", body: { decision, ...(decision === "deny" ? {} : nm.body), ...(scope ? { scope } : {}), ...always, ...granted, ...(note ? { feedback: note } : {}) } }).then(nm.done, nm.fail);
     setBusy(false);
   };
   if (!pending) {

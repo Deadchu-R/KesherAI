@@ -5935,3 +5935,14 @@ Tasks: Reconstruct brush; custom export size; refine preview and mask brush. Sto
 - Language and weight: TypeScript in core and the hub, no new dependency; the PC side is a thin client of the server's own routes (one GitHub check raced against 3.5 s so the connector's 5 s lane is not hit; the fast lane keeps the last good answer).
 - Stopped at: built on main; a real call waits for the release.
 
+
+## 2026-12-18 Trusted-device approvals: a code only to pair the phone (task 0a)
+- Roee 18.12: approvals should not ask for the number each time; a code at most once in a while, to link the phone.
+- Duo "Remember me" (duo.com/docs/policy, Remembered Devices): after one successful 2FA the browser is trusted for a set time (admin picks 1-365 days, often 7-30); the trust is a browser cookie bound to that browser, and admins or users can clear it. Risky apps can be set to always ask.
+- Microsoft Authenticator / Entra "Remember MFA on trusted device" (learn.microsoft.com, MFA settings): 1-365 days (90 by default), a persistent cookie; revoked by "Require re-register MFA" / revoke sessions; number matching only at sign-in, not for every later action.
+- Google 2-Step "Don't ask again on this computer": a per-browser cookie, removed under Security > Your devices; sensitive actions (password change, payment) still re-prompt.
+- Claude remote approvals (Claude Code Remote Control / mobile): the phone is signed in once to the same account; approving a permission prompt is a single tap, with no extra code per action.
+- Apple / passkeys: the device is enrolled once; each approval is a local biometric tap, the server keeps only a public key.
+- Taken: pair once with the existing number match (the right number plus "remember this device", on by default); the computer gives a random 32-byte token, keeps only its SHA-256 (sealed in the config like other secrets), bound to the browser (user agent without numbers), ending after `approvalDevices.days` (30 by default, 1-365), listed in Settings > Phone with its end date and Remove (any device may remove; only this computer changes the days). An unpaired, removed or ended device picks the number again. Optional "still ask the number for delete, payment, sending out" (off by default), like Duo's always-ask apps and Google's sensitive-action re-prompt.
+- Left: WebAuthn / passkey-bound keys (a real device-bound key needs HTTPS on every remote path and a new dependency); a per-device fingerprint beyond the user agent.
+- Language and weight: TypeScript in core (approval-devices.ts) and the web hook; node:crypto only, no new dependency.

@@ -22,6 +22,40 @@ interface MatchInfo {
   choices?: string[];
   /** Settings › Phone › block high-risk approvals: this HIGH-risk ask is approved on the computer only (Deny here). */
   phoneBlocked?: boolean;
+  /** This device is paired for approvals (core approval-devices.ts): one tap, no number. */
+  paired?: boolean;
+  /** How many days a new pairing lasts (Settings › Phone). */
+  pairDays?: number;
+}
+
+/** Where this browser keeps its approval-pairing token (given once, by the computer, after the right number). */
+const DEVICE_KEY = "kesher.approvalDevice";
+/** The header the token goes in (core approval-devices.ts APPROVAL_DEVICE_HEADER). */
+export const APPROVAL_DEVICE_HEADER = "x-kesher-approval-device";
+
+/** This browser's approval-pairing token, if it has one. */
+export function approvalDeviceToken(): string | undefined {
+  try {
+    return localStorage.getItem(DEVICE_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The header to send with requests about approvals (empty when this browser is not paired). */
+export function approvalDeviceHeaders(): Record<string, string> {
+  const t = approvalDeviceToken();
+  return t ? { [APPROVAL_DEVICE_HEADER]: t } : {};
+}
+
+/** Keeps (or, with undefined, forgets) this browser's approval-pairing token. */
+export function setApprovalDeviceToken(token: string | undefined): void {
+  try {
+    if (token) localStorage.setItem(DEVICE_KEY, token);
+    else localStorage.removeItem(DEVICE_KEY);
+  } catch {
+    // Private mode without storage: the number is picked each time.
+  }
 }
 
 /** What a card gets from {@link useNumberMatch}. */
@@ -31,11 +65,13 @@ export interface NumberMatch {
   /** The card shows Deny only: a HIGH-risk ask on the phone while the "block high-risk approvals" setting is on. */
   denyOnly: boolean;
   /** Add to the approval's POST body. */
-  body: { match?: string };
+  body: { match?: string; remember?: boolean; device?: string };
   /** The panel to show above the buttons (empty when no match is needed). */
   panel: ReactNode;
   /** Pass an error of the approval's POST: shows why the server refused. */
   fail: (err: unknown) => void;
+  /** Pass the approval's POST answer: keeps the pairing token the computer gave (after the right number). */
+  done: (res: unknown) => void;
 }
 
 /**
@@ -50,11 +86,13 @@ export function useNumberMatch(convId: string, requestId: string, pending: boole
   const [info, setInfo] = useState<MatchInfo>({ required: false });
   const [picked, setPicked] = useState<string>();
   const [err, setErr] = useState("");
+  // "Remember this device": the right number pairs it, and later asks take one tap (on by default).
+  const [remember, setRemember] = useState(true);
   useEffect(() => {
     if (!pending) return;
     let on = true;
-    // An older computer without this route answers 404: no match needed.
-    api<MatchInfo>(`/api/conversations/${convId}/approvals/${requestId}/match`).then((i) => on && setInfo(i)).catch(() => undefined);
+    // An older computer without this route answers 404: no match needed. A paired browser sends its token.
+    api<MatchInfo>(`/api/conversations/${convId}/approvals/${requestId}/match`, { headers: approvalDeviceHeaders(), cache: "no-store" }).then((i) => on && setInfo(i)).catch(() => undefined);
     return () => {
       on = false;
     };
@@ -95,9 +133,23 @@ export function useNumberMatch(convId: string, requestId: string, pending: boole
             ))}
           </div>
         )}
+        {!info.spent && (
+          <label className="check small">
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+            {L(`לזכור את המכשיר הזה ${info.pairDays ?? 30} יום: אישור בלחיצה אחת, בלי מספר`, `Remember this device for ${info.pairDays ?? 30} days: approve with one tap, no number`)}
+          </label>
+        )}
       </div>
     );
+  } else if (info.paired) {
+    panel = <p className="muted small nm-box" role="note" dir="auto">{L("מכשיר מקושר לאישורים: לחיצה אחת מספיקה", "Paired for approvals: one tap is enough")}</p>;
   }
   if (err) panel = <>{panel}<p className="error small nm-err" role="alert" dir="auto">{err}</p></>;
-  return { blocked, denyOnly, body: picked && info.required && !onPc ? { match: picked } : {}, panel, fail };
+  const done = (res: unknown) => {
+    const p = (res as { paired?: { token?: unknown } } | undefined)?.paired;
+    if (p && typeof p.token === "string") setApprovalDeviceToken(p.token);
+  };
+  const device = approvalDeviceToken();
+  const body = picked && info.required && !onPc ? { match: picked, ...(remember ? { remember: true } : {}) } : info.paired && device ? { device } : {};
+  return { blocked, denyOnly, body, panel, fail, done };
 }

@@ -193,7 +193,7 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
   }, [pending, convId]);
   const decide = async (decision: "allow" | "deny", choice: GrantChoice = "once") => {
     setBusy(true);
-    await api(`/api/conversations/${convId}/approvals/${ev.requestId}`, { method: "POST", body: { decision, ...(decision === "allow" ? nm.body : {}), ...(decision === "allow" && choice !== "once" ? { grant: choice } : {}), ...(note ? { feedback: note } : {}) } }).catch(nm.fail);
+    await api(`/api/conversations/${convId}/approvals/${ev.requestId}`, { method: "POST", body: { decision, ...(decision === "allow" ? nm.body : {}), ...(decision === "allow" && choice !== "once" ? { grant: choice } : {}), ...(note ? { feedback: note } : {}) } }).then(nm.done, nm.fail);
     setBusy(false);
   };
   const sendEdit = async () => {
@@ -201,6 +201,7 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
     setBusy(true);
     setEditErr("");
     await api(`/api/conversations/${convId}/approvals/${ev.requestId}`, { method: "POST", body: { decision: "allow", edit: edited, ...nm.body, ...(note ? { feedback: note } : {}) } })
+      .then(nm.done)
       .catch((e: Error) => {
         // A refused edit (409 `blocked`) is the policy's answer, not the phone's number code.
         if (!(e instanceof ApiError && e.body?.blocked)) nm.fail(e);
