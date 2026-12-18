@@ -11,6 +11,7 @@ import { DownloadsMatching, useDownloads } from "./Downloads";
 import { toast } from "./library";
 import { Select } from "./ui/Select";
 import { startPolling } from "./poll";
+import { ACE_MUSIC_URL, FLASH_NEEDS, flashPreflight, readMusicModel, saveMusicModel, type MusicModelId } from "./music-flash";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -172,7 +173,51 @@ export function ComfyOnlyKind({ kind }: { kind: "music" | "3d" }) {
     <section className="card stack">
       <h2>{t[0]![he ? 0 : 1]}</h2>
       <p>{t[1]![he ? 0 : 1]}</p>
+      {kind === "music" && <MusicModelChoice />}
       <div className="row"><a className="button" href="#/nodes">{L("פתח את עמוד הנודים", "Open the Nodes page")}</a></div>
     </section>
+  );
+}
+
+/** Picks the music model: ACE-Step 1.5, or the optional ACE Music v1 Flash with its hardware check and credit link. */
+function MusicModelChoice() {
+  const [model, setModel] = useState<MusicModelId>(readMusicModel);
+  const [vramGb, setVramGb] = useState<number | undefined>(undefined);
+  const [freeGb, setFreeGb] = useState<number | undefined>(undefined);
+  const flash = model === "ace-music-v1-flash";
+  useEffect(() => {
+    if (!flash) return;
+    void api<{ gpus: Array<{ vramTotal: number }> }>("/api/hardware")
+      .then((h) => setVramGb(Math.max(0, ...h.gpus.map((g) => g.vramTotal)) / 1024 ** 3), () => undefined);
+    void api<{ freeGb?: number }>("/api/disk").then((d) => setFreeGb(d.freeGb), () => undefined);
+  }, [flash]);
+  const pick = (id: MusicModelId) => {
+    setModel(id);
+    saveMusicModel(id);
+  };
+  const pf = flashPreflight(vramGb, freeGb);
+  const n = FLASH_NEEDS;
+  return (
+    <div className="stack" style={{ borderTop: "1px solid var(--border)", paddingTop: 10 }}>
+      <label className="row" style={{ gap: "var(--sp-2)" }}>
+        {L("מודל המוזיקה:", "Music model:")}
+        <Select value={model} onChange={(e) => pick(e.target.value as MusicModelId)}>
+          <option value="ace-step-1.5">ACE-Step 1.5</option>
+          <option value="ace-music-v1-flash">{L("ACE Music v1 Flash (רשות, מהיר יותר)", "ACE Music v1 Flash (optional, faster)")}</option>
+        </Select>
+      </label>
+      {flash && (
+        <>
+          <p className="muted small">{L(
+            `Flash צריך לפחות ${n.minVramGb} GB זיכרון גרפי (מומלץ ${n.recVramGb} GB) וכ-${n.diskGb} GB בדיסק, ועוד ${n.diskMarginGb} GB פנויים לשירים.`,
+            `Flash needs at least ${n.minVramGb} GB of graphics memory (${n.recVramGb} GB recommended) and about ${n.diskGb} GB on disk, plus ${n.diskMarginGb} GB free for the songs.`)}</p>
+          {vramGb !== undefined && pf.vram === "short" && <p className="error small">{L(`בכרטיס המסך יש ${vramGb.toFixed(1)} GB בלבד: Flash לא ייטען. השאירו את ACE-Step 1.5.`, `The graphics card has only ${vramGb.toFixed(1)} GB: Flash will not load. Keep ACE-Step 1.5.`)}</p>}
+          {vramGb !== undefined && pf.vram === "tight" && <p className="small">{L(`⚠ ${vramGb.toFixed(1)} GB זיכרון גרפי זה צפוף: שירים ארוכים עלולים להיות איטיים. סגרו משחקים ומודלים אחרים לפני יצירה.`, `⚠ ${vramGb.toFixed(1)} GB of graphics memory is tight: long songs may be slow. Close games and other models before making one.`)}</p>}
+          {freeGb !== undefined && pf.disk === "short" && <p className="error small">{L(`בדיסק פנויים רק ${freeGb.toFixed(0)} GB: אין מקום ל-Flash. פנו מקום קודם.`, `Only ${freeGb.toFixed(0)} GB free on disk: no room for Flash. Free some space first.`)}</p>}
+          {freeGb !== undefined && pf.disk === "tight" && <p className="small">{L(`⚠ בדיסק פנויים ${freeGb.toFixed(0)} GB: Flash ייכנס, אבל יישאר מעט מקום לשירים.`, `⚠ ${freeGb.toFixed(0)} GB free on disk: Flash fits, but little room is left for songs.`)}</p>}
+          <p className="small">{L("המוזיקה נוצרת עם ACE Music: ", "Music made with ACE Music: ")}<a href={ACE_MUSIC_URL} target="_blank" rel="noreferrer" dir="ltr">acemusic.ai</a></p>
+        </>
+      )}
+    </div>
   );
 }
