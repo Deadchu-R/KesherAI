@@ -5,14 +5,15 @@ import type { FastifyReply, FastifyRequest } from "fastify";
  *
  * @param request - The request being answered (reserved for per-request options).
  * @param reply - The reply to take over.
- * @returns `send(obj)` writes one `data:` event as JSON; `end()` closes the
+ * @returns `send(obj)` writes one `data:` event as JSON; `raw(text)` writes a ready frame (with `id:`, for
+ *   `Last-Event-ID` resume); `end()` closes the
  *   stream; `closed` is aborted when the client goes away (pass it on to
  *   providers so generation stops too).
  */
 export function startSSE(
   request: FastifyRequest,
   reply: FastifyReply,
-): { send: (data: unknown) => void; end: () => void; closed: AbortSignal } {
+): { send: (data: unknown) => void; raw: (frame: string) => void; end: () => void; closed: AbortSignal } {
   const controller = new AbortController();
   reply.hijack();
   reply.raw.writeHead(200, {
@@ -30,6 +31,9 @@ export function startSSE(
   return {
     send: (data) => {
       if (!reply.raw.writableEnded) reply.raw.write(`data: ${typeof data === "string" ? data : JSON.stringify(data)}\n\n`);
+    },
+    raw: (frame) => {
+      if (!reply.raw.writableEnded) reply.raw.write(frame);
     },
     end: () => {
       if (!reply.raw.writableEnded) reply.raw.end();

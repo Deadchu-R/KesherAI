@@ -9,7 +9,7 @@ import { createReadStream, existsSync } from "node:fs";
 import { basename, dirname, join, resolve as resolvePath, sep as pathSep } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { AgentEvent, ConversationKind, PermissionMode, Project, RunChoice, Teammate, ThinkingLevel } from "@kesher/shared";
-import { applyControlEdit, cleanRunChoice, NumberMatchStore, phoneView, STOP_AND_UPDATE_LABEL, THINKING_LEVELS, updateWaitsLine, updateWaitsOf, updatesAllowedNow, VOICE_CUT_MAX } from "@kesher/shared";
+import { AgUiStreamer, agUiFrame, agUiResumeAfter, applyControlEdit, cleanRunChoice, NumberMatchStore, phoneView, STOP_AND_UPDATE_LABEL, THINKING_LEVELS, updateWaitsLine, updateWaitsOf, updatesAllowedNow, VOICE_CUT_MAX } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { startSSE } from "../sse.js";
 import { assertFolder, NoModelError } from "../conversations.js";
@@ -556,6 +556,40 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     session.on("event", onEvent);
     // Every 10 s: the page reopens a stream that stayed quiet for 25 s (a phone network or the tunnel can stall it silently).
     const ping = setInterval(() => sse.send({ type: "ping" }), 10_000);
+    sse.closed.addEventListener("abort", () => {
+      clearInterval(ping);
+      session.off("event", onEvent);
+    });
+  });
+
+  /**
+   * The same live events as the AG-UI protocol (task r-20261205-203): RUN_*, TEXT_MESSAGE_*, TOOL_CALL_* and CUSTOM
+   * for the rest (approval cards included). Saved events carry `id: <seq>`, so a client reconnecting with
+   * `Last-Event-ID` (or `?after=`) gets only what it missed; a comment line every 10 s keeps the stream open.
+   */
+  app.get<{ Params: { id: string }; Querystring: { after?: string } }>("/api/conversations/:id/ag-ui", async (req, reply) => {
+    const opened = await s.conversations.open(req.params.id);
+    if (!opened) return reply.code(404).send({ error: "Conversation not found" });
+    const { session } = opened;
+    const sse = startSSE(req, reply);
+    const streamer = new AgUiStreamer(req.params.id);
+    const after = agUiResumeAfter(req.headers["last-event-id"], req.query.after);
+    const write = (e: AgentEvent) => {
+      for (const ev of streamer.map(e)) sse.raw(agUiFrame(ev, e.seq));
+    };
+    let last = after;
+    for (const e of session.events) {
+      if (e.seq <= after) continue;
+      write(e);
+      last = e.seq;
+    }
+    // A saved event already replayed above is not sent twice; live deltas (seq 0) always go.
+    const onEvent = (e: AgentEvent) => {
+      if (e.seq && e.seq <= last) return;
+      write(e);
+    };
+    session.on("event", onEvent);
+    const ping = setInterval(() => sse.raw(": ping\n\n"), 10_000);
     sse.closed.addEventListener("abort", () => {
       clearInterval(ping);
       session.off("event", onEvent);

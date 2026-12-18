@@ -25,6 +25,7 @@ export * from "./branding.config.js";
 export * from "./features.config.js";
 export * from "./agent.js";
 export * from "./agent-label.js";
+export { AgUiStreamer, agUiFrame, agUiResumeAfter, type AgUiEvent, type AgUiEventType } from "./ag-ui.js";
 export * from "./task-assign.js";
 export * from "./runs.js";
 export * from "./engine-specialists.js";
