@@ -1,0 +1,87 @@
+{
+  "group": "האב · Hub",
+  "target": "hub",
+  "now": "2026-12-10T23:33:00Z",
+  "boards": [
+    {
+      "id": "HubBrowserBundle",
+      "title": "דפדפן מודלים: חבילה מומלצת 24GB + High-RAM (One-Click Bundle) — סינון לפי חומרה, גודל ורישיון",
+      "route": "#models",
+      "height": {
+        "desktop": 900,
+        "phone": 850
+      },
+      "steps": [
+        {
+          "wait": ".hub-filters"
+        },
+        {
+          "scroll": ".hub-chips"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/hardware",
+          "method": "GET",
+          "json": {
+            "platform": "win32",
+            "ramTotal": 68719476736,
+            "unifiedMemory": false,
+            "gpus": [
+              {
+                "name": "NVIDIA GeForce RTX 4090",
+                "vramTotal": 25769803776
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/hub/search*",
+          "method": "GET",
+          "json": [
+            {
+              "repo": "Qwen/Qwen2.5-32B-Instruct-GGUF",
+              "author": "Qwen",
+              "category": "chat",
+              "pipelineTag": "text-generation",
+              "downloads": 125000,
+              "likes": 3400,
+              "gated": false,
+              "lastModified": "2026-12-01T10:00:00Z",
+              "library": "gguf",
+              "license": "apache-2.0",
+              "parameters": "32B",
+              "tags": ["gguf", "text-generation"],
+              "fit": {
+                "fit": "gpu",
+                "needGb": 19.2,
+                "sizeGb": 18.5,
+                "gpuShare": 1
+              }
+            },
+            {
+              "repo": "bartowski/Llama-3.3-70B-Instruct-GGUF",
+              "author": "bartowski",
+              "category": "chat",
+              "pipelineTag": "text-generation",
+              "downloads": 89000,
+              "likes": 2100,
+              "gated": false,
+              "lastModified": "2026-11-28T14:00:00Z",
+              "library": "gguf",
+              "license": "llama3.3",
+              "parameters": "70B",
+              "tags": ["gguf", "text-generation"],
+              "fit": {
+                "fit": "partial",
+                "needGb": 42.0,
+                "sizeGb": 40.5,
+                "gpuShare": 0.6
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
