@@ -530,7 +530,7 @@ export function isProseCheck(part: string): boolean {
   // A part that starts with a program or a script path is a command (a refused one still fails), however long.
   const first = words[0]!;
   if (COMMAND_WORDS.has(first.toLowerCase().replace(/\.(exe|cmd|bat)$/i, "")) || /[\\/]|\.(js|mjs|cjs|ts|ps1|sh|py)$/i.test(first) || first.startsWith("-")) return false;
-  if (/[^\x00-\x7F]/.test(s)) return true;
+  if (/[^\p{ASCII}]/u.test(s)) return true;
   if (/^[A-Z][a-z]/.test(words[0]!) && words.length >= 3) return true;
   return words.length >= 5 && /[a-z][.,:!?](\s|$)/.test(s);
 }
