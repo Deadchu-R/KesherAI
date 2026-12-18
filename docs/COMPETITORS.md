@@ -381,3 +381,12 @@ Draft (Hebrew first, English under it; fill the screenshot and the link at relea
 - One screenshot: the task board with two agents running and the quota strip.
 - The five questions: (1) Which of your subscriptions would you connect first? (2) What would you hand to an agent at night? (3) What stopped you from running a local model so far? (4) What should the phone do for the computer that it does not? (5) What one thing would make you uninstall it?
 - Close: the download link, "Hebrew and English", and where to answer (the post's comments or the feedback form).
+
+## Image 2 Sculpt (open source, MIT; checked 18.12 from the task brief, repo not opened)
+github.com/gokayfem/image-to-sculpt: an agent skill (Codex or Gemini) that fits a watertight sculpt to one picture and scores every
+pass per view (silhouette IoU, outline distance, normal angle, roughness, depth) with a held-out view, then gives a Blender timelapse,
+a turntable, .blend and GLB/OBJ/STL. Against KesherAI's make_3d (Hunyuan3D 2, TRELLIS.2): theirs is slower and without colours,
+but it proves how close the model is to the picture; ours is fast and coloured but unmeasured. Where we do better: it is one tool
+in a terminal; KesherAI can queue it at night, show the turntable and metrics on the phone, and put the result straight into
+Unreal, Unity or Godot. To take: the per-view score and the held-out view (also as a check on TRELLIS.2 results). Plan and trial:
+RESEARCH_LOG "Image 2 Sculpt", WORK_LIST Backlog 11 and 13.

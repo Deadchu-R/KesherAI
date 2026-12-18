@@ -5935,3 +5935,34 @@ Tasks: Reconstruct brush; custom export size; refine preview and mask brush. Sto
 - Language and weight: TypeScript in core and the hub, no new dependency; the PC side is a thin client of the server's own routes (one GitHub check raced against 3.5 s so the connector's 5 s lane is not hit; the fast lane keeps the last good answer).
 - Stopped at: built on main; a real call waits for the release.
 
+
+## 2026-12-18 Image 2 Sculpt: a 3D model from one picture, measured against the picture (task 11, night trial; research note)
+- What it is (github.com/gokayfem/image-to-sculpt, MIT; facts from the task brief, the repo was not opened in this run, no network):
+  an agent skill, not a single network. The agent fits a closed (watertight) sculpt to one picture in that picture's own camera:
+  normals from Marigold, the outline from BiRefNet / the alpha channel / SAM 3, metric depth from MoGe. Sides the picture does not
+  show come from generated views; each is registered by a search over the camera and rejected if it disagrees with the fit. One view
+  is held out to check the result honestly. After each pass an exact SDF of the mesh is computed and every view is scored:
+  silhouette IoU, outline distance, normal angle, roughness and depth error. Out: a Blender replay (timelapse of the passes), a
+  turntable, the .blend, and GLB/OBJ/STL. It runs under Codex or Gemini as the driving agent.
+- How it differs from KesherAI's path today (make_3d and the 3D editor's "A model from words": Hunyuan3D 2 for shape, TRELLIS.2 in
+  ComfyUI for a coloured PBR GLB): those are one feed-forward guess in a minute or two, with no number saying how close the model is to
+  the picture. Image 2 Sculpt is slower (many passes, an agent in the loop) but every pass is measured against the picture, and the
+  held-out view catches a back side that only looks right from the front. Expected trade: a more faithful shape, no PBR textures
+  (a sculpt; colours would need a later paint step, e.g. Hunyuan3D-Paint or projection), a dense mesh that needs decimate/remesh
+  before a game engine.
+- Same idea elsewhere: Meshy 6+ ("geometry aligned to the picture"), Tripo P2.0 and Rodin Gen-2.5 Agentic Mode lean on refinement
+  loops too, but none shows a per-view score or a held-out view. That score is the part worth taking.
+- Language and weight: the tool is Python plus Blender, run as its own process from its own folder on E: (models there too);
+  KesherAI only queues it, reads its metrics JSON and files, and shows them. No new dependency in core; optional like the other
+  game-dev tools.
+- Trial protocol (not run yet: this run had no network, no install and no GPU access): night window 23:00–08:00 on the RTX 3090,
+  held off while a game runs (the GPU guard); 3 pictures: a character, an object, an animal. Per picture: wall time, peak VRAM,
+  the final metrics per view and on the held-out view, and the same picture through TRELLIS.2 (time, VRAM, and the same silhouette
+  IoU computed on its GLB rendered from the picture's camera, so the two paths share one yardstick). Then import each GLB into
+  Unreal, Unity and Godot and note scale, up axis, normals and triangle count.
+- Decision (provisional, until the trial): keep TRELLIS.2 as the default (colours, fast); add Image 2 Sculpt as a "fit to this
+  picture" mode for game agents and the 3D editor when the shape must match a reference (a character sheet, a product photo).
+  From the phone it is a queued night job: progress, then a turntable video as the preview, the metrics card, and the files on the
+  computer. Its per-view IoU/normal metrics are also worth reusing as a check on TRELLIS.2 results.
+- Stopped at: research and board items (WORK_LIST Backlog 11 and 13); open: the install (needs Roee's OK for the downloads, sizes
+  unknown), the night trial, the engine imports, and checking the repo's own README for the exact model list and pinned versions.
