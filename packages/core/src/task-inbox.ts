@@ -493,9 +493,10 @@ export function agentPrompt(s: InboxTaskSpec & { handoff?: Pick<InboxHandoff, "n
  * @param allowed - Settings > Task inbox > commands.
  * @returns The parts to run (as argument lists) and the parts refused.
  */
-export function checkParts(check: string, allowed: string[]): { run: string[][]; refused: string[] } {
+export function checkParts(check: string, allowed: string[]): { run: string[][]; refused: string[]; prose: string[] } {
   const run: string[][] = [];
   const refused: string[] = [];
+  const prose: string[] = [];
   for (const raw of check.split("&&").map((p) => p.trim()).filter(Boolean)) {
     const argv = raw.split(/\s+/);
     const ok = !/[;|<>`$"'\\&(){}\n]/.test(raw) && allowed.some((a) => {
@@ -503,9 +504,29 @@ export function checkParts(check: string, allowed: string[]): { run: string[][];
       return want.length > 0 && want.every((w, i) => argv[i] === w);
     });
     if (ok) run.push(argv);
+    else if (isProseCheck(raw)) prose.push(raw.slice(0, 120));
     else refused.push(raw.slice(0, 120));
   }
-  return { run, refused };
+  return { run, refused, prose };
+}
+
+/**
+ * Whether a check part is a sentence describing what to check rather than a command (18.12: tasks whose check was
+ * "A new 0a task added after 200 waiting 16 tasks is next…" or a Hebrew sentence ended "partial" on every executor,
+ * since the sentence was not on the allowed command list). A sentence is not run and not a failure; the agent and
+ * the review read it.
+ *
+ * @param part - One `&&` part of the check.
+ * @returns True for prose: Hebrew (or any non-ASCII) letters, a capitalised first word, or five or more words with
+ * sentence punctuation.
+ */
+export function isProseCheck(part: string): boolean {
+  const s = part.trim();
+  if (!s) return false;
+  if (/[^\x00-\x7F]/.test(s)) return true;
+  const words = s.split(/\s+/);
+  if (/^[A-Z][a-z]/.test(words[0]!) && words.length >= 3) return true;
+  return words.length >= 5 && /[a-z][.,:!?](\s|$)/.test(s);
 }
 
 /**

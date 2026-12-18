@@ -6514,6 +6514,9 @@ export class TaskInbox {
     if (files.length && !blocked) {
       const parts = checkParts(runCheckOf(t, this.s.baseCheck), this.s.commands);
       for (const r of parts.refused) checks.push({ name: "check", command: r, ok: false, note: "not on the allowed command list, so KesherAI did not run it" });
+      // A sentence describing the check is not a command: not run and not a failure (18.12: every Claude Code task
+      // ended "partial" on it and was handed on); the review reads the diff against it.
+      for (const r of parts.prose) checks.push({ name: "check (described)", command: r, ok: true, note: "a description, not a command: left to the agent's report and the review" });
       for (const argv of parts.run.slice(0, 6)) {
         const r = await this.d.run(worktree, argv, 10 * 60_000).catch((e) => ({ code: 1, out: (e as Error).message }));
         const last = r.out.trim().split(/\r?\n/).slice(-3).join(" ").slice(0, 200);
