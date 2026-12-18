@@ -450,7 +450,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
       {s.tasks.some((x) => x.failure) && <WhyTasksFail />}
 
       <div className="row wrap small tinbox-status">
-        <span className={`tinbox-chip ${s.busy.free ? "good" : "warn"}`}>● {s.busy.free ? L("המחשב פנוי", "The PC is free") : L("המחשב עסוק", "The PC is busy")}{s.busy.reasons.length ? `: ${s.busy.reasons.join(", ")}` : s.busy.gpu !== undefined ? `: GPU ${s.busy.gpu}%` : ""}{!s.busy.free && L(" · Antigravity רץ בכל זאת (בענן)", " · Antigravity still runs (in the cloud)")}</span>
+        <span className={`tinbox-chip wrap ${s.busy.free ? "good" : "warn"}`}>● {s.busy.free ? L("המחשב פנוי", "The PC is free") : L("המחשב עסוק", "The PC is busy")}{s.busy.reasons.length ? `: ${s.busy.reasons.join(", ")}` : s.busy.gpu !== undefined ? `: GPU ${s.busy.gpu}%` : ""}{!s.busy.free && L(" · Antigravity רץ בכל זאת (בענן)", " · Antigravity still runs (in the cloud)")}</span>
         {s.loop && s.loop.state !== "off" && (
           <a href="#/settings/inbox" className={`tinbox-chip ${s.loop.state === "running" ? "good" : "warn"}`} title={L("הגדרות › תיבת משימות › לולאת העבודה", "Settings › Task inbox › Work loop")}>
             ↻ {s.loop.state === "running" ? L("לולאה: פועלת", "Loop: running") : L(`לולאה: מושהית עד ${s.loop.until ? clock(s.loop.until) : "?"}`, `Loop: paused until ${s.loop.until ? clock(s.loop.until) : "?"}`)}
