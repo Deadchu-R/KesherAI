@@ -135,12 +135,50 @@ export function stopsInRow(chain: readonly HandoffStep[], ex: Executor): number 
 }
 
 /**
+ * The different executors that ended the task's current stretch unfinished (the runs since its last finished one).
+ *
+ * @param chain - The task's runs, oldest first.
+ */
+export function stoppedExecutors(chain: readonly HandoffStep[]): Executor[] {
+  const out: Executor[] = [];
+  for (let i = chain.length - 1; i >= 0 && chain[i]!.status !== "done"; i--) if (!out.includes(chain[i]!.by)) out.unshift(chain[i]!.by);
+  return out;
+}
+
+/** After this many different executors ended the task unfinished, it goes to the lead chat instead of around again (18.12). */
+export const HANDOFF_EXECUTORS = 2;
+
+/**
+ * Whether the task ended unfinished on {@link HANDOFF_EXECUTORS} different executors (18.12: tasks went Claude Code →
+ * Antigravity → around again): it is not handed on any more, the lead chat / Claude channel gets it with the reason.
+ *
+ * @param chain - The task's runs, oldest first (the one that just stopped included).
+ */
+export function partialOnTwo(chain: readonly HandoffStep[]): boolean {
+  return stoppedExecutors(chain).length >= HANDOFF_EXECUTORS;
+}
+
+/**
+ * Whether a Claude Code run that ended partial stays on Claude Code and continues from its `-partial` branch in its
+ * next run (18.12: partial Claude tasks were handed to Antigravity, which ended each in 2 minutes with no steps). Only
+ * once it stopped twice in a row there does it go on ({@link pickHandoff}).
+ *
+ * @param t - The run's executor and how it ended.
+ * @param chain - The task's runs, oldest first (the one that just stopped included).
+ */
+export function claudeKeeps(t: { runBy: Executor; status: InboxStatus }, chain: readonly HandoffStep[]): boolean {
+  return t.runBy === "claude" && t.status === "partial" && stopsInRow(chain, "claude") < 2 && !partialOnTwo(chain);
+}
+
+/**
  * The next executor for a continuation. The failover order of the task's kind (Settings › Task inbox), reordered by
  * what is left: a small leftover goes to the local model or OpenCode Go (its free models first) first, a bigger one to
- * Antigravity or GhostCLI first. The same safety rules as the quota failover apply ({@link failoverBlock}: relay and
- * training checks, security work only to Antigravity, no extra money). The executor that just stopped comes last, and
- * not at all once it stopped twice in a row on this task. Claude's Opus agent takes it only when the task is
- * security-sensitive or L and nothing else may. No more than {@link HANDOFF_MAX} handoffs per task.
+ * GhostCLI first. The same safety rules as the quota failover apply ({@link failoverBlock}: relay and training checks,
+ * no extra money). Never an executor that is out of quota, signed out (not open) or that starts only on the user's Run
+ * tap (Antigravity, 18.12: rule 12.12). The executor that just stopped comes last, and not at all once it stopped
+ * twice in a row on this task. A security-sensitive code task stays with Claude (its Opus agent), as does an L leftover
+ * nobody else may take. Once {@link HANDOFF_EXECUTORS} different executors ended it unfinished, nobody: it goes to the
+ * lead chat ({@link partialOnTwo}). No more than {@link HANDOFF_MAX} handoffs per task.
  *
  * @param t - The task as the failover sees it (`size` is the leftover's size, see {@link leftoverSize}).
  * @param rooms - Each executor's room now.
@@ -149,22 +187,26 @@ export function stopsInRow(chain: readonly HandoffStep[], ex: Executor): number 
  * @returns Where it goes and why, or undefined when nobody may take it now.
  */
 export function pickHandoff(t: FailoverTask, rooms: Partial<Record<Executor, ExecutorRoom>>, s: Pick<FailoverSettings, "code" | "research">, chain: readonly HandoffStep[]): { to: HandoffTarget; why: string } | undefined {
-  if (chain.filter((c) => c.status !== "done").length > HANDOFF_MAX) return undefined;
+  if (chain.filter((c) => c.status !== "done").length > HANDOFF_MAX || partialOnTwo(chain)) return undefined;
   const kind = t.kind === "research" ? "research" : "code";
   const stopped = t.runBy;
-  const prefer: readonly FailoverTarget[] = t.size === "S" ? ["local", "opencode"] : ["antigravity", "ghostcli"];
+  // A Run-gated executor (Antigravity) never gets a leftover: it waits for the user's tap, or ends at once without quota.
+  const gated = (to: FailoverTarget) => !!rooms[to]?.needsTap;
+  const prefer: readonly FailoverTarget[] = t.size === "S" ? ["local", "opencode"] : ["ghostcli"];
   const order = cleanFailoverOrder(kind, s[kind]);
   const ranked = [...order.filter((x) => prefer.includes(x)), ...order.filter((x) => !prefer.includes(x))];
   // "Only this executor" is the user's lock: the leftover stays there (13.12: 34 "Only GhostCLI" tasks were handed on to
   // OpenCode Go and waited there for its daily cap while GhostCLI sat idle).
   if (t.onlyThis) {
     const own = stopped as FailoverTarget;
-    return order.includes(own) && !failoverBlock(t, own, rooms[own]) ? { to: own, why: "only this executor" } : undefined;
+    return order.includes(own) && !gated(own) && !failoverBlock(t, own, rooms[own]) ? { to: own, why: "only this executor" } : undefined;
   }
+  // Security work stays with Claude (18.12), never with a relay or a Run-gated executor.
+  if (kind === "code" && t.sensitive) return stopped !== "opus" ? { to: "opus", why: "security-sensitive" } : undefined;
   const twice = stopsInRow(chain, stopped) >= 2;
   const tries = [...ranked.filter((x) => x !== stopped), ...(!twice && ranked.includes(stopped as FailoverTarget) ? [stopped as FailoverTarget] : [])];
   for (const to of tries) {
-    if (!failoverBlock(t, to, rooms[to])) return { to, why: to === stopped ? "nobody else may take it now" : t.size === "S" ? "a small leftover" : "a bigger leftover" };
+    if (!gated(to) && !failoverBlock(t, to, rooms[to])) return { to, why: to === stopped ? "nobody else may take it now" : t.size === "S" ? "a small leftover" : "a bigger leftover" };
   }
   if (kind === "code" && (t.sensitive || t.size === "L") && stopped !== "opus") return { to: "opus", why: t.sensitive ? "security-sensitive" : "an L leftover" };
   return undefined;

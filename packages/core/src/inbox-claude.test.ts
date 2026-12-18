@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ClaudeQuota } from "@kesher/shared";
@@ -249,6 +249,41 @@ test("claude: an API-key login and a missing login are refused before anything s
     await inbox.run(ids[1]!, { here: true });
     await inbox.idle();
     assert.equal(f.runs.length, 2);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("claude: a partial run stays on Claude Code and resumes from its -partial branch; never handed to Antigravity (18.12)", async () => {
+  const id = "c-20261218-58";
+  const { root, repo } = await setup([id]);
+  const f = fakeClaude();
+  const seen: string[] = [];
+  const run = f.claude.run;
+  f.claude.run = async (o) => {
+    seen.push(readFileSync(join(o.worktree, "apps", "a.ts"), "utf8").trim());
+    return run(o);
+  };
+  // A failing check turns the changed run into "partial".
+  const { inbox } = inboxFor(repo, root, f.claude, { claude: { askRun: false }, commands: ["git rev-parse --verify --quiet refs/heads/no-such-ref"] });
+  try {
+    await inbox.sync();
+    await inbox.pumpClaude();
+    for (let i = 0; i < 150 && f.runs.length < 2; i++) {
+      await inbox.idle();
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    for (let i = 0; i < 150 && (await inbox.task(id)).status !== "partial"; i++) {
+      await inbox.idle();
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    const t = await inbox.task(id);
+    assert.equal(f.runs.length, 2, "the second run is on Claude Code again");
+    assert.deepEqual(seen, ["export const a = 1;", "export const a = 2;"], "the second run starts from the first run's partial branch");
+    assert.deepEqual([t.runBy, t.status, t.handoff], ["claude", "partial", undefined], "after two partials nobody Run-gated or closed gets it");
+    assert.match(t.branch, /^claude\/.*-partial$/);
+    assert.deepEqual(t.chain?.map((c) => `${c.by}:${c.status}`), ["claude:partial", "claude:partial"]);
+    assert.match(t.chain?.[0]?.why ?? "", /stays on Claude Code/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
