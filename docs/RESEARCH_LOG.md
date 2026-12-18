@@ -5935,3 +5935,25 @@ Tasks: Reconstruct brush; custom export size; refine preview and mask brush. Sto
 - Language and weight: TypeScript in core and the hub, no new dependency; the PC side is a thin client of the server's own routes (one GitHub check raced against 3.5 s so the connector's 5 s lane is not hit; the fast lane keeps the last good answer).
 - Stopped at: built on main; a real call waits for the release.
 
+## 2026-12-18 Songe night trial (WORK_LIST 12; go/no-go)
+- What: Songe (github.com/sous-labs/songe, Apache-2.0), an OpenAI-compatible proxy in front of llama.cpp that records
+  use, turns corrections / preferences / tool errors into lessons, trains a LoRA by self-distillation when idle (Deep
+  Dream) and serves it only if it beats the current version on the user's own conversations; rollback to the previous
+  version; secrets never learned. See COMPETITORS "Songe".
+- Language and weight: Songe is Python; it stays a side tool installed pinned with `uv tool install songe==<version>`,
+  never a core dependency. KesherAI's side is TypeScript only: the policy (`packages/core/src/songe.ts`, tested) and
+  the routes (`packages/core/src/routes/songe.ts`: `GET /api/songe`, `PUT /api/songe/settings`,
+  `POST /api/songe/rollback`), which work from the phone through the hub. Config key `songe`, off by default.
+- Rules built in: proxy and recording any time; Deep Dream only 23:00–08:00, never while a game runs or the model is
+  in use; at 08:00 everything stops (the proxy too, for a few minutes) so no training keeps the card; frontier
+  distillation off, and turning it on (Codex only, nightly budget up to $20) is allowed only from the computer, never
+  through Claude Code.
+- Measure on the trial night (Qwen3.5-9B on the 3090): peak VRAM of the proxy and of Deep Dream, training time of one
+  night, whether 08:00 really frees the card; before/after quality on 20 quick asks and on the Bootkeh sim prompts (the
+  sim stays in its own folder and is never merged).
+- Results: not measured yet (self-work has no network and does not install; `SONGE_VERSION` stays empty until the
+  version is checked on PyPI, so the install command refuses to run).
+- Go/no-go: NO-GO until the night is measured. Go only if the LoRA wins on quick asks without losing on the sim
+  prompts, peak VRAM leaves the card free by 08:00, and a rollback restores the old answers.
+- Open: the rollback route calls `songe rollback`; check the real command name against Songe's CLI on the trial night.
+
