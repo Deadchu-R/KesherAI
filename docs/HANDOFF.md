@@ -209,7 +209,8 @@ No dependency is mandatory in the core: each loads only when its tool is used, a
     -201 image-2-sculpt-r2, -208 cinecode-r2, -215 sprite-stacking-r2; codex/ r-20261215-152 agent-theater, -154 open-diagram-drawio;
     gcli/ r-20261215-138 rust-glass-liquid-glass.
   - Not ready (only `-partial` or `wip`, so skip them): r-20261218-57, -58, -42, -18 (the four Roee named), and -36…-45, -05, -06, -08, r-20261201-130,
-    r-20261215-135, -156, -199.
+    r-20261215-135, -156, -199. Rechecked at 19:10: `claude/r-20261218-18-task-r2` (19:02) has no `-partial` in its name, but its one
+    commit (57ae2aa0d) is still "partial:", so it stays out too. -42 has a new r2 (19:09), but that is `-partial` as well.
   - Personal paths found only on old helper branches (`helper/cat9-boards-b`, `-g`: tools/design/scenarios/github-clone-picker.json,
     grant-choice.json, commits cc27a75cc and 56826cfe8) and on the stale gcli/r-20261204-* branches. They are not on main and not in this list. Never merge those as they are.
   - Security and performance scan: the only file is docs/audits/audit-0.6.639.md, and many more than 5 releases have gone out since.
