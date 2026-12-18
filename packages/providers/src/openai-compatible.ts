@@ -82,9 +82,16 @@ export class OpenAICompatibleProvider implements Provider {
       // OpenRouter asks apps to name themselves (openrouter.ai/docs/api-reference/overview, "Headers"): its rankings and
       // abuse checks read these two. Public project info only; a connection's own `options.headers` still win.
       ...(/(^|\.)openrouter\.ai$/i.test(hostOf(this.baseUrl)) ? { "http-referer": "https://github.com/Deadchu-R/KesherAI", "x-title": "KesherAI" } : {}),
-      ...(config.apiKey ? { authorization: `Bearer ${config.apiKey}` } : {}),
-      ...((config.options?.headers as Record<string, string> | undefined) ?? {}),
+      ...(config.apiKey?.trim() ? { authorization: `Bearer ${config.apiKey.trim().replace(/^Bearer\s+/i, "")}` } : {}),
     };
+    // A connection's own headers win, matched case-insensitively: "Authorization" next to our "authorization" went out
+    // as one joined value, and a blank one (or a bare "Bearer") replaced the key, so the relay answered 401
+    // "Missing Authorization: Bearer <key>" (GhostCLI, 18.12).
+    for (const [k, v] of Object.entries((config.options?.headers as Record<string, string> | undefined) ?? {})) {
+      if (k.toLowerCase() === "authorization" && !/^\s*\S+\s+\S/.test(String(v ?? ""))) continue;
+      for (const have of Object.keys(this.headers)) if (have.toLowerCase() === k.toLowerCase()) delete this.headers[have];
+      this.headers[k] = v;
+    }
   }
 
   /**
