@@ -510,6 +510,9 @@ export function checkParts(check: string, allowed: string[]): { run: string[][];
   return { run, refused, prose };
 }
 
+/** Programs a check part may start with: such a part is a command, never prose (18.12). */
+const COMMAND_WORDS = new Set(["node", "pnpm", "npm", "npx", "yarn", "bun", "deno", "git", "tsc", "eslint", "vitest", "jest", "python", "python3", "py", "pip", "cargo", "go", "dotnet", "make", "cmake", "gradle", "mvn", "powershell", "pwsh", "cmd", "bash", "sh", "rg", "curl", "wget", "rm", "del", "adb", "docker", "ollama", "godot"]);
+
 /**
  * Whether a check part is a sentence describing what to check rather than a command (18.12: tasks whose check was
  * "A new 0a task added after 200 waiting 16 tasks is next…" or a Hebrew sentence ended "partial" on every executor,
@@ -523,8 +526,11 @@ export function checkParts(check: string, allowed: string[]): { run: string[][];
 export function isProseCheck(part: string): boolean {
   const s = part.trim();
   if (!s) return false;
-  if (/[^\x00-\x7F]/.test(s)) return true;
   const words = s.split(/\s+/);
+  // A part that starts with a program or a script path is a command (a refused one still fails), however long.
+  const first = words[0]!;
+  if (COMMAND_WORDS.has(first.toLowerCase().replace(/\.(exe|cmd|bat)$/i, "")) || /[\\/]|\.(js|mjs|cjs|ts|ps1|sh|py)$/i.test(first) || first.startsWith("-")) return false;
+  if (/[^\x00-\x7F]/.test(s)) return true;
   if (/^[A-Z][a-z]/.test(words[0]!) && words.length >= 3) return true;
   return words.length >= 5 && /[a-z][.,:!?](\s|$)/.test(s);
 }

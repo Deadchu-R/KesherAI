@@ -112,6 +112,9 @@ test("inbox: a check written as a sentence is prose, not a refused command (18.1
   // A command that is not allowed stays refused (a failure), even with several words.
   const cmd = checkParts("curl -s https://example.invalid/x -o out.txt && rm -rf build", INBOX_DEFAULTS.commands);
   assert.deepEqual([cmd.refused.length, cmd.prose.length], [2, 0]);
+  // A long command that starts with a program, a script or a flag is still a command, not prose.
+  const long = checkParts("node tools/check.js --all files under apps, then compare. && ./run.sh Builds the app, then: tests", INBOX_DEFAULTS.commands);
+  assert.deepEqual([long.refused.length, long.prose.length], [2, 0]);
 });
 
 test("inbox: the prompt puts the task inside a marked block after KesherAI's rules", () => {
