@@ -411,31 +411,57 @@
  ],
  "boards": [
   {
-   "id": "WeekSchedSettings",
-   "title": "הגדרות › תיבת משימות: לוז עבודה אוטונומית לפי ימים ושעות — שורות עם מתג, שעת התחלה וסיום, כפתורי ימים, שכפול ומחיקה, תבניות מהירות ושורת \"השינוי הבא\"",
-   "titleEn": "Settings › Task inbox: weekly schedule for autonomous work — rows with switch, times, day chips, duplicate, delete, quick presets and the next-change line",
-   "route": "#/settings/inbox",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 900,
-    "phone": 1400
-   },
-   "steps": [
-    {
-     "wait": ".wsched"
-    },
-    {
-     "top": ".wsched"
-    },
-    {
-     "waitMs": 400
-    }
-   ]
-  },
+       "id": "WeekSchedSettings",
+       "title": "הגדרות › תיבת משימות: עורך לוז שבועי משותף (WeeklyScheduleEditor) — שורות עם מתג, שם, שעות, ימים, פעולות ותבניות; מינימום 390px",
+       "titleEn": "Settings › Task inbox: shared WeeklyScheduleEditor — rows with switch, name, times, days, actions and presets; fits 390 px",
+       "route": "#/settings/inbox",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 900,
+        "phone": 1400
+       },
+       "steps": [
+        {
+         "wait": ".wsched"
+        },
+        {
+         "top": ".wsched"
+        },
+        {
+         "waitMs": 400
+        }
+       ]
+      },
+      {
+       "id": "WeekSchedCssSurface",
+       "title": "עיצוב: weekly-schedule.css — פריסת העורך המשותף בטלפון ובצ'אט, שורות עוטפות, מתג נגיש ושדות זמן ברוחב 9rem",
+       "titleEn": "Design: weekly-schedule.css — shared editor layout on phone and in chat, wrapping rows, accessible switch and 9 rem time fields",
+       "route": "#/settings/inbox",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 920,
+        "phone": 1480
+       },
+       "steps": [
+        {
+         "wait": ".wsched"
+        },
+        {
+         "top": ".wsched"
+        },
+        {
+         "waitMs": 400
+        }
+       ]
+      },
   {
    "id": "WeekSchedSettingsEn",
    "title": "הגדרות › תיבת משימות באנגלית: הלוז השבועי עם תבניות מהירות (Nightly, Weekdays, Weekend, Always, Never) ושורת \"השינוי הבא\"",
