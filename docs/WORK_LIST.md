@@ -1307,6 +1307,8 @@ Total: 13 lines (S 4, M 7, L 2). Rough cost for all of B: 400-500k tokens.
 - ⬜ Live avatar instead of the camera in video calls, with a warning to the user not built
 - ⬜ Approvals from a Wear OS watch not built → moved up to 0b/0c (30.11)
 - ⬜ Paid models fully supported for other users (not needed for himself) not built
+- ⬜ Exact math tool in the chat (Roee 15.12: far but relevant): a calculator plus sandboxed Python/SymPy that the model calls for exact answers instead of guessing; works with any provider, no GPU. When built it belongs to 3 – Tools in the chat (reachable from the chat). Not built.
+- ⬜ Research a small math model vs the current Qwen3.5-9B for step-by-step explanations (for 14 – Study): adopt only if clearly better; optional download, never bundled (side-app rule). Not researched.
 
 ### Roee's answers for the night of 2026-11-20 (22:46)
 - Downloads for browser/computer control (local vision model, Playwright browser etc.): allowed to drive E, no size limit, official sources only, through KesherAI; list them in the morning report.

@@ -165,6 +165,7 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 
 ## The full wish list
 - docs/WORK_LIST.md (now / next / waiting on Roee) and docs/FUTURE_FEATURES.md (longer term).
+- Future, not now (Roee 15.12: far but relevant, don't lose it): exact math tool in the chat (calculator + sandboxed Python/SymPy) and research of a small math model vs Qwen3.5-9B for step-by-step explanations; both are ⬜ in WORK_LIST "Backlog 17 – Far future".
 
 ## Writing tests that don't flake
 Three releases failed one CI test each (Windows file import, racy queue test, Ubuntu random ciphertext). Rules; `pnpm test:flake-scan` (scripts/test-flake-scan.mjs) checks rules 1, 2 and 3.
