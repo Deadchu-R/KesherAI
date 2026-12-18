@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StudyWriting } from "../StudyWriting";
 import { OpenGradeView } from "./study/OpenGradeView";
 import { Mic } from "../Mic";
@@ -33,6 +33,9 @@ import { Glossary, LectureView, RATINGS } from "./study/StudyLectureView";
 import { CalcPractice, Drugs, LabValues } from "./study/StudyClinical";
 import { clipboardWrite } from "../clipboard";
 import { Segmented } from "../ui/Segmented";
+
+/** The 3D "How it works" sample (three.js) loads only when its tab opens. */
+const HowItWorks = lazy(() => import("./study/HowItWorks").then((m) => ({ default: m.HowItWorks })));
 
 /**
  * Study (students): courses and their lectures, summaries, flashcards on a spaced-repetition schedule, quizzes,
@@ -197,6 +200,7 @@ function CoursePage({ id, tab, lectureId, startAt }: { id: string; tab: string; 
         : on === "quiz" ? <Quiz courseId={id} lectures={info.lectures} pastExams={info.pastExams ?? []} clinical={clinicalField(info.course.field)} mocks={info.mocks ?? []} onChange={load} />
         : on === "calc" ? <CalcPractice />
         : on === "web" ? <StudyWeb courseId={id} />
+        : on === "how" ? <Suspense fallback={<p className="muted">{L("טוען…", "Loading…")}</p>}><HowItWorks /></Suspense>
         : on === "feed" ? <StudyFeed courseId={id} />
         : on === "terms" ? <Glossary courseId={id} lectures={info.lectures} />
         : on === "writing" ? <StudyWriting courseId={id} />

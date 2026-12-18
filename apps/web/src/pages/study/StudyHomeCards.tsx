@@ -578,6 +578,7 @@ export const TABS: Array<[string, [string, string]]> = [
   ["calc", ["חישובים", "Calculations"]],
   ["terms", ["מילון", "Glossary"]],
   ["web", ["🕸 מפת הקורס", "🕸 Course web"]],
+  ["how", ["⚙ איך זה עובד", "⚙ How it works"]],
   ["game", ["🎯 משחק", "🎯 Game"]],
   ["feed", ["📱 פיד", "📱 Feed"]],
   ["together", ["👥 לומדים יחד", "👥 Study together"]],
