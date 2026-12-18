@@ -5935,3 +5935,10 @@ Tasks: Reconstruct brush; custom export size; refine preview and mask brush. Sto
 - Language and weight: TypeScript in core and the hub, no new dependency; the PC side is a thin client of the server's own routes (one GitHub check raced against 3.5 s so the connector's 5 s lane is not hit; the fast lane keeps the last good answer).
 - Stopped at: built on main; a real call waits for the release.
 
+## 2026-12-18 Video from code: cinecode, vork, claude-animated-shorts, raea vs our editor (r-20261215-208, desk only)
+- Details and the night trial plan: docs/research/r-20261215-208.md. No network and no night window in this run, so no renders and no numbers yet.
+- Taken (ideas, our own code): a code-made clip (titles, lower thirds, captions) as a timeline item, rendered headless in Electron's Chromium; a review tab with approve/redo per clip; chat edits that land as edit-list changes.
+- Optional side apps only: vork and raea (source-available, no code copied). cinecode is reused only if it really is MIT (keep the notice). claude-animated-shorts gives prompts only, until its licence is known.
+- Language and weight: TypeScript + ffmpeg, no new dependency. Measure first: 1080p title frames per second over the frame pipe, on the RTX 3090 and on CPU only.
+- Stopped at: waiting for Roee's OK for the night trial (pinned archives with checksums on E:, 23:00–08:00, no game running).
+
