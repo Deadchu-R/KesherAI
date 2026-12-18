@@ -55,6 +55,8 @@ test("a packaged server sleeps until its first call: tools from the last start, 
   const resolve = async (cfg: McpServerConfig) => (starts++, { ...cfg, command: process.execPath, args: [script] });
   const pkg: McpServerConfig = { id: "pkg", name: "Pkg", transport: "stdio", command: "plugin", args: [], env: {}, enabled: true, managed: { kind: "extension", id: "e" } };
   assert.ok(isLazy(pkg) && !isLazy({ ...pkg, managed: undefined }) && configKey(pkg) !== configKey({ ...pkg, args: ["--new"] }));
+  // Unity's relay (relay_win) also waits for the first Unity tool call; an online Unity server does not.
+  assert.ok(isLazy({ ...pkg, managed: undefined, preset: "unity" }) && !isLazy({ ...pkg, managed: undefined, preset: "unity", transport: "http" }));
   mcp.idleStopMs = 60;
   mcp.setResolver(resolve);
   try {
