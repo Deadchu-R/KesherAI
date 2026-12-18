@@ -18,7 +18,24 @@ import type { Unloadable } from "./gpu-guard.js";
  */
 
 /** The model KesherAI downloads for it. */
-export const EMBEDDING_MODEL = { repo: "Qwen/Qwen3-Embedding-0.6B-GGUF", pattern: /Q8_0\.gguf$/i, fallback: /\.gguf$/i, name: "Qwen3 Embedding 0.6B", sizeGb: 0.64 };
+/** The embedding engine's host-RAM prompt cache when the setting is unset (MiB; it was the chat engine's 20 GB). */
+export const EMBED_RAM_CACHE_MIB = 1024;
+
+/**
+ * The embedding engine's own `--cache-ram` (found 18.12: it got the chat engine's 20 GB). Its prompts are short
+ * passages that are rarely embedded twice, so a small cache is enough. The setting `engines.embedRamCacheMiB`
+ * changes it (0: none).
+ *
+ * @param mib - The setting (unset: {@link EMBED_RAM_CACHE_MIB}).
+ * @param version - The engine's build tag, e.g. `b12110` (builds before b6730 have no `--cache-ram`: nothing added).
+ * @returns The arguments for the engine; with them the engine's speed flags add no `--cache-ram` of their own.
+ */
+export function embedCacheArgs(mib: number | undefined, version?: string): string[] {
+  const build = Number(/^b(\d+)$/.exec(version ?? "")?.[1] ?? Infinity);
+  return build >= 6730 ? ["--cache-ram", String(mib ?? EMBED_RAM_CACHE_MIB)] : [];
+}
+
+export const EMBEDDING_MODEL ={ repo: "Qwen/Qwen3-Embedding-0.6B-GGUF", pattern: /Q8_0\.gguf$/i, fallback: /\.gguf$/i, name: "Qwen3 Embedding 0.6B", sizeGb: 0.64 };
 
 /** The built-in embedding engine's provider id. */
 export const EMBED_PROVIDER = "llamacpp-embed";
@@ -88,6 +105,11 @@ export class Semantic {
             this.lastUse = Date.now();
           }
         },
+        cold: () => {
+          const pool = this.d.cpu?.();
+          if (pool?.enabled()) return !["loaded", "running"].includes(pool.pool.status().roles.find((r) => r.role === "embeddings")?.state ?? "unloaded");
+          return !this.engine?.status().running && !this.starting;
+        },
       };
     }
     let target;
@@ -116,7 +138,7 @@ export class Semantic {
   private async startEngine(path: string): Promise<void> {
     // On the processor: a 0.6B embedding model is fast enough there, and the graphics card stays for the chat model
     // (found on the PC: with this model, Unreal and Unity on a 24 GB card, Qwen3 Coder read prompts at 20 tokens/s).
-    this.engine ??= new LlamaEngine({ label: "search by meaning", dir: this.d.enginesDir, binaryPath: await this.d.binary(), ...(this.d.config.engines.llamaVersion ? { version: this.d.config.engines.llamaVersion } : {}), port: 8082, args: ["--embedding", "-ngl", "0", "-c", "8192", "-ub", "8192", "-b", "8192"] });
+    this.engine ??= new LlamaEngine({ label: "search by meaning", dir: this.d.enginesDir, binaryPath: await this.d.binary(), ...(this.d.config.engines.llamaVersion ? { version: this.d.config.engines.llamaVersion } : {}), port: 8082, args: ["--embedding", "-ngl", "0", "-c", "8192", "-ub", "8192", "-b", "8192", ...embedCacheArgs(this.d.config.engines.embedRamCacheMiB, this.d.config.engines.llamaVersion)] });
     await this.engine.load(path, { kind: "request", by: "search by meaning" }, 180_000);
     this.lastUse = Date.now();
     if (!this.d.registry.get(EMBED_PROVIDER)) this.d.registry.add({ id: EMBED_PROVIDER, type: "openai-compatible", name: "KesherAI embeddings (llama.cpp)", location: "local", baseUrl: this.engine.baseUrl, apiKey: this.engine.apiKey });

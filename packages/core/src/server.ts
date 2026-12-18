@@ -129,6 +129,8 @@ import { assignTask, type AssignDeps } from "./task-assign.js";
 
 /** The hub approval list's name for the task inbox's run asks. */
 const INBOX_ASKS = "task-inbox";
+/** The minutes after start in which background helpers (run watchdog, task dispatcher) load no model (Roee, 18.12). */
+const START_QUIET_MS = 5 * 60_000;
 import { CORE_VERSION } from "./routes/system.js";
 import { OneDrive, ONEDRIVE_ENDPOINTS } from "./onedrive.js";
 import { sdProvider } from "./sdcpp.js";
@@ -1004,14 +1006,18 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     const autoAsk = poolAsk(cpuModels);
     services.conversations.poolAsk = () => autoAsk;
   }
+  // No model loads at start (Roee, 18.12: the watchdog's 2B loaded ~15 s after a restart for a resumed run or a dispatch
+  // decision): background helpers do without their small model for the first minutes; a user's own request still loads.
+  const quietUntil = Date.now() + START_QUIET_MS;
+  const startQuiet = () => Date.now() < quietUntil;
   const watchdog = buildWatchdog({
     paths,
     config,
     binary: () => engine.status().binaryPath,
     routerFile,
     cpu: () => services.cpuModels,
-    // A game runs: no check loads the small model (game-signal.ts).
-    paused: () => services.gameSignal?.blocksLocal() ?? false,
+    // A game runs, or KesherAI just started: no check loads the small model (game-signal.ts).
+    paused: () => startQuiet() || (services.gameSignal?.blocksLocal() ?? false),
     log: (line) => console.info(`[task-inbox] ${line}`),
   });
   services.watchdogModel = watchdog;
@@ -1022,6 +1028,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     dir: paths.engines, config, binary: () => engine.status().binaryPath,
     resolve: async (name) => (await modelsOnComputer(services).catch(() => [])).find((m) => m.path.replace(/\\/g, "/").endsWith(`/${name}`))?.path,
     log: (line) => console.info(`[task-inbox] ${line}`),
+    quiet: startQuiet,
     // The same 2B the pool already serves (the watchdog's router model by default): one copy, not a third.
     shared: () => {
       const cpu = services.cpuModels;

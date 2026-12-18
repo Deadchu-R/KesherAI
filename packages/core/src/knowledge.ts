@@ -170,6 +170,8 @@ export interface Embedder {
   id: string;
   /** Vectors for texts; `query` for a question, `doc` for a passage (some models word them differently). */
   embed(texts: string[], kind: "query" | "doc"): Promise<number[][]>;
+  /** True while embedding would first have to load the model (then the start-up index check waits for a real use). */
+  cold?(): boolean;
 }
 
 function normalize(v: number[]): number[] {
@@ -234,6 +236,8 @@ export class Knowledge {
   private bases: KnowledgeBase[] = [];
   private manifests = new Map<string, Manifest>();
   private indexing = new Map<string, Promise<void>>();
+  /** Bases whose start-up update waits for the embedding model's first use (a search). */
+  private readonly waiting = new Set<string>();
   private watchers = new Map<string, FSWatcher[]>();
   private dirty = new Map<string, NodeJS.Timeout>();
   private loaded?: Promise<void>;
@@ -277,8 +281,10 @@ export class Knowledge {
         this.watch(b);
       }
       // One base at a time, so the work (and the memory of one file's passages) never piles up.
+      // No model loads at start (Roee, 18.12): a base whose update needs the embedding model while it is not loaded
+      // waits for the first search, which loads the model anyway.
       if (this.options.reindexOnLoad !== false) void (async () => {
-        for (const b of this.bases) await this.reindex(b.id).catch(() => undefined);
+        for (const b of this.bases) await this.reindex(b.id, true).catch(() => undefined);
       })();
     })();
     return this.loaded;
@@ -416,8 +422,9 @@ export class Knowledge {
    * file's passages and one batch of vectors at a time, whatever the base's size.
    *
    * @param id - The base.
+   * @param atStart - The check when KesherAI starts: work that would load a cold embedding model waits for a search.
    */
-  reindex(id: string): Promise<void> {
+  reindex(id: string, atStart = false): Promise<void> {
     const running = this.indexing.get(id);
     if (running) return running;
     const p = (async () => {
@@ -432,6 +439,11 @@ export class Knowledge {
         this.manifests.set(id, { ...m, indexedAt: new Date().toISOString() });
         return;
       }
+      if (atStart && e?.cold?.()) {
+        this.waiting.add(id);
+        return;
+      }
+      this.waiting.delete(id);
       await mkdir(this.dir, { recursive: true });
       // A run that stopped (crash, embedding error) goes on from its last checkpoint instead of starting over.
       const w = (await IndexWriter.resume(this.dir, id, m.gen + 1, e?.id)) ?? (await IndexWriter.create(this.dir, id, m.gen + 1));
@@ -603,6 +615,14 @@ export class Knowledge {
     const want = Math.max(k * 4, 30);
     const q = [...new Set(words(query))];
     const e = this.embedder();
+    // The model is loaded for this search now: the updates that waited since start run after it, one base at a time.
+    if (this.waiting.size) {
+      const later = [...this.waiting];
+      this.waiting.clear();
+      void (async () => {
+        for (const id of later) await this.reindex(id).catch(() => undefined);
+      })();
+    }
 
     // By meaning: only vectors from the active model (a base still being indexed again after the model changed keeps the
     // old model's vectors, which mean nothing next to the new model's question).

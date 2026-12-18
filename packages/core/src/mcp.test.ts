@@ -55,6 +55,8 @@ test("a packaged server sleeps until its first call: tools from the last start, 
   const resolve = async (cfg: McpServerConfig) => (starts++, { ...cfg, command: process.execPath, args: [script] });
   const pkg: McpServerConfig = { id: "pkg", name: "Pkg", transport: "stdio", command: "plugin", args: [], env: {}, enabled: true, managed: { kind: "extension", id: "e" } };
   assert.ok(isLazy(pkg) && !isLazy({ ...pkg, managed: undefined }) && configKey(pkg) !== configKey({ ...pkg, args: ["--new"] }));
+  // Unity's relay (and MCP for Unity) start only with a Unity tool call, not with KesherAI (18.12).
+  assert.ok(isLazy({ ...pkg, managed: undefined, preset: "unity" }) && isLazy({ ...pkg, managed: undefined, preset: "unity-mcp" }));
   mcp.idleStopMs = 60;
   mcp.setResolver(resolve);
   try {

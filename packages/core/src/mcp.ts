@@ -231,6 +231,9 @@ const NOT_CONNECTED: Transport = { request: () => Promise.reject(new Error("Not 
 /** A packaged server stops after this long without a tool call (10 minutes); its tools stay listed. */
 export const MCP_IDLE_STOP_MS = 10 * 60_000;
 
+/** Presets whose program starts only with a call to one of its tools (see {@link isLazy}). */
+const LAZY_PRESETS = new Set(["unity", "unity-mcp"]);
+
 /** A packaged server's tool list from its last start, kept in `mcp-tools-cache.json` beside `mcp.json`. */
 interface CachedTools {
   /** {@link configKey} of the server when the list was read: any change to its settings makes the list stale. */
@@ -241,13 +244,13 @@ interface CachedTools {
 
 /**
  * Whether a server starts only when a tool of it is first called (and stops again when idle): the packaged programs of
- * Claude Desktop extensions (.mcpb) and Claude Code plugins. Servers added by hand and online ones keep their
- * connection, as before.
+ * Claude Desktop extensions (.mcpb) and Claude Code plugins, and the Unity presets (found 18.12: Unity's relay_win,
+ * ~230 MB, ran from start with no Unity project open). Servers added by hand and online ones keep their connection.
  *
  * @param s - The saved server.
  */
 export function isLazy(s: McpServerConfig): boolean {
-  return s.transport === "stdio" && !!s.managed;
+  return s.transport === "stdio" && (!!s.managed || LAZY_PRESETS.has(s.preset ?? ""));
 }
 
 /**
