@@ -220,6 +220,8 @@ export interface KesherServices {
   leadInbox?: import("./lead-inbox.js").LeadInbox;
   /** The lead session's life signs, its hold on updates and its resume after a restart (lead-session.ts). */
   leadSession?: import("./lead-session.js").LeadSession;
+  /** The provider-neutral lead: who leads now, the fallback order and the switches (lead-chain.ts). */
+  leadChain?: import("./lead-chain.js").LeadChain;
   /** The lead's morning pass and its decision memory (lead-morning.ts). */
   leadMorning?: import("./lead-morning.js").LeadMorning;
   /** Night watchdog: checks the lead session every 2 h between 23:00–08:00 and wakes it if dead (night-lead-watchdog.ts). */

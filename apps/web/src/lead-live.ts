@@ -18,6 +18,16 @@ export interface LeadLive {
   claude?: LeadProactiveInput["claude"];
   /** The update's wait (`GET /api/updates/ready` → `wait`), for the "release waiting" card. */
   update?: LeadProactiveInput["update"];
+  /** Who leads now and why it switched (GET /api/lead-chat/leader, core lead-chain.ts). */
+  leader?: LeadLeader;
+}
+
+/** The provider-neutral lead's state (core lead-chain.ts `LeadChainStatus`). */
+export interface LeadLeader {
+  chain: string[];
+  current?: { id: string; name: string; since: number; why: string };
+  out: Array<{ id: string; until: number; why: string }>;
+  switches: Array<{ at: number; from?: string; to: string; why: string }>;
 }
 
 const EMPTY: LeadLive = { cards: [], panel: buildPanel([], 0), approvals: [], tasks: [], channel: [], morning: [] };
@@ -41,13 +51,14 @@ export async function refreshLead(): Promise<void> {
   ]);
   const channel = await api<ChannelItem[]>("/api/lead-chat/channel").catch(() => state.channel);
   const morning = await api<{ proposals: MorningProposal[] }>("/api/lead-chat/morning").then((m) => m.proposals, () => state.morning);
+  const leader = await api<LeadLeader>("/api/lead-chat/leader").catch(() => state.leader);
   const tasks = (inbox?.tasks ?? state.tasks) as LeadTask[];
   const list = approvals ?? state.approvals;
   const claude = inbox ? { ...(inbox.claude?.quota ? { quota: inbox.claude.quota } : {}), ...(inbox.settings?.claude?.weekMax !== undefined ? { weekMax: inbox.settings.claude.weekMax } : {}) } : state.claude;
   const update = ready ? ready.wait : state.update;
   // A read that answered without a wait (or without a quota) clears the old one; a failed read keeps it.
-  const { claude: _c, update: _u, ...rest } = state;
-  set({ ...rest, channel, morning, tasks, approvals: list, panel: buildPanel(tasks, list), ...(claude ? { claude } : {}), ...(update ? { update } : {}) });
+  const { claude: _c, update: _u, leader: _l, ...rest } = state;
+  set({ ...rest, channel, morning, tasks, approvals: list, panel: buildPanel(tasks, list), ...(claude ? { claude } : {}), ...(update ? { update } : {}), ...(leader ? { leader } : {}) });
 }
 
 /** One refresh a moment after the last event (a burst of notes makes one read). */

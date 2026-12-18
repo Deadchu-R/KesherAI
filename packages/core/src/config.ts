@@ -461,8 +461,10 @@ export const KesherConfigSchema = z.object({
       updateHours: weeklyScheduleSchema.optional(),
       // Wait after an Antigravity run that failed quickly, before a remote start (agy-start.ts; absent: 90 s, 0: off).
       agyRestartGapSec: z.number().int().min(0).max(3600).optional(),
-      // Restart a lead that did not come back after a KesherAI restart as a headless Claude Code run (off unless true).
+      // Restart a lead that did not come back after a KesherAI restart, on the first provider of leadChain that can run (off unless true).
       leadAutoResume: z.boolean().optional(),
+      // The lead's fallback order (lead-chain.ts); absent: Claude Code, Codex, OpenCode Go, then the local model (23:00–08:00 only).
+      leadChain: z.array(z.enum(["claude", "codex", "opencode", "local"])).max(4).optional(),
       // Research → tasks loop (research-tasks.ts): on unless turned off.
       loop: z.boolean().optional(),
       // The autonomy loop's code half (autonomy.ts): PRs, CI gate, auto-merge of small tasks, self-release (dry run first).

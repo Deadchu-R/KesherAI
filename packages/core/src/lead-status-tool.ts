@@ -16,6 +16,8 @@ export interface LeadStatusDeps {
   approvals: () => Promise<number> | number;
   /** The clock (ms). */
   now?: () => number;
+  /** Who leads now and why it switched (lead-chain.ts `leaderLine`), when known. */
+  leader?: () => string | undefined;
 }
 
 /** A board task as the lead's builders need it (titles cut, no goal, diff or log). */
@@ -71,7 +73,8 @@ export function leadStatusTools(d: LeadStatusDeps): AgentTool[] {
         const at = (d.now ?? Date.now)();
         const [tasks, approvals] = await Promise.all([d.tasks().catch(() => []), Promise.resolve(d.approvals()).catch(() => 0)]);
         const list = tasks.map(leadTaskOf);
-        return { output: leadStatusText(list, approvals, at), surface: { kind: "lead-status", data: { at } } };
+        const leader = d.leader?.();
+        return { output: leader ? `${leader}\n${leadStatusText(list, approvals, at)}` : leadStatusText(list, approvals, at), surface: { kind: "lead-status", data: { at } } };
       },
     },
   ];

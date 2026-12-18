@@ -251,6 +251,9 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     });
   });
 
+  /** Who leads now, the fallback order and why the lead switched (lead-chain.ts); the same in remote and the hub. */
+  app.get("/api/lead-chat/leader", async () => s.leadChain?.status() ?? { chain: [], out: [], switches: [] });
+
   /** The lead chat's channel to Claude: what was sent "for Claude" and Claude's replies (lead-inbox.ts). */
   app.get("/api/lead-chat/channel", async () => s.leadInbox?.list() ?? []);
   /** The lead chat puts a request for Claude in the queue. Body: `{ kind, text }`. */
