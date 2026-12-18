@@ -211,6 +211,8 @@ No dependency is mandatory in the core: each loads only when its tool is used, a
   - Not ready (only `-partial` or `wip`, so skip them): r-20261218-57, -58, -42, -18 (the four Roee named), and -36…-45, -05, -06, -08, r-20261201-130,
     r-20261215-135, -156, -199. Rechecked at 19:10: `claude/r-20261218-18-task-r2` (19:02) has no `-partial` in its name, but its one
     commit (57ae2aa0d) is still "partial:", so it stays out too. -42 has a new r2 (19:09), but that is `-partial` as well.
+    Rechecked at 19:22 (third run): no change; all four still have only "partial:" commits.
+  - main has 2 commits after 0.6.658 (a012096a6 inbox "mark all read", 14c5789e9 antigravity Hebrew errors); they go into the same release.
   - Personal paths found only on old helper branches (`helper/cat9-boards-b`, `-g`: tools/design/scenarios/github-clone-picker.json,
     grant-choice.json, commits cc27a75cc and 56826cfe8) and on the stale gcli/r-20261204-* branches. They are not on main and not in this list. Never merge those as they are.
   - Security and performance scan: the only file is docs/audits/audit-0.6.639.md, and many more than 5 releases have gone out since.
