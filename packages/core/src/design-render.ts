@@ -27,6 +27,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { applyBoardNotes, BOARD_WIDTH, boardHtml, diffRenders, mergeCanvas, readCanvas, type RenderDiff, type RenderedBoard } from "./design-canvas.js";
+import { ALIGN_PROBE_JS, analyzeAlignment, formatAlignment, type ProbeRow } from "./design-gridlines.js";
 import { shotsDiffer } from "./design-png.js";
 import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { CdpRenderBrowser, type CdpTabs } from "./design-cdp.js";
@@ -280,8 +281,8 @@ async function prepareHub(page: PwPage, hubBase: string, job: DesignJob): Promis
   });
 }
 
-/** Shoots one job; returns the PNG (and a WebP of the same still page when the browser can). */
-async function shoot(browser: PwBrowser, base: string, job: DesignJob, hubBase?: string): Promise<{ png: Buffer; webp?: Buffer }> {
+/** Shoots one job; returns the PNG (and a WebP of the same still page when the browser can, and the alignment probe's rows when asked). */
+async function shoot(browser: PwBrowser, base: string, job: DesignJob, hubBase?: string, alignPass = false): Promise<{ png: Buffer; webp?: Buffer; align?: ProbeRow[] }> {
   const phone = job.viewport === "phone";
   const hub = job.target === "hub";
   const ctx = await browser.newContext({ viewport: { width: job.width, height: job.height }, locale: job.locale === "he" ? "he-IL" : "en-US", ...(phone ? { deviceScaleFactor: 2, isMobile: true, hasTouch: true } : {}) });
@@ -339,7 +340,9 @@ async function shoot(browser: PwBrowser, base: string, job: DesignJob, hubBase?:
       if (next.equals(png)) break;
       png = next;
     }
-    return { png, ...(browser.webp ? { webp: await take("webp") } : {}) };
+    // The alignment pass (design-gridlines.ts) measures the same still page.
+    const align = alignPass ? ((await page.evaluate(ALIGN_PROBE_JS)) as ProbeRow[]) : undefined;
+    return { png, ...(browser.webp ? { webp: await take("webp") } : {}), ...(align ? { align } : {}) };
   } finally {
     await ctx.close();
   }
@@ -361,6 +364,11 @@ export interface RenderOptions {
   tabs?: CdpTabs;
   /** Progress lines. */
   log?: (line: string) => void;
+  /**
+   * The alignment pass (docs/skills/gridlines/SKILL.md): each board also writes `align/<Board>.json` and the run
+   * `align/summary.json`. Also on with KESHER_ALIGN=1, so `pnpm design:render` needs no new flag.
+   */
+  align?: boolean;
 }
 
 /**
@@ -404,7 +412,8 @@ export async function renderDesign(o: RenderOptions): Promise<DesignRenderResult
   const base = `http://127.0.0.1:${port}`;
   // A fresh server with an empty data folder: what is not mocked comes back empty, never from the real install.
   const server = spawn(process.execPath, [main, "--port", String(port), "--data-dir", data, "--no-autodetect", "--web", web], { stdio: "ignore", env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }, windowsHide: true });
-  const shots: Record<string, { png: Buffer; webp?: Buffer; job: DesignJob }> = {};
+  const shots: Record<string, { png: Buffer; webp?: Buffer; align?: ProbeRow[]; job: DesignJob }> = {};
+  const alignPass = o.align ?? process.env.KESHER_ALIGN === "1";
   // The hub page's files, served locally, when a board is a hub board.
   const hub = o.repo && jobs.some((j) => j.target === "hub") ? await startHubServer(hubPublicDir(o.repo)) : undefined;
   try {
@@ -422,7 +431,7 @@ export async function renderDesign(o: RenderOptions): Promise<DesignRenderResult
       for (const job of jobs) {
         log(`${job.name} (${job.viewport})`);
         try {
-          shots[job.name] = { ...(await shoot(browser, base, job, hub?.base)), job };
+          shots[job.name] = { ...(await shoot(browser, base, job, hub?.base, alignPass)), job };
         } catch (e) {
           errors.push(`${job.name}: ${(e as Error).message.split("\n")[0]}`);
         }
@@ -434,6 +443,19 @@ export async function renderDesign(o: RenderOptions): Promise<DesignRenderResult
     hub?.close();
     server.kill();
     await rm(data, { recursive: true, force: true }).catch(() => undefined);
+  }
+
+  if (alignPass) {
+    await mkdir(join(out, "align"), { recursive: true });
+    const summary: { board: string; viewport: string; misses: number }[] = [];
+    for (const [name, { align, job }] of Object.entries(shots)) {
+      if (!align) continue;
+      const report = analyzeAlignment(name, job.viewport, align);
+      await writeFile(join(out, "align", name.replace(/\.dc\.html$/, ".json")), JSON.stringify({ ...report, measured: align }, null, 2));
+      summary.push({ board: name, viewport: job.viewport, misses: report.misses.length });
+      log(formatAlignment(report));
+    }
+    await writeFile(join(out, "align", "summary.json"), JSON.stringify({ at: new Date().toISOString(), misses: summary.reduce((n, b) => n + b.misses, 0), boards: summary }, null, 2));
   }
 
   // Change detection against the last render.
