@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { dataPaths, loadConfig, saveConfig, useSecretBox, withSecrets, type SecretBox } from "./config.js";
+import { dataPaths, loadConfig, saveConfig, sealText, unsealText, useSecretBox, withSecrets, type SecretBox } from "./config.js";
 
 /** A stand-in for the system's protection: reversible, and not the plain text. */
 const box: SecretBox = { seal: (t) => Buffer.from(`x${t}`).toString("base64"), unseal: (t) => Buffer.from(t, "base64").toString().slice(1) };
@@ -64,4 +64,18 @@ test("the travel search keys (Amadeus key and secret, Duffel and Travelpayouts t
   assert.ok(!raw.includes("amk-1") && !raw.includes("ams-2") && !raw.includes("duffel_test_3") && !raw.includes("tp-token-4"), "none in plain text");
   assert.ok(raw.includes('"TLV"') && raw.includes('"test"'));
   assert.deepEqual(withSecrets(sealed, "unseal", box).travel, { amadeusKey: "amk-1", amadeusSecret: "ams-2", duffelToken: "duffel_test_3", travelpayoutsToken: "tp-token-4", amadeusHost: "test", origin: "TLV" });
+});
+
+test("fails closed: a box that refuses keeps every secret off disk (Linux without a keyring)", () => {
+  const refusing: SecretBox = { refuses: "no keyring", seal: () => { throw new Error("no keyring"); }, unseal: () => { throw new Error("no keyring"); } };
+  const sealed = withSecrets({ providers: [{ id: "openai", type: "openai", apiKey: "sk-plain" }] }, "seal", refusing);
+  assert.ok(!JSON.stringify(sealed).includes("sk-plain"));
+  useSecretBox(refusing);
+  try {
+    const t = sealText("refresh-token");
+    assert.ok(!t.includes("refresh-token"));
+    assert.equal(unsealText(t), undefined, "reads back as not openable");
+  } finally {
+    useSecretBox(undefined);
+  }
 });

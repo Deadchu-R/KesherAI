@@ -1156,6 +1156,11 @@ export function dataPaths(root = process.env.KESHER_DATA_DIR ?? join(homedir(), 
 export interface SecretBox {
   seal(text: string): string;
   unseal(text: string): string;
+  /**
+   * Set when the system has no real protection (Linux without a keyring): it fails closed, so secrets are left out of
+   * every file instead of being written readable (the reason, for the log).
+   */
+  refuses?: string;
 }
 
 const SEALED = "enc:v1:";
@@ -1175,10 +1180,13 @@ export function useSecretBox(box: SecretBox | undefined): void {
  * Seals one secret text with the system's protection (used for files outside the config, e.g. connector sign-ins).
  *
  * @param text - The secret.
- * @returns The sealed text, or the text unchanged when this run has no box (a run without the desktop app).
+ * @returns The sealed text, or the text unchanged when this run has no box (a run without the desktop app), or only
+ *   the sealed prefix (no secret) when the box refuses ({@link SecretBox.refuses}).
  */
 export function sealText(text: string): string {
   if (!secretBox) return text;
+  // Fails closed: an empty sealed text, which reads back as "could not be opened" (the user signs in again).
+  if (secretBox.refuses) return SEALED;
   try {
     return SEALED + secretBox.seal(text);
   } catch {
@@ -1261,6 +1269,11 @@ export function withSecrets(c: Record<string, unknown>, way: "seal" | "unseal", 
     if (typeof v !== "string" || !v) continue;
     if (way === "seal") {
       unreadable.delete(slot);
+      if (box?.refuses && !v.startsWith(SEALED)) {
+        // No real protection here (fails closed): never written readable; it lasts until the app closes.
+        delete obj[key];
+        continue;
+      }
       if (box && !v.startsWith(SEALED)) {
         try {
           obj[key] = SEALED + box.seal(v);

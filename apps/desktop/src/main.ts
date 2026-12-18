@@ -35,6 +35,7 @@ import { randomBytes } from "node:crypto";
 import { startSeparateServer, type CoreLink, type WindowHooks } from "./server-child.js";
 import { wantSeparateProcess, type HostInit, type HostStatus } from "./server-protocol.js";
 import { hybridBox, SERVER_KEY_FILE } from "./server-secrets.js";
+import { asideName, keyFiles, refusingBox, sealingVerdict, type SealingVerdict } from "./os-sealing.js";
 import { startAutoUpdate, type AutoUpdateState } from "./auto-update.js";
 import { showWhenReady } from "./first-show.js";
 import { isBackgroundStart, isRelaunchStart, relaunchArgs, takeLock } from "./single-instance.js";
@@ -107,6 +108,29 @@ function inProcessLink(s: KesherServer): CoreLink {
 /** The server process's heap limit (and this process's, for the in-process fallback): up to 4 GB, or half of a small computer's memory. */
 const heapMb = Math.max(1024, Math.min(4096, Math.floor(totalmem() / 1024 ** 2 / 2)));
 
+/** Whether the refusal was written to the log already. */
+let refusalLogged = false;
+
+/**
+ * Whether safeStorage really protects secrets here (os-sealing.ts): on Linux only with a keyring (Secret Service), not
+ * Electron's "basic_text" fallback. After the app is ready.
+ */
+function sealing(): SealingVerdict {
+  const available = safeStorage.isEncryptionAvailable();
+  const verdict = sealingVerdict({ platform: process.platform, available, ...(process.platform === "linux" ? { backend: safeStorage.getSelectedStorageBackend() } : {}) });
+  if (!verdict.ok && verdict.failClosed && !refusalLogged) {
+    refusalLogged = true;
+    mainLog?.(`[secrets] ${verdict.reason}`);
+  }
+  return verdict;
+}
+
+/** Why secrets are not saved at all (Linux without a keyring), or undefined. */
+function refusal(): string | undefined {
+  const verdict = sealing();
+  return !verdict.ok && verdict.failClosed ? verdict.reason : undefined;
+}
+
 /**
  * The key the server process seals new secrets with (server-secrets.ts), itself sealed by safeStorage in the data
  * folder; made once. Undefined where the system has no safeStorage.
@@ -116,18 +140,31 @@ const heapMb = Math.max(1024, Math.min(4096, Math.floor(totalmem() / 1024 ** 2 /
  *   own window profile cannot open the main app's safeStorage, must never replace the main app's key).
  */
 async function serverKey(root: string, create = true): Promise<Buffer | undefined> {
-  if (!safeStorage.isEncryptionAvailable()) return undefined;
+  if (!sealing().ok) return undefined;
   const file = join(root, SERVER_KEY_FILE);
   const text = await readFile(file, "utf8").catch(() => "");
-  if (text) {
+  // The key file, then one set aside earlier (os-sealing.ts): after a macOS code-signing change the Keychain may
+  // refuse the key for a while; once it allows it again, the earlier key (and what it sealed) comes back.
+  for (const f of keyFiles(file)) {
+    const t = f === file ? text : await readFile(f, "utf8").catch(() => "");
+    if (!t) continue;
     try {
-      const key = Buffer.from(safeStorage.decryptString(Buffer.from(text.trim(), "base64")), "base64");
-      if (key.length === 32) return key;
+      const key = Buffer.from(safeStorage.decryptString(Buffer.from(t.trim(), "base64")), "base64");
+      if (key.length !== 32) continue;
+      if (f !== file && create) {
+        // The newer key that did not open is kept aside too (with the time), then the earlier one is the key again.
+        if (text) await rename(file, asideName(file, true)).catch(() => undefined);
+        await writeFile(file, t, { mode: 0o600 }).catch(() => undefined);
+      }
+      return key;
     } catch {
-      // sealed on another computer or account: a new key (what it sealed could not be read here anyway)
+      // sealed on another computer or account, or the Keychain refused it (a new signature): try the next one
     }
+  }
+  if (text) {
     if (!create) return undefined;
-    await rename(file, `${file}.old`).catch(() => undefined);
+    // Kept aside, never overwritten: an earlier key that may still come back.
+    await rename(file, asideName(file, existsSync(`${file}.old`))).catch(() => undefined);
   }
   if (!create) return undefined;
   const key = randomBytes(32);
@@ -180,7 +217,7 @@ async function startCore(inProcess = false): Promise<string> {
   // the windows. When it does not become healthy in 15 s, it runs inside this process as before.
   const config = await readFile(join(kesherDataDir(), "config.json"), "utf8").then((t) => JSON.parse(t) as unknown, () => undefined);
   // Without the server key (it could not be written) the server process could not seal new secrets: in-process then.
-  const keyMissing = safeStorage.isEncryptionAvailable() && !sealKey;
+  const keyMissing = sealing().ok && !sealKey;
   if (keyMissing) mainLog?.("[perf] server: no server key, so the server runs inside the window process");
   if (!inProcess && wantSeparateProcess(config) && !keyMissing) {
     const t0 = Date.now();
@@ -501,7 +538,8 @@ function separateHooks(root: string, camera: ReturnType<typeof virtualCamera>): 
       repo: "Deadchu-R/KesherAI",
       partsKeys: [...PARTS_PUBLIC_KEYS],
       ...(sealKey ? { key: sealKey.toString("base64") } : {}),
-      sealing: safeStorage.isEncryptionAvailable(),
+      sealing: sealing().ok,
+      ...(refusal() ? { refuse: refusal() } : {}),
       ...(app.isPackaged ? { worker: { dataDir: kesherDataDir(), version: app.getVersion(), exe: process.execPath } } : {}),
       virtualCamera: true,
       idleSec: powerMonitor.getSystemIdleTime(),
@@ -559,10 +597,15 @@ function separateHooks(root: string, camera: ReturnType<typeof virtualCamera>): 
 /**
  * Electron's safeStorage as a box for secrets, when the system offers it (after the app is ready; on Linux only
  * with a keyring). It also opens what the separate server process sealed with the server key (server-secrets.ts),
- * and keeps sealing with safeStorage, so an older version still reads it.
+ * and keeps sealing with safeStorage, so an older version still reads it. Linux without a keyring fails closed
+ * (os-sealing.ts): a box that never writes a secret, though what was sealed earlier is still read this run.
  */
-function secretBox(): { seal(text: string): string; unseal(text: string): string } | undefined {
-  if (!safeStorage.isEncryptionAvailable()) return undefined;
+function secretBox(): { seal(text: string): string; unseal(text: string): string; refuses?: string } | undefined {
+  const verdict = sealing();
+  if (!verdict.ok) {
+    if (!verdict.failClosed) return undefined;
+    return refusingBox(verdict.reason, safeStorage.isEncryptionAvailable() ? (text) => safeStorage.decryptString(Buffer.from(text, "base64")) : undefined);
+  }
   return hybridBox({
     ...(sealKey ? { key: sealKey } : {}),
     legacySeal: (text) => safeStorage.encryptString(text).toString("base64"),

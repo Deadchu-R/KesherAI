@@ -44,6 +44,8 @@ export interface HostInit {
   key?: string;
   /** Whether safeStorage works (secrets are sealed at all). */
   sealing: boolean;
+  /** Set when secrets must not be saved at all (Linux without a keyring, os-sealing.ts): why. */
+  refuse?: string;
   /** The self-work worker's settings (worker.ts workerHost), for an installed copy. */
   worker?: { dataDir: string; version: string; exe: string };
   /** Whether a virtual camera can be offered. */

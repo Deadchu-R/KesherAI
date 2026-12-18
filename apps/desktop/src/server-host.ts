@@ -15,6 +15,7 @@ import { IpcBridge, type BridgePort } from "./ipc-bridge.js";
 import { RequestLogGate } from "./host-guards.js";
 import { revive, type HostInit, type HostStatus, type InstallRequest } from "./server-protocol.js";
 import { hybridBox, sealedBlobs } from "./server-secrets.js";
+import { refusingBox } from "./os-sealing.js";
 import { startAutoUpdate, type AutoUpdateState } from "./auto-update.js";
 import { workerHost } from "./worker.js";
 
@@ -112,6 +113,9 @@ async function main(): Promise<void> {
         return p;
       },
     });
+  } else if (init.refuse) {
+    // Linux without a keyring: fails closed (os-sealing.ts), never the readable key file next to the data folder.
+    secrets = refusingBox(init.refuse);
   }
 
   // The installer's end, told by the window process, for the install that asked.
