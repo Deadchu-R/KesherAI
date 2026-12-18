@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
 import { androidTools } from "./unreal-tools.js";
 import { maxFps, parseGetprop, phoneFromProps, type Phone } from "./phones.js";
+import { discover, endpoint, newQrPairing, pairingQrText, pairWithRetry, reconnectAll, tcpipWarning, type AdbRun } from "./adb-wireless.js";
 
 /**
  * Runs a game on the user's Android phone over USB and reads why it closed.
@@ -258,6 +259,54 @@ export function androidPhoneTools(): AgentTool[] {
           `Last app log lines:\n${mine.slice(-120).join("\n") || "(none)"}`,
         );
         return { output: out.join("\n\n").slice(-20_000) };
+      },
+    },
+    {
+      risk: "exec",
+      spec: {
+        name: "android_wireless",
+        description:
+          "Connect the user's Android phone over Wi-Fi with Wireless debugging (Android 11+, TLS pairing; no cable). Actions: 'discover' lists _adb-tls-pairing._tcp and _adb-tls-connect._tcp services found by mDNS; 'qr' returns a QR text (show it to the user to scan in Developer options → Wireless debugging → Pair device with QR code) plus its name and password; 'pair' pairs with a 6-digit code from 'Pair device with pairing code' (or the QR password and name), retrying every pairing port mDNS finds; 'reconnect' connects all paired phones seen on the network. Never use `adb tcpip 5555` (unencrypted).",
+        inputSchema: {
+          type: "object",
+          properties: {
+            action: { type: "string", enum: ["discover", "qr", "pair", "reconnect"] },
+            code: { type: "string", description: "For 'pair': the pairing code shown on the phone, or the QR password." },
+            endpoint: { type: "string", description: "For 'pair' (optional): the IP:port shown on the phone's pairing screen." },
+            name: { type: "string", description: "For 'pair' after 'qr': the QR service name." },
+          },
+          required: ["action"],
+        },
+      },
+      preview: async (input) => `Wireless debugging: ${String(input.action)}`,
+      run: async (input, ctx) => {
+        const bin = adbPath((await androidTools()).sdk);
+        const run: AdbRun = (args, t) => adb(bin, args, t);
+        const action = String(input.action ?? "");
+        if (action === "qr") {
+          const q = newQrPairing();
+          return { output: `QR text (show it as a QR code for the user to scan):\n${pairingQrText(q.name, q.password)}\nThen call android_wireless with action 'pair', name '${q.name}' and code '${q.password}'.` };
+        }
+        if (action === "pair") {
+          const code = String(input.code ?? "").trim();
+          if (!/^[A-Za-z0-9]{4,32}$/.test(code)) return { output: "Give the pairing code shown on the phone.", isError: true };
+          const ep = typeof input.endpoint === "string" && /^(\[[0-9a-fA-F:.]+\]|[\w.-]+):\d{1,5}$/.test(input.endpoint.trim()) ? input.endpoint.trim() : undefined;
+          ctx?.progress?.("Pairing over Wi-Fi…\n");
+          const r = await pairWithRetry(run, code, { endpoint: ep, name: typeof input.name === "string" && input.name ? input.name : undefined, signal: ctx?.signal });
+          if (!r.ok) return { output: `Pairing failed (tried ${r.tried.join(", ") || "nothing"}): ${r.out}\nKeep the phone's pairing screen open and on the same Wi-Fi, then try again.`, isError: true };
+          const c = await reconnectAll(run);
+          return { output: [`Paired with ${r.endpoint}.`, c.connected.length ? `Connected: ${c.connected.join(", ")}` : "", c.warning ?? ""].filter(Boolean).join("\n") };
+        }
+        if (action === "reconnect") {
+          const c = await reconnectAll(run);
+          return { output: [`Connected: ${c.connected.join(", ") || "(none new)"}`, c.failed.length ? `Could not connect: ${c.failed.join(", ")}` : "", c.warning ?? ""].filter(Boolean).join("\n") };
+        }
+        if (action === "discover") {
+          const list = await discover(run);
+          const warn = tcpipWarning((await run(["devices"], 20_000)).out);
+          return { output: [list.length ? list.map((s) => `${s.kind}\t${s.name}\t${endpoint(s)}`).join("\n") : "No Wireless debugging services found. On the phone: Developer options → Wireless debugging on (same Wi-Fi as this computer).", warn ?? ""].filter(Boolean).join("\n") };
+        }
+        return { output: "Unknown action.", isError: true };
       },
     },
   ];
