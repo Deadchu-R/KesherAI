@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+import type { QuotaDay } from "./provider-quotas.js";
 
 /** Settings > Task inbox > Claude Code (config `taskInbox.claude`). */
 export interface ClaudeSettings {
@@ -67,6 +68,8 @@ export interface ClaudeState {
   used: number;
   /** Tokens the day's Claude Code runs reported (absent: none reported). */
   tokensToday?: number;
+  /** The last days' runs and tokens (oldest first, today last; the quotas page's 7-day chart). */
+  week?: QuotaDay[];
   /** When the install and login were last checked (ms since epoch). */
   checkedAt?: number;
 }

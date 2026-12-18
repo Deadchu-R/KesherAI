@@ -10,6 +10,7 @@ import { FailureWatch, detectLimit, limitRows, limitSwitchLine, limitUntil, reme
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
+import { rollWeek, weekOf, type QuotaDay } from "@kesher/shared";
 import { attentionNote, cleanBuiltNote, inAutonomousWindow, nextScheduleChange, normalizeSchedule, stuckMinutes, stuckNote, stuckOutcome, stuckStopActive, type StuckStopRecord, WINDOW_NOTE, validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
 import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { applyStepRules, checkStepEdit, isEditedStep, stepCommandOf, stepRuleKey, changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
@@ -292,9 +293,9 @@ interface Saved {
   /** The last lease event seen from each Gemini code chat agent (letter), for Tasks > Gemini code. */
   chatAgents?: Record<string, ChatCodeSeen>;
   /** Claude Code: tasks started today (UTC), and the end of a usage limit its CLI reported (ms since epoch). */
-  claude?: { date: string; used: number; tokens?: number; until?: number };
+  claude?: { date: string; used: number; tokens?: number; until?: number; past?: QuotaDay[] };
   /** Codex: tasks started today (UTC), tokens reported, and the end of a usage limit it reported (ms since epoch). */
-  codex?: { date: string; used: number; tokens?: number; until?: number };
+  codex?: { date: string; used: number; tokens?: number; until?: number; past?: QuotaDay[] };
   /** Codex's runs for its trial report (the shape of the relay's; per task, failures on Codex's side only), the last 200. */
   codexLog?: RelayRun[];
   /** The free services (shared FREE_PROVIDERS), by connection id: today's requests (UTC; failed ones too), the day's limit when known, and a stop until a time (402, 429 or the limit). */
@@ -837,9 +838,9 @@ export class TaskInbox {
   }
 
   /** Today's Claude Code count (UTC); a usage limit's end stays across the day. */
-  private claudeToday(): { date: string; used: number; tokens?: number; until?: number } {
+  private claudeToday(): { date: string; used: number; tokens?: number; until?: number; past?: QuotaDay[] } {
     const date = new Date(this.now()).toISOString().slice(0, 10);
-    if (this.saved.claude?.date !== date) this.saved.claude = { date, used: 0, ...(this.saved.claude?.until ? { until: this.saved.claude.until } : {}) };
+    if (this.saved.claude?.date !== date) this.saved.claude = { date, used: 0, ...(this.saved.claude?.until ? { until: this.saved.claude.until } : {}), past: rollWeek(this.saved.claude, date) };
     return this.saved.claude;
   }
 
@@ -3899,7 +3900,8 @@ export class TaskInbox {
     const no = this.claudeBlocked();
     // "Another task is running" is not a block to show on the card.
     const blocked = no && !this.claudeRun ? { why: no.msg, ...(no.until ? { until: no.until } : {}) } : undefined;
-    return { ...c, used: this.claudeToday().used, ...(this.claudeToday().tokens ? { tokensToday: this.claudeToday().tokens } : {}), ...(this.claudeCache.quota ? { quota: this.claudeCache.quota } : {}), ...(blocked ? { blocked } : {}), ...(this.claudeCache.checkedAt ? { checkedAt: this.claudeCache.checkedAt } : {}) };
+    const day = this.claudeToday();
+    return { ...c, used: day.used, ...(day.tokens ? { tokensToday: day.tokens } : {}), week: weekOf(day), ...(this.claudeCache.quota ? { quota: this.claudeCache.quota } : {}), ...(blocked ? { blocked } : {}), ...(this.claudeCache.checkedAt ? { checkedAt: this.claudeCache.checkedAt } : {}) };
   }
 
   /**
@@ -4169,9 +4171,9 @@ export class TaskInbox {
   }
 
   /** Today's Codex count (UTC); a usage limit's end stays across the day. */
-  private codexToday(): { date: string; used: number; tokens?: number; until?: number } {
+  private codexToday(): { date: string; used: number; tokens?: number; until?: number; past?: QuotaDay[] } {
     const date = new Date(this.now()).toISOString().slice(0, 10);
-    if (this.saved.codex?.date !== date) this.saved.codex = { date, used: 0, ...(this.saved.codex?.until ? { until: this.saved.codex.until } : {}) };
+    if (this.saved.codex?.date !== date) this.saved.codex = { date, used: 0, ...(this.saved.codex?.until ? { until: this.saved.codex.until } : {}), past: rollWeek(this.saved.codex, date) };
     return this.saved.codex;
   }
 
@@ -4248,6 +4250,7 @@ export class TaskInbox {
       ...c,
       used: day.used,
       ...(day.tokens ? { tokensToday: day.tokens } : {}),
+      week: weekOf(day),
       ...(day.until && day.until > this.now() ? { until: day.until } : {}),
       ...(blocked ? { blocked } : {}),
       ...(this.codexCache.checkedAt ? { checkedAt: this.codexCache.checkedAt } : {}),

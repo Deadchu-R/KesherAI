@@ -38,6 +38,14 @@ export interface QuotaBar {
   outAt?: number;
 }
 
+/** One UTC day of a provider's use, for the 7-day chart (Desk Hub, r-20261215-149): runs started and tokens reported. */
+export interface QuotaDay {
+  /** The UTC day, `YYYY-MM-DD`. */
+  date: string;
+  runs: number;
+  tokens?: number;
+}
+
 /** Counts of agent runs (GhostCLI's trial report). */
 export interface QuotaCounts {
   runs: number;
@@ -61,6 +69,8 @@ export interface ProviderQuota {
   today?: QuotaCounts;
   /** Tokens (input + output) the provider reported today; absent when it reports none. */
   tokensToday?: number;
+  /** The last days (oldest first, at most 7, today last), when the PC keeps them (Claude Code, Codex). */
+  week?: QuotaDay[];
   /** Runs in the whole report, and since when (ms). */
   total?: QuotaCounts & { since?: number };
   /** Average minutes of a finished run. */
@@ -284,7 +294,7 @@ export function buildProviderQuotas(input: ProviderQuotaInput): ProviderQuota[] 
     if (q?.sevenDay) bars.push({ label: "week", left: Math.max(0, Math.min(1, 1 - q.sevenDay.usedPercentage / 100)), resetAt: q.sevenDay.resetsAt });
     const until = later(c.blocked?.until);
     const apiKey = c.account === "api-key";
-    out.push({ id: "claude", kind: "claude", group: "tasks", name: CLAUDE, state: apiKey ? "off" : until ? "out" : stateOf(bars), bars, today: { runs: c.used }, ...(c.tokensToday ? { tokensToday: c.tokensToday } : {}), ...(until ? { until } : {}), ...(q ? { readAt: q.at } : {}), ...(apiKey ? { offWhy: "api-key" as const } : {}) });
+    out.push({ id: "claude", kind: "claude", group: "tasks", name: CLAUDE, state: apiKey ? "off" : until ? "out" : stateOf(bars), bars, today: { runs: c.used }, ...(c.tokensToday ? { tokensToday: c.tokensToday } : {}), ...(c.week?.length ? { week: c.week } : {}), ...(until ? { until } : {}), ...(q ? { readAt: q.at } : {}), ...(apiKey ? { offWhy: "api-key" as const } : {}) });
   } else out.push({ id: "claude", kind: "claude", group: "tasks", name: CLAUDE, state: "unknown", bars: [] });
 
   // Codex (the ChatGPT Plus trial, 14.12): today's tasks against its cap, its limit, and its success per task with only
@@ -348,6 +358,7 @@ function codexRow(cx: CodexState, enabled: boolean, cap: number | undefined, now
     ...(r?.runs ? { total: { runs: r.runs, done: r.done, partial: r.partial, failed: r.failed, rateLimited: r.rateLimited, ...(r.since ? { since: r.since } : {}) } } : {}),
     ...(r?.avgMinutes !== undefined ? { avgMinutes: r.avgMinutes } : {}),
     ...(cx.tokensToday ? { tokensToday: cx.tokensToday } : {}),
+    ...(cx.week?.length ? { week: cx.week } : {}),
     ...(until ? { until } : {}),
     readAt: cx.checkedAt ?? now,
   };
@@ -369,6 +380,50 @@ function cleanCounts(x: unknown): QuotaCounts | undefined {
   const runs = n0(c.runs);
   if (runs === undefined) return undefined;
   return { runs, ...opt("done", n0(c.done)), ...opt("partial", n0(c.partial)), ...opt("failed", n0(c.failed)), ...opt("rateLimited", n0(c.rateLimited)) };
+}
+
+/**
+ * The 7-day chart's days from untrusted input: real `YYYY-MM-DD` days with whole counts, the last 7 at most.
+ *
+ * @param x - The raw value.
+ * @returns The days, or undefined when none is valid.
+ */
+export function cleanWeek(x: unknown): QuotaDay[] | undefined {
+  if (!Array.isArray(x)) return undefined;
+  const out: QuotaDay[] = [];
+  for (const d of x.slice(-7)) {
+    if (!d || typeof d !== "object") continue;
+    const r = d as Record<string, unknown>;
+    const runs = n0(r.runs);
+    if (typeof r.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(r.date) || runs === undefined) continue;
+    out.push({ date: r.date, runs, ...opt("tokens", n0(r.tokens) || undefined) });
+  }
+  return out.length ? out : undefined;
+}
+
+/**
+ * Keeps a day counter's history when the UTC day changes: the day that ended joins `past` (the last 6 kept), so with
+ * today the chart has 7 days.
+ *
+ * @param prev - The saved counter (its `date`, `used`, `tokens` and earlier `past`), or undefined.
+ * @param date - Today's UTC day.
+ * @returns The days before today to keep.
+ */
+export function rollWeek(prev: { date: string; used: number; tokens?: number; past?: QuotaDay[] } | undefined, date: string): QuotaDay[] {
+  if (!prev) return [];
+  const past = (prev.past ?? []).filter((d) => d.date < date);
+  if (prev.date < date) past.push({ date: prev.date, runs: prev.used, ...(prev.tokens ? { tokens: prev.tokens } : {}) });
+  return past.slice(-6);
+}
+
+/**
+ * The 7-day chart of a day counter: its kept days, then today.
+ *
+ * @param day - Today's counter with its `past`.
+ * @returns At most 7 days, oldest first.
+ */
+export function weekOf(day: { date: string; used: number; tokens?: number; past?: QuotaDay[] }): QuotaDay[] {
+  return [...(day.past ?? []), { date: day.date, runs: day.used, ...(day.tokens ? { tokens: day.tokens } : {}) }].slice(-7);
 }
 
 /**
@@ -446,6 +501,7 @@ export function cleanProviderQuotas(x: unknown): ProviderQuota[] {
       bars: Array.isArray(q.bars) ? q.bars.slice(0, QUOTA_LIMITS.bars).map(cleanBar).filter((b): b is QuotaBar => !!b) : [],
       ...opt("today", cleanCounts(q.today)),
       ...opt("tokensToday", n0(q.tokensToday) || undefined),
+      ...opt("week", cleanWeek(q.week)),
       ...opt("total", total ? { ...total, ...opt("since", since || undefined) } : undefined),
       ...opt("avgMinutes", avg),
       ...opt("byTask", cleanByTask(q.byTask)),

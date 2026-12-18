@@ -10,6 +10,7 @@
  *
  * @packageDocumentation
  */
+import type { QuotaDay } from "./provider-quotas.js";
 import type { RelayReport } from "./task-inbox.js";
 
 /** Settings > Task inbox > Codex (config `taskInbox.codex`). */
@@ -107,6 +108,8 @@ export interface CodexState {
   used: number;
   /** Tokens the day's runs reported (absent: none). */
   tokensToday?: number;
+  /** The last days' runs and tokens (oldest first, today last; the quotas page's 7-day chart). */
+  week?: QuotaDay[];
   /** A usage limit Codex reported: no task starts before this (ms). */
   until?: number;
   /** When the install and login were last checked (ms). */

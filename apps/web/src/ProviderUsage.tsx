@@ -8,7 +8,7 @@
  * Works at 390 px (rows wrap, every text breaks inside its box) and in remote (only these two API calls).
  */
 import { useCallback, useEffect, useState } from "react";
-import type { FailureSummary, ProviderQuota } from "@kesher/shared";
+import type { FailureSummary, ProviderQuota, QuotaDay } from "@kesher/shared";
 import { closePanel, openSurface } from "./ArtifactPanel";
 import { api } from "./api";
 import { codeName, SIDE_TEXT } from "./FailureViews";
@@ -120,6 +120,7 @@ function UsageRow({ q, sum, now }: { q: ProviderQuota; sum: FailureSummary | und
       })}
       {!q.bars.length && <span className="small muted pu-text">{q.model ? <bdi>{q.model}</bdi> : L("אין מונה לספק הזה", "No counter for this provider")}</span>}
       {tokensToday(q.tokensToday) && <span className="small muted pu-text">{W(tokensToday(q.tokensToday)!)}</span>}
+      {q.week && q.week.length > 1 && <WeekChart days={q.week} />}
       {typeof q.until === "number" && q.until > now && <span className="small warn pu-text">{L("שום דבר לא מתחיל", "Nothing starts")} {W(inWords(q.until, now))}</span>}
       {q.movedTo?.length ? <span className="small muted pu-text">{L("העבודה עברה אל:", "Work moved to:")} {q.movedTo.map((m) => `${m.name} (${m.tasks})`).join(", ")}</span> : null}
       {fails && (
@@ -131,6 +132,29 @@ function UsageRow({ q, sum, now }: { q: ProviderQuota; sum: FailureSummary | und
         </div>
       )}
     </article>
+  );
+}
+
+/**
+ * The last days' use as small columns (Desk Hub's 7-day chart, r-20261215-149): tokens when the days report any, else
+ * runs; today last. Each column's title and the list's label give the numbers for screen readers.
+ */
+function WeekChart({ days }: { days: QuotaDay[] }) {
+  const byTokens = days.some((d) => (d.tokens ?? 0) > 0);
+  const val = (d: QuotaDay) => (byTokens ? d.tokens ?? 0 : d.runs);
+  const max = Math.max(1, ...days.map(val));
+  const fmt = (d: QuotaDay) => (byTokens ? `${(d.tokens ?? 0).toLocaleString()} ${L("טוקנים", "tokens")}` : `${d.runs} ${L("הרצות", "runs")}`);
+  const loc = getLocale() === "he" ? "he-IL" : "en-GB";
+  const dayName = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString(loc, { weekday: "narrow", timeZone: "UTC" });
+  return (
+    <ul className="pu-week" aria-label={L(`${days.length} הימים האחרונים`, `Last ${days.length} days`)}>
+      {days.map((d, i) => (
+        <li key={d.date} className={i === days.length - 1 ? "today" : undefined} title={`${d.date}: ${fmt(d)}`} aria-label={`${d.date}: ${fmt(d)}`}>
+          <span className="pu-week-col" style={{ height: `${Math.round((val(d) / max) * 100)}%` }} />
+          <span className="pu-week-day" aria-hidden="true">{dayName(d.date)}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
