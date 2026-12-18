@@ -836,7 +836,6 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
     }
   });
 
-  /** Engines on this computer and the current install (for "Install into a project"). */
   /** Engines on this computer and the current install (for "Install into a project"). Each engine carries `mcp` (5.8+ can run the engine's own MCP server). */
   app.get("/api/unreal/engines", async () => ({ engines: withUnrealMcp(await findEngines()), job: installer.status() ?? null, batch: installer.batchStatus(), windows: process.platform === "win32" }));
 

@@ -94,14 +94,6 @@ export function pluginAtLeast(have: string | undefined, need: string): boolean {
 /** Whether a plugin version is an AI-converted copy for an older engine (never replaced by the bundled UE5 plugin). */
 export const isConvertedCopy = (version: string | undefined): boolean => !!splitPluginVersion(version).convertedFor;
 
-/** One engine install on the computer, as Settings shows it, with the MCP-capable flag added. */
-export interface EngineMcpFlag {
-  /** The engine version (e.g. "5.8", or a source build's id). */
-  version: string;
-  /** true when this engine can run Unreal's own MCP server (5.8 and newer). */
-  mcp: boolean;
-}
-
 /**
  * Marks each Unreal engine install on the computer as able to run the engine's own MCP server (5.8 and newer;
  * the rest use the KesherAI Bridge plugin). Settings shows this so the user sees which engines give the full
