@@ -12,7 +12,7 @@ import type {
 } from "./provider.js";
 import { parseToolArguments } from "./tool-args.js";
 import { stableTools } from "./stable-tools.js";
-import { fetchOk, readSSE } from "./sse.js";
+import { fetchFollow, fetchOk, keyRefusals, readSSE, type HttpError } from "./sse.js";
 import { SERIAL_PROVIDERS, providerLine } from "./rate-limit.js";
 import { ThinkSplitter } from "./think-split.js";
 import { GROUNDING_MODELS, GROUNDING_REDIRECT_HOST, groundingBody, groundingError, parseGrounding, type GroundedHit } from "./gemini-grounding.js";
@@ -46,6 +46,8 @@ export class OpenAICompatibleProvider implements Provider {
   private readonly headers: Record<string, string>;
   /** Whether chats carry `x-opencode-session` (OpenCode's own endpoints). */
   private readonly sessionHeader: boolean;
+  /** Whether the connection has a key (it is never kept outside {@link headers}). */
+  private readonly hasKey: boolean;
   /** How long to keep trying while the server cannot be reached (the main KesherAI restarting for an update). */
   private readonly waitMs: number;
   /** Set for llama.cpp's server: how many slots it has now (see {@link llamaCppFields}). */
@@ -76,6 +78,9 @@ export class OpenAICompatibleProvider implements Provider {
       this.geminiKey = config.apiKey;
       this.webSearch = (query, signal) => this.googleSearch(query, signal);
     }
+    this.hasKey = !!config.apiKey;
+    // A connection saved again (maybe with a new key) starts without the old refusal.
+    keyRefusals.clear(this.id);
     this.headers = {
       "content-type": "application/json",
       ...(this.sessionHeader ? { "user-agent": "KesherAI/1.0" } : {}),
@@ -137,11 +142,44 @@ export class OpenAICompatibleProvider implements Provider {
     throw new Error(last);
   }
 
-  /** @returns Whether the server answers its model list (never throws). */
+  /**
+   * A request that carries the key: {@link fetchOk}, plus the key-refused mark ({@link keyRefusals}). A 401 marks the
+   * connection (the task inbox then stops sending it tasks) and says plainly where to fix it; a good answer clears it.
+   */
+  private async keyed(url: string, init: RequestInit): Promise<Response> {
+    try {
+      const res = await fetchOk(url, init);
+      if (this.hasKey) keyRefusals.clear(this.id);
+      return res;
+    } catch (e) {
+      const status = (e as Partial<HttpError>).status;
+      if (status !== 401) throw e;
+      const said = String((e as Error).message).replace(/^.*?→\s*/, "").slice(0, 200);
+      keyRefusals.set(this.id, { at: Date.now(), status, message: said });
+      throw Object.assign(new Error(`${this.name} refused the key (401: ${said}). Check the key and address in Settings > Connections; tasks wait until it works.`), { status, rateHeaders: (e as HttpError).rateHeaders });
+    }
+  }
+
+  /**
+   * Whether the server answers and, with a key, accepts it (never throws). The model list alone is not enough: some
+   * services (GhostCLI) list models without a key, so a cloud connection with a key also sends an empty chat request,
+   * which costs nothing: a refused key answers 401/403, an accepted one a 4xx about the missing model and messages.
+   */
   async checkHealth(signal?: AbortSignal): Promise<boolean> {
     try {
-      const res = await fetch(`${this.baseUrl}/models`, { headers: this.headers, signal: signal ?? AbortSignal.timeout(2000) });
-      return res.ok;
+      const res = await fetchFollow(`${this.baseUrl}/models`, { headers: this.headers, signal: signal ?? AbortSignal.timeout(2000) });
+      if (!res.ok) return false;
+      await res.body?.cancel().catch(() => undefined);
+      if (!this.hasKey || this.location !== "cloud") return true;
+      const probe = await fetchFollow(`${this.baseUrl}/chat/completions`, { method: "POST", headers: this.headers, body: "{}", signal: signal ?? AbortSignal.timeout(5000) });
+      await probe.body?.cancel().catch(() => undefined);
+      if (probe.status === 401 || probe.status === 403) {
+        keyRefusals.set(this.id, { at: Date.now(), status: probe.status, message: "The service refused the key." });
+        return false;
+      }
+      if (probe.status >= 500) return false;
+      keyRefusals.clear(this.id);
+      return true;
     } catch {
       return false;
     }
@@ -193,7 +231,7 @@ export class OpenAICompatibleProvider implements Provider {
 
   /** One chat request, streamed (see {@link chat}, which may queue it first). */
   private async *chatNow(request: ProviderChatRequest, signal?: AbortSignal): AsyncIterable<ChatStreamEvent> {
-    const res = await fetchOk(`${this.baseUrl}/chat/completions`, {
+    const res = await this.keyed(`${this.baseUrl}/chat/completions`, {
       method: "POST",
       headers: this.chatHeaders(request.messages),
       signal,
@@ -299,7 +337,7 @@ export class OpenAICompatibleProvider implements Provider {
   ): Promise<ProviderToolChatResult> {
     // Only llama.cpp takes `json_schema` (see ProviderToolChatRequest.jsonSchema).
     const constrained = !!this.llamaCpp && !!request.jsonSchema;
-    const res = await this.reach(() => fetchOk(`${this.baseUrl}/chat/completions`, {
+    const res = await this.reach(() => this.keyed(`${this.baseUrl}/chat/completions`, {
       method: "POST",
       headers: this.chatHeaders(request.messages),
       signal,
