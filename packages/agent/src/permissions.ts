@@ -110,6 +110,60 @@ export function deleteOutside(command: string, workspace: string | undefined): s
   return undefined;
 }
 
+/** Commands that create or change files: every path they name is a write target. */
+const CREATE_VERBS = /^(mkdir|md|touch|new-item|ni|set-content|sc|add-content|ac|out-file|tee|tee-object)$/i;
+
+/** Commands that copy or move: only the last path (the destination) is written. */
+const COPY_VERBS = /^(cp|mv|copy|move|xcopy|robocopy|copy-item|cpi|move-item|mi)$/i;
+
+/** Redirect targets that write nothing. */
+const NULL_SINK = /^(nul|\/dev\/null|\$null|&\d)$/i;
+
+/**
+ * Whether a path lies outside every approved folder: the project folder and the folders the user granted.
+ *
+ * @param target - The path as the call names it.
+ * @param workspace - The project folder.
+ * @param roots - Folders or files the user granted in this conversation.
+ */
+function outsideAll(target: string, workspace: string | undefined, roots: readonly string[]): boolean {
+  if (!outsideWorkspace(target, workspace)) return false;
+  return !roots.some((root) => !outsideWorkspace(target, root));
+}
+
+/**
+ * Approved-directory sandbox: the first place a write or shell call would change outside the project folder and
+ * the granted folders. A file tool's `path`; for a command, its redirect targets (`>`, `>>`), delete targets, the
+ * paths of commands that create files (mkdir, touch, Set-Content, Out-File) and the destination of a copy or move.
+ * Such a call always gets an Approve/Deny card, in every mode, before it runs.
+ *
+ * @param risk - The tool's risk; only `write` and `exec` are checked.
+ * @param input - The tool call's input.
+ * @param command - For `exec` tools, the command line.
+ * @param workspace - The project folder.
+ * @param roots - Folders or files the user granted in this conversation.
+ * @returns The first target outside the approved folders, or undefined.
+ */
+export function outsideApproved(risk: ToolRisk, input: Record<string, unknown>, command: string | undefined, workspace: string | undefined, roots: readonly string[]): string | undefined {
+  if (risk === "write") {
+    return typeof input.path === "string" && input.path && outsideAll(input.path, workspace, roots) ? input.path : undefined;
+  }
+  if (risk !== "exec" || !command) return undefined;
+  for (const m of command.matchAll(/(?:^|[^0-9&<>=-])>>?\s*("[^"]+"|'[^']+'|[^\s;&|<>]+)/g)) {
+    const target = m[1]!.replace(/^["']|["']$/g, "");
+    if (!NULL_SINK.test(target) && outsideAll(target, workspace, roots)) return target;
+  }
+  for (const words of simpleCommands(command)) {
+    const verbAt = words.findIndex((w) => DELETE_VERBS.test(w) || CREATE_VERBS.test(w) || COPY_VERBS.test(w));
+    if (verbAt < 0 || !words.slice(0, verbAt).every((w) => RUNNERS.test(w))) continue;
+    const args = words.slice(verbAt + 1).filter((a) => !/^-/.test(a) && !/^\/[A-Za-z]+(:\S*)?$/.test(a) && !/^[<>]/.test(a));
+    const targets = COPY_VERBS.test(words[verbAt]!) ? args.slice(-1) : args;
+    const hit = targets.find((a) => outsideAll(a, workspace, roots));
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
 /**
  * Checks a shell command against the always-ask list: the fixed patterns above and deletes that reach outside the
  * project folder. Pure and fast (no model call), so it runs before any reviewer and costs nothing on safe commands.

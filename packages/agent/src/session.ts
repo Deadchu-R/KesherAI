@@ -20,7 +20,7 @@ import type {
   SignInInfo,
 } from "@kesher/shared";
 import { applyTodo, latestTodo, LiveTranslation, takeSteers, todoOpenLine, todoProgress, todoReply } from "@kesher/shared";
-import { dangerReason, decide, policyFileAsk } from "./permissions.js";
+import { dangerReason, decide, outsideApproved, policyFileAsk } from "./permissions.js";
 import type { Reviewer } from "./reviewer.js";
 import { CHARS_PER_TOKEN, SUMMARY_PROMPT, cutPoint, shortenOldToolOutputs, sizeOf, transcript } from "./context.js";
 import { DEDUPED_MARK, MASKED_MARK, projectProviderHistory } from "./projection.js";
@@ -92,7 +92,7 @@ export function dateFirst(content: string): string {
 const PLAN_NOTE =
   "PLAN MODE is on. Do not change anything: no file edits, no commands that change things (those tools are refused). Look around with the read-only tools (list, read and search files) until you understand what is needed, ask the user with ask_user if a choice is theirs, then call present_plan with a clear, numbered plan. After that, stop and wait.";
 import { stat } from "node:fs/promises";
-import { isAbsolute, relative, resolve as resolvePath, sep } from "node:path";
+import { dirname, isAbsolute, relative, resolve as resolvePath, sep } from "node:path";
 import { displayPath, resolveForTool } from "./workspace.js";
 import { OUTLINE_MIN_LINES, ReadMemo, fileOutline } from "./read-memo.js";
 import { PathRules } from "./path-rules.js";
@@ -2657,12 +2657,16 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     // policy files (.kesher/**, .claude/settings.json, AGENTS.md): asked every time, in every mode.
     const mustAsk = gate ? undefined : (tool.askFirst?.(call.arguments) ?? policyFileAsk(tool.risk, call.arguments));
     if (mustAsk && verdict.action !== "deny") verdict = { action: "ask", reason: mustAsk };
+    // Approved-directory sandbox: a write or a command that changes something outside the project folder and the
+    // granted folders gets an Approve/Deny card (computer and phone), in every mode, even after "always allow".
+    const outside = gate || verdict.action === "deny" ? undefined : outsideApproved(tool.risk, call.arguments, tool.commandOf?.(call.arguments), this.workspace, this.grants);
+    if (outside) verdict = { action: "ask", reason: `This step changes ${outside}, outside your approved folders, so it needs your approval.${verdict.action === "ask" ? ` ${verdict.reason}` : ""}` };
     // Smart auto approvals: a plain command in "auto-edit" (not on the always-ask list, not one the tool insists on
     // asking about) goes to the reviewer, which sees only what the person asked and the command. "No", an error or a
     // slow answer leaves the question to the person, as before.
     const command = tool.commandOf?.(call.arguments);
     const reviewer = this.reviewerOf?.();
-    if (!gate && reviewer && verdict.action === "ask" && !mustAsk && this.mode === "auto-edit" && tool.risk === "exec" && command && !dangerReason(command, this.workspace)) {
+    if (!gate && reviewer && verdict.action === "ask" && !mustAsk && !outside && this.mode === "auto-edit" && tool.risk === "exec" && command && !dangerReason(command, this.workspace)) {
       const asked = this.askedLately();
       const review = await reviewer({ tool: tool.spec.name, command, input: call.arguments, asked, ...(this.workspace ? { folder: this.workspace } : {}) }, signal).catch(() => undefined);
       if (review?.allow) {
@@ -2685,7 +2689,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       }
       const requestId = randomUUID();
       // No "always" for what is always asked: a gate's sensitive step, a call the tool insists on, a dangerous command.
-      const noAlways = gate?.noAlways === true || !!mustAsk || (!!command && !!dangerReason(command, this.workspace));
+      const noAlways = gate?.noAlways === true || !!mustAsk || !!outside || (!!command && !!dangerReason(command, this.workspace));
       const { decision: answered, feedback, edited } = await new Promise<{ decision: ApprovalDecision; feedback?: string; edited?: { input: Record<string, unknown>; summary: string } }>((resolve) => {
         // A gate's time limit (browser and computer: 5 minutes): no answer counts as denied, and the model is told.
         const timer = gate?.timeoutMs
@@ -2731,6 +2735,15 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         // A site the app keeps (and can take back in Settings) is not also kept here, so taking it back works at once.
         if (scope && this.onAlwaysScope) this.onAlwaysScope(scope);
         else this.alwaysAllowed.add(alwaysKey);
+      }
+      // An allowed file write outside the approved folders: its nearest existing folder is granted, so the tool can
+      // write there (and the next write in that folder does not ask again).
+      if (outside && tool.risk === "write") {
+        let dir = resolvePath(this.workspace ?? ".", outside);
+        if (!(await stat(dir).then((s) => s.isDirectory(), () => false))) dir = dirname(dir);
+        while (!(await stat(dir).then(() => true, () => false)) && dirname(dir) !== dir) dir = dirname(dir);
+        // Never a whole drive: a write whose folders do not exist yet up to the root stays refused by the tool.
+        if (dirname(dir) !== dir) await this.grant(dir).catch(() => undefined);
       }
       this.setStatus("running");
     }
