@@ -19,7 +19,7 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
  */
 export function InstallIntoProject() {
   const [mcpMsg, setMcpMsg] = useState("");
-  const [info, setInfo] = useState<{ engines: Array<{ version: string; path: string }>; job: Job | null; batch?: { running: boolean; items: BatchItem[] } | null; windows: boolean } | null>(null);
+  const [info, setInfo] = useState<{ engines: Array<{ version: string; path: string; mcp?: boolean }>; job: Job | null; batch?: { running: boolean; items: BatchItem[] } | null; windows: boolean } | null>(null);
   // An engine the plugin does not support, from the last single install (offers "Convert with AI").
   const [unsupported, setUnsupported] = useState<(Unsupported & { project?: string }) | null>(null);
   const [error, setError] = useState("");
@@ -134,7 +134,7 @@ export function InstallIntoProject() {
       {mcpMsg && <p className="pill">{mcpMsg}</p>}
       <div className="row">
         {bridge && <button type="button" disabled={running} onClick={() => void pick()}>📁 {L("התקן לתוך פרויקט אחר…", "Install into another project…")}</button>}
-        <span className="muted small">{L("עובד גם בפרויקט Blueprint בלבד, בלי \u2066C++\u2069. ", "Works in Blueprint-only projects too, no C++. ")}{info.engines.length ? `${L("נמצאו", "Found")}: UE ${info.engines.map((e) => e.version).join(", ")}` : L("לא נמצא Unreal במחשב.", "No Unreal found on this computer.")}</span>
+        <span className="muted small">{L("עובד גם בפרויקט Blueprint בלבד, בלי \u2066C++\u2069. ", "Works in Blueprint-only projects too, no C++. ")}{info.engines.length ? `${L("נמצאו", "Found")}: ${info.engines.map((e) => `${e.version}${e.mcp ? " (5.8+, MCP)" : ""}`).join(", ")}` : L("לא נמצא Unreal במחשב.", "No Unreal found on this computer.")}{info.engines.some((e) => !e.mcp) ? ` ${L("(מתחת ל-5.8 משתמשים בפלאגין KesherAI Bridge; שרת ה-MCP דורש 5.8 ומעלה.)", "(Below 5.8 the KesherAI Bridge plugin is used; the MCP server needs 5.8 or newer.)")}` : ""}</span>
       </div>
       {job && (
         <div className="stack">

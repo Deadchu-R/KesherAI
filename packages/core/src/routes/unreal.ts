@@ -26,7 +26,7 @@ import { figmaFrame, figmaNodeTree, parseFigmaLink } from "../figma.js";
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { figmaToWidgetOps, type FigmaNode } from "../figma-umg.js";
 import { BridgeInstaller, editorExe, enableUnrealMcp, findEngines, installUnityPackage } from "../unreal-install.js";
-import { convertTask, isConvertedCopy, pluginAtLeast, readUnityVersion, unitySupport, unrealSupport, type ConvertRequest } from "../engine-support.js";
+import { convertTask, isConvertedCopy, pluginAtLeast, readUnityVersion, unitySupport, unrealSupport, withUnrealMcp, type ConvertRequest } from "../engine-support.js";
 import { projectFileInFolder } from "../project-path.js";
 import { engineConversionRoutes } from "./engine-conversion.js";
 import { MCP_PRESETS } from "../mcp.js";
@@ -837,7 +837,8 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
   });
 
   /** Engines on this computer and the current install (for "Install into a project"). */
-  app.get("/api/unreal/engines", async () => ({ engines: await findEngines(), job: installer.status() ?? null, batch: installer.batchStatus(), windows: process.platform === "win32" }));
+  /** Engines on this computer and the current install (for "Install into a project"). Each engine carries `mcp` (5.8+ can run the engine's own MCP server). */
+  app.get("/api/unreal/engines", async () => ({ engines: withUnrealMcp(await findEngines()), job: installer.status() ?? null, batch: installer.batchStatus(), windows: process.platform === "win32" }));
 
   /**
    * Installs the plugin into a project folder (works for Blueprint-only
