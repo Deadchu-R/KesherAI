@@ -4,7 +4,7 @@ import { mkdir, rm, stat } from "node:fs/promises";
 import { homedir, setPriority, userInfo } from "node:os";
 import { join } from "node:path";
 import { AGENT_GIT_IDENTITY, searchWeb, webFetchTool, type ModelTurn, type ToolContext } from "@kesher/agent";
-import type { ProviderRegistry } from "@kesher/providers";
+import { keyRefusals, type ProviderRegistry } from "@kesher/providers";
 import { type StuckStopRecord, inAutonomousWindow, FREE_PROVIDERS, leadAlertSettings, RELAY_PROVIDERS, OPENCODE_PROVIDER, inboxModelAllowed, redactLeaks, trainingRiskOf, type InboxBusy } from "@kesher/shared";
 import { DispatchLog, DispatchRuns } from "../dispatch-runs.js";
 import { privacyContext } from "../privacy-guard.js";
@@ -125,7 +125,11 @@ export function opencodeCoder(p: { config: KesherConfig; registry: ProviderRegis
         return [
           f.id,
           {
-            ready: () => !!p.registry.get(f.id) && !!key(),
+            // A key the service refused (401) is not ready: tasks wait instead of failing one a minute (GhostCLI, 16.12).
+            // Saving the connection again or a good health check clears it (keyRefusals).
+            ready: () => !!p.registry.get(f.id) && !!key() && !keyRefusals.get(f.id),
+            // The key was refused: the relay check still probes it (an authed chat), and a good answer clears the mark.
+            refused: () => !!p.registry.get(f.id) && !!key() && !!keyRefusals.get(f.id),
             models: async () => {
               if (list && Date.now() - list.at < 10 * 60_000) return list.ids;
               const provider = p.registry.get(f.id);

@@ -134,7 +134,8 @@ function GhostcliSettings({ s, put }: { s: InboxState; put: (body: Record<string
         <label className="row small"><input type="checkbox" checked={c.enabled} onChange={(e) => set({ enabled: e.target.checked })} /> {L("פעיל", "On")}</label>
       </div>
       <p className="small muted">{L("ריליי בתשלום חודשי: משימות קוד ומחקר בלי מידע רגיש רצות עליו לבד, עם הסף והמונים שלו (לא של OpenCode Go). העבודה בענף gcli/*.", "A monthly-paid relay: code and research tasks without sensitive content run on it by themselves, with its own limit and counters (not OpenCode Go's). Work goes to gcli/* branches.")}</p>
-      {!st?.ready && <p className="small tinbox-err">{L("אין חיבור GhostCLI עם מפתח: הוסף אותו בהגדרות › חיבורים.", "No GhostCLI connection with a key: add it in Settings › Connections.")}</p>}
+      {!st?.ready && <p className="small tinbox-err">{L("GhostCLI עצר: אין חיבור עם מפתח, או ש-GhostCLI דחה את המפתח (401). בדוק את המפתח והכתובת בחיבורים; המשימות מחכות עד שזה עובד.", "GhostCLI is stopped: no connection with a key, or GhostCLI refused the key (401). Check the key and address in Connections; tasks wait until it works.")}</p>}
+      <p className="small"><a href="#/connections">{L("מפתח וכתובת של GhostCLI: לחיבורים", "GhostCLI key and address: Connections")}</a></p>
       {st?.answering !== undefined && <p className={`small ${st.answering ? "" : "tinbox-err"}`}>● {st.answering ? L("עונה", "Answering") : L("לא עונה (נבדק כל 15 דק׳)", "Not answering (checked every 15 min)")}</p>}
       {st?.until && <p className="small tinbox-err">⏸ {L(`כל המודלים חסומים עד ${hhmm(st.until)}`, `Every model is blocked until ${hhmm(st.until)}`)}</p>}
       <label className="row wrap small">
