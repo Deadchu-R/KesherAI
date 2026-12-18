@@ -198,6 +198,22 @@ No dependency is mandatory in the core: each loads only when its tool is used, a
 - Generated hub page JS (`apps/hub/public/js`, committed because the hub deploys `public/` as it is): after changing `apps/hub/page/*.ts` or a shared file it imports, run `pnpm --filter @kesher/hub build:page` and commit the output; CI fails otherwise (`pnpm check:hub-js`).
 
 ## State (update on each move)
+- 18.12 (r-20261218-59, release after 0.6.658): the task ran as unattended self-work, so it could not merge, commit, push or release
+  (git branch/commit/push are blocked there). The release itself goes to Roee or a lead Claude, using the "Release recipe" above.
+  The scan of local branches built on 96d8ce8e7 (0.6.658) is done. These are finished (not `-partial`/`wip`), one commit each, and
+  their added lines have no email, Windows username or personal path:
+  - code: claude/ r-20261130-20 trusted-devices-pairin-r2, r-20261215-36 tauri-clic-r2, -77 pre-dispatch-action, -82 rust-desktop-daemon-mtls,
+    -86 0a (r-85 follow-up) r2, -95 zero-json-connector-deta-r2, -222 unreal-landscape-r2, -225 ace-music-r2; codex/ r-20261215-91 sqlite-fts5-cat,
+    -141 13-v2, -150 weaponized-curiosity, -157 deslop-please.
+  - docs / design only: claude/ r-20261215-124 tokens-screenbench-r2, -127 vsrustium-r2, -149 desk-hub-r2, -168 17-r2, -174 mr-office-pdf-r2,
+    -201 image-2-sculpt-r2, -208 cinecode-r2, -215 sprite-stacking-r2; codex/ r-20261215-152 agent-theater, -154 open-diagram-drawio;
+    gcli/ r-20261215-138 rust-glass-liquid-glass.
+  - Not ready (only `-partial` or `wip`, so skip them): r-20261218-57, -58, -42, -18 (the four Roee named), and -36…-45, -05, -06, -08, r-20261201-130,
+    r-20261215-135, -156, -199.
+  - Personal paths found only on old helper branches (`helper/cat9-boards-b`, `-g`: tools/design/scenarios/github-clone-picker.json,
+    grant-choice.json, commits cc27a75cc and 56826cfe8) and on the stale gcli/r-20261204-* branches. They are not on main and not in this list. Never merge those as they are.
+  - Security and performance scan: the only file is docs/audits/audit-0.6.639.md, and many more than 5 releases have gone out since.
+    So the next release (0.6.659) also runs `pnpm audit:checklist`.
 - 15.12 (r-20261215-27, on main, not released): Codex is marked out only on the plan's real usage limit with the reset Codex named ("try again in …", "try again at 8:59 AM"); a 429, "too many requests" or a concurrency refusal, a limit with no reset named, and stderr log lines (`rate_limits` snapshots) no longer mark it out: only that task waits 10 min (`CODEX_HELD_MS`) and stays on Codex. The failover never moves a task to a provider whose last 3 runs of the day failed (`keepsFailing`, quota-failover.ts; GhostCLI from its relayLog): the task stays where it was put or goes to a healthy one. Codex already ran one task at a time (`codexRun`); the rest wait in its queue. Not seen live yet: check the next Codex "limit" note names Codex's own reset time.
 - Night 14→15.12 plan (Roee 23:34: category order, packed; code only, no checks that need Roee). Agents: Codex on gpt-6.2-sol from 00:06 (13 small boards given, takes more from the queues by itself), GhostCLI (44% used at 23:30; 15 moved from Antigravity), the local model 23:00–08:00 (small queued tasks), Claude (this lead + ≤2 helpers) for sensitive tasks and chat paths. Antigravity is out: its clean tasks in 0b/7/9 moved to GhostCLI/Codex at 23:45; its sensitive ones stay for Claude.
   - 0a: model-load reason; closeWindow for local tasks now on a cloud executor (Claude).
