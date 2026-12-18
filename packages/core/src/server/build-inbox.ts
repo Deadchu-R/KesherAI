@@ -128,6 +128,8 @@ export function opencodeCoder(p: { config: KesherConfig; registry: ProviderRegis
             // A key the service refused (401) is not ready: tasks wait instead of failing one a minute (GhostCLI, 16.12).
             // Saving the connection again or a good health check clears it (keyRefusals).
             ready: () => !!p.registry.get(f.id) && !!key() && !keyRefusals.get(f.id),
+            // The key was refused: the relay check still probes it (an authed chat), and a good answer clears the mark.
+            refused: () => !!p.registry.get(f.id) && !!key() && !!keyRefusals.get(f.id),
             models: async () => {
               if (list && Date.now() - list.at < 10 * 60_000) return list.ids;
               const provider = p.registry.get(f.id);

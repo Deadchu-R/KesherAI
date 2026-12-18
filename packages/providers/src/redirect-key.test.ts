@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fetchFollow, keyRefusals, sameService } from "./sse.js";
+import { fetchFollow, keyRefusals, sameService, siteOf } from "./sse.js";
 import { OpenAICompatibleProvider } from "./openai-compatible.js";
 
 type Seen = { url: string; method: string; auth: string | null; body: string | null };
@@ -27,6 +27,21 @@ test("sameService: the host or its subdomains over https only", () => {
   assert.ok(!sameService(base, new URL("https://evil.example/v1")));
   assert.ok(!sameService(base, new URL("https://ghostcli.cloud.evil.example/v1")));
   assert.ok(!sameService(base, new URL("https://notghostcli.cloud/v1")));
+  // Another host of the same registered domain (18.12: the 307 goes from one ghostcli.cloud host to another).
+  assert.ok(sameService(new URL("https://api.ghostcli.cloud/v1"), new URL("https://us-server-2.ghostcli.cloud/v1")));
+  assert.ok(!sameService(new URL("https://api.example.co.uk/v1"), new URL("https://other.co.uk/v1")), "a public suffix is not one site");
+  assert.ok(!sameService(new URL("https://10.0.0.1/v1"), new URL("https://10.0.0.2/v1")));
+  assert.equal(siteOf("us-server-1.ghostcli.cloud"), "ghostcli.cloud");
+});
+
+test("a 302 to another host of the same domain does not carry the key; only a 307/308 does", async () => {
+  const f = fakeFetch((url) => (url.hostname === "ghostcli.cloud" ? redirect(302, "https://us-server-1.ghostcli.cloud/v1/models") : new Response("{}", { status: 200 })));
+  try {
+    await fetchFollow("https://ghostcli.cloud/v1/models", { headers: { authorization: "Bearer test-key" } });
+    assert.equal(f.seen[1]!.auth, null);
+  } finally {
+    f.restore();
+  }
 });
 
 test("a 307 to a GhostCLI server is sent again with the key, method and body", async () => {

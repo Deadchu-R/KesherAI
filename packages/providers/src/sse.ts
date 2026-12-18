@@ -114,7 +114,24 @@ export function sameService(from: URL, to: URL): boolean {
   if (to.protocol !== "https:") return to.protocol === "http:" && from.protocol === "http:" && to.host === from.host;
   const a = from.hostname.toLowerCase();
   const b = to.hostname.toLowerCase();
-  return a === b || b.endsWith(`.${a}`);
+  if (a === b) return true;
+  // The same registered domain (api.ghostcli.cloud → us-server-1.ghostcli.cloud); never across domains, never by IP.
+  const site = siteOf(a);
+  return !!site && site === siteOf(b);
+}
+
+/**
+ * The registered domain of a host name: its last two labels, or three under a short second level of a country code
+ * (`x.co.uk`, `x.com.au`). Undefined for an IP address or a one-label name.
+ *
+ * @param host - A lower-case host name.
+ */
+export function siteOf(host: string): string | undefined {
+  if (/^[\d.]+$/.test(host) || host.includes(":")) return undefined;
+  const parts = host.split(".").filter(Boolean);
+  if (parts.length < 2) return undefined;
+  const n = parts.length >= 3 && parts[parts.length - 1]!.length === 2 && /^(co|com|net|org|ac|gov|edu)$/.test(parts[parts.length - 2]!) ? 3 : 2;
+  return parts.slice(-n).join(".");
 }
 
 /**
@@ -139,7 +156,10 @@ export async function fetchFollow(url: string, init?: RequestInit): Promise<Resp
     await res.body?.cancel().catch(() => undefined);
     const next = new URL(location, at);
     const headers = new Headers(req.headers);
-    if (!sameService(first, next)) {
+    // The key goes on to the very same origin, or with a 307/308 (the same request again) to another host of the same
+    // registered domain; never to another domain.
+    const resend = res.status === 307 || res.status === 308;
+    if (!(next.origin === at.origin || (resend && sameService(first, next)))) {
       headers.delete("authorization");
       headers.delete("x-api-key");
     }

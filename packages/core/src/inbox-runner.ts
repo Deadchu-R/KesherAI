@@ -175,7 +175,7 @@ export interface TaskInboxDeps {
      * The free services after Beam Free (shared `FREE_PROVIDERS`), by connection id: `ready` (connection with a key),
      * its chat `models`, and `usage` (OpenRouter's own count of today's free requests, when it can say).
      */
-    free?: Record<string, { ready: () => boolean; models: () => Promise<string[]>; usage?: () => Promise<FreeUsage | undefined>; probe?: (model: string, signal: AbortSignal) => Promise<string> }>;
+    free?: Record<string, { ready: () => boolean; refused?: () => boolean; models: () => Promise<string[]>; usage?: () => Promise<FreeUsage | undefined>; probe?: (model: string, signal: AbortSignal) => Promise<string> }>;
     /**
      * `onStep` gets the step count and, when known, the step itself (tool and arguments) for the run guard.
      * `attach` is called once with a function that sends a user message into the running chat (the rescue hint).
@@ -2125,6 +2125,30 @@ export class TaskInbox {
     await this.load();
     const ids = this.branchRequeue.splice(0);
     for (const id of ids) await this.queueAdd(id, "KesherAI (one-time repair)").catch(() => undefined);
+    await this.requeueKeyRefused().catch(() => undefined);
+  }
+
+  /**
+   * Puts today's GhostCLI tasks that failed because the service refused the key (401, "Missing Authorization": the
+   * redirect dropped the key, 18.12) back to waiting, in their usual place, once GhostCLI is ready again. Runs at start
+   * and after a relay check that answered.
+   *
+   * @returns How many tasks went back.
+   */
+  async requeueKeyRefused(): Promise<number> {
+    await this.load();
+    if (!this.d.coder?.free?.ghostcli?.ready()) return 0;
+    const day = new Date(this.now()).toISOString().slice(0, 10);
+    const hits = this.saved.tasks.filter((t) => t.runBy === "ghostcli" && t.status === "failed" && !!t.endedAt && new Date(t.endedAt).toISOString().slice(0, 10) === day && KEY_REFUSED.test(`${t.note ?? ""} ${t.summary ?? ""}`));
+    for (const t of hits) {
+      Object.assign(t, { status: "waiting" as InboxStatus, resultWritten: false, note: "Back in GhostCLI's line: it failed today because the key was refused (401); that is fixed." });
+      delete t.endedAt;
+    }
+    if (!hits.length) return 0;
+    await this.save();
+    console.info(`[task-inbox] ${hits.length} GhostCLI task(s) that failed with 401 today are waiting again.`);
+    void this.pumpGhostcli().catch(() => undefined);
+    return hits.length;
   }
 
   /** Stops fetching (Off is the kill switch: it also stops a run). */
@@ -3768,8 +3792,10 @@ export class TaskInbox {
     const c = this.d.coder;
     if (!c || !this.gc.enabled || this.probing) return;
     const last = this.saved.relayHealth;
+    // A refused key (401, 18.12) is probed too, so a fixed key or a passing outage brings the relay back by itself.
+    const refused = RELAY_PROVIDERS.some((r) => c.free?.[r.id]?.refused?.());
     // Only when it is not known to answer, or after several failed runs in a row (Roee, 27.11).
-    if (!relayNeedsProbe(this.saved.relayLog ?? [], last)) return;
+    if (!refused && !relayNeedsProbe(this.saved.relayLog ?? [], last)) return;
     if (last && !last.ok && this.now() - last.at < RELAY_PROBE_MS) return;
     if (this.now() - this.probeTriedAt < RELAY_PROBE_MS) return;
     this.probeTriedAt = this.now();
@@ -3777,7 +3803,7 @@ export class TaskInbox {
     try {
       for (const r of RELAY_PROVIDERS) {
         const conn = c.free?.[r.id];
-        if (!conn?.ready() || !conn.probe) continue;
+        if (!conn?.probe || !(conn.ready() || conn.refused?.())) continue;
         // Each candidate in turn, best first (25.11: Opus and Sonnet came back empty while GLM 5.3 answered).
         const candidates = r.pick(await conn.models().catch(() => [] as string[]));
         if (!candidates.length) continue;
@@ -3812,6 +3838,8 @@ export class TaskInbox {
           void this.pumpGhostcli();
           void this.pumpOpencode();
         }
+        // The key works again (a good keyed answer cleared the refusal): today's 401 failures wait again.
+        if (ok && r.id === "ghostcli") void this.requeueKeyRefused().catch(() => undefined);
         // GhostCLI: the check runs and is logged (the GhostCLI card shows it) but never notifies; Roee gets only its
         // tasks' start and end (29.11).
         if (r.id !== "ghostcli" && was !== ok && (was !== undefined || ok)) this.d.notify(ok ? `✓ ${r.name} עונה` : `✕ ${r.name} לא עונה`, ok ? `${opencodeModelName(model)} answered in ${Math.round((this.now() - t0) / 1000)} s; heavy tasks go to it again.` : `${note}. No tasks go to it until it answers again (checked every 15 minutes until it answers).`, { path: "#/settings/task-inbox" });
@@ -7336,6 +7364,8 @@ export function isScratchFile(path: string): boolean {
 
 /** How often the relay gets its small "are you there" message. */
 const RELAY_PROBE_MS = 15 * 60_000;
+/** A run's note or summary when the service refused the key (see {@link TaskInbox.requeueKeyRefused}). */
+const KEY_REFUSED = /\b401\b|missing authorization|refused the key|unauthori[sz]ed/i;
 /** How long a connection's model list / usage reading is reused (the page polls state()). */
 const CONN_CACHE_MS = 30_000;
 /** How often Antigravity's quota is read on the PC (a local request; the watchers poll every 1-5 minutes). */
