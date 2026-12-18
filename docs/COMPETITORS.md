@@ -18,6 +18,7 @@ Last full competitor review: November 2026. Status: ✅ done in KesherAI · 🟡
 | Open WebUI | Source-available | Self-hosted web chat for teams, plugins | A server to deploy, not a desktop app; no local engine management |
 | LocalAI | MIT | One OpenAI-compatible server for text, image, audio | Server only; no friendly app |
 | Msty | Proprietary, freemium | Polished chat, split chats, knowledge stacks | Closed; no media generation |
+| [SurfSense](https://github.com/MODSetter/SurfSense) | Apache-2.0, free | Local NotebookLM alternative (Windows installer): drop files or folders, cited answers, makes and edits PDF (scanned, forms), Word (tracked changes), Excel (formulas, charts), PowerPoint (templates); index on disk, local or remote model, no account | No coding agent, no phone app or remote, no spaced repetition / exams; Hebrew/RTL not documented. Compared with our student mode in "SurfSense (found 18.12)" below |
 
 ## Feature-by-feature
 
