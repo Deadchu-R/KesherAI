@@ -6,7 +6,7 @@
 //! - W3C trace context: an incoming `traceparent` is continued (or a new trace is started), the server span is
 //!   logged in `requests`, a handoff is logged as a child span in `handoffs`, and the response carries `traceparent`.
 //!
-//! Tauri v2: call [`start`] from the app's `setup` hook with `tauri::async_runtime::spawn`, keeping the returned
+//! Tauri v2: call [`start`] from the app's `setup` hook with `tauri::async_runtime::block_on`, keeping the returned
 //! [`Daemon`] in managed state (see README.md). The `kesher-lead-daemon` binary runs it on its own.
 
 pub mod db;
@@ -213,6 +213,8 @@ pub async fn start(cfg: DaemonConfig) -> io::Result<Daemon> {
 mod tests {
     use super::*;
     use axum::body::Body;
+    // `Request` above is `Request<Body>`; the builders (`post`, `get`) live on `http::Request<()>`.
+    use axum::http::Request as HttpRequest;
     use http_body_util::BodyExt;
     use tower::ServiceExt;
 
@@ -229,7 +231,7 @@ mod tests {
     }
 
     fn handoff_req(auth: Option<&str>) -> Request {
-        let mut b = Request::post("/v1/handoff").header("content-type", "application/json").header("traceparent", TP);
+        let mut b = HttpRequest::post("/v1/handoff").header("content-type", "application/json").header("traceparent", TP);
         if let Some(a) = auth {
             b = b.header("authorization", a);
         }
@@ -248,7 +250,7 @@ mod tests {
     #[tokio::test]
     async fn health_is_open() {
         let (s, _) = state();
-        let res = app(s).oneshot(Request::get("/health").body(Body::empty()).unwrap()).await.unwrap();
+        let res = app(s).oneshot(HttpRequest::get("/health").body(Body::empty()).unwrap()).await.unwrap();
         assert_eq!(res.status(), StatusCode::OK);
         assert!(res.headers().get("traceparent").is_some());
     }
@@ -266,7 +268,7 @@ mod tests {
         assert_eq!(out["trace_id"], tid);
 
         let res = app(s)
-            .oneshot(Request::get(format!("/v1/trace/{tid}")).header("authorization", &auth).body(Body::empty()).unwrap())
+            .oneshot(HttpRequest::get(format!("/v1/trace/{tid}")).header("authorization", &auth).body(Body::empty()).unwrap())
             .await
             .unwrap();
         let j = body_json(res).await;
