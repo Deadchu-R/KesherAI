@@ -1811,7 +1811,10 @@ export class TaskInbox {
     const ex: QueueExecutor | undefined = t.runBy === "antigravity" || t.runBy === "local" ? t.runBy : undefined;
     const queued = ex && this.lines.has(t.id) ? this.ordered(ex).indexOf(t.id) + 1 : 0;
     // Its place in its executor's line and why (category, urgent, tapped), on waiting rows only.
-    const o = (places ?? this.linePlaces([t.runBy])).get(t.id);
+    const line = (places ?? this.linePlaces([t.runBy])).get(t.id);
+    // The dispatcher's own reason (D4: its score, "GhostCLI: 9/10 succeeded") when it ranked the task; the place is the line's.
+    const d = this.dc.on ? this.orderCache.get(t.id) : undefined;
+    const o = line && d ? { rank: line.rank, reason: d.reason } : line;
     return { ...t, category: categoryOf(t), ...(queued ? { queued } : {}), ...(o ? { order: o } : {}) };
   }
 

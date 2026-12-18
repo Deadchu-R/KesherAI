@@ -306,8 +306,14 @@ test("claude: its line goes by category: a later 0a task runs before an earlier 
     await inbox.sync();
     const rows = await inbox.list();
     const row = rows.find((t) => t.id === ids[1]);
-    assert.deepEqual([row?.category, row?.order?.rank], ["0a", 1]);
-    assert.match(row?.order?.reason.en ?? "", /^Next in Claude Code's line: category 0a autonomy/);
+    assert.equal(row?.category, "0a");
+    // The sync may already have started Claude Code on it (it is first in line); else it waits as next.
+    if (row?.status === "waiting") {
+      assert.equal(row.order?.rank, 1);
+      assert.match(row.order?.reason.en ?? "", /^Next in Claude Code's line: category 0a autonomy/);
+    } else {
+      assert.notEqual(rows.find((t) => t.id === ids[0])?.status, "running", "the 16 task did not start first");
+    }
     await inbox.pumpClaude();
     for (let i = 0; i < 100 && f.runs.length < 2; i++) {
       await inbox.idle();
