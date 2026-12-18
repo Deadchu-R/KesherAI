@@ -137,16 +137,18 @@ function summary(head: string, kind: AlertKind, hits: readonly FailureEvent[]): 
   return `${head}: ${KIND_WORDS[kind]}. Tasks: ${ids.slice(0, 5).join(", ")}${ids.length > 5 ? ` (+${ids.length - 5})` : ""}. Providers: ${providers.join(", ")}${codes.length ? `. Codes: ${codes.slice(0, 4).join(", ")}` : ""}. Last: ${last.reason}`;
 }
 
-/** A GitHub run that failed on the main branch (a release build or the security check). */
+/** A GitHub run that failed on `main` or `release` (a release build or the security check). */
 export interface FailedRun {
   id: number;
   name: string;
+  /** The branch it ran on (`main` when absent). */
+  branch?: string;
   /** The conclusion (`failure`, `timed_out`, `cancelled`, ...). */
   conclusion: string;
 }
 
 /**
- * The alerts for failed GitHub runs not told before (a release build or a security check on the main branch).
+ * The alerts for failed GitHub runs not told before (a release build or a security check on `main` or `release`).
  *
  * @param runs - The latest completed runs, newest first.
  * @param told - The run ids already told (updated here).
@@ -157,7 +159,7 @@ export function failedRunAlerts(runs: readonly FailedRun[], told: Set<number>): 
   for (const r of runs) {
     if (told.has(r.id) || !["failure", "timed_out", "startup_failure"].includes(r.conclusion)) continue;
     told.add(r.id);
-    out.push({ kind: "failure-summary", text: `GitHub run failed on main: "${r.name.replace(/[^\w .:/()-]/g, "").slice(0, 60)}" (${r.conclusion}, run ${r.id}). A release build or the security check needs a look.` });
+    out.push({ kind: "failure-summary", text: `GitHub run failed on ${(r.branch ?? "main").replace(/[^\w./-]/g, "").slice(0, 40)}: "${r.name.replace(/[^\w .:/()-]/g, "").slice(0, 60)}" (${r.conclusion}, run ${r.id}). A release build or the security check needs a look.` });
   }
   return out;
 }

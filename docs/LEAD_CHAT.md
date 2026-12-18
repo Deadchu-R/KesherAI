@@ -36,8 +36,9 @@ Settings > Task inbox > "Alerts to Claude" (`taskInbox.leadAlerts`: `on`, `count
   providers, codes and the last reason. Kinds: provider (quota, limits, outage), ours (privacy guard, path rules), model (no output, tests), other.
   A stop by the user is never counted. The reason is the classified one, never the raw note.
 - A task failed on 3 different executors with no retry left goes alone (`failed-on-most-providers`).
-- With a GitHub account connected, the autonomy tick (every 5 minutes) tells about a failed run on `main` (release build or security
-  check), once per run; the first look after a start only records what already failed.
+- With a GitHub account connected, the autonomy tick (every 5 minutes) tells about a failed run on `main` or `release` (release build or
+  security check, like `gh run list --branch release`), once per run, naming the branch; the first look at each branch after a
+  start only records what already failed.
 - The channel is read only while Claude is in an active session or a scheduled task checks it (`kesher_lead_inbox`); there is no phone push.
 - The settings use the normal settings route, so they work in remote exactly as on the PC.
 
