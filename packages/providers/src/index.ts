@@ -16,7 +16,7 @@ export * from "./registry.js";
 export * from "./presets.js";
 export * from "./sse.js";
 export * from "./rate-limit.js";
-export { OpenAICompatibleProvider, openAICompatibleFactory, toOpenAIMessages, llamaCppFields, readUsage, isOwnNetworkUrl, setOwnTailnet, getOwnTailnet, type UsageReport } from "./openai-compatible.js";
+export { OpenAICompatibleProvider, openAICompatibleFactory, authRefused, toOpenAIMessages, llamaCppFields, readUsage, isOwnNetworkUrl, setOwnTailnet, getOwnTailnet, type UsageReport } from "./openai-compatible.js";
 export { AnthropicProvider, anthropicFactory, onUsageTelemetry, toAnthropicMessages, type UsageTelemetry } from "./anthropic.js";
 export { CacheKeeper, MAX_IDLE_KEEPALIVES, type KeepAliveResult } from "./cache-keeper.js";
 export { ModelSwitchGuard, isQuotaError, cooldownFrom, type ModelSwitch } from "./model-switch.js";

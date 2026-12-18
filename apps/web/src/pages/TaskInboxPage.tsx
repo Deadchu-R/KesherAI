@@ -460,6 +460,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
           </a>
         )}
         {s.claude?.installed && <a href="#/connections" className={`tinbox-chip ${s.claude.blocked ? "warn" : ""}`}><ClaudeQuotaLine s={s.claude} max={{ fiveHour: s.settings.claude?.fiveHourMax ?? 80, week: s.settings.claude?.weekMax ?? 85 }} /></a>}
+        {s.ghostcli && !s.ghostcli.ready && s.settings.ghostcli?.enabled !== false && <a href="#/connections" className="tinbox-chip warn" title={L("הגדרות › חיבורים › GhostCLI: המפתח והכתובת", "Settings › Connections › GhostCLI: the key and the address")}>👻 {L("GhostCLI עצור: אין מפתח או שהמפתח נדחה (401) · לחיבורים", "GhostCLI stopped: no key, or the key was refused (401) · Connections")}</a>}
         <span className="tinbox-chip" dir="ltr">⟳ {s.settings.branch}{s.lastFetch ? ` · ${ago(Date.now() - s.lastFetch)}` : ""}</span>
         <RefreshNow onRefreshed={load} lastChecked={s.lastFetch} />
       </div>

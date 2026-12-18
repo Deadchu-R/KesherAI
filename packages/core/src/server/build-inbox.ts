@@ -4,7 +4,7 @@ import { mkdir, rm, stat } from "node:fs/promises";
 import { homedir, setPriority, userInfo } from "node:os";
 import { join } from "node:path";
 import { AGENT_GIT_IDENTITY, searchWeb, webFetchTool, type ModelTurn, type ToolContext } from "@kesher/agent";
-import type { ProviderRegistry } from "@kesher/providers";
+import { authRefused, type ProviderRegistry } from "@kesher/providers";
 import { type StuckStopRecord, inAutonomousWindow, FREE_PROVIDERS, leadAlertSettings, RELAY_PROVIDERS, OPENCODE_PROVIDER, inboxModelAllowed, redactLeaks, trainingRiskOf, type InboxBusy } from "@kesher/shared";
 import { DispatchLog, DispatchRuns } from "../dispatch-runs.js";
 import { privacyContext } from "../privacy-guard.js";
@@ -125,7 +125,9 @@ export function opencodeCoder(p: { config: KesherConfig; registry: ProviderRegis
         return [
           f.id,
           {
-            ready: () => !!p.registry.get(f.id) && !!key(),
+            // A key the service refused (401) stops the connection here: its tasks wait with a note instead of failing
+            // every minute (18.12). A new key, or a passing check in Settings › Connections, opens it again.
+            ready: () => !!p.registry.get(f.id) && !!key() && !authRefused(f.id),
             models: async () => {
               if (list && Date.now() - list.at < 10 * 60_000) return list.ids;
               const provider = p.registry.get(f.id);
@@ -138,6 +140,8 @@ export function opencodeCoder(p: { config: KesherConfig; registry: ProviderRegis
             probe: async (model: string, signal: AbortSignal) => {
               const provider = p.registry.get(f.id);
               if (!provider?.chatWithTools) throw new Error("This connection cannot chat.");
+              const refused = authRefused(f.id);
+              if (refused) throw new Error(refused.why);
               const r = await provider.chatWithTools({ providerModelId: model.slice(f.id.length + 1), messages: [{ role: "user", content: "Reply with: ok" }], tools: [], maxTokens: 1024 }, signal);
               return r.text;
             },
@@ -489,6 +493,21 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     })(), home: homedir() },
   });
   inbox.start();
+  // GhostCLI tasks that failed on a refused key (401: from 15.12 its redirect to a regional server lost the key) go back
+  // in its queue while its key is not refused: a minute after start, then every 15 minutes. Each task once per run of
+  // KesherAI, and a new 401 stops the connection (ready() above), so this never loops.
+  const requeued = new Set<string>();
+  const requeueRefused = async (): Promise<void> => {
+    if (authRefused("ghostcli") || !p.config.providers.find((x) => x.id === "ghostcli")?.apiKey) return;
+    for (const t of await inbox.list()) {
+      if (t.runBy !== "ghostcli" || t.status !== "failed" || requeued.has(t.id)) continue;
+      if (!/\b401\b|missing authorization|unauthori[sz]ed/i.test(`${t.note ?? ""} ${t.failure?.detail ?? ""}`)) continue;
+      requeued.add(t.id);
+      await inbox.reassign(t.id, "ghostcli").catch(() => undefined);
+    }
+  };
+  setTimeout(() => void requeueRefused().catch(() => undefined), 60_000).unref();
+  setInterval(() => void requeueRefused().catch(() => undefined), 15 * 60_000).unref();
   // The progress note's "Stop task" (phone and watch): the same stop as the hub's button, only for a task that is running
   // now, so a late or repeated tap changes nothing (told "Already answered").
   p.notifier.stopTask = async (id) => {

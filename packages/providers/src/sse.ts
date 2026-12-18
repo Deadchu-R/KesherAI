@@ -60,16 +60,72 @@ export function rateHeadersOf(headers: Headers): Record<string, string> {
 }
 
 /**
+ * Whether a redirect may carry the connection's headers (its key) to `to`: https only, to the base URL's own host or one
+ * of its subdomains (18.12: ghostcli.cloud → us-server-1.ghostcli.cloud). Anything else is a foreign host.
+ *
+ * @param base - The connection's base URL.
+ * @param to - Where the redirect points.
+ */
+export function keyMayFollow(base: string, to: URL): boolean {
+  let host: string;
+  try {
+    host = new URL(base).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  const h = to.hostname.toLowerCase();
+  return to.protocol === "https:" && !!host && (h === host || h.endsWith(`.${host}`));
+}
+
+/** Redirects that keep the method and the body (RFC 9110 §15.4.8–9), and the most followed for one request. */
+const KEEP_BODY_REDIRECTS = new Set([307, 308]);
+const MAX_REDIRECTS = 5;
+
+/**
+ * `fetch` with `redirect: "manual"` that follows a 307/308 (and a 301/302/303 for a GET) itself, sending the same headers
+ * and body again, but only to the connection's own site ({@link keyMayFollow}). Node's `fetch` drops `Authorization`
+ * when a redirect changes host, so a relay that moved its API to a regional server answered 401 "Missing Authorization".
+ * A redirect elsewhere throws: the key is never sent to a foreign host. The key never appears in the error.
+ *
+ * @param url - Request URL.
+ * @param init - Standard `fetch` options (its `redirect` is ignored).
+ * @param base - The connection's base URL.
+ * @returns The final, non-redirect response (any status).
+ */
+export async function fetchKeyed(url: string, init: RequestInit, base: string): Promise<Response> {
+  const method = (init.method ?? "GET").toUpperCase();
+  let at = url;
+  for (let hop = 0; ; hop++) {
+    const res = await fetch(at, { ...init, redirect: "manual" });
+    const loc = res.headers.get("location");
+    const follows = KEEP_BODY_REDIRECTS.has(res.status) || (method === "GET" && (res.status === 301 || res.status === 302 || res.status === 303));
+    if (!follows || !loc) return res;
+    await res.body?.cancel().catch(() => undefined);
+    let to: URL;
+    try {
+      to = new URL(loc, at);
+    } catch {
+      throw Object.assign(new Error(`${method} ${at} → ${res.status}: the redirect's address is not valid.`), { status: res.status, rateHeaders: {} }) as HttpError;
+    }
+    if (!keyMayFollow(base, to)) throw Object.assign(new Error(`${method} ${at} → ${res.status}: redirected to ${to.protocol}//${to.host}, outside this connection's site; not followed, so the key was not sent there.`), { status: res.status, rateHeaders: {} }) as HttpError;
+    if (hop + 1 >= MAX_REDIRECTS) throw Object.assign(new Error(`${method} ${url}: more than ${MAX_REDIRECTS} redirects.`), { status: res.status, rateHeaders: {} }) as HttpError;
+    at = to.href;
+  }
+}
+
+/**
  * `fetch` that throws a readable error for non-2xx responses, including the
  * start of the response body (servers usually explain the problem there).
  * The error is an {@link HttpError}: it carries the status and the rate-limit headers.
  *
  * @param url - Request URL.
  * @param init - Standard `fetch` options.
+ * @param keySite - The connection's base URL: redirects are followed by {@link fetchKeyed} (the headers go only to
+ *   that site), not by `fetch` itself (which drops `Authorization` on a move to another host).
  * @returns The response, guaranteed `ok`.
  */
-export async function fetchOk(url: string, init?: RequestInit): Promise<Response> {
-  const res = await fetch(url, init);
+export async function fetchOk(url: string, init?: RequestInit, keySite?: string): Promise<Response> {
+  const res = keySite ? await fetchKeyed(url, init ?? {}, keySite) : await fetch(url, init);
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     throw Object.assign(new Error(`${init?.method ?? "GET"} ${url} → ${res.status} ${res.statusText}: ${text.slice(0, 300)}`), { status: res.status, rateHeaders: rateHeadersOf(res.headers) }) as HttpError;

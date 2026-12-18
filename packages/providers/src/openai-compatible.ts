@@ -12,10 +12,34 @@ import type {
 } from "./provider.js";
 import { parseToolArguments } from "./tool-args.js";
 import { stableTools } from "./stable-tools.js";
-import { fetchOk, readSSE } from "./sse.js";
+import { createHash } from "node:crypto";
+import { fetchKeyed, fetchOk, readSSE, type HttpError } from "./sse.js";
 import { SERIAL_PROVIDERS, providerLine } from "./rate-limit.js";
 import { ThinkSplitter } from "./think-split.js";
 import { GROUNDING_MODELS, GROUNDING_REDIRECT_HOST, groundingBody, groundingError, parseGrounding, type GroundedHit } from "./gemini-grounding.js";
+
+/**
+ * Connections whose key the service refused (HTTP 401): provider id → a fingerprint of that key (a short hash, never
+ * the key) and the reason. The task inbox stops such a connection instead of failing a task every minute (18.12:
+ * GhostCLI, 252 failures in two days); a new key, a successful request or a passing health check clears it.
+ */
+const authRefusals = new Map<string, { fp: string; at: number; why: string }>();
+
+/** A short fingerprint of a key, to tell "the same key" from "a new key" without keeping the key. */
+function keyPrint(key: string | undefined): string {
+  return key ? createHash("sha256").update(key).digest("hex").slice(0, 12) : "";
+}
+
+/**
+ * Why a connection's key was refused, while it still is (see {@link authRefusals}).
+ *
+ * @param providerId - The connection's id ("ghostcli").
+ * @returns The refusal (when and why), or undefined when its key is not known to be refused.
+ */
+export function authRefused(providerId: string): { at: number; why: string } | undefined {
+  const r = authRefusals.get(providerId);
+  return r ? { at: r.at, why: r.why } : undefined;
+}
 
 /**
  * Provider for any server that speaks the OpenAI Chat Completions API.
@@ -85,6 +109,29 @@ export class OpenAICompatibleProvider implements Provider {
       ...(config.apiKey ? { authorization: `Bearer ${config.apiKey}` } : {}),
       ...((config.options?.headers as Record<string, string> | undefined) ?? {}),
     };
+    // A new key clears an old refusal; the same key rebuilt (a settings save) keeps it.
+    this.keyFp = keyPrint(config.apiKey);
+    if (authRefusals.get(this.id)?.fp !== this.keyFp) authRefusals.delete(this.id);
+  }
+
+  /** {@link keyPrint} of this connection's key. */
+  private readonly keyFp: string;
+
+  /**
+   * {@link fetchOk} for this connection: redirects within its own site keep the key ({@link fetchKeyed}), and a 401
+   * marks the key refused ({@link authRefused}) with a clear message; a good answer clears that mark.
+   */
+  private async keyedOk(url: string, init: RequestInit): Promise<Response> {
+    try {
+      const res = await fetchOk(url, init, this.baseUrl);
+      authRefusals.delete(this.id);
+      return res;
+    } catch (e) {
+      if ((e as HttpError).status !== 401) throw e;
+      const why = `${this.name} refused the key (401). Check the key and the address in Settings › Connections; its tasks wait until then.`;
+      authRefusals.set(this.id, { fp: this.keyFp, at: Date.now(), why });
+      throw Object.assign(new Error(`${why} (${(e as Error).message.slice(0, 300)})`), { status: 401, rateHeaders: (e as HttpError).rateHeaders ?? {} });
+    }
   }
 
   /**
@@ -137,11 +184,29 @@ export class OpenAICompatibleProvider implements Provider {
     throw new Error(last);
   }
 
-  /** @returns Whether the server answers its model list (never throws). */
+  /**
+   * A cloud connection with a key is asked on a path that needs the key: an empty chat request (no model, nothing
+   * generated), which a good key gets a 4xx about the request for and a bad one 401/403. Its model list is no test:
+   * GhostCLI answers `/models` with 200 without any key (18.12). A server without a key is asked for its model list.
+   *
+   * @returns Whether the server answers, and accepts the key when there is one (never throws).
+   */
   async checkHealth(signal?: AbortSignal): Promise<boolean> {
     try {
-      const res = await fetch(`${this.baseUrl}/models`, { headers: this.headers, signal: signal ?? AbortSignal.timeout(2000) });
-      return res.ok;
+      const sig = signal ?? AbortSignal.timeout(2000);
+      if (this.location !== "cloud" || !this.headers.authorization) {
+        const res = await fetch(`${this.baseUrl}/models`, { headers: this.headers, signal: sig });
+        return res.ok;
+      }
+      const res = await fetchKeyed(`${this.baseUrl}/chat/completions`, { method: "POST", headers: this.headers, body: "{}", signal: sig }, this.baseUrl);
+      await res.body?.cancel().catch(() => undefined);
+      if (res.status === 401 || res.status === 403) {
+        if (res.status === 401) authRefusals.set(this.id, { fp: this.keyFp, at: Date.now(), why: `${this.name} refused the key (401). Check the key and the address in Settings › Connections; its tasks wait until then.` });
+        return false;
+      }
+      if (res.status >= 500) return false;
+      authRefusals.delete(this.id);
+      return true;
     } catch {
       return false;
     }
@@ -149,7 +214,7 @@ export class OpenAICompatibleProvider implements Provider {
 
   /** @inheritDoc */
   async listModels(signal?: AbortSignal): Promise<ModelInfo[]> {
-    const res = await fetchOk(`${this.baseUrl}/models`, { headers: this.headers, signal });
+    const res = await this.keyedOk(`${this.baseUrl}/models`, { headers: this.headers, signal });
     const json = (await res.json()) as { data?: Array<{ id: string; owned_by?: string }> };
     return (json.data ?? []).map((m) => ({
       id: makeModelId(this.id, m.id),
@@ -164,7 +229,7 @@ export class OpenAICompatibleProvider implements Provider {
 
   /** @inheritDoc */
   async embed(request: { providerModelId: string; input: string[] }, signal?: AbortSignal): Promise<number[][]> {
-    const res = await fetchOk(`${this.baseUrl}/embeddings`, {
+    const res = await this.keyedOk(`${this.baseUrl}/embeddings`, {
       method: "POST",
       headers: this.headers,
       signal,
@@ -193,7 +258,7 @@ export class OpenAICompatibleProvider implements Provider {
 
   /** One chat request, streamed (see {@link chat}, which may queue it first). */
   private async *chatNow(request: ProviderChatRequest, signal?: AbortSignal): AsyncIterable<ChatStreamEvent> {
-    const res = await fetchOk(`${this.baseUrl}/chat/completions`, {
+    const res = await this.keyedOk(`${this.baseUrl}/chat/completions`, {
       method: "POST",
       headers: this.chatHeaders(request.messages),
       signal,
@@ -299,7 +364,7 @@ export class OpenAICompatibleProvider implements Provider {
   ): Promise<ProviderToolChatResult> {
     // Only llama.cpp takes `json_schema` (see ProviderToolChatRequest.jsonSchema).
     const constrained = !!this.llamaCpp && !!request.jsonSchema;
-    const res = await this.reach(() => fetchOk(`${this.baseUrl}/chat/completions`, {
+    const res = await this.reach(() => this.keyedOk(`${this.baseUrl}/chat/completions`, {
       method: "POST",
       headers: this.chatHeaders(request.messages),
       signal,
