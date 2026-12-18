@@ -116,6 +116,17 @@ test("GhostCLI's automatic order puts Fable before Opus and Sonnet", async () =>
   assert.equal(got[1], "ghostcli/claude-opus-5-5");
 });
 
+test("GhostCLI's order adds the strongest GPT it lists last; the picker always offers Fable and a GPT (Roee 18.12)", async () => {
+  const { RELAY_PROVIDERS, ghostcliPickerModels, strongestRelayGpt, GHOSTCLI_FABLE, GHOSTCLI_GPT } = await import("./task-inbox.js");
+  const r = RELAY_PROVIDERS.find((p) => p.id === "ghostcli")!;
+  const listed = ["ghostcli/claude-sonnet-5", "ghostcli/claude-opus-5-5", "ghostcli/claude-fable-5.2", "ghostcli/gpt-6.2-sol", "ghostcli/gpt-6.3-astra", "ghostcli/gpt-6.3-mini"];
+  assert.deepEqual(r.pick(listed), ["ghostcli/claude-fable-5.2", "ghostcli/claude-opus-5-5", "ghostcli/claude-sonnet-5", "ghostcli/gpt-6.3-astra"]);
+  assert.equal(strongestRelayGpt(["ghostcli/gpt-6.1-terra", "ghostcli/gpt-6.2-sol"]), "ghostcli/gpt-6.2-sol");
+  assert.equal(strongestRelayGpt(["ghostcli/claude-sonnet-5"]), undefined);
+  assert.deepEqual(ghostcliPickerModels([]), [GHOSTCLI_FABLE, GHOSTCLI_GPT]);
+  assert.deepEqual(ghostcliPickerModels(["ghostcli/claude-fable-5-2", "ghostcli/gpt-6.4-sol"]), ["ghostcli/claude-fable-5-2", "ghostcli/gpt-6.4-sol"]);
+});
+
 test("the relay goes by the task's stored intake mark, not a new scan of its text (Roee 11.12)", () => {
   const base = { risk: "low", allowedPaths: ["apps/web/**"], title: "Tidy the list" };
   assert.equal(safeForRelay({ ...base, sensitivity: { level: "sensitive", reasons: ["word: secret"] } }).ok, false);

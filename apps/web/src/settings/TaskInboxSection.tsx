@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CLAUDE_DEFAULTS, leadAlertSettings, leadMorningSettings, cleanFailoverOrder, FAILOVER_DEFAULTS, staleChainOf, staleMoveLine, staleRunHours, type FailoverTarget, GEMINI_CHAT_DEFAULTS, GEMINI_CODE_DEFAULTS, GHOSTCLI_DEFAULTS, OPENCODE_DEFAULTS, OPENCODE_MONTHLY_REQUESTS, opencodeModelName, type InboxState } from "@kesher/shared";
+import { CLAUDE_DEFAULTS, leadAlertSettings, leadMorningSettings, cleanFailoverOrder, FAILOVER_DEFAULTS, staleChainOf, staleMoveLine, staleRunHours, type FailoverTarget, GEMINI_CHAT_DEFAULTS, GEMINI_CODE_DEFAULTS, GHOSTCLI_DEFAULTS, GHOSTCLI_EFFORTS, ghostcliPickerModels, OPENCODE_DEFAULTS, OPENCODE_MONTHLY_REQUESTS, opencodeModelName, type InboxState } from "@kesher/shared";
 import { ClaudeQuotaLine, claudeWhen } from "../ClaudeCodeCard";
 import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
@@ -123,8 +123,11 @@ function GhostcliSettings({ s, put }: { s: InboxState; put: (body: Record<string
   const set = (v: Record<string, unknown>) => put({ ghostcli: v });
   const heavy = c.takeHeavy ?? s.settings.opencode?.useRelay !== false;
   const name = (m: string) => m.replace(/^ghostcli\//, "");
-  const order = c.models.length ? c.models : (st?.models ?? []);
-  const rest = (st?.models ?? []).filter((m) => !order.includes(m));
+  // Fable and the strongest GPT are always offered (Roee 18.12), even before the relay's list is read.
+  const offered = ghostcliPickerModels(st?.models ?? []);
+  const order = c.models.length ? c.models : offered;
+  const rest = offered.filter((m) => !order.includes(m));
+  const effort = c.effort ?? {};
   const cool = st?.cooldowns ?? {};
   const hhmm = (ms: number) => new Date(ms).toLocaleTimeString(getLocale() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
   return (
@@ -160,6 +163,10 @@ function GhostcliSettings({ s, put }: { s: InboxState; put: (body: Record<string
             <button type="button" className="chip-text grow" disabled={!c.enabled || i === 0} onClick={() => set({ models: [m, ...[...order, ...rest].filter((x) => x !== m)].slice(0, 10) })}>
               {i + 1}. {name(m)}
             </button>
+            <select value={effort[m] ?? ""} disabled={!c.enabled} onChange={(e) => set({ effort: { [m]: e.target.value || null } })} aria-label={L(`חשיבה ל-${name(m)}`, `Reasoning for ${name(m)}`)}>
+              <option value="">{L("רגיל (זול)", "Default (cheap)")}</option>
+              {GHOSTCLI_EFFORTS.map((x) => <option key={x} value={x}>{x === "low" ? L("חשיבה נמוכה", "Low reasoning") : L("חשיבה גבוהה", "High reasoning")}</option>)}
+            </select>
             {cool[m] !== undefined && <span className="tinbox-err">⏸ {L(`חסום עד ${hhmm(cool[m]!)}`, `blocked until ${hhmm(cool[m]!)}`)}</span>}
           </li>
         ))}

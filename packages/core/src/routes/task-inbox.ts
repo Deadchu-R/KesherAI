@@ -16,7 +16,7 @@ import { decisionRefusal } from "../task-review.js";
 import { rateWindow } from "../rate-window.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
 import { usageQueryOf } from "../usage-log.js";
-import { agentBoardOf, codexSettingsOf, CODEX_EFFORTS, isCodexModel, type CodexEffort, cleanAutonomousHours, localDayOf, inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
+import { agentBoardOf, codexSettingsOf, CODEX_EFFORTS, isCodexModel, type CodexEffort, GHOSTCLI_EFFORTS, type GhostcliEffort, cleanAutonomousHours, localDayOf, inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
 
 /**
  * The task inbox (inbox-runner.ts): the queue, a task's page, Run / Stop / Skip, answers to the PC's "Run this task
@@ -619,6 +619,19 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
           const list = Array.isArray(o.models) ? o.models.map((m) => String(m).trim()).filter(Boolean) : [];
           if (list.length > 10 || list.some((m) => m.length > 120 || !/^ghostcli\/[\w./:-]+$/.test(m))) throw new Error("Pick GhostCLI models (ghostcli/…), at most 10.");
           gc.models = [...new Set(list)];
+        }
+        // Reasoning per model ({ "ghostcli/<model>": "low" | "high" | null }); null takes it back to the cheap default.
+        if (o.effort !== undefined) {
+          if (!o.effort || typeof o.effort !== "object" || Array.isArray(o.effort)) throw new Error("GhostCLI reasoning is { model: low | high }.");
+          const next: Record<string, GhostcliEffort> = { ...gc.effort };
+          for (const [m, v] of Object.entries(o.effort as Record<string, unknown>)) {
+            if (m.length > 120 || !/^ghostcli\/[\w./:-]+$/.test(m)) throw new Error("Pick GhostCLI models (ghostcli/…).");
+            if (v === null) delete next[m];
+            else if (GHOSTCLI_EFFORTS.includes(v as GhostcliEffort)) next[m] = v as GhostcliEffort;
+            else throw new Error("GhostCLI reasoning is low or high.");
+          }
+          if (Object.keys(next).length > 20) throw new Error("GhostCLI reasoning: at most 20 models.");
+          gc.effort = next;
         }
         cur.ghostcli = gc;
       }

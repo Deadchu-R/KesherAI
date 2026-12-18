@@ -39,6 +39,8 @@ export function isReasoningModel(name: string): boolean {
  * @returns The levels, or an empty list when the picker should be hidden.
  */
 export function thinkingLevels(providerId: string, name: string, location?: "local" | "server" | "cloud"): ThinkingLevel[] {
+  // GhostCLI's models take `reasoning_effort` (Roee 18.12: a reasoning picker for every provider); unset = its default.
+  if (providerId === "ghostcli") return ["low", "high"];
   if (location === "cloud" || providerId.startsWith("agent") || !isReasoningModel(name)) return [];
   // llama.cpp servers can turn thinking off; the quick-answer engines (quick-gpu, quick-cpu) are llama.cpp too, and an
   // ask without think must get it off, or a thinking model spends every token thinking (Roee 14.12).

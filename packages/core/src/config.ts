@@ -356,6 +356,8 @@ export const KesherConfigSchema = z.object({
           enabled: z.boolean().default(true),
           dailyCap: z.number().int().min(0).max(1000).default(300),
           models: z.array(z.string().max(120)).max(10).default([]),
+          // Reasoning per model (low/high); a model not here runs at the relay's own, cheap default.
+          effort: z.record(z.string().max(120), z.enum(["low", "high"])).optional(),
           // Heavy OpenCode tasks without sensitive content go to GhostCLI; absent: the older opencode.useRelay decides.
           takeHeavy: z.boolean().optional(),
           // Run only in the 3-hour bands where it works well (learned, or the manual `hours`); off = every hour.

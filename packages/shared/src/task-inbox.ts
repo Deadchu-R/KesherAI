@@ -79,6 +79,11 @@ export interface GhostcliSettings {
    * runs at every hour, as before. Default on.
    */
   goodHoursOnly: boolean;
+  /**
+   * Reasoning per model (`ghostcli/<model>` → low/high; Roee 18.12: every provider has a model + reasoning
+   * picker with an explicit cheap default). A model not here runs at the relay's own default, the cheap one.
+   */
+  effort?: Record<string, GhostcliEffort>;
   /** GhostCLI tasks that run at once (1–5, default 3); each has its own worktree. One after a "too many at once" answer, for an hour. */
   parallel: number;
   /** Manual list of allowed bands (0 = 00–03 … 7 = 21–24, the PC's local day); empty or absent: the learned bands. */
@@ -338,13 +343,61 @@ export interface RelayProvider {
 /** Fable / Mythos first (Roee, 10.12), then Opus, then Sonnet, then GLM 5.x and the rest; Haiku-size models are skipped (heavy tasks only). */
 const relayRank = (id: string): number => (/fable|mythos/i.test(id) ? 0 : /opus/i.test(id) ? 1 : /sonnet/i.test(id) ? 2 : /glm-5/i.test(id) ? 3 : 4);
 
+/**
+ * A GhostCLI model's reasoning level, sent as the chat's thinking level (`reasoning_effort`); absent: nothing is sent
+ * and the relay's own default runs, the cheap one.
+ */
+export type GhostcliEffort = "low" | "high";
+/** The levels the GhostCLI picker offers. */
+export const GHOSTCLI_EFFORTS: readonly GhostcliEffort[] = ["low", "high"];
+
+/** Fable on GhostCLI (Roee 18.12: offered in the picker even before the relay's list is read). */
+export const GHOSTCLI_FABLE = "ghostcli/claude-fable-5.2";
+/** The strongest GPT model known on GhostCLI (Roee 18.12); the strongest GPT the relay lists wins over it. */
+export const GHOSTCLI_GPT = "ghostcli/gpt-6.3-astra";
+
+/** A GPT id's version as a number (gpt-6.3-astra → 6.3; the newest-named tier wins a tie: astra > sol > terra). */
+const gptRank = (id: string): number => {
+  const v = /gpt-(\d+(?:\.\d+)?)/i.exec(id);
+  const tier = /astra/i.test(id) ? 0.003 : /sol/i.test(id) ? 0.002 : /terra/i.test(id) ? 0.001 : 0;
+  return v ? Number(v[1]) + tier : -1;
+};
+
+/**
+ * The strongest GPT model in a GhostCLI list (highest version; mini/nano skipped), or undefined.
+ *
+ * @param listed - The models the connection lists (`ghostcli/<model>`).
+ */
+export function strongestRelayGpt(listed: readonly string[]): string | undefined {
+  return listed.filter((m) => /^ghostcli\/(openai\/)?gpt-/i.test(m) && !/mini|nano/i.test(m) && gptRank(m) > 0).sort((a, b) => gptRank(b) - gptRank(a))[0];
+}
+
+/**
+ * The GhostCLI model picker's list: what the relay offers (picked), plus Fable and the strongest GPT (Roee 18.12),
+ * which are always shown so they can be put first even before the list is read.
+ *
+ * @param listed - The models the inbox state lists for GhostCLI.
+ */
+export function ghostcliPickerModels(listed: readonly string[]): string[] {
+  const fable = listed.find((m) => /fable/i.test(m)) ?? GHOSTCLI_FABLE;
+  const gpt = strongestRelayGpt(listed) ?? GHOSTCLI_GPT;
+  return [...new Set([...listed, fable, gpt])];
+}
+
 /** The relays the task inbox can use. */
 export const RELAY_PROVIDERS: readonly RelayProvider[] = [
   {
     id: "ghostcli",
     name: "GhostCLI",
     allowed: (id) => /^ghostcli\/[\w./:-]+$/.test(id),
-    pick: (l) => l.filter((m) => m.startsWith("ghostcli/") && isTextModelId(m) && !/haiku|mini|nano|flash/i.test(m)).sort((a, b) => relayRank(a) - relayRank(b)).slice(0, 3),
+    // Fable, Opus, Sonnet (the default order, kept), then the strongest GPT it lists (Roee 18.12: a trial; last, so the
+    // default stays as before unless it is moved up in the picker or a task picks it).
+    pick: (l) => {
+      const ok = l.filter((m) => m.startsWith("ghostcli/") && isTextModelId(m) && !/haiku|mini|nano|flash/i.test(m));
+      const top = ok.filter((m) => !/gpt-/i.test(m)).sort((a, b) => relayRank(a) - relayRank(b)).slice(0, 3);
+      const gpt = strongestRelayGpt(ok);
+      return gpt ? [...top, gpt] : top;
+    },
   },
 ];
 

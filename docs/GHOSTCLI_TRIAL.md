@@ -41,3 +41,33 @@ Rules: no sensitive content or private data goes through it; heavy code, review 
   - Still ours, noted for later: 2 Gemini code runs were logged under GhostCLI in the run log (r-20261202-63, r-20261213-15: a task handed to Gemini kept GhostCLI as its lane in the log); they are left out of the numbers above.
 - 14.12 13:55: listed GhostCLI tasks: 22 done (code: telemetry dashboard + quota runway, quota cooldown fallback, Unreal MCP diagnostics, AGENTS.md/SKILL.md/ACP, VRAM-yield card, Model Manager parts, Game-Studio mode UI/config/presets, error handling 400/403/429, texture tools, phone next-edit, folder-stage workspace; designs: 9 boards), 3 partial (Magic Tab chips, Model Manager UI, night lead watchdog), 4 failed — all 4 are the Bootkeh agent-game experiments of 13.12 (an outside project, not a normal KesherAI task; check whether they count). Quota ok; lane was idle at 13:55 → 4 clean design tasks moved from Antigravity and queued (agent-overlay.css, LanClusterSection, Settings, styles.css); 1 refused as sensitive.
 - 15.12 13:55: KesherAI's own count (kesher_quotas): today 0 of 9 GhostCLI tasks done, 7 failed on its side, ALL "model" failures (0 server, 0 limits), 2 stopped by KesherAI (not counted), 10 attempts. Lane is full (1 running: Trip Planner; ~25 waiting), so no refill. One failed design task r-20261214-55 shows its Hebrew title as "?????" (title saved through a non-UTF-8 path: bug to find). Compare: Codex today 11 of 21 done, its 9 failures all limits.
+
+## Fable and GPT on GhostCLI (Roee 18.12 17:42)
+
+Roee: "do you also use GhostCLI's Fable? It also has OpenAI's new strong GPT". Until 18.12 GhostCLI runs went to
+claude-sonnet-5 / claude-opus-5-5; claude-fable-5.2 was used only in the health check.
+
+What changed (code):
+- The model picker (Settings › Task inbox › GhostCLI, model order) always offers `claude-fable-5.2` and the strongest
+  GPT GhostCLI lists (`strongestRelayGpt`; `gpt-6.3-astra` until the list is read), each with a reasoning select:
+  "Default (cheap)" (nothing sent, the relay's own default; kept as the default), low or high (`reasoning_effort`).
+- GhostCLI's automatic order is unchanged (Fable, Opus, Sonnet), with the strongest listed GPT added last.
+- A task picks its own GhostCLI model with kesher_task_action `model`: a full id (`ghostcli/gpt-6.3-astra`), a bare one
+  (`claude-fable-5.2`), or `fable` / `gpt`.
+
+Trial (3 small, non-sensitive waiting GhostCLI tasks per model; baseline claude-sonnet-5 from the runs above).
+NOT RUN YET: the code change was made in a worktree with no network, so GET /v1/models and the six runs could not be
+done there. To fill in: after the release, read the list (GET /v1/models on the GhostCLI connection) and fix the GPT
+id below if it differs; then give 3 waiting S tasks `model: fable` and 3 `model: gpt` and copy each run's line from
+the relay log (Settings › Task inbox › GhostCLI trial report, last runs).
+
+| # | Model | Task | Result (done/partial/failed) | Steps | Minutes | Failure |
+|---|-------|------|------------------------------|-------|---------|---------|
+| 1 | claude-fable-5.2 | (to pick) | not run yet | | | |
+| 2 | claude-fable-5.2 | (to pick) | not run yet | | | |
+| 3 | claude-fable-5.2 | (to pick) | not run yet | | | |
+| 4 | gpt-6.3-astra (check the list) | (to pick) | not run yet | | | |
+| 5 | gpt-6.3-astra (check the list) | (to pick) | not run yet | | | |
+| 6 | gpt-6.3-astra (check the list) | (to pick) | not run yet | | | |
+
+Compare with claude-sonnet-5 on the same kind of task (success %, median steps and minutes) for the keep/drop report.
