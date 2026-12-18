@@ -1,0 +1,29 @@
+{
+  "group": "האב · Hub",
+  "target": "hub",
+  "now": "2026-12-10T21:00:00Z",
+  "boards": [
+    {
+      "id": "WatchNotifyTest",
+      "title": "בדיקת התראה לשעון: שליחת התראת בדיקה, שלושה צעדים (נשלח / הגיע לטלפון / עבר לשעון), כרטיס בצ'אט ומסך מלא בטלפון",
+      "route": "/design/watch-notify-test",
+      "hub": {},
+      "height": {
+        "desktop": 980,
+        "phone": 1180
+      },
+      "steps": [
+        {
+          "wait": ".w"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/design/watch-notify-test",
+          "body": "<!DOCTYPE html><html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#0f1218;font-family:Roboto,system-ui,sans-serif;color:#e6e8eb;display:flex;justify-content:center}.wrap{width:100%;max-width:560px;padding:18px 14px 32px}.lbl{font-size:12px;color:#9aa3b5;margin:18px 6px 8px;text-align:center}.card{background:#1a1e27;border:1px solid #2b303c;border-radius:14px;padding:14px 14px 16px;margin-bottom:14px}.hd{display:flex;align-items:center;gap:8px;margin-bottom:10px}.ic{font-size:16px}.t{font-weight:600;font-size:14px;flex:1}.btn{border:none;border-radius:10px;padding:10px 14px;font-size:13px;font-weight:600;cursor:pointer;min-height:44px}.p{background:#a5b4ff;color:#111}.s{background:#262b36;color:#dfe3ff}.row{display:flex;gap:8px;flex-wrap:wrap}.muted{color:#9aa3b5;font-size:12px;line-height:1.4}.sm{font-size:12px}.ok{color:#8be9a2}.err{color:#ff9a9a}.step{display:flex;gap:10px;align-items:flex-start;margin-top:8px}.mark{width:20px;text-align:center;flex-shrink:0;font-weight:700}.col{display:flex;flex-direction:column;gap:2px;min-width:0}.strong{font-weight:600;font-size:13px}.panel{background:#0f1218;border:1px solid #2b303c;border-radius:14px;padding:12px 14px 18px}.bar{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:12px;color:#9aa3b5}.ghost{background:transparent;border:none;color:#dfe3ff;font-size:12px;padding:6px 10px;border-radius:8px}.grow{flex:1;font-weight:600;color:#e6e8eb;font-size:14px}</style></head><body><div class=\"wrap\"><div class=\"lbl\">כרטיס בצ'אט (In-chat card): כפתור שליחה + שלושת הצעדים מתעדכנים בלי הודעת מודל</div><div class=\"card\"><div class=\"hd\"><span class=\"ic\">⌚</span><span class=\"t\">בדיקת התראה לשעון</span><button class=\"ghost\">פתיחה ›</button></div><p class=\"muted\">שולח התראת בקשה אמיתית לטלפון ומראה איפה היא עצרה. כדי שהשעון יציג אותה, נעלו את מסך הטלפון אחרי הלחיצה.</p><div class=\"row\"><button class=\"btn p\">שליחת התראת בדיקה</button><button class=\"btn s\">שליחה בעוד 10 שניות</button></div><div class=\"step\"><span class=\"mark ok\">✓</span><div class=\"col\"><span class=\"strong\">נשלח למכשיר</span><span class=\"muted sm\">הבקשה יצאה מהמחשב</span></div></div><div class=\"step\"><span class=\"mark ok\">✓</span><div class=\"col\"><span class=\"strong\">הגיע לטלפון</span><span class=\"muted sm\">הטלפון קיבל והעביר לשעון</span></div></div><div class=\"step\"><span class=\"mark muted\">…</span><div class=\"col\"><span class=\"strong\">עבר לשעון</span><span class=\"muted sm\">ממתין לתשובה מהשעון</span></div></div></div><div class=\"lbl\">מצב תקלה (Failure state): השורה האחרונה מסומנת ✕ עם הסבר קצר</div><div class=\"card\"><div class=\"hd\"><span class=\"ic\">⌚</span><span class=\"t\">בדיקת התראה לשעון</span></div><div class=\"row\"><button class=\"btn p\">שליחת התראת בדיקה</button><button class=\"btn s\">שליחה בעוד 10 שניות</button></div><div class=\"step\"><span class=\"mark ok\">✓</span><div class=\"col\"><span class=\"strong\">נשלח למכשיר</span><span class=\"muted sm\">הבקשה יצאה מהמחשב</span></div></div><div class=\"step\"><span class=\"mark err\">✕</span><div class=\"col\"><span class=\"strong err\">הטלפון לא מחובר</span><span class=\"muted sm\">פתחו את KesherAI בטלפון ונסו שוב</span></div></div><p class=\"err sm\">הבדיקה לא רצה: phone offline</p></div><div class=\"lbl\">מסך מלא בטלפון (Phone full-screen panel): אותו תוכן, כותרת עליונה עם חזרה / מסך מלא / סגירה</div><div class=\"panel\"><div class=\"bar\"><button class=\"ghost\">‹ חזרה לצ'אט</button><span class=\"grow\">⌚ בדיקת התראה לשעון</span><button class=\"ghost\">⛶</button><button class=\"ghost\">✕</button></div><p class=\"muted\">Sends a real ask notification to the phone and shows where it stops. For the watch to show it, lock the phone screen after pressing.</p><div class=\"row\"><button class=\"btn p\">Send test notification</button><button class=\"btn s\">Send in 10 seconds</button></div><div class=\"step\"><span class=\"mark ok\">✓</span><div class=\"col\"><span class=\"strong\">Sent to device</span><span class=\"muted sm\">Request left the PC</span></div></div><div class=\"step\"><span class=\"mark ok\">✓</span><div class=\"col\"><span class=\"strong\">Reached phone</span><span class=\"muted sm\">Phone received and bridged to watch</span></div></div><div class=\"step\"><span class=\"mark ok\">✓</span><div class=\"col\"><span class=\"strong\">Bridged to watch</span><span class=\"muted sm\">Watch confirmed receipt</span></div></div></div></div></body></html>",
+          "contentType": "text/html; charset=utf-8"
+        }
+      ]
+    }
+  ]
+}
