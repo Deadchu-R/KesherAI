@@ -759,7 +759,7 @@ Order (from the deep research c-20261121-38, RESEARCH_LOG 2026-11-21; S first):
 - ✅ A2 (S): live turn line — elapsed, tok/s, "step 2/5: tool", waiting-for-approval badge (desktop + phone).
 - ✅ A7 (S) (built e4665d9; measure on the PC still open): local speed — prompt-cache reuse between turns and n-gram prompt lookup in llama.cpp, measured on the PC before/after.
 - ✅ A6 (S) (already existed: COMPACT_AT 0.8): context ring suggests compaction at 80%.
-- ✅ A6b (S/M; found built 07.12): bidi pass — `<bdi>` around mixed runs (bidi.ts `isolateRuns`, RichText `bidiText`, `textDir` per paragraph/cell), code/math LTR (inline-code, MathView `dir="ltr"`), logical CSS in chat (only code blocks keep `text-align: left`), docs panel (DocPanel `dir="auto"` titles, RichText body, cells), tool cards (ChatCards ToolCard `<bdi>` param/preview/hosts).
+- ✅ A6b (S/M; found built 07.12): bidi pass — `<bdi>` around mixed runs (bidi.ts `isolateRuns`, RichText `bidiText`, `textDir` per paragraph/cell), code/math LTR (inline-code, MathView `dir="ltr"`), logical CSS in chat (only code blocks keep `text-align: left`), docs panel (DocPanel `dir="auto"` titles, RichText body, cells), tool cards (ChatCards ToolCard `<bdi>` param/preview/hosts). 19.12 (X-29 re-check, r-20261218-70): added the check case as a test: a Hebrew line with `(path)` and `[C:\…]` keeps the brackets outside the isolated run (bidi.test.ts). ⬜ Left: nothing.
 - ✅ A1 (M): type while it answers — queue under the composer, Alt+Enter steers at the next tool step.
 - ✅ A3 (M): declarative tool cards (name, short parameters, live state, structured result).
 - ✅ B2 (M) (ba39551; plugin/package code not compiled yet): Play-mode VRAM standby — when Unity/Unreal enters Play, unload the local model, reload after.
