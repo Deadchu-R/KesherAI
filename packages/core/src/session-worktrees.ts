@@ -54,6 +54,41 @@ export async function runBaseCommit(git: Git, repo: string, start: string, taskB
   return /^[0-9a-f]{40}$/.test(mb) ? mb : sha;
 }
 
+/** Waits between tries of a git worktree remove/prune that Windows refuses (EPERM/EBUSY from a scanner or a handle). */
+export const WORKTREE_RETRY_DELAYS_MS = [200, 600, 1800];
+
+/** Errors worth another try: a file in the tree is busy for a moment. */
+const BUSY_ERROR = /EPERM|EBUSY|EACCES|ENOTEMPTY|Permission denied|being used by another process|Directory not empty|Filename too long/i;
+
+/**
+ * Runs a git step that removes files, again after 200, 600 and 1800 ms (plus jitter) when it fails for a busy file.
+ * Any other error is thrown at once.
+ *
+ * @param git - Runs git.
+ * @param repo - The repo root.
+ * @param args - The git arguments; `-c core.longpaths=true` is put in front (Windows paths over 260 characters).
+ * @param sleep - Waits (ms); tests pass a fake.
+ */
+export async function gitRetry(git: Git, repo: string, args: string[], sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))): Promise<string> {
+  for (let i = 0; ; i++) {
+    try {
+      return await git(repo, ["-c", "core.longpaths=true", ...args]);
+    } catch (e) {
+      const delay = WORKTREE_RETRY_DELAYS_MS[i];
+      if (delay === undefined || !BUSY_ERROR.test(e instanceof Error ? e.message : String(e))) throw e;
+      await sleep(delay + Math.floor(Math.random() * delay * 0.25));
+    }
+  }
+}
+
+/** Throws when this process runs inside `path`: Windows cannot remove a folder that is some process's working directory. */
+export function assertCwdOutside(path: string, cwd = process.cwd()): void {
+  const norm = (p: string) => resolve(p).toLowerCase();
+  const a = norm(cwd);
+  const b = norm(path);
+  if (a === b || a.startsWith(`${b}${sep}`)) throw new Error(`Cannot remove ${path}: the server's working folder is inside it. / לא ניתן להסיר את ${path}: תיקיית העבודה של השרת נמצאת בתוכה.`);
+}
+
 /** The configured worktrees folder (set once at start-up from {@link resolveWorktreesDir}); undefined: inside each repo. */
 let worktreesRoot: string | undefined;
 
@@ -235,8 +270,9 @@ export async function worktreeWork(wt: SessionWorktree, git: Git): Promise<{ cha
 export async function removeSessionWorktree(wt: SessionWorktree, git: Git, force = false): Promise<boolean> {
   const work = await worktreeWork(wt, git);
   if (!force && (work.changed || work.commits)) return false;
-  if (!work.gone) await git(wt.repo, ["worktree", "remove", "--force", wt.path]);
-  else await git(wt.repo, ["worktree", "prune"]).catch(() => "");
+  assertCwdOutside(wt.path);
+  if (!work.gone) await gitRetry(git, wt.repo, ["worktree", "remove", "--force", wt.path]);
+  else await gitRetry(git, wt.repo, ["worktree", "prune"]).catch(() => "");
   await git(wt.repo, ["branch", "-D", wt.branch]).catch(() => "");
   return true;
 }
@@ -362,7 +398,8 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
         const dirty = (await git(path, ["status", "--porcelain"]).catch(() => "x")).trim();
         if (dirty || !onRemote) continue;
       }
-      await git(repo, ["worktree", "remove", "--force", path]).catch(() => "");
+      if (real(process.cwd()) === real(path) || real(process.cwd()).startsWith(`${real(path)}${sep}`)) continue;
+      await gitRetry(git, repo, ["worktree", "remove", "--force", path]).catch(() => "");
       if (existsSync(path) && !(await removeFolder(path))) continue;
     }
     removed.push({ path, ...(branch ? { branch } : {}) });
