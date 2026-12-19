@@ -1,0 +1,169 @@
+{
+  "group": "מחשב · Computer",
+  "boards": [
+    {
+      "id": "LightProfileSectionHe",
+      "title": "LightProfileSection: מצב משחק פעיל — \"משחק רץ: המודלים בהפסקה\", למה זה משחק (מעבד 90%, סף 90%), החזרה אחרי סגירה, ספים לפי משאבים ותוכנות; בעברית",
+      "titleEn": "LightProfileSection: game mode on — \"A game is running: models paused\", why it is a game (processor 90%, limit 90%), come back once closed, resource limits and programs; in Hebrew",
+      "route": "#/settings/computer",
+      "locale": "he",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 1200,
+        "phone": 1900
+      },
+      "mocks": [
+        {
+          "url": "**/api/light-profile",
+          "method": "GET",
+          "json": {
+            "on": true,
+            "enabled": true,
+            "apps": [],
+            "unloaded": [
+              "Chat model (Qwen3-14B)",
+              "ComfyUI"
+            ],
+            "freed": [],
+            "waits": [
+              {
+                "app": "ComfyUI",
+                "seconds": 120,
+                "kind": "gpu",
+                "value": 78,
+                "limit": 15
+              }
+            ],
+            "settings": {
+              "enabled": true,
+              "unloadGpu": true,
+              "keepCpuPool": true,
+              "chatOnCpu": true,
+              "pauseInbox": true,
+              "stopRuns": true,
+              "reloadWhenDone": true,
+              "releaseMinutes": 3,
+              "programs": {
+                "blender": "light",
+                "obs64": "ignore"
+              },
+              "thresholds": {
+                "vramMb": 500,
+                "gpuPct": 15,
+                "gpuPctAlone": 30,
+                "cpuOn": true,
+                "cpuPct": 90,
+                "cpuSeconds": 60,
+                "ramOn": true,
+                "ramGb": 8
+              }
+            },
+            "game": {
+              "active": true,
+              "apps": [
+                "Baldur's Gate 3"
+              ],
+              "since": {
+                "$agoMs": "4m"
+              },
+              "blocksLocal": true,
+              "message": {
+                "he": "🎮 משחק רץ (Baldur's Gate 3): המודלים המקומיים בהפסקה עד שייסגר",
+                "en": "🎮 A game is running (Baldur's Gate 3): local models are paused until it closes"
+              }
+            },
+            "why": [
+              {
+                "app": "Baldur's Gate 3",
+                "kind": "cpu",
+                "value": 90,
+                "limit": 90,
+                "seconds": 75
+              }
+            ],
+            "back": null
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".light-profile"
+        },
+        {
+          "wait": ".switch-row"
+        }
+      ]
+    },
+    {
+      "id": "LightProfileSectionEn",
+      "title": "LightProfileSection: waiting for a game — profile on, GPU unloaded, small chat model kept, thresholds and programs list; read-only over remote; in English",
+      "titleEn": "LightProfileSection: waiting for a game — profile on, GPU unloaded, small chat model kept, thresholds and programs list; read-only over remote; in English",
+      "route": "#/settings/computer",
+      "locale": "en",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 1000,
+        "phone": 1700
+      },
+      "mocks": [
+        {
+          "url": "**/api/light-profile",
+          "method": "GET",
+          "json": {
+            "on": false,
+            "enabled": true,
+            "apps": [],
+            "unloaded": [],
+            "freed": [],
+            "waits": [],
+            "settings": {
+              "enabled": true,
+              "unloadGpu": true,
+              "keepCpuPool": false,
+              "chatOnCpu": true,
+              "pauseInbox": true,
+              "stopRuns": true,
+              "reloadWhenDone": true,
+              "releaseMinutes": 3,
+              "programs": {
+                "blender": "light",
+                "obs64": "ignore"
+              },
+              "thresholds": {
+                "vramMb": 500,
+                "gpuPct": 15,
+                "gpuPctAlone": 30,
+                "cpuOn": false,
+                "cpuPct": 50,
+                "cpuSeconds": 60,
+                "ramOn": false,
+                "ramGb": 8
+              }
+            },
+            "game": {
+              "active": false,
+              "apps": [],
+              "blocksLocal": false
+            },
+            "why": [],
+            "back": null
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".light-profile"
+        },
+        {
+          "wait": ".switch-row"
+        }
+      ]
+    }
+  ]
+}
