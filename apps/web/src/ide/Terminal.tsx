@@ -26,6 +26,18 @@ export function TerminalPane({ convId, run }: { convId: string; run?: string }) 
     term.loadAddon(fit);
     term.open(box.current);
     fit.fit();
+    // GPU renderer; on context loss drop the addon so xterm falls back to the DOM renderer.
+    let gone = false;
+    void import("@xterm/addon-webgl").then(({ WebglAddon }) => {
+      if (gone) return;
+      try {
+        const gl = new WebglAddon();
+        gl.onContextLoss(() => gl.dispose());
+        term.loadAddon(gl);
+      } catch {
+        /* WebGL unavailable: keep the DOM renderer */
+      }
+    }, () => {});
     const url = new URL(withToken(`/api/conversations/${convId}/terminal${run ? `?run=${encodeURIComponent(run)}` : ""}`), location.href);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
     const ws = new WebSocket(url);
@@ -41,6 +53,7 @@ export function TerminalPane({ convId, run }: { convId: string; run?: string }) 
     ro.observe(box.current);
     term.focus();
     return () => {
+      gone = true;
       ro.disconnect();
       input.dispose();
       ws.close();
