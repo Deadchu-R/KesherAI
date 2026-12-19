@@ -37,6 +37,18 @@ test("flowState sees downloaded files", async () => {
   assert.deepEqual(flowState(flow, dir, dm), { ready: true, downloading: false, missingGb: 0 });
 });
 
+test("the first+last-frame Wan flow links both pictures into the node, with 4n+1 frames", () => {
+  const f = readyFlows().find((x) => x.id === "video-wan22-first-last")!;
+  const n = f.flow["7"]!;
+  assert.equal(n.class_type, "WanFirstLastFrameToVideo");
+  assert.deepEqual(n.inputs.start_image, ["4", 0]);
+  assert.deepEqual(n.inputs.end_image, ["13", 0]);
+  assert.equal(f.flow["13"]!.class_type, "LoadImage");
+  assert.equal((n.inputs.length as number) % 4, 1);
+  // The sampler uses the node's conditioning and latent, not the plain text encoders.
+  assert.deepEqual([f.flow["9"]!.inputs.positive, f.flow["9"]!.inputs.negative, f.flow["9"]!.inputs.latent_image], [["7", 0], ["7", 1], ["7", 2]]);
+});
+
 test("ACE-Step 1.5's flow matches ComfyUI's node (every input it needs) and its template's settings", () => {
   const f = readyFlows().find((x) => x.id === "music-ace-step-15")!;
   const enc = f.flow["2"]!;

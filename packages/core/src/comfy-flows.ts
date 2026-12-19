@@ -419,6 +419,45 @@ export function readyFlows(): ReadyFlow[] {
       },
     },
     {
+      // In-betweening: the video starts on the first picture and ends on the last. Wan wants 4n+1 frames
+      // (the first frame is the picture itself), so 121 = 4*30+1 = 5 s at 24 fps. To join two clips without a
+      // stutter frame, give the next clip the last frame of this one as its first picture.
+      id: "video-wan22-first-last",
+      icon: "🎞️",
+      title: { en: "Video between two pictures (Wan 2.2 5B)", he: "וידאו בין שתי תמונות (Wan 2.2 5B)" },
+      description: {
+        en: "Load a first and a last picture and describe the motion; Wan 2.2 fills in the video between them (121 frames, 5 seconds). The length must be 4n+1 frames. To continue a shot, use its last frame as the next first picture.",
+        he: "טוענים תמונה ראשונה ותמונה אחרונה ומתארים את התנועה, ו-Wan 2.2 ממלא את הוידאו ביניהן (121 פריימים, 5 שניות). האורך חייב להיות 4n+1 פריימים. כדי להמשיך שוט משתמשים בפריים האחרון שלו כתמונה הראשונה הבאה.",
+      },
+      license: { name: "Apache-2.0 (Wan 2.2)", url: "https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B" },
+      files: [
+        { label: "Wan 2.2 TI2V 5B", repo: "Comfy-Org/Wan_2.2_ComfyUI_Repackaged", path: "split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors", rel: "video/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors", gb: 10 },
+        { label: "Wan 2.2 VAE", repo: "Comfy-Org/Wan_2.2_ComfyUI_Repackaged", path: "split_files/vae/wan2.2_vae.safetensors", rel: "vae/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/split_files/vae/wan2.2_vae.safetensors", gb: 1.4 },
+        { label: "Wan text encoder (umt5 xxl)", repo: "Comfy-Org/Wan_2.1_ComfyUI_repackaged", path: "split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors", rel: "text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors", gb: 6.7 },
+      ],
+      checkpoints: {},
+      names: [
+        { node: "1", input: "unet_name", folder: "diffusion_models", file: "wan2.2_ti2v_5B_fp16.safetensors" },
+        { node: "2", input: "clip_name", folder: "text_encoders", file: "umt5_xxl_fp8_e4m3fn_scaled.safetensors" },
+        { node: "3", input: "vae_name", folder: "vae", file: "wan2.2_vae.safetensors" },
+      ],
+      flow: {
+        "1": { class_type: "UNETLoader", inputs: { unet_name: "wan2.2_ti2v_5B_fp16.safetensors", weight_dtype: "default" }, _meta: { title: "Wan 2.2 TI2V 5B" } },
+        "2": { class_type: "CLIPLoader", inputs: { clip_name: "umt5_xxl_fp8_e4m3fn_scaled.safetensors", type: "wan", device: "default" } },
+        "3": { class_type: "VAELoader", inputs: { vae_name: "wan2.2_vae.safetensors" } },
+        "4": { class_type: "LoadImage", inputs: { image: "example.png" }, _meta: { title: "First picture" } },
+        "5": { class_type: "CLIPTextEncode", inputs: { clip: ["2", 0], text: "smooth natural motion from the first picture to the last, cinematic, detailed" }, _meta: { title: "The motion you want" } },
+        "6": { class_type: "CLIPTextEncode", inputs: { clip: ["2", 0], text: "blurry, low quality, static, distorted, text, watermark, extra limbs" }, _meta: { title: "What to avoid" } },
+        "7": { class_type: "WanFirstLastFrameToVideo", inputs: { positive: ["5", 0], negative: ["6", 0], vae: ["3", 0], start_image: ["4", 0], end_image: ["13", 0], width: 1280, height: 704, length: 121, batch_size: 1 }, _meta: { title: "Size and length (4n+1 frames, 121 = 5 s)" } },
+        "8": { class_type: "ModelSamplingSD3", inputs: { model: ["1", 0], shift: 8 } },
+        "9": { class_type: "KSampler", inputs: { model: ["8", 0], positive: ["7", 0], negative: ["7", 1], latent_image: ["7", 2], seed: seed(), steps: 20, cfg: 5, sampler_name: "uni_pc", scheduler: "simple", denoise: 1 } },
+        "10": { class_type: "VAEDecode", inputs: { samples: ["9", 0], vae: ["3", 0] } },
+        "11": { class_type: "CreateVideo", inputs: { images: ["10", 0], fps: 24 } },
+        "12": { class_type: "SaveVideo", inputs: { video: ["11", 0], filename_prefix: "video/KesherAI", format: "auto", codec: "auto" } },
+        "13": { class_type: "LoadImage", inputs: { image: "example.png" }, _meta: { title: "Last picture" } },
+      },
+    },
+    {
       id: "styled-frame",
       icon: "🎞️",
       title: { en: "A styled game frame (keeps the scene's shapes)", he: "פריים מעוצב מהמשחק (שומר על הצורות של הסצנה)" },
