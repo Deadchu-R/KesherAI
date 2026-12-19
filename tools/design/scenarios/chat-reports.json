@@ -1,0 +1,2131 @@
+{
+ "group": "כלים אישיים · Personal tools",
+ "now": "2026-12-19T09:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/conversations/c24",
+   "method": "GET",
+   "json": {
+    "id": "c24",
+    "projectId": null,
+    "title": "דוח על הצ'אט",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "30m"
+    },
+    "updatedAt": {
+     "$ago": "2m"
+    },
+    "messageCount": 4,
+    "session": {
+     "id": "c24",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "10m"
+      },
+      "type": "user",
+      "text": "תפתח לי את הדוח על הצ'אט עם נועה"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "9m"
+      },
+      "type": "tool_call",
+      "callId": "c24k0",
+      "name": "open_in_chat",
+      "input": {
+       "item": "#/chat-reports"
+      }
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "8m"
+      },
+      "type": "tool_result",
+      "callId": "c24k0",
+      "name": "open_in_chat",
+      "ok": true,
+      "output": "Opened in the chat: #/chat-reports\nThe user sees it in the side panel."
+     },
+     {
+      "seq": 4,
+      "at": {
+       "$ago": "7m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "פתחתי את הדוח בצד. הוא בגרסה 2, ואפשר לעבור בין הפרקים או לשאול שאלה מנחה."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/c24/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  }
+ ],
+ "boards": [
+  {
+   "id": "ChatReportsDone",
+   "title": "אנליזת מערכות יחסים: רשימת הדוחות ודוח גמור בפרק הפתיחה — הכותרת, מי בצ'אט, הקריאה והקריאה הרכה, ניווט בין פרקים",
+   "titleEn": "Relationship analysis: the reports list and a finished report on its opening chapter (headline, who is in it, the read, chapter navigation)",
+   "route": "#/chat-reports",
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/chat-reports",
+     "method": "GET",
+     "json": {
+      "reports": [
+       {
+        "id": "r1",
+        "title": "נועה ודניאל",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": {
+         "$ago": "2d"
+        },
+        "messages": 18240
+       },
+       {
+        "id": "r2",
+        "title": "החבר'ה מהצבא",
+        "kind": "group",
+        "status": "done",
+        "createdAt": {
+         "$ago": "12d"
+        },
+        "messages": 42310
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/chat-reports/chats",
+     "json": {
+      "chats": []
+     }
+    },
+    {
+     "url": "**/api/chat-reports/r1",
+     "method": "GET",
+     "json": {
+      "id": "r1",
+      "title": "נועה ודניאל",
+      "kind": "couple",
+      "voice": "friend",
+      "me": "דניאל",
+      "createdAt": {
+       "$ago": "2d"
+      },
+      "status": "done",
+      "numbers": {
+       "messages": 18240,
+       "from": {
+        "$ago": "400d"
+       },
+       "to": {
+        "$ago": "3d"
+       },
+       "days": 397,
+       "people": [
+        {
+         "name": "נועה",
+         "messages": 9820,
+         "words": 61000,
+         "starts": 412,
+         "replyMinutes": 6,
+         "questions": 1210,
+         "laughs": 830,
+         "love": 240,
+         "night": 310,
+         "topEmojis": [
+          "😂",
+          "❤️",
+          "🙈"
+         ]
+        },
+        {
+         "name": "דניאל",
+         "messages": 8420,
+         "words": 52000,
+         "starts": 288,
+         "replyMinutes": 14,
+         "questions": 760,
+         "laughs": 610,
+         "love": 190,
+         "night": 520,
+         "topEmojis": [
+          "😅",
+          "👍"
+         ]
+        }
+       ],
+       "hours": [
+        40,
+        18,
+        6,
+        2,
+        1,
+        1,
+        3,
+        22,
+        60,
+        75,
+        80,
+        90,
+        120,
+        110,
+        95,
+        100,
+        130,
+        160,
+        210,
+        260,
+        320,
+        380,
+        300,
+        150
+       ],
+       "months": [],
+       "busiestDay": {
+        "day": {
+         "$ago": "120d"
+        },
+        "messages": 640
+       },
+       "longestSilence": {
+        "from": {
+         "$ago": "200d"
+        },
+        "to": {
+         "$ago": "196d"
+        },
+        "days": 4
+       },
+       "longestStreak": 96,
+       "topWords": [
+        "בית",
+        "מחר",
+        "אוכל",
+        "עבודה",
+        "סרט",
+        "אמא",
+        "סופ\"ש",
+        "ים"
+       ]
+      },
+      "followUps": [],
+      "version": 2,
+      "hasChat": true,
+      "report": {
+       "headline": "שני אנשים שמחפשים אחד את השנייה גם בימים העמוסים",
+       "read": "נועה פותחת יותר שיחות ועונה מהר; דניאל כותב פחות אבל ארוך יותר בלילה. הטון חם, הרבה צחוק, והוויכוחים קצרים ונגמרים בבדיחה.",
+       "kinder": "כשדניאל עונה לאט זה בדרך כלל בימי עבודה ארוכים, לא חוסר עניין.",
+       "moves": {
+        "keep": [
+         "לשאול איך עבר היום, גם בהודעה קצרה"
+        ],
+        "stop": [
+         "לפתוח נושא כבד בהודעה בשעה מאוחרת"
+        ],
+        "say": [
+         "אני אוהב שאת זוכרת את הדברים הקטנים"
+        ]
+       },
+       "askMore": [
+        "מה השתנה אחרי המעבר דירה?",
+        "מי מתנצל ראשון?"
+       ],
+       "wouldHelp": [
+        {
+         "ask": "ייצוא מהחודשיים האחרונים",
+         "kind": "export"
+        }
+       ],
+       "scores": [
+        {
+         "name": "חום",
+         "value": "גבוה",
+         "measured": false,
+         "of5": 4
+        },
+        {
+         "name": "איזון בכתיבה",
+         "value": "54% / 46%",
+         "measured": true
+        },
+        {
+         "name": "הומור",
+         "value": "הרבה",
+         "measured": true,
+         "of5": 5
+        }
+       ],
+       "findings": [
+        {
+         "title": "הצחוק מחזיק את השיחה",
+         "body": "יותר מ-1,400 צחוקים בכתב; אחרי ויכוח, הצחוק חוזר בתוך שעה.",
+         "measured": true,
+         "quotes": [
+          {
+           "who": "נועה",
+           "at": {
+            "$ago": "40d"
+           },
+           "text": "חחח טוב ניצחת"
+          },
+          {
+           "who": "דניאל",
+           "at": {
+            "$ago": "40d"
+           },
+           "text": "אני תמיד מנצח בסוף 😅"
+          }
+         ]
+        },
+        {
+         "title": "הלילה של דניאל",
+         "body": "רוב ההודעות הארוכות של דניאל נכתבות אחרי 22:00.",
+         "measured": true,
+         "quotes": []
+        }
+       ],
+       "turningPoint": {
+        "when": "מרץ",
+        "what": "אחרי המעבר דירה ההודעות התקצרו אבל נעשו יומיומיות.",
+        "quotes": [
+         {
+          "who": "נועה",
+          "at": {
+           "$ago": "270d"
+          },
+          "text": "איזה כיף שיש לנו מטבח אמיתי"
+         }
+        ]
+       },
+       "roles": [
+        {
+         "name": "נועה",
+         "role": "מתכננת ושואלת"
+        },
+        {
+         "name": "דניאל",
+         "role": "מצחיק ומרגיע"
+        }
+       ],
+       "next": "להמשיך את ההודעות הקצרות באמצע היום."
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".cr-story"
+    },
+    {
+     "wait": ".cr-headline"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "ChatReportsNumbers",
+   "title": "אנליזת מערכות יחסים › המספרים: מי מדבר כמה, מי פותח, זמן תגובה, מתי מדברים, היום העמוס והשתיקה הארוכה",
+   "titleEn": "Relationship analysis › The numbers: who talks how much, who opens, reply time, when you talk, the busiest day and the longest silence",
+   "route": "#/chat-reports",
+   "locale": "he",
+   "height": {
+    "desktop": 1200,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/chat-reports",
+     "method": "GET",
+     "json": {
+      "reports": [
+       {
+        "id": "r1",
+        "title": "נועה ודניאל",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": {
+         "$ago": "2d"
+        },
+        "messages": 18240
+       },
+       {
+        "id": "r2",
+        "title": "החבר'ה מהצבא",
+        "kind": "group",
+        "status": "done",
+        "createdAt": {
+         "$ago": "12d"
+        },
+        "messages": 42310
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/chat-reports/chats",
+     "json": {
+      "chats": []
+     }
+    },
+    {
+     "url": "**/api/chat-reports/r1",
+     "method": "GET",
+     "json": {
+      "id": "r1",
+      "title": "נועה ודניאל",
+      "kind": "couple",
+      "voice": "friend",
+      "me": "דניאל",
+      "createdAt": {
+       "$ago": "2d"
+      },
+      "status": "done",
+      "numbers": {
+       "messages": 18240,
+       "from": {
+        "$ago": "400d"
+       },
+       "to": {
+        "$ago": "3d"
+       },
+       "days": 397,
+       "people": [
+        {
+         "name": "נועה",
+         "messages": 9820,
+         "words": 61000,
+         "starts": 412,
+         "replyMinutes": 6,
+         "questions": 1210,
+         "laughs": 830,
+         "love": 240,
+         "night": 310,
+         "topEmojis": [
+          "😂",
+          "❤️",
+          "🙈"
+         ]
+        },
+        {
+         "name": "דניאל",
+         "messages": 8420,
+         "words": 52000,
+         "starts": 288,
+         "replyMinutes": 14,
+         "questions": 760,
+         "laughs": 610,
+         "love": 190,
+         "night": 520,
+         "topEmojis": [
+          "😅",
+          "👍"
+         ]
+        }
+       ],
+       "hours": [
+        40,
+        18,
+        6,
+        2,
+        1,
+        1,
+        3,
+        22,
+        60,
+        75,
+        80,
+        90,
+        120,
+        110,
+        95,
+        100,
+        130,
+        160,
+        210,
+        260,
+        320,
+        380,
+        300,
+        150
+       ],
+       "months": [],
+       "busiestDay": {
+        "day": {
+         "$ago": "120d"
+        },
+        "messages": 640
+       },
+       "longestSilence": {
+        "from": {
+         "$ago": "200d"
+        },
+        "to": {
+         "$ago": "196d"
+        },
+        "days": 4
+       },
+       "longestStreak": 96,
+       "topWords": [
+        "בית",
+        "מחר",
+        "אוכל",
+        "עבודה",
+        "סרט",
+        "אמא",
+        "סופ\"ש",
+        "ים"
+       ]
+      },
+      "followUps": [],
+      "version": 2,
+      "hasChat": true,
+      "report": {
+       "headline": "שני אנשים שמחפשים אחד את השנייה גם בימים העמוסים",
+       "read": "נועה פותחת יותר שיחות ועונה מהר; דניאל כותב פחות אבל ארוך יותר בלילה. הטון חם, הרבה צחוק, והוויכוחים קצרים ונגמרים בבדיחה.",
+       "kinder": "כשדניאל עונה לאט זה בדרך כלל בימי עבודה ארוכים, לא חוסר עניין.",
+       "moves": {
+        "keep": [
+         "לשאול איך עבר היום, גם בהודעה קצרה"
+        ],
+        "stop": [
+         "לפתוח נושא כבד בהודעה בשעה מאוחרת"
+        ],
+        "say": [
+         "אני אוהב שאת זוכרת את הדברים הקטנים"
+        ]
+       },
+       "askMore": [
+        "מה השתנה אחרי המעבר דירה?",
+        "מי מתנצל ראשון?"
+       ],
+       "wouldHelp": [
+        {
+         "ask": "ייצוא מהחודשיים האחרונים",
+         "kind": "export"
+        }
+       ],
+       "scores": [
+        {
+         "name": "חום",
+         "value": "גבוה",
+         "measured": false,
+         "of5": 4
+        },
+        {
+         "name": "איזון בכתיבה",
+         "value": "54% / 46%",
+         "measured": true
+        },
+        {
+         "name": "הומור",
+         "value": "הרבה",
+         "measured": true,
+         "of5": 5
+        }
+       ],
+       "findings": [
+        {
+         "title": "הצחוק מחזיק את השיחה",
+         "body": "יותר מ-1,400 צחוקים בכתב; אחרי ויכוח, הצחוק חוזר בתוך שעה.",
+         "measured": true,
+         "quotes": [
+          {
+           "who": "נועה",
+           "at": {
+            "$ago": "40d"
+           },
+           "text": "חחח טוב ניצחת"
+          },
+          {
+           "who": "דניאל",
+           "at": {
+            "$ago": "40d"
+           },
+           "text": "אני תמיד מנצח בסוף 😅"
+          }
+         ]
+        },
+        {
+         "title": "הלילה של דניאל",
+         "body": "רוב ההודעות הארוכות של דניאל נכתבות אחרי 22:00.",
+         "measured": true,
+         "quotes": []
+        }
+       ],
+       "turningPoint": {
+        "when": "מרץ",
+        "what": "אחרי המעבר דירה ההודעות התקצרו אבל נעשו יומיומיות.",
+        "quotes": [
+         {
+          "who": "נועה",
+          "at": {
+           "$ago": "270d"
+          },
+          "text": "איזה כיף שיש לנו מטבח אמיתי"
+         }
+        ]
+       },
+       "roles": [
+        {
+         "name": "נועה",
+         "role": "מתכננת ושואלת"
+        },
+        {
+         "name": "דניאל",
+         "role": "מצחיק ומרגיע"
+        }
+       ],
+       "next": "להמשיך את ההודעות הקצרות באמצע היום."
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".cr-chapter-names"
+    },
+    {
+     "click": ".cr-chapter-names button:has-text(\"המספרים\")"
+    },
+    {
+     "wait": ".cr-donut"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "ChatReportsFindings",
+   "title": "אנליזת מערכות יחסים › ממצאים: כרטיס לכל ממצא עם נמדד/נקרא וציטוטים מהצ'אט בבועות",
+   "titleEn": "Relationship analysis › Findings: a card per finding, measured or read, with quotes from the chat in bubbles",
+   "route": "#/chat-reports",
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1600
+   },
+   "mocks": [
+    {
+     "url": "**/api/chat-reports",
+     "method": "GET",
+     "json": {
+      "reports": [
+       {
+        "id": "r1",
+        "title": "נועה ודניאל",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": {
+         "$ago": "2d"
+        },
+        "messages": 18240
+       },
+       {
+        "id": "r2",
+        "title": "החבר'ה מהצבא",
+        "kind": "group",
+        "status": "done",
+        "createdAt": {
+         "$ago": "12d"
+        },
+        "messages": 42310
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/chat-reports/chats",
+     "json": {
+      "chats": []
+     }
+    },
+    {
+     "url": "**/api/chat-reports/r1",
+     "method": "GET",
+     "json": {
+      "id": "r1",
+      "title": "נועה ודניאל",
+      "kind": "couple",
+      "voice": "friend",
+      "me": "דניאל",
+      "createdAt": {
+       "$ago": "2d"
+      },
+      "status": "done",
+      "numbers": {
+       "messages": 18240,
+       "from": {
+        "$ago": "400d"
+       },
+       "to": {
+        "$ago": "3d"
+       },
+       "days": 397,
+       "people": [
+        {
+         "name": "נועה",
+         "messages": 9820,
+         "words": 61000,
+         "starts": 412,
+         "replyMinutes": 6,
+         "questions": 1210,
+         "laughs": 830,
+         "love": 240,
+         "night": 310,
+         "topEmojis": [
+          "😂",
+          "❤️",
+          "🙈"
+         ]
+        },
+        {
+         "name": "דניאל",
+         "messages": 8420,
+         "words": 52000,
+         "starts": 288,
+         "replyMinutes": 14,
+         "questions": 760,
+         "laughs": 610,
+         "love": 190,
+         "night": 520,
+         "topEmojis": [
+          "😅",
+          "👍"
+         ]
+        }
+       ],
+       "hours": [
+        40,
+        18,
+        6,
+        2,
+        1,
+        1,
+        3,
+        22,
+        60,
+        75,
+        80,
+        90,
+        120,
+        110,
+        95,
+        100,
+        130,
+        160,
+        210,
+        260,
+        320,
+        380,
+        300,
+        150
+       ],
+       "months": [],
+       "busiestDay": {
+        "day": {
+         "$ago": "120d"
+        },
+        "messages": 640
+       },
+       "longestSilence": {
+        "from": {
+         "$ago": "200d"
+        },
+        "to": {
+         "$ago": "196d"
+        },
+        "days": 4
+       },
+       "longestStreak": 96,
+       "topWords": [
+        "בית",
+        "מחר",
+        "אוכל",
+        "עבודה",
+        "סרט",
+        "אמא",
+        "סופ\"ש",
+        "ים"
+       ]
+      },
+      "followUps": [],
+      "version": 2,
+      "hasChat": true,
+      "report": {
+       "headline": "שני אנשים שמחפשים אחד את השנייה גם בימים העמוסים",
+       "read": "נועה פותחת יותר שיחות ועונה מהר; דניאל כותב פחות אבל ארוך יותר בלילה. הטון חם, הרבה צחוק, והוויכוחים קצרים ונגמרים בבדיחה.",
+       "kinder": "כשדניאל עונה לאט זה בדרך כלל בימי עבודה ארוכים, לא חוסר עניין.",
+       "moves": {
+        "keep": [
+         "לשאול איך עבר היום, גם בהודעה קצרה"
+        ],
+        "stop": [
+         "לפתוח נושא כבד בהודעה בשעה מאוחרת"
+        ],
+        "say": [
+         "אני אוהב שאת זוכרת את הדברים הקטנים"
+        ]
+       },
+       "askMore": [
+        "מה השתנה אחרי המעבר דירה?",
+        "מי מתנצל ראשון?"
+       ],
+       "wouldHelp": [
+        {
+         "ask": "ייצוא מהחודשיים האחרונים",
+         "kind": "export"
+        }
+       ],
+       "scores": [
+        {
+         "name": "חום",
+         "value": "גבוה",
+         "measured": false,
+         "of5": 4
+        },
+        {
+         "name": "איזון בכתיבה",
+         "value": "54% / 46%",
+         "measured": true
+        },
+        {
+         "name": "הומור",
+         "value": "הרבה",
+         "measured": true,
+         "of5": 5
+        }
+       ],
+       "findings": [
+        {
+         "title": "הצחוק מחזיק את השיחה",
+         "body": "יותר מ-1,400 צחוקים בכתב; אחרי ויכוח, הצחוק חוזר בתוך שעה.",
+         "measured": true,
+         "quotes": [
+          {
+           "who": "נועה",
+           "at": {
+            "$ago": "40d"
+           },
+           "text": "חחח טוב ניצחת"
+          },
+          {
+           "who": "דניאל",
+           "at": {
+            "$ago": "40d"
+           },
+           "text": "אני תמיד מנצח בסוף 😅"
+          }
+         ]
+        },
+        {
+         "title": "הלילה של דניאל",
+         "body": "רוב ההודעות הארוכות של דניאל נכתבות אחרי 22:00.",
+         "measured": true,
+         "quotes": []
+        }
+       ],
+       "turningPoint": {
+        "when": "מרץ",
+        "what": "אחרי המעבר דירה ההודעות התקצרו אבל נעשו יומיומיות.",
+        "quotes": [
+         {
+          "who": "נועה",
+          "at": {
+           "$ago": "270d"
+          },
+          "text": "איזה כיף שיש לנו מטבח אמיתי"
+         }
+        ]
+       },
+       "roles": [
+        {
+         "name": "נועה",
+         "role": "מתכננת ושואלת"
+        },
+        {
+         "name": "דניאל",
+         "role": "מצחיק ומרגיע"
+        }
+       ],
+       "next": "להמשיך את ההודעות הקצרות באמצע היום."
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".cr-chapter-names"
+    },
+    {
+     "click": ".cr-chapter-names button:has-text(\"ממצאים\")"
+    },
+    {
+     "wait": ".cr-bubbles"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "ChatReportsReading",
+   "title": "אנליזת מערכות יחסים: דוח בקריאה — קורא חלק 3 מתוך 8 עם פס התקדמות, אפשר לצאת ולחזור",
+   "titleEn": "Relationship analysis: a report being read (part 3 of 8 with a progress bar; you can leave and come back)",
+   "route": "#/chat-reports",
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/chat-reports",
+     "method": "GET",
+     "json": {
+      "reports": [
+       {
+        "id": "r1",
+        "title": "נועה ודניאל",
+        "kind": "couple",
+        "status": "reading",
+        "createdAt": {
+         "$ago": "2d"
+        },
+        "messages": 18240
+       },
+       {
+        "id": "r2",
+        "title": "החבר'ה מהצבא",
+        "kind": "group",
+        "status": "done",
+        "createdAt": {
+         "$ago": "12d"
+        },
+        "messages": 42310
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/chat-reports/chats",
+     "json": {
+      "chats": []
+     }
+    },
+    {
+     "url": "**/api/chat-reports/r1",
+     "method": "GET",
+     "json": {
+      "id": "r1",
+      "title": "נועה ודניאל",
+      "kind": "couple",
+      "voice": "friend",
+      "me": "דניאל",
+      "createdAt": {
+       "$ago": "2d"
+      },
+      "status": "reading",
+      "numbers": {
+       "messages": 18240,
+       "from": {
+        "$ago": "400d"
+       },
+       "to": {
+        "$ago": "3d"
+       },
+       "days": 397,
+       "people": [
+        {
+         "name": "נועה",
+         "messages": 9820,
+         "words": 61000,
+         "starts": 412,
+         "replyMinutes": 6,
+         "questions": 1210,
+         "laughs": 830,
+         "love": 240,
+         "night": 310,
+         "topEmojis": [
+          "😂",
+          "❤️",
+          "🙈"
+         ]
+        },
+        {
+         "name": "דניאל",
+         "messages": 8420,
+         "words": 52000,
+         "starts": 288,
+         "replyMinutes": 14,
+         "questions": 760,
+         "laughs": 610,
+         "love": 190,
+         "night": 520,
+         "topEmojis": [
+          "😅",
+          "👍"
+         ]
+        }
+       ],
+       "hours": [
+        40,
+        18,
+        6,
+        2,
+        1,
+        1,
+        3,
+        22,
+        60,
+        75,
+        80,
+        90,
+        120,
+        110,
+        95,
+        100,
+        130,
+        160,
+        210,
+        260,
+        320,
+        380,
+        300,
+        150
+       ],
+       "months": [],
+       "busiestDay": {
+        "day": {
+         "$ago": "120d"
+        },
+        "messages": 640
+       },
+       "longestSilence": {
+        "from": {
+         "$ago": "200d"
+        },
+        "to": {
+         "$ago": "196d"
+        },
+        "days": 4
+       },
+       "longestStreak": 96,
+       "topWords": [
+        "בית",
+        "מחר",
+        "אוכל",
+        "עבודה",
+        "סרט",
+        "אמא",
+        "סופ\"ש",
+        "ים"
+       ]
+      },
+      "followUps": [],
+      "version": 2,
+      "hasChat": true,
+      "progress": {
+       "part": 3,
+       "parts": 8,
+       "total": 18240
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".cr-story progress"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "ChatReportsError",
+   "title": "אנליזת מערכות יחסים: הדוח נכשל — מה נכשל ולמה, וכפתור לנסות שוב",
+   "titleEn": "Relationship analysis: the report failed (what failed and why, and Try again)",
+   "route": "#/chat-reports",
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/chat-reports",
+     "method": "GET",
+     "json": {
+      "reports": [
+       {
+        "id": "r1",
+        "title": "נועה ודניאל",
+        "kind": "couple",
+        "status": "error",
+        "createdAt": {
+         "$ago": "2d"
+        },
+        "messages": 18240
+       },
+       {
+        "id": "r2",
+        "title": "החבר'ה מהצבא",
+        "kind": "group",
+        "status": "done",
+        "createdAt": {
+         "$ago": "12d"
+        },
+        "messages": 42310
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/chat-reports/chats",
+     "json": {
+      "chats": []
+     }
+    },
+    {
+     "url": "**/api/chat-reports/r1",
+     "method": "GET",
+     "json": {
+      "id": "r1",
+      "title": "נועה ודניאל",
+      "kind": "couple",
+      "voice": "friend",
+      "me": "דניאל",
+      "createdAt": {
+       "$ago": "2d"
+      },
+      "status": "error",
+      "numbers": {
+       "messages": 18240,
+       "from": {
+        "$ago": "400d"
+       },
+       "to": {
+        "$ago": "3d"
+       },
+       "days": 397,
+       "people": [
+        {
+         "name": "נועה",
+         "messages": 9820,
+         "words": 61000,
+         "starts": 412,
+         "replyMinutes": 6,
+         "questions": 1210,
+         "laughs": 830,
+         "love": 240,
+         "night": 310,
+         "topEmojis": [
+          "😂",
+          "❤️",
+          "🙈"
+         ]
+        },
+        {
+         "name": "דניאל",
+         "messages": 8420,
+         "words": 52000,
+         "starts": 288,
+         "replyMinutes": 14,
+         "questions": 760,
+         "laughs": 610,
+         "love": 190,
+         "night": 520,
+         "topEmojis": [
+          "😅",
+          "👍"
+         ]
+        }
+       ],
+       "hours": [
+        40,
+        18,
+        6,
+        2,
+        1,
+        1,
+        3,
+        22,
+        60,
+        75,
+        80,
+        90,
+        120,
+        110,
+        95,
+        100,
+        130,
+        160,
+        210,
+        260,
+        320,
+        380,
+        300,
+        150
+       ],
+       "months": [],
+       "busiestDay": {
+        "day": {
+         "$ago": "120d"
+        },
+        "messages": 640
+       },
+       "longestSilence": {
+        "from": {
+         "$ago": "200d"
+        },
+        "to": {
+         "$ago": "196d"
+        },
+        "days": 4
+       },
+       "longestStreak": 96,
+       "topWords": [
+        "בית",
+        "מחר",
+        "אוכל",
+        "עבודה",
+        "סרט",
+        "אמא",
+        "סופ\"ש",
+        "ים"
+       ]
+      },
+      "followUps": [],
+      "version": 2,
+      "hasChat": true,
+      "error": "המודל נעצר באמצע החלק החמישי: לא נשאר מספיק זיכרון במחשב. סגור משחק או מודל אחר ונסה שוב."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".cr-story .bad"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "ChatReportsNew",
+   "title": "אנליזת מערכות יחסים: אין דוחות עדיין — דוח חדש בשלב 1 מתוך 7, על מה הצ'אט, וייבוא דוח קיים",
+   "titleEn": "Relationship analysis: no reports yet, a new report at step 1 of 7 (what the chat is) and importing an existing report",
+   "route": "#/chat-reports",
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/chat-reports",
+     "method": "GET",
+     "json": {
+      "reports": []
+     }
+    },
+    {
+     "url": "**/api/chat-reports/chats",
+     "json": {
+      "chats": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".cr-wizard"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "ChatReportsEn",
+   "title": "אנליזת מערכות יחסים (אנגלית): רשימת הדוחות ודוח גמור בפרק הפתיחה",
+   "titleEn": "Relationship analysis (English): the reports list and a finished report on its opening chapter",
+   "route": "#/chat-reports",
+   "locale": "en",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/chat-reports",
+     "method": "GET",
+     "json": {
+      "reports": [
+       {
+        "id": "r1",
+        "title": "Noa & Daniel",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": {
+         "$ago": "2d"
+        },
+        "messages": 18240
+       },
+       {
+        "id": "r2",
+        "title": "The army friends",
+        "kind": "group",
+        "status": "done",
+        "createdAt": {
+         "$ago": "12d"
+        },
+        "messages": 42310
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/chat-reports/chats",
+     "json": {
+      "chats": []
+     }
+    },
+    {
+     "url": "**/api/chat-reports/r1",
+     "method": "GET",
+     "json": {
+      "id": "r1",
+      "title": "Noa & Daniel",
+      "kind": "couple",
+      "voice": "friend",
+      "me": "Daniel",
+      "createdAt": {
+       "$ago": "2d"
+      },
+      "status": "done",
+      "numbers": {
+       "messages": 18240,
+       "from": {
+        "$ago": "400d"
+       },
+       "to": {
+        "$ago": "3d"
+       },
+       "days": 397,
+       "people": [
+        {
+         "name": "Noa",
+         "messages": 9820,
+         "words": 61000,
+         "starts": 412,
+         "replyMinutes": 6,
+         "questions": 1210,
+         "laughs": 830,
+         "love": 240,
+         "night": 310,
+         "topEmojis": [
+          "😂",
+          "❤️",
+          "🙈"
+         ]
+        },
+        {
+         "name": "Daniel",
+         "messages": 8420,
+         "words": 52000,
+         "starts": 288,
+         "replyMinutes": 14,
+         "questions": 760,
+         "laughs": 610,
+         "love": 190,
+         "night": 520,
+         "topEmojis": [
+          "😅",
+          "👍"
+         ]
+        }
+       ],
+       "hours": [
+        40,
+        18,
+        6,
+        2,
+        1,
+        1,
+        3,
+        22,
+        60,
+        75,
+        80,
+        90,
+        120,
+        110,
+        95,
+        100,
+        130,
+        160,
+        210,
+        260,
+        320,
+        380,
+        300,
+        150
+       ],
+       "months": [],
+       "busiestDay": {
+        "day": {
+         "$ago": "120d"
+        },
+        "messages": 640
+       },
+       "longestSilence": {
+        "from": {
+         "$ago": "200d"
+        },
+        "to": {
+         "$ago": "196d"
+        },
+        "days": 4
+       },
+       "longestStreak": 96,
+       "topWords": [
+        "home",
+        "tomorrow",
+        "dinner",
+        "work",
+        "movie",
+        "mom",
+        "weekend",
+        "beach"
+       ]
+      },
+      "followUps": [],
+      "version": 2,
+      "hasChat": true,
+      "report": {
+       "headline": "Two people who look for each other even on the busy days",
+       "read": "Noa opens more conversations and replies fast; Daniel writes less but longer, at night. The tone is warm, lots of laughing, and arguments are short and end in a joke.",
+       "kinder": "When Daniel replies slowly it is mostly on long work days, not a lack of interest.",
+       "moves": {
+        "keep": [
+         "Asking how the day went, even in a short message"
+        ],
+        "stop": [
+         "Opening a heavy subject late at night"
+        ],
+        "say": [
+         "I love that you remember the small things"
+        ]
+       },
+       "askMore": [
+        "What changed after the move?",
+        "Who says sorry first?"
+       ],
+       "wouldHelp": [
+        {
+         "ask": "An export of the last two months",
+         "kind": "export"
+        }
+       ],
+       "scores": [
+        {
+         "name": "Warmth",
+         "value": "high",
+         "measured": false,
+         "of5": 4
+        },
+        {
+         "name": "Balance in writing",
+         "value": "54% / 46%",
+         "measured": true
+        },
+        {
+         "name": "Humour",
+         "value": "a lot",
+         "measured": true,
+         "of5": 5
+        }
+       ],
+       "findings": [
+        {
+         "title": "Laughing holds the conversation",
+         "body": "More than 1,400 laughs in writing; after an argument, the laughing is back within an hour.",
+         "measured": true,
+         "quotes": [
+          {
+           "who": "Noa",
+           "at": {
+            "$ago": "40d"
+           },
+           "text": "haha ok you win"
+          },
+          {
+           "who": "Daniel",
+           "at": {
+            "$ago": "40d"
+           },
+           "text": "I always win in the end 😅"
+          }
+         ]
+        },
+        {
+         "title": "Daniel's nights",
+         "body": "Most of Daniel's long messages are written after 22:00.",
+         "measured": true,
+         "quotes": []
+        }
+       ],
+       "turningPoint": {
+        "when": "March",
+        "what": "After the move the messages got shorter but daily.",
+        "quotes": [
+         {
+          "who": "Noa",
+          "at": {
+           "$ago": "270d"
+          },
+          "text": "so nice to have a real kitchen"
+         }
+        ]
+       },
+       "roles": [
+        {
+         "name": "Noa",
+         "role": "plans and asks"
+        },
+        {
+         "name": "Daniel",
+         "role": "funny and calming"
+        }
+       ],
+       "next": "Keep the short messages in the middle of the day."
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".cr-story"
+    },
+    {
+     "wait": ".cr-headline"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "ChatReportsNumbersEn",
+   "title": "אנליזת מערכות יחסים › המספרים (אנגלית)",
+   "titleEn": "Relationship analysis › The numbers (English)",
+   "route": "#/chat-reports",
+   "locale": "en",
+   "height": {
+    "desktop": 1200,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/chat-reports",
+     "method": "GET",
+     "json": {
+      "reports": [
+       {
+        "id": "r1",
+        "title": "Noa & Daniel",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": {
+         "$ago": "2d"
+        },
+        "messages": 18240
+       },
+       {
+        "id": "r2",
+        "title": "The army friends",
+        "kind": "group",
+        "status": "done",
+        "createdAt": {
+         "$ago": "12d"
+        },
+        "messages": 42310
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/chat-reports/chats",
+     "json": {
+      "chats": []
+     }
+    },
+    {
+     "url": "**/api/chat-reports/r1",
+     "method": "GET",
+     "json": {
+      "id": "r1",
+      "title": "Noa & Daniel",
+      "kind": "couple",
+      "voice": "friend",
+      "me": "Daniel",
+      "createdAt": {
+       "$ago": "2d"
+      },
+      "status": "done",
+      "numbers": {
+       "messages": 18240,
+       "from": {
+        "$ago": "400d"
+       },
+       "to": {
+        "$ago": "3d"
+       },
+       "days": 397,
+       "people": [
+        {
+         "name": "Noa",
+         "messages": 9820,
+         "words": 61000,
+         "starts": 412,
+         "replyMinutes": 6,
+         "questions": 1210,
+         "laughs": 830,
+         "love": 240,
+         "night": 310,
+         "topEmojis": [
+          "😂",
+          "❤️",
+          "🙈"
+         ]
+        },
+        {
+         "name": "Daniel",
+         "messages": 8420,
+         "words": 52000,
+         "starts": 288,
+         "replyMinutes": 14,
+         "questions": 760,
+         "laughs": 610,
+         "love": 190,
+         "night": 520,
+         "topEmojis": [
+          "😅",
+          "👍"
+         ]
+        }
+       ],
+       "hours": [
+        40,
+        18,
+        6,
+        2,
+        1,
+        1,
+        3,
+        22,
+        60,
+        75,
+        80,
+        90,
+        120,
+        110,
+        95,
+        100,
+        130,
+        160,
+        210,
+        260,
+        320,
+        380,
+        300,
+        150
+       ],
+       "months": [],
+       "busiestDay": {
+        "day": {
+         "$ago": "120d"
+        },
+        "messages": 640
+       },
+       "longestSilence": {
+        "from": {
+         "$ago": "200d"
+        },
+        "to": {
+         "$ago": "196d"
+        },
+        "days": 4
+       },
+       "longestStreak": 96,
+       "topWords": [
+        "home",
+        "tomorrow",
+        "dinner",
+        "work",
+        "movie",
+        "mom",
+        "weekend",
+        "beach"
+       ]
+      },
+      "followUps": [],
+      "version": 2,
+      "hasChat": true,
+      "report": {
+       "headline": "Two people who look for each other even on the busy days",
+       "read": "Noa opens more conversations and replies fast; Daniel writes less but longer, at night. The tone is warm, lots of laughing, and arguments are short and end in a joke.",
+       "kinder": "When Daniel replies slowly it is mostly on long work days, not a lack of interest.",
+       "moves": {
+        "keep": [
+         "Asking how the day went, even in a short message"
+        ],
+        "stop": [
+         "Opening a heavy subject late at night"
+        ],
+        "say": [
+         "I love that you remember the small things"
+        ]
+       },
+       "askMore": [
+        "What changed after the move?",
+        "Who says sorry first?"
+       ],
+       "wouldHelp": [
+        {
+         "ask": "An export of the last two months",
+         "kind": "export"
+        }
+       ],
+       "scores": [
+        {
+         "name": "Warmth",
+         "value": "high",
+         "measured": false,
+         "of5": 4
+        },
+        {
+         "name": "Balance in writing",
+         "value": "54% / 46%",
+         "measured": true
+        },
+        {
+         "name": "Humour",
+         "value": "a lot",
+         "measured": true,
+         "of5": 5
+        }
+       ],
+       "findings": [
+        {
+         "title": "Laughing holds the conversation",
+         "body": "More than 1,400 laughs in writing; after an argument, the laughing is back within an hour.",
+         "measured": true,
+         "quotes": [
+          {
+           "who": "Noa",
+           "at": {
+            "$ago": "40d"
+           },
+           "text": "haha ok you win"
+          },
+          {
+           "who": "Daniel",
+           "at": {
+            "$ago": "40d"
+           },
+           "text": "I always win in the end 😅"
+          }
+         ]
+        },
+        {
+         "title": "Daniel's nights",
+         "body": "Most of Daniel's long messages are written after 22:00.",
+         "measured": true,
+         "quotes": []
+        }
+       ],
+       "turningPoint": {
+        "when": "March",
+        "what": "After the move the messages got shorter but daily.",
+        "quotes": [
+         {
+          "who": "Noa",
+          "at": {
+           "$ago": "270d"
+          },
+          "text": "so nice to have a real kitchen"
+         }
+        ]
+       },
+       "roles": [
+        {
+         "name": "Noa",
+         "role": "plans and asks"
+        },
+        {
+         "name": "Daniel",
+         "role": "funny and calming"
+        }
+       ],
+       "next": "Keep the short messages in the middle of the day."
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".cr-chapter-names"
+    },
+    {
+     "click": ".cr-chapter-names button:has-text(\"The numbers\")"
+    },
+    {
+     "wait": ".cr-donut"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "ChatReportsInChat",
+   "title": "אנליזת מערכות יחסים בצ'אט: הדוח נפתח בפאנל ליד השיחה, בטלפון על המסך כולו",
+   "titleEn": "Relationship analysis in a chat: the report opens in the panel beside the conversation, full screen on the phone",
+   "route": "#/c/c24",
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/chat-reports",
+     "method": "GET",
+     "json": {
+      "reports": [
+       {
+        "id": "r1",
+        "title": "נועה ודניאל",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": {
+         "$ago": "2d"
+        },
+        "messages": 18240
+       },
+       {
+        "id": "r2",
+        "title": "החבר'ה מהצבא",
+        "kind": "group",
+        "status": "done",
+        "createdAt": {
+         "$ago": "12d"
+        },
+        "messages": 42310
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/chat-reports/chats",
+     "json": {
+      "chats": []
+     }
+    },
+    {
+     "url": "**/api/chat-reports/r1",
+     "method": "GET",
+     "json": {
+      "id": "r1",
+      "title": "נועה ודניאל",
+      "kind": "couple",
+      "voice": "friend",
+      "me": "דניאל",
+      "createdAt": {
+       "$ago": "2d"
+      },
+      "status": "done",
+      "numbers": {
+       "messages": 18240,
+       "from": {
+        "$ago": "400d"
+       },
+       "to": {
+        "$ago": "3d"
+       },
+       "days": 397,
+       "people": [
+        {
+         "name": "נועה",
+         "messages": 9820,
+         "words": 61000,
+         "starts": 412,
+         "replyMinutes": 6,
+         "questions": 1210,
+         "laughs": 830,
+         "love": 240,
+         "night": 310,
+         "topEmojis": [
+          "😂",
+          "❤️",
+          "🙈"
+         ]
+        },
+        {
+         "name": "דניאל",
+         "messages": 8420,
+         "words": 52000,
+         "starts": 288,
+         "replyMinutes": 14,
+         "questions": 760,
+         "laughs": 610,
+         "love": 190,
+         "night": 520,
+         "topEmojis": [
+          "😅",
+          "👍"
+         ]
+        }
+       ],
+       "hours": [
+        40,
+        18,
+        6,
+        2,
+        1,
+        1,
+        3,
+        22,
+        60,
+        75,
+        80,
+        90,
+        120,
+        110,
+        95,
+        100,
+        130,
+        160,
+        210,
+        260,
+        320,
+        380,
+        300,
+        150
+       ],
+       "months": [],
+       "busiestDay": {
+        "day": {
+         "$ago": "120d"
+        },
+        "messages": 640
+       },
+       "longestSilence": {
+        "from": {
+         "$ago": "200d"
+        },
+        "to": {
+         "$ago": "196d"
+        },
+        "days": 4
+       },
+       "longestStreak": 96,
+       "topWords": [
+        "בית",
+        "מחר",
+        "אוכל",
+        "עבודה",
+        "סרט",
+        "אמא",
+        "סופ\"ש",
+        "ים"
+       ]
+      },
+      "followUps": [],
+      "version": 2,
+      "hasChat": true,
+      "report": {
+       "headline": "שני אנשים שמחפשים אחד את השנייה גם בימים העמוסים",
+       "read": "נועה פותחת יותר שיחות ועונה מהר; דניאל כותב פחות אבל ארוך יותר בלילה. הטון חם, הרבה צחוק, והוויכוחים קצרים ונגמרים בבדיחה.",
+       "kinder": "כשדניאל עונה לאט זה בדרך כלל בימי עבודה ארוכים, לא חוסר עניין.",
+       "moves": {
+        "keep": [
+         "לשאול איך עבר היום, גם בהודעה קצרה"
+        ],
+        "stop": [
+         "לפתוח נושא כבד בהודעה בשעה מאוחרת"
+        ],
+        "say": [
+         "אני אוהב שאת זוכרת את הדברים הקטנים"
+        ]
+       },
+       "askMore": [
+        "מה השתנה אחרי המעבר דירה?",
+        "מי מתנצל ראשון?"
+       ],
+       "wouldHelp": [
+        {
+         "ask": "ייצוא מהחודשיים האחרונים",
+         "kind": "export"
+        }
+       ],
+       "scores": [
+        {
+         "name": "חום",
+         "value": "גבוה",
+         "measured": false,
+         "of5": 4
+        },
+        {
+         "name": "איזון בכתיבה",
+         "value": "54% / 46%",
+         "measured": true
+        },
+        {
+         "name": "הומור",
+         "value": "הרבה",
+         "measured": true,
+         "of5": 5
+        }
+       ],
+       "findings": [
+        {
+         "title": "הצחוק מחזיק את השיחה",
+         "body": "יותר מ-1,400 צחוקים בכתב; אחרי ויכוח, הצחוק חוזר בתוך שעה.",
+         "measured": true,
+         "quotes": [
+          {
+           "who": "נועה",
+           "at": {
+            "$ago": "40d"
+           },
+           "text": "חחח טוב ניצחת"
+          },
+          {
+           "who": "דניאל",
+           "at": {
+            "$ago": "40d"
+           },
+           "text": "אני תמיד מנצח בסוף 😅"
+          }
+         ]
+        },
+        {
+         "title": "הלילה של דניאל",
+         "body": "רוב ההודעות הארוכות של דניאל נכתבות אחרי 22:00.",
+         "measured": true,
+         "quotes": []
+        }
+       ],
+       "turningPoint": {
+        "when": "מרץ",
+        "what": "אחרי המעבר דירה ההודעות התקצרו אבל נעשו יומיומיות.",
+        "quotes": [
+         {
+          "who": "נועה",
+          "at": {
+           "$ago": "270d"
+          },
+          "text": "איזה כיף שיש לנו מטבח אמיתי"
+         }
+        ]
+       },
+       "roles": [
+        {
+         "name": "נועה",
+         "role": "מתכננת ושואלת"
+        },
+        {
+         "name": "דניאל",
+         "role": "מצחיק ומרגיע"
+        }
+       ],
+       "next": "להמשיך את ההודעות הקצרות באמצע היום."
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".page-panel-body .cr-story"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  }
+ ]
+}
