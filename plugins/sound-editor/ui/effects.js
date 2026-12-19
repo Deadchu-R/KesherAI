@@ -250,10 +250,18 @@ export const FX_RANGE2 = {
 };
 
 /**
+ * Third sliders: the chorus's sway speed, in tenths of a hertz (1 = 0.1 Hz, a slow drift; 50 = 5 Hz, a fast wobble),
+ * so the slider stays in whole steps. Same shape as {@link FX_RANGE}.
+ */
+export const FX_RANGE3 = {
+  chorus: { key: "speed", min: 1, max: 50, def: 8, unit: "0.1 Hz" },
+};
+
+/**
  * The effect settings from the sliders (or saved data), safe to hand to the effects: each value is a finite number
  * inside its slider range (rounded to a whole unit), anything else is the default. Never throws.
  *
- * @param o - `{ gate?: { threshold? }, deess?: { threshold? }, limiter?: { ceiling? }, chorus?: { mix?, depth? }, widen?: { amount? } }` or anything.
+ * @param o - `{ gate?: { threshold? }, deess?: { threshold? }, limiter?: { ceiling? }, chorus?: { mix?, depth?, speed? }, widen?: { amount? } }` or anything.
  * @returns The same shape with every value filled in.
  */
 export function cleanFxOpts(o) {
@@ -264,6 +272,7 @@ export function cleanFxOpts(o) {
   };
   for (const [k, r] of Object.entries(FX_RANGE)) out[k] = { [r.key]: clean(k, r) };
   for (const [k, r] of Object.entries(FX_RANGE2)) out[k][r.key] = clean(k, r);
+  for (const [k, r] of Object.entries(FX_RANGE3)) out[k][r.key] = clean(k, r);
   return out;
 }
 
@@ -345,7 +354,7 @@ export function applyEffect(name, chans, a, b, rate, opts) {
   else if (name === "limiter") limiter(chans, a, b, rate, { ceiling: cleanFxOpts(opts).limiter.ceiling });
   else if (name === "chorus") {
     const c = cleanFxOpts(opts).chorus;
-    chorus(chans, a, b, rate, { mix: c.mix / 100, depth: c.depth / 1000 });
+    chorus(chans, a, b, rate, { mix: c.mix / 100, depth: c.depth / 1000, rate: c.speed / 10 });
   }
   else if (name === "widen") widen(chans, a, b, cleanFxOpts(opts).widen.amount / 100);
   else for (const [t, f, q, g] of EQ[name]) { const k = biquad(t, f, q, g, rate); for (const c of chans) runBiquad(c, a, b, k); }
