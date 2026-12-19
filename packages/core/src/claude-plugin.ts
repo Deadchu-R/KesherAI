@@ -316,7 +316,7 @@ export async function loadPlugin(root: string, fallbackName = basename(root), in
     if (!abs) warn(`The path ${rel.slice(0, 80)} leaves the plugin folder, so it was skipped.`);
     else skillRoots.push(abs);
   }
-  const skills = await discoverSkills(skillRoots);
+  const skills = await discoverSkills(skillRoots, { maxDepth: 1 });
 
   // Commands: files or folders, or a map `{ name: { source | content, description } }`.
   const commands: PluginCommand[] = [];

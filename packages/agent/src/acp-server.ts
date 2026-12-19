@@ -63,7 +63,7 @@ export async function readAcpProjectContext(workspace: string, opts: AcpServerOp
  * paths, which would leak the host's layout).
  */
 async function discoverWorkspaceSkills(workspace: string, extraRoots: string[]): Promise<AcpSkillSummary[]> {
-  const roots = [...extraRoots, join(workspace, "docs", "skills"), join(workspace, ".claude", "skills")];
+  const roots = [...extraRoots, join(workspace, ".kesher", "skills"), join(workspace, ".agents", "skills"), join(workspace, ".claude", "skills"), join(workspace, "docs", "skills")];
   const seen = new Map<string, AcpSkillSummary>();
   for (const root of roots) {
     const entries = await import("node:fs/promises").then((m) => m.readdir(root, { withFileTypes: true }).catch(() => []));
@@ -83,13 +83,20 @@ async function discoverWorkspaceSkills(workspace: string, extraRoots: string[]):
 
 /** Minimal frontmatter parser for SKILL.md (key: value lines between --- fences). */
 function parseSimpleFrontmatter(text: string): Record<string, string> {
-  const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
+  // Tolerant: a BOM or blank lines before the fence, upper-case keys, and indented continuation lines
+  // (`description: >` folded text) are accepted, as in `@kesher/skills.parseSkillMarkdown`.
+  const m = /^(?:[ \t]*\r?\n)*---[ \t]*\r?\n([\s\S]*?)\r?\n---/.exec(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
   if (!m) return {};
   const out: Record<string, string> = {};
+  let key: string | undefined;
   for (const line of m[1]!.split(/\r?\n/)) {
-    const kv = /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(line);
-    if (!kv) continue;
-    out[kv[1]!] = kv[2]!.trim().replace(/^(["'])(.*)\1$/, "$2");
+    const kv = /^([A-Za-z0-9_-]+)[ \t]*:\s*(.*)$/.exec(line);
+    if (kv) {
+      key = kv[1]!.toLowerCase();
+      out[key] = /^[|>][+-]?$/.test(kv[2]!.trim()) ? "" : kv[2]!.trim().replace(/^(["'])(.*)\1$/, "$2");
+    } else if (key && /^\s+\S/.test(line)) {
+      out[key] = `${out[key] ? `${out[key]} ` : ""}${line.trim()}`;
+    }
   }
   return out;
 }
