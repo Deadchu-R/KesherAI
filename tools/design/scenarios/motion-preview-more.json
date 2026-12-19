@@ -1,0 +1,83 @@
+{
+ "group": "עיצוב · Design",
+ "now": "2026-12-19T10:00:00Z",
+ "boards": [
+  {
+   "id": "MotionPreviewAll",
+   "title": "אייקונים ואיורים מונפשים, כל הדף: סט האייקונים, מצב ריק, טעינה ואיור הסבר זה לצד זה, אחרי שהקווים נמתחו",
+   "titleEn": "Animated icons and line-art, the whole page: the icon set, empty state, loading and explainer side by side, after the strokes have drawn",
+   "route": "#/motion-preview",
+   "fullPage": true,
+   "height": {
+    "desktop": 1200,
+    "phone": 2600
+   },
+   "steps": [
+    {
+     "wait": ".mp-steps"
+    },
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "id": "MotionPreviewAllEn",
+   "title": "אייקונים ואיורים מונפשים באנגלית, כל הדף",
+   "titleEn": "Animated icons and line-art in English, the whole page",
+   "route": "#/motion-preview",
+   "locale": "en",
+   "fullPage": true,
+   "height": {
+    "desktop": 1200,
+    "phone": 2600
+   },
+   "steps": [
+    {
+     "wait": ".mp-steps"
+    },
+    {
+     "waitMs": 2500
+    }
+   ]
+  },
+  {
+   "id": "MotionIconSetEn",
+   "title": "סט האייקונים באנגלית: Chat, Search, Folder, Done, Upload, AI, Study, Alert, Link ובגדלים 16-32",
+   "titleEn": "The icon set in English: Chat, Search, Folder, Done, Upload, AI, Study, Alert, Link, and sizes 16-32",
+   "route": "#/motion-preview?board=icons",
+   "locale": "en",
+   "height": {
+    "desktop": 640,
+    "phone": 900
+   },
+   "steps": [
+    {
+     "wait": ".mp-icons"
+    },
+    {
+     "waitMs": 1500
+    }
+   ]
+  },
+  {
+   "id": "MotionEmptyStateEn",
+   "title": "מצב ריק באנגלית: Nothing here yet ו-Add a task",
+   "titleEn": "Empty state in English: Nothing here yet and Add a task",
+   "route": "#/motion-preview?board=empty",
+   "locale": "en",
+   "height": {
+    "desktop": 560,
+    "phone": 760
+   },
+   "steps": [
+    {
+     "wait": ".mp-card"
+    },
+    {
+     "waitMs": 1500
+    }
+   ]
+  }
+ ]
+}
