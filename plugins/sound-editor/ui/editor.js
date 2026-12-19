@@ -302,7 +302,7 @@
       src = { stop() { node.port.postMessage({ stop: true }); } };
       node.port.onmessage = (e) => {
         if (e.data?.level) return liveLevel(e.data.level.peak, e.data.level.grDb);
-        node.disconnect(); src = null; $("play").textContent = "▶"; draw(); liveLevel(0, 0, true);
+        node.disconnect(); src = null; $("play").textContent = "▶"; draw(); liveLevel(0, 0, true); trackDb = []; trackAt = 0; showTrackMeters();
       };
     } else {
       const all = mixed();
@@ -316,7 +316,7 @@
       src.connect(an);
       const poll = setInterval(() => { an.getFloatTimeDomainData(tap); liveLevel(window.KMixer.blockLevel([tap]).peak, 0); }, 60);
       src.start(0, secs(a), secs(b - a));
-      src.onended = () => { clearInterval(poll); src = null; $("play").textContent = "▶"; draw(); liveLevel(0, 0, true); };
+      src.onended = () => { clearInterval(poll); src = null; $("play").textContent = "▶"; draw(); liveLevel(0, 0, true); trackDb = []; trackAt = 0; showTrackMeters(); };
     }
     startedFrom = a; endAt = b; startedAt = ctx.currentTime;
     $("play").textContent = "⏸";
@@ -331,7 +331,25 @@
     if ((head - view.start) / view.perPx > w - 20) view.start = head - (w / 3) * view.perPx;
     draw();
     liveSpectrum();
+    liveTrackMeters();
     requestAnimationFrame(follow);
+  }
+  // The tracks' own meters under play (Audition's and Reaper's track meters): each lane's strip shows what that track
+  // plays now, rising at once and falling at 20 dB a second; when playing stops they show the whole track's peak again.
+  let trackDb = [], trackAt = 0;
+  function liveTrackMeters() {
+    const lanes = $("layers")?.children, K = window.KMixer, now = Date.now();
+    if (!lanes?.length || now - trackAt < 50) return;
+    const dt = trackAt ? (now - trackAt) / 1000 : 0;
+    trackAt = now;
+    const peaks = K.trackLevelsAt(chans, layers, head, Math.round(rate * 0.05), master);
+    trackDb = peaks.map((p, k) => K.meterFall(trackDb[k] ?? -120, K.toDb(p), dt));
+    trackDb.forEach((db, k) => {
+      const el = lanes[k]?.querySelector(".layer-meter");
+      if (!el) return;
+      el.style.width = `${Math.round(K.meterFill(db) * 100)}%`;
+      el.classList.toggle("hot", peaks[k] > 1);
+    });
   }
 
   // ---------- drawing: peaks per pixel, the selection, the playhead ----------

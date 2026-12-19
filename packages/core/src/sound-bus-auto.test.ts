@@ -124,3 +124,18 @@ test("the worklet source carries the bus and runs the same maths", () => {
   const ref = K.mixTracks(base, [], 1, limit) as Chs;
   assert.deepEqual(got[0].slice(0, 2000), Array.from(ref[0]));
 });
+
+test("trackLevelsAt: each track's level at the playhead only, silent before it starts, after it ends, or when muted", () => {
+  const base = [new Float32Array(44100)];
+  const loud = { samples: [new Float32Array(4410).fill(0.5)], at: 1000 };
+  const quiet = { samples: [new Float32Array(4410).fill(0.1)], at: 0, gain: 2 };
+  const muted = { samples: [new Float32Array(4410).fill(0.9)], at: 0, muted: true };
+  const tracks = [loud, quiet, muted];
+  const [a, b, c] = K.trackLevelsAt(base, tracks, 1200, 441);
+  assert.ok(Math.abs(a - 0.5) < 1e-6);
+  assert.ok(Math.abs(b - 0.2) < 1e-6, "its gain counts");
+  assert.equal(c, 0);
+  assert.equal(K.trackLevelsAt(base, tracks, 0, 441)[0], 0, "before the track starts");
+  assert.equal(K.trackLevelsAt(base, tracks, 9000, 441)[1], 0, "after it ends");
+  assert.ok(Math.abs(K.trackLevelsAt(base, tracks, 1200, 441, 0.5)[0] - 0.25) < 1e-6, "the master counts");
+});

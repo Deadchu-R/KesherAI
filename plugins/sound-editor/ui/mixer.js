@@ -285,6 +285,35 @@
   }
 
   /**
+   * Each track's level right now, for the live meters under play: the largest sample of the track over the stretch
+   * [`pos`, `pos + block`) of the mix (its own time is `pos - at`), times its gain bound and the master. Muted tracks,
+   * tracks a solo silences and tracks that are not playing there read 0. Only that stretch is read, so it is cheap
+   * enough for every frame.
+   *
+   * @param base - The sound's channels (only its channel count is used).  @param tracks - The tracks.
+   * @param pos - The playhead in samples.  @param block - How many samples to look at.  @param master - The master volume (default 1).
+   * @returns One peak (linear) per track, in order.
+   */
+  function trackLevelsAt(base, tracks, pos, block, master = 1) {
+    const live = new Set(audible(tracks)), chs = base.length || 1;
+    const m = Number.isFinite(master) ? Math.max(0, master) : 1;
+    const n = Math.max(1, Math.round(Number(block) || 0)), p = Math.round(Number(pos) || 0);
+    return tracks.map((t) => {
+      if (!live.has(t)) return 0;
+      const from = Math.max(0, p - (t.at || 0)), to = from + n;
+      let peak = 0;
+      for (let ch = 0; ch < chs; ch++) {
+        const x = t.samples[Math.min(ch, t.samples.length - 1)];
+        if (!x || from >= x.length) continue;
+        let top = 0;
+        for (let i = from, e = Math.min(to, x.length); i < e; i++) { const a = x[i] < 0 ? -x[i] : x[i]; if (a > top) top = a; }
+        peak = Math.max(peak, top * gainBound(t, ch, chs) * m);
+      }
+      return p + n <= (t.at || 0) ? 0 : peak;
+    });
+  }
+
+  /**
    * The level of one block, for a live meter: `peak` (largest sample over all channels), `sumSq` and `n` (add these up
    * over several blocks, then rms = sqrt(sumSq / n)). The AudioWorklet and the page's fallback both use it.
    */
@@ -361,5 +390,5 @@ registerProcessor(${JSON.stringify(WORKLET_NAME)}, class extends AudioWorkletPro
 });`;
   }
 
-  globalThis.KMixer = { audible, panGain, trackGain, easeT, fillCurve, trackLane, gainBound, mixLength, mixRange, mixTracks, meterMix, meterTracks, toDb, makeLimiter, makeBus, limiterFor, blockLevel, meterFall, meterFill, player, workletSource, WORKLET_NAME };
+  globalThis.KMixer = { audible, panGain, trackGain, easeT, fillCurve, trackLane, gainBound, mixLength, mixRange, mixTracks, meterMix, meterTracks, trackLevelsAt, toDb, makeLimiter, makeBus, limiterFor, blockLevel, meterFall, meterFill, player, workletSource, WORKLET_NAME };
 })();
