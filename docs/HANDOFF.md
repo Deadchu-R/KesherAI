@@ -21,6 +21,13 @@ so a new chat starts from a few small files.
 
 - Lead auto-resume ON (Roee 14.12 morning): `taskInbox.leadAutoResume` = true in the PC's config. A lead that does not come back within 10 min after a KesherAI restart is started again as a headless Claude Code run (2 h cap) in the task inbox's project with its plan (server/build-lead-session.ts). Check it is still true after the next install (0.6.637 does not know the key and may drop it on a settings save); set it again if gone.
 
+## No provider lock for the lead (Roee 15.12: "חלק מהפואנטה זה לא להיות תלוי באף פרוביידר לצורך עבודה עצמית"; r-20261215-86)
+- Self-work and the lead role never depend on one provider, Claude and Codex included. KesherAI picks the lead itself (packages/core/src/lead-chain.ts): it walks `taskInbox.leadChain` (default: claude, codex, opencode, local) and starts the first provider that can run now. A provider only supplies the model; assign, merge a green PR, install-when-free, release in sets and the HANDOFF / WORK_LIST / NEEDS_ROEE updates go through KesherAI's own tools, never a provider's sign-in.
+- The local model leads only 23:00–08:00 (none at 08:00), never while a game runs. In daytime with every cloud provider out there is no lead until one is back or 23:00 comes.
+- A provider that is signed out, not installed or out of quota is skipped; a run that fails within 3 min of its start puts that provider out for an hour and the next one takes over. Each switch goes to the phone ("ההובלה עברה ל-…") with the reason; `GET /api/lead-chat/leader` shows who leads now, why, who is out and the last 20 switches (app, remote and hub read the same route).
+- Never write a lead step as "Claude does X" or "Codex does X": write "the lead does X".
+- r-20261215-85 (19.12, branch `claude/r-20261215-85`, not merged; brings in the -86 r2 work): every lead is first told to read docs/LEAD_PLAYBOOK.md (the role for any provider); a lead whose quota runs out at any time in its run (not only at start) hands over to the next provider. ⬜ Live check: put Codex first in `taskInbox.leadChain` for one cycle and see it assign, merge one green branch and prepare a release.
+
 ## Start a new chat with this one line
 > המשך עבודה על KesherAI: קרא docs/HANDOFF.md, docs/LEAD_GUIDE.md ו-docs/WORK_LIST.md, ותמשיך מהמשימה הבאה ברשימה.
 

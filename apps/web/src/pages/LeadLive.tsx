@@ -203,10 +203,17 @@ export function DailyCard({ tasks, approvals }: { tasks: LeadTask[]; approvals: 
  * stream of task status cards, from the PC's own notifications (lead-live.ts). 390 px: one column, rows wrap.
  */
 export function LeadLive() {
-  const { cards, panel, approvals, channel, tasks, morning } = useLeadLive();
+  const { cards, panel, approvals, channel, tasks, morning, leader } = useLeadLive();
   const w = panel.waiting.reduce((a, x) => a + x.count, 0);
+  const lastSwitch = leader?.switches.at(-1);
   return (
     <section className="lead-live stack" aria-label={L("מה מחכה", "What is waiting")}>
+      {leader && (leader.current || lastSwitch) && (
+        <p className="muted small" aria-live="polite">
+          {leader.current ? <>{L("מוביל עכשיו:", "Leading now:")} <b><bdi>{leader.current.name}</bdi></b></> : L("אף ספק לא מוביל עכשיו", "No provider leads now")}
+          {leader.current && leader.current.why !== "first in the chain" ? <> · {L("למה:", "why:")} <bdi>{leader.current.why}</bdi></> : null}
+        </p>
+      )}
       <details className="card lead-panel" open>
         <summary><b>{L("מה מחכה", "What is waiting")}</b> <span className="muted small">{L(`${w} מחכות · ${panel.running.length} רצות · ${panel.needCount} צריכות אותך`, `${w} waiting · ${panel.running.length} running · ${panel.needCount} need you`)}</span></summary>
         <ul className="lead-list">

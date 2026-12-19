@@ -64,7 +64,7 @@ export function inNightWindow(d: Date): boolean {
  */
 export function nightWakePrompt(lastSeen: number): string {
   return [
-    `You are KesherAI's lead (Claude Code). The previous lead session went silent at ${new Date(lastSeen).toISOString()} during the night; KesherAI started you to carry on.`,
+    `You are KesherAI's lead (any provider may lead: lead-chain.ts). The previous lead session went silent at ${new Date(lastSeen).toISOString()} during the night; KesherAI started you to carry on.`,
     "1. Read AGENTS.md, then read the lead channel (kesher_lead_inbox) and search docs/HANDOFF.md and docs/WORK_LIST.md for the night plan (search, do not read whole files).",
     "2. Check what already finished (git log, the task inbox: kesher_tasks) and carry on from the next open item; do not redo finished items.",
     "3. Do nothing that needs an approval prompt; skip such steps and list them for the morning report. If nothing is open, post one line with kesher_lead_reply and stop.",
