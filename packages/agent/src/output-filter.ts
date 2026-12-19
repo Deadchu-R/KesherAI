@@ -179,6 +179,18 @@ function keepImportant(lines: readonly string[]): string[] {
  * @returns The filtered text and the line counts before and after.
  */
 export function filterTerminalOutput(output: string, level: OutputFilterLevel = "light"): FilteredOutput {
+  return runFilter(output, level, () => undefined);
+}
+
+/**
+ * The filter's stages; `check` runs between them and may throw {@link OverBudget} to stop.
+ *
+ * @param output - The raw output.
+ * @param level - How much to remove.
+ * @param check - Called between stages.
+ * @returns The filtered text and the line counts.
+ */
+function runFilter(output: string, level: OutputFilterLevel, check: () => void): FilteredOutput {
   if (level === "off") {
     const n = output ? output.split("\n").length : 0;
     return { text: output, linesIn: n, linesOut: n };
@@ -189,8 +201,10 @@ export function filterTerminalOutput(output: string, level: OutputFilterLevel = 
     .split("\n")
     .map((l) => resolveRewrites(l).replace(CONTROL, "").replace(/\s+$/, ""));
   const linesIn = lines.length;
+  check();
   if (level === "normal" || level === "strict") {
     lines = lines.filter((l) => !NOISE.some((re) => re.test(l)));
+    check();
     const failing = lines.some((l) => FAIL.test(l));
     if (failing) {
       const passed = lines.filter((l) => PASS.test(l)).length;
@@ -205,7 +219,9 @@ export function filterTerminalOutput(output: string, level: OutputFilterLevel = 
   while (lines.length && lines[0] === "") lines.shift();
   while (lines.length && lines.at(-1) === "") lines.pop();
   lines = foldRepeats(lines);
+  check();
   if (level === "normal" || level === "strict") lines = foldCounters(lines);
+  check();
   if (level === "strict") lines = keepImportant(lines);
   return { text: lines.join("\n"), linesIn, linesOut: lines.length };
 }
@@ -218,4 +234,61 @@ export function filterTerminalOutput(output: string, level: OutputFilterLevel = 
  */
 export function isOutputFilterLevel(v: unknown): v is OutputFilterLevel {
   return typeof v === "string" && (OUTPUT_FILTER_LEVELS as readonly string[]).includes(v);
+}
+
+/** The time {@link guardedFilter} may spend before it gives up and returns the raw output (Never Blocks). */
+export const FILTER_BUDGET_MS = 25;
+
+/** Thrown inside {@link runFilter} when the time budget is spent. */
+class OverBudget extends Error {}
+
+/** What {@link guardedFilter} returns: the text for the model and which guarantee decided it. */
+export interface GuardedOutput extends FilteredOutput {
+  /**
+   * `filtered`: the filter's result was used. `raw-timeout`: the budget ran out, the raw output is used (Never Blocks).
+   * `raw-not-smaller`: the filter saved nothing, the raw output is used (Never Worse). `off`: the level was off.
+   */
+  outcome: "filtered" | "raw-timeout" | "raw-not-smaller" | "off";
+  /** How long the filter ran, in milliseconds. */
+  ms: number;
+  /** One line telling the model what was left out and how to see it all; empty when no line was left out (Nothing Hidden). */
+  note: string;
+}
+
+/**
+ * {@link filterTerminalOutput} with three guarantees, in the style of RTK:
+ * - **Never Blocks**: the filter checks the clock between its stages and, past `budgetMs` (25 ms by default), stops and
+ *   returns the raw output; a command's result is never held back by the filter.
+ * - **Never Worse**: when the filtered text is not shorter than the raw text, the raw text is returned unchanged.
+ * - **Nothing Hidden**: whenever lines were left out, `note` says how many and that `output_filter: "off"` shows them;
+ *   every fold inside the text already carries its count (`[×3]`, `… [12 similar lines]`).
+ *
+ * Deterministic for the prompt cache except at the time limit, which only output far larger than usual (megabytes)
+ * reaches.
+ *
+ * @param output - The command's raw output.
+ * @param level - How much to remove.
+ * @param budgetMs - The time budget in milliseconds.
+ * @param now - The clock (tests pass their own).
+ * @returns The text to show and how it was decided.
+ */
+export function guardedFilter(output: string, level: OutputFilterLevel = "light", budgetMs = FILTER_BUDGET_MS, now: () => number = () => performance.now()): GuardedOutput {
+  const start = now();
+  const raw = (outcome: GuardedOutput["outcome"]): GuardedOutput => {
+    const n = output ? output.split("\n").length : 0;
+    return { text: output, linesIn: n, linesOut: n, outcome, ms: now() - start, note: "" };
+  };
+  if (level === "off") return raw("off");
+  let f: FilteredOutput;
+  try {
+    f = runFilter(output, level, () => {
+      if (now() - start > budgetMs) throw new OverBudget();
+    });
+  } catch (e) {
+    if (e instanceof OverBudget) return raw("raw-timeout");
+    throw e;
+  }
+  if (f.text.length >= output.length) return raw("raw-not-smaller");
+  const note = f.linesOut < f.linesIn ? `[${level} filter: ${f.linesOut} of ${f.linesIn} lines kept; output_filter "off" shows all]` : "";
+  return { ...f, outcome: "filtered", ms: now() - start, note };
 }
