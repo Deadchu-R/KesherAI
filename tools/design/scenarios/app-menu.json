@@ -10,8 +10,8 @@
    ],
    "locale": "he",
    "id": "AppMenuDefault",
-   "title": "תפריט ☰: שלושה חלקים כמו בתפריט הצדדי — פעולות ראשיות, חמישה כלים מוצמדים בצבעי הקבוצה, וקיצורי דרך (Gmail ↗, יומן ↗); אחריהם עריכה, הגדרות ומחשבים",
-   "titleEn": "☰ menu: as in the sidebar — main actions, five pinned tools in group colours, shortcuts (Gmail ↗, Calendar ↗); then Edit, Settings, Computers",
+   "title": "תפריט ☰: שלושה חלקים — פעולות ראשיות, כלים מוצמדים עם פס צבע קבוצתי ואייקון בגוון הקבוצה (cat-coded), וקיצורי דרך; אחריהם עריכה, הגדרות ומחשבים",
+         "titleEn": "☰ menu: three parts — main actions, pinned tools with a group-colour stripe and tinted icon (cat-coded), and shortcuts; then Edit, Settings, Computers",
    "route": "#/",
    "height": {
     "desktop": 1000,
@@ -479,8 +479,8 @@
    ],
    "locale": "en",
    "id": "AppMenuEnglish",
-   "title": "התפריט באנגלית (LTR): New chat, All tools, הכלים המוצמדים, Gmail ↗, Edit the menu, Settings, Language ו-Computers",
-   "titleEn": "The menu in English (LTR): New chat, All tools, the pinned tools, Gmail ↗, Edit the menu, Settings, Language and Computers",
+   "title": "התפריט באנגלית (LTR): New chat, All tools, כלים מוצמדים עם פס צבע קבוצתי ואייקון בגוון הקבוצה, Gmail ↗, Edit, Settings, Language ו-Computers",
+         "titleEn": "The menu in English (LTR): New chat, All tools, pinned tools with a group-colour stripe and tinted icon, Gmail ↗, Edit, Settings, Language and Computers",
    "route": "#/",
    "height": {
     "desktop": 1000,
