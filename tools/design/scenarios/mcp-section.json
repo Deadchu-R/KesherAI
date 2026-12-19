@@ -1,0 +1,226 @@
+{
+  "group": "מחברים · Connectors",
+  "now": "2026-12-12T21:19:00Z",
+  "mocks": [
+    {
+      "url": "**/api/github",
+      "json": {
+        "configured": false,
+        "connected": false,
+        "login": null
+      }
+    },
+    {
+      "url": "**/api/mcp/found",
+      "json": {
+        "found": []
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "McpSectionPinChanged",
+      "title": "חיבורים › מחברים: רשימת כלים השתנתה (SHA-256) — חסימה עד אישור מחדש, בטלפון \"אפשר לאשר רק במחשב\"",
+      "route": "#/connections",
+      "height": {
+        "desktop": 1200,
+        "phone": 1700
+      },
+      "mocks": [
+        {
+          "url": "**/api/mcp",
+          "json": {
+            "servers": [
+              {
+                "id": "linear",
+                "name": "Linear",
+                "preset": "linear",
+                "transport": "http",
+                "url": "https://mcp.linear.app/mcp",
+                "headers": {},
+                "enabled": true,
+                "signedIn": true,
+                "signIn": {
+                  "issuer": "mcp.linear.app",
+                  "canRefresh": true,
+                  "since": 1765400000000
+                },
+                "status": {
+                  "state": "ready",
+                  "tools": [],
+                  "pinChanged": {
+                    "added": ["list_issues", "create_issue", "update_issue"],
+                    "removed": ["search_issues"],
+                    "approvedAt": 1765300000000
+                  }
+                }
+              },
+              {
+                "id": "filesystem",
+                "name": "Files",
+                "transport": "stdio",
+                "command": "npx",
+                "args": ["-y", "@modelcontextprotocol/server-filesystem", "D:/Projects"],
+                "env": {},
+                "enabled": true,
+                "signedIn": false,
+                "status": {
+                  "state": "ready",
+                  "tools": [
+                    {
+                      "name": "read_file"
+                    }
+                  ]
+                }
+              }
+            ],
+            "presets": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".mcp-list"
+        },
+        {
+          "top": "[role=alert]"
+        }
+      ]
+    },
+    {
+      "id": "McpSectionList",
+      "title": "חיבורים › מחברים: רשימת שרתים עם מצב, כמות כלים, שינה, התחברות והצגת כלים; בטלפון ובמחשב",
+      "route": "#/connections",
+      "height": {
+        "desktop": 1400,
+        "phone": 2200
+      },
+      "mocks": [
+        {
+          "url": "**/api/mcp",
+          "json": {
+            "servers": [
+              {
+                "id": "kesherai-hub",
+                "name": "KesherAI hub",
+                "transport": "http",
+                "url": "https://hub.kesher.example/mcp",
+                "headers": {},
+                "enabled": true,
+                "signedIn": true,
+                "signIn": {
+                  "issuer": "hub.kesher.example",
+                  "account": "Roee",
+                  "canRefresh": true,
+                  "since": 1765400000000
+                },
+                "status": {
+                  "state": "ready",
+                  "tools": [
+                    {
+                      "name": "kesher_tasks",
+                      "annotations": {
+                        "readOnlyHint": true
+                      }
+                    },
+                    {
+                      "name": "kesher_add_task"
+                    },
+                    {
+                      "name": "kesher_quotas",
+                      "annotations": {
+                        "readOnlyHint": true
+                      }
+                    }
+                  ],
+                  "server": "KesherAI 0.6"
+                }
+              },
+              {
+                "id": "notion",
+                "name": "Notion",
+                "preset": "notion",
+                "transport": "http",
+                "url": "https://mcp.notion.com/mcp",
+                "headers": {},
+                "enabled": true,
+                "signedIn": false,
+                "status": {
+                  "state": "needs-sign-in",
+                  "tools": []
+                }
+              },
+              {
+                "id": "github",
+                "name": "GitHub",
+                "preset": "github",
+                "transport": "http",
+                "url": "https://api.githubcopilot.com/mcp",
+                "headers": {},
+                "enabled": true,
+                "signedIn": true,
+                "signIn": {
+                  "issuer": "github.com",
+                  "account": "roee",
+                  "canRefresh": true,
+                  "since": 1765400000000
+                },
+                "status": {
+                  "state": "ready",
+                  "tools": [
+                    {
+                      "name": "get_me"
+                    }
+                  ],
+                  "asleep": true
+                }
+              },
+              {
+                "id": "filesystem",
+                "name": "Files",
+                "transport": "stdio",
+                "command": "npx",
+                "args": ["-y", "@modelcontextprotocol/server-filesystem", "D:/Projects"],
+                "env": {},
+                "enabled": true,
+                "signedIn": false,
+                "status": {
+                  "state": "ready",
+                  "tools": [
+                    {
+                      "name": "read_file"
+                    },
+                    {
+                      "name": "write_file"
+                    }
+                  ]
+                }
+              }
+            ],
+            "presets": [
+              {
+                "id": "jira",
+                "name": "Jira",
+                "he": "ניהול משימות ב-Jira",
+                "en": "Manage Jira issues",
+                "transport": "http",
+                "url": "https://mcp.atlassian.com/mcp"
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".mcp-list"
+        },
+        {
+          "click": "button.link-btn"
+        },
+        {
+          "wait": ".mcp-tools"
+        }
+      ]
+    }
+  ]
+}
