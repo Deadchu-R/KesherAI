@@ -1,0 +1,200 @@
+{
+  "group": "סרגל עליון · AppBar",
+  "now": "2026-12-12T21:00:00Z",
+  "mocks": [],
+  "boards": [
+    {
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "id": "AppBarColourCodedMenu",
+      "title": "סרגל עליון: תפריט ☰ עם כלים מוצמדים בצבעי הקבוצה (פס + גוון), כפתור מחשב פותח חלונית עם מדדי VRAM/RAM בזמן אמת וכפתור פינוי מודל",
+      "titleEn": "AppBar: ☰ menu with colour-coded pinned tools (stripe + tint), computer button opens a popup with live VRAM/RAM bars and a model eviction control",
+      "route": "#/",
+      "height": { "desktop": 900, "phone": 1000 },
+      "mocks": [
+        {
+          "url": "**/api/pins",
+          "method": "GET",
+          "json": { "pins": ["#/images", "#/docs", "#/knowledge", "#/models", "#/runs"] }
+        },
+        {
+          "url": "**/api/shortcuts",
+          "method": "GET",
+          "json": {
+            "shortcuts": [
+              { "id": "s1", "label": "Gmail", "icon": "✉", "href": "https://mail.google.com" },
+              { "id": "s2", "label": "פרויקט KesherAI", "icon": "💻", "href": "#/c/s2" }
+            ]
+          }
+        },
+        {
+          "url": "**/api/hardware",
+          "method": "GET",
+          "json": {
+            "platform": "win32",
+            "ramTotal": 34359738368,
+            "unifiedMemory": false,
+            "gpus": [
+              { "name": "NVIDIA GeForce RTX 4090", "vendor": "NVIDIA", "vramTotal": 25769803776, "vramFree": 12884901888, "computeCap": 8.9 }
+            ]
+          }
+        },
+        {
+          "url": "**/api/system/status",
+          "method": "GET",
+          "json": {
+            "cpu": 18,
+            "cpuTemp": 52,
+            "ramUsed": 18253611008,
+            "ramTotal": 34359738368,
+            "cards": [
+              { "index": 0, "name": "NVIDIA GeForce RTX 4090", "util": 34, "temp": 58, "power": 120, "memUsed": 12884901888, "memTotal": 25769803776 }
+            ],
+            "running": 2,
+            "model": "Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf",
+            "cooling": false
+          }
+        },
+        {
+          "url": "**/api/engines/llamacpp",
+          "method": "GET",
+          "json": {
+            "running": true,
+            "modelPath": "models/Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf",
+            "gpus": "0",
+            "loadedFor": "chat"
+          }
+        },
+        {
+          "url": "**/api/settings",
+          "method": "GET",
+          "json": {
+            "activeModels": { "chat": "qwen3-coder-30b-a3b-instruct-q4_k_m" },
+            "remote": { "enabled": false }
+          }
+        },
+        {
+          "url": "**/api/version",
+          "method": "GET",
+          "json": { "version": "0.6.42", "commit": "aa73961" }
+        },
+        {
+          "url": "**/api/remote/links",
+          "method": "GET",
+          "json": { "name": "roee-pc", "links": [{ "url": "http://192.168.1.42:3311" }] }
+        }
+      ],
+      "steps": [
+        { "local": { "key": "kesher-token", "value": "design" } },
+        { "wait": ".appbar-menu .bar-btn" },
+        { "click": ".appbar-menu .bar-btn" },
+        { "wait": ".bar-pop .kmenu-part" },
+        { "waitMs": 400 },
+        { "note": "תפריט פתוח: כלים מוצמדים עם צבע קבוצה (cat-coded). סגור ופתח את חלונית המחשב." },
+        { "key": "Escape" },
+        { "waitMs": 200 },
+        { "wait": ".appbar .hub-btn" },
+        { "click": ".appbar .hub-btn" },
+        { "wait": ".hub-pop" },
+        { "waitMs": 500 }
+      ]
+    },
+    {
+      "viewports": ["desktop", "phone"],
+      "locale": "en",
+      "id": "AppBarColourCodedMenuEn",
+      "title": "Top bar: ☰ menu shows pinned tools tinted by category; the computer icon opens a live VRAM/RAM panel with an unload button",
+      "titleEn": "Top bar: ☰ menu shows pinned tools tinted by category; the computer icon opens a live VRAM/RAM panel with an unload button",
+      "route": "#/",
+      "height": { "desktop": 900, "phone": 1000 },
+      "mocks": [
+        {
+          "url": "**/api/pins",
+          "method": "GET",
+          "json": { "pins": ["#/images", "#/docs", "#/knowledge", "#/models", "#/runs"] }
+        },
+        {
+          "url": "**/api/shortcuts",
+          "method": "GET",
+          "json": {
+            "shortcuts": [
+              { "id": "s1", "label": "Gmail", "icon": "✉", "href": "https://mail.google.com" },
+              { "id": "s2", "label": "KesherAI project", "icon": "💻", "href": "#/c/s2" }
+            ]
+          }
+        },
+        {
+          "url": "**/api/hardware",
+          "method": "GET",
+          "json": {
+            "platform": "win32",
+            "ramTotal": 34359738368,
+            "unifiedMemory": false,
+            "gpus": [
+              { "name": "NVIDIA GeForce RTX 4090", "vendor": "NVIDIA", "vramTotal": 25769803776, "vramFree": 12884901888, "computeCap": 8.9 }
+            ]
+          }
+        },
+        {
+          "url": "**/api/system/status",
+          "method": "GET",
+          "json": {
+            "cpu": 18,
+            "cpuTemp": 52,
+            "ramUsed": 18253611008,
+            "ramTotal": 34359738368,
+            "cards": [
+              { "index": 0, "name": "NVIDIA GeForce RTX 4090", "util": 34, "temp": 58, "power": 120, "memUsed": 12884901888, "memTotal": 25769803776 }
+            ],
+            "running": 2,
+            "model": "Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf",
+            "cooling": false
+          }
+        },
+        {
+          "url": "**/api/engines/llamacpp",
+          "method": "GET",
+          "json": {
+            "running": true,
+            "modelPath": "models/Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf",
+            "gpus": "0",
+            "loadedFor": "chat"
+          }
+        },
+        {
+          "url": "**/api/settings",
+          "method": "GET",
+          "json": {
+            "activeModels": { "chat": "qwen3-coder-30b-a3b-instruct-q4_k_m" },
+            "remote": { "enabled": false }
+          }
+        },
+        {
+          "url": "**/api/version",
+          "method": "GET",
+          "json": { "version": "0.6.42", "commit": "aa73961" }
+        },
+        {
+          "url": "**/api/remote/links",
+          "method": "GET",
+          "json": { "name": "roee-pc", "links": [{ "url": "http://192.168.1.42:3311" }] }
+        }
+      ],
+      "steps": [
+        { "local": { "key": "kesher-token", "value": "design" } },
+        { "setLocale": "en" },
+        { "wait": ".appbar-menu .bar-btn" },
+        { "click": ".appbar-menu .bar-btn" },
+        { "wait": ".bar-pop .kmenu-part" },
+        { "waitMs": 400 },
+        { "note": "Menu open: pinned tools carry their category colour. Close and open the computer hub popup." },
+        { "key": "Escape" },
+        { "waitMs": 200 },
+        { "wait": ".appbar .hub-btn" },
+        { "click": ".appbar .hub-btn" },
+        { "wait": ".hub-pop" },
+        { "waitMs": 500 }
+      ]
+    }
+  ]
+}
