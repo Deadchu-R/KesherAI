@@ -1,0 +1,160 @@
+{
+ "group": "משחקים · Games",
+ "now": "2026-12-12T23:47:00+02:00",
+ "boards": [
+  {
+   "id": "GameSaveBackupPageHe",
+   "title": "גיבוי שמירות משחק: ניהול פרופילים, היסטוריית תמונות מצב ואישור שמירות ממתינות בעברית",
+   "titleEn": "Game save backup: profile management, snapshot history browser and pending saves approval in Hebrew",
+   "route": "#/games/saves",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "height": { "desktop": 1200, "phone": 1800 },
+   "mocks": [
+    {
+     "url": "**/api/game-save-backup/profiles",
+     "json": {
+      "profiles": [
+       { "id": "p1", "name": "Elden Ring", "engine": "unity", "lastBackup": "2026-12-12T20:30:00Z", "size": 125829120, "snapshotCount": 7 },
+       { "id": "p2", "name": "Baldur's Gate 3", "engine": "unreal", "lastBackup": "2026-12-11T18:15:00Z", "size": 268435456, "snapshotCount": 12 }
+      ]
+     }
+    },
+    {
+     "url": "**/api/game-save-backup/snapshots?p=p1",
+     "json": {
+      "snapshots": [
+       { "id": "s1", "at": "2026-12-12T20:30:00Z", "size": 18874368, "note": "Before Malenia" },
+       { "id": "s2", "at": "2026-12-12T19:45:00Z", "size": 18350080, "note": "" },
+       { "id": "s3", "at": "2026-12-12T18:20:00Z", "size": 17825792, "note": "Limgrave start" }
+      ]
+     }
+    },
+    {
+     "url": "**/api/project-assets/saves",
+     "json": {
+      "saves": [
+       { "id": "sv1", "engine": "unity", "projectName": "Elden Ring", "path": "Assets/Saves/slot1.sav", "target": "Assets/Saves/slot1.sav", "mode": "replace", "size": 4194304, "at": "2026-12-12T23:40:00Z", "fromPhone": true, "state": "pending" }
+      ],
+      "canApprove": true
+     }
+    }
+   ],
+   "steps": [
+    { "wait": ".game-save-backup" },
+    { "waitMs": 400 }
+   ]
+  },
+  {
+   "id": "GameSaveBackupPageEn",
+   "title": "Game save backup page in English: profiles list, snapshot timeline and a pending save card",
+   "titleEn": "Game save backup page in English: profiles list, snapshot timeline and a pending save card",
+   "route": "#/games/saves",
+   "viewports": ["desktop", "phone"],
+   "locale": "en",
+   "height": { "desktop": 1200, "phone": 1800 },
+   "mocks": [
+    {
+     "url": "**/api/game-save-backup/profiles",
+     "json": {
+      "profiles": [
+       { "id": "p1", "name": "Elden Ring", "engine": "unity", "lastBackup": "2026-12-12T20:30:00Z", "size": 125829120, "snapshotCount": 7 },
+       { "id": "p2", "name": "Baldur's Gate 3", "engine": "unreal", "lastBackup": "2026-12-11T18:15:00Z", "size": 268435456, "snapshotCount": 12 }
+      ]
+     }
+    },
+    {
+     "url": "**/api/game-save-backup/snapshots?p=p1",
+     "json": {
+      "snapshots": [
+       { "id": "s1", "at": "2026-12-12T20:30:00Z", "size": 18874368, "note": "Before Malenia" },
+       { "id": "s2", "at": "2026-12-12T19:45:00Z", "size": 18350080, "note": "" },
+       { "id": "s3", "at": "2026-12-12T18:20:00Z", "size": 17825792, "note": "Limgrave start" }
+      ]
+     }
+    },
+    {
+     "url": "**/api/project-assets/saves",
+     "json": {
+      "saves": [
+       { "id": "sv1", "engine": "unity", "projectName": "Elden Ring", "path": "Assets/Saves/slot1.sav", "target": "Assets/Saves/slot1.sav", "mode": "replace", "size": 4194304, "at": "2026-12-12T23:40:00Z", "fromPhone": true, "state": "pending" }
+      ],
+      "canApprove": true
+     }
+    }
+   ],
+   "steps": [
+    { "wait": ".game-save-backup" },
+    { "waitMs": 400 }
+   ]
+  },
+  {
+   "id": "GameSaveBackupChatCardHe",
+   "title": "כרטיס צ'אט של גיבוי שמירות: תקציר פרופיל אחרון ושלוש תמונות מצב עם פעולת שחזור מהירה",
+   "titleEn": "Game save backup chat card: last profile summary and three snapshots with a quick restore action",
+   "route": "#/chat",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "height": { "desktop": 800, "phone": 900 },
+   "surface": "game-save-backup",
+   "mocks": [
+    {
+     "url": "**/api/game-save-backup/profiles",
+     "json": {
+      "profiles": [
+       { "id": "p1", "name": "Elden Ring", "engine": "unity", "lastBackup": "2026-12-12T20:30:00Z", "size": 125829120, "snapshotCount": 7 }
+      ]
+     }
+    },
+    {
+     "url": "**/api/game-save-backup/snapshots?p=p1",
+     "json": {
+      "snapshots": [
+       { "id": "s1", "at": "2026-12-12T20:30:00Z", "size": 18874368, "note": "Before Malenia" },
+       { "id": "s2", "at": "2026-12-12T19:45:00Z", "size": 18350080, "note": "" },
+       { "id": "s3", "at": "2026-12-12T18:20:00Z", "size": 17825792, "note": "Limgrave start" }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    { "wait": ".chat-surface-game-save-backup" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "GameSaveBackupChatCardEn",
+   "title": "Game save backup chat card in English: profile summary, snapshot list and Restore button",
+   "titleEn": "Game save backup chat card in English: profile summary, snapshot list and Restore button",
+   "route": "#/chat",
+   "viewports": ["desktop", "phone"],
+   "locale": "en",
+   "height": { "desktop": 800, "phone": 900 },
+   "surface": "game-save-backup",
+   "mocks": [
+    {
+     "url": "**/api/game-save-backup/profiles",
+     "json": {
+      "profiles": [
+       { "id": "p1", "name": "Elden Ring", "engine": "unity", "lastBackup": "2026-12-12T20:30:00Z", "size": 125829120, "snapshotCount": 7 }
+      ]
+     }
+    },
+    {
+     "url": "**/api/game-save-backup/snapshots?p=p1",
+     "json": {
+      "snapshots": [
+       { "id": "s1", "at": "2026-12-12T20:30:00Z", "size": 18874368, "note": "Before Malenia" },
+       { "id": "s2", "at": "2026-12-12T19:45:00Z", "size": 18350080, "note": "" },
+       { "id": "s3", "at": "2026-12-12T18:20:00Z", "size": 17825792, "note": "Limgrave start" }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    { "wait": ".chat-surface-game-save-backup" },
+    { "waitMs": 300 }
+   ]
+  }
+ ]
+}
