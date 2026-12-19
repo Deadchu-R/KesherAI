@@ -80,6 +80,22 @@ test("Unreal levels: scanContent counts assets, and a project with only assets s
   assert.deepEqual(await scanContent(join(dir, "missing")), { levels: [], assets: 0 });
 });
 
+test("Unreal levels: World Partition levels list their __ExternalActors__ counts (GE-6)", async () => {
+  const { mkdirSync } = await import("node:fs");
+  const { externalActorCounts } = await import("./unreal-level.js");
+  const dir = mkdtempSync(join(tmpdir(), "ul-wp-"));
+  assert.deepEqual(await externalActorCounts(dir, ["/Game/Maps/Open"]), {});
+  const wp = join(dir, "Content", "__ExternalActors__", "Maps", "Open");
+  mkdirSync(join(wp, "0", "AB"), { recursive: true });
+  mkdirSync(join(wp, "1"), { recursive: true });
+  writeFileSync(join(wp, "0", "AB", "X1.uasset"), "");
+  writeFileSync(join(wp, "0", "AB", "X2.uasset"), "");
+  writeFileSync(join(wp, "1", "Y.uasset"), "");
+  writeFileSync(join(wp, "1", "notes.txt"), "");
+  assert.deepEqual(await externalActorCounts(dir, ["/Game/Maps/Open", "/Game/Maps/Small", "/Game/../x"]), { "/Game/Maps/Open": 3 });
+  assert.deepEqual(await externalActorCounts(dir, ["/Game/Maps/Open"], 2), { "/Game/Maps/Open": 2 });
+});
+
 test("Unreal levels: a project without the plugin answers from the files at once, with the asset count", async () => {
   const { mkdirSync } = await import("node:fs");
   // The project sits where KesherAI looks for Unreal projects (under the home folder; HOME points at a temp folder here).

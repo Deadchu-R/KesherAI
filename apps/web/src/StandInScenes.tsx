@@ -140,6 +140,8 @@ export function StandInLevels() {
   /** How many assets a project with no levels has (the server counted them), when it said. */
   const [assets, setAssets] = useState<number | undefined>();
   const [levelSizes, setLevelSizes] = useState<Record<string, number>>({});
+  /** World Partition levels: how many one-file-per-actor files each has (GE-6). */
+  const [levelActors, setLevelActors] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState("");
   /** The project whose plugin is being installed now (the engines answer is polled until it finishes). */
   const [installing, setInstalling] = useState("");
@@ -163,9 +165,9 @@ export function StandInLevels() {
     setAssets(undefined);
     setNeed("");
     setBusy(path);
-    void api<{ levels: string[]; sizes?: Record<string, number>; fromDisk?: boolean; assets?: number }>(`/api/unreal/levels?project=${encodeURIComponent(path)}`).then((r) => {
+    void api<{ levels: string[]; sizes?: Record<string, number>; actors?: Record<string, number>; fromDisk?: boolean; assets?: number }>(`/api/unreal/levels?project=${encodeURIComponent(path)}`).then((r) => {
       // A slower answer for a project the person has left does not replace the one on screen.
-      if (chosenRef.current === path) { setLevels(r.levels ?? []); setLevelSizes(r.sizes ?? {}); setFromDisk(!!r.fromDisk); setAssets(r.assets); }
+      if (chosenRef.current === path) { setLevels(r.levels ?? []); setLevelSizes(r.sizes ?? {}); setLevelActors(r.actors ?? {}); setFromDisk(!!r.fromDisk); setAssets(r.assets); }
       knownLevels.set(path, r.levels?.length ?? 0);
       bump((n) => n + 1);
     }, (er: Error) => toast(er.message)).finally(() => setBusy((b) => (b === path ? "" : b)));
@@ -227,7 +229,7 @@ export function StandInLevels() {
           <div className="standin-scenes">
             {levels.map((l) => (
               // Without the plugin (or an old one) the tap asks for the install instead of failing in the editor later.
-              <a key={l} className="button" dir="ltr" href={levelHref(l)} onClick={(ev) => { if (!chosenReady) { ev.preventDefault(); setNeed(l); } }}>{l.replace(/^\/Game\//, "")}{levelSizes[l] ? <span className="muted small"> · {fileSize(levelSizes[l]!)}</span> : null}</a>
+              <a key={l} className="button" dir="ltr" href={levelHref(l)} onClick={(ev) => { if (!chosenReady) { ev.preventDefault(); setNeed(l); } }}>{l.replace(/^\/Game\//, "")}{levelSizes[l] ? <span className="muted small"> · {fileSize(levelSizes[l]!)}</span> : null}{levelActors[l] ? <span className="muted small"> · {L(`${levelActors[l]} אקטורים (World Partition)`, `${levelActors[l]} actors (World Partition)`)}</span> : null}</a>
             ))}
           </div>
         </>
