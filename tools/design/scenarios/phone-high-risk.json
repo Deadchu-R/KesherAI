@@ -1,0 +1,346 @@
+{
+ "group": "טלפון · Phone",
+ "now": "2026-12-19T09:00:00Z",
+ "boards": [
+  {
+   "id": "PhoneBlockHighRiskOn",
+   "title": "הגדרות › טלפון: \"לחסום אישור של פעולות מסוכנות מהטלפון\" מסומן, וההסבר שבטלפון אפשר רק לדחות",
+   "titleEn": "Settings › Phone: \"Block approving high-risk steps from the phone\" ticked, with the note that the phone can only deny",
+   "route": "#/settings/phone",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/settings",
+     "method": "GET",
+     "json": {
+      "blockHighRiskPhone": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "label.check:has-text(\"לחסום אישור של פעולות מסוכנות מהטלפון\")"
+    },
+    {
+     "scroll": "label.check:has-text(\"לחסום אישור של פעולות מסוכנות מהטלפון\")"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "PhoneBlockHighRiskOff",
+   "title": "הגדרות › טלפון: החסימה כבויה (ברירת המחדל)",
+   "titleEn": "Settings › Phone: the block is off (the default)",
+   "route": "#/settings/phone",
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/settings",
+     "method": "GET",
+     "json": {
+      "blockHighRiskPhone": false
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "label.check:has-text(\"לחסום אישור של פעולות מסוכנות מהטלפון\")"
+    },
+    {
+     "scroll": "label.check:has-text(\"לחסום אישור של פעולות מסוכנות מהטלפון\")"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "PhoneBlockHighRiskEn",
+   "title": "הגדרות › טלפון (אנגלית): החסימה מסומנת",
+   "titleEn": "Settings › Phone (English): the block ticked",
+   "route": "#/settings/phone",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/settings",
+     "method": "GET",
+     "json": {
+      "blockHighRiskPhone": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "label.check:has-text(\"Block approving high-risk steps from the phone\")"
+    },
+    {
+     "scroll": "label.check:has-text(\"Block approving high-risk steps from the phone\")"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "PhoneHighRiskDenyOnly",
+   "title": "בטלפון, כשהחסימה פעילה: כרטיס אישור של מחיקה מסוכנת מציג \"אישור פעולה מסוכנת רק מהמחשב\" ורק דחייה",
+   "titleEn": "On the phone with the block on: a high-risk delete's approval card says it is approved on the computer only, with Deny only",
+   "route": "#/c/hr1",
+   "viewports": [
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/hr1",
+     "method": "GET",
+     "json": {
+      "id": "hr1",
+      "projectId": null,
+      "title": "ניקוי הדיסק",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "hr1",
+       "status": "waiting",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [
+        "r1"
+       ],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "תפנה מקום בכונן D"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "מצאתי 38 GB של קבצי בנייה ישנים. כדי למחוק אותם אני צריך אישור."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "approval_request",
+        "requestId": "r1",
+        "callId": "k1",
+        "name": "run_command",
+        "input": {
+         "command": "Remove-Item -Recurse D:/Builds/old"
+        },
+        "risk": "high",
+        "reason": "מחיקה של תיקייה שלמה אי אפשר לבטל.",
+        "folder": "D:/Builds"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/hr1/approvals/r1/match",
+     "json": {
+      "required": true,
+      "phoneBlocked": true
+     }
+    },
+    {
+     "url": "**/api/conversations/hr1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/hr1/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".nm-box"
+    },
+    {
+     "scroll": ".nm-box"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "PhoneHighRiskDenyOnlyEn",
+   "title": "בטלפון, כשהחסימה פעילה (אנגלית): רק דחייה",
+   "titleEn": "On the phone with the block on (English): Deny only",
+   "route": "#/c/hr2",
+   "viewports": [
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/hr2",
+     "method": "GET",
+     "json": {
+      "id": "hr2",
+      "projectId": null,
+      "title": "Cleaning the disk",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "hr2",
+       "status": "waiting",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [
+        "r1"
+       ],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "Free some space on drive D"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "I found 38 GB of old build files. I need your approval to delete them."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "approval_request",
+        "requestId": "r1",
+        "callId": "k1",
+        "name": "run_command",
+        "input": {
+         "command": "Remove-Item -Recurse D:/Builds/old"
+        },
+        "risk": "high",
+        "reason": "Deleting a whole folder cannot be undone.",
+        "folder": "D:/Builds"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/hr2/approvals/r1/match",
+     "json": {
+      "required": true,
+      "phoneBlocked": true
+     }
+    },
+    {
+     "url": "**/api/conversations/hr2/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/hr2/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".nm-box"
+    },
+    {
+     "scroll": ".nm-box"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
