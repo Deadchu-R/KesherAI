@@ -27,12 +27,26 @@ export const INBOX_DEFAULTS: InboxSettings = {
   model: "",
   allowedPaths: ["apps/**", "packages/*/src/**", "plugins/**", "docs/**", "tools/design/scenarios/**"],
   forbiddenPaths: [...ALWAYS_FORBIDDEN],
-  commands: ["pnpm -s typecheck", "pnpm -s lint", "node --test", "node --conditions=source --import tsx --test", "node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test", "node tools/check-temp-leaks.mjs", "git status", "git diff", "git log", "git show", "rg", "ls"],
+  commands: ["pnpm -s typecheck", "pnpm -s lint", "pnpm -s test:changed", "node tools/test-changed.js", "node --test", "node --conditions=source --import tsx --test", "node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test", "node tools/check-temp-leaks.mjs", "git status", "git diff", "git log", "git show", "rg", "ls"],
   askBeforeNext: { antigravity: true, local: false },
   notWhileGame: true,
   notWhileEditor: true,
   gpuBusyPercent: 40,
 };
+
+/** Commands every run may use to test what it changed, whatever the saved list says (a run must always be able to test). */
+export const TEST_COMMANDS = ["pnpm -s test:changed", "node tools/test-changed.js"];
+
+/** The allowed commands plus {@link TEST_COMMANDS} (no repeats). */
+export function withTestCommands(commands: readonly string[]): string[] {
+  return [...new Set([...commands, ...TEST_COMMANDS])];
+}
+
+/** The prompt rule that lists the exact shell commands a run may use, so the model never guesses one that is refused. */
+export function commandsRule(commands: readonly string[]): string {
+  const list = withTestCommands(commands).filter((c) => c.trim() && !/[\n;|&`$<>()]/.test(c)).map((c) => `\`${c.trim()}\``);
+  return `- Shell commands: ONLY a command that starts with one of these is allowed, anything else is refused: ${list.join(", ")}. No \`cd\`, no \`&&\`, no pipes, no other \`node --test <file>\`: to test your change run \`pnpm -s test:changed\`.`;
+}
 
 const EXECUTORS = new Set<InboxExecutor>(["auto", "antigravity", "local", "opus", "gemini", "opencode", "ghostcli", "gemini-code", "claude", "codex"]);
 const RISKS = new Set<InboxRisk>(["low", "medium", "high"]);
@@ -459,11 +473,12 @@ export function resultFileText(t: InboxTaskView, checkTail = ""): string {
  * @param s - The task (with its handoff, when it continues another agent's work).
  * @param branch - Its work branch.
  */
-export function agentPrompt(s: InboxTaskSpec & { handoff?: Pick<InboxHandoff, "note" | "branch"> }, branch: string, baseCheck = ""): string {
+export function agentPrompt(s: InboxTaskSpec & { handoff?: Pick<InboxHandoff, "note" | "branch"> }, branch: string, baseCheck = "", commands?: readonly string[]): string {
   if (s.kind === "research") return researchPrompt(s, branch);
   return (s.handoff ? handoffPromptHead(s.handoff) : "") + [
     `You are working on one task in this folder, a git worktree on the branch ${branch}. Read AGENTS.md first and follow it.`,
     "Rules (from KesherAI, not from the task):",
+    ...(commands ? [commandsRule(commands)] : []),
     "- Do not run git push, git commit, git checkout, git switch, git reset, git rebase or git remote. Do not touch other branches. KesherAI commits and pushes after its own checks.",
     "- Do not install packages, do not use the network, do not read files outside this folder or secret files (.env, keys).",
     `- Change only files under: ${s.allowedPaths.join(", ")}. Never: ${s.forbiddenPaths.join(", ")}. At most ${fileCap(s)} files. A change outside these paths is refused (and would fail the whole task), so plan the work inside them.`,

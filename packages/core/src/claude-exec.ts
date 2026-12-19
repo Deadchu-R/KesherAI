@@ -226,7 +226,8 @@ const DENIED = ["WebFetch", "WebSearch", "Bash(git push:*)", "Bash(git remote:*)
  */
 export function claudeArgs(o: { settings: string; commands: readonly string[]; model?: string }): string[] {
   // Commands were checked when saved (no shell characters); each becomes a prefix rule, plus read-only git.
-  const bash = [...o.commands.filter((c) => c.trim() && !/[\n;|&`$<>()]/.test(c)).map((c) => `Bash(${c.trim()}:*)`), "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)"];
+  // A run can always test what it changed: `pnpm -s test:changed` is allowed even when the saved list lacks it.
+  const bash = [...[...new Set([...o.commands, "pnpm -s test:changed", "node tools/test-changed.js"])].filter((c) => c.trim() && !/[\n;|&`$<>()]/.test(c)).map((c) => `Bash(${c.trim()}:*)`), "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)"];
   return [
     "-p",
     "--input-format", "stream-json",
@@ -248,7 +249,18 @@ export type ClaudeEvent =
   | { kind: "step"; step: AgentStep }
   | { kind: "text"; text: string }
   | { kind: "limit"; window?: string; used?: number; resetsAt?: number; status?: string }
-  | { kind: "result"; ok: boolean; text: string; subtype?: string; tokens?: number };
+  | { kind: "result"; ok: boolean; text: string; subtype?: string; tokens?: number; denied?: string[] };
+
+/** The shell commands (or tool names) a result says `-p` refused (`permission_denials`), each cut to 200 characters. */
+export function deniedOf(v: unknown): string[] {
+  const out: string[] = [];
+  for (const d of Array.isArray(v) ? (v as Array<Record<string, unknown>>) : []) {
+    const input = (d?.tool_input ?? {}) as Record<string, unknown>;
+    const what = typeof input.command === "string" ? input.command : typeof d?.tool_name === "string" ? d.tool_name : "";
+    if (what.trim()) out.push(what.trim().slice(0, 200));
+  }
+  return out;
+}
 
 /** An epoch in seconds or milliseconds, as milliseconds (undefined when it is not a number). */
 const epochMs = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v > 0 ? (v < 1e12 ? v * 1000 : v) : undefined);
@@ -302,7 +314,8 @@ export function parseClaudeLine(line: string): ClaudeEvent[] {
   if (j.type === "result") {
     const text = typeof j.result === "string" ? j.result : "";
     const tokens = resultTokens(j.usage);
-    return [{ kind: "result", ok: j.is_error !== true && (j.subtype === undefined || j.subtype === "success"), text, ...(typeof j.subtype === "string" ? { subtype: j.subtype } : {}), ...(tokens ? { tokens } : {}) }];
+    const denied = deniedOf(j.permission_denials);
+    return [{ kind: "result", ok: j.is_error !== true && (j.subtype === undefined || j.subtype === "success"), text, ...(typeof j.subtype === "string" ? { subtype: j.subtype } : {}), ...(tokens ? { tokens } : {}), ...(denied.length ? { denied } : {}) }];
   }
   return [];
 }
@@ -418,6 +431,8 @@ export interface ClaudeRunEnd {
   result?: { ok: boolean; text: string; subtype?: string };
   /** Tokens the run reported over all its answers (absent: it reported none). */
   tokens?: number;
+  /** Commands the run asked for that `-p` refused (not on the allowed list), over all its answers. */
+  denied?: string[];
   /** The subscription's limit stopped it (`until` when known). */
   limit?: { until?: number };
   /** The end of its error output, for the note. */
@@ -449,6 +464,7 @@ export function runClaude(o: { cli: ClaudeCli; cwd: string; args: string[]; prom
     let result: ClaudeRunEnd["result"];
     let limit: ClaudeRunEnd["limit"];
     let tokens = 0;
+    const denied: string[] = [];
     const message = (text: string) => `${JSON.stringify({ type: "user", message: { role: "user", content: [{ type: "text", text }] } })}\n`;
     const send = async (text: string) => {
       if (closed || !child.stdin?.writable) throw new Error("The Claude Code run has ended.");
@@ -472,6 +488,7 @@ export function runClaude(o: { cli: ClaudeCli; cwd: string; args: string[]; prom
         if (e.kind === "result") {
           result = { ok: e.ok, text: e.text, ...(e.subtype ? { subtype: e.subtype } : {}) };
           tokens += e.tokens ?? 0;
+          for (const d of e.denied ?? []) if (!denied.includes(d)) denied.push(d);
           const l = !e.ok ? usageLimitOf(e.text) : undefined;
           if (l) limit = { ...limit, ...l };
           pending = Math.max(0, pending - 1);
@@ -490,7 +507,7 @@ export function runClaude(o: { cli: ClaudeCli; cwd: string; args: string[]; prom
         const l = usageLimitOf(stderr);
         if (l) limit = l;
       }
-      resolve({ code, ...(result ? { result } : {}), ...(tokens ? { tokens } : {}), ...(limit ? { limit } : {}), stderr: stderr.trim() });
+      resolve({ code, ...(result ? { result } : {}), ...(tokens ? { tokens } : {}), ...(denied.length ? { denied } : {}), ...(limit ? { limit } : {}), stderr: stderr.trim() });
     });
     void send(o.prompt);
     o.attach?.(send);
