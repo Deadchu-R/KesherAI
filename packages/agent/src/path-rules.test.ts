@@ -69,6 +69,47 @@ test("a session adds a path rule to the first read_file result in its folder, on
   assert.doesNotMatch(results[1]!, /390 px/);
 });
 
+test("write_file, edit_file and read_file each bring in a matching rule once per session (r-20261205-285)", async () => {
+  const ws = await mkdtemp(join(tmpdir(), "kesher-rules-tools-"));
+  await mkdir(join(ws, "docs", "rules"), { recursive: true });
+  await mkdir(join(ws, "packages", "core"), { recursive: true });
+  await writeFile(join(ws, "docs", "rules", "web.md"), '---\npaths:\n  - "apps/web/**"\n---\nWork at 390 px.');
+  await writeFile(join(ws, "docs", "rules", "ts.md"), '---\npaths: ["packages/**/*.ts"]\n---\nWrite TSDoc.');
+  await writeFile(join(ws, "packages", "core", "p.ts"), "export const p = 1;\n");
+  const results: string[] = [];
+  const calls = [
+    [{ name: "write_file", arguments: { path: "apps/web/new.tsx", content: "export const n = 1;\n" } }],
+    [{ name: "edit_file", arguments: { path: "packages/core/p.ts", old_text: "p = 1", new_text: "p = 2" } }],
+    [{ name: "read_file", arguments: { path: "apps/web/new.tsx" } }],
+    [{ name: "write_file", arguments: { path: "packages/core/q.ts", content: "export const q = 1;\n" } }],
+  ];
+  let i = 0;
+  const model: ModelTurn = async (req) => {
+    const last = req.messages.at(-1);
+    if (last?.role === "tool") results.push(last.content);
+    const next = calls[i++];
+    return { text: next ? "" : "done", toolCalls: (next ?? []).map((c, n) => ({ ...c, id: `c${i}_${n}` })) };
+  };
+  const session = new AgentSession({ id: "s", modelId: "m", model, mode: "auto", workspace: ws, tools: [...CODE_TOOLS], systemPrompt: "sys" });
+  session.send("work");
+  await new Promise<void>((done) => {
+    const on = (e: { type: string }) => {
+      if (e.type === "assistant") {
+        session.off("event", on);
+        done();
+      }
+    };
+    session.on("event", on);
+  });
+  assert.equal(results.length, 4);
+  assert.match(results[0]!, /Work at 390 px\./);
+  assert.doesNotMatch(results[0]!, /TSDoc/);
+  assert.match(results[1]!, /Write TSDoc\./);
+  assert.doesNotMatch(results[1]!, /390 px/);
+  assert.doesNotMatch(results[2]!, /390 px|TSDoc/);
+  assert.doesNotMatch(results[3]!, /390 px|TSDoc/);
+});
+
 test("hidden characters in a rule file are removed, and the note warns the user (r-20261205-279)", async () => {
   const ws = await mkdtemp(join(tmpdir(), "kesher-rules-hidden-"));
   await mkdir(join(ws, ".kesher", "rules"), { recursive: true });
