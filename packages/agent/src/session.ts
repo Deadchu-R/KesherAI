@@ -96,6 +96,7 @@ import { isAbsolute, relative, resolve as resolvePath, sep } from "node:path";
 import { displayPath, resolveForTool } from "./workspace.js";
 import { OUTLINE_MIN_LINES, ReadMemo, fileOutline } from "./read-memo.js";
 import { PathRules } from "./path-rules.js";
+import { catalogueText, listToolset } from "./toolset-navigator.js";
 import { neutralizeLinks } from "./answer-links.js";
 
 /**
@@ -1832,7 +1833,6 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     const stable = [...always, ...full.filter((t) => core.includes(t.name))];
     const loadedFull = full.filter((t) => !core.includes(t.name));
     if (!rest.length) return [...stable, ...extra, ...loadedFull];
-    const short = (d: string) => (d.split(/(?<=\.)\s/)[0] ?? d).slice(0, 90);
     // The catalogue lists every tool, loaded or not (a core tool the cap left out is loaded from it too), so it reads
     // the same on every turn and in every chat, and it sits before what changes (the extras, then the tools loaded for
     // messages): loading a tool then changes only the end of the list, and the engine keeps its cache of what comes
@@ -1840,8 +1840,9 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     const catalogue = all;
     const find: ToolSpec = {
       name: FIND_TOOLS_TOOL,
-      description: `Load more tools before using them (their full instructions come with the next step; the ones already in your list are loaded). Available: ${catalogue.map((t) => `${t.name} (${short(t.description)})`).join("; ")}`,
-      inputSchema: { type: "object", properties: { names: { type: "array", items: { type: "string" }, description: "Tool names from the list." } }, required: ["names"] },
+      // A big MCP server is one toolset line (toolset-navigator.ts): listed on demand, loaded by name.
+      description: `Load more tools before using them (their full instructions come with the next step; the ones already in your list are loaded). Available: ${catalogueText(catalogue)}`,
+      inputSchema: { type: "object", properties: { names: { type: "array", items: { type: "string" }, description: "Tool names from the list." }, toolset: { type: "string", description: "A toolset from the list: lists its tools (names only, nothing loaded)." }, filter: { type: "string", description: "With toolset: only tools with one of these words." } } },
     };
     return [...stable, find, ...extra, ...loadedFull];
   }
@@ -2472,6 +2473,13 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       }
     }
     if (call.name === FIND_TOOLS_TOOL || call.name === OLD_FIND_TOOLS) {
+      if (typeof call.arguments.toolset === "string" && call.arguments.names === undefined) {
+        const specs = [...this.tools.values()].map((t) => t.spec);
+        const listing = listToolset(specs, call.arguments.toolset, typeof call.arguments.filter === "string" ? call.arguments.filter : undefined);
+        const output = listing ?? "No toolset has that name; use a toolset from the list.";
+        this.push({ type: "tool_result", callId: call.id, name: call.name, ok: !!listing, output: truncate(output) });
+        return output;
+      }
       const names = (Array.isArray(call.arguments.names) ? call.arguments.names : [call.arguments.names]).map(String).filter((n) => this.tools.has(n));
       for (const n of names) this.loadTool(n);
       const output = names.length ? `Loaded: ${names.join(", ")}. Use them now.` : "None of those names is a tool; use names from the list.";
