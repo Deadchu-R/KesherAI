@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "machine": {
+    "platform": "win32",
+    "arch": "x64",
+    "node": "v26.13.0",
+    "cpus": 32,
+    "totalMemMiB": 95791,
+    "freeMemMiB": 38443,
+    "at": "2026-12-19T15:54:33.469Z"
+  },
+  "coldStart": {
+    "runs": [
+      4367
+    ],
+    "medianMs": 4367,
+    "minMs": 4367
+  },
+  "ram": {
+    "serverStartupMiB": 213,
+    "benchmarkProcessMiB": 99
+  },
+  "rag": {
+    "documents": 8,
+    "indexMs": 12,
+    "searchMs": {
+      "median": 3.43,
+      "min": 2.07,
+      "max": 3.43
+    },
+    "hitsPerQuery": "all queries returned hits"
+  },
+  "bundle": {
+    "parts": [
+      {
+        "part": "packages/core/dist",
+        "bytes": 24663262
+      },
+      {
+        "part": "packages/agent/dist",
+        "bytes": 1149476
+      },
+      {
+        "part": "packages/providers/dist",
+        "bytes": 342885
+      },
+      {
+        "part": "packages/shared/dist",
+        "bytes": 5049234
+      },
+      {
+        "part": "packages/skills/dist",
+        "bytes": 7932
+      },
+      {
+        "part": "packages/plugin-sdk/dist",
+        "bytes": 30560
+      },
+      {
+        "part": "packages/downloads/dist",
+        "bytes": 239551
+      }
+    ],
+    "totalBytes": 31482900
+  }
+}
