@@ -967,6 +967,12 @@ Order (from the deep research c-20261121-38, RESEARCH_LOG 2026-11-21; S first):
 - ✅ Install 0.6.400 from the app and check (what to check is in the chat's "available" messages).
 - 👤 The guest test from the phone (shared projects).
 - 👤 A stronger model for writing chat reports.
+- 👤 (19.12, task r-20261130-09 "Download baseline GGUF candidates", from research gemini-2026-11-30-the-ideal-local-model-for-hebr)
+  Download into the local model folder (needs the network and Roee's yes, ~40 GB): Qwen3.6-35B-A3B-Q4_K_M,
+  DictaLM-3.0-24B-Instruct-Q4_K_M, DictaLM-3.0-1.7B-Instruct-Q8_0, Qwen3.5-4B-Q8_0. Check each: SHA-256 equals the
+  Hugging Face file page; llama-server starts with all layers on the GPU (log "offloaded N/N layers", no OOM).
+  Unsure: Dicta's official GGUF repos list Thinking builds (RESEARCH_LOG "Dicta-LM 3.0"); check the Instruct names and
+  the Q8_0 builds exist before downloading. Self-work could not do it (no network in self-work runs).
 - 👤 Unreal AutoShooter has no levels: noted only, not fixed (Roee's call).
 
 ## Next, from FUTURE_FEATURES (code only)
