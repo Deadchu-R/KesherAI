@@ -23,7 +23,7 @@ import { applyTodo, latestTodo, LiveTranslation, takeSteers, todoOpenLine, todoP
 import { dangerReason, decide, policyFileAsk } from "./permissions.js";
 import type { Reviewer } from "./reviewer.js";
 import { CHARS_PER_TOKEN, SUMMARY_PROMPT, cutPoint, shortenOldToolOutputs, sizeOf, transcript } from "./context.js";
-import { DEDUPED_MARK, MASKED_MARK, projectProviderHistory } from "./projection.js";
+import { compactProjection, DEDUPED_MARK, MASKED_MARK, projectProviderHistory } from "./projection.js";
 import { SAY_ONLY_NUDGE, cleanSaid, SAY_FIRST_STEPS_NUDGE, STEPS_NOTE, TURN_SHAPE_PROMPT, asksManySteps, finishFollowUp, needsSayFirst, shapeFollowUp, silentToolStart } from "./turn-shape.js";
 import { DISTILLED_MARK, RESTORE_TOOL, distillOutput, openOriginal, type DistillAsk } from "./distill.js";
 import { DEFAULT_TOOL_CAP, OPEN_CHARS, PRUNED_MARK, SUPERSEDED_MARK, TOOL_OUTPUT_TOOL, capTools, isTurnStart, openToolOutput, pinnedBefore, pinnedOutputs, pruneToolOutputs } from "./budget.js";
@@ -274,7 +274,13 @@ export interface AgentSessionOptions {
   /** Opens a page through Tor (read on each tool call; absent when Tor is off for this chat). */
   viaTor?(): ((url: string, signal: AbortSignal) => Promise<{ url: string; status: number; type: string; body: string }>) | undefined;
   /** How many tokens the model can read (default 12 000, which fits a 16k-context local model). */
-  contextTokens?: number;
+      contextTokens?: number;
+      /**
+       * Pre-flight token count: counts the prompt's tokens without consuming inference quota (zero-quota check).
+       * Called before each model turn; when the count exceeds the budget, fitContext compacts automatically.
+       * Undefined leaves the session to estimate from characters (the default).
+       */
+      countTokens?: (messages: AgentMessage[], signal: AbortSignal) => Promise<number | undefined>;
   /** The clock for the "today is" line each user message carries (tests set it; default the computer's). */
   now?: () => Date;
   /** The user's time zone (IANA name) for that line; default the computer's own. */
@@ -368,6 +374,13 @@ const restoreSpec: ToolSpec = {
  * while the conversation is this short (characters), since the small model reads it all without a warm cache.
  */
 const SMALL_TURN_CHARS = 16_000;
+
+/**
+ * Pre-flight token cap for automatic compaction (50K–60K range per task spec). When a zero-quota countTokens
+ * reports more than this, fitContext compacts older turns before sending. Keeps prompts safely under the
+ * 250K TPM ceiling on free-tier Gemini and similar providers.
+ */
+const PREFLIGHT_TOKEN_CAP = 55_000;
 
 /** The most steps (model calls) the gate's small model may take for one message before the main model takes over. */
 export const GATE_MAX_STEPS = 4;
@@ -534,6 +547,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   private readonly outputFilterOf?: AgentSessionOptions["outputFilter"];
   /** Tokens the model can read; see {@link AgentSessionOptions.contextTokens}. */
   contextTokens: number;
+  /** Pre-flight token counter (zero-quota); see {@link AgentSessionOptions.countTokens}. */
+  private readonly countTokensOf?: AgentSessionOptions["countTokens"];
   private changes: Array<{ path: string; before: string | null }> = [];
   private readonly undoStore?: UndoStore;
   /** The runs' receipts this session made (kept in memory too, for a store that fails). */
@@ -701,7 +716,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.torOf = opts.viaTor;
     this.outputFilterOf = opts.outputFilter;
     this.contextTokens = opts.contextTokens ?? 12_000;
-    this.now = opts.now ?? (() => new Date());
+          this.countTokensOf = opts.countTokens;
+          this.now = opts.now ?? (() => new Date());
     this.timeZone = opts.timeZone;
     this.team = opts.team;
     if (opts.undoStore) this.undoStore = opts.undoStore;
@@ -1583,14 +1599,31 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
    * The stored conversation is never changed.
    */
   private async fitContext(signal: AbortSignal): Promise<AgentMessage[]> {
-    let out = this.viewMessages ? this.fitView(this.viewMessages(this.messages)) : await this.fitContextRaw(signal);
-    // The provider projection: deduplicate repeated calls, mask observations outside the newest ten at the
-    // task boundary, and stay under 90K tokens on Haiku 5.5 — a copy; the stored history is never changed.
-    // Off unless the owner turned it on; tool results it leaves out are opened again with `tool_output`.
-    if (this.masking()) {
-      const summary = [...this.events].reverse().find((e): e is Extract<AgentEvent, { type: "compacted" }> => e.type === "compacted")?.summary;
-      out = projectProviderHistory(out, { pinned: pinnedOutputs(this.events), modelId: this.modelId, summary }).messages;
-    }
+        let out = this.viewMessages ? this.fitView(this.viewMessages(this.messages)) : await this.fitContextRaw(signal);
+        // The provider projection: deduplicate repeated calls, mask observations outside the newest ten at the
+        // task boundary, and stay under 90K tokens on Haiku 5.5 — a copy; the stored history is never changed.
+        // Off unless the owner turned it on; tool results it leaves out are opened again with `tool_output`.
+        if (this.masking()) {
+          const summary = [...this.events].reverse().find((e): e is Extract<AgentEvent, { type: "compacted" }> => e.type === "compacted")?.summary;
+          out = projectProviderHistory(out, { pinned: pinnedOutputs(this.events), modelId: this.modelId, summary }).messages;
+        }
+        // Pre-flight token budget: when a zero-quota counter is available, count the prompt before sending and
+        // compact automatically when it exceeds the configured cap (50K–60K tokens). This keeps every outbound
+        // inference call safely under the TPM ceiling without consuming quota.
+        if (this.countTokensOf) {
+          const counted = await this.countTokensOf(out, signal).catch(() => undefined);
+          if (counted !== undefined && counted > PREFLIGHT_TOKEN_CAP) {
+            const compacted = compactProjection(out, {
+              pinned: pinnedOutputs(this.events),
+              modelId: this.modelId,
+              tokens: PREFLIGHT_TOKEN_CAP,
+            });
+            if (compacted.upTo > 0) {
+              out = compacted.messages;
+              this.push({ type: "note", text: `Pre-flight token count (${counted}) exceeded the ${PREFLIGHT_TOKEN_CAP} cap; older turns were compacted.` }, false);
+            }
+          }
+        }
     // The tool results the model got in full this time (a repeated read is answered with a note only when it did).
     const stored = new Map(this.messages.filter((m) => m.role === "tool" && m.toolCallId).map((m) => [m.toolCallId!, m.content]));
     this.sentInFull = new Set(out.filter((m) => m.role === "tool" && m.toolCallId && stored.get(m.toolCallId) === m.content).map((m) => m.toolCallId!));
