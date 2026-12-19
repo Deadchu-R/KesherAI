@@ -7,6 +7,8 @@ import { createInterface } from "node:readline";
 import { join, relative, resolve, sep } from "node:path";
 import { mergeMoves, readUnityScene, sceneView, type UnityMove, type UnityObject, type UnitySpriteRect, type UnityView } from "../unity-scene.js";
 import { PREFAB_DEPTH, prefabSources } from "../unity-prefabs.js";
+import { applyPendingMoves } from "../unity-moves-apply.js";
+import { editorOpen, runningUnity } from "../unity-running.js";
 
 /**
  * A Unity scene without Unity (SceneStandIn board): its scenes listed, one read for the stand-in, and the moves made in
@@ -527,6 +529,24 @@ export async function unitySceneRoutes(app: FastifyInstance, checkpoints?: GameC
   app.post<{ Body: { project?: string; scene?: string; moves?: UnityMove[] } }>("/api/unity/scene", async (req, reply) => {
     try {
       return await queueUnityMoves(req.body?.project, req.body?.scene, req.body?.moves, checkpoints);
+    } catch (e) {
+      const f = fail(e);
+      return reply.code(f.code).send({ error: f.error });
+    }
+  });
+
+  // The waiting moves, written into the scene now while Unity is closed (after a game checkpoint); when Unity is open
+  // with the project, its package applies them as one undo step instead.
+  app.post<{ Body: { project?: string; scene?: string } }>("/api/unity/scene/apply", async (req, reply) => {
+    try {
+      const { dir, rel } = await paths(req.body?.project, req.body?.scene);
+      return await applyPendingMoves(dir, rel!, {
+        checkpoints,
+        editorOpen: async (p) => {
+          const lock = existsSync(join(p, "Temp", "UnityLockfile"));
+          return editorOpen(p, lock, lock ? await runningUnity() : undefined);
+        },
+      });
     } catch (e) {
       const f = fail(e);
       return reply.code(f.code).send({ error: f.error });
