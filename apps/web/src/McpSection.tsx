@@ -7,6 +7,7 @@ import { McpSignInCard } from "./chat/McpSignInCard";
 import { asleepBadge, checkConnectorUrl, connectorId, signInLine, type SignInInfo } from "./chat/connector-sign-in";
 import { clipboardWrite } from "./clipboard";
 import { startPolling } from "./poll";
+import { summarizeMcp } from "./mcp-dashboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -93,6 +94,19 @@ export function McpSection() {
     <section className="card stack">
       <h2>{t("mcpTitle")}</h2>
       <p className="muted small">{t("mcpIntro")}</p>
+
+      {servers.length > 0 && (() => {
+        const d = summarizeMcp(servers);
+        return (
+          <div className="row wrap small" role="status" aria-label={L("מצב המחברים", "Connector status")}>
+            <span className="pill good">{L(`${d.ready} פעילים`, `${d.ready} ready`)}</span>
+            {d.waiting > 0 && <span className="pill warn">{L(`${d.waiting} ממתינים`, `${d.waiting} waiting`)}</span>}
+            {d.failed > 0 && <span className="pill bad">{L(`${d.failed} בשגיאה`, `${d.failed} failing`)}</span>}
+            {d.off > 0 && <span className="pill">{L(`${d.off} כבויים`, `${d.off} off`)}</span>}
+            <span className="muted">{L(`${d.tools} כלים זמינים`, `${d.tools} tools available`)}</span>
+          </div>
+        );
+      })()}
 
       {servers.length > 0 && (
         <div className="mcp-list">
