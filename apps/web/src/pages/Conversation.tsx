@@ -1551,9 +1551,9 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
 }
 
 /**
- * Tells a screen reader what the chat is doing, in one polite line that changes only when the state does:
- * writing an answer, waiting for the user's approval, or done. Empty at first, so the region exists before
- * its first message (docs/DESIGN_RESEARCH.md, accessibility).
+ * What a screen reader hears, one line at a time: the start of a turn, its end (or a stop), and an approval
+ * waiting (the approval card itself keeps role="alert"). The log itself is not a live region (Conversation,
+ * role="log" aria-live="off"), so streaming tokens are never read; only these states are.
  *
  * @param p.status - The conversation's status.
  * @param p.waiting - Whether an approval waits for the user.

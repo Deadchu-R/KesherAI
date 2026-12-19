@@ -41,6 +41,14 @@ export function GuestLiveChat({ id, me, onLeft }: { id: string; me: string; onLe
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
+  // One polite line when the answer is ready: the log does not speak while it streams.
+  const wasBusy = useRef(false);
+  const [said, setSaid] = useState("");
+  useEffect(() => {
+    const nowBusy = !!live?.busy;
+    if (wasBusy.current && !nowBusy) setSaid(getLocale() === "he" ? "התשובה מוכנה" : "The answer is ready");
+    wasBusy.current = nowBusy;
+  }, [live]);
   const last = useRef(0);
   const beat = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -99,6 +107,9 @@ export function GuestLiveChat({ id, me, onLeft }: { id: string; me: string; onLe
   const who = (m: LiveMessage) => (m.role === "assistant" ? "KesherAI" : m.guest ? ((m.mine ?? m.from === me) ? L("את/ה", "You") : m.from) : L("הבעלים", "Owner"));
   return (
     <section className="stack guest-chat-view">
+      {/* The history is a log the screen reader does not read aloud while it streams (no live region here);
+          a permanent sr-only status says once when the answer is ready (see ChatStatus in Conversation). */}
+      <div className="guest-log" role="log" aria-live="off" aria-busy={live.busy} aria-label={L("היסטוריית השיחה", "Chat history")}>
       {live.messages.map((m) => (
         <div key={m.seq} className={m.role === "user" ? `msg user${m.guest ? " from-guest" : ""}` : "msg"} dir="auto">
           <span className="guest-from" dir="auto">{who(m)}</span>
@@ -106,11 +117,13 @@ export function GuestLiveChat({ id, me, onLeft }: { id: string; me: string; onLe
         </div>
       ))}
       {live.busy && (live.writing ? (
-        <div className="msg guest-writing" dir="auto" aria-live="polite">
+        <div className="msg guest-writing" dir="auto">
           <span className="guest-from">KesherAI</span>
           <RichText text={live.writing} />
         </div>
       ) : <p className="muted small" role="status">{L("עונה…", "Answering…")}</p>)}
+      </div>
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{said}</div>
       {(live.typing.length > 0 || live.ownerTyping) && (
         <p className="muted small guest-typing" role="status" dir="auto">
           ✎ {(() => {
