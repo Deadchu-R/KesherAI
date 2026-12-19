@@ -1,0 +1,434 @@
+{
+ "group": "הגדרות · Settings",
+ "now": "2026-12-18T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/remote/devices",
+   "method": "GET",
+   "json": {
+    "devices": [
+     {
+      "id": "d1",
+      "name": "Pixel 9 שלי",
+      "createdAt": {
+       "$ago": "21d"
+      },
+      "lastSeen": {
+       "$ago": "4m"
+      },
+      "lastAddress": "100.88.12.4",
+      "trust": "trusted"
+     },
+     {
+      "id": "d2",
+      "name": "Galaxy Watch",
+      "createdAt": {
+       "$ago": "9d"
+      },
+      "lastSeen": {
+       "$ago": "3h"
+      },
+      "lastAddress": "192.168.1.31",
+      "trust": "trusted"
+     },
+     {
+      "id": "d3",
+      "name": "iPad בסלון",
+      "createdAt": {
+       "$ago": "2m"
+      },
+      "trust": "pending"
+     }
+    ],
+    "blocked": [
+     {
+      "name": "Old laptop",
+      "at": {
+       "$ago": "5d"
+      }
+     }
+    ],
+    "devicesOnly": true,
+    "idleDays": 30
+   }
+  },
+  {
+   "url": "**/api/access-log",
+   "method": "GET",
+   "json": {
+    "visitors": [
+     {
+      "address": "100.88.12.4",
+      "first": {
+       "$ago": "21d"
+      },
+      "last": {
+       "$ago": "4m"
+      },
+      "count": 812,
+      "via": "tunnel",
+      "agent": "KesherAI Android 0.6.659"
+     },
+     {
+      "address": "192.168.1.31",
+      "first": {
+       "$ago": "9d"
+      },
+      "last": {
+       "$ago": "3h"
+      },
+      "count": 140,
+      "via": "network",
+      "agent": "Wear OS"
+     }
+    ],
+    "refused": [
+     {
+      "at": {
+       "$ago": "12m"
+      },
+      "address": "203.0.113.50",
+      "method": "GET",
+      "path": "/api/conversations",
+      "status": 401,
+      "via": "tunnel",
+      "kind": "none"
+     },
+     {
+      "at": {
+       "$ago": "13m"
+      },
+      "address": "203.0.113.50",
+      "method": "POST",
+      "path": "/api/remote/pair",
+      "status": 429,
+      "via": "tunnel",
+      "kind": "other"
+     },
+     {
+      "at": {
+       "$ago": "2h"
+      },
+      "address": "100.88.12.4",
+      "device": "Pixel 9",
+      "method": "PUT",
+      "path": "/api/settings/remote",
+      "status": 403,
+      "via": "tunnel",
+      "kind": "device-key"
+     }
+    ],
+    "requests": [
+     {
+      "at": {
+       "$ago": "4m"
+      },
+      "address": "100.88.12.4",
+      "device": "Pixel 9",
+      "method": "GET",
+      "path": "/api/task-inbox?since=812",
+      "status": 200,
+      "via": "tunnel",
+      "ms": 38
+     },
+     {
+      "at": {
+       "$ago": "12m"
+      },
+      "address": "203.0.113.50",
+      "method": "GET",
+      "path": "/api/conversations",
+      "status": 401,
+      "via": "tunnel"
+     },
+     {
+      "at": {
+       "$ago": "13m"
+      },
+      "address": "203.0.113.50",
+      "method": "POST",
+      "path": "/api/remote/pair",
+      "status": 429,
+      "via": "tunnel"
+     },
+     {
+      "at": {
+       "$ago": "3h"
+      },
+      "address": "192.168.1.31",
+      "device": "Galaxy Watch",
+      "method": "GET",
+      "path": "/api/watch/state",
+      "status": 200,
+      "via": "network",
+      "ms": 12
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "DeviceKeysList",
+   "title": "הגדרות › טלפון: מכשירים מחוברים — שניים מאושרים, iPad חדש \"ממתין לאישור שלך\" עם \"אשר\", מחשב ישן חסום, רק מכשירים עם מפתח דרך האינטרנט",
+   "titleEn": "Settings › Phone: paired devices — two trusted, a new iPad \"waiting for your approval\" with Allow, an old laptop blocked, devices-only through the internet",
+   "route": "#/settings/phone",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "steps": [
+    {
+     "wait": ".device-key-row"
+    },
+    {
+     "top": "section:has(.device-key-row)"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "DeviceKeysListEn",
+   "title": "מכשירים מחוברים באנגלית: Allow, Revoke link והחסומים",
+   "titleEn": "Paired devices in English: Allow, Revoke link and the blocked list",
+   "route": "#/settings/phone",
+   "locale": "en",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/remote/devices",
+     "method": "GET",
+     "json": {
+      "devices": [
+       {
+        "id": "d1",
+        "name": "Pixel 9 (mine)",
+        "createdAt": {
+         "$ago": "21d"
+        },
+        "lastSeen": {
+         "$ago": "4m"
+        },
+        "lastAddress": "100.88.12.4",
+        "trust": "trusted"
+       },
+       {
+        "id": "d2",
+        "name": "Galaxy Watch",
+        "createdAt": {
+         "$ago": "9d"
+        },
+        "lastSeen": {
+         "$ago": "3h"
+        },
+        "lastAddress": "192.168.1.31",
+        "trust": "trusted"
+       },
+       {
+        "id": "d3",
+        "name": "iPad in the lounge",
+        "createdAt": {
+         "$ago": "2m"
+        },
+        "trust": "pending"
+       }
+      ],
+      "blocked": [
+       {
+        "name": "Old laptop",
+        "at": {
+         "$ago": "5d"
+        }
+       }
+      ],
+      "devicesOnly": true,
+      "idleDays": 30
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".device-key-row"
+    },
+    {
+     "top": "section:has(.device-key-row)"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "DeviceKeysRevokeAsk",
+   "title": "נתק וחסום: לחיצה ראשונה פותחת הסבר (המפתח מפסיק לעבוד, החיבורים נסגרים, חזרה רק באישור במחשב) ושני כפתורים",
+   "titleEn": "Revoke link: the first tap opens why (the key stops, connections close, back only with your approval on the PC) and two buttons",
+   "route": "#/settings/phone",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "steps": [
+    {
+     "wait": ".device-key-row"
+    },
+    {
+     "top": "section:has(.device-key-row)"
+    },
+    {
+     "click": ".device-key-row:first-child > .row button.danger"
+    },
+    {
+     "wait": ".device-revoke-confirm"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "DeviceKeysEmpty",
+   "title": "אין עדיין מכשירים עם מפתח משלהם: משפט אחד שמסביר מתי מכשיר מקבל מפתח",
+   "titleEn": "No devices with their own key yet: one sentence on when a device gets one",
+   "route": "#/settings/phone",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/remote/devices",
+     "method": "GET",
+     "json": {
+      "devices": [],
+      "devicesOnly": false,
+      "idleDays": 0
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.card:has-text('עוד אין מכשירים עם מפתח')"
+    },
+    {
+     "top": "section.card:has-text('עוד אין מכשירים עם מפתח')"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "AccessLogFull",
+   "title": "מי נכנס מבחוץ: שני מכשירים שנכנסו, שלושה ניסיונות שנחסמו (בלי טוקן, יותר מדי, הגדרה שרק המחשב משנה) ויומן הבקשות פתוח",
+   "titleEn": "Who came in from outside: two devices in, three refused (no token, too many tries, a computer-only setting) and the request log open",
+   "route": "#/settings/phone",
+   "height": {
+    "desktop": 1100,
+    "phone": 2000
+   },
+   "steps": [
+    {
+     "wait": ".access-log"
+    },
+    {
+     "click": ".access-log .al-requests summary"
+    },
+    {
+     "top": ".access-log"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "AccessLogRefusedOnly",
+   "title": "יומן הבקשות מסונן ל\"נחסמו\": רק השורות האדומות",
+   "titleEn": "The request log filtered to refused: only the red rows",
+   "route": "#/settings/phone",
+   "height": {
+    "desktop": 1100,
+    "phone": 2000
+   },
+   "steps": [
+    {
+     "wait": ".access-log"
+    },
+    {
+     "click": ".access-log .al-requests summary"
+    },
+    {
+     "click": ".access-log .al-requests .seg button:nth-child(2)"
+    },
+    {
+     "top": ".access-log .al-requests"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "AccessLogEmpty",
+   "title": "מי נכנס מבחוץ, ריק: \"אף אחד עדיין.\" ו\"לא היו ניסיונות שנחסמו.\"",
+   "titleEn": "Who came in from outside, empty: \"Nobody yet.\" and \"No refused tries.\"",
+   "route": "#/settings/phone",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/access-log",
+     "method": "GET",
+     "json": {
+      "visitors": [],
+      "refused": [],
+      "requests": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".access-log"
+    },
+    {
+     "top": ".access-log"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "AccessLogFullEn",
+   "title": "מי נכנס מבחוץ באנגלית, עם יומן הבקשות",
+   "titleEn": "Who came in from outside in English, with the request log",
+   "route": "#/settings/phone",
+   "locale": "en",
+   "height": {
+    "desktop": 1100,
+    "phone": 2000
+   },
+   "steps": [
+    {
+     "wait": ".access-log"
+    },
+    {
+     "click": ".access-log .al-requests summary"
+    },
+    {
+     "top": ".access-log"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  }
+ ]
+}
