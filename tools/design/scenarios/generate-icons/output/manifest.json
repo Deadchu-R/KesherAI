@@ -1,0 +1,72 @@
+{
+  "name": "kesherai-icons-v1",
+  "version": "1.0.0",
+  "source": "generate-icons skill",
+  "tokens": {
+    "bg": "#121213",
+    "panel": "#18181a",
+    "accent": "#98a3ff",
+    "text": "#ededee",
+    "good": "#6fd3a5",
+    "warn": "#f2b66d",
+    "bad": "#f08a8a"
+  },
+  "icons": [
+    {
+      "name": "gear",
+      "category": "core"
+    },
+    {
+      "name": "cloud",
+      "category": "core"
+    },
+    {
+      "name": "play",
+      "category": "core"
+    },
+    {
+      "name": "check",
+      "category": "core"
+    },
+    {
+      "name": "close",
+      "category": "core"
+    },
+    {
+      "name": "swap",
+      "category": "core"
+    },
+    {
+      "name": "microscope",
+      "category": "core"
+    },
+    {
+      "name": "crayon",
+      "category": "core"
+    },
+    {
+      "name": "branch",
+      "category": "core"
+    },
+    {
+      "name": "speaker",
+      "category": "core"
+    },
+    {
+      "name": "stop",
+      "category": "core"
+    },
+    {
+      "name": "plane",
+      "category": "core"
+    },
+    {
+      "name": "keyboard",
+      "category": "core"
+    },
+    {
+      "name": "bolt",
+      "category": "core"
+    }
+  ]
+}
