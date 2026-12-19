@@ -1,0 +1,11 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only DesignBoard.tsx and what it loads use. */
+.design-tools { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+.design-space { flex: 1; position: relative; overflow: hidden; background: var(--bg) radial-gradient(color-mix(in srgb, var(--text) 14%, transparent) 1px, transparent 1px) 0 0 / 22px 22px; cursor: grab; touch-action: none; }
+.design-world { position: absolute; inset-block-start: 0; left: 0; transform-origin: 0 0; direction: ltr; }
+.design-frame { position: absolute; top: 0; cursor: pointer; }
+.design-label { font-size: var(--fs-6); color: var(--text-2); margin-bottom: var(--sp-2); white-space: nowrap; }
+.design-screen { overflow: hidden; background: #fff; border: 1px solid var(--border-strong); }
+.design-screen iframe { width: 100%; height: 100%; border: none; display: block; }
+.design-note { position: absolute; width: 44px; height: 44px; border-radius: 50% 50% 50% 0; background: #f0a830; color: #121213; display: grid; place-items: center; font-weight: 800; font-size: 20px; box-shadow: 0 4px 12px rgb(0 0 0 / .4); cursor: pointer; }
+.design-ask { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) 10px; border-top: 1px solid var(--border); flex-wrap: wrap; }
+.design-ask input { flex: 1; min-width: 180px; }

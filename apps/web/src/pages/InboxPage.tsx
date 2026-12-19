@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { getLocale, he$ } from "../i18n";
 import { noteTitle } from "../note-text";
 import { answerApproval, resolvedLabel, seenAt, SEEN_EVENT, SEEN_KEY, time, useInbox, type InboxApproval } from "../InboxBell";
+import "./InboxPage.page.css";
 
 export type { InboxApproval, InboxNote } from "../InboxBell";
 

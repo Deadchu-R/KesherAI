@@ -4,6 +4,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { getLocale, he$ } from "./i18n";
 import { applyLight, frame, loadModel } from "./model-load";
 import type { LightId, ModelParts } from "./model-surface";
+import "./ModelViewer.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

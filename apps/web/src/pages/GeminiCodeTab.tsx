@@ -19,6 +19,7 @@ import { agoWords, EMPTY_FORM, formBody, gcodeLine, openLink, STATE_WORDS, type 
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import { startPolling } from "../poll";
 import { EmptyState, LoadingRows } from "../ui/StateViews";
+import "./GeminiCodeTab.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 const W = (w: Words) => L(w.he, w.en);

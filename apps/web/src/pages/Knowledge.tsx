@@ -6,6 +6,7 @@ import { desktop, toast } from "../library";
 import { categoryStyle } from "../category-hue";
 import { groupBases, type KbKind } from "../knowledge-groups";
 import { Segmented } from "../ui/Segmented";
+import "./Knowledge.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

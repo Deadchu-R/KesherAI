@@ -1,0 +1,4 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only PluginSandbox.tsx and what it loads use. */
+.sandbox-line { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; min-width: 0; }
+.sandbox-why, .sandbox-network span, .sandbox-setting span { min-width: 0; overflow-wrap: anywhere; }
+.sandbox-network { min-height: 36px; }

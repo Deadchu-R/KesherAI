@@ -6,6 +6,7 @@ import { ConversationPage } from "./Conversation";
 import { LineIcon } from "../ui/Glyph";
 import { actionPrompt } from "../text-helper-prompts";
 import { clipboardWrite } from "../clipboard";
+import "./TextHelper.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

@@ -1,0 +1,94 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only HealthPage.tsx and what it loads use. */
+.health-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.health-item { display: flex; gap: 10px; align-items: flex-start; }
+.health-meter { display: grid; gap: 5px; }
+.health-bar { height: 8px; border-radius: calc(4px * var(--r-scale, 1)); background: var(--raised); overflow: hidden; }
+.health-bar > span { display: block; height: 100%; background: var(--accent); }
+.health-folders { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-1); }
+.cpu-bench-lines { margin: 0; padding-inline-start: 18px; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.cpu-role { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.cpu-nums { text-align: end; }
+.cpu-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted, #888); flex: none; opacity: .5; }
+.cpu-settings { padding-top: var(--sp-2); }
+@media (max-width: 480px) {
+  .cpu-nums { flex-basis: 100%; text-align: start; padding-inline-start: 19px; }
+}
+.health-advice { border-inline-start: 3px solid var(--accent); padding-inline-start: var(--sp-3); }
+.fix-dialog { max-width: min(560px, calc(100vw - 32px)); }
+.storage-dialog { max-width: min(680px, calc(100vw - 32px)); width: 100%; max-height: min(86dvh, 820px); }
+.storage-files { list-style: none; margin: 0; padding: 0; overflow: auto; min-height: 0; flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.storage-files li { padding: 6px var(--sp-1); border-bottom: 1px solid var(--border); gap: var(--sp-2); }
+.storage-file { min-width: 0; }
+.storage-name { overflow-wrap: anywhere; }
+.storage-tag { align-self: flex-start; display: inline-block; padding: 0 7px; border-radius: var(--r-pill); border: 1px solid var(--border-strong); font-size: 11.5px; line-height: 18px; color: var(--text-2); white-space: nowrap; }
+.storage-bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--border); }
+.storage-kinds { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px var(--sp-4); }
+.storage-kinds .link-like { background: none; border: 0; padding: 2px 0; color: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.storage-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--sp-2); }
+.storage-card { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: var(--sp-1); text-align: start; padding: 10px var(--sp-3); height: auto; min-height: 0; white-space: normal; line-height: 1.35; }
+.drive-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.drive-chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); min-height: 40px; height: auto; padding: 6px 10px; white-space: normal; text-align: start; }
+.drive-tabs { display: flex; gap: var(--sp-1); overflow-x: auto; border-bottom: 1px solid var(--border); }
+.drive-tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; min-height: 40px; padding: 6px 14px; }
+.drive-folders { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.drive-folders li { gap: var(--sp-2); min-width: 0; }
+.drive-folder-bar { flex: 0 0 min(30%, 140px); height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.drive-folder-bar span { display: block; height: 100%; background: var(--accent); }
+.drive-top { align-self: flex-start; }
+.storage-compress { border-top: 1px solid var(--border); padding-top: var(--sp-2); }
+.phone-numbers { margin: 0; display: grid; gap: 2px; }
+.phone-numbers > div { gap: var(--sp-3); padding: 3px 0; border-bottom: 1px solid var(--border); }
+.phone-numbers dd { margin: 0; font-variant-numeric: tabular-nums; }
+.health-score { display: flex; flex-direction: row; align-items: center; gap: var(--sp-4); border-color: var(--border-strong); }
+.score-ring { width: 60px; height: 60px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: var(--fs-5); border: 5px solid var(--good); }
+.speed-up { border: 1px solid var(--border); border-radius: calc(12px * var(--r-scale, 1)); padding: var(--sp-3) 14px; background: var(--panel-2); }
+.speed-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.glance-tile { display: grid; gap: var(--sp-1); padding: var(--sp-2) 10px; border: 1px solid var(--border); border-radius: var(--r-2); background: var(--raised); min-width: 0; }
+.glance-tile > span, .glance-tile > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.glance-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.glance-drive { display: grid; gap: var(--sp-1); }
+.big-folder summary { cursor: pointer; list-style-position: inside; }
+.big-folder summary .big-folder-head { display: inline-flex; width: calc(100% - 1.2em); }
+.big-folder-head bdi { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.glance-grow { color: var(--warn); }
+.glance-now .glance-chip { display: inline-block; margin: 2px var(--sp-1) 2px 0; padding: 1px var(--sp-2); border-radius: 999px; background: var(--raised); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.disk-recs, .disk-entries { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.disk-rec-pick { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; }
+.disk-rec-pick input { margin-top: var(--sp-1); inline-size: 20px; block-size: 20px; flex: none; }
+.disk-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.disk-risk { flex: none; padding: 1px var(--sp-2); border-radius: 999px; font-size: 0.78rem; border: 1px solid currentColor; }
+.disk-crumbs { display: flex; gap: var(--sp-1); overflow-x: auto; padding-block: 2px; }
+.disk-crumb { flex: none; min-height: 36px; padding-inline: 10px; }
+.disk-crumb[aria-current="page"] { font-weight: 600; }
+.disk-crumb:not(:last-child)::after { content: "›"; margin-inline-start: var(--sp-2); opacity: 0.6; }
+.disk-entry { display: grid; gap: var(--sp-1); }
+.disk-open { display: block; width: 100%; min-height: 44px; text-align: start; background: none; border: 0; padding: var(--sp-1) 0; color: inherit; font: inherit; cursor: pointer; }
+.disk-entry-head { align-items: center; gap: var(--sp-2); min-width: 0; }
+.disk-remove { justify-self: start; min-height: 36px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+.disk-drives { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.disk-drive { display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-height: 44px; min-width: 0; max-width: 100%; padding: var(--sp-1) var(--sp-3); }
+.disk-drive-name, .disk-drive-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.disk-rules-import { min-width: 0; }
+.disk-skipped { margin: var(--sp-1) 0 0; padding-inline-start: 18px; display: grid; gap: 2px; }
+.disk-skipped li { min-width: 0; overflow-wrap: anywhere; }
+.engine-diag-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.engine-diag-row { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, auto); gap: var(--sp-1) var(--sp-2); align-items: center; }
+.engine-diag-name, .engine-diag-state { min-width: 0; overflow-wrap: anywhere; }
+.engine-diag-state { text-align: end; }
+@media (max-width: 520px) {
+  .engine-diag-row { grid-template-columns: auto minmax(0, 1fr); }
+  .engine-diag-state { grid-column: 2; text-align: start; }
+}
+.disk-treemap { inline-size: 100%; max-inline-size: 100%; overflow: hidden; display: grid; gap: var(--sp-1); }
+.disk-treemap canvas { display: block; max-inline-size: 100%; border-radius: 8px; cursor: pointer; touch-action: manipulation; color: var(--text, #ededee); }
+.disk-treemap-note { overflow-wrap: anywhere; }
+.disk-reclaim { padding: var(--sp-3); border: 1px solid #3fa56b; border-radius: 12px; min-inline-size: 0; overflow-wrap: anywhere; }
+.disk-reclaim-num { font-size: 1.25rem; }
+.disk-wintools, .disk-steps { min-inline-size: 0; }
+.disk-step-list { margin: 0; padding-inline-start: 1.2em; display: grid; gap: 6px; overflow-wrap: anywhere; }
+.disk-cmd { display: block; max-inline-size: 100%; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, monospace; }
+.app-memory-row { padding-block: var(--sp-1); }
+.disk-head { flex-wrap: wrap; gap: var(--sp-2); }
+@media (max-width: 600px) {
+  .disk-head > button { flex: 1 0 100%; min-height: 44px; }
+}

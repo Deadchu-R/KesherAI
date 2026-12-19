@@ -51,6 +51,7 @@ import { INBOX_SUMMARY_PATH } from "../inbox-delta";
 const FIRST_SCREEN_TASKS = 40;
 import { PageBoundary } from "../PageBoundary";
 import { EmptyState, LoadingRows } from "../ui/StateViews";
+import "./TaskInboxPage.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

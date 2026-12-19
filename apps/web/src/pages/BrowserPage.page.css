@@ -1,0 +1,3 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only BrowserPage.tsx and what it loads use. */
+.browser-page { display: flex; flex-direction: column; gap: 10px; min-height: 0; height: 100%; }
+.browser-remote-start { align-self: flex-start; font-size: 1em; padding: 10px var(--sp-4); }

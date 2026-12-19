@@ -9,6 +9,7 @@ import { Select } from "../ui/Select";
 import { Segmented } from "../ui/Segmented";
 import { categoryStyle } from "../category-hue";
 import { groupByKind, personaKind, PERSONA_KINDS, type PersonaKind } from "../editable-groups";
+import "./PersonasPage.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type Draft = Omit<Persona, "id"> & { id?: string };

@@ -1,0 +1,6 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only GameHelper.tsx and what it loads use. */
+.game-title { font-size: var(--fs-5); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-close { min-width: 44px; min-height: 44px; font-size: var(--fs-5); }
+.game-shot { width: 100%; max-height: 22vh; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); }
+.game-ask { display: flex; align-items: center; gap: 10px; min-height: 52px; font-size: 16px; text-align: start; }
+.game-load { display: flex; flex-wrap: wrap; gap: var(--sp-1) 14px; color: var(--muted, inherit); font-variant-numeric: tabular-nums; }

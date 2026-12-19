@@ -10,6 +10,7 @@ import { L, StateNote, StatusCard, StatusPanel, useLive } from "./StatusSurfaceS
 import { loadState } from "./status-surfaces-view";
 import { kindText, profileLine, runChoiceOf, TARGET_KINDS, targetSentence, type ProfileView, type TargetKind, type TargetView } from "./device-target-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import "./DeviceTarget.page.css";
 
 interface DeviceRow { id: string; name: string; me: boolean; online: boolean; asleepSince?: string; profile?: ProfileView }
 

@@ -13,6 +13,7 @@ import { UpdateWaitChoice, UpdateWaitList } from "../UpdateWaitList";
 import type { UpdateWaits } from "@kesher/shared";
 // The phone app's own updates are in PhoneUpdates.tsx: import them from there (never from this lazy page).
 import { PhoneAppUpdates } from "./PhoneUpdates";
+import "./UpdatesPage.page.css";
 
 interface UpdateCheck { version: string; commit?: string; install: string; newCommits: Array<{ hash: string; subject: string }>; latestVersion?: string; localChanges: string[]; building?: string; lastAttempts?: Array<{ at: string; from: string; to: string; exitCode: number | null; ok: boolean; reason: string }> }
 interface UpdateProgress { running: boolean; step?: string; log: string[]; error?: string; restartRequired?: boolean; fromSource?: boolean; finishedAt?: string; installFailed?: boolean }

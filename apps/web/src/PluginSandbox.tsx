@@ -6,6 +6,7 @@ import { closePanel, openSurface } from "./ArtifactPanel";
 import { networkWords, sandboxBadge, type PluginSandboxInfo } from "./plugin-sandbox-view";
 import { signatureBadge, type ExtSignature } from "./mcpb-signature-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import "./PluginSandbox.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

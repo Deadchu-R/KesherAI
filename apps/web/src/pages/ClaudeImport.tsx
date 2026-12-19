@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
+import "./ClaudeImport.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

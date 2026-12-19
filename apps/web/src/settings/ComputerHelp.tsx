@@ -12,6 +12,7 @@ import { getLocale } from "../i18n";
 import { L, StateNote, StatusCard, StatusPanel, useLive } from "../StatusSurfaceShell";
 import { loadState } from "../status-surfaces-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
+import "./ComputerHelp.page.css";
 
 /** What `GET /api/computer/downtime` answers. */
 interface Downtime {

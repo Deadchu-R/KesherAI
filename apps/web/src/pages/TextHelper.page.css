@@ -1,0 +1,8 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only TextHelper.tsx and what it loads use. */
+.text-head { gap: var(--sp-2); color: var(--text-2); }
+.text-title { font-weight: 600; color: var(--text); }
+.text-sel { margin: 0; max-height: 7.5em; overflow: auto; padding: var(--sp-2) var(--sp-3); border-inline-start: 2px solid var(--accent); background: var(--panel); border-radius: var(--radius-sm); color: var(--text-2); font-size: 13.5px; white-space: pre-wrap; }
+.text-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.text-ask input { min-width: 0; }
+.text-use { gap: 6px; }
+.text-chat { flex: 1; min-height: 0; overflow: auto; border-top: 1px solid var(--border); }

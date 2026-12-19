@@ -6,6 +6,7 @@ import { encodeWav } from "../Mic";
 import { hearFrame, type SilenceState } from "../dictate-silence";
 import { LineIcon } from "../ui/Glyph";
 import { openMic } from "../mic-access";
+import "./Dictate.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

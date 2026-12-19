@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement, type PointerEvent as RPointerEvent } from "react";
 import type { GraphSpec } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
+import "./FunctionGraph.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

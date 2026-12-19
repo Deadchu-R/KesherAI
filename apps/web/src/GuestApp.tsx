@@ -8,6 +8,7 @@ import { SceneLockChip, useSceneLocks } from "./SceneLockChip";
 import { sceneLockKey } from "./scene-lock";
 
 import { GUEST_KEY } from "./guest-mode";
+import "./GuestApp.page.css";
 
 export { GUEST_KEY, isGuest } from "./guest-mode";
 

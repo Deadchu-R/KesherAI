@@ -15,6 +15,7 @@ import { EngineAgentsSetting } from "../engine/EngineAgentsSetting";
 import { GameDevTeam } from "../GameDevTeam";
 import { WebPlay } from "../engine/WebPlay";
 import { startPolling } from "../poll";
+import "./GamesPage.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

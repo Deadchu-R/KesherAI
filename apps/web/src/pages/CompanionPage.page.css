@@ -1,0 +1,16 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only CompanionPage.tsx and what it loads use. */
+.companion-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+.companion-buttons button { min-width: 0; overflow-wrap: anywhere; }
+.companion-chat { min-width: 0; }
+.companion-chat textarea, .companion-chat input[type="text"], .companion-add input { width: 100%; min-width: 0; box-sizing: border-box; }
+.companion-folder { min-width: 0; }
+.companion-folder-pick { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; min-height: 44px; }
+.companion-folder-pick span { min-width: 0; overflow-wrap: anywhere; }
+.companion-add { min-width: 0; }
+.companion-progress { margin: 0; padding-inline-start: 18px; max-height: 160px; overflow: auto; overflow-wrap: anywhere; }
+.companion-approval { min-width: 0; }
+.companion-approval-what { display: block; max-width: 100%; overflow-wrap: anywhere; white-space: pre-wrap; }
+.companion-numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+.companion-numbers button { min-height: 44px; font-size: var(--fs-5); }
+.companion-reply { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
+.companion-error { color: var(--bad); overflow-wrap: anywhere; }

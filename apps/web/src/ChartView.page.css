@@ -1,0 +1,8 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only ChartView.tsx and what it loads use. */
+.chart-view { margin: var(--sp-2) 0; padding: var(--sp-3); border: 1px solid var(--border); border-radius: calc(12px * var(--r-scale, 1)); background: var(--panel); display: flex; flex-direction: column; gap: var(--sp-2); max-width: 640px; }
+.chart-view figcaption { font-weight: 600; font-size: var(--fs-3); }
+.chart-view svg { width: 100%; height: auto; display: block; }
+.chart-axis { fill: var(--muted); font-size: var(--fs-1); }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
+.chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.chart-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }

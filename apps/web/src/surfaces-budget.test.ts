@@ -18,8 +18,8 @@ const BUDGET_KB: Record<string, number> = {
   doc: 40.7, // 2026-12-07: measured 37.0 KB (37855 B), budget ~10% above
   sheet: 40.7, // 2026-12-07: measured 37.0 KB (37855 B), budget ~10% above
   deck: 40.7, // 2026-12-07: measured 37.0 KB (37855 B), budget ~10% above
-  code: 8.3, // 2026-12-07: measured 7.5 KB (7656 B), budget ~10% above
-  image: 10.7, // 2026-12-07: measured 9.6 KB (9879 B), budget ~10% above
+  code: 9.3, // 2026-12-19: measured 8.5 KB: its CSS rules moved out of styles.css into CodePanel.page.css (unused first-paint CSS); 2026-12-07: measured 7.5 KB (7656 B), budget ~10% above
+  image: 11.9, // 2026-12-19: its CSS rules moved out of styles.css into its own chunk (unused first-paint CSS);  2026-12-07: measured 9.6 KB (9879 B), budget ~10% above
   blueprint: 31.2, // 2026-12-07: measured 28.3 KB (28964 B), budget ~10% above; 2026-11-30: + BlueprintCanvas, which left the chat page (lazy Blueprint chat panel)
   model: 5,
   scenes: 8.5, // 2026-12-07: measured 7.7 KB (7860 B), budget ~10% above; 2026-11-29: live view pane (SceneLive.tsx + scene-live.ts) measured 5.3 KB
@@ -27,7 +27,7 @@ const BUDGET_KB: Record<string, number> = {
   sound: 9.1, // 2026-12-07: measured 8.2 KB (8413 B), budget ~10% above
   control: 19.7, // 2026-12-07: measured 17.9 KB (18330 B), budget ~10% above; 2026-11-30: + ControlLive and the browser panel, which left the chat page
   word: 43.6, // 2026-12-07: measured 39.6 KB (40555 B), budget ~10% above
-  page: 8.2, // 2026-12-14: measured 7.4 KB (7581 B), budget ~10% above (it had reached its 7.4 limit); 2026-12-07: measured 6.7 KB (6829 B); 3.7 KB measured 2026-11-29: the in-chat page map (about 60 settings, tool, list and app pages with Hebrew and English titles)
+  page: 9.3, // 2026-12-19: its CSS rules moved out of styles.css into its own chunk (unused first-paint CSS);  2026-12-14: measured 7.4 KB (7581 B), budget ~10% above (it had reached its 7.4 limit); 2026-12-07: measured 6.7 KB (6829 B); 3.7 KB measured 2026-11-29: the in-chat page map (about 60 settings, tool, list and app pages with Hebrew and English titles)
   flights: 19.2, // 2026-12-07: measured 17.4 KB (17789 B), budget ~10% above; 2026-11-29: +date grid (FlightGridView) measured 12.7 KB
   stays: 12.8, // 2026-12-07: measured 11.6 KB (11888 B), budget ~10% above; 2026-11-29: StaysSurface.tsx + stays-surface.ts + the shared travel-ui measured 5.7 KB
   "travel-best": 19.5, // 2026-12-12: 17.9 KB after TravelBest imports flights.css + flight-offers.css itself (its cards were unstyled in chat); was 17.5 on 15.9 KB. 2026-12-11: measured 15.9 KB on CI (Windows), budget ~10% above; was an estimate of 9 before the first build. The chat's best-option card + panel share TravelBest.tsx + travel-best.ts/css with the Travel page
@@ -36,15 +36,15 @@ const BUDGET_KB: Record<string, number> = {
   "research-reader": 10.5, // 2026-12-07: measured 10.0 KB after "Copy next" copies the rest of a split batch (next-part button); 2026-12-06: measured 9.9 KB (10137 B), at the edge: shave before the next addition; 2026-12-05: ResearchTab is lazy inside the panel (measured 9.7 KB; eager it was 33.5); 2026-11-30: + GeminiConnectorCard 5.2 KB; 2026-11-29: ResearchReaderSurface.tsx + GeminiReaderCard.tsx + research-reader-surface.ts measured 3.7 KB
   "fanout-trace": 3.3, // 2026-12-07: measured 2.9 KB (3006 B), budget ~10% above; 2026-12-06: FanoutTrace.tsx + fanout-surface.ts + css; not measured yet, set like engine-agent
   "engine-agent": 3.6, // 2026-12-07: measured 3.2 KB (3322 B), budget ~10% above; 2026-11-29: EngineAgentCard.tsx + engine-agent-surface.ts measured 2 KB
-  "image-editor": 3,
-  "video-editor": 3,
-  "sound-editor": 3,
-  "model-editor": 3,
+  "image-editor": 3.5, // 2026-12-19: measured 3.2 KB after the media panel's CSS moved out of styles.css
+  "video-editor": 3.5, // 2026-12-19: measured 3.2 KB after the media panel's CSS moved out of styles.css
+  "sound-editor": 3.5, // 2026-12-19: measured 3.2 KB after the media panel's CSS moved out of styles.css
+  "model-editor": 3.5, // 2026-12-19: measured 3.2 KB after the media panel's CSS moved out of styles.css
   "engine-workspace": 17.9, // 2026-12-07: measured 16.2 KB (16588 B), budget ~10% above; 2026-12-06: measured 16.2 KB; 2026-12-04: EngineWorkspace + the inspector and source views as one in-chat panel
   "provider-usage": 10.3, // 2026-12-19: measured 9.3 KB: quota-failover (via dispatch-view) left the first paint when pages/LeadLive.tsx became lazy, so this surface now loads it itself; 2026-12-07: measured 8.0 KB (8173 B), budget ~10% above; 2026-12-04: Task inbox "Providers" tab as an in-chat card, measured 8 KB
   "game-dev-team": 5,
   "gemini-code": 5.8, // 2026-12-07: measured 5.2 KB (5325 B), budget ~10% above; 2026-12-06: measured 5.2 KB; 2026-12-04: Tasks > Gemini code in the chat (GeminiCodeTab.tsx + gemini-code-page.ts)
-  "design-publish": 4.1, // 2026-12-07: measured 3.6 KB (3728 B), budget ~10% above; 2026-12-06: measured 3.6 KB; 2026-12-04: read-only status card + panel (DesignPublishFolder.tsx, shared with the Designs tab)
+  "design-publish": 4.9, // 2026-12-19: its CSS rules moved out of styles.css into its own chunk (unused first-paint CSS);  2026-12-07: measured 3.6 KB (3728 B), budget ~10% above; 2026-12-06: measured 3.6 KB; 2026-12-04: read-only status card + panel (DesignPublishFolder.tsx, shared with the Designs tab)
   "design-canvas": 19.6, // 2026-12-08 (canvas v2: category sidebar, filters, all designs): measured 17.8 KB, budget ~10% above; before that measured 14.7 KB after the one board for every design (rows, category bar, canvas-math.js row layout/culling shared with the site), budget ~10% above; 2026-12-07: new, +thumbnails, skeletons and lazy full pictures (measured 12.4 KB before the speed fix, ~13 now) (DesignCanvas.tsx + its CSS; the zoom math is in @kesher/shared): estimate until `pnpm measure:surfaces` runs
   "gemini-batch": 11.8, // 2026-12-07: measured 10.7 KB after the mode choice (connector / link / full text), the Gem setup block and the size chips, budget ~10% above; 2026-12-06 (later): measured 8.1 KB (GeminiBatch 4.2 + GeminiBatchLimit 1.7 + gemini-batch-pick 1.4 + css 0.5) after ten-per-copy and labelled split copies; 2026-12-06: 7.1 KB after "Copy next for Gemini" grew gemini-batch-pick (priority picker); 2026-12-05: measured 6.3 KB (GeminiBatch.tsx + gemini-batch.css + gemini-batch-pick, card + panel in one chunk); GeminiBatchLimit lives in its own file so Settings/research-reader do not pull this chunk
   "remote-control": 22, // 2026-12-09: 20.8 KB with the Faster capture card (NativeCaptureSection); 2026-12-06: measured 16.9 KB after pull-window/follow-cursor; 2026-12-05: card + panel + RemotePage and the live viewer (RemoteViewer.tsx + remote-view.ts) in one chunk, measured 15.7 KB
@@ -73,7 +73,7 @@ const BUDGET_KB: Record<string, number> = {
   schedule: 8.5, // 2026-12-09 measured 8.1 (was an estimate of 6.5): new (settings/ScheduleSurface.tsx + WeeklyScheduleEditor.tsx + schedule-view.ts + css + the shared shell; the schedule maths is in @kesher/shared): estimate until `pnpm measure:surfaces` runs
   processor: 5, // 2026-12-07: new (ModelLifecycle.tsx, card + panel + the Processor card's section, + the shared shell): estimate until `pnpm measure:surfaces` runs
   logs: 7.6, // 2026-12-07: pages/LogsSurface.tsx + the shared shell + logs-view helpers + log-alert toggle + safe readers; measured 6.9 KB
-  companion: 6.5, // 2026-12-12: measured 6.1 KB after SecretField masks the extension key (r-20261201-162); 2026-12-10: measured 5.6 KB after the connection card (CompanionConnection); 2026-12-05 (later): measured 4.8 KB after the Companion chat + restored lines; 2026-12-05: card + panel share the Companion page (CompanionPage.tsx); not measured yet, set like provider-usage; measured 2.6 KB 2026-12-05
+  companion: 7.2, // 2026-12-19: measured 6.5 KB after its CSS moved out of styles.css; 2026-12-12: measured 6.1 KB after SecretField masks the extension key (r-20261201-162); 2026-12-10: measured 5.6 KB after the connection card (CompanionConnection); 2026-12-05 (later): measured 4.8 KB after the Companion chat + restored lines; 2026-12-05: card + panel share the Companion page (CompanionPage.tsx); not measured yet, set like provider-usage; measured 2.6 KB 2026-12-05
   "lead-status": 7.7, // 2026-12-19: measured 7.0 KB: pages/LeadLive.tsx (and dispatch-view, quota-failover) left the first paint (only LeadBadge.tsx stays there), so this surface now loads them itself; 2026-12-07: measured 0.9 KB (938 B), budget ~10% above; 2026-12-04: lead chat card + live panel (LeadSurface.tsx + LeadLive.tsx + lead-live.ts); not measured yet, set like provider-usage; measured 0.9 KB 2026-12-05
 };
 /**

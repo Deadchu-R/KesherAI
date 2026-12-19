@@ -5,6 +5,7 @@ import { toast } from "../library";
 import { ConversationPage } from "./Conversation";
 import { PadHints } from "../PadHints";
 import { startPolling } from "../poll";
+import "./GameHelper.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

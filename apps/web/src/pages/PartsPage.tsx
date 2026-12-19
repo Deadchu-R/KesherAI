@@ -7,6 +7,7 @@ import { api } from "../api";
 import { DepInstallCard } from "../DepInstallCard";
 import type { InstallView } from "../chat/InstallOffer";
 import "../dep-install.css";
+import "./PartsPage.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

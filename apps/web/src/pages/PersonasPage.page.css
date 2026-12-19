@@ -1,0 +1,10 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only PersonasPage.tsx and what it loads use. */
+.persona-mark { width: 44px; height: 44px; flex: none; border-radius: 50%; display: inline-grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-size: var(--fs-5); font-weight: 700; }
+.persona-icon input { width: 64px; text-align: center; }
+.persona-refresh { gap: 6px; min-width: 0; }
+.persona-refresh input, .persona-refresh button { width: 100%; min-width: 0; }
+.persona-refresh span { overflow-wrap: anywhere; }
+.persona-more { display: grid; gap: 10px; }
+.persona-more summary { cursor: pointer; }
+.persona-more label { display: grid; gap: var(--sp-1); }
+.found-persona { align-items: flex-start; gap: 10px; }

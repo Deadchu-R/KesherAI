@@ -5,6 +5,7 @@ import { EDITOR_NAMES, returnChipHref, ticketOf } from "../editor-handoff";
 import { getLocale } from "../i18n";
 import { offerPart } from "../plugins";
 import { godotSceneInput, pageInput, unitySceneInput, unrealLevelInput } from "../page-input";
+import "./PluginPage.page.css";
 
 /**
  * A page a plugin adds (`#/p/<plugin>/<page>`), shown full size.

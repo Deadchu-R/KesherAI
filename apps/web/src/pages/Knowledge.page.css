@@ -1,0 +1,5 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only Knowledge.tsx and what it loads use. */
+.kb-base { display: flex; flex-direction: column; gap: var(--sp-2); }
+.kb-sources { margin: 0; padding-inline-start: 18px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.kb-hit { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 10px; }
+.kb-hit p { margin: var(--sp-1) 0 0; white-space: pre-wrap; font-size: var(--fs-3); }

@@ -1,0 +1,7 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only RemoteSurface.tsx and what it loads use. */
+.remote-sf { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
+.remote-card-wrap { width: min(100%, 420px); }
+.remote-card-wrap .remote-card { width: 100%; }
+.remote-card-wake { gap: var(--sp-2); align-items: center; margin: -2px 0 6px; min-width: 0; }
+.remote-card-wake button { min-height: 44px; }
+.remote-card-wake small { min-width: 0; overflow-wrap: anywhere; }

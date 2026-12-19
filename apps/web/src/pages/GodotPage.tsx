@@ -5,6 +5,7 @@ import { desktop, toast } from "../library";
 import { StandInScenes } from "../StandInScenes";
 import { GameSource } from "../engine/GameSource";
 import { startPolling } from "../poll";
+import "./GodotPage.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

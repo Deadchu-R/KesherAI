@@ -1,0 +1,6 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only BatchImages.tsx and what it loads use. */
+.batch-grid { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); margin-top: var(--sp-3); min-height: 140px; border: 1px dashed var(--border, #333); border-radius: calc(12px * var(--r-scale, 1)); padding: var(--sp-3); }
+.batch-drop { grid-column: 1 / -1; align-self: center; text-align: center; }
+.batch-item { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.batch-item img { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: calc(8px * var(--r-scale, 1)); background: repeating-conic-gradient(#8884 0 25%, transparent 0 50%) 0 0 / 16px 16px; }
+.batch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

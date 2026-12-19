@@ -1,0 +1,10 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only Usage.tsx and what it loads use. */
+.usage-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--sp-3); }
+.usage-stats > div { display: flex; flex-direction: column; gap: 2px; padding: 14px var(--sp-4); border: 1px solid var(--border); border-radius: calc(14px * var(--r-scale, 1)); background: var(--panel); }
+.usage-stats > div > span { min-width: 0; overflow-wrap: anywhere; }
+.hbars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.hbars li { display: grid; grid-template-columns: minmax(120px, 34%) 1fr auto; gap: 10px; align-items: center; }
+.hbar-label { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.heat-scroll { overflow-x: auto; scrollbar-width: thin; }
+.heatmap { display: grid; grid-template-rows: repeat(7, 16px); grid-auto-flow: column; grid-auto-columns: 16px; gap: var(--sp-1); direction: ltr; width: max-content; }
+.heat-legend { display: inline-flex; align-items: center; gap: var(--sp-1); }

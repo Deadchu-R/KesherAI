@@ -3,6 +3,7 @@ import { api } from "../api";
 import { refreshPluginUi } from "../plugins";
 import { getLocale, t, type StringKey } from "../i18n";
 import { LibraryStore } from "./LibraryStore";
+import "./Community.page.css";
 
 /** One store item (a GitHub repository with a kesher-plugin.json). */
 export interface StoreItem {

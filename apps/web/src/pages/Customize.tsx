@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { t } from "../i18n";
+import "./Customize.page.css";
 
 const ConnectionsPage = lazy(() => import("./Connections").then((m) => ({ default: m.ConnectionsPage })));
 const PluginsPage = lazy(() => import("./Plugins").then((m) => ({ default: m.PluginsPage })));

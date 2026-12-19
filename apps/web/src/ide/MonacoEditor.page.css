@@ -1,0 +1,2 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only MonacoEditor.tsx and what it loads use. */
+.kesher-monaco-overflow { position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 1000; }

@@ -7,6 +7,7 @@ import type { LiveState } from "./control-live-view";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import "./ControlSurface.page.css";
 
 /** The computer-control surface (design ChatControlSurface): a card in the message, and the live view in the panel. */
 

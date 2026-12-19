@@ -1,0 +1,47 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only GamesPage.tsx and what it loads use. */
+.project-saves { display: grid; gap: var(--sp-2); margin: 10px 0; }
+.project-save p { margin: var(--sp-1) 0; overflow-wrap: anywhere; }
+.project-save button { min-height: 40px; }
+.games-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--sp-3); }
+.games-card { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.games-head strong { overflow-wrap: anywhere; }
+.games-state { gap: var(--sp-2); flex-wrap: wrap; }
+.games-actions p { flex-basis: 100%; margin: 0; }
+.games-clash-banner { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 var(--sp-3); padding: 10px 14px; border-radius: 12px; border: 1px solid rgb(240 179 126 / .5); background: rgb(240 179 126 / .1); color: inherit; text-align: start; cursor: pointer; }
+.games-clash { border: 1px solid var(--border); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: var(--sp-2); }
+.games-sides { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.games-side { min-width: 0; background: var(--bg); border-radius: 8px; padding: var(--sp-2); }
+.games-side ul { margin: var(--sp-1) 0 0; padding-inline-start: var(--sp-4); overflow-wrap: anywhere; }
+.games-side p { margin: var(--sp-1) 0 0; }
+.games-waiting { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: var(--sp-1); }
+.games-agents { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0 0 var(--sp-3); }
+.games-agents-row { align-items: center; gap: 10px; }
+.games-agents select { min-height: 36px; }
+.games-search-box { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 0 0 var(--sp-3); padding: var(--sp-2) 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: inherit; text-align: start; cursor: text; }
+.games-search input[type="search"] { width: 100%; min-height: 44px; box-sizing: border-box; }
+.games-kinds { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.games-search-note { margin: 0; }
+.games-results ul { list-style: none; margin: var(--sp-1) 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.games-top-links { margin: -4px 0 var(--sp-2); }
+.games-cps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.games-cp { border: 1px solid var(--border); border-radius: 12px; min-width: 0; }
+.games-cp-meta { gap: 6px; align-items: center; }
+.games-cp-diff { max-height: 50vh; overflow: auto; }
+.games-cp-diff pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.games-cp-limits { border-top: 1px solid var(--border); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.games-cp-limits label { gap: 6px; align-items: center; }
+.games-cp-limits input[type="number"] { width: 6.5em; min-height: 40px; }
+.games-cp-limits button { min-height: 40px; }
+.games-code-head { gap: var(--sp-2); align-items: center; }
+.games-code-head h1 { margin: 0; overflow-wrap: anywhere; }
+.games-hit-name, .games-hit-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
+@media (max-width: 520px) {
+  .games-list { grid-template-columns: 1fr; }
+  .games-sides { grid-template-columns: 1fr; }
+}
+.games-night { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; margin-bottom: var(--sp-3); }
+.games-night-set { display: flex; flex-direction: column; gap: var(--sp-2); border-top: 1px solid var(--border); padding-top: var(--sp-2); }
+.games-night-switch { min-height: 44px; gap: var(--sp-2); flex-direction: row; align-items: center; font-size: var(--fs-3); color: var(--text); }
+.games-night-switch input { width: 20px; height: 20px; flex: none; }
+.games-night-opts { gap: var(--sp-3); padding-inline-start: 28px; }
+.games-night-log { margin: 0; max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }

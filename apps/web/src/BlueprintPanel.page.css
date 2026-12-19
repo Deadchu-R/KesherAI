@@ -1,0 +1,14 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only BlueprintPanel.tsx and what it loads use. */
+.bp-sf { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+.bp-sf-compare { display: flex; gap: 6px; align-items: center; padding: var(--sp-1) 10px 0; flex: none; }
+.bp-sf-compare select { min-width: 0; flex: 1; min-height: 40px; }
+.bp-sf-tabs { display: flex; gap: 6px; padding: 6px 10px; overflow-x: auto; flex: none; align-items: center; }
+.bp-sf-graphs { min-height: 40px; max-width: 45%; margin-inline-start: auto; }
+.bp-sf-canvas { flex: 1 1 55%; min-height: 220px; position: relative; overflow: hidden; touch-action: none; }
+.bp-sf-lower { flex: 0 1 auto; max-height: 42%; overflow: auto; display: grid; gap: var(--sp-2); padding: var(--sp-2) 10px; border-top: 1px solid var(--border); }
+.bp-sf-list { display: grid; gap: 6px; }
+.bp-sf-group { display: grid; gap: 2px; }
+.bp-sf-row { display: flex; justify-content: space-between; gap: var(--sp-2); min-height: 40px; align-items: center; text-align: start; background: var(--raised); border: 1px solid var(--border); border-radius: calc(8px * var(--r-scale, 1)); color: inherit; padding: var(--sp-1) 10px; }
+.bp-sf-change { display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: center; min-height: 40px; padding: 2px 10px; text-align: start; border-radius: calc(8px * var(--r-scale, 1)); background: var(--raised); }
+.bp-sf-change input { width: 22px; height: 22px; min-height: 0; margin: 0; padding: 0; }
+.blueprint-card { flex: none; height: auto; }

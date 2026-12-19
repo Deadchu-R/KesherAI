@@ -5,6 +5,7 @@ import { BlueprintCanvas, type GNode } from "./BlueprintCanvas";
 import { chatBlueprint } from "./blueprint-chat";
 import { getLocale, he$ } from "./i18n";
 import { Select } from "./ui/Select";
+import "./BlueprintChatPanel.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

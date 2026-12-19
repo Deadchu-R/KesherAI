@@ -1,0 +1,2 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only LeadSurface.tsx and what it loads use. */
+.lead-surface-card { display: flex; flex-direction: column; gap: var(--sp-2); align-items: stretch; min-width: 0; }

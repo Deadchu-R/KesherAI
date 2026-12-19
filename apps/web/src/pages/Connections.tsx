@@ -9,6 +9,7 @@ import { GitHubCard } from "../GitHubCard";
 import { TrainTag } from "../privacy";
 import { Select } from "../ui/Select";
 import { LocalEngineCard } from "../LocalEngineCard";
+import "./Connections.page.css";
 
 interface ProviderRow {
   id: string; type: string; name?: string; baseUrl?: string; location?: string;

@@ -5,6 +5,7 @@ import { toast } from "./library";
 import { closePanel, openSurface } from "./ArtifactPanel";
 import { lastPassWords, UPDATE_HOURS, type AutoUpdateState } from "./plugin-updates-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import "./PluginUpdates.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

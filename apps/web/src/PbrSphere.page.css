@@ -1,0 +1,2 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only PbrSphere.tsx and what it loads use. */
+.pbr-sphere-canvas { width: 100%; height: min(320px, 45vh); border-radius: var(--r-2); background: var(--raised); overflow: hidden; }

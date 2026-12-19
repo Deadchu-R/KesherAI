@@ -1,0 +1,5 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only ArchivedPage.tsx and what it loads use. */
+.archived-list { list-style: none; margin: var(--sp-3) 0 0; padding: 0; display: grid; gap: var(--sp-2); }
+.archived-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--sp-3); padding: 10px var(--sp-3); }
+.archived-title { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.archived-actions { display: flex; flex-wrap: wrap; gap: 6px; }

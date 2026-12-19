@@ -4,6 +4,7 @@ import { refreshPluginUi } from "../plugins";
 import { getLocale, t } from "../i18n";
 import { toast } from "../library";
 import { PluginStore } from "./PluginStore";
+import "./Plugins.page.css";
 
 interface Installed {
   id: string;

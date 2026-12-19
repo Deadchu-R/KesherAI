@@ -1,0 +1,5 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only ControlSurface.tsx and what it loads use. */
+.control-sf { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.control-head { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) 10px; flex: none; }
+.control-ask { display: flex; gap: var(--sp-2); padding: var(--sp-2) 10px; flex: none; border-top: 1px solid var(--border, #2a2f3a); }
+.control-ask input { flex: 1; min-width: 0; min-height: 44px; }

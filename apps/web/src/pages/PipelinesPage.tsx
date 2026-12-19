@@ -10,6 +10,7 @@ import { toast } from "../library";
 import { usePersonas } from "../Personas";
 import { RoutinesSection } from "../Routines";
 import { Select } from "../ui/Select";
+import "./PipelinesPage.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

@@ -5,6 +5,7 @@ import { diffCounts, stepZoom, type CanvasItem } from "./chat/canvas-items";
 import { PBR_ORDER } from "./chat/result-actions";
 import { getLocale, he$ } from "./i18n";
 import { clipboardWrite } from "./clipboard";
+import "./CanvasPanel.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 // The lit sphere loads three.js, so only when a PBR set is open.

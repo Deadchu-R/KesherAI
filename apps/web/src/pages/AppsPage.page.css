@@ -1,0 +1,18 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only AppsPage.tsx and what it loads use. */
+.apps-show-all { margin: var(--sp-1) 0 var(--sp-4); }
+.apps-page { max-width: 1080px; }
+.apps-search { width: min(420px, 100%); margin: var(--sp-2) 0 var(--sp-1); }
+.apps-group h2 { font-size: var(--fs-3); color: var(--muted); font-weight: 600; margin: var(--sp-5) 0 var(--sp-3); }
+.apps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--sp-3); }
+.app-tile { position: relative; display: flex; align-items: stretch; border-radius: var(--r-3); background: var(--panel); border: 1px solid var(--border); transition: border-color 0.15s, background 0.15s; }
+.app-tile:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: var(--panel-2); }
+.app-tile-main { flex: 1; display: flex; gap: var(--sp-3); align-items: center; padding: var(--sp-3) var(--sp-4); color: inherit; min-height: 64px; text-decoration: none; min-width: 0; }
+.app-tile-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: var(--r-2); background: var(--panel-2); font-size: var(--fs-5); color: var(--text-2); }
+.app-tile-text { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.app-tile-text small { color: var(--muted); font-size: var(--fs-2); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.app-tile-pin, .app-tile-on { align-self: center; margin-inline-end: var(--sp-2); background: none; border: 0; color: var(--muted); font-size: var(--fs-5); padding: var(--sp-2); border-radius: var(--r-1); min-width: 44px; min-height: 44px; }
+.app-tile-on { font-size: var(--fs-2); border: 1px solid var(--border); color: var(--text); }
+@media (max-width: 760px) {
+  .apps-grid { grid-template-columns: 1fr; }
+}
+.app-tile-pin { height: auto; }

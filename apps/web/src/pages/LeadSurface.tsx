@@ -3,6 +3,7 @@ import { getLocale, he$ } from "../i18n";
 import { useLeadLive } from "../lead-live";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import { ApprovalCard, LeadLive } from "./LeadLive";
+import "./LeadSurface.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

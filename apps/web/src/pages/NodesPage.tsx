@@ -5,6 +5,7 @@ import { getLocale, he$ } from "../i18n";
 import { ComfySection } from "../ComfySection";
 import { toast } from "../library";
 import { startPolling } from "../poll";
+import "./NodesPage.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

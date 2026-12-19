@@ -8,6 +8,7 @@ import { mixRoles, ROLE_EVENT, type Onboarding } from "./welcome-role";
 
 export { openWelcome, useRole, useRoleIds } from "./welcome-role";
 import { refreshParts, setParts, useParts } from "./parts";
+import "./Welcome.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const pick = <T,>(v: { en: T; he: T }) => (getLocale() === "he" ? v.he : v.en);

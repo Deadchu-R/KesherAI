@@ -1,5 +1,6 @@
 import { getLocale, he$ } from "./i18n";
 import { shortNumber, ticks, type ChartSpec } from "./chart";
+import "./ChartView.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 /** Series colours: the accent first, then colours that stay apart in both themes. */

@@ -1,0 +1,6 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only ComparePage.tsx and what it loads use. */
+.cmp-grid { display: grid; gap: var(--sp-3); flex: 1; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cmp-pane { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: calc(12px * var(--r-scale, 1)); background: var(--panel); min-height: 320px; max-height: 70vh; }
+.cmp-head { display: flex; gap: var(--sp-2); align-items: center; padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--border); font-size: 13px; }
+.cmp-head a { color: var(--text); font-weight: 600; text-decoration: none; }
+.cmp-foot { display: flex; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-top: 1px solid var(--border); }

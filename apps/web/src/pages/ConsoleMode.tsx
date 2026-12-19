@@ -7,6 +7,7 @@ import { startGamepad } from "../gamepad";
 import { LineIcon } from "../ui/Glyph";
 import { switchConsole, watchGameWhileAway } from "../console-switch";
 import { CONSOLE_TILES, gamePrompt, gridCols, gridMove, type ConsoleTile, type GameAsk, type PadDir } from "../console-mode";
+import "./ConsoleMode.page.css";
 // The chat loads when the console's game chat opens (this module stays in the first paint for PadHints' helpers).
 const ConversationPage = lazy(() => import("./Conversation").then((m) => ({ default: m.ConversationPage })));
 

@@ -14,8 +14,8 @@ styles.css .model-chip-auto
 styles.css .cc-banner a
 styles.css .nodes-ask button
 styles.css .ue-tabs button
-styles.css .welcome-tool-size
-styles.css .welcome-cats a
+Welcome.page.css .welcome-tool-size
+Welcome.page.css .welcome-cats a
 styles.css .settings-cats a
 styles.css .model-chip-device
 styles.css .script-pure
@@ -41,9 +41,9 @@ styles.css .pc-tabs > button
 styles.css .cr-chapter-names button
 styles.css .plugin-saved
 styles.css .item-card-open
-styles.css .design-label
+DesignBoard.page.css .design-label
 styles.css .video-chapters button
-styles.css .fgraph-fn
+FunctionGraph.page.css .fgraph-fn
 styles.css .browser-to-course
 styles.css .lens-over
 styles.css .study-where-spot > .muted
@@ -64,7 +64,7 @@ styles.css .hub-file .pill
 styles.css .cache-chip
 styles.css .train-tag
 styles.css .travel-table th, .travel-table td
-styles.css .code-sf-tools > button
+CodePanel.page.css .code-sf-tools > button
 styles.css .img-sf-tools .chip-text
 styles.css .bp-sf-tabs .chip-text
 styles.css .model-sf-tools > *, .scenes-tabs > button

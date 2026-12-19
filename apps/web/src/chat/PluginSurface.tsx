@@ -9,6 +9,7 @@ import { usePluginUi } from "../plugins";
 import { PluginFrame } from "../plugin-frame";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import { pluginAskMessage, pluginSurfaceId, readCardLive, writeCardLive, type SurfaceFrameEvent } from "../plugin-surfaces";
+import "./PluginSurface.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

@@ -7,6 +7,7 @@ import { acceptMessage, askNodeMessage, cardLine, comparable, diffMarks, graphTi
 import { summarizeChange } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import "./BlueprintPanel.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const narrow = () => matchMedia("(max-width: 1099px)").matches;

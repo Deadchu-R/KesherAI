@@ -1,0 +1,7 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only ClaudeImport.tsx and what it loads use. */
+.claude-import-cmd { flex-basis: 100%; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.85em; }
+.claude-import-hooks, .claude-import-hooks li, .claude-import-hooks p { min-width: 0; overflow-wrap: anywhere; }
+.claude-import-bar { position: sticky; bottom: 0; padding: 10px 0; background: var(--bg, inherit); flex-wrap: wrap; }
+@media (max-width: 480px) {
+  .claude-import-bar button { flex: 1 1 100%; }
+}

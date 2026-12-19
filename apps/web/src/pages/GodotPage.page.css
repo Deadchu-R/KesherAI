@@ -1,0 +1,4 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only GodotPage.tsx and what it loads use. */
+.godot-tree { background: var(--bg); border-radius: var(--r-2); padding: 10px var(--sp-3); line-height: 1.8; max-height: 360px; overflow: auto; text-align: left; }
+.godot-shot { width: 100%; border-radius: var(--r-2); border: 1px solid var(--border); }
+.godot-log { max-height: 280px; overflow: auto; white-space: pre-wrap; background: var(--bg); padding: 10px; border-radius: 8px; }

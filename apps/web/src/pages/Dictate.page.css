@@ -1,0 +1,4 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only Dictate.tsx and what it loads use. */
+.dictate-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--muted); flex: none; transition: transform .08s; }
+.dictate-msg { font-size: 13.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dictate-time { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }

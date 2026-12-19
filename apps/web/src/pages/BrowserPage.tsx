@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { BrowserPanel } from "../BrowserPanel";
 import { RemoteBrowserView } from "../RemoteBrowserView";
 import { BROWSER_START_EVENT, takeBrowserStart } from "../open-in-browser";
+import "./BrowserPage.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

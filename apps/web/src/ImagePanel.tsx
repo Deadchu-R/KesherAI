@@ -7,6 +7,7 @@ import { getLocale, he$ } from "./i18n";
 import { formatSize, regionFromDrag, regionMessage, resizeDims, toImagePoint, versionChain, type ImageInfo, type Region } from "./image-surface";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { useModels } from "./useModels";
+import "./ImagePanel.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const asset = (id: string) => withToken(`/api/assets/${id}`);

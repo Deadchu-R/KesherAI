@@ -7,6 +7,7 @@ import { getLocale, he$ } from "./i18n";
 import { languageOf } from "./ide/languages";
 import { toast } from "./library";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import "./CodePanel.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 /** Monaco, the full editor: its chunk loads only when the user presses Edit on a computer. */

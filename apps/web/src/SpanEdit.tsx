@@ -3,6 +3,7 @@ import { appliedSpan, bubblePlace, isEditShortcut, QUICK_ACTIONS, quickActionIns
 import { streamPost } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import "./SpanEdit.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

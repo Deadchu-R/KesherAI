@@ -13,6 +13,7 @@ import { getLocale, he$ } from "../i18n";
 import { createConversation, desktop, refreshLibrary, toast, useLibrary } from "../library";
 import { useModels } from "../useModels";
 import { Select } from "../ui/Select";
+import "./CodeHome.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

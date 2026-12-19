@@ -1,0 +1,6 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only GeminiCodeTab.tsx and what it loads use. */
+.gcode-tab, .gcode-row, .gcode-agent, .gcode-add, .gcode-field { min-width: 0; }
+.gcode-row, .gcode-agents, .gcode-add { overflow: hidden; }
+.gcode-field input, .gcode-field textarea, .gcode-field select { width: 100%; max-width: 100%; box-sizing: border-box; }
+.gcode-add summary { cursor: pointer; overflow-wrap: anywhere; }
+.gcode-ok { color: var(--good); }

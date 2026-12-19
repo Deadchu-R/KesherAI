@@ -8,6 +8,7 @@ import { CompanionPhoneLink } from "./CompanionPhoneLink";
 import { CompanionConnection } from "./CompanionConnection";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import { startPolling } from "../poll";
+import "./CompanionPage.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const GB = 1024 ** 3;

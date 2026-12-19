@@ -22,6 +22,7 @@ import { setProjectTypes, suggestAt, bracketProblems, missingUsings } from "./cs
 import type { EditorHandle, EditorProps } from "./editor-types";
 import { LspLite, type LspDiag } from "./lsp-lite";
 import { fileUri } from "./lsp-uri";
+import "./TouchEditor.page.css";
 
 /** CodeMirror's language for Monaco's language id. */
 function langExt(id: string): Extension {

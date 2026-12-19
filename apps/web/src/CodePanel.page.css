@@ -1,0 +1,35 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only CodePanel.tsx and what it loads use. */
+.code-sf { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.code-sf-tabs { display: flex; overflow-x: auto; background: var(--bg); border-bottom: 1px solid var(--border); flex: none; }
+.code-sf-tab { display: inline-flex; align-items: center; flex: none; border-inline-end: 1px solid var(--border); font-size: 13px; }
+.code-sf-tab > button { border: 0; background: none; color: var(--text-2); padding: 7px var(--sp-1) 7px var(--sp-3); max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.code-sf-tab .code-sf-x { padding: 7px 10px 7px var(--sp-1); color: var(--muted); min-width: 28px; }
+.code-sf-tools { display: flex; align-items: center; gap: var(--sp-1); padding: var(--sp-1) var(--sp-2); flex: none; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+.code-sf-seg { display: inline-flex; padding: 2px; gap: 2px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.code-sf-seg > button { border: 0; background: none; color: var(--muted); padding: 3px 10px; border-radius: 7px; }
+.code-sf-main { direction: ltr; display: flex; flex: 1; min-height: 0; position: relative; }
+.code-sf-side { flex: 0 0 200px; overflow: auto; border-inline-end: 1px solid var(--border); background: var(--panel-2); padding: var(--sp-1) 0; }
+.code-sf-pre { margin: 0; padding: 6px 0; font: 12.5px/1.55 ui-monospace, "Cascadia Code", Menlo, Consolas, monospace; color: var(--text); }
+.code-row { display: flex; content-visibility: auto; contain-intrinsic-size: auto 19px; }
+.code-ln { flex: none; width: 3.6em; padding-inline-end: var(--sp-3); text-align: right; color: var(--muted); user-select: none; }
+.code-tx { white-space: pre; padding-inline-end: var(--sp-4); }
+.code-flash { background: var(--accent-soft); }
+.code-sf-text { width: 100%; height: 100%; min-height: 50vh; box-sizing: border-box; border: 0; border-radius: 0; resize: none; background: var(--bg); color: var(--text); font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; padding: var(--sp-2); white-space: pre; overflow: auto; }
+.code-sf-search { display: flex; flex-direction: column; gap: var(--sp-1); padding: 6px; }
+.code-sf-search input[type="search"] { width: 100%; box-sizing: border-box; }
+.code-hit { height: auto; min-height: 28px; white-space: normal; padding-block: 3px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+.code-ln-n { margin-inline-start: auto; font-size: var(--fs-1); padding-inline: 6px; }
+.code-kind { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-size: 10px; text-transform: uppercase; }
+.code-sf-ask { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px var(--sp-2); border-top: 1px solid var(--border-strong); background: var(--panel-2); flex: none; }
+.code-sf-ask input { flex: 1 1 160px; min-width: 0; }
+.code-diff { padding: var(--sp-2); display: flex; flex-direction: column; gap: 10px; font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+.code-hunk { border: 1px solid var(--border-strong); border-radius: var(--radius-sm); overflow: hidden; }
+.code-hunk > header { display: flex; align-items: center; gap: var(--sp-1); padding: 3px var(--sp-2); background: var(--panel-2); font-family: inherit; }
+.code-pair { display: grid; grid-template-columns: 1fr 1fr; }
+@media (max-width: 700px) {
+  .code-sf-side { position: absolute; inset-block: 0; inset-inline-start: 0; width: min(82vw, 300px); z-index: 3; box-shadow: var(--shadow-2); }
+  .code-sf-tools { flex-wrap: nowrap; overflow-x: auto; }
+  .code-sf-tools > button { white-space: nowrap; min-height: 36px; }
+}
+.code-card { flex-wrap: wrap; }
+.code-card small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

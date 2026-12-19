@@ -13,6 +13,7 @@ import { clipboardWrite } from "../clipboard";
 import { closePanel } from "../ArtifactPanel";
 import type { SurfacePanelProps } from "../surfaces";
 import type { Proposal } from "./GeminiDesigns";
+import "./DesignPublishFolder.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 const when = (iso: string) => new Date(iso).toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB", { dateStyle: "short", timeStyle: "short" });

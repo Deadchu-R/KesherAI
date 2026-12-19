@@ -16,6 +16,7 @@ import { toast } from "./library";
 import { L, StateNote, StatusCard, StatusPanel, useLive } from "./StatusSurfaceShell";
 import { loadState } from "./status-surfaces-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import "./ModelLifecycle.page.css";
 
 /** One llama-server (core llama-procs.ts `ProcView`). */
 export interface ProcRow {

@@ -1,0 +1,6 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only UpdatesPage.tsx and what it loads use. */
+.update-ready { border: 1px solid var(--line); border-radius: 14px; padding: var(--sp-3) 14px; background: var(--panel-2, var(--panel)); }
+.update-rollback { border: 1px solid var(--line); border-radius: 12px; padding: var(--sp-2) var(--sp-3); }
+.ready-checks { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); font-size: 13px; }
+.ready-checks span { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.ready-checks span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--good); }

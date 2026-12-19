@@ -7,6 +7,7 @@ import { startPolling } from "./poll";
 import { REMOTE_TOKEN_KEY, cardCanWake, remoteCardLine, type RemoteCardStatus } from "./remote-surface";
 import { WAKE_ON_MS, WAKE_WAIT_MS, wakeStep, type WakeEvent, type WakeState } from "./remote-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import "./RemoteSurface.page.css";
 
 /** The remote-control surface: a card in the message, and the page (monitor picker, live picture, taps) in the panel. */
 

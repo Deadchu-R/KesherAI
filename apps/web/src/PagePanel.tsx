@@ -7,6 +7,7 @@ import { usePluginUi } from "./plugins";
 import { PluginFrame } from "./plugin-frame";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { glanceLevel, glanceLine, healthGlance, type HealthSnapshot } from "./health-glance";
+import "./PagePanel.page.css";
 
 const StudyPage = lazy(() => import("./pages/StudyPage").then((m) => ({ default: m.StudyPage })));
 const CanvasPage = lazy(() => import("./pages/CanvasPage").then((m) => ({ default: m.CanvasPage })));

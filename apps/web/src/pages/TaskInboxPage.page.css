@@ -1,0 +1,92 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only TaskInboxPage.tsx and what it loads use. */
+.assign-list { display: flex; flex-direction: column; gap: var(--sp-1); background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 6px; min-width: min(260px, 100%); }
+.assign-list .assign-opt { display: flex; gap: var(--sp-2); align-items: flex-start; text-align: start; height: auto; min-height: 44px; padding: var(--sp-2) 10px; white-space: normal; line-height: 1.35; width: 100%; box-sizing: border-box; }
+.assign-list .assign-only { display: flex; gap: var(--sp-2); align-items: flex-start; padding: var(--sp-2) 6px var(--sp-1); border-top: 1px solid var(--border); line-height: 1.35; cursor: pointer; }
+.assign-list .assign-only input { flex: none; width: 22px; height: 22px; margin: 0; }
+.assign-list .assign-models { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px var(--sp-1) 2px; border-top: 1px solid var(--border); }
+.tinbox-model { display: block; overflow-wrap: anywhere; margin-top: 2px; }
+.assign-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.assign-t > span { display: block; line-height: 1.35; }
+.tinbox-wl-item { display: flex; gap: var(--sp-2); align-items: flex-start; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: var(--sp-2); }
+.tinbox-wl-t { min-width: min(220px, 100%); overflow-wrap: anywhere; }
+.tinbox-status { gap: var(--sp-2); }
+.tinbox-terms { border-inline-start: 3px solid var(--accent); padding-inline-start: 10px; }
+.tinbox-quota { border-color: rgb(242 182 109 / 0.45); }
+.tinbox-ask { border-color: rgb(152 163 255 / 0.5); background: var(--accent-soft); }
+.tinbox-ask p { margin: var(--sp-1) 0; }
+.tinbox-goal { white-space: pre-wrap; overflow-wrap: anywhere; margin: 2px 0; }
+.tinbox-table { padding: 0; overflow: hidden; }
+.tinbox-row { display: grid; grid-template-columns: 96px minmax(200px, 2fr) 124px 124px minmax(0, 1fr) minmax(0, 210px); gap: var(--sp-3); align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.tinbox-row:last-child { border-bottom: none; }
+.tinbox-th { background: var(--panel-2); }
+.tinbox-empty { padding: 14px; margin: 0; }
+.tinbox-id { overflow: hidden; text-overflow: ellipsis; font-family: ui-monospace, monospace; font-size: var(--fs-1); }
+.tinbox-title { min-width: 0; }
+.tinbox-from { color: #c3a6ff; }
+.tinbox-moved { color: #8fd3ff; overflow-wrap: anywhere; }
+.tinbox-chain { color: #c9b6ff; overflow-wrap: anywhere; }
+.tinbox-branch { font-family: ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tinbox-actions { gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.tinbox-actions button { height: 30px; padding: 0 10px; font-size: 13px; }
+.tinbox-st-link { text-decoration: none; max-width: 100%; overflow-wrap: anywhere; min-height: 24px; }
+.tinbox-st-link:hover { filter: brightness(1.15); }
+.tinbox-legend { gap: 14px; color: var(--text-2); }
+.tinbox-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.tinbox-cols h2, .tinbox-task h2 { margin: 0; font-size: 16px; }
+.tinbox-task h1 { margin: 0; font-size: var(--fs-6); flex: 1 1 24ch; min-width: min(24ch, 100%); }
+.tinbox-plan { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--sp-1); font-size: 13.5px; }
+.tinbox-diff { direction: ltr; text-align: left; margin: 0; padding: var(--sp-2) 0; max-height: 420px; overflow: auto; background: #0e0e10; border-radius: var(--radius-sm); font: 12px/1.6 ui-monospace, monospace; color: #d6d6dc; }
+.tinbox-diff div { padding: 0 var(--sp-3); white-space: pre; }
+.tinbox-check { gap: var(--sp-2); padding: var(--sp-1) 0; border-bottom: 1px solid var(--border); }
+.tinbox-order { margin-top: 2px; }
+.tinbox-auto { margin-inline-start: 6px; padding: 0 6px; border-radius: var(--r-pill); border: 1px solid var(--border-strong); font-size: 10.5px; opacity: 0.85; }
+@media (max-width: 760px) {
+  .tinbox-th { display: none; }
+  .tinbox-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title title" "ex st" "branch branch" "act act"; gap: 6px var(--sp-2); padding: var(--sp-3); }
+  .tinbox-row .tinbox-id { display: none; }
+  .tinbox-row .tinbox-title { grid-area: title; }
+  .tinbox-row > span:nth-child(3) { grid-area: ex; }
+  .tinbox-row > span:nth-child(4) { grid-area: st; justify-self: end; }
+  .tinbox-row .tinbox-branch { grid-area: branch; }
+  .tinbox-row .tinbox-actions { grid-area: act; justify-content: flex-start; }
+  .tinbox-cols { grid-template-columns: minmax(0, 1fr); }
+  .tinbox-legend { display: grid; gap: 6px; }
+}
+.tinbox-runbtn { min-height: 34px; min-width: 104px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.tinbox-runcount { gap: 6px; flex-wrap: nowrap; }
+.tinbox-runall { align-items: center; gap: 10px; margin-bottom: var(--sp-2); }
+.tinbox-askbtns { min-height: 40px; align-items: center; }
+.tinbox-doing-list { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 2px; }
+.tinbox-bar { height: 6px; border-radius: 3px; background: var(--raised); overflow: hidden; }
+.tinbox-bar > i { display: block; height: 100%; background: var(--accent); transition: width .4s; }
+.tinbox-meter { display: grid; gap: 3px; min-width: 0; margin-top: 2px; }
+.tinbox-meter .tinbox-steps { overflow-wrap: anywhere; }
+.tinbox-agq { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.model-pick { position: relative; display: inline-block; }
+.code-tab h2 { font-size: 1rem; margin: 0.5rem 0 0; }
+.code-settings label { gap: 0.5rem; align-items: flex-start; }
+.dtab-row, .dtab-task { min-width: 0; overflow-wrap: anywhere; }
+.dtab-main { min-width: 0; }
+.dtab-head { gap: 6px; min-width: 0; align-items: center; }
+.dtab-title { min-width: 0; overflow-wrap: anywhere; }
+.dtab-more { align-self: flex-start; min-height: 44px; }
+.dtab-task { color: inherit; text-decoration: none; }
+.dtab-prompt { min-width: 0; }
+.dtab-prompt textarea { width: 100%; font-size: 16px; resize: vertical; }
+.tinbox-cats { gap: 6px; }
+.tinbox-search { gap: 6px; align-items: center; min-width: 0; }
+.tinbox-search input { min-width: 0; min-height: 44px; box-sizing: border-box; }
+.tinbox-approve-row { gap: var(--sp-2); align-items: center; min-width: 0; }
+.tinbox-approve-t { min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tinbox-approve-row button { flex: none; min-height: 44px; }
+.dtab-thumb-btn { padding: 0; border: 0; background: none; min-width: 44px; min-height: 44px; flex: none; cursor: pointer; border-radius: var(--radius-sm); }
+.dtab-title { text-align: start; min-height: 44px; }
+.dtab-sheet { width: min(430px, 100%); }
+.dtab-sheet.dtab-sheet-wide { width: min(1100px, 100%); }
+.dtab-vp button, .dtab-notes-btn { min-height: 44px; min-width: 44px; }
+.dtab-preview { overflow: auto; max-width: 100%; }
+.dtab-zoom button { min-height: 44px; min-width: 44px; }
+.dtab-zoom-pct { min-width: 48px; text-align: center; font-variant-numeric: tabular-nums; }
+.dtab-sheet.dtab-full { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; border: 0; }
+.dtab-full .dtab-preview { flex: 1; min-height: 0; }
+.dtab-notes { white-space: pre-wrap; margin: 0; }

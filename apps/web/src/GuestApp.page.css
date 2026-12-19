@@ -1,0 +1,18 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only GuestApp.tsx and what it loads use. */
+.guest-page { max-width: 720px; margin: 0 auto; padding: 0 var(--sp-3) var(--sp-5); min-height: 100vh; background: var(--bg); color: var(--text); }
+.guest-bar { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 10px 0; border-bottom: 1px solid var(--border); gap: var(--sp-2); }
+.guest-join { margin-top: 15vh; padding: 18px; }
+.guest-title { font-size: 20px; }
+.guest-list, .guest-chat-view { padding-top: var(--sp-3); }
+.guest-chat { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--sp-3); text-align: start; width: 100%; }
+.guest-compose { position: sticky; bottom: 0; background: var(--bg); padding: var(--sp-2) 0; gap: var(--sp-2); align-items: flex-end; }
+.guest-compose textarea { flex: 1; min-width: 0; resize: vertical; }
+.guest-tabs { margin-top: 10px; }
+.guest-scene { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-1); padding: var(--sp-3); text-align: start; width: 100%; height: auto; min-height: 64px; }
+.guest-scene-top { gap: var(--sp-2); align-items: center; min-width: 0; }
+.guest-scene-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guest-scene-page { display: flex; flex-direction: column; height: 100vh; height: 100dvh; background: var(--bg); color: var(--text); }
+.guest-scene-page .guest-bar { padding: var(--sp-2) var(--sp-3); }
+.guest-scene-frame { flex: 1; min-height: 0; }
+.guest-from { display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+.guest-writing { opacity: 0.85; }

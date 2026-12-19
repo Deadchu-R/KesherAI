@@ -1,0 +1,13 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only StremioPage.tsx and what it loads use. */
+.stremio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--sp-3); }
+.stremio-pick { display: flex; flex-direction: column; gap: var(--sp-1); color: inherit; text-decoration: none; min-width: 0; }
+.stremio-pick img, .stremio-noposter { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: calc(8px * var(--r-scale, 1)); background: var(--panel-2); }
+.stremio-pick strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stremio-rate > input { flex: 1 1 180px; min-width: 0; }
+@media (max-width: 640px) {
+  .stremio-rate > input { flex-basis: 100%; }
+}
+.stremio-conn { padding: 0.65rem 0.75rem; gap: 0.45rem; }
+.stremio-conn input { min-width: 0; flex: 1 1 10rem; }
+.trakt-code { padding: 0.6rem 0.75rem; display: flex; flex-direction: column; gap: 0.25rem; border-color: var(--accent); }
+.stremio-ok { color: var(--good); font-weight: 600; margin: 0; }

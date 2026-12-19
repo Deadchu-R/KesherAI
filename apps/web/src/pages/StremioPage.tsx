@@ -4,6 +4,7 @@ import { api, isRemote, withToken } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { clipboardWrite } from "../clipboard";
+import "./StremioPage.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

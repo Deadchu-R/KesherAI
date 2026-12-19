@@ -21,6 +21,7 @@ import { EngineDiagnosticsCard } from "../EngineDiagnosticsCard";
 import type { HealthSnapshot } from "../health-glance";
 import { Segmented } from "../ui/Segmented";
 import { EmptyState, ErrorRetry, LoadingRows } from "../ui/StateViews";
+import "./HealthPage.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const PHONE_VERSION_URL = "https://github.com/Deadchu-R/KesherAI/releases/download/android-latest/android-version.json";

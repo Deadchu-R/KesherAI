@@ -1,0 +1,23 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only Models.tsx and what it loads use. */
+.rec-grid { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.engine-row { gap: var(--sp-3); }
+.hw-line { margin: 0; }
+@media (max-width: 600px) {
+  .moe-repo { display: inline-flex; align-items: center; min-height: 40px; }
+}
+.gpu-check { margin-top: var(--sp-1); }
+.gpu-check > summary { cursor: pointer; }
+.gpu-check pre { max-height: 220px; overflow: auto; white-space: pre-wrap; }
+.loaded-now { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); background: var(--panel); border: 1px solid var(--border-strong); border-radius: var(--radius); }
+.loaded-now > div { display: flex; flex-direction: column; min-width: 0; }
+.loaded-now strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.loaded-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); flex: none; }
+.loaded-now-list { display: flex; flex-direction: column; gap: var(--sp-2); }
+.models-move { padding: var(--sp-3) 14px; border-radius: 10px; background: var(--surface-2, #1f1f22); }
+.models-move progress { width: 100%; }
+.moe-tune-line { flex-basis: 100%; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.harness-dialog { width: min(520px, calc(100vw - 16px)); }
+.harness-title, .harness-wrap { overflow-wrap: anywhere; min-width: 0; }
+.harness-row { flex-wrap: wrap; }
+.moe-catalog-row { min-width: 0; max-width: 100%; padding-block: 6px; border-top: 1px solid var(--border); }
+.moe-catalog-row:first-child { border-top: 0; }

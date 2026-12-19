@@ -1,0 +1,2 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only ComputerHelp.tsx and what it loads use. */
+.computer-help-option { padding-inline-start: 10px; border-inline-start: 2px solid var(--border, #8884); gap: 4px; }

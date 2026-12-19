@@ -1,0 +1,30 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only SlidesPage.tsx and what it loads use. */
+.slides-editor { display: flex; flex-direction: column; gap: 10px; }
+.slides-name { font-weight: 700; font-size: var(--fs-5); min-width: 120px; }
+.slides-work { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 760px) {
+  .slides-work { grid-template-columns: 1fr; }
+  .slides-thumbs { flex-direction: row !important; overflow-x: auto; order: 2; }
+  .slides-thumbs li { flex: 0 0 140px; }
+}
+.slides-thumbs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); max-height: 75vh; overflow-y: auto; }
+.slides-thumbs button { display: flex; gap: 6px; align-items: flex-start; width: 100%; padding: 2px; border: 2px solid transparent; border-radius: 8px; background: none; }
+.slides-main { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.slides-tools { flex-wrap: wrap; gap: 6px; }
+.slides-notes { display: flex; flex-direction: column; gap: var(--sp-1); }
+.slide-title { font-size: 5.2cqw; font-weight: 800; line-height: 1.2; color: var(--fg); }
+.slide-sub { font-size: 3cqw; color: var(--accent); }
+.slide-quote { font-size: 4.6cqw; font-style: italic; line-height: 1.4; }
+.slide-center { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 4%; }
+.slide-list { font-size: 3.2cqw; line-height: 1.7; margin: 0; padding-inline-start: 1.2em; white-space: pre-wrap; }
+div.slide-list { padding-inline-start: 0; }
+.slide-list li::marker { color: var(--accent); }
+.slide-pic { margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2%; min-height: 0; }
+.slide-pic img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; }
+.slide-pic figcaption { font-size: 2.2cqw; color: var(--muted); }
+.slide-edit { outline: 1px dashed transparent; border-radius: 4px; min-height: 1.2em; cursor: text; }
+.slide-edit:hover, .slide-edit:focus { outline-color: var(--accent); }
+.slide-edit:empty::before { content: attr(data-placeholder); color: var(--muted); opacity: 0.6; }
+.slides-present { position: fixed; inset: 0; z-index: 9000; background: #000; display: flex; align-items: center; justify-content: center; }
+.slides-present-count { position: fixed; bottom: 10px; inset-inline-end: 16px; color: #fff8; font-size: 13px; }
+.slides-present-notes { position: fixed; bottom: 0; inset-inline: 0; margin: 0; padding: var(--sp-3) 20px; background: #000c; color: #fff; font-size: var(--fs-4); }

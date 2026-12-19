@@ -12,6 +12,7 @@ import { SpanEdit } from "./SpanEdit";
 import { DocsPage, printDoc, saveOffice } from "./pages/DocsPage";
 import { SheetsPage } from "./pages/SheetsPage";
 import { downloadPptx, printDeckPdf, SlidesPage, SlideView } from "./pages/SlidesPage";
+import "./DocPanel.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

@@ -11,6 +11,7 @@ import { Select } from "../ui/Select";
 import { startPolling } from "../poll";
 import { phaseText } from "../chat/ChatLive";
 import type { JobProgress } from "@kesher/shared";
+import "./Images.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

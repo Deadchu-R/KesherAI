@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast, useLibrary } from "../library";
 import { LoadState } from "../ui/LoadState";
 import { EmptyState } from "../ui/StateViews";
+import "./TasksPage.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

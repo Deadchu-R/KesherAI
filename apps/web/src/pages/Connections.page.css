@@ -1,0 +1,34 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only Connections.tsx and what it loads use. */
+.mcp-list { display: flex; flex-direction: column; gap: 10px; }
+.mcp-tools { list-style: none; margin: var(--sp-1) 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow: auto; }
+.mcp-tools p { margin: 0 26px 0 0; }
+.mcp-presets { display: grid; gap: var(--sp-2); grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.mcp-preset { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); text-align: start; padding: var(--sp-3); height: auto; white-space: normal; }
+.mcp-preset.card-like { border: 1px solid var(--border); border-radius: calc(12px * var(--r-scale, 1)); background: var(--panel-2); }
+.mcp-preset.card-like button { margin-top: 6px; align-self: flex-start; }
+.gh-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 30px; letter-spacing: .18em; text-align: center; margin: var(--sp-1) 0; padding: 14px; border-radius: calc(12px * var(--r-scale, 1)); background: var(--panel-2); border: 1px solid var(--border-strong); user-select: all; }
+.mcp-found summary { cursor: pointer; }
+.mcp-found-cmd { overflow-wrap: anywhere; opacity: .85; display: block; }
+.claude-drop { border: 1px dashed var(--border); border-radius: var(--r-2); padding: var(--sp-4); background: none; color: var(--muted); text-align: center; }
+.claude-market-plugin { align-items: flex-start; padding: 6px 0; }
+.claude-market-adds { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin-top: 2px; overflow-wrap: anywhere; min-width: 0; }
+.claude-adds { max-height: 90dvh; overflow-y: auto; }
+.claude-hooks { border: 1px solid var(--border); border-radius: var(--r-2); padding: 10px; }
+.claude-adds { gap: var(--sp-2); }
+.conn-grid { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+@media (max-width: 480px) {
+  .conn-grid { grid-template-columns: 1fr; }
+}
+.conn-row { display: flex; align-items: center; gap: var(--sp-3); padding: 14px var(--sp-4); background: var(--panel); border: 1px solid var(--border-strong); border-radius: var(--radius); min-width: 0; }
+.conn-mark { width: 40px; height: 40px; flex: none; border-radius: var(--radius-sm); background: var(--raised); color: var(--accent); display: grid; place-items: center; font-weight: 700; }
+.conn-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.conn-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conn-state { font-size: 12px; white-space: nowrap; }
+.mcp-signin-line { overflow-wrap: anywhere; }
+.gh-scopes { margin: 0; padding-inline-start: 18px; display: grid; gap: 2px; }
+.gh-scopes code { font-size: 12px; }
+.gh-repos { overflow-wrap: anywhere; }
+.gh-clone-list { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; display: grid; gap: var(--sp-1); }
+.gh-clone-list li { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; padding: 6px var(--sp-2); border: 1px solid var(--border); border-radius: calc(8px * var(--r-scale, 1)); }
+.gh-clone-list .gh-clone-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.gh-clone-list button { flex: none; }

@@ -1,0 +1,17 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only ContextPanel.tsx and what it loads use. */
+.ctx-bar { display: flex; height: 10px; border-radius: var(--r-pill); background: var(--raised); overflow: hidden; }
+.ctx-bar span { display: block; height: 100%; }
+.ctx-sys { background: hsl(265 60% 70%); }
+.ctx-tools { background: hsl(190 55% 55%); }
+.ctx-msgs { background: var(--accent); }
+.ctx-legend { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
+.ctx-legend i { display: inline-block; width: 10px; height: 10px; border-radius: calc(3px * var(--r-scale, 1)); vertical-align: -1px; }
+.ctx-panel details > summary { cursor: pointer; font-size: 13px; }
+.ctx-tools-list { list-style: none; margin: 6px 0 0; padding: 0; columns: 2; font-size: 12px; }
+.ctx-tools-list li { display: flex; justify-content: space-between; gap: var(--sp-2); padding: 2px var(--sp-2); break-inside: avoid; }
+.ctx-msgs-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ctx-msgs-list summary { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: baseline; padding: var(--sp-1) 6px; border-radius: var(--r-1); }
+.ctx-msgs-list summary:hover { background: var(--raised); }
+.ctx-role { font-size: 12px; font-weight: 600; }
+.ctx-preview { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; }
+.ctx-panel > * { flex-shrink: 0; }

@@ -25,6 +25,7 @@ import { PlayTests } from "../engine/PlayTests";
 import { Select } from "../ui/Select";
 import type { BpCompileMessage } from "@kesher/shared";
 import { startPolling } from "../poll";
+import "./UnrealPage.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

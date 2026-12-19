@@ -6,6 +6,7 @@ import { ModelMenu } from "../ModelMenu";
 import { PromptTextarea, expandSlash } from "../SlashMenu";
 import { useModels } from "../useModels";
 import { RichText } from "../RichText";
+import "./ComparePage.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

@@ -1,0 +1,15 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only MemoryPage.tsx and what it loads use. */
+.memory-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.memory-list li { padding: var(--sp-2) 10px; border-radius: var(--r-2); background: var(--raised, #ffffff08); gap: var(--sp-2); }
+.memory-page .memory-group { margin-top: 14px; gap: var(--sp-2); }
+.memory-topic h3 { margin: 0; font-size: 1em; }
+.memory-add { flex-wrap: wrap; gap: 6px; }
+.memory-add input:first-child { flex: 0 1 150px; min-width: 110px; }
+.memory-list li { gap: var(--sp-2); align-items: center; flex-wrap: wrap; }
+.memory-search { width: 100%; margin-top: var(--sp-3); }
+.memory-topic-bar { flex-wrap: wrap; gap: 6px 10px; }
+.memory-topic-bar h3 { min-width: min(100%, 9em); overflow-wrap: anywhere; }
+.memory-topic-bar select, .memory-move { max-width: 140px; font-size: 13px; padding-block: 2px; }
+.memory-page .memory-list li { flex-wrap: wrap; }
+.memory-recap { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
+.memory-recap h2 { margin: 0; }

@@ -8,6 +8,7 @@ import { SceneLive } from "./SceneLive";
 import { ENGINE_TITLE, changeMarks, objectAskMessage, sceneModel, sceneSummary, type HNode, type SceneEvent, type SceneModel } from "./scene-surface";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import "./scene-diff.css";
+import "./ScenesPanel.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const KIND: Record<SceneObjectChange["kind"], [string, string]> = { added: ["נוסף", "Added"], removed: ["נמחק", "Removed"], changed: ["משתנה", "Changed"] };

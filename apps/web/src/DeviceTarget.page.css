@@ -1,0 +1,8 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only DeviceTarget.tsx and what it loads use. */
+.device-target-kinds { gap: 6px; }
+.device-target-kinds button { min-height: 44px; }
+.device-target-answer { margin: 0; overflow-wrap: anywhere; }
+.device-target-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.device-target-list li, .device-target-lines span { overflow-wrap: anywhere; min-width: 0; }
+.device-target-choice { min-width: 0; gap: 6px; }
+.device-target-choice button { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }

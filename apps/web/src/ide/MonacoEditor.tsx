@@ -8,6 +8,7 @@ import { registerInlineSuggestions } from "./inline-suggest";
 import { ideLook, onIdeLook, type IdeLook } from "./ide-look";
 
 import type { EditorHandle, EditorProps } from "./editor-types";
+import "./MonacoEditor.page.css";
 
 /** Monaco's floating parts (suggestions, hovers) go here: outside the editor's clipping, and left to right even in a Hebrew page (else their text is pushed out of view). */
 let overflowHost: HTMLElement | undefined;

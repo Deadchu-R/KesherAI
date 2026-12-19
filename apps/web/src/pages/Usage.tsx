@@ -4,6 +4,7 @@ import { tokens } from "../CoachPanel";
 import { useModels } from "../useModels";
 import { ModelMenu, shortModelName } from "../ModelMenu";
 import { getLocale, he$, t } from "../i18n";
+import "./Usage.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

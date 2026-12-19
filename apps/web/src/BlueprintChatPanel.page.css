@@ -1,0 +1,4 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only BlueprintChatPanel.tsx and what it loads use. */
+.bp-chat-panel { margin: var(--sp-2) var(--sp-3); padding: 10px var(--sp-3); gap: var(--sp-2); display: flex; flex-direction: column; }
+.bp-chat-head { gap: var(--sp-2); align-items: center; flex-wrap: wrap; }
+.bp-chat-head select { min-width: 0; flex: 1 1 140px; }

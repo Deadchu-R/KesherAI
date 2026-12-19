@@ -28,6 +28,7 @@ import { ModelFolders } from "../ModelFolders";
 import { RouterModelCard } from "../settings/AutoModelSection";
 import { standbyText, useStandby } from "../standby";
 import { Segmented } from "../ui/Segmented";
+import "./Models.page.css";
 
 interface Recommended {
   id: string; name: string; repo: string; sizeGb: number; goodForCode: boolean; downloaded: boolean;

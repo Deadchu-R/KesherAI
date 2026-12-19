@@ -1,0 +1,8 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only PluginSurface.tsx and what it loads use. */
+.plugin-ask-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: var(--sp-2); border-top: 1px solid var(--border); flex: none; }
+.plugin-ask-sel { flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plugin-ask-bar input { flex: 1; min-width: 0; }
+.plugin-saved { white-space: nowrap; }
+.plugin-item-card { align-items: stretch; }
+.plugin-card-frame { flex: 1; min-width: 0; height: 64px; }
+.plugin-card-static { margin: 0; height: 100%; display: flex; align-items: center; gap: var(--sp-2); padding: 0 10px; overflow: hidden; }

@@ -1,0 +1,5 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only PartsPage.tsx and what it loads use. */
+.parts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--sp-3); margin-top: 14px; }
+.part-icon { font-size: 20px; }
+.part-simple { gap: var(--sp-3); align-items: center; margin-bottom: 10px; }
+.part-simple input { width: auto; min-height: 0; }

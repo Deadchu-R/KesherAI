@@ -3,6 +3,7 @@ import { api, withToken } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { desktop, toast } from "../library";
 import { clipboardWrite } from "../clipboard";
+import "./LensPage.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type Action = "ask" | "search" | "translate" | "summarize" | "text";

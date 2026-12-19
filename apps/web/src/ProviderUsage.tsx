@@ -16,6 +16,7 @@ import { getLocale, he$ } from "./i18n";
 import { barView, failuresOf, inWords, otherFailures, parseUsage, tokensToday, USAGE_SIDES, usageLine, type UsageData, type Words } from "./provider-usage";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { LoadingRows } from "./ui/StateViews";
+import "./ProviderUsage.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const W = (w: Words) => L(w.he, w.en);

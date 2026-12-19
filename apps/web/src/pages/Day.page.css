@@ -1,0 +1,70 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only Day.tsx and what it loads use. */
+.day-page { max-width: 1180px; }
+.day-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.day-nav { display: flex; align-items: center; gap: var(--sp-1); }
+.day-nav input[type="date"] { width: auto; }
+.rec-pill { display: inline-flex; align-items: center; gap: 7px; padding: var(--sp-1) 11px; border-radius: var(--r-pill); border: 1px solid var(--border-strong); color: var(--muted); font-size: 13px; }
+.rec-pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.day-tabs { margin-bottom: 18px; }
+.day-empty { padding: 40px 0; text-align: center; }
+.day-intro { max-width: 640px; margin: 40px auto; display: flex; flex-direction: column; gap: var(--sp-4); }
+.day-intro h1 { font-size: 34px; letter-spacing: -.02em; margin: 0; }
+.day-intro .lede { font-size: 17px; line-height: 1.65; color: var(--text); margin: 0; }
+.day-promises { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: var(--sp-2); color: var(--muted); line-height: 1.55; }
+.day-settings { margin-bottom: var(--sp-4); }
+.day-page input[type="checkbox"] { width: auto; margin: 0; }
+.day-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 900px) {
+  .day-grid { grid-template-columns: 1fr; }
+}
+.day-story h2, .day-timeline h2 { font-size: var(--fs-4); margin: 0 0 10px; color: var(--muted); font-weight: 600; }
+.day-story h3 { font-size: var(--fs-3); margin: 22px 0 var(--sp-2); color: var(--muted); }
+.obs-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.obs { display: grid; grid-template-columns: 92px 1fr; gap: var(--sp-3); }
+.obs p { margin: 0; font-size: 15.5px; line-height: 1.6; }
+.obs-time { background: none; border: 0; padding: 2px 0; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; text-align: start; height: auto; }
+.obs-time:hover { color: var(--accent); }
+.day-timeline ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.day-timeline li button { width: 100%; display: grid; grid-template-columns: 52px 1fr auto; gap: 2px 10px; text-align: start; background: none; border: 0; border-inline-start: 3px solid var(--app); border-radius: 0; padding: 7px 10px; height: auto; white-space: normal; }
+.day-timeline li button:hover { background: var(--panel-2); }
+.tl-time { color: var(--muted); font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.tl-app { font-weight: 600; font-size: var(--fs-3); }
+.tl-dur { color: var(--muted); font-size: var(--fs-2); }
+.tl-title { grid-column: 2 / 4; color: var(--muted); font-size: var(--fs-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chips-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 20px; }
+.ent-chip { padding: 3px 10px; border-radius: var(--r-pill); background: var(--raised); font-size: 13px; }
+.act-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.act-list li { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) 10px; border: 1px solid var(--border); border-radius: var(--r-2); }
+.replay { display: flex; flex-direction: column; gap: 10px; }
+.replay-screen { background: #000; border-radius: calc(12px * var(--r-scale, 1)); overflow: hidden; aspect-ratio: 16 / 9; display: grid; place-items: center; }
+.replay-screen img { max-width: 100%; max-height: 100%; display: block; }
+.replay-bar { display: flex; align-items: center; gap: var(--sp-3); }
+.replay-bar input[type="range"] { flex: 1; accent-color: var(--accent); }
+.replay-time { font-variant-numeric: tabular-nums; min-width: 52px; }
+.replay-caption { margin: 0; color: var(--muted); }
+.reflect { display: flex; flex-direction: column; gap: 28px; }
+.reflect h3 { font-size: var(--fs-3); color: var(--muted); margin: 0 0 10px; }
+.reflect-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--sp-3); }
+.reflect-figures div { display: flex; flex-direction: column; gap: var(--sp-1); padding: 14px; border: 1px solid var(--border); border-radius: calc(12px * var(--r-scale, 1)); }
+.reflect-figures strong { font-size: 24px; letter-spacing: -.01em; }
+.reflect-figures span { color: var(--muted); font-size: 13px; }
+.bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-track { height: 10px; background: var(--panel-2); border-radius: calc(5px * var(--r-scale, 1)); overflow: hidden; }
+.bar-track span { display: block; height: 100%; border-radius: calc(5px * var(--r-scale, 1)); }
+.bar-val { color: var(--muted); font-variant-numeric: tabular-nums; }
+.week-bar { width: 100%; max-width: 46px; background: var(--raised); border-radius: var(--r-1) 6px 0 0; min-height: 3px; }
+.week-label { font-size: 12px; color: var(--muted); }
+.ent-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.ent-list li { padding: 10px var(--sp-3); border: 1px solid var(--border); border-radius: var(--r-2); display: flex; flex-direction: column; gap: var(--sp-1); }
+.ent-list p { margin: 0; }
+.ent-list select { width: auto; padding: 3px 6px; }
+.obs-time { direction: ltr; unicode-bidi: isolate; }
+.meeting-rec { display: inline-flex; align-items: center; gap: 10px; padding: 6px var(--sp-2) 6px var(--sp-3); border: 1px solid rgb(240 106 106 / .4); border-radius: var(--r-pill); background: rgb(240 106 106 / .08); }
+.rec-dot { width: 9px; height: 9px; border-radius: 50%; background: #f06a6a; animation: rec-pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .rec-dot { animation: none; }
+}
+.meeting-card { border: 1px solid var(--border); border-radius: calc(12px * var(--r-scale, 1)); padding: var(--sp-3) 14px; display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.meeting-card p { margin: 0; line-height: 1.6; }
+.meeting-card h4 { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.meeting-player { width: 100%; margin: 6px 0; }

@@ -3,6 +3,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast, useLibrary } from "../library";
 import { EmptyState } from "../ui/StateViews";
 import { deleteChatForever, setArchived } from "../chat-actions";
+import "./ArchivedPage.page.css";
 
 export { deleteChatForever, setArchived } from "../chat-actions";
 

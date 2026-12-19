@@ -6,6 +6,7 @@ import { toast } from "../library";
 import { Segmented } from "../ui/Segmented";
 import { categoryStyle } from "../category-hue";
 import { groupLibraries, type LibFilter } from "../library-groups";
+import "./Libraries.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

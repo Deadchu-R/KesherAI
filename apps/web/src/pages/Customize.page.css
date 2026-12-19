@@ -1,0 +1,5 @@
+/* Moved from styles.css (cat 10, unused first-paint CSS): rules whose classes only Customize.tsx and what it loads use. */
+.customize-tabs { padding: var(--sp-2) 28px 0; }
+@media (max-width: 760px) {
+  .customize-tabs { padding: var(--sp-1) var(--sp-4) 0; }
+}
