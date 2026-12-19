@@ -74,3 +74,22 @@ test("quick_large shows status, requires an end to turn on, expires and turns of
   assert.equal(r.settings.largeUntil, undefined);
   assert.equal(r.saves(), 3);
 });
+
+test("self_hours (r-20261219-38): asks before opening or closing, needs an end, and is absent without the switch", async () => {
+  const { changeSelfHours } = await import("./self-hours.js");
+  const settings: { autonomousHours?: unknown; localOpenUntil?: number } = { autonomousHours: { enabled: true, rows: [{ id: "n", enabled: true, days: [0, 1, 2, 3, 4, 5, 6], from: "23:00", to: "07:00" }] } };
+  const tools = quickChatTools({
+    ask: async () => ({ ok: false, error: "x", ms: 0 }),
+    setModel: async () => ({}),
+    large: async () => ({ ok: true, text: "" }),
+    selfHours: (action, end) => changeSelfHours(settings, async () => undefined, action, end),
+  });
+  const t = tools.find((x) => x.spec.name === "self_hours")!;
+  assert.equal(t.askFirst?.({ action: "show" }), undefined, "showing needs no approval");
+  assert.match(t.askFirst!({ action: "on", hours: 2 })!, /outside its hours for 2 hours/);
+  assert.match(t.askFirst!({ action: "off" })!, /End the one-off/);
+  await assert.rejects(t.run({ action: "on" }, undefined as never), /ends/);
+  assert.match((await t.run({ action: "on", hours: 2 }, undefined as never)).output, /^On: local self-work/);
+  assert.ok((settings.localOpenUntil ?? 0) > Date.now());
+  assert.ok(!quickChatTools({ ask: async () => ({ ok: false, error: "x", ms: 0 }), setModel: async () => ({}), large: async () => ({ ok: true, text: "" }) }).some((x) => x.spec.name === "self_hours"));
+});

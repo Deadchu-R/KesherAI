@@ -1,5 +1,5 @@
 import type { AgentTool } from "@kesher/agent";
-import { ASK_TOOL, QUICK_LARGE_TOOL, quickLargeQuery } from "@kesher/shared";
+import { ASK_TOOL, QUICK_LARGE_TOOL, quickLargeQuery, SELF_HOURS_TOOL, selfHoursQuery } from "@kesher/shared";
 import { parseAsk, type AskInput, type AskResult } from "./quick-ask.js";
 
 type QuickLargeAction = "status" | "on" | "off";
@@ -9,6 +9,8 @@ interface QuickChatOps {
   ask(input: AskInput): Promise<AskResult>;
   setModel(id: string, model: string): Promise<{ model?: string }>;
   large(action: QuickLargeAction, end?: { until?: string; hours?: number }): Promise<{ ok: boolean; text: string }>;
+  /** The one-off "local self-work outside its hours" (self-hours.ts); absent: no chat tool. */
+  selfHours?(action: QuickLargeAction, end?: { until?: string; hours?: number }): Promise<{ ok: boolean; text: string }>;
 }
 
 function chatLargeQuery(input: Record<string, unknown>): ReturnType<typeof quickLargeQuery> {
@@ -105,5 +107,41 @@ export function quickChatTools(ops: QuickChatOps): AgentTool[] {
         return { output: result.text };
       },
     },
+    ...(ops.selfHours ? [selfHoursChatTool(ops.selfHours)] : []),
   ];
+}
+
+/**
+ * The chat's `self_hours` (r-20261219-38): show, open until an end, or close the one-off that lets local self-work
+ * start outside the autonomous hours. Opening or closing asks first (the approval card).
+ *
+ * @param change - The switch (self-hours.ts `changeSelfHours`).
+ */
+function selfHoursChatTool(change: NonNullable<QuickChatOps["selfHours"]>): AgentTool {
+  const parse = (input: Record<string, unknown>) => selfHoursQuery(input.action === "show" ? { action: "status" } : input);
+  return {
+    risk: "write",
+    askFirst: (input) => {
+      const q = parse(input);
+      if ("fault" in q || q.selfAction === "status") return undefined;
+      if (q.selfAction === "off") return "End the one-off: local self-work keeps to its hours again. סיום ההיתר: העבודה העצמית המקומית חוזרת לשעות שלה.";
+      if (q.selfUntil) return `Let local self-work run outside its hours until ${q.selfUntil}. היתר לעבודה עצמית מקומית מחוץ לשעות עד ${q.selfUntil}.`;
+      return `Let local self-work run outside its hours for ${q.selfHours} hours. היתר לעבודה עצמית מקומית מחוץ לשעות ל־${q.selfHours} שעות.`;
+    },
+    spec: {
+      name: "self_hours",
+      description: SELF_HOURS_TOOL.description + " הצגה, פתיחה עד שעת סיום או סגירה של עבודה עצמית מקומית מחוץ לשעות.",
+      inputSchema: {
+        ...SELF_HOURS_TOOL.inputSchema,
+        properties: { ...SELF_HOURS_TOOL.inputSchema.properties, action: { type: "string", enum: ["show", "status", "on", "off"], description: "Show, open until an end, or close. הצגה, פתיחה עד זמן סיום או סגירה." } },
+      },
+    },
+    async run(input) {
+      const q = parse(input);
+      if ("fault" in q) throw new Error(q.fault);
+      const r = await change(q.selfAction, { ...(q.selfUntil !== undefined ? { until: q.selfUntil } : {}), ...(q.selfHours !== undefined ? { hours: q.selfHours } : {}) });
+      if (!r.ok) throw new Error(r.text);
+      return { output: r.text };
+    },
+  };
 }

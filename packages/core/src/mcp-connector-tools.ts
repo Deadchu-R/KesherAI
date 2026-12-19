@@ -5,7 +5,7 @@
  * With the opt-in off every tool says so, as the hub's do. Nothing here reaches approvals (the server's own
  * `kesher_approve` does that, behind its own switch), settings or files.
  */
-import { agentsText, askArgsFault, askQuery, ASK_TOOL, QUICK_LARGE_TOOL, quickLargeQuery, codeArgsFault, parseConnectorQuery, quotasText, taskText, tasksText, updateText, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, CONNECTOR_KINDS, type ConnectorAnswer, type ConnectorQuery } from "@kesher/shared";
+import { agentsText, askArgsFault, askQuery, ASK_TOOL, QUICK_LARGE_TOOL, quickLargeQuery, SELF_HOURS_TOOL, selfHoursQuery, codeArgsFault, parseConnectorQuery, quotasText, taskText, tasksText, updateText, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, CONNECTOR_KINDS, type ConnectorAnswer, type ConnectorQuery } from "@kesher/shared";
 import { randomUUID } from "node:crypto";
 import { designTaskGoal } from "@kesher/shared";
 import type { LeadInbox } from "./lead-inbox.js";
@@ -277,6 +277,18 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
       annotations: { readOnlyHint: false, destructiveHint: false },
       run: async (args) => {
         const q = quickLargeQuery(args);
+        if ("fault" in q) throw new Error(q.fault);
+        return viaDesk(ask, q, (a) => a.text ?? "Done.");
+      },
+    },
+    {
+      // The hub's kesher_self_hours (shared SELF_HOURS_TOOL): the one-off "local self-work outside its hours".
+      name: SELF_HOURS_TOOL.name,
+      description: SELF_HOURS_TOOL.description,
+      inputSchema: SELF_HOURS_TOOL.inputSchema,
+      annotations: { readOnlyHint: false, destructiveHint: false },
+      run: async (args) => {
+        const q = selfHoursQuery(args);
         if ("fault" in q) throw new Error(q.fault);
         return viaDesk(ask, q, (a) => a.text ?? "Done.");
       },
