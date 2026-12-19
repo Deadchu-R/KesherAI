@@ -102,7 +102,8 @@ The phone connects to the same core server the desktop app uses, so all work —
 
 - **Client:** a PWA served by the computer itself, built for mobile. No app store, no cloud server.
 - **Pairing:** scanning a QR code on the computer creates a per-device token. Every device is listed and can be revoked.
-- **Transport:** directly on the home network; outside it, Tailscale or WireGuard (recommended), or Cloudflare Tunnel for a public address. KesherAI runs no relay server of its own.
+- **Transport:** directly on the home network; outside it, Tailscale or WireGuard (recommended), or Cloudflare Tunnel for a public address. An opt-in end-to-end-encrypted blind relay (packages/shared `relay-*`, packages/core `relay.ts`) is the fallback when no direct path exists; the relay sees only ciphertext.
+- **GUI closed:** `kesher-core` (packages/core `src/main.ts`) runs the same server, PWA and pairing without the desktop window, so a phone can pair, view chats and diffs and approve actions while the GUI is closed. A separate Rust `kesherd` daemon is a later step of the migration research (#/research/gemini-2026-12-19-broad-move-of-kesherai-from-el), not needed for this to work.
 - **Security:** listens on `127.0.0.1` only by default; remote mode is opt-in, always with a token (TLS planned). Terminal commands and file edits sent from the phone need approval according to the permission mode, and every remote action is logged.
 - **Notifications:** a message to the phone when a long job (video, download) finishes.
 
