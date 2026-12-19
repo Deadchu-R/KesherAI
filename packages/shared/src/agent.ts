@@ -353,6 +353,24 @@ export type RerouteReason = "slow" | "oom" | "off";
 export type RunGuardReason = "stall" | "repeat" | "budget" | "ceiling" | "stuck" | "off-task";
 
 /**
+ * The file an approval is about (r-20261201-45): the exact bytes the user approves, by SHA-256, and their provenance
+ * as the file states it (untrusted: Windows' Mark of the Web, or "written by the model").
+ */
+export interface ApprovalArtifact {
+  /** As the step names it. */
+  path: string;
+  sha256: string;
+  bytes: number;
+  /** model: content the model sends; download: marked as from the internet (zone 3+); local: anything else. */
+  source: "model" | "download" | "local";
+  /** Windows security zone (0 this computer … 3 internet, 4 restricted), when marked. */
+  zone?: number;
+  /** The address it was downloaded from, and the page that linked it, when marked. */
+  url?: string;
+  referrer?: string;
+}
+
+/**
  * Everything that happens in a session, in order. Clients replay the list
  * to draw the conversation and follow new events live over SSE.
  */
@@ -421,6 +439,8 @@ export type AgentEvent = EventBase &
         noAlways?: boolean;
         /** A browser or computer action: approval card v2 (site or app, target, picture, why, time limit). */
         control?: ControlCard;
+        /** The file the step writes or runs: its SHA-256 and where it claims to come from (agent approval-artifact.ts). */
+        artifact?: ApprovalArtifact;
       }
     | {
         type: "approval_result";

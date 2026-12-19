@@ -4,6 +4,7 @@
  * timers, memory), and what a chat reports back (notifications, Telegram). Built once by createKesherServer from the
  * services made before it; the body is the same as when it stood in server.ts.
  */
+import { ledgerObserver, openApprovalLedger } from "../approval-ledger.js";
 import { flowRunKind, localRuns } from "../local-runs.js";
 import type { FreeCloudPool } from "../free-cloud.js";
 import { shotSaver, withShotAssets } from "../shot-store.js";
@@ -177,6 +178,9 @@ export interface ConversationParts {
  * @returns The conversation manager.
  */
 export function buildConversations(p: ConversationParts): ConversationManager {
+  // The approvals record (approval-ledger.ts): every answer to a card, append-only, with the approved file's SHA-256.
+  let recordApproval: ((id: string, ev: { type: string } & Record<string, unknown>) => void) | undefined;
+  void openApprovalLedger(p.paths.root).then((l) => (recordApproval = ledgerObserver(l)), () => undefined);
   const { renderPdf, taskBoard, registry, library, assets, plugins, config, paths, personas, skills, projectFacts, engine, browser, tor, faults, updater, guard, sd, notifier, telegram, downloads, computer, google, knowledge, whisper, mcp, unityCli, unrealBridge, gameCheckpoints, godot, comfy, coach, memory, canvases, chatTimers, background, travel, worker, mainSlot, persist, helperEngine, translator } = p;
   /** Starts ComfyUI when nothing answers at its address. */
   const comfyUp = async () => {
@@ -282,6 +286,7 @@ export function buildConversations(p: ConversationParts): ConversationManager {
       };
     },
     onEvent: (convId, e, title, lastAnswer) => {
+      if (e.type === "approval_request" || e.type === "approval_result") recordApproval?.(convId, e as unknown as { type: string } & Record<string, unknown>);
       notifier.onConversationEvent(convId, title, e, lastAnswer);
       telegram.onConversationEvent(convId, e);
       // A Claude chat that hit its usage limit: the local model may carry "local ok" tasks meanwhile.

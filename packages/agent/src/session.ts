@@ -1,3 +1,4 @@
+import { approvalArtifact, artifactLines } from "./approval-artifact.js";
 import { EventEmitter } from "node:events";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile, rm, writeFile } from "node:fs/promises";
@@ -2683,6 +2684,9 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       } catch (err) {
         return fail((err as Error).message);
       }
+      // The file the step writes or runs, by SHA-256 and its (untrusted) provenance, on the card (approval-artifact.ts).
+      const artifact = await approvalArtifact(call.name, call.arguments, this.workspace ?? process.cwd());
+      if (artifact) preview += artifactLines(artifact);
       const requestId = randomUUID();
       // No "always" for what is always asked: a gate's sensitive step, a call the tool insists on, a dangerous command.
       const noAlways = gate?.noAlways === true || !!mustAsk || (!!command && !!dangerReason(command, this.workspace));
@@ -2707,7 +2711,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         const given = typeof call.arguments.purpose === "string" ? call.arguments.purpose.trim() : "";
         const purpose = (given || this.lastSaid).slice(0, 400);
         const folder = tool.risk === "exec" ? this.workspace : undefined;
-        this.push({ type: "approval_request", requestId, callId: call.id, name: call.name, input: call.arguments, preview, reason: verdict.reason, ...(purpose ? { purpose } : {}), ...(folder ? { folder } : {}), ...(scope ? { scope } : {}), ...(noAlways ? { noAlways: true } : {}), ...(gate?.control ? { control: gate.control } : {}) });
+        this.push({ type: "approval_request", requestId, callId: call.id, name: call.name, input: call.arguments, preview, reason: verdict.reason, ...(purpose ? { purpose } : {}), ...(folder ? { folder } : {}), ...(scope ? { scope } : {}), ...(artifact ? { artifact } : {}), ...(noAlways ? { noAlways: true } : {}), ...(gate?.control ? { control: gate.control } : {}) });
         this.setStatus("waiting");
         // Plugin "Notification" hook: tells the plugin the agent waits for the user (not awaited, it cannot answer).
         void this.hooks?.notification?.({ message: `KesherAI needs your permission to use ${call.name}`, kind: "permission_prompt" }).catch(() => undefined);
