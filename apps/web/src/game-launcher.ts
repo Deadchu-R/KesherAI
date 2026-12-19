@@ -34,7 +34,7 @@ export function createJoystick(base: { cx: number; cy: number; radius: number })
     /** A finger went down at (px, py). */
     down(px: number, py: number): void {
       state = { active: true, x: 0, y: 0 };
-      void base;
+      this.move(px, py);
     },
     /** A finger moved to (px, py); only past the slop radius does the stick move. */
     move(px: number, py: number): void {
@@ -133,7 +133,7 @@ export function heapGauge(usedBytes: number | undefined, limitMb: number = IOS_H
     limitMb,
     fraction,
     state,
-    text: { he: `זיכרון ${mb}/${limitMb} MB`, en: `Memory ${mb}/${limitMb} MB` },
+    text: { he: `זיכרון ${Math.round(mb)}/${limitMb} MB`, en: `Memory ${Math.round(mb)}/${limitMb} MB` },
   };
 }
 

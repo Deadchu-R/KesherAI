@@ -1,0 +1,10 @@
+.game-launcher { position: fixed; inset: 0; background: #000; color: #fff; touch-action: none; user-select: none; overflow: hidden; z-index: 1000; }
+.game-launcher-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.game-launcher-stage > canvas { max-width: 100%; max-height: 100%; }
+.game-launcher-badge { position: absolute; top: 8px; inset-inline-start: 8px; display: flex; gap: 8px; padding: 4px 8px; border-radius: 8px; background: rgba(0, 0, 0, 0.6); font: 12px/1.4 system-ui, sans-serif; max-width: calc(100% - 64px); flex-wrap: wrap; }
+.game-launcher-badge-warn { color: #ffd54a; }
+.game-launcher-badge-danger { color: #ff6b6b; font-weight: 700; }
+.game-launcher-close { position: absolute; top: 8px; inset-inline-end: 8px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 24px; }
+.game-launcher-unmute { position: absolute; bottom: 8px; inset-inline: 8px; text-align: center; padding: 8px; border-radius: 8px; background: rgba(0, 0, 0, 0.6); font: 14px system-ui, sans-serif; pointer-events: none; }
+.game-launcher-stick { position: absolute; left: 24px; bottom: 32px; width: 112px; height: 112px; border-radius: 50%; background: rgba(255, 255, 255, 0.15); border: 2px solid rgba(255, 255, 255, 0.4); display: flex; align-items: center; justify-content: center; }
+.game-launcher-knob { width: 48px; height: 48px; border-radius: 50%; background: rgba(255, 255, 255, 0.6); pointer-events: none; }

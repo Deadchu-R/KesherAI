@@ -54,6 +54,16 @@ test("joystick: past the slop it moves; up is +y, clamped to the base radius", (
   assert.ok(Object.is(stick.state().y, 0), `y is 0, not ${stick.state().y}`);
 });
 
+test("joystick: a press away from the centre already moves the stick", () => {
+  const stick = createJoystick(BASE);
+  stick.down(160, 200);
+  assert.ok(stick.state().x > 0.9);
+});
+
+test("heap gauge: the text shows whole MB", () => {
+  assert.equal(heapGauge(300.6 * 1024 * 1024).text.en, "Memory 301/512 MB");
+});
+
 test("joystick: release and cancellation reset it", () => {
   const stick = createJoystick(BASE);
   stick.down(100, 200);
