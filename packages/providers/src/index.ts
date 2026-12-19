@@ -16,6 +16,7 @@ export * from "./registry.js";
 export * from "./presets.js";
 export * from "./sse.js";
 export * from "./rate-limit.js";
+export { KESHERD_SETTING, kesherdChat, kesherdHealthy, type KesherdOptions } from "./kesherd-client.js";
 export { OpenAICompatibleProvider, openAICompatibleFactory, toOpenAIMessages, llamaCppFields, readUsage, isOwnNetworkUrl, setOwnTailnet, getOwnTailnet, type UsageReport } from "./openai-compatible.js";
 export { AnthropicProvider, anthropicFactory, onUsageTelemetry, toAnthropicMessages, type UsageTelemetry } from "./anthropic.js";
 export { CacheKeeper, MAX_IDLE_KEEPALIVES, type KeepAliveResult } from "./cache-keeper.js";
