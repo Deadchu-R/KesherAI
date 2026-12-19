@@ -1,0 +1,349 @@
+{
+ "group": "הגדרות · Settings",
+ "now": "2026-12-18T21:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/songe",
+   "method": "GET",
+   "json": {
+    "settings": {
+     "enabled": false,
+     "port": 8391,
+     "model": "Qwen3.5-9B",
+     "nightFrom": "23:00",
+     "nightTo": "08:00",
+     "frontier": "off",
+     "frontierBudget": 0
+    },
+    "plan": {
+     "proxy": false,
+     "deepDream": false,
+     "reason": "off"
+    },
+    "frontierAllowed": false,
+    "version": null
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "SongeOff",
+   "title": "הגדרות › המחשב: ניסיון לילה Songe כבוי (ברירת המחדל) — המתג עם \"כבוי\", החלון 23:00–08:00, זיקוק מענן כבוי, גרסה עוד לא נקבעה",
+   "titleEn": "Settings › Computer: the Songe night trial off (default): the switch, the 23:00–08:00 window, frontier distillation off, no version pinned yet",
+   "route": "#/settings/computer",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "steps": [
+    {
+     "wait": ".songe"
+    },
+    {
+     "top": ".songe"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "SongeLearning",
+   "title": "Songe לומד עכשיו: מצב בכתום, זיקוק מ-Codex עד $2 ללילה, songe 0.3.1",
+   "titleEn": "Songe learning now: the state in amber, Codex distillation up to $2 a night, songe 0.3.1",
+   "route": "#/settings/computer",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/songe",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "port": 8391,
+       "model": "Qwen3.5-9B",
+       "nightFrom": "23:00",
+       "nightTo": "08:00",
+       "frontier": "codex",
+       "frontierBudget": 2
+      },
+      "plan": {
+       "proxy": true,
+       "deepDream": true,
+       "reason": "deep dream"
+      },
+      "frontierAllowed": true,
+      "version": "0.3.1"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".songe"
+    },
+    {
+     "top": ".songe"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "SongeWaiting",
+   "title": "Songe דולק ומחכה: \"מחוץ לחלון הלילה\" במצב, בלי צבע",
+   "titleEn": "Songe on and waiting: \"Outside the night window\" as the state, no colour",
+   "route": "#/settings/computer",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/songe",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "port": 8391,
+       "model": "Qwen3.5-9B",
+       "nightFrom": "23:00",
+       "nightTo": "08:00",
+       "frontier": "off",
+       "frontierBudget": 0
+      },
+      "plan": {
+       "proxy": true,
+       "deepDream": false,
+       "reason": "outside the night window"
+      },
+      "frontierAllowed": false,
+      "version": "0.3.1"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".songe"
+    },
+    {
+     "top": ".songe"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "SongeGame",
+   "title": "Songe דולק בזמן משחק: \"משחק רץ\", האימון לא מתחיל",
+   "titleEn": "Songe on during a game: \"A game runs\", training does not start",
+   "route": "#/settings/computer",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/songe",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "port": 8391,
+       "model": "Qwen3.5-9B",
+       "nightFrom": "23:00",
+       "nightTo": "08:00",
+       "frontier": "off",
+       "frontierBudget": 0
+      },
+      "plan": {
+       "proxy": true,
+       "deepDream": false,
+       "reason": "a game runs"
+      },
+      "frontierAllowed": false,
+      "version": "0.3.1"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".songe"
+    },
+    {
+     "top": ".songe"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "SongeRolledBack",
+   "title": "חזרה לגרסה הקודמת הצליחה: \"חזרנו לגרסה הקודמת\" מתחת לכפתור",
+   "titleEn": "Roll back worked: \"Back to the previous version\" under the button",
+   "route": "#/settings/computer",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/songe",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "port": 8391,
+       "model": "Qwen3.5-9B",
+       "nightFrom": "23:00",
+       "nightTo": "08:00",
+       "frontier": "off",
+       "frontierBudget": 0
+      },
+      "plan": {
+       "proxy": true,
+       "deepDream": false,
+       "reason": "outside the night window"
+      },
+      "frontierAllowed": false,
+      "version": "0.3.1"
+     }
+    },
+    {
+     "url": "**/api/songe/rollback",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".songe"
+    },
+    {
+     "top": ".songe"
+    },
+    {
+     "click": ".songe .row button"
+    },
+    {
+     "wait": ".songe > p.small:not(.muted)"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "SongeRollbackFailed",
+   "title": "החזרה נכשלה (502): ההודעה אומרת מה נכשל, הכרטיס נשאר כמו שהיה",
+   "titleEn": "Roll back failed (502): the line says what failed, the card stays as it was",
+   "route": "#/settings/computer",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/songe",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "port": 8391,
+       "model": "Qwen3.5-9B",
+       "nightFrom": "23:00",
+       "nightTo": "08:00",
+       "frontier": "off",
+       "frontierBudget": 0
+      },
+      "plan": {
+       "proxy": true,
+       "deepDream": false,
+       "reason": "outside the night window"
+      },
+      "frontierAllowed": false,
+      "version": "0.3.1"
+     }
+    },
+    {
+     "url": "**/api/songe/rollback",
+     "method": "POST",
+     "status": 502,
+     "json": {
+      "error": "Songe rollback failed: no previous version on disk"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".songe"
+    },
+    {
+     "top": ".songe"
+    },
+    {
+     "click": ".songe .row button"
+    },
+    {
+     "wait": ".songe > p.small:not(.muted)"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "SongeLearningEn",
+   "title": "Songe לומד עכשיו באנגלית",
+   "titleEn": "Songe learning now in English: Night trial, Run the trial, Roll back",
+   "route": "#/settings/computer",
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/songe",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "port": 8391,
+       "model": "Qwen3.5-9B",
+       "nightFrom": "23:00",
+       "nightTo": "08:00",
+       "frontier": "codex",
+       "frontierBudget": 2
+      },
+      "plan": {
+       "proxy": true,
+       "deepDream": true,
+       "reason": "deep dream"
+      },
+      "frontierAllowed": true,
+      "version": "0.3.1"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".songe"
+    },
+    {
+     "top": ".songe"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  }
+ ]
+}
