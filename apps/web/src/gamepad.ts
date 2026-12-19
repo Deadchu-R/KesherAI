@@ -8,12 +8,14 @@
  * - View + Menu held together: console mode on or off (console-mode.ts, as Steam's button chords);
  * - right stick: scroll · LT / RT: a page up / down;
  * - right stick pressed (R3): the microphone (speak the message instead of typing it; press again to finish);
+ * - LB + RB held together: push-to-talk (speak while held, also in the Game Helper over a game; pad-talk.ts);
  * - left stick pressed (L3): stop (the answer being written, or the reading aloud).
  * Read with the browser's Gamepad API (standard mapping), only while a controller is connected; the mouse, touch and
  * keyboard work as before, and the controller's look (a bold focus ring, the button hints) shows only after it is used.
  */
 import { openPadKeyboard, padKeyboardButton, padKeyboardOpen } from "./pad-keyboard";
 import { COMBO_IDLE, comboStep, type ComboState } from "./console-mode";
+import { SHOULDER_IDLE, chatMic, setTalking, shoulderStep, type ShoulderState } from "./pad-talk";
 
 const A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, LT = 6, RT = 7, VIEW = 8, MENU = 9, L3 = 10, R3 = 11, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15;
 const FIRST_REPEAT = 380;
@@ -356,6 +358,8 @@ export function startGamepad(): void {
   const held = new Map<number, { since: number; last: number }>();
   // View and Menu act when let go, unless they were held together (the console mode chord).
   let combo: ComboState = COMBO_IDLE;
+  // LB and RB act when let go; held together they are push-to-talk (pad-talk.ts).
+  let shoulders: ShoulderState = SHOULDER_IDLE;
   const wasDown = { view: false, menu: false };
   let frame = 0;
   const off = () => setActive(false);
@@ -407,6 +411,8 @@ export function startGamepad(): void {
       for (const [i, name] of [[A, "A"], [B, "B"], [X, "X"], [Y, "Y"], [LB, "LB"], [RB, "RB"], [MENU, "MENU"]] as Array<[number, string]>) act(i, i === X, () => padKeyboardButton(name));
       // Menu (Enter) there must not also open the side menu when it is let go after the keyboard closed.
       combo = { ...COMBO_IDLE, used: true };
+      // The same for LB / RB: letting go after the keyboard closed must not turn the page.
+      shoulders = { ...SHOULDER_IDLE, chord: down(LB) || down(RB) };
       frame = requestAnimationFrame(loop);
       return;
     }
@@ -419,8 +425,12 @@ export function startGamepad(): void {
     act(B, false, () => pageTakes("B") || canvasTakes({ action: "back" }) || ((document.activeElement as HTMLElement | null)?.closest?.(".ue-frame") ? move("down") : back()));
     act(X, false, () => pageTakes("X") || context());
     act(Y, false, () => pageTakes("Y") || window.dispatchEvent(new Event("kesher:palette")));
-    act(LB, false, () => pageTakes("LB") || page(-1));
-    act(RB, false, () => pageTakes("RB") || page(1));
+    const sh = shoulderStep(shoulders, down(LB), down(RB));
+    shoulders = sh.state;
+    if (sh.state.lb || sh.state.rb) used = true;
+    if (sh.fire === "LB" && !pageTakes("LB")) page(-1);
+    if (sh.fire === "RB" && !pageTakes("RB")) page(1);
+    if (sh.talk) setTalking(chatMic(document), sh.talk);
     const viewDown = down(VIEW);
     const menuDown = down(MENU);
     const usedBefore = combo.used;
@@ -437,7 +447,7 @@ export function startGamepad(): void {
     wasDown.view = viewDown;
     wasDown.menu = menuDown;
     // Writing without a keyboard: R3 is the chat box's microphone (dictation), L3 stops the answer or the voice.
-    act(R3, false, () => document.querySelector<HTMLElement>("main .box-bar .chip.mic")?.click());
+    act(R3, false, () => chatMic(document)?.click());
     act(L3, false, () => document.querySelector<HTMLElement>("main .send.stop, button.stop-speaking")?.click());
     act(LT, true, () => canvasTakes({ action: "zoom", factor: 0.85 }) || scrollNear(document.activeElement, -innerHeight * 0.8));
     act(RT, true, () => canvasTakes({ action: "zoom", factor: 1.18 }) || scrollNear(document.activeElement, innerHeight * 0.8));

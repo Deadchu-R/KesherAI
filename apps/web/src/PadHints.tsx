@@ -135,6 +135,7 @@ export function PadHints() {
       {hint("⧉", "m", L("לתיבת הצ'אט", "Chat box"))}
       {hint("⧉+≡", "m", L("החזקה: קונסולה", "Hold: console"))}
       {hint("R3", "m", L("דיבור", "Speak"))}
+      {hint("LB+RB", "lr", L("החזקה: דיבור", "Hold: talk"))}
       {hint("L3", "m", L("עצור", "Stop"))}
     </div>
     </>

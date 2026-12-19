@@ -38,6 +38,7 @@ KesherAI itself works with a game controller (ROG Ally, an Xbox pad, a Steam Dec
 | View (⧉) | To the chat box |
 | Right stick · LT / RT | Scroll · a page up / down |
 | R3 (right stick pressed) | Microphone: speak the message; press again to finish |
+| LB + RB held together | Push-to-talk: speak while you hold them, let go to finish (also in the Game Helper over a game; LB / RB alone act when let go) |
 | L3 (left stick pressed) | Stop the answer, or the reading aloud |
 
 The controller look (a bold focus ring, button hints) shows only after the controller is used; mouse, touch and
