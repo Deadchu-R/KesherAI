@@ -5,7 +5,7 @@ so a new chat starts from a few small files.
 
 ## Current priority (Roee 19.12)
 - First 0a – אוטונומיה; then 16 – עיצוב מחדש together with a Rust rewrite (they go together). Deep research #103 (broad move to Rust, maybe GPUI) is queued for Gemini.
-- Until that Rust decision: keep making design boards, but do not implement the redesign in the current React/Electron code.
+- Update the same day: stop all redesign work (boards too) and wait for #103; work on other categories meanwhile (0a first). Redesign resumes only after #103 and must fit the Rust stack. Waiting design tasks were unqueued (r-20261213-19, r-20261214-01, -02, -10, r-20261219-37); running ones were left alone.
 - Order of categories otherwise as in WORK_LIST "Order of work by whole categories".
 
 ## Standing rules added 11-14.12 (also in AGENT_BRIEF for every agent)
