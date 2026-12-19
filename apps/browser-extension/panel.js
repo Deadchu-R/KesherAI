@@ -6,6 +6,7 @@ let origin = "http://127.0.0.1:7420";
 chrome.storage.local.get({ port: 7420 }).then((s) => {
   origin = `http://127.0.0.1:${Number(s.port) || 7420}`;
   frame.src = `${origin}/#/`;
+  void checkConnection();
 });
 const he = (navigator.language || "").startsWith("he");
 if (he) {
@@ -43,10 +44,97 @@ async function readTab() {
   });
   return res?.result;
 }
-document.getElementById("ask").onclick = async () => {
+// "Ask about this page" first shows what would go to KesherAI (the Page Context Pill: title, site, length, and ✕ to
+// drop it); a chip ("Summarise", "Key points", "Ask a question") then sends it.
+const PAGE_MAX = 20000; // what readTab asks read-page.js for at most (its args above)
+let pending = null;
+const $ = (id) => document.getElementById(id);
+if (he) {
+  $("chip-summary").textContent = "סכם";
+  $("chip-points").textContent = "חלץ נקודות";
+  $("chip-question").textContent = "שאל שאלה";
+  $("ctx-drop").setAttribute("aria-label", "הסר את הדף");
+  document.querySelector(".pill").setAttribute("aria-label", "הקשר הדף");
+  $("down-retry").textContent = "לנסות שוב";
+  $("warn-retry").textContent = "לנסות שוב";
+}
+/** "≈ 1,200 words · ~2k tokens (cut to 20,000 characters)", from the text that would be sent. */
+function sizeOf(text) {
+  const words = (text.match(/\S+/g) || []).length;
+  const tokens = Math.max(0.1, Math.round(text.length / 3.5 / 100) / 10); // thousands; ~3.5 characters a token
+  const n = (v) => v.toLocaleString(he ? "he-IL" : "en-US");
+  const cut = text.length >= PAGE_MAX;
+  return he
+    ? `≈ ${n(words)} מילים · ~${n(tokens)}k טוקנים${cut ? ` (נחתך ל-${n(PAGE_MAX)} תווים)` : ""}`
+    : `≈ ${n(words)} words · ~${n(tokens)}k tokens${cut ? ` (cut to ${n(PAGE_MAX)} characters)` : ""}`;
+}
+function showContext(page) {
+  pending = page;
+  let domain = "";
+  try { domain = new URL(page.url).hostname.replace(/^www\./, ""); } catch { domain = ""; }
+  $("ctx-title").textContent = page.title || domain || (he ? "הדף הזה" : "This page");
+  $("ctx-title").title = page.title || "";
+  $("ctx-domain").textContent = domain;
+  $("ctx-size").textContent = sizeOf(String(page.text || ""));
+  $("ctx").hidden = false;
+}
+function dropContext() {
+  pending = null;
+  $("ctx").hidden = true;
+}
+$("ctx-drop").onclick = dropContext;
+for (const chip of document.querySelectorAll(".chips button")) {
+  chip.onclick = () => {
+    if (!pending) return;
+    frame.contentWindow.postMessage({ type: "kesher-page", ...pending, ask: chip.dataset.ask }, origin);
+    dropContext();
+  };
+}
+$("ask").onclick = async () => {
   const page = await readTab();
-  if (page) frame.contentWindow.postMessage({ type: "kesher-page", ...page }, origin);
+  if (page) showContext(page);
+  void checkConnection();
 };
+
+// Not connected: say which of the two it is. The app not answering at its address = KesherAI is closed (open it);
+// the extension's key refused by the app (background.js "wrong-key") = copy the key again. They need different fixes.
+async function appAnswers() {
+  try {
+    await fetch(`${origin}/`, { mode: "no-cors", cache: "no-store" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+let wasDown = false;
+async function checkConnection() {
+  const up = await appAnswers();
+  $("down").hidden = up;
+  frame.hidden = !up;
+  if (!up) {
+    $("down-title").textContent = he ? "אפליקציית KesherAI סגורה" : "The KesherAI app is closed";
+    $("down-text").textContent = he
+      ? `אין תשובה מהאפליקציה במחשב הזה (${origin.replace("http://", "")}). פתחו את KesherAI ונסו שוב. המפתח לא קשור לזה.`
+      : `Nothing answers on this computer (${origin.replace("http://", "")}). Open KesherAI, then try again. This is not about the key.`;
+    $("down-text").dir = "auto";
+  } else if (wasDown) frame.src = `${origin}/#/`;
+  wasDown = !up;
+  const r = await chrome.runtime.sendMessage("state").catch(() => undefined);
+  const wrongKey = up && r?.state === "wrong-key";
+  $("warn").hidden = !wrongKey;
+  if (wrongKey)
+    $("warn-text").textContent = he
+      ? "האפליקציה פתוחה, אבל המפתח של התוסף שגוי. העתיקו את המפתח מהגדרות › דפדפן ב-KesherAI והדביקו אותו בחלון התוסף."
+      : "The app is open, but the extension's key is wrong. Copy the key from Settings › Browser in KesherAI and paste it in the extension's window.";
+}
+const retry = async () => {
+  await chrome.runtime.sendMessage("reconnect").catch(() => undefined);
+  await checkConnection();
+};
+$("down-retry").onclick = retry;
+$("warn-retry").onclick = retry;
+// Once the port is known (storage at the top), then every few seconds, so the screen clears by itself once the app is up.
+setInterval(() => void checkConnection(), 5000);
 // "Save to course": KesherAI shows where to save it (design SaveToCourse).
 document.getElementById("clip").onclick = async () => {
   const page = await readTab();
