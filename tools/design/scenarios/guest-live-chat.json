@@ -1,0 +1,698 @@
+{
+ "group": "שיתוף · Sharing",
+ "now": "2026-12-12T01:00:00Z",
+ "boards": [
+  {
+   "id": "GuestLiveChatReplies",
+   "title": "אורח בצ'אט של הבעלים, תשובות פתוחות: מי כתב כל הודעה (הבעלים, KesherAI, את/ה, יואב), יואב מקליד, ותיבת כתיבה \"כותב/ת בתור דנה\"",
+   "titleEn": "A guest in the owner's chat with replies open: who wrote each message (Owner, KesherAI, You, Yoav), Yoav typing, and a \"Writing as Dana\" box",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/guest/chats/c2/live*",
+     "json": {
+      "title": "תכנון שלב 3: מערה עם מים",
+      "busy": false,
+      "messages": [
+       {
+        "seq": 1,
+        "role": "user",
+        "from": "Owner",
+        "guest": false,
+        "text": "בוא נתכנן את שלב 3: מערה עם מים שעולים לאט."
+       },
+       {
+        "seq": 2,
+        "role": "assistant",
+        "from": "KesherAI",
+        "guest": false,
+        "text": "שלושה חלקים:\n\n1. **כניסה יבשה** — מלמדת את הקפיצה הכפולה.\n2. **אולם המים** — המים עולים כל 20 שניות.\n3. **יציאה** — דלת שנפתחת רק כשהמים בגובה הלוח."
+       },
+       {
+        "seq": 3,
+        "role": "user",
+        "from": "דנה",
+        "guest": true,
+        "mine": true,
+        "text": "אפשר שהמים יעצרו לשנייה כשמגיעים לנקודת שמירה?"
+       },
+       {
+        "seq": 4,
+        "role": "user",
+        "from": "יואב",
+        "guest": true,
+        "text": "ושיהיה צליל אזהרה לפני שהם עולים"
+       }
+      ],
+      "writing": "",
+      "typing": [
+       "יואב"
+      ],
+      "replies": {
+       "canSend": true,
+       "tools": true,
+       "perMinute": 3
+      }
+     }
+    },
+    {
+     "url": "**/api/guest/chats/c2",
+     "json": {
+      "id": "c2",
+      "title": "תכנון שלב 3: מערה עם מים",
+      "mine": false,
+      "busy": false,
+      "messages": []
+     }
+    },
+    {
+     "url": "**/api/guest/me",
+     "json": {
+      "name": "דנה",
+      "project": "Platformer",
+      "role": "edit",
+      "left": 17,
+      "dailyLimit": 20
+     }
+    },
+    {
+     "url": "**/api/guest/chats",
+     "json": {
+      "chats": [
+       {
+        "id": "c1",
+        "title": "איך מוסיפים קפיצה כפולה לשחקן",
+        "updatedAt": "2026-12-12T00:40:00Z",
+        "mine": true
+       },
+       {
+        "id": "c2",
+        "title": "תכנון שלב 3: מערה עם מים",
+        "updatedAt": "2026-12-11T21:10:00Z",
+        "mine": false
+       },
+       {
+        "id": "c3",
+        "title": "Fix the camera jitter on slopes",
+        "updatedAt": "2026-12-10T18:05:00Z",
+        "mine": false
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/guest/scenes",
+     "json": {
+      "scenes": [],
+      "editor": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-guest",
+      "value": "1"
+     }
+    },
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "guest-key-placeholder"
+     }
+    },
+    {
+     "click": ".guest-chat >> nth=1"
+    },
+    {
+     "wait": ".guest-chat-view .guest-from"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GuestLiveChatWriting",
+   "title": "אורח בצ'אט של הבעלים בזמן שהתשובה נכתבת: הטקסט מופיע חי, והבעלים מקליד",
+   "titleEn": "A guest in the owner's chat while the answer is written: the text appears live, and the owner is typing",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/guest/chats/c2/live*",
+     "json": {
+      "title": "תכנון שלב 3: מערה עם מים",
+      "busy": true,
+      "messages": [
+       {
+        "seq": 1,
+        "role": "user",
+        "from": "Owner",
+        "guest": false,
+        "text": "בוא נתכנן את שלב 3: מערה עם מים שעולים לאט."
+       },
+       {
+        "seq": 2,
+        "role": "assistant",
+        "from": "KesherAI",
+        "guest": false,
+        "text": "שלושה חלקים:\n\n1. **כניסה יבשה** — מלמדת את הקפיצה הכפולה.\n2. **אולם המים** — המים עולים כל 20 שניות.\n3. **יציאה** — דלת שנפתחת רק כשהמים בגובה הלוח."
+       },
+       {
+        "seq": 3,
+        "role": "user",
+        "from": "דנה",
+        "guest": true,
+        "mine": true,
+        "text": "אפשר שהמים יעצרו לשנייה כשמגיעים לנקודת שמירה?"
+       },
+       {
+        "seq": 4,
+        "role": "user",
+        "from": "יואב",
+        "guest": true,
+        "text": "ושיהיה צליל אזהרה לפני שהם עולים"
+       }
+      ],
+      "writing": "המים יעצרו ל-**3 שניות** בכל נקודת שמירה, וצליל נמוך ינוגן שתי שניות לפני",
+      "typing": [],
+      "replies": {
+       "canSend": true,
+       "tools": true,
+       "perMinute": 3
+      },
+      "ownerTyping": true
+     }
+    },
+    {
+     "url": "**/api/guest/chats/c2",
+     "json": {
+      "id": "c2",
+      "title": "תכנון שלב 3: מערה עם מים",
+      "mine": false,
+      "busy": false,
+      "messages": []
+     }
+    },
+    {
+     "url": "**/api/guest/me",
+     "json": {
+      "name": "דנה",
+      "project": "Platformer",
+      "role": "edit",
+      "left": 17,
+      "dailyLimit": 20
+     }
+    },
+    {
+     "url": "**/api/guest/chats",
+     "json": {
+      "chats": [
+       {
+        "id": "c1",
+        "title": "איך מוסיפים קפיצה כפולה לשחקן",
+        "updatedAt": "2026-12-12T00:40:00Z",
+        "mine": true
+       },
+       {
+        "id": "c2",
+        "title": "תכנון שלב 3: מערה עם מים",
+        "updatedAt": "2026-12-11T21:10:00Z",
+        "mine": false
+       },
+       {
+        "id": "c3",
+        "title": "Fix the camera jitter on slopes",
+        "updatedAt": "2026-12-10T18:05:00Z",
+        "mine": false
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/guest/scenes",
+     "json": {
+      "scenes": [],
+      "editor": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-guest",
+      "value": "1"
+     }
+    },
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "guest-key-placeholder"
+     }
+    },
+    {
+     "click": ".guest-chat >> nth=1"
+    },
+    {
+     "wait": ".guest-chat-view .guest-from"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GuestLiveChatReadOnly",
+   "title": "אורח בצ'אט של הבעלים בלי תשובות: רק קריאה, והסיבה במקום תיבת הכתיבה",
+   "titleEn": "A guest in the owner's chat without replies: read only, with the reason in place of the box",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/guest/chats/c2/live*",
+     "json": {
+      "title": "תכנון שלב 3: מערה עם מים",
+      "busy": false,
+      "messages": [
+       {
+        "seq": 1,
+        "role": "user",
+        "from": "Owner",
+        "guest": false,
+        "text": "בוא נתכנן את שלב 3: מערה עם מים שעולים לאט."
+       },
+       {
+        "seq": 2,
+        "role": "assistant",
+        "from": "KesherAI",
+        "guest": false,
+        "text": "שלושה חלקים:\n\n1. **כניסה יבשה** — מלמדת את הקפיצה הכפולה.\n2. **אולם המים** — המים עולים כל 20 שניות.\n3. **יציאה** — דלת שנפתחת רק כשהמים בגובה הלוח."
+       },
+       {
+        "seq": 3,
+        "role": "user",
+        "from": "דנה",
+        "guest": true,
+        "mine": true,
+        "text": "אפשר שהמים יעצרו לשנייה כשמגיעים לנקודת שמירה?"
+       },
+       {
+        "seq": 4,
+        "role": "user",
+        "from": "יואב",
+        "guest": true,
+        "text": "ושיהיה צליל אזהרה לפני שהם עולים"
+       }
+      ],
+      "writing": "",
+      "typing": [],
+      "replies": {
+       "canSend": false,
+       "why": {
+        "he": "הבעלים לא פתח את הצ'אט הזה לתשובות של אורחים.",
+        "en": "The owner has not opened this chat to guest replies."
+       }
+      }
+     }
+    },
+    {
+     "url": "**/api/guest/chats/c2",
+     "json": {
+      "id": "c2",
+      "title": "תכנון שלב 3: מערה עם מים",
+      "mine": false,
+      "busy": false,
+      "messages": []
+     }
+    },
+    {
+     "url": "**/api/guest/me",
+     "json": {
+      "name": "דנה",
+      "project": "Platformer",
+      "role": "edit",
+      "left": 17,
+      "dailyLimit": 20
+     }
+    },
+    {
+     "url": "**/api/guest/chats",
+     "json": {
+      "chats": [
+       {
+        "id": "c1",
+        "title": "איך מוסיפים קפיצה כפולה לשחקן",
+        "updatedAt": "2026-12-12T00:40:00Z",
+        "mine": true
+       },
+       {
+        "id": "c2",
+        "title": "תכנון שלב 3: מערה עם מים",
+        "updatedAt": "2026-12-11T21:10:00Z",
+        "mine": false
+       },
+       {
+        "id": "c3",
+        "title": "Fix the camera jitter on slopes",
+        "updatedAt": "2026-12-10T18:05:00Z",
+        "mine": false
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/guest/scenes",
+     "json": {
+      "scenes": [],
+      "editor": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-guest",
+      "value": "1"
+     }
+    },
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "guest-key-placeholder"
+     }
+    },
+    {
+     "click": ".guest-chat >> nth=1"
+    },
+    {
+     "wait": ".guest-chat-view .guest-from"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GuestLiveChatRemoved",
+   "title": "אורח בצ'אט של הבעלים: הודעה של אורח שהבעלים מחק נשארת במקומה עם \"(הבעלים מחק את ההודעה)\"",
+   "titleEn": "A guest in the owner's chat: a guest message the owner removed keeps its place with \"(removed by the owner)\"",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/guest/chats/c2/live*",
+     "json": {
+      "title": "תכנון שלב 3: מערה עם מים",
+      "busy": false,
+      "messages": [
+       {
+        "seq": 1,
+        "role": "user",
+        "from": "Owner",
+        "guest": false,
+        "text": "בוא נתכנן את שלב 3: מערה עם מים שעולים לאט."
+       },
+       {
+        "seq": 2,
+        "role": "assistant",
+        "from": "KesherAI",
+        "guest": false,
+        "text": "שלושה חלקים:\n\n1. **כניסה יבשה** — מלמדת את הקפיצה הכפולה.\n2. **אולם המים** — המים עולים כל 20 שניות.\n3. **יציאה** — דלת שנפתחת רק כשהמים בגובה הלוח."
+       },
+       {
+        "seq": 3,
+        "role": "user",
+        "from": "דנה",
+        "guest": true,
+        "mine": true,
+        "text": "אפשר שהמים יעצרו לשנייה כשמגיעים לנקודת שמירה?"
+       },
+       {
+        "seq": 4,
+        "role": "user",
+        "from": "יואב",
+        "guest": true,
+        "text": "(removed by the owner)"
+       }
+      ],
+      "writing": "",
+      "typing": [],
+      "replies": {
+       "canSend": true,
+       "tools": true,
+       "perMinute": 3
+      }
+     }
+    },
+    {
+     "url": "**/api/guest/chats/c2",
+     "json": {
+      "id": "c2",
+      "title": "תכנון שלב 3: מערה עם מים",
+      "mine": false,
+      "busy": false,
+      "messages": []
+     }
+    },
+    {
+     "url": "**/api/guest/me",
+     "json": {
+      "name": "דנה",
+      "project": "Platformer",
+      "role": "edit",
+      "left": 17,
+      "dailyLimit": 20
+     }
+    },
+    {
+     "url": "**/api/guest/chats",
+     "json": {
+      "chats": [
+       {
+        "id": "c1",
+        "title": "איך מוסיפים קפיצה כפולה לשחקן",
+        "updatedAt": "2026-12-12T00:40:00Z",
+        "mine": true
+       },
+       {
+        "id": "c2",
+        "title": "תכנון שלב 3: מערה עם מים",
+        "updatedAt": "2026-12-11T21:10:00Z",
+        "mine": false
+       },
+       {
+        "id": "c3",
+        "title": "Fix the camera jitter on slopes",
+        "updatedAt": "2026-12-10T18:05:00Z",
+        "mine": false
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/guest/scenes",
+     "json": {
+      "scenes": [],
+      "editor": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-guest",
+      "value": "1"
+     }
+    },
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "guest-key-placeholder"
+     }
+    },
+    {
+     "click": ".guest-chat >> nth=1"
+    },
+    {
+     "wait": ".guest-chat-view .guest-from"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GuestLiveChatRepliesEn",
+   "title": "אורח בצ'אט של הבעלים (אנגלית): מי כתב, מי מקליד ותיבת הכתיבה",
+   "titleEn": "A guest in the owner's chat (English): who wrote, who is typing and the box",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/guest/chats/c2/live*",
+     "json": {
+      "title": "Planning level 3: a cave with water",
+      "busy": false,
+      "messages": [
+       {
+        "seq": 1,
+        "role": "user",
+        "from": "Owner",
+        "guest": false,
+        "text": "Let's plan level 3: a cave where the water rises slowly."
+       },
+       {
+        "seq": 2,
+        "role": "assistant",
+        "from": "KesherAI",
+        "guest": false,
+        "text": "Three parts:\n\n1. **A dry entrance**: teaches the double jump.\n2. **The water hall**: the water rises every 20 seconds.\n3. **The exit**: a door that opens only when the water reaches the plate."
+       },
+       {
+        "seq": 3,
+        "role": "user",
+        "from": "Dana",
+        "guest": true,
+        "mine": true,
+        "text": "Can the water stop for a second at a checkpoint?"
+       },
+       {
+        "seq": 4,
+        "role": "user",
+        "from": "Yoav",
+        "guest": true,
+        "text": "And a warning sound before it rises"
+       }
+      ],
+      "writing": "",
+      "typing": [
+       "Yoav"
+      ],
+      "replies": {
+       "canSend": true,
+       "tools": true,
+       "perMinute": 3
+      }
+     }
+    },
+    {
+     "url": "**/api/guest/chats/c2",
+     "json": {
+      "id": "c2",
+      "title": "Planning level 3: a cave with water",
+      "mine": false,
+      "busy": false,
+      "messages": []
+     }
+    },
+    {
+     "url": "**/api/guest/me",
+     "json": {
+      "name": "Dana",
+      "project": "Platformer",
+      "role": "edit",
+      "left": 17,
+      "dailyLimit": 20
+     }
+    },
+    {
+     "url": "**/api/guest/chats",
+     "json": {
+      "chats": [
+       {
+        "id": "c1",
+        "title": "איך מוסיפים קפיצה כפולה לשחקן",
+        "updatedAt": "2026-12-12T00:40:00Z",
+        "mine": true
+       },
+       {
+        "id": "c2",
+        "title": "תכנון שלב 3: מערה עם מים",
+        "updatedAt": "2026-12-11T21:10:00Z",
+        "mine": false
+       },
+       {
+        "id": "c3",
+        "title": "Fix the camera jitter on slopes",
+        "updatedAt": "2026-12-10T18:05:00Z",
+        "mine": false
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/guest/scenes",
+     "json": {
+      "scenes": [],
+      "editor": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-guest",
+      "value": "1"
+     }
+    },
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "guest-key-placeholder"
+     }
+    },
+    {
+     "click": ".guest-chat >> nth=1"
+    },
+    {
+     "wait": ".guest-chat-view .guest-from"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
