@@ -27,10 +27,10 @@
   /* --- The four dark surface tiers (bg → panel → panel-2 → raised) ---
      Each step is a little lighter and cooler; depth comes from the ladder, not a
      border or a shadow. */
-  --bg: #121213;
-  --panel: #18181a;
-  --panel-2: #1f1f22;
-  --raised: #29292d;
+  --bg: #0f1115;
+  --panel: #151922;
+  --panel-2: #1c212c;
+  --raised: #242b38;
 
   /* The chat's own canvas, one notch off --bg so the conversation reads as a
      surface rather than the page. */
@@ -42,12 +42,13 @@
   --border-strong: rgb(255 255 255 / 0.12);
 
   /* Text, in three weights for the three tiers of importance. */
-  --text: #ededee;
-  --text-2: #c9c9cf;
-  --muted: #94949c;
+  --text: #eceff4;
+  --text-2: #c7d0df;
+  --muted: #9aa7bc;
 
   /* Accent (links, primary buttons, selected) and the running/live marker. */
-  --accent: #8f9cf0;
+  --accent: #7bb8ff;
+  --accent-ink: #0b1120;
   --warn: #e9b44c;
   --ok: #4fd1a0;
   --danger: #e5484d;

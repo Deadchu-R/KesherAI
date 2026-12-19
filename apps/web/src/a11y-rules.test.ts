@@ -23,6 +23,17 @@ function ratio(a: string, b: string): number {
   const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
   return (hi! + 0.05) / (lo! + 0.05);
 }
+/** APCA 0.0.98G lightness contrast |Lc| of text on a background (both #rrggbb). */
+function apca(text: string, bg: string): number {
+  const y = (hex: string): number => {
+    const c = [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.4);
+    const v = 0.2126729 * c[0]! + 0.7151522 * c[1]! + 0.072175 * c[2]!;
+    return v < 0.022 ? v + (0.022 - v) ** 1.414 : v;
+  };
+  const [t, b] = [y(text), y(bg)];
+  const s = b > t ? (b ** 0.56 - t ** 0.57) * 1.14 : (b ** 0.65 - t ** 0.62) * 1.14;
+  return Math.abs(s) < 0.1 ? 0 : (Math.abs(s) - 0.027) * 100;
+}
 /** The value of a `--token: #rrggbb;` declaration in the first block that has it. */
 function token(css: string, name: string): string {
   const m = new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})\\b`).exec(css);
@@ -57,6 +68,25 @@ test("colour tokens: text 4.5:1 on every surface, control border 3:1", () => {
   }
   const border = token(a11y, "--border-control");
   for (const s of surfaces) assert.ok(ratio(border, s) >= 3, `--border-control on ${s}`);
+});
+
+test("dark calibration (r-20261201-163): the four tiers, APCA for text, the accent button and the focus ring", (t) => {
+  const surfaces = ["--bg", "--panel", "--panel-2", "--raised"].map((n) => token(styles, n).toLowerCase());
+  assert.deepEqual([surfaces[0], surfaces[3]], ["#0f1115", "#242b38"]);
+  for (const css of [styles, dark]) {
+    for (const n of ["--bg", "--panel", "--panel-2", "--raised", "--text", "--text-2", "--muted", "--accent"]) {
+      assert.equal(token(css, n).toLowerCase(), token(styles, n).toLowerCase(), `${n} matches in styles.css and dark-mode.css`);
+    }
+  }
+  for (const s of surfaces) {
+    const lc = (n: string): number => apca(token(styles, n), s);
+    t.diagnostic(`${s}: text Lc ${lc("--text").toFixed(1)}, text-2 ${lc("--text-2").toFixed(1)}, muted ${lc("--muted").toFixed(1)}`);
+    assert.ok(lc("--text-2") >= 50 && lc("--muted") >= 50 && lc("--accent") >= 50, `meta text Lc 50 on ${s}`);
+    assert.ok(lc("--text") >= 93, `--text Lc 93 on ${s}`);
+    assert.ok(ratio(token(a11y, "--focus-ring"), s) >= 3, `--focus-ring on ${s}`);
+  }
+  const [accent, ink] = [token(styles, "--accent"), token(styles, "--accent-ink")];
+  assert.ok(ratio(ink, accent) >= 4.5, "primary button label 4.5:1");
 });
 
 test("direction provider: index.html paints RTL, setLocale maps locale to dir", () => {
