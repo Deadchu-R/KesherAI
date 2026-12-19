@@ -381,3 +381,14 @@ Draft (Hebrew first, English under it; fill the screenshot and the link at relea
 - One screenshot: the task board with two agents running and the quota strip.
 - The five questions: (1) Which of your subscriptions would you connect first? (2) What would you hand to an agent at night? (3) What stopped you from running a local model so far? (4) What should the phone do for the computer that it does not? (5) What one thing would make you uninstall it?
 - Close: the download link, "Hebrew and English", and where to answer (the post's comments or the feedback form).
+
+
+## Future finance side app (found 19.12; WORK_LIST 17 – עתיד)
+Roee's wish for a finance side app: import from the bank and the credit cards, read Excel files and screenshots of statements, sort into categories, give the AI the records as context, and suggest where to save. Two open apps to learn from. The breakdown of Deep Research #100 should use both.
+
+1. Picsou (github.com/Cloeille/picsou-finance; Apache-2.0 + Commons Clause, so ideas only, no code copied): a local desktop finance dashboard; bank connections inside the app; accounts, investments, crypto and net worth in one view.
+   Take: the bank connection flow inside the app and the one-screen net worth view.
+2. Aurelio (github.com/LosaLosSantos/aurelio-finance; MIT): a local wealth and planning app. An AI advisor chat answers from the user's own records and proposes every change as a confirm card; cash flow, savings rate and return per goal; fund look-through (what a fund holds inside); an analyst-vs-confidant debate that ends with a synthesis. No bank import. Its AI runs through an OpenRouter key.
+   Take: the advisor that answers only from the records, confirm cards for every change (like our approvals), the savings rate and the debate with a synthesis. Ours: any provider or a local model, not one key.
+
+What we add on top for Roee's wish (to check in #100 what each already covers): credit card import, Excel and screenshot reading (local OCR / a vision model), and saving suggestions from the categories.
