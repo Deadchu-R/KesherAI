@@ -19,6 +19,8 @@ import type { AgentEventRow, AuditRow, DeviceRow, HubStore, OauthClientRow, Oaut
 
 /** Audit lines kept in memory (the owner page shows 100). */
 const AUDIT_KEPT = 100;
+/** Most lines waiting (when storage keeps refusing, the oldest are dropped). */
+const AUDIT_PENDING_MAX = 200;
 
 /** {@link HubStore} with devices, settings, recent audit lines and the queue size cached in memory. */
 export class CachedStore implements HubStore {
@@ -30,6 +32,8 @@ export class CachedStore implements HubStore {
   private loadError: unknown;
   private readonly settings = new Map<string, string | undefined>();
   private auditRows?: AuditRow[];
+  /** Audit lines kept in memory until the next batch write. */
+  private readonly pendingAudit: AuditRow[] = [];
   /** The Claude connector's connections (a few rows; the owner page lists them every 20 seconds, `/mcp` checks them). */
   private grantRows?: Map<string, OauthGrantRow>;
   private queueSize?: number;
@@ -37,8 +41,14 @@ export class CachedStore implements HubStore {
    * this did not change since it last ran. */
   expiringWrites = 0;
 
-  /** @param inner - The real store (in production, the guarded SQLite store). */
-  constructor(private readonly inner: HubStore) {}
+  /**
+   * @param inner - The real store (in production, the guarded SQLite store).
+   * @param opts - `auditBatch`: audit lines written together (0 or missing: each line is written at once).
+   */
+  constructor(
+    private readonly inner: HubStore,
+    private readonly opts: { auditBatch?: number } = {},
+  ) {}
 
   /** Whether every device row is in memory (a miss then means the device does not exist). */
   get loaded(): boolean {
@@ -235,18 +245,57 @@ export class CachedStore implements HubStore {
 
   /** @inheritdoc */
   audit(row: AuditRow): void {
-    this.inner.audit(row);
+    // Kept in memory; storage gets the lines in a batch, so the trail does not write on every event.
+    this.pendingAudit.push({ ...row });
+    if (this.pendingAudit.length > AUDIT_PENDING_MAX) this.pendingAudit.shift();
     this.expiringWrites++;
     if (this.auditRows) this.auditRows = [{ ...row }, ...this.auditRows].slice(0, AUDIT_KEPT);
+    if (this.pendingAudit.length >= (this.opts.auditBatch || 1)) this.flushAudit();
+  }
+
+  /**
+   * Writes the waiting audit lines to storage, oldest first. When storage refuses, the rest keep waiting (the next
+   * flush tries again).
+   *
+   * @returns How many lines were written.
+   */
+  flushAudit(): number {
+    let n = 0;
+    try {
+      while (this.pendingAudit.length) {
+        this.inner.audit(this.pendingAudit[0]!);
+        this.pendingAudit.shift();
+        n++;
+      }
+    } catch (e) {
+      if (this.opts.auditBatch && storageCode(e)) return n;
+      // Write-through mode keeps the old behavior: the error reaches the caller and the refused line is dropped.
+      this.pendingAudit.shift();
+      throw e;
+    }
+    return n;
+  }
+
+  /** Audit lines not yet in storage. */
+  get auditWaiting(): number {
+    return this.pendingAudit.length;
   }
   /** @inheritdoc */
   auditList(limit: number): AuditRow[] {
-    if (limit > AUDIT_KEPT) return this.inner.auditList(limit);
-    this.auditRows ??= this.inner.auditList(AUDIT_KEPT);
+    if (limit > AUDIT_KEPT) {
+      this.flushAudit();
+      return this.inner.auditList(limit);
+    }
+    if (!this.auditRows) {
+      this.flushAudit();
+      this.auditRows = this.inner.auditList(AUDIT_KEPT);
+      if (this.pendingAudit.length) this.auditRows = [...this.pendingAudit].reverse().concat(this.auditRows).slice(0, AUDIT_KEPT);
+    }
     return this.auditRows.slice(0, limit).map((a) => ({ ...a }));
   }
   /** @inheritdoc */
   pruneAudit(before: number): void {
+    this.flushAudit();
     this.inner.pruneAudit(before);
     if (this.auditRows) this.auditRows = this.auditRows.filter((a) => a.ts >= before);
   }

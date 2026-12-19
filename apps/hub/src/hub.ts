@@ -2212,6 +2212,7 @@ export class Hub {
    * @returns How many expired messages were deleted, or undefined when storage was skipped.
    */
   cleanup(): number | undefined {
+    this.store.flushAudit();
     const t = this.now();
     let expired = 0;
     for (const [id, list] of this.pending) {

@@ -106,7 +106,7 @@ export class HubObject {
    */
   constructor(private readonly ctx: DurableObjectState, env: HubEnvBindings) {
     const keyFor = googleKeys();
-    const store = new CachedStore(guardStore(new SqlStore(ctx.storage.sql, this.usage)));
+    const store = new CachedStore(guardStore(new SqlStore(ctx.storage.sql, this.usage)), { auditBatch: 8 });
     // Connected devices are known from their sockets even before (or without) the first storage read.
     store.seed(ctx.getWebSockets().flatMap((ws) => {
       const row = attachedRow(ws.deserializeAttachment());
