@@ -1,0 +1,921 @@
+{
+ "group": "לימודים · Study",
+ "now": "2026-12-19T09:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/conversations/c26",
+   "method": "GET",
+   "json": {
+    "id": "c26",
+    "projectId": null,
+    "title": "מה ללמוד היום",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "30m"
+    },
+    "updatedAt": {
+     "$ago": "2m"
+    },
+    "messageCount": 4,
+    "session": {
+     "id": "c26",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "10m"
+      },
+      "type": "user",
+      "text": "מה כדאי ללמוד היום?"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "9m"
+      },
+      "type": "tool_call",
+      "callId": "c26k0",
+      "name": "open_in_chat",
+      "input": {
+       "item": "#/study"
+      }
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "8m"
+      },
+      "type": "tool_result",
+      "callId": "c26k0",
+      "name": "open_in_chat",
+      "ok": true,
+      "output": "Opened in the chat: #/study\nThe user sees it in the side panel."
+     },
+     {
+      "seq": 4,
+      "at": {
+       "$ago": "7m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "פתחתי את הלימודים בצד. המבחן בפרמקולוגיה בעוד 22 יום, ויש 18 כרטיסיות לחזרה בקורס הזה."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/c26/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  }
+ ],
+ "boards": [
+  {
+   "id": "StudyHome",
+   "title": "לימודים: שלושה קורסים — המבחן הקרוב, להיום (חזרה על 24 כרטיסיות, שיעור של 5 דקות, חישובי תרופות), השבוע והקורסים",
+   "titleEn": "Study: three courses (the coming exam, Today: review 24 cards, a 5-minute lesson, medication calculations), the week and the courses",
+   "route": "#/study",
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1800
+   },
+   "mocks": [
+    {
+     "url": "**/api/study",
+     "method": "GET",
+     "json": {
+      "courses": [
+       {
+        "id": "c1",
+        "name": "פרמקולוגיה",
+        "createdAt": {
+         "$agoMs": "40d"
+        },
+        "field": "nursing",
+        "fieldChosen": true,
+        "examDate": "2027-01-10",
+        "lectures": 9,
+        "cards": 142,
+        "due": 18,
+        "daysLeft": 22,
+        "perDay": 12
+       },
+       {
+        "id": "c2",
+        "name": "אנטומיה ופיזיולוגיה",
+        "createdAt": {
+         "$agoMs": "60d"
+        },
+        "field": "nursing",
+        "lectures": 12,
+        "cards": 210,
+        "due": 6
+       },
+       {
+        "id": "c3",
+        "name": "סטטיסטיקה למחקר",
+        "createdAt": {
+         "$agoMs": "20d"
+        },
+        "field": "math",
+        "lectures": 4,
+        "cards": 35,
+        "due": 0
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/study/prefs",
+     "method": "GET",
+     "json": {
+      "simple": false,
+      "welcomed": true,
+      "easyRead": false,
+      "path": true,
+      "readFont": false,
+      "field": "nursing",
+      "year": 2,
+      "setupStep": 0,
+      "setupSkipped": [],
+      "checklistHidden": true
+     }
+    },
+    {
+     "url": "**/api/study/next",
+     "json": {
+      "next": {
+       "kind": "exam-soon",
+       "courseId": "c1",
+       "course": "פרמקולוגיה",
+       "days": 22
+      }
+     }
+    },
+    {
+     "url": "**/api/study/week",
+     "json": {
+      "counts": {},
+      "days": 4,
+      "streak": 4,
+      "badges": [],
+      "rose": [],
+      "dropped": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".study-today"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "StudyHomeFirst",
+   "title": "לימודים בפעם הראשונה: ההגדרה הראשונה (תחום, שנה) במקום עמוד ריק",
+   "titleEn": "Study the first time: the first setup (field, year) instead of an empty page",
+   "route": "#/study",
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/study",
+     "method": "GET",
+     "json": {
+      "courses": []
+     }
+    },
+    {
+     "url": "**/api/study/prefs",
+     "method": "GET",
+     "json": {
+      "simple": false,
+      "welcomed": false,
+      "easyRead": false,
+      "path": true,
+      "readFont": false,
+      "field": "nursing",
+      "year": 2,
+      "setupStep": 0,
+      "setupSkipped": [],
+      "checklistHidden": true
+     }
+    },
+    {
+     "url": "**/api/study/next",
+     "json": {
+      "next": null
+     }
+    },
+    {
+     "url": "**/api/study/week",
+     "json": {
+      "counts": {},
+      "days": 4,
+      "streak": 4,
+      "badges": [],
+      "rose": [],
+      "dropped": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".study-page"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "StudyHomeNoCourses",
+   "title": "לימודים בלי קורסים (אחרי ההגדרה): איך זה עובד בשלושה צעדים ופתיחת קורס",
+   "titleEn": "Study with no courses (after the setup): how it works in three steps, and opening a course",
+   "route": "#/study",
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/study",
+     "method": "GET",
+     "json": {
+      "courses": []
+     }
+    },
+    {
+     "url": "**/api/study/prefs",
+     "method": "GET",
+     "json": {
+      "simple": false,
+      "welcomed": true,
+      "easyRead": false,
+      "path": true,
+      "readFont": false,
+      "field": "nursing",
+      "year": 2,
+      "setupStep": 0,
+      "setupSkipped": [],
+      "checklistHidden": true
+     }
+    },
+    {
+     "url": "**/api/study/next",
+     "json": {
+      "next": null
+     }
+    },
+    {
+     "url": "**/api/study/week",
+     "json": {
+      "counts": {},
+      "days": 4,
+      "streak": 4,
+      "badges": [],
+      "rose": [],
+      "dropped": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".study-start"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "StudyCourse",
+   "title": "לימודים › קורס: פרמקולוגיה — התחום, תאריך המבחן, הלשוניות וההרצאות עם סיכום וכרטיסיות לכל אחת",
+   "titleEn": "Study › a course: Pharmacology (its field, the exam date, the tabs and the lectures with a summary and cards each)",
+   "route": "#/study/c1",
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1800
+   },
+   "mocks": [
+    {
+     "url": "**/api/study",
+     "method": "GET",
+     "json": {
+      "courses": [
+       {
+        "id": "c1",
+        "name": "פרמקולוגיה",
+        "createdAt": {
+         "$agoMs": "40d"
+        },
+        "field": "nursing",
+        "fieldChosen": true,
+        "examDate": "2027-01-10",
+        "lectures": 9,
+        "cards": 142,
+        "due": 18,
+        "daysLeft": 22,
+        "perDay": 12
+       },
+       {
+        "id": "c2",
+        "name": "אנטומיה ופיזיולוגיה",
+        "createdAt": {
+         "$agoMs": "60d"
+        },
+        "field": "nursing",
+        "lectures": 12,
+        "cards": 210,
+        "due": 6
+       },
+       {
+        "id": "c3",
+        "name": "סטטיסטיקה למחקר",
+        "createdAt": {
+         "$agoMs": "20d"
+        },
+        "field": "math",
+        "lectures": 4,
+        "cards": 35,
+        "due": 0
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/study/prefs",
+     "method": "GET",
+     "json": {
+      "simple": false,
+      "welcomed": true,
+      "easyRead": false,
+      "path": true,
+      "readFont": false,
+      "field": "nursing",
+      "year": 2,
+      "setupStep": 0,
+      "setupSkipped": [],
+      "checklistHidden": true
+     }
+    },
+    {
+     "url": "**/api/study/next",
+     "json": {
+      "next": {
+       "kind": "exam-soon",
+       "courseId": "c1",
+       "course": "פרמקולוגיה",
+       "days": 22
+      }
+     }
+    },
+    {
+     "url": "**/api/study/week",
+     "json": {
+      "counts": {},
+      "days": 4,
+      "streak": 4,
+      "badges": [],
+      "rose": [],
+      "dropped": []
+     }
+    },
+    {
+     "url": "**/api/study/courses/c1",
+     "method": "GET",
+     "json": {
+      "course": {
+       "id": "c1",
+       "name": "פרמקולוגיה",
+       "createdAt": {
+        "$agoMs": "40d"
+       },
+       "field": "nursing",
+       "fieldChosen": true,
+       "examDate": "2027-01-10"
+      },
+      "lectures": [
+       {
+        "id": "l1",
+        "title": "מבוא: איך תרופה פועלת בגוף",
+        "date": "2026-11-02",
+        "chars": 18400,
+        "summarized": true,
+        "cards": 22,
+        "terms": []
+       },
+       {
+        "id": "l2",
+        "title": "אנטיביוטיקה",
+        "date": "2026-11-09",
+        "chars": 21300,
+        "summarized": true,
+        "cards": 31,
+        "terms": []
+       },
+       {
+        "id": "l3",
+        "title": "תרופות ללחץ דם",
+        "date": "2026-11-16",
+        "chars": 16900,
+        "summarized": true,
+        "cards": 27,
+        "terms": []
+       },
+       {
+        "id": "l4",
+        "title": "משככי כאבים",
+        "date": "2026-11-23",
+        "chars": 12100,
+        "summarized": true,
+        "cards": 19,
+        "terms": []
+       },
+       {
+        "id": "l5",
+        "title": "חישובי מינון",
+        "date": "2026-12-14",
+        "chars": 9800,
+        "summarized": false,
+        "cards": 0,
+        "terms": []
+       }
+      ],
+      "cards": 142,
+      "due": 18,
+      "drugs": [],
+      "quizzes": [
+       {
+        "id": "q1",
+        "t": {
+         "$agoMs": "5d"
+        },
+        "score": 8,
+        "of": 10
+       }
+      ],
+      "plan": null,
+      "pastExams": [],
+      "syllabus": null,
+      "courseSummary": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".study-head"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "StudyHomeEn",
+   "title": "לימודים (אנגלית): שלושה קורסים, המבחן הקרוב, להיום, השבוע",
+   "titleEn": "Study (English): three courses, the coming exam, Today, the week",
+   "route": "#/study",
+   "locale": "en",
+   "height": {
+    "desktop": 1100,
+    "phone": 1800
+   },
+   "mocks": [
+    {
+     "url": "**/api/study",
+     "method": "GET",
+     "json": {
+      "courses": [
+       {
+        "id": "c1",
+        "name": "Pharmacology",
+        "createdAt": {
+         "$agoMs": "40d"
+        },
+        "field": "nursing",
+        "fieldChosen": true,
+        "examDate": "2027-01-10",
+        "lectures": 9,
+        "cards": 142,
+        "due": 18,
+        "daysLeft": 22,
+        "perDay": 12
+       },
+       {
+        "id": "c2",
+        "name": "Anatomy and physiology",
+        "createdAt": {
+         "$agoMs": "60d"
+        },
+        "field": "nursing",
+        "lectures": 12,
+        "cards": 210,
+        "due": 6
+       },
+       {
+        "id": "c3",
+        "name": "Statistics for research",
+        "createdAt": {
+         "$agoMs": "20d"
+        },
+        "field": "math",
+        "lectures": 4,
+        "cards": 35,
+        "due": 0
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/study/prefs",
+     "method": "GET",
+     "json": {
+      "simple": false,
+      "welcomed": true,
+      "easyRead": false,
+      "path": true,
+      "readFont": false,
+      "field": "nursing",
+      "year": 2,
+      "setupStep": 0,
+      "setupSkipped": [],
+      "checklistHidden": true
+     }
+    },
+    {
+     "url": "**/api/study/next",
+     "json": {
+      "next": {
+       "kind": "exam-soon",
+       "courseId": "c1",
+       "course": "Pharmacology",
+       "days": 22
+      }
+     }
+    },
+    {
+     "url": "**/api/study/week",
+     "json": {
+      "counts": {},
+      "days": 4,
+      "streak": 4,
+      "badges": [],
+      "rose": [],
+      "dropped": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".study-today"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "StudyCourseEn",
+   "title": "לימודים › קורס (אנגלית): Pharmacology עם ההרצאות",
+   "titleEn": "Study › a course (English): Pharmacology with its lectures",
+   "route": "#/study/c1",
+   "locale": "en",
+   "height": {
+    "desktop": 1100,
+    "phone": 1800
+   },
+   "mocks": [
+    {
+     "url": "**/api/study",
+     "method": "GET",
+     "json": {
+      "courses": [
+       {
+        "id": "c1",
+        "name": "Pharmacology",
+        "createdAt": {
+         "$agoMs": "40d"
+        },
+        "field": "nursing",
+        "fieldChosen": true,
+        "examDate": "2027-01-10",
+        "lectures": 9,
+        "cards": 142,
+        "due": 18,
+        "daysLeft": 22,
+        "perDay": 12
+       },
+       {
+        "id": "c2",
+        "name": "Anatomy and physiology",
+        "createdAt": {
+         "$agoMs": "60d"
+        },
+        "field": "nursing",
+        "lectures": 12,
+        "cards": 210,
+        "due": 6
+       },
+       {
+        "id": "c3",
+        "name": "Statistics for research",
+        "createdAt": {
+         "$agoMs": "20d"
+        },
+        "field": "math",
+        "lectures": 4,
+        "cards": 35,
+        "due": 0
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/study/prefs",
+     "method": "GET",
+     "json": {
+      "simple": false,
+      "welcomed": true,
+      "easyRead": false,
+      "path": true,
+      "readFont": false,
+      "field": "nursing",
+      "year": 2,
+      "setupStep": 0,
+      "setupSkipped": [],
+      "checklistHidden": true
+     }
+    },
+    {
+     "url": "**/api/study/next",
+     "json": {
+      "next": {
+       "kind": "exam-soon",
+       "courseId": "c1",
+       "course": "Pharmacology",
+       "days": 22
+      }
+     }
+    },
+    {
+     "url": "**/api/study/week",
+     "json": {
+      "counts": {},
+      "days": 4,
+      "streak": 4,
+      "badges": [],
+      "rose": [],
+      "dropped": []
+     }
+    },
+    {
+     "url": "**/api/study/courses/c1",
+     "method": "GET",
+     "json": {
+      "course": {
+       "id": "c1",
+       "name": "Pharmacology",
+       "createdAt": {
+        "$agoMs": "40d"
+       },
+       "field": "nursing",
+       "fieldChosen": true,
+       "examDate": "2027-01-10"
+      },
+      "lectures": [
+       {
+        "id": "l1",
+        "title": "Intro: how a drug works in the body",
+        "date": "2026-11-02",
+        "chars": 18400,
+        "summarized": true,
+        "cards": 22,
+        "terms": []
+       },
+       {
+        "id": "l2",
+        "title": "Antibiotics",
+        "date": "2026-11-09",
+        "chars": 21300,
+        "summarized": true,
+        "cards": 31,
+        "terms": []
+       },
+       {
+        "id": "l3",
+        "title": "Blood pressure drugs",
+        "date": "2026-11-16",
+        "chars": 16900,
+        "summarized": true,
+        "cards": 27,
+        "terms": []
+       },
+       {
+        "id": "l4",
+        "title": "Painkillers",
+        "date": "2026-11-23",
+        "chars": 12100,
+        "summarized": true,
+        "cards": 19,
+        "terms": []
+       },
+       {
+        "id": "l5",
+        "title": "Dose calculations",
+        "date": "2026-12-14",
+        "chars": 9800,
+        "summarized": false,
+        "cards": 0,
+        "terms": []
+       }
+      ],
+      "cards": 142,
+      "due": 18,
+      "drugs": [],
+      "quizzes": [
+       {
+        "id": "q1",
+        "t": {
+         "$agoMs": "5d"
+        },
+        "score": 8,
+        "of": 10
+       }
+      ],
+      "plan": null,
+      "pastExams": [],
+      "syllabus": null,
+      "courseSummary": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".study-head"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "StudyInChat",
+   "title": "לימודים בצ'אט: עמוד הלימודים נפתח בפאנל ליד השיחה, בטלפון על המסך כולו",
+   "titleEn": "Study in a chat: the Study page opens in the panel beside the conversation, full screen on the phone",
+   "route": "#/c/c26",
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1800
+   },
+   "mocks": [
+    {
+     "url": "**/api/study",
+     "method": "GET",
+     "json": {
+      "courses": [
+       {
+        "id": "c1",
+        "name": "פרמקולוגיה",
+        "createdAt": {
+         "$agoMs": "40d"
+        },
+        "field": "nursing",
+        "fieldChosen": true,
+        "examDate": "2027-01-10",
+        "lectures": 9,
+        "cards": 142,
+        "due": 18,
+        "daysLeft": 22,
+        "perDay": 12
+       },
+       {
+        "id": "c2",
+        "name": "אנטומיה ופיזיולוגיה",
+        "createdAt": {
+         "$agoMs": "60d"
+        },
+        "field": "nursing",
+        "lectures": 12,
+        "cards": 210,
+        "due": 6
+       },
+       {
+        "id": "c3",
+        "name": "סטטיסטיקה למחקר",
+        "createdAt": {
+         "$agoMs": "20d"
+        },
+        "field": "math",
+        "lectures": 4,
+        "cards": 35,
+        "due": 0
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/study/prefs",
+     "method": "GET",
+     "json": {
+      "simple": false,
+      "welcomed": true,
+      "easyRead": false,
+      "path": true,
+      "readFont": false,
+      "field": "nursing",
+      "year": 2,
+      "setupStep": 0,
+      "setupSkipped": [],
+      "checklistHidden": true
+     }
+    },
+    {
+     "url": "**/api/study/next",
+     "json": {
+      "next": {
+       "kind": "exam-soon",
+       "courseId": "c1",
+       "course": "פרמקולוגיה",
+       "days": 22
+      }
+     }
+    },
+    {
+     "url": "**/api/study/week",
+     "json": {
+      "counts": {},
+      "days": 4,
+      "streak": 4,
+      "badges": [],
+      "rose": [],
+      "dropped": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".page-panel-body .study-page"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  }
+ ]
+}
