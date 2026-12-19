@@ -480,6 +480,37 @@ export function readyFlows(): ReadyFlow[] {
         "15": { class_type: "SaveImage", inputs: { images: ["14", 0], filename_prefix: "styled/KesherAI-depth" } },
       },
     },
+    {
+      // IC-Light FC (lllyasviel) through kijai's ComfyUI-IC-Light nodes (the one flow here with custom nodes): the
+      // foreground's latent is put into the conditioning, and the prompt says where the light comes from (X-5).
+      id: "relight-ic-light",
+      icon: "💡",
+      title: { en: "Relight a sprite or object (IC-Light)", he: "תאורה חדשה לספרייט או לחפץ (IC-Light)" },
+      description: {
+        en: "Load a picture of an object or character on a plain background (remove the background first) and describe the light (\"warm sunset light from the left\", \"cold neon from below\"); IC-Light keeps the object and relights it, so sprites and icons match the scene's lighting. Save the result into your Unity project's Assets folder. Needs the custom node pack ComfyUI-IC-Light (kijai) from ComfyUI-Manager.",
+        he: "טוענים תמונה של חפץ או דמות על רקע אחיד (קודם מסירים את הרקע) ומתארים את האור (\"אור שקיעה חם משמאל\", \"ניאון קר מלמטה\"); IC-Light שומר על החפץ ומאיר אותו מחדש, כך שספרייטים ואייקונים מתאימים לתאורה של הסצנה. שומרים את התוצאה בתיקיית Assets של פרויקט ה-Unity. צריך את חבילת הצמתים ComfyUI-IC-Light ‏(kijai) מ-ComfyUI-Manager.",
+      },
+      license: { name: "Apache-2.0 (IC-Light); CreativeML Open RAIL-M (Stable Diffusion 1.5)", url: "https://github.com/lllyasviel/IC-Light/blob/main/LICENSE" },
+      files: [
+        { label: "Stable Diffusion 1.5 (fp16)", repo: "Comfy-Org/stable-diffusion-v1-5-archive", path: "v1-5-pruned-emaonly-fp16.safetensors", rel: "image/v1-5-pruned-emaonly-fp16.safetensors", gb: 2.1 },
+        { label: "IC-Light FC (foreground)", repo: "lllyasviel/ic-light", path: "iclight_sd15_fc.safetensors", rel: "video/iclight_sd15_fc.safetensors", gb: 1.7 },
+      ],
+      checkpoints: { "1": "v1-5-pruned-emaonly-fp16.safetensors" },
+      names: [{ node: "2", input: "model_path", folder: "diffusion_models", file: "iclight_sd15_fc.safetensors" }],
+      flow: {
+        "1": { class_type: "CheckpointLoaderSimple", inputs: { ckpt_name: "v1-5-pruned-emaonly-fp16.safetensors" }, _meta: { title: "Stable Diffusion 1.5" } },
+        "2": { class_type: "LoadAndApplyICLightUnet", inputs: { model: ["1", 0], model_path: "iclight_sd15_fc.safetensors" }, _meta: { title: "IC-Light FC" } },
+        "3": { class_type: "LoadImage", inputs: { image: "example.png" }, _meta: { title: "The object (plain background)" } },
+        "4": { class_type: "ImageScale", inputs: { image: ["3", 0], upscale_method: "lanczos", width: 512, height: 512, crop: "center" }, _meta: { title: "Size" } },
+        "5": { class_type: "VAEEncode", inputs: { pixels: ["4", 0], vae: ["1", 2] } },
+        "6": { class_type: "CLIPTextEncode", inputs: { clip: ["1", 1], text: "warm sunset light from the left, soft shadows, detailed, best quality" }, _meta: { title: "The light you want" } },
+        "7": { class_type: "CLIPTextEncode", inputs: { clip: ["1", 1], text: "lowres, bad anatomy, blurry, text, watermark, distorted" }, _meta: { title: "What to avoid" } },
+        "8": { class_type: "ICLightConditioning", inputs: { positive: ["6", 0], negative: ["7", 0], vae: ["1", 2], foreground: ["5", 0], multiplier: 0.18215 } },
+        "9": { class_type: "KSampler", inputs: { model: ["2", 0], positive: ["8", 0], negative: ["8", 1], latent_image: ["8", 2], seed: seed(), steps: 25, cfg: 2, sampler_name: "dpmpp_2m", scheduler: "karras", denoise: 1 } },
+        "10": { class_type: "VAEDecode", inputs: { samples: ["9", 0], vae: ["1", 2] } },
+        "11": { class_type: "SaveImage", inputs: { images: ["10", 0], filename_prefix: "relight/KesherAI" } },
+      },
+    },
   ];
 }
 

@@ -106,3 +106,20 @@ test("painting a model (four views baked): ComfyUI's native nodes, the model fro
   const out = withCheckpoints(f, ["image\\v1-5-pruned-emaonly-fp16.safetensors"]);
   assert.equal(out["7"]!.inputs.ckpt_name, "image\\v1-5-pruned-emaonly-fp16.safetensors");
 });
+
+test("relighting (IC-Light FC): kijai's nodes wired to SD 1.5, the IC-Light model named from the folder ComfyUI reads", () => {
+  const f = readyFlows().find((x) => x.id === "relight-ic-light")!;
+  assert.ok(f);
+  const kinds = Object.values(f.flow).map((n) => n.class_type);
+  for (const k of ["LoadAndApplyICLightUnet", "ICLightConditioning", "VAEEncode", "KSampler", "SaveImage"]) assert.ok(kinds.includes(k), k);
+  // The foreground goes in as a latent; the sampler takes IC-Light's model and its empty latent.
+  assert.deepEqual(f.flow["8"]!.inputs.foreground, ["5", 0]);
+  assert.deepEqual(f.flow["9"]!.inputs.model, ["2", 0]);
+  assert.deepEqual(f.flow["9"]!.inputs.latent_image, ["8", 2]);
+  // comfy-manager's extra_model_paths: diffusion_models (ComfyUI's "unet") → video/.
+  for (const n of f.names!) assert.ok(f.files.some((x) => x.rel === `video/${n.file}`), n.file);
+  const out = withCheckpoints(f, ["image\\v1-5-pruned-emaonly-fp16.safetensors"], { diffusion_models: ["iclight_sd15_fc.safetensors"] });
+  assert.equal(out["1"]!.inputs.ckpt_name, "image\\v1-5-pruned-emaonly-fp16.safetensors");
+  assert.equal(out["2"]!.inputs.model_path, "iclight_sd15_fc.safetensors");
+  assert.ok(f.description.he.includes("IC-Light"));
+});
