@@ -1,0 +1,147 @@
+{
+ "group": "שליטה · Control approval",
+ "now": "2026-12-18T15:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "id": "ChatCardsApprovalRemember",
+   "title": "כרטיס אישור בצ׳אט מהטלפון: בחירת המספר שמוצג במחשב (27, 64, 81) ותיבה מסומנת \"לזכור את המכשיר הזה 30 יום: אישור בלחיצה אחת, בלי מספר\"",
+   "titleEn": "Approval card in chat on the phone: pick the number shown on the computer (27, 64, 81) and a ticked \"Remember this device for 30 days\"",
+   "route": "#/c/he7",
+   "height": { "desktop": 1000, "phone": 1500 },
+   "mocks": [
+    {
+     "url": "**/api/conversations/he7",
+     "json": {
+      "id": "he7",
+      "projectId": null,
+      "title": "בדיקות לפני מיזוג",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": { "$ago": "20m" },
+      "updatedAt": { "$ago": "1m" },
+      "messageCount": 3,
+      "session": { "id": "he7", "status": "waiting", "modelId": "qwen3-8b", "mode": "ask", "pendingApprovals": ["r1"], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] },
+      "events": [
+       { "seq": 1, "at": { "$ago": "6m" }, "type": "user", "text": "תריץ את הבדיקות של הנתב ותעדכן אותי" },
+       { "seq": 2, "at": { "$ago": "5m" }, "type": "assistant", "turn": 1, "text": "אני מריץ את הבדיקות. לפני הפקודה צריך את האישור שלך." },
+       { "seq": 3, "at": { "$ago": "1m" }, "type": "approval_request", "requestId": "r1", "callId": "c1", "name": "run_command", "input": { "command": "pnpm test src/router.test.ts" }, "preview": "pnpm test src/router.test.ts", "reason": "Ask mode: every command is asked.", "purpose": "לוודא שהנתב בוחר ספק לפי המשימה" }
+      ]
+     }
+    },
+    { "url": "**/api/conversations/he7/helpers", "json": { "runs": [], "agents": [] } },
+    { "url": "**/api/conversations/he7/events*", "json": null },
+    { "url": "**/api/conversations/he7/approvals/r1/match", "json": { "required": true, "choices": ["27", "64", "81"], "pairDays": 30 } }
+   ],
+   "steps": [{ "local": { "key": "kesher-token", "value": "design" } }, { "wait": ".card.approval" }, { "top": ".card.approval" }]
+  },
+  {
+   "viewports": ["desktop", "phone"],
+   "locale": "en",
+   "id": "ChatCardsApprovalRememberEn",
+   "title": "כרטיס אישור בצ׳אט באנגלית: בחירת המספר שמוצג במחשב ותיבה מסומנת לזכירת המכשיר 30 יום",
+   "titleEn": "Approval card in chat (English): pick the number shown on the computer and a ticked \"Remember this device for 30 days\"",
+   "route": "#/c/en7",
+   "height": { "desktop": 1000, "phone": 1500 },
+   "mocks": [
+    {
+     "url": "**/api/conversations/en7",
+     "json": {
+      "id": "en7",
+      "projectId": null,
+      "title": "Tests before merge",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": { "$ago": "20m" },
+      "updatedAt": { "$ago": "1m" },
+      "messageCount": 3,
+      "session": { "id": "en7", "status": "waiting", "modelId": "qwen3-8b", "mode": "ask", "pendingApprovals": ["r1"], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] },
+      "events": [
+       { "seq": 1, "at": { "$ago": "6m" }, "type": "user", "text": "Run the router tests and tell me" },
+       { "seq": 2, "at": { "$ago": "5m" }, "type": "assistant", "turn": 1, "text": "I am running the tests. I need your approval before the command." },
+       { "seq": 3, "at": { "$ago": "1m" }, "type": "approval_request", "requestId": "r1", "callId": "c1", "name": "run_command", "input": { "command": "pnpm test src/router.test.ts" }, "preview": "pnpm test src/router.test.ts", "reason": "Ask mode: every command is asked.", "purpose": "Check that the router picks a provider by the task" }
+      ]
+     }
+    },
+    { "url": "**/api/conversations/en7/helpers", "json": { "runs": [], "agents": [] } },
+    { "url": "**/api/conversations/en7/events*", "json": null },
+    { "url": "**/api/conversations/en7/approvals/r1/match", "json": { "required": true, "choices": ["27", "64", "81"], "pairDays": 30 } }
+   ],
+   "steps": [{ "local": { "key": "kesher-token", "value": "design" } }, { "wait": ".card.approval" }, { "top": ".card.approval" }]
+  },
+  {
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "id": "ChatCardsApprovalPaired",
+   "title": "כרטיס אישור בצ׳אט ממכשיר מקושר: בלי מספר, שורה \"מכשיר מקושר לאישורים: לחיצה אחת מספיקה\" ואשר/דחה",
+   "titleEn": "Approval card in chat on a paired device: no number, a \"Paired for approvals: one tap is enough\" line and Allow/Deny",
+   "route": "#/c/he8",
+   "height": { "desktop": 1000, "phone": 1500 },
+   "mocks": [
+    {
+     "url": "**/api/conversations/he8",
+     "json": {
+      "id": "he8",
+      "projectId": null,
+      "title": "בדיקות לפני מיזוג",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": { "$ago": "20m" },
+      "updatedAt": { "$ago": "1m" },
+      "messageCount": 3,
+      "session": { "id": "he8", "status": "waiting", "modelId": "qwen3-8b", "mode": "ask", "pendingApprovals": ["r1"], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] },
+      "events": [
+       { "seq": 1, "at": { "$ago": "6m" }, "type": "user", "text": "תריץ את הבדיקות של הנתב ותעדכן אותי" },
+       { "seq": 2, "at": { "$ago": "5m" }, "type": "assistant", "turn": 1, "text": "אני מריץ את הבדיקות. לפני הפקודה צריך את האישור שלך." },
+       { "seq": 3, "at": { "$ago": "1m" }, "type": "approval_request", "requestId": "r1", "callId": "c1", "name": "run_command", "input": { "command": "pnpm test src/router.test.ts" }, "preview": "pnpm test src/router.test.ts", "reason": "Ask mode: every command is asked.", "purpose": "לוודא שהנתב בוחר ספק לפי המשימה" }
+      ]
+     }
+    },
+    { "url": "**/api/conversations/he8/helpers", "json": { "runs": [], "agents": [] } },
+    { "url": "**/api/conversations/he8/events*", "json": null },
+    { "url": "**/api/conversations/he8/approvals/r1/match", "json": { "required": false, "paired": true } }
+   ],
+   "steps": [{ "local": { "key": "kesher-token", "value": "design" } }, { "local": { "key": "kesher.approvalDevice", "value": "design-device" } }, { "wait": ".card.approval" }, { "top": ".card.approval" }]
+  },
+  {
+   "viewports": ["desktop", "phone"],
+   "locale": "en",
+   "id": "ChatCardsApprovalPairedEn",
+   "title": "כרטיס אישור בצ׳אט באנגלית ממכשיר מקושר: בלי מספר, \"Paired for approvals: one tap is enough\" ואשר/דחה",
+   "titleEn": "Approval card in chat (English) on a paired device: no number, \"Paired for approvals: one tap is enough\" and Allow/Deny",
+   "route": "#/c/en8",
+   "height": { "desktop": 1000, "phone": 1500 },
+   "mocks": [
+    {
+     "url": "**/api/conversations/en8",
+     "json": {
+      "id": "en8",
+      "projectId": null,
+      "title": "Tests before merge",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": { "$ago": "20m" },
+      "updatedAt": { "$ago": "1m" },
+      "messageCount": 3,
+      "session": { "id": "en8", "status": "waiting", "modelId": "qwen3-8b", "mode": "ask", "pendingApprovals": ["r1"], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] },
+      "events": [
+       { "seq": 1, "at": { "$ago": "6m" }, "type": "user", "text": "Run the router tests and tell me" },
+       { "seq": 2, "at": { "$ago": "5m" }, "type": "assistant", "turn": 1, "text": "I am running the tests. I need your approval before the command." },
+       { "seq": 3, "at": { "$ago": "1m" }, "type": "approval_request", "requestId": "r1", "callId": "c1", "name": "run_command", "input": { "command": "pnpm test src/router.test.ts" }, "preview": "pnpm test src/router.test.ts", "reason": "Ask mode: every command is asked.", "purpose": "Check that the router picks a provider by the task" }
+      ]
+     }
+    },
+    { "url": "**/api/conversations/en8/helpers", "json": { "runs": [], "agents": [] } },
+    { "url": "**/api/conversations/en8/events*", "json": null },
+    { "url": "**/api/conversations/en8/approvals/r1/match", "json": { "required": false, "paired": true } }
+   ],
+   "steps": [{ "local": { "key": "kesher-token", "value": "design" } }, { "local": { "key": "kesher.approvalDevice", "value": "design-device" } }, { "wait": ".card.approval" }, { "top": ".card.approval" }]
+  }
+ ]
+}
