@@ -451,6 +451,14 @@ test("one program is named once even when several rules catch it; ignore beats l
   assert.deepEqual(heavyReasons(s, { foo: "ignore" }), []);
 });
 
+test("Windows shell hosts never count as a game, full screen or on the graphics card (r-20261219-44)", () => {
+  for (const name of ["ShellHost", "ShellHost.exe", "StartMenuExperienceHost", "Widgets"]) {
+    assert.deepEqual(heavyReasons({ games: [], fullscreen: name }, {}), [], `${name} full screen`);
+    assert.deepEqual(heavyReasons({ games: [], gpu: [{ name, gpuPct: 95, vramMb: 0 }] }, {}), [], `${name} gpu`);
+  }
+  assert.equal(heavyReasons({ games: [], fullscreen: "EldenRing" }, {}).length, 1);
+});
+
 test("GPU counters: broken lines and unknown processes do not break the reading", () => {
   const out = parseGpuCounters(["junk", "pid_5_x\tnot-a-number", "pid_6_x\t2097152"], ["pid_6_engtype_Compute\t80", "pid_6_engtype_3D\t10", "pid_6_engtype_3D\t5", "\t"], new Map());
   const six = out.find((p) => p.name === "pid 6")!;

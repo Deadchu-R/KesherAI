@@ -108,6 +108,8 @@ export interface HeavySnapshot {
 /** Programs that never count when they fill the screen or use the card: the shell, browsers, editors, KesherAI and its engines. */
 export const NOT_HEAVY = new Set([
   "explorer", "dwm", "searchhost", "shellexperiencehost", "applicationframehost", "textinputhost", "lockapp",
+  // Windows 11 shell windows (start menu, taskbar, widgets) cover the screen but are never a game (r-20261219-44, 19.12).
+  "shellhost", "startmenuexperiencehost", "widgets", "widgetservice", "systemsettings", "taskmgr", "logonui", "csrss", "winlogon", "sihost",
   "chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc",
   "code", "devenv", "cursor", "windowsterminal", "powershell", "pwsh", "cmd",
   "kesherai", "kesher", "electron", "llama-server", "comfyui", "python", "python3", "ollama", "node",
