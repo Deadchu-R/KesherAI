@@ -180,6 +180,68 @@ export function nextSticky(prev: StickyChoice | undefined, p: ModelPick, strong:
   return undefined;
 }
 
+/** The router's label for a message (research CH-11): the four kinds plus Hebrew writing, tools and a general turn. */
+export type RouteLabel = "CODE" | "RESEARCH" | "FAST_CHAT" | "VISION" | "HEBREW" | "TOOLS" | "GENERAL";
+
+/**
+ * The router label of a need (the words' or the tiny call's).
+ *
+ * @param n - The need.
+ * @returns Its label; `GENERAL` when the need is not clear.
+ */
+export function routeLabel(n: RouteNeed): RouteLabel {
+  switch (n.need) {
+    case "code": return "CODE";
+    case "research": return "RESEARCH";
+    case "fast": return "FAST_CHAT";
+    case "vision": return "VISION";
+    case "hebrew": return "HEBREW";
+    case "tools": return "TOOLS";
+    default: return "GENERAL";
+  }
+}
+
+/** What {@link placeBySize} weighs. */
+export interface SizeInput {
+  /** About how many tokens the step reads (prompt, files, history). */
+  tokens: number;
+  /** The loaded local model's context size (tokens); 0 = no local model. */
+  localCtx: number;
+  /** Another chat or job uses the local engine now. */
+  localBusy: boolean;
+  /** A free cloud model is set up and not blocked (rate limit, circuit breaker). */
+  freeCloud: boolean;
+  /** Privacy (an incognito chat): never the cloud. */
+  noCloud: boolean;
+}
+
+/** Where one step runs, with the reason (Hebrew and English). */
+export interface SizePlace {
+  where: "local" | "cloud";
+  why: { he: string; en: string };
+}
+
+/** A step this small is quick on any model: worth the free cloud when the local engine is busy. */
+export const SMALL_STEP_TOKENS = 2_000;
+
+/**
+ * Local model or free cloud for one step, by its size: local first (private, no limits); the free cloud only when the
+ * step does not fit the local context, or when the engine is busy and the step is small. Never the cloud in privacy.
+ *
+ * @param i - The step's size, the local context, whether the engine is busy, the free cloud and the privacy rule.
+ * @returns Where the step runs and why.
+ */
+export function placeBySize(i: SizeInput): SizePlace {
+  const local = (he: string, en: string): SizePlace => ({ where: "local", why: { he, en } });
+  const cloud = (he: string, en: string): SizePlace => ({ where: "cloud", why: { he, en } });
+  if (i.noCloud) return local("מקומי · שיחה פרטית", "local · private chat");
+  if (!i.freeCloud) return local("מקומי · אין ענן חינמי זמין", "local · no free cloud available");
+  if (i.localCtx <= 0) return cloud("☁ ענן חינמי · אין מודל מקומי טעון", "☁ free cloud · no local model loaded");
+  if (i.tokens > i.localCtx * 0.8) return cloud("☁ ענן חינמי · המשימה גדולה מהזיכרון של המודל המקומי", "☁ free cloud · the task is larger than the local model's context");
+  if (i.localBusy && i.tokens <= SMALL_STEP_TOKENS) return cloud("☁ ענן חינמי · המחשב עסוק והצעד קטן", "☁ free cloud · the computer is busy and the step is small");
+  return local("מקומי · נכנס למודל המקומי", "local · fits the local model");
+}
+
 const HEBREW = /[֐-׿]/;
 /** Asking to write (Hebrew verbs, any form). */
 const WRITE_HE = /(?:^|\s)(?:ת?כתו?ב|תכתבי|כתבי|ת?חבר|תחברי|ת?נסח|תנסחי|ערוך|תערוך|שכתב|תשכתב|תרגם לעברית)/;
