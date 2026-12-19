@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   ComputerControl,
   appKind,
+  easedPath,
   isSensitiveWindow,
   sendKeysCombo,
   sendKeysText,
@@ -234,4 +235,28 @@ test("window places are read from PowerShell, AppleScript and xdotool output (an
   assert.equal(parseWindowRect("1 2 0 5"), undefined, "no size");
   assert.equal(parseWindowRect("a b c d"), undefined);
   assert.deepEqual(parseShellNumbers("WINDOW=123\nX=-5\nY=40\nWIDTH=800\nHEIGHT=600\nSCREEN=0\n"), { WINDOW: 123, X: -5, Y: 40, WIDTH: 800, HEIGHT: 600, SCREEN: 0 });
+});
+
+test("easedPath: 4-6 eased waypoints ending at the target", () => {
+  const p = easedPath({ x: 0, y: 0 }, { x: 100, y: 200 });
+  assert.ok(p.length >= 4 && p.length <= 6);
+  assert.deepEqual(p[p.length - 1], { x: 100, y: 200 });
+  assert.ok(p[0]!.x < 20, "slow start");
+});
+
+test("computer click: glides through waypoints, then asks after 15 actions", async () => {
+  const f = fake({ app: "notepad", title: "Untitled - Notepad" });
+  const moves: string[] = [];
+  const be = { ...f.be, move: async (x: number, y: number) => void moves.push(`${x},${y}`) };
+  const cc = new ComputerControl(() => true, () => undefined, be);
+  const tool = (n: string) => cc.tools("c1").find((t) => t.spec.name === n)!;
+  const ctx = { signal: new AbortController().signal, recordChange: () => undefined };
+  await tool("computer_use_app").run({ app: "Notepad" }, ctx);
+  await tool("computer_screenshot").run({}, ctx);
+  await tool("computer_click").run({ x: 100, y: 50 }, ctx);
+  assert.equal(moves.length, 0, "no known start: no glide");
+  await tool("computer_click").run({ x: 200, y: 100 }, ctx);
+  assert.ok(moves.length >= 4 && moves.length <= 6);
+  for (let i = 2; i < 15; i++) await tool("computer_click").run({ x: 10, y: 10 }, ctx);
+  await assert.rejects(tool("computer_click").run({ x: 10, y: 10 }, ctx), /ask the user/);
 });
