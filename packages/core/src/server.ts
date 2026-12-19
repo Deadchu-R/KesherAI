@@ -26,7 +26,7 @@ import compress from "@fastify/compress";
 import fastifyStatic from "@fastify/static";
 import { appendFileSync, existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
-import { clearCodeIntelCache } from "@kesher/agent";
+import { clearCodeIntelCache, setCodeIndexDiskDir } from "@kesher/agent";
 import { ensureMemoryWatchdog, registerCache } from "./memory-watchdog.js";
 import { BUILT_IN_FACTORIES, onUsageTelemetry, ProviderRegistry } from "@kesher/providers";
 import { DownloadManager } from "@kesher/downloads";
@@ -527,6 +527,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   });
   // The code map's cache of read source files (agent code-intel) is emptied with the others when memory is short.
   registerCache("code-intel", clearCodeIntelCache);
+  // Its disk memo (r-20261202-34): outlines and names of unchanged files are kept between runs, so a restart reads only changes.
+  setCodeIndexDiskDir(join(paths.root, "cache", "code-index"));
   // The processor temperature reader (LibreHardwareMonitor, Windows; installed from Settings › Computer): the guard asks it
   // first and falls back to the older reader.
   const cpuTemp = new CpuTempSource({ dir: join(paths.engines, "cpu-temp"), extract: extractArchive });

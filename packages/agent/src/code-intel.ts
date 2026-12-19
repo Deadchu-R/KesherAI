@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
-import { readdir, readFile, stat } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import type { AgentTool, ToolContext } from "./tools.js";
 import { IGNORED_DIRS, displayPath } from "./workspace.js";
@@ -86,6 +87,16 @@ export interface Indexed {
   words: Set<string>;
 }
 
+/** How many files each project's disk memo held when last written (a file gone means it is written again). */
+const lastSaved = new Map<string, number>();
+/** How many files the last {@link indexProject} read from disk (the rest came from the memo); for tests and the log. */
+let lastRead = 0;
+
+/** @returns How many files the last index read from disk instead of the memo. */
+export function codeIndexLastRead(): number {
+  return lastRead;
+}
+
 /** Files read before, by path: reused while their size and time are the same (oldest-used first, for eviction). */
 const cache = new Map<string, { size: number; mtime: number; item: Indexed }>();
 /** Words held by the cache now (each file's `words` set counts its size). */
@@ -101,12 +112,86 @@ export const CODE_INDEX_LIMITS = { cacheWords: 600_000, wordsPerFile: 4_000, yie
 /** Empties the index cache (the memory watchdog calls it when the heap is short; the next index reads the files again). */
 export function clearCodeIntelCache(): void {
   cache.clear();
+  diskLoaded.clear();
   cachedWords = 0;
 }
 
 /** @returns How many files and words the index cache holds now (for tests and the memory log). */
 export function codeIntelCacheSize(): { files: number; words: number } {
   return { files: cache.size, words: cachedWords };
+}
+
+/**
+ * The disk memo of the index (r-20261202-34): the folder where each project's file outlines and used names are kept
+ * between runs, so a restart reads only the files that changed. Unset: memory only.
+ */
+let diskDir: string | undefined;
+/** Projects whose disk memo was read into the cache in this process. */
+const diskLoaded = new Set<string>();
+/** The disk memo's format (a change makes old files be ignored). */
+const DISK_VERSION = 1;
+
+/**
+ * Turns the index's disk memo on (a folder in the app's data) or off (undefined).
+ *
+ * @param dir - The folder for the memo files, one per project.
+ */
+export function setCodeIndexDiskDir(dir: string | undefined): void {
+  diskDir = dir;
+  diskLoaded.clear();
+}
+
+/** The memo file of a project folder. */
+function diskFileFor(root: string): string | undefined {
+  return diskDir ? join(diskDir, `code-index-${createHash("sha256").update(root.toLowerCase()).digest("hex").slice(0, 16)}.json`) : undefined;
+}
+
+/** One file in the disk memo. */
+interface DiskEntry {
+  size: number;
+  mtime: number;
+  path: string;
+  symbols: string[];
+  lines: number[];
+  words: string[];
+}
+
+/** Reads a project's disk memo into the cache, once per process; a missing or broken memo is ignored. */
+async function loadDisk(root: string): Promise<void> {
+  const file = diskFileFor(root);
+  if (!file || diskLoaded.has(root)) return;
+  diskLoaded.add(root);
+  try {
+    const raw = JSON.parse(await readFile(file, "utf8")) as { v?: number; files?: Record<string, DiskEntry> };
+    if (raw.v !== DISK_VERSION || !raw.files || typeof raw.files !== "object") return;
+    for (const [abs, e] of Object.entries(raw.files)) {
+      if (cache.has(abs) || !e || typeof e.size !== "number" || typeof e.mtime !== "number" || !Array.isArray(e.symbols) || !Array.isArray(e.lines) || !Array.isArray(e.words)) continue;
+      remember(abs, { size: e.size, mtime: e.mtime, item: { path: String(e.path), symbols: e.symbols.map(String), lines: e.lines.map(Number), words: new Set(e.words.map(String).slice(0, CODE_INDEX_LIMITS.wordsPerFile)) } });
+    }
+  } catch {
+    // no memo yet, or one that cannot be read: the files are read again
+  }
+}
+
+/** Writes a project's files to its disk memo (write then rename); bounded by the cache's word budget. */
+async function saveDisk(root: string, files: Array<{ abs: string; size: number; mtime: number; item: Indexed }>): Promise<void> {
+  const file = diskFileFor(root);
+  if (!file) return;
+  const out: Record<string, DiskEntry> = {};
+  let words = 0;
+  for (const f of files) {
+    words += f.item.words.size;
+    if (words > CODE_INDEX_LIMITS.cacheWords) break;
+    out[f.abs] = { size: f.size, mtime: f.mtime, path: f.item.path, symbols: f.item.symbols, lines: f.item.lines, words: [...f.item.words] };
+  }
+  try {
+    await mkdir(diskDir!, { recursive: true });
+    const tmp = `${file}.${process.pid}.tmp`;
+    await writeFile(tmp, JSON.stringify({ v: DISK_VERSION, files: out }));
+    await rename(tmp, file);
+  } catch {
+    // a memo that cannot be written only means the next start reads the files again
+  }
 }
 
 /** Generated, minified or bundled code: its names say nothing about the project and only fill memory. */
@@ -188,7 +273,10 @@ export const bare = (sym: string) => sym.replace(/\(\)$/, "").split(/\s+/).pop()
  */
 export async function indexProject(root: string, under = "."): Promise<Indexed[]> {
   const out: Indexed[] = [];
+  const kept: Array<{ abs: string; size: number; mtime: number; item: Indexed }> = [];
+  let read = 0;
   let seen = 0;
+  await loadDisk(root);
   for await (const f of sources(root, join(root, under))) {
     if (out.length >= 5000) break;
     // A turn for the event loop now and then: a project of thousands of files never holds up the app.
@@ -202,6 +290,7 @@ export async function indexProject(root: string, under = "."): Promise<Indexed[]
       cache.delete(f);
       cache.set(f, hit);
       out.push(hit.item);
+      kept.push({ abs: f, ...hit });
       continue;
     }
     const text = await readFile(f, "utf8").catch(() => "");
@@ -209,7 +298,15 @@ export async function indexProject(root: string, under = "."): Promise<Indexed[]
     const item: Indexed = { path: displayPath(root, f), symbols, lines, words: usedWords(text, CODE_INDEX_LIMITS.wordsPerFile) };
     remember(f, { size: st.size, mtime: st.mtimeMs, item });
     out.push(item);
+    kept.push({ abs: f, size: st.size, mtime: st.mtimeMs, item });
+    read++;
   }
+  // The disk memo only when something was read from the files (or a file went away): unchanged projects write nothing.
+  if (diskDir && (read || kept.length !== lastSaved.get(root))) {
+    lastSaved.set(root, kept.length);
+    await saveDisk(root, kept);
+  }
+  lastRead = read;
   return out;
 }
 

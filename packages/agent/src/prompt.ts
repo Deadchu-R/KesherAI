@@ -42,6 +42,12 @@ export interface PromptOptions {
   toolNotes?: string[];
   /** A persona's part of the prompt, if the chat has one. */
   persona?: string;
+  /**
+   * The project's code map (code_map's text), made once per chat (r-20261202-34). It goes right after the project's
+   * own instructions, before anything that changes during the chat, so with the fixed part it forms a long, stable
+   * start that a provider's implicit prompt cache reuses (Gemini caches from about 4,096 tokens).
+   */
+  repoMap?: string;
 }
 
 /**
@@ -133,6 +139,7 @@ export async function buildSystemPrompt(opts: PromptOptions): Promise<string> {
     );
     const guide = await readProjectGuide(opts.workspace);
     if (guide) parts.push(`Project instructions from AGENTS.md:\n${guide}`);
+    if (opts.repoMap) parts.push(`The project's code map (made when this chat started; files may have changed since, so read a file before editing it):\n${opts.repoMap}`);
   }
   if (opts.outputsFolder) {
     parts.push(

@@ -23,3 +23,12 @@ test("a coding chat's folder and AGENTS.md also come after the fixed part", asyn
 test("the prompt tells a simple current fact to be answered from the snippets", async () => {
   assert.match(await buildSystemPrompt({ productName: "KesherAI" }), /answer from the search snippets.*at most 2-3 pages at once/);
 });
+
+test("r-20261202-34: a code chat's code map sits after AGENTS.md and before what changes in the chat, outside the fixed part", async () => {
+  const base = await buildSystemPrompt({ productName: "KesherAI" });
+  const code = await buildSystemPrompt({ productName: "KesherAI", workspace: "/nonexistent/project", repoMap: "src/a.ts: alpha()", toolNotes: ["NOTE-X"] });
+  assert.equal(splitPrompt(code).fixed, base);
+  const map = code.indexOf("src/a.ts: alpha()");
+  assert.ok(map > code.indexOf("coding agent in the project folder") && map < code.indexOf("NOTE-X"));
+  assert.doesNotMatch(await buildSystemPrompt({ productName: "KesherAI", repoMap: "src/a.ts: alpha()" }), /code map/, "only with a project folder");
+});

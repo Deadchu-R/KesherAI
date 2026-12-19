@@ -19,7 +19,7 @@ import { basename, dirname, isAbsolute, join, parse as parsePath, resolve as res
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { LightJobs, worthRewriting } from "./light-model.js";
-import { AgentSession, STOP_LEFT_BEHIND_NOTE, CODE_TOOLS, EffortCalibrator, effortTurn, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
+import { AgentSession, STOP_LEFT_BEHIND_NOTE, CODE_TOOLS, EffortCalibrator, effortTurn, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, codeMap, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
 import { detectHardwareCached } from "@kesher/downloads";
 import { stuckMinutes, stuckResumePrompt, stuckStopActive, branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, thinkingLevels, type ThinkingLevel, type AgentEvent, type RerouteReason, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark, type RunChoice } from "@kesher/shared";
 import { heavyGate } from "./heavy-gate.js";
@@ -73,6 +73,9 @@ import { PAST_CHATS_NOTE } from "./past-chat-tools.js";
 export { modelTurnFor, onModelSettings, onModelSpeed } from "./model-turn.js";
 export { ruleAllows } from "./approval-rules.js";
 export type { ConversationDeps } from "./conversation-deps.js";
+
+/** The code map in a code chat's prompt: about 1,500 tokens (r-20261202-34). */
+const REPO_MAP_CHARS = 6_000;
 
 /** Options for {@link ConversationManager.create}. */
 export interface NewConversation {
@@ -414,6 +417,8 @@ export class ConversationManager {
 
   /** Chats whose running turn a guest's message started: the guest's name and whether tools ask the owner. */
   private readonly guestTurns = new Map<string, { name: string; tools: boolean }>();
+  /** Each code chat's code map, made once (r-20261202-34; see repoMapOf). */
+  private readonly repoMaps = new Map<string, string>();
   /**
    * Whether a chat's share lets guests' turns use tools now (set by the shared-chat routes, which own the shares). Read
    * by "Another answer" on a guest's message; unset means no tools.
@@ -888,13 +893,34 @@ export class ConversationManager {
     // what the coach learned, memory topics), and skills and the project's facts only when guests may use tools.
     const guest = this.guestTurns.get(c.id);
     const extra = guest && !guest.tools ? [] : [...[(await this.deps.skills?.promptSection(c.kind === "code" ? workspace : undefined)) ?? ""].filter(Boolean), ...(c.kind === "code" && workspace ? [(await this.deps.projectFacts?.note(workspace).catch(() => undefined)) ?? ""].filter(Boolean) : [])];
+    const repoMap = c.kind === "code" && workspace && !guest ? await this.repoMapOf(c.id, workspace) : "";
     return buildSystemPrompt({
       productName: branding.productName,
       ...(workspace ? (c.kind === "code" ? { workspace } : { outputsFolder: workspace }) : {}),
+      ...(repoMap ? { repoMap } : {}),
       ...(project?.instructions ? { projectInstructions: project.instructions } : {}),
       toolNotes: [...notes, ...(guest ? [] : await this.learnedNotes(c)), ...extra, ...(!guest && this.hasGuestText(c) ? [GUEST_TEXT_RULE] : [])],
       ...(persona ? { persona: personaPrompt(persona) } : {}),
     });
+  }
+
+  /**
+   * A code chat's code map, made once per chat and kept (r-20261202-34): the same text every turn, so the start of the
+   * request stays byte-identical for the providers' prompt caches; the index's disk memo makes it cheap.
+   *
+   * @param id - The chat.
+   * @param workspace - Its project folder.
+   * @returns The map, or "" when the folder has no source files or cannot be read.
+   */
+  private async repoMapOf(id: string, workspace: string): Promise<string> {
+    const key = `${id}\u0000${workspace}`;
+    const hit = this.repoMaps.get(key);
+    if (hit !== undefined) return hit;
+    const map = await codeMap(workspace, ".", REPO_MAP_CHARS).catch(() => "");
+    const text = map === "No source files found." ? "" : map;
+    this.repoMaps.set(key, text);
+    while (this.repoMaps.size > 50) this.repoMaps.delete(this.repoMaps.keys().next().value!);
+    return text;
   }
 
   /** Whether guests wrote in this chat (shared-chat.ts), so the owner's turns get GUEST_TEXT_RULE. */

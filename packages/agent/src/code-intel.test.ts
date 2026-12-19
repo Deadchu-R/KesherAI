@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { rmRetry } from "../../core/src/test-util.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkerFor, clearCodeIntelCache, CODE_INDEX_LIMITS, codeIntelCacheSize, codeMap, indexProject, problemsFrom, symbolsOf } from "./code-intel.js";
+import { checkerFor, clearCodeIntelCache, codeIndexLastRead, CODE_INDEX_LIMITS, setCodeIndexDiskDir, codeIntelCacheSize, codeMap, indexProject, problemsFrom, symbolsOf } from "./code-intel.js";
 
 test("symbols for C#, C++ (Unreal) and TypeScript", () => {
   assert.deepEqual(symbolsOf("public class Player : MonoBehaviour {\n  private void Update() {\n    if (x) {}\n  }\n  public IEnumerator Jump(float h) {}\n}", ".cs"), ["class Player", "Update()", "Jump()"]);
@@ -134,5 +134,43 @@ test("the index cache stays under its word budget, skips minified files and keep
   } finally {
     Object.assign(CODE_INDEX_LIMITS, saved);
     clearCodeIntelCache();
+  }
+});
+
+test("r-20261202-34: the index's disk memo: after a restart only changed files are read again", async () => {
+  const root = await mkdtemp(join(tmpdir(), "kesher-idxmemo-"));
+  try {
+    await mkdir(join(root, "proj", "src"), { recursive: true });
+    const proj = join(root, "proj");
+    await writeFile(join(proj, "src", "a.ts"), "export function alpha() {}\n");
+    await writeFile(join(proj, "src", "b.ts"), "export class Beta {}\nalpha();\n");
+    setCodeIndexDiskDir(join(root, "memo"));
+    clearCodeIntelCache();
+    await indexProject(proj);
+    assert.equal(codeIndexLastRead(), 2, "first time: every file is read");
+    // A restart: memory empty, the memo is read back and nothing is read from the files.
+    clearCodeIntelCache();
+    setCodeIndexDiskDir(join(root, "memo"));
+    const again = await indexProject(proj);
+    assert.equal(codeIndexLastRead(), 0);
+    assert.deepEqual(again.map((f) => f.symbols).flat().sort(), ["alpha()", "class Beta"]);
+    assert.ok(again.find((f) => f.symbols.includes("class Beta"))!.words.has("alpha"), "the used names come back too");
+    // One file changed: only it is read.
+    await new Promise((r) => setTimeout(r, 20));
+    await writeFile(join(proj, "src", "a.ts"), "export function alpha() {}\nexport function gamma() {}\n");
+    clearCodeIntelCache();
+    const third = await indexProject(proj);
+    assert.equal(codeIndexLastRead(), 1);
+    assert.ok(third.some((f) => f.symbols.includes("gamma()")));
+    // A broken memo is ignored.
+    clearCodeIntelCache();
+    const { readdir } = await import("node:fs/promises");
+    for (const f of await readdir(join(root, "memo"))) await writeFile(join(root, "memo", f), "{broken");
+    await indexProject(proj);
+    assert.equal(codeIndexLastRead(), 2);
+  } finally {
+    setCodeIndexDiskDir(undefined);
+    clearCodeIntelCache();
+    await rmRetry(root);
   }
 });
