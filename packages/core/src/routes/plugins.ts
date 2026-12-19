@@ -2,8 +2,9 @@ import { isLocalRequest } from "../auth.js";
 import { findAffinity, findBlender, openInAffinity, openInBlender } from "../open-in-app.js";
 import type { FastifyInstance } from "fastify";
 import { PLUGIN_FILES_KEY } from "../auth.js";
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import { kesher3dFromBody, kesher3dToBody, packKesher3d, unpackKesher3d } from "../kesher3d-file.js";
 import { extname, join, resolve } from "node:path";
 import type { KesherServices } from "../services.js";
 import { PluginManifestSchema } from "@kesher/plugin-sdk";
@@ -265,6 +266,44 @@ export async function pluginRoutes(app: FastifyInstance, s: KesherServices): Pro
     }
     const own = s.config.plugins[req.params.id]?.settings?.affinityPath;
     return openInAffinity(join(dir, req.params.name), typeof own === "string" ? own : undefined);
+  });
+
+  // ---------- .kesher3d projects (the 3D editor's open project: quad meshes, operation log, preview GLB) ----------
+  // In the same files folder, so they sit beside the GLBs the editor hands to Blender. The server packs and checks them.
+  const projName = (n: string) => /^[\w][\w .()-]{0,100}$/.test(n) && !n.endsWith(".") ? `${n}.kesher3d` : undefined;
+
+  /** Saves a project: body as kesher3d-file.ts `Kesher3dBody`; checked by the shared format before it is written. */
+  app.put<{ Params: { id: string; name: string }; Body: unknown }>("/api/plugins/:id/projects/:name", { bodyLimit: 300 * 1024 * 1024 }, async (req, reply) => {
+    const dir = filesOf(req.params.id);
+    if (!dir) return reply.code(403).send({ error: "This plugin did not ask for the \"filesystem\" permission." });
+    const file = projName(req.params.name);
+    if (!file) return reply.code(400).send({ error: "Bad project name" });
+    let bytes: Uint8Array;
+    try { bytes = packKesher3d(kesher3dFromBody(req.body)); } catch (e) { return reply.code(400).send({ error: `Not a valid project: ${e instanceof Error ? e.message : String(e)}` }); }
+    await mkdir(dir, { recursive: true });
+    const path = join(dir, file);
+    await writeFile(path, bytes);
+    return { path, mtime: (await stat(path)).mtimeMs, size: bytes.length };
+  });
+
+  /** Opens a project, as the same JSON. */
+  app.get<{ Params: { id: string; name: string } }>("/api/plugins/:id/projects/:name", async (req, reply) => {
+    const dir = filesOf(req.params.id);
+    if (!dir) return reply.code(403).send({ error: "This plugin did not ask for the \"filesystem\" permission." });
+    const file = projName(req.params.name);
+    if (!file) return reply.code(400).send({ error: "Bad project name" });
+    const bytes = await readFile(join(dir, file)).catch(() => undefined);
+    if (!bytes) return reply.code(404).send({ error: "No such project" });
+    try { return kesher3dToBody(unpackKesher3d(bytes)); } catch (e) { return reply.code(422).send({ error: e instanceof Error ? e.message : String(e) }); }
+  });
+
+  /** The saved projects, newest first: `{ name, mtime, size }` (name without `.kesher3d`). */
+  app.get<{ Params: { id: string } }>("/api/plugins/:id/projects", async (req, reply) => {
+    const dir = filesOf(req.params.id);
+    if (!dir) return reply.code(403).send({ error: "This plugin did not ask for the \"filesystem\" permission." });
+    const names = (await readdir(dir).catch(() => [] as string[])).filter((n) => n.endsWith(".kesher3d"));
+    const list = await Promise.all(names.map(async (n) => { const st = await stat(join(dir, n)).catch(() => undefined); return st ? { name: n.slice(0, -".kesher3d".length), mtime: st.mtimeMs, size: st.size } : undefined; }));
+    return { projects: list.filter((x) => x !== undefined).sort((a, b) => b.mtime - a.mtime).slice(0, 200) };
   });
 
   /** Whether Affinity is installed. */

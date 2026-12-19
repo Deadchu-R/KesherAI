@@ -12,6 +12,7 @@ import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { SimplifyModifier } from "three/addons/modifiers/SimplifyModifier.js";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { brushBox, classifyActor, levelFrame, unrealToThree } from "./unreal-frame.js";
+import { logOp, projectBody, readProjectBody } from "./kesher3d-project.js";
 import { openMenu, pickDevice, pickMedia, setHebrew, takeMedia, uploadMedia } from "./add-media.js";
 import { kindOfName, saveAs, setHebrew as setOpenHebrew, wireOpen } from "./open-file.js";
 import { applyImportOptions, guessUnit, importModel, NEEDS_OPTIONS } from "./import-model.js";
@@ -37,6 +38,7 @@ import { AXES, LIMITS, addModifier, modifierChatMessages, moveModifier, parseMod
 const $ = (id) => document.getElementById(id);
 const kesher = window.kesher;
 const HE = {
+  projSave: "💾 שמור פרויקט", projOpen: "📂 פתח פרויקט", projSaveT: "שומר את הדגם כפרויקט ‎.kesher3d במחשב (משטחים מרובעים, יומן פעולות ותצוגה מקדימה)", projOpenT: "פותח פרויקט ‎.kesher3d ששמרת", projAsk: "שם הפרויקט", projSaving: "שומר את הפרויקט…", projSaved: (n) => `הפרויקט נשמר: ${n}`, projNone: "אין עדיין פרויקטים שמורים", projOpenH: "פרויקטים במחשב", projLoading: "פותח את הפרויקט…", projOpened: (n) => `נפתח: ${n}`, projBad: "לא אפשר לפתוח את הפרויקט הזה", projGuest: "אורח לא שומר פרויקטים",
   boneChild: "+ עצם בת", boneMirror: "⇋ שיקוף עצמות", boneMirrored: (n) => `נוספו ${n} עצמות מושקפות`, boneMirrorNone: "אין מה לשקף: העצמות על הציר או כבר משוקפות", boneParentL: "עצם אב", boneGrabL: "הגרירה מזיזה", boneNoParent: "ללא אב", boneGrabWhole: "כל העצם", boneGrabHead: "ראש העצם", boneGrabTail: "קצה העצם", boneLoop: "אי אפשר: העצם היא אב של עצמה", boneNeedBone: "בחר עצם קודם",
   editIn: "✎ ערוך ב…", editInT: "פותח את העורך השני; \"חזרה ל…\" שם מחזירה אותך", editTex: "ערוך טקסטורה בעורך התמונות", editTexHint: "החלק שנבחר, וחוזר לחומר שלו",
   matB: "◇ גרף חומר", graphS: "גרף", addB: "＋ הוסף", addS: "הוסף", addAt: "נכנס למרכז התצוגה, נבחר", fromDevice: "מהמחשב / מהטלפון", fromChat: "מהקבצים של הצ׳אט", fromBank: "מבנק היצירות", fromProject: "מפרויקט משחק", dragToo: "גם גרירה", aCube: "קובייה", aSphere: "כדור", aCylinder: "גליל", aCone: "חרוט", aPlane: "מישור", aTorus: "טבעת", aLight: "אור", aCamera: "מצלמה", aRef: "תמונת רפרנס", aRefHint: "מאחורי המודל, לא נשמרת", aWords: "מודל ממילים, צורה בלבד", aWordsHint: "Hunyuan3D 2, מהיר יותר", aWordsColour: "מודל ממילים, עם צבעים", aWordsColourHint: "TRELLIS.2, במחשב שלך", aFromPic: "מודל מתמונה, עם צבעים", aFromPicHint: "חפץ אחד בתמונה", wordsPainting: "בונה וצובע את המודל… (כמה דקות, במחשב שלך)", added: (n) => `נוסף: ${n}`, notModel: "אפשר להוסיף כאן מודל (GLB, GLTF, FBX, OBJ) או תמונה", wordsDrawing: "מצייר את החפץ… (דקה-שתיים)", wordsModelling: "הופך את התמונה למודל… (כמה דקות, במחשב שלך)", wordsDownload: "מודל התלת-ממד עוד לא במחשב הזה. להוריד אותו עכשיו?", wordsPicKept: "התמונה בקבצי הצ׳אט; אפשר ליצור ממנה מודל אחר כך", wordsDownloading: "מודל התלת-ממד יורד (בעיגול ההורדות); נסה שוב כשיסתיים. התמונה בקבצי הצ׳אט.", needChat: "פתח את עורך התלת-ממד מצ׳אט כדי ליצור כאן מודל", wordsAsk: "מה לבנות? (למשל: כיסא עץ עתיק)", wordsSent: "ביקשתי מהצ׳אט. כשהמודל מוכן (כמה דקות), הוסף אותו מ״מהקבצים של הצ׳אט״.", scene: "סצנה",
@@ -1581,6 +1583,7 @@ function sizeOf(obj) {
 /** Change the chosen part's stack through a pure function from modifier-stack.js, then redraw everything that shows it. */
 function setStack(next) {
   remember();
+  noteOp("modifiers.set", { part: chosen.name || chosen.uuid, stack: next });
   chosen.userData.mods = next;
   applyMods(chosen);
   renderMods();
@@ -2408,6 +2411,7 @@ async function reduceChosen(ratio) {
     const r = decimate(p.mesh, ratio);
     if (r.trisAfter >= r.trisBefore) return msg(T("lodSame", "Nothing to reduce: the part is already light"));
     remember();
+    noteOp("mesh.reduce", { part: a.name || a.uuid, ratio });
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(r.positions, 3));
     if (r.uv) geo.setAttribute("uv", new THREE.BufferAttribute(r.uv, 2));
@@ -2437,6 +2441,7 @@ async function solidifyChosen(share, outward) {
     await new Promise((r) => setTimeout(r, 30)); // let the busy text show before the work holds the page
     const r = solidify(p.mesh, Math.max(1e-6, share * meshSize(p.mesh.positions)), { outward });
     remember();
+    noteOp("mesh.solidify", { part: a.name || a.uuid, share, outward });
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(r.positions, 3));
     if (r.uv) geo.setAttribute("uv", new THREE.BufferAttribute(r.uv, 2));
@@ -3752,6 +3757,80 @@ async function glb() {
   } finally { if (glow) scene.add(glow); if (document.querySelector('[data-shade="solid"].on')) scene.overrideMaterial = solidMat; }
 }
 const base = () => name.replace(/\.[^.]+$/, "") + "-edited";
+
+// ---------- the open project (.kesher3d, kesher3d-project.js): saved and opened on this computer through the server ----------
+let opLog = []; // what was done, in order (kept in the project and carried on when it is opened again)
+let project = null; // { name, createdAt } of the project last saved or opened
+/** Adds a step to the project's operation log. */
+function noteOp(op, args) { opLog = logOp(opLog, op, args); }
+/** Each own part of the model in the model's space (its moves baked in), for the project's quad meshes. */
+function projectParts() {
+  model.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(model.matrixWorld).invert(), parts = [];
+  model.traverse((o) => {
+    if (!o.isMesh || isGenerated(o) || o.userData.reference) return;
+    const pos = o.geometry?.getAttribute("position");
+    if (!pos || pos.isInterleavedBufferAttribute) return;
+    const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), v = new THREE.Vector3(), out = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(m); out[i * 3] = v.x; out[i * 3 + 1] = v.y; out[i * 3 + 2] = v.z; }
+    parts.push({ id: `m${parts.length + 1}`, name: o.name || `Part ${parts.length + 1}`, positions: out, index: o.geometry.index ? Uint32Array.from(o.geometry.index.array) : null });
+  });
+  return parts;
+}
+/** "Save project": the model as a .kesher3d project on this computer (asks for a name the first time). */
+async function saveProject() {
+  if (!model) return;
+  if (guestRole) return msg(T("projGuest", "A guest does not save projects"), true);
+  const asked = project?.name ?? window.prompt(T("projAsk", "Project name"), base().replace(/-edited$/, ""));
+  const pname = String(asked ?? "").replace(/[^\w .()-]/g, "_").replace(/^[^\w]+/, "").slice(0, 100);
+  if (!pname) return;
+  busy(T("projSaving", "Saving the project…"));
+  try {
+    const preview = new Uint8Array(await (await glb()).arrayBuffer());
+    noteOp("project.save", { name: pname });
+    await kesher.call("files.saveProject", { name: pname, project: projectBody(pname, projectParts(), opLog, preview, project?.createdAt) });
+    project = { name: pname, createdAt: project?.createdAt ?? Date.now() };
+    msg(he ? HE.projSaved(pname) : `Project saved: ${pname}`);
+  } catch (e) { msg(e.message, true); } finally { busy(""); }
+}
+/** Opens a saved project: its preview GLB (materials, bones and all) when it has one, else its quad meshes as plain parts. */
+async function openKesherProject(pname) {
+  busy(T("projLoading", "Opening the project…"));
+  try {
+    const p = readProjectBody(await kesher.call("files.openProject", { name: pname }));
+    if (p.preview) await load(p.preview.buffer.slice(p.preview.byteOffset, p.preview.byteOffset + p.preview.byteLength));
+    else {
+      const g = new THREE.Group();
+      g.name = p.name;
+      for (const part of p.parts) {
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.BufferAttribute(part.positions, 3));
+        geo.setIndex(new THREE.BufferAttribute(part.index, 1));
+        geo.computeVertexNormals();
+        const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xb0b4bc, roughness: 0.6 }));
+        m.name = part.name;
+        g.add(m);
+      }
+      setModel(g);
+    }
+    name = `${pname}.glb`;
+    opLog = p.ops.map((o) => ({ ...o }));
+    noteOp("project.open", { name: pname });
+    project = { name: pname, createdAt: Number.isFinite(p.createdAt) ? p.createdAt : Date.now() };
+    frame(model);
+    stats();
+    msg(he ? HE.projOpened(pname) : `Opened: ${pname}`);
+  } catch (e) { msg(`${T("projBad", "This project cannot be opened")}: ${e.message}`, true); } finally { busy(""); }
+}
+$("projSave").onclick = () => void saveProject();
+$("projOpen").onclick = async () => {
+  const r = await kesher.call("files.listProjects", {}).catch((e) => { msg(e.message, true); return null; });
+  if (!r) return;
+  if (!r.projects.length) return msg(T("projNone", "No saved projects yet"));
+  openMenu($("projOpen"), T("projOpenH", "Projects on this computer"), r.projects.slice(0, 30).map((x) => ({
+    icon: "🧊", label: x.name, hint: new Date(x.mtime).toLocaleString(), run: () => void openKesherProject(x.name),
+  })));
+};
 $("export").onclick = async () => { if (!model) return; const a = document.createElement("a"); a.href = URL.createObjectURL(await glb()); a.download = `${base()}.glb`; a.click(); };
 $("toChat").onclick = () => { if (!model) return; renderer.render(scene, camera); $("chatThumb").src = renderer.domElement.toDataURL("image/jpeg", 0.7); $("chatDialog").showModal(); };
 $("chatDialog").addEventListener("close", async () => {
@@ -4135,6 +4214,6 @@ kesher.call("info").then((i) => {
   setHebrew(he);
   setOpenHebrew(he);
   matGraph.setHebrew(he);
-  if (he) { document.documentElement.dir = "rtl"; document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T(el.dataset.t, el.textContent))); document.querySelectorAll("[data-tp]").forEach((el) => (el.placeholder = T(el.dataset.tp, el.placeholder))); document.querySelectorAll("[data-ta]").forEach((el) => el.setAttribute("aria-label", T(el.dataset.ta, el.getAttribute("aria-label")))); }
+  if (he) { document.documentElement.dir = "rtl"; $("projSave").title = HE.projSaveT; $("projOpen").title = HE.projOpenT; document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T(el.dataset.t, el.textContent))); document.querySelectorAll("[data-tp]").forEach((el) => (el.placeholder = T(el.dataset.tp, el.placeholder))); document.querySelectorAll("[data-ta]").forEach((el) => el.setAttribute("aria-label", T(el.dataset.ta, el.getAttribute("aria-label")))); }
 }).catch(() => undefined);
 open();

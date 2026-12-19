@@ -868,6 +868,13 @@ export function PluginFrame({ pluginId, file, title, conversationId, onInsertPro
           return api<{ app: string }>(`/api/plugins/${pluginId}/files/${encodeURIComponent(String(p.name))}/open`, { method: "POST" });
         case "files.openInBlender":
           return api<{ app: string }>(`/api/plugins/${pluginId}/files/${encodeURIComponent(String(p.name))}/open?app=blender`, { method: "POST" });
+        // The 3D editor's open project (.kesher3d), packed and checked by the server.
+        case "files.saveProject":
+          return api<{ path: string; mtime: number; size: number }>(`/api/plugins/${pluginId}/projects/${encodeURIComponent(String(p.name))}`, { method: "PUT", body: p.project });
+        case "files.openProject":
+          return api<unknown>(`/api/plugins/${pluginId}/projects/${encodeURIComponent(String(p.name))}`);
+        case "files.listProjects":
+          return api<{ projects: { name: string; mtime: number; size: number }[] }>(`/api/plugins/${pluginId}/projects`);
         case "apps.blender":
           return api<{ installed: boolean; platform: string }>("/api/apps/blender");
         case "apps.affinity":
