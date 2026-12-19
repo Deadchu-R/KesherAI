@@ -919,6 +919,8 @@ export interface InboxSettings {
    * `normalizeSchedule` / `isInSchedule`.
    */
   autonomousHours?: import("./autonomous-hours.js").AutonomousHours;
+  /** A one-off (r-20261219-38, kesher_self_hours): local self-work may start outside the autonomous hours until this time (ms). */
+  localOpenUntil?: number;
   /** When a waiting update may install by itself (the weekly schedule; absent = always). */
   updateHours?: import("./autonomous-hours.js").AutonomousHours;
   /** Off: no fetching, no runs (the kill switch). */

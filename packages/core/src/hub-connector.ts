@@ -125,6 +125,11 @@ export interface ConnectorDeps {
    */
   quickLarge?: (action: "status" | "on" | "off", end?: { until?: string; hours?: number }) => Promise<{ ok: boolean; text: string }>;
   /**
+   * `kesher_self_hours` (self-hours.ts, r-20261219-38): the one-off that lets local self-work start outside the owner's
+   * autonomous hours until a time (12 h at most). Reached only while the owner's connector opt-in is on.
+   */
+  selfHours?: (action: "status" | "on" | "off", end?: { until?: string; hours?: number }) => Promise<{ ok: boolean; text: string }>;
+  /**
    * `kesher_ask` (quick-ask.ts): one short answer from a chat model, with no task, branch or file. Its answer comes
    * back as it is: the text, the model and the time, or an error (`timeout` after 90 s).
    */
@@ -436,6 +441,11 @@ export class ConnectorDesk {
       case "quick-large": {
         if (!this.deps.quickLarge) return { ok: false, text: "This PC has no quick-answer model switch (an older KesherAI: update it)." };
         const r = await this.deps.quickLarge(q.largeAction ?? "status", { ...(q.largeUntil ? { until: q.largeUntil } : {}), ...(q.largeHours ? { hours: q.largeHours } : {}) });
+        return { ok: r.ok, text: r.text };
+      }
+      case "self-hours": {
+        if (!this.deps.selfHours) return { ok: false, text: "This PC has no switch for its local self-work hours (an older KesherAI: update it)." };
+        const r = await this.deps.selfHours(q.selfAction ?? "status", { ...(q.selfUntil ? { until: q.selfUntil } : {}), ...(q.selfHours ? { hours: q.selfHours } : {}) });
         return { ok: r.ok, text: r.text };
       }
       case "update":

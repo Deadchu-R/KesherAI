@@ -113,6 +113,7 @@ import { QUICK_DEVICES, QUICK_PROVIDER, QuickEngines, type QuickDevice } from ".
 import { FREE_PROVIDER_IDS, freeProvider } from "./free-cloud-catalog.js";
 import { freeCloudFileStore } from "./routes/free-cloud.js";
 import { nextInLineTitle } from "./inbox-runner.js";
+import { changeSelfHours } from "./self-hours.js";
 import { NightLeadWatchdog } from "./night-lead-watchdog.js";
 import { answerFromHub, editFromApp, isDangerousReason, userOnlyApproval } from "./hub-approvals.js";
 import { boardCommand } from "./hub-board.js";
@@ -1636,6 +1637,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     // kesher_ask: one quick answer from a chat model (no task, branch or file).
     ask: (q) => quickAsk.ask(q),
     quickLarge,
+    // kesher_self_hours: the one-off "local self-work outside its hours" (never the hours themselves).
+    selfHours: (action, end) => changeSelfHours(config.taskInbox, persist, action, end),
     updates: connectorUpdates(<T,>(method: "GET" | "POST", path: string, body?: unknown) => localCall<T>(config.port, method, path, body)),
     // The connector's approval cards also need "let the connected app answer approval cards" (Settings › MCP server).
     allowApprovals: () => config.mcpServer.allowApprovals === true,

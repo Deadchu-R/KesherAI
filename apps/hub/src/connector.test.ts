@@ -285,8 +285,8 @@ test("mcp: initialize, tools/list, notifications, bad requests, a foreign Origin
   assert.ok(result.capabilities.tools);
   assert.equal(((await rpc(hub, access, "initialize", { protocolVersion: "1999-01-01" })).data.result as { protocolVersion: string }).protocolVersion, "2025-11-25");
   const tools = ((await rpc(hub, access, "tools/list")).data.result as { tools: Array<{ name: string }> }).tools.map((t) => t.name);
-  assert.deepEqual(tools, ["list_devices", "get_agent_status", "waiting_for_approval", "list_tasks", "send_task", "kesher_tasks", "kesher_add_design", "kesher_batch_items", "kesher_batch_plan", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task", "kesher_add_task", "kesher_task_action", "kesher_quick_large", "kesher_ask", "kesher_quotas", "kesher_approvals", "kesher_approve", "kesher_jobs", "kesher_job", "kesher_agents", "kesher_updates", "kesher_tools", "kesher_call"]);
-  const writes = ["send_task", "kesher_add_task", "kesher_add_design", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task_action", "kesher_approve", "kesher_job", "kesher_updates", "kesher_quick_large", "kesher_call"];
+  assert.deepEqual(tools, ["list_devices", "get_agent_status", "waiting_for_approval", "list_tasks", "send_task", "kesher_tasks", "kesher_add_design", "kesher_batch_items", "kesher_batch_plan", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task", "kesher_add_task", "kesher_task_action", "kesher_quick_large", "kesher_self_hours", "kesher_ask", "kesher_quotas", "kesher_approvals", "kesher_approve", "kesher_jobs", "kesher_job", "kesher_agents", "kesher_updates", "kesher_tools", "kesher_call"]);
+  const writes = ["send_task", "kesher_add_task", "kesher_add_design", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task_action", "kesher_approve", "kesher_job", "kesher_updates", "kesher_quick_large", "kesher_self_hours", "kesher_call"];
   assert.ok(MCP_TOOLS.filter((t) => !writes.includes(t.name)).every((t) => t.annotations.readOnlyHint));
   assert.ok(MCP_TOOLS.filter((t) => writes.includes(t.name)).every((t) => !t.annotations.readOnlyHint));
   const note = await call(hub, "POST", "/mcp", { body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }), headers: { authorization: `Bearer ${access}` } });
@@ -609,4 +609,23 @@ test("MCP Apps: tools name their views; resources/list and resources/read serve 
     assert.match(html, /[\u0590-\u05FF]/, "Hebrew text too");
   }
   assert.equal(((await rpc(hub, access, "resources/read", { uri: "ui://kesher/nope" })).data.error as { code: number }).code, -32002);
+});
+
+test("kesher_self_hours (r-20261219-38): refused while the PC's opt-in is off; a bad end never leaves the hub; on is sent sealed", async () => {
+  const { hub, sockets } = setup();
+  const { access } = await connect(hub);
+  const pc = await pair(hub, "pc", "Desk");
+  sockets.on.add(pc.id);
+  await hub.onOpen(pc.id);
+  await hub.onFrame(pc.id, JSON.stringify({ t: "hello", version: "0.6.660", busy: false, optIn: { appear: true }, agents: [] }));
+  const off = await tool(hub, access, "kesher_self_hours", { action: "on", hours: 2 });
+  assert.equal(off.isError, true);
+  assert.match(off.text, /Claude connector may read and run/);
+  await hub.onFrame(pc.id, JSON.stringify({ t: "beat", busy: false, optIn: { appear: true, connector: true }, agents: [] }));
+  const seen = fakePc(hub, sockets, pc, () => ({ ok: true, text: "On until 15:00." }));
+  for (const bad of [{ action: "on" }, { action: "on", hours: 20 }]) assert.equal((await tool(hub, access, "kesher_self_hours", bad)).isError, true);
+  assert.equal(seen.length, 0, "nothing sealed for a bad end");
+  const on = await tool(hub, access, "kesher_self_hours", { action: "on", until: "15:00" });
+  assert.match(on.text, /On until 15:00/);
+  assert.deepEqual({ op: seen[0]!.op, selfAction: seen[0]!.selfAction, selfUntil: seen[0]!.selfUntil }, { op: "self-hours", selfAction: "on", selfUntil: "15:00" });
 });

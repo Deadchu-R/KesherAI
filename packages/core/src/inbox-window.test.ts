@@ -90,9 +90,9 @@ const NOON = (() => {
 const HOURS = { autonomousHours: { enabled: true, from: "23:00", to: "08:00" } };
 const EXECUTORS = { opencode: { enabled: true, useFree: false, useRelay: false, dailyCap: 60 }, ghostcli: { enabled: true, takeHeavy: false, goodHoursOnly: false, dailyCap: 30, models: [] } };
 
-function inboxFor(repo: string, root: string, coder: TaskInboxDeps["coder"]) {
+function inboxFor(repo: string, root: string, coder: TaskInboxDeps["coder"], extra: { localOpenUntil?: number } = {}) {
   return new TaskInbox({
-    settings: () => ({ enabled: true, repo, branch: "kesher-inbox", dailyCap: 10, ...HOURS, ...EXECUTORS }),
+    settings: () => ({ enabled: true, repo, branch: "kesher-inbox", dailyCap: 10, ...HOURS, ...EXECUTORS, ...extra }),
     file: join(root, "inbox.json"),
     git,
     run: async (cwd, args) => (args[0] === "git" ? git(cwd, args.slice(1)) : { code: 1, out: "not in tests" }),
@@ -189,6 +189,19 @@ test("night window: closing leaves a running cloud task alone; it finishes", asy
     await inbox.idle();
   } finally {
     release?.();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("night window: the one-off \"open until\" (kesher_self_hours) opens it until its end, then it closes by itself", async () => {
+  const id = "c-20261219-38";
+  const { root, repo } = await setup({ [id]: TASK(id, "local") });
+  try {
+    const open = inboxFor(repo, root, undefined, { localOpenUntil: NOON + 3_600_000 });
+    assert.equal((await open.state(true)).window?.open, true, "open at noon until 13:00");
+    const ended = inboxFor(repo, root, undefined, { localOpenUntil: NOON - 60_000 });
+    assert.equal((await ended.state(true)).window?.open, false, "an ended one-off changes nothing");
+  } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });

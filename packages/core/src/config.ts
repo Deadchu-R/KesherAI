@@ -457,6 +457,8 @@ export const KesherConfigSchema = z.object({
       // Autonomous work hours (shared autonomous-hours.ts + schedule.ts): absent = off, so every other install is unchanged.
       // Reads the weekly shape ({ enabled, rows }) and the old one-window shape ({ enabled, from, to }, migrated by normalizeSchedule).
       autonomousHours: weeklyScheduleSchema.optional(),
+      // A one-off (r-20261219-38, the connector's kesher_self_hours): local self-work may start outside the hours until this time (ms, 12 h at most).
+      localOpenUntil: z.number().int().min(0).optional(),
       // Update hours (shared schedule-uses.ts): when a waiting update may install by itself. Absent = always (as before).
       updateHours: weeklyScheduleSchema.optional(),
       // Wait after an Antigravity run that failed quickly, before a remote start (agy-start.ts; absent: 90 s, 0: off).

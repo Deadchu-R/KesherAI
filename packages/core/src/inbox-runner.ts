@@ -764,6 +764,8 @@ export class TaskInbox {
 
   /** Whether the autonomous work hours are on and closed now (the PC's local clock; see autonomous-hours.ts). */
   private windowClosed(): boolean {
+    // The owner's (or the connector's) one-off "open until" keeps the window open until then, and then ends by itself.
+    if ((this.s.localOpenUntil ?? 0) > this.now()) return false;
     return !inAutonomousWindow(new Date(this.now()), this.s.autonomousHours);
   }
 

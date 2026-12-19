@@ -234,3 +234,15 @@ test("kesher_quick_large: on needs its end (a clock time or hours, not both, 12 
   assert.equal(parseConnectorQuery({ ...base, op: "quick-large", largeAction: "on" }), null);
   assert.equal(parseConnectorQuery({ ...base, op: "quick-large", largeAction: "on", largeHours: 2, largeUntil: "18:00" }), null);
 });
+
+test("kesher_self_hours (r-20261219-38): on needs exactly one end, 12 hours at most; the PC parses it again", async () => {
+  const { selfHoursQuery } = await import("./hub-connector.js");
+  assert.deepEqual(selfHoursQuery({}), { op: "self-hours", selfAction: "status" });
+  assert.deepEqual(selfHoursQuery({ action: "on", until: "15:00" }), { op: "self-hours", selfAction: "on", selfUntil: "15:00" });
+  assert.deepEqual(selfHoursQuery({ action: "on", hours: 2 }), { op: "self-hours", selfAction: "on", selfHours: 2 });
+  for (const bad of [{ action: "on" }, { action: "on", hours: 13 }, { action: "on", hours: 2, until: "15:00" }, { action: "maybe" }]) assert.ok("fault" in selfHoursQuery(bad), JSON.stringify(bad));
+  const base = { queryId: "q" };
+  assert.deepEqual(parseConnectorQuery({ ...base, op: "self-hours", selfAction: "on", selfHours: 2 }), { ...base, op: "self-hours", selfAction: "on", selfHours: 2 });
+  assert.equal(parseConnectorQuery({ ...base, op: "self-hours", selfAction: "on" }), null);
+  assert.equal(parseConnectorQuery({ ...base, op: "self-hours", selfAction: "on", selfHours: 30 }), null);
+});

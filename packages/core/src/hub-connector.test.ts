@@ -417,3 +417,17 @@ test("ask: a quick answer runs past the fast lane's 5 s limit, has its own minut
   const none = await new ConnectorDesk({}, Date.now, { home: HOME, username: "someone" }).answer({ queryId: "q3", op: "ask", prompt: "x" }, true);
   assert.match(none.text ?? "", /does not answer quick questions/);
 });
+
+test("connector desk: kesher_self_hours is behind the owner's opt-in; on and off reach the switch, an older PC says so", async () => {
+  const calls: string[] = [];
+  const { d } = desk({ selfHours: async (action, end) => (calls.push(`${action} ${end?.until ?? ""}${end?.hours ?? ""}`), { ok: true, text: `self ${action}` }) });
+  const q = { queryId: "q", op: "self-hours" as const, selfAction: "on" as const, selfUntil: "15:00" };
+  const shut = await d.answer(q, false);
+  assert.equal(shut.ok, false);
+  assert.match(shut.text!, /does not let the Claude connector in/);
+  assert.deepEqual(calls, [], "nothing changed while the opt-in is off");
+  assert.equal((await d.answer(q, true)).text, "self on");
+  assert.equal((await d.answer({ queryId: "q2", op: "self-hours", selfAction: "off" }, true)).text, "self off");
+  assert.deepEqual(calls, ["on 15:00", "off "]);
+  assert.match((await desk().d.answer(q, true)).text!, /no switch for its local self-work hours/);
+});

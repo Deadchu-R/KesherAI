@@ -19,17 +19,17 @@ import type { StepNote } from "./task-steps.js";
 import { AGENT_STATES, ATTENTION_REASONS, type AgentState, type AttentionReason } from "./agent-board.js";
 
 /** What the connector may ask a PC for (anything else is refused before it is sealed, and again on the PC). */
-export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "add" | "research" | "action" | "approvals" | "approve" | "batch-items" | "batch-plan" | "research-move" | "cancel" | "batch-claim" | "batch-done" | "batch-get" | "jobs" | "job-action" | "tool-list" | "tool-call" | "tool-job" | "update" | "update-act" | "ask" | "quick-large";
+export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "add" | "research" | "action" | "approvals" | "approve" | "batch-items" | "batch-plan" | "research-move" | "cancel" | "batch-claim" | "batch-done" | "batch-get" | "jobs" | "job-action" | "tool-list" | "tool-call" | "tool-job" | "update" | "update-act" | "ask" | "quick-large" | "self-hours";
 
 /**
  * The ops the hub may send a second time after a try without an answer: reads (nothing changes) and the ones that
  * ignore a repeat (`research` returns the number it already made, `research-move` and `cancel` set a state). `add`,
  * `action`, `approve` and `job-action` are never repeated by the hub: the first may have been done.
  */
-export const CONNECTOR_RETRY_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "approvals", "batch-items", "batch-plan", "batch-get", "jobs", "tool-list", "research", "research-move", "cancel", "update", "quick-large"];
+export const CONNECTOR_RETRY_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "approvals", "batch-items", "batch-plan", "batch-get", "jobs", "tool-list", "research", "research-move", "cancel", "update", "quick-large", "self-hours"];
 
 /** The ops that change something on the PC (the rest only read). A timeout on one of these leaves the outcome unknown. */
-export const CONNECTOR_WRITE_OPS: readonly ConnectorOp[] = ["add", "research", "research-move", "cancel", "action", "approve", "job-action", "tool-call", "tool-job", "batch-claim", "batch-done", "update-act", "quick-large"];
+export const CONNECTOR_WRITE_OPS: readonly ConnectorOp[] = ["add", "research", "research-move", "cancel", "action", "approve", "job-action", "tool-call", "tool-job", "batch-claim", "batch-done", "update-act", "quick-large", "self-hours"];
 
 /** What the connector says when a write was sent to the PC but no answer came back: "accepted, not yet received". */
 export interface SentUnconfirmed {
@@ -66,7 +66,7 @@ export function sentUnconfirmed(op: ConnectorOp, why = ""): SentUnconfirmed | nu
 /** The reads the PC's fast lane may answer from their last good answer while a fresh one is slow. */
 export const CONNECTOR_LANE_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "jobs", "update"];
 
-export const CONNECTOR_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action", "tool-list", "tool-call", "tool-job", "update", "update-act", "ask", "quick-large"];
+export const CONNECTOR_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action", "tool-list", "tool-call", "tool-job", "update", "update-act", "ask", "quick-large", "self-hours"];
 
 /**
  * The ops the Gemini connector sends (its `kesher_batch_claim` / `kesher_batch_done`, gemini-batch-claim.ts, and
@@ -271,6 +271,13 @@ export interface ConnectorQuery {
   largeAction?: "status" | "on" | "off";
   largeUntil?: string;
   largeHours?: number;
+  /**
+   * `self-hours` (kesher_self_hours, r-20261219-38): show, open or close the one-off that lets the local self-work run
+   * outside its autonomous hours. Open needs its end, like `quick-large`: a PC clock time or hours, 12 at most.
+   */
+  selfAction?: "status" | "on" | "off";
+  selfUntil?: string;
+  selfHours?: number;
   /** `ask` (kesher_ask): the question, optional instructions, the longest answer in tokens, and where it may run. */
   prompt?: string;
   system?: string;
@@ -329,6 +336,40 @@ export const QUICK_LARGE_TOOL = {
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
 } as const;
+
+/**
+ * `kesher_self_hours` (r-20261219-38): a one-off that lets the local self-work (tasks for this PC's own model) start
+ * outside the owner's autonomous work hours until a set time, then the hours apply again by themselves. It cannot change
+ * the hours themselves, and it needs the owner's "Claude connector may read and run" like every kesher_* write.
+ */
+export const SELF_HOURS_TOOL = {
+  name: "kesher_self_hours",
+  title: "Local self-work outside its hours",
+  description: "The one-off that lets the PC's local self-work (tasks on its own model) start outside the owner's autonomous work hours (Settings › Task inbox). action status (default) shows the hours and whether the one-off is on; action on needs when it ends, either until (a clock time on the PC, \"HH:MM\") or hours (at most 12), and answers with the end time; action off ends it now (local tasks that run outside the hours then go back to the queue at the next check). It never changes the hours themselves. Ask the owner when it should end if they did not say.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      action: { type: "string", enum: ["status", "on", "off"], description: "status (default): read only. on: let local self-work run until the end given. off: end it now." },
+      until: { type: "string", pattern: "^([01]?[0-9]|2[0-3]):[0-5][0-9]$", description: "on only: the clock time it ends, on the PC's clock (\"HH:MM\"). Give this or hours." },
+      hours: { type: "number", exclusiveMinimum: 0, maximum: QUICK_LARGE_MAX_HOURS, description: "on only: how many hours it stays on (at most 12). Give this or until." },
+    },
+    additionalProperties: false,
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+} as const;
+
+/**
+ * A `kesher_self_hours` call as a `self-hours` query, or what is wrong with it in words (the same end rules as
+ * {@link quickLargeQuery}).
+ *
+ * @param args - The tool's arguments.
+ * @returns The query without its id and time, or `{ fault }`.
+ */
+export function selfHoursQuery(args: Record<string, unknown>): { op: "self-hours"; selfAction: "status" | "on" | "off"; selfUntil?: string; selfHours?: number } | { fault: string } {
+  const q = quickLargeQuery(args);
+  if ("fault" in q) return q;
+  return { op: "self-hours", selfAction: q.largeAction, ...(q.largeUntil !== undefined ? { selfUntil: q.largeUntil } : {}), ...(q.largeHours !== undefined ? { selfHours: q.largeHours } : {}) };
+}
 
 /**
  * A `kesher_quick_large` call as a `quick-large` query, or what is wrong with it in words (on needs exactly one end).
@@ -703,6 +744,14 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
       // On always says when it ends (Roee 14.12): exactly one of the two.
       if (!until === !hours) return null;
       return { ...base, largeAction, ...(until ? { largeUntil: until } : { largeHours: hours }) };
+    }
+    case "self-hours": {
+      const selfAction = q.selfAction === "on" || q.selfAction === "off" ? q.selfAction : "status";
+      if (selfAction !== "on") return { ...base, selfAction };
+      const until = typeof q.selfUntil === "string" && /^([01]?\d|2[0-3]):[0-5]\d$/.test(q.selfUntil.trim()) ? q.selfUntil.trim() : undefined;
+      const hours = typeof q.selfHours === "number" && Number.isFinite(q.selfHours) && q.selfHours > 0 && q.selfHours <= QUICK_LARGE_MAX_HOURS ? q.selfHours : undefined;
+      if (!until === !hours) return null;
+      return { ...base, selfAction, ...(until ? { selfUntil: until } : { selfHours: hours }) };
     }
     case "update-act": {
       const updateAction = CONNECTOR_UPDATE_ACTIONS.find((u) => u === q.updateAction);
