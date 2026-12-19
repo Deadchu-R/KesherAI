@@ -3,7 +3,29 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { defaultClassDbCachePath, loadClassDbCache, pruneClassDb, saveClassDbCache, type RawGodotClass } from "./godot-classdb.js";
+import { addClassInfo, defaultClassDbCachePath, loadClassDbCache, pruneClassDb, saveClassDbCache, type RawGodotClass } from "./godot-classdb.js";
+
+test("addClassInfo adds one live class_info answer and keeps the cache's other classes", () => {
+  const first = addClassInfo(undefined, { class: "Node3D", inherits: ["Node", "Object"], properties: [{ name: "position", type: "Vector3" }], methods: [{ name: "_ready", args: [], returns: "Nil" }], signals: ["visibility_changed"] }, "4.3");
+  assert.equal(first.version, 1);
+  assert.deepEqual(first.classes.Node3D, { name: "Node3D", inherits: "Node", instantiable: true, properties: [{ name: "position", type: "Vector3" }], methods: [], signals: ["visibility_changed"] });
+  const second = addClassInfo(first, { class: "PhysicsBody3D", inherits: ["CollisionObject3D"], instantiable: false });
+  assert.equal(second.godotVersion, "4.3");
+  assert.ok(second.classes.Node3D);
+  assert.equal(second.classes.PhysicsBody3D?.instantiable, false);
+  assert.ok(!first.classes.PhysicsBody3D, "the input cache is not changed");
+});
+
+test("saveClassDbCache makes the godot folder when it is missing", async () => {
+  const tmp = await mkdtemp(join(tmpdir(), "kesher-godot-cdb-"));
+  try {
+    const path = defaultClassDbCachePath(tmp);
+    await saveClassDbCache(path, addClassInfo(undefined, { class: "Node" }));
+    assert.ok((await loadClassDbCache(path))?.classes.Node);
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});
 
 test("pruneClassDb keeps instantiable classes and their ancestors, drops internal ones", () => {
   const raw: Record<string, RawGodotClass> = {

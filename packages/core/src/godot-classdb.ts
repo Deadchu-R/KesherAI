@@ -1,5 +1,5 @@
-import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 
 /**
  * A single class entry in the pruned ClassDB cache. Only editor-relevant fields are kept so the file stays small
@@ -49,7 +49,33 @@ export async function loadClassDbCache(cachePath: string): Promise<GodotClassDbC
 
 /** Writes a pruned cache to disk. Caller decides when to rebuild (typically after godot_connect or an explicit refresh). */
 export async function saveClassDbCache(cachePath: string, cache: GodotClassDbCache): Promise<void> {
+  await mkdir(dirname(cachePath), { recursive: true });
   await writeFile(cachePath, JSON.stringify(cache, null, 2), "utf8");
+}
+
+/** One class as the bridge's `class_info` command answers it (own members, parents nearest first). */
+export interface GodotClassInfoAnswer {
+  class: string;
+  inherits?: string[];
+  /** Newer bridges may say whether ClassDB can instantiate the class; when absent the class is taken as instantiable (the bridge's own add op still refuses abstract ones). */
+  instantiable?: boolean;
+  properties?: Array<{ name: string; type: string }>;
+  methods?: Array<{ name: string; args?: Array<{ name: string; type: string }>; returns?: string }>;
+  signals?: string[];
+}
+
+/**
+ * Adds one live `class_info` answer to the cache (on-demand filling: the cache grows with the classes actually used,
+ * so it needs no full ClassDB dump). Same size limits as {@link pruneClassDb}.
+ *
+ * @param cache - The current cache, or undefined to start a new one.
+ * @param info - The bridge's answer for one class, asked without a filter and without inherited members.
+ * @param godotVersion - The editor's version, when known.
+ * @returns The updated cache (a new object; the input is not changed).
+ */
+export function addClassInfo(cache: GodotClassDbCache | undefined, info: GodotClassInfoAnswer, godotVersion?: string): GodotClassDbCache {
+  const entry = toEntry(info.class, { ...info, inherits: info.inherits?.[0] ?? "", instantiable: info.instantiable !== false });
+  return { version: CACHE_VERSION, generatedAt: new Date().toISOString(), godotVersion: godotVersion ?? cache?.godotVersion, classes: { ...(cache?.classes ?? {}), [info.class]: entry } };
 }
 
 /**
@@ -75,20 +101,25 @@ export function pruneClassDb(raw: Record<string, RawGodotClass>, godotVersion?: 
   for (const name of keep) {
     const cls = raw[name];
     if (!cls) continue;
-    entries[name] = {
-      name,
-      inherits: cls.inherits ?? "",
-      instantiable: cls.instantiable === true,
-      properties: (cls.properties ?? []).map((p) => ({ name: p.name, type: p.type })).slice(0, 64),
-      methods: (cls.methods ?? [])
-        .filter((m) => !m.name.startsWith("_"))
-        .map((m) => ({ name: m.name, args: (m.args ?? []).map((a) => ({ name: a.name, type: a.type })), returns: m.returns ?? "" }))
-        .slice(0, 64),
-      signals: (cls.signals ?? []).slice(0, 32),
-    };
+    entries[name] = toEntry(name, cls);
   }
 
   return { version: CACHE_VERSION, generatedAt: new Date().toISOString(), godotVersion, classes: entries };
+}
+
+/** One raw class cut down to a cache entry (at most 64 properties and methods, 32 signals; no `_` methods). */
+function toEntry(name: string, cls: RawGodotClass): GodotClassEntry {
+  return {
+    name,
+    inherits: cls.inherits ?? "",
+    instantiable: cls.instantiable === true,
+    properties: (cls.properties ?? []).map((p) => ({ name: p.name, type: p.type })).slice(0, 64),
+    methods: (cls.methods ?? [])
+      .filter((m) => !m.name.startsWith("_"))
+      .map((m) => ({ name: m.name, args: (m.args ?? []).map((a) => ({ name: a.name, type: a.type })), returns: m.returns ?? "" }))
+      .slice(0, 64),
+    signals: (cls.signals ?? []).slice(0, 32),
+  };
 }
 
 /** Raw shape accepted by the pruner; mirrors what the bridge/Godot CLI can hand us without coupling to its exact type. */

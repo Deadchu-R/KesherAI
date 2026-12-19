@@ -6,7 +6,8 @@ import { dirname, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
 import { scenePreview } from "@kesher/shared";
 import type { GodotBridge } from "./godot-bridge.js";
-import { loadClassDbCache, type GodotClassDbCache } from "./godot-classdb.js";
+import { dataPaths } from "./config.js";
+import { addClassInfo, defaultClassDbCachePath, loadClassDbCache, saveClassDbCache, type GodotClassDbCache } from "./godot-classdb.js";
 import { captureGodotFrame, createGodotProject, formatGodotRun, runGodotScript } from "./godot-fast.js";
 import { godotEditDiff } from "./scene-diff-build.js";
 
@@ -68,9 +69,17 @@ const cut = (s: string) => (s.length > MAX ? `${s.slice(0, MAX)}\n…(${s.length
  *
  * @param bridge - The editor link.
  * @param saveImage - Keeps a screenshot as an asset (shown in the chat).
+ * @param classDbPath - Where classdb-cache.json lives (the data folder's `godot/` by default; tests pass a temp path).
  */
-export function godotTools(bridge: GodotBridge, saveImage: (png: Buffer) => Promise<string>): AgentTool[] {
+export function godotTools(bridge: GodotBridge, saveImage: (png: Buffer) => Promise<string>, classDbPath = defaultClassDbCachePath(dataPaths().root)): AgentTool[] {
   const req = <T>(cmd: string, args: Record<string, unknown> = {}, ms?: number) => bridge.request<T>(cmd, args, ms);
+  /** Adds live class_info answers to classdb-cache.json (on-demand filling); a write failure only means no cache. */
+  const remember = async (infos: GodotClassInfo[]) => {
+    if (!infos.length) return;
+    let cache = await loadClassDbCache(classDbPath);
+    for (const info of infos) cache = addClassInfo(cache, info);
+    await saveClassDbCache(classDbPath, cache!).catch(() => undefined);
+  };
   return [
     {
       risk: "read",
@@ -157,7 +166,10 @@ export function godotTools(bridge: GodotBridge, saveImage: (png: Buffer) => Prom
         const cls = String(input.class ?? "").trim();
         if (!/^[A-Za-z_][\w]{0,63}$/.test(cls)) return { output: "A Godot class name, e.g. CharacterBody3D.", isError: true };
         try {
-          const r = await req<GodotClassInfo>("class_info", { class: cls, filter: String(input.filter ?? "").slice(0, 60), inherited: input.inherited === true });
+          const filter = String(input.filter ?? "").slice(0, 60);
+          const r = await req<GodotClassInfo>("class_info", { class: cls, filter, inherited: input.inherited === true });
+          // Only a whole answer (own members, no filter) is a true cache entry.
+          if (!filter && input.inherited !== true && r?.class) await remember([r]);
           return { output: cut(classInfoText(r)) };
         } catch (e) {
           const msg = e instanceof Error ? e.message : String(e);
@@ -313,35 +325,28 @@ export function godotTools(bridge: GodotBridge, saveImage: (png: Buffer) => Prom
                 if (err) return { output: err, isError: true };
               }
               // Check classes against the cache first, then the live bridge for any misses.
-              let cache: GodotClassDbCache | undefined;
-              try {
-                // Cache lives next to the data dir the server already knows; fall back silently.
-                const dataDir = process.env.KESHER_DATA_DIR || join(tmpdir(), "kesher-data");
-                cache = await loadClassDbCache(join(dataDir, "godot", "classdb-cache.json"));
-              } catch {
-                /* ignore */
-              }
+              // classdb-cache.json in the data folder; missing or corrupt just means no cache.
+              const cache: GodotClassDbCache | undefined = await loadClassDbCache(classDbPath);
               const missing: string[] = [];
               const notInstantiable: string[] = [];
+              const learned: GodotClassInfo[] = [];
               for (const cls of classNames) {
-                if (cache) {
-                  const entry = cache.classes[cls];
-                  if (!entry) {
-                    missing.push(cls);
-                  } else if (!entry.instantiable) {
-                    notInstantiable.push(cls);
-                  }
-                } else if (input.apply !== true) {
-                  // No cache: on a preview, ask the bridge. A failure here means the class does not exist.
-                  // On apply the bridge's own add op reports an unknown class, so the first command sent is the add.
+                const entry = cache?.classes[cls];
+                if (entry) {
+                  if (!entry.instantiable) notInstantiable.push(cls);
+                } else if (cache || input.apply !== true) {
+                  // Not cached: ask the live editor's ClassDB and remember the answer. A failure means the class does not exist.
+                  // On apply with no cache at all the bridge's own add op reports an unknown class, so the first command sent is the add.
                   try {
                     const info = await req<GodotClassInfo>("class_info", { class: cls });
-                    if (!info?.class) missing.push(cls);
+                    if (info?.class) learned.push(info);
+                    else missing.push(cls);
                   } catch {
                     missing.push(cls);
                   }
                 }
               }
+              await remember(learned);
               if (notInstantiable.length) return { output: `Classes are not instantiable: ${notInstantiable.join(", ")}. Use a concrete subclass.`, isError: true };
               if (missing.length) return { output: `Unknown classes: ${missing.join(", ")}. Run godot_connect to refresh the addon/cache, or check the spelling.`, isError: true };
               // Flatten the tree into add + set ops. Children are added under their parent's path.
