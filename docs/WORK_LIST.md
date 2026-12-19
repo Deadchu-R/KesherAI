@@ -1071,6 +1071,7 @@ Total: 13 lines (S 4, M 7, L 2). Rough cost for all of B: 400-500k tokens.
 - ✅ Command palette lists chats and projects; /archive instead of delete; day separators in long chats (LM Studio) (in code: chat-archive.ts, pages/ArchivedPage.tsx, CommandPalette.tsx)
 
 ## Backlog 11 – Game engines
+- 🔨 Mobile player shell with joystick and memory gauge (GE-22): ✅ `apps/web/src/GameLauncher.tsx` (fullscreen frame, virtual joystick holding WASD in a same-origin build, FPS / heap badge against the 512 MB iOS limit, first-touch audio unmute, Hebrew/English) + `gameLauncherLogic.ts` with node:test; ⬜ not yet registered as a page or chat surface (surfaces.ts), no design board, no right-thumb camera stick; ⬜ check on a 390 px board and a real phone (iOS has no `performance.memory`: the badge shows "—" there)
 - ✅ Unity: Test button that enters Play mode and reports result and console (in code: unity-test.ts)
 - ✅ Unity: checkpoint and rollback before every agent edit (4c3f6da)
 - ✅ Unity: reconnect after a domain reload; show "waiting for Unity" and retry the command (f13881b)
