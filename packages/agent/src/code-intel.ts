@@ -368,19 +368,46 @@ export async function findAssets(root: string, query = ""): Promise<string> {
   return hits.slice(0, 80).map((a) => `${a.path}  (${a.kind})`).join("\n") + (hits.length > 80 ? `\n… ${hits.length - 80} more (narrow the query)` : "");
 }
 
+/**
+ * The fast gate commands for a tool, tried in order (first one installed wins).
+ * The Rust-in-the-Loop research (16, 18.12): `rg` for search, `oxlint`/`oxfmt` for lint
+ * and format, `tsgo` for the TypeScript check, `ruff`/`uv` for Python — each is an order of
+ * magnitude faster than the plain fallback, so the agent's verify loop stays under a few seconds.
+ */
+const FAST_GATES = {
+  search: ["rg", "findstr"],
+  lint: ["oxlint", "eslint"],
+  format: ["oxfmt", "prettier"],
+  python: ["uv run ruff check .", "python -m compileall -q ."],
+} as const;
+
 /** Which checker fits a project, and its command. */
 export function checkerFor(root: string, files: string[]): { name: string; command: string } | undefined {
   const has = (f: string) => files.includes(f);
   const any = (re: RegExp) => files.some((f) => re.test(f));
-  if (has("tsconfig.json")) return { name: "TypeScript", command: "npx --no-install tsc --noEmit -p . --pretty false" };
+  // TypeScript: tsgo (the native compiler) when the project already has it; otherwise tsc.
+  if (has("tsconfig.json")) {
+    const hasTsgo = existsSync(join(root, "node_modules", ".bin", process.platform === "win32" ? "tsgo.cmd" : "tsgo"));
+    return {
+      name: "TypeScript",
+      command: hasTsgo ? "npx --no-install tsgo --noEmit -p . --pretty false" : "npx --no-install tsc --noEmit -p . --pretty false",
+    };
+  }
   const sln = files.find((f) => /\.sln$/i.test(f));
   const csproj = files.find((f) => /\.csproj$/i.test(f));
   if (sln || csproj) return { name: ".NET / Unity C#", command: `dotnet build "${sln ?? csproj}" --nologo -clp:NoSummary -v q` };
   if (has("compile_commands.json") || existsSync(join(root, "build", "compile_commands.json"))) return { name: "C/C++ (clang)", command: "CLANGCHECK" };
   if (has("Cargo.toml")) return { name: "Rust", command: "cargo check --quiet --message-format short" };
   if (has("go.mod")) return { name: "Go", command: "go vet ./..." };
-  if (has("pyproject.toml") || has("setup.py") || any(/\.py$/)) return { name: "Python", command: "python -m compileall -q ." };
+  // Python: uv + ruff first (the fast gate), compileall as the plain fallback.
+  if (has("pyproject.toml") || has("setup.py") || any(/\.py$/)) return { name: "Python", command: FAST_GATES.python[0] };
   return undefined;
+}
+
+/** The gate command for a job ("search", "lint", "format", "python"), the first of its list. */
+export function gateCommand(job: keyof typeof FAST_GATES): { command: string; tool: string } {
+  const list = FAST_GATES[job];
+  return { command: list[0], tool: list[0].split(" ")[0] ?? list[0] };
 }
 
 /**
