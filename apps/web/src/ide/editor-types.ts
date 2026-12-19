@@ -1,6 +1,16 @@
 /** A compiler problem to mark in the code (from Unity or Unreal). */
 export interface CodeProblem { line: number; column: number; code: string; message: string; severity: "error" | "warning" }
 
+/** A line-level change to render as a ghost diff (deletion or addition). */
+export interface GhostDiffLine {
+  /** 1-based line number in the current document where this change applies. */
+  line: number;
+  /** The kind of change: "delete" shows a struck-through decoration, "add" reserves space via a view zone. */
+  kind: "delete" | "add";
+  /** The text that was deleted or added (used for rendering the ghost content). */
+  text: string;
+}
+
 /** What every code editor of KesherAI takes. */
 export interface EditorProps {
   path: string;
@@ -21,8 +31,10 @@ export interface EditorProps {
   /** Shows "Go to definition" in the toolbar; called with the word at the cursor. */
   onDefinition?: (word: string) => void;
   /** A language server for this file (Rider-like help): its WebSocket, the project folder and the file's full path. */
-  lsp?: { url: string; root: string; file: string; onStatus?: (s: string) => void };
-}
+      lsp?: { url: string; root: string; file: string; onStatus?: (s: string) => void };
+      /** Ghost diff lines to render: deletions as struck-through decorations, additions as reserved view zones. */
+      ghostDiff?: GhostDiffLine[];
+    }
 
 /** What the toolbar asks of the editor engine (VS Code's or the touch one). */
 export interface EditorHandle {
