@@ -17,3 +17,7 @@ path = "src/lib.rs"
 opt-level = 3
 lto = true
 codegen-units = 1
+
+# The timing tests (the 0.5 ms VAD budget, the 10 ms tick) only mean something optimized.
+[profile.test]
+opt-level = 3

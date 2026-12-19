@@ -15,11 +15,8 @@ use std::alloc::{Layout, alloc, dealloc};
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// One cache line, in bytes. Padding to this keeps the two indices off each other's line.
-const CACHE_LINE: usize = 64;
-
-/// A write index and a read index, each padded to its own cache line so producer and consumer
-/// never share a line (false sharing would cost the loop its timing).
+/// A write index and a read index, each padded to its own 64-byte cache line so producer and
+/// consumer never share a line (false sharing would cost the loop its timing).
 #[repr(align(64))]
 struct PaddedIndex(AtomicUsize);
 
@@ -56,7 +53,7 @@ impl Drop for Slots {
 /// A lock-free single-producer single-consumer ring of fixed-size chunks.
 ///
 /// `S` is the chunk type (for the engine, `chunk::Chunk`, a fixed array of 160 samples). Build it
-/// once, hand [`Ring::producer`] to the filling thread and [`Ring::consumer`] to the draining one;
+/// once, [`Ring::split`] it, and hand the producer to the filling thread and the consumer to the draining one;
 /// both ends are `Send` so they can move onto their threads, and the ring itself is `Sync` so it
 /// can be shared. Neither end ever allocates or locks.
 pub struct Ring<S: Copy> {
@@ -99,14 +96,12 @@ impl<S: Copy> Ring<S> {
         self.slots.mask + 1
     }
 
-    /// The producer end: a view that can only push. Move it onto the filling thread.
-    pub fn producer(&self) -> Producer<'_, S> {
-        Producer { ring: self }
-    }
-
-    /// The consumer end: a view that can only pop. Move it onto the draining thread.
-    pub fn consumer(&self) -> Consumer<'_, S> {
-        Consumer { ring: self }
+    /// The two ends: a producer that can only push and a consumer that can only pop. Taking
+    /// `&mut self` means there is exactly one of each while they live, which is what makes the
+    /// single-producer single-consumer contract hold (two producers would race on `write`).
+    pub fn split(&mut self) -> (Producer<'_, S>, Consumer<'_, S>) {
+        let ring: &Ring<S> = self;
+        (Producer { ring }, Consumer { ring })
     }
 }
 
@@ -191,9 +186,8 @@ mod tests {
 
     #[test]
     fn round_trip_keeps_order() {
-        let ring: Ring<[u16; 4]> = Ring::new(8);
-        let mut p = ring.producer();
-        let mut c = ring.consumer();
+        let mut ring: Ring<[u16; 4]> = Ring::new(8);
+        let (mut p, mut c) = ring.split();
         for i in 0..5u16 {
             assert!(p.push(&[i, i, i, i]), "push {i}");
         }
@@ -207,11 +201,10 @@ mod tests {
 
     #[test]
     fn full_ring_refuses_without_blocking() {
-        let ring: Ring<u32> = Ring::new(4);
-        let mut p = ring.producer();
+        let mut ring: Ring<u32> = Ring::new(4);
+        let (mut p, mut c) = ring.split();
         assert!(p.push(&1) && p.push(&2) && p.push(&3) && p.push(&4));
         assert!(!p.push(&5), "full: push reports, never blocks");
-        let mut c = ring.consumer();
         let mut out = 0u32;
         assert!(c.pop(&mut out) && out == 1);
         assert!(p.push(&5), "space freed");
@@ -226,30 +219,26 @@ mod tests {
     #[test]
     fn producer_and_consumer_thread_together() {
         // The real shape: one thread fills, another drains, nothing blocks.
-        let ring: Ring<u64> = Ring::new(16);
-        let producer = ring.producer();
-        let consumer = ring.consumer();
-        let handle = std::thread::spawn(move || {
-            let mut p = producer;
-            let mut sent = 0u64;
-            for i in 0..1000u64 {
-                while !p.push(&i) {
+        let mut ring: Ring<u64> = Ring::new(16);
+        let (mut p, mut c) = ring.split();
+        std::thread::scope(|scope| {
+            scope.spawn(move || {
+                for i in 0..10_000u64 {
+                    while !p.push(&i) {
+                        std::thread::yield_now();
+                    }
+                }
+            });
+            let mut expected = 0u64;
+            while expected < 10_000 {
+                let mut out = 0u64;
+                if c.pop(&mut out) {
+                    assert_eq!(out, expected, "order kept, nothing lost");
+                    expected += 1;
+                } else {
                     std::thread::yield_now();
                 }
-                sent = i;
             }
-            sent
         });
-        let mut c = consumer;
-        let mut last = u64::MAX;
-        for _ in 0..1000 {
-            let mut out = 0u64;
-            while c.pop(&mut out) {
-                assert!(out >= last, "order kept");
-                last = out;
-            }
-        }
-        assert_eq!(handle.join().unwrap(), 999);
-        assert_eq!(last, 999);
     }
 }
