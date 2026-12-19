@@ -84,6 +84,8 @@ export const KesherConfigSchema = z.object({
       llamaVersion: z.string().optional(),
       /** Which build of llama.cpp is installed ("Linux, CPU", "Linux, Vulkan (…)"): a CPU build is replaced when a card shows up. */
       llamaBuild: z.string().optional(),
+      /** A llama.cpp release tag to stay on (e.g. `b12110`): installs and updates take that build only, checked against the hashes recorded for it. */
+      llamaPin: z.string().regex(/^b\d{3,6}$/).optional(),
       /** The GGUF file loaded last, loaded again on start-up when `autoLoadLast` is on. */
       lastModel: z.string().optional(),
       autoLoadLast: z.boolean().default(true),

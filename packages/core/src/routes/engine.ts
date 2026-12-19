@@ -4,11 +4,12 @@ import { heavyGate } from "../heavy-gate.js";
 import { advise, parseBench, type CalAdvice, type CalRow } from "../calibrate.js";
 import type { FastifyInstance } from "fastify";
 import { existsSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { autoSetupView, normalizeConsentGb, cleanRunChoice, RECOMMENDED_MODELS, ROUTER_MODEL, PICK_MODELS, PICK_TASKS, clusterStatus, mergePickModels, parseCuratedUpdate, planPick, rankForTask, recommendPerTask, type PickTask, checkLoadSettings, samplingSummary, suggestModel, type ModelLoadSettings, toolNeed, type ModelTool, type RecommendedModel } from "@kesher/shared";
 import { budgetOf, detectHardware, detectHardwareCached, estimatePerformance, listHubFiles } from "@kesher/downloads";
 import type { KesherServices } from "../services.js";
-import { enginePlatform, findLlamaRelease, vulkanIcds, waitForDownload, type LoadKind, type LoadReason } from "../llamacpp.js";
+import { enginePlatform, findLlamaRelease, vulkanIcds, waitForDownload, type LoadKind, type LoadReason, type PlatformInfo } from "../llamacpp.js";
+import { EngineLedgerFile, previousInstall } from "../engine-pin.js";
 import { insideAny, looksLikeGguf, matchRecommended, scanComputer, scanFolder, type FoundModel } from "../model-scan.js";
 import { bySpeed, planGpus, type Gpu } from "../gpus.js";
 import { RECOMMENDED_VIDEO_MODEL, comfyWanStatus, ensureImageModel, ensureVideoModel, setupComfyWan, videoStatus } from "../sdcpp.js";
@@ -52,12 +53,34 @@ export async function ensureEngine(s: KesherServices): Promise<void> {
   // and load the same model again on the card (found on a CachyOS computer: the upgrade never happened).
   const was = s.engine.status();
   if (upgrade && was.running) await s.engine.stop("Switching to the build for the graphics card");
-  const { binaryPath, version, build } = await s.engine.install(s.downloads, platform);
+  await installEngine(s, platform);
+  if (upgrade && was.running && was.modelPath) await loadModel(s, was.modelPath, undefined, { kind: "update" }).catch(() => undefined);
+}
+
+/**
+ * The record of installed llama.cpp builds (hashes and the way back), in the engines folder.
+ *
+ * @param s - Services (paths).
+ * @returns The ledger file.
+ */
+export function engineLedger(s: Pick<KesherServices, "paths">): EngineLedgerFile {
+  return new EngineLedgerFile(join(s.paths.engines, "engine-installs.json"));
+}
+
+/**
+ * Installs llama.cpp the checked way (fixed hash, launch check, previous build kept: engine-pin.ts), on the pinned
+ * build when one is set, and saves what is in use.
+ *
+ * @param s - Services.
+ * @param platform - This computer's platform facts.
+ */
+export async function installEngine(s: KesherServices, platform: PlatformInfo): Promise<void> {
+  const pin = s.config.engines.llamaPin;
+  const { binaryPath, version, build } = await s.engine.install(s.downloads, platform, { ledger: engineLedger(s), ...(pin ? { pin } : {}) });
   s.config.engines.llamaServerPath = binaryPath;
   s.config.engines.llamaVersion = version;
   if (build) s.config.engines.llamaBuild = build;
   await s.saveConfig();
-  if (upgrade && was.running && was.modelPath) await loadModel(s, was.modelPath, undefined, { kind: "update" }).catch(() => undefined);
 }
 
 /** What the last look over this computer found (kept five minutes: the models page asks often, and big ComfyUI or Hugging Face folders take a while to walk). */
@@ -670,7 +693,9 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
       const rel = await findLlamaRelease(AbortSignal.timeout(15_000));
       const installed = s.config.engines.llamaVersion ?? null;
       const num = (v: string | null) => Number(/b(\d+)/.exec(v ?? "")?.[1] ?? 0);
-      return { installed, latest: rel.tag_name, newer: !!installed && num(rel.tag_name) > num(installed) };
+      const pin = s.config.engines.llamaPin ?? null;
+      // Pinned: no "newer" (Update installs the pinned build again, e.g. after going back).
+      return { installed, latest: rel.tag_name, pin, newer: !pin && !!installed && num(rel.tag_name) > num(installed) };
     } catch (e) {
       return reply.code(502).send({ error: (e as Error).message });
     }
@@ -682,14 +707,57 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
     void (async () => {
       const running = s.engine.status();
       const hw = await detectHardware();
-      const { binaryPath, version, build } = await s.engine.install(s.downloads, enginePlatform(hw));
-      s.config.engines.llamaServerPath = binaryPath;
-      s.config.engines.llamaVersion = version;
-      if (build) s.config.engines.llamaBuild = build;
-      await s.saveConfig();
+      await installEngine(s, enginePlatform(hw));
       if (running.running && running.modelPath) await loadModel(s, running.modelPath, undefined, { kind: "update" });
     })().catch((err) => s.engine.fail(err));
     return reply.code(202).send(s.engine.status());
+  });
+
+  /** The llama.cpp builds installed here (newest first, with the checked hashes), the one in use, the pin and the one "Go back" would use. */
+  app.get("/api/engines/llamacpp/installs", async () => {
+    const ledger = await engineLedger(s).load();
+    const current = s.engine.status().binaryPath;
+    const prev = previousInstall(ledger, current, existsSync);
+    return {
+      current: s.config.engines.llamaVersion ?? null,
+      pin: s.config.engines.llamaPin ?? null,
+      installs: ledger.installs.map((i) => ({ tag: i.tag, build: i.build ?? null, at: i.at, assets: i.assets, inUse: !!current && resolve(i.binaryPath) === resolve(current), present: existsSync(i.binaryPath) })),
+      previous: prev ? prev.tag : null,
+    };
+  });
+
+  /**
+   * Goes back to the build used before (after an update that misbehaves): it must pass the launch check, then the
+   * engine starts again on it with the same model. Pins nothing by itself (the next Update would bring the new one again;
+   * pin to stay).
+   */
+  app.post("/api/engines/llamacpp/rollback", async (_req, reply) => {
+    if (engineBusy(s)) return reply.code(409).send({ error: "The engine is busy. Wait for the current step to finish." });
+    const prev = previousInstall(await engineLedger(s).load(), s.engine.status().binaryPath, existsSync);
+    if (!prev) return reply.code(404).send({ error: "There is no earlier llama.cpp build on this computer to go back to." });
+    const running = s.engine.status();
+    if (running.running) await s.engine.stop("Going back to the earlier llama.cpp build");
+    const check = await s.engine.switchBuild(prev.binaryPath, prev.tag);
+    if (!check.ok) {
+      if (running.running && running.modelPath) await loadModel(s, running.modelPath, undefined, { kind: "update" }).catch(() => undefined);
+      return reply.code(409).send({ error: `llama.cpp ${prev.tag} does not start any more (${check.error ?? "no version"}). The build in use stays.` });
+    }
+    s.config.engines.llamaServerPath = prev.binaryPath;
+    s.config.engines.llamaVersion = prev.tag;
+    if (prev.build) s.config.engines.llamaBuild = prev.build;
+    await s.saveConfig();
+    if (running.running && running.modelPath) await loadModel(s, running.modelPath, undefined, { kind: "update" }).catch(() => undefined);
+    return { ok: true, version: prev.tag };
+  });
+
+  /** Pins llama.cpp to one build (`{ tag: "b12110" }`) or lets it follow the newest again (`{ tag: null }`). */
+  app.put<{ Body: { tag?: unknown } }>("/api/engines/llamacpp/pin", async (req, reply) => {
+    const tag = req.body?.tag;
+    if (tag !== null && !(typeof tag === "string" && /^b\d{3,6}$/.test(tag))) return reply.code(400).send({ error: 'tag: a llama.cpp build such as "b12110", or null.' });
+    if (tag === null) delete s.config.engines.llamaPin;
+    else s.config.engines.llamaPin = tag;
+    await s.saveConfig();
+    return { pin: s.config.engines.llamaPin ?? null };
   });
 
   /** "Skip for now" during "Set it up for me": skips the model being downloaded and goes on. */

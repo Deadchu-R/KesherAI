@@ -3,14 +3,15 @@ import { randomBytes } from "node:crypto";
 import { createConnection, createServer } from "node:net";
 import { chmod, mkdir, readdir, rm, stat } from "node:fs/promises";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { totalmem } from "node:os";
 import { parseFit, parseFitPrint, type FitPlan } from "./fit-preview.js";
 import { mtpLayers } from "./gguf.js";
 import type { DownloadJob, DownloadManager } from "@kesher/downloads";
 import { userChoseGpus, type GpuPlan } from "./gpus.js";
 import { withModelArgs, readGgufMoeHeader, isMoeHeader, planMoeOffload, type MoeMachine, type GgufMoeHeader } from "@kesher/shared";
-import { detectHardwareCached } from "@kesher/downloads";
+import { detectHardwareCached, sha256File } from "@kesher/downloads";
+import { expectedHash, launchCheck, type EngineAsset, type EngineLedgerFile, type LaunchCheck, type ReleaseAsset } from "./engine-pin.js";
 import { availableParallelism } from "node:os";
 
 /** Platform facts that decide which llama.cpp build to download. */
@@ -173,10 +174,11 @@ export function pickLlamaAssets(names: string[], p: PlatformInfo): LlamaAssets |
 }
 
 /** A GitHub release as far as the installer cares. */
-interface Release {
+/** A llama.cpp release as GitHub's API gives it. */
+export interface Release {
   tag_name: string;
   body?: string;
-  assets: Array<{ name: string; browser_download_url: string; size: number }>;
+  assets: ReleaseAsset[];
 }
 
 const GITHUB = "https://api.github.com/repos/ggml-org/llama.cpp/releases";
@@ -187,15 +189,20 @@ const GITHUB = "https://api.github.com/repos/ggml-org/llama.cpp/releases";
  * older releases carry the files themselves.
  *
  * @param signal - Abort signal.
+ * @param tag - A pinned build (`b12110`): that release only.
  * @returns The release with binaries.
  */
-export async function findLlamaRelease(signal?: AbortSignal): Promise<Release> {
+export async function findLlamaRelease(signal?: AbortSignal, tag?: string): Promise<Release> {
   const headers = { accept: "application/vnd.github+json", "user-agent": "KesherAI" };
   const get = async (url: string) => {
     const res = await fetch(url, { headers, signal });
     if (!res.ok) throw new Error(`GitHub answered ${res.status} for ${url}`);
     return (await res.json()) as Release;
   };
+  if (tag) {
+    if (!/^b\d{3,6}$/.test(tag)) throw new Error(`Not a llama.cpp build tag: ${tag}`);
+    return get(`${GITHUB}/tags/${tag}`);
+  }
   const latest = await get(`${GITHUB}/latest`);
   if (latest.assets.some((a) => a.name.includes("-bin-"))) return latest;
   const nightly = /Nightly build:\*?\*?\s*\[(b\d+)\]/i.exec(latest.body ?? "")?.[1];
@@ -563,35 +570,79 @@ export class LlamaEngine {
   /**
    * Downloads and unpacks the right llama.cpp build for this computer.
    *
+   * Each archive is checked against a fixed SHA-256 before it is unpacked (the hash recorded the first time this build
+   * was installed, else GitHub's digest; with neither it is hashed and recorded), the new build goes into its own
+   * folder beside the one in use, and it must pass a launch check (`--version`) before it is used. A build that fails
+   * any of this is removed and the one in use stays (see engine-pin.ts).
+   *
    * @param downloads - Where the download shows progress.
    * @param platform - Platform facts.
-   * @returns The installed binary and its version.
+   * @param opts - `pin`: install that release tag only; `ledger`: the install record (hashes, the way back);
+   *   `check`: the launch check (tests).
+   * @returns The installed binary, its version, build and the checked archives.
    */
-  async install(downloads: DownloadManager, platform: PlatformInfo): Promise<{ binaryPath: string; version: string; build?: string }> {
-    return this.track("installing", "Finding the latest llama.cpp release…", async () => {
-      const release = await findLlamaRelease();
+  async install(downloads: DownloadManager, platform: PlatformInfo, opts: { pin?: string; ledger?: EngineLedgerFile; check?: (binary: string) => Promise<LaunchCheck>; release?: Release } = {}): Promise<{ binaryPath: string; version: string; build?: string; assets: EngineAsset[] }> {
+    return this.track("installing", opts.pin ? `Finding llama.cpp ${opts.pin}…` : "Finding the latest llama.cpp release…", async () => {
+      const release = opts.release ?? (await findLlamaRelease(undefined, opts.pin));
       const picked = pickLlamaAssets(release.assets.map((a) => a.name), platform);
       if (!picked) throw new Error(`llama.cpp has no ready-made build for ${platform.platform}/${platform.arch}`);
-      const target = join(this.opts.dir, "llama.cpp", release.tag_name);
-      await rm(target, { recursive: true, force: true });
-      for (const name of [picked.main, picked.runtime].filter((n): n is string => !!n)) {
-        const asset = release.assets.find((a) => a.name === name)!;
-        this.job = { phase: "installing", message: `Downloading llama.cpp ${release.tag_name} (${picked.label})…` };
-        const archive = join(this.opts.dir, "downloads", name);
-        const job = downloads.enqueue({ url: asset.browser_download_url, dest: archive, size: asset.size, label: `llama.cpp · ${name}` });
-        await waitForDownload(downloads, job.id);
-        this.job = { phase: "installing", message: "Unpacking…" };
-        await extractArchive(archive, target);
-        await rm(archive, { force: true });
+      const ledger = (await opts.ledger?.load()) ?? { installs: [] };
+      // Its own folder: the build in use is never touched until the new one passed its check.
+      const base = join(this.opts.dir, "llama.cpp", release.tag_name);
+      const inUse = this.opts.binaryPath && resolve(this.opts.binaryPath).startsWith(resolve(base) + sep);
+      const target = existsSync(base) && inUse ? `${base}-${Date.now().toString(36)}` : base;
+      if (!inUse) await rm(target, { recursive: true, force: true });
+      const assets: EngineAsset[] = [];
+      try {
+        for (const name of [picked.main, picked.runtime].filter((n): n is string => !!n)) {
+          const asset = release.assets.find((a) => a.name === name)!;
+          const want = expectedHash(ledger, release.tag_name, asset);
+          this.job = { phase: "installing", message: `Downloading llama.cpp ${release.tag_name} (${picked.label})…` };
+          const archive = join(this.opts.dir, "downloads", name);
+          // An archive is under 1 GB, so the download manager always checks it against the hash (and fails on a mismatch).
+          const job = downloads.enqueue({ url: asset.browser_download_url, dest: archive, size: asset.size, ...(want ? { sha256: want.sha256 } : {}), label: `llama.cpp · ${name}` });
+          await waitForDownload(downloads, job.id);
+          // No hash known anywhere: this one is recorded, so the next install of the build is checked against it.
+          assets.push({ name, sha256: want?.sha256 ?? (await sha256File(archive)) });
+          this.job = { phase: "installing", message: "Unpacking…" };
+          await extractArchive(archive, target);
+          await rm(archive, { force: true });
+        }
+        const exe = process.platform === "win32" ? "llama-server.exe" : "llama-server";
+        const binaryPath = await findFile(target, exe);
+        if (!binaryPath) throw new Error(`The download did not contain ${exe}`);
+        if (process.platform !== "win32") await chmod(binaryPath, 0o755);
+        this.job = { phase: "installing", message: "Checking that the new build starts…" };
+        const check = await (opts.check ?? launchCheck)(binaryPath);
+        if (!check.ok) throw new Error(`llama.cpp ${release.tag_name} did not start on this computer (${check.error ?? "no version"}). The build you had stays in use.`);
+        this.opts.binaryPath = binaryPath;
+        this.opts.version = release.tag_name;
+        await opts.ledger?.record({ tag: release.tag_name, build: picked.label, binaryPath, assets, at: new Date().toISOString() }, join(this.opts.dir, "llama.cpp"));
+        return { binaryPath, version: release.tag_name, build: picked.label, assets };
+      } catch (err) {
+        // Nothing half-installed is left: the new folder goes (never the one in use).
+        if (!this.opts.binaryPath || !resolve(this.opts.binaryPath).startsWith(resolve(target) + sep)) await rm(target, { recursive: true, force: true }).catch(() => undefined);
+        throw err;
       }
-      const exe = process.platform === "win32" ? "llama-server.exe" : "llama-server";
-      const binaryPath = await findFile(target, exe);
-      if (!binaryPath) throw new Error(`The download did not contain ${exe}`);
-      if (process.platform !== "win32") await chmod(binaryPath, 0o755);
-      this.opts.binaryPath = binaryPath;
-      this.opts.version = release.tag_name;
-      return { binaryPath, version: release.tag_name, build: picked.label };
     });
+  }
+
+  /**
+   * Switches to another installed build (the way back after an update), after the same launch check. The engine is
+   * not restarted here: the caller stops it first and loads the model again after.
+   *
+   * @param binaryPath - The build's `llama-server`.
+   * @param version - Its release tag.
+   * @param check - The launch check (tests).
+   * @returns The check's answer; the build is used only when it passed.
+   */
+  async switchBuild(binaryPath: string, version: string, check: (binary: string) => Promise<LaunchCheck> = launchCheck): Promise<LaunchCheck> {
+    const r = await check(binaryPath);
+    if (r.ok) {
+      this.opts.binaryPath = binaryPath;
+      this.opts.version = version;
+    }
+    return r;
   }
 
   /**

@@ -49,17 +49,45 @@ interface EngineStatus {
   ramCache?: boolean;
 }
 
-/** A newer llama.cpp: shown with an Update button (it downloads only when pressed). */
+/**
+ * A newer llama.cpp: shown with an Update button (it downloads only when pressed). After an update the build before
+ * it stays on the computer: "Go back" switches to it (after a check that it still starts).
+ */
 function EngineUpdate({ onStarted }: { onStarted: (s: EngineStatus) => void }) {
   const [u, setU] = useState<{ installed: string | null; latest: string; newer: boolean } | null>(null);
+  const [prev, setPrev] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
     void api<{ installed: string | null; latest: string; newer: boolean }>("/api/engines/llamacpp/update").then(setU, () => undefined);
+    void api<{ previous: string | null }>("/api/engines/llamacpp/installs").then((r) => setPrev(r.previous), () => undefined);
   }, []);
-  if (!u?.newer) return null;
+  const back = async () => {
+    setBusy(true);
+    try {
+      const r = await api<{ version: string }>("/api/engines/llamacpp/rollback", { method: "POST" });
+      toast(L(`llama.cpp חזר ל־${r.version}`, `llama.cpp is back on ${r.version}`));
+      setPrev(null);
+      setU(null);
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!u?.newer && !prev) return null;
   return (
     <p className="muted small">
-      {t("engineUpdate", { from: u.installed ?? "", to: u.latest })}{" "}
-      <button type="button" className="as-link" onClick={() => void api<EngineStatus>("/api/engines/llamacpp/update", { method: "POST" }).then((s) => { onStarted(s); setU(null); })}>{t("engineUpdateNow")}</button>
+      {u?.newer && (
+        <>
+          {t("engineUpdate", { from: u.installed ?? "", to: u.latest })}{" "}
+          <button type="button" className="as-link" onClick={() => void api<EngineStatus>("/api/engines/llamacpp/update", { method: "POST" }).then((s) => { onStarted(s); setU(null); })}>{t("engineUpdateNow")}</button>{" "}
+        </>
+      )}
+      {prev && (
+        <button type="button" className="as-link" disabled={busy} title={L("חוזר לגרסת llama.cpp הקודמת שעל המחשב (נבדק שהיא עולה)", "Goes back to the earlier llama.cpp build on this computer (checked that it starts)")} onClick={() => void back()}>
+          {L(`חזרה ל־${prev}`, `Go back to ${prev}`)}
+        </button>
+      )}
     </p>
   );
 }
