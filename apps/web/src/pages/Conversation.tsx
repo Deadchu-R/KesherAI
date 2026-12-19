@@ -21,7 +21,7 @@ import { messageVersions, openVersion, takeVersionScroll } from "../branch-versi
 import { ContextRing } from "../chat/ContextRing";
 import { CacheChip } from "../chat/CacheChip";
 import { dayBreaks, dayLabel } from "../chat-archive";
-import { deleteChatForever, setArchived } from "./ArchivedPage";
+import { deleteChatForever, setArchived } from "../chat-actions";
 import { TurnDoneLine, TurnStatusLine } from "../chat/TurnStatusLine";
 import { RunGuardLine } from "../chat/RunGuardLine";
 import { RerouteLine } from "../chat/RerouteLine";

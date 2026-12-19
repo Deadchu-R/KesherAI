@@ -41,7 +41,7 @@ const BUDGET_KB: Record<string, number> = {
   "sound-editor": 3,
   "model-editor": 3,
   "engine-workspace": 17.9, // 2026-12-07: measured 16.2 KB (16588 B), budget ~10% above; 2026-12-06: measured 16.2 KB; 2026-12-04: EngineWorkspace + the inspector and source views as one in-chat panel
-  "provider-usage": 8.8, // 2026-12-07: measured 8.0 KB (8173 B), budget ~10% above; 2026-12-04: Task inbox "Providers" tab as an in-chat card, measured 8 KB
+  "provider-usage": 10.3, // 2026-12-19: measured 9.3 KB: quota-failover (via dispatch-view) left the first paint when pages/LeadLive.tsx became lazy, so this surface now loads it itself; 2026-12-07: measured 8.0 KB (8173 B), budget ~10% above; 2026-12-04: Task inbox "Providers" tab as an in-chat card, measured 8 KB
   "game-dev-team": 5,
   "gemini-code": 5.8, // 2026-12-07: measured 5.2 KB (5325 B), budget ~10% above; 2026-12-06: measured 5.2 KB; 2026-12-04: Tasks > Gemini code in the chat (GeminiCodeTab.tsx + gemini-code-page.ts)
   "design-publish": 4.1, // 2026-12-07: measured 3.6 KB (3728 B), budget ~10% above; 2026-12-06: measured 3.6 KB; 2026-12-04: read-only status card + panel (DesignPublishFolder.tsx, shared with the Designs tab)
@@ -74,7 +74,7 @@ const BUDGET_KB: Record<string, number> = {
   processor: 5, // 2026-12-07: new (ModelLifecycle.tsx, card + panel + the Processor card's section, + the shared shell): estimate until `pnpm measure:surfaces` runs
   logs: 7.6, // 2026-12-07: pages/LogsSurface.tsx + the shared shell + logs-view helpers + log-alert toggle + safe readers; measured 6.9 KB
   companion: 6.5, // 2026-12-12: measured 6.1 KB after SecretField masks the extension key (r-20261201-162); 2026-12-10: measured 5.6 KB after the connection card (CompanionConnection); 2026-12-05 (later): measured 4.8 KB after the Companion chat + restored lines; 2026-12-05: card + panel share the Companion page (CompanionPage.tsx); not measured yet, set like provider-usage; measured 2.6 KB 2026-12-05
-  "lead-status": 1.1, // 2026-12-07: measured 0.9 KB (938 B), budget ~10% above; 2026-12-04: lead chat card + live panel (LeadSurface.tsx + LeadLive.tsx + lead-live.ts); not measured yet, set like provider-usage; measured 0.9 KB 2026-12-05
+  "lead-status": 7.7, // 2026-12-19: measured 7.0 KB: pages/LeadLive.tsx (and dispatch-view, quota-failover) left the first paint (only LeadBadge.tsx stays there), so this surface now loads them itself; 2026-12-07: measured 0.9 KB (938 B), budget ~10% above; 2026-12-04: lead chat card + live panel (LeadSurface.tsx + LeadLive.tsx + lead-live.ts); not measured yet, set like provider-usage; measured 0.9 KB 2026-12-05
 };
 /**
  * Gzip budget in KB of the app's first paint (the entry's JS + CSS) and of the chat page (that plus its own chunk,

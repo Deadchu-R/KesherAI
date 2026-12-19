@@ -22,7 +22,6 @@ import { ComposerBar } from "./ComposerBar";
 import { useChatAttach } from "./ChatAttach";
 import { PromptTextarea, expandSlash } from "./SlashMenu";
 import { usePending } from "./pages/WatchPage";
-import { InboxPage } from "./pages/InboxPage";
 import { PluginStyles } from "./plugins";
 import { DownloadsButton } from "./Downloads";
 import { ModelPickerHost } from "./ModelPicker";
@@ -53,14 +52,16 @@ import { UpdatedCard } from "./UpdatedCard";
 import { ResumeCard } from "./ResumeCard";
 import { PhoneUpdateBanner } from "./pages/PhoneUpdates";
 import { useParts } from "./parts";
-import { ArchivedPage } from "./pages/ArchivedPage";
 import { PadHints } from "./PadHints";
-import { ConsoleMode } from "./pages/ConsoleMode";
 
 /* Pages load only when opened, so starting KesherAI (and a part that is off) costs nothing. */
 // Loaded when first opened (research r-20261126-07: a smaller first bundle, a faster window at start).
 // Full-window pages with no menus (the Game Helper over a game, the text helper, dictation, the OBS avatar feed):
 // loaded only when opened, so they (and the chat page the Game Helper embeds) stay out of the first paint.
+// Pages opened from a menu, loaded when opened (unused first-paint JS, cat 10).
+const InboxPage = lazy(() => import("./pages/InboxPage").then((m) => ({ default: m.InboxPage })));
+const ArchivedPage = lazy(() => import("./pages/ArchivedPage").then((m) => ({ default: m.ArchivedPage })));
+const ConsoleMode = lazy(() => import("./pages/ConsoleMode").then((m) => ({ default: m.ConsoleMode })));
 const GameHelper = lazy(() => import("./pages/GameHelper").then((m) => ({ default: m.GameHelper })));
 const TextHelper = lazy(() => import("./pages/TextHelper").then((m) => ({ default: m.TextHelper })));
 const Dictate = lazy(() => import("./pages/Dictate").then((m) => ({ default: m.Dictate })));
@@ -441,7 +442,7 @@ export function App() {
   // The Game Helper's window over a game: only the helper, no menus.
   if (hash.startsWith("#/game/")) return <Suspense fallback={null}><GameHelper hash={hash} /></Suspense>;
   // Console mode (a handheld or a TV): its own full-screen home and game helper, no menus.
-  if (hash === "#/console" || hash.startsWith("#/console/")) return <ConsoleMode hash={hash} />;
+  if (hash === "#/console" || hash.startsWith("#/console/")) return <Suspense fallback={null}><ConsoleMode hash={hash} /></Suspense>;
   if (hash.startsWith("#/text/")) return <Suspense fallback={null}><TextHelper hash={hash} /></Suspense>;
   if (hash === "#/dictate") return <Suspense fallback={null}><Dictate /></Suspense>;
   // The screen lens: the frozen screen (its own window) or a chosen picture, nothing else on the page.
