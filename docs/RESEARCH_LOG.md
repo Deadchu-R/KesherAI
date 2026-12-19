@@ -5935,3 +5935,27 @@ Tasks: Reconstruct brush; custom export size; refine preview and mask brush. Sto
 - Language and weight: TypeScript in core and the hub, no new dependency; the PC side is a thin client of the server's own routes (one GitHub check raced against 3.5 s so the connector's 5 s lane is not hit; the fast lane keeps the last good answer).
 - Stopped at: built on main; a real call waits for the release.
 
+## 2026-12-20 inference-optimization (lxe, CC0) filtered for one RTX 3090 + llama.cpp (research note, r-20261219-101)
+- Source: github.com/lxe/inference-optimization, `techniques/`. **Not read line by line:** this run had no network, so the picks come from the technique families the library lists plus what KesherAI already runs (`LlamaEngine.serverArgs`: `--jinja`, `-c 32768`, q8 KV; `mtpArgs`: `--spec-type draft-mtp`, draft 2). Before each task, open the matching file in `techniques/` and copy its numbers and conditions. Gains are order-of-magnitude, to be measured on the PC.
+- Filter: one 3090 24 GB, Ryzen 9 9950X3D, GGUF, Qwen3.5-9B quick asks at 2 parallel chats, load/unload on demand, later the Rust `kesherd` that owns llama.cpp.
+- Skipped (datacenter or wrong engine): FP8/FP4 paths (the 3090 has no FP8), tensor/pipeline/expert parallel across cards, disaggregated prefill/decode, big-batch continuous batching, PagedAttention-style multi-tenant schedulers, vLLM/SGLang/TensorRT-LLM-only kernels, RDMA KV transfer.
+
+| Pick | Expected gain | Conditions | Effort | In llama.cpp? |
+|---|---|---|---|---|
+| Prompt-prefix cache reuse (`--cache-reuse N`, slot save/restore) | A stable 10-20K prefix is not processed again: first token in well under a second | Prefix byte-identical (rule already in this log); hybrid Qwen3.5 needs context checkpoints | Low: flag + a long-chat test | **Yes** (`--slot-save-path` for disk) |
+| Flash attention (`-fa`) | Less KV memory, faster long context; needed for the q8 V cache | Ampere fully supported | None if on by default in the pinned build; check | **Yes** |
+| Parallel slots with unified KV (`-np 2`, `--kv-unified`) | Two chats share one pool instead of two fixed halves | Total `-c` is split by `-np` | Low | **Yes** |
+| Speculation: MTP (in use), n-gram, draft model | MTP about 1.3-2x decode on code and repeated text; n-gram costs no VRAM and wins on edits and tool-call JSON | Gain drops at high temperature and with 2 chats; a draft model costs 1-2 GB VRAM | Low (n-gram), medium (draft + auto-off on low acceptance) | **Yes** |
+| Weight quant choice (Q4_K_M / Q5_K_M / Q6_K / Q8_0, imatrix) | Decode is memory-bound: Q4 about 1.5x faster than Q6; a 9B at Q6-Q8 still fits with room | Q4 for quick asks, Q6+ for code | Low: a measured table, a default per role | **Yes** |
+| KV quant (q8 now; q4_0 for quick asks only) | A few GB freed for window or a second model | Already q8; q4 can hurt recall and tool calls | Low | **Yes** (q8 already on) |
+| Build flags (CUDA graphs, arch 86 only, FA for all quants) | A few % to 10% decode | Source build; the release zip is generic | Medium (a build step in `kesherd`) | **Yes** |
+| Batch / ubatch (`-b`, `-ub`) | Prefill 1.3-2x on long prompts at `-ub` 1024-2048 | Costs compute-buffer VRAM next to the 32K window | Low | **Yes** |
+| Fast load/unload (`--mlock`, mmap vs `--no-mmap`, NVMe, idle timeout) | Load of a 9B toward 2-3 s when the file is in RAM cache | Tune the idle timeout against load time | Low-medium | **Yes** (flags); idle policy is ours |
+| MoE offload (`--n-cpu-moe`, `--moe-cache-mib`) | 30B-class MoE usable on the 3090 with the 9950X3D | Only for models that do not fit; see the MoE note above | Low (researched) | **Yes** |
+| Measurement harness (`llama-bench`, fixed prompts, tokens/s, time to first token, VRAM peak) | None itself, but every other pick needs it | Same prompts, build and clocks | Medium | **Yes** (tools ship with it) |
+
+- **Order:** (1) harness, (2) no-code flags (cache-reuse, `-np`/unified KV, `-ub`), (3) n-gram speculation, (4) quant table per role, (5) build flags and load-time tuning inside `kesherd`.
+- **Language and weight:** no new agent code. Flags go through `LlamaEngine.serverArgs` (TypeScript now) and later `kesherd` (Rust, no new dependency). The harness is a node script around `llama-bench`; it loads a model only while it runs.
+- **Tasks:** `docs/WORK_LIST.md`, "Backlog 10 – Performance" (10-LB, 10-FL) and "Backlog 12 – Models and agents" (12-SP, 12-QT, 12-KD).
+- **Stopped at:** research only, no code. Open: read `techniques/` for the real numbers once there is network.
+
