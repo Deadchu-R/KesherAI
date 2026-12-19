@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { researchedRule } from "@kesher/shared";
 import { buildDeepPrompt, buildDeepSubmitPrompt, isDeepTopic, SUBMIT_TOOL, topicPart, submitEnding } from "./research-deep.js";
 
 test("isDeepTopic: explicit wins, then keyword only (length and parts no longer trigger deep)", () => {
@@ -36,6 +37,7 @@ test("deep prompts: step 1 ends with the delivery ending (full report in chat wh
   const s = buildDeepSubmitPrompt(7);
   assert.match(s, /Submit it as-is with the title KesherAI#7\./);
   assert.match(s, /\[paste the report here\]$/);
+  assert.ok(s.includes(researchedRule([7])));
   assert.match(s, /regular Gemini chat with the KesherAI connector on, not the Deep Research chat/);
 });
 
@@ -46,10 +48,11 @@ test("submit ending: full report through the connector with the exact KesherAI#N
   assert.match(one, /returns an error, copy the error text into the chat and try the same call once more/);
   assert.match(one, /no access to the tool, leave the FULL report here in the chat/);
   const last = one.split("\n").at(-1)!;
+  assert.equal(last, researchedRule([12]));
   assert.match(last, /"נחקרו: #12"/);
-  assert.match(last, /"לא הוגשו: #<n> <reason>"/);
+  assert.match(last, /"לא נחקרו: #12"/);
   const many = submitEnding([3, 5]);
   assert.match(many, /one call per research/);
-  assert.match(many, /"נחקרו: #3 #5"/);
+  assert.match(many, /"נחקרו: #3, #5"/);
   assert.match(many, /FULL reports here/);
 });

@@ -107,6 +107,7 @@ export * from "./design-categories.js";
 export * from "./canvas-filter.js";
 export * from "./canvas-view.js";
 export * from "./gemini-batch.js";
+export * from "./researched-line.js";
 export * from "./gemini-batch-claim.js";
 export * from "./gemini-batch-auto.js";
 export * from "./gemini-batch-remote.js";

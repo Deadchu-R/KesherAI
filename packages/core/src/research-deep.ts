@@ -8,7 +8,7 @@
  * Pure functions only.
  */
 
-import { DEEP_STEP2_RULE } from "@kesher/shared";
+import { DEEP_STEP2_RULE, researchedRule } from "@kesher/shared";
 
 /** Prompt ids marked deep once, on load, because they were made before the flag existed (Roee, 02.12). */
 export const DEEP_BACKFILL_IDS: readonly number[] = [39, 42, 43];
@@ -53,14 +53,13 @@ export const SUBMIT_TOOL = "kesher_submit_research";
  * @returns The text to append at the very end of the prompt.
  */
 export function submitEnding(ids: readonly number[]): string {
-  const tags = ids.map((id) => `#${id}`).join(" ");
   const one = ids.length === 1;
   return [
     "Delivery (do this last):",
     `- Submit the FULL report${one ? "" : " of each research"} (the whole text, not a summary) with the KesherAI connector's ${SUBMIT_TOOL} tool${one ? "" : ", one call per research"}. Its title must start with "KesherAI#<n>" exactly as written in this prompt${one ? ` (KesherAI#${ids[0]})` : ""}.`,
     `- If the tool returns an error, copy the error text into the chat and try the same call once more.`,
     `- If you have no access to the tool, leave the FULL report${one ? "" : "s"} here in the chat (KesherAI reads ${one ? "it" : "them"} from here).`,
-    `- End your answer with one last line alone: "נחקרו: ${tags}" for the ids submitted, or "לא הוגשו: #<n> <reason>" for any id that was not submitted (both lines when some were and some were not).`,
+    researchedRule(ids),
   ].join("\n");
 }
 
@@ -84,5 +83,5 @@ export function buildDeepPrompt(p: { id: number; title: string; topic: string; c
  * @param id - The prompt's number.
  */
 export function buildDeepSubmitPrompt(id: number): string {
-  return `Here is the Deep Research report for KesherAI#${id}. Submit it as-is with the title KesherAI#${id}.\n\n${DEEP_STEP2_RULE}\n\n[paste the report here]`;
+  return `Here is the Deep Research report for KesherAI#${id}. Submit it as-is with the title KesherAI#${id}.\n\n${DEEP_STEP2_RULE}\n\n${researchedRule([id])}\n\n[paste the report here]`;
 }

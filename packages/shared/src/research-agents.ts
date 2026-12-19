@@ -12,6 +12,8 @@
  * Pure and runtime-neutral: the hub (a Cloudflare Worker) and the PC (Node) share it.
  */
 
+import { researchedRule } from "./researched-line.js";
+
 /** Limits of the agents, the outbox and the pull tool. */
 export const AGENT_LIMITS = {
   /** Agent slots: at least 1, at most 8 (letters A–H). */
@@ -255,6 +257,12 @@ export function batchCount(x: unknown): number | undefined {
   return typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= AGENT_LIMITS.batchMax ? n : undefined;
 }
 
+/** The closing-line rule for one outbox item (its number from the title's "KesherAI#N", else its id). */
+function closingRule(item: AgentPromptItem): string {
+  const n = Number(/kesherai#(\d{1,6})/i.exec(item.title)?.[1] ?? item.id);
+  return Number.isInteger(n) && n > 0 ? researchedRule([n]) : "";
+}
+
 /**
  * The prompt an agent gets: the prompt, the common ending and how to send it back.
  *
@@ -266,6 +274,7 @@ export function agentPrompt(item: AgentPromptItem, ending: string, agent: string
   return [
     item.prompt,
     ending,
+    closingRule(item),
     `When done, call the KesherAI connector tool kesher_submit_research once with the title exactly "${item.title}", the report, the sources, the tasks, research_id "${item.id}" and agent "${agent}". Then stop.`,
   ].filter(Boolean).join("\n\n");
 }
@@ -282,6 +291,7 @@ export function agentBatchPrompt(item: AgentPromptItem, ending: string): string 
   return [
     item.prompt,
     ending,
+    closingRule(item),
     `This research's entry in the final reports list: title exactly "${item.title}" and research_id "${item.id}". Write it as its own full report (no merging with the others, no shortening).`,
   ].filter(Boolean).join("\n\n");
 }
@@ -336,6 +346,7 @@ export function agentTextPrompt(item: AgentPromptItem, ending: string, agent: st
     how,
     item.prompt,
     ending,
+    closingRule(item),
     `Reminder: the report starts with the line "${item.title}" and ends with the Tasks section. Do not stop before the report is complete.`,
   ].filter(Boolean).join("\n\n");
 }
@@ -536,6 +547,7 @@ export function schedulePullPrompt(agent: string, url: string): string {
     `Open this link: ${url} . Do the research it describes now, thoroughly (many searches, at least 15 sources), and write the WHOLE report here in this chat, following its format exactly, starting with the line it gives.`,
     `If the link says idle, reply only "idle".`,
     `Then do it again up to ${AGENT_RUN_PULLS} times (open the link again for the next one).`,
+    researchedRule([]),
   ].join(" ");
 }
 
@@ -551,6 +563,7 @@ export function schedulePrompt(agent: string): string {
     `Each run repeats up to ${AGENT_RUN_PULLS} times: call the KesherAI connector tool kesher_next_research with agent "${agent}".`,
     `If it returns a prompt, do that research fully and submit it with kesher_submit_research (with its research_id and agent "${agent}"), then repeat.`,
     `If it returns idle (the queue is empty), stop at once and reply only "idle".`,
+    researchedRule([]),
   ].join(" ");
 }
 
@@ -570,6 +583,7 @@ export function scheduleBatchPullPrompt(agent: string, url: string, n: number = 
     `Schedule this task: run it every day at ${at} (Israel time). Title each chat exactly: KesherAI agent ${agent}.`,
     `Open this link: ${url}?n=${count} . It gives up to ${count} researches. Do each of them now, thoroughly (many searches, at least 15 sources each), and write each as a separate, WHOLE report here in this chat, one after another, following its format exactly and starting with the lines it gives. No merging, no shortening.`,
     `If the link says idle, reply only "idle".`,
+    researchedRule([]),
   ].join(" ");
 }
 
@@ -587,5 +601,6 @@ export function manualBatchPrompt(agent: string, n: number = AGENT_LIMITS.batchD
     `Do every research it returns fully (many searches, at least 15 sources each) and write each as a separate, complete report: no merging, no shortening.`,
     `When all are done, call kesher_submit_research once with agent "${agent}" and reports: one entry per research with its research_id, the title exactly as given, report_markdown, sources and tasks.`,
     `If it returns idle, reply only "idle".`,
+    researchedRule([]),
   ].join(" ");
 }

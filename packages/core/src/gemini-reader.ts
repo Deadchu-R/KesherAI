@@ -3,7 +3,7 @@ import { inboxIdOf, inboxRef, needingPrompt, type AdoptTask } from "./research-a
 import { appendFile, mkdir, readdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
-import { agentChatLetter, agentLetters, AGENT_LIMITS, classifyCategory, findLeaks, isTaskCategory, looksFakeKey, manualBatchPrompt, parseLeaseEvents, pullUrl, randomB64url, researchKey, scheduleBatchPullPrompt, schedulePrompt, schedulePullPrompt, type AgentPromptItem, type LeaseEvent, type ResearchOutbox, type ResearchSubmission, type TaskCategory } from "@kesher/shared";
+import { agentChatLetter, agentLetters, AGENT_LIMITS, classifyCategory, findLeaks, isTaskCategory, looksFakeKey, manualBatchPrompt, parseLeaseEvents, parseResearchedLine, pullUrl, randomB64url, researchKey, type ResearchedLine,scheduleBatchPullPrompt, schedulePrompt, schedulePullPrompt, type AgentPromptItem, type LeaseEvent, type ResearchOutbox, type ResearchSubmission, type TaskCategory } from "@kesher/shared";
 import { agentDesigns, agentReports } from "./gemini-agent-chats.js";
 import { answeredIds, closeInQueue, requestForReport } from "./research-close.js";
 import { agentSlots, applyLeaseEvents, buildOutbox, cleanQueue, itemState, queueAct, queueOrder, QUEUE_DEFAULTS, type AgentSlot, type QueueAction, type QueueItemState, type QueueSaved, type WaitingPrompt } from "./research-queue.js";
@@ -1080,6 +1080,23 @@ export function outputRuleFrom(file: string): string {
     else if (quoted.length) break;
   }
   return quoted.length ? quoted.join(" ").replace(/\s+/g, " ").trim() : file.trim();
+}
+
+/** The warning on a research card whose answer had no closing line ("נחקרו: #N"). */
+export const MISSING_LINE_NOTE = "Warning: Gemini's answer has no closing line (נחקרו: #N), so which researches it covered was not checked.";
+
+/**
+ * Whether a research counts as done by the closing line: when there is no line (undefined) every research does (with a
+ * warning on its card); with a line, only a research it lists as researched (or, when it lists none, any not named as
+ * not researched).
+ *
+ * @param closing - The answer's closing line, if it had one.
+ * @param id - The research's number.
+ */
+export function researchedIn(closing: ResearchedLine | undefined, id: number): boolean {
+  if (!closing) return true;
+  if (closing.not.includes(id)) return false;
+  return closing.done.length ? closing.done.includes(id) : true;
 }
 
 /**
@@ -2251,8 +2268,9 @@ export class GeminiReader {
     const report = reportOf(page, own);
     // A batch of several prompts (research-batch.ts): each section is saved as its own research.
     const batch = batchIds(firstUserMessage(page));
+    const closing = parseResearchedLine(report);
     if (batch) {
-      const b = await this.saveBatch(batch, report, signal);
+      const b = await this.saveBatch(batch, report, signal, closing);
       // Without headings and without the CPU model the chat is not remembered: tried again when the model is there.
       if (!b.later) this.saved.chats[c.id] = { title: c.title, readAt: this.now(), hash, lines: fresh.lines };
       return b.made.length ? b.made.join("; ") : undefined;
@@ -2270,7 +2288,13 @@ export class GeminiReader {
       this.d.log?.("a chat's report did not match its own prompt (or repeated another report): not saved");
       return undefined;
     }
-    const line = await this.saveResearch(c.title, fresh.text, signal);
+    // The closing line says this research was not done: nothing is saved and its prompt is not marked done.
+    if (ownId !== undefined && !researchedIn(closing, ownId)) {
+      this.saved.chats[c.id] = { title: c.title, readAt: this.now(), hash, lines: fresh.lines };
+      this.note(c, "not saved: the closing line says it was not researched");
+      return undefined;
+    }
+    const line = await this.saveResearch(c.title, fresh.text, signal, undefined, undefined, closing ? undefined : MISSING_LINE_NOTE);
     this.runReports.add(rh);
     this.saved.reportHashes = [...(this.saved.reportHashes ?? []), rh].slice(-20);
     const savedFile = this.saved.results.at(-1)?.file;
@@ -2283,7 +2307,7 @@ export class GeminiReader {
    * a done research item in the task inbox, and its tasks as queued inbox work ({@link queueTasks}). `given`: a submission of the Gemini connector, whose tasks and sources
    * came with it (no local model needed).
    */
-  private async saveResearch(chatTitle: string, text: string, signal: AbortSignal, given?: { tasks: SplitTask[]; raw: ReportTask[]; links: string[]; via: "connector"; researchId?: string }, readVia?: "reader-agent"): Promise<string> {
+  private async saveResearch(chatTitle: string, text: string, signal: AbortSignal, given?: { tasks: SplitTask[]; raw: ReportTask[]; links: string[]; via: "connector"; researchId?: string }, readVia?: "reader-agent", warn?: string): Promise<string> {
     const s = this.saved.settings;
     // The request this report answers: the id in its title first, then the connector's research_id, else its topic text.
     const idInTitle = chatKind(chatTitle, s)?.id;
@@ -2314,7 +2338,7 @@ export class GeminiReader {
       const list = await readFile(lay.workList, "utf8").catch(() => "");
       await writeFile(lay.workList, addToWorkList(list, tasks.map((t) => taskLine(t, date, file, reqId !== undefined ? `KesherAI#${reqId}` : undefined))));
     }
-    const summary = `${title}: saved to ${file}; ${tasks.length} task${tasks.length === 1 ? "" : "s"}${tasks.length ? ` (${tasks.slice(0, 3).map((t) => t.title).join("; ").slice(0, 300)})` : ""}.`;
+    const summary = `${title}: saved to ${file}; ${tasks.length} task${tasks.length === 1 ? "" : "s"}${tasks.length ? ` (${tasks.slice(0, 3).map((t) => t.title).join("; ").slice(0, 300)})` : ""}.${warn ? ` ${warn}` : ""}`;
     await this.d.record({ title: `Gemini research: ${title}`, summary, ...(/^docs\/research\/[\w./-]+$/.test(file) ? { source: file } : {}) }).catch((e) => this.d.log?.(`inbox item failed: ${(e as Error).message}`));
     // Every report turns into runnable inbox work (Roee, 30.11): its own task lines, else the model's split.
     const queueList = own.length ? own : tasks.map((t): ReportTask => ({ size: t.size, title: t.title.slice(0, 300), check: "" }));
@@ -3075,7 +3099,7 @@ export class GeminiReader {
    * @param signal - Stops it.
    * @returns The titles saved, and `later` when it could not be split now (no headings, no CPU model): read it again.
    */
-  private async saveBatch(ids: readonly number[], answer: string, signal: AbortSignal): Promise<{ made: string[]; later: boolean }> {
+  private async saveBatch(ids: readonly number[], answer: string, signal: AbortSignal, closing?: ResearchedLine): Promise<{ made: string[]; later: boolean }> {
     const items: BatchItem[] = ids.map((id) => {
       const r = this.saved.requests[String(id)];
       return { id, title: r?.title ?? `KesherAI#${id}`, topic: r?.topic ?? "" };
@@ -3092,9 +3116,11 @@ export class GeminiReader {
     for (const sec of sections) {
       if (signal.aborted) break;
       if (this.saved.requests[String(sec.id)]?.status === "done") continue;
+      // A research the closing line does not list (or lists as not researched) stays "sent" (offered again).
+      if (!researchedIn(closing, sec.id)) continue;
       const rh = hashText(strip(scrub(sec.text)));
       if (sec.text.length < MIN_TEXT || this.runReports.has(rh) || this.saved.reportHashes?.includes(rh)) continue;
-      made.push(await this.saveResearch(sec.title, `You said\n${sec.title}\nGemini said\n${sec.text}`.slice(0, MAX_TEXT), signal));
+      made.push(await this.saveResearch(sec.title, `You said\n${sec.title}\nGemini said\n${sec.text}`.slice(0, MAX_TEXT), signal, undefined, undefined, closing ? undefined : MISSING_LINE_NOTE));
       this.runReports.add(rh);
       this.saved.reportHashes = [...(this.saved.reportHashes ?? []), rh].slice(-20);
     }
