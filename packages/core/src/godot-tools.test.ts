@@ -25,6 +25,7 @@ test("godot_node_synthesize uses classdb-cache.json, asks the editor on a miss a
         if (cmd !== "class_info") return { ok: true };
         asked.push(String(args.class));
         if (args.class === "Nope3D") throw new Error("Unknown class: Nope3D");
+        if (args.class === "Shape3D") return { class: "Shape3D", inherits: ["Resource"], instantiable: false, properties: [], methods: [], signals: [] };
         return { class: String(args.class), inherits: ["Node3D"], properties: [], methods: [], signals: [] };
       },
     } as unknown as GodotBridge;
@@ -41,6 +42,10 @@ test("godot_node_synthesize uses classdb-cache.json, asks the editor on a miss a
     assert.deepEqual(asked, [], "the second run is answered from the cache");
     const abstract = await tool.run({ nodes: [{ name: "B", type: "PhysicsBody3D" }] }, {} as never);
     assert.match(abstract.output, /not instantiable: PhysicsBody3D/);
+    // A live answer from addon 0.1.5+ that says abstract is refused now and remembered as abstract.
+    const live = await tool.run({ nodes: [{ name: "S", type: "Shape3D" }] }, {} as never);
+    assert.match(live.output, /not instantiable: Shape3D/);
+    assert.equal((await loadClassDbCache(c.path))?.classes.Shape3D?.instantiable, false);
     const unknown = await tool.run({ nodes: [{ name: "N", type: "Nope3D" }], apply: true }, {} as never);
     assert.match(unknown.output, /Unknown classes: Nope3D/);
   } finally {

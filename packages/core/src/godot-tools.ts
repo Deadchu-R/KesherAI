@@ -24,6 +24,8 @@ const MAX = 9000;
 export interface GodotClassInfo {
   class: string;
   inherits: string[];
+  /** ClassDB.can_instantiate (addon 0.1.5+); absent from older addons, then taken as instantiable. */
+  instantiable?: boolean;
   properties: Array<{ name: string; type: string }>;
   methods: Array<{ name: string; args: Array<{ name: string; type: string }>; returns: string }>;
   signals: string[];
@@ -52,7 +54,7 @@ const CLASS_NAME_RE = /^[A-Za-z_][\w]{0,63}$/;
  */
 export function classInfoText(r: GodotClassInfo): string {
   const ret = (t: string) => (t && t !== "Nil" ? ` -> ${t}` : "");
-  const lines = [`${r.class}${r.inherits?.length ? ` < ${r.inherits.join(" < ")}` : ""}`];
+  const lines = [`${r.class}${r.inherits?.length ? ` < ${r.inherits.join(" < ")}` : ""}${r.instantiable === false ? " (abstract: add a concrete subclass)" : ""}`];
   if (r.properties?.length) lines.push(`Properties: ${r.properties.map((p) => `${p.name}: ${p.type}`).join(", ")}`);
   if (r.methods?.length) lines.push(`Methods:\n${r.methods.map((m) => `${m.name}(${(m.args ?? []).map((a) => `${a.name}: ${a.type}`).join(", ")})${ret(m.returns)}`).join("\n")}`);
   if (r.signals?.length) lines.push(`Signals: ${r.signals.join(", ")}`);
@@ -339,8 +341,10 @@ export function godotTools(bridge: GodotBridge, saveImage: (png: Buffer) => Prom
                   // On apply with no cache at all the bridge's own add op reports an unknown class, so the first command sent is the add.
                   try {
                     const info = await req<GodotClassInfo>("class_info", { class: cls });
-                    if (info?.class) learned.push(info);
-                    else missing.push(cls);
+                    if (info?.class) {
+                      learned.push(info);
+                      if (info.instantiable === false) notInstantiable.push(cls);
+                    } else missing.push(cls);
                   } catch {
                     missing.push(cls);
                   }
