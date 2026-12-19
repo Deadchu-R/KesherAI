@@ -211,6 +211,14 @@ test("speedArgs: draft-model speculative decoding is added when allowed and disa
   assert.deepEqual(LlamaEngine.speedArgs(["--spec-type", "draft-mtp"], "b12110", draft).features, ["prompt reuse"], "multi-token prediction blocks auto-draft");
 });
 
+test("specHints: --temp and grammar/JSON-schema flags; -t is the thread count, not the temperature", () => {
+  assert.deepEqual(LlamaEngine.specHints(["--temp", "0.9"]), { temp: 0.9, strictJson: false });
+  assert.deepEqual(LlamaEngine.specHints(["-t", "8"]), { strictJson: false });
+  assert.deepEqual(LlamaEngine.specHints(["--temp", "x"]), { strictJson: false });
+  assert.deepEqual(LlamaEngine.specHints(["--grammar-file", "a.gbnf"]), { strictJson: true });
+  assert.deepEqual(LlamaEngine.specHints(["-j", "{}"]), { strictJson: true });
+});
+
 test("the slot's context is read from old and new llama-server logs, and from its arguments", () => {
   assert.deepEqual(LlamaEngine.slotFromLog("slot   load_model: id  0 | task -1 | new slot n_ctx_slot = 49152"), { tokens: 49152, slot: true });
   assert.deepEqual(LlamaEngine.slotFromLog("slot   load_model: id  0 | task -1 | new slot, n_ctx = 49152"), { tokens: 49152, slot: true });

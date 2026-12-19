@@ -742,6 +742,20 @@ export class LlamaEngine {
   }
 
   /**
+   * The speculative-decoding hints {@link speedArgs} reads from the server's own arguments: the temperature
+   * (`--temp` only; `-t` is the thread count) and whether output is bound to a grammar or JSON schema.
+   *
+   * @param args - The arguments llama-server is started with.
+   * @returns `temp` when set to a number, and `strictJson`.
+   */
+  static specHints(args: readonly string[]): { temp?: number; strictJson: boolean } {
+    const at = args.indexOf("--temp");
+    const temp = at >= 0 ? Number(args[at + 1]) : NaN;
+    const strictJson = args.some((a) => ["--json-schema", "-j", "--json-schema-file", "-jf", "--grammar", "--grammar-file"].includes(a));
+    return { ...(Number.isFinite(temp) ? { temp } : {}), strictJson };
+  }
+
+  /**
    * The arguments that give the engine one slot for each agent kind (main chat, helper, other: the router's tiny
    * prompt, a helper's long one) so none pushes another's cached prompt out, and `id_slot` pinning (llamaCppFields)
    * can work. The slots share ONE context pool (`--kv-unified`): with a split pool the total context would have to
@@ -1305,11 +1319,7 @@ export class LlamaEngine {
       }
     }
     const vision = args.includes("--mmproj");
-          // Extract runtime hints for speculative-decoding policy from the existing args when the caller did not pass them explicitly.
-          const tempArg = args.findIndex((a) => a === "--temp" || a === "-t");
-          const tempFromArgs = tempArg >= 0 ? Number(args[tempArg + 1]) : undefined;
-          const strictJson = args.some((a) => a === "--json-schema" || a === "--grammar" || a === "--gbnf");
-          const fast = speed ? LlamaEngine.speedArgs(args, this.opts.version, { ...(this.opts.lookup !== undefined ? { lookup: this.opts.lookup } : {}), ...(this.opts.kindSlots !== undefined ? { kindSlots: this.opts.kindSlots } : {}), ...(this.opts.ramCache !== undefined ? { ramCache: this.opts.ramCache } : {}), ...(this.opts.draftModel !== undefined ? { draftModel: this.opts.draftModel } : {}), vision, ...(tempFromArgs !== undefined && !Number.isNaN(tempFromArgs) ? { temp: tempFromArgs } : {}), strictJson }) : { args: [], features: [] };
+    const fast = speed ? LlamaEngine.speedArgs(args, this.opts.version, { ...(this.opts.lookup !== undefined ? { lookup: this.opts.lookup } : {}), ...(this.opts.kindSlots !== undefined ? { kindSlots: this.opts.kindSlots } : {}), ...(this.opts.ramCache !== undefined ? { ramCache: this.opts.ramCache } : {}), ...(this.opts.draftModel !== undefined ? { draftModel: this.opts.draftModel } : {}), vision, ...LlamaEngine.specHints(args) }) : { args: [], features: [] };
     if (fast.features.length) this.log.push(`KesherAI: speed features on: ${fast.features.join(", ")}.`);
     const plain = args;
     args = [...args, ...fast.args];
