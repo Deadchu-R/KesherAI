@@ -1,0 +1,82 @@
+{
+  "group": "מודלים · Models",
+  "mocks": [
+    {
+      "url": "**/api/models",
+      "json": { "models": [] }
+    },
+    {
+      "url": "**/api/hardware",
+      "json": {
+        "platform": "win32",
+        "ramTotal": 34359738368,
+        "gpus": [
+          {
+            "name": "RTX 4070",
+            "vramTotal": 12884901888
+          }
+        ],
+        "unifiedMemory": false
+      }
+    },
+    {
+      "url": "**/api/settings",
+      "json": {
+        "activeModels": {}
+      }
+    },
+    {
+      "url": "**/api/plugins/ui",
+      "json": {
+        "pages": [],
+        "panels": [],
+        "surfaces": [],
+        "styles": [],
+        "composerActions": []
+      }
+    },
+    {
+      "url": "**/api/models/comfy/music/status",
+      "json": {
+        "state": "full",
+        "detail": "ACE-Step 1.5 is installed (about 10 GB)"
+      }
+    },
+    {
+      "url": "**/api/models/kinds",
+      "json": {
+        "video": { "ready": true, "model": "Wan2.1", "busy": false },
+        "speech-to-text": { "ready": true, "model": "whisper-large", "busy": false },
+        "text-to-speech": { "ready": true, "model": "XTTS", "busy": false },
+        "embedding": { "ready": true, "model": "bge-m3", "busy": false }
+      }
+    },
+    {
+      "url": "**/api/music/preflight*",
+      "json": {
+        "ok": false,
+        "vram": { "requiredGb": 6, "availableGb": 4.2 },
+        "disk": { "requiredGb": 2, "availableGb": 180 },
+        "messages": ["Not enough free VRAM: the song will be slow unless something else closes", "ACE Music v1 Flash needs about 2 GB free on the drive"]
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "ModelKindsMusic",
+      "title": "מוזיקה: בורר המודל (ACE-Step 1.5 או ACE Music v1 Flash) עם בדיקת VRAM ודיסק לפני בחירה; במחשב הטלפון צר (390) ובלוח הצ'אט",
+      "titleEn": "Music: the model picker (ACE-Step 1.5 or ACE Music v1 Flash) with a VRAM and disk preflight before choosing; the narrow phone (390) and the chat panel",
+      "route": "#/models?tab=music",
+      "viewports": ["desktop", "phone"],
+      "height": {
+        "desktop": 800,
+        "phone": 844
+      },
+      "steps": [
+        {
+          "wait": ".music-picker"
+        }
+      ]
+    }
+  ]
+}
