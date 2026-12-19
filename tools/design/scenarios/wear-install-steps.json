@@ -1,0 +1,438 @@
+{
+ "group": "טלפון · Phone",
+ "now": "2026-12-19T09:00:00Z",
+ "boards": [
+  {
+   "id": "WearNetworkVpn",
+   "title": "שעון › שלב 3 רשת: הטלפון ב-Wi-Fi אבל VPN דלוק — רמז שזה יכול להסתיר את השעון, ולבדוק שוב",
+   "titleEn": "Watch › step 3 network: the phone is on Wi-Fi but a VPN is on (a hint that it can hide the watch) and Check again",
+   "route": "#/settings/watch",
+   "viewports": [
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "phone": 1500
+   },
+   "nativeWear": {
+    "step": "NETWORK",
+    "status": "IDLE",
+    "percent": 0,
+    "askOnWatch": false,
+    "canNext": true,
+    "canBack": true,
+    "revision": 5,
+    "watchName": "Galaxy Watch7",
+    "watchChecked": true,
+    "phoneOnWifi": true,
+    "phoneVpn": true,
+    "networkHint": "VPN_ON",
+    "paired": false,
+    "installed": false,
+    "pairAddress": "",
+    "connectAddress": "",
+    "watchAppFound": false,
+    "watchVersion": -1,
+    "phoneSupported": true,
+    "bundled": {
+     "available": true,
+     "versionCode": 412,
+     "versionName": "0.6.660 (412)"
+    },
+    "networkHintText": {
+     "he": "VPN דלוק בטלפון: הוא יכול להסתיר את השעון ברשת הביתית. כבו אותו לזמן ההתקנה.",
+     "en": "A VPN is on in this phone: it can hide the watch on the home network. Turn it off while installing."
+    }
+   },
+   "steps": [
+    {
+     "wait": ".wear-install .wear-steps"
+    },
+    {
+     "top": ".wear-install"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "WearPair",
+   "title": "שעון › שלב 5 צימוד: קוד בן 6 ספרות והכתובת שהטלפון מצא, צימוד, ודרך למי שכבר צימד",
+   "titleEn": "Watch › step 5 pairing: the 6-digit code and the address the phone found, Pair, and a way for those already paired",
+   "route": "#/settings/watch",
+   "viewports": [
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "phone": 1500
+   },
+   "nativeWear": {
+    "step": "PAIR",
+    "status": "IDLE",
+    "percent": 0,
+    "askOnWatch": false,
+    "canNext": true,
+    "canBack": true,
+    "revision": 5,
+    "watchName": "Galaxy Watch7",
+    "watchChecked": true,
+    "phoneOnWifi": true,
+    "phoneVpn": false,
+    "networkHint": "OK",
+    "paired": false,
+    "installed": false,
+    "pairAddress": "192.168.1.50:37123",
+    "connectAddress": "",
+    "watchAppFound": false,
+    "watchVersion": -1,
+    "phoneSupported": true,
+    "bundled": {
+     "available": true,
+     "versionCode": 412,
+     "versionName": "0.6.660 (412)"
+    }
+   },
+   "steps": [
+    {
+     "wait": ".wear-install .wear-steps"
+    },
+    {
+     "top": ".wear-install"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "WearWrongCode",
+   "title": "שעון › הצימוד נכשל: קוד שגוי — מה קרה, מה לעשות וכפתור לקוד חדש, ופרטים למי שרוצה",
+   "titleEn": "Watch › pairing failed: a wrong code (what happened, what to do, a new-code button, and details if wanted)",
+   "route": "#/settings/watch",
+   "viewports": [
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "phone": 1500
+   },
+   "nativeWear": {
+    "step": "PAIR",
+    "status": "ERROR",
+    "percent": 0,
+    "askOnWatch": false,
+    "canNext": true,
+    "canBack": true,
+    "revision": 5,
+    "watchName": "Galaxy Watch7",
+    "watchChecked": true,
+    "phoneOnWifi": true,
+    "phoneVpn": false,
+    "networkHint": "OK",
+    "paired": false,
+    "installed": false,
+    "pairAddress": "192.168.1.50:37123",
+    "connectAddress": "",
+    "watchAppFound": false,
+    "watchVersion": -1,
+    "phoneSupported": true,
+    "bundled": {
+     "available": true,
+     "versionCode": 412,
+     "versionName": "0.6.660 (412)"
+    },
+    "problem": "WRONG_CODE",
+    "detail": "adb pair: Failed: Wrong pairing code"
+   },
+   "steps": [
+    {
+     "wait": ".wear-install .wear-steps"
+    },
+    {
+     "top": ".wear-install"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "WearUpdate",
+   "title": "שעון › שלב 6 התקנה: בשעון גרסה ישנה — \"עדכון בשעון לגרסה 0.6.660\" וכתובת השעון",
+   "titleEn": "Watch › step 6 install: an older version on the watch (\"Updates the watch to 0.6.660\") and the watch's address",
+   "route": "#/settings/watch",
+   "viewports": [
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "phone": 1500
+   },
+   "nativeWear": {
+    "step": "INSTALL",
+    "status": "IDLE",
+    "percent": 0,
+    "askOnWatch": false,
+    "canNext": true,
+    "canBack": true,
+    "revision": 5,
+    "watchName": "Galaxy Watch7",
+    "watchChecked": true,
+    "phoneOnWifi": true,
+    "phoneVpn": false,
+    "networkHint": "OK",
+    "paired": true,
+    "installed": false,
+    "pairAddress": "",
+    "connectAddress": "192.168.1.50:41235",
+    "watchAppFound": true,
+    "watchVersion": 410,
+    "phoneSupported": true,
+    "bundled": {
+     "available": true,
+     "versionCode": 412,
+     "versionName": "0.6.660 (412)"
+    }
+   },
+   "steps": [
+    {
+     "wait": ".wear-install .wear-steps"
+    },
+    {
+     "top": ".wear-install"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "WearInstalling",
+   "title": "שעון › מתקין: פס התקדמות 62%, מה קורה עכשיו, ובשעון להקיש Allow",
+   "titleEn": "Watch › installing: a 62% progress bar, what is happening now, and tap Allow on the watch",
+   "route": "#/settings/watch",
+   "viewports": [
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "phone": 1500
+   },
+   "nativeWear": {
+    "step": "INSTALL",
+    "status": "WORKING",
+    "percent": 62,
+    "askOnWatch": true,
+    "canNext": true,
+    "canBack": true,
+    "revision": 5,
+    "watchName": "Galaxy Watch7",
+    "watchChecked": true,
+    "phoneOnWifi": true,
+    "phoneVpn": false,
+    "networkHint": "OK",
+    "paired": true,
+    "installed": false,
+    "pairAddress": "",
+    "connectAddress": "192.168.1.50:41235",
+    "watchAppFound": false,
+    "watchVersion": -1,
+    "phoneSupported": true,
+    "bundled": {
+     "available": true,
+     "versionCode": 412,
+     "versionName": "0.6.660 (412)"
+    }
+   },
+   "steps": [
+    {
+     "wait": ".wear-install .wear-steps"
+    },
+    {
+     "top": ".wear-install"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "WearFinish",
+   "title": "שעון › סיום: הותקן ואומת בשעון, ותזכורת לכבות את ניפוי הבאגים האלחוטי ולמה",
+   "titleEn": "Watch › finish: installed and checked on the watch, and a reminder to turn wireless debugging off, and why",
+   "route": "#/settings/watch",
+   "viewports": [
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "phone": 1500
+   },
+   "nativeWear": {
+    "step": "FINISH",
+    "status": "DONE",
+    "percent": 0,
+    "askOnWatch": false,
+    "canNext": false,
+    "canBack": true,
+    "revision": 5,
+    "watchName": "Galaxy Watch7",
+    "watchChecked": true,
+    "phoneOnWifi": true,
+    "phoneVpn": false,
+    "networkHint": "OK",
+    "paired": true,
+    "installed": true,
+    "pairAddress": "",
+    "connectAddress": "",
+    "watchAppFound": false,
+    "watchVersion": 412,
+    "phoneSupported": true,
+    "bundled": {
+     "available": true,
+     "versionCode": 412,
+     "versionName": "0.6.660 (412)"
+    },
+    "verifiedVersion": "0.6.660 (412)"
+   },
+   "steps": [
+    {
+     "wait": ".wear-install .wear-steps"
+    },
+    {
+     "top": ".wear-install"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "WearUpdateEn",
+   "title": "שעון › התקנה (אנגלית): עדכון בשעון לגרסה החדשה",
+   "titleEn": "Watch › install (English): updates the watch to the new version",
+   "route": "#/settings/watch",
+   "viewports": [
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "phone": 1500
+   },
+   "nativeWear": {
+    "step": "INSTALL",
+    "status": "IDLE",
+    "percent": 0,
+    "askOnWatch": false,
+    "canNext": true,
+    "canBack": true,
+    "revision": 5,
+    "watchName": "Galaxy Watch7",
+    "watchChecked": true,
+    "phoneOnWifi": true,
+    "phoneVpn": false,
+    "networkHint": "OK",
+    "paired": true,
+    "installed": false,
+    "pairAddress": "",
+    "connectAddress": "192.168.1.50:41235",
+    "watchAppFound": true,
+    "watchVersion": 410,
+    "phoneSupported": true,
+    "bundled": {
+     "available": true,
+     "versionCode": 412,
+     "versionName": "0.6.660 (412)"
+    }
+   },
+   "steps": [
+    {
+     "wait": ".wear-install .wear-steps"
+    },
+    {
+     "top": ".wear-install"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "WearFinishEn",
+   "title": "שעון › סיום (אנגלית): הותקן ותזכורת לכבות ניפוי באגים",
+   "titleEn": "Watch › finish (English): installed, and the debugging-off reminder",
+   "route": "#/settings/watch",
+   "viewports": [
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "phone": 1500
+   },
+   "nativeWear": {
+    "step": "FINISH",
+    "status": "DONE",
+    "percent": 0,
+    "askOnWatch": false,
+    "canNext": false,
+    "canBack": true,
+    "revision": 5,
+    "watchName": "Galaxy Watch7",
+    "watchChecked": true,
+    "phoneOnWifi": true,
+    "phoneVpn": false,
+    "networkHint": "OK",
+    "paired": true,
+    "installed": true,
+    "pairAddress": "",
+    "connectAddress": "",
+    "watchAppFound": false,
+    "watchVersion": 412,
+    "phoneSupported": true,
+    "bundled": {
+     "available": true,
+     "versionCode": 412,
+     "versionName": "0.6.660 (412)"
+    },
+    "verifiedVersion": "0.6.660 (412)"
+   },
+   "steps": [
+    {
+     "wait": ".wear-install .wear-steps"
+    },
+    {
+     "top": ".wear-install"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "WearOnComputer",
+   "title": "שעון במחשב: איפה מתקינים (אפליקציית KesherAI בטלפון), בלי מחשב ובלי חנות",
+   "titleEn": "Watch on the computer: where to install it (the KesherAI phone app), no computer or store needed",
+   "route": "#/settings/watch",
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800
+   },
+   "steps": [
+    {
+     "wait": ".wear-install"
+    },
+    {
+     "top": ".wear-install"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  }
+ ]
+}

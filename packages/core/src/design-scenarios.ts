@@ -127,6 +127,11 @@ const boardSchema = z.object({
   phoneSteps: z.array(stepSchema).max(60).optional(),
   nativeRec: nativeRecSchema.optional(),
   /**
+   * The phone app's watch installer (KesherWearInstall, Settings › Watch) answering with this state (WearState in
+   * apps/web/src/settings/wear-install.ts), for boards of the install's steps.
+   */
+  nativeWear: z.record(z.string(), z.unknown()).optional(),
+  /**
    * A live WebSocket the page opens, answered with these messages in order (the phone's live view of the PC's browser:
    * `json` is sent as text, `base64` as a binary frame such as a JPEG).
    */
@@ -178,6 +183,8 @@ export interface DesignJob {
   hub?: HubSeed;
   /** The phone app's native recorder, faked for the page (phone boards of a background recording). */
   nativeRec?: DesignNativeRec;
+  /** The phone app's watch installer, faked for the page with this state (phone boards of Settings › Watch). */
+  nativeWear?: Record<string, unknown>;
   /** Live WebSockets answered with fixed messages (see the board schema's `ws`). */
   ws?: Array<{ path: string; messages: Array<{ json: Record<string, unknown> } | { base64: string }> }>;
 }
@@ -258,6 +265,7 @@ export function parseScenarioFile(text: string, file: string): DesignJob[] {
         target,
         ...(target === "hub" ? { hub: hubSeedSchema.parse(resolveTimes(b.hub ?? f.hub ?? {}, now)) } : {}),
         ...(b.nativeRec ? { nativeRec: b.nativeRec } : {}),
+        ...(b.nativeWear ? { nativeWear: b.nativeWear } : {}),
         ...(b.ws ? { ws: b.ws } : {}),
       });
     }

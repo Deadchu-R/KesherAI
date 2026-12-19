@@ -194,6 +194,17 @@ const NATIVE_REC_JS = `(st) => {
   window.Capacitor = { ...(window.Capacitor || {}), Plugins: { ...((window.Capacitor || {}).Plugins || {}), KesherSpeech: plugin } };
 }`;
 
+/**
+ * A fake KesherWearInstall (the phone app's watch installer, Settings › Watch) for a board: every call answers with the
+ * board's state, so the screen shows that step. Runs in the page before its scripts.
+ */
+const NATIVE_WEAR_JS = `(st) => {
+  const answer = async () => ({ ...st });
+  const plugin = { state: answer, check: answer, next: answer, back: answer, retry: answer, restart: answer, skipPairing: answer,
+    discover: answer, pair: answer, install: answer, addListener: () => ({ remove: () => undefined }) };
+  window.Capacitor = { ...(window.Capacitor || {}), Plugins: { ...((window.Capacitor || {}).Plugins || {}), KesherWearInstall: plugin } };
+}`;
+
 /** Runs one step before the shot. */
 async function runStep(page: PwPage, s: DesignStep): Promise<void> {
   const T = { timeout: 15_000 };
@@ -312,6 +323,8 @@ async function shoot(browser: PwBrowser, base: string, job: DesignJob, hubBase?:
     }, { locale: job.locale, phone });
     // A background recording on the phone: the phone app's recorder plugin, answering with the board's state.
     if (job.nativeRec) await page.addInitScript(`(${NATIVE_REC_JS})(${JSON.stringify(job.nativeRec)})`);
+    // Settings › Watch on the phone: the watch installer plugin, answering with the board's step.
+    if (job.nativeWear) await page.addInitScript(`(${NATIVE_WEAR_JS})(${JSON.stringify(job.nativeWear)})`);
     if (hub) {
       if (job.hub?.push) await page.addInitScript(`window.__pushOn = true; ${HUB_PUSH_JS}`);
       else await page.addInitScript(HUB_PUSH_JS);

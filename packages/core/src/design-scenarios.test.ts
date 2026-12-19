@@ -89,3 +89,9 @@ test("a mock may fail with no answer (a board of a lost connection), and only as
   assert.equal(ok[0]!.mocks[0]!.abort, true);
   assert.throws(() => parseScenarioFile(file({ mocks: [{ url: "**/api/x", abort: "yes" }] }), "e.json"), /abort/);
 });
+
+test("a board may fake the phone's watch installer with a state, passed to its jobs", () => {
+  const jobs = parseScenarioFile(file({ boards: [{ id: "W", title: "t", route: "#/settings/watch", nativeWear: { step: "PAIR", status: "IDLE" } }] }), "w.json");
+  assert.deepEqual(jobs[1]!.nativeWear, { step: "PAIR", status: "IDLE" });
+  assert.equal(parseScenarioFile(file({}), "g.json")[0]!.nativeWear, undefined);
+});
