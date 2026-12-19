@@ -1071,6 +1071,8 @@ Total: 13 lines (S 4, M 7, L 2). Rough cost for all of B: 400-500k tokens.
 - ✅ Command palette lists chats and projects; /archive instead of delete; day separators in long chats (LM Studio) (in code: chat-archive.ts, pages/ArchivedPage.tsx, CommandPalette.tsx)
 
 ## Backlog 11 – Game engines
+- ✅ GE-11 (r-20261215-98, checked 18.12: already built, no code change): Game projects page lists each Unity/Unreal/Godot project with editor open/closed, waiting changes, scene moves, values, last sync and clashes, plus "Sync now" (apps/web/src/pages/GamesPage.tsx, `GET /api/games` in packages/core/src/routes/games.ts); the Sync and conflicts sheet offers Keep mine / Keep the engine's / Skip for now (`SyncSheet`, `GET/POST /api/games/conflicts`, game-sync.ts), sides stack on the phone (styles.css `.games-sides`). Tests: routes/games.test.ts, routes/game-inspector.test.ts.
+  - ⬜ Left: the live check on two machines and on a 390 px phone (Roee).
 - ✅ Unity: Test button that enters Play mode and reports result and console (in code: unity-test.ts)
 - ✅ Unity: checkpoint and rollback before every agent edit (4c3f6da)
 - ✅ Unity: reconnect after a domain reload; show "waiting for Unity" and retry the command (f13881b)
