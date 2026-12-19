@@ -65,6 +65,37 @@ export async function levelsOnDisk(projectDir: string): Promise<string[]> {
   return (await scanContent(projectDir)).levels;
 }
 
+/**
+ * World Partition levels keep each actor in its own file (Content/__ExternalActors__/<level>/…): how many each level
+ * has, so the list shows a WP level's weight with Unreal closed (GE-6). Levels without that folder are left out.
+ *
+ * @param projectDir - The folder with the .uproject.
+ * @param levels - Level paths as "/Game/…".
+ * @param max - Files counted per level at most (the walk stops there).
+ * @returns Level path → actor files, only for levels that have some.
+ */
+export async function externalActorCounts(projectDir: string, levels: string[], max = 5000): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  const root = join(projectDir, "Content", "__ExternalActors__");
+  if (!existsSync(root)) return out;
+  for (const l of levels.slice(0, 500)) {
+    const rel = l.replace(/^\/Game\//, "");
+    if (rel === l || rel.includes("..")) continue;
+    let n = 0;
+    const walk = async (dir: string, depth: number): Promise<void> => {
+      if (depth > 6 || n >= max) return;
+      for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
+        if (n >= max) return;
+        if (e.isDirectory()) await walk(join(dir, e.name), depth + 1);
+        else if (/\.uasset$/i.test(e.name)) n++;
+      }
+    };
+    await walk(join(root, ...rel.split("/")), 0);
+    if (n) out[l] = n;
+  }
+  return out;
+}
+
 /** The plugin's descriptor inside a project: its absence means the editor cannot list levels, so do not start one. */
 const hasPlugin = (dir: string): boolean => existsSync(join(dir, "Plugins", "KesherAIBridge", "KesherAIBridge.uplugin"));
 /** The note the health answer carries while a level is read (the app shows it instead of "not answering"). */
@@ -100,8 +131,10 @@ export async function unrealLevelRoutes(app: FastifyInstance, b: UnrealBridge): 
    * Each level's size on disk (its .umap plus its _BuiltData.uasset, the baked lighting), so the list shows how heavy
    * every level is (Roee 2026-11-22). Levels without a file under Content (another plugin's) get no size.
    */
-  const withSizes = async <T extends { levels?: string[] }>(r: T, dir: string | undefined): Promise<T & { sizes?: Record<string, number> }> => {
+  const withSizes = async <T extends { levels?: string[] }>(r: T, dir: string | undefined): Promise<T & { sizes?: Record<string, number>; actors?: Record<string, number> }> => {
     if (!dir || !r.levels?.length) return r;
+    // World Partition levels: their one-file-per-actor counts (GE-6), only when some level has them.
+    const actors = await externalActorCounts(dir, r.levels);
     const sizes: Record<string, number> = {};
     for (const l of r.levels.slice(0, 2000)) {
       const rel = l.replace(/^\/Game\//, "");
@@ -111,7 +144,7 @@ export async function unrealLevelRoutes(app: FastifyInstance, b: UnrealBridge): 
       for (const f of [`${base}.umap`, `${base}_BuiltData.uasset`]) n += (await stat(f).catch(() => undefined))?.size ?? 0;
       if (n) sizes[l] = n;
     }
-    return { ...r, sizes };
+    return { ...r, sizes, ...(Object.keys(actors).length ? { actors } : {}) };
   };
 
   app.get<{ Querystring: { project?: string } }>("/api/unreal/levels", async (req, reply) => {
