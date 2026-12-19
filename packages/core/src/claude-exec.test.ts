@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, posix, win32 } from "node:path";
-import { checkClaude, claudeArgs, claudeEnv, findClaude, mergeClaudeLimit, parseClaudeLine, readClaudeQuota, resultTokens, runClaude, usageLimitOf, writeClaudeSettings, type ClaudeEvent } from "./claude-exec.js";
+import { checkClaude, claudeArgs, deniedNote, isTestStep, claudeEnv, findClaude, mergeClaudeLimit, parseClaudeLine, readClaudeQuota, resultTokens, runClaude, usageLimitOf, writeClaudeSettings, type ClaudeEvent } from "./claude-exec.js";
 import { claudeQuotaBlock } from "@kesher/shared";
 
 /**
@@ -65,6 +65,24 @@ test("claudeEnv: no API key or other billing route reaches the run; Electron run
   const env = claudeEnv({ PATH: "/bin", ANTHROPIC_API_KEY: "x", ANTHROPIC_AUTH_TOKEN: "y", ANTHROPIC_BASE_URL: "z", CLAUDE_CODE_USE_BEDROCK: "1", CLAUDECODE: "1" }, true);
   assert.deepEqual(env, { PATH: "/bin", ELECTRON_RUN_AS_NODE: "1" });
   assert.equal(claudeEnv({ PATH: "/bin" }, false).ELECTRON_RUN_AS_NODE, undefined);
+});
+
+test("claudeArgs: pnpm -s test:changed is always allowed, even when the saved list lacks it", () => {
+  const rule = "Bash(pnpm -s test:changed:*)";
+  assert.equal(claudeArgs({ settings: "/d/s.json", commands: ["pnpm -s lint"] }).filter((x) => x === rule).length, 1);
+  assert.equal(claudeArgs({ settings: "/d/s.json", commands: ["pnpm -s test:changed"] }).filter((x) => x === rule).length, 1);
+});
+
+test("refused commands: named in the result, and no test run means the task is not done", () => {
+  const e = parseClaudeLine(JSON.stringify({ type: "result", subtype: "success", is_error: false, result: "ok", permission_denials: [{ tool_name: "Bash", tool_input: { command: "cd x && pnpm test" } }] }));
+  assert.deepEqual((e[0] as { denied?: string[] }).denied, ["cd x && pnpm test"]);
+  assert.equal(deniedNote(undefined, false).blocksDone, false);
+  const n = deniedNote(["node --test a.ts"], false);
+  assert.equal(n.blocksDone, true);
+  assert.match(n.text, /node --test a\.ts/);
+  assert.equal(deniedNote(["node --test a.ts"], true).blocksDone, false);
+  assert.equal(isTestStep({ tool: "Bash", args: { command: "pnpm -s test:changed" } }), true);
+  assert.equal(isTestStep({ tool: "Read", args: { command: "test" } }), false);
 });
 
 test("claudeArgs: headless stream-json, edits only, the allowed commands only, never skip-permissions", () => {

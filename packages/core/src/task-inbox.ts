@@ -27,7 +27,7 @@ export const INBOX_DEFAULTS: InboxSettings = {
   model: "",
   allowedPaths: ["apps/**", "packages/*/src/**", "plugins/**", "docs/**", "tools/design/scenarios/**"],
   forbiddenPaths: [...ALWAYS_FORBIDDEN],
-  commands: ["pnpm -s typecheck", "pnpm -s lint", "node --test", "node --conditions=source --import tsx --test", "node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test", "node tools/check-temp-leaks.mjs", "git status", "git diff", "git log", "git show", "rg", "ls"],
+  commands: ["pnpm -s typecheck", "pnpm -s lint", "pnpm -s test:changed", "node tools/test-changed.js", "node --test", "node --conditions=source --import tsx --test", "node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test", "node tools/check-temp-leaks.mjs", "git status", "git diff", "git log", "git show", "rg", "ls"],
   askBeforeNext: { antigravity: true, local: false },
   notWhileGame: true,
   notWhileEditor: true,
@@ -452,6 +452,16 @@ export function resultFileText(t: InboxTaskView, checkTail = ""): string {
 }
 
 /**
+ * The prompt rule that lists the shell commands a run may use, so the model never guesses one that is refused.
+ *
+ * @param commands - Settings > Task inbox > commands (each is a prefix: more arguments after it are fine).
+ */
+export function allowedCommandsRule(commands: readonly string[]): string {
+  const list = commands.map((c) => c.trim()).filter((c) => c && !/[\n;|&`$<>()]/.test(c)).map((c) => `\`${c}\``).join(", ");
+  return `- Shell commands: only these may run, each as a plain command that starts with one of them (no cd, no &&, no pipes, no other command): ${list}. To test what you changed, run \`pnpm -s test:changed\`. A refused command is not a test: if one is refused, name it in your report.`;
+}
+
+/**
  * The prompt sent to the agent, once, when the user presses Run. The task's own text goes inside a marked block as
  * the task to do; the rules around it are KesherAI's and come first. A continuation of another agent's partial work
  * (task-handoff.ts) starts with the handoff note: what was done, what is left, the branch it continues from.
@@ -459,7 +469,7 @@ export function resultFileText(t: InboxTaskView, checkTail = ""): string {
  * @param s - The task (with its handoff, when it continues another agent's work).
  * @param branch - Its work branch.
  */
-export function agentPrompt(s: InboxTaskSpec & { handoff?: Pick<InboxHandoff, "note" | "branch"> }, branch: string, baseCheck = ""): string {
+export function agentPrompt(s: InboxTaskSpec & { handoff?: Pick<InboxHandoff, "note" | "branch"> }, branch: string, baseCheck = "", commands: readonly string[] = []): string {
   if (s.kind === "research") return researchPrompt(s, branch);
   return (s.handoff ? handoffPromptHead(s.handoff) : "") + [
     `You are working on one task in this folder, a git worktree on the branch ${branch}. Read AGENTS.md first and follow it.`,
@@ -470,6 +480,7 @@ export function agentPrompt(s: InboxTaskSpec & { handoff?: Pick<InboxHandoff, "n
     "- No emails, user names, personal paths, keys or tokens in any file.",
     "- Work in this order (agents lost whole runs only reading, 27.11): find the files you need (search, then read the parts with a line range, not whole big files), write a plan of 3-5 lines, then start editing within your first 15 steps. Make the smallest working change first, then extend it. If 25 steps pass with no edit, stop exploring and make the change with what you know; say what was uncertain in the report.",
     "- Run the check yourself when you finish an edit (do not only write that you will).",
+    ...(commands.length ? [allowedCommandsRule(commands)] : []),
     "- When done, end with a short report: what you changed (files), how you checked it, anything left open.",
     "",
     "<task>",

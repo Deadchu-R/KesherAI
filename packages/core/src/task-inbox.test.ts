@@ -117,6 +117,14 @@ test("inbox: a check written as a sentence is prose, not a refused command (18.1
   assert.deepEqual([long.refused.length, long.prose.length], [2, 0]);
 });
 
+test("inbox: the prompt lists the exact allowed commands, test:changed among them", () => {
+  const p = parseTaskFile(FILE, "c-20261119-04", INBOX_DEFAULTS);
+  assert.ok("spec" in p);
+  assert.ok(INBOX_DEFAULTS.commands.includes("pnpm -s test:changed"));
+  assert.match(agentPrompt(p.spec, "agy/x", "", INBOX_DEFAULTS.commands), /only these may run[^\n]*`pnpm -s test:changed`/);
+  assert.doesNotMatch(agentPrompt(p.spec, "agy/x"), /only these may run/);
+});
+
 test("inbox: the prompt puts the task inside a marked block after KesherAI's rules", () => {
   const p = parseTaskFile(FILE, "c-20261119-04", INBOX_DEFAULTS);
   assert.ok("spec" in p);
