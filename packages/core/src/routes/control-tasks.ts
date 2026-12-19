@@ -5,6 +5,7 @@ import type { ProviderRegistry } from "@kesher/providers";
 import { isLocalRequest, pairedDeviceIdOf, pairedDeviceOf } from "../auth.js";
 import { ControlTasks, type ControlPlanner } from "../control-task.js";
 import { parseTaskRequest } from "../control-task-rules.js";
+import { readYesNo, speechForAgent, withoutWakeWord, type YesNo } from "../control-instant.js";
 import { heavyGate } from "../heavy-gate.js";
 import { modelTurnFor } from "../model-turn.js";
 import type { KesherServices } from "../services.js";
@@ -20,6 +21,8 @@ import { visionServiceOf } from "../vision-service.js";
  * - POST /api/control/tasks/:id/answer `{ text, bubbleId? }` (when status is needs-you)
  * - POST /api/control/tasks/interrupt `{ kind: "esc" | "input" }`: the user takes over (Esc twice stops the running task,
  *   their own mouse or keyboard pauses it); body `mode` on start: "drive" (default), "dry-run" or "guide"
+ * - POST /api/control/voice `{ text, mode?, apps? }`: what the owner said; `{ forAgent: false }` when it is not for the
+ *   agent, else a task starts with it as the goal (`{ forAgent: true, id }`)
  * - GET  /api/control/tasks → `{ current }` (the running task, or the last one for 10 minutes)
  *
  * @param app - Fastify instance.
@@ -46,6 +49,24 @@ export async function controlTaskRoutes(app: FastifyInstance, s: KesherServices)
     } catch (e) {
       const code = (e as { code?: number }).code;
       return reply.code(code === 409 || code === 503 ? code : 400).send({ error: (e as Error).message });
+    }
+  });
+
+  // Something the owner said (push-to-talk or dictation, Freefall): acted on only when it is meant for the agent (a
+  // wake word, an instant command, or the quick local model says so); then it starts as a task's goal.
+  app.post<{ Body: { text?: unknown; mode?: unknown; apps?: unknown } }>("/api/control/voice", async (req, reply) => {
+    const by = verifiedBy(req);
+    if (!by) return reply.code(403).send(refuse);
+    const text = typeof req.body?.text === "string" ? req.body.text.trim().slice(0, 2000) : "";
+    if (!text) return reply.code(400).send({ error: "Send { text }: what was said." });
+    if (!(await speechForAgent(text, quickYesNo(s)))) return { forAgent: false };
+    const r = parseTaskRequest({ goal: withoutWakeWord(text) || text, ...(req.body?.mode !== undefined ? { mode: req.body.mode } : {}), ...(req.body?.apps !== undefined ? { apps: req.body.apps } : {}) }, s.config.controlStepBudget);
+    if ("error" in r) return reply.code(400).send({ forAgent: true, error: r.error });
+    try {
+      return { forAgent: true, ...tasks.start(r, by) };
+    } catch (e) {
+      const code = (e as { code?: number }).code;
+      return reply.code(code === 409 || code === 503 ? code : 400).send({ forAgent: true, error: (e as Error).message });
     }
   });
 
@@ -79,12 +100,28 @@ export async function controlTaskRoutes(app: FastifyInstance, s: KesherServices)
 }
 
 /**
+ * The quick yes/no model for computer tasks (Freefall): the local quick-answer model only (page-adjacent decisions
+ * never go to a cloud model), one word, 8 s at most; anything but a clear yes or no is no answer.
+ *
+ * @param s - The app's services (its quick-ask).
+ */
+export function quickYesNo(s: KesherServices): YesNo | undefined {
+  const qa = s.quickAsk;
+  if (!qa) return undefined;
+  return async (question) => {
+    const r = await qa.ask({ prompt: question, system: "Answer with exactly one word: yes or no.", maxTokens: 3, prefer: "local", temperature: 0, timeoutMs: 8000 }).catch(() => undefined);
+    return r?.ok ? readYesNo(r.text) : undefined;
+  };
+}
+
+/**
  * The app's computer tasks: computer control, the free Gemini key and the local vision model as planners, main.log.
  *
  * @param s - Services.
  */
 export function buildControlTasks(s: KesherServices): ControlTasks {
   const logFile = join(s.paths.root, "logs", "main.log");
+  const decide = quickYesNo(s);
   const gemini = geminiPlanner(s.registry);
   return new ControlTasks({
     enabled: () => s.computer.status().enabled,
@@ -94,6 +131,7 @@ export function buildControlTasks(s: KesherServices): ControlTasks {
     allow: (id, a) => s.computer.allow(id, a),
     front: () => s.computer.foregroundNow(),
     watch: (w) => s.computer.watch(w),
+    ...(decide ? { decide } : {}),
     notifyUnseen: () => {
       if (!s.config.notifications.waiting) return;
       const english = s.notifier.lang() === "en";

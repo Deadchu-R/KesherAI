@@ -25,7 +25,7 @@ import { encodeJpeg } from "./jpeg.js";
 import { shrinkRgba } from "./shot-store.js";
 import { isSecureWindow } from "./computer-safety.js";
 import { PAUSED_MESSAGE } from "./browser-safety.js";
-import { instantCommand, TakeOverWatch, type ControlMode } from "./control-instant.js";
+import { instantCommand, riskQuestion, TakeOverWatch, type ControlMode, type YesNo } from "./control-instant.js";
 import {
   actionableCount,
   chooseSense,
@@ -69,6 +69,11 @@ export interface ControlTaskHost {
   changed?(): void;
   /** Notifies the owner when a waiting bubble has gone unseen for ten seconds. */
   notifyUnseen?(): void;
+  /**
+   * The quick yes/no model (a small local quick-answer model; absent or silent: not asked). Asked "is this step risky"
+   * before a step no rule asked about; yes asks the owner, anything else lets the rules decide as before.
+   */
+  decide?: YesNo;
 }
 
 /** Events from the user while a task runs: Esc twice stops it, their own mouse or keyboard pauses it (control-instant.ts). */
@@ -638,7 +643,13 @@ export class ControlTasks {
           continue;
         }
         // Whatever computer control would ask the user, the task asks.
-        const askWhy = verdict?.kind === "ask" ? verdict.reason : t.askFirst?.(run.input);
+        let askWhy = verdict?.kind === "ask" ? verdict.reason : t.askFirst?.(run.input);
+        // Freefall's quick risk check: only metadata goes in; it can only add a question, never let something through.
+        if (!askWhy && req.mode !== "dry-run" && req.mode !== "guide" && this.host.decide && step.do !== "open_app") {
+          const risky = await this.host.decide(riskQuestion({ goal: req.goal, app: fg.app, step: describe(step, target) }), signal).catch(() => undefined);
+          if (signal.aborted) throw new Stopped();
+          if (risky === true) askWhy = "The quick check thinks this step may be risky.";
+        }
         if (askWhy) {
           const t0 = this.now();
           const a = await this.ask(r, `${describe(step, target)}: ${askWhy} Answer yes to let it, or tell it what to do instead.`);

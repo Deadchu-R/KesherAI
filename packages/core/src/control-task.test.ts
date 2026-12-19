@@ -393,3 +393,51 @@ test("the owner takes over: their own input pauses the task, Esc twice stops it"
   assert.equal(v.summary, "Stopped: Esc was pressed twice.");
   assert.ok(planned >= 0);
 });
+
+test("the quick risk check sees only the step's metadata and can only add a question; dry-run does not ask it", async () => {
+  const questions: string[] = [];
+  const s = script(['{"do":"invoke","ref":"u4","note":"install"}', '{"do":"done","summary":"ok"}']);
+  const f = fake({ gemini: s.p });
+  f.host.decide = async (q) => (questions.push(q), true);
+  const tasks = new ControlTasks(f.host, Date.now, instant);
+  const { id } = tasks.start(req(), "pc");
+  const v = await until(tasks, id, "needs-you");
+  assert.match(v.question ?? "", /quick check thinks this step may be risky/);
+  assert.match(questions[0]!, /Step: press Button "Install"/);
+  assert.ok(!questions[0]!.includes("Store"), "no tree or page text goes to the check");
+  assert.ok(tasks.answer(id, "yes"));
+  await until(tasks, id, "done");
+  assert.ok(f.calls.some((c) => c.name === "computer_invoke"));
+  // A "no" or a silent check changes nothing.
+  for (const answer of [false, undefined]) {
+    const s2 = script(['{"do":"invoke","ref":"u2"}', '{"do":"done","summary":"ok"}']);
+    const f2 = fake({ gemini: s2.p });
+    f2.host.decide = async () => answer;
+    const t2 = new ControlTasks(f2.host, Date.now, instant);
+    await until(t2, t2.start(req(), "pc").id, "done");
+    assert.ok(f2.calls.some((c) => c.name === "computer_invoke"));
+  }
+  const s3 = script(['{"do":"invoke","ref":"u2"}', '{"do":"done","summary":"ok"}']);
+  const f3 = fake({ gemini: s3.p });
+  let asked3 = 0;
+  f3.host.decide = async () => (asked3++, true);
+  const t3 = new ControlTasks(f3.host, Date.now, instant);
+  await until(t3, t3.start(req({ mode: "dry-run" }), "pc").id, "done");
+  assert.equal(asked3, 0);
+});
+
+test("POST /api/control/voice: filler is not for the agent; a wake word starts a task without it; take-over events need a kind", async () => {
+  const f = fake();
+  const tasks = new ControlTasks(f.host, Date.now, instant);
+  const app = Fastify();
+  await controlTaskRoutes(app, { controlTasks: tasks, config: {} } as unknown as KesherServices);
+  assert.deepEqual((await app.inject({ method: "POST", url: "/api/control/voice", payload: { text: "umm" } })).json(), { forAgent: false });
+  const said = (await app.inject({ method: "POST", url: "/api/control/voice", payload: { text: "Kesher, scroll down" } })).json() as { forAgent: boolean; id: string };
+  assert.equal(said.forAgent, true);
+  const v = await until(tasks, said.id, "done");
+  assert.equal(v.goal, "scroll down");
+  assert.equal((await app.inject({ method: "POST", url: "/api/control/voice", payload: {} })).statusCode, 400);
+  assert.equal((await app.inject({ method: "POST", url: "/api/control/tasks/interrupt", payload: { kind: "boom" } })).statusCode, 400);
+  assert.deepEqual((await app.inject({ method: "POST", url: "/api/control/tasks/interrupt", payload: { kind: "esc" } })).json(), { now: "none" });
+  await app.close();
+});

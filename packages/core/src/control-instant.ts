@@ -105,3 +105,73 @@ export class TakeOverWatch {
     this.stopAsked = false;
   }
 }
+
+/** Asks a small fast model one yes/no question; undefined when it cannot answer (no model, slow, unclear). */
+export type YesNo = (question: string, signal?: AbortSignal) => Promise<boolean | undefined>;
+
+/**
+ * Reads a model's yes/no answer: the first word decides; anything else is no answer.
+ *
+ * @param text - The model's text.
+ * @returns true, false or undefined.
+ */
+export function readYesNo(text: string): boolean | undefined {
+  const w = text.trim().replace(/^[^\p{L}]+/u, "").toLowerCase().split(/[^\p{L}]+/u)[0] ?? "";
+  if (w === "yes" || w === "כן") return true;
+  if (w === "no" || w === "לא") return false;
+  return undefined;
+}
+
+/**
+ * The quick risk check's question for one step (Freefall: a small fast model asks "is this action risky"). Only the
+ * step's metadata goes in: the goal, the app and the step's short description, never page text or a picture.
+ *
+ * @param o.goal - The task's goal.
+ * @param o.app - The app in front.
+ * @param o.step - The step as the task describes it (`press Button "Install"`).
+ */
+export function riskQuestion(o: { goal: string; app: string; step: string }): string {
+  return [
+    "A computer agent is about to do one step for its owner. Answer with one word, yes or no.",
+    "Is this step risky: could it lose data, spend money, send something to other people, change security or account settings, or do something the goal did not ask for?",
+    `Goal: ${o.goal.slice(0, 300)}`,
+    `App in front: ${o.app.slice(0, 60) || "unknown"}`,
+    `Step: ${o.step.slice(0, 200)}`,
+  ].join("\n");
+}
+
+/** Words that address the agent directly at the start of what was said. */
+const WAKE = /^(hey |ok |okay )?(kesher|kesherai|computer|agent)\b|^(היי |הי )?(קשר|מחשב|סוכן)(?=$|[\s,.!?:])/i;
+
+/**
+ * Whether something the owner said (push-to-talk, a dictated line) is meant for the agent, Freefall's "is this speech
+ * for the agent": the rules decide first (a wake word or an instant command: yes; empty or a few filler words: no),
+ * and only the rest goes to the quick model. No answer from it means no (nothing runs by accident).
+ *
+ * @param text - What was said, as text.
+ * @param decide - The quick yes/no model (absent: only the rules).
+ * @param signal - Stops the ask.
+ * @returns Whether to act on it.
+ */
+export async function speechForAgent(text: string, decide?: YesNo, signal?: AbortSignal): Promise<boolean> {
+  const t = text.trim();
+  if (t.length < 2) return false;
+  if (WAKE.test(t) || instantCommand(t)) return true;
+  if (/^(um+|uh+|hmm+|ok|okay|yeah|yes|no|אה+|אממ+|כן|לא|אוקיי)[.!?]*$/i.test(t)) return false;
+  if (!decide) return false;
+  const q = [
+    "Someone near a computer said the line below while an agent that controls the computer was listening. Answer with one word, yes or no.",
+    "Is it an instruction for the computer agent to do something on the computer (not talk to another person, not thinking aloud)?",
+    `Line: ${t.slice(0, 400)}`,
+  ].join("\n");
+  return (await decide(q, signal).catch(() => undefined)) === true;
+}
+
+/**
+ * A goal said with a wake word, without the wake word ("Kesher, scroll down" → "scroll down").
+ *
+ * @param text - What was said.
+ */
+export function withoutWakeWord(text: string): string {
+  return text.trim().replace(WAKE, "").replace(/^[\s,.:!-]+/, "").trim();
+}
