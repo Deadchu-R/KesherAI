@@ -1,4 +1,5 @@
 import { KvDraftChoices } from "./KvDraftChoices";
+import { KvProfile } from "./KvProfile";
 import { useCallback, useEffect, useState } from "react";
 import { applyGpuPreset, checkExtraArgs, presetChangedFields, rtx3090Preset, splitEngineArgs, type ModelLoadSettings, type PresetField, type SamplingValues } from "@kesher/shared";
 import { api, isRemote } from "./api";
@@ -125,6 +126,7 @@ function LoadSettingsDialog({ path, name, onClose }: { path: string; name: strin
                 <Pills label={L("זיכרון ההקשר", "Context memory")} value={s.kv} onChange={(kv) => (setS({ ...s, ...{ kv } }), unmark("kv"))} options={[[undefined, L("אוטומטי", "Auto")], ["f16", L("16 ביט", "16-bit")], ["q8_0", L("8 ביט", "8-bit")], ["q4_0", L("4 ביט", "4-bit")]]} />
               </div>
               <KvDraftChoices path={path} kv={s.kv} ctx={ctx} extra={extra} onKv={(kv) => (setS({ ...s, ...{ kv } }), unmark("kv"))} onExtra={setExtra} />
+              <KvProfile path={path} ctx={ctx} onUse={(c, kv) => (setCtx(String(c)), setS({ ...s, ...{ kv } }), unmark("kv"))} />
               <label className="stack">
                 <span className="small">{L("שכבות מומחים (MoE) על המעבד", "Expert (MoE) layers on the processor")}</span>
                 <input type="number" inputMode="numeric" min={0} dir="ltr" placeholder={L("אוטומטי", "Auto")} value={moe} onChange={(e) => setMoe(e.target.value)} />

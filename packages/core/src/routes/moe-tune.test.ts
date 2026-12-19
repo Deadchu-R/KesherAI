@@ -230,3 +230,22 @@ test("a modelPath that is not text gives a plain 400, not a 500", async () => {
     await r.cleanup();
   }
 });
+
+test("kv-profile: the context memory per size from the header, and the model's current cache type", async () => {
+  const r = await rig(0, { budget: async () => ({ vram: 96 * GIB, ram: 128 * GIB, unified: true }) });
+  try {
+    (r.s.config.engines.modelSettings as Record<string, unknown>)["big.gguf"] = { kv: "q8_0" };
+    const res = await r.app.inject({ url: `/api/models/kv-profile?path=${encodeURIComponent(r.path)}` });
+    assert.equal(res.statusCode, 200, res.body);
+    const p = res.json() as { perTokenF16: number; rows: Array<{ context: number }>; current: string; suggest: { type: string; context: number } };
+    // 48 layers × 4 KV heads × (128 + 128) × 2 bytes.
+    assert.equal(p.perTokenF16, 48 * 4 * 256 * 2);
+    assert.deepEqual(p.rows.map((x) => x.context), [4096, 8192, 16384, 32768]);
+    assert.equal(p.current, "q8_0");
+    assert.deepEqual(p.suggest, { type: "f16", context: 32768 });
+    const outside = await r.app.inject({ url: `/api/models/kv-profile?path=${encodeURIComponent(join(tmpdir(), "elsewhere.gguf"))}` });
+    assert.equal(outside.statusCode, 400);
+  } finally {
+    await r.cleanup();
+  }
+});

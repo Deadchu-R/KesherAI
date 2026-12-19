@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readGgufMoeHeader } from "@kesher/shared";
-import { fetchGgufHeader, ggufFit, kvBytesPerToken, type FetchLike } from "./gguf-fit.js";
+import { fetchGgufHeader, ggufFit, kvBytesPerToken, kvProfile, type FetchLike } from "./gguf-fit.js";
 import type { MemoryBudget } from "./fit.js";
 
 const GB = 1024 ** 3;
@@ -124,4 +124,33 @@ test("not a GGUF file, and an HTTP error", async () => {
   assert.deepEqual(r, { ok: false, error: "not-gguf" });
   const bad: FetchLike = async () => new Response("no", { status: 401 });
   await assert.rejects(fetchGgufHeader("https://example.invalid/x", 10, { fetch: bad }), /HTTP 401/);
+});
+
+test("KV profile: each context at f16 / q8_0 / q4_0, cut at the trained context, and a suggestion", () => {
+  const r = readGgufMoeHeader(gguf({ ctx: 131072 }));
+  assert.ok(r.ok);
+  const p = kvProfile(r.header, 19 * GB, pc3090);
+  assert.ok(p);
+  assert.deepEqual(p.rows.map((x) => x.context), [4096, 8192, 16384, 32768, 65536, 131072]);
+  // 128 KiB per token at f16: 32k tokens = 4 GiB; q8_0 is 17/32 of it, q4_0 9/32.
+  const at32k = p.rows.find((x) => x.context === 32768)!;
+  assert.equal(at32k.kv.f16, 4 * GB);
+  assert.equal(at32k.kv.q8_0, Math.round(4 * GB * 17 / 32));
+  assert.equal(at32k.kv.q4_0, Math.round(4 * GB * 9 / 32));
+  // 19 GB of weights on a 24 GB card: f16 runs out before 32k, q8_0 reaches it.
+  assert.equal(at32k.fitsGpu.f16, false);
+  assert.equal(at32k.fitsGpu.q8_0, true);
+  assert.ok(p.maxGpuContext.f16 < 32768 && p.maxGpuContext.q4_0 > p.maxGpuContext.q8_0);
+  assert.deepEqual(p.suggest, { type: "q8_0", context: 32768 });
+  // A model too big for the card: nothing fits; the suggestion says 0.
+  const none = kvProfile(r.header, 30 * GB, pc3090);
+  assert.ok(none);
+  assert.equal(none.maxGpuContext.q4_0, 0);
+  assert.equal(none.suggest.context, 0);
+  // A short trained context: listed up to it, the goal is clamped to it.
+  const short = readGgufMoeHeader(gguf({ ctx: 10000 }));
+  assert.ok(short.ok);
+  const s = kvProfile(short.header, 4 * GB, pc3090)!;
+  assert.deepEqual(s.rows.map((x) => x.context), [4096, 8192, 10000]);
+  assert.deepEqual(s.suggest, { type: "f16", context: 10000 });
 });

@@ -6168,3 +6168,13 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .nc-table tbody th { font-weight: 400; width: 44%; }
 .nc-table td { font-variant-numeric: tabular-nums; }
 .native-capture progress { width: 100%; }
+
+/* Context memory by size (KvProfile.tsx): a small table that scrolls sideways on a phone. */
+.kv-profile { grid-column: 1 / -1; }
+.kv-profile-scroll { overflow-x: auto; max-width: 100%; }
+.kv-profile-table { border-collapse: collapse; min-width: 260px; }
+.kv-profile-table th, .kv-profile-table td { padding: 2px 8px; text-align: end; white-space: nowrap; }
+.kv-profile-table th:first-child, .kv-profile-table td:first-child { text-align: start; }
+.kv-profile-table .kv-current { text-decoration: underline; }
+.kv-profile-table .kv-fit { color: inherit; }
+.kv-profile-table .kv-spill { color: var(--warn); }

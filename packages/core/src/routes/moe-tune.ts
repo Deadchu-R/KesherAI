@@ -9,6 +9,7 @@
  * - `POST /api/models/moe-bench/stop` stops it.
  * - `GET  /api/models/moe-catalog`    the big MoE models (licence, size, "needs offload") marked for this computer; nothing downloads (M6).
  * - `GET  /api/models/spec-support`  what this engine build's `--help` shows for speculative decoding and whether the file has an MTP head (M5; no model loads).
+ * - `GET  /api/models/kv-profile`    the context memory (KV cache) at each context size for f16 / q8_0 / q4_0, from the header; no model loads.
  *
  * Nothing runs by itself: the benchmark starts only on a click, never while a game runs (it is refused with a plain
  * message, and a sweep ends early if a game starts), and the engine's own model is unloaded for it and loaded back.
@@ -19,7 +20,7 @@ import { open, stat } from "node:fs/promises";
 import { basename } from "node:path";
 import type { FastifyInstance } from "fastify";
 import { checkLoadSettings, isMoeHeader, markMoeCatalog, parseSpecSupport, planMoeOffload, readGgufMoeHeader, type GgufMoeHeader, type ModelLoadSettings, type MoeMachine, type MoeOffloadPlan } from "@kesher/shared";
-import { detectHardwareCached } from "@kesher/downloads";
+import { budgetOf, detectHardwareCached, kvProfile, type MemoryBudget } from "@kesher/downloads";
 import type { KesherServices } from "../services.js";
 import { gameBlockedMessage } from "../game-signal.js";
 import { insideAny, looksLikeGguf } from "../model-scan.js";
@@ -44,6 +45,8 @@ export interface MoeTuneDeps {
   mtp?: (path: string) => Promise<number>;
   /** Loads a model back after a sweep (default: the engine's loader). */
   reload?: (path: string) => Promise<unknown>;
+  /** The graphics card's and system memory (default: detected hardware). */
+  budget?: () => Promise<MemoryBudget>;
 }
 
 /** The sweep as the page sees it. */
@@ -210,6 +213,20 @@ export async function moeTuneRoutes(app: FastifyInstance, s: KesherServices, dep
     const text = await (deps.help ?? (() => s.engine.serverHelp()))().catch(() => "");
     const mtpHead = path ? ((await (deps.mtp ?? mtpLayers)(path).catch(() => 0)) > 0) : false;
     return { ...parseSpecSupport(text), mtpHead, known: text.length > 0 };
+  });
+  app.get<{ Querystring: { path?: string; want?: string } }>("/api/models/kv-profile", async (req, reply) => {
+    const path = req.query.path ?? "";
+    const bad = await check(path);
+    if (bad) return reply.code(bad.code).send(bad.body);
+    const head = await loadMoeHeader(path, readHead).catch(() => undefined);
+    if (!head?.ok) return reply.code(400).send({ error: "The model's header could not be read." });
+    const size = (await readHead(path, 0).catch(() => undefined))?.size ?? 0;
+    const want = Math.min(1 << 21, Math.max(1024, Number(req.query.want) || 32768));
+    const budget = await (deps.budget ?? (async () => budgetOf(await detectHardwareCached())))();
+    const p = kvProfile(head.header, size, budget, want);
+    if (!p) return reply.code(400).send({ error: "The header does not give the layer and attention sizes, so the context memory cannot be worked out." });
+    const kv = s.config.engines.modelSettings[basename(path)]?.kv ?? "f16";
+    return { ...p, current: kv };
   });
   app.get("/api/models/moe-catalog", async () => {
     const m = await machine();

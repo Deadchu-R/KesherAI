@@ -91,6 +91,77 @@ export function ggufFit(h: GgufMoeHeader, fileBytes: number, budget: MemoryBudge
   };
 }
 
+/** The context memory types llama.cpp takes (`--cache-type-k/v`), with their bytes per element (q8_0 and q4_0 carry a scale per 32 values). */
+export const KV_TYPES = { f16: 2, q8_0: 34 / 32, q4_0: 18 / 32 } as const;
+
+/** One of {@link KV_TYPES}. */
+export type KvType = keyof typeof KV_TYPES;
+
+/** One row of {@link kvProfile}: one context size. */
+export interface KvProfileRow {
+  /** Tokens. */
+  context: number;
+  /** KV cache bytes per type. */
+  kv: Record<KvType, number>;
+  /** Whether weights + KV + overhead fit on the graphics card, per type. */
+  fitsGpu: Record<KvType, boolean>;
+}
+
+/** The KV cache of one model at each context size ({@link kvProfile}). */
+export interface KvProfile {
+  /** Bytes per token at f16. */
+  perTokenF16: number;
+  trainedContext: number;
+  weightsBytes: number;
+  overheadBytes: number;
+  /** The memory the card offers (after the driver's share). */
+  gpuBytes: number;
+  rows: KvProfileRow[];
+  /** The largest context (a multiple of 1024, up to the trained one) that stays on the card, per type; 0 when even the weights do not fit. */
+  maxGpuContext: Record<KvType, number>;
+  /** The suggestion: the smallest cache type that reaches `want` tokens on the card, else the one that reaches the most. */
+  suggest: { type: KvType; context: number };
+}
+
+/** The context sizes a profile lists (then cut at the trained context). */
+export const PROFILE_CONTEXTS = [4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576];
+
+/**
+ * The KV cache profile of one model per context size: how much memory the context takes at f16, q8_0 and q4_0, and
+ * the largest context each keeps on the graphics card. From the GGUF header only; nothing loads.
+ *
+ * @param h - The header ({@link readGgufMoeHeader}).
+ * @param fileBytes - The model file's size (all parts).
+ * @param budget - From {@link budgetOf}.
+ * @param want - The context the user would like (default 32768): the suggestion prefers f16, then q8_0, then q4_0 at it.
+ * @returns The profile, or undefined when the header lacks the KV sizes.
+ */
+export function kvProfile(h: GgufMoeHeader, fileBytes: number, budget: MemoryBudget, want = 32768): KvProfile | undefined {
+  const perTokenF16 = kvBytesPerToken(h, 2);
+  if (!perTokenF16 || !(fileBytes > 0)) return undefined;
+  const trained = h.contextLength > 0 ? h.contextLength : 0;
+  const gpuBytes = budget.unified ? budget.vram : Math.max(0, budget.vram - Math.max(0.5 * GB, budget.vram * 0.06));
+  const types = Object.keys(KV_TYPES) as KvType[];
+  const perToken = (t: KvType) => (perTokenF16 / 2) * KV_TYPES[t];
+  const room = gpuBytes - fileBytes - OVERHEAD;
+  const maxGpuContext = Object.fromEntries(types.map((t) => {
+    let c = room > 0 ? Math.floor(room / perToken(t) / 1024) * 1024 : 0;
+    if (trained) c = Math.min(c, trained);
+    return [t, c];
+  })) as Record<KvType, number>;
+  const contexts = PROFILE_CONTEXTS.filter((c) => !trained || c <= trained);
+  if (trained && !contexts.includes(trained)) contexts.push(trained);
+  const rows = contexts.map((context) => {
+    const kv = Object.fromEntries(types.map((t) => [t, Math.round(perToken(t) * context)])) as Record<KvType, number>;
+    const fitsGpu = Object.fromEntries(types.map((t) => [t, fileBytes + kv[t] + OVERHEAD <= gpuBytes])) as Record<KvType, boolean>;
+    return { context, kv, fitsGpu };
+  });
+  const goal = trained ? Math.min(want, trained) : want;
+  const reach = types.find((t) => maxGpuContext[t] >= goal);
+  const best = reach ?? types.reduce((a, b) => (maxGpuContext[b] > maxGpuContext[a] ? b : a), "f16" as KvType);
+  return { perTokenF16, trainedContext: trained, weightsBytes: fileBytes, overheadBytes: OVERHEAD, gpuBytes, rows, maxGpuContext, suggest: { type: best, context: reach ? goal : maxGpuContext[best] } };
+}
+
 /** A fetch function (the global one in the app, a stub in tests). */
 export type FetchLike = (url: string, init: { headers: Record<string, string>; signal?: AbortSignal; redirect: "follow" }) => Promise<Response>;
 
