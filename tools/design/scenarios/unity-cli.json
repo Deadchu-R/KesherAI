@@ -1,0 +1,329 @@
+{
+ "group": "מנועים · Engines",
+ "now": "2026-12-19T09:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/unity",
+   "json": {
+    "connected": false,
+    "projects": [
+     "D:/Games/Platformer"
+    ],
+    "queued": 2,
+    "offline": true,
+    "cli": true,
+    "active": "D:/Games/Platformer",
+    "latestBridge": "0.2.11",
+    "download": "https://example.invalid/kesher-unity"
+   }
+  },
+  {
+   "url": "**/api/unity/blueprints",
+   "json": {
+    "blueprints": [
+     {
+      "path": "Assets/Graphs/Door.asset",
+      "name": "Door",
+      "parent": "Script Graph",
+      "saved": true
+     },
+     {
+      "path": "Assets/Graphs/Enemy.asset",
+      "name": "Enemy",
+      "parent": "State Graph",
+      "saved": true
+     }
+    ],
+    "offline": true,
+    "project": "Platformer"
+   }
+  },
+  {
+   "url": "**/api/unity/queue",
+   "json": []
+  },
+  {
+   "url": "**/api/unity/sync",
+   "json": {
+    "waiting": 2,
+    "running": false,
+    "lastAt": {
+     "$ago": "12m"
+    }
+   }
+  },
+  {
+   "url": "**/api/unity/projects",
+   "json": {
+    "projects": [
+     {
+      "name": "Platformer",
+      "path": "D:/Games/Platformer",
+      "engine": "6000.0.32f1",
+      "added": true,
+      "active": true
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "UnityCli",
+   "title": "Unity CLI מחובר: הגרסה, העורכים המותקנים, פרויקט חדש, חלון CLI חי, פלטפורמת בילד ופתיחה ב-Unity",
+   "titleEn": "Unity CLI connected: its version, the installed editors, New project, Live CLI window, a build platform and Open in Unity",
+   "route": "#/unity",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/unity/cli",
+     "json": {
+      "cli": true,
+      "version": "1.2.0",
+      "editors": [
+       "6000.0.32f1",
+       "6000.1.4f1"
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".unity-cli"
+    },
+    {
+     "top": ".unity-cli"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "UnityCliNewProject",
+   "title": "Unity CLI › פרויקט חדש: שם, תיקייה, גרסת עורך, תבנית 3D/2D, פתיחה כשמוכן ומה צריך (רישיון)",
+   "titleEn": "Unity CLI › New project: name, folder, editor version, 3D/2D template, open when ready and what it needs (a licence)",
+   "route": "#/unity",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/unity/cli",
+     "json": {
+      "cli": true,
+      "version": "1.2.0",
+      "editors": [
+       "6000.0.32f1",
+       "6000.1.4f1"
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".unity-cli"
+    },
+    {
+     "top": ".unity-cli"
+    },
+    {
+     "click": ".unity-cli button.primary"
+    },
+    {
+     "wait": ".unity-new"
+    },
+    {
+     "fill": ".unity-new input[maxlength]",
+     "value": "SpaceRunner"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "UnityCliMaking",
+   "title": "Unity CLI יוצר פרויקט: \"יוצר את SpaceRunner… (כמה דקות)\" והכפתור נעול עד שמסיים",
+   "titleEn": "Unity CLI making a project: \"Making SpaceRunner… (a few minutes)\" and the button locked until it ends",
+   "route": "#/unity",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/unity/cli",
+     "json": {
+      "cli": true,
+      "version": "1.2.0",
+      "editors": [
+       "6000.0.32f1",
+       "6000.1.4f1"
+      ],
+      "job": {
+       "name": "SpaceRunner",
+       "path": "D:/Games/SpaceRunner",
+       "state": "running",
+       "startedAt": {
+        "$agoMs": "2m"
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".unity-cli"
+    },
+    {
+     "top": ".unity-cli"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "UnityCliFailed",
+   "title": "Unity CLI: יצירת הפרויקט נכשלה — הסיבה בשורה אחת",
+   "titleEn": "Unity CLI: making the project failed (the reason in one line)",
+   "route": "#/unity",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/unity/cli",
+     "json": {
+      "cli": true,
+      "version": "1.2.0",
+      "editors": [
+       "6000.0.32f1",
+       "6000.1.4f1"
+      ],
+      "job": {
+       "name": "SpaceRunner",
+       "path": "D:/Games/SpaceRunner",
+       "state": "failed",
+       "message": "אין רישיון Unity פעיל. היכנסו ל-Unity Hub פעם אחת ונסו שוב.",
+       "startedAt": {
+        "$agoMs": "6m"
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".unity-cli"
+    },
+    {
+     "top": ".unity-cli"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "UnityCliNotInstalled",
+   "title": "Unity CLI לא מותקן: חינמי, הפקודה הרשמית שתרוץ בחלון שרואים, וכפתור התקנה",
+   "titleEn": "Unity CLI not installed: free, the official command that runs in a window you can watch, and Install",
+   "route": "#/unity",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/unity/cli",
+     "json": {
+      "cli": false,
+      "editors": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".unity-cli"
+    },
+    {
+     "top": ".unity-cli"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "UnityCliEn",
+   "title": "Unity CLI (אנגלית): מחובר, העורכים, פרויקט חדש וחלון CLI חי",
+   "titleEn": "Unity CLI (English): connected, the editors, New project and the Live CLI window",
+   "route": "#/unity",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/unity/cli",
+     "json": {
+      "cli": true,
+      "version": "1.2.0",
+      "editors": [
+       "6000.0.32f1",
+       "6000.1.4f1"
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".unity-cli"
+    },
+    {
+     "top": ".unity-cli"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
