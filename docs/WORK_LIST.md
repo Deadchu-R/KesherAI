@@ -1304,8 +1304,16 @@ Total: 13 lines (S 4, M 7, L 2). Rough cost for all of B: 400-500k tokens.
 - ⬜ Landing page roeetal.com/KesherAI in the app's design, with API docs under it not built
 - ✅ Plugin dev mode, pnpm plugin:check, CONTRIBUTING walk-through (FUTURE_FEATURES)
 - ✅ Project index: code_map, find_symbol, find_assets cached by file time (FUTURE_FEATURES)
+- ⬜ Side-apps installer (r-20261215-173, idea from RecompLauncher, GPLv3 → ideas only; design in docs/SIDE_APPS_INSTALLER.md): one-click install of a side app from a pinned GitHub release, checksum checked, versions side by side with rollback, data backup before an update, update notices, works from the phone over remote (PC approves), no core dependency. Not built. Steps:
+  - ⬜ (S) catalog schema (`repo`, pinned `tag`, `sha256` per platform asset, data paths) + asset pick per platform; reuse `verifySha256` from plugin-store.ts; tests
+  - ⬜ (M) install into `<sideAppsDir>/<app>/<version>/` with `state.json` (current, previous, bad), switch and rollback (atomic rename), keep current + 2 older; zip/tar only, unpack paths checked; tests with a temp dir and a fake fetch
+  - ⬜ (S) back up the app's data paths before switching versions, pruned by age and size like game-backups.ts
+  - ⬜ (S) update check + one notice per new version, "now" / "when the PC is free" (not while the app or a game runs) / "skip this version"
+  - ⬜ (M) `routes/side-apps.ts` + a Side apps page (390 px, he/en, remote: phone asks, PC approves), design board
+  - ⬜ (S) run-reports (works / issues per version and hardware), local first; sharing waits for the hub
 
 ## Backlog 17 – Far future
+- ⬜ Gamer tools (note only, r-20261215-173, ideas from RecompLauncher; linked to the game-server idea r-20261215-168): a game library, save backups before every game update (the side-apps installer's backup step, Backlog 15), a Big Picture mode (controller/TV layout), player run-reports per version and hardware. Not built; comes after the side-apps installer.
 - ⬜ "Share a place from social media" (idea from the RYOKO app launch, Roee 06.12): share a Reel/post/story from Instagram etc. to KesherAI like to a friend (Android share target + phone), the local model + Gemini research identify the place (caption, location tag, visible text), pin it on a personal map sorted by category, city and country, then plan a trip from the saved places with an assistant that also suggests unsaved places that fit the trip's style; works for local places too (a coffee cart on the way to Jerusalem). Not built. First step: research via Gemini (competitors: RYOKO, Wanderlog, Pinterest/Google Maps lists; on-device place recognition; privacy: nothing leaves the PC except what Roee allows). Must also work in remote and in chat. (13.12 night: the research is queued as KesherAI#87, Deep Research; the Android share target already exists in apps/android/plugins/share.)
 - ⬜ Remote control of the computer with several monitors, as a plugin (like Google Remote Desktop) not built → moved up to 0b/0c (30.11)
 - ⬜ Anyone can host their own hub from KesherAI's hub builder, after the builder exists not built
