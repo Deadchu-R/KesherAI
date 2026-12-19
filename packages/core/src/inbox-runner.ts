@@ -181,8 +181,9 @@ export interface TaskInboxDeps {
      * `attach` is called once with a function that sends a user message into the running chat (the rescue hint).
      * `paths`: what the task may change; a write tool call outside them is refused when it is made (not at commit time).
      * `run`: the run's mark (who, which task, which branch): its chat is a run, kept out of the chat list (runs.ts).
+     * `thinking`: the run chat's thinking level (12-MP), when the executor sets one.
      */
-    run: (o: { worktree: string; title: string; prompt: string; model: string; signal: AbortSignal; onStep: (steps: number, step?: AgentStep) => void; attach?: (send: (text: string) => Promise<void>) => void; paths?: { allowed: readonly string[]; forbidden: readonly string[] }; run?: { executor: string; taskId: string; branch: string } }) => Promise<{ text: string }>;
+    run: (o: { worktree: string; title: string; prompt: string; model: string; thinking?: "low" | "high"; signal: AbortSignal; onStep: (steps: number, step?: AgentStep) => void; attach?: (send: (text: string) => Promise<void>) => void; paths?: { allowed: readonly string[]; forbidden: readonly string[] }; run?: { executor: string; taskId: string; branch: string } }) => Promise<{ text: string }>;
   };
   /**
    * Claude Code on this PC (claude-exec.ts; absent: none can run), signed in with the user's own subscription. `check`:
@@ -3589,6 +3590,8 @@ export class TaskInbox {
               title: `${icon} ${lane} · ${t.title}`.slice(0, 120),
               prompt,
               model,
+              // 12-MP: Gemini code's thinking level (its OpenAI-style endpoint takes reasoning_effort); the others keep their own.
+              ...(gem && model.startsWith("gemini/") && (this.gcode.thinking ?? "low") ? { thinking: (this.gcode.thinking ?? "low") as "low" | "high" } : {}),
               signal: run.ctl.signal,
               paths: { allowed: t.allowedPaths, forbidden: t.forbiddenPaths },
               run: { executor: t.runBy, taskId: t.id, branch: wt.branch },

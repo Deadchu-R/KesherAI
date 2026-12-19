@@ -103,10 +103,12 @@ export interface GeminiCodeSettings {
   dailyCap: number;
   /** Allow tasks to go to the free tier although it may train on prompts (only low-risk, non-security tasks). Default on. */
   freeTrainingOk?: boolean;
+  /** How much Gemini thinks per step (sent as `reasoning_effort`); "" or absent = Gemini's own. Default "low" (12-MP). */
+  thinking?: "" | "low" | "high";
 }
 
 /** Gemini code's defaults: on, a current Flash model, 30 tasks a day, training allowed for safe tasks. */
-export const GEMINI_CODE_DEFAULTS: GeminiCodeSettings = { enabled: true, model: "gemini/gemini-2.5-flash", dailyCap: 30, freeTrainingOk: true };
+export const GEMINI_CODE_DEFAULTS: GeminiCodeSettings = { enabled: true, model: "gemini/gemini-2.5-flash", dailyCap: 30, freeTrainingOk: true, thinking: "low" };
 
 /**
  * Settings > Task inbox > Gemini chat (config `taskInbox.geminiChat`; docs/GEMINI_MCP.md, "Code"): a Gemini chat agent that

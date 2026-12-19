@@ -22,3 +22,11 @@ test("thinkingFields maps a level to chat template flags or reasoning_effort", (
   assert.deepEqual(thinkingFields("low", false), { reasoning_effort: "low" });
   assert.deepEqual(thinkingFields("off", false), {});
 });
+
+test("thinkingLevels: Gemini 2.5 and later on the Gemini connection take low/high; other cloud models none", () => {
+  assert.deepEqual(thinkingLevels("gemini", "gemini-2.5-flash", "cloud"), ["low", "high"]);
+  assert.deepEqual(thinkingLevels("gemini", "models/gemini-3-pro-preview", "cloud"), ["low", "high"]);
+  assert.deepEqual(thinkingLevels("gemini", "gemini-2.0-flash", "cloud"), []);
+  assert.deepEqual(thinkingLevels("openrouter", "google/gemini-2.5-flash", "cloud"), []);
+  assert.deepEqual(thinkingFields("low", false), { reasoning_effort: "low" });
+});

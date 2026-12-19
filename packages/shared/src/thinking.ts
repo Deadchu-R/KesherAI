@@ -20,6 +20,9 @@ export const THINKING_LEVELS: readonly ThinkingLevel[] = ["off", "low", "high"];
  */
 const REASONING = /qwen3(?![\w.-]*(?:coder|instruct))|qwq|deepseek-?r1|gpt-oss|magistral|phi-?4[\w-]*reasoning|glm-?4\.[5-9]|glm-?[5-9]|smollm3|exaone-?deep|granite[\w.-]*thinking|thinking|seed-oss|hermes-?4|nemotron[\w.-]*(?:nano|super)|dictalm[\w.-]*nemotron/i;
 
+/** Gemini models that think and take a reasoning effort (2.5 and later). */
+const GEMINI_THINKS = /(?:^|\/)(?:models\/)?gemini-(?:2\.5|[3-9](?:\.\d+)?)-/i;
+
 /**
  * Whether a model is known to think before it answers.
  *
@@ -39,7 +42,10 @@ export function isReasoningModel(name: string): boolean {
  * @returns The levels, or an empty list when the picker should be hidden.
  */
 export function thinkingLevels(providerId: string, name: string, location?: "local" | "server" | "cloud"): ThinkingLevel[] {
-  if (location === "cloud" || providerId.startsWith("agent") || !isReasoningModel(name)) return [];
+  // Gemini 2.5 and later on the Gemini connection: its OpenAI-style endpoint takes `reasoning_effort` (12-MP: Gemini
+  // code's level). Other cloud models are left as they are.
+  if (location === "cloud") return providerId === "gemini" && GEMINI_THINKS.test(name) ? ["low", "high"] : [];
+  if (providerId.startsWith("agent") || !isReasoningModel(name)) return [];
   // llama.cpp servers can turn thinking off; the quick-answer engines (quick-gpu, quick-cpu) are llama.cpp too, and an
   // ask without think must get it off, or a thinking model spends every token thinking (Roee 14.12).
   return providerId === "llamacpp" || providerId.startsWith("quick-") ? [...THINKING_LEVELS] : ["low", "high"];
