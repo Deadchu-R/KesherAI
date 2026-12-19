@@ -75,7 +75,9 @@ export interface ProviderToolChatRequest {
    */
   slotKind?: SlotKind;
   /** Local reasoning models: how much to think (shared thinking.ts); unset leaves the model's default. */
-  thinking?: ThinkingLevel;
+      thinking?: ThinkingLevel;
+      /** llama.cpp only: cap on thinking tokens when thinking is on; ignored by other providers. */
+      maxThinkingTokens?: number;
   /**
    * llama.cpp only: write one call of the tool `name` whose arguments must fit `schema` (sent as `json_schema`, so the
    * server's grammar only lets valid JSON out). The turn is sent without tools and comes back as that one tool call.
@@ -119,6 +121,8 @@ export interface ProviderChatRequest {
   maxTokens?: number;
   /** Local reasoning models: how much to think; `off` asks for a short direct answer. Unset leaves the model's default. */
   thinking?: ThinkingLevel;
+  /** llama.cpp only: cap on thinking tokens when thinking is on; ignored by other providers. */
+  maxThinkingTokens?: number;
 }
 
 /** Input to {@link Provider.generateImage}. */
