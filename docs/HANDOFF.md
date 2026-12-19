@@ -3,6 +3,11 @@
 A long chat makes Claude re-read everything on every message. Everything needed lives in git and in Claude's memory,
 so a new chat starts from a few small files.
 
+## Current priority (Roee 19.12)
+- First 0a – אוטונומיה; then 16 – עיצוב מחדש together with a Rust rewrite (they go together). Deep research #103 (broad move to Rust, maybe GPUI) is queued for Gemini.
+- Until that Rust decision: keep making design boards, but do not implement the redesign in the current React/Electron code.
+- Order of categories otherwise as in WORK_LIST "Order of work by whole categories".
+
 ## Standing rules added 11-14.12 (also in AGENT_BRIEF for every agent)
 - Design look (Roee 9.12): every screen follows docs/DESIGN_RULES.md (tokens, spacing, type, radii, states, RTL); Gemini's boards are the reference and the brief for a new board starts with "follow docs/DESIGN_RULES.md".
 - Cloud tasks any hour; local-model work only 23:00-08:00 and no local model loaded from 08:00; a game always wins.

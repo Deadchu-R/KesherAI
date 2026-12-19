@@ -169,6 +169,9 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ⬜ 3-RS "Continue what was running" from the chat: list the card's items, Continue / Drop one.
 
 ## Order of work by whole categories (Roee 28.11 11:42)
+**Current priority (Roee 19.12, overrides the order below until changed):** first 0a – אוטונומיה, then 16 – עיצוב מחדש
+together with a Rust rewrite (the two go together). Deep research #103 (a broad move to Rust, maybe GPUI) is queued for
+Gemini. Until the Rust decision: design boards go on, but no redesign is implemented in the current React/Electron code.
 **The one category list (Roee 14.12: one numbering, here only; HANDOFF and every report use these numbers). Same order
 as the task inbox's dispatcher (packages/shared/src/task-category.ts `TASK_CATEGORIES`; its id in brackets).**
 0a – אוטונומיה Autonomy (incl. 0a2, the architecture audit) · 0b – שליטה מרחוק Remote control · 0c – אישורים מהשעון Watch approvals ·
