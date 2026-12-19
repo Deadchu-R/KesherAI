@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { estimateTaskSteps, researchParts } from "./task-steps.js";
+import { budgetKindOf, budgetNudgeDue, budgetNudgeText, estimateTaskSteps, researchParts, taskTokenBudget, TASK_BUDGET_NUDGE_FACTOR, TASK_TOKEN_BUDGET } from "./task-steps.js";
 
 const base = { runBy: "antigravity", maxFiles: 4, goal: "x".repeat(100), check: "" } as const;
 
@@ -47,4 +47,60 @@ test("a summary task (no check field, as /api/task-inbox?fields=summary sends it
 test("a summary-list task without its check is estimated like an empty check (no crash)", () => {
   const { check: _drop, ...noCheck } = base;
   assert.equal(estimateTaskSteps(noCheck), estimateTaskSteps(base));
+});
+
+test("the kind comes from the task's words: bugfix, feature, research, docs, other", () => {
+  assert.equal(budgetKindOf("Fix the crash on startup"), "bugfix");
+  assert.equal(budgetKindOf("תיקון באג במסך הצ'אט"), "bugfix");
+  assert.equal(budgetKindOf("Add a new screen for designs"), "feature");
+  assert.equal(budgetKindOf("Research the options for token budgeting"), "research");
+  assert.equal(budgetKindOf("מחקר: איפה שומרים את התקציב"), "research");
+  assert.equal(budgetKindOf("Update the README and the changelog"), "docs");
+  assert.equal(budgetKindOf("something with no keyword"), "other");
+  // Docs is checked first: a docs task that also says "fix" is still docs.
+  assert.equal(budgetKindOf("docs: fix the readme"), "docs");
+});
+
+test("the budget of a kind, grown by the step estimate but never below half or above double", () => {
+  assert.equal(taskTokenBudget({ kind: "bugfix" }), TASK_TOKEN_BUDGET.bugfix);
+  assert.equal(taskTokenBudget({ kind: "feature" }), TASK_TOKEN_BUDGET.feature);
+  assert.equal(taskTokenBudget({ kind: "unknown-kind" }), TASK_TOKEN_BUDGET.other);
+  // 12 steps is the budget's own size.
+  assert.equal(taskTokenBudget({ kind: "bugfix", steps: 12 }), 15_000);
+  assert.equal(taskTokenBudget({ kind: "bugfix", steps: 6 }), 7_500);
+  assert.equal(taskTokenBudget({ kind: "bugfix", steps: 2 }), 7_500);
+  assert.equal(taskTokenBudget({ kind: "bugfix", steps: 60 }), 30_000);
+  assert.equal(taskTokenBudget(), TASK_TOKEN_BUDGET.other);
+});
+
+test("a simulated loop: the nudge is due once, at 2.5x, only with no accepted edit", () => {
+  const budget = taskTokenBudget({ kind: "bugfix", steps: 4 });
+  let used = 0;
+  let nudged = false;
+  let nudges = 0;
+  let acceptedEdit = false;
+  // A runaway loop that only reads and edits files that never get accepted.
+  for (let turn = 0; turn < 40; turn++) {
+    used += 1000;
+    if (budgetNudgeDue(used, budget, acceptedEdit, nudged)) {
+      nudged = true;
+      nudges++;
+      assert.match(budgetNudgeText(false, used, budget), /Token budget exceeded/);
+      assert.match(budgetNudgeText(true, used, budget), /חריגה מתקציב הטוקנים/);
+    }
+  }
+  assert.equal(nudges, 1, "one nudge only");
+  assert.equal(used, 40_000);
+  assert.ok(used > budget * TASK_BUDGET_NUDGE_FACTOR);
+  // With an accepted edit along the way, no nudge at all.
+  let nudges2 = 0;
+  let used2 = 0;
+  for (let turn = 0; turn < 40; turn++) {
+    used2 += 1000;
+    if (turn === 3) acceptedEdit = true;
+    if (budgetNudgeDue(used2, budget, acceptedEdit, nudged)) nudges2++;
+  }
+  assert.equal(nudges2, 0);
+  // A healthy loop that never passes the budget: no nudge.
+  assert.equal(budgetNudgeDue(budget, budget, false, false), false);
 });

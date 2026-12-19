@@ -151,3 +151,80 @@ export function describeStep(s: Pick<StepNote, "tool" | "target" | "error">, he:
   else line = he ? `משתמש בכלי ${s.tool}${t}` : `Using ${s.tool}${t}`;
   return s.error ? `${line} ${he ? "(נכשל)" : "(failed)"}` : line;
 }
+
+/**
+ * A task kind for the token budget (docs/research/SYNTHESIS-2026-11-22.md, CH-5 / c-38 B6): what the task mostly
+ * asks for, from its `kind` when the caller has one, else a guess from its words.
+ */
+export type TaskBudgetKind = "bugfix" | "feature" | "research" | "docs" | "other";
+
+/** How much a task of each kind is expected to use, in tokens (input + output, summed over its turns). */
+export const TASK_TOKEN_BUDGET: Readonly<Record<TaskBudgetKind, number>> = {
+  bugfix: 15_000,
+  feature: 40_000,
+  research: 20_000,
+  docs: 20_000,
+  other: 25_000,
+};
+
+/** When a task has used this much of its budget without an accepted edit, it gets one reflection nudge. */
+export const TASK_BUDGET_NUDGE_FACTOR = 2.5;
+
+/**
+ * The kind of a task from its words (its title, goal and category), when nothing says it.
+ *
+ * @param text - The task's words (title, goal, category text).
+ * @returns The kind, `other` when nothing matches.
+ */
+export function budgetKindOf(text: string): TaskBudgetKind {
+  const t = text.toLowerCase();
+  if (/\b(docs?|readme|changelog|guide)\b|תיעוד|מסמכים?|ערכ(?:ה|ך) אתח(?:יל|ון)?/i.test(t)) return "docs";
+  if (/\b(research|investigate|compare|report)\b|מחקר|לברר|לבדוק את האופציות|השוואה/i.test(t)) return "research";
+  if (/\b(fix|bug|broken|error|crash|fails?|regression)\b|תיקון|באג|שבור|נפילה|תקלה/i.test(t)) return "bugfix";
+  if (/\b(add|build|create|new|implement|feature|screen|page)\b|להוסיף|לבנות|ליצור|לפתח|מסך|ממשק|פיצ'?ר/i.test(t)) return "feature";
+  return "other";
+}
+
+/**
+ * The token budget of a task: its kind's budget, grown with its step estimate (a small task that needs 4 steps does
+ * not need a feature's budget).
+ *
+ * @param t - The kind ({@link budgetKindOf}), and the step estimate when there is one.
+ * @returns Tokens: the kind's budget scaled by steps/12, between half and double of it.
+ */
+export function taskTokenBudget(t: { kind?: TaskBudgetKind | string; steps?: number } = {}): number {
+  const own = t.kind && (TASK_TOKEN_BUDGET as Record<string, number>)[t.kind] !== undefined ? (TASK_TOKEN_BUDGET as Record<string, number>)[t.kind!]! : undefined;
+  const base = own ?? TASK_TOKEN_BUDGET.other;
+  // A task estimated at about 12 steps is the budget's own size; smaller needs less, larger needs more (at most double).
+  const scale = t.steps ? Math.min(2, Math.max(0.5, t.steps / 12)) : 1;
+  return Math.round(base * scale);
+}
+
+/**
+ * Whether a task should get its one reflection nudge (c-38 B6): it is past 2.5× its budget and it still has no
+ * accepted file edit.
+ *
+ * @param used - Tokens the task has used so far.
+ * @param budget - Its budget ({@link taskTokenBudget}).
+ * @param acceptedEdit - An accepted file edit (or a passing check) happened since it started.
+ * @param alreadyNudged - The nudge was already given.
+ * @returns Nudge now.
+ */
+export function budgetNudgeDue(used: number, budget: number, acceptedEdit: boolean, alreadyNudged: boolean): boolean {
+  return !alreadyNudged && !acceptedEdit && used > budget * TASK_BUDGET_NUDGE_FACTOR;
+}
+
+/**
+ * The words of the reflection nudge, sent to the model once (non-blocking): step back and aim at the blockers.
+ *
+ * @param he - Hebrew (else English).
+ * @param used - Tokens used so far (shown rounded to thousands).
+ * @param budget - The task's budget.
+ * @returns The text the model sees.
+ */
+export function budgetNudgeText(he: boolean, used: number, budget: number): string {
+  const k = (n: number) => Math.round(n / 1000);
+  return he
+    ? `[KesherAI] חריגה מתקציב הטוקנים: המשימה הזו השתמשה ב-${k(used)}K טוקנים מתוך תקציב של ${k(budget)}K, בלי אף עריכה שהתקבלה. עצור, סכם מה חוסם אותך, ועשה תיקון ישיר וקצר אחד.`
+    : `[KesherAI] Token budget exceeded: this task used ${k(used)}K of its ${k(budget)}K budget with no accepted edit. Step back, summarize the blockers, and make one direct short fix.`;
+}
