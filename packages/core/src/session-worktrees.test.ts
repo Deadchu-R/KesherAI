@@ -215,7 +215,12 @@ test("the sweep: a closed task's worktree goes at once, idle task runs lose only
     for (const w of [idle, busy, chat]) await mkdir(join(w.path, "node_modules", "pkg"), { recursive: true });
     await mkdir(join(idle.path, "packages", "core", "node_modules", "x"), { recursive: true });
     const o = { isBusy: (p: string) => p.includes("-r-20261214-70-"), isClosed: (p: string) => p.includes("-r-20261208-36-"), maxWithDeps: 0 };
+    // The preview (3-WT, the chat's worktree_cleanup) names the same folders and removes nothing.
+    const preview = await sweepWorktrees(repo, git, { ...o, preview: true });
+    assert.equal(existsSync(closed.path), true, "preview: nothing removed");
+    assert.equal(existsSync(join(idle.path, "node_modules")), true, "preview: packages stay");
     const gone = await sweepWorktrees(repo, git, o);
+    assert.deepEqual(preview.map((g) => `${g.path}|${!!g.deps}`).sort(), gone.map((g) => `${g.path}|${!!g.deps}`).sort());
     assert.equal(existsSync(closed.path), false, "closed: removed without the day's wait");
     const leaf = (p: string) => p.split(/[\\/]/).pop();
     assert.ok(gone.some((g) => leaf(g.path) === leaf(closed.path) && !g.deps));

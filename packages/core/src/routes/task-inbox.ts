@@ -438,6 +438,12 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
 
   // "Stop what is stuck": the last stops for no progress (stuck-stops.ts), for the settings row, the chat card and the phone.
   app.get("/api/task-inbox/stuck-stops", async () => ({ stops: (await s.stuckStops?.recent()) ?? [] }));
+  // The worktree cleanup (3-WT): what it would remove now and its last run; POST runs it now (same guards as the timer).
+  app.get("/api/task-inbox/worktrees/sweep", async () => inbox.worktreeSweepView());
+  app.post("/api/task-inbox/worktrees/sweep", async () => {
+    const removed = await inbox.sweepWorktreesOnce();
+    return { removed: removed.length, ...(await inbox.worktreeSweepView()) };
+  });
   app.put<{ Body: Record<string, unknown> }>("/api/task-inbox/settings", async (req, reply) => {
     const b = req.body ?? {};
     const cur = s.config.taskInbox;

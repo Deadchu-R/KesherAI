@@ -262,6 +262,8 @@ export interface SweepOptions {
   isClosed?: (path: string) => boolean;
   /** The time (ms). */
   now?: number;
+  /** Only say what would go (the chat's and the page's preview): nothing is removed and git is not pruned. */
+  preview?: boolean;
   /** How old a finished worktree or a leftover folder must be before it goes; default 1 day. */
   minAgeMs?: number;
   /** How long an idle worktree keeps its packages (node_modules, rebuilt at the next run); default 1 day. */
@@ -325,7 +327,7 @@ export async function dropDeps(path: string): Promise<boolean> {
  * @param repo - The repo root.
  * @param git - Runs git.
  * @param o - See {@link SweepOptions}.
- * @returns What was removed.
+ * @returns What was removed (with `preview`: what would be removed; a removal git or the disk then refuses still shows).
  */
 export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {}): Promise<SweptWorktree[]> {
   const now = o.now ?? Date.now();
@@ -362,12 +364,14 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
         const dirty = (await git(path, ["status", "--porcelain"]).catch(() => "x")).trim();
         if (dirty || !onRemote) continue;
       }
-      await git(repo, ["worktree", "remove", "--force", path]).catch(() => "");
-      if (existsSync(path) && !(await removeFolder(path))) continue;
+      if (!o.preview) {
+        await git(repo, ["worktree", "remove", "--force", path]).catch(() => "");
+        if (existsSync(path) && !(await removeFolder(path))) continue;
+      }
     }
     removed.push({ path, ...(branch ? { branch } : {}) });
   }
-  await git(repo, ["worktree", "prune"]).catch(() => "");
+  if (!o.preview) await git(repo, ["worktree", "prune"]).catch(() => "");
   // Orphans: folders directly under a worktrees folder that git has forgotten (a pushed branch kept the work).
   for (const root of roots) {
     for (const d of await readdir(root).catch(() => [])) {
@@ -375,7 +379,7 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
       if (known.has(real(path)) || o.isBusy?.(path)) continue;
       const touched = await stat(path).then((st) => (st.isDirectory() ? st.mtimeMs : undefined)).catch(() => undefined);
       if (touched === undefined || now - touched < minAge) continue;
-      if (await removeFolder(path)) removed.push({ path, orphan: true });
+      if (o.preview || (await removeFolder(path))) removed.push({ path, orphan: true });
     }
   }
   // Packages of idle folders: after a day, beyond the newest few, or all when the drive runs low.
@@ -390,14 +394,14 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
       // Pool slots keep their packages (that is what makes the next start quick) unless the drive runs low.
       // Only a task run's folder (`<lane>-<task id>-<try>`): a code chat's worktree may be in use without a task knowing.
       if (!TASK_RUN_FOLDER.test(d) && !(low && d.startsWith("pool-"))) continue;
-      if (o.isBusy?.(path) || !existsSync(join(path, "node_modules"))) continue;
+      if (o.isBusy?.(path) || !existsSync(join(path, "node_modules")) || removed.some((r) => !r.deps && real(r.path) === real(path))) continue;
       const touched = await stat(path).then((st) => (st.isDirectory() ? st.mtimeMs : undefined)).catch(() => undefined);
       if (touched !== undefined) withDeps.push({ path, touched });
     }
     withDeps.sort((x, y) => y.touched - x.touched);
     for (const [i, w] of withDeps.entries()) {
       if (!low && i < keep && now - w.touched < depsAfter) continue;
-      if (await dropDeps(w.path)) removed.push({ path: w.path, deps: true });
+      if (o.preview || (await dropDeps(w.path))) removed.push({ path: w.path, deps: true });
     }
   }
   return removed;
