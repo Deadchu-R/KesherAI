@@ -125,3 +125,21 @@ export function solidify(mesh, thickness, o = {}) {
   if (N) out.normals = N;
   return out;
 }
+
+/**
+ * What the live Solidify modifier draws next to the part: `solidify`'s result without the copy of the part's own surface
+ * (that copy lies exactly on the part, which stays as it is and is still the one picked and edited): the new skin and the
+ * walls. With `outward` the part's surface is the turned-over copy (the second set of triangles); else the first.
+ *
+ * @param r - `solidify`'s result.
+ * @param outward - The same `outward` it was made with.
+ * @returns A new index (Uint32Array) over `r.positions`.
+ */
+export function shellIndex(r, outward = false) {
+  const tc = r.trisBefore, I = r.index;
+  if (!outward) return I.slice(tc * 3);
+  const out = new Uint32Array(I.length - tc * 3);
+  out.set(I.subarray(0, tc * 3));
+  out.set(I.subarray(tc * 6), tc * 3);
+  return out;
+}

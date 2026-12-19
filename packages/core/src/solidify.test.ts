@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser module (no types)
-import { LIMITS, SolidifyError, solidify } from "../../../plugins/model-editor/ui/solidify.js";
+import { LIMITS, SolidifyError, shellIndex, solidify } from "../../../plugins/model-editor/ui/solidify.js";
 
 type Mesh = { positions: Float32Array; index: Uint32Array; uv?: Float32Array; normals?: Float32Array };
 type Out = Mesh & { trisBefore: number; trisAfter: number; borders: number };
@@ -94,4 +94,18 @@ test("junk is refused with a code", () => {
   const before = Array.from(input.positions);
   solidify(input, 0.1);
   assert.deepEqual(Array.from(input.positions), before, "the input is never changed");
+});
+
+test("shellIndex: the new skin and the walls without the copy of the part's own surface", () => {
+  // One triangle: 2 skins of 1 triangle and 3 walls of 2 triangles.
+  const mesh = { positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]) };
+  for (const outward of [false, true]) {
+    const r = solidify(mesh, 0.1, { outward });
+    const s = shellIndex(r, outward);
+    assert.equal(s.length, (r.trisAfter - r.trisBefore) * 3);
+    // No triangle of the shell is the part's own surface (corners 0, 1, 2 in its order).
+    for (let f = 0; f < s.length / 3; f++) assert.notDeepEqual([...s.subarray(f * 3, f * 3 + 3)], [0, 1, 2]);
+    // The new skin (corners 3..5) is in it.
+    assert.ok([...s].some((v) => v >= 3 && v < 6));
+  }
 });

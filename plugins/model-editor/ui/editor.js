@@ -26,7 +26,7 @@ import { AXES as UV_AXES, MODES as UV_MODES, UvError, checkerPixels, packUV, pro
 import { drawUv } from "./uv-view.js";
 import { CollisionError, collisionFromWords, collisionName, collisionShape, shapeMesh } from "./collision.js";
 import { LodError, decimate, lodFromWords } from "./lod.js";
-import { SolidifyError, solidify } from "./solidify.js";
+import { SolidifyError, shellIndex, solidify } from "./solidify.js";
 import { CleanError, analyze as analyzeMesh, cleanMesh, fillHoles, flipWinding, removeLoose, meshSize, opFromWords as cleanFromWords, orientNormals, recalcNormals } from "./mesh-clean.js";
 import { canParent, depthOf, dropParent, dropZone, parentOptions, reexpressKeys } from "./rig.js";
 import { advance, animationChatMessages, autoKey, curveGraph, easePath, eulerToQuat, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
@@ -76,7 +76,7 @@ const HE = {
   texPromptPh: "✨ טקסטורה ממילים: עץ אלון ישן, קטיפה אדומה…", texAi: "✨", texMaking: "מודל התמונות מצייר טקסטורה… (במחשב)", texDone: "הטקסטורה החדשה על החלק", needWords: "כתוב איזו טקסטורה",
   partsInstalling: "מנוע החלקים עוד יורד; נסה שוב כשיסיים.", partsWorking: "מחלק לפי משמעות במחשב… (P3-SAM, יכול לקחת דקה)", partsReady: "מנוע החלקים מוכן: בחר חלק ו'לפי משמעות (AI)' שוב.", partsFailed: "ההתקנה של מנוע החלקים נעצרה", partsInstalling2: "מוריד את מנוע החלקים…",
   parentL: "הורה", boneAdd: "🦴 הוסף עצם", boneSkin: "שיוך משקלים לחלק", boneClear: "נקה עצמות", boneNone: "בחר חלק והוסף עצם קודם", boneMax: "זה המספר המרבי של עצמות במבנה אחד", boneAdded: (n) => `יש ${n} עצמות`, boneNameL: "שם העצם", boneRadiusL: "רדיוס", boneDelL: "מחק עצם", boneDupName: "יש כבר עצם בשם הזה", boneListL: "העצמות", boneKeyOf: "מפתחות העצם", boneTurnL: "סיבוב (מעלות)", boneMoveL: "הזזה", boneTurnX: "סיבוב X", boneTurnY: "סיבוב Y", boneTurnZ: "סיבוב Z", boneMoveX: "הזזה X", boneMoveY: "הזזה Y", boneMoveZ: "הזזה Z", boneTall: "הצורה גדולה לתצוגה חיה; האנימציה תישמר בקובץ", boneCleared: "העצמות נמחקו", boneNoMesh: "בחר חלק עם צורה (מש)", boneBig: "הצורה גדולה מדי לשיוך כאן", boneDone: (v, u, b, f) => `שויכו ${v} קודקודים · ${u} מתוך ${b} עצמות בשימוש${f ? ` · ${f} הוצמדו לעצם הקרובה` : ""}`, dragParent: "גרור על חלק כדי לשים את זה תחתיו", parentNone: "— ללא (רמה עליונה) —", parentKeys: "המפתחות שלו הועברו להורה החדש, התנועה נראית אותו דבר.", animBtn: "🎞 אנימציה", animKey: "◆ הגדר מפתח", animKeyAgain: "◆ עדכן מפתח", animDel: "מחק מפתח", animDurL: "אורך (שנ׳)", animAuto: "מפתוח אוטומטי", animLoop: "לולאה", animPromptPh: "✨ תאר: להסתובב 360° בשתי שניות…", animBusy: "המודל מאנמט…", animNone: "המודל לא החזיר מפתחות. נסה לנסח אחרת.", animH: "אנימציה", animPrev: "מפתח קודם", animNext: "מפתח הבא", animPlay: "ניגון", animScrub: "זמן", animEase: "מעבר", eLinear: "ישר", eEase: "חלק", eInOut: "האצה והאטה", eStep: "צעד", chRx: "סיבוב X", chRy: "סיבוב Y", chRz: "סיבוב Z", chSx: "גודל X", chSy: "גודל Y", chSz: "גודל Z", animChL: "ערוץ להצגה", animCurveL: "עקומת האנימציה", eLinearL: "ישר", eEaseL: "האצה והאטה", eInL: "האצה", eOutL: "האטה", eHoldL: "צעד", eIn: "האצה", eOut: "האטה", eHold: "החזקה",
-  modsH: "מודיפיירים", modPromptPh: "✨ תאר: מראה על x ואז 4 עותקים…", modBusy: "המודל משנה את המודיפיירים…", modNone: "המודל לא החזיר מודיפיירים. נסה לנסח אחרת.", addMod: "＋ הוספה…", mMirror: "מראה", mArray: "מערך", mSmooth: "הצללה חלקה", mScale: "גודל", mSubdiv: "חלוקה והחלקה", levels: "רמות", axisBar: "נעילת ציר", axisFree: "ציר חופשי", axis: "ציר", count: "כמות", gap: "רווח", on: "פעיל", up: "למעלה", down: "למטה", remove: "הסר",
+  modsH: "מודיפיירים", modPromptPh: "✨ תאר: מראה על x ואז 4 עותקים…", modBusy: "המודל משנה את המודיפיירים…", modNone: "המודל לא החזיר מודיפיירים. נסה לנסח אחרת.", addMod: "＋ הוספה…", mMirror: "מראה", mArray: "מערך", mSmooth: "הצללה חלקה", mScale: "גודל", mSubdiv: "חלוקה והחלקה", mSolid: "עובי (Solidify)", solidThickL: "עובי %", solidOutL: "כלפי חוץ", levels: "רמות", axisBar: "נעילת ציר", axisFree: "ציר חופשי", axis: "ציר", count: "כמות", gap: "רווח", on: "פעיל", up: "למעלה", down: "למטה", remove: "הסר",
   kF: "מסגור החלק הנבחר", kHome: "כל המודל", kH: "הסתרת החלק", kAltH: "הצגת הכל", kW: "תיל (wireframe)", kUndo: "ביטול", tooBig: "המודל גדול מ-50MB",
   stopFollow: "הפסק", following: "עוקב אחרי", guestMark: "(אורח)", guestWait: "מחכה שהבעלים יפתח את הסצנה הזאת… תצטרף לבד כשהוא בפנים.", guestFull: "יש כבר שישה אורחים בסצנה. נסה שוב עוד מעט.", lockedBy: "נעול על ידי {name}: אי אפשר לבחור אותו.", guestOnly: "אורחים רק מסתכלים ועוקבים: שום דבר לא זז מכאן.",
   dragChip: "{name} מזיז", dragHeld: "{name} מזיז את זה עכשיו: אפשר להזיז כשישחרר.",
@@ -1503,13 +1503,17 @@ document.querySelectorAll("[data-shade]").forEach((b) => (b.onclick = () => shad
 
 // ---------- modifiers: generated from the object, never changing it (3ds Max's stack, Blender's modifiers) ----------
 /** What each modifier adds or changes, in the stack's order; the results live in a child group named "⚙ modifiers". */
-const MOD_NAMES = { mirror: ["mMirror", "Mirror"], array: ["mArray", "Array"], smooth: ["mSmooth", "Smooth shading"], scale: ["mScale", "Scale"], subdiv: ["mSubdiv", "Subdivision"] };
+const MOD_NAMES = { mirror: ["mMirror", "Mirror"], array: ["mArray", "Array"], smooth: ["mSmooth", "Smooth shading"], scale: ["mScale", "Scale"], subdiv: ["mSubdiv", "Subdivision"], solidify: ["mSolid", "Solidify"] };
 function applyMods(obj) {
   obj.getObjectByName("⚙ modifiers")?.removeFromParent();
   const stack = obj.userData.mods ?? [];
   const plan = planStack(stack, sizeOf(obj));
   // Subdivision rounds the object's own meshes first, so the copies made below are rounded too.
   obj.traverse((o) => { if (o.isMesh && !o.userData.generated && o.name !== "⚙ modifiers") roundMesh(o, plan.subdiv); });
+  // Solidify after the rounding: each own mesh gets a generated shell (new skin and walls) as its child, so copies get it too.
+  const own = [];
+  obj.traverse((o) => { if (o.isMesh && !o.userData.generated && o.name !== "⚙ modifiers") own.push(o); });
+  for (const o of own) shellMesh(o, plan.solid);
   // Shading first: it changes the object's own normals (and is undone by turning it off).
   obj.traverse((o) => { if (o.isMesh && o.name !== "⚙ modifiers") [].concat(o.material).forEach((m) => { m.flatShading = !plan.smooth && !!o.userData.wasFlat; m.needsUpdate = true; }); });
   // The scale modifier's own share: the object's parts grow about its centre (their first look is kept to come back to).
@@ -1572,6 +1576,32 @@ function roundMesh(mesh, want) {
   if (st.levels > 0) mesh.userData.subdLevels = st.levels; else delete mesh.userData.subdLevels;
   subdState.set(mesh, st);
 }
+/**
+ * The live Solidify modifier on one mesh: its shell (solidify.js, without the copy of its own surface) as a generated
+ * child named "⚙ shell" with the same material, made again from the mesh as it is now; removed when `solid` is null. A
+ * mesh with bones or several materials, or too big for one go, is left thin (a message says why).
+ */
+function shellMesh(mesh, solid) {
+  const old = mesh.children.find((c) => c.name === "⚙ shell");
+  if (old) { old.removeFromParent(); old.geometry.dispose(); }
+  if (!solid) return;
+  const p = plainOf(mesh);
+  if (!p.mesh) return msg(p.why === "skin" ? T("solidSkin", "This part has bones; add thickness before adding bones") : T("solidBad", "This part cannot be thickened"), true);
+  try {
+    const r = solidify(p.mesh, Math.max(1e-6, solid.share * meshSize(p.mesh.positions)), { outward: solid.outward });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(r.positions, 3));
+    if (r.uv) geo.setAttribute("uv", new THREE.BufferAttribute(r.uv, 2));
+    geo.setIndex(new THREE.BufferAttribute(shellIndex(r, solid.outward), 1));
+    if (r.normals) geo.setAttribute("normal", new THREE.BufferAttribute(r.normals, 3)); else geo.computeVertexNormals();
+    const s = new THREE.Mesh(geo, mesh.material);
+    s.name = "⚙ shell";
+    s.userData.generated = true;
+    mesh.add(s);
+  } catch (e) {
+    msg(e instanceof SolidifyError && e.code === "big" ? T("solidBig", "Too many triangles here; use the chat") : T("solidBad", "This part cannot be thickened"), true);
+  }
+}
 /** The object's own size (its meshes' bounds, before any scale), as {x, y, z}. */
 function sizeOf(obj) {
   const box = new THREE.Box3();
@@ -1613,6 +1643,16 @@ function renderMods() {
       // Levels 1 to 3 (each makes four triangles from one); too big a mesh is refused with a message.
       const n = document.createElement("input"); n.type = "number"; n.min = String(LIMITS.levels[0]); n.max = String(LIMITS.levels[1]); n.value = String(m.levels);
       field("levels", T("levels", "Levels"), n);
+    } else if (m.kind === "solidify") {
+      // The thickness as a % of the part's size (0.1 to 50), and which side the new skin goes.
+      const n = document.createElement("input"); n.type = "number"; n.step = "0.5"; n.min = String(LIMITS.thickness[0] * 100); n.max = String(LIMITS.thickness[1] * 100); n.value = String(+(m.thickness * 100).toFixed(2));
+      const l = document.createElement("label"); l.append(T("solidThickL", "Thickness %"), n);
+      n.onchange = () => setStack(updateModifier(mods, i, { thickness: Number(n.value) / 100 }));
+      li.append(l);
+      const o = document.createElement("input"); o.type = "checkbox"; o.checked = m.outward;
+      const lo = document.createElement("label"); lo.append(o, T("solidOutL", "Outward"));
+      o.onchange = () => setStack(updateModifier(mods, i, { outward: o.checked }));
+      li.append(lo);
     } else if (m.kind !== "smooth") {
       const ax = document.createElement("select");
       AXES.forEach((a) => { const o = document.createElement("option"); o.value = a; o.textContent = a.toUpperCase(); ax.append(o); });

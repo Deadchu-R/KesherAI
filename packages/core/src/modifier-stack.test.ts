@@ -105,3 +105,17 @@ test("subdivStep: from the first shape when it is kept, only forwards when the f
   assert.equal(subdivStep({ base: false, levels: 2 }, 1), null);
   assert.deepEqual(subdivStep({ base: true, levels: 0 }, 99), { from: "base", levels: LIMITS.levels[1] });
 });
+
+test("solidify: a thickness share and a side, cleaned, added up in the plan and never a copy", () => {
+  let st = addModifier([], "solidify");
+  assert.deepEqual(st[0], { kind: "solidify", on: true, thickness: 0.02, outward: false });
+  assert.equal(planStack(st, { x: 1, y: 1, z: 1 }).copies.length, 0);
+  assert.deepEqual(planStack(st, { x: 1, y: 1, z: 1 }).solid, { share: 0.02, outward: false });
+  st = updateModifier(st, 0, { thickness: 9, outward: true });
+  assert.deepEqual(st[0], { kind: "solidify", on: true, thickness: LIMITS.thickness[1], outward: true });
+  st = [...st, ...addModifier([], "solidify")];
+  assert.deepEqual(planStack(st, { x: 1, y: 1, z: 1 }).solid, { share: LIMITS.thickness[1], outward: false }, "capped; the last one's side");
+  assert.equal(planStack([], { x: 1, y: 1, z: 1 }).solid, null);
+  assert.equal(planStack(toggleModifier(addModifier([], "solidify"), 0, false), { x: 1, y: 1, z: 1 }).solid, null);
+  assert.deepEqual(restoreStack([{ kind: "solidify", thickness: "x", outward: "yes" }]), [{ kind: "solidify", on: true, thickness: 0.02, outward: false }]);
+});
