@@ -12,7 +12,7 @@ import { AboutYou, loadUser, type User } from "./AboutYou";
 import { GuardBanner } from "./GuardSection";
 import { CooldownBanner } from "./CooldownHandoff";
 import { StopSpeakingBar } from "./Speak";
-import { Welcome, useRole } from "./Welcome";
+import { useRole } from "./welcome-role";
 import { PhoneTabs } from "./PhoneTabs";
 import { PageTabs } from "./PageTabs";
 import { AppBar } from "./AppBar";
@@ -59,6 +59,8 @@ import { PadHints } from "./PadHints";
 // Full-window pages with no menus (the Game Helper over a game, the text helper, dictation, the OBS avatar feed):
 // loaded only when opened, so they (and the chat page the Game Helper embeds) stay out of the first paint.
 // Pages opened from a menu, loaded when opened (unused first-paint JS, cat 10).
+// The first-run welcome decides by itself whether to show (GET /api/onboarding): its own chunk.
+const Welcome = lazy(() => import("./Welcome").then((m) => ({ default: m.Welcome })));
 const InboxPage = lazy(() => import("./pages/InboxPage").then((m) => ({ default: m.InboxPage })));
 const ArchivedPage = lazy(() => import("./pages/ArchivedPage").then((m) => ({ default: m.ArchivedPage })));
 const ConsoleMode = lazy(() => import("./pages/ConsoleMode").then((m) => ({ default: m.ConsoleMode })));
@@ -493,7 +495,7 @@ export function App() {
       <DownloadsButton />
       <StopSpeakingBar />
       <PageBoundary page="chrome:PhoneTabs" silent><PhoneTabs hash={hash} onChats={() => setMenuOpen(true)} /></PageBoundary>
-      <Welcome onLocale={() => rerender((n) => n + 1)} />
+      <Suspense fallback={null}><Welcome onLocale={() => rerender((n) => n + 1)} /></Suspense>
     </div>
   );
 }

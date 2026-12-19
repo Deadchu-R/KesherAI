@@ -1,58 +1,16 @@
 import { BrandMark } from "./ui/BrandMark";
 import { useEffect, useState } from "react";
-import { RECOMMENDED_MODELS, ROLES, partsForRole, pinsForRoles, type RoleDefinition } from "@kesher/shared";
+import { RECOMMENDED_MODELS, ROLES, partsForRole, pinsForRoles } from "@kesher/shared";
 import { api, isRemote } from "./api";
 import { setPinOrder, usePins } from "./Sidebar";
 import { getLocale, setLocale, he$ } from "./i18n";
+import { mixRoles, ROLE_EVENT, type Onboarding } from "./welcome-role";
+
+export { openWelcome, useRole, useRoleIds } from "./welcome-role";
 import { refreshParts, setParts, useParts } from "./parts";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const pick = <T,>(v: { en: T; he: T }) => (getLocale() === "he" ? v.he : v.en);
-
-interface Onboarding { done: boolean; role?: string; show: boolean; google: { configured: boolean; connected: boolean }; remote: { enabled: boolean } }
-
-/** Opens the welcome again (Settings → "Show the welcome again"). */
-export function openWelcome(): void {
-  dispatchEvent(new Event("kesher-welcome"));
-}
-
-/** Told when the welcome saves new roles, so the start screen and All tools follow at once. */
-const ROLE_EVENT = "kesher-role";
-
-/**
- * The roles picked in the welcome (comma-separated ids, as stored on the computer), kept fresh when the welcome
- * saves new ones. Works on the phone too: the roles live on the computer.
- *
- * @returns The stored value, or undefined until known / when none was picked.
- */
-export function useRoleIds(): string | undefined {
-  const [role, setRole] = useState<string | undefined>();
-  useEffect(() => {
-    const load = () => void api<Onboarding>("/api/onboarding").then((o) => setRole(o.role), () => undefined);
-    load();
-    addEventListener(ROLE_EVENT, load);
-    return () => removeEventListener(ROLE_EVENT, load);
-  }, []);
-  return role;
-}
-
-/**
- * The picked roles as one role whose ideas are the starter prompts of all of them, mixed (four in all).
- *
- * @param ids - Role ids.
- * @returns The mixed role, or undefined when none is known.
- */
-function mixRoles(ids: string[]): RoleDefinition | undefined {
-  const picked = ROLES.filter((r) => ids.includes(r.id));
-  if (picked.length <= 1) return picked[0];
-  const mix = (k: "en" | "he") => picked.flatMap((r) => r.ideas[k].slice(0, Math.ceil(4 / picked.length))).slice(0, 4);
-  return { ...picked[0]!, ideas: { en: mix("en"), he: mix("he") } };
-}
-
-/** The roles picked in the welcome, for the start screen's ideas (their ideas mixed). */
-export function useRole(): RoleDefinition | undefined {
-  return mixRoles((useRoleIds() ?? "").split(","));
-}
 
 /** The tool groups of the welcome (the same as the menu's). */
 const TOOL_GROUPS: Array<{ id: string; icon: string; title: { en: string; he: string }; parts: string[] }> = [

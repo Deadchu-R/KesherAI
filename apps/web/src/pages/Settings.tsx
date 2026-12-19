@@ -34,7 +34,7 @@ import { HeavyFolderSection } from "../HeavyFolderSection";
 import { LightProfileSection } from "../LightProfileSection";
 import { ModelTeamSection } from "../settings/ModelTeamSection";
 import { BusinessSection, CopilotSection } from "../BusinessSection";
-import { openWelcome } from "../Welcome";
+import { openWelcome } from "../welcome-role";
 import { NotificationsSection } from "../NotificationsSection";
 import { McpServerSection } from "../McpServerSection";
 import { PhoneTargetsSection } from "../PhoneTargetsSection";

@@ -9,7 +9,7 @@ import { toast } from "../library";
 import { orderGroups, useAppearance } from "../appearance";
 import { ToolIcon } from "../ToolIcon";
 import { Glyph } from "../ui/Glyph";
-import { useRoleIds } from "../Welcome";
+import { useRoleIds } from "../welcome-role";
 import { RESEARCH_HREF, useResearchWaiting } from "../research-waiting";
 
 const pick = <T,>(v: { en: T; he: T }) => (getLocale() === "he" ? v.he : v.en);
