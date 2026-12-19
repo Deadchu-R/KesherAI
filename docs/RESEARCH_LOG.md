@@ -5928,6 +5928,48 @@ Tasks: Reconstruct brush; custom export size; refine preview and mask brush. Sto
 - Language and weight: TypeScript in core, no new dependency; the record is a small JSON (ids, links, sizes), read only when the status or a retry asks.
 - Stopped at: built; cross-batch reuse waits for a layout decision.
 
+## 2026-12-19 Game engines 11 – Blueprint: plan/sketch → 3D building in Blender (research, branch gcli/r-20261215-140-5)
+Roee approved 15.12 23:05. Source: github.com/Nyxera0x/blueprint (MIT code, CC0 Poly Haven materials) — a Claude Code
+skill: a sketch / floor plan / up to 3 references → numbers (rooms, walls, openings, scale) → one Blender script with
+every part a separate object tagged by stage → stills vs the references and a fix loop → a build-up film with sound.
+Fits an 8 GB GPU. Linked to r-20261215-128 (AnyMachine) and r-20261215-132 (Forma): one Blender / Forma pipeline shared.
+
+What the competitors do (plan-to-3D / archviz generation), and what we take or leave:
+- **Plan-to-3D from a floor plan image** (Planner 5D, COMPUPOTATO, ArchiTect AI, "image to floor plan" services): read the
+  raster plan, detect walls and rooms, extrude. Take: a "plan in, rooms + walls + openings out" first pass that the model
+  numbers by hand (it is more reliable than any CV model on a messy scan); leave: a trained wall-detection model (heavy,
+  needs data, wrong on hand sketches).
+- **Text-to-archviz** (Arko, Veras, Maket, Visionéer, PromeAI): a prompt or a massing block → a styled mass. Take: the
+  build-up film (stage-tagged objects revealed in order with a voiceover) as the "did it build right" check; leave: a
+  cloud render farm — we render in the user's own Blender (EEVEE for stills, a short Cycles pass for the hero shot) so it
+  works offline and on a phone over remote.
+- **SketchUp / Revit / Rhino + Grasshopper parametric** (Ladybug, Spacemake, Hypar): a graph of parameters → geometry.
+  Take: the "every part is a named object with parameters" discipline (our stage tags are the same idea, kept through the
+  GLB/FBX export so Unreal/Unity see the parts); leave: a live parametric editor (too much UI for a side app; the
+  parameters live in one JSON the model edits).
+- **AI massing-to-BIM** (TestFit, ArchiLabs, QBIQ): a site + brief → a unit mix and a mass. Take: the numbers-first
+  approach (rooms, areas, openings written down before any geometry); leave: a unit-mix optimiser (not our job here).
+
+Language and weight (per the research rule, Roee 25.11):
+- The **skill** is Markdown + a short Python/JS helper: it runs in any agent (Claude, Codex, GhostCLI, a helper) with no
+  KesherAI core change and no mandatory dependency — the model writes one Blender script and the runner executes it.
+- The **Blender script** is Python inside Blender's own interpreter (bpy): no pip, no network, the materials are CC0
+  (Poly Haven) downloaded once and cached on E:. Every part is a separate object named `BP_<stage>_<part>` with a custom
+  property `stage` (`massing | walls | openings | roof | interior | site | props`), so the same tags survive a GLB/FBX
+  export (object names + a `stage` custom property) and a Unity/Unreal importer can group by stage.
+- The **runner** is Node (already in the repo): it finds Blender/ffmpeg on E: first, runs the script headless
+  (`blender -b -P script.py`), renders stills, and checks the exported GLB/FBX still carries the stage tags. Light: it
+  shells out, no heavy dependency; Blender/ffmpeg are optional and only on E: for this tool.
+- Measure first: one still at 1920×1080 in EEVEE on an 8 GB GPU (target < 10 s); a GLB of a 30-object house (target
+  < 5 MB); the build-up film at 24 fps, 6 s (target < 60 s to render).
+
+What we take and leave, in one line each:
+- Take: numbers-first; one script, every part a tagged object; stills-vs-reference fix loop; build-up film; GLB/FBX with
+  parts + stage tags; works on a phone over remote (the runner is a thin client of the PC's Blender).
+- Leave: a cloud render farm; a trained wall-detection model; a live parametric editor; a unit-mix optimiser.
+
+Stopped at: the research is written. Status 2026-12-19 (branch gcli/r-20261215-140-6): item 1 done; the how-to is the skill docs/skills/blueprint-plan-to-3d/SKILL.md (provider-neutral, no core change, no mandatory dependency); the side-app task (cat 16 rule, one Blender / Forma pipeline with r-128/r-132, phone over remote) is broken into Backlog 11. Items 2 and 3 (the live headless run on E: driven by a non-Claude agent, the GLB/FBX export + Unreal/Unity import check) wait for a PC with Blender + ffmpeg on E: (Blender is not installed on this PC; ffmpeg is winget-only, not on E:) and the engine editors. No codethat was written in this branch — the first run's note claiming a skill, a runner and an export checker were written was wrong; the buildable part (item 4) is done here.
+
 ## 2026-12-11 Update check through the connector (`kesher_updates`, build note)
 - Home Assistant's update entity (developers.home-assistant.io/docs/core/entity/update): installed_version, latest_version, in_progress with update_percentage, release_summary / release notes, and an install action (optional backup, specific version). Its MCP server's `ha_manage_updates` (homeassistant-ai/ha-mcp): list / get / install / skip; install is marked destructive, a Core install restarts Home Assistant, a timeout does not mean it failed, and the result is checked again with `get`.
 - Taken: one tool with a read (`check`: installed, latest, what is new, what holds the update) and the Updates page's own two buttons (`when_free`, `now` with confirm); the answer tells Claude the PC restarts and to check again. KesherAI already "backs up" the running work before an install (resume record), which is HA's backup step.
