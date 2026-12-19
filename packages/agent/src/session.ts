@@ -1372,7 +1372,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
    */
   private recordUsage(modelId: string, role: "main" | TeamRole, sent: AgentMessage[], result: Awaited<ReturnType<ModelTurn>>, timing?: { waitMs: number; writeMs: number }, prefix?: number): void {
     // The predictive token budget (CH-5): every main-model turn adds to it; one turn counts once per message.
-    if (role === "main" && modelId === this.modelId) {
+    if (this.taskKind !== undefined && role === "main" && modelId === this.modelId) {
       const used = result.usage?.inputTokens !== undefined && result.usage?.outputTokens !== undefined
         ? result.usage.inputTokens + result.usage.outputTokens
         : Math.round((sizeOf(sent) + result.text.length + JSON.stringify(result.toolCalls).length) / CHARS_PER_TOKEN);
@@ -1978,6 +1978,15 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         abort.signal.throwIfAborted();
         const turn = ++this.turn;
         stats.steps++;
+        // The predictive token budget (CH-5): past 2.5× the task's budget with no accepted file edit, one
+        // reflection nudge (non-blocking: a note for the model, once per message).
+        if (this.taskKind !== undefined && budgetNudgeDue(this.budgetUsed, taskTokenBudget({ kind: this.taskKind }), this.budgetAccepted, this.budgetNudged)) {
+          this.budgetNudged = true;
+          const he = /Hebrew/.test(chatContextLanguage(this.messages.filter((m) => m.role === "user").map((m) => m.content).join("\n")));
+          const text = budgetNudgeText(he, this.budgetUsed, taskTokenBudget({ kind: this.taskKind }));
+          this.messages.push({ role: "user", content: text });
+          this.push({ type: "note", text: he ? "תקציב הטוקנים של המשימה חורג — נותן לביצוע חדון הרהור אחד." : "The task's token budget was exceeded — one reflection nudge was given." });
+        }
         // Background helpers that ended since the last turn: their reports go in before the model is asked.
         if (this.inbox.length) this.messages.push({ role: "user", content: `[KesherAI] ${this.inbox.splice(0).join("\n\n")}` });
         // Steering (chat-queue.ts): messages the user sent during this turn to change its course go in before the next step.
@@ -2646,7 +2655,11 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       ...(this.workspace ? { workspace: this.workspace } : {}),
       extraRoots: this.grants,
       signal,
-      recordChange: (path, before) => this.changes.push({ path, before }),
+      recordChange: (path, before) => {
+        this.changes.push({ path, before });
+        // A file change happened (the predictive token budget, CH-5): the task is making progress.
+        this.budgetAccepted = true;
+      },
       progress: this.liveOutput(call.id),
       jobProgress: this.jobProgress(call.id),
       callId: call.id,
