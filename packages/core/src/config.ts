@@ -557,7 +557,13 @@ export const KesherConfigSchema = z.object({
   /** The PC's overlay window was left as a small dot (the phone bar keeps its own choice in its browser). */
   agentOverlayPcMin: z.boolean().optional(),
   /** Self-work (self-work.ts): `exploreSteps` = read/search steps a board item may take before its first edit (explore-budget.ts). */
-  selfWork: z.object({ exploreSteps: z.number().int().min(1).max(200).default(12) }).optional(),
+  selfWork: z
+    .object({
+      exploreSteps: z.number().int().min(1).max(200).default(12),
+      /** How much a local reasoning model thinks in self-work and other unattended task runs (12-MP: a cheap default; "" = the model's own). Only models that take a level get it. */
+      thinking: z.enum(["", "off", "low", "high"]).default("low"),
+    })
+    .prefault({}),
   /** The length, in lines, above which a recap answer is rewritten. Unset: 25. */
   shortAnswerLines: z.number().int().min(10).max(100).optional(),
   /**

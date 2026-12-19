@@ -21,7 +21,7 @@ import { IMAGE_SUPPORT_FILE } from "../chat-tools-media.js";
 import type { LlamaEngine } from "../llamacpp.js";
 import { DEFAULT_ROUTINES, Routines, awaitRoutineChat } from "../routines.js";
 import { buildDigest, DIGEST_FILE, digestSince } from "../inbox-digest.js";
-import type { AgentEvent, InboxState, InboxTaskView } from "@kesher/shared";
+import type { AgentEvent, InboxState, InboxTaskView, ThinkingLevel } from "@kesher/shared";
 import { runIn } from "../run-in.js";
 import { SelfWork, type SelfWorkDeps } from "../self-work.js";
 import type { TaskBoard } from "../task-board.js";
@@ -257,8 +257,8 @@ export function buildJournal(paths: DataPaths, config: KesherConfig, registry: P
  *   shared folder (board and handoff) and the models to fall back to when a model keeps failing.
  * @returns Self-work (loading) and, in the worker, how to move it to a newer version.
  */
-export function buildSelfWork(p: { paths: DataPaths; chats: () => ConversationManager; notifier: Notifier; worker: KesherServerOptions["worker"]; sharedDir: string; fallbackModels?: () => Promise<string[]>; board?: TaskBoard; guardLimits?: SelfWorkDeps["guardLimits"]; rescue?: SelfWorkDeps["rescue"]; exploreSteps?: SelfWorkDeps["exploreSteps"] }): { selfWork: SelfWork; upgrade?: () => void } {
-  const { paths, chats, notifier, worker, sharedDir, fallbackModels, board, guardLimits, rescue, exploreSteps } = p;
+export function buildSelfWork(p: { paths: DataPaths; chats: () => ConversationManager; notifier: Notifier; worker: KesherServerOptions["worker"]; sharedDir: string; fallbackModels?: () => Promise<string[]>; board?: TaskBoard; guardLimits?: SelfWorkDeps["guardLimits"]; rescue?: SelfWorkDeps["rescue"]; exploreSteps?: SelfWorkDeps["exploreSteps"]; thinkingFor?: (modelId: string | undefined) => ThinkingLevel | undefined }): { selfWork: SelfWork; upgrade?: () => void } {
+  const { paths, chats, notifier, worker, sharedDir, fallbackModels, board, guardLimits, rescue, exploreSteps, thinkingFor } = p;
   let workerUpgrade = false;
   const selfWork = new SelfWork(join(paths.root, "self-work.json"), {
     createChat: async (folder, title, modelId, extra = []) => {
@@ -266,6 +266,9 @@ export function buildSelfWork(p: { paths: DataPaths; chats: () => ConversationMa
       // No one watches self-work: its questions and access requests are answered at once (found on the PC: a run
       // waited hours on a request for a folder outside the project).
       (await chats().open(c.id))?.session.setUnattended(true);
+      // 12-MP: the thinking level for unattended runs (Settings › Self-work), only for a model that takes one.
+      const thinking = thinkingFor?.(modelId ?? c.modelId);
+      if (thinking) await chats().update(c.id, { thinking });
       // The shared board and handoff: readable by this chat's file tools.
       for (const f of extra) {
         await mkdir(f, { recursive: true }).catch(() => undefined);

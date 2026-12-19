@@ -61,6 +61,10 @@ export const SETTABLE: Record<string, Settable> = {
   "taskInbox.leadAutoResume": bool("Start the lead session again, as a Claude Code run on this PC (uses the Claude plan), when it does not come back after KesherAI restarts."),
   "taskInbox.codex.model": codexModel(`Codex task model (default ${CODEX_DEFAULTS.model}; empty uses the CLI default). מודל Codex למשימות.`, (v) => /^[\w.:/-]{1,80}$/.test(v)),
   "taskInbox.codex.effort": codexEffort(`Codex task reasoning (low, medium, high; default ${CODEX_DEFAULTS.effort}). רמת חשיבה למשימות Codex.`),
+  "selfWork.thinking": {
+    about: 'How much a local reasoning model thinks in self-work runs: "off", "low" (default), "high", or "" for the model\'s own. כמה מודל מקומי חושב בעבודה עצמית.',
+    check: (v) => (typeof v === "string" && ["", "off", "low", "high"].includes(v) ? { value: v } : { error: 'Choose "off", "low", "high" or "". בחרו off, low, high או ריק.' }),
+  },
   "taskInbox.codex.askModel": codexModel("Codex quick-answer model (empty uses the task model). מודל Codex לתשובות מהירות.", isCodexModel),
   "taskInbox.codex.askEffort": codexEffort(`Codex quick-answer reasoning (low, medium, high; default ${CODEX_DEFAULTS.askEffort}). רמת חשיבה לתשובות מהירות של Codex.`),
   "taskInbox.codex.askCap": dailyCap("Codex quick answers per day (0 disables them). מכסה יומית לתשובות מהירות של Codex.", 2000),

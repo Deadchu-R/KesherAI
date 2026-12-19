@@ -5,6 +5,7 @@
  * and the UI. The desktop app and `pnpm dev` both start here. See docs/CODE_GUIDE.md (Hebrew) and
  * docs/ARCHITECTURE.md for the walk-through.
  */
+import { runThinkingFor } from "./run-thinking.js";
 import { MissingDependencyError } from "./lazy-deps.js";
 import { LeadMorning } from "./lead-morning.js";
 import { LeadInbox } from "./lead-inbox.js";
@@ -921,6 +922,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     guardLimits: () => config.taskInbox,
     rescue: (o) => selfWorkHelp.ask({ ...o, canTrain: false }),
     exploreSteps: () => config.selfWork?.exploreSteps,
+    thinkingFor: (modelId) => runThinkingFor(modelId, config.selfWork?.thinking ?? "low", (id) => registry.resolve(id)),
     // Where self-work goes on when its model keeps failing: the model loaded here, the other local ones, then the free ones.
     fallbackModels: async () => {
       const st = engine.status();
