@@ -1,7 +1,7 @@
 import { randomInt } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
-import { isLocalRequest, pairedDeviceOf } from "../auth.js";
+import { isLocalRequest, isLoopback, localHost, pairedDeviceOf } from "../auth.js";
 import { findBridgeFile, mcpbFromDisk } from "../claude-extension.js";
 import { connectorTools } from "../mcp-connector-tools.js";
 import { travelMcpTools } from "../mcp-travel-tools.js";
@@ -306,6 +306,9 @@ export async function mcpServerRoutes(app: FastifyInstance, s: KesherServices): 
   app.delete("/mcp", async (_req, reply) => reply.code(405).send());
   app.post<{ Body: { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> } | unknown[] }>("/mcp", async (req, reply) => {
     if (!s.config.mcpServer.enabled) return reply.code(403).send({ error: "KesherAI's MCP server is turned off (Settings → Use KesherAI from other apps)." });
+    // DNS rebinding: a web page can point its own name at 127.0.0.1. A direct loopback request (no tunnel in front) must name this computer in Host.
+    const viaProxy = ["x-forwarded-for", "forwarded", "cf-connecting-ip", "tailscale-funnel-request"].some((h) => req.headers[h] !== undefined);
+    if (isLoopback(req.ip) && !viaProxy && !localHost(req.headers.host)) return reply.code(403).send({ error: "Invalid Host header." });
     const msg = req.body;
     if (Array.isArray(msg) || !msg || typeof msg !== "object") return reply.code(400).send({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Send one JSON-RPC message." } });
     const { id, method, params } = msg as { id?: string | number | null; method?: string; params?: Record<string, unknown> };
