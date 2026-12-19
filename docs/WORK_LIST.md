@@ -1403,6 +1403,8 @@ _4.12: 8 [S] items sent to the PC task inbox (opencode): r-20261204-45…52 (309
   if the Companion status board still needs a design. r-20261203-61 (Git/LFS + Epic Lore adapter) and r-20261204-32
   (deferred MCP tool discovery + sandboxed MCP Apps frames) are in the repo only as one-line pointers: their full
   reports (gemini-2026-12-03-kesherai.md, gemini-2026-12-04-research-what-competetors-do-a.md) are still on the PC.
+  r-20261204-32's five follow-ups (#76–#80: MCP Apps sandboxing, Windows execution containers, ambient meeting/OCR
+  capture, messaging bridges, deterministic tool-routing evals) are queued in GEMINI_RESEARCH_PROMPTS.md ("Round 3 follow-ups").
 - r-20261204-26 / -30, r-20261206-108 / -121 / -15, r-20261207-05: design answers (model picker, LogsMergeView,
   RemoteWakeNote, TaskChatWriting), for the design doc, not code tasks.
 
