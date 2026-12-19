@@ -6165,3 +6165,6 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .nc-table tbody th { font-weight: 400; width: 44%; }
 .nc-table td { font-variant-numeric: tabular-nums; }
 .native-capture progress { width: 100%; }
+
+/* Home before the user is known: only the greeting, so the "before we start" card cannot push the rest down (layout shift). */
+.home-wait > :not(.greeting) { display: none; }

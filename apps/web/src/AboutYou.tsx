@@ -30,11 +30,14 @@ const CHOICES: Array<[HebrewAddress, string, string]> = [
  *
  * @param props.compact - The one-time question on the home screen (with a "later" button).
  * @param props.onDone - Called after saving (the home question closes).
+ * @param props.initial - The user already loaded by the caller: drawn at once, with no second request (no late jump).
  */
-export function AboutYou({ compact, onDone }: { compact?: boolean; onDone?: () => void }) {
-  const [u, setU] = useState<User | null>(null);
-  const [name, setName] = useState("");
-  useEffect(() => void api<User>("/api/user").then((x) => { setU(x); setName(x.name ?? ""); }, () => setU({})), []);
+export function AboutYou({ compact, onDone, initial }: { compact?: boolean; onDone?: () => void; initial?: User }) {
+  const [u, setU] = useState<User | null>(initial ?? null);
+  const [name, setName] = useState(initial?.name ?? "");
+  useEffect(() => {
+    if (!initial) void api<User>("/api/user").then((x) => { setU(x); setName(x.name ?? ""); }, () => setU({}));
+  }, []);
   if (!u) return null;
   const save = async (p: { name?: string; address?: HebrewAddress | "" }) => {
     const next = await api<User>("/api/user", { method: "PUT", body: p }).catch(() => undefined);

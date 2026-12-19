@@ -31,7 +31,7 @@ import { Suspense, lazy, useEffect, useState } from "react";
 import { SaveToCourse, type WebClip } from "./SaveToCourse";
 import { api, isRemote } from "./api";
 import { startPolling } from "./poll";
-import { getLocale, t } from "./i18n";
+import { getAddress, getLocale, t } from "./i18n";
 import { Sidebar } from "./Sidebar";
 import { categoryStyle } from "./category-hue";
 import { useAppMenu } from "./AppMenu";
@@ -225,10 +225,14 @@ function Home() {
   // The same pinned tools as every menu (useAppMenu).
   const app = useAppMenu();
   const ideas = role ? role.ideas[getLocale() === "he" ? "he" : "en"] : [t("ideaExe"), t("ideaImage"), t("ideaCode"), t("ideaExplain")];
+  // Layout shift (cat 10, Lighthouse 0.56): the "before we start" card came in above the message box half a second
+  // after the page drew it, pushing everything down. Until it is known whether the card shows (the address this device
+  // remembers, or the server's answer), only the greeting is drawn; the rest then appears in place, without a jump.
+  const ready = user !== null || !!getAddress();
   return (
-    <div className="home">
+    <div className={`home${ready ? "" : " home-wait"}`}>
       <h1 className="greeting">{greeting}</h1>
-      {user && !user.address && !askLater && <AboutYou compact onDone={() => { setAskLater(true); void loadUser().then(setUser); }} />}
+      {user && !user.address && !askLater && <AboutYou compact initial={user} onDone={() => { setAskLater(true); void loadUser().then(setUser); }} />}
       <form className="composer home-composer" onSubmit={(e) => { e.preventDefault(); void start(); }}>
         <div className="box">
           <PromptTextarea
