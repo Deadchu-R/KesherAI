@@ -451,6 +451,14 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./pages/DesignCanvas").then((m) => ({ default: m.DesignCanvasPanel })),
     tools: ["design_canvas_status"],
   }),
+  // Painted terrain layout (#/terrain): paint biomes/features, Unreal or Unity scale, 390/1280 preview; acts directly, no tool (pages/TerrainLayout.tsx).
+  viewSurface({
+    id: "terrain-layout",
+    title: { he: "פריסת שטח מצוירת", en: "Painted terrain layout" },
+    kinds: ["terrain-layout"],
+    panel: () => import("./pages/TerrainLayout").then((m) => ({ default: m.TerrainLayoutPanel })),
+    tools: [],
+  }),
   // "Copy many for Gemini" (gemini_batch_status): the Tasks bulk copy as a chat card; the buttons act directly (pages/GeminiBatch.tsx).
   viewSurface({
     id: "gemini-batch",
