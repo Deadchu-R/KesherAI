@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomUUID, type Hash } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, open, readFile, stat, statfs, unlink, writeFile } from "node:fs/promises";
 import { replaceFile, uniqueTmp } from "@kesher/shared/replace-file";
@@ -10,6 +10,7 @@ import { PARALLEL_MIN_BYTES, Pacer, RangesRefused, downloadParts, loadParts, par
 import { DEFAULT_BUSY_SHARE, busyMode, slowedLimit, type BusyMode, type BusyState } from "./busy.js";
 import { AUTO_VERIFY_BYTES, SCAN_BLOCK, hashesMatch, planRepair, scanFile, type ByteRange, type RepairPlan } from "./verify.js";
 import { RateMeter, classifyDownloadError, secondsLeft, type DownloadErrorKind } from "./progress.js";
+import { quarantineFile } from "./quarantine.js";
 
 /** Lifecycle of a download. */
 export type DownloadStatus = "queued" | "downloading" | "paused" | "verifying" | "done" | "failed" | "cancelled";
@@ -68,6 +69,8 @@ export interface DownloadJob {
   repair?: "ranges" | "whole";
   /** True while a repair downloads (the status is `downloading`, but it is the fix of a finished file). */
   repairing?: boolean;
+  /** The download came in different from the hub's hash and was put aside in the quarantine folder (not deleted at once). */
+  quarantined?: true;
 }
 
 /** What the manager keeps for each job. */
@@ -200,6 +203,12 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
    * sets it, and it reads the current token. Absent or returning nothing: the job restarts without extra headers.
    */
   headersFor: (req: DownloadRequest) => Record<string, string> | undefined = () => undefined;
+
+  /**
+   * The quarantine folder for a destination (on its drive), where a download that fails its hash check is put aside
+   * with a note; none: such a file is deleted. The server sets it.
+   */
+  quarantineFor: (dest: string) => string | undefined = () => undefined;
 
   /** The file that remembers unfinished downloads, once {@link restore} was called. */
   private storeFile?: string;
@@ -809,6 +818,9 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
       const pacer = new Pacer();
       const currentLimit = () => this.jobLimit(job);
 
+      // The SHA-256 made while one stream downloaded (parts are hashed after, see below).
+      let streamed: string | undefined;
+      delete job.quarantined;
       const viaParts = await this.runParts(entry, part, ctrl, room, onBytes, currentLimit);
       if (viaParts === "stopped") return;
       if (viaParts === "single") {
@@ -828,8 +840,15 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
         // Enough room on the disk? Stop now with a clear message instead of failing near the end.
         await room((job.total ?? 0) - start);
 
+        // The hash is made while the bytes arrive (no second pass over the file at the end): a resumed file's earlier
+        // bytes are read once first.
+        const hash = req.sha256 ? createHash("sha256") : undefined;
+        if (hash && start > 0) await hashPrefix(part, start, hash);
         const body = Readable.fromWeb(res.body as import("node:stream/web").ReadableStream<Uint8Array>);
-        body.on("data", (chunk: Buffer) => onBytes(chunk.length));
+        body.on("data", (chunk: Buffer) => {
+          onBytes(chunk.length);
+          hash?.update(chunk);
+        });
         // The speed limit: wait before taking more when ahead of it (checked per chunk, so a change applies at once).
         const throttle = new Transform({
           transform: (chunk: Buffer, _enc, done) => {
@@ -839,23 +858,33 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
           },
         });
         await pipeline(body, throttle, createWriteStream(part, { flags: resumed ? "a" : "w" }));
+        if (hash) streamed = hash.digest("hex");
       }
 
       let checked = false;
-      // Files up to 1 GB are always checked; bigger ones when the setting is on (or when this download repairs a bad file).
-      if (req.sha256 && ((job.total ?? job.received) <= AUTO_VERIFY_BYTES || this.verifyBig || entry.verifyNext)) {
+      // One stream: hashed on the way in, so always checked, whatever the size. Parts (written out of order): files up
+      // to 1 GB are always read once more; bigger ones when the setting is on (or when this download repairs a bad file).
+      let actual = streamed;
+      if (req.sha256 && !actual && ((job.total ?? job.received) <= AUTO_VERIFY_BYTES || this.verifyBig || entry.verifyNext)) {
         delete job.etaSeconds;
         this.update(job, { status: "verifying", speed: 0, verified: 0 });
         let lastTick = 0;
-        const actual = await sha256File(part, (bytes) => {
+        actual = await sha256File(part, (bytes) => {
           // A few updates a second are enough for a progress bar.
           if (Date.now() - lastTick < 250) return;
           lastTick = Date.now();
           this.update(job, { verified: bytes });
         });
-        if (actual.toLowerCase() !== req.sha256.toLowerCase()) {
+      }
+      if (req.sha256 && actual) {
+        if (!hashesMatch(actual, req.sha256)) {
+          // Never left where a model is looked for, and not lost either: put aside with a note (or deleted).
+          const dir = this.quarantineFor(req.dest);
+          const size = await stat(part).then((s) => s.size).catch(() => 0);
+          const kept = dir ? await quarantineFile(part, dir, { file: req.dest, url: req.url, expected: req.sha256.toLowerCase(), actual, size }) : undefined;
           await removeParts(part);
-          throw new Error(`SHA-256 mismatch: expected ${req.sha256}, got ${actual}`);
+          if (kept) job.quarantined = true;
+          throw new Error(`SHA-256 mismatch: expected ${req.sha256}, got ${actual}.${kept ? " The broken file was put aside (quarantine, kept 7 days)." : ""}`);
         }
         checked = true;
       }
@@ -984,6 +1013,18 @@ export async function freeSpace(dir: string): Promise<number | undefined> {
     }
   }
   return undefined;
+}
+
+/**
+ * Feeds the first `bytes` of a file into a running hash (a resumed download's earlier part, before the rest streams in).
+ *
+ * @param path - The file.
+ * @param bytes - How many bytes from its start.
+ * @param hash - The hash to feed.
+ */
+export async function hashPrefix(path: string, bytes: number, hash: Hash): Promise<void> {
+  if (bytes <= 0) return;
+  for await (const chunk of createReadStream(path, { start: 0, end: bytes - 1 }) as AsyncIterable<Buffer>) hash.update(chunk);
 }
 
 /**

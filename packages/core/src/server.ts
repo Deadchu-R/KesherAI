@@ -30,6 +30,7 @@ import { clearCodeIntelCache } from "@kesher/agent";
 import { ensureMemoryWatchdog, registerCache } from "./memory-watchdog.js";
 import { BUILT_IN_FACTORIES, onUsageTelemetry, ProviderRegistry } from "@kesher/providers";
 import { DownloadManager } from "@kesher/downloads";
+import { pruneDownloadQuarantine, quarantineDirFor } from "./download-quarantine.js";
 import { ASSIGN_CHOICES, beaconSecret, branding, BurnTracker, buildProviderQuotas, cleanQuietHint, features, inAutonomousWindow, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL } from "@kesher/shared";
 import type { HelperRunInfo } from "@kesher/shared";
 import { privacyContext } from "./privacy-guard.js";
@@ -1981,6 +1982,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // Unfinished downloads come back after the app was closed and opened (downloads.json; running ones start again from
   // their .part files, paused ones wait for Resume). A Hugging Face download gets the current token, never one from the file.
   downloads.headersFor = (req) => (req.hub && config.huggingFaceToken ? { authorization: `Bearer ${config.huggingFaceToken}` } : undefined);
+  // A model download that fails its hash check is put aside for 7 days (download-quarantine.ts), not left or lost.
+  downloads.quarantineFor = (dest) => quarantineDirFor(dest, paths.models, config.heavyDir);
+  void pruneDownloadQuarantine(paths.models, config.heavyDir).catch(() => 0);
   void downloads.restore(join(paths.root, "downloads.json")).catch(() => 0);
   app.addHook("onClose", async () => downloads.flush());
 

@@ -35,7 +35,8 @@ export interface FoundModel {
 const WEIGHTS = /\.(gguf|safetensors|ckpt|pt|pth|bin|onnx)$/i;
 /** Smaller files are configs, tokenizers or vision projectors, not models. */
 const MIN_SIZE = 50 * 1024 ** 2;
-const SKIP = new Set(["node_modules", ".git", "__pycache__", "venv", ".venv", "site-packages"]);
+// `.quarantine`: downloads that failed their hash check (download-quarantine.ts), never models.
+const SKIP = new Set(["node_modules", ".git", "__pycache__", "venv", ".venv", "site-packages", ".quarantine"]);
 
 /**
  * Folders where well-known apps keep their models on this computer.

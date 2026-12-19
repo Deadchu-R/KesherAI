@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
@@ -194,6 +194,64 @@ test("a failed download says why, and restart starts it again from zero", async 
     assert.equal(job?.received, 0);
     assert.equal(job?.errorKind, undefined);
     assert.equal((await again).status, "queued");
+  } finally {
+    server.close();
+  }
+});
+
+test("one stream is hashed while it downloads: checked at any size, no second pass", async () => {
+  const { server, url } = await startServer();
+  try {
+    const dir = await mkdtemp(join(tmpdir(), "kesher-dl-"));
+    const dm = new DownloadManager();
+    // Even with "check big files" off and the file counted as big, a single stream is checked.
+    dm.verifyBig = false;
+    dm.parts = 1;
+    const seen: string[] = [];
+    dm.on("update", (j) => seen.push(j.status));
+    const done = waitFor(dm, "done");
+    dm.enqueue({ url, dest: join(dir, "m.bin"), size: 2 * 1024 ** 3, sha256: SHA });
+    const job = await done;
+    assert.equal(job.integrity, "ok");
+    assert.equal(seen.includes("verifying"), false);
+  } finally {
+    server.close();
+  }
+});
+
+test("a resumed stream hashes its earlier bytes too", async () => {
+  const { server, url } = await startServer();
+  try {
+    const dir = await mkdtemp(join(tmpdir(), "kesher-dl-"));
+    const dest = join(dir, "model.bin");
+    await writeFile(`${dest}.part`, PAYLOAD.subarray(0, 70_000));
+    const dm = new DownloadManager();
+    const done = waitFor(dm, "done");
+    dm.enqueue({ url, dest, size: PAYLOAD.length, sha256: SHA });
+    const job = await done;
+    assert.equal(job.integrity, "ok", job.error);
+  } finally {
+    server.close();
+  }
+});
+
+test("a corrupt download goes to quarantine with a note, never to its model path", async () => {
+  const { server, url } = await startServer();
+  try {
+    const dir = await mkdtemp(join(tmpdir(), "kesher-dl-"));
+    const q = join(dir, ".quarantine");
+    const dm = new DownloadManager();
+    dm.quarantineFor = () => q;
+    const failed = waitFor(dm, "failed");
+    dm.enqueue({ url, dest: join(dir, "x.gguf"), sha256: "0".repeat(64) });
+    const job = await failed;
+    assert.equal(job.quarantined, true);
+    assert.equal(job.errorKind, "changed");
+    assert.match(job.error ?? "", /put aside/);
+    const names = await readdir(q);
+    assert.equal(names.filter((n) => n.endsWith(".bad")).length, 1);
+    assert.equal(names.filter((n) => n.endsWith(".bad.json")).length, 1);
+    assert.deepEqual((await readdir(dir)).sort(), [".quarantine"]);
   } finally {
     server.close();
   }

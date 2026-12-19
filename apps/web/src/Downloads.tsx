@@ -31,6 +31,8 @@ export interface Job {
   repair?: "ranges" | "whole";
   /** A repair is downloading right now. */
   repairing?: boolean;
+  /** It came in different from the hub's hash and was put aside (quarantine), not left as a model. */
+  quarantined?: boolean;
 }
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -278,6 +280,7 @@ export function ErrorCard({ j }: { j: Job }) {
     <div className="dl-error stack" role="alert">
       <strong>{cause[kind]}</strong>
       {j.error && <span className="muted small mono dl-error-raw" dir="ltr">{j.error}</span>}
+      {j.quarantined && <span className="muted small">{L("הקובץ הפגום הועבר להסגר (תיקיית .quarantine בתיקיית המודלים) ונמחק אחרי 7 ימים. הוא לא נטען כמודל.", "The broken file was put aside (the .quarantine folder in the models folder) and is deleted after 7 days. It is never loaded as a model.")}</span>}
       <div className="row">
         {kind === "disk-full" && <button type="button" className="primary" onClick={() => void post("other-drive")}>{L("בחר כונן אחר", "Choose another drive")}</button>}
         {kind === "auth" && <a className="button primary" href="#/settings/accounts">{L("הוסף טוקן בהגדרות", "Add a token in Settings")}</a>}
