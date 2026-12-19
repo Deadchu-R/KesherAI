@@ -120,6 +120,7 @@ import { agentLabelCommand, inboxCommand } from "./hub-commands.js";
 import type { TaskChatLogEntry } from "./hub-task-chat.js";
 import { installSpawnStats } from "./spawn-stats.js";
 import { logSlowRoutes, startLoopLagMonitor } from "./perf-monitor.js";
+import { noteListening } from "./perf-baseline.js";
 import { ExternalAgents, gitIn } from "./external-agents.js";
 import { ClaudeWorkReader } from "./claude-work.js";
 import { ClaudeStatusReader } from "./claude-status.js";
@@ -1992,6 +1993,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     async listen() {
       const host = features.remote && config.remote.enabled ? "0.0.0.0" : "127.0.0.1";
       await app.listen({ port: config.port, host });
+      noteListening();
       // After an update: the self-check within 3 minutes, and the rollback when it fails (update-guard.ts).
       if (!options.worker) void services.updateGuard?.onStart().catch((err: Error) => console.warn(`[update-guard] ${err.message}`));
       // The game origin: bound like the main server, on the next port (or a free one); shown in Settings › Phone.
