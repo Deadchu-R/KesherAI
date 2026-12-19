@@ -1,0 +1,19 @@
+[package]
+name = "kesherd"
+version = "0.1.0"
+edition = "2021"
+description = "KesherAI's headless core daemon: JIT model TTL, SQLite WAL + FTS5/HNSW state, 127.0.0.1 HTTP"
+publish = false
+
+[[bin]]
+name = "kesherd"
+path = "src/main.rs"
+
+[dependencies]
+# "bundled" builds SQLite from source with FTS5 on, so the daemon does not depend on the system's SQLite.
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde_json = "1"
+
+[profile.release]
+lto = true
+strip = true
