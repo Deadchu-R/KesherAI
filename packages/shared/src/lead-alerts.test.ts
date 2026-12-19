@@ -82,3 +82,9 @@ test("failed GitHub runs: one message per run, only real failures, names cleaned
   assert.match(out[0]!.text, /"Release build" \(failure, run 3\)/);
   assert.equal(failedRunAlerts(runs, told).length, 0);
 });
+
+test("failed GitHub runs: the branch is named (release builds run on release)", () => {
+  const out = failedRunAlerts([{ id: 9, name: "Release", conclusion: "failure", branch: "release" }, { id: 8, name: "CI", conclusion: "failure" }], new Set());
+  assert.match(out[0]!.text, /^GitHub run failed on release: "Release"/);
+  assert.match(out[1]!.text, /^GitHub run failed on main: "CI"/);
+});
