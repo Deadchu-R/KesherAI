@@ -381,3 +381,15 @@ Draft (Hebrew first, English under it; fill the screenshot and the link at relea
 - One screenshot: the task board with two agents running and the quota strip.
 - The five questions: (1) Which of your subscriptions would you connect first? (2) What would you hand to an agent at night? (3) What stopped you from running a local model so far? (4) What should the phone do for the computer that it does not? (5) What one thing would make you uninstall it?
 - Close: the download link, "Hebrew and English", and where to answer (the post's comments or the feedback form).
+
+## vsrustium (reference only, added 15.12; Roee approved 22:51)
+Source: github.com/rokartur/vsrustium (MIT). VS Code rebuilt in Rust on GPUI (Zed's GPU UI framework); VS Code extensions
+run in a separate extension host process on Bun, talking to the Rust core over IPC. Windows support is still in progress.
+What to learn for KesherAI:
+- Native GPU UI instead of a webview: the UI draws straight on the GPU with no Chromium/DOM layer, so start-up, memory and
+  typing latency drop. A model for the speed overhaul (WORK_LIST cat 10, #92), next to the RustyFiles research
+  (r-20261215-62): measure which screens pay for the webview before any rewrite.
+- A separate extension host process: third-party code runs outside the core, in its own runtime, and talks to it over one
+  message protocol, so a crash or a slow extension does not freeze the editor. A model for side apps talking to the core
+  (WORK_LIST cat 16, side-apps architecture after research #97, r-20261215-102).
+Not for adoption now: Windows is not ready, and KesherAI's UI stays React/Electron until the speed overhaul measures a need.
