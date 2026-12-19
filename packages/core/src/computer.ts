@@ -748,8 +748,31 @@ export interface ComputerAction {
   note?: string;
 }
 
+/** Actions per conversation before the model must ask the user (reset by the user's next message or a pause). */
+export const MAX_ACTIONS_PER_TURN = 15;
+
+/**
+ * A short eased cursor path (slow start, fast middle, slow end) so the move is visible and human-paced.
+ * @param from - Where the cursor is.
+ * @param to - Where it goes.
+ * @param n - Number of waypoints (4-6); the last one is `to`.
+ * @returns The waypoints, in screen pixels.
+ */
+export function easedPath(from: { x: number; y: number }, to: { x: number; y: number }, n = 5): Array<{ x: number; y: number }> {
+  const count = Math.max(4, Math.min(6, Math.round(n)));
+  const out: Array<{ x: number; y: number }> = [];
+  for (let i = 1; i <= count; i++) {
+    const t = i / count;
+    const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    out.push({ x: Math.round(from.x + (to.x - from.x) * e), y: Math.round(from.y + (to.y - from.y) * e) });
+  }
+  return out;
+}
+
 /** Keeps per-conversation app approvals, the stop switch and the action log. */
 export class ComputerControl {
+  /** Per conversation: actions since the last pause of 60 s or more. */
+  private readonly steps = new Map<string, { n: number; at: number; x?: number; y?: number }>();
   private readonly allowed = new Map<string, Set<string>>();
   /** Per conversation: how the last screenshot maps to the desktop (scale, and where it starts). */
   private readonly scales = new Map<
@@ -970,6 +993,7 @@ export class ComputerControl {
       };
     // Screenshot pixels → desktop pixels: undo the shrink, then add where the picture starts (other monitors).
     type CoordFormat = 'shot' | 'rel1000' | 'abs28';
+    /** Screenshot point (in the given coordinate format) to a desktop point; throws when it is outside the picture. */
     const toScreenPoint = (x: unknown, y: unknown, format: CoordFormat = 'shot') => {
       const X = Number(x), Y = Number(y);
       if (!Number.isFinite(X) || !Number.isFinite(Y))
@@ -1022,10 +1046,36 @@ export class ComputerControl {
       input: Record<string, unknown>,
       fn: () => Promise<void>,
       describe: string,
+      to?: { x: number; y: number },
     ) => {
       let fg: Foreground = { app: "", title: "" };
       try {
         fg = await this.check(conversationId, need);
+        const now = Date.now();
+        const st = this.steps.get(conversationId) ?? { n: 0, at: now };
+        if (now - st.at > 60_000) st.n = 0;
+        if (st.n >= MAX_ACTIONS_PER_TURN) {
+          st.n = 0;
+          st.at = now;
+          this.steps.set(conversationId, st);
+          throw new Error(
+            `${MAX_ACTIONS_PER_TURN} actions in a row: stop and ask the user whether to continue. / בוצעו ${MAX_ACTIONS_PER_TURN} פעולות ברצף: עצור ושאל את המשתמש אם להמשיך.`,
+          );
+        }
+        st.n++;
+        st.at = now;
+        this.steps.set(conversationId, st);
+        if (to) {
+          const cur = (await this.be.cursor?.().catch(() => undefined)) ?? (st.x === undefined ? undefined : [st.x, st.y!] as [number, number]);
+          if (cur) {
+            for (const w of easedPath({ x: cur[0], y: cur[1] }, to)) {
+              await this.be.move(w.x, w.y);
+              await new Promise((r) => setTimeout(r, 16));
+            }
+          }
+          st.x = to.x;
+          st.y = to.y;
+        }
         await fn();
         this.record({
           conversationId,
@@ -1154,6 +1204,7 @@ export class ComputerControl {
                 input.double === true,
               ),
             `${input.double ? "double-" : ""}${input.button === "right" ? "right-" : ""}click at ${input.x},${input.y}`,
+            p,
           );
         },
       },
@@ -1369,6 +1420,7 @@ export class ComputerControl {
                       a.double === true,
                     ),
                   `${a.double ? "double-" : ""}click at ${a.x},${a.y}`,
+                  p,
                 );
               } else if (kind === "type") {
                 const text = String(a.text ?? "");
