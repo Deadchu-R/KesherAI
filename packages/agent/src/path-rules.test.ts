@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { ModelTurn } from "./session.js";
 import { AgentSession } from "./session.js";
 import { CODE_TOOLS } from "./tools.js";
-import { PathRules, loadPathRules, parseRule } from "./path-rules.js";
+import { MAX_BRACE_PATTERNS, PathRules, expandBraces, loadPathRules, parseRule, rulePatterns } from "./path-rules.js";
 
 test("parseRule reads YAML-list, inline and comma paths; no paths: is not a rule", () => {
   assert.deepEqual(parseRule('---\npaths:\n  - "apps/web/**"\n  - packages/*/src/**/*.tsx\n---\n\n# Web\nRule.'), { paths: ["apps/web/**", "packages/*/src/**/*.tsx"], body: "# Web\nRule." });
@@ -14,6 +14,40 @@ test("parseRule reads YAML-list, inline and comma paths; no paths: is not a rule
   assert.deepEqual(parseRule("---\r\npaths: **/*.ts, **/*.tsx\r\n---\r\nY")?.paths, ["**/*.ts", "**/*.tsx"]);
   assert.equal(parseRule("---\ntitle: x\n---\nZ"), undefined);
   assert.equal(parseRule("# no front-matter"), undefined);
+});
+
+test("parseRule reads applyTo (Copilot) and globs (Cursor), keeps commas inside braces, strips the front-matter", () => {
+  assert.deepEqual(parseRule('---\ndescription: TS\napplyTo: "**/*.ts,**/*.tsx"\n---\nUse strict.'), { paths: ["**/*.ts", "**/*.tsx"], body: "Use strict." });
+  assert.deepEqual(parseRule("---\nglobs:\n  - src/{a,b}/** # web\n  - '*.md'\n---\nG")?.paths, ["src/{a,b}/**", "*.md"]);
+  assert.deepEqual(parseRule(String.fromCharCode(0xfeff) + '---\npaths: ["x/{c,d}/*.ts", y/**]\n---')?.paths, ["x/{c,d}/*.ts", "y/**"]);
+  assert.equal(parseRule("---\napplyTo:\n---\nNo globs."), undefined);
+});
+
+test("expandBraces expands nested braces and stops at 1,000 patterns or 4 MiB", () => {
+  assert.deepEqual(expandBraces("src/{web,core/{a,b}}/*.{ts,tsx}"), ["src/web/*.ts", "src/web/*.tsx", "src/core/a/*.ts", "src/core/a/*.tsx", "src/core/b/*.ts", "src/core/b/*.tsx"]);
+  assert.deepEqual(expandBraces("a/{x}/b{"), ["a/{x}/b{"]);
+  assert.equal(expandBraces("{a,b}".repeat(10)), undefined, `2^10 > ${MAX_BRACE_PATTERNS}`);
+  assert.equal(expandBraces("{a,b}".repeat(9))?.length, 512);
+  assert.equal(expandBraces("{a,b}".repeat(30)), undefined);
+  const long = "x".repeat(5_000);
+  assert.equal(expandBraces(`${long}{${Array.from({ length: 900 }, (_, i) => i).join(",")}}`), undefined);
+  // The budget is per rule file: an over-limit glob is dropped, the others stay.
+  const { patterns, dropped } = rulePatterns(["apps/{web,desktop}/**", "{a,b}".repeat(12)]);
+  assert.deepEqual(patterns, ["apps/web/**", "apps/desktop/**"]);
+  assert.equal(dropped.length, 1);
+});
+
+test("rules load from .github/instructions and .claude/rules sub-folders, braces match, body only", async () => {
+  const ws = await mkdtemp(join(tmpdir(), "kesher-rules-gh-"));
+  await mkdir(join(ws, ".github", "instructions", "web"), { recursive: true });
+  await mkdir(join(ws, ".claude", "rules"), { recursive: true });
+  await writeFile(join(ws, ".github", "instructions", "web", "ui.instructions.md"), '---\napplyTo: "apps/{web,desktop}/**"\n---\nPhone first.');
+  await writeFile(join(ws, ".claude", "rules", "bomb.md"), `---\npaths: ${"{a,b}".repeat(20)}\n---\nNever told.`);
+  const list = await loadPathRules(ws);
+  assert.deepEqual(list.map((r) => r.file), [".github/instructions/web/ui.instructions.md"]);
+  const note = await new PathRules(ws).noteFor("apps/desktop/main.ts");
+  assert.match(note, /Phone first\.$/);
+  assert.doesNotMatch(note, /applyTo|---/);
 });
 
 test("PathRules tells a matching rule once, only for paths inside the project", async () => {
