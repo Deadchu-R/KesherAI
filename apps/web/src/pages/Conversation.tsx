@@ -1072,7 +1072,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                       const title = typeof st.call.input.title === "string" ? st.call.input.title : undefined;
                       const diff = st.result?.diff;
                       return it ? [[`${it.surface}:${it.id}`, { ...it, convId: id, ...(title ? { title } : {}), ...(diff && it.surface === "code" ? { diff } : {}) }] as const] : [];
-                    })).values()].map((it) => <SurfaceCard key={`${it.surface}:${it.id}:${it.ver ?? 0}`} item={it} live={busy} />),
+                    })).values()].map((it) => <SurfaceCard key={`${it.surface}:${it.id}:${it.ver ?? 0}`} item={it} live={busy} {...(busy ? { onStop: () => stopTurn() } : {})} />),
                     // A chat file the agent opened with open_in_chat: Open in chat (or the install offer when its tool is off).
                     ...b.steps.flatMap((st) => {
                       const f = st.result ? openedFile(st.call.name, st.result.ok, st.result.output) : undefined;

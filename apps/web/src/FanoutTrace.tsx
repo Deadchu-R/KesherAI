@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { fanoutCounts, type FanoutTrace, type FanoutTraceHop } from "@kesher/shared";
 import { closePanel, openSurface } from "./ArtifactPanel";
 import { hopName, orderedHops, shortDuration, traceFromData } from "./fanout-surface";
@@ -39,29 +39,53 @@ function Head({ t }: { t: FanoutTrace }) {
 
 /** One worker in the card's short list. */
 function WorkerLine({ h }: { h: FanoutTraceHop }) {
+  const he = getLocale() === "he";
   return (
     <li className={h.failed ? "bad" : "ok"}>
       <span className="ft-mark" aria-hidden="true">{h.failed ? "✗" : "✓"}</span>
-      <span className="ft-sub" dir="auto">{h.subtask ?? hopName(h, getLocale() === "he")}</span>
+      <span className="ft-sub" dir="auto">{h.subtask ?? hopName(h, he)}</span>
+      {h.model && <small className="muted ft-model" dir="ltr">{h.model}</small>}
+      {h.ms !== undefined && <small className="muted">{shortDuration(h.ms, he)}</small>}
+      {h.tokens !== undefined && <small className="muted">{L(`${h.tokens} טוקנים`, `${h.tokens} tokens`)}</small>}
     </li>
   );
 }
 
 /**
- * The card in the message.
+ * The card in the message. When `live` is set it shows a Stop button that asks the chat to finalize the response now;
+ * the trace itself is collapsible so the user can peek at each sub-agent's role, model, duration and token cost without
+ * opening the full panel.
  *
- * @param props - `item`: the trace item (its data is the stored trace).
+ * @param props - `item`: the trace item; `live`: still running; `onStop`: stop sub-agents and answer now.
  */
-export function FanoutTraceCard({ item }: SurfaceCardProps) {
-  const t = useTrace(item.data);
-  if (!t) return null;
-  const workers = orderedHops(t.hops).filter((h) => h.role === "worker");
-  return (
+export function FanoutTraceCard({ item, live, onStop }: SurfaceCardProps) {
+ const t = useTrace(item.data);
+ const [open, setOpen] = useState(false);
+ if (!t) return null;
+ const workers = orderedHops(t.hops).filter((h) => h.role === "worker");
+ return (
     <section className="item-card ft-card" aria-label={L("תשובת צוות", "Team answer")}>
       <Head t={t} />
       <p className="ft-q" dir="auto">{t.question}</p>
-      {workers.length > 0 && <ul className="ft-workers">{workers.map((h, i) => <WorkerLine key={i} h={h} />)}</ul>}
+      {workers.length > 0 && (
+        <>
+          <button
+            type="button"
+            className="ghost small ft-toggle"
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+          >
+            {open ? L("הסתר עקבות", "Hide trace") : L("הצג עקבות", "Show trace")}
+          </button>
+          {open && <ul className="ft-workers">{workers.map((h, i) => <WorkerLine key={i} h={h} />)}</ul>}
+        </>
+      )}
       <div className="ft-foot">
+        {live && onStop && (
+          <button type="button" className="ghost small" onClick={onStop}>
+            {L("עצור סוכנים וענה כעת", "Stop sub-agents & answer now")}
+          </button>
+        )}
         <button type="button" className="ghost small" onClick={() => openSurface(item)}>{L("פרטים", "Details")} ›</button>
       </div>
     </section>
