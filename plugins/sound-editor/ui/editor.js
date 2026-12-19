@@ -752,6 +752,7 @@
   // ---------- hum to notes: Basic Pitch finds the notes, a synth track plays them (design HumToNotes) ----------
   let humBusy = false;
   let humFound = null; // { grid, from, bpm }: the notes waiting to be added
+  let humRunner = null; // pitch-run.js's runner, made at the first press (keeps one worker until it is idle)
   /** Whether a game is running (the model must not load then): a text when it must wait, else "". Fails closed. */
   const gameGuard = async () => {
     const g = await kesher.call("sound.busy").catch(() => null);
@@ -769,8 +770,10 @@
     busy(T("humLoading", "Finding the notes… (the first time loads the model)"));
     try {
       // Loaded here, at the first press: nothing of the model is read when the page opens.
-      const [{ humToNotes }, pn, syn] = await Promise.all([import("./basic-pitch.js"), import("./pitch-notes.js"), import("./synth.js")]);
-      const found = await humToNotes(mono, rate, { guard: gameGuard, onProgress: (p) => { if (p > 0) $("busyText").textContent = he ? HE.humPct(Math.round(p * 100)) : `Finding the notes… ${Math.round(p * 100)}%`; } });
+      // The model runs in a Web Worker (pitch-run.js), in the page only when a worker cannot start.
+      const [{ pitchRunner }, pn, syn] = await Promise.all([import("./pitch-run.js"), import("./pitch-notes.js"), import("./synth.js")]);
+      humRunner ??= pitchRunner();
+      const found = await humRunner.run(mono, rate, { guard: gameGuard, onProgress: (p) => { if (p > 0) $("busyText").textContent = he ? HE.humPct(Math.round(p * 100)) : `Finding the notes… ${Math.round(p * 100)}%`; } });
       const grid = pn.toGridNotes(found, bpm, syn.GRID.step);
       const info = pn.summary(grid, syn.noteName);
       if (!info) return msg(T("none", "No clear notes found. Try humming louder and clearer."), true);
