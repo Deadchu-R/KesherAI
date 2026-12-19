@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser module (no types)
-import { applyEffect, chorus, cleanFxOpts, EFFECTS, FX_RANGE, limiter, renderChain, widen } from "../../../plugins/sound-editor/ui/effects.js";
+import { applyEffect, chorus, cleanFxOpts, EFFECTS, FX_RANGE, FX_RANGE2, limiter, renderChain, widen } from "../../../plugins/sound-editor/ui/effects.js";
 
 const RATE = 24000;
 const sine = (hz: number, n = RATE, amp = 0.5) => Float32Array.from({ length: n }, (_, i) => amp * Math.sin((2 * Math.PI * hz * i) / RATE));
@@ -95,7 +95,7 @@ test("the new effects work in a track's chain too", () => {
 });
 
 test("the threshold sliders: values are clamped, and a higher gate threshold mutes louder sound", () => {
-  assert.deepEqual(cleanFxOpts(undefined), { gate: { threshold: -45 }, deess: { threshold: -30 }, limiter: { ceiling: -1 }, chorus: { mix: 50 }, widen: { amount: 160 } });
+  assert.deepEqual(cleanFxOpts(undefined), { gate: { threshold: -45 }, deess: { threshold: -30 }, limiter: { ceiling: -1, lookahead: 5 }, chorus: { mix: 50 }, widen: { amount: 160 } });
   assert.equal(cleanFxOpts({ gate: { threshold: -500 } }).gate.threshold, FX_RANGE.gate.min);
   assert.equal(cleanFxOpts({ deess: { threshold: 99 } }).deess.threshold, FX_RANGE.deess.max);
   assert.equal(cleanFxOpts({ gate: { threshold: NaN }, deess: { threshold: "x" } }).gate.threshold, -45);
@@ -181,4 +181,22 @@ test("the ceiling, chorus and width sliders reach their effects, and bad values 
   assert.equal(cleanFxOpts({ limiter: { ceiling: -90 }, chorus: { mix: 500 }, widen: { amount: "x" } }).limiter.ceiling, FX_RANGE.limiter.min);
   assert.equal(cleanFxOpts({ chorus: { mix: 500 } }).chorus.mix, 100);
   assert.equal(cleanFxOpts({ widen: { amount: "x" } }).widen.amount, 160);
+});
+
+test("the limiter's look-ahead slider: kept in 1-50 ms, and a longer one starts coming down earlier before a peak", () => {
+  assert.equal(cleanFxOpts({ limiter: { lookahead: 500 } }).limiter.lookahead, FX_RANGE2.limiter.max);
+  assert.equal(cleanFxOpts({ limiter: { lookahead: 0 } }).limiter.lookahead, 1);
+  assert.equal(cleanFxOpts({ limiter: { ceiling: -3 } }).limiter.lookahead, 5);
+  const rate = 8000, peak = 4000;
+  const run = (ms: number) => {
+    const c = new Float32Array(8000).fill(0.2);
+    c[peak] = 1;
+    applyEffect("limiter", [c], 0, c.length, rate, { limiter: { ceiling: -6, lookahead: ms } });
+    return c;
+  };
+  const short = run(1), long = run(40);
+  for (const c of [short, long]) assert.ok(Math.abs(c[peak]!) <= Math.pow(10, -6 / 20) + 1e-6);
+  // 20 ms before the peak only the long look-ahead has started to come down.
+  assert.equal(short[peak - 160], Math.fround(0.2));
+  assert.ok(long[peak - 160]! < Math.fround(0.2));
 });
