@@ -39,3 +39,4 @@ export { AGENT_GIT_IDENTITY, runShell, spawnShell, killTree, sshArgs, sshTarget,
 export { OUTPUT_FILTER_LEVELS, filterTerminalOutput, isOutputFilterLevel, type FilteredOutput, type OutputFilterLevel } from "./output-filter.js";
 export * from "./role-report.js";
 export * from "./fanout.js";
+export { QuotaExhaustedError, cancelOutgoing, isQuotaError, meetsNeeds, probeLead, runWithHandoff, type HandoffEvent, type HandoffOptions, type LeadCandidate, type LeadCapabilities, type LeadNeeds } from "./handoff.js";
