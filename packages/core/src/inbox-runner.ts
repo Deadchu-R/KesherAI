@@ -4155,7 +4155,9 @@ export class TaskInbox {
     // A started task counts in today's tally (a failed one too: it used the limits).
     this.claudeToday().used++;
     await this.save();
-    this.d.notify("✳ Claude Code התחיל משימה", t.title, { path: `#/task-inbox/${t.id}`, phone: true, category: "bigTasks" });
+    this.d.notify("✳ Claude Code התחיל משימה", t.title, { path: `#/task-inbox/${t.id}`, ref: progressRef(t.id), phone: true, category: "bigTasks" });
+    // The live phone note (T12): the same id as the start and end notes, so each replaces the last.
+    const ticker = this.d.progress ? new ProgressTicker(() => ({ t, past: this.saved.tasks }), this.d.progress, () => this.now()) : undefined;
     await this.installDeps(wt.path);
     const prompt = agentPrompt(t, wt.branch, this.s.baseCheck);
     const canTrain = this.s.opencode?.freeTrainingOk !== false && safeForTrainingProvider({ ...t, size: taskSize(t) }).ok && scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
@@ -4172,6 +4174,7 @@ export class TaskInbox {
     let out: ClaudeRunEnd;
     try {
       if (run.ctl.signal.aborted) throw new Error("Stopped before Claude Code started.");
+      ticker?.start();
       out = await c.run({
         worktree: wt.path,
         prompt,
@@ -4186,6 +4189,7 @@ export class TaskInbox {
           if (e.kind !== "step") return;
           t.steps = (t.steps ?? 0) + 1;
           guard.step(e.step);
+          ticker?.tick();
           void this.save();
         },
       });
@@ -4193,6 +4197,7 @@ export class TaskInbox {
       out = { code: -1, stderr: (e as Error).message };
     } finally {
       end();
+      ticker?.stop();
       this.claudeStop = undefined;
     }
     this.paidRuns.set(t.id, false);
@@ -4469,7 +4474,9 @@ export class TaskInbox {
     // A started task counts in today's tally (a failed one too: it used the plan's window).
     this.codexToday().used++;
     await this.save();
-    this.d.notify("◎ Codex התחיל משימה", t.title, { path: `#/task-inbox/${t.id}`, phone: true, category: "bigTasks" });
+    this.d.notify("◎ Codex התחיל משימה", t.title, { path: `#/task-inbox/${t.id}`, ref: progressRef(t.id), phone: true, category: "bigTasks" });
+    // The live phone note (T12), as for Claude Code.
+    const ticker = this.d.progress ? new ProgressTicker(() => ({ t, past: this.saved.tasks }), this.d.progress, () => this.now()) : undefined;
     await this.installDeps(wt.path);
     // No rescue hint: `codex exec` takes no message while it runs.
     const { guard, end } = this.startGuard(t, wt.path, {
@@ -4484,6 +4491,7 @@ export class TaskInbox {
     let out: CodexRunEnd;
     try {
       if (run.ctl.signal.aborted) throw new Error("Stopped before Codex started.");
+      ticker?.start();
       out = await c.run({
         worktree: wt.path,
         prompt: agentPrompt(t, wt.branch, this.s.baseCheck),
@@ -4504,6 +4512,7 @@ export class TaskInbox {
           if (e.kind !== "step") return;
           t.steps = (t.steps ?? 0) + 1;
           guard.step(e.step);
+          ticker?.tick();
           void this.save();
         },
       });
@@ -4511,6 +4520,7 @@ export class TaskInbox {
       out = { code: -1, ok: false, text: "", stderr: (e as Error).message };
     } finally {
       end();
+      ticker?.stop();
       this.codexStop = undefined;
     }
     this.paidRuns.set(t.id, false);
@@ -6727,8 +6737,11 @@ export class TaskInbox {
     const icon = endIcon(status);
     const body = endBody(t, status);
     // An Antigravity task's end is told by the freed-slot notification (slotFreed), one per slot.
-    if (t.runBy === "claude") this.d.notify(`${icon} Claude Code ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: endKind(status), phone: true, category: "bigTasks" });
+    // Claude Code and Codex: the end note takes the live progress note's id (T12), so it replaces it on the phone.
+    if (t.runBy === "claude") this.d.notify(`${icon} Claude Code ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: endKind(status), ref: progressRef(t.id), phone: true, category: "bigTasks" });
     else if (t.runBy === "opencode") this.d.notify(`${icon} OpenCode Go ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: endKind(status), phone: bigTask(t), category: bigTask(t) ? "bigTasks" : "smallTasks" });
+    // To the phone even when small: it replaces the progress note there (else that note would stay "running").
+    else if (t.runBy === "codex") this.d.notify(`${icon} Codex ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: runEndKind(t, status), ref: progressRef(t.id), phone: true, category: "bigTasks" });
     else if (t.runBy !== "antigravity") this.d.notify(`${icon} ${t.id} ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: runEndKind(t, status), phone: bigTask(t), category: bigTask(t) ? "bigTasks" : "smallTasks" });
     this.rememberFail(t, status, this.now());
     await this.save();

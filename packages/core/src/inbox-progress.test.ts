@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pastMinutes, progressNote, progressRef, ProgressTicker, textBar, type ProgressNote, type ProgressTask } from "./inbox-progress.js";
+import { pastMinutes, progressNote, progressRef, ProgressTicker, runnerLabel, textBar, type ProgressNote, type ProgressTask } from "./inbox-progress.js";
 import { phoneMessage } from "./phone-push.js";
 
 const MIN = 60_000;
@@ -24,6 +24,20 @@ test("progress note: from the plan (bar, step, done and left, time from the pace
   assert.match(lines[2]!, /Running/);
   assert.equal(lines[3], "2 בוצעו · 3 נותרו");
   assert.deepEqual(n.progress, { v: 2, max: 5 });
+});
+
+test("progress note: Claude Code and Codex runs are named, and time only from their own past runs (T12)", () => {
+  assert.equal(runnerLabel("claude"), "✳ Claude Code");
+  assert.equal(runnerLabel("codex"), "◎ Codex");
+  assert.equal(runnerLabel(undefined), "✦ אנטיגרוויטי");
+  const n = progressNote(task({ runBy: "claude", steps: 2 }), 5 * MIN);
+  assert.match(n.title, /^✳ Claude Code: Clear all downloads$/);
+  assert.equal(n.ref, progressRef("c-1"), "the same id as the start and end notes");
+  const agy = [10, 20, 30].map((m, i) => ({ runBy: "antigravity" as const, kind: undefined, status: "done" as const, startedAt: (i + 1) * 100 * MIN, endedAt: (i + 1) * 100 * MIN + m * MIN }));
+  assert.equal(pastMinutes(agy, undefined, "claude"), undefined, "Antigravity's past runs do not time a Claude run");
+  const claude = agy.map((p) => ({ ...p, runBy: "claude" as const }));
+  assert.equal(pastMinutes(claude, undefined, "claude"), 20);
+  assert.match(progressNote(task({ runBy: "claude", steps: 3 }), 5 * MIN, claude).body.split("\n")[0]!, /~15 דק'$/);
 });
 
 test("progress note: no plan, past runs of the same kind; never past the minute limit; waiting for an approval", () => {

@@ -1,9 +1,9 @@
 import { estimateTaskSteps, type InboxTaskView } from "@kesher/shared";
 
 /**
- * The live progress notification of a running Antigravity task on the phone (Roee, 2026-11-22; board
- * PhoneInboxProgress). One notification per task (the same id, so each update replaces the last): a bar, the status,
- * the current step, steps done and left, and the time left. It goes through the phone app's own push path (live, or
+ * The live progress notification of a running Antigravity, Claude Code or Codex task on the phone (Roee, 2026-11-22;
+ * board PhoneInboxProgress; Claude Code and Codex since T12). One notification per task (the same id, so each update
+ * replaces the last): a bar, the status, the current step, steps done and left, and the time left. It goes through the phone app's own push path (live, or
  * UnifiedPush when the phone is away), so it works in remote too, and never to the notifications list, ntfy or the
  * PC (a note every 20 seconds there would bury everything else). When the task ends, the freed-slot notification takes
  * the same id and replaces it.
@@ -39,15 +39,37 @@ export interface ProgressNote {
 export type ProgressTask = Pick<InboxTaskView, "id" | "title" | "status" | "plan" | "steps" | "startedAt" | "maxMinutes" | "kind" | "acceptance" | "runBy" | "maxFiles" | "goal" | "check" | "label" | "modelUsed">;
 
 /**
- * The median minutes of past runs of the same kind (Antigravity runs that ended done), or undefined with fewer than two.
+ * The note's title prefix per executor (T12, research r-20261127-09: the same live note for every long PC run, not only
+ * Antigravity). Executors not listed read as Antigravity (the note's first and default user).
+ */
+const RUNNER_LABEL: Partial<Record<NonNullable<InboxTaskView["runBy"]>, string>> = {
+  antigravity: "✦ אנטיגרוויטי",
+  claude: "✳ Claude Code",
+  codex: "◎ Codex",
+};
+
+/**
+ * The title prefix of a task's progress note.
+ *
+ * @param runBy - The task's executor.
+ * @returns E.g. "✳ Claude Code".
+ */
+export function runnerLabel(runBy: InboxTaskView["runBy"]): string {
+  return (runBy && RUNNER_LABEL[runBy]) || RUNNER_LABEL.antigravity!;
+}
+
+/**
+ * The median minutes of past runs of the same kind by the same executor (runs that ended done), or undefined with fewer
+ * than two.
  *
  * @param past - Earlier tasks of the inbox.
  * @param kind - The running task's kind.
+ * @param runBy - The running task's executor (default Antigravity).
  * @returns Minutes.
  */
-export function pastMinutes(past: readonly Pick<InboxTaskView, "runBy" | "kind" | "status" | "startedAt" | "endedAt">[], kind: InboxTaskView["kind"]): number | undefined {
+export function pastMinutes(past: readonly Pick<InboxTaskView, "runBy" | "kind" | "status" | "startedAt" | "endedAt">[], kind: InboxTaskView["kind"], runBy: InboxTaskView["runBy"] = "antigravity"): number | undefined {
   const runs = past
-    .filter((p) => p.runBy === "antigravity" && (p.kind ?? "code") === (kind ?? "code") && p.status === "done" && p.startedAt && p.endedAt && p.endedAt > p.startedAt)
+    .filter((p) => p.runBy === runBy && (p.kind ?? "code") === (kind ?? "code") && p.status === "done" && p.startedAt && p.endedAt && p.endedAt > p.startedAt)
     .map((p) => (p.endedAt! - p.startedAt!) / 60_000)
     .sort((a, b) => a - b)
     .slice(-20);
@@ -82,15 +104,14 @@ export function progressNote(t: ProgressTask, now: number, past: Parameters<type
   let done: number;
   let total: number;
   let left: number | undefined;
+  const typical = pastMinutes(past, t.kind, t.runBy ?? "antigravity");
   if (plan.length) {
     done = planDone;
     total = plan.length;
-    const typical = pastMinutes(past, t.kind);
     left = done > 0 ? (elapsed / done) * (total - done) : typical !== undefined ? typical - elapsed : undefined;
   } else {
     done = t.steps ?? 0;
     total = Math.max(estimateTaskSteps(t), done + 1);
-    const typical = pastMinutes(past, t.kind);
     left = typical !== undefined ? typical - elapsed : done > 0 ? (elapsed / done) * (total - done) : undefined;
   }
   // Never past the task's own limit, never below a minute while it still runs.
@@ -104,7 +125,7 @@ export function progressNote(t: ProgressTask, now: number, past: Parameters<type
   return {
     taskId: t.id,
     ref: progressRef(t.id),
-    title: `✦ אנטיגרוויטי: ${name.length > 60 ? `${name.slice(0, 59).trimEnd()}…` : name}`,
+    title: `${runnerLabel(t.runBy)}: ${name.length > 60 ? `${name.slice(0, 59).trimEnd()}…` : name}`,
     body: [bar, ...(step ? [`שלב: ${step}`] : []), status, `${done} בוצעו · ${Math.max(0, total - done)} נותרו`].join("\n"),
     progress: { v: Math.min(done, total), max: total },
     key: `${t.status}|${done}/${total}|${step}`,
