@@ -1,0 +1,1290 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-18T20:00:00.000Z",
+ "mocks": [
+  {
+   "url": "**/api/task-inbox",
+   "method": "GET",
+   "json": {
+    "settings": {
+     "enabled": true,
+     "paused": false,
+     "repo": "D:/Projects/KesherAI",
+     "branch": "kesher-inbox",
+     "fetchMinutes": 10,
+     "dailyCap": 10,
+     "maxMinutes": 30,
+     "model": "",
+     "allowedPaths": [
+      "apps/web/",
+      "packages/shared/"
+     ],
+     "forbiddenPaths": [],
+     "commands": [
+      "pnpm -s typecheck",
+      "pnpm -s test"
+     ],
+     "notWhileGame": true,
+     "notWhileEditor": false,
+     "gpuBusyPercent": 0
+    },
+    "today": {
+     "date": "2026-12-18",
+     "used": 4
+    },
+    "busy": {
+     "free": true,
+     "reasons": []
+    },
+    "runHere": true,
+    "project": "KesherAI",
+    "lastFetch": {
+     "$agoMs": "2m"
+    },
+    "tasks": [
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/",
+       "packages/shared/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "roee",
+      "id": "r-20261218-58",
+      "title": "0a – אוטונומיה: משימות של Claude שנגמרות \"חלקית\" לא עוברות ל־Antigravity",
+      "goal": "משימת Claude Code שנגמרה חלקית נשארת ב־Claude Code וממשיכה מהענף שלה.",
+      "status": "queued",
+      "runBy": "claude",
+      "branch": "claude/r-20261218-58-partial",
+      "pushed": true,
+      "category": "0a",
+      "chain": [
+       {
+        "by": "claude",
+        "status": "partial",
+        "files": 4,
+        "at": {
+         "$agoMs": "40m"
+        },
+        "why": "stays on Claude Code, continues from claude/r-20261218-58-partial"
+       }
+      ]
+     },
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/",
+       "packages/shared/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "roee",
+      "id": "r-20261218-61",
+      "title": "10 – ביצועים: לטעון את רשימת ההורדות בחלקים",
+      "goal": "לטעון את רשימת ההורדות בחלקים של 50.",
+      "status": "running",
+      "runBy": "ghostcli",
+      "branch": "gcli/r-20261218-61",
+      "modelUsed": "GhostCLI · claude-fable-5.2",
+      "startedAt": {
+       "$agoMs": "6m"
+      },
+      "category": "10",
+      "chain": [
+       {
+        "by": "claude",
+        "status": "partial",
+        "files": 2,
+        "at": {
+         "$agoMs": "25m"
+        },
+        "why": "handed to GhostCLI: a bigger leftover"
+       }
+      ]
+     },
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/",
+       "packages/shared/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "roee",
+      "id": "r-20261218-63",
+      "title": "9 – טלפון: מסך הנעילה מראה את המשימה שרצה",
+      "goal": "מסך הנעילה של הטלפון מראה את המשימה שרצה עכשיו.",
+      "status": "partial",
+      "runBy": "ghostcli",
+      "branch": "gcli/r-20261218-63-partial",
+      "modelUsed": "GhostCLI · claude-fable-5.2",
+      "startedAt": {
+       "$agoMs": "90m"
+      },
+      "endedAt": {
+       "$agoMs": "12m"
+      },
+      "pushed": true,
+      "category": "9",
+      "note": "Sent to the lead chat: unfinished on Claude Code and GhostCLI; not handed on again.",
+      "chain": [
+       {
+        "by": "claude",
+        "status": "partial",
+        "files": 3,
+        "at": {
+         "$agoMs": "55m"
+        },
+        "why": "handed to GhostCLI: a bigger leftover"
+       },
+       {
+        "by": "ghostcli",
+        "status": "partial",
+        "files": 5,
+        "at": {
+         "$agoMs": "12m"
+        },
+        "why": "to the lead chat: unfinished on Claude Code and GhostCLI"
+       }
+      ]
+     },
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/",
+       "packages/shared/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "roee",
+      "id": "r-20261218-64",
+      "title": "15 – פלטפורמה: בדיקה ל-inbox-delta",
+      "goal": "בדיקה ל-inbox-delta.",
+      "status": "waiting",
+      "runBy": "opencode",
+      "branch": "ocgo/r-20261218-64",
+      "category": "platform"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/task-inbox?*",
+   "method": "GET",
+   "json": {
+    "settings": {
+     "enabled": true,
+     "paused": false,
+     "repo": "D:/Projects/KesherAI",
+     "branch": "kesher-inbox",
+     "fetchMinutes": 10,
+     "dailyCap": 10,
+     "maxMinutes": 30,
+     "model": "",
+     "allowedPaths": [
+      "apps/web/",
+      "packages/shared/"
+     ],
+     "forbiddenPaths": [],
+     "commands": [
+      "pnpm -s typecheck",
+      "pnpm -s test"
+     ],
+     "notWhileGame": true,
+     "notWhileEditor": false,
+     "gpuBusyPercent": 0
+    },
+    "today": {
+     "date": "2026-12-18",
+     "used": 4
+    },
+    "busy": {
+     "free": true,
+     "reasons": []
+    },
+    "runHere": true,
+    "project": "KesherAI",
+    "lastFetch": {
+     "$agoMs": "2m"
+    },
+    "tasks": [
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/",
+       "packages/shared/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "roee",
+      "id": "r-20261218-58",
+      "title": "0a – אוטונומיה: משימות של Claude שנגמרות \"חלקית\" לא עוברות ל־Antigravity",
+      "goal": "משימת Claude Code שנגמרה חלקית נשארת ב־Claude Code וממשיכה מהענף שלה.",
+      "status": "queued",
+      "runBy": "claude",
+      "branch": "claude/r-20261218-58-partial",
+      "pushed": true,
+      "category": "0a",
+      "chain": [
+       {
+        "by": "claude",
+        "status": "partial",
+        "files": 4,
+        "at": {
+         "$agoMs": "40m"
+        },
+        "why": "stays on Claude Code, continues from claude/r-20261218-58-partial"
+       }
+      ]
+     },
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/",
+       "packages/shared/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "roee",
+      "id": "r-20261218-61",
+      "title": "10 – ביצועים: לטעון את רשימת ההורדות בחלקים",
+      "goal": "לטעון את רשימת ההורדות בחלקים של 50.",
+      "status": "running",
+      "runBy": "ghostcli",
+      "branch": "gcli/r-20261218-61",
+      "modelUsed": "GhostCLI · claude-fable-5.2",
+      "startedAt": {
+       "$agoMs": "6m"
+      },
+      "category": "10",
+      "chain": [
+       {
+        "by": "claude",
+        "status": "partial",
+        "files": 2,
+        "at": {
+         "$agoMs": "25m"
+        },
+        "why": "handed to GhostCLI: a bigger leftover"
+       }
+      ]
+     },
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/",
+       "packages/shared/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "roee",
+      "id": "r-20261218-63",
+      "title": "9 – טלפון: מסך הנעילה מראה את המשימה שרצה",
+      "goal": "מסך הנעילה של הטלפון מראה את המשימה שרצה עכשיו.",
+      "status": "partial",
+      "runBy": "ghostcli",
+      "branch": "gcli/r-20261218-63-partial",
+      "modelUsed": "GhostCLI · claude-fable-5.2",
+      "startedAt": {
+       "$agoMs": "90m"
+      },
+      "endedAt": {
+       "$agoMs": "12m"
+      },
+      "pushed": true,
+      "category": "9",
+      "note": "Sent to the lead chat: unfinished on Claude Code and GhostCLI; not handed on again.",
+      "chain": [
+       {
+        "by": "claude",
+        "status": "partial",
+        "files": 3,
+        "at": {
+         "$agoMs": "55m"
+        },
+        "why": "handed to GhostCLI: a bigger leftover"
+       },
+       {
+        "by": "ghostcli",
+        "status": "partial",
+        "files": 5,
+        "at": {
+         "$agoMs": "12m"
+        },
+        "why": "to the lead chat: unfinished on Claude Code and GhostCLI"
+       }
+      ]
+     },
+     {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/",
+       "packages/shared/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "roee",
+      "id": "r-20261218-64",
+      "title": "15 – פלטפורמה: בדיקה ל-inbox-delta",
+      "goal": "בדיקה ל-inbox-delta.",
+      "status": "waiting",
+      "runBy": "opencode",
+      "branch": "ocgo/r-20261218-64",
+      "category": "platform"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/task-inbox/tasks/r-20261218-63",
+   "method": "GET",
+   "json": {
+    "executor": "auto",
+    "risk": "low",
+    "base": "main",
+    "allowedPaths": [
+     "apps/web/",
+     "packages/shared/"
+    ],
+    "forbiddenPaths": [],
+    "check": "pnpm -s typecheck",
+    "maxMinutes": 30,
+    "maxFiles": 6,
+    "from": "roee",
+    "id": "r-20261218-63",
+    "title": "9 – טלפון: מסך הנעילה מראה את המשימה שרצה",
+    "goal": "מסך הנעילה של הטלפון מראה את המשימה שרצה עכשיו.",
+    "status": "partial",
+    "runBy": "ghostcli",
+    "branch": "gcli/r-20261218-63-partial",
+    "modelUsed": "GhostCLI · claude-fable-5.2",
+    "startedAt": {
+     "$agoMs": "90m"
+    },
+    "endedAt": {
+     "$agoMs": "12m"
+    },
+    "pushed": true,
+    "category": "9",
+    "note": "Sent to the lead chat: unfinished on Claude Code and GhostCLI; not handed on again.",
+    "chain": [
+     {
+      "by": "claude",
+      "status": "partial",
+      "files": 3,
+      "at": {
+       "$agoMs": "55m"
+      },
+      "why": "handed to GhostCLI: a bigger leftover"
+     },
+     {
+      "by": "ghostcli",
+      "status": "partial",
+      "files": 5,
+      "at": {
+       "$agoMs": "12m"
+      },
+      "why": "to the lead chat: unfinished on Claude Code and GhostCLI"
+     }
+    ],
+    "steps": 34,
+    "files": [
+     {
+      "path": "apps/web/src/pages/PhoneLock.tsx",
+      "added": 61,
+      "removed": 4
+     }
+    ],
+    "acceptance": "מסך הנעילה מראה את שם המשימה ואת הסוכן."
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "TinboxHandoffWhy",
+   "title": "תיבת משימות: שורת ההעברה אומרת למה — נשאר ב-Claude Code וממשיך מהענף, עבר ל-GhostCLI (שארית גדולה), נשלח לצ'אט הראשי",
+   "titleEn": "Task inbox: the handoff line says why — stays on Claude Code from its branch, handed to GhostCLI (a bigger leftover), sent to the lead chat",
+   "route": "#/task-inbox",
+   "height": {
+    "desktop": 1100,
+    "phone": 2000
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-row .tinbox-chain"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "TinboxHandoffWhyEn",
+   "title": "שורת ההעברה עם הסיבה באנגלית",
+   "titleEn": "Task inbox in English: the handoff line with its reason",
+   "route": "#/task-inbox",
+   "locale": "en",
+   "height": {
+    "desktop": 1100,
+    "phone": 2000
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-row .tinbox-chain"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "TinboxTaskSentToLead",
+   "title": "משימה שנגמרה חלקית פעמיים: Claude Code ← GhostCLI, \"to the lead chat\" והערה שלא תועבר שוב",
+   "titleEn": "A task partial twice: Claude Code → GhostCLI, \"to the lead chat\" and a note it is not handed on again",
+   "route": "#/task-inbox/r-20261218-63",
+   "height": {
+    "desktop": 1200,
+    "phone": 2200
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-task"
+    },
+    {
+     "wait": ".tinbox-task .tinbox-chain"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "TinboxBusyWraps",
+   "title": "המחשב עסוק משלוש סיבות: הסימון נשבר לשורות בטלפון ולא יוצא מהמסך ב-390 פיקסלים",
+   "titleEn": "The PC busy for three reasons: the chip wraps on a phone and stays on screen at 390 px",
+   "route": "#/task-inbox",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0
+      },
+      "today": {
+       "date": "2026-12-18",
+       "used": 4
+      },
+      "busy": {
+       "free": false,
+       "reasons": [
+        "משחק פתוח: Cyberpunk 2077",
+        "כרטיס המסך עמוס (GPU 92%)",
+        "עורך Unity פתוח עם סצנה לא שמורה"
+       ]
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/",
+         "packages/shared/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "roee",
+        "id": "r-20261218-58",
+        "title": "0a – אוטונומיה: משימות של Claude שנגמרות \"חלקית\" לא עוברות ל־Antigravity",
+        "goal": "משימת Claude Code שנגמרה חלקית נשארת ב־Claude Code וממשיכה מהענף שלה.",
+        "status": "queued",
+        "runBy": "claude",
+        "branch": "claude/r-20261218-58-partial",
+        "pushed": true,
+        "category": "0a",
+        "chain": [
+         {
+          "by": "claude",
+          "status": "partial",
+          "files": 4,
+          "at": {
+           "$agoMs": "40m"
+          },
+          "why": "stays on Claude Code, continues from claude/r-20261218-58-partial"
+         }
+        ]
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/",
+         "packages/shared/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "roee",
+        "id": "r-20261218-61",
+        "title": "10 – ביצועים: לטעון את רשימת ההורדות בחלקים",
+        "goal": "לטעון את רשימת ההורדות בחלקים של 50.",
+        "status": "running",
+        "runBy": "ghostcli",
+        "branch": "gcli/r-20261218-61",
+        "modelUsed": "GhostCLI · claude-fable-5.2",
+        "startedAt": {
+         "$agoMs": "6m"
+        },
+        "category": "10",
+        "chain": [
+         {
+          "by": "claude",
+          "status": "partial",
+          "files": 2,
+          "at": {
+           "$agoMs": "25m"
+          },
+          "why": "handed to GhostCLI: a bigger leftover"
+         }
+        ]
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/",
+         "packages/shared/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "roee",
+        "id": "r-20261218-63",
+        "title": "9 – טלפון: מסך הנעילה מראה את המשימה שרצה",
+        "goal": "מסך הנעילה של הטלפון מראה את המשימה שרצה עכשיו.",
+        "status": "partial",
+        "runBy": "ghostcli",
+        "branch": "gcli/r-20261218-63-partial",
+        "modelUsed": "GhostCLI · claude-fable-5.2",
+        "startedAt": {
+         "$agoMs": "90m"
+        },
+        "endedAt": {
+         "$agoMs": "12m"
+        },
+        "pushed": true,
+        "category": "9",
+        "note": "Sent to the lead chat: unfinished on Claude Code and GhostCLI; not handed on again.",
+        "chain": [
+         {
+          "by": "claude",
+          "status": "partial",
+          "files": 3,
+          "at": {
+           "$agoMs": "55m"
+          },
+          "why": "handed to GhostCLI: a bigger leftover"
+         },
+         {
+          "by": "ghostcli",
+          "status": "partial",
+          "files": 5,
+          "at": {
+           "$agoMs": "12m"
+          },
+          "why": "to the lead chat: unfinished on Claude Code and GhostCLI"
+         }
+        ]
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/",
+         "packages/shared/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "roee",
+        "id": "r-20261218-64",
+        "title": "15 – פלטפורמה: בדיקה ל-inbox-delta",
+        "goal": "בדיקה ל-inbox-delta.",
+        "status": "waiting",
+        "runBy": "opencode",
+        "branch": "ocgo/r-20261218-64",
+        "category": "platform"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/task-inbox?*",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0
+      },
+      "today": {
+       "date": "2026-12-18",
+       "used": 4
+      },
+      "busy": {
+       "free": false,
+       "reasons": [
+        "משחק פתוח: Cyberpunk 2077",
+        "כרטיס המסך עמוס (GPU 92%)",
+        "עורך Unity פתוח עם סצנה לא שמורה"
+       ]
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/",
+         "packages/shared/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "roee",
+        "id": "r-20261218-58",
+        "title": "0a – אוטונומיה: משימות של Claude שנגמרות \"חלקית\" לא עוברות ל־Antigravity",
+        "goal": "משימת Claude Code שנגמרה חלקית נשארת ב־Claude Code וממשיכה מהענף שלה.",
+        "status": "queued",
+        "runBy": "claude",
+        "branch": "claude/r-20261218-58-partial",
+        "pushed": true,
+        "category": "0a",
+        "chain": [
+         {
+          "by": "claude",
+          "status": "partial",
+          "files": 4,
+          "at": {
+           "$agoMs": "40m"
+          },
+          "why": "stays on Claude Code, continues from claude/r-20261218-58-partial"
+         }
+        ]
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/",
+         "packages/shared/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "roee",
+        "id": "r-20261218-61",
+        "title": "10 – ביצועים: לטעון את רשימת ההורדות בחלקים",
+        "goal": "לטעון את רשימת ההורדות בחלקים של 50.",
+        "status": "running",
+        "runBy": "ghostcli",
+        "branch": "gcli/r-20261218-61",
+        "modelUsed": "GhostCLI · claude-fable-5.2",
+        "startedAt": {
+         "$agoMs": "6m"
+        },
+        "category": "10",
+        "chain": [
+         {
+          "by": "claude",
+          "status": "partial",
+          "files": 2,
+          "at": {
+           "$agoMs": "25m"
+          },
+          "why": "handed to GhostCLI: a bigger leftover"
+         }
+        ]
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/",
+         "packages/shared/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "roee",
+        "id": "r-20261218-63",
+        "title": "9 – טלפון: מסך הנעילה מראה את המשימה שרצה",
+        "goal": "מסך הנעילה של הטלפון מראה את המשימה שרצה עכשיו.",
+        "status": "partial",
+        "runBy": "ghostcli",
+        "branch": "gcli/r-20261218-63-partial",
+        "modelUsed": "GhostCLI · claude-fable-5.2",
+        "startedAt": {
+         "$agoMs": "90m"
+        },
+        "endedAt": {
+         "$agoMs": "12m"
+        },
+        "pushed": true,
+        "category": "9",
+        "note": "Sent to the lead chat: unfinished on Claude Code and GhostCLI; not handed on again.",
+        "chain": [
+         {
+          "by": "claude",
+          "status": "partial",
+          "files": 3,
+          "at": {
+           "$agoMs": "55m"
+          },
+          "why": "handed to GhostCLI: a bigger leftover"
+         },
+         {
+          "by": "ghostcli",
+          "status": "partial",
+          "files": 5,
+          "at": {
+           "$agoMs": "12m"
+          },
+          "why": "to the lead chat: unfinished on Claude Code and GhostCLI"
+         }
+        ]
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/",
+         "packages/shared/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "roee",
+        "id": "r-20261218-64",
+        "title": "15 – פלטפורמה: בדיקה ל-inbox-delta",
+        "goal": "בדיקה ל-inbox-delta.",
+        "status": "waiting",
+        "runBy": "opencode",
+        "branch": "ocgo/r-20261218-64",
+        "category": "platform"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".tinbox-status .tinbox-chip.warn"
+    },
+    {
+     "top": ".tinbox-status"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "TinboxBusyWrapsEn",
+   "title": "המחשב עסוק משלוש סיבות באנגלית: הסימון נשבר לשורות",
+   "titleEn": "The PC busy for three reasons in English: the chip wraps",
+   "route": "#/task-inbox",
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0
+      },
+      "today": {
+       "date": "2026-12-18",
+       "used": 4
+      },
+      "busy": {
+       "free": false,
+       "reasons": [
+        "a game is open: Cyberpunk 2077",
+        "the graphics card is busy (GPU 92%)",
+        "the Unity editor is open with an unsaved scene"
+       ]
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/",
+         "packages/shared/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "roee",
+        "id": "r-20261218-58",
+        "title": "0a – אוטונומיה: משימות של Claude שנגמרות \"חלקית\" לא עוברות ל־Antigravity",
+        "goal": "משימת Claude Code שנגמרה חלקית נשארת ב־Claude Code וממשיכה מהענף שלה.",
+        "status": "queued",
+        "runBy": "claude",
+        "branch": "claude/r-20261218-58-partial",
+        "pushed": true,
+        "category": "0a",
+        "chain": [
+         {
+          "by": "claude",
+          "status": "partial",
+          "files": 4,
+          "at": {
+           "$agoMs": "40m"
+          },
+          "why": "stays on Claude Code, continues from claude/r-20261218-58-partial"
+         }
+        ]
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/",
+         "packages/shared/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "roee",
+        "id": "r-20261218-61",
+        "title": "10 – ביצועים: לטעון את רשימת ההורדות בחלקים",
+        "goal": "לטעון את רשימת ההורדות בחלקים של 50.",
+        "status": "running",
+        "runBy": "ghostcli",
+        "branch": "gcli/r-20261218-61",
+        "modelUsed": "GhostCLI · claude-fable-5.2",
+        "startedAt": {
+         "$agoMs": "6m"
+        },
+        "category": "10",
+        "chain": [
+         {
+          "by": "claude",
+          "status": "partial",
+          "files": 2,
+          "at": {
+           "$agoMs": "25m"
+          },
+          "why": "handed to GhostCLI: a bigger leftover"
+         }
+        ]
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/",
+         "packages/shared/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "roee",
+        "id": "r-20261218-63",
+        "title": "9 – טלפון: מסך הנעילה מראה את המשימה שרצה",
+        "goal": "מסך הנעילה של הטלפון מראה את המשימה שרצה עכשיו.",
+        "status": "partial",
+        "runBy": "ghostcli",
+        "branch": "gcli/r-20261218-63-partial",
+        "modelUsed": "GhostCLI · claude-fable-5.2",
+        "startedAt": {
+         "$agoMs": "90m"
+        },
+        "endedAt": {
+         "$agoMs": "12m"
+        },
+        "pushed": true,
+        "category": "9",
+        "note": "Sent to the lead chat: unfinished on Claude Code and GhostCLI; not handed on again.",
+        "chain": [
+         {
+          "by": "claude",
+          "status": "partial",
+          "files": 3,
+          "at": {
+           "$agoMs": "55m"
+          },
+          "why": "handed to GhostCLI: a bigger leftover"
+         },
+         {
+          "by": "ghostcli",
+          "status": "partial",
+          "files": 5,
+          "at": {
+           "$agoMs": "12m"
+          },
+          "why": "to the lead chat: unfinished on Claude Code and GhostCLI"
+         }
+        ]
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/",
+         "packages/shared/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "roee",
+        "id": "r-20261218-64",
+        "title": "15 – פלטפורמה: בדיקה ל-inbox-delta",
+        "goal": "בדיקה ל-inbox-delta.",
+        "status": "waiting",
+        "runBy": "opencode",
+        "branch": "ocgo/r-20261218-64",
+        "category": "platform"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/task-inbox?*",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0
+      },
+      "today": {
+       "date": "2026-12-18",
+       "used": 4
+      },
+      "busy": {
+       "free": false,
+       "reasons": [
+        "a game is open: Cyberpunk 2077",
+        "the graphics card is busy (GPU 92%)",
+        "the Unity editor is open with an unsaved scene"
+       ]
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/",
+         "packages/shared/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "roee",
+        "id": "r-20261218-58",
+        "title": "0a – אוטונומיה: משימות של Claude שנגמרות \"חלקית\" לא עוברות ל־Antigravity",
+        "goal": "משימת Claude Code שנגמרה חלקית נשארת ב־Claude Code וממשיכה מהענף שלה.",
+        "status": "queued",
+        "runBy": "claude",
+        "branch": "claude/r-20261218-58-partial",
+        "pushed": true,
+        "category": "0a",
+        "chain": [
+         {
+          "by": "claude",
+          "status": "partial",
+          "files": 4,
+          "at": {
+           "$agoMs": "40m"
+          },
+          "why": "stays on Claude Code, continues from claude/r-20261218-58-partial"
+         }
+        ]
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/",
+         "packages/shared/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "roee",
+        "id": "r-20261218-61",
+        "title": "10 – ביצועים: לטעון את רשימת ההורדות בחלקים",
+        "goal": "לטעון את רשימת ההורדות בחלקים של 50.",
+        "status": "running",
+        "runBy": "ghostcli",
+        "branch": "gcli/r-20261218-61",
+        "modelUsed": "GhostCLI · claude-fable-5.2",
+        "startedAt": {
+         "$agoMs": "6m"
+        },
+        "category": "10",
+        "chain": [
+         {
+          "by": "claude",
+          "status": "partial",
+          "files": 2,
+          "at": {
+           "$agoMs": "25m"
+          },
+          "why": "handed to GhostCLI: a bigger leftover"
+         }
+        ]
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/",
+         "packages/shared/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "roee",
+        "id": "r-20261218-63",
+        "title": "9 – טלפון: מסך הנעילה מראה את המשימה שרצה",
+        "goal": "מסך הנעילה של הטלפון מראה את המשימה שרצה עכשיו.",
+        "status": "partial",
+        "runBy": "ghostcli",
+        "branch": "gcli/r-20261218-63-partial",
+        "modelUsed": "GhostCLI · claude-fable-5.2",
+        "startedAt": {
+         "$agoMs": "90m"
+        },
+        "endedAt": {
+         "$agoMs": "12m"
+        },
+        "pushed": true,
+        "category": "9",
+        "note": "Sent to the lead chat: unfinished on Claude Code and GhostCLI; not handed on again.",
+        "chain": [
+         {
+          "by": "claude",
+          "status": "partial",
+          "files": 3,
+          "at": {
+           "$agoMs": "55m"
+          },
+          "why": "handed to GhostCLI: a bigger leftover"
+         },
+         {
+          "by": "ghostcli",
+          "status": "partial",
+          "files": 5,
+          "at": {
+           "$agoMs": "12m"
+          },
+          "why": "to the lead chat: unfinished on Claude Code and GhostCLI"
+         }
+        ]
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/",
+         "packages/shared/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "roee",
+        "id": "r-20261218-64",
+        "title": "15 – פלטפורמה: בדיקה ל-inbox-delta",
+        "goal": "בדיקה ל-inbox-delta.",
+        "status": "waiting",
+        "runBy": "opencode",
+        "branch": "ocgo/r-20261218-64",
+        "category": "platform"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".tinbox-status .tinbox-chip.warn"
+    },
+    {
+     "top": ".tinbox-status"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  }
+ ]
+}
