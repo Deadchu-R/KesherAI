@@ -5935,3 +5935,19 @@ Tasks: Reconstruct brush; custom export size; refine preview and mask brush. Sto
 - Language and weight: TypeScript in core and the hub, no new dependency; the PC side is a thin client of the server's own routes (one GitHub check raced against 3.5 s so the connector's 5 s lane is not hit; the fast lane keeps the last good answer).
 - Stopped at: built on main; a real call waits for the release.
 
+## 2026-12-19 Side-apps installer from RecompLauncher's ideas (r-20261215-173)
+- RecompLauncher (github.com/elripalda/RecompLauncher, GPLv3, ideas only): catalog of recomps pointing at each developer's
+  GitHub repo; one-click install from GitHub Releases with a checksum check; each version in its own folder with one
+  "current"; saves backed up before every update; rollback = switch "current" back; cloud saves; Big Picture
+  (controller/TV) mode; player run-reports; "coming soon" entries with a notice. Written from the project description;
+  the repo itself was not opened in this run (no network), so read its README once before building.
+- Taken: pinned release + per-asset sha256 in a catalog (no "latest" without a checksum), version folders + `state.json`
+  with rollback and a `bad` list (like update-guard.ts), data backup before the switch (pruned like game-backups.ts),
+  update notices with "when the PC is free" and "skip", phone requests approved on the PC (like the plugin store).
+- Left: cloud saves (later, through the Drive/OneDrive connectors), Big Picture mode and a game library (Backlog 17 note,
+  linked to the game-server idea r-20261215-168), shared run-reports (wait for the hub).
+- Language and weight: TypeScript in core, no new dependency (node:crypto sha256, the existing unzip of the plugin
+  store); nothing loads until the Side apps page or the update check runs; KesherAI starts with no catalog.
+- Stopped at: design in docs/SIDE_APPS_INSTALLER.md, six items under WORK_LIST Backlog 15, a note under 17, a row in
+  docs/COMPETITORS.md. No code.
+
