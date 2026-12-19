@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseScenePreview, previewText, sceneCounts, sceneDiffText, scenePreview, type SceneDiff } from "./scene-diff.js";
+import { parseScenePreview, previewText, sceneCounts, sceneDiffText, scenePreview, translateSceneDiff, type SceneDiff } from "./scene-diff.js";
 
 const diff: SceneDiff = {
   engine: "unity",
@@ -47,4 +47,12 @@ test("a level plan travels in the preview, checked: bad numbers and a short befo
   assert.equal(parseScenePreview(bad)?.diff.plan, undefined);
   const nan = scenePreview(diff).replace('"min":[0,0]', '"min":["x",0]');
   assert.equal(parseScenePreview(nan)?.diff.plan, undefined);
+});
+
+test("translate: Unity meters (y up) become Unreal centimeters (z up) and back", () => {
+  const u = translateSceneDiff(diff, "unreal");
+  assert.equal(u.engine, "unreal");
+  assert.deepEqual(u.objects[2].props, [{ name: "position", from: "(0, 0, 0)", to: "(300, 100, 200)" }]);
+  assert.equal(translateSceneDiff(diff, "unity"), diff);
+  assert.equal(translateSceneDiff(u, "unity").objects[2].props?.[0].to, "(1, 2, 3)");
 });

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { sceneCounts, type SceneDiff, type SceneObjectChange, type ScenePlan } from "@kesher/shared";
+import { sceneCounts, translateSceneDiff, type SceneDiff, type SceneObjectChange, type ScenePlan } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
 import "./scene-diff.css";
 
@@ -65,8 +65,10 @@ function PlanPicture({ plan }: { plan: ScenePlan }) {
  *
  * @param props.diff - The diff from the approval preview.
  */
-export function SceneDiffCard({ diff }: { diff: SceneDiff }) {
+export function SceneDiffCard({ diff: source, onSelect }: { diff: SceneDiff; onSelect?: (o: SceneObjectChange, engine: SceneDiff["engine"]) => void }) {
   const [all, setAll] = useState(false);
+  const [view, setView] = useState<SceneDiff["engine"]>(source.engine);
+  const diff = translateSceneDiff(source, view);
   const c = sceneCounts(diff);
   const shown = all ? diff.objects : diff.objects.slice(0, FIRST);
   const [he, en] = ENGINE[diff.engine];
@@ -76,6 +78,11 @@ export function SceneDiffCard({ diff }: { diff: SceneDiff }) {
         <b>{L(he, en)}</b>
         {diff.scene && <> · <code dir="ltr">{diff.scene}</code></>}
       </p>
+      {source.engine !== "godot" && (
+        <button type="button" className="link sd-more" onClick={() => setView(view === source.engine ? (source.engine === "unity" ? "unreal" : "unity") : source.engine)}>
+          {view === source.engine ? L(source.engine === "unity" ? "הצג כ-Unreal" : "הצג כ-Unity", source.engine === "unity" ? "Show as Unreal" : "Show as Unity") : L("חזרה למקור", "Back to original")}
+        </button>
+      )}
       {diff.plan && <PlanPicture plan={diff.plan} />}
       <ul className="sd-counts" aria-label={L("סיכום", "Summary")}>
         {c.added > 0 && <li className="sd-added">+{c.added} {L("נוספים", "added")}</li>}
@@ -87,7 +94,11 @@ export function SceneDiffCard({ diff }: { diff: SceneDiff }) {
           <li key={`${o.name}-${i}`} className={`sd-obj sd-${o.kind}`}>
             <div className="sd-obj-head">
               <span className="sd-kind">{kindText(o.kind)}</span>
-              <code className="sd-name" dir="ltr">{o.name}</code>
+              {onSelect && o.kind !== "added" ? (
+                <button type="button" className="link sd-name" dir="ltr" title={L("בחר בעורך", "Select in the editor")} onClick={() => onSelect(o, source.engine)}>{o.name}</button>
+              ) : (
+                <code className="sd-name" dir="ltr">{o.name}</code>
+              )}
               {o.type && <span className="muted small" dir="ltr">{o.type}</span>}
             </div>
             {(o.components?.added?.length || o.components?.removed?.length) && (

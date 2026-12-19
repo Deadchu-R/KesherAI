@@ -201,3 +201,39 @@ export function parseScenePreview(preview: string): { diff: SceneDiff; text: str
 export function previewText(preview: string): string {
   return parseScenePreview(preview)?.text ?? preview;
 }
+
+const NUM = "(-?\\d+(?:\\.\\d+)?(?:e-?\\d+)?)";
+const VEC = new RegExp(`^\\(\\s*${NUM}\\s*,\\s*${NUM}\\s*,\\s*${NUM}\\s*\\)$`, "i");
+const POS_PROP = /(^|\.)(position|location|localposition)$/i;
+const num = (n: number) => String(Math.round(n * 100) / 100 + 0);
+
+/** One "(x, y, z)" text from one engine's axes and units to the other's; other texts are returned as they are. */
+function convertVec(text: string | undefined, from: SceneEngine, to: SceneEngine): string | undefined {
+  const m = text === undefined ? null : VEC.exec(text.trim());
+  if (!m) return text;
+  const [a, b, c] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  // Unity and Godot 3D: x right, y up, z forward (Godot: -z forward), meters. Unreal: X forward, Y right, Z up, centimeters.
+  const unityLike = (e: SceneEngine) => e !== "unreal";
+  if (unityLike(from) === unityLike(to)) return text;
+  if (unityLike(from)) return `(${num(c * 100 * (from === "godot" ? -1 : 1))}, ${num(a * 100)}, ${num(b * 100)})`;
+  return `(${num(b / 100)}, ${num(c / 100)}, ${num((a / 100) * (to === "godot" ? -1 : 1))})`;
+}
+
+/**
+ * A layout diff for another engine: positions move to its axes and units (Unity meters, y up ↔ Unreal centimeters, z up).
+ * Only "position"/"location" values written as "(x, y, z)" are converted; names, types and other values stay as they are.
+ * The top-down plan is dropped (its axes belong to the old engine).
+ *
+ * @param d - The diff.
+ * @param to - The engine to show it in.
+ * @returns A new diff for `to` (the same diff when it already is).
+ */
+export function translateSceneDiff(d: SceneDiff, to: SceneEngine): SceneDiff {
+  if (d.engine === to) return d;
+  const objects = d.objects.map((o) => ({
+    ...o,
+    props: o.props?.map((p) => (POS_PROP.test(p.name) ? { ...p, from: convertVec(p.from, d.engine, to), to: convertVec(p.to, d.engine, to) ?? p.to } : p)),
+  }));
+  const { plan: _plan, ...rest } = d;
+  return { ...rest, engine: to, objects };
+}
