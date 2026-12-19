@@ -1,7 +1,57 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { classInfoText, GODOT_EDIT_OPS, godotTools } from "./godot-tools.js";
 import type { GodotBridge } from "./godot-bridge.js";
+import { addClassInfo, loadClassDbCache, saveClassDbCache } from "./godot-classdb.js";
+
+/** A cache path in a fresh temp folder, so tests never touch the real data folder. */
+async function tempCache(): Promise<{ path: string; done: () => Promise<void> }> {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-godot-tools-"));
+  return { path: join(dir, "godot", "classdb-cache.json"), done: () => rm(dir, { recursive: true, force: true }) };
+}
+
+test("godot_node_synthesize uses classdb-cache.json, asks the editor on a miss and remembers it (CharacterBody3D setup)", async () => {
+  const c = await tempCache();
+  try {
+    let cache = addClassInfo(undefined, { class: "CharacterBody3D", inherits: ["PhysicsBody3D"], properties: [{ name: "velocity", type: "Vector3" }] });
+    cache = addClassInfo(cache, { class: "PhysicsBody3D", inherits: ["CollisionObject3D"], instantiable: false });
+    await saveClassDbCache(c.path, cache);
+    const asked: string[] = [];
+    const bridge = {
+      request: async (cmd: string, args: Record<string, unknown>) => {
+        if (cmd !== "class_info") return { ok: true };
+        asked.push(String(args.class));
+        if (args.class === "Nope3D") throw new Error("Unknown class: Nope3D");
+        if (args.class === "Shape3D") return { class: "Shape3D", inherits: ["Resource"], instantiable: false, properties: [], methods: [], signals: [] };
+        return { class: String(args.class), inherits: ["Node3D"], properties: [], methods: [], signals: [] };
+      },
+    } as unknown as GodotBridge;
+    const tool = godotTools(bridge, async () => "a", c.path).find((t) => t.spec.name === "godot_node_synthesize")!;
+    const player = { name: "Player", type: "CharacterBody3D", properties: { velocity: "Vector3(0, 0, 0)" }, children: [{ name: "Shape", type: "CollisionShape3D" }, { name: "Mesh", type: "MeshInstance3D" }] };
+    const ok = await tool.run({ nodes: [player] }, {} as never);
+    assert.ok(!ok.isError, ok.output);
+    assert.match(ok.output, /Preview \(4 ops\)/);
+    assert.deepEqual(asked.sort(), ["CollisionShape3D", "MeshInstance3D"], "a cached class is not asked again");
+    const saved = await loadClassDbCache(c.path);
+    assert.ok(saved?.classes.CollisionShape3D && saved.classes.MeshInstance3D && saved.classes.CharacterBody3D);
+    asked.length = 0;
+    assert.ok(!(await tool.run({ nodes: [player] }, {} as never)).isError);
+    assert.deepEqual(asked, [], "the second run is answered from the cache");
+    const abstract = await tool.run({ nodes: [{ name: "B", type: "PhysicsBody3D" }] }, {} as never);
+    assert.match(abstract.output, /not instantiable: PhysicsBody3D/);
+    // A live answer from addon 0.1.5+ that says abstract is refused now and remembered as abstract.
+    const live = await tool.run({ nodes: [{ name: "S", type: "Shape3D" }] }, {} as never);
+    assert.match(live.output, /not instantiable: Shape3D/);
+    assert.equal((await loadClassDbCache(c.path))?.classes.Shape3D?.instantiable, false);
+    const unknown = await tool.run({ nodes: [{ name: "N", type: "Nope3D" }], apply: true }, {} as never);
+    assert.match(unknown.output, /Unknown classes: Nope3D/);
+  } finally {
+    await c.done();
+  }
+});
 
 test("godot_edit sends GridMap, resource and navmesh ops to the bridge and refuses unknown ones", async () => {
   const sent: Array<{ cmd: string; args: Record<string, unknown> }> = [];
@@ -37,9 +87,14 @@ test("godot_class_info asks the bridge's ClassDB, reads short lines, refuses a b
       return { class: "CharacterBody3D", inherits: ["PhysicsBody3D", "Node3D", "Node"], properties: [{ name: "velocity", type: "Vector3" }], methods: [{ name: "move_and_slide", args: [], returns: "bool" }, { name: "apply_floor_snap", args: [], returns: "Nil" }], signals: [] };
     },
   } as unknown as GodotBridge;
-  const tool = godotTools(bridge, async () => "a").find((t) => t.spec.name === "godot_class_info")!;
+  const c = await tempCache();
+  const tool = godotTools(bridge, async () => "a", c.path).find((t) => t.spec.name === "godot_class_info")!;
   assert.equal(tool.risk, "read");
   const r = await tool.run({ class: "CharacterBody3D", filter: "move" }, {} as never);
+  assert.equal(await loadClassDbCache(c.path), undefined, "a filtered answer is not cached");
+  await tool.run({ class: "CharacterBody3D" }, {} as never);
+  assert.equal((await loadClassDbCache(c.path))?.classes.CharacterBody3D?.inherits, "PhysicsBody3D", "a whole answer is cached");
+  await c.done();
   assert.deepEqual(sent[0], { cmd: "class_info", args: { class: "CharacterBody3D", filter: "move", inherited: false } });
   assert.match(r.output, /^CharacterBody3D < PhysicsBody3D < Node3D < Node/);
   assert.match(r.output, /velocity: Vector3/);
@@ -62,7 +117,8 @@ test("godot_node_synthesize validates names and classes, previews ops, and appli
       return { ok: true };
     },
   } as unknown as GodotBridge;
-  const tool = godotTools(bridge, async () => "a").find((t) => t.spec.name === "godot_node_synthesize")!;
+  const c = await tempCache();
+  const tool = godotTools(bridge, async () => "a", c.path).find((t) => t.spec.name === "godot_node_synthesize")!;
   // Bad name rejected.
   const bad = await tool.run({ nodes: [{ name: "../evil", type: "Node3D" }] }, {} as never);
   assert.equal(bad.isError, true);
@@ -77,6 +133,9 @@ test("godot_node_synthesize validates names and classes, previews ops, and appli
   sent.length = 0;
   const applied = await tool.run({ parent: "Root", nodes: [{ name: "A", type: "Node3D" }], apply: true }, {} as never);
   assert.ok(!applied.isError);
-  assert.equal(sent[0]?.cmd, "add");
-  assert.deepEqual(sent[0]?.args, { parent: "Root", type: "Node3D", name: "A" });
+  // The preview filled the cache, so Node3D (not cached yet) is first looked up, then added.
+  const edits = sent.filter((s) => s.cmd !== "class_info");
+  assert.equal(edits[0]?.cmd, "add");
+  assert.deepEqual(edits[0]?.args, { parent: "Root", type: "Node3D", name: "A" });
+  await c.done();
 });
