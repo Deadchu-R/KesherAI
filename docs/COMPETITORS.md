@@ -381,3 +381,9 @@ Draft (Hebrew first, English under it; fill the screenshot and the link at relea
 - One screenshot: the task board with two agents running and the quota strip.
 - The five questions: (1) Which of your subscriptions would you connect first? (2) What would you hand to an agent at night? (3) What stopped you from running a local model so far? (4) What should the phone do for the computer that it does not? (5) What one thing would make you uninstall it?
 - Close: the download link, "Hebrew and English", and where to answer (the post's comments or the feedback form).
+
+
+## Inspiration only: ink-studio (shapeshift-labs) — found 15.12, Roee approved as an inspiration entry
+Source: github.com/siliconjungle/shapeshift-labs-ink-studio (JS toolkit). What it does: SDF (signed-distance-field) solids are sculpted in code, then baked into pixel-art Gaussian splats; the toolkit adds stage systems on top (animation, physics, particles), a headless PNG render, and GLB/OBJ import. The visual style — sculpt → splat bake → stage systems — is a compact pipeline worth keeping in mind for KesherAI's 3D editor and game-engine areas (WORK_LIST cat 13 Editors, cat 11 Game engines).
+
+**License: UNLICENSED — no rights granted.** Idea only, license blocks code reuse: do not copy, download or port its code into KesherAI; nothing from it may enter our codebase, at most the approach above is inspiration. If such a pipeline is ever wanted, build it from scratch under a permissive licence or ask the author to license it.
