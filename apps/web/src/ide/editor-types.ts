@@ -1,3 +1,5 @@
+import type { NextEdit } from "./next-edit";
+
 /** A compiler problem to mark in the code (from Unity or Unreal). */
 export interface CodeProblem { line: number; column: number; code: string; message: string; severity: "error" | "warning" }
 
@@ -22,6 +24,8 @@ export interface EditorProps {
   onDefinition?: (word: string) => void;
   /** A language server for this file (Rider-like help): its WebSocket, the project folder and the file's full path. */
   lsp?: { url: string; root: string; file: string; onStatus?: (s: string) => void };
+  /** The model's suggested next edit, shown in the code as a ghost diff (removed lines struck, new lines below them); Tab accepts, Esc dismisses. */
+  ghostDiff?: { edit: NextEdit; onAccept: () => void; onReject: () => void } | null;
 }
 
 /** What the toolbar asks of the editor engine (VS Code's or the touch one). */
@@ -39,4 +43,6 @@ export interface EditorHandle {
   line: () => number;
   /** Moves the cursor to a line (1-based) and scrolls it into the middle. */
   goTo: (line: number) => void;
+  /** Makes an edit as one step on the editor's undo stack (one undo restores the text). False when it no longer fits. Not on every engine. */
+  applyEdit?: (edit: NextEdit) => boolean;
 }

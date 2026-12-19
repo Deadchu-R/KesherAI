@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
@@ -107,8 +107,13 @@ export default function CodeEditor(p: EditorProps) {
     if (!n) return;
     const out = n.doc === p.value ? applyNextEdit(p.value, n.edit) : null;
     if (out === null) toast(L("הקובץ השתנה מאז ההצעה. בקשו עריכה חדשה.", "The file changed since the suggestion. Ask again."));
-    else p.onChange(out);
+    // In the editor itself when it can (one undo step restores the text), else through the page's text.
+    else if (!ref.current?.applyEdit?.(n.edit)) p.onChange(out);
   };
+  // The same edit as a ghost diff in the code (desktop editor): Tab applies, Esc dismisses.
+  const applyNextRef = useRef(applyNext);
+  applyNextRef.current = applyNext;
+  const ghostDiff = useMemo(() => (nextEdit ? { edit: nextEdit.edit, onAccept: () => applyNextRef.current(), onReject: () => setNextEdit(null) } : null), [nextEdit]);
   return (
     <div className="code-editor-wrap">
       {!p.readOnly && (
@@ -134,7 +139,7 @@ export default function CodeEditor(p: EditorProps) {
         </div>
       )}
       <Suspense fallback={<div className={`code-editor ${p.className ?? ""}`} />}>
-        <Engine ref={ref} {...p} />
+        <Engine ref={ref} {...p} ghostDiff={ghostDiff} />
       </Suspense>
       {nextEdit && <NextEditSheet path={p.path} doc={nextEdit.doc} edit={nextEdit.edit} onApply={applyNext} onDismiss={() => setNextEdit(null)} />}
     </div>

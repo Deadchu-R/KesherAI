@@ -6,6 +6,7 @@ import { languageOf } from "./languages";
 import { fileUri, lspLink, registerLspProviders } from "./lsp-client";
 import { registerInlineSuggestions } from "./inline-suggest";
 import { ideLook, onIdeLook, type IdeLook } from "./ide-look";
+import { editRange, ghostPlan, type NextEdit } from "./next-edit";
 
 import type { EditorHandle, EditorProps } from "./editor-types";
 
@@ -37,6 +38,9 @@ const MonacoEditor = forwardRef<EditorHandle, EditorProps>(function MonacoEditor
   const save = useRef(p.onSave);
   save.current = p.onSave;
   const own = useRef(false);
+  const ghost = useRef(p.ghostDiff);
+  ghost.current = p.ghostDiff;
+  const ghostKey = useRef<monaco.editor.IContextKey<boolean> | null>(null);
 
   useEffect(() => {
     if (!box.current) return;
@@ -62,6 +66,10 @@ const MonacoEditor = forwardRef<EditorHandle, EditorProps>(function MonacoEditor
       readOnly: !!p.readOnly,
     });
     e.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => save.current?.());
+    // A ghost diff in the code: Tab accepts it, Esc dismisses it (only while one shows and no suggestion list is open).
+    ghostKey.current = e.createContextKey<boolean>("kesherGhost", false);
+    e.addCommand(monaco.KeyCode.Tab, () => ghost.current?.onAccept(), "kesherGhost && !suggestWidgetVisible && !inlineSuggestionVisible");
+    e.addCommand(monaco.KeyCode.Escape, () => ghost.current?.onReject(), "kesherGhost && !suggestWidgetVisible");
     ed.current = e;
     // The look of the person's own editor (VS Code, Cursor, Rider…), when one is chosen: its colors and font.
     const dress = (l: IdeLook | undefined) => {
@@ -150,6 +158,40 @@ const MonacoEditor = forwardRef<EditorHandle, EditorProps>(function MonacoEditor
     ed.current?.updateOptions({ readOnly: !!p.readOnly });
   }, [p.readOnly]);
 
+  // The ghost diff: removed lines struck through (decorations), new lines shown under them (view zones, not in the text).
+  const ghostEdit = p.ghostDiff?.edit;
+  useEffect(() => {
+    const e = ed.current;
+    if (!e || !ghostEdit) return;
+    const plan = ghostPlan(ghostEdit);
+    const lines = e.getModel()?.getLineCount() ?? 0;
+    const marks = e.createDecorationsCollection(
+      plan.removed && plan.removed.to <= lines ? [{ range: new monaco.Range(plan.removed.from, 1, plan.removed.to, 1), options: { isWholeLine: true, className: "kesher-ghost-del", inlineClassName: "kesher-ghost-del-text" } }] : [],
+    );
+    const zoneIds: string[] = [];
+    if (plan.added.length) {
+      const node = document.createElement("div");
+      node.className = "kesher-ghost-add";
+      node.style.lineHeight = `${e.getOption(monaco.editor.EditorOption.lineHeight)}px`;
+      for (const l of plan.added) {
+        const row = document.createElement("div");
+        row.textContent = l || " ";
+        node.append(row);
+      }
+      e.changeViewZones((a) => {
+        zoneIds.push(a.addZone({ afterLineNumber: Math.min(plan.afterLine, lines), heightInLines: plan.added.length, domNode: node }));
+      });
+    }
+    ghostKey.current?.set(true);
+    return () => {
+      // A disposed editor already dropped its zones and marks.
+      if (ed.current !== e) return;
+      ghostKey.current?.set(false);
+      marks.clear();
+      e.changeViewZones((a) => zoneIds.forEach((id) => a.removeZone(id)));
+    };
+  }, [ghostEdit, p.path]);
+
   useImperativeHandle(ref, () => ({
     suggest: () => {
       ed.current?.focus();
@@ -180,6 +222,18 @@ const MonacoEditor = forwardRef<EditorHandle, EditorProps>(function MonacoEditor
       e.setPosition({ lineNumber: line, column: 1 });
       e.revealLineInCenter(line);
       e.focus();
+    },
+    applyEdit: (edit: NextEdit) => {
+      const e = ed.current;
+      const m = e?.getModel();
+      const r = m ? editRange(m.getValue(), edit) : null;
+      if (!e || !r) return false;
+      // Undo stops on both sides: the whole edit is one step, and one undo restores the text.
+      e.pushUndoStop();
+      e.executeEdits("next-edit", [{ range: new monaco.Range(r.startLine, r.startColumn, r.endLine, r.endColumn), text: r.text, forceMoveMarkers: true }]);
+      e.pushUndoStop();
+      e.focus();
+      return true;
     },
   }));
 

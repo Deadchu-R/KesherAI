@@ -2097,6 +2097,10 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 .touch-editor .cm-editor { height: 100%; font-size: var(--fs-3); }
 .touch-editor .cm-scroller { font-family: "IBM Plex Mono", ui-monospace, monospace; }
 .kesher-monaco-overflow { position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 1000; }
+/* The ghost diff of a suggested next edit in the code (MonacoEditor): removed lines struck, new lines below them. */
+.monaco-editor .kesher-ghost-del { background: rgba(229, 83, 75, 0.16); }
+.monaco-editor .kesher-ghost-del-text { text-decoration: line-through; opacity: 0.7; }
+.monaco-editor .kesher-ghost-add { background: rgba(70, 180, 110, 0.14); border-inline-start: 2px solid rgba(70, 180, 110, 0.7); padding-inline-start: 4px; font-family: inherit; white-space: pre; opacity: 0.85; font-style: italic; pointer-events: none; }
 /* What KesherAI learned about the project (code page), as wide as the self-work panel. */
 .project-facts { margin: var(--sp-4) auto 0; width: min(720px, 100%); }
 .project-facts summary { cursor: pointer; }
