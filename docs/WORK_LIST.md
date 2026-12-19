@@ -1312,7 +1312,7 @@ Total: 13 lines (S 4, M 7, L 2). Rough cost for all of B: 400-500k tokens.
 - ⬜ Live avatar instead of the camera in video calls, with a warning to the user not built
 - ⬜ Approvals from a Wear OS watch not built → moved up to 0b/0c (30.11)
 - ⬜ Paid models fully supported for other users (not needed for himself) not built
-- ⬜ Future finance side app (Roee's wish): bank and credit card import, reading Excel files and screenshots of statements, categories, the AI gets the records as context, and saving suggestions; local and private. Not built. Two reference apps are in docs/COMPETITORS.md "Future finance side app": Picsou (ideas only: Apache-2.0 + Commons Clause) and Aurelio (MIT). The breakdown of Deep Research #100 uses both (bank connections and net worth from Picsou; the advisor chat with confirm cards, cash flow and savings rate, and the analyst-vs-confidant debate from Aurelio).
+- ⬜ Future finance side app (Roee's wish): bank and credit card import, reading Excel files and screenshots of statements, categories, the AI gets the records as context, and saving suggestions; local and private. Not built. Two reference apps are in docs/COMPETITORS.md "Future finance side app": Picsou (ideas only: Apache-2.0 + Commons Clause) and Aurelio (MIT). The breakdown of Deep Research KesherAI#100 (Tasks › Deep Research) uses both (bank connections and net worth from Picsou; the advisor chat with confirm cards, cash flow and savings rate, and the analyst-vs-confidant debate from Aurelio).
 
 ### Roee's answers for the night of 2026-11-20 (22:46)
 - Downloads for browser/computer control (local vision model, Playwright browser etc.): allowed to drive E, no size limit, official sources only, through KesherAI; list them in the morning report.
