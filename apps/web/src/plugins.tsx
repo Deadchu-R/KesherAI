@@ -534,7 +534,10 @@ export function PluginFrame({ pluginId, file, title, conversationId, onInsertPro
         case "unity.saveScene": {
           need("model");
           if (!unity) throw new Error("This page was not opened with a Unity scene.");
-          return api<{ queued: number; waiting: number }>("/api/unity/scene", { method: "POST", body: { project: unity.project, scene: unity.scene, moves: p.moves } });
+          const q = await api<{ queued: number; waiting: number }>("/api/unity/scene", { method: "POST", body: { project: unity.project, scene: unity.scene, moves: p.moves } });
+          // Unity closed: written into the scene file now, after a checkpoint (GE-12). Open: the package applies them.
+          const a = await api<{ editor: boolean; applied: string[]; clashes: string[]; waiting: number }>("/api/unity/scene/apply", { method: "POST", body: { project: unity.project, scene: unity.scene } }).catch(() => undefined);
+          return { ...q, ...(a && !a.editor ? { applied: a.applied.length, clashes: a.clashes.length, waiting: a.waiting } : {}) };
         }
         // A file of the plugin's own folder as bytes (its page may not fetch; the sound editor's instrument samples).
         case "own.file": {

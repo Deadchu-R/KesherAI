@@ -7,6 +7,8 @@ import { createInterface } from "node:readline";
 import { join, relative, resolve, sep } from "node:path";
 import { mergeMoves, readUnityScene, sceneView, type UnityMove, type UnityObject, type UnitySpriteRect, type UnityView } from "../unity-scene.js";
 import { PREFAB_DEPTH, prefabSources } from "../unity-prefabs.js";
+import { applyMovesToScene } from "../unity-moves-apply.js";
+import { editorOpen, runningUnity } from "../unity-running.js";
 
 /**
  * A Unity scene without Unity (SceneStandIn board): its scenes listed, one read for the stand-in, and the moves made in
@@ -488,6 +490,43 @@ export async function queueUnityMoves(project: unknown, scene: unknown, moves: u
 }
 
 /**
+ * Applies a scene's waiting moves to the scene file while Unity is closed (GE-12), after a checkpoint of the scene and
+ * the waiting moves (↺ restores both). With Unity open nothing is written: the package applies them as one Undo step.
+ *
+ * @param project - The project's folder.
+ * @param scene - "Assets/….unity" inside it.
+ * @param checkpoints - Where the checkpoint is kept (none: nothing is written, a write must be restorable).
+ * @param isOpen - Whether Unity has the project open (tests pass their own).
+ * @returns What happened; `editor: true` when Unity is open and nothing was written.
+ */
+export async function applyUnityMoves(project: unknown, scene: unknown, checkpoints: GameCheckpoints | undefined, isOpen: (dir: string) => Promise<boolean> = unityOpen): Promise<{ editor: boolean; applied: string[]; clashes: string[]; waiting: number; checkpoint?: string }> {
+  const { dir, file: sceneFile, rel } = await paths(project, scene);
+  const file = join(dir, "KesherAI", "pending-moves.json");
+  const all = JSON.parse(await readFile(file, "utf8").catch(() => "{}")) as Record<string, UnityMove[]>;
+  const moves = Array.isArray(all[rel!]) ? all[rel!]! : [];
+  if (await isOpen(dir)) return { editor: true, applied: [], clashes: [], waiting: moves.length };
+  if (!moves.length) return { editor: false, applied: [], clashes: [], waiting: 0 };
+  if (!checkpoints) throw err(503, "Checkpoints are off, so the moves are not applied without Unity.");
+  const r = applyMovesToScene(await readFile(sceneFile!, "utf8"), moves);
+  if (!r.applied.length && !r.clashes.length) return { editor: false, applied: [], clashes: [], waiting: moves.length };
+  const cp = await checkpoints.beforeSave("unity", dir, "stand-in", `Apply moves: ${rel}`, [sceneFile!, file]);
+  if (!cp) throw err(500, "The checkpoint could not be kept, so the scene was not changed.");
+  // Write then rename, scene first: a failure after it leaves moves queued that the package skips as clashes.
+  const tmp = uniqueTmp(sceneFile!);
+  await writeFile(tmp, r.text);
+  await replaceFile(tmp, sceneFile!);
+  const tmp2 = uniqueTmp(file);
+  await writeFile(tmp2, JSON.stringify({ ...all, [rel!]: r.left }, null, 1));
+  await replaceFile(tmp2, file);
+  return { editor: false, applied: r.applied, clashes: r.clashes, waiting: r.left.length, checkpoint: cp.id };
+}
+
+/** Whether Unity has the project open (its lock file and a running editor). */
+async function unityOpen(dir: string): Promise<boolean> {
+  return editorOpen(dir, existsSync(join(dir, "Temp", "UnityLockfile")), await runningUnity());
+}
+
+/**
  * The routes.
  *
  * @param app - The server.
@@ -527,6 +566,17 @@ export async function unitySceneRoutes(app: FastifyInstance, checkpoints?: GameC
   app.post<{ Body: { project?: string; scene?: string; moves?: UnityMove[] } }>("/api/unity/scene", async (req, reply) => {
     try {
       return await queueUnityMoves(req.body?.project, req.body?.scene, req.body?.moves, checkpoints);
+    } catch (e) {
+      const f = fail(e);
+      return reply.code(f.code).send({ error: f.error });
+    }
+  });
+
+  // The waiting moves, applied to the scene file now when Unity is closed (a checkpoint first); with Unity open the
+  // package applies them as one undo step, so nothing is written here ({ editor: true }).
+  app.post<{ Body: { project?: string; scene?: string } }>("/api/unity/scene/apply", async (req, reply) => {
+    try {
+      return await applyUnityMoves(req.body?.project, req.body?.scene, checkpoints);
     } catch (e) {
       const f = fail(e);
       return reply.code(f.code).send({ error: f.error });
