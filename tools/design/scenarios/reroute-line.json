@@ -1,0 +1,283 @@
+{
+ "group": "צ'אט · Free cloud reroute",
+ "now": "2026-12-19T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "RerouteSlow",
+   "title": "צ'אט על מודל מקומי שלא ענה 8 שניות: \"המחשב הראשי עסוק — לענות דרך הענן החינמי?\" עם \"ענה דרך הענן\" ו\"עצור\"; בטלפון הכפתורים בשורה משלהם",
+   "titleEn": "Chat on a local model with no answer for 8 s: \"The main PC is busy, answer through the free cloud?\" with \"Answer via cloud\" and \"Stop\"; on the phone the buttons take their own row",
+   "route": "#/c/rr1",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/rr1",
+     "json": {
+      "id": "rr1",
+      "projectId": null,
+      "title": "שאלה על הקוד",
+      "kind": "chat",
+      "modelId": "local/qwen3-30b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "2s"
+      },
+      "messageCount": 1,
+      "session": {
+       "id": "rr1",
+       "status": "running",
+       "modelId": "local/qwen3-30b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "10s"
+        },
+        "type": "user",
+        "text": "מה עושה הפונקציה הזאת?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2s"
+        },
+        "type": "reroute_offer",
+        "reason": "slow"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/rr1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/rr1/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".composer, textarea"
+    },
+    {
+     "waitMs": 500
+    },
+    {
+     "wait": ".reroute-line"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "RerouteOom",
+   "title": "המודל המקומי נפל מחוסר זיכרון: אותה שורה, רק \"ענה דרך הענן\" (אין מה לעצור)",
+   "titleEn": "The local model ran out of memory: the same line, only \"Answer via cloud\" (nothing to stop)",
+   "route": "#/c/rr2",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/rr2",
+     "json": {
+      "id": "rr2",
+      "projectId": null,
+      "title": "סיכום קובץ",
+      "kind": "chat",
+      "modelId": "local/qwen3-30b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "2s"
+      },
+      "messageCount": 1,
+      "session": {
+       "id": "rr2",
+       "status": "idle",
+       "modelId": "local/qwen3-30b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "10s"
+        },
+        "type": "user",
+        "text": "תסכם לי את הקובץ"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2s"
+        },
+        "type": "reroute_offer",
+        "reason": "oom"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/rr2/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/rr2/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".composer, textarea"
+    },
+    {
+     "waitMs": 500
+    },
+    {
+     "wait": ".reroute-line"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "RerouteSlowEn",
+   "title": "השורה באנגלית בזמן שהתור עוד רץ",
+   "titleEn": "The line in English while the turn still runs",
+   "route": "#/c/rr3",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/rr3",
+     "json": {
+      "id": "rr3",
+      "projectId": null,
+      "title": "Code question",
+      "kind": "chat",
+      "modelId": "local/qwen3-30b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "2s"
+      },
+      "messageCount": 1,
+      "session": {
+       "id": "rr3",
+       "status": "running",
+       "modelId": "local/qwen3-30b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "10s"
+        },
+        "type": "user",
+        "text": "What does this function do?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2s"
+        },
+        "type": "reroute_offer",
+        "reason": "slow"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/rr3/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/rr3/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".composer, textarea"
+    },
+    {
+     "waitMs": 500
+    },
+    {
+     "wait": ".reroute-line"
+    }
+   ]
+  }
+ ]
+}
