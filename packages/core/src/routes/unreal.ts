@@ -26,6 +26,7 @@ import { figmaFrame, figmaNodeTree, parseFigmaLink } from "../figma.js";
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { figmaToWidgetOps, type FigmaNode } from "../figma-umg.js";
 import { BridgeInstaller, editorExe, enableUnrealMcp, findEngines, installUnityPackage } from "../unreal-install.js";
+import { unrealMcpGate } from "../unreal-mcp.js";
 import { convertTask, isConvertedCopy, pluginAtLeast, readUnityVersion, unitySupport, unrealSupport, type ConvertRequest } from "../engine-support.js";
 import { projectFileInFolder } from "../project-path.js";
 import { engineConversionRoutes } from "./engine-conversion.js";
@@ -838,6 +839,9 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
 
   /** Engines on this computer and the current install (for "Install into a project"). */
   app.get("/api/unreal/engines", async () => ({ engines: await findEngines(), job: installer.status() ?? null, batch: installer.batchStatus(), windows: process.platform === "win32" }));
+
+  // GE-7 version gate: which installed engines are 5.8+ (Unreal's own MCP server) and which are not (bridge tools).
+  app.get("/api/unreal/mcp-gate", async () => unrealMcpGate(await findEngines()));
 
   /**
    * Installs the plugin into a project folder (works for Blueprint-only
