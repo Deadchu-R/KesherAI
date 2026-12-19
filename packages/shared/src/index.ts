@@ -62,6 +62,7 @@ export * from "./timetable.js";
 export * from "./study-plan.js";
 export * from "./study-retention.js";
 export * from "./study-speech.js";
+export * from "./study-board.js";
 export * from "./link-beacon.js";
 export * from "./kesher3d.js";
 export * from "./direct-path.js";
