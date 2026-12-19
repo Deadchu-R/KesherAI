@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decideModel, defaultStrengths, NeedClassifier, needByWords, nextSticky, parseNeed, STICKY_TURNS, type DecideInput, type RouteCandidate } from "./model-router.js";
+import { decideModel, defaultStrengths, NeedClassifier, needByWords, nextSticky, parseNeed, placeBySize, routeLabel, STICKY_TURNS, type DecideInput, type RouteCandidate, type SizeInput, type StickyChoice } from "./model-router.js";
 
 const QWEN: RouteCandidate = { id: "llamacpp/Qwen3.6-27B-Q4_K_M", name: "Qwen3.6-27B", where: "local", strengths: ["tools", "code"], ready: true };
 const DICTA: RouteCandidate = { id: "llamacpp/DictaLM-3.0-24B-Q4_K_M", name: "DictaLM-3.0-24B", where: "local", strengths: ["hebrew"], ready: false, loadSec: 16 };
@@ -112,4 +112,48 @@ test("stickiness: the choice holds for the next turns of the task, then ends", (
   assert.equal(p.modelId, QWEN.id);
   assert.equal(nextSticky(sticky, p, true)?.modelId, QWEN.id);
   assert.equal(nextSticky({ modelId: DICTA.id, left: 1 }, { modelId: DICTA.id, why: "general", swap: false }, false), undefined);
+});
+
+test("routeLabel: scripted prompt sets (Hebrew and English) get CODE / RESEARCH / FAST_CHAT / VISION", () => {
+  const sets: Array<[string, Parameters<typeof needByWords>[1], string]> = [
+    ["תכתוב לי פונקציה שממיינת מערך", { groups: [] }, "CODE"],
+    ["There's a bug in my python script", { groups: [] }, "CODE"],
+    ["תעשה מחקר על רכבים חשמליים", { groups: ["web"] }, "RESEARCH"],
+    ["research the best budget GPUs", { groups: [] }, "RESEARCH"],
+    ["היי, מה נשמע?", { groups: [], simple: true }, "FAST_CHAT"],
+    ["hi there!", { groups: [], simple: true }, "FAST_CHAT"],
+    ["מה רואים בתמונה?", { groups: [], image: true }, "VISION"],
+    ["what is in this photo?", { groups: [], image: true }, "VISION"],
+    ["תכתוב מכתב תודה למורה", { groups: [] }, "HEBREW"],
+    ["what do you think about cats", { groups: [] }, "GENERAL"],
+  ];
+  for (const [text, ctx, label] of sets) assert.equal(routeLabel(needByWords(text, ctx)), label, text);
+});
+
+test("hysteresis: after a swap, weak follow-ups keep the loaded model (no swap back)", () => {
+  const first = decideModel(base({ need: "hebrew", strong: true }));
+  assert.equal(first.swap, true);
+  let sticky: StickyChoice | undefined = nextSticky(undefined, first, true);
+  const onDicta = [{ ...QWEN, ready: false, loadSec: 16 }, { ...DICTA, ready: true }, GEMINI];
+  for (const text of ["תקצר את זה", "thanks!", "add a function name to it", "ok"]) {
+    const n = needByWords(text, { groups: [], simple: text.length < 12 });
+    const p = decideModel(base({ ...n, candidates: onDicta, current: DICTA.id, ...(sticky ? { sticky } : {}) }));
+    assert.equal(p.modelId, DICTA.id, text);
+    assert.equal(p.swap, false, text);
+    sticky = nextSticky(sticky, p, n.strong);
+  }
+  assert.equal(sticky, undefined);
+});
+
+test("placeBySize: local first; free cloud for a step too big for the local context or small while busy", () => {
+  const s = (over: Partial<SizeInput>): SizeInput => ({ tokens: 1_000, localCtx: 32_000, localBusy: false, freeCloud: true, noCloud: false, ...over });
+  assert.equal(placeBySize(s({})).where, "local");
+  assert.equal(placeBySize(s({ tokens: 30_000 })).where, "cloud");
+  assert.equal(placeBySize(s({ localBusy: true })).where, "cloud");
+  assert.equal(placeBySize(s({ localBusy: true, tokens: 8_000 })).where, "local");
+  assert.equal(placeBySize(s({ localCtx: 0 })).where, "cloud");
+  assert.equal(placeBySize(s({ tokens: 30_000, noCloud: true })).where, "local");
+  assert.equal(placeBySize(s({ tokens: 30_000, freeCloud: false })).where, "local");
+  const p = placeBySize(s({ tokens: 30_000 }));
+  assert.ok(p.why.he && p.why.en);
 });
