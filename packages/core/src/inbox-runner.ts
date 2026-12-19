@@ -1646,10 +1646,10 @@ export class TaskInbox {
     return this.inLineOrder(this.saved.tasks.filter((t) => inLine.has(t.id))).map((t) => t.id);
   }
 
-  /** A task as {@link lineOrder} needs it: its category (the title's number first), the user's tap, urgent, the dispatcher's rank. */
+  /** A task as {@link lineOrder} needs it: its category (the title's number first), the user's tap, the dispatcher's rank. Priority "high" does not jump the category order (Roee 19.12: only a manual run/queue tap does). */
   private lineInput(t: InboxTaskView): LineInput {
     const rank = this.dc.on ? this.orderCache.get(t.id)?.rank : undefined;
-    return { id: t.id, category: categoryOf(t), ...(this.userNext.has(t.id) ? { tapped: true } : {}), ...(t.priority === "high" ? { urgent: true } : {}), ...(rank !== undefined ? { rank } : {}), ...(t.addedAt ? { addedAt: t.addedAt } : {}) };
+    return { id: t.id, category: categoryOf(t), ...(this.userNext.has(t.id) ? { tapped: true } : {}), ...(rank !== undefined ? { rank } : {}), ...(t.addedAt ? { addedAt: t.addedAt } : {}) };
   }
 
   /** Tasks in their executor's line order (Roee 18.12): by category, not by where they sit in the queue file. */

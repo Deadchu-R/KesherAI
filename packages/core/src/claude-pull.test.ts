@@ -20,6 +20,13 @@ test("claude pull: a GhostCLI-failed task goes first, then a sensitive one, then
   assert.equal(pickClaudePull([newer, plain], true, NOW)?.id, "a", "oldest first in the same category");
 });
 
+test("claude pull: a 0a task goes before 13 lower-category tasks, even failed or sensitive ones (r-20261219-97)", () => {
+  const low = Array.from({ length: 13 }, (_, i) => cand(task(`l${i}`, { title: `16 – Redesign ${i}`, addedAt: OLD - 9000 - i }), { sensitive: i === 0 }));
+  const failedLow = cand(task("f", { title: "16 – Redesign f", runBy: "ghostcli", status: "failed", addedAt: OLD - 99999 }));
+  const top = cand(task("top", { title: "0a – אוטונומיה: x", addedAt: NOW - 1 - CLAUDE_PULL_AFTER_MS }));
+  assert.equal(pickClaudePull([...low, failedLow, top], true, NOW)?.id, "top");
+});
+
 test("claude pull: never a running task, a fresh one, a research task, Claude's own or a pinned one", () => {
   assert.equal(claudeMayPull(cand(task("a", { status: "running" })), NOW), false);
   assert.equal(claudeMayPull(cand(task("a"), { running: true }), NOW), false);
