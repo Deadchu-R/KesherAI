@@ -1,0 +1,16 @@
+{
+  "group": "סוכנים · Agents",
+  "now": "2026-12-19T00:40:00.000Z",
+  "boards": [
+    {
+      "id": "TinboxGhostcliResendHe",
+      "title": "הגדרות › תיבת משימות › GhostCLI: ריליי שולח מחדש עם המפתח אחרי הפניית 307 — בדיקה עונה, כמה״ל 24/40",
+      "titleEn": "Settings › Task inbox › GhostCLI: the relay resends with the key after a 307 — check answers, quota 24/40",
+      "route": "#/settings/inbox",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 900, "phone": 1500 },
+      "steps": [{ "wait": ".ghostcli-trial-card" }, { "scroll": ".ghostcli-trial-card" }, { "waitMs": 400 }]
+    }
+  ]
+}
