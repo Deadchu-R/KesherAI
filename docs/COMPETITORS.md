@@ -381,3 +381,18 @@ Draft (Hebrew first, English under it; fill the screenshot and the link at relea
 - One screenshot: the task board with two agents running and the quota strip.
 - The five questions: (1) Which of your subscriptions would you connect first? (2) What would you hand to an agent at night? (3) What stopped you from running a local model so far? (4) What should the phone do for the computer that it does not? (5) What one thing would make you uninstall it?
 - Close: the download link, "Hebrew and English", and where to answer (the post's comments or the feedback form).
+
+
+## cookout (github.com/mattpocock/cookout; noted 19.12, task r-20261215-153)
+**Licence: not checked, so ideas only.** No LICENSE file was seen at the repo root, and this run had no network to look again. With no licence, all rights are reserved: we copy no code, text or pictures from it until a licence is found and written here (see [LEGAL.md](LEGAL.md)). ⬜ Check the repo once more (root, package.json `license`, README) and write the result on this line.
+
+What it is: a self-hosted, Slack-like board where people and agents share channels and threads. Every agent has its own identity (name, picture) and its own inbox, and naming an agent in a message (@agent) wakes it on that thread.
+
+| Idea | What KesherAI has today | Upgrade for KesherAI | Status |
+| --- | --- | --- | --- |
+| One inbox per participant | Notifications in the app with everything waiting for approval (chats and self-work, `routes/inbox.ts`), the task inbox, the lead chat | One "who waits on whom" view: what waits on Roee (approvals, questions, reviews) and what waits on each agent (its line, its running task), built from data the server already keeps | ⬜ WORK_LIST "15 – cookout ideas" W1–W4 |
+| Agents as named members | Executors (Claude Code, GhostCLI, Codex, Antigravity, the local agent) with their own lines in the task inbox | Each executor shows as a member with a name, colour and state (free, busy, out of quota, waits on you) in the inbox and in the @ suggestions | ⬜ W2 |
+| @mention wakes an agent | Tasks are given in the task inbox or from the lead chat | `@claude-code fix the failing test` in a chat or thread queues a task for that agent (or starts it when free), with a card in the chat that follows the task | ⬜ W5–W8 |
+| Threads shared by people and agents | Chats, shared chats, rooms | Keep ours; take only the shape "the agent answers under the message that named it" | idea |
+
+Where it falls short for us: a server to deploy for a team, no local models, no phone remote for a home PC, no approval cards. KesherAI keeps it all on the PC, works on the phone over remote, and needs no new core dependency for this (the inbox reads what the server already has).
