@@ -248,6 +248,13 @@ function SyncSheet({ project, onClose, onChange }: { project?: Project; onClose:
       .then((all) => setWaiting(all.flat().filter((q) => !q.clash && mineOf(q.engine, q.project))));
   };
   useEffect(load, [project?.path]);
+  // Escape closes the sheet, the same as the ✕ button (Roee, a keyboard user gets the phone's swipe-down).
+  // Not while a choice is being applied: the list would reload under the sheet the user just closed.
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !busy) onClose(); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [busy, onClose]);
   const choose = (c: Clash, choice: "mine" | "engine" | "skip") => {
     setBusy(c.id);
     void api(`/api/games/conflicts/${encodeURIComponent(c.id)}`, { method: "POST", body: { choice } }).then(() => {
