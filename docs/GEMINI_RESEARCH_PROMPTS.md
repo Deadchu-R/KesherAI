@@ -88,3 +88,27 @@ Each asks for a "Language and weight" part, every platform, under 1,200 words an
 - **KesherAI#55 — embedded Tailscale node in an Android app** (tsnet/libtailscale userspace), alternatives.
 - **KesherAI#56 — updates in parts for an Electron app** (re-queue of r-20261125-03, which never returned): swap only the
   changed part while running, health check and fallback, signing.
+
+## Round 3 follow-ups #76–#80 (from r-20261204-32, "research what competitors do")
+
+Topic numbers are the report's own; the queue gives each its KesherAI# when the PC adopts it (KesherAI#76 is already
+the competitor research itself). Each asks for a "Language and weight" part, every platform, under 1,200 words and a
+`## Tasks` list, and names the earlier reports so Gemini answers only what is new (no repeat of a done report).
+- **#76 — MCP Apps sandboxing (security only)**: cross-origin sandboxed frames for MCP App UIs (sandbox flags, CSP,
+  separate origin, postMessage origin checks, what a hostile widget can still do), deferred tool discovery (summaries
+  until called) with 20+ tools, at 390 px and 1280 px. Not again: the host bridge and side panels (r-20261203-46), the
+  Claude-app side (r-20261127-05).
+- **#77 — Windows execution containers for agent commands**: Windows Sandbox, AppContainer / LPAC, Job Objects,
+  WSL2 and Docker/Podman, Dev Drive; start time, file and network limits, GPU access, no admin rights; what Codex,
+  Claude Code, Cursor and Devin do on Windows; macOS/Linux equivalents (Seatbelt, bubblewrap, Landlock).
+- **#78 — ambient meeting capture and screen OCR, local first**: system-audio + mic capture on Windows/macOS,
+  local speech-to-text with speakers (Hebrew + English), on-screen OCR (Windows OCR API, Tesseract, PaddleOCR), consent
+  and recording notices, storage and deletion; compare Granola, Otter, Rewind/Limitless, Microsoft Recall. Not again:
+  Android screen capture (r-20261215-74).
+- **#79 — messaging bridges (WhatsApp, Telegram, Signal, SMS)**: official APIs vs bridges (WhatsApp Business Cloud API,
+  Telegram Bot API, signal-cli, Matrix/mautrix bridges, Beeper), terms-of-service and ban risk, end-to-end encryption,
+  phone-number needs, running from the PC, replying to KesherAI from a chat app.
+- **#80 — deterministic tool-routing evals**: a fixed, replayable test set for "which tool and which arguments" (seeded
+  runs, recorded tool results, exact-match and argument scoring, flake rate), small local models vs cloud, Hebrew
+  prompts, running in CI; compare BFCL, tau-bench, ToolBench, promptfoo. Not again: CPU gate latency and routing
+  accuracy on the 9950X3D (r-20261130-23); modular side apps (r-20261215-102) only if it changes the tool list.
