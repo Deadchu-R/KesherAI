@@ -34,6 +34,31 @@
  ],
  "boards": [
   {
+   "id": "ModelsMoreDecisionTab",
+   "title": "מודלים › עוד: לשונית חדשה \"החלטות\" ליד הטמעה, תלת־ממד וראייה",
+   "titleEn": "Models › More: a new Decision tab next to Embedding, 3D and Vision",
+   "route": "#/models",
+   "height": { "desktop": 900, "phone": 1300 },
+   "steps": [
+    { "local": { "key": "kesher-models-tab", "value": "decision" } },
+    { "wait": ".vision-models .vm-item" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "ModelsMoreDecisionTabEn",
+   "title": "מודלים › עוד באנגלית: הלשונית Decision",
+   "titleEn": "Models › More in English: the Decision tab",
+   "route": "#/models",
+   "locale": "en",
+   "height": { "desktop": 900, "phone": 1300 },
+   "steps": [
+    { "local": { "key": "kesher-models-tab", "value": "decision" } },
+    { "wait": ".vision-models .vm-item" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
    "id": "DecisionModelsNotInstalled",
    "title": "מודלי החלטה: Nemotron 3.5 Decision 8B אופציונלי, לא מותקן; גודל, זיכרון גרפי, רישיון וכפתור התקנה",
    "titleEn": "Decision models: Nemotron 3.5 Decision 8B, optional and not installed; size, VRAM, license and Install",
