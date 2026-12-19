@@ -16,7 +16,19 @@ import com.google.ai.edge.litertlm.SamplerConfig
  * Gemma 4. It applies each model's own chat format, so the plugin passes
  * plain messages. A small Java-friendly wrapper around the Kotlin API.
  */
-class LiteRtLm(private val cacheDir: String) {
+class LiteRtLm(private val cacheDir: String, private val nativeLibDir: String = "") {
+    companion object {
+        @Volatile private var one: LiteRtLm? = null
+
+        /**
+         * The one runtime of the app process: the chat page (KesherLlmPlugin) and Mode A's foreground service
+         * (ControlService) share it, so a Gemma 4 model is loaded into memory once.
+         */
+        @JvmStatic
+        fun shared(cacheDir: String, nativeLibDir: String): LiteRtLm =
+            one ?: synchronized(this) { one ?: LiteRtLm(cacheDir, nativeLibDir).also { one = it } }
+    }
+
     /** Receives the answer as it streams. */
     interface Sink {
         fun token(text: String)
@@ -33,8 +45,29 @@ class LiteRtLm(private val cacheDir: String) {
     var seesImages = false
         private set
 
-    private fun start(path: String, gpu: Boolean, vision: Boolean): Engine {
-        val main = if (gpu) Backend.GPU() else Backend.CPU()
+    /**
+     * The NPU backend when this LiteRT-LM build has one (`Backend.NPU`, made by reflection so an older library still
+     * compiles and simply skips it); null when it does not.
+     */
+    private fun npu(): Backend? = try {
+        val k = Class.forName("com.google.ai.edge.litertlm.Backend\$NPU")
+        val withDir = k.constructors.firstOrNull { it.parameterTypes.size == 1 && it.parameterTypes[0] == String::class.java }
+        (withDir?.newInstance(nativeLibDir) ?: k.getConstructor().newInstance()) as Backend
+    } catch (_: Throwable) {
+        null
+    }
+
+    /** Whether this build of the runtime has an NPU backend at all (the phone may still refuse it on load). */
+    fun hasNpu(): Boolean = nativeLibDir.isNotEmpty() && npu() != null
+
+    private fun backendOf(name: String): Backend = when (name) {
+        "npu" -> npu() ?: throw IllegalStateException("No NPU backend in this runtime.")
+        "gpu" -> Backend.GPU()
+        else -> Backend.CPU()
+    }
+
+    private fun start(path: String, backend: String, vision: Boolean): Engine {
+        val main = backendOf(backend)
         val cfg = if (vision) EngineConfig(modelPath = path, backend = main, visionBackend = Backend.GPU(), cacheDir = cacheDir)
         else EngineConfig(modelPath = path, backend = main, cacheDir = cacheDir)
         val e = Engine(cfg)
@@ -48,22 +81,65 @@ class LiteRtLm(private val cacheDir: String) {
     }
 
     /** Loads a model (with image understanding when it has it); returns "gpu" or "cpu". */
-    fun load(path: String, gpu: Boolean): String {
+    fun load(path: String, gpu: Boolean): String = load(path, if (gpu) listOf("gpu", "cpu") else listOf("cpu"), true)
+
+    /** The backend the loaded model runs on ("npu", "gpu", "cpu"), or "" when none is loaded. */
+    var backend = ""
+        private set
+
+    /** The loaded model's path ("" when none). */
+    val loadedPath: String get() = if (engine != null) path else ""
+
+    /**
+     * Loads a model trying the backends in [order] ("npu", "gpu", "cpu"; shared/phone-control.ts `backendOrder`),
+     * each with images first when [vision], and returns the one that worked. The same model already loaded is kept
+     * (the singleton's warm engine).
+     */
+    @Synchronized
+    fun load(path: String, order: List<String>, vision: Boolean): String {
+        if (engine != null && this.path == path && backend.isNotEmpty()) return backend
         close()
-        val tries = if (gpu) listOf(true to true, true to false, false to true, false to false) else listOf(false to true, false to false)
         var last: Throwable? = null
-        for ((g, v) in tries) {
+        for (b in order) for (v in if (vision) listOf(true, false) else listOf(false)) {
             try {
-                engine = start(path, g, v)
+                engine = start(path, b, v)
                 seesImages = v
                 this.path = path
-                onGpu = g
-                return if (g) "gpu" else "cpu"
+                onGpu = b == "gpu"
+                backend = b
+                return b
             } catch (t: Throwable) {
                 last = t
             }
         }
         throw last ?: IllegalStateException("Could not load the model.")
+    }
+
+    /**
+     * Warms the loaded model up with one tiny answer, so Mode A's first real step does not pay for kernel compilation
+     * and cache fill. Returns the milliseconds it took.
+     */
+    fun warmUp(): Long {
+        val t0 = System.currentTimeMillis()
+        ask("", "Hi", 120)
+        return System.currentTimeMillis() - t0
+    }
+
+    /** One whole answer, waited for (Mode A's loop runs on its own thread); greedy, so the JSON action is stable. */
+    fun ask(system: String, text: String, timeoutSec: Long): String {
+        val out = StringBuilder()
+        val end = java.util.concurrent.CountDownLatch(1)
+        var err: Throwable? = null
+        generate(system, emptyList(), emptyList(), text, emptyList(), 1, 1.0, 0.0, object : Sink {
+            override fun token(text: String) { synchronized(out) { out.append(text) } }
+            override fun done(error: Throwable?) { err = error; end.countDown() }
+        })
+        if (!end.await(timeoutSec, java.util.concurrent.TimeUnit.SECONDS)) {
+            stop()
+            throw IllegalStateException("The model took too long.")
+        }
+        err?.let { throw it }
+        return synchronized(out) { out.toString() }
     }
 
     /**
@@ -85,7 +161,7 @@ class LiteRtLm(private val cacheDir: String) {
             // Some builds have no image part (e.g. "tf_lite_vision_encoder not found"): reload for text only.
             if (!seesImages || !(t.message ?: "").contains("vision", ignoreCase = true)) throw t
             try { e.close() } catch (_: Throwable) { }
-            val textOnly = start(path, onGpu, false)
+            val textOnly = start(path, backend.ifEmpty { if (onGpu) "gpu" else "cpu" }, false)
             engine = textOnly
             seesImages = false
             textOnly.createConversation(config)
@@ -124,5 +200,6 @@ class LiteRtLm(private val cacheDir: String) {
         conversation = null
         try { engine?.close() } catch (_: Throwable) { }
         engine = null
+        backend = ""
     }
 }
