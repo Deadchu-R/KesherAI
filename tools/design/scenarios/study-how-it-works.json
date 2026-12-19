@@ -1,0 +1,169 @@
+{
+ "group": "לימודים · Study",
+ "now": "2026-12-18T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/study/courses/c1",
+   "method": "GET",
+   "json": {
+    "course": {
+     "id": "c1",
+     "name": "מכונות חום",
+     "createdAt": 1,
+     "field": "engineering",
+     "fieldChosen": true
+    },
+    "lectures": [
+     {
+      "id": "l1",
+      "title": "מנוע בעירה פנימית"
+     },
+     {
+      "id": "l2",
+      "title": "מחזור אוטו"
+     }
+    ],
+    "cards": 18,
+    "due": 4,
+    "drugs": [],
+    "quizzes": [],
+    "plan": null,
+    "pastExams": 1,
+    "clinical": false,
+    "history": []
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "StudyHowItWorks",
+   "title": "לימודים, קורס: לשונית חדשה \"⚙ איך זה עובד\" — מנוע ארבע פעימות כשרטוט הנדסי בתלת־ממד, ניצוץ בתחילת פעימת העבודה, מספרים על החלקים, תרשים לחץ ורשימת חלקים",
+   "titleEn": "Study, a course: new \"⚙ How it works\" tab: a 3D four-stroke engine drawing, the spark at the power stroke, numbered parts, pressure chart, parts list",
+   "route": "#/study/c1/how",
+   "height": {
+    "desktop": 1300,
+    "phone": 2300
+   },
+   "steps": [
+    {
+     "wait": ".howit-stage canvas"
+    },
+    {
+     "top": ".howit"
+    },
+    {
+     "click": ".howit-chart"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "StudyHowItWorksSlow",
+   "title": "איך זה עובד: \"איטי ¼\" נבחר, עוצר בפעימת היניקה (שסתום היניקה פתוח) אחרי \"לפעימה הבאה\" ו\"צעד\"",
+   "titleEn": "How it works: \"Slow ¼\" picked, paused in the intake stroke (intake valve open) after \"Next stroke\" and \"Step\"",
+   "route": "#/study/c1/how",
+   "height": {
+    "desktop": 1300,
+    "phone": 2300
+   },
+   "steps": [
+    {
+     "wait": ".howit-stage canvas"
+    },
+    {
+     "top": ".howit"
+    },
+    {
+     "click": ".howit-controls button:nth-child(5)"
+    },
+    {
+     "click": ".howit-chart"
+    },
+    {
+     "click": ".howit-controls button:nth-child(3)"
+    },
+    {
+     "click": ".howit-controls button:nth-child(3)"
+    },
+    {
+     "click": ".howit-controls button:nth-child(2)"
+    },
+    {
+     "click": ".howit-controls button:nth-child(2)"
+    },
+    {
+     "click": ".howit-controls button:nth-child(2)"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "StudyHowItWorksEn",
+   "title": "איך זה עובד באנגלית: פעימת הפליטה, שסתום הפליטה פתוח, Play / Step / Next stroke / Slow ¼",
+   "titleEn": "How it works in English: the exhaust stroke, exhaust valve open, Play / Step / Next stroke / Slow ¼",
+   "route": "#/study/c1/how",
+   "locale": "en",
+   "height": {
+    "desktop": 1300,
+    "phone": 2300
+   },
+   "mocks": [
+    {
+     "url": "**/api/study/courses/c1",
+     "method": "GET",
+     "json": {
+      "course": {
+       "id": "c1",
+       "name": "Heat engines",
+       "createdAt": 1,
+       "field": "engineering",
+       "fieldChosen": true
+      },
+      "lectures": [
+       {
+        "id": "l1",
+        "title": "The internal combustion engine"
+       },
+       {
+        "id": "l2",
+        "title": "The Otto cycle"
+       }
+      ],
+      "cards": 18,
+      "due": 4,
+      "drugs": [],
+      "quizzes": [],
+      "plan": null,
+      "pastExams": 1,
+      "clinical": false,
+      "history": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".howit-stage canvas"
+    },
+    {
+     "top": ".howit"
+    },
+    {
+     "click": ".howit-chart"
+    },
+    {
+     "click": ".howit-controls button:nth-child(3)"
+    },
+    {
+     "click": ".howit-controls button:nth-child(2)"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  }
+ ]
+}
