@@ -1,0 +1,545 @@
+{
+ "group": "צ'אט · Chat",
+ "now": "2026-12-19T09:00:00Z",
+ "boards": [
+  {
+   "id": "SideChatEmpty",
+   "title": "צ'אט צד, ריק: פאנל ליד הצ'אט לשאלה מהירה שלא נכנסת לשיחה, תיבה ו\"שאל\"",
+   "titleEn": "Side chat, empty: a panel beside the chat for a quick question that never enters it, a box and Ask",
+   "route": "#/c/c1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1",
+     "method": "GET",
+     "json": {
+      "id": "c1",
+      "projectId": null,
+      "title": "תכנון שלב 3",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "4m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "30m"
+        },
+        "type": "user",
+        "text": "תעזור לי לתכנן את השלב השלישי במשחק הפלטפורמה"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "29m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "הצעה לשלב 3: **מערה עם פלטפורמות נעות**, שלושה מחסומים ובוס קטן בסוף. רוצה שנתחיל מהמפה או מהאויבים?"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c1/side",
+     "json": {
+      "thread": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".bar-title"
+    },
+    {
+     "click": ".bar-title"
+    },
+    {
+     "click": "text=צ׳אט צד"
+    },
+    {
+     "wait": ".side-chat"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "SideChatThread",
+   "title": "צ'אט צד עם שאלה ותשובה (coyote time מול jump buffer), והשיחה הראשית לא השתנתה",
+   "titleEn": "Side chat with a question and an answer (coyote time vs a jump buffer), the main chat unchanged",
+   "route": "#/c/c1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1",
+     "method": "GET",
+     "json": {
+      "id": "c1",
+      "projectId": null,
+      "title": "תכנון שלב 3",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "4m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "30m"
+        },
+        "type": "user",
+        "text": "תעזור לי לתכנן את השלב השלישי במשחק הפלטפורמה"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "29m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "הצעה לשלב 3: **מערה עם פלטפורמות נעות**, שלושה מחסומים ובוס קטן בסוף. רוצה שנתחיל מהמפה או מהאויבים?"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c1/side",
+     "json": {
+      "thread": [
+       {
+        "role": "user",
+        "text": "מה ההבדל בין coyote time ל-jump buffer?"
+       },
+       {
+        "role": "assistant",
+        "text": "**Coyote time**: עוד רגע קצר לקפוץ אחרי שיורדים מהקצה.\n**Jump buffer**: לחיצה קצת לפני הנחיתה נזכרת ומבוצעת כשנוחתים.\n\nשניהם יחד מרגישים הוגנים לשחקן."
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".bar-title"
+    },
+    {
+     "click": ".bar-title"
+    },
+    {
+     "click": "text=צ׳אט צד"
+    },
+    {
+     "wait": ".side-chat"
+    },
+    {
+     "wait": ".side-chat-thread .side-q"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "SideChatBusy",
+   "title": "צ'אט צד בזמן שהתשובה בדרך: השאלה כבר בשרשור והכפתור כבוי",
+   "titleEn": "Side chat while the answer is on its way: the question is in the thread and the button is off",
+   "route": "#/c/c1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1",
+     "method": "GET",
+     "json": {
+      "id": "c1",
+      "projectId": null,
+      "title": "תכנון שלב 3",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "4m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "30m"
+        },
+        "type": "user",
+        "text": "תעזור לי לתכנן את השלב השלישי במשחק הפלטפורמה"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "29m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "הצעה לשלב 3: **מערה עם פלטפורמות נעות**, שלושה מחסומים ובוס קטן בסוף. רוצה שנתחיל מהמפה או מהאויבים?"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c1/side",
+     "method": "POST",
+     "json": {
+      "thread": [
+       {
+        "role": "user",
+        "text": "מה ההבדל בין coyote time ל-jump buffer?"
+       },
+       {
+        "role": "assistant",
+        "text": "**Coyote time**: עוד רגע קצר לקפוץ אחרי שיורדים מהקצה.\n**Jump buffer**: לחיצה קצת לפני הנחיתה נזכרת ומבוצעת כשנוחתים.\n\nשניהם יחד מרגישים הוגנים לשחקן."
+       }
+      ]
+     },
+     "delayMs": 30000
+    },
+    {
+     "url": "**/api/conversations/c1/side",
+     "json": {
+      "thread": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".bar-title"
+    },
+    {
+     "click": ".bar-title"
+    },
+    {
+     "click": "text=צ׳אט צד"
+    },
+    {
+     "wait": ".side-chat"
+    },
+    {
+     "fill": ".side-chat-box input",
+     "value": "כמה זמן coyote time מקובל?"
+    },
+    {
+     "click": ".side-chat-box button[type=submit]"
+    },
+    {
+     "wait": ".side-chat-thread .side-q"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "SideChatError",
+   "title": "צ'אט צד, השאלה נכשלה (500): ההודעה מתחת לשרשור, והשאלה נשארת",
+   "titleEn": "Side chat, the question failed (500): the message under the thread, the question stays",
+   "route": "#/c/c1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1",
+     "method": "GET",
+     "json": {
+      "id": "c1",
+      "projectId": null,
+      "title": "תכנון שלב 3",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "4m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "30m"
+        },
+        "type": "user",
+        "text": "תעזור לי לתכנן את השלב השלישי במשחק הפלטפורמה"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "29m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "הצעה לשלב 3: **מערה עם פלטפורמות נעות**, שלושה מחסומים ובוס קטן בסוף. רוצה שנתחיל מהמפה או מהאויבים?"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c1/side",
+     "method": "POST",
+     "status": 500,
+     "json": {
+      "error": "המודל לא זמין כרגע"
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/side",
+     "json": {
+      "thread": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".bar-title"
+    },
+    {
+     "click": ".bar-title"
+    },
+    {
+     "click": "text=צ׳אט צד"
+    },
+    {
+     "wait": ".side-chat"
+    },
+    {
+     "fill": ".side-chat-box input",
+     "value": "כמה זמן coyote time מקובל?"
+    },
+    {
+     "click": ".side-chat-box button[type=submit]"
+    },
+    {
+     "wait": ".side-chat .error"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "SideChatThreadEn",
+   "title": "צ'אט צד (אנגלית): שאלה ותשובה",
+   "titleEn": "Side chat (English): a question and an answer",
+   "route": "#/c/c1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1",
+     "method": "GET",
+     "json": {
+      "id": "c1",
+      "projectId": null,
+      "title": "Planning level 3",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "4m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "30m"
+        },
+        "type": "user",
+        "text": "Help me plan the third level of the platformer"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "29m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "A plan for level 3: **a cave with moving platforms**, three obstacles and a small boss at the end. Shall we start from the map or the enemies?"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/conversations/c1/side",
+     "json": {
+      "thread": [
+       {
+        "role": "user",
+        "text": "What is the difference between coyote time and a jump buffer?"
+       },
+       {
+        "role": "assistant",
+        "text": "**Coyote time**: a short moment to still jump after leaving the edge.\n**Jump buffer**: a press just before landing is remembered and done on landing.\n\nTogether they feel fair to the player."
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".bar-title"
+    },
+    {
+     "click": ".bar-title"
+    },
+    {
+     "click": "text=Side chat"
+    },
+    {
+     "wait": ".side-chat"
+    },
+    {
+     "wait": ".side-chat-thread .side-q"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
