@@ -1,6 +1,6 @@
 {
   "group": "סוכנים · Agents",
-  "now": "2026-12-04T18:00:00Z",
+  "now": "2026-12-12T21:43:00Z",
   "mocks": [
     {
       "url": "**/api/task-inbox",
@@ -1059,29 +1059,54 @@
       ]
     },
     {
-      "id": "LeadPageNoServer",
-      "title": "דף שיחת הניהול בלי חיבור למחשב: פס 'אין חיבור', הפאנל ריק והצ'אט עדיין פתוח לכתיבה",
-      "titleEn": "The lead page with no connection to the PC: the 'No connection' strip, an empty panel and the chat still open for writing",
-      "route": "#/lead",
-      "viewports": [
-        "desktop",
-        "phone"
-      ],
-      "locale": "he",
-      "mocks": [
-        {
-          "url": "**/api/**",
-          "abort": true
-        }
-      ],
-      "steps": [
-        {
-          "wait": ".server-busy"
-        },
-        {
-          "wait": ".lead-page .lead-chat"
-        }
-      ]
-    }
-  ]
-}
+            "id": "LeadPageNoServer",
+            "title": "דף שיחת הניהול בלי חיבור למחשב: פס 'אין חיבור', הפאנל ריק והצ'אט עדיין פתוח לכתיבה",
+            "titleEn": "The lead page with no connection to the PC: the 'No connection' strip, an empty panel and the chat still open for writing",
+            "route": "#/lead",
+            "viewports": [
+              "desktop",
+              "phone"
+            ],
+            "locale": "he",
+            "mocks": [
+              {
+                "url": "**/api/**",
+                "abort": true
+              }
+            ],
+            "steps": [
+              {
+                "wait": ".server-busy"
+              },
+              {
+                "wait": ".lead-page .lead-chat"
+              }
+            ]
+          },
+          {
+            "id": "LeadPageSafeSummary",
+            "title": "שיחת ניהול עם סיכום ריק או לא תקני: הדף לא קורס, הפאנל ריק והצ'אט ממשיך לעבוד (הגנת safeInboxSummary)",
+            "titleEn": "Lead chat with an empty or invalid summary: the page does not crash, the panel is empty and the chat keeps working (safeInboxSummary guard)",
+            "route": "#/lead",
+            "viewports": [
+              "desktop",
+              "phone"
+            ],
+            "locale": "he",
+            "mocks": [
+              {
+                "url": "**/api/inbox-summary",
+                "json": null
+              }
+            ],
+            "steps": [
+              {
+                "wait": ".lead-page .lead-chat"
+              },
+              {
+                "waitMs": 800
+              }
+            ]
+          }
+        ]
+      }
