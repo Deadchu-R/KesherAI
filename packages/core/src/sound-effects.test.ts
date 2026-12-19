@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser module (no types)
-import { applyEffect, chorus, cleanFxOpts, EFFECTS, FX_RANGE, FX_RANGE2, limiter, renderChain, widen } from "../../../plugins/sound-editor/ui/effects.js";
+import { applyEffect, chorus, cleanFxOpts, EFFECTS, FX_RANGE, FX_RANGE2, FX_RANGE3, limiter, renderChain, widen } from "../../../plugins/sound-editor/ui/effects.js";
 
 const RATE = 24000;
 const sine = (hz: number, n = RATE, amp = 0.5) => Float32Array.from({ length: n }, (_, i) => amp * Math.sin((2 * Math.PI * hz * i) / RATE));
@@ -95,7 +95,7 @@ test("the new effects work in a track's chain too", () => {
 });
 
 test("the threshold sliders: values are clamped, and a higher gate threshold mutes louder sound", () => {
-  assert.deepEqual(cleanFxOpts(undefined), { gate: { threshold: -45 }, deess: { threshold: -30 }, limiter: { ceiling: -1, lookahead: 5 }, chorus: { mix: 50 }, widen: { amount: 160 } });
+  assert.deepEqual(cleanFxOpts(undefined), { gate: { threshold: -45 }, deess: { threshold: -30 }, limiter: { ceiling: -1, lookahead: 5, release: 0 }, chorus: { mix: 50 }, widen: { amount: 160 } });
   assert.equal(cleanFxOpts({ gate: { threshold: -500 } }).gate.threshold, FX_RANGE.gate.min);
   assert.equal(cleanFxOpts({ deess: { threshold: 99 } }).deess.threshold, FX_RANGE.deess.max);
   assert.equal(cleanFxOpts({ gate: { threshold: NaN }, deess: { threshold: "x" } }).gate.threshold, -45);
@@ -199,4 +199,18 @@ test("the limiter's look-ahead slider: kept in 1-50 ms, and a longer one starts 
   // 20 ms before the peak only the long look-ahead has started to come down.
   assert.equal(short[peak - 160], Math.fround(0.2));
   assert.ok(long[peak - 160]! < Math.fround(0.2));
+});
+
+test("the limiter's release: the gain comes back up more slowly after a peak, and the ceiling still holds", () => {
+  const mk = () => { const c = new Float32Array(RATE); c.fill(0.1); for (let i = 1000; i < 1100; i++) c[i] = 1; return c; };
+  const fast = mk(), slow = mk();
+  limiter([fast], 0, RATE, RATE, { ceiling: -6 });
+  limiter([slow], 0, RATE, RATE, { ceiling: -6, release: 0.2 });
+  const top = Math.pow(10, -6 / 20) + 1e-6;
+  assert.ok(Math.max(...slow) <= top && Math.max(...fast) <= top);
+  // 20 ms after the peak the fast one is back, the slow one is still down.
+  assert.ok(fast[1100 + Math.round(RATE * 0.02)]! > 0.099);
+  assert.ok(slow[1100 + Math.round(RATE * 0.02)]! < 0.09);
+  assert.equal(cleanFxOpts({ limiter: { release: 9999 } }).limiter.release, FX_RANGE3.limiter.max);
+  assert.equal(cleanFxOpts({}).limiter.release, 0);
 });

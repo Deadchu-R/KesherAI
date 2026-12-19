@@ -149,7 +149,9 @@ export function reverb(chans, a, b, rate, wet = 0.25) {
  * @param a - First sample.
  * @param b - End sample (not included).
  * @param rate - Samples per second.
- * @param o - Optional `{ ceiling: -1, lookahead: 0.005 }` (dBFS, seconds; the ceiling is kept between -12 and 0).
+ * @param o - Optional `{ ceiling: -1, lookahead: 0.005, release: 0 }` (dBFS, seconds, seconds; the ceiling is kept between
+ *   -12 and 0). `release` slows the way back up after a peak (0 to 0.5 s; 0 = as fast as the look-ahead allows); the gain
+ *   only ever comes back more slowly, so the ceiling still holds.
  */
 export function limiter(chans, a, b, rate, o = {}) {
   const n = b - a;
@@ -172,12 +174,16 @@ export function limiter(chans, a, b, rate, o = {}) {
     while (q[head] < Math.max(j, 0)) head++;
     m[k] = r[q[head]];
   }
-  // Gain at i: the mean of the L windows that all contain i (j from i - L + 1 to i), a running sum.
-  let sum = 0;
+  // Gain at i: the mean of the L windows that all contain i (j from i - L + 1 to i), a running sum; with a release, the
+  // gain goes down at once but comes back up along a curve of that time (never above the gain the ceiling needs).
+  const relS = Math.min(0.5, Math.max(0, o.release ?? 0)), up = relS > 0 ? 1 - Math.exp(-1 / (relS * rate)) : 1;
+  let sum = 0, cur = 1;
   for (let k = 0; k < L - 1; k++) sum += m[k];
   for (let i = 0; i < n; i++) {
     sum += m[i + L - 1];
-    const g = Math.min(r[i], sum / L);
+    const want = Math.min(r[i], sum / L);
+    cur = want < cur ? want : cur + (want - cur) * up;
+    const g = cur;
     for (const c of chans) c[a + i] *= g;
     sum -= m[i];
   }
@@ -250,10 +256,18 @@ export const FX_RANGE2 = {
 };
 
 /**
+ * Third sliders: the limiter's release in milliseconds (how slowly it comes back up after a peak; 0 = at once, longer
+ * pumps less on dense sound). Same shape as {@link FX_RANGE}.
+ */
+export const FX_RANGE3 = {
+  limiter: { key: "release", min: 0, max: 500, def: 0, unit: "ms" },
+};
+
+/**
  * The effect settings from the sliders (or saved data), safe to hand to the effects: each value is a finite number
  * inside its slider range (rounded to a whole unit), anything else is the default. Never throws.
  *
- * @param o - `{ gate?: { threshold? }, deess?: { threshold? }, limiter?: { ceiling?, lookahead? }, chorus?: { mix? }, widen?: { amount? } }` or anything.
+ * @param o - `{ gate?: { threshold? }, deess?: { threshold? }, limiter?: { ceiling?, lookahead?, release? }, chorus?: { mix? }, widen?: { amount? } }` or anything.
  * @returns The same shape with every value filled in.
  */
 export function cleanFxOpts(o) {
@@ -264,6 +278,7 @@ export function cleanFxOpts(o) {
   };
   for (const [k, r] of Object.entries(FX_RANGE)) out[k] = { [r.key]: clean(k, r) };
   for (const [k, r] of Object.entries(FX_RANGE2)) out[k][r.key] = clean(k, r);
+  for (const [k, r] of Object.entries(FX_RANGE3)) out[k][r.key] = clean(k, r);
   return out;
 }
 
@@ -344,7 +359,7 @@ export function applyEffect(name, chans, a, b, rate, opts) {
   else if (name === "deess") deess(chans, a, b, rate, cleanFxOpts(opts).deess);
   else if (name === "limiter") {
     const l = cleanFxOpts(opts).limiter;
-    limiter(chans, a, b, rate, { ceiling: l.ceiling, lookahead: l.lookahead / 1000 });
+    limiter(chans, a, b, rate, { ceiling: l.ceiling, lookahead: l.lookahead / 1000, release: l.release / 1000 });
   }
   else if (name === "chorus") chorus(chans, a, b, rate, { mix: cleanFxOpts(opts).chorus.mix / 100 });
   else if (name === "widen") widen(chans, a, b, cleanFxOpts(opts).widen.amount / 100);
