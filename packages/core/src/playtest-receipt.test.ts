@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TestLine } from "./blueprint-test.js";
 import type { PositionSample } from "./playtest-receipt.js";
-import { detectAnomalies, buildReceipt, saveReceipt, loadReceipt, findReceiptFiles, anomalySeverity, receiptDir } from "./playtest-receipt.js";
+import { detectAnomalies, buildReceipt, saveReceipt, loadReceipt, findReceiptFiles, anomalySeverity, receiptDir, receiptToolOutput } from "./playtest-receipt.js";
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -250,5 +250,72 @@ describe("receipt storage", () => {
     assert.ok(dir.includes("playtest-receipts"), "path includes playtest-receipts");
     assert.ok(dir.includes("MyGame"), "path includes project name");
     assert.ok(dir.includes("2026-11-22"), "path includes date");
+  });
+
+  it("receiptDir refuses a project name that leaves the folder", () => {
+    assert.throws(() => receiptDir("/data", "..", "2026-11-22"));
+    assert.throws(() => receiptDir("/data", "a/../../b", "2026-11-22"));
+  });
+});
+
+// ── CLIP detector on a fake position stream ───────────────────────────────
+
+describe("detectAnomalies CLIP", () => {
+  it("detects CLIP when the player jumps farther than it can move", () => {
+    const samples: PositionSample[] = [
+      sample(0, 0, 0, 0, 5, 0, 0),
+      sample(100, 0.5, 0, 0, 5, 0, 0),
+      sample(200, 20, 0, 0, 5, 0, 0),
+      sample(300, 20.5, 0, 0, 5, 0, 0),
+    ];
+    const clip = detectAnomalies(samples, []).anomalies.find((a) => a.kind === "CLIP");
+    assert.ok(clip, "should detect clip");
+    assert.equal(clip.sampleIndex, 2);
+    assert.equal(clip.t_ms, 200);
+  });
+
+  it("does NOT detect CLIP on normal running", () => {
+    const samples = Array.from({ length: 20 }, (_, i) => sample(i * 100, i * 0.6, 0, 0, 6, 0, 0));
+    assert.ok(!detectAnomalies(samples, []).anomalies.some((a) => a.kind === "CLIP"));
+  });
+});
+
+// ── Chat card ─────────────────────────────────────────────────────────────
+
+describe("receiptToolOutput", () => {
+  const logs: TestLine[] = [{ kind: "error", category: "Shader", text: "Undefined variable" }];
+  const receipt = buildReceipt(
+    { kind: "FALL_THROUGH", sampleIndex: 0, t_ms: 4200, reason: "y below" },
+    sample(4200, 3, -120, 7),
+    "unity",
+    "MyGame",
+    "Level1",
+    logs,
+    "playtest-receipts/MyGame/2026-12-19/shot.png",
+    30,
+    "exploration",
+  );
+
+  it("writes Hebrew and English text with position and log", () => {
+    const out = receiptToolOutput(receipt);
+    assert.ok(out.output.includes("נפילה דרך הרצפה"));
+    assert.ok(out.output.includes("Fell through the floor"));
+    assert.ok(out.output.includes("(3.0, -120.0, 7.0)"));
+    assert.ok(out.output.includes("Undefined variable"));
+    assert.equal(out.cards, undefined, "no screenshot, no card");
+  });
+
+  it("shows the screenshot as a rendered image card", () => {
+    const out = receiptToolOutput(receipt, { path: "receipts/shot.png", size: 1234 });
+    assert.equal(out.cards?.length, 1);
+    const card = out.cards![0]!;
+    assert.equal(card.kind, "image");
+    assert.equal(card.display, "render");
+    assert.equal(card.name, "shot.png");
+    assert.equal(card.size, 1234);
+  });
+
+  it("skips a screenshot that is not an image", () => {
+    assert.equal(receiptToolOutput(receipt, { path: "receipts/shot.txt", size: 5 }).cards, undefined);
   });
 });
