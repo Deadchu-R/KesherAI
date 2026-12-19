@@ -1,0 +1,917 @@
+{
+ "group": "תפריט · Menu",
+ "now": "2026-12-19T09:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/conversations/c25",
+   "method": "GET",
+   "json": {
+    "id": "c25",
+    "projectId": null,
+    "title": "המיני-אפליקציות שלי",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "30m"
+    },
+    "updatedAt": {
+     "$ago": "2m"
+    },
+    "messageCount": 4,
+    "session": {
+     "id": "c25",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "10m"
+      },
+      "type": "user",
+      "text": "תראה לי את המיני-אפליקציות"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "9m"
+      },
+      "type": "tool_call",
+      "callId": "c25k0",
+      "name": "open_in_chat",
+      "input": {
+       "item": "#/mini-apps"
+      }
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "8m"
+      },
+      "type": "tool_result",
+      "callId": "c25k0",
+      "name": "open_in_chat",
+      "ok": true,
+      "output": "Opened in the chat: #/mini-apps\nThe user sees it in the side panel."
+     },
+     {
+      "seq": 4,
+      "at": {
+       "$ago": "7m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "פתחתי אותן בצד: שתי מיני-אפליקציות, ולמעקב ההרגלים מחכה גרסה 4 שמבקשת גישה לקבצים."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/c25/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  }
+ ],
+ "boards": [
+  {
+   "id": "SidebarMiniApps",
+   "title": "התפריט › עבודה: \"מיני-אפליקציות\" אחרי הספריות, ועמוד המיני-אפליקציות המותקנות פתוח",
+   "titleEn": "The menu › Work: \"Mini-apps\" after Libraries, with the installed mini-apps page open",
+   "route": "#/mini-apps",
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/mini-apps",
+     "method": "GET",
+     "json": {
+      "apps": [
+       {
+        "id": "habit",
+        "currentVersion": 3,
+        "latestVersion": 4,
+        "updatedAt": {
+         "$agoMs": "2h"
+        },
+        "manifest": {
+         "schema": 1,
+         "id": "habit",
+         "name": "מעקב הרגלים",
+         "description": "וי יומי לכל הרגל, ורצף של ימים.",
+         "permission": "sandboxed",
+         "pages": [
+          {
+           "id": "main",
+           "title": "היום",
+           "entry": "pages/main.html"
+          },
+          {
+           "id": "week",
+           "title": "השבוע",
+           "entry": "pages/week.html"
+          }
+         ],
+         "tools": [],
+         "artifacts": [],
+         "autostart": false,
+         "hotkey": "Ctrl+Alt+H"
+        },
+        "pending": {
+         "version": 4,
+         "changes": [
+          {
+           "scope": "app",
+           "from": "sandboxed",
+           "to": "files"
+          },
+          {
+           "scope": "tool",
+           "name": "export_csv",
+           "to": "files"
+          }
+         ]
+        }
+       },
+       {
+        "id": "timer",
+        "currentVersion": 1,
+        "latestVersion": 1,
+        "updatedAt": {
+         "$agoMs": "3d"
+        },
+        "manifest": {
+         "schema": 1,
+         "id": "timer",
+         "name": "טיימר פומודורו",
+         "description": "25 דקות עבודה, 5 דקות הפסקה.",
+         "permission": "sandboxed",
+         "pages": [
+          {
+           "id": "main",
+           "title": "טיימר",
+           "entry": "pages/main.html"
+          }
+         ],
+         "tools": [],
+         "artifacts": [],
+         "autostart": false
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/mini-apps/habit/versions",
+     "json": {
+      "versions": [
+       {
+        "version": 4,
+        "createdAt": {
+         "$agoMs": "2h"
+        },
+        "permission": "files",
+        "changes": [
+         {
+          "scope": "app",
+          "from": "sandboxed",
+          "to": "files"
+         }
+        ]
+       },
+       {
+        "version": 3,
+        "createdAt": {
+         "$agoMs": "1d"
+        },
+        "permission": "sandboxed",
+        "changes": []
+       },
+       {
+        "version": 2,
+        "createdAt": {
+         "$agoMs": "4d"
+        },
+        "permission": "sandboxed",
+        "changes": []
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".sidebar a[href='#/mini-apps']"
+    },
+    {
+     "wait": ".page .card"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".page .card"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar a[href='#/mini-apps']"
+    },
+    {
+     "scroll": ".sidebar a[href='#/mini-apps']"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "SidebarMiniAppsEn",
+   "title": "התפריט › עבודה (אנגלית): Mini-apps ועמוד המיני-אפליקציות",
+   "titleEn": "The menu › Work (English): Mini-apps and the mini-apps page",
+   "route": "#/mini-apps",
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/mini-apps",
+     "method": "GET",
+     "json": {
+      "apps": [
+       {
+        "id": "habit",
+        "currentVersion": 3,
+        "latestVersion": 4,
+        "updatedAt": {
+         "$agoMs": "2h"
+        },
+        "manifest": {
+         "schema": 1,
+         "id": "habit",
+         "name": "Habit tracker",
+         "description": "A daily tick per habit, and a streak of days.",
+         "permission": "sandboxed",
+         "pages": [
+          {
+           "id": "main",
+           "title": "Today",
+           "entry": "pages/main.html"
+          },
+          {
+           "id": "week",
+           "title": "The week",
+           "entry": "pages/week.html"
+          }
+         ],
+         "tools": [],
+         "artifacts": [],
+         "autostart": false,
+         "hotkey": "Ctrl+Alt+H"
+        },
+        "pending": {
+         "version": 4,
+         "changes": [
+          {
+           "scope": "app",
+           "from": "sandboxed",
+           "to": "files"
+          },
+          {
+           "scope": "tool",
+           "name": "export_csv",
+           "to": "files"
+          }
+         ]
+        }
+       },
+       {
+        "id": "timer",
+        "currentVersion": 1,
+        "latestVersion": 1,
+        "updatedAt": {
+         "$agoMs": "3d"
+        },
+        "manifest": {
+         "schema": 1,
+         "id": "timer",
+         "name": "Pomodoro timer",
+         "description": "25 minutes of work, 5 of rest.",
+         "permission": "sandboxed",
+         "pages": [
+          {
+           "id": "main",
+           "title": "Timer",
+           "entry": "pages/main.html"
+          }
+         ],
+         "tools": [],
+         "artifacts": [],
+         "autostart": false
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/mini-apps/habit/versions",
+     "json": {
+      "versions": [
+       {
+        "version": 4,
+        "createdAt": {
+         "$agoMs": "2h"
+        },
+        "permission": "files",
+        "changes": [
+         {
+          "scope": "app",
+          "from": "sandboxed",
+          "to": "files"
+         }
+        ]
+       },
+       {
+        "version": 3,
+        "createdAt": {
+         "$agoMs": "1d"
+        },
+        "permission": "sandboxed",
+        "changes": []
+       },
+       {
+        "version": 2,
+        "createdAt": {
+         "$agoMs": "4d"
+        },
+        "permission": "sandboxed",
+        "changes": []
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".sidebar a[href='#/mini-apps']"
+    },
+    {
+     "wait": ".page .card"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".page .card"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar a[href='#/mini-apps']"
+    },
+    {
+     "scroll": ".sidebar a[href='#/mini-apps']"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "MiniAppsVersions",
+   "title": "מיני-אפליקציות › גרסאות: מה בשימוש, חזרה לגרסה קודמת או מעבר לגרסה החדשה",
+   "titleEn": "Mini-apps › Versions: which is in use, roll back to an earlier one or use the new one",
+   "route": "#/mini-apps",
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/mini-apps",
+     "method": "GET",
+     "json": {
+      "apps": [
+       {
+        "id": "habit",
+        "currentVersion": 3,
+        "latestVersion": 4,
+        "updatedAt": {
+         "$agoMs": "2h"
+        },
+        "manifest": {
+         "schema": 1,
+         "id": "habit",
+         "name": "מעקב הרגלים",
+         "description": "וי יומי לכל הרגל, ורצף של ימים.",
+         "permission": "sandboxed",
+         "pages": [
+          {
+           "id": "main",
+           "title": "היום",
+           "entry": "pages/main.html"
+          },
+          {
+           "id": "week",
+           "title": "השבוע",
+           "entry": "pages/week.html"
+          }
+         ],
+         "tools": [],
+         "artifacts": [],
+         "autostart": false,
+         "hotkey": "Ctrl+Alt+H"
+        },
+        "pending": {
+         "version": 4,
+         "changes": [
+          {
+           "scope": "app",
+           "from": "sandboxed",
+           "to": "files"
+          },
+          {
+           "scope": "tool",
+           "name": "export_csv",
+           "to": "files"
+          }
+         ]
+        }
+       },
+       {
+        "id": "timer",
+        "currentVersion": 1,
+        "latestVersion": 1,
+        "updatedAt": {
+         "$agoMs": "3d"
+        },
+        "manifest": {
+         "schema": 1,
+         "id": "timer",
+         "name": "טיימר פומודורו",
+         "description": "25 דקות עבודה, 5 דקות הפסקה.",
+         "permission": "sandboxed",
+         "pages": [
+          {
+           "id": "main",
+           "title": "טיימר",
+           "entry": "pages/main.html"
+          }
+         ],
+         "tools": [],
+         "artifacts": [],
+         "autostart": false
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/mini-apps/habit/versions",
+     "json": {
+      "versions": [
+       {
+        "version": 4,
+        "createdAt": {
+         "$agoMs": "2h"
+        },
+        "permission": "files",
+        "changes": [
+         {
+          "scope": "app",
+          "from": "sandboxed",
+          "to": "files"
+         }
+        ]
+       },
+       {
+        "version": 3,
+        "createdAt": {
+         "$agoMs": "1d"
+        },
+        "permission": "sandboxed",
+        "changes": []
+       },
+       {
+        "version": 2,
+        "createdAt": {
+         "$agoMs": "4d"
+        },
+        "permission": "sandboxed",
+        "changes": []
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".page .card"
+    },
+    {
+     "click": ".page .card button:has-text(\"גרסאות\")"
+    },
+    {
+     "wait": ".page .card li"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "MiniAppsAsk",
+   "title": "מיני-אפליקציות › עדכון שמבקש עוד הרשאות: מה משתנה (האפליקציה וכלי חדש), לאשר ולעדכן או לא עכשיו",
+   "titleEn": "Mini-apps › an update asking for more permissions: what changes (the app, a new tool), approve and update or not now",
+   "route": "#/mini-apps",
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/mini-apps",
+     "method": "GET",
+     "json": {
+      "apps": [
+       {
+        "id": "habit",
+        "currentVersion": 3,
+        "latestVersion": 4,
+        "updatedAt": {
+         "$agoMs": "2h"
+        },
+        "manifest": {
+         "schema": 1,
+         "id": "habit",
+         "name": "מעקב הרגלים",
+         "description": "וי יומי לכל הרגל, ורצף של ימים.",
+         "permission": "sandboxed",
+         "pages": [
+          {
+           "id": "main",
+           "title": "היום",
+           "entry": "pages/main.html"
+          },
+          {
+           "id": "week",
+           "title": "השבוע",
+           "entry": "pages/week.html"
+          }
+         ],
+         "tools": [],
+         "artifacts": [],
+         "autostart": false,
+         "hotkey": "Ctrl+Alt+H"
+        },
+        "pending": {
+         "version": 4,
+         "changes": [
+          {
+           "scope": "app",
+           "from": "sandboxed",
+           "to": "files"
+          },
+          {
+           "scope": "tool",
+           "name": "export_csv",
+           "to": "files"
+          }
+         ]
+        }
+       },
+       {
+        "id": "timer",
+        "currentVersion": 1,
+        "latestVersion": 1,
+        "updatedAt": {
+         "$agoMs": "3d"
+        },
+        "manifest": {
+         "schema": 1,
+         "id": "timer",
+         "name": "טיימר פומודורו",
+         "description": "25 דקות עבודה, 5 דקות הפסקה.",
+         "permission": "sandboxed",
+         "pages": [
+          {
+           "id": "main",
+           "title": "טיימר",
+           "entry": "pages/main.html"
+          }
+         ],
+         "tools": [],
+         "artifacts": [],
+         "autostart": false
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/mini-apps/habit/versions",
+     "json": {
+      "versions": [
+       {
+        "version": 4,
+        "createdAt": {
+         "$agoMs": "2h"
+        },
+        "permission": "files",
+        "changes": [
+         {
+          "scope": "app",
+          "from": "sandboxed",
+          "to": "files"
+         }
+        ]
+       },
+       {
+        "version": 3,
+        "createdAt": {
+         "$agoMs": "1d"
+        },
+        "permission": "sandboxed",
+        "changes": []
+       },
+       {
+        "version": 2,
+        "createdAt": {
+         "$agoMs": "4d"
+        },
+        "permission": "sandboxed",
+        "changes": []
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".page .card"
+    },
+    {
+     "click": ".page .card button.primary:has-text(\"לעדכן\")"
+    },
+    {
+     "wait": "[role=alertdialog]"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "MiniAppsEmpty",
+   "title": "מיני-אפליקציות: עוד אין מיני-אפליקציות מותקנות",
+   "titleEn": "Mini-apps: none installed yet",
+   "route": "#/mini-apps",
+   "locale": "he",
+   "height": {
+    "desktop": 700,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/mini-apps",
+     "method": "GET",
+     "json": {
+      "apps": []
+     }
+    },
+    {
+     "url": "**/api/mini-apps/habit/versions",
+     "json": {
+      "versions": [
+       {
+        "version": 4,
+        "createdAt": {
+         "$agoMs": "2h"
+        },
+        "permission": "files",
+        "changes": [
+         {
+          "scope": "app",
+          "from": "sandboxed",
+          "to": "files"
+         }
+        ]
+       },
+       {
+        "version": 3,
+        "createdAt": {
+         "$agoMs": "1d"
+        },
+        "permission": "sandboxed",
+        "changes": []
+       },
+       {
+        "version": 2,
+        "createdAt": {
+         "$agoMs": "4d"
+        },
+        "permission": "sandboxed",
+        "changes": []
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".page-head"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "MiniAppsInChat",
+   "title": "מיני-אפליקציות בצ'אט: העמוד נפתח בפאנל ליד השיחה, בטלפון על המסך כולו",
+   "titleEn": "Mini-apps in a chat: the page opens in the panel beside the conversation, full screen on the phone",
+   "route": "#/c/c25",
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/mini-apps",
+     "method": "GET",
+     "json": {
+      "apps": [
+       {
+        "id": "habit",
+        "currentVersion": 3,
+        "latestVersion": 4,
+        "updatedAt": {
+         "$agoMs": "2h"
+        },
+        "manifest": {
+         "schema": 1,
+         "id": "habit",
+         "name": "מעקב הרגלים",
+         "description": "וי יומי לכל הרגל, ורצף של ימים.",
+         "permission": "sandboxed",
+         "pages": [
+          {
+           "id": "main",
+           "title": "היום",
+           "entry": "pages/main.html"
+          },
+          {
+           "id": "week",
+           "title": "השבוע",
+           "entry": "pages/week.html"
+          }
+         ],
+         "tools": [],
+         "artifacts": [],
+         "autostart": false,
+         "hotkey": "Ctrl+Alt+H"
+        },
+        "pending": {
+         "version": 4,
+         "changes": [
+          {
+           "scope": "app",
+           "from": "sandboxed",
+           "to": "files"
+          },
+          {
+           "scope": "tool",
+           "name": "export_csv",
+           "to": "files"
+          }
+         ]
+        }
+       },
+       {
+        "id": "timer",
+        "currentVersion": 1,
+        "latestVersion": 1,
+        "updatedAt": {
+         "$agoMs": "3d"
+        },
+        "manifest": {
+         "schema": 1,
+         "id": "timer",
+         "name": "טיימר פומודורו",
+         "description": "25 דקות עבודה, 5 דקות הפסקה.",
+         "permission": "sandboxed",
+         "pages": [
+          {
+           "id": "main",
+           "title": "טיימר",
+           "entry": "pages/main.html"
+          }
+         ],
+         "tools": [],
+         "artifacts": [],
+         "autostart": false
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/mini-apps/habit/versions",
+     "json": {
+      "versions": [
+       {
+        "version": 4,
+        "createdAt": {
+         "$agoMs": "2h"
+        },
+        "permission": "files",
+        "changes": [
+         {
+          "scope": "app",
+          "from": "sandboxed",
+          "to": "files"
+         }
+        ]
+       },
+       {
+        "version": 3,
+        "createdAt": {
+         "$agoMs": "1d"
+        },
+        "permission": "sandboxed",
+        "changes": []
+       },
+       {
+        "version": 2,
+        "createdAt": {
+         "$agoMs": "4d"
+        },
+        "permission": "sandboxed",
+        "changes": []
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".page-panel-body .card"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  }
+ ]
+}
