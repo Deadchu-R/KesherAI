@@ -112,9 +112,10 @@ export function buildRoutines(p: { paths: DataPaths; pipelines: Pipelines; injec
       return awaitRoutineChat({
         link: `#/c/${c.id}`,
         stop: () => chats().stop(c.id),
+        // The live session when there is one: open() reads the whole chat file, and this looks every 1.5 s.
         look: async () => {
-          const opened = await chats().open(c.id);
-          return opened ? { status: opened.session.info().status, events: opened.session.events } : undefined;
+          const session = chats().liveSession(c.id) ?? (await chats().open(c.id))?.session;
+          return session ? { status: session.info().status, events: session.events } : undefined;
         },
       });
     },

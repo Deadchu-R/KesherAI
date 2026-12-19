@@ -1116,6 +1116,16 @@ export class ConversationManager {
   }
 
   /**
+   * The chat's session when it is already running in memory, without reading its file (a poller's cheap look).
+   *
+   * @param id - The chat.
+   * @returns The live session, or undefined when none is open.
+   */
+  liveSession(id: string): AgentSession | undefined {
+    return this.sessions.get(id);
+  }
+
+  /**
    * Returns the live session for a conversation, loading it if needed.
    *
    * @param id - Conversation id.

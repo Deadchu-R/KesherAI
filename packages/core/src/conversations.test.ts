@@ -526,6 +526,9 @@ test("two opens of a new chat at once get the same session (the page loading whi
     assert.ok(a && b && d);
     assert.equal(a.session, b.session);
     assert.equal(a.session, d.session);
+    // A poller's cheap look (a routine waiting for its chat) finds the same live session without reading the file.
+    assert.equal(server.services.conversations.liveSession(c.id), a.session);
+    assert.equal(server.services.conversations.liveSession("no-such-chat"), undefined);
   } finally {
     await server.app.close();
   }
