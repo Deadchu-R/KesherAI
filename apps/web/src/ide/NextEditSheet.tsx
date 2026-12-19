@@ -24,6 +24,8 @@ export default function NextEditSheet(p: { path: string; doc: string; edit: Next
   const name = p.path.replace(/\\/g, "/").split("/").pop() || p.path;
   const dismiss = useRef(p.onDismiss);
   dismiss.current = p.onDismiss;
+  // The model's one-line reason ("Why"), hidden until tapped (a thumb's reach on a phone).
+  const [why, setWhy] = useState(false);
 
   // Esc, and a tap anywhere outside the card (the code), close it without touching the keyboard.
   useEffect(() => {
@@ -60,9 +62,20 @@ export default function NextEditSheet(p: { path: string; doc: string; edit: Next
         {next.map((l, i) => <span key={`n${i}`} className="next-edit-new">{`+ ${l}\n`}</span>)}
       </pre>
       <div className="next-edit-actions">
-        <button type="button" className="primary" onClick={p.onApply}>✓ {L("החל", "Apply")}</button>
-        <button type="button" onClick={p.onDismiss}>✕ {L("דחה", "Dismiss")}</button>
+        <button type="button" className="primary" onClick={p.onApply}>✓ {L("קבל", "Accept")}</button>
+        {p.edit.why && (
+          <button type="button" aria-expanded={why} onClick={() => setWhy((w) => !w)}>
+            💬 {L("למה", "Why")}
+          </button>
+        )}
+        <button type="button" onClick={p.onDismiss}>⏭ {L("דלג", "Skip")}</button>
       </div>
+      {why && p.edit.why && (
+        <p className="next-edit-why muted small">
+          <bdi>{p.edit.why}</bdi>
+        </p>
+      )}
+
     </div>
   );
 }
