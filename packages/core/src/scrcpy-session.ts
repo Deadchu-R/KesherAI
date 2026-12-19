@@ -87,7 +87,7 @@ export function utf8Truncate(text: string, max: number): Buffer {
   if (buf.length <= max) return buf;
   let end = max;
   // Step back over continuation bytes (10xxxxxx) so a character stays whole.
-  while (end > 0 && (buf[end] & 0xc0) === 0x80) end--;
+  while (end > 0 && ((buf[end] ?? 0) & 0xc0) === 0x80) end--;
   return buf.subarray(0, end);
 }
 
@@ -431,7 +431,7 @@ function defaultConnect(port: number): Promise<Socket> {
 
 /** Reads exact byte counts from a socket, in order. */
 class SocketReader {
-  private buf = Buffer.alloc(0);
+  private buf: Buffer = Buffer.alloc(0);
   private waiting?: () => void;
   private ended = false;
 
@@ -478,6 +478,7 @@ export class ScrcpySession {
   private stopped = false;
   private readonly cleanups: Array<() => void> = [];
 
+  /** Makes a session; nothing runs on the phone until `start()`. */
   constructor(
     private readonly opts: ScrcpyOptions,
     private readonly handlers: ScrcpyHandlers = {},
