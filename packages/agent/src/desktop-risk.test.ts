@@ -38,6 +38,14 @@ test("classifyCommand: the riskiest part of a chain wins", () => {
   assert.equal(classifyCommand("git status && ls").level, "LOW");
   assert.equal(classifyCommand("ls && pnpm install").level, "MEDIUM");
   assert.equal(classifyCommand("ls > out.txt").level, "MEDIUM");
+  // A stderr redirect to a file is a write too; to another stream or the null device it is not.
+  assert.equal(classifyCommand("ls 2>errors.txt").level, "MEDIUM");
+  assert.equal(classifyCommand("git status &> all.txt").level, "MEDIUM");
+  assert.equal(classifyCommand("ls 2>&1").level, "LOW");
+  assert.equal(classifyCommand("ls 2>/dev/null").level, "LOW");
+  assert.equal(classifyCommand("dir 2>NUL").level, "LOW");
+  assert.equal(classifyCommand("ls 2>/dev/nullx").level, "MEDIUM");
+  assert.equal(classifyCommand('grep ">" file.txt').level, "LOW");
   const high = classifyCommand("ls; sudo reboot");
   assert.equal(high.level, "HIGH");
   assert.equal(high.blocked, false);

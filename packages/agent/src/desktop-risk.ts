@@ -29,6 +29,21 @@ const READ_ONLY = /^(ls|dir|cat|type|head|tail|less|more|grep|rg|findstr|pwd|cd|
 const READ_ONLY_SUB = /^(git\s+(status|log|diff|show|rev-parse|ls-files|blame|remote\s+-v)\b|git\s+branch(\s+(-a|-r|-v|-vv|--all|--remotes|--list|--show-current|--verbose))*\s*$|(pnpm|npm|yarn)\s+(-s\s+)?(test|typecheck|lint|run\s+(test|typecheck|lint|build))\b)/i;
 
 /**
+ * Whether a command part sends output to a file: `>`, `>>`, `2>`, `&>` to anything but another stream (`2>&1`) or
+ * the null device (`/dev/null`, `NUL`, `$null`). Quoted text is ignored.
+ *
+ * @param part - One part of a command chain.
+ * @returns True when it writes a file.
+ */
+export function writesFile(part: string): boolean {
+  const bare = part
+    .replace(/"[^"]*"|'[^']*'/g, "")
+    .replace(/\d*>&\d+/g, "")
+    .replace(/(?:\d|&)?>>?\s*(?:\/dev\/null|nul|\$null)(?![\w./\\-])/gi, "");
+  return />/.test(bare);
+}
+
+/**
  * Classifies a shell command. Every part of a chain is checked (`ls && rm -rf ~` is HIGH); the highest part wins.
  * Changing a policy file is HIGH and blocked; an always-ask command is HIGH; a command that only reads is LOW;
  * anything else is MEDIUM.
@@ -44,7 +59,7 @@ export function classifyCommand(command: string, workspace?: string): RiskVerdic
   const danger = dangerReason(command, workspace);
   if (danger) return { level: "HIGH", blocked: false, reason: danger, parts };
   const readOnly = parts.length > 0 && parts.every((p) => {
-    if (/(^|[^0-9&])>>?/.test(p.replace(/"[^"]*"|'[^']*'/g, ""))) return false;
+    if (writesFile(p)) return false;
     const verb = p.split(/\s+/)[0]!.replace(/^.*[\\/]/, "");
     return READ_ONLY_SUB.test(p) || READ_ONLY.test(verb);
   });
