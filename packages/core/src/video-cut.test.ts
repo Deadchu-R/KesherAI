@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bidiLine, checkSegments, cutArgs, hasTransform, probeText, sceneArgs, sceneTimes, silenceArgs, silenceRanges, soundArgs, srtOf } from "./video-cut.js";
+import { bidiLine, checkSegments, cutArgs, findScenes, hasTransform, probeText, sceneArgs, sceneTimes, silenceArgs, silenceRanges, soundArgs, srtOf } from "./video-cut.js";
 
 test("the stretches to keep are checked and rounded", () => {
   assert.deepEqual(checkSegments([{ from: 0, to: 2.00049 }, { from: 5, to: 9 }]), [{ from: 0, to: 2 }, { from: 5, to: 9 }]);
@@ -226,4 +226,11 @@ test("a stretch with size or place keys is laid over black by time, the others a
   assert.equal((graph.match(/overlay=/g) ?? []).length, 1);
   // The second stretch has no curves: it is fitted into the frame only.
   assert.match(graph, /\[0:v\]trim=start=2:end=4,setpts=PTS-STARTPTS,scale=640:360[^;]*format=yuv420p\[v1\]/);
+});
+
+test("findScenes stops FFmpeg on its signal (a caller's one-minute limit no longer leaves it running)", async () => {
+  const stop = new AbortController();
+  stop.abort();
+  // Any program will do: an aborted signal ends the run before it starts.
+  await assert.rejects(findScenes(process.execPath, "clip.mp4", 0.3, { signal: stop.signal }));
 });

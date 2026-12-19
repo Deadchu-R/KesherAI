@@ -533,12 +533,13 @@ export function sceneTimes(log: string): number[] {
  * @param ffmpeg - The FFmpeg program.
  * @param input - The video.
  * @param threshold - 0.05–0.9 (see sceneArgs).
+ * @param o - `timeoutMs`: FFmpeg is stopped after this long (default 30 minutes); `signal`: stops it at once.
  * @returns The times of the changes, in seconds.
  */
-export function findScenes(ffmpeg: string, input: string, threshold = 0.3): Promise<number[]> {
+export function findScenes(ffmpeg: string, input: string, threshold = 0.3, o: { timeoutMs?: number; signal?: AbortSignal } = {}): Promise<number[]> {
   const th = Math.min(0.9, Math.max(0.05, threshold));
   return new Promise((resolve, reject) => {
-    execFile(ffmpeg, sceneArgs(input, th), { timeout: 30 * 60_000, maxBuffer: 64 * 1024 * 1024, windowsHide: true }, (err, _o, stderr) => (err ? reject(new Error(String(stderr || err.message).slice(-400))) : resolve(sceneTimes(String(stderr)))));
+    execFile(ffmpeg, sceneArgs(input, th), { timeout: o.timeoutMs ?? 30 * 60_000, ...(o.signal ? { signal: o.signal } : {}), maxBuffer: 64 * 1024 * 1024, windowsHide: true }, (err, _o, stderr) => (err ? reject(new Error(String(stderr || err.message).slice(-400))) : resolve(sceneTimes(String(stderr)))));
   });
 }
 

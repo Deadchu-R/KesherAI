@@ -156,8 +156,9 @@ export async function readMedia(d: SpeechDeps, path: string, frames = 4): Promis
     const m = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(String(probe));
     const seconds = m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : 0;
     // At the shot changes when there are some (r-20261203-38: scene score 0.30), else spread evenly. Only for a video
-    // up to 30 minutes, and at most a minute of looking, so an attachment never waits long for it.
-    const scenes = seconds > 0 && seconds <= 30 * 60 ? await Promise.race([findScenes(ff, path, 0.3).catch(() => []), new Promise<number[]>((ok) => setTimeout(() => ok([]), 60_000).unref())]) : [];
+    // up to 30 minutes, and at most a minute of looking, so an attachment never waits long for it. FFmpeg itself is
+    // stopped after that minute (it used to run on in the background up to its own 30 minutes).
+    const scenes = seconds > 0 && seconds <= 30 * 60 ? await findScenes(ff, path, 0.3, { timeoutMs: 60_000 }).catch(() => []) : [];
     for (const at of frameTimes(seconds, scenes, frames)) {
       const file = join(tmpdir(), `kesher-frame-${randomUUID()}.jpg`);
       try {
