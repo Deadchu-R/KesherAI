@@ -6,6 +6,8 @@ import { findBridgeFile, mcpbFromDisk } from "../claude-extension.js";
 import { connectorTools } from "../mcp-connector-tools.js";
 import { travelMcpTools } from "../mcp-travel-tools.js";
 import { exposureMcpTools } from "../mcp-exposure-tools.js";
+import { engineMcpTools } from "../mcp-engine-tools.js";
+import { loadMaterialDoc } from "../material-graph-tool.js";
 import { editFromApp, userOnlyApproval } from "../hub-approvals.js";
 import type { FastifyInstance } from "fastify";
 import { branding } from "@kesher/shared";
@@ -59,9 +61,14 @@ export function summarizeEvents(events: Ev[], since: number, pending: Set<string
   return lines.join("\n").trim();
 }
 
-/** All the server's tools: its own, the travel searches (read-only), then the Claude connector's task tools (the same desk and opt-in as the hub's). */
-function toolsOf(s: KesherServices): Tool[] {
-  return [...ownTools(s), ...travelMcpTools(s.conversations.travelSearchTools()), ...exposureMcpTools(s.toolExposure), ...connectorTools(s.hub ? (q) => s.hub!.askConnector(q) : undefined, s.leadInbox && s.hub ? { inbox: s.leadInbox, allowed: () => s.hub!.connectorOn() } : undefined)];
+/**
+ * All the server's tools: its own, the engine readers (owner only: requests from this computer, since they read any
+ * path given), the travel searches (read-only), then the Claude connector's task tools (the same desk and opt-in as the hub's).
+ */
+function toolsOf(s: KesherServices, owner = true): Tool[] {
+  const matDoc = owner ? s.plugins.fileOf("model-editor", "ui/material-doc.js") : undefined;
+  const engine = owner ? engineMcpTools({ materialDoc: matDoc ? () => loadMaterialDoc(matDoc) : undefined }) : [];
+  return [...ownTools(s), ...engine, ...travelMcpTools(s.conversations.travelSearchTools()), ...exposureMcpTools(s.toolExposure), ...connectorTools(s.hub ? (q) => s.hub!.askConnector(q) : undefined, s.leadInbox && s.hub ? { inbox: s.leadInbox, allowed: () => s.hub!.connectorOn() } : undefined)];
 }
 
 function ownTools(s: KesherServices): Tool[] {
@@ -319,15 +326,15 @@ export async function mcpServerRoutes(app: FastifyInstance, s: KesherServices): 
           protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0],
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: branding.productName, title: branding.productName, version: (await s.updater.version()).version },
-          instructions: `${branding.productName} runs AI models and an agent on the user's own computer. Use kesher_chat to give it a task as the user would (it uses its own tools: files, commands, Unity, Unreal, builds, Google Drive) and kesher_read to follow it; ask_model to hand a question to a private local model; search_knowledge for the user's documents; generate_image and transcribe_audio for media. flight_prices, travel_search_flights, travel_search_stays, stay_search and tour_search search travel (read-only; no booking); kesher_tasks, kesher_task, kesher_add_task, kesher_task_action, kesher_quotas and kesher_agents show and run its task inbox (they need its "Claude connector may read and run" setting). Its approval cards stay the user's unless they let you answer them.`,
+          instructions: `${branding.productName} runs AI models and an agent on the user's own computer. Use kesher_chat to give it a task as the user would (it uses its own tools: files, commands, Unity, Unreal, builds, Google Drive) and kesher_read to follow it; ask_model to hand a question to a private local model; search_knowledge for the user's documents; kesher_read_scene, kesher_index_assets and kesher_translate_material read Unity/Godot scenes, a game project's assets and node materials while the engine is closed (from this computer only); generate_image and transcribe_audio for media. flight_prices, travel_search_flights, travel_search_stays, stay_search and tour_search search travel (read-only; no booking); kesher_tasks, kesher_task, kesher_add_task, kesher_task_action, kesher_quotas and kesher_agents show and run its task inbox (they need its "Claude connector may read and run" setting). Its approval cards stay the user's unless they let you answer them.`,
         });
       }
       case "ping":
         return ok({});
       case "tools/list":
-        return ok({ tools: toolsOf(s).map(({ run: _r, ...t }) => t) });
+        return ok({ tools: toolsOf(s, isLocalRequest(req)).map(({ run: _r, ...t }) => t) });
       case "tools/call": {
-        const tool = toolsOf(s).find((t) => t.name === params?.name);
+        const tool = toolsOf(s, isLocalRequest(req)).find((t) => t.name === params?.name);
         if (!tool) return fail(-32602, `Unknown tool: ${String(params?.name)}`);
         // The lead session works through these tools: a life sign that holds an update and resumes it (lead-session.ts).
         // Quick answers come from outside programs (a game's players), not from a lead.
