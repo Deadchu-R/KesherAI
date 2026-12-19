@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { parseApps, stepWordHe, type ControlTaskView } from "./control-live-view";
+import { Mic } from "./Mic";
+import { speakDialog, speakable } from "./Speak";
 
 /**
  * The computer task in "What the agent is doing" (ControlLive.tsx): one goal that KesherAI carries out on the
@@ -31,10 +33,18 @@ export function ControlTaskCard({ task, enabled, onChange }: { task: ControlTask
   const [goal, setGoal] = useState("");
   const [apps, setApps] = useState("");
   const [mode, setMode] = useState<"drive" | "dry-run" | "guide">("drive");
+  // Push-to-talk's spoken replies (Freefall): the task's end said aloud by the browser's own voice.
+  const [talk, setTalk] = useState(false);
+  const spoken = useRef("");
   const [answer, setAnswer] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const live = task && (task.status === "running" || task.status === "needs-you");
+  useEffect(() => {
+    if (!talk || !task || live || !task.summary || spoken.current === task.id) return;
+    spoken.current = task.id;
+    speakDialog([{ host: 0, text: speakable(task.summary) }]);
+  }, [talk, task, live]);
   const bubbleId = task?.overlay?.bubble?.id;
   const bubbleRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -72,6 +82,14 @@ export function ControlTaskCard({ task, enabled, onChange }: { task: ControlTask
       await api("/api/control/tasks", { method: "POST", body: { goal: goal.trim(), apps: parseApps(apps), ...(mode !== "drive" ? { mode } : {}) } });
       setGoal("");
     });
+  // What was said goes to the agent only when it is meant for it (the server checks: a wake word, an instant command,
+  // or the quick local model).
+  const voice = (text: string) =>
+    send(async () => {
+      const r = await api<{ forAgent: boolean }>("/api/control/voice", { method: "POST", body: { text, apps: parseApps(apps), ...(mode !== "drive" ? { mode } : {}) } });
+      if (!r.forAgent) setError(L(`"${text.slice(0, 60)}" לא נשמע כמו פקודה למחשב. אפשר להתחיל ב"קשר, …".`, `"${text.slice(0, 60)}" did not sound like a command for the computer. Start with "Kesher, …".`));
+      else setTalk(true);
+    });
   const reply = (text = answer.trim()) =>
     send(async () => {
       await api(`/api/control/tasks/${task!.id}/answer`, { method: "POST", body: { text, bubbleId } });
@@ -100,6 +118,10 @@ export function ControlTaskCard({ task, enabled, onChange }: { task: ControlTask
         <button type="button" className="primary" disabled={busy || !enabled || !goal.trim()} onClick={() => void start()}>
           {L("התחל", "Start")}
         </button>
+        {enabled && <Mic onText={(t) => void voice(t)} />}
+        <label className="small">
+          <input type="checkbox" checked={talk} onChange={(e) => setTalk(e.target.checked)} /> {L("להקריא את התוצאה", "Say the result aloud")}
+        </label>
         {!task && error && <p className="error small">{error}</p>}
       </details>
   );
