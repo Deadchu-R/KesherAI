@@ -1071,6 +1071,7 @@ Total: 13 lines (S 4, M 7, L 2). Rough cost for all of B: 400-500k tokens.
 - ✅ Command palette lists chats and projects; /archive instead of delete; day separators in long chats (LM Studio) (in code: chat-archive.ts, pages/ArchivedPage.tsx, CommandPalette.tsx)
 
 ## Backlog 11 – Game engines
+- 🔶 X-7 3D: xatlas UV and 2D UV viewport. Done: pure layout core in `apps/web/src/uv-layout.ts` (shelf packing, move/scale/rotate/flip, border snap, he/en labels; tested). Left: add `xatlas-three` (needs approval, new dependency) in a Web Worker, seam marking in 3D, the 2D canvas panel, hand-off to the image editor.
 - ✅ Unity: Test button that enters Play mode and reports result and console (in code: unity-test.ts)
 - ✅ Unity: checkpoint and rollback before every agent edit (4c3f6da)
 - ✅ Unity: reconnect after a domain reload; show "waiting for Unity" and retry the command (f13881b)
