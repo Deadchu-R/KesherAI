@@ -1,0 +1,1213 @@
+{
+ "group": "צ'אט · Chat",
+ "now": "2026-12-19T09:00:00Z",
+ "boards": [
+  {
+   "id": "StepPermissionsCard",
+   "title": "צ'אט › אישורי סוכנים: הכרטיס עם \"2 מחכים\" והצעד הראשון לאישור (rm -r), אשר פעם אחת, דחה, ערוך, אשר תמיד או חסום את הסוג",
+   "titleEn": "Chat › agent approvals: the card with \"2 waiting\" and the first step to answer (rm -r): Allow once, Deny, Edit, always allow or block the kind",
+   "route": "#/c/c71",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox?*",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/Site",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 5,
+       "dailyCap": 10,
+       "maxMinutes": 120,
+       "model": "",
+       "allowedPaths": [
+        "apps/**",
+        "packages/**"
+       ],
+       "forbiddenPaths": [],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s lint"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "askBeforeNext": {
+        "antigravity": true,
+        "local": false
+       },
+       "opencode": {
+        "enabled": true,
+        "small": "opencode-go/mimo-v2.6-flash",
+        "strong": "opencode-go/mimo-v2.6-pro",
+        "dailyCap": 15
+       },
+       "claude": {
+        "enabled": true,
+        "askRun": true,
+        "dailyCap": 5,
+        "fiveHourMax": 80,
+        "weekMax": 85,
+        "model": ""
+       },
+       "loop": true,
+       "moveStaleHours": 12,
+       "staleChain": [
+        "opencode",
+        "ghostcli",
+        "auto",
+        "claude"
+       ]
+      },
+      "today": {
+       "date": "2026-12-07",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "Site",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "models": [],
+      "opencode": {
+       "ready": true,
+       "used": 3,
+       "models": [
+        "opencode-go/mimo-v2.6-flash",
+        "opencode-go/mimo-v2.6-pro"
+       ]
+      },
+      "loop": {
+       "state": "running"
+      },
+      "tasks": [
+       {
+        "id": "r-0701",
+        "title": "ניקוי תיקיית הבנייה הישנה",
+        "state": "running",
+        "executor": "ghostcli",
+        "kind": "code",
+        "pending": {
+         "requestId": "q1",
+         "what": "rm -r dist-old",
+         "why": "מפנה מקום לפני הבנייה",
+         "where": "gcli/r-0701",
+         "rule": "פקודה שמוחקת קבצים לא ברשימה המותרת",
+         "until": {
+          "$inMs": "25m"
+         },
+         "ruleKey": "cmd:rm -r",
+         "editable": true
+        }
+       },
+       {
+        "id": "r-0702",
+        "title": "הרצת הבדיקות של האתר",
+        "state": "running",
+        "executor": "opencode",
+        "kind": "code",
+        "pending": {
+         "requestId": "q2",
+         "what": "npx playwright test",
+         "where": "ocgo/r-0702",
+         "rule": "פקודת npx לא ברשימה המותרת",
+         "until": {
+          "$inMs": "12m"
+         },
+         "ruleKey": "cmd:npx playwright"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/task-inbox/step-rules",
+     "method": "GET",
+     "json": {
+      "rules": [
+       {
+        "key": "cmd:pnpm -s build",
+        "tier": "always",
+        "at": {
+         "$agoMs": "2d"
+        }
+       },
+       {
+        "key": "edit:docs/",
+        "tier": "always",
+        "at": {
+         "$agoMs": "5d"
+        }
+       },
+       {
+        "key": "cmd:git push",
+        "tier": "blocked",
+        "at": {
+         "$agoMs": "6d"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c71",
+     "method": "GET",
+     "json": {
+      "id": "c71",
+      "projectId": null,
+      "title": "מה מחכה לאישור שלי",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "10m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "c71",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "אילו צעדים של סוכנים מחכים לאישור שלי?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "c71t",
+        "name": "step_permissions_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "c71t",
+        "name": "step_permissions_status",
+        "ok": true,
+        "output": "2 steps wait; 2 kinds always allowed, 1 blocked.",
+        "surface": {
+         "kind": "step-permissions",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          }
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c71/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card.status-done"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "StepPermissionsPanel",
+   "title": "צ'אט › אישורי סוכנים בפאנל: שני הצעדים שמחכים, וההרשאות שזכרתי (2 תמיד מותר, 1 חסום) עם הסרה",
+   "titleEn": "Chat › agent approvals in the panel: both waiting steps, and the remembered permissions (2 always allowed, 1 blocked) with Remove",
+   "route": "#/c/c71",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox?*",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/Site",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 5,
+       "dailyCap": 10,
+       "maxMinutes": 120,
+       "model": "",
+       "allowedPaths": [
+        "apps/**",
+        "packages/**"
+       ],
+       "forbiddenPaths": [],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s lint"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "askBeforeNext": {
+        "antigravity": true,
+        "local": false
+       },
+       "opencode": {
+        "enabled": true,
+        "small": "opencode-go/mimo-v2.6-flash",
+        "strong": "opencode-go/mimo-v2.6-pro",
+        "dailyCap": 15
+       },
+       "claude": {
+        "enabled": true,
+        "askRun": true,
+        "dailyCap": 5,
+        "fiveHourMax": 80,
+        "weekMax": 85,
+        "model": ""
+       },
+       "loop": true,
+       "moveStaleHours": 12,
+       "staleChain": [
+        "opencode",
+        "ghostcli",
+        "auto",
+        "claude"
+       ]
+      },
+      "today": {
+       "date": "2026-12-07",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "Site",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "models": [],
+      "opencode": {
+       "ready": true,
+       "used": 3,
+       "models": [
+        "opencode-go/mimo-v2.6-flash",
+        "opencode-go/mimo-v2.6-pro"
+       ]
+      },
+      "loop": {
+       "state": "running"
+      },
+      "tasks": [
+       {
+        "id": "r-0701",
+        "title": "ניקוי תיקיית הבנייה הישנה",
+        "state": "running",
+        "executor": "ghostcli",
+        "kind": "code",
+        "pending": {
+         "requestId": "q1",
+         "what": "rm -r dist-old",
+         "why": "מפנה מקום לפני הבנייה",
+         "where": "gcli/r-0701",
+         "rule": "פקודה שמוחקת קבצים לא ברשימה המותרת",
+         "until": {
+          "$inMs": "25m"
+         },
+         "ruleKey": "cmd:rm -r",
+         "editable": true
+        }
+       },
+       {
+        "id": "r-0702",
+        "title": "הרצת הבדיקות של האתר",
+        "state": "running",
+        "executor": "opencode",
+        "kind": "code",
+        "pending": {
+         "requestId": "q2",
+         "what": "npx playwright test",
+         "where": "ocgo/r-0702",
+         "rule": "פקודת npx לא ברשימה המותרת",
+         "until": {
+          "$inMs": "12m"
+         },
+         "ruleKey": "cmd:npx playwright"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/task-inbox/step-rules",
+     "method": "GET",
+     "json": {
+      "rules": [
+       {
+        "key": "cmd:pnpm -s build",
+        "tier": "always",
+        "at": {
+         "$agoMs": "2d"
+        }
+       },
+       {
+        "key": "edit:docs/",
+        "tier": "always",
+        "at": {
+         "$agoMs": "5d"
+        }
+       },
+       {
+        "key": "cmd:git push",
+        "tier": "blocked",
+        "at": {
+         "$agoMs": "6d"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c71",
+     "method": "GET",
+     "json": {
+      "id": "c71",
+      "projectId": null,
+      "title": "מה מחכה לאישור שלי",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "10m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "c71",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "אילו צעדים של סוכנים מחכים לאישור שלי?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "c71t",
+        "name": "step_permissions_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "c71t",
+        "name": "step_permissions_status",
+        "ok": true,
+        "output": "2 steps wait; 2 kinds always allowed, 1 blocked.",
+        "surface": {
+         "kind": "step-permissions",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          }
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c71/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card.status-done"
+    },
+    {
+     "click": ".status-card .item-card-open"
+    },
+    {
+     "wait": ".step-permissions-panel h3"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "StepPermissionsEdit",
+   "title": "צ'אט › אישורי סוכנים: עריכת הפקודה לפני אישור — תיבה בשורה אחת ו\"אשר את הגרסה הערוכה\"",
+   "titleEn": "Chat › agent approvals: editing the command before allowing it (a one-line box and Allow the edited version)",
+   "route": "#/c/c71",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox?*",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/Site",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 5,
+       "dailyCap": 10,
+       "maxMinutes": 120,
+       "model": "",
+       "allowedPaths": [
+        "apps/**",
+        "packages/**"
+       ],
+       "forbiddenPaths": [],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s lint"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "askBeforeNext": {
+        "antigravity": true,
+        "local": false
+       },
+       "opencode": {
+        "enabled": true,
+        "small": "opencode-go/mimo-v2.6-flash",
+        "strong": "opencode-go/mimo-v2.6-pro",
+        "dailyCap": 15
+       },
+       "claude": {
+        "enabled": true,
+        "askRun": true,
+        "dailyCap": 5,
+        "fiveHourMax": 80,
+        "weekMax": 85,
+        "model": ""
+       },
+       "loop": true,
+       "moveStaleHours": 12,
+       "staleChain": [
+        "opencode",
+        "ghostcli",
+        "auto",
+        "claude"
+       ]
+      },
+      "today": {
+       "date": "2026-12-07",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "Site",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "models": [],
+      "opencode": {
+       "ready": true,
+       "used": 3,
+       "models": [
+        "opencode-go/mimo-v2.6-flash",
+        "opencode-go/mimo-v2.6-pro"
+       ]
+      },
+      "loop": {
+       "state": "running"
+      },
+      "tasks": [
+       {
+        "id": "r-0701",
+        "title": "ניקוי תיקיית הבנייה הישנה",
+        "state": "running",
+        "executor": "ghostcli",
+        "kind": "code",
+        "pending": {
+         "requestId": "q1",
+         "what": "rm -r dist-old",
+         "why": "מפנה מקום לפני הבנייה",
+         "where": "gcli/r-0701",
+         "rule": "פקודה שמוחקת קבצים לא ברשימה המותרת",
+         "until": {
+          "$inMs": "25m"
+         },
+         "ruleKey": "cmd:rm -r",
+         "editable": true
+        }
+       },
+       {
+        "id": "r-0702",
+        "title": "הרצת הבדיקות של האתר",
+        "state": "running",
+        "executor": "opencode",
+        "kind": "code",
+        "pending": {
+         "requestId": "q2",
+         "what": "npx playwright test",
+         "where": "ocgo/r-0702",
+         "rule": "פקודת npx לא ברשימה המותרת",
+         "until": {
+          "$inMs": "12m"
+         },
+         "ruleKey": "cmd:npx playwright"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/task-inbox/step-rules",
+     "method": "GET",
+     "json": {
+      "rules": [
+       {
+        "key": "cmd:pnpm -s build",
+        "tier": "always",
+        "at": {
+         "$agoMs": "2d"
+        }
+       },
+       {
+        "key": "edit:docs/",
+        "tier": "always",
+        "at": {
+         "$agoMs": "5d"
+        }
+       },
+       {
+        "key": "cmd:git push",
+        "tier": "blocked",
+        "at": {
+         "$agoMs": "6d"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c71",
+     "method": "GET",
+     "json": {
+      "id": "c71",
+      "projectId": null,
+      "title": "מה מחכה לאישור שלי",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "10m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "c71",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "אילו צעדים של סוכנים מחכים לאישור שלי?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "c71t",
+        "name": "step_permissions_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "c71t",
+        "name": "step_permissions_status",
+        "ok": true,
+        "output": "2 steps wait; 2 kinds always allowed, 1 blocked.",
+        "surface": {
+         "kind": "step-permissions",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          }
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c71/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card.status-done"
+    },
+    {
+     "click": ".status-card .step-answers button:has-text(\"ערוך\")"
+    },
+    {
+     "wait": ".status-card .step-edit-text"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "StepPermissionsNone",
+   "title": "צ'אט › אישורי סוכנים: אין צעד שמחכה, רק ההרשאות שזכרתי",
+   "titleEn": "Chat › agent approvals: no step waiting, only the remembered permissions",
+   "route": "#/c/c71",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox?*",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/Site",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 5,
+       "dailyCap": 10,
+       "maxMinutes": 120,
+       "model": "",
+       "allowedPaths": [
+        "apps/**",
+        "packages/**"
+       ],
+       "forbiddenPaths": [],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s lint"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "askBeforeNext": {
+        "antigravity": true,
+        "local": false
+       },
+       "opencode": {
+        "enabled": true,
+        "small": "opencode-go/mimo-v2.6-flash",
+        "strong": "opencode-go/mimo-v2.6-pro",
+        "dailyCap": 15
+       },
+       "claude": {
+        "enabled": true,
+        "askRun": true,
+        "dailyCap": 5,
+        "fiveHourMax": 80,
+        "weekMax": 85,
+        "model": ""
+       },
+       "loop": true,
+       "moveStaleHours": 12,
+       "staleChain": [
+        "opencode",
+        "ghostcli",
+        "auto",
+        "claude"
+       ]
+      },
+      "today": {
+       "date": "2026-12-07",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "Site",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "models": [],
+      "opencode": {
+       "ready": true,
+       "used": 3,
+       "models": [
+        "opencode-go/mimo-v2.6-flash",
+        "opencode-go/mimo-v2.6-pro"
+       ]
+      },
+      "loop": {
+       "state": "running"
+      },
+      "tasks": []
+     }
+    },
+    {
+     "url": "**/api/task-inbox/step-rules",
+     "method": "GET",
+     "json": {
+      "rules": [
+       {
+        "key": "cmd:pnpm -s build",
+        "tier": "always",
+        "at": {
+         "$agoMs": "2d"
+        }
+       },
+       {
+        "key": "edit:docs/",
+        "tier": "always",
+        "at": {
+         "$agoMs": "5d"
+        }
+       },
+       {
+        "key": "cmd:git push",
+        "tier": "blocked",
+        "at": {
+         "$agoMs": "6d"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c71",
+     "method": "GET",
+     "json": {
+      "id": "c71",
+      "projectId": null,
+      "title": "מה מחכה לאישור שלי",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "10m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "c71",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "אילו צעדים של סוכנים מחכים לאישור שלי?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "c71t",
+        "name": "step_permissions_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "c71t",
+        "name": "step_permissions_status",
+        "ok": true,
+        "output": "2 steps wait; 2 kinds always allowed, 1 blocked.",
+        "surface": {
+         "kind": "step-permissions",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          }
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c71/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card.status-done"
+    },
+    {
+     "click": ".status-card .item-card-open"
+    },
+    {
+     "wait": ".step-permissions-panel h3"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "StepPermissionsPanelEn",
+   "title": "צ'אט › אישורי סוכנים בפאנל (אנגלית)",
+   "titleEn": "Chat › agent approvals in the panel (English)",
+   "route": "#/c/c72",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox?*",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/Site",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 5,
+       "dailyCap": 10,
+       "maxMinutes": 120,
+       "model": "",
+       "allowedPaths": [
+        "apps/**",
+        "packages/**"
+       ],
+       "forbiddenPaths": [],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s lint"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "askBeforeNext": {
+        "antigravity": true,
+        "local": false
+       },
+       "opencode": {
+        "enabled": true,
+        "small": "opencode-go/mimo-v2.6-flash",
+        "strong": "opencode-go/mimo-v2.6-pro",
+        "dailyCap": 15
+       },
+       "claude": {
+        "enabled": true,
+        "askRun": true,
+        "dailyCap": 5,
+        "fiveHourMax": 80,
+        "weekMax": 85,
+        "model": ""
+       },
+       "loop": true,
+       "moveStaleHours": 12,
+       "staleChain": [
+        "opencode",
+        "ghostcli",
+        "auto",
+        "claude"
+       ]
+      },
+      "today": {
+       "date": "2026-12-07",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "Site",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "models": [],
+      "opencode": {
+       "ready": true,
+       "used": 3,
+       "models": [
+        "opencode-go/mimo-v2.6-flash",
+        "opencode-go/mimo-v2.6-pro"
+       ]
+      },
+      "loop": {
+       "state": "running"
+      },
+      "tasks": [
+       {
+        "id": "r-0701",
+        "title": "Clear the old build folder",
+        "state": "running",
+        "executor": "ghostcli",
+        "kind": "code",
+        "pending": {
+         "requestId": "q1",
+         "what": "rm -r dist-old",
+         "why": "Making room before the build",
+         "where": "gcli/r-0701",
+         "rule": "A command that deletes files is not on the allowed list",
+         "until": {
+          "$inMs": "25m"
+         },
+         "ruleKey": "cmd:rm -r",
+         "editable": true
+        }
+       },
+       {
+        "id": "r-0702",
+        "title": "Run the site's tests",
+        "state": "running",
+        "executor": "opencode",
+        "kind": "code",
+        "pending": {
+         "requestId": "q2",
+         "what": "npx playwright test",
+         "where": "ocgo/r-0702",
+         "rule": "An npx command is not on the allowed list",
+         "until": {
+          "$inMs": "12m"
+         },
+         "ruleKey": "cmd:npx playwright"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/task-inbox/step-rules",
+     "method": "GET",
+     "json": {
+      "rules": [
+       {
+        "key": "cmd:pnpm -s build",
+        "tier": "always",
+        "at": {
+         "$agoMs": "2d"
+        }
+       },
+       {
+        "key": "edit:docs/",
+        "tier": "always",
+        "at": {
+         "$agoMs": "5d"
+        }
+       },
+       {
+        "key": "cmd:git push",
+        "tier": "blocked",
+        "at": {
+         "$agoMs": "6d"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c72",
+     "method": "GET",
+     "json": {
+      "id": "c72",
+      "projectId": null,
+      "title": "What waits for my answer",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "10m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "c72",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "Which agent steps wait for my answer?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "c72t",
+        "name": "step_permissions_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "c72t",
+        "name": "step_permissions_status",
+        "ok": true,
+        "output": "2 steps wait; 2 kinds always allowed, 1 blocked.",
+        "surface": {
+         "kind": "step-permissions",
+         "data": {
+          "at": {
+           "$agoMs": "3m"
+          }
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c72/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".status-card.status-done"
+    },
+    {
+     "click": ".status-card .item-card-open"
+    },
+    {
+     "wait": ".step-permissions-panel h3"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
