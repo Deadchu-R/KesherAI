@@ -7,6 +7,7 @@ import { resolveForTool, type AgentTool } from "@kesher/agent";
 import type { ProviderConfig } from "@kesher/providers";
 import { detectWav, myLanguages, summarizeParts, transcribeInParts, type DetectEngine } from "./lang-detect.js";
 import { cloudTranscribe, type WhisperEngine } from "./whisper.js";
+import { DEEPGRAM_BASE, DEEPGRAM_MODEL, deepgramTranscribe } from "./deepgram.js";
 import { findScenes } from "./video-cut.js";
 
 /**
@@ -22,6 +23,8 @@ import { findScenes } from "./video-cut.js";
 export const CLOUD_STT: Record<string, { model: string; label: string; base: string }> = {
   groq: { model: "whisper-large-v3-turbo", label: "Groq (Whisper large-v3 turbo)", base: "https://api.groq.com/openai/v1" },
   openai: { model: "gpt-4o-mini-transcribe", label: "OpenAI", base: "https://api.openai.com/v1" },
+  // Not OpenAI-style: its own `/listen` call (deepgram.ts). Reads Hebrew well; the account's free credit pays.
+  deepgram: { model: DEEPGRAM_MODEL, label: "Deepgram Nova-3 (Hebrew, free credit)", base: DEEPGRAM_BASE },
 };
 
 const WHISPER_READS = /^\.(wav|mp3|flac|ogg)$/i;
@@ -92,6 +95,7 @@ export async function transcribeWith(d: SpeechDeps, data: Buffer, ext: string, l
   if (cloudId) {
     const p = d.providers().find((x) => x.id === cloudId);
     if (!p?.apiKey) throw new Error(`The ${cloudId} connection has no API key.`);
+    if (p.type === "deepgram" || cloudId === "deepgram") return { text: await deepgramTranscribe(p.apiKey, data, ext, hinted, { baseUrl: p.baseUrl ?? DEEPGRAM_BASE }), engine: cloudId };
     return { text: await cloudTranscribe(p.baseUrl ?? CLOUD_STT[cloudId]?.base ?? "https://api.openai.com/v1", p.apiKey, CLOUD_STT[cloudId]?.model ?? "whisper-1", data, hinted), engine: cloudId };
   }
   if (!local.engine || !local.model) throw new Error("Speech to text is not set up yet: turn it on in Settings → Speech (KesherAI downloads whisper.cpp and a model), or connect Groq or OpenAI.");
