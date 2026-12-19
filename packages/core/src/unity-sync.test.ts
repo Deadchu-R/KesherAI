@@ -155,3 +155,21 @@ test("temp ids replace the page's refs", () => {
   assert.equal(ops[0]!.ref, id);
   assert.equal((ops[1]!.to as { node: string }).node, id);
 });
+
+test("applyPendingMoves runs kesher_apply_pending_moves when moves wait, and skips when none", async () => {
+  const { u, runs, project } = await setup();
+  const cp = { id: "c1", engine: "unity" as const, project, name: "p", source: "stand-in" as const, label: "l", group: "g", at: new Date().toISOString(), files: [] };
+  // No pending-moves.json yet: returns 0 without calling Unity.
+  assert.deepEqual(await u.applyPendingMoves(project, cp), { applied: 0 });
+  assert.equal(runs.length, 0);
+  // Create the file: Unity is called via -executeMethod ApplyPendingMoves and its answer returned.
+  const { writeFile, mkdir } = await import("node:fs/promises");
+  await mkdir(join(project, "KesherAI"), { recursive: true });
+  await writeFile(join(project, "KesherAI", "pending-moves.json"), "{}");
+  const before = runs.length;
+  assert.deepEqual(await u.applyPendingMoves(project, cp), { applied: 0 });
+  assert.equal(runs.length - before, 1);
+  assert.equal(runs.at(-1)![3], "kesher_apply_pending_moves");
+  // A checkpoint for another project is refused.
+  await assert.rejects(() => u.applyPendingMoves(project, { ...cp, project: "/other" }), /another project/);
+});
