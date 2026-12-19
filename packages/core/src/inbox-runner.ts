@@ -6,7 +6,7 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { FailureWatch, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, codexSettingsOf, codexRunChoice, isCodexModel, type CodexSettings, type CodexState, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, keepsFailing, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, claudeKeeps, partialOnTwo, stoppedExecutors, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, lineOrder, lineReason, type LineInput, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
+import { FailureWatch, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeLanes, claudeQuotaBlock, codexSettingsOf, codexRunChoice, isCodexModel, type CodexSettings, type CodexState, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, keepsFailing, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, claudeKeeps, partialOnTwo, stoppedExecutors, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, lineOrder, lineReason, type LineInput, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
@@ -721,9 +721,9 @@ export class TaskInbox {
   private geminiStop?: AbortController;
   /** The OpenCode Go loop (one task at a time) and the stop for its running task. */
   private opencodeRun?: Promise<void>;
-  /** The Claude Code run going on now (one at a time), and how to stop it. */
-  private claudeRun?: Promise<void>;
-  private claudeStop?: { id: string; ctl: AbortController; why?: "stop" | StopReason };
+  /** The Claude Code runs going on now by task id (up to {@link claudeLanes} lanes, each in its own worktree), and how to stop each. */
+  private claudeRuns = new Map<string, Promise<void>>();
+  private claudeStops = new Map<string, { id: string; ctl: AbortController; why?: "stop" | StopReason }>();
   private opencodeStop?: { id: string; ctl: AbortController; why?: "stop" | StopReason };
   /** The GhostCLI loop (one task at a time, beside OpenCode Go's: another service) and the stop for its running task. */
   private ghostcliRun?: Promise<void>;
@@ -2004,7 +2004,7 @@ export class TaskInbox {
    * @returns true when it ran (false: a task is running; tried again at the next loop tick).
    */
   async gcIdleOnce(): Promise<boolean> {
-    const busy = !!this.active || !!this.claudeStop || !!this.codexStop || !!this.opencodeStop || !!this.geminiCodeStop || this.ghostcliStops.size > 0 || this.pool.busyCount > 0;
+    const busy = !!this.active || this.claudeStops.size > 0 || !!this.codexStop || !!this.opencodeStop || !!this.geminiCodeStop || this.ghostcliStops.size > 0 || this.pool.busyCount > 0;
     if (busy) return false;
     const t0 = Date.now();
     const r = await this.d.git(this.repo(), ["-c", "gc.auto=6700", "-c", "gc.autoDetach=false", "gc", "--auto", "--quiet"], 30 * 60_000);
@@ -2096,7 +2096,7 @@ export class TaskInbox {
     await this.opencodeRun;
     await this.ghostcliRun;
     await this.geminiCodeRun;
-    await this.claudeRun;
+    await Promise.all([...this.claudeRuns.values()]);
     await this.codexRun;
   }
 
@@ -2189,11 +2189,7 @@ export class TaskInbox {
     if (this.loopTimer) clearInterval(this.loopTimer);
     this.loopTimer = undefined;
     this.geminiStop?.abort();
-    if (this.claudeStop) {
-      this.claudeStop.why = "stop";
-      this.claudeStop.ctl.abort();
-    }
-    for (const r of [this.opencodeStop, ...this.ghostcliStops.values(), this.geminiCodeStop, this.codexStop]) {
+    for (const r of [...this.claudeStops.values(), this.opencodeStop, ...this.ghostcliStops.values(), this.geminiCodeStop, this.codexStop]) {
       if (!r) continue;
       r.why = "stop";
       r.ctl.abort();
@@ -3935,8 +3931,21 @@ export class TaskInbox {
     if (day.until && day.until > this.now()) return { msg: `Claude's usage limit was reached; it can run again at ${new Date(day.until).toISOString()}.`, code: 429, until: day.until };
     const b = claudeQuotaBlock(this.claudeCache.quota, cs, this.now());
     if (b) return { msg: `Claude's ${b.window === "five_hour" ? "5-hour" : "weekly"} usage is at ${Math.round(b.used)}% (KesherAI stops at ${b.window === "five_hour" ? cs.fiveHourMax : cs.weekMax}%): no new task until ${new Date(b.until).toISOString()}.`, code: 429, until: b.until };
-    if (this.claudeRun && !o.ignoreRun) return { msg: "Claude Code is running another task; one at a time.", code: 409 };
+    if (this.claudeLanesFull() && !o.ignoreRun) {
+      const n = this.claudeLanes();
+      return { msg: `Claude Code is running ${n > 1 ? `${n} tasks` : "another task"}: all ${n} lane${n > 1 ? "s" : ""} busy (Settings › Task inbox › Claude Code › tasks at once).`, code: 409 };
+    }
     return undefined;
+  }
+
+  /** How many Claude Code tasks may run at once now (the setting, or the one-off override while it lasts). */
+  private claudeLanes(): number {
+    return claudeLanes(this.cs, this.now());
+  }
+
+  /** Every Claude Code lane has a task running. */
+  private claudeLanesFull(): boolean {
+    return this.claudeRuns.size >= this.claudeLanes();
   }
 
   /**
@@ -3957,7 +3966,7 @@ export class TaskInbox {
     const c = this.claudeCache.check ?? { installed: false };
     const no = this.claudeBlocked();
     // "Another task is running" is not a block to show on the card.
-    const blocked = no && !this.claudeRun ? { why: no.msg, ...(no.until ? { until: no.until } : {}) } : undefined;
+    const blocked = no && !this.claudeLanesFull() ?{ why: no.msg, ...(no.until ? { until: no.until } : {}) } : undefined;
     return { ...c, used: this.claudeToday().used, ...(this.claudeToday().tokens ? { tokensToday: this.claudeToday().tokens } : {}), ...(this.claudeCache.quota ? { quota: this.claudeCache.quota } : {}), ...(blocked ? { blocked } : {}), ...(this.claudeCache.checkedAt ? { checkedAt: this.claudeCache.checkedAt } : {}) };
   }
 
@@ -3969,7 +3978,7 @@ export class TaskInbox {
    * @returns The task, marked as starting.
    */
   private async startClaude(t: InboxTaskView): Promise<InboxTaskView> {
-    if (t.status === "running" && this.claudeStop?.id === t.id) return t;
+    if (this.claudeRuns.has(t.id)) return t;
     await this.refreshClaude(true);
     const no = RUNNABLE.has(t.status) ? this.claudeBlocked() : { msg: "This task cannot be run now.", code: 409 };
     if (no) {
@@ -3977,16 +3986,18 @@ export class TaskInbox {
       throw fail(no.msg, no.code);
     }
     delete t.runAsk;
-    this.claudeRun = this.runClaudeTask(t).catch(async (e: unknown) => {
-      this.claudeStop = undefined;
+    // Each task takes a lane of its own (its own worktree and branch); the lane frees when its run ends.
+    const run = this.runClaudeTask(t).catch(async (e: unknown) => {
+      this.claudeStops.delete(t.id);
       if (t.status !== "running") return;
       Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: `Claude Code could not run: ${((e as Error).message || String(e)).slice(0, 200)}` });
       await this.save();
     }).finally(() => {
-      this.claudeRun = undefined;
+      this.claudeRuns.delete(t.id);
       // Run tap off: the next waiting task starts by itself; either way idle Claude may pull an unstarted task.
       void this.pumpClaude().catch(() => undefined);
     });
+    this.claudeRuns.set(t.id, run);
     return t;
   }
 
@@ -4000,12 +4011,13 @@ export class TaskInbox {
   async pumpClaude(): Promise<void> {
     await this.load();
     const s = this.s;
-    if (!this.d.claude || !s.enabled || s.paused || !s.repo || this.claudeRun) return;
+    if (!this.d.claude || !s.enabled || s.paused || !s.repo || this.claudeLanesFull()) return;
     // The quota guard holds Claude Code: its unstarted tasks go to Claude's own agent instead of waiting (r-20261203-71).
     if (await this.handHeldToClaude()) return;
     // A task the user queued for Claude Code (Queue tap, or the connector's queue action) is its own start: it begins
     // by itself when Claude Code is free, in line order, even with "Run tap per task" on (Roee 18.12).
-    const queued = this.cs.askRun ? this.pickNext((x) => x.runBy === "claude" && this.userNext.has(x.id) && (x.status === "waiting" || x.status === "deferred-quota")) : undefined;
+    const free = (x: InboxTaskView): boolean => x.runBy === "claude" && !this.claudeRuns.has(x.id) && (x.status === "waiting" || x.status === "deferred-quota");
+    const queued = this.cs.askRun ? this.pickNext((x) => free(x) && this.userNext.has(x.id)) : undefined;
     if (this.cs.askRun && !queued) {
       // Run tap per task: a pulled task waits for the Run like any other Claude task.
       const p = await this.pullForClaude();
@@ -4013,8 +4025,8 @@ export class TaskInbox {
       return;
     }
     if (this.dc.on) await this.refreshOrder().catch(() => undefined);
-    if (this.claudeRun) return;
-    const t = (queued && this.saved.tasks.includes(queued) && (queued.status === "waiting" || queued.status === "deferred-quota") ? queued : undefined) ?? (this.cs.askRun ? undefined : this.pickNext((x) => x.runBy === "claude" && (x.status === "waiting" || x.status === "deferred-quota")) ?? (await this.pullForClaude()));
+    if (this.claudeLanesFull()) return;
+    const t = (queued && this.saved.tasks.includes(queued) && free(queued) ? queued : undefined) ?? (this.cs.askRun ? undefined : this.pickNext(free) ?? (await this.pullForClaude()));
     if (!t) return;
     if (await this.drainNote(t)) return;
     await this.refreshClaude();
@@ -4029,6 +4041,8 @@ export class TaskInbox {
       return;
     }
     await this.startClaude(t);
+    // More lanes free (Claude Code tasks at once > 1): the next waiting task starts beside it.
+    if (!this.claudeLanesFull() && this.claudeRuns.has(t.id)) await this.pumpClaude();
   }
 
   /**
@@ -4040,7 +4054,7 @@ export class TaskInbox {
    * @returns Whether a task moved.
    */
   private async handHeldToClaude(): Promise<boolean> {
-    const held = this.saved.tasks.filter((x) => x.runBy === "claude" && (x.status === "waiting" || x.status === "deferred-quota") && this.claudeStop?.id !== x.id && !this.pool.holds(x.id));
+    const held = this.saved.tasks.filter((x) => x.runBy === "claude" && (x.status === "waiting" || x.status === "deferred-quota") && !this.claudeRuns.has(x.id) && !this.pool.holds(x.id));
     if (!held.length) return false;
     await this.refreshClaude();
     const no = this.claudeBlocked({ ignoreRun: true });
@@ -4080,12 +4094,13 @@ export class TaskInbox {
    * @returns The task now on Claude, or undefined when nothing was pulled.
    */
   private async pullForClaude(): Promise<InboxTaskView | undefined> {
-    if (this.cs.pullUnstarted === false || this.claudeRun) return undefined;
+    if (this.cs.pullUnstarted === false || this.claudeLanesFull()) return undefined;
+    // A task already in a Claude Code lane does not hold a free lane back.
     const busy = new Set<InboxStatus>(["waiting", "deferred-quota", "needs-approval", "running"]);
-    if (this.saved.tasks.some((x) => x.runBy === "claude" && busy.has(x.status))) return undefined;
+    if (this.saved.tasks.some((x) => x.runBy === "claude" && busy.has(x.status) && !this.claudeRuns.has(x.id))) return undefined;
     await this.refreshClaude();
     if (this.claudeBlocked()) return undefined;
-    const running = (x: InboxTaskView): boolean => this.active?.id === x.id || this.pool.holds(x.id) || this.claudeStop?.id === x.id;
+    const running = (x: InboxTaskView): boolean => this.active?.id === x.id || this.pool.holds(x.id) || this.claudeRuns.has(x.id);
     const now = this.now();
     const may = this.saved.tasks.filter((x) => claudeMayPull({ t: x, running: running(x), sensitive: false }, now));
     const t = pickClaudePull(may.map((x) => ({ t: x, running: false, sensitive: !!this.failoverTask(x).sensitive })), true, now);
@@ -4124,7 +4139,7 @@ export class TaskInbox {
     const repo = this.repo();
     // Stop works from here on (also while the worktree is made and the packages are installed).
     const run: { id: string; ctl: AbortController; why?: "stop" | StopReason } = { id: t.id, ctl: new AbortController() };
-    this.claudeStop = run;
+    this.claudeStops.set(t.id, run);
     t.status = "running";
     t.note = "Starting…";
     await this.save();
@@ -4141,7 +4156,7 @@ export class TaskInbox {
       if (!validBranchName(branch)) throw new Error("Bad branch name.");
       wt = await this.taskWorktree(repo, t, `claude-${t.id}-${attempt}`.slice(0, 60), branch, base);
     } catch (e) {
-      this.claudeStop = undefined;
+      this.claudeStops.delete(t.id);
       Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: `Could not make the work folder: ${(e as Error).message.slice(0, 200)}` });
       await this.save();
       return;
@@ -4193,7 +4208,7 @@ export class TaskInbox {
       out = { code: -1, stderr: (e as Error).message };
     } finally {
       end();
-      this.claudeStop = undefined;
+      this.claudeStops.delete(t.id);
     }
     this.paidRuns.set(t.id, false);
     if (out.tokens) this.claudeToday().tokens = (this.claudeToday().tokens ?? 0) + out.tokens;
@@ -4591,7 +4606,9 @@ export class TaskInbox {
     this.guarded.set(t.id, t.runBy);
     this.log(t, "run-start", "info", { requests: 0 });
     if (same) this.log(t, "anomaly", "warning", {}, "Two runs of the same task at once.");
-    if (sameExecutor) this.log(t, "anomaly", "warning", { running: sameExecutor + 1 }, `More agents running than allowed for ${t.runBy} (one at a time).`);
+    // Claude Code may run up to its lanes at once (Claude Code tasks at once); the others one at a time.
+    const allowed = t.runBy === "claude" ? this.claudeLanes() : 1;
+    if (sameExecutor >= allowed) this.log(t, "anomaly", "warning", { running: sameExecutor + 1 }, `More agents running than allowed for ${t.runBy} (${allowed === 1 ? "one" : allowed} at a time).`);
     const hooks: GuardHooks = {
       log: (text) => {
         t.watchLog = [...(t.watchLog ?? []), { at: this.now(), text }].slice(-30);
@@ -5610,11 +5627,11 @@ export class TaskInbox {
       await this.codexRun;
       return true;
     }
-    const cl = this.claudeStop;
-    if (cl?.id === id) {
+    const cl = this.claudeStops.get(id);
+    if (cl) {
       cl.why = "stop";
       cl.ctl.abort();
-      await this.claudeRun;
+      await this.claudeRuns.get(id);
       return true;
     }
     const oc = this.opencodeStop;
@@ -5705,7 +5722,7 @@ export class TaskInbox {
       this.byHand.add(t.id);
       if (t.status === "deferred-quota") delete t.retryAt;
       if (t.runBy === "claude") delete t.runAsk;
-      t.note = t.runBy === "ghostcli" ? "Next for GhostCLI." : t.runBy === "gemini-code" ? "Next for Gemini code." : t.runBy === "codex" ? "Next for Codex." : t.runBy === "claude" ? (this.claudeRun ? "Queued for Claude Code: it starts by itself when the task now running ends." : "Next for Claude Code.") : "Next for OpenCode Go.";
+      t.note = t.runBy === "ghostcli" ? "Next for GhostCLI." : t.runBy === "gemini-code" ? "Next for Gemini code." : t.runBy === "codex" ? "Next for Codex." : t.runBy === "claude" ? (this.claudeLanesFull() ? "Queued for Claude Code: it starts by itself when a task now running ends." : "Next for Claude Code.") : "Next for OpenCode Go.";
       await this.save();
       // Claude Code keeps its own line too (Roee 18.12): no "one task per Run" refusal; pumpClaude starts it when free.
       void (t.runBy === "ghostcli" ? this.pumpGhostcli() : t.runBy === "gemini-code" ? this.pumpGeminiCode() : t.runBy === "codex" ? this.pumpCodex() : t.runBy === "claude" ? this.pumpClaude() : this.pumpOpencode()).catch(() => undefined);

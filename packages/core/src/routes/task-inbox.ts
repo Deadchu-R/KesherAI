@@ -667,6 +667,20 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         };
         n("fiveHourMax", 10, 100);
         n("weekMax", 10, 100);
+        // Claude Code tasks at once (1–3), and the one-off override until a time (null clears it).
+        if (o.parallel !== undefined) {
+          const v = Number(o.parallel);
+          if (!Number.isInteger(v) || v < 1 || v > 3) throw new Error("Claude Code tasks at once must be 1–3.");
+          cl.parallel = v;
+        }
+        if (o.parallelOverride === null) delete cl.parallelOverride;
+        else if (o.parallelOverride && typeof o.parallelOverride === "object") {
+          const p = o.parallelOverride as Record<string, unknown>;
+          const lanes = Number(p.lanes);
+          const until = Number(p.until);
+          if (!Number.isInteger(lanes) || lanes < 1 || lanes > 3 || !Number.isFinite(until) || until <= Date.now()) throw new Error("The override needs 1–3 tasks and an end time in the future.");
+          cl.parallelOverride = { lanes, until };
+        }
         if (o.model !== undefined) {
           const m = String(o.model).trim();
           if (m.length > 80 || !/^[\w.:[\]-]*$/.test(m)) throw new Error("The Claude model name has odd characters.");

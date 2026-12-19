@@ -58,9 +58,27 @@ const NUMBERED: Record<string, TaskCategory> = { "0a2": "0a", "11": "engines", "
  */
 export function categoryFromTitle(title: string | undefined): TaskCategory | undefined {
   const m = /^\s*(?:cat\.?\s*)?(0a2|0a|0b|0c|1[0-7]|[1-9])\s*[–—:-]/i.exec(title ?? "");
-  if (!m) return undefined;
+  if (!m) return namedPrefix(title);
   const id = m[1]!.toLowerCase();
   return NUMBERED[id] ?? (isTaskCategory(id) ? id : undefined);
+}
+
+/** Leading words that name a category without its number ("עיצוב: X" is 16, redesign; Roee 19.12, r-20261218-68). */
+const PREFIX_NAMES: Record<string, TaskCategory> = {
+  ...Object.fromEntries(TASK_CATEGORIES.flatMap((c) => [[TASK_CATEGORY_NAMES[c].he, c], [TASK_CATEGORY_NAMES[c].en.toLowerCase(), c], ...(/^\d/.test(c) ? [] : [[c, c]])])),
+  "עיצוב": "redesign",
+  design: "redesign",
+};
+
+/**
+ * The category a title names with a leading word and a colon or dash, e.g. "עיצוב: X", "Autonomy – Y", "מחברים: Z".
+ *
+ * @param title - The task's title.
+ * @returns The category, or undefined when the title's first words name none.
+ */
+function namedPrefix(title: string | undefined): TaskCategory | undefined {
+  const m = /^\s*([^:–—\d][^:–—]{0,24}?)\s*(?:[–—:]|\s-\s)/.exec(title ?? "");
+  return m ? PREFIX_NAMES[m[1]!.trim().toLowerCase()] : undefined;
 }
 
 /** First match wins: the specific top categories, then the distinct nouns (editors, engines, study), then the weak words. */

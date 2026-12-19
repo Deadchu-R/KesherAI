@@ -295,6 +295,8 @@ export const MCP_TOOLS = [
         confirm: { type: "boolean", description: "assign only: yes to stopping a running task (or re-running an ended one) first." },
         note: { type: "string", maxLength: 200, description: "done only: the commit or file that shows it is built (optional)." },
         model: { type: "string", maxLength: 80, description: "model only: the task's model (empty: the executor's setting); Codex: <model>@<low|medium|high>." },
+        lanes: { type: "integer", minimum: 1, maximum: 3, description: "run only, Claude Code: how many Claude Code tasks may run at once (1-3); with until, a one-off." },
+        until: { type: "string", pattern: "^\\d{1,2}:\\d{2}$", description: "run with lanes only: \"HH:MM\" on the PC; after it, the setting counts again (at most 12 hours)." },
         device: DEVICE_ARG,
       },
       required: ["taskId", "action"],
@@ -492,7 +494,7 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
     case "kesher_cancel":
       return viaPc(hub, grantId, args, { op: "cancel", taskId: args.taskId, confirm: args.confirm }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Cancelled." }));
     case "kesher_task_action":
-      return viaPc(hub, grantId, args, { op: "action", taskId: args.taskId, action: args.action, to: args.to, confirm: args.confirm, note: args.note, model: args.model }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Done." }));
+      return viaPc(hub, grantId, args, { op: "action", taskId: args.taskId, action: args.action, to: args.to, confirm: args.confirm, note: args.note, model: args.model, lanes: args.lanes, lanesUntil: args.until }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Done." }));
     case "kesher_quick_large": {
       // On needs its end (a clock time or hours): refused here before anything is sent; the PC checks it again.
       const q = quickLargeQuery(args);

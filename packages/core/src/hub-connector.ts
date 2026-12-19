@@ -68,7 +68,9 @@ export interface ConnectorDeps {
   assign?: (taskId: string, to: AssignTo, confirm: boolean) => Promise<AssignResult>;
   /** Sets a task's own model (the `model` action; empty: the executor's setting). */
   setModel?: (taskId: string, model: string) => Promise<unknown>;
-  /** "+ Task": a new inbox task (inbox-runner.ts `add`). */
+  /** Claude Code tasks at once (the `run` action's `lanes`, optionally `until` "HH:MM"; claude-lanes.ts). */
+  claudeLanes?: (lanes: number, until?: string) => Promise<{ ok: boolean; text: string }>;
+  /** "+ Task":a new inbox task (inbox-runner.ts `add`). */
   addTask?: (t: { title: string; goal: string; executor: string; kind?: string; risk?: string; check?: string; paths?: string[]; maxFiles?: number }) => Promise<InboxTaskView>;
   /** The task inbox settings' paths: what `kesher_add_code` checks its paths against (connector-code.ts). */
   codeLimits?: () => CodeLimits;
@@ -478,6 +480,14 @@ export class ConnectorDesk {
           return this.deps.setModel(id, q.model ?? "").then(() => ({ ok: true, text: q.model ? `The task runs on ${q.model}.` : "The task uses the executor's setting again." }), (e: unknown) => ({ ok: false, text: ((e as Error).message || "Could not set the model.").slice(0, 300) }));
         }
         if (!this.deps.inboxCommand || !q.action) return { ok: false, text: "This PC has no task inbox." };
+        if (q.action === "run" && q.lanes !== undefined) {
+          // Claude Code tasks at once first ("3 until 11:00"), then the run itself takes a free lane.
+          if (!this.deps.claudeLanes) return { ok: false, text: "This PC cannot change Claude Code tasks at once yet (an older KesherAI)." };
+          const l = await this.deps.claudeLanes(q.lanes, q.lanesUntil);
+          if (!l.ok) return l;
+          const r = await this.deps.inboxCommand(ACTION_COMMAND.run, id, FROM, false);
+          return { ok: r.ok, text: `${l.text} ${r.text}` };
+        }
         return this.deps.inboxCommand(ACTION_COMMAND[q.action], id, FROM, false, q.action === "done" ? q.note : undefined);
       }
     }

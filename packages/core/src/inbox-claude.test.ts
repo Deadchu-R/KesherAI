@@ -309,6 +309,82 @@ test("claude: with Run tap per task off, its tasks run by themselves, one at a t
   }
 });
 
+test("claude: with tasks at once at 2, two Claude Code tasks run side by side; Run is refused only when both lanes are busy", async () => {
+  const ids = ["c-20261219-01", "c-20261219-02", "c-20261219-03"];
+  const { root, repo } = await setup(ids);
+  let live = 0;
+  let most = 0;
+  const gates: Array<() => void> = [];
+  const worktrees = new Set<string>();
+  const f = fakeClaude();
+  const run = f.claude.run;
+  f.claude.run = async (o) => {
+    live++;
+    most = Math.max(most, live);
+    worktrees.add(o.worktree);
+    await new Promise<void>((r) => gates.push(r));
+    try {
+      return await run(o);
+    } finally {
+      live--;
+    }
+  };
+  const { inbox } = inboxFor(repo, root, f.claude, { claude: { parallel: 2 } });
+  try {
+    await inbox.sync();
+    await inbox.run(ids[0]!, { here: true });
+    // One lane is busy, one is free: the second Run starts beside it instead of being refused.
+    await inbox.run(ids[1]!, { here: true });
+    for (let i = 0; i < 200 && live < 2; i++) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(live, 2, "two Claude Code tasks run at once");
+    assert.equal(worktrees.size, 2, "each in its own worktree");
+    // Both lanes busy: the third is refused, and says so.
+    await assert.rejects(inbox.run(ids[2]!, { here: true }), /all 2 lanes busy/);
+    while (gates.length) gates.shift()!();
+    await inbox.idle();
+    assert.deepEqual(await Promise.all(ids.slice(0, 2).map(async (x) => (await inbox.task(x)).status)), ["done", "done"]);
+    assert.equal(most, 2);
+    // A lane is free again: the third starts now.
+    await inbox.run(ids[2]!, { here: true });
+    for (let i = 0; i < 200 && !gates.length; i++) await new Promise((r) => setTimeout(r, 20));
+    while (gates.length) gates.shift()!();
+    await inbox.idle();
+    assert.equal((await inbox.task(ids[2]!)).status, "done");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("claude: a one-off override (3 until a time) widens the lanes, then the setting counts again", async () => {
+  const ids = ["c-20261219-04", "c-20261219-05"];
+  const { root, repo } = await setup(ids);
+  let clock = Date.parse("2026-12-19T08:00:00Z");
+  const gates: Array<() => void> = [];
+  const f = fakeClaude();
+  const run = f.claude.run;
+  f.claude.run = async (o) => {
+    await new Promise<void>((r) => gates.push(r));
+    return run(o);
+  };
+  const until = Date.parse("2026-12-19T09:00:00Z");
+  const { inbox } = inboxFor(repo, root, f.claude, { claude: { parallel: 1, parallelOverride: { lanes: 3, until } } }, () => clock);
+  try {
+    await inbox.sync();
+    await inbox.run(ids[0]!, { here: true });
+    // The override has ended: back to the setting (1), so the second Run is refused while the first runs.
+    clock = until + 1;
+    await assert.rejects(inbox.run(ids[1]!, { here: true }), /all 1 lane busy/);
+    clock = until - 60_000;
+    await inbox.run(ids[1]!, { here: true });
+    for (let i = 0; i < 200 && gates.length < 2; i++) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(gates.length, 2, "both run while the override lasts");
+    while (gates.length) gates.shift()!();
+    await inbox.idle();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("claude: Claude Code keeps its own line: a task queued while another runs starts by itself when it ends", async () => {
   const ids = ["c-20261218-01", "c-20261218-02"];
   const { root, repo } = await setup(ids);

@@ -280,6 +280,13 @@ function ClaudeSettingsCard({ s, put }: { s: InboxState; put: (body: Record<stri
       {pick("fiveHourMax", [50, 60, 70, 80, 90, 95], "לא להתחיל משימה כשחלון 5 השעות מעל", "Start no task while the 5-hour window is above", "%")}
       {pick("weekMax", [50, 60, 70, 80, 85, 90, 95], "לא להתחיל משימה כשהחלון השבועי מעל", "Start no task while the weekly window is above", "%")}
       <label className="row wrap small">
+        <span className="grow">{L("משימות Claude Code במקביל (כל אחת בתיקיית עבודה משלה)", "Claude Code tasks at once (each in its own worktree)")}</span>
+        <select value={c.parallel ?? 1} disabled={!c.enabled} onChange={(e) => set({ parallel: Number(e.target.value), parallelOverride: null })} aria-label={L("משימות Claude Code במקביל", "Claude Code tasks at once")}>
+          {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </label>
+      {c.parallelOverride && c.parallelOverride.until > Date.now() && <p className="small muted" dir="auto">{L(`זמנית: ${c.parallelOverride.lanes} במקביל עד ${claudeWhen(c.parallelOverride.until)}, ואז חוזר להגדרה.`, `For now: ${c.parallelOverride.lanes} at once until ${claudeWhen(c.parallelOverride.until)}, then back to the setting.`)}</p>}
+      <label className="row wrap small">
         <span className="grow">{L("מודל (ריק: ברירת המחדל של Claude Code)", "Model (empty: Claude Code's default)")}</span>
         <input dir="ltr" defaultValue={c.model} placeholder="sonnet / opus" maxLength={80} disabled={!c.enabled} onBlur={(e) => e.target.value.trim() !== c.model && set({ model: e.target.value.trim() })} aria-label={L("מודל ל-Claude Code", "Claude Code model")} />
       </label>

@@ -185,6 +185,8 @@ export interface HubClientDeps {
   assign?: (taskId: string, to: AssignTo, confirm: boolean) => Promise<AssignResult>;
   /** Sets a task's own model (the connector's `model` action). */
   setModel?: (taskId: string, model: string) => Promise<unknown>;
+  /** Claude Code tasks at once (the connector's `run` with `lanes`; ConnectorDeps.claudeLanes). */
+  claudeLanes?: ConnectorDeps["claudeLanes"];
   /** The models Antigravity offers (names, inbox-models.ts `pickableModels`), sent with tasks that have not started. */
   inboxModels?: () => string[];
   /** Antigravity's quota on this PC now (antigravity-quota.ts), for its tasks' cards in the hub. */
@@ -586,6 +588,7 @@ export class HubClient {
         ...(deps.inboxCommand ? { inboxCommand: deps.inboxCommand } : {}),
         ...(deps.assign ? { assign: deps.assign } : {}),
         ...(deps.setModel ? { setModel: deps.setModel } : {}),
+        ...(deps.claudeLanes ? { claudeLanes: deps.claudeLanes } : {}),
         ...(deps.addTask ? { addTask: deps.addTask } : {}),
         ...(deps.codeLimits ? { codeLimits: deps.codeLimits } : {}),
         ...(deps.addResearch ? { addResearch: deps.addResearch } : {}),

@@ -241,6 +241,12 @@ export interface ConnectorQuery {
   action?: ConnectorAction;
   to?: AssignTo;
   confirm?: boolean;
+  /**
+   * `run` action, Claude Code tasks: how many may run at once (1–3; Roee 19.12). With `lanesUntil` ("HH:MM" on the PC)
+   * it is a one-off until then (like kesher_quick_large); without it, the setting itself.
+   */
+  lanes?: number;
+  lanesUntil?: string;
   /** `action` `done` ("already built"): an optional commit or file that shows it (see `cleanBuiltNote`). */
   note?: string;
   /** `model` action: the task's model (empty: the executor's setting; Codex: `<model>@<effort>`). `ask`: a model of the named provider, or the local model's name. */
@@ -649,6 +655,12 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
         return { ...base, taskId: q.taskId, action, ...(note ? { note } : {}) };
       }
       if (action === "model") return typeof q.model === "string" && CONNECTOR_MODEL.test(q.model) ? { ...base, taskId: q.taskId, action, model: q.model } : null;
+      if (action === "run" && q.lanes !== undefined) {
+        // Claude Code tasks at once (1–3), optionally until a clock time.
+        if (!Number.isInteger(q.lanes) || (q.lanes as number) < 1 || (q.lanes as number) > 3) return null;
+        if (q.lanesUntil !== undefined && (typeof q.lanesUntil !== "string" || !/^\d{1,2}:\d{2}$/.test(q.lanesUntil))) return null;
+        return { ...base, taskId: q.taskId, action, lanes: q.lanes as number, ...(q.lanesUntil ? { lanesUntil: q.lanesUntil as string } : {}) };
+      }
       if (action !== "assign") return { ...base, taskId: q.taskId, action };
       const to = parseAssignTo(q.to);
       return to ? { ...base, taskId: q.taskId, action, to, ...(q.confirm === true ? { confirm: true } : {}) } : null;

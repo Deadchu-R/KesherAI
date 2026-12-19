@@ -107,6 +107,7 @@ import { TrainingRunner } from "./training-runner.js";
 import { FreeCloudPool, FreeCloudPoolProvider, FREE_POOL_PROVIDER, freeCloudFactory } from "./free-cloud.js";
 import { quickChatTools } from "./chat-tools-quick.js";
 import { changeQuickLarge, QUICK_SMALL_MAX_BYTES, QuickAsk, quickLocalAllowed } from "./quick-ask.js";
+import { changeClaudeLanes } from "./claude-lanes.js";
 import { namedQuick } from "./quick-named.js";
 import { claudeEnv, fileExists as claudeFileExists, findClaude, runClaudeAsk } from "./claude-exec.js";
 import { QUICK_DEVICES, QUICK_PROVIDER, QuickEngines, type QuickDevice } from "./quick-engines.js";
@@ -1506,6 +1507,12 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     // "Who does it" for a task or a work-list item, from the owner's phone or hub page (task-assign.ts).
     assign: (taskId, to, confirm) => assignTask(assignDeps, taskId, to, confirm),
     setModel: (taskId, model) => taskInbox.setModel(taskId, model),
+    // Claude Code tasks at once from the connector ("3 until 11:00"); free lanes fill at once.
+    claudeLanes: async (lanes, until) => {
+      const r = await changeClaudeLanes(config.taskInbox.claude, persist, lanes, until);
+      if (r.ok) void taskInbox.pumpClaude().catch(() => undefined);
+      return r;
+    },
     // The model an Antigravity task runs on, picked on the phone or the hub page (inbox-models.ts).
     inboxModels: () => taskInbox.modelNames(),
     inboxAgQuota: () => taskInbox.agQuotaSummary(),

@@ -24,10 +24,33 @@ export interface ClaudeSettings {
   weekMax: number;
   /** The model alias or id passed to `--model` (empty: Claude Code's own default). */
   model: string;
+  /**
+   * "Claude Code tasks at once" (1–3, default 1; Roee 19.12): how many Claude Code tasks may run side by side, each
+   * in its own worktree. The subscription guards above still hold every new start.
+   */
+  parallel?: number;
+  /** A one-off override until a time ("3 until 11:00"); after `until` the setting above counts again. */
+  parallelOverride?: { lanes: number; until: number };
 }
 
 /** The defaults (Roee, 2026-11-24). */
-export const CLAUDE_DEFAULTS: ClaudeSettings = { enabled: true, askRun: true, pullUnstarted: true, fiveHourMax: 80, weekMax: 85, model: "" };
+export const CLAUDE_DEFAULTS: ClaudeSettings = { enabled: true, askRun: true, pullUnstarted: true, fiveHourMax: 80, weekMax: 85, model: "", parallel: 1 };
+
+/** The most Claude Code tasks that may run at once. */
+export const CLAUDE_MAX_LANES = 3;
+
+/**
+ * How many Claude Code tasks may run at once now: the one-off override while it lasts, else the setting (1–3).
+ *
+ * @param s - The Claude Code settings.
+ * @param now - The clock (ms).
+ * @returns The number of lanes (1–3).
+ */
+export function claudeLanes(s: Pick<ClaudeSettings, "parallel" | "parallelOverride">, now: number): number {
+  const o = s.parallelOverride;
+  const n = o && o.until > now ? o.lanes : s.parallel ?? 1;
+  return Math.min(CLAUDE_MAX_LANES, Math.max(1, Math.floor(Number(n) || 1)));
+}
 
 /** One usage window of the subscription: how much of it is used and when it resets. */
 export interface ClaudeWindow {
