@@ -4,11 +4,12 @@
  * Apply / Dismiss. The model only proposes; the person applies. Pure helpers (no I/O) so they are easy to test.
  */
 
-/** One proposed edit: lines `startLine`..`endLine` (1-based, inclusive) become `text`. `endLine = startLine - 1` inserts before `startLine`. */
+/** One proposed edit: lines `startLine`..`endLine` (1-based, inclusive) become `text`. `endLine = startLine - 1` inserts before `startLine`. `why` is the model's one-line reason (may be missing). */
 export interface NextEdit {
   startLine: number;
   endLine: number;
   text: string;
+  why?: string;
 }
 
 /** Most lines one suggestion may replace or write, and its longest text: a small edit, never a rewrite of the file. */
@@ -39,7 +40,7 @@ export function nextEditPrompt(o: { language: string; path: string; text: string
   return [
     `Suggest the single most useful NEXT small edit in ${o.path || "this file"} (${o.language}) after the person's last change near line ${o.cursorLine}`,
     "(for example a caller, a test, an import or a sibling line that must follow the change).",
-    `Answer with ONLY one JSON object: {"startLine":N,"endLine":M,"text":"the new text for lines N..M"} (1-based, inclusive, at most ${NEXT_EDIT_MAX_LINES} lines).`,
+    `Answer with ONLY one JSON object: {"startLine":N,"endLine":M,"text":"the new text for lines N..M","why":"one short line on why this edit is needed"} (1-based, inclusive, at most ${NEXT_EDIT_MAX_LINES} lines).`,
     'To insert before line N use endLine = N-1. Do not include the "12| " line numbers in "text". Answer {} if no edit is needed.',
     "",
     editWindow(o.text, o.cursorLine).body,
@@ -64,7 +65,7 @@ export function parseNextEdit(answer: string, doc: string): NextEdit | null {
     return null;
   }
   if (!o || typeof o !== "object") return null;
-  const { startLine, endLine, text } = o as Record<string, unknown>;
+  const { startLine, endLine, text, why } = o as Record<string, unknown>;
   if (!Number.isInteger(startLine) || !Number.isInteger(endLine) || typeof text !== "string") return null;
   const s = startLine as number;
   const e = endLine as number;
@@ -79,5 +80,7 @@ export function parseNextEdit(answer: string, doc: string): NextEdit | null {
   if (body.split("\n").length > NEXT_EDIT_MAX_LINES) return null;
   if (e >= s && lines.slice(s - 1, e).join("\n") === body) return null;
   if (e < s && !body) return null;
-  return { startLine: s, endLine: e, text: body };
+  // The model's one-line reason (the sheet's "Why"); ignored when it is missing, not a string, or absurdly long.
+  const cleanWhy = typeof why === "string" ? why.replace(/[\r\n]+/g, " ").trim().slice(0, 240) : "";
+  return { startLine: s, endLine: e, text: body, ...(cleanWhy ? { why: cleanWhy } : {}) };
 }

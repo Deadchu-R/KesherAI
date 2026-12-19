@@ -1,7 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getLocale, he$ } from "../i18n";
 import { SheetHandle } from "../SheetHandle";
-import { editPreview, editStats, type NextEdit } from "./next-edit";
+import { editPreview, editStats, whyText, type NextEdit } from "./next-edit";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

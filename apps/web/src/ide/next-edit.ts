@@ -5,11 +5,12 @@
  * `endLine = startLine - 1` inserts before `startLine`).
  */
 
-/** One suggested edit from `/api/code/next-edit`. */
+/** One suggested edit from `/api/code/next-edit`. `why` is the model's one-line reason (may be missing). */
 export interface NextEdit {
   startLine: number;
   endLine: number;
   text: string;
+  why?: string;
 }
 
 /**
@@ -45,4 +46,23 @@ export function editPreview(doc: string, e: NextEdit, maxLines = 6): { old: stri
 export function isSwipeDown(x0: number, y0: number, x1: number, y1: number): boolean {
   const dy = y1 - y0;
   return dy > 48 && dy > Math.abs(x1 - x0) * 1.5;
+}
+
+/**
+ * The "Why" text of the card: the model's reason in its own words, or a short local summary of what the edit does
+ * when the model gave none. Pure, so it is tested without the page.
+ *
+ * @param he - True for the Hebrew summary.
+ * @param doc - The file's text the edit refers to.
+ * @param e - The suggested edit.
+ * @returns One line of text.
+ */
+export function whyText(he: boolean, doc: string, e: NextEdit): string {
+  const w = (e.why ?? "").replace(/[\r\n]+/g, " ").trim().slice(0, 240);
+  if (w) return w;
+  const { added, removed } = editStats(doc, e);
+  const end = e.endLine < e.startLine ? e.startLine - 1 : e.endLine;
+  const at = he ? `בשורה ${e.startLine}${end > e.startLine ? `–${end}` : ""}` : `at line ${e.startLine}${end > e.startLine ? `–${end}` : ""}`;
+  if (removed === 0) return he ? `הוספת ${added} שורות ${at}.` : `Adds ${added} lines ${at}.`;
+  return he ? `החלפת ${removed} שורות ב-${added} שורות ${at}.` : `Replaces ${removed} lines with ${added} lines ${at}.`;
 }
