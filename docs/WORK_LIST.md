@@ -1130,6 +1130,7 @@ Total: 13 lines (S 4, M 7, L 2). Rough cost for all of B: 400-500k tokens.
 - ✅ Minecraft and Roblox modding (mod_new, mod_build) and UEFN / Verse files (FUTURE_FEATURES)
 - ✅ Fab search, installed Unreal plugins list and rebuild for another engine version (FUTURE_FEATURES)
 - ✅ Phone build targets chosen by phone model, known engine bugs checked before builds (FUTURE_FEATURES)
+- ⬜ Inspiration (19.12, docs only): github.com/lovisdotio/cloud-lab — real-time volumetric cloud renderer for WebGL 2 (8 cloud families, 7 lighting rigs, seeded formations, animated airflow, no build step). No license file: ideas only, no code copied. Use as a reference when game agents build web games or sky backgrounds, and for the live scene view (category 4).
 
 ## Backlog 12 – Models and agents
 - ⬜ (14.12, Roee: standing rule) 12-MP Model and reasoning choice with a cheap default for every provider. Checked 14.12: ✅ Codex (0.6.654: Sol, medium / quick Sol, low); ✅ quick asks by provider (a quick model, low). Missing: **Claude Code** (model empty = Claude Code's own default; no reasoning choice: add model default `sonnet` and an effort/thinking choice), **GhostCLI** (empty model list = the relay's own list, strongest first; no reasoning: default a cheap model first, e.g. claude-haiku-5 / sonnet, and a level), **OpenCode Go** (small/strong models set ✅, no reasoning level), **Gemini code** (Flash set ✅, no thinking level), **Antigravity** (model picked per task, no default written, no level), **local model** (thinking per ask only, no setting for task runs).
