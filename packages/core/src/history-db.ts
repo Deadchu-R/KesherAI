@@ -315,6 +315,9 @@ function parseMeta(meta: string | null): Record<string, unknown> | undefined {
   }
 }
 
+/** How much of each saved text a history search looks at (characters from its start). */
+export const SEARCH_TEXT = 65_536;
+
 /** The SQLite backend (`history.db`). */
 export class SqliteHistoryStore implements HistoryStore {
   readonly backend = "sqlite" as const;
@@ -393,11 +396,13 @@ export class SqliteHistoryStore implements HistoryStore {
     const q = query.q?.trim();
     if (q) {
       const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-      where.push("(title LIKE ? ESCAPE '\\' OR text LIKE ? ESCAPE '\\')");
+      // Only the first SEARCH_TEXT characters of each text are searched (and read): a full scan read every row's
+      // whole text, up to 2 MB each, on the synchronous node:sqlite.
+      where.push(`(title LIKE ? ESCAPE '\\' OR substr(text, 1, ${SEARCH_TEXT}) LIKE ? ESCAPE '\\')`);
       args.push(like, like);
     }
     // The text is read only when searching (for the passage around the words); else only its start.
-    const textCol = q ? "text" : `substr(text, 1, ${SNIPPET * 2}) AS text`;
+    const textCol = q ? `substr(text, 1, ${SEARCH_TEXT}) AS text` : `substr(text, 1, ${SNIPPET * 2}) AS text`;
     const sql = `SELECT kind, id, title, updated_at, ${textCol}, meta FROM history ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY updated_at DESC LIMIT ${clampLimit(query.limit)}`;
     const rows = this.db.prepare(sql).all(...args) as Row[];
     return rows.map((r) => ({ kind: r.kind, id: r.id, title: r.title, updatedAt: r.updated_at, snippet: snippetOf(r.text, q), meta: parseMeta(r.meta) }));

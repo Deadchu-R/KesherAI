@@ -11,6 +11,7 @@ import {
   openHistoryStore,
   researchHistoryItem,
   snippetOf,
+  SEARCH_TEXT,
   SqliteHistoryStore,
   taskHistoryItem,
   wireHistory,
@@ -336,4 +337,14 @@ test("rows saved before the change feed get numbers on first open, oldest first 
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("the SQLite search looks only at the start of a long text (no whole-text scan per row)", async () => {
+  const store = new SqliteHistoryStore(new DatabaseSync(":memory:"));
+  const text = `early words\n${"x".repeat(SEARCH_TEXT)}\nlate words`;
+  await store.put({ kind: "chat", id: "long", title: "Long chat", updatedAt: "2026-12-19T00:00:00.000Z", text });
+  assert.deepEqual((await store.list({ q: "early" })).map((s) => s.id), ["long"]);
+  assert.deepEqual(await store.list({ q: "late words" }), []);
+  assert.deepEqual((await store.list({ q: "Long chat" })).map((s) => s.id), ["long"]);
+  store.close();
 });
