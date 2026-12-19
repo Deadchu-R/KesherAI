@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { convertedCopyPath, convertTask, readUnityVersion, unitySupport, unrealSupport } from "./engine-support.js";
+import { convertedCopyPath, convertTask, readUnityVersion, unitySupport, unrealSupport, withUnrealMcp } from "./engine-support.js";
 import { batchStateOf } from "./unreal-install.js";
 
 test("engine versions: Unity 2021.3+ and Unreal 5.1+ supported; Unity 6 and Unreal 5.8 are 'full'; unknown is tried", () => {
@@ -18,6 +18,20 @@ test("engine versions: Unity 2021.3+ and Unreal 5.1+ supported; Unity 6 and Unre
   for (const v of ["5.4", "5.6"]) assert.deepEqual(unrealSupport(v), { supported: true, known: true, full: false });
   assert.equal(unrealSupport("5.8").full, true);
   assert.equal(unrealSupport("{A1B2C3D4-0000}").supported, true, "a source build id is tried");
+});
+
+test("withUnrealMcp marks each engine 5.8+ as MCP-capable, keeps other fields", () => {
+  const out = withUnrealMcp([
+    { version: "5.8", path: "E:\\UE_5.8", kind: "launcher" },
+    { version: "5.4", path: "E:\\UE_5.4", kind: "launcher" },
+    { version: "4.27", path: "E:\\UE_4.27", kind: "launcher" },
+    { version: "{A1B2C3D4-0000}", kind: "source" },
+  ]);
+  assert.equal(out[0]!.mcp, true);
+  assert.equal(out[0]!.kind, "launcher", "other fields are kept");
+  assert.equal(out[1]!.mcp, false);
+  assert.equal(out[2]!.mcp, false);
+  assert.equal(out[3]!.mcp, false, "a source build id is not known 5.8+");
 });
 
 test("readUnityVersion: UTF-8, a byte-order mark, UTF-16, and missing", async () => {

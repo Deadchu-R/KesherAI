@@ -95,6 +95,18 @@ export function pluginAtLeast(have: string | undefined, need: string): boolean {
 export const isConvertedCopy = (version: string | undefined): boolean => !!splitPluginVersion(version).convertedFor;
 
 /**
+ * Marks each Unreal engine install on the computer as able to run the engine's own MCP server (5.8 and newer;
+ * the rest use the KesherAI Bridge plugin). Settings shows this so the user sees which engines give the full
+ * MCP toolset and which fall back to the plugin (GE-7, research SYNTHESIS-2026-11-22).
+ *
+ * @param engines - The engines found on the computer (`{ version }` each; extra fields are kept).
+ * @returns The same list, each entry with an added `mcp` flag.
+ */
+export function withUnrealMcp<T extends { version: string }>(engines: readonly T[]): Array<T & { mcp: boolean }> {
+  return engines.map((e) => ({ ...e, mcp: unrealSupport(e.version).full }));
+}
+
+/**
  * Reads the editor version a Unity project was saved with, from ProjectSettings/ProjectVersion.txt. Copes with a
  * byte-order mark, UTF-16 (some git or copy tools re-encode it) and the old `m_EditorVersion` without a space.
  *
