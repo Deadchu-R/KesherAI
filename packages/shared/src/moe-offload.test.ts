@@ -8,7 +8,7 @@ const GIB = 1024 ** 3;
 /** A header with sizes in GiB (Qwen-like 35B-A3B at about 4 bits, and a gpt-oss-120B-like model). */
 const header = (totalGb: number, expertsGb: number, blocks: number, experts = 128): GgufMoeHeader => ({
   arch: "x", blockCount: blocks, expertCount: experts, expertUsedCount: experts ? 8 : 0, contextLength: 131072, embeddingLength: 2880,
-  headCount: 64, headCountKv: 8, tensorCount: 100, totalBytes: totalGb * GIB, expertBytes: expertsGb * GIB, nonExpertBytes: (totalGb - expertsGb) * GIB,
+  headCount: 64, headCountKv: 8, keyLength: 0, valueLength: 0, tensorCount: 100, totalBytes: totalGb * GIB, expertBytes: expertsGb * GIB, nonExpertBytes: (totalGb - expertsGb) * GIB,
 });
 const gpu = (vramGb: number, ramGb = 96): MoeMachine => ({ kind: "nvidia", vramGb, ramGb, cpuThreads: 32 });
 const small = header(21, 19, 40);

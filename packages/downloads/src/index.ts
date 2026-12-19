@@ -8,6 +8,7 @@ export * from "./huggingface.js";
 export * from "./downloader.js";
 export * from "./hardware.js";
 export * from "./fit.js";
+export * from "./gguf-fit.js";
 export * from "./progress.js";
 export * from "./busy.js";
 export * from "./verify.js";

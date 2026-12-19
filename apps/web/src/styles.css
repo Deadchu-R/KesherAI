@@ -5263,6 +5263,9 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .dl-error-raw { overflow-wrap: anywhere; }
 .dl-error .button, .dl-error button { min-height: 44px; }
 .hub-nospace button { min-height: 44px; }
+/* The VRAM check from the model file's header, in the download box (wraps on a phone). */
+.hub-vram { margin: 0; overflow-wrap: anywhere; }
+.hub-vram.warn { color: var(--warn, #e0b341); }
 .dl-job > .row { flex-wrap: wrap; justify-content: flex-end; }
 
 .games-night { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; margin-bottom: var(--sp-3); }

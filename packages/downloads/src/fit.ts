@@ -97,6 +97,18 @@ export function estimateRunFit(fileBytes: number, budget: MemoryBudget, opts: Ru
   else if (kind === "diffusion") need = fileBytes * 1.15 + 1.5 * GB;
   else if (kind === "audio") need = fileBytes * 1.2 + 0.4 * GB;
   else need = fileBytes * 1.2;
+  return fitOfNeed(need, budget);
+}
+
+/**
+ * Places a known memory need on a budget: all on the graphics card, part of it, or too big.
+ *
+ * @param need - Bytes the model needs while running (weights + working memory).
+ * @param budget - From {@link budgetOf}.
+ * @returns The mark, the need and the share on the graphics card.
+ */
+export function fitOfNeed(need: number, budget: MemoryBudget): RunFitEstimate {
+  if (!(need > 0)) return { fit: "unknown", needBytes: 0, gpuShare: 0 };
   // Leave room for the desktop and the driver.
   const usableVram = budget.unified ? budget.vram : Math.max(0, budget.vram - Math.max(0.5 * GB, budget.vram * 0.06));
   const gpuShare = usableVram > 0 ? Math.min(1, usableVram / need) : 0;

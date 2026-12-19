@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { join, normalize, sep } from "node:path";
 import { mkdir, readFile, statfs, unlink, writeFile } from "node:fs/promises";
-import { budgetOf, clampShare, detectHardwareCached, driveWithRoom, hasHeadroom, headroomBytes, estimatePerformance, estimateRepoFit, estimateRunFit, fileKind, listHubFiles, modelSummary, quantOf, searchHub, splitGroup, type DownloadJob, type HubFile, type HubSort, type QueueMove } from "@kesher/downloads";
+import { budgetOf, clampShare, detectHardwareCached, driveWithRoom, fetchGgufHeader, ggufFit, hasHeadroom, headroomBytes, estimatePerformance, estimateRepoFit, estimateRunFit, fileKind, listHubFiles, modelSummary, quantOf, searchHub, splitGroup, type DownloadJob, type FetchLike, type HubFile, type HubSort, type MemoryBudget, type QueueMove, type RunFit } from "@kesher/downloads";
 import type { KesherServices } from "../services.js";
 import { RECOMMENDED_IMAGE_MODELS, isMlx } from "../sdcpp.js";
 import { existsSync } from "node:fs";
@@ -129,6 +129,54 @@ export function markFiles(files: HubFile[], hw: Parameters<typeof budgetOf>[0] &
       ...(kind === "llm" ? { estimate: estimatePerformance(size, hw, activeFraction ? { activeFraction } : {}) } : {}),
     };
   });
+}
+
+/** The VRAM check of a GGUF chat model from its header, as the download box shows it (sizes in GB). */
+export interface HeaderFit {
+  fit: RunFit;
+  needGb: number;
+  weightsGb: number;
+  kvGb: number;
+  contextTokens: number;
+  trainedContext: number;
+  maxGpuContext: number;
+  layers: number;
+  moe: boolean;
+}
+
+const headerFits = new Map<string, Promise<HeaderFit | undefined>>();
+
+/**
+ * Reads a GGUF file's header from the hub (a few MB by range request, never the weights) and says whether the model
+ * fits this computer's graphics card at the context KesherAI starts it with. Remembered per file (up to 200).
+ *
+ * @param url - The file's download address (for a split file: its first part, which holds the header).
+ * @param sizeBytes - The whole model's size (all parts).
+ * @param budget - From `budgetOf`.
+ * @param opts - The Hugging Face token, and a fetch for tests.
+ * @returns The check, or undefined when the header could not be read in 15 s (the size-only mark stays then).
+ */
+export function headerFitOf(url: string, sizeBytes: number, budget: MemoryBudget, opts: { token?: string; fetch?: FetchLike } = {}): Promise<HeaderFit | undefined> {
+  const key = `${url}\n${sizeBytes}\n${budget.vram}\n${budget.ram}`;
+  const hit = headerFits.get(key);
+  if (hit) return hit;
+  const run = (async () => {
+    const r = await fetchGgufHeader(url, undefined, {
+      ...(opts.token ? { headers: { authorization: `Bearer ${opts.token}` } } : {}),
+      ...(opts.fetch ? { fetch: opts.fetch } : {}),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!r.ok) return undefined;
+    const f = ggufFit(r.header, sizeBytes, budget);
+    if (!f) return undefined;
+    const gb = (n: number) => Math.round((n / 1024 ** 3) * 10) / 10;
+    return { fit: f.fit, needGb: gb(f.needBytes), weightsGb: gb(f.weightsBytes), kvGb: gb(f.kvBytes), contextTokens: f.contextTokens, trainedContext: f.trainedContext, maxGpuContext: f.maxGpuContext, layers: f.layers, moe: f.moe };
+  })().catch(() => undefined);
+  headerFits.set(key, run);
+  // A failed read is tried again next time.
+  void run.then((v) => { if (!v) headerFits.delete(key); });
+  if (headerFits.size > 200) headerFits.delete(headerFits.keys().next().value as string);
+  return run;
 }
 
 /** A clear message for network failures, which Node reports only as "fetch failed". */
@@ -273,8 +321,18 @@ export async function downloadRoutes(app: FastifyInstance, s: KesherServices): P
     const disk = drives.find((d) => d.id === req.query.drive) ?? drives.find((d) => d.default) ?? drives[0]!;
     const hw = await detectHardwareCached();
     const mlx = isMlx(`${repo}/${path}`) && process.platform !== "darwin";
+    // A chat model: its header (a few MB, read by range request) tells the exact KV cache, so the VRAM check is
+    // made before the download. A vision add-on (mmproj) has no KV cache of its own.
+    let vram: HeaderFit | undefined;
+    if (/\.gguf$/i.test(path) && fileKind(path) === "llm") {
+      const files = await listHubFiles(repo, { ...(token() ? { token: token() } : {}) }).catch(() => [] as HubFile[]);
+      const group = files.filter((f) => /\.gguf$/i.test(f.path) && splitGroup(f.path) === splitGroup(path)).sort((a, b) => a.path.localeCompare(b.path));
+      const first = group[0];
+      if (first) vram = await headerFitOf(first.url, group.reduce((n, f) => n + f.size, 0), budgetOf(hw), { ...(token() ? { token: token()! } : {}) });
+    }
     return {
       items,
+      ...(vram ? { vram } : {}),
       ...(mlx ? { warning: "mlx" } : {}),
       totalGb,
       freeGb: disk.freeGb,

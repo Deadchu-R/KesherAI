@@ -23,6 +23,10 @@ export interface GgufMoeHeader {
   headCount: number;
   /** Key/value heads (grouped attention), falls back to `headCount`. */
   headCountKv: number;
+  /** Width of one key head (`<arch>.attention.key_length`); 0 when the file does not say (then embedding / heads). */
+  keyLength: number;
+  /** Width of one value head (`<arch>.attention.value_length`); 0 when the file does not say. */
+  valueLength: number;
   /** Tensors in the file. */
   tensorCount: number;
   /** All weights. Exact when `fileSize` was given, else the last tensor is missing. */
@@ -148,6 +152,8 @@ export function readGgufMoeHeader(buf: Buffer, fileSize?: number): GgufMoeResult
         embeddingLength: num("embedding_length"),
         headCount,
         headCountKv: num("attention.head_count_kv") || headCount,
+        keyLength: num("attention.key_length"),
+        valueLength: num("attention.value_length"),
         tensorCount,
         totalBytes,
         expertBytes,

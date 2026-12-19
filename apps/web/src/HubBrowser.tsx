@@ -10,6 +10,7 @@ import { getLocale, t, type StringKey, he$ } from "./i18n";
 import { RatingBadge, type Estimate } from "./Estimate";
 import { DownloadBar, useDownloads } from "./Downloads";
 import { Select } from "./ui/Select";
+import { vramLine, type VramFit } from "./vram-fit";
 
 interface HubModel {
   repo: string;
@@ -321,6 +322,8 @@ interface Plan {
   /** The other drive the files fit on, when the chosen one is too full. */
   suggestDrive?: "models" | "heavy";
   estimate?: Estimate;
+  /** A GGUF chat model's VRAM check from its header (read before the download). */
+  vram?: VramFit;
   /** Where the file can go (the download folder, and the heavy-data drive for chat models), and the one chosen. */
   drives?: Array<{ id: "models" | "heavy"; dir: string; freeGb?: number; fits: boolean; default: boolean }>;
   drive?: string;
@@ -366,7 +369,12 @@ function PlanBox({ plan, onDrive, onCancel, onConfirm }: { plan?: Plan; onDrive:
         </div>
       )}
       {plan.warning === "mlx" && <p className="error">{t("planMlx")}</p>}
-      {plan.estimate && plan.estimate.rating === "too-big" && <p className="error">{t("planTooBig")}</p>}
+      {(() => {
+        // The header's exact check wins over the size-only guess.
+        const v = plan.vram ? vramLine(plan.vram) : undefined;
+        if (v) return <p className={v.tone === "bad" ? "error hub-vram" : v.tone === "warn" ? "warn hub-vram" : "muted small hub-vram"} dir="auto" role={v.tone === "ok" ? undefined : "status"}>{L(v.he, v.en)}</p>;
+        return plan.estimate && plan.estimate.rating === "too-big" ? <p className="error">{t("planTooBig")}</p> : null;
+      })()}
       {!plan.fitsDisk && (
         <div className="stack hub-nospace" role="alert">
           <p className="error">{plan.needGb !== undefined

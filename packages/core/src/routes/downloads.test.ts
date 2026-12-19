@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { KesherServices } from "../services.js";
-import { destinationFor, driveChoices, markFiles } from "./downloads.js";
+import { destinationFor, driveChoices, headerFitOf, markFiles } from "./downloads.js";
 
 const GB = 1024 ** 3;
 
@@ -44,4 +44,30 @@ test("file marks: quant, vision add-on, split parts counted together", () => {
   assert.equal((out[2]!.fit as { fit: string }).fit, "partial");
   assert.equal(out[4]!.kind, "mmproj");
   assert.equal(out[4]!.estimate, undefined);
+});
+
+test("header VRAM check: reads the start of the file once, gives GB, retries after a failed read", async () => {
+  const u32 = (n: number) => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b; };
+  const u64 = (n: number) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(n)); return b; };
+  const str = (s: string) => Buffer.concat([u64(Buffer.byteLength(s)), Buffer.from(s)]);
+  const kv = (k: string, v: number) => Buffer.concat([str(`llama.${k}`), u32(4), u32(v)]);
+  const kvs = [Buffer.concat([str("general.architecture"), u32(8), str("llama")]), kv("block_count", 32), kv("context_length", 131072), kv("embedding_length", 4096), kv("attention.head_count", 32), kv("attention.head_count_kv", 8)];
+  const file = Buffer.concat([Buffer.from("GGUF"), u32(3), u64(0), u64(kvs.length), ...kvs, Buffer.alloc(1024)]);
+  let calls = 0;
+  let fail = true;
+  const fetch = async (_u: string, init: { headers: Record<string, string> }) => {
+    calls++;
+    assert.match(init.headers.range ?? "", /^bytes=0-/);
+    if (fail) return new Response("busy", { status: 503 });
+    return new Response(file, { status: 206 });
+  };
+  const budget = { vram: 24 * GB, ram: 64 * GB, unified: false };
+  assert.equal(await headerFitOf("https://hf/x-Q4_K_M.gguf", 4.9 * GB, budget, { fetch }), undefined);
+  fail = false;
+  const v = await headerFitOf("https://hf/x-Q4_K_M.gguf", 4.9 * GB, budget, { fetch });
+  assert.equal(v?.fit, "gpu");
+  assert.equal(v?.kvGb, 1);
+  assert.equal(v?.layers, 32);
+  await headerFitOf("https://hf/x-Q4_K_M.gguf", 4.9 * GB, budget, { fetch });
+  assert.equal(calls, 2);
 });
