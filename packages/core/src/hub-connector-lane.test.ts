@@ -35,7 +35,7 @@ test("fast lane: a slow handler does not delay the replies of other ops", async 
   slow = false;
 });
 
-test("fast lane: a read slower than the soft limit is answered from its last good answer, and a write is answered busy, not cancelled", async () => {
+test("fast lane: a read slower than the soft limit is answered from its last good answer, and a slow write is answered Received, not cancelled", async () => {
   let slow = false;
   let wrote = 0;
   const d = desk({
@@ -51,13 +51,63 @@ test("fast lane: a read slower than the soft limit is answered from its last goo
   assert.equal(again.ok, true, "served from the last good answer");
   assert.equal(again.tasks!.length, 1);
   assert.ok(Date.now() - t0 < 200, `waited ${Date.now() - t0} ms`);
-  // A write that takes longer than the hard limit says busy (and still finishes behind the scenes).
+  // A write that takes longer than the soft limit is answered "Received" at once (and still finishes behind the scenes).
   const tight = new ConnectorDesk({ addTask: async (t) => (await wait(300), (wrote++, { ...row, id: "t-4", title: t.title } as InboxTaskView)) }, () => 10_000, { home: "/h", username: "someone" }, { softMs: 20, hardMs: 60, staleMs: 1000 });
   const b = await tight.answer({ queryId: "q4", op: "add", title: "x", goal: "y" }, true);
-  assert.equal(b.ok, false);
-  assert.match(b.text!, /^busy: add is still running.*check before repeating/);
+  assert.equal(b.ok, true);
+  assert.match(b.text!, /^Received: add is being done on this PC.*does not do it again/);
   await waitFor(() => wrote === 1);
-  assert.equal(wrote, 1, "the busy write still finished");
+  assert.equal(wrote, 1, "the received write still finished");
+});
+
+test("writes (18.12): 20 in a row are each answered within the soft limit, and a repeated call is not done twice", async () => {
+  const added: string[] = [];
+  const commands: string[] = [];
+  const d = new ConnectorDesk(
+    {
+      addTask: async (t) => (await wait(400), added.push(t.title), { ...row, id: `t-${added.length}`, title: t.title } as InboxTaskView),
+      inboxTasks: async () => [row],
+      inboxCommand: async (action, id) => (await wait(400), commands.push(`${action} ${id}`), { ok: true, text: "Done." }),
+    },
+    () => 10_000,
+    { home: "/h", username: "someone" },
+    { softMs: 50, hardMs: 150, staleMs: 1000 },
+  );
+  for (let i = 0; i < 20; i++) {
+    const t0 = Date.now();
+    const a = await d.answer({ queryId: `q${i}`, op: "add", title: `Task ${i % 10}`, goal: "g" }, true);
+    assert.equal(a.ok, true, a.text);
+    assert.ok(Date.now() - t0 < 300, `call ${i} waited ${Date.now() - t0} ms`);
+  }
+  await waitFor(() => added.length === 10);
+  await wait(50);
+  assert.equal(added.length, 10, "ten different titles, each sent twice: each added once");
+  // Once done, the same call gets the first answer, said as such.
+  const again = await d.answer({ queryId: "qa", op: "add", title: "Task 3", goal: "g" }, true);
+  assert.match(again.text!, /^Added to the task inbox as t-\d+\..*not done again/);
+  assert.equal(added.length, 10);
+  // Queue twice: done once. Then stop, then queue again: the new queue is done (another action forgets the old one).
+  await d.answer({ queryId: "c1", op: "action", action: "queue", taskId: "t-1" }, true);
+  await d.answer({ queryId: "c2", op: "action", action: "queue", taskId: "t-1" }, true);
+  await waitFor(() => commands.length === 1);
+  await d.answer({ queryId: "c3", op: "action", action: "stop", taskId: "t-1" }, true);
+  await d.answer({ queryId: "c4", op: "action", action: "queue", taskId: "t-1" }, true);
+  await waitFor(() => commands.length === 3);
+  assert.deepEqual(commands, ["inbox-queue t-1", "inbox-cancel t-1", "inbox-queue t-1"]);
+});
+
+test("tasks: the running and kind filters, and pages past the first 30", async () => {
+  const many = Array.from({ length: 70 }, (_, i) => ({ ...row, id: `t-${i}`, title: `Task ${i}`, status: i % 7 === 0 ? "running" : "waiting", kind: i % 5 === 0 ? "code" : undefined }) as unknown as InboxTaskView);
+  const d = desk({ inboxTasks: async () => many });
+  const running = await d.answer({ queryId: "r", op: "tasks", filter: "running" }, true);
+  assert.deepEqual(running.tasks!.map((t) => t.taskId), many.filter((t) => t.status === "running").map((t) => t.id));
+  const code = await d.answer({ queryId: "k", op: "tasks", taskKind: "code" }, true);
+  assert.ok(code.tasks!.length === 14 && code.tasks!.every((t) => t.kind === "code"));
+  const first = await d.answer({ queryId: "p1", op: "tasks" }, true);
+  assert.equal(first.tasks![first.tasks!.length - 1]!.taskId, "t-69", "page 1 is the newest");
+  assert.match(first.text!, /70 task\(s\) match; page 1 of 3\. Older ones: page 2\./);
+  const last = await d.answer({ queryId: "p3", op: "tasks", page: 3 }, true);
+  assert.equal(last.tasks![0]!.taskId, "t-0");
 });
 
 test("fast lane: equal reads running at once share one run", async () => {

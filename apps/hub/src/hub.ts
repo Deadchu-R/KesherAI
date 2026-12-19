@@ -1089,9 +1089,13 @@ export class Hub {
     const refuse = (code: HubRefusal, id?: string) => void this.sockets.send(deviceId, { t: "refused", code, ...(id ? { id } : {}) });
     const d = this.store.device(deviceId);
     if (!d) return this.sockets.close(deviceId, 4001, "revoked");
-    if (!this.limits.take(`message:${deviceId}`, LIMITS.message)) return refuse("rate-limited");
-    if (this.paused) return refuse("paused");
     const f = parseDeviceFrame(raw);
+    // A PC's answer to a connector question the hub is waiting for is not counted with its other frames (18.12: a PC
+    // that reported live activity used up its frames, its answer was refused "rate-limited" and dropped, and the call
+    // ended "did not answer within 8 s" though the PC had done it). It is bounded by the hub's own asks.
+    const answer = f?.t === "send" && f.env.to === "hub" && f.env.kind === "connector_answer" && [...this.asks.values()].some((a) => a.pc === deviceId);
+    if (!answer && !this.limits.take(`message:${deviceId}`, LIMITS.message)) return refuse("rate-limited");
+    if (this.paused) return refuse("paused");
     // An unknown or malformed frame is refused alone: the device stays connected and online (an older or newer
     // KesherAI may send fields or frames this hub does not know).
     if (!f) return refuse("bad-frame");
