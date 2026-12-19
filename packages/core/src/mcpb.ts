@@ -12,6 +12,7 @@ import { chmod, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises
 import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { extensionCommand, extensionEnv } from "./extension-sandbox.js";
+import { checkMinisign } from "./mcpb-minisign.js";
 import { checkMcpbSignature, type McpbSignature } from "./mcpb-signature.js";
 import { readZip, safeEntryName, ZipRefused } from "./safe-zip.js";
 import { sealText, unsealText } from "./config.js";
@@ -441,17 +442,30 @@ export class ExtensionStore {
   }
 
   /**
+   * The Minisign public keys KesherAI trusts for extensions: `<dir>/trusted-minisign-keys.txt`, one `RW…` key per line
+   * (`#` lines and `untrusted comment:` lines are skipped). A valid signature by one of them shows as `signed`.
+   */
+  async minisignKeys(): Promise<string[]> {
+    const text = await readFile(join(this.dir, "trusted-minisign-keys.txt"), "utf8").catch(() => "");
+    return text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#") && !l.startsWith("untrusted comment:"));
+  }
+
+  /**
    * Installs (or updates) an extension from a `.mcpb` / `.dxt` file. Nothing in it runs.
    *
    * @param bytes - The file.
+   * @param minisign - A detached Minisign signature (`.minisig` text) and the publisher's public key, when given.
    * @returns The extension; it starts once its required settings are filled.
    * @throws {McpbError} When the file is not a safe, valid extension.
    */
-  async install(bytes: Uint8Array): Promise<ExtensionInfo> {
+  async install(bytes: Uint8Array, minisign?: { signature: string; publicKey: string }): Promise<ExtensionInfo> {
     try {
+      // A Minisign signature covers the whole file; it is checked before anything is unpacked, and a bad one refuses it.
+      const detached = minisign ? checkMinisign(bytes, minisign.signature, minisign.publicKey, await this.minisignKeys()) : undefined;
+      if (detached?.status === "invalid") throw new McpbError(`The Minisign signature does not match: ${detached.reason ?? "unknown reason"}`);
       // The signature block is cut off before unpacking, so its bytes are never read as part of the ZIP.
       const { content, signature } = checkMcpbSignature(bytes);
-      return await this.installFiles(readZip(content), {}, signature);
+      return await this.installFiles(readZip(content), {}, detached ?? signature);
     } catch (e) {
       if (e instanceof ZipRefused) throw new McpbError(e.message);
       throw e;
