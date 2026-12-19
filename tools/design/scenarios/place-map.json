@@ -1,0 +1,417 @@
+{
+ "group": "טיולים · Travel",
+ "now": "2026-12-19T09:00:00Z",
+ "boards": [
+  {
+   "id": "PlaceMapEmpty",
+   "title": "טיולים › המפה שלי, ריקה: בחירת קובץ מפה אזורי, תיבת המפה בלי סיכות, סינון, והוספת מקום",
+   "titleEn": "Travel › My map, empty: choosing a regional map file, the map box with no pins, the filters, and adding a place",
+   "route": "#/travel",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "steps": [
+    {
+     "wait": ".travel-tabs, [role=tab]"
+    },
+    {
+     "click": "[role=tab]:has-text(\"המפה שלי\")"
+    },
+    {
+     "wait": ".place-map .pm-box"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "PlaceMapPins",
+   "title": "טיולים › המפה שלי עם ארבע סיכות: אותה מאפייה נשמרה פעמיים — \"נראה כמו אותו מקום\", לאחד או לא אותו מקום",
+   "titleEn": "Travel › My map with four pins: the same bakery saved twice (looks like one place: merge, or not the same place)",
+   "route": "#/travel",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1500,
+    "phone": 2400
+   },
+   "steps": [
+    {
+     "wait": ".travel-tabs, [role=tab]"
+    },
+    {
+     "click": "[role=tab]:has-text(\"המפה שלי\")"
+    },
+    {
+     "wait": ".place-map .pm-box"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(1) input",
+     "value": "מאפיית השכונה"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(2) input",
+     "value": "32.08090, 34.78060"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(3) input",
+     "value": "מאפה, קפה"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(4) input",
+     "value": "https://example.invalid/reel/1"
+    },
+    {
+     "fill": "form.pm-card > label textarea",
+     "value": "קרואסון הפיסטוק מהרילס"
+    },
+    {
+     "click": "form.pm-card button[type=submit]"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(1) input",
+     "value": "מאפיית השכונה"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(2) input",
+     "value": "32.08095, 34.78065"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(3) input",
+     "value": "מאפה"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(4) input",
+     "value": "https://example.invalid/reel/1"
+    },
+    {
+     "click": "form.pm-card button[type=submit]"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(1) input",
+     "value": "גלידה על הים"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(2) input",
+     "value": "32.07350, 34.76600"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(3) input",
+     "value": "גלידה"
+    },
+    {
+     "fill": "form.pm-card > label textarea",
+     "value": "טעם חלבה"
+    },
+    {
+     "click": "form.pm-card button[type=submit]"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(1) input",
+     "value": "חומוס הפינה"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(2) input",
+     "value": "32.05900, 34.77000"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(3) input",
+     "value": "אוכל, צמחוני"
+    },
+    {
+     "click": "form.pm-card button[type=submit]"
+    },
+    {
+     "wait": ".pm-merge"
+    },
+    {
+     "top": ".place-map"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "PlaceMapTag",
+   "title": "טיולים › המפה שלי מסוננת לפי תגית #מאפה: רק הסיכות שלה, \"2 מתוך 4 מקומות\", וכרטיס הסיכה הנבחרת",
+   "titleEn": "Travel › My map filtered by #bakery: only its pins, \"2 of 4 places\", and the chosen pin's card",
+   "route": "#/travel",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1500,
+    "phone": 2400
+   },
+   "steps": [
+    {
+     "wait": ".travel-tabs, [role=tab]"
+    },
+    {
+     "click": "[role=tab]:has-text(\"המפה שלי\")"
+    },
+    {
+     "wait": ".place-map .pm-box"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(1) input",
+     "value": "מאפיית השכונה"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(2) input",
+     "value": "32.08090, 34.78060"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(3) input",
+     "value": "מאפה, קפה"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(4) input",
+     "value": "https://example.invalid/reel/1"
+    },
+    {
+     "fill": "form.pm-card > label textarea",
+     "value": "קרואסון הפיסטוק מהרילס"
+    },
+    {
+     "click": "form.pm-card button[type=submit]"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(1) input",
+     "value": "מאפיית השכונה"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(2) input",
+     "value": "32.08095, 34.78065"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(3) input",
+     "value": "מאפה"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(4) input",
+     "value": "https://example.invalid/reel/1"
+    },
+    {
+     "click": "form.pm-card button[type=submit]"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(1) input",
+     "value": "גלידה על הים"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(2) input",
+     "value": "32.07350, 34.76600"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(3) input",
+     "value": "גלידה"
+    },
+    {
+     "fill": "form.pm-card > label textarea",
+     "value": "טעם חלבה"
+    },
+    {
+     "click": "form.pm-card button[type=submit]"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(1) input",
+     "value": "חומוס הפינה"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(2) input",
+     "value": "32.05900, 34.77000"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(3) input",
+     "value": "אוכל, צמחוני"
+    },
+    {
+     "click": "form.pm-card button[type=submit]"
+    },
+    {
+     "click": ".pm-tags .pm-tag:has-text(\"מאפה\")"
+    },
+    {
+     "click": ".pm-pin"
+    },
+    {
+     "top": ".place-map"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "PlaceMapBadPlace",
+   "title": "טיולים › המפה שלי: הוספת מקום בלי קואורדינטות — ההודעה מה להדביק",
+   "titleEn": "Travel › My map: adding a place with no coordinates (the message says what to paste)",
+   "route": "#/travel",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1800
+   },
+   "steps": [
+    {
+     "wait": ".travel-tabs, [role=tab]"
+    },
+    {
+     "click": "[role=tab]:has-text(\"המפה שלי\")"
+    },
+    {
+     "wait": ".place-map .pm-box"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(1) input",
+     "value": "פיצה בנמל"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(2) input",
+     "value": "ליד הנמל"
+    },
+    {
+     "click": "form.pm-card button[type=submit]"
+    },
+    {
+     "wait": ".pm-err"
+    },
+    {
+     "scroll": "form.pm-card"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "PlaceMapPinsEn",
+   "title": "טיולים › המפה שלי (אנגלית): ארבע סיכות ואיחוד הכפילות",
+   "titleEn": "Travel › My map (English): four pins and merging the double",
+   "route": "#/travel",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1500,
+    "phone": 2400
+   },
+   "steps": [
+    {
+     "wait": ".travel-tabs, [role=tab]"
+    },
+    {
+     "click": "[role=tab]:has-text(\"My map\")"
+    },
+    {
+     "wait": ".place-map .pm-box"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(1) input",
+     "value": "The corner bakery"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(2) input",
+     "value": "32.08090, 34.78060"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(3) input",
+     "value": "bakery, coffee"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(4) input",
+     "value": "https://example.invalid/reel/1"
+    },
+    {
+     "fill": "form.pm-card > label textarea",
+     "value": "The pistachio croissant from the Reel"
+    },
+    {
+     "click": "form.pm-card button[type=submit]"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(1) input",
+     "value": "The corner bakery"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(2) input",
+     "value": "32.08095, 34.78065"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(3) input",
+     "value": "bakery"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(4) input",
+     "value": "https://example.invalid/reel/1"
+    },
+    {
+     "click": "form.pm-card button[type=submit]"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(1) input",
+     "value": "Ice cream by the sea"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(2) input",
+     "value": "32.07350, 34.76600"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(3) input",
+     "value": "ice cream"
+    },
+    {
+     "fill": "form.pm-card > label textarea",
+     "value": "The halva flavour"
+    },
+    {
+     "click": "form.pm-card button[type=submit]"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(1) input",
+     "value": "Hummus on the corner"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(2) input",
+     "value": "32.05900, 34.77000"
+    },
+    {
+     "fill": "form.pm-card .travel-grid label:nth-child(3) input",
+     "value": "food, vegetarian"
+    },
+    {
+     "click": "form.pm-card button[type=submit]"
+    },
+    {
+     "wait": ".pm-merge"
+    },
+    {
+     "top": ".place-map"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
