@@ -10,7 +10,7 @@ import { sanitizeInstructionText } from "@kesher/shared";
  * name and description and load one with `use_skill` when it fits.
  *
  * They live in KesherAI's skills folder; a code session also sees the
- * project's own `.kesher/skills`, `.claude/skills` and `docs/skills` (a repo's
+ * project's own `.kesher/skills`, `.agents/skills`, `.claude/skills` and `docs/skills` (a repo's
  * how-tos, loaded only when needed). They can be written
  * here or installed from GitHub (only their files are copied; nothing runs).
  */
@@ -57,7 +57,7 @@ export class SkillStore {
   }
 
   private roots(workspace?: string): string[] {
-    return [this.dir, ...(workspace ? [join(workspace, ".kesher", "skills"), join(workspace, ".claude", "skills"), join(workspace, "docs", "skills")] : []), ...this.extra()];
+    return [this.dir, ...(workspace ? [join(workspace, ".kesher", "skills"), join(workspace, ".agents", "skills"), join(workspace, ".claude", "skills"), join(workspace, "docs", "skills")] : []), ...this.extra()];
   }
 
   /**
@@ -182,7 +182,7 @@ export class SkillStore {
       if (name.warning || desc.warning) console.warn(`[skills] ${desc.warning || name.warning}`);
       return { ...s, name: name.text, description: desc.text };
     });
-    return list.length ? `${skillsPromptSection(list.slice(0, 60))}\nTo load one, call use_skill with its name.` : "";
+    return list.length ? `${skillsPromptSection(list, { maxSkills: 60, maxDescription: 200 })}\nTo load one, call use_skill with its name.` : "";
   }
 
   /**
