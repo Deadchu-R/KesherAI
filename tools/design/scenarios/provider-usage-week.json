@@ -1,0 +1,513 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-18T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/provider-quotas",
+   "method": "GET",
+   "json": {
+    "items": [
+     {
+      "id": "claude",
+      "kind": "claude",
+      "group": "tasks",
+      "name": "Claude Code",
+      "state": "ok",
+      "bars": [
+       {
+        "label": "5 שעות",
+        "left": 0.62,
+        "resetAt": {
+         "$inMs": "2h"
+        }
+       },
+       {
+        "label": "שבוע",
+        "left": 0.41,
+        "resetAt": {
+         "$inMs": "3d"
+        }
+       }
+      ],
+      "today": {
+       "runs": 6
+      },
+      "tokensToday": 1240000,
+      "week": [
+       {
+        "date": "2026-12-12",
+        "runs": 9,
+        "tokens": 820000
+       },
+       {
+        "date": "2026-12-13",
+        "runs": 16,
+        "tokens": 1410000
+       },
+       {
+        "date": "2026-12-14",
+        "runs": 1,
+        "tokens": 0
+       },
+       {
+        "date": "2026-12-15",
+        "runs": 7,
+        "tokens": 640000
+       },
+       {
+        "date": "2026-12-16",
+        "runs": 25,
+        "tokens": 2210000
+       },
+       {
+        "date": "2026-12-17",
+        "runs": 20,
+        "tokens": 1830000
+       },
+       {
+        "date": "2026-12-18",
+        "runs": 14,
+        "tokens": 1240000
+       }
+      ]
+     },
+     {
+      "id": "codex",
+      "kind": "codex",
+      "group": "tasks",
+      "name": "Codex",
+      "state": "low",
+      "bars": [
+       {
+        "label": "שבוע",
+        "left": 0.16,
+        "resetAt": {
+         "$inMs": "40h"
+        },
+        "outAt": {
+         "$inMs": "6h"
+        },
+        "pace": 0.05
+       }
+      ],
+      "today": {
+       "runs": 9
+      },
+      "week": [
+       {
+        "date": "2026-12-12",
+        "runs": 3
+       },
+       {
+        "date": "2026-12-13",
+        "runs": 7
+       },
+       {
+        "date": "2026-12-14",
+        "runs": 12
+       },
+       {
+        "date": "2026-12-15",
+        "runs": 5
+       },
+       {
+        "date": "2026-12-16",
+        "runs": 0
+       },
+       {
+        "date": "2026-12-17",
+        "runs": 11
+       },
+       {
+        "date": "2026-12-18",
+        "runs": 9
+       }
+      ]
+     },
+     {
+      "id": "antigravity",
+      "kind": "antigravity",
+      "group": "tasks",
+      "name": "Antigravity",
+      "state": "ok",
+      "bars": [
+       {
+        "label": "Gemini Pro",
+        "left": 0.7,
+        "resetAt": {
+         "$inMs": "3h"
+        }
+       }
+      ],
+      "tokensToday": 1840000
+     },
+     {
+      "id": "ghostcli",
+      "kind": "ghostcli",
+      "group": "tasks",
+      "name": "GhostCLI",
+      "state": "out",
+      "bars": [
+       {
+        "label": "day",
+        "used": 50,
+        "limit": 50,
+        "left": 0,
+        "resetAt": {
+         "$inMs": "9h"
+        }
+       }
+      ],
+      "until": {
+       "$inMs": "9h"
+      },
+      "movedTo": [
+       {
+        "name": "OpenCode Go",
+        "tasks": 3
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/task-inbox/failures?days=7",
+   "method": "GET",
+   "json": {
+    "days": 7,
+    "total": 19,
+    "bySide": {
+     "ours": 4,
+     "provider": 11,
+     "model": 4,
+     "user": 0,
+     "unknown": 0
+    },
+    "byCode": [],
+    "top": [],
+    "byExecutor": [
+     {
+      "executor": "ghostcli",
+      "total": 9,
+      "bySide": {
+       "ours": 1,
+       "provider": 8,
+       "model": 0,
+       "user": 0,
+       "unknown": 0
+      },
+      "topCode": "rate-limit"
+     },
+     {
+      "executor": "opencode",
+      "total": 6,
+      "bySide": {
+       "ours": 1,
+       "provider": 2,
+       "model": 3,
+       "user": 0,
+       "unknown": 0
+      },
+      "topCode": "tests-failed"
+     },
+     {
+      "executor": "codex",
+      "total": 4,
+      "bySide": {
+       "ours": 2,
+       "provider": 1,
+       "model": 1,
+       "user": 0,
+       "unknown": 0
+      },
+      "topCode": "timeout"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/task-inbox/failures?days=30",
+   "method": "GET",
+   "json": {
+    "days": 30,
+    "total": 64,
+    "bySide": {
+     "ours": 12,
+     "provider": 38,
+     "model": 14,
+     "user": 0,
+     "unknown": 0
+    },
+    "byCode": [],
+    "top": [],
+    "byExecutor": [
+     {
+      "executor": "ghostcli",
+      "total": 31,
+      "bySide": {
+       "ours": 4,
+       "provider": 27,
+       "model": 0,
+       "user": 0,
+       "unknown": 0
+      },
+      "topCode": "rate-limit"
+     },
+     {
+      "executor": "opencode",
+      "total": 21,
+      "bySide": {
+       "ours": 4,
+       "provider": 7,
+       "model": 10,
+       "user": 0,
+       "unknown": 0
+      },
+      "topCode": "tests-failed"
+     },
+     {
+      "executor": "antigravity",
+      "total": 6,
+      "bySide": {
+       "ours": 0,
+       "provider": 4,
+       "model": 2,
+       "user": 0,
+       "unknown": 0
+      },
+      "topCode": "quota"
+     },
+     {
+      "executor": "codex",
+      "total": 6,
+      "bySide": {
+       "ours": 4,
+       "provider": 0,
+       "model": 2,
+       "user": 0,
+       "unknown": 0
+      },
+      "topCode": "timeout"
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "ProviderUsageWeek",
+   "title": "ספקים: עמודות של 7 ימים — Claude Code לפי טוקנים, Codex לפי הרצות, היום אחרון ובולט, יום בלי שימוש כפס דק",
+   "titleEn": "Providers: 7-day columns — Claude Code by tokens, Codex by runs, today last and solid, a day with no use as a thin line",
+   "route": "#/task-inbox?usage",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "steps": [
+    {
+     "wait": ".pu-week li"
+    },
+    {
+     "top": ".pu"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "ProviderUsageWeekEn",
+   "title": "ספקים באנגלית: עמודות 7 הימים ושמות הימים",
+   "titleEn": "Providers in English: the 7-day columns and day letters",
+   "route": "#/task-inbox?usage",
+   "locale": "en",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/provider-quotas",
+     "method": "GET",
+     "json": {
+      "items": [
+       {
+        "id": "claude",
+        "kind": "claude",
+        "group": "tasks",
+        "name": "Claude Code",
+        "state": "ok",
+        "bars": [
+         {
+          "label": "5 hours",
+          "left": 0.62,
+          "resetAt": {
+           "$inMs": "2h"
+          }
+         },
+         {
+          "label": "week",
+          "left": 0.41,
+          "resetAt": {
+           "$inMs": "3d"
+          }
+         }
+        ],
+        "today": {
+         "runs": 6
+        },
+        "tokensToday": 1240000,
+        "week": [
+         {
+          "date": "2026-12-12",
+          "runs": 9,
+          "tokens": 820000
+         },
+         {
+          "date": "2026-12-13",
+          "runs": 16,
+          "tokens": 1410000
+         },
+         {
+          "date": "2026-12-14",
+          "runs": 1,
+          "tokens": 0
+         },
+         {
+          "date": "2026-12-15",
+          "runs": 7,
+          "tokens": 640000
+         },
+         {
+          "date": "2026-12-16",
+          "runs": 25,
+          "tokens": 2210000
+         },
+         {
+          "date": "2026-12-17",
+          "runs": 20,
+          "tokens": 1830000
+         },
+         {
+          "date": "2026-12-18",
+          "runs": 14,
+          "tokens": 1240000
+         }
+        ]
+       },
+       {
+        "id": "codex",
+        "kind": "codex",
+        "group": "tasks",
+        "name": "Codex",
+        "state": "low",
+        "bars": [
+         {
+          "label": "week",
+          "left": 0.16,
+          "resetAt": {
+           "$inMs": "40h"
+          },
+          "outAt": {
+           "$inMs": "6h"
+          },
+          "pace": 0.05
+         }
+        ],
+        "today": {
+         "runs": 9
+        },
+        "week": [
+         {
+          "date": "2026-12-12",
+          "runs": 3
+         },
+         {
+          "date": "2026-12-13",
+          "runs": 7
+         },
+         {
+          "date": "2026-12-14",
+          "runs": 12
+         },
+         {
+          "date": "2026-12-15",
+          "runs": 5
+         },
+         {
+          "date": "2026-12-16",
+          "runs": 0
+         },
+         {
+          "date": "2026-12-17",
+          "runs": 11
+         },
+         {
+          "date": "2026-12-18",
+          "runs": 9
+         }
+        ]
+       },
+       {
+        "id": "antigravity",
+        "kind": "antigravity",
+        "group": "tasks",
+        "name": "Antigravity",
+        "state": "ok",
+        "bars": [
+         {
+          "label": "Gemini Pro",
+          "left": 0.7,
+          "resetAt": {
+           "$inMs": "3h"
+          }
+         }
+        ],
+        "tokensToday": 1840000
+       },
+       {
+        "id": "ghostcli",
+        "kind": "ghostcli",
+        "group": "tasks",
+        "name": "GhostCLI",
+        "state": "out",
+        "bars": [
+         {
+          "label": "day",
+          "used": 50,
+          "limit": 50,
+          "left": 0,
+          "resetAt": {
+           "$inMs": "9h"
+          }
+         }
+        ],
+        "until": {
+         "$inMs": "9h"
+        },
+        "movedTo": [
+         {
+          "name": "OpenCode Go",
+          "tasks": 3
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".pu-week li"
+    },
+    {
+     "top": ".pu"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  }
+ ]
+}
