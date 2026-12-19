@@ -95,12 +95,12 @@ export function UnityCliPanel({ hasProject, onMade }: { hasProject: boolean; onM
               <button type="button" disabled={!local} onClick={() => void api<{ message: string }>("/api/unity/cli/update", { method: "POST" }).then((r) => { toast(r.message); load(); }, (e: Error) => toast(e.message))}>{L("עדכן את Unity CLI", "Update Unity CLI")}</button>
             )}
             {hasProject && (
-              <Select disabled={!local} value="" aria-label={L("הוסף פלטפורמת בילד", "Add a build platform")} onChange={(e) => {
+              <Select disabled={!local} value="" aria-label={L("הוסף פלטפורמת בנייה", "Add a build platform")} onChange={(e) => {
                 const platform = e.target.value;
                 if (!platform || !confirm(L(`להוריד ולהוסיף את ${platform} ל-Unity? (כמה GB; Windows יבקש אישור)`, `Download and add ${platform} to Unity? (a few GB; Windows asks for permission)`))) return;
                 void api<{ message: string }>("/api/unity/cli/platform", { method: "POST", body: { platform } }).then((r) => toast(r.message), (er: Error) => toast(er.message));
               }}>
-                <option value="">{L("＋ פלטפורמת בילד…", "＋ Build platform…")}</option>
+                <option value="">{L("＋ פלטפורמת בנייה…", "＋ Build platform…")}</option>
                 <option value="android">Android</option>
                 <option value="ios">iOS</option>
                 <option value="webgl">WebGL</option>

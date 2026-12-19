@@ -190,7 +190,7 @@ export function BankPage() {
   return (
     <div className="bank">
       <header className="bank-head">
-        <h2>🗂 {L("בנק היצירות", "Everything made")}</h2>
+        <h2>🗂 {L("כל מה שנוצר", "Everything made")}</h2>
         {items && <span className="muted">{L(`${items.length} קבצים · ${size(total)}`, `${items.length} files · ${size(total)}`)}</span>}
         <span className="grow" />
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("חיפוש לפי שם, תיאור או צ׳אט", "Search by name, words or chat")} aria-label={L("חיפוש", "Search")} />
@@ -223,7 +223,7 @@ export function BankPage() {
             <div className="row">
               <span className="muted">{L(`${dups.length} קבוצות · אפשר לפנות ${size(dups.reduce((t, g) => t + g.bytes, 0))}`, `${dups.length} groups · ${size(dups.reduce((t, g) => t + g.bytes, 0))} to free`)}</span>
               <span className="grow" />
-              <button type="button" className="danger" onClick={() => void remove(dups.flatMap((g) => g.items.slice(1)))}>{L("🗑 מחק את כל העותקים (הישן בכל קבוצה נשמר)", "🗑 Delete all copies (the oldest in each group stays)")}</button>
+              <button type="button" className="danger" onClick={() => void remove(dups.flatMap((g) => g.items.slice(1)))}>{L("🗑 מחק עותקים (הישן נשמר)", "🗑 Delete copies (oldest kept)")}</button>
             </div>
           )}
           {dups.map((g) => (

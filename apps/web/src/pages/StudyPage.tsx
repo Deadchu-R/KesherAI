@@ -520,7 +520,7 @@ function ExamPlanCard({ id, plan }: { id: string; plan: ExamPlan }) {
       )}
       <div className="study-actions">
         {plan.perDay > 0 && <a className="button primary" href={`#/study/${id}/review`}>{L("לחזרה של היום", "Today's review")}</a>}
-        {plan.testWeek && <a className="button" href={`#/study/${id}/quiz`}>{L("שבוע מבחן: מבחן תרגול על הנושאים החלשים", "Exam week: a practice test on the weak topics")}</a>}
+        {plan.testWeek && <a className="button" href={`#/study/${id}/quiz`}>{L("מבחן תרגול על נושאים חלשים", "Practice test on weak topics")}</a>}
       </div>
     </section>
   );
@@ -680,7 +680,7 @@ function Lectures({ courseId, info, onChange }: { courseId: string; info: Course
       ) : (
         <div className="study-actions">
           <button type="button" className="primary" onClick={() => setRecording(true)}>{L("הקלט הרצאה", "Record a lecture")}</button>
-          <button type="button" onClick={() => setAdding(true)}>{L("+ הרצאה מטקסט, מצגת או צילום", "+ Lecture from text, slides or a photo")}</button>
+          <button type="button" onClick={() => setAdding(true)}>{L("+ הרצאה מקובץ או צילום", "+ Lecture from file or photo")}</button>
         </div>
       )}
       <ul className="study-list">
@@ -877,7 +877,7 @@ function Quiz({ courseId, lectures, pastExams, clinical, mocks, onChange }: { co
       <div className="study-actions">
         <button type="button" className="primary" disabled={busy} onClick={() => void make(false)}>{busy ? L("כותב שאלות…", "Writing questions…") : L("התחל בוחן", "Start quiz")}</button>
         {!only && <button type="button" disabled={busy} onClick={() => void make(true)}>{L("על הנושאים החלשים", "On weak topics")}</button>}
-        {!only && <button type="button" disabled={busy} onClick={() => setMock(true)}>📝 {L("מבחן דמה (עם שעון, ציון בסוף)", "Mock exam (timed, graded at the end)")}</button>}
+        {!only && <button type="button" disabled={busy} onClick={() => setMock(true)}>📝 {L("מבחן דמה מתוזמן", "Timed mock exam")}</button>}
         <button type="button" disabled={busy} onClick={() => setLive(true)}>🎮 {L("בוחן חי עם חברים", "Live quiz with friends")}</button>
       </div>
       {!only && <PastExams courseId={courseId} exams={pastExams} onChange={onChange} />}

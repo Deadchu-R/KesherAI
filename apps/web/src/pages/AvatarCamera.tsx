@@ -134,7 +134,7 @@ export function AvatarCamera() {
             <li><b>{L("שקט ולבד", "Quiet and alone")}</b> — {L("שאף אחד לא ייכנס לפריים. הקול לא מוקלט.", "nobody walks into the picture. No sound is recorded.")}</li>
           </ul>
           <div className="study-actions">
-            <button type="button" className="primary" onClick={() => { setStep(1); void openCamera(); }}>{L("פתחי מצלמה וממשיכים", "Open the camera and continue")}</button>
+            <button type="button" className="primary" onClick={() => { setStep(1); void openCamera(); }}>{L("פתחי מצלמה כדי להמשיך", "Open the camera to continue")}</button>
           </div>
         </section>
       )}
@@ -158,7 +158,7 @@ export function AvatarCamera() {
             ) : (
               <>
                 {!preview && <button type="button" onClick={() => void openCamera()}>{L("פתחי מצלמה", "Open the camera")}</button>}
-                <button type="button" className="primary" disabled={busy || count > 0} onClick={() => void record()}>{busy ? L("שומר…", "Saving…") : L("התחילי הקלטה (ספירה לאחור 3 שניות)", "Start recording (3-second countdown)")}</button>
+                <button type="button" className="primary" disabled={busy || count > 0} onClick={() => void record()}>{busy ? L("שומר…", "Saving…") : L("התחלת הקלטה (3 שנ')", "Start recording (3s)")}</button>
               </>
             )}
           </div>
@@ -276,9 +276,9 @@ function LipSyncCard() {
       <p className="muted small">{L("למחשבים עם כרטיס NVIDIA חזק: כשאת עונה בקול בלי לשבת מול המצלמה, השפתיים של האווטאר זזות עם הקול שלך (MuseTalk, במחשב, בלי ענן).", "For computers with a strong NVIDIA card: when you answer by voice away from the camera, the avatar's lips move with your voice (MuseTalk, on this computer, no cloud).")}</p>
       {!st.installed ? (
         st.installing ? (
-          <p className="small" aria-live="polite">{L("מתקין: ", "Installing: ")}{L(...(INSTALL_STEP[st.installing] ?? [st.installing, st.installing]))}… {L("(כ-7GB, כמה דקות)", "(about 7 GB, a few minutes)")}</p>
+          <p className="small" aria-live="polite">{L("מתקין: ", "Installing: ")}{L(...(INSTALL_STEP[st.installing] ?? [st.installing, st.installing]))}… {L("(כ-7 GB, כמה דקות)", "(about 7 GB, a few minutes)")}</p>
         ) : (
-          <button type="button" className="primary" onClick={() => void act({ action: "install" })}>{L("התקנה (כ-7GB)", "Install (about 7 GB)")}</button>
+          <button type="button" className="primary" onClick={() => void act({ action: "install" })}>{L("התקנה (כ-7 GB)", "Install (about 7 GB)")}</button>
         )
       ) : (
         <>
@@ -292,7 +292,7 @@ function LipSyncCard() {
               </select>
             </label>
           )}
-          {!st.running && <button type="button" onClick={() => void act({ action: "test" })}>{L("בדיקה: האווטאר מדבר הקלטה לדוגמה (20 שניות)", "Test: the avatar speaks a sample recording (20 seconds)")}</button>}
+          {!st.running && <button type="button" onClick={() => void act({ action: "test" })}>{L("בדיקת הקלטה לדוגמה (20 שניות)", "Test sample recording (20s)")}</button>}
           {/* The self-test's proof (t131): the made mouths measured against the clip's own and from frame to frame. */}
           {st.running && !st.check && <p className="muted small" aria-live="polite">{L("בודק שהשפתיים באמת זזות…", "Checking that the lips really move…")}</p>}
           {st.check && <p className={`small ${st.check.moving ? "good" : "bad"}`} aria-live="polite">{st.check.moving

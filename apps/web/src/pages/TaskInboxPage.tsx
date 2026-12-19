@@ -551,7 +551,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
         <div className="tinbox-row tinbox-th small muted">
           <span>#</span><span>{L("משימה", "Task")}</span><span>{L("מבצע", "Executor")}</span><span>{L("מצב", "State")}</span><span>{L("ענף", "Branch")}</span><span />
         </div>
-        {!shown.length && <p className="muted tinbox-empty">{searching ? L("לא נמצאה משימה כזו.", "No task matches.") : s.tasks.length ? L("אין משימות כאן.", "No tasks here.") : L("עוד אין משימות. Claude כותב אותן לענף kesher-inbox, או הוסיפו אחת כאן.", "No tasks yet. Claude writes them to the kesher-inbox branch, or add one here.")}</p>}
+        {!shown.length && <p className="muted tinbox-empty">{searching ? L("לא נמצאה משימה כזו.", "No task matches.") : s.tasks.length ? L("אין משימות כאן.", "No tasks here.") : L("עוד אין משימות. Claude כותב אותן לענף kesher-inbox, או הוסף אחת כאן.", "No tasks yet. Claude writes them to the kesher-inbox branch, or add one here.")}</p>}
         {/* A row that still throws shows a small card with "Try again" here, and the rest of the page keeps working. */}
         <PageBoundary page="task-inbox:rows" compact>
           <WindowedRows items={shown} resetKey={`${filter}|${prov}|${cat}|${sens}|${dq}`} moreClassName="tinbox-more" render={(t) => <QueueRow key={t.id} t={t} run={runs.get(t.id)} state={s} act={act} busy={busy} onAssigned={load} busyRun={busyRun === t.id} starting={startingNow(t)} clearBusy={clearBusyRun} />} />

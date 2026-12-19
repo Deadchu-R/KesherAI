@@ -212,7 +212,7 @@ export function TrainingPage() {
         <h2>{L("💬 מאגר אימון למודל צ'אט", "💬 A dataset for a chat model")}</h2>
         <p className="muted small">{L("הצ'אטים שתבחר נהיים זוגות של שאלה ותשובה, והמסמכים שלך נהיים דוגמאות של \"לכתוב בסגנון שלי\". הכל נשמר במחשב בפורמט JSONL שמתאים ל-unsloth ול-axolotl. צריך לפחות 20 דוגמאות, ומאות עדיף.", "The chats you pick become question → answer pairs, and your documents become \"write in my style\" examples, saved on this computer as JSONL (the format unsloth and axolotl read). At least 20 examples; hundreds is better.")}</p>
         <label>{L("שם", "Name")}<input value={dsName} onChange={(e) => setDsName(e.target.value)} /></label>
-        <label className="row small"><input type="checkbox" checked={dsDocs} onChange={(e) => setDsDocs(e.target.checked)} /> {L("להוסיף את המסמכים שלי (דף המסמכים)", "Add my documents (the Pages page)")}</label>
+        <label className="row small"><input type="checkbox" checked={dsDocs} onChange={(e) => setDsDocs(e.target.checked)} /> {L("להוסיף את המסמכים שלי (הדף \"דפים\")", "Add my documents (the Pages page)")}</label>
         <details>
           <summary>{L(`צ'אטים (${dsChats.length} נבחרו)`, `Chats (${dsChats.length} picked)`)}</summary>
           <div className="row wrap"><button type="button" className="link-btn" onClick={() => setDsChats(conversations.map((c) => c.id))}>{L("בחר הכל", "Pick all")}</button><button type="button" className="link-btn" onClick={() => setDsChats([])}>{L("נקה", "Clear")}</button></div>
@@ -231,7 +231,7 @@ export function TrainingPage() {
           <h2>{L("💬 אימון מודל צ'אט (ניסיוני)", "💬 Train a chat model (experimental)")}</h2>
           <p className="muted small">{L("LoRA על מודל צ'אט קטן, עם unsloth (קוד פתוח), בסביבת Python משלו. בסוף המודל נשמר כ-GGUF ומופיע עם מודלי הצ'אט. הגדרה חד-פעמית: הורדה של בערך \u20664 GB\u2069 (PyTorch ו-unsloth), ועוד המודל הבסיסי.", "A LoRA on a small chat model with unsloth (open source), in its own Python. The result is saved as a GGUF with your chat models. One-time setup: about 4 GB (PyTorch, unsloth), plus the base model.")}</p>
           {!chat.installed ? (
-            <div><button type="button" className="primary" disabled={chat.phase === "installing"} onClick={() => confirm(L("להוריד ולהתקין את סביבת האימון (בערך 4GB)?", "Download and set up the trainer (about 4 GB)?")) && void api("/api/training/chat/install", { method: "POST" }).then(loadChat)}>{chat.phase === "installing" ? L("מתקין…", "Setting up…") : L("הכן את סביבת האימון", "Set up the trainer")}</button></div>
+            <div><button type="button" className="primary" disabled={chat.phase === "installing"} onClick={() => confirm(L("להוריד ולהתקין את סביבת האימון (בערך 4 GB)?", "Download and set up the trainer (about 4 GB)?")) && void api("/api/training/chat/install", { method: "POST" }).then(loadChat)}>{chat.phase === "installing" ? L("מתקין…", "Setting up…") : L("הכן את סביבת האימון", "Set up the trainer")}</button></div>
           ) : (
             <div className="look-grid">
               <label>{L("מאגר", "Dataset")}<Select value={chatDs} onChange={(e) => setChatDs(e.target.value)}><option value="">{L("בחר…", "Choose…")}</option>{datasets.map((d) => <option key={d.name} value={d.name}>{d.name} ({d.examples})</option>)}</Select></label>

@@ -67,7 +67,7 @@ export function VoiceCloneSection() {
       const r = await fetch(withToken("/api/voice-clone/say"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ voice, text, lang, keep: script }) }).finally(() => clearInterval(poll));
       if (!r.ok) throw new Error(((await r.json()) as { error?: string }).error ?? String(r.status));
       setSrc(URL.createObjectURL(await r.blob()));
-      if (r.headers.get("x-asset-id")) toast(L("ההקלטה נשמרה גם בבנק היצירות", "The recording is also kept in Everything made"));
+      if (r.headers.get("x-asset-id")) toast(L("ההקלטה נשמרה גם ב\"כל מה שנוצר\"", "The recording is also kept in Everything made"));
     } catch (e) {
       toast((e as Error).message);
     } finally {
@@ -81,7 +81,7 @@ export function VoiceCloneSection() {
       <p className="muted">{L("KesherAI מדבר בקול שלך מקטע של 10–30 שניות, גם בעברית (Chatterbox, רישיון MIT). רץ במחשב בלבד.", "KesherAI speaks in your voice from a 10–30 second clip, Hebrew too (Chatterbox, MIT licence). It runs on this computer only.")}</p>
       {!st.installed ? (
         <div className="row wrap">
-          <button type="button" className="primary" disabled={st.phase === "installing"} onClick={() => void api("/api/voice-clone/install", { method: "POST" }).then(load)}>{st.phase === "installing" ? L("מתקין… (כ-4GB, פעם אחת)", "Installing… (about 4 GB, once)") : L("להכין את מנוע הקול (כ-4GB, פעם אחת)", "Set up the voice engine (about 4 GB, once)")}</button>
+          <button type="button" className="primary" disabled={st.phase === "installing"} onClick={() => void api("/api/voice-clone/install", { method: "POST" }).then(load)}>{st.phase === "installing" ? L("מתקין… (כ-4 GB, פעם אחת)", "Installing… (about 4 GB, once)") : L("להכין את מנוע הקול (כ-4 GB, פעם אחת)", "Set up the voice engine (about 4 GB, once)")}</button>
           {st.message && <span className="small muted">{st.message}</span>}
         </div>
       ) : (
