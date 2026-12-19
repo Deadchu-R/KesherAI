@@ -53,9 +53,12 @@ function partsOf(url: string | undefined): { host: string; path: string } {
   }
 }
 
-/** Whether a host is this computer (a dev server): its own pages never pause. */
+/**
+ * Whether a host is this computer (a dev server): its own pages never pause. Not `*.local`: that is mDNS, other
+ * devices on the network (a router's or a NAS's admin page), where a delete or pay button must still pause.
+ */
 function isLocal(host: string): boolean {
-  return host === "localhost" || host === "0.0.0.0" || host === "[::1]" || /^127\./.test(host) || host.endsWith(".localhost") || host.endsWith(".local");
+  return host === "localhost" || host === "0.0.0.0" || host === "[::1]" || /^127\./.test(host) || host.endsWith(".localhost");
 }
 
 /**

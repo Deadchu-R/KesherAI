@@ -31,6 +31,8 @@ test("takeover: a normal search box, reading, opening and local pages never paus
   assert.equal(classifyTakeover({ tool: "browser_snapshot", url: "https://shop.example/checkout" }), undefined);
   assert.equal(classifyTakeover({ tool: "browser_open", url: "https://accounts.google.com/" }), undefined);
   assert.equal(classifyTakeover({ tool: "browser_click", url: "http://localhost:5173/login", target: 'button "Sign in"' }), undefined);
+  // A ".local" name is another device on the network (mDNS), not this computer: its delete button still pauses.
+  assert.equal(classifyTakeover({ tool: "browser_click", url: "http://nas-box.local/admin", target: 'button "Delete"' })?.kind, "submit");
 });
 
 test("takeover: decideControl returns takeover before typing, in every mode and over Always", () => {
