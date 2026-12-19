@@ -11,7 +11,7 @@ import type { KesherServices } from "../services.js";
 import { etagMatches, lightTask, pageOf, searchGoalIds, summaryTask } from "../inbox-light.js";
 import { InboxDeltas } from "../inbox-delta.js";
 import { cachedReading, SingleFlight } from "../single-flight.js";
-import { validBranchName } from "../task-inbox.js";
+import { clearInboxPause, recordInboxPause, validBranchName } from "../task-inbox.js";
 import { decisionRefusal } from "../task-review.js";
 import { rateWindow } from "../rate-window.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
@@ -459,7 +459,10 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     };
     try {
       bool("enabled");
+      const wasPaused = cur.paused;
       bool("paused");
+      if (cur.paused && !wasPaused) recordInboxPause(cur, "user", "Paused in settings");
+      else if (!cur.paused && wasPaused) clearInboxPause(cur);
       bool("notWhileGame");
       bool("notWhileEditor");
       if (typeof b.loop === "boolean") cur.loop = b.loop;

@@ -34,6 +34,7 @@ import { ASSIGN_CHOICES, beaconSecret, branding, BurnTracker, buildProviderQuota
 import type { HelperRunInfo } from "@kesher/shared";
 import { privacyContext } from "./privacy-guard.js";
 import { saveConfig } from "./config.js";
+import { recordInboxPause, resumeDriveGuardPause } from "./task-inbox.js";
 import { AssetStore } from "./assets.js";
 import { PluginHost } from "./plugins.js";
 import { InstallRequests } from "./plugin-store.js";
@@ -1238,9 +1239,14 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   if (!options.worker) startRetention(dataLayout, (l) => console.warn(l));
   // Watch the system drive (every minute): below 20 GB the agents pause with one phone notice (and the janitor runs at
   // once to make room), above 30 GB they go on by themselves. The worker (self-work) reads the same guard.
+  // A restart lifts only the drive guard's own pause (it pauses again at once if the drive is still low); a manual pause stays.
+  if (!options.worker && resumeDriveGuardPause(config.taskInbox)) void saveConfig(paths, config).catch(() => undefined);
   services.driveGuard = driveGuard;
   watchDrive(driveGuard, (paused, free) => {
     if (options.worker) return;
+    if (paused) recordInboxPause(config.taskInbox, "drive-guard", `Paused by drive guard: ${(free / 1024 ** 3).toFixed(0)} GB free`);
+    else resumeDriveGuardPause(config.taskInbox);
+    void saveConfig(paths, config).catch(() => undefined);
     const n = paused ? LOW_SPACE_NOTICE : RESUMED_NOTICE;
     void notifier.send({ phone: true, title: n.title, body: `${n.body} (${(free / 1024 ** 3).toFixed(1)} GB free)`, path: DISK_ALERT_PATH }).catch(() => undefined);
     if (paused) void runTempJanitor((l) => console.warn(l), { maxAgeMs: 30 * 60_000 }, true).then(() => freeBytesOf(tmpdir())).then((f) => driveGuard.update(f));

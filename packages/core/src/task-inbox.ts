@@ -34,6 +34,45 @@ export const INBOX_DEFAULTS: InboxSettings = {
   gpuBusyPercent: 40,
 };
 
+/** The pause fields of the inbox settings. */
+export type PauseState = Pick<InboxSettings, "paused" | "pausedBy" | "pauseReason" | "pausedAt">;
+
+/**
+ * Pauses the inbox and records who did it and why (an earlier pause keeps its first reason).
+ *
+ * @param s - The inbox settings (changed in place).
+ * @param by - Who pauses: `user`, `agent-overlay` or `drive-guard`.
+ * @param reason - A short reason for the banner.
+ * @param now - The time, in ms.
+ */
+export function recordInboxPause(s: PauseState, by: string, reason: string, now = Date.now()): void {
+  if (s.paused && s.pausedBy) return;
+  s.paused = true;
+  s.pausedBy = by;
+  s.pauseReason = reason;
+  s.pausedAt = now;
+}
+
+/** Unpauses and forgets who paused. */
+export function clearInboxPause(s: PauseState): void {
+  s.paused = false;
+  delete s.pausedBy;
+  delete s.pauseReason;
+  delete s.pausedAt;
+}
+
+/**
+ * Lifts the inbox pause, but only one the drive guard set; a pause set by hand stays (restart and drive resume).
+ *
+ * @param s - The inbox settings (changed in place).
+ * @returns Whether the pause was lifted.
+ */
+export function resumeDriveGuardPause(s: PauseState): boolean {
+  if (!s.paused || s.pausedBy !== "drive-guard") return false;
+  clearInboxPause(s);
+  return true;
+}
+
 const EXECUTORS = new Set<InboxExecutor>(["auto", "antigravity", "local", "opus", "gemini", "opencode", "ghostcli", "gemini-code", "claude", "codex"]);
 const RISKS = new Set<InboxRisk>(["low", "medium", "high"]);
 const FROM = new Set<InboxFrom>(["claude", "roee", "self-work", "hub", "device"]);

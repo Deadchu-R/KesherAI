@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, parseTaskFile, pushAllowed, pushRef, resultFileText, routeTask, runCheckOf, taskFileText, validBranchName, validTaskId } from "./task-inbox.js";
+import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, recordInboxPause, resumeDriveGuardPause, parseTaskFile, pushAllowed, pushRef, resultFileText, routeTask, runCheckOf, taskFileText, validBranchName, validTaskId } from "./task-inbox.js";
 
 const FILE = `---
 id: c-20261119-04
@@ -264,4 +264,22 @@ test("runCheckOf: a code task gets the base checks after its own check; research
   assert.equal(runCheckOf({ check: "", kind: "research" }, base), "");
   assert.equal(runCheckOf({ check: "ls", kind: "design" }, base), "ls");
   assert.equal(runCheckOf({ check: "ls" }), "ls", "no base set: only its own");
+});
+
+test("a manual pause survives a restart and a drive resume; a drive-guard pause clears", () => {
+  const manual = { ...INBOX_DEFAULTS };
+  recordInboxPause(manual, "user", "Paused in settings", 5);
+  assert.equal(manual.pausedBy, "user");
+  assert.equal(manual.pausedAt, 5);
+  assert.equal(resumeDriveGuardPause(manual), false);
+  assert.equal(manual.paused, true);
+  recordInboxPause(manual, "drive-guard", "18 GB free");
+  assert.equal(manual.pausedBy, "user");
+
+  const guard = { ...INBOX_DEFAULTS };
+  recordInboxPause(guard, "drive-guard", "Paused by drive guard: 18 GB free");
+  assert.equal(guard.pauseReason, "Paused by drive guard: 18 GB free");
+  assert.equal(resumeDriveGuardPause(guard), true);
+  assert.equal(guard.paused, false);
+  assert.equal(guard.pausedBy, undefined);
 });

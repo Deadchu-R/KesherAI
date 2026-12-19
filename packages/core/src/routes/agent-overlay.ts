@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { runsOnPc, type AgentOverlayFrame, type OverlayRunFrame } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
+import { recordInboxPause } from "../task-inbox.js";
 
 /**
  * The agent overlay's data and its two buttons (view model: packages/shared/src/agent-overlay.ts). GET gives what runs
@@ -71,7 +72,7 @@ export async function agentOverlayRoutes(app: FastifyInstance, s: KesherServices
   });
 
   app.post("/api/agent-overlay/pause-all", async () => {
-    s.config.taskInbox.paused = true;
+    recordInboxPause(s.config.taskInbox, "agent-overlay", "Paused with Pause all");
     await s.saveConfig();
     const f = await frame(true);
     const results = await Promise.all(
