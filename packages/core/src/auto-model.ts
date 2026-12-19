@@ -13,7 +13,7 @@ import { engineIdOf, loadSeconds, shortModelName } from "./helper-model.js";
 import { SIDE_PROVIDER } from "./side-engine.js";
 import type { AskJson } from "./tool-router.js";
 import { askWithFallback } from "./auto-pool-ask.js";
-import { decideModel, defaultStrengths, NeedClassifier, nextSticky, NOT_CHAT, type ModelPick, type NeedContext, type RouteCandidate, type StickyChoice, type Strength } from "./model-router.js";
+import { decideModel, defaultStrengths, NeedClassifier, nextSticky, notChatModel, type ModelPick, type NeedContext, type RouteCandidate, type StickyChoice, type Strength } from "./model-router.js";
 
 /** What Auto needs from the app (wired in conversations.ts). */
 export interface AutoModelDeps {
@@ -103,7 +103,7 @@ export class AutoModel {
       return { id, name, where, strengths: own ?? defaultStrengths(id, name), custom: !!own, loaded: true, ...extra };
     };
     const rows: AutoModelRow[] = this.listing.models
-      .filter((m) => (m.category ?? "chat") === "chat" && !isMarkedGone(m.id) && !m.id.startsWith("agent/") && !m.providerId.startsWith("device-") && m.providerId !== SIDE_PROVIDER && !NOT_CHAT.test(m.id) && !/embed/i.test(m.name))
+      .filter((m) => (m.category ?? "chat") === "chat" && !isMarkedGone(m.id) && !m.id.startsWith("agent/") && !m.providerId.startsWith("device-") && m.providerId !== SIDE_PROVIDER && !notChatModel(m.id) && !/embed/i.test(m.name))
       .map((m) => row(m.id, shortModelName(m.name || m.id), m.location === "cloud" ? "cloud" : m.location === "server" ? "server" : "local"));
     const loaded = this.deps.engine()?.loaded();
     const files = (await this.deps.engine()?.localModels().catch(() => [])) ?? [];

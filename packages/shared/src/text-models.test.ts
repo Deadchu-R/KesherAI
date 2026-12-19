@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isTextModelId, textModelsOnly } from "./text-models.js";
+import { isBaseModelId, isTextModelId, textModelsOnly } from "./text-models.js";
 
 test("isTextModelId: chat and code models pass", () => {
   for (const id of [
@@ -49,4 +49,32 @@ test("isTextModelId: speech, audio, live, picture, video, embedding and other no
 
 test("textModelsOnly keeps the order of the text models", () => {
   assert.deepEqual(textModelsOnly(["gemini/models/gemini-2.5-flash-preview-tts", "gemini/models/gemini-2.5-flash", "gemini/gemini-embedding-001", "gemini/gemini-2.5-flash-lite"]), ["gemini/models/gemini-2.5-flash", "gemini/gemini-2.5-flash-lite"]);
+});
+
+test("base (not instruction-tuned) models are not text models for chat or code; their instruct builds are", () => {
+  for (const id of [
+    "nvidia-nim/bigcode/starcoder2-15b",
+    "bigcode/starcoderbase-7b",
+    "openrouter/deepseek/deepseek-coder-6.7b-base",
+    "huggingface/Qwen/Qwen2.5-Coder-7B-Base",
+    "nvidia-nim/google/codegemma-7b",
+    "salesforce/codegen2-7b",
+    "stabilityai/stablecode-3b",
+    "openai/davinci-002",
+    "openai/babbage-002",
+    "local/gpt2",
+    "eleutherai/pythia-12b",
+  ]) assert.equal(isTextModelId(id), false, id);
+  for (const id of [
+    "bigcode/starcoder2-15b-instruct-v0.1",
+    "nvidia-nim/google/codegemma-1.1-7b-it",
+    "deepseek/deepseek-coder-6.7b-instruct",
+    "openrouter/openai/gpt-oss-20b",
+    "openrouter/openai/gpt-5.2",
+    "baseten/meta/llama-3.3-70b-instruct",
+    "opencode/kimi-k2.6",
+    "nvidia-nim/qwen/qwen3-coder-480b-a35b-instruct",
+  ]) assert.equal(isTextModelId(id), true, id);
+  assert.equal(isBaseModelId("bigcode/starcoder2-15b"), true);
+  assert.equal(isBaseModelId("bigcode/starcoder2-15b-instruct"), false);
 });

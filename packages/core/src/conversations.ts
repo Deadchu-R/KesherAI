@@ -1,3 +1,4 @@
+import { isTextModelId } from "@kesher/shared";
 import type { Checkpoints } from "./checkpoints.js";
 import { cloudNeedsToolSearch } from "./cloud-tool-search.js";
 import { UNTRUSTED_RULE } from "./browser-safety.js";
@@ -688,7 +689,7 @@ export class ConversationManager {
       this.chatModelsAt = Date.now();
       void this.deps.registry
         .listAllModels()
-        .then((l) => (this.chatModelIds = l.models.filter((m) => (m.category === "chat" || m.category === "code") && !/embed|whisper|tts|rerank|phonon/i.test(m.providerModelId)).map((m) => m.id)))
+        .then((l) => (this.chatModelIds = l.models.filter((m) => (m.category === "chat" || m.category === "code") && isTextModelId(m.providerModelId) && !/phonon/i.test(m.providerModelId)).map((m) => m.id)))
         .catch(() => undefined);
     }
     const o: DelegateOptions = {

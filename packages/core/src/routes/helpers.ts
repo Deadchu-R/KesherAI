@@ -1,3 +1,4 @@
+import { isTextModelId } from "@kesher/shared";
 import type { FastifyInstance } from "fastify";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
@@ -135,7 +136,7 @@ export async function helperRoutes(app: FastifyInstance, s: KesherServices): Pro
   app.get("/api/helpers/settings", async () => {
     const h = s.config.helpers;
     const [explain, listing] = await Promise.all([helpers().explain(), s.registry.listAllModels().catch(() => ({ models: [] as Array<{ id: string; category?: string; providerModelId: string }> }))]);
-    const models = listing.models.filter((m) => (m.category === "chat" || m.category === "code") && !/embed|whisper|tts|rerank/i.test(m.providerModelId)).map((m) => m.id).slice(0, 200);
+    const models = listing.models.filter((m) => (m.category === "chat" || m.category === "code") && isTextModelId(m.providerModelId)).map((m) => m.id).slice(0, 200);
     const mine = [
       ...(s.personas?.now() ?? []).filter((p) => p.agentWhen).map((p) => ({ name: p.name, description: p.agentWhen!, source: "persona" as const, model: p.modelId ?? "inherit", icon: p.icon })),
       ...s.library.listProjects().flatMap((p) => (p.workspace ? projectAgents(p.workspace, true).map((a: AgentDef) => ({ name: a.name, description: a.description, source: "project" as const, project: p.id, projectName: p.name, file: a.file, model: a.model ?? a.tier ?? "inherit", instructions: a.instructions, tools: a.tools, background: !!a.background, maxTurns: a.maxTurns, maxMinutes: a.maxMinutes })) : [])),

@@ -4,6 +4,7 @@
  * provider's own page because free tiers change), its privacy terms, its default limits, and the rules that keep every
  * call free: no card is needed on any of them, and a model that costs money is never used.
  */
+import { isTextModelId } from "@kesher/shared";
 
 /** Text in both languages. */
 export interface Bilingual {
@@ -179,9 +180,6 @@ export interface ListedModel {
   reason?: string;
 }
 
-/** Models that are not for chat (speech, embeddings, safety filters). */
-const NOT_CHAT = /whisper|tts|embed|rerank|guard|moderation|orpheus|ocr|image|flux|stable-diffusion/i;
-
 /**
  * Reads a provider's model list and marks the free ones.
  *
@@ -198,7 +196,8 @@ export function parseModelList(providerId: string, json: unknown): ListedModel[]
     // chat calls use and what the picker shows (Roee 04.12 saw only UUIDs).
     const named = typeof m.name === "string" && /^@(cf|hf)\//.test(m.name);
     const id = named ? (m.name as string) : typeof m.id === "string" ? m.id : typeof m.name === "string" ? m.name : "";
-    if (!id || NOT_CHAT.test(id)) continue;
+    // Not for chat (speech, embeddings, safety filters, pictures, base models): the one shared list.
+    if (!id || !isTextModelId(id)) continue;
     const pricing = m.pricing as { prompt?: unknown; completion?: unknown } | undefined;
     const price = (v: unknown) => (v === undefined || v === null || v === "" ? 0 : Number(v));
     const priced = !!pricing && (price(pricing.prompt) > 0 || price(pricing.completion) > 0 || Number.isNaN(price(pricing.prompt)) || Number.isNaN(price(pricing.completion)));

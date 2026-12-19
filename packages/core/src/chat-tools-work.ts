@@ -3,6 +3,7 @@
  * split_across_computers (a task in independent parts runs on the user's other computers too). Moved out of
  * conversations.ts (t7) as plain functions that take the manager's services.
  */
+import { isTextModelId } from "@kesher/shared";
 import { type AgentTool } from "@kesher/agent";
 import { pickForHardware, runSplit, type RemoteLoad, type SplitWorker } from "./split-task.js";
 import { modelTurnFor } from "./model-turn.js";
@@ -62,7 +63,7 @@ export function splitTools(deps: ConversationDeps, defaultChatModel: () => strin
   notes.push(
     `The user has other computers connected (My devices: ${devices.map(({ provider }) => provider.name.replace(/\s*\(your computer\)$/i, "")).join(", ")}). For a big task that splits into independent parts (several chapters, files, translations, research questions, variations), or when the user asks to split work across computers, use split_across_computers: give each part full instructions and the shared context; then join the parts into one answer.`,
   );
-  const chatLike = (m: { category: string; providerModelId: string }) => (m.category === "chat" || m.category === "code") && !/embed|whisper|tts|rerank/i.test(m.providerModelId);
+  const chatLike = (m: { category: string; providerModelId: string }) => (m.category === "chat" || m.category === "code") && isTextModelId(m.providerModelId);
   // Computers that could not take parts this time, and why (said in the result, so nobody wonders why only one computer worked).
   let skipped: string[] = [];
   const workers = async (signal: AbortSignal): Promise<SplitWorker[]> => {
