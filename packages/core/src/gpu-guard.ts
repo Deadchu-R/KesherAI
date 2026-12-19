@@ -253,6 +253,16 @@ export function cpuStage(r: SystemReading, cfg: Pick<GuardConfig, "maxCpuPercent
   return order[Math.max(rank[a], rank[b])]!;
 }
 
+/** The reason new work waits, with the time it started (the last one, kept even when the hold ends). */
+export interface HoldReason {
+  /** Why work waits ("hot", "memory", "processor", "pause", "game"). */
+  why: string;
+  /** When it started (ms since epoch). */
+  since: number;
+  /** The sentence for a screen, in both languages (e.g. "paused: hot"). */
+  label: HeavyLabel;
+}
+
 /** What Settings and the status bar show. */
 export interface GuardStatus {
   config: GuardConfig;
