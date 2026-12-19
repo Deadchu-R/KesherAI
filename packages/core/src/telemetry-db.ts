@@ -28,7 +28,8 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS telemetry (
   surface TEXT NOT NULL,
   usage TEXT NOT NULL,
   tokens INTEGER NOT NULL
-)`;
+);
+CREATE INDEX IF NOT EXISTS telemetry_at ON telemetry(at)`;
 
 /**
  * The token count inside an Anthropic usage object (`input_tokens`), 0 when absent.

@@ -76,3 +76,22 @@ test("cacheRead measures the real answers' cache reads and the controlled model 
   assert.equal(db.cacheRead(2_000).calls, 0);
   assert.equal(db.cacheRead(2_000).hitRatio, 0);
 });
+
+test("the telemetry table has an index on its time, so cacheRead's window does not scan every row", async () => {
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { DatabaseSync } = await import("node:sqlite");
+  const dir = await mkdtemp(join(tmpdir(), "telemetry-"));
+  try {
+    const file = join(dir, "t.db");
+    const db = new TelemetryDb(file);
+    db.close();
+    const raw = new DatabaseSync(file);
+    const plan = raw.prepare("EXPLAIN QUERY PLAN SELECT surface, usage FROM telemetry WHERE surface IN ('main') AND at >= ?").all(0) as Array<{ detail: string }>;
+    raw.close();
+    assert.ok(plan.some((p) => /telemetry_at/.test(p.detail)), JSON.stringify(plan));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
