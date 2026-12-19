@@ -1,0 +1,456 @@
+{
+ "group": "הגדרות · Settings",
+ "now": "2026-12-18T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/startup",
+   "method": "GET",
+   "json": {
+    "parts": [
+     {
+      "id": "ui",
+      "he": "הממשק",
+      "en": "The interface",
+      "whatHe": "השרת המקומי שמגיש את הדפים ואת הצ'אט.",
+      "whatEn": "The local server that serves the pages and the chat.",
+      "ramMb": 250,
+      "modes": [
+       "boot"
+      ],
+      "default": "boot",
+      "lockedHe": "הליבה: בלעדיה אין ממשק, אין גישה מהטלפון ואין חיבור לכלים, ולכן היא תמיד עולה בהדלקה.",
+      "lockedEn": "The core: without it there is no interface, no phone access and no tools, so it always starts at start-up.",
+      "mode": "boot"
+     },
+     {
+      "id": "remote",
+      "he": "גישה מרחוק",
+      "en": "Remote access",
+      "whatHe": "הטלפון והשעון מתחברים למחשב.",
+      "whatEn": "The phone and the watch connect to the computer.",
+      "ramMb": 40,
+      "modes": [
+       "boot"
+      ],
+      "default": "boot",
+      "lockedHe": "הליבה: בלעדיה אין ממשק, אין גישה מהטלפון ואין חיבור לכלים, ולכן היא תמיד עולה בהדלקה.",
+      "lockedEn": "The core: without it there is no interface, no phone access and no tools, so it always starts at start-up.",
+      "mode": "boot"
+     },
+     {
+      "id": "connector",
+      "he": "המחבר",
+      "en": "The connector",
+      "whatHe": "מחבר את הכלים, התוספים והמחשבים האחרים.",
+      "whatEn": "Connects the tools, the plugins and your other computers.",
+      "ramMb": 30,
+      "modes": [
+       "boot"
+      ],
+      "default": "boot",
+      "lockedHe": "הליבה: בלעדיה אין ממשק, אין גישה מהטלפון ואין חיבור לכלים, ולכן היא תמיד עולה בהדלקה.",
+      "lockedEn": "The core: without it there is no interface, no phone access and no tools, so it always starts at start-up.",
+      "mode": "boot"
+     },
+     {
+      "id": "chat-model",
+      "he": "מודל הצ'אט האחרון",
+      "en": "The last chat model",
+      "whatHe": "המודל המקומי שהיה טעון בפעם הקודמת. בשימוש הראשון: נטען עם ההודעה הראשונה.",
+      "whatEn": "The local model loaded last time. On first use: it loads with the first message.",
+      "ramMb": 9716,
+      "modes": [
+       "boot",
+       "first-use"
+      ],
+      "default": "first-use",
+      "mode": "first-use"
+     },
+     {
+      "id": "comfyui",
+      "he": "מנוע התמונות (ComfyUI)",
+      "en": "Image engine (ComfyUI)",
+      "whatHe": "יוצר תמונות ווידאו. כבוי: לא עולה לבד, גם לא לעבודה.",
+      "whatEn": "Makes pictures and video. Off: never starts by itself, not even for a job.",
+      "ramMb": 1500,
+      "modes": [
+       "boot",
+       "first-use",
+       "off"
+      ],
+      "default": "first-use",
+      "mode": "first-use"
+     },
+     {
+      "id": "telegram",
+      "he": "בוט הטלגרם",
+      "en": "Telegram bot",
+      "whatHe": "מקבל הודעות מטלגרם, כשהוא מוגדר.",
+      "whatEn": "Receives messages from Telegram, when it is set up.",
+      "ramMb": 20,
+      "modes": [
+       "boot",
+       "off"
+      ],
+      "default": "boot",
+      "mode": "boot"
+     },
+     {
+      "id": "travel",
+      "he": "מעקב טיסות ומלונות",
+      "en": "Flight and hotel watches",
+      "whatHe": "בודק מחירים לפי המעקבים שלך.",
+      "whatEn": "Checks prices for your watches.",
+      "ramMb": 30,
+      "modes": [
+       "boot",
+       "off"
+      ],
+      "default": "boot",
+      "mode": "off"
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "StartupSectionLink",
+   "title": "הגדרות › מה עולה בהדלקה מקישור ישיר (#/settings/computer/startup): הדף גולל לאזור, שלושה רכיבי ליבה נעולים, ComfyUI בשימוש הראשון, מעקב טיסות כבוי",
+   "titleEn": "Settings › What starts at start-up from its direct link: the page scrolls to it, three core parts locked, ComfyUI on first use, flight watches off",
+   "route": "#/settings/computer/startup",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "steps": [
+    {
+     "wait": "#startup .seg-pills"
+    },
+    {
+     "top": "#startup"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "StartupSectionEn",
+   "title": "מה עולה בהדלקה באנגלית: What starts at start-up, At start-up / On first use / Off, הזיכרון כ-LTR",
+   "titleEn": "What starts at start-up in English: At start-up / On first use / Off, the memory as LTR",
+   "route": "#/settings/computer/startup",
+   "locale": "en",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "steps": [
+    {
+     "wait": "#startup .seg-pills"
+    },
+    {
+     "top": "#startup"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "StartupSectionLoading",
+   "title": "מה עולה בהדלקה בטעינה: הכותרת וההסבר מיד, \"טוען…\" עד שהמחשב עונה",
+   "titleEn": "What starts at start-up while loading: the title and explanation at once, \"Loading…\" until the PC answers",
+   "route": "#/settings/computer/startup",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/startup",
+     "method": "GET",
+     "json": {
+      "parts": []
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": "#startup [aria-busy=true]"
+    },
+    {
+     "top": "#startup"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "StartupSectionSaving",
+   "title": "שומר: נבחר \"כבוי\" למנוע התמונות, כל המתגים אפורים (באותו גודל) עד שהמחשב שומר",
+   "titleEn": "Saving: Off picked for the image engine, every switch greyed (same size) until the PC saves",
+   "route": "#/settings/computer/startup",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/startup",
+     "method": "PUT",
+     "json": {
+      "parts": []
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": "#startup .seg-pills"
+    },
+    {
+     "top": "#startup"
+    },
+    {
+     "click": "#startup .seg-pills[aria-label*='ComfyUI'] button:nth-child(3)"
+    },
+    {
+     "wait": "#startup .seg-pills button[disabled]"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "StartupSectionSaved",
+   "title": "נשמר: מנוע התמונות על \"כבוי\" והודעה \"נשמר. ישפיע בהדלקה הבאה של קשר.\"",
+   "titleEn": "Saved: the image engine on Off and the note \"Saved. It takes effect the next time KesherAI starts.\"",
+   "route": "#/settings/computer/startup",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/startup",
+     "method": "PUT",
+     "json": {
+      "parts": [
+       {
+        "id": "ui",
+        "he": "הממשק",
+        "en": "The interface",
+        "whatHe": "השרת המקומי שמגיש את הדפים ואת הצ'אט.",
+        "whatEn": "The local server that serves the pages and the chat.",
+        "ramMb": 250,
+        "modes": [
+         "boot"
+        ],
+        "default": "boot",
+        "lockedHe": "הליבה: בלעדיה אין ממשק, אין גישה מהטלפון ואין חיבור לכלים, ולכן היא תמיד עולה בהדלקה.",
+        "lockedEn": "The core: without it there is no interface, no phone access and no tools, so it always starts at start-up.",
+        "mode": "boot"
+       },
+       {
+        "id": "remote",
+        "he": "גישה מרחוק",
+        "en": "Remote access",
+        "whatHe": "הטלפון והשעון מתחברים למחשב.",
+        "whatEn": "The phone and the watch connect to the computer.",
+        "ramMb": 40,
+        "modes": [
+         "boot"
+        ],
+        "default": "boot",
+        "lockedHe": "הליבה: בלעדיה אין ממשק, אין גישה מהטלפון ואין חיבור לכלים, ולכן היא תמיד עולה בהדלקה.",
+        "lockedEn": "The core: without it there is no interface, no phone access and no tools, so it always starts at start-up.",
+        "mode": "boot"
+       },
+       {
+        "id": "connector",
+        "he": "המחבר",
+        "en": "The connector",
+        "whatHe": "מחבר את הכלים, התוספים והמחשבים האחרים.",
+        "whatEn": "Connects the tools, the plugins and your other computers.",
+        "ramMb": 30,
+        "modes": [
+         "boot"
+        ],
+        "default": "boot",
+        "lockedHe": "הליבה: בלעדיה אין ממשק, אין גישה מהטלפון ואין חיבור לכלים, ולכן היא תמיד עולה בהדלקה.",
+        "lockedEn": "The core: without it there is no interface, no phone access and no tools, so it always starts at start-up.",
+        "mode": "boot"
+       },
+       {
+        "id": "chat-model",
+        "he": "מודל הצ'אט האחרון",
+        "en": "The last chat model",
+        "whatHe": "המודל המקומי שהיה טעון בפעם הקודמת. בשימוש הראשון: נטען עם ההודעה הראשונה.",
+        "whatEn": "The local model loaded last time. On first use: it loads with the first message.",
+        "ramMb": 9716,
+        "modes": [
+         "boot",
+         "first-use"
+        ],
+        "default": "first-use",
+        "mode": "first-use"
+       },
+       {
+        "id": "comfyui",
+        "he": "מנוע התמונות (ComfyUI)",
+        "en": "Image engine (ComfyUI)",
+        "whatHe": "יוצר תמונות ווידאו. כבוי: לא עולה לבד, גם לא לעבודה.",
+        "whatEn": "Makes pictures and video. Off: never starts by itself, not even for a job.",
+        "ramMb": 1500,
+        "modes": [
+         "boot",
+         "first-use",
+         "off"
+        ],
+        "default": "first-use",
+        "mode": "off"
+       },
+       {
+        "id": "telegram",
+        "he": "בוט הטלגרם",
+        "en": "Telegram bot",
+        "whatHe": "מקבל הודעות מטלגרם, כשהוא מוגדר.",
+        "whatEn": "Receives messages from Telegram, when it is set up.",
+        "ramMb": 20,
+        "modes": [
+         "boot",
+         "off"
+        ],
+        "default": "boot",
+        "mode": "boot"
+       },
+       {
+        "id": "travel",
+        "he": "מעקב טיסות ומלונות",
+        "en": "Flight and hotel watches",
+        "whatHe": "בודק מחירים לפי המעקבים שלך.",
+        "whatEn": "Checks prices for your watches.",
+        "ramMb": 30,
+        "modes": [
+         "boot",
+         "off"
+        ],
+        "default": "boot",
+        "mode": "off"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "#startup .seg-pills"
+    },
+    {
+     "top": "#startup"
+    },
+    {
+     "click": "#startup .seg-pills[aria-label*='ComfyUI'] button:nth-child(3)"
+    },
+    {
+     "wait": ".toast"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "StartupSectionRefused",
+   "title": "השמירה נדחתה (400): המתג חוזר למה שהיה וההודעה אומרת למה",
+   "titleEn": "The save refused (400): the switch stays as it was and the note says why",
+   "route": "#/settings/computer/startup",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/startup",
+     "method": "PUT",
+     "status": 400,
+     "json": {
+      "error": "This part does not offer that mode."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "#startup .seg-pills"
+    },
+    {
+     "top": "#startup"
+    },
+    {
+     "click": "#startup .seg-pills[aria-label*='ComfyUI'] button:nth-child(3)"
+    },
+    {
+     "wait": ".toast"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "StartupSearch",
+   "title": "חיפוש בהגדרות \"הדלקה\": קישור ישיר \"מה עולה בהדלקה\" לפני הקטגוריה \"המחשב וכרטיס המסך\"",
+   "titleEn": "Settings search \"start-up\": a direct \"What starts at start-up\" link before the \"Computer and graphics card\" category",
+   "route": "#/settings/computer",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "steps": [
+    {
+     "wait": ".settings-page input[type=search]"
+    },
+    {
+     "fill": ".settings-page input[type=search]",
+     "value": "הדלקה"
+    },
+    {
+     "wait": ".settings-found a[href='#/settings/computer/startup']"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "StartupSearchEn",
+   "title": "חיפוש בהגדרות באנגלית \"startup\": הקישור הישיר What starts at start-up",
+   "titleEn": "Settings search in English \"startup\": the direct What starts at start-up link",
+   "route": "#/settings/computer",
+   "locale": "en",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "steps": [
+    {
+     "wait": ".settings-page input[type=search]"
+    },
+    {
+     "fill": ".settings-page input[type=search]",
+     "value": "startup"
+    },
+    {
+     "wait": ".settings-found a[href='#/settings/computer/startup']"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  }
+ ]
+}
