@@ -10,7 +10,7 @@
  *
  * @packageDocumentation
  */
-import { readFile } from "node:fs/promises";
+import { open } from "node:fs/promises";
 import { join } from "node:path";
 import { loadPathRules, type PathRule } from "./path-rules.js";
 import { sanitizeInstructionText } from "@kesher/shared";
@@ -57,6 +57,27 @@ export async function readAcpProjectContext(workspace: string, opts: AcpServerOp
   return { workspace, agentsMd, pathRules, skills };
 }
 
+/** How much of a SKILL.md is read for its frontmatter (bytes from its start). */
+export const SKILL_HEAD_BYTES = 64 * 1024;
+
+/**
+ * Reads at most the first `max` bytes of a file as UTF-8 (a character cut at the end becomes U+FFFD).
+ *
+ * @param path - The file.
+ * @param max - The most bytes to read.
+ * @returns The text.
+ */
+export async function readHead(path: string, max: number): Promise<string> {
+  const fh = await open(path, "r");
+  try {
+    const buf = Buffer.alloc(max);
+    const { bytesRead } = await fh.read(buf, 0, max, 0);
+    return buf.subarray(0, bytesRead).toString("utf8");
+  } finally {
+    await fh.close();
+  }
+}
+
 /**
  * Discovers SKILL.md skills in the workspace's conventional skill folders plus any extra roots. Mirrors
  * `@kesher/skills.discoverSkills` but returns only the summary fields an ACP client needs (no absolute
@@ -69,7 +90,8 @@ async function discoverWorkspaceSkills(workspace: string, extraRoots: string[]):
     const entries = await import("node:fs/promises").then((m) => m.readdir(root, { withFileTypes: true }).catch(() => []));
     for (const entry of entries) {
       if (!entry.isDirectory()) continue;
-      const text = await readFile(join(root, entry.name, "SKILL.md"), "utf8").catch(() => undefined);
+      // Only the start is read: the frontmatter is at the top, and a huge SKILL.md must not be read whole.
+      const text = await readHead(join(root, entry.name, "SKILL.md"), SKILL_HEAD_BYTES).catch(() => undefined);
       if (!text) continue;
       const fm = parseSimpleFrontmatter(sanitizeInstructionText(text, `${entry.name}/SKILL.md`).text);
       const name = fm.name || entry.name;
