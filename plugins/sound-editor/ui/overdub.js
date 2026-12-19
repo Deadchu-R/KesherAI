@@ -80,3 +80,19 @@ export function overdubStart(head, length) {
 export function takeFits(samplesSoFar, block, rate) {
   return samplesSoFar + block <= MAX_TAKE_SECONDS * rate;
 }
+
+/**
+ * A take recorded over the sound, as a track of its own (Reaper's and GarageBand's take on a new track) instead of mixed
+ * into the sound: it can be moved, muted and given effects, and the sound under it stays as it was.
+ *
+ * @param take - The aligned take, one Float32Array per channel ({@link alignTake}).
+ * @param at - Where it starts in the sound (samples; {@link overdubStart}).
+ * @param n - The take's number, for its name.
+ * @param he - A Hebrew name.
+ * @returns The track's fields (the caller adds its id); null for an empty take.
+ */
+export function overdubTrack(take, at, n, he = false) {
+  if (!Array.isArray(take) || !take.length || !take[0]?.length) return null;
+  const name = he ? `הקלטה ${n}` : `Take ${n}`;
+  return { name, samples: take, src: take, fx: [], at: Math.max(0, Math.round(Number(at) || 0)), muted: false };
+}

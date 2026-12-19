@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 // @ts-expect-error plain browser module, no types
-import { alignTake, latencySamples, MAX_SHIFT_MS, MAX_TAKE_SECONDS, moveSound, overdubStart, takeFits } from "../../../plugins/sound-editor/ui/overdub.js";
+import { alignTake, latencySamples, overdubTrack, MAX_SHIFT_MS, MAX_TAKE_SECONDS, moveSound, overdubStart, takeFits } from "../../../plugins/sound-editor/ui/overdub.js";
 import { readWav, writeWav } from "./sound-automate-tool.js";
 import { soundAlignTools } from "./sound-align-tool.js";
 import { groupOfTool } from "./chat-tool-groups.js";
@@ -83,4 +83,19 @@ test("sound_align writes a new file moved later or earlier and says what is wron
 test("sound_align is offered only with the Sound editor, and sits in the audio group", () => {
   assert.deepEqual(soundAlignTools({ fileOf: () => undefined }), []);
   assert.equal(groupOfTool("sound_align"), "audio");
+});
+
+test("overdubTrack: a take on a track of its own at the overdub's start, named by its number; an empty take is none", () => {
+  const take = [new Float32Array([0.1, 0.2]), new Float32Array([0.3, 0.4])];
+  const t = overdubTrack(take, 480.4, 2);
+  assert.equal(t.name, "Take 2");
+  assert.equal(t.at, 480);
+  assert.equal(t.samples, take);
+  assert.equal(t.src, take);
+  assert.deepEqual(t.fx, []);
+  assert.equal(t.muted, false);
+  assert.equal(overdubTrack(take, -5, 1, true).name, "הקלטה 1");
+  assert.equal(overdubTrack(take, -5, 1).at, 0);
+  assert.equal(overdubTrack([new Float32Array(0)], 0, 1), null);
+  assert.equal(overdubTrack(null, 0, 1), null);
 });
