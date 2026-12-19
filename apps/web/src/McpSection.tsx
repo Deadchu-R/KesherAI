@@ -5,6 +5,7 @@ import { toast } from "./library";
 import { signInConnector } from "./chat/ConnectorSignInCard";
 import { McpSignInCard } from "./chat/McpSignInCard";
 import { asleepBadge, checkConnectorUrl, connectorId, signInLine, type SignInInfo } from "./chat/connector-sign-in";
+import { unrealMcpGateText, type UnrealMcpGate } from "./unreal-mcp-view";
 import { clipboardWrite } from "./clipboard";
 import { startPolling } from "./poll";
 
@@ -64,7 +65,10 @@ export function McpSection() {
   const [open, setOpen] = useState<string | null>(null);
   const [gh, setGh] = useState<{ configured: boolean; connected: boolean; login: string | null } | null>(null);
   const [ghDialog, setGhDialog] = useState(false);
+  const [gate, setGate] = useState<UnrealMcpGate | null>(null);
   useEffect(() => void api<{ configured: boolean; connected: boolean; login: string | null }>("/api/github").then(setGh, () => undefined), []);
+  // GE-7 version gate: which Unreal engines on this computer are 5.8+ (the engine's own MCP server).
+  useEffect(() => void api<UnrealMcpGate>("/api/unreal/mcp-gate").then(setGate, () => undefined), []);
   const load = () => api<{ servers: Server[]; presets: Preset[] }>("/api/mcp").then((r) => { setServers(r.servers); setPresets(r.presets); }, () => undefined);
   /** Adds the official GitHub MCP server with the account signed in above (Settings › Connections › GitHub). */
   const addGitHub = async () => {
@@ -154,6 +158,25 @@ export function McpSection() {
         <button type="button" className="mcp-add-url" onClick={() => setAdding("custom")}>{L("הוסף מחבר לפי כתובת", "Add a connector by URL")}</button>
         <button type="button" onClick={() => setAdding("import")}>{t("mcpImport")}</button>
       </div>
+      {gate && (() => {
+        const txt = unrealMcpGateText(gate, getLocale() === "he");
+        return (
+          <div className="stack small" style={{ marginTop: 8 }}>
+            <b>{txt.title}</b>
+            <span className="muted">{txt.message}</span>
+            {gate.engines.length > 0 && (
+              <div className="row wrap">
+                {gate.engines.map((e) => (
+                  <span key={`${e.version}-${e.kind}`} className={"small" + (e.mcp ? "" : " muted")}>
+                    {e.mcp ? "✅" : "▫️"} {e.version}
+                    {e.kind === "source" ? L(" (מקור)", " (source)") : ""}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
       <FoundInOtherApps onAdded={load} />
       <GoogleApps />
 
