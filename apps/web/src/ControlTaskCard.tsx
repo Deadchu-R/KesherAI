@@ -30,6 +30,7 @@ const STATUS: Record<ControlTaskView["status"], () => string> = {
 export function ControlTaskCard({ task, enabled, onChange }: { task: ControlTaskView | null | undefined; enabled: boolean; onChange: () => void }) {
   const [goal, setGoal] = useState("");
   const [apps, setApps] = useState("");
+  const [mode, setMode] = useState<"drive" | "dry-run" | "guide">("drive");
   const [answer, setAnswer] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -68,7 +69,7 @@ export function ControlTaskCard({ task, enabled, onChange }: { task: ControlTask
   };
   const start = () =>
     send(async () => {
-      await api("/api/control/tasks", { method: "POST", body: { goal: goal.trim(), apps: parseApps(apps) } });
+      await api("/api/control/tasks", { method: "POST", body: { goal: goal.trim(), apps: parseApps(apps), ...(mode !== "drive" ? { mode } : {}) } });
       setGoal("");
     });
   const reply = (text = answer.trim()) =>
@@ -91,6 +92,11 @@ export function ControlTaskCard({ task, enabled, onChange }: { task: ControlTask
         <textarea className="ct-goal" rows={2} dir="auto" maxLength={2000} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder={L("למשל: להתקין את Unreal 5.5 מה־Epic Launcher", "e.g. Install Unreal 5.5 from the Epic launcher")} aria-label={L("המשימה", "The task")} />
         <input dir="ltr" value={apps} onChange={(e) => setApps(e.target.value)} placeholder="EpicGamesLauncher, notepad" aria-label={L("אפליקציות שמותר לו לפעול בהן (בפסיקים)", "Apps it may act in (commas)")} />
         <p className="muted small" dir="auto">{L("אפליקציה שלא כתובה כאן — ישאל אותך קודם.", "For an app not named here, it asks you first.")}</p>
+        <select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)} aria-label={L("איך לעבוד", "How it works")}>
+          <option value="drive">{L("לבצע", "Do it")}</option>
+          <option value="dry-run">{L("רק להראות מה היה עושה", "Only show what it would do")}</option>
+          <option value="guide">{L("להדריך אותי (אני לוחץ)", "Guide me (I click)")}</option>
+        </select>
         <button type="button" className="primary" disabled={busy || !enabled || !goal.trim()} onClick={() => void start()}>
           {L("התחל", "Start")}
         </button>
@@ -143,6 +149,7 @@ export function ControlTaskCard({ task, enabled, onChange }: { task: ControlTask
                 <span dir="auto">
                   <b dir="ltr">{s.n}.</b> {getLocale() === "he" ? stepWordHe(s.action) : s.action}
                   {s.note ? <span className="muted"> — {s.note}</span> : null}
+                  {s.ms !== undefined && s.ms >= 1000 ? <span className="muted" dir="ltr"> · {(s.ms / 1000).toFixed(1)} s</span> : null}
                 </span>
               </li>
             ))}

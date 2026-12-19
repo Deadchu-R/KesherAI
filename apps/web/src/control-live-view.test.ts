@@ -34,6 +34,8 @@ test("the apps box of a computer task gives clean process names", () => {
 test("a computer task's steps read in Hebrew, keeping the app's own labels", () => {
   assert.equal(stepWordHe('press Button "Library"'), 'לחיצה על Button "Library"');
   assert.equal(stepWordHe("keys ctrl+s"), "מקשים: ctrl+s");
+  assert.equal(stepWordHe('would press Button "Library"'), 'היה עושה: לחיצה על Button "Library"');
+  assert.equal(stepWordHe("you: keys f5"), "אתה: מקשים: f5");
   assert.equal(stepWordHe("wait 10 s"), "המתנה 10 שניות");
   assert.equal(stepWordHe("something new"), "something new");
 });

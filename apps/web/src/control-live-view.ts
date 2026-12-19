@@ -30,7 +30,9 @@ export interface ControlTaskView {
   status: "running" | "done" | "failed" | "needs-you" | "stopped";
   step: number;
   maxSteps: number;
-  steps: Array<{ n: number; action: string; note: string; ok: boolean; shotThumb?: string }>;
+  steps: Array<{ n: number; action: string; note: string; ok: boolean; ms?: number; shotThumb?: string }>;
+  /** drive (absent), dry-run or guide. */
+  mode?: "dry-run" | "guide";
   summary: string;
   lastShot?: string;
   question?: string;
@@ -92,6 +94,9 @@ const STEP_HE: Array<[RegExp, string]> = [
  * @param action - The step as the server wrote it, e.g. `press Button "Library"`.
  */
 export function stepWordHe(action: string): string {
+  // A dry run's "would …" and a guided step's "you: …" (r-20261219-39) keep their prefix in Hebrew.
+  if (action.startsWith("would ")) return `היה עושה: ${stepWordHe(action.slice(6))}`;
+  if (action.startsWith("you: ")) return `אתה: ${stepWordHe(action.slice(5))}`;
   const hit = STEP_HE.find(([re]) => re.test(action));
   return hit ? action.replace(hit[0], hit[1]) : action;
 }
