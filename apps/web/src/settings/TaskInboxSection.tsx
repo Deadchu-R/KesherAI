@@ -16,6 +16,7 @@ import { inboxSummaryPath } from "../inbox-delta";
 import { keepIfSame } from "../poll";
 import { WeeklyScheduleEditor } from "../WeeklyScheduleEditor";
 import { StuckStopRow } from "./StuckStopRow";
+import { WorkModeCard } from "./WorkModeCard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -502,6 +503,7 @@ export function TaskInboxSection() {
           <span className="muted">{L("אם שיחת הניהול עבדה לפני ש-KesherAI הופעל מחדש ולא חזרה תוך 10 דקות, KesherAI מפעיל אותה שוב כריצת Claude Code ברקע, עד שעתיים, על המנוי שלך.", "If the lead session was working before KesherAI restarted and is not back within 10 minutes, KesherAI starts it again as a background Claude Code run, up to two hours, on your plan.")}</span>
         </span>
       </label>
+      <WorkModeCard />
       <p className="small muted">{L('"כבה" עוצר גם את המשיכה מ-GitHub, מיד.', '"Off" also stops fetching from GitHub, at once.')}</p>
 
       <h3>✦ Antigravity</h3>

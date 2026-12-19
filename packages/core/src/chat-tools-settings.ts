@@ -5,7 +5,7 @@
  * keys, remote control, permissions and business settings never can (they stay in Settings).
  */
 import type { AgentTool } from "@kesher/agent";
-import { CODEX_DEFAULTS, CODEX_EFFORTS, isCodexModel } from "@kesher/shared";
+import { CODEX_DEFAULTS, CODEX_EFFORTS, isCodexModel, nextClockTime, WORK_MODE_MAX_AGENTS } from "@kesher/shared";
 import type { KesherConfig } from "./config.js";
 
 /** One setting the chat may change: what it means, and how a value is checked. */
@@ -59,6 +59,16 @@ export const SETTABLE: Record<string, Settable> = {
   "notifications.minSeconds": int("Notify only for work that took at least this many seconds.", 0, 86_400),
   "notifications.includeText": bool("Put the start of the answer in the notification."),
   "taskInbox.leadAutoResume": bool("Start the lead session again, as a Claude Code run on this PC (uses the Claude plan), when it does not come back after KesherAI restarts."),
+  "taskInbox.workMode.on": bool("Continuous work mode: keep the set number of agents working (it turns itself off at its end time). מצב עבודה רציפה."),
+  "taskInbox.workMode.agents": int("Continuous work mode: how many agents work at once.", 1, WORK_MODE_MAX_AGENTS),
+  "taskInbox.workMode.until": {
+    about: 'Continuous work mode: when it ends, "HH:MM" (the next such time), or "" for no end. שעת סיום.',
+    check: (v) => {
+      if (v === "" || v === null) return { value: undefined };
+      const ms = typeof v === "string" ? nextClockTime(v, Date.now()) : undefined;
+      return ms ? { value: ms } : { error: 'Give a time like "15:00", or "" for no end.' };
+    },
+  },
   "taskInbox.codex.model": codexModel(`Codex task model (default ${CODEX_DEFAULTS.model}; empty uses the CLI default). מודל Codex למשימות.`, (v) => /^[\w.:/-]{1,80}$/.test(v)),
   "taskInbox.codex.effort": codexEffort(`Codex task reasoning (low, medium, high; default ${CODEX_DEFAULTS.effort}). רמת חשיבה למשימות Codex.`),
   "taskInbox.codex.askModel": codexModel("Codex quick-answer model (empty uses the task model). מודל Codex לתשובות מהירות.", isCodexModel),

@@ -224,6 +224,8 @@ export interface KesherServices {
   leadMorning?: import("./lead-morning.js").LeadMorning;
   /** Night watchdog: checks the lead session every 2 h between 23:00–08:00 and wakes it if dead (night-lead-watchdog.ts). */
   nightLeadWatchdog?: import("./night-lead-watchdog.js").NightLeadWatchdog;
+  /** Continuous work mode (work-mode-keeper.ts): N agents working until an end time. */
+  workMode?: import("./work-mode-keeper.js").WorkModeKeeper;
   /** The link to the Kesher Cloud hub (off until the user turns it on). */
   hub?: HubClient;
   /** The "was the PC down?" record (pc-alive.ts): when it was down, why, and the last few. */

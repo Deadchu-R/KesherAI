@@ -1,6 +1,6 @@
 import { dataLayout } from "./data-drive.js";
 import { findLeftovers } from "./retention.js";
-import { cleanStepEdit, STEP_EDIT_MAX, stepRulesOf, tierOfVerdict, withStepRule, type StepRule, designTaskKey, findOpenDesignProposal, findOpenDesignTask, mergeDesignGoal, planDesignDedupe } from "@kesher/shared";
+import { cleanStepEdit, STEP_EDIT_MAX, stepRulesOf, tierOfVerdict, withStepRule, type StepRule, designTaskKey, findOpenDesignProposal, findOpenDesignTask, mergeDesignGoal, planDesignDedupe, WORK_MODE_EXECUTORS, type WorkCandidate, type WorkLane, type WorkModeExecutor } from "@kesher/shared";
 import { createHash, randomBytes } from "node:crypto";
 import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
@@ -5741,6 +5741,48 @@ export class TaskInbox {
   /** The lines now: the task ids per executor, first in line first. */
   queues(): Record<QueueExecutor, string[]> {
     return { antigravity: this.lines.ids("antigravity"), local: this.lines.ids("local") };
+  }
+
+  /**
+   * Continuous work mode's look (shared work-mode.ts): each executor it may fill with its lanes, what runs and what of
+   * its own waits, the waiting tasks in line order, and whether a task may move to an executor (the same safety rules
+   * as a quota move: relay, training, size, private data; Codex's and Claude Code's own rules).
+   */
+  async workSnapshot(): Promise<{ lanes: WorkLane[]; candidates: WorkCandidate[]; fits: (id: string, to: WorkModeExecutor) => boolean }> {
+    await this.load();
+    const active = (t: InboxTaskView) => t.status === "running" || t.status === "needs-approval";
+    const waits = (t: InboxTaskView) => t.status === "waiting" || (t.status === "deferred-quota" && (t.retryAt ?? 0) <= this.now());
+    // An executor's room for a plain code task (a task on no executor of these, so none counts as its own).
+    const rooms = this.failoverRooms({ id: "work-mode", kind: "code", runBy: "opus", executor: "auto", status: "waiting", title: "", goal: "", branch: "", base: "origin/main", risk: "low" } as unknown as InboxTaskView);
+    const open: Record<WorkModeExecutor, boolean> = {
+      ghostcli: rooms.ghostcli?.open === true && !rooms.ghostcli.failing,
+      opencode: rooms.opencode?.open === true,
+      "gemini-code": rooms["gemini-code"]?.open === true,
+      codex: !!this.d.codex && !this.codexBlocked({ ignoreRun: true }),
+      claude: !this.claudeBlocked({ ignoreRun: true }),
+    };
+    const lanes = WORK_MODE_EXECUTORS.map((ex): WorkLane => ({
+      executor: ex,
+      open: open[ex],
+      lanes: ex === "ghostcli" ? this.ghostcliLaneCount() : 1,
+      running: this.saved.tasks.filter((t) => t.runBy === ex && active(t)).length,
+      waiting: this.saved.tasks.filter((t) => t.runBy === ex && waits(t) && !t.runAsk).length,
+    }));
+    const candidates = this.inLineOrder(this.saved.tasks.filter(waits)).map((t): WorkCandidate => ({ id: t.id, runBy: t.runBy, ...(t.onlyThis ? { onlyThis: true } : {}) }));
+    const fits = (id: string, to: WorkModeExecutor): boolean => {
+      const t = this.saved.tasks.find((x) => x.id === id);
+      if (!t || t.runBy === to || t.onlyThis) return false;
+      // Claude Code takes any code task (private and security ones too: they are Claude's).
+      if (to === "claude") return t.kind !== "research";
+      if (to === "codex") return t.kind !== "research" && codexMayTake(t, this.cx.takeHeavy).ok;
+      return !failoverBlock(this.failoverTask(t), to, this.failoverRooms(t)[to]);
+    };
+    return { lanes, candidates, fits };
+  }
+
+  /** Wakes every executor's line (continuous work mode's watchdog renews an idle lane this way). */
+  wakeLines(): void {
+    this.wakePumps();
   }
 
   /** Looks at the lines every 15 seconds while one has a task (a heavy job or a board item may free its slot). */

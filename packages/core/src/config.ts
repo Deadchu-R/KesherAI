@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
 import { isOwnNetworkUrl, setOwnTailnet } from "@kesher/providers";
-import { branding } from "@kesher/shared";
+import { branding, WORK_MODE_EXECUTORS } from "@kesher/shared";
 import { migrateGameMode } from "./heavy-app.js";
 import { migrateCpuSafety } from "./cpu-safety.js";
 
@@ -463,6 +463,8 @@ export const KesherConfigSchema = z.object({
       agyRestartGapSec: z.number().int().min(0).max(3600).optional(),
       // Restart a lead that did not come back after a KesherAI restart as a headless Claude Code run (off unless true).
       leadAutoResume: z.boolean().optional(),
+      // Continuous work mode (shared work-mode.ts, r-20261219-36): off unless on; agents 1-12, the end time (ms), the executors it fills.
+      workMode: z.object({ on: z.boolean().optional(), agents: z.number().int().min(1).max(12).optional(), until: z.number().int().positive().optional(), executors: z.array(z.enum(WORK_MODE_EXECUTORS)).max(5).optional() }).prefault({}),
       // Research → tasks loop (research-tasks.ts): on unless turned off.
       loop: z.boolean().optional(),
       // The autonomy loop's code half (autonomy.ts): PRs, CI gate, auto-merge of small tasks, self-release (dry run first).

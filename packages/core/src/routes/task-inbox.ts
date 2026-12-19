@@ -12,6 +12,7 @@ import { etagMatches, lightTask, pageOf, searchGoalIds, summaryTask } from "../i
 import { InboxDeltas } from "../inbox-delta.js";
 import { cachedReading, SingleFlight } from "../single-flight.js";
 import { validBranchName } from "../task-inbox.js";
+import { applyWorkModeChange, workModeStatus } from "../work-mode-keeper.js";
 import { decisionRefusal } from "../task-review.js";
 import { rateWindow } from "../rate-window.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
@@ -438,6 +439,19 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
 
   // "Stop what is stuck": the last stops for no progress (stuck-stops.ts), for the settings row, the chat card and the phone.
   app.get("/api/task-inbox/stuck-stops", async () => ({ stops: (await s.stuckStops?.recent()) ?? [] }));
+  // Continuous work mode (work-mode-keeper.ts): its settings, state, last look and what it did.
+  app.get("/api/task-inbox/work-mode", async () => workModeStatus(s));
+  app.put<{ Body: Record<string, unknown> }>("/api/task-inbox/work-mode", async (req, reply) => {
+    try {
+      s.config.taskInbox.workMode = applyWorkModeChange(s.config.taskInbox.workMode, req.body ?? {}, Date.now());
+    } catch (e) {
+      return reply.code(400).send({ error: (e as Error).message });
+    }
+    await s.saveConfig();
+    // The first look at once, so lanes fill now and not in 2 minutes.
+    await s.workMode?.tick().catch(() => undefined);
+    return workModeStatus(s);
+  });
   app.put<{ Body: Record<string, unknown> }>("/api/task-inbox/settings", async (req, reply) => {
     const b = req.body ?? {};
     const cur = s.config.taskInbox;

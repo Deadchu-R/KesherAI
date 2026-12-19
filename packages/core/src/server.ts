@@ -114,6 +114,7 @@ import { FREE_PROVIDER_IDS, freeProvider } from "./free-cloud-catalog.js";
 import { freeCloudFileStore } from "./routes/free-cloud.js";
 import { nextInLineTitle } from "./inbox-runner.js";
 import { NightLeadWatchdog } from "./night-lead-watchdog.js";
+import { WorkModeKeeper } from "./work-mode-keeper.js";
 import { answerFromHub, editFromApp, isDangerousReason, userOnlyApproval } from "./hub-approvals.js";
 import { boardCommand } from "./hub-board.js";
 import { agentLabelCommand, inboxCommand } from "./hub-commands.js";
@@ -1066,6 +1067,19 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     },
   });
   services.taskInbox = taskInbox;
+  // Continuous work mode (work-mode-keeper.ts, r-20261219-36): keeps N agents working until the end time; off unless turned on.
+  services.workMode = new WorkModeKeeper({
+    settings: () => (config.taskInbox.enabled && !config.taskInbox.paused ? config.taskInbox.workMode : undefined),
+    turnOff: async () => {
+      config.taskInbox.workMode = { ...config.taskInbox.workMode, on: false };
+      await persist();
+    },
+    snapshot: () => taskInbox.workSnapshot(),
+    move: async (id, to) => void (await taskInbox.reassign(id, to)),
+    wake: () => taskInbox.wakeLines(),
+    notify: (text) => void notifier.send({ phone: true, title: "מצב עבודה רציפה / Work mode", body: text, path: "#/task-inbox" }).catch(() => undefined),
+  });
+  services.workMode.start();
   // The watch's status line for the Wear OS Tile and complication: sent to the phone app when it changes.
   services.watchStatus = new WatchStatusPush({
     tasks: async () => (await taskInbox.list()).filter((t) => t.status === "running" || t.status === "needs-approval").length,
@@ -1895,6 +1909,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   app.addHook("onClose", async () => {
     services.leadSession?.stop();
     services.nightLeadWatchdog?.stop();
+    services.workMode?.stop();
   });
   app.addHook("onClose", async () => claudeUsage.stop());
   app.addHook("onClose", async () => pcAlive.stop());
