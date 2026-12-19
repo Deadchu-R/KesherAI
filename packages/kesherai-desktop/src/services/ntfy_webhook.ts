@@ -76,7 +76,7 @@ export function ntfyWebhookUrl(target: NtfyWebhookTarget): string {
  * sentence the settings page can show instead of a fetch error.
  *
  * @param target - The server and topic to publish to.
- * @throws When the server is not an http(s) address or the topic is empty.
+ * @throws When the server is not an http(s) address, a token would go over plain http to another computer, or the topic is empty.
  */
 export function checkNtfyWebhookTarget(target: NtfyWebhookTarget): void {
   let parsed: URL;
@@ -86,6 +86,9 @@ export function checkNtfyWebhookTarget(target: NtfyWebhookTarget): void {
     throw new Error("The ntfy server must be a full http(s) address.");
   }
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error("The ntfy server must be a full http(s) address.");
+  // A token never goes over plain http, except to this computer (a local ntfy server).
+  const here = parsed.hostname === "localhost" || parsed.hostname === "[::1]" || /^127\./.test(parsed.hostname);
+  if (target.token && parsed.protocol === "http:" && !here) throw new Error("With an access token the ntfy server must be https (plain http only on this computer).");
   if (!target.topic.trim()) throw new Error("The ntfy topic is empty.");
 }
 

@@ -65,7 +65,12 @@ test("rejects a bad target before any request goes out", async () => {
   const { fetchImpl, calls } = stubFetch(200);
   await assert.rejects(() => sendNtfyWebhook({ server: "ntfy.example", topic: "t" }, { message: "hi" }, { fetchImpl }), /http\(s\)/);
   await assert.rejects(() => sendNtfyWebhook({ server: "https://ntfy.example", topic: "  " }, { message: "hi" }, { fetchImpl }), /topic is empty/);
+  // A token never goes over plain http to another computer.
+  await assert.rejects(() => sendNtfyWebhook({ server: "http://ntfy.example", topic: "t", token: "tk_test" }, { message: "hi" }, { fetchImpl }), /must be https/);
   assert.equal(calls.length, 0);
+  assert.doesNotThrow(() => checkNtfyWebhookTarget({ server: "http://ntfy.example", topic: "t" }));
+  assert.doesNotThrow(() => checkNtfyWebhookTarget({ server: "http://127.0.0.1:8080", topic: "t", token: "tk_test" }));
+  assert.doesNotThrow(() => checkNtfyWebhookTarget({ server: "http://localhost", topic: "t", token: "tk_test" }));
 });
 
 test("rejects a payload the watch could not act on", async () => {
