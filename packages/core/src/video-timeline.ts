@@ -281,6 +281,19 @@ export function moveSpans<T extends { start: number; end: number }>(spans: reado
 }
 
 /**
+ * Markers moved along with a change (Premiere's markers follow a ripple edit): after a cut they move back, after an
+ * opening they move on; a marker inside a cut range goes (what it marked is gone), one at its edge stays.
+ *
+ * @param markers - The markers.
+ * @param ch - The change ({@link mapTime}).
+ * @returns The moved markers, cleaned ({@link cleanMarkers}: sorted, near twins merged).
+ */
+export function moveMarkers(markers: readonly Marker[], ch: TimeChange): Marker[] {
+  const lo = ch.kind === "gap" ? Math.min(ch.lo, ch.hi) : 0, hi = ch.kind === "gap" ? Math.max(ch.lo, ch.hi) : 0;
+  return cleanMarkers(markers.filter((m) => ch.kind !== "gap" || !(m.t > lo && m.t < hi)).map((m) => ({ ...m, t: mapTime(m.t, ch) })));
+}
+
+/**
  * The stretches to keep of one video of `seconds` when the listed ranges are cut out (the chat tool's plain case): the
  * gaps between the ranges, each at least 0.1 s, in order.
  *

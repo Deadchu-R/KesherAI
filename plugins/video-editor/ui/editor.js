@@ -143,12 +143,13 @@
   const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
 
   /** Texts, the music's start and the ducking points as one copy: undo gives them back after a trim or a ripple delete moved them. */
-  const overlaySnap = () => ({ t: JSON.parse(JSON.stringify(texts)), m: music ? music.start : null, k: duckKeys.map((k) => ({ ...k })) });
+  const overlaySnap = () => ({ t: JSON.parse(JSON.stringify(texts)), m: music ? music.start : null, k: duckKeys.map((k) => ({ ...k })), mk: markers.map((m) => ({ ...m })) });
   /** Puts a copy made by {@link overlaySnap} back (the copy itself is not kept, so it can be used again). */
   function overlaysRestore(o) {
     texts = JSON.parse(JSON.stringify(o.t));
     if (music && o.m !== null) music.start = o.m;
     duckKeys = o.k.map((k) => ({ ...k }));
+    if (o.mk) markers = o.mk.map((m) => ({ ...m }));
     if (chosenText !== null && !texts.some((x) => x.id === chosenText)) { chosenText = null; showTextTools(); }
     syncDuckKeys();
   }
@@ -189,6 +190,8 @@
     texts = texts.map((x, j) => moved[j]).filter(Boolean);
     if (music) music.start = Math.min(K.mapTime(music.start, ch), Math.max(0, total() - 0.5));
     duckKeys = duckKeys.map((k) => ({ ...k, t: K.mapTime(k.t, ch) })).filter((k, j, a) => !a.slice(j + 1).some((n) => n.t === k.t));
+    // Markers follow too (Premiere's ripple edit moves the markers after the cut).
+    markers = K.moveMarkers(markers, ch);
     if (chosenText !== null && !texts.some((x) => x.id === chosenText)) { chosenText = null; showTextTools(); }
     syncDuckKeys();
   }
@@ -1613,7 +1616,7 @@
     if (end === "in") rangeA = now; else rangeB = now;
     render();
   }
-  /** Cuts the In-Out range out of every clip and closes the gap; one undo step (texts, music and the ducking points move along unless the tick is off; markers stay where they are). */
+  /** Cuts the In-Out range out of every clip and closes the gap; one undo step (texts, music, the ducking points and the markers move along unless the tick is off). */
   function deleteRange() {
     if (rangeA === null || rangeB === null) return msg(T("rangeNone", "Mark the range's start and end (I, O)"), true);
     const r = window.KTimeline.rippleDelete(clips, rangeA, rangeB, () => nextId++, window.KRamp.slice);
