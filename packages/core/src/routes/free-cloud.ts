@@ -74,18 +74,18 @@ async function applyConnection(s: KesherServices, id: string, key?: string | nul
 export async function freeCloudRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
   const localOnly = (req: Parameters<typeof isLocalRequest>[0]) => isLocalRequest(req);
   const view = () => {
-    const pool = s.freeCloud;
-    const status = pool?.status() ?? [];
-    const c = s.config.freeCloud;
-    return {
-      settings: { order: status.map((x) => x.id), disabled: c.disabled, chatFallback: c.chatFallback, backgroundFallback: c.backgroundFallback, models: c.models, cloudflareAccountId: c.cloudflareAccountId ?? "", zhipuRegion: c.zhipuRegion },
-      providers: FREE_PROVIDERS.map((p) => ({ ...p, status: status.find((x) => x.id === p.id) })),
-    };
-  };
+        const pool = s.freeCloud;
+        const status = pool?.status() ?? [];
+        const c = s.config.freeCloud;
+        return {
+          settings: { order: status.map((x) => x.id), disabled: c.disabled, chatFallback: c.chatFallback, backgroundFallback: c.backgroundFallback, models: c.models, cloudflareAccountId: c.cloudflareAccountId ?? "", zhipuRegion: c.zhipuRegion, consent: { ageConfirmed: !!c.consent?.ageConfirmed, trainingAcknowledged: !!c.consent?.trainingAcknowledged, proUltraNoted: !!c.consent?.proUltraNoted, confirmedAt: c.consent?.confirmedAt }, eeaChUkBlocked: !!c.eeaChUkBlocked },
+          providers: FREE_PROVIDERS.map((p) => ({ ...p, status: status.find((x) => x.id === p.id) })),
+        };
+      };
 
   app.get("/api/free-cloud", async () => view());
 
-  app.put<{ Body: { order?: string[]; disabled?: string[]; chatFallback?: boolean; backgroundFallback?: boolean; models?: Record<string, string>; cloudflareAccountId?: string; zhipuRegion?: string } }>("/api/free-cloud/settings", async (req, reply) => {
+  app.put<{ Body: { order?: string[]; disabled?: string[]; chatFallback?: boolean; backgroundFallback?: boolean; models?: Record<string, string>; cloudflareAccountId?: string; zhipuRegion?: string; consent?: { ageConfirmed?: boolean; trainingAcknowledged?: boolean; proUltraNoted?: boolean }; eeaChUkBlocked?: boolean } }>("/api/free-cloud/settings", async (req, reply) => {
     if (!localOnly(req)) return reply.code(403).send({ error: "Free cloud settings are changed on the computer that runs KesherAI." });
     const b = req.body ?? {};
     const c = s.config.freeCloud;
@@ -116,16 +116,30 @@ export async function freeCloudRoutes(app: FastifyInstance, s: KesherServices): 
       rebuild = true;
     }
     if (b.zhipuRegion === "cn" || b.zhipuRegion === "global") {
-      c.zhipuRegion = b.zhipuRegion;
-      rebuild = true;
-    }
-    if (rebuild) {
-      await applyConnection(s, "fc-cloudflare");
-      await applyConnection(s, "fc-zhipu");
-    }
-    await s.saveConfig();
-    return view();
-  });
+            c.zhipuRegion = b.zhipuRegion;
+            rebuild = true;
+          }
+          // Free-tier privacy consent gate: all three acknowledgements must be set together; recorded with a timestamp.
+          if (b.consent && typeof b.consent === "object") {
+            const prev = c.consent ?? { ageConfirmed: false, trainingAcknowledged: false, proUltraNoted: false };
+            const next = {
+              ageConfirmed: typeof b.consent.ageConfirmed === "boolean" ? b.consent.ageConfirmed : !!prev.ageConfirmed,
+              trainingAcknowledged: typeof b.consent.trainingAcknowledged === "boolean" ? b.consent.trainingAcknowledged : !!prev.trainingAcknowledged,
+              proUltraNoted: typeof b.consent.proUltraNoted === "boolean" ? b.consent.proUltraNoted : !!prev.proUltraNoted,
+              confirmedAt: prev.confirmedAt,
+            };
+            const changed = next.ageConfirmed !== !!prev.ageConfirmed || next.trainingAcknowledged !== !!prev.trainingAcknowledged || next.proUltraNoted !== !!prev.proUltraNoted;
+            if (changed) next.confirmedAt = new Date().toISOString();
+            c.consent = next;
+          }
+          if (typeof b.eeaChUkBlocked === "boolean") c.eeaChUkBlocked = b.eeaChUkBlocked;
+          if (rebuild) {
+            await applyConnection(s, "fc-cloudflare");
+            await applyConnection(s, "fc-zhipu");
+          }
+          await s.saveConfig();
+          return view();
+        });
 
   app.put<{ Params: { id: string }; Body: { key?: string | null } }>("/api/free-cloud/:id/key", async (req, reply) => {
     if (!localOnly(req)) return reply.code(403).send({ error: "Keys are entered on the computer that runs KesherAI." });

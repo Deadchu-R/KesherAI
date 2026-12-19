@@ -460,11 +460,19 @@ export class FreeCloudPool {
     return this.d.settings().models[id] || freeProvider(id)?.defaultModel || "";
   }
 
-  /** @returns Whether the settings allow this use. */
-  private allowed(use: FreeUse): boolean {
-    const s = this.d.settings();
-    return use === "pick" || (use === "chat" ? s.chatFallback : s.backgroundFallback);
-  }
+  /** @returns Whether the settings allow this use (consent gate and EEA/CH/UK guard must pass first). */
+      private allowed(use: FreeUse): boolean {
+        const s = this.d.settings();
+        if (use === "pick") return true;
+        const fallback = use === "chat" ? s.chatFallback : s.backgroundFallback;
+        if (!fallback) return false;
+        // The free-tier privacy consent gate: all three acknowledgements must be recorded before any automatic use.
+        const c = (s as { consent?: { ageConfirmed?: boolean; trainingAcknowledged?: boolean; proUltraNoted?: boolean } }).consent;
+        if (!c?.ageConfirmed || !c?.trainingAcknowledged || !c?.proUltraNoted) return false;
+        // EEA/CH/UK compliance guard: when set, free helpers that may train or human-review prompts are blocked.
+        if ((s as { eeaChUkBlocked?: boolean }).eeaChUkBlocked) return false;
+        return true;
+      }
 
   /**
    * The providers a request may try now, in the user's order: set up, switched on, not at a limit, not paused.
