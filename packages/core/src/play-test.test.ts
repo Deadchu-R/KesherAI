@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import WebSocket from "ws";
-import { describePlayTest, functionalTestStub, listPlans, loadPlan, parsePlan, planFile, playTestTool, runPlayTest, savePlan, type PlayStepResult, type PlayTestBridge, type PlayTestPlan } from "./play-test.js";
+import { describePlayTest, functionalTestStub, injectInput, injectInputPlan, listPlans, loadPlan, parsePlan, planFile, playTestTool, runPlayTest, savePlan, type PlayStepResult, type PlayTestBridge, type PlayTestPlan } from "./play-test.js";
 import { engineWrites } from "./chat-tools-games.js";
 import { createKesherServer } from "./server.js";
 import { waitFor } from "./test-util.js";
@@ -90,6 +90,30 @@ test("an older plugin is asked to update; Stop still ends play; Unreal closed ru
   await assert.rejects(runPlayTest({ ...closed, canPlayHeadless: false }, plan), /Open the project in Unreal/);
 });
 
+test("inject_input is a checked one-step input plan, run through play_test and always stopped", async () => {
+  assert.deepEqual(injectInputPlan({ action: "/Game/Input/IA_Move", value: [0, 1], frames: 30 }).steps, [{ do: "input", action: "/Game/Input/IA_Move", value: [0, 1], frames: 30 }]);
+  const shot = injectInputPlan({ action: "/Game/Input/IA_Jump", screenshot: true });
+  assert.deepEqual(shot.steps, [{ do: "input", action: "/Game/Input/IA_Jump", value: true, frames: 10 }, { do: "screenshot", name: "inject_input" }]);
+  assert.throws(() => injectInputPlan({ action: "C:/evil" }), /input needs/);
+  assert.throws(() => injectInputPlan(undefined), /input needs/);
+  const calls: string[] = [];
+  let sent: PlayTestPlan | undefined;
+  const one: PlayStepResult[] = [{ index: 0, do: "input", ok: true, text: "IA_Jump for 10 frames" }];
+  const b: PlayTestBridge = {
+    connected: true,
+    status: async () => ({ editor: { bridge: "0.1.27" } }),
+    request: async <T>(cmd: string, args?: Record<string, unknown>) => {
+      calls.push(cmd);
+      if (cmd === "play_test") return ((sent = args?.plan as PlayTestPlan), { started: true }) as T;
+      return { done: true, steps: one } as T;
+    },
+  };
+  const run = await injectInput(b, { action: "/Game/Input/IA_Jump" }, { pollMs: 1 });
+  assert.equal(run.passed, true);
+  assert.equal(sent?.steps.length, 1);
+  assert.deepEqual(calls, ["play_test", "play_test_status", "play_test_stop"]);
+});
+
 test("a test is kept in Content/KesherTests, listed and read back; the chat tool streams and keeps it", async () => {
   const dir = await mkdtemp(join(tmpdir(), "kesher-pt-"));
   const file = await savePlan(dir, plan);
@@ -146,6 +170,9 @@ test("the page runs a kept test through the bridge and polls each step", async (
     assert.equal(state.steps.length, 3);
     const bad = await server.app.inject({ method: "POST", url: "/api/unreal/play-tests", payload: { plan: { name: "x", steps: [{ do: "key", key: "a b" }] } } });
     assert.equal(bad.statusCode, 400);
+    const badInput = await server.app.inject({ method: "POST", url: "/api/unreal/inject-input", payload: { action: "C:/evil" } });
+    assert.equal(badInput.statusCode, 400);
+    assert.match(badInput.json().errorHe, /פעולת קלט/);
   } finally {
     ws.close();
     await server.close();

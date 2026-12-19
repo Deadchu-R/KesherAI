@@ -367,6 +367,34 @@ function finish(mode: PlayTestRun["mode"], plan: PlayTestPlan, end: PluginState,
   };
 }
 
+/**
+ * The `inject_input` command (GE-3) as a one-step plan: an Enhanced Input action held for some frames
+ * (the plugin calls `UEnhancedInputLocalPlayerSubsystem::InjectInputForAction` each frame), and a picture after it
+ * when asked.
+ *
+ * @param raw - `{ action: "/Game/Input/IA_Jump", value?: true | 0.5 | [x, y] | [x, y, z], frames?: 1..600, screenshot?: true }`.
+ * @returns The plan, checked like any other (asset path, value and frame limits).
+ * @throws Error when the action is not an asset path.
+ */
+export function injectInputPlan(raw: unknown): PlayTestPlan {
+  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const steps: Array<Record<string, unknown>> = [{ do: "input", action: o.action, value: o.value, frames: o.frames }];
+  if (o.screenshot === true) steps.push({ do: "screenshot", name: "inject_input" });
+  return parsePlan({ name: "inject_input", steps });
+}
+
+/**
+ * Runs `inject_input` through the play-test channel: starts play (PIE, or headless with Unreal closed), injects the
+ * action, then ends play. The same plugin version as gameplay tests ({@link PLAY_TEST_BRIDGE}).
+ *
+ * @param b - The Unreal bridge.
+ * @param raw - See {@link injectInputPlan}.
+ * @param opts - Stop signal and poll interval, as in {@link runPlayTest}.
+ */
+export async function injectInput(b: PlayTestBridge, raw: unknown, opts: { signal?: AbortSignal; pollMs?: number } = {}): Promise<PlayTestRun> {
+  return runPlayTest(b, injectInputPlan(raw), opts);
+}
+
 /** A finished step as one line ("✓ 2. press IA_Jump … — jumped"). */
 export function stepLine(r: PlayStepResult, plan: PlayTestPlan): string {
   const step = plan.steps[r.index];
