@@ -1,0 +1,241 @@
+{
+ "group": "משחקים · Games",
+ "now": "2026-12-18T20:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/unreal/engines",
+   "method": "GET",
+   "json": {
+    "engines": [
+     {
+      "version": "5.8",
+      "path": "C:/UE_5.8",
+      "mcp": true
+     },
+     {
+      "version": "5.6",
+      "path": "C:/UE_5.6",
+      "mcp": false
+     },
+     {
+      "version": "5.4",
+      "path": "C:/UE_5.4",
+      "mcp": false
+     }
+    ],
+    "job": null,
+    "batch": null,
+    "windows": true
+   }
+  },
+  {
+   "url": "**/api/unreal",
+   "json": {
+    "connected": false,
+    "projects": [],
+    "queued": 0,
+    "offline": true,
+    "latestBridge": "0.1.28",
+    "download": "https://example.invalid/kesher-unreal"
+   }
+  },
+  {
+   "url": "**/api/unreal/projects",
+   "json": {
+    "latest": "0.1.28",
+    "projects": [
+     {
+      "name": "SpaceShooter",
+      "path": "C:/Projects/SpaceShooter",
+      "engine": "5.8",
+      "plugin": null,
+      "open": false,
+      "support": {
+       "supported": true,
+       "known": true,
+       "full": true
+      }
+     },
+     {
+      "name": "DoorGame",
+      "path": "C:/Projects/DoorGame",
+      "engine": "5.6",
+      "plugin": "0.1.28",
+      "open": false,
+      "support": {
+       "supported": true,
+       "known": true,
+       "full": false
+      }
+     },
+     {
+      "name": "Racer",
+      "path": "C:/Projects/Racer",
+      "engine": "5.4",
+      "plugin": "0.1.20",
+      "open": false,
+      "support": {
+       "supported": true,
+       "known": true,
+       "full": false
+      }
+     },
+     {
+      "name": "OldShooter",
+      "path": "C:/Projects/OldShooter",
+      "engine": "4.27",
+      "plugin": null,
+      "open": false,
+      "support": {
+       "supported": false,
+       "known": true,
+       "full": false
+      }
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/engine-plugins/convert",
+   "json": {
+    "id": "r-20261121-03",
+    "executor": "antigravity",
+    "copy": "integrations/unreal/KesherAIBridge-ue4.27"
+   }
+  },
+  {
+   "url": "**/api/self-work",
+   "json": {
+    "run": {
+     "repo": "D:/Projects/KesherAI",
+     "goal": "המשימות בלוח",
+     "branch": "self-work/last",
+     "check": "pnpm -s typecheck",
+     "convId": "c1",
+     "status": "stopped",
+     "until": 0,
+     "steps": 0,
+     "items": [],
+     "note": "The worker is not running now."
+    }
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "UnrealEnginesMcp",
+   "title": "Unreal: הגרסאות שנמצאו עם MCP — \"UE 5.8 (5.8+, MCP), 5.6, 5.4\" והסבר שמתחת ל-5.8 משתמשים בפלאגין KesherAI Bridge",
+   "titleEn": "Unreal: the engines found with MCP — \"UE 5.8 (5.8+, MCP), 5.6, 5.4\" and why below 5.8 the KesherAI Bridge plugin is used",
+   "route": "#/unreal",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "steps": [
+    {
+     "wait": "span.muted.small:has-text('עובד גם בפרויקט Blueprint')"
+    },
+    {
+     "scroll": "span.muted.small:has-text('עובד גם בפרויקט Blueprint')"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "UnrealEnginesMcpOnly",
+   "title": "Unreal: רק 5.8 במחשב — \"(5.8+, MCP)\" בלי הסבר על הפלאגין",
+   "titleEn": "Unreal: only 5.8 on the PC — \"(5.8+, MCP)\" with no plugin note",
+   "route": "#/unreal",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/unreal/engines",
+     "method": "GET",
+     "json": {
+      "engines": [
+       {
+        "version": "5.8",
+        "path": "C:/UE_5.8",
+        "mcp": true
+       }
+      ],
+      "job": null,
+      "batch": null,
+      "windows": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "span.muted.small:has-text('עובד גם בפרויקט Blueprint')"
+    },
+    {
+     "scroll": "span.muted.small:has-text('עובד גם בפרויקט Blueprint')"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "UnrealEnginesNone",
+   "title": "Unreal: לא נמצא Unreal במחשב",
+   "titleEn": "Unreal: no Unreal found on this computer",
+   "route": "#/unreal",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/unreal/engines",
+     "method": "GET",
+     "json": {
+      "engines": [],
+      "job": null,
+      "batch": null,
+      "windows": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "span.muted.small:has-text('עובד גם בפרויקט Blueprint')"
+    },
+    {
+     "scroll": "span.muted.small:has-text('עובד גם בפרויקט Blueprint')"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "UnrealEnginesMcpEn",
+   "title": "Unreal באנגלית: הגרסאות עם MCP וההסבר על 5.8",
+   "titleEn": "Unreal in English: the engines with MCP and the 5.8 note",
+   "route": "#/unreal",
+   "locale": "en",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "steps": [
+    {
+     "wait": "span.muted.small:has-text('Works in Blueprint-only')"
+    },
+    {
+     "scroll": "span.muted.small:has-text('Works in Blueprint-only')"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  }
+ ]
+}
