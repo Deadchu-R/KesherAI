@@ -133,6 +133,11 @@ export interface ToolSpec {
   inputSchema: Record<string, unknown>;
   /** When true, the tool's schema is loaded on first call (for large catalogs). */
   defer_loading?: boolean;
+  /**
+   * An MCP tool whose full schema is kept on disk and not sent with the prompt: a chat gets the name and the short
+   * description only; `more_tools` reads the file at `path` and loads the schema (core mcp.ts `lazyCache`).
+   */
+  lazySchema?: { path: string; tool: string; server: string };
 }
 
 /**

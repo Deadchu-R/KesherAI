@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, posix, win32 } from "node:path";
+import { dirname, join, posix, relative, resolve, win32, isAbsolute } from "node:path";
 import { homedir } from "node:os";
-import type { ToolSpec } from "@kesher/shared";
+import type { McpPin, ToolSpec } from "./mcp-pin.js";
 import { childEnv } from "./child-env.js";
 import { HttpTransport, McpNeedsSignIn, PROTOCOL, presetHelp, StdioTransport, type Json, type Transport } from "./mcp-transports.js";
 import { authorizeUrl, discoverAuth, exchangeCode, mergeScopes, metadataDocumentClient, pickAuthMethod, pkcePair, refreshTokens, registerClient, revokeSignIn, startLoopback, TokenError, type AuthChallenge, type ClientAuthMethod, type OAuthClient } from "./mcp-oauth.js";
@@ -363,6 +363,56 @@ export class McpManager {
     return join(dirname(this.file), "mcp-tools-cache.json");
   }
 
+  /**
+   * The lazy on-disk tool cache: a chat is offered only a tool's name, short description and the path of its schema
+   * file (`<dir>/mcp-tool-schemas/<server>/<tool>.json`); the model loads the full schema with `more_tools`, which
+   * reads it through {@link McpManager.lazySpec} and {@link McpManager.lazySchemaPath}.
+   *
+   * @param cfg - The server.
+   * @param id - A name for the tool, unique among servers (the tool name may repeat across servers).
+   * @param serverFolder - The folder name of this server (a saved server's id, else a hash of its settings).
+   */
+  lazyCache(cfg: McpServerConfig, id: string, serverFolder: string): { dir: string; schemaPath: (tool: string) => string; specs: (tools: readonly McpTool[]) => ToolSpec[] } {
+    const dir = join(dirname(this.file), LAZY_CACHE_DIR);
+    const schemaPath = (tool: string): string => join(dir, serverFolder, `${tool}.json`);
+    return {
+      dir,
+      schemaPath,
+      specs: (tools: readonly McpTool[]): ToolSpec[] => tools.map((tool) => lazyPointerSpec(cfg, tool, schemaPath(tool.name), this.specOf(cfg, id, tool))),
+    };
+  }
+
+  /**
+   * Reads a deferred tool's full spec from its schema file on disk.
+   *
+   * @param path - The path from a lazy pointer spec's `lazySchema.path` (or one {@link McpManager.lazySchemaPath} returned).
+   * @returns The saved spec, or undefined when there is none (the server's tool list changed since the cache was made).
+   */
+  async lazySpec(path: string): Promise<ToolSpec | undefined> {
+    const text = await readFile(path, "utf8").catch(() => undefined);
+    if (!text) return undefined;
+    try {
+      const s = JSON.parse(text) as { spec?: ToolSpec };
+      return s.spec && typeof s.spec.name === "string" && s.spec.inputSchema ? s.spec : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * Where a tool's schema file is on disk, checked to be inside the lazy cache folder (no `..`, no absolute path).
+   *
+   * @param path - The path a caller (e.g. an agent's `more_tools`) asks for.
+   * @returns The path, or undefined when it is not a schema file of this cache.
+   */
+  lazySchemaPath(path: string): string | undefined {
+    if (!path || /^[a-z]:[\\/]/i.test(path) || path.startsWith("/") || path.startsWith("\\") || path.split(/[\\/]/).includes("..")) return undefined;
+    const root = resolve(dirname(this.file), LAZY_CACHE_DIR);
+    const abs = resolve(root, path);
+    const rel = relative(root, abs);
+    return !rel || rel.startsWith("..") || isAbsolute(rel) ? undefined : abs;
+  }
+
   /** Where the approved tool lists' pins are kept. */
   private pinFile(): string {
     return join(dirname(this.file), "mcp-pins.json");
@@ -661,6 +711,13 @@ export class McpManager {
     return p;
   }
 
+  /** The spec a chat gets for a tool: its name, a short description and its (cleaned) schema. */
+  private specOf(cfg: McpServerConfig, id: string, tool: McpTool): ToolSpec {
+    const name = mcpToolName(id, tool.name);
+    // Unicode tag characters and other invisible text never reach the model (descriptions and the schema's).
+    return { name, description: stripInvisible(`[${cfg.name}] ${tool.description ?? tool.annotations?.title ?? tool.name}`).slice(0, 1024), inputSchema: tool.inputSchema ? cleanSchema(tool.inputSchema as ToolSpec["inputSchema"]) : { type: "object", properties: {} } };
+  }
+
   /** Every tool from every ready server, as tools for the agent. */
   tools(): Array<{ server: McpServerConfig; tool: McpTool; name: string; spec: ToolSpec }> {
     const out: Array<{ server: McpServerConfig; tool: McpTool; name: string; spec: ToolSpec }> = [];
@@ -671,14 +728,7 @@ export class McpManager {
       if (st?.state !== "ready" || st.pinChanged) continue;
       for (const tool of st.tools) {
         if (s.disabledTools?.includes(tool.name) || !forModel(tool)) continue;
-        const name = mcpToolName(s.id, tool.name);
-        out.push({
-          server: s,
-          tool,
-          name,
-          // Unicode tag characters and other invisible text never reach the model (descriptions and the schema's).
-          spec: { name, description: stripInvisible(`[${s.name}] ${tool.description ?? tool.annotations?.title ?? tool.name}`).slice(0, 1024), inputSchema: tool.inputSchema ? cleanSchema(tool.inputSchema as ToolSpec["inputSchema"]) : { type: "object", properties: {} } },
-        });
+        out.push({ server: s, tool, name: mcpToolName(s.id, tool.name), spec: this.specOf(s, s.id, tool) });
       }
     }
     return out;
