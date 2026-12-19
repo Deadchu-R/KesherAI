@@ -1,0 +1,154 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-18T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/conversations/c46",
+   "method": "GET",
+   "json": {
+    "id": "c46",
+    "projectId": null,
+    "title": "מכשירים לאישורים",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": { "$ago": "30m" },
+    "updatedAt": { "$ago": "2m" },
+    "messageCount": 4,
+    "session": {
+     "id": "c46",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     { "seq": 1, "at": { "$ago": "10m" }, "type": "user", "text": "אילו מכשירים יכולים לאשר בלי קוד?" },
+     { "seq": 2, "at": { "$ago": "9m" }, "type": "tool_call", "callId": "c46k0", "name": "open_in_chat", "input": { "item": "#/settings/phone" } },
+     { "seq": 3, "at": { "$ago": "8m" }, "type": "tool_result", "callId": "c46k0", "name": "open_in_chat", "ok": true, "output": "Opened in the chat: #/settings/phone\nThe user sees it in the side panel." },
+     { "seq": 4, "at": { "$ago": "7m" }, "type": "assistant", "turn": 1, "text": "פתחתי את הגדרות הטלפון בצד. שלושה מכשירים מקושרים, והטלפון הזה מאשר בלחיצה אחת עוד 27 יום." }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/c46/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  }
+ ],
+ "boards": [
+  {
+   "id": "ApprovalDevices",
+   "title": "הגדרות › טלפון: מכשירים מקושרים לאישורים — המספר פעם אחת ואז לחיצה אחת, מתי כל קישור נגמר, הסרה, כמה ימים, ומספר לפעולות בלי ביטול",
+   "titleEn": "Settings › Phone: devices paired for approvals: the number once, then one tap; when each pairing ends, Remove, days, and the number for no-undo steps",
+   "route": "#/settings/phone",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "height": { "desktop": 900, "phone": 1400 },
+   "mocks": [
+    {
+     "url": "**/api/approval-devices",
+     "method": "GET",
+     "json": {
+      "days": 30,
+      "codeForIrreversible": true,
+      "devices": [
+       { "id": "d1", "label": "Pixel 8", "pairedAt": { "$agoMs": "3d" }, "expiresAt": { "$inMs": "27d" }, "usedAt": { "$agoMs": "20m" }, "current": true },
+       { "id": "d2", "label": "Galaxy Tab S9", "pairedAt": { "$agoMs": "12d" }, "expiresAt": { "$inMs": "18d" }, "usedAt": { "$agoMs": "2d" }, "current": false },
+       { "id": "d3", "label": "iPhone 15", "pairedAt": { "$agoMs": "27d" }, "expiresAt": { "$inMs": "3d" }, "current": false }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    { "wait": ".approval-devices" },
+    { "top": ".approval-devices" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "ApprovalDevicesEn",
+   "title": "מכשירים מקושרים לאישורים (אנגלית): שלושה מכשירים, \"this device\", מתי כל קישור נגמר, הסרה וכמה ימים",
+   "titleEn": "Devices paired for approvals (English): three devices, \"this device\", when each pairing ends, Remove and days",
+   "route": "#/settings/phone",
+   "viewports": ["desktop", "phone"],
+   "locale": "en",
+   "height": { "desktop": 900, "phone": 1400 },
+   "mocks": [
+    {
+     "url": "**/api/approval-devices",
+     "method": "GET",
+     "json": {
+      "days": 30,
+      "codeForIrreversible": true,
+      "devices": [
+       { "id": "d1", "label": "Pixel 8", "pairedAt": { "$agoMs": "3d" }, "expiresAt": { "$inMs": "27d" }, "usedAt": { "$agoMs": "20m" }, "current": true },
+       { "id": "d2", "label": "Galaxy Tab S9", "pairedAt": { "$agoMs": "12d" }, "expiresAt": { "$inMs": "18d" }, "usedAt": { "$agoMs": "2d" }, "current": false },
+       { "id": "d3", "label": "iPhone 15", "pairedAt": { "$agoMs": "27d" }, "expiresAt": { "$inMs": "3d" }, "current": false }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    { "wait": ".approval-devices" },
+    { "top": ".approval-devices" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "ApprovalDevicesEmpty",
+   "title": "אין מכשירים מקושרים: ההסבר, \"אין מכשירים מקושרים\", קישור לשבעה ימים, והמספר לפעולות בלי ביטול כבוי",
+   "titleEn": "No paired devices: the explanation, \"No paired devices\", a 7-day pairing, and the number for no-undo steps off",
+   "route": "#/settings/phone",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "height": { "desktop": 900, "phone": 1400 },
+   "mocks": [
+    {
+     "url": "**/api/approval-devices",
+     "method": "GET",
+     "json": { "days": 7, "codeForIrreversible": false, "devices": [] }
+    }
+   ],
+   "steps": [
+    { "wait": ".approval-devices" },
+    { "top": ".approval-devices" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "ApprovalDevicesInChat",
+   "title": "מכשירים לאישורים בצ'אט: הגדרות הטלפון נפתחות בפאנל עם המכשירים המקושרים, בטלפון על המסך כולו",
+   "titleEn": "Approval devices in chat: Phone settings open in the panel with the paired devices, full screen on the phone",
+   "route": "#/c/c46",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "height": { "desktop": 900, "phone": 1400 },
+   "mocks": [
+    {
+     "url": "**/api/approval-devices",
+     "method": "GET",
+     "json": {
+      "days": 30,
+      "codeForIrreversible": true,
+      "devices": [
+       { "id": "d1", "label": "Pixel 8", "pairedAt": { "$agoMs": "3d" }, "expiresAt": { "$inMs": "27d" }, "usedAt": { "$agoMs": "20m" }, "current": true },
+       { "id": "d2", "label": "Galaxy Tab S9", "pairedAt": { "$agoMs": "12d" }, "expiresAt": { "$inMs": "18d" }, "usedAt": { "$agoMs": "2d" }, "current": false }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    { "wait": ".item-card" },
+    { "click": ".item-card" },
+    { "wait": ".page-panel-body .approval-devices" },
+    { "scroll": ".page-panel-body .approval-devices" },
+    { "waitMs": 300 }
+   ]
+  }
+ ]
+}
