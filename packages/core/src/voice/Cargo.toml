@@ -1,0 +1,23 @@
+[package]
+name = "kesher-voice-core"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+# No dependencies on purpose: the engine is pure Rust, and the platform backends (cpal,
+# CoreAudio VoiceProcessingIO, aec3, ort/Silero) are seams behind traits, so this builds and
+# tests offline on any machine. See docs/VOICE_ENGINE.md.
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+
+# The timing tests (the 0.5 ms VAD budget, the 10 ms tick) only mean something optimized.
+[profile.test]
+opt-level = 3
