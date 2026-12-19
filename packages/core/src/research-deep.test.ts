@@ -34,8 +34,11 @@ test("deep prompts: step 1 ends with the delivery ending (full report in chat wh
   assert.ok(p.endsWith(submitEnding([7])));
   assert.match(p, /no access to the tool, leave the FULL report here in the chat/);
   const s = buildDeepSubmitPrompt(7);
-  assert.match(s, /Submit it as-is with the title KesherAI#7\./);
-  assert.match(s, /\[paste the report here\]$/);
+  assert.match(s, /Submit the KesherAI#7 Deep Research report generated earlier in this conversation with .*title KesherAI#7/);
+  const withText = buildDeepSubmitPrompt(7, "REPORT BODY");
+  assert.match(withText, /Submit it as-is with the title KesherAI#7\./);
+  assert.ok(withText.endsWith("REPORT BODY"));
+  for (const x of [s, withText, p]) assert.doesNotMatch(x, /\[paste|\[(insert|put|your)[^\]]*\]/i);
   assert.match(s, /regular Gemini chat with the KesherAI connector on, not the Deep Research chat/);
 });
 

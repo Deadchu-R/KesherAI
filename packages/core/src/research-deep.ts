@@ -82,7 +82,10 @@ export function buildDeepPrompt(p: { id: number; title: string; topic: string; c
  * Step 2: the short prompt for the connected KesherAI agent chat, to paste with the finished Deep Research report.
  *
  * @param id - The prompt's number.
+ * @param report - The finished report text, when available. Without it the prompt points at the report generated earlier in the conversation (never a placeholder).
  */
-export function buildDeepSubmitPrompt(id: number): string {
-  return `Here is the Deep Research report for KesherAI#${id}. Submit it as-is with the title KesherAI#${id}.\n\n${DEEP_STEP2_RULE}\n\n[paste the report here]`;
+export function buildDeepSubmitPrompt(id: number, report?: string): string {
+  const text = report?.trim();
+  if (text) return `Here is the Deep Research report for KesherAI#${id}. Submit it as-is with the title KesherAI#${id}.\n\n${DEEP_STEP2_RULE}\n\n${text}`;
+  return `Submit the KesherAI#${id} Deep Research report generated earlier in this conversation with ${SUBMIT_TOOL}, title KesherAI#${id}. Submit it as-is.\n\n${DEEP_STEP2_RULE}`;
 }
