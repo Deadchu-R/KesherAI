@@ -5935,3 +5935,9 @@ Tasks: Reconstruct brush; custom export size; refine preview and mask brush. Sto
 - Language and weight: TypeScript in core and the hub, no new dependency; the PC side is a thin client of the server's own routes (one GitHub check raced against 3.5 s so the connector's 5 s lane is not hit; the fast lane keeps the last good answer).
 - Stopped at: built on main; a real call waits for the release.
 
+
+## 2026-12-19 Three 0a idea notes (night 18→19.12; no code)
+- **agent-desktop-fleet** ([repo](https://github.com/CodeGeek04/agent-desktop-fleet), r-20261215-133): smolvm microVM desktops with an MCP server (15 tools) and a live console; Apple silicon and Linux with KVM only, WSL2 not mentioned. Nothing installed. Note: `docs/research/r-20261215-133.md` with the test plan (KVM check first). Stopped at: needs Roee's yes for the install.
+- **Jarvis** ([EricTechPro/jarvis](https://github.com/EricTechPro/jarvis) and others, r-20261215-134): hold-to-talk, point/draw on screen without clicking, a notes folder as memory, action gate off by default. AGPL: ideas only. Note: `docs/research/r-20261215-134.md`.
+- **Persistent-Agent** ([langchain-samples](https://github.com/langchain-samples/Persistent-Agent), r-20261215-137): background goals with an hourly heartbeat, nightly memory consolidation, watch mode, playbook skills. KesherAI has routines and memory but no goals object and no consolidation. Note: `docs/research/r-20261215-137.md`.
+- Follow-ups are in WORK_LIST under 0a (19.12).
