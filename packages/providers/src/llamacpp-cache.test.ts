@@ -38,6 +38,13 @@ test("llamaCppFields: with several chats at once the main chat is not pinned, he
   assert.deepEqual(llamaCppFields("other", 4, 3), { cache_prompt: true, id_slot: 2 });
 });
 
+test("llamaCppFields: a leased slot wins when the server has it, else the kind's rule applies", () => {
+  assert.deepEqual(llamaCppFields("helper", 5, 1, 3), { cache_prompt: true, id_slot: 3 });
+  assert.deepEqual(llamaCppFields("helper", 2, 1, 1), { cache_prompt: true, id_slot: 1 });
+  assert.deepEqual(llamaCppFields("helper", 3, 1, 4), { cache_prompt: true, id_slot: 1 });
+  assert.deepEqual(llamaCppFields("helper", 0, 1, 1), { cache_prompt: true });
+});
+
 test("llama.cpp provider sends cache_prompt and id_slot; other providers send neither", async () => {
   const srv = await sseServer(done);
   try {

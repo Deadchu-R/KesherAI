@@ -4,7 +4,7 @@ import { createConnection, createServer } from "node:net";
 import { chmod, mkdir, readdir, rm, stat } from "node:fs/promises";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { totalmem } from "node:os";
+import { freemem, totalmem } from "node:os";
 import { parseFit, parseFitPrint, type FitPlan } from "./fit-preview.js";
 import { mtpLayers } from "./gguf.js";
 import type { DownloadJob, DownloadManager } from "@kesher/downloads";
@@ -339,6 +339,20 @@ const IDLE_SLOTS_BUILD = 8950;
 const RAM_CACHE_MIB = 20_480;
 /** The least RAM (GB) for {@link RAM_CACHE_MIB}: 20 GB is then under a third of it. */
 const RAM_CACHE_MIN_GIB = 63; // 64 GB sticks report a little under 64 GiB to the OS.
+
+/**
+ * The host-RAM prompt cache (`--cache-ram`, MiB) sized from the RAM free now (CH-8): half of it in whole GB, at
+ * least llama.cpp's own 8 GB and at most 32 GB, and never over a third of all the RAM. Free RAM unknown: 20 GB.
+ *
+ * @param totalGiB - The computer's RAM in GB.
+ * @param freeGiB - The RAM free now in GB (undefined when unknown).
+ * @returns The cache size in MiB.
+ */
+export function ramCacheMiB(totalGiB: number, freeGiB: number | undefined): number {
+  if (freeGiB === undefined || !Number.isFinite(freeGiB)) return RAM_CACHE_MIB;
+  const gib = Math.min(32, Math.floor(totalGiB / 3), Math.max(8, Math.floor(freeGiB / 2)));
+  return gib * 1024;
+}
 
 /**
  * KesherAI's built-in local engine: installs llama.cpp's `llama-server`
@@ -685,8 +699,9 @@ export class LlamaEngine {
    *
    * @param args - The full argument list the server will get.
    * @param version - The build tag, e.g. `b12110`.
-   * - `--cache-ram 20480` (b6730+) when the computer has 64 GB of RAM or more: prompts of chats that left a slot
-   *   (another chat, self-work, a helper) are kept in 20 GB of host RAM instead of llama.cpp's default 8 GB, so
+   * - `--cache-ram` (b6730+) when the computer has 64 GB of RAM or more: prompts of chats that left a slot
+   *   (another chat, self-work, a helper) are kept in host RAM sized from the free RAM ({@link ramCacheMiB}, 8-32 GB,
+   *   20 GB when unknown) instead of llama.cpp's default 8 GB, so
    *   coming back to one reads its prompt from RAM instead of processing it again. With `--cache-idle-slots`
    *   (b8950+; llama.cpp's default there, set so it stays on) a finished slot is saved to that cache when a new task
    *   takes it. The "Keep chats' prompts in RAM" setting off sends `--cache-ram 0` (no host-RAM cache at all).
@@ -697,13 +712,15 @@ export class LlamaEngine {
    * @param opts.vision - Whether a vision file (`--mmproj`) is used.
    * @param opts.ramCache - The "Keep chats' prompts in RAM" setting (default on).
    * @param opts.ramGiB - The computer's RAM in GB (default: this computer's).
+   * @param opts.freeRamGiB - The RAM free now in GB, which sizes the cache ({@link ramCacheMiB}); default: this
+   *   computer's when `ramGiB` is not given either, else unknown (20 GB).
    * @param opts.kindSlots - The "fixed slot per agent kind" setting (default off): see {@link LlamaEngine.kindSlotArgs}.
    * @param opts.draftModel - Path to a draft model (e.g. 0.5B) for speculative decoding; undefined means off.
    * @param opts.temp - The sampling temperature of this turn; speculative decoding is disabled above 0.8.
    * @param opts.strictJson - True when the turn demands strict JSON or tool-call output (speculative decoding hurts reliability there).
    * @returns The arguments to add and a short list of the features turned on (for the log).
    */
-  static speedArgs(args: readonly string[], version: string | undefined, opts: { lookup?: boolean; vision?: boolean; ramCache?: boolean; ramGiB?: number; kindSlots?: boolean; draftModel?: string; temp?: number; strictJson?: boolean } = {}): { args: string[]; features: string[] } {
+  static speedArgs(args: readonly string[], version: string | undefined, opts: { lookup?: boolean; vision?: boolean; ramCache?: boolean; ramGiB?: number; freeRamGiB?: number; kindSlots?: boolean; draftModel?: string; temp?: number; strictJson?: boolean } = {}): { args: string[]; features: string[] } {
     const build = Number(/^b(\d+)$/.exec(version ?? "")?.[1] ?? 0);
     const add: string[] = [];
     const features: string[] = [];
@@ -728,9 +745,10 @@ export class LlamaEngine {
         add.push("--cache-ram", "0");
         features.push("RAM prompt cache off");
       } else if (ramGiB >= RAM_CACHE_MIN_GIB) {
-        add.push("--cache-ram", String(RAM_CACHE_MIB));
+        const mib = ramCacheMiB(ramGiB, opts.freeRamGiB ?? (opts.ramGiB === undefined ? freemem() / 1024 ** 3 : undefined));
+        add.push("--cache-ram", String(mib));
         if (build >= IDLE_SLOTS_BUILD && !args.some((a) => a.endsWith("cache-idle-slots"))) add.push("--cache-idle-slots");
-        features.push(`RAM prompt cache ${RAM_CACHE_MIB / 1024} GB`);
+        features.push(`RAM prompt cache ${mib / 1024} GB`);
       }
     }
     const kind = LlamaEngine.kindSlotArgs(args, build, opts.kindSlots === true);

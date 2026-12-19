@@ -370,7 +370,7 @@ export class OpenAICompatibleProvider implements Provider {
         max_tokens: request.maxTokens,
         stream: true,
         stream_options: { include_usage: true },
-        ...(this.llamaCpp ? llamaCppFields(request.slotKind, this.llamaCpp.slots?.() ?? 0, this.llamaCpp.parallelChats?.() ?? 1) : {}),
+        ...(this.llamaCpp ? llamaCppFields(request.slotKind, this.llamaCpp.slots?.() ?? 0, this.llamaCpp.parallelChats?.() ?? 1, request.idSlot) : {}),
         ...thinkingFields(request.thinking, !!this.llamaCpp),
       }),
     }), signal);
@@ -552,9 +552,11 @@ const SLOT_OF: Record<SlotKind, number> = { main: 0, helper: 1, other: 2 };
  * @param kind - Who asks (unset: `other`).
  * @param slots - How many slots the running server has (0 when unknown).
  * @param parallelChats - How many chats the setting lets the engine answer at once (default 1).
+ * @param leased - A slot leased to this request (a helper's, from the slot arbiter): used when the server has it.
  * @returns The fields to add to the request body.
  */
-export function llamaCppFields(kind: SlotKind | undefined, slots: number, parallelChats = 1): { cache_prompt: true; id_slot?: number } {
+export function llamaCppFields(kind: SlotKind | undefined, slots: number, parallelChats = 1, leased?: number): { cache_prompt: true; id_slot?: number } {
+  if (leased !== undefined && Number.isInteger(leased) && leased >= 0 && leased < slots) return { cache_prompt: true, id_slot: leased };
   const k = kind ?? "other";
   const pin = slots >= Object.keys(SLOT_OF).length && (k !== "main" || parallelChats <= 1);
   return { cache_prompt: true, ...(pin ? { id_slot: SLOT_OF[k] } : {}) };
