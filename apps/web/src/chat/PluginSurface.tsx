@@ -5,7 +5,8 @@ import { EDITOR_NAMES, isEditor } from "../editor-handoff";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { pageInput } from "../page-input";
-import { PluginFrame, usePluginUi } from "../plugins";
+import { usePluginUi } from "../plugins";
+import { PluginFrame } from "../plugin-frame";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import { pluginAskMessage, pluginSurfaceId, readCardLive, writeCardLive, type SurfaceFrameEvent } from "../plugin-surfaces";
 

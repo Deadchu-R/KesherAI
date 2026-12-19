@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { RichText } from "./RichText";
-import { PluginFrame, type GuestSceneInput } from "./plugins";
+import { PluginFrame, type GuestSceneInput } from "./plugin-frame";
 import { GuestLiveChat } from "./GuestLiveChat";
 import { SceneLockChip, useSceneLocks } from "./SceneLockChip";
 import { sceneLockKey } from "./scene-lock";
