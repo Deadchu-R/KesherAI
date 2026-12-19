@@ -128,18 +128,24 @@ export async function freeCloudRoutes(app: FastifyInstance, s: KesherServices): 
   });
 
   app.put<{ Params: { id: string }; Body: { key?: string | null } }>("/api/free-cloud/:id/key", async (req, reply) => {
-    if (!localOnly(req)) return reply.code(403).send({ error: "Keys are entered on the computer that runs KesherAI." });
-    if (!freeProvider(req.params.id)) return reply.code(404).send({ error: "Unknown provider." });
-    const v = req.body?.key;
-    const key = typeof v === "string" ? v.trim() : "";
-    if (key && !KEY.test(key)) return reply.code(400).send({ error: "That does not look like an API key (no spaces, 8 or more characters)." });
-    if (key && !freeBaseUrl(req.params.id, { ...(s.config.freeCloud.cloudflareAccountId ? { accountId: s.config.freeCloud.cloudflareAccountId } : {}), region: s.config.freeCloud.zhipuRegion })) {
-      return reply.code(400).send({ error: "Enter the Cloudflare account id first." });
-    }
-    await applyConnection(s, req.params.id, key || null);
-    await s.saveConfig();
-    return view();
-  });
+        if (!localOnly(req)) return reply.code(403).send({ error: "Keys are entered on the computer that runs KesherAI." });
+        if (!freeProvider(req.params.id)) return reply.code(404).send({ error: "Unknown provider." });
+        const v = req.body?.key;
+        const key = typeof v === "string" ? v.trim() : "";
+        if (key && !KEY.test(key)) return reply.code(400).send({ error: "That does not look like an API key (no spaces, 8 or more characters)." });
+        if (key && !freeBaseUrl(req.params.id, { ...(s.config.freeCloud.cloudflareAccountId ? { accountId: s.config.freeCloud.cloudflareAccountId } : {}), region: s.config.freeCloud.zhipuRegion })) {
+          return reply.code(400).send({ error: "Enter the Cloudflare account id first." });
+        }
+        await applyConnection(s, req.params.id, key || null);
+        await s.saveConfig();
+        // Startup health-check: for Gemini free-tier keys, probe both coding models with 10 tokens so background workers
+        // never start against an ineligible account. The UI renders specific remediation links from these codes.
+        let probe: { model: string; ok: boolean; status?: number; code?: string; message?: string }[] | undefined;
+        if (key && req.params.id === "fc-gemini" && s.freeCloud) {
+          probe = await s.freeCloud.startupProbe("fc-gemini", ["gemini-4-hydrogen", "gemini-3.5-flash-lite"]);
+        }
+        return { ...view(), ...(probe ? { probe } : {}) };
+      });
 
   app.post<{ Params: { id: string } }>("/api/free-cloud/:id/test", async (req, reply) => {
     if (!localOnly(req)) return reply.code(403).send({ error: "Testing sends a request with your key: do it on the computer that runs KesherAI." });

@@ -29,9 +29,17 @@ interface FreeProvider {
     lastError?: string;
   };
 }
+interface ProbeResult {
+  model: string;
+  ok: boolean;
+  status?: number;
+  code?: string;
+  message?: string;
+}
 interface FreeView {
   settings: { order: string[]; disabled: string[]; chatFallback: boolean; backgroundFallback: boolean; models: Record<string, string>; cloudflareAccountId: string; zhipuRegion: "cn" | "global" };
   providers: FreeProvider[];
+  probe?: ProbeResult[];
 }
 interface Listed {
   id: string;
@@ -115,6 +123,25 @@ export function FreeCloudSection() {
   );
 }
 
+/** Remediation links for specific Gemini free-tier errors. */
+const PROBE_REMEDIATION: Record<string, { he: string; en: string; href: string }> = {
+  FREE_TIER_VERIFICATION_REQUIRED: {
+    he: "המפתח דורש אימות לשכבה החינמית: אשרו את הזכאות ב-AI Studio.",
+    en: "This key needs free-tier verification: confirm eligibility in AI Studio.",
+    href: "https://aistudio.google.com/apikey",
+  },
+  QUOTA_EXCEEDED: {
+    he: "המכסה החינמית נגמרה (429): חכו לאיפוס או הגדילו מכסה ב-AI Studio.",
+    en: "Free quota exhausted (429): wait for reset or increase quota in AI Studio.",
+    href: "https://aistudio.google.com/plan_information",
+  },
+  LIMIT_ZERO: {
+    he: "המכסה הוגדרה ל-0: פתחו את ההגבלות ב-AI Studio או צרו מפתח חדש.",
+    en: "Quota is set to 0: open limits in AI Studio or create a new key.",
+    href: "https://aistudio.google.com/apikey",
+  },
+};
+
 /** One provider's card. */
 function ProviderCard({ p, s, remote, onToggle, onView, put }: { p: FreeProvider; s: FreeView["settings"]; remote: boolean; onToggle: (id: string, on: boolean) => void; onView: (v: FreeView) => void; put: (b: object) => void }) {
   const [draft, setDraft] = useState("");
@@ -123,9 +150,10 @@ function ProviderCard({ p, s, remote, onToggle, onView, put }: { p: FreeProvider
   const [busy, setBusy] = useState(false);
   const st = p.status;
   const have = !!st?.configured;
-  const saveKey = (key: string | null) => {
-    void api<FreeView>(`/api/free-cloud/${p.id}/key`, { method: "PUT", body: { key } }).then((v) => { onView(v); setDraft(""); setModels(null); toast(L("נשמר.", "Saved.")); }, (e: Error) => toast(e.message));
-  };
+  const [probe, setProbe] = useState<ProbeResult[] | null>(null);
+      const saveKey = (key: string | null) => {
+        void api<FreeView>(`/api/free-cloud/${p.id}/key`, { method: "PUT", body: { key } }).then((v) => { onView(v); setDraft(""); setModels(null); setProbe(v.probe ?? null); toast(L("נשמר.", "Saved.")); }, (e: Error) => toast(e.message));
+      };
   const test = () => {
     setBusy(true);
     void api<{ ok: boolean; message?: string; model: string } & FreeView>(`/api/free-cloud/${p.id}/test`, { method: "POST", body: {} }).then(
@@ -181,7 +209,32 @@ function ProviderCard({ p, s, remote, onToggle, onView, put }: { p: FreeProvider
             {have && <button type="button" onClick={() => saveKey(null)}>{L("הסר", "Remove")}</button>}
           </div>
           <p className="muted small"><a href={p.keyLink} target="_blank" rel="noreferrer noopener">{L("יוצרים מפתח חינם כאן", "Make a free key here")}</a> · {L("נשמר מוצפן במחשב ולא מוצג שוב", "kept encrypted on this computer, never shown again")}</p>
-          {have && (
+                      {probe && probe.length > 0 && (
+                        <div className="stack small probe-results" style={{ padding: "var(--sp-2)", border: "1px solid var(--border, #8884)", borderRadius: "var(--radius, 4px)" }}>
+                          <strong className="small">{L("בדיקת זכאות לשכבה חינמית", "Free-tier eligibility probe")}</strong>
+                          {probe.map((r) => {
+                            const fix = r.code ? PROBE_REMEDIATION[r.code] : undefined;
+                            return (
+                              <div key={r.model} className="stack" style={{ gap: "var(--sp-1)" }}>
+                                <div className="row wrap small">
+                                  <bdi dir="ltr"><b>{r.model}</b></bdi>
+                                  <span className={r.ok ? "pill good" : "pill bad"}>{r.ok ? L("תקין", "ok") : L("נדחה", "refused")}</span>
+                                  {!r.ok && r.status && <bdi className="muted" dir="ltr">HTTP {r.status}</bdi>}
+                                  {!r.ok && r.code && <bdi className="danger" dir="ltr">{r.code}</bdi>}
+                                </div>
+                                {!r.ok && r.message && <p className="small muted" dir="ltr">{r.message}</p>}
+                                {!r.ok && fix && (
+                                  <p className="small">
+                                    <span>{L(fix.he, fix.en)}</span>{" "}
+                                    <a href={fix.href} target="_blank" rel="noreferrer noopener">{L("לתיקון", "Fix it")}</a>
+                                  </p>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                      {have && (
             <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
               <button type="button" disabled={busy} onClick={test}>{L("בדיקה", "Test")}</button>
               <button type="button" disabled={busy} onClick={loadModels}>{L("הצג מודלים חינמיים", "Show free models")}</button>

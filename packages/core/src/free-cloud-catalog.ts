@@ -80,16 +80,27 @@ export const FREE_PROVIDERS: readonly FreeProviderInfo[] = [
     defaultModel: "mistral-small-latest",
   },
   {
-    id: "fc-zhipu",
-    name: "Zhipu GLM-4-Flash",
-    free: { he: "glm-4-flash בחינם: כ-3 בקשות בדקה ו-1,000 ביום. העברית חלשה. ההרשמה בסין דורשת מספר טלפון סיני; הפורטל הבינלאומי z.ai פתוח יותר.", en: "glm-4-flash is free: about 3 requests a minute and 1,000 a day. Hebrew is weak. Signing up in China needs a Chinese phone number; the international z.ai portal is more open." },
-    privacy: { he: "כפוף לתקנות רישום ותקשורת לפי הפורטל. אל תשלחו לשם מידע רגיש.", en: "Subject to the logging rules of the portal you use. Do not send sensitive data there." },
-    link: "https://open.bigmodel.cn/pricing",
-    keyLink: "https://open.bigmodel.cn/usercenter/apikeys",
-    limits: { rpm: 3, rpd: 1000 },
-    defaultModel: "glm-4.5-flash",
-  },
-];
+        id: "fc-zhipu",
+        name: "Zhipu GLM-4-Flash",
+        free: { he: "glm-4-flash בחינם: כ-3 בקשות בדקה ו-1,000 ביום. העברית חלשה. ההרשמה בסין דורשת מספר טלפון סיני; הפורטל הבינלאומי z.ai פתוח יותר.", en: "glm-4-flash is free: about 3 requests a minute and 1,000 a day. Hebrew is weak. Signing up in China needs a Chinese phone number; the international z.ai portal is more open." },
+        privacy: { he: "כפוף לתקנות רישום ותקשורת לפי הפורטל. אל תשלחו לשם מידע רגיש.", en: "Subject to the logging rules of the portal you use. Do not send sensitive data there." },
+        link: "https://open.bigmodel.cn/pricing",
+        keyLink: "https://open.bigmodel.cn/usercenter/apikeys",
+        limits: { rpm: 3, rpd: 1000 },
+        defaultModel: "glm-4.5-flash",
+      },
+      {
+        id: "fc-gemini",
+        name: "Google Gemini (AI Studio)",
+        free: { he: "מודלים חינמיים דרך AI Studio: gemini-4-hydrogen ו-gemini-3.5-flash-lite. מגבלות RPM/RPD/TPM משתנות; הבדיקה מאמתת זכאות לפני שימוש.", en: "Free models through AI Studio: gemini-4-hydrogen and gemini-3.5-flash-lite. RPM/RPD/TPM limits vary; the probe validates eligibility before use." },
+        privacy: { he: "הפרומפטים עשויים לשמש לאימון כברירת מחדל; אפשר לבטל בהגדרות AI Studio.", en: "Prompts may be used for training by default; you can opt out in AI Studio settings." },
+        trains: true,
+        link: "https://ai.google.dev/gemini-api/docs/rate-limits",
+        keyLink: "https://aistudio.google.com/apikey",
+        limits: { rpm: 15, rpd: 1500 },
+        defaultModel: "gemini-3.5-flash-lite",
+      },
+    ];
 
 /** The ids of {@link FREE_PROVIDERS}, in their default order. */
 export const FREE_PROVIDER_IDS: readonly string[] = FREE_PROVIDERS.map((p) => p.id);
@@ -140,8 +151,10 @@ export function freeBaseUrl(id: string, where: FreeAddress = {}): string | undef
     case "fc-mistral":
       return "https://api.mistral.ai/v1";
     case "fc-zhipu":
-      return where.region === "global" ? "https://api.z.ai/api/paas/v4" : "https://open.bigmodel.cn/api/paas/v4";
-    default:
+            return where.region === "global" ? "https://api.z.ai/api/paas/v4" : "https://open.bigmodel.cn/api/paas/v4";
+          case "fc-gemini":
+            return "https://generativelanguage.googleapis.com/v1beta/openai";
+          default:
       return undefined;
   }
 }
