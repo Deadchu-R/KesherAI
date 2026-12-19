@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261219-49 | Gemini research: How agent tools hand the… | [r-20261219-49.md](r-20261219-49.md) |
 | r-20261219-45 | Gemini research: 0a – אוטונומיה: Boomerang sub-tasks… | [r-20261219-45.md](r-20261219-45.md) |
 | r-20261215-102 | Gemini research: Modular side apps: split KesherAI tools into standalone apps installed from KesherAI, two-way IPC/MCP, like the new Claude apps | [r-20261215-102.md](r-20261215-102.md) |
 | r-20261215-87 | Gemini research: Design overhaul: easy discoverability like Claude's connectors and apps page, plus selectable theme presets including Liquid Glass | [r-20261215-87.md](r-20261215-87.md) |
