@@ -491,6 +491,22 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     })(), home: homedir() },
   });
   inbox.start();
+  // Relay tasks that failed on a refused key (GhostCLI's 307 that dropped Authorization, 15.12–18.12) go back to the
+  // queue once the key works again: a health check that needs the key, at start and every 15 minutes.
+  const requeued = new Set<string>();
+  const keyCheck = async () => {
+    for (const f of RELAY_PROVIDERS) {
+      const provider = p.registry.get(f.id);
+      if (!provider || !(await provider.checkHealth(AbortSignal.timeout(10_000)).catch(() => false)) || keyRefusals.get(f.id)) continue;
+      const ids = keyFailures(await inbox.list().catch(() => []), f.id).filter((id) => !requeued.has(id));
+      for (const id of ids) {
+        requeued.add(id);
+        await inbox.queueAdd(id, "key-check").catch(() => undefined);
+      }
+    }
+  };
+  setTimeout(() => void keyCheck().catch(() => undefined), 60_000).unref();
+  setInterval(() => void keyCheck().catch(() => undefined), 15 * 60_000).unref();
   // The progress note's "Stop task" (phone and watch): the same stop as the hub's button, only for a task that is running
   // now, so a late or repeated tap changes nothing (told "Already answered").
   p.notifier.stopTask = async (id) => {
@@ -500,6 +516,20 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
   // The notification's Run / Not now: the same answerRun as the hub's button (a message ask first, as the hub does).
   p.notifier.runAnswer = inboxRunAnswer(inbox, (why) => void p.notifier.send({ title: "✕ ההרצה לא התחילה / Run did not start", body: why, path: "#/task-inbox", tags: ["warning"] }).catch(() => undefined));
   return inbox;
+}
+
+/** A failure note that says the service refused the key (401), not that the task itself failed. */
+const KEY_FAILURE = /\b401\b|missing authorization|refused the key|unauthori[sz]ed/i;
+
+/**
+ * Tasks of one relay that failed only because the service refused the key (a 401), to be queued again once it works.
+ *
+ * @param tasks - The inbox's tasks.
+ * @param runBy - The relay (its connection id, e.g. "ghostcli").
+ * @returns The ids to queue again.
+ */
+export function keyFailures(tasks: readonly { id: string; status: string; runBy?: string; note?: string }[], runBy: string): string[] {
+  return tasks.filter((t) => t.runBy === runBy && t.status === "failed" && KEY_FAILURE.test(t.note ?? "")).map((t) => t.id);
 }
 
 /**
