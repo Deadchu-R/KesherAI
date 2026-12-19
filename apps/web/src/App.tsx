@@ -503,12 +503,15 @@ export function App() {
  */
 function RemoteBanner() {
   const [on, setOn] = useState(false);
+  const [privacy, setPrivacy] = useState(false);
   const [asks, setAsks] = useState<Array<{ code: string; device: string }>>([]);
   useEffect(() => {
     if (isRemote()) return;
     // No polling while the window is hidden; one read as soon as it shows (poll.ts).
-    return startPolling(() => api<{ active: boolean; waiting?: Array<{ code: string; device: string }> }>("/api/remote-desktop").then((s) => { setOn(s.active); setAsks(s.waiting ?? []); }, () => undefined), 5000, { whenHidden: "pause" });
+    return startPolling(() => api<{ active: boolean; privacy?: boolean; waiting?: Array<{ code: string; device: string }> }>("/api/remote-desktop").then((s) => { setOn(s.active); setPrivacy(s.privacy === true); setAsks(s.waiting ?? []); }, () => undefined), 5000, { whenHidden: "pause" });
   }, []);
+  // One tap: the phone stops getting pictures at once (the server stops capturing); tap again to share again.
+  const togglePrivacy = () => void api<{ privacy?: boolean }>("/api/remote-desktop/privacy", { method: "POST", body: { on: !privacy } }).then((s) => setPrivacy(s.privacy === true), () => undefined);
   const he = getLocale() === "he";
   const decide = (code: string, d: "once" | "always" | "deny") => void api(`/api/remote-desktop/decide/${code}?d=${d}`, { method: "POST" }).then(() => setAsks((a) => a.filter((x) => x.code !== code)));
   if (!on && !asks.length) return null;
@@ -523,7 +526,8 @@ function RemoteBanner() {
     );
   return (
     <div className="remote-banner" role="status">
-      <span className="grow">{getLocale() === "he" ? "📱 הטלפון שולט במחשב הזה עכשיו" : "📱 Your phone is controlling this computer now"}</span>
+      <span className="grow">{privacy ? (he ? "⏸ השיתוף מושהה: הטלפון לא רואה את המסך" : "⏸ Sharing is paused: the phone cannot see the screen") : he ? "📱 הטלפון שולט במחשב הזה עכשיו" : "📱 Your phone is controlling this computer now"}</span>
+      <button type="button" aria-pressed={privacy} onClick={togglePrivacy}>{privacy ? (he ? "▶ המשך שיתוף" : "▶ Resume") : he ? "⏸ עצור שיתוף" : "⏸ Pause sharing"}</button>
       <button type="button" onClick={() => void api("/api/remote-desktop/end", { method: "POST" }).then(() => setOn(false))}>{getLocale() === "he" ? "נתק" : "Disconnect"}</button>
     </div>
   );
