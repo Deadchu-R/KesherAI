@@ -1,0 +1,1394 @@
+{
+ "group": "עורכים · Editors",
+ "now": "2026-12-19T09:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/conversations/c27",
+   "method": "GET",
+   "json": {
+    "id": "c27",
+    "projectId": null,
+    "title": "מה יצרנו השבוע",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "30m"
+    },
+    "updatedAt": {
+     "$ago": "2m"
+    },
+    "messageCount": 4,
+    "session": {
+     "id": "c27",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "10m"
+      },
+      "type": "user",
+      "text": "תראה לי מה יצרנו השבוע"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "9m"
+      },
+      "type": "tool_call",
+      "callId": "c27k0",
+      "name": "open_in_chat",
+      "input": {
+       "item": "#/bank"
+      }
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "8m"
+      },
+      "type": "tool_result",
+      "callId": "c27k0",
+      "name": "open_in_chat",
+      "ok": true,
+      "output": "Opened in the chat: #/bank\nThe user sees it in the side panel."
+     },
+     {
+      "seq": 4,
+      "at": {
+       "$ago": "7m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "פתחתי את בנק היצירות בצד: ארבע תמונות, שיר ומודל תלת־ממד. אחת התמונות כפולה."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/c27/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  }
+ ],
+ "boards": [
+  {
+   "id": "BankPage",
+   "title": "בנק היצירות: כל מה שהבינה יצרה, לפי יום — סינון לפי סוג עם מספרים, גיל, סדר, חיפוש וכרטיס לכל קובץ",
+   "titleEn": "Everything made: what the AI made, by day (kind filter with counts, age, order, search) and a card per file",
+   "route": "#/bank",
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/bank",
+     "method": "GET",
+     "json": {
+      "items": [
+       {
+        "id": "i1",
+        "kind": "image",
+        "name": "חוף-בשקיעה.png",
+        "size": 812000,
+        "createdAt": {
+         "$ago": "2h"
+        },
+        "chat": {
+         "id": "c1",
+         "title": "ציורים לחדר של הילדים"
+        },
+        "prompt": "חוף בשקיעה, צבעי מים רכים"
+       },
+       {
+        "id": "i2",
+        "kind": "image",
+        "name": "חתול-אסטרונאוט.png",
+        "size": 1240000,
+        "createdAt": {
+         "$ago": "3h"
+        },
+        "chat": {
+         "id": "c1",
+         "title": "ציורים לחדר של הילדים"
+        },
+        "prompt": "חתול בחליפת חלל מעל הירח"
+       },
+       {
+        "id": "i3",
+        "kind": "audio",
+        "name": "שיר-ערש.mp3",
+        "size": 3400000,
+        "createdAt": {
+         "$ago": "5h"
+        },
+        "model": "local/musicgen-small"
+       },
+       {
+        "id": "i4",
+        "kind": "image",
+        "name": "לוגו-כוס-קפה.png",
+        "size": 260000,
+        "createdAt": {
+         "$ago": "26h"
+        },
+        "chat": {
+         "id": "c2",
+         "title": "לוגו לבית הקפה"
+        },
+        "prompt": "לוגו פשוט של כוס קפה"
+       },
+       {
+        "id": "i5",
+        "kind": "model",
+        "name": "כיסא-עץ.obj",
+        "size": 5800000,
+        "createdAt": {
+         "$ago": "28h"
+        },
+        "model": "local/hunyuan3d-mini"
+       },
+       {
+        "id": "i6",
+        "kind": "image",
+        "name": "חוף-בשקיעה (2).png",
+        "size": 812000,
+        "createdAt": {
+         "$ago": "10d"
+        },
+        "chat": {
+         "id": "c1",
+         "title": "ציורים לחדר של הילדים"
+        }
+       },
+       {
+        "id": "i7",
+        "kind": "image",
+        "name": "מפת-ממלכה.png",
+        "size": 2100000,
+        "createdAt": {
+         "$ago": "40d"
+        },
+        "chat": {
+         "id": "c1",
+         "title": "ציורים לחדר של הילדים"
+        },
+        "prompt": "מפה של ממלכה עם נהר והרים"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/bank/duplicates",
+     "json": {
+      "groups": [
+       {
+        "hash": "h1",
+        "items": [
+         "i1",
+         "i6"
+        ],
+        "bytes": 812000
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": [
+      {
+       "id": "c1",
+       "projectId": null,
+       "title": "ציורים לחדר של הילדים",
+       "kind": "chat",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "1d"
+       },
+       "updatedAt": {
+        "$ago": "2h"
+       }
+      },
+      {
+       "id": "c2",
+       "projectId": null,
+       "title": "לוגו לבית הקפה",
+       "kind": "chat",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "2d"
+       },
+       "updatedAt": {
+        "$ago": "26h"
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/bank/file?id=i1*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#f2a65a'/><circle cx='160' cy='150' r='60' fill='#ffd36b'/><rect y='170' width='320' height='70' fill='#5b3a8c'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i2*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#1b2340'/><circle cx='90' cy='90' r='40' fill='#e8e8f0'/><circle cx='240' cy='60' r='6' fill='#e8e8f0'/><circle cx='200' cy='180' r='4' fill='#e8e8f0'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i4*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#f4efe6'/><rect x='110' y='70' width='100' height='110' rx='14' fill='#6b4226'/><rect x='205' y='95' width='30' height='50' rx='12' fill='none' stroke='#6b4226' stroke-width='10'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i7*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#cfe3c1'/><path d='M0 200 L80 90 L140 160 L210 60 L320 200 Z' fill='#3d6b45'/><path d='M30 230 Q160 180 300 230' stroke='#4a7bd1' stroke-width='12' fill='none'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i6*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#f2a65a'/><circle cx='160' cy='150' r='60' fill='#ffd36b'/><rect y='170' width='320' height='70' fill='#5b3a8c'/></svg>",
+     "contentType": "image/svg+xml"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".bank-grid"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "BankSelected",
+   "title": "בנק היצירות: שני קבצים נבחרו — הסרגל עם הוספה לצ'אט, מחיקה וביטול",
+   "titleEn": "Everything made: two files chosen (the bar with Add to a chat, Delete and Clear)",
+   "route": "#/bank",
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/bank",
+     "method": "GET",
+     "json": {
+      "items": [
+       {
+        "id": "i1",
+        "kind": "image",
+        "name": "חוף-בשקיעה.png",
+        "size": 812000,
+        "createdAt": {
+         "$ago": "2h"
+        },
+        "chat": {
+         "id": "c1",
+         "title": "ציורים לחדר של הילדים"
+        },
+        "prompt": "חוף בשקיעה, צבעי מים רכים"
+       },
+       {
+        "id": "i2",
+        "kind": "image",
+        "name": "חתול-אסטרונאוט.png",
+        "size": 1240000,
+        "createdAt": {
+         "$ago": "3h"
+        },
+        "chat": {
+         "id": "c1",
+         "title": "ציורים לחדר של הילדים"
+        },
+        "prompt": "חתול בחליפת חלל מעל הירח"
+       },
+       {
+        "id": "i3",
+        "kind": "audio",
+        "name": "שיר-ערש.mp3",
+        "size": 3400000,
+        "createdAt": {
+         "$ago": "5h"
+        },
+        "model": "local/musicgen-small"
+       },
+       {
+        "id": "i4",
+        "kind": "image",
+        "name": "לוגו-כוס-קפה.png",
+        "size": 260000,
+        "createdAt": {
+         "$ago": "26h"
+        },
+        "chat": {
+         "id": "c2",
+         "title": "לוגו לבית הקפה"
+        },
+        "prompt": "לוגו פשוט של כוס קפה"
+       },
+       {
+        "id": "i5",
+        "kind": "model",
+        "name": "כיסא-עץ.obj",
+        "size": 5800000,
+        "createdAt": {
+         "$ago": "28h"
+        },
+        "model": "local/hunyuan3d-mini"
+       },
+       {
+        "id": "i6",
+        "kind": "image",
+        "name": "חוף-בשקיעה (2).png",
+        "size": 812000,
+        "createdAt": {
+         "$ago": "10d"
+        },
+        "chat": {
+         "id": "c1",
+         "title": "ציורים לחדר של הילדים"
+        }
+       },
+       {
+        "id": "i7",
+        "kind": "image",
+        "name": "מפת-ממלכה.png",
+        "size": 2100000,
+        "createdAt": {
+         "$ago": "40d"
+        },
+        "chat": {
+         "id": "c1",
+         "title": "ציורים לחדר של הילדים"
+        },
+        "prompt": "מפה של ממלכה עם נהר והרים"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/bank/duplicates",
+     "json": {
+      "groups": [
+       {
+        "hash": "h1",
+        "items": [
+         "i1",
+         "i6"
+        ],
+        "bytes": 812000
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": [
+      {
+       "id": "c1",
+       "projectId": null,
+       "title": "ציורים לחדר של הילדים",
+       "kind": "chat",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "1d"
+       },
+       "updatedAt": {
+        "$ago": "2h"
+       }
+      },
+      {
+       "id": "c2",
+       "projectId": null,
+       "title": "לוגו לבית הקפה",
+       "kind": "chat",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "2d"
+       },
+       "updatedAt": {
+        "$ago": "26h"
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/bank/file?id=i1*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#f2a65a'/><circle cx='160' cy='150' r='60' fill='#ffd36b'/><rect y='170' width='320' height='70' fill='#5b3a8c'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i2*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#1b2340'/><circle cx='90' cy='90' r='40' fill='#e8e8f0'/><circle cx='240' cy='60' r='6' fill='#e8e8f0'/><circle cx='200' cy='180' r='4' fill='#e8e8f0'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i4*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#f4efe6'/><rect x='110' y='70' width='100' height='110' rx='14' fill='#6b4226'/><rect x='205' y='95' width='30' height='50' rx='12' fill='none' stroke='#6b4226' stroke-width='10'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i7*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#cfe3c1'/><path d='M0 200 L80 90 L140 160 L210 60 L320 200 Z' fill='#3d6b45'/><path d='M30 230 Q160 180 300 230' stroke='#4a7bd1' stroke-width='12' fill='none'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i6*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#f2a65a'/><circle cx='160' cy='150' r='60' fill='#ffd36b'/><rect y='170' width='320' height='70' fill='#5b3a8c'/></svg>",
+     "contentType": "image/svg+xml"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".bank-grid"
+    },
+    {
+     "click": ".bank-card:nth-child(1) .bank-check input"
+    },
+    {
+     "click": ".bank-card:nth-child(2) .bank-check input"
+    },
+    {
+     "wait": ".bank-bar"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "BankPreview",
+   "title": "בנק היצירות: תצוגה של תמונה — התיאור שממנו נוצרה, הצ'אט, עריכה בעורך, הורדה ומחיקה",
+   "titleEn": "Everything made: a picture's preview (the words it was made from, its chat, edit in the editor, download, delete)",
+   "route": "#/bank",
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/bank",
+     "method": "GET",
+     "json": {
+      "items": [
+       {
+        "id": "i1",
+        "kind": "image",
+        "name": "חוף-בשקיעה.png",
+        "size": 812000,
+        "createdAt": {
+         "$ago": "2h"
+        },
+        "chat": {
+         "id": "c1",
+         "title": "ציורים לחדר של הילדים"
+        },
+        "prompt": "חוף בשקיעה, צבעי מים רכים"
+       },
+       {
+        "id": "i2",
+        "kind": "image",
+        "name": "חתול-אסטרונאוט.png",
+        "size": 1240000,
+        "createdAt": {
+         "$ago": "3h"
+        },
+        "chat": {
+         "id": "c1",
+         "title": "ציורים לחדר של הילדים"
+        },
+        "prompt": "חתול בחליפת חלל מעל הירח"
+       },
+       {
+        "id": "i3",
+        "kind": "audio",
+        "name": "שיר-ערש.mp3",
+        "size": 3400000,
+        "createdAt": {
+         "$ago": "5h"
+        },
+        "model": "local/musicgen-small"
+       },
+       {
+        "id": "i4",
+        "kind": "image",
+        "name": "לוגו-כוס-קפה.png",
+        "size": 260000,
+        "createdAt": {
+         "$ago": "26h"
+        },
+        "chat": {
+         "id": "c2",
+         "title": "לוגו לבית הקפה"
+        },
+        "prompt": "לוגו פשוט של כוס קפה"
+       },
+       {
+        "id": "i5",
+        "kind": "model",
+        "name": "כיסא-עץ.obj",
+        "size": 5800000,
+        "createdAt": {
+         "$ago": "28h"
+        },
+        "model": "local/hunyuan3d-mini"
+       },
+       {
+        "id": "i6",
+        "kind": "image",
+        "name": "חוף-בשקיעה (2).png",
+        "size": 812000,
+        "createdAt": {
+         "$ago": "10d"
+        },
+        "chat": {
+         "id": "c1",
+         "title": "ציורים לחדר של הילדים"
+        }
+       },
+       {
+        "id": "i7",
+        "kind": "image",
+        "name": "מפת-ממלכה.png",
+        "size": 2100000,
+        "createdAt": {
+         "$ago": "40d"
+        },
+        "chat": {
+         "id": "c1",
+         "title": "ציורים לחדר של הילדים"
+        },
+        "prompt": "מפה של ממלכה עם נהר והרים"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/bank/duplicates",
+     "json": {
+      "groups": [
+       {
+        "hash": "h1",
+        "items": [
+         "i1",
+         "i6"
+        ],
+        "bytes": 812000
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": [
+      {
+       "id": "c1",
+       "projectId": null,
+       "title": "ציורים לחדר של הילדים",
+       "kind": "chat",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "1d"
+       },
+       "updatedAt": {
+        "$ago": "2h"
+       }
+      },
+      {
+       "id": "c2",
+       "projectId": null,
+       "title": "לוגו לבית הקפה",
+       "kind": "chat",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "2d"
+       },
+       "updatedAt": {
+        "$ago": "26h"
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/bank/file?id=i1*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#f2a65a'/><circle cx='160' cy='150' r='60' fill='#ffd36b'/><rect y='170' width='320' height='70' fill='#5b3a8c'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i2*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#1b2340'/><circle cx='90' cy='90' r='40' fill='#e8e8f0'/><circle cx='240' cy='60' r='6' fill='#e8e8f0'/><circle cx='200' cy='180' r='4' fill='#e8e8f0'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i4*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#f4efe6'/><rect x='110' y='70' width='100' height='110' rx='14' fill='#6b4226'/><rect x='205' y='95' width='30' height='50' rx='12' fill='none' stroke='#6b4226' stroke-width='10'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i7*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#cfe3c1'/><path d='M0 200 L80 90 L140 160 L210 60 L320 200 Z' fill='#3d6b45'/><path d='M30 230 Q160 180 300 230' stroke='#4a7bd1' stroke-width='12' fill='none'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i6*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#f2a65a'/><circle cx='160' cy='150' r='60' fill='#ffd36b'/><rect y='170' width='320' height='70' fill='#5b3a8c'/></svg>",
+     "contentType": "image/svg+xml"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".bank-grid"
+    },
+    {
+     "click": ".bank-card:nth-child(1) .bank-thumb"
+    },
+    {
+     "wait": ".bank-view"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "BankDuplicates",
+   "title": "בנק היצירות › כפילויות: אותו קובץ בדיוק, מה נשמר (הכי ישן), כמה אפשר לפנות ומחיקת כל העותקים",
+   "titleEn": "Everything made › Duplicates: the same file, which one stays (the oldest), how much to free, delete all copies",
+   "route": "#/bank",
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/bank",
+     "method": "GET",
+     "json": {
+      "items": [
+       {
+        "id": "i1",
+        "kind": "image",
+        "name": "חוף-בשקיעה.png",
+        "size": 812000,
+        "createdAt": {
+         "$ago": "2h"
+        },
+        "chat": {
+         "id": "c1",
+         "title": "ציורים לחדר של הילדים"
+        },
+        "prompt": "חוף בשקיעה, צבעי מים רכים"
+       },
+       {
+        "id": "i2",
+        "kind": "image",
+        "name": "חתול-אסטרונאוט.png",
+        "size": 1240000,
+        "createdAt": {
+         "$ago": "3h"
+        },
+        "chat": {
+         "id": "c1",
+         "title": "ציורים לחדר של הילדים"
+        },
+        "prompt": "חתול בחליפת חלל מעל הירח"
+       },
+       {
+        "id": "i3",
+        "kind": "audio",
+        "name": "שיר-ערש.mp3",
+        "size": 3400000,
+        "createdAt": {
+         "$ago": "5h"
+        },
+        "model": "local/musicgen-small"
+       },
+       {
+        "id": "i4",
+        "kind": "image",
+        "name": "לוגו-כוס-קפה.png",
+        "size": 260000,
+        "createdAt": {
+         "$ago": "26h"
+        },
+        "chat": {
+         "id": "c2",
+         "title": "לוגו לבית הקפה"
+        },
+        "prompt": "לוגו פשוט של כוס קפה"
+       },
+       {
+        "id": "i5",
+        "kind": "model",
+        "name": "כיסא-עץ.obj",
+        "size": 5800000,
+        "createdAt": {
+         "$ago": "28h"
+        },
+        "model": "local/hunyuan3d-mini"
+       },
+       {
+        "id": "i6",
+        "kind": "image",
+        "name": "חוף-בשקיעה (2).png",
+        "size": 812000,
+        "createdAt": {
+         "$ago": "10d"
+        },
+        "chat": {
+         "id": "c1",
+         "title": "ציורים לחדר של הילדים"
+        }
+       },
+       {
+        "id": "i7",
+        "kind": "image",
+        "name": "מפת-ממלכה.png",
+        "size": 2100000,
+        "createdAt": {
+         "$ago": "40d"
+        },
+        "chat": {
+         "id": "c1",
+         "title": "ציורים לחדר של הילדים"
+        },
+        "prompt": "מפה של ממלכה עם נהר והרים"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/bank/duplicates",
+     "json": {
+      "groups": [
+       {
+        "hash": "h1",
+        "items": [
+         "i1",
+         "i6"
+        ],
+        "bytes": 812000
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": [
+      {
+       "id": "c1",
+       "projectId": null,
+       "title": "ציורים לחדר של הילדים",
+       "kind": "chat",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "1d"
+       },
+       "updatedAt": {
+        "$ago": "2h"
+       }
+      },
+      {
+       "id": "c2",
+       "projectId": null,
+       "title": "לוגו לבית הקפה",
+       "kind": "chat",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "2d"
+       },
+       "updatedAt": {
+        "$ago": "26h"
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/bank/file?id=i1*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#f2a65a'/><circle cx='160' cy='150' r='60' fill='#ffd36b'/><rect y='170' width='320' height='70' fill='#5b3a8c'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i2*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#1b2340'/><circle cx='90' cy='90' r='40' fill='#e8e8f0'/><circle cx='240' cy='60' r='6' fill='#e8e8f0'/><circle cx='200' cy='180' r='4' fill='#e8e8f0'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i4*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#f4efe6'/><rect x='110' y='70' width='100' height='110' rx='14' fill='#6b4226'/><rect x='205' y='95' width='30' height='50' rx='12' fill='none' stroke='#6b4226' stroke-width='10'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i7*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#cfe3c1'/><path d='M0 200 L80 90 L140 160 L210 60 L320 200 Z' fill='#3d6b45'/><path d='M30 230 Q160 180 300 230' stroke='#4a7bd1' stroke-width='12' fill='none'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i6*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#f2a65a'/><circle cx='160' cy='150' r='60' fill='#ffd36b'/><rect y='170' width='320' height='70' fill='#5b3a8c'/></svg>",
+     "contentType": "image/svg+xml"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".bank-grid"
+    },
+    {
+     "click": ".bank-head button:has-text(\"כפילויות\")"
+    },
+    {
+     "wait": ".bank-group"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "BankEmpty",
+   "title": "בנק היצירות ריק: עוד אין כאן כלום, ומה יופיע כאן",
+   "titleEn": "Everything made, empty: nothing here yet, and what will appear here",
+   "route": "#/bank",
+   "locale": "he",
+   "height": {
+    "desktop": 700,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/bank",
+     "method": "GET",
+     "json": {
+      "items": []
+     }
+    },
+    {
+     "url": "**/api/bank/duplicates",
+     "json": {
+      "groups": [
+       {
+        "hash": "h1",
+        "items": [
+         "i1",
+         "i6"
+        ],
+        "bytes": 812000
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": [
+      {
+       "id": "c1",
+       "projectId": null,
+       "title": "ציורים לחדר של הילדים",
+       "kind": "chat",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "1d"
+       },
+       "updatedAt": {
+        "$ago": "2h"
+       }
+      },
+      {
+       "id": "c2",
+       "projectId": null,
+       "title": "לוגו לבית הקפה",
+       "kind": "chat",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "2d"
+       },
+       "updatedAt": {
+        "$ago": "26h"
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/bank/file?id=i1*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#f2a65a'/><circle cx='160' cy='150' r='60' fill='#ffd36b'/><rect y='170' width='320' height='70' fill='#5b3a8c'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i2*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#1b2340'/><circle cx='90' cy='90' r='40' fill='#e8e8f0'/><circle cx='240' cy='60' r='6' fill='#e8e8f0'/><circle cx='200' cy='180' r='4' fill='#e8e8f0'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i4*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#f4efe6'/><rect x='110' y='70' width='100' height='110' rx='14' fill='#6b4226'/><rect x='205' y='95' width='30' height='50' rx='12' fill='none' stroke='#6b4226' stroke-width='10'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i7*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#cfe3c1'/><path d='M0 200 L80 90 L140 160 L210 60 L320 200 Z' fill='#3d6b45'/><path d='M30 230 Q160 180 300 230' stroke='#4a7bd1' stroke-width='12' fill='none'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i6*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#f2a65a'/><circle cx='160' cy='150' r='60' fill='#ffd36b'/><rect y='170' width='320' height='70' fill='#5b3a8c'/></svg>",
+     "contentType": "image/svg+xml"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".bank-head"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "BankPageEn",
+   "title": "בנק היצירות (אנגלית): Everything made, לפי יום, עם סינון, גיל, סדר וחיפוש",
+   "titleEn": "Everything made (English): by day, with the kind filter, age, order and search",
+   "route": "#/bank",
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/bank",
+     "method": "GET",
+     "json": {
+      "items": [
+       {
+        "id": "i1",
+        "kind": "image",
+        "name": "beach-at-sunset.png",
+        "size": 812000,
+        "createdAt": {
+         "$ago": "2h"
+        },
+        "chat": {
+         "id": "c1",
+         "title": "Pictures for the kids' room"
+        },
+        "prompt": "A beach at sunset, soft watercolours"
+       },
+       {
+        "id": "i2",
+        "kind": "image",
+        "name": "astronaut-cat.png",
+        "size": 1240000,
+        "createdAt": {
+         "$ago": "3h"
+        },
+        "chat": {
+         "id": "c1",
+         "title": "Pictures for the kids' room"
+        },
+        "prompt": "A cat in a space suit above the moon"
+       },
+       {
+        "id": "i3",
+        "kind": "audio",
+        "name": "lullaby.mp3",
+        "size": 3400000,
+        "createdAt": {
+         "$ago": "5h"
+        },
+        "model": "local/musicgen-small"
+       },
+       {
+        "id": "i4",
+        "kind": "image",
+        "name": "coffee-cup-logo.png",
+        "size": 260000,
+        "createdAt": {
+         "$ago": "26h"
+        },
+        "chat": {
+         "id": "c2",
+         "title": "A logo for the café"
+        },
+        "prompt": "A simple coffee cup logo"
+       },
+       {
+        "id": "i5",
+        "kind": "model",
+        "name": "wooden-chair.obj",
+        "size": 5800000,
+        "createdAt": {
+         "$ago": "28h"
+        },
+        "model": "local/hunyuan3d-mini"
+       },
+       {
+        "id": "i6",
+        "kind": "image",
+        "name": "beach-at-sunset (2).png",
+        "size": 812000,
+        "createdAt": {
+         "$ago": "10d"
+        },
+        "chat": {
+         "id": "c1",
+         "title": "Pictures for the kids' room"
+        }
+       },
+       {
+        "id": "i7",
+        "kind": "image",
+        "name": "kingdom-map.png",
+        "size": 2100000,
+        "createdAt": {
+         "$ago": "40d"
+        },
+        "chat": {
+         "id": "c1",
+         "title": "Pictures for the kids' room"
+        },
+        "prompt": "A kingdom map with a river and mountains"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/bank/duplicates",
+     "json": {
+      "groups": [
+       {
+        "hash": "h1",
+        "items": [
+         "i1",
+         "i6"
+        ],
+        "bytes": 812000
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": [
+      {
+       "id": "c1",
+       "projectId": null,
+       "title": "Pictures for the kids' room",
+       "kind": "chat",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "1d"
+       },
+       "updatedAt": {
+        "$ago": "2h"
+       }
+      },
+      {
+       "id": "c2",
+       "projectId": null,
+       "title": "A logo for the café",
+       "kind": "chat",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "2d"
+       },
+       "updatedAt": {
+        "$ago": "26h"
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/bank/file?id=i1*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#f2a65a'/><circle cx='160' cy='150' r='60' fill='#ffd36b'/><rect y='170' width='320' height='70' fill='#5b3a8c'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i2*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#1b2340'/><circle cx='90' cy='90' r='40' fill='#e8e8f0'/><circle cx='240' cy='60' r='6' fill='#e8e8f0'/><circle cx='200' cy='180' r='4' fill='#e8e8f0'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i4*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#f4efe6'/><rect x='110' y='70' width='100' height='110' rx='14' fill='#6b4226'/><rect x='205' y='95' width='30' height='50' rx='12' fill='none' stroke='#6b4226' stroke-width='10'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i7*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#cfe3c1'/><path d='M0 200 L80 90 L140 160 L210 60 L320 200 Z' fill='#3d6b45'/><path d='M30 230 Q160 180 300 230' stroke='#4a7bd1' stroke-width='12' fill='none'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i6*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#f2a65a'/><circle cx='160' cy='150' r='60' fill='#ffd36b'/><rect y='170' width='320' height='70' fill='#5b3a8c'/></svg>",
+     "contentType": "image/svg+xml"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".bank-grid"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "BankInChat",
+   "title": "בנק היצירות בצ'אט: נפתח בפאנל ליד השיחה, בטלפון על המסך כולו",
+   "titleEn": "Everything made in a chat: it opens in the panel beside the conversation, full screen on the phone",
+   "route": "#/c/c27",
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/bank",
+     "method": "GET",
+     "json": {
+      "items": [
+       {
+        "id": "i1",
+        "kind": "image",
+        "name": "חוף-בשקיעה.png",
+        "size": 812000,
+        "createdAt": {
+         "$ago": "2h"
+        },
+        "chat": {
+         "id": "c1",
+         "title": "ציורים לחדר של הילדים"
+        },
+        "prompt": "חוף בשקיעה, צבעי מים רכים"
+       },
+       {
+        "id": "i2",
+        "kind": "image",
+        "name": "חתול-אסטרונאוט.png",
+        "size": 1240000,
+        "createdAt": {
+         "$ago": "3h"
+        },
+        "chat": {
+         "id": "c1",
+         "title": "ציורים לחדר של הילדים"
+        },
+        "prompt": "חתול בחליפת חלל מעל הירח"
+       },
+       {
+        "id": "i3",
+        "kind": "audio",
+        "name": "שיר-ערש.mp3",
+        "size": 3400000,
+        "createdAt": {
+         "$ago": "5h"
+        },
+        "model": "local/musicgen-small"
+       },
+       {
+        "id": "i4",
+        "kind": "image",
+        "name": "לוגו-כוס-קפה.png",
+        "size": 260000,
+        "createdAt": {
+         "$ago": "26h"
+        },
+        "chat": {
+         "id": "c2",
+         "title": "לוגו לבית הקפה"
+        },
+        "prompt": "לוגו פשוט של כוס קפה"
+       },
+       {
+        "id": "i5",
+        "kind": "model",
+        "name": "כיסא-עץ.obj",
+        "size": 5800000,
+        "createdAt": {
+         "$ago": "28h"
+        },
+        "model": "local/hunyuan3d-mini"
+       },
+       {
+        "id": "i6",
+        "kind": "image",
+        "name": "חוף-בשקיעה (2).png",
+        "size": 812000,
+        "createdAt": {
+         "$ago": "10d"
+        },
+        "chat": {
+         "id": "c1",
+         "title": "ציורים לחדר של הילדים"
+        }
+       },
+       {
+        "id": "i7",
+        "kind": "image",
+        "name": "מפת-ממלכה.png",
+        "size": 2100000,
+        "createdAt": {
+         "$ago": "40d"
+        },
+        "chat": {
+         "id": "c1",
+         "title": "ציורים לחדר של הילדים"
+        },
+        "prompt": "מפה של ממלכה עם נהר והרים"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/bank/duplicates",
+     "json": {
+      "groups": [
+       {
+        "hash": "h1",
+        "items": [
+         "i1",
+         "i6"
+        ],
+        "bytes": 812000
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": [
+      {
+       "id": "c1",
+       "projectId": null,
+       "title": "ציורים לחדר של הילדים",
+       "kind": "chat",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "1d"
+       },
+       "updatedAt": {
+        "$ago": "2h"
+       }
+      },
+      {
+       "id": "c2",
+       "projectId": null,
+       "title": "לוגו לבית הקפה",
+       "kind": "chat",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "2d"
+       },
+       "updatedAt": {
+        "$ago": "26h"
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/bank/file?id=i1*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#f2a65a'/><circle cx='160' cy='150' r='60' fill='#ffd36b'/><rect y='170' width='320' height='70' fill='#5b3a8c'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i2*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#1b2340'/><circle cx='90' cy='90' r='40' fill='#e8e8f0'/><circle cx='240' cy='60' r='6' fill='#e8e8f0'/><circle cx='200' cy='180' r='4' fill='#e8e8f0'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i4*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#f4efe6'/><rect x='110' y='70' width='100' height='110' rx='14' fill='#6b4226'/><rect x='205' y='95' width='30' height='50' rx='12' fill='none' stroke='#6b4226' stroke-width='10'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i7*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#cfe3c1'/><path d='M0 200 L80 90 L140 160 L210 60 L320 200 Z' fill='#3d6b45'/><path d='M30 230 Q160 180 300 230' stroke='#4a7bd1' stroke-width='12' fill='none'/></svg>",
+     "contentType": "image/svg+xml"
+    },
+    {
+     "url": "**/api/bank/file?id=i6*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='240' viewBox='0 0 320 240'><rect width='320' height='240' fill='#f2a65a'/><circle cx='160' cy='150' r='60' fill='#ffd36b'/><rect y='170' width='320' height='70' fill='#5b3a8c'/></svg>",
+     "contentType": "image/svg+xml"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".page-panel-body .bank-grid"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  }
+ ]
+}
