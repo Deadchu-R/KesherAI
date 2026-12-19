@@ -4,7 +4,7 @@ import { monitorEventLoopDelay } from "node:perf_hooks";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { heavyQueueLength, runHeavy } from "./heavy-jobs.js";
+import { childExecArgv, heavyQueueLength, runHeavy } from "./heavy-jobs.js";
 import { mapLimit } from "./temp-janitor.js";
 
 /** Makes `n` KesherAI temp folders of 3 files each (what 0.6.550 found on the PC, scaled down). */
@@ -61,4 +61,11 @@ test("mapLimit keeps order and never runs more than the limit", async () => {
   });
   assert.deepEqual(out, [2, 4, 6, 8, 10, 12, 14, 16]);
   assert.ok(peak <= 3);
+});
+
+test("childExecArgv keeps only the loader flags, once each, and drops the test runner's stray values", () => {
+  const fromNode26Test = ["--use-largepages=off", "--test-isolation=process", "--conditions=source", "--import=tsx", "file:///E:/x/tools/test-tmp.mjs", "--inspect-port=127.0.0.1:9229", "--import", "tsx", "--import", "file:///E:/x/tools/test-tmp.mjs", "--test-force-exit"];
+  assert.deepEqual(childExecArgv(fromNode26Test), ["--conditions", "source", "--import", "tsx", "--import", "file:///E:/x/tools/test-tmp.mjs"]);
+  assert.deepEqual(childExecArgv([]), []);
+  assert.deepEqual(childExecArgv(["-r", "dotenv/config", "--loader", "ts-node/esm", "--import"]), ["-r", "dotenv/config", "--loader", "ts-node/esm"]);
 });

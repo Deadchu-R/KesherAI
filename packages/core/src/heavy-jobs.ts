@@ -74,12 +74,45 @@ function workerFile(): string {
   return fileURLToPath(new URL(ts ? "./heavy-worker.ts" : "./heavy-worker.js", import.meta.url));
 }
 
+/** Flags the child needs to load its script the same way as this process (they take a value, as `--x v` or `--x=v`). */
+const LOADER_FLAGS = new Set(["--import", "--require", "-r", "--loader", "--experimental-loader", "--conditions", "-C"]);
+
+/**
+ * The child's Node flags: only the loader ones (`--import`, `--require`, `--loader`, `--conditions`), each once.
+ * Inheriting all of `process.execArgv` broke the child under Node 26's test runner, which hands its test processes a
+ * long list with a stray `file:///…` value and inspector and test flags; the child then failed to start ("ended early
+ * (code 1)"). Inside the installed app the list is empty, so nothing changes there.
+ *
+ * @param argv - This process's flags (`process.execArgv`).
+ * @returns The flags for the child (each flag, then its value).
+ */
+export function childExecArgv(argv: readonly string[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const keep = (flag: string, value: string) => {
+    const key = `${flag}\u0000${value}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(flag, value);
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]!;
+    const eq = a.indexOf("=");
+    const flag = eq > 0 ? a.slice(0, eq) : a;
+    if (!LOADER_FLAGS.has(flag)) continue;
+    if (eq > 0) keep(flag, a.slice(eq + 1));
+    else if (i + 1 < argv.length && !argv[i + 1]!.startsWith("-")) keep(flag, argv[++i]!);
+  }
+  return out;
+}
+
 /** Runs one job in a child process and answers with its result. */
 function runChild(q: Queued): Promise<unknown> {
   return new Promise((resolve, reject) => {
     // Inside the desktop app `process.execPath` is Electron: ELECTRON_RUN_AS_NODE makes it behave as plain Node.
     const child: ChildProcess = fork(workerFile(), [], {
       env: { ...process.env, ...(process.versions.electron ? { ELECTRON_RUN_AS_NODE: "1" } : {}) },
+      execArgv: childExecArgv(process.execArgv),
       stdio: ["ignore", "ignore", "ignore", "ipc"],
       windowsHide: true,
     });
