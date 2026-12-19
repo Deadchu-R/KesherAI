@@ -1469,7 +1469,295 @@
     {
      "wait": ".activity-fails"
     }
-   ]
-  }
- ]
-}
+    ]
+    },
+    {
+    "viewports": [
+    "desktop",
+    "phone"
+    ],
+    "locale": "he",
+    "id": "ActivityTextureMap",
+    "title": "קבוצת צעדים עם כלים חדשים למשחקים: מכין מפת טקסטורה (texture_map) ואפוי רעש, שורות הצעד בעברית מתחת להודעה",
+    "titleEn": "A step group with the new game-texture tools: Making a texture map (texture_map) and cleaning noise, the Hebrew step lines under the message",
+    "route": "#/c/ac9",
+    "height": {
+    "desktop": 900,
+    "phone": 1300
+    },
+    "mocks": [
+    {
+     "url": "**/api/conversations/ac9",
+     "json": {
+      "id": "ac9",
+      "projectId": null,
+      "title": "טקסטורת רצפה",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 6,
+      "session": {
+       "id": "ac9",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "user",
+        "text": "תכין מפת גובה לרצפה של עץ ונקה את הרעש מהטקסטורה"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "tool_call",
+        "callId": "t1",
+        "name": "texture_map",
+        "input": {
+         "image": "wood-floor.png",
+         "map": "height"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "t1",
+        "name": "texture_map",
+        "ok": true,
+        "output": "Made a height map from wood-floor.png (1024x1024, seam-safe)."
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "t2",
+        "name": "texture_denoise",
+        "input": {
+         "image": "wood-floor.png",
+         "map": "albedo"
+        }
+       },
+       {
+        "seq": 5,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "t2",
+        "name": "texture_denoise",
+        "ok": true,
+        "output": "Cleaned noise from wood-floor.png albedo."
+       },
+       {
+        "seq": 6,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "מוכן: מפת גובה והעברת רעש לרצפת העץ, שתיהן שחזרות."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/ac9/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/ac9/events*",
+     "json": null
+    }
+    ],
+    "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".activity summary"
+    },
+    {
+     "top": ".activity"
+    },
+    {
+     "click": ".activity summary"
+    },
+    {
+     "wait": ".activity details[open] .steps li"
+    }
+    ]
+    },
+    {
+    "viewports": [
+    "desktop",
+    "phone"
+    ],
+    "locale": "en",
+    "id": "ActivityTextureMapEn",
+    "title": "A step group with the new game-texture tools in English: Making a texture map (texture_map) and cleaning a texture, the step lines under the message",
+    "titleEn": "A step group with the new game-texture tools in English: Making a texture map (texture_map) and cleaning a texture, the step lines under the message",
+    "route": "#/c/ac10",
+    "height": {
+    "desktop": 900,
+    "phone": 1300
+    },
+    "mocks": [
+    {
+     "url": "**/api/conversations/ac10",
+     "json": {
+      "id": "ac10",
+      "projectId": null,
+      "title": "Floor texture",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 6,
+      "session": {
+       "id": "ac10",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "user",
+        "text": "Make a height map for the wood floor and clean the noise from the texture"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "tool_call",
+        "callId": "t1",
+        "name": "texture_map",
+        "input": {
+         "image": "wood-floor.png",
+         "map": "height"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "t1",
+        "name": "texture_map",
+        "ok": true,
+        "output": "Made a height map from wood-floor.png (1024x1024, seam-safe)."
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "t2",
+        "name": "texture_denoise",
+        "input": {
+         "image": "wood-floor.png",
+         "map": "albedo"
+        }
+       },
+       {
+        "seq": 5,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "t2",
+        "name": "texture_denoise",
+        "ok": true,
+        "output": "Cleaned noise from wood-floor.png albedo."
+       },
+       {
+        "seq": 6,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "Done: a height map and a denoised wood floor, both tileable."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/ac10/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/ac10/events*",
+     "json": null
+    }
+    ],
+    "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".activity summary"
+    },
+    {
+     "top": ".activity"
+    },
+    {
+     "click": ".activity summary"
+    },
+    {
+     "wait": ".activity details[open] .steps li"
+    }
+    ]
+    }
+    ]
+    }
