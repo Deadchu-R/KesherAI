@@ -111,6 +111,7 @@ const ClaudeImportPage = lazy(() => import("./pages/ClaudeImport").then((m) => (
 const BankPage = lazy(() => import("./pages/BankPage").then((m) => ({ default: m.BankPage })));
 const ChatReportsPage = lazy(() => import("./pages/ChatReportsPage").then((m) => ({ default: m.ChatReportsPage })));
 const GodotPage = lazy(() => import("./pages/GodotPage").then((m) => ({ default: m.GodotPage })));
+const TerrainLayoutPage = lazy(() => import("./pages/TerrainLayout").then((m) => ({ default: m.TerrainLayoutPage })));
 const GamesPage = lazy(() => import("./pages/GamesPage").then((m) => ({ default: m.GamesPage })));
 const DownloadsPage = lazy(() => import("./pages/DownloadsPage").then((m) => ({ default: m.DownloadsPage })));
 const ModelsPage = lazy(() => import("./pages/Models").then((m) => ({ default: m.ModelsPage })));
@@ -388,6 +389,7 @@ export function App() {
   else if (hash === "#/study" || hash.startsWith("#/study/")) page = <StudyPage hash={hash.split("?")[0]!} />;
   else if (hash.split("?")[0] === "#/unity") page = <UnrealPage kind="unity" key="unity" />;
   else if (hash === "#/godot") page = <GodotPage />;
+  else if (hash === "#/terrain") page = <TerrainLayoutPage />;
   else if (hash.split("?")[0] === "#/games") page = <GamesPage key="games" sync={/[?&]sync=1/.test(hash)} />;
   else if (hash === "#/stremio") page = <StremioPage />;
   else if (hash === "#/chat-reports") page = <ChatReportsPage />;
