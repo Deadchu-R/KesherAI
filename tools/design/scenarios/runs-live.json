@@ -467,8 +467,8 @@
   },
   {
    "id": "RunsLiveStale",
-   "title": "ריצות › עדכון הריצה נכשל (500): "עדכון הריצה נכשל" בראש הריצה, וכרטיסי אישור לא מוצגים עד שהעדכון חוזר",
-   "titleEn": "Runs › refreshing the run failed (500): "Could not refresh this run" at the top, and no approval cards until it refreshes again",
+   "title": "ריצות › עדכון הריצה נכשל (500): \"עדכון הריצה נכשל\" בראש הריצה, וכרטיסי אישור לא מוצגים עד שהעדכון חוזר",
+   "titleEn": "Runs › refreshing the run failed (500): \"Could not refresh this run\" at the top, and no approval cards until it refreshes again",
    "route": "#/runs/c-r0610",
    "viewports": [
     "desktop",
