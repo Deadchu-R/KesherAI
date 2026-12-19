@@ -1,0 +1,52 @@
+{
+  "group": "לימודים · Study",
+  "now": "2026-12-12T20:30:00Z",
+  "mocks": [
+    {
+      "url": "**/api/study/courses/c1/lectures/l1",
+      "method": "GET",
+      "json": {
+        "id": "l1",
+        "title": "מערכת הדם",
+        "date": "2026-12-01",
+        "text": "הלב שואב דם אל העורק הראשי. העורק מוביל דם לכליה. בשנת 1628 תיאר הארווי את מחזור הדם. בשנת 1901 התגלו סוגי הדם. לחץ דם הוא הכוח שהדם מפעיל על דופן העורק. P = F / A מגדיר לחץ.",
+        "summary": "- הלב מזרים דם בעורקים לכל הגוף.\n- מחזור הדם תואר לראשונה ב-1628.\n- לחץ דם מוגדר ככוח ליחידת שטח (P=F/A).",
+        "terms": [
+          { "term": "לב", "en": "Heart", "explain": "שריר שמזרים דם" },
+          { "term": "עורק", "en": "Artery", "explain": "כלי דם מהלב" }
+        ]
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "StudyAudioOverviewPhone",
+      "title": "לימודים, הרצאה: סקירה קולית לא מקוונת מהסיכום, בלי מודל ובלי הורדה; השמעה/השהה/עצור, בורר מהירות ומונה חלקים בטלפון 390px",
+      "titleEn": "Study, lecture: offline audio overview from the summary, no model or download; play/pause/stop, speed picker and chunk counter on a 390 px phone",
+      "route": "#/study/c1/l1",
+      "viewports": ["phone"],
+      "height": { "phone": 720 },
+      "locale": "he",
+      "steps": [
+        { "wait": ".study-lecture" },
+        { "click": ".study-lecture [role=tab]:has-text(\"עזרים\")" },
+        { "wait": ".study-audio-overview" },
+        { "note": "The board shows the idle state with Play enabled; the playing/paused states and the no-voice alert are covered by the in-chat board." }
+      ]
+    },
+    {
+      "id": "StudyAudioOverviewChat",
+      "title": "לימודים, בצ'אט: סקירה קולית לא מקוונת מהסיכום, בלי מודל; כפתורי נגינה, בורר מהירות ומונה חלקים בתצוגת הצ'אט",
+      "titleEn": "Study, in-chat: offline audio overview from the summary, no model; playback buttons, speed picker and chunk counter in the chat surface",
+      "route": "#/study/c1/l1?surface=audio-overview",
+      "viewports": ["desktop"],
+      "height": { "desktop": 480 },
+      "locale": "he",
+      "inChat": true,
+      "steps": [
+        { "wait": ".study-audio-overview" },
+        { "note": "Shows the same component rendered inside the chat side panel; confirms dir=auto wrapping and that SpeedSelect is visible at desktop width." }
+      ]
+    }
+  ]
+}
