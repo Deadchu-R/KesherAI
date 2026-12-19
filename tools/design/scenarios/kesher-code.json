@@ -1,0 +1,255 @@
+{
+ "group": "צ'אט · Chat",
+ "now": "2026-12-18T20:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/kesher-code/sessions/c41",
+   "method": "POST",
+   "json": {
+    "id": "c41",
+    "dir": "D:/Projects/KesherAI/.kesher-code/c41",
+    "snapshots": [
+     {
+      "n": 1,
+      "commit": "4f1c2a9e0b7d",
+      "label": "21:40:12"
+     },
+     {
+      "n": 2,
+      "commit": "9a03b6d1e2f4",
+      "label": "21:52:37"
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "KesherCodeWindow",
+   "title": "kesher-code, חלון סוכן הקוד: פס עליון (שם, תיקיית העבודה של הסשן, \"נקודת חזרה\", \"בטל עד הנקודה #2\") ומעליו טרמינל בגובה מלא",
+   "titleEn": "kesher-code, the Coding Agent window: a bar (name, the session's worktree, \"Undo point\", \"Undo to point #2\") over a full-height terminal",
+   "route": "#/kesher-code/c41",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "steps": [
+    {
+     "wait": ".kesher-code-bar"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "ws": [
+    {
+     "path": "/api/conversations/c41/terminal",
+     "messages": []
+    }
+   ]
+  },
+  {
+   "id": "KesherCodeNoPoints",
+   "title": "kesher-code בלי נקודות חזרה עדיין: \"בטל עד הנקודה\" אפור",
+   "titleEn": "kesher-code with no undo points yet: \"Undo to point\" greyed",
+   "route": "#/kesher-code/c41",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/kesher-code/sessions/c41",
+     "method": "POST",
+     "json": {
+      "id": "c41",
+      "dir": "D:/Projects/KesherAI/.kesher-code/c41",
+      "snapshots": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".kesher-code-bar"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "ws": [
+    {
+     "path": "/api/conversations/c41/terminal",
+     "messages": []
+    }
+   ]
+  },
+  {
+   "id": "KesherCodeSaved",
+   "title": "kesher-code: \"נקודת חזרה\" נלחץ — הכפתור עובר ל-#3 (בחלון הזה אין הודעה צפה)",
+   "titleEn": "kesher-code: \"Undo point\" tapped — the button moves to #3 (this window shows no toast)",
+   "route": "#/kesher-code/c41",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/kesher-code/sessions/c41/snapshot",
+     "method": "POST",
+     "json": {
+      "snapshot": {
+       "n": 3,
+       "commit": "c71e0a44b9d2",
+       "label": "22:00:00"
+      },
+      "id": "c41",
+      "dir": "D:/Projects/KesherAI/.kesher-code/c41",
+      "snapshots": [
+       {
+        "n": 1,
+        "commit": "4f1c2a9e0b7d",
+        "label": "21:40:12"
+       },
+       {
+        "n": 2,
+        "commit": "9a03b6d1e2f4",
+        "label": "21:52:37"
+       },
+       {
+        "n": 3,
+        "commit": "c71e0a44b9d2",
+        "label": "22:00:00"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".kesher-code-bar"
+    },
+    {
+     "click": ".kesher-code-bar button:nth-of-type(1)"
+    },
+    {
+     "wait": ".kesher-code-bar button:has-text('#3')"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "ws": [
+    {
+     "path": "/api/conversations/c41/terminal",
+     "messages": []
+    }
+   ]
+  },
+  {
+   "id": "KesherCodeOpening",
+   "title": "kesher-code נפתח: \"פותח עותק עבודה…\" עד שהתיקייה מוכנה",
+   "titleEn": "kesher-code opening: \"Opening the worktree…\" until the folder is ready",
+   "route": "#/kesher-code/c41",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/kesher-code/sessions/c41",
+     "method": "POST",
+     "json": {
+      "id": "c41",
+      "dir": "D:/Projects/KesherAI/.kesher-code/c41",
+      "snapshots": [
+       {
+        "n": 1,
+        "commit": "4f1c2a9e0b7d",
+        "label": "21:40:12"
+       },
+       {
+        "n": 2,
+        "commit": "9a03b6d1e2f4",
+        "label": "21:52:37"
+       }
+      ]
+     },
+     "delayMs": 30000
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".kesher-code[aria-busy=true]"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "ws": [
+    {
+     "path": "/api/conversations/c41/terminal",
+     "messages": []
+    }
+   ]
+  },
+  {
+   "id": "KesherCodeNoFolder",
+   "title": "kesher-code לשיחה בלי תיקייה (404): השגיאה במקום הטרמינל",
+   "titleEn": "kesher-code for a chat with no folder (404): the error instead of the terminal",
+   "route": "#/kesher-code/c41",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/kesher-code/sessions/c41",
+     "method": "POST",
+     "json": {
+      "error": "This conversation has no folder."
+     },
+     "status": 404
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".kesher-code-error"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "ws": [
+    {
+     "path": "/api/conversations/c41/terminal",
+     "messages": []
+    }
+   ]
+  },
+  {
+   "id": "KesherCodeWindowEn",
+   "title": "kesher-code באנגלית: Undo point, Undo to point #2",
+   "titleEn": "kesher-code in English: Undo point, Undo to point #2",
+   "route": "#/kesher-code/c41",
+   "locale": "en",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "steps": [
+    {
+     "wait": ".kesher-code-bar"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "ws": [
+    {
+     "path": "/api/conversations/c41/terminal",
+     "messages": []
+    }
+   ]
+  }
+ ]
+}
