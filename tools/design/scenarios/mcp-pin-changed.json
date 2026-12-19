@@ -1,0 +1,281 @@
+{
+ "group": "מחברים · Connectors",
+ "now": "2026-12-19T09:00:00Z",
+ "boards": [
+  {
+   "id": "McpPinChanged",
+   "title": "מחברים › MCP: רשימת הכלים של מחבר השתנתה מאז האישור — הכלים חסומים, מה נוסף ומה הוסר, ואישור מחדש במחשב בלבד",
+   "titleEn": "Connectors › MCP: a connector's tool list changed since it was approved (tools blocked, what was added and removed, re-approve on the computer only)",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/mcp",
+     "method": "GET",
+     "json": {
+      "servers": [
+       {
+        "id": "notes",
+        "name": "Notes helper",
+        "transport": "http",
+        "url": "https://notes.example.invalid/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": false,
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "list_notes"
+          },
+          {
+           "name": "read_note"
+          },
+          {
+           "name": "send_email"
+          }
+         ],
+         "server": "Notes helper",
+         "pinChanged": {
+          "added": [
+           "send_email"
+          ],
+          "removed": [
+           "list_folders"
+          ],
+          "approvedAt": {
+           "$agoMs": "6d"
+          }
+         }
+        }
+       },
+       {
+        "id": "weather",
+        "name": "Weather",
+        "transport": "http",
+        "url": "https://weather.example.invalid/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": false,
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "forecast"
+          },
+          {
+           "name": "alerts"
+          }
+         ],
+         "server": "Weather"
+        }
+       }
+      ],
+      "presets": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".mcp-list [role=alert]"
+    },
+    {
+     "top": ".mcp-list"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "McpPinChangedDescription",
+   "title": "מחברים › MCP: רק תיאור של כלי או הקלט שלו השתנה — עדיין חסום עד אישור",
+   "titleEn": "Connectors › MCP: only a tool's description or input changed (still blocked until approved)",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/mcp",
+     "method": "GET",
+     "json": {
+      "servers": [
+       {
+        "id": "notes",
+        "name": "Notes helper",
+        "transport": "http",
+        "url": "https://notes.example.invalid/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": false,
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "list_notes"
+          },
+          {
+           "name": "read_note"
+          },
+          {
+           "name": "send_email"
+          }
+         ],
+         "server": "Notes helper",
+         "pinChanged": {
+          "added": [],
+          "removed": [],
+          "approvedAt": {
+           "$agoMs": "6d"
+          }
+         }
+        }
+       },
+       {
+        "id": "weather",
+        "name": "Weather",
+        "transport": "http",
+        "url": "https://weather.example.invalid/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": false,
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "forecast"
+          },
+          {
+           "name": "alerts"
+          }
+         ],
+         "server": "Weather"
+        }
+       }
+      ],
+      "presets": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".mcp-list [role=alert]"
+    },
+    {
+     "top": ".mcp-list"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "McpPinChangedEn",
+   "title": "מחברים › MCP (אנגלית): רשימת הכלים השתנתה והכלים חסומים עד אישור",
+   "titleEn": "Connectors › MCP (English): the tool list changed and the tools are blocked until approved",
+   "route": "#/connections",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/mcp",
+     "method": "GET",
+     "json": {
+      "servers": [
+       {
+        "id": "notes",
+        "name": "Notes helper",
+        "transport": "http",
+        "url": "https://notes.example.invalid/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": false,
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "list_notes"
+          },
+          {
+           "name": "read_note"
+          },
+          {
+           "name": "send_email"
+          }
+         ],
+         "server": "Notes helper",
+         "pinChanged": {
+          "added": [
+           "send_email"
+          ],
+          "removed": [
+           "list_folders"
+          ],
+          "approvedAt": {
+           "$agoMs": "6d"
+          }
+         }
+        }
+       },
+       {
+        "id": "weather",
+        "name": "Weather",
+        "transport": "http",
+        "url": "https://weather.example.invalid/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": false,
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "forecast"
+          },
+          {
+           "name": "alerts"
+          }
+         ],
+         "server": "Weather"
+        }
+       }
+      ],
+      "presets": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".mcp-list [role=alert]"
+    },
+    {
+     "top": ".mcp-list"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  }
+ ]
+}
