@@ -1,0 +1,252 @@
+{
+ "group": "צ'אט · Chat",
+ "now": "2026-12-19T09:00:00Z",
+ "boards": [
+  {
+   "id": "RichTextAll",
+   "title": "תשובה בצ'אט עם כל סוגי העיצוב: כותרות, הדגשה, קוד בשורה, רשימות, ציטוט דו-לשוני, טבלה, בלוק קוד, נוסחאות, קו מפריד, קישורים וספוילר",
+   "titleEn": "A chat answer with every format: headings, emphasis, inline code, lists, a two-language quote, a table, a code block, maths, a rule, links and a spoiler",
+   "route": "#/c/c1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 2000,
+    "phone": 3000
+   },
+   "fullPage": true,
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1",
+     "method": "GET",
+     "json": {
+      "id": "c1",
+      "projectId": null,
+      "title": "סיכום השבוע",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "4m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "user",
+        "text": "תסכם לי את השבוע עם טבלה, קוד ונוסחה"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "## סיכום השבוע\n\nהנה מה שעשינו: **שלוש משימות** נסגרו, *אחת* ממתינה, ו-~~הרביעית~~ בוטלה. הקובץ `router.ts` השתנה ב-React 19.\n\n### מה נשאר\n- לבדוק את **הטלפון** ב-390 px\n- לעדכן את `WORK_LIST.md`\n- לשאול את נועה על ה-API החדש\n\n1. קודם בדיקות\n2. אחר כך המסמכים\n3. בסוף שחרור\n\n> ציטוט מהמסמך: \"כל רכיב עובד גם בעברית וגם באנגלית\".\n> And the English line stays left to right.\n\n| משימה | מצב | שעות |\n|---|---|---|\n| נתב המודלים | נסגרה | 3.5 |\n| מפת קוד | ממתינה | 1 |\n| Dark mode fixes | בוטלה | 0 |\n\n```ts\nexport function pick(he: string, en: string): string {\n  return getLocale() === \"he\" ? he : en;\n}\n```\n\nנוסחה בתוך שורה: $E = mc^2$, ונוסחה בבלוק:\n\n$$\n\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}\n$$\n\n---\n\nהקישורים: [העמוד של המשימות](#/task-inbox), [המדריך](https://docs.example.invalid/guide) ו-https://example.invalid/report\n\nספוילר: ||הבוס בסוף הוא נחש סלע||"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".msg-text .md-table"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "RichTextSpoilerOpen",
+   "title": "תשובה בצ'אט: הספוילר אחרי לחיצה, הטקסט גלוי",
+   "titleEn": "A chat answer: the spoiler after a tap, its text shown",
+   "route": "#/c/c1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 2000,
+    "phone": 3000
+   },
+   "fullPage": true,
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1",
+     "method": "GET",
+     "json": {
+      "id": "c1",
+      "projectId": null,
+      "title": "סיכום השבוע",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "4m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "user",
+        "text": "תסכם לי את השבוע עם טבלה, קוד ונוסחה"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "## סיכום השבוע\n\nהנה מה שעשינו: **שלוש משימות** נסגרו, *אחת* ממתינה, ו-~~הרביעית~~ בוטלה. הקובץ `router.ts` השתנה ב-React 19.\n\n### מה נשאר\n- לבדוק את **הטלפון** ב-390 px\n- לעדכן את `WORK_LIST.md`\n- לשאול את נועה על ה-API החדש\n\n1. קודם בדיקות\n2. אחר כך המסמכים\n3. בסוף שחרור\n\n> ציטוט מהמסמך: \"כל רכיב עובד גם בעברית וגם באנגלית\".\n> And the English line stays left to right.\n\n| משימה | מצב | שעות |\n|---|---|---|\n| נתב המודלים | נסגרה | 3.5 |\n| מפת קוד | ממתינה | 1 |\n| Dark mode fixes | בוטלה | 0 |\n\n```ts\nexport function pick(he: string, en: string): string {\n  return getLocale() === \"he\" ? he : en;\n}\n```\n\nנוסחה בתוך שורה: $E = mc^2$, ונוסחה בבלוק:\n\n$$\n\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}\n$$\n\n---\n\nהקישורים: [העמוד של המשימות](#/task-inbox), [המדריך](https://docs.example.invalid/guide) ו-https://example.invalid/report\n\nספוילר: ||הבוס בסוף הוא נחש סלע||"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".msg-text .md-table"
+    },
+    {
+     "click": ".spoiler"
+    },
+    {
+     "wait": ".spoiler-open"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "RichTextAllEn",
+   "title": "תשובה בצ'אט עם כל סוגי העיצוב (אנגלית)",
+   "titleEn": "A chat answer with every kind of formatting (English)",
+   "route": "#/c/c1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 2000,
+    "phone": 3000
+   },
+   "fullPage": true,
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1",
+     "method": "GET",
+     "json": {
+      "id": "c1",
+      "projectId": null,
+      "title": "The week in short",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "4m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "user",
+        "text": "Sum up the week with a table, code and a formula"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "## The week in short\n\nWhat we did: **three tasks** closed, *one* waits, and ~~the fourth~~ was dropped. The file `router.ts` changed for React 19.\n\n### What is left\n- Check **the phone** at 390 px\n- Update `WORK_LIST.md`\n\n1. Tests first\n2. Then the docs\n\n> A quote from the doc: \"every part works in Hebrew and in English\".\n\n| Task | State | Hours |\n|---|---|---|\n| Model router | Closed | 3.5 |\n| Code map | Waiting | 1 |\n\n```ts\nexport function pick(he: string, en: string): string {\n  return getLocale() === \"he\" ? he : en;\n}\n```\n\nInline maths: $E = mc^2$, and a block:\n\n$$\n\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}\n$$\n\n---\n\nLinks: [the task page](#/task-inbox), [the guide](https://docs.example.invalid/guide) and https://example.invalid/report\n\nSpoiler: ||the boss at the end is a rock snake||"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".msg-text .md-table"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  }
+ ]
+}
