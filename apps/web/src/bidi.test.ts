@@ -28,6 +28,17 @@ describe("isolateRuns", () => {
     assert.ok(runs.some((r) => !r.iso && r.text.includes("@")));
   });
 
+  test("brackets around a path stay outside the isolated run, so they mirror with the Hebrew sentence", () => {
+    const runs = isolateRuns("שמרתי את הקובץ (docs/WORK_LIST.md) ואת [C:\\Models\\a.gguf].");
+    assert.deepEqual(runs, [
+      { text: "שמרתי את הקובץ (", iso: false },
+      { text: "docs/WORK_LIST.md", iso: true },
+      { text: ") ואת [", iso: false },
+      { text: "C:\\Models\\a.gguf", iso: true },
+      { text: "].", iso: false },
+    ]);
+  });
+
   test("plain English without RTL returns one non-isolated run", () => {
     assert.deepEqual(isolateRuns("Just English here."), [{ text: "Just English here.", iso: false }]);
   });
