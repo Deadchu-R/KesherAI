@@ -28,6 +28,8 @@ export interface AgentDef {
   model?: string;
   /** The tools it may use (KesherAI names); absent = all read-only tools. */
   tools?: string[];
+  /** Tools it may never use (`disallowedTools`, KesherAI names), even when its role has them. */
+  deniedTools?: string[];
   /** Where it was defined. */
   source: "persona" | "project" | "builtin";
   /** A worker: it may change files, in its own copy of the project (a git worktree); its changes come back as a diff. */
@@ -87,46 +89,90 @@ function list(v: string): string[] {
 }
 
 /**
- * Reads one agent file: YAML frontmatter (`name`, `description`, optional `tools`, `model`) and the instructions
- * under it. Claude Code's tool and model names are mapped; a model KesherAI does not know means the chat's model.
+ * How deep helpers may go: the chat hands work to a helper, and a helper never hands work on (the research's
+ * "max_delegation_depth = 1"). An agent file may say `max_delegation_depth: 1` (or 0); more is refused.
+ */
+export const MAX_DELEGATION_DEPTH = 1;
+
+/** Tools that start more helpers: never a helper's, so delegation stops at {@link MAX_DELEGATION_DEPTH}. */
+export const DELEGATING_TOOLS = /^(delegate|helper_.*|plan_revise|fanout_.*|deep_research|split_across_computers|ask_member|agent|task)$/i;
+
+/** What a check of one agent file found: the agent when it is valid, and what is wrong otherwise. */
+export interface AgentFileCheck {
+  agent?: AgentDef;
+  /** Clear reasons the file is not an agent (empty when it is one). */
+  problems: string[];
+}
+
+/**
+ * Checks one agent file: YAML frontmatter (`name`, `description`, optional `tools`, `disallowedTools`, `model`,
+ * `max_delegation_depth`) and the instructions under it. Claude Code's tool and model names are mapped; a model
+ * KesherAI does not know means the chat's model.
  *
  * @param text - The file's text.
  * @param fallbackName - The file's name, when the frontmatter has none.
- * @returns The agent, or undefined when the file is not one.
+ * @returns The agent when the file is valid, and every problem found when it is not.
  */
-export function parseAgentFile(text: string, fallbackName: string): AgentDef | undefined {
-  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
-  if (!m) return undefined;
+export function checkAgentFile(text: string, fallbackName: string): AgentFileCheck {
+  // A file saved with a byte-order mark still starts with "---".
+  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
+  if (!m) return { problems: ["No frontmatter: the file must start with a line \"---\", then name: and description:, then \"---\" and the instructions."] };
   const fields: Record<string, string> = {};
-  for (const line of m[1]!.split(/\r?\n/)) {
+  const problems: string[] = [];
+  m[1]!.split(/\r?\n/).forEach((line, i) => {
+    if (!line.trim() || line.trim().startsWith("#")) return;
     const kv = /^([A-Za-z_-]+)\s*:\s*(.*)$/.exec(line);
     if (kv) fields[kv[1]!.toLowerCase()] = kv[2]!.trim().replace(/^["']|["']$/g, "");
-  }
+    else if (!/^\s/.test(line)) problems.push(`Frontmatter line ${i + 2} is not "key: value": ${line.trim().slice(0, 60)}`);
+  });
   const name = (fields.name || fallbackName).trim().slice(0, 60);
   const description = (fields.description ?? "").slice(0, 500);
   const instructions = m[2]!.trim().slice(0, 20_000);
-  if (!name || !description || !instructions) return undefined;
-  const model = fields.model && fields.model.includes("/") ? fields.model : undefined;
-  const tier = !model && fields.model ? CLAUDE_TIERS[fields.model.toLowerCase()] : undefined;
+  if (!name) problems.push("Missing name: add \"name: <short-name>\" to the frontmatter.");
+  if (!description) problems.push("Missing description: add \"description: <when to use this agent>\" (the chat picks agents by it).");
+  if (!instructions) problems.push("No instructions: write the agent's instructions under the closing \"---\".");
+  const depth = fields.max_delegation_depth ?? fields.maxdelegationdepth;
+  if (depth !== undefined && !(/^\d+$/.test(depth) && Number(depth) <= MAX_DELEGATION_DEPTH)) problems.push(`max_delegation_depth is "${depth}": it may be 0 or ${MAX_DELEGATION_DEPTH} (a helper never starts helpers).`);
+  const raw = fields.tools ? list(fields.tools) : [];
+  const nested = raw.filter((t) => DELEGATING_TOOLS.test(t));
+  if (nested.length) problems.push(`tools lists ${nested.join(", ")}: an agent cannot start other agents (max_delegation_depth = ${MAX_DELEGATION_DEPTH}).`);
   const turns = Number(fields.maxturns ?? fields.steps);
   const minutes = Number(fields.maxminutes);
-  const raw = fields.tools ? list(fields.tools) : [];
+  if ((fields.maxturns ?? fields.steps) !== undefined && !(turns > 0)) problems.push(`maxTurns must be a number above 0, not "${fields.maxturns ?? fields.steps}".`);
+  if (fields.maxminutes !== undefined && !(minutes > 0)) problems.push(`maxMinutes must be a number above 0, not "${fields.maxminutes}".`);
+  if (problems.length) return { problems };
+  const model = fields.model && fields.model.includes("/") ? fields.model : undefined;
+  const tier = !model && fields.model ? CLAUDE_TIERS[fields.model.toLowerCase()] : undefined;
   const tools = fields.tools ? [...new Set(raw.flatMap((t) => CLAUDE_TOOLS[t.toLowerCase()] ?? [t]))] : undefined;
-  // Claude Code's Edit / Write (or KesherAI's edit_file / write_file) make a worker.
-  const write = raw.some((t) => /^(edit|write|multiedit|edit_file|write_file)$/i.test(t));
-  return {
+  const denied = fields.disallowedtools ? [...new Set(list(fields.disallowedtools).flatMap((t) => CLAUDE_TOOLS[t.toLowerCase()] ?? [t]))] : [];
+  // Claude Code's Edit / Write (or KesherAI's edit_file / write_file) make a worker, unless it is also denied them.
+  const write = raw.some((t) => /^(edit|write|multiedit|edit_file|write_file)$/i.test(t)) && !denied.some((t) => /^(edit_file|write_file)$/.test(t));
+  const agent: AgentDef = {
     name,
     description,
     instructions,
     ...(model ? { model } : {}),
     ...(tier && tier !== "inherit" ? { tier } : {}),
     ...(tools?.length ? { tools } : {}),
+    ...(denied.length ? { deniedTools: denied } : {}),
     ...(write ? { write: true } : {}),
     ...(/^true$/i.test(fields.background ?? "") ? { background: true } : {}),
     ...(Number.isFinite(turns) && turns > 0 ? { maxTurns: Math.min(60, Math.round(turns)) } : {}),
     ...(Number.isFinite(minutes) && minutes > 0 ? { maxMinutes: Math.min(60, Math.round(minutes)) } : {}),
     source: "project",
   };
+  return { agent, problems: [] };
+}
+
+/**
+ * Reads one agent file (see {@link checkAgentFile}).
+ *
+ * @param text - The file's text.
+ * @param fallbackName - The file's name, when the frontmatter has none.
+ * @returns The agent, or undefined when the file is not a valid one.
+ */
+export function parseAgentFile(text: string, fallbackName: string): AgentDef | undefined {
+  return checkAgentFile(text, fallbackName).agent;
 }
 
 /** KesherAI's tool names back as Claude Code's, so a file saved here works in Claude Code too. */
@@ -157,21 +203,50 @@ export function agentFileText(a: Pick<AgentDef, "name" | "description" | "instru
   ].join("\n");
 }
 
-const cache = new Map<string, { at: number; agents: AgentDef[] }>();
+/** An agent file that is not a valid agent, and why. */
+export interface AgentFileProblem {
+  /** The file, relative to the project. */
+  file: string;
+  problems: string[];
+}
 
-/**
- * A project's agent files (`.kesher/agents`, then `.claude/agents`; the first of a name wins), read again after
- * 30 seconds. At most 20 files of 64 KB each.
- *
- * @param workspace - The project's folder.
- * @param fresh - Read the files again now (after Settings saved one).
- */
-export function projectAgents(workspace: string | undefined, fresh = false): AgentDef[] {
-  if (!workspace) return [];
-  const hit = cache.get(workspace);
-  if (hit && !fresh && Date.now() - hit.at < 30_000) return hit.agents;
-  const out: AgentDef[] = [];
-  for (const dir of [join(workspace, ".kesher", "agents"), join(workspace, ".claude", "agents")]) {
+const cache = new Map<string, { at: number; sig: string; agents: AgentDef[]; problems: AgentFileProblem[] }>();
+
+/** The agent folders of a project, with the prefix their files are shown with. */
+function agentDirs(workspace: string): { dir: string; prefix: string }[] {
+  return [
+    { dir: join(workspace, ".kesher", "agents"), prefix: ".kesher/agents" },
+    { dir: join(workspace, ".claude", "agents"), prefix: ".claude/agents" },
+  ];
+}
+
+/** Each agent file's name, size and change time: when it differs from the cached one, the files are read again. */
+function signature(workspace: string): string {
+  const parts: string[] = [];
+  for (const { dir, prefix } of agentDirs(workspace)) {
+    let names: string[];
+    try {
+      names = readdirSync(dir).filter((n) => n.endsWith(".md")).sort();
+    } catch {
+      continue;
+    }
+    for (const n of names) {
+      try {
+        const s = statSync(join(dir, n));
+        parts.push(`${prefix}/${n}:${s.size}:${s.mtimeMs}`);
+      } catch {
+        parts.push(`${prefix}/${n}:gone`);
+      }
+    }
+  }
+  return parts.join("|");
+}
+
+/** Reads a project's agent files now. */
+function loadAgents(workspace: string): { agents: AgentDef[]; problems: AgentFileProblem[] } {
+  const agents: AgentDef[] = [];
+  const problems: AgentFileProblem[] = [];
+  for (const { dir, prefix } of agentDirs(workspace)) {
     let names: string[] = [];
     try {
       names = readdirSync(dir).filter((n) => n.endsWith(".md")).sort();
@@ -179,17 +254,59 @@ export function projectAgents(workspace: string | undefined, fresh = false): Age
       continue;
     }
     for (const n of names) {
-      if (out.length >= 20) break;
+      if (agents.length >= 20) break;
+      const file = `${prefix}/${n}`;
       try {
         const f = join(dir, n);
-        if (statSync(f).size > 64 * 1024) continue;
-        const a = parseAgentFile(readFileSync(f, "utf8"), n.replace(/\.md$/, ""));
-        if (a && !out.some((x) => x.name.toLowerCase() === a.name.toLowerCase())) out.push({ ...a, file: `${dir === join(workspace, ".kesher", "agents") ? ".kesher" : ".claude"}/agents/${n}` });
-      } catch {
-        /* unreadable: skipped */
+        if (statSync(f).size > 64 * 1024) {
+          problems.push({ file, problems: ["The file is over 64 KB: keep an agent's instructions shorter."] });
+          continue;
+        }
+        const r = checkAgentFile(readFileSync(f, "utf8"), n.replace(/\.md$/, ""));
+        if (!r.agent) problems.push({ file, problems: r.problems });
+        else if (agents.some((x) => x.name.toLowerCase() === r.agent!.name.toLowerCase())) problems.push({ file, problems: [`Another agent file already has the name "${r.agent.name}": the first one is used.`] });
+        else agents.push({ ...r.agent, file });
+      } catch (e) {
+        problems.push({ file, problems: [`Could not read the file: ${e instanceof Error ? e.message : String(e)}`] });
       }
     }
   }
-  cache.set(workspace, { at: Date.now(), agents: out });
-  return out;
+  return { agents, problems };
+}
+
+/** The cached registry of a project, read again as soon as an agent file is added, changed or removed. */
+function registry(workspace: string, fresh: boolean): { agents: AgentDef[]; problems: AgentFileProblem[] } {
+  const hit = cache.get(workspace);
+  // Checking the files' times costs a few stats: at most once a second per project.
+  if (hit && !fresh && Date.now() - hit.at < 1_000) return hit;
+  const sig = signature(workspace);
+  if (hit && !fresh && hit.sig === sig) {
+    hit.at = Date.now();
+    return hit;
+  }
+  const next = { at: Date.now(), sig, ...loadAgents(workspace) };
+  cache.set(workspace, next);
+  return next;
+}
+
+/**
+ * A project's agent files (`.kesher/agents`, then `.claude/agents`; the first of a name wins). Hot-reloaded: a file
+ * added, changed or removed is seen on the next call (the files' times are checked at most once a second). At most
+ * 20 files of 64 KB each; invalid files are left out (see {@link projectAgentProblems}).
+ *
+ * @param workspace - The project's folder.
+ * @param fresh - Read the files again now (after Settings saved one).
+ */
+export function projectAgents(workspace: string | undefined, fresh = false): AgentDef[] {
+  return workspace ? registry(workspace, fresh).agents : [];
+}
+
+/**
+ * The project's agent files that are not valid agents, each with clear reasons (Settings > Helpers shows them).
+ *
+ * @param workspace - The project's folder.
+ * @param fresh - Read the files again now.
+ */
+export function projectAgentProblems(workspace: string | undefined, fresh = false): AgentFileProblem[] {
+  return workspace ? registry(workspace, fresh).problems : [];
 }

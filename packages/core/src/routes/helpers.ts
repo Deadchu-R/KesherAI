@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import type { KesherServices } from "../services.js";
-import { agentFileText, projectAgents, type AgentDef } from "../agents.js";
+import { agentFileText, projectAgentProblems, projectAgents, type AgentDef } from "../agents.js";
 
 /**
  * Helpers in the chat (docs/RESEARCH_LOG.md, "Helper agents in the chat"): a chat's runs (the helpers strip and the
@@ -146,6 +146,8 @@ export async function helperRoutes(app: FastifyInstance, s: KesherServices): Pro
       models,
       mine,
       projects: s.library.listProjects().filter((p) => p.workspace).map((p) => ({ id: p.id, name: p.name })),
+      // Agent files that are not valid agents, with why (the registry left them out).
+      invalid: s.library.listProjects().flatMap((p) => projectAgentProblems(p.workspace).map((x) => ({ project: p.id, projectName: p.name, ...x }))).slice(0, 40),
     };
   });
 

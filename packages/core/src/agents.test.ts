@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseAgentFile, projectAgents } from "./agents.js";
+import type { AgentTool } from "@kesher/agent";
+import { checkAgentFile, MAX_DELEGATION_DEPTH, parseAgentFile, projectAgentProblems, projectAgents } from "./agents.js";
+import { withinDelegationDepth } from "./delegate.js";
 
 test("reads a Claude Code agent file, mapping its tools and model", () => {
   const a = parseAgentFile("---\nname: code-reviewer\ndescription: Reviews code after changes\ntools: Read, Grep, Glob, Bash\nmodel: sonnet\n---\nYou are a careful reviewer.\n", "x");
@@ -24,6 +26,47 @@ test("a project's agents: .kesher first, then .claude; the first of a name wins"
   writeFileSync(join(dir, ".claude", "agents", "c.md"), "---\ndescription: tests\n---\nrun tests");
   const list = projectAgents(dir);
   assert.deepEqual(list.map((a) => [a.name, a.instructions, a.model ?? ""]), [["Docs", "mine", "ollama/qwen3"], ["c", "run tests", ""]]);
+});
+
+test("invalid agent files fail with clear reasons and stay out of the registry", () => {
+  assert.match(checkAgentFile("no frontmatter", "x").problems[0]!, /No frontmatter/);
+  assert.match(checkAgentFile("---\nname: a\n---\nbody", "x").problems.join(" "), /Missing description/);
+  assert.match(checkAgentFile("---\nname: a\ndescription: d\n---\n", "x").problems.join(" "), /No instructions/);
+  assert.match(checkAgentFile("---\nname: a\ndescription: d\nmax_delegation_depth: 2\n---\nx", "x").problems.join(" "), /max_delegation_depth is "2"/);
+  assert.match(checkAgentFile("---\nname: a\ndescription: d\ntools: Read, Task\n---\nx", "x").problems.join(" "), /cannot start other agents/);
+  assert.match(checkAgentFile("---\nname: a\ndescription: d\nmaxTurns: lots\n---\nx", "x").problems.join(" "), /maxTurns/);
+  assert.match(checkAgentFile("---\nname: a\nnot a field\ndescription: d\n---\nx", "x").problems.join(" "), /line 3 is not "key: value"/);
+  const ok = checkAgentFile("---\nname: a\ndescription: d\nmax_delegation_depth: 1\ntools: Read, Edit\ndisallowedTools: Write, web_fetch\n---\nx", "x");
+  assert.deepEqual(ok.problems, []);
+  assert.deepEqual(ok.agent?.deniedTools, ["write_file", "web_fetch"]);
+  const dir = mkdtempSync(join(tmpdir(), "agents-"));
+  mkdirSync(join(dir, ".kesher", "agents"), { recursive: true });
+  writeFileSync(join(dir, ".kesher", "agents", "bad.md"), "---\nname: bad\n---\nx");
+  assert.deepEqual(projectAgents(dir), []);
+  assert.deepEqual(projectAgentProblems(dir).map((p) => p.file), [".kesher/agents/bad.md"]);
+});
+
+test("the registry hot-reloads: an added, changed or removed file is seen without a restart", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "agents-"));
+  mkdirSync(join(dir, ".kesher", "agents"), { recursive: true });
+  const f = join(dir, ".kesher", "agents", "a.md");
+  assert.deepEqual(projectAgents(dir), []);
+  writeFileSync(f, "---\nname: a\ndescription: first\n---\nx");
+  await new Promise((r) => setTimeout(r, 1_100));
+  assert.deepEqual(projectAgents(dir).map((a) => a.description), ["first"]);
+  writeFileSync(f, "---\nname: a\ndescription: second, longer\n---\nx");
+  await new Promise((r) => setTimeout(r, 1_100));
+  assert.deepEqual(projectAgents(dir).map((a) => a.description), ["second, longer"]);
+  rmSync(f);
+  await new Promise((r) => setTimeout(r, 1_100));
+  assert.deepEqual(projectAgents(dir), []);
+});
+
+test("delegation stops at depth 1: a helper never gets a tool that starts helpers", () => {
+  const t = (name: string) => ({ spec: { name } }) as unknown as AgentTool;
+  const kept = withinDelegationDepth(["read_file", "delegate", "helper_wait", "plan_revise", "fanout_synthesize", "deep_research", "ask_member", "search"].map(t));
+  assert.deepEqual(kept.map((x) => x.spec.name), ["read_file", "search"]);
+  assert.equal(MAX_DELEGATION_DEPTH, 1);
 });
 
 test("an agent file with Edit or Write is a worker", () => {

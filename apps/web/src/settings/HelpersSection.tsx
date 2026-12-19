@@ -24,6 +24,8 @@ interface State {
   models: string[];
   mine: Mine[];
   projects: Array<{ id: string; name: string }>;
+  /** Agent files that are not valid agents, with why. */
+  invalid?: Array<{ project: string; projectName: string; file: string; problems: string[] }>;
 }
 
 const TYPES: Array<{ kind: Kind; icon: string; he: string; en: string; dhe: string; den: string }> = [
@@ -135,6 +137,11 @@ export function HelpersSection() {
           </div>
         ))}
         {!st.mine.length && <p className="muted small">{L("עוד אין. סוכן הוא קובץ ב-.kesher/agents (או .claude/agents) של פרויקט, או דמות עם \"מתי להשתמש\".", "None yet. An agent is a file in a project's .kesher/agents (or .claude/agents), or a persona with \"when to use\".")}</p>}
+        {st.invalid?.map((x) => (
+          <p key={`${x.project}/${x.file}`} className="muted small" role="alert">
+            <bdi dir="ltr">{x.file}</bdi> ({x.projectName}): {L("לא נטען", "not loaded")}. {x.problems.join(" ")}
+          </p>
+        ))}
         <div className="hs-mine"><span aria-hidden>🛰️</span><b>@antigravity</b><span className="grow muted small">{L("Antigravity CLI כסוכן חיצוני בעותק נפרד של הפרויקט. רץ רק כשאתה כותב @antigravity בצ׳אט קוד, אף פעם לא לבד.", "Antigravity CLI as an outside agent in its own copy of the project. Runs only when you type @antigravity in a code chat, never by itself.")}</span></div>
       </div>
       {err && <p className="error small">{err}</p>}

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { AgentSession, type AgentTool, type ModelTurn } from "@kesher/agent";
 import { parseChecklist, type AgentEvent, type AgentMessage, type ApprovalDecision, type HelperAsker, type HelperKind, type HelperPlanRef, type HelperRunInfo } from "@kesher/shared";
-import { builtinHelpers, HELPER_STEPS, type AgentDef } from "./agents.js";
+import { builtinHelpers, DELEGATING_TOOLS, HELPER_STEPS, type AgentDef } from "./agents.js";
 import { specialistAgents, specialistReady, specialistTools } from "./engine-specialists.js";
 import { runTestsTool } from "./helper-tests.js";
 import { UNTRUSTED_RULE } from "./browser-safety.js";
@@ -217,6 +217,17 @@ interface HelperSpec {
 }
 
 /**
+ * A helper's tools without any that starts more helpers (`delegate`, `helper_*`, `fanout_*`, `deep_research`, …):
+ * the chat is depth 0, its helpers depth 1, and nothing goes deeper (`MAX_DELEGATION_DEPTH` in agents.ts).
+ *
+ * @param tools - The tools picked for the helper.
+ * @returns The same tools, minus the delegating ones.
+ */
+export function withinDelegationDepth(tools: AgentTool[]): AgentTool[] {
+  return tools.filter((t) => !DELEGATING_TOOLS.test(t.spec.name));
+}
+
+/**
  * Runs one helper to the end and returns its final answer.
  *
  * @param onUsage - Each model call's tokens (the session's `usage` events), for the run's total.
@@ -235,12 +246,12 @@ async function runHelper(
 ): Promise<string> {
   const { agent, copy } = p;
   const worker = !!copy;
-  const own = (t: AgentTool) => !agent?.tools || agent.tools.includes(t.spec.name) || (worker && (WORKER_TOOLS.test(t.spec.name) || t.spec.name === "run_tests"));
+  const own = (t: AgentTool) => !agent?.deniedTools?.includes(t.spec.name) && (!agent?.tools || agent.tools.includes(t.spec.name) || (worker && (WORKER_TOOLS.test(t.spec.name) || t.spec.name === "run_tests")));
   // A builder's commands run in its copy only (the session's workspace); without a copy it gets none.
   const roles = roleTools(p.kind, o.tools()).filter((t) => worker || t.spec.name !== "run_command");
   const special = agent?.specialist;
   // An engine specialist: its curated engine tools (the chat's own, with their risks and checkpoints), nothing else.
-  const tools = special ? specialistTools(special, o.tools()) : [...roles, ...(copy ? [...o.tools().filter((t) => WORKER_TOOLS.test(t.spec.name)), runTestsTool(copy, o.workspace?.(), onTests)] : [])].filter((t) => own(t) && (!p.webOnly || WEB_ONLY.test(t.spec.name)));
+  const tools = withinDelegationDepth(special ? specialistTools(special, o.tools()) : [...roles, ...(copy ? [...o.tools().filter((t) => WORKER_TOOLS.test(t.spec.name)), runTestsTool(copy, o.workspace?.(), onTests)] : [])].filter((t) => own(t) && (!p.webOnly || WEB_ONLY.test(t.spec.name))));
   // Tools that act (a specialist's engine writes too): the prompt then explains the approval cards.
   const hands = tools.some((t) => t.risk === "exec" || HANDS.test(t.spec.name) || (!!special && t.risk === "write"));
   const siteAlways = () => o.helperSiteAlways?.() === true;
