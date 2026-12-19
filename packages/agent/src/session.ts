@@ -158,7 +158,7 @@ export interface ExternalAgent {
 }
 
 /** Tools that only look (no change, no command, no approval): one step with several of them runs side by side. */
-export const READ_ONLY_TOOLS: ReadonlySet<string> = new Set(["read_file", "list_files", "search", "code_map", "find_symbol", "find_assets", "web_search", "web_fetch", "search_chats", "recent_chats", "read_chat"]);
+export const READ_ONLY_TOOLS: ReadonlySet<string> = new Set(["read_file", "list_files", "search", "code_map", "get_repo_outline", "find_symbol", "find_assets", "web_search", "web_fetch", "search_chats", "recent_chats", "read_chat"]);
 
 /** What plugin hooks can do in a session (see {@link AgentSession.setHooks}). Handlers never throw. */
 export interface SessionHooks {
