@@ -134,3 +134,16 @@ test("finishFollowUp: sends the forgotten file once", () => {
   assert.equal(finishFollowUp(o)?.kind, "send-file");
   assert.equal(finishFollowUp({ ...o, used: new Set(["send-file"]) }), undefined);
 });
+
+test("finishFollowUp: nudges for a verification step on multi-step jobs without one (T10)", () => {
+  const noCheck = [{ id: "1", title: "Read code", state: "done" as const }, { id: "2", title: "Write feature", state: "in_progress" as const }];
+  const base = { answer: "Done.", userText: "build it", todo: noCheck, askedUser: false, used: new Set<string>(), skip: false };
+  const v = finishFollowUp(base);
+  assert.equal(v?.kind, "verify-step");
+  assert.match(v!.message, /no verification step/i);
+  assert.match(v!.message, /בדיקה/);
+  assert.equal(finishFollowUp({ ...base, used: new Set(["verify-step"]) }), undefined);
+  // A list that already has a check step does not trigger the nudge.
+  const withCheck = [...noCheck, { id: "3", title: "Run tests", state: "pending" as const }];
+  assert.equal(finishFollowUp({ ...base, todo: withCheck }), undefined);
+});

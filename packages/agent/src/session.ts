@@ -2129,7 +2129,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
             });
             if (finish) {
               finishUsed.add(finish.kind);
-              this.push({ type: "note", text: finish.kind === "open-steps" ? "The task list still has open steps: the agent was asked to continue once." : finish.kind === "send-file" ? "The file was made but not sent to the chat: the agent was asked to send it." : "The agent asked for permission for work you already asked for: it was told to do it." });
+              this.push({ type: "note", text: finish.kind === "open-steps" ? "The task list still has open steps: the agent was asked to continue once." : finish.kind === "verify-step" ? "The task list has no verification step: the agent was asked to add one." : finish.kind === "send-file" ? "The file was made but not sent to the chat: the agent was asked to send it." : "The agent asked for permission for work you already asked for: it was told to do it." });
               // send_file is not a core tool: load it now so the model can call what it is asked to call.
               if (finish.kind === "send-file") this.loadTool("send_file");
               this.messages.push({ role: "user", content: finish.message });

@@ -77,3 +77,26 @@ test("todoOpenLine: short line while steps are open, none when all done, cut at 
   const long = [{ id: "1", title: "x".repeat(120), state: "pending" as const }, { id: "2", title: "y".repeat(120), state: "pending" as const }];
   assert.ok(todoOpenLine(long)!.length <= 120);
 });
+
+test("hasVerificationStep and todoVerifyNudge enforce a check step on multi-step jobs (T10)", async () => {
+  const { hasVerificationStep, todoVerifyNudge } = await import("./todo-list.js");
+  const noCheck = [
+    { id: "1", title: "Read the code", state: "done" as const },
+    { id: "2", title: "Write the feature", state: "in_progress" as const },
+  ];
+  assert.equal(hasVerificationStep(noCheck), false);
+  assert.match(todoVerifyNudge(noCheck)!, /no verification step/i);
+  assert.match(todoVerifyNudge(noCheck)!, /בדיקה/);
+
+  const withCheck = [...noCheck, { id: "3", title: "Run tests", state: "pending" as const }];
+  assert.equal(hasVerificationStep(withCheck), true);
+  assert.equal(todoVerifyNudge(withCheck), undefined);
+
+  const hebrewCheck = [{ id: "1", title: "קריאה", state: "pending" as const }, { id: "2", title: "בדיקה", state: "pending" as const }];
+  assert.equal(hasVerificationStep(hebrewCheck), true);
+  assert.equal(todoVerifyNudge(hebrewCheck), undefined);
+
+  // Single-step jobs do not need a verification nudge.
+  assert.equal(todoVerifyNudge([{ id: "1", title: "Answer", state: "pending" as const }]), undefined);
+  assert.equal(todoVerifyNudge(undefined), undefined);
+});
