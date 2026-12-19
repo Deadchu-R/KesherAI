@@ -80,3 +80,35 @@ export function overdubStart(head, length) {
 export function takeFits(samplesSoFar, block, rate) {
   return samplesSoFar + block <= MAX_TAKE_SECONDS * rate;
 }
+
+/**
+ * The microphone request for a take: the sound as it is (no echo cancelling, noise suppression or automatic gain), from
+ * the chosen input when there is one (`exact`, so another input is never used silently; the caller falls back).
+ *
+ * @param deviceId - The chosen input's id, or empty for the system's default.
+ * @returns The `getUserMedia` audio constraints.
+ */
+export function micConstraints(deviceId) {
+  const base = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+  return typeof deviceId === "string" && deviceId && deviceId !== "default" ? { ...base, deviceId: { exact: deviceId } } : base;
+}
+
+/**
+ * The inputs to pick from (the "Microphone" menu): the system default first, then each audio input once, a name for
+ * those the browser does not name yet (before the first permission), and which one is chosen.
+ *
+ * @param devices - `navigator.mediaDevices.enumerateDevices()`'s list (anything else is no inputs).
+ * @param chosen - The saved choice ("" = the default).
+ * @param he - Hebrew names.
+ * @returns `{ id, label, on }` per choice.
+ */
+export function micChoices(devices, chosen, he = false) {
+  const list = Array.isArray(devices) ? devices.filter((d) => d && d.kind === "audioinput" && typeof d.deviceId === "string" && d.deviceId && d.deviceId !== "default" && d.deviceId !== "communications") : [];
+  const seen = new Set();
+  const inputs = list.filter((d) => !seen.has(d.deviceId) && seen.add(d.deviceId));
+  const known = inputs.some((d) => d.deviceId === chosen);
+  return [
+    { id: "", label: he ? "ברירת המחדל של המערכת" : "The system's default", on: !chosen || !known },
+    ...inputs.map((d, i) => ({ id: d.deviceId, label: String(d.label || "").slice(0, 80) || (he ? `מיקרופון ${i + 1}` : `Microphone ${i + 1}`), on: known && d.deviceId === chosen })),
+  ];
+}

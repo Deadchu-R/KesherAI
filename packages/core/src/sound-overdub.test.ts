@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 // @ts-expect-error plain browser module, no types
-import { alignTake, latencySamples, MAX_SHIFT_MS, MAX_TAKE_SECONDS, moveSound, overdubStart, takeFits } from "../../../plugins/sound-editor/ui/overdub.js";
+import { alignTake, latencySamples, micChoices, micConstraints, MAX_SHIFT_MS, MAX_TAKE_SECONDS, moveSound, overdubStart, takeFits } from "../../../plugins/sound-editor/ui/overdub.js";
 import { readWav, writeWav } from "./sound-automate-tool.js";
 import { soundAlignTools } from "./sound-align-tool.js";
 import { groupOfTool } from "./chat-tool-groups.js";
@@ -83,4 +83,25 @@ test("sound_align writes a new file moved later or earlier and says what is wron
 test("sound_align is offered only with the Sound editor, and sits in the audio group", () => {
   assert.deepEqual(soundAlignTools({ fileOf: () => undefined }), []);
   assert.equal(groupOfTool("sound_align"), "audio");
+});
+
+test("the microphone picker: the raw sound from the chosen input, and a list with the default first", () => {
+  assert.deepEqual(micConstraints(""), { echoCancellation: false, noiseSuppression: false, autoGainControl: false });
+  assert.deepEqual(micConstraints("default"), micConstraints(""));
+  assert.deepEqual(micConstraints("abc").deviceId, { exact: "abc" });
+  const devices = [
+    { kind: "audioinput", deviceId: "default", label: "Default" },
+    { kind: "audioinput", deviceId: "usb1", label: "USB interface" },
+    { kind: "audiooutput", deviceId: "spk", label: "Speakers" },
+    { kind: "audioinput", deviceId: "head2", label: "" },
+    { kind: "audioinput", deviceId: "usb1", label: "USB interface" },
+  ];
+  assert.deepEqual(micChoices(devices, "usb1"), [
+    { id: "", label: "The system's default", on: false },
+    { id: "usb1", label: "USB interface", on: true },
+    { id: "head2", label: "Microphone 2", on: false },
+  ]);
+  // A saved input that is gone: the default is the one in use.
+  assert.equal(micChoices(devices, "gone")[0]!.on, true);
+  assert.equal(micChoices(null, "", true)[0]!.label, "ברירת המחדל של המערכת");
 });
