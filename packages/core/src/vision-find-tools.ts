@@ -9,7 +9,8 @@
  * model they say so and the chat shows the Install button with the model's size and drive.
  */
 import type { AgentTool } from "@kesher/agent";
-import { bestNameMatch, foundText, type GroundResult } from "./vision-ground.js";
+import { groundTarget, isHit, TIER_LABEL, type TierLookup } from "./ground-target.js";
+import { bestNameMatch, foundText, type GroundResult, type Rect } from "./vision-ground.js";
 import type { Grounding, VisionMissing } from "./vision-service.js";
 
 /** The marker the chat turns into an Install button (Activity.tsx), e.g. `[offer_install:vision-model]`. */
@@ -38,7 +39,9 @@ export interface ComputerFindHost {
   /** A fresh screenshot; later clicks map from its pixels. */
   shoot(): Promise<Picture>;
   /** A control of the window in front named like the description, with its centre in the screenshot's pixels. */
-  treeMatch?(query: string, signal?: AbortSignal): Promise<{ x: number; y: number; label: string; ref: string } | undefined>;
+  treeMatch?(query: string, signal?: AbortSignal): Promise<{ x: number; y: number; rect?: Rect; label: string; ref: string } | undefined>;
+  /** Tier 1 (CD-5, not wired yet): the open engine's object named like the description, in the screenshot's pixels. */
+  engineMatch?: TierLookup;
   /** A picture around a point of the screenshot (for the model to check). */
   around?(x: number, y: number): Promise<Buffer | undefined>;
   record(action: string, ok: boolean, note?: string): void;
@@ -72,17 +75,39 @@ export function computerFindTool(h: ComputerFindHost): AgentTool {
       h.gate();
       const query = String(input.query ?? "").trim();
       if (!query) throw new Error("Say what to find, e.g. 'the blue Save button'.");
-      const hit = await h.treeMatch?.(query, ctx.signal).catch(() => undefined);
-      if (hit) {
-        h.record(`found "${query.slice(0, 60)}" in the controls`, true);
-        return { output: `Found in the window's controls: ${hit.label} (ref ${hit.ref}), at x=${hit.x}, y=${hit.y} in the screenshot's pixels. Prefer computer_invoke with ref ${hit.ref}; or computer_click at that point.` };
-      }
       const v = h.vision();
-      if (!v?.model()) return { output: missingText((v ?? fallbackMissing).missing()) };
-      const shot = await h.shoot();
-      const r = await v.ground({ ...shot, query, signal: ctx.signal });
-      h.record(`looked for "${query.slice(0, 60)}" with ${r.model}`, r.found, r.found ? undefined : r.why);
-      return visionAnswer(r, "computer_click", h.around);
+      let seen: GroundResult | undefined;
+      // One resolver (CD-6): the engine first, then the window's controls, then the vision model on a screenshot.
+      const out = await groundTarget(
+        query,
+        {
+          ...(h.engineMatch ? { engine: h.engineMatch } : {}),
+          ...(h.treeMatch ? { uia: h.treeMatch } : {}),
+          ...(v?.model()
+            ? {
+                vision: async (q: string, signal?: AbortSignal) => {
+                  const shot = await h.shoot();
+                  seen = await v.ground({ ...shot, query: q, ...(signal ? { signal } : {}) });
+                  return seen.found ? { ...(seen.box ? { rect: seen.box } : {}), x: seen.x, y: seen.y, ...(seen.confidence !== undefined ? { confidence: seen.confidence } : {}), label: query, model: seen.model } : { none: seen.why };
+                },
+              }
+            : {}),
+        },
+        ctx.signal,
+      );
+      const tier = isHit(out) ? `Tier: ${out.tier} (${TIER_LABEL[out.tier].en}).` : "";
+      if (isHit(out) && out.tier === "engine") {
+        h.record(`found "${query.slice(0, 60)}" in the engine`, true);
+        return { output: `Found by the open engine: ${out.label}${out.ref ? ` (id ${out.ref})` : ""}, at x=${out.x}, y=${out.y} in the screenshot's pixels. ${tier} Use computer_click at that point.` };
+      }
+      if (isHit(out) && out.tier === "uia") {
+        h.record(`found "${query.slice(0, 60)}" in the controls`, true);
+        return { output: `Found in the window's controls: ${out.label} (ref ${out.ref}), at x=${out.x}, y=${out.y} in the screenshot's pixels. Prefer computer_invoke with ref ${out.ref}; or computer_click at that point. ${tier}` };
+      }
+      if (!seen) return { output: missingText((v ?? fallbackMissing).missing()) };
+      h.record(`looked for "${query.slice(0, 60)}" with ${seen.model}`, seen.found, seen.found ? undefined : seen.why);
+      const a = await visionAnswer(seen, "computer_click", h.around);
+      return seen.found ? { ...a, output: `${a.output} ${tier}` } : a;
     },
   };
 }

@@ -26,7 +26,22 @@ test("computer_find answers from the window's controls first, without the vision
     vision: () => v,
   });
   const r = await tool.run({ query: "the Save button" }, ctx);
-  assert.match(r.output, /Button "Save" \(ref u3\).*computer_invoke with ref u3/);
+  assert.match(r.output, /Button "Save" \(ref u3\).*computer_invoke with ref u3.*Tier: uia/);
+  assert.equal(v.asked.length, 0);
+});
+
+test("computer_find asks the engine tier first and says which tier found it (CD-6)", async () => {
+  const v = fakeVision(true);
+  const tool = computerFindTool({
+    gate: () => undefined,
+    shoot: async () => assert.fail("no screenshot needed"),
+    engineMatch: async () => ({ rect: [100, 200, 40, 80], label: 'GameObject "Door"', ref: "go:12" }),
+    treeMatch: async () => assert.fail("the controls are not asked"),
+    record: () => undefined,
+    vision: () => v,
+  });
+  const r = await tool.run({ query: "the door" }, ctx);
+  assert.match(r.output, /GameObject "Door" \(id go:12\), at x=120, y=240.*Tier: engine/);
   assert.equal(v.asked.length, 0);
 });
 
