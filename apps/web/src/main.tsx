@@ -23,6 +23,7 @@ import { refocusAfterDialogs } from "./ui/refocus";
 import { startKeyboardInset } from "./ui/keyboard-inset";
 import { recoverFromStale, watchVersion } from "./stale-shell";
 import { PageBoundary } from "./PageBoundary";
+import { rememberPairedServer } from "@kesher/shared";
 import { confirmServerLink } from "./server-link-card";
 
 setLocale(getLocale());
@@ -100,8 +101,11 @@ androidApp?.addListener("appUrlOpen", ({ url }) => {
   } catch {
     // not a link of the open kind: fall through to the connect check
   }
-  confirmServerLink(url, (server) => {
+  confirmServerLink(url, (server, pairing) => {
     try {
+      // A pairing link: the server's key and the chosen scope are written before anything else (packages/shared
+      // server-pairing.ts); requests from that server are checked against them with remoteAllowed.
+      if (pairing) rememberPairedServer(localStorage, { server, peerKey: pairing.peerKey, scope: pairing.scope, at: Date.now() });
       localStorage.setItem("kesherai-server", server);
     } catch {
       // the saved link is only a convenience

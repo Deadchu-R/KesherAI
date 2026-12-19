@@ -70,6 +70,7 @@ export * from "./phone-outbox.js";
 export * from "./extension-sync.js";
 export * from "./connect-why.js";
 export * from "./server-link.js";
+export * from "./server-pairing.js";
 export * from "./android-app.js";
 export * from "./fanout-trace.js";
 export * from "./release-check.js";
