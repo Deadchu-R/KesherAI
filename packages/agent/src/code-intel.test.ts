@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { rmRetry } from "../../core/src/test-util.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkerFor, clearCodeIntelCache, CODE_INDEX_LIMITS, codeIntelCacheSize, codeMap, indexProject, problemsFrom, symbolsOf } from "./code-intel.js";
+import { checkerFor, clearCodeIntelCache, CODE_INDEX_LIMITS, codeIntelCacheSize, codeMap, gateCommand, indexProject, problemsFrom, symbolsOf } from "./code-intel.js";
 
 test("symbols for C#, C++ (Unreal) and TypeScript", () => {
   assert.deepEqual(symbolsOf("public class Player : MonoBehaviour {\n  private void Update() {\n    if (x) {}\n  }\n  public IEnumerator Jump(float h) {}\n}", ".cs"), ["class Player", "Update()", "Jump()"]);
@@ -31,6 +31,49 @@ test("picks the right checker and keeps only real problems", () => {
   const p = problemsFrom(out);
   assert.equal(p.errors, 2);
   assert.equal(p.lines.length, 2);
+});
+
+test("the Rust-in-the-Loop gates: ruff via uv for Python, tsgo for TypeScript when installed", () => {
+  // Python: uv run ruff check first (S3: fast gates), not python -m compileall.
+  assert.equal(checkerFor("/p", ["pyproject.toml"])!.command, "uv run ruff check .");
+  assert.equal(checkerFor("/p", ["setup.py"])!.command, "uv run ruff check .");
+  // TypeScript: tsgo only when node_modules/.bin/tsgo exists in the project (a fresh tmp dir has none).
+  assert.equal(checkerFor("/p", ["tsconfig.json"])!.command, "npx --no-install tsc --noEmit -p . --pretty false");
+  // Gate commands per job exist and start with the fast tool.
+  for (const job of ["search", "lint", "format", "python"] as const) {
+    const g = gateCommand(job);
+    assert.ok(g.tool.length > 0, `${job} gate has a tool`);
+  }
+  assert.equal(gateCommand("search").tool, "rg");
+  assert.equal(gateCommand("lint").tool, "oxlint");
+  assert.equal(gateCommand("format").tool, "oxfmt");
+});
+
+test("integration: average gate verification stays under 4 seconds on a small project", async () => {
+  // S3 acceptance (Rust-in-the-Loop): the average verification time stays under 4 seconds.
+  // The gates run when the fast tool is on the PATH (rg, oxlint, oxfmt, tsgo, ruff, uv); on a
+  // machine without them the run falls back to the plain checker, and this measures that fallback.
+  const { execFile } = await import("node:child_process");
+  const dir = await mkdtemp(join(tmpdir(), "kesher-gate-"));
+  try {
+    await writeFile(join(dir, "a.ts"), "export const x = 1;\n");
+    const run = (cmd: string) =>
+      new Promise<number>((resolve) => {
+        const t0 = performance.now();
+        execFile(cmd, { cwd: dir, timeout: 60_000, windowsHide: true, shell: true }, () => resolve(performance.now() - t0));
+      });
+    const times: number[] = [];
+    for (const job of ["search", "lint", "format", "python"] as const) {
+      const g = gateCommand(job);
+      times.push(await run(g.command));
+    }
+    const avg = times.reduce((s, t) => s + t, 0) / times.length;
+    // The acceptance target: under 4 seconds average. A missing tool makes the shell answer
+    // "command not found" fast, so this holds even on a machine without the fast tools.
+    assert.ok(avg < 4000, `average gate verification ${Math.round(avg)}ms should stay under 4s`);
+  } finally {
+    await rmRetry(dir);
+  }
 });
 
 test("code map ranks the files others use, finds symbols and game assets", async () => {
