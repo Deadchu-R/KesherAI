@@ -125,6 +125,11 @@ export interface ConnectorDeps {
    */
   quickLarge?: (action: "status" | "on" | "off", end?: { until?: string; hours?: number }) => Promise<{ ok: boolean; text: string }>;
   /**
+   * `kesher_task_action` run with `lanes`: Claude Code tasks at once (claude-lanes.ts), the setting or, with an end, a
+   * one-off until then. Answers in words.
+   */
+  claudeLanes?: (lanes: number, end?: { until?: string; hours?: number }) => Promise<{ ok: boolean; text: string }>;
+  /**
    * `kesher_ask` (quick-ask.ts): one short answer from a chat model, with no task, branch or file. Its answer comes
    * back as it is: the text, the model and the time, or an error (`timeout` after 90 s).
    */
@@ -478,7 +483,16 @@ export class ConnectorDesk {
           return this.deps.setModel(id, q.model ?? "").then(() => ({ ok: true, text: q.model ? `The task runs on ${q.model}.` : "The task uses the executor's setting again." }), (e: unknown) => ({ ok: false, text: ((e as Error).message || "Could not set the model.").slice(0, 300) }));
         }
         if (!this.deps.inboxCommand || !q.action) return { ok: false, text: "This PC has no task inbox." };
-        return this.deps.inboxCommand(ACTION_COMMAND[q.action], id, FROM, false, q.action === "done" ? q.note : undefined);
+        // Run with lanes: Claude Code tasks at once first (the setting, or a one-off until its end), then the run.
+        let lanes = "";
+        if (q.action === "run" && q.lanes) {
+          if (!this.deps.claudeLanes) return { ok: false, text: "This PC cannot change Claude Code's tasks at once yet (an older KesherAI: update it)." };
+          const l = await this.deps.claudeLanes(q.lanes, { ...(q.lanesUntil ? { until: q.lanesUntil } : {}), ...(q.lanesHours ? { hours: q.lanesHours } : {}) });
+          if (!l.ok) return l;
+          lanes = `${l.text} `;
+        }
+        const r = await this.deps.inboxCommand(ACTION_COMMAND[q.action], id, FROM, false, q.action === "done" ? q.note : undefined);
+        return lanes ? { ...r, text: `${lanes}${r.text}` } : r;
       }
     }
   }

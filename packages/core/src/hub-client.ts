@@ -224,6 +224,8 @@ export interface HubClientDeps {
   ask?: ConnectorDeps["ask"];
   /** `kesher_quick_large`: the one-off "large local model in the daytime" (ConnectorDeps.quickLarge). */
   quickLarge?: ConnectorDeps["quickLarge"];
+  /** `kesher_task_action` run with `lanes`: Claude Code tasks at once (ConnectorDeps.claudeLanes). */
+  claudeLanes?: ConnectorDeps["claudeLanes"];
   moveResearch?: ConnectorDeps["moveResearch"];
   cancelResearch?: ConnectorDeps["cancelResearch"];
   /** The connector's research queue entry (the Research tab's "New research"). */
@@ -599,6 +601,7 @@ export class HubClient {
         ...(deps.updates ? { updates: deps.updates } : {}),
         ...(deps.ask ? { ask: deps.ask } : {}),
         ...(deps.quickLarge ? { quickLarge: deps.quickLarge } : {}),
+        ...(deps.claudeLanes ? { claudeLanes: deps.claudeLanes } : {}),
         ...(deps.approvals ? { approvals: { pending: () => deps.approvals!.pending(), answer: (c, r, d, from, m) => deps.approvals!.answer(c, r, d, from, m), ...(deps.approvals.edit ? { edit: (c, r, e) => deps.approvals!.edit!(c, r, e) } : {}) } } : {}),
         ...(deps.allowApprovals ? { allowApprovals: deps.allowApprovals } : {}),
         ...(deps.log ? { log: deps.log } : {}),

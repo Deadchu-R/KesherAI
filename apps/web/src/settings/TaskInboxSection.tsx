@@ -251,14 +251,16 @@ function ClaudeSettingsCard({ s, put }: { s: InboxState; put: (body: Record<stri
   const c = { ...CLAUDE_DEFAULTS, ...s.settings.claude };
   const st = s.claude;
   const set = (v: Record<string, unknown>) => put({ claude: v });
-  const pick = (key: "fiveHourMax" | "weekMax", options: number[], he: string, en: string, suffix = "") => (
+  const pick = (key: "fiveHourMax" | "weekMax" | "parallel", options: number[], he: string, en: string, suffix = "") => (
     <label className="row wrap small">
       <span className="grow">{L(he, en)}</span>
-      <select value={c[key]} disabled={!c.enabled} onChange={(e) => set({ [key]: Number(e.target.value) })} aria-label={L(he, en)}>
-        {[...new Set([...options, c[key]])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}{suffix}</option>)}
+      <select value={c[key] ?? 1} disabled={!c.enabled} onChange={(e) => set({ [key]: Number(e.target.value) })} aria-label={L(he, en)}>
+        {[...new Set([...options, c[key] ?? 1])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}{suffix}</option>)}
       </select>
     </label>
   );
+  // A one-off "N until HH:MM" from the connector, while it lasts.
+  const boost = c.parallelBoost && c.parallelBoost.until > Date.now() ? c.parallelBoost : undefined;
   return (
     <div className="stack tinbox-claude">
       <div className="row">
@@ -277,6 +279,8 @@ function ClaudeSettingsCard({ s, put }: { s: InboxState; put: (body: Record<stri
         <input type="checkbox" checked={c.pullUnstarted !== false} disabled={!c.enabled} onChange={(e) => set({ pullUnstarted: e.target.checked })} />
         <span className="grow">{L("Claude לוקח משימות שלא התחילו מהתורים האחרים", "Claude takes unstarted tasks from the other queues")}</span>
       </label>
+      {pick("parallel", [1, 2, 3], "משימות Claude Code במקביל (כל אחת בתיקיית עבודה משלה)", "Claude Code tasks at once (each in its own work folder)")}
+      {boost && <p className="small muted" dir="auto">{L(`עכשיו ${boost.lanes} במקביל עד ${claudeWhen(boost.until)}, אחר כך שוב לפי ההגדרה.`, `Now ${boost.lanes} at once until ${claudeWhen(boost.until)}, then the setting again.`)}</p>}
       {pick("fiveHourMax", [50, 60, 70, 80, 90, 95], "לא להתחיל משימה כשחלון 5 השעות מעל", "Start no task while the 5-hour window is above", "%")}
       {pick("weekMax", [50, 60, 70, 80, 85, 90, 95], "לא להתחיל משימה כשהחלון השבועי מעל", "Start no task while the weekly window is above", "%")}
       <label className="row wrap small">

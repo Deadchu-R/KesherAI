@@ -7,7 +7,7 @@
  * hub page, where the owner's browser opens the sealed content. `send_task` is sealed by the hub with its own key (see
  * {@link Hub.sendConnectorTask}). Every call is written to the hub's activity log (tool name and connection only).
  */
-import { askArgsFault, askQuery, ASK_TOOL, QUICK_LARGE_TOOL, quickLargeQuery, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_LIMITS, CONNECTOR_KINDS, codeArgsFault, CONNECTOR_EXECUTORS, mapConnectorText, redactLeaks, type ConnectorAnswer } from "../../../packages/shared/src/hub.js";
+import { askArgsFault, askQuery, ASK_TOOL, QUICK_LARGE_TOOL, quickLargeQuery, claudeLanesArgs, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_LIMITS, CONNECTOR_KINDS, codeArgsFault, CONNECTOR_EXECUTORS, mapConnectorText, redactLeaks, type ConnectorAnswer } from "../../../packages/shared/src/hub.js";
 import { sentUnconfirmed, type ConnectorOp } from "../../../packages/shared/src/hub-connector.js";
 import { parseResearchCall, RESEARCH_INPUT_SCHEMA, type ResearchSubmission } from "../../../packages/shared/src/research-submit.js";
 import { AGENT_LIMITS, batchCount, batchHowTo } from "../../../packages/shared/src/research-agents.js";
@@ -295,6 +295,9 @@ export const MCP_TOOLS = [
         confirm: { type: "boolean", description: "assign only: yes to stopping a running task (or re-running an ended one) first." },
         note: { type: "string", maxLength: 200, description: "done only: the commit or file that shows it is built (optional)." },
         model: { type: "string", maxLength: 80, description: "model only: the task's model (empty: the executor's setting); Codex: <model>@<low|medium|high>." },
+        lanes: { type: "integer", minimum: 1, maximum: 3, description: "run only: Claude Code tasks at once (1-3) before this run. Alone it changes the setting; with until or hours it is a one-off until then (e.g. 3 until 11:00), then the setting counts again. Run is refused only when all lanes are busy." },
+        until: { type: "string", pattern: "^([01]?[0-9]|2[0-3]):[0-5][0-9]$", description: "run with lanes only: when the one-off ends, a clock time on the PC (\"HH:MM\"). Give this or hours." },
+        hours: { type: "number", exclusiveMinimum: 0, maximum: 12, description: "run with lanes only: how many hours the one-off lasts (at most 12). Give this or until." },
         device: DEVICE_ARG,
       },
       required: ["taskId", "action"],
@@ -491,8 +494,12 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
       return viaPc(hub, grantId, args, { op: "research-move", taskId: args.taskId, deep: args.deep }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Moved." }));
     case "kesher_cancel":
       return viaPc(hub, grantId, args, { op: "cancel", taskId: args.taskId, confirm: args.confirm }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Cancelled." }));
-    case "kesher_task_action":
-      return viaPc(hub, grantId, args, { op: "action", taskId: args.taskId, action: args.action, to: args.to, confirm: args.confirm, note: args.note, model: args.model }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Done." }));
+    case "kesher_task_action": {
+      // Claude Code lanes (run only): refused here before anything is sent; the PC checks them again.
+      const lanes = claudeLanesArgs(args.action === "run" ? args : {});
+      if ("fault" in lanes) return toolError(lanes.fault);
+      return viaPc(hub, grantId, args, { op: "action", taskId: args.taskId, action: args.action, to: args.to, confirm: args.confirm, note: args.note, model: args.model, ...lanes }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Done." }));
+    }
     case "kesher_quick_large": {
       // On needs its end (a clock time or hours): refused here before anything is sent; the PC checks it again.
       const q = quickLargeQuery(args);

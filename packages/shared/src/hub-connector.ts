@@ -15,6 +15,7 @@ import type { ProviderQuota } from "./provider-quotas.js";
 import { cleanProviderQuotas } from "./provider-quotas.js";
 import { parseAssignTo, type AssignTo } from "./task-assign.js";
 import { cleanBuiltNote } from "./built-note.js";
+import { CLAUDE_MAX_LANES } from "./claude-code.js";
 import type { StepNote } from "./task-steps.js";
 import { AGENT_STATES, ATTENTION_REASONS, type AgentState, type AttentionReason } from "./agent-board.js";
 
@@ -243,6 +244,13 @@ export interface ConnectorQuery {
   confirm?: boolean;
   /** `action` `done` ("already built"): an optional commit or file that shows it (see `cleanBuiltNote`). */
   note?: string;
+  /**
+   * `action` `run` (Roee 19.12): Claude Code tasks at once (1–3) before the run. Alone it changes the setting; with an
+   * end (`lanesUntil` "HH:MM" on the PC, or `lanesHours`, 12 at most) it is a one-off until then.
+   */
+  lanes?: number;
+  lanesUntil?: string;
+  lanesHours?: number;
   /** `model` action: the task's model (empty: the executor's setting; Codex: `<model>@<effort>`). `ask`: a model of the named provider, or the local model's name. */
   model?: string;
   /** `approve`: the chat and the request (from `approvals`), the decision, and for `allow` how long to keep allowing that tool in that chat. */
@@ -347,6 +355,22 @@ export function quickLargeQuery(args: Record<string, unknown>): { op: "quick-lar
   if (until !== undefined && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(until)) return { fault: "until must be a clock time, \"HH:MM\" (e.g. \"18:00\")." };
   if (hours !== undefined && (typeof hours !== "number" || !Number.isFinite(hours) || hours <= 0 || hours > QUICK_LARGE_MAX_HOURS)) return { fault: `hours must be a number above 0 and at most ${QUICK_LARGE_MAX_HOURS}.` };
   return { op: "quick-large", largeAction: "on", ...(until !== undefined ? { largeUntil: until } : { largeHours: hours as number }) };
+}
+
+/**
+ * The Claude Code lanes of a `kesher_task_action` run (Roee 19.12, "3 Claude Code tasks at once"): `lanes` 1–3, and
+ * for a one-off its end, `until` ("HH:MM" on the PC) or `hours` (12 at most), never both; no end changes the setting.
+ *
+ * @param a - `lanes`, `until`, `hours` (any may be absent).
+ * @returns The query's fields (empty when no lanes were given), or what is wrong in words.
+ */
+export function claudeLanesArgs(a: { lanes?: unknown; until?: unknown; hours?: unknown }): { lanes?: number; lanesUntil?: string; lanesHours?: number } | { fault: string } {
+  if (a.lanes === undefined) return a.until === undefined && a.hours === undefined ? {} : { fault: "until and hours go with lanes (Claude Code tasks at once)." };
+  if (typeof a.lanes !== "number" || !Number.isInteger(a.lanes) || a.lanes < 1 || a.lanes > CLAUDE_MAX_LANES) return { fault: `lanes must be a whole number from 1 to ${CLAUDE_MAX_LANES}.` };
+  if (a.until !== undefined && a.hours !== undefined) return { fault: "Give until or hours, not both." };
+  if (a.until !== undefined && (typeof a.until !== "string" || !/^([01]?\d|2[0-3]):[0-5]\d$/.test(a.until.trim()))) return { fault: "until must be a clock time, \"HH:MM\" (e.g. \"11:00\")." };
+  if (a.hours !== undefined && (typeof a.hours !== "number" || !Number.isFinite(a.hours) || a.hours <= 0 || a.hours > QUICK_LARGE_MAX_HOURS)) return { fault: `hours must be a number above 0 and at most ${QUICK_LARGE_MAX_HOURS}.` };
+  return { lanes: a.lanes, ...(typeof a.until === "string" ? { lanesUntil: a.until.trim() } : {}), ...(typeof a.hours === "number" ? { lanesHours: a.hours } : {}) };
 }
 
 /**
@@ -649,6 +673,10 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
         return { ...base, taskId: q.taskId, action, ...(note ? { note } : {}) };
       }
       if (action === "model") return typeof q.model === "string" && CONNECTOR_MODEL.test(q.model) ? { ...base, taskId: q.taskId, action, model: q.model } : null;
+      if (action === "run") {
+        const l = claudeLanesArgs({ lanes: q.lanes, until: q.lanesUntil, hours: q.lanesHours });
+        return "fault" in l ? null : { ...base, taskId: q.taskId, action, ...l };
+      }
       if (action !== "assign") return { ...base, taskId: q.taskId, action };
       const to = parseAssignTo(q.to);
       return to ? { ...base, taskId: q.taskId, action, to, ...(q.confirm === true ? { confirm: true } : {}) } : null;

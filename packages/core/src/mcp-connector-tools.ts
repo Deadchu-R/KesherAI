@@ -5,7 +5,7 @@
  * With the opt-in off every tool says so, as the hub's do. Nothing here reaches approvals (the server's own
  * `kesher_approve` does that, behind its own switch), settings or files.
  */
-import { agentsText, askArgsFault, askQuery, ASK_TOOL, QUICK_LARGE_TOOL, quickLargeQuery, codeArgsFault, parseConnectorQuery, quotasText, taskText, tasksText, updateText, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, CONNECTOR_KINDS, type ConnectorAnswer, type ConnectorQuery } from "@kesher/shared";
+import { agentsText, claudeLanesArgs, askArgsFault, askQuery, ASK_TOOL, QUICK_LARGE_TOOL, quickLargeQuery, codeArgsFault, parseConnectorQuery, quotasText, taskText, tasksText, updateText, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, CONNECTOR_KINDS, type ConnectorAnswer, type ConnectorQuery } from "@kesher/shared";
 import { randomUUID } from "node:crypto";
 import { designTaskGoal } from "@kesher/shared";
 import type { LeadInbox } from "./lead-inbox.js";
@@ -228,12 +228,19 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
           confirm: { type: "boolean", description: "assign only: yes to stopping a running task (or re-running an ended one) first." },
           note: { type: "string", maxLength: 200, description: "done only: the commit or file that shows it is built (optional)." },
         model: { type: "string", maxLength: 80, description: "model only: the task's model (empty: the executor's setting); Codex: <model>@<low|medium|high>." },
+          lanes: { type: "integer", minimum: 1, maximum: 3, description: "run only: Claude Code tasks at once (1-3) before this run. Alone it changes the setting; with until or hours it is a one-off until then (e.g. 3 until 11:00)." },
+          until: { type: "string", description: "run with lanes only: when the one-off ends, a clock time on the PC (\"HH:MM\")." },
+          hours: { type: "number", description: "run with lanes only: how many hours the one-off lasts (at most 12)." },
         },
         required: ["taskId", "action"],
         additionalProperties: false,
       },
       annotations: { readOnlyHint: false, destructiveHint: true },
-      run: (args) => viaDesk(ask, { op: "action", taskId: args.taskId, action: args.action, to: args.to, confirm: args.confirm, note: args.note, model: args.model }, (a) => a.text ?? "Done."),
+      run: (args) => {
+        const lanes = claudeLanesArgs(args.action === "run" ? args : {});
+        if ("fault" in lanes) throw new Error(lanes.fault);
+        return viaDesk(ask, { op: "action", taskId: args.taskId, action: args.action, to: args.to, confirm: args.confirm, note: args.note, model: args.model, ...lanes }, (a) => a.text ?? "Done.");
+      },
     },
     {
       name: "kesher_quotas",

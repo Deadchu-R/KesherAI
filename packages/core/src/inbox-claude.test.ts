@@ -309,6 +309,78 @@ test("claude: with Run tap per task off, its tasks run by themselves, one at a t
   }
 });
 
+test("claude: with tasks at once at 2, two Claude Code tasks run at once and Run is refused only when both lanes are busy", async () => {
+  const ids = ["c-20261219-01", "c-20261219-02", "c-20261219-03"];
+  const { root, repo } = await setup(ids);
+  let open!: () => void;
+  const gate = new Promise<void>((r) => (open = r));
+  let now = 0;
+  let most = 0;
+  const f = fakeClaude();
+  const run = f.claude.run;
+  f.claude.run = async (o) => {
+    most = Math.max(most, ++now);
+    await gate;
+    try {
+      return await run(o);
+    } finally {
+      now--;
+    }
+  };
+  const { inbox } = inboxFor(repo, root, f.claude, { claude: { parallel: 2 } });
+  try {
+    await inbox.sync();
+    await inbox.run(ids[0]!, { here: true });
+    await inbox.run(ids[1]!, { here: true });
+    await assert.rejects(inbox.run(ids[2]!, { here: true }), /all 2 lanes busy/);
+    for (let i = 0; i < 100 && now < 2; i++) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(now, 2, "both run at once");
+    const two = await Promise.all(ids.slice(0, 2).map((x) => inbox.task(x)));
+    assert.deepEqual(two.map((t) => t.status), ["running", "running"]);
+    assert.notEqual(two[0]!.branch, two[1]!.branch, "each in its own worktree and branch");
+    open();
+    await inbox.idle();
+    assert.deepEqual(await Promise.all(ids.slice(0, 2).map(async (x) => (await inbox.task(x)).status)), ["done", "done"]);
+    // A lane is free again: the third starts.
+    await inbox.run(ids[2]!, { here: true });
+    await inbox.idle();
+    assert.equal((await inbox.task(ids[2]!)).status, "done");
+    assert.deepEqual([most, f.runs.length], [2, 3]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("claude: a one-off boost gives more lanes until its end, then the setting counts again", async () => {
+  const ids = ["c-20261219-04", "c-20261219-05"];
+  const { root, repo } = await setup(ids);
+  let open!: () => void;
+  const gate = new Promise<void>((r) => (open = r));
+  const f = fakeClaude();
+  const run = f.claude.run;
+  f.claude.run = async (o) => {
+    await gate;
+    return run(o);
+  };
+  let clock = Date.now();
+  const claude: Record<string, unknown> = { parallel: 1, parallelBoost: { lanes: 2, until: clock + 60_000 } };
+  const { inbox } = inboxFor(repo, root, f.claude, { claude }, () => clock);
+  try {
+    await inbox.sync();
+    await inbox.run(ids[0]!, { here: true });
+    // The boost has ended: one lane again, so the second is refused while the first runs.
+    clock += 120_000;
+    await assert.rejects(inbox.run(ids[1]!, { here: true }), /one at a time/);
+    clock -= 120_000;
+    await inbox.run(ids[1]!, { here: true });
+    open();
+    await inbox.idle();
+    assert.deepEqual(await Promise.all(ids.map(async (x) => (await inbox.task(x)).status)), ["done", "done"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("claude: Claude Code keeps its own line: a task queued while another runs starts by itself when it ends", async () => {
   const ids = ["c-20261218-01", "c-20261218-02"];
   const { root, repo } = await setup(ids);

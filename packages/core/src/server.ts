@@ -107,6 +107,7 @@ import { TrainingRunner } from "./training-runner.js";
 import { FreeCloudPool, FreeCloudPoolProvider, FREE_POOL_PROVIDER, freeCloudFactory } from "./free-cloud.js";
 import { quickChatTools } from "./chat-tools-quick.js";
 import { changeQuickLarge, QUICK_SMALL_MAX_BYTES, QuickAsk, quickLocalAllowed } from "./quick-ask.js";
+import { changeClaudeLanes } from "./claude-lanes.js";
 import { namedQuick } from "./quick-named.js";
 import { claudeEnv, fileExists as claudeFileExists, findClaude, runClaudeAsk } from "./claude-exec.js";
 import { QUICK_DEVICES, QUICK_PROVIDER, QuickEngines, type QuickDevice } from "./quick-engines.js";
@@ -1636,6 +1637,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     // kesher_ask: one quick answer from a chat model (no task, branch or file).
     ask: (q) => quickAsk.ask(q),
     quickLarge,
+    // kesher_task_action run with lanes: Claude Code tasks at once (the setting, or a one-off until its end).
+    claudeLanes: (lanes, end) => changeClaudeLanes(config.taskInbox.claude, persist, lanes, end),
     updates: connectorUpdates(<T,>(method: "GET" | "POST", path: string, body?: unknown) => localCall<T>(config.port, method, path, body)),
     // The connector's approval cards also need "let the connected app answer approval cards" (Settings › MCP server).
     allowApprovals: () => config.mcpServer.allowApprovals === true,

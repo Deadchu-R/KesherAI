@@ -51,12 +51,15 @@ const NUMBERED: Record<string, TaskCategory> = { "0a2": "0a", "11": "engines", "
 
 /**
  * The category a title names with its leading number, e.g. "0a – אוטונומיה: …", "16 – Redesign …", "cat 0a2 – …".
- * The number must be followed by a dash or a colon, so "3D viewer" or "2 bugs" name nothing.
+ * The number must be followed by a dash or a colon, so "3D viewer" or "2 bugs" name nothing. A design task's title
+ * ("עיצוב: X", "Design: X", as kesher_add_design makes it) names 16, redesign (Roee 19.12: r-20261218-68 had no
+ * number and went to place 95 in Claude Code's line).
  *
  * @param title - The task's title.
  * @returns The category, or undefined when the title does not start with one.
  */
 export function categoryFromTitle(title: string | undefined): TaskCategory | undefined {
+  if (/^\s*(?:עיצוב(?:\s+מחדש)?|(?:re)?design)\s*[:–—-]/i.test(title ?? "")) return "redesign";
   const m = /^\s*(?:cat\.?\s*)?(0a2|0a|0b|0c|1[0-7]|[1-9])\s*[–—:-]/i.exec(title ?? "");
   if (!m) return undefined;
   const id = m[1]!.toLowerCase();

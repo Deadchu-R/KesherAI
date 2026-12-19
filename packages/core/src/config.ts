@@ -393,6 +393,9 @@ export const KesherConfigSchema = z.object({
           fiveHourMax: z.number().int().min(10).max(100).default(80),
           weekMax: z.number().int().min(10).max(100).default(85),
           model: z.string().max(80).default(""),
+          // Claude Code tasks at once (Roee 19.12), and a one-off boost with its end ("3 until 11:00").
+          parallel: z.number().int().min(1).max(3).default(1),
+          parallelBoost: z.object({ lanes: z.number().int().min(1).max(3), until: z.number() }).optional(),
         })
         .prefault({}),
       // OpenAI Codex CLI on this PC (codex-exec.ts; the ChatGPT Plus trial, 14.12): off until Roee turns it on after `codex login`.
