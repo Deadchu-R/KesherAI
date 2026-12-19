@@ -1,0 +1,561 @@
+{
+ "group": "מחברים · Connectors",
+ "now": "2026-12-19T08:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/downloads/events",
+   "method": "GET",
+   "body": "",
+   "contentType": "text/event-stream"
+  },
+  {
+   "url": "**/api/downloads",
+   "method": "GET",
+   "json": []
+  }
+ ],
+ "boards": [
+  {
+   "id": "McpAppView",
+   "title": "תצוגת כלי בצ'אט (MCP App): התצוגה של מחבר מזג האוויר מתחת לצעד, במסגרת סגורה, עם כפתור ששולח טקסט לתיבת ההודעה",
+   "titleEn": "A tool's view in the chat (MCP App): the weather connector's own view under its step, in a closed frame, with a button that sends text to the message box",
+   "route": "#/c/mcpappview",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/mcpappview",
+     "json": {
+      "id": "mcpappview",
+      "projectId": null,
+      "title": "Weather",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "10m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "mcpappview",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "מה מזג האוויר בתל אביב בסוף השבוע?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "wx1",
+        "name": "mcp__weather__get_forecast",
+        "input": {
+         "place": "Tel Aviv",
+         "days": 3
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "wx1",
+        "name": "mcp__weather__get_forecast",
+        "ok": true,
+        "output": "Sat 19°, Sun 17° rain 60%, Mon 18° clouds",
+        "app": {
+         "server": "weather",
+         "uri": "ui://weather/forecast",
+         "input": {
+          "place": "Tel Aviv",
+          "days": 3
+         },
+         "result": {
+          "content": [
+           {
+            "type": "text",
+            "text": "Sat 19°, Sun 17° rain 60%, Mon 18° clouds"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "הנה התחזית בתצוגה של המחבר. ביום ראשון צפוי גשם אחר הצהריים."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/mcpappview/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/mcpappview/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/mcp/servers/weather/ui*",
+     "json": {
+      "html": "<style>\nbody{margin:0;font:14px/1.45 system-ui,sans-serif;color:#e6e6ea;background:#1b1b20}\n.w{padding:14px 16px;display:flex;flex-direction:column;gap:10px}\nh1{font-size:15px;margin:0;font-weight:600}\n.m{color:#a3a3ad;font-size:12.5px}\n.days{display:flex;gap:8px;flex-wrap:wrap}\n.d{flex:1 1 70px;border:1px solid #33333b;border-radius:10px;padding:8px;text-align:center}\n.d b{display:block;font-size:18px;font-variant-numeric:tabular-nums}\nbutton{min-height:44px;border-radius:10px;border:1px solid #44444d;background:#26262d;color:#e6e6ea;font:inherit;padding:0 14px;align-self:flex-start}\n</style>\n<div class=\"w\"><h1>Tel Aviv · 3 days</h1><div class=\"m\">From the weather connector's own view (MCP App)</div>\n<div class=\"days\"><div class=\"d\">Sat<b>19°</b>Sun</div><div class=\"d\">Sun<b>17°</b>Rain 60%</div><div class=\"d\">Mon<b>18°</b>Clouds</div></div>\n<button id=\"ask\">Ask about Sunday's rain</button></div>\n<script>\nconst MSG=\"Will it rain in Tel Aviv on Sunday afternoon? Should I move the picnic?\";\nlet n=1;const post=(m)=>parent.postMessage(Object.assign({jsonrpc:\"2.0\"},m),\"*\");\nconst say=()=>post({id:++n,method:\"ui/message\",params:{role:\"user\",content:[{type:\"text\",text:MSG}]}});\ndocument.getElementById(\"ask\").onclick=say;\naddEventListener(\"message\",(e)=>{const d=e.data||{};\n if(d.id===1&&d.result&&!up){up=true;post({method:\"ui/notifications/initialized\"});post({method:\"ui/notifications/size-changed\",params:{height:document.body.scrollHeight}});}\n \n});\nlet up=false;const init=()=>{if(up)return;post({id:1,method:\"ui/initialize\",params:{protocolVersion:\"2026-01-26\",appInfo:{name:\"weather-view\",version:\"1\"},appCapabilities:{}}});setTimeout(init,300);};init();\n</script>",
+      "csp": {
+       "connect": [],
+       "resource": [],
+       "frame": []
+      },
+      "prefersBorder": true,
+      "tools": [
+       "get_forecast"
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "click": ".activity > details:not([open]) > summary",
+     "optional": true
+    },
+    {
+     "wait": "iframe.mcp-app"
+    },
+    {
+     "waitMs": 1500
+    }
+   ]
+  },
+  {
+   "id": "McpAppViewEn",
+   "title": "תצוגת כלי בצ'אט באנגלית: התצוגה של מחבר מזג האוויר מתחת לצעד",
+   "titleEn": "A tool's view in the chat in English: the weather connector's own view under its step",
+   "route": "#/c/mcpappviewen",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/mcpappviewen",
+     "json": {
+      "id": "mcpappviewen",
+      "projectId": null,
+      "title": "Weather",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "10m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "mcpappviewen",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "What's the weather in Tel Aviv this weekend?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "wx1",
+        "name": "mcp__weather__get_forecast",
+        "input": {
+         "place": "Tel Aviv",
+         "days": 3
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "wx1",
+        "name": "mcp__weather__get_forecast",
+        "ok": true,
+        "output": "Sat 19°, Sun 17° rain 60%, Mon 18° clouds",
+        "app": {
+         "server": "weather",
+         "uri": "ui://weather/forecast",
+         "input": {
+          "place": "Tel Aviv",
+          "days": 3
+         },
+         "result": {
+          "content": [
+           {
+            "type": "text",
+            "text": "Sat 19°, Sun 17° rain 60%, Mon 18° clouds"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "Here is the forecast in the connector's own view. Sunday afternoon looks rainy."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/mcpappviewen/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/mcpappviewen/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/mcp/servers/weather/ui*",
+     "json": {
+      "html": "<style>\nbody{margin:0;font:14px/1.45 system-ui,sans-serif;color:#e6e6ea;background:#1b1b20}\n.w{padding:14px 16px;display:flex;flex-direction:column;gap:10px}\nh1{font-size:15px;margin:0;font-weight:600}\n.m{color:#a3a3ad;font-size:12.5px}\n.days{display:flex;gap:8px;flex-wrap:wrap}\n.d{flex:1 1 70px;border:1px solid #33333b;border-radius:10px;padding:8px;text-align:center}\n.d b{display:block;font-size:18px;font-variant-numeric:tabular-nums}\nbutton{min-height:44px;border-radius:10px;border:1px solid #44444d;background:#26262d;color:#e6e6ea;font:inherit;padding:0 14px;align-self:flex-start}\n</style>\n<div class=\"w\"><h1>Tel Aviv · 3 days</h1><div class=\"m\">From the weather connector's own view (MCP App)</div>\n<div class=\"days\"><div class=\"d\">Sat<b>19°</b>Sun</div><div class=\"d\">Sun<b>17°</b>Rain 60%</div><div class=\"d\">Mon<b>18°</b>Clouds</div></div>\n<button id=\"ask\">Ask about Sunday's rain</button></div>\n<script>\nconst MSG=\"Will it rain in Tel Aviv on Sunday afternoon? Should I move the picnic?\";\nlet n=1;const post=(m)=>parent.postMessage(Object.assign({jsonrpc:\"2.0\"},m),\"*\");\nconst say=()=>post({id:++n,method:\"ui/message\",params:{role:\"user\",content:[{type:\"text\",text:MSG}]}});\ndocument.getElementById(\"ask\").onclick=say;\naddEventListener(\"message\",(e)=>{const d=e.data||{};\n if(d.id===1&&d.result&&!up){up=true;post({method:\"ui/notifications/initialized\"});post({method:\"ui/notifications/size-changed\",params:{height:document.body.scrollHeight}});}\n \n});\nlet up=false;const init=()=>{if(up)return;post({id:1,method:\"ui/initialize\",params:{protocolVersion:\"2026-01-26\",appInfo:{name:\"weather-view\",version:\"1\"},appCapabilities:{}}});setTimeout(init,300);};init();\n</script>",
+      "csp": {
+       "connect": [],
+       "resource": [],
+       "frame": []
+      },
+      "prefersBorder": true,
+      "tools": [
+       "get_forecast"
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "click": ".activity > details:not([open]) > summary",
+     "optional": true
+    },
+    {
+     "wait": "iframe.mcp-app"
+    },
+    {
+     "waitMs": 1500
+    }
+   ],
+   "locale": "en"
+  },
+  {
+   "id": "McpAppViewError",
+   "title": "תצוגת כלי בצ'אט: התצוגה לא נטענה (השרת של המחבר לא רץ), שורה שקטה במקום המסגרת",
+   "titleEn": "A tool's view in the chat: the view did not load (the connector's server is not running), a quiet line instead of the frame",
+   "route": "#/c/mcpappviewerror",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/mcpappviewerror",
+     "json": {
+      "id": "mcpappviewerror",
+      "projectId": null,
+      "title": "Weather",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "10m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "mcpappviewerror",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "מה מזג האוויר בתל אביב בסוף השבוע?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "wx1",
+        "name": "mcp__weather__get_forecast",
+        "input": {
+         "place": "Tel Aviv",
+         "days": 3
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "wx1",
+        "name": "mcp__weather__get_forecast",
+        "ok": true,
+        "output": "Sat 19°, Sun 17° rain 60%, Mon 18° clouds",
+        "app": {
+         "server": "weather",
+         "uri": "ui://weather/forecast",
+         "input": {
+          "place": "Tel Aviv",
+          "days": 3
+         },
+         "result": {
+          "content": [
+           {
+            "type": "text",
+            "text": "Sat 19°, Sun 17° rain 60%, Mon 18° clouds"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "הנה התחזית בתצוגה של המחבר. ביום ראשון צפוי גשם אחר הצהריים."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/mcpappviewerror/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/mcpappviewerror/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/mcp/servers/weather/ui*",
+     "status": 502,
+     "json": {
+      "error": "The weather server is not running (it stopped 2 minutes ago)."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "click": ".activity > details:not([open]) > summary",
+     "optional": true
+    },
+    {
+     "wait": "p.muted.small:has-text('weather server')"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "McpAppViewErrorEn",
+   "title": "תצוגת כלי בצ'אט באנגלית: התצוגה לא נטענה",
+   "titleEn": "A tool's view in the chat in English: the view did not load",
+   "route": "#/c/mcpappviewerroren",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/mcpappviewerroren",
+     "json": {
+      "id": "mcpappviewerroren",
+      "projectId": null,
+      "title": "Weather",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "10m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "mcpappviewerroren",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "What's the weather in Tel Aviv this weekend?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "wx1",
+        "name": "mcp__weather__get_forecast",
+        "input": {
+         "place": "Tel Aviv",
+         "days": 3
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "wx1",
+        "name": "mcp__weather__get_forecast",
+        "ok": true,
+        "output": "Sat 19°, Sun 17° rain 60%, Mon 18° clouds",
+        "app": {
+         "server": "weather",
+         "uri": "ui://weather/forecast",
+         "input": {
+          "place": "Tel Aviv",
+          "days": 3
+         },
+         "result": {
+          "content": [
+           {
+            "type": "text",
+            "text": "Sat 19°, Sun 17° rain 60%, Mon 18° clouds"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "Here is the forecast in the connector's own view. Sunday afternoon looks rainy."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/mcpappviewerroren/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/mcpappviewerroren/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/mcp/servers/weather/ui*",
+     "status": 502,
+     "json": {
+      "error": "The weather server is not running (it stopped 2 minutes ago)."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "click": ".activity > details:not([open]) > summary",
+     "optional": true
+    },
+    {
+     "wait": "p.muted.small:has-text('weather server')"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "locale": "en"
+  }
+ ]
+}
