@@ -320,3 +320,76 @@ test("the step budget stops a task that keeps going after its last step and says
   assert.match(v.summary, /all 3 steps/);
   assert.equal(f.calls.filter((c) => c.name === "computer_invoke").length, 3, "no action after the budget");
 });
+
+// ---- Freefall ideas (r-20261219-39): instant commands, dry-run and guide modes, the user taking over, step timing ----
+
+test("an instant command (\"scroll down\", \"חזור\") is one key press with no model call, through the same gate", async () => {
+  let planned = 0;
+  const f = fake({ gemini: async () => (planned++, '{"do":"done"}') });
+  const tasks = new ControlTasks(f.host, Date.now, instant);
+  const v = await until(tasks, tasks.start(req({ goal: "scroll down" }), "pc").id, "done");
+  assert.equal(v.instant, true);
+  assert.deepEqual(f.calls.filter((c) => c.name === "computer_key").map((c) => c.input), [{ keys: "pagedown" }]);
+  await until(tasks, tasks.start(req({ goal: "חזור אחורה" }), "pc").id, "done");
+  assert.deepEqual(f.calls.filter((c) => c.name === "computer_key").at(-1)?.input, { keys: "alt+left" });
+  assert.equal(planned, 0, "no model was asked");
+  // No planner at all: an instant command still starts.
+  const none = fake({ gemini: null });
+  const t2 = new ControlTasks(none.host, Date.now, instant);
+  await until(t2, t2.start(req({ goal: "refresh" }), "pc").id, "done");
+  assert.deepEqual(none.calls.find((c) => c.name === "computer_key")?.input, { keys: "f5" });
+  // A secure window in front: nothing is pressed.
+  const uac = fake({ front: () => ({ app: "consent", title: "User Account Control" }) });
+  const t3 = new ControlTasks(uac.host, Date.now, instant);
+  await until(t3, t3.start(req({ goal: "enter" }), "pc").id, "failed");
+  assert.ok(!uac.calls.some((c) => c.name === "computer_key"));
+});
+
+test("dry-run shows each step and acts on nothing; guide waits for the owner to do each step", async () => {
+  const s = script(['{"do":"invoke","ref":"u2","note":"open the library"}', '{"do":"done","summary":"ok"}']);
+  const f = fake({ gemini: s.p });
+  const tasks = new ControlTasks(f.host, Date.now, instant);
+  const v = await until(tasks, tasks.start(req({ mode: "dry-run" }), "pc").id, "done");
+  assert.equal(v.mode, "dry-run");
+  assert.ok(!f.calls.some((c) => c.name === "computer_invoke"), "nothing pressed");
+  assert.match(v.steps[0]!.action, /^would press Button "Library"/);
+  assert.match(s.seen[1]!.user, /Dry run: not done/);
+  const df = fake();
+  const dt = new ControlTasks(df.host, Date.now, instant);
+  const dv = await until(dt, dt.start(req({ goal: "page up", mode: "dry-run" }), "pc").id, "done");
+  assert.match(dv.summary, /Dry run: it would/);
+  assert.ok(!df.calls.some((c) => c.name === "computer_key"), "an instant command in a dry run presses nothing");
+  const g = script(['{"do":"invoke","ref":"u2"}', '{"do":"done","summary":"ok"}']);
+  const gf = fake({ gemini: g.p });
+  const gt = new ControlTasks(gf.host, Date.now, instant);
+  const { id } = gt.start(req({ mode: "guide" }), "pc");
+  const waiting = await until(gt, id, "needs-you");
+  assert.match(waiting.question ?? "", /Do it yourself: press Button "Library"/);
+  assert.ok(gt.answer(id, "done"));
+  const gv = await until(gt, id, "done");
+  assert.ok(!gf.calls.some((c) => c.name === "computer_invoke"), "the owner pressed it, not KesherAI");
+  assert.match(gv.steps[0]!.action, /^you: press/);
+  assert.ok(gv.steps.every((x) => typeof x.ms === "number"), "every step has its time");
+});
+
+test("the owner takes over: their own input pauses the task, Esc twice stops it", async () => {
+  let now = 1_000_000;
+  let planned = 0;
+  const f = fake({ gemini: async () => (planned++, '{"do":"wait","seconds":1}') });
+  const tasks = new ControlTasks(f.host, () => now, async (ms) => {
+    now += ms;
+    await new Promise((r) => setTimeout(r, 5));
+  });
+  assert.equal(tasks.takeOverEvent("esc"), "none", "no task runs");
+  const { id } = tasks.start(req({ maxMinutes: 120, maxSteps: 120 }), "pc");
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(tasks.takeOverEvent("input"), "pause");
+  assert.equal(tasks.takeOverEvent("esc"), "pause", "one Esc only pauses");
+  now += 5_000;
+  assert.equal(tasks.takeOverEvent("esc"), "pause", "Esc presses far apart do not stop it");
+  now += 200;
+  assert.equal(tasks.takeOverEvent("esc"), "stop");
+  const v = await until(tasks, id, "stopped");
+  assert.equal(v.summary, "Stopped: Esc was pressed twice.");
+  assert.ok(planned >= 0);
+});

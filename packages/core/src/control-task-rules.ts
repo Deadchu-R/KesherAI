@@ -10,6 +10,7 @@
  * - whether the screen changed (a cheap diff of a tiny grey frame), so a picture is sent only when it is new;
  * - what to look with (the UI Automation tree, a picture, or nothing new) and which model plans.
  */
+import { parseMode, type ControlMode } from "./control-instant.js";
 import type { Rgba } from "./gif.js";
 import { shrinkRgba } from "./shot-store.js";
 
@@ -27,6 +28,8 @@ export interface ControlTaskRequest {
   maxSteps: number;
   maxMinutes: number;
   model: ControlModel;
+  /** drive (acts, the default), dry-run (shows each step, does nothing) or guide (shows it, the user does it). */
+  mode?: ControlMode;
 }
 
 /** The limits of a request. */
@@ -60,7 +63,9 @@ export function parseTaskRequest(body: unknown, budget: number = TASK_LIMITS.def
   if (Number.isNaN(maxMinutes)) return { error: `maxMinutes is a whole number from 1 to ${TASK_LIMITS.maxMinutes}.` };
   const model = b.model === undefined ? "auto" : b.model;
   if (model !== "auto" && model !== "gemini" && model !== "local") return { error: 'model is "auto", "gemini" or "local".' };
-  return { goal, apps: [...new Set(apps)], maxSteps, maxMinutes, model };
+  const mode = parseMode(b.mode);
+  if (!mode) return { error: 'mode is "drive", "dry-run" or "guide".' };
+  return { goal, apps: [...new Set(apps)], maxSteps, maxMinutes, model, ...(mode !== "drive" ? { mode } : {}) };
 }
 
 /** Typing a secret, buying, paying or deleting for good: never, whoever asks. */

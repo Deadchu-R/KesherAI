@@ -18,6 +18,8 @@ import { visionServiceOf } from "../vision-service.js";
  * - GET  /api/control/tasks/:id → `{ status, step, steps, summary, lastShot, question? … }`
  * - POST /api/control/tasks/:id/stop
  * - POST /api/control/tasks/:id/answer `{ text, bubbleId? }` (when status is needs-you)
+ * - POST /api/control/tasks/interrupt `{ kind: "esc" | "input" }`: the user takes over (Esc twice stops the running task,
+ *   their own mouse or keyboard pauses it); body `mode` on start: "drive" (default), "dry-run" or "guide"
  * - GET  /api/control/tasks → `{ current }` (the running task, or the last one for 10 minutes)
  *
  * @param app - Fastify instance.
@@ -45,6 +47,14 @@ export async function controlTaskRoutes(app: FastifyInstance, s: KesherServices)
       const code = (e as { code?: number }).code;
       return reply.code(code === 409 || code === 503 ? code : 400).send({ error: (e as Error).message });
     }
+  });
+
+  // The user takes over (Freefall, r-20261219-39): the desktop app or the phone sends Esc presses and their own input.
+  app.post<{ Body: { kind?: unknown } }>("/api/control/tasks/interrupt", async (req, reply) => {
+    if (!verifiedBy(req)) return reply.code(403).send(refuse);
+    const kind = req.body?.kind;
+    if (kind !== "esc" && kind !== "input") return reply.code(400).send({ error: 'Send { kind: "esc" | "input" }.' });
+    return { now: tasks.takeOverEvent(kind) };
   });
 
   app.get<{ Params: { id: string } }>("/api/control/tasks/:id", async (req, reply) => {

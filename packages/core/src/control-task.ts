@@ -25,6 +25,7 @@ import { encodeJpeg } from "./jpeg.js";
 import { shrinkRgba } from "./shot-store.js";
 import { isSecureWindow } from "./computer-safety.js";
 import { PAUSED_MESSAGE } from "./browser-safety.js";
+import { instantCommand, TakeOverWatch, type ControlMode } from "./control-instant.js";
 import {
   actionableCount,
   chooseSense,
@@ -70,12 +71,17 @@ export interface ControlTaskHost {
   notifyUnseen?(): void;
 }
 
+/** Events from the user while a task runs: Esc twice stops it, their own mouse or keyboard pauses it (control-instant.ts). */
+export type TakeOverEvent = "esc" | "input";
+
 /** One step as screens show it. */
 export interface ControlTaskStep {
   n: number;
   action: string;
   note: string;
   ok: boolean;
+  /** How long the step took (planning and acting, ms): the timing log per step. */
+  ms?: number;
   /** A 200 px JPEG data URL, for steps that looked at the screen. */
   shotThumb?: string;
 }
@@ -86,6 +92,10 @@ export interface ControlTaskView {
   goal: string;
   apps: string[];
   model: ControlModel;
+  /** drive, dry-run or guide (absent: drive). */
+  mode?: ControlMode;
+  /** The goal was an instant command: one key press, no model call. */
+  instant?: boolean;
   /** Which planner answered last. */
   planner?: "gemini" | "local";
   status: ControlTaskStatus;
@@ -198,6 +208,8 @@ interface Running {
   abort: AbortController;
   waiter?: (answer: string | undefined) => void;
   seenBubble?: string;
+  /** Why it was stopped, when not by the Stop button (Esc twice). */
+  stopReason?: string;
 }
 
 /** Thrown inside a task when the user pressed Stop. */
@@ -208,6 +220,8 @@ export class ControlTasks {
   private readonly tasks = new Map<string, Running>();
   private active: Running | undefined;
   private geminiDownUntil = 0;
+  /** Esc twice and the user's own input (control-instant.ts). */
+  private readonly takeOver = new TakeOverWatch();
 
   /**
    * @param host - The app's computer control, planners and log.
@@ -235,15 +249,17 @@ export class ControlTasks {
       throw Object.assign(new Error(`A computer task is running already (${this.active.view.id}). Stop it first or wait.`), { code: 409 });
     if (!this.host.enabled()) throw Object.assign(new Error("Computer control is off. Turn it on in Settings → Computer control."), { code: 409 });
     const p = this.host.planners();
-    if (!choosePlanner(req.model, { gemini: !!p.gemini, local: !!p.local }))
+    const instant = !!instantCommand(req.goal);
+    if (!instant && !choosePlanner(req.model, { gemini: !!p.gemini, local: !!p.local }))
       throw Object.assign(new Error(req.model === "local" ? "No local vision model is installed (Settings → Privacy → vision models)." : "No free Gemini key is set up (Settings → Connections → Google Gemini), and no local vision model is installed."), { code: 503 });
     const id = `ct-${randomUUID().slice(0, 8)}`;
     const r: Running = {
-      view: { id, goal: req.goal, apps: req.apps, model: req.model, status: "running", step: 0, maxSteps: req.maxSteps, steps: [], summary: "", startedAt: this.now(), by },
+      view: { id, goal: req.goal, apps: req.apps, model: req.model, ...(req.mode && req.mode !== "drive" ? { mode: req.mode } : {}), ...(instant ? { instant: true } : {}), status: "running", step: 0, maxSteps: req.maxSteps, steps: [], summary: "", startedAt: this.now(), by },
       abort: new AbortController(),
     };
     this.tasks.set(id, r);
     this.active = r;
+    this.takeOver.reset();
     // Only the last 20 tasks are kept.
     for (const k of [...this.tasks.keys()].slice(0, Math.max(0, this.tasks.size - 20))) this.tasks.delete(k);
     this.host.log(scrubLog(`[computer-task] ${id} start by ${by}: ${req.goal.slice(0, 160)} (apps: ${req.apps.join(", ") || "none"}; ${req.maxSteps} steps, ${req.maxMinutes} min, ${req.model})`));
@@ -285,6 +301,26 @@ export class ControlTasks {
     r.abort.abort();
     r.waiter?.(undefined);
     return true;
+  }
+
+  /**
+   * An event from the user while a task runs (the desktop app or the phone's remote view sends it): Esc twice stops
+   * the running task, their own mouse or keyboard pauses it until they leave it alone for a moment.
+   *
+   * @param kind - `esc` or `input`.
+   * @returns What the running task does now (`none` when no task runs).
+   */
+  takeOverEvent(kind: TakeOverEvent): "stop" | "pause" | "go" | "none" {
+    const r = this.active;
+    if (!r || (r.view.status !== "running" && r.view.status !== "needs-you")) return "none";
+    this.takeOver.event(kind, this.now());
+    const what = this.takeOver.check(this.now());
+    if (what === "stop") {
+      this.host.log(`[computer-task] ${r.view.id}: Esc pressed twice, stopping`);
+      r.stopReason = "Stopped: Esc was pressed twice.";
+      this.stop(r.view.id);
+    }
+    return what;
   }
 
   /**
@@ -385,8 +421,10 @@ export class ControlTasks {
       if (!t) throw new Error(`${name} is not available on this computer.`);
       return runTool(t, input);
     };
+    /** When the current step began (the timing log per step). */
+    let began = this.now();
     const add = (step: Omit<ControlTaskStep, "n">) => {
-      r.view.steps.push({ n: r.view.step, ...step });
+      r.view.steps.push({ n: r.view.step, ms: Math.max(0, this.now() - began), ...step });
       if (r.view.steps.length > 60) r.view.steps.splice(0, r.view.steps.length - 60);
       this.host.log(scrubLog(`[computer-task] ${r.view.id} step ${r.view.step}: ${step.action}${step.ok ? "" : " (refused or failed)"} — ${step.note}`));
       this.host.changed?.();
@@ -406,14 +444,42 @@ export class ControlTasks {
       return true;
     };
     try {
+      // An instant command (Freefall): one key press, no model call, through the same safety gate.
+      const instant = instantCommand(req.goal);
+      if (instant) {
+        r.view.step = 1;
+        const fg = await withTimeout("Windows UI Automation (the window in front)", this.timeouts.uia, signal, () => this.host.front()).catch(() => ({ app: "", title: "" }));
+        if (isSecureWindow(fg.app, fg.title)) return this.finish(r, "failed", "A Windows permission or sign-in window is in front; that one is yours.");
+        const run = toTool(instant);
+        const t = tool(run.name);
+        if (!t) return this.finish(r, "failed", `${run.name} is not available on this computer.`);
+        const verdict = stepVerdict(instant, { goal: req.goal });
+        if (verdict?.kind === "never") return this.finish(r, "failed", verdict.reason);
+        const askWhy = verdict?.kind === "ask" ? verdict.reason : t.askFirst?.(run.input);
+        if (askWhy && !isYes(await this.ask(r, `${describe(instant)}: ${askWhy} Answer yes to let it.`))) return this.finish(r, "stopped", "The owner said no.");
+        if (req.mode === "dry-run") {
+          add({ action: `would ${describe(instant)}`, note: instant.note ?? "", ok: true });
+          return this.finish(r, "done", `Dry run: it would ${describe(instant)}. Nothing was pressed.`);
+        }
+        if (req.mode === "guide") {
+          await this.ask(r, `Do it yourself: ${describe(instant)}. Answer when done.`);
+          add({ action: `you: ${describe(instant)}`, note: instant.note ?? "", ok: true });
+          return this.finish(r, "done", `Guided: ${describe(instant)}.`);
+        }
+        await runTool(t, run.input);
+        add({ action: describe(instant), note: instant.note ?? "", ok: true });
+        return this.finish(r, "done", `Done: ${describe(instant)} (an instant command, no model).`);
+      }
       while (true) {
         if (signal.aborted) throw new Stopped();
         if (r.view.step >= req.maxSteps) return this.finish(r, "failed", `It used all ${req.maxSteps} steps without reaching the goal. ${history.at(-1) ?? ""}`);
         if (this.now() > deadline) return this.finish(r, "failed", `It ran out of its ${req.maxMinutes} minutes. ${history.at(-1) ?? ""}`);
-        if (this.host.paused()) {
-          await this.sleep(2000, signal);
+        // Paused by the user, or they are using the mouse or keyboard themselves (Freefall: they take over).
+        if (this.host.paused() || this.takeOver.check(this.now()) === "pause") {
+          await this.sleep(1000, signal);
           continue;
         }
+        began = this.now();
         r.view.step++;
         r.view.overlay = undefined;
         // 1. What is in front: a UAC or sign-in window is the user's.
@@ -582,6 +648,23 @@ export class ControlTasks {
             continue;
           }
         }
+        // Dry run: show the step, do nothing, and let the planner go on as if it was done.
+        if (req.mode === "dry-run") {
+          add({ action: `would ${describe(step, target)}`, note, ok: true, ...(thumb ? { shotThumb: thumb } : {}) });
+          history.push(`${r.view.step}. (Dry run: not done.) ${describe(step, target)}`);
+          continue;
+        }
+        // Guide: show where (the overlay's caption and cursor), the user does it and answers.
+        if (req.mode === "guide") {
+          if (run.input.x !== undefined && run.input.y !== undefined) r.view.overlay = { caption: describe(step, target), cursor: { x: Number(run.input.x), y: Number(run.input.y) } };
+          const t0 = this.now();
+          const a = await this.ask(r, `Do it yourself: ${describe(step, target)}. Answer "done" when it is done, or tell it what happened.`);
+          deadline += this.now() - t0;
+          add({ action: `you: ${describe(step, target)}`, note, ok: true, ...(thumb ? { shotThumb: thumb } : {}) });
+          history.push(`${r.view.step}. The owner did: ${describe(step, target)} (${a.slice(0, 120)})`);
+          lastSig = undefined;
+          continue;
+        }
         // 6. Act.
         try {
           const out = await runTool(t, run.input);
@@ -599,7 +682,7 @@ export class ControlTasks {
         }
       }
     } catch (e) {
-      if (e instanceof Stopped || signal.aborted) return this.finish(r, "stopped", e instanceof Stopped && e.message ? e.message : "Stopped by the user.");
+      if (e instanceof Stopped || signal.aborted) return this.finish(r, "stopped", r.stopReason ?? (e instanceof Stopped && e.message ? e.message : "Stopped by the user."));
       throw e;
     }
   }
