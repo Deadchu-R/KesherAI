@@ -217,7 +217,7 @@ export async function indexProject(root: string, under = "."): Promise<Indexed[]
  * How many other files use each file's names (Aider's repo-map idea, without
  * a parser): files the rest of the project leans on come first.
  */
-function ranks(files: Indexed[]): Map<string, number> {
+export function ranks(files: Indexed[]): Map<string, number> {
   const owner = new Map<string, string>();
   for (const f of files) for (const s of f.symbols) owner.set(bare(s), f.path);
   const score = new Map<string, number>(files.map((f) => [f.path, 0]));

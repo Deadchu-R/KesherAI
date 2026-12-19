@@ -9,7 +9,7 @@
 export const EXPLORE_STEPS = 12;
 
 /** The tools that only look around the code (each call is one exploration step). */
-export const EXPLORE_TOOLS: ReadonlySet<string> = new Set(["read_file", "search", "list_files", "code_map", "find_symbol", "find_assets"]);
+export const EXPLORE_TOOLS: ReadonlySet<string> = new Set(["read_file", "search", "list_files", "code_map", "get_repo_outline", "find_symbol", "find_assets"]);
 
 /** What a read/search answers once the item's exploration budget is used. */
 export const EXPLORE_NOTE = "Exploration budget used: write the change now (or say BLOCKED: <why>).";
