@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addMarker, cleanMarkers, edgeTimes, editLength, keepAround, mapTime, markerNear, moveSpans, renameMarker, rippleDelete, rollEdge, snap, stepMarker, trimChange, trimEdge } from "./video-timeline.js";
+import { addMarker, addMusicSkip, cleanMarkers, cleanSkips, musicFileTime, musicPlayLen, edgeTimes, editLength, keepAround, mapTime, markerNear, moveSpans, renameMarker, rippleDelete, rollEdge, snap, stepMarker, trimChange, trimEdge } from "./video-timeline.js";
 import { sliceKeys } from "./video-ramp.js";
 // @ts-expect-error plain browser scripts, they set globalThis.KKeyframes, KRamp and KTimeline
 import "../../../plugins/video-editor/ui/keyframes.js";
@@ -180,4 +180,30 @@ test("mapTime / moveSpans: texts follow a ripple delete and a ripple trim; the p
     assert.deepEqual(P.KTimeline.moveSpans!(spans, ch), moveSpans(spans, ch));
   }
   assert.deepEqual(P.KTimeline.trimChange!(30, -5), trimChange(30, -5));
+});
+
+test("the music's own cuts: a deleted range inside the music is cut out of it, and play jumps over it", () => {
+  assert.deepEqual(cleanSkips([{ from: 5, to: 3 }, { from: 1, to: 1.001 }, { from: 4, to: 6 }, "x", { from: 10, to: 11 }]), [{ from: 3, to: 6 }, { from: 10, to: 11 }]);
+  assert.deepEqual(cleanSkips(null), []);
+  // Music from 2 s, 60 s long; the range 10..14 of the edit is 8..12 of the music.
+  let sk = addMusicSkip([], 2, 60, 10, 14);
+  assert.deepEqual(sk, [{ from: 8, to: 12 }]);
+  assert.equal(musicPlayLen(60, sk), 56);
+  assert.equal(musicFileTime(7, sk), 7);
+  assert.equal(musicFileTime(8, sk), 12);
+  assert.equal(musicFileTime(9, sk), 13);
+  // A second delete after the first is mapped through it: 10..11 of the music as it plays is 14..15 of the file.
+  sk = addMusicSkip(sk, 2, 56, 12, 13);
+  assert.deepEqual(sk, [{ from: 8, to: 12 }, { from: 14, to: 15 }]);
+  // A delete over the music's start cuts its beginning (the start itself moves with mapTime).
+  assert.deepEqual(addMusicSkip([], 5, 60, 3, 8), [{ from: 0, to: 3 }]);
+  // Before it or after its end: no cut.
+  assert.deepEqual(addMusicSkip([], 5, 60, 1, 4), []);
+  assert.deepEqual(addMusicSkip([], 5, 10, 20, 30), []);
+  // The page's copy gives the same.
+  const K = P.KTimeline;
+  assert.deepEqual(K.addMusicSkip!([{ from: 8, to: 12 }], 2, 56, 12, 13), sk);
+  assert.equal(K.musicFileTime!(9, sk), musicFileTime(9, sk));
+  assert.equal(K.musicPlayLen!(60, sk), musicPlayLen(60, sk));
+  assert.deepEqual(K.cleanSkips!([{ from: 2, to: 1 }]), cleanSkips([{ from: 2, to: 1 }]));
 });

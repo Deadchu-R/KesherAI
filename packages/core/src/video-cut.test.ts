@@ -227,3 +227,12 @@ test("a stretch with size or place keys is laid over black by time, the others a
   // The second stretch has no curves: it is fitted into the frame only.
   assert.match(graph, /\[0:v\]trim=start=2:end=4,setpts=PTS-STARTPTS,scale=640:360[^;]*format=yuv420p\[v1\]/);
 });
+
+test("a music track with its own cuts leaves those stretches of the file out before it plays", async () => {
+  const { musicGraph } = await import("./video-cut.js");
+  const m = { file: "song.mp3", start: 0, volume: 1, fadeIn: 0, fadeOut: 0, duck: false, skip: [{ from: 8, to: 12 }, { from: 14, to: 15 }] };
+  const g = musicGraph(m, 1, 30).graph;
+  assert.match(g, /^\[1:a\]aselect='not\(between\(t,8,12\)\+between\(t,14,15\)\)',asetpts=N\/SR\/TB,atrim=0:/);
+  assert.doesNotMatch(musicGraph({ ...m, skip: [] }, 1, 30).graph, /aselect/);
+  assert.doesNotMatch(musicGraph({ ...m, skip: "bad" as never }, 1, 30).graph, /aselect/);
+});

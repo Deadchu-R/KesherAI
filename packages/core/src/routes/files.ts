@@ -1,3 +1,4 @@
+import { cleanSkips } from "../video-timeline.js";
 import type { FastifyInstance } from "fastify";
 import { createReadStream } from "node:fs";
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -134,7 +135,7 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
       if (mu?.path) {
         const file = await resolveInWorkspace(root, mu.path);
         if (!/\.(wav|mp3|m4a|flac|ogg)$/i.test(file) || !(await stat(file).catch(() => undefined))?.isFile()) return reply.code(404).send({ error: "The music was not found" });
-        music = { file, start: Number(mu.start) || 0, volume: mu.volume === undefined ? 0.6 : Number(mu.volume), fadeIn: Number(mu.fadeIn) || 0, fadeOut: Number(mu.fadeOut) || 0, duck: mu.duck !== false, duckDepth: Number(mu.duckDepth), duckThreshold: Number(mu.duckThreshold), duckAttack: Number(mu.duckAttack), duckRelease: Number(mu.duckRelease), duckKeys: cleanDuckKeys(mu.duckKeys) };
+        music = { file, start: Number(mu.start) || 0, volume: mu.volume === undefined ? 0.6 : Number(mu.volume), fadeIn: Number(mu.fadeIn) || 0, fadeOut: Number(mu.fadeOut) || 0, duck: mu.duck !== false, duckDepth: Number(mu.duckDepth), duckThreshold: Number(mu.duckThreshold), duckAttack: Number(mu.duckAttack), duckRelease: Number(mu.duckRelease), duckKeys: cleanDuckKeys(mu.duckKeys), skip: cleanSkips((mu as { skip?: unknown }).skip) };
       }
     } catch (err) {
       return reply.code(400).send({ error: (err as Error).message });

@@ -162,5 +162,36 @@
     });
   }
 
-  globalThis.KTimeline = { MAX_MARKERS, cleanMarkers, addMarker, markerNear, renameMarker, stepMarker, snap, editLength, edgeTimes, rippleDelete, trimEdge, rollEdge, mapTime, trimChange, moveSpans };
+  // ---------- the music's own cuts (as video-timeline.ts cleanSkips / musicFileTime / addMusicSkip / musicPlayLen) ----------
+  function cleanSkips(skips) {
+    if (!Array.isArray(skips)) return [];
+    const list = skips
+      .map((s) => ({ a: Number(s?.from), b: Number(s?.to) }))
+      .filter((s) => Number.isFinite(s.a) && Number.isFinite(s.b))
+      .map((s) => ({ from: Math.max(0, Math.min(s.a, s.b)), to: Math.max(0, Math.max(s.a, s.b)) }))
+      .filter((s) => s.to - s.from >= 0.01)
+      .sort((x, y) => x.from - y.from);
+    const out = [];
+    for (const s of list) {
+      const last = out[out.length - 1];
+      if (last && s.from <= last.to) last.to = Math.max(last.to, s.to);
+      else out.push({ ...s });
+    }
+    return out.slice(0, 50).map((s) => ({ from: round3(s.from), to: round3(s.to) }));
+  }
+  function musicFileTime(rel, skips) {
+    let f = Math.max(0, rel);
+    for (const s of skips) if (f >= s.from) f += s.to - s.from; else break;
+    return f;
+  }
+  function addMusicSkip(skips, start, playLen, lo, hi) {
+    const a = Math.max(0, Math.min(lo, hi) - start), b = Math.min(playLen, Math.max(lo, hi) - start);
+    if (b - a < 0.01) return cleanSkips(skips);
+    return cleanSkips([...skips, { from: musicFileTime(a, skips), to: musicFileTime(b, skips) }]);
+  }
+  function musicPlayLen(duration, skips) {
+    return Math.max(0, duration - skips.reduce((t, s) => t + Math.max(0, Math.min(s.to, duration) - Math.min(s.from, duration)), 0));
+  }
+
+  globalThis.KTimeline = { MAX_MARKERS, cleanMarkers, addMarker, markerNear, renameMarker, stepMarker, snap, editLength, edgeTimes, rippleDelete, trimEdge, rollEdge, mapTime, trimChange, moveSpans, cleanSkips, musicFileTime, addMusicSkip, musicPlayLen };
 })();

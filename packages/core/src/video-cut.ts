@@ -12,6 +12,7 @@ import { cleanCrop, cropFilter, croppedFrame, type Crop } from "./video-crop.js"
 import { cleanGrade, gradeFilter, lutFilter, type Grade } from "./video-lut.js";
 import { cleanTextAnim, isTyped, pieceGraph, textAnimFilter, type Piece, type TextAnim } from "./video-textanim.js";
 import { textKeysExpr, type TextKeys } from "./video-textkeys.js";
+import { cleanSkips, type MusicSkip } from "./video-timeline.js";
 
 /** A kept stretch of the source video, in seconds. */
 export interface Segment {
@@ -218,6 +219,8 @@ export interface MusicTrack {
   duckRelease?: number;
   /** The depth over the timeline (keys of seconds and dB); the export moves the compressor's ratio along it. */
   duckKeys?: Keyframe[];
+  /** Stretches of the file left out (seconds into the file; a deleted range fell inside the music; video-timeline.ts cleanSkips). */
+  skip?: MusicSkip[];
 }
 
 /**
@@ -234,7 +237,9 @@ export function musicGraph(m: MusicTrack, input: number, total: number, voice?: 
   const start = n(m.start, 0, total), len = Math.max(0.1, total - start);
   const fi = n(m.fadeIn, 0, len / 2), fo = n(m.fadeOut, 0, len / 2), vol = n(m.volume, 0, 1.5);
   const ms = Math.round(start * 1000);
-  let g = `[${input}:a]atrim=0:${len.toFixed(3)},asetpts=PTS-STARTPTS,volume=${vol.toFixed(3)}${fi ? `,afade=t=in:d=${fi.toFixed(3)}` : ""}${fo ? `,afade=t=out:st=${(len - fo).toFixed(3)}:d=${fo.toFixed(3)}` : ""}${ms ? `,adelay=${ms}|${ms}` : ""},apad=whole_dur=${total.toFixed(3)}[mu]`;
+  // The music's own cuts first (the file's time), then the stretch that plays.
+  const skips = cleanSkips(m.skip), cut = skips.length ? `aselect='not(${skips.map((s) => `between(t,${s.from},${s.to})`).join("+")})',asetpts=N/SR/TB,` : "";
+  let g = `[${input}:a]${cut}atrim=0:${len.toFixed(3)},asetpts=PTS-STARTPTS,volume=${vol.toFixed(3)}${fi ? `,afade=t=in:d=${fi.toFixed(3)}` : ""}${fo ? `,afade=t=out:st=${(len - fo).toFixed(3)}:d=${fo.toFixed(3)}` : ""}${ms ? `,adelay=${ms}|${ms}` : ""},apad=whole_dur=${total.toFixed(3)}[mu]`;
   if (!voice) return { graph: g, out: "[mu]" };
   // The voice keeps its level; the music is pressed down while the voice is there, and comes back after it.
   if (m.duck) {

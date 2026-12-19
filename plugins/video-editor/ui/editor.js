@@ -142,12 +142,13 @@
   const startOf = (i) => clips.slice(0, i).reduce((s, c) => s + len(c), 0);
   const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
 
-  /** Texts, the music's start and the ducking points as one copy: undo gives them back after a trim or a ripple delete moved them. */
-  const overlaySnap = () => ({ t: JSON.parse(JSON.stringify(texts)), m: music ? music.start : null, k: duckKeys.map((k) => ({ ...k })) });
+  /** Texts, the music's start and cuts and the ducking points as one copy: undo gives them back after a trim or a ripple delete moved them. */
+  const overlaySnap = () => ({ t: JSON.parse(JSON.stringify(texts)), m: music ? music.start : null, ms: music ? (music.skip ?? []).map((s) => ({ ...s })) : null, k: duckKeys.map((k) => ({ ...k })) });
   /** Puts a copy made by {@link overlaySnap} back (the copy itself is not kept, so it can be used again). */
   function overlaysRestore(o) {
     texts = JSON.parse(JSON.stringify(o.t));
     if (music && o.m !== null) music.start = o.m;
+    if (music && o.ms) music.skip = o.ms.map((s) => ({ ...s }));
     duckKeys = o.k.map((k) => ({ ...k }));
     if (chosenText !== null && !texts.some((x) => x.id === chosenText)) { chosenText = null; showTextTools(); }
     syncDuckKeys();
@@ -187,7 +188,12 @@
     overlaysRestore(base);
     const moved = K.moveSpans(texts, ch);
     texts = texts.map((x, j) => moved[j]).filter(Boolean);
-    if (music) music.start = Math.min(K.mapTime(music.start, ch), Math.max(0, total() - 0.5));
+    if (music) {
+      // The part of the music under a removed stretch is cut out of it too (Premiere's ripple delete cuts every track),
+      // so the music after it stays in time with the picture.
+      if (ch.kind === "gap") music.skip = K.addMusicSkip(music.skip ?? [], music.start, K.musicPlayLen(music.duration, music.skip ?? []), ch.lo, ch.hi);
+      music.start = Math.min(K.mapTime(music.start, ch), Math.max(0, total() - 0.5));
+    }
     duckKeys = duckKeys.map((k) => ({ ...k, t: K.mapTime(k.t, ch) })).filter((k, j, a) => !a.slice(j + 1).some((n) => n.t === k.t));
     if (chosenText !== null && !texts.some((x) => x.id === chosenText)) { chosenText = null; showTextTools(); }
     syncDuckKeys();
@@ -471,8 +477,8 @@
       const m = musicSettings();
       d.className = "clip mus";
       d.style.left = `${music.start * zoom}px`;
-      d.style.width = `${Math.max(4, Math.min(music.duration, total() - music.start) * zoom - 2)}px`;
-      d.textContent = `🎵 ${music.name} · ${Math.round(m.volume * 100)}%${m.duck ? " · ⇣" : ""}`;
+      d.style.width = `${Math.max(4, Math.min(window.KTimeline.musicPlayLen(music.duration, music.skip ?? []), total() - music.start) * zoom - 2)}px`;
+      d.textContent = `🎵 ${music.name} · ${Math.round(m.volume * 100)}%${m.duck ? " · ⇣" : ""}${music.skip?.length ? ` · ✂${music.skip.length}` : ""}`;
       d.title = T("musicDrag", "Drag: where the music starts");
       d.onpointerdown = (e) => {
         e.stopPropagation();
@@ -868,7 +874,9 @@
   }
   function syncMusic(t, playing) {
     if (!music) return;
-    const rel = t - music.start;
+    const K = window.KTimeline, skips = music.skip ?? [];
+    // Where in the file: the music's own cuts (a range deleted inside it) are jumped over.
+    const rel = t - music.start < 0 ? -1 : K.musicFileTime(t - music.start, skips);
     musicAudio.volume = musicLevel(t);
     if (rel < 0 || rel > musicAudio.duration) { musicAudio.pause(); return; }
     if (Math.abs(musicAudio.currentTime - rel) > 0.3) musicAudio.currentTime = rel;
@@ -881,7 +889,7 @@
       const bytes = await kesher.call("video.soundBytes", { path });
       musicAudio.src = URL.createObjectURL(new Blob([bytes]));
       await new Promise((res) => { musicAudio.onloadedmetadata = res; musicAudio.onerror = res; });
-      music = { path, name: path.split("/").pop(), start: music?.start ?? 0, duration: musicAudio.duration || total() };
+      music = { path, name: path.split("/").pop(), start: music?.start ?? 0, duration: musicAudio.duration || total(), skip: music?.path === path ? (music.skip ?? []) : [] };
       $("musicTools").hidden = false;
       $("musicRemove").hidden = false;
       render();
@@ -2178,7 +2186,7 @@
     busy(T("cutting", "Cutting on your computer… (FFmpeg)"));
     try {
       const withCaptions = parts.length > 0 && $("withCaptions").checked;
-      const r = await kesher.call("video.cut", { ...cutPlan(), ...(await textPlan()), send, text, ...(withCaptions ? { captions: captions(), burn: $("burnCaptions").checked, ...($("burnCaptions").checked && captionLook() ? { captionStyle: captionLook() } : {}) } : {}), ...($("shape").value ? { shape: $("shape").value } : {}), ...($("trans").value === "dip" ? { fade: Number($("transSec").value) } : $("trans").value ? { transition: { kind: $("trans").value, seconds: Number($("transSec").value) } } : {}), ...($("outSize").value ? { size: Number($("outSize").value) } : {}), quality: $("outQuality").value, ...(music ? { music: { path: music.path, start: music.start, ...musicSettings() } } : {}), ...(markers.length && $("chaptersOn").checked ? { chapters: markers.map((m) => ({ t: m.t, label: m.label })) } : {}) });
+      const r = await kesher.call("video.cut", { ...cutPlan(), ...(await textPlan()), send, text, ...(withCaptions ? { captions: captions(), burn: $("burnCaptions").checked, ...($("burnCaptions").checked && captionLook() ? { captionStyle: captionLook() } : {}) } : {}), ...($("shape").value ? { shape: $("shape").value } : {}), ...($("trans").value === "dip" ? { fade: Number($("transSec").value) } : $("trans").value ? { transition: { kind: $("trans").value, seconds: Number($("transSec").value) } } : {}), ...($("outSize").value ? { size: Number($("outSize").value) } : {}), quality: $("outQuality").value, ...(music ? { music: { path: music.path, start: music.start, skip: music.skip ?? [], ...musicSettings() } } : {}), ...(markers.length && $("chaptersOn").checked ? { chapters: markers.map((m) => ({ t: m.t, label: m.label })) } : {}) });
       if (saveAs) {
         // "Save as…": the cut copied out where the person chooses (on a phone: Downloads).
         const bytes = await kesher.call("media.bytes", { id: `chat:${r.path}` });

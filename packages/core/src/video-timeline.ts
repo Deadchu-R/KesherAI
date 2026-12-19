@@ -280,6 +280,79 @@ export function moveSpans<T extends { start: number; end: number }>(spans: reado
   });
 }
 
+/** A stretch of the music file left out (seconds into the file), when a deleted range of the edit fell inside the music. */
+export interface MusicSkip { from: number; to: number }
+
+/** At most this many cuts in one music track (each is a term of the export's select filter). */
+export const MAX_MUSIC_SKIPS = 50;
+
+/**
+ * Music cuts from untrusted data (a saved edit, a request): numbers only, each at least 0.01 s, sorted, overlapping and
+ * touching ones merged, at most {@link MAX_MUSIC_SKIPS}.
+ *
+ * @param skips - Anything.
+ * @returns Clean cuts, in order.
+ */
+export function cleanSkips(skips: unknown): MusicSkip[] {
+  if (!Array.isArray(skips)) return [];
+  const list = skips
+    .map((s) => ({ a: Number((s as MusicSkip)?.from), b: Number((s as MusicSkip)?.to) }))
+    .filter((s) => Number.isFinite(s.a) && Number.isFinite(s.b))
+    .map((s) => ({ from: Math.max(0, Math.min(s.a, s.b)), to: Math.max(0, Math.max(s.a, s.b)) }))
+    .filter((s) => s.to - s.from >= 0.01)
+    .sort((x, y) => x.from - y.from);
+  const out: MusicSkip[] = [];
+  for (const s of list) {
+    const last = out[out.length - 1];
+    if (last && s.from <= last.to) last.to = Math.max(last.to, s.to);
+    else out.push({ ...s });
+  }
+  return out.slice(0, MAX_MUSIC_SKIPS).map((s) => ({ from: round3(s.from), to: round3(s.to) }));
+}
+
+/**
+ * Where in the music file a moment of the music as it plays is, once its cuts are left out: `rel` seconds after the
+ * music starts is the file's `rel` plus every cut before it.
+ *
+ * @param rel - Seconds since the music started on the timeline.
+ * @param skips - Its cuts ({@link cleanSkips}).
+ * @returns Seconds into the file.
+ */
+export function musicFileTime(rel: number, skips: readonly MusicSkip[]): number {
+  let f = Math.max(0, rel);
+  for (const s of skips) if (f >= s.from) f += s.to - s.from; else break;
+  return f;
+}
+
+/**
+ * The music's cuts after a range of the edit is deleted (Premiere cuts every track in a ripple delete): the part of the
+ * music that played in [`lo`, `hi`) of the timeline is cut out of it too, so what comes after stays in time with the
+ * picture. Nothing changes when the range is wholly before the music's start (its start moves instead) or after its end.
+ *
+ * @param skips - Its cuts now.
+ * @param start - Where the music starts on the timeline (before the delete).
+ * @param playLen - How long it plays now (the file's length less its cuts).
+ * @param lo - The deleted range's start.
+ * @param hi - Its end.
+ * @returns The new cuts.
+ */
+export function addMusicSkip(skips: readonly MusicSkip[], start: number, playLen: number, lo: number, hi: number): MusicSkip[] {
+  const a = Math.max(0, Math.min(lo, hi) - start), b = Math.min(playLen, Math.max(lo, hi) - start);
+  if (b - a < 0.01) return cleanSkips(skips);
+  return cleanSkips([...skips, { from: musicFileTime(a, skips), to: musicFileTime(b, skips) }]);
+}
+
+/**
+ * How long the music plays once its cuts are left out.
+ *
+ * @param duration - The file's length.
+ * @param skips - Its cuts.
+ * @returns Seconds, never below 0.
+ */
+export function musicPlayLen(duration: number, skips: readonly MusicSkip[]): number {
+  return Math.max(0, duration - skips.reduce((t, s) => t + Math.max(0, Math.min(s.to, duration) - Math.min(s.from, duration)), 0));
+}
+
 /**
  * The stretches to keep of one video of `seconds` when the listed ranges are cut out (the chat tool's plain case): the
  * gaps between the ranges, each at least 0.1 s, in order.
