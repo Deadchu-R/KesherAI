@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261219-66 | Gemini research: Broad move of KesherAI from Electron/TypeScript to Rust, incl. GPUI (Zed) as the UI: gains, costs, migration path, phone/remote impact | [r-20261219-66.md](r-20261219-66.md) |
 | r-20261219-49 | Gemini research: How agent tools hand the… | [r-20261219-49.md](r-20261219-49.md) |
 | r-20261219-45 | Gemini research: 0a – אוטונומיה: Boomerang sub-tasks… | [r-20261219-45.md](r-20261219-45.md) |
 | r-20261215-102 | Gemini research: Modular side apps: split KesherAI tools into standalone apps installed from KesherAI, two-way IPC/MCP, like the new Claude apps | [r-20261215-102.md](r-20261215-102.md) |
