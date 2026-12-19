@@ -105,6 +105,16 @@ export interface HeavySnapshot {
   usage?: ProgramUsage[];
 }
 
+/** Windows system and shell processes (keys as {@link programKey} makes them): the taskbar, Start, search, widgets, overlays. */
+export const WINDOWS_SHELL = [
+  "shellhost", "startmenuexperiencehost", "searchapp", "searchui", "cortana", "widgets", "widgetservice", "windowsinternal.composableshell.experiences.textinput.inputapp",
+  "runtimebroker", "sihost", "ctfmon", "taskhostw", "fontdrvhost", "winlogon", "csrss", "smss", "wininit", "services", "lsass", "dllhost",
+  "systemsettings", "systemsettingsbroker", "lockscreen", "logonui", "consent", "useroobebroker", "phoneexperiencehost", "crossdeviceresume",
+  "gamebar", "gamebarftserver", "gamebarpresencewriter", "xboxgamebarwidgets", "screenclippinghost", "snippingtool", "securityhealthsystray",
+  "nvcontainer", "nvdisplay.container", "nvidia overlay", "nvidia share", "radeonsoftware", "audiodg", "dwm", "explorer", "searchhost",
+  "shellexperiencehost", "textinputhost", "applicationframehost", "lockapp",
+] as const;
+
 /** Programs that never count when they fill the screen or use the card: the shell, browsers, editors, KesherAI and its engines. */
 export const NOT_HEAVY = new Set([
   "explorer", "dwm", "searchhost", "shellexperiencehost", "applicationframehost", "textinputhost", "lockapp",
@@ -117,6 +127,9 @@ export const NOT_HEAVY = new Set([
   "wallpaper32", "wallpaper64", "wallpaperservice32", "wallpaperservice64",
   // System and background services (the processor and memory rules would otherwise see them).
   "system", "idle", "registry", "memcompression", "svchost", "msmpeng", "searchindexer", "tiworker", "xorg", "gnome-shell", "systemd",
+  // Windows shell parts: never a game, even when one covers the screen or wakes the card (found 19.12: ShellHost was
+  // taken for a game and paused local self-work for hours while nothing was running).
+  ...WINDOWS_SHELL,
 ]);
 
 /** The gate for the graphics rule: more than this much video memory and more than this much 3D use (the defaults). */

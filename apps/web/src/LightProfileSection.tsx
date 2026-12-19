@@ -96,6 +96,18 @@ export function LightProfileSection() {
       {flag("enabled", "להפעיל פרופיל קל כשמשחק רץ", "Turn on the light profile while a game runs")}
       <p className={info.on ? "small" : "muted small"} dir="auto"><b>{lightLine(info)}</b>{lightDetail(info) && <span className="muted"> · <bdi>{lightDetail(info)}</bdi></span>}</p>
       {info.on && why && <p className="small" dir="auto">{L("למה זה משחק: ", "Why this is a game: ")}<bdi>{why}</bdi></p>}
+      {info.on && info.apps.length > 0 && (
+        <div className="row small wrap" dir="auto">
+          <span>{L("המודלים המקומיים מושהים בגלל: ", "Local models are paused because of: ")}</span>
+          {info.apps.slice(0, 4).map((a) => (
+            <span key={a} className="row">
+              <bdi>{a}</bdi>
+              {/* Allowed from the phone too (the route marks only this program "ignore"). */}
+              <button type="button" onClick={() => { setError(""); api<Info>("/api/light-profile/not-a-game", { method: "POST", body: { app: a } }).then(setInfo, (e: Error) => setError(e.message)); }}>{L("זה לא משחק", "Not a game")}</button>
+            </span>
+          ))}
+        </div>
+      )}
       <p className="muted small">{L("מצב משחק מלא: משחק, תוכנה במסך מלא או תוכנה שמעסיקה את כרטיס המסך מפעילים אותו מיד; הוא נגמר אחרי שהמשחק סגור מספר הדקות שבחרת, ודקה אחר כך מודל הצ'אט חוזר.", "Full game mode: a game, a full-screen program or a program working the graphics card turns it on at once; it ends once the game has been closed for the minutes you chose, and a minute later the chat model comes back.")}</p>
       <label className="row small wrap">
         <span>{L("לחזור אחרי שהמשחק סגור", "Come back once the game is closed for")}</span>

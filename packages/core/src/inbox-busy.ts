@@ -100,9 +100,12 @@ export function busyPrograms(programs: RunningProgram[], gameFolders: Array<{ na
   const editors: string[] = [];
   for (const p of programs) {
     if (EDITOR.test(p.name) && !/hub|helper|crash|service|launcher/i.test(p.name)) editors.push(p.name);
+    // Windows' own programs (ShellHost, explorer, ...) and anything run from the Windows folder are never a game, even
+    // when a store lists a folder that holds them (found 19.12: ShellHost paused local work with no game open).
+    const notHeavy = NOT_HEAVY.has(programKey(p.name)) || /^[a-z]:[\\/]windows[\\/]/i.test(p.path ?? "");
     const path = p.path?.toLowerCase();
     let hit = false;
-    if (path)
+    if (path && !notHeavy)
       for (const f of folders)
         if (path.startsWith(f.prefix)) {
           games.add(f.name);
@@ -111,7 +114,6 @@ export function busyPrograms(programs: RunningProgram[], gameFolders: Array<{ na
     // Not in the stores' list (installed after the last read, or a store KesherAI does not read, e.g. Rockstar):
     // a program started from a game library folder still counts (game-signal.ts), unless it is one of the programs
     // that never count (Wallpaper Engine's wallpaper64 lives in steamapps\common and kept the inbox paused all night).
-    const notHeavy = NOT_HEAVY.has(programKey(p.name));
     const lib = hit || notHeavy ? undefined : libraryGame(p.path);
     if (lib) games.add(lib);
   }

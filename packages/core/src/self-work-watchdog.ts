@@ -40,6 +40,11 @@ export interface WatchdogInput {
   busy: boolean;
   /** The local date, YYYY-MM-DD. */
   date: string;
+  /**
+   * The user's autonomous hours are on now: a blocked, failed or expired run is started again by itself even when no
+   * task waits for the local model (found 19.12: a run stayed "blocked" through the whole allowed window).
+   */
+  hoursActive?: boolean;
 }
 
 /** What to do now. */
@@ -69,7 +74,10 @@ export function watchdogStep(s: WatchdogState, i: WatchdogInput): { state: Watch
     return none;
   }
   delete state.runningSince;
-  if (i.localQueued <= 0) {
+  // In autonomous hours a run that ended on its own (blocked, failed, time limit) is wanted back; one the user stopped
+  // or that met its goal is not (it would only repeat itself).
+  const hoursWant = !!i.hoursActive && !!i.run && (i.run.status === "blocked" || i.run.status === "failed" || (i.run.status === "stopped" && !USER_STOP.test(i.run.note ?? "")));
+  if (i.localQueued <= 0 && !hoursWant) {
     state.attempts = 0;
     return none;
   }
@@ -102,6 +110,8 @@ export interface WatchdogDeps {
   localQueued: () => Promise<number>;
   run: () => Promise<WatchdogInput["run"]>;
   busy: () => Promise<boolean>;
+  /** The autonomous hours are on now (absent: never). */
+  hoursActive?: (now: number) => boolean;
   /** Resumes the last run (same branch and chat); throws when it cannot. */
   restart: (why: string) => Promise<void>;
   /** Hands the waiting local tasks to the next ready executor; returns how many moved. */
@@ -145,7 +155,8 @@ export class SelfWorkWatchdog {
       const now = this.d.now ? this.d.now() : Date.now();
       const [localQueued, run, busy] = await Promise.all([this.d.localQueued(), this.d.run(), this.d.busy()]);
       const date = new Date(now).toLocaleDateString("sv-SE");
-      const r = watchdogStep(this.s, { now, localQueued, ...(run ? { run } : {}), busy, date });
+      const hoursActive = this.d.hoursActive?.(now) ?? false;
+      const r = watchdogStep(this.s, { now, localQueued, ...(run ? { run } : {}), busy, date, hoursActive });
       this.s = r.state;
       if (r.action.type === "restart") {
         try {

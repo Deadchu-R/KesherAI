@@ -12,6 +12,7 @@ import { GAME_PAUSE_NOTE, type SelfWorkState } from "../self-work.js";
 import type { BoardChange } from "../task-board.js";
 import { getWorktreesRoot } from "../session-worktrees.js";
 import { SelfWorkWatchdog } from "../self-work-watchdog.js";
+import { inAutonomousWindow } from "@kesher/shared";
 import { CooldownHandoff, onClaudeError, type HandoffSettings } from "../cooldown-handoff.js";
 
 /**
@@ -344,6 +345,7 @@ export async function selfWorkRoutes(app: FastifyInstance, s: KesherServices): P
         return r ? { status: r.status, ...(r.endedAt ? { endedAt: r.endedAt } : {}), ...(r.note ? { note: r.note } : {}) } : undefined;
       },
       busy: () => inbox.busyNow(),
+      hoursActive: (now) => inAutonomousWindow(new Date(now), s.config.taskInbox.autonomousHours),
       restart: async (why) => {
         const r = await current();
         if (r?.status === "done") {

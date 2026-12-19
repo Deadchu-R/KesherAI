@@ -4,6 +4,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Path } from "./ui/Code";
 import { Select } from "./ui/Select";
+import { ownerNames } from "./task-owner";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -40,7 +41,6 @@ const sizeOf = (t: Task): "small" | "big" => t.size ?? (t.category === "cooldown
 /** What a new task is: small, big, or Fable's. */
 type Kind = "small" | "big" | "fable";
 
-const WHO: Record<string, [string, string]> = { claude: ["Claude", "Claude"], kesher: ["KesherAI", "KesherAI"], roee: ["אתה", "You"] };
 const STATUS: Record<Task["status"], [string, string]> = { open: ["פתוחה", "Open"], claimed: ["בעבודה", "In progress"], done: ["הושלמה", "Done"], blocked: ["תקועה", "Blocked"] };
 const ORDER: Record<Task["status"], number> = { claimed: 0, blocked: 1, open: 2, done: 3 };
 
@@ -105,7 +105,7 @@ export function TaskBoardView() {
                     <span className="task-meta">
                       <Path>{t.id}</Path>
                       <span className={`task-state ${t.status}`}>{L(...STATUS[t.status])}</span>
-                      {t.owner && <span>{L(...WHO[t.owner]!)}</span>}
+                      {t.owner && <span>{L(...ownerNames(t.owner))}</span>}
                       {c === "normal" && <span>{sizeOf(t) === "small" ? L("קטנה", "Small") : L("גדולה", "Big")}</span>}
                       {t.forKesher && t.status !== "done" && <span className="task-state claimed">🤖 {L("לעבודה העצמית", "For self-work")}</span>}
                       {t.localOk && !t.forKesher && t.status !== "done" && <span>🌙 {L("מקומי בסדר", "Local ok")}</span>}
@@ -158,7 +158,7 @@ export function TaskBoardView() {
           <summary className="small">{L(`הודעות (${board.notes.length})`, `Notes (${board.notes.length})`)}</summary>
           <ol className="small">
             {board.notes.slice(-20).map((n, i) => (
-              <li key={i}><strong>{L(...WHO[n.from]!)}</strong>{n.task ? <span className="muted"> ({n.task})</span> : null}: <span dir="auto">{n.text}</span></li>
+              <li key={i}><strong>{L(...ownerNames(n.from))}</strong>{n.task ? <span className="muted"> ({n.task})</span> : null}: <span dir="auto">{n.text}</span></li>
             ))}
           </ol>
         </details>

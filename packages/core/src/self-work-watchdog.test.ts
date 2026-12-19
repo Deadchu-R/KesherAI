@@ -121,3 +121,17 @@ test("watchdog: a restart that throws is counted and tried again after the next 
   await h.dog.tick();
   assert.equal(h.calls.length, 1, "the next try waits its 15 minutes");
 });
+
+test("watchdog: a blocked or expired run starts again by itself when the autonomous hours are on (19.12)", () => {
+  const blocked: WatchdogInput["run"] = { status: "blocked", endedAt: T0, note: "A game is running (ShellHost): local models are paused" };
+  const expired: WatchdogInput["run"] = { status: "stopped", endedAt: T0, note: "The time limit was reached." };
+  for (const run of [blocked, expired]) {
+    assert.equal(look(fresh(), T0 + 5 * MIN, run, { localQueued: 0 }).action.type, "none", "outside the hours, with no task waiting: left alone");
+    assert.equal(look(fresh(), T0 + 5 * MIN, run, { localQueued: 0, hoursActive: true }).action.type, "restart", "in the hours: started again");
+  }
+  // One the user stopped, or one that met its goal, is not restarted by the hours.
+  assert.equal(look(fresh(), T0 + 30 * MIN, { status: "stopped", endedAt: T0, note: "Stopped by you." }, { localQueued: 0, hoursActive: true }).action.type, "none");
+  assert.equal(look(fresh(), T0 + 30 * MIN, { status: "done", endedAt: T0 }, { localQueued: 0, hoursActive: true }).action.type, "none");
+  // A game (a real one) still makes it wait.
+  assert.equal(look(fresh(), T0 + 30 * MIN, blocked, { localQueued: 0, hoursActive: true, busy: true }).action.type, "none");
+});
