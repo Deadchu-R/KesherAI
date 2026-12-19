@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 // @ts-expect-error plain browser module, no types
-import { alignTake, latencySamples, MAX_SHIFT_MS, MAX_TAKE_SECONDS, moveSound, overdubStart, takeFits } from "../../../plugins/sound-editor/ui/overdub.js";
+import { alignTake, countIn, latencySamples, MAX_SHIFT_MS, MAX_TAKE_SECONDS, moveSound, overdubStart, takeFits } from "../../../plugins/sound-editor/ui/overdub.js";
 import { readWav, writeWav } from "./sound-automate-tool.js";
 import { soundAlignTools } from "./sound-align-tool.js";
 import { groupOfTool } from "./chat-tool-groups.js";
@@ -83,4 +83,13 @@ test("sound_align writes a new file moved later or earlier and says what is wron
 test("sound_align is offered only with the Sound editor, and sits in the audio group", () => {
   assert.deepEqual(soundAlignTools({ fileOf: () => undefined }), []);
   assert.equal(groupOfTool("sound_align"), "audio");
+});
+
+test("countIn gives four clicks at the tempo, the first higher, then the take starts (overdubs too)", () => {
+  const c = countIn(120);
+  assert.deepEqual(c.clicks, [{ at: 0, hz: 1500 }, { at: 0.5, hz: 1000 }, { at: 1, hz: 1000 }, { at: 1.5, hz: 1000 }]);
+  assert.equal(c.wait, 2);
+  assert.equal(countIn(NaN).wait, 2.4, "not a number: 100 bpm");
+  assert.equal(countIn(10).wait, 6, "kept at 40 bpm");
+  assert.equal(countIn(1000).clicks[1]!.at, 60 / 220);
 });

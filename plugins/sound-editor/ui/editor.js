@@ -545,20 +545,21 @@
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch { return msg(T("micNo", "No access to the microphone"), true); }
     ctx ??= new AudioContext();
     await ctx.resume();
-    // Over a playing sound there is nothing to count in: the sound itself is the guide.
     const over = overdubbing;
     overdubbing = false;
-    const OD = over ? await import("./overdub.js") : null;
+    const CI = await import("./overdub.js");
+    const OD = over ? CI : null;
     if (src) stop();
-    // Four clicks at the tempo of the instrument dialog, so the notes land on the beat.
-    const beat = 60 / Math.max(40, Math.min(220, +$("bpm").value || 100));
-    if (!over) msg(T("countIn", "Counting in…"));
-    for (let i = 0; i < (over ? 0 : 4); i++) {
-      const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + i * beat;
-      o.frequency.value = i ? 1000 : 1500; g.gain.setValueAtTime(0.3, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+    // Four clicks at the tempo of the instrument dialog, so the notes land on the beat; an overdub counts in too, then the
+    // sound starts with the take (Reaper's and Logic's count-in).
+    const count = CI.countIn(+$("bpm").value);
+    msg(T("countIn", "Counting in…"));
+    for (const c of count.clicks) {
+      const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + c.at;
+      o.frequency.value = c.hz; g.gain.setValueAtTime(0.3, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
       o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.06);
     }
-    if (!over) await new Promise((r) => setTimeout(r, 4 * beat * 1000));
+    await new Promise((r) => setTimeout(r, count.wait * 1000));
     const srcNode = ctx.createMediaStreamSource(stream);
     const proc = ctx.createScriptProcessor(4096, 1, 1);
     const pieces = [];

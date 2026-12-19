@@ -80,3 +80,16 @@ export function overdubStart(head, length) {
 export function takeFits(samplesSoFar, block, rate) {
   return samplesSoFar + block <= MAX_TAKE_SECONDS * rate;
 }
+
+/**
+ * The count-in before a take (a plain recording or an overdub, as Reaper's and Logic's count-in): four clicks at the tempo, the
+ * first one higher, and how long to wait before the take starts.
+ *
+ * @param bpm - The tempo (beats per minute); kept between 40 and 220, 100 when it is not a number.
+ * @returns `clicks`: when each click sounds (seconds from now) and its pitch (Hz); `wait`: seconds until the take starts.
+ */
+export function countIn(bpm) {
+  const b = Number(bpm);
+  const beat = 60 / Math.max(40, Math.min(220, Number.isFinite(b) && b > 0 ? b : 100));
+  return { clicks: [0, 1, 2, 3].map((i) => ({ at: i * beat, hz: i ? 1000 : 1500 })), wait: 4 * beat };
+}
