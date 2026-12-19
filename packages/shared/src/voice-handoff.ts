@@ -191,7 +191,7 @@ function handoff(s: VoiceState, text: string, direct: boolean, fx: VoiceEffect[]
  */
 function sayLive(s: VoiceState, text: string, final: boolean, fx: VoiceEffect[]): VoiceState {
   if (s.hushed) return s;
-  const r = nextSentences(text, s.liveFrom, final, s.he);
+  const r = nextSentences(text, s.liveFrom, final, s.he, s.liveSaid === 0);
   let n: VoiceState = { ...s, liveFrom: r.next };
   for (const sentence of r.sentences) {
     if (n.liveSaid > 0 && n.liveSaid + sentence.length > VOICE_LIVE_MAX) {

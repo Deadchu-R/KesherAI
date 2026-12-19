@@ -136,6 +136,19 @@ test("nextSentences: a long first sentence starts at a comma", () => {
   assert.ok(r.sentences[0]!.endsWith("here,"));
 });
 
+test("nextSentences: the first clause of a reply is said alone", () => {
+  const text = "Sure, the meeting moved to Thursday, and the room is";
+  const r = nextSentences(text, 0, false, false, true);
+  assert.deepEqual(r.sentences, ["Sure, the meeting moved to Thursday,"]);
+  assert.equal(text.slice(r.next), " and the room is");
+  // Too short so far, or not the first clause: wait for the sentence.
+  assert.deepEqual(nextSentences("Sure, the", 0, false, false, true).sentences, []);
+  assert.deepEqual(nextSentences(text, 0, false).sentences, []);
+  // Hebrew, and a dash.
+  assert.deepEqual(nextSentences("בסדר גמור, הפגישה עברה ליום חמישי, והחדר", 0, false, true, true).sentences, ["בסדר גמור, הפגישה עברה ליום חמישי,"]);
+  assert.deepEqual(nextSentences("The answer is simple enough — use the cache", 0, false, false, true).sentences, ["The answer is simple enough —"]);
+});
+
 /** A voice that records what it was asked to say and lets the test end each sentence. */
 function fakeVoice() {
   const said: string[] = [];

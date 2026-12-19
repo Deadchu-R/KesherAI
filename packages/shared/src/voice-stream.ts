@@ -256,6 +256,9 @@ function spokenSentence(text: string, he: boolean): string {
 /** Sentences longer than this are said in two (at a comma), so the first words start early. */
 const LONG_SENTENCE = 160;
 
+/** The first clause of a reply is said alone once it has this many characters (so audio starts within the budget). */
+export const FIRST_CLAUSE_MIN = 20;
+
 /**
  * The next sentences of a text that is still being written (an answer as it streams), ready to be said.
  *
@@ -263,9 +266,11 @@ const LONG_SENTENCE = 160;
  * @param from - Where the last call stopped (its `next`; 0 at first).
  * @param final - The text is complete: the rest counts as the last sentence.
  * @param he - Hebrew (the words said in place of code).
+ * @param firstClause - Nothing was said yet: with no sentence end so far, the first clause (up to a comma, semicolon,
+ *   colon or dash, at least {@link FIRST_CLAUSE_MIN} characters) is said alone, so the voice starts right away.
  * @returns The sentences as they should be heard (empty ones dropped), and where to go on from.
  */
-export function nextSentences(text: string, from: number, final: boolean, he = false): { sentences: string[]; next: number } {
+export function nextSentences(text: string, from: number, final: boolean, he = false, firstClause = false): { sentences: string[]; next: number } {
   let rest = text.slice(from);
   let cutAt = rest.length;
   // A code block or thinking that is not closed yet waits whole (it is said as "code on screen" once it closes).
@@ -287,6 +292,16 @@ export function nextSentences(text: string, from: number, final: boolean, he = f
   if (!final && !ends.length && rest.length > LONG_SENTENCE) {
     const comma = Math.max(rest.lastIndexOf(", "), rest.lastIndexOf("; "), rest.lastIndexOf(" — "), rest.lastIndexOf("، "));
     if (comma > 80 && !inside(comma)) ends.push(comma + 1);
+  }
+  // The first clause of a reply: say it as soon as it closes, without waiting for the sentence.
+  if (firstClause && !final && !ends.length) {
+    const re = /[,;:،](?=\s)|\s[—–]\s/g;
+    re.lastIndex = FIRST_CLAUSE_MIN - 1;
+    for (let m = re.exec(rest); m; m = re.exec(rest)) {
+      if (inside(m.index)) continue;
+      ends.push(m.index + m[0].trimEnd().length);
+      break;
+    }
   }
   const sentences: string[] = [];
   let start = 0;
