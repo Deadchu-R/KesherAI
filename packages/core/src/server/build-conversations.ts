@@ -156,6 +156,8 @@ export interface ConversationParts {
   usageTools?: () => AgentTool[];
   /** Quick answers and task model tools in chat. */
   quickChatTools?: () => AgentTool[];
+  /** "Continue what was running" from the chat (chat-tools-resume.ts). */
+  resumeChatTools?: () => AgentTool[];
   /** The disk tools (disk-tools.ts), read only. */
   diskTools?: () => AgentTool[];
   /** The worker's link to the main app (a window-less KesherAI that runs self-work), if this is the worker. */
@@ -425,6 +427,7 @@ export function buildConversations(p: ConversationParts): ConversationManager {
     ...(p.readerTools ? { readerTools: p.readerTools } : {}),
     ...(p.usageTools ? { usageTools: p.usageTools } : {}),
     ...(p.quickChatTools ? { quickChatTools: p.quickChatTools } : {}),
+    ...(p.resumeChatTools ? { resumeChatTools: p.resumeChatTools } : {}),
     ...(p.diskTools ? { diskTools: p.diskTools } : {}),
     // None in an incognito chat: a timer is written to disk (scan 65).
     // The chat's canvas and its slide deck (design DeckEditor): none in an incognito chat.
