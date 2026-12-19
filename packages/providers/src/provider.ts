@@ -74,6 +74,11 @@ export interface ProviderToolChatRequest {
    * enough slots. Unset counts as `other`. Other providers ignore it.
    */
   slotKind?: SlotKind;
+  /**
+   * llama.cpp only: the exact slot this request uses (a helper's leased slot, see core's `slot-arbiter.ts`). Wins
+   * over the {@link slotKind} slot when the server has that many slots; otherwise ignored. Other providers ignore it.
+   */
+  idSlot?: number;
   /** Local reasoning models: how much to think (shared thinking.ts); unset leaves the model's default. */
   thinking?: ThinkingLevel;
   /**

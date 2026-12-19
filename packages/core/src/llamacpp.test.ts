@@ -1,7 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { LlamaEngine, pickLlamaAssets, type LoadReason } from "./llamacpp.js";
+import { LlamaEngine, pickLlamaAssets, ramCacheMiB, type LoadReason } from "./llamacpp.js";
+
+test("ramCacheMiB: half the free RAM, 8-32 GB, at most a third of all RAM; 20 GB when free RAM is unknown", () => {
+  assert.equal(ramCacheMiB(63.7, undefined), 20_480);
+  assert.equal(ramCacheMiB(63.7, 40), 20 * 1024);
+  assert.equal(ramCacheMiB(63.7, 60), 21 * 1024);
+  assert.equal(ramCacheMiB(128, 100), 32 * 1024);
+  assert.equal(ramCacheMiB(63.7, 6), 8 * 1024);
+  // speedArgs uses it when the free RAM is given.
+  const args = LlamaEngine.speedArgs([], "b12110", { ramGiB: 128, freeRamGiB: 30 }).args;
+  assert.equal(args[args.indexOf("--cache-ram") + 1], String(15 * 1024));
+});
 
 // Real asset names from llama.cpp build b12110 (November 2026).
 const ASSETS = [
