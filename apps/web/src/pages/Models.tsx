@@ -13,6 +13,7 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 import { EstimateDetails, RatingBadge, type Estimate } from "../Estimate";
 import { toast } from "../library";
 import { HubBrowser } from "../HubBrowser";
+import { EnginePin } from "../EnginePin";
 import { DownloadBar, useDownloads } from "../Downloads";
 import { Select } from "../ui/Select";
 import { ChatsAtOnce } from "../ChatsAtOnce";
@@ -180,6 +181,7 @@ function StartHere({ onChange, code }: { onChange: () => void; code?: boolean })
         )}
       </div>
       {engine?.installed && <EngineUpdate onStarted={setEngine} />}
+      {engine?.installed && <EnginePin />}
       {engine?.running && engine.promptTps !== undefined && engine.promptTps < 100 && <p className="error small">{t("engineSlowPrompt", { tps: engine.promptTps })}</p>}
       {engine?.running && engine.runningParallel !== undefined && engine.parallel !== undefined && engine.runningParallel < engine.parallel && <p className="muted small">{t("parallelFellBack")}</p>}
       {engine?.job && (
