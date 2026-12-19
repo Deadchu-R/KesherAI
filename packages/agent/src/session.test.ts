@@ -885,15 +885,15 @@ test("the usage event logs the pictures each call carried (S4 per-step image bud
   const first = await waitFor(s, (e) => e.type === "usage");
   assert.equal(first.type === "usage" && first.images, 1);
   await waitFor(s, (e) => e.type === "assistant");
-  // A new frame replaces the old one in the history: the next call still carries one picture, not two.
+  // Under the 25 MiB history cap (vision.ts) a new frame joins the old one: the next call carries both.
   s.send("and now?", undefined, undefined, [], [{ mimeType: "image/jpeg", data: "BBBB" }]);
   await waitFor(s, (e) => e.type === "usage" && s.events.filter((x) => x.type === "usage").length === 2);
   const lastImages = () => (s.events.filter((e) => e.type === "usage").at(-1) as { images?: number } | undefined)?.images;
-  assert.equal(lastImages(), 1);
+  assert.equal(lastImages(), 2);
   await waitFor(s, (e) => e.type === "assistant" && s.events.filter((x) => x.type === "assistant").length === 2);
   s.send("no picture");
   await waitFor(s, () => s.events.filter((x) => x.type === "usage").length === 3);
-  assert.equal(lastImages(), 1, "the last picture stays in the history until a new one comes");
+  assert.equal(lastImages(), 2, "the pictures stay in the history while they fit the cap");
 });
 
 test("tools go to the model sorted by name, whatever order they were registered in", async () => {

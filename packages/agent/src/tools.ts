@@ -14,6 +14,7 @@ import { OUTPUT_FILTER_LEVELS, filterTerminalOutput, isOutputFilterLevel } from 
 import { checkCodeTool, codeMapTool, findAssetsTool, findSymbolTool } from "./code-intel.js";
 import { readDocumentTool } from "./documents.js";
 import { MIN_READ_LINES, OUTLINE_MIN_LINES, fileOutline } from "./read-memo.js";
+import { fitForVision, readPicture, visionLongSide, zoomImageTool } from "./vision.js";
 
 /** What a tool returns. */
 export interface ToolOutput {
@@ -745,32 +746,39 @@ export const requestAccessSpec: ToolSpec = {
 };
 
 /** The file and terminal tools of a code conversation. */
-/** Pictures the model can look at (formats the vision APIs take). */
-const PICTURE_TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" };
-
 /**
  * Looks at a picture: one the user attached (a photo, or a screenshot they
  * marked up with arrows, circles and numbered notes) or one in the project.
- * The model sees the picture itself (models without vision get only its size).
+ * The model sees the picture itself (models without vision get only its size),
+ * shrunk to 1568 px on the long side (2576 with `detail: "high"`, vision.ts);
+ * `zoom_image` crops details from the full-size original.
  */
 export const viewImageTool: AgentTool = {
   risk: "read",
   spec: {
     name: "view_image",
-    description: "Look at a picture file (PNG, JPG, WebP, GIF): one the user attached (\"[Attached: …]\", e.g. a screenshot they marked up with arrows, boxes and numbered notes) or one in the project. Use it whenever the user attached a picture.",
-    inputSchema: { type: "object", properties: { path: { type: "string", description: "The picture's path (as attached, or relative to the project)." } }, required: ["path"] },
+    description: "Look at a picture file (PNG, JPG, WebP, GIF): one the user attached (\"[Attached: …]\", e.g. a screenshot they marked up with arrows, boxes and numbered notes) or one in the project. Use it whenever the user attached a picture. Big pictures are shrunk to 1568 px (2576 px with detail \"high\"); use zoom_image to read small details.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "The picture's path (as attached, or relative to the project)." },
+        detail: { type: "string", enum: ["standard", "high"], description: "\"high\" sends up to 2576 px instead of 1568 px." },
+      },
+      required: ["path"],
+    },
   },
   async run(input, ctx) {
-    const given = str(input, "path").replace(/^\[?\s*(Attached|מצורף)\s*:\s*/i, "").replace(/\]\s*$/, "").trim();
-    const path = await resolveForTool(ctx.workspace, ctx.extraRoots ?? [], given);
-    const type = PICTURE_TYPES[path.split(".").pop()?.toLowerCase() ?? ""];
-    if (!type) throw new Error("Not a picture (PNG, JPG, WebP or GIF).");
-    const info = await stat(path).catch(() => undefined);
-    if (!info?.isFile()) throw new Error(`${given} does not exist.`);
-    if (info.size > 8 * 1024 * 1024) throw new Error("The picture is larger than 8 MB.");
-    const data = await readFile(path);
-    return { output: `Looking at ${ctx.workspace ? displayPath(ctx.workspace, path) : path} (${Math.round(info.size / 1024)} KB).`, images: [{ mimeType: type, data: data.toString("base64") }] };
+    const pic = await readPicture(str(input, "path"), ctx);
+    const fit = await fitForVision(pic.data, pic.mimeType, { max: visionLongSide(input.detail) }).catch(() => undefined);
+    const kb = `${Math.round(pic.size / 1024)} KB`;
+    if (fit) {
+      const size = fit.scaled ? `${fit.original.width} x ${fit.original.height}, shown at ${fit.width} x ${fit.height}; zoom_image crops the original` : `${fit.width} x ${fit.height}`;
+      return { output: `Looking at ${pic.shown} (${kb}, ${size}).`, images: [fit.image] };
+    }
+    // Without `sharp` the picture goes as it is, so keep the old 8 MB limit.
+    if (pic.size > 8 * 1024 * 1024) throw new Error("The picture is larger than 8 MB.");
+    return { output: `Looking at ${pic.shown} (${kb}).`, images: [{ mimeType: pic.mimeType, data: pic.data.toString("base64") }] };
   },
 };
 
-export const CODE_TOOLS: readonly AgentTool[] = [listFiles, codeMapTool, findSymbolTool, findAssetsTool, readFileTool, viewImageTool, readDocumentTool, searchTool, writeFileTool, editFileTool, checkCodeTool, runCommandTool, buildExecutableTool, ...SYSTEM_TOOLS];
+export const CODE_TOOLS: readonly AgentTool[] = [listFiles, codeMapTool, findSymbolTool, findAssetsTool, readFileTool, viewImageTool, zoomImageTool, readDocumentTool, searchTool, writeFileTool, editFileTool, checkCodeTool, runCommandTool, buildExecutableTool, ...SYSTEM_TOOLS];
