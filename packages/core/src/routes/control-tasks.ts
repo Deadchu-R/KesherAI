@@ -5,6 +5,7 @@ import type { ProviderRegistry } from "@kesher/providers";
 import { isLocalRequest, pairedDeviceIdOf, pairedDeviceOf } from "../auth.js";
 import { ControlTasks, type ControlPlanner } from "../control-task.js";
 import { parseTaskRequest } from "../control-task-rules.js";
+import { UserInputWatch } from "../user-input-watch.js";
 import { readYesNo, speechForAgent, withoutWakeWord, type YesNo } from "../control-instant.js";
 import { heavyGate } from "../heavy-gate.js";
 import { modelTurnFor } from "../model-turn.js";
@@ -123,7 +124,10 @@ export function buildControlTasks(s: KesherServices): ControlTasks {
   const logFile = join(s.paths.root, "logs", "main.log");
   const decide = quickYesNo(s);
   const gemini = geminiPlanner(s.registry);
-  return new ControlTasks({
+  // The owner's Esc twice / own input: a Windows hook that runs only while a task runs and reports no key codes.
+  const ref: { tasks?: ControlTasks } = {};
+  const watch = new UserInputWatch((kind) => void ref.tasks?.takeOverEvent(kind));
+  ref.tasks = new ControlTasks({
     enabled: () => s.computer.status().enabled,
     uia: () => s.computer.status().uia !== "none",
     paused: () => s.browser.paused(),
@@ -132,6 +136,7 @@ export function buildControlTasks(s: KesherServices): ControlTasks {
     front: () => s.computer.foregroundNow(),
     watch: (w) => s.computer.watch(w),
     ...(decide ? { decide } : {}),
+    watchUser: (on) => watch.set(on),
     notifyUnseen: () => {
       if (!s.config.notifications.waiting) return;
       const english = s.notifier.lang() === "en";
@@ -161,6 +166,7 @@ export function buildControlTasks(s: KesherServices): ControlTasks {
       }
     },
   });
+  return ref.tasks;
 }
 
 /**

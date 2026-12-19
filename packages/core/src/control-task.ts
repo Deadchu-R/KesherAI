@@ -74,6 +74,8 @@ export interface ControlTaskHost {
    * before a step no rule asked about; yes asks the owner, anything else lets the rules decide as before.
    */
   decide?: YesNo;
+  /** Turns the owner's Esc / own-input watch on while a task runs (user-input-watch.ts; absent: the route only). */
+  watchUser?(on: boolean): void;
 }
 
 /** Events from the user while a task runs: Esc twice stops it, their own mouse or keyboard pauses it (control-instant.ts). */
@@ -265,6 +267,7 @@ export class ControlTasks {
     this.tasks.set(id, r);
     this.active = r;
     this.takeOver.reset();
+    this.host.watchUser?.(true);
     // Only the last 20 tasks are kept.
     for (const k of [...this.tasks.keys()].slice(0, Math.max(0, this.tasks.size - 20))) this.tasks.delete(k);
     this.host.log(scrubLog(`[computer-task] ${id} start by ${by}: ${req.goal.slice(0, 160)} (apps: ${req.apps.join(", ") || "none"}; ${req.maxSteps} steps, ${req.maxMinutes} min, ${req.model})`));
@@ -347,6 +350,7 @@ export class ControlTasks {
   /** Ends a task once. */
   private finish(r: Running, status: ControlTaskStatus, summary: string): void {
     if (r.view.endedAt) return;
+    if (r === this.active) this.host.watchUser?.(false);
     r.view.status = status;
     r.view.summary = summary.slice(0, 1200);
     delete r.view.question;
@@ -471,7 +475,9 @@ export class ControlTasks {
           add({ action: `you: ${describe(instant)}`, note: instant.note ?? "", ok: true });
           return this.finish(r, "done", `Guided: ${describe(instant)}.`);
         }
+        this.takeOver.own(this.now());
         await runTool(t, run.input);
+        this.takeOver.own(this.now());
         add({ action: describe(instant), note: instant.note ?? "", ok: true });
         return this.finish(r, "done", `Done: ${describe(instant)} (an instant command, no model).`);
       }
@@ -678,7 +684,9 @@ export class ControlTasks {
         }
         // 6. Act.
         try {
+          this.takeOver.own(this.now());
           const out = await runTool(t, run.input);
+          this.takeOver.own(this.now());
           refusals = 0;
           add({ action: describe(step, target), note, ok: true, ...(thumb ? { shotThumb: thumb } : {}) });
           history.push(`${r.view.step}. ${describe(step, target)} → ${out.output.replace(/\s+/g, " ").slice(0, 200)}`);

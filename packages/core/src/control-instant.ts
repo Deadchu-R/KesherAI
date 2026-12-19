@@ -59,6 +59,9 @@ export function parseMode(v: unknown): ControlMode | undefined {
 /** How close two Esc presses must be to stop a task (ms). */
 export const DOUBLE_ESC_MS = 700;
 
+/** How long after the task's own action input is taken as its echo, not the owner's (ms). */
+export const OWN_ECHO_MS = 800;
+
 /** How long the user must leave the mouse and keyboard alone before a paused task goes on (ms). */
 export const TAKE_OVER_IDLE_MS = 3000;
 
@@ -70,6 +73,7 @@ export class TakeOverWatch {
   private lastEsc = -Infinity;
   private stopAsked = false;
   private lastInput = -Infinity;
+  private ownUntil = -Infinity;
 
   /**
    * One event from the user.
@@ -78,6 +82,8 @@ export class TakeOverWatch {
    * @param at - When (ms).
    */
   event(kind: "esc" | "input", at: number): void {
+    // Input right after the task's own action is most likely its echo (a cursor move), not the owner.
+    if (kind === "input" && at < this.ownUntil) return;
     this.lastInput = at;
     if (kind !== "esc") return;
     if (at - this.lastEsc <= DOUBLE_ESC_MS) this.stopAsked = true;
@@ -98,11 +104,21 @@ export class TakeOverWatch {
     return now - this.lastInput < TAKE_OVER_IDLE_MS ? "pause" : "go";
   }
 
+  /**
+   * The task itself just acted: input in the next {@link OWN_ECHO_MS} is not counted as the owner's.
+   *
+   * @param at - When (ms).
+   */
+  own(at: number): void {
+    this.ownUntil = at + OWN_ECHO_MS;
+  }
+
   /** Forgets everything (a new task starts). */
   reset(): void {
     this.lastEsc = -Infinity;
     this.lastInput = -Infinity;
     this.stopAsked = false;
+    this.ownUntil = -Infinity;
   }
 }
 
