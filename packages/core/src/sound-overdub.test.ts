@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 // @ts-expect-error plain browser module, no types
-import { alignTake, latencySamples, MAX_SHIFT_MS, MAX_TAKE_SECONDS, moveSound, overdubStart, takeFits } from "../../../plugins/sound-editor/ui/overdub.js";
+import { alignTake, findClicks, latencySamples, measuredExtraMs, MAX_SHIFT_MS, MAX_TAKE_SECONDS, moveSound, overdubStart, takeFits } from "../../../plugins/sound-editor/ui/overdub.js";
 import { readWav, writeWav } from "./sound-automate-tool.js";
 import { soundAlignTools } from "./sound-align-tool.js";
 import { groupOfTool } from "./chat-tool-groups.js";
@@ -83,4 +83,21 @@ test("sound_align writes a new file moved later or earlier and says what is wron
 test("sound_align is offered only with the Sound editor, and sits in the audio group", () => {
   assert.deepEqual(soundAlignTools({ fileOf: () => undefined }), []);
   assert.equal(groupOfTool("sound_align"), "audio");
+});
+
+test("measuring the delay: the clicks found where they came back, and the extra over what the browser reports", () => {
+  const rate = 1000, mono = new Float32Array(2000);
+  for (let i = 0; i < mono.length; i++) mono[i] = 0.001 * Math.sin(i);
+  // Played at 0.5, 1.0, 1.5 s; heard 120, 122 and 121 ms later.
+  for (const at of [0.62, 1.122, 1.621]) { const k = Math.round(at * rate); mono[k] = 0.5; mono[k + 1] = -0.4; }
+  const heard = findClicks(mono, rate, [0.5, 1.0, 1.5]);
+  assert.deepEqual(heard, [0.62, 1.122, 1.621]);
+  // The browser reports 20 + 80 ms; the rest is the extra.
+  assert.equal(measuredExtraMs([0.5, 1.0, 1.5], heard, 0.02, 0.08), 21);
+  // Not heard, or not agreeing: nothing.
+  assert.deepEqual(findClicks(new Float32Array(2000), rate, [0.5]), [null]);
+  assert.equal(measuredExtraMs([0.5, 1.0], [0.6, null], 0, 0), null);
+  assert.equal(measuredExtraMs([0.5, 1.0, 1.5], [0.6, 1.2, 1.6], 0, 0), null);
+  // Kept inside the setting's range.
+  assert.equal(measuredExtraMs([0, 1], [0.9, 1.9], 0, 0), 500);
 });

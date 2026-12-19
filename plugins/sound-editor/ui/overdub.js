@@ -80,3 +80,47 @@ export function overdubStart(head, length) {
 export function takeFits(samplesSoFar, block, rate) {
   return samplesSoFar + block <= MAX_TAKE_SECONDS * rate;
 }
+
+/**
+ * Where each test click came back in a recording (the "Measure the delay" check: clicks played through the speakers
+ * while the microphone listens): for each click, the first sample in the half second after it was played that is
+ * clearly louder than the room (at least 40% of that stretch's peak, at least 0.02, and at least 6 times the level of
+ * the recording's first 50 ms). Null for a click that was not heard.
+ *
+ * @param mono - The recording (one channel).
+ * @param rate - Its sample rate.
+ * @param playedAt - When each click was played, seconds from the recording's start.
+ * @returns Seconds from the recording's start per click, or null.
+ */
+export function findClicks(mono, rate, playedAt) {
+  if (!(mono instanceof Float32Array) || !(rate > 0) || !Array.isArray(playedAt)) return [];
+  let floor = 0;
+  for (let i = 0, e = Math.min(mono.length, Math.round(rate * 0.05)); i < e; i++) floor = Math.max(floor, Math.abs(mono[i]));
+  return playedAt.map((t) => {
+    const a = Math.max(0, Math.round(t * rate)), b = Math.min(mono.length, a + Math.round(rate * 0.5));
+    let peak = 0;
+    for (let i = a; i < b; i++) peak = Math.max(peak, Math.abs(mono[i]));
+    const th = Math.max(0.4 * peak, 0.02, floor * 6);
+    if (peak < th) return null;
+    for (let i = a; i < b; i++) if (Math.abs(mono[i]) >= th) return i / rate;
+    return null;
+  });
+}
+
+/**
+ * The extra delay to keep for overdubs from a measure: the middle of the clicks' round trips (heard minus played), less
+ * what the browser already reports (`baseLatency + outputLatency`, which overdubs always take off), in whole ms within
+ * the setting's range (-200 to 500). Null when fewer than two clicks were heard or they disagree by more than 15 ms
+ * (a noisy room, or the speakers too quiet).
+ *
+ * @param played - When each click was played (s).  @param heard - {@link findClicks}' answer.
+ * @param baseLatency - `AudioContext.baseLatency` (s).  @param outputLatency - `AudioContext.outputLatency` (s).
+ * @returns Milliseconds, or null.
+ */
+export function measuredExtraMs(played, heard, baseLatency, outputLatency) {
+  const trips = heard.map((h, i) => (h === null || !Number.isFinite(played[i]) ? null : (h - played[i]) * 1000)).filter((x) => x !== null).sort((x, y) => x - y);
+  if (trips.length < 2 || trips[trips.length - 1] - trips[0] > 15) return null;
+  const mid = trips[Math.floor(trips.length / 2)];
+  const known = ((Number.isFinite(baseLatency) ? baseLatency : 0) + (Number.isFinite(outputLatency) ? outputLatency : 0)) * 1000;
+  return Math.max(-200, Math.min(500, Math.round(mid - known)));
+}
