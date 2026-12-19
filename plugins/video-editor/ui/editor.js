@@ -32,6 +32,8 @@
     orientH: "סיבוב והיפוך", orL: "⟲ שמאלה", orR: "⟳ ימינה", orFH: "⇋ מראה", orFV: "⇅ הפוך", orLT: "סיבוב שמאלה", orRT: "סיבוב ימינה", orFHT: "מראה ימין־שמאל", orFVT: "היפוך למעלה־למטה", opacityH: "שקיפות", colorH: "צבע", colorReset: "איפוס", colB: "בהירות", colC: "ניגודיות", colS: "רוויה", gradeH: "גלגלי צבע", wLift: "צללים", wGamma: "גוונים בינוניים", wGain: "הארות", wLiftL: "Lift: צללים", wGammaL: "Gamma: גוונים בינוניים", wGainL: "Gain: הארות", lutH: "LUT", lutL: "LUT", lutNone: "בלי LUT", lutAdd: "+ ‎.cube", lutDel: "הסר LUT מהפרויקט", lutNote: "ה-LUT מופיע בנגן ובסרטון המיוצא", lutBad: "קובץ ה-LUT לא תקין (נדרש LUT תלת־ממדי בפורמט cube)", lutFull: "אפשר עד 4 LUT בפרויקט", lutBig: "ה-LUT גדול מדי", pScale: "גודל", colKey: "◆ מפתחות צבע", colUnkey: "הפסק אנימציה", duckKey: "◆ מפתח עומק", duckClear: "נקה מפתחות", pX: "מיקום אופקי", pY: "מיקום אנכי", propL: "מה להנפיש", keyAdd: "◆ מפתח", keyDel: "✕ מפתח", keyEase: "מהמפתח הזה", eLinear: "ישר", eEase: "חלק", eHold: "מחזיק", opacityL: "שקיפות", curveL: "מפתחות השקיפות", opacityKeyed: (n) => `${n} מפתחות שקיפות`,
     clip: "קליפ", of: "מתוך", length: "אורך", from: "מ-", cutting: "חותך במחשב… (FFmpeg)", saved: "נשמר בתיקיית הצ'אט:", tooShort: "קצר מדי לפיצול כאן",
     nothing: "אין קליפ מתחת לראש הניגון", summary: (n, len) => `${n} קליפים · ${len}`, loading: "טוען את הווידאו…",
+    wordTog: "לבחור / לבטל את המילה", cutWords: (n) => `✂ חתוך ${n} מילים שנבחרו`, wordsCut: (n) => `נחתכו ${n} מילים (Ctrl+Z מבטל)`, fillers: (n) => `סמן ${n} מילות מילוי`, noFillers: "אין מילות מילוי", fillersMarked: (n) => `סומנו ${n} מילות מילוי: בודקים ברשימה ואז מוחקים`,
+    wordsHint: "לחיצה על מילים בוחרת אותן, ואז חותכים. צלילי מילוי (אממ, אה, um) מסומנים בקו מנוקד; \"סמן מילות מילוי\" מוסיף אותם לרשימת הקטעים השקטים לבדיקה לפני מחיקה.",
     cutLine: "לחתוך את זה מהווידאו", kPlay: "נגן / עצור", kJkl: "אחורה 5 שנ׳ / עצור / קדימה (פעמיים = מהר)", kFrame: "פריים", kSec: "שנייה", kSplit: "פיצול בראש הניגון", kTrim: "קיצוץ ההתחלה / הסוף עד ראש הניגון", kDel: "מחיקת הקליפ (הרווח נסגר)", kUndo: "ביטול / ביצוע שוב", kZoom: "זום בציר הזמן", kMove: "הזזת הקליפ שמאלה / ימינה",
   };
   let he = false;
@@ -608,7 +610,21 @@
       t.textContent = fmt(p.start).replace(/\.\d$/, "");
       const s = document.createElement("span");
       s.dir = "auto";
-      s.textContent = p.text;
+      const timed = W.allWords([p]).map((w) => ({ ...w, line: parts.indexOf(p) }));
+      if (!gone && timed.length) {
+        // Word times from whisper: each word can be chosen (tap) and cut on its own; filler sounds are dotted.
+        s.append(...timed.flatMap((w, n) => {
+          const b = document.createElement("span");
+          const out = !kept(w.start, w.end);
+          b.className = `w${chosenWords.has(W.key(w)) && !out ? " on" : ""}${W.isFiller(w.text) ? " fill" : ""}${out ? " out" : ""}`;
+          b.textContent = w.text.trim();
+          if (!out) {
+            b.title = T("wordTog", "Choose / unchoose this word");
+            b.onclick = (e) => { e.stopPropagation(); const k = W.key(w); if (!chosenWords.delete(k)) chosenWords.add(k); renderTranscript(); };
+          }
+          return n ? [" ", b] : [b];
+        }));
+      } else s.textContent = p.text;
       li.append(t, s);
       if (!gone) {
         const cut = document.createElement("button");
@@ -625,7 +641,47 @@
     b.hidden = !parts.length;
     b.disabled = !quiet.length;
     b.textContent = quiet.length ? (he ? HE.silences(quiet.length) : `Mark ${quiet.length} long silences`) : T("noSilences", "No long silences");
+    // Word-level cutting and filler removal (Descript, Premiere): only when whisper gave word times.
+    const hasWords = W.allWords(parts).length > 0;
+    const chosen = chosenWordRanges();
+    const cw = $("cutWords");
+    cw.hidden = !chosen.length;
+    cw.textContent = he ? HE.cutWords(chosenCount()) : `✂ Cut ${chosenCount()} chosen words`;
+    const fill = fillerMarks();
+    const fb = $("fillers");
+    fb.hidden = !hasWords;
+    fb.disabled = !fill.length;
+    fb.textContent = fill.length ? (he ? HE.fillers(fill.length) : `Mark ${fill.length} filler words`) : T("noFillers", "No filler words");
   }
+  // ---------- words: cut chosen words, mark filler words (words.js) ----------
+  const W = window.KWords;
+  let chosenWords = new Set(); // W.key of each chosen word
+  /** The chosen words that are still in the edit. */
+  const chosenLive = () => W.allWords(parts).filter((w) => chosenWords.has(W.key(w)) && kept(w.start, w.end));
+  const chosenCount = () => chosenLive().length;
+  const chosenWordRanges = () => W.ranges(chosenLive());
+  /** The filler words' stretches still in the edit (as marks to review, like the quiet parts). */
+  const fillerMarks = () => W.fillerRanges(parts).filter(([a, b]) => kept(a, b));
+  $("cutWords").onclick = () => {
+    const list = chosenWordRanges();
+    if (!list.length) return;
+    const n = chosenCount();
+    remember();
+    for (const [a, b] of list) cutSource(a, b);
+    chosenWords = new Set();
+    after();
+    msg(he ? HE.wordsCut(n) : `Cut ${n} words (Ctrl+Z undoes)`);
+  };
+  $("fillers").onclick = () => {
+    const fill = fillerMarks();
+    if (!fill.length) return;
+    const before = quietMarks.length;
+    quietMarks = Q.merge(quietMarks, fill, nextMark);
+    nextMark += fill.length;
+    render();
+    const added = quietMarks.length - before;
+    msg(he ? HE.fillersMarked(added) : `Marked ${added} filler words: check them in the list, then delete`);
+  };
   // The transcript's pauses are MARKED like the sound-level ones (quiet.js); the user deletes them from the list or the timeline.
   $("silences").onclick = () => {
     const quiet = silences();
@@ -715,6 +771,7 @@
     busy(T("transcribing", "Transcribing on your computer… (whisper)"));
     try {
       parts = await kesher.call("video.transcript");
+      chosenWords = new Set();
       renderTranscript();
     } catch (e) {
       msg(e.message, true);

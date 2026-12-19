@@ -68,6 +68,11 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 .transcript time { color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
 .transcript span { flex: 1; }
 .transcript button { padding: 0 6px; flex: none; }
+.transcript span.w { cursor: pointer; border-radius: 3px; }
+.transcript span.w:hover { background: var(--panel-2); }
+.transcript span.w.fill { text-decoration: underline dotted; }
+.transcript span.w.on { background: #8a2c3a; color: #fff; }
+.transcript span.w.out { opacity: 0.4; text-decoration: line-through; cursor: default; }
 /* Marked quiet parts: a band over the video track (tap to tick / untick) and the list in the inspector. */
 .lane:has(#quietBands) { position: relative; }
 /* Markers (a thin line with a diamond on top) and the In-Out range (a tinted band) over the video lane. */

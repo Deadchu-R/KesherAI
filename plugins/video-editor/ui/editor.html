@@ -170,8 +170,11 @@
         <hr />
         <div class="row"><b class="grow" data-t="transcriptH">Transcript</b><button id="transcribe" data-t="transcribe">Transcribe</button></div>
         <button id="silences" hidden></button>
+        <!-- Word-level editing (Descript's and Premiere's text-based editing): cut chosen words, mark filler sounds -->
+        <div class="row"><button id="cutWords" class="grow" hidden></button><button id="fillers" class="grow" hidden></button></div>
         <ol class="transcript" id="transcript"></ol>
         <span class="muted small" data-t="transcriptHint">Tap a line to go there; ✂ cuts what it says out of the video. Whisper runs on your computer.</span>
+        <span class="muted small" data-t="wordsHint">Tap words to choose them, then cut them. Filler sounds (um, uh, אממ) are dotted; "Mark filler words" lists them with the quiet parts to check before deleting.</span>
       </aside>
     </main>
 
@@ -257,6 +260,7 @@
   <script src="keyframes.js"></script>
   <script src="textkeys.js"></script>
   <script src="quiet.js"></script>
+  <script src="words.js"></script>
   <script src="color.js"></script>
   <script src="orient.js"></script>
   <script src="crop.js"></script>
