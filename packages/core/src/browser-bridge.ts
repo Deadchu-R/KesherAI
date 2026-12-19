@@ -10,6 +10,7 @@ import { resolveSignIn, SecretFieldError, secretFieldKind } from "./browser-sign
 import { isCardLabel, secretFieldRefusal } from "./secret-fields.js";
 import { ExtensionCdp, extensionHasCdp } from "./browser-ext-cdp.js";
 import { browserFindTool, matchSnapshot } from "./vision-find-tools.js";
+import { placeLiveCheckTool } from "./place-live-check.js";
 import type { Grounding } from "./vision-service.js";
 
 /** The part of a WebSocket the bridge uses. */
@@ -805,6 +806,8 @@ export function browserTools(b: BrowserBridge, saveShot?: (data: Buffer, mimeTyp
   ];
   // The CDP tools (snapshot refs, console, network…): KesherAI's own pane, and the user's Chrome with extension 0.3.0+.
   if (b.status().pane || b.status().extensionCdp) tools.push(...cdpBrowserTools(b, { tabArg, onSite, ...(saveShot ? { saveAsset: saveShot } : {}), ...(opts.ffmpeg ? { ffmpeg: opts.ffmpeg } : {}) }));
+  // browser_check_hours (r-20261214-70): opening hours and closures read live in KesherAI's own pane (never the user's own browser).
+  if (b.status().pane) tools.push(placeLiveCheckTool((url, signal) => b.call<PageRead>("open", { url, browser: "pane" }, signal)));
   // browser_find_visual (Phase 6): the page's accessibility snapshot first, then the local vision model.
   if ((b.status().pane || b.status().extensionCdp) && opts.vision)
     tools.push(

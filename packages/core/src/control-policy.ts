@@ -214,7 +214,7 @@ const READ_TOOLS = new Set([
   "computer_screenshot", "computer_tree", "computer_windows", "computer_cursor_position", "computer_zoom", "computer_wait",
   "computer_find",
 ]);
-const NAV_TOOLS = new Set(["browser_open", "browser_navigate", "browser_back", "browser_forward", "browser_reload"]);
+const NAV_TOOLS = new Set(["browser_open", "browser_check_hours", "browser_navigate", "browser_back", "browser_forward", "browser_reload"]);
 
 /**
  * What a tool's call does, by its name.
