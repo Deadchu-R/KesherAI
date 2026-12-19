@@ -125,11 +125,23 @@
   // ---------- undo ----------
   const undoStack = [];
   const redoStack = [];
+  // Copy-on-write tiles (tile-store.js): a state shares every 64 px tile that did not change since the last one.
+  // Until the module has loaded a state keeps whole ImageData, as before.
+  let TS = null;
+  void import("./tile-store.js").then((m) => { TS = m; });
+  const lastTiles = new Map();
+  function layerPixels(l) {
+    const d = l.ctx.getImageData(0, 0, l.canvas.width, l.canvas.height);
+    if (!TS) return { data: d };
+    const tiles = TS.captureTiles(d.data, d.width, d.height, lastTiles.get(l.id));
+    lastTiles.set(l.id, tiles);
+    return { tiles };
+  }
   function snapshot() {
     return {
       w: doc.w, h: doc.h, active: doc.active,
       groups: doc.groups.map((g) => ({ ...g, mask: g.mask ? copyCanvas(g.mask) : undefined })),
-      layers: doc.layers.map((l) => ({ ...l, data: l.ctx.getImageData(0, 0, l.canvas.width, l.canvas.height), mask: l.mask ? copyCanvas(l.mask) : undefined, text: l.text ? { ...l.text } : undefined, adj: l.adj ? structuredClone(l.adj) : undefined, styles: l.styles ? structuredClone(l.styles) : undefined, clip: l.clip })),
+      layers: doc.layers.map((l) => ({ ...l, ...layerPixels(l), mask: l.mask ? copyCanvas(l.mask) : undefined, text: l.text ? { ...l.text } : undefined, adj: l.adj ? structuredClone(l.adj) : undefined, styles: l.styles ? structuredClone(l.styles) : undefined, clip: l.clip })),
     };
   }
   function restore(s) {
@@ -141,10 +153,11 @@
     doc.groups = (s.groups ?? []).map((g) => ({ ...g, ...(g.mask ? { mask: copyCanvas(g.mask) } : {}) }));
     doc.layers = s.layers.map((l) => {
       const c = document.createElement("canvas");
-      c.width = l.data.width;
-      c.height = l.data.height;
+      const t = l.tiles;
+      c.width = t ? t.width : l.data.width;
+      c.height = t ? t.height : l.data.height;
       const ctx = c.getContext("2d", { willReadFrequently: true });
-      ctx.putImageData(l.data, 0, 0);
+      ctx.putImageData(t ? new ImageData(TS.assembleTiles(t), t.width, t.height) : l.data, 0, 0);
       return { id: l.id, name: l.name, canvas: c, ctx, visible: l.visible, opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.adj ? { adj: structuredClone(l.adj) } : {}), ...(l.guide ? { guide: true } : {}), ...(l.mask ? { mask: copyCanvas(l.mask) } : {}), ...(l.text ? { text: { ...l.text } } : {}), ...(l.styles ? { styles: structuredClone(l.styles) } : {}), ...(l.clip ? { clip: true } : {}), ...(l.gid !== undefined ? { gid: l.gid } : {}) };
     });
     renderLayers();
@@ -2180,6 +2193,7 @@
     doc.active = 0;
     selection = null;
     undoStack.length = redoStack.length = 0;
+    lastTiles.clear();
     renderLayers();
     fit();
   }

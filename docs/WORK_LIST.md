@@ -1750,6 +1750,10 @@ The 29.11 scan already covered 9c04349..6b276393; this one read 6b276393..origin
 - ⬜ Then build the smallest safe version: Settings › Google Drive card (connect, pick/create the "KesherAI" folder, disconnect), batch publish writes into it, a read path for Claude via the Drive connector. Security review before release (tokens, scopes: prefer drive.file).
 - Until then: "Publish folder" setting pointing at a Drive-for-desktop synced folder (agent a68c9a92 working on it).
 
+### Picture: copy-on-write tile history (c-01 §2, X-4)
+- 🟨 20.12 Undo/redo states keep layer pixels as 64 px tiles; a tile unchanged since the layer's last state is shared, not copied (`plugins/image-editor/ui/tile-store.js` `captureTiles`/`assembleTiles`/`tileBytes`; wired into `snapshot`/`restore` in editor.js, falls back to whole ImageData until the module has loaded). Test `packages/core/src/image-tiles.test.ts`: 30 states of 2048x2048 with small strokes use under 1/20 of full snapshots (round trip, sharing, size change). Code done, waiting for a check in the editor on a device (undo/redo after brush, crop, layer delete).
+- ⬜ Left: masks and group masks are still full canvas copies per state; only layer pixels are tiled. A real memory number from a 12 MP picture in the browser.
+
 ### Picture: game-texture tools (c-01 Phase 3, X-5)
 - ✅ 14.12 Three pure texture functions in `packages/core/src/texture-tools.ts`: `makeSeamlessTile` (offset-and-blend method, tiles without seam), `sobelNormalMap` (3×3 Sobel with wrapping edges, unit-length normals), `packOrm` (R=AO, G=roughness, B=metallic, missing channels default white). Tests in `texture-denoise.test.ts` (12 pass). Typecheck and lint clean.
 - ⬜ IC-Light ComfyUI flow (AGY): foreground-conditioned relighting node (`kijai/ComfyUI-IC-Light`), tool spec, output into Unity. Not started; waiting for AGY assignment.
