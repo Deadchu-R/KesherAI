@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { asUser } from "../user-asked.js";
 import { randomUUID } from "node:crypto";
 import type { AgentMessage, ChatMessage, ToolSpec } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
@@ -111,7 +112,8 @@ export async function openAIRoutes(app: FastifyInstance, s: KesherServices): Pro
     return reply.code(r.ok ? 200 : r.error === "timeout" ? 504 : 503).send(r);
   });
 
-  app.post<{ Body: OpenAIChatBody }>("/v1/chat/completions", async (req, reply) => {
+  // The user's own tools call this: a load it needs counts as the user's (the by-day rule lets it through).
+  app.post<{ Body: OpenAIChatBody }>("/v1/chat/completions", (req, reply) => asUser(async () => {
     const body = req.body;
     let target;
     try {
@@ -217,5 +219,5 @@ export async function openAIRoutes(app: FastifyInstance, s: KesherServices): Pro
         total_tokens: (usage?.inputTokens ?? 0) + (usage?.outputTokens ?? 0),
       },
     };
-  });
+  }));
 }

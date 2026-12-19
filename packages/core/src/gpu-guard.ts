@@ -68,6 +68,8 @@ export interface GuardConfig {
    * load again when it ends (play-standby.ts). Undefined counts as on.
    */
   freeForPlay?: boolean;
+  /** By day a background job may load the chat model (day-model-rule.ts; absent/false: it waits for the night). */
+  backgroundByDay?: boolean;
   /**
    * The unload hours (a weekly schedule, schedule.ts): inside them an idle engine is unloaded after
    * `UNLOAD_HOURS_IDLE_MINUTES`, even one set to stay loaded. Missing or off: only the idle times above apply. It never

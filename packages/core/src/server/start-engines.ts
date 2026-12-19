@@ -24,6 +24,8 @@ import { PlayStandby } from "../play-standby.js";
 import { unityInPlay } from "../unity-play.js";
 import { closeLeftOverEngines, parseGpuApps, processParent } from "../pc-fix.js";
 import { loadModel } from "../routes/engine.js";
+import { backgroundLoadVerdict, unloadAtDay } from "@kesher/shared";
+import { userAsked } from "../user-asked.js";
 import type { KesherServices } from "../services.js";
 import { PriorityHold } from "../priority-hold.js";
 
@@ -113,6 +115,14 @@ export function startEngines(p: { app: FastifyInstance; services: KesherServices
           throw new Error(`A game is running (${playing[0]}): the chat model loads after it closes.`);
         }
       }
+      // By day the chat model loads only for the user (Roee 15.12, WORK_LIST 0a): a background job waits for the night.
+      if (!titles.length && !userAsked()) {
+        const day = backgroundLoadVerdict(Date.now(), { autonomousHours: config.taskInbox.autonomousHours, backgroundByDay: config.guard.backgroundByDay });
+        if (!day.ok) {
+          app.log.info(`chat model: not loaded for a background request by day (from ${callSites(new Error().stack)})`);
+          throw new Error(day.en);
+        }
+      }
       // A background load says where it came from in the log (Roee 27.11: the 27B model loaded twice with no chat open
       // and nothing in the log said why): the first few of KesherAI's own call sites, no arguments or text.
       if (!titles.length) app.log.info(`chat model: loading for a background request from ${callSites(new Error().stack)}`);
@@ -158,6 +168,18 @@ export function startEngines(p: { app: FastifyInstance; services: KesherServices
   setTimeout(() => void closeStale().catch(() => undefined), 5_000).unref();
   guard.start();
   app.addHook("onClose", async () => guard.stop());
+  // When the day starts, a model a background job loaded at night goes (none stays loaded from 08:00 unless the user
+  // keeps it or uses it): checked every minute.
+  const dayCheck = setInterval(() => {
+    const st = engine.status();
+    if (!st.running) return;
+    const busy = Object.values(services.conversations.activity()).includes("running");
+    if (!unloadAtDay({ kind: st.loadedFor?.kind, busy, keepLoaded: config.guard.unloadAfterMinutes === 0 }, Date.now(), { autonomousHours: config.taskInbox.autonomousHours, backgroundByDay: config.guard.backgroundByDay })) return;
+    app.log.info(`chat model: unloaded at the start of the day (it was loaded for a background job: ${st.loadedFor?.by ?? st.loadedFor?.kind})`);
+    void engine.stop("The day started: a model a background job loaded is freed").catch(() => undefined);
+  }, 60_000);
+  dayCheck.unref();
+  app.addHook("onClose", async () => clearInterval(dayCheck));
 
   // Bring back the model that was loaded last time, without delaying start-up.
   const last = config.engines.lastModel;

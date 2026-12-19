@@ -4,7 +4,7 @@ import { isLocalRequest } from "../auth.js";
 import type { GuardConfig } from "../gpu-guard.js";
 
 /** The load-on-demand idle times (minutes per engine), which the phone may change too. */
-const IDLE_KEYS = new Set(["unloadAfterMinutes", "idleEmbeddings", "idleComfy", "idleTranslator", "freeForPlay"]);
+const IDLE_KEYS = new Set(["unloadAfterMinutes", "idleEmbeddings", "idleComfy", "idleTranslator", "freeForPlay", "backgroundByDay"]);
 
 /**
  * Protecting the graphics card (Settings → Graphics cards): live readings,
@@ -33,6 +33,8 @@ export async function guardRoutes(app: FastifyInstance, s: KesherServices): Prom
     if (g.resumeTemp > g.maxTemp - 3) g.resumeTemp = g.maxTemp - 3;
     // Free the graphics card while the game plays: turning it off loads the models back at once (also from the phone).
     if (typeof b.freeForPlay === "boolean") g.freeForPlay = b.freeForPlay;
+    // By day the chat model loads only for the user unless this is on (day-model-rule.ts; also from the phone).
+    if (typeof b.backgroundByDay === "boolean") g.backgroundByDay = b.backgroundByDay;
     g.unloadAfterMinutes = int(b.unloadAfterMinutes, 0, 1440) ?? g.unloadAfterMinutes;
     // Load on demand: each engine's idle minutes (0 = keep it loaded).
     g.idleEmbeddings = int(b.idleEmbeddings, 0, 1440) ?? g.idleEmbeddings;

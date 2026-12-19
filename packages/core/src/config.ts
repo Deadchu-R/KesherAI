@@ -633,6 +633,8 @@ export const KesherConfigSchema = z.object({
       resumeTemp: z.number().int().min(50).max(90).default(75),
       /** Unload hours (a weekly schedule): inside them idle models unload after a minute. Absent or off = only the idle times below. */
       unloadHours: weeklyScheduleSchema.optional(),
+      /** By day a background job (no chat of the user's) may load the chat model (off: it waits for the night; day-model-rule.ts). */
+      backgroundByDay: z.boolean().default(false),
       /** Load on demand: the chat model's idle minutes before it is unloaded (0 = keep it loaded). */
       unloadAfterMinutes: z.number().int().min(0).max(1440).default(5),
       /** The embedding engine's idle minutes (0 = keep it loaded). */
