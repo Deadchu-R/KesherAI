@@ -4,6 +4,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, posix, win32 } from "node:path";
+import { deniedNote, ranTest } from "./claude-denials.js";
+import { allowedCommandsLine, INBOX_DEFAULTS, withTestCommands } from "./task-inbox.js";
 import { checkClaude, claudeArgs, claudeEnv, findClaude, mergeClaudeLimit, parseClaudeLine, readClaudeQuota, resultTokens, runClaude, usageLimitOf, writeClaudeSettings, type ClaudeEvent } from "./claude-exec.js";
 import { claudeQuotaBlock } from "@kesher/shared";
 
@@ -81,6 +83,24 @@ test("claudeArgs: headless stream-json, edits only, the allowed commands only, n
   assert.ok(!a.some((x) => /dangerously|bypassPermissions/.test(x)));
   assert.deepEqual(a.slice(-2), ["--model", "sonnet"]);
   assert.ok(!claudeArgs({ settings: "s", commands: [] }).includes("--model"));
+});
+
+test("a result's permission_denials name the refused command; a test that ran is told apart (r-83)", () => {
+  const [e] = parseClaudeLine(JSON.stringify({ type: "result", subtype: "success", result: "ok", permission_denials: [{ tool_name: "Bash", tool_input: { command: "node --test a.ts" } }, { junk: 1 }] }));
+  assert.ok(e && e.kind === "result");
+  const denied = e.kind === "result" ? e.denials ?? [] : [];
+  assert.deepEqual(denied, [{ tool: "Bash", command: "node --test a.ts" }]);
+  assert.match(deniedNote(denied), /node --test a\.ts/);
+  assert.equal(ranTest([{ tool: "Bash", args: { command: "node --test a.ts" } }], denied), false, "a refused test is not a test that ran");
+  assert.equal(ranTest([{ tool: "Bash", args: { command: "pnpm -s test:changed" } }], denied), true);
+});
+
+test("the default allowed commands include test:changed, and the prompt lists the exact commands (r-83)", () => {
+  assert.ok(INBOX_DEFAULTS.commands.includes("pnpm -s test:changed"));
+  assert.ok(withTestCommands(["pnpm -s lint"]).includes("pnpm -s test:changed"), "an older saved list gets it too");
+  const line = allowedCommandsLine(["pnpm -s lint", "bad; rm"]);
+  assert.match(line, /pnpm -s lint \| pnpm -s test:changed/);
+  assert.ok(!line.includes("rm"));
 });
 
 test("the status-line script writes only rate_limits to the quota file KesherAI reads", async () => {

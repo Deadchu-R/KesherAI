@@ -15,6 +15,20 @@ export const INBOX_BRANCH = "kesher-inbox";
 export const ALWAYS_FORBIDDEN = [".github/**", ".env*", "**/.env*", "pnpm-lock.yaml", "**/package-lock.json", "**/yarn.lock", "scripts/release*", "docs/SECURITY_REVIEW.md", ".kesher/**", "**/*.pem", "**/*.key"];
 
 /** The defaults of Settings > Task inbox (Roee, 2026-11-19: 10 Antigravity tasks a day, Gemini's default model). */
+/** Test commands every run may use (r-20261219-83): a run must always be able to test what it changed. */
+export const TEST_COMMANDS: readonly string[] = ["pnpm -s test:changed", "pnpm -s test", "node tools/test-changed.js"];
+
+/** The allowed commands with {@link TEST_COMMANDS} added when an older saved list lacks them. */
+export function withTestCommands(commands: readonly string[]): string[] {
+  return [...commands, ...TEST_COMMANDS.filter((c) => !commands.includes(c))];
+}
+
+/** The prompt line that tells an executor exactly which commands it may run (anything else is refused). */
+export function allowedCommandsLine(commands: readonly string[]): string {
+  const list = withTestCommands(commands).filter((c) => !/[;|<>`$"'\\&(){}\n]/.test(c));
+  return `- Commands you may run (each exactly, or starting with it; anything else is refused and counts as a failure, so do not guess others and do not chain with cd or &&): ${list.join(" | ")}. To test what you changed run \`pnpm -s test:changed\`.`;
+}
+
 export const INBOX_DEFAULTS: InboxSettings = {
   enabled: false,
   paused: false,
@@ -27,7 +41,7 @@ export const INBOX_DEFAULTS: InboxSettings = {
   model: "",
   allowedPaths: ["apps/**", "packages/*/src/**", "plugins/**", "docs/**", "tools/design/scenarios/**"],
   forbiddenPaths: [...ALWAYS_FORBIDDEN],
-  commands: ["pnpm -s typecheck", "pnpm -s lint", "node --test", "node --conditions=source --import tsx --test", "node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test", "node tools/check-temp-leaks.mjs", "git status", "git diff", "git log", "git show", "rg", "ls"],
+  commands: ["pnpm -s typecheck", "pnpm -s lint", ...TEST_COMMANDS, "node --test", "node --conditions=source --import tsx --test", "node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test", "node tools/check-temp-leaks.mjs", "git status", "git diff", "git log", "git show", "rg", "ls"],
   askBeforeNext: { antigravity: true, local: false },
   notWhileGame: true,
   notWhileEditor: true,
@@ -459,7 +473,7 @@ export function resultFileText(t: InboxTaskView, checkTail = ""): string {
  * @param s - The task (with its handoff, when it continues another agent's work).
  * @param branch - Its work branch.
  */
-export function agentPrompt(s: InboxTaskSpec & { handoff?: Pick<InboxHandoff, "note" | "branch"> }, branch: string, baseCheck = ""): string {
+export function agentPrompt(s: InboxTaskSpec & { handoff?: Pick<InboxHandoff, "note" | "branch"> }, branch: string, baseCheck = "", commands?: readonly string[]): string {
   if (s.kind === "research") return researchPrompt(s, branch);
   return (s.handoff ? handoffPromptHead(s.handoff) : "") + [
     `You are working on one task in this folder, a git worktree on the branch ${branch}. Read AGENTS.md first and follow it.`,
@@ -469,6 +483,7 @@ export function agentPrompt(s: InboxTaskSpec & { handoff?: Pick<InboxHandoff, "n
     `- Change only files under: ${s.allowedPaths.join(", ")}. Never: ${s.forbiddenPaths.join(", ")}. At most ${fileCap(s)} files. A change outside these paths is refused (and would fail the whole task), so plan the work inside them.`,
     "- No emails, user names, personal paths, keys or tokens in any file.",
     "- Work in this order (agents lost whole runs only reading, 27.11): find the files you need (search, then read the parts with a line range, not whole big files), write a plan of 3-5 lines, then start editing within your first 15 steps. Make the smallest working change first, then extend it. If 25 steps pass with no edit, stop exploring and make the change with what you know; say what was uncertain in the report.",
+    ...(commands ? [allowedCommandsLine(commands)] : []),
     "- Run the check yourself when you finish an edit (do not only write that you will).",
     "- When done, end with a short report: what you changed (files), how you checked it, anything left open.",
     "",

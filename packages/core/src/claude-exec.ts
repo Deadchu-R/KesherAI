@@ -23,6 +23,7 @@ import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { createInterface } from "node:readline";
 import type { ClaudeQuota, ClaudeState, ClaudeWindow } from "@kesher/shared";
 import type { AgentStep } from "./agent-watch.js";
+import { denialsOf, type ClaudeDenial } from "./claude-denials.js";
 
 /** How to start Claude Code: the program and the arguments that come before KesherAI's own. */
 export interface ClaudeCli {
@@ -248,7 +249,7 @@ export type ClaudeEvent =
   | { kind: "step"; step: AgentStep }
   | { kind: "text"; text: string }
   | { kind: "limit"; window?: string; used?: number; resetsAt?: number; status?: string }
-  | { kind: "result"; ok: boolean; text: string; subtype?: string; tokens?: number };
+  | { kind: "result"; ok: boolean; text: string; subtype?: string; tokens?: number; denials?: ClaudeDenial[] };
 
 /** An epoch in seconds or milliseconds, as milliseconds (undefined when it is not a number). */
 const epochMs = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v > 0 ? (v < 1e12 ? v * 1000 : v) : undefined);
@@ -302,7 +303,8 @@ export function parseClaudeLine(line: string): ClaudeEvent[] {
   if (j.type === "result") {
     const text = typeof j.result === "string" ? j.result : "";
     const tokens = resultTokens(j.usage);
-    return [{ kind: "result", ok: j.is_error !== true && (j.subtype === undefined || j.subtype === "success"), text, ...(typeof j.subtype === "string" ? { subtype: j.subtype } : {}), ...(tokens ? { tokens } : {}) }];
+    const denials = denialsOf(j.permission_denials);
+    return [{ kind: "result", ok: j.is_error !== true && (j.subtype === undefined || j.subtype === "success"), text, ...(typeof j.subtype === "string" ? { subtype: j.subtype } : {}), ...(tokens ? { tokens } : {}), ...(denials.length ? { denials } : {}) }];
   }
   return [];
 }
@@ -418,6 +420,8 @@ export interface ClaudeRunEnd {
   result?: { ok: boolean; text: string; subtype?: string };
   /** Tokens the run reported over all its answers (absent: it reported none). */
   tokens?: number;
+  /** Commands the run asked for that were refused (not on the allowed list). */
+  denials?: ClaudeDenial[];
   /** The subscription's limit stopped it (`until` when known). */
   limit?: { until?: number };
   /** The end of its error output, for the note. */
@@ -449,6 +453,7 @@ export function runClaude(o: { cli: ClaudeCli; cwd: string; args: string[]; prom
     let result: ClaudeRunEnd["result"];
     let limit: ClaudeRunEnd["limit"];
     let tokens = 0;
+    const denials: ClaudeDenial[] = [];
     const message = (text: string) => `${JSON.stringify({ type: "user", message: { role: "user", content: [{ type: "text", text }] } })}\n`;
     const send = async (text: string) => {
       if (closed || !child.stdin?.writable) throw new Error("The Claude Code run has ended.");
@@ -472,6 +477,7 @@ export function runClaude(o: { cli: ClaudeCli; cwd: string; args: string[]; prom
         if (e.kind === "result") {
           result = { ok: e.ok, text: e.text, ...(e.subtype ? { subtype: e.subtype } : {}) };
           tokens += e.tokens ?? 0;
+          if (e.denials) denials.push(...e.denials);
           const l = !e.ok ? usageLimitOf(e.text) : undefined;
           if (l) limit = { ...limit, ...l };
           pending = Math.max(0, pending - 1);
@@ -490,7 +496,7 @@ export function runClaude(o: { cli: ClaudeCli; cwd: string; args: string[]; prom
         const l = usageLimitOf(stderr);
         if (l) limit = l;
       }
-      resolve({ code, ...(result ? { result } : {}), ...(tokens ? { tokens } : {}), ...(limit ? { limit } : {}), stderr: stderr.trim() });
+      resolve({ code, ...(result ? { result } : {}), ...(tokens ? { tokens } : {}), ...(denials.length ? { denials } : {}), ...(limit ? { limit } : {}), stderr: stderr.trim() });
     });
     void send(o.prompt);
     o.attach?.(send);
