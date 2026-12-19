@@ -587,6 +587,22 @@ export function ghostcliMayPull(t: Pick<InboxTaskView, "id" | "runBy" | "executo
   return true;
 }
 
+/** The longest an empty GhostCLI pull is trusted while the queue does not change (TaskInbox pullToGhostcli). */
+export const GHOSTCLI_PULL_IDLE_MS = 5 * 60_000;
+
+/**
+ * Whether GhostCLI's free-lane pull can skip its pass: the last one found nothing, the queue was not saved since, and
+ * that was under {@link GHOSTCLI_PULL_IDLE_MS} ago.
+ *
+ * @param idle - The queue's save count and time at the last empty pull (none: the last pull moved a task, or none ran).
+ * @param saves - The queue's save count now.
+ * @param now - The time (ms).
+ * @returns True to skip.
+ */
+export function ghostcliPullSkip(idle: { saves: number; at: number } | undefined, saves: number, now: number): boolean {
+  return !!idle && idle.saves === saves && now - idle.at < GHOSTCLI_PULL_IDLE_MS;
+}
+
 /** How long a Codex task waits after a short refusal (a 429, too many at once) or a limit with no reset named. */
 export const CODEX_HELD_MS = 10 * 60_000;
 
@@ -1849,6 +1865,7 @@ export class TaskInbox {
 
   /** Writes the queue file (one write at a time, write then rename). */
   private save(): Promise<void> {
+    this.saves++;
     for (const cb of this.listeners) cb();
     this.noteRunEnds();
     this.noteClosedAsks();
@@ -3159,6 +3176,20 @@ export class TaskInbox {
    */
   private async pullToGhostcli(): Promise<boolean> {
     if (!this.gc.enabled || !this.saved.relayHealth?.ok || this.ghostcliBlocked()) return false;
+    // An empty pass is not repeated (every 15 s while lanes run) until the queue changes, or at most every 5 minutes
+    // (a setting such as the relay's content rule can change what passes without a queue save).
+    if (ghostcliPullSkip(this.ghostcliPullIdle, this.saves, this.now())) return false;
+    const moved = await this.pullOneToGhostcli();
+    this.ghostcliPullIdle = moved ? undefined : { saves: this.saves, at: this.now() };
+    return moved;
+  }
+
+  /** How many times the queue was saved (a change counter for {@link pullToGhostcli}'s idle memo). */
+  private saves = 0;
+  /** The queue's save count and time when the last GhostCLI pull found nothing to move. */
+  private ghostcliPullIdle?: { saves: number; at: number };
+
+  private async pullOneToGhostcli(): Promise<boolean> {
     const busy = new Set([this.opencodeStop?.id, this.geminiCodeStop?.id].filter((x): x is string => !!x));
     const skip = new Set<string>();
     for (let i = 0; i < 25; i++) {

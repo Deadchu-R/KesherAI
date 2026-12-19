@@ -8,7 +8,7 @@ import { agent } from "@agentclientprotocol/sdk";
 import { INBOX_GIT_MISSING, type InboxTaskView } from "@kesher/shared";
 import { AcpAgent } from "./acp.js";
 import { modelAgent } from "./acp-models.test.js";
-import { TaskInbox, ghostcliMayPull, isQuotaError, rememberFail, nextInLineTitle, quotaUntil, requeueBranchFailures, requeueSearchFailures, searchRetryDue, SEARCH_RETRY_MS, type RunCmd } from "./inbox-runner.js";
+import { TaskInbox, ghostcliMayPull, ghostcliPullSkip, GHOSTCLI_PULL_IDLE_MS, isQuotaError, rememberFail, nextInLineTitle, quotaUntil, requeueBranchFailures, requeueSearchFailures, searchRetryDue, SEARCH_RETRY_MS, type RunCmd } from "./inbox-runner.js";
 import { DispatchLog, DispatchRuns } from "./dispatch-runs.js";
 import { TaskBoard } from "./task-board.js";
 import { Notifier, inboxAskButtons } from "./notify.js";
@@ -1623,4 +1623,12 @@ test("a free GhostCLI lane may take only a clean waiting OpenCode Go / Gemini co
   assert.equal(ghostcliMayPull({ ...base, movedFrom: { from: "ghostcli", at: 1 } }, none), false);
   assert.equal(ghostcliMayPull({ ...base, movedFrom: { from: "gemini-code", at: 1, via: ["ghostcli"] } }, none), false);
   assert.equal(ghostcliMayPull({ ...base, movedFrom: { from: "gemini-code", at: 1 } }, none), true);
+});
+
+test("GhostCLI's free-lane pull skips an empty pass until the queue changes or 5 minutes pass", () => {
+  assert.equal(ghostcliPullSkip(undefined, 3, 1000), false);
+  const idle = { saves: 3, at: 1000 };
+  assert.equal(ghostcliPullSkip(idle, 3, 1000 + 15_000), true);
+  assert.equal(ghostcliPullSkip(idle, 4, 1000 + 15_000), false);
+  assert.equal(ghostcliPullSkip(idle, 3, 1000 + GHOSTCLI_PULL_IDLE_MS), false);
 });
