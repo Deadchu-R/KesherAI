@@ -1,0 +1,515 @@
+{
+ "group": "קוד · Code",
+ "now": "2026-12-19T09:00:00Z",
+ "boards": [
+  {
+   "id": "CodeHome",
+   "title": "קוד › מה נבנה?: תיבה אחת עם התיקייה כצ'יפ, worktree, סביבה, מה KesherAI למד על הפרויקט, וסשנים אחרונים",
+   "titleEn": "Code › What should we build?: one box with the folder as a chip, worktree, environment, what KesherAI learned about the project, recent sessions",
+   "route": "#/code",
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": [
+      {
+       "id": "k1",
+       "projectId": null,
+       "title": "תיקון הקפיצה הכפולה של השחקן",
+       "kind": "code",
+       "modelId": "llamacpp/Qwen3.8-Coder-30B-Q4",
+       "mode": "ask",
+       "workspace": "C:\\Code\\Platformer",
+       "createdAt": {
+        "$ago": "20m"
+       },
+       "updatedAt": {
+        "$ago": "20m"
+       }
+      },
+      {
+       "id": "k2",
+       "projectId": null,
+       "title": "בדיקות לשמירת המשחק",
+       "kind": "code",
+       "modelId": "llamacpp/Qwen3.8-Coder-30B-Q4",
+       "mode": "ask",
+       "workspace": "C:\\Code\\Platformer",
+       "createdAt": {
+        "$ago": "3h"
+       },
+       "updatedAt": {
+        "$ago": "3h"
+       }
+      },
+      {
+       "id": "k3",
+       "projectId": null,
+       "title": "דף הבית: תפריט לטלפון",
+       "kind": "code",
+       "modelId": "llamacpp/Qwen3.8-Coder-30B-Q4",
+       "mode": "ask",
+       "workspace": "D:\\Projects\\family-site",
+       "createdAt": {
+        "$ago": "1d"
+       },
+       "updatedAt": {
+        "$ago": "1d"
+       }
+      },
+      {
+       "id": "k4",
+       "projectId": null,
+       "title": "לוג של שגיאות בבוט",
+       "kind": "code",
+       "modelId": "llamacpp/Qwen3.8-Coder-30B-Q4",
+       "mode": "ask",
+       "workspace": "C:\\Code\\kesher-bot",
+       "createdAt": {
+        "$ago": "2d"
+       },
+       "updatedAt": {
+        "$ago": "2d"
+       }
+      },
+      {
+       "id": "k5",
+       "projectId": null,
+       "title": "החלפת ספריית התאריכים",
+       "kind": "code",
+       "modelId": "llamacpp/Qwen3.8-Coder-30B-Q4",
+       "mode": "ask",
+       "workspace": "D:\\Projects\\family-site",
+       "createdAt": {
+        "$ago": "5d"
+       },
+       "updatedAt": {
+        "$ago": "5d"
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/projects",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/project-facts*",
+     "method": "GET",
+     "json": {
+      "facts": [
+       {
+        "id": "f1",
+        "family": "test",
+        "text": "הבדיקות רצות ב-pnpm test, לא ב-npm test",
+        "state": "active",
+        "confirmations": 4
+       },
+       {
+        "id": "f2",
+        "family": "tool",
+        "text": "אין python במחשב הזה; סקריפטים ב-node",
+        "state": "active",
+        "confirmations": 3
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/self-work",
+     "method": "GET",
+     "json": {
+      "run": null
+     }
+    },
+    {
+     "url": "**/api/self-work/folder",
+     "method": "GET",
+     "json": {
+      "folder": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".code-home"
+    },
+    {
+     "wait": ".code-recent"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "CodeHomeWorktree",
+   "title": "קוד › worktree דלוק: הסשן יעבוד בעותק ובענף משלו, התיקייה עצמה לא משתנה",
+   "titleEn": "Code › Worktree on: the session works in its own copy and branch, the folder itself is not changed",
+   "route": "#/code",
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": [
+      {
+       "id": "k1",
+       "projectId": null,
+       "title": "תיקון הקפיצה הכפולה של השחקן",
+       "kind": "code",
+       "modelId": "llamacpp/Qwen3.8-Coder-30B-Q4",
+       "mode": "ask",
+       "workspace": "C:\\Code\\Platformer",
+       "createdAt": {
+        "$ago": "20m"
+       },
+       "updatedAt": {
+        "$ago": "20m"
+       }
+      },
+      {
+       "id": "k2",
+       "projectId": null,
+       "title": "בדיקות לשמירת המשחק",
+       "kind": "code",
+       "modelId": "llamacpp/Qwen3.8-Coder-30B-Q4",
+       "mode": "ask",
+       "workspace": "C:\\Code\\Platformer",
+       "createdAt": {
+        "$ago": "3h"
+       },
+       "updatedAt": {
+        "$ago": "3h"
+       }
+      },
+      {
+       "id": "k3",
+       "projectId": null,
+       "title": "דף הבית: תפריט לטלפון",
+       "kind": "code",
+       "modelId": "llamacpp/Qwen3.8-Coder-30B-Q4",
+       "mode": "ask",
+       "workspace": "D:\\Projects\\family-site",
+       "createdAt": {
+        "$ago": "1d"
+       },
+       "updatedAt": {
+        "$ago": "1d"
+       }
+      },
+      {
+       "id": "k4",
+       "projectId": null,
+       "title": "לוג של שגיאות בבוט",
+       "kind": "code",
+       "modelId": "llamacpp/Qwen3.8-Coder-30B-Q4",
+       "mode": "ask",
+       "workspace": "C:\\Code\\kesher-bot",
+       "createdAt": {
+        "$ago": "2d"
+       },
+       "updatedAt": {
+        "$ago": "2d"
+       }
+      },
+      {
+       "id": "k5",
+       "projectId": null,
+       "title": "החלפת ספריית התאריכים",
+       "kind": "code",
+       "modelId": "llamacpp/Qwen3.8-Coder-30B-Q4",
+       "mode": "ask",
+       "workspace": "D:\\Projects\\family-site",
+       "createdAt": {
+        "$ago": "5d"
+       },
+       "updatedAt": {
+        "$ago": "5d"
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/projects",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/project-facts*",
+     "method": "GET",
+     "json": {
+      "facts": [
+       {
+        "id": "f1",
+        "family": "test",
+        "text": "הבדיקות רצות ב-pnpm test, לא ב-npm test",
+        "state": "active",
+        "confirmations": 4
+       },
+       {
+        "id": "f2",
+        "family": "tool",
+        "text": "אין python במחשב הזה; סקריפטים ב-node",
+        "state": "active",
+        "confirmations": 3
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/self-work",
+     "method": "GET",
+     "json": {
+      "run": null
+     }
+    },
+    {
+     "url": "**/api/self-work/folder",
+     "method": "GET",
+     "json": {
+      "folder": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".code-home"
+    },
+    {
+     "click": ".code-home button.model-chip:has-text(\"בתיקייה\")"
+    },
+    {
+     "wait": ".code-home button.model-chip.on"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "CodeHomeFirst",
+   "title": "קוד בפעם הראשונה: אין סשנים ואין תיקיות — \"בחרו תיקייה\" בצ'יפ, ובלי רשימה ריקה",
+   "titleEn": "Code the first time: no sessions and no folders (\"Choose a folder\" in the chip, no empty list)",
+   "route": "#/code",
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/projects",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/project-facts*",
+     "method": "GET",
+     "json": {
+      "facts": []
+     }
+    },
+    {
+     "url": "**/api/self-work",
+     "method": "GET",
+     "json": {
+      "run": null
+     }
+    },
+    {
+     "url": "**/api/self-work/folder",
+     "method": "GET",
+     "json": {
+      "folder": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".code-home"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "id": "CodeHomeEn",
+   "title": "קוד (אנגלית): What should we build?, התיקייה, worktree, סביבה, מה נלמד על הפרויקט וסשנים אחרונים",
+   "titleEn": "Code (English): What should we build?, the folder, worktree, environment, project facts and recent sessions",
+   "route": "#/code",
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": [
+      {
+       "id": "k1",
+       "projectId": null,
+       "title": "Fix the player's double jump",
+       "kind": "code",
+       "modelId": "llamacpp/Qwen3.8-Coder-30B-Q4",
+       "mode": "ask",
+       "workspace": "C:\\Code\\Platformer",
+       "createdAt": {
+        "$ago": "20m"
+       },
+       "updatedAt": {
+        "$ago": "20m"
+       }
+      },
+      {
+       "id": "k2",
+       "projectId": null,
+       "title": "Tests for the game save",
+       "kind": "code",
+       "modelId": "llamacpp/Qwen3.8-Coder-30B-Q4",
+       "mode": "ask",
+       "workspace": "C:\\Code\\Platformer",
+       "createdAt": {
+        "$ago": "3h"
+       },
+       "updatedAt": {
+        "$ago": "3h"
+       }
+      },
+      {
+       "id": "k3",
+       "projectId": null,
+       "title": "Home page: a phone menu",
+       "kind": "code",
+       "modelId": "llamacpp/Qwen3.8-Coder-30B-Q4",
+       "mode": "ask",
+       "workspace": "D:\\Projects\\family-site",
+       "createdAt": {
+        "$ago": "1d"
+       },
+       "updatedAt": {
+        "$ago": "1d"
+       }
+      },
+      {
+       "id": "k4",
+       "projectId": null,
+       "title": "Error log in the bot",
+       "kind": "code",
+       "modelId": "llamacpp/Qwen3.8-Coder-30B-Q4",
+       "mode": "ask",
+       "workspace": "C:\\Code\\kesher-bot",
+       "createdAt": {
+        "$ago": "2d"
+       },
+       "updatedAt": {
+        "$ago": "2d"
+       }
+      },
+      {
+       "id": "k5",
+       "projectId": null,
+       "title": "Swap the date library",
+       "kind": "code",
+       "modelId": "llamacpp/Qwen3.8-Coder-30B-Q4",
+       "mode": "ask",
+       "workspace": "D:\\Projects\\family-site",
+       "createdAt": {
+        "$ago": "5d"
+       },
+       "updatedAt": {
+        "$ago": "5d"
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/projects",
+     "method": "GET",
+     "json": []
+    },
+    {
+     "url": "**/api/project-facts*",
+     "method": "GET",
+     "json": {
+      "facts": [
+       {
+        "id": "f1",
+        "family": "test",
+        "text": "Tests run with pnpm test, not npm test",
+        "state": "active",
+        "confirmations": 4
+       },
+       {
+        "id": "f2",
+        "family": "tool",
+        "text": "No python on this computer; scripts in node",
+        "state": "active",
+        "confirmations": 3
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/self-work",
+     "method": "GET",
+     "json": {
+      "run": null
+     }
+    },
+    {
+     "url": "**/api/self-work/folder",
+     "method": "GET",
+     "json": {
+      "folder": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".code-home"
+    },
+    {
+     "wait": ".code-recent"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  }
+ ]
+}
