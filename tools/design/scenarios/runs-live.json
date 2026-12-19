@@ -1,0 +1,742 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-19T09:00:00Z",
+ "boards": [
+  {
+   "id": "RunsLiveSteps",
+   "title": "ריצות › ריצה פעילה: \"3/7 שלבים\" והשלב הנוכחי בשורה ובצד, מה הכלי עושה עכשיו, והעריכות המצטברות (2 קבצים +89 −5)",
+   "titleEn": "Runs › a working run: \"3/7 steps\" and the current step in the row and the side, what the tool does now, and the cumulative edits (2 files +89 −5)",
+   "route": "#/runs/c-r0610",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/runs?limit=200",
+     "json": [
+      {
+       "id": "c-r0610",
+       "conversationId": "c-r0610",
+       "title": "בדיקות לנתב המודלים",
+       "executor": "ghostcli",
+       "model": "ghostcli/claude-fable-5.2",
+       "taskId": "r0610",
+       "branch": "gcli/r0610",
+       "state": "working",
+       "startedAt": {
+        "$agoMs": "18m"
+       },
+       "updatedAt": {
+        "$ago": "20s"
+       },
+       "steps": {
+        "done": 3,
+        "total": 7,
+        "current": "כותב את הבדיקות למקרה בלי מכסה"
+       },
+       "lastStep": {
+        "tool": "edit_file",
+        "target": "packages/core/src/router.test.ts",
+        "at": {
+         "$agoMs": "20s"
+        }
+       }
+      },
+      {
+       "id": "c-r0611",
+       "conversationId": "c-r0611",
+       "title": "ניקוי קבצים זמניים בתיקיית הבנייה",
+       "executor": "opencode",
+       "model": "opencode-go/mimo-v2.6-pro",
+       "taskId": "r0611",
+       "branch": "gcli/r0611",
+       "state": "approval",
+       "startedAt": {
+        "$agoMs": "18m"
+       },
+       "updatedAt": {
+        "$ago": "20s"
+       },
+       "steps": {
+        "done": 5,
+        "total": 6,
+        "current": "מוחק את תיקיית הפלט הישנה"
+       },
+       "lastStep": {
+        "tool": "run_command",
+        "target": "rm -r dist-old",
+        "at": {
+         "$agoMs": "2m"
+        }
+       }
+      },
+      {
+       "id": "c-r0612",
+       "conversationId": "c-r0612",
+       "title": "תרגום הודעות השגיאה לעברית",
+       "executor": "ghostcli",
+       "model": "ghostcli/claude-fable-5.2",
+       "taskId": "r0612",
+       "branch": "gcli/r0612",
+       "state": "done",
+       "startedAt": {
+        "$agoMs": "18m"
+       },
+       "updatedAt": {
+        "$ago": "20s"
+       },
+       "steps": {
+        "done": 4,
+        "total": 4
+       },
+       "lastStep": {
+        "tool": "run_command",
+        "target": "pnpm -s test",
+        "at": {
+         "$agoMs": "40m"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/runs/c-r0610/transcript",
+     "json": {
+      "lines": [
+       {
+        "role": "user",
+        "text": "משימה: בדיקות לנתב המודלים. מותר לשנות רק packages/core/src/."
+       },
+       {
+        "role": "tool",
+        "text": "read_file packages/core/src/router.ts"
+       },
+       {
+        "role": "assistant",
+        "text": "אני מוסיף בדיקה לכל דרך: מכסה מלאה, בלי מכסה, וספק שלא עונה."
+       },
+       {
+        "role": "tool",
+        "text": "edit_file packages/core/src/router.test.ts"
+       }
+      ],
+      "activity": {
+       "approvals": [],
+       "changes": [
+        {
+         "path": "packages/core/src/router.test.ts",
+         "added": 86,
+         "removed": 4
+        },
+        {
+         "path": "packages/core/src/router.ts",
+         "added": 3,
+         "removed": 1
+        }
+       ],
+       "current": "edit_file packages/core/src/router.test.ts",
+       "receipt": false
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".runs-line"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "RunsLiveApproval",
+   "title": "ריצות › ריצה שמחכה לאישור: כרטיס האישור של הפקודה (מחיקת תיקייה) בתוך הריצה, בלי לעבור לצ'אט",
+   "titleEn": "Runs › a run waiting for approval: the command's approval card (removing a folder) inside the run, without going to the chat",
+   "route": "#/runs/c-r0611",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/runs?limit=200",
+     "json": [
+      {
+       "id": "c-r0610",
+       "conversationId": "c-r0610",
+       "title": "בדיקות לנתב המודלים",
+       "executor": "ghostcli",
+       "model": "ghostcli/claude-fable-5.2",
+       "taskId": "r0610",
+       "branch": "gcli/r0610",
+       "state": "working",
+       "startedAt": {
+        "$agoMs": "18m"
+       },
+       "updatedAt": {
+        "$ago": "20s"
+       },
+       "steps": {
+        "done": 3,
+        "total": 7,
+        "current": "כותב את הבדיקות למקרה בלי מכסה"
+       },
+       "lastStep": {
+        "tool": "edit_file",
+        "target": "packages/core/src/router.test.ts",
+        "at": {
+         "$agoMs": "20s"
+        }
+       }
+      },
+      {
+       "id": "c-r0611",
+       "conversationId": "c-r0611",
+       "title": "ניקוי קבצים זמניים בתיקיית הבנייה",
+       "executor": "opencode",
+       "model": "opencode-go/mimo-v2.6-pro",
+       "taskId": "r0611",
+       "branch": "gcli/r0611",
+       "state": "approval",
+       "startedAt": {
+        "$agoMs": "18m"
+       },
+       "updatedAt": {
+        "$ago": "20s"
+       },
+       "steps": {
+        "done": 5,
+        "total": 6,
+        "current": "מוחק את תיקיית הפלט הישנה"
+       },
+       "lastStep": {
+        "tool": "run_command",
+        "target": "rm -r dist-old",
+        "at": {
+         "$agoMs": "2m"
+        }
+       }
+      },
+      {
+       "id": "c-r0612",
+       "conversationId": "c-r0612",
+       "title": "תרגום הודעות השגיאה לעברית",
+       "executor": "ghostcli",
+       "model": "ghostcli/claude-fable-5.2",
+       "taskId": "r0612",
+       "branch": "gcli/r0612",
+       "state": "done",
+       "startedAt": {
+        "$agoMs": "18m"
+       },
+       "updatedAt": {
+        "$ago": "20s"
+       },
+       "steps": {
+        "done": 4,
+        "total": 4
+       },
+       "lastStep": {
+        "tool": "run_command",
+        "target": "pnpm -s test",
+        "at": {
+         "$agoMs": "40m"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/runs/c-r0611/transcript",
+     "json": {
+      "lines": [
+       {
+        "role": "user",
+        "text": "משימה: בדיקות לנתב המודלים. מותר לשנות רק packages/core/src/."
+       },
+       {
+        "role": "tool",
+        "text": "read_file packages/core/src/router.ts"
+       },
+       {
+        "role": "assistant",
+        "text": "אני מוסיף בדיקה לכל דרך: מכסה מלאה, בלי מכסה, וספק שלא עונה."
+       },
+       {
+        "role": "tool",
+        "text": "edit_file packages/core/src/router.test.ts"
+       }
+      ],
+      "activity": {
+       "approvals": [
+        {
+         "seq": 9,
+         "at": {
+          "$ago": "2m"
+         },
+         "type": "approval_request",
+         "requestId": "q1",
+         "callId": "k1",
+         "name": "run_command",
+         "input": {
+          "command": "rm -r dist-old"
+         },
+         "reason": "פקודה שמוחקת קבצים צריכה את האישור שלך.",
+         "folder": "D:/Work/Site"
+        }
+       ],
+       "changes": [],
+       "current": "run_command rm -r dist-old",
+       "receipt": false
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".runs-line"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "RunsLiveReceipt",
+   "title": "ריצות › ריצה שהסתיימה: \"שינויים · 2 קבצים\" כקבלה, בלי שורת התקדמות",
+   "titleEn": "Runs › a finished run: \"Changes · 2 files\" as a receipt, with no progress line",
+   "route": "#/runs/c-r0612",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/runs?limit=200",
+     "json": [
+      {
+       "id": "c-r0610",
+       "conversationId": "c-r0610",
+       "title": "בדיקות לנתב המודלים",
+       "executor": "ghostcli",
+       "model": "ghostcli/claude-fable-5.2",
+       "taskId": "r0610",
+       "branch": "gcli/r0610",
+       "state": "working",
+       "startedAt": {
+        "$agoMs": "18m"
+       },
+       "updatedAt": {
+        "$ago": "20s"
+       },
+       "steps": {
+        "done": 3,
+        "total": 7,
+        "current": "כותב את הבדיקות למקרה בלי מכסה"
+       },
+       "lastStep": {
+        "tool": "edit_file",
+        "target": "packages/core/src/router.test.ts",
+        "at": {
+         "$agoMs": "20s"
+        }
+       }
+      },
+      {
+       "id": "c-r0611",
+       "conversationId": "c-r0611",
+       "title": "ניקוי קבצים זמניים בתיקיית הבנייה",
+       "executor": "opencode",
+       "model": "opencode-go/mimo-v2.6-pro",
+       "taskId": "r0611",
+       "branch": "gcli/r0611",
+       "state": "approval",
+       "startedAt": {
+        "$agoMs": "18m"
+       },
+       "updatedAt": {
+        "$ago": "20s"
+       },
+       "steps": {
+        "done": 5,
+        "total": 6,
+        "current": "מוחק את תיקיית הפלט הישנה"
+       },
+       "lastStep": {
+        "tool": "run_command",
+        "target": "rm -r dist-old",
+        "at": {
+         "$agoMs": "2m"
+        }
+       }
+      },
+      {
+       "id": "c-r0612",
+       "conversationId": "c-r0612",
+       "title": "תרגום הודעות השגיאה לעברית",
+       "executor": "ghostcli",
+       "model": "ghostcli/claude-fable-5.2",
+       "taskId": "r0612",
+       "branch": "gcli/r0612",
+       "state": "done",
+       "startedAt": {
+        "$agoMs": "18m"
+       },
+       "updatedAt": {
+        "$ago": "20s"
+       },
+       "steps": {
+        "done": 4,
+        "total": 4
+       },
+       "lastStep": {
+        "tool": "run_command",
+        "target": "pnpm -s test",
+        "at": {
+         "$agoMs": "40m"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/runs/c-r0612/transcript",
+     "json": {
+      "lines": [
+       {
+        "role": "user",
+        "text": "משימה: בדיקות לנתב המודלים. מותר לשנות רק packages/core/src/."
+       },
+       {
+        "role": "tool",
+        "text": "read_file packages/core/src/router.ts"
+       },
+       {
+        "role": "assistant",
+        "text": "אני מוסיף בדיקה לכל דרך: מכסה מלאה, בלי מכסה, וספק שלא עונה."
+       },
+       {
+        "role": "tool",
+        "text": "edit_file packages/core/src/router.test.ts"
+       }
+      ],
+      "activity": {
+       "approvals": [],
+       "changes": [
+        {
+         "path": "packages/shared/src/errors.ts",
+         "added": 41,
+         "removed": 12
+        },
+        {
+         "path": "apps/web/src/i18n.ts",
+         "added": 18,
+         "removed": 0
+        }
+       ],
+       "receipt": true
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".runs-line"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "RunsLiveStale",
+   "title": "ריצות › עדכון הריצה נכשל (500): "עדכון הריצה נכשל" בראש הריצה, וכרטיסי אישור לא מוצגים עד שהעדכון חוזר",
+   "titleEn": "Runs › refreshing the run failed (500): "Could not refresh this run" at the top, and no approval cards until it refreshes again",
+   "route": "#/runs/c-r0610",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/runs?limit=200",
+     "json": [
+      {
+       "id": "c-r0610",
+       "conversationId": "c-r0610",
+       "title": "בדיקות לנתב המודלים",
+       "executor": "ghostcli",
+       "model": "ghostcli/claude-fable-5.2",
+       "taskId": "r0610",
+       "branch": "gcli/r0610",
+       "state": "working",
+       "startedAt": {
+        "$agoMs": "18m"
+       },
+       "updatedAt": {
+        "$ago": "20s"
+       },
+       "steps": {
+        "done": 3,
+        "total": 7,
+        "current": "כותב את הבדיקות למקרה בלי מכסה"
+       },
+       "lastStep": {
+        "tool": "edit_file",
+        "target": "packages/core/src/router.test.ts",
+        "at": {
+         "$agoMs": "20s"
+        }
+       }
+      },
+      {
+       "id": "c-r0611",
+       "conversationId": "c-r0611",
+       "title": "ניקוי קבצים זמניים בתיקיית הבנייה",
+       "executor": "opencode",
+       "model": "opencode-go/mimo-v2.6-pro",
+       "taskId": "r0611",
+       "branch": "gcli/r0611",
+       "state": "approval",
+       "startedAt": {
+        "$agoMs": "18m"
+       },
+       "updatedAt": {
+        "$ago": "20s"
+       },
+       "steps": {
+        "done": 5,
+        "total": 6,
+        "current": "מוחק את תיקיית הפלט הישנה"
+       },
+       "lastStep": {
+        "tool": "run_command",
+        "target": "rm -r dist-old",
+        "at": {
+         "$agoMs": "2m"
+        }
+       }
+      },
+      {
+       "id": "c-r0612",
+       "conversationId": "c-r0612",
+       "title": "תרגום הודעות השגיאה לעברית",
+       "executor": "ghostcli",
+       "model": "ghostcli/claude-fable-5.2",
+       "taskId": "r0612",
+       "branch": "gcli/r0612",
+       "state": "done",
+       "startedAt": {
+        "$agoMs": "18m"
+       },
+       "updatedAt": {
+        "$ago": "20s"
+       },
+       "steps": {
+        "done": 4,
+        "total": 4
+       },
+       "lastStep": {
+        "tool": "run_command",
+        "target": "pnpm -s test",
+        "at": {
+         "$agoMs": "40m"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/runs/c-r0610/transcript",
+     "status": 500,
+     "json": {
+      "error": "boom"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".runs [role=alert], [role=alert]"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "RunsLiveStepsEn",
+   "title": "ריצות › ריצה פעילה (אנגלית): שלבים, השלב הנוכחי והעריכות",
+   "titleEn": "Runs › a working run (English): steps, the current step and the edits",
+   "route": "#/runs/c-r0610",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/runs?limit=200",
+     "json": [
+      {
+       "id": "c-r0610",
+       "conversationId": "c-r0610",
+       "title": "Tests for the model router",
+       "executor": "ghostcli",
+       "model": "ghostcli/claude-fable-5.2",
+       "taskId": "r0610",
+       "branch": "gcli/r0610",
+       "state": "working",
+       "startedAt": {
+        "$agoMs": "18m"
+       },
+       "updatedAt": {
+        "$ago": "20s"
+       },
+       "steps": {
+        "done": 3,
+        "total": 7,
+        "current": "Writing the tests for the no-quota case"
+       },
+       "lastStep": {
+        "tool": "edit_file",
+        "target": "packages/core/src/router.test.ts",
+        "at": {
+         "$agoMs": "20s"
+        }
+       }
+      },
+      {
+       "id": "c-r0611",
+       "conversationId": "c-r0611",
+       "title": "Clearing temporary files in the build folder",
+       "executor": "opencode",
+       "model": "opencode-go/mimo-v2.6-pro",
+       "taskId": "r0611",
+       "branch": "gcli/r0611",
+       "state": "approval",
+       "startedAt": {
+        "$agoMs": "18m"
+       },
+       "updatedAt": {
+        "$ago": "20s"
+       },
+       "steps": {
+        "done": 5,
+        "total": 6,
+        "current": "Removing the old output folder"
+       },
+       "lastStep": {
+        "tool": "run_command",
+        "target": "rm -r dist-old",
+        "at": {
+         "$agoMs": "2m"
+        }
+       }
+      },
+      {
+       "id": "c-r0612",
+       "conversationId": "c-r0612",
+       "title": "Hebrew for the error messages",
+       "executor": "ghostcli",
+       "model": "ghostcli/claude-fable-5.2",
+       "taskId": "r0612",
+       "branch": "gcli/r0612",
+       "state": "done",
+       "startedAt": {
+        "$agoMs": "18m"
+       },
+       "updatedAt": {
+        "$ago": "20s"
+       },
+       "steps": {
+        "done": 4,
+        "total": 4
+       },
+       "lastStep": {
+        "tool": "run_command",
+        "target": "pnpm -s test",
+        "at": {
+         "$agoMs": "40m"
+        }
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/runs/c-r0610/transcript",
+     "json": {
+      "lines": [
+       {
+        "role": "user",
+        "text": "Task: tests for the model router. Only packages/core/src/ may change."
+       },
+       {
+        "role": "tool",
+        "text": "read_file packages/core/src/router.ts"
+       },
+       {
+        "role": "assistant",
+        "text": "I am adding a test for each path: full quota, no quota, and a provider that does not answer."
+       },
+       {
+        "role": "tool",
+        "text": "edit_file packages/core/src/router.test.ts"
+       }
+      ],
+      "activity": {
+       "approvals": [],
+       "changes": [
+        {
+         "path": "packages/core/src/router.test.ts",
+         "added": 86,
+         "removed": 4
+        },
+        {
+         "path": "packages/core/src/router.ts",
+         "added": 3,
+         "removed": 1
+        }
+       ],
+       "current": "edit_file packages/core/src/router.test.ts",
+       "receipt": false
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".runs-line"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  }
+ ]
+}
