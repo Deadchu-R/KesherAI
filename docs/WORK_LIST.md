@@ -1759,3 +1759,7 @@ The 29.11 scan already covered 9c04349..6b276393; this one read 6b276393..origin
 
 ### Highlight-to-edit popover in docs (X-31, A4)
 - ✅ 14.12 SpanEdit component in `apps/web/src/SpanEdit.tsx`: selection in a doc or code page shows an "Edit this" bubble (floating above on desktop, bottom sheet on phone), Ctrl/Cmd+K opens the instruction box, quick actions (shorter, clearer, translate he↔en, fix grammar) skip it, the model rewrites only the span via `POST /api/span-edit` (shared `spanContext`, `appliedSpan`, `undoSpan`, `wordDiff`, `bubblePlace`, `QUICK_ACTIONS` in `packages/shared/src/span-edit.ts`), answer streams as a word diff with Accept / Reject / Try again, Accept saves a new version, Undo restores the old span text. Hebrew and English texts throughout (`L(he, en)`). Shared logic covered by `packages/shared/src/span-edit.test.ts`; no untested pure exports in the component itself (project pattern: apps/web tests are pure-logic node:test, not React renders).
+
+### Progress notification system (r-20261127-09 T12)
+- ✅ 20.12 Already done, nothing changed: `packages/core/src/inbox-progress.ts` (ProgressTicker, textBar, progressNote; tests in `inbox-progress.test.ts`) sends one live per-id progress notification to the phone from `inbox-runner.ts`; `external-agents.ts` reuses it for helper runs; Android side in `KesherBackgroundPlugin.java`.
+- ⬜ Left: the live Claude-helper endpoint (POST /api/agents/external) is tracked above.
