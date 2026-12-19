@@ -245,3 +245,55 @@ test("packOrm: packs three channels correctly, missing channels default to white
     assert.equal(empty[i + 3], 255);
   }
 });
+
+test("texture_map tool: seamless, normal (OpenGL by default, DirectX on ask), orm packing and its checks", async () => {
+  const { textureMap } = await import("./texture-tools.js");
+  const S = 4;
+  // Each id decodes to a flat grey of its own level; "ramp" rises toward the top of the picture (smaller y).
+  const level: Record<string, number> = { a: 10, r: 20, m: 30, ramp: -1, small: 40 };
+  const bytes = new Map<Uint8Array, string>();
+  const saved: Array<{ meta: Record<string, unknown> }> = [];
+  let last: Uint8ClampedArray | undefined;
+  const io = {
+    load: async (ref: string) => {
+      if (!(ref in level)) return undefined;
+      const data = new Uint8Array(8);
+      bytes.set(data, ref);
+      return { data, mimeType: "image/png", parent: { id: ref, meta: { version: 1 } } };
+    },
+    save: async (_d: Uint8Array, _m: string, meta: Record<string, unknown>) => { saved.push({ meta }); return { id: `n${saved.length}` }; },
+  };
+  const codec: PixelCodec = {
+    decode: async (b) => {
+      const id = bytes.get(b)!, size = id === "small" ? 2 : S, d = new Uint8ClampedArray(size * size * 4);
+      for (let i = 0; i < size * size; i++) { const v = id === "ramp" ? 200 - 40 * Math.floor(i / size) : level[id]!; d.set([v, v, v, 255], i * 4); }
+      return { data: d, width: size, height: size };
+    },
+    encode: async (d) => { last = d; return new Uint8Array(8); },
+  };
+  const run = (input: Record<string, unknown>) => textureMap(input, io, codec);
+
+  const orm = await run({ op: "orm", ao: "a", roughness: "r", metallic: "m" });
+  assert.deepEqual(orm.assetIds, ["n1"]);
+  assert.deepEqual([...last!.slice(0, 4)], [10, 20, 30, 255]);
+  assert.equal(saved[0]!.meta.op, "texture-orm");
+  await run({ op: "orm", roughness: "r" });
+  assert.deepEqual([...last!.slice(0, 4)], [255, 20, 255, 255]);
+  assert.match((await run({ op: "orm" })).output, /at least one/);
+  assert.match((await run({ op: "orm", ao: "a", metallic: "small" })).output, /same size/);
+
+  // A height rising toward the top: in OpenGL style (Unity) the normal leans down the picture, so green is low.
+  await run({ op: "normal", image: "ramp" });
+  const gl = last![S * 4 + 1]!;
+  assert.ok(gl < 128, `green ${gl}`);
+  await run({ op: "normal", image: "ramp", directx: true });
+  assert.equal(last![S * 4 + 1]!, 255 - gl);
+  assert.equal(saved.at(-1)!.meta.normal, "directx");
+  assert.match((await run({ op: "normal", image: "ramp", strength: 0 })).output, /strength/);
+
+  await run({ op: "seamless", image: "a" });
+  assert.deepEqual([...last!.slice(0, 4)], [10, 10, 10, 255]);
+  assert.equal(saved.at(-1)!.meta.version, 2);
+  assert.match((await run({ op: "blur", image: "a" })).output, /Unknown op/);
+  assert.match((await run({ op: "seamless", image: "zz" })).output, /No picture/);
+});

@@ -14,7 +14,7 @@ import type { Translator } from "./translate.js";
 import type { QuickServices } from "./chat-quick-actions.js";
 import { PBR_NOTE, pbrTools } from "./pbr-tools.js";
 import { editImageTool } from "./image-tools.js";
-import { TEXTURE_DENOISE_NOTE, textureDenoiseTool } from "./texture-tools.js";
+import { TEXTURE_DENOISE_NOTE, TEXTURE_MAP_NOTE, textureDenoiseTool, textureMapTool } from "./texture-tools.js";
 import { EFFECT_IMAGE_NOTE, effectImageTool } from "./image-effect-tools.js";
 import { STYLE_IMAGE_NOTE, styleImageTool } from "./image-style-tools.js";
 import { HEAL_IMAGE_NOTE, healImageTool } from "./image-retouch-tools.js";
@@ -153,6 +153,9 @@ export function mediaTools(deps: ConversationDeps, quick: () => QuickServices = 
   if (on("images")) {
     notes.push("edit_image changes a picture already made or attached (crop, rotate, resize, repaint an area) and saves a new version; use it instead of generate_image when the user wants the same picture changed.");
     tools.push(editImageTool(deps, () => (usable(active) ? active : undefined)));
+    // Game-texture maps (seamless tile, normal from height, ORM pack): pure maths, no plugin or model needed (X-5).
+    tools.push(textureMapTool(deps));
+    notes.push(TEXTURE_MAP_NOTE);
     // The picture editor's Texture mode denoise (only while that plugin is active; its module loads at the first call).
     const texMod = deps.plugins?.fileOf("image-editor", "ui/texture-denoise.js");
     if (texMod) {
