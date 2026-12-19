@@ -536,6 +536,13 @@ export function PluginFrame({ pluginId, file, title, conversationId, onInsertPro
           if (!unity) throw new Error("This page was not opened with a Unity scene.");
           return api<{ queued: number; waiting: number }>("/api/unity/scene", { method: "POST", body: { project: unity.project, scene: unity.scene, moves: p.moves } });
         }
+        // The queued moves written into the scene now when Unity is closed (after a game checkpoint); when Unity is
+        // open, its package applies them as one undo step (the answer says which).
+        case "unity.applyMoves": {
+          need("model");
+          if (!unity) throw new Error("This page was not opened with a Unity scene.");
+          return api<{ mode: string; done: number; waiting: number; message: { en: string; he: string } }>("/api/unity/scene/apply", { method: "POST", body: { project: unity.project, scene: unity.scene } });
+        }
         // A file of the plugin's own folder as bytes (its page may not fetch; the sound editor's instrument samples).
         case "own.file": {
           const path = String(p.path ?? "");

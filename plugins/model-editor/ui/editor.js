@@ -1185,6 +1185,9 @@ async function saveUnity() {
   try {
     const r = await kesher.call("unity.saveScene", { moves });
     model.traverse((o) => { if (o.userData.unity) o.userData.unity.from = toUnity(o); });
+    // Unity closed: written into the scene now, after a game checkpoint. Unity open: its package takes them (one Ctrl+Z).
+    const a = await kesher.call("unity.applyMoves").catch(() => undefined);
+    if (a?.message) return msg(he ? a.message.he : a.message.en);
     msg(`${T("unityQueued", "Waiting for Unity")}: ${r.queued} · ${T("unityHow", "Unity takes them in when the scene is open (one Ctrl+Z)")}`);
   } catch (e) { msg(e.message, true); } finally { busy(""); }
 }
