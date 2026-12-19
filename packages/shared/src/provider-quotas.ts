@@ -88,6 +88,32 @@ export interface ProviderQuota {
   offWhy?: QuotaOffWhy;
   /** Where its waiting work went while it was out of quota (the quota failover): each executor's name and how many tasks. */
   movedTo?: Array<{ name: string; tasks: number }>;
+  /** Live telemetry the PC measured for this provider (TTFT, tokens/s, errors, cache). Absent when nothing was seen. */
+  telemetry?: ProviderTelemetry;
+}
+
+/** One provider's live telemetry as the hub shows it. Numbers only, no text. */
+export interface ProviderTelemetry {
+  /** Time-to-first-token p50 in milliseconds. */
+  ttftP50Ms?: number;
+  /** Time-to-first-token p95 in milliseconds. */
+  ttftP95Ms?: number;
+  /** Effective output tokens per second (measured over recent calls). */
+  effectiveTps?: number;
+  /** Count of HTTP 429 answers in the window. */
+  error429?: number;
+  /** Count of HTTP 5xx answers in the window. */
+  error5xx?: number;
+  /** Prompt-cache hit ratio, 0..1. */
+  cacheHitRatio?: number;
+  /** Z.AI peak-hours multiplier (1 = off-peak). */
+  zaiPeakMultiplier?: number;
+  /** OpenCode Go 5-hour pacing share used (0..1). */
+  opencode5hPace?: number;
+  /** OpenCode Go weekly pacing share used (0..1). */
+  opencodeWeeklyPace?: number;
+  /** When these numbers were read (ms since epoch). */
+  at?: number;
 }
 
 /** Why a row is off. */
@@ -415,6 +441,51 @@ function cleanBar(x: unknown): QuotaBar | null {
   return { label, ...opt("left", left), ...opt("used", n0(b.used)), ...opt("limit", n0(b.limit) || undefined), ...opt("resetAt", n0(b.resetAt) || undefined), ...opt("pace", typeof b.pace === "number" && Number.isFinite(b.pace) && b.pace > 0 ? Math.min(1, b.pace) : undefined), ...opt("outAt", n0(b.outAt) || undefined) };
 }
 
+/** A finite non-negative number, or undefined. */
+const nFin = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
+/** A share clamped to 0..1, or undefined. */
+const share = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : undefined);
+
+function cleanTelemetry(x: unknown): ProviderTelemetry | undefined {
+  if (!x || typeof x !== "object") return undefined;
+  const t = x as Record<string, unknown>;
+  const ttftP50Ms = nFin(t.ttftP50Ms);
+  const ttftP95Ms = nFin(t.ttftP95Ms);
+  const effectiveTps = nFin(t.effectiveTps);
+  const error429 = n0(t.error429);
+  const error5xx = n0(t.error5xx);
+  const cacheHitRatio = share(t.cacheHitRatio);
+  const zaiPeakMultiplier = nFin(t.zaiPeakMultiplier);
+  const opencode5hPace = share(t.opencode5hPace);
+  const opencodeWeeklyPace = share(t.opencodeWeeklyPace);
+  const at = n0(t.at);
+  if (
+    ttftP50Ms === undefined &&
+    ttftP95Ms === undefined &&
+    effectiveTps === undefined &&
+    error429 === undefined &&
+    error5xx === undefined &&
+    cacheHitRatio === undefined &&
+    zaiPeakMultiplier === undefined &&
+    opencode5hPace === undefined &&
+    opencodeWeeklyPace === undefined &&
+    at === undefined
+  )
+    return undefined;
+  return {
+    ...opt("ttftP50Ms", ttftP50Ms),
+    ...opt("ttftP95Ms", ttftP95Ms),
+    ...opt("effectiveTps", effectiveTps),
+    ...opt("error429", error429),
+    ...opt("error5xx", error5xx),
+    ...opt("cacheHitRatio", cacheHitRatio),
+    ...opt("zaiPeakMultiplier", zaiPeakMultiplier),
+    ...opt("opencode5hPace", opencode5hPace),
+    ...opt("opencodeWeeklyPace", opencodeWeeklyPace),
+    ...opt("at", at),
+  };
+}
+
 /**
  * The strict reader of a quotas snapshot from untrusted input: known kinds and states only, short one-line texts,
  * whole numbers, shares clamped to 0..1, at most {@link QUOTA_LIMITS} rows and bars. A bad row is dropped.
@@ -456,8 +527,9 @@ export function cleanProviderQuotas(x: unknown): ProviderQuota[] {
       ...opt("model", model || undefined),
       ...opt("readAt", n0(q.readAt) || undefined),
       ...opt("offWhy", OFF_WHY.includes(q.offWhy as QuotaOffWhy) ? (q.offWhy as QuotaOffWhy) : undefined),
-      ...opt("movedTo", cleanMoves(q.movedTo)),
-    });
+              ...opt("movedTo", cleanMoves(q.movedTo)),
+              ...opt("telemetry", cleanTelemetry(q.telemetry)),
+            });
   }
   return out;
 }

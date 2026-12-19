@@ -110,8 +110,31 @@ function row(q: ProviderQuota, now: number): HTMLElement {
     counts(q),
     q.movedTo?.length ? h("div", { class: "xs q-moved", dir: "auto" }, L("↪ העבודה עברה ל: ", "↪ Its work went to: "), q.movedTo.map((m) => L(`${m.name} (${m.tasks} משימות)`, `${m.name} (${m.tasks} ${m.tasks === 1 ? "task" : "tasks"})`)).join(" · ")) : null,
     q.lastRateLimitAt ? h("div", { class: "xs mut" }, L(`הגבלת קצב אחרונה ${ago(q.lastRateLimitAt, now)}`, `Last rate limit ${ago(q.lastRateLimitAt, now)}`)) : null,
-    !q.bars.length && !q.offWhy && q.kind !== "local" && q.kind !== "ghostcli" ? h("div", { class: "xs mut" }, q.state === "unknown" ? L("המחשב עוד לא קרא את המכסה", "The PC has not read its quota yet") : L("אין מכסה מדווחת", "No quota reported")) : null,
-    h("div", { class: "xs mut q-age" }, q.readAt ? L(`נקרא ${ago(q.readAt, now)}`, `Read ${ago(q.readAt, now)}`) : L("לא נקרא", "Not read")),
+          q.telemetry
+            ? h(
+                "div",
+                { class: "xs q-telemetry", dir: "auto" },
+                L("📈 ", "📈 "),
+                typeof q.telemetry.ttftP50Ms === "number" || typeof q.telemetry.ttftP95Ms === "number"
+                  ? L(`TTFT p50=${q.telemetry.ttftP50Ms ?? "?"} ms · p95=${q.telemetry.ttftP95Ms ?? "?"} ms`, `TTFT p50=${q.telemetry.ttftP50Ms ?? "?"} ms · p95=${q.telemetry.ttftP95Ms ?? "?"} ms`)
+                  : null,
+                typeof q.telemetry.effectiveTps === "number" ? L(` · ${q.telemetry.effectiveTps.toFixed(1)} tok/s`, ` · ${q.telemetry.effectiveTps.toFixed(1)} tok/s`) : null,
+                typeof q.telemetry.error429 === "number" || typeof q.telemetry.error5xx === "number"
+                  ? L(` · 429=${q.telemetry.error429 ?? 0} · 5xx=${q.telemetry.error5xx ?? 0}`, ` · 429=${q.telemetry.error429 ?? 0} · 5xx=${q.telemetry.error5xx ?? 0}`)
+                  : null,
+                typeof q.telemetry.cacheHitRatio === "number" ? L(` · cache ${(q.telemetry.cacheHitRatio * 100).toFixed(0)}%`, ` · cache ${(q.telemetry.cacheHitRatio * 100).toFixed(0)}%`) : null,
+                typeof q.telemetry.zaiPeakMultiplier === "number" ? L(` · Z.AI peak ×${q.telemetry.zaiPeakMultiplier.toFixed(2)}`, ` · Z.AI peak ×${q.telemetry.zaiPeakMultiplier.toFixed(2)}`) : null,
+                typeof q.telemetry.opencode5hPace === "number" || typeof q.telemetry.opencodeWeeklyPace === "number"
+                  ? L(
+                      ` · OpenCode Go 5h=${typeof q.telemetry.opencode5hPace === "number" ? `${(q.telemetry.opencode5hPace * 100).toFixed(0)}%` : "?"} weekly=${typeof q.telemetry.opencodeWeeklyPace === "number" ? `${(q.telemetry.opencodeWeeklyPace * 100).toFixed(0)}%` : "?"}`,
+                      ` · OpenCode Go 5h=${typeof q.telemetry.opencode5hPace === "number" ? `${(q.telemetry.opencode5hPace * 100).toFixed(0)}%` : "?"} weekly=${typeof q.telemetry.opencodeWeeklyPace === "number" ? `${(q.telemetry.opencodeWeeklyPace * 100).toFixed(0)}%` : "?"}`,
+                    )
+                  : null,
+                q.telemetry.at ? L(` (${ago(q.telemetry.at, now)})`, ` (${ago(q.telemetry.at, now)})`) : null,
+              )
+            : null,
+          !q.bars.length && !q.offWhy && q.kind !== "local" && q.kind !== "ghostcli" ? h("div", { class: "xs mut" }, q.state === "unknown" ? L("המחשב עוד לא קרא את המכסה", "The PC has not read its quota yet") : L("אין מכסה מדווחת", "No quota reported")) : null,
+          h("div", { class: "xs mut q-age" }, q.readAt ? L(`נקרא ${ago(q.readAt, now)}`, `Read ${ago(q.readAt, now)}`) : L("לא נקרא", "Not read")),
   );
 }
 
