@@ -2007,7 +2007,7 @@ export class TaskInbox {
    * @returns true when it ran (false: a task is running; tried again at the next loop tick).
    */
   async gcIdleOnce(): Promise<boolean> {
-    const busy = !!this.active || this.claudeStops.size > 0 ||!!this.codexStop || !!this.opencodeStop || !!this.geminiCodeStop || this.ghostcliStops.size > 0 || this.pool.busyCount > 0;
+    const busy = !!this.active || this.claudeStops.size > 0 || !!this.codexStop || !!this.opencodeStop || !!this.geminiCodeStop || this.ghostcliStops.size > 0 || this.pool.busyCount > 0;
     if (busy) return false;
     const t0 = Date.now();
     const r = await this.d.git(this.repo(), ["-c", "gc.auto=6700", "-c", "gc.autoDetach=false", "gc", "--auto", "--quiet"], 30 * 60_000);
@@ -2192,7 +2192,7 @@ export class TaskInbox {
     if (this.loopTimer) clearInterval(this.loopTimer);
     this.loopTimer = undefined;
     this.geminiStop?.abort();
-    for (const r of [...this.claudeStops.values(), this.opencodeStop,...this.ghostcliStops.values(), this.geminiCodeStop, this.codexStop]) {
+    for (const r of [...this.claudeStops.values(), this.opencodeStop, ...this.ghostcliStops.values(), this.geminiCodeStop, this.codexStop]) {
       if (!r) continue;
       r.why = "stop";
       r.ctl.abort();
@@ -3969,7 +3969,7 @@ export class TaskInbox {
     const c = this.claudeCache.check ?? { installed: false };
     const no = this.claudeBlocked();
     // "Another task is running" is not a block to show on the card.
-    const blocked = no && !this.claudeFull() ?{ why: no.msg, ...(no.until ? { until: no.until } : {}) } : undefined;
+    const blocked = no && !this.claudeFull() ? { why: no.msg, ...(no.until ? { until: no.until } : {}) } : undefined;
     return { ...c, used: this.claudeToday().used, ...(this.claudeToday().tokens ? { tokensToday: this.claudeToday().tokens } : {}), ...(this.claudeCache.quota ? { quota: this.claudeCache.quota } : {}), ...(blocked ? { blocked } : {}), ...(this.claudeCache.checkedAt ? { checkedAt: this.claudeCache.checkedAt } : {}) };
   }
 
@@ -5733,7 +5733,7 @@ export class TaskInbox {
       this.byHand.add(t.id);
       if (t.status === "deferred-quota") delete t.retryAt;
       if (t.runBy === "claude") delete t.runAsk;
-      t.note = t.runBy === "ghostcli" ? "Next for GhostCLI." : t.runBy === "gemini-code" ? "Next for Gemini code." : t.runBy === "codex" ? "Next for Codex." : t.runBy === "claude" ? (this.claudeFull() ? "Queued for Claude Code: it starts by itself when a running task ends.": "Next for Claude Code.") : "Next for OpenCode Go.";
+      t.note = t.runBy === "ghostcli" ? "Next for GhostCLI." : t.runBy === "gemini-code" ? "Next for Gemini code." : t.runBy === "codex" ? "Next for Codex." : t.runBy === "claude" ? (this.claudeFull() ? "Queued for Claude Code: it starts by itself when a running task ends." : "Next for Claude Code.") : "Next for OpenCode Go.";
       await this.save();
       // Claude Code keeps its own line too (Roee 18.12): no "one task per Run" refusal; pumpClaude starts it when free.
       void (t.runBy === "ghostcli" ? this.pumpGhostcli() : t.runBy === "gemini-code" ? this.pumpGeminiCode() : t.runBy === "codex" ? this.pumpCodex() : t.runBy === "claude" ? this.pumpClaude() : this.pumpOpencode()).catch(() => undefined);

@@ -12,6 +12,10 @@ test("categoryFromTitle: the title's leading number names the category; 0a2 is 0
   assert.equal(categoryFromTitle("3D viewer for the scene"), undefined);
   assert.equal(categoryFromTitle("2 bugs in the chat"), undefined);
   assert.equal(categoryFromTitle(undefined), undefined);
+  // A design task's title has no number but names 16 (r-20261218-68 went to place 95 in Claude Code's line).
+  assert.equal(categoryFromTitle("עיצוב: מסך ההגדרות"), "redesign");
+  assert.equal(categoryFromTitle("Design: the settings page"), "redesign");
+  assert.equal(categoryFromTitle("designer notes for the chat"), undefined);
 });
 
 test("categoryOf: the user's pick wins, then the title's number, then the saved category, then the guess", () => {
