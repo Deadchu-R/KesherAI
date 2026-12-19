@@ -228,7 +228,7 @@ export async function startSeparateServer(o: { fork: ForkFn; entry?: string; hea
     // process's worker threads and Node children too); the interface comes from the parts as well.
     const execArgv = [`--max-old-space-size=${o.heapMb}`, ...(parts ? ["--import", pathToFileURL(join(import.meta.dirname, "parts-register.js")).href] : [])];
     const p = o.fork(entry, [], { serviceName: "KesherAI server", execArgv, stdio: "inherit", ...(parts ? { env: { ...process.env, KESHER_PARTS_CORE: parts.coreRoot } } : {}) });
-    const bridge = new IpcBridge(childPort(p));
+    const bridge = new IpcBridge(childPort(p), undefined, { onBig: (line) => o.hooks.log(line) });
     answer(bridge, parts ? { ...o.hooks, init: async () => ({ ...(await o.hooks.init()), webDir: parts.uiDir, parts: { version: parts.version, hashes: parts.hashes } }) } : o.hooks);
     // After an update in parts: only the server process restarts (the windows stay and reconnect).
     bridge.handle("restart-server", () => {

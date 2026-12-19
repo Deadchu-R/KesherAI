@@ -59,6 +59,12 @@ startDesktopView();
 // On the phone: the PC's history is copied here by deltas, to read it when the PC is off (history-cache.ts).
 // Its own chunk, after first paint (the first-paint budget is 400 KB gzip).
 void import("./history-cache").then((m) => m.startHistorySync()).catch(() => undefined);
+// Frame-time HUD (frame-hud.ts): p50/p95/p99 between animation frames, only with ?perf=1 (its own small chunk).
+try {
+  if (/[?&]perf=1\b/.test(location.search) || localStorage.getItem("kesher.perfHud") === "1") void import("./frame-hud").then((m) => m.startFrameHud()).catch(() => undefined);
+} catch {
+  // Storage blocked: no HUD, and the page still starts.
+}
 // The boot guard (public/boot-guard.js) shows a Reload note if this line is never reached.
 (window as { __kesherBooted?: boolean }).__kesherBooted = true;
 createRoot(document.getElementById("root")!).render(

@@ -31,6 +31,7 @@ import { WORKER_PORT, workerHost } from "./worker.js";
 import { companionLauncher, markCompanionForRestart, pidAlive, restartCompanionIfMarked } from "./companion-restart.js";
 import { pasteText, readSelection } from "./text-keys.js";
 import { startMainLog, watchChildren, watchHeap } from "./main-log.js";
+import { watchIdleCpu } from "./perf-watch.js";
 import { randomBytes } from "node:crypto";
 import { startSeparateServer, type CoreLink, type WindowHooks } from "./server-child.js";
 import { wantSeparateProcess, type HostInit, type HostStatus } from "./server-protocol.js";
@@ -596,6 +597,16 @@ function startLogs(): void {
   mainLog = startMainLog(app, join(process.env.KESHER_DATA_DIR ?? join(app.getPath("home"), `.${branding.appId}`), "logs", "main.log"));
   watchChildren(mainLog);
   void watchHeap(mainLog);
+  // Idle CPU (perf-watch.ts): while the user is away (a minute without input) and no window has focus, all of
+  // KesherAI's processes together must stay under 0.5% of one core; `[perf] idle cpu=…` says whether they do.
+  const log = mainLog;
+  void app.whenReady().then(() =>
+    watchIdleCpu({
+      cpu: () => app.getAppMetrics().map((m) => m.cpu.percentCPUUsage),
+      idle: () => powerMonitor.getSystemIdleTime() >= 60 && !BrowserWindow.getFocusedWindow(),
+      write: log,
+    }),
+  );
   // Remote control's native capture (docs/REMOTE_CAPTURE.md): this only tells the server process where the addon file is,
   // when this build has one. Nothing is loaded here; the server loads and probes it when the owner switches "Faster
   // capture" on (Settings > Computer > Remote control), and JPEG stays the default.

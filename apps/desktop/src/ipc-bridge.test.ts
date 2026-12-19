@@ -2,6 +2,19 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BridgeClosed, BridgeTimeout, IpcBridge, portPair } from "./ipc-bridge.js";
 
+test("a sent payload over 64 KB is flagged (requests, answers and events); small ones are not", async () => {
+  const [a, b] = portPair();
+  const lines: string[] = [];
+  const left = new IpcBridge(a, undefined, { onBig: (l) => lines.push(l) });
+  const right = new IpcBridge(b, undefined, { onBig: (l) => lines.push(l) });
+  right.handle("echo", (p) => p);
+  await left.request("echo", { small: "x" });
+  assert.equal(lines.length, 0);
+  await left.request("echo", new Uint8Array(65 * 1024));
+  left.emit("frame", "x".repeat(40 * 1024));
+  assert.deepEqual(lines.map((l) => l.match(/"([^"]+)"/)?.[1]), ["echo", "echo (answer)", "frame"]);
+});
+
 test("a request gets the other side's answer, sync or async", async () => {
   const [a, b] = portPair();
   const left = new IpcBridge(a);

@@ -11,6 +11,8 @@
  * No Electron import here: the module runs in both processes and in plain Node tests.
  */
 
+import { bigPayloadLine } from "./perf-watch.js";
+
 /** The part of a message channel the bridge uses. */
 export interface BridgePort {
   /** Sends one message (structured clone: plain objects, arrays, strings, numbers, Uint8Array). */
@@ -74,10 +76,12 @@ export class IpcBridge {
   /**
    * @param port - The message channel to the other process.
    * @param timers - Timer functions (tests pass their own).
+   * @param watch.onBig - Gets a log line for every sent payload over 64 KB (perf-watch.ts); big copies stall both sides.
    */
   constructor(
     private readonly port: BridgePort,
     private readonly timers: { set: (fn: () => void, ms: number) => ReturnType<typeof setTimeout>; clear: (t: ReturnType<typeof setTimeout>) => void } = { set: setTimeout, clear: clearTimeout },
+    private readonly watch: { onBig?: (line: string) => void } = {},
   ) {
     this.stop = port.onMessage((m) => this.receive(m));
   }
@@ -114,6 +118,7 @@ export class IpcBridge {
    */
   emit(type: string, payload?: unknown): void {
     if (this.closed) return;
+    this.flagBig(type, payload);
     this.safePost({ k: "ev", t: type, p: payload });
   }
 
@@ -129,6 +134,7 @@ export class IpcBridge {
   request<R = unknown>(type: string, payload?: unknown, o: { timeoutMs?: number } = {}): Promise<R> {
     if (this.closed) return Promise.reject(new BridgeClosed(type));
     const id = this.nextId++;
+    this.flagBig(type, payload);
     const ms = o.timeoutMs ?? DEFAULT_REQUEST_MS;
     return new Promise<R>((resolve, reject) => {
       const timer = ms > 0 ? this.timers.set(() => {
@@ -164,6 +170,13 @@ export class IpcBridge {
     if (!p) return;
     if (p.timer !== undefined) this.timers.clear(p.timer);
     this.pending.delete(id);
+  }
+
+  /** Writes the big-payload line when a sent payload is over 64 KB (only when someone listens). */
+  private flagBig(type: string, payload: unknown): void {
+    if (!this.watch.onBig || payload === undefined) return;
+    const line = bigPayloadLine("send", type, payload);
+    if (line) this.watch.onBig(line);
   }
 
   private safePost(m: Wire): boolean {
@@ -204,6 +217,7 @@ export class IpcBridge {
       .then(() => fn(m.p))
       .then(
         (v) => {
+          if (!this.closed) this.flagBig(`${m.t} (answer)`, v);
           // An answer that cannot be copied (a function, a native object) is sent as an error, never left unanswered.
           if (!this.closed && !this.safePost({ k: "res", id: m.id, ok: true, v })) this.safePost({ k: "res", id: m.id, ok: false, e: `The answer to "${m.t}" could not be sent.` });
         },

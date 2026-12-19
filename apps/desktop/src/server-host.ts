@@ -70,7 +70,8 @@ function remotePainted(bridge: IpcBridge, tab: number): <T>(fn: () => Promise<T>
 
 /** Starts the server and answers the window process. */
 async function main(): Promise<void> {
-  const bridge = new IpcBridge(parentPort());
+  // A payload over 64 KB is written to main.log (perf-watch.ts), through the bridge's own small "log" event.
+  const bridge: IpcBridge = new IpcBridge(parentPort(), undefined, { onBig: (line) => bridge.emit("log", { line }) });
   const log = (line: string) => bridge.emit("log", { line });
   bridge.handle("ping", () => "pong");
   // The core starts helper programs with this process's exe and ELECTRON_RUN_AS_NODE only when it sees Electron
