@@ -1,0 +1,234 @@
+{
+ "group": "מחברים · Connectors",
+ "now": "2026-12-19T08:00:00Z",
+ "mocks": [
+  { "url": "**/api/downloads/events", "method": "GET", "body": "", "contentType": "text/event-stream" },
+  { "url": "**/api/downloads", "method": "GET", "json": [] },
+  {
+   "url": "**/api/github",
+   "json": { "configured": false, "connected": false, "login": null }
+  },
+  {
+   "url": "**/api/mcp/found",
+   "json": { "found": [] }
+  },
+  {
+   "url": "**/api/mcp",
+   "method": "GET",
+   "json": {
+    "servers": [
+     {
+      "id": "linear",
+      "name": "Linear",
+      "preset": "linear",
+      "transport": "http",
+      "url": "https://mcp.linear.app/mcp",
+      "headers": {},
+      "enabled": true,
+      "permission": "low-risk",
+      "disabledTools": ["delete_issue"],
+      "signedIn": true,
+      "signIn": { "issuer": "mcp.linear.app", "canRefresh": true, "since": 1766000000000 },
+      "status": {
+       "state": "ready",
+       "server": "Linear MCP 2.1",
+       "tools": [
+        { "name": "list_issues", "description": "List issues in a team, filtered by state, assignee or label.", "annotations": { "readOnlyHint": true } },
+        { "name": "get_issue", "description": "Read one issue with its comments.", "annotations": { "readOnlyHint": true } },
+        { "name": "list_projects", "description": "List the projects of the workspace.", "annotations": { "readOnlyHint": true } },
+        { "name": "create_issue", "description": "Create an issue in a team." },
+        { "name": "update_issue", "description": "Change an issue's title, state, assignee or labels." },
+        { "name": "delete_issue", "description": "Delete an issue for good.", "annotations": { "destructiveHint": true } }
+       ]
+      }
+     },
+     {
+      "id": "notion",
+      "name": "Notion",
+      "preset": "notion",
+      "transport": "http",
+      "url": "https://mcp.notion.com/mcp",
+      "headers": {},
+      "enabled": true,
+      "signedIn": false,
+      "status": { "state": "needs-sign-in", "error": "Sign in to Notion to use its tools.", "tools": [] }
+     },
+     {
+      "id": "brave-search",
+      "name": "Brave Search",
+      "transport": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-brave-search"],
+      "env": { "BRAVE_API_KEY": "" },
+      "enabled": true,
+      "permission": "read",
+      "signedIn": false,
+      "status": {
+       "state": "ready",
+       "tools": [
+        { "name": "brave_web_search", "description": "Search the web.", "annotations": { "readOnlyHint": true, "title": "Web search" } },
+        { "name": "brave_local_search", "description": "Search for places near a location.", "annotations": { "readOnlyHint": true, "title": "Local search" } }
+       ]
+      }
+     }
+    ],
+    "presets": []
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "ConnectorDetailSheet",
+   "title": "מחבר › פרטים: רעיונות להתחלה, כלים כלולים, ארבע רמות הרשאה, התחברות ומפתחות, ו-JSON מתקדם סגור (במחשב בצד, בטלפון מלמטה)",
+   "titleEn": "Connector details: starter prompts, included tools, four permission tiers, sign-in and keys, Advanced JSON closed (side panel / bottom sheet)",
+   "route": "#/connections",
+   "height": { "desktop": 1000, "phone": 1100 },
+   "steps": [
+    { "wait": ".mcp-row .mcp-name" },
+    { "click": ".mcp-row .mcp-name" },
+    { "wait": ".connector-sheet .connector-chip" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "ConnectorDetailSheetEn",
+   "title": "מחבר › פרטים באנגלית: רעיונות להתחלה, כלים, רמות הרשאה ו'סיכון נמוך' נבחר",
+   "titleEn": "Connector details in English: starter prompts, tools, permission tiers with Low-risk chosen",
+   "route": "#/connections",
+   "locale": "en",
+   "height": { "desktop": 1000, "phone": 1100 },
+   "steps": [
+    { "wait": ".mcp-row .mcp-name" },
+    { "click": ".mcp-row .mcp-name" },
+    { "wait": ".connector-sheet .connector-chip" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "ConnectorDetailSheetTools",
+   "title": "מחבר › פרטים: הכלים הכלולים פתוחים (קריאה בלבד, עלול למחוק, כלי כבוי) ורמת ההרשאה מתחת",
+   "titleEn": "Connector details: Included tools open (read-only, may delete, a tool turned off) with the tiers below",
+   "route": "#/connections",
+   "height": { "desktop": 1300, "phone": 1700 },
+   "steps": [
+    { "wait": ".mcp-row .mcp-name" },
+    { "click": ".mcp-row .mcp-name" },
+    { "click": ".connector-tools-acc summary" },
+    { "wait": ".connector-tools-acc .mcp-tools li" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "ConnectorDetailSheetToolsEn",
+   "title": "מחבר › פרטים באנגלית: הכלים הכלולים פתוחים",
+   "titleEn": "Connector details in English: Included tools open",
+   "route": "#/connections",
+   "locale": "en",
+   "height": { "desktop": 1300, "phone": 1700 },
+   "steps": [
+    { "wait": ".mcp-row .mcp-name" },
+    { "click": ".mcp-row .mcp-name" },
+    { "click": ".connector-tools-acc summary" },
+    { "wait": ".connector-tools-acc .mcp-tools li" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "ConnectorDetailSheetSignIn",
+   "title": "מחבר › פרטים: מחבר שעוד לא התחברו אליו (אין כלים, הרשאה לא נבחרה, כפתור התחברות)",
+   "titleEn": "Connector details: a connector not signed in yet (no tools known, no tier chosen, Sign in)",
+   "route": "#/connections",
+   "height": { "desktop": 1000, "phone": 1300 },
+   "steps": [
+    { "wait": ".mcp-row .mcp-name" },
+    { "click": ":nth-match(.mcp-row .mcp-name, 2)" },
+    { "click": ".connector-tools-acc summary" },
+    { "wait": ".connector-sheet .connector-tiers" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "ConnectorDetailSheetSignInEn",
+   "title": "מחבר › פרטים באנגלית: מחבר שעוד לא התחברו אליו",
+   "titleEn": "Connector details in English: a connector not signed in yet",
+   "route": "#/connections",
+   "locale": "en",
+   "height": { "desktop": 1000, "phone": 1300 },
+   "steps": [
+    { "wait": ".mcp-row .mcp-name" },
+    { "click": ":nth-match(.mcp-row .mcp-name, 2)" },
+    { "click": ".connector-tools-acc summary" },
+    { "wait": ".connector-sheet .connector-tiers" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "ConnectorDetailSheetKeys",
+   "title": "מחבר › פרטים: מחבר מקומי עם מפתח שמור מוצפן (להחלפה בלבד) ו-JSON מתקדם פתוח",
+   "titleEn": "Connector details: a local connector with a sealed key (replace only) and Advanced JSON open",
+   "route": "#/connections",
+   "height": { "desktop": 1100, "phone": 2000 },
+   "steps": [
+    { "wait": ".mcp-row .mcp-name" },
+    { "click": ":nth-match(.mcp-row .mcp-name, 3)" },
+    { "click": ".connector-json summary" },
+    { "wait": ".connector-json textarea" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "ConnectorDetailSheetKeysEn",
+   "title": "מחבר › פרטים באנגלית: מפתח שמור מוצפן ו-JSON מתקדם פתוח",
+   "titleEn": "Connector details in English: a sealed key and Advanced JSON open",
+   "route": "#/connections",
+   "locale": "en",
+   "height": { "desktop": 1100, "phone": 2000 },
+   "steps": [
+    { "wait": ".mcp-row .mcp-name" },
+    { "click": ":nth-match(.mcp-row .mcp-name, 3)" },
+    { "click": ".connector-json summary" },
+    { "wait": ".connector-json textarea" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "ConnectorDetailSheetInChat",
+   "title": "מחבר › פרטים בצ'אט: עמוד המחברים בפאנל הצד ופרטי Linear פתוחים מעליו",
+   "titleEn": "Connector details in a chat: the Connectors page in the side panel with Linear's details open over it",
+   "route": "#/c/cds1",
+   "height": { "desktop": 1000, "phone": 1300 },
+   "mocks": [
+    {
+     "url": "**/api/conversations/cds1",
+     "json": {
+      "id": "cds1",
+      "projectId": null,
+      "title": "Linear permissions",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": { "$ago": "10m" },
+      "updatedAt": { "$ago": "1m" },
+      "messageCount": 3,
+      "session": { "id": "cds1", "status": "idle", "modelId": "qwen3", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] },
+      "events": [
+       { "seq": 1, "at": { "$ago": "3m" }, "type": "user", "text": "תן ל-Linear לרוץ בלי לשאול, חוץ ממחיקה" },
+       { "seq": 2, "at": { "$ago": "2m" }, "type": "tool_call", "callId": "open-conn", "name": "open_in_chat", "input": { "item": "#/connections" } },
+       { "seq": 3, "at": { "$ago": "2m" }, "type": "tool_result", "callId": "open-conn", "name": "open_in_chat", "ok": true, "output": "Opened in the chat: #/connections\nThe user sees it in the side panel." },
+       { "seq": 4, "at": { "$ago": "1m" }, "type": "assistant", "turn": 1, "text": "פתחתי את המחברים. בפרטים של Linear בחרו \"סיכון נמוך\": קריאה ושינויים רגילים ירוצו, ומחיקה תשאל." }
+      ]
+     }
+    },
+    { "url": "**/api/conversations/cds1/helpers", "json": { "runs": [], "agents": [] } },
+    { "url": "**/api/conversations/cds1/events*", "body": ": hi\n\n", "contentType": "text/event-stream" }
+   ],
+   "steps": [
+    { "click": ".item-card" },
+    { "wait": ".page-panel-body .mcp-row .mcp-name" },
+    { "click": ".page-panel-body .mcp-row .mcp-name" },
+    { "wait": ".connector-sheet .connector-chip" },
+    { "waitMs": 300 }
+   ]
+  }
+ ]
+}
