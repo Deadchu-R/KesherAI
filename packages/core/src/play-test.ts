@@ -19,6 +19,23 @@ import { realInside } from "./game-checkpoints.js";
 /** A value for an input action: a button (true), an axis (0.5), or a 2D/3D axis ([x, y] / [x, y, z]). */
 export type PlayValue = boolean | number | number[];
 
+/**
+ * Checks one input injection (an Enhanced Input action with a value), from a one-shot request or a test plan step.
+ *
+ * @param raw - The request: `action` (an asset path such as /Game/Input/IA_Jump) and optional `value` and `frames`.
+ * @param where - Names the thing in the error ("Step 1", "The injection").
+ * @returns The checked step: the action path, its value and the frames to hold it (default 1).
+ * @throws Error naming what is wrong.
+ */
+export function parseInjectInput(raw: Record<string, unknown>, where = "The injection"): PlayStep & { do: "input" } {
+  const action = short(raw.action);
+  if (!ASSET.test(action)) throw new Error(`${where}: inject needs an Enhanced Input action path such as /Game/Input/IA_Jump.`);
+  const frames = num(raw.frames, 1, 600, 1);
+  const v = raw.value;
+  const value: PlayValue = typeof v === "boolean" ? v : typeof v === "number" ? num(v, -1000, 1000, 1) : Array.isArray(v) ? vec(v, [1, 0]) : true;
+  return { do: "input", action, value, frames };
+}
+
 /** How a condition compares an actor's value. */
 export type PlayOp = "==" | "!=" | ">" | "<" | ">=" | "<=" | "contains" | "exists" | "near";
 
@@ -86,6 +103,30 @@ export interface PlayTestRun {
   /** The pictures, in step order (PNG). */
   pictures: Array<{ index: number; name: string; data: Buffer }>;
   seconds: number;
+}
+
+/**
+ * Injects one Enhanced Input action into the game: a short Play In Editor session (or the headless runner when Unreal
+ * is closed) in which the plugin feeds the action's value every frame (InjectInputForAction) for `frames` frames,
+ * waits `seconds` so the result can be seen, and ends play. (The plugin's play_test refuses while the game already
+ * plays, so this starts its own session.)
+ *
+ * @param b - The bridge.
+ * @param raw - `action` (an asset path such as /Game/Input/IA_Jump), optional `value`, `frames` (1-600, default 1),
+ *   `seconds` to watch after it (0-30, default 1) and `map` (a test map).
+ * @param opts.signal - Stops the session.
+ * @param opts.pollMs - How often to ask the plugin.
+ * @returns The run: the input step (and the wait).
+ * @throws Error when the request is wrong, the plugin is too old, or no editor or headless runner is there.
+ */
+export async function injectInput(b: PlayTestBridge, raw: Record<string, unknown>, opts: { signal?: AbortSignal; pollMs?: number } = {}): Promise<PlayTestRun> {
+  const step = parseInjectInput(raw);
+  const seconds = num(raw.seconds, 0, 30, 1);
+  const map = short(raw.map);
+  if (map && !ASSET.test(map)) throw new Error("The injection: map must be a path such as /Game/Tests/TestMap.");
+  const steps: PlayStep[] = seconds > 0 ? [step, { do: "wait", seconds }] : [step];
+  const timeout = Math.min(300, Math.ceil((step.frames ?? 1) / 30 + seconds) + 30);
+  return runPlayTest(b, { name: "inject-input", steps, timeout, ...(map ? { map } : {}) }, opts);
 }
 
 /** What the plugin answers while a test runs and at its end. */
@@ -179,13 +220,8 @@ export function parsePlan(raw: unknown): PlayTestPlan {
       case "possess":
         if (!short(s.actor)) throw new Error(`${where}: possess needs an actor.`);
         return { do: "possess", actor: short(s.actor, 120) };
-      case "input": {
-        const action = short(s.action);
-        if (!ASSET.test(action)) throw new Error(`${where}: input needs an Enhanced Input action path such as /Game/Input/IA_Jump.`);
-        const v = s.value;
-        const value: PlayValue = typeof v === "boolean" ? v : typeof v === "number" ? num(v, -1000, 1000, 1) : Array.isArray(v) ? vec(v, [1, 0]) : true;
-        return { do: "input", action, value, frames };
-      }
+      case "input":
+        return parseInjectInput(s, where);
       case "key":
         if (!KEY.test(short(s.key))) throw new Error(`${where}: key needs an Unreal key name such as SpaceBar, W or Gamepad_FaceButton_Bottom.`);
         return { do: "key", key: short(s.key), frames };

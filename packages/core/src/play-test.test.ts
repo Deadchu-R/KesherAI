@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import WebSocket from "ws";
-import { describePlayTest, functionalTestStub, listPlans, loadPlan, parsePlan, planFile, playTestTool, runPlayTest, savePlan, type PlayStepResult, type PlayTestBridge, type PlayTestPlan } from "./play-test.js";
+import { describePlayTest, functionalTestStub, injectInput, listPlans, loadPlan, parseInjectInput, parsePlan, planFile, playTestTool, runPlayTest, savePlan, type PlayStepResult, type PlayTestBridge, type PlayTestPlan } from "./play-test.js";
 import { engineWrites } from "./chat-tools-games.js";
 import { createKesherServer } from "./server.js";
 import { waitFor } from "./test-util.js";
@@ -50,6 +50,36 @@ test("a plan is checked: limits, asset paths, key names and conditions", () => {
   assert.throws(() => parsePlan({ name: "x", steps: [{ do: "assert", actor: "player", property: "Health", op: "==" }] }), /needs a value/);
   assert.throws(() => parsePlan({ name: "x", steps: Array.from({ length: 41 }, () => ({ do: "wait", seconds: 1 })) }), /at most 40/);
   assert.throws(() => parsePlan({ name: "x", map: "../x", steps: [{ do: "wait", seconds: 1 }] }), /test map/);
+});
+
+test("one-shot input injection: checked, gated on the plugin version, run as a short play session", async () => {
+  assert.deepEqual(parseInjectInput({ action: "/Game/Input/IA_Jump", value: true, frames: 3 }), { do: "input", action: "/Game/Input/IA_Jump", value: true, frames: 3 });
+  assert.deepEqual(parseInjectInput({ action: "/Game/Input/IA_Move", value: [0, 1] }), { do: "input", action: "/Game/Input/IA_Move", value: [0, 1], frames: 1 });
+  assert.throws(() => parseInjectInput({ action: "C:/evil" }), /The injection: inject needs/);
+  assert.throws(() => parsePlan({ name: "x", steps: [{ do: "input" }] }), /Step 1: inject needs/);
+
+  await assert.rejects(injectInput(fakeBridge({ version: "0.1.24" }), { action: "/Game/Input/IA_Jump" }), /plugin 0\.1\.25/);
+  await assert.rejects(injectInput(fakeBridge(), { action: "/Game/Input/IA_Jump", map: "C:/x" }), /map must be/);
+  const closed: PlayTestBridge = { connected: false, status: async () => ({}), request: async () => assert.fail("no socket") };
+  await assert.rejects(injectInput(closed, { action: "/Game/Input/IA_Jump" }), /Open the project in Unreal/);
+
+  const sent: PlayTestPlan[] = [];
+  const calls: string[] = [];
+  const steps = [{ index: 0, do: "input" as const, ok: true, text: "held 3 frames" }, { index: 1, do: "wait" as const, ok: true, text: "2 s" }];
+  const open: PlayTestBridge = {
+    connected: true,
+    status: async () => ({ editor: { bridge: "0.1.25" } }),
+    request: async <T>(cmd: string, args?: Record<string, unknown>) => {
+      calls.push(cmd);
+      if (cmd === "play_test") return (sent.push(args!.plan as PlayTestPlan), { started: true }) as T;
+      return { running: false, done: true, steps } as T;
+    },
+  };
+  const r = await injectInput(open, { action: "/Game/Input/IA_Jump", value: true, frames: 3, seconds: 2, map: "/Game/Tests/TestMap" }, { pollMs: 1 });
+  assert.equal(r.passed, true);
+  assert.deepEqual(sent[0]!.steps, [{ do: "input", action: "/Game/Input/IA_Jump", value: true, frames: 3 }, { do: "wait", seconds: 2 }]);
+  assert.equal(sent[0]!.map, "/Game/Tests/TestMap");
+  assert.deepEqual(calls, ["play_test", "play_test_status", "play_test_stop"], "play always ends");
 });
 
 test("a run streams each step once, always stops play, and reads only the plugin's own pictures", async () => {
