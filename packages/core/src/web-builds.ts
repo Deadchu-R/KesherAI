@@ -176,17 +176,40 @@ export function buildHeaders(threads: boolean): Record<string, string> {
 }
 
 /**
+ * Why a threaded build cannot start on this page: not a secure context (needs https), or the isolation headers did
+ * not arrive (a proxy or tunnel removed them).
+ *
+ * @param lang - "he" or "en".
+ */
+export function isolationNotes(lang: "he" | "en"): { insecure: string; headers: string } {
+  return lang === "he"
+    ? {
+        insecure: "המשחק משתמש ב-threads וצריך חיבור מאובטח (https). פתחו אותו דרך כתובת Tailscale (*.ts.net) או המנהרה, לא דרך כתובת הרשת הביתית.",
+        headers: "המשחק משתמש ב-threads, אבל הדף לא מבודד (cross-origin isolated): כותרות COOP/COEP לא הגיעו. אם יש פרוקסי או מנהרה בדרך, ייתכן שהם מסירים אותן.",
+      }
+    : {
+        insecure: "This game uses threads and needs a secure (https) connection. Open it through the Tailscale (*.ts.net) address or the tunnel, not the home network address.",
+        headers: "This game uses threads, but the page is not cross-origin isolated: the COOP/COEP headers did not arrive. A proxy or tunnel on the way may be removing them.",
+      };
+}
+
+/**
  * The player page: the game full screen in a frame, with a small overlay (back, reload) that leaves the rest of the
  * screen to the game's touch input. It is its own page (not a frame inside KesherAI's app) because a threaded build
  * only gets SharedArrayBuffer when every page above it is cross-origin isolated too.
  *
+ * A threaded build checks itself on load: when the page is not `crossOriginIsolated` (plain http on a LAN address is not
+ * a secure context, or a proxy dropped COOP/COEP), a note says why the game will not start instead of a black screen.
+ *
  * @param id - The build id.
  * @param lang - "he" or "en".
+ * @param threads - The build uses threads (show the isolation self-check).
  */
-export function playerPage(id: string, lang: "he" | "en"): string {
+export function playerPage(id: string, lang: "he" | "en", threads = false): string {
   const he = lang === "he";
   const back = he ? "חזרה" : "Back";
   const reload = he ? "טען מחדש" : "Reload";
+  const notes = isolationNotes(lang);
   return `<!doctype html>
 <html lang="${lang}" dir="${he ? "rtl" : "ltr"}">
 <head>
@@ -199,6 +222,8 @@ export function playerPage(id: string, lang: "he" | "en"): string {
   .bar { position: fixed; top: max(8px, env(safe-area-inset-top)); inset-inline-start: 8px; display: flex; gap: 6px; z-index: 2; opacity: .55; }
   .bar:hover, .bar:focus-within { opacity: 1; }
   button { min-width: 44px; min-height: 44px; border: 0; border-radius: 22px; padding: 0 14px; background: #000a; color: #fff; font: 15px system-ui, sans-serif; }
+  .note { position: fixed; inset-inline: 8px; bottom: max(8px, env(safe-area-inset-bottom)); z-index: 3; padding: 12px 14px; border-radius: 12px; background: #3a1d00f0; color: #fff; font: 15px/1.4 system-ui, sans-serif; overflow-wrap: anywhere; }
+  .note[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -207,10 +232,17 @@ export function playerPage(id: string, lang: "he" | "en"): string {
   <button type="button" id="back" aria-label="${back}">&#8592; ${back}</button>
   <button type="button" id="reload" aria-label="${reload}">&#8635;</button>
 </div>
+<div class="note" id="isolation" role="alert" hidden></div>
 <script>
   // The game origin has no home page: back goes to the app's page that opened this one, else the tab closes.
   document.getElementById("back").onclick = () => { if (history.length > 1) history.back(); else window.close(); };
   document.getElementById("reload").onclick = () => { document.getElementById("game").contentWindow.location.reload(); };
+  // Self-check: a threaded build needs SharedArrayBuffer, which only a cross-origin isolated page has.
+  if (${threads ? "true" : "false"} && !self.crossOriginIsolated) {
+    const n = document.getElementById("isolation");
+    n.textContent = self.isSecureContext ? ${JSON.stringify(notes.headers)} : ${JSON.stringify(notes.insecure)};
+    n.hidden = false;
+  }
 </script>
 </body>
 </html>
