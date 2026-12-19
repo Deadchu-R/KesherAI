@@ -965,6 +965,8 @@ export const KesherConfigSchema = z.object({
   controlJs: z.enum(["ask", "local", "off"]).default("ask"),
   controlSensitive: z.array(z.string()).default([]),
   controlBlocked: z.array(z.string()).default([]),
+  /** The browser's allow list: when it has sites, the tools use only those (control-policy.ts). Empty: every site. */
+  controlAllowed: z.array(z.string()).default([]),
   /** The user's keyboard shortcuts (Settings → Keyboard): a combination per id, or null for off (see shortcuts.ts). */
   keyboardShortcuts: z.record(z.string(), z.string().nullable()).default({}),
   /** Turn off KesherAI's in-app shortcuts (global ones are turned off one by one). */

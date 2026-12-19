@@ -148,11 +148,12 @@ export async function browserRoutes(app: FastifyInstance, s: KesherServices): Pr
     stepBudget: s.config.controlStepBudget,
     sensitive: s.config.controlSensitive ?? [],
     blocked: s.config.controlBlocked ?? [],
+    allowed: s.config.controlAllowed ?? [],
     helperAlways: s.config.browserHelperAlways === true,
     browserPreferred: s.config.browserPreferred,
   });
   app.get("/api/control/settings", async () => controlSettings());
-  app.put<{ Body: { browserPreferred?: string; mode?: string; helperMode?: string; skipAllowed?: boolean; skipActs?: boolean; stepBudget?: number; js?: string; sensitive?: unknown; blocked?: unknown } }>("/api/control/settings", async (req, reply) => {
+  app.put<{ Body: { browserPreferred?: string; mode?: string; helperMode?: string; skipAllowed?: boolean; skipActs?: boolean; stepBudget?: number; js?: string; sensitive?: unknown; blocked?: unknown; allowed?: unknown } }>("/api/control/settings", async (req, reply) => {
     const b = req.body ?? {};
     const refused = controlSkipRefusal(b, isLocalRequest(req));
     if (refused) return reply.code(403).send({ error: refused });
@@ -180,6 +181,8 @@ export async function browserRoutes(app: FastifyInstance, s: KesherServices): Pr
     if (sens) s.config.controlSensitive = sens;
     const blk = sites(b.blocked);
     if (blk) s.config.controlBlocked = blk;
+    const alw = sites(b.allowed);
+    if (alw) s.config.controlAllowed = alw;
     await s.saveConfig();
     return controlSettings();
   });
