@@ -1,0 +1,11 @@
+[package]
+name = "kesher-core"
+description = "KesherAI core process: JSON-RPC 2.0 on a local socket / named pipe"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+kesher-rpc = { path = "../kesher-rpc" }
+serde_json.workspace = true
