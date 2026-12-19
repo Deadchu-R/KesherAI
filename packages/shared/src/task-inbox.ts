@@ -924,6 +924,15 @@ export interface InboxSettings {
   /** Off: no fetching, no runs (the kill switch). */
   enabled: boolean;
   paused: boolean;
+  /**
+   * Who paused the inbox, the reason and when (r-20261202-24; the inbox was paused with no recorded reason). Every
+   * pause records these; the inbox banner shows them ("Paused by drive guard: C: 18 GB free"). Only a pause whose
+   * `pausedBy` is `"drive-guard"` is cleared automatically on resume; a manual pause (pausedBy `"user"` or `"overlay"`)
+   * stays until the user resumes it, and a restart or update never clears a manual pause.
+   */
+  pausedBy?: "drive-guard" | "user" | "overlay" | "update";
+  pauseReason?: string;
+  pausedAt?: number;
   /** The git project on this computer whose `origin` holds the inbox branch. */
   repo?: string;
   /** The inbox branch's name (default `kesher-inbox`). */

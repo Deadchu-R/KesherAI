@@ -328,6 +328,11 @@ export const KesherConfigSchema = z.object({
     .object({
       enabled: z.boolean().default(false),
       paused: z.boolean().default(false),
+      // Who paused, why and when (r-20261202-24): recorded on every pause, shown in the inbox banner; only a
+      // drive-guard pause is cleared automatically on resume (a manual pause stays).
+      pausedBy: z.enum(["drive-guard", "user", "overlay", "update"]).optional(),
+      pauseReason: z.string().max(200).optional(),
+      pausedAt: z.number().int().optional(),
       repo: z.string().max(500).optional(),
       branch: z.string().max(60).default("kesher-inbox"),
       fetchMinutes: z.number().int().min(1).max(120).default(5),
