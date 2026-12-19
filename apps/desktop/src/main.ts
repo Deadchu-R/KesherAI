@@ -34,7 +34,7 @@ import { startMainLog, watchChildren, watchHeap } from "./main-log.js";
 import { randomBytes } from "node:crypto";
 import { startSeparateServer, type CoreLink, type WindowHooks } from "./server-child.js";
 import { wantSeparateProcess, type HostInit, type HostStatus } from "./server-protocol.js";
-import { hybridBox, SERVER_KEY_FILE } from "./server-secrets.js";
+import { hybridBox, osSealUsable, SERVER_KEY_FILE } from "./server-secrets.js";
 import { startAutoUpdate, type AutoUpdateState } from "./auto-update.js";
 import { showWhenReady } from "./first-show.js";
 import { isBackgroundStart, isRelaunchStart, relaunchArgs, takeLock } from "./single-instance.js";
@@ -108,6 +108,16 @@ function inProcessLink(s: KesherServer): CoreLink {
 const heapMb = Math.max(1024, Math.min(4096, Math.floor(totalmem() / 1024 ** 2 / 2)));
 
 /**
+ * Whether safeStorage may seal new secrets: available, and on Linux a real keyring (never `basic_text`, whose
+ * password is fixed and public). Without it new secrets are not sealed at all; old ones still open.
+ */
+function osSealOk(): boolean {
+  const available = safeStorage.isEncryptionAvailable();
+  const backend = process.platform === "linux" && available ? safeStorage.getSelectedStorageBackend() : undefined;
+  return osSealUsable({ platform: process.platform, available, ...(backend ? { backend } : {}) });
+}
+
+/**
  * The key the server process seals new secrets with (server-secrets.ts), itself sealed by safeStorage in the data
  * folder; made once. Undefined where the system has no safeStorage.
  *
@@ -116,7 +126,7 @@ const heapMb = Math.max(1024, Math.min(4096, Math.floor(totalmem() / 1024 ** 2 /
  *   own window profile cannot open the main app's safeStorage, must never replace the main app's key).
  */
 async function serverKey(root: string, create = true): Promise<Buffer | undefined> {
-  if (!safeStorage.isEncryptionAvailable()) return undefined;
+  if (!osSealOk()) return undefined;
   const file = join(root, SERVER_KEY_FILE);
   const text = await readFile(file, "utf8").catch(() => "");
   if (text) {
@@ -180,7 +190,7 @@ async function startCore(inProcess = false): Promise<string> {
   // the windows. When it does not become healthy in 15 s, it runs inside this process as before.
   const config = await readFile(join(kesherDataDir(), "config.json"), "utf8").then((t) => JSON.parse(t) as unknown, () => undefined);
   // Without the server key (it could not be written) the server process could not seal new secrets: in-process then.
-  const keyMissing = safeStorage.isEncryptionAvailable() && !sealKey;
+  const keyMissing = osSealOk() && !sealKey;
   if (keyMissing) mainLog?.("[perf] server: no server key, so the server runs inside the window process");
   if (!inProcess && wantSeparateProcess(config) && !keyMissing) {
     const t0 = Date.now();
@@ -565,7 +575,8 @@ function secretBox(): { seal(text: string): string; unseal(text: string): string
   if (!safeStorage.isEncryptionAvailable()) return undefined;
   return hybridBox({
     ...(sealKey ? { key: sealKey } : {}),
-    legacySeal: (text) => safeStorage.encryptString(text).toString("base64"),
+    // Linux basic_text: only opens what was sealed before; sealing throws, so the core keeps new secrets unsealed.
+    ...(osSealOk() ? { legacySeal: (text: string) => safeStorage.encryptString(text).toString("base64") } : {}),
     legacyUnseal: (text) => safeStorage.decryptString(Buffer.from(text, "base64")),
   });
 }

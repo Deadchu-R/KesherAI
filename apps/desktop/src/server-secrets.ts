@@ -84,6 +84,30 @@ export function hybridBox(o: { key?: Uint8Array; legacySeal?: (t: string) => str
   };
 }
 
+/**
+ * The largest blob Windows Credential Manager keeps (CRED_MAX_CREDENTIAL_BLOB_SIZE); a bigger one fails with error
+ * 1783. Secrets never go there whole: only the 32-byte server key is sealed by the system (envelope encryption), and
+ * safeStorage on Windows is DPAPI, which has no such limit.
+ */
+export const OS_STORE_LIMIT = 2560;
+
+/** Linux safeStorage backends that do not really encrypt (a fixed, public password), so they are refused. */
+const WEAK_LINUX_BACKENDS = new Set(["basic_text", "unknown"]);
+
+/**
+ * Whether the system's secret sealing (safeStorage) may be trusted with secrets.
+ *
+ * @param o.platform - `process.platform`.
+ * @param o.available - `safeStorage.isEncryptionAvailable()`.
+ * @param o.backend - On Linux, `safeStorage.getSelectedStorageBackend()` (e.g. `gnome_libsecret`, `kwallet5`, `basic_text`).
+ * @returns False when sealing is missing, or on Linux without a real keyring (`basic_text`).
+ */
+export function osSealUsable(o: { platform: string; available: boolean; backend?: string }): boolean {
+  if (!o.available) return false;
+  if (o.platform !== "linux") return true;
+  return !!o.backend && !WEAK_LINUX_BACKENDS.has(o.backend);
+}
+
 /** The core's prefix for a sealed secret (config.ts SEALED). */
 const SEALED = "enc:v1:";
 /** A safeStorage text inside a file (base64 after the core's prefix). */
