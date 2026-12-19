@@ -254,6 +254,28 @@ export function godotWebPreset(text: string): string | undefined {
   return undefined;
 }
 
+/**
+ * The recommended Unity Web player settings (research GE-21): 32-bit WebAssembly, a 256 MB initial heap and Brotli
+ * compression (the local game server already sends Brotli files with the right headers). Shown to the user; the
+ * project's own Player Settings are not changed by KesherAI.
+ */
+export const UNITY_WEB_PRESET = {
+  wasm: "wasm32",
+  initialHeapMb: 256,
+  compression: "brotli",
+  note: {
+    he: "הגדרות מומלצות לבניית Web ב-Unity: WebAssembly 32 סיביות, זיכרון התחלתי 256 MB ודחיסת Brotli. הן מתאימות גם לטלפון (מגבלת זיכרון ב-iOS).",
+    en: "Recommended Unity Web settings: 32-bit WebAssembly, a 256 MB initial heap and Brotli compression. They also suit the phone (iOS memory limit).",
+  },
+} as const;
+
+/** UE 5.9 has a web cook in preview only: named, marked experimental, and not started by KesherAI. */
+export const UNREAL_WEB_EXPERIMENTAL = {
+  minVersion: "5.9",
+  he: "ב-Unreal Engine 5.9 יש בנייה לדפדפן בתצוגה מקדימה (ניסיוני). KesherAI עדיין לא מפעיל אותה.",
+  en: "Unreal Engine 5.9 has a web cook in preview (experimental). KesherAI does not run it yet.",
+} as const;
+
 /** What to tell about Unreal: there is no web target to build (no faking). */
 export const UNREAL_WEB_NOTE = {
   he: "ל-Unreal Engine אין ייצוא רשמי לדפדפן (תמיכת HTML5 הוסרה בגרסה 4.24). אפשר לשדר את המשחק מהמחשב עם Pixel Streaming, או להשתמש בתוסף צד שלישי (WebGPU); KesherAI לא בונה את זה בשבילך.",
