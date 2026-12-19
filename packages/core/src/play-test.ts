@@ -105,57 +105,31 @@ export interface PlayTestRun {
   seconds: number;
 }
 
-/** What the plugin answers while a test runs and at its end. */
-const stepLine = (r: PlayStepResult) => `${r.do === "assert" ? "Check" : "Step"} ${r.index + 1} (${r.do}): ${r.text}`;
-
 /**
- * Injects one Enhanced Input action into the game that is playing (Play In Editor), and waits the frames it is held:
- * the plugin feeds the action's value every frame (InjectInputForAction) and the step ends after `frames` frames.
+ * Injects one Enhanced Input action into the game: a short Play In Editor session (or the headless runner when Unreal
+ * is closed) in which the plugin feeds the action's value every frame (InjectInputForAction) for `frames` frames,
+ * waits `seconds` so the result can be seen, and ends play. (The plugin's play_test refuses while the game already
+ * plays, so this starts its own session.)
  *
  * @param b - The bridge.
- * @param raw - `action` (an asset path such as /Game/Input/IA_Jump), optional `value` and `frames` (1-600, default 1).
- * @param opts.signal - Stops the wait (the step is still checked when it can be).
- * @param opts.pollMs - How often to ask the plugin (default 100 ms).
- * @returns The step's result.
- * @throws Error when the request is wrong, the plugin is too old, or no editor is connected.
+ * @param raw - `action` (an asset path such as /Game/Input/IA_Jump), optional `value`, `frames` (1-600, default 1),
+ *   `seconds` to watch after it (0-30, default 1) and `map` (a test map).
+ * @param opts.signal - Stops the session.
+ * @param opts.pollMs - How often to ask the plugin.
+ * @returns The run: the input step (and the wait).
+ * @throws Error when the request is wrong, the plugin is too old, or no editor or headless runner is there.
  */
-export async function injectInput(
-  b: PlayTestBridge,
-  raw: Record<string, unknown>,
-  opts: { signal?: AbortSignal; pollMs?: number } = {},
-): Promise<PlayStepResult> {
+export async function injectInput(b: PlayTestBridge, raw: Record<string, unknown>, opts: { signal?: AbortSignal; pollMs?: number } = {}): Promise<PlayTestRun> {
   const step = parseInjectInput(raw);
-  const have = (await b.status()).editor?.bridge ?? "";
-  if (!newer(have, PLAY_TEST_BRIDGE)) throw new Error(`Input injection needs the KesherAI Bridge plugin ${PLAY_TEST_BRIDGE} (installed ${have || "unknown"}). Press "Update automatically" at the top of the Unreal page.`);
-  if (!b.connected) throw new Error("Input injection needs the editor open: inject into the game while it plays (Play In Editor).");
-  const poll = opts.pollMs ?? 100;
-  const limit = Date.now() + (step.frames * 50 + 30) * 1000;
-  let last: PlayStepResult = { index: 0, do: step.do, ok: false, text: "The editor did not answer." };
-  for (;;) {
-    opts.signal?.throwIfAborted();
-    if (Date.now() > limit) {
-      last = { index: 0, do: step.do, ok: false, text: "The editor did not answer in time." };
-      break;
-    }
-    const st = await b.request<PluginState>("play_test_status", {}, 15_000).catch(() => undefined);
-    if (st) {
-      const done = (st.steps ?? []).find((s) => s.index === 0);
-      if (done) {
-        last = done;
-        break;
-      }
-    }
-    await new Promise((r) => setTimeout(r, poll));
-  }
-  if (last.ok) {
-    last.text = `${stepLabel(step)}: injected.`;
-    return { ...last, do: step.do };
-  }
-  if (!b.connected) return { index: 0, do: step.do, ok: false, text: "Play ended before the input ran." };
-  return last;
+  const seconds = num(raw.seconds, 0, 30, 1);
+  const map = short(raw.map);
+  if (map && !ASSET.test(map)) throw new Error("The injection: map must be a path such as /Game/Tests/TestMap.");
+  const steps: PlayStep[] = seconds > 0 ? [step, { do: "wait", seconds }] : [step];
+  const timeout = Math.min(300, Math.ceil((step.frames ?? 1) / 30 + seconds) + 30);
+  return runPlayTest(b, { name: "inject-input", steps, timeout, ...(map ? { map } : {}) }, opts);
 }
 
-/** The plugin's answer to play_test / play_test_status (private fields kept out of the public types). */
+/** What the plugin answers while a test runs and at its end. */
 interface PluginState {
   running?: boolean;
   done?: boolean;

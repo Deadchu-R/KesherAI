@@ -15,7 +15,7 @@ import { modelTurnFor } from "../conversations.js";
 import { blueprintToCode, codeText, type CodeNode } from "@kesher/shared";
 import { describeRun, judgeRun, runBlueprintTest } from "../blueprint-test.js";
 import { runUnityTest } from "../unity-test.js";
-import { describePlayTest, functionalTestStub, listPlans, loadPlan, parsePlan, runPlayTest, savePlan, stepLine, type PlayStepResult } from "../play-test.js";
+import { describePlayTest, functionalTestStub, injectInput, listPlans, loadPlan, parsePlan, runPlayTest, savePlan, stepLine, type PlayStepResult } from "../play-test.js";
 import { projectPath } from "../unity-tools.js";
 import { connectUnityAssistant } from "../unity-assistant.js";
 import { applyCodeAnswer, codeEditPrompt, parseCodeErrors, type CodeError } from "../code-errors.js";
@@ -203,6 +203,23 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
         .catch((e: Error) => Object.assign(run, { passed: false, error: e.message }))
         .finally(() => (run.running = false));
       return { started: true, name: plan.name, total: plan.steps.length };
+    });
+    // One Enhanced Input action (InjectInputForAction) in a short play session; answers when play has ended.
+    app.post<{ Body: Record<string, unknown> }>(`${base}/inject-input`, async (req, reply) => {
+      if (live?.running || testing) return reply.code(409).send({ error: "A test is already running." });
+      const run = { name: "inject-input", running: true, total: 1, steps: [] as Array<PlayStepResult & { line: string }>, pictureIds: [] as string[], log: [] as string[] };
+      live = run;
+      stopRun = new AbortController();
+      try {
+        const r = await injectInput(unreal, req.body ?? {}, { signal: stopRun.signal });
+        Object.assign(run, { passed: r.passed, mode: r.mode, ...(r.reason ? { reason: r.reason } : {}) });
+        return { passed: r.passed, mode: r.mode, ...(r.reason ? { reason: r.reason } : {}), steps: r.steps, seconds: r.seconds };
+      } catch (err) {
+        Object.assign(run, { passed: false, error: (err as Error).message });
+        return reply.code(400).send({ error: (err as Error).message });
+      } finally {
+        run.running = false;
+      }
     });
     app.get(`${base}/play-tests/run`, async () => live ?? { running: false });
     app.post(`${base}/play-tests/stop`, async () => {
