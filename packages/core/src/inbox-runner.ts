@@ -21,7 +21,7 @@ import { DispatchAsk, measureDispatch, type DispatchMeasure } from "./dispatch-a
 import { DispatchLog, DispatchRuns, runRowOf } from "./dispatch-runs.js";
 import type { AskJson } from "./tool-router.js";
 import type { RunNoteKind } from "./run-notify.js";
-import { createSessionWorktree, excludeWorktrees, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, type Git } from "./session-worktrees.js";
+import { createSessionWorktree, excludeWorktrees, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, type Git, type SweptWorktree } from "./session-worktrees.js";
 import { isOwnWorktree, type GitText } from "./worktree-guard.js";
 import { WorktreePool, worktreePerfLine } from "./worktree-pool.js";
 import { heavyGate } from "./heavy-gate.js";
@@ -6293,13 +6293,41 @@ export class TaskInbox {
     this.sweeping = true;
     this.sweptAt = this.now();
     try {
-      return await this.sweepNow();
+      const gone = await this.sweepNow();
+      this.lastSweep = { at: this.sweptAt, removed: gone };
+      return gone.map((w) => w.path);
     } finally {
       this.sweeping = false;
     }
   }
 
-  private async sweepNow(): Promise<string[]> {
+  /** The last sweep since the start: when, and what it removed (folders, or only their packages). */
+  private lastSweep?: { at: number; removed: SweptWorktree[] };
+
+  /**
+   * The worktree cleanup as the chat shows it (work list 3-WT): what a sweep would remove now (a dry run with the
+   * same guards: never a folder a task still uses, never uncommitted or unpushed work) and the last sweep since the
+   * start.
+   *
+   * @returns The would-be list, and the last run when there was one.
+   */
+  async worktreeSweepStatus(): Promise<{ wouldRemove: SweptWorktree[]; last?: { at: number; removed: SweptWorktree[] }; running: boolean }> {
+    const wouldRemove = this.sweeping ? [] : await this.sweepNow(true);
+    return { wouldRemove, ...(this.lastSweep ? { last: this.lastSweep } : {}), running: this.sweeping };
+  }
+
+  /**
+   * Sweeps now (the chat's "run it now"), recording it as the last run.
+   *
+   * @returns What was removed; empty when a sweep was already running.
+   */
+  async sweepWorktreesNow(): Promise<{ removed: SweptWorktree[]; busy: boolean }> {
+    if (this.sweeping) return { removed: [], busy: true };
+    await this.sweepWorktreesOnce();
+    return { removed: this.lastSweep?.removed ?? [], busy: false };
+  }
+
+  private async sweepNow(dryRun = false): Promise<SweptWorktree[]> {
     const open = new Set<InboxStatus>(["running", "needs-approval", "waiting", "queued", "deferred-quota"]);
     const ids = this.saved.tasks.filter((t) => open.has(t.status)).map((t) => `-${t.id}-`);
     // Closed (Roee 14.12: "once the task is merged or closed"): merged, skipped or declined, or dropped from the list.
@@ -6317,10 +6345,11 @@ export class TaskInbox {
       const r = await this.d.git(cwd, args);
       if (r.code) throw new Error(r.out.trim());
       return r.out;
-    }, { isBusy: (p) => named(p, ids) || this.pool.isBusy(p), isClosed: (p) => named(p, closed) });
+    }, { isBusy: (p) => named(p, ids) || this.pool.isBusy(p), isClosed: (p) => named(p, closed), dryRun });
+    if (dryRun) return gone;
     await tidyWorktreesRoot();
     for (const w of gone) void this.d.usage?.append({ level: "info", executor: "inbox", event: "cleanup", why: w.deps ? `Removed the packages (node_modules) of idle worktree ${basename(w.path)}; its work stays.` : `Removed ${w.orphan ? "leftover worktree folder" : "finished worktree"} ${basename(w.path)}${w.branch ? ` (${w.branch})` : ""}${w.orphan ? "" : ": closed, or pushed and clean"}.` });
-    return gone.map((w) => w.path);
+    return gone;
   }
 
   /**

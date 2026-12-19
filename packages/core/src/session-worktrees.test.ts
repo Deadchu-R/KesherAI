@@ -145,6 +145,10 @@ test("worktrees go under the worktrees folder and the daily sweep removes only t
     // Too young: nothing goes.
     assert.deepEqual(await sweepWorktrees(repo, git, { isBusy: (p) => p.includes("busy-1") }), []);
     const later = Date.now() + 2 * 24 * 3600_000;
+    // A dry run (the chat's "show") names the same folder and touches nothing.
+    const would = await sweepWorktrees(repo, git, { now: later, isBusy: (p) => p.includes("busy-1"), dryRun: true });
+    assert.deepEqual(would.map((g) => g.branch), ["kesher/pushed-1"]);
+    assert.equal(existsSync(pushed.path), true);
     const gone = await sweepWorktrees(repo, git, { now: later, isBusy: (p) => p.includes("busy-1") });
     // The main checkout also holds main on the remote, but it is not under a worktrees folder, so it is never touched.
     assert.deepEqual(gone.map((g) => g.branch).sort(), ["kesher/pushed-1"]);

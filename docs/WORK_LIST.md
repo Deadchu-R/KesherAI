@@ -165,7 +165,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ⬜ 3-CX Codex's model and reasoning from the chat (`change_setting` keys `taskInbox.codex.model`, `.effort`, `.askModel`, `.askEffort`), and one task's own model (`<model>@<level>`) by a chat tool, like the connector's `model` action.
 - ⬜ 3-QA Quick asks from the chat: ask one provider by name (the `/v1/ask` path, prefer + model) and the caps (`quickAsk.providerCap`, `taskInbox.codex.askCap`) as `change_setting` keys.
 - ⬜ 3-QL The daytime large-model switch (`quickAsk.largeUntil`, the connector's `kesher_quick_large`) from the chat: on with an end, off, show.
-- ⬜ 3-WT The worktree cleanup from the chat: show what it would remove and its last run, run it now (same guards: never a running or unmerged task's folder).
+- ✅ (19.12 lane A, branch claude/3-wt-worktree-cleanup-chat, not merged: chat-tools-worktrees.ts tool `worktree_cleanup` show / run, group `worktrees`, not from Telegram; show is a dry run of the same sweep (`sweepWorktrees` `dryRun`), with the last run since the start (inbox-runner.ts `worktreeSweepStatus` / `sweepWorktreesNow`); folder names only, never full paths) 3-WT The worktree cleanup from the chat: show what it would remove and its last run, run it now (same guards: never a running or unmerged task's folder).
 - ⬜ 3-RS "Continue what was running" from the chat: list the card's items, Continue / Drop one.
 
 ## Order of work by whole categories (Roee 28.11 11:42)
