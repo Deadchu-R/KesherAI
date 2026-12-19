@@ -90,6 +90,12 @@ test("lineOrder: taps, then urgent whatever the category, then category, the dis
   assert.deepEqual(line.map((t) => t.id), ["redesign-tapped", "future-urgent", "c0a-ranked", "c0a-old", "c0a-new", "c0b", "c9-old", "none-old"]);
 });
 
+test("lineOrder: one 0a task added last goes before 13 queued lower-category tasks", () => {
+  const rest = Array.from({ length: 13 }, (_, i) => ({ id: `t-20261219-${i}`, category: "6" as const, addedAt: NOW - H * (i + 1) }));
+  const line = lineOrder([...rest, { id: "t-20261219-0a", category: "0a" as const, addedAt: NOW }]);
+  assert.equal(line[0]!.id, "t-20261219-0a");
+});
+
 test("lineReason: the place and why, in Hebrew and English", () => {
   assert.equal(lineReason({ id: "a", category: "0a" }, 1, "GhostCLI").en, "Next in GhostCLI's line: category 0a autonomy");
   assert.equal(lineReason({ id: "a", category: "redesign", urgent: true }, 3, "Claude Code").en, "#3 in Claude Code's line: urgent");

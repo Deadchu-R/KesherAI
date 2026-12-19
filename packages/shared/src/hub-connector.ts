@@ -469,6 +469,10 @@ export interface ConnectorTaskRow {
   attentionReason?: AttentionReason;
   /** Ids of other active tasks whose allowed paths overlap this task's (at most 5). */
   overlaps?: string[];
+  /** Its category id (task-category.ts, e.g. "0a"): the line goes by it first. */
+  category?: string;
+  /** Why it has its place in the line (one short line, English). */
+  orderReason?: string;
 }
 
 /** One task in full, for `kesher_task` and the task view: the short fields, its branch, result, cause and newest steps. */
@@ -742,7 +746,7 @@ function cleanRow(x: unknown): ConnectorTaskRow | undefined {
   const attention = AGENT_STATES.find((a) => a === r.attention);
   const reason = ATTENTION_REASONS.find((a) => a === r.attentionReason);
   const overlaps = Array.isArray(r.overlaps) ? r.overlaps.filter((o): o is string => typeof o === "string" && ID.test(o)).slice(0, 5) : [];
-  return { taskId: r.taskId, title, state, executor, ...(kind ? { kind } : {}), ...(attention ? { attention } : {}), ...(attention === "needs-you" && reason ? { attentionReason: reason } : {}), ...(overlaps.length ? { overlaps } : {}), ...optNum("queuePos", r.queuePos), ...optNum("steps", r.steps), ...optNum("estSteps", r.estSteps), ...optStr("model", r.model, 60) };
+  return { taskId: r.taskId, title, state, executor, ...(kind ? { kind } : {}), ...(attention ? { attention } : {}), ...(attention === "needs-you" && reason ? { attentionReason: reason } : {}), ...(overlaps.length ? { overlaps } : {}), ...(typeof r.category === "string" && /^\w{1,12}$/.test(r.category) ? { category: r.category } : {}), ...optStr("orderReason", r.orderReason, 200), ...optNum("queuePos", r.queuePos), ...optNum("steps", r.steps), ...optNum("estSteps", r.estSteps), ...optStr("model", r.model, 60) };
 }
 
 /** A model job from untrusted input (ids and words checked, texts one line and short, a file name without folders). */

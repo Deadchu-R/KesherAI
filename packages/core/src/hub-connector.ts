@@ -44,7 +44,7 @@ import {
   type InboxTaskView,
   type ProviderQuota,
 } from "@kesher/shared";
-import { agentAttentionOf, findOverlaps, EXPOSURE_LIMITS, exposureJobData, type ExposureJobView, type ConnectorReview } from "@kesher/shared";
+import { agentAttentionOf, categoryOf, findOverlaps, EXPOSURE_LIMITS, exposureJobData, type ExposureJobView, type ConnectorReview } from "@kesher/shared";
 import { HELPER_ASKS, INBOX_APPROVALS } from "./agent-activity.js";
 import { hubInboxTask, type PendingApproval } from "./hub-client.js";
 import { geminiNote, planCodeTask, type CodeLimits } from "./connector-code.js";
@@ -581,14 +581,14 @@ export function kindOf(t: Pick<InboxTaskView, "id" | "kind" | "title">, modes: R
 }
 
 /** The one status of a task and the active tasks whose files overlap its own (agent-board.ts), for its list row. */
-function attentionOf(t: InboxTaskView, overlaps: ReturnType<typeof findOverlaps>): Pick<ConnectorTaskRow, "attention" | "attentionReason" | "overlaps"> {
+function attentionOf(t: InboxTaskView, overlaps: ReturnType<typeof findOverlaps>): Pick<ConnectorTaskRow, "attention" | "attentionReason" | "overlaps" | "category" | "orderReason"> {
   const a = agentAttentionOf(t);
   const with_ = overlaps.filter((o) => o.a === t.id || o.b === t.id).map((o) => (o.a === t.id ? o.b : o.a)).slice(0, 5);
-  return { attention: a.state, ...(a.reason ? { attentionReason: a.reason } : {}), ...(with_.length ? { overlaps: with_ } : {}) };
+  return { category: categoryOf(t), ...(t.order?.reason.en ? { orderReason: t.order.reason.en } : {}), attention: a.state, ...(a.reason ? { attentionReason: a.reason } : {}), ...(with_.length ? { overlaps: with_ } : {}) };
 }
 
 /** A list row: short fields only. */
-function rowOf(r: HubInboxTask, kind?: ConnectorKind, extra: Pick<ConnectorTaskRow, "attention" | "attentionReason" | "overlaps"> = {}): ConnectorTaskRow {
+function rowOf(r: HubInboxTask, kind?: ConnectorKind, extra: Pick<ConnectorTaskRow, "attention" | "attentionReason" | "overlaps" | "category" | "orderReason"> = {}): ConnectorTaskRow {
   return { ...extra, taskId: r.taskId, title: r.title.slice(0, CONNECTOR_LIMITS.titleChars), state: r.state, executor: r.executor, ...(kind ? { kind } : {}), ...(r.queuePos ? { queuePos: r.queuePos } : {}), ...(r.steps ? { steps: r.steps } : {}), ...(r.estSteps ? { estSteps: r.estSteps } : {}), ...(r.model ? { model: r.model } : {}) };
 }
 
