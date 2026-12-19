@@ -5,7 +5,8 @@ import { builtinHelpers, HELPER_STEPS, type AgentDef } from "./agents.js";
 import { specialistAgents, specialistReady, specialistTools } from "./engine-specialists.js";
 import { runTestsTool } from "./helper-tests.js";
 import { UNTRUSTED_RULE } from "./browser-safety.js";
-import { HelperRuns, NOTE_CHARS, packEnd, reportPart, type HelperControl, type HelperJob, type NoteFrom, type SavedHelperRun } from "./helper-runs.js";
+import { FINDINGS_ROLLUP_SCHEMA, ROLLUP_INSTRUCTION, ROLLUP_REPAIR, ROLLUP_TOKENS, parseRollup, rollupFor } from "./findings-rollup.js";
+import { HelperRuns, NOTE_CHARS, reportPart, type HelperControl, type HelperJob, type NoteFrom, type SavedHelperRun } from "./helper-runs.js";
 
 /**
  * Helpers: the chat's model hands independent parts of a job to other
@@ -214,6 +215,8 @@ interface HelperSpec {
   maxSteps: number;
   /** Only the web (a cloud helper the user did not let read the project). */
   webOnly?: boolean;
+  /** A model on the PC: a missing findings roll-up is asked for once, held by the grammar. */
+  local?: boolean;
 }
 
 /**
@@ -266,7 +269,7 @@ async function runHelper(
       (tools.some((t) => t.spec.name.startsWith("browser_")) ? `${UNTRUSTED_RULE} ` : "") +
       (hands && ask ? "Looking (reading a page, a picture of a page or the screen, reading files) runs at once; every action that changes something (opening a page, a click, typing, a command) waits for the user's approval, so do only what the task needs, and if the user denies a step, do not try it again another way. Never type passwords, keys or payment details. " : "") +
       (p.webOnly ? "You may not read the user's project: answer from the task and the web only. " : "") +
-      (special ? "You are a specialist sub-agent of another assistant: do only the part you are given, with your engine tools; changes happen only through them, each with the user's approval. Never ask questions: if something is unclear, choose the most likely reading and say which." : "You are a helper of another assistant. Do only the part you are given, using your tools to look things up (you can read and search" + (worker ? ", and change files in your copy" : ", not change anything") + "). Be thorough but fast. Finish with a short, factual report (under 15 lines) of what you found: exact file paths, names, numbers and quotes, so the assistant can act on it without looking again. Never ask questions: if something is unclear, choose the most likely reading and say which."),
+      (special ? "You are a specialist sub-agent of another assistant: do only the part you are given, with your engine tools; changes happen only through them, each with the user's approval. Never ask questions: if something is unclear, choose the most likely reading and say which." : "You are a helper of another assistant. Do only the part you are given, using your tools to look things up (you can read and search" + (worker ? ", and change files in your copy" : ", not change anything") + "). Be thorough but fast. Finish with a short, factual report (under 15 lines) of what you found: exact file paths, names, numbers and quotes, so the assistant can act on it without looking again. " + ROLLUP_INSTRUCTION + " Never ask questions: if something is unclear, choose the most likely reading and say which."),
     maxSteps: p.maxSteps,
     finalStepReport: true,
     contextTokens: o.contextTokens?.(p.modelId) ?? 12_000,
@@ -343,7 +346,30 @@ async function runHelper(
     signal.removeEventListener("abort", stop);
   }
   if (signal.aborted) throw new Error("Stopped.");
-  return last.replace(/<think>[\s\S]*?<\/think>\s*/g, "").trim();
+  const report = last.replace(/<think>[\s\S]*?<\/think>\s*/g, "").trim();
+  // A local helper that wrote no roll-up: one turn held to its schema by the grammar (free on the PC); a cloud one is
+  // not asked again (it costs), and the lead gets the report's start under the same ceiling.
+  return p.local && !special && report && !parseRollup(report) ? report + (await rollupTurn(o.turnFor(p.modelId), report, signal)) : report;
+}
+
+/**
+ * Rolls up a report the helper wrote without one, in one turn held to {@link FINDINGS_ROLLUP_SCHEMA} (llama.cpp's
+ * `json_schema` grammar) and capped at the roll-up's token ceiling.
+ *
+ * @param turn - The helper's model.
+ * @param report - Its report.
+ * @param signal - Stops the turn.
+ * @returns The roll-up as a ```json block to append to the report, or "" when the model gave none.
+ */
+export async function rollupTurn(turn: ModelTurn, report: string, signal: AbortSignal): Promise<string> {
+  try {
+    const r = await turn({ messages: [{ role: "system", content: ROLLUP_REPAIR }, { role: "user", content: report.slice(0, 12_000) }], tools: [], maxTokens: ROLLUP_TOKENS, jsonSchema: { name: "findings_rollup", schema: FINDINGS_ROLLUP_SCHEMA } }, signal, () => undefined);
+    const up = parseRollup(r.toolCalls[0]?.arguments ?? r.text);
+    return up ? `\n\n\`\`\`json\n${JSON.stringify(up)}\n\`\`\`` : "";
+  } catch {
+    // The report itself still reaches the lead (its start, under the ceiling).
+    return "";
+  }
 }
 
 /** What a helper reads when it continues after a restart (like the chat's own "resume" in conversations.ts). */
@@ -425,7 +451,7 @@ export function helperWork(
           }
         : undefined;
       const last: { tests?: { ok: boolean; command: string } } = {};
-      const report = await runHelper({ task, kind, who, modelId, ...(agent ? { agent } : {}), ...(copy ? { copy: copy.path } : {}), maxSteps, webOnly }, o, ctl.signal, (step) => {
+      const report = await runHelper({ task, kind, who, modelId, ...(agent ? { agent } : {}), ...(copy ? { copy: copy.path } : {}), maxSteps, webOnly, local: m.local }, o, ctl.signal, (step) => {
         ctl.step(step);
         progress?.(`${agent && agent.source !== "builtin" ? agent.name : kind} (${m.label}): ${step}\n`);
       }, (u) => ctl.usage(u), { ...(resumed ? { resumed } : {}), ...(ctl.followUp ? { followUp: ctl.followUp } : {}), transcript: (msgs) => ctl.transcript(msgs), notes: (sink) => ctl.notes(sink) }, ask, (r) => {
@@ -532,12 +558,15 @@ function kindOf(part: Record<string, unknown>, agent: AgentDef | undefined): Exc
 /** A run's report as the chat's model reads it. */
 export function reportFor(r: HelperRunInfo & { full?: string }, n?: number): string {
   const who = `${n !== undefined ? `Part ${n} — ` : ""}${r.agent && !["lookup", "research", "build", "operate"].includes(r.agent) ? `agent ${r.agent}` : r.kind} — ${r.model}${r.modelNote?.startsWith("asked for") ? ` (${r.modelNote})` : ""} (id ${r.id})`;
+  // Only the findings roll-up reaches the lead (findings-rollup.ts); the whole report stays on the card and behind `from`.
+  const whole = r.full ?? r.report ?? "";
+  const up = rollupFor(whole);
+  const rest = up.rest !== undefined ? `\n(The roll-up of a ${whole.length}-character report; read the report itself with helper_result id "${r.id}" from ${up.rest} only if you need it. The user can open it on its card.)` : r.cut && !r.full ? "\n(cut: the user can open the whole report on its card)" : "";
   if (r.state === "done") {
     const diff = r.diff !== undefined ? `\n\nIts changes, made in its own copy (nothing is in the user's folder yet; make the ones you want with your own edit tools, which the user approves):\n\`\`\`diff\n${r.diff || "(no changes)"}\n\`\`\`` : "";
-    const rest = r.cut ? (r.full ? `\n(The findings pack is cut at ${packEnd(r.full)} of ${r.full.length} characters; the rest is saved: read it with helper_result id "${r.id}" from ${packEnd(r.full)} only if you need it. The user can open the whole report on its card.)` : "\n(cut: the user can open the whole report on its card)") : "";
-    return `## ${who}\n${r.report || "(no answer)"}${rest}${diff}`;
+    return `## ${who}\n${up.text || "(no answer)"}${rest}${diff}`;
   }
-  if (r.state === "stopped") return `## ${who}\nStopped by the user after ${r.step} steps.${r.report ? `\n${r.report}` : ""}`;
+  if (r.state === "stopped") return `## ${who}\nStopped by the user after ${r.step} steps.${up.text ? `\n${up.text}${rest}` : ""}`;
   if (r.state === "failed") return `## ${who}\nFailed: ${r.error ?? "unknown"}`;
   return `## ${who}\nStill ${r.state === "waiting" ? "waiting in the queue" : r.state === "asking" ? "waiting for the user's answer" : `running (step ${r.step} of ${r.maxSteps})`}.`;
 }
@@ -566,7 +595,7 @@ export function helperToolsFor(o: DelegateOptions): AgentTool[] {
       spec: { name: "helper_result", description: "A background helper's state, and its report when it has ended (then it is not handed to you again). A long report comes as a findings pack; with from, the rest of it.", inputSchema: { type: "object", properties: { id: { type: "string", description: "The helper's id." }, from: { type: "number", description: "Where to go on reading a long report (from its cut line)." } }, required: ["id"] } },
       run: async (input) => {
         const r = mine(input.id);
-        if (input.from !== undefined && r.full) return { output: reportPart(r.full, r.id, Number(input.from)) };
+        if (input.from !== undefined && (r.full ?? r.report)) return { output: reportPart((r.full ?? r.report)!, r.id, Number(input.from)) };
         if (r.state === "done" || r.state === "failed" || r.state === "stopped") runs.delivered(r.id);
         return { output: reportFor(r) };
       },

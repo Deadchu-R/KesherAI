@@ -190,7 +190,8 @@ test("the model per part: modelFor's swap is prepared before the first step and 
     }),
   });
   const r = await d.run({ parts: [{ task: "fix it", type: "build" }] }, { signal: new AbortController().signal, recordChange: () => undefined });
-  assert.deepEqual(order, ["swap in", "model llamacpp/Coder", "turn", "swap back"]);
+  // Its report had no findings roll-up: one grammar-held roll-up turn on the same local model, before the swap back.
+  assert.deepEqual(order, ["swap in", "model llamacpp/Coder", "turn", "model llamacpp/Coder", "turn", "swap back"]);
   assert.match(r.output, /build — Coder[\s\S]*```diff\n\+y/);
 });
 

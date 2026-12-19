@@ -232,7 +232,8 @@ test("findings pack: a long report is cut at a line, the rest is read in parts b
   assert.match(second, /the rest: helper_result id "h1" from \d+\)$/);
   const last = reportPart(text, "h1", 12_500);
   assert.doesNotMatch(last, /the rest/);
+  // The lead gets only the roll-up's ceiling of a report without one (findings-rollup.ts), and where the rest starts.
   const card = reportFor({ id: "h1", kind: "research", model: "m", state: "done", step: 3, maxSteps: 10, report: text.slice(0, end), cut: true, full: text } as Parameters<typeof reportFor>[0]);
-  assert.match(card, new RegExp(`helper_result id "h1" from ${end}`));
-  assert.ok(card.length < REPORT_CHARS + 600, "the lead gets about 1,500 tokens, not the whole report");
+  assert.match(card, /helper_result id "h1" from \d+/);
+  assert.ok(card.length < 1600, "the lead gets under 400 tokens, not the whole report");
 });
