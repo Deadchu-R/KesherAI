@@ -48,7 +48,7 @@ import type { TaskBoard } from "./task-board.js";
 import { pairReader, type BlobRead, type BlobReader } from "./git-blobs.js";
 import { capTasks, isClosedStatus, parseResultFile, rememberClosed } from "./inbox-closed.js";
 import { CommitBatcher } from "./commit-batch.js";
-import { idDay, nextTaskId, raiseSeq, type IdSeq } from "./inbox-ids.js";
+import { higherSeq, idDay, nextTaskId, raiseSeq, readSeqFile, seqFileFor, writeSeqFile, type IdSeq } from "./inbox-ids.js";
 import { applyDecision, cleanChangeNote, decisionRefusal, readReview } from "./task-review.js";
 import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, parseTaskFile, priorityOf, pushRef, resultFileText, routeTask, runCheckOf, slugOf, taskFileText, taskSize, validBranchName, validTaskId } from "./task-inbox.js";
 
@@ -2464,6 +2464,9 @@ export class TaskInbox {
 
   /** Adds a checked task to the queue and the board. */
   private async enqueue(spec: InboxTaskSpec, boardId?: string): Promise<InboxTaskView> {
+    // A new task never takes the place of one already listed (03.12: r-20261203-01..09 were overwritten); checked before
+    // the board card is made, and again when it is added.
+    if (this.saved.tasks.some((x) => x.id === spec.id)) throw new Error(`Task id ${spec.id} is already taken; the new task was not added.`);
     // The routing table; with the dispatcher on, an "auto" task goes to the scorer's top pick instead (D4).
     const routed = this.routeFor(spec);
     // The dispatcher's scorer may only move a clean task: a sensitive one stays where routeFor put it (Claude or local).
@@ -2481,6 +2484,7 @@ export class TaskInbox {
     };
     if (boardId) t.boardId = boardId;
     else if (this.d.board) {
+      // (pushNew below checks the id again: the board call awaits, and another task may have been added meanwhile.)
       const b = await this.d.board.change("claude", [{ op: "add", title: `[Inbox ${spec.id}] ${spec.title}`, details: [`From the task inbox (tasks/${spec.id}.md on ${this.s.branch}).`, `Executor: ${runBy}${runBy === "antigravity" ? " (waits for Run on the PC)" : runBy === "gemini" ? " (automatic, free Gemini)" : runBy === "gemini-code" ? " (automatic, free Gemini key)" : runBy === "opencode" ? ` (automatic, OpenCode Go · ${opencodeModelName(opencodeModelFor({ ...spec, size: taskSize(spec) }, this.oc))})` : runBy === "claude" ? ` (Claude Code on the PC${this.cs.askRun ? ", waits for Run" : ", automatic"})` : runBy === "codex" ? " (Codex on the PC, automatic, ChatGPT plan)" : ""}.`, ...(runBy === "gemini" ? [] : [`Branch: ${t.branch}`])].join("\n"), size: boardSizeFor(spec, runBy) }]).catch(() => undefined);
       const added = b?.tasks.at(-1);
       if (added) {
@@ -2490,7 +2494,7 @@ export class TaskInbox {
         else if (spec.localOk && runBy === "opus") await this.d.board.change("roee", [{ op: "edit", id: added.id, localOk: true }]).catch(() => undefined);
       }
     }
-    this.saved.tasks.push(t);
+    this.pushNew(t);
     this.trimTasks();
     // An Antigravity task: the PC asks right away (on the PC and the phone); it starts only on the user's tap.
     // (A task the work loop makes is offered later, one ask at a time: see offerWaiting.)
@@ -2735,7 +2739,7 @@ export class TaskInbox {
       status: "done", runBy: "gemini", branch: "", addedAt: this.now(), startedAt: this.now(), endedAt: this.now(), summary, researchReport: summary,
       note: "Read from Gemini's scheduled research; nothing ran here.", resultWritten: true,
     };
-    this.saved.tasks.push(t);
+    this.pushNew(t);
     this.trimTasks();
     await this.save();
     return t;
@@ -2816,9 +2820,29 @@ export class TaskInbox {
    */
   private newTaskId(): string {
     const known = [...this.saved.tasks.map((t) => t.id), ...(this.saved.closedIds ?? [])];
-    const { id, seq } = nextTaskId(this.saved.idSeq, this.now(), known);
+    // The counter file too (19.12): it outlives a lost or rewritten state file. Read and written synchronously, so two
+    // tasks made at the same moment never get the same number.
+    const file = seqFileFor(this.d.file);
+    const now = this.now();
+    const { id, seq } = nextTaskId(higherSeq(this.saved.idSeq, readSeqFile(file), idDay(now)), now, known);
     this.saved.idSeq = seq;
+    try {
+      writeSeqFile(file, seq);
+    } catch {
+      // The state file still carries the counter; the next id reads the higher of the two.
+    }
     return id;
+  }
+
+  /**
+   * Adds a new task to the list; refuses an id the list already has (a new task never takes an old one's place).
+   *
+   * @param t - The new task.
+   * @throws When a task with the same id is already in the list.
+   */
+  private pushNew(t: InboxTaskView): void {
+    if (this.saved.tasks.some((x) => x.id === t.id)) throw new Error(`Task id ${t.id} is already taken; the new task was not added.`);
+    this.saved.tasks.push(t);
   }
 
   /**
