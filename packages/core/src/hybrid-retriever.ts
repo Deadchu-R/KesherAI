@@ -2,6 +2,10 @@
  * Hybrid search: a single-query SQLite retriever with Reciprocal Rank Fusion (RRF) across modalities
  * (chats, code, browser pages, transcripts) and FTS5 query sanitization.
  *
+ * One SQL statement per search: each modality's FTS5 table is ranked (BM25, `ORDER BY rank`), the top
+ * per modality go into a single CTE that computes RRF (`weight / (k + rank)`) and returns the fused
+ * top `limit` — so the database does the ranking and the JS side only fuses ranks.
+ *
  * Performance target: <25 ms p95 at 250K chunks.
  */
 
@@ -9,7 +13,7 @@ import type { DatabaseSync } from "node:sqlite";
 
 /** One hit from the retriever. */
 export interface RetrieverHit {
-  /** The modality (chats, code, browser pages, transcripts). */
+  /** The modality (chats, code, browser, transcripts). */
   modality: string;
   /** The chunk id. */
   chunkId: string;
@@ -23,9 +27,14 @@ export interface RetrieverHit {
 export interface RetrieverOptions {
   /** The RRF constant (default: 60). */
   rrfK?: number;
-  /** Modality weights (default: equal weight for all). */
+  /** Modality weights (default: equal weight for all four modalities). */
   modalityWeights?: Record<string, number>;
+  /** How many rows each modality contributes to the fusion (default: 40, per the research). */
+  perModality?: number;
 }
+
+/** The modalities searched by default, in order. */
+export const DEFAULT_MODALITIES = ["chats", "code", "browser", "transcripts"] as const;
 
 /** Default modality weights (equal weight). */
 const DEFAULT_WEIGHTS: Record<string, number> = {
@@ -36,31 +45,36 @@ const DEFAULT_WEIGHTS: Record<string, number> = {
 };
 
 /**
- * Sanitizes a query for FTS5: escapes special characters and wraps words in quotes if needed.
+ * A snippet of a matched text: the text itself, capped (FTS5's snippet() cannot run inside a CTE,
+ * so the search returns the text and the snippet is cut here).
  *
- * FTS5 special characters: `"`, `*`, `(`, `)`, `:`, `-`, `+`, `{`, `}`, `[`, `]`, `^`, `~`.
+ * @param text - The matched chunk text.
+ * @param maxLength - The maximum snippet length (default: 200).
+ * @returns The snippet.
+ */
+export function makeSnippet(text: string, maxLength: number = 200): string {
+  if (text.length <= maxLength) return text;
+  return text.slice(0, maxLength - 1) + "…";
+}
+
+/**
+ * Sanitizes a query for FTS5: each word becomes a quoted string literal, so no user text can be read
+ * as an FTS5 operator or syntax (`"`, `*`, `(`, `)`, `-`, `^`, column filters, `NEAR`, …). The FTS5
+ * keywords AND/OR/NOT are quoted too — as literals they are searched as words, never parsed.
  *
  * @param query - The raw user query.
- * @returns A safe FTS5 query string.
+ * @returns A safe FTS5 query string (space-separated literals; empty when the query has no words).
  */
 export function sanitizeFts5Query(query: string): string {
   if (!query || !query.trim()) return "";
-  
-  // Split into words, filter out FTS5 operators, and escape special chars
+
+  // One literal per word: wrap in double quotes, escaping internal quotes by doubling them.
   const words = query
     .split(/\s+/)
     .filter((w) => w.length > 0)
-    .map((word) => {
-      // If the word contains only safe characters (letters, numbers, Hebrew), keep it
-      if (/^[a-zA-Z0-9\u0590-\u05ff]+$/.test(word)) {
-        return word;
-      }
-      // Otherwise, wrap in quotes and escape internal quotes
-      // FTS5 uses double-quotes for string literals, escape by doubling them
-      return `"${word.replace(/"/g, '""')}"`;
-    });
-  
-  // Join with spaces (implicit AND in FTS5)
+    .map((word) => `"${word.replace(/"/g, '""')}"`);
+
+  // Join with spaces: FTS5 reads consecutive bareword literals as implicit AND.
   return words.join(" ");
 }
 
@@ -78,15 +92,15 @@ export function reciprocalRankFusion(
   k: number = 60
 ): RetrieverHit[] {
   const fused = new Map<string, RetrieverHit>();
-  
+
   for (const { hits, weight } of lists) {
     for (let i = 0; i < hits.length; i++) {
       const hit = hits[i]!;
       const rrfScore = weight / (k + i + 1);
-      
+
       const key = `${hit.modality}:${hit.chunkId}`;
       const existing = fused.get(key);
-      
+
       if (existing) {
         existing.score += rrfScore;
       } else {
@@ -97,18 +111,22 @@ export function reciprocalRankFusion(
       }
     }
   }
-  
-  // Sort by score descending
+
+  // Sort by score descending.
   return Array.from(fused.values()).sort((a, b) => b.score - a.score);
 }
 
 /**
- * A hybrid retriever that searches across modalities and fuses results with RRF.
+ * A hybrid retriever that searches across modalities and fuses results with RRF in a single query.
  */
 export class HybridRetriever {
   private db: DatabaseSync;
-  private opts: Required<RetrieverOptions>;
-  
+  private opts: Required<Pick<RetrieverOptions, "rrfK" | "perModality">> & { modalityWeights: Record<string, number> };
+  /** Which modalities have an FTS5 table in this database (checked once, then cached). */
+  private present: Map<string, boolean> = new Map();
+  /** The prepared statements, keyed by the database shape they were built for. */
+  private stmt: { key: string; fused: ReturnType<DatabaseSync["prepare"]>; per: Map<string, ReturnType<DatabaseSync["prepare"]>> } | undefined;
+
   /**
    * Creates a hybrid retriever.
    *
@@ -119,10 +137,11 @@ export class HybridRetriever {
     this.db = db;
     this.opts = {
       rrfK: options.rrfK ?? 60,
+      perModality: options.perModality ?? 40,
       modalityWeights: options.modalityWeights ?? DEFAULT_WEIGHTS,
     };
   }
-  
+
   /**
    * Searches across all modalities and returns fused results.
    *
@@ -132,62 +151,100 @@ export class HybridRetriever {
    */
   search(query: string, limit: number = 20): RetrieverHit[] {
     if (!query || !query.trim()) return [];
-    
+
     const sanitized = sanitizeFts5Query(query);
     if (!sanitized) return [];
-    
-    // Search each modality
-    const lists: Array<{ hits: RetrieverHit[]; weight: number }> = [];
-    
-    for (const [modality, weight] of Object.entries(this.opts.modalityWeights)) {
-      const hits = this.searchModality(sanitized, modality);
-      lists.push({ hits, weight });
-    }
-    
-    // Fuse with RRF
-    const fused = reciprocalRankFusion(lists, this.opts.rrfK);
-    
-    // Return top `limit`
-    return fused.slice(0, limit);
-  }
-  
-  /**
-   * Searches one modality.
-   *
-   * @param sanitizedQuery - The sanitized FTS5 query.
-   * @param modality - The modality to search.
-   * @returns Hits from this modality, sorted by relevance.
-   */
-  private searchModality(sanitizedQuery: string, modality: string): RetrieverHit[] {
-    // For now, return a placeholder. In a real implementation, this would:
-    // 1. Query the modality's FTS5 table
-    // 2. Return the top hits
-    //
-    // The table structure would be: CREATE TABLE {modality}_fts USING fts5(text, chunk_id, source_id)
-    
+
+    const stmt = this.statements();
+    if (!stmt) return [];
+
+    // One statement: rank, fuse and slice inside SQLite.
     try {
-      // Try to query the FTS5 table for this modality
-      const stmt = this.db.prepare(
-        `SELECT chunk_id, snippet({modality}_fts, 0, '[', ']', '...', 32) as snippet
-         FROM {modality}_fts
-         WHERE {modality}_fts MATCH ?
-         ORDER BY rank
-         LIMIT 50`
-          .replace(/{modality}_fts/g, `${modality}_fts`)
-      );
-      
-      const rows = stmt.all(sanitizedQuery) as Array<{ chunk_id: string; snippet: string }>;
-      
-      return rows.map((row) => ({
-        modality,
-        chunkId: row.chunk_id,
-        score: 0, // RRF will compute the final score
-        snippet: row.snippet,
-      }));
-    } catch (error) {
-      // If the table doesn't exist or query fails, return empty
-      console.error(`Failed to search modality ${modality}:`, error);
-      return [];
+      const rows = stmt.fused.all(sanitized, limit) as Array<{ modality: string; chunk_id: string; score: number; text: string }>;
+      return rows.map((row) => ({ modality: row.modality, chunkId: row.chunk_id, score: row.score, snippet: makeSnippet(row.text) }));
+    } catch {
+      // The fused query failed (for example a table dropped mid-search): fuse per-modality lists in JS.
+      const lists: Array<{ hits: RetrieverHit[]; weight: number }> = [];
+      for (const [modality, s] of stmt.per) {
+        let hits: RetrieverHit[] = [];
+        try {
+          const rows = s.all(sanitized, this.opts.perModality) as Array<{ chunk_id: string; text: string }>;
+          hits = rows.map((row) => ({ modality, chunkId: row.chunk_id, score: 0, snippet: makeSnippet(row.text) }));
+        } catch {
+          hits = [];
+        }
+        lists.push({ hits, weight: this.opts.modalityWeights[modality] ?? 1.0 });
+      }
+      return reciprocalRankFusion(lists, this.opts.rrfK).slice(0, limit);
     }
+  }
+
+  /** The prepared statements for the current database shape (built on first search, then cached). */
+  private statements(): { key: string; fused: ReturnType<DatabaseSync["prepare"]>; per: Map<string, ReturnType<DatabaseSync["prepare"]>> } | null {
+    const key = Object.keys(this.opts.modalityWeights)
+      .filter((m) => this.hasTable(m))
+      .join(",");
+    if (this.stmt && this.stmt.key === key) return this.stmt;
+
+    const modalities = key ? key.split(",") : [];
+    if (!modalities.length) {
+      // Nothing to search yet: cache the empty shape so we do not re-check tables every search.
+      try {
+        this.stmt = { key, fused: this.db.prepare("SELECT 1 WHERE 0"), per: new Map() };
+      } catch {
+        // The database is closed or gone: report nothing.
+      }
+      return this.stmt ?? null;
+    }
+
+    // One statement: rank each modality by BM25, fuse with RRF in a CTE, return the fused top `limit`.
+    // snippet() cannot run inside a CTE (FTS5 context), so the text rides along and the snippet is cut in JS.
+    const parts = modalities.map(
+      (m, i) => `ranked${i} AS (
+         SELECT ? AS modality, chunk_id, text,
+                row_number() OVER (ORDER BY rank ASC) AS rn
+         FROM ${m}_fts WHERE ${m}_fts MATCH ?
+         ORDER BY rank ASC LIMIT ?)`
+    );
+    const scored = modalities
+      .map((m, i) => `SELECT ? AS modality, chunk_id, text, rn, (? / (? + rn)) AS s FROM ranked${i}`)
+      .join(" UNION ALL ");
+    const sql = `WITH ${parts.join(",\n ")},
+       all_scores AS (${scored})
+       SELECT modality, chunk_id, SUM(s) AS score, text
+       FROM all_scores GROUP BY modality, chunk_id
+       ORDER BY score DESC LIMIT ?`;
+
+    try {
+      const fused = this.db.prepare(sql);
+      const per = new Map<string, ReturnType<DatabaseSync["prepare"]>>();
+      for (const m of modalities) {
+        per.set(
+          m,
+          this.db.prepare(
+            `SELECT chunk_id, text FROM ${m}_fts WHERE ${m}_fts MATCH ? ORDER BY rank ASC LIMIT ?`
+          )
+        );
+      }
+      this.stmt = { key, fused, per };
+      return this.stmt;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Whether a modality's FTS5 table exists in this database (cached per modality). */
+  private hasTable(modality: string): boolean {
+    const known = this.present.get(modality);
+    if (known !== undefined) return known;
+    let ok = false;
+    try {
+      const row = this.db.prepare("SELECT name FROM sqlite_master WHERE type IN ('table','view') AND name = ?").get(`${modality}_fts`);
+      ok = !!row;
+    } catch {
+      ok = false;
+    }
+    this.present.set(modality, ok);
+    return ok;
   }
 }
