@@ -672,6 +672,10 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
           if (m.length > 80 || !/^[\w.:[\]-]*$/.test(m)) throw new Error("The Claude model name has odd characters.");
           cl.model = m;
         }
+        if (o.effort !== undefined) {
+          if (!["", "low", "medium", "high", "xhigh", "max"].includes(String(o.effort))) throw new Error("The Claude Code effort is low, medium, high, xhigh, max or empty.");
+          cl.effort = String(o.effort) as typeof cl.effort;
+        }
         cur.claude = cl;
       }
       // Codex (Settings › Task inbox › Codex; the ChatGPT Plus trial): on/off, the daily cap, the model, heavy tasks.

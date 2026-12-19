@@ -392,7 +392,10 @@ export const KesherConfigSchema = z.object({
           // The old `dailyCap` (removed 11.12) is still accepted in old config files: the object drops unknown keys.
           fiveHourMax: z.number().int().min(10).max(100).default(80),
           weekMax: z.number().int().min(10).max(100).default(85),
-          model: z.string().max(80).default(""),
+          /** 12-MP (14.12): a cheap default for new installs; "" = Claude Code's own default. */
+          model: z.string().max(80).default("sonnet"),
+          /** `--effort` (low…max); "" = Claude Code's own. */
+          effort: z.enum(["", "low", "medium", "high", "xhigh", "max"]).default("medium"),
         })
         .prefault({}),
       // OpenAI Codex CLI on this PC (codex-exec.ts; the ChatGPT Plus trial, 14.12): off until Roee turns it on after `codex login`.

@@ -22,12 +22,48 @@ export interface ClaudeSettings {
   fiveHourMax: number;
   /** No new task while the weekly window is at or above this percent (default 85). */
   weekMax: number;
-  /** The model alias or id passed to `--model` (empty: Claude Code's own default). */
+  /** The model alias or id passed to `--model` (empty: Claude Code's own default). New installs: `sonnet` (12-MP: a cheap default). */
   model: string;
+  /** The reasoning effort passed to `--effort` (empty: Claude Code's own; absent in older settings = empty). */
+  effort?: ClaudeEffort;
 }
 
-/** The defaults (Roee, 2026-11-24). */
-export const CLAUDE_DEFAULTS: ClaudeSettings = { enabled: true, askRun: true, pullUnstarted: true, fiveHourMax: 80, weekMax: 85, model: "" };
+/** Claude Code's `--effort` levels; "" leaves it to Claude Code. */
+export const CLAUDE_EFFORTS = ["", "low", "medium", "high", "xhigh", "max"] as const;
+
+/** One of {@link CLAUDE_EFFORTS}. */
+export type ClaudeEffort = (typeof CLAUDE_EFFORTS)[number];
+
+/** The defaults (Roee, 2026-11-24; 14.12 standing rule 12-MP: a cheap model and a medium effort unless chosen). */
+export const CLAUDE_DEFAULTS: ClaudeSettings = { enabled: true, askRun: true, pullUnstarted: true, fiveHourMax: 80, weekMax: 85, model: "sonnet", effort: "medium" };
+
+/**
+ * Whether a task's own Claude Code model choice is well formed: an alias or id (letters, digits, `.`, `-`, `_`, `[1m]`),
+ * optionally `@<effort>`, or `@<effort>` alone.
+ *
+ * @param m - The choice, e.g. `opus@high`.
+ * @returns True when it can be passed to `claude --model` / `--effort`.
+ */
+export function isClaudeTaskModel(m: string): boolean {
+  return /^(?:[A-Za-z][\w.-]{0,79}(?:\[1m\])?)?(?:@(?:low|medium|high|xhigh|max))?$/.test(m.trim()) && m.trim() !== "";
+}
+
+/**
+ * The model and effort one Claude Code task runs with: the task's own model wins (`<model>@<effort>` like Codex's, or a
+ * bare model), else the settings'.
+ *
+ * @param s - The Claude Code settings.
+ * @param taskModel - The task's own model choice, if any.
+ * @returns The model ("" = Claude Code's default) and effort ("" = Claude Code's own).
+ */
+export function claudeRunChoice(s: Pick<ClaudeSettings, "model" | "effort">, taskModel?: string): { model: string; effort: ClaudeEffort } {
+  const own = taskModel?.trim() ?? "";
+  const at = own.lastIndexOf("@");
+  const tail = at >= 0 ? own.slice(at + 1) : "";
+  const ownEffort = (CLAUDE_EFFORTS as readonly string[]).includes(tail) && tail ? (tail as ClaudeEffort) : undefined;
+  const ownModel = ownEffort ? own.slice(0, at) : own;
+  return { model: ownModel || s.model.trim(), effort: ownEffort ?? s.effort ?? "" };
+}
 
 /** One usage window of the subscription: how much of it is used and when it resets. */
 export interface ClaudeWindow {

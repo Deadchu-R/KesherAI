@@ -246,3 +246,10 @@ test("resultTokens: fresh input, cache writes and output count; cache reads and 
   const ev = parseClaudeLine(JSON.stringify({ type: "result", subtype: "success", result: "ok", usage: { input_tokens: 3, output_tokens: 4 } }))[0];
   assert.deepEqual(ev, { kind: "result", ok: true, text: "ok", subtype: "success", tokens: 7 });
 });
+
+test("claudeArgs: --effort only for a known level", () => {
+  const a = claudeArgs({ settings: "/d/s.json", commands: [], model: "sonnet", effort: "high" });
+  assert.deepEqual(a.slice(a.indexOf("--effort"), a.indexOf("--effort") + 2), ["--effort", "high"]);
+  assert.equal(claudeArgs({ settings: "/d/s.json", commands: [], effort: "" }).includes("--effort"), false);
+  assert.equal(claudeArgs({ settings: "/d/s.json", commands: [], effort: "huge; rm" }).includes("--effort"), false);
+});

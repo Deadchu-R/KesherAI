@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CLAUDE_DEFAULTS, leadAlertSettings, leadMorningSettings, cleanFailoverOrder, FAILOVER_DEFAULTS, staleChainOf, staleMoveLine, staleRunHours, type FailoverTarget, GEMINI_CHAT_DEFAULTS, GEMINI_CODE_DEFAULTS, GHOSTCLI_DEFAULTS, OPENCODE_DEFAULTS, OPENCODE_MONTHLY_REQUESTS, opencodeModelName, type InboxState } from "@kesher/shared";
+import { CLAUDE_DEFAULTS, CLAUDE_EFFORTS, leadAlertSettings, leadMorningSettings, cleanFailoverOrder, FAILOVER_DEFAULTS, staleChainOf, staleMoveLine, staleRunHours, type FailoverTarget, GEMINI_CHAT_DEFAULTS, GEMINI_CODE_DEFAULTS, GHOSTCLI_DEFAULTS, OPENCODE_DEFAULTS, OPENCODE_MONTHLY_REQUESTS, opencodeModelName, type InboxState } from "@kesher/shared";
 import { ClaudeQuotaLine, claudeWhen } from "../ClaudeCodeCard";
 import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
@@ -283,6 +283,13 @@ function ClaudeSettingsCard({ s, put }: { s: InboxState; put: (body: Record<stri
         <span className="grow">{L("מודל (ריק: ברירת המחדל של Claude Code)", "Model (empty: Claude Code's default)")}</span>
         <input dir="ltr" defaultValue={c.model} placeholder="sonnet / opus" maxLength={80} disabled={!c.enabled} onBlur={(e) => e.target.value.trim() !== c.model && set({ model: e.target.value.trim() })} aria-label={L("מודל ל-Claude Code", "Claude Code model")} />
       </label>
+      <label className="row wrap small">
+        <span className="grow">{L("מאמץ (חשיבה) למשימות", "Effort (thinking) for tasks")}</span>
+        <select value={c.effort ?? ""} disabled={!c.enabled} onChange={(e) => set({ effort: e.target.value })} aria-label={L("מאמץ ל-Claude Code", "Claude Code effort")}>
+          {CLAUDE_EFFORTS.map((x) => <option key={x || "auto"} value={x}>{x ? x : L("ברירת המחדל של Claude Code", "Claude Code's default")}</option>)}
+        </select>
+      </label>
+      <p className="small muted">{L("למשימה אחת: מודל@מאמץ בבחירת המודל של המשימה (למשל opus@high).", "For one task: model@effort in the task's model choice (e.g. opus@high).")}</p>
     </div>
   );
 }

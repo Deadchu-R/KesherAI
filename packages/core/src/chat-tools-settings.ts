@@ -5,7 +5,7 @@
  * keys, remote control, permissions and business settings never can (they stay in Settings).
  */
 import type { AgentTool } from "@kesher/agent";
-import { CODEX_DEFAULTS, CODEX_EFFORTS, isCodexModel } from "@kesher/shared";
+import { CLAUDE_DEFAULTS, CLAUDE_EFFORTS, CODEX_DEFAULTS, CODEX_EFFORTS, isCodexModel } from "@kesher/shared";
 import type { KesherConfig } from "./config.js";
 
 /** One setting the chat may change: what it means, and how a value is checked. */
@@ -61,6 +61,14 @@ export const SETTABLE: Record<string, Settable> = {
   "taskInbox.leadAutoResume": bool("Start the lead session again, as a Claude Code run on this PC (uses the Claude plan), when it does not come back after KesherAI restarts."),
   "taskInbox.codex.model": codexModel(`Codex task model (default ${CODEX_DEFAULTS.model}; empty uses the CLI default). מודל Codex למשימות.`, (v) => /^[\w.:/-]{1,80}$/.test(v)),
   "taskInbox.codex.effort": codexEffort(`Codex task reasoning (low, medium, high; default ${CODEX_DEFAULTS.effort}). רמת חשיבה למשימות Codex.`),
+  "taskInbox.claude.model": {
+    about: `Claude Code task model: an alias (sonnet, opus, haiku) or a full id (default ${CLAUDE_DEFAULTS.model}; empty uses Claude Code's default). מודל Claude Code למשימות.`,
+    check: (v) => (typeof v === "string" && /^[\w.:[\]-]{0,80}$/.test(v.trim()) ? { value: v.trim() } : { error: "Enter a Claude model alias or ID, or an empty string. הזינו כינוי או מזהה של מודל Claude, או מחרוזת ריקה." }),
+  },
+  "taskInbox.claude.effort": {
+    about: `Claude Code task effort (low, medium, high, xhigh, max; empty = Claude Code's own; default ${CLAUDE_DEFAULTS.effort}). רמת המאמץ למשימות Claude Code.`,
+    check: (v) => (typeof v === "string" && (CLAUDE_EFFORTS as readonly string[]).includes(v) ? { value: v } : { error: "Choose low, medium, high, xhigh, max or empty. בחרו low, medium, high, xhigh, max או ריק." }),
+  },
   "taskInbox.codex.askModel": codexModel("Codex quick-answer model (empty uses the task model). מודל Codex לתשובות מהירות.", isCodexModel),
   "taskInbox.codex.askEffort": codexEffort(`Codex quick-answer reasoning (low, medium, high; default ${CODEX_DEFAULTS.askEffort}). רמת חשיבה לתשובות מהירות של Codex.`),
   "taskInbox.codex.askCap": dailyCap("Codex quick answers per day (0 disables them). מכסה יומית לתשובות מהירות של Codex.", 2000),
