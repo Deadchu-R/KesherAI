@@ -535,6 +535,7 @@ export class ConversationManager {
         js: cfg.controlJs ?? "ask",
         sensitive: cfg.controlSensitive ?? [],
         blocked: cfg.controlBlocked ?? [],
+        allowed: cfg.controlAllowed ?? [],
         helperAlways: cfg.browserHelperAlways === true,
       }),
       // The reviewer runs on a local model only (the chat's when it is local, otherwise the main chat model when that

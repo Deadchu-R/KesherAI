@@ -48,6 +48,11 @@ export interface PolicySettings {
   sensitive: readonly string[];
   /** Sites the tools never act on or read. */
   blocked: readonly string[];
+  /**
+   * The allow list: when it has sites, the browser tools use only those (and their subdomains); every other site is
+   * refused like a blocked one. Empty or absent: every site that is not blocked.
+   */
+  allowed?: readonly string[];
   /** Whether helpers may use "Always on this site / app" (Settings → Browser; off by default). */
   helperAlways: boolean;
 }
@@ -267,6 +272,8 @@ export function decideControl(c: PolicyCall, s: PolicySettings): PolicyDecision 
   const helperNoAlways = !!c.helper && !s.helperAlways;
   if (c.site && s.blocked.some((b) => hostMatches(c.site!, b)))
     return { action: "deny", reason: `${c.site} is on the blocked list (Settings → Browser and computer): KesherAI never uses it.`, why: ["blocked"], noAlways: true };
+  if (c.kind === "browser" && c.site && s.allowed?.length && !s.allowed.some((a) => hostMatches(c.site!, a)))
+    return { action: "deny", reason: `${c.site} is not on the allowed list (Settings → Browser and computer): KesherAI uses only ${s.allowed.join(", ")}.`, why: ["blocked"], noAlways: true };
   if (c.plan && c.action !== "read")
     return { action: "deny", reason: "Plan mode: you may only read and look around. Put this step in your plan and finish with present_plan.", why: ["plan"], noAlways: true };
   if (c.action === "eval" && s.js === "off")
