@@ -381,3 +381,7 @@ Draft (Hebrew first, English under it; fill the screenshot and the link at relea
 - One screenshot: the task board with two agents running and the quota strip.
 - The five questions: (1) Which of your subscriptions would you connect first? (2) What would you hand to an agent at night? (3) What stopped you from running a local model so far? (4) What should the phone do for the computer that it does not? (5) What one thing would make you uninstall it?
 - Close: the download link, "Hebrew and English", and where to answer (the post's comments or the feedback form).
+
+## RainGen (added 19.12, task 13; an open-source tool, not a direct competitor)
+github.com/AhmadHassan-BTed/RainGen-RainGenerator, MIT, alpha. A physics-driven weather and environment sound engine: a plain-text scene goes in, and never-repeating rain, wind and thunder come out, with stems, 5.1/ambisonics or a live stream. It runs on the CPU only (NumPy/SciPy, optional Rust core), and the same scene and seed reproduce the same output.
+We have: sound generation through ComfyUI (GPU, not seeded to the same file, may loop) and a sound editor with tracks, automation and export. Missing: procedural, reproducible ambience with stems or surround for videos and games. Trial and go/no-go: RESEARCH_LOG "2026-12-19 RainGen" and docs/research/raingen-trial.md (pending: not rendered yet).
