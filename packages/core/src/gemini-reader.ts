@@ -1374,7 +1374,8 @@ export class GeminiReader {
     const topic = oneLine(input.topic, 300);
     if (kind === "research" && !topic) throw new Error("Say what to research.");
     if (this.askedCount() >= MAX_WAITING_PROMPTS) throw new Error(`${MAX_WAITING_PROMPTS} prompts are already waiting for their Gemini chat; wait for the reader or clear some first.`);
-    const id = ++this.saved.counter;
+    // Above every id still listed too (r-20261203-57): a counter lost or rewritten with the state never hands out a used id.
+    const id = (this.saved.counter = Math.max(this.saved.counter, ...Object.keys(this.saved.requests).map(Number).filter(Number.isInteger)) + 1);
     const lay = this.layout(await this.target());
     const rule = outputRuleFrom(await readFile(join(dirname(lay.log), "GEMINI_RESEARCH_PROMPTS.md"), "utf8").catch(() => ""));
     const deep = kind === "research" && isDeepTopic(topic, input.deep);

@@ -1150,3 +1150,16 @@ test("gemini reader: an inbox research task whose title holds private text makes
     await rmRetry(s.root);
   }
 });
+
+test("gemini reader (r-20261203-57): a counter lower than the listed requests never hands out a used id", async () => {
+  const s = await setup({});
+  try {
+    const a = await s.reader.makePrompt({ topic: "First topic" });
+    const saved = (s.reader as unknown as { saved: { counter: number } }).saved;
+    saved.counter = 0; // as if the counter were lost while the requests were kept
+    const b = await s.reader.makePrompt({ topic: "Second topic" });
+    assert.ok(b.id > a.id, `${b.id} after ${a.id}`);
+  } finally {
+    await rmRetry(s.root);
+  }
+});

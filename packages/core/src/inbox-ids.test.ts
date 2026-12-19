@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { idDay, maxIdOfDay, nextTaskId, raiseSeq } from "./inbox-ids.js";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { higherSeq, idDay, maxIdOfDay, nextTaskId, raiseSeq, readSeqFile, seqFileFor, writeSeqFile } from "./inbox-ids.js";
 
 const NOW = Date.UTC(2026, 11, 3, 12);
 
@@ -37,4 +40,21 @@ test("ids: create, remove some, create more: no id is ever handed out twice", ()
   assert.equal(make(list), "r-20261203-15");
   // Saved state from before the counter: the ledger and the branch still keep numbers taken.
   assert.equal(nextTaskId(undefined, NOW, ["r-20261203-41"]).id, "r-20261203-42");
+});
+
+test("ids: the counter file survives a restart and the higher counter wins", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kesher-idseq-"));
+  try {
+    const file = seqFileFor(join(dir, "inbox.json"));
+    assert.equal(readSeqFile(file), undefined);
+    writeSeqFile(file, { day: "20261203", n: 9 });
+    assert.deepEqual(readSeqFile(file), { day: "20261203", n: 9 });
+    writeFileSync(file, "not json");
+    assert.equal(readSeqFile(file), undefined);
+    assert.deepEqual(higherSeq({ day: "20261203", n: 3 }, { day: "20261203", n: 9 }, "20261203"), { day: "20261203", n: 9 });
+    assert.deepEqual(higherSeq({ day: "20261202", n: 30 }, { day: "20261203", n: 2 }, "20261203"), { day: "20261203", n: 2 });
+    assert.equal(higherSeq(undefined, { day: "20261202", n: 2 }, "20261203"), undefined);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

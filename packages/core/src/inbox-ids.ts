@@ -6,7 +6,14 @@
  * (`tasks/<id>.md`, `results/<id>.md`) on the inbox branch. Now a per-day counter is kept with the inbox's state and is
  * never lowered: the next number is above the counter and above every id this PC still knows (open, closed, the
  * closed-ids ledger, and the ids last listed on the branch).
+ *
+ * 19.12: the counter is also kept in its own small file next to the inbox's state ({@link seqFileFor}), written at once
+ * (synchronously, write then rename) each time an id is handed out. A lost or rewritten state file, an app restart or
+ * a clean-up of done tasks no longer lowers it, and two ids made at the same moment never read the same counter.
  */
+
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 /** The per-day counter saved with the inbox: the UTC day (`YYYYMMDD`) and the last number handed out that day. */
 export interface IdSeq {
@@ -66,4 +73,55 @@ export function nextTaskId(seq: IdSeq | undefined, ms: number, known: Iterable<s
   const day = idDay(ms);
   const n = raiseSeq(seq, day, known).n + 1;
   return { id: `r-${day}-${String(n).padStart(2, "0")}`, seq: { day, n } };
+}
+
+/**
+ * The counter file that goes with an inbox state file: `inbox-id-seq.json` in the same folder.
+ *
+ * @param stateFile - The inbox's state file.
+ * @returns The counter file's path.
+ */
+export function seqFileFor(stateFile: string): string {
+  return join(dirname(stateFile), "inbox-id-seq.json");
+}
+
+/**
+ * Reads the saved counter file.
+ *
+ * @param file - The counter file ({@link seqFileFor}).
+ * @returns The counter, or undefined when the file is missing or not a counter.
+ */
+export function readSeqFile(file: string): IdSeq | undefined {
+  try {
+    const v = JSON.parse(readFileSync(file, "utf8")) as Partial<IdSeq>;
+    return typeof v.day === "string" && /^\d{8}$/.test(v.day) && Number.isInteger(v.n) && (v.n as number) >= 0 ? { day: v.day, n: v.n as number } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Writes the counter file at once (write then rename), so it is on disk before the id it covers is used.
+ *
+ * @param file - The counter file ({@link seqFileFor}).
+ * @param seq - The counter to keep.
+ */
+export function writeSeqFile(file: string, seq: IdSeq): void {
+  mkdirSync(dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.tmp`;
+  writeFileSync(tmp, JSON.stringify(seq));
+  renameSync(tmp, file);
+}
+
+/**
+ * The higher of two counters for the same day (a counter of another day counts as 0).
+ *
+ * @param a - One counter (the state's).
+ * @param b - The other (the counter file's).
+ * @param day - Today (`YYYYMMDD`).
+ * @returns The counter to go on from, or undefined when neither is from `day`.
+ */
+export function higherSeq(a: IdSeq | undefined, b: IdSeq | undefined, day: string): IdSeq | undefined {
+  const n = Math.max(a?.day === day ? a.n : 0, b?.day === day ? b.n : 0);
+  return n ? { day, n } : undefined;
 }
