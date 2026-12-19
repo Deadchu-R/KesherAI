@@ -1,3 +1,4 @@
+import { buildStuckQuestion, stuckDecisionRow, type BlockReason, type ProviderState, type StuckQuestion, type StuckTask } from "./stuck-queue.js";
 import { dataLayout } from "./data-drive.js";
 import { findLeftovers } from "./retention.js";
 import { cleanStepEdit, STEP_EDIT_MAX, stepRulesOf, tierOfVerdict, withStepRule, type StepRule, designTaskKey, findOpenDesignProposal, findOpenDesignTask, mergeDesignGoal, planDesignDedupe } from "@kesher/shared";
@@ -1802,6 +1803,65 @@ export class TaskInbox {
   /** The newest decision-log rows, newest first (GET /api/task-inbox/dispatch/log; none without a log). */
   async dispatchLogRows(limit?: number): Promise<DispatchLogRow[]> {
     return this.d.dispatchLog ? this.d.dispatchLog.newest(limit) : [];
+  }
+
+  /** Key to time of the last stuck-queue question (the cool-down; stuck-queue.ts). */
+  private stuckAsked = new Map<string, number>();
+  /** The question last posted, kept until the owner answers (never moves anything by itself). */
+  private stuckOpen?: StuckQuestion;
+
+  /** Each provider's state for the stuck-queue check: blocked (with the reason) or idle with a free slot. */
+  private stuckProviders(tasks: InboxTaskView[]): ProviderState[] {
+    const rooms = this.failoverRooms({ runBy: "antigravity", kind: "code" } as InboxTaskView);
+    const out: ProviderState[] = [];
+    for (const ex of ["antigravity", "opencode", "ghostcli", "gemini-code", "gemini", "local"] as const) {
+      const r = rooms[ex];
+      if (!r) continue;
+      const running = tasks.some((t) => t.runBy === ex && t.status === "running");
+      if (!r.open) {
+        const w = (r.reason ?? "").toLowerCase();
+        const reason: BlockReason = w.includes("cap") ? "cap-reached" : w.includes("hours") ? "outside-hours" : w.includes("quota") || w.includes("limit") || w.includes("cooling") ? "quota-out" : "not-answering";
+        out.push({ executor: ex, idle: false, blocked: { reason, ...(r.until ? { until: r.until } : {}) } });
+      } else if (r.needsTap && !running && tasks.some((t) => t.runBy === ex && t.status === "waiting")) {
+        out.push({ executor: ex, idle: false, blocked: { reason: "waiting-run" } });
+      } else out.push({ executor: ex, idle: !running });
+    }
+    return out;
+  }
+
+  /**
+   * The ONE grouped question about stuck queues (stuck-queue.ts), or undefined when nothing is stuck or the same tasks
+   * were asked about within the cool-down. Posted to the lead chat, the phone/remote and the connector; nothing moves
+   * until {@link stuckAnswer}.
+   */
+  async stuckQuestion(): Promise<StuckQuestion | undefined> {
+    const tasks = await this.list();
+    const q = buildStuckQuestion(tasks as StuckTask[], this.stuckProviders(tasks), new Date(this.now()), this.stuckAsked);
+    if (!q) return this.stuckOpen;
+    this.stuckAsked.set(q.key, this.now());
+    this.stuckOpen = q;
+    return q;
+  }
+
+  /** The owner's answer: "move-all" moves each task to its suggested target (the log gets a row per move), "wait" keeps all. */
+  async stuckAnswer(answer: "move-all" | "wait"): Promise<{ moved: string[] }> {
+    const q = this.stuckOpen;
+    this.stuckOpen = undefined;
+    if (!q) return { moved: [] };
+    const row = stuckDecisionRow(q, answer, this.now());
+    const moved: string[] = [];
+    if (answer === "move-all") {
+      for (const m of row.moves) {
+        if (!m.to) continue;
+        await this.reassign(m.id, m.to as Parameters<TaskInbox["reassign"]>[1], { again: true }).then(() => moved.push(m.id)).catch(() => undefined);
+      }
+    }
+    for (const id of moved) {
+      const m = row.moves.find((x) => x.id === id)!;
+      void this.d.dispatchLog?.append({ at: row.at, what: "assign", id, executor: m.to as DispatchLogRow["executor"], score: 0, reason: `owner answered "${answer}" to the stuck-queue question`, excluded: [] });
+    }
+    if (answer === "wait") for (const g of q.groups) for (const m of g.moves) void this.d.dispatchLog?.append({ at: row.at, what: "order", id: m.id, executor: g.executor as DispatchLogRow["executor"], score: 0, reason: "owner chose to wait (stuck-queue question)", excluded: [] });
+    return { moved };
   }
 
   /** A copy of a task with its place in the user's line (never stored). */
