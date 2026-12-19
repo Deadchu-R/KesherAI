@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser module (no types)
-import { applyEffect, chorus, cleanFxOpts, EFFECTS, FX_RANGE, limiter, renderChain, widen } from "../../../plugins/sound-editor/ui/effects.js";
+import { applyEffect, chorus, cleanFxOpts, EFFECTS, FX_RANGE, FX_RANGE2, limiter, renderChain, widen } from "../../../plugins/sound-editor/ui/effects.js";
 
 const RATE = 24000;
 const sine = (hz: number, n = RATE, amp = 0.5) => Float32Array.from({ length: n }, (_, i) => amp * Math.sin((2 * Math.PI * hz * i) / RATE));
@@ -95,7 +95,7 @@ test("the new effects work in a track's chain too", () => {
 });
 
 test("the threshold sliders: values are clamped, and a higher gate threshold mutes louder sound", () => {
-  assert.deepEqual(cleanFxOpts(undefined), { gate: { threshold: -45 }, deess: { threshold: -30 }, limiter: { ceiling: -1 }, chorus: { mix: 50 }, widen: { amount: 160 } });
+  assert.deepEqual(cleanFxOpts(undefined), { gate: { threshold: -45 }, deess: { threshold: -30 }, limiter: { ceiling: -1 }, chorus: { mix: 50, depth: 4 }, widen: { amount: 160 } });
   assert.equal(cleanFxOpts({ gate: { threshold: -500 } }).gate.threshold, FX_RANGE.gate.min);
   assert.equal(cleanFxOpts({ deess: { threshold: 99 } }).deess.threshold, FX_RANGE.deess.max);
   assert.equal(cleanFxOpts({ gate: { threshold: NaN }, deess: { threshold: "x" } }).gate.threshold, -45);
@@ -181,4 +181,18 @@ test("the ceiling, chorus and width sliders reach their effects, and bad values 
   assert.equal(cleanFxOpts({ limiter: { ceiling: -90 }, chorus: { mix: 500 }, widen: { amount: "x" } }).limiter.ceiling, FX_RANGE.limiter.min);
   assert.equal(cleanFxOpts({ chorus: { mix: 500 } }).chorus.mix, 100);
   assert.equal(cleanFxOpts({ widen: { amount: "x" } }).widen.amount, 160);
+});
+
+test("the chorus depth slider: kept in 0-10 ms; 0 ms is a still copy, more sways the sound", () => {
+  assert.equal(cleanFxOpts({ chorus: { depth: 99 } }).chorus.depth, FX_RANGE2.chorus.max);
+  assert.equal(cleanFxOpts({ chorus: { mix: 30 } }).chorus.depth, 4);
+  const rate = 8000;
+  const tone = () => Float32Array.from({ length: 8000 }, (_, i) => Math.sin((2 * Math.PI * 440 * i) / rate) * 0.5);
+  const run = (ms: number) => {
+    const c = tone();
+    applyEffect("chorus", [c], 0, c.length, rate, { chorus: { mix: 50, depth: ms } });
+    return c;
+  };
+  const still = run(0), deep = run(10);
+  assert.ok(still.some((v, i) => Math.abs(v - deep[i]!) > 0.01), "the depth changes the sound");
 });

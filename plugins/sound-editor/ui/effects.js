@@ -242,18 +242,28 @@ export const FX_RANGE = {
 };
 
 /**
+ * Second sliders, for effects that have two: the chorus's depth in milliseconds (how far the copy's delay sways: more
+ * is a stronger wobble). Same shape as {@link FX_RANGE}.
+ */
+export const FX_RANGE2 = {
+  chorus: { key: "depth", min: 0, max: 10, def: 4, unit: "ms" },
+};
+
+/**
  * The effect settings from the sliders (or saved data), safe to hand to the effects: each value is a finite number
  * inside its slider range (rounded to a whole unit), anything else is the default. Never throws.
  *
- * @param o - `{ gate?: { threshold? }, deess?: { threshold? }, limiter?: { ceiling? }, chorus?: { mix? }, widen?: { amount? } }` or anything.
+ * @param o - `{ gate?: { threshold? }, deess?: { threshold? }, limiter?: { ceiling? }, chorus?: { mix?, depth? }, widen?: { amount? } }` or anything.
  * @returns The same shape with every value filled in.
  */
 export function cleanFxOpts(o) {
   const out = {};
-  for (const [k, r] of Object.entries(FX_RANGE)) {
+  const clean = (k, r) => {
     const v = o?.[k]?.[r.key];
-    out[k] = { [r.key]: typeof v === "number" && Number.isFinite(v) ? Math.min(r.max, Math.max(r.min, Math.round(v))) : r.def };
-  }
+    return typeof v === "number" && Number.isFinite(v) ? Math.min(r.max, Math.max(r.min, Math.round(v))) : r.def;
+  };
+  for (const [k, r] of Object.entries(FX_RANGE)) out[k] = { [r.key]: clean(k, r) };
+  for (const [k, r] of Object.entries(FX_RANGE2)) out[k][r.key] = clean(k, r);
   return out;
 }
 
@@ -333,7 +343,10 @@ export function applyEffect(name, chans, a, b, rate, opts) {
   else if (name === "gate") gate(chans, a, b, rate, cleanFxOpts(opts).gate);
   else if (name === "deess") deess(chans, a, b, rate, cleanFxOpts(opts).deess);
   else if (name === "limiter") limiter(chans, a, b, rate, { ceiling: cleanFxOpts(opts).limiter.ceiling });
-  else if (name === "chorus") chorus(chans, a, b, rate, { mix: cleanFxOpts(opts).chorus.mix / 100 });
+  else if (name === "chorus") {
+    const c = cleanFxOpts(opts).chorus;
+    chorus(chans, a, b, rate, { mix: c.mix / 100, depth: c.depth / 1000 });
+  }
   else if (name === "widen") widen(chans, a, b, cleanFxOpts(opts).widen.amount / 100);
   else for (const [t, f, q, g] of EQ[name]) { const k = biquad(t, f, q, g, rate); for (const c of chans) runBiquad(c, a, b, k); }
   return true;
