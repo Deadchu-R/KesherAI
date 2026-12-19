@@ -202,6 +202,113 @@ export function packOrm(
   return out;
 }
 
+/** The one line the model gets for `texture_map` (X-5). */
+export const TEXTURE_MAP_NOTE = "texture_map makes game-texture maps without a model: op seamless (a picture tiles without a seam), normal (a normal map from a height or grey picture, Sobel) or orm (packs ao, roughness and metallic into one picture: R, G, B, the glTF and Unreal layout); each is a new picture. For Unity, normal maps come out OpenGL style (the default).";
+
+/** Decodes one referenced picture for {@link textureMap}; a string = what went wrong. */
+async function loadPixels(ref: unknown, io: ImageToolIo, codec: PixelCodec, workspace?: string): Promise<{ data: Uint8ClampedArray; width: number; height: number; parent?: { id: string; meta?: Record<string, unknown> } } | string> {
+  const r = String(ref ?? "").replace(/^\[?Attached:\s*/i, "").replace(/\]$/, "").trim();
+  const src = r ? await io.load(r, workspace) : undefined;
+  if (!src) return `No picture at "${r}". Give the id of a picture shown in the chat, or a file in this chat's folder.`;
+  if (src.tooBig || src.data.length > ASSET_FILE_MAX) return "The picture is too big (over 40 MB).";
+  const size = imageSize(src.data);
+  if (size && size.width * size.height > MAX_TEXTURE_PIXELS) return `The picture is too big (${size.width} x ${size.height}); the most is about 4096 x 4096.`;
+  const px = await codec.decode(src.data);
+  if (!px) return "the picture engine (sharp) is not available on this computer. Tell the user.";
+  if (px.width * px.height > MAX_TEXTURE_PIXELS) return "The picture is too big; the most is about 4096 x 4096.";
+  return { ...px, ...(src.parent ? { parent: src.parent } : {}) };
+}
+
+/**
+ * Runs one `texture_map` operation: {@link makeSeamlessTile}, {@link sobelNormalMap} or {@link packOrm} on pictures
+ * from the chat, saved as a new picture.
+ *
+ * @param input - The model's input (untrusted): `op`, `image`, `strength`, `ao`, `roughness`, `metallic`.
+ * @param io - Loading and saving ({@link imageToolIo}).
+ * @param codec - Decoding and encoding.
+ * @param workspace - The chat's folder (for a file path).
+ * @returns The tool's text and the id of the new picture.
+ */
+export async function textureMap(input: Record<string, unknown>, io: ImageToolIo, codec: PixelCodec, workspace?: string): Promise<{ output: string; assetIds?: string[] }> {
+  const op = String(input.op ?? "");
+  if (!["seamless", "normal", "orm"].includes(op)) return { output: "Unknown op. Use seamless, normal or orm." };
+  try {
+    let out: Uint8ClampedArray, w: number, h: number, parent: { id: string; meta?: Record<string, unknown> } | undefined, extra: Record<string, unknown> = {};
+    if (op === "orm") {
+      const parts: Array<Awaited<ReturnType<typeof loadPixels>> | undefined> = [];
+      for (const k of ["ao", "roughness", "metallic"] as const) parts.push(input[k] === undefined || input[k] === "" ? undefined : await loadPixels(input[k], io, codec, workspace));
+      const bad = parts.find((p) => typeof p === "string");
+      if (typeof bad === "string") return { output: `Not packed: ${bad}` };
+      const got = parts.filter((p): p is Exclude<typeof p, string | undefined> => !!p && typeof p !== "string");
+      if (!got.length) return { output: "Give at least one of ao, roughness or metallic (a missing one is white)." };
+      w = got[0]!.width; h = got[0]!.height;
+      if (got.some((p) => p.width !== w || p.height !== h)) return { output: "The maps must be the same size to pack them." };
+      const ch = (i: number) => { const p = parts[i]; return p && typeof p !== "string" ? p.data : undefined; };
+      out = packOrm(ch(0), ch(1), ch(2), w, h);
+      parent = got[0]!.parent;
+    } else {
+      const strength = input.strength === undefined ? 1 : Number(input.strength);
+      if (op === "normal" && (!Number.isFinite(strength) || strength <= 0 || strength > 20)) return { output: "strength is a number above 0, up to 20 (1 = default)." };
+      const px = await loadPixels(input.image, io, codec, workspace);
+      if (typeof px === "string") return { output: `Not made: ${px}` };
+      ({ width: w, height: h, parent } = px);
+      if (op === "seamless") out = makeSeamlessTile(px.data, w, h);
+      else {
+        // The Sobel reads the red channel; a colour picture is turned to grey first so green and blue count too.
+        const grey = new Uint8ClampedArray(px.data.length);
+        for (let i = 0; i < px.data.length; i += 4) grey[i] = Math.round(0.299 * px.data[i]! + 0.587 * px.data[i + 1]! + 0.114 * px.data[i + 2]!);
+        out = sobelNormalMap(grey, w, h, strength);
+        // sobelNormalMap's green points up the picture where the height rises (DirectX, Y-); Unity and Blender read
+        // OpenGL (Y+), so green is flipped unless the user asks for DirectX (Unreal).
+        const directx = input.directx === true;
+        if (!directx) for (let i = 1; i < out.length; i += 4) out[i] = 255 - out[i]!;
+        extra = { strength, normal: directx ? "directx" : "opengl" };
+      }
+    }
+    const png = await codec.encode(out, w, h);
+    if (!png) return { output: "Not made: the picture engine (sharp) is not available on this computer." };
+    const tag = `texture-${op}`;
+    const meta = { ...(parent ? versionMeta(parent, tag) : { version: 1, op: tag }), ...extra };
+    const asset = await io.save(png, "image/png", meta);
+    const what = op === "seamless" ? "a seamless (tileable) version" : op === "normal" ? (extra.normal === "directx" ? "a normal map (DirectX style, green down, for Unreal)" : "a normal map (OpenGL style, green up; in Unity set its texture type to Normal map)") : "an ORM map (R = ambient occlusion, G = roughness, B = metallic)";
+    return { output: `Made ${what} as a new picture; the original is kept. The user can see it (id: ${asset.id}).`, assetIds: [asset.id] };
+  } catch (err) {
+    return { output: `Not made: ${(err as Error).message}` };
+  }
+}
+
+/**
+ * The `texture_map` tool: the three pure texture functions for the chat (no model, no plugin needed).
+ *
+ * @param deps - The manager's services.
+ * @param codec - Decoding and encoding (tests pass a fake).
+ * @returns `texture_map`.
+ */
+export function textureMapTool(deps: ConversationDeps, codec: PixelCodec = sharpCodec): AgentTool {
+  const io = imageToolIo(deps, () => undefined);
+  return {
+    risk: "safe",
+    spec: {
+      name: "texture_map",
+      description: "Game-texture maps without an image model, each saved as a NEW picture: op \"seamless\" makes a picture tile without a seam (offset and blend); op \"normal\" makes a tangent-space normal map from a height or grey picture (Sobel, edges wrap so it still tiles); op \"orm\" packs ambient occlusion, roughness and metallic maps into one picture (R, G, B; a missing one is white).",
+      inputSchema: {
+        type: "object",
+        properties: {
+          op: { type: "string", enum: ["seamless", "normal", "orm"], description: "Which map to make." },
+          image: { type: "string", description: "For seamless and normal: the picture (an id shown in the chat, or a file in this chat's folder)." },
+          strength: { type: "number", description: "For normal: how steep the bumps are (default 1, up to 20)." },
+          directx: { type: "boolean", description: "For normal: DirectX style (green down) for Unreal; default false = OpenGL style for Unity, Godot and Blender." },
+          ao: { type: "string", description: "For orm: the ambient occlusion picture." },
+          roughness: { type: "string", description: "For orm: the roughness picture." },
+          metallic: { type: "string", description: "For orm: the metallic picture." },
+        },
+        required: ["op"],
+      },
+    },
+    run: async (input, ctx) => textureMap(input, io, codec, ctx.workspace),
+  };
+}
+
 /**
  * The tool.
  *
