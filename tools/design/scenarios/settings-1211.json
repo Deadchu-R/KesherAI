@@ -1,0 +1,488 @@
+{
+ "group": "הגדרות · Settings",
+ "now": "2026-12-19T09:00:00Z",
+ "boards": [
+  {
+   "id": "WatchPairingList",
+   "title": "הגדרות › טלפון › שעונים: שני שעונים מחוברים עם מתי חוברו ושימוש אחרון, ביטול שעון אחד או כולם, וחיבור שעון",
+   "titleEn": "Settings › Phone › Watches: two paired watches with when they paired and were last used, revoke one or all, and Pair a watch",
+   "route": "#/settings/phone",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/watch/devices",
+     "json": {
+      "watches": [
+       {
+        "id": "w1",
+        "name": "Galaxy Watch7",
+        "createdAt": {
+         "$agoMs": "12d"
+        },
+        "lastUsed": {
+         "$agoMs": "2h"
+        }
+       },
+       {
+        "id": "w2",
+        "name": "Pixel Watch 3",
+        "createdAt": {
+         "$agoMs": "3d"
+        },
+        "lastUsed": {
+         "$agoMs": "1d"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section:has(> h2:text-is(\"שעונים\"))"
+    },
+    {
+     "scroll": "section:has(> h2:text-is(\"שעונים\"))"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "WatchPairingCode",
+   "title": "הגדרות › טלפון › שעונים: קוד חד-פעמי לחיבור (QR ו-8 ספרות) עם שעת התפוגה, סגור ורענן",
+   "titleEn": "Settings › Phone › Watches: a one-time pairing code (QR and 8 digits) with when it ends, Close and Refresh",
+   "route": "#/settings/phone",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/watch/pair",
+     "method": "POST",
+     "json": {
+      "code": "48213906",
+      "expiresAt": {
+       "$inMs": "5m"
+      },
+      "qr": "kesher-watch-pair:design-placeholder"
+     }
+    },
+    {
+     "url": "**/api/watch/devices",
+     "json": {
+      "watches": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section:has(> h2:text-is(\"שעונים\"))"
+    },
+    {
+     "click": "section:has(> h2:text-is(\"שעונים\")) button.primary"
+    },
+    {
+     "wait": "section:has(> h2:text-is(\"שעונים\")) img"
+    },
+    {
+     "scroll": "section:has(> h2:text-is(\"שעונים\"))"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "WatchPairingEn",
+   "title": "הגדרות › טלפון › שעונים (אנגלית)",
+   "titleEn": "Settings › Phone › Watches (English)",
+   "route": "#/settings/phone",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/watch/devices",
+     "json": {
+      "watches": [
+       {
+        "id": "w1",
+        "name": "Galaxy Watch7",
+        "createdAt": {
+         "$agoMs": "12d"
+        },
+        "lastUsed": {
+         "$agoMs": "2h"
+        }
+       },
+       {
+        "id": "w2",
+        "name": "Pixel Watch 3",
+        "createdAt": {
+         "$agoMs": "3d"
+        },
+        "lastUsed": {
+         "$agoMs": "1d"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section:has(> h2:text-is(\"Watches\"))"
+    },
+    {
+     "scroll": "section:has(> h2:text-is(\"Watches\"))"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "WatchNotifyTestDone",
+   "title": "הגדרות › שעון › בדיקת התראה: שלושת השלבים עברו (במחשב, בטלפון, השעון הציג את הכרטיס)",
+   "titleEn": "Settings › Watch › notification test: all three steps passed (computer, phone, the watch showed the card)",
+   "route": "#/settings/watch",
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/notifications/watch-test",
+     "method": "POST",
+     "json": {
+      "id": "t1"
+     }
+    },
+    {
+     "url": "**/api/notifications/watch-test/t1",
+     "json": {
+      "id": "t1",
+      "sendAt": {
+       "$agoMs": "20s"
+      },
+      "queued": {
+       "state": "ok",
+       "code": "queued"
+      },
+      "phone": {
+       "state": "ok",
+       "code": "app"
+      },
+      "bridged": {
+       "state": "ok",
+       "code": "card-seen"
+      },
+      "done": true
+     }
+    },
+    {
+     "url": "**/api/notifications/answers",
+     "json": {
+      "answers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".watch-test-send"
+    },
+    {
+     "click": ".watch-test-send"
+    },
+    {
+     "wait": ".watch-notify-test ol li"
+    },
+    {
+     "scroll": ".watch-notify-test"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "WatchNotifyTestFail",
+   "title": "הגדרות › שעון › בדיקת התראה: נעצר בטלפון — ערוץ \"מחכה לך\" כבוי, ומה לעשות; השלב השלישי לא נבדק",
+   "titleEn": "Settings › Watch › notification test: stopped at the phone (the Waiting for you channel is off, and what to do); step 3 not checked",
+   "route": "#/settings/watch",
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/notifications/watch-test",
+     "method": "POST",
+     "json": {
+      "id": "t1"
+     }
+    },
+    {
+     "url": "**/api/notifications/watch-test/t1",
+     "json": {
+      "id": "t1",
+      "sendAt": {
+       "$agoMs": "20s"
+      },
+      "queued": {
+       "state": "ok",
+       "code": "queued"
+      },
+      "phone": {
+       "state": "fail",
+       "code": "channel-off"
+      },
+      "bridged": {
+       "state": "fail",
+       "code": "not-sent"
+      },
+      "done": true
+     }
+    },
+    {
+     "url": "**/api/notifications/answers",
+     "json": {
+      "answers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".watch-test-send"
+    },
+    {
+     "click": ".watch-test-send"
+    },
+    {
+     "wait": ".watch-notify-test ol li"
+    },
+    {
+     "scroll": ".watch-notify-test"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "WatchNotifyTestWaiting",
+   "title": "הגדרות › שעון › בדיקת התראה: נשלחה, ממתין לטלפון, והכפתורים כבויים עד שיסתיים",
+   "titleEn": "Settings › Watch › notification test: sent, waiting for the phone, the buttons off until it ends",
+   "route": "#/settings/watch",
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/notifications/watch-test",
+     "method": "POST",
+     "json": {
+      "id": "t1"
+     }
+    },
+    {
+     "url": "**/api/notifications/watch-test/t1",
+     "json": {
+      "id": "t1",
+      "sendAt": {
+       "$agoMs": "20s"
+      },
+      "queued": {
+       "state": "ok",
+       "code": "queued"
+      },
+      "phone": {
+       "state": "wait",
+       "code": "waiting"
+      },
+      "bridged": {
+       "state": "wait",
+       "code": "waiting"
+      },
+      "done": false
+     }
+    },
+    {
+     "url": "**/api/notifications/answers",
+     "json": {
+      "answers": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".watch-test-send"
+    },
+    {
+     "click": ".watch-test-send"
+    },
+    {
+     "wait": ".watch-notify-test ol li"
+    },
+    {
+     "scroll": ".watch-notify-test"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "BrowserSectionConnected",
+   "title": "הגדרות › למפתחים › הדפדפן שלך: התוסף מחובר (Chrome 131), המפתח מוסתר עם הצגה והעתקה",
+   "titleEn": "Settings › For developers › Your browser: the extension is connected (Chrome 131), the key masked with Show and Copy",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/browser",
+     "method": "GET",
+     "json": {
+      "connected": true,
+      "extension": true,
+      "extensionCdp": true,
+      "browser": "Chrome",
+      "version": "131.0",
+      "key": "design-placeholder-key-0000",
+      "folder": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section:has(> h2:text-is(\"הדפדפן שלך\"))"
+    },
+    {
+     "scroll": "section:has(> h2:text-is(\"הדפדפן שלך\"))"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "BrowserSectionOff",
+   "title": "הגדרות › למפתחים › הדפדפן שלך: התוסף לא מחובר, והתיקייה שממנה טוענים אותו",
+   "titleEn": "Settings › For developers › Your browser: the extension is not connected, and the folder to load it from",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/browser",
+     "method": "GET",
+     "json": {
+      "connected": false,
+      "extension": false,
+      "key": "design-placeholder-key-0000",
+      "folder": "D:/KesherAI/browser-extension"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section:has(> h2:text-is(\"הדפדפן שלך\"))"
+    },
+    {
+     "scroll": "section:has(> h2:text-is(\"הדפדפן שלך\"))"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "BrowserSectionEn",
+   "title": "הגדרות › למפתחים › הדפדפן שלך (אנגלית): מחובר",
+   "titleEn": "Settings › For developers › Your browser (English): connected",
+   "route": "#/settings/developers",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/browser",
+     "method": "GET",
+     "json": {
+      "connected": true,
+      "extension": true,
+      "extensionCdp": true,
+      "browser": "Chrome",
+      "version": "131.0",
+      "key": "design-placeholder-key-0000",
+      "folder": null
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section:has(> h2:text-is(\"Your browser\"))"
+    },
+    {
+     "scroll": "section:has(> h2:text-is(\"Your browser\"))"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
