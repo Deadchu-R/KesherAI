@@ -63,6 +63,39 @@ test("cdp: click goes to the middle of the element; a ref from an old page is re
   await assert.rejects(p.click("e1"), /no ref e1/);
 });
 
+test("cdp: controls covered by a modal (grounding probe) get no ref; the user's view still shows them", async () => {
+  const f = fakeCdp({
+    "Accessibility.getFullAXTree": () => TREE,
+    "Runtime.evaluate": (q) => (String(q.expression).includes("elementFromPoint") ? { result: { objectId: "covered" } } : {}),
+    "Runtime.getProperties": () => ({ result: [{ name: "0", value: { objectId: "el-send" } }, { name: "length", value: {} }] }),
+    "DOM.describeNode": (q) => (q.objectId === "el-send" ? { node: { backendNodeId: 30 } } : { node: { nodeName: "INPUT", attributes: [] } }),
+    "DOM.getBoxModel": () => box(0, 0, 10, 10),
+  });
+  const p = new CdpPage(f.t);
+  const { tree, refs } = await p.snapshot();
+  assert.doesNotMatch(tree, /button "Send"/);
+  assert.match(tree, /textbox "To" \[ref=e1\]/);
+  assert.match(tree, /1 controls are covered by a dialog or overlay/);
+  assert.equal(refs, 3);
+  assert.ok(f.sent.some((s) => s.method === "Runtime.releaseObjectGroup"));
+  // Acting on the fused refs: a click goes through Input.dispatchMouseEvent, typing through Input.insertText.
+  await p.click("e1");
+  assert.equal(f.sent.filter((s) => s.method === "Input.dispatchMouseEvent").length, 3);
+  assert.match((await p.snapshot({ forUser: true })).tree, /button "Send" \[ref=e1\]/);
+});
+
+test("cdp: the model's snapshot stays under about 2,500 tokens on a huge page", async () => {
+  const nodes: Array<Record<string, unknown>> = [{ nodeId: "r", role: { value: "RootWebArea" }, childIds: [] as string[] }];
+  for (let i = 0; i < 2000; i++) {
+    (nodes[0]!.childIds as string[]).push(`b${i}`);
+    nodes.push({ nodeId: `b${i}`, parentId: "r", role: { value: "link" }, name: { value: `Product number ${i} with a long title` }, backendDOMNodeId: 1000 + i });
+  }
+  const f = fakeCdp({ "Accessibility.getFullAXTree": () => ({ nodes }) });
+  const { tree } = await new CdpPage(f.t).snapshot();
+  assert.ok(tree.length / 4 < 2500, `about ${Math.round(tree.length / 4)} tokens`);
+  assert.match(tree, /more elements not shown/);
+});
+
 test("cdp: typing replaces the field's text, and never goes into a password field", async () => {
   const f = fakeCdp({
     "Accessibility.getFullAXTree": () => TREE,

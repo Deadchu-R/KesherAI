@@ -5,7 +5,8 @@
  *
  * - `snapshot`: the page's accessibility tree as text, each control with a ref ("e12") that names a DOM node, so the
  *   model acts on an element, not a pixel, and works with text-only local models. Refs die on the next snapshot and on
- *   a navigation. Hidden elements (display: none, aria-hidden) are not in the tree.
+ *   a navigation. Hidden elements (display: none, aria-hidden) are not in the tree, and neither are controls covered
+ *   by a modal or overlay (grounding-probe.ts fused by backend node id). The model's tree fits about 2,500 tokens.
  * - Acting by ref: click, hover, type (never into password or card fields), select, scroll, file upload.
  * - Keys, coordinates (from a screenshot), waiting for text, back / forward / reload, JavaScript (asked every time).
  * - Ring buffers of the console and the network since the tab opened; headers, sign-in fields and secret-looking
@@ -15,6 +16,7 @@
  * Everything here talks CDP only, so it is tested with a fake transport and with a real Chromium.
  */
 import { redactBody, redactHeaders, redactUrl } from "./browser-safety.js";
+import { GROUNDING_PROBE } from "./grounding-probe.js";
 import { SecretFieldError, SIGN_IN_PROBE, type SignInMarkers } from "./browser-signin.js";
 import { keyAllowedInSecretField, secretFieldOf, secretFieldRefusal, type SecretFieldKind } from "./secret-fields.js";
 
@@ -146,6 +148,8 @@ const MODIFIERS: Record<string, number> = { Alt: 1, Control: 2, Ctrl: 2, Meta: 4
 /** The most lines and characters a snapshot gives the model. */
 const SNAPSHOT_LINES = 800;
 const SNAPSHOT_CHARS = 24_000;
+/** The model's tree per step: about 2,500 tokens (research topic 2), so a step stays cheap for local models too. */
+export const MODEL_SNAPSHOT_CHARS = 9_000;
 /** How many console lines and requests a tab keeps. */
 const BUFFER = 300;
 /** A recording keeps at most this many frames and this long (then it stops by itself). */
@@ -386,6 +390,10 @@ export class CdpPage {
           if (await this.secretOf(n.backendDOMNodeId!, str(n.name?.value))) hidden.add(n.nodeId);
         }),
     );
+    // Controls under a modal or overlay get no ref: the model would click the overlay instead (the user's view keeps all).
+    const covered = o.forUser ? new Set<number>() : await this.coveredNodes();
+    let coveredCount = 0;
+    const budget = o.forUser ? SNAPSHOT_CHARS : MODEL_SNAPSHOT_CHARS;
     // The user's Elements view keeps its own refs, so looking there never breaks the model's.
     const refs = o.forUser ? new Map<string, number>() : this.refs;
     const labels = o.forUser ? new Map<string, string>() : this.labels;
@@ -398,6 +406,10 @@ export class CdpPage {
     const visit = (node: AxNode, depth: number) => {
       const role = str(node.role?.value);
       const name = str(node.name?.value).replace(/\s+/g, " ").trim();
+      if (node.backendDOMNodeId !== undefined && covered.has(node.backendDOMNodeId) && ACTIONABLE.has(role)) {
+        coveredCount++;
+        return;
+      }
       const print = !node.ignored && !SKIP.has(role) && !(role === "StaticText" && !name) && !(role === "image" && !name);
       if (print) {
         let line: string;
@@ -414,7 +426,7 @@ export class CdpPage {
           line = `- ${role}${name ? ` "${name.slice(0, 200)}"` : ""}${props.length ? ` [${props.join(", ")}]` : ""}${ref ? ` [ref=${ref}]` : ""}${value && value !== name ? `: ${value}` : ""}`;
         }
         const indented = `${"  ".repeat(depth)}${line}`;
-        if (lines.length < SNAPSHOT_LINES && chars + indented.length < SNAPSHOT_CHARS) {
+        if (lines.length < SNAPSHOT_LINES && chars + indented.length < budget) {
           lines.push(indented);
           chars += indented.length + 1;
         } else cut++;
@@ -430,8 +442,36 @@ export class CdpPage {
     };
     if (root) visit(root, 0);
     if (o.forUser) this.userRefs = refs;
+    if (coveredCount) lines.push(`(${coveredCount} controls are covered by a dialog or overlay and not shown: close or answer it first)`);
     if (cut) lines.push(`(${cut} more elements not shown: scroll or use browser_wait / browser_snapshot after narrowing down)`);
     return { tree: lines.join("\n") || "(the page has no readable content)", refs: n };
+  }
+
+  /**
+   * The backend node ids of the controls covered by something else now (grounding-probe.ts), fused with the AX tree by
+   * `backendDOMNodeId`. A page that refuses the probe covers nothing (the plain tree is still right, only longer).
+   */
+  private async coveredNodes(): Promise<Set<number>> {
+    const out = new Set<number>();
+    const group = "kesher-grounding";
+    try {
+      const r = (await this.t.send("Runtime.evaluate", { expression: GROUNDING_PROBE, objectGroup: group, returnByValue: false })) as { result?: { objectId?: string }; exceptionDetails?: unknown };
+      const list = r?.result?.objectId;
+      if (!list || r.exceptionDetails) return out;
+      const props = (await this.t.send("Runtime.getProperties", { objectId: list, ownProperties: true })) as { result?: Array<{ name: string; value?: { objectId?: string } }> };
+      const els = (props?.result ?? []).filter((p) => /^\d+$/.test(p.name) && p.value?.objectId).map((p) => p.value!.objectId!);
+      await Promise.all(
+        els.map(async (objectId) => {
+          const d = (await this.t.send("DOM.describeNode", { objectId }).catch(() => undefined)) as { node?: { backendNodeId?: number } } | undefined;
+          if (d?.node?.backendNodeId !== undefined) out.add(d.node.backendNodeId);
+        }),
+      );
+    } catch {
+      // No probe answer: keep every control.
+    } finally {
+      await this.t.send("Runtime.releaseObjectGroup", { objectGroup: group }).catch(() => undefined);
+    }
+    return out;
   }
 
   /** Clicks the middle of a ref's element, like a mouse. */
