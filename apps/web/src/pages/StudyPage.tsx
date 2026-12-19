@@ -520,7 +520,7 @@ function ExamPlanCard({ id, plan }: { id: string; plan: ExamPlan }) {
       )}
       <div className="study-actions">
         {plan.perDay > 0 && <a className="button primary" href={`#/study/${id}/review`}>{L("לחזרה של היום", "Today's review")}</a>}
-        {plan.testWeek && <a className="button" href={`#/study/${id}/quiz`}>{L("שבוע מבחן: מבחן תרגול על הנושאים החלשים", "Exam week: a practice test on the weak topics")}</a>}
+        {plan.testWeek && <a className="button" href={`#/study/${id}/quiz`}>{L("מבחן תרגול על נושאים חלשים", "Practice test on weak topics")}</a>}
       </div>
     </section>
   );
@@ -675,12 +675,12 @@ function Lectures({ courseId, info, onChange }: { courseId: string; info: Course
             <button type="button" disabled={busy} onClick={() => videoFile.current?.click()}>🎞 {L("קובץ וידאו", "A video file")}</button>
             <input ref={videoFile} type="file" accept="video/*,.mp4,.mkv,.mov,.webm" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void fromVideoFile(f); }} />
           </form>
-          <p className="muted small">{L("הסרטון נכנס כהרצאה עם הכתוביות שלו (או הדיבור, כשאין), ואפשר לחלק אותו לפרקים עם שאלות. Panopto ו-Kaltura של המודל: היכנסי פעם אחת בדפדפן של קשר. בפעם הראשונה קשר מוריד את yt-dlp (חינם, קוד פתוח).", "The video becomes a lecture with its captions (or its speech, when there are none), and can be split into chapters with questions. Your Moodle's Panopto or Kaltura: sign in once in KesherAI's browser. The first time, KesherAI downloads yt-dlp (free, open source).")}</p>
+          <p className="muted small">{L("הסרטון נכנס כהרצאה עם הכתוביות שלו (או הדיבור, כשאין), ואפשר לחלק אותו לפרקים עם שאלות. Panopto ו-Kaltura של המודל: היכנסי פעם אחת בדפדפן של KesherAI. בפעם הראשונה KesherAI מוריד את yt-dlp (חינם, קוד פתוח).", "The video becomes a lecture with its captions (or its speech, when there are none), and can be split into chapters with questions. Your Moodle's Panopto or Kaltura: sign in once in KesherAI's browser. The first time, KesherAI downloads yt-dlp (free, open source).")}</p>
         </section>
       ) : (
         <div className="study-actions">
           <button type="button" className="primary" onClick={() => setRecording(true)}>{L("הקלט הרצאה", "Record a lecture")}</button>
-          <button type="button" onClick={() => setAdding(true)}>{L("+ הרצאה מטקסט, מצגת או צילום", "+ Lecture from text, slides or a photo")}</button>
+          <button type="button" onClick={() => setAdding(true)}>{L("+ הרצאה מקובץ או צילום", "+ Lecture from file/photo")}</button>
         </div>
       )}
       <ul className="study-list">
@@ -877,7 +877,7 @@ function Quiz({ courseId, lectures, pastExams, clinical, mocks, onChange }: { co
       <div className="study-actions">
         <button type="button" className="primary" disabled={busy} onClick={() => void make(false)}>{busy ? L("כותב שאלות…", "Writing questions…") : L("התחל בוחן", "Start quiz")}</button>
         {!only && <button type="button" disabled={busy} onClick={() => void make(true)}>{L("על הנושאים החלשים", "On weak topics")}</button>}
-        {!only && <button type="button" disabled={busy} onClick={() => setMock(true)}>📝 {L("מבחן דמה (עם שעון, ציון בסוף)", "Mock exam (timed, graded at the end)")}</button>}
+        {!only && <button type="button" disabled={busy} onClick={() => setMock(true)}>📝 {L("מבחן דמה מתוזמן", "Timed mock exam")}</button>}
         <button type="button" disabled={busy} onClick={() => setLive(true)}>🎮 {L("בוחן חי עם חברים", "Live quiz with friends")}</button>
       </div>
       {!only && <PastExams courseId={courseId} exams={pastExams} onChange={onChange} />}

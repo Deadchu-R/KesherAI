@@ -271,7 +271,7 @@ function SyncSheet({ project, onClose, onChange }: { project?: Project; onClose:
             <div className="row">
               <strong className="grow" dir="auto">{c.name}</strong>
               <span className="games-chip">{app(c.engine)} · {c.project}</span>
-              {c.decision === "skip" && <span className="games-chip">{L("דולג לעכשיו", "Skipped for now")}</span>}
+              {c.decision === "skip" && <span className="games-chip">{L("דולג בינתיים", "Skipped for now")}</span>}
             </div>
             <div className="games-sides">
               <div className="games-side">
@@ -297,7 +297,7 @@ function SyncSheet({ project, onClose, onChange }: { project?: Project; onClose:
             <div className="row wrap games-choices">
               <button type="button" className="primary" disabled={busy === c.id} onClick={() => choose(c, "mine")}>{L("שמור את שלי", "Keep mine")}</button>
               <button type="button" disabled={busy === c.id} onClick={() => choose(c, "engine")}>{L(`שמור את של ${app(c.engine)}`, `Keep ${app(c.engine)}'s`)}</button>
-              {c.decision !== "skip" && <button type="button" className="ghost" disabled={busy === c.id} onClick={() => choose(c, "skip")}>{L("דלג לעכשיו", "Skip for now")}</button>}
+              {c.decision !== "skip" && <button type="button" className="ghost" disabled={busy === c.id} onClick={() => choose(c, "skip")}>{L("דלג בינתיים", "Skip for now")}</button>}
             </div>
           </div>
         ))}

@@ -80,7 +80,7 @@ export function DayPage() {
         <section className="card stack">
           <p>{L("היומן מצלם את המסך של המחשב, ולכן כברירת מחדל הוא נשאר רק במחשב.", "The journal captures the computer's screen, so by default it stays on the computer.")}</p>
           <p className="muted">{L("כדי לראות אותו גם כאן: במחשב, היום שלי ← הגדרות ← ״לאפשר לטלפון לראות את היום שלי״.", "To see it here too: on the computer, My day → Settings → “Let the phone see my day”.")}</p>
-          <button type="button" style={{ alignSelf: "start" }} onClick={() => void api("/api/journal/pause", { method: "POST", body: { minutes: 60 } }).then(() => toast(L("ההקלטה במחשב מושהית לשעה.", "Recording on the computer is paused for an hour.")), (e: Error) => toast(e.message))}>{L("⏸ השהה את ההקלטה במחשב לשעה", "⏸ Pause recording on the computer for an hour")}</button>
+          <button type="button" style={{ alignSelf: "start" }} onClick={() => void api("/api/journal/pause", { method: "POST", body: { minutes: 60 } }).then(() => toast(L("ההקלטה במחשב מושהית לשעה.", "Recording on the computer is paused for an hour.")), (e: Error) => toast(e.message))}>{L("⏸ השהה הקלטה לשעה", "⏸ Pause recording 1 hr")}</button>
         </section>
       </div>
     );
@@ -160,7 +160,7 @@ function Intro({ onOn }: { info: Info; onOn: () => void }) {
         <ul className="day-promises">
           <li>{L("הכול נשאר במחשב הזה. שום דבר לא נשלח לאינטרנט, וזה לא נגיש מהטלפון.", "Everything stays on this computer. Nothing is sent anywhere, and it is not reachable from the phone.")}</li>
           <li>{L("לא מצלם מנהלי סיסמאות, חלונות גלישה בסתר, דפי התחברות, בנק ותשלום, ואת המסך הנעול.", "It never captures password managers, private browsing windows, sign-in, bank and payment pages, or the locked screen.")}</li>
-          <li>{L("את הסיכום כותב מודל שרץ במחשב הזה, אלא אם תרשה אחרת.", "The write-up is done by a model on this computer, unless you allow otherwise.")}</li>
+          <li>{L("את הסיכום כותב מודל שרץ במחשב הזה, אלא אם תרשה אחרת.", "The summary is written by a model on this computer, unless you allow otherwise.")}</li>
           <li>{L("תמונות נמחקות אחרי שבוע וטקסט אחרי 3 חודשים. אפשר להשהות, למחוק את 15 הדקות האחרונות או יום שלם.", "Pictures are deleted after a week and text after 3 months. You can pause, delete the last 15 minutes, or a whole day.")}</li>
           <li>{L("קריאת הטקסט שעל המסך נעשית במחשב הזה עם Tesseract (קוד פתוח). נתוני השפות, עברית ואנגלית, יורדים פעם אחת (בערך 15MB).", "The text on screen is read on this computer with Tesseract (open source); the Hebrew and English language data downloads once (about 15 MB).")}</li>
         </ul>
@@ -343,7 +343,7 @@ function MeetingCard({ day, m, reload }: { day: string; m: Meeting; reload: () =
         <button type="button" className="link-btn" onClick={() => setOpen(!open)}>{open ? L("הסתר תמלול", "Hide transcript") : L(`תמלול (${m.segments.length})`, `Transcript (${m.segments.length})`)}</button>
         {(m.error || !m.summary) && <button type="button" className="link-btn" disabled={busy} onClick={() => { setBusy(true); void api(`/api/journal/meetings/${day}/${m.id}/finish`, { method: "POST", body: {} }).then(reload).finally(() => setBusy(false)); }}>{busy ? L("כותב…", "Writing…") : L("סכם שוב", "Write up again")}</button>}
         {m.segments.length > 0 && <button type="button" className="link-btn" onClick={() => void askAbout(m)}>{L("שאל על הפגישה", "Ask about this meeting")}</button>}
-        {rec && <button type="button" className="link-btn" onClick={() => confirm(L("למחוק רק את ההקלטה? התמלול והסיכום נשארים.", "Delete only the recording? The transcript and write-up stay.")) && void api(`/api/journal/meetings/${day}/${m.id}/recording`, { method: "DELETE" }).then(reload)}>{L("מחק הקלטה", "Delete recording")}</button>}
+        {rec && <button type="button" className="link-btn" onClick={() => confirm(L("למחוק רק את ההקלטה? התמלול והסיכום נשארים.", "Delete only the recording? The transcript and summary stay.")) && void api(`/api/journal/meetings/${day}/${m.id}/recording`, { method: "DELETE" }).then(reload)}>{L("מחק הקלטה", "Delete recording")}</button>}
         <button type="button" className="link-btn" onClick={() => void api(`/api/journal/meetings/${day}/${m.id}`, { method: "DELETE" }).then(reload)}>{L("מחק", "Delete")}</button>
       </div>
       {open && (

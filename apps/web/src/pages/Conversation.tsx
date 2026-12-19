@@ -683,7 +683,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
     setError("");
     try {
       if (stopFirst) await api(`/api/conversations/${id}/stop`, { method: "POST" });
-      await api(`/api/conversations/${id}/messages`, { method: "POST", body: { text: L("משהו השתבש כאן. חקור את התקלה: השתמש ב-kesher_doctor (לצ'אט הזה ובכלל), מצא את הסיבה, ותגיד לי במילים פשוטות מה קרה ומה אפשר לעשות.", "Something went wrong here. Investigate the fault: use kesher_doctor (for this chat and in general), find the cause, and tell me in plain words what happened and what can be done.") } });
+      await api(`/api/conversations/${id}/messages`, { method: "POST", body: { text: L("משהו השתבש כאן. חקור את התקלה: השתמש ב-kesher_doctor (לצ'אט הזה ובכלל), מצא את הסיבה, ואמור לי במילים פשוטות מה קרה ומה אפשר לעשות.", "Something went wrong here. Investigate the fault: use kesher_doctor (for this chat and in general), find the cause, and tell me in plain words what happened and what can be done.") } });
     } catch (e) {
       setError((e as Error).message);
     }
@@ -741,7 +741,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
         const options = modelOptions.filter((m) => !m.id.startsWith("agent/"));
         const q = arg.toLowerCase();
         const hit = q ? options.find((m) => (m.name || m.id).toLowerCase() === q) ?? options.find((m) => `${m.name} ${m.id}`.toLowerCase().includes(q)) : undefined;
-        if (!hit) toast(q ? L(`אין מודל בשם "${arg}". אפשר לבחור מהרשימה עם @.`, `No model called "${arg}". Pick one with @.`) : L("כתבו אחרי /model חלק מהשם, למשל /model qwen.", "Type part of a name after /model, e.g. /model qwen."));
+        if (!hit) toast(q ? L(`אין מודל בשם "${arg}". אפשר לבחור מהרשימה עם @.`, `No model called "${arg}". Pick one with @.`) : L("כתוב אחרי /model חלק מהשם, למשל /model qwen.", "Type part of a name after /model, e.g. /model qwen."));
         else {
           await patch({ modelId: hit.id });
           toast(L(`עברנו ל-${shortModelName(hit.name || hit.id)}.`, `Switched to ${shortModelName(hit.name || hit.id)}.`));
