@@ -101,6 +101,19 @@ export async function helperRoutes(app: FastifyInstance, s: KesherServices): Pro
     }
   });
 
+  /**
+   * Revert: everything a build sub-agent wrote into the chat's project goes back, in one step, to its pre-task
+   * snapshot (files edited since are left alone and come back as `conflicts`).
+   */
+  app.post<{ Params: { id: string; hid: string } }>("/api/conversations/:id/helpers/:hid/revert", async (req, reply) => {
+    if (!runOf(req.params.id, req.params.hid)) return reply.code(404).send({ error: "No such sub-agent" });
+    try {
+      return await s.conversations.revertHelper(req.params.id, req.params.hid);
+    } catch (err) {
+      return reply.code(409).send({ error: (err as Error).message });
+    }
+  });
+
   /** "Stop all" in the strip: the helpers only (the chat's own Stop stops the chat and them). */
   app.post<{ Params: { id: string } }>("/api/conversations/:id/helpers/stop", async (req) => ({ stopped: helpers().runs.stopAll(req.params.id) }));
 

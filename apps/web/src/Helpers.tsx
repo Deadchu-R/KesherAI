@@ -431,6 +431,20 @@ export function DiffReview({ r, convId }: { r: HelperRunInfo; convId: string }) 
       setBusy(false);
     }
   };
+  const applied = Object.values(review).some((m) => Object.values(m).includes("accepted"));
+  // One step back to the pre-task snapshot: every file this helper wrote (files edited since are left alone).
+  const revertAll = async () => {
+    if (!window.confirm(L("להחזיר את כל הקבצים שהעוזר כתב למצב שלפני המשימה?", "Put every file this helper wrote back as it was before its task?"))) return;
+    setBusy(true);
+    try {
+      const out = await api<{ restored: string[]; conflicts: string[] }>(`/api/conversations/${convId}/helpers/${r.id}/revert`, { method: "POST" });
+      toast(out.conflicts.length ? L(`${out.restored.length} קבצים הוחזרו; ${out.conflicts.length} נשארו כי השתנו מאז`, `${out.restored.length} files reverted; ${out.conflicts.length} left alone, changed since`) : L(`${out.restored.length} קבצים הוחזרו למצב שלפני המשימה`, `${out.restored.length} files back to before the task`));
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   const undoLast = () => {
     const entry = undoStack.at(-1);
     if (!entry) return;
@@ -451,6 +465,7 @@ export function DiffReview({ r, convId }: { r: HelperRunInfo; convId: string }) 
         <span className="hrev-btns">
           {undoStack.length > 0 && <button type="button" className="small" disabled={busy} onClick={undoLast} title={L("בטל את ההחלטה האחרונה", "Undo last decision")}>{L("↩ בטל", "↩ Undo")} <span className="muted">({undoStack.length})</span></button>}
           {files.some(open) && files.length > 1 && <Buttons all />}
+          {applied && <button type="button" className="small" disabled={busy} onClick={() => void revertAll()} title={L("החזרת כל מה שהעוזר כתב בצעד אחד", "Undo everything this helper wrote, in one step")}>{L("⟲ החזר הכול", "⟲ Revert all")}</button>}
         </span>
       </div>
       {files.map((f) => (
