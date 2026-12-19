@@ -83,6 +83,11 @@ export interface GhostcliSettings {
   parallel: number;
   /** Manual list of allowed bands (0 = 00–03 … 7 = 21–24, the PC's local day); empty or absent: the learned bands. */
   hours?: number[];
+  /**
+   * Small (S) tasks try a Sonnet-size model first, then the usual order (12-MP, Roee 14.12: a cheap default for every
+   * provider); M and L tasks keep Fable / Opus first. Only when no model list and no task model was picked. Default on.
+   */
+  cheapSmall?: boolean;
 }
 
 /** GhostCLI's defaults: on, 30 tasks a day, the relay's own best-first order, only at its good hours. */
@@ -333,6 +338,21 @@ export interface RelayProvider {
   allowed: (id: string) => boolean;
   /** The models to try, best first, from what the connection lists. */
   pick: (listed: readonly string[]) => string[];
+}
+
+/**
+ * The relay's model order for one task (12-MP): a small task with `cheapSmall` on tries the Sonnet-size models first,
+ * in their order; anything else keeps the order as it is (Fable / Opus first).
+ *
+ * @param order - The models, best first.
+ * @param size - The task's size.
+ * @param cheapSmall - The setting (absent: on).
+ * @returns The order to try.
+ */
+export function relayOrderForSize(order: readonly string[], size: "S" | "M" | "L", cheapSmall?: boolean): string[] {
+  if (size !== "S" || cheapSmall === false) return [...order];
+  const cheap = order.filter((m) => /sonnet/i.test(m));
+  return [...cheap, ...order.filter((m) => !cheap.includes(m))];
 }
 
 /** Fable / Mythos first (Roee, 10.12), then Opus, then Sonnet, then GLM 5.x and the rest; Haiku-size models are skipped (heavy tasks only). */

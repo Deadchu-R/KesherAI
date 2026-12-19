@@ -143,6 +143,10 @@ function GhostcliSettings({ s, put }: { s: InboxState; put: (body: Record<string
         <span className="grow">{L("משימות קוד כבדות (M/L) בלי מידע רגיש עוברות מ-OpenCode Go ל-GhostCLI כשהוא עונה", "Heavy (M/L) code tasks without sensitive content move from OpenCode Go to GhostCLI while it answers")}</span>
       </label>
       <label className="row wrap small">
+        <input type="checkbox" checked={c.cheapSmall !== false} disabled={!c.enabled} onChange={(e) => set({ cheapSmall: e.target.checked })} />
+        <span className="grow">{L("משימות קטנות (S) מתחילות במודל זול (Sonnet) כשלא נבחר מודל", "Small (S) tasks start on a cheaper model (Sonnet) when no model is picked")}</span>
+      </label>
+      <label className="row wrap small">
         <span className="grow">{L(`סף יומי (היום ${st?.used ?? 0})`, `Daily limit (today ${st?.used ?? 0})`)}</span>
         <select value={c.dailyCap} disabled={!c.enabled} onChange={(e) => set({ dailyCap: Number(e.target.value) })} aria-label={L("סף יומי ל-GhostCLI", "GhostCLI daily limit")}>
           {[...new Set([10, 30, 80, 120, 200, 300, 500, 1000, c.dailyCap])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}

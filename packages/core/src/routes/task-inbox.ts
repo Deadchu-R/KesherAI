@@ -600,6 +600,7 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         if (typeof o.enabled === "boolean") gc.enabled = o.enabled;
         if (typeof o.takeHeavy === "boolean") gc.takeHeavy = o.takeHeavy;
         if (typeof o.goodHoursOnly === "boolean") gc.goodHoursOnly = o.goodHoursOnly;
+        if (typeof o.cheapSmall === "boolean") gc.cheapSmall = o.cheapSmall;
         if (o.parallel !== undefined) {
           const n = Number(o.parallel);
           if (!Number.isInteger(n) || n < 1 || n > 5) throw new Error("GhostCLI tasks at once must be 1–5.");

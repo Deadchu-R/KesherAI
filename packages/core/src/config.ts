@@ -363,6 +363,8 @@ export const KesherConfigSchema = z.object({
           // Tasks that run at once, each in its own worktree (1–5).
           parallel: z.number().int().min(1).max(5).default(3),
           hours: z.array(z.number().int().min(0).max(7)).max(8).optional(),
+          // 12-MP: small tasks try a Sonnet-size model first (no model picked); M and L keep Fable / Opus first.
+          cheapSmall: z.boolean().default(true),
         })
         .prefault({}),
       // Gemini code (inbox-runner.ts): the free AI Studio Gemini key as a code executor for S/M tasks without sensitive content.
