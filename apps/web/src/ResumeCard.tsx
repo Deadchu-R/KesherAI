@@ -45,6 +45,36 @@ export function resumeLine(i: Pick<ResumeItem, "kind" | "detail" | "auto">): str
   return [kind, detail, state].filter(Boolean).join(" · ");
 }
 
+type ResumeList = { reason?: string; items: ResumeItem[] };
+
+let first: Promise<ResumeList | undefined> | undefined;
+let firstDone = false;
+
+/**
+ * The first look at what a close cut off, asked once per page load (layout shift, cat 10): the card and the home page
+ * share it, so the home can wait for it and the card does not come in above a page already drawn.
+ *
+ * @returns The list, or undefined when the server did not answer.
+ */
+export function resumeFirst(): Promise<ResumeList | undefined> {
+  first ??= api<ResumeList>("/api/resume").then((r) => r, () => undefined).finally(() => { firstDone = true; });
+  return first;
+}
+
+/**
+ * Whether the first look has answered, waiting at most `capMs` (the home is never held longer than that).
+ *
+ * @param capMs - The longest wait.
+ * @returns A promise that resolves when the answer came or the time ran out.
+ */
+export function resumeSettled(capMs = 1500): Promise<void> {
+  if (firstDone) return Promise.resolve();
+  return Promise.race([resumeFirst().then(() => undefined), new Promise<void>((r) => setTimeout(r, capMs))]);
+}
+
+/** Whether the first look has already answered (the home can draw at once). */
+export const resumeKnown = (): boolean => firstDone;
+
 /**
  * After a restart or an update, once: "Continue what was running", every piece of work the close cut off with
  * Continue and Drop per item (the ones that continue by themselves offer Drop only). The same card on the computer
@@ -68,9 +98,9 @@ export function ResumeCard() {
   const [later, setLater] = useState(() => {
     try { return sessionStorage.getItem("kesherai-resume-later") === "1"; } catch { return false; }
   });
-  const load = () => void api<{ reason?: string; items: ResumeItem[] }>("/api/resume").then((r) => { setItems(r.items); setReason(r.reason); }, () => undefined);
+  const load = () => void api<ResumeList>("/api/resume").then((r) => { setItems(r.items); setReason(r.reason); }, () => undefined);
   useEffect(() => {
-    load();
+    void resumeFirst().then((r) => { if (r) { setItems(r.items); setReason(r.reason); } });
     // The phone may act on it too: look again when this window comes back.
     const onFocus = () => load();
     window.addEventListener("focus", onFocus);

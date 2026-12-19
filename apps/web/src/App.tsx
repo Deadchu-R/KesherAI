@@ -50,7 +50,7 @@ import { ServerBusy } from "./ServerBusy";
 import { DepMissingHost } from "./DepMissingHost";
 import { PcDrop } from "./PcDrop";
 import { UpdatedCard } from "./UpdatedCard";
-import { ResumeCard } from "./ResumeCard";
+import { ResumeCard, resumeKnown, resumeSettled } from "./ResumeCard";
 import { PhoneUpdateBanner } from "./pages/PhoneUpdates";
 import { useParts } from "./parts";
 import { ArchivedPage } from "./pages/ArchivedPage";
@@ -171,6 +171,9 @@ function Home() {
   // Her name in the greeting, and the one-time "what should I call you" question while the address is unset.
   const [user, setUser] = useState<User | null>(null);
   useEffect(() => void loadUser().then(setUser), []);
+  // The "Continue what was running" card above the page: the home waits (at most 1.5 s) for its first answer.
+  const [resumeIn, setResumeIn] = useState(resumeKnown);
+  useEffect(() => void resumeSettled().then(() => setResumeIn(true)), []);
   const [askLater, setAskLater] = useState(() => {
     try {
       return localStorage.getItem("kesher-about-later") === "1";
@@ -228,7 +231,8 @@ function Home() {
   // Layout shift (cat 10, Lighthouse 0.56): the "before we start" card came in above the message box half a second
   // after the page drew it, pushing everything down. Until it is known whether the card shows (the address this device
   // remembers, or the server's answer), only the greeting is drawn; the rest then appears in place, without a jump.
-  const ready = user !== null || !!getAddress();
+  // The same for the "Continue what was running" card at the top of the page.
+  const ready = (user !== null || !!getAddress()) && resumeIn;
   return (
     <div className={`home${ready ? "" : " home-wait"}`}>
       <h1 className="greeting">{greeting}</h1>
