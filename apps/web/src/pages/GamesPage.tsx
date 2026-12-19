@@ -37,6 +37,8 @@ interface Project {
   problem?: string;
   canSync: boolean;
   page: string;
+  /** The picture taken after the last batch that applied changes (GE-13). */
+  render?: { at: string; applied: number };
 }
 
 /** One clash on the Sync and conflicts sheet. */
@@ -205,6 +207,12 @@ export function GamesPage({ sync = false }: { sync?: boolean }) {
               )}
               {p.cloudOnly ? <p className="small games-ue-warn" role="status">☁ {L(`${p.cloudOnly} קבצים נמצאים רק ב-OneDrive (לא הורדו למחשב) ולא נקראו`, `${p.cloudOnly} file${p.cloudOnly > 1 ? "s" : ""} only in OneDrive (not downloaded), not read`)}</p> : null}
               {p.problem && <p className="small games-problem" role="alert">{p.problem}</p>}
+              {p.render && (
+                <figure className="games-render">
+                  <img src={`/api/games/render?engine=${p.engine}&project=${encodeURIComponent(p.path)}&at=${encodeURIComponent(p.render.at)}`} alt={L(`התצוגה של ${p.name} אחרי הסנכרון`, `${p.name}'s view after the sync`)} loading="lazy" />
+                  <figcaption className="muted small">{L(`אחרי הסנכרון (${p.render.applied} שינויים) · ${when(p.render.at)}`, `After the sync (${p.render.applied} change${p.render.applied > 1 ? "s" : ""}) · ${when(p.render.at)}`)}</figcaption>
+                </figure>
+              )}
               <div className="row wrap games-actions">
                 {p.canSync && <button type="button" className="primary" disabled={p.running} onClick={() => syncNow(p)}>{L("סנכרן עכשיו", "Sync now")}</button>}
                 {(p.pending > 0 || p.clashes > 0) && <button type="button" onClick={() => setSheet({ project: p })}>{L("הצג ממתינים", "View pending")}</button>}
