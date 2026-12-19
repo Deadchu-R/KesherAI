@@ -453,6 +453,10 @@ export interface ContextView {
   summary?: string;
   /** About how much the next turn sends. */
   totalTokens: number;
+  /** The project's AGENTS.md / CLAUDE.md files (root and per folder) and how much of each the prompt holds (added by the route). */
+  instructionFiles?: Array<{ file: string; scope: string; bytes: number; includedBytes: number; truncated: boolean; warning: string }>;
+  /** The instruction files' budget in bytes (32 KiB). */
+  instructionBudget?: number;
 }
 
 /** An event before it gets its `seq` and `at`. */

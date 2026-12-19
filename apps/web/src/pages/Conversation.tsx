@@ -723,8 +723,8 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
       await api(`/api/conversations/${id}/helpers`, { method: "POST", body: { kind: "external", task: outside[2]!.trim() } }).catch((e: Error) => setError(e.message));
       return;
     }
-    // "/compact", "/fork", "/new" and "/model …": run here; nothing is sent to the model.
-    const cmd = /^\/(compact|fork|new|model)(?:\s+([\s\S]*))?$/i.exec(input.trim());
+    // "/compact", "/fork", "/new", "/context" and "/model …": run here; nothing is sent to the model.
+    const cmd = /^\/(compact|fork|new|context|model)(?:\s+([\s\S]*))?$/i.exec(input.trim());
     if (cmd) {
       const name = cmd[1]!.toLowerCase();
       const arg = (cmd[2] ?? "").trim();
@@ -737,6 +737,9 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
         if (seq) await branchAt(seq);
       } else if (name === "compact") {
         await compactNow();
+      } else if (name === "context") {
+        // The context inspector: what the model reads, with the AGENTS.md / CLAUDE.md files it loaded.
+        setContextOpen(true);
       } else {
         const options = modelOptions.filter((m) => !m.id.startsWith("agent/"));
         const q = arg.toLowerCase();

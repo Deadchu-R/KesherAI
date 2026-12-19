@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { platform } from "node:os";
 import { sanitizeInstructionText } from "@kesher/shared";
@@ -63,18 +64,99 @@ export async function readProjectGuideChecked(workspace: string): Promise<{ text
   return undefined;
 }
 
+/** How many bytes of instruction files (all AGENTS.md / CLAUDE.md together) go into the prompt (Codex's default, 32 KiB). */
+export const GUIDE_BUDGET_BYTES = 32 * 1024;
+
+/** One instruction file the loader found, for the context inspector and "/context". */
+export interface GuideFile {
+  /** Path from the project root, with "/" (e.g. "AGENTS.md", "packages/core/CLAUDE.md"). */
+  file: string;
+  /** The folder it applies to ("" for the whole project). */
+  scope: string;
+  /** Size of the file on disk, in bytes. */
+  bytes: number;
+  /** Bytes of it that went into the prompt (0 when the budget was already used up). */
+  includedBytes: number;
+  /** True when part (or all) of it was left out because of the 32 KiB budget. */
+  truncated: boolean;
+  /** Hidden-character warning, or "". */
+  warning: string;
+}
+
+/** Folders the per-folder search never enters. */
+const GUIDE_SKIP = new Set(["node_modules", ".git", "dist", "build", "out", "target", "coverage", ".next", ".turbo", ".venv", "venv", "__pycache__", "vendor"]);
+
+/** Finds per-folder AGENTS.md / CLAUDE.md files below the root (3 levels deep, at most 400 folders). */
+async function findNestedGuides(workspace: string): Promise<string[]> {
+  const found: string[] = [];
+  let queue = [""];
+  let seen = 0;
+  for (let depth = 0; depth < 3 && queue.length; depth++) {
+    const next: string[] = [];
+    for (const dir of queue) {
+      const entries = await readdir(join(workspace, dir), { withFileTypes: true }).catch(() => []);
+      for (const e of entries) {
+        if (!e.isDirectory() || GUIDE_SKIP.has(e.name) || e.name.startsWith(".") || ++seen > 400) continue;
+        const sub = dir ? `${dir}/${e.name}` : e.name;
+        next.push(sub);
+        for (const name of ["AGENTS.md", "CLAUDE.md"]) {
+          if (await stat(join(workspace, sub, name)).then((s) => s.isFile(), () => false)) found.push(`${sub}/${name}`);
+        }
+      }
+    }
+    queue = next;
+  }
+  return found;
+}
+
 /**
- * Reads `AGENTS.md` (or `CLAUDE.md`, for compatibility) from the project
- * root: the conventional place for instructions to coding agents. Hidden characters are removed
- * ({@link readProjectGuideChecked}); when some were, a note first asks the model to tell the user.
+ * Reads every instruction file of a project: the root `AGENTS.md` and `CLAUDE.md` (both, when both exist: neither one
+ * silently hides the other) and per-folder `AGENTS.md` / `CLAUDE.md` files (Claude Code's per-directory CLAUDE.md,
+ * r-20261205-283). Hidden characters are removed. Together they get {@link GUIDE_BUDGET_BYTES}; what does not fit is cut
+ * and a warning says which file was cut.
  *
  * @param workspace - Project folder.
- * @returns The file's text, cut to 20 000 characters, or `undefined`.
+ * @returns The prompt text ("" when there are none), the files with their sizes, and the warnings.
+ */
+export async function readProjectGuides(workspace: string): Promise<{ text: string; files: GuideFile[]; warnings: string[] }> {
+  const paths = [...["AGENTS.md", "CLAUDE.md"].filter((n) => existsSync(join(workspace, n))), ...(await findNestedGuides(workspace))];
+  const files: GuideFile[] = [];
+  const warnings: string[] = [];
+  const parts: string[] = [];
+  let left = GUIDE_BUDGET_BYTES;
+  for (const file of paths) {
+    const raw = await readFile(join(workspace, file), "utf8").catch(() => "");
+    if (!raw.trim()) continue;
+    const clean = sanitizeInstructionText(raw, file);
+    if (clean.warning) warnings.push(clean.warning);
+    const scope = file.includes("/") ? file.slice(0, file.lastIndexOf("/")) : "";
+    const bytes = Buffer.byteLength(clean.text, "utf8");
+    let text = clean.text;
+    if (bytes > left) text = Buffer.from(clean.text, "utf8").subarray(0, Math.max(0, left)).toString("utf8").replace(/�+$/, "");
+    const includedBytes = Buffer.byteLength(text, "utf8");
+    left -= includedBytes;
+    const truncated = includedBytes < bytes;
+    if (truncated) warnings.push(`${file} was cut to ${includedBytes} of ${bytes} bytes: all instruction files together may use ${GUIDE_BUDGET_BYTES / 1024} KiB.`);
+    files.push({ file, scope, bytes: Buffer.byteLength(raw, "utf8"), includedBytes, truncated, warning: clean.warning });
+    if (!text) continue;
+    parts.push(paths.length === 1 ? text : `--- ${file}${scope ? ` (applies to files under ${scope}/)` : ""} ---\n${text}`);
+  }
+  for (const w of warnings) console.warn(`[agent] ${w}`);
+  return { text: parts.join("\n\n"), files, warnings };
+}
+
+/**
+ * Reads the project's instruction files ({@link readProjectGuides}): the root `AGENTS.md` and `CLAUDE.md` and the
+ * per-folder ones, within 32 KiB. When hidden characters were removed or a file was cut, a note first asks the model
+ * to tell the user.
+ *
+ * @param workspace - Project folder.
+ * @returns The files' text, or `undefined` when there are none.
  */
 export async function readProjectGuide(workspace: string): Promise<string | undefined> {
-  const guide = await readProjectGuideChecked(workspace);
-  if (!guide) return undefined;
-  return guide.warning ? `[KesherAI security note: ${guide.warning} Tell the user about this once.]\n${guide.text}` : guide.text;
+  const guide = await readProjectGuides(workspace);
+  if (!guide.text) return undefined;
+  return guide.warnings.length ? `[KesherAI security note: ${guide.warnings.join(" ")} Tell the user about this once.]\n${guide.text}` : guide.text;
 }
 
 /**

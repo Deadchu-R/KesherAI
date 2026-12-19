@@ -12,6 +12,8 @@ interface View {
   messages: Array<{ role: "system" | "user" | "assistant" | "tool"; tokens: number; text: string; toolCalls?: string[]; toolName?: string; images?: number; shortened?: boolean; summarized?: boolean }>;
   summary?: string;
   totalTokens: number;
+  instructionFiles?: Array<{ file: string; scope: string; bytes: number; includedBytes: number; truncated: boolean; warning: string }>;
+  instructionBudget?: number;
 }
 
 const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k` : String(n));
@@ -66,6 +68,24 @@ export function ContextPanel({ convId, refresh, lastCall }: { convId: string; re
         <summary>{L("הוראות המערכת", "System prompt")} · {k(v.system.tokens)}</summary>
         <pre className="ctx-text" dir="auto">{v.system.text}</pre>
       </details>
+      {v.instructionFiles && v.instructionFiles.length > 0 && (
+        <details open={v.instructionFiles.some((f) => f.truncated || f.warning)}>
+          <summary>
+            {L(`קובצי הוראות (${v.instructionFiles.length})`, `Instruction files (${v.instructionFiles.length})`)} · {k(v.instructionFiles.reduce((n, f) => n + f.includedBytes, 0))}/{k(v.instructionBudget ?? 32 * 1024)} {L("בתים", "bytes")}
+          </summary>
+          <ul className="ctx-tools-list" dir="ltr">
+            {v.instructionFiles.map((f) => (
+              <li key={f.file} title={f.warning || undefined}>
+                <span>{f.file}</span>
+                <span className="muted">{f.truncated ? `⚠ ${k(f.includedBytes)}/${k(f.bytes)}` : k(f.bytes)}{f.warning ? " · ⚠" : ""}</span>
+              </li>
+            ))}
+          </ul>
+          {v.instructionFiles.some((f) => f.truncated) && (
+            <p className="muted small">{L("חלק מקובצי ההוראות נחתך: כולם יחד מוגבלים ל-32KiB.", "Some instruction files were cut: together they may use 32 KiB.")}</p>
+          )}
+        </details>
+      )}
       <details>
         <summary>{L(`כלים (${v.tools.length})`, `Tools (${v.tools.length})`)} · {k(toolTokens)}</summary>
         <ul className="ctx-tools-list" dir="ltr">

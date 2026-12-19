@@ -25,7 +25,7 @@ import { isLocalRequest } from "../auth.js";
 import { ASK_CODE_MS } from "../ask-note.js";
 import { askRisk } from "../notify.js";
 import { PHONE_HIGH_RISK_REFUSED, phoneApproveBlocked } from "../approval-broker.js";
-import { DEFAULT_TOOL_CAP } from "@kesher/agent";
+import { DEFAULT_TOOL_CAP, GUIDE_BUDGET_BYTES, readProjectGuides } from "@kesher/agent";
 import { applyLightChange, lightJobsView } from "../light-jobs-tools.js";
 import { blockingChats, InstallWhenFree, type FreeState } from "../install-when-free.js";
 import { applyPartsOrInstaller } from "./parts-update.js";
@@ -983,7 +983,12 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   app.get<{ Params: { id: string } }>("/api/conversations/:id/context", async (req, reply) => {
     const opened = await s.conversations.open(req.params.id);
     if (!opened) return reply.code(404).send({ error: "Conversation not found" });
-    return opened.session.contextView();
+    const view = opened.session.contextView();
+    // A coding chat's AGENTS.md / CLAUDE.md files (root and per folder): which ones the prompt holds, and which were cut.
+    const ws = opened.session.workspace;
+    if (!ws) return view;
+    const guides = await readProjectGuides(ws).catch(() => undefined);
+    return guides ? { ...view, instructionFiles: guides.files, instructionBudget: GUIDE_BUDGET_BYTES } : view;
   });
 
   /** Branch at an event (`seq`); with `text`, edit that message of the user's and resend it in the branch. */
