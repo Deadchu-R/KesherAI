@@ -212,6 +212,11 @@ async function runStep(page: PwPage, s: DesignStep): Promise<void> {
       await el.selectOption(s.value, T);
     });
   }
+  else if ("pad" in s) {
+    // The same as gamepad.ts setActive(true): plain DOM, so both renderers run it.
+    await page.evaluate(`document.documentElement.classList.add("pad"); window.dispatchEvent(new CustomEvent("kesher:pad", { detail: true }))`);
+    await page.waitForTimeout(200);
+  }
   else if ("hover" in s) await page.locator(s.hover).first().hover(T);
   else if ("scroll" in s) await page.locator(s.scroll).first().scrollIntoViewIfNeeded(T);
   else if ("top" in s) {

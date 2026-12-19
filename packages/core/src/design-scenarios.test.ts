@@ -89,3 +89,9 @@ test("a mock may fail with no answer (a board of a lost connection), and only as
   assert.equal(ok[0]!.mocks[0]!.abort, true);
   assert.throws(() => parseScenarioFile(file({ mocks: [{ url: "**/api/x", abort: "yes" }] }), "e.json"), /abort/);
 });
+
+test("a pad step (a controller was the last thing used) is only `true`", () => {
+  const ok = parseScenarioFile(file({ boards: [{ id: "P", title: "t", route: "#/", steps: [{ click: ".x" }, { pad: true }] }] }), "p.json");
+  assert.deepEqual(ok[0]!.steps, [{ click: ".x" }, { pad: true }]);
+  assert.throws(() => parseScenarioFile(file({ boards: [{ id: "P", title: "t", route: "#/", steps: [{ pad: false }] }] }), "q.json"));
+});

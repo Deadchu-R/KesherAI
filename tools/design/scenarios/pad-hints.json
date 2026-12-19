@@ -1,0 +1,126 @@
+{
+ "group": "מצב קונסולה · Console mode",
+ "now": "2026-12-19T09:00:00Z",
+ "boards": [
+  {
+   "id": "PadHints",
+   "title": "שלט משחק: שורת הכפתורים בתחתית (A בחירה, B חזרה, Y חיפוש, LB/RB עמודים) ו-A ליד השדה שנבחר — \"שליחה\"",
+   "titleEn": "Game controller: the button hints along the bottom (A choose, B back, Y search, LB/RB pages) and A beside the chosen field: \"Send\"",
+   "route": "#/",
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800
+   },
+   "steps": [
+    {
+     "wait": "textarea"
+    },
+    {
+     "click": "textarea"
+    },
+    {
+     "pad": true
+    },
+    {
+     "wait": ".pad-hints"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "PadHintsEn",
+   "title": "שלט משחק (אנגלית): שורת הכפתורים בתחתית ו-A ליד השדה שנבחר",
+   "titleEn": "Game controller (English): the button hints along the bottom and A beside the chosen field",
+   "route": "#/",
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 800
+   },
+   "steps": [
+    {
+     "wait": "textarea"
+    },
+    {
+     "click": "textarea"
+    },
+    {
+     "pad": true
+    },
+    {
+     "wait": ".pad-hints"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "PadHintsHandheld",
+   "title": "מחשב כף יד זוהה (ROG Xbox Ally X): המראה הגדול, ההודעה שהשלט עובד, והצעה אחת למצב קונסולה",
+   "titleEn": "A handheld found (ROG Xbox Ally X): the larger look, the note that the controller works, and one offer of console mode",
+   "route": "#/",
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800
+   },
+   "steps": [
+    {
+     "wait": ".console-offer"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/system/device",
+     "json": {
+      "model": "ROG Xbox Ally X",
+      "handheld": "ROG Xbox Ally X"
+     }
+    }
+   ]
+  },
+  {
+   "id": "PadHintsHandheldEn",
+   "title": "מחשב כף יד זוהה (אנגלית): המראה הגדול, ההודעה והצעה למצב קונסולה",
+   "titleEn": "A handheld found (English): the larger look, the note and the console mode offer",
+   "route": "#/",
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 800
+   },
+   "steps": [
+    {
+     "wait": ".console-offer"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/system/device",
+     "json": {
+      "model": "ROG Xbox Ally X",
+      "handheld": "ROG Xbox Ally X"
+     }
+    }
+   ]
+  }
+ ]
+}

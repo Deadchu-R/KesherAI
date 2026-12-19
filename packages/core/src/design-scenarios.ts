@@ -63,6 +63,9 @@ const stepSchema = z.union([
   z.object({ select: selector }).strict(),
   // Sets one localStorage value and reloads, for a board that starts from what the browser remembers (a version seen).
   z.object({ local: z.object({ key: z.string().regex(/^[\w.-]{1,60}$/), value: z.string().max(200) }).strict() }).strict(),
+  // As if a game controller was the last thing used (gamepad.ts): its look and the button hints along the bottom.
+  // Put it after the clicks: a mouse move on purpose turns it off again.
+  z.object({ pad: z.literal(true) }).strict(),
 ]);
 /**
  * What a hub board (`"target": "hub"`) starts from: whether the owner is signed in (and the fields of `/api/state` to
