@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { canSymlink, NO_SYMLINK } from "./test-utils.js";
 import {
-  WebBuilds, buildHeaders, detectThreads, godotWebExportArgs, godotWebPreset, parseRange, playerPage, resolveBuildFile, typeOf, unityWebBuildArgs,
+  WebBuilds, buildHeaders, detectThreads, godotWebExportArgs, godotWebPreset, isolationNotes, parseRange, playerPage, resolveBuildFile, typeOf, unityWebBuildArgs,
 } from "./web-builds.js";
 
 async function project() {
@@ -104,4 +104,18 @@ test("the player page has back and reload in both languages", () => {
   assert.match(he, /חזרה/);
   assert.match(playerPage("a".repeat(32), "en"), /Reload/);
   assert.match(he, /src="\/a{32}\/"/);
+});
+
+test("a threaded build's player page checks crossOriginIsolated and explains why not, in both languages", () => {
+  const off = playerPage("a".repeat(32), "en");
+  assert.match(off, /if \(false && !self\.crossOriginIsolated\)/, "a build without threads never shows the note");
+  const en = playerPage("a".repeat(32), "en", true);
+  assert.match(en, /if \(true && !self\.crossOriginIsolated\)/);
+  assert.ok(en.includes(JSON.stringify(isolationNotes("en").insecure)));
+  assert.ok(en.includes(JSON.stringify(isolationNotes("en").headers)));
+  const he = playerPage("a".repeat(32), "he", true);
+  assert.ok(he.includes(JSON.stringify(isolationNotes("he").insecure)));
+  assert.match(isolationNotes("he").insecure, /https/);
+  assert.match(isolationNotes("en").headers, /COOP\/COEP/);
+  assert.doesNotMatch(en, /<\/script>[\s\S]*<\/script>/, "the notes do not close the script early");
 });
