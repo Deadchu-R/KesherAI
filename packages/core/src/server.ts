@@ -1872,9 +1872,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   claudeUsage.start();
   // Anthropic usage telemetry (r-20261203-35/62): every answer, preflight and prompt-cache keep-alive becomes a row
   // in telemetry.db (TelemetryDb.cacheKeepAlive reads the keep-alive measurement); 30 days are kept.
-  // Loaded on demand: `node:sqlite` needs Node 22.13+, and the desktop app's Electron 33 runs Node 20, where a static
-  // import would stop the whole server from starting. There the telemetry is simply not recorded.
-  const telemetry = await import("./telemetry-db.js").then((m) => new m.TelemetryDb(join(paths.root, "telemetry.db"))).catch(() => undefined);
+  // `node:sqlite` needs Node 22.13+; the desktop app's Electron 33 runs Node 20, where openTelemetry writes the same
+  // rows to telemetry.jsonl instead.
+  const telemetry = await import("./telemetry-db.js").then((m) => m.openTelemetry(paths.root)).catch(() => undefined);
   if (telemetry) {
     telemetry.prune(Date.now() - 30 * 24 * 3600_000);
     onUsageTelemetry((e) => telemetry.log(e.surface, e.usage, e.tokens));

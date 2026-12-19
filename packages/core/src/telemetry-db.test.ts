@@ -1,6 +1,28 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { countTokensOf, TelemetryDb } from "./telemetry-db.js";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { countTokensOf, openTelemetry, TelemetryDb, TelemetryFile } from "./telemetry-db.js";
+
+test("without node:sqlite the telemetry goes to telemetry.jsonl, survives a reopen and prunes", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kesher-telemetry-"));
+  try {
+    const noSqlite = (): TelemetryDb => { throw new Error("no node:sqlite"); };
+    const store = openTelemetry(dir, noSqlite);
+    assert.ok(store instanceof TelemetryFile);
+    store.log("main", { input_tokens: 100, cache_read_input_tokens: 60 });
+    store.log("cache-keep-alive", { action: "switch-1h", cache_read_input_tokens: 5 });
+    const again = openTelemetry(dir, noSqlite);
+    assert.equal(again.rows().length, 2);
+    assert.equal(again.cacheRead().hitRatio, 0.6);
+    assert.equal(again.cacheKeepAlive().switches1h, 1);
+    again.prune(Date.now() + 1000);
+    assert.equal(openTelemetry(dir, noSqlite).rows().length, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test("the telemetry table has surface, usage and tokens, and count_tokens results land in it", () => {
   let at = 1_000;
