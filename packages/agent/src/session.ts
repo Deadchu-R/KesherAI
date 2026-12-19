@@ -19,7 +19,7 @@ import type {
   QueuedMessage,
   SignInInfo,
 } from "@kesher/shared";
-import { applyTodo, latestTodo, LiveTranslation, takeSteers, todoOpenLine, todoProgress, todoReply } from "@kesher/shared";
+import { applyTodo, latestTodo, LiveTranslation, takeSteers, todoOpenLine, todoProgress, todoReply, budgetKindOf, budgetNudgeDue, budgetNudgeText, taskTokenBudget, type TaskBudgetKind } from "@kesher/shared";
 import { dangerReason, decide, policyFileAsk } from "./permissions.js";
 import type { Reviewer } from "./reviewer.js";
 import { CHARS_PER_TOKEN, SUMMARY_PROMPT, cutPoint, shortenOldToolOutputs, sizeOf, transcript } from "./context.js";
@@ -234,6 +234,12 @@ export interface AgentSessionOptions {
   systemPrompt: string;
   /** Stop after this many model turns per user message (default 60). */
   maxSteps?: number;
+  /**
+   * The task kind of this session (a task-inbox task's own words), for the predictive token budget
+   * (docs/research/SYNTHESIS-2026-11-22.md, CH-5): past 2.5× the kind's budget with no accepted file edit, the model
+   * gets one reflection nudge (see task-steps.ts). Absent: no budget check.
+   */
+  taskKind?: TaskBudgetKind | string;
   /**
    * The last of `maxSteps` gets no tools and a note to write the report (OpenCode's `steps`): helpers on small
    * models loop otherwise, and end with nothing to hand back.
@@ -570,6 +576,13 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   private readonly timeZone?: string;
   /** This step asks the model to rewrite its answer (turn-shape): no summary call is made for it while shortening fits. */
   private rewriteStep = false;
+  /**
+   * The predictive token budget (CH-5): tokens used by this message's turns so far, whether an accepted file edit
+   * happened, and whether the one reflection nudge was already given. See budgetNudgeDue in task-steps.ts.
+   */
+  private budgetUsed = 0;
+  private budgetAccepted = false;
+  private budgetNudged = false;
   /** Characters of tool instructions the per-turn cap left out of the last request. */
   private lastCappedChars = 0;
 
@@ -840,6 +853,10 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     if (images?.length) for (const m of this.messages) if (m.images) delete m.images;
     this.messages.push({ role: "user", content: context ? `${text}\n\n---\n${context}` : text, ...(images?.length ? { images } : {}) });
     this.repeats.clear();
+    // The predictive token budget starts fresh with each message (its one nudge too).
+    this.budgetUsed = 0;
+    this.budgetAccepted = false;
+    this.budgetNudged = false;
     this.rankSince = this.rankTick;
     this.loadToolsFor(text);
     this.routeText = text;
@@ -1354,6 +1371,13 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
    * @param prefix - The stable prefix's size in tokens (the main model's own calls; see watchPrefix).
    */
   private recordUsage(modelId: string, role: "main" | TeamRole, sent: AgentMessage[], result: Awaited<ReturnType<ModelTurn>>, timing?: { waitMs: number; writeMs: number }, prefix?: number): void {
+    // The predictive token budget (CH-5): every main-model turn adds to it; one turn counts once per message.
+    if (role === "main" && modelId === this.modelId) {
+      const used = result.usage?.inputTokens !== undefined && result.usage?.outputTokens !== undefined
+        ? result.usage.inputTokens + result.usage.outputTokens
+        : Math.round((sizeOf(sent) + result.text.length + JSON.stringify(result.toolCalls).length) / CHARS_PER_TOKEN);
+      this.budgetUsed += used;
+    }
     // What the model really counted: code and Hebrew have fewer characters per token than English prose, so the
     // window is measured with this model's own ratio from now on.
     if (role === "main" && modelId === this.modelId && (result.usage?.inputTokens ?? 0) > 500) this.learnRatio(sizeOf(sent) + JSON.stringify(this.specs()).length, result.usage!.inputTokens!);
