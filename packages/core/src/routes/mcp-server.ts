@@ -11,6 +11,7 @@ import type { FastifyInstance } from "fastify";
 import { branding } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { modelTurnFor } from "../conversations.js";
+import { comparePerf, readPerfFile } from "../perf-baseline.js";
 import { speechTools } from "../speech-tools.js";
 
 /**
@@ -250,6 +251,19 @@ function ownTools(s: KesherServices): Tool[] {
         if (!isAbsolute(path)) throw new Error("Give the file's full path.");
         const r = await speech.run(args, { extraRoots: [path] } as never);
         return text(r.output);
+      },
+    },
+    {
+      name: "kesher_perf",
+      description: "KesherAI's performance, baseline next to the latest run: memory of all processes, event-loop lag, time to first token, tokens per second, model load/unload, startup, busy count. Read-only (the numbers are taken in Settings › Performance).",
+      inputSchema: { type: "object", properties: {} },
+      annotations: { readOnlyHint: true },
+      async run() {
+        const f = await readPerfFile(s.paths.root);
+        const last = f.runs[f.runs.length - 1];
+        const rows = comparePerf(f.baseline, last);
+        const head = `baseline ${f.baseline?.version ?? "none"} | current ${last?.version ?? "none"}`;
+        return text([head, ...rows.map((r) => `${r.label.en}: ${r.baseline ?? "-"} -> ${r.current ?? "-"} ${r.unit}${r.deltaPct !== undefined ? ` (${r.deltaPct > 0 ? "+" : ""}${r.deltaPct}%)` : ""}`)].join("\n"));
       },
     },
   ];
