@@ -13,7 +13,8 @@
  */
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import { fileCardKind, type FileCardInfo } from "@kesher/shared";
 import type { TestLine } from "./blueprint-test.js";
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -132,6 +133,9 @@ export interface RunSummary {
 
 // ── Storage ────────────────────────────────────────────────────────────────
 
+/** A project or date folder name: no separators, not `.` or `..`. */
+const SAFE_NAME = /^(?!\.{1,2}$)[^/\\:*?"<>|]{1,120}$/;
+
 /**
  * Returns the folder for a project's playtest receipts on a given date.
  *
@@ -141,6 +145,7 @@ export interface RunSummary {
  * @returns Absolute path to `<data>/playtest-receipts/<project>/<date>/`.
  */
 export function receiptDir(dataDir: string, project: string, date: string): string {
+  if (!SAFE_NAME.test(project) || !SAFE_NAME.test(date)) throw new Error(`Bad project or date name: ${project} / ${date}`);
   return join(dataDir, "playtest-receipts", project, date);
 }
 
@@ -171,7 +176,7 @@ export async function saveReceipt(dataDir: string, project: string, receipt: Bug
  */
 export async function loadReceipt(dataDir: string, project: string, id: string): Promise<BugReceipt | undefined> {
   const files = await findReceiptFiles(dataDir, project);
-  const relPath = files.find((f) => f.includes(`${id}.json`));
+  const relPath = files.find((f) => basename(f) === `${id}.json`);
   if (!relPath) return undefined;
   const fullPath = join(dataDir, "playtest-receipts", project, relPath);
   const text = await readFile(fullPath, "utf-8");
@@ -186,6 +191,7 @@ export async function loadReceipt(dataDir: string, project: string, id: string):
  * @returns Array of file names (just the id + `.json`), empty when none.
  */
 export async function findReceiptFiles(dataDir: string, project: string): Promise<string[]> {
+  if (!SAFE_NAME.test(project)) return [];
   const base = join(dataDir, "playtest-receipts", project);
   try {
     const dirs = await readdir(base, { withFileTypes: true });
@@ -215,6 +221,8 @@ const DEFAULTS = {
   /** FPS is considered a drop when it falls below this for this many samples. */
   fpsThreshold: 15,
   fpsSampleCount: 5,
+  /** Player clipped through geometry when it moves faster than this (m/s) between two samples. */
+  clipSpeed: 50,
   /** Shader error log categories. */
   shaderCategories: ["LogShaderCompilers", "Shader", "shader"],
 };
@@ -225,6 +233,7 @@ interface DetectorConfig {
   fallThreshold: number;
   fpsThreshold: number;
   fpsSampleCount: number;
+  clipSpeed: number;
   shaderCategories: string[];
 }
 
@@ -293,6 +302,24 @@ export function detectAnomalies(
         reason: `Player y position (${s.position.y}) below threshold (${cfg.fallThreshold})`,
       });
       break; // One fall-through per run
+    }
+  }
+
+  // Clip detection: a jump between two samples faster than the player can move (teleport through a wall)
+  for (let i = 1; i < samples.length; i++) {
+    const a = samples[i - 1]!;
+    const b = samples[i]!;
+    const dt = (b.t_ms - a.t_ms) / 1000;
+    if (dt <= 0) continue;
+    const dist = Math.hypot(b.position.x - a.position.x, b.position.y - a.position.y, b.position.z - a.position.z);
+    if (dist / dt > cfg.clipSpeed) {
+      anomalies.push({
+        kind: "CLIP",
+        sampleIndex: i,
+        t_ms: b.t_ms,
+        reason: `Player moved ${dist.toFixed(1)} m in ${(dt * 1000).toFixed(0)} ms (over ${cfg.clipSpeed} m/s)`,
+      });
+      break; // One clip per run
     }
   }
 
@@ -413,4 +440,51 @@ export function buildReceipt(
     total_run_seconds: totalSeconds,
     agent_phase: agentPhase,
   };
+}
+
+// ── Chat card ──────────────────────────────────────────────────────────────
+
+/** Hebrew and English names of each anomaly kind, for the card text. */
+const KIND_TEXT: Record<AnomalyKind, { he: string; en: string }> = {
+  STUCK: { he: "השחקן נתקע", en: "Player stuck" },
+  FALL_THROUGH: { he: "נפילה דרך הרצפה", en: "Fell through the floor" },
+  CLIP: { he: "מעבר דרך קיר", en: "Clipped through geometry" },
+  SHADER_ERROR: { he: "שגיאת shader", en: "Shader error" },
+  FPS_DROP: { he: "ירידה ב-FPS", en: "FPS drop" },
+};
+
+/** The `ToolOutput` fields a receipt fills (structurally a `ToolOutput` from packages/agent). */
+export interface ReceiptToolOutput {
+  /** Short bilingual text: kind, severity, position, first log lines. */
+  output: string;
+  /** The screenshot as an image card, shown with a preview (also on the phone). */
+  cards?: FileCardInfo[];
+}
+
+/**
+ * Turns a receipt into a chat card: a short Hebrew and English summary and the screenshot as an image card.
+ *
+ * @param receipt - The bug receipt.
+ * @param screenshot - The screenshot as a card sees it: its path inside the chat's folder (with `/`) and size in bytes.
+ *   Leave out when the run had no screenshot.
+ * @returns `output` and `cards` for the tool result.
+ */
+export function receiptToolOutput(receipt: BugReceipt, screenshot?: { path: string; size: number }): ReceiptToolOutput {
+  const kind = KIND_TEXT[receipt.anomaly_type];
+  const p = receipt.player_transform.position;
+  const pos = `(${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)})`;
+  const lines = [
+    `🐞 ${kind.he} · ${kind.en} — ${receipt.severity}`,
+    `${receipt.project} / ${receipt.scene_or_level} · ${receipt.engine} · ${receipt.exploration_seconds_elapsed.toFixed(1)} s · ${pos}`,
+    ...receipt.engine_log_trace.slice(0, 5).map((l) => `  ${l.kind}: [${l.category}] ${l.text}`.slice(0, 200)),
+    `id: ${receipt.receipt_id}`,
+  ];
+  const out: ReceiptToolOutput = { output: lines.join("\n") };
+  if (screenshot) {
+    const name = screenshot.path.split("/").pop() ?? screenshot.path;
+    if (fileCardKind(name) === "image") {
+      out.cards = [{ path: screenshot.path, name, size: screenshot.size, kind: "image", display: "render", caption: `${kind.he} · ${kind.en} ${pos}` }];
+    }
+  }
+  return out;
 }
