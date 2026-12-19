@@ -33,6 +33,8 @@ export type McpbSignatureStatus = "signed" | "self-signed" | "untrusted" | "inva
 /** The signature check's result, as saved with the extension and sent to the page (no certificate bytes). */
 export interface McpbSignature {
   status: McpbSignatureStatus;
+  /** How it was signed: the PKCS#7 block `mcpb sign` appends (the default), or a detached Minisign (Ed25519) file. */
+  method?: "pkcs7" | "minisign";
   /** The signer's name (its certificate's common name, else organisation). */
   publisher?: string;
   /** Who issued the signer's certificate. */

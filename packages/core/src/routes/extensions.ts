@@ -48,7 +48,12 @@ export async function extensionRoutes(app: FastifyInstance, s: KesherServices): 
   app.post<{ Body: Buffer }>("/api/extensions/install", async (req, reply) => {
     if (refuse(req)) return reply.code(403).send({ error: localOnly });
     if (!Buffer.isBuffer(req.body)) return reply.code(400).send({ error: "Send the .mcpb file." });
-    return guarded(reply, async () => ({ extension: await s.extensions.install(new Uint8Array(req.body)) }));
+    // A detached Minisign signature: the `.minisig` file in base64 (it has line breaks) and the publisher's `RW…` key.
+    const sig = req.headers["x-mcpb-minisig"];
+    const key = req.headers["x-mcpb-minisign-key"];
+    if ((typeof sig === "string") !== (typeof key === "string")) return reply.code(400).send({ error: "Send both the Minisign signature and its public key." });
+    const minisign = typeof sig === "string" && typeof key === "string" ? { signature: Buffer.from(sig, "base64").toString("utf8"), publicKey: key } : undefined;
+    return guarded(reply, async () => ({ extension: await s.extensions.install(new Uint8Array(req.body), minisign) }));
   });
 
   app.put<{ Params: { id: string }; Body: { values?: Record<string, unknown> } }>("/api/extensions/:id/config", async (req, reply) => {
