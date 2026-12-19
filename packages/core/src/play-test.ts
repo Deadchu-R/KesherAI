@@ -19,6 +19,23 @@ import { realInside } from "./game-checkpoints.js";
 /** A value for an input action: a button (true), an axis (0.5), or a 2D/3D axis ([x, y] / [x, y, z]). */
 export type PlayValue = boolean | number | number[];
 
+/**
+ * Checks one input injection (an Enhanced Input action with a value), from a one-shot request or a test plan step.
+ *
+ * @param raw - The request: `action` (an asset path such as /Game/Input/IA_Jump) and optional `value` and `frames`.
+ * @param where - Names the thing in the error ("Step 1", "The injection").
+ * @returns The checked step: the action path, its value and the frames to hold it (default 1).
+ * @throws Error naming what is wrong.
+ */
+export function parseInjectInput(raw: Record<string, unknown>, where = "The injection"): PlayStep & { do: "input" } {
+  const action = short(raw.action);
+  if (!ASSET.test(action)) throw new Error(`${where}: inject needs an Enhanced Input action path such as /Game/Input/IA_Jump.`);
+  const frames = num(raw.frames, 1, 600, 1);
+  const v = raw.value;
+  const value: PlayValue = typeof v === "boolean" ? v : typeof v === "number" ? num(v, -1000, 1000, 1) : Array.isArray(v) ? vec(v, [1, 0]) : true;
+  return { do: "input", action, value, frames };
+}
+
 /** How a condition compares an actor's value. */
 export type PlayOp = "==" | "!=" | ">" | "<" | ">=" | "<=" | "contains" | "exists" | "near";
 
@@ -89,6 +106,56 @@ export interface PlayTestRun {
 }
 
 /** What the plugin answers while a test runs and at its end. */
+const stepLine = (r: PlayStepResult) => `${r.do === "assert" ? "Check" : "Step"} ${r.index + 1} (${r.do}): ${r.text}`;
+
+/**
+ * Injects one Enhanced Input action into the game that is playing (Play In Editor), and waits the frames it is held:
+ * the plugin feeds the action's value every frame (InjectInputForAction) and the step ends after `frames` frames.
+ *
+ * @param b - The bridge.
+ * @param raw - `action` (an asset path such as /Game/Input/IA_Jump), optional `value` and `frames` (1-600, default 1).
+ * @param opts.signal - Stops the wait (the step is still checked when it can be).
+ * @param opts.pollMs - How often to ask the plugin (default 100 ms).
+ * @returns The step's result.
+ * @throws Error when the request is wrong, the plugin is too old, or no editor is connected.
+ */
+export async function injectInput(
+  b: PlayTestBridge,
+  raw: Record<string, unknown>,
+  opts: { signal?: AbortSignal; pollMs?: number } = {},
+): Promise<PlayStepResult> {
+  const step = parseInjectInput(raw);
+  const have = (await b.status()).editor?.bridge ?? "";
+  if (!newer(have, PLAY_TEST_BRIDGE)) throw new Error(`Input injection needs the KesherAI Bridge plugin ${PLAY_TEST_BRIDGE} (installed ${have || "unknown"}). Press "Update automatically" at the top of the Unreal page.`);
+  if (!b.connected) throw new Error("Input injection needs the editor open: inject into the game while it plays (Play In Editor).");
+  const poll = opts.pollMs ?? 100;
+  const limit = Date.now() + (step.frames * 50 + 30) * 1000;
+  let last: PlayStepResult = { index: 0, do: step.do, ok: false, text: "The editor did not answer." };
+  for (;;) {
+    opts.signal?.throwIfAborted();
+    if (Date.now() > limit) {
+      last = { index: 0, do: step.do, ok: false, text: "The editor did not answer in time." };
+      break;
+    }
+    const st = await b.request<PluginState>("play_test_status", {}, 15_000).catch(() => undefined);
+    if (st) {
+      const done = (st.steps ?? []).find((s) => s.index === 0);
+      if (done) {
+        last = done;
+        break;
+      }
+    }
+    await new Promise((r) => setTimeout(r, poll));
+  }
+  if (last.ok) {
+    last.text = `${stepLabel(step)}: injected.`;
+    return { ...last, do: step.do };
+  }
+  if (!b.connected) return { index: 0, do: step.do, ok: false, text: "Play ended before the input ran." };
+  return last;
+}
+
+/** The plugin's answer to play_test / play_test_status (private fields kept out of the public types). */
 interface PluginState {
   running?: boolean;
   done?: boolean;
@@ -179,13 +246,8 @@ export function parsePlan(raw: unknown): PlayTestPlan {
       case "possess":
         if (!short(s.actor)) throw new Error(`${where}: possess needs an actor.`);
         return { do: "possess", actor: short(s.actor, 120) };
-      case "input": {
-        const action = short(s.action);
-        if (!ASSET.test(action)) throw new Error(`${where}: input needs an Enhanced Input action path such as /Game/Input/IA_Jump.`);
-        const v = s.value;
-        const value: PlayValue = typeof v === "boolean" ? v : typeof v === "number" ? num(v, -1000, 1000, 1) : Array.isArray(v) ? vec(v, [1, 0]) : true;
-        return { do: "input", action, value, frames };
-      }
+      case "input":
+        return parseInjectInput(s, where);
       case "key":
         if (!KEY.test(short(s.key))) throw new Error(`${where}: key needs an Unreal key name such as SpaceBar, W or Gamepad_FaceButton_Bottom.`);
         return { do: "key", key: short(s.key), frames };

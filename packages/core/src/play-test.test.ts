@@ -52,6 +52,34 @@ test("a plan is checked: limits, asset paths, key names and conditions", () => {
   assert.throws(() => parsePlan({ name: "x", map: "../x", steps: [{ do: "wait", seconds: 1 }] }), /test map/);
 });
 
+test("one-shot input injection: parsing, version gate, editor-open gate, and the injected step", async () => {
+  assert.deepEqual(parseInjectInput({ action: "/Game/Input/IA_Jump", value: true, frames: 3 }), { do: "input", action: "/Game/Input/IA_Jump", value: true, frames: 3 });
+  assert.deepEqual(parseInjectInput({ action: "/Game/Input/IA_Move" }), { do: "input", action: "/Game/Input/IA_Move", value: true, frames: 1 });
+  assert.throws(() => parseInjectInput({ action: "C:/evil" }), /The injection: inject needs/);
+  assert.throws(() => parseInjectInput({}), /The injection: inject needs/);
+
+  await assert.rejects(injectInput(fakeBridge({ version: "0.1.24" }), { action: "/Game/Input/IA_Jump" }), /plugin 0\.1\.25/);
+  const closed: PlayTestBridge = { connected: false, status: async () => ({}), request: async () => assert.fail("no socket") };
+  await assert.rejects(injectInput(closed, { action: "/Game/Input/IA_Jump" }), /plugin 0\.1\.25/);
+
+  const calls: string[] = [];
+  const open: PlayTestBridge = {
+    connected: true,
+    status: async () => ({ editor: { bridge: "0.1.25" } }),
+    request: async <T>(cmd: string, args?: Record<string, unknown>) => {
+      calls.push(cmd);
+      if (cmd === "play_test") return { started: true, ...(args?.inject ? {} : {}) } as T;
+      if (cmd === "play_test_status") return { running: false, done: true, steps: [{ index: 0, do: "input", ok: true, text: "held 3 frames" }] } as T;
+      return assert.fail(`unexpected ${cmd}`) as T;
+    },
+  };
+  const r = await injectInput(open, { action: "/Game/Input/IA_Jump", value: true, frames: 3 }, { pollMs: 1 });
+  assert.equal(r.ok, true);
+  assert.equal(r.do, "input");
+  assert.match(r.text, /IA_Jump: injected/);
+  assert.deepEqual(calls, ["play_test", "play_test_status"]);
+});
+
 test("a run streams each step once, always stops play, and reads only the plugin's own pictures", async () => {
   const dir = await mkdtemp(join(tmpdir(), "kesher-pt-"));
   await mkdir(join(dir, "Saved", "KesherAI", "play-test"), { recursive: true });
