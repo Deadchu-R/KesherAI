@@ -19,6 +19,127 @@ export const MAX_VFX_BYTES = 8 * 1024 * 1024;
 const MAX_LIST = 100;
 const MAX_CONTEXTS = 400;
 
+/** A recognised VFX op-script command name. */
+export type VfxOpName =
+  | "clone_template"
+  | "add_context"
+  | "add_block"
+  | "add_operator"
+  | "set_slot"
+  | "link"
+  | "add_parameter"
+  | "compile";
+
+/** One parsed line of a VFX op-script. */
+export interface VfxOp {
+  /** Line number (1-based) in the original script. */
+  line: number;
+  /** The raw text of the line, trimmed. */
+  raw: string;
+  /** The command name, or undefined when the line is blank / comment / unparseable. */
+  name?: VfxOpName;
+  /** Positional arguments after the command name. */
+  args: string[];
+  /** Why this line could not be parsed as a valid op (undefined when it is fine). */
+  error?: string;
+}
+
+const VFX_OP_NAMES: ReadonlySet<string> = new Set<VfxOpName>([
+  "clone_template",
+  "add_context",
+  "add_block",
+  "add_operator",
+  "set_slot",
+  "link",
+  "add_parameter",
+  "compile",
+]);
+
+/** The result of parsing a VFX op-script. */
+export interface VfxOpScript {
+  /** Every line, parsed (including blanks and comments, which have no name). */
+  ops: VfxOp[];
+  /** Lines that could not be parsed or use an unknown command. */
+  errors: VfxOp[];
+}
+
+/**
+ * Splits an op-script line into tokens, respecting double-quoted strings.
+ *
+ * @param line - The raw line text.
+ * @returns The tokens, or undefined when the line is blank or a comment.
+ */
+function tokenizeOpLine(line: string): string[] | undefined {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.startsWith("#") || trimmed.startsWith("//")) return undefined;
+  const tokens: string[] = [];
+  let cur = "";
+  let inQuote = false;
+  for (let i = 0; i < trimmed.length; i++) {
+    const ch = trimmed[i]!;
+    if (ch === '"') {
+      inQuote = !inQuote;
+      continue;
+    }
+    if (!inQuote && /\s/.test(ch)) {
+      if (cur) {
+        tokens.push(cur);
+        cur = "";
+      }
+      continue;
+    }
+    cur += ch;
+  }
+  if (cur) tokens.push(cur);
+  return tokens.length ? tokens : undefined;
+}
+
+/**
+ * Parses a line-based VFX op-script into structured ops.
+ *
+ * The script is the DSL described in the KesherAI VFX Graph research: one command per line,
+ * positional arguments separated by whitespace, double quotes for values that contain spaces.
+ * Blank lines and lines starting with `#` or `//` are kept in {@link VfxOpScript.ops} without
+ * a name so callers can reproduce the original line numbers, but they do not appear in
+ * {@link VfxOpScript.errors}.
+ *
+ * This parser validates syntax only; it does not execute the ops against a `.vfx` asset
+ * (that requires the Unity Editor bridge).
+ *
+ * @param script - The op-script text.
+ * @returns The parsed ops and any lines that failed validation.
+ */
+export function parseVfxOpScript(script: string): VfxOpScript {
+  const ops: VfxOp[] = [];
+  const errors: VfxOp[] = [];
+  const lines = script.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i]!.trim();
+    const tokens = tokenizeOpLine(raw);
+    if (!tokens) {
+      ops.push({ line: i + 1, raw, args: [] });
+      continue;
+    }
+    const [name, ...args] = tokens;
+    if (!name || !VFX_OP_NAMES.has(name)) {
+      const op: VfxOp = { line: i + 1, raw, args: args ?? [], error: `Unknown command "${name ?? ""}".` };
+      ops.push(op);
+      errors.push(op);
+      continue;
+    }
+    const op: VfxOp = { line: i + 1, raw, name: name as VfxOpName, args };
+    ops.push(op);
+    if (name === "compile" && args.length > 0) {
+      op.error = "compile takes no arguments.";
+      errors.push(op);
+    } else if (name !== "compile" && args.length === 0) {
+      op.error = `${name} requires at least one argument.`;
+      errors.push(op);
+    }
+  }
+  return { ops, errors };
+}
+
 /** The stage of a context in a system. */
 export type VfxStage = "spawn" | "initialize" | "update" | "output" | "event" | "other";
 
