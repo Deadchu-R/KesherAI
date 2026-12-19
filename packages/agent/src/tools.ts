@@ -10,7 +10,7 @@ import { buildExecutableTool } from "./build.js";
 import { SYSTEM_TOOLS } from "./system-tools.js";
 import { TODO_PROMPT } from "./prompt.js";
 import { MAX_OUTPUT, runShell } from "./shell.js";
-import { OUTPUT_FILTER_LEVELS, filterTerminalOutput, isOutputFilterLevel } from "./output-filter.js";
+import { OUTPUT_FILTER_LEVELS, guardedFilter, isOutputFilterLevel } from "./output-filter.js";
 import { checkCodeTool, codeMapTool, findAssetsTool, findSymbolTool } from "./code-intel.js";
 import { readDocumentTool } from "./documents.js";
 import { MIN_READ_LINES, OUTLINE_MIN_LINES, fileOutline } from "./read-memo.js";
@@ -629,9 +629,10 @@ const runCommandTool: AgentTool = {
     const timeoutMs = Math.min(600, Math.max(1, Number(input.timeout_seconds ?? 120))) * 1000;
     const r = await runShell(command, cwd, timeoutMs, ctx.signal, ctx.progress, ctx.env ?? {}, ctx.detach);
     const level = isOutputFilterLevel(input.output_filter) ? input.output_filter : ctx.outputFilter ?? "light";
-    const f = filterTerminalOutput(r.output, level);
-    // Deterministic, so the same output always gives the same text and the prompt cache holds (output-filter.ts).
-    const note = f.linesOut < f.linesIn && level !== "light" ? `\n[${level} filter: ${f.linesOut} of ${f.linesIn} lines kept; output_filter "off" shows all]` : "";
+    // Deterministic, so the same output always gives the same text and the prompt cache holds; within 25 ms, never
+    // longer than the raw output, and every left-out line counted (output-filter.ts, guardedFilter).
+    const f = guardedFilter(r.output, level);
+    const note = f.note && level !== "light" ? `\n${f.note}` : "";
     return { output: truncate(`${f.text.trim() || "(no output)"}${note}\n\n${r.status}`) };
   },
 };
