@@ -2,13 +2,20 @@
 extends EditorPlugin
 ## KesherAI Bridge: connects the Godot editor to KesherAI on this computer (never the other way round) and answers
 ## its commands. Every change goes through the editor's undo history, so Ctrl+Z takes it back.
+## Before any command runs, both sides prove they know this KesherAI session's token (core godot-auth.ts): the addon
+## sends a fresh nonce and HMAC-SHA256(token, "godot-hello:" + nonce), and runs nothing until KesherAI answers with
+## HMAC-SHA256(token, "kesher-welcome:" + nonce). Another program on this computer posing as KesherAI gets nothing run.
 
-const VERSION := "0.1.4"
+const VERSION := "0.2.0"
 const URL := "ws://127.0.0.1:7420/api/godot/ws"
+const TOKEN_FILE := "KesherAI/godot_bridge_token"
 
 var _ws := WebSocketPeer.new()
 var _connected := false
 var _retry := 0.0
+var _nonce := ""
+var _token := ""
+var _trusted := false
 
 func _enter_tree() -> void:
 	set_process(true)
@@ -17,7 +24,21 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	_ws.close()
 
+## This session's token, written by KesherAI in the user's data folder (empty when KesherAI has not written one yet).
+func _read_token() -> String:
+	var path := OS.get_data_dir().path_join(TOKEN_FILE)
+	if not FileAccess.file_exists(path):
+		return ""
+	return FileAccess.get_file_as_string(path).strip_edges()
+
+func _hmac(text: String) -> String:
+	return Crypto.new().hmac_digest(HashingContext.HASH_SHA256, _token.to_utf8_buffer(), text.to_utf8_buffer()).hex_encode()
+
 func _open() -> void:
+	_trusted = false
+	_token = _read_token()
+	if _token == "":
+		return
 	_ws = WebSocketPeer.new()
 	_ws.inbound_buffer_size = 16 * 1024 * 1024
 	_ws.outbound_buffer_size = 16 * 1024 * 1024
@@ -29,7 +50,8 @@ func _process(delta: float) -> void:
 	if state == WebSocketPeer.STATE_OPEN:
 		if not _connected:
 			_connected = true
-			_send({"event": "hello", "project": ProjectSettings.get_setting("application/config/name", "Project"), "engine": Engine.get_version_info().string, "bridge": VERSION, "projectFile": ProjectSettings.globalize_path("res://project.godot"), "pid": OS.get_process_id(), "csharp": _has_csproj()})
+			_nonce = Crypto.new().generate_random_bytes(32).hex_encode()
+			_send({"event": "hello", "nonce": _nonce, "auth": _hmac("godot-hello:" + _nonce), "project": ProjectSettings.get_setting("application/config/name", "Project"), "engine": Engine.get_version_info().string, "bridge": VERSION, "projectFile": ProjectSettings.globalize_path("res://project.godot"), "pid": OS.get_process_id(), "csharp": _has_csproj()})
 		while _ws.get_available_packet_count() > 0:
 			_on_message(_ws.get_packet().get_string_from_utf8())
 	elif state == WebSocketPeer.STATE_CLOSED:
@@ -50,7 +72,16 @@ func _send(msg: Dictionary) -> void:
 
 func _on_message(text: String) -> void:
 	var msg = JSON.parse_string(text)
-	if typeof(msg) != TYPE_DICTIONARY or not msg.has("id") or not msg.has("cmd"):
+	if typeof(msg) != TYPE_DICTIONARY:
+		return
+	# Nothing runs until KesherAI proved it knows the token (compared in full; the nonce is new for each connection).
+	if not _trusted:
+		if msg.get("event", "") == "welcome" and _nonce != "" and String(msg.get("proof", "")) == _hmac("kesher-welcome:" + _nonce):
+			_trusted = true
+		else:
+			_ws.close(4001, "not authenticated")
+		return
+	if not msg.has("id") or not msg.has("cmd"):
 		return
 	var out := {"id": msg.id}
 	var r = _run(String(msg.cmd), msg)

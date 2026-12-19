@@ -79,7 +79,7 @@ export function godotTools(bridge: GodotBridge, saveImage: (png: Buffer) => Prom
         const st = bridge.status();
         const found = await bridge.findGodot();
         return {
-          output: `${st.connected && st.editor ? `Connected: ${st.editor.project} · Godot ${st.editor.engine}${st.editor.csharp ? " · C#" : ""}${st.editor.projectFile ? ` · ${st.editor.projectFile}` : ""}` : "No Godot editor is connected."}\nGodot editors here: ${found.length ? found.map((g) => `${g.path}${g.csharp ? " (C#/.NET)" : ""}`).join("; ") : "none found"}`,
+          output: `${st.refused ? `Turned away: ${st.refused}\n` : ""}${st.connected && st.editor ? `Connected: ${st.editor.project} · Godot ${st.editor.engine}${st.editor.csharp ? " · C#" : ""}${st.editor.projectFile ? ` · ${st.editor.projectFile}` : ""}` : "No Godot editor is connected."}\nGodot editors here: ${found.length ? found.map((g) => `${g.path}${g.csharp ? " (C#/.NET)" : ""}`).join("; ") : "none found"}`,
         };
       },
     },

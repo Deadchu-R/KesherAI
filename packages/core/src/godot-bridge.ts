@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { GODOT_ADDON } from "./godot-addon.js";
+import { checkHello, welcomeProof, writeGodotToken } from "./godot-auth.js";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type WebSocket from "ws";
@@ -15,7 +16,7 @@ import type WebSocket from "ws";
  */
 
 /** The addon version this KesherAI ships. */
-export const GODOT_BRIDGE_VERSION = "0.1.4";
+export const GODOT_BRIDGE_VERSION = "0.2.0";
 
 /** What the editor said when it connected. */
 export interface GodotEditor {
@@ -37,15 +38,36 @@ export class GodotBridge {
   private socket?: WebSocket;
   private editor?: GodotEditor;
   private readonly waiting = new Map<string, { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }>();
+  /** This session's token (godot-auth.ts), once written. */
+  private token?: string;
+  private tokenWrite?: Promise<string>;
+  /** Hello nonces already taken this session (a replayed hello is refused). */
+  private readonly nonces = new Set<string>();
+  /** Why the last editor was turned away (an old addon without the handshake, or a wrong proof). */
+  private refused?: string;
 
   /**
    * @param enginesDir - Where KesherAI keeps engines (Godot is looked for in its `godot` folder).
+   * @param tokenPath - Where this session's handshake token is written (godot-auth.ts `godotTokenPath`); none: no token,
+   *   every editor is refused.
    */
-  constructor(private readonly enginesDir: string) {}
+  constructor(private readonly enginesDir: string, private readonly tokenPath?: string) {}
 
-  /** @returns Whether an editor is connected, and which. */
-  status(): { connected: boolean; editor?: GodotEditor; latest: string } {
-    return { connected: !!this.socket && !!this.editor, ...(this.editor ? { editor: this.editor } : {}), latest: GODOT_BRIDGE_VERSION };
+  /**
+   * Writes this session's token (once; later calls give the same one). Done when a Godot editor is found and when a
+   * project is connected, so the addon can read it before it says hello.
+   *
+   * @returns The token, or undefined without a token path.
+   */
+  async ensureToken(): Promise<string | undefined> {
+    if (!this.tokenPath) return undefined;
+    this.tokenWrite ??= writeGodotToken(this.tokenPath).then((t) => (this.token = t));
+    return this.tokenWrite;
+  }
+
+  /** @returns Whether an editor is connected, and which; `refused` says why the last one was turned away. */
+  status(): { connected: boolean; editor?: GodotEditor; latest: string; refused?: string } {
+    return { connected: !!this.socket && !!this.editor, ...(this.editor ? { editor: this.editor } : {}), latest: GODOT_BRIDGE_VERSION, ...(this.refused && !this.editor ? { refused: this.refused } : {}) };
   }
 
   /** Takes a new connection from the editor (a newer one replaces an older one). */
@@ -74,6 +96,16 @@ export class GodotBridge {
       return;
     }
     if (msg.event === "hello" && socket === this.socket) {
+      // The handshake (godot-auth.ts): no editor is taken, and no command is sent, without the session token's proof.
+      const nonce = (msg as { nonce?: unknown }).nonce, auth = (msg as { auth?: unknown }).auth;
+      if (!this.token || !checkHello(this.token, nonce, auth) || this.nonces.has(String(nonce))) {
+        this.refused = typeof auth === "string" ? "The Godot editor's proof was wrong (an old session's token?): reopen the project in Godot." : "The Godot project has an old KesherAI Bridge addon without the handshake: connect the project again (godot_connect) to update it.";
+        socket.close(4001, "not authenticated");
+        return;
+      }
+      this.nonces.add(String(nonce));
+      this.refused = undefined;
+      socket.send(JSON.stringify({ event: "welcome", proof: welcomeProof(this.token, String(nonce)) }));
       const pf = typeof msg.projectFile === "string" && /project\.godot$/i.test(msg.projectFile) && existsSync(msg.projectFile) ? msg.projectFile : undefined;
       this.editor = {
         project: String(msg.project ?? "Project").slice(0, 120),
@@ -122,6 +154,7 @@ export class GodotBridge {
   async connectProject(projectDir: string): Promise<{ added: boolean; enabled: boolean }> {
     const file = join(projectDir, "project.godot");
     if (!existsSync(file)) throw Object.assign(new Error("That folder has no project.godot."), { statusCode: 400 });
+    await this.ensureToken();
     const dir = join(projectDir, "addons", "kesher_bridge");
     await mkdir(dir, { recursive: true });
     for (const [name, text] of Object.entries(GODOT_ADDON)) await writeFile(join(dir, name), text);

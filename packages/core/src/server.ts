@@ -61,6 +61,7 @@ import { buildTranslator, findTranslationFile } from "./server/build-translator.
 import type { HelperEngine } from "./chat-helpers.js";
 import { StudyModelSwitch } from "./study-model.js";
 import { GodotBridge } from "./godot-bridge.js";
+import { godotTokenPath } from "./godot-auth.js";
 import { VoiceCloner } from "./voice-clone.js";
 import { voiceCloneRoutes } from "./routes/voice-clone.js";
 import { PartSegmenter } from "./part-seg.js";
@@ -735,8 +736,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   void routines.start();
   const { unityCli, unrealBridge, gameCheckpoints } = buildGameEngines(paths, config, persist);
   // The Godot editor's link (KesherAI Bridge addon); Godot editors are looked for once, for the chat's tools.
-  const godot = new GodotBridge(paths.engines);
-  void godot.findGodot().then((g) => (godot.installed = g.length > 0), () => undefined);
+  // Its handshake token (godot-auth.ts) is written for this session once an editor is found or a project is connected.
+  const godot = new GodotBridge(paths.engines, godotTokenPath(process.platform, process.env, homedir()));
+  void godot.findGodot().then(async (g) => { godot.installed = g.length > 0; if (godot.installed) await godot.ensureToken(); }, () => undefined);
   // The task board self-work shares with Claude: a file on this computer only.
   const sharedDir = join(worker ? worker.mainRoot : paths.root, "self-work");
   const taskBoard = new TaskBoard(join(sharedDir, "board.json"));
