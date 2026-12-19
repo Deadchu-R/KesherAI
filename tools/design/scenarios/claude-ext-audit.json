@@ -1,0 +1,758 @@
+{
+ "group": "ייבוא מ-Claude והרחבות · Import from Claude and extensions",
+ "now": "2026-12-19T08:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/downloads/events",
+   "method": "GET",
+   "body": "",
+   "contentType": "text/event-stream"
+  },
+  {
+   "url": "**/api/downloads",
+   "method": "GET",
+   "json": []
+  },
+  {
+   "url": "**/api/github",
+   "method": "GET",
+   "json": {
+    "configured": false,
+    "connected": false,
+    "login": null
+   }
+  },
+  {
+   "url": "**/api/mcp/found",
+   "method": "GET",
+   "json": {
+    "found": []
+   }
+  },
+  {
+   "url": "**/api/claude-plugins/auto-update",
+   "method": "GET",
+   "json": {
+    "on": false,
+    "hours": 24,
+    "last": null
+   }
+  },
+  {
+   "url": "**/api/claude-plugins/sandbox",
+   "method": "GET",
+   "json": {
+    "on": true,
+    "status": {
+     "active": true,
+     "tool": "bwrap"
+    }
+   }
+  },
+  {
+   "url": "**/api/extensions",
+   "method": "GET",
+   "json": {
+    "extensions": []
+   }
+  },
+  {
+   "url": "**/api/claude-plugins",
+   "method": "GET",
+   "json": {
+    "plugins": [],
+    "marketplaces": []
+   }
+  },
+  {
+   "url": "**/api/extensions/audit*",
+   "method": "POST",
+   "json": {
+    "audit": {
+     "id": "ext-weather",
+     "displayName": "Weather Desk",
+     "version": "1.4.0",
+     "description": "Forecasts and severe-weather alerts for the places you save.",
+     "author": "Open Weather Tools",
+     "type": "node",
+     "tools": [
+      {
+       "name": "get_forecast",
+       "description": "Forecast for a place"
+      },
+      {
+       "name": "get_alerts",
+       "description": "Active alerts"
+      },
+      {
+       "name": "save_place",
+       "description": "Save a place"
+      }
+     ],
+     "fields": [
+      {
+       "key": "api_key",
+       "type": "string",
+       "title": "API key",
+       "description": "From your weather account.",
+       "required": true,
+       "sensitive": true,
+       "multiple": false
+      },
+      {
+       "key": "cache",
+       "type": "directory",
+       "title": "Cache folder",
+       "required": false,
+       "sensitive": false,
+       "multiple": false
+      },
+      {
+       "key": "units",
+       "type": "string",
+       "title": "Units",
+       "required": false,
+       "sensitive": false,
+       "multiple": false
+      }
+     ],
+     "runs": {
+      "command": "node",
+      "args": [
+       "server/index.js",
+       "--stdio"
+      ]
+     },
+     "files": 42,
+     "size": 318464,
+     "sandbox": {
+      "state": "on",
+      "tool": "bwrap",
+      "network": false
+     },
+     "signature": {
+      "status": "signed",
+      "publisher": "Open Weather Tools Ltd.",
+      "issuer": "DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1",
+      "validFrom": "2026-03-01T00:00:00Z",
+      "validTo": "2027-03-01T00:00:00Z",
+      "fingerprint": "d4d4:d4d4:d4d4:d4d4:d4d4:d4d4:d4d4:d4d4:d4d4:d4d4:d4d4:d4d4:d4d4:d4d4:d4d4:d4d4"
+     }
+    }
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "ClaudeExtAudit",
+   "title": "הרחבה › בדיקת הרשאות לפני התקנה: מה תריץ, הכלים, ההגדרות שתבקש (סודי נשמר מוצפן), חתימה וארגז חול",
+   "titleEn": "Extension › permission check before installing: what it runs, its tools, the settings it asks for (secrets sealed), signature and sandbox",
+   "route": "#/connections",
+   "height": {
+    "desktop": 1000
+   },
+   "steps": [
+    {
+     "wait": ".claude-ext"
+    },
+    {
+     "top": ".claude-ext"
+    },
+    {
+     "file": ".claude-ext input[type=file]",
+     "name": "weather-desk-1.4.0.mcpb"
+    },
+    {
+     "wait": ".ext-audit"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "viewports": [
+    "desktop"
+   ]
+  },
+  {
+   "id": "ClaudeExtAuditEn",
+   "title": "הרחבה › בדיקת הרשאות לפני התקנה באנגלית",
+   "titleEn": "Extension › permission check before installing, in English",
+   "route": "#/connections",
+   "locale": "en",
+   "height": {
+    "desktop": 1000
+   },
+   "steps": [
+    {
+     "wait": ".claude-ext"
+    },
+    {
+     "top": ".claude-ext"
+    },
+    {
+     "file": ".claude-ext input[type=file]",
+     "name": "weather-desk-1.4.0.mcpb"
+    },
+    {
+     "wait": ".ext-audit"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "viewports": [
+    "desktop"
+   ]
+  },
+  {
+   "id": "ClaudeExtAuditUpdate",
+   "title": "הרחבה › בדיקה לפני עדכון: מחליף את 0.3.0, חתימה עצמית, רשת פתוחה, קובץ ותיקייה שהיא תיגש אליהם",
+   "titleEn": "Extension › check before an update: replaces 0.3.0, self-signed, network open, a file and a folder it may use",
+   "route": "#/connections",
+   "height": {
+    "desktop": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/extensions",
+     "method": "GET",
+     "json": {
+      "extensions": [
+       {
+        "id": "ext-notes",
+        "name": "notes",
+        "displayName": "Notes",
+        "version": "0.3.0",
+        "description": "Search and edit your notes from the chat.",
+        "author": "Acme",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "search_notes",
+          "description": "Search"
+         }
+        ],
+        "fields": [],
+        "enabled": true,
+        "approved": true,
+        "state": "ready",
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": true
+        },
+        "signature": {
+         "status": "self-signed",
+         "publisher": "Acme Notes Developer",
+         "issuer": "Acme Notes Developer"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/extensions/audit*",
+     "method": "POST",
+     "json": {
+      "audit": {
+       "id": "ext-notes",
+       "displayName": "Notes",
+       "version": "0.4.0",
+       "description": "Search and edit your notes from the chat.",
+       "author": "Acme",
+       "type": "node",
+       "tools": [
+        {
+         "name": "search_notes",
+         "description": "Search"
+        },
+        {
+         "name": "edit_note",
+         "description": "Edit"
+        }
+       ],
+       "fields": [
+        {
+         "key": "token",
+         "type": "string",
+         "title": "API token",
+         "required": true,
+         "sensitive": true,
+         "multiple": false
+        },
+        {
+         "key": "folder",
+         "type": "directory",
+         "title": "Notes folder",
+         "required": false,
+         "sensitive": false,
+         "multiple": false
+        },
+        {
+         "key": "index",
+         "type": "file",
+         "title": "Index file",
+         "required": false,
+         "sensitive": false,
+         "multiple": false
+        }
+       ],
+       "runs": {
+        "command": "node",
+        "args": [
+         "dist/server.js"
+        ]
+       },
+       "files": 17,
+       "size": 96256,
+       "sandbox": {
+        "state": "on",
+        "tool": "bwrap",
+        "network": true
+       },
+       "signature": {
+        "status": "self-signed",
+        "publisher": "Acme Notes Developer",
+        "issuer": "Acme Notes Developer",
+        "fingerprint": "b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2"
+       },
+       "replaces": "0.3.0"
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".claude-ext"
+    },
+    {
+     "top": ".claude-ext"
+    },
+    {
+     "file": ".claude-ext input[type=file]",
+     "name": "weather-desk-1.4.0.mcpb"
+    },
+    {
+     "wait": ".ext-audit"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "viewports": [
+    "desktop"
+   ]
+  },
+  {
+   "id": "ClaudeExtAuditUpdateEn",
+   "title": "הרחבה › בדיקה לפני עדכון באנגלית",
+   "titleEn": "Extension › check before an update, in English",
+   "route": "#/connections",
+   "locale": "en",
+   "height": {
+    "desktop": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/extensions",
+     "method": "GET",
+     "json": {
+      "extensions": [
+       {
+        "id": "ext-notes",
+        "name": "notes",
+        "displayName": "Notes",
+        "version": "0.3.0",
+        "description": "Search and edit your notes from the chat.",
+        "author": "Acme",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "search_notes",
+          "description": "Search"
+         }
+        ],
+        "fields": [],
+        "enabled": true,
+        "approved": true,
+        "state": "ready",
+        "sandbox": {
+         "state": "on",
+         "tool": "bwrap",
+         "network": true
+        },
+        "signature": {
+         "status": "self-signed",
+         "publisher": "Acme Notes Developer",
+         "issuer": "Acme Notes Developer"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/extensions/audit*",
+     "method": "POST",
+     "json": {
+      "audit": {
+       "id": "ext-notes",
+       "displayName": "Notes",
+       "version": "0.4.0",
+       "description": "Search and edit your notes from the chat.",
+       "author": "Acme",
+       "type": "node",
+       "tools": [
+        {
+         "name": "search_notes",
+         "description": "Search"
+        },
+        {
+         "name": "edit_note",
+         "description": "Edit"
+        }
+       ],
+       "fields": [
+        {
+         "key": "token",
+         "type": "string",
+         "title": "API token",
+         "required": true,
+         "sensitive": true,
+         "multiple": false
+        },
+        {
+         "key": "folder",
+         "type": "directory",
+         "title": "Notes folder",
+         "required": false,
+         "sensitive": false,
+         "multiple": false
+        },
+        {
+         "key": "index",
+         "type": "file",
+         "title": "Index file",
+         "required": false,
+         "sensitive": false,
+         "multiple": false
+        }
+       ],
+       "runs": {
+        "command": "node",
+        "args": [
+         "dist/server.js"
+        ]
+       },
+       "files": 17,
+       "size": 96256,
+       "sandbox": {
+        "state": "on",
+        "tool": "bwrap",
+        "network": true
+       },
+       "signature": {
+        "status": "self-signed",
+        "publisher": "Acme Notes Developer",
+        "issuer": "Acme Notes Developer",
+        "fingerprint": "b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2:b2b2"
+       },
+       "replaces": "0.3.0"
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".claude-ext"
+    },
+    {
+     "top": ".claude-ext"
+    },
+    {
+     "file": ".claude-ext input[type=file]",
+     "name": "weather-desk-1.4.0.mcpb"
+    },
+    {
+     "wait": ".ext-audit"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "viewports": [
+    "desktop"
+   ]
+  },
+  {
+   "id": "ClaudeExtAuditChecking",
+   "title": "הרחבה › הקובץ נבדק: אזור הגרירה אומר \"בודק…\" ונעול עד שהבדיקה חוזרת",
+   "titleEn": "Extension › the file is being checked: the drop area says Checking… and waits",
+   "route": "#/connections",
+   "height": {
+    "desktop": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/extensions/audit*",
+     "method": "POST",
+     "delayMs": 30000,
+     "json": {
+      "audit": {
+       "id": "ext-weather",
+       "displayName": "Weather Desk",
+       "version": "1.4.0",
+       "description": "Forecasts and severe-weather alerts for the places you save.",
+       "author": "Open Weather Tools",
+       "type": "node",
+       "tools": [
+        {
+         "name": "get_forecast",
+         "description": "Forecast for a place"
+        },
+        {
+         "name": "get_alerts",
+         "description": "Active alerts"
+        },
+        {
+         "name": "save_place",
+         "description": "Save a place"
+        }
+       ],
+       "fields": [
+        {
+         "key": "api_key",
+         "type": "string",
+         "title": "API key",
+         "description": "From your weather account.",
+         "required": true,
+         "sensitive": true,
+         "multiple": false
+        },
+        {
+         "key": "cache",
+         "type": "directory",
+         "title": "Cache folder",
+         "required": false,
+         "sensitive": false,
+         "multiple": false
+        },
+        {
+         "key": "units",
+         "type": "string",
+         "title": "Units",
+         "required": false,
+         "sensitive": false,
+         "multiple": false
+        }
+       ],
+       "runs": {
+        "command": "node",
+        "args": [
+         "server/index.js",
+         "--stdio"
+        ]
+       },
+       "files": 42,
+       "size": 318464,
+       "sandbox": {
+        "state": "on",
+        "tool": "bwrap",
+        "network": false
+       },
+       "signature": {
+        "status": "signed",
+        "publisher": "Open Weather Tools Ltd.",
+        "issuer": "DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1",
+        "validFrom": "2026-03-01T00:00:00Z",
+        "validTo": "2027-03-01T00:00:00Z",
+        "fingerprint": "d4d4:d4d4:d4d4:d4d4:d4d4:d4d4:d4d4:d4d4:d4d4:d4d4:d4d4:d4d4:d4d4:d4d4:d4d4:d4d4"
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".claude-ext"
+    },
+    {
+     "top": ".claude-ext"
+    },
+    {
+     "file": ".claude-ext input[type=file]",
+     "name": "weather-desk-1.4.0.mcpb"
+    },
+    {
+     "wait": ".claude-drop:disabled"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "viewports": [
+    "desktop"
+   ]
+  },
+  {
+   "id": "ClaudeExtAuditError",
+   "title": "הרחבה › קובץ שאי אפשר לקרוא: הודעה קצרה, ושום דבר לא הותקן",
+   "titleEn": "Extension › a file that cannot be read: a short message, nothing installed",
+   "route": "#/connections",
+   "height": {
+    "desktop": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/extensions/audit*",
+     "method": "POST",
+     "status": 400,
+     "json": {
+      "error": "manifest.json is missing or is not valid JSON."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".claude-ext"
+    },
+    {
+     "top": ".claude-ext"
+    },
+    {
+     "file": ".claude-ext input[type=file]",
+     "name": "broken-tool.mcpb"
+    },
+    {
+     "wait": ".toast"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "viewports": [
+    "desktop"
+   ]
+  },
+  {
+   "id": "ClaudeExtAuditInChat",
+   "title": "הרחבה › בדיקת הרשאות בצ'אט: עמוד החיבורים בפאנל הצד והבדיקה פתוחה מעליו",
+   "titleEn": "Extension › the permission check in a chat: Connections in the side panel with the check open over it",
+   "route": "#/c/ext1",
+   "height": {
+    "desktop": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/ext1",
+     "json": {
+      "id": "ext1",
+      "projectId": null,
+      "title": "Weather extension",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "10m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "ext1",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "אני רוצה להתקין את ההרחבה של מזג האוויר"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "open-ext",
+        "name": "open_in_chat",
+        "input": {
+         "item": "#/connections"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "open-ext",
+        "name": "open_in_chat",
+        "ok": true,
+        "output": "Opened in the chat: #/connections\nThe user sees it in the side panel."
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "פתחתי את החיבורים. בחרו את קובץ ה-.mcpb: לפני ההתקנה תראו מה הוא מריץ ואילו הגדרות הוא יבקש."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/ext1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/ext1/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".page-panel-body .claude-ext"
+    },
+    {
+     "file": ".page-panel-body .claude-ext input[type=file]",
+     "name": "weather-desk-1.4.0.mcpb"
+    },
+    {
+     "wait": ".ext-audit"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "viewports": [
+    "desktop"
+   ]
+  }
+ ]
+}

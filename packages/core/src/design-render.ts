@@ -233,7 +233,32 @@ async function runStep(page: PwPage, s: DesignStep): Promise<void> {
       sel?.addRange(r);
       node.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
     });
-  }
+  } else if ("file" in s) await page.evaluate(pickFileJs(s.file, s.name));
+}
+
+/**
+ * The page script of a `file` step: waits up to 15 s for the input, puts a small made-up file of that name in it and
+ * sends the change event a real pick sends (React's onChange). Plain DOM, so both renderers (Playwright and CDP) run it.
+ *
+ * @param sel - The file input's CSS selector.
+ * @param name - The file's name.
+ * @returns The script, as an expression that resolves when the file is in.
+ */
+export function pickFileJs(sel: string, name: string): string {
+  return `(async () => {
+    for (let i = 0; i < 150; i++) {
+      const el = document.querySelector(${JSON.stringify(sel)});
+      if (el) {
+        const dt = new DataTransfer();
+        dt.items.add(new File([new Uint8Array(64)], ${JSON.stringify(name)}, { type: "application/octet-stream" }));
+        el.files = dt.files;
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+        return true;
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    throw new Error("No file input for " + ${JSON.stringify(sel)});
+  })()`;
 }
 
 /** Adds the job's mocks (the board's own win over the file's: Playwright tries the route added last first). */

@@ -89,3 +89,9 @@ test("a mock may fail with no answer (a board of a lost connection), and only as
   assert.equal(ok[0]!.mocks[0]!.abort, true);
   assert.throws(() => parseScenarioFile(file({ mocks: [{ url: "**/api/x", abort: "yes" }] }), "e.json"), /abort/);
 });
+
+test("a file step takes a CSS selector and a plain file name; a path or a nameless file is refused", () => {
+  const [job] = parseScenarioFile(file({ boards: [{ id: "F", title: "t", route: "#/g", steps: [{ file: "input[type=file]", name: "notes-1.2.mcpb" }] }] }), "f.json");
+  assert.deepEqual(job!.steps, [{ file: "input[type=file]", name: "notes-1.2.mcpb" }]);
+  for (const name of ["../x.mcpb", "C:/a/x.mcpb", "noext"]) assert.throws(() => parseScenarioFile(file({ boards: [{ id: "F", title: "t", route: "#/g", steps: [{ file: "input", name }] }] }), "f.json"), name);
+});
