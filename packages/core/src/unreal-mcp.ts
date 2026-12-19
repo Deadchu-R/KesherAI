@@ -16,6 +16,7 @@ export interface EngineForGate {
   kind?: string;
 }
 
+/** One installed engine in the gate's answer. */
 export interface GateEngine {
   /** e.g. `5.8`, `5.6` or the build id of a source build. */
   version: string;
@@ -62,9 +63,8 @@ export function unrealMcpAtLeast(version: string): boolean {
  * The version gate's answer: which installed engines are 5.8+ and which are not.
  *
  * @param engines - The installed engines (unreal-install.ts findEngines), newest first.
- * @param now - The current time (for tests).
  */
-export function unrealMcpGate(engines: readonly EngineForGate[], now = new Date()): UnrealMcpGate {
+export function unrealMcpGate(engines: readonly EngineForGate[]): UnrealMcpGate {
   const list: GateEngine[] = engines.map((e) => ({
     version: e.version,
     kind: e.kind ?? "launcher",
@@ -72,7 +72,6 @@ export function unrealMcpGate(engines: readonly EngineForGate[], now = new Date(
   }));
   const newer = list.filter((e) => e.mcp);
   const older = list.filter((e) => !e.mcp);
-  const day = now.toISOString().slice(0, 10);
   const messageEn =
     newer.length > 0
       ? `Unreal ${UNREAL_MCP_MIN}+ runs its own MCP server (ModelContextProtocol plugin): with ${newer.map((e) => e.version).join(", ")} installed, chat tools can use the engine's tools directly (list toolsets, describe toolset, call tool) while the editor is open.` +
