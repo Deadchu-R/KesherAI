@@ -251,3 +251,33 @@ test("removeFolder and dropDeps remove nested folders and leave the rest", async
   assert.equal(existsSync(join(d, "w")), false);
   await removeFolder(d);
 });
+
+test("gitRetry: retries a busy-file failure with 200/600/1800 ms waits and core.longpaths, not other errors", async () => {
+  const { gitRetry, assertCwdOutside } = await import("./session-worktrees.js");
+  const waits: number[] = [];
+  const sleep = async (ms: number) => void waits.push(ms);
+  let calls = 0;
+  const flaky: Git = async (_cwd, args) => {
+    assert.deepEqual(args.slice(0, 2), ["-c", "core.longpaths=true"]);
+    if (++calls < 4) throw new Error("error: unable to unlink: EPERM");
+    return "ok";
+  };
+  assert.equal(await gitRetry(flaky, "r", ["worktree", "remove", "x"], sleep), "ok");
+  assert.equal(calls, 4);
+  const lo = [200, 600, 1800];
+  assert.deepEqual(waits.map((w, i) => w >= lo[i]! && w <= lo[i]! * 1.25), [true, true, true]);
+  // Still failing after the last wait: the error comes out.
+  calls = -100;
+  await assert.rejects(gitRetry(flaky, "r", ["prune"], async () => undefined), /EPERM/);
+  // Another error is not retried.
+  let n = 0;
+  const bad: Git = async () => {
+    n++;
+    throw new Error("fatal: not a repo");
+  };
+  await assert.rejects(gitRetry(bad, "r", ["prune"], sleep), /not a repo/);
+  assert.equal(n, 1);
+  // The working folder must be outside the tree.
+  assert.throws(() => assertCwdOutside(join("a", "wt"), join("a", "wt", "sub")));
+  assert.doesNotThrow(() => assertCwdOutside(join("a", "wt"), join("a", "other")));
+});
