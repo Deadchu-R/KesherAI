@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addMarker, cleanMarkers, edgeTimes, editLength, keepAround, mapTime, markerNear, moveSpans, renameMarker, rippleDelete, rollEdge, snap, stepMarker, trimChange, trimEdge } from "./video-timeline.js";
+import { addMarker, cleanMarkers, edgeTimes, editLength, keepAround, laneSpans, mapTime, markerNear, moveSpans, renameMarker, rippleDelete, rollEdge, snap, stepMarker, trimChange, trimEdge } from "./video-timeline.js";
 import { sliceKeys } from "./video-ramp.js";
 // @ts-expect-error plain browser scripts, they set globalThis.KKeyframes, KRamp and KTimeline
 import "../../../plugins/video-editor/ui/keyframes.js";
@@ -180,4 +180,15 @@ test("mapTime / moveSpans: texts follow a ripple delete and a ripple trim; the p
     assert.deepEqual(P.KTimeline.moveSpans!(spans, ch), moveSpans(spans, ch));
   }
   assert.deepEqual(P.KTimeline.trimChange!(30, -5), trimChange(30, -5));
+});
+
+test("laneSpans: text bars by id and the music bar up to the edit's end; the page does the same", () => {
+  const texts = [{ id: 3, start: 2, end: 5 }, { id: "a", start: 10, end: 9 }];
+  const r = laneSpans(texts, { start: 4, duration: 100 }, 30);
+  assert.deepEqual([...r.texts.entries()], [["3", { left: 2, width: 3 }], ["a", { left: 10, width: 0 }]]);
+  assert.deepEqual(r.music, { left: 4, width: 26 });
+  assert.equal(laneSpans(null, null, 10).music, undefined);
+  const page = P.KTimeline.laneSpans!(texts, { start: 4, duration: 10 }, 30) as ReturnType<typeof laneSpans>;
+  assert.deepEqual([...page.texts.entries()], [...laneSpans(texts, { start: 4, duration: 10 }, 30).texts.entries()]);
+  assert.deepEqual(page.music, { left: 4, width: 10 });
 });

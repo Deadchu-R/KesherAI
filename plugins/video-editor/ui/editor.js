@@ -261,7 +261,7 @@
    * Dragging a clip's edge (Premiere's ripple trim, CapCut's drag of a clip's end). The clips go back to how they were and the
    * move is worked out again from the pointer on every step, so it never adds up errors; the edge sticks to other edges and
    * markers when the magnet is on; one undo step. With Alt or the Roll tick the cut between two clips moves instead and the
-   * edit keeps its length. Only the clip bars are redrawn while dragging; the whole timeline is drawn when the finger lets go.
+   * edit keeps its length. While dragging only the bars move (clips, sound, texts, music); the whole timeline is drawn when the finger lets go.
    */
   function dragTrim(e, grip, i, edge) {
     e.stopPropagation();
@@ -299,15 +299,29 @@
     };
     grip.onpointerup = grip.onpointercancel = done;
   }
-  /** Moves and resizes the clip bars to the clips as they are now (while a trim is dragged, without redrawing everything). */
+  /**
+   * Moves and resizes the bars to the edit as it is now (while a trim is dragged, without redrawing everything): the clips,
+   * the sound under them, and the texts and music that follow a ripple, so nothing jumps when the finger lets go.
+   */
   function layoutClips() {
-    const box = $("clips");
-    box.style.width = `${total() * zoom + 40}px`;
-    [...box.children].forEach((d, j) => {
-      if (!clips[j]) return;
-      d.style.left = `${startOf(j) * zoom}px`;
-      d.style.width = `${Math.max(4, len(clips[j]) * zoom - 2)}px`;
-    });
+    const box = $("clips"), width = `${total() * zoom + 40}px`;
+    box.style.width = width;
+    for (const lane of [box, $("sounds")]) {
+      lane.style.width = width;
+      [...lane.children].forEach((d, j) => {
+        if (!clips[j]) return;
+        d.style.left = `${startOf(j) * zoom}px`;
+        d.style.width = `${Math.max(4, len(clips[j]) * zoom - 2)}px`;
+      });
+    }
+    const spans = window.KTimeline.laneSpans(texts, music, total());
+    for (const d of $("textLane").children) {
+      const s = spans.texts.get(d.dataset.id);
+      d.hidden = !s;
+      if (s) { d.style.left = `${s.left * zoom}px`; d.style.width = `${Math.max(4, s.width * zoom - 2)}px`; }
+    }
+    const m = $("musicLane").firstElementChild;
+    if (m && spans.music) { m.style.left = `${spans.music.left * zoom}px`; m.style.width = `${Math.max(4, spans.music.width * zoom - 2)}px`; }
   }
   function trim(edge) {
     const { i, src, start } = locate(now);
@@ -489,6 +503,7 @@
     tl.replaceChildren(...texts.map((t) => {
       const d = document.createElement("div");
       d.className = `clip txt${t.id === chosenText ? " on" : ""}`;
+      d.dataset.id = String(t.id);
       d.style.left = `${t.start * zoom}px`;
       d.style.width = `${Math.max(4, (t.end - t.start) * zoom - 2)}px`;
       d.textContent = `🔤 ${t.text.replace(/\s+/g, " ")}`;

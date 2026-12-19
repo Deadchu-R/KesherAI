@@ -281,6 +281,22 @@ export function moveSpans<T extends { start: number; end: number }>(spans: reado
 }
 
 /**
+ * Where the text and music bars sit on the timeline, in seconds: each text by its id, and the music from its start to
+ * the end of the edit or of the music, whichever comes first (the page redraws them while a trim is dragged).
+ *
+ * @param texts - The texts (`id`, `start`, `end`).
+ * @param music - The music (`start`, `duration`), or null.
+ * @param total - The edit's length.
+ * @returns `texts`: left and width per id (as a string); `music`: its left and width, when there is music.
+ */
+export function laneSpans(texts: ReadonlyArray<{ id: unknown; start: number; end: number }> | null | undefined, music: { start: number; duration: number } | null | undefined, total: number): { texts: Map<string, { left: number; width: number }>; music?: { left: number; width: number } } {
+  const out: { texts: Map<string, { left: number; width: number }>; music?: { left: number; width: number } } = { texts: new Map() };
+  for (const t of texts ?? []) out.texts.set(String(t.id), { left: t.start, width: Math.max(0, t.end - t.start) });
+  if (music) out.music = { left: music.start, width: Math.max(0, Math.min(music.duration, total - music.start)) };
+  return out;
+}
+
+/**
  * The stretches to keep of one video of `seconds` when the listed ranges are cut out (the chat tool's plain case): the
  * gaps between the ranges, each at least 0.1 s, in order.
  *

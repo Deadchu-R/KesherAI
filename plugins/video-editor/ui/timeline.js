@@ -162,5 +162,13 @@
     });
   }
 
-  globalThis.KTimeline = { MAX_MARKERS, cleanMarkers, addMarker, markerNear, renameMarker, stepMarker, snap, editLength, edgeTimes, rippleDelete, trimEdge, rollEdge, mapTime, trimChange, moveSpans };
+  /** Where the text and music bars sit (seconds): texts by id, the music from its start to the end of the edit or of the music (as video-timeline.ts `laneSpans`). */
+  function laneSpans(texts, music, total) {
+    const out = { texts: new Map(), music: undefined };
+    for (const t of texts ?? []) out.texts.set(String(t.id), { left: t.start, width: Math.max(0, t.end - t.start) });
+    if (music) out.music = { left: music.start, width: Math.max(0, Math.min(music.duration, total - music.start)) };
+    return out;
+  }
+
+  globalThis.KTimeline = { MAX_MARKERS, cleanMarkers, addMarker, markerNear, renameMarker, stepMarker, snap, editLength, edgeTimes, rippleDelete, trimEdge, rollEdge, mapTime, trimChange, moveSpans, laneSpans };
 })();
