@@ -434,6 +434,12 @@ button.on { border-color: var(--accent); }
 .cooldown-card .cooldown-repo { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0; overflow-wrap: anywhere; }
 .cooldown-card .row.wrap { flex-wrap: wrap; gap: var(--sp-2); }
 .cooldown-tasks { margin: 0; padding-inline-start: 18px; overflow-wrap: anywhere; }
+/* Provider hand-off card and active-lead badge (ProviderHandoff.tsx): long names wrap, nothing cut at 390 px. */
+.provider-handoff { max-width: 100%; min-width: 0; }
+.provider-handoff p, .provider-handoff-route { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+.provider-handoff-route { font-weight: 600; }
+.provider-handoff-resume.failed { color: var(--danger, #c0392b); }
+.active-lead-badge { max-width: 100%; overflow-wrap: anywhere; }
 
 /* Markdown in replies */
 .msg-text { white-space: normal; }
