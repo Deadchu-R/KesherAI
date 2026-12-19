@@ -337,3 +337,21 @@ test("rows saved before the change feed get numbers on first open, oldest first 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("wireHistory forgets a task that left the inbox: it is written again if it comes back", async () => {
+  const store = new SqliteHistoryStore(new DatabaseSync(":memory:"));
+  let puts = 0;
+  const counting = Object.assign(Object.create(store) as SqliteHistoryStore, { put: (i: Parameters<SqliteHistoryStore["put"]>[0]) => (puts++, store.put(i)) });
+  let tasks = [task()];
+  const wire = wireHistory(counting, { inbox: { onChange: () => () => undefined, list: async () => tasks } });
+  await wire.backfill();
+  await wire.backfill();
+  assert.equal(puts, 1);
+  tasks = [];
+  await wire.backfill();
+  tasks = [task()];
+  await wire.backfill();
+  assert.equal(puts, 2);
+  await wire.stop();
+  store.close();
+});

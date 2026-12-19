@@ -2486,6 +2486,7 @@ export class ConversationManager {
     // Its background commands are killed (with their children) and their files removed.
     await this.deps.background?.forget(id).catch(() => undefined);
     this.delegateOptions.delete(id);
+    this.touchedAt.delete(id);
     this.outside.get(id)?.close();
     this.outside.delete(id);
     clearTimeout(this.saveTimers.get(id));

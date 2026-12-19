@@ -686,7 +686,11 @@ export function wireHistory(store: HistoryStore, src: HistorySources): HistoryWi
     return copyChat(id).catch((e) => log(`history: chat ${id}: ${String(e)}`));
   };
   const copyTasks = async (): Promise<void> => {
-    for (const t of (await src.inbox?.list()) ?? []) {
+    const tasks = (await src.inbox?.list()) ?? [];
+    // Tasks gone from the inbox leave the memory too (it only grew); their history rows stay.
+    const listed = new Set(tasks.map((t) => t.id));
+    for (const id of seenTasks.keys()) if (!listed.has(id)) seenTasks.delete(id);
+    for (const t of tasks) {
       const fp = taskFingerprint(t);
       if (seenTasks.get(t.id) === fp) continue;
       seenTasks.set(t.id, fp);
