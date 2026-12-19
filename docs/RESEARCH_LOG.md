@@ -5968,9 +5968,7 @@ What we take and leave, in one line each:
   parts + stage tags; works on a phone over remote (the runner is a thin client of the PC's Blender).
 - Leave: a cloud render farm; a trained wall-detection model; a live parametric editor; a unit-mix optimiser.
 
-Stopped at: the skill, the runner and the export checker are written in this branch; a real headless run waits for
-Blender + ffmpeg installed on E: (they are not on this PC now — see WORK_LIST). The Unreal/Unity import check (task 3)
-waits for the same, plus the engine editors open.
+Stopped at: the research is written. Status 2026-12-19 (branch gcli/r-20261215-140-6): item 1 done; the how-to is the skill docs/skills/blueprint-plan-to-3d/SKILL.md (provider-neutral, no core change, no mandatory dependency); the side-app task (cat 16 rule, one Blender / Forma pipeline with r-128/r-132, phone over remote) is broken into Backlog 11. Items 2 and 3 (the live headless run on E: driven by a non-Claude agent, the GLB/FBX export + Unreal/Unity import check) wait for a PC with Blender + ffmpeg on E: (Blender is not installed on this PC; ffmpeg is winget-only, not on E:) and the engine editors. No codethat was written in this branch — the first run's note claiming a skill, a runner and an export checker were written was wrong; the buildable part (item 4) is done here.
 
 ## 2026-12-11 Update check through the connector (`kesher_updates`, build note)
 - Home Assistant's update entity (developers.home-assistant.io/docs/core/entity/update): installed_version, latest_version, in_progress with update_percentage, release_summary / release notes, and an install action (optional backup, specific version). Its MCP server's `ha_manage_updates` (homeassistant-ai/ha-mcp): list / get / install / skip; install is marked destructive, a Core install restarts Home Assistant, a timeout does not mean it failed, and the result is checked again with `get`.
