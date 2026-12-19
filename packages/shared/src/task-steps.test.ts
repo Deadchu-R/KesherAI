@@ -57,7 +57,7 @@ test("the kind comes from the task's words: bugfix, feature, research, docs, oth
   assert.equal(budgetKindOf("מחקר: איפה שומרים את התקציב"), "research");
   assert.equal(budgetKindOf("Update the README and the changelog"), "docs");
   assert.equal(budgetKindOf("something with no keyword"), "other");
-  // Docs first: "add a research report to the docs" is a docs task by its own words? No: research wins over docs is not wanted; docs is checked first.
+  // Docs is checked first: a docs task that also says "fix" is still docs.
   assert.equal(budgetKindOf("docs: fix the readme"), "docs");
 });
 

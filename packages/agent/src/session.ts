@@ -19,7 +19,7 @@ import type {
   QueuedMessage,
   SignInInfo,
 } from "@kesher/shared";
-import { applyTodo, latestTodo, LiveTranslation, takeSteers, todoOpenLine, todoProgress, todoReply, budgetKindOf, budgetNudgeDue, budgetNudgeText, taskTokenBudget, type TaskBudgetKind } from "@kesher/shared";
+import { applyTodo, latestTodo, LiveTranslation, takeSteers, todoOpenLine, todoProgress, todoReply, budgetNudgeDue, budgetNudgeText, taskTokenBudget, type TaskBudgetKind } from "@kesher/shared";
 import { dangerReason, decide, policyFileAsk } from "./permissions.js";
 import type { Reviewer } from "./reviewer.js";
 import { CHARS_PER_TOKEN, SUMMARY_PROMPT, cutPoint, shortenOldToolOutputs, sizeOf, transcript } from "./context.js";
@@ -580,6 +580,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
    * The predictive token budget (CH-5): tokens used by this message's turns so far, whether an accepted file edit
    * happened, and whether the one reflection nudge was already given. See budgetNudgeDue in task-steps.ts.
    */
+  private readonly taskKind?: TaskBudgetKind | string;
   private budgetUsed = 0;
   private budgetAccepted = false;
   private budgetNudged = false;
@@ -695,6 +696,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.systemPrompt = opts.systemPrompt;
     this.tools = new Map(opts.tools.map((t) => [t.spec.name, t]));
     this.maxSteps = opts.maxSteps ?? 60;
+    if (opts.taskKind !== undefined) this.taskKind = opts.taskKind;
     this.finalStepReport = opts.finalStepReport ?? false;
     this.onChange = opts.onChange;
     this.isAlwaysAllowed = opts.isAlwaysAllowed;
@@ -1985,7 +1987,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
           const he = /Hebrew/.test(chatContextLanguage(this.messages.filter((m) => m.role === "user").map((m) => m.content).join("\n")));
           const text = budgetNudgeText(he, this.budgetUsed, taskTokenBudget({ kind: this.taskKind }));
           this.messages.push({ role: "user", content: text });
-          this.push({ type: "note", text: he ? "תקציב הטוקנים של המשימה חורג — נותן לביצוע חדון הרהור אחד." : "The task's token budget was exceeded — one reflection nudge was given." });
+          this.push({ type: "note", text: he ? "המשימה עברה את תקציב הטוקנים שלה — המודל קיבל תזכורת אחת לעצור ולחשוב." : "The task's token budget was exceeded — one reflection nudge was given." });
         }
         // Background helpers that ended since the last turn: their reports go in before the model is asked.
         if (this.inbox.length) this.messages.push({ role: "user", content: `[KesherAI] ${this.inbox.splice(0).join("\n\n")}` });

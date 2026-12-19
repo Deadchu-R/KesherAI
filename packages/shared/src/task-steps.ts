@@ -189,8 +189,8 @@ export function budgetKindOf(text: string): TaskBudgetKind {
  * The token budget of a task: its kind's budget, grown with its step estimate (a small task that needs 4 steps does
  * not need a feature's budget).
  *
- * @param t - The kind (or its words), and the step estimate when there is one.
- * @returns Tokens, at least the kind's own budget.
+ * @param t - The kind ({@link budgetKindOf}), and the step estimate when there is one.
+ * @returns Tokens: the kind's budget scaled by steps/12, between half and double of it.
  */
 export function taskTokenBudget(t: { kind?: TaskBudgetKind | string; steps?: number } = {}): number {
   const own = t.kind && (TASK_TOKEN_BUDGET as Record<string, number>)[t.kind] !== undefined ? (TASK_TOKEN_BUDGET as Record<string, number>)[t.kind!]! : undefined;
@@ -225,6 +225,6 @@ export function budgetNudgeDue(used: number, budget: number, acceptedEdit: boole
 export function budgetNudgeText(he: boolean, used: number, budget: number): string {
   const k = (n: number) => Math.round(n / 1000);
   return he
-    ? `[KesherAI] חריגה מתקציב הטוקנים: המשימה הזו כבר עשתה ${k(used)} אלף טוקנים מתקציב של ${k(budget)}K בלי עריכה אחת שמתקבלת. תצא מהמסלול הנוכחי, סכם מה חסום, ותן תיקון ישיר קצר.`
+    ? `[KesherAI] חריגה מתקציב הטוקנים: המשימה הזו השתמשה ב-${k(used)}K טוקנים מתוך תקציב של ${k(budget)}K, בלי אף עריכה שהתקבלה. עצור, סכם מה חוסם אותך, ועשה תיקון ישיר וקצר אחד.`
     : `[KesherAI] Token budget exceeded: this task used ${k(used)}K of its ${k(budget)}K budget with no accepted edit. Step back, summarize the blockers, and make one direct short fix.`;
 }
