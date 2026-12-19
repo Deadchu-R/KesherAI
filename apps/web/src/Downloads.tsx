@@ -31,6 +31,8 @@ export interface Job {
   repair?: "ranges" | "whole";
   /** A repair is downloading right now. */
   repairing?: boolean;
+  /** The drive's content store: `placed` = already on this drive, linked in without a download; `linked` = shares a copy that was there. */
+  dedup?: "placed" | "linked";
 }
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -241,6 +243,11 @@ export function VerifyActions({ j, onDone }: { j: Job; onDone?: () => void }) {
   return (
     <>
       {j.integrity === "ok" && <span className="pill good">{L("זהה לקובץ באתר", "Matches the hub")}</span>}
+      {j.dedup && (
+        <span className="pill" title={L("אותו קובץ כבר נמצא בכונן הזה: שני השמות חולקים עותק אחד (hard link)", "The same file was already on this drive: both names share one copy (a hard link)")}>
+          {j.dedup === "placed" ? L("כבר היה בכונן: בלי הורדה", "Already on this drive: not downloaded") : L("עותק משותף: בלי מקום נוסף", "Shared copy: no extra space")}
+        </span>
+      )}
       {j.integrity === "bad" && (
         <div className="dl-error stack" role="alert">
           <strong>{L("הקובץ שונה מהקובץ באתר.", "The file differs from the one on the hub.")}</strong>

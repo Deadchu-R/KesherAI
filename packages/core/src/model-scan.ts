@@ -35,7 +35,8 @@ export interface FoundModel {
 const WEIGHTS = /\.(gguf|safetensors|ckpt|pt|pth|bin|onnx)$/i;
 /** Smaller files are configs, tokenizers or vision projectors, not models. */
 const MIN_SIZE = 50 * 1024 ** 2;
-const SKIP = new Set(["node_modules", ".git", "__pycache__", "venv", ".venv", "site-packages"]);
+// `.store`: the content store's copies (models-store.ts) are the same files as the named models, never listed twice.
+const SKIP = new Set(["node_modules", ".git", "__pycache__", "venv", ".venv", "site-packages", ".store"]);
 
 /**
  * Folders where well-known apps keep their models on this computer.

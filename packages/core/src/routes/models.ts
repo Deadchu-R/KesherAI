@@ -13,6 +13,7 @@ import { findMmproj } from "../llamacpp.js";
 import { isLocalRequest } from "../auth.js";
 import { assertWritableFolder } from "../library.js";
 import { ModelsMove } from "../models-move.js";
+import { pruneModelStores } from "../models-store.js";
 import { EDITOR, HEAVY_FOLDERS, HeavyFolder, enginesRunning, stopProcesses, suggestHeavyDir, type HeavyName } from "../heavy-folder.js";
 import { engineRoutes } from "./engine.js";
 import { moeTuneRoutes } from "./moe-tune.js";
@@ -222,7 +223,9 @@ export async function modelRoutes(app: FastifyInstance, s: KesherServices): Prom
     if (files.some((f) => resolve(s.engine.status().modelPath ?? "") === resolve(f))) return reply.code(409).send({ error: "This model is loaded. Load another one (or stop the engine) first." });
     let freed = 0;
     for (const f of files) {
-      const size = (await stat(f).catch(() => undefined))?.size ?? 0;
+      const fst = await stat(f).catch(() => undefined);
+      // A file with other names (the content store's copy, another model's link) frees nothing by itself.
+      const size = fst && fst.nlink <= 1 ? fst.size : 0;
       try {
         await unlink(f);
         freed += size;
@@ -232,6 +235,9 @@ export async function modelRoutes(app: FastifyInstance, s: KesherServices): Prom
     }
     // Remove the folders it leaves empty, up to the models folder.
     for (let d = dirname(path); d.startsWith(root + sep); d = dirname(d)) if (!(await rmdir(d).then(() => true, () => false))) break;
+    // A file kept in the content store still holds its space through the stored copy: free the copies nothing uses.
+    // (A file that shared its copy with another model frees nothing: the other model still uses the bytes.)
+    freed += await pruneModelStores(s.paths.models, s.config.heavyDir);
     forgetFoundModels();
     return { ok: true, freed, files: files.length };
   });

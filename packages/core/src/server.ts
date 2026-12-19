@@ -30,6 +30,7 @@ import { clearCodeIntelCache } from "@kesher/agent";
 import { ensureMemoryWatchdog, registerCache } from "./memory-watchdog.js";
 import { BUILT_IN_FACTORIES, onUsageTelemetry, ProviderRegistry } from "@kesher/providers";
 import { DownloadManager } from "@kesher/downloads";
+import { modelStoreFor } from "./models-store.js";
 import { ASSIGN_CHOICES, beaconSecret, branding, BurnTracker, buildProviderQuotas, cleanQuietHint, features, inAutonomousWindow, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL } from "@kesher/shared";
 import type { HelperRunInfo } from "@kesher/shared";
 import { privacyContext } from "./privacy-guard.js";
@@ -1981,6 +1982,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // Unfinished downloads come back after the app was closed and opened (downloads.json; running ones start again from
   // their .part files, paused ones wait for Resume). A Hugging Face download gets the current token, never one from the file.
   downloads.headersFor = (req) => (req.hub && config.huggingFaceToken ? { authorization: `Bearer ${config.huggingFaceToken}` } : undefined);
+  // Checked model files are kept once per drive, by content (models-store.ts): the same file again is a hard link. The heavy folder is read
+  // at each download, so a change in Settings applies at once.
+  downloads.storeFor = (dest) => modelStoreFor(dest, paths.models, config.heavyDir);
   void downloads.restore(join(paths.root, "downloads.json")).catch(() => 0);
   app.addHook("onClose", async () => downloads.flush());
 

@@ -10,6 +10,7 @@ import { PARALLEL_MIN_BYTES, Pacer, RangesRefused, downloadParts, loadParts, par
 import { DEFAULT_BUSY_SHARE, busyMode, slowedLimit, type BusyMode, type BusyState } from "./busy.js";
 import { AUTO_VERIFY_BYTES, SCAN_BLOCK, hashesMatch, planRepair, scanFile, type ByteRange, type RepairPlan } from "./verify.js";
 import { RateMeter, classifyDownloadError, secondsLeft, type DownloadErrorKind } from "./progress.js";
+import type { ModelStore } from "./model-store.js";
 
 /** Lifecycle of a download. */
 export type DownloadStatus = "queued" | "downloading" | "paused" | "verifying" | "done" | "failed" | "cancelled";
@@ -68,6 +69,11 @@ export interface DownloadJob {
   repair?: "ranges" | "whole";
   /** True while a repair downloads (the status is `downloading`, but it is the fix of a finished file). */
   repairing?: boolean;
+  /**
+   * The content store's part ({@link ModelStore}): `placed` = the drive already held this file, so it was linked in and
+   * nothing was downloaded; `linked` = a copy with the same content was already there, so this one now shares its space.
+   */
+  dedup?: "placed" | "linked";
 }
 
 /** What the manager keeps for each job. */
@@ -200,6 +206,13 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
    * sets it, and it reads the current token. Absent or returning nothing: the job restarts without extra headers.
    */
   headersFor: (req: DownloadRequest) => Record<string, string> | undefined = () => undefined;
+
+  /**
+   * The content store for a destination (one per drive, beside its models folder), or none: then files are kept as
+   * plain files. With a store, a file whose hash the store holds is linked in instead of downloaded, and every checked
+   * file goes into the store (a duplicate becomes a link). The server sets it.
+   */
+  storeFor: (dest: string) => ModelStore | undefined = () => undefined;
 
   /** The file that remembers unfinished downloads, once {@link restore} was called. */
   private storeFile?: string;
@@ -646,7 +659,9 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
       if (hashesMatch(scan.sha256, expected)) {
         delete job.repair;
         delete entry.plan;
-        this.update(job, { status: "done", integrity: "ok" });
+        // Checked now: it can join the drive's content store (a duplicate shares the stored copy's space).
+        const kept = await this.storeFor(req.dest)?.adopt(req.dest, expected).catch(() => "kept" as const);
+        this.update(job, { status: "done", integrity: "ok", ...(kept === "linked" ? { dedup: "linked" as const } : {}) });
         return;
       }
       // A file of the wrong length has no holes to find: it is downloaded again whole.
@@ -685,9 +700,12 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
       void this.repairRanges(entry, plan.ranges, plan.bytes);
       return { ...job };
     }
+    // A bad file that is the store's copy: the stored copy is bad too and goes with it (other links keep their name).
+    if (req.sha256) await this.storeFor(req.dest)?.dropIfSame(req.dest, req.sha256).catch(() => undefined);
     await Promise.all([unlink(req.dest), removeParts(`${req.dest}.part`)].map((p) => p.catch(() => undefined)));
     delete job.integrity;
     delete job.repair;
+    delete job.dedup;
     delete entry.plan;
     delete entry.layout;
     entry.verifyNext = true;
@@ -803,6 +821,20 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
       delete job.etaSeconds;
       delete job.verified;
 
+      // The drive already holds this content (another repo, another name): link it in, nothing to download.
+      const store = req.sha256 ? this.storeFor(req.dest) : undefined;
+      // Never for a repair: the stored copy may be the bad one (repair dropped it, see repair()).
+      if (store && req.sha256 && !entry.verifyNext && (await store.place(req.sha256, req.dest, job.total).catch(() => false))) {
+        await removeParts(part).catch(() => undefined);
+        delete job.busy;
+        delete job.repair;
+        delete job.repairing;
+        delete entry.verifyNext;
+        const size = (await stat(req.dest)).size;
+        this.update(job, { status: "done", speed: 0, received: size, total: size, integrity: "ok", dedup: "placed" });
+        return;
+      }
+
       // Speed and time left: the bytes of one stream, or of all parts together.
       const onBytes = this.counter(job);
       // The speed limit is shared by the whole job (one stream or all its parts).
@@ -867,8 +899,11 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
       delete job.repair;
       delete job.repairing;
       delete job.integrity;
+      delete job.dedup;
       delete entry.verifyNext;
-      this.update(job, { status: "done", speed: 0, received: job.total ?? job.received, ...(checked ? { integrity: "ok" as const } : {}) });
+      // Only a checked file goes into the store (its name there is its hash).
+      const kept = checked && store && req.sha256 ? await store.adopt(req.dest, req.sha256).catch(() => "kept" as const) : undefined;
+      this.update(job, { status: "done", speed: 0, received: job.total ?? job.received, ...(checked ? { integrity: "ok" as const } : {}), ...(kept === "linked" ? { dedup: "linked" as const } : {}) });
     } catch (err) {
       // Stopped on purpose (pause or cancel), even if it was resumed since: not a failure.
       if ((ctrl.signal.aborted && !diskFull) || job.status === "cancelled" || job.status === "paused") return;

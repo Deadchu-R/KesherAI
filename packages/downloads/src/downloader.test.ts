@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { once } from "node:events";
 import { DownloadManager, type DownloadJob } from "./downloader.js";
 import { estimateFit, type HardwareInfo } from "./hardware.js";
+import { ModelStore } from "./model-store.js";
 
 const PAYLOAD = Buffer.alloc(256 * 1024, 7);
 const SHA = createHash("sha256").update(PAYLOAD).digest("hex");
@@ -194,6 +195,47 @@ test("a failed download says why, and restart starts it again from zero", async 
     assert.equal(job?.received, 0);
     assert.equal(job?.errorKind, undefined);
     assert.equal((await again).status, "queued");
+  } finally {
+    server.close();
+  }
+});
+
+
+test("content store: a checked download goes in; the same file again is linked, not downloaded", async () => {
+  let served = 0;
+  const server = createServer((req, res) => {
+    served++;
+    res.writeHead(200, { "content-length": PAYLOAD.length });
+    res.end(PAYLOAD);
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/model.bin`;
+  try {
+    const dir = await mkdtemp(join(tmpdir(), "kesher-dl-"));
+    const store = new ModelStore(join(dir, ".store"));
+    const dm = new DownloadManager();
+    dm.storeFor = () => store;
+    const first = waitFor(dm, "done");
+    dm.enqueue({ url, dest: join(dir, "a", "model.gguf"), size: PAYLOAD.length, sha256: SHA });
+    assert.equal((await first).integrity, "ok");
+    assert.equal(await store.has(SHA, PAYLOAD.length), true);
+    assert.equal(served, 1);
+    const dm2 = new DownloadManager();
+    dm2.storeFor = () => store;
+    const second = waitFor(dm2, "done");
+    dm2.enqueue({ url, dest: join(dir, "b", "same.gguf"), size: PAYLOAD.length, sha256: SHA });
+    const job = await second;
+    assert.equal(job.dedup, "placed");
+    assert.equal(served, 1);
+    assert.deepEqual(await readFile(join(dir, "b", "same.gguf")), PAYLOAD);
+    // A download without a hash is never taken into the store or linked.
+    const dm3 = new DownloadManager();
+    dm3.storeFor = () => store;
+    const third = waitFor(dm3, "done");
+    dm3.enqueue({ url, dest: join(dir, "c", "nohash.gguf"), size: PAYLOAD.length });
+    assert.equal((await third).dedup, undefined);
+    assert.equal(served, 2);
   } finally {
     server.close();
   }
