@@ -18,7 +18,7 @@ import { helperAskerName } from "./Helpers";
 import { SceneDiffCard } from "./SceneDiffCard";
 import { ScheduleConfirmCard } from "./chat/ScheduleConfirmCard";
 import { parseSchedulePreview } from "./schedule-confirm";
-import { useNumberMatch } from "./chat/NumberMatch";
+import { usePhoneConfirm } from "./chat/PhoneConfirm";
 
 /*
  * The cards a chat shows between messages: a tool the model ran (with its
@@ -304,8 +304,9 @@ export function ApprovalCard({ convId, ev, pending, result }: { convId: string; 
   const firstCmd = ev.name === "run_command" && typeof ev.input.command === "string" ? ev.input.command.trim() : "";
   const [onlyCmd, setOnlyCmd] = useState(!!firstCmd);
   const [prefix, setPrefix] = useState(() => firstCmd.split(/\s+/).slice(0, firstCmd.split(/\s+/).length > 2 ? 2 : 3).join(" ").split(/[;&|]/)[0]!.trim());
-  const nm = useNumberMatch(convId, ev.requestId, pending);
+  const nm = usePhoneConfirm(convId, ev.requestId, pending);
   const decide = async (decision: "allow" | "always" | "deny", scope?: "conversation" | "model" | "everywhere", choice?: GrantChoice) => {
+    if (decision !== "deny" && !(await nm.confirm())) return;
     setBusy(true);
     const onlyThis = firstCmd && onlyCmd && prefix.trim() ? { command: prefix.trim() } : {};
     const always = decision === "always" ? { ...(minutes > 0 ? { minutes } : {}), ...onlyThis } : {};
