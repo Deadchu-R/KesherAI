@@ -3447,6 +3447,32 @@ export class TaskInbox {
    * models, counters, cooldowns and stop.
    */
   private async runOpencode(t: InboxTaskView, c: NonNullable<TaskInboxDeps["coder"]>): Promise<void> {
+    try {
+      await this.runOpencodeInner(t, c);
+    } catch (e) {
+      // A throw before the run's own `finally` (work folder, installs, a save) must not leave the task "running" with its
+      // stop entry set: that showed the executor as busy and the queue never started the next task.
+      this.clearStopOf(t.id);
+      if (t.status === "running") {
+        Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: `The run could not go on: ${((e as Error).message || String(e)).slice(0, 200)}` });
+        await this.save().catch(() => undefined);
+      }
+      throw e;
+    }
+  }
+
+  /**
+   * Forgets the stop entry of a task that is no longer running, whichever executor held it.
+   *
+   * @param id - The task's id.
+   */
+  private clearStopOf(id: string): void {
+    this.ghostcliStops.delete(id);
+    if (this.geminiCodeStop?.id === id) this.geminiCodeStop = undefined;
+    if (this.opencodeStop?.id === id) this.opencodeStop = undefined;
+  }
+
+  private async runOpencodeInner(t: InboxTaskView, c: NonNullable<TaskInboxDeps["coder"]>): Promise<void> {
     // A second start of a task that already works in a pooled folder: the first run goes on, nothing new is made.
     if (this.pool.holds(t.id)) return void console.info(`[task-inbox] ${t.id} is already running; the second start was dropped.`);
     if (t.cutOff) await this.salvageCut(this.repo(), t).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not save the cut-off run's work: ${(e as Error).message.slice(0, 200)}`));
@@ -5175,7 +5201,13 @@ export class TaskInbox {
     today.used++;
     await this.save();
     if (!active.quiet) this.d.notify("✦ Antigravity started", `${t.id}: ${t.title}`, { path: `#/task-inbox/${t.id}`, ref: progressRef(t.id), phone: true, category: "bigTasks" });
-    void this.work(t, active, wt.path, baseSha, repo).finally(async () => {
+    void this.work(t, active, wt.path, baseSha, repo).catch(async (e: unknown) => {
+      // A run that threw before its finish (a failed package install, a git error) still ends: the task is marked
+      // failed and the inbox is left not busy (r-20261219-83: "busy" with nothing running blocked the queue).
+      t.note = `The run could not finish: ${((e as Error).message || String(e)).slice(0, 200)}`;
+      Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now() });
+      await this.save().catch(() => undefined);
+    }).finally(async () => {
       this.active = undefined;
       this.lastAgyEnd = { startedAt: now, endedAt: this.now(), status: t.status };
       // The next task of the line is asked about or started by the user's own queue tap (the ask is made before `idle` resolves).
