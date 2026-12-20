@@ -5935,6 +5935,13 @@ Tasks: Reconstruct brush; custom export size; refine preview and mask brush. Sto
 - Language and weight: TypeScript in core and the hub, no new dependency; the PC side is a thin client of the server's own routes (one GitHub check raced against 3.5 s so the connector's 5 s lane is not hit; the fast lane keeps the last good answer).
 - Stopped at: built on main; a real call waits for the release.
 
+## 2026-12-20 — Phone uses the PC's providers with the PC off (r-20261220-23, build note)
+
+- Works from the phone directly (secret synced end-to-end encrypted, e.g. through the Drive sync/hub, kept in Android Keystore, never plain in the cloud, git or logs): free clouds with keys (NVIDIA, OpenRouter free, Cloudflare, Zhipu, Mistral) and OAuth sign-ins.
+- Needs a machine: GhostCLI, OpenCode Go, Claude Code, Codex, Antigravity. Options: fall back to the PC when it is on (default), or a hub-side runner (off by default; each subscription's terms limit sharing or automated use from a server, so check them first).
+- Gemini: only through his plan (research, free), never an API key.
+- Built: `packages/shared/src/phone-provider-router.ts` (`routePhone`): PC first when on; else the cheapest synced, sealed provider; GhostCLI refuses sensitive text (same `taskSensitivity` as the PC); every provider listed with why it is not available. Open: the Keystore sync and the phone UI that calls it.
+
 ## 2026-12-20 — Where the weekly Claude quota went on the night 19→20.12 (0a)
 
 **Limits of this check.** The run logs and the plan's usage records are outside the task's folder, so the per-run

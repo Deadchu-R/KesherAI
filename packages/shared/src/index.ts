@@ -101,6 +101,7 @@ export * from "./task-inbox.js";
 export * from "./text-models.js";
 export * from "./built-note.js";
 export * from "./task-sensitivity-view.js";
+export * from "./phone-provider-router.js";
 export * from "./inbox-summary.js";
 export * from "./design-tab.js";
 export * from "./design-canvas.js";
