@@ -34,6 +34,7 @@ import { MODEL_UV_NOTE, modelUvTool } from "./model-uv-tool.js";
 import { MODEL_UNWRAP_NOTE, modelUnwrapTool } from "./model-unwrap-tool.js";
 import { MODEL_CLEAN_NOTE, modelCleanTool } from "./model-clean-tool.js";
 import { MODEL_LOD_NOTE, modelLodTool } from "./model-lod-tool.js";
+import { MODEL_3D_NOTE, model3dTool } from "./model-code-tool.js";
 import { MODEL_SOLIDIFY_NOTE, modelSolidifyTool } from "./model-solidify-tool.js";
 import { MODEL_COLLISION_NOTE, modelCollisionTool } from "./model-collision-tool.js";
 import { findGameProjects } from "./game-projects.js";
@@ -191,7 +192,10 @@ export function gameTools(p: { deps: ConversationDeps; id?: string; unityInChat:
       tools.push(modelCollisionTool({ load: async () => ({ col: (await import((await import("node:url")).pathToFileURL(colMod).href)) as never, glb: await loadSkin(skinMod) }) }));
       notes.push(MODEL_COLLISION_NOTE);
     }
-  }
+    }
+    // 3D modelling as code (the GeoMeshy loop): build, render a fixed-view sheet, measure, critique, iterate, export.
+    tools.push(model3dTool({ dir: join(deps.outputsDir, id ?? "chat", "models") }));
+    notes.push(MODEL_3D_NOTE);
   // Minecraft and Roblox projects (two small tools, one line).
   tools.push(...modTools(join(deps.outputsDir, "..", "engines")));
   notes.push(MOD_NOTE);
