@@ -31,6 +31,9 @@ for (const [key, before, value, invalid] of [
   ["taskInbox.codex.askModel", "", "gpt-6.1-terra", "model with spaces"],
   ["taskInbox.codex.askEffort", "low", "medium", ""],
   ["taskInbox.codex.askCap", 300, 0, 2001],
+  ["taskInbox.claude.maxTurns", 80, 120, 4],
+  ["taskInbox.claude.maxTokens", 0, 25_000_000, 2_000_000_001],
+  ["taskInbox.claude.sameFailureStop", 2, 3, 11],
   ["quickAsk.providerCap", 300, 5000, false],
 ] as const) {
   test(`change_setting: ${key} checks values and saves after approval`, async () => {
