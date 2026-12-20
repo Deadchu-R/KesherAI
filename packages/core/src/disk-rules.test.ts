@@ -50,6 +50,14 @@ test("rules: known places get the right risk, reasons are in both languages", ()
   assert.equal(matchRule("C:\\Users\\me\\Documents\\setup.exe", "file", E, 90), undefined);
 });
 
+test("rules: model, Unity and ComfyUI caches", () => {
+  assert.equal(matchRule("C:\\Users\\me\\.cache\\huggingface", "dir", E)?.id, "hf-models");
+  assert.equal(matchRule("C:\\Users\\me\\AppData\\Local\\Unity\\cache", "dir", E)?.id, "unity-global-cache");
+  assert.equal(matchRule("D:\\ai\\ComfyUI\\output", "dir", E, 5), undefined, "new renders are left alone");
+  assert.equal(matchRule("D:\\ai\\ComfyUI\\output", "dir", E, 40)?.id, "comfy-renders");
+  assert.equal(matchRule("D:\\g\\Library", "dir", E), undefined, "a project's Library is never offered here");
+});
+
 test("risk of a browsed line: protected beats a rule; unknown is none", () => {
   assert.equal(riskOf("C:\\Windows\\WinSxS", "dir", E).risk, "never");
   assert.equal(riskOf("C:\\Users\\me\\Documents", "dir", E).protectedReason, "user-folder");
