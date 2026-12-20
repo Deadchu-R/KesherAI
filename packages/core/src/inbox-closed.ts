@@ -5,6 +5,9 @@ export const MAX_TASKS = 300;
 /** How many closed task ids the ledger keeps (it outlives the capped list, so an evicted task never comes back as new). */
 export const MAX_CLOSED_IDS = 5000;
 
+/** A closed task this young is dropped only when no older closed task is left to drop (3 days). */
+const RECENT_MS = 3 * 24 * 3_600_000;
+
 /** Statuses that are over for good (a task waiting for quota still has work to do, so it is open). */
 const CLOSED = new Set<InboxStatus>(["done", "partial", "failed", "declined", "skipped"]);
 
@@ -26,15 +29,19 @@ export function isClosedStatus(s: InboxStatus): boolean {
  * @param max - The cap.
  * @returns The kept list (same order) and the dropped tasks.
  */
-export function capTasks(tasks: readonly InboxTaskView[], max = MAX_TASKS): { kept: InboxTaskView[]; dropped: InboxTaskView[] } {
+export function capTasks(tasks: readonly InboxTaskView[], max = MAX_TASKS, now = Date.now()): { kept: InboxTaskView[]; dropped: InboxTaskView[] } {
   let over = tasks.length - max;
   if (over <= 0) return { kept: [...tasks], dropped: [] };
   const dropIds = new Set<string>();
-  for (const t of tasks) {
-    if (over <= 0) break;
-    if (isClosedStatus(t.status)) {
-      dropIds.add(t.id);
-      over--;
+  // A task that closed in the last 3 days goes last: it was found by id and then gone (r-20261219-90/-83/-97/-65).
+  const fresh = (t: InboxTaskView): boolean => (t.endedAt ?? t.addedAt ?? 0) > now - RECENT_MS;
+  for (const pass of [false, true]) {
+    for (const t of tasks) {
+      if (over <= 0) break;
+      if (isClosedStatus(t.status) && fresh(t) === pass) {
+        dropIds.add(t.id);
+        over--;
+      }
     }
   }
   return { kept: tasks.filter((t) => !dropIds.has(t.id)), dropped: tasks.filter((t) => dropIds.has(t.id)) };
