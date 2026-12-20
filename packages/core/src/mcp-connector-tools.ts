@@ -5,7 +5,7 @@
  * With the opt-in off every tool says so, as the hub's do. Nothing here reaches approvals (the server's own
  * `kesher_approve` does that, behind its own switch), settings or files.
  */
-import { agentsText, askArgsFault, askQuery, ASK_TOOL, QUICK_LARGE_TOOL, quickLargeQuery, codeArgsFault, parseConnectorQuery, quotasText, taskBatchQueries, taskBatchText, TASK_BATCH_TOOL, taskText, tasksShapedText, updateText, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, CONNECTOR_KINDS, type ConnectorAnswer, type ConnectorQuery } from "@kesher/shared";
+import { agentsText, askArgsFault, askQuery, ASK_TOOL, QUICK_LARGE_TOOL, quickLargeQuery, codeArgsFault, parseConnectorQuery, quotasText, taskBatchQueries, taskBatchText, TASK_BATCH_TOOL, taskText, taskFieldsText, tasksShapedText, fieldsFault, FIELDS_SCHEMA, TASK_LIST_FIELDS, TASK_DETAIL_FIELDS, updateText, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, CONNECTOR_KINDS, type ConnectorAnswer, type ConnectorQuery } from "@kesher/shared";
 import { randomUUID } from "node:crypto";
 import { designTaskGoal } from "@kesher/shared";
 import type { LeadInbox } from "./lead-inbox.js";
@@ -50,7 +50,8 @@ const TASK_ID = { type: "string", description: "The task's id (from kesher_tasks
  * @param shape - The answer's text.
  * @returns The text, or an error in words (thrown) when the request is not allowed or the desk refuses.
  */
-async function viaDesk(ask: ConnectorAsk | undefined, query: Record<string, unknown>, shape: (a: ConnectorAnswer) => string): Promise<Array<{ type: "text"; text: string }>> {
+async function viaDesk(ask: ConnectorAsk | undefined, query: Record<string, unknown>, shape: (a: ConnectorAnswer) => string, fault?: string): Promise<Array<{ type: "text"; text: string }>> {
+  if (fault) throw new Error(fault);
   if (!ask) throw new Error("KesherAI's task inbox is not available yet; try again in a moment.");
   const q = parseConnectorQuery({ ...query, queryId: randomUUID(), at: Date.now() });
   if (!q) throw new Error("That request is not allowed.");
@@ -109,16 +110,16 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
     {
       name: "kesher_tasks",
       description: "Lists KesherAI's task inbox: id, kind (research, deep-research, design, code or task), title, state, executor, queue place and steps. filter: open (waiting/queued), running, ended, or all (default); kind: only that kind. Needs \"Claude connector may read and run\" (KesherAI › Settings › Kesher Cloud).",
-      inputSchema: { type: "object", properties: { filter: { type: "string", enum: ["open", "running", "ended", "all"] }, summary: { type: "boolean", description: "Token saver: only counts by state plus the tasks that need action (waiting for the owner, failed, partial)." }, limit: { type: "integer", minimum: 1, maximum: 200, description: "Token saver: only the newest N rows." }, kind: { type: "string", enum: [...CONNECTOR_KINDS], description: "Only this kind of task." }, executor: { type: "string", description: "Only this executor's tasks: antigravity, local, opencode, ghostcli, gemini-code, gemini, claude." } }, additionalProperties: false },
+      inputSchema: { type: "object", properties: { filter: { type: "string", enum: ["open", "running", "ended", "all"] }, summary: { type: "boolean", description: "Token saver: only counts by state plus the tasks that need action (waiting for the owner, failed, partial)." }, limit: { type: "integer", minimum: 1, maximum: 200, description: "Token saver: only the newest N rows." }, fields: FIELDS_SCHEMA, kind: { type: "string", enum: [...CONNECTOR_KINDS], description: "Only this kind of task." }, executor: { type: "string", description: "Only this executor's tasks: antigravity, local, opencode, ghostcli, gemini-code, gemini, claude." } }, additionalProperties: false },
       annotations: READ_ONLY,
-      run: (args) => viaDesk(ask, { op: "tasks", filter: args.filter, executor: args.executor, kind: args.kind }, (a) => tasksShapedText(a.tasks ?? [], args)),
+      run: (args) => viaDesk(ask, { op: "tasks", filter: args.filter, executor: args.executor, kind: args.kind }, (a) => tasksShapedText(a.tasks ?? [], args), fieldsFault(args.fields, TASK_LIST_FIELDS)),
     },
     {
       name: "kesher_task",
       description: "One task of KesherAI's inbox in full: state, executor, model, branch, steps so far, the latest steps, and its result or why it failed.",
-      inputSchema: { type: "object", properties: { taskId: TASK_ID }, required: ["taskId"], additionalProperties: false },
+      inputSchema: { type: "object", properties: { taskId: TASK_ID, fields: FIELDS_SCHEMA }, required: ["taskId"], additionalProperties: false },
       annotations: READ_ONLY,
-      run: (args) => viaDesk(ask, { op: "task", taskId: args.taskId }, (a) => (a.task ? taskText(a) : a.text ?? "No such task.")),
+      run: (args) => viaDesk(ask, { op: "task", taskId: args.taskId }, (a) => (a.task ? taskFieldsText(a, args.fields) : a.text ?? "No such task."), fieldsFault(args.fields, TASK_DETAIL_FIELDS)),
     },
     {
       name: "kesher_add_task",

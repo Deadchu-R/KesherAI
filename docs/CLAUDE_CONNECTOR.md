@@ -19,8 +19,8 @@ Claude plan: custom connectors are part of the plan, and the hub runs on Cloudfl
 
 | Tool | What it does |
 | --- | --- |
-| `kesher_tasks` | The PC's task inbox: id, kind (`research`, `deep-research`, `design`, `code`, `task`), title, state, executor, queue place, steps. Filters: `filter` open, running, ended, all; `kind` (one of the five). Token savers: `summary: true` (counts by state and only the tasks that need action) and `limit` (newest N rows). Shows the **task board** view. |
-| `kesher_task` | One task: state, model, branch, steps so far, the latest steps, its result or why it failed. Shows the **task** view (progress bar and steps). |
+| `kesher_tasks` | The PC's task inbox: id, kind (`research`, `deep-research`, `design`, `code`, `task`), title, state, executor, queue place, steps. Filters: `filter` open, running, ended, all; `kind` (one of the five). Token savers: `summary: true` (counts by state and only the tasks that need action) `limit` (newest N rows) and `fields` (only these columns: `id`, `state`, `title`, `kind`, `executor`, `model`, `queue`, `steps`, `attention`; unknown names are refused with the valid list). Shows the **task board** view. |
+| `kesher_task` | One task: state, model, branch, steps so far, the latest steps, its result or why it failed. Token saver: `fields` (the list's columns plus `branch`, `result`, `latest_steps`, `changes`; unknown names are refused). Shows the **task** view (progress bar and steps). |
 | `kesher_add_task` | Adds a task the way "+ Task" does (title and goal; executor `auto` by default, `antigravity` waits for Run). |
 | `kesher_add_design` | Adds a design task to the Designs tab (screen, what to change, reference boards; executor `antigravity` by default, waits for Run). Claude only reviews and publishes. |
 | `kesher_batch_items` | Lists what can go to Gemini in one "Copy many" batch (design tasks, research, Deep Research, Gemini code): key `<kind>:<id>`, title, category, waiting / sent; pick by kinds, scope or keys. Read only, never the briefs. |

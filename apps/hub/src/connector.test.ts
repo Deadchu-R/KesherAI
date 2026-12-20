@@ -438,6 +438,12 @@ test("kesher_* tools: refused until the PC opts in; then asked sealed, answered 
   assert.match(batch.text, /^All 2 done\.\nr-1 queue: ok/);
   assert.equal((await tool(hub, access, "kesher_task_batch", { actions: [] })).isError, true);
   assert.match((await tool(hub, access, "kesher_tasks", { summary: true })).text, /^2 tasks: /);
+  // fields: only the chosen columns; an unknown name is refused with the valid list.
+  assert.match((await tool(hub, access, "kesher_tasks", { fields: ["id", "state"] })).text, /^id \| state\nr-1 \| waiting-run\n/);
+  const badField = await tool(hub, access, "kesher_tasks", { fields: ["id", "colour"] });
+  assert.equal(badField.isError, true);
+  assert.match(badField.text, /Unknown field: colour\. Valid fields: id, state, title/);
+  assert.equal((await tool(hub, access, "kesher_task", { taskId: "r-1", fields: ["nope"] })).isError, true);
   // The query was sent to the open socket only, sealed; nothing was queued or kept (KV/D1 stand-in unchanged).
   const q = (sockets.got.get(pc.id) ?? []).find((f): f is Extract<HubFrame, { t: "deliver" }> => f.t === "deliver" && f.env.kind === "connector_query")!;
   assert.equal(q.env.from, "hub");
