@@ -19,6 +19,7 @@ import { LinkWatch } from "./link-watch.js";
 import { beaconPost, LinkBeaconPoster } from "./link-beacon-post.js";
 import { LipSync } from "./lipsync.js";
 import { basename, join } from "node:path";
+import { readSessionsUsage, type SessionsUsage } from "./claude-sessions-usage.js";
 import Fastify from "fastify";
 import { constants as zlibConstants } from "node:zlib";
 import cors from "@fastify/cors";
@@ -1472,13 +1473,21 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     };
   };
   services.quickAsk = quickAsk;
+  // Who used the Claude plan this week (r-20261220-72): Claude Code's session files, read on demand and kept 10 minutes.
+  let sessionsWeek: { at: number; value: Promise<SessionsUsage | undefined> } | undefined;
+  const claudeWeek = (): Promise<SessionsUsage | undefined> => {
+    if (!sessionsWeek || Date.now() - sessionsWeek.at > 600_000) sessionsWeek = { at: Date.now(), value: readSessionsUsage(join(homedir(), ".claude"), Date.now()).catch(() => undefined) };
+    return sessionsWeek.value;
+  };
   const providerQuotas = async () => {
     const st = await taskInbox.state(false);
+    const week = await claudeWeek();
     const eng = engine.status();
     return burn.annotate(buildProviderQuotas({
       now: Date.now(),
       inbox: { agQuota: st.agQuota, relay: st.relay, opencode: st.opencode, opencodeDailyCap: st.settings.opencode?.dailyCap, geminiCode: st.geminiCode, geminiCodeDailyCap: st.settings.geminiCode?.dailyCap, geminiChat: st.geminiChat, geminiChatDailyCap: (st.settings.geminiChat ?? GEMINI_CHAT_DEFAULTS).dailyCap, claude: st.claude, ...(st.codex ? { codex: st.codex, codexEnabled: st.settings.codex?.enabled === true, codexDailyCap: st.settings.codex?.dailyCap } : {}), free: st.free, quota: st.quota, moves: await taskInbox.quotaMoves(), limits: taskInbox.limitsView() },
       freeCloud: freeCloud.status().map((p) => ({ ...p, name: freeProvider(p.id)?.name ?? p.id })),
+      ...(week ? { claudeWeek: { week: week.week, sources: week.sources } } : {}),
       local: { loaded: eng.running && !!eng.modelPath, ...(eng.modelPath ? { model: eng.modelPath } : {}) },
     }).concat(quickAsk.quota() ?? []), Date.now());
   };

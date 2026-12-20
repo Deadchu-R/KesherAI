@@ -87,6 +87,22 @@ function counts(q: ProviderQuota): HTMLElement | null {
   );
 }
 
+/** A count in a short form ("1.2K", "3.4M"). */
+const short = (n: number): string => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 10_000 ? `${Math.round(n / 1000)}K` : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n));
+
+/** Tokens today with cache reads, the 7-day total over every Claude Code user on the PC, and who used it (r-20261220-72). */
+function usage(q: ProviderQuota): HTMLElement | null {
+  if (!q.tokensToday && !q.cacheReadToday && !q.week) return null;
+  const today = q.tokensToday || q.cacheReadToday ? L(`היום: ${short(q.tokensToday ?? 0)} טוקנים + ${short(q.cacheReadToday ?? 0)} מטמון`, `Today: ${short(q.tokensToday ?? 0)} tokens + ${short(q.cacheReadToday ?? 0)} cache reads`) : "";
+  return h(
+    "div",
+    { class: "xs mut q-facts", dir: "auto" },
+    today,
+    q.week ? h("div", null, L(`7 ימים במחשב: ${short(q.week.tokens)} טוקנים + ${short(q.week.cacheRead)} מטמון`, `7 days on this PC: ${short(q.week.tokens)} tokens + ${short(q.week.cacheRead)} cache reads`)) : null,
+    q.sources?.length ? h("div", null, q.sources.map((x) => `${x.label} ${Math.round(x.share * 100)}%`).join(" · ")) : null,
+  );
+}
+
 /** One provider's row. */
 function row(q: ProviderQuota, now: number): HTMLElement {
   const st = STATE[q.state];
@@ -108,6 +124,7 @@ function row(q: ProviderQuota, now: number): HTMLElement {
     q.offWhy ? h("div", { class: "xs mut" }, L(...(q.kind === "codex" ? CODEX_OFF_WHY : OFF_WHY)[q.offWhy])) : null,
     q.bars.map((b) => bar(b, now)),
     counts(q),
+    usage(q),
     q.movedTo?.length ? h("div", { class: "xs q-moved", dir: "auto" }, L("↪ העבודה עברה ל: ", "↪ Its work went to: "), q.movedTo.map((m) => L(`${m.name} (${m.tasks} משימות)`, `${m.name} (${m.tasks} ${m.tasks === 1 ? "task" : "tasks"})`)).join(" · ")) : null,
     q.lastRateLimitAt ? h("div", { class: "xs mut" }, L(`הגבלת קצב אחרונה ${ago(q.lastRateLimitAt, now)}`, `Last rate limit ${ago(q.lastRateLimitAt, now)}`)) : null,
     !q.bars.length && !q.offWhy && q.kind !== "local" && q.kind !== "ghostcli" ? h("div", { class: "xs mut" }, q.state === "unknown" ? L("המחשב עוד לא קרא את המכסה", "The PC has not read its quota yet") : L("אין מכסה מדווחת", "No quota reported")) : null,

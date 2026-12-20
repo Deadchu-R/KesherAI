@@ -40,7 +40,19 @@ export function taskText(a: ConnectorAnswer): string {
  * @returns One line per provider.
  */
 export function quotasText(quotas: readonly ProviderQuota[]): string {
-  return quotas.map((q) => `${q.name}: ${q.state}${q.tokensToday ? ` · ${q.tokensToday} tokens today` : ""}${q.state === "out" && q.until ? ` · not before ${new Date(q.until).toISOString().slice(0, 16)}Z` : ""}${q.bars.map((b) => ` · ${b.label} ${typeof b.left === "number" ? `${Math.round(b.left * 100)}% left` : typeof b.used === "number" ? `${b.used}${b.limit ? `/${b.limit}` : ""} used` : "?"}${b.resetAt ? ` (back ${new Date(b.resetAt).toISOString().slice(0, 16)}Z)` : ""}${b.outAt && (!b.resetAt || b.outAt < b.resetAt) ? ` (at this pace empty ${new Date(b.outAt).toISOString().slice(0, 16)}Z)` : ""}`).join("")}${todayTasksText(q)}`).join("\n") || "No quotas reported.";
+  return quotas.map((q) => `${q.name}: ${q.state}${q.tokensToday ? ` · ${q.tokensToday} tokens today` : ""}${q.cacheReadToday ? ` (+${q.cacheReadToday} cache reads)` : ""}${weekText(q)}${q.state === "out" && q.until ? ` · not before ${new Date(q.until).toISOString().slice(0, 16)}Z` : ""}${q.bars.map((b) => ` · ${b.label} ${typeof b.left === "number" ? `${Math.round(b.left * 100)}% left` : typeof b.used === "number" ? `${b.used}${b.limit ? `/${b.limit}` : ""} used` : "?"}${b.resetAt ? ` (back ${new Date(b.resetAt).toISOString().slice(0, 16)}Z)` : ""}${b.outAt && (!b.resetAt || b.outAt < b.resetAt) ? ` (at this pace empty ${new Date(b.outAt).toISOString().slice(0, 16)}Z)` : ""}`).join("")}${todayTasksText(q)}`).join("\n") || "No quotas reported.";
+}
+
+/**
+ * The Claude row's 7 days over every Claude Code user on this PC (r-20261220-72).
+ *
+ * @param q - One row of the quotas list.
+ * @returns " · 7 days on this PC: …", or "" when the row has no week.
+ */
+export function weekText(q: Pick<ProviderQuota, "week" | "sources">): string {
+  if (!q.week) return "";
+  const top = (q.sources ?? []).map((s) => `${s.label} (${s.kind}) ${Math.round(s.share * 100)}%`).join(", ");
+  return ` · 7 days on this PC: ${q.week.tokens} tokens + ${q.week.cacheRead} cache reads${top ? `; by source: ${top}` : ""}`;
 }
 
 /**

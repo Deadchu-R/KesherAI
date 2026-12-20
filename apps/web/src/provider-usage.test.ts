@@ -99,3 +99,11 @@ test("tokensToday: nothing when none was reported, a short form otherwise, both 
   assert.equal(tokensToday(42_000)?.en, "42K tokens today");
   assert.equal(tokensToday(3_400_000)?.he, "3.4M טוקנים היום");
 });
+
+test("weekWords: cache reads today and the 7-day total, both languages; nothing when absent", async () => {
+  const { weekWords } = await import("./provider-usage.js");
+  assert.equal(weekWords({}), undefined);
+  const w = weekWords({ cacheReadToday: 1_500_000, week: { tokens: 2500, cacheRead: 12_000_000 } })!;
+  assert.match(w.en, /1\.5M cache reads today · 7 days on this PC: 2\.5K tokens \+ 12\.0M cache/);
+  assert.match(w.he, /1\.5M/);
+});
