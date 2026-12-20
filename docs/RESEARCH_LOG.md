@@ -5935,3 +5935,36 @@ Tasks: Reconstruct brush; custom export size; refine preview and mask brush. Sto
 - Language and weight: TypeScript in core and the hub, no new dependency; the PC side is a thin client of the server's own routes (one GitHub check raced against 3.5 s so the connector's 5 s lane is not hit; the fast lane keeps the last good answer).
 - Stopped at: built on main; a real call waits for the release.
 
+## 2026-12-20 — Where the weekly Claude quota went on the night 19→20.12 (0a)
+
+**Limits of this check.** The run logs and the plan's usage records are outside the task's folder, so the per-run
+numbers (input / cache read / cache write / output / turns for r-20261219-91 … r-20261220-14) are NOT in this entry.
+KesherAI did not store them either, so they cannot be rebuilt for last night. What is here comes from the code and its
+counters. From this change on, every Claude Code row in the inbox shows `N tok` (hover: input, cache read, cache write,
+output, turns; `tokenUse` on the task), so the table can be filled from the next night.
+
+**Why the card looks small.** `tokensToday` (624,789 for 24 runs, about 26K a run) is `input + output + cache writes`
+(`resultTokens`, claude-exec.ts). It leaves out **cache reads on purpose**. In an agent loop each turn re-reads the whole
+context from cache, so cache reads are usually 10–50 times the other three together (an estimate, not measured here).
+The plan's quota counts them, so the card hides the largest part of the spend.
+
+**Top 5 causes, ranked by expected tokens (to be confirmed by the new column):**
+1. **Context re-read on every turn (cache reads).** Cost = turns × context size. Every file a run reads stays in its
+   context for the rest of the run.
+2. **Many turns per task.** A big checklist (typecheck + test + lint) and retries after a failed check add a turn and
+   its long output to the context each time.
+3. **Large and repeated reads.** HANDOFF.md, WORK_LIST.md and RESEARCH_LOG.md have very long lines; reading them whole
+   (or twice) puts tens of thousands of tokens into the context. AGENTS.md says to search first; nothing enforces it.
+4. **A fresh cache write per run.** Every run is a new session: system prompt, tools, AGENTS.md and the brief are
+   written to the cache again, and the 5-minute cache can expire between turns of a slow check.
+5. **Other spenders and one model for everything.** Small tasks use the same model and effort as hard ones. The same
+   weekly plan also pays for other Claude Code sessions (lead chat, work chats), Remote Control sessions and Bootkeh
+   sims. `tokensToday` counts inbox runs only, so their share is not visible; it can only be totalled from Claude
+   Code's own session files on the PC (not measured here).
+
+**Fixed in this change:** every run now gets `--max-turns 80` (`CLAUDE_MAX_TURNS`, claude-exec.ts), so one looping run cannot re-read its context without end; the tokens column (with cache reads) shows on every row, desktop and phone (same page).
+
+**Still to do:** each is a task line in WORK_LIST.md under 0a – אוטונומיה (token column done in this change; quota card with
+cache reads and a 7-day total over all sources; per-task cap; smaller briefs and no whole-file reads of HANDOFF/WORK_LIST;
+repo-map; cheaper model for small tasks; stable brief prefix for caching).
+

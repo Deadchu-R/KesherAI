@@ -217,14 +217,19 @@ export async function writeClaudeSettings(dir: string, node = process.execPath):
 /** Builtin tools a run never gets: the web (a task's text must not leave through it) and pushing. */
 const DENIED = ["WebFetch", "WebSearch", "Bash(git push:*)", "Bash(git remote:*)", "Bash(curl:*)", "Bash(wget:*)"];
 
+/** The default turn cap of one inbox run (the quota guard; see the 2026-12-20 entry in RESEARCH_LOG). */
+export const CLAUDE_MAX_TURNS = 80;
+
 /**
  * Claude Code's arguments for one headless task (the prompt goes on stdin, as a stream-json user message).
  *
  * @param o.settings - The settings file from {@link writeClaudeSettings}.
  * @param o.commands - The inbox's allowed check commands (Settings › Task inbox); the only shell commands it may run.
  * @param o.model - The model alias or id (empty: Claude Code's default).
+ * @param o.maxTurns - The most turns one run may take (default {@link CLAUDE_MAX_TURNS}); each turn re-reads the whole context from cache, so an
+ *   uncapped run that loops on a failing check is what drains the weekly quota overnight.
  */
-export function claudeArgs(o: { settings: string; commands: readonly string[]; model?: string }): string[] {
+export function claudeArgs(o: { settings: string; commands: readonly string[]; model?: string; maxTurns?: number }): string[] {
   // Commands were checked when saved (no shell characters); each becomes a prefix rule, plus read-only git.
   const bash = [...o.commands.filter((c) => c.trim() && !/[\n;|&`$<>()]/.test(c)).map((c) => `Bash(${c.trim()}:*)`), "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)"];
   return [
@@ -238,6 +243,7 @@ export function claudeArgs(o: { settings: string; commands: readonly string[]; m
     "--settings", o.settings,
     "--allowedTools", ...bash,
     "--disallowedTools", ...DENIED,
+    "--max-turns", String(o.maxTurns && o.maxTurns > 0 ? Math.floor(o.maxTurns) : CLAUDE_MAX_TURNS),
     ...(o.model?.trim() ? ["--model", o.model.trim()] : []),
   ];
 }
@@ -248,7 +254,7 @@ export type ClaudeEvent =
   | { kind: "step"; step: AgentStep }
   | { kind: "text"; text: string }
   | { kind: "limit"; window?: string; used?: number; resetsAt?: number; status?: string }
-  | { kind: "result"; ok: boolean; text: string; subtype?: string; tokens?: number };
+  | { kind: "result"; ok: boolean; text: string; subtype?: string; tokens?: number; use?: ClaudeUse };
 
 /** An epoch in seconds or milliseconds, as milliseconds (undefined when it is not a number). */
 const epochMs = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v > 0 ? (v < 1e12 ? v * 1000 : v) : undefined);
@@ -302,7 +308,8 @@ export function parseClaudeLine(line: string): ClaudeEvent[] {
   if (j.type === "result") {
     const text = typeof j.result === "string" ? j.result : "";
     const tokens = resultTokens(j.usage);
-    return [{ kind: "result", ok: j.is_error !== true && (j.subtype === undefined || j.subtype === "success"), text, ...(typeof j.subtype === "string" ? { subtype: j.subtype } : {}), ...(tokens ? { tokens } : {}) }];
+    const use = resultUse(j.usage, j.num_turns);
+    return [{ kind: "result", ok: j.is_error !== true && (j.subtype === undefined || j.subtype === "success"), text, ...(typeof j.subtype === "string" ? { subtype: j.subtype } : {}), ...(tokens ? { tokens } : {}), ...(use ? { use } : {}) }];
   }
   return [];
 }
@@ -320,6 +327,24 @@ export function resultTokens(usage: unknown): number {
   const u = usage as Record<string, unknown>;
   const n = (k: string): number => (typeof u[k] === "number" && Number.isFinite(u[k]) && (u[k] as number) > 0 ? Math.floor(u[k] as number) : 0);
   return n("input_tokens") + n("output_tokens") + n("cache_creation_input_tokens");
+}
+
+/** The full token split of a Claude Code run (cache reads included) and its turns. */
+export interface ClaudeUse { input: number; cacheRead: number; cacheWrite: number; output: number; turns: number }
+
+/**
+ * The full split of one `result` line's usage, for the inbox's tokens column (unlike {@link resultTokens} it keeps cache reads).
+ *
+ * @param usage - The `usage` value of the line.
+ * @param turns - The line's `num_turns`.
+ * @returns The split, or undefined when the line reported no usage.
+ */
+export function resultUse(usage: unknown, turns?: unknown): ClaudeUse | undefined {
+  if (!usage || typeof usage !== "object") return undefined;
+  const u = usage as Record<string, unknown>;
+  const n = (k: unknown): number => (typeof k === "number" && Number.isFinite(k) && k > 0 ? Math.floor(k) : 0);
+  const use = { input: n(u.input_tokens), cacheRead: n(u.cache_read_input_tokens), cacheWrite: n(u.cache_creation_input_tokens), output: n(u.output_tokens), turns: n(turns) };
+  return use.input + use.cacheRead + use.cacheWrite + use.output ? use : undefined;
 }
 
 const LIMIT_TEXT = /usage limit reached|you['’]ve (hit|reached) your (usage |session |weekly )?limit|(5-hour|five-hour|weekly|session) limit (reached|hit)|limit will reset|limit resets/i;
@@ -418,6 +443,8 @@ export interface ClaudeRunEnd {
   result?: { ok: boolean; text: string; subtype?: string };
   /** Tokens the run reported over all its answers (absent: it reported none). */
   tokens?: number;
+  /** The same with cache reads, summed over all its answers. */
+  use?: ClaudeUse;
   /** The subscription's limit stopped it (`until` when known). */
   limit?: { until?: number };
   /** The end of its error output, for the note. */
@@ -449,6 +476,7 @@ export function runClaude(o: { cli: ClaudeCli; cwd: string; args: string[]; prom
     let result: ClaudeRunEnd["result"];
     let limit: ClaudeRunEnd["limit"];
     let tokens = 0;
+    let use: ClaudeUse | undefined;
     const message = (text: string) => `${JSON.stringify({ type: "user", message: { role: "user", content: [{ type: "text", text }] } })}\n`;
     const send = async (text: string) => {
       if (closed || !child.stdin?.writable) throw new Error("The Claude Code run has ended.");
@@ -472,6 +500,7 @@ export function runClaude(o: { cli: ClaudeCli; cwd: string; args: string[]; prom
         if (e.kind === "result") {
           result = { ok: e.ok, text: e.text, ...(e.subtype ? { subtype: e.subtype } : {}) };
           tokens += e.tokens ?? 0;
+          if (e.use) use = use ? { input: use.input + e.use.input, cacheRead: use.cacheRead + e.use.cacheRead, cacheWrite: use.cacheWrite + e.use.cacheWrite, output: use.output + e.use.output, turns: use.turns + e.use.turns } : e.use;
           const l = !e.ok ? usageLimitOf(e.text) : undefined;
           if (l) limit = { ...limit, ...l };
           pending = Math.max(0, pending - 1);
@@ -490,7 +519,7 @@ export function runClaude(o: { cli: ClaudeCli; cwd: string; args: string[]; prom
         const l = usageLimitOf(stderr);
         if (l) limit = l;
       }
-      resolve({ code, ...(result ? { result } : {}), ...(tokens ? { tokens } : {}), ...(limit ? { limit } : {}), stderr: stderr.trim() });
+      resolve({ code, ...(result ? { result } : {}), ...(tokens ? { tokens } : {}), ...(use ? { use } : {}), ...(limit ? { limit } : {}), stderr: stderr.trim() });
     });
     void send(o.prompt);
     o.attach?.(send);

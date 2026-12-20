@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, posix, win32 } from "node:path";
-import { checkClaude, claudeArgs, claudeEnv, findClaude, mergeClaudeLimit, parseClaudeLine, readClaudeQuota, resultTokens, runClaude, usageLimitOf, writeClaudeSettings, type ClaudeEvent } from "./claude-exec.js";
+import { checkClaude, claudeArgs, CLAUDE_MAX_TURNS, claudeEnv, findClaude, mergeClaudeLimit, parseClaudeLine, readClaudeQuota, resultTokens, resultUse, runClaude, usageLimitOf, writeClaudeSettings, type ClaudeEvent } from "./claude-exec.js";
 import { claudeQuotaBlock } from "@kesher/shared";
 
 /**
@@ -80,7 +80,16 @@ test("claudeArgs: headless stream-json, edits only, the allowed commands only, n
   assert.ok(a.includes("Bash(git push:*)") && a.indexOf("Bash(git push:*)") > a.indexOf("--disallowedTools"));
   assert.ok(!a.some((x) => /dangerously|bypassPermissions/.test(x)));
   assert.deepEqual(a.slice(-2), ["--model", "sonnet"]);
+  assert.equal(a[a.indexOf("--max-turns") + 1], String(CLAUDE_MAX_TURNS), "every run is capped so a loop cannot drain the weekly quota");
+  assert.equal(claudeArgs({ settings: "s", commands: [], maxTurns: 12.7 })[claudeArgs({ settings: "s", commands: [], maxTurns: 12.7 }).indexOf("--max-turns") + 1], "12");
   assert.ok(!claudeArgs({ settings: "s", commands: [] }).includes("--model"));
+});
+
+test("resultUse keeps cache reads that resultTokens leaves out", () => {
+  const usage = { input_tokens: 10, output_tokens: 5, cache_creation_input_tokens: 100, cache_read_input_tokens: 9000 };
+  assert.equal(resultTokens(usage), 115);
+  assert.deepEqual(resultUse(usage, 7), { input: 10, cacheRead: 9000, cacheWrite: 100, output: 5, turns: 7 });
+  assert.equal(resultUse({}, 3), undefined);
 });
 
 test("the status-line script writes only rate_limits to the quota file KesherAI reads", async () => {
@@ -244,5 +253,5 @@ test("resultTokens: fresh input, cache writes and output count; cache reads and 
   assert.equal(resultTokens({ input_tokens: -4, output_tokens: "x", cache_creation_input_tokens: NaN }), 0);
   assert.equal(resultTokens(undefined), 0);
   const ev = parseClaudeLine(JSON.stringify({ type: "result", subtype: "success", result: "ok", usage: { input_tokens: 3, output_tokens: 4 } }))[0];
-  assert.deepEqual(ev, { kind: "result", ok: true, text: "ok", subtype: "success", tokens: 7 });
+  assert.deepEqual(ev, { kind: "result", ok: true, text: "ok", subtype: "success", tokens: 7, use: { input: 3, cacheRead: 0, cacheWrite: 0, output: 4, turns: 0 } });
 });

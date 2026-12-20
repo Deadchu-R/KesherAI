@@ -55,6 +55,22 @@ import { EmptyState, LoadingRows } from "../ui/StateViews";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
+/** A token count in a short form (950, 1.5K, 42K, 3.4M). */
+function tokShort(n: number): string {
+  if (n >= 1_000_000) return `${Math.round(n / 100_000) / 10}M`;
+  if (n >= 10_000) return `${Math.round(n / 1000)}K`;
+  if (n >= 1000) return `${Math.round(n / 100) / 10}K`;
+  return String(n);
+}
+
+/** The tokens column of a Claude Code row: total with cache reads, and the split in the tooltip. */
+function tokenCell(t: InboxTaskSummary): { text: string; title: string } | null {
+  const u = t.tokenUse;
+  if (!u) return null;
+  const total = u.input + u.cacheRead + u.cacheWrite + u.output;
+  return { text: `${tokShort(total)} tok`, title: `input ${u.input} · cache read ${u.cacheRead} · cache write ${u.cacheWrite} · output ${u.output} · turns ${u.turns}` };
+}
+
 /** The model on a task's row: the one it ran on (with a fallback mark), or its pick before it runs. */
 function modelLine(t: InboxTaskSummary): string | null {
   // OpenCode Go: the runner and its model ("OpenCode Go · kimi-k3"), set when the task starts.
@@ -785,7 +801,7 @@ export const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAss
         {t.failure && t.status !== "done" && t.status !== "running" && <FailureChip f={t.failure} />}
         <RunWidget run={run} />
       </div>
-      <span><span className={`tinbox-ex ${ex.cls}`}>{ex.text}{t.executor === "auto" && <span className="tinbox-auto" title={L("המתזמן בחר", "Picked by the dispatcher")}>{L("אוטו", "auto")}</span>}</span>{modelProp(t, state).model ? <ModelPick id={t.id} label={t.model ?? null} model={modelProp(t, state).model!} onDone={onAssigned} /> : modelLine(t) && <span className="small muted tinbox-model" dir="ltr" title={t.modelFallback}>{modelLine(t)}</span>}</span>
+      <span><span className={`tinbox-ex ${ex.cls}`}>{ex.text}{t.executor === "auto" && <span className="tinbox-auto" title={L("המתזמן בחר", "Picked by the dispatcher")}>{L("אוטו", "auto")}</span>}</span>{modelProp(t, state).model ? <ModelPick id={t.id} label={t.model ?? null} model={modelProp(t, state).model!} onDone={onAssigned} /> : modelLine(t) && <span className="small muted tinbox-model" dir="ltr" title={t.modelFallback}>{modelLine(t)}</span>}{tokenCell(t) && <span className="small muted tinbox-tokens" dir="ltr" title={tokenCell(t)!.title}> · {tokenCell(t)!.text}</span>}</span>
       <span><a className={`tinbox-st tinbox-st-link ${st.cls}`} href={statusPillHref(t.id, run?.id)} title={run ? L("פתח את הריצה", "Open the run") : L("פתח את המשימה", "Open the task")}>{st.text}</a></span>
       <span className="tinbox-branch small muted" dir="ltr" title={t.branch}>{t.branch}</span>
       <span className="row tinbox-actions">
