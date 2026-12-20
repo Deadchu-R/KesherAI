@@ -5,7 +5,7 @@
  * With the opt-in off every tool says so, as the hub's do. Nothing here reaches approvals (the server's own
  * `kesher_approve` does that, behind its own switch), settings or files.
  */
-import { agentsText, askArgsFault, askQuery, ASK_TOOL, QUICK_LARGE_TOOL, quickLargeQuery, codeArgsFault, parseConnectorQuery, quotasText, taskBatchQueries, taskBatchText, TASK_BATCH_TOOL, taskText, taskFieldsText, tasksShapedText, fieldsFault, FIELDS_SCHEMA, TASK_LIST_FIELDS, TASK_DETAIL_FIELDS, updateText, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, CONNECTOR_KINDS, type ConnectorAnswer, type ConnectorQuery } from "@kesher/shared";
+import { agentsText, askArgsFault, askQuery, ASK_TOOL, QUICK_LARGE_TOOL, quickLargeQuery, codeArgsFault, parseConnectorQuery, quotasText, taskBatchQueries, taskBatchText, TASK_BATCH_TOOL, taskText, taskFieldsText, tasksShapedText, fieldsFault, FIELDS_SCHEMA, SINCE_SCHEMA, sinceFault, TASK_LIST_FIELDS, TASK_DETAIL_FIELDS, updateText, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, CONNECTOR_KINDS, type ConnectorAnswer, type ConnectorQuery } from "@kesher/shared";
 import { randomUUID } from "node:crypto";
 import { designTaskGoal } from "@kesher/shared";
 import type { LeadInbox } from "./lead-inbox.js";
@@ -110,9 +110,9 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
     {
       name: "kesher_tasks",
       description: "Lists KesherAI's task inbox: id, kind (research, deep-research, design, code or task), title, state, executor, queue place and steps. filter: open (waiting/queued), running, ended, or all (default); kind: only that kind. Needs \"Claude connector may read and run\" (KesherAI › Settings › Kesher Cloud).",
-      inputSchema: { type: "object", properties: { filter: { type: "string", enum: ["open", "running", "ended", "all"] }, summary: { type: "boolean", description: "Token saver: only counts by state plus the tasks that need action (waiting for the owner, failed, partial)." }, limit: { type: "integer", minimum: 1, maximum: 200, description: "Token saver: only the newest N rows." }, fields: FIELDS_SCHEMA, kind: { type: "string", enum: [...CONNECTOR_KINDS], description: "Only this kind of task." }, executor: { type: "string", description: "Only this executor's tasks: antigravity, local, opencode, ghostcli, gemini-code, gemini, claude." } }, additionalProperties: false },
+      inputSchema: { type: "object", properties: { filter: { type: "string", enum: ["open", "running", "ended", "all"] }, summary: { type: "boolean", description: "Token saver: only counts by state plus the tasks that need action (waiting for the owner, failed, partial)." }, limit: { type: "integer", minimum: 1, maximum: 200, description: "Token saver: only the newest N rows." }, fields: FIELDS_SCHEMA, since: SINCE_SCHEMA, kind: { type: "string", enum: [...CONNECTOR_KINDS], description: "Only this kind of task." }, executor: { type: "string", description: "Only this executor's tasks: antigravity, local, opencode, ghostcli, gemini-code, gemini, claude." } }, additionalProperties: false },
       annotations: READ_ONLY,
-      run: (args) => viaDesk(ask, { op: "tasks", filter: args.filter, executor: args.executor, kind: args.kind }, (a) => tasksShapedText(a.tasks ?? [], args), fieldsFault(args.fields, TASK_LIST_FIELDS)),
+      run: (args) => viaDesk(ask, { op: "tasks", filter: args.filter, executor: args.executor, kind: args.kind }, (a) => tasksShapedText(a.tasks ?? [], { ...args, now: a.at }), sinceFault(args.since) ?? fieldsFault(args.fields, TASK_LIST_FIELDS)),
     },
     {
       name: "kesher_task",

@@ -469,6 +469,8 @@ export interface ConnectorTaskRow {
   attentionReason?: AttentionReason;
   /** Ids of other active tasks whose allowed paths overlap this task's (at most 5). */
   overlaps?: string[];
+  /** When it last changed state or steps (ms since epoch); `kesher_tasks since` keeps the rows newer than this. */
+  updatedAt?: number;
 }
 
 /** One task in full, for `kesher_task` and the task view: the short fields, its branch, result, cause and newest steps. */

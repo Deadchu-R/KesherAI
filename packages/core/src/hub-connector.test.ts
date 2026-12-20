@@ -68,6 +68,10 @@ test("connector desk: lists tasks by filter with short fields, never the goal; h
   assert.deepEqual(all.tasks!.map((t) => t.attention), ["queued", "working", "done"], "one status per task (agent-board.ts)");
   assert.ok(all.tasks!.every((t) => !t.overlaps), "tasks without allowed paths never collide");
   assert.ok(!JSON.stringify(all).includes("SECRET GOAL"), "no goal text");
+  // updatedAt: a task without a stamp falls back to its newest own time (end here); a stamped one keeps its stamp.
+  assert.equal(all.tasks![2]!.updatedAt, 2000);
+  const stamped = desk({ inboxTasks: async () => sampleTasks().map((t) => (t.id === "r-1" ? { ...t, updatedAt: 7777 } : t)) });
+  assert.equal((await stamped.d.answer({ queryId: "q", op: "tasks" }, true)).tasks![0]!.updatedAt, 7777);
   assert.deepEqual((await d.answer({ queryId: "q", op: "tasks", filter: "open" }, true)).tasks!.map((t) => t.taskId), ["r-1"]);
   assert.deepEqual((await d.answer({ queryId: "q", op: "tasks", filter: "ended" }, true)).tasks!.map((t) => t.taskId), ["r-3"]);
   assert.deepEqual((await d.answer({ queryId: "q", op: "tasks", executor: "local" }, true)).tasks!.map((t) => t.taskId), ["r-2"]);

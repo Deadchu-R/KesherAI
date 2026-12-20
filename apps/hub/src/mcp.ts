@@ -18,7 +18,7 @@ import { DESIGN_INPUT_SCHEMA, parseDesignSubmission, removedWords } from "../../
 import { designTaskGoal } from "../../../packages/shared/src/design-tab.js";
 import { BATCH_CLAIM, BATCH_COPY_ID, BATCH_PROVIDER, parseBatchClaim } from "../../../packages/shared/src/gemini-batch-claim.js";
 import { BATCH_REMOTE, parseBatchGet } from "../../../packages/shared/src/gemini-batch-remote.js";
-import { agentsText, approvalsText, jobsText, quotasText, taskBatchQueries, taskBatchText, TASK_BATCH_TOOL, taskText, taskFieldsText, tasksShapedText, fieldsFault, FIELDS_SCHEMA, TASK_LIST_FIELDS, TASK_DETAIL_FIELDS, updateText } from "../../../packages/shared/src/connector-text.js";
+import { agentsText, approvalsText, jobsText, quotasText, taskBatchQueries, taskBatchText, TASK_BATCH_TOOL, taskText, taskFieldsText, tasksShapedText, fieldsFault, FIELDS_SCHEMA, SINCE_SCHEMA, sinceFault, TASK_LIST_FIELDS, TASK_DETAIL_FIELDS, updateText } from "../../../packages/shared/src/connector-text.js";
 import { MCP_APP_MIME, VIEW_URIS, VIEWS } from "./connector-views.js";
 import { scrubSecrets } from "./diag.js";
 import type { Hub } from "./hub.js";
@@ -147,6 +147,7 @@ export const MCP_TOOLS = [
         filter: { type: "string", enum: ["open", "running", "ended", "all"], description: "Which tasks (default all)." },
         kind: { type: "string", enum: [...CONNECTOR_KINDS], description: "Only this kind of task." },
         executor: { type: "string", description: "Only this executor's tasks: antigravity, local, opencode, ghostcli, gemini, claude." },
+        since: SINCE_SCHEMA,
         summary: { type: "boolean", description: "Token saver: only counts by state plus the tasks that need action (waiting for the owner, failed, partial)." },
         limit: { type: "integer", minimum: 1, maximum: 200, description: "Token saver: only the newest N rows." },
         fields: FIELDS_SCHEMA,
@@ -481,11 +482,11 @@ const str = (v: unknown, max: number): string => (typeof v === "string" ? v.slic
 export async function callTool(hub: Hub, name: ToolName, args: Record<string, unknown>, hubUrl: string, grantId: string): Promise<Record<string, unknown>> {
   switch (name) {
     case "kesher_tasks": {
-      const fault = fieldsFault(args.fields, TASK_LIST_FIELDS);
+      const fault = sinceFault(args.since) ?? fieldsFault(args.fields, TASK_LIST_FIELDS);
       if (fault) return toolError(fault);
       return viaPc(hub, grantId, args, { op: "tasks", filter: args.filter, executor: args.executor, kind: args.kind }, (a, pc) => ({
         data: { pc, tasks: a.tasks ?? [], ...(a.text ? { text: a.text } : {}) },
-        text: tasksShapedText(a.tasks ?? [], args),
+        text: tasksShapedText(a.tasks ?? [], { ...args, now: a.at }),
       }));
     }
     case "kesher_task": {

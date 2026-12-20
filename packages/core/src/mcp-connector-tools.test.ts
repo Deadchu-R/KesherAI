@@ -113,3 +113,19 @@ test("kesher_tasks summary and limit, and kesher_task_batch: one line per action
   const bad = (await tool(tools, "kesher_task_batch").run({ actions: [{ taskId: "r-1", action: "approve" }] }, signal))[0]!.text;
   assert.match(bad, /refused - not allowed/);
 });
+
+test("kesher_tasks since: only rows changed after the point (ISO or ms), with the PC's now to reuse; a bad value is refused", async () => {
+  const rows = [
+    { taskId: "r-1", title: "Old", state: "done", executor: "local", updatedAt: 1000 },
+    { taskId: "r-2", title: "New", state: "running", executor: "local", updatedAt: 5000 },
+    { taskId: "r-3", title: "NoStamp", state: "waiting", executor: "gemini" },
+  ];
+  const { tools } = fake((q) => (q.op === "tasks" ? { ok: true, tasks: rows as never } : { ok: true }));
+  const delta = (await tool(tools, "kesher_tasks").run({ since: 2000 }, signal))[0]!.text;
+  assert.match(delta, /^Changed since 1970-01-01T00:00:02\.000Z: 1 of 3 tasks\. now=1 /);
+  assert.match(delta, /r-2 \[running\] New/);
+  assert.ok(!delta.includes("r-1") && !delta.includes("r-3"));
+  assert.match((await tool(tools, "kesher_tasks").run({ since: "1970-01-01T00:00:00.500Z", fields: ["id"] }, signal))[0]!.text, /2 of 3 tasks\.[^\n]*\nid\nr-1\nr-2$/);
+  assert.match((await tool(tools, "kesher_tasks").run({ since: 9000 }, signal))[0]!.text, /0 of 3 tasks\.[^\n]*\nNothing changed\.$/);
+  await assert.rejects(() => tool(tools, "kesher_tasks").run({ since: "yesterday-ish" }, signal), /Bad since/);
+});

@@ -679,6 +679,8 @@ export class TaskInbox {
   private failingOver = false;
   /** Per task, the start time of the last run already in the run-results store (one row per run, never twice). */
   private runSeen = new Map<string, number>();
+  /** Per task, what the connector's "changed since" watches (state, steps, executor, note) at the last save: a difference stamps `updatedAt`. */
+  private readonly changeSig = new Map<string, string>();
   /**
    * Tasks the user pressed Run on while another ran, in order. Nothing in it starts by itself: when the running task
    * ends, the first one gets the ask "Next in line — Start?" and starts only on the user's own Start. Kept in memory:
@@ -1622,6 +1624,7 @@ export class TaskInbox {
     } catch {
       this.saved = { tasks: [], today: { date: "", used: 0 } };
     }
+    for (const t of this.saved.tasks) this.changeSig.set(t.id, changeSigOf(t));
     for (const t of this.saved.tasks) {
       // Before 27.11 a GhostCLI task was an OpenCode task pinned to the relay: it is GhostCLI's own task now.
       if (ghostcliCompat(t.runBy, t.model) === "ghostcli") {
@@ -1893,6 +1896,14 @@ export class TaskInbox {
 
   /** Writes the queue file (one write at a time, write then rename). */
   private save(): Promise<void> {
+    const stamp = this.now();
+    for (const t of this.saved.tasks) {
+      const sig = changeSigOf(t);
+      if (this.changeSig.get(t.id) !== sig) {
+        this.changeSig.set(t.id, sig);
+        t.updatedAt = stamp;
+      }
+    }
     for (const cb of this.listeners) cb();
     this.noteRunEnds();
     this.noteClosedAsks();
@@ -7988,4 +7999,9 @@ export function codeNudge(): string {
 async function worktreeChanged(git: RunCmd, worktree: string): Promise<boolean> {
   const r = await git(worktree, ["status", "--porcelain"]).catch(() => ({ code: -1, out: "" }));
   return r.code !== 0 || r.out.trim().length > 0;
+}
+
+/** What counts as a change of a task for the connector's `since` (state, steps, executor, note, end). */
+function changeSigOf(t: InboxTaskView): string {
+  return `${t.status}|${t.steps ?? 0}|${t.runBy}|${t.note ?? ""}|${t.endedAt ?? 0}`;
 }
