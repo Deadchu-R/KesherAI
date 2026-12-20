@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { limitsFor, parseReview, parseWatchVerdict, REPEAT_LIMIT, RunGuard, RunWatch, shellCommandOf, stepKey, stepLine, stopNote, type GuardHooks, type StopReason } from "./agent-watch.js";
+import { hardBlockReason, limitsFor, parseReview, parseWatchVerdict, REPEAT_LIMIT, RunGuard, RunWatch, shellCommandOf, stepKey, stepLine, stopNote, type GuardHooks, type StopReason } from "./agent-watch.js";
 
 /** A fake clock the tests move by hand. */
 function clock() {
@@ -241,6 +241,25 @@ test("RunGuard: without a workspace (a chat or self-work with its own gate) a da
   const { g, stops } = guardFor({});
   g.step({ tool: "bash", args: { command: "git push --force origin main" } });
   assert.deepEqual(stops, []);
+});
+
+test("hardBlockReason: only the tiny list; ordinary risky commands pass", () => {
+  const ws = "/work/tree";
+  for (const c of ["git push --force origin feature", "git push -f", "git push origin main:release", "git checkout release", "rm -rf /etc/x", "git add .env", 'git commit -m "key sk-abcdefghijklmnopqrstu"']) assert.ok(hardBlockReason(c, ws), c);
+  for (const c of ["rm -rf node_modules", "git push origin feature", "git reset --hard", "pnpm publish", "sudo apt-get install x", "winget install foo", "git commit -m \"fix\"", "echo release notes"]) assert.equal(hardBlockReason(c, ws), undefined, c);
+});
+
+test("RunGuard: hard-only (Claude Code) lets a dangerous command pass but stops a force-push, and logs it", () => {
+  const c = clock();
+  const log: string[] = [];
+  const stops: StopReason[] = [];
+  const w = new RunWatch(limits, c.now, async () => ({ fp: "a", files: [] }));
+  const g = new RunGuard(w, { log: (l) => log.push(l), stop: (r) => stops.push(r) }, c.now, undefined, undefined, "/work/tree", true);
+  g.step({ tool: "bash", args: { command: "rm -rf node_modules && git reset --hard" } });
+  assert.deepEqual(stops, []);
+  g.step({ tool: "bash", args: { command: "git push --force origin feature" } });
+  assert.deepEqual(stops, ["danger"]);
+  assert.match(log[0]!, /^Blocked command \(force-pushes\)/);
 });
 
 test("stopNote: the danger stop says so", () => {

@@ -4662,7 +4662,7 @@ export class TaskInbox {
       },
     };
     if (!o.inject) delete hooks.rescue;
-    const guard = new RunGuard(new RunWatch(lim, () => this.now(), probe, () => this.waitingNow(t)), hooks, () => this.now(), this.d.lookEveryMs, (requests) => overBaseline({ requests }, base), worktree);
+    const guard = new RunGuard(new RunWatch(lim, () => this.now(), probe, () => this.waitingNow(t)), hooks, () => this.now(), this.d.lookEveryMs, (requests) => overBaseline({ requests }, base), worktree, t.runBy === "claude");
     const timer = setInterval(() => void guard.tick().catch(() => undefined), this.d.watchEveryMs ?? 30_000);
     return {
       guard,

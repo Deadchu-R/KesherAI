@@ -16,7 +16,7 @@
  * Everything takes its clock and model calls as parameters, so tests run with fakes and no real waiting.
  */
 import { createHash } from "node:crypto";
-import { dangerReason } from "@kesher/agent";
+import { dangerReason, deleteOutside } from "@kesher/agent";
 import { HEAVY_STEP_CHARS } from "./usage-log.js";
 
 /** Why a run is stopped: no progress, the same step again and again, the request budget, or the safety ceiling. */
@@ -302,6 +302,25 @@ export function shellCommandOf(s: AgentStep): string | undefined {
   return undefined;
 }
 
+/**
+ * The tiny hard-block list for Claude Code (it has its own permission system on the user's subscription): only what must
+ * never happen from any executor. A force push, a push to or a change of the release branch, a delete outside the
+ * task's worktree, and secrets or personal paths written into git.
+ *
+ * @param command - The shell command.
+ * @param workspace - The task's worktree.
+ * @returns Why it is blocked, or undefined.
+ */
+export function hardBlockReason(command: string, workspace?: string): string | undefined {
+  if (/\bgit\s+push\b[^\n;&|]*(\s--force(-with-lease)?\b|\s-[a-z]*f[a-z]*\b|\s\+\S)/i.test(command)) return "force-pushes";
+  if (/\bgit\s+push\b[^\n;&|]*(\s|:|\/)release\b/i.test(command)) return "pushes to the release branch";
+  if (/\bgit\s+(branch\s+(-[a-zA-Z]+\s+)*release\b|checkout\s+(-[bB]\s+)?release\b|switch\s+(-c\s+)?release\b|reset\b[^\n;&|]*\brelease\b|update-ref\s+\S*release\b)/.test(command)) return "changes the release branch";
+  if (workspace !== undefined && deleteOutside(command, workspace)) return "deletes files outside the task's worktree";
+  if (/\bgit\s+add\b[^\n;&|]*(\.env\b|\.pem\b|\.key\b|id_rsa|credentials\.json)/i.test(command)) return "adds secrets to git";
+  if (/\bgit\s+commit\b[^\n]*(sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|(?:[A-Za-z]:[\\/]+Users[\\/]+|\/home\/|\/Users\/)[^\s\\/]+)/.test(command)) return "writes a secret or a personal path into git";
+  return undefined;
+}
+
 /** Joins a {@link RunWatch}, the rescue and the watchdog for one run. Call {@link RunGuard.step} per step and {@link RunGuard.tick} on a timer. */
 export class RunGuard {
   /** Set once a stop was ordered. */
@@ -323,7 +342,7 @@ export class RunGuard {
    * @param workspace - The run's project folder. Set only for an outside coder with its own permissions (inbox): a shell step
    *   that `dangerReason` (the same list as the chat's approval gate) names stops the run, because nobody can be asked.
    */
-  constructor(readonly watch: RunWatch, private readonly hooks: GuardHooks, private readonly now: () => number, private readonly lookEveryMs = LOOK_EVERY_MS, private readonly overBaseline?: (requests: number) => string | undefined, private readonly workspace?: string) {
+  constructor(readonly watch: RunWatch, private readonly hooks: GuardHooks, private readonly now: () => number, private readonly lookEveryMs = LOOK_EVERY_MS, private readonly overBaseline?: (requests: number) => string | undefined, private readonly workspace?: string, private readonly hardOnly = false) {
     this.lastLook = now();
   }
 
@@ -331,9 +350,9 @@ export class RunGuard {
   step(s: AgentStep): void {
     if (this.stopped) return;
     const cmd = this.workspace !== undefined ? shellCommandOf(s) : undefined;
-    const danger = cmd ? dangerReason(cmd, this.workspace) : undefined;
+    const danger = cmd ? (this.hardOnly ? hardBlockReason(cmd, this.workspace) : dangerReason(cmd, this.workspace)) : undefined;
     if (danger && this.hooks.stop) {
-      this.hooks.log(`Dangerous command (${danger}): ${cmd!.replace(/\s+/g, " ").slice(0, 160)}`);
+      this.hooks.log(`${this.hardOnly ? "Blocked command" : "Dangerous command"} (${danger}): ${cmd!.replace(/\s+/g, " ").slice(0, 160)}`);
       this.stopped = "danger";
       this.hooks.stop("danger");
       return;
