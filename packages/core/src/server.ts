@@ -30,7 +30,7 @@ import { clearCodeIntelCache } from "@kesher/agent";
 import { ensureMemoryWatchdog, registerCache } from "./memory-watchdog.js";
 import { BUILT_IN_FACTORIES, onUsageTelemetry, ProviderRegistry } from "@kesher/providers";
 import { DownloadManager } from "@kesher/downloads";
-import { ASSIGN_CHOICES, beaconSecret, branding, BurnTracker, buildProviderQuotas, cleanQuietHint, features, inAutonomousWindow, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL } from "@kesher/shared";
+import { ASSIGN_CHOICES, beaconSecret, branding, BurnTracker, buildProviderQuotas, cleanQuietHint, features, inAutonomousWindow, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL, taskSensitivity } from "@kesher/shared";
 import type { HelperRunInfo } from "@kesher/shared";
 import { privacyContext } from "./privacy-guard.js";
 import { saveConfig } from "./config.js";
@@ -114,6 +114,7 @@ import { FREE_PROVIDER_IDS, freeProvider } from "./free-cloud-catalog.js";
 import { freeCloudFileStore } from "./routes/free-cloud.js";
 import { nextInLineTitle } from "./inbox-runner.js";
 import { NightLeadWatchdog } from "./night-lead-watchdog.js";
+import { NightSelfCheck } from "./night-self-check.js";
 import { answerFromHub, editFromApp, isDangerousReason, userOnlyApproval } from "./hub-approvals.js";
 import { boardCommand } from "./hub-board.js";
 import { agentLabelCommand, inboxCommand } from "./hub-commands.js";
@@ -1066,6 +1067,23 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     },
   });
   services.taskInbox = taskInbox;
+  // The night self-check (night-self-check.ts): 23:00–08:00, every 20 minutes, no model; its summary is the connector's kesher_night_report.
+  services.nightSelfCheck = new NightSelfCheck({
+    file: join(paths.root, "night-self-check.json"),
+    enabled: () => config.taskInbox.nightSelfCheck !== false,
+    tasks: () => taskInbox.list(),
+    claudeIdle: () => taskInbox.claudeIdle(),
+    startOnClaude: (id) => taskInbox.startOnClaude(id),
+    moveTo: async (id, to) => void (await taskInbox.reassign(id, to)),
+    providerOpen: (id, to) => taskInbox.executorOpen(id, to),
+    rerun: async (id) => {
+      const by = (await taskInbox.list()).find((x) => x.id === id)?.runBy;
+      await taskInbox.reassign(id, by && by !== "gemini-chat" ? by : "claude");
+    },
+    restore: (t) => taskInbox.restoreTask(t),
+    sensitive: (t) => taskSensitivity(t).level === "sensitive",
+  });
+  if (!options.worker) services.nightSelfCheck.start();
   // The watch's status line for the Wear OS Tile and complication: sent to the phone app when it changes.
   services.watchStatus = new WatchStatusPush({
     tasks: async () => (await taskInbox.list()).filter((t) => t.status === "running" || t.status === "needs-approval").length,
@@ -1477,6 +1495,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     inbox: (t, boardId) => taskInbox.fromHub(t, boardId),
     leadSeen: () => services.leadSession?.seen(),
     inboxTasks: () => taskInbox.list(),
+    nightReport: async () => (await services.nightSelfCheck?.report()) ?? "No night self-check on this PC.",
     inboxAskNext: () => ({ antigravity: config.taskInbox.askBeforeNext.antigravity, local: config.taskInbox.askBeforeNext.local }),
     // Run / Cancel pressed on the owner's phone or hub page (hub-client.ts checks the sender; hub-commands.ts).
     inboxCommand: (action, taskId, from, on, note) =>
@@ -1895,6 +1914,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   app.addHook("onClose", async () => {
     services.leadSession?.stop();
     services.nightLeadWatchdog?.stop();
+    services.nightSelfCheck?.stop();
   });
   app.addHook("onClose", async () => claudeUsage.stop());
   app.addHook("onClose", async () => pcAlive.stop());

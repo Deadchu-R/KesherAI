@@ -502,6 +502,14 @@ export function TaskInboxSection() {
           <span className="muted">{L("אם שיחת הניהול עבדה לפני ש-KesherAI הופעל מחדש ולא חזרה תוך 10 דקות, KesherAI מפעיל אותה שוב כריצת Claude Code ברקע, עד שעתיים, על המנוי שלך.", "If the lead session was working before KesherAI restarted and is not back within 10 minutes, KesherAI starts it again as a background Claude Code run, up to two hours, on your plan.")}</span>
         </span>
       </label>
+      <label className="row small">
+        <input type="checkbox" checked={c.nightSelfCheck !== false} onChange={(e) => put({ nightSelfCheck: e.target.checked })} />
+        <span>
+          <b>{L("בדיקה עצמית בלילה", "Night self-check")}</b>
+          <br />
+          <span className="muted">{L("בין 23:00 ל-08:00, כל 20 דקות, בלי מודל: מפעיל משימה ממתינה ב-Claude Code פנוי, מעביר משימות תקועות, מריץ שוב משימה שנכשלה על אישור בדיקה ומחזיר משימות שנעלמו. סיכום קצר זמין ל-Claude ב-kesher_night_report.", "Between 23:00 and 08:00, every 20 minutes, no model: starts a waiting task on an idle Claude Code, moves stuck tasks, re-runs a task that failed on a test approval and restores tasks that vanished. A short summary is available to Claude in kesher_night_report.")}</span>
+        </span>
+      </label>
       <p className="small muted">{L('"כבה" עוצר גם את המשיכה מ-GitHub, מיד.', '"Off" also stops fetching from GitHub, at once.')}</p>
 
       <h3>✦ Antigravity</h3>
