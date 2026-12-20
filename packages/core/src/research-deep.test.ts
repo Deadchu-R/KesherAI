@@ -58,4 +58,5 @@ test("a built single-research prompt has no unfilled placeholder", () => {
   const p = buildDeepPrompt({ id: 7, title: "KesherAI#7 topic", topic: "topic", context: "ctx", rule: "rule" });
   assert.doesNotMatch(p, /<n>|<reason>|<id>|\{\{|undefined|\[object/);
   assert.doesNotMatch(submitEnding([7]), /<[a-z]+>/);
+  assert.doesNotMatch(submitEnding([3, 5]), /<[a-z]+>/);
 });
