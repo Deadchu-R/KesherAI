@@ -9,6 +9,7 @@ import { authorizeUrl, discoverAuth, exchangeCode, mergeScopes, metadataDocument
 import { sealText, unsealText } from "./config.js";
 import { atomicWriter, diskIsNewer, TokenRefreshGate } from "./mcp-token-store.js";
 import { remoteBridge } from "./mcp-import.js";
+import { lazySchema, saveSchemas } from "./mcp-schema-cache.js";
 import { checkPin, cleanSchema, makePin, stripInvisible, stripTagChars, type McpPin } from "./mcp-pin.js";
 
 export { McpNeedsSignIn, missingTool, presetHelp, rpcFromSse } from "./mcp-transports.js";
@@ -641,6 +642,8 @@ export class McpManager {
         const server = [hello.serverInfo?.name, hello.serverInfo?.version].filter(Boolean).join(" ");
         const pinChanged = this.applyPin(id, tools);
         this.setStatus(id, { state: "ready", tools, ...(server ? { server } : {}), ...(pinChanged ? { pinChanged } : {}) }, t);
+        // Each tool's schema goes to mcp/<server>/<tool>.json; the agent's tool list reads it from there when first needed.
+        await saveSchemas(dirname(this.file), id, tools);
         if (isLazy(stored)) {
           // Remember the tools so the next launch can offer them without starting the program; stop it when idle.
           this.toolCache[id] = { key: configKey(stored), tools, ...(server ? { server } : {}) };
@@ -672,13 +675,15 @@ export class McpManager {
       for (const tool of st.tools) {
         if (s.disabledTools?.includes(tool.name) || !forModel(tool)) continue;
         const name = mcpToolName(s.id, tool.name);
-        out.push({
-          server: s,
-          tool,
-          name,
-          // Unicode tag characters and other invisible text never reach the model (descriptions and the schema's).
-          spec: { name, description: stripInvisible(`[${s.name}] ${tool.description ?? tool.annotations?.title ?? tool.name}`).slice(0, 1024), inputSchema: tool.inputSchema ? cleanSchema(tool.inputSchema as ToolSpec["inputSchema"]) : { type: "object", properties: {} } },
+        const schema = lazySchema(dirname(this.file), s.id, tool);
+        const spec = { name, description: stripInvisible(`[${s.name}] ${tool.description ?? tool.annotations?.title ?? tool.name}`).slice(0, 1024) } as ToolSpec;
+        // Read from disk on first use, then kept. Unicode tag characters and other invisible text never reach the model.
+        let input: ToolSpec["inputSchema"] | undefined;
+        Object.defineProperty(spec, "inputSchema", {
+          enumerable: true,
+          get: () => (input ??= ((raw) => (raw ? cleanSchema(raw as ToolSpec["inputSchema"]) : { type: "object", properties: {} }))(schema())),
         });
+        out.push({ server: s, tool, name, spec });
       }
     }
     return out;
