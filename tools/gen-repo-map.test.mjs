@@ -13,6 +13,14 @@ test("the first documented sentence, with LF or CRLF line ends", () => {
   assert.equal(firstSentence("export const a = 1;"), "");
 });
 
+test("a long sentence is cut at a word end, never inside a quote, backtick or bracket", () => {
+  const long = firstSentence('/** Made-up links in a model\'s answer (a small local model wrote "[play a song](download://music/a-very-long-name.mp3)" and more words) end. */');
+  assert.ok(long.endsWith("…") && !long.includes('"') && !long.includes("(") && long.length <= 100, long);
+  assert.equal(firstSentence("/** Runs `a. b` first. Then more. */"), "Runs `a. b` first.");
+  const words = firstSentence(`/** ${"alpha beta gamma ".repeat(12)}done. */`);
+  assert.ok(/ (alpha|beta|gamma)…$/.test(words) && words.length <= 100, words);
+});
+
 test("the map of this repo is identical between runs, short, forward-slashed and personal-detail free", () => {
   const a = buildRepoMap(repo);
   assert.equal(buildRepoMap(repo), a);

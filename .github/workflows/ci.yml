@@ -24,6 +24,8 @@ jobs:
       - run: pnpm lint
       # The hub page JS is committed (the hub deploys public/ as it is): it must match what its TypeScript compiles to.
       - run: pnpm check:hub-js
+      # docs/REPO_MAP.md is generated (the same text on every OS, CRLF or LF): regenerate it with `pnpm repo-map`.
+      - run: node tools/gen-repo-map.mjs --check
       - run: pnpm typecheck
       # Versions agree, the extension manifest fits the stores, no personal email or home path is tracked (release.yml calls this file).
       - run: pnpm release:check
