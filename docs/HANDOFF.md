@@ -191,6 +191,7 @@ No dependency is mandatory in the core: each loads only when its tool is used, a
 - In a clean clone: pull --rebase → lint → `pnpm test:flake-scan` (must print "no flaky patterns found") → build → hub build:page → `pnpm ui:check:all` (needs the web build; Chrome via `CHROME_PATH` or /usr/bin/google-chrome) → full tests (NODE_OPTIONS=--max-old-space-size=4096)
   → bump all package.json → commit with the repo's configured git identity (name and GitHub nickname only; no email)
   → push main → `git push -qf origin HEAD:release`.
+- `node tools/gen-repo-map.mjs --check` must pass (stale: `pnpm repo-map` and commit docs/REPO_MAP.md; CI runs it too).
 - Every 5th release (with the security + performance scan): run `pnpm audit:checklist` and work through `docs/audits/audit-<version>.md` (6 points: security, sandbox, quota, 390 px, RTL, performance).
 - Then send_later ~20 min to check `gh run list -b release` and /api/version → updates 2/3, 3/3.
 - After the release is available: nothing to do by hand. KesherAI prepares itself (the drain: no new inbox task or agent routine starts),

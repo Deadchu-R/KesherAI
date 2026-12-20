@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 const SKIP_DIRS = new Set(["node_modules", "dist", "build", ".git", ".claude", "out", "coverage"]);
 /** Folders whose files are listed one per line (small, high-value). The rest are grouped by name prefix. */
 const LISTED = ["packages/agent/src", "packages/providers/src", "packages/core/src/routes", "packages/plugin-sdk/src", "apps/hub/src", "apps/desktop/src"];
-const MAX_PURPOSE = 90;
+const MAX_PURPOSE = 100;
 
 const byCodePoint = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const isSource = (n) => /\.(ts|tsx|mjs|js)$/.test(n) && !/\.(test|d)\.[a-z]+$/.test(n);
@@ -50,8 +50,42 @@ export function firstSentence(source) {
   const m = /^\s*(?:(?:import|export)[^\n]*\n\s*)*?\/\*\*?([\s\S]*?)\*\//.exec(text) || /^\s*\/\/\s?([^\n]*)/.exec(text);
   if (!m) return "";
   const body = m[1].split("\n").map((l) => l.replace(/^\s*\*?\s?/, "")).filter((l) => l && !l.startsWith("@")).join(" ").trim();
-  const sentence = /^(.*?\.)(\s|$)/.exec(body)?.[1] ?? body;
-  return sentence.length > MAX_PURPOSE ? `${sentence.slice(0, MAX_PURPOSE - 1).trimEnd()}…` : sentence;
+  return clip(sentenceOf(body));
+}
+
+/** The text of a body up to its first full stop that is followed by a space and is not inside a quote, backtick or bracket. */
+function sentenceOf(body) {
+  for (const m of body.matchAll(/\.(?=\s|$)/g)) {
+    const head = body.slice(0, m.index + 1);
+    if (openerAt(head) < 0) return head;
+  }
+  return body;
+}
+
+/** The index of the first quote, backtick or bracket in `text` that is still open, or -1 when all are closed. */
+function openerAt(text) {
+  const stack = [];
+  const pairs = { "(": ")", "[": "]", "{": "}", "\u201c": "\u201d", "\u00ab": "\u00bb" };
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    const top = stack.length ? stack[stack.length - 1] : null;
+    if (top && top.close === c) stack.pop();
+    else if (top && (top.close === "`" || top.close === '"')) continue;
+    else if (c === "`" || c === '"') stack.push({ close: c, at: i });
+    else if (pairs[c]) stack.push({ close: pairs[c], at: i });
+  }
+  return stack.length ? stack[0].at : -1;
+}
+
+/** Shortens a sentence at a word end to at most MAX_PURPOSE characters, never inside a quote, backtick or bracket. */
+function clip(sentence) {
+  if (sentence.length <= MAX_PURPOSE) return sentence;
+  let cut = sentence.slice(0, MAX_PURPOSE - 1);
+  if (!/\s/.test(sentence[MAX_PURPOSE - 1])) cut = cut.slice(0, Math.max(cut.lastIndexOf(" "), 0));
+  const open = openerAt(cut);
+  if (open > 0) cut = cut.slice(0, open);
+  cut = cut.replace(/[\s:;,(\-\u2014\u2013]+$/, "");
+  return cut ? `${cut}\u2026` : `${sentence.slice(0, MAX_PURPOSE - 1)}\u2026`;
 }
 
 /** Up to `limit` exported names of a file, in source order. */
@@ -131,7 +165,8 @@ function main() {
   const file = join(root, "docs", "REPO_MAP.md");
   const text = buildRepoMap(root);
   if (process.argv.includes("--check")) {
-    const same = existsSync(file) && readFileSync(file, "utf8") === text;
+    // A CRLF checkout (Windows) must not look stale: compare the text with `\n` line ends.
+    const same = existsSync(file) && readFileSync(file, "utf8").replace(/\r\n/g, "\n") === text;
     if (!same) console.error("docs/REPO_MAP.md is stale: run pnpm repo-map");
     process.exit(same ? 0 : 1);
   }
