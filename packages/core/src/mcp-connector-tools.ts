@@ -5,7 +5,7 @@
  * With the opt-in off every tool says so, as the hub's do. Nothing here reaches approvals (the server's own
  * `kesher_approve` does that, behind its own switch), settings or files.
  */
-import { agentsText, askArgsFault, askQuery, ASK_TOOL, QUICK_LARGE_TOOL, quickLargeQuery, codeArgsFault, parseConnectorQuery, quotasText, taskBatchQueries, taskBatchText, TASK_BATCH_TOOL, taskText, taskFieldsText, tasksShapedText, fieldsFault, FIELDS_SCHEMA, SINCE_SCHEMA, sinceFault, TASK_LIST_FIELDS, TASK_DETAIL_FIELDS, updateText, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, CONNECTOR_KINDS, type ConnectorAnswer, type ConnectorQuery } from "@kesher/shared";
+import { agentsText, askArgsFault, askQuery, ASK_TOOL, QUICK_LARGE_TOOL, quickLargeQuery, codeArgsFault, parseConnectorQuery, quotasText, taskBatchQueries, taskBatchText, TASK_BATCH_TOOL, taskText, taskShapedText, tasksShapedText, fieldsFault, FIELDS_SCHEMA, SINCE_SCHEMA, sinceFault, TASK_LIST_FIELDS, TASK_DETAIL_FIELDS, updateText, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, CONNECTOR_KINDS, type ConnectorAnswer, type ConnectorQuery } from "@kesher/shared";
 import { randomUUID } from "node:crypto";
 import { designTaskGoal } from "@kesher/shared";
 import type { LeadInbox } from "./lead-inbox.js";
@@ -117,9 +117,9 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
     {
       name: "kesher_task",
       description: "One task of KesherAI's inbox in full: state, executor, model, branch, steps so far, the latest steps, and its result or why it failed.",
-      inputSchema: { type: "object", properties: { taskId: TASK_ID, fields: FIELDS_SCHEMA }, required: ["taskId"], additionalProperties: false },
+      inputSchema: { type: "object", properties: { taskId: TASK_ID, fields: FIELDS_SCHEMA, since: SINCE_SCHEMA }, required: ["taskId"], additionalProperties: false },
       annotations: READ_ONLY,
-      run: (args) => viaDesk(ask, { op: "task", taskId: args.taskId }, (a) => (a.task ? taskFieldsText(a, args.fields) : a.text ?? "No such task."), fieldsFault(args.fields, TASK_DETAIL_FIELDS)),
+      run: (args) => viaDesk(ask, { op: "task", taskId: args.taskId }, (a) => (a.task ? taskShapedText(a, args) : a.text ?? "No such task."), sinceFault(args.since) ?? fieldsFault(args.fields, TASK_DETAIL_FIELDS)),
     },
     {
       name: "kesher_add_task",

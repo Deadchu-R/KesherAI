@@ -137,7 +137,7 @@ export const TASKS_LIMIT_MAX = 200;
 export const TASK_BATCH_MAX = 20;
 
 /** The `since` argument of `kesher_tasks`: only the rows that changed after this point (ISO time or ms since epoch). */
-export const SINCE_SCHEMA = { type: ["string", "integer"], description: "Only tasks that changed after this point: an ISO time or milliseconds since epoch. Use the `now` the last answer gave." } as const;
+export const SINCE_SCHEMA = { type: ["string", "integer"], description: "Only what changed after this point (kesher_tasks: the changed tasks; kesher_task: the task with only the newer steps, or \"Nothing changed\"): an ISO time or milliseconds since epoch. Use the `now` the last answer gave." } as const;
 
 /**
  * Reads a `since` argument.
@@ -158,12 +158,12 @@ export function sinceFault(since: unknown): string | undefined {
 }
 
 /** Column names `kesher_tasks` accepts in `fields`. */
-export const TASK_LIST_FIELDS = ["id", "state", "title", "kind", "executor", "model", "queue", "steps", "attention"] as const;
+export const TASK_LIST_FIELDS = ["id", "state", "title", "kind", "executor", "model", "queue", "steps", "attention", "updatedAt"] as const;
 /** Column names `kesher_task` accepts in `fields`: the list's plus the detail parts. */
 export const TASK_DETAIL_FIELDS = [...TASK_LIST_FIELDS, "branch", "result", "latest_steps", "changes"] as const;
 
 /** The `fields` argument of the tool schemas: a list of column names (checked against the valid list by `fieldsFault`). */
-export const FIELDS_SCHEMA = { type: "array", items: { type: "string" }, minItems: 1, maxItems: 16, description: "Token saver: only these columns (kesher_tasks: id, state, title, kind, executor, model, queue, steps, attention; kesher_task adds branch, result, latest_steps, changes). Unknown names are refused." } as const;
+export const FIELDS_SCHEMA = { type: "array", items: { type: "string" }, minItems: 1, maxItems: 16, description: "Token saver: only these columns (kesher_tasks: id, state, title, kind, executor, model, queue, steps, attention, updatedAt; kesher_task adds branch, result, latest_steps, changes). Unknown names are refused." } as const;
 
 /**
  * Checks a `fields` argument.
@@ -195,6 +195,7 @@ function taskColumn(t: ConnectorTaskRow, f: string): string {
     case "queue": return t.queuePos ? String(t.queuePos) : "";
     case "steps": return t.steps ? `${t.steps}${t.estSteps ? `/~${t.estSteps}` : ""}` : "";
     case "attention": return t.attention ?? "";
+    case "updatedAt": return t.updatedAt ? new Date(t.updatedAt).toISOString() : "";
     default: return "";
   }
 }
@@ -220,6 +221,27 @@ export function taskFieldsText(a: ConnectorAnswer, fields: unknown): string {
     const v = f === "branch" ? t.branch ?? "" : f === "result" ? t.result ?? t.cause ?? "" : f === "latest_steps" ? t.stepLog.map((s) => `${s.tool}${s.target ? ` ${s.target}` : ""}${s.error ? " (failed)" : ""}`).join("; ") : f === "changes" ? (r ? `${r.totalFiles} files, +${r.added} -${r.removed}: ${r.files.slice(0, 30).map((x) => x.path).join(", ")}` : "") : taskColumn(t, f);
     return v ? `${f}: ${v}` : "";
   }).filter(Boolean).join("\n");
+}
+
+/**
+ * `kesher_task` with its token savers: `fields` keeps only the chosen columns; `since` answers "Nothing changed since ..." when the task did not
+ * change after that point, else the task with only the steps newer than `since` (steps without a time are kept) and the `now` to pass next time.
+ *
+ * @param a - An answer that holds a task (`a.at` is the PC's clock).
+ * @param opts - `fields` and `since` from the tool's arguments.
+ * @returns The text (a refusal text for a bad `since`).
+ */
+export function taskShapedText(a: ConnectorAnswer, opts: { fields?: unknown; since?: unknown } = {}): string {
+  const since = sinceOf(opts.since);
+  if (since === undefined) return taskFieldsText(a, opts.fields);
+  if (typeof since === "object") return since.fault;
+  const t = a.task!;
+  const now = a.at ?? Date.now();
+  const iso = new Date(since).toISOString();
+  const nowText = `now=${now} (${new Date(now).toISOString()}); pass it as since next time.`;
+  if (t.updatedAt !== undefined && t.updatedAt <= since) return `Nothing changed since ${iso}. ${nowText}`;
+  const stepLog = t.stepLog.filter((s) => s.at === undefined || s.at > since);
+  return `Changed since ${iso}: ${stepLog.length} of ${t.stepLog.length} latest steps are newer. ${nowText}\n${taskFieldsText({ ...a, task: { ...t, stepLog } }, opts.fields)}`;
 }
 
 /**

@@ -18,7 +18,7 @@ import { DESIGN_INPUT_SCHEMA, parseDesignSubmission, removedWords } from "../../
 import { designTaskGoal } from "../../../packages/shared/src/design-tab.js";
 import { BATCH_CLAIM, BATCH_COPY_ID, BATCH_PROVIDER, parseBatchClaim } from "../../../packages/shared/src/gemini-batch-claim.js";
 import { BATCH_REMOTE, parseBatchGet } from "../../../packages/shared/src/gemini-batch-remote.js";
-import { agentsText, approvalsText, jobsText, quotasText, taskBatchQueries, taskBatchText, TASK_BATCH_TOOL, taskText, taskFieldsText, tasksShapedText, fieldsFault, FIELDS_SCHEMA, SINCE_SCHEMA, sinceFault, TASK_LIST_FIELDS, TASK_DETAIL_FIELDS, updateText } from "../../../packages/shared/src/connector-text.js";
+import { agentsText, approvalsText, jobsText, quotasText, taskBatchQueries, taskBatchText, TASK_BATCH_TOOL, taskText, taskShapedText, tasksShapedText, fieldsFault, FIELDS_SCHEMA, SINCE_SCHEMA, sinceFault, TASK_LIST_FIELDS, TASK_DETAIL_FIELDS, updateText } from "../../../packages/shared/src/connector-text.js";
 import { MCP_APP_MIME, VIEW_URIS, VIEWS } from "./connector-views.js";
 import { scrubSecrets } from "./diag.js";
 import type { Hub } from "./hub.js";
@@ -267,7 +267,7 @@ export const MCP_TOOLS = [
     name: "kesher_task",
     title: "One task",
     description: "One task of the PC's inbox in full: state, executor, model, branch, steps so far, the latest steps, and its result or why it failed.",
-    inputSchema: { type: "object", properties: { taskId: TASK_ID_ARG, fields: FIELDS_SCHEMA, device: DEVICE_ARG }, required: ["taskId"], additionalProperties: false },
+    inputSchema: { type: "object", properties: { taskId: TASK_ID_ARG, fields: FIELDS_SCHEMA, since: SINCE_SCHEMA, device: DEVICE_ARG }, required: ["taskId"], additionalProperties: false },
     annotations: READ_ONLY,
     _meta: { ui: { resourceUri: VIEW_URIS.task } },
   },
@@ -494,9 +494,9 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
       }));
     }
     case "kesher_task": {
-      const fault = fieldsFault(args.fields, TASK_DETAIL_FIELDS);
+      const fault = sinceFault(args.since) ?? fieldsFault(args.fields, TASK_DETAIL_FIELDS);
       if (fault) return toolError(fault);
-      return viaPc(hub, grantId, args, { op: "task", taskId: args.taskId }, (a, pc) => ({ data: { pc, ...(a.task ? { task: a.task } : {}) }, text: a.task ? taskFieldsText(a, args.fields) : a.text ?? "No such task." }));
+      return viaPc(hub, grantId, args, { op: "task", taskId: args.taskId }, (a, pc) => ({ data: { pc, ...(a.task ? { task: a.task } : {}) }, text: a.task ? taskShapedText(a, args) : a.text ?? "No such task." }));
     }
     case "kesher_add_task":
       return viaPc(hub, grantId, args, { op: "add", title: args.title, goal: args.goal, executor: args.executor, urgent: args.urgent }, (a, pc) => ({ data: { pc, text: a.text ?? "Added.", ...(a.task ? { task: a.task } : {}) }, text: a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added." }));

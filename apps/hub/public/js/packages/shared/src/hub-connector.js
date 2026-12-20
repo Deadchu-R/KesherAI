@@ -478,7 +478,7 @@ function cleanRow(x) {
     const attention = AGENT_STATES.find((a) => a === r.attention);
     const reason = ATTENTION_REASONS.find((a) => a === r.attentionReason);
     const overlaps = Array.isArray(r.overlaps) ? r.overlaps.filter((o) => typeof o === "string" && ID.test(o)).slice(0, 5) : [];
-    return { taskId: r.taskId, title, state, executor, ...(kind ? { kind } : {}), ...(attention ? { attention } : {}), ...(attention === "needs-you" && reason ? { attentionReason: reason } : {}), ...(overlaps.length ? { overlaps } : {}), ...optNum("queuePos", r.queuePos), ...optNum("steps", r.steps), ...optNum("estSteps", r.estSteps), ...optStr("model", r.model, 60) };
+    return { taskId: r.taskId, title, state, executor, ...(kind ? { kind } : {}), ...(attention ? { attention } : {}), ...(attention === "needs-you" && reason ? { attentionReason: reason } : {}), ...(overlaps.length ? { overlaps } : {}), ...optNum("queuePos", r.queuePos), ...optNum("steps", r.steps), ...optNum("estSteps", r.estSteps), ...optStr("model", r.model, 60), ...optNum("updatedAt", r.updatedAt) };
 }
 /** A model job from untrusted input (ids and words checked, texts one line and short, a file name without folders). */
 function cleanJob(x) {

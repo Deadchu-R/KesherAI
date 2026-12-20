@@ -129,3 +129,15 @@ test("kesher_tasks since: only rows changed after the point (ISO or ms), with th
   assert.match((await tool(tools, "kesher_tasks").run({ since: 9000 }, signal))[0]!.text, /0 of 3 tasks\.[^\n]*\nNothing changed\.$/);
   await assert.rejects(() => tool(tools, "kesher_tasks").run({ since: "yesterday-ish" }, signal), /Bad since/);
 });
+
+test("kesher_task since and updatedAt: Nothing changed, or only the newer steps; updatedAt is a valid column on both tools", async () => {
+  const task = { taskId: "r-1", title: "Fix", state: "running", executor: "local", updatedAt: 5000, stepLog: [{ tool: "read_file", target: "a.ts", at: 1000 }, { tool: "edit_file", target: "b.ts", at: 4000 }] };
+  const { tools } = fake((q) => (q.op === "task" ? { ok: true, task: task as never } : { ok: true, tasks: [task as never] }));
+  assert.match((await tool(tools, "kesher_task").run({ taskId: "r-1", since: 5000 }, signal))[0]!.text, /^Nothing changed since 1970-01-01T00:00:05\.000Z\. now=1 /);
+  const delta = (await tool(tools, "kesher_task").run({ taskId: "r-1", since: 2000 }, signal))[0]!.text;
+  assert.match(delta, /^Changed since 1970-01-01T00:00:02\.000Z: 1 of 2 latest steps are newer\. now=1 /);
+  assert.ok(delta.includes("edit_file b.ts") && !delta.includes("read_file"), delta);
+  assert.equal((await tool(tools, "kesher_task").run({ taskId: "r-1", fields: ["id", "updatedAt"] }, signal))[0]!.text, "id: r-1\nupdatedAt: 1970-01-01T00:00:05.000Z");
+  assert.equal((await tool(tools, "kesher_tasks").run({ fields: ["id", "updatedAt"] }, signal))[0]!.text, "id | updatedAt\nr-1 | 1970-01-01T00:00:05.000Z");
+  await assert.rejects(() => tool(tools, "kesher_task").run({ taskId: "r-1", since: "later" }, signal), /Bad since/);
+});
