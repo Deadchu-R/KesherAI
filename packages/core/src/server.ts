@@ -182,6 +182,7 @@ import { boardsReader, buildDesignQueue, chatDesignSubmission } from "./design-q
 import { findDesignRepo, findDesignSources } from "./design-render.js";
 import { engineAsk, type AskJson } from "./tool-router.js";
 import { ChatTimers } from "./chat-timers.js";
+import { ProactiveEngine } from "./proactive-engine.js";
 import { BackgroundCommands } from "./background-commands.js";
 import { MemoryStore } from "./memory-store.js";
 import { Tor } from "./tor.js";
@@ -715,6 +716,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   });
   notifier.onScheduledEnd = (convId, excerpt, error) => chatTimers.finishRun(convId, excerpt, error);
   void chatTimers.start();
+  // Long jobs with checkpoints and the daily reflection, posted to the Task Inbox (proactive-engine.ts).
+  const proactive = new ProactiveEngine(join(paths.root, "proactive.json"), { runs: () => chatTimers.runs(), onDigest: (d) => void notifier.send({ title: d.title, body: d.body.slice(0, 200), path: "#/task-inbox", tags: ["memo"], phone: false }).catch(() => undefined) });
+  void proactive.start().catch(() => undefined);
   // Background commands of the chat (run_command with background:true): their end wakes the chat like a check-back.
   const background = new BackgroundCommands({
     dir: join(paths.root, "background"),

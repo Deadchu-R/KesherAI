@@ -15,6 +15,7 @@ import { validBranchName } from "../task-inbox.js";
 import { decisionRefusal } from "../task-review.js";
 import { rateWindow } from "../rate-window.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
+import { readDigests } from "../proactive-engine.js";
 import { usageQueryOf } from "../usage-log.js";
 import { agentBoardOf, codexSettingsOf, CODEX_EFFORTS, isCodexModel, type CodexEffort, cleanAutonomousHours, localDayOf, inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
 
@@ -102,6 +103,9 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     const text = await readFile(join(s.paths.root, DIGEST_FILE), "utf8").catch(() => "");
     return text ? reply.type("text/markdown; charset=utf-8").send(text) : reply.code(404).send({ error: "No digest yet: it is written by the digest routine (Routines page, Run now)." });
   });
+
+  /** The proactive engine's digests (proactive-engine.ts): the daily reflection and each finished or resumed long job, newest first. */
+  app.get("/api/task-inbox/proactive", async (_req, reply) => reply.header("cache-control", "no-store").send({ digests: await readDigests(join(s.paths.root, "proactive.json")) }));
 
   /** A task, with the dispatcher's preview (dispatch-score.ts): its top pick and why, so the choice can be checked on the PC. */
   app.get<{ Params: { id: string } }>("/api/task-inbox/tasks/:id", async (req, reply) => {
