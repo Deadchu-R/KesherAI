@@ -524,12 +524,13 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         const fo = { ...FAILOVER_DEFAULTS, ...cur.failover };
         if (typeof o.enabled === "boolean") fo.enabled = o.enabled;
         if (typeof o.moveManual === "boolean") fo.moveManual = o.moveManual;
+        if (typeof o.askFirst === "boolean") fo.askFirst = o.askFirst;
         for (const k of ["code", "research"] as const) {
           if (o[k] === undefined) continue;
           if (!Array.isArray(o[k]) || (o[k] as unknown[]).some((x) => !FAILOVER_TARGETS[k].includes(x as never))) throw new Error(`The ${k} fallback order has an executor that is not allowed.`);
           fo[k] = cleanFailoverOrder(k, o[k]);
         }
-        cur.failover = { enabled: fo.enabled, moveManual: fo.moveManual, code: cleanFailoverOrder("code", fo.code) as Array<"ghostcli" | "opencode" | "gemini-code" | "antigravity" | "local">, research: cleanFailoverOrder("research", fo.research) as Array<"gemini" | "ghostcli" | "antigravity"> };
+        cur.failover = { enabled: fo.enabled, moveManual: fo.moveManual, ...(fo.askFirst !== undefined ? { askFirst: fo.askFirst } : {}), code: cleanFailoverOrder("code", fo.code) as Array<"ghostcli" | "opencode" | "gemini-code" | "antigravity" | "local">, research: cleanFailoverOrder("research", fo.research) as Array<"gemini" | "ghostcli" | "antigravity"> };
       }
       // Settings › Task inbox › Alerts to Claude (lead-alerts.ts): on/off, how many failures (X) and the window in minutes.
       if (b.leadAlerts && typeof b.leadAlerts === "object") {

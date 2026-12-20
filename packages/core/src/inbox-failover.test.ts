@@ -199,3 +199,25 @@ test("stale Run chain: a security task that no agent may take goes once to Claud
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("ask first (provider-rescue.ts): OpenCode Go at its cap and the lead chat is asked once; nothing moves; a sensitive task is never offered GhostCLI", async () => {
+  const { root, repo } = await setup({ "c-20261220-11": TASK("c-20261220-11", "opencode"), "c-20261220-12": TASK("c-20261220-12", "opencode").replace("Add a clear button", "Rotate the API token") });
+  const { coder, runs } = fakeCoder({ listed: ["opencode-go/mimo-v2.6-pro"], free: { ghostcli: ["ghostcli/claude-opus-5-5"] } });
+  const sent: { kind: string; text: string }[] = [];
+  const settings: Record<string, unknown> = { opencode: { enabled: true, useFree: false, useRelay: false, dailyCap: 0 }, ghostcli: { enabled: true, takeHeavy: false, dailyCap: 30, models: [] }, failover: { askFirst: true } };
+  const { inbox } = inboxFor(repo, root, coder, settings, () => Date.now(), { forClaude: (kind, text) => void sent.push({ kind, text }) });
+  try {
+    await inbox.sync();
+    await inbox.loopTick();
+    await inbox.loopTick();
+    assert.equal((await inbox.task("c-20261220-11")).runBy, "opencode", "nothing moved by itself");
+    assert.equal(runs.length, 0);
+    const asks = sent.filter((m) => m.kind === "move-ask");
+    assert.equal(asks.length, 1, "asked once per stuck state");
+    assert.match(asks[0]!.text, /c-20261220-11/);
+    assert.match(asks[0]!.text, /to GhostCLI/);
+    assert.ok(!asks[0]!.text.split("Left where")[0]!.includes("c-20261220-12"), "the sensitive task is not in the moves");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

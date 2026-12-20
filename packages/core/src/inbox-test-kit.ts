@@ -101,7 +101,8 @@ export const agyStartCount = { get starts() { return agyStarts; }, reset: () => 
 export function inboxFor(repo: string, root: string, coder: TaskInboxDeps["coder"], settings: Record<string, unknown> = {}, now = () => Date.now(), extra: Partial<TaskInboxDeps> = {}) {
   const notes: string[] = [];
   const inbox = new TaskInbox({
-    settings: () => ({ enabled: true, repo, branch: "kesher-inbox", dailyCap: 10, ...settings }), // read each time: a test may change `settings`
+    // Read each time: a test may change `settings`. `askFirst` is off here (these tests are about the automatic moves); a test of the ask sets it.
+    settings: () => ({ enabled: true, repo, branch: "kesher-inbox", dailyCap: 10, ...settings, failover: { askFirst: false, ...(settings.failover as object | undefined) } }),
     file: join(root, "inbox.json"),
     git,
     run: async (cwd, args) => (args[0] === "git" ? git(cwd, args.slice(1)) : { code: 1, out: "not in tests" }),

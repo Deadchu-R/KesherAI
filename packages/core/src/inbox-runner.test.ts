@@ -772,7 +772,7 @@ test("inbox: a blocked web search gives the research to Antigravity when it has 
   const fail = "Web search returned nothing (duckduckgo: Search answered 202 (a bot check).); no report written";
   const notes: string[] = [];
   const inbox = new TaskInbox({
-    settings: () => ({ enabled: true, repo, branch: "kesher-inbox" }),
+    settings: () => ({ enabled: true, repo, branch: "kesher-inbox", failover: { askFirst: false } }),
     file: join(root, "inbox.json"),
     git,
     run: async () => ({ code: 1, out: "not in tests" }),
