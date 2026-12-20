@@ -1,0 +1,16 @@
+{
+  "name": "kesher-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "KesherAI mobile (React Native): push approvals, streaming diffs, file upload, on-device whisper dictation.",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "18.2.0",
+    "react-native": "0.73.6"
+  },
+  "devDependencies": {
+    "typescript": "5.3.3"
+  }
+}
