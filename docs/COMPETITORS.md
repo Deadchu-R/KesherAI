@@ -381,3 +381,15 @@ Draft (Hebrew first, English under it; fill the screenshot and the link at relea
 - One screenshot: the task board with two agents running and the quota strip.
 - The five questions: (1) Which of your subscriptions would you connect first? (2) What would you hand to an agent at night? (3) What stopped you from running a local model so far? (4) What should the phone do for the computer that it does not? (5) What one thing would make you uninstall it?
 - Close: the download link, "Hebrew and English", and where to answer (the post's comments or the feedback form).
+
+## RecompLauncher (found 19.12, task r-20261215-173)
+[github.com/elripalda/RecompLauncher](https://github.com/elripalda/RecompLauncher), GPLv3: **ideas only, no code**.
+A launcher that installs and updates PC game recomps in one click from each developer's GitHub Releases, with a checksum
+check, several versions side by side, a saves backup before every update, cloud saves, a Big Picture (controller/TV)
+mode, player run-reports and a catalog with "coming soon" notices.
+We have: the plugin store's sha256 check before unpacking (plugin-store.ts), plugin auto-update, the app's update guard
+that holds a bad version back, Source-view game-save backups (game-backups.ts), the light profile while a game runs.
+Missing: one-click install of standalone side apps from a pinned release, side-by-side versions with rollback, a data
+backup before a side-app update, run-reports, a controller/TV layout. Upgrade: the same flow for any side app (not only
+games), from the phone over remote with the PC approving. Design: docs/SIDE_APPS_INSTALLER.md; WORK_LIST Backlog 15
+(installer) and 17 (gamer tools note).
