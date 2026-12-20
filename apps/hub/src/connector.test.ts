@@ -492,7 +492,7 @@ test("kesher_ask: one quick answer from the PC, checked on the hub; a timeout co
   const r = await tool(hub, access, "kesher_ask", { prompt: "Reply with the word READY", maxTokens: 20 });
   assert.equal(r.isError, false);
   assert.deepEqual(r.data, { text: "READY", model: "freecloud/auto", ms: 1200 });
-  assert.deepEqual({ op: seen.at(-1)!.op, prompt: seen.at(-1)!.prompt, maxTokens: seen.at(-1)!.maxTokens, prefer: seen.at(-1)!.prefer }, { op: "ask", prompt: "Reply with the word READY", maxTokens: 20, prefer: "auto" });
+  assert.deepEqual({ op: seen.at(-1)!.op, prompt: seen.at(-1)!.prompt, maxTokens: seen.at(-1)!.maxTokens, prefer: seen.at(-1)!.prefer }, { op: "ask", prompt: "Reply with the word READY", maxTokens: 20, prefer: "phone" });
   const slow = await tool(hub, access, "kesher_ask", { prompt: "slow" });
   assert.equal(slow.isError, true);
   assert.equal(slow.data.error, "timeout");
