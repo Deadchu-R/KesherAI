@@ -134,9 +134,10 @@ export default function CodeEditor(p: EditorProps) {
         </div>
       )}
       <Suspense fallback={<div className={`code-editor ${p.className ?? ""}`} />}>
-        <Engine ref={ref} {...p} />
+        <Engine ref={ref} {...p} ghost={!onTouch && nextEdit && nextEdit.doc === p.value ? nextEdit.edit : undefined} onGhostDone={() => setNextEdit(null)} />
       </Suspense>
-      {nextEdit && <NextEditSheet path={p.path} doc={nextEdit.doc} edit={nextEdit.edit} onApply={applyNext} onDismiss={() => setNextEdit(null)} />}
+      {!onTouch && nextEdit && <div className="muted small" dir="auto">{L("Tab מחיל את העריכה המוצעת, Esc סוגר אותה.", "Tab applies the suggested edit, Esc dismisses it.")}</div>}
+      {onTouch && nextEdit && <NextEditSheet path={p.path} doc={nextEdit.doc} edit={nextEdit.edit} onApply={applyNext} onDismiss={() => setNextEdit(null)} />}
     </div>
   );
 }

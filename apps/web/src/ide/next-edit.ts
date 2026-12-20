@@ -41,6 +41,35 @@ export function editPreview(doc: string, e: NextEdit, maxLines = 6): { old: stri
   return { old: old.slice(0, maxLines), next: next.slice(0, maxLines) };
 }
 
+/** A text range (1-based lines and columns) with the text that replaces it: one Monaco edit. */
+export interface EditRange { startLine: number; startCol: number; endLine: number; endCol: number; text: string }
+
+/**
+ * The edit as one text replacement, so the editor applies it in a single undo step.
+ *
+ * @param doc - The current text.
+ * @param e - The edit.
+ * @returns The range and text, or null when the edit does not fit the text.
+ */
+export function editRange(doc: string, e: NextEdit): EditRange | null {
+  const lines = doc.split("\n");
+  const n = lines.length;
+  if (applyNextEdit(doc, e) === null) return null;
+  const len = (l: number) => (lines[l - 1] ?? "").length + 1;
+  if (e.endLine < e.startLine) {
+    return e.startLine <= n ? { startLine: e.startLine, startCol: 1, endLine: e.startLine, endCol: 1, text: `${e.text}\n` } : { startLine: n, startCol: len(n), endLine: n, endCol: len(n), text: `\n${e.text}` };
+  }
+  if (e.text !== "") return { startLine: e.startLine, startCol: 1, endLine: e.endLine, endCol: len(e.endLine), text: e.text };
+  if (e.endLine < n) return { startLine: e.startLine, startCol: 1, endLine: e.endLine + 1, endCol: 1, text: "" };
+  if (e.startLine > 1) return { startLine: e.startLine - 1, startCol: len(e.startLine - 1), endLine: n, endCol: len(n), text: "" };
+  return { startLine: 1, startCol: 1, endLine: n, endCol: len(n), text: "" };
+}
+
+/** Wait before asking for a ghost edit: 250 ms after a delimiter, 400 ms after anything else. */
+export function ghostDelay(lastChar: string): number {
+  return /[;{}()[\],.:]/.test(lastChar) ? 250 : 400;
+}
+
 /** True when a swipe from (x0,y0) to (x1,y1) is a clear downward one (dismisses the card). */
 export function isSwipeDown(x0: number, y0: number, x1: number, y1: number): boolean {
   const dy = y1 - y0;

@@ -5,6 +5,7 @@ import { liveMarkers, registerCSharpAssist, setProjectTypes } from "./csharp-ass
 import { languageOf } from "./languages";
 import { fileUri, lspLink, registerLspProviders } from "./lsp-client";
 import { registerInlineSuggestions } from "./inline-suggest";
+import { editRange } from "./next-edit";
 import { ideLook, onIdeLook, type IdeLook } from "./ide-look";
 
 import type { EditorHandle, EditorProps } from "./editor-types";
@@ -37,6 +38,50 @@ const MonacoEditor = forwardRef<EditorHandle, EditorProps>(function MonacoEditor
   const save = useRef(p.onSave);
   save.current = p.onSave;
   const own = useRef(false);
+  const ghostKey = useRef<monaco.editor.IContextKey<boolean> | null>(null);
+  const ghostDone = useRef(p.onGhostDone);
+  ghostDone.current = p.onGhostDone;
+  const acceptGhost = useRef<() => void>(() => undefined);
+  acceptGhost.current = () => {
+    const e = ed.current;
+    const m = e?.getModel();
+    const r = p.ghost && m ? editRange(m.getValue(), p.ghost) : null;
+    if (!e || !r) return ghostDone.current?.(false);
+    // One undo step: the stops around the edit keep it apart from the typing.
+    e.pushUndoStop();
+    e.executeEdits("ghost-edit", [{ range: new monaco.Range(r.startLine, r.startCol, r.endLine, r.endCol), text: r.text }]);
+    e.pushUndoStop();
+    ghostDone.current?.(true);
+  };
+  const ghostSig = p.ghost ? `${p.ghost.startLine}:${p.ghost.endLine}:${p.ghost.text}` : "";
+
+  // The ghost edit: removed lines marked, added lines in a view zone under them; the view jumps to a distant edit.
+  useEffect(() => {
+    const e = ed.current;
+    const m = e?.getModel();
+    const g = p.ghost;
+    ghostKey.current?.set(!!g && !p.readOnly);
+    if (!e || !m || !g || p.readOnly) return;
+    const hasOld = g.endLine >= g.startLine;
+    const last = Math.min(Math.max(g.endLine, g.startLine - 1), m.getLineCount());
+    const deco = e.createDecorationsCollection(hasOld ? [{ range: new monaco.Range(g.startLine, 1, last, m.getLineMaxColumn(last)), options: { isWholeLine: true, className: "kesher-ghost-del", inlineClassName: "kesher-ghost-del-text" } }] : []);
+    const added = g.text === "" ? [] : g.text.split("\n");
+    let zone = "";
+    if (added.length) {
+      const node = document.createElement("div");
+      node.className = "kesher-ghost-add";
+      node.textContent = added.join("\n");
+      e.changeViewZones((a) => {
+        zone = a.addZone({ afterLineNumber: Math.min(Math.max(last, 0), m.getLineCount()), heightInLines: added.length, domNode: node });
+      });
+    }
+    e.revealLineInCenterIfOutsideViewport(Math.min(Math.max(g.startLine, 1), m.getLineCount()));
+    return () => {
+      deco.clear();
+      if (zone) e.changeViewZones((a) => a.removeZone(zone));
+      ghostKey.current?.set(false);
+    };
+  }, [ghostSig, p.readOnly]);
 
   useEffect(() => {
     if (!box.current) return;
@@ -62,6 +107,10 @@ const MonacoEditor = forwardRef<EditorHandle, EditorProps>(function MonacoEditor
       readOnly: !!p.readOnly,
     });
     e.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => save.current?.());
+    // Tab applies the ghost edit and Esc dismisses it, only while one is shown.
+    ghostKey.current = e.createContextKey("kesherGhost", false);
+    e.addCommand(monaco.KeyCode.Tab, () => acceptGhost.current(), "kesherGhost");
+    e.addCommand(monaco.KeyCode.Escape, () => ghostDone.current?.(false), "kesherGhost");
     ed.current = e;
     // The look of the person's own editor (VS Code, Cursor, Rider…), when one is chosen: its colors and font.
     const dress = (l: IdeLook | undefined) => {
