@@ -1,0 +1,140 @@
+{
+  "group": "משחקים · Games",
+  "now": "2026-12-20T03:00:00Z",
+  "boards": [
+    {
+      "id": "GameLauncherShell",
+      "title": "משחקים › GameLauncher: קליפת השחקן בטלפון — ג'ויסטיק, מונה זיכרון, כפתורי מסך מלא ושמע",
+      "titleEn": "Games › GameLauncher: the phone player shell — joystick, memory gauge, fullscreen and sound buttons",
+      "route": "#/games",
+      "viewports": ["phone", "desktop"],
+      "locale": "he",
+      "height": { "phone": 1100, "desktop": 800 },
+      "mocks": [
+        {
+          "url": "**/api/games",
+          "json": {
+            "projects": [
+              {
+                "engine": "unity",
+                "name": "DungeonKeep",
+                "path": "D:/Games/DungeonKeep",
+                "version": "6000.0.32f1",
+                "open": false,
+                "pending": 0,
+                "clashes": 0,
+                "lastSync": { "$ago": "40m" },
+                "canSync": true,
+                "page": "#/unity"
+              }
+            ],
+            "clashes": 0
+          }
+        },
+        {
+          "url": "**/games-web/*/",
+          "body": "<!doctype html><meta name=viewport content=\"width=device-width,initial-scale=1\"><body style=\"margin:0;height:100vh;background:linear-gradient(#7ec8ff 0 55%,#3a7d3a 55%);font:16px system-ui;color:#fff\"><div style=\"position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center\"><div style=\"width:64px;height:64px;margin:0 auto;border-radius:12px;background:#ffcc33;box-shadow:0 8px 0 #0004\"></div><p style=\"text-shadow:0 2px 4px #0008\">DungeonKeep</p></div>",
+          "contentType": "text/html; charset=utf-8"
+        },
+        {
+          "url": "**/",
+          "body": "<!doctype html>\n<html lang=\"he\" dir=\"rtl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<title>משחק</title>\n<style>\n  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; font: 14px system-ui, sans-serif; }\n  iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }\n  .bar { position: fixed; top: max(8px, env(safe-area-inset-top)); inset-inline-start: 8px; display: flex; gap: 6px; z-index: 2; opacity: .55; }\n  .bar:hover, .bar:focus-within { opacity: 1; }\n  button { min-width: 44px; min-height: 44px; border: 0; border-radius: 22px; padding: 0 14px; background: #000a; color: #fff; font: 15px system-ui, sans-serif; }\n  .stick { position: fixed; bottom: 28px; left: 24px; width: 112px; height: 112px; border-radius: 50%; background: #fff3; border: 2px solid #fff6; }\n  .stick i { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: #fff8; }\n  .gauge { position: fixed; top: max(8px, env(safe-area-inset-top)); inset-inline-end: 8px; display: flex; gap: 6px; align-items: center; color: #fff; background: #000a; border-radius: 999px; padding: 6px 12px; font-variant-numeric: tabular-nums; }\n  .gauge b { color: #7cf29c; font-weight: 600; }\n</style>\n</head>\n<body>\n<iframe id=\"game\" src=\"/games-web/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/\" allow=\"fullscreen; autoplay; gamepad; accelerometer; gyroscope; cross-origin-isolated\" allowfullscreen></iframe>\n<div class=\"bar\">\n  <button type=\"button\" id=\"back\" aria-label=\"חזרה\">&#8592; חזרה</button>\n  <button type=\"button\" id=\"sound\" aria-label=\"שמע\">&#9834;</button>\n  <button type=\"button\" id=\"full\" aria-label=\"מסך מלא\">&#x26F6;</button>\n  <button type=\"button\" id=\"reload\" aria-label=\"טען מחדש\">&#8635;</button>\n</div>\n<div class=\"gauge\" aria-label=\"זיכרון\"><b>60 FPS</b> · WebGPU · <span>182/512 MB</span></div>\n<div class=\"stick\" aria-label=\"ג'ויסטיק\"><i></i></div>\n<script>\n  document.getElementById(\"back\").onclick = () => { if (history.length > 1) history.back(); else location.href = \"/\"; };\n  document.getElementById(\"reload\").onclick = () => { document.getElementById(\"game\").contentWindow.location.reload(); };\n</script>\n</body>\n</html>\n",
+          "contentType": "text/html; charset=utf-8"
+        }
+      ],
+      "steps": [
+        { "wait": "#back" },
+        { "waitMs": 400 }
+      ]
+    },
+    {
+      "id": "GameLauncherShellEn",
+      "title": "Games › GameLauncher in English: the phone player shell — joystick, memory gauge, fullscreen and sound",
+      "route": "#/games",
+      "viewports": ["phone", "desktop"],
+      "locale": "en",
+      "height": { "phone": 1100, "desktop": 800 },
+      "mocks": [
+        {
+          "url": "**/api/games",
+          "json": {
+            "projects": [
+              {
+                "engine": "unity",
+                "name": "DungeonKeep",
+                "path": "D:/Games/DungeonKeep",
+                "version": "6000.0.32f1",
+                "open": false,
+                "pending": 0,
+                "clashes": 0,
+                "lastSync": { "$ago": "40m" },
+                "canSync": true,
+                "page": "#/unity"
+              }
+            ],
+            "clashes": 0
+          }
+        },
+        {
+          "url": "**/games-web/*/",
+          "body": "<!doctype html><meta name=viewport content=\"width=device-width,initial-scale=1\"><body style=\"margin:0;height:100vh;background:linear-gradient(#7ec8ff 0 55%,#3a7d3a 55%);font:16px system-ui;color:#fff\"><div style=\"position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center\"><div style=\"width:64px;height:64px;margin:0 auto;border-radius:12px;background:#ffcc33;box-shadow:0 8px 0 #0004\"></div><p style=\"text-shadow:0 2px 4px #0008\">DungeonKeep</p></div>",
+          "contentType": "text/html; charset=utf-8"
+        },
+        {
+          "url": "**/",
+          "body": "<!doctype html>\n<html lang=\"en\" dir=\"ltr\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<title>Game</title>\n<style>\n  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; font: 14px system-ui, sans-serif; }\n  iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }\n  .bar { position: fixed; top: max(8px, env(safe-area-inset-top)); inset-inline-start: 8px; display: flex; gap: 6px; z-index: 2; opacity: .55; }\n  .bar:hover, .bar:focus-within { opacity: 1; }\n  button { min-width: 44px; min-height: 44px; border: 0; border-radius: 22px; padding: 0 14px; background: #000a; color: #fff; font: 15px system-ui, sans-serif; }\n  .stick { position: fixed; bottom: 28px; left: 24px; width: 112px; height: 112px; border-radius: 50%; background: #fff3; border: 2px solid #fff6; }\n  .stick i { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: #fff8; }\n  .gauge { position: fixed; top: max(8px, env(safe-area-inset-top)); inset-inline-end: 8px; display: flex; gap: 6px; align-items: center; color: #fff; background: #000a; border-radius: 999px; padding: 6px 12px; font-variant-numeric: tabular-nums; }\n  .gauge b { color: #7cf29c; font-weight: 600; }\n</style>\n</head>\n<body>\n<iframe id=\"game\" src=\"/games-web/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/\" allow=\"fullscreen; autoplay; gamepad; accelerometer; gyroscope; cross-origin-isolated\" allowfullscreen></iframe>\n<div class=\"bar\">\n  <button type=\"button\" id=\"back\" aria-label=\"Back\">&#8592; Back</button>\n  <button type=\"button\" id=\"sound\" aria-label=\"Sound\">&#9834;</button>\n  <button type=\"button\" id=\"full\" aria-label=\"Fullscreen\">&#x26F6;</button>\n  <button type=\"button\" id=\"reload\" aria-label=\"Reload\">&#8635;</button>\n</div>\n<div class=\"gauge\" aria-label=\"Memory\"><b>60 FPS</b> · WebGPU · <span>182/512 MB</span></div>\n<div class=\"stick\" aria-label=\"Joystick\"><i></i></div>\n<script>\n  document.getElementById(\"back\").onclick = () => { if (history.length > 1) history.back(); else location.href = \"/\"; };\n  document.getElementById(\"reload\").onclick = () => { document.getElementById(\"game\").contentWindow.location.reload(); };\n</script>\n</body>\n</html>\n",
+          "contentType": "text/html; charset=utf-8"
+        }
+      ],
+      "steps": [
+        { "wait": "#back" },
+        { "waitMs": 400 }
+      ]
+    },
+    {
+      "id": "GameLauncherInChat",
+      "title": "משחקים › GameLauncher בצ'אט: כרטיס המשחק במסך צד — שם, חזרה, שמע ומסך מלא",
+      "titleEn": "Games › GameLauncher in chat: the game card in the side panel — name, back, sound and fullscreen",
+      "route": "#/games",
+      "viewports": ["phone", "desktop"],
+      "locale": "he",
+      "height": { "phone": 900, "desktop": 800 },
+      "mocks": [
+        {
+          "url": "**/api/games",
+          "json": {
+            "projects": [
+              {
+                "engine": "unity",
+                "name": "DungeonKeep",
+                "path": "D:/Games/DungeonKeep",
+                "version": "6000.0.32f1",
+                "open": false,
+                "pending": 0,
+                "clashes": 0,
+                "lastSync": { "$ago": "40m" },
+                "canSync": true,
+                "page": "#/unity"
+              }
+            ],
+            "clashes": 0
+          }
+        },
+        {
+          "url": "**/games-web/*/",
+          "body": "<!doctype html><meta name=viewport content=\"width=device-width,initial-scale=1\"><body style=\"margin:0;height:100vh;background:linear-gradient(#7ec8ff 0 55%,#3a7d3a 55%);font:16px system-ui;color:#fff\"><div style=\"position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center\"><div style=\"width:64px;height:64px;margin:0 auto;border-radius:12px;background:#ffcc33;box-shadow:0 8px 0 #0004\"></div><p style=\"text-shadow:0 2px 4px #0008\">DungeonKeep</p></div>",
+          "contentType": "text/html; charset=utf-8"
+        },
+        {
+          "url": "**/",
+          "body": "<!doctype html>\n<html lang=\"he\" dir=\"rtl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<title>משחק</title>\n<style>\n  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; font: 14px system-ui, sans-serif; }\n  iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }\n  .bar { position: fixed; top: max(8px, env(safe-area-inset-top)); inset-inline-start: 8px; display: flex; gap: 6px; z-index: 2; opacity: .55; }\n  .bar:hover, .bar:focus-within { opacity: 1; }\n  button { min-width: 44px; min-height: 44px; border: 0; border-radius: 22px; padding: 0 14px; background: #000a; color: #fff; font: 15px system-ui, sans-serif; }\n  .stick { position: fixed; bottom: 28px; left: 24px; width: 96px; height: 96px; border-radius: 50%; background: #fff3; border: 2px solid #fff6; }\n  .stick i { position: absolute; left: 28px; top: 28px; width: 40px; height: 40px; border-radius: 50%; background: #fff8; }\n  .gauge { position: fixed; top: max(8px, env(safe-area-inset-top)); inset-inline-end: 8px; display: flex; gap: 6px; align-items: center; color: #fff; background: #000a; border-radius: 999px; padding: 6px 12px; font-variant-numeric: tabular-nums; }\n  .gauge b { color: #7cf29c; font-weight: 600; }\n</style>\n</head>\n<body>\n<iframe id=\"game\" src=\"/games-web/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/\" allow=\"fullscreen; autoplay; gamepad; accelerometer; gyroscope; cross-origin-isolated\" allowfullscreen></iframe>\n<div class=\"bar\">\n  <button type=\"button\" id=\"back\" aria-label=\"חזרה\">&#8592; חזרה</button>\n  <button type=\"button\" id=\"sound\" aria-label=\"שמע\">&#9834;</button>\n  <button type=\"button\" id=\"full\" aria-label=\"מסך מלא\">&#x26F6;</button>\n</div>\n<div class=\"gauge\" aria-label=\"זיכרון\"><b>58 FPS</b> · WebGPU · <span>182/512 MB</span></div>\n<div class=\"stick\" aria-label=\"ג'ויסטיק\"><i></i></div>\n<script>\n  document.getElementById(\"back\").onclick = () => { if (history.length > 1) history.back(); else location.href = \"/\"; };\n</script>\n</body>\n</html>\n",
+          "contentType": "text/html; charset=utf-8"
+        }
+      ],
+      "steps": [
+        { "wait": "#back" },
+        { "waitMs": 400 }
+      ]
+    }
+  ]
+}
