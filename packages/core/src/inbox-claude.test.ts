@@ -8,7 +8,7 @@ import type { ClaudeQuota } from "@kesher/shared";
 import { inboxSnapshot } from "./agent-activity.js";
 import { TaskInbox, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
 import { hubInboxTask } from "./hub-client.js";
-import type { ClaudeRunEnd } from "./claude-exec.js";
+import type { ClaudeEvent, ClaudeRunEnd } from "./claude-exec.js";
 
 /**
  * The `claude` executor (Claude Code on the PC with the user's own subscription): a task waits for the Run tap, runs
@@ -393,4 +393,75 @@ test("claude: idle Claude Code pulls a task that has not started on another prov
       rmSync(root, { recursive: true, force: true });
     }
   }
+});
+
+/** A fake Claude Code that feeds `events` to the runner, then ends the way a killed run does when the runner aborted it. */
+function cappedClaude(events: ClaudeEvent[], end?: Partial<ClaudeRunEnd>) {
+  /** Events fed in each run (a stopped task may be run again). */
+  const fed: number[] = [];
+  const { claude } = fakeClaude();
+  claude.run = async ({ onEvent, signal }) => {
+    fed.push(0);
+    for (const e of events) {
+      if (signal?.aborted) break;
+      onEvent(e);
+      fed[fed.length - 1]!++;
+    }
+    if (end) return { code: 1, stderr: "", ...end };
+    return signal?.aborted ? { code: -1, stderr: "killed" } : { code: 0, result: { ok: true, text: "Done." }, stderr: "" };
+  };
+  return { claude, fed };
+}
+
+/** Runs one Claude task to its end with these settings and returns it. */
+async function runCapped(id: string, claude: TaskInboxDeps["claude"], claudeSettings: Record<string, unknown>) {
+  const { root, repo } = await setup([id]);
+  const { inbox } = inboxFor(repo, root, claude, { commands: ["pnpm test"], claude: { askRun: false, ...claudeSettings } });
+  try {
+    await inbox.sync();
+    await inbox.pumpClaude();
+    for (let i = 0; i < 150 && !["done", "failed", "partial"].includes((await inbox.task(id)).status); i++) {
+      await inbox.idle();
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    return await inbox.task(id);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test("claude: a run past the token cap is aborted and the task ends with the token-cap note", async () => {
+  const usage = (n: number): ClaudeEvent => ({ kind: "usage", id: `m${n}`, tokens: 400 });
+  const { claude, fed } = cappedClaude([usage(1), usage(2), usage(3), usage(4), usage(5)]);
+  const t = await runCapped("c-20261220-01", claude, { maxTokens: 1000 });
+  assert.equal(fed[0], 3, "the run is aborted at the event that crossed the cap; later events are not fed");
+  assert.notEqual(t.status, "done");
+  assert.match(t.note ?? "", /Stopped at the token cap \(1,200 of 1,000 tokens/);
+  assert.match(t.note ?? "", /raise the cap in Settings/);
+});
+
+test("claude: the same check failing twice in a row aborts the run with the repeated-failure note", async () => {
+  const call = (n: number): ClaudeEvent => ({ kind: "step", id: `b${n}`, step: { tool: "Bash", args: { command: "pnpm test" } } });
+  const fail = (n: number, line: number): ClaudeEvent => ({ kind: "toolResult", id: `b${n}`, error: `FAIL a.test.ts:${line} expected 1` });
+  const { claude, fed } = cappedClaude([call(1), fail(1, 10), call(2), fail(2, 12), call(3), fail(3, 14)]);
+  const t = await runCapped("c-20261220-02", claude, { sameFailureStop: 2 });
+  assert.equal(fed[0], 4, "stopped at the second identical failure");
+  assert.notEqual(t.status, "done");
+  assert.match(t.note ?? "", /Stopped: the check "pnpm test" failed 2 times with the same error/);
+});
+
+test("claude: with the caps off the same events run to the end", async () => {
+  const events: ClaudeEvent[] = [{ kind: "usage", id: "m1", tokens: 9_000_000 }, { kind: "step", id: "b1", step: { tool: "Bash", args: { command: "pnpm test" } } }, { kind: "toolResult", id: "b1", error: "x" }, { kind: "step", id: "b2", step: { tool: "Bash", args: { command: "pnpm test" } } }, { kind: "toolResult", id: "b2", error: "x" }];
+  const { claude, fed } = cappedClaude(events);
+  const t = await runCapped("c-20261220-03", claude, { maxTokens: 0, sameFailureStop: 0 });
+  assert.equal(fed[0], events.length);
+  assert.ok(!/Stopped/.test(t.note ?? ""), t.note);
+});
+
+test("claude: a run that ends on the turn cap gets its own note with the number of turns", async () => {
+  const { claude } = cappedClaude([], { result: { ok: false, text: "", subtype: "error_max_turns" } });
+  const t = await runCapped("c-20261220-04", claude, { maxTurns: 30 });
+  assert.notEqual(t.status, "done");
+  assert.match(t.note ?? "", /Stopped at the turn cap \(30 turns\)\. Split the task/);
+  assert.ok(!/token cap|same error/.test(t.note ?? ""));
 });

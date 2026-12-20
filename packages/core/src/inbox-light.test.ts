@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import Fastify from "fastify";
-import { etagMatches, etagOf, lightTask, LIGHT_GOAL_CHARS, pageOf, searchGoalIds, SUMMARY_GOAL_CHARS, summaryTask } from "./inbox-light.js";
+import { ClaudeCapWatch } from "./claude-exec.js";
+import { etagMatches, etagOf, lightTask, LIGHT_GOAL_CHARS, pageOf, searchGoalIds, SUMMARY_GOAL_CHARS, SUMMARY_TEXT_CHARS, summaryTask } from "./inbox-light.js";
 import { taskInboxRoutes } from "./routes/task-inbox.js";
 import type { TaskInbox } from "./inbox-runner.js";
 import type { KesherServices } from "./services.js";
@@ -132,4 +133,23 @@ test("summaryTask drops exactly the always-present fields the InboxTaskSummary t
   const dropped: InboxSummaryDropped[] = ["allowedPaths", "forbiddenPaths", "check"];
   for (const k of dropped) assert.equal((s as Record<string, unknown>)[k], undefined, k);
   assert.equal(s.id, "t3");
+});
+
+test("Claude Code's cap stop notes (the longest they get) come through the summary list whole, so the phone row shows them", () => {
+  const notes: string[] = [];
+  const tokens = new ClaudeCapWatch({ maxTurns: 80, maxTokens: 2_000_000_000, sameFailureStop: 0 }, []).feed({ kind: "usage", id: "m1", tokens: 2_000_000_000 });
+  notes.push(tokens!.note);
+  const watch = new ClaudeCapWatch({ maxTurns: 80, maxTokens: 0, sameFailureStop: 10 }, ["x"]);
+  let failure: string | undefined;
+  for (let i = 0; i < 10; i++) {
+    watch.feed({ kind: "step", id: `b${i}`, step: { tool: "Bash", args: { command: `x${"y".repeat(300)}` } } });
+    failure = watch.feed({ kind: "toolResult", id: `b${i}`, error: "boom" })?.note ?? failure;
+  }
+  notes.push(failure!);
+  for (const note of notes) {
+    assert.ok(note.length <= SUMMARY_TEXT_CHARS, `${note.length} chars: ${note}`);
+    const s = summaryTask({ id: "t1", title: "T", status: "failed", note, lastFail: { at: 1, status: "failed", note } } as never) as unknown as { note: string; lastFail: { note: string } };
+    assert.equal(s.note, note);
+    assert.equal(s.lastFail.note, note);
+  }
 });

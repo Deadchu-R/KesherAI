@@ -309,7 +309,7 @@ export class ClaudeCapWatch {
     const key = `${cmd}\n${e.error.replace(/\d+/g, "#").replace(/\s+/g, " ").slice(0, 400)}`;
     const n = (this.fails.get(key) ?? 0) + 1;
     this.fails.set(key, n);
-    if (n >= this.caps.sameFailureStop) return { kind: "failure", note: `Stopped: the check "${cmd.slice(0, 80)}" failed ${n} times with the same error. Ask for a narrower task, or fix the cause and run it again.` };
+    if (n >= this.caps.sameFailureStop) return { kind: "failure", note: `Stopped: the check "${cmd.slice(0, 60)}" failed ${n} times with the same error. Ask for a narrower task, or fix the cause and run it again.` };
     return undefined;
   }
 }
