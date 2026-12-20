@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, parseTaskFile, pushAllowed, pushRef, resultFileText, routeTask, runCheckOf, taskFileText, validBranchName, validTaskId } from "./task-inbox.js";
+import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, parseTaskFile, pushAllowed, pushRef, resultFileText, routeTask, runCheckOf, stablePrefix, taskFileText, validBranchName, validTaskId } from "./task-inbox.js";
 
 const FILE = `---
 id: c-20261119-04
@@ -126,6 +126,17 @@ test("inbox: the prompt puts the task inside a marked block after KesherAI's rul
   const res = resultFileText({ ...p.spec, status: "done", runBy: "antigravity", branch: "agy/x", pushed: true, headSha: "abc", files: [{ path: "a.ts", added: 2, removed: 1 }], checks: [{ name: "paths", ok: true, note: "1 file" }] });
   assert.match(res, /status: done/);
   assert.match(res, /- a\.ts \(\+2 -1\)/);
+});
+
+test("inbox: two different tasks share a byte-identical prompt prefix, the task text comes last (r-77)", () => {
+  const p = parseTaskFile(FILE, "c-20261119-04", INBOX_DEFAULTS);
+  assert.ok("spec" in p);
+  const a = agentPrompt(p.spec, "agy/one");
+  const b = agentPrompt({ ...p.spec, title: "Other thing", goal: "something else entirely" }, "ocgo/two");
+  assert.ok(a.startsWith(stablePrefix()) && b.startsWith(stablePrefix()));
+  assert.doesNotMatch(stablePrefix(), /agy\/|ocgo\/|\d{4}-\d{2}-\d{2}|c-2026/);
+  assert.ok(a.indexOf("<task>") > stablePrefix().length);
+  assert.match(stablePrefix(), /checks in one command/);
 });
 
 test("inbox: a continuation's prompt starts with the handoff note and the branch it continues from", () => {
