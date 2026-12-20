@@ -166,7 +166,7 @@ export const CONNECTOR_LIMITS = {
 export const ASK_TOOL = {
     name: "kesher_ask",
     title: "Quick answer",
-    description: "Asks one of KesherAI's chat models a single question and returns a short text answer: {text, model, ms}. For quick decisions (a game move, a yes/no, a short line), not for coding: no task, branch or file is made. prefer auto (default) uses the local model while it may run (a small quick-answer model at any hour, a large one only in the night hours, never while a game runs), otherwise a free cloud model (then GhostCLI chat); local runs only on the local model; cloud never uses it. Up to 90 s; on {error: \"timeout\"} you may try once more. Do not send private data: the prompt may go to a cloud provider.",
+    description: "Asks one of KesherAI's chat models a single question and returns a short text answer: {text, model, ms}. For quick decisions (a game move, a yes/no, a short line), not for coding: no task, branch or file is made. prefer auto uses the local model while it may run (a small quick-answer model at any hour, a large one only in the night hours, never while a game runs), otherwise a free cloud model (then GhostCLI chat); local runs only on the local model; cloud never uses it. Without prefer it is phone: the CPU model, the GPU model only if already loaded, else a provider, never a local model during a game; the reason is in the model label. Up to 90 s; on {error: \"timeout\"} you may try once more. Do not send private data: the prompt may go to a cloud provider.",
     inputSchema: {
         type: "object",
         properties: {
@@ -174,7 +174,7 @@ export const ASK_TOOL = {
             system: { type: "string", maxLength: 2000, description: "Optional instructions (up to 2000 characters)." },
             maxTokens: { type: "integer", minimum: 1, maximum: 2000, description: "The longest answer in tokens (default 400)." },
             model: { type: "string", pattern: "^[\\w.:/@-]{1,120}$", description: "Optional: a model of the provider named in prefer (e.g. gpt-6.2-sol for codex, claude-sonnet-5 for ghostcli), or the local model's name with prefer local." },
-            prefer: { type: "string", pattern: "^[a-z][a-z0-9-]{1,39}$", description: "Where it may run (default auto): auto, local, cloud, or one provider by name, low reasoning and its own daily cap: codex, claude, ghostcli, gemini, opencode-go, nvidia-nim, freecloud, fc-mistral, fc-openrouter, fc-cloudflare, fc-zhipu (not antigravity)." },
+            prefer: { type: "string", pattern: "^[a-z][a-z0-9-]{1,39}$", description: "Where it may run (default phone): auto, local, cloud, phone (the CPU model, the GPU model only if already loaded, else a provider; the reason is in the model label), or one provider by name, low reasoning and its own daily cap: codex, claude, ghostcli, gemini, opencode-go, nvidia-nim, freecloud, fc-mistral, fc-openrouter, fc-cloudflare, fc-zhipu (not antigravity)." },
         },
         required: ["prompt"],
         additionalProperties: false,
@@ -417,7 +417,8 @@ export function parseConnectorQuery(x) {
             if (!prompt || system === null)
                 return null;
             const maxTokens = num(q.maxTokens);
-            const prefer = typeof q.prefer === "string" && /^[a-z][a-z0-9-]{1,39}$/.test(q.prefer) ? q.prefer : "auto";
+            // No choice from the caller: the phone router (r-20261220-19); a bad name stays "auto"; an explicit choice wins.
+            const prefer = q.prefer === undefined ? "phone" : typeof q.prefer === "string" && /^[a-z][a-z0-9-]{1,39}$/.test(q.prefer) ? q.prefer : "auto";
             const model = typeof q.model === "string" && /^[\w.:/@-]{1,120}$/.test(q.model) ? q.model : undefined;
             return { ...base, prompt, ...(system ? { system } : {}), ...(maxTokens ? { maxTokens: Math.min(maxTokens, CONNECTOR_LIMITS.askMaxTokens) } : {}), prefer, ...(model ? { model } : {}) };
         }
