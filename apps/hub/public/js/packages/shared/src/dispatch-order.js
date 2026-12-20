@@ -95,8 +95,8 @@ export function orderQueue(tasks, now) {
     });
 }
 /**
- * An executor's line (Roee 18.12: every executor, the same order): the user's queue taps first, then the urgent tasks,
- * then by category (`TASK_CATEGORIES`: 0a, 0b, 0c, 1 … 17; no category last), then the dispatcher's rank, then the
+ * An executor's line (Roee 18.12: every executor, the same order): the user's queue taps first, then by category (urgent only first inside one)
+ * (`TASK_CATEGORIES`: 0a, 0b, 0c, 1 … 17; no category last), then the dispatcher's rank, then the
  * oldest, then the order given. So a new 0a task goes before 200 waiting redesign tasks, not after them.
  *
  * @param tasks - The waiting tasks, in the queue file's order.
@@ -107,8 +107,8 @@ export function lineOrder(tasks) {
     return tasks
         .map((t, i) => ({ t, i }))
         .sort((a, b) => Number(!!b.t.tapped) - Number(!!a.t.tapped) ||
-        Number(!!b.t.urgent) - Number(!!a.t.urgent) ||
         categoryRank(a.t.category) - categoryRank(b.t.category) ||
+        Number(!!b.t.urgent) - Number(!!a.t.urgent) ||
         (a.t.rank ?? Number.POSITIVE_INFINITY) - (b.t.rank ?? Number.POSITIVE_INFINITY) ||
         at(a.t) - at(b.t) ||
         a.i - b.i)
@@ -123,7 +123,7 @@ export function lineOrder(tasks) {
  */
 export function lineReason(t, place, executor) {
     const c = t.category ? TASK_CATEGORY_NAMES[t.category] : undefined;
-    const why = t.tapped ? { he: "הוכנס לתור ביד", en: "queued by hand" } : t.urgent ? { he: "דחוף", en: "urgent" } : c && t.category ? { he: `קטגוריה ${t.category} ${c.he}`, en: `category ${t.category} ${c.en}` } : { he: "בלי קטגוריה", en: "no category" };
+    const why = t.tapped ? { he: "הוכנס לתור ביד", en: "queued by hand" } : c && t.category ? { he: `קטגוריה ${t.category} ${c.he}${t.urgent ? ", דחוף" : ""}`, en: `category ${t.category} ${c.en}${t.urgent ? ", urgent" : ""}` } : t.urgent ? { he: "דחוף", en: "urgent" } : { he: "בלי קטגוריה", en: "no category" };
     const head = place === 1 ? { he: "הבא", en: "Next" } : { he: `#${place}`, en: `#${place}` };
     return { he: `${head.he} בתור של ${executor}: ${why.he}`, en: `${head.en} in ${executor}'s line: ${why.en}` };
 }

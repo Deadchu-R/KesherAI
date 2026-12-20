@@ -20,7 +20,7 @@ import { AGENT_STATES, ATTENTION_REASONS } from "./agent-board.js";
  * ignore a repeat (`research` returns the number it already made, `research-move` and `cancel` set a state). `add`,
  * `action`, `approve` and `job-action` are never repeated by the hub: the first may have been done.
  */
-export const CONNECTOR_RETRY_OPS = ["tasks", "task", "quotas", "agents", "approvals", "batch-items", "batch-plan", "batch-get", "jobs", "tool-list", "research", "research-move", "cancel", "update", "quick-large"];
+export const CONNECTOR_RETRY_OPS = ["tasks", "task", "quotas", "agents", "night", "approvals", "batch-items", "batch-plan", "batch-get", "jobs", "tool-list", "research", "research-move", "cancel", "update", "quick-large"];
 /** The ops that change something on the PC (the rest only read). A timeout on one of these leaves the outcome unknown. */
 export const CONNECTOR_WRITE_OPS = ["add", "research", "research-move", "cancel", "action", "approve", "job-action", "tool-call", "tool-job", "batch-claim", "batch-done", "update-act", "quick-large"];
 /**
@@ -46,8 +46,8 @@ export function sentUnconfirmed(op, why = "") {
     return { state: "sent_unconfirmed", repeatSafe, text: `Sent to the PC, not yet confirmed as received${cause ? ` (${cause})` : ""}. ${next}` };
 }
 /** The reads the PC's fast lane may answer from their last good answer while a fresh one is slow. */
-export const CONNECTOR_LANE_OPS = ["tasks", "task", "quotas", "agents", "jobs", "update"];
-export const CONNECTOR_OPS = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action", "tool-list", "tool-call", "tool-job", "update", "update-act", "ask", "quick-large"];
+export const CONNECTOR_LANE_OPS = ["tasks", "task", "quotas", "agents", "night", "jobs", "update"];
+export const CONNECTOR_OPS = ["tasks", "task", "quotas", "agents", "night", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action", "tool-list", "tool-call", "tool-job", "update", "update-act", "ask", "quick-large"];
 /**
  * The ops the Gemini connector sends (its `kesher_batch_claim` / `kesher_batch_done`, gemini-batch-claim.ts, and
  * `kesher_batch_get` / the batch link, gemini-batch-remote.ts), not the Claude connector: they only mark copied items
@@ -59,9 +59,9 @@ export const CONNECTOR_ACTIONS = ["run", "queue", "unqueue", "stop", "assign", "
 /** A task's model as the connector may set it (`model` action; empty = the executor's setting; Codex: `<model>@<effort>`). */
 export const CONNECTOR_MODEL = /^[\w.:/@-]{0,80}$/;
 /** Executors a new task may name (`auto`: the PC's own routing, the same as "+ Task"). */
-export const CONNECTOR_EXECUTORS = ["auto", "antigravity", "local", "opus", "gemini", "opencode", "ghostcli", "gemini-code", "codex"];
+export const CONNECTOR_EXECUTORS = ["auto", "antigravity", "local", "opus", "gemini", "opencode", "ghostcli", "gemini-code", "codex", "claude", "claude-code"];
 /** Who may do a `kesher_add_code` task (the executors of the task inbox that write code). */
-export const CODE_EXECUTORS = ["auto", "antigravity", "local", "opencode", "ghostcli", "gemini-code", "claude", "codex"];
+export const CODE_EXECUTORS = ["auto", "antigravity", "local", "opencode", "ghostcli", "gemini-code", "claude", "claude-code", "codex"];
 /** The most allowed paths one `kesher_add_code` task names. */
 export const CODE_PATHS_MAX = 20;
 /** A path (or glob) the connector may name: plain characters only (no spaces, quotes, `~`, backslash, `;`, `,` or braces). */
@@ -303,6 +303,7 @@ export function parseConnectorQuery(x) {
             return typeof q.taskId === "string" && ID.test(q.taskId) ? { ...base, taskId: q.taskId } : null;
         case "quotas":
         case "agents":
+        case "night":
             return base;
         case "add": {
             const title = str(q.title, 200).trim();
@@ -314,11 +315,14 @@ export function parseConnectorQuery(x) {
                 // kesher_add_code: the extra fields are checked here, on the hub before sealing and on the PC after opening (a bad one refuses the query).
                 if (codeArgsFault({ ...(q.paths !== undefined ? { paths: q.paths } : {}), ...(q.check !== undefined ? { check: q.check } : {}), ...(q.maxFiles !== undefined ? { max_files: q.maxFiles } : {}), ...(q.risk !== undefined ? { risk: q.risk } : {}) }))
                     return null;
-                const codeExecutor = CODE_EXECUTORS.find((e) => e === q.executor) ?? "auto";
+                const picked = CODE_EXECUTORS.find((e) => e === q.executor) ?? "auto";
+                // `claude-code` is Claude Code's name in the connector; the inbox calls it `claude`.
+                const codeExecutor = picked === "claude-code" ? "claude" : picked;
                 const check = typeof q.check === "string" ? q.check.trim().slice(0, 300) : "";
                 return { ...base, title, goal: goal || title, executor: codeExecutor, kind: "code", ...(check ? { check } : {}), ...(Array.isArray(q.paths) && q.paths.length ? { paths: [...new Set(q.paths)] } : {}), ...(typeof q.maxFiles === "number" ? { maxFiles: q.maxFiles } : {}), ...(q.risk ? { risk: q.risk } : {}) };
             }
-            const executor = CONNECTOR_EXECUTORS.find((e) => e === q.executor) ?? "auto";
+            const found = CONNECTOR_EXECUTORS.find((e) => e === q.executor) ?? "auto";
+            const executor = found === "claude-code" ? "claude" : found;
             return { ...base, title, goal: goal || title, executor, ...(q.kind === "design" ? { kind: "design" } : {}) };
         }
         case "research": {

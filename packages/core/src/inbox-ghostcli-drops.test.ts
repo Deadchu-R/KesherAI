@@ -128,8 +128,8 @@ test("ghostcli: a task marked sensitive at intake is never sent to GhostCLI, so 
       await inbox.idle();
     }
     const t = await inbox.task(id);
-    assert.equal(t.runBy, "ghostcli");
-    assert.equal(t.movedFrom, undefined);
+    assert.equal(t.runBy, "claude");
+    assert.equal(t.movedFrom?.from, "ghostcli", "moved to Claude Code (r-20261220-64), never run on GhostCLI");
     assert.equal(runs.length, 0, "GhostCLI refuses it before any run");
   } finally {
     rmSync(root, { recursive: true, force: true });

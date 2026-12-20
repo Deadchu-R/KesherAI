@@ -38,6 +38,18 @@ export function keepsFailing(runs, now) {
 }
 /** The most times a task moves without having started anywhere in between (no endless juggling). */
 export const MAX_QUOTA_MOVES = 3;
+/**
+ * Whether an automatic move (quota failover, rescue, stale move, handoff) may not target this executor: Antigravity needs
+ * the owner's OK for every run, so nothing moves a task TO it by itself, even when GhostCLI is down (r-20261220-65).
+ * A task that finds no other executor waits, and its note says why ({@link NO_AUTO_ANTIGRAVITY}).
+ *
+ * @param to - The executor a move would target.
+ */
+export function noAutoMoveTo(to) {
+    return to === "antigravity";
+}
+/** The note a waiting task shows (board and phone) when only Antigravity is left: it waits instead of moving there. */
+export const NO_AUTO_ANTIGRAVITY = "Waits: Antigravity needs your OK for every run, so nothing moves there by itself; it goes to another executor when one has room, or ask the lead chat.";
 /** Statuses of a task that has not started (or stopped on its quota) and may move. */
 const MOVABLE = new Set(["waiting", "queued", "deferred-quota"]);
 /**
@@ -121,7 +133,7 @@ export function pickFailover(t, rooms, s) {
         return { action: "stay", why: "its executor has quota" };
     const back = here.until;
     const handPicked = t.executor !== "auto";
-    const ok = failoverOrder(t, s).filter((to) => to !== t.runBy && to !== t.movedFrom?.from && !t.movedFrom?.via?.includes(to) && !failoverBlock(t, to, rooms[to]));
+    const ok = failoverOrder(t, s).filter((to) => !noAutoMoveTo(to) && to !== t.runBy && to !== t.movedFrom?.from && !t.movedFrom?.via?.includes(to) && !failoverBlock(t, to, rooms[to]));
     // The one with the most quota left first; a target that waits for the user's Run tap comes after those that start by
     // themselves; the settings' order breaks ties (the sort is stable).
     const rank = (to) => (rooms[to]?.needsTap ? -1 : 0) + (rooms[to]?.left ?? 0.5);
@@ -131,7 +143,7 @@ export function pickFailover(t, rooms, s) {
             return { action: "ask", to, ...(back ? { back } : {}) };
         return { action: "move", to, ...(back ? { back } : {}) };
     }
-    return { action: "stay", why: "no other executor has quota and may take it" };
+    return { action: "stay", why: rooms.antigravity?.open && failoverOrder(t, s).includes("antigravity") ? NO_AUTO_ANTIGRAVITY : "no other executor has quota and may take it" };
 }
 /** Default hours an Antigravity task may wait for the user's Run tap before it moves to an automatic executor (Roee, 30.11). */
 export const STALE_RUN_DEFAULT_HOURS = 12;
