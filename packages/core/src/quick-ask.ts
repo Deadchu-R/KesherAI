@@ -198,6 +198,8 @@ export interface QuickAskDeps {
   localModel: (choice?: LocalChoice) => string | { error: string } | undefined | Promise<string | { error: string } | undefined>;
   /** The cloud chat models to try, in order (each a registry id). */
   cloudModels: () => string[];
+  /** A cloud model's provider whose quota is out now (its name), else undefined; such a model is skipped for a phone question. */
+  cloudQuotaOut?: (id: string) => string | undefined;
   /**
    * One provider by name (prefer "<provider>"): its runner, or why it may not answer now (unknown, off, signed out, its
    * limit or quota reached; `used` is today's count of its quick answers). `model` is the caller's model of that
@@ -422,9 +424,13 @@ export class QuickAsk {
    */
   async pickPhone(): Promise<{ models: Array<{ id: string; local: boolean }>; why?: string; reason: string }> {
     const p = await this.deps.phone?.().catch(() => undefined);
-    const cloud = [...new Set(this.deps.cloudModels().filter(Boolean))].map((id) => ({ id, local: false }));
-    if (!p) return { models: cloud, reason: "provider", ...(cloud.length ? {} : { why: "No cloud chat model is set up (Settings › Free cloud helpers, or GhostCLI)." }) };
-    const r = routePhoneQuestion({ ...p.state, providers: cloud.length });
+    const all = [...new Set(this.deps.cloudModels().filter(Boolean))];
+    // A provider whose quota is out is skipped, and the reason says so.
+    const quotaOut = [...new Set(all.map((id) => this.deps.cloudQuotaOut?.(id)).filter((x): x is string => !!x))];
+    const cloud = all.filter((id) => !this.deps.cloudQuotaOut?.(id)).map((id) => ({ id, local: false }));
+    const out = quotaOut.length ? `quota out: ${quotaOut.join(", ")}` : "";
+    if (!p) return { models: cloud, reason: out ? `provider; ${out}` : "provider", ...(cloud.length ? {} : { why: all.length ? `No cloud model with quota left (${out}).` : "No cloud chat model is set up (Settings › Free cloud helpers, or GhostCLI)." }) };
+    const r = routePhoneQuestion({ ...p.state, providers: cloud.length, quotaOut });
     const local = r.to === "cpu" ? p.cpuId : r.to === "gpu" ? p.gpuId : undefined;
     // A local choice that fails hands over to the providers (the loop moves on before any text came out).
     const models = local ? [{ id: local, local: true }, ...cloud] : r.to === "provider" ? cloud : [];

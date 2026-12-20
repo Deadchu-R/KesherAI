@@ -29,3 +29,12 @@ test("phone route: nothing available says so", () => {
   assert.equal(r.to, "none");
   assert.match(r.reason, /no provider/);
 });
+
+test("phone route: a provider whose quota is out is named in the reason", () => {
+  const r = routePhoneQuestion({ game: false, providers: 1, quotaOut: ["claude"] });
+  assert.equal(r.to, "provider");
+  assert.match(r.reason, /quota out: claude/);
+  const none = routePhoneQuestion({ game: false, providers: 0, quotaOut: ["claude", "gemini"] });
+  assert.equal(none.to, "none");
+  assert.match(none.reason, /quota out: claude, gemini; no provider with quota left/);
+});

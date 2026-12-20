@@ -258,3 +258,17 @@ test("quick ask: prefer phone uses a loaded GPU model, never loads it by day, an
   const game = await q({ cpu: { loaded: true, allowedToLoad: true }, game: true }).ask(ask);
   assert.ok(game.ok && game.text === "cloud" && /game/.test(game.model));
 });
+
+test("quick ask prefer phone: a provider whose quota is out is skipped and the answer says so", async () => {
+  const turns: Record<string, ModelTurn> = { "freecloud/auto": turnOf({ text: "READY" }), "claude/sonnet": turnOf({ text: "claude" }) };
+  const q = new QuickAsk(deps({ turns, cloudModels: () => ["claude/sonnet", "freecloud/auto"], cloudQuotaOut: (id) => (id.startsWith("claude/") ? "claude" : undefined) }));
+  const r = await q.ask({ prompt: "x", maxTokens: 10, prefer: "phone" });
+  assert.equal(r.ok, true);
+  if (r.ok) {
+    assert.match(r.model, /^freecloud\/auto \(provider; quota out: claude\)$/);
+  }
+  const all = new QuickAsk(deps({ turns, cloudModels: () => ["claude/sonnet"], cloudQuotaOut: () => "claude" }));
+  const none = await all.ask({ prompt: "x", maxTokens: 10, prefer: "phone" });
+  assert.equal(none.ok, false);
+  if (!none.ok) assert.match(none.error, /quota/);
+});

@@ -29,6 +29,16 @@ export const QUICK_CANNOT: Readonly<Record<string, string>> = {
 /** The inbox's executors whose usage limit holds back each provider's quick asks. */
 const LIMIT_KEYS: Readonly<Record<string, readonly string[]>> = { "opencode-go": ["opencode"], gemini: ["gemini", "gemini-code"], ghostcli: ["ghostcli"], claude: ["claude"] };
 
+/**
+ * The inbox executors whose usage limit holds back a provider's quick asks.
+ *
+ * @param provider - The provider id (the part of a model id before the slash).
+ * @returns The executor names (none for a provider with no limit memory).
+ */
+export function limitKeysOf(provider: string): readonly string[] {
+  return LIMIT_KEYS[provider] ?? [];
+}
+
 /** What {@link namedQuick} needs from the server. */
 export interface NamedQuickDeps {
   /** The registry's chat models (ids `<provider>/<model>`). */

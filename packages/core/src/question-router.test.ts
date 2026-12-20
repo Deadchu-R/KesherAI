@@ -107,3 +107,16 @@ test("a code change creates a task and a quota question uses the quota data", as
   assert.equal(q.route, "rules");
   assert.match(q.answer, /40%/);
 });
+
+test("the cloud answer carries the model and the phone route's reason; the stronger button is passed on", async () => {
+  const seen: Array<boolean | undefined> = [];
+  const app = Fastify();
+  await askRouterRoutes(app, inboxOf(), {
+    env: () => ({ cpuReady: false, gpuLoaded: false, gameRunning: false }),
+    cloud: async (_s, _u, _sig, stronger) => (seen.push(stronger), { text: "t21 is running", model: "freecloud/auto (provider; quota out: claude)" }),
+  });
+  const j = (await app.inject({ method: "POST", url: "/api/ask", payload: { q: "hello there" } })).json() as { answeredBy?: string };
+  assert.equal(j.answeredBy, "freecloud/auto (provider; quota out: claude)");
+  await app.inject({ method: "POST", url: "/api/ask", payload: { q: "hello there", stronger: true } });
+  assert.deepEqual(seen, [false, true]);
+});

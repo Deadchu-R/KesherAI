@@ -108,7 +108,7 @@ import { TrainingRunner } from "./training-runner.js";
 import { FreeCloudPool, FreeCloudPoolProvider, FREE_POOL_PROVIDER, freeCloudFactory } from "./free-cloud.js";
 import { quickChatTools } from "./chat-tools-quick.js";
 import { changeQuickLarge, QUICK_SMALL_MAX_BYTES, QuickAsk, quickLocalAllowed } from "./quick-ask.js";
-import { namedQuick } from "./quick-named.js";
+import { limitKeysOf, namedQuick } from "./quick-named.js";
 import { claudeEnv, fileExists as claudeFileExists, findClaude, runClaudeAsk } from "./claude-exec.js";
 import { QUICK_DEVICES, QUICK_PROVIDER, QuickEngines, type QuickDevice } from "./quick-engines.js";
 import { FREE_PROVIDER_IDS, freeProvider } from "./free-cloud-catalog.js";
@@ -1444,6 +1444,12 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       };
     },
     cloudModels: () => [`${FREE_POOL_PROVIDER}/auto`, ...(config.activeModels.chat && !isLocalModel(config.activeModels.chat) ? [config.activeModels.chat] : [])],
+    // A provider whose usage limit is remembered (the inbox's limit memory) is skipped for a phone question.
+    cloudQuotaOut: (id) => {
+      const provider = id.split("/")[0] ?? id;
+      const keys = limitKeysOf(provider);
+      return keys.length && taskInbox.limitsView().some((l) => keys.includes(l.provider)) ? provider : undefined;
+    },
     // prefer "<provider>" (Roee 14.12: every provider answers quick asks, as Codex does for the Bootkeh simulations).
     named: namedQuick({
       chatModels: async () => (await registry.listAllModels()).models.filter((m) => m.category === "chat" && !m.providerId.startsWith("device-")).map((m) => m.id),
