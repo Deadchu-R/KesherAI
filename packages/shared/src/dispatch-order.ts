@@ -171,8 +171,8 @@ export interface LineInput {
 }
 
 /**
- * An executor's line (Roee 18.12: every executor, the same order): the user's queue taps first, then by category (urgent only first inside one),
- * then by category (`TASK_CATEGORIES`: 0a, 0b, 0c, 1 … 17; no category last), then the dispatcher's rank, then the
+ * An executor's line (Roee 18.12: every executor, the same order): the user's queue taps first, then by category (urgent only first inside one)
+ * (`TASK_CATEGORIES`: 0a, 0b, 0c, 1 … 17; no category last), then the dispatcher's rank, then the
  * oldest, then the order given. So a new 0a task goes before 200 waiting redesign tasks, not after them.
  *
  * @param tasks - The waiting tasks, in the queue file's order.

@@ -44,3 +44,7 @@ test("claude pull: a task moved off GhostCLI after a run counts as GhostCLI-fail
 test("claude pull: switch off, nothing is pulled", () => {
   assert.equal(pickClaudePull([cand(task("a")), cand(task("b", { runBy: "ghostcli", status: "failed" }))], false, NOW), undefined);
 });
+
+test("claude pull: a code task waiting in Claude's own agent (opus) may be pulled (r-20261220-10)", () => {
+  assert.equal(claudeMayPull(cand(task("a", { runBy: "opus" })), NOW), true);
+});

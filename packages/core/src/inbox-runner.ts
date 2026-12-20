@@ -1637,8 +1637,8 @@ export class TaskInbox {
   }
 
   /**
-   * An executor's queued task ids in line order ({@link lineOrder}, Roee 18.12): the taps and urgent tasks, then by
-   * category, then the dispatcher's rank (D4), then the oldest created (Roee, 2026-11-22). A task the dispatcher has not
+   * An executor's queued task ids in line order ({@link lineOrder}, Roee 18.12): the taps, then by category (an urgent
+   * task goes first only inside its category, r-20261220-10), then the dispatcher's rank (D4), then the oldest created (Roee, 2026-11-22). A task the dispatcher has not
    * ranked yet still gets its category's place, not the end of the line.
    */
   private ordered(ex: QueueExecutor): string[] {
@@ -1681,8 +1681,8 @@ export class TaskInbox {
     const can = this.saved.tasks.filter(pred);
     const first = can[0];
     if (!first) return undefined;
-    // Every executor's line goes by category (Roee 18.12): the user's own "Queue" tap and urgent tasks first, then
-    // 0a, 0b, 0c, 1 … 17, the dispatcher's rank inside one category, then the oldest (lineOrder).
+    // Every executor's line goes by category (Roee 18.12): the user's own "Queue" tap first, then
+    // 0a, 0b, 0c, 1 … 17 (urgent first inside one category), the dispatcher's rank, then the oldest (lineOrder).
     const best = this.inLineOrder(can)[0] ?? first;
     if (best !== first && this.dc.on && !this.userNext.has(best.id)) this.logOrder(best.id);
     return best;
