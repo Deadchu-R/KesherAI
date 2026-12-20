@@ -3383,6 +3383,7 @@ export class TaskInbox {
     const ok = safeForRelay(t).ok && !scanDiff(researchQuestion(t).split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length;
     const order = ok ? await this.ghostcliOrder(c, t.model) : [];
     if (!order.length) {
+      if (!ok) return this.moveToClaude(t, `not sent to GhostCLI: the task's text looks sensitive${relayRuleMark(t, researchQuestion(t), this.d.me)}`, { tag: "privacy" });
       Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: ok ? "GhostCLI has no model to offer now (check its key in Settings > Connections)." : `Not sent to GhostCLI: the task's text looks sensitive${relayRuleMark(t, researchQuestion(t), this.d.me)}.` });
       this.rememberFail(t, "failed", this.now());
       await this.save();
@@ -3468,7 +3469,12 @@ export class TaskInbox {
       order = relayOk ? await this.ghostcliOrder(c, t.model) : [];
       if (!order.length) {
         // GhostCLI cannot take it: its prompt holds sensitive content, or no GhostCLI key or model is there.
-        t.note = relayOk ? "GhostCLI has no model to offer now (check its key in Settings > Connections)." : `Not sent to GhostCLI: the task's text looks sensitive (the privacy scan found something)${relayRuleMark(t, prompt, this.d.me)}.`;
+        if (!relayOk) {
+          // Security tasks go to Claude (Roee): the block reason stays in the note, the new route is named there.
+          await this.moveToClaude(t, `not sent to GhostCLI: the task's text looks sensitive (the privacy scan found something)${relayRuleMark(t, prompt, this.d.me)}`, { tag: "privacy" });
+          return;
+        }
+        t.note = "GhostCLI has no model to offer now (check its key in Settings > Connections).";
         t.status = "failed";
         t.endedAt = this.now();
         this.rememberFail(t, "failed", this.now());
@@ -7312,6 +7318,8 @@ export class TaskInbox {
     delete t.moves;
     if (t.model && !this.offersModel(to, t.model)) delete t.model;
     delete t.retryAt;
+    // The old failure (a privacy stop of another provider) must not follow the task to its new executor.
+    delete t.failure;
     t.status = to === "antigravity" || to === "gemini" || to === "opencode" || to === "ghostcli" || to === "gemini-code" || to === "claude" || to === "codex" ? "waiting" : "queued";
     // A partial attempt's branch stays: the next attempt continues from it (resumeRef).
     if (!(t.headSha && t.branch.endsWith("-partial") && (to === "opencode" || to === "ghostcli" || to === "gemini-code" || to === "antigravity" || to === "claude" || to === "codex"))) t.branch = branchFor(t, to);

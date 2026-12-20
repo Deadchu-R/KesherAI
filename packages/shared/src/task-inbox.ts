@@ -369,9 +369,15 @@ export function safeForRelay(t: SensitivityInput & { sensitivity?: unknown }): {
   // `!== undefined`: an empty path ("") is found too, and it is falsy.
   if (bad !== undefined) return { ok: false, why: `its paths touch a sensitive or unlimited area (${bad || "an empty path"})` };
   const mark = storedSensitivity(t);
-  if (mark.level === "sensitive") return { ok: false, why: `it is marked sensitive (${mark.reasons.join(", ").slice(0, 120)})` };
+  // Words that only describe security work (OAuth, token storage, a credentials manager) do not block the relay: real
+  // secrets are caught by the caller's privacy scan and the leak guard. Words naming a secret itself still block.
+  const hard = mark.reasons.filter((r) => !r.startsWith("word: ") || RELAY_HARD_WORD.test(r));
+  if (mark.level === "sensitive" && hard.length) return { ok: false, why: `it is marked sensitive (${hard.join(", ").slice(0, 120)})` };
   return { ok: true };
 }
+
+/** Security words that name a secret itself (a password, a private key); the relay refuses them even without a scan hit. */
+const RELAY_HARD_WORD = /password|passphrase|passcode|private key|ssh key|secret|signing key|encryption key|access key|סיסמ|הצפנ/i;
 
 /** The task's stored sensitivity, or (no valid stored mark) the one worked out now. */
 function storedSensitivity(t: SensitivityInput & { sensitivity?: unknown }): TaskSensitivity {
