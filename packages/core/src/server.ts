@@ -1597,6 +1597,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     researchAgents: { outbox: () => geminiReader.researchOutbox(), leases: (events) => geminiReader.leaseEvents(events) },
     addTask: (t) => taskInbox.add(t.executor === "gemini" ? { ...t, kind: "research" } : t),
     codeLimits: () => ({ allowedPaths: config.taskInbox.allowedPaths ?? [], forbiddenPaths: config.taskInbox.forbiddenPaths ?? [] }),
+    projects: () => taskInbox.projects(),
+    setProject: (name, folder) => taskInbox.setProject(name, folder),
     geminiBatch: { list: async () => services.geminiBatches!.list(), build: async (sel) => services.geminiBatches!.build(sel), claim: async (a) => services.geminiBatches!.claim(a), finish: async (a) => services.geminiBatches!.finish(a), get: async (a) => services.geminiBatches!.get(a) },
     // One at a time, and the same topic within 30 minutes gives the number it already has (a call that timed out may have queued it).
     addResearch: (r) =>

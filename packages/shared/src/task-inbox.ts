@@ -653,6 +653,11 @@ export interface InboxTaskSpec {
   standing?: boolean;
   /** For a standing copy: the template task it was copied from (none: the "what to research next" template). */
   standingOf?: string;
+  /**
+   * An outside project (a name in the project registry, outside-projects.ts): the task runs in that project's folder and
+   * never touches KesherAI's own files. Absent: a KesherAI task.
+   */
+  project?: string;
   goal: string;
   readFirst?: string;
   acceptance?: string;

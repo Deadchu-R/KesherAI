@@ -205,9 +205,12 @@ export interface HubClientDeps {
    * "+ Task" for the Claude connector (inbox-runner.ts `add`): only reached while the `connector` opt-in is on
    * (hub-connector.ts).
    */
-  addTask?: (t: { title: string; goal: string; executor: string; acceptance?: string; size?: string; kind?: string; risk?: string; check?: string; paths?: string[]; maxFiles?: number }) => Promise<InboxTaskView>;
+  addTask?: (t: { title: string; goal: string; executor: string; acceptance?: string; size?: string; kind?: string; risk?: string; check?: string; paths?: string[]; maxFiles?: number; project?: string }) => Promise<InboxTaskView>;
   /** The task inbox settings' paths, for the connector's `kesher_add_code` (connector-code.ts). */
   codeLimits?: () => { allowedPaths: string[]; forbiddenPaths: string[] };
+  /** The outside project list for the connector's `kesher_projects` (outside-projects.ts). */
+  projects?: ConnectorDeps["projects"];
+  setProject?: ConnectorDeps["setProject"];
   /** The Designs tab's bulk copy for Gemini, for the connector's `kesher_batch_items` / `kesher_batch_plan` (gemini-batch.ts). */
   geminiBatch?: ConnectorDeps["geminiBatch"];
   /** The connector's research kinds, move and cancel (see {@link ConnectorDeps}). */
@@ -588,6 +591,8 @@ export class HubClient {
         ...(deps.setModel ? { setModel: deps.setModel } : {}),
         ...(deps.addTask ? { addTask: deps.addTask } : {}),
         ...(deps.codeLimits ? { codeLimits: deps.codeLimits } : {}),
+        ...(deps.projects ? { projects: deps.projects } : {}),
+        ...(deps.setProject ? { setProject: deps.setProject } : {}),
         ...(deps.addResearch ? { addResearch: deps.addResearch } : {}),
         ...(deps.geminiBatch ? { geminiBatch: deps.geminiBatch } : {}),
         ...(deps.researchModes ? { researchModes: deps.researchModes } : {}),

@@ -25,6 +25,7 @@ export interface CodeAddInput {
   check?: string;
   paths?: string[];
   maxFiles: number;
+  project?: string;
 }
 
 /** The plan: refused with a reason, or the task to add and what the Gemini code chat will do with it. */
@@ -54,7 +55,7 @@ export function planCodeTask(q: ConnectorQuery, limits: CodeLimits): CodePlan {
   const title = q.title ?? "";
   const goal = q.goal ?? title;
   const executor = q.executor ?? "auto";
-  const input: CodeAddInput = { title, goal, executor, kind: "code", risk, ...(q.check ? { check: q.check } : {}), ...(paths.length ? { paths } : {}), maxFiles };
+  const input: CodeAddInput = { title, goal, executor, kind: "code", risk, ...(q.check ? { check: q.check } : {}), ...(paths.length ? { paths } : {}), maxFiles, ...(q.project ? { project: q.project } : {}) };
   const el = chatCodeEligible({ id: "draft", title, goal, kind: "code", status: "waiting", risk, allowedPaths: paths.length ? paths : limits.allowedPaths, forbiddenPaths: limits.forbiddenPaths, maxFiles, check: q.check ?? "" });
   if (executor === "gemini-code" && !el.ok) return { ok: false, text: `Not queued: this task is not eligible for the Gemini code chat (${el.why}). Change the task (risk low, at most ${CODE_LIMITS.maxFiles} files, narrow paths, no security or private-data topics) or pick another executor.` };
   return { ok: true, input, gemini: el.ok ? { eligible: true } : { eligible: false, why: el.why } };

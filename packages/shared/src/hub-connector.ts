@@ -19,7 +19,7 @@ import type { StepNote } from "./task-steps.js";
 import { AGENT_STATES, ATTENTION_REASONS, type AgentState, type AttentionReason } from "./agent-board.js";
 
 /** What the connector may ask a PC for (anything else is refused before it is sealed, and again on the PC). */
-export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "add" | "research" | "action" | "approvals" | "approve" | "batch-items" | "batch-plan" | "research-move" | "cancel" | "batch-claim" | "batch-done" | "batch-get" | "jobs" | "job-action" | "tool-list" | "tool-call" | "tool-job" | "update" | "update-act" | "ask" | "quick-large";
+export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "add" | "research" | "action" | "approvals" | "approve" | "batch-items" | "batch-plan" | "research-move" | "cancel" | "batch-claim" | "batch-done" | "batch-get" | "jobs" | "job-action" | "tool-list" | "tool-call" | "tool-job" | "update" | "update-act" | "ask" | "quick-large" | "projects";
 
 /**
  * The ops the hub may send a second time after a try without an answer: reads (nothing changes) and the ones that
@@ -66,7 +66,7 @@ export function sentUnconfirmed(op: ConnectorOp, why = ""): SentUnconfirmed | nu
 /** The reads the PC's fast lane may answer from their last good answer while a fresh one is slow. */
 export const CONNECTOR_LANE_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "jobs", "update"];
 
-export const CONNECTOR_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action", "tool-list", "tool-call", "tool-job", "update", "update-act", "ask", "quick-large"];
+export const CONNECTOR_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action", "tool-list", "tool-call", "tool-job", "update", "update-act", "ask", "quick-large", "projects"];
 
 /**
  * The ops the Gemini connector sends (its `kesher_batch_claim` / `kesher_batch_done`, gemini-batch-claim.ts, and
@@ -224,6 +224,9 @@ export interface ConnectorQuery {
   paths?: string[];
   maxFiles?: number;
   risk?: CodeRisk;
+  /** `add`: the outside project the task belongs to (a name from the project registry). `projects`: `project` + `folder` add one; none lists them. */
+  project?: string;
+  folder?: string;
   /** `batch-plan` / `batch-items` ("Copy many for Gemini"): which items (the keys `<kind>:<id>` in `ids` win; else `kinds` and a scope, with `category` for "category"). */
   scope?: "all" | "waiting" | "category";
   kinds?: Array<"design" | "research" | "deep" | "code">;
@@ -571,6 +574,9 @@ const optNum = <K extends string>(k: K, v: unknown): Partial<Record<K, number>> 
   return n !== undefined ? ({ [k]: n } as Record<K, number>) : {};
 };
 
+/** A project name of the registry: letters, digits, space, dot, dash, underscore. */
+export const PROJECT_NAME = /^\w[\w .-]{0,59}$/;
+
 /**
  * Checks a query (on the PC after opening it, and on the hub before sealing it).
  *
@@ -596,7 +602,15 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
     case "quotas":
     case "agents":
       return base;
+    case "projects": {
+      const project = typeof q.project === "string" && PROJECT_NAME.test(q.project.trim()) ? q.project.trim() : undefined;
+      const folder = typeof q.folder === "string" ? q.folder.replace(/\p{Cc}/gu, "").trim().slice(0, 300) : "";
+      if (q.project !== undefined && !project) return null;
+      return { ...base, ...(project ? { project } : {}), ...(project && folder ? { folder } : {}) };
+    }
     case "add": {
+      const project = typeof q.project === "string" && PROJECT_NAME.test(q.project.trim()) ? q.project.trim() : undefined;
+      if (typeof q.project === "string" && q.project.trim() && !project) return null;
       const title = str(q.title, 200).trim();
       // The goal keeps its lines (other control characters become spaces).
       const goal = (typeof q.goal === "string" ? q.goal : "").replace(/\p{Cc}/gu, (c) => (c === "\n" || c === "\t" ? c : " ")).slice(0, CONNECTOR_LIMITS.goalChars).trim();
@@ -606,10 +620,10 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
         if (codeArgsFault({ ...(q.paths !== undefined ? { paths: q.paths } : {}), ...(q.check !== undefined ? { check: q.check } : {}), ...(q.maxFiles !== undefined ? { max_files: q.maxFiles } : {}), ...(q.risk !== undefined ? { risk: q.risk } : {}) })) return null;
         const codeExecutor = CODE_EXECUTORS.find((e) => e === q.executor) ?? "auto";
         const check = typeof q.check === "string" ? q.check.trim().slice(0, 300) : "";
-        return { ...base, title, goal: goal || title, executor: codeExecutor, kind: "code" as const, ...(check ? { check } : {}), ...(Array.isArray(q.paths) && q.paths.length ? { paths: [...new Set(q.paths as string[])] } : {}), ...(typeof q.maxFiles === "number" ? { maxFiles: q.maxFiles } : {}), ...(q.risk ? { risk: q.risk as CodeRisk } : {}) };
+        return { ...base, title, goal: goal || title, executor: codeExecutor, kind: "code" as const, ...(check ? { check } : {}), ...(Array.isArray(q.paths) && q.paths.length ? { paths: [...new Set(q.paths as string[])] } : {}), ...(typeof q.maxFiles === "number" ? { maxFiles: q.maxFiles } : {}), ...(q.risk ? { risk: q.risk as CodeRisk } : {}), ...(project ? { project } : {}) };
       }
       const executor = CONNECTOR_EXECUTORS.find((e) => e === q.executor) ?? "auto";
-      return { ...base, title, goal: goal || title, executor, ...(q.kind === "design" ? { kind: "design" as const } : {}) };
+      return { ...base, title, goal: goal || title, executor, ...(q.kind === "design" ? { kind: "design" as const } : {}), ...(project ? { project } : {}) };
     }
     case "research": {
       // A topic for the research queue (Tasks › Research or Deep Research): the PC builds the prompt, Gemini runs it.

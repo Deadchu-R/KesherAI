@@ -48,6 +48,7 @@ import { agentAttentionOf, findOverlaps, EXPOSURE_LIMITS, exposureJobData, type 
 import { HELPER_ASKS, INBOX_APPROVALS } from "./agent-activity.js";
 import { hubInboxTask, type PendingApproval } from "./hub-client.js";
 import { geminiNote, planCodeTask, type CodeLimits } from "./connector-code.js";
+import { projectsText } from "./outside-projects.js";
 import type { GeminiBatchBuilt, GeminiBatchList } from "./gemini-batch.js";
 
 /** What the connector's answers read and do (the same functions the hub page's commands use). */
@@ -69,7 +70,10 @@ export interface ConnectorDeps {
   /** Sets a task's own model (the `model` action; empty: the executor's setting). */
   setModel?: (taskId: string, model: string) => Promise<unknown>;
   /** "+ Task": a new inbox task (inbox-runner.ts `add`). */
-  addTask?: (t: { title: string; goal: string; executor: string; kind?: string; risk?: string; check?: string; paths?: string[]; maxFiles?: number }) => Promise<InboxTaskView>;
+  addTask?: (t: { title: string; goal: string; executor: string; kind?: string; risk?: string; check?: string; paths?: string[]; maxFiles?: number; project?: string }) => Promise<InboxTaskView>;
+  /** The outside projects (name to folder) and the way to add one (`kesher_projects`; outside-projects.ts). */
+  projects?: () => Record<string, string>;
+  setProject?: (name: string, folder: string) => Promise<Record<string, string>>;
   /** The task inbox settings' paths: what `kesher_add_code` checks its paths against (connector-code.ts). */
   codeLimits?: () => CodeLimits;
   /** Puts a topic into the research queue (normal or deep), as the Research tab's "New research" does; answers the prompt's number and title. */
@@ -308,6 +312,18 @@ export class ConnectorDesk {
         return { ok: true, quotas: await this.deps.quotas() };
       case "agents":
         return { ok: true, agents: await this.agents(at) };
+      case "projects": {
+        if (!this.deps.projects) return { ok: false, text: "This PC has no outside project list (update KesherAI)." };
+        if (q.project && q.folder) {
+          if (!this.deps.setProject) return { ok: false, text: "This PC cannot add projects." };
+          try {
+            await this.deps.setProject(q.project, q.folder);
+          } catch (e) {
+            return { ok: false, text: (e as Error).message.slice(0, 280) };
+          }
+        }
+        return { ok: true, text: projectsText(this.deps.projects()) };
+      }
       case "add": {
         if (!this.deps.addTask) return { ok: false, text: "This PC has no task inbox." };
         if (q.kind === "code") {
@@ -321,7 +337,7 @@ export class ConnectorDesk {
         }
         let t: Awaited<ReturnType<NonNullable<typeof this.deps.addTask>>>;
         try {
-          t = await this.deps.addTask({ title: q.title ?? "", goal: q.goal ?? q.title ?? "", executor: q.executor ?? "auto", ...(q.kind ? { kind: q.kind } : {}) });
+          t = await this.deps.addTask({ title: q.title ?? "", goal: q.goal ?? q.title ?? "", executor: q.executor ?? "auto", ...(q.kind ? { kind: q.kind } : {}), ...(q.project ? { project: q.project } : {}) });
         } catch (e) {
           // The design duplicate guard's refusal (a proposal for the screen waits for review) is said as it is.
           if ((e as { code?: number }).code === 409) return { ok: false, text: (e as Error).message.slice(0, 280) };

@@ -23,6 +23,7 @@ import type { AskJson } from "./tool-router.js";
 import type { RunNoteKind } from "./run-notify.js";
 import { createSessionWorktree, excludeWorktrees, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, type Git } from "./session-worktrees.js";
 import { isOwnWorktree, type GitText } from "./worktree-guard.js";
+import { checkProject, MAX_PROJECTS, PROJECT_NAME, projectFolder, type ProjectRegistry } from "./outside-projects.js";
 import { WorktreePool, worktreePerfLine } from "./worktree-pool.js";
 import { heavyGate } from "./heavy-gate.js";
 import { localRuns } from "./local-runs.js";
@@ -246,6 +247,8 @@ const AUTHOR = ["-c", `user.name=${AGENT_GIT_IDENTITY.GIT_AUTHOR_NAME}`, "-c", `
 /** What is kept in the queue file. */
 interface Saved {
   tasks: InboxTaskView[];
+  /** The outside projects (name to working folder; outside-projects.ts). */
+  projects?: ProjectRegistry;
   /** Gemini reports already sent to the repository (file name to hash) and when the last batch ran (research-sync.ts). */
   geminiSent?: Record<string, string>;
   geminiSyncAt?: number;
@@ -2255,6 +2258,63 @@ export class TaskInbox {
     return r;
   }
 
+  /** The outside projects (name to folder). */
+  projects(): ProjectRegistry {
+    return { ...(this.saved.projects ?? {}) };
+  }
+
+  /**
+   * Adds or changes an outside project (the app's list and the connector's `kesher_projects`).
+   *
+   * @param name - The project's name.
+   * @param folder - Its working folder (a git project on this PC, never KesherAI's own).
+   */
+  async setProject(name: string, folder: string): Promise<ProjectRegistry> {
+    await this.load();
+    const c = checkProject(name, folder, this.s.repo || undefined);
+    if (!c.ok) throw fail(c.why, 400);
+    const reg = this.projects();
+    if (!(c.name in reg) && Object.keys(reg).length >= MAX_PROJECTS) throw fail("Too many projects.", 400);
+    reg[c.name] = c.folder;
+    this.saved.projects = reg;
+    await this.save();
+    return reg;
+  }
+
+  /** Removes an outside project from the list (its folder stays). */
+  async removeProject(name: string): Promise<ProjectRegistry> {
+    await this.load();
+    const reg = this.projects();
+    delete reg[name];
+    this.saved.projects = reg;
+    await this.save();
+    return reg;
+  }
+
+  /**
+   * The folder a task runs in: its outside project's folder, else the inbox's own project. A task of an outside project
+   * never falls back to KesherAI's repository: without a usable folder it stops with {@link PROJECT_STOP}.
+   */
+  private taskRepo(t: Pick<InboxTaskView, "project">): string {
+    if (!t.project) return this.repo();
+    const p = projectFolder(t.project, this.saved.projects ?? {}, this.s.repo || undefined, (f) => existsSync(join(f, ".git")));
+    if (!p.ok) throw fail(p.why, 400);
+    return p.folder;
+  }
+
+  /** {@link taskRepo} for a run that has no catch above it: a missing project folder ends the task as failed. */
+  private async repoOrStop(t: InboxTaskView): Promise<string | undefined> {
+    try {
+      return this.taskRepo(t);
+    } catch (e) {
+      if (!t.project) throw e;
+      Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: (e as Error).message });
+      this.rememberFail(t, "failed", this.now());
+      await this.save();
+      return undefined;
+    }
+  }
+
   /**
    * Fetches the inbox branch, adds new tasks to the queue (and the board), follows self-work's board items, and
    * writes results that were not written yet. Only reads `tasks/*.md` through git (nothing is checked out from it).
@@ -2611,7 +2671,7 @@ export class TaskInbox {
    *   `paths`: the task's own allowed paths (the Claude connector's `kesher_add_code`), instead of Settings' list; each must be a plain relative path
    *   inside Settings' allowed paths, or the task is refused.
    */
-  async add(input: { title: string; goal: string; executor?: string; risk?: string; check?: string; acceptance?: string; extraPaths?: string[]; paths?: string[]; maxFiles?: number; size?: string; kind?: string; source?: string; priority?: string}): Promise<InboxTaskView> {
+  async add(input: { title: string; goal: string; executor?: string; risk?: string; check?: string; acceptance?: string; extraPaths?: string[]; paths?: string[]; maxFiles?: number; size?: string; kind?: string; source?: string; priority?: string; project?: string }): Promise<InboxTaskView> {
     await this.load();
     const s = this.s;
     const title = String(input.title ?? "").trim().slice(0, 200);
@@ -2638,7 +2698,10 @@ export class TaskInbox {
     // The same checks as a file from git (the text is data either way).
     const parsed = parseTaskFile(taskFileText(spec), spec.id, s);
     if ("error" in parsed) throw fail(parsed.error, 400);
-    const t = await this.enqueue(parsed.spec);
+    // An outside project's task (the file round trip above drops the field): it runs in the project's folder, never in KesherAI.
+    const project = String(input.project ?? "").trim();
+    if (project && !PROJECT_NAME.test(project)) throw fail("Bad project name.", 400);
+    const t = await this.enqueue(project ? { ...parsed.spec, project } : parsed.spec);
     await this.save();
     void this.pumpGemini().catch(() => undefined);
     void this.pumpOpencode().catch(() => undefined);
@@ -3445,7 +3508,7 @@ export class TaskInbox {
   private async runOpencode(t: InboxTaskView, c: NonNullable<TaskInboxDeps["coder"]>): Promise<void> {
     // A second start of a task that already works in a pooled folder: the first run goes on, nothing new is made.
     if (this.pool.holds(t.id)) return void console.info(`[task-inbox] ${t.id} is already running; the second start was dropped.`);
-    if (t.cutOff) await this.salvageCut(this.repo(), t).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not save the cut-off run's work: ${(e as Error).message.slice(0, 200)}`));
+    if (t.cutOff && (await this.repoOrStop(t))) await this.salvageCut(this.taskRepo(t), t).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not save the cut-off run's work: ${(e as Error).message.slice(0, 200)}`));
     const gh = t.runBy === "ghostcli";
     const gem = t.runBy === "gemini-code";
     const lane = gh ? "GhostCLI" : gem ? "Gemini code" : "OpenCode Go";
@@ -3546,7 +3609,8 @@ export class TaskInbox {
       await this.save();
       return;
     }
-    const repo = this.repo();
+    const repo = await this.repoOrStop(t);
+    if (!repo) return;
     await fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin"], repairLog);
     const taskBase = t.base.startsWith("origin/") ? `refs/remotes/${t.base}` : t.base;
     // A partial attempt's pushed branch is where this one continues from (its work is kept, not redone).
@@ -4155,8 +4219,9 @@ export class TaskInbox {
   private async runClaudeTask(t: InboxTaskView): Promise<void> {
     const c = this.d.claude!;
     if (this.pool.holds(t.id)) return void console.info(`[task-inbox] ${t.id} is already running; the second start was dropped.`);
-    if (t.cutOff) await this.salvageCut(this.repo(), t).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not save the cut-off run's work: ${(e as Error).message.slice(0, 200)}`));
-    const repo = this.repo();
+    const repo = await this.repoOrStop(t);
+    if (!repo) return;
+    if (t.cutOff) await this.salvageCut(repo, t).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not save the cut-off run's work: ${(e as Error).message.slice(0, 200)}`));
     // Stop works from here on (also while the worktree is made and the packages are installed).
     const run: { id: string; ctl: AbortController; why?: "stop" | StopReason } = { id: t.id, ctl: new AbortController() };
     this.claudeStop = run;
@@ -4461,7 +4526,7 @@ export class TaskInbox {
   private async runCodexTask(t: InboxTaskView): Promise<void> {
     const c = this.d.codex!;
     if (this.pool.holds(t.id)) return void console.info(`[task-inbox] ${t.id} is already running; the second start was dropped.`);
-    if (t.cutOff) await this.salvageCut(this.repo(), t).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not save the cut-off run's work: ${(e as Error).message.slice(0, 200)}`));
+    if (t.cutOff && (await this.repoOrStop(t))) await this.salvageCut(this.taskRepo(t), t).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not save the cut-off run's work: ${(e as Error).message.slice(0, 200)}`));
     const prompt = agentPrompt(t, t.branch, this.s.baseCheck);
     const clean = scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
     const may = codexMayTake(t, this.cx.takeHeavy);
@@ -4471,7 +4536,8 @@ export class TaskInbox {
       await this.moveToClaude(t, !clean ? `not sent to Codex: the task's text looks sensitive (the privacy scan found something)${relayRuleMark(t, prompt, this.d.me)}` : `not for Codex: ${may.ok ? "" : may.why}`, { tag: "privacy" });
       return;
     }
-    const repo = this.repo();
+    const repo = await this.repoOrStop(t);
+    if (!repo) return;
     const run: { id: string; ctl: AbortController; why?: "stop" | "privacy" | StopReason } = { id: t.id, ctl: new AbortController() };
     this.codexStop = run;
     t.status = "running";
@@ -5139,7 +5205,7 @@ export class TaskInbox {
     // No "PC is busy" gate here: Antigravity works in Google's cloud, and the PC only fetches and writes a git
     // worktree, so a game, an open editor or a busy card doesn't hold it back (Roee, 2026-11-20). The busy rules
     // still hold back work that runs on this PC itself (the local model, self-work).
-    const repo = this.repo();
+    const repo = this.taskRepo(t);
     // Start from the newest base on GitHub (fetch only reads).
     await fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin"], repairLog);
     const taskBase = t.base.startsWith("origin/") ? `refs/remotes/${t.base}` : t.base;

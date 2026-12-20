@@ -40,6 +40,8 @@ export interface ConnectorTool {
 export type ConnectorAsk = (q: ConnectorQuery) => Promise<ConnectorAnswer>;
 
 const READ_ONLY = { readOnlyHint: true };
+/** The outside project a task belongs to (kesher_projects lists them): it runs in that project's folder, never in KesherAI. */
+const PROJECT_ARG = { type: "string", maxLength: 60, description: "Optional: the OUTSIDE project this task is for (a name from kesher_projects). It then runs only in that project's folder and never touches KesherAI's files; with no folder it stops." } as const;
 const TASK_ID = { type: "string", description: "The task's id (from kesher_tasks).", pattern: "^[\\w-]{1,64}$" } as const;
 
 /**
@@ -125,12 +127,19 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
       description: "Adds a task to KesherAI's inbox, as its \"+ Task\" does. executor auto (default) lets KesherAI pick; antigravity waits for Run.",
       inputSchema: {
         type: "object",
-        properties: { title: { type: "string", maxLength: 200 }, goal: { type: "string", description: "What to do and how to check it (up to 6000 characters).", maxLength: 6000 }, executor: { type: "string", enum: [...CONNECTOR_EXECUTORS] } },
+        properties: { title: { type: "string", maxLength: 200 }, goal: { type: "string", description: "What to do and how to check it (up to 6000 characters).", maxLength: 6000 }, executor: { type: "string", enum: [...CONNECTOR_EXECUTORS] }, project: PROJECT_ARG },
         required: ["title", "goal"],
         additionalProperties: false,
       },
       annotations: { readOnlyHint: false, destructiveHint: false },
-      run: (args) => viaDesk(ask, { op: "add", title: args.title, goal: args.goal, executor: args.executor }, (a) => (a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added.")),
+      run: (args) => viaDesk(ask, { op: "add", title: args.title, goal: args.goal, executor: args.executor, project: args.project }, (a) => (a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added.")),
+    },
+    {
+      name: "kesher_projects",
+      description: "Outside projects (not KesherAI): lists the registry (name and working folder). With project and folder it adds one (the folder must be a git project on the PC, never KesherAI's own). A task that names a project runs in that folder and never touches KesherAI's files; with no folder it stops with \"needs Roee: project folder\".",
+      inputSchema: { type: "object", properties: { project: { type: "string", maxLength: 60, description: "Project name to add." }, folder: { type: "string", maxLength: 300, description: "Its full working folder on the PC (with project, adds it)." } }, additionalProperties: false },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+      run: (args) => viaDesk(ask, { op: "projects", project: args.project, folder: args.folder }, (a) => a.text ?? "No projects."),
     },
     {
       name: "kesher_add_design",
@@ -205,6 +214,7 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
           max_files: { type: "integer", minimum: 1, maximum: 60, description: "Most files it may change (default 15)." },
           risk: { type: "string", enum: ["low", "normal", "high"], description: "Default normal." },
           executor: { type: "string", enum: [...CODE_EXECUTORS], description: "Who does it (default auto)." },
+          project: PROJECT_ARG,
         },
         required: ["title", "goal"],
         additionalProperties: false,
@@ -213,7 +223,7 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
       run: (args) => {
         const fault = codeArgsFault(args);
         if (fault) throw new Error(fault);
-        return viaDesk(ask, { op: "add", kind: "code", title: args.title, goal: args.goal, executor: args.executor, check: args.check, paths: args.paths, maxFiles: args.max_files, risk: args.risk }, (a) => (a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added."));
+        return viaDesk(ask, { op: "add", kind: "code", title: args.title, goal: args.goal, executor: args.executor, check: args.check, paths: args.paths, maxFiles: args.max_files, risk: args.risk, project: args.project }, (a) => (a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added."));
       },
     },
     {
