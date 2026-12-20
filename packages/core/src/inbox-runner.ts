@@ -354,6 +354,8 @@ interface Active {
   /** Started from the queue: no "started" notification of its own (the freed-slot one says it). */
   quiet?: boolean;
   done: Promise<void>;
+  /** Resolves {@link Active.done}; {@link TaskInbox.releaseStuckBusy} calls it when it frees an orphaned slot. */
+  end?: () => void;
 }
 
 /**
@@ -4181,7 +4183,7 @@ export class TaskInbox {
   private orphanStops = new Map<string, number>();
 
   /**
-   * Frees an executor stuck as busy (the night self-check): a stop entry (Claude, Codex, OpenCode, Gemini Code, GhostCLI)
+   * Frees an executor stuck as busy (the night self-check): a stop entry or run slot (Antigravity, Claude, Codex, OpenCode, Gemini Code, GhostCLI)
    * whose task is no longer running or waiting for an approval, and stayed that way for {@link ORPHAN_GRACE_MS} over two
    * looks. A running task, one that waits for an approval and anything while a game runs are never touched.
    *
@@ -4193,6 +4195,11 @@ export class TaskInbox {
     const now = this.now();
     const entries: Array<[string, string, () => void]> = [];
     const add = (name: string, r: { id: string } | undefined, free: () => void) => void (r && entries.push([name, r.id, free]));
+    const slot = this.active;
+    add("Antigravity", slot, () => {
+      if (this.active === slot) this.active = undefined;
+      slot?.end?.();
+    });
     add("Claude Code", this.claudeStop, () => (this.claudeStop = undefined));
     add("Codex", this.codexStop, () => (this.codexStop = undefined));
     add("OpenCode", this.opencodeStop, () => (this.opencodeStop = undefined));
@@ -5257,7 +5264,7 @@ export class TaskInbox {
     t.note = "Starting…";
     // The task holds the one run slot from now on (another press queues behind it, as for a running task).
     let end!: () => void;
-    const active: Active = { id, ...("approvedBy" in how && how.approvedBy === "queue" ? { quiet: true } : {}), done: new Promise<void>((r) => (end = r)) };
+    const active: Active = { id, ...("approvedBy" in how && how.approvedBy === "queue" ? { quiet: true } : {}), done: new Promise<void>((r) => (end = r)), end: () => end() };
     this.active = active;
     await this.save();
     try {

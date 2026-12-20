@@ -59,3 +59,42 @@ test("the night release frees a stop entry with no running task and leaves a liv
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("the night release frees an orphaned Antigravity slot, not a live one", async () => {
+  const { root, repo } = await setup({ "c-20261220-04": TASK("c-20261220-04", "antigravity", "size: S\n") });
+  const { coder } = fakeCoder();
+  let clock = Date.now();
+  let game = false;
+  const { inbox } = inboxFor(repo, root, coder, {}, () => clock, { gameActive: () => game });
+  try {
+    await inbox.sync();
+    const priv = inbox as unknown as { active?: { id: string; done: Promise<void>; end: () => void }; saved: { tasks: Array<{ id: string; status: string }> } };
+    let ended = false;
+    let end!: () => void;
+    const done = new Promise<void>((r) => (end = r)).then(() => void (ended = true));
+    priv.active = { id: "c-20261220-04", done, end };
+    const t = priv.saved.tasks.find((x) => x.id === "c-20261220-04")!;
+    t.status = "running";
+    assert.deepEqual(await inbox.releaseStuckBusy(), []);
+    clock += 30 * 60_000;
+    assert.deepEqual(await inbox.releaseStuckBusy(), []);
+    assert.equal(priv.active?.id, "c-20261220-04");
+    t.status = "needs-approval";
+    clock += 30 * 60_000;
+    assert.deepEqual(await inbox.releaseStuckBusy(), []);
+    t.status = "waiting";
+    assert.deepEqual(await inbox.releaseStuckBusy(), []);
+    clock += 10 * 60_000;
+    game = true;
+    assert.deepEqual(await inbox.releaseStuckBusy(), []);
+    game = false;
+    const freed = await inbox.releaseStuckBusy();
+    assert.equal(freed.length, 1);
+    assert.match(freed[0]!, /Antigravity was stuck as busy on c-20261220-04/);
+    assert.equal(priv.active, undefined);
+    await done;
+    assert.equal(ended, true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
