@@ -5996,3 +5996,9 @@ provider facts below are from earlier knowledge and must be re-checked before re
 - **Left**: provider adapters (submit, poll, collect) behind a setting, never called by default; a queue flag for
   `sensitive`/`needsTools` on tasks; a "waiting for batch" task state and a night-time poller; cost line (batch vs normal)
   in the quota card; boomerang summary schema.
+- **Built (second slice)**: adapters `packages/providers/src/batch-anthropic.ts` and `batch-gemini.ts` (behind
+  `BatchProvider` in `batch.ts`, injectable fetch, key read per request; shapes still UNVERIFIED; OpenAI left out: it
+  needs a file upload first); `packages/core/src/batch-runner.ts` (night submit when `taskInbox.batchApi` is on, poll
+  every 5 min, resumable from the inbox save, task state `waiting-batch`, sensitive tasks never sent); counters
+  `batchTokens` / `batchSavedUsd` on the "Batch API" quota row; `packages/shared/src/boomerang.ts` used by `delegate`
+  parts with `return: "summary"`. Batched research has no web search (one answer from the model), the report says so.

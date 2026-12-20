@@ -21,7 +21,7 @@ export interface InboxCounts {
 }
 
 /** The task statuses that count as open: the work is not finished and not refused. */
-const OPEN = new Set(["waiting", "queued", "running", "deferred-quota"]);
+const OPEN = new Set(["waiting", "queued", "running", "deferred-quota", "waiting-batch"]);
 
 /** A research prompt as the count sees it. */
 export interface CountPrompt { status: string; deep?: boolean }

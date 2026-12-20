@@ -1,4 +1,5 @@
 import { runNoteAllowed } from "../run-notify.js";
+import { batchProvidersFrom } from "../batch-runner.js";
 import { spawn } from "node:child_process";
 import { mkdir, rm, stat } from "node:fs/promises";
 import { homedir, setPriority, userInfo } from "node:os";
@@ -466,6 +467,9 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
         }, signal);
       },
     },
+    // The Batch API (batch-runner.ts): the Anthropic and Gemini connections' keys, read per request; used only when
+    // Settings › Task inbox › batchApi is on (or batches sent earlier are still open).
+    batchProvider: batchProvidersFrom(() => p.config.providers),
     ...(p.chats ? { coder: opencodeCoder({ config: p.config, registry: p.registry, chats: p.chats }) } : {}),
     claude: claudeCode({ root: p.root }),
     codex: codexCode({ root: p.root }),

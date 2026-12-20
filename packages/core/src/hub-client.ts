@@ -392,6 +392,8 @@ const INBOX_STATE: Record<InboxTaskView["status"], HubInboxState> = {
   failed: "failed",
   declined: "failed",
   skipped: "failed",
+  // In a provider's batch (batch-runner.ts): waiting, with "Waiting for the Batch API …" as its line (an older page knows "waiting").
+  "waiting-batch": "waiting",
 };
 
 /**

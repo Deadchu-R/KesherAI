@@ -58,6 +58,7 @@ export const SETTABLE: Record<string, Settable> = {
   "notifications.waiting": bool("Tell when an agent waits for an approval or an answer."),
   "notifications.minSeconds": int("Notify only for work that took at least this many seconds.", 0, 86_400),
   "notifications.includeText": bool("Put the start of the answer in the notification."),
+  "taskInbox.batchApi": bool("Batch API: at night, research tasks without sensitive content go to the Anthropic or Gemini batch endpoint (about half price, answers within a day; needs a paid API key in that connection). Off by default. מחקר לילי דרך Batch API בחצי מחיר."),
   "taskInbox.leadAutoResume": bool("Start the lead session again, as a Claude Code run on this PC (uses the Claude plan), when it does not come back after KesherAI restarts."),
   "taskInbox.nightSelfCheck": bool("The night self-check: every 20 minutes between 23:00 and 08:00, without a model, starts waiting tasks on an idle Claude Code, moves stuck tasks and re-runs one that failed on a test approval (on unless false)."),
   "taskInbox.worktreeCleanup": bool("Clean up merged, empty and duplicate task worktrees and branches by itself while the PC is idle (default on; never unmerged work, never a running task)."),

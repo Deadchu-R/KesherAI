@@ -175,6 +175,7 @@ function statusChip(t: InboxTaskSummary): { text: string; cls: string } {
     declined: ["✕ נדחה", "✕ Declined", "bad"],
     "deferred-quota": ["⏸ נדחה: מכסה", "⏸ Deferred: quota", "warn"],
     skipped: ["דולג", "Skipped", ""],
+    "waiting-batch": ["⏳ ממתין ל-Batch (חצי מחיר)", "⏳ Waiting for batch (half price)", "run"],
   };
   // Marked "already built" by the owner: done without a run (the feature was found in the code).
   if (t.status === "done" && t.built) return { text: L("✓ כבר נבנה", "✓ Already built"), cls: "good" };

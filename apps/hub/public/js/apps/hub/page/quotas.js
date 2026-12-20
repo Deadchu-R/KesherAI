@@ -8,7 +8,7 @@
 import { shareLeft } from "../../../packages/shared/src/provider-quotas.js";
 import { h, L } from "./dom.js";
 /** The same icons as the Tasks tab's agent chips (work.ts). */
-const ICON = { antigravity: "✦", gemini: "✧", "gemini-code": "✧", "gemini-chat": "✧", opencode: "◈", ghostcli: "👻", local: "◆", claude: "✷", codex: "◎", free: "☁" };
+const ICON = { antigravity: "✦", gemini: "✧", "gemini-code": "✧", "gemini-chat": "✧", opencode: "◈", ghostcli: "👻", local: "◆", claude: "✷", codex: "◎", free: "☁", batch: "⏳" };
 const STATE = {
     ok: ["יש מכסה", "Available", "t-ok"],
     low: ["נמוך", "Low", "t-wait"],
@@ -69,6 +69,9 @@ function counts(q) {
 const short = (n) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 10_000 ? `${Math.round(n / 1000)}K` : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n));
 /** Tokens today with cache reads, the 7-day total over every Claude Code user on the PC, and who used it (r-20261220-72). */
 function usage(q) {
+    // The Batch API row (r-20261205-236): tokens through batches and the estimated saving against the normal price.
+    if (q.batchTokens !== undefined)
+        return h("div", { class: "xs mut q-facts", dir: "auto" }, L(`Batch: ${short(q.batchTokens)} טוקנים · נחסכו כ-$${(q.batchSavedUsd ?? 0).toFixed(2)} (כ-50% מהמחיר הרגיל)`, `Batch: ${short(q.batchTokens)} tokens · saved about $${(q.batchSavedUsd ?? 0).toFixed(2)} (about 50% off the normal price)`));
     if (!q.tokensToday && !q.cacheReadToday && !q.week)
         return null;
     const today = q.tokensToday || q.cacheReadToday ? L(`היום: ${short(q.tokensToday ?? 0)} טוקנים + ${short(q.cacheReadToday ?? 0)} מטמון`, `Today: ${short(q.tokensToday ?? 0)} tokens + ${short(q.cacheReadToday ?? 0)} cache reads`) : "";

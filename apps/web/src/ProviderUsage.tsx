@@ -13,7 +13,7 @@ import { closePanel, openSurface } from "./ArtifactPanel";
 import { api } from "./api";
 import { codeName, SIDE_TEXT } from "./FailureViews";
 import { getLocale, he$ } from "./i18n";
-import { barView, failuresOf, inWords, otherFailures, parseUsage, tokensToday, USAGE_SIDES, usageLine, weekWords, type UsageData, type Words } from "./provider-usage";
+import { barView, batchWords, failuresOf, inWords, otherFailures, parseUsage, tokensToday, USAGE_SIDES, usageLine, weekWords, type UsageData, type Words } from "./provider-usage";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { LoadingRows } from "./ui/StateViews";
 
@@ -118,7 +118,8 @@ function UsageRow({ q, sum, now }: { q: ProviderQuota; sum: FailureSummary | und
           </div>
         );
       })}
-      {!q.bars.length && <span className="small muted pu-text">{q.model ? <bdi>{q.model}</bdi> : L("אין מונה לספק הזה", "No counter for this provider")}</span>}
+      {batchWords(q) && <span className="small muted pu-text">{W(batchWords(q)!)}</span>}
+      {!q.bars.length && !batchWords(q) && <span className="small muted pu-text">{q.model ? <bdi>{q.model}</bdi> : L("אין מונה לספק הזה", "No counter for this provider")}</span>}
       {tokensToday(q.tokensToday) && <span className="small muted pu-text">{W(tokensToday(q.tokensToday)!)}</span>}
       {weekWords(q) && <span className="small muted pu-text">{W(weekWords(q)!)}</span>}
       {q.sources?.length ? <span className="small muted pu-text" dir="auto">{q.sources.map((s) => `${s.label} ${Math.round(s.share * 100)}%`).join(" · ")}</span> : null}

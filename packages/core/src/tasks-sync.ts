@@ -194,6 +194,7 @@ function runState(t: InboxTaskView): SyncRunState {
       return t.runBy === "antigravity" ? "waiting-run" : "waiting";
     case "queued":
     case "deferred-quota":
+    case "waiting-batch":
       return "waiting";
     case "running":
     case "needs-approval":

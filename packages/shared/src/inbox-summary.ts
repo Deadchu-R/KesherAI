@@ -14,7 +14,7 @@ const str = (v: unknown, d = ""): string => (typeof v === "string" ? v : typeof 
 const num = (v: unknown, d = 0): number => (typeof v === "number" && Number.isFinite(v) ? v : d);
 
 /** The statuses the page knows; anything else is shown as it came (see the page's status chip). */
-export const INBOX_STATUSES: readonly InboxStatus[] = ["waiting", "queued", "running", "needs-approval", "done", "partial", "failed", "declined", "deferred-quota", "skipped"];
+export const INBOX_STATUSES: readonly InboxStatus[] = ["waiting", "queued", "running", "needs-approval", "done", "partial", "failed", "declined", "deferred-quota", "skipped", "waiting-batch"];
 
 /** An object's own keys without the `null` values (JSON `null` is not "absent", and `?? []` defaults skip it). */
 function dropNulls(o: Obj): Obj {

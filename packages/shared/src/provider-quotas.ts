@@ -15,7 +15,7 @@ import type { AntigravityQuota, FreeProviderState, GeminiChatState, GeminiCodeSt
 import { EXECUTOR_NAMES } from "./quota-failover.js";
 
 /** Which family a row belongs to: picks its icon on the page (the same as the Tasks tab's agent chips). */
-export type QuotaKind = "antigravity" | "ghostcli" | "opencode" | "gemini" | "gemini-code" | "gemini-chat" | "free" | "local" | "claude" | "codex";
+export type QuotaKind = "antigravity" | "ghostcli" | "opencode" | "gemini" | "gemini-code" | "gemini-chat" | "free" | "local" | "claude" | "codex" | "batch";
 
 /** A row's overall state: room left, under a fifth left, used up (or blocked), switched off / not set up, or unknown. */
 export type QuotaState = "ok" | "low" | "out" | "off" | "unknown";
@@ -108,6 +108,10 @@ export interface ProviderQuota {
   offWhy?: QuotaOffWhy;
   /** Where its waiting work went while it was out of quota (the quota failover): each executor's name and how many tasks. */
   movedTo?: Array<{ name: string; tasks: number }>;
+  /** The Batch API row (core batch-runner.ts): tokens answered through batches so far. */
+  batchTokens?: number;
+  /** The Batch API row: the estimated saving so far in USD (those tokens at the normal price minus the batch price, about 50%). */
+  batchSavedUsd?: number;
 }
 
 /** Why a row is off. */
@@ -142,6 +146,8 @@ export interface ProviderQuotaInput {
     moves?: Array<{ from: Exclude<InboxExecutor, "auto">; to: Exclude<InboxExecutor, "auto"> }>;
     /** Usage limits remembered until their reset (limit-fallback.ts): that provider's row is `out` with `until`. */
     limits?: Array<{ provider: string; until: number }>;
+    /** The Batch API (InboxState.batch), when it is on or was used. */
+    batch?: { open: number; tasks: number; batchTokens: number; batchSavedUsd: number };
   };
   /** The free cloud helpers of chats (`/api/free-cloud`'s providers). */
   freeCloud?: Array<{ id: string; name?: string; configured: boolean; enabled: boolean; state: string; until?: number; day: { used: number; limit: number }; tokensToday?: number; lastOkAt?: number }>;
@@ -321,6 +327,10 @@ export function buildProviderQuotas(input: ProviderQuotaInput): ProviderQuota[] 
     out.push({ id: "local", kind: "local", group: "tasks", name: "Local model", state: l.loaded ? "ok" : "off", bars: [], ...(model ? { model } : {}), readAt: now });
   } else out.push({ id: "local", kind: "local", group: "tasks", name: "Local model", state: "unknown", bars: [] });
 
+  // The Batch API (r-20261205-236): no quota, plain counters of what went through batches and the saving.
+  const bt = inbox.batch;
+  if (bt) out.push({ id: "batch-api", kind: "batch", group: "tasks", name: "Batch API", state: "ok", bars: [], batchTokens: bt.batchTokens, batchSavedUsd: bt.batchSavedUsd, readAt: now });
+
   // The free cloud helpers of chats that have a key: today's requests against the day's limit.
   for (const p of input.freeCloud ?? []) {
     if (!p.configured) continue;
@@ -375,7 +385,7 @@ function codexRow(cx: CodexState, enabled: boolean, cap: number | undefined, now
   };
 }
 
-const KINDS: readonly QuotaKind[] = ["antigravity", "ghostcli", "opencode", "gemini", "gemini-code", "gemini-chat", "free", "local", "claude", "codex"];
+const KINDS: readonly QuotaKind[] = ["antigravity", "ghostcli", "opencode", "gemini", "gemini-code", "gemini-chat", "free", "local", "claude", "codex", "batch"];
 const STATES: readonly QuotaState[] = ["ok", "low", "out", "off", "unknown"];
 const OFF_WHY: readonly QuotaOffWhy[] = ["not-installed", "signed-out", "api-key"];
 const ID = /^[\w-]{1,64}$/;
@@ -498,6 +508,8 @@ export function cleanProviderQuotas(x: unknown): ProviderQuota[] {
       ...opt("todayByTask", cleanTodayByTask(q.todayByTask)),
       ...opt("health", h && ms !== undefined && at ? { ok: h.ok === true, model: line(h.model, QUOTA_LIMITS.nameChars), ms, at } : undefined),
       ...opt("until", n0(q.until) || undefined),
+      ...opt("batchTokens", n0(q.batchTokens)),
+      ...opt("batchSavedUsd", typeof q.batchSavedUsd === "number" && Number.isFinite(q.batchSavedUsd) && q.batchSavedUsd >= 0 ? Math.round(Math.min(q.batchSavedUsd, 1e9) * 10_000) / 10_000 : undefined),
       ...opt("lastRateLimitAt", n0(q.lastRateLimitAt) || undefined),
       ...opt("model", model || undefined),
       ...opt("readAt", n0(q.readAt) || undefined),

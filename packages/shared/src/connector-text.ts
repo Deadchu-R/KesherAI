@@ -40,7 +40,18 @@ export function taskText(a: ConnectorAnswer): string {
  * @returns One line per provider.
  */
 export function quotasText(quotas: readonly ProviderQuota[]): string {
-  return quotas.map((q) => `${q.name}: ${q.state}${q.tokensToday ? ` · ${q.tokensToday} tokens today` : ""}${q.cacheReadToday ? ` (+${q.cacheReadToday} cache reads)` : ""}${weekText(q)}${q.state === "out" && q.until ? ` · not before ${new Date(q.until).toISOString().slice(0, 16)}Z` : ""}${q.bars.map((b) => ` · ${b.label} ${typeof b.left === "number" ? `${Math.round(b.left * 100)}% left` : typeof b.used === "number" ? `${b.used}${b.limit ? `/${b.limit}` : ""} used` : "?"}${b.resetAt ? ` (back ${new Date(b.resetAt).toISOString().slice(0, 16)}Z)` : ""}${b.outAt && (!b.resetAt || b.outAt < b.resetAt) ? ` (at this pace empty ${new Date(b.outAt).toISOString().slice(0, 16)}Z)` : ""}`).join("")}${todayTasksText(q)}`).join("\n") || "No quotas reported.";
+  return quotas.map((q) => `${q.name}: ${q.state}${q.tokensToday ? ` · ${q.tokensToday} tokens today` : ""}${q.cacheReadToday ? ` (+${q.cacheReadToday} cache reads)` : ""}${weekText(q)}${q.state === "out" && q.until ? ` · not before ${new Date(q.until).toISOString().slice(0, 16)}Z` : ""}${q.bars.map((b) => ` · ${b.label} ${typeof b.left === "number" ? `${Math.round(b.left * 100)}% left` : typeof b.used === "number" ? `${b.used}${b.limit ? `/${b.limit}` : ""} used` : "?"}${b.resetAt ? ` (back ${new Date(b.resetAt).toISOString().slice(0, 16)}Z)` : ""}${b.outAt && (!b.resetAt || b.outAt < b.resetAt) ? ` (at this pace empty ${new Date(b.outAt).toISOString().slice(0, 16)}Z)` : ""}`).join("")}${todayTasksText(q)}${batchText(q)}`).join("\n") || "No quotas reported.";
+}
+
+/**
+ * The Batch API row's cost line (r-20261205-236): tokens through batches and the estimated saving against the normal price.
+ *
+ * @param q - One row of the quotas list.
+ * @returns " · batch: … tokens, saved about $… (about 50% off the normal price)", or "" when the row has no batch counters.
+ */
+export function batchText(q: Pick<ProviderQuota, "batchTokens" | "batchSavedUsd">): string {
+  if (q.batchTokens === undefined && q.batchSavedUsd === undefined) return "";
+  return ` · batch: ${q.batchTokens ?? 0} tokens, saved about $${(q.batchSavedUsd ?? 0).toFixed(2)} (about 50% off the normal price)`;
 }
 
 /**

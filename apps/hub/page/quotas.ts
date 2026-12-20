@@ -17,7 +17,7 @@ export interface QuotasView {
 }
 
 /** The same icons as the Tasks tab's agent chips (work.ts). */
-const ICON: Record<QuotaKind, string> = { antigravity: "✦", gemini: "✧", "gemini-code": "✧", "gemini-chat": "✧", opencode: "◈", ghostcli: "👻", local: "◆", claude: "✷", codex: "◎", free: "☁" };
+const ICON: Record<QuotaKind, string> = { antigravity: "✦", gemini: "✧", "gemini-code": "✧", "gemini-chat": "✧", opencode: "◈", ghostcli: "👻", local: "◆", claude: "✷", codex: "◎", free: "☁", batch: "⏳" };
 const STATE: Record<QuotaState, [string, string, string]> = {
   ok: ["יש מכסה", "Available", "t-ok"],
   low: ["נמוך", "Low", "t-wait"],
@@ -92,6 +92,8 @@ const short = (n: number): string => (n >= 1_000_000 ? `${(n / 1_000_000).toFixe
 
 /** Tokens today with cache reads, the 7-day total over every Claude Code user on the PC, and who used it (r-20261220-72). */
 function usage(q: ProviderQuota): HTMLElement | null {
+  // The Batch API row (r-20261205-236): tokens through batches and the estimated saving against the normal price.
+  if (q.batchTokens !== undefined) return h("div", { class: "xs mut q-facts", dir: "auto" }, L(`Batch: ${short(q.batchTokens)} טוקנים · נחסכו כ-$${(q.batchSavedUsd ?? 0).toFixed(2)} (כ-50% מהמחיר הרגיל)`, `Batch: ${short(q.batchTokens)} tokens · saved about $${(q.batchSavedUsd ?? 0).toFixed(2)} (about 50% off the normal price)`));
   if (!q.tokensToday && !q.cacheReadToday && !q.week) return null;
   const today = q.tokensToday || q.cacheReadToday ? L(`היום: ${short(q.tokensToday ?? 0)} טוקנים + ${short(q.cacheReadToday ?? 0)} מטמון`, `Today: ${short(q.tokensToday ?? 0)} tokens + ${short(q.cacheReadToday ?? 0)} cache reads`) : "";
   return h(

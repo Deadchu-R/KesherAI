@@ -341,6 +341,8 @@ export const KesherConfigSchema = z.object({
       dailyCap: z.number().int().min(0).max(500).default(10),
       // Checks run after every code task on top of its own (12.12: a night's merges broke typecheck and lint).
       baseCheck: z.string().max(200).default("pnpm -s typecheck && pnpm -s lint"),
+      // Batch API (batch-runner.ts, r-20261205-236): night research through a provider's batch endpoint; spends API money, so off.
+      batchApi: z.boolean().default(false),
       // OpenCode Go (inbox-runner.ts): the flat coding plan that takes S/M code tasks while Antigravity is out.
       opencode: z
         .object({
