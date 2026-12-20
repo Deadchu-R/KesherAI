@@ -18,7 +18,7 @@ import { DESIGN_INPUT_SCHEMA, parseDesignSubmission, removedWords } from "../../
 import { designTaskGoal } from "../../../packages/shared/src/design-tab.js";
 import { BATCH_CLAIM, BATCH_COPY_ID, BATCH_PROVIDER, parseBatchClaim } from "../../../packages/shared/src/gemini-batch-claim.js";
 import { BATCH_REMOTE, parseBatchGet } from "../../../packages/shared/src/gemini-batch-remote.js";
-import { agentsText, approvalsText, jobsText, quotasText, taskBatchQueries, taskBatchText, TASK_BATCH_TOOL, taskText, tasksShapedText, updateText } from "../../../packages/shared/src/connector-text.js";
+import { agentsText, approvalsText, jobsText, quotasText, taskBatchQueries, taskBatchText, TASK_BATCH_TOOL, taskText, taskFieldsText, tasksShapedText, fieldsFault, FIELDS_SCHEMA, TASK_LIST_FIELDS, TASK_DETAIL_FIELDS, updateText } from "../../../packages/shared/src/connector-text.js";
 import { MCP_APP_MIME, VIEW_URIS, VIEWS } from "./connector-views.js";
 import { scrubSecrets } from "./diag.js";
 import type { Hub } from "./hub.js";
@@ -149,6 +149,7 @@ export const MCP_TOOLS = [
         executor: { type: "string", description: "Only this executor's tasks: antigravity, local, opencode, ghostcli, gemini, claude." },
         summary: { type: "boolean", description: "Token saver: only counts by state plus the tasks that need action (waiting for the owner, failed, partial)." },
         limit: { type: "integer", minimum: 1, maximum: 200, description: "Token saver: only the newest N rows." },
+        fields: FIELDS_SCHEMA,
         device: DEVICE_ARG,
       },
       additionalProperties: false,
@@ -262,7 +263,7 @@ export const MCP_TOOLS = [
     name: "kesher_task",
     title: "One task",
     description: "One task of the PC's inbox in full: state, executor, model, branch, steps so far, the latest steps, and its result or why it failed.",
-    inputSchema: { type: "object", properties: { taskId: TASK_ID_ARG, device: DEVICE_ARG }, required: ["taskId"], additionalProperties: false },
+    inputSchema: { type: "object", properties: { taskId: TASK_ID_ARG, fields: FIELDS_SCHEMA, device: DEVICE_ARG }, required: ["taskId"], additionalProperties: false },
     annotations: READ_ONLY,
     _meta: { ui: { resourceUri: VIEW_URIS.task } },
   },
@@ -479,13 +480,19 @@ const str = (v: unknown, max: number): string => (typeof v === "string" ? v.slic
  */
 export async function callTool(hub: Hub, name: ToolName, args: Record<string, unknown>, hubUrl: string, grantId: string): Promise<Record<string, unknown>> {
   switch (name) {
-    case "kesher_tasks":
+    case "kesher_tasks": {
+      const fault = fieldsFault(args.fields, TASK_LIST_FIELDS);
+      if (fault) return toolError(fault);
       return viaPc(hub, grantId, args, { op: "tasks", filter: args.filter, executor: args.executor, kind: args.kind }, (a, pc) => ({
         data: { pc, tasks: a.tasks ?? [], ...(a.text ? { text: a.text } : {}) },
         text: tasksShapedText(a.tasks ?? [], args),
       }));
-    case "kesher_task":
-      return viaPc(hub, grantId, args, { op: "task", taskId: args.taskId }, (a, pc) => ({ data: { pc, ...(a.task ? { task: a.task } : {}) }, text: a.task ? taskText(a) : a.text ?? "No such task." }));
+    }
+    case "kesher_task": {
+      const fault = fieldsFault(args.fields, TASK_DETAIL_FIELDS);
+      if (fault) return toolError(fault);
+      return viaPc(hub, grantId, args, { op: "task", taskId: args.taskId }, (a, pc) => ({ data: { pc, ...(a.task ? { task: a.task } : {}) }, text: a.task ? taskFieldsText(a, args.fields) : a.text ?? "No such task." }));
+    }
     case "kesher_add_task":
       return viaPc(hub, grantId, args, { op: "add", title: args.title, goal: args.goal, executor: args.executor }, (a, pc) => ({ data: { pc, text: a.text ?? "Added.", ...(a.task ? { task: a.task } : {}) }, text: a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added." }));
     case "kesher_add_design": {

@@ -103,6 +103,9 @@ test("kesher_tasks summary and limit, and kesher_task_batch: one line per action
   assert.match(sum, /^3 tasks: 1 done, 1 failed, 1 waiting\nNeed action \(2\):/);
   assert.ok(!sum.includes("r-1 "), "finished tasks are not listed");
   assert.equal((await tool(tools, "kesher_tasks").run({ limit: 1 }, signal))[0]!.text.split("\n").length, 1);
+  assert.equal((await tool(tools, "kesher_tasks").run({ fields: ["id", "state"] }, signal))[0]!.text, "id | state\nr-1 | done\nr-2 | failed\nr-3 | waiting");
+  await assert.rejects(() => tool(tools, "kesher_tasks").run({ fields: ["id", "colour"] }, signal), /Unknown field: colour\. Valid fields: id, state, title/);
+  await assert.rejects(() => tool(tools, "kesher_task").run({ taskId: "r-1", fields: ["nope"] }, signal), /Unknown field: nope/);
   const out = (await tool(tools, "kesher_task_batch").run({ actions: [{ taskId: "r-1", action: "queue" }, { taskId: "r-2", action: "queue" }, { taskId: "r-3", action: "queue" }] }, signal))[0]!.text;
   assert.equal(out, "2 of 3 done, 1 refused.\nr-1 queue: ok - Queued.\nr-2 queue: refused - No such task.\nr-3 queue: ok - Queued.");
   assert.equal(asked.filter((q) => q.op === "action").length, 3);

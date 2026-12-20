@@ -124,23 +124,90 @@ export function updateText(u: ConnectorUpdate, done = ""): string {
 export const TASKS_LIMIT_MAX = 200;
 export const TASK_BATCH_MAX = 20;
 
+/** Column names `kesher_tasks` accepts in `fields`. */
+export const TASK_LIST_FIELDS = ["id", "state", "title", "kind", "executor", "model", "queue", "steps", "attention"] as const;
+/** Column names `kesher_task` accepts in `fields`: the list's plus the detail parts. */
+export const TASK_DETAIL_FIELDS = [...TASK_LIST_FIELDS, "branch", "result", "latest_steps", "changes"] as const;
+
+/** The `fields` argument of the tool schemas: a list of column names (checked against the valid list by `fieldsFault`). */
+export const FIELDS_SCHEMA = { type: "array", items: { type: "string" }, minItems: 1, maxItems: 16, description: "Token saver: only these columns (kesher_tasks: id, state, title, kind, executor, model, queue, steps, attention; kesher_task adds branch, result, latest_steps, changes). Unknown names are refused." } as const;
+
 /**
- * `kesher_tasks` with the token savers: `limit` keeps only the newest rows; `summary` returns counts by state and
+ * Checks a `fields` argument.
+ *
+ * @param fields - The tool argument (undefined means all columns).
+ * @param valid - The column names the tool accepts.
+ * @returns A refusal naming the valid list, or undefined when the argument is fine.
+ */
+export function fieldsFault(fields: unknown, valid: readonly string[]): string | undefined {
+  if (fields === undefined || fields === null) return undefined;
+  const bad = !Array.isArray(fields) || !fields.length ? [String(fields)] : fields.filter((f) => typeof f !== "string" || !valid.includes(f)).map(String);
+  return bad.length ? `Unknown field${bad.length === 1 ? "" : "s"}: ${bad.join(", ")}. Valid fields: ${valid.join(", ")}.` : undefined;
+}
+
+/** The valid column names of a `fields` argument, deduplicated in order (empty when none or invalid). */
+function taskFieldsList(fields: unknown, valid: readonly string[]): string[] {
+  return Array.isArray(fields) && !fieldsFault(fields, valid) ? [...new Set(fields as string[])] : [];
+}
+
+/** One column of a task row as text. */
+function taskColumn(t: ConnectorTaskRow, f: string): string {
+  switch (f) {
+    case "id": return t.taskId;
+    case "state": return t.state;
+    case "title": return t.title;
+    case "kind": return t.kind ?? "";
+    case "executor": return t.executor;
+    case "model": return t.model ?? "";
+    case "queue": return t.queuePos ? String(t.queuePos) : "";
+    case "steps": return t.steps ? `${t.steps}${t.estSteps ? `/~${t.estSteps}` : ""}` : "";
+    case "attention": return t.attention ?? "";
+    default: return "";
+  }
+}
+
+/** The list as a header line plus one `|`-separated line per task, with only the chosen columns. */
+function taskColumnsText(tasks: readonly ConnectorTaskRow[], fields: readonly string[]): string {
+  return [fields.join(" | "), ...tasks.map((t) => fields.map((f) => taskColumn(t, f)).join(" | "))].join("\n");
+}
+
+/**
+ * One task with only the chosen columns (`kesher_task` with `fields`): `name: value` lines, empty values left out.
+ *
+ * @param a - An answer that holds a task.
+ * @param fields - Valid names from `TASK_DETAIL_FIELDS`.
+ * @returns The text.
+ */
+export function taskFieldsText(a: ConnectorAnswer, fields: unknown): string {
+  const list = taskFieldsList(fields, TASK_DETAIL_FIELDS);
+  if (!list.length) return taskText(a);
+  const t = a.task!;
+  const r = t.review;
+  return list.map((f) => {
+    const v = f === "branch" ? t.branch ?? "" : f === "result" ? t.result ?? t.cause ?? "" : f === "latest_steps" ? t.stepLog.map((s) => `${s.tool}${s.target ? ` ${s.target}` : ""}${s.error ? " (failed)" : ""}`).join("; ") : f === "changes" ? (r ? `${r.totalFiles} files, +${r.added} -${r.removed}: ${r.files.slice(0, 30).map((x) => x.path).join(", ")}` : "") : taskColumn(t, f);
+    return v ? `${f}: ${v}` : "";
+  }).filter(Boolean).join("\n");
+}
+
+/**
+ * `kesher_tasks` with the token savers: `limit` keeps only the newest rows; `fields` keeps only the chosen columns; `summary` returns counts by state and
  * only the tasks that need action (waiting for the owner, failed, partial), one line each.
  *
  * @param tasks - The rows the PC sent.
- * @param opts - `summary` and `limit` from the tool's arguments (anything else is ignored).
+ * @param opts - `summary`, `limit` and `fields` from the tool's arguments (anything else is ignored).
  * @returns The text.
  */
-export function tasksShapedText(tasks: readonly ConnectorTaskRow[], opts: { summary?: unknown; limit?: unknown } = {}): string {
+export function tasksShapedText(tasks: readonly ConnectorTaskRow[], opts: { summary?: unknown; limit?: unknown; fields?: unknown } = {}): string {
+  const fields = taskFieldsList(opts.fields, TASK_LIST_FIELDS);
+  const rows = (list: readonly ConnectorTaskRow[]): string => (fields.length && list.length ? taskColumnsText(list, fields) : tasksText(list));
   const limit = typeof opts.limit === "number" && Number.isInteger(opts.limit) && opts.limit > 0 ? Math.min(opts.limit, TASKS_LIMIT_MAX) : undefined;
-  if (opts.summary !== true) return tasksText(limit ? tasks.slice(-limit) : tasks);
+  if (opts.summary !== true) return rows(limit ? tasks.slice(-limit) : tasks);
   const counts = new Map<string, number>();
   for (const t of tasks) counts.set(t.state, (counts.get(t.state) ?? 0) + 1);
   const head = `${tasks.length} tasks: ${[...counts].map(([state, n]) => `${n} ${state}`).join(", ") || "none"}`;
   const needs = tasks.filter((t) => t.attention === "needs-you" || t.state === "failed" || t.state === "partial");
   const shown = limit ? needs.slice(-limit) : needs;
-  return shown.length ? `${head}\nNeed action (${needs.length}):\n${tasksText(shown)}` : `${head}\nNothing needs action.`;
+  return shown.length ? `${head}\nNeed action (${needs.length}):\n${rows(shown)}` : `${head}\nNothing needs action.`;
 }
 
 /** The hub's and the PC's `kesher_task_batch` tool: several task actions in one call (saves a round trip each). */
