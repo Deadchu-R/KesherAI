@@ -1081,6 +1081,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       await taskInbox.reassign(id, by && by !== "gemini-chat" ? by : "claude");
     },
     restore: (t) => taskInbox.restoreTask(t),
+    releaseBusy: () => taskInbox.releaseStuckBusy(),
     sensitive: (t) => taskSensitivity(t).level === "sensitive",
   });
   if (!options.worker) services.nightSelfCheck.start();

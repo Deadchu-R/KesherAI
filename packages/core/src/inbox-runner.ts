@@ -4177,6 +4177,48 @@ export class TaskInbox {
     return (this.failoverRooms(this.find(id)) as Record<string, ExecutorRoom | undefined>)[to]?.open === true;
   }
 
+  /** Stop entries seen without a running task (task id → when first seen), for {@link releaseStuckBusy}. */
+  private orphanStops = new Map<string, number>();
+
+  /**
+   * Frees an executor stuck as busy (the night self-check): a stop entry (Claude, Codex, OpenCode, Gemini Code, GhostCLI)
+   * whose task is no longer running or waiting for an approval, and stayed that way for {@link ORPHAN_GRACE_MS} over two
+   * looks. A running task, one that waits for an approval and anything while a game runs are never touched.
+   *
+   * @returns One short line per executor freed.
+   */
+  async releaseStuckBusy(): Promise<string[]> {
+    await this.load();
+    if (this.d.gameActive?.() === true) return [];
+    const now = this.now();
+    const entries: Array<[string, string, () => void]> = [];
+    const add = (name: string, r: { id: string } | undefined, free: () => void) => void (r && entries.push([name, r.id, free]));
+    add("Claude Code", this.claudeStop, () => (this.claudeStop = undefined));
+    add("Codex", this.codexStop, () => (this.codexStop = undefined));
+    add("OpenCode", this.opencodeStop, () => (this.opencodeStop = undefined));
+    add("Gemini Code", this.geminiCodeStop, () => (this.geminiCodeStop = undefined));
+    for (const r of this.ghostcliStops.values()) add("GhostCLI", r, () => void this.ghostcliStops.delete(r.id));
+    const seen = new Set<string>();
+    const freed: string[] = [];
+    for (const [name, id, free] of entries) {
+      const t = this.saved.tasks.find((x) => x.id === id);
+      const live = !!t && (t.status === "running" || t.status === "needs-approval");
+      if (live) continue;
+      seen.add(id);
+      const since = this.orphanStops.get(id);
+      if (since === undefined) {
+        this.orphanStops.set(id, now);
+        continue;
+      }
+      if (now - since < ORPHAN_GRACE_MS) continue;
+      free();
+      this.orphanStops.delete(id);
+      freed.push(`${name} was stuck as busy on ${id}${t ? ` (${t.status})` : " (gone from the inbox)"}; released`);
+    }
+    for (const id of [...this.orphanStops.keys()]) if (!seen.has(id)) this.orphanStops.delete(id);
+    return freed;
+  }
+
   /**
    * Puts a task that vanished from the inbox back as a new one with the same words (the night self-check).
    *
@@ -7519,6 +7561,8 @@ const SWEEP_EVERY_MS = 3 * 3_600_000;
 
 /** A sync or loop look in flight longer than this is considered stuck and let go (its pumps are woken by the next tick). */
 const STALE_SYNC_MS = 10 * 60_000;
+/** A stop entry without a running task must stay so this long (over two looks) before the night check frees it. */
+const ORPHAN_GRACE_MS = 5 * 60_000;
 
 /** How many times one pump pass may pick the same task (a 429 sends it on to the next model, which is a new try). */
 const MAX_TRIES_PER_PASS = 8;

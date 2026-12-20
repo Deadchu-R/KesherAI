@@ -37,6 +37,13 @@ describe("NightSelfCheck", () => {
     assert.equal(acts[0]?.kind, "started");
   });
 
+  test("a stuck executor is released and shows in the night report", async () => {
+    const { check } = setup([], { releaseBusy: async () => ["OpenCode was stuck as busy on t9 (failed); released"] });
+    const acts = await check.tick();
+    assert.equal(acts[0]?.kind, "released");
+    assert.match(await check.report(), /Released \(1\):\n- \d\d:\d\d OpenCode was stuck as busy on t9/);
+  });
+
   test("it does nothing by day, when off, or when Claude Code is busy", async () => {
     const day = setup([task({ id: "t1" })], { now: DAY_MS });
     assert.deepEqual(await day.check.tick(), []);
