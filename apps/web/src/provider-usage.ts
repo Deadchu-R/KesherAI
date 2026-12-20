@@ -37,6 +37,18 @@ export function weekWords(q: Pick<ProviderQuota, "cacheReadToday" | "week">): Wo
   return parts.length ? { he: parts.map((p) => p.he).join(" · "), en: parts.map((p) => p.en).join(" · ") } : undefined;
 }
 
+/**
+ * The Batch API row's cost line (r-20261205-236): tokens sent through batches and the estimated saving (about 50%).
+ *
+ * @param q - A row (`batchTokens`, `batchSavedUsd`).
+ * @returns One line in both languages, or undefined when the row is not the Batch API's.
+ */
+export function batchWords(q: Pick<ProviderQuota, "batchTokens" | "batchSavedUsd">): Words | undefined {
+  if (q.batchTokens === undefined) return undefined;
+  const usd = (q.batchSavedUsd ?? 0).toFixed(2);
+  return { he: `Batch: ${short(q.batchTokens)} טוקנים · נחסכו כ-$${usd} מול מחיר רגיל (כ-50%)`, en: `Batch: ${short(q.batchTokens)} tokens · saved about $${usd} vs the normal price (about 50%)` };
+}
+
 /** The surface data kind the `provider_usage` chat tool sets. */
 export const USAGE_DATA_KIND = "provider-usage";
 

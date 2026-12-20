@@ -4,7 +4,7 @@
  */
 import { TASK_CATEGORIES } from "./task-category.js";
 /** The task statuses that count as open: the work is not finished and not refused. */
-const OPEN = new Set(["waiting", "queued", "running", "deferred-quota"]);
+const OPEN = new Set(["waiting", "queued", "running", "deferred-quota", "waiting-batch"]);
 /**
  * The counts of the inbox page.
  *

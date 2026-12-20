@@ -12,6 +12,8 @@ import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
 import { attentionNote, cleanBuiltNote, inAutonomousWindow, nextScheduleChange, normalizeSchedule, stuckMinutes, stuckNote, stuckOutcome, stuckStopActive, type StuckStopRecord, WINDOW_NOTE, validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
 import { replaceFile, uniqueTmp } from "./replace-file.js";
+import { BATCH_POLL_MS, BatchRunner, cleanBatchSaved, type BatchSaved } from "./batch-runner.js";
+import type { BatchProvider } from "@kesher/providers";
 import { applyStepRules, checkStepEdit, isEditedStep, stepCommandOf, stepRuleKey, changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
 import { isPrivacySkip, readLeaks } from "./privacy-guard.js";
 import { codexCheckBlock, type CodexCheck, type CodexEvent, type CodexRunEnd } from "./codex-exec.js";
@@ -140,6 +142,8 @@ export interface TaskInboxDeps {
   geminiDir?: string;
   /** This computer's user name and home folder, which the privacy scan looks for. */
   me?: { username?: string; home?: string };
+  /** The Batch API adapter for a provider ("anthropic", "gemini") when its connection has a key (batch-runner.ts); absent: no batches. */
+  batchProvider?: (name: string) => BatchProvider | undefined;
   /** The set of tasks a Gemini chat agent may take changed (a lease, a diff taken in or refused): the outbox is published again. */
   chatCodeChanged?: () => void;
   /** Saves a finished research task's report into the research library (the Research page); absent: not saved there. */
@@ -250,6 +254,8 @@ const AUTHOR = ["-c", `user.name=${AGENT_GIT_IDENTITY.GIT_AUTHOR_NAME}`, "-c", `
 /** What is kept in the queue file. */
 interface Saved {
   tasks: InboxTaskView[];
+  /** The Batch API's open batches and counters (batch-runner.ts); kept so collecting goes on after a restart. */
+  batch?: BatchSaved;
   /** The last worktree cleanup (worktree-cleanup.ts), shown on the page and the phone. */
   cleanup?: NonNullable<InboxState["cleanup"]>;
   /** Gemini reports already sent to the repository (file name to hash) and when the last batch ran (research-sync.ts). */
@@ -697,6 +703,9 @@ export class TaskInbox {
   /** The asks open at the last save (their request ids), to tell {@link TaskInboxDeps.asksClosed} which ones ended. */
   private openAskIds = new Set<string>();
   private timer?: ReturnType<typeof setInterval>;
+  /** The Batch API runner's poll timer (batch-runner.ts), and the runner. */
+  private batchTimer?: ReturnType<typeof setInterval>;
+  private batchRun?: BatchRunner;
   /** The work loop's one light timer (every {@link LOOP_TICK_MS}): feeds the lines, the standing task, the summary. */
   private loopTimer?: ReturnType<typeof setInterval>;
   /** The end of the last Antigravity run since the start (agy-start.ts: the wait after a quick failure). */
@@ -1635,7 +1644,7 @@ export class TaskInbox {
     this.loaded = true;
     try {
       const raw = JSON.parse(await readFile(this.d.file, "utf8")) as Saved;
-      this.saved = { tasks: Array.isArray(raw.tasks) ? raw.tasks : [], today: raw.today ?? { date: "", used: 0 }, ...(raw.quota ? { quota: raw.quota } : {}), ...(Array.isArray(raw.stepRules) && raw.stepRules.length ? { stepRules: stepRulesOf(raw.stepRules) } : {}), ...(raw.geminiUntil ? { geminiUntil: raw.geminiUntil } : {}), ...(raw.searchUntil ? { searchUntil: raw.searchUntil } : {}), ...(raw.opencode ? { opencode: raw.opencode } : {}), ...(raw.ghostcli ? { ghostcli: raw.ghostcli } : {}), ...(raw.geminiCode ? { geminiCode: raw.geminiCode } : {}), ...(raw.geminiChat ? { geminiChat: raw.geminiChat } : {}), ...(raw.claude ? { claude: raw.claude } : {}), ...(raw.codex ? { codex: raw.codex } : {}), ...(Array.isArray(raw.codexLog) ? { codexLog: raw.codexLog } : {}), ...(raw.free ? { free: raw.free } : {}), ...(raw.lastFetch ? { lastFetch: raw.lastFetch } : {}), ...(Array.isArray(raw.closedIds) ? { closedIds: raw.closedIds } : {}), ...(raw.idSeq && typeof raw.idSeq.day === "string" && Number.isFinite(raw.idSeq.n) ? { idSeq: raw.idSeq } : {}), ...(Array.isArray(raw.relayLog) ? { relayLog: raw.relayLog } : {}), ...(raw.relayHealth ? { relayHealth: raw.relayHealth } : {}), ...(raw.relayHours?.bands?.length === 8 ? { relayHours: raw.relayHours } : {}) };
+      this.saved = { tasks: Array.isArray(raw.tasks) ? raw.tasks : [], today: raw.today ?? { date: "", used: 0 }, ...(raw.quota ? { quota: raw.quota } : {}), ...(Array.isArray(raw.stepRules) && raw.stepRules.length ? { stepRules: stepRulesOf(raw.stepRules) } : {}), ...(raw.geminiUntil ? { geminiUntil: raw.geminiUntil } : {}), ...(raw.searchUntil ? { searchUntil: raw.searchUntil } : {}), ...(raw.opencode ? { opencode: raw.opencode } : {}), ...(raw.ghostcli ? { ghostcli: raw.ghostcli } : {}), ...(raw.geminiCode ? { geminiCode: raw.geminiCode } : {}), ...(raw.geminiChat ? { geminiChat: raw.geminiChat } : {}), ...(raw.claude ? { claude: raw.claude } : {}), ...(raw.codex ? { codex: raw.codex } : {}), ...(Array.isArray(raw.codexLog) ? { codexLog: raw.codexLog } : {}), ...(raw.free ? { free: raw.free } : {}), ...(raw.lastFetch ? { lastFetch: raw.lastFetch } : {}), ...(Array.isArray(raw.closedIds) ? { closedIds: raw.closedIds } : {}), ...(raw.idSeq && typeof raw.idSeq.day === "string" && Number.isFinite(raw.idSeq.n) ? { idSeq: raw.idSeq } : {}), ...(Array.isArray(raw.relayLog) ? { relayLog: raw.relayLog } : {}), ...(raw.relayHealth ? { relayHealth: raw.relayHealth } : {}), ...(raw.relayHours?.bands?.length === 8 ? { relayHours: raw.relayHours } : {}), ...(raw.batch ? { batch: cleanBatchSaved(raw.batch) } : {}) };
     } catch {
       this.saved = { tasks: [], today: { date: "", used: 0 } };
     }
@@ -2123,7 +2132,50 @@ export class TaskInbox {
       loop: this.loopNow(),
       ...this.windowState(),
       ...(this.saved.cleanup ? { cleanup: this.saved.cleanup } : {}),
+      ...(this.batchRunner() && (this.s.batchApi || this.saved.batch?.open.length || this.saved.batch?.batchTokens) ? { batch: this.batchRunner()!.view() } : {}),
     };
+  }
+
+  /** The Batch API runner (batch-runner.ts), when the PC has batch adapters. */
+  private batchRunner(): BatchRunner | undefined {
+    if (!this.d.batchProvider) return undefined;
+    this.batchRun ??= new BatchRunner({
+      // Sending follows the inbox's kill switch and pause too; collecting what was already paid for always goes on.
+      enabled: () => this.s.batchApi === true && this.s.enabled && !this.s.paused,
+      window: () => this.s.autonomousHours,
+      provider: (n) => this.d.batchProvider?.(n),
+      tasks: () => this.saved.tasks,
+      saved: () => (this.saved.batch = cleanBatchSaved(this.saved.batch)),
+      question: (t) => researchQuestion(t),
+      leaks: (text) => scanDiff(text.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length > 0,
+      finish: async (t, text, model) => {
+        Object.assign(t, { status: "done" as InboxStatus, endedAt: this.now(), modelUsed: model, researchReport: text.slice(0, 60_000), summary: text.slice(0, 2000) });
+        delete t.note;
+        await this.saveToLibrary(t, text);
+        this.d.notify("✓ Batch research done", `${t.id}: ${t.title}`);
+      },
+      save: () => this.save(),
+      notify: (title, body) => this.d.notify(title, body),
+      now: () => this.now(),
+    });
+    return this.batchRun;
+  }
+
+  /**
+   * One Batch API pass now (send at night when the setting is on, collect what is ready); the timer calls it too.
+   *
+   * @returns Whether anything changed (false without batch adapters).
+   */
+  async batchTick(): Promise<boolean> {
+    await this.load();
+    return (await this.batchRunner()?.tick()) ?? false;
+  }
+
+  /** Polls the Batch API every few minutes (sends at night when the setting is on, collects whenever batches are open). */
+  private startBatch(): void {
+    if (this.batchTimer || !this.batchRunner()) return;
+    this.batchTimer = setInterval(() => void this.batchTick().catch(() => undefined), BATCH_POLL_MS);
+    this.batchTimer.unref?.();
   }
 
   /** The models the OpenCode Go connection listed when last asked (for "is a free model open" without waiting). */
@@ -2199,6 +2251,7 @@ export class TaskInbox {
     this.timer = undefined;
     if (this.loopTimer) clearInterval(this.loopTimer);
     this.loopTimer = undefined;
+    this.startBatch();
     const s = this.s;
     if (!s.enabled || s.paused || !s.repo) return;
     this.timer = setInterval(() => void this.sync().catch(() => undefined), Math.max(1, s.fetchMinutes) * 60_000);
@@ -2257,6 +2310,8 @@ export class TaskInbox {
   async stopAll(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
+    if (this.batchTimer) clearInterval(this.batchTimer);
+    this.batchTimer = undefined;
     if (this.loopTimer) clearInterval(this.loopTimer);
     this.loopTimer = undefined;
     this.geminiStop?.abort();

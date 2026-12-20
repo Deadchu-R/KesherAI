@@ -236,6 +236,7 @@ const WORD: Partial<Record<InboxStatus, [string, string]>> = {
   waiting: ["ממתין", "waiting"],
   queued: ["בתור", "queued"],
   "deferred-quota": ["ממתין למכסה", "waiting for quota"],
+  "waiting-batch": ["ממתין ל-Batch", "waiting for batch"],
 };
 
 /**

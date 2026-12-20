@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { AgentSession, type AgentTool, type ModelTurn } from "@kesher/agent";
-import { parseChecklist, type AgentEvent, type AgentMessage, type ApprovalDecision, type HelperAsker, type HelperKind, type HelperPlanRef, type HelperRunInfo } from "@kesher/shared";
+import { BOOMERANG_RULE, boomerangText, parseChecklist, toBoomerang, type AgentEvent, type AgentMessage, type ApprovalDecision, type HelperAsker, type HelperKind, type HelperPlanRef, type HelperRunInfo } from "@kesher/shared";
 import { builtinHelpers, HELPER_STEPS, type AgentDef } from "./agents.js";
 import { specialistAgents, specialistReady, specialistTools } from "./engine-specialists.js";
 import { runTestsTool } from "./helper-tests.js";
@@ -691,6 +691,7 @@ export function delegateTool(o: DelegateOptions): AgentTool {
                 title: { type: "string", description: "The task in a few words, for the user's screen." },
                 type: { type: "string", enum: ["lookup", "research", "build", "operate"], description: "The helper's type (default research)." },
                 model: { type: "string", description: "Optional model id." },
+                return: { type: "string", enum: ["summary"], description: "Boomerang: \"summary\" makes the helper answer only {status, summary (at most 1200 characters), files, next} instead of a long report." },
                 ...(background ? { background: { type: "boolean", description: "Run in the background: go on working, the report comes later." } } : {}),
                 ...(agents.length ? { agent: { type: "string", enum: agents.map((a) => a.name), description: "Optional: a named agent to do this part." } } : {}),
               },
@@ -720,7 +721,7 @@ export function delegateTool(o: DelegateOptions): AgentTool {
       const started = Date.now();
       const limits = o.limits?.() ?? {};
       const builtin = [...builtinHelpers(limits.steps), ...engine];
-      const results: Array<string | { id: string; n: number; background: boolean }> = [];
+      const results: Array<string | { id: string; n: number; background: boolean; boomerang?: true }> = [];
       // Two or more parts for one job make a plan (one Plan card in the chat); `plan` adds parts to an earlier one.
       const goal = typeof input.goal === "string" ? input.goal.replace(/\s+/g, " ").trim().slice(0, 200) : "";
       let plan: HelperPlanRef | undefined;
@@ -768,6 +769,9 @@ export function delegateTool(o: DelegateOptions): AgentTool {
         const m = model;
         const maxSteps = agent?.maxTurns ?? limits.steps?.[kind] ?? HELPER_STEPS[kind];
         const bg = background && (p.background === true || agent?.background === true);
+        // Boomerang (r-20261205-236): the helper answers in the summary-only shape (shared boomerang.ts), never its transcript.
+        const boomerang = p.return === "summary";
+        const task = boomerang ? `${String(p.task)}\n\n${BOOMERANG_RULE}` : String(p.task);
         const info = runs.start({
           chatId,
           kind,
@@ -786,10 +790,10 @@ export function delegateTool(o: DelegateOptions): AgentTool {
           ...(plan ? { plan } : {}),
           // What builds its work again: a background part after a restart (a part the chat waits for ends with the
           // chat's turn), and any part for a follow-up after it ended.
-          resume: { task: String(p.task), kind, ...(agent ? { agent: agent.name } : {}), ...(asked && !m.note ? { model: m.modelId } : {}), maxSteps, write } satisfies HelperResume,
-          run: helperWork(o, { task: String(p.task), title, kind, ...(agent ? { agent } : {}), model: m, maxSteps, write }, (text) => ctx.progress?.(text)),
+          resume: { task, kind, ...(agent ? { agent: agent.name } : {}), ...(asked && !m.note ? { model: m.modelId } : {}), maxSteps, write } satisfies HelperResume,
+          run: helperWork(o, { task, title, kind, ...(agent ? { agent } : {}), model: m, maxSteps, write }, (text) => ctx.progress?.(text)),
         });
-        results.push({ id: info.id, n: i + 1, background: info.background });
+        results.push({ id: info.id, n: i + 1, background: info.background, ...(boomerang ? { boomerang: true as const } : {}) });
       }
       // The chat's Stop stops the parts it waits for (background ones too: the chat's Stop stops all its helpers).
       const waitFor = results.flatMap((r) => (typeof r === "object" && !r.background ? [r.id] : []));
@@ -806,6 +810,7 @@ export function delegateTool(o: DelegateOptions): AgentTool {
         if (typeof r === "string") return r;
         const info = runs.get(r.id)!;
         if (r.background) return `## Part ${r.n} — ${info.kind} — ${info.model} (id ${info.id})\nStarted in the background${info.state === "waiting" ? " (waiting in the queue)" : ""}. Go on with your work: its report reaches you at your next turn, or ask with helper_result / helper_wait.`;
+        if (r.boomerang && info.state === "done") return reportFor({ ...info, report: boomerangText(toBoomerang(info.report ?? "", "done", diffFiles(info.diff))), cut: false }, r.n);
         return reportFor(info, r.n);
       });
       const ran = results.filter((r) => typeof r === "object").length;
@@ -815,4 +820,15 @@ export function delegateTool(o: DelegateOptions): AgentTool {
       };
     },
   };
+}
+
+/**
+ * The files a unified diff changes (`+++ b/<path>`), for a boomerang return's file list.
+ *
+ * @param diff - The diff, when the helper made one.
+ * @returns The paths, `/` separated.
+ */
+export function diffFiles(diff: string | undefined): string[] {
+  if (!diff) return [];
+  return [...new Set([...diff.matchAll(/^\+\+\+ b\/(.+)$/gm)].map((m) => m[1]!.trim().replace(/\\/g, "/")))];
 }

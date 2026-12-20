@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { FailureSummary, ProviderQuota } from "@kesher/shared";
-import { barView, failuresOf, inWords, otherFailures, parseUsage, presetHint, tokensToday, usageFromResult, usageLine } from "./provider-usage.js";
+import { barView, batchWords, failuresOf, inWords, otherFailures, parseUsage, presetHint, tokensToday, usageFromResult, usageLine } from "./provider-usage.js";
 import { BUILT_IN, findSurface, itemFromResult, loadSurfaceReaders, resultExtra } from "./surfaces.js";
 
 test("coding presets suggest only a healthy alternative and distinguish Claude Code from Opus", () => {
@@ -106,4 +106,9 @@ test("weekWords: cache reads today and the 7-day total, both languages; nothing 
   const w = weekWords({ cacheReadToday: 1_500_000, week: { tokens: 2500, cacheRead: 12_000_000 } })!;
   assert.match(w.en, /1\.5M cache reads today · 7 days on this PC: 2\.5K tokens \+ 12\.0M cache/);
   assert.match(w.he, /1\.5M/);
+});
+
+test("provider usage: the Batch API row's cost line", () => {
+  assert.equal(batchWords({}), undefined);
+  assert.deepEqual(batchWords({ batchTokens: 12_000, batchSavedUsd: 0.456 }), { he: "Batch: 12K טוקנים · נחסכו כ-$0.46 מול מחיר רגיל (כ-50%)", en: "Batch: 12K tokens · saved about $0.46 vs the normal price (about 50%)" });
 });

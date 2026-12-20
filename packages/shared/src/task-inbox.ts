@@ -624,8 +624,9 @@ export type InboxFrom = "claude" | "roee" | "self-work" | "hub" | "device";
  * - `running`, `needs-approval` (an agent step waits for the user), then one of the ends:
  * - `done`, `partial` (work kept as a `-partial` branch), `failed`, `declined` (refused by a rule),
  *   `deferred-quota` (the plan's quota ran out; Run again later), `skipped` (the user skipped it).
+ * - `waiting-batch`: sent in a provider's batch (about half price; core batch-runner.ts), its answer comes within a day.
  */
-export type InboxStatus = "waiting" | "queued" | "running" | "needs-approval" | "done" | "partial" | "failed" | "declined" | "deferred-quota" | "skipped";
+export type InboxStatus = "waiting" | "queued" | "running" | "needs-approval" | "done" | "partial" | "failed" | "declined" | "deferred-quota" | "skipped" | "waiting-batch";
 
 /** A task's priority in the dispatcher's order (absent = normal). */
 export type InboxPriority = "high" | "normal" | "low";
@@ -948,6 +949,8 @@ export interface InboxSettings {
   /** Off: no fetching, no runs (the kill switch). */
   enabled: boolean;
   paused: boolean;
+  /** Batch API (core batch-runner.ts): at night, research tasks without sensitive content go to a provider's batch (about half price, paid key). Off by default. */
+  batchApi?: boolean;
   /** The git project on this computer whose `origin` holds the inbox branch. */
   repo?: string;
   /** The inbox branch's name (default `kesher-inbox`). */
@@ -1452,6 +1455,18 @@ export function relayReport(log: readonly RelayRun[], tzOffsetMinutes = new Date
   };
 }
 
+/** The Batch API's numbers for the inbox state and the quota card. */
+export interface InboxBatchView {
+  /** Batches sent and not collected yet. */
+  open: number;
+  /** Tasks in them. */
+  tasks: number;
+  /** Tokens (input + output) answered through batches so far. */
+  batchTokens: number;
+  /** The estimated saving so far (USD): those tokens at the normal price minus the batch price. */
+  batchSavedUsd: number;
+}
+
 /** `GET /api/task-inbox`: the queue and its state. */
 export interface InboxState {
   settings: InboxSettings;
@@ -1501,6 +1516,8 @@ export interface InboxState {
   loop?: { state: "running" | "paused" | "off"; until?: number; why?: "quota" | "models" | "cap" };
   /** Autonomous work hours now: `open` false means nothing autonomous starts until `resumeAt` (local `HH:MM`). Absent: the setting is off. */
   window?: { open: boolean; resumeAt?: string };
+  /** Batch API (core batch-runner.ts): batches still open, tokens sent in batches and the estimated saving (USD) against the normal price. */
+  batch?: InboxBatchView;
   /** The last worktree cleanup (worktree-cleanup.ts): when, how many went and why; the phone shows it too. */
   cleanup?: { at: number; removed: number; merged: number; empty: number; duplicate: number; kept: number };
 }

@@ -466,6 +466,8 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
       // Starts the lead session again after a restart it did not come back from (lead-session.ts).
       if (typeof b.leadAutoResume === "boolean") cur.leadAutoResume = b.leadAutoResume;
       if (typeof b.nightSelfCheck === "boolean") cur.nightSelfCheck = b.nightSelfCheck;
+      // Batch API (batch-runner.ts): night research through a provider's paid batch endpoint; off by default.
+      if (typeof b.batchApi === "boolean") cur.batchApi = b.batchApi;
       // "Ask before the next task" per executor (inbox-queue.ts).
       if (b.askBeforeNext && typeof b.askBeforeNext === "object") {
         const a = b.askBeforeNext as Record<string, unknown>;

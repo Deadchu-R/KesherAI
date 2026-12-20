@@ -258,3 +258,14 @@ test("the Claude row carries cache reads today, the 7-day total and the sources,
   assert.deepEqual(clean.sources, c.sources);
   assert.match(quotasText([clean]), /7 days on this PC: 700 tokens \+ 9500 cache reads; by source: KesherAI \(tasks\) 94%/);
 });
+
+test("quotas: the Batch API row carries its counters through the hub's reader and into the connector text", () => {
+  const rows = buildProviderQuotas({ now: 1_000, inbox: { batch: { open: 1, tasks: 2, batchTokens: 3_000_000, batchSavedUsd: 4.5 } } });
+  const b = rows.find((r) => r.id === "batch-api")!;
+  assert.equal(b.kind, "batch");
+  assert.equal(b.batchTokens, 3_000_000);
+  const clean = cleanProviderQuotas(rows).find((r) => r.id === "batch-api")!;
+  assert.equal(clean.batchSavedUsd, 4.5);
+  assert.match(quotasText([clean]), /Batch API: ok · batch: 3000000 tokens, saved about \$4\.50 \(about 50% off the normal price\)/);
+  assert.equal(buildProviderQuotas({ now: 1_000, inbox: {} }).some((r) => r.id === "batch-api"), false);
+});

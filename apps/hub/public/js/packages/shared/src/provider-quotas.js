@@ -175,6 +175,10 @@ export function buildProviderQuotas(input) {
     }
     else
         out.push({ id: "local", kind: "local", group: "tasks", name: "Local model", state: "unknown", bars: [] });
+    // The Batch API (r-20261205-236): no quota, plain counters of what went through batches and the saving.
+    const bt = inbox.batch;
+    if (bt)
+        out.push({ id: "batch-api", kind: "batch", group: "tasks", name: "Batch API", state: "ok", bars: [], batchTokens: bt.batchTokens, batchSavedUsd: bt.batchSavedUsd, readAt: now });
     // The free cloud helpers of chats that have a key: today's requests against the day's limit.
     for (const p of input.freeCloud ?? []) {
         if (!p.configured)
@@ -232,7 +236,7 @@ function codexRow(cx, enabled, cap, now) {
         readAt: cx.checkedAt ?? now,
     };
 }
-const KINDS = ["antigravity", "ghostcli", "opencode", "gemini", "gemini-code", "gemini-chat", "free", "local", "claude", "codex"];
+const KINDS = ["antigravity", "ghostcli", "opencode", "gemini", "gemini-code", "gemini-chat", "free", "local", "claude", "codex", "batch"];
 const STATES = ["ok", "low", "out", "off", "unknown"];
 const OFF_WHY = ["not-installed", "signed-out", "api-key"];
 const ID = /^[\w-]{1,64}$/;
@@ -359,6 +363,8 @@ export function cleanProviderQuotas(x) {
             ...opt("todayByTask", cleanTodayByTask(q.todayByTask)),
             ...opt("health", h && ms !== undefined && at ? { ok: h.ok === true, model: line(h.model, QUOTA_LIMITS.nameChars), ms, at } : undefined),
             ...opt("until", n0(q.until) || undefined),
+            ...opt("batchTokens", n0(q.batchTokens)),
+            ...opt("batchSavedUsd", typeof q.batchSavedUsd === "number" && Number.isFinite(q.batchSavedUsd) && q.batchSavedUsd >= 0 ? Math.round(Math.min(q.batchSavedUsd, 1e9) * 10_000) / 10_000 : undefined),
             ...opt("lastRateLimitAt", n0(q.lastRateLimitAt) || undefined),
             ...opt("model", model || undefined),
             ...opt("readAt", n0(q.readAt) || undefined),

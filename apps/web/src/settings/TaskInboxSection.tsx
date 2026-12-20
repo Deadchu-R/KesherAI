@@ -531,6 +531,15 @@ export function TaskInboxSection() {
         </span>
       </label>
       <label className="row small">
+        <input type="checkbox" checked={c.batchApi === true} onChange={(e) => put({ batchApi: e.target.checked })} />
+        <span>
+          <b>{L("מחקר לילי דרך Batch API (חצי מחיר)", "Night research through the Batch API (half price)")}</b>
+          <br />
+          <span className="muted">{L("בשעות העבודה העצמאית: משימות מחקר בלי תוכן רגיש נשלחות יחד ל-Batch של Anthropic או Gemini, והתשובות נאספות בתוך יום. עולה כסף ב-API וצריך מפתח בתשלום בחיבור. כבוי כברירת מחדל.", "In the autonomous hours: research tasks without sensitive content go together to the Anthropic or Gemini batch, answers are collected within a day. Spends API money and needs a paid key in that connection. Off by default.")}</span>
+          {s.batch ? <span className="muted"> {L(`פתוחים: ${s.batch.open} (${s.batch.tasks} משימות) · נחסך כ-$${s.batch.batchSavedUsd.toFixed(2)}`, `Open: ${s.batch.open} (${s.batch.tasks} tasks) · saved about $${s.batch.batchSavedUsd.toFixed(2)}`)}</span> : null}
+        </span>
+      </label>
+      <label className="row small">
         <input type="checkbox" checked={c.leadAutoResume === true} onChange={(e) => put({ leadAutoResume: e.target.checked })} />
         <span>
           <b>{L("להחזיר את שיחת הניהול אחרי הפעלה מחדש", "Bring the lead session back after a restart")}</b>
