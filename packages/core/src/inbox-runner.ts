@@ -30,6 +30,7 @@ import { localRuns } from "./local-runs.js";
 import { UsageLog, baselineOf, overBaseline, type UsageEntry } from "./usage-log.js";
 import { findSavings } from "./savings.js";
 import type { ClaudeEvent, ClaudeRunEnd } from "./claude-exec.js";
+import { readClaudeSessionUse } from "./claude-sessions.js";
 import { limitsFor, parseReview, parseWatchVerdict, reviewPrompt, rescuePrompt, RunGuard, RunWatch, stopNote, watchdogPrompt, type AgentStep, type GuardHooks, type StopReason } from "./agent-watch.js";
 import { retryAfterMs } from "./free-cloud.js";
 import { nextUtcMidnight, type FreeUsage } from "./openrouter-free.js";
@@ -4033,7 +4034,8 @@ export class TaskInbox {
     const no = this.claudeBlocked();
     // "Another task is running" is not a block to show on the card.
     const blocked = no && !this.claudeRun ? { why: no.msg, ...(no.until ? { until: no.until } : {}) } : undefined;
-    return { ...c, used: this.claudeToday().used, ...(this.claudeToday().tokens ? { tokensToday: this.claudeToday().tokens } : {}), ...(this.claudeCache.quota ? { quota: this.claudeCache.quota } : {}), ...(blocked ? { blocked } : {}), ...(this.claudeCache.checkedAt ? { checkedAt: this.claudeCache.checkedAt } : {}) };
+    const use = await readClaudeSessionUse(this.now()).catch(() => undefined);
+    return { ...c, used: this.claudeToday().used, ...(this.claudeToday().tokens ? { tokensToday: this.claudeToday().tokens } : {}), ...(use?.today.cacheRead ? { cacheReadToday: use.today.cacheRead } : {}), ...(use?.week.tokens || use?.week.cacheRead ? { week: use.week } : {}), ...(use?.others.length ? { others: use.others } : {}), ...(this.claudeCache.quota ? { quota: this.claudeCache.quota } : {}), ...(blocked ? { blocked } : {}), ...(this.claudeCache.checkedAt ? { checkedAt: this.claudeCache.checkedAt } : {}) };
   }
 
   /**

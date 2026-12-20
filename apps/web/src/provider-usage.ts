@@ -21,6 +21,32 @@ export function tokensToday(n: number | undefined): Words | undefined {
   return { he: `${short} טוקנים היום`, en: `${short} tokens today` };
 }
 
+/** A token count in a short form ("1.2K", "3.4M"). */
+export function shortTokens(n: number): string {
+  return n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 10_000 ? `${Math.round(n / 1000)}K` : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n);
+}
+
+/**
+ * Claude Code's cache reads and 7-day total as one line.
+ *
+ * @param cacheReadToday - Cache-read tokens today.
+ * @param week - The last 7 days.
+ * @returns The line in both languages, or undefined when there is nothing to show.
+ */
+export function claudeWeekLine(cacheReadToday: number | undefined, week: { tokens: number; cacheRead: number } | undefined): Words | undefined {
+  const he: string[] = [];
+  const en: string[] = [];
+  if (cacheReadToday) {
+    he.push(`${shortTokens(cacheReadToday)} קריאות מטמון היום`);
+    en.push(`${shortTokens(cacheReadToday)} cache reads today`);
+  }
+  if (week && (week.tokens || week.cacheRead)) {
+    he.push(`7 ימים: ${shortTokens(week.tokens)} טוקנים, ${shortTokens(week.cacheRead)} מטמון`);
+    en.push(`7 days: ${shortTokens(week.tokens)} tokens, ${shortTokens(week.cacheRead)} cache`);
+  }
+  return he.length ? { he: he.join(" · "), en: en.join(" · ") } : undefined;
+}
+
 /** The surface data kind the `provider_usage` chat tool sets. */
 export const USAGE_DATA_KIND = "provider-usage";
 

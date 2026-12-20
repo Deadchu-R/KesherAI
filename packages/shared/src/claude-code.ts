@@ -67,6 +67,12 @@ export interface ClaudeState {
   used: number;
   /** Tokens the day's Claude Code runs reported (absent: none reported). */
   tokensToday?: number;
+  /** Cache-read tokens today over all Claude Code sessions on this PC (from its session files). */
+  cacheReadToday?: number;
+  /** Tokens and cache reads of the last 7 days over all Claude Code sessions on this PC (read from its session files). */
+  week?: { tokens: number; cacheRead: number };
+  /** Who used Claude Code on this PC in the last 7 days, biggest first. */
+  others?: Array<{ name: string; tokens: number; cacheRead: number }>;
   /** When the install and login were last checked (ms since epoch). */
   checkedAt?: number;
 }

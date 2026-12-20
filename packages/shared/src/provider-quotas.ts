@@ -61,6 +61,12 @@ export interface ProviderQuota {
   today?: QuotaCounts;
   /** Tokens (input + output) the provider reported today; absent when it reports none. */
   tokensToday?: number;
+  /** Claude Code: cache-read tokens today (reads are cheap, so shown apart from the total). */
+  cacheReadToday?: number;
+  /** Claude Code: tokens and cache reads of the last 7 days, from all Claude Code sessions on this PC. */
+  week?: { tokens: number; cacheRead: number };
+  /** Claude Code users on this PC in the last 7 days (lead chat, work chats, Remote Control, sims), biggest first. */
+  others?: Array<{ name: string; tokens: number; cacheRead: number }>;
   /** Runs in the whole report, and since when (ms). */
   total?: QuotaCounts & { since?: number };
   /** Average minutes of a finished run. */
@@ -284,7 +290,7 @@ export function buildProviderQuotas(input: ProviderQuotaInput): ProviderQuota[] 
     if (q?.sevenDay) bars.push({ label: "week", left: Math.max(0, Math.min(1, 1 - q.sevenDay.usedPercentage / 100)), resetAt: q.sevenDay.resetsAt });
     const until = later(c.blocked?.until);
     const apiKey = c.account === "api-key";
-    out.push({ id: "claude", kind: "claude", group: "tasks", name: CLAUDE, state: apiKey ? "off" : until ? "out" : stateOf(bars), bars, today: { runs: c.used }, ...(c.tokensToday ? { tokensToday: c.tokensToday } : {}), ...(until ? { until } : {}), ...(q ? { readAt: q.at } : {}), ...(apiKey ? { offWhy: "api-key" as const } : {}) });
+    out.push({ id: "claude", kind: "claude", group: "tasks", name: CLAUDE, state: apiKey ? "off" : until ? "out" : stateOf(bars), bars, today: { runs: c.used }, ...(c.tokensToday ? { tokensToday: c.tokensToday } : {}), ...(c.cacheReadToday ? { cacheReadToday: c.cacheReadToday } : {}), ...(c.week ? { week: c.week } : {}), ...(c.others?.length ? { others: c.others } : {}), ...(until ? { until } : {}), ...(q ? { readAt: q.at } : {}), ...(apiKey ? { offWhy: "api-key" as const } : {}) });
   } else out.push({ id: "claude", kind: "claude", group: "tasks", name: CLAUDE, state: "unknown", bars: [] });
 
   // Codex (the ChatGPT Plus trial, 14.12): today's tasks against its cap, its limit, and its success per task with only
@@ -406,6 +412,25 @@ function cleanMoves(x: unknown): ProviderQuota["movedTo"] {
   return out.length ? out : undefined;
 }
 
+/** The 7-day totals from untrusted input. */
+function cleanWeek(x: unknown): ProviderQuota["week"] {
+  const r = x && typeof x === "object" ? (x as Record<string, unknown>) : {};
+  const tokens = n0(r.tokens);
+  return tokens ? { tokens, cacheRead: n0(r.cacheRead) ?? 0 } : undefined;
+}
+
+/** The other Claude Code users from untrusted input: one-line names and whole counts, at most {@link QUOTA_LIMITS}.moves. */
+function cleanOthers(x: unknown): ProviderQuota["others"] {
+  if (!Array.isArray(x)) return undefined;
+  const out = x.slice(0, QUOTA_LIMITS.moves).flatMap((m) => {
+    const r = m && typeof m === "object" ? (m as Record<string, unknown>) : {};
+    const name = line(r.name, QUOTA_LIMITS.nameChars);
+    const tokens = n0(r.tokens);
+    return name && tokens ? [{ name, tokens, cacheRead: n0(r.cacheRead) ?? 0 }] : [];
+  });
+  return out.length ? out : undefined;
+}
+
 function cleanBar(x: unknown): QuotaBar | null {
   if (!x || typeof x !== "object") return null;
   const b = x as Record<string, unknown>;
@@ -446,6 +471,9 @@ export function cleanProviderQuotas(x: unknown): ProviderQuota[] {
       bars: Array.isArray(q.bars) ? q.bars.slice(0, QUOTA_LIMITS.bars).map(cleanBar).filter((b): b is QuotaBar => !!b) : [],
       ...opt("today", cleanCounts(q.today)),
       ...opt("tokensToday", n0(q.tokensToday) || undefined),
+      ...opt("cacheReadToday", n0(q.cacheReadToday) || undefined),
+      ...opt("week", cleanWeek(q.week)),
+      ...opt("others", cleanOthers(q.others)),
       ...opt("total", total ? { ...total, ...opt("since", since || undefined) } : undefined),
       ...opt("avgMinutes", avg),
       ...opt("byTask", cleanByTask(q.byTask)),
