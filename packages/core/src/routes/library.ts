@@ -9,7 +9,7 @@ import { createReadStream, existsSync } from "node:fs";
 import { basename, dirname, join, resolve as resolvePath, sep as pathSep } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { AgentEvent, ConversationKind, PermissionMode, Project, RunChoice, Teammate, ThinkingLevel } from "@kesher/shared";
-import { applyControlEdit, cleanRunChoice, NumberMatchStore, phoneView, STOP_AND_UPDATE_LABEL, THINKING_LEVELS, updateWaitsLine, updateWaitsOf, updatesAllowedNow, VOICE_CUT_MAX } from "@kesher/shared";
+import { applyControlEdit, cleanRunChoice, STOP_AND_UPDATE_LABEL, THINKING_LEVELS, updateWaitsLine, updateWaitsOf, updatesAllowedNow, VOICE_CUT_MAX } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { startSSE } from "../sse.js";
 import { assertFolder, NoModelError } from "../conversations.js";
@@ -22,7 +22,6 @@ import { join as joinPath } from "node:path";
 import { conversationHtml, conversationMarkdown, exportFileName } from "../chat-export.js";
 import { assertWritableFolder } from "../library.js";
 import { isLocalRequest } from "../auth.js";
-import { ASK_CODE_MS } from "../ask-note.js";
 import { askRisk } from "../notify.js";
 import { PHONE_HIGH_RISK_REFUSED, phoneApproveBlocked } from "../approval-broker.js";
 import { DEFAULT_TOOL_CAP } from "@kesher/agent";
@@ -647,14 +646,14 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     return { ok: true };
   });
 
-  // Number match for high-risk asks (shared number-match.ts): the PC shows a code, the phone picks it before Approve works.
-  const numberMatch = new NumberMatchStore();
-  /** The conversation's waiting ask that needs a number match, or undefined (setting off, not high risk, or not waiting). */
-  const matchAsk = (events: readonly AgentEvent[], requestId: string) => {
-    if (!s.config.numberMatch) return undefined;
+  // Phone confirmation for high-risk asks: the phone asks for fingerprint / device lock before it sends Approve (the
+  // check is on the phone; the hub sealing and the audit log are unchanged).
+  /** Whether this ask is high risk, still waiting, and the setting is on: the phone confirms before Approve. */
+  const confirmAsk = (events: readonly AgentEvent[], requestId: string) => {
+    if (!s.config.phoneBiometric) return false;
     const ev = events.find((e) => e.type === "approval_request" && e.requestId === requestId);
-    if (!ev || ev.type !== "approval_request" || !askRisk(ev)) return undefined;
-    return events.some((e) => e.type === "approval_result" && e.requestId === requestId) ? undefined : ev;
+    if (!ev || ev.type !== "approval_request" || !askRisk(ev)) return false;
+    return !events.some((e) => e.type === "approval_result" && e.requestId === requestId);
   };
   /** Whether the "block high-risk approvals from the phone" setting refuses a yes to this waiting ask from this request. */
   const phoneBlockedAsk = (events: readonly AgentEvent[], requestId: string, local: boolean, decision = "allow") => {
@@ -662,19 +661,15 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     if (!ev || ev.type !== "approval_request") return false;
     return phoneApproveBlocked(ev, { setting: s.config.blockHighRiskPhone, local, decision, forceHigh: !!askRisk(ev) });
   };
-  app.get<{ Params: { id: string; requestId: string } }>("/api/conversations/:id/approvals/:requestId/match", async (req, reply) => {
+  app.get<{ Params: { id: string; requestId: string } }>("/api/conversations/:id/approvals/:requestId/confirm", async (req, reply) => {
     const opened = await s.conversations.open(req.params.id);
     if (!opened) return reply.code(404).send({ error: "Conversation not found" });
     // Settings › Phone › block high-risk approvals: a HIGH-risk ask on another device shows Deny only.
     if (phoneBlockedAsk(opened.session.events, req.params.requestId, isLocalRequest(req))) return { required: false, phoneBlocked: true };
-    if (!matchAsk(opened.session.events, req.params.requestId)) return { required: false };
-    const v = numberMatch.issue(req.params.requestId, ASK_CODE_MS);
-    if (!v) return { required: true, spent: true };
-    // The code goes only to a request from this computer; the phone gets the numbers to choose from.
-    return isLocalRequest(req) ? { required: true, ...v } : { required: true, ...phoneView(v) };
+    return { required: !isLocalRequest(req) && confirmAsk(opened.session.events, req.params.requestId) };
   });
 
-  app.post<{ Params: { id: string; requestId: string }; Body: { decision?: "allow" | "always" | "deny"; match?: string; feedback?: string; scope?: "conversation" | "model" | "everywhere"; minutes?: number; command?: string; grant?: GrantChoice; edit?: string } }>(
+  app.post<{ Params: { id: string; requestId: string }; Body: { decision?: "allow" | "always" | "deny"; feedback?: string; scope?: "conversation" | "model" | "everywhere"; minutes?: number; command?: string; grant?: GrantChoice; edit?: string } }>(
     "/api/conversations/:id/approvals/:requestId",
     async (req, reply) => {
       const opened = await s.conversations.open(req.params.id);
@@ -685,18 +680,6 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       // Settings › Phone › block high-risk approvals: a yes to a HIGH-risk step from another device is refused here,
       // whatever the client sent (the phone's card shows Deny only).
       if (phoneBlockedAsk(opened.session.events, req.params.requestId, isLocalRequest(req), d)) return reply.code(403).send({ error: PHONE_HIGH_RISK_REFUSED, desktopOnly: true });
-      // A high-risk ask from another device (the phone) needs the matching number first: a wrong one is a Deny, logged.
-      if (d !== "deny" && !isLocalRequest(req) && matchAsk(opened.session.events, req.params.requestId)) {
-        const picked = req.body.match;
-        if (typeof picked !== "string" || !picked) return reply.code(428).send({ error: "Pick the number shown on the computer first.", needsMatch: true });
-        const r = numberMatch.check(req.params.requestId, picked);
-        if (r === "wrong") {
-          app.log.warn({ conversationId: req.params.id, requestId: req.params.requestId }, "number match: wrong pick, ask denied");
-          opened.session.approve(req.params.requestId, "deny", "Wrong number picked on the phone");
-          return reply.code(403).send({ error: "Wrong number: the ask was denied.", denied: true });
-        }
-        if (r !== "ok") return reply.code(409).send({ error: "That code is no longer valid.", match: r });
-      }
       // Approval card v2's "Edit": the owner's version of the action, checked by the same policy, allowed once. A
       // blocked edit is refused (409) and the card keeps waiting; no grant or "Always" comes with an edit.
       if (req.body.edit !== undefined) {
@@ -1211,7 +1194,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     activeModels: s.config.activeModels,
     syncFolder: s.config.syncFolder ?? null,
     remote: { enabled: s.config.remote.enabled, keepAwake: s.config.remote.keepAwake },
-    numberMatch: s.config.numberMatch,
+    phoneBiometric: s.config.phoneBiometric,
     blockHighRiskPhone: s.config.blockHighRiskPhone,
     quickAsk: s.config.quickAsk,
   }));
@@ -1219,7 +1202,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   /** Cloud folders found on this computer (OneDrive, Google Drive, Dropbox, iCloud), to back up to with one click. */
   app.get("/api/sync/suggestions", async () => cloudFolders());
 
-  app.put<{ Body: { activeModels?: Record<string, string>; syncFolder?: string | null; remote?: { enabled?: boolean; keepAwake?: boolean }; numberMatch?: boolean; blockHighRiskPhone?: boolean; quickAsk?: { localModel?: string | null; largeUntil?: number | null; device?: "gpu" | "cpu"; daytime?: boolean; idleMinutes?: number; parallel?: number } } }>("/api/settings", async (req, reply) => {
+  app.put<{ Body: { activeModels?: Record<string, string>; syncFolder?: string | null; remote?: { enabled?: boolean; keepAwake?: boolean }; phoneBiometric?: boolean; blockHighRiskPhone?: boolean; quickAsk?: { localModel?: string | null; largeUntil?: number | null; device?: "gpu" | "cpu"; daytime?: boolean; idleMinutes?: number; parallel?: number } } }>("/api/settings", async (req, reply) => {
     const b = req.body ?? {};
     // The quick-answer model (quick-ask.ts): a GGUF file, whether a small one may run in the daytime, its idle minutes.
     if (b.quickAsk !== undefined) {
@@ -1252,8 +1235,8 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     if (b.blockHighRiskPhone !== undefined && typeof b.blockHighRiskPhone !== "boolean") return reply.code(400).send({ error: "blockHighRiskPhone must be true or false" });
     if (typeof b.blockHighRiskPhone === "boolean") s.config.blockHighRiskPhone = b.blockHighRiskPhone;
     // Turning the check off is a security choice: only on this computer (a stolen phone must not be able to).
-    if (b.numberMatch !== undefined && !isLocalRequest(req)) return reply.code(403).send({ error: "The number match can only be changed on this computer." });
-    if (typeof b.numberMatch === "boolean") s.config.numberMatch = b.numberMatch;
+    if (b.phoneBiometric !== undefined && !isLocalRequest(req)) return reply.code(403).send({ error: "The phone confirmation can only be changed on this computer." });
+    if (typeof b.phoneBiometric === "boolean") s.config.phoneBiometric = b.phoneBiometric;
     if (b.remote && !isLocalRequest(req)) return reply.code(403).send({ error: "Remote access can only be changed on this computer." });
     let firewall: FirewallResult | undefined;
     if (typeof b.remote?.enabled === "boolean") {

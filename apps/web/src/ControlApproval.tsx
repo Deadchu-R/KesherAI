@@ -3,7 +3,7 @@ import { CONTROL_EDIT_MAX, cleanControlEdit, type AgentEvent, type ControlEditFi
 import { api, ApiError, withToken } from "./api";
 import { getLocale, he$, t } from "./i18n";
 import { helperAskerName } from "./Helpers";
-import { useNumberMatch } from "./chat/NumberMatch";
+import { usePhoneConfirm } from "./chat/PhoneConfirm";
 import { allowLabel, GrantPicker, type GrantChoice } from "./GrantChoice";
 import { buildReceipt, type ReceiptRisk } from "./control-receipt";
 import "./control-card.css";
@@ -162,7 +162,7 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
   // How long "Allow" holds (approval-grants.ts): this time, this chat, 1 hour, or until revoked.
   const [grant, setGrant] = useState<GrantChoice>("once");
   const left = useLeft(c.expiresAt);
-  const nm = useNumberMatch(convId, ev.requestId, pending);
+  const nm = usePhoneConfirm(convId, ev.requestId, pending);
   // The Edit box: undefined while closed; `editErr` is the server's reason when it refused the edit (the card waits on).
   const field = !ev.helper ? c.editField : undefined;
   const original = field && typeof ev.input[field] === "string" ? (ev.input[field] as string) : "";
@@ -193,16 +193,18 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
   }, [pending, convId]);
   const decide = async (decision: "allow" | "deny", choice: GrantChoice = "once") => {
     setBusy(true);
-    await api(`/api/conversations/${convId}/approvals/${ev.requestId}`, { method: "POST", body: { decision, ...(decision === "allow" ? nm.body : {}), ...(decision === "allow" && choice !== "once" ? { grant: choice } : {}), ...(note ? { feedback: note } : {}) } }).catch(nm.fail);
+    if (decision === "allow" && !(await nm.confirm())) return setBusy(false);
+    await api(`/api/conversations/${convId}/approvals/${ev.requestId}`, { method: "POST", body: { decision, ...(decision === "allow" && choice !== "once" ? { grant: choice } : {}), ...(note ? { feedback: note } : {}) } }).catch(nm.fail);
     setBusy(false);
   };
   const sendEdit = async () => {
     if (!edited) return;
     setBusy(true);
     setEditErr("");
-    await api(`/api/conversations/${convId}/approvals/${ev.requestId}`, { method: "POST", body: { decision: "allow", edit: edited, ...nm.body, ...(note ? { feedback: note } : {}) } })
+    if (!(await nm.confirm())) return setBusy(false);
+    await api(`/api/conversations/${convId}/approvals/${ev.requestId}`, { method: "POST", body: { decision: "allow", edit: edited, ...(note ? { feedback: note } : {}) } })
       .catch((e: Error) => {
-        // A refused edit (409 `blocked`) is the policy's answer, not the phone's number code.
+        // A refused edit (409 `blocked`) is the policy's answer, not the phone's confirmation.
         if (!(e instanceof ApiError && e.body?.blocked)) nm.fail(e);
         setEditErr(/sensitive site/.test(e.message) ? L("הגרסה הערוכה באתר רגיש: דחו את זו ותנו לסוכן לבקש אותה בכרטיס משלה.", e.message) : e.message);
       });
