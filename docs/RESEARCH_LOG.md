@@ -5968,3 +5968,20 @@ The plan's quota counts them, so the card hides the largest part of the spend.
 cache reads and a 7-day total over all sources; per-task cap; smaller briefs and no whole-file reads of HANDOFF/WORK_LIST;
 repo-map; cheaper model for small tasks; stable brief prefix for caching).
 
+
+## 2026-12-20: image -> calibrated 3D scene (task 11, from open-scenes, MIT)
+
+**Done in this change:** `packages/shared/src/scene-build.ts` (tests next to it): the seven steps with runner, VRAM, time and
+optional installs (`SCENE_STEPS`); the GPU rule (23:00-08:00, never while a game runs); `depthToQuadMesh` (metric depth +
+pinhole intrinsics -> quad mesh in meters, sky and depth cliffs cut; writes into `.kesher3d`); per-engine export settings
+(Unity, Unreal in cm with Z up, Godot).
+
+**Replacements for paid parts:** Gemini only through the user's plan (plate repair, upscale), judges through GhostCLI or a
+local model (not Claude), voice from a local or free engine (not ElevenLabs).
+
+**Lightest first (estimates, not measured here; check on first run):** depth (MoGe-2, ~6 GB VRAM, ~1 min) and sky matte
+(SegFormer-B5 + ViTMatte, ~4 GB, ~1 min) are the only GPU steps; mesh, export and judging are CPU or plan-based; Blender 4.2+
+bake is the slowest (~5 min, CPU). Blender and the model packages are installed on first use, with approval.
+
+**Still to do (WORK_LIST):** the runner that calls MoGe-2/SegFormer/Blender as side apps; a live step list in the web page and on
+the phone (start, follow, approve); glTF writer for the engine folders; opening the result in the 3D editor from the route.
