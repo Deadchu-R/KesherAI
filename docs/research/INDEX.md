@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261220-45 | Gemini research: VODKA (Xbox emulator) on ROG Xbox Ally X: best settings and fixes | [r-20261220-45.md](r-20261220-45.md) |
 | r-20261220-34 | Gemini research: Mika (getmika.ai): Rust proactive assistant, memory, teams | [r-20261220-34.md](r-20261220-34.md) |
 | r-20261220-30 | Gemini research: Mika Android agent: hidden screen, MCP link, LAN models | [r-20261220-30.md](r-20261220-30.md) |
 | r-20261220-27 | Gemini research: Mika (getmika.ai) open-source Rust proactive executive assistant | [r-20261220-27.md](r-20261220-27.md) |
