@@ -381,3 +381,16 @@ Draft (Hebrew first, English under it; fill the screenshot and the link at relea
 - One screenshot: the task board with two agents running and the quota strip.
 - The five questions: (1) Which of your subscriptions would you connect first? (2) What would you hand to an agent at night? (3) What stopped you from running a local model so far? (4) What should the phone do for the computer that it does not? (5) What one thing would make you uninstall it?
 - Close: the download link, "Hebrew and English", and where to answer (the post's comments or the feedback form).
+
+
+## Songe (sous-labs/songe, Apache-2.0; found 15.12, WORK_LIST 12)
+What it is: an OpenAI-compatible proxy between an agent and a local model server (llama.cpp). It records use, turns
+corrections, preferences and tool errors into lessons, trains a LoRA by self-distillation when the computer is idle
+("Deep Dream"), and serves the new LoRA only if it beats the current one on the user's own conversations; one-click
+rollback; secrets are kept out of what it learns. Optional frontier distillation from a cloud model.
+We have: local models picked and tuned for the card, a GPU guard with a game hold, night hours for self-work, phone
+remote. Missing: a local model that learns from use. Plan: Songe as an optional side tool (pinned `uv tool install
+songe==<version>`, no core dependency), trial on the quick-ask model (Qwen3.5-9B) on the 3090; training only
+23:00–08:00 and never while a game runs; frontier distillation off (later only Codex with a nightly budget, never
+Claude Code). Policy in `packages/core/src/songe.ts`, settings and rollback at `/api/songe` (works from the phone).
+Go/no-go after one measured night: RESEARCH_LOG "2026-12-18 Songe night trial".
