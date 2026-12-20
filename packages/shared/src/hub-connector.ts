@@ -92,12 +92,12 @@ export const CONNECTOR_MODEL = /^[\w.:/@-]{0,80}$/;
 export type ConnectorFilter = "open" | "running" | "ended" | "all";
 
 /** Executors a new task may name (`auto`: the PC's own routing, the same as "+ Task"). */
-export const CONNECTOR_EXECUTORS = ["auto", "antigravity", "local", "opus", "gemini", "opencode", "ghostcli", "gemini-code", "codex"] as const;
+export const CONNECTOR_EXECUTORS = ["auto", "antigravity", "local", "opus", "gemini", "opencode", "ghostcli", "gemini-code", "codex", "claude", "claude-code"] as const;
 /** One of {@link CONNECTOR_EXECUTORS}. */
 export type ConnectorExecutor = (typeof CONNECTOR_EXECUTORS)[number];
 
 /** Who may do a `kesher_add_code` task (the executors of the task inbox that write code). */
-export const CODE_EXECUTORS = ["auto", "antigravity", "local", "opencode", "ghostcli", "gemini-code", "claude", "codex"] as const;
+export const CODE_EXECUTORS = ["auto", "antigravity", "local", "opencode", "ghostcli", "gemini-code", "claude", "claude-code", "codex"] as const;
 
 /** The risk of a `kesher_add_code` task (the inbox's `medium` is called `normal` here). */
 export type CodeRisk = "low" | "normal" | "high";
@@ -604,11 +604,14 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
       if (q.kind === "code") {
         // kesher_add_code: the extra fields are checked here, on the hub before sealing and on the PC after opening (a bad one refuses the query).
         if (codeArgsFault({ ...(q.paths !== undefined ? { paths: q.paths } : {}), ...(q.check !== undefined ? { check: q.check } : {}), ...(q.maxFiles !== undefined ? { max_files: q.maxFiles } : {}), ...(q.risk !== undefined ? { risk: q.risk } : {}) })) return null;
-        const codeExecutor = CODE_EXECUTORS.find((e) => e === q.executor) ?? "auto";
+        const picked = CODE_EXECUTORS.find((e) => e === q.executor) ?? "auto";
+        // `claude-code` is Claude Code's name in the connector; the inbox calls it `claude`.
+        const codeExecutor = picked === "claude-code" ? "claude" : picked;
         const check = typeof q.check === "string" ? q.check.trim().slice(0, 300) : "";
         return { ...base, title, goal: goal || title, executor: codeExecutor, kind: "code" as const, ...(check ? { check } : {}), ...(Array.isArray(q.paths) && q.paths.length ? { paths: [...new Set(q.paths as string[])] } : {}), ...(typeof q.maxFiles === "number" ? { maxFiles: q.maxFiles } : {}), ...(q.risk ? { risk: q.risk as CodeRisk } : {}) };
       }
-      const executor = CONNECTOR_EXECUTORS.find((e) => e === q.executor) ?? "auto";
+      const found = CONNECTOR_EXECUTORS.find((e) => e === q.executor) ?? "auto";
+      const executor = found === "claude-code" ? "claude" : found;
       return { ...base, title, goal: goal || title, executor, ...(q.kind === "design" ? { kind: "design" as const } : {}) };
     }
     case "research": {

@@ -10,8 +10,11 @@ import { categoryOf, categoryRank, type InboxTaskView } from "@kesher/shared";
 /** Statuses of a task that is in a line and has not started. */
 const UNSTARTED = new Set(["waiting", "queued", "deferred-quota"]);
 
-/** The providers Claude may take a task from (Claude's own agent and self-work keep theirs). */
-const FROM = new Set(["antigravity", "opencode", "ghostcli", "gemini-code"]);
+/**
+ * The providers Claude Code may take a task from. Claude's own agent (`opus`) is in: it never starts by itself, so a code
+ * task that sat there unstarted moves to Claude Code (r-20261220-10: tasks waited there all night). Self-work keeps its own.
+ */
+const FROM = new Set(["antigravity", "opencode", "ghostcli", "gemini-code", "opus"]);
 
 /**
  * How long an unstarted task stays in its own provider's line before Claude may pull it (10 minutes): the dispatcher's

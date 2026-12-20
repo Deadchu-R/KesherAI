@@ -2594,12 +2594,13 @@ export class TaskInbox {
       if (same) throw fail(`A design proposal for this screen waits for review (${same.proposal}, Designs tab), so no new design task was made.`, 409);
     }
     const id = this.newTaskId();
-    const executor = ["auto", "antigravity", "local", "opus", "opencode", "ghostcli", "gemini-code", "claude", "codex", "gemini"].includes(String(input.executor)) ? (input.executor as InboxTaskSpec["executor"]) : "auto";
+    const wanted = input.executor === "claude-code" ? "claude" : input.executor;
+    const executor = ["auto", "antigravity", "local", "opus", "opencode", "ghostcli", "gemini-code", "claude", "codex", "gemini"].includes(String(wanted)) ? (wanted as InboxTaskSpec["executor"]) : "auto";
     const size = ["S", "M", "L"].includes(String(input.size)) ? (input.size as InboxTaskSpec["size"]) : undefined;
     const risk = ["low", "medium", "high"].includes(String(input.risk)) ? (input.risk as InboxTaskSpec["risk"]) : "medium";
     const own = (input.paths ?? []).slice(0, 20);
     if (own.some((p) => !validCodePath(p) || !matchesAny(p.replace(/\*+/g, "x"), s.allowedPaths))) throw fail("A path of the task is not a plain relative path inside the allowed paths.", 400);
-    const spec: InboxTaskSpec = { id, title, executor, risk, from: "roee", base: "origin/main", allowedPaths: design ? [`${DESIGN_TASK_PATH}**`] : own.length ? own : [...s.allowedPaths, ...(input.extraPaths ?? []).filter((x) => /^integrations\/[a-z]+\/[\w.-]+\/\*\*$/.test(x) && !x.includes("..")).slice(0, 2)], forbiddenPaths: [...s.forbiddenPaths], check: String(input.check ?? "").trim().slice(0, 300), maxMinutes: s.maxMinutes, maxFiles: Math.min(60, Math.max(1, Math.round(Number(input.maxFiles) || 15))), goal, ...(size ? { size } : {}), ...priorityOf(String(input.priority ?? "")), ...(research ? { kind: "research" as const } : design ? { kind: "design" as const } : {}), ...(input.acceptance?.trim() ? { acceptance: input.acceptance.trim().slice(0, 3000) } : {}), ...(input.source && /^[\w./-]{1,200}$/.test(input.source) && !input.source.includes("..") ? { source: input.source } : {}) };
+    const spec: InboxTaskSpec = { id, title, executor, risk, from: "roee", base: "origin/main", allowedPaths: design ? [`${DESIGN_TASK_PATH}**`] : own.length ? own : [...s.allowedPaths, ...(input.extraPaths ?? []).filter((x) => /^integrations\/[a-z]+\/[\w.-]+\/\*\*$/.test(x) && !x.includes("..")).slice(0, 2)], forbiddenPaths: [...s.forbiddenPaths], check: String(input.check ?? "").trim().slice(0, 300), maxMinutes: s.maxMinutes, maxFiles: Math.min(60, Math.max(1, Math.round(Number(input.maxFiles) || 15))), goal, category: classifyCategory({ title, goal, ...(input.source ? { source: input.source } : {}) }), ...(size ? { size } : {}), ...priorityOf(String(input.priority ?? "")), ...(research ? { kind: "research" as const } : design ? { kind: "design" as const } : {}), ...(input.acceptance?.trim() ? { acceptance: input.acceptance.trim().slice(0, 3000) } : {}), ...(input.source && /^[\w./-]{1,200}$/.test(input.source) && !input.source.includes("..") ? { source: input.source } : {}) };
     // The same checks as a file from git (the text is data either way).
     const parsed = parseTaskFile(taskFileText(spec), spec.id, s);
     if ("error" in parsed) throw fail(parsed.error, 400);
@@ -4014,7 +4015,7 @@ export class TaskInbox {
     }
     if (this.dc.on) await this.refreshOrder().catch(() => undefined);
     if (this.claudeRun) return;
-    const t = (queued && this.saved.tasks.includes(queued) && (queued.status === "waiting" || queued.status === "deferred-quota") ? queued : undefined) ?? (this.cs.askRun ? undefined : this.pickNext((x) => x.runBy === "claude" && (x.status === "waiting" || x.status === "deferred-quota")) ?? (await this.pullForClaude()));
+    const t = (queued && this.saved.tasks.includes(queued) && (queued.status === "waiting" || queued.status === "deferred-quota") ? queued : undefined) ?? (this.cs.askRun ? undefined : (await this.pullForClaude()) ?? this.pickNext((x) => x.runBy === "claude" && (x.status === "waiting" || x.status === "deferred-quota")));
     if (!t) return;
     if (await this.drainNote(t)) return;
     await this.refreshClaude();
@@ -4082,14 +4083,18 @@ export class TaskInbox {
   private async pullForClaude(): Promise<InboxTaskView | undefined> {
     if (this.cs.pullUnstarted === false || this.claudeRun) return undefined;
     const busy = new Set<InboxStatus>(["waiting", "deferred-quota", "needs-approval", "running"]);
-    if (this.saved.tasks.some((x) => x.runBy === "claude" && busy.has(x.status))) return undefined;
+    // Claude Code's own waiting tasks do not block a pull of a better category (0a before 11/13, r-20261220-10); a run, an
+    // approval or the user's own Queue tap does.
+    const mine = this.saved.tasks.filter((x) => x.runBy === "claude" && busy.has(x.status));
+    if (mine.some((x) => x.status === "running" || x.status === "needs-approval" || this.userNext.has(x.id))) return undefined;
+    const ownBest = Math.min(Number.MAX_SAFE_INTEGER, ...mine.map((x) => categoryRank(categoryOf(x))));
     await this.refreshClaude();
     if (this.claudeBlocked()) return undefined;
     const running = (x: InboxTaskView): boolean => this.active?.id === x.id || this.pool.holds(x.id) || this.claudeStop?.id === x.id;
     const now = this.now();
     const may = this.saved.tasks.filter((x) => claudeMayPull({ t: x, running: running(x), sensitive: false }, now));
     const t = pickClaudePull(may.map((x) => ({ t: x, running: false, sensitive: !!this.failoverTask(x).sensitive })), true, now);
-    if (!t) return undefined;
+    if (!t || (mine.length && categoryRank(categoryOf(t)) >= ownBest)) return undefined;
     const from = t.runBy;
     const failed = ghostcliFailed(t);
     this.lines.remove(t.id);
