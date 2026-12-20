@@ -1,0 +1,194 @@
+{
+  "group": "סוכנים · Agents",
+  "now": "2026-12-19T20:00:00Z",
+  "mocks": [],
+  "boards": [
+    {
+      "id": "ProviderHandoffCardStates",
+      "title": "צ'אט וריצות ריצה: כרטיס העברה בין ספקים — מוביל ישן → חדש ושורת המשך: ✅ ממשיך מאותה נקודה · ⏳ ממתין · ✋ נכשל (באדום), עם הסיבה מתחת",
+      "titleEn": "Chat and run views: a provider hand-off card — old → new lead and the resume line: ✅ Resumed · ⏳ Waiting · ✋ Could not resume (red), with the reason below",
+      "route": "#/c/c1",
+      "height": { "desktop": 820, "phone": 1100 },
+      "viewports": ["desktop", "phone"],
+      "mocks": [
+        {
+          "url": "**/api/conversations/c1",
+          "json": {
+            "id": "c1",
+            "projectId": null,
+            "title": "תיקון בדיקת הלינט",
+            "kind": "code",
+            "modelId": "claude/claude-opus-5-5",
+            "mode": "code",
+            "createdAt": { "$ago": "40m" },
+            "updatedAt": { "$ago": "2m" },
+            "messageCount": 3,
+            "session": {
+              "id": "c1",
+              "status": "running",
+              "modelId": "local/qwen3-30b",
+              "mode": "code",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": [],
+              "contextTokens": 32768,
+              "workspace": "projects/kesherai"
+            },
+            "events": [
+              { "seq": 1, "at": { "$ago": "38m" }, "type": "user", "text": "תקן את אזהרות הלינט ב-apps/web ודווח בסוף" },
+              { "seq": 2, "at": { "$ago": "30m" }, "type": "assistant", "text": "בדקתי: שלוש אזהרות. מתקן אותן עכשיו." },
+              {
+                "seq": 3,
+                "at": { "$ago": "12m" },
+                "type": "provider_handoff",
+                "from": "claude/claude-opus-5-5",
+                "to": "local/qwen3-30b",
+                "resume": "resumed",
+                "reason": "מגבלת שימוש 5h נוצלה — המודל המקומי ממשיך מהנקודה שבה עצרנו"
+              },
+              {
+                "seq": 4,
+                "at": { "$ago": "6m" },
+                "type": "provider_handoff",
+                "from": "local/qwen3-30b",
+                "to": "opencode/gpt-5-2",
+                "resume": "pending",
+                "reason": "המודל המקומי עמוס (3 ריצות מקבילות); יחזור ברגע שיתפנה"
+              },
+              {
+                "seq": 5,
+                "at": { "$ago": "2m" },
+                "type": "provider_handoff",
+                "from": "opencode/gpt-5-2",
+                "to": "gemini/gemini-3-pro",
+                "resume": "failed",
+                "reason": "הקשר לא נשלח: המשימה נקטעה באמצע, בוצע אתחול מחדש מההתחלה"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ProviderHandoffCardStatesEn",
+      "title": "In English: the same hand-off card — claude/claude-opus-5-5 → local/qwen3-30b, ✅ Resumed; below it ⏳ Waiting to resume and ✋ Could not resume with the reason",
+      "titleEn": "In English: the same hand-off card — claude/claude-opus-5-5 → local/qwen3-30b, ✅ Resumed; below it ⏳ Waiting to resume and ✋ Could not resume with the reason",
+      "route": "#/c/c1",
+      "locale": "en",
+      "height": { "desktop": 820, "phone": 1100 },
+      "viewports": ["desktop", "phone"],
+      "mocks": [
+        {
+          "url": "**/api/conversations/c1",
+          "json": {
+            "id": "c1",
+            "projectId": null,
+            "title": "Fix the lint warnings",
+            "kind": "code",
+            "modelId": "claude/claude-opus-5-5",
+            "mode": "code",
+            "createdAt": { "$ago": "40m" },
+            "updatedAt": { "$ago": "2m" },
+            "messageCount": 3,
+            "session": {
+              "id": "c1",
+              "status": "running",
+              "modelId": "local/qwen3-30b",
+              "mode": "code",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": [],
+              "contextTokens": 32768,
+              "workspace": "projects/kesherai"
+            },
+            "events": [
+              { "seq": 1, "at": { "$ago": "38m" }, "type": "user", "text": "Fix the lint warnings in apps/web and report when done" },
+              { "seq": 2, "at": { "$ago": "30m" }, "type": "assistant", "text": "Checked: three warnings. Fixing them now." },
+              {
+                "seq": 3,
+                "at": { "$ago": "12m" },
+                "type": "provider_handoff",
+                "from": "claude/claude-opus-5-5",
+                "to": "local/qwen3-30b",
+                "resume": "resumed",
+                "reason": "5h usage limit reached — the local model picks up where it stopped"
+              },
+              {
+                "seq": 4,
+                "at": { "$ago": "6m" },
+                "type": "provider_handoff",
+                "from": "local/qwen3-30b",
+                "to": "opencode/gpt-5-2",
+                "resume": "pending",
+                "reason": "The local model is busy (3 runs at once); it comes back when it frees up"
+              },
+              {
+                "seq": 5,
+                "at": { "$ago": "2m" },
+                "type": "provider_handoff",
+                "from": "opencode/gpt-5-2",
+                "to": "gemini/gemini-3-pro",
+                "resume": "failed",
+                "reason": "The context was not sent: the run was cut mid-way and restarts from the top"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ProviderHandoffLongNames",
+      "title": "שם ספק ארוך ב-390 px: הכרטיס נשאר ברוחב המסך, השם נשבר לשורות (overflow-wrap: anywhere) בלי גלילה אופקית — ומתחת שורת המוביל 👑",
+      "titleEn": "A long provider name at 390 px: the card stays in the width, the name wraps (overflow-wrap: anywhere) with no sideways scroll — and the 👑 active-lead line below",
+      "route": "#/c/c1",
+      "shot": ".provider-handoff",
+      "height": { "desktop": 700, "phone": 1000 },
+      "viewports": ["desktop", "phone"],
+      "mocks": [
+        {
+          "url": "**/api/conversations/c1",
+          "json": {
+            "id": "c1",
+            "projectId": null,
+            "title": "מסווג משימות",
+            "kind": "code",
+            "modelId": "claude/claude-opus-5-5",
+            "mode": "code",
+            "createdAt": { "$ago": "20m" },
+            "updatedAt": { "$ago": "1m" },
+            "messageCount": 2,
+            "session": {
+              "id": "c1",
+              "status": "running",
+              "modelId": "free/groq-llama-4-maverick",
+              "mode": "code",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": [],
+              "contextTokens": 32768,
+              "workspace": "projects/kesherai"
+            },
+            "events": [
+              { "seq": 1, "at": { "$ago": "18m" }, "type": "user", "text": "סווג את המשימות בתיבת המשימות" },
+              {
+                "seq": 2,
+                "at": { "$ago": "1m" },
+                "type": "provider_handoff",
+                "from": "free/groq-llama-4-maverick-instruct-turbo-128k-preview",
+                "to": "llamacpp/Qwen3.8-27B-Instruct-Q4_K_M-local-fallback",
+                "resume": "resumed",
+                "reason": "הספקן החופשי החזיר 429 (rate limit) שלוש פעמים ברצף — עוברים למודל המקומי, שממשיך מאותה נקודה בדיוק"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
