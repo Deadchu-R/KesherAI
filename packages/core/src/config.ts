@@ -797,12 +797,14 @@ export const KesherConfigSchema = z.object({
       clientId: z.string().optional(),
     })
     .prefault({}),
-  /**
-   * Number match for high-risk asks (packages/shared number-match.ts): a dangerous command, a sensitive step or screen
-   * control is approved from the phone only after picking the 2-digit code the PC shows. On by default; only this
-   * computer can turn it off (Settings > Phone).
-   */
+  /** Old number-match switch (Dec 20: the number picker is gone). Kept so an old config file still loads; nothing reads it. */
   numberMatch: z.boolean().default(true),
+  /**
+   * Fingerprint / face / device lock for high-risk asks approved on the phone (Dec 20, replaces the number match): the
+   * phone app asks Android's own prompt before it sends Approve. On by default; only this computer can turn it off
+   * (Settings > Phone). The check is on the phone (a stray tap cannot approve); the server only tells the card to ask.
+   */
+  phoneBiometric: z.boolean().default(true),
   /**
    * Block approving HIGH-risk steps from the phone (approval-broker.ts phoneApproveBlocked): when on, a HIGH-risk
    * approval card on the phone (or any other device) offers Deny only, and the server refuses a remote Approve even if
