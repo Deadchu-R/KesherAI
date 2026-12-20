@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { platform } from "node:os";
 import { sanitizeInstructionText } from "@kesher/shared";
@@ -131,6 +131,9 @@ export async function buildSystemPrompt(opts: PromptOptions): Promise<string> {
         "- Finish with a short summary of what you changed and anything left to do.",
       ].join("\n"),
     );
+    // The generated repo map (tools/gen-repo-map.mjs): one pointer line, so a run looks there before searching wide.
+    const hasMap = await access(join(opts.workspace, "docs", "REPO_MAP.md")).then(() => true, () => false);
+    if (hasMap) parts.push("docs/REPO_MAP.md is a generated map of this repo (folder, purpose, key files): search it for your topic (do not read it whole) before you search wide.");
     const guide = await readProjectGuide(opts.workspace);
     if (guide) parts.push(`Project instructions from AGENTS.md:\n${guide}`);
   }
