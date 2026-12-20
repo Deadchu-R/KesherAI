@@ -248,14 +248,25 @@ export class Knowledge {
    *   the user's pictures stay here), and whether a chat is working now (pictures then wait, so chats stay fast).
    * @param options - `reindexOnLoad: false` keeps the indexes as they are on disk after loading (tests of the format);
    *   `checkpointVectors` sets how many new vectors come between two checkpoints of a reindex (tests; default
-   *   {@link CHECKPOINT_VECTORS}).
+   *   {@link CHECKPOINT_VECTORS}). `reindexOnLoad: "first-search"` waits for the first search instead (the app: an
+   *   index brought up to date at start embeds new passages, and no model may load before it is used, Roee 18.12).
    */
   constructor(
     private readonly dir: string,
     private readonly embedder: () => Embedder | undefined = () => undefined,
     private readonly seeing: { describe?: () => Promise<((data: Buffer, mime: string) => Promise<string>) | undefined>; busy?: () => boolean } = {},
-    private readonly options: { reindexOnLoad?: boolean; checkpointVectors?: number } = {},
+    private readonly options: { reindexOnLoad?: boolean | "first-search"; checkpointVectors?: number } = {},
   ) {}
+
+  /** The bases still to bring up to date after a start that waited for the first search. */
+  private reindexLater = false;
+
+  /** Brings every base up to date, one at a time, so the work (and the memory of one file's passages) never piles up. */
+  private reindexEach(): void {
+    void (async () => {
+      for (const b of this.bases) await this.reindex(b.id).catch(() => undefined);
+    })();
+  }
 
   /** Reads the bases and starts keeping them up to date (once). */
   load(): Promise<void> {
@@ -276,10 +287,8 @@ export class Knowledge {
         }
         this.watch(b);
       }
-      // One base at a time, so the work (and the memory of one file's passages) never piles up.
-      if (this.options.reindexOnLoad !== false) void (async () => {
-        for (const b of this.bases) await this.reindex(b.id).catch(() => undefined);
-      })();
+      if (this.options.reindexOnLoad === "first-search") this.reindexLater = this.bases.length > 0;
+      else if (this.options.reindexOnLoad !== false) this.reindexEach();
     })();
     return this.loaded;
   }
@@ -597,6 +606,11 @@ export class Knowledge {
    */
   async search(query: string, baseName?: string, k = 8): Promise<KnowledgeHit[]> {
     await this.load();
+    // The first search after a start: the bases catch up in the background (this search uses the indexes on disk).
+    if (this.reindexLater) {
+      this.reindexLater = false;
+      this.reindexEach();
+    }
     const pick = baseName?.trim().toLowerCase();
     const bases = (pick ? this.bases.filter((b) => b.id === pick || b.name.toLowerCase() === pick || b.name.toLowerCase().includes(pick)) : this.bases)
       .map((b) => ({ b, m: this.manifests.get(b.id) ?? emptyManifest() }));

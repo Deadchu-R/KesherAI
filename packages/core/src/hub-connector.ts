@@ -71,7 +71,7 @@ export interface ConnectorDeps {
   /** Sets a task's own model (the `model` action; empty: the executor's setting). */
   setModel?: (taskId: string, model: string) => Promise<unknown>;
   /** "+ Task": a new inbox task (inbox-runner.ts `add`). */
-  addTask?: (t: { title: string; goal: string; executor: string; kind?: string; risk?: string; check?: string; paths?: string[]; maxFiles?: number }) => Promise<InboxTaskView>;
+  addTask?: (t: { title: string; goal: string; executor: string; kind?: string; risk?: string; check?: string; paths?: string[]; maxFiles?: number; priority?: string }) => Promise<InboxTaskView>;
   /** The task inbox settings' paths: what `kesher_add_code` checks its paths against (connector-code.ts). */
   codeLimits?: () => CodeLimits;
   /** Puts a topic into the research queue (normal or deep), as the Research tab's "New research" does; answers the prompt's number and title. */
@@ -141,6 +141,9 @@ const ACTION_COMMAND: Record<"run" | "queue" | "unqueue" | "stop" | "done", HubC
 /** How many last good answers the fast lane keeps. */
 const LANE_MEMORY_MAX = 64;
 
+/** How long an equal write (add, run, queue …) is remembered so a repeated call is not done again. */
+const WRITE_MEMORY_MS = 10 * 60_000;
+
 /** Who pressed it, as the inbox records it (`hub:connector`). */
 const FROM = { id: "connector", kind: "connector" };
 
@@ -167,6 +170,8 @@ export class ConnectorDesk {
   /** The fast lane's memory: each read's last good answer, and the reads running now (shared by equal calls). */
   private readonly lastGood = new Map<string, { at: number; value: Omit<ConnectorAnswer, "queryId" | "at"> }>();
   private readonly running = new Map<string, Promise<Omit<ConnectorAnswer, "queryId" | "at">>>();
+  /** Recent writes by what they do, so a repeated call is not done twice (see {@link write}). */
+  private readonly writes = new Map<string, { at: number; taskId?: string; work: Promise<Omit<ConnectorAnswer, "queryId" | "at">> }>();
 
   /**
    * @param deps - What it reads and does.
@@ -238,6 +243,7 @@ export class ConnectorDesk {
    * is blocked (that shows in `/api/loop-lag` and the faults list).
    */
   private async inLane(q: ConnectorQuery, at: number): Promise<Omit<ConnectorAnswer, "queryId" | "at">> {
+    if (q.op === "add" || q.op === "action") return this.write(q, at);
     const read = CONNECTOR_LANE_OPS.includes(q.op);
     const key = read ? JSON.stringify([q.op, q.taskId ?? "", q.filter ?? "", q.executor ?? "", q.taskKind ?? ""]) : "";
     let work = read ? this.running.get(key) : undefined;
@@ -281,6 +287,48 @@ export class ConnectorDesk {
     }
   }
 
+  /**
+   * A write (`add`, `action`) answers within `softMs` and is done once (18.12: run, queue and add timed out, some went
+   * through unconfirmed, and a repeat could do them twice). An equal write within WRITE_MEMORY_MS (every field the same but
+   * the call's id and time) is not done again: it gets the first one's answer, or waits for it while it
+   * still runs. A write still running after `softMs` is answered "Received" and goes on (it is not cancelled).
+   */
+  private async write(q: ConnectorQuery, at: number): Promise<Omit<ConnectorAnswer, "queryId" | "at">> {
+    // Every field of the call but its id and time: a call that differs in anything (risk, paths, check …) is a new one.
+    const { queryId: _id, at: _at, ...what } = q;
+    const key = JSON.stringify(what);
+    const t = Date.now();
+    for (const [k, w] of this.writes) if (t - w.at > WRITE_MEMORY_MS) this.writes.delete(k);
+    const seen = this.writes.get(key);
+    const work = seen?.work ?? this.run(q, at);
+    if (!seen) {
+      // Another action on the same task (run, then stop, then run): the earlier ones are forgotten, so the new one is done.
+      if (q.taskId) for (const [k, w] of this.writes) if (w.taskId === q.taskId) this.writes.delete(k);
+      if (this.writes.size >= LANE_MEMORY_MAX) this.writes.delete(this.writes.keys().next().value as string);
+      this.writes.set(key, { at: t, work, ...(q.taskId ? { taskId: q.taskId } : {}) });
+      // A write that failed may be tried again.
+      void work.then((v) => (v.ok ? undefined : this.writes.delete(key)), () => this.writes.delete(key));
+    }
+    const slow = Symbol("slow");
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<typeof slow>((r) => {
+      timer = setTimeout(() => r(slow), this.lane.softMs);
+      timer.unref?.();
+    });
+    try {
+      const got = await Promise.race([work, late]);
+      const what = `${q.op}${q.action ? ` ${q.action}` : ""}${q.taskId ? ` ${q.taskId}` : ""}`;
+      if (got === slow) {
+        work.catch(() => undefined);
+        return { ok: true, text: `Received: ${what} is being done on this PC${seen ? " (the same call was made a moment ago; it is not done twice)" : ""}. kesher_tasks shows it when it is done; repeating this call does not do it again.` };
+      }
+      if (seen && got.ok) this.deps.log?.(`Claude connector: ${what} -> the same call ${Math.round((t - seen.at) / 1000)} s ago, not done again`);
+      return seen && got.ok ? { ...got, text: `${got.text ?? "Done."} (The same call was made ${Math.round((t - seen.at) / 1000)} s ago; it was not done again.)` } : got;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   /** The op itself. */
   private async run(q: ConnectorQuery, at: number): Promise<Omit<ConnectorAnswer, "queryId" | "at">> {
     switch (q.op) {
@@ -290,7 +338,13 @@ export class ConnectorDesk {
         const modes = (await this.deps.researchModes?.().catch(() => undefined)) ?? [];
         const overlaps = findOverlaps(reports.map(({ t }) => t));
         const rows = reports.filter(({ r }) => (!states || states.includes(r.state)) && (!q.executor || r.executor === q.executor)).map(({ r, t }) => rowOf(r, kindOf(t, modes), attentionOf(t, overlaps))).filter((row) => !q.taskKind || row.kind === q.taskKind);
-        return { ok: true, tasks: rows.slice(-CONNECTOR_LIMITS.tasks) };
+        // Newest last, a page at a time (18.12: the list stopped at about 30 with no way to see the rest).
+        const per = CONNECTOR_LIMITS.tasks;
+        const pages = Math.max(1, Math.ceil(rows.length / per));
+        const page = Math.min(q.page ?? 1, pages);
+        const end = rows.length - (page - 1) * per;
+        const more = page < pages ? ` Older ones: page ${page + 1}.` : "";
+        return { ok: true, tasks: rows.slice(Math.max(0, end - per), end), text: `${rows.length} task(s) match; page ${page} of ${pages}.${more}` };
       }
       case "task": {
         const found = (await this.reports(at)).find(({ r }) => r.taskId === q.taskId);
@@ -320,13 +374,13 @@ export class ConnectorDesk {
           if (!this.deps.codeLimits) return { ok: false, text: "This PC has no task inbox settings to check the paths against." };
           const plan = planCodeTask(q, this.deps.codeLimits());
           if (!plan.ok) return { ok: false, text: plan.text };
-          const t = await this.deps.addTask(plan.input);
+          const t = await this.deps.addTask({ ...plan.input, ...(q.urgent ? { priority: "high" } : {}) });
           const r = hubInboxTask(asReported(t), at);
           return { ok: true, text: `Added to the task inbox as ${t.id}. ${geminiNote(plan.gemini, plan.input.executor)}`, ...(r ? { task: detailOf(r, t) } : {}) };
         }
         let t: Awaited<ReturnType<NonNullable<typeof this.deps.addTask>>>;
         try {
-          t = await this.deps.addTask({ title: q.title ?? "", goal: q.goal ?? q.title ?? "", executor: q.executor ?? "auto", ...(q.kind ? { kind: q.kind } : {}) });
+          t = await this.deps.addTask({ title: q.title ?? "", goal: q.goal ?? q.title ?? "", executor: q.executor ?? "auto", ...(q.kind ? { kind: q.kind } : {}), ...(q.urgent ? { priority: "high" } : {}) });
         } catch (e) {
           // The design duplicate guard's refusal (a proposal for the screen waits for review) is said as it is.
           if ((e as { code?: number }).code === 409) return { ok: false, text: (e as Error).message.slice(0, 280) };
