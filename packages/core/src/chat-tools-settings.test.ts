@@ -20,6 +20,7 @@ test("change_setting: only listed keys, checked values, always a card with old �
   assert.equal(saved, 2);
   assert.match(await applySetting(c, "taskInbox.leadAutoResume", true, save), /\(not set\) → true/);
   assert.match(await applySetting(c, "taskInbox.nightSelfCheck", false, save), /→ false/);
+  assert.match(await applySetting(c, "taskInbox.failover.askFirst", false, save), /→ false/, "the failover group is made when it was never saved");
   const tool = settingsTool(c, save);
   assert.equal(tool.spec.name, "change_setting");
   assert.match(tool.askFirst!({ key: "meetings.keepRecording", value: true }) ?? "", /false → true/, "the card always shows old → new");

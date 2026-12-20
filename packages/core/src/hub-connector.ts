@@ -667,6 +667,8 @@ function detailOf(r: HubInboxTask, t: InboxTaskView, kind?: ConnectorKind): Conn
     ...(r.cause ? { cause: r.cause } : {}),
     ...(r.startedAt ? { startedAt: r.startedAt } : {}),
     ...(r.endedAt ? { endedAt: r.endedAt } : {}),
+    ...(t.tokenUse ? { tokens: t.tokenUse.input + t.tokenUse.cacheRead + t.tokenUse.cacheWrite + t.tokenUse.output } : {}),
+    ...(t.order?.reason ? { lineReason: t.order.reason.en.slice(0, 200) } : {}),
     stepLog: (t.stepLog ?? []).slice(-CONNECTOR_LIMITS.steps),
   };
 }

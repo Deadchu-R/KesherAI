@@ -486,6 +486,10 @@ export interface ConnectorTaskDetail extends ConnectorTaskRow {
   cause?: string;
   startedAt?: number;
   endedAt?: number;
+  /** Claude Code only: what the run used, in tokens (cache reads included), as the "N tok" column. */
+  tokens?: number;
+  /** Why a waiting task is at its place in the line (the row's order line, English). */
+  lineReason?: string;
   /** The newest steps, oldest first (tool, short target, time, failed). */
   stepLog: StepNote[];
   /** What the agent changed (review pane, read only here: approve / reject / ask for changes are the owner's, on the PC or phone). */
