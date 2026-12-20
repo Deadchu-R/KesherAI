@@ -5935,3 +5935,50 @@ Tasks: Reconstruct brush; custom export size; refine preview and mask brush. Sto
 - Language and weight: TypeScript in core and the hub, no new dependency; the PC side is a thin client of the server's own routes (one GitHub check raced against 3.5 s so the connector's 5 s lane is not hit; the fast lane keeps the last good answer).
 - Stopped at: built on main; a real call waits for the release.
 
+
+## 2026-12-18 AnyMachine: an agent rigs a machine in headless Blender (r-20261215-128, cat 11; Roee approved 15.12 22:52)
+- Source: github.com/apekshik/anymachine (MIT, early experiments, 4 commits). No network in this run, so the repo was not
+  opened again: the pipeline below is the one in the task (Roee's summary of its README). Re-read its scripts before t-am3.
+  - Pipeline: a mesh (made by Meshy or Tripo, or given) → the agent writes Python for `blender --background` → it splits
+    the moving parts, **measures each joint's axis and pivot** from the mesh, rebuilds the parts as child objects around
+    those pivots → one **0–1 control per joint** (0 = one limit, 1 = the other) → GLB export.
+  - Checks: **overlap** (parts passing through each other across the range) and **foot slip** (a foot that should stand
+    still moves while a leg cycles). The agent reads the check results and fixes its own script.
+  - Weak spots: paid mesh APIs, no engine import step, no UI, no tests; "early experiments".
+- Competitors and research (from knowledge, December 2026):
+  - **Mixamo** (Adobe, free, web): humanoid only, markers on chin/wrists/elbows/knees/groin → skinned FBX. **AccuRIG**
+    (Reallusion, free): humanoid and hands, exports FBX for Unity/Unreal. **Meshy / Tripo auto-rig**: humanoid (and some
+    quadrupeds) with a set of animations; none of them rig a machine (hinges, wheels, pistons).
+  - **Anything World** (Unity and Unreal plugins, cloud): rigs and animates creatures and vehicles by class; closed,
+    paid, needs its cloud.
+  - **Unreal**: IK Rig "Auto Create" and the auto retargeter (humanoid skeletons), Control Rig / Modular Control Rig
+    (5.5+) for hand-built rigs, Physics Asset for constraints, Chaos Vehicles for wheels; GLB comes in through Interchange
+    (built in since 5.1). Nothing measures a machine's joints from a mesh.
+  - **Unity**: Humanoid Avatar auto-mapping (bones must already exist), Animation Rigging package constraints,
+    ArticulationBody for physics joints; GLB through glTFast (com.unity.cloud.gltfast). Again: nothing infers joints.
+  - **Blender**: Rigify (humanoid templates), Auto-Rig Pro (paid add-on). Mechanical rigs are made by hand: parent to an
+    empty at the pivot, limit-rotation constraints, drivers on a custom property (the same idea as the 0–1 control).
+  - **Papers**: RigNet (2020) and UniRig (2025) predict skeletons + skin weights for organic meshes; Articulate-Anything
+    (2024) and Real2Code / SINGAPO / MagicArticulate (2024–25) predict **articulated objects** (URDF-like joints: type,
+    axis, limits) from pictures or meshes with a vision model, trained or checked on PartNet-Mobility. These are AnyMachine's
+    nearest relatives; they also check by moving each joint through its range and testing for collisions.
+- What is new in AnyMachine: an ordinary coding agent + Blender's Python instead of a trained model, and checks that
+  turn "looks rigged" into numbers the agent can fix. That suits KesherAI: our agent already drives tools and reads results.
+- For KesherAI (a side app, cat 16 rule: standalone, installed from KesherAI, no dependency in the core):
+  - **Take**: the pipeline (split → measure axis/pivot → rebuild → 0–1 per joint → GLB), both checks, the agent fixing its
+    own script from the check numbers; plus a joint-range sweep for overlap (from the articulation papers) and joint
+    limits written into the file.
+  - **Change**: mesh source is pluggable (a file you have is the default; a local model only in the night window
+    23:00–08:00 and never while a game runs; any provider the user set up; never a required paid key). Blender is fetched
+    only when the side app is installed (portable build, user consent, checksum), never with KesherAI itself.
+  - **GLB shape** for the engines: one node per moving part with its pivot at the joint, a node animation clip per joint
+    whose time 0→1 is the control (Unity, Unreal and Godot all import node animations), and the joint data (type, axis,
+    limits) in glTF `extras` so our Unity/Unreal/Godot tools can build a slider driver.
+  - **Leave**: skinned organic rigs (Mixamo/AccuRIG/UniRig do them), physics vehicles, a trained articulation model.
+- Language and weight: Python inside Blender (its own interpreter, no Python in KesherAI); the side app's runner is a small
+  TypeScript process that starts `blender --background --python <script> -- <job.json>` with a timeout and a job folder,
+  reads a JSON result, and speaks MCP to KesherAI. Blender portable is about 350–400 MB on disk and ~300 MB RAM headless;
+  a job is seconds to a minute on CPU. Measure first: one example end to end on the PC (time, RAM), and GLB import in
+  Unity 6 (glTFast) and UE 5.x (Interchange) with the animation clips intact.
+- Optional proof (step 3): skipped. This run may not read outside its worktree, so it could not look for Blender on E:.
+- Tasks: WORK_LIST "Backlog 11 – Game engines", block "Machine rig side app (AnyMachine)" t-am1 … t-am9.
