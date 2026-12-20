@@ -123,6 +123,7 @@ export * from "./oauth-client-metadata.js";
 export * from "./quota-failover.js";
 export * from "./limit-fallback.js";
 export * from "./dispatch-score.js";
+export * from "./bench-report.js";
 export * from "./dispatch-order.js";
 export * from "./task-category.js";
 export { basicDigest, parseDigestNotes, translatePrompt } from "./phone-model.js";
