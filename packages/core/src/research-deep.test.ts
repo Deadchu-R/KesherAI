@@ -47,9 +47,14 @@ test("submit ending: full report through the connector with the exact KesherAI#N
   assert.match(one, /no access to the tool, leave the FULL report here in the chat/);
   const last = one.split("\n").at(-1)!;
   assert.match(last, /"נחקרו: #12"/);
-  assert.match(last, /"לא הוגשו: #<n> <reason>"/);
+  assert.match(last, /"לא הוגשו: #12 <reason>"/);
   const many = submitEnding([3, 5]);
   assert.match(many, /one call per research/);
   assert.match(many, /"נחקרו: #3 #5"/);
   assert.match(many, /FULL reports here/);
-});
+  assert.match(many, /\(KesherAI#3, KesherAI#5\)\./);
+  assert.match(many, /"לא הוגשו: #3 <reason>"/);
+  for (const built of [one, many, buildDeepPrompt({ id: 7, title: "KesherAI#7 t", topic: "t", context: "c", rule: "r" })]) {
+    assert.ok(!/<n>|<word>|<id>/.test(built), "no unfilled placeholder in a built prompt");
+  }
+  });
