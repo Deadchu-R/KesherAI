@@ -188,6 +188,7 @@ function PromptSections({ list, nextId, picked, setPicked, onLoad }: { list: Pro
       {p.deep && p.deepSubmit ? <DeepSteps p={p} submit={p.deepSubmit} /> : <div className="row wrap">
                 <button type="button" onClick={() => copy(p.prompt)}>📋 {L("העתק", "Copy")}</button>
                 {p.status === "not-sent" && <button type="button" onClick={() => void openInBrowser("https://gemini.google.com/app")}>↗ {L("פתח את Gemini", "Open Gemini")}</button>}
+                {p.status === "not-sent" && !p.deep && p.kind === "research" && <button type="button" onClick={() => void api(`/api/gemini-reader/phone-run`, { method: "POST", body: { id: p.id } }).then(() => toast(L("נשלח לטלפון", "Sent to the phone")), (e) => toast((e as Error).message))}>📱 {L("שלח לטלפון", "Send to phone")}</button>}
                 {p.status === "not-sent" && <button type="button" onClick={() => void api(`/api/gemini-reader/prompts/${p.id}/sent`, { method: "POST", body: {} }).then(() => onLoad?.(), (e) => toast((e as Error).message))}>✔ {L("סמן כנשלח", "Mark as sent")}</button>}
                 {batchIds && <button type="button" className="research-card-batch" disabled={batching || batchIds.length < 2} onClick={() => void batch()} title={batchIds.length < 2 ? L("אין עוד בקשות ממתינות לאצווה", "No other waiting prompts for a batch") : batchIds.map((i) => `KesherAI#${i}`).join(" ")}>📦 {L(`העתק כאצווה (${batchIds.length})`, `Copy as batch (${batchIds.length})`)}</button>}
                 <label className="row small">

@@ -6,6 +6,7 @@
 import type { FastifyInstance } from "fastify";
 import type { GeminiReader } from "../gemini-reader.js";
 import type { HubClient } from "../hub-client.js";
+import { PhoneRunner, type PhoneDriver } from "../gemini-phone.js";
 import { isLocalRequest } from "../auth.js";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -21,8 +22,9 @@ const libraryCache = new Map<string, { mtime: number; entry: LibraryEntry }>();
  * @param reader - The reader.
  * @param hub - The Kesher Cloud client, for the Gemini connector (docs/GEMINI_MCP.md); undefined when it is off.
  * @param inbox - The task inbox's items, to show where each report task stands; undefined when the inbox is off.
+ * @param phone - Phone control (gemini-phone.ts); returns undefined while it is not set up.
  */
-export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiReader, hub: () => HubClient | undefined = () => undefined, inbox?: () => Promise<readonly InboxLite[]>): Promise<void> {
+export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiReader, hub: () => HubClient | undefined = () => undefined, inbox?: () => Promise<readonly InboxLite[]>, phone: () => PhoneDriver | undefined = () => undefined): Promise<void> {
   // The Gemini connector (Settings › Kesher Cloud): the hub's status plus what this PC saved from it. "create" answers
   // with the address to paste into Gemini, once; "revoke" stops it at once.
   app.get("/api/gemini-connector", async () => {
@@ -52,6 +54,21 @@ export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiRea
     if (action === "revoke" || r.url) await reader.connectorAddress(action === "revoke" ? undefined : r.url).catch(() => undefined);
     reply.header("cache-control", "no-store");
     return r;
+  });
+  // One simple research to the Gemini app on the phone through phone control (gemini-phone.ts): the run goes on in the
+  // background, its visible steps are read from the GET; the phone app, the PC and the hub all use these two.
+  const phoneRunner = new PhoneRunner(reader, phone);
+  app.get("/api/gemini-reader/phone-run", async (_req, reply) => {
+    reply.header("cache-control", "no-store");
+    return phoneRunner.state();
+  });
+  app.post<{ Body: { id?: unknown } }>("/api/gemini-reader/phone-run", async (req, reply) => {
+    const raw = req.body?.id;
+    const id = raw === undefined || raw === null ? undefined : Number(raw);
+    if (id !== undefined && (!Number.isInteger(id) || id <= 0)) return reply.code(400).send({ error: "Bad prompt id." });
+    if (phoneRunner.state().status === "running") return reply.code(409).send({ error: "A phone research is already running; one at a time." });
+    void phoneRunner.run(id);
+    return reply.code(202).send(phoneRunner.state());
   });
   app.get("/api/gemini-reader", async () => reader.view());
   app.put<{ Body: unknown }>("/api/gemini-reader", async (req) => reader.configure(req.body));

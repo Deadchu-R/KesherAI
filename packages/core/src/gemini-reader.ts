@@ -970,11 +970,11 @@ export function taskLine(t: SplitTask, date: string, file: string, id?: string):
 }
 
 /** How a saved research came: the Gemini connector, a research agent's chat read by the reader, or (unset) any read chat. */
-export type SaveVia = "connector" | "reader-agent";
+export type SaveVia = "connector" | "reader-agent" | "phone";
 
 /** @returns The saved research file's text: a header, then the chat text (or the report the connector delivered). */
 export function researchFileText(title: string, date: string, text: string, via?: SaveVia): string {
-  const source = via === "connector" ? `Gemini, sent through KesherAI's Gemini connector on ${date}` : via === "reader-agent" ? `Gemini research agent's scheduled chat, read by KesherAI on ${date}` : `Gemini scheduled action, read by KesherAI on ${date}`;
+  const source = via === "connector" ? `Gemini, sent through KesherAI's Gemini connector on ${date}` : via === "reader-agent" ? `Gemini research agent's scheduled chat, read by KesherAI on ${date}` : via === "phone" ? `Gemini app on the phone (owner's own plan), driven by KesherAI on ${date}` : `Gemini scheduled action, read by KesherAI on ${date}`;
   return `# ${title}\n\nSource: ${source}.\n\n${text.trim()}\n`;
 }
 
@@ -1006,7 +1006,7 @@ export function submissionTasks(sub: ResearchSubmission): SplitTask[] {
 /** @returns The RESEARCH_LOG entry for a result. */
 export function logEntry(title: string, date: string, file: string, links: readonly string[], tasks: number, asked?: { id: number; ref?: string }, via?: SaveVia): string {
   const sources = links.length ? links.map((l) => `  - ${l}`).join("\n") : "  - (no links in the text)";
-  const how = via === "connector" ? "Gemini research chat (sent through KesherAI's Gemini connector)" : via === "reader-agent" ? "Gemini research agent's scheduled chat (read by KesherAI's research reader)" : "Gemini scheduled action (read by KesherAI's research reader)";
+  const how = via === "connector" ? "Gemini research chat (sent through KesherAI's Gemini connector)" : via === "reader-agent" ? "Gemini research agent's scheduled chat (read by KesherAI's research reader)" : via === "phone" ? "Gemini app on the phone (sent and read through phone control)" : "Gemini scheduled action (read by KesherAI's research reader)";
   return `\n## ${date} — Gemini ${via === "connector" ? "" : "scheduled "}research: ${title}\n\n- Source: ${how}. Full text: ${file}\n- Top sources found in the text:\n${sources}\n${asked ? `- Asked by: KesherAI#${asked.id}${asked.ref ? ` (${asked.ref})` : ""}\n` : ""}- Tasks made from it: ${tasks} (WORK_LIST.md, "From Gemini research")\n- Stopped at: nothing left; the next scheduled run adds its own entry.\n`;
 }
 
@@ -2283,7 +2283,7 @@ export class GeminiReader {
    * a done research item in the task inbox, and its tasks as queued inbox work ({@link queueTasks}). `given`: a submission of the Gemini connector, whose tasks and sources
    * came with it (no local model needed).
    */
-  private async saveResearch(chatTitle: string, text: string, signal: AbortSignal, given?: { tasks: SplitTask[]; raw: ReportTask[]; links: string[]; via: "connector"; researchId?: string }, readVia?: "reader-agent"): Promise<string> {
+  private async saveResearch(chatTitle: string, text: string, signal: AbortSignal, given?: { tasks: SplitTask[]; raw: ReportTask[]; links: string[]; via: "connector"; researchId?: string }, readVia?: "reader-agent" | "phone"): Promise<string> {
     const s = this.saved.settings;
     // The request this report answers: the id in its title first, then the connector's research_id, else its topic text.
     const idInTitle = chatKind(chatTitle, s)?.id;
@@ -2439,6 +2439,23 @@ export class GeminiReader {
     r.batchAt = this.now();
     await this.save();
     this.d.agentsChanged?.();
+  }
+
+  /**
+   * Saves the answer the phone's Gemini app gave to a prompt (gemini-phone.ts) like any read research: its file, the
+   * RESEARCH_LOG entry, the tasks, and the prompt turns "done".
+   *
+   * @param id - The prompt's id.
+   * @param answer - The answer text copied from the app.
+   * @returns The saved research's log line.
+   */
+  async savePhoneAnswer(id: number, answer: string): Promise<string> {
+    await this.load();
+    const r = this.saved.requests[String(id)];
+    if (!r) throw new Error("No such prompt.");
+    const line = await this.saveResearch(`KesherAI#${id} ${r.topic}`, answer.slice(0, MAX_TEXT), new AbortController().signal, undefined, "phone");
+    await this.save();
+    return line;
   }
 
   /**
