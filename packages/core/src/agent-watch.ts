@@ -313,8 +313,8 @@ export function shellCommandOf(s: AgentStep): string | undefined {
  */
 export function hardBlockReason(command: string, workspace?: string): string | undefined {
   if (/\bgit\s+push\b[^\n;&|]*(\s--force(-with-lease)?\b|\s-[a-z]*f[a-z]*\b|\s\+\S)/i.test(command)) return "force-pushes";
-  if (/\bgit\s+push\b[^\n;&|]*\b(release|origin\/release|HEAD:release|:release)\b/i.test(command)) return "pushes to the release branch";
-  if (/\bgit\s+(branch\s+(-[a-zA-Z]+\s+)*release\b|checkout\s+(-[bB]\s+)?release\b|switch\s+(-c\s+)?release\b|reset\b[^\n;&|]*\brelease\b|update-ref\s+\S*release\b)/.test(command)) return "changes the release branch";
+  if (/\bgit\s+push\b[^\n;&|]*(?:^|[\s:\/])release(?![\w.\/-])/i.test(command)) return "pushes to the release branch";
+  if (/\bgit\s+(branch\s+(-[a-zA-Z]+\s+)*release(?![\w.\/-])|checkout\s+(-[bB]\s+)?release(?![\w.\/-])|switch\s+(-c\s+)?release(?![\w.\/-])|reset\b[^\n;&|]*\s(origin\/)?release(?![\w.\/-])|update-ref\s+\S*release(?![\w.\/-]))/.test(command)) return "changes the release branch";
   if (workspace !== undefined && deleteOutside(command, workspace)) return "deletes files outside the task's worktree";
   if (/\bgit\s+add\b[^\n;&|]*(\.env\b|\.pem\b|\.key\b|id_rsa|credentials\.json)/i.test(command)) return "adds secrets to git";
   if (/\bgit\s+commit\b[^\n]*(sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|(?:[A-Za-z]:[\\/]+Users[\\/]+|\/home\/|\/Users\/)[^\s\\/]+)/.test(command)) return "writes a secret or a personal path into git";
@@ -353,7 +353,7 @@ export class RunGuard {
     const cmd = this.workspace !== undefined ? shellCommandOf(s) : undefined;
     const danger = cmd ? (this.hardOnly ? hardBlockReason(cmd, this.workspace) : dangerReason(cmd, this.workspace)) : undefined;
     if (danger && this.hooks.stop) {
-      this.hooks.log(`${this.hardOnly ? "Blocked command" : "Dangerous command"} (${danger}):${cmd!.replace(/\s+/g, " ").slice(0, 160)}`);
+      this.hooks.log(`${this.hardOnly ? "Blocked command" : "Dangerous command"} (${danger}): ${cmd!.replace(/\s+/g, " ").slice(0, 160)}`);
       this.stopped = "danger";
       this.hooks.stop("danger");
       return;
