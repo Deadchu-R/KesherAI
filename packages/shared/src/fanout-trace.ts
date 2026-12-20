@@ -19,8 +19,10 @@ export interface FanoutTraceHop {
   /** The model that ran this hop. */
   model?: string;
   /** Milliseconds from the start of the run until this hop finished. */
-  ms?: number;
-  failed?: boolean;
+      ms?: number;
+      /** Tokens this hop used (input + output), when reported. */
+      tokens?: number;
+      failed?: boolean;
   /** What the role wrote (cut). */
   text?: string;
   /** The worker's report: findings, confidence 0-1 and open questions. */
@@ -81,8 +83,10 @@ function parseHop(raw: unknown): FanoutTraceHop | undefined {
   const model = str(h.model, FANOUT_TRACE_LIMITS.model);
   if (model) hop.model = model;
   const ms = nonNeg(h.ms);
-  if (ms !== undefined) hop.ms = ms;
-  if (h.failed === true) hop.failed = true;
+      if (ms !== undefined) hop.ms = ms;
+      const tokens = nonNeg(h.tokens);
+      if (tokens !== undefined) hop.tokens = tokens;
+      if (h.failed === true) hop.failed = true;
   const text = str(h.text, FANOUT_TRACE_LIMITS.text);
   if (text) hop.text = text;
   const findings = strs(h.findings);
