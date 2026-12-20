@@ -6,7 +6,32 @@
  * @packageDocumentation
  */
 /** The defaults (Roee, 2026-11-24). */
-export const CLAUDE_DEFAULTS = { enabled: true, askRun: true, pullUnstarted: true, fiveHourMax: 80, weekMax: 85, model: "" };
+export const CLAUDE_DEFAULTS = { enabled: true, askRun: true, pullUnstarted: true, fiveHourMax: 80, weekMax: 85, model: "", maxTurns: 80, maxTokens: 0, sameFailureStop: 2, cheapSmall: true };
+/** The small Claude model (an explicit cheap default, never the CLI's own) and its effort for small tasks. */
+export const CLAUDE_SMALL_MODEL = "haiku";
+/** The effort a small task runs at. */
+export const CLAUDE_SMALL_EFFORT = "low";
+/**
+ * Which model and effort a Claude Code run gets. Small tasks: every allowed path is docs (under `docs/` or a `.md` /
+ * `.txt` file), or one file at most (`maxFiles` 1 or a single allowed path), or style wording in the title with at most
+ * two files. They get the small model at low effort; anything else gets the configured model and Claude's own effort.
+ *
+ * @param t - The task's title, allowed paths and file limit.
+ * @param s - The Claude settings (`cheapSmall` off: always the configured model).
+ * @returns The model (empty: the CLI's default) and the effort to pass (absent: not passed); `small` says the rule fired.
+ */
+export function pickClaudeModel(t, s) {
+    const big = { model: s.model, small: false };
+    if (s.cheapSmall === false)
+        return big;
+    const paths = t.allowedPaths.map((p) => p.trim().replace(/\\/g, "/").replace(/^\.\//, "")).filter(Boolean);
+    const docsOnly = paths.length > 0 && paths.every((p) => /^docs\//.test(p) || /\.(md|txt)$/i.test(p));
+    const oneFile = t.maxFiles <= 1 || (paths.length === 1 && !/[*]|\/$/.test(paths[0]) && /\.[\w]+$/.test(paths[0]));
+    const style = /\b(typo|wording|rename label|copy text|css|style|styling|עיצוב|ניסוח)\b/i.test(t.title) && t.maxFiles <= 2;
+    if (!(docsOnly || oneFile || style))
+        return big;
+    return { model: CLAUDE_SMALL_MODEL, effort: CLAUDE_SMALL_EFFORT, small: true };
+}
 /**
  * Whether the quota holds back a new Claude Code task: a window at or above its threshold that has not reset yet. A
  * missing window is unknown and holds nothing back (a usage-limit message from the CLI still stops the run).
