@@ -59,12 +59,14 @@ export function sumSession(text: string, since: number): { tokens: number; cache
     }
     if (!entrypoint && typeof j.entrypoint === "string") entrypoint = j.entrypoint;
     if (!cwd && typeof j.cwd === "string") cwd = j.cwd;
-    const m = j.message as { id?: unknown; usage?: Record<string, unknown> } | undefined;
-    if (j.type !== "assistant" || !m?.usage) continue;
+    const m = j.message as { id?: unknown; model?: unknown; usage?: Record<string, unknown> } | undefined;
+    if (j.type !== "assistant" || !m?.usage || m.model === "<synthetic>") continue;
     const at = typeof j.timestamp === "string" ? Date.parse(j.timestamp) : NaN;
     if (Number.isFinite(at) && at < since) continue;
     const n = (k: string): number => (typeof m.usage![k] === "number" && Number.isFinite(m.usage![k]) && (m.usage![k] as number) > 0 ? Math.floor(m.usage![k] as number) : 0);
-    seen.set(typeof m.id === "string" ? m.id : `#${anon++}`, { tokens: n("input_tokens") + n("output_tokens") + n("cache_creation_input_tokens"), cacheRead: n("cache_read_input_tokens") });
+    // Claude Code writes one record per content block of a message, all with the same message id (and request id).
+    const key = typeof m.id === "string" ? `${m.id}|${typeof j.requestId === "string" ? j.requestId : ""}` : `#${anon++}`;
+    seen.set(key, { tokens: n("input_tokens") + n("output_tokens") + n("cache_creation_input_tokens"), cacheRead: n("cache_read_input_tokens") });
   }
   let tokens = 0;
   let cacheRead = 0;

@@ -20,6 +20,16 @@ test("sumSession counts a repeated message once, keeps cache reads apart and ski
   assert.deepEqual([r.tokens, r.cacheRead, r.entrypoint], [119, 1000, "sdk-cli"]);
 });
 
+test("sumSession counts per content-block records once and skips synthetic messages", () => {
+  const u = { input_tokens: 3, output_tokens: 4 };
+  const text = [
+    JSON.stringify({ type: "assistant", requestId: "r1", message: { id: "m1", model: "m", usage: u } }),
+    JSON.stringify({ type: "assistant", requestId: "r1", message: { id: "m1", model: "m", usage: u } }),
+    JSON.stringify({ type: "assistant", requestId: "r2", message: { id: "m2", model: "<synthetic>", usage: u } }),
+  ].join("\n");
+  assert.equal(sumSession(text, 0).tokens, 7);
+});
+
 test("sourceKind tells tasks, remote control, bootkeh sims and chats apart", () => {
   assert.equal(sourceKind("sdk-cli", "/x/repo"), "tasks");
   assert.equal(sourceKind("remote-control", "/x/repo"), "remote");
