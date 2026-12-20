@@ -126,3 +126,14 @@ accent #98a3ff, text #ededee, muted #94949c, waiting #f0b37e), Heebo, RTL, 44px 
 - Voice and lips: either the voice is held back through a virtual audio cable by the frames' delay (exact, but one
   more install), or not (lips ~0.3 s late). Roee decides.
 - Off when not needed: the server starts only while the avatar camera runs, and gives the card back when it stops.
+
+## Board: icons, old next to new (2026-12-20, task 16)
+
+Before the build: one set, one component (`LineIcon`, 24 px grid, stroke 1.6, round ends, `currentColor`). Reference: the Gemini redesign boards (plain line icons, no circle around a single arrow).
+
+| Icon | Old | New |
+|---|---|---|
+| download | <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg> | same (kept) |
+| upload | <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 16V8.5M8.8 11.5 12 8.3l3.2 3.2"/></svg> circled, unlike download | <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V9M7.5 13.5 12 9l4.5 4.5M5 4.5h14"/></svg> plain, mirrors download |
+
+Sizes to check in the gallery: 16 and 24 px, light and dark, beside a Hebrew and an English label, at 390 px and 1280 px. Next boards: the inline icons in components, moved into `GLYPHS`.

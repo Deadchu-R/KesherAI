@@ -6002,3 +6002,13 @@ provider facts below are from earlier knowledge and must be re-checked before re
   every 5 min, resumable from the inbox save, task state `waiting-batch`, sensitive tasks never sent); counters
   `batchTokens` / `batchSavedUsd` on the "Batch API" quota row; `packages/shared/src/boomerang.ts` used by `delegate`
   parts with `return: "summary"`. Batched research has no web search (one answer from the model), the report says so.
+
+## Icon audit: apps/web line icons (2026-12-20, task 16)
+
+Tool: icon-design (github.com/Jaksenc/icon-design, MIT; SKILL.md + dependency-free Python icon_tool.py, 3.10+) added as the optional skill `docs/skills/icon-design/SKILL.md`. Not installed in this run (no network): the Python tool and the light/dark gallery at 16/24 px beside Hebrew and English text are still to run when a design task installs it. The checks that need no Python are now a test: `apps/web/src/ui/glyphs.audit.test.ts`.
+
+- **One shared component already exists:** `LineIcon`/`Glyph` (`ui/Glyph.tsx`) draws all drawings of `ui/glyphs.ts`: 24 px grid, one stroke width (1.6), round caps and joins, no fill. Stroke consistency: pass (one `strokeWidth` in the code, no paint in the path data).
+- **Cutouts and margins:** all end points sit between 1.5 and 22.5 px (test). The dots (`gamepad`, `keyboard`, `bot`) are tiny circles or zero-length strokes; they read at 24 px, at 16 px they may merge into the line: look at them in the gallery.
+- **Inconsistent icon found and fixed:** `upload` was a circled arrow while `download` is a plain arrow. Redrawn as the mirror of `download`.
+- **Open:** `pencil` and `crayon` are near twins; about 38 components still draw an inline `<svg>` beside the set (AppBar, Mic, Conversation, ...): move them into `GLYPHS` one by one. Library choice: keep the own set (24 px, 1.6 stroke), no new dependency; missing icons are drawn in the same style.
+- **Check at 390 px and 1280 px:** not done in this run (no browser); do it with the gallery.

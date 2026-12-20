@@ -49,7 +49,7 @@ export const GLYPHS: Record<string, string[]> = {
   sliders: ["M4 6.5h9M17 6.5h3M4 12h3M11 12h9M4 17.5h11M19 17.5h1", circle(15, 6.5, 2), circle(9, 12, 2), circle(17, 17.5, 2)],
   pulse: ["M3 12h4l2.5-6 5 12 2.5-6H21"],
   phone: [rect(7, 2.5, 10, 19, 2.2), "M11 18h2"],
-  upload: [circle(12, 12, 8.5), "M12 16V8.5M8.8 11.5 12 8.3l3.2 3.2"],
+  upload: ["M12 20V9M7.5 13.5 12 9l4.5 4.5M5 4.5h14"],
   download: ["M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"],
   gear: [GEAR, circle(12, 12, 3)],
   link: ["M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1", "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"],
