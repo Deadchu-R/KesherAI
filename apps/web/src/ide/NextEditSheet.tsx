@@ -1,9 +1,18 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getLocale, he$ } from "../i18n";
 import { SheetHandle } from "../SheetHandle";
 import { editPreview, editStats, type NextEdit } from "./next-edit";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
+
+/** The "Why" text: what the edit does, from its own numbers (the model gives no reason). */
+function whyText(e: NextEdit, added: number, removed: number): string {
+  const range = e.endLine < e.startLine ? `${e.startLine}` : `${e.startLine}-${e.endLine}`;
+  return L(
+    `המודל מציע לשנות את שורות ${range} לפי מה שכתבת עכשיו: ${added} נוספות, ${removed} יוסרו. אפשר לבטל אחרי ההחלה.`,
+    `The model suggests changing lines ${range} to follow what you just typed: ${added} added, ${removed} removed. You can undo after accepting.`,
+  );
+}
 
 /**
  * The "next edit" card of the code editor. On a phone it is a bottom sheet in the thumb zone (no Tab or Esc key
@@ -19,6 +28,7 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
  */
 export default function NextEditSheet(p: { path: string; doc: string; edit: NextEdit; onApply: () => void; onDismiss: () => void }) {
   const box = useRef<HTMLDivElement>(null);
+  const [why, setWhy] = useState(false);
   const { added, removed } = editStats(p.doc, p.edit);
   const { old, next } = editPreview(p.doc, p.edit);
   const name = p.path.replace(/\\/g, "/").split("/").pop() || p.path;
@@ -59,9 +69,11 @@ export default function NextEditSheet(p: { path: string; doc: string; edit: Next
         {old.map((l, i) => <span key={`o${i}`} className="next-edit-old">{`- ${l}\n`}</span>)}
         {next.map((l, i) => <span key={`n${i}`} className="next-edit-new">{`+ ${l}\n`}</span>)}
       </pre>
+      {why && <p className="next-edit-why">{whyText(p.edit, added, removed)}</p>}
       <div className="next-edit-actions">
-        <button type="button" className="primary" onClick={p.onApply}>✓ {L("החל", "Apply")}</button>
-        <button type="button" onClick={p.onDismiss}>✕ {L("דחה", "Dismiss")}</button>
+        <button type="button" className="primary" onClick={p.onApply}>✓ {L("החל", "Accept")}</button>
+        <button type="button" onClick={p.onDismiss}>✕ {L("דלג", "Skip")}</button>
+        <button type="button" aria-expanded={why} onClick={() => setWhy(!why)}>? {L("למה", "Why")}</button>
       </div>
     </div>
   );
