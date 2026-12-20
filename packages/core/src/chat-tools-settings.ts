@@ -61,6 +61,7 @@ export const SETTABLE: Record<string, Settable> = {
   "taskInbox.leadAutoResume": bool("Start the lead session again, as a Claude Code run on this PC (uses the Claude plan), when it does not come back after KesherAI restarts."),
   "taskInbox.nightSelfCheck": bool("The night self-check: every 20 minutes between 23:00 and 08:00, without a model, starts waiting tasks on an idle Claude Code, moves stuck tasks and re-runs one that failed on a test approval (on unless false)."),
   "taskInbox.worktreeCleanup": bool("Clean up merged, empty and duplicate task worktrees and branches by itself while the PC is idle (default on; never unmerged work, never a running task)."),
+  "taskInbox.claude.cheapSmall": bool("Run small Claude Code tasks (docs only, style, one file) on the small Claude model at low effort (default on). משימות קטנות על מודל Claude קטן."),
   "taskInbox.codex.model": codexModel(`Codex task model (default ${CODEX_DEFAULTS.model}; empty uses the CLI default). מודל Codex למשימות.`, (v) => /^[\w.:/-]{1,80}$/.test(v)),
   "taskInbox.codex.effort": codexEffort(`Codex task reasoning (low, medium, high; default ${CODEX_DEFAULTS.effort}). רמת חשיבה למשימות Codex.`),
   "taskInbox.codex.askModel": codexModel("Codex quick-answer model (empty uses the task model). מודל Codex לתשובות מהירות.", isCodexModel),

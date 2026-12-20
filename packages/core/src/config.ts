@@ -395,6 +395,7 @@ export const KesherConfigSchema = z.object({
           fiveHourMax: z.number().int().min(10).max(100).default(80),
           weekMax: z.number().int().min(10).max(100).default(85),
           model: z.string().max(80).default(""),
+          cheapSmall: z.boolean().default(true),
         })
         .prefault({}),
       // OpenAI Codex CLI on this PC (codex-exec.ts; the ChatGPT Plus trial, 14.12): off until Roee turns it on after `codex login`.

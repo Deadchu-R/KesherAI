@@ -226,10 +226,11 @@ export const CLAUDE_MAX_TURNS = 80;
  * @param o.settings - The settings file from {@link writeClaudeSettings}.
  * @param o.commands - The inbox's allowed check commands (Settings › Task inbox); the only shell commands it may run.
  * @param o.model - The model alias or id (empty: Claude Code's default).
+ * @param o.effort - The reasoning effort (`--effort`); absent: Claude Code's own.
  * @param o.maxTurns - The most turns one run may take (default {@link CLAUDE_MAX_TURNS}); each turn re-reads the whole context from cache, so an
  *   uncapped run that loops on a failing check is what drains the weekly quota overnight.
  */
-export function claudeArgs(o: { settings: string; commands: readonly string[]; model?: string; maxTurns?: number }): string[] {
+export function claudeArgs(o: { settings: string; commands: readonly string[]; model?: string; effort?: string; maxTurns?: number }): string[] {
   // Commands were checked when saved (no shell characters); each becomes a prefix rule, plus read-only git.
   const bash = [...o.commands.filter((c) => c.trim() && !/[\n;|&`$<>()]/.test(c)).map((c) => `Bash(${c.trim()}:*)`), "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)"];
   return [
@@ -245,6 +246,7 @@ export function claudeArgs(o: { settings: string; commands: readonly string[]; m
     "--disallowedTools", ...DENIED,
     "--max-turns", String(o.maxTurns && o.maxTurns > 0 ? Math.floor(o.maxTurns) : CLAUDE_MAX_TURNS),
     ...(o.model?.trim() ? ["--model", o.model.trim()] : []),
+    ...(o.effort && /^(low|medium|high)$/.test(o.effort) ? ["--effort", o.effort] : []),
   ];
 }
 

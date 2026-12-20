@@ -661,6 +661,7 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         if (typeof o.enabled === "boolean") cl.enabled = o.enabled;
         if (typeof o.askRun === "boolean") cl.askRun = o.askRun;
         if (typeof o.pullUnstarted === "boolean") cl.pullUnstarted = o.pullUnstarted;
+        if (typeof o.cheapSmall === "boolean") cl.cheapSmall = o.cheapSmall;
         const n = (k: "fiveHourMax" | "weekMax", min: number, max: number) => {
           if (o[k] === undefined) return;
           const v = Number(o[k]);
