@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanFailoverOrder, cleanStaleChain, STALE_CHAIN_DEFAULTS, staleChainOf, failoverBlock, failoverOrder, failoverWhy, FAILOVER_DEFAULTS, keepsFailing, MAX_QUOTA_MOVES, pickFailover, pickStaleMove, staleBackup, staleMoveLine, staleRunHours, type ExecutorRoom, type FailoverTask } from "./quota-failover.js";
+import { cleanFailoverOrder, cleanStaleChain, STALE_CHAIN_DEFAULTS, staleChainOf, failoverBlock, failoverOrder, noAutoMoveTo, NO_AUTO_ANTIGRAVITY, failoverWhy, FAILOVER_DEFAULTS, keepsFailing, MAX_QUOTA_MOVES, pickFailover, pickStaleMove, staleBackup, staleMoveLine, staleRunHours, type ExecutorRoom, type FailoverTask } from "./quota-failover.js";
 
 const task = (o: Partial<FailoverTask> = {}): FailoverTask => ({ kind: "code", size: "M", risk: "low", status: "waiting", executor: "auto", runBy: "antigravity", relayOk: true, trainOk: false, sensitive: false, ...o });
 const open: ExecutorRoom = { open: true };
@@ -28,11 +28,11 @@ test("an executor with quota keeps its task", () => {
   assert.equal(pickFailover(task({ runBy: "opencode" }), rooms(), FAILOVER_DEFAULTS).action, "stay");
 });
 
-test("research follows its own order: Gemini out → GhostCLI, then Antigravity (which waits for the Run tap)", () => {
+test("research follows its own order: Gemini out → GhostCLI; never on to Antigravity (r-20261220-65)", () => {
   const t = task({ kind: "research", runBy: "gemini" });
   assert.deepEqual(pickFailover(t, rooms({ gemini: { open: false, until: 5, training: true }, antigravity: { open: true, needsTap: true } }), FAILOVER_DEFAULTS), { action: "move", to: "ghostcli", back: 5 });
   const noGhost = rooms({ gemini: { open: false, training: true }, ghostcli: { open: false, relay: true }, antigravity: { open: true, needsTap: true } });
-  assert.deepEqual(pickFailover(t, noGhost, FAILOVER_DEFAULTS), { action: "move", to: "antigravity" });
+  assert.equal(pickFailover(t, noGhost, FAILOVER_DEFAULTS).action, "stay", "GhostCLI down: it waits, never falls back to Antigravity");
   // Never to OpenCode Go or the local model (they do not write research).
   assert.equal(pickFailover(t, rooms({ gemini: { open: false, training: true }, ghostcli: { open: false, relay: true } }), FAILOVER_DEFAULTS).action, "stay");
 });
@@ -61,10 +61,10 @@ test("safety: a task not safe for a relay never goes to GhostCLI; one not safe f
   assert.equal(pickFailover(research, r, FAILOVER_DEFAULTS).action, "stay");
 });
 
-test("safety: a security-sensitive task goes only to Antigravity", () => {
+test("safety: a security-sensitive task never moves by itself (Antigravity needs the owner's OK per run)", () => {
   const t = task({ runBy: "claude", executor: "claude", sensitive: true, relayOk: false });
   assert.equal(pickFailover(t, rooms({ claude: { open: false } }), FAILOVER_DEFAULTS).action, "stay");
-  assert.deepEqual(pickFailover(t, rooms({ claude: { open: false }, antigravity: { open: true, needsTap: true } }), FAILOVER_DEFAULTS), { action: "move", to: "antigravity" });
+  assert.equal(pickFailover(t, rooms({ claude: { open: false }, antigravity: { open: true, needsTap: true } }), FAILOVER_DEFAULTS).action, "stay");
 });
 
 test("no payment: an executor that would cost extra is never picked", () => {
@@ -153,10 +153,10 @@ test("privacy rule: a sensitive, private or security-related task (hand-picked t
   assert.equal(pickFailover(gem, rooms({ ghostcli: { open: false, relay: true }, antigravity: { open: false } }), FAILOVER_DEFAULTS).action, "stay");
 });
 
-test("research whose web search is blocked goes to Antigravity (it searches by itself) while Gemini and GhostCLI wait", () => {
+test("research whose web search is blocked waits (never moved to Antigravity by itself) while Gemini and GhostCLI wait", () => {
   const t = task({ kind: "research", runBy: "gemini" });
   const blocked = rooms({ gemini: { open: false, until: 9, training: true }, ghostcli: { open: false, until: 9, relay: true }, antigravity: { open: true, needsTap: true } });
-  assert.deepEqual(pickFailover(t, blocked, FAILOVER_DEFAULTS), { action: "move", to: "antigravity", back: 9 });
+  assert.equal(pickFailover(t, blocked, FAILOVER_DEFAULTS).action, "stay");
   // Every executor blocked or out: it stays (the search retries with backoff).
   assert.equal(pickFailover(t, { ...blocked, antigravity: { open: false, needsTap: true } }, FAILOVER_DEFAULTS).action, "stay");
 });
@@ -170,8 +170,8 @@ test("privacy rule: a task without security issues or private data may run on AN
   const t = task({ kind: "research", runBy: "ghostcli", executor: "ghostcli", relayOk: true, trainOk: true, risk: "medium" });
   const r = rooms({ ghostcli: { open: false, relay: true }, gemini: { open: true, training: true, left: 0.9 }, antigravity: { open: true, needsTap: true } });
   assert.equal((pickFailover(t, r, FAILOVER_DEFAULTS) as { to: string }).to, "gemini");
-  assert.equal(pickFailover({ ...t, trainOk: false }, r, FAILOVER_DEFAULTS).action, "move", "flagged: only Antigravity is left");
-  assert.equal((pickFailover({ ...t, trainOk: false, sensitive: true }, r, FAILOVER_DEFAULTS) as { to: string }).to, "antigravity");
+  assert.equal(pickFailover({ ...t, trainOk: false }, r, FAILOVER_DEFAULTS).action, "stay", "flagged: only Antigravity is left, and nothing moves to it by itself");
+  assert.equal(pickFailover({ ...t, trainOk: false, sensitive: true }, r, FAILOVER_DEFAULTS).action, "stay");
 });
 
 test("stale Run chain: GhostCLI first, then the roomiest other automatic executor, then Claude's lead channel; never a tap-only one", () => {
@@ -256,4 +256,18 @@ test("15.12: a Codex task out of quota is never moved to a GhostCLI whose runs k
   assert.deepEqual(pickFailover(t, r, FAILOVER_DEFAULTS), { action: "stay", why: "no other executor has quota and may take it" });
   assert.match(failoverBlock(t, "ghostcli", r.ghostcli) ?? "", /keeps failing/);
   assert.deepEqual(pickFailover(t, { ...r, opencode: open }, FAILOVER_DEFAULTS), { action: "move", to: "opencode", back: 5_000 }, "a healthy one is picked instead");
+});
+
+test("r-20261220-65: Antigravity is never an automatic target, whatever its room says", () => {
+  const open = { open: true, needsTap: true, left: 1 } as const;
+  assert.equal(noAutoMoveTo("antigravity"), true);
+  assert.equal(noAutoMoveTo("ghostcli"), false);
+  const down = rooms({ ghostcli: { open: false, relay: true }, opencode: { open: false }, "gemini-code": { open: false }, local: { open: false }, antigravity: open });
+  for (const sensitive of [false, true]) {
+    const d = pickFailover(task({ runBy: "ghostcli", executor: "ghostcli", sensitive, relayOk: !sensitive }), down, FAILOVER_DEFAULTS);
+    assert.equal(d.action, "stay");
+  }
+  const plain = pickFailover(task({ runBy: "ghostcli", executor: "ghostcli" }), down, FAILOVER_DEFAULTS);
+  assert.deepEqual(plain, { action: "stay", why: NO_AUTO_ANTIGRAVITY }, "the waiting note says why");
+  assert.deepEqual(pickFailover(task({ runBy: "opencode" }), { ...down, ghostcli: { open: true, relay: true }, opencode: { open: false } }, FAILOVER_DEFAULTS).action, "move");
 });
