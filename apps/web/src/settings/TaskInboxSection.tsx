@@ -499,6 +499,15 @@ export function TaskInboxSection() {
         </span>
       </label>
       <label className="row small">
+        <input type="checkbox" checked={c.worktreeCleanup !== false} onChange={(e) => put({ worktreeCleanup: e.target.checked })} />
+        <span>
+          <b>{L("ניקוי אוטומטי של worktrees וענפים", "Clean up worktrees and branches automatically")}</b>
+          <br />
+          <span className="muted">{L("כשהמחשב פנוי (בלי משימה רצה ובלי משחק): מסיר עותקי עבודה שכבר מוזגו ל-main, ריצות ריקות וכפילויות זהות. אף פעם לא עבודה שלא מוזגה ולא משימה שרצה.", "While the PC is idle (no task running, no game): removes work folders already merged into main, empty runs and exact duplicates. Never unmerged work, never a running task.")}</span>
+          {s.cleanup ? <span className="muted"> {L(`ניקוי אחרון: ${s.cleanup.removed} הוסרו (מוזגו ${s.cleanup.merged}, ריקות ${s.cleanup.empty}, כפילויות ${s.cleanup.duplicate}), ${s.cleanup.kept} נשארו, ${new Date(s.cleanup.at).toLocaleString()}.`, `Last cleanup: ${s.cleanup.removed} removed (merged ${s.cleanup.merged}, empty ${s.cleanup.empty}, duplicate ${s.cleanup.duplicate}), ${s.cleanup.kept} kept, ${new Date(s.cleanup.at).toLocaleString()}.`)}</span> : null}
+        </span>
+      </label>
+      <label className="row small">
         <input type="checkbox" checked={c.leadAutoResume === true} onChange={(e) => put({ leadAutoResume: e.target.checked })} />
         <span>
           <b>{L("להחזיר את שיחת הניהול אחרי הפעלה מחדש", "Bring the lead session back after a restart")}</b>

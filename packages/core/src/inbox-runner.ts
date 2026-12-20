@@ -21,6 +21,7 @@ import { DispatchAsk, measureDispatch, type DispatchMeasure } from "./dispatch-a
 import { DispatchLog, DispatchRuns, runRowOf } from "./dispatch-runs.js";
 import type { AskJson } from "./tool-router.js";
 import type { RunNoteKind } from "./run-notify.js";
+import { cleanupWorktrees } from "./worktree-cleanup.js";
 import { createSessionWorktree, excludeWorktrees, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, type Git } from "./session-worktrees.js";
 import { isOwnWorktree, type GitText } from "./worktree-guard.js";
 import { WorktreePool, worktreePerfLine } from "./worktree-pool.js";
@@ -246,6 +247,8 @@ const AUTHOR = ["-c", `user.name=${AGENT_GIT_IDENTITY.GIT_AUTHOR_NAME}`, "-c", `
 /** What is kept in the queue file. */
 interface Saved {
   tasks: InboxTaskView[];
+  /** The last worktree cleanup (worktree-cleanup.ts), shown on the page and the phone. */
+  cleanup?: NonNullable<InboxState["cleanup"]>;
   /** Gemini reports already sent to the repository (file name to hash) and when the last batch ran (research-sync.ts). */
   geminiSent?: Record<string, string>;
   geminiSyncAt?: number;
@@ -2091,6 +2094,7 @@ export class TaskInbox {
       ...(await this.freeStates()),
       loop: this.loopNow(),
       ...this.windowState(),
+      ...(this.saved.cleanup ? { cleanup: this.saved.cleanup } : {}),
     };
   }
 
@@ -6422,6 +6426,38 @@ export class TaskInbox {
     }
   }
 
+  /**
+   * Removes merged, empty and exact-duplicate task worktrees and their branches (worktree-cleanup.ts), only while the PC
+   * is idle (no task running, no game) and Settings › Task inbox › worktreeCleanup is not off. The plan is listed first,
+   * then each removal is logged to the usage log; the result is kept for the page and the phone.
+   *
+   * @param ids - The `-<task id>-` markers of tasks still open (their folders are never touched).
+   */
+  private async cleanupOnce(ids: string[]): Promise<void> {
+    if (this.s.worktreeCleanup === false || this.d.gameActive?.() === true) return;
+    const busy = !!this.active || !!this.claudeStop || !!this.codexStop || !!this.opencodeStop || !!this.geminiCodeStop || this.ghostcliStops.size > 0 || this.pool.busyCount > 0;
+    if (busy) return;
+    const git = async (cwd: string, args: string[]) => {
+      const r = await this.d.git(cwd, args);
+      if (r.code) throw new Error(r.out.trim());
+      return r.out;
+    };
+    const isBusy = (p: string) => ids.some((id) => `-${basename(p)}-`.includes(id)) || this.pool.isBusy(p);
+    const plan = await cleanupWorktrees(this.repo(), git, { dryRun: true, isBusy, now: this.now() });
+    if (!plan.removed.length) {
+      this.saved.cleanup = { at: plan.at, removed: 0, merged: 0, empty: 0, duplicate: 0, kept: plan.kept };
+      return;
+    }
+    const r = await cleanupWorktrees(this.repo(), git, {
+      isBusy,
+      now: this.now(),
+      onRemove: (i) => void this.d.usage?.append({ level: "info", executor: "inbox", event: "cleanup", why: `Removed ${i.reason} worktree ${basename(i.path)}${i.branch ? ` (${i.branch})` : ""}.` }),
+    });
+    const by = (k: string) => r.removed.filter((x) => x.reason === k).length;
+    this.saved.cleanup = { at: r.at, removed: r.removed.length, merged: by("merged"), empty: by("empty"), duplicate: by("duplicate"), kept: r.kept };
+    await this.save();
+  }
+
   private async sweepNow(): Promise<string[]> {
     const open = new Set<InboxStatus>(["running", "needs-approval", "waiting", "queued", "deferred-quota"]);
     const ids = this.saved.tasks.filter((t) => open.has(t.status)).map((t) => `-${t.id}-`);
@@ -6442,6 +6478,7 @@ export class TaskInbox {
       return r.out;
     }, { isBusy: (p) => named(p, ids) || this.pool.isBusy(p), isClosed: (p) => named(p, closed) });
     await tidyWorktreesRoot();
+    await this.cleanupOnce(ids).catch(() => undefined);
     for (const w of gone) void this.d.usage?.append({ level: "info", executor: "inbox", event: "cleanup", why: w.deps ? `Removed the packages (node_modules) of idle worktree ${basename(w.path)}; its work stays.` : `Removed ${w.orphan ? "leftover worktree folder" : "finished worktree"} ${basename(w.path)}${w.branch ? ` (${w.branch})` : ""}${w.orphan ? "" : ": closed, or pushed and clean"}.` });
     return gone.map((w) => w.path);
   }
