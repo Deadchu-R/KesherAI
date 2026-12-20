@@ -478,6 +478,11 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
       int("maxMinutes", 1, 480);
       int("stallMinutes", 1, 120);
       int("maxRequests", 1, 1000);
+      if (b.hangMinutes !== undefined) {
+        const n = Number(b.hangMinutes);
+        if (!Number.isInteger(n) || (n !== 0 && (n < 10 || n > 240))) throw new Error("hangMinutes must be 0 or 10–240.");
+        cur.hangMinutes = n;
+      }
       // "Stop what is stuck": the switch, the minutes (1-120) and "on for today" (true = the local day, false clears it).
       if (b.stuckStop && typeof b.stuckStop === "object") {
         const v = b.stuckStop as Record<string, unknown>;

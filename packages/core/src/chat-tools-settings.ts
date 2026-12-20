@@ -61,6 +61,13 @@ export const SETTABLE: Record<string, Settable> = {
   "taskInbox.leadAutoResume": bool("Start the lead session again, as a Claude Code run on this PC (uses the Claude plan), when it does not come back after KesherAI restarts."),
   "taskInbox.nightSelfCheck": bool("The night self-check: every 20 minutes between 23:00 and 08:00, without a model, starts waiting tasks on an idle Claude Code, moves stuck tasks and re-runs one that failed on a test approval (on unless false)."),
   "taskInbox.worktreeCleanup": bool("Clean up merged, empty and duplicate task worktrees and branches by itself while the PC is idle (default on; never unmerged work, never a running task)."),
+  "taskInbox.hangMinutes": {
+    about: "Stop a running task with no new step for this many minutes as hung and free its executor (10-240, default 45; 0 = off). עצירת משימה תקועה.",
+    check: (v) => {
+      const n = Number(v);
+      return Number.isInteger(n) && (n === 0 || (n >= 10 && n <= 240)) ? { value: n } : { error: "Give 0 (off) or a whole number from 10 to 240." };
+    },
+  },
   "taskInbox.claude.maxTurns": int("Claude Code: the most turns one task run may take (default 80); a run past it is stopped.", 5, 500),
   "taskInbox.claude.maxTokens": int("Claude Code: the most tokens one task run may use, cache reads included (0 = no cap); a run past it is stopped.", 0, 2_000_000_000),
   "taskInbox.claude.sameFailureStop": int("Claude Code: stop a task run when the same check fails this many times with the same error (default 2; 0 = off) and ask for a narrower task.", 0, 10),

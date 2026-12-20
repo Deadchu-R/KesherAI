@@ -2299,6 +2299,7 @@ export class TaskInbox {
    *   older than {@link AG_QUOTA_FRESH_MS}, instead of waiting the usual {@link AG_QUOTA_MS}.
    */
   sync(opts: { fresh?: boolean } = {}): Promise<void> {
+    void this.releaseHung().catch(() => undefined);
     void this.probeRelays().catch(() => undefined);
     void this.readAgQuota(opts.fresh ? AG_QUOTA_FRESH_MS : AG_QUOTA_MS).catch(() => undefined);
     return this.exclusive(() => this.doSync());
@@ -4208,6 +4209,85 @@ export class TaskInbox {
     return (this.failoverRooms(this.find(id)) as Record<string, ExecutorRoom | undefined>)[to]?.open === true;
   }
 
+  /** Task ids the no-progress watchdog stopped (id → minutes), so {@link stopText} words the note. */
+  private hung = new Map<string, number>();
+  /** How long a hung run gets to end after its abort before its slot is freed by force (ms; a test shortens it). */
+  hangGraceMs = 5000;
+
+  /**
+   * The no-progress watchdog (`taskInbox.hangMinutes`, default 45, 0 = off): a run that hangs without throwing (a child
+   * process or fetch that never returns) keeps its executor busy. A task still `running` with no new step, note or state
+   * change for that long is aborted through its own controller (the run ends as failed or partial with the note), and when
+   * the run does not end after {@link hangGraceMs} the task is failed and the slot freed by force; the queue is then pumped.
+   * Never while the task waits for an approval or for Run (those are not `running`). A game does not hold it: these
+   * runs are in the cloud. A local-model task (the board's agent) is judged the same.
+   *
+   * @returns One short line per task stopped (the night self-check's report mentions them).
+   */
+  async releaseHung(): Promise<string[]> {
+    await this.load();
+    const min = this.s.hangMinutes ?? 45;
+    if (!min) return [];
+    const now = this.now();
+    const idle = (t: InboxTaskView | undefined): t is InboxTaskView => !!t && t.status === "running" && now - (t.updatedAt ?? t.startedAt ?? now) >= min * 60_000;
+    type Slot = { name: string; id: string; stop: () => Promise<void>; run?: Promise<void>; free: () => void; pump: () => Promise<unknown> };
+    const slots: Slot[] = [];
+    const ctl = (name: string, r: { id: string; ctl: AbortController; why?: "stop" | "privacy" | StopReason } | undefined, run: Promise<void> | undefined, free: () => void, pump: () => Promise<unknown>) =>
+      void (r && slots.push({ name, id: r.id, stop: async () => void ((r.why = "stall"), r.ctl.abort()), run, free, pump }));
+    ctl("Claude Code", this.claudeStop, this.claudeRun, () => (this.claudeStop = undefined), () => this.pumpClaude());
+    ctl("Codex", this.codexStop, this.codexRun, () => (this.codexStop = undefined), () => this.pumpCodex());
+    ctl("OpenCode", this.opencodeStop, this.opencodeRun, () => (this.opencodeStop = undefined), () => this.pumpOpencode());
+    ctl("Gemini Code", this.geminiCodeStop, this.geminiCodeRun, () => (this.geminiCodeStop = undefined), () => this.pumpGeminiCode());
+    for (const r of this.ghostcliStops.values()) ctl("GhostCLI", r, this.ghostcliRun, () => void this.ghostcliStops.delete(r.id), () => this.pumpGhostcli());
+    const a = this.active;
+    if (a)
+      slots.push({
+        name: "Antigravity",
+        id: a.id,
+        stop: async () => {
+          a.why = "stall";
+          a.answer?.("deny");
+          await a.agent?.cancel().catch(() => undefined);
+        },
+        run: a.done,
+        free: () => {
+          if (this.active === a) this.active = undefined;
+          a.end?.();
+        },
+        pump: () => this.pump(undefined, true),
+      });
+    const out: string[] = [];
+    const note = `No progress for ${min} minutes: stopped.`;
+    for (const sl of slots) {
+      const t = this.saved.tasks.find((x) => x.id === sl.id);
+      if (!idle(t) || this.hung.has(t.id)) continue;
+      this.hung.set(t.id, min);
+      this.log(t, "stop", "warning", { requests: t.steps ?? 0 }, note);
+      await sl.stop().catch(() => undefined);
+      let grace: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([sl.run?.catch(() => undefined), new Promise<void>((r) => void (grace = setTimeout(r, this.hangGraceMs)))]);
+      clearTimeout(grace);
+      if (t.status === "running") {
+        Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note });
+        delete t.pending;
+        sl.free();
+        await this.save();
+      }
+      this.hung.delete(t.id);
+      out.push(`${sl.name} run ${t.id} had no progress for ${min} minutes; stopped and the executor released`);
+      void sl.pump().catch(() => undefined);
+    }
+    for (const t of this.saved.tasks) {
+      if (t.runBy !== "local" || !idle(t) || slots.some((x) => x.id === t.id)) continue;
+      Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note });
+      delete t.pending;
+      delete t.boardState;
+      await this.save();
+      out.push(`Local run ${t.id} had no progress for ${min} minutes; stopped`);
+    }
+    return out;
+  }
+
   /** Stop entries seen without a running task (task id → when first seen), for {@link releaseStuckBusy}. */
   private orphanStops = new Map<string, number>();
 
@@ -4219,8 +4299,8 @@ export class TaskInbox {
    * @returns One short line per executor freed.
    */
   async releaseStuckBusy(): Promise<string[]> {
-    await this.load();
-    if (this.d.gameActive?.() === true) return [];
+    const hung = await this.releaseHung().catch(() => [] as string[]);
+    if (this.d.gameActive?.() === true) return hung;
     const now = this.now();
     const entries: Array<[string, string, () => void]> = [];
     const add = (name: string, r: { id: string } | undefined, free: () => void) => void (r && entries.push([name, r.id, free]));
@@ -4252,7 +4332,7 @@ export class TaskInbox {
       freed.push(`${name} was stuck as busy on ${id}${t ? ` (${t.status})` : " (gone from the inbox)"}; released`);
     }
     for (const id of [...this.orphanStops.keys()]) if (!seen.has(id)) this.orphanStops.delete(id);
-    return freed;
+    return [...hung, ...freed];
   }
 
   /**
@@ -4926,6 +5006,8 @@ export class TaskInbox {
 
   /** The note of a guard stop, with this task's numbers. */
   private stopText(t: InboxTaskView, r: StopReason): string {
+    const hang = this.hung.get(t.id);
+    if (r === "stall" && hang) return `No progress for ${hang} minutes: stopped.`;
     const l = this.limitsOf(t);
     if (r === "stall" && this.stuckOn(t)) {
       this.stuckRuns.add(t.id);
