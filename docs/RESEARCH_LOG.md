@@ -5935,3 +5935,17 @@ Tasks: Reconstruct brush; custom export size; refine preview and mask brush. Sto
 - Language and weight: TypeScript in core and the hub, no new dependency; the PC side is a thin client of the server's own routes (one GitHub check raced against 3.5 s so the connector's 5 s lane is not hit; the fast lane keeps the last good answer).
 - Stopped at: built on main; a real call waits for the release.
 
+
+## 2026-12-20 Claude weekly quota: why almost 30% went overnight 19→20.12 (r-20261220-15; built the per-run column)
+- Limit of this check: KesherAI did not store a per-run breakdown before today, and the run logs live outside the repo, which this task could not read. So the table of the ~26 runs (input / cache-read / cache-write / output, turns, time) cannot be filled for last night. What is below comes from the code and the numbers the quota card shows. From the next run on, every Claude Code inbox row shows the split (`tokenUse`, claude-exec.ts `resultUse`, inbox-runner.ts), so the real table fills itself.
+- Why the card looks small: `tokensToday` 624,789 for 24 runs is about 26k per run. `resultTokens` counts input + output + cache writes and leaves cache reads out. A Claude Code run re-sends its whole context (AGENTS.md, tool results, every file read) as cache reads on each turn, so a 60-turn run with 100k of context reads about 6M cache tokens. The plan meters that load; the card does not show it. The card is a floor, not the spend.
+- Ranked causes (by tokens, estimated from how a run is built; to be confirmed with the new column):
+  1. Cache reads times turns: long runs (25-85 steps) with big context. Cost grows with turns × context, not with the task's size. Largest share by far.
+  2. Re-reading: AGENTS.md says "read as few files as possible", yet big docs (HANDOFF, WORK_LIST, RESEARCH_LOG) and whole big files were opened per task; each stays in context for all later turns.
+  3. Failed check loops: `pnpm typecheck && test` (and lint) run again and again, each output pasted into context; long output not sent to a file.
+  4. Model: every task, small or large, ran on the same top model.
+  5. Other users of the same plan on this PC: lead chat, Remote Control sessions, hand-run Claude Code and Bootkeh sims. The plan quota is per account, so they count in the same weekly percent. KesherAI has no per-source split of the weekly percent (only the account total), so their share cannot be read from here; the fix below logs the percent at each run's start and end so a run's own share is the difference and the rest is "other".
+- Fixes (each is a line in WORK_LIST under 0a): count cache reads in the card; smaller brief, no HANDOFF/WORK_LIST per task; repo-map; per-task cap on turns / cache-read tokens; cheaper model for small tasks; a night budget share; log weekly % at run start and end.
+- Built now: a "tokens · turns · cache" line on each inbox row for a Claude Code run (hover: input, output, cache read, cache write).
+- Language and weight: TypeScript in core, shared and web; no new dependency; the numbers come from the CLI's own `result` line.
+- Stopped at: built; the ranked table is estimated until a night of runs fills the new column.

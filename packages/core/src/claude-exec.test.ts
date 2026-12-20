@@ -244,5 +244,5 @@ test("resultTokens: fresh input, cache writes and output count; cache reads and 
   assert.equal(resultTokens({ input_tokens: -4, output_tokens: "x", cache_creation_input_tokens: NaN }), 0);
   assert.equal(resultTokens(undefined), 0);
   const ev = parseClaudeLine(JSON.stringify({ type: "result", subtype: "success", result: "ok", usage: { input_tokens: 3, output_tokens: 4 } }))[0];
-  assert.deepEqual(ev, { kind: "result", ok: true, text: "ok", subtype: "success", tokens: 7 });
+  assert.deepEqual(ev, { kind: "result", ok: true, text: "ok", subtype: "success", tokens: 7, use: { input: 3, output: 4, cacheRead: 0, cacheWrite: 0 } });
 });

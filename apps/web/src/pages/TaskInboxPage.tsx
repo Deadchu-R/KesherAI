@@ -109,6 +109,30 @@ function providerName(p: string): string {
   return names[p] ? L(...names[p]!) : p;
 }
 
+/** 1234567 → "1.2M", 52000 → "52k". */
+function shortTokens(n: number): string {
+  return n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
+}
+
+/**
+ * What a Claude Code run of the task used (r-20261220-15): the total, and the split with turns, so a heavy run shows on its row.
+ *
+ * @param props.t - The task.
+ */
+function TokenLine({ t }: { t: InboxTaskSummary }) {
+  const u = t.tokenUse;
+  if (!u) return null;
+  const total = u.input + u.output + u.cacheRead + u.cacheWrite;
+  const title = `${L("קלט", "input")} ${u.input} · ${L("פלט", "output")} ${u.output} · ${L("קריאת מטמון", "cache read")} ${u.cacheRead} · ${L("כתיבת מטמון", "cache write")} ${u.cacheWrite}`;
+  return (
+    <div className="small muted tinbox-tokens" title={title}>
+      <bdi dir="ltr">{shortTokens(total)}</bdi> {L("טוקנים", "tokens")}
+      {u.turns ? <> · <bdi dir="ltr">{u.turns}</bdi> {L("סבבים", "turns")}</> : null}
+      {" · "}{L("מטמון", "cache")} <bdi dir="ltr">{shortTokens(u.cacheRead + u.cacheWrite)}</bdi>
+    </div>
+  );
+}
+
 /**
  * A task's steps meter (the queue row and the task's own page, on the PC, the phone in remote and inside the chat):
  * "3/7 steps" from the agent's own step list in its newest run (as the chat's task list counts it), otherwise
@@ -781,6 +805,7 @@ export const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAss
         <MovedLine t={t} />
         <HandoffLine t={t} />
         <StepsMeter t={t} run={run} />
+        <TokenLine t={t} />
         {failLine(t) && <div className="small tinbox-err" dir="auto">{failLine(t)}</div>}
         {t.failure && t.status !== "done" && t.status !== "running" && <FailureChip f={t.failure} />}
         <RunWidget run={run} />

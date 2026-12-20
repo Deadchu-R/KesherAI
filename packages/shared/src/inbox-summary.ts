@@ -62,6 +62,7 @@ export function safeSummaryTask(raw: unknown): InboxTaskSummary | undefined {
   for (const k of ["check", "note", "source", "model", "modelUsed", "modelFallback", "category"]) if (k in out && typeof out[k] !== "string") delete out[k];
   // Nested objects: kept only with the parts the row reads.
   if (!isObj(out.label)) delete out.label;
+  if (!isObj(out.tokenUse)) delete out.tokenUse;
   const ask = out.runAsk;
   if (isObj(ask) && typeof ask.requestId === "string") {
     const next = isObj(ask.next) ? { done: str(ask.next.done), more: num(ask.next.more) } : undefined;
