@@ -26,7 +26,7 @@ export interface FailoverSettings {
   enabled: boolean;
   /** Also move a task whose executor was picked by hand (default on); off: the PC asks instead. */
   moveManual: boolean;
-  /** Ask the owner through the lead chat before moving tasks off a stuck provider (default off; provider-rescue.ts). */
+  /** Ask the owner through the lead chat before moving tasks off a stuck provider (default on; provider-rescue.ts). */
   askFirst?: boolean;
   /** The fallback order of code tasks. */
   code: FailoverTarget[];
@@ -44,7 +44,7 @@ export const FAILOVER_TARGETS: Readonly<Record<"code" | "research", readonly Fai
  * The defaults (Roee, 27.11): code GhostCLI → OpenCode Go (its free models first, inside its own runner) → Gemini code (the free key, S/M, safe tasks) → Antigravity
  * (waits for the Run tap) → the local model for small tasks; research Gemini → GhostCLI → Antigravity.
  */
-export const FAILOVER_DEFAULTS: FailoverSettings = { enabled: true, moveManual: true, code: [...FAILOVER_TARGETS.code], research: [...FAILOVER_TARGETS.research] };
+export const FAILOVER_DEFAULTS: FailoverSettings = { enabled: true, moveManual: true, askFirst: true, code: [...FAILOVER_TARGETS.code], research: [...FAILOVER_TARGETS.research] };
 
 /**
  * A fallback order as the user saved it, cleaned: only the kind's executors, each once; the ones left out keep their

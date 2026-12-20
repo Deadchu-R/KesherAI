@@ -399,6 +399,10 @@ function FailoverSettingsCard({ s, put }: { s: InboxState; put: (body: Record<st
         <input type="checkbox" role="switch" checked={f.moveManual} disabled={!f.enabled} onChange={(e) => set({ moveManual: e.target.checked })} />
         <span className="grow">{L("להעביר גם משימות שבחרתי להן מבצע (כבוי: המחשב שואל)", "Move my tasks too (ones I gave an executor by hand; off: the PC asks)")}</span>
       </label>
+      <label className="row wrap small">
+        <input type="checkbox" role="switch" checked={f.askFirst !== false} disabled={!f.enabled} onChange={(e) => set({ askFirst: e.target.checked })} />
+        <span className="grow">{L("לשאול אותי בצ'אט הראשי לפני העברת משימות מספק תקוע (כבוי: מעבירים אוטומטית)", "Ask me in the lead chat before moving tasks off a stuck provider (off: move automatically)")}</span>
+      </label>
       {order("code")}
       {order("research")}
       {/* A limit hit in the middle of work (limit-fallback.ts): who waits for a reset, and until when. */}

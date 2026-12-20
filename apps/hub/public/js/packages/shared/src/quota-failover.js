@@ -7,7 +7,7 @@ export const FAILOVER_TARGETS = {
  * The defaults (Roee, 27.11): code GhostCLI → OpenCode Go (its free models first, inside its own runner) → Gemini code (the free key, S/M, safe tasks) → Antigravity
  * (waits for the Run tap) → the local model for small tasks; research Gemini → GhostCLI → Antigravity.
  */
-export const FAILOVER_DEFAULTS = { enabled: true, moveManual: true, code: [...FAILOVER_TARGETS.code], research: [...FAILOVER_TARGETS.research] };
+export const FAILOVER_DEFAULTS = { enabled: true, moveManual: true, askFirst: true, code: [...FAILOVER_TARGETS.code], research: [...FAILOVER_TARGETS.research] };
 /**
  * A fallback order as the user saved it, cleaned: only the kind's executors, each once; the ones left out keep their
  * default place at the end (so a new executor is never lost from an older saved order).
