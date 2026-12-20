@@ -285,8 +285,8 @@ test("mcp: initialize, tools/list, notifications, bad requests, a foreign Origin
   assert.ok(result.capabilities.tools);
   assert.equal(((await rpc(hub, access, "initialize", { protocolVersion: "1999-01-01" })).data.result as { protocolVersion: string }).protocolVersion, "2025-11-25");
   const tools = ((await rpc(hub, access, "tools/list")).data.result as { tools: Array<{ name: string }> }).tools.map((t) => t.name);
-  assert.deepEqual(tools, ["list_devices", "get_agent_status", "waiting_for_approval", "list_tasks", "send_task", "kesher_tasks", "kesher_add_design", "kesher_batch_items", "kesher_batch_plan", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task", "kesher_add_task", "kesher_task_action", "kesher_quick_large", "kesher_ask", "kesher_quotas", "kesher_approvals", "kesher_approve", "kesher_jobs", "kesher_job", "kesher_agents", "kesher_night_report", "kesher_updates", "kesher_tools", "kesher_call"]);
-  const writes = ["send_task", "kesher_add_task", "kesher_add_design", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task_action", "kesher_approve", "kesher_job", "kesher_updates", "kesher_quick_large", "kesher_call"];
+  assert.deepEqual(tools, ["list_devices", "get_agent_status", "waiting_for_approval", "list_tasks", "send_task", "kesher_tasks", "kesher_add_design", "kesher_batch_items", "kesher_batch_plan", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task", "kesher_add_task", "kesher_task_batch", "kesher_task_action", "kesher_quick_large", "kesher_ask", "kesher_quotas", "kesher_approvals", "kesher_approve", "kesher_jobs", "kesher_job", "kesher_agents", "kesher_night_report", "kesher_updates", "kesher_tools", "kesher_call"]);
+  const writes = ["send_task", "kesher_add_task", "kesher_add_design", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task_batch", "kesher_task_action", "kesher_approve", "kesher_job", "kesher_updates", "kesher_quick_large", "kesher_call"];
   assert.ok(MCP_TOOLS.filter((t) => !writes.includes(t.name)).every((t) => t.annotations.readOnlyHint));
   assert.ok(MCP_TOOLS.filter((t) => writes.includes(t.name)).every((t) => !t.annotations.readOnlyHint));
   const note = await call(hub, "POST", "/mcp", { body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }), headers: { authorization: `Bearer ${access}` } });
@@ -432,6 +432,12 @@ test("kesher_* tools: refused until the PC opts in; then asked sealed, answered 
   const run = await tool(hub, access, "kesher_task_action", { taskId: "r-1", action: "run" });
   assert.equal(run.text, "Started on the PC.");
   assert.deepEqual({ op: seen.at(-1)!.op, action: seen.at(-1)!.action, taskId: seen.at(-1)!.taskId }, { op: "action", action: "run", taskId: "r-1" });
+  // Token savers: a batch of actions in one call (one line each), and the summary view of the list.
+  const batch = await tool(hub, access, "kesher_task_batch", { actions: [{ taskId: "r-1", action: "queue" }, { taskId: "r-2", action: "unqueue" }] });
+  assert.equal(batch.isError, false, batch.text);
+  assert.match(batch.text, /^All 2 done\.\nr-1 queue: ok/);
+  assert.equal((await tool(hub, access, "kesher_task_batch", { actions: [] })).isError, true);
+  assert.match((await tool(hub, access, "kesher_tasks", { summary: true })).text, /^2 tasks: /);
   // The query was sent to the open socket only, sealed; nothing was queued or kept (KV/D1 stand-in unchanged).
   const q = (sockets.got.get(pc.id) ?? []).find((f): f is Extract<HubFrame, { t: "deliver" }> => f.t === "deliver" && f.env.kind === "connector_query")!;
   assert.equal(q.env.from, "hub");
