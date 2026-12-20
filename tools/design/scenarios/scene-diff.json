@@ -280,6 +280,100 @@
     }
    ],
    "titleEn": "Unity ProBuilder approval: stairs and a wall extrusion, one card before it runs"
-  }
- ]
-}
+   },
+   {
+    "id": "SceneDiffCrossEngine",
+    "title": "כרטיס סצנה: לחיצה על שם מאירה בעורך, וכפתור 'הצג כ-Unreal' שממיר צירים ויחידות",
+    "titleEn": "Scene card: click a name to select it in the editor, and 'Show as Unreal' converts axes and units",
+    "replaces": "SceneDiffUnity",
+    "route": "#/c/sd4",
+    "height": {
+     "desktop": 1050,
+     "phone": 1600
+    },
+    "steps": [
+     {
+      "wait": ".sd-card"
+     }
+    ],
+    "mocks": [
+     {
+      "url": "**/api/conversations/sd4",
+      "json": {
+       "id": "sd4",
+       "projectId": null,
+       "title": "אויבים בשלב 1",
+       "kind": "chat",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "20m"
+       },
+       "updatedAt": {
+        "$ago": "1m"
+       },
+       "messageCount": 3,
+       "session": {
+        "id": "sd4",
+        "status": "waiting",
+        "modelId": "qwen3-8b",
+        "mode": "ask",
+        "pendingApprovals": [
+         "r1"
+        ],
+        "pendingQuestions": [],
+        "canUndo": false,
+        "grants": [],
+        "queued": []
+       },
+       "events": [
+        {
+         "seq": 1,
+         "at": {
+          "$ago": "4m"
+         },
+         "type": "user",
+         "text": "תזיז את השומר ליד הדלת ותראה לי איך זה נראה ב-Unreal"
+        },
+        {
+         "seq": 2,
+         "at": {
+          "$ago": "3m"
+         },
+         "type": "assistant",
+         "turn": 1,
+         "text": "הנה מה שיוזז. לחץ על שם כדי לסמן אותו בעורך, או 'הצג כ-Unreal' כדי לראות את הצירים והיחידות של השני:"
+        },
+        {
+         "seq": 3,
+         "at": {
+          "$ago": "1m"
+         },
+         "type": "approval_request",
+         "requestId": "r1",
+         "callId": "k1",
+         "name": "unity_modify_scene",
+         "input": {
+          "changes": []
+         },
+         "preview": "Unity scene: 1 changed, 1 added\n~ Guard #-77\n    position: (3, 0, 8) → (6.5, 0, 11.25)\n+ Door/KeyPickup (Sphere)\n    position: (1, 0.5, 2)\n<!--kesher-scene {\"engine\":\"unity\",\"undo\":\"undo\",\"readBefore\":true,\"objects\":[{\"kind\":\"changed\",\"name\":\"Guard #-77\",\"props\":[{\"name\":\"position\",\"from\":\"(3, 0, 8)\",\"to\":\"(6.5, 0, 11.25)\"}]},{\"kind\":\"added\",\"name\":\"Door/KeyPickup\",\"type\":\"Sphere\",\"props\":[{\"name\":\"position\",\"to\":\"(1, 0.5, 2)\"}]}]}-->",
+         "reason": "Moves 1 object and adds 1 in the Unity scene."
+        }
+       ]
+      }
+     },
+     {
+      "url": "**/api/conversations/sd4/helpers",
+      "json": {
+       "runs": [],
+       "agents": []
+      }
+     },
+     {
+      "url": "**/api/conversations/sd4/events*",
+      "json": null
+     }
+    ]
+   }
+   ]
+   }
