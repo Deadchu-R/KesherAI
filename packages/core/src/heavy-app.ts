@@ -11,6 +11,7 @@ import { execFile } from "node:child_process";
 import { FULLSCREEN_PLATFORMS, fullscreenPlatformOf, readLinuxFullscreen, readMacFullscreen, type FullscreenPlatform } from "./fullscreen-posix.js";
 import { ttlCached } from "./ttl-cache.js";
 import { releaseMinutes, type GameSignal } from "./game-signal.js";
+import { launcherRules, launchersRunning } from "./launcher-builds.js";
 
 /** What a program in the per-program list does: always counts as heavy ("light"), or never does ("ignore"). */
 export type ProgramRule = "light" | "ignore";
@@ -45,6 +46,8 @@ export interface LightProfileSettings {
   v?: number;
   /** Program (game or process name, lower case, no .exe) → rule. */
   programs: Record<string, ProgramRule>;
+  /** Game or emulator executables (paths): heavy while they run, and their build is recorded at launch (launcher-builds.ts). */
+  launchers?: string[];
   /** Platforms whose full-screen reader is switched off (a reader that misbehaves on one system); none by default. */
   fullscreenOff?: FullscreenPlatform[];
 }
@@ -350,6 +353,7 @@ export function mergeLightSettings(cur: LightProfileSettings, body: unknown): Li
     out.thresholds = next;
   }
   if (Array.isArray(b.fullscreenOff)) out.fullscreenOff = FULLSCREEN_PLATFORMS.filter((p) => (b.fullscreenOff as unknown[]).includes(p));
+  if (Array.isArray(b.launchers)) out.launchers = b.launchers.filter((l): l is string => typeof l === "string" && l.trim() !== "").map((l) => l.trim().slice(0, 300)).slice(0, 50);
   if (b.programs && typeof b.programs === "object" && !Array.isArray(b.programs)) {
     const next: Record<string, ProgramRule> = {};
     for (const [name, rule] of Object.entries(b.programs)) {
@@ -394,6 +398,8 @@ export interface LightDeps {
   look(): Promise<HeavySnapshot>;
   now?: () => number;
   log?: (line: string) => void;
+  /** Called once when the profile goes on, with the configured launchers that are running (to record their build). */
+  onLaunch?: (launchers: string[]) => void;
   /** The shared "a game is running" signal (game-signal.ts): set at every look. */
   signal?: GameSignal;
   /** Runs `fn` after `ms` and returns the way to cancel it (tests pass a fake). */
@@ -484,13 +490,15 @@ export class LightProfile {
         this.d.signal?.set(false, [], false);
         return this.status();
       }
-      this.state = this.detector.feed(await this.d.look().catch(() => ({ games: [] })), s.programs, releaseMinutes(s.releaseMinutes) * 60_000, resolveThresholds(s.thresholds));
+      this.state = this.detector.feed(await this.d.look().catch(() => ({ games: [] })), { ...launcherRules(s.launchers), ...s.programs }, releaseMinutes(s.releaseMinutes) * 60_000, resolveThresholds(s.thresholds));
       // Every reader sees the same answer (game-signal.ts); set before the actions, so a start racing them is refused.
       // While a game runs no local model loads or answers (Roee 12.12: GTA 6 froze with a model on the card), whatever
       // the inbox switch says; the small chat model on the processor stays exempt in the guard.
       this.d.signal?.set(this.state.heavy, this.state.apps, true);
       if (this.state.changed === "on") {
         this.d.log?.(`light profile on (${this.state.apps.slice(0, 3).join(", ")})`);
+        const running = launchersRunning(s.launchers, this.state.apps);
+        if (running.length) this.d.onLaunch?.(running);
         // The run first (its turn stops), then the card is freed under it: nothing reloads the model in between.
         if (s.stopRuns !== false && this.d.actions.stopRuns) this.runsPaused = await this.d.actions.stopRuns(true, this.state.apps).catch(() => []);
         // Back within the minute: the chat model that was waiting to come back stays on the list.

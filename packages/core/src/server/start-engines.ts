@@ -6,6 +6,8 @@
 import { cpus } from "node:os";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { launchLogLine, recordLaunch } from "../launcher-builds.js";
 import type { FastifyInstance } from "fastify";
 import type { ProviderRegistry } from "@kesher/providers";
 import type { ComfyManager } from "../comfy-manager.js";
@@ -78,6 +80,13 @@ export function startEngines(p: { app: FastifyInstance; services: KesherServices
       return { games: g, programs: games.programNames(), ...(fullscreen ? { fullscreen } : {}), ...(gpu.length ? { gpu } : {}), ...(usage.length ? { usage } : {}) };
     },
     log: (line) => app.log.info(line),
+    // A configured launcher started: its build goes to the history before any update replaces it (rollback).
+    onLaunch: (exes) => {
+      for (const exe of exes) {
+        const r = recordLaunch(exe, join(services.paths.root, "launcher-builds.jsonl"));
+        if (r) app.log.info(launchLogLine(r));
+      }
+    },
   }));
   light.start();
   // The processor's limits slow the CPU models down (half the threads) before they stop them.
