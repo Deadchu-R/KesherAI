@@ -7,6 +7,13 @@ import type { ConnectorAgent, ConnectorApproval, ConnectorJob, ConnectorTaskRow,
 import type { ConnectorAnswer } from "./hub-connector.js";
 import { CONNECTOR_ACTIONS } from "./hub-connector.js";
 import type { ProviderQuota } from "./provider-quotas.js";
+import { etaRangeText } from "./pace.js";
+
+/** ", 2.1 steps/min, ready ~16:50–17:20 (medium confidence)" when the task has an ETA; else "". */
+function paceText(t: { pace?: number; eta?: number; etaRange?: [number, number]; etaConfidence?: string }): string {
+  const parts = [t.pace ? `${t.pace} steps/min` : "", t.etaRange ? `ready ~${etaRangeText(t.etaRange)}${t.etaConfidence ? ` (${t.etaConfidence} confidence)` : ""}` : ""].filter(Boolean);
+  return parts.length ? `, ${parts.join(", ")}` : "";
+}
 
 /**
  * The task list: one line per task.
@@ -15,7 +22,7 @@ import type { ProviderQuota } from "./provider-quotas.js";
  * @returns The lines, or "No tasks match."
  */
 export function tasksText(tasks: readonly ConnectorTaskRow[]): string {
-  return tasks.length ? tasks.map((t) => `${t.taskId} [${t.state}] ${t.title}${t.attention === "needs-you" ? ` ⚠ waits for you${t.attentionReason ? ` (${t.attentionReason})` : ""}` : ""}${t.overlaps?.length ? ` ⚠ may collide with ${t.overlaps.join(", ")}` : ""} (${t.kind ? `${t.kind}, ` : ""}${t.executor}${t.queuePos ? `, #${t.queuePos} in line` : ""}${t.steps ? `, step ${t.steps}${t.estSteps ? ` of ~${t.estSteps}` : ""}` : ""})`).join("\n") : "No tasks match.";
+  return tasks.length ? tasks.map((t) => `${t.taskId} [${t.state}] ${t.title}${t.attention === "needs-you" ? ` ⚠ waits for you${t.attentionReason ? ` (${t.attentionReason})` : ""}` : ""}${t.overlaps?.length ? ` ⚠ may collide with ${t.overlaps.join(", ")}` : ""} (${t.kind ? `${t.kind}, ` : ""}${t.executor}${t.queuePos ? `, #${t.queuePos} in line` : ""}${t.steps ? `, step ${t.steps}${t.estSteps ? ` of ~${t.estSteps}` : ""}` : ""}${paceText(t)})`).join("\n") : "No tasks match.";
 }
 
 /**
@@ -26,7 +33,7 @@ export function tasksText(tasks: readonly ConnectorTaskRow[]): string {
  */
 export function taskText(a: ConnectorAnswer): string {
   const t = a.task!;
-  const head = `${t.taskId} [${t.state}] ${t.title} (${[t.kind, t.executor, t.model, t.branch, t.steps ? `step ${t.steps}${t.estSteps ? ` of ~${t.estSteps}` : ""}` : ""].filter(Boolean).join(", ")})`;
+  const head = `${t.taskId} [${t.state}] ${t.title} (${[t.kind, t.executor, t.model, t.branch, t.steps ? `step ${t.steps}${t.estSteps ? ` of ~${t.estSteps}` : ""}` : ""].filter(Boolean).join(", ")}${paceText(t)})`;
   const steps = t.stepLog.map((s) => `- ${s.tool}${s.target ? ` ${s.target}` : ""}${s.error ? " (failed)" : ""}`);
   const r = t.review;
   const review = r ? [`Changes: ${r.totalFiles} files, +${r.added} -${r.removed}${r.decision ? `; owner answered: ${r.decision}` : "; only the owner can approve, reject or ask for changes"}`, ...r.files.slice(0, 30).map((f) => `- ${f.path} ${f.binary ? "(binary)" : `+${f.added} -${f.removed}`}`), r.diff ? `Diff (cut):\n${r.diff}` : ""].filter(Boolean).join("\n") : "";

@@ -460,6 +460,11 @@ export interface ConnectorTaskRow {
   /** Steps taken so far and the estimate ("step X of ~N"). */
   steps?: number;
   estSteps?: number;
+  /** Pace (pace.ts): recent steps per minute, expected end and its range (ms since epoch), and how far to trust it. */
+  pace?: number;
+  eta?: number;
+  etaRange?: [number, number];
+  etaConfidence?: "low" | "medium" | "high";
   model?: string;
   /** What it is (research, deep-research, design, code or task). */
   kind?: ConnectorKind;
@@ -746,7 +751,14 @@ function cleanRow(x: unknown): ConnectorTaskRow | undefined {
   const attention = AGENT_STATES.find((a) => a === r.attention);
   const reason = ATTENTION_REASONS.find((a) => a === r.attentionReason);
   const overlaps = Array.isArray(r.overlaps) ? r.overlaps.filter((o): o is string => typeof o === "string" && ID.test(o)).slice(0, 5) : [];
-  return { taskId: r.taskId, title, state, executor, ...(kind ? { kind } : {}), ...(attention ? { attention } : {}), ...(attention === "needs-you" && reason ? { attentionReason: reason } : {}), ...(overlaps.length ? { overlaps } : {}), ...optNum("queuePos", r.queuePos), ...optNum("steps", r.steps), ...optNum("estSteps", r.estSteps), ...optStr("model", r.model, 60) };
+  return { taskId: r.taskId, title, state, executor, ...(kind ? { kind } : {}), ...(attention ? { attention } : {}), ...(attention === "needs-you" && reason ? { attentionReason: reason } : {}), ...(overlaps.length ? { overlaps } : {}), ...optNum("queuePos", r.queuePos), ...optNum("steps", r.steps), ...optNum("estSteps", r.estSteps), ...optNum("pace", r.pace), ...optNum("eta", r.eta), ...cleanEtaRange(r.etaRange), ...(["low", "medium", "high"].includes(String(r.etaConfidence)) ? { etaConfidence: r.etaConfidence as "low" | "medium" | "high" } : {}), ...optStr("model", r.model, 60) };
+}
+
+/** An ETA range from untrusted input: two finite, ordered numbers. */
+function cleanEtaRange(x: unknown): { etaRange?: [number, number] } {
+  if (!Array.isArray(x) || x.length !== 2) return {};
+  const [a, b] = x as unknown[];
+  return typeof a === "number" && typeof b === "number" && Number.isFinite(a) && Number.isFinite(b) && a <= b ? { etaRange: [a, b] } : {};
 }
 
 /** A model job from untrusted input (ids and words checked, texts one line and short, a file name without folders). */

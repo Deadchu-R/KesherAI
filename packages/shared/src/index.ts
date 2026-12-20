@@ -119,6 +119,7 @@ export * from "./codex.js";
 export * from "./provider-quotas.js";
 export * from "./provider-burn.js";
 export * from "./connector-text.js";
+export * from "./pace.js";
 export * from "./oauth-client-metadata.js";
 export * from "./quota-failover.js";
 export * from "./limit-fallback.js";
