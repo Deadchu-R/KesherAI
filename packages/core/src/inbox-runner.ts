@@ -295,7 +295,7 @@ interface Saved {
   /** The last lease event seen from each Gemini code chat agent (letter), for Tasks > Gemini code. */
   chatAgents?: Record<string, ChatCodeSeen>;
   /** Claude Code: tasks started today (UTC), and the end of a usage limit its CLI reported (ms since epoch). */
-  claude?: { date: string; used: number; tokens?: number; until?: number };
+  claude?: { date: string; used: number; tokens?: number; cacheRead?: number; until?: number };
   /** Codex: tasks started today (UTC), tokens reported, and the end of a usage limit it reported (ms since epoch). */
   codex?: { date: string; used: number; tokens?: number; until?: number };
   /** Codex's runs for its trial report (the shape of the relay's; per task, failures on Codex's side only), the last 200. */
@@ -840,7 +840,7 @@ export class TaskInbox {
   }
 
   /** Today's Claude Code count (UTC); a usage limit's end stays across the day. */
-  private claudeToday(): { date: string; used: number; tokens?: number; until?: number } {
+  private claudeToday(): { date: string; used: number; tokens?: number; cacheRead?: number; until?: number } {
     const date = new Date(this.now()).toISOString().slice(0, 10);
     if (this.saved.claude?.date !== date) this.saved.claude = { date, used: 0, ...(this.saved.claude?.until ? { until: this.saved.claude.until } : {}) };
     return this.saved.claude;
@@ -4033,7 +4033,7 @@ export class TaskInbox {
     const no = this.claudeBlocked();
     // "Another task is running" is not a block to show on the card.
     const blocked = no && !this.claudeRun ? { why: no.msg, ...(no.until ? { until: no.until } : {}) } : undefined;
-    return { ...c, used: this.claudeToday().used, ...(this.claudeToday().tokens ? { tokensToday: this.claudeToday().tokens } : {}), ...(this.claudeCache.quota ? { quota: this.claudeCache.quota } : {}), ...(blocked ? { blocked } : {}), ...(this.claudeCache.checkedAt ? { checkedAt: this.claudeCache.checkedAt } : {}) };
+    return { ...c, used: this.claudeToday().used, ...(this.claudeToday().tokens ? { tokensToday: this.claudeToday().tokens } : {}), ...(this.claudeToday().cacheRead ? { cacheReadToday: this.claudeToday().cacheRead } : {}), ...(this.claudeCache.quota ? { quota: this.claudeCache.quota } : {}), ...(blocked ? { blocked } : {}), ...(this.claudeCache.checkedAt ? { checkedAt: this.claudeCache.checkedAt } : {}) };
   }
 
   /**
@@ -4318,6 +4318,7 @@ export class TaskInbox {
     this.paidRuns.set(t.id, false);
     if (out.tokens) this.claudeToday().tokens = (this.claudeToday().tokens ?? 0) + out.tokens;
     if (out.use) t.tokenUse = out.use;
+    if (out.use?.cacheRead) this.claudeToday().cacheRead = (this.claudeToday().cacheRead ?? 0) + out.use.cacheRead;
     t.summary = out.result?.text.trim().slice(-2000) || undefined;
     const limited = !run.why && !!out.limit;
     let why = "";

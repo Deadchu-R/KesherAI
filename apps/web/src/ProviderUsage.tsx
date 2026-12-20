@@ -13,7 +13,7 @@ import { closePanel, openSurface } from "./ArtifactPanel";
 import { api } from "./api";
 import { codeName, SIDE_TEXT } from "./FailureViews";
 import { getLocale, he$ } from "./i18n";
-import { barView, failuresOf, inWords, otherFailures, parseUsage, tokensToday, USAGE_SIDES, usageLine, type UsageData, type Words } from "./provider-usage";
+import { barView, failuresOf, inWords, otherFailures, parseUsage, tokensToday, USAGE_SIDES, usageLine, weekWords, type UsageData, type Words } from "./provider-usage";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { LoadingRows } from "./ui/StateViews";
 
@@ -120,6 +120,8 @@ function UsageRow({ q, sum, now }: { q: ProviderQuota; sum: FailureSummary | und
       })}
       {!q.bars.length && <span className="small muted pu-text">{q.model ? <bdi>{q.model}</bdi> : L("אין מונה לספק הזה", "No counter for this provider")}</span>}
       {tokensToday(q.tokensToday) && <span className="small muted pu-text">{W(tokensToday(q.tokensToday)!)}</span>}
+      {weekWords(q) && <span className="small muted pu-text">{W(weekWords(q)!)}</span>}
+      {q.sources?.length ? <span className="small muted pu-text" dir="auto">{q.sources.map((s) => `${s.label} ${Math.round(s.share * 100)}%`).join(" · ")}</span> : null}
       {typeof q.until === "number" && q.until > now && <span className="small warn pu-text">{L("שום דבר לא מתחיל", "Nothing starts")} {W(inWords(q.until, now))}</span>}
       {q.movedTo?.length ? <span className="small muted pu-text">{L("העבודה עברה אל:", "Work moved to:")} {q.movedTo.map((m) => `${m.name} (${m.tasks})`).join(", ")}</span> : null}
       {fails && (

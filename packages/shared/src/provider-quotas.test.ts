@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CodexState } from "./codex.js";
 import { antigravityGroup, buildProviderQuotas, cleanProviderQuotas, nextUtcDay, shareLeft } from "./provider-quotas.js";
+import { quotasText } from "./connector-text.js";
 
 const NOW = Date.UTC(2026, 10, 27, 10, 0, 0);
 const MIN = 60_000;
@@ -242,4 +243,18 @@ test("codex: its own row (ChatGPT Plus trial): off until it is installed, signed
   const capped = row({ installed: true, loggedIn: true, account: "chatgpt", used: 20 });
   assert.equal(capped.bars[0]?.resetAt, nextUtcDay(NOW_));
   assert.equal(cleanProviderQuotas([out])[0]?.kind, "codex");
+});
+
+test("the Claude row carries cache reads today, the 7-day total and the sources, and the cleaner keeps them (r-20261220-72)", () => {
+  const rows = buildProviderQuotas({
+    now: 1_000_000,
+    inbox: { claude: { installed: true, loggedIn: true, account: "subscription", used: 2, tokensToday: 500, cacheReadToday: 9000 } },
+    claudeWeek: { week: { tokens: 700, cacheRead: 9500 }, sources: [{ kind: "tasks", label: "KesherAI", tokens: 600, cacheRead: 9000, share: 0.94 }] },
+  });
+  const c = rows.find((r) => r.id === "claude")!;
+  assert.equal(c.cacheReadToday, 9000);
+  assert.deepEqual(c.week, { tokens: 700, cacheRead: 9500 });
+  const clean = cleanProviderQuotas(JSON.parse(JSON.stringify(rows))).find((r) => r.id === "claude")!;
+  assert.deepEqual(clean.sources, c.sources);
+  assert.match(quotasText([clean]), /7 days on this PC: 700 tokens \+ 9500 cache reads; by source: KesherAI \(tasks\) 94%/);
 });

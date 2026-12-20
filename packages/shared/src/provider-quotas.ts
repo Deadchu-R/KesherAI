@@ -47,6 +47,17 @@ export interface QuotaCounts {
   rateLimited?: number;
 }
 
+/** One user of the Claude plan on this PC: a name (never a path), what it used in 7 days and its share. */
+export interface QuotaSource {
+  /** `tasks` (the inbox's runs), `remote` (Remote Control), `bootkeh` (sims), `chat` (the lead and work chats, other terminals). */
+  kind: "tasks" | "remote" | "bootkeh" | "chat";
+  /** The project's folder name (one line). */
+  label: string;
+  tokens: number;
+  cacheRead: number;
+  share: number;
+}
+
 /** One provider as the Quotas section shows it. */
 export interface ProviderQuota {
   /** Stable id: `antigravity`, `ghostcli`, `opencode`, `gemini`, `local`, `claude`, `inbox-<id>`, `cloud-<id>`. */
@@ -61,6 +72,15 @@ export interface ProviderQuota {
   today?: QuotaCounts;
   /** Tokens (input + output) the provider reported today; absent when it reports none. */
   tokensToday?: number;
+  /** Cache reads the provider reported today (Claude only; `tokensToday` leaves them out, r-20261220-72). */
+  cacheReadToday?: number;
+  /**
+   * The last 7 days over every Claude Code user on this PC, read from Claude Code's own session files (Claude only,
+   * r-20261220-72): `tokens` = input + output + cache writes, `cacheRead` apart, as `tokensToday` counts them.
+   */
+  week?: { tokens: number; cacheRead: number };
+  /** Who used that week, largest first (at most {@link QUOTA_LIMITS}.sources); `share` is 0..1 of tokens + cache reads. */
+  sources?: QuotaSource[];
   /** Runs in the whole report, and since when (ms). */
   total?: QuotaCounts & { since?: number };
   /** Average minutes of a finished run. */
@@ -125,12 +145,14 @@ export interface ProviderQuotaInput {
   };
   /** The free cloud helpers of chats (`/api/free-cloud`'s providers). */
   freeCloud?: Array<{ id: string; name?: string; configured: boolean; enabled: boolean; state: string; until?: number; day: { used: number; limit: number }; tokensToday?: number; lastOkAt?: number }>;
+  /** Claude Code's session files over 7 days (claude-sessions-usage.ts), read on demand; absent: not read. */
+  claudeWeek?: { week: { tokens: number; cacheRead: number }; sources: QuotaSource[] };
   /** The built-in engine: loaded or not, and its model file (a path is cut to the file name). */
   local?: { loaded: boolean; model?: string };
 }
 
 /** Limits of the snapshot (the cleaner enforces them on what arrives). */
-export const QUOTA_LIMITS = { items: 24, bars: 8, nameChars: 60, labelChars: 40, moves: 6 } as const;
+export const QUOTA_LIMITS = { items: 24, bars: 8, nameChars: 60, labelChars: 40, moves: 6, sources: 8 } as const;
 
 /** A share under this counts as low. */
 const LOW = 0.2;
@@ -284,7 +306,7 @@ export function buildProviderQuotas(input: ProviderQuotaInput): ProviderQuota[] 
     if (q?.sevenDay) bars.push({ label: "week", left: Math.max(0, Math.min(1, 1 - q.sevenDay.usedPercentage / 100)), resetAt: q.sevenDay.resetsAt });
     const until = later(c.blocked?.until);
     const apiKey = c.account === "api-key";
-    out.push({ id: "claude", kind: "claude", group: "tasks", name: CLAUDE, state: apiKey ? "off" : until ? "out" : stateOf(bars), bars, today: { runs: c.used }, ...(c.tokensToday ? { tokensToday: c.tokensToday } : {}), ...(until ? { until } : {}), ...(q ? { readAt: q.at } : {}), ...(apiKey ? { offWhy: "api-key" as const } : {}) });
+    out.push({ id: "claude", kind: "claude", group: "tasks", name: CLAUDE, state: apiKey ? "off" : until ? "out" : stateOf(bars), bars, today: { runs: c.used }, ...(c.tokensToday ? { tokensToday: c.tokensToday } : {}), ...(c.cacheReadToday ? { cacheReadToday: c.cacheReadToday } : {}), ...(input.claudeWeek ? { week: input.claudeWeek.week, ...(input.claudeWeek.sources.length ? { sources: input.claudeWeek.sources.slice(0, QUOTA_LIMITS.sources) } : {}) } : {}), ...(until ? { until } : {}), ...(q ? { readAt: q.at } : {}), ...(apiKey ? { offWhy: "api-key" as const } : {}) });
   } else out.push({ id: "claude", kind: "claude", group: "tasks", name: CLAUDE, state: "unknown", bars: [] });
 
   // Codex (the ChatGPT Plus trial, 14.12): today's tasks against its cap, its limit, and its success per task with only
@@ -406,6 +428,27 @@ function cleanMoves(x: unknown): ProviderQuota["movedTo"] {
   return out.length ? out : undefined;
 }
 
+/** The 7-day totals from untrusted input (whole counts; none when both are 0). */
+function cleanWeek(x: unknown): ProviderQuota["week"] {
+  const r = x && typeof x === "object" ? (x as Record<string, unknown>) : {};
+  const tokens = n0(r.tokens) ?? 0;
+  const cacheRead = n0(r.cacheRead) ?? 0;
+  return tokens || cacheRead ? { tokens, cacheRead } : undefined;
+}
+
+/** The sources of the week from untrusted input: a known kind, a one-line label, whole counts, a share 0..1. */
+function cleanSources(x: unknown): QuotaSource[] | undefined {
+  if (!Array.isArray(x)) return undefined;
+  const out = x.slice(0, QUOTA_LIMITS.sources).flatMap((m): QuotaSource[] => {
+    const r = m && typeof m === "object" ? (m as Record<string, unknown>) : {};
+    const label = line(r.label, QUOTA_LIMITS.nameChars);
+    const kind = ["tasks", "remote", "bootkeh", "chat"].includes(r.kind as string) ? (r.kind as QuotaSource["kind"]) : undefined;
+    const share = typeof r.share === "number" && Number.isFinite(r.share) ? Math.max(0, Math.min(1, r.share)) : 0;
+    return label && kind ? [{ kind, label, tokens: n0(r.tokens) ?? 0, cacheRead: n0(r.cacheRead) ?? 0, share }] : [];
+  });
+  return out.length ? out : undefined;
+}
+
 function cleanBar(x: unknown): QuotaBar | null {
   if (!x || typeof x !== "object") return null;
   const b = x as Record<string, unknown>;
@@ -446,6 +489,9 @@ export function cleanProviderQuotas(x: unknown): ProviderQuota[] {
       bars: Array.isArray(q.bars) ? q.bars.slice(0, QUOTA_LIMITS.bars).map(cleanBar).filter((b): b is QuotaBar => !!b) : [],
       ...opt("today", cleanCounts(q.today)),
       ...opt("tokensToday", n0(q.tokensToday) || undefined),
+      ...opt("cacheReadToday", n0(q.cacheReadToday) || undefined),
+      ...opt("week", cleanWeek(q.week)),
+      ...opt("sources", cleanSources(q.sources)),
       ...opt("total", total ? { ...total, ...opt("since", since || undefined) } : undefined),
       ...opt("avgMinutes", avg),
       ...opt("byTask", cleanByTask(q.byTask)),

@@ -1,6 +1,6 @@
 import { EXECUTOR_NAMES } from "./quota-failover.js";
 /** Limits of the snapshot (the cleaner enforces them on what arrives). */
-export const QUOTA_LIMITS = { items: 24, bars: 8, nameChars: 60, labelChars: 40, moves: 6 };
+export const QUOTA_LIMITS = { items: 24, bars: 8, nameChars: 60, labelChars: 40, moves: 6, sources: 8 };
 /** A share under this counts as low. */
 const LOW = 0.2;
 const DAY_MS = 86_400_000;
@@ -158,7 +158,7 @@ export function buildProviderQuotas(input) {
             bars.push({ label: "week", left: Math.max(0, Math.min(1, 1 - q.sevenDay.usedPercentage / 100)), resetAt: q.sevenDay.resetsAt });
         const until = later(c.blocked?.until);
         const apiKey = c.account === "api-key";
-        out.push({ id: "claude", kind: "claude", group: "tasks", name: CLAUDE, state: apiKey ? "off" : until ? "out" : stateOf(bars), bars, today: { runs: c.used }, ...(c.tokensToday ? { tokensToday: c.tokensToday } : {}), ...(until ? { until } : {}), ...(q ? { readAt: q.at } : {}), ...(apiKey ? { offWhy: "api-key" } : {}) });
+        out.push({ id: "claude", kind: "claude", group: "tasks", name: CLAUDE, state: apiKey ? "off" : until ? "out" : stateOf(bars), bars, today: { runs: c.used }, ...(c.tokensToday ? { tokensToday: c.tokensToday } : {}), ...(c.cacheReadToday ? { cacheReadToday: c.cacheReadToday } : {}), ...(input.claudeWeek ? { week: input.claudeWeek.week, ...(input.claudeWeek.sources.length ? { sources: input.claudeWeek.sources.slice(0, QUOTA_LIMITS.sources) } : {}) } : {}), ...(until ? { until } : {}), ...(q ? { readAt: q.at } : {}), ...(apiKey ? { offWhy: "api-key" } : {}) });
     }
     else
         out.push({ id: "claude", kind: "claude", group: "tasks", name: CLAUDE, state: "unknown", bars: [] });
@@ -286,6 +286,26 @@ function cleanMoves(x) {
     });
     return out.length ? out : undefined;
 }
+/** The 7-day totals from untrusted input (whole counts; none when both are 0). */
+function cleanWeek(x) {
+    const r = x && typeof x === "object" ? x : {};
+    const tokens = n0(r.tokens) ?? 0;
+    const cacheRead = n0(r.cacheRead) ?? 0;
+    return tokens || cacheRead ? { tokens, cacheRead } : undefined;
+}
+/** The sources of the week from untrusted input: a known kind, a one-line label, whole counts, a share 0..1. */
+function cleanSources(x) {
+    if (!Array.isArray(x))
+        return undefined;
+    const out = x.slice(0, QUOTA_LIMITS.sources).flatMap((m) => {
+        const r = m && typeof m === "object" ? m : {};
+        const label = line(r.label, QUOTA_LIMITS.nameChars);
+        const kind = ["tasks", "remote", "bootkeh", "chat"].includes(r.kind) ? r.kind : undefined;
+        const share = typeof r.share === "number" && Number.isFinite(r.share) ? Math.max(0, Math.min(1, r.share)) : 0;
+        return label && kind ? [{ kind, label, tokens: n0(r.tokens) ?? 0, cacheRead: n0(r.cacheRead) ?? 0, share }] : [];
+    });
+    return out.length ? out : undefined;
+}
 function cleanBar(x) {
     if (!x || typeof x !== "object")
         return null;
@@ -330,6 +350,9 @@ export function cleanProviderQuotas(x) {
             bars: Array.isArray(q.bars) ? q.bars.slice(0, QUOTA_LIMITS.bars).map(cleanBar).filter((b) => !!b) : [],
             ...opt("today", cleanCounts(q.today)),
             ...opt("tokensToday", n0(q.tokensToday) || undefined),
+            ...opt("cacheReadToday", n0(q.cacheReadToday) || undefined),
+            ...opt("week", cleanWeek(q.week)),
+            ...opt("sources", cleanSources(q.sources)),
             ...opt("total", total ? { ...total, ...opt("since", since || undefined) } : undefined),
             ...opt("avgMinutes", avg),
             ...opt("byTask", cleanByTask(q.byTask)),
