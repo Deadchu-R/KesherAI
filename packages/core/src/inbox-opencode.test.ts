@@ -826,3 +826,24 @@ test("restart: a run a KesherAI close cut off keeps its changes; the next run co
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("opencode: an error after the task is marked running does not leave it running (the lane is free again)", async () => {
+  const { root, repo } = await setup({ "c-20261220-91": TASK("c-20261220-91", "opencode", "size: S\n") });
+  const { coder } = fakeCoder();
+  const { inbox } = inboxFor(repo, root, coder, {}, () => Date.now(), {
+    notify: (t) => {
+      if (t.includes("התחיל")) throw new Error("notify broke");
+    },
+  });
+  try {
+    await inbox.sync();
+    await inbox.pumpOpencode().catch(() => undefined);
+    await inbox.idle();
+    const t = await inbox.task("c-20261220-91");
+    assert.equal(t.status, "failed");
+    assert.match(t.note ?? "", /could not go on/);
+    assert.equal(await inbox.gcIdleOnce(), true, "nothing is left counted as running");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

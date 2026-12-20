@@ -3443,6 +3443,23 @@ export class TaskInbox {
    * models, counters, cooldowns and stop.
    */
   private async runOpencode(t: InboxTaskView, c: NonNullable<TaskInboxDeps["coder"]>): Promise<void> {
+    try {
+      await this.runOpencodeInner(t, c);
+    } catch (e) {
+      // An error between "running" and the run's own try (installing packages, the guard, a save) used to leave the task
+      // "running" with a stop handle nobody cleared: the lane looked busy until KesherAI restarted. Clear it and fail the task.
+      if (this.ghostcliStops.get(t.id)?.id === t.id) this.ghostcliStops.delete(t.id);
+      if (this.opencodeStop?.id === t.id) this.opencodeStop = undefined;
+      if (this.geminiCodeStop?.id === t.id) this.geminiCodeStop = undefined;
+      if (t.status === "running") {
+        Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: `The run could not go on: ${((e as Error).message || String(e)).slice(0, 200)}` });
+        await this.save().catch(() => undefined);
+      }
+      throw e;
+    }
+  }
+
+  private async runOpencodeInner(t: InboxTaskView, c: NonNullable<TaskInboxDeps["coder"]>): Promise<void> {
     // A second start of a task that already works in a pooled folder: the first run goes on, nothing new is made.
     if (this.pool.holds(t.id)) return void console.info(`[task-inbox] ${t.id} is already running; the second start was dropped.`);
     if (t.cutOff) await this.salvageCut(this.repo(), t).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not save the cut-off run's work: ${(e as Error).message.slice(0, 200)}`));
