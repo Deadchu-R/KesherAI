@@ -6166,3 +6166,8 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .nc-table tbody th { font-weight: 400; width: 44%; }
 .nc-table td { font-variant-numeric: tabular-nums; }
 .native-capture progress { width: 100%; }
+
+/* Question box (QuestionBox.tsx): wraps and breaks inside its box at 390 px. */
+.qbox, .qbox-answer { min-width: 0; }
+.qbox-input { min-width: 0; }
+.qbox-route, .qbox-text { overflow-wrap: anywhere; white-space: pre-wrap; margin: 0; }

@@ -42,6 +42,7 @@ import { clipboardWrite } from "../clipboard";
 import { RefreshNow } from "../RefreshNow";
 import { WindowedRows } from "../ShowMoreRows";
 import { ProviderUsage } from "../ProviderUsage";
+import { QuestionBox } from "../QuestionBox";
 import { barView } from "../provider-usage";
 import type { ProviderQuota } from "@kesher/shared";
 import { matchesQuery, taskSearchText, waitingForRun } from "../task-search";
@@ -443,6 +444,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
         <button type="button" className="primary" onClick={() => setAdding(true)}>{L("＋ משימה", "＋ Task")}</button>
       </div>
       {tabs}
+      <QuestionBox />
       {toApprove.length > 0 && <PageBoundary page="task-inbox:approve" compact><ApproveSection tasks={toApprove} state={s} act={act} busy={busy} /></PageBoundary>}
       <AgentBoardStrip />
       <DispatchBar s={s} put={put} onChat={() => setChat(true)} />
