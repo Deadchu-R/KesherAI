@@ -751,6 +751,8 @@ export interface InboxTaskView extends InboxTaskSpec {
   boardState?: "open" | "claimed";
   /** The model it ran on, as the agent named it. */
   modelUsed?: string;
+  /** Claude Code only: what the run's answers used, in tokens (cache reads are the repeated context, the biggest part of the plan's quota). */
+  tokenUse?: { input: number; cacheRead: number; cacheWrite: number; output: number; turns: number };
   /** It ran on a free service that may use prompts for training (the card says so). */
   mayTrain?: boolean;
   /** Set when the chosen model could not run (quota, unavailable) and another took over, e.g. "Claude Opus 4.6 → Claude Sonnet 4.6 (quota)". */
