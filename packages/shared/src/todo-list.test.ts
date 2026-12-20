@@ -1,6 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TODO_MAX_ITEMS, applyTodo, latestTodo, todoProgress, todoReply, todoState, type TodoItem } from "./todo-list.js";
+import { TODO_MAX_ITEMS, applyTodo, verifyDoneSteps, latestTodo, todoProgress, todoReply, todoState, type TodoItem } from "./todo-list.js";
+
+test("verification gate: done needs a checked note, once", () => {
+  const prev: TodoItem[] = [{ id: "1", title: "A", state: "done" }, { id: "2", title: "B", state: "in_progress" }];
+  assert.match(verifyDoneSteps(prev, { set: [{ id: "2", state: "done" }] }) ?? "", /2/);
+  assert.equal(verifyDoneSteps(prev, { set: [{ id: "2", state: "done", checked: "tests pass" }] }), undefined);
+  assert.equal(verifyDoneSteps(prev, { set: [{ id: "1", state: "done" }] }), undefined);
+  assert.equal(verifyDoneSteps(prev, { set: [{ id: "2", state: "in_progress" }] }), undefined);
+  assert.match(verifyDoneSteps([], { items: [{ title: "X", state: "done" }] }) ?? "", /1/);
+  assert.equal(verifyDoneSteps([], { items: [{ title: "X", state: "done", verified: "read back" }] }), undefined);
+});
 
 const list = (r: ReturnType<typeof applyTodo>): TodoItem[] => {
   assert.ok("items" in r, "error" in r ? r.error : "");

@@ -181,3 +181,37 @@ export function todoOpenNudge(items: readonly TodoItem[] | undefined): string | 
   if (!open.length) return undefined;
   return `[KesherAI] These steps are still open: ${open.map((i) => `${i.id}. ${i.title}`).join("; ")}. Continue, or mark them done/dropped with a reason.`;
 }
+
+/**
+ * The verification gate: a step may only move to "done" when the call says how its output was checked (`checked`: the
+ * test run, the file read back, the page seen). Steps already done are not asked again. Sent back to the model as an
+ * error, so it checks first and marks the step again.
+ *
+ * @param prev - The list before the call.
+ * @param input - The `todo` call's arguments (`items[]` or `set[]` entries may carry `checked`).
+ * @returns An error naming the steps that need a check, or undefined when the call may go on.
+ */
+export function verifyDoneSteps(prev: readonly TodoItem[], input: Record<string, unknown>): string | undefined {
+  const was = new Map(prev.map((i) => [i.id, i.state]));
+  const missing: string[] = [];
+  const obj = (raw: unknown): Record<string, unknown> => (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const look = (r: Record<string, unknown>, id: string): void => {
+    if (todoState(r.state ?? r.status) !== "done" || was.get(id) === "done") return;
+    if (!text(r.checked ?? r.verified)) missing.push(id);
+  };
+  if (Array.isArray(input.items)) {
+    for (const [n, raw] of input.items.slice(0, TODO_MAX_ITEMS).entries()) {
+      const r = obj(raw);
+      look(r, text(r.id).slice(0, 20) || String(n + 1));
+    }
+  }
+  if (input.set !== undefined) {
+    for (const raw of Array.isArray(input.set) ? input.set : [input.set]) {
+      const r = obj(raw);
+      look(r, text(r.id));
+    }
+  }
+  if (!missing.length) return undefined;
+  const ids = missing.map((i) => `"${i}"`).join(", ");
+  return `todo: before marking ${ids} done, check its output (run the test, read the file back, look at the result) and send "checked" with one short line saying what you checked.`;
+}

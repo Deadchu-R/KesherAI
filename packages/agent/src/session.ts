@@ -19,7 +19,7 @@ import type {
   QueuedMessage,
   SignInInfo,
 } from "@kesher/shared";
-import { applyTodo, latestTodo, LiveTranslation, takeSteers, todoOpenLine, todoProgress, todoReply } from "@kesher/shared";
+import { applyTodo, verifyDoneSteps, latestTodo, LiveTranslation, takeSteers, todoOpenLine, todoProgress, todoReply } from "@kesher/shared";
 import { dangerReason, decide, policyFileAsk } from "./permissions.js";
 import type { Reviewer } from "./reviewer.js";
 import { CHARS_PER_TOKEN, SUMMARY_PROMPT, cutPoint, shortenOldToolOutputs, sizeOf, transcript } from "./context.js";
@@ -2515,7 +2515,10 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
 
     // The live task list: the whole list goes into a `todo` event (saved with the chat), which the page draws as a card.
     if (call.name === TODO_TOOL) {
-      const r = applyTodo(latestTodo(this.events) ?? [], call.arguments);
+      const prevList = latestTodo(this.events) ?? [];
+      const unchecked = verifyDoneSteps(prevList, call.arguments);
+      if (unchecked) return fail(unchecked);
+      const r = applyTodo(prevList, call.arguments);
       if ("error" in r) return fail(r.error);
       this.push({ type: "todo", callId: call.id, items: r.items });
       const output = todoReply(r.items);

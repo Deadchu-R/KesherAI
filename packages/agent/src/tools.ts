@@ -698,6 +698,7 @@ export const todoSpec: ToolSpec = {
             title: { type: "string", description: "The step, e.g. Write the tests." },
             state: { type: "string", enum: ["pending", "in_progress", "done"] },
             activeForm: { type: "string", description: "The step while it runs, e.g. Writing the tests." },
+            checked: { type: "string", description: "Required when state is done: one line on how you checked the output." },
           },
           required: ["title"],
         },
@@ -705,7 +706,7 @@ export const todoSpec: ToolSpec = {
       set: {
         type: "array",
         description: "State changes of steps already in the list.",
-        items: { type: "object", properties: { id: { type: "string" }, state: { type: "string", enum: ["pending", "in_progress", "done"] } }, required: ["id", "state"] },
+        items: { type: "object", properties: { id: { type: "string" }, state: { type: "string", enum: ["pending", "in_progress", "done"] }, checked: { type: "string", description: "Required for done: how you checked the output." } }, required: ["id", "state"] },
       },
     },
   },
