@@ -843,6 +843,9 @@ Order (from the deep research c-20261121-38, RESEARCH_LOG 2026-11-21; S first):
 - ✅ Fixed: ✦ With AI now finds the new song or video in the bank too (the chat keeps them there, not in its folder).
 - ✅ Video: "continue this shot" (✦ With AI → Continue): the clip's last frame is set in motion through the chat's new
   animate_picture (Wan 2.2 5B), and goes in after it. Not run in ComfyUI on the PC yet.
+- ◐ X-19 Wan in-betweening: done: the 4n+1 frame math and 1/FPS trim compensation (`packages/core/src/wan-frames.ts`,
+  tested). Left: the first/last-frame ComfyUI flow, a chat tool using it, preview latents over `comfy-live.ts`, VRAM swap
+  via HeavyGate (dep X-26).
 - ✅ Video: a different transition at each cut (the clip's "Comes in with"; plain cut or any kind; seen in the player).
 - ✅ Security scan 165: nothing to fix.
 
