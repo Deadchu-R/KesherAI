@@ -85,3 +85,20 @@ export function skillsPromptSection(skills: SkillSummary[]): string {
   const lines = skills.map((s) => `- ${s.name}: ${s.description}`);
   return `Available skills (ask to load one by name when it fits the task):\n${lines.join("\n")}`;
 }
+
+export { parseToml, TomlParseError, type TomlTable, type TomlValue } from "./toml.js";
+export {
+  discoverTomlSkills,
+  loadSkillManifest,
+  loadTeamManifest,
+  ManifestValidationError,
+  parseSkillManifest,
+  parseTeamManifest,
+  type SkillManifest,
+  type TeamManifest,
+  type TeamRoleKind,
+  type TeamRoleSpec,
+  type TeamTraceConfig,
+  type TeamWorkspaceConfig,
+  type TomlSkillEntry,
+} from "./manifest.js";
