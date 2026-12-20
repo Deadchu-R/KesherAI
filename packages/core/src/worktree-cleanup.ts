@@ -1,0 +1,154 @@
+/**
+ * Automatic cleanup of the task inbox's worktrees and branches (r-20261220-62), on top of the finished-worktree sweep
+ * (session-worktrees.ts `sweepWorktrees`). It removes only what loses nothing:
+ * - `merged`: the branch is already in main (every commit of it is), so the work is safe there.
+ * - `empty`: a failed or stopped run with no commit of its own (the branch is main or behind it) and a clean folder.
+ * - `duplicate`: the same task run twice, with exactly the same commit as another run of it (only one is kept).
+ * A worktree with uncommitted files, a branch with commits main does not have (and no exact twin), a busy task's
+ * folder and the folder the process runs in are never touched.
+ */
+import { existsSync, realpathSync } from "node:fs";
+import { basename, resolve, sep } from "node:path";
+import { gitRetry, removeFolder, worktreesDirs, type Git } from "./session-worktrees.js";
+
+/** Why a worktree goes. */
+export type CleanupReason = "merged" | "empty" | "duplicate";
+
+/** One worktree the cleanup removes (or would remove, in a dry run). */
+export interface CleanupItem {
+  path: string;
+  branch?: string;
+  reason: CleanupReason;
+}
+
+/** What one cleanup run did; the page and the phone show the last one. */
+export interface CleanupResult {
+  /** When it ran (ms). */
+  at: number;
+  /** A dry run only listed the items. */
+  dryRun: boolean;
+  /** What was removed (or would be). */
+  removed: CleanupItem[];
+  /** Worktrees looked at and kept. */
+  kept: number;
+}
+
+/** Options of {@link cleanupWorktrees}. */
+export interface CleanupOptions {
+  /** Only list what would go. */
+  dryRun?: boolean;
+  /** Whether a task still uses this folder: never touched. */
+  isBusy?: (path: string) => boolean;
+  /** The time (ms). */
+  now?: number;
+  /** Called for every removal (the usage log). */
+  onRemove?: (item: CleanupItem) => void;
+}
+
+/** A task run's folder: `<lane>-<task id>-<try>`; the task id is `r-YYYYMMDD-N` style. */
+const RUN_FOLDER = /^[a-z]+-([a-z]-\d{8}-\d+)(-\d+)+$/;
+
+/** The task id a run folder belongs to, if it is one. */
+export function runTaskId(folder: string): string | undefined {
+  return RUN_FOLDER.exec(folder)?.[1];
+}
+
+const real = (p: string): string => {
+  try {
+    return realpathSync.native(p).toLowerCase();
+  } catch {
+    return resolve(p).toLowerCase();
+  }
+};
+
+/** `main`, or `master` when there is no main. */
+async function mainRef(repo: string, git: Git): Promise<string | undefined> {
+  for (const b of ["main", "master"]) if ((await git(repo, ["rev-parse", "--verify", "-q", `refs/heads/${b}`]).catch(() => "")).trim()) return b;
+  return undefined;
+}
+
+/**
+ * Lists, and unless `dryRun` removes, the worktrees (and their branches) of `repo` under KesherAI's worktree folders
+ * that are merged, empty or exact duplicates.
+ *
+ * @param repo - The repo root.
+ * @param git - Runs git (throws on a failure).
+ * @param o - See {@link CleanupOptions}.
+ * @returns What was (or would be) removed.
+ */
+export async function cleanupWorktrees(repo: string, git: Git, o: CleanupOptions = {}): Promise<CleanupResult> {
+  const result: CleanupResult = { at: o.now ?? Date.now(), dryRun: o.dryRun === true, removed: [], kept: 0 };
+  const main = await mainRef(repo, git);
+  if (!main) return result;
+  const roots = worktreesDirs(repo).map(real);
+  const here = real(process.cwd());
+  const listed = (await git(repo, ["worktree", "list", "--porcelain"]).catch(() => "")).split(/\r?\n\r?\n/);
+  const found: Array<{ path: string; branch?: string; head: string }> = [];
+  for (const block of listed) {
+    const path = /^worktree (.+)$/m.exec(block)?.[1]?.trim();
+    const head = /^HEAD (\w+)$/m.exec(block)?.[1];
+    if (!path || !head || !roots.some((r) => real(path).startsWith(`${r}${sep}`))) continue;
+    // Pool slots are reused by the pool itself; a locked or detached worktree is left alone.
+    if (basename(path).startsWith("pool-") || /^locked/m.test(block)) continue;
+    const branch = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1]?.trim();
+    found.push({ path, head, ...(branch ? { branch } : {}) });
+  }
+  const gone = new Set<string>();
+  const mark = async (w: (typeof found)[number], reason: CleanupReason) => {
+    const item: CleanupItem = { path: w.path, ...(w.branch ? { branch: w.branch } : {}), reason };
+    if (!o.dryRun) {
+      await gitRetry(git, repo, ["worktree", "remove", "--force", w.path]).catch(() => "");
+      if (existsSync(w.path) && !(await removeFolder(w.path))) return;
+      await git(repo, ["worktree", "prune"]).catch(() => "");
+      if (w.branch && w.branch !== main) await git(repo, ["branch", "-D", w.branch]).catch(() => "");
+      o.onRemove?.(item);
+    }
+    gone.add(w.path);
+    result.removed.push(item);
+  };
+  const safe: typeof found = [];
+  for (const w of found) {
+    const here1 = here === real(w.path) || here.startsWith(`${real(w.path)}${sep}`);
+    const clean = existsSync(w.path) ? !(await git(w.path, ["status", "--porcelain"]).catch(() => "x")).trim() : true;
+    if (here1 || o.isBusy?.(w.path) || !clean) {
+      result.kept++;
+      continue;
+    }
+    // Everything in the branch is already in main: merged (or, with no commit of its own, an empty run).
+    const inMain = (await git(repo, ["merge-base", "--is-ancestor", w.head, main]).then(() => true, () => false));
+    if (inMain) {
+      const own = Number((await git(repo, ["rev-list", "--count", `${main}..${w.head}`]).catch(() => "1")).trim());
+      const atMain = (await git(repo, ["rev-parse", main]).catch(() => "")).trim() === w.head;
+      // A branch exactly at main is a fresh run that has not started (or a chat's new folder): the age rules of the sweep handle those.
+      if (!own && atMain && !runTaskId(basename(w.path))) {
+        result.kept++;
+        continue;
+      }
+      await mark(w, atMain || !w.branch ? "empty" : "merged");
+      continue;
+    }
+    safe.push(w);
+  }
+  // Duplicates: runs of one task whose branches hold the very same commit. Keep the last run (highest try number).
+  const groups = new Map<string, typeof safe>();
+  for (const w of safe) {
+    const id = runTaskId(basename(w.path));
+    if (!id) continue;
+    const key = `${id}@${w.head}`;
+    groups.set(key, [...(groups.get(key) ?? []), w]);
+  }
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    const tryOf = (w: { path: string }) => Number(/-(\d+)$/.exec(basename(w.path))?.[1] ?? 0);
+    list.sort((a, b) => tryOf(b) - tryOf(a));
+    for (const w of list.slice(1)) await mark(w, "duplicate");
+  }
+  result.kept += safe.filter((w) => !gone.has(w.path)).length;
+  return result;
+}
+
+/** A line for the log and the page: what the last cleanup did. */
+export function cleanupLine(r: CleanupResult): string {
+  const by = (k: CleanupReason) => r.removed.filter((x) => x.reason === k).length;
+  return `${r.dryRun ? "Would remove" : "Removed"} ${r.removed.length} worktrees (merged ${by("merged")}, empty ${by("empty")}, duplicate ${by("duplicate")}); kept ${r.kept}.`;
+}

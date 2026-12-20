@@ -277,6 +277,11 @@ export async function removeSessionWorktree(wt: SessionWorktree, git: Git, force
   return true;
 }
 
+/** The folders KesherAI keeps a repo's worktrees under: `<repo>/.kesher/worktrees` and, when set, `<root>/<repo name>`. */
+export function worktreesDirs(repo: string): string[] {
+  return [join(repo, ".kesher", "worktrees"), ...(worktreesRoot ? [join(worktreesRoot, basename(repo))] : [])];
+}
+
 /** One finished worktree the sweep removed. */
 export interface SweptWorktree {
   path: string;
@@ -376,7 +381,7 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
     }
   };
   const inside = (p: string, root: string) => real(p).startsWith(`${real(root)}${sep}`);
-  const roots = [join(repo, ".kesher", "worktrees"), ...(worktreesRoot ? [join(worktreesRoot, basename(repo))] : [])];
+  const roots = worktreesDirs(repo);
   const listed = (await git(repo, ["worktree", "list", "--porcelain"]).catch(() => "")).split(/\r?\n\r?\n/);
   const removed: SweptWorktree[] = [];
   const known = new Set<string>();

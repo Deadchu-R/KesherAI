@@ -1010,6 +1010,8 @@ export interface InboxSettings {
    * (lead-session.ts; absent or false: off, only the phone notice and the lead-channel note).
    */
   leadAutoResume?: boolean;
+  /** Clean up merged, empty and exact-duplicate task worktrees and branches while idle (worktree-cleanup.ts; absent: on). */
+  worktreeCleanup?: boolean;
   /** Busy rules: Run waits while a game, an editor, or a busy graphics card is on. */
   notWhileGame: boolean;
   notWhileEditor: boolean;
@@ -1468,6 +1470,8 @@ export interface InboxState {
   loop?: { state: "running" | "paused" | "off"; until?: number; why?: "quota" | "models" | "cap" };
   /** Autonomous work hours now: `open` false means nothing autonomous starts until `resumeAt` (local `HH:MM`). Absent: the setting is off. */
   window?: { open: boolean; resumeAt?: string };
+  /** The last worktree cleanup (worktree-cleanup.ts): when, how many went and why; the phone shows it too. */
+  cleanup?: { at: number; removed: number; merged: number; empty: number; duplicate: number; kept: number };
 }
 
 /** The task fields the summary list leaves out that {@link InboxTaskView} otherwise always has (core inbox-light.ts `SUMMARY_DROP`). */
