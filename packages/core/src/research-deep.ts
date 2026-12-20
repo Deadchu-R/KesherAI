@@ -55,12 +55,13 @@ export const SUBMIT_TOOL = "kesher_submit_research";
 export function submitEnding(ids: readonly number[]): string {
   const tags = ids.map((id) => `#${id}`).join(" ");
   const one = ids.length === 1;
+  const real = ids.map((id) => `KesherAI#${id}`).join(", ");
   return [
     "Delivery (do this last):",
-    `- Submit the FULL report${one ? "" : " of each research"} (the whole text, not a summary) with the KesherAI connector's ${SUBMIT_TOOL} tool${one ? "" : ", one call per research"}. Its title must start with "KesherAI#<n>" exactly as written in this prompt${one ? ` (KesherAI#${ids[0]})` : ""}.`,
+    `- Submit the FULL report${one ? "" : " of each research"} (the whole text, not a summary) with the KesherAI connector's ${SUBMIT_TOOL} tool${one ? "" : ", one call per research"}. Its title must start with ${one ? "" : "the matching one of "}${real} exactly as written in this prompt.`,
     `- If the tool returns an error, copy the error text into the chat and try the same call once more.`,
     `- If you have no access to the tool, leave the FULL report${one ? "" : "s"} here in the chat (KesherAI reads ${one ? "it" : "them"} from here).`,
-    `- End your answer with one last line alone: "נחקרו: ${tags}" for the ids submitted, or "לא הוגשו: #<n> <reason>" for any id that was not submitted (both lines when some were and some were not).`,
+    `- End your answer with one last line alone: "נחקרו: ${tags}" for the ids submitted, or "לא הוגשו: #${ids[0]} <reason>" for any id that was not submitted (both lines when some were and some were not).`,
   ].join("\n");
 }
 
