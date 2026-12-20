@@ -217,14 +217,19 @@ export async function writeClaudeSettings(dir: string, node = process.execPath):
 /** Builtin tools a run never gets: the web (a task's text must not leave through it) and pushing. */
 const DENIED = ["WebFetch", "WebSearch", "Bash(git push:*)", "Bash(git remote:*)", "Bash(curl:*)", "Bash(wget:*)"];
 
+/** The default turn cap of one inbox run (the quota guard; see the 2026-12-20 entry in RESEARCH_LOG). */
+export const CLAUDE_MAX_TURNS = 80;
+
 /**
  * Claude Code's arguments for one headless task (the prompt goes on stdin, as a stream-json user message).
  *
  * @param o.settings - The settings file from {@link writeClaudeSettings}.
  * @param o.commands - The inbox's allowed check commands (Settings › Task inbox); the only shell commands it may run.
  * @param o.model - The model alias or id (empty: Claude Code's default).
+ * @param o.maxTurns - The most turns one run may take (default {@link CLAUDE_MAX_TURNS}); each turn re-reads the whole context from cache, so an
+ *   uncapped run that loops on a failing check is what drains the weekly quota overnight.
  */
-export function claudeArgs(o: { settings: string; commands: readonly string[]; model?: string }): string[] {
+export function claudeArgs(o: { settings: string; commands: readonly string[]; model?: string; maxTurns?: number }): string[] {
   // Commands were checked when saved (no shell characters); each becomes a prefix rule, plus read-only git.
   const bash = [...o.commands.filter((c) => c.trim() && !/[\n;|&`$<>()]/.test(c)).map((c) => `Bash(${c.trim()}:*)`), "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)"];
   return [
@@ -238,6 +243,7 @@ export function claudeArgs(o: { settings: string; commands: readonly string[]; m
     "--settings", o.settings,
     "--allowedTools", ...bash,
     "--disallowedTools", ...DENIED,
+    "--max-turns", String(o.maxTurns && o.maxTurns > 0 ? Math.floor(o.maxTurns) : CLAUDE_MAX_TURNS),
     ...(o.model?.trim() ? ["--model", o.model.trim()] : []),
   ];
 }
@@ -341,7 +347,7 @@ export function resultUse(usage: unknown, turns?: unknown): ClaudeUse | undefine
   return use.input + use.cacheRead + use.cacheWrite + use.output ? use : undefined;
 }
 
-const LIMIT_TEXT =/usage limit reached|you['’]ve (hit|reached) your (usage |session |weekly )?limit|(5-hour|five-hour|weekly|session) limit (reached|hit)|limit will reset|limit resets/i;
+const LIMIT_TEXT = /usage limit reached|you['’]ve (hit|reached) your (usage |session |weekly )?limit|(5-hour|five-hour|weekly|session) limit (reached|hit)|limit will reset|limit resets/i;
 
 /**
  * Whether a message is Claude Code's "usage limit reached", and when it resets when it says so (the older

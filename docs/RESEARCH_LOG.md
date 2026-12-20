@@ -5962,7 +5962,9 @@ The plan's quota counts them, so the card hides the largest part of the spend.
    sims. `tokensToday` counts inbox runs only, so their share is not visible; it can only be totalled from Claude
    Code's own session files on the PC (not measured here).
 
-**Fixes:** each is a task line in WORK_LIST.md under 0a – אוטונומיה (token column done in this change; quota card with
+**Fixed in this change:** every run now gets `--max-turns 80` (`CLAUDE_MAX_TURNS`, claude-exec.ts), so one looping run cannot re-read its context without end; the tokens column (with cache reads) shows on every row, desktop and phone (same page).
+
+**Still to do:** each is a task line in WORK_LIST.md under 0a – אוטונומיה (token column done in this change; quota card with
 cache reads and a 7-day total over all sources; per-task cap; smaller briefs and no whole-file reads of HANDOFF/WORK_LIST;
 repo-map; cheaper model for small tasks; stable brief prefix for caching).
 
