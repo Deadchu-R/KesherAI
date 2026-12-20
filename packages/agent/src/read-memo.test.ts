@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { AgentEvent, ToolCall } from "@kesher/shared";
 import { AgentSession, proposedCommand, type ModelTurn } from "./session.js";
 import { CODE_TOOLS } from "./tools.js";
-import { MIN_READ_LINES, ReadMemo, fileOutline } from "./read-memo.js";
+import { MIN_READ_LINES, ReadMemo, fileOutline, wholeLongDocNote } from "./read-memo.js";
 
 /** A fake model that plays back scripted turns. */
 function scripted(turns: Array<{ text?: string; calls?: Array<Omit<ToolCall, "id">> }>): ModelTurn {
@@ -210,4 +210,11 @@ test("proposedCommand finds a check the model said it would run but did not", ()
 test("an unattended model that only wrote a command is told it did not run", async () => {
   const { session } = await run([{ text: "Next I will run `pnpm -s typecheck` to check." }, { text: "ok, finished" }]);
   assert.ok(session.events.some((e) => e.type === "note" && /only written, not run/.test(e.text)));
+});
+
+test("wholeLongDocNote refuses the long docs read whole, not a range or another file", () => {
+  assert.match(wholeLongDocNote("docs/HANDOFF.md", { path: "docs/HANDOFF.md" }) ?? "", /never read whole/);
+  assert.match(wholeLongDocNote("docs\\WORK_LIST.md", {}) ?? "", /WORK_LIST\.md/);
+  assert.equal(wholeLongDocNote("docs/RESEARCH_LOG.md", { offset: 10, limit: 40 }), undefined);
+  assert.equal(wholeLongDocNote("docs/VISION.md", {}), undefined);
 });

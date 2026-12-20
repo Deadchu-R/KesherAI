@@ -265,3 +265,9 @@ test("runCheckOf: a code task gets the base checks after its own check; research
   assert.equal(runCheckOf({ check: "ls", kind: "design" }, base), "ls");
   assert.equal(runCheckOf({ check: "ls" }), "ls", "no base set: only its own");
 });
+
+test("agentPrompt tells the agent to search first, read ranges, and never read the long docs whole", () => {
+  const p = agentPrompt({ title: "t", goal: "g", kind: "code", allowedPaths: ["a"], forbiddenPaths: [] } as never, "agy/x");
+  assert.match(p, /search first, then read a part with a line range/);
+  assert.match(p, /HANDOFF\.md and RESEARCH_LOG\.md are searched/);
+});
