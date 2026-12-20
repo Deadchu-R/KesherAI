@@ -12,7 +12,7 @@
  *
  * Deterministic: no randomness, ties go to the user's fallback order (Settings › Task inbox).
  */
-import { EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverBlock, failoverOrder } from "./quota-failover.js";
+import { EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverBlock, failoverOrder, noAutoMoveTo } from "./quota-failover.js";
 import { relayHourBand } from "./task-inbox.js";
 /** The task classes, in the order {@link taskClassOf} tries them. */
 export const TASK_CLASSES = ["research", "review", "test", "docs", "fix", "code"];
@@ -108,7 +108,7 @@ export function summarizeHourBand(rows, tzOffsetMinutes = new Date().getTimezone
  * Ranks the executors that may take a task. Hard rules first (never overridden by the score):
  * 1. "only this executor": the task keeps the executor it names, alone (Claude included, since the user chose it);
  * 2. Claude (Claude Code, Claude Opus) is never picked by itself;
- * 3. the quota failover's safety rules ({@link failoverBlock}): security-sensitive or private tasks only to Antigravity,
+ * 3. the quota failover's safety rules ({@link failoverBlock}): security-sensitive or private tasks to nobody (Antigravity is never picked by itself),
  *    the relay and training checks, no extra cost, the local model's and OpenCode Go's size limits, and no quota /
  *    cooling down = out.
  * Then UCB1 over each executor's success rate on the task's class (all its models together):
@@ -139,7 +139,8 @@ export function scoreExecutors(t, stats, rooms, fo = FAILOVER_DEFAULTS, ds = {},
         excluded.push({ executor: ex, why: "Claude is never picked automatically" });
     const allowed = [];
     for (const ex of failoverOrder(t, fo)) {
-        const why = failoverBlock(t, ex, rooms[ex]);
+        // Antigravity needs the owner's OK for every run: the scorer never ranks it (only "only this executor" names it).
+        const why = noAutoMoveTo(ex) ? "Antigravity needs your OK for every run, so it is never picked automatically" : failoverBlock(t, ex, rooms[ex]);
         if (why)
             excluded.push({ executor: ex, why });
         else
