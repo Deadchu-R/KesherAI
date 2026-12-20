@@ -110,7 +110,7 @@ export async function cleanupWorktrees(repo: string, git: Git, o: CleanupOptions
   for (const w of found) {
     const here1 = here === real(w.path) || here.startsWith(`${real(w.path)}${sep}`);
     const clean = existsSync(w.path) ? !(await git(w.path, ["status", "--porcelain"]).catch(() => "x")).trim() : true;
-    if (here1 || o.isBusy?.(w.path) || !clean) {
+    if (here1 || o.isBusy?.(resolve(w.path)) || !clean) {
       result.kept++;
       continue;
     }
