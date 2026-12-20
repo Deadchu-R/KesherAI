@@ -1198,6 +1198,7 @@ Total: 13 lines (S 4, M 7, L 2). Rough cost for all of B: 400-500k tokens.
   - Left out on purpose (report): open-ended debate without tools, unscripted group chat, role backstories, full-history handoffs
 - ✅ Claude uses KesherAI more and more itself; a KesherAI connector so Claude can send it commands (McpServerSection.tsx) (99a51d5)
 - ✅ Long-term approvals in chats (for good or for a set time) in every flow, not only commands: the card's "For how long" picker (This time / this chat / 1 hour / 24 hours / until I revoke) works for every tool, scoped to a folder, site or app (`approval-grants.ts`, `GrantChoice.tsx`, used by ChatCards and ControlApproval; the 24-hour choice added 4.12, board approvals-cooldown title updated, not rendered)
+- ✅ (r-20261127-09 T2, 20.12) Permission cards with one-time/always options and clear scopes already exist (line above: `GrantChoice.tsx`, `ChatCards.tsx`, `ControlApproval.tsx`, `approval-grants.ts`); checked, no code changed. ⬜ Left on purpose: a separate modal layer (cards stay inline in the chat so they work on the phone too); add only if Roee asks.
 - ✅ Gemini through the user's Google subscription, Telegram approvals, named agents, heartbeat routines (FUTURE_FEATURES)
 - ✅ Translation model in the team, reply-language settings (FUTURE_FEATURES, chat at Claude/Gemini level)
 
