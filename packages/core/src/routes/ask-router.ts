@@ -4,8 +4,11 @@ import type { KesherServices } from "../services.js";
 import type { TaskInbox } from "../inbox-runner.js";
 import { answerStatus, classifyQuestion, contextFor, planRoute, promptFor, taskFromQuestion, vetAnswer, type AskEnv, type AskLogEntry, type AskRoute } from "../question-router.js";
 
-/** One model call: a system text and a user text in, the answer text out (an error or empty text means "no answer"). */
-export type AskModel = (system: string, user: string, signal?: AbortSignal) => Promise<string>;
+/**
+ * One model call: a system text and a user text in, the answer text out (an error or empty text means "no answer").
+ * The cloud call may return the model that answered (with the phone router's reason); `stronger` is the user's own choice.
+ */
+export type AskModel = (system: string, user: string, signal?: AbortSignal, stronger?: boolean) => Promise<string | { text: string; model?: string }>;
 
 /** What the question box may use; every part is optional (a PC without the part skips that route). */
 export interface AskDeps {
@@ -56,6 +59,7 @@ export async function askRouterRoutes(app: FastifyInstance, inbox: TaskInbox, de
     let why = plan.why;
     let error: string | undefined;
     let taskId: string | undefined;
+    let answeredBy: string | undefined;
 
     if (route === "task") {
       try {
@@ -75,8 +79,10 @@ export async function askRouterRoutes(app: FastifyInstance, inbox: TaskInbox, de
       for (const [r, run] of chain) {
         if (!run) continue;
         try {
-          const text = vetAnswer(await run(system, user, AbortSignal.timeout(TIMEOUT_MS)), ctx.ids, open);
+          const out = await run(system, user, AbortSignal.timeout(TIMEOUT_MS), stronger);
+          const text = vetAnswer(typeof out === "string" ? out : out.text, ctx.ids, open);
           if (text) {
+            if (typeof out !== "string" && out.model) answeredBy = out.model;
             if (missed) why = { he: `${why.he}; המודל הקטן לא מצא תשובה בנתונים`, en: `${why.en}; the smaller model found no answer in the data` };
             route = r;
             answer = text;
@@ -94,7 +100,7 @@ export async function askRouterRoutes(app: FastifyInstance, inbox: TaskInbox, de
     }
     log.push({ at: Date.now(), intent: c.intent, route, lang: c.lang, stronger, q: q.slice(0, 80) });
     if (log.length > 200) log.shift();
-    return { route, why, intent: c.intent, model: route !== "rules" && route !== "task", canAskStronger: route !== "cloud" && route !== "task", ...(answer !== undefined ? { answer } : {}), ...(taskId ? { taskId } : {}), ...(error ? { error: error.slice(0, 200) } : {}) };
+    return { route, why, intent: c.intent, model: route !== "rules" && route !== "task", canAskStronger: route !== "cloud" && route !== "task", ...(answer !== undefined ? { answer } : {}), ...(answeredBy ? { answeredBy } : {}), ...(taskId ? { taskId } : {}), ...(error ? { error: error.slice(0, 200) } : {}) };
   });
 
   app.get("/api/ask/log", async () => ({ entries: log.slice(-50) }));

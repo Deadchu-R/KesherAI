@@ -18,6 +18,8 @@ export interface PhoneRouteState {
   gpu?: { loaded: boolean };
   /** Providers (cloud) that can answer now: set up and with quota left. */
   providers: number;
+  /** Providers that are set up but whose quota is out now (skipped; named in the reason). */
+  quotaOut?: string[];
 }
 
 /** Where a phone question goes and why (the reason is shown next to the model's name). */
@@ -30,7 +32,8 @@ export type PhoneRoute = { to: "cpu" | "gpu" | "provider" | "none"; reason: stri
  * @returns The choice and a short reason.
  */
 export function routePhoneQuestion(s: PhoneRouteState): PhoneRoute {
-  const cloud = (reason: string): PhoneRoute => (s.providers > 0 ? { to: "provider", reason } : { to: "none", reason: `${reason}; no provider with quota left` });
+  const out = s.quotaOut?.length ? `; quota out: ${s.quotaOut.join(", ")}` : "";
+  const cloud = (reason: string): PhoneRoute => (s.providers > 0 ? { to: "provider", reason: `${reason}${out}` } : { to: "none", reason: `${reason}${out}; no provider with quota left` });
   if (s.game) return cloud("a game runs, no local model");
   if (s.cpu?.loaded) return { to: "cpu", reason: "CPU model is loaded" };
   if (s.gpu?.loaded) return { to: "gpu", reason: "GPU model was already loaded" };

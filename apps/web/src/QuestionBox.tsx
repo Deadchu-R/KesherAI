@@ -5,6 +5,7 @@
  * POST /api/ask, never a chat message, so it works at 390 px and in remote (sealed by the hub link like every /api call).
  */
 import { useState } from "react";
+import { answeredByLabel } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { StatusCard, StatusPanel } from "./StatusSurfaceShell";
@@ -17,6 +18,8 @@ interface AskReply {
   route: "rules" | "cpu" | "gpu" | "cloud" | "task";
   why: { he: string; en: string };
   answer?: string;
+  /** The model that answered, with the phone router's reason in brackets (`id (reason)`). */
+  answeredBy?: string;
   taskId?: string;
   canAskStronger?: boolean;
   error?: string;
@@ -61,7 +64,7 @@ export function QuestionBox() {
       {err && <p className="muted" role="alert">{err}</p>}
       {reply && (
         <div className="stack qbox-answer">
-          <span className="muted qbox-route">{L("נענה על ידי:", "Answered by:")} <b>{L(ROUTE_NAMES[reply.route].he, ROUTE_NAMES[reply.route].en)}</b> · {L(reply.why.he, reply.why.en)}</span>
+          <span className="muted qbox-route">{L("נענה על ידי:", "Answered by:")} <b>{L(ROUTE_NAMES[reply.route].he, ROUTE_NAMES[reply.route].en)}</b> · {L(reply.why.he, reply.why.en)}{reply.answeredBy && <> · <bdi className="qbox-model">{answeredByLabel(reply.answeredBy, getLocale() === "he" ? "he" : "en")}</bdi></>}</span>
           {reply.answer && <p className="qbox-text">{reply.answer}</p>}
           {reply.error && <p className="muted">{reply.error}</p>}
           {reply.canAskStronger && <button type="button" disabled={busy} onClick={() => void send(asked, true)}>{L("שאל מודל חזק יותר", "Ask a stronger model")}</button>}
