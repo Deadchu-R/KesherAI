@@ -19,14 +19,14 @@ import type { StepNote } from "./task-steps.js";
 import { AGENT_STATES, ATTENTION_REASONS, type AgentState, type AttentionReason } from "./agent-board.js";
 
 /** What the connector may ask a PC for (anything else is refused before it is sealed, and again on the PC). */
-export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "add" | "research" | "action" | "approvals" | "approve" | "batch-items" | "batch-plan" | "research-move" | "cancel" | "batch-claim" | "batch-done" | "batch-get" | "jobs" | "job-action" | "tool-list" | "tool-call" | "tool-job" | "update" | "update-act" | "ask" | "quick-large";
+export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "night" | "add" | "research" | "action" | "approvals" | "approve" | "batch-items" | "batch-plan" | "research-move" | "cancel" | "batch-claim" | "batch-done" | "batch-get" | "jobs" | "job-action" | "tool-list" | "tool-call" | "tool-job" | "update" | "update-act" | "ask" | "quick-large";
 
 /**
  * The ops the hub may send a second time after a try without an answer: reads (nothing changes) and the ones that
  * ignore a repeat (`research` returns the number it already made, `research-move` and `cancel` set a state). `add`,
  * `action`, `approve` and `job-action` are never repeated by the hub: the first may have been done.
  */
-export const CONNECTOR_RETRY_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "approvals", "batch-items", "batch-plan", "batch-get", "jobs", "tool-list", "research", "research-move", "cancel", "update", "quick-large"];
+export const CONNECTOR_RETRY_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "night", "approvals", "batch-items", "batch-plan", "batch-get", "jobs", "tool-list", "research", "research-move", "cancel", "update", "quick-large"];
 
 /** The ops that change something on the PC (the rest only read). A timeout on one of these leaves the outcome unknown. */
 export const CONNECTOR_WRITE_OPS: readonly ConnectorOp[] = ["add", "research", "research-move", "cancel", "action", "approve", "job-action", "tool-call", "tool-job", "batch-claim", "batch-done", "update-act", "quick-large"];
@@ -64,9 +64,9 @@ export function sentUnconfirmed(op: ConnectorOp, why = ""): SentUnconfirmed | nu
 }
 
 /** The reads the PC's fast lane may answer from their last good answer while a fresh one is slow. */
-export const CONNECTOR_LANE_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "jobs", "update"];
+export const CONNECTOR_LANE_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "night", "jobs", "update"];
 
-export const CONNECTOR_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action", "tool-list", "tool-call", "tool-job", "update", "update-act", "ask", "quick-large"];
+export const CONNECTOR_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "night", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action", "tool-list", "tool-call", "tool-job", "update", "update-act", "ask", "quick-large"];
 
 /**
  * The ops the Gemini connector sends (its `kesher_batch_claim` / `kesher_batch_done`, gemini-batch-claim.ts, and
@@ -595,6 +595,7 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
       return typeof q.taskId === "string" && ID.test(q.taskId) ? { ...base, taskId: q.taskId } : null;
     case "quotas":
     case "agents":
+    case "night":
       return base;
     case "add": {
       const title = str(q.title, 200).trim();

@@ -58,6 +58,8 @@ export interface ConnectorDeps {
   review?: (taskId: string) => Promise<import("@kesher/shared").TaskReview>;
   /** The task inbox's tasks (oldest first). */
   inboxTasks?: () => Promise<InboxTaskView[]>;
+  /** The night self-check's short summary (night-self-check.ts). */
+  nightReport?: () => Promise<string>;
   /** What is left of each provider (provider-quotas.ts). */
   quotas?: () => Promise<ProviderQuota[]>;
   /** The agents this PC has. */
@@ -303,6 +305,9 @@ export class ConnectorDesk {
         const r = await this.deps.ask({ prompt: q.prompt ?? "", ...(q.system ? { system: q.system } : {}), maxTokens: q.maxTokens ?? 400, prefer: q.prefer ?? "auto", ...(q.model ? { model: q.model } : {}) });
         return r.ok ? { ok: true, ask: { text: r.text.slice(0, 3000), model: r.model, ms: r.ms } } : { ok: true, ask: { error: r.error, ms: r.ms } };
       }
+      case "night":
+        if (!this.deps.nightReport) return { ok: false, text: "This PC has no night self-check (update KesherAI)." };
+        return { ok: true, text: await this.deps.nightReport() };
       case "quotas":
         if (!this.deps.quotas) return { ok: false, text: "This PC does not report quotas." };
         return { ok: true, quotas: await this.deps.quotas() };

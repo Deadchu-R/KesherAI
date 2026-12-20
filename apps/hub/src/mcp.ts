@@ -376,6 +376,13 @@ export const MCP_TOOLS = [
     inputSchema: { type: "object", properties: { device: DEVICE_ARG }, additionalProperties: false },
     annotations: READ_ONLY,
   },
+  {
+    name: "kesher_night_report",
+    title: "Night self-check",
+    description: "KesherAI's night self-check in one short answer (every 20 minutes, 23:00-08:00): what it started, moved, re-ran, restored, released, what failed and what needs the owner.",
+    inputSchema: { type: "object", properties: { device: DEVICE_ARG }, additionalProperties: false },
+    annotations: READ_ONLY,
+  },
   UPDATES_TOOL,
   {
     name: "kesher_tools",
@@ -532,6 +539,8 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
         data: { pc, agents: a.agents ?? [] },
         text: agentsText(a.agents ?? []),
       }));
+    case "kesher_night_report":
+      return viaPc(hub, grantId, args, { op: "night" }, (a, pc) => ({ data: { pc, text: a.text ?? "" }, text: a.text ?? "Nothing to report." }));
     case "kesher_approvals":
       return viaPc(hub, grantId, args, { op: "approvals" }, (a, pc) => ({ data: { pc, approvals: a.approvals ?? [], canAnswer: a.canAnswer === true }, text: approvalsText(a.approvals ?? [], a.canAnswer) }));
     case "kesher_jobs":

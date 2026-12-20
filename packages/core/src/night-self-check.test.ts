@@ -1,0 +1,92 @@
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+import type { InboxTaskView } from "@kesher/shared";
+import { NightSelfCheck, type NightSelfCheckDeps } from "./night-self-check.js";
+
+/** A fixed night-time clock (02:00 local). */
+const NIGHT_MS = new Date(2026, 11, 20, 2, 0, 0).getTime();
+const DAY_MS = new Date(2026, 11, 20, 10, 0, 0).getTime();
+
+/** A task as the check needs it. */
+function task(o: Partial<InboxTaskView> & { id: string }): InboxTaskView {
+  return { title: `Task ${o.id}`, goal: "g", check: "", status: "waiting", runBy: "antigravity", executor: "antigravity", addedAt: NIGHT_MS - 60_000, ...o } as unknown as InboxTaskView;
+}
+
+/** A check over a fixed task list; the calls it makes are collected. */
+function setup(tasks: InboxTaskView[], { now, ...o }: Partial<Omit<NightSelfCheckDeps, "now">> & { now?: number } = {}) {
+  const calls: string[] = [];
+  const list = tasks;
+  const check = new NightSelfCheck({
+    now: () => now ?? NIGHT_MS,
+    tasks: async () => list,
+    claudeIdle: async () => true,
+    startOnClaude: async (id) => void calls.push(`claude:${id}`),
+    moveTo: async (id, to) => void calls.push(`${to}:${id}`),
+    providerOpen: () => true,
+    rerun: async (id) => void calls.push(`rerun:${id}`),
+    ...o,
+  });
+  return { check, calls, list };
+}
+
+describe("NightSelfCheck", () => {
+  test("an idle Claude Code starts the waiting 0a task first", async () => {
+    const { check, calls } = setup([task({ id: "t1", title: "17: tidy", category: "17" } as never), task({ id: "t2", title: "0a: autonomy", category: "0a" } as never)]);
+    const acts = await check.tick();
+    assert.deepEqual(calls, ["claude:t2"]);
+    assert.equal(acts[0]?.kind, "started");
+  });
+
+  test("it does nothing by day, when off, or when Claude Code is busy", async () => {
+    const day = setup([task({ id: "t1" })], { now: DAY_MS });
+    assert.deepEqual(await day.check.tick(), []);
+    const off = setup([task({ id: "t1" })], { enabled: () => false });
+    assert.deepEqual(await off.check.tick(), []);
+    const busy = setup([task({ id: "t1" })], { claudeIdle: async () => false });
+    await busy.check.tick();
+    assert.deepEqual(busy.calls, []);
+  });
+
+  test("a task waiting on a provider out of quota moves; a sensitive one never goes to GhostCLI", async () => {
+    const quota = task({ id: "q1", status: "deferred-quota", retryAt: NIGHT_MS + 3_600_000, runBy: "opencode" });
+    const open = new Set(["ghostcli", "local"]);
+    const a = setup([quota], { claudeIdle: async () => false, providerOpen: (_id, to) => to === "ghostcli" });
+    await a.check.tick();
+    assert.deepEqual(a.calls, ["ghostcli:q1"]);
+    const b = setup([quota], { claudeIdle: async () => false, providerOpen: (_id, to) => open.has(to), sensitive: () => true });
+    await b.check.tick();
+    assert.deepEqual(b.calls, ["local:q1"]);
+  });
+
+  test("a task that waited hours for Run on Antigravity moves to an open provider", async () => {
+    const { check, calls } = setup([task({ id: "r1", addedAt: NIGHT_MS - 3 * 3_600_000 })], { claudeIdle: async () => false, providerOpen: (_id, to) => to === "opencode" });
+    await check.tick();
+    assert.deepEqual(calls, ["opencode:r1"]);
+  });
+
+  test("a task that failed on a test approval is re-run once only", async () => {
+    const failed = task({ id: "f1", status: "failed", lastFail: { at: NIGHT_MS, status: "failed", note: "test command needs approval" } });
+    const { check, calls } = setup([failed], { claudeIdle: async () => false });
+    await check.tick();
+    await check.tick();
+    assert.deepEqual(calls, ["rerun:f1"]);
+  });
+
+  test("a task that disappears from the inbox is restored", async () => {
+    const t = task({ id: "gone", runBy: "claude" });
+    const { check, calls, list } = setup([t], { claudeIdle: async () => false, restore: async (x) => void calls.push(`restore:${x.id}`) });
+    await check.tick();
+    list.length = 0;
+    await check.tick();
+    assert.deepEqual(calls, ["restore:gone"]);
+  });
+
+  test("the report is one short text with what happened", async () => {
+    const { check } = setup([task({ id: "t1", title: "0a: x", category: "0a" } as never)]);
+    await check.tick();
+    const text = await check.report();
+    assert.match(text, /Started \(1\)/);
+    assert.match(text, /t1/);
+    assert.ok(text.length < 1200);
+  });
+});

@@ -174,6 +174,8 @@ export interface HubClientDeps {
   activity?: Pick<AgentActivity, "has" | "cancel" | "slowDown">;
   /** The task inbox's tasks (inbox-runner.ts), reported to the hub page's Tasks list as metadata. */
   inboxTasks?: () => Promise<InboxTaskView[]>;
+  /** The night self-check's short summary (night-self-check.ts), returned by the connector's `kesher_night_report`. */
+  nightReport?: () => Promise<string>;
   /**
    * Run or Cancel for a task-inbox task, pressed on the owner's paired phone or hub page (`from`: that verified
    * device). Returns whether it was done, or why not in a short line.
@@ -581,6 +583,7 @@ export class HubClient {
       {
         ...(deps.leadSeen ? { leadSeen: deps.leadSeen } : {}),
         ...(deps.inboxTasks ? { inboxTasks: deps.inboxTasks } : {}),
+        ...(deps.nightReport ? { nightReport: deps.nightReport } : {}),
         ...(deps.quotas ? { quotas: deps.quotas } : {}),
         ...(deps.agents ? { agents: deps.agents } : {}),
         ...(deps.inboxCommand ? { inboxCommand: deps.inboxCommand } : {}),

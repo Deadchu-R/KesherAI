@@ -250,6 +250,13 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
       run: () => viaDesk(ask, { op: "agents" }, (a) => agentsText(a.agents ?? [])),
     },
     {
+      name: "kesher_night_report",
+      description: "KesherAI's night self-check in one short answer (every 20 minutes, 23:00-08:00): what it started, moved, re-ran, restored, released, what failed and what needs the owner.",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      annotations: READ_ONLY,
+      run: () => viaDesk(ask, { op: "night" }, (a) => a.text ?? "Nothing to report."),
+    },
+    {
       // The hub's kesher_updates (apps/hub/src/mcp.ts UPDATES_TOOL): same arguments and words.
       name: "kesher_updates",
       description: "Checks for KesherAI updates: the installed version, the newest one and what is new in it, and what running work an update would wait for. action when_free installs it by itself as soon as nothing runs (chats and agent tasks finish first; new work waits); action now with confirm: true stops everything that runs and installs at once (what ran is written down and comes back after the restart). KesherAI restarts and is offline for a few minutes. Ask the owner before now; call check again afterwards.",

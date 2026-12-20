@@ -466,6 +466,8 @@ export const KesherConfigSchema = z.object({
       agyRestartGapSec: z.number().int().min(0).max(3600).optional(),
       // Restart a lead that did not come back after a KesherAI restart as a headless Claude Code run (off unless true).
       leadAutoResume: z.boolean().optional(),
+      // The night self-check (night-self-check.ts): every 20 min, 23:00-08:00, no model; on unless false.
+      nightSelfCheck: z.boolean().optional(),
       // Research → tasks loop (research-tasks.ts): on unless turned off.
       loop: z.boolean().optional(),
       // The autonomy loop's code half (autonomy.ts): PRs, CI gate, auto-merge of small tasks, self-release (dry run first).

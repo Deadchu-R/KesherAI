@@ -4142,6 +4142,47 @@ export class TaskInbox {
   }
 
   /**
+   * Whether Claude Code is idle: on, nothing of its own waiting or running, every guard open (the night self-check asks).
+   */
+  async claudeIdle(): Promise<boolean> {
+    await this.load();
+    if (this.claudeRun) return false;
+    const busy = new Set<InboxStatus>(["waiting", "deferred-quota", "needs-approval", "running"]);
+    if (this.saved.tasks.some((x) => x.runBy === "claude" && busy.has(x.status))) return false;
+    await this.refreshClaude();
+    return !this.claudeBlocked();
+  }
+
+  /**
+   * Moves a task to Claude Code and starts it as Claude's next (the night self-check).
+   *
+   * @param id - The task.
+   */
+  async startOnClaude(id: string): Promise<void> {
+    await this.reassign(id, "claude");
+    await this.pumpClaude();
+  }
+
+  /**
+   * Whether an executor can take this task now (the failover's room: on, under its cap, not out of quota).
+   *
+   * @param id - The task.
+   * @param to - The executor.
+   */
+  executorOpen(id: string, to: InboxTaskView["runBy"]): boolean {
+    return (this.failoverRooms(this.find(id)) as Record<string, ExecutorRoom | undefined>)[to]?.open === true;
+  }
+
+  /**
+   * Puts a task that vanished from the inbox back as a new one with the same words (the night self-check).
+   *
+   * @param t - The task as it was last seen.
+   */
+  async restoreTask(t: InboxTaskView): Promise<void> {
+    await this.add({ title: t.title, goal: t.goal, ...(t.executor !== "auto" ? { executor: t.executor } : {}), check: t.check, ...(t.kind ? { kind: t.kind } : {}), ...(t.size ? { size: t.size } : {}), source: "night-self-check" });
+  }
+
+  /**
    * Claude pulls unstarted work (WORK_LIST 0a, Roee 11.12): while Claude Code is idle (on, nothing of its own waiting or
    * running, every guard open) and `claude.pullUnstarted` is on, the next code task still queued and not started on
    * another provider, or one whose last GhostCLI run failed, moves to Claude ({@link pickClaudePull}: GhostCLI-failed

@@ -1032,6 +1032,11 @@ export interface InboxSettings {
    * (lead-session.ts; absent or false: off, only the phone notice and the lead-channel note).
    */
   leadAutoResume?: boolean;
+  /**
+   * The night self-check (night-self-check.ts): 23:00-08:00, every 20 minutes, without a model, it starts waiting tasks
+   * on an idle Claude Code, moves stuck ones and keeps a short night summary (absent: on).
+   */
+  nightSelfCheck?: boolean;
   /** Busy rules: Run waits while a game, an editor, or a busy graphics card is on. */
   notWhileGame: boolean;
   notWhileEditor: boolean;
