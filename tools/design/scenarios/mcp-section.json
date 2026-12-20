@@ -1,0 +1,348 @@
+{
+ "group": "מחברים · Connectors",
+ "now": "2026-12-20T00:31:00Z",
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "McpSectionStatus",
+   "title": "חיבורים › כלים מאפליקציות אחרות (MCP): שתי שורות — מחובר עם כפתור כלי ומופרד, ממתין להרשאה עם שורת חתימה; הרחבה: התחבר מחדש, התנתק, הסר, תיבת הוספה",
+   "titleEn": "Connections › Tools from other apps (MCP): two rows, connected with a tools button and a disconnect, waiting for consent with a sign-in line; the row's Reconnect, Sign out, Remove and the add box",
+   "route": "#/connections",
+   "height": {
+    "desktop": 1200,
+    "phone": 2200
+   },
+   "mocks": [
+    {
+     "url": "**/api/mcp",
+     "json": {
+      "servers": [
+       {
+        "id": "kesherai-hub",
+        "name": "KesherAI hub",
+        "preset": "kesherai-hub",
+        "transport": "http",
+        "url": "https://hub.kesher.example/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": true,
+        "signIn": {
+         "issuer": "hub.kesher.example",
+         "account": "רועי",
+         "canRefresh": true,
+         "since": 1765800000000
+        },
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "kesher_tasks",
+           "annotations": {
+            "readOnlyHint": true
+           }
+          },
+          {
+           "name": "kesher_add_task"
+          },
+          {
+           "name": "kesher_quotas",
+           "annotations": {
+            "readOnlyHint": true
+           }
+          }
+         ],
+         "server": "KesherAI 0.6"
+        }
+       },
+       {
+        "id": "notion",
+        "name": "Notion",
+        "preset": "notion",
+        "transport": "http",
+        "url": "https://mcp.notion.com/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": false,
+        "status": {
+         "state": "needs-sign-in",
+         "tools": []
+        }
+       },
+       {
+        "id": "unity",
+        "name": "Unity",
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+         "-y",
+         "unity-mcp"
+        ],
+        "enabled": true,
+        "status": {
+         "state": "error",
+         "error": "needs Node.js 18 or newer",
+         "tools": []
+        }
+       },
+       {
+        "id": "local-files",
+        "name": "Local files",
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+         "-y",
+         "@kesherai/mcp-files"
+        ],
+        "enabled": false,
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "read_file",
+           "annotations": {
+            "readOnlyHint": true
+           }
+          }
+         ]
+        }
+       }
+      ],
+      "presets": [
+       {
+        "id": "github",
+        "name": "GitHub",
+        "he": "משימות, פורטים ופרויקטים",
+        "en": "Issues, pull requests and projects",
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+         "-y",
+         "@modelcontextprotocol/server-github"
+        ],
+        "fields": [
+         {
+          "key": "token",
+          "label": "סוד אישי",
+          "help": "https://github.com/settings/tokens",
+          "secret": true,
+          "target": "env:GITHUB_TOKEN"
+         }
+        ]
+       },
+       {
+        "id": "unity",
+        "name": "Unity",
+        "he": "סצנות, פריבבים ומבנים",
+        "en": "Scenes, prefabs and hierarchy",
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+         "-y",
+         "unity-mcp"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/github",
+     "json": {
+      "configured": false,
+      "connected": false,
+      "login": null
+     }
+    },
+    {
+     "url": "**/api/google",
+     "json": {
+      "configured": false,
+      "services": []
+     }
+    },
+    {
+     "url": "**/api/mcp/found",
+     "json": {
+      "found": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.card:has(h2)"
+    },
+    {
+     "top": "section.card:has(h2)"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "McpSectionEnglish",
+   "title": "The same section in English: two rows (connected with a tools button, waiting for consent), the presets and the two buttons under them",
+   "titleEn": "אותו חלק באנגלית: שתי שורות (מחובר עם כפתור כלים, ממתין להרשאה), התבניות ושני הכפתורים מתחתן",
+   "route": "#/connections",
+   "height": {
+    "desktop": 1200,
+    "phone": 2200
+   },
+   "mocks": [
+    {
+     "url": "**/api/mcp",
+     "json": {
+      "servers": [
+       {
+        "id": "kesherai-hub",
+        "name": "KesherAI hub",
+        "preset": "kesherai-hub",
+        "transport": "http",
+        "url": "https://hub.kesher.example/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": true,
+        "signIn": {
+         "issuer": "hub.kesher.example",
+         "account": "Roee",
+         "canRefresh": true,
+         "since": 1765800000000
+        },
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "kesher_tasks",
+           "annotations": {
+            "readOnlyHint": true
+           }
+          },
+          {
+           "name": "kesher_add_task"
+          }
+         ],
+         "server": "KesherAI 0.6"
+        }
+       },
+       {
+        "id": "notion",
+        "name": "Notion",
+        "preset": "notion",
+        "transport": "http",
+        "url": "https://mcp.notion.com/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": false,
+        "status": {
+         "state": "needs-sign-in",
+         "tools": []
+        }
+       },
+       {
+        "id": "unity",
+        "name": "Unity",
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+         "-y",
+         "unity-mcp"
+        ],
+        "enabled": true,
+        "status": {
+         "state": "error",
+         "error": "needs Node.js 18 or newer",
+         "tools": []
+        }
+       },
+       {
+        "id": "local-files",
+        "name": "Local files",
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+         "-y",
+         "@kesherai/mcp-files"
+        ],
+        "enabled": false,
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "read_file",
+           "annotations": {
+            "readOnlyHint": true
+           }
+          }
+         ]
+        }
+       }
+      ],
+      "presets": [
+       {
+        "id": "github",
+        "name": "GitHub",
+        "he": "משימות, פורטים ופרויקטים",
+        "en": "Issues, pull requests and projects",
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+         "-y",
+         "@modelcontextprotocol/server-github"
+        ],
+        "fields": [
+         {
+          "key": "token",
+          "label": "Personal token",
+          "help": "https://github.com/settings/tokens",
+          "secret": true,
+          "target": "env:GITHUB_TOKEN"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/github",
+     "json": {
+      "configured": false,
+      "connected": false,
+      "login": null
+     }
+    },
+    {
+     "url": "**/api/google",
+     "json": {
+      "configured": false,
+      "services": []
+     }
+    },
+    {
+     "url": "**/api/mcp/found",
+     "json": {
+      "found": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.card:has(h2)"
+    },
+    {
+     "top": "section.card:has(h2)"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
