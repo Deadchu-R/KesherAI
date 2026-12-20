@@ -341,6 +341,14 @@ export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
         return { output: computerHelpText(d.downtime?.() ?? [], at), surface: { kind: "computer-help", data: { at } } };
       },
     },
+    {
+      risk: "read",
+      spec: { name: "question_box", description: "Opens the question box: one box where the owner asks what runs, what finished, what is stuck, the quotas or a task id and gets the answer from the task inbox data with no model; other questions go to the cheapest model that is already available, and a code change or decision becomes an inbox task. Shows which route answered and why. Read only.", inputSchema: { type: "object", properties: {} } },
+      async run() {
+        const at = now();
+        return { output: "The question box is open. Ask it about the task inbox: status questions are answered from the inbox data without a model.", surface: { kind: "question-box", data: { at } } };
+      },
+    },
   ];
 }
 
