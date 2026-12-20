@@ -5935,3 +5935,25 @@ Tasks: Reconstruct brush; custom export size; refine preview and mask brush. Sto
 - Language and weight: TypeScript in core and the hub, no new dependency; the PC side is a thin client of the server's own routes (one GitHub check raced against 3.5 s so the connector's 5 s lane is not hit; the fast lane keeps the last good answer).
 - Stopped at: built on main; a real call waits for the release.
 
+## 2026-12-19 unslop-anything report (r-20261215-176, WORK_LIST 16 C)
+- The skill: github.com/erkamyaman/unslopovich (npm `unslop-anything`, MIT). It looks for what makes an app read as AI-generated (decorative gradients, sparkle emoji, cards inside cards, invented stats, tiny touch targets, silent empty/error states, a website squeezed onto a phone) and scores 0-24; it runs in Codex, Gemini CLI and OpenCode.
+- Install: not done here. Self-work has no network and may not add packages; the pinned `npx unslop-anything@<version>` for Codex (outside the core's dependencies) is WORK_LIST 16.19 for Roee. Until then a local stand-in with the same eight checks runs from source: `apps/web/scripts/unslop.ts` (detector, 0-3 per check), `apps/web/scripts/unslop-check.mjs` (report; `--json`, `--min N`), `apps/web/src/unslop-guard.test.ts` (in `pnpm test`, floor 11/24).
+- Report-only run, apps/web/src (CSS and TSX, tests left out). The numbers below were counted by search with the detector's own patterns (the script could not be run in this self-work session; its first run on the PC confirms them). 390/1280 px look: covered by `scripts/ui-overflow-check.mjs`, not re-run here; phone app over remote: not run.
+
+| check | before (findings → score) | after |
+|---|---|---|
+| gradients (decorative) | 17 → 0 | 2 (voice orb) → 2 |
+| sparkles | 37 → 0 | 37 → 0 |
+| nested cards | 0 → 3 | 0 → 3 |
+| invented stats | 0 → 3 | 0 → 3 |
+| touch targets under 32 px | 20 → 1 | 0 → 3 |
+| silent empty/error states | about 200 → 0 | same → 0 |
+| website on phone (fixed width over 390 px) | 1 (`.tc` table, in a scroll box) → 2 | 1 → 2 |
+| raw px instead of tokens | about 800 → 0 | same → 0 |
+| total | 9/24 | 13/24 |
+
+- Fixes, through tokens (styles.css): `--tap-min` (0 with a mouse, 44 px under `pointer: coarse`) used as `max(<desktop px>, var(--tap-min))` on the 20 small controls, so the desktop look is unchanged and a phone gets finger-size targets; `--surface-tint-mix` for flat tinted surfaces where gradients were (report cards keep their dark base so the pastel titles stay readable). Functional gradients stay and the detector skips them (dot grids, checkerboards, conic rings, masks, the flights price legend, status glyphs).
+- Canvas: boards in tools/design/scenarios/unslop-fixes.json (Welcome, Task inbox, All tools), group "עיצוב מחדש 16 · Unslop"; the Gemini reference boards and gridlines (r-165) were not in this worktree, so the boards are to be compared on the PC.
+- Open: sparkles, silent states and raw px are the three zeros (WORK_LIST 16.16-16.18); text escaping its box at 44 px targets needs the overflow check run (16.15).
+- Language and weight: TypeScript, no new dependency, no browser; the detector reads text only.
+

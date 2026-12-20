@@ -1,0 +1,80 @@
+{
+ "group": "עיצוב מחדש 16 · Unslop",
+ "mocks": [
+  {
+   "url": "**/api/onboarding",
+   "method": "GET",
+   "json": {
+    "done": true,
+    "show": false,
+    "role": "gamedev,artist",
+    "google": {
+     "configured": false,
+     "connected": false
+    },
+    "remote": {
+     "enabled": false
+    }
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "UnslopWelcomeFlat",
+   "title": "Unslop 16.15: פתיחה בלי זוהר גרדיאנט, רקע שטוח מהטוקנים",
+   "titleEn": "Unslop 16.15: Welcome without the gradient glow, flat token background",
+   "route": "#/",
+   "height": {
+    "desktop": 800,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/onboarding",
+     "method": "GET",
+     "json": {
+      "done": false,
+      "show": true,
+      "google": {
+       "configured": true,
+       "connected": false
+      },
+      "remote": {
+       "enabled": false
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".welcome-hello"
+    }
+   ]
+  },
+  {
+   "id": "UnslopTaskInboxTargets",
+   "title": "Unslop 16.15: תיבת המשימות, צ'יפים וכפתורים בגודל אצבע (44 פיקסל בטלפון)",
+   "titleEn": "Unslop 16.15: Task inbox chips and buttons at finger size (44 px on a phone)",
+   "route": "#/task-inbox",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   }
+  },
+  {
+   "id": "UnslopToolsTargets",
+   "title": "Unslop 16.15: כל הכלים, צ'יפים של קטגוריות בגודל אצבע",
+   "titleEn": "Unslop 16.15: All tools, category chips at finger size",
+   "route": "#/apps",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "steps": [
+    {
+     "wait": ".apps-show-all"
+    }
+   ]
+  }
+ ]
+}
