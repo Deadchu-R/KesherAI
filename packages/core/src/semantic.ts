@@ -38,6 +38,25 @@ export function embedText(modelId: string, text: string, kind: "query" | "doc"):
   return text;
 }
 
+/** The embedding engine's host-RAM prompt cache when the setting is missing (MiB). */
+export const EMBED_CACHE_MIB = 1024;
+
+/**
+ * The built-in embedding engine's arguments: on the processor, one 8192-token batch, and its own small host-RAM
+ * prompt cache (`--cache-ram`, the `engines.embedCacheMiB` setting) instead of the 20 GB the chat engine gets (18.12).
+ *
+ * @param cacheMiB - The setting (MiB; 0 = no cache). Missing or invalid: {@link EMBED_CACHE_MIB}.
+ * @param version - The engine's build tag (e.g. `b12110`); a known build older than b6730 has no `--cache-ram`.
+ * @returns The arguments for llama-server.
+ */
+export function embeddingArgs(cacheMiB?: number, version?: string): string[] {
+  const base = ["--embedding", "-ngl", "0", "-c", "8192", "-ub", "8192", "-b", "8192"];
+  const build = Number(/^b(\d+)$/.exec(version ?? "")?.[1] ?? 0);
+  if (build > 0 && build < 6730) return base;
+  const mib = typeof cacheMiB === "number" && Number.isFinite(cacheMiB) && cacheMiB >= 0 ? Math.min(Math.round(cacheMiB), 20_480) : EMBED_CACHE_MIB;
+  return [...base, "--cache-ram", String(mib)];
+}
+
 /** Runs and sets up the embedding model. */
 export class Semantic {
   private engine?: LlamaEngine;
@@ -116,7 +135,7 @@ export class Semantic {
   private async startEngine(path: string): Promise<void> {
     // On the processor: a 0.6B embedding model is fast enough there, and the graphics card stays for the chat model
     // (found on the PC: with this model, Unreal and Unity on a 24 GB card, Qwen3 Coder read prompts at 20 tokens/s).
-    this.engine ??= new LlamaEngine({ label: "search by meaning", dir: this.d.enginesDir, binaryPath: await this.d.binary(), ...(this.d.config.engines.llamaVersion ? { version: this.d.config.engines.llamaVersion } : {}), port: 8082, args: ["--embedding", "-ngl", "0", "-c", "8192", "-ub", "8192", "-b", "8192"] });
+    this.engine ??= new LlamaEngine({ label: "search by meaning", dir: this.d.enginesDir, binaryPath: await this.d.binary(), ...(this.d.config.engines.llamaVersion ? { version: this.d.config.engines.llamaVersion } : {}), port: 8082, args: embeddingArgs(this.d.config.engines.embedCacheMiB, this.d.config.engines.llamaVersion) });
     await this.engine.load(path, { kind: "request", by: "search by meaning" }, 180_000);
     this.lastUse = Date.now();
     if (!this.d.registry.get(EMBED_PROVIDER)) this.d.registry.add({ id: EMBED_PROVIDER, type: "openai-compatible", name: "KesherAI embeddings (llama.cpp)", location: "local", baseUrl: this.engine.baseUrl, apiKey: this.engine.apiKey });

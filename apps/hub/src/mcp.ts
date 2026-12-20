@@ -66,6 +66,7 @@ const BATCH_SELECT = {
   additionalProperties: false,
 } as const;
 const DEVICE_ARG = { type: "string", description: "The PC's id or name (optional when one PC lets the connector in)." } as const;
+const URGENT_ARG = { type: "boolean", description: "true: put it at the head of its executor's line (the app's urgent), not at the end. Only for work that cannot wait." } as const;
 const TASK_ID_ARG = { type: "string", description: "The task's id (from kesher_tasks).", pattern: "^[\\w-]{1,64}$" } as const;
 
 /**
@@ -151,6 +152,7 @@ export const MCP_TOOLS = [
         summary: { type: "boolean", description: "Token saver: only counts by state plus the tasks that need action (waiting for the owner, failed, partial)." },
         limit: { type: "integer", minimum: 1, maximum: 200, description: "Token saver: only the newest N rows." },
         fields: FIELDS_SCHEMA,
+        page: { type: "integer", minimum: 1, maximum: 100, description: "Which page (1, the default, is the newest 30; the answer says how many pages there are)." },
         device: DEVICE_ARG,
       },
       additionalProperties: false,
@@ -253,6 +255,7 @@ export const MCP_TOOLS = [
         max_files: { type: "integer", description: "Most files it may change, 1 to 60 (default 15).", minimum: 1, maximum: 60 },
         risk: { type: "string", enum: ["low", "normal", "high"], description: "Default normal." },
         executor: { type: "string", enum: [...CODE_EXECUTORS], description: "Who does it (default auto)." },
+        urgent: URGENT_ARG,
         device: DEVICE_ARG,
       },
       required: ["title", "goal"],
@@ -278,6 +281,7 @@ export const MCP_TOOLS = [
         title: { type: "string", description: "Short title (up to 200 characters).", maxLength: 200 },
         goal: { type: "string", description: "What to do and how to check it (up to 6000 characters).", maxLength: 6000 },
         executor: { type: "string", enum: [...CONNECTOR_EXECUTORS], description: "Who does it (default auto)." },
+        urgent: URGENT_ARG,
         device: DEVICE_ARG,
       },
       required: ["title", "goal"],
@@ -484,9 +488,9 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
     case "kesher_tasks": {
       const fault = sinceFault(args.since) ?? fieldsFault(args.fields, TASK_LIST_FIELDS);
       if (fault) return toolError(fault);
-      return viaPc(hub, grantId, args, { op: "tasks", filter: args.filter, executor: args.executor, kind: args.kind }, (a, pc) => ({
+      return viaPc(hub, grantId, args, { op: "tasks", filter: args.filter, executor: args.executor, kind: args.kind, page: args.page }, (a, pc) => ({
         data: { pc, tasks: a.tasks ?? [], ...(a.text ? { text: a.text } : {}) },
-        text: tasksShapedText(a.tasks ?? [], { ...args, now: a.at }),
+        text: a.text ? `${tasksShapedText(a.tasks ?? [], { ...args, now: a.at })}\n${a.text}` : tasksShapedText(a.tasks ?? [], { ...args, now: a.at }),
       }));
     }
     case "kesher_task": {
@@ -495,7 +499,7 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
       return viaPc(hub, grantId, args, { op: "task", taskId: args.taskId }, (a, pc) => ({ data: { pc, ...(a.task ? { task: a.task } : {}) }, text: a.task ? taskFieldsText(a, args.fields) : a.text ?? "No such task." }));
     }
     case "kesher_add_task":
-      return viaPc(hub, grantId, args, { op: "add", title: args.title, goal: args.goal, executor: args.executor }, (a, pc) => ({ data: { pc, text: a.text ?? "Added.", ...(a.task ? { task: a.task } : {}) }, text: a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added." }));
+      return viaPc(hub, grantId, args, { op: "add", title: args.title, goal: args.goal, executor: args.executor, urgent: args.urgent }, (a, pc) => ({ data: { pc, text: a.text ?? "Added.", ...(a.task ? { task: a.task } : {}) }, text: a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added." }));
     case "kesher_add_design": {
       const screen = String(args.screen ?? "").slice(0, 120);
       return viaPc(hub, grantId, args, { op: "add", title: `עיצוב: ${screen}`.slice(0, 200), goal: designTaskGoal({ screen, change: String(args.change ?? ""), refs: String(args.refs ?? "") }), executor: args.executor ?? "antigravity", kind: "design" }, (a, pc) => ({ data: { pc, text: a.text ?? "Added.", ...(a.task ? { task: a.task } : {}) }, text: a.text ?? "Added." }));
@@ -507,7 +511,7 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
     case "kesher_add_code": {
       const fault = codeArgsFault(args);
       if (fault) return toolError(fault);
-      return viaPc(hub, grantId, args, { op: "add", kind: "code", title: args.title, goal: args.goal, executor: args.executor, check: args.check, paths: args.paths, maxFiles: args.max_files, risk: args.risk }, (a, pc) => ({ data: { pc, text: a.text ?? "Added.", ...(a.task ? { task: a.task } : {}) }, text: a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added." }));
+      return viaPc(hub, grantId, args, { op: "add", kind: "code", title: args.title, goal: args.goal, executor: args.executor, check: args.check, paths: args.paths, maxFiles: args.max_files, risk: args.risk, urgent: args.urgent }, (a, pc) => ({ data: { pc, text: a.text ?? "Added.", ...(a.task ? { task: a.task } : {}) }, text: a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added." }));
     }
     case "kesher_add_research":
       return viaPc(hub, grantId, args, { op: "research", title: args.topic, goal: args.context, deep: args.deep === true }, (a, pc) => ({ data: { pc, text: a.text ?? "Queued." }, text: a.text ?? "Queued." }));
@@ -554,8 +558,11 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
         text: quotasText(a.quotas ?? []),
       }));
     case "kesher_tools": {
-      if (str(args.area, 16) || str(args.name, 60))
-        return viaPc(hub, grantId, args, { op: "tool-list", area: str(args.area, 16), word: str(args.query, 60), tool: str(args.name, 60) }, (a, pc) => exposureAnswer(a, pc));
+      // An area the line would drop (another case, a typo) is said, not silently turned into "every area" (18.12).
+      const area = str(args.area, 16).trim().toLowerCase();
+      if (area && !EXPOSURE_AREAS.some((x) => x.id === area)) return toolError(`No such area "${area}". Areas: ${EXPOSURE_AREAS.map((x) => x.id).join(", ")}.`);
+      if (area || str(args.name, 60))
+        return viaPc(hub, grantId, args, { op: "tool-list", area, word: str(args.query, 60), tool: str(args.name, 60) }, (a, pc) => exposureAnswer(a, pc));
       const found = toolDirectory(MCP_TOOLS, str(args.query, 60));
       return toolResult({ tools: found, ...(found.length ? {} : { note: "No tool matches; call kesher_tools with no query to list them all." }) });
     }

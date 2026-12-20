@@ -236,3 +236,11 @@ test("kesher_quick_large: on needs its end (a clock time or hours, not both, 12 
   assert.equal(parseConnectorQuery({ ...base, op: "quick-large", largeAction: "on" }), null);
   assert.equal(parseConnectorQuery({ ...base, op: "quick-large", largeAction: "on", largeHours: 2, largeUntil: "18:00" }), null);
 });
+
+test("r-20261218-40: tasks takes a page (2-100), add takes urgent only as true", () => {
+  assert.equal(parseConnectorQuery({ queryId: "q", op: "tasks", page: 3 })?.page, 3);
+  for (const page of [1, 0, 101, 2.5, "2"]) assert.equal(parseConnectorQuery({ queryId: "q", op: "tasks", page })?.page, undefined, String(page));
+  assert.equal(parseConnectorQuery({ queryId: "q", op: "add", title: "T", urgent: true })?.urgent, true);
+  assert.equal(parseConnectorQuery({ queryId: "q", op: "add", title: "T", urgent: "yes" })?.urgent, undefined);
+  assert.equal(parseConnectorQuery({ queryId: "q", op: "add", kind: "code", title: "T", urgent: true })?.urgent, true);
+});

@@ -207,7 +207,7 @@ export interface HubClientDeps {
    * "+ Task" for the Claude connector (inbox-runner.ts `add`): only reached while the `connector` opt-in is on
    * (hub-connector.ts).
    */
-  addTask?: (t: { title: string; goal: string; executor: string; acceptance?: string; size?: string; kind?: string; risk?: string; check?: string; paths?: string[]; maxFiles?: number }) => Promise<InboxTaskView>;
+  addTask?: (t: { title: string; goal: string; executor: string; acceptance?: string; size?: string; kind?: string; risk?: string; check?: string; paths?: string[]; maxFiles?: number; priority?: string }) => Promise<InboxTaskView>;
   /** The task inbox settings' paths, for the connector's `kesher_add_code` (connector-code.ts). */
   codeLimits?: () => { allowedPaths: string[]; forbiddenPaths: string[] };
   /** The Designs tab's bulk copy for Gemini, for the connector's `kesher_batch_items` / `kesher_batch_plan` (gemini-batch.ts). */

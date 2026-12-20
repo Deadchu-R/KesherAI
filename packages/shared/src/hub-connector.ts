@@ -210,6 +210,10 @@ export interface ConnectorQuery {
   executor?: string;
   /** `tasks`: only this kind of task (see {@link ConnectorKind}). */
   taskKind?: ConnectorKind;
+  /** `tasks`: which page of the list (1, the default, is the newest {@link CONNECTOR_LIMITS.tasks}). */
+  page?: number;
+  /** `add`: put the new task at the head of its executor's line (the inbox's `priority: high`, 18.12: it got place 295). */
+  urgent?: boolean;
   /** `task`, `action`, `research-move`, `cancel`: the inbox task (`research-move` and `cancel` also take a research prompt's number). */
   taskId?: string;
   /** `add`: the new task's title and goal, and who does it (default `auto`). */
@@ -591,7 +595,8 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
       const executor = typeof q.executor === "string" && /^[a-z][a-z-]{0,23}$/.test(q.executor) ? q.executor : undefined;
       // The tool says `kind`; a query that was parsed once already (the hub's, sealed to the PC) says `taskKind`.
       const taskKind = CONNECTOR_KINDS.find((k) => k === (q.taskKind ?? q.kind));
-      return { ...base, filter, ...(executor ? { executor } : {}), ...(taskKind ? { taskKind } : {}) };
+      const page = typeof q.page === "number" && Number.isInteger(q.page) && q.page > 1 && q.page <= 100 ? q.page : undefined;
+      return { ...base, filter, ...(executor ? { executor } : {}), ...(taskKind ? { taskKind } : {}), ...(page ? { page } : {}) };
     }
     case "task":
       return typeof q.taskId === "string" && ID.test(q.taskId) ? { ...base, taskId: q.taskId } : null;
@@ -604,6 +609,7 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
       // The goal keeps its lines (other control characters become spaces).
       const goal = (typeof q.goal === "string" ? q.goal : "").replace(/\p{Cc}/gu, (c) => (c === "\n" || c === "\t" ? c : " ")).slice(0, CONNECTOR_LIMITS.goalChars).trim();
       if (!title) return null;
+      const urgent = q.urgent === true ? { urgent: true } : {};
       if (q.kind === "code") {
         // kesher_add_code: the extra fields are checked here, on the hub before sealing and on the PC after opening (a bad one refuses the query).
         if (codeArgsFault({ ...(q.paths !== undefined ? { paths: q.paths } : {}), ...(q.check !== undefined ? { check: q.check } : {}), ...(q.maxFiles !== undefined ? { max_files: q.maxFiles } : {}), ...(q.risk !== undefined ? { risk: q.risk } : {}) })) return null;
@@ -611,11 +617,11 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
         // `claude-code` is Claude Code's name in the connector; the inbox calls it `claude`.
         const codeExecutor = picked === "claude-code" ? "claude" : picked;
         const check = typeof q.check === "string" ? q.check.trim().slice(0, 300) : "";
-        return { ...base, title, goal: goal || title, executor: codeExecutor, kind: "code" as const, ...(check ? { check } : {}), ...(Array.isArray(q.paths) && q.paths.length ? { paths: [...new Set(q.paths as string[])] } : {}), ...(typeof q.maxFiles === "number" ? { maxFiles: q.maxFiles } : {}), ...(q.risk ? { risk: q.risk as CodeRisk } : {}) };
+        return { ...base, title, goal: goal || title, executor: codeExecutor, kind: "code" as const, ...(check ? { check } : {}), ...(Array.isArray(q.paths) && q.paths.length ? { paths: [...new Set(q.paths as string[])] } : {}), ...(typeof q.maxFiles === "number" ? { maxFiles: q.maxFiles } : {}), ...(q.risk ? { risk: q.risk as CodeRisk } : {}), ...urgent };
       }
       const found = CONNECTOR_EXECUTORS.find((e) => e === q.executor) ?? "auto";
       const executor = found === "claude-code" ? "claude" : found;
-      return { ...base, title, goal: goal || title, executor, ...(q.kind === "design" ? { kind: "design" as const } : {}) };
+      return { ...base, title, goal: goal || title, executor, ...(q.kind === "design" ? { kind: "design" as const } : {}), ...urgent };
     }
     case "research": {
       // A topic for the research queue (Tasks › Research or Deep Research): the PC builds the prompt, Gemini runs it.

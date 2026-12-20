@@ -242,12 +242,13 @@ interface CachedTools {
 /**
  * Whether a server starts only when a tool of it is first called (and stops again when idle): the packaged programs of
  * Claude Desktop extensions (.mcpb) and Claude Code plugins. Servers added by hand and online ones keep their
- * connection, as before.
+ * connection, as before. Unity's relay (relay_win, about 230 MB) is lazy too (18.12): it starts with the first Unity
+ * tool call, not with KesherAI, and stops again when idle.
  *
  * @param s - The saved server.
  */
 export function isLazy(s: McpServerConfig): boolean {
-  return s.transport === "stdio" && !!s.managed;
+  return s.transport === "stdio" && (!!s.managed || s.preset === "unity");
 }
 
 /**

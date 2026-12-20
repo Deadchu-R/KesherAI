@@ -625,3 +625,27 @@ test("MCP Apps: tools name their views; resources/list and resources/read serve 
   }
   assert.equal(((await rpc(hub, access, "resources/read", { uri: "ui://kesher/nope" })).data.error as { code: number }).code, -32002);
 });
+
+test("r-20261218-40: a PC's connector answer is taken even when its frame budget is spent; page, urgent and a bad area", async () => {
+  const { hub, sockets } = setup();
+  const { access } = await connect(hub);
+  const pc = await pair(hub, "pc", "Desk");
+  sockets.on.add(pc.id);
+  await hub.onOpen(pc.id);
+  await hub.onFrame(pc.id, JSON.stringify({ t: "hello", version: "0.6.660", busy: false, optIn: { appear: true, connector: true }, agents: [] }));
+  // Live activity uses up the PC's 120 frames a minute.
+  for (let i = 0; i < 130; i++) await hub.onFrame(pc.id, JSON.stringify({ t: "beat", busy: false, optIn: { appear: true, connector: true }, agents: [] }));
+  assert.ok((sockets.got.get(pc.id) ?? []).some((f) => f.t === "refused" && (f as { code?: string }).code === "rate-limited"), "the budget is spent");
+  const seen = fakePc(hub, sockets, pc, (q) => (q.op === "tasks" ? { ok: true, tasks: SAMPLE_TASKS, text: "62 task(s) match; page 2 of 3. Older ones: page 3." } : { ok: true, text: "Added." }));
+  const list = await tool(hub, access, "kesher_tasks", { page: 2 });
+  assert.equal(list.isError, false, "the answer was not dropped");
+  assert.equal(seen.at(-1)!.page, 2);
+  assert.match(list.text, /page 2 of 3/);
+  await tool(hub, access, "kesher_add_task", { title: "Now", goal: "Do it now", urgent: true });
+  assert.equal(seen.at(-1)!.urgent, true);
+  const before = seen.length;
+  const bad = await tool(hub, access, "kesher_tools", { area: "Nope" });
+  assert.equal(bad.isError, true);
+  assert.match(bad.text, /No such area "nope"/);
+  assert.equal(seen.length, before, "nothing asked of the PC");
+});

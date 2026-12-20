@@ -96,6 +96,11 @@ export const KesherConfigSchema = z.object({
       lastUnloaded: z.boolean().optional(),
       /** The embedding model file the built-in engine runs for search by meaning. */
       embedModel: z.string().optional(),
+      /**
+       * The embedding engine's host-RAM prompt cache (`--cache-ram`, MiB; 0 = none). Small by default (18.12): it
+       * once got the chat engine's 20 GB, but embeddings are short and seldom repeat. Up to 20480.
+       */
+      embedCacheMiB: z.number().int().min(0).max(20_480).default(1024),
       /** How many chats the built-in engine answers at the same time (llama-server slots). */
       // One chat at a time by default: the whole context for it (Roee, Nov 11). Settings → Computer offers up to 8.
       parallel: z.number().int().min(1).max(8).default(1),

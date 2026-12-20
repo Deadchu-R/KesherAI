@@ -306,7 +306,10 @@ test("connector desk: kesher_add_design for a screen with an open design task na
   });
   const q = { queryId: "q", op: "add" as const, kind: "design", title: "עיצוב: Health", goal: "Design the screen \"Health\"", executor: "antigravity" };
   assert.match((await d.answer(q, true)).text!, /^Added to the task inbox as r-9\./);
-  const again = await d.answer(q, true);
+  // The very same call again (a retry after "did not answer"): not done twice.
+  assert.match((await d.answer(q, true)).text!, /it was not done again/);
+  // Another change for the same screen reaches the inbox, which adds it to the open task.
+  const again = await d.answer({ ...q, goal: `${q.goal}; bigger buttons` }, true);
   assert.equal(again.ok, true);
   assert.match(again.text!, /already open: r-9\. The change was added to its goal; no new task/);
   const refused = await d.answer({ ...q, title: "עיצוב: Runs" }, true);
