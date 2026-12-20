@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, writeFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runIn } from "./run-in.js";
@@ -13,6 +13,9 @@ const git: Git = async (cwd, args) => {
   if (r.code) throw new Error(r.out);
   return r.out;
 };
+
+/** The same folder, whatever the spelling (git lists long names with `/`, a Windows temp folder may be an 8.3 short name). */
+const same = (a: string, b: string): boolean => realpathSync.native(a).toLowerCase() === realpathSync.native(b).toLowerCase();
 
 async function setup() {
   setWorktreesRoot(undefined);
@@ -50,12 +53,12 @@ test("cleanup removes merged and commit-less runs, keeps unmerged work, dirty an
   const empty = await add("codex-r-20261220-5-1");
   await git(repo, ["merge", "-q", "--no-ff", "-m", "merge", "kesher/codex-r-20261220-1-1", "kesher/codex-r-20261220-3-1", "kesher/codex-r-20261220-4-1"]);
   await writeFile(join(dirty, "x.txt"), "uncommitted\n");
-  const plan = await cleanupWorktrees(repo, git, { dryRun: true, isBusy: (p) => p === busy });
+  const plan = await cleanupWorktrees(repo, git, { dryRun: true, isBusy: (p) => same(p, busy) });
   assert.equal(plan.dryRun, true);
   assert.ok(existsSync(merged), "a dry run removes nothing");
   assert.deepEqual(plan.removed.map((r) => r.reason).sort(), ["merged", "merged"]);
   const seen: string[] = [];
-  const r = await cleanupWorktrees(repo, git, { isBusy: (p) => p === busy, onRemove: (i) => seen.push(i.reason) });
+  const r = await cleanupWorktrees(repo, git, { isBusy: (p) => same(p, busy), onRemove: (i) => seen.push(i.reason) });
   assert.equal(seen.length, 2);
   assert.ok(!existsSync(merged) && !existsSync(empty));
   assert.ok(existsSync(unmerged) && existsSync(dirty) && existsSync(busy));

@@ -41,7 +41,7 @@ const BUDGET_KB: Record<string, number> = {
   "sound-editor": 3,
   "model-editor": 3,
   "engine-workspace": 17.9, // 2026-12-07: measured 16.2 KB (16588 B), budget ~10% above; 2026-12-06: measured 16.2 KB; 2026-12-04: EngineWorkspace + the inspector and source views as one in-chat panel
-  "provider-usage": 8.8, // 2026-12-07: measured 8.0 KB (8173 B), budget ~10% above; 2026-12-04: Task inbox "Providers" tab as an in-chat card, measured 8 KB
+  "provider-usage": 9.8, // 2026-12-20: measured 9.0 KB after the 7-day total and per-source share (r-20261220-72), budget ~10% above; 2026-12-07: measured 8.0 KB (8173 B), budget ~10% above; 2026-12-04: Task inbox "Providers" tab as an in-chat card, measured 8 KB
   "game-dev-team": 5,
   "gemini-code": 5.8, // 2026-12-07: measured 5.2 KB (5325 B), budget ~10% above; 2026-12-06: measured 5.2 KB; 2026-12-04: Tasks > Gemini code in the chat (GeminiCodeTab.tsx + gemini-code-page.ts)
   "design-publish": 4.1, // 2026-12-07: measured 3.6 KB (3728 B), budget ~10% above; 2026-12-06: measured 3.6 KB; 2026-12-04: read-only status card + panel (DesignPublishFolder.tsx, shared with the Designs tab)
