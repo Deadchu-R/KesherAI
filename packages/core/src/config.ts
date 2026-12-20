@@ -87,6 +87,8 @@ export const KesherConfigSchema = z.object({
       /** The GGUF file loaded last, loaded again on start-up when `autoLoadLast` is on. */
       lastModel: z.string().optional(),
       autoLoadLast: z.boolean().default(true),
+      /** No local model loads on its own between 08:00 and 23:00 unless the user acted (load-rules.ts); false: allowed by day too. */
+      noDayLoads: z.boolean().default(true),
       /** Install the llama.cpp build for this computer's hardware by itself when it is missing (unset: on; false: only by hand). */
       autoInstall: z.boolean().optional(),
       /** Consent for the starter chat model: the biggest download in GB that starts by itself when no chat model is set up (unset or 0: ask first). */

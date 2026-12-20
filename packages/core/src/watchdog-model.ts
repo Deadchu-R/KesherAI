@@ -5,6 +5,7 @@
  *
  * The engine and the clock come in as parameters, so tests use a fake engine and timers.
  */
+import { LoadRefusedError } from "./load-rules.js";
 
 /** A CPU answer slower than this moves the next checks to the GPU (ms). */
 export const SLOW_MS = 20_000;
@@ -97,7 +98,9 @@ export class WatchdogModel {
         await this.release("slow on the CPU");
       }
       return text;
-    } catch {
+    } catch (err) {
+      // The day/game load rule said no (load-rules.ts): skipped, said once in the log.
+      if (err instanceof LoadRefusedError) this.skip("refused", `${err.message}: watchdog checks skipped.`);
       await this.release("failed");
       return undefined;
     } finally {

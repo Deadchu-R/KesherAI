@@ -12,7 +12,7 @@ import type { ComfyManager } from "../comfy-manager.js";
 import type { KesherConfig } from "../config.js";
 import type { FaultLog } from "../fault-log.js";
 import type { GpuGuard } from "../gpu-guard.js";
-import type { LlamaEngine } from "../llamacpp.js";
+import { LlamaEngine } from "../llamacpp.js";
 import type { CpuRole } from "../cpu-pool.js";
 import type { GameWatch } from "../game-watch.js";
 import { GpuReader } from "../gpu-watch.js";
@@ -46,6 +46,8 @@ export function startEngines(p: { app: FastifyInstance; services: KesherServices
   // inbox read it. Made in server.ts with the same game watch; one here only when it was not.
   const signal = (services.gameSignal ??= new GameSignal(Date.now, games));
   // While a game runs every local provider is refused except the small chat model on the processor (chat on CPU).
+  // The one place the day rule reads its inputs (load-rules.ts, enforced in LlamaEngine.load).
+  LlamaEngine.loadContext = async () => ({ noDayLoads: config.engines.noDayLoads !== false, gameRunning: config.guard.freeForPlay === false ? false : (await signal.playing().catch(() => [])).length > 0 || signal.blocksLocal() });
   guard.gameExempt = (id) => id === CPU_PROVIDER;
   const light = (services.lightProfile = new LightProfile({
     settings: () => config.lightProfile,
