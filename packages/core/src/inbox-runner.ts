@@ -5131,7 +5131,13 @@ export class TaskInbox {
     today.used++;
     await this.save();
     if (!active.quiet) this.d.notify("✦ Antigravity started", `${t.id}: ${t.title}`, { path: `#/task-inbox/${t.id}`, ref: progressRef(t.id), phone: true, category: "bigTasks" });
-    void this.work(t, active, wt.path, baseSha, repo).finally(async () => {
+    void this.work(t, active, wt.path, baseSha, repo).catch(async (e: unknown) => {
+      // A run that threw before its finish (a failed package install, a git error) still ends: the task is marked
+      // failed and the inbox is left not busy (r-20261219-83: "busy" with nothing running blocked the queue).
+      t.note = `The run could not finish: ${((e as Error).message || String(e)).slice(0, 200)}`;
+      Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now() });
+      await this.save().catch(() => undefined);
+    }).finally(async () => {
       this.active = undefined;
       this.lastAgyEnd = { startedAt: now, endedAt: this.now(), status: t.status };
       // The next task of the line is asked about or started by the user's own queue tap (the ask is made before `idle` resolves).
