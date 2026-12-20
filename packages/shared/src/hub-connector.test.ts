@@ -209,6 +209,8 @@ test("ask: the query keeps the prompt's lines and refuses one too long; the answ
   assert.equal(parseConnectorQuery({ queryId: "q1", op: "ask", prompt: "x".repeat(8001) }), null);
   assert.equal(parseConnectorQuery({ queryId: "q1", op: "ask", prompt: "  " }), null);
   assert.equal(parseConnectorQuery({ queryId: "q1", op: "ask", prompt: "x", prefer: "GPU!" })?.prefer, "auto");
+  assert.equal(parseConnectorQuery({ queryId: "q1", op: "ask", prompt: "x" })?.prefer, "phone", "no choice: the phone router");
+  assert.equal(parseConnectorQuery({ queryId: "q1", op: "ask", prompt: "x", prefer: "local" })?.prefer, "local", "an explicit choice wins");
   assert.equal(parseConnectorQuery({ queryId: "q1", op: "ask", prompt: "x", prefer: "codex" })?.prefer, "codex", "a provider by name reaches the PC");
   assert.equal(parseConnectorQuery({ queryId: "q1", op: "ask", prompt: "x", prefer: "codex", model: "gpt-6.2-sol" })?.model, "gpt-6.2-sol");
   assert.equal(parseConnectorQuery({ queryId: "q1", op: "action", taskId: "r-20261214-48", action: "model", model: "gpt-6.3-astra@high" })?.model, "gpt-6.3-astra@high");
