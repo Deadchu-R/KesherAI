@@ -54,7 +54,7 @@ Kesher Companion: a tiny tray program that keeps KesherAI running and updated, a
 
 The local KesherAI server: model registry, chat and image routes, downloads, plugins, skills, remote access and an OpenAI-compatible API.
 
-- `src/`: 897 source files; folders: chat-checks/ (5), gate/ (9), routes/ (156), server/ (19), travel/ (23)
+- `src/`: 899 source files; folders: chat-checks/ (5), gate/ (9), routes/ (156), server/ (19), travel/ (23)
 - `index.ts`: `@kesher/core` — the local server every KesherAI client talks to.
 - name groups: unity* (21), chat* (18), model* (18), disk* (16), video* (16), design* (15), claude* (13), inbox* (13), research* (13), game* (12), unreal* (12), image* (9), mcp* (9), plugin* (8), browser* (7), engine* (7), gemini* (7), godot* (7), hub* (7), log* (7), task* (7), comfy* (6), control* (6), cpu* (6), heavy* (6)
 - `routes/`: HTTP routes, one file per area (listed below)
@@ -247,8 +247,11 @@ Everything a KesherAI plugin needs: definePlugin, the plugin context, the manife
 
 The Provider interface and adapters for llama.cpp, LM Studio, Ollama, ComfyUI, OpenAI-compatible APIs and Anthropic.
 
-- `src/`: 19 source files
+- `src/`: 22 source files
 - `anthropic.ts` [UsageTelemetry, onUsageTelemetry, AnthropicProvider]
+- `batch-anthropic.ts`: Anthropic Message Batches (r-20261205-236): `POST /v1/messages/batches`… [ANTHROPIC_BATCH_VERSION, anthropicBatch, parseAnthropicResults]
+- `batch-gemini.ts`: Gemini Batch Mode (r-20261205-236): `POST /v1beta/models/{model}:batchGenerateContent` with the… [geminiBatch, parseGeminiBatch]
+- `batch.ts`: Provider batch APIs (r-20261205-236): many prompts sent at once, answered within a day, at about… [BatchFetch, BatchRequest, BatchItemResult]
 - `cache-keeper.ts`: Keeps Anthropic's prompt cache alive between turns (task r-20261203-62), on top of the… [MAX_IDLE_KEEPALIVES, KeepAliveSend, KeepAliveResult]
 - `cache-ttl.ts`: The prompt-cache TTL state machine (task r-20261203-35): Anthropic's prompt cache lives 5 minutes… [CacheTtlMode, CacheAction, CacheDecision]
 - `comfy-progress.ts`: ComfyUI's live progress (its `/ws` socket), as ComfyUI's own page, SwarmUI and Krita AI Diffusion… [comfyMessage, comfyFrame, watchComfy]
@@ -272,9 +275,9 @@ The Provider interface and adapters for llama.cpp, LM Studio, Ollama, ComfyUI, O
 
 Types, zod schemas, branding and feature flags shared by every KesherAI package.
 
-- `src/`: 199 source files; folders: fixtures/ (0)
+- `src/`: 201 source files; folders: fixtures/ (0)
 - `index.ts`: `@kesher/shared` — types, schemas and configuration shared by every KesherAI package.
-- name groups: study* (11), hub* (10), task* (10), design* (7), gemini* (6), agent* (5), cluster* (5), lead* (5), csharp* (4), claude* (3), inbox* (3), media* (3), model* (3), provider* (3), relay* (3)
+- name groups: study* (11), hub* (10), task* (10), design* (7), gemini* (6), agent* (5), cluster* (5), lead* (5), csharp* (4), claude* (3), inbox* (3), media* (3), model* (3), phone* (3), provider* (3), relay* (3)
 
 ## packages/skills
 
