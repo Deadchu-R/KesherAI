@@ -5935,3 +5935,46 @@ Tasks: Reconstruct brush; custom export size; refine preview and mask brush. Sto
 - Language and weight: TypeScript in core and the hub, no new dependency; the PC side is a thin client of the server's own routes (one GitHub check raced against 3.5 s so the connector's 5 s lane is not hit; the fast lane keeps the last good answer).
 - Stopped at: built on main; a real call waits for the release.
 
+## 2026-12-18 Whiteboard tutor for student mode (r-20261215-180 item 14, from whiteboard-ai-tutor)
+- **Source**: github.com/molly554/whiteboard-ai-tutor (MIT, so code may be reused with its notice kept). What it does, as
+  given in the task: the model streams drawing instructions as JSON, a browser player renders them as handwriting
+  (write / draw / erase) with narration; the student can interrupt and the board state is sent back to the model;
+  lessons save as PDF; a benchmark of 6 models on 8 scenarios. **Not read first-hand**: this run had no network, so the
+  repo's exact schema, player code and benchmark numbers are not checked; the design below is written so that only
+  the field names would change if theirs differ. Next run with network: read their schema and player, and copy their
+  8 scenarios as our trial set if the licence notice is kept.
+- **The protocol, KesherAI's version** (built now, `packages/shared/src/study-board.ts` + test): JSON Lines, one step
+  per line, on a 1000×700 logical board: `write` (text at x,y; direction from the first strong letter, so Hebrew is
+  placed right to left), `math` (LaTeX, drawn with the KaTeX the chat already has), `draw` (line / arrow / rect /
+  circle / path), `erase` (by id), `say` (narration), `pause`. Why lines and not one JSON array: a line is complete the
+  moment its newline arrives, so the player draws while the model still writes, every provider streams plain text,
+  and one bad line is skipped (counted) instead of breaking the lesson. Everything is clamped to the board and capped
+  (400 steps, 400 characters, 5 s pause). `BOARD_LESSON_PROMPT` is one prompt for every provider so they compare.
+- **Interrupt loop**: Pause → the student's question + `boardStateForModel(state)` (every item with id and place, then
+  the newest narration, cut to 3000 characters) → a new model call whose steps continue on the same board. Text, not a
+  screenshot, so models without vision (most local ones) work and it costs few tokens; a screenshot can be added for
+  vision models later.
+- **Fit to KesherAI**: any chat provider through the existing provider layer (Gemini, Codex, local Qwen via the
+  local server); never a Claude API key (Roee's rule). Hebrew: `dir` per item and handwriting by revealing the text
+  with a clip mask from the right for RTL (a real stroke font for Hebrew does not exist in the open; a clip reveal
+  looks like writing and keeps any font), formulas LTR inside. Voice optional: the existing `speak()` (system voice
+  first, like the offline audio overview); the caption is always shown. Phone and remote: the player is a page
+  (SVG, no canvas library), so the chat card / phone / remote get it for free; the model runs on the PC.
+  PDF: Electron `printToPDF` already exists (apps/desktop main.ts), elsewhere the print sheet (as StudySheet does).
+  Neighbours: r-20261215-156 inkworks (student's own ink on the board, later) and r-20261215-161 SurfSense (sources
+  for a lesson, later).
+- **Small trial (3 Hebrew lessons × 2–3 providers): planned, not run.** No network in this run and no model calls
+  allowed, so no quality or cost numbers are claimed. Set: (1) math "משוואה ריבועית ונוסחת השורשים", (2) physics
+  "החוק השני של ניוטון עם מישור משופע", (3) one lecture PDF of the student's own (text extracted by Study). Providers:
+  Gemini Flash (cheap cloud), Codex / GPT (subscription), local Qwen 3.x on the PC (free). Measure per run: share of
+  lines that are steps (`feedBoardChunk().skipped`), items off the board or overlapping, Hebrew direction right,
+  math correct (by hand), time to first stroke, total time, tokens / ₪. Judge 1–5 on clarity by Roee or a student.
+  Expectation to check, not a result: cloud models follow the format; small local models will need the prompt plus a
+  JSON-lines grammar (llama.cpp GBNF) to keep the skip rate low.
+- **Language and weight**: plain TypeScript, no dependency; parsing is per line (microseconds), the state is a Map of at
+  most 400 items; the player will be SVG + CSS animation in the page, so it runs on a phone and a weak laptop.
+- **Tasks** (WORK_LIST Backlog 14): design board approval (`tools/design/scenarios/study-board-tutor.md`), the player
+  page, the provider trial, PDF / save to lecture, local-model grammar.
+- **Stopped at**: protocol module and tests built; the board is a written design (not rendered, no route yet); the
+  trial and the first-hand read of the source repo are open.
+
