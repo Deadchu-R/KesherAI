@@ -18,7 +18,7 @@ import { DESIGN_INPUT_SCHEMA, parseDesignSubmission, removedWords } from "../../
 import { designTaskGoal } from "../../../packages/shared/src/design-tab.js";
 import { BATCH_CLAIM, BATCH_COPY_ID, BATCH_PROVIDER, parseBatchClaim } from "../../../packages/shared/src/gemini-batch-claim.js";
 import { BATCH_REMOTE, parseBatchGet } from "../../../packages/shared/src/gemini-batch-remote.js";
-import { agentsText, approvalsText, jobsText, quotasText, taskText, tasksText, updateText } from "../../../packages/shared/src/connector-text.js";
+import { agentsText, approvalsText, jobsText, quotasText, taskBatchQueries, taskBatchText, TASK_BATCH_TOOL, taskText, tasksShapedText, updateText } from "../../../packages/shared/src/connector-text.js";
 import { MCP_APP_MIME, VIEW_URIS, VIEWS } from "./connector-views.js";
 import { scrubSecrets } from "./diag.js";
 import type { Hub } from "./hub.js";
@@ -147,6 +147,8 @@ export const MCP_TOOLS = [
         filter: { type: "string", enum: ["open", "running", "ended", "all"], description: "Which tasks (default all)." },
         kind: { type: "string", enum: [...CONNECTOR_KINDS], description: "Only this kind of task." },
         executor: { type: "string", description: "Only this executor's tasks: antigravity, local, opencode, ghostcli, gemini, claude." },
+        summary: { type: "boolean", description: "Token saver: only counts by state plus the tasks that need action (waiting for the owner, failed, partial)." },
+        limit: { type: "integer", minimum: 1, maximum: 200, description: "Token saver: only the newest N rows." },
         device: DEVICE_ARG,
       },
       additionalProperties: false,
@@ -281,6 +283,13 @@ export const MCP_TOOLS = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     _meta: { ui: { resourceUri: VIEW_URIS.task } },
+  },
+  {
+    name: "kesher_task_batch",
+    title: "Several task actions in one call",
+    description: TASK_BATCH_TOOL.description,
+    inputSchema: { ...TASK_BATCH_TOOL.inputSchema, properties: { ...TASK_BATCH_TOOL.inputSchema.properties, device: DEVICE_ARG } },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
   },
   {
     name: "kesher_task_action",
@@ -466,7 +475,7 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
     case "kesher_tasks":
       return viaPc(hub, grantId, args, { op: "tasks", filter: args.filter, executor: args.executor, kind: args.kind }, (a, pc) => ({
         data: { pc, tasks: a.tasks ?? [], ...(a.text ? { text: a.text } : {}) },
-        text: tasksText(a.tasks ?? []),
+        text: tasksShapedText(a.tasks ?? [], args),
       }));
     case "kesher_task":
       return viaPc(hub, grantId, args, { op: "task", taskId: args.taskId }, (a, pc) => ({ data: { pc, ...(a.task ? { task: a.task } : {}) }, text: a.task ? taskText(a) : a.text ?? "No such task." }));
@@ -491,6 +500,21 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
       return viaPc(hub, grantId, args, { op: "research-move", taskId: args.taskId, deep: args.deep }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Moved." }));
     case "kesher_cancel":
       return viaPc(hub, grantId, args, { op: "cancel", taskId: args.taskId, confirm: args.confirm }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Cancelled." }));
+    case "kesher_task_batch": {
+      const b = taskBatchQueries(args);
+      if ("fault" in b) return toolError(b.fault);
+      const rows: Array<{ taskId: string; action: string; ok: boolean; text: string }> = [];
+      let pc = "";
+      for (const query of b.queries) {
+        const row = { taskId: String(query.taskId), action: String(query.action) };
+        const r = await hub.connectorAsk(query, grantId, str(args.device, 64));
+        if ("error" in r) { rows.push({ ...row, ok: false, text: r.error }); continue; }
+        pc = r.pc;
+        const a = mapConnectorText(r.answer, connectorScrub);
+        rows.push({ ...row, ok: a.ok, text: a.text ?? "" });
+      }
+      return { content: [{ type: "text", text: taskBatchText(rows) }], structuredContent: { pc, results: rows } };
+    }
     case "kesher_task_action":
       return viaPc(hub, grantId, args, { op: "action", taskId: args.taskId, action: args.action, to: args.to, confirm: args.confirm, note: args.note, model: args.model }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Done." }));
     case "kesher_quick_large": {

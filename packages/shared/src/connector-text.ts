@@ -5,6 +5,7 @@
  */
 import type { ConnectorAgent, ConnectorApproval, ConnectorJob, ConnectorTaskRow, ConnectorUpdate } from "./hub-connector.js";
 import type { ConnectorAnswer } from "./hub-connector.js";
+import { CONNECTOR_ACTIONS } from "./hub-connector.js";
 import type { ProviderQuota } from "./provider-quotas.js";
 
 /**
@@ -117,4 +118,89 @@ export function updateText(u: ConnectorUpdate, done = ""): string {
     ? `Next: action when_free installs it once the PC is free${u.holding ? "" : " (that is now)"}; action now with confirm stops everything that runs and installs at once (what ran comes back after the restart).${u.holding && !u.canForce ? " Some running work cannot be resumed after a cut; prefer when_free." : ""}`
     : "";
   return [done, head, u.error ? `Last install error: ${u.error}` : "", u.checkError && (u.newer || u.building) ? `Check: ${u.checkError}` : "", notes, waits, mode, next].filter(Boolean).join("\n");
+}
+
+/** Most rows `kesher_tasks` may return with `limit`, and the most actions one `kesher_task_batch` call may carry. */
+export const TASKS_LIMIT_MAX = 200;
+export const TASK_BATCH_MAX = 20;
+
+/**
+ * `kesher_tasks` with the token savers: `limit` keeps only the newest rows; `summary` returns counts by state and
+ * only the tasks that need action (waiting for the owner, failed, partial), one line each.
+ *
+ * @param tasks - The rows the PC sent.
+ * @param opts - `summary` and `limit` from the tool's arguments (anything else is ignored).
+ * @returns The text.
+ */
+export function tasksShapedText(tasks: readonly ConnectorTaskRow[], opts: { summary?: unknown; limit?: unknown } = {}): string {
+  const limit = typeof opts.limit === "number" && Number.isInteger(opts.limit) && opts.limit > 0 ? Math.min(opts.limit, TASKS_LIMIT_MAX) : undefined;
+  if (opts.summary !== true) return tasksText(limit ? tasks.slice(-limit) : tasks);
+  const counts = new Map<string, number>();
+  for (const t of tasks) counts.set(t.state, (counts.get(t.state) ?? 0) + 1);
+  const head = `${tasks.length} tasks: ${[...counts].map(([state, n]) => `${n} ${state}`).join(", ") || "none"}`;
+  const needs = tasks.filter((t) => t.attention === "needs-you" || t.state === "failed" || t.state === "partial");
+  const shown = limit ? needs.slice(-limit) : needs;
+  return shown.length ? `${head}\nNeed action (${needs.length}):\n${tasksText(shown)}` : `${head}\nNothing needs action.`;
+}
+
+/** The hub's and the PC's `kesher_task_batch` tool: several task actions in one call (saves a round trip each). */
+export const TASK_BATCH_TOOL = {
+  name: "kesher_task_batch",
+  description: `Does up to ${TASK_BATCH_MAX} kesher_task_action steps in one call, in order (run, queue, unqueue, stop, assign, done, model), and answers one short line per task: ok or why it was refused. A refused step does not stop the others. Same rules as kesher_task_action (assign to a running task needs confirm).`,
+  inputSchema: {
+    type: "object",
+    properties: {
+      actions: {
+        type: "array",
+        minItems: 1,
+        maxItems: TASK_BATCH_MAX,
+        items: {
+          type: "object",
+          properties: {
+            taskId: { type: "string", pattern: "^[\\w-]{1,64}$" },
+            action: { type: "string", enum: [...CONNECTOR_ACTIONS] },
+            to: { type: "string", description: "assign only." },
+            confirm: { type: "boolean", description: "assign only: yes to stopping a running task first." },
+            note: { type: "string", maxLength: 200, description: "done only: the commit or file." },
+            model: { type: "string", maxLength: 80, description: "model only." },
+          },
+          required: ["taskId", "action"],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ["actions"],
+    additionalProperties: false,
+  },
+} as const;
+
+/**
+ * The queries behind one `kesher_task_batch` call (each is an `action` query for the PC).
+ *
+ * @param args - The tool's arguments.
+ * @returns The queries (without ids), or the reason the call is refused.
+ */
+export function taskBatchQueries(args: Record<string, unknown>): { queries: Array<Record<string, unknown>> } | { fault: string } {
+  const list = args.actions;
+  if (!Array.isArray(list) || !list.length) return { fault: "actions must be a non-empty list." };
+  if (list.length > TASK_BATCH_MAX) return { fault: `At most ${TASK_BATCH_MAX} actions in one call.` };
+  const queries: Array<Record<string, unknown>> = [];
+  for (const [i, x] of list.entries()) {
+    if (!x || typeof x !== "object" || Array.isArray(x)) return { fault: `Action ${i + 1} is not an object.` };
+    const a = x as Record<string, unknown>;
+    queries.push({ op: "action", taskId: a.taskId, action: a.action, to: a.to, confirm: a.confirm, note: a.note, model: a.model });
+  }
+  return { queries };
+}
+
+/**
+ * The answer of a batch: one line per action.
+ *
+ * @param rows - Per action: its task, what was asked, and the PC's answer (ok, and its words).
+ * @returns The text, with the count of refused steps on the first line.
+ */
+export function taskBatchText(rows: ReadonlyArray<{ taskId: string; action: string; ok: boolean; text: string }>): string {
+  const bad = rows.filter((r) => !r.ok).length;
+  const lines = rows.map((r) => `${r.taskId} ${r.action}: ${r.ok ? "ok" : "refused"}${r.text ? ` - ${r.text}` : ""}`);
+  return [bad ? `${rows.length - bad} of ${rows.length} done, ${bad} refused.` : `All ${rows.length} done.`, ...lines].join("\n");
 }

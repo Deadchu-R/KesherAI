@@ -14,7 +14,7 @@ const tool = (tools: ReturnType<typeof connectorTools>, name: string) => tools.f
 
 test("local connector tools: the hub's names, task tools only, read-only ones marked", () => {
   const { tools } = fake(() => ({ ok: true }));
-  assert.deepEqual(tools.map((t) => t.name), ["kesher_tasks", "kesher_task", "kesher_add_task", "kesher_add_design", "kesher_batch_items", "kesher_batch_plan", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task_action", "kesher_quotas", "kesher_agents", "kesher_updates", "kesher_quick_large", "kesher_ask"]);
+  assert.deepEqual(tools.map((t) => t.name), ["kesher_tasks", "kesher_task", "kesher_add_task", "kesher_add_design", "kesher_batch_items", "kesher_batch_plan", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task_action", "kesher_task_batch", "kesher_quotas", "kesher_agents", "kesher_updates", "kesher_quick_large", "kesher_ask"]);
   assert.ok(!tools.some((t) => /approve|settings|file/.test(t.name)), "no approvals, settings or files from here");
   assert.deepEqual(tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name), ["kesher_tasks", "kesher_task", "kesher_batch_items", "kesher_batch_plan", "kesher_quotas", "kesher_agents", "kesher_ask"]);
 });
@@ -90,4 +90,23 @@ test("kesher_updates: check reads, when_free and now become update-act; the fact
   assert.deepEqual({ updateAction: asked[2]!.updateAction, confirm: asked[2]!.confirm }, { updateAction: "now", confirm: true });
   await assert.rejects(() => t.run({ action: "reinstall" }, signal), /check, when_free or now/);
   assert.equal(asked.length, 3);
+});
+
+test("kesher_tasks summary and limit, and kesher_task_batch: one line per action, a refused step does not stop the rest", async () => {
+  const rows = [
+    { taskId: "r-1", title: "A", state: "done", executor: "local" },
+    { taskId: "r-2", title: "B", state: "failed", executor: "local" },
+    { taskId: "r-3", title: "C", state: "waiting", executor: "gemini", attention: "needs-you" },
+  ];
+  const { tools, asked } = fake((q) => (q.op === "tasks" ? { ok: true, tasks: rows as never } : q.taskId === "r-2" ? { ok: false, text: "No such task." } : { ok: true, text: "Queued." }));
+  const sum = (await tool(tools, "kesher_tasks").run({ summary: true }, signal))[0]!.text;
+  assert.match(sum, /^3 tasks: 1 done, 1 failed, 1 waiting\nNeed action \(2\):/);
+  assert.ok(!sum.includes("r-1 "), "finished tasks are not listed");
+  assert.equal((await tool(tools, "kesher_tasks").run({ limit: 1 }, signal))[0]!.text.split("\n").length, 1);
+  const out = (await tool(tools, "kesher_task_batch").run({ actions: [{ taskId: "r-1", action: "queue" }, { taskId: "r-2", action: "queue" }, { taskId: "r-3", action: "queue" }] }, signal))[0]!.text;
+  assert.equal(out, "2 of 3 done, 1 refused.\nr-1 queue: ok - Queued.\nr-2 queue: refused - No such task.\nr-3 queue: ok - Queued.");
+  assert.equal(asked.filter((q) => q.op === "action").length, 3);
+  await assert.rejects(() => tool(tools, "kesher_task_batch").run({ actions: [] }, signal), /non-empty/);
+  const bad = (await tool(tools, "kesher_task_batch").run({ actions: [{ taskId: "r-1", action: "approve" }] }, signal))[0]!.text;
+  assert.match(bad, /refused - not allowed/);
 });

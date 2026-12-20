@@ -5,7 +5,7 @@
  * With the opt-in off every tool says so, as the hub's do. Nothing here reaches approvals (the server's own
  * `kesher_approve` does that, behind its own switch), settings or files.
  */
-import { agentsText, askArgsFault, askQuery, ASK_TOOL, QUICK_LARGE_TOOL, quickLargeQuery, codeArgsFault, parseConnectorQuery, quotasText, taskText, tasksText, updateText, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, CONNECTOR_KINDS, type ConnectorAnswer, type ConnectorQuery } from "@kesher/shared";
+import { agentsText, askArgsFault, askQuery, ASK_TOOL, QUICK_LARGE_TOOL, quickLargeQuery, codeArgsFault, parseConnectorQuery, quotasText, taskBatchQueries, taskBatchText, TASK_BATCH_TOOL, taskText, tasksShapedText, updateText, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, CONNECTOR_KINDS, type ConnectorAnswer, type ConnectorQuery } from "@kesher/shared";
 import { randomUUID } from "node:crypto";
 import { designTaskGoal } from "@kesher/shared";
 import type { LeadInbox } from "./lead-inbox.js";
@@ -101,7 +101,7 @@ function leadTools(lead: LeadChannel | undefined): ConnectorTool[] {
  * The connector's tools for the local MCP server.
  *
  * @param ask - The PC's connector desk.
- * @returns kesher_tasks, kesher_task, kesher_add_task, kesher_add_design, kesher_batch_items, kesher_batch_plan, kesher_add_research, kesher_research_move, kesher_cancel, kesher_add_code, kesher_task_action, kesher_quotas, kesher_agents, kesher_updates, kesher_quick_large, kesher_ask.
+ * @returns kesher_tasks, kesher_task, kesher_add_task, kesher_add_design, kesher_batch_items, kesher_batch_plan, kesher_add_research, kesher_research_move, kesher_cancel, kesher_add_code, kesher_task_action, kesher_task_batch, kesher_quotas, kesher_agents, kesher_updates, kesher_quick_large, kesher_ask.
  */
 export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel): ConnectorTool[] {
   return [
@@ -109,9 +109,9 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
     {
       name: "kesher_tasks",
       description: "Lists KesherAI's task inbox: id, kind (research, deep-research, design, code or task), title, state, executor, queue place and steps. filter: open (waiting/queued), running, ended, or all (default); kind: only that kind. Needs \"Claude connector may read and run\" (KesherAI › Settings › Kesher Cloud).",
-      inputSchema: { type: "object", properties: { filter: { type: "string", enum: ["open", "running", "ended", "all"] }, kind: { type: "string", enum: [...CONNECTOR_KINDS], description: "Only this kind of task." }, executor: { type: "string", description: "Only this executor's tasks: antigravity, local, opencode, ghostcli, gemini-code, gemini, claude." } }, additionalProperties: false },
+      inputSchema: { type: "object", properties: { filter: { type: "string", enum: ["open", "running", "ended", "all"] }, summary: { type: "boolean", description: "Token saver: only counts by state plus the tasks that need action (waiting for the owner, failed, partial)." }, limit: { type: "integer", minimum: 1, maximum: 200, description: "Token saver: only the newest N rows." }, kind: { type: "string", enum: [...CONNECTOR_KINDS], description: "Only this kind of task." }, executor: { type: "string", description: "Only this executor's tasks: antigravity, local, opencode, ghostcli, gemini-code, gemini, claude." } }, additionalProperties: false },
       annotations: READ_ONLY,
-      run: (args) => viaDesk(ask, { op: "tasks", filter: args.filter, executor: args.executor, kind: args.kind }, (a) => tasksText(a.tasks ?? [])),
+      run: (args) => viaDesk(ask, { op: "tasks", filter: args.filter, executor: args.executor, kind: args.kind }, (a) => tasksShapedText(a.tasks ?? [], args)),
     },
     {
       name: "kesher_task",
@@ -234,6 +234,30 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
       },
       annotations: { readOnlyHint: false, destructiveHint: true },
       run: (args) => viaDesk(ask, { op: "action", taskId: args.taskId, action: args.action, to: args.to, confirm: args.confirm, note: args.note, model: args.model }, (a) => a.text ?? "Done."),
+    },
+    {
+      // The hub's kesher_task_batch (shared TASK_BATCH_TOOL): the same steps as kesher_task_action, one line each.
+      name: TASK_BATCH_TOOL.name,
+      description: TASK_BATCH_TOOL.description,
+      inputSchema: TASK_BATCH_TOOL.inputSchema,
+      annotations: { readOnlyHint: false, destructiveHint: true },
+      run: async (args) => {
+        const b = taskBatchQueries(args);
+        if ("fault" in b) throw new Error(b.fault);
+        const rows: Array<{ taskId: string; action: string; ok: boolean; text: string }> = [];
+        for (const query of b.queries) {
+          const q = parseConnectorQuery({ ...query, queryId: randomUUID(), at: Date.now() });
+          const row = { taskId: String(query.taskId), action: String(query.action) };
+          if (!q || !ask) { rows.push({ ...row, ok: false, text: "not allowed" }); continue; }
+          try {
+            const a = await ask(q);
+            rows.push({ ...row, ok: a.ok, text: a.text ?? "" });
+          } catch (e) {
+            rows.push({ ...row, ok: false, text: e instanceof Error ? e.message : "failed" });
+          }
+        }
+        return [{ type: "text", text: taskBatchText(rows) }];
+      },
     },
     {
       name: "kesher_quotas",
