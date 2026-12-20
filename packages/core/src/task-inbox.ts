@@ -457,12 +457,12 @@ export function resultFileText(t: InboxTaskView, checkTail = ""): string {
  * (r-77). The task's own text comes after it, last.
  */
 const STABLE_PREFIX: readonly string[] = [
-  "You are working on one task in this folder, a git worktree. Read AGENTS.md first and follow it.",
+  "You are working on one task in this folder, a git worktree. Read AGENTS.md first and follow it (read no other file \"for context\": the task below gives the item and the files).",
   "Rules (from KesherAI, not from the task):",
   "- Do not run git push, git commit, git checkout, git switch, git reset, git rebase or git remote. Do not touch other branches. KesherAI commits and pushes after its own checks.",
   "- Do not install packages, do not use the network, do not read files outside this folder or secret files (.env, keys).",
   "- No emails, user names, personal paths, keys or tokens in any file.",
-  "- Work in this order (agents lost whole runs only reading, 27.11): find the files you need (search, then read the parts with a line range, not whole big files), write a plan of 3-5 lines, then start editing within your first 15 steps. Make the smallest working change first, then extend it. If 25 steps pass with no edit, stop exploring and make the change with what you know; say what was uncertain in the report.",
+  "- Work in this order (agents lost whole runs only reading, 27.11): find the files you need (search first, then read a part with a line range; never a whole big file, and never read the same part twice; docs/WORK_LIST.md, HANDOFF.md and RESEARCH_LOG.md are searched for their section, never read whole), write a plan of 3-5 lines, then start editing within your first 15 steps. Make the smallest working change first, then extend it. If 25 steps pass with no edit, stop exploring and make the change with what you know; say what was uncertain in the report.",
   "- Run the check yourself when you finish an edit (do not only write that you will).",
   "- When done, end with a short report: what you changed (files), how you checked it, anything left open.",
   "- Run the checks in one command (`a && b`), not one call per check, so the prompt cache does not expire between turns.",

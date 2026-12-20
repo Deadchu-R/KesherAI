@@ -29,6 +29,22 @@ export function fileOutline(text: string, path: string, max = 80): string {
   return [`Outline of ${path} (${total} lines; read a part with offset/limit):`, ...symbols.map((s, i) => `  L${lines[i]} ${s}`), ...(symbols.length >= max ? ["  … (more below)"] : [])].join("\n");
 }
 
+/** The long docs that are never read whole (AGENTS.md, Roee 28.11: every read costs tokens): search for the section, then read a range. */
+const LONG_DOCS = new Set(["WORK_LIST.md", "HANDOFF.md", "RESEARCH_LOG.md"]);
+
+/**
+ * The refusal for reading one of the long docs (`docs/WORK_LIST.md`, `HANDOFF.md`, `RESEARCH_LOG.md`) whole.
+ *
+ * @param path - The path as the model wrote it (any separator).
+ * @param input - read_file's arguments.
+ * @returns The refusal with a hint, or undefined when the read has an offset or a limit (or is another file).
+ */
+export function wholeLongDocNote(path: string, input: Record<string, unknown>): string | undefined {
+  const name = path.split(/[\\/]/).pop() ?? "";
+  if (!LONG_DOCS.has(name) || input.offset !== undefined || input.limit !== undefined) return undefined;
+  return `[KesherAI] Not read whole: ${name} is a long doc and is never read whole (every read costs tokens). Search it for the section you need (search for its id, title or a keyword), then read about 40 lines around the hit with offset and limit.`;
+}
+
 /** One read the agent made in this run. */
 interface Seen {
   /** The step (tool call number in this session) it was made at. */

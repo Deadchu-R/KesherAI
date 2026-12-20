@@ -94,7 +94,7 @@ const PLAN_NOTE =
 import { stat } from "node:fs/promises";
 import { isAbsolute, relative, resolve as resolvePath, sep } from "node:path";
 import { displayPath, resolveForTool } from "./workspace.js";
-import { OUTLINE_MIN_LINES, ReadMemo, fileOutline } from "./read-memo.js";
+import { OUTLINE_MIN_LINES, ReadMemo, fileOutline, wholeLongDocNote } from "./read-memo.js";
 import { PathRules } from "./path-rules.js";
 import { neutralizeLinks } from "./answer-links.js";
 
@@ -2588,6 +2588,11 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     }
     // The same read of an unchanged file, while its earlier result is still in view: a short note, not the text again.
     let readKey: { key: string; file: { size: number; mtimeMs: number } } | undefined;
+    const longDoc = call.name === "read_file" && typeof call.arguments.path === "string" ? wholeLongDocNote(call.arguments.path, call.arguments) : undefined;
+    if (longDoc) {
+      this.push({ type: "tool_result", callId: call.id, name: call.name, ok: true, output: longDoc });
+      return longDoc;
+    }
     if (call.name === "read_file" && typeof call.arguments.path === "string") {
       try {
         const abs = await resolveForTool(this.workspace, this.grants, call.arguments.path);
