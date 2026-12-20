@@ -5968,3 +5968,31 @@ The plan's quota counts them, so the card hides the largest part of the spend.
 cache reads and a 7-day total over all sources; per-task cap; smaller briefs and no whole-file reads of HANDOFF/WORK_LIST;
 repo-map; cheaper model for small tasks; stable brief prefix for caching).
 
+
+## 2026-12-20: Boomerang mode + Batch API pipeline (r-20261205-236; first slice built)
+
+Network note: docs.anthropic.com, ai.google.dev and platform.openai.com were blocked in this run (proxy 403), so the
+provider facts below are from earlier knowledge and must be re-checked before real calls. Marked (unverified).
+- **Boomerang** already researched above (Roo Code / Cline Orchestrator: the lead cannot edit, splits the job, each
+  subtask has a fresh context and returns a summary). KesherAI has the base: `delegate.ts` helpers (one level, own model).
+  Left for boomerang: summary-only return schema with a changed-files list (see r-20261219-45).
+- **Anthropic Message Batches** (unverified): `POST /v1/messages/batches` with a list of `custom_id` + normal Messages
+  params; about 50% off input and output; most batches finish within 1 hour, hard limit 24 h then expiry; up to
+  100,000 requests or 256 MB per batch; results as JSONL by `custom_id` (order not kept), kept 29 days; tools, vision and
+  caching are allowed (cache discount can stack).
+- **Gemini Batch API** (unverified): `batches.create` with inline requests or an uploaded JSONL file; 50% off; target
+  turnaround 24 h (often faster); inline up to about 20 MB, file input up to 2 GB; poll the job state, then read results.
+- **OpenAI Batch API** (unverified): upload JSONL (`custom_id`, `method`, `url`, `body`), `POST /v1/batches` with a 24 h
+  window; 50% off; up to 50,000 requests or 200 MB per file; separate, higher batch rate limits; output file by `custom_id`.
+- **Common shape**: submit a file or list, get a job id, poll, collect by `custom_id`. No streaming, no mid-run
+  steering, so no agent loop: one request in, one answer out.
+- **Batchable in KesherAI**: night research (`kesher-research` jobs), bulk design orders (the "Copy many for Gemini" items,
+  see `kesher_batch_plan`; that is a copy-paste hand-off to the Gemini app, not the API), classification and labelling.
+  Not batchable: chats, code tasks with tools, anything urgent or with private content.
+- **Built** (this change): `packages/shared/src/batch-plan.ts` `planBatch(items, opts)`: pure; eligible = not urgent, no
+  tools, not sensitive, kind in research/design/classify, provider with a batch endpoint, inside the night window
+  (`inAutonomousWindow`); groups per provider capped by items and characters; every skipped item gets a reason. Tests
+  in `batch-plan.test.ts`. `kesher_batch_plan` is NOT duplicated: it picks items for a manual Gemini copy.
+- **Left**: provider adapters (submit, poll, collect) behind a setting, never called by default; a queue flag for
+  `sensitive`/`needsTools` on tasks; a "waiting for batch" task state and a night-time poller; cost line (batch vs normal)
+  in the quota card; boomerang summary schema.
