@@ -5996,3 +5996,31 @@ provider facts below are from earlier knowledge and must be re-checked before re
 - **Left**: provider adapters (submit, poll, collect) behind a setting, never called by default; a queue flag for
   `sensitive`/`needsTools` on tasks; a "waiting for batch" task state and a night-time poller; cost line (batch vs normal)
   in the quota card; boomerang summary schema.
+
+## 2026-12-20: 3D modeling as code by an agent, and GeoMeshy (r-20261220-21; first slice built)
+Roee asked for the GeoMeshy idea inside the 3D editor. Facts below come from the project's README and general knowledge,
+not re-checked online in this run (unverified); the pinned package version must be checked on PyPI before a release.
+- **GeoMeshy** (github.com/LucasLuchetta/GeoMeshy, MIT; Python package `meshcraft`; numpy + pillow; optional three.js PBR
+  render in headless Chrome/Edge): the model is Python code with `build() -> mesh`; a fixed-view render sheet PNG; JSON
+  measurement checks; the agent critiques the picture and the check results, edits the code, repeats; export GLB / OBJ /
+  STL / HTML. No GPU, no model weights. The loop (code, look, measure, fix) is the valuable part, not the mesh library.
+- **Competitors**: Blender MCP (an agent drives a live Blender through Python; richest, heavy: a full Blender must run,
+  screenshots through the viewport); Meshy / Tripo (text or picture to mesh by a cloud model: organic shapes, textures,
+  but a paid cloud call, no exact sizes, messy topology); CadQuery / build123d / OpenSCAD agents (code to exact solids:
+  great for mechanical parts and measurable sizes; need Python + OCCT (large) or the OpenSCAD binary; render by CLI).
+- **Lightest runtime per part**: primitives and props with exact sizes: plain JavaScript in the app (no install, built in
+  here); smooth or CAD-like solids with booleans and fillets: OpenSCAD (about 50 MB binary) before CadQuery (OCCT, several
+  hundred MB); organic or textured: a cloud/GPU generator (existing `make_3d`); full scenes with materials: Blender.
+  GeoMeshy sits between: small Python (numpy + pillow) with ready shape helpers, so it is the optional engine.
+- **Built** (this change): `model-code.ts` (pure: `build(api)` in a fresh `node:vm` context with a time limit; box,
+  cylinder/cone, sphere, translate, scale, rotate, merge; a software renderer of a 2x2 sheet front/side/top/iso at one
+  scale; measurements and JSON checks `size.x|y|z`, `triangles`, `volume`, `area`, `watertight`, `min/max.<axis>`; GLB,
+  OBJ, STL export; PNG encoder), `model-code-tool.ts` (chat tool `model_code`: one call is one loop turn; the sheet is
+  returned as an image to the agent and saved as `models/<name>/sheet.png`, so the phone sees it in the chat),
+  `model-code-geomeshy.ts` (side app: venv and a version-pinned package install only on the first `engine: "geomeshy"`
+  call, after an approval card; refused while a game runs; contract: the Python writes an OBJ to `KESHER_OUT_OBJ`, then
+  KesherAI renders, measures and exports it the same way). Tests: `model-code-tool.test.ts`. Screens: `docs/MODEL_CODE.md`.
+- **Left**: the editor screen (sheet with approve / iterate, live step list, Hebrew and English, 390 px) once the design
+  in MODEL_CODE.md is approved; opening the written `.glb` in the editor with one tap; verifying the real `meshcraft` API
+  and pin (the Python contract above is a guess to replace with its real `build()` runner); xatlas UVs on the result (the
+  `.glb` already works with `model_unwrap`).

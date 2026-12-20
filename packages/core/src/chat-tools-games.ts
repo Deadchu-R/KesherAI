@@ -31,6 +31,8 @@ import { MODEL_BONES_NOTE, loadSkin, modelBonesTool } from "./model-bones-tool.j
 import { MODEL_SUBDIVIDE_NOTE, modelSubdivideTool } from "./model-subdivide-tool.js";
 import { MODEL_ORIGIN_NOTE, modelOriginTool } from "./model-origin-tool.js";
 import { MODEL_UV_NOTE, modelUvTool } from "./model-uv-tool.js";
+import { MODEL_CODE_NOTE, modelCodeTool } from "./model-code-tool.js";
+import { geomeshySideApp } from "./model-code-geomeshy.js";
 import { MODEL_UNWRAP_NOTE, modelUnwrapTool } from "./model-unwrap-tool.js";
 import { MODEL_CLEAN_NOTE, modelCleanTool } from "./model-clean-tool.js";
 import { MODEL_LOD_NOTE, modelLodTool } from "./model-lod-tool.js";
@@ -138,6 +140,9 @@ export function gameTools(p: { deps: ConversationDeps; id?: string; unityInChat:
     tools.push(materialGraphTool({ load: () => loadMaterialDoc(matDoc), dir: join(deps.outputsDir, id ?? "chat", "material-graphs"), unityProject: () => deps.unity?.activeProject }));
     notes.push(MATERIAL_GRAPH_NOTE);
   }
+  // Model as code (build, render sheet, measure, export GLB/OBJ/STL); GeoMeshy is an optional side app installed on first use.
+  tools.push(modelCodeTool({ gameRunning: () => deps.gameRunning?.() ?? false, geomeshy: geomeshySideApp(join(deps.outputsDir, "..", "side-apps", "geomeshy")) }));
+  notes.push(MODEL_CODE_NOTE);
   // The 3D editor's bones (skeleton, child bones, skinning a GLB mesh) as a chat tool, same plugin guard.
   const skinMod = deps.plugins.fileOf("model-editor", "ui/skin.js");
   if (skinMod) {
