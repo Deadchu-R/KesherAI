@@ -58,7 +58,7 @@ test("opencode: an explicit task runs by itself on its size's model, on an ocgo/
   }
 });
 
-test("opencode: auto routing gives S/M code tasks to OpenCode Go only while Antigravity is out (L stays)", async () => {
+test("opencode: auto routing gives S/M code tasks to OpenCode Go only while Antigravity is out (L goes to GhostCLI, never Antigravity by itself)", async () => {
   const tasks = { "c-20261122-03": TASK("c-20261122-03", "auto"), "c-20261122-04": TASK("c-20261122-04", "auto", "size: L\n") };
   // Antigravity has room: an auto code task still goes to OpenCode Go, which runs by itself (Roee, 26.11).
   {
@@ -81,7 +81,8 @@ test("opencode: auto routing gives S/M code tasks to OpenCode Go only while Anti
       await syncAndRun(inbox);
       const t = await inbox.task("c-20261122-03");
       assert.deepEqual([t.runBy, t.status], ["opencode", "done"]);
-      assert.equal((await inbox.task("c-20261122-04")).runBy, "antigravity");
+      // Nothing assigns Antigravity by itself (r-20261220-65): the L task goes to GhostCLI, (its row note says why until GhostCLI's own wait note replaces it).
+      assert.equal((await inbox.task("c-20261122-04")).runBy, "ghostcli");
       assert.deepEqual(runs.map((r) => r.model), ["opencode-go/mimo-v2.6-pro"]);
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -94,7 +95,7 @@ test("opencode: auto routing gives S/M code tasks to OpenCode Go only while Anti
     const { inbox } = inboxFor(repo, root, coder, { dailyCap: 0, opencode: { enabled: false } });
     try {
       await syncAndRun(inbox);
-      assert.equal((await inbox.task("c-20261122-03")).runBy, "antigravity");
+      assert.equal((await inbox.task("c-20261122-03")).runBy, "ghostcli");
       assert.equal(runs.length, 0);
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -102,13 +103,13 @@ test("opencode: auto routing gives S/M code tasks to OpenCode Go only while Anti
   }
 });
 
-test("opencode: no key, not used (auto stays with Antigravity; an explicit task waits with a note)", async () => {
+test("opencode: no key, not used (auto goes to GhostCLI, not Antigravity; an explicit task waits with a note)", async () => {
   const { root, repo } = await setup({ "c-20261122-05": TASK("c-20261122-05", "auto"), "c-20261122-06": TASK("c-20261122-06", "opencode") });
   const { coder, runs } = fakeCoder({ ready: false });
   const { inbox } = inboxFor(repo, root, coder, { dailyCap: 0 });
   try {
     await syncAndRun(inbox);
-    assert.equal((await inbox.task("c-20261122-05")).runBy, "antigravity");
+    assert.equal((await inbox.task("c-20261122-05")).runBy, "ghostcli");
     const t = await inbox.task("c-20261122-06");
     assert.deepEqual([t.runBy, t.status], ["opencode", "waiting"]);
     assert.match(t.note ?? "", /Waiting for the OpenCode Go connection/);

@@ -46,10 +46,12 @@ test("hard rule: Claude is never picked automatically", () => {
   assert.ok(r.excluded.some((e) => e.executor === "claude"));
 });
 
-test("hard rule: a security-sensitive task goes only to Antigravity, whatever the stats", () => {
+test("hard rule: a security-sensitive task is ranked to nobody (Antigravity is never picked by itself), whatever the stats", () => {
   const stats = summarizeRuns(Array.from({ length: 20 }, () => row({ executor: "ghostcli" })));
   const r = scoreExecutors(task({ sensitive: true, relayOk: false, trainOk: false }), stats, allOpen);
-  assert.deepEqual(names(r), ["antigravity"]);
+  assert.deepEqual(names(r), []);
+  assert.match(r.excluded.find((e) => e.executor === "antigravity")!.why, /OK for every run/);
+  assert.deepEqual(names(scoreExecutors(task({ executor: "antigravity", onlyThis: true, sensitive: true }), stats, allOpen)), ["antigravity"]);
 });
 
 test("hard rule: out of quota or cooling down is excluded", () => {
@@ -60,7 +62,7 @@ test("hard rule: out of quota or cooling down is excluded", () => {
 
 test("hard rule: not safe for relay / training keeps it off those", () => {
   const r = scoreExecutors(task({ kind: "research", cls: "research", relayOk: false, trainOk: false }), [], allOpen);
-  assert.deepEqual(names(r), ["antigravity"]);
+  assert.deepEqual(names(r), []);
 });
 
 test("ranking: a better success rate on the class wins; other classes do not count", () => {
@@ -73,7 +75,7 @@ test("ranking: a better success rate on the class wins; other classes do not cou
   const r = scoreExecutors(task(), stats, allOpen);
   assert.equal(r.picks[0]!.executor, "opencode");
   assert.ok(names(r).indexOf("ghostcli") > 0);
-  assert.equal(r.picks.find((p) => p.executor === "antigravity")!.runs, 0);
+  assert.ok(!names(r).includes("antigravity"));
   assert.match(r.picks[0]!.reason.en, /10\/10 succeeded on code/);
   assert.match(r.picks[0]!.reason.he, /הצליחו בקוד/);
 });
@@ -86,7 +88,7 @@ test("ranking: cold start gives an untried executor a chance over a mediocre tri
 });
 
 test("ranking: with no data, the fallback order breaks ties; explore 0 uses rates only", () => {
-  assert.deepEqual(names(scoreExecutors(task(), [], allOpen)), ["ghostcli", "opencode", "antigravity", "local"]);
+  assert.deepEqual(names(scoreExecutors(task(), [], allOpen)), ["ghostcli", "opencode", "local"]);
   const stats = summarizeRuns([row({ executor: "local", ok: true }), row({ executor: "local", ok: true })]);
   const r = scoreExecutors(task(), stats, allOpen, undefined, { explore: 0 });
   assert.equal(r.picks[0]!.executor, "local");

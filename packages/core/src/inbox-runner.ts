@@ -69,6 +69,9 @@ import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAUL
  */
 export type RunCmd = (cwd: string, args: string[], timeoutMs?: number) => Promise<{ code: number; out: string }>;
 
+/** The row notes when the table's Antigravity pick went elsewhere: it needs the owner's OK for every run (r-20261220-65). */
+export const NO_AUTO_AG_GHOSTCLI = "Runs on GhostCLI: Antigravity needs your OK for every run, so nothing is given to it by itself (tap Run on Antigravity to choose it).";
+export const NO_AUTO_AG_CLAUDE = "Goes to Claude Code on the PC: Antigravity needs your OK for every run, and this task is not safe for GhostCLI (sensitive or private).";
 /** What a task kept for Claude's own Opus agent shows: it does not run by itself. */
 export const OPUS_WAIT_NOTE = "Waiting for Claude: Claude's own agent takes it (it never runs by itself here).";
 
@@ -1225,13 +1228,25 @@ export class TaskInbox {
     // A sensitive task the user did not assign by hand goes only to Claude or the local model; a clean one keeps the table's
     // pick (the external pool: Antigravity, GhostCLI, OpenCode) and the quota failover. A hand-picked executor is never moved.
     if (spec.executor === "auto" && this.sensitivityOf(spec).level === "sensitive" && !(["claude", "opus", "local"] as const).some((x) => x === runBy)) return "opus";
-    // Big work stays with Antigravity and its one Run tap (Roee, 21.11), and so does a task OpenCode Go can't take
-    // (no connection, or turned off).
-    if (spec.executor === "auto" && runBy === "opencode" && (taskSize(spec) === "L" || !this.d.coder?.ready() || this.oc.enabled === false)) return "antigravity";
+    // Big work, and a task OpenCode Go can't take (no connection, or turned off), used to go to Antigravity. It needs the
+    // owner's OK for every run, so no automatic first assignment picks it any more (r-20261220-65): GhostCLI takes it, or
+    // Claude Code on the PC when it is not safe for a relay. A hand-picked Antigravity task never gets here.
+    if (this.antigravityRedirect(spec, runBy)) return this.ghostcliFirstOk(spec) ? "ghostcli" : "claude";
     // Research goes to Gemini first; GhostCLI writes it when Gemini is out of quota or not connected, or the task is
     // marked big, and only when nothing private would leave (Roee, 27.11).
     if (spec.executor === "auto" && runBy === "gemini" && ((this.saved.geminiUntil ?? 0) > this.now() || !this.d.research?.ready() || taskSize(spec) === "L") && this.ghostcliResearchOk(spec)) return "ghostcli";
     return runBy;
+  }
+
+  /** Whether an automatic first assignment would have gone to Antigravity (L work, or OpenCode Go cannot take it). */
+  private antigravityRedirect(spec: InboxTaskSpec, runBy: Exclude<InboxTaskSpec["executor"], "auto">): boolean {
+    return spec.executor === "auto" && runBy === "opencode" && (taskSize(spec) === "L" || !this.d.coder?.ready() || this.oc.enabled === false);
+  }
+
+  /** Whether GhostCLI may take this task at its creation: nothing sensitive or private would leave (the failover's relay check). */
+  private ghostcliFirstOk(spec: InboxTaskSpec): boolean {
+    const f = this.failoverTask({ ...spec, runBy: "ghostcli", branch: branchFor(spec, "ghostcli"), status: "waiting" });
+    return f.relayOk && !f.sensitive;
   }
 
   /** Whether every GhostCLI model in its order (the saved one, else the last list read) cools down after a 429. */
@@ -2525,6 +2540,8 @@ export class TaskInbox {
     // The dispatcher's scorer may only move a clean task: a sensitive one stays where routeFor put it (Claude or local).
     const sensitivity = this.sensitivityOf(spec);
     const runBy = spec.executor === "auto" && this.dc.on && sensitivity.level === "clean" ? await this.autoPick(spec, routed) : routed;
+    // Antigravity was the table's pick, but nothing assigns it by itself: the row says where it went instead and why.
+    const noAg = runBy === routed && this.antigravityRedirect(spec, routeTask(spec)) ? (runBy === "ghostcli" ? NO_AUTO_AG_GHOSTCLI : runBy === "claude" ? NO_AUTO_AG_CLAUDE : undefined) : undefined;
     const t: InboxTaskView = {
       ...spec,
       sensitivity,
@@ -2535,6 +2552,7 @@ export class TaskInbox {
       status: runBy === "antigravity" || runBy === "gemini" || runBy === "opencode" || runBy === "ghostcli" || runBy === "gemini-code" || runBy === "claude" || runBy === "codex" ? "waiting" : "queued",
       ...(runBy === "claude" ? { note: this.claudeNote() } : runBy === "codex" ? { note: CODEX_NOTE } : runBy === "opus" ? { note: OPUS_WAIT_NOTE } : runBy === "local" ? { note: "Self-work takes it from the task board." } : runBy === "gemini" ? { note: "Runs by itself with the free Gemini key." } : runBy === "opencode" ? { note: opencodeNote(spec, this.oc, spec.executor === "auto") } : runBy === "gemini-code" ? { note: GEMINI_CODE_NOTE } : runBy === "ghostcli" ? { note: spec.kind === "research" ? "GhostCLI writes this research by itself (no sensitive content)." : "Runs on GhostCLI (its models, no sensitive content)." } : {}),
     };
+    if (noAg) t.note = noAg;
     if (boardId) t.boardId = boardId;
     else if (this.d.board) {
       const b = await this.d.board.change("claude", [{ op: "add", title: `[Inbox ${spec.id}] ${spec.title}`, details: [`From the task inbox (tasks/${spec.id}.md on ${this.s.branch}).`, `Executor: ${runBy}${runBy === "antigravity" ? " (waits for Run on the PC)" : runBy === "gemini" ? " (automatic, free Gemini)" : runBy === "gemini-code" ? " (automatic, free Gemini key)" : runBy === "opencode" ? ` (automatic, OpenCode Go · ${opencodeModelName(opencodeModelFor({ ...spec, size: taskSize(spec) }, this.oc))})` : runBy === "claude" ? ` (Claude Code on the PC${this.cs.askRun ? ", waits for Run" : ", automatic"})` : runBy === "codex" ? " (Codex on the PC, automatic, ChatGPT plan)" : ""}.`, ...(runBy === "gemini" ? [] : [`Branch: ${t.branch}`])].join("\n"), size: boardSizeFor(spec, runBy) }]).catch(() => undefined);
