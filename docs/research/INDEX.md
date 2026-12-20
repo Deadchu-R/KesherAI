@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261220-30 | Gemini research: Mika Android agent: hidden screen, MCP link, LAN models | [r-20261220-30.md](r-20261220-30.md) |
 | r-20261220-27 | Gemini research: Mika (getmika.ai) open-source Rust proactive executive assistant | [r-20261220-27.md](r-20261220-27.md) |
 | r-20261220-24 | Gemini research: Mika Android agent: hidden screen, MCP link, and LAN models | [r-20261220-24.md](r-20261220-24.md) |
 | r-20261219-66 | Gemini research: Broad move of KesherAI from Electron/TypeScript to Rust, incl. GPUI (Zed) as the UI: gains, costs, migration path, phone/remote impact | [r-20261219-66.md](r-20261219-66.md) |
