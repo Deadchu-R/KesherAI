@@ -24,10 +24,16 @@ export interface ClaudeSettings {
   weekMax: number;
   /** The model alias or id passed to `--model` (empty: Claude Code's own default). */
   model: string;
+  /** The most turns one run may take (`--max-turns`; default 80). */
+  maxTurns: number;
+  /** The most tokens one run may use, cache reads included (0: no cap, the default). */
+  maxTokens: number;
+  /** Stop a run when the same check fails this many times with the same error (default 2; 0: off). */
+  sameFailureStop: number;
 }
 
 /** The defaults (Roee, 2026-11-24). */
-export const CLAUDE_DEFAULTS: ClaudeSettings = { enabled: true, askRun: true, pullUnstarted: true, fiveHourMax: 80, weekMax: 85, model: "" };
+export const CLAUDE_DEFAULTS: ClaudeSettings = { enabled: true, askRun: true, pullUnstarted: true, fiveHourMax: 80, weekMax: 85, model: "", maxTurns: 80, maxTokens: 0, sameFailureStop: 2 };
 
 /** One usage window of the subscription: how much of it is used and when it resets. */
 export interface ClaudeWindow {

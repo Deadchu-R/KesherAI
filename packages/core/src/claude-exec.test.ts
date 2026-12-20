@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, posix, win32 } from "node:path";
-import { checkClaude, claudeArgs, CLAUDE_MAX_TURNS, claudeEnv, findClaude, mergeClaudeLimit, parseClaudeLine, readClaudeQuota, resultTokens, resultUse, runClaude, usageLimitOf, writeClaudeSettings, type ClaudeEvent } from "./claude-exec.js";
+import { checkClaude, ClaudeCapWatch, claudeArgs, CLAUDE_MAX_TURNS, claudeEnv, findClaude, mergeClaudeLimit, parseClaudeLine, readClaudeQuota, resultTokens, resultUse, runClaude, usageLimitOf, writeClaudeSettings, type ClaudeEvent } from "./claude-exec.js";
 import { claudeQuotaBlock } from "@kesher/shared";
 
 /**
@@ -209,7 +209,7 @@ test("runClaude with a fake CLI: the prompt on stdin, every event in order, ends
   assert.deepEqual(end.result, { ok: true, text: "Changed apps/a.ts.", subtype: "success" });
   assert.equal(end.limit, undefined);
   assert.deepEqual(JSON.parse(readFileSync(f.args, "utf8")), ["-p", "--x"], "the prompt is not on the command line");
-  assert.deepEqual(events.map((e) => e.kind), ["init", "text", "step", "limit", "step", "result"]);
+  assert.deepEqual(events.map((e) => e.kind), ["init", "text", "step", "toolResult", "limit", "step", "result"]);
 });
 
 test("runClaude: a usage-limit result is reported with its reset", async () => {
@@ -254,4 +254,29 @@ test("resultTokens: fresh input, cache writes and output count; cache reads and 
   assert.equal(resultTokens(undefined), 0);
   const ev = parseClaudeLine(JSON.stringify({ type: "result", subtype: "success", result: "ok", usage: { input_tokens: 3, output_tokens: 4 } }))[0];
   assert.deepEqual(ev, { kind: "result", ok: true, text: "ok", subtype: "success", tokens: 7, use: { input: 3, cacheRead: 0, cacheWrite: 0, output: 4, turns: 0 } });
+});
+
+test("ClaudeCapWatch stops at the token cap (cache reads included, each message once)", () => {
+  const w = new ClaudeCapWatch({ maxTurns: 80, maxTokens: 1000, sameFailureStop: 2 }, []);
+  const [u] = parseClaudeLine(JSON.stringify({ type: "assistant", message: { id: "m1", content: [], usage: { input_tokens: 1, cache_read_input_tokens: 600, output_tokens: 9 } } })).filter((e) => e.kind === "usage");
+  assert.deepEqual(u, { kind: "usage", id: "m1", tokens: 610 });
+  assert.equal(w.feed(u!), undefined);
+  assert.equal(w.feed(u!), undefined, "the same message id is not counted twice");
+  const stop = w.feed({ kind: "usage", id: "m2", tokens: 500 });
+  assert.equal(stop?.kind, "tokens");
+  assert.match(stop!.note, /token cap/);
+  assert.equal(new ClaudeCapWatch({ maxTurns: 80, maxTokens: 0, sameFailureStop: 2 }, []).feed({ kind: "usage", id: "x", tokens: 9e9 }), undefined, "0 is no cap");
+});
+
+test("ClaudeCapWatch stops after the same check fails the same way twice", () => {
+  const w = new ClaudeCapWatch({ maxTurns: 80, maxTokens: 0, sameFailureStop: 2 }, ["pnpm -s typecheck"]);
+  const call = (id: string, command: string) => w.feed({ kind: "step", id, step: { tool: "Bash", args: { command } } });
+  const fail = (id: string, error: string) => w.feed({ kind: "toolResult", id, error });
+  call("a", "pnpm -s typecheck");
+  assert.equal(fail("a", "a.ts(12,3): error TS2322"), undefined);
+  call("b", "pnpm -s typecheck");
+  assert.equal(fail("b", "a.ts(14,3): error TS2322")?.kind, "failure", "line numbers do not make it a different failure");
+  const o = new ClaudeCapWatch({ maxTurns: 80, maxTokens: 0, sameFailureStop: 2 }, ["pnpm -s typecheck"]);
+  o.feed({ kind: "step", id: "c", step: { tool: "Bash", args: { command: "ls nope" } } });
+  assert.equal(o.feed({ kind: "toolResult", id: "c", error: "x" }), undefined, "only the inbox's check commands count");
 });

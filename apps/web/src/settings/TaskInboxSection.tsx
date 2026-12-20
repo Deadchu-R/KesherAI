@@ -280,6 +280,24 @@ function ClaudeSettingsCard({ s, put }: { s: InboxState; put: (body: Record<stri
       {pick("fiveHourMax", [50, 60, 70, 80, 90, 95], "לא להתחיל משימה כשחלון 5 השעות מעל", "Start no task while the 5-hour window is above", "%")}
       {pick("weekMax", [50, 60, 70, 80, 85, 90, 95], "לא להתחיל משימה כשהחלון השבועי מעל", "Start no task while the weekly window is above", "%")}
       <label className="row wrap small">
+        <span className="grow">{L("עצירה אחרי כך וכך סבבים בריצה אחת", "Stop a run after this many turns")}</span>
+        <select value={c.maxTurns} disabled={!c.enabled} onChange={(e) => set({ maxTurns: Number(e.target.value) })} aria-label={L("מקסימום סבבים", "Max turns")}>
+          {[...new Set([20, 40, 60, 80, 120, 200, c.maxTurns])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </label>
+      <label className="row wrap small">
+        <span className="grow">{L("עצירה אחרי כך וכך טוקנים בריצה אחת (כולל קריאות מטמון)", "Stop a run after this many tokens (cache reads included)")}</span>
+        <select value={c.maxTokens} disabled={!c.enabled} onChange={(e) => set({ maxTokens: Number(e.target.value) })} aria-label={L("מקסימום טוקנים", "Max tokens")}>
+          {[...new Set([0, 5_000_000, 10_000_000, 25_000_000, 50_000_000, 100_000_000, c.maxTokens])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n ? `${n / 1_000_000}M` : L("ללא הגבלה", "No cap")}</option>)}
+        </select>
+      </label>
+      <label className="row wrap small">
+        <span className="grow">{L("עצירה כשאותה בדיקה נכשלת באותה שגיאה כך וכך פעמים (0: כבוי)", "Stop when the same check fails the same way this many times (0: off)")}</span>
+        <select value={c.sameFailureStop} disabled={!c.enabled} onChange={(e) => set({ sameFailureStop: Number(e.target.value) })} aria-label={L("עצירה על כשל חוזר", "Stop on a repeated failure")}>
+          {[...new Set([0, 2, 3, 4, c.sameFailureStop])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </label>
+      <label className="row wrap small">
         <span className="grow">{L("מודל (ריק: ברירת המחדל של Claude Code)", "Model (empty: Claude Code's default)")}</span>
         <input dir="ltr" defaultValue={c.model} placeholder="sonnet / opus" maxLength={80} disabled={!c.enabled} onBlur={(e) => e.target.value.trim() !== c.model && set({ model: e.target.value.trim() })} aria-label={L("מודל ל-Claude Code", "Claude Code model")} />
       </label>
