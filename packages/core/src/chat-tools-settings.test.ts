@@ -53,3 +53,13 @@ for (const [key, before, value, invalid] of [
     assert.equal(c.taskInbox.codex.enabled, false);
   });
 }
+
+test("change_setting: taskInbox.hangMinutes takes 0 or 10-240, and the config schema agrees", async () => {
+  const c = config();
+  const save = () => undefined;
+  assert.match(await applySetting(c, "taskInbox.hangMinutes", 60, save), /→ 60/);
+  assert.match(await applySetting(c, "taskInbox.hangMinutes", 0, save), /→ 0/);
+  for (const bad of [5, 241, 12.5]) assert.match(await applySetting(c, "taskInbox.hangMinutes", bad, save), /^Not changed/);
+  const parse = (n: number) => KesherConfigSchema.shape.taskInbox.safeParse({ hangMinutes: n }).success;
+  assert.deepEqual([0, 10, 240, 9, 241].map(parse), [true, true, true, false, false]);
+});

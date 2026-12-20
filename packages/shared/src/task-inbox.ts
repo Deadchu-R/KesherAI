@@ -1003,6 +1003,8 @@ export interface InboxSettings {
   stallMinutes?: number;
   /** Most agent requests (steps) one task may use (default 80). */
   maxRequests?: number;
+  /** A running task with no new step or note for this many minutes is aborted as hung and its executor freed (10-240, default 45, 0 = off). */
+  hangMinutes?: number;
   /** "Stop what is stuck" (stuck-stop.ts): in autonomous mode a run with no progress is stopped, requeued once, then failed. */
   stuckStop?: import("./stuck-stop.js").StuckStopSettings;
   /** The model inside Antigravity (empty: Gemini's default). */
