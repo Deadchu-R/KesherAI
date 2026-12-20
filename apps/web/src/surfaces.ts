@@ -709,6 +709,14 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./settings/ComputerHelp").then((m) => ({ default: m.ComputerHelpPanel })),
     tools: ["computer_help_status"],
   }),
+  viewSurface({
+    id: "question-box",
+    title: { he: "תיבת שאלות", en: "Question box" },
+    kinds: ["question-box"],
+    card: () => import("./QuestionBox").then((m) => ({ default: m.QuestionBoxCard })),
+    panel: () => import("./QuestionBox").then((m) => ({ default: m.QuestionBoxPanel })),
+    tools: ["question_box"],
+  }),
   ...(Object.keys(EDITOR_SURFACE) as EditorId[]).map(editorSurface),
 ];
 

@@ -139,6 +139,7 @@ export const READERS: Readonly<Record<string, SurfaceReader>> = {
   "device-target": { fromResult: (tool, ok, _output, extra) => statusFromResult("device-target", tool, ok, extra) },
   schedule: { fromResult: (tool, ok, _output, extra) => statusFromResult("schedule", tool, ok, extra) },
   "computer-help": { fromResult: (tool, ok, _output, extra) => statusFromResult("computer-help", tool, ok, extra) },
+  "question-box": { fromResult: (tool, ok, _output, extra) => statusFromResult("question-box", tool, ok, extra) },
   "design-publish": { fromResult: (tool, ok, _output, extra) => designPublishFromResult(tool, ok, extra) },
   "design-canvas": { fromResult: (tool, ok, _output, extra) => designCanvasFromResult(tool, ok, extra) },
   "gemini-batch": { fromResult: (tool, ok, _output, extra) => geminiBatchFromResult(tool, ok, extra) },

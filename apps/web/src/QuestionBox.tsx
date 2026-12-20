@@ -7,6 +7,8 @@
 import { useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
+import { StatusCard, StatusPanel } from "./StatusSurfaceShell";
+import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -66,5 +68,31 @@ export function QuestionBox() {
         </div>
       )}
     </form>
+  );
+}
+
+/**
+ * The chat card: the box itself, in the message.
+ *
+ * @param props - The item.
+ */
+export function QuestionBoxCard({ item }: SurfaceCardProps) {
+  return (
+    <StatusCard item={item} icon="❓" title={L("תיבת שאלות", "Question box")} state="done" error="" retry={() => undefined} empty="">
+      <QuestionBox />
+    </StatusCard>
+  );
+}
+
+/**
+ * The side panel: the same box.
+ *
+ * @param props - `full` / `onFull`: full screen.
+ */
+export function QuestionBoxPanel({ full, onFull }: SurfacePanelProps) {
+  return (
+    <StatusPanel icon="❓" title={L("תיבת שאלות", "Question box")} full={full} onFull={onFull} className="question-box-panel">
+      <QuestionBox />
+    </StatusPanel>
   );
 }

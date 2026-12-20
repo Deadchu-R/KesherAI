@@ -22,6 +22,7 @@ export const STATUS_TOOL_KIND = {
   device_target_status: "device-target",
   schedule_status: "schedule",
   computer_help_status: "computer-help",
+  question_box: "question-box",
   stuck_stop_status: "stuck-stop",
   task_sensitivity_status: "task-sensitivity",
   step_permissions_status: "step-permissions",
@@ -34,7 +35,7 @@ export const STATUS_TOOL_KIND = {
 export type StatusKind = (typeof STATUS_TOOL_KIND)[keyof typeof STATUS_TOOL_KIND];
 
 /** The English titles of the items (the cards show the owner's language themselves). */
-const TITLE: Record<StatusKind, string> = { "task-sensitivity": "Sensitive tasks", "stuck-stop": "Stop what is stuck", "step-permissions": "Agent approvals and permissions", "autonomy-budget": "Autonomy budget", "light-jobs": "Small-model light jobs", sites: "Sites", "app-updates": "Updates", autonomy: "Code autonomy", "stale-move": "Tasks waiting too long", "limit-fallback": "Limit fallback", dispatcher: "Task dispatcher", "agent-board": "All agents", logs: "Logs", "own-network": "My Tailscale network", processor: "Models in memory", "device-target": "Where heavy work runs", schedule: "Autonomous work hours", "computer-help": "After a Windows update" };
+const TITLE: Record<StatusKind, string> = { "task-sensitivity": "Sensitive tasks", "stuck-stop": "Stop what is stuck", "step-permissions": "Agent approvals and permissions", "autonomy-budget": "Autonomy budget", "light-jobs": "Small-model light jobs", sites: "Sites", "app-updates": "Updates", autonomy: "Code autonomy", "stale-move": "Tasks waiting too long", "limit-fallback": "Limit fallback", dispatcher: "Task dispatcher", "agent-board": "All agents", logs: "Logs", "own-network": "My Tailscale network", processor: "Models in memory", "device-target": "Where heavy work runs", schedule: "Autonomous work hours", "computer-help": "After a Windows update", "question-box": "Question box" };
 
 /**
  * The waiting tasks the dispatcher has placed, in its order (rank 1 first), at most `max` of them.

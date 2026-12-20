@@ -67,6 +67,7 @@ const BUDGET_KB: Record<string, number> = {
   "agent-board": 4.5, // 2026-12-09: pages/AgentBoardSurface.tsx + AgentBoard.tsx + agent-board-view + css, budget guessed (measure after a web build)
   "task-review": 5, // 2026-12-09: pages/ReviewSurface.tsx + ReviewPane.tsx + review-view + css, budget guessed (measure after a web build)
   dispatcher: 10.7, // 2026-12-07: measured 9.7 KB (9902 B), budget ~10% above; 2026-12-06: pages/DispatcherSurface.tsx + Dispatcher.tsx (bar, why?, its chat) + dispatch-view + css; measured 9.7 KB
+  "question-box": 3, // 2026-12-20: new (QuestionBox.tsx, card + panel, words only) + the shared shell: estimate until `pnpm measure:surfaces` runs
   "computer-help": 3.5, // 2026-12-10: new (settings/ComputerHelp.tsx, card + panel + the Settings section, words only) + the shared shell: estimate until `pnpm measure:surfaces` runs
   "own-network": 4.4, // 2026-12-07: settings/OwnNetwork.tsx (card + panel + the Settings section, one form) + the shared shell; measured 4.0 KB, budget ~10% above
   "device-target": 4.5, // 2026-12-07: new (DeviceTarget.tsx card + panel, device-target-view.ts, the shared shell): estimate until `pnpm measure:surfaces` runs
@@ -81,7 +82,8 @@ const BUDGET_KB: Record<string, number> = {
  * pages/Conversation.tsx). 2026-11-30: first paint 531.4 -> 357.0 KB once the chat page, the full-window helpers and
  * the chat's tap-to-open panels became lazy; chat page 467.6 KB.
  */
-const FIRST_PAINT_BUDGET_KB = 400;
+// 401 on 2026-12-20: the "question-box" registry entry took it from 399.9 to 400.0 KB.
+const FIRST_PAINT_BUDGET_KB = 401;
 const CHAT_BUDGET_KB = 540;
 
 // A variable path keeps tsc from type-checking the plain .mjs script.
@@ -117,7 +119,8 @@ test("every budget belongs to a surface", { skip }, async () => {
  */
 // 5.3 on 2026-12-10: the "stuck-stop" entry took the index to 5.0 KB, "task-sensitivity" to 5.2 (every surface adds about 0.1 KB); the goal stays 5.
 // 5.5 on 2026-12-11: "light-jobs" and "sites" (two more surfaces, about 0.1 KB each) took it to 5.3+.
-const REGISTRY_BUDGET_KB = 5.5;
+// 5.6 on 2026-12-20: "question-box" (one more surface, about 0.1 KB).
+const REGISTRY_BUDGET_KB = 5.6;
 
 test("the surface registry stays within its gzip budget (needs no build)", async () => {
   const r = await lib.measureRegistry();
