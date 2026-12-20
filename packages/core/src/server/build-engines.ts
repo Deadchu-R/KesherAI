@@ -44,6 +44,7 @@ export function buildLlamaEngine(paths: DataPaths, config: KesherConfig, modelUs
     ...(config.engines.lookup !== undefined ? { lookup: config.engines.lookup } : {}),
     ...(config.engines.ramCache !== undefined ? { ramCache: config.engines.ramCache } : {}),
     ...(config.engines.kindSlots !== undefined ? { kindSlots: config.engines.kindSlots } : {}),
+    ...(config.engines.draftModel ? { draftModel: config.engines.draftModel } : {}),
     ...(config.engines.fitTargetMiB !== undefined ? { fitTargetMiB: config.engines.fitTargetMiB } : {}),
     ...(config.engines.kvType !== undefined ? { kvType: config.engines.kvType } : {}),
     // A model's own load settings (Models → ⚙), read at each load so a change needs no restart.

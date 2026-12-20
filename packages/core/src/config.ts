@@ -107,6 +107,8 @@ export const KesherConfigSchema = z.object({
       ramCache: z.boolean().optional(),
       /** A fixed engine slot per agent kind (main, helper, other) on one shared context pool (unset: off until measured on the PC). */
       kindSlots: z.boolean().optional(),
+      /** A small draft model file (e.g. 0.5B of the same family) for speculative decoding (unset: off). Not used with pictures, temperature above 0.8 or strict JSON. */
+      draftModel: z.string().optional(),
       /** Graphics memory llama.cpp leaves free when it fits a model (MiB; unset: 2048), for a game or editor on the same card. */
       fitTargetMiB: z.number().int().min(512).max(16384).optional(),
       /** The context memory's type (unset: 8 bits). Set by calibration or by hand. */
