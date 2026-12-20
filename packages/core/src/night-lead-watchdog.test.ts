@@ -14,6 +14,13 @@ describe("inNightWindow", () => {
   test("boundary: 08:00 is outside", () => assert.ok(!inNightWindow(new Date(2026, 11, 14, 8, 0, 0))));
 });
 
+test("the anti-stuck check runs on every tick, even by day, and a failure does not stop the tick", async () => {
+  let n = 0;
+  const w = new NightLeadWatchdog({ now: () => new Date(2026, 11, 19, 14, 0).getTime(), antiStuck: async () => { n++; throw new Error("boom"); } });
+  assert.equal(await w.tick(), undefined);
+  assert.equal(n, 1);
+});
+
 test("the wake prompt names the plan's files and never pastes them", () => {
   const p = nightWakePrompt(NIGHT_MS);
   assert.match(p, /docs\/HANDOFF\.md/);

@@ -36,6 +36,8 @@ export interface NightLeadWatchdogDeps {
   notify?: (text: string) => void;
   /** The check interval in ms (default 2 hours). */
   intervalMs?: number;
+  /** Anti-stuck checks run on every tick, day or night (e.g. the stuck-queue question); errors are swallowed. */
+  antiStuck?: () => Promise<void>;
 }
 
 /** The night window: 23:00–08:00 local time. */
@@ -131,6 +133,12 @@ export class NightLeadWatchdog {
    */
   async tick(): Promise<NightWakeEvent | undefined> {
     const now = this.now();
+    // A failing or throwing anti-stuck check must never stop the lead wake below.
+    try {
+      await this.d.antiStuck?.();
+    } catch {
+      /* swallowed on purpose */
+    }
     if (!inNightWindow(new Date(now)) || this.d.enabled?.() === false) return undefined;
     const lastSeen = this.d.lastSeen?.();
     // No lead worked since KesherAI started: nothing to carry on (a lead cut off by a restart has its own resume note).

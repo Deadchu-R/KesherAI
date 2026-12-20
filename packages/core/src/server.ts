@@ -945,6 +945,12 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       lastSeen: () => lead.last(),
       enabled: () => config.taskInbox?.leadAutoResume === true,
       wake: (prompt) => lead.restart(prompt),
+      // The stuck-queue question (stuck-queue.ts) is built on every tick; a NEW one is sent to the phone/remote, where the owner answers. Nothing moves by itself.
+      antiStuck: async () => {
+        const before = services.taskInbox?.stuckOpenKey();
+        const q = await services.taskInbox?.stuckQuestion();
+        if (q && q.key !== before) void services.notifier.send({ phone: true, title: "משימות תקועות", body: q.text, path: "#/lead" }).catch(() => undefined);
+      },
       notify: (text) => void services.notifier.send({ phone: true, title: "שיחת הניהול", body: text, path: "#/lead" }).catch(() => undefined),
     });
     services.nightLeadWatchdog.start();

@@ -180,6 +180,14 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     if (typeof model !== "string" || !DISPATCH_MODEL_PATTERN.test(model)) return reply.code(400).send({ error: "model must be a GGUF file name from the models folder." });
     return inbox.dispatchMeasure(model).catch((e) => failed(reply, e));
   });
+  /** The one grouped "stuck queue" question for the lead chat, phone/remote and connector (stuck-queue.ts); `{ question: null }` when nothing is stuck. */
+  app.get("/api/task-inbox/stuck-question", async () => ({ question: (await inbox.stuckQuestion()) ?? null }));
+  /** The owner's answer: `{ answer: "move-all" | "wait" }`. Nothing moves before this. */
+  app.post<{ Body: { answer?: unknown } }>("/api/task-inbox/stuck-answer", async (req, reply) => {
+    const a = req.body?.answer;
+    if (a !== "move-all" && a !== "wait") return reply.code(400).send({ error: "Answer move-all or wait." });
+    return inbox.stuckAnswer(a);
+  });
   /** The dispatcher's decision log (D6): the newest rows first, `?limit=` 1-1000 (default 100). */
   app.get<{ Querystring: { limit?: string } }>("/api/task-inbox/dispatch/log", async (req) => {
     const n = Number(req.query.limit ?? 100);
