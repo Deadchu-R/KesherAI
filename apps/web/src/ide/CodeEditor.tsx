@@ -134,9 +134,9 @@ export default function CodeEditor(p: EditorProps) {
         </div>
       )}
       <Suspense fallback={<div className={`code-editor ${p.className ?? ""}`} />}>
-        <Engine ref={ref} {...p} />
+        <Engine ref={ref} {...p} ghost={nextEdit && !onTouch && nextEdit.doc === p.value ? { edit: nextEdit.edit, onAccept: () => setNextEdit(null), onDismiss: () => setNextEdit(null) } : undefined} />
       </Suspense>
-      {nextEdit && <NextEditSheet path={p.path} doc={nextEdit.doc} edit={nextEdit.edit} onApply={applyNext} onDismiss={() => setNextEdit(null)} />}
+      {nextEdit && onTouch && <NextEditSheet path={p.path} doc={nextEdit.doc} edit={nextEdit.edit} onApply={applyNext} onDismiss={() => setNextEdit(null)} />}
     </div>
   );
 }

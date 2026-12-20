@@ -41,6 +41,45 @@ export function editPreview(doc: string, e: NextEdit, maxLines = 6): { old: stri
   return { old: old.slice(0, maxLines), next: next.slice(0, maxLines) };
 }
 
+/**
+ * Wait before asking for a next edit: 250 ms after a delimiter, 400 ms after anything else.
+ *
+ * @param lastChar - The character just typed.
+ */
+export function ghostDelay(lastChar: string): number {
+  return /[;{}()[\],.:]|\s/.test(lastChar) ? 250 : 400;
+}
+
+/** A text change in Monaco terms (1-based line and column, end exclusive). */
+export interface GhostRange { startLine: number; startColumn: number; endLine: number; endColumn: number; text: string }
+
+/**
+ * The one text change that equals the edit, so applying it is a single undo step.
+ *
+ * @param doc - The current text.
+ * @param e - The edit.
+ * @returns The change, or null when the edit does not fit the text.
+ */
+export function ghostRange(doc: string, e: NextEdit): GhostRange | null {
+  if (applyNextEdit(doc, e) === null) return null;
+  const lines = doc.split("\n");
+  const n = lines.length;
+  const body = e.text;
+  const end = (l: number) => (lines[l - 1] ?? "").length + 1;
+  if (e.endLine < e.startLine) {
+    // Insert before startLine (or after the last line).
+    if (e.startLine > n) return { startLine: n, startColumn: end(n), endLine: n, endColumn: end(n), text: `\n${body}` };
+    return { startLine: e.startLine, startColumn: 1, endLine: e.startLine, endColumn: 1, text: `${body}\n` };
+  }
+  if (body === "") {
+    // Delete whole lines with their line break.
+    if (e.endLine < n) return { startLine: e.startLine, startColumn: 1, endLine: e.endLine + 1, endColumn: 1, text: "" };
+    if (e.startLine > 1) return { startLine: e.startLine - 1, startColumn: end(e.startLine - 1), endLine: n, endColumn: end(n), text: "" };
+    return { startLine: 1, startColumn: 1, endLine: n, endColumn: end(n), text: "" };
+  }
+  return { startLine: e.startLine, startColumn: 1, endLine: e.endLine, endColumn: end(e.endLine), text: body };
+}
+
 /** True when a swipe from (x0,y0) to (x1,y1) is a clear downward one (dismisses the card). */
 export function isSwipeDown(x0: number, y0: number, x1: number, y1: number): boolean {
   const dy = y1 - y0;

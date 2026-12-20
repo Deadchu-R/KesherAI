@@ -6165,3 +6165,7 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .nc-table tbody th { font-weight: 400; width: 44%; }
 .nc-table td { font-variant-numeric: tabular-nums; }
 .native-capture progress { width: 100%; }
+
+/* Ghost diff of a next edit in Monaco: removed lines struck through, added lines in a view zone. */
+.kesher-ghost-del { background: rgba(255, 80, 80, 0.15); text-decoration: line-through; opacity: 0.8; }
+.kesher-ghost-add { white-space: pre; font-family: inherit; background: rgba(80, 200, 120, 0.15); color: inherit; padding-inline-start: 8px; opacity: 0.9; }

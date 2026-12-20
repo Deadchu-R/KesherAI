@@ -6,6 +6,10 @@ import { languageOf } from "./languages";
 import { fileUri, lspLink, registerLspProviders } from "./lsp-client";
 import { registerInlineSuggestions } from "./inline-suggest";
 import { ideLook, onIdeLook, type IdeLook } from "./ide-look";
+import { getLocale, he$ } from "../i18n";
+import { ghostRange } from "./next-edit";
+
+const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 import type { EditorHandle, EditorProps } from "./editor-types";
 
@@ -149,6 +153,60 @@ const MonacoEditor = forwardRef<EditorHandle, EditorProps>(function MonacoEditor
   useEffect(() => {
     ed.current?.updateOptions({ readOnly: !!p.readOnly });
   }, [p.readOnly]);
+
+  // Ghost diff of a next edit: removed lines struck through, added lines in a view zone; Tab applies in one undo step, Esc dismisses.
+  const ghost = useRef(p.ghost);
+  ghost.current = p.ghost;
+  const ghostKey = useRef<monaco.editor.IContextKey<boolean> | null>(null);
+  useEffect(() => {
+    const e = ed.current;
+    if (!e || p.readOnly) return;
+    const key = e.createContextKey("kesherGhost", false);
+    ghostKey.current = key;
+    const accept = () => {
+      const g = ghost.current;
+      const model = e.getModel();
+      const r = g && model ? ghostRange(model.getValue(), g.edit) : null;
+      if (!g || !r) return g?.onDismiss();
+      e.pushUndoStop();
+      e.executeEdits("ghost-diff", [{ range: new monaco.Range(r.startLine, r.startColumn, r.endLine, r.endColumn), text: r.text }]);
+      e.pushUndoStop();
+      g.onAccept();
+    };
+    const c1 = e.addCommand(monaco.KeyCode.Tab, accept, "kesherGhost");
+    const c2 = e.addCommand(monaco.KeyCode.Escape, () => ghost.current?.onDismiss(), "kesherGhost");
+    void c1;
+    void c2;
+    return () => {
+      key.reset();
+      ghostKey.current = null;
+    };
+  }, [p.readOnly]);
+  useEffect(() => {
+    const e = ed.current;
+    const model = e?.getModel();
+    const g = p.ghost;
+    ghostKey.current?.set(!!g);
+    if (!e || !model || !g) return;
+    const { startLine, endLine, text } = g.edit;
+    const last = model.getLineCount();
+    const deleted = endLine >= startLine ? [{ range: new monaco.Range(startLine, 1, Math.min(endLine, last), model.getLineMaxColumn(Math.min(endLine, last))), options: { isWholeLine: true, className: "kesher-ghost-del" } }] : [];
+    const col = e.createDecorationsCollection(deleted);
+    let zone = "";
+    if (text !== "") {
+      const dom = document.createElement("div");
+      dom.className = "kesher-ghost-add";
+      dom.textContent = `${text}\n${L("Tab: החל · Esc: בטל", "Tab: apply · Esc: dismiss")}`;
+      e.changeViewZones((a) => {
+        zone = a.addZone({ afterLineNumber: Math.min(Math.max(endLine, startLine - 1), last), heightInLines: text.split("\n").length + 1, domNode: dom });
+      });
+    }
+    e.revealLineInCenterIfOutsideViewport(Math.min(startLine, last));
+    return () => {
+      col.clear();
+      if (zone) e.changeViewZones((a) => a.removeZone(zone));
+    };
+  }, [p.ghost?.edit.startLine, p.ghost?.edit.endLine, p.ghost?.edit.text, !!p.ghost]);
 
   useImperativeHandle(ref, () => ({
     suggest: () => {

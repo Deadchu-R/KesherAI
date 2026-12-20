@@ -1,8 +1,28 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyNextEdit, editPreview, editStats, isSwipeDown } from "./next-edit";
+import { applyNextEdit, editPreview, editStats, ghostDelay, ghostRange, isSwipeDown, type NextEdit } from "./next-edit";
 
 const doc = "a\nb\nc";
+
+test("ghost diff: the one range gives the same text as the edit; delay by delimiter", () => {
+  const edits: NextEdit[] = [
+    { startLine: 2, endLine: 2, text: "x\ny" },
+    { startLine: 2, endLine: 3, text: "" },
+    { startLine: 3, endLine: 3, text: "" },
+    { startLine: 1, endLine: 3, text: "" },
+    { startLine: 2, endLine: 1, text: "n" },
+    { startLine: 4, endLine: 3, text: "d" },
+  ];
+  for (const e of edits) {
+    const r = ghostRange(doc, e)!;
+    const at = (l: number, c: number) => doc.split("\n").slice(0, l - 1).reduce((s, x) => s + x.length + 1, 0) + c - 1;
+    const out = doc.slice(0, at(r.startLine, r.startColumn)) + r.text + doc.slice(at(r.endLine, r.endColumn));
+    assert.equal(out, applyNextEdit(doc, e), JSON.stringify(e));
+  }
+  assert.equal(ghostRange(doc, { startLine: 9, endLine: 9, text: "z" }), null);
+  assert.equal(ghostDelay(";"), 250);
+  assert.equal(ghostDelay("a"), 400);
+});
 
 test("next edit card: replace, delete, insert and append", () => {
   assert.equal(applyNextEdit(doc, { startLine: 2, endLine: 2, text: "x\ny" }), "a\nx\ny\nc");

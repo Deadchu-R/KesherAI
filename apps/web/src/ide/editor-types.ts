@@ -21,6 +21,8 @@ export interface EditorProps {
   /** Shows "Go to definition" in the toolbar; called with the word at the cursor. */
   onDefinition?: (word: string) => void;
   /** A language server for this file (Rider-like help): its WebSocket, the project folder and the file's full path. */
+  /** A next edit shown as a ghost diff in the editor: Tab applies it in one undo step, Esc dismisses it. */
+  ghost?: { edit: { startLine: number; endLine: number; text: string }; onAccept: () => void; onDismiss: () => void };
   lsp?: { url: string; root: string; file: string; onStatus?: (s: string) => void };
 }
 
