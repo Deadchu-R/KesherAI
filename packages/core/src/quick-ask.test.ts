@@ -244,3 +244,17 @@ test("quick ask: prefer <provider> goes only to that provider at low reasoning (
   assert.ok("error" in parseAsk({ prompt: "x", prefer: "Bad Name!" }));
   assert.ok("error" in parseAsk({ prompt: "x", prefer: "cloud", model: "m" }));
 });
+
+test("quick ask: prefer phone uses a loaded GPU model, never loads it by day, and says why", async () => {
+  const turns: Record<string, ModelTurn> = { "quickask|gpu|m.gguf": turnOf({ text: "gpu" }), "quickask|cpu|s.gguf": turnOf({ text: "cpu" }), "freecloud/auto": turnOf({ text: "cloud" }) };
+  const base = { game: false } as const;
+  const q = (state: { cpu?: { loaded: boolean; allowedToLoad: boolean }; gpu?: { loaded: boolean }; game?: boolean }) =>
+    new QuickAsk(deps({ turns, cloudModels: () => ["freecloud/auto"], phone: async () => ({ state: { ...base, ...state }, cpuId: "quickask|cpu|s.gguf", gpuId: "quickask|gpu|m.gguf" }) }));
+  const ask = { prompt: "x", maxTokens: 10, prefer: "phone" } as const;
+  const gpu = await q({ cpu: { loaded: false, allowedToLoad: false }, gpu: { loaded: true } }).ask(ask);
+  assert.ok(gpu.ok && gpu.text === "gpu" && /GPU model was already loaded/.test(gpu.model));
+  const day = await q({ cpu: { loaded: false, allowedToLoad: false } }).ask(ask);
+  assert.ok(day.ok && day.text === "cloud" && /by day/.test(day.model));
+  const game = await q({ cpu: { loaded: true, allowedToLoad: true }, game: true }).ask(ask);
+  assert.ok(game.ok && game.text === "cloud" && /game/.test(game.model));
+});

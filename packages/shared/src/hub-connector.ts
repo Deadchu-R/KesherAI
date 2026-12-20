@@ -298,7 +298,7 @@ export const ASK_TOOL = {
       system: { type: "string", maxLength: 2000, description: "Optional instructions (up to 2000 characters)." },
       maxTokens: { type: "integer", minimum: 1, maximum: 2000, description: "The longest answer in tokens (default 400)." },
       model: { type: "string", pattern: "^[\\w.:/@-]{1,120}$", description: "Optional: a model of the provider named in prefer (e.g. gpt-6.2-sol for codex, claude-sonnet-5 for ghostcli), or the local model's name with prefer local." },
-      prefer: { type: "string", pattern: "^[a-z][a-z0-9-]{1,39}$", description: "Where it may run (default auto): auto, local, cloud, or one provider by name, low reasoning and its own daily cap: codex, claude, ghostcli, gemini, opencode-go, nvidia-nim, freecloud, fc-mistral, fc-openrouter, fc-cloudflare, fc-zhipu (not antigravity)." },
+      prefer: { type: "string", pattern: "^[a-z][a-z0-9-]{1,39}$", description: "Where it may run (default auto): auto, local, cloud, phone (the CPU model, the GPU model only if already loaded, else a provider; the reason is in the model label), or one provider by name, low reasoning and its own daily cap: codex, claude, ghostcli, gemini, opencode-go, nvidia-nim, freecloud, fc-mistral, fc-openrouter, fc-cloudflare, fc-zhipu (not antigravity)." },
     },
     required: ["prompt"],
     additionalProperties: false,

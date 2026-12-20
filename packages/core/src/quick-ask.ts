@@ -17,6 +17,7 @@
  */
 import type { ModelTurn } from "@kesher/agent";
 import type { ProviderQuota } from "@kesher/shared";
+import { routePhoneQuestion, type PhoneRouteState } from "./phone-route.js";
 
 /**
  * The limits of one ask. The local API's callers (the Bootkeh simulation: 8 players and a storyteller, each with its
@@ -203,6 +204,11 @@ export interface QuickAskDeps {
    * provider, unset: a quick one it picks. Absent: only auto, local and cloud work.
    */
   named?: (provider: string, o: { model?: string; used: number }) => Promise<NamedRunner | { error: string }>;
+  /**
+   * prefer "phone" (r-20261220-19): what is available for a question from the phone ({@link routePhoneQuestion}): the
+   * state, and the registry ids of the CPU and GPU models. Absent: "phone" acts as `cloud`.
+   */
+  phone?: () => Promise<{ state: Omit<PhoneRouteState, "providers">; cpuId?: string; gpuId?: string }>;
   /** How many asks the local model answers at once (its llama.cpp slots); unset: one. */
   localSlots?: (modelId?: string) => number;
   /** The model's turn (model-turn.ts `modelTurnFor`). */
@@ -409,6 +415,23 @@ export class QuickAsk {
   }
 
   /**
+   * The models a phone question may go to ({@link routePhoneQuestion}): the CPU model, the GPU model only when already
+   * loaded, else the cloud list; never a local model while a game runs.
+   *
+   * @returns The models (none: why) and the route's reason.
+   */
+  async pickPhone(): Promise<{ models: Array<{ id: string; local: boolean }>; why?: string; reason: string }> {
+    const p = await this.deps.phone?.().catch(() => undefined);
+    const cloud = [...new Set(this.deps.cloudModels().filter(Boolean))].map((id) => ({ id, local: false }));
+    if (!p) return { models: cloud, reason: "provider", ...(cloud.length ? {} : { why: "No cloud chat model is set up (Settings › Free cloud helpers, or GhostCLI)." }) };
+    const r = routePhoneQuestion({ ...p.state, providers: cloud.length });
+    const local = r.to === "cpu" ? p.cpuId : r.to === "gpu" ? p.gpuId : undefined;
+    // A local choice that fails hands over to the providers (the loop moves on before any text came out).
+    const models = local ? [{ id: local, local: true }, ...cloud] : r.to === "provider" ? cloud : [];
+    return { models, reason: r.reason, ...(models.length ? {} : { why: `No model can answer a phone question now: ${r.reason}.` }) };
+  }
+
+  /**
    * One ask: the first model that answers, within the time limit.
    *
    * @param input - The checked ask.
@@ -417,8 +440,9 @@ export class QuickAsk {
   async ask(input: AskInput): Promise<AskResult> {
     const start = this.now();
     const ms = (): number => Math.max(0, this.now() - start);
-    if (input.prefer !== "auto" && input.prefer !== "local" && input.prefer !== "cloud") return this.askNamed(input, input.prefer, start);
-    const { models, why } = await this.pick(input.prefer, { ...(input.device ? { device: input.device } : {}), ...(input.model ? { model: input.model } : {}) });
+    if (input.prefer !== "auto" && input.prefer !== "local" && input.prefer !== "cloud" && input.prefer !== "phone") return this.askNamed(input, input.prefer, start);
+    const phone = input.prefer === "phone" ? await this.pickPhone() : undefined;
+    const { models, why } = phone ?? await this.pick(input.prefer, { ...(input.device ? { device: input.device } : {}), ...(input.model ? { model: input.model } : {}) });
     if (!models.length) return this.note({ ok: false, error: why ?? "No model can answer now.", ms: ms() });
     // Waiting in line has its own limit; the model's time starts when it takes the ask (Roee 14.12: never refuse, queue).
     const queue = new AbortController();
@@ -454,7 +478,8 @@ export class QuickAsk {
             last = `${m.id} gave an empty answer`;
             continue;
           }
-          return this.note({ ok: true, text, model: m.id, ms: ms() });
+          // The route's reason rides on the "answered by" label (phone questions).
+          return this.note({ ok: true, text, model: phone?.reason ? `${m.id} (${phone.reason})` : m.id, ms: ms() });
         } catch (e) {
           if (ctl.signal.aborted || queue.signal.aborted) break;
           last = ((e as Error).message || "error").slice(0, 160);

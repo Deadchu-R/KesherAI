@@ -1427,6 +1427,21 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       quickSizes.set(hit.path, hit.size);
       return quickIdOf(device, hit.path);
     },
+    // prefer "phone" (r-20261220-19): the CPU model, the GPU model only when already loaded, else a provider.
+    phone: async () => {
+      const game = (services.gameSignal?.blocksLocal() ?? false) || ((await services.gameSignal?.playing())?.length ?? 0) > 0;
+      const inWindow = inAutonomousWindow(new Date(), config.taskInbox.autonomousHours);
+      const cpuLoaded = quickEngines.loaded("cpu");
+      const gpuLoaded = quickEngines.loaded("gpu");
+      const want = config.quickAsk.localModel ? await findGguf(config.quickAsk.localModel) : undefined;
+      if (want) quickSizes.set(want.path, want.size);
+      const allowedToLoad = !!want && quickLocalAllowed({ game, inWindow, bytes: want.size, daytime: config.quickAsk.daytime, largeNow: (config.quickAsk.largeUntil ?? 0) > Date.now() });
+      return {
+        state: { game, ...(want || cpuLoaded ? { cpu: { loaded: !!cpuLoaded, allowedToLoad } } : {}), ...(gpuLoaded ? { gpu: { loaded: true } } : {}) },
+        ...(cpuLoaded ? { cpuId: quickIdOf("cpu", cpuLoaded.path) } : want ? { cpuId: quickIdOf("cpu", want.path) } : {}),
+        ...(gpuLoaded ? { gpuId: quickIdOf("gpu", gpuLoaded.path) } : {}),
+      };
+    },
     cloudModels: () => [`${FREE_POOL_PROVIDER}/auto`, ...(config.activeModels.chat && !isLocalModel(config.activeModels.chat) ? [config.activeModels.chat] : [])],
     // prefer "<provider>" (Roee 14.12: every provider answers quick asks, as Codex does for the Bootkeh simulations).
     named: namedQuick({
