@@ -660,6 +660,7 @@ function rowOf(r: HubInboxTask, kind?: ConnectorKind, extra: Pick<ConnectorTaskR
 function detailOf(r: HubInboxTask, t: InboxTaskView, kind?: ConnectorKind): ConnectorTaskDetail {
   return {
     ...rowOf(r, kind),
+    updatedAt: updatedOf(t),
     title: r.title,
     ...(r.branch ? { branch: r.branch } : {}),
     ...(r.result ? { result: r.result } : {}),

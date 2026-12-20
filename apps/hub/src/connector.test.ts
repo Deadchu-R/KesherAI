@@ -447,6 +447,8 @@ test("kesher_* tools: refused until the PC opts in; then asked sealed, answered 
   assert.equal(badField.isError, true);
   assert.match(badField.text, /Unknown field: colour\. Valid fields: id, state, title/);
   assert.equal((await tool(hub, access, "kesher_task", { taskId: "r-1", fields: ["nope"] })).isError, true);
+  assert.equal((await tool(hub, access, "kesher_task", { taskId: "r-1", since: "soon" })).isError, true);
+  assert.match((await tool(hub, access, "kesher_tasks", { fields: ["id", "updatedAt"] })).text, /^id \| updatedAt\nr-1 \|/);
   // The query was sent to the open socket only, sealed; nothing was queued or kept (KV/D1 stand-in unchanged).
   const q = (sockets.got.get(pc.id) ?? []).find((f): f is Extract<HubFrame, { t: "deliver" }> => f.t === "deliver" && f.env.kind === "connector_query")!;
   assert.equal(q.env.from, "hub");
@@ -567,6 +569,12 @@ test("kesher_* tools: answers are scrubbed again on the hub (keys, e-mails, home
   const all = JSON.stringify(r);
   for (const bad of ["/home/someone", "someone\\\\x", "owner@example.com", "sk-ant-", "kh_abc"]) assert.ok(!all.includes(bad), `${bad} hidden: ${all}`);
   assert.match(r.text, /r-3 \[failed\] Research/);
+  // since on one task: stamped and not newer -> Nothing changed; older -> only the newer steps.
+  fakePc(hub, sockets, pc, () => ({ ok: true, at: 9000, task: { taskId: "r-3", title: "Research", state: "running", executor: "gemini", updatedAt: 6000, stepLog: [{ tool: "read_file", target: "a.ts", at: 1000 }, { tool: "edit_file", target: "b.ts", at: 6000 }] } }));
+  assert.match((await tool(hub, access, "kesher_task", { taskId: "r-3", since: 6000 })).text, /^Nothing changed since 1970-01-01T00:00:06\.000Z\. now=9000 /);
+  const delta = (await tool(hub, access, "kesher_task", { taskId: "r-3", since: 2000 })).text;
+  assert.match(delta, /^Changed since .*: 1 of 2 latest steps are newer\. now=9000 /);
+  assert.ok(delta.includes("edit_file b.ts") && !delta.includes("read_file"), delta);
 });
 
 test("kesher_approvals and kesher_approve: asked of the PC, sealed, scrubbed; bad ids and decisions never leave the hub", async () => {

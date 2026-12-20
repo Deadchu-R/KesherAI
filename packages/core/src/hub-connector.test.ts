@@ -89,6 +89,7 @@ test("connector desk: one task with steps, scrubbed of the home folder and keys"
   const run = await d.answer({ queryId: "q", op: "task", taskId: "r-2" }, true);
   assert.equal(run.task!.steps, 4);
   assert.deepEqual(run.task!.stepLog.map((s) => s.tool), ["read_file", "edit_file"]);
+  assert.equal(run.task!.updatedAt, 1200, "the detail carries updatedAt (newest own time)");
   assert.ok(!JSON.stringify(run).includes(HOME), "home folder hidden");
   const done = await d.answer({ queryId: "q", op: "task", taskId: "r-3" }, true);
   assert.ok(done.task!.result && !done.task!.result.includes("sk-ant-") && !done.task!.result.includes(HOME), done.task!.result);
