@@ -30,3 +30,12 @@ test("result file: status and note are read back", () => {
   assert.equal(parseResultFile("---\nstatus: running\n---\n"), undefined);
   assert.equal(parseResultFile("no frontmatter"), undefined);
 });
+
+test("cap: a task closed in the last 3 days is dropped only after older closed ones (r-20261220-10)", () => {
+  const now = Date.UTC(2026, 11, 20);
+  const fresh = { id: "fresh", status: "done", endedAt: now - 3_600_000 } as InboxTaskView;
+  const old = { id: "old", status: "done", endedAt: now - 10 * 86_400_000 } as InboxTaskView;
+  const r = capTasks([fresh, old, task("w", "waiting")], 2, now);
+  assert.deepEqual(r.dropped.map((t) => t.id), ["old"]);
+  assert.deepEqual(capTasks([fresh, task("w", "waiting")], 1, now).dropped.map((t) => t.id), ["fresh"]);
+});

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dispatchConfigOf, idDate, lineOrder, lineReason, orderFactors, orderQueue, type OrderInput } from "./dispatch-order.js";
-import { categoryOf } from "./task-category.js";
+import { categoryOf, TASK_CATEGORY_NAMES } from "./task-category.js";
 
 const NOW = Date.UTC(2026, 10, 29, 12);
 const H = 3_600_000;
@@ -76,7 +76,7 @@ test("lineOrder: a new 0a task added after 200 waiting redesign (16) tasks is ne
   assert.equal(line.length, 201);
 });
 
-test("lineOrder: taps, then urgent whatever the category, then category, the dispatcher's rank, the oldest; no category last", () => {
+test("lineOrder: taps, then category (urgent only inside its category), then the dispatcher's rank, the oldest; no category last", () => {
   const line = lineOrder([
     { id: "none-old", addedAt: NOW - 99 * H },
     { id: "c9-old", category: "9", addedAt: NOW - 50 * H },
@@ -87,11 +87,11 @@ test("lineOrder: taps, then urgent whatever the category, then category, the dis
     { id: "future-urgent", category: "future", urgent: true, addedAt: NOW },
     { id: "redesign-tapped", category: "redesign", tapped: true, addedAt: NOW },
   ]);
-  assert.deepEqual(line.map((t) => t.id), ["redesign-tapped", "future-urgent", "c0a-ranked", "c0a-old", "c0a-new", "c0b", "c9-old", "none-old"]);
+  assert.deepEqual(line.map((t) => t.id), ["redesign-tapped", "c0a-ranked", "c0a-old", "c0a-new", "c0b", "c9-old", "future-urgent", "none-old"]);
 });
 
 test("lineReason: the place and why, in Hebrew and English", () => {
   assert.equal(lineReason({ id: "a", category: "0a" }, 1, "GhostCLI").en, "Next in GhostCLI's line: category 0a autonomy");
-  assert.equal(lineReason({ id: "a", category: "redesign", urgent: true }, 3, "Claude Code").en, "#3 in Claude Code's line: urgent");
+  assert.equal(lineReason({ id: "a", category: "redesign", urgent: true }, 3, "Claude Code").en, "#3 in Claude Code's line: category redesign " + TASK_CATEGORY_NAMES.redesign.en + ", urgent");
   assert.match(lineReason({ id: "a" }, 2, "GhostCLI").he, /בלי קטגוריה/);
 });
