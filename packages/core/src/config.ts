@@ -920,6 +920,8 @@ export const KesherConfigSchema = z.object({
   apiKeys: z.array(z.object({ id: z.string(), name: z.string(), hash: z.string(), prefix: z.string(), createdAt: z.string(), lastUsedAt: z.string().optional(), uses: z.number().optional() })).default([]),
   /** Ask apps on this computer for a key too (by default only other devices need one). */
   apiAuth: z.object({ requireKeyLocally: z.boolean().default(false) }).prefault({}),
+  /** The phone gateway (phone-gateway.ts): virtual models `kesher-auto` / `kesher-vision` on /v1 for Mika. Off by default; while on, /v1 needs a key from every caller. */
+  phoneGateway: z.object({ enabled: z.boolean().default(false), perMinute: z.number().int().min(1).max(600).default(30) }).prefault({}),
   /** Download speed limit in megabytes per second (0: none). */
   downloadLimitMBps: z.number().min(0).default(0),
   /** How many downloads run at the same time (the rest wait in the queue, which the Downloads page can reorder). */

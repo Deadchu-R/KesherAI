@@ -90,7 +90,7 @@ export function setupRemoteAccess(app: FastifyInstance, p: { paths: DataPaths; c
   // Watches' keys: hashed, the list sealed with the system's protection (watch-tokens.ts), read in watchPairingRoutes.
   const watchTokens = new WatchTokens(join(paths.root, "watch-tokens.json"));
   if (features.remote) {
-    registerRemoteAuth(app, () => config.remote.token, { verify: (k) => apiKeys.verify(k), requireLocally: () => config.apiAuth.requireKeyLocally }, (r) => accessLog.note(r), {
+    registerRemoteAuth(app, () => config.remote.token, { verify: (k) => apiKeys.verify(k), requireLocally: () => config.apiAuth.requireKeyLocally || config.phoneGateway.enabled }, (r) => accessLog.note(r), {
       find: (k) => deviceKeys.find(k),
       seen: (d, a) => deviceKeys.seen(d as DeviceKey, a),
       devicesOnly: () => config.remote.anywhereDevicesOnly,

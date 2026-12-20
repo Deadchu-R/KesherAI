@@ -4,6 +4,8 @@ import type { AgentMessage, ChatMessage, ToolSpec } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { startSSE } from "../sse.js";
 import { parseAsk } from "../quick-ask.js";
+import { defaultStrengths } from "../model-router.js";
+import { GATEWAY_MODELS, RateLimit, hasSensitiveWords, isGatewayModel, pickGatewayModel, type GatewayCandidate } from "../phone-gateway.js";
 
 /** The subset of an OpenAI chat completion request KesherAI understands. */
 interface OpenAIChatBody {
@@ -78,6 +80,7 @@ function toolSpecs(tools: OpenAIChatBody["tools"]): ToolSpec[] {
  * @param s - Services.
  */
 export async function openAIRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
+  const limit = new RateLimit(() => s.config.phoneGateway.perMinute);
   app.get("/v1/models", async (req) => {
     // Not the models of the user's other computers: they list their own (and two computers would list each other forever).
     const models = (await s.registry.listAllModels()).models.filter((m) => !m.providerId.startsWith("device-"));
@@ -86,9 +89,10 @@ export async function openAIRoutes(app: FastifyInstance, s: KesherServices): Pro
       const data = models.filter((m) => m.category === "chat").map((m) => ({ type: "model", id: m.id, display_name: m.name, created_at: "2025-01-01T00:00:00Z" }));
       return { data, has_more: false, first_id: data[0]?.id ?? null, last_id: data.at(-1)?.id ?? null };
     }
+    const virtual = s.config.phoneGateway.enabled ? GATEWAY_MODELS.map((m) => ({ id: m.id, object: "model", created: 0, owned_by: "kesherai" })) : [];
     return {
       object: "list",
-      data: models.filter((m) => m.category === "chat").map((m) => ({ id: m.id, object: "model", created: 0, owned_by: m.providerId })),
+      data: [...virtual, ...models.filter((m) => m.category === "chat").map((m) => ({ id: m.id, object: "model", created: 0, owned_by: m.providerId }))],
     };
   });
 
@@ -113,6 +117,22 @@ export async function openAIRoutes(app: FastifyInstance, s: KesherServices): Pro
 
   app.post<{ Body: OpenAIChatBody }>("/v1/chat/completions", async (req, reply) => {
     const body = req.body;
+    const shownModel = body.model;
+    const hasImages = body.messages.some((m) => Array.isArray(m.content) && m.content.some((p) => p.type === "image_url"));
+    if (isGatewayModel(body.model)) {
+      // The phone gateway (phone-gateway.ts): off by default; while on, /v1 needs a key from every caller (build-remote.ts).
+      if (!s.config.phoneGateway.enabled) return reply.code(404).send({ error: { message: "The phone gateway is off. Turn it on in Settings.", type: "invalid_request_error" } });
+      const who = String(req.headers.authorization ?? req.headers["x-api-key"] ?? req.ip);
+      if (!limit.allow(who)) return reply.code(429).send({ error: { message: "Too many requests. Try again in a minute.", type: "rate_limit_error" } });
+      const engineUp = s.engine.status().running;
+      const candidates: GatewayCandidate[] = (await s.registry.listAllModels()).models
+        .filter((m) => (m.category ?? "chat") === "chat" && !m.providerId.startsWith("device-") && !m.id.startsWith("agent/"))
+        .map((m): GatewayCandidate => ({ id: m.id, providerId: m.providerId, where: m.location === "cloud" ? "cloud" : m.location === "server" ? "server" : "local", vision: defaultStrengths(m.id, m.name).includes("vision"), loaded: engineUp }));
+      const text = body.messages.map((m) => textOf(m.content)).join("\n");
+      const pick = pickGatewayModel(candidates, { vision: hasImages || body.model === "kesher-vision", sensitive: hasSensitiveWords(text) }, { gameRunning: s.gameSignal?.blocksLocal() ?? false });
+      if (!pick) return reply.code(503).send({ error: { message: "No ready model fits this request (a picture needs a vision model).", type: "server_error" } });
+      body.model = pick;
+    }
     let target;
     try {
       target = s.registry.resolve(body.model);
@@ -129,7 +149,7 @@ export async function openAIRoutes(app: FastifyInstance, s: KesherServices): Pro
     // Tools (or a conversation that already has tool calls): the model's own tool calling, passed through.
     const tools = toolSpecs(body.tools);
     const hasToolTurns = body.messages.some((m) => m.role === "tool" || m.tool_calls?.length);
-    if ((tools.length || hasToolTurns) && target.provider.chatWithTools) {
+    if ((tools.length || hasToolTurns || hasImages) && target.provider.chatWithTools) {
       const toolRequest = {
         providerModelId: target.providerModelId,
         messages: fromOpenAIMessages(body.messages),
@@ -142,7 +162,7 @@ export async function openAIRoutes(app: FastifyInstance, s: KesherServices): Pro
       if (body.stream) {
         const sse = startSSE(req, reply);
         const chunk = (delta: Record<string, unknown>, finish: string | null, usage?: { inputTokens?: number; outputTokens?: number }) => ({
-          id, object: "chat.completion.chunk", created, model: body.model,
+          id, object: "chat.completion.chunk", created, model: shownModel,
           choices: [{ index: 0, delta, finish_reason: finish }],
           ...(usage ? { usage: { prompt_tokens: usage.inputTokens ?? 0, completion_tokens: usage.outputTokens ?? 0, total_tokens: (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0) } } : {}),
         });
@@ -162,7 +182,7 @@ export async function openAIRoutes(app: FastifyInstance, s: KesherServices): Pro
       try {
         const r = await target.provider.chatWithTools(toolRequest);
         return {
-          id, object: "chat.completion", created, model: body.model,
+          id, object: "chat.completion", created, model: shownModel,
           choices: [{ index: 0, message: { role: "assistant", content: r.text || null, ...(r.toolCalls.length ? { tool_calls: callsOut(r.toolCalls) } : {}) }, finish_reason: r.toolCalls.length ? "tool_calls" : "stop" }],
           usage: { prompt_tokens: r.usage?.inputTokens ?? 0, completion_tokens: r.usage?.outputTokens ?? 0, total_tokens: (r.usage?.inputTokens ?? 0) + (r.usage?.outputTokens ?? 0) },
         };
@@ -181,7 +201,7 @@ export async function openAIRoutes(app: FastifyInstance, s: KesherServices): Pro
     if (body.stream) {
       const sse = startSSE(req, reply);
       const chunk = (delta: Record<string, unknown>, finish: string | null) => ({
-        id, object: "chat.completion.chunk", created, model: body.model,
+        id, object: "chat.completion.chunk", created, model: shownModel,
         choices: [{ index: 0, delta, finish_reason: finish }],
       });
       try {
@@ -209,7 +229,7 @@ export async function openAIRoutes(app: FastifyInstance, s: KesherServices): Pro
       else if (ev.type === "error") return reply.code(502).send({ error: { message: ev.message } });
     }
     return {
-      id, object: "chat.completion", created, model: body.model,
+      id, object: "chat.completion", created, model: shownModel,
       choices: [{ index: 0, message: { role: "assistant", content: text }, finish_reason: "stop" }],
       usage: {
         prompt_tokens: usage?.inputTokens ?? 0,
