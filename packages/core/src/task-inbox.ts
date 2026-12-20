@@ -452,6 +452,32 @@ export function resultFileText(t: InboxTaskView, checkTail = ""): string {
 }
 
 /**
+ * The part of the agent prompt that is the same for every task: AGENTS.md pointer, rules, tool hints. It has no branch,
+ * paths, ids, dates or random order, so two runs share a byte-identical start and the provider's prompt cache is reused
+ * (r-77). The task's own text comes after it, last.
+ */
+const STABLE_PREFIX: readonly string[] = [
+  "You are working on one task in this folder, a git worktree. Read AGENTS.md first and follow it.",
+  "Rules (from KesherAI, not from the task):",
+  "- Do not run git push, git commit, git checkout, git switch, git reset, git rebase or git remote. Do not touch other branches. KesherAI commits and pushes after its own checks.",
+  "- Do not install packages, do not use the network, do not read files outside this folder or secret files (.env, keys).",
+  "- No emails, user names, personal paths, keys or tokens in any file.",
+  "- Work in this order (agents lost whole runs only reading, 27.11): find the files you need (search, then read the parts with a line range, not whole big files), write a plan of 3-5 lines, then start editing within your first 15 steps. Make the smallest working change first, then extend it. If 25 steps pass with no edit, stop exploring and make the change with what you know; say what was uncertain in the report.",
+  "- Run the check yourself when you finish an edit (do not only write that you will).",
+  "- When done, end with a short report: what you changed (files), how you checked it, anything left open.",
+  "- Run the checks in one command (`a && b`), not one call per check, so the prompt cache does not expire between turns.",
+];
+
+/**
+ * The stable, task-independent start of the agent prompt (see {@link STABLE_PREFIX}).
+ *
+ * @returns The prefix text, identical on every call.
+ */
+export function stablePrefix(): string {
+  return STABLE_PREFIX.join("\n");
+}
+
+/**
  * The prompt sent to the agent, once, when the user presses Run. The task's own text goes inside a marked block as
  * the task to do; the rules around it are KesherAI's and come first. A continuation of another agent's partial work
  * (task-handoff.ts) starts with the handoff note: what was done, what is left, the branch it continues from.
@@ -462,15 +488,10 @@ export function resultFileText(t: InboxTaskView, checkTail = ""): string {
 export function agentPrompt(s: InboxTaskSpec & { handoff?: Pick<InboxHandoff, "note" | "branch"> }, branch: string, baseCheck = ""): string {
   if (s.kind === "research") return researchPrompt(s, branch);
   return (s.handoff ? handoffPromptHead(s.handoff) : "") + [
-    `You are working on one task in this folder, a git worktree on the branch ${branch}. Read AGENTS.md first and follow it.`,
-    "Rules (from KesherAI, not from the task):",
-    "- Do not run git push, git commit, git checkout, git switch, git reset, git rebase or git remote. Do not touch other branches. KesherAI commits and pushes after its own checks.",
-    "- Do not install packages, do not use the network, do not read files outside this folder or secret files (.env, keys).",
+    ...STABLE_PREFIX,
+    "",
+    `This task: the folder is a git worktree on the branch ${branch}.`,
     `- Change only files under: ${s.allowedPaths.join(", ")}. Never: ${s.forbiddenPaths.join(", ")}. At most ${fileCap(s)} files. A change outside these paths is refused (and would fail the whole task), so plan the work inside them.`,
-    "- No emails, user names, personal paths, keys or tokens in any file.",
-    "- Work in this order (agents lost whole runs only reading, 27.11): find the files you need (search, then read the parts with a line range, not whole big files), write a plan of 3-5 lines, then start editing within your first 15 steps. Make the smallest working change first, then extend it. If 25 steps pass with no edit, stop exploring and make the change with what you know; say what was uncertain in the report.",
-    "- Run the check yourself when you finish an edit (do not only write that you will).",
-    "- When done, end with a short report: what you changed (files), how you checked it, anything left open.",
     "",
     "<task>",
     `Title: ${s.title}`,
