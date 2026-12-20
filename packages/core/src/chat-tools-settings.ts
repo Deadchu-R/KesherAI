@@ -64,6 +64,7 @@ export const SETTABLE: Record<string, Settable> = {
   "taskInbox.claude.maxTurns": int("Claude Code: the most turns one task run may take (default 80); a run past it is stopped.", 5, 500),
   "taskInbox.claude.maxTokens": int("Claude Code: the most tokens one task run may use, cache reads included (0 = no cap); a run past it is stopped.", 0, 2_000_000_000),
   "taskInbox.claude.sameFailureStop": int("Claude Code: stop a task run when the same check fails this many times with the same error (default 2; 0 = off) and ask for a narrower task.", 0, 10),
+  "taskInbox.claude.cheapSmall": bool("Run small Claude Code tasks (docs only, style, one file) on the small Claude model at low effort (default on). משימות קטנות על מודל Claude קטן."),
   "taskInbox.codex.model": codexModel(`Codex task model (default ${CODEX_DEFAULTS.model}; empty uses the CLI default). מודל Codex למשימות.`, (v) => /^[\w.:/-]{1,80}$/.test(v)),
   "taskInbox.codex.effort": codexEffort(`Codex task reasoning (low, medium, high; default ${CODEX_DEFAULTS.effort}). רמת חשיבה למשימות Codex.`),
   "taskInbox.codex.askModel": codexModel("Codex quick-answer model (empty uses the task model). מודל Codex לתשובות מהירות.", isCodexModel),

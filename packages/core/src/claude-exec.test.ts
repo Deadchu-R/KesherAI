@@ -280,3 +280,10 @@ test("ClaudeCapWatch stops after the same check fails the same way twice", () =>
   o.feed({ kind: "step", id: "c", step: { tool: "Bash", args: { command: "ls nope" } } });
   assert.equal(o.feed({ kind: "toolResult", id: "c", error: "x" }), undefined, "only the inbox's check commands count");
 });
+
+test("claudeArgs passes --effort only for a known level", () => {
+  const base = { settings: "s.json", commands: [] as string[] };
+  assert.ok(claudeArgs({ ...base, effort: "low" }).join(" ").includes("--effort low"));
+  assert.ok(!claudeArgs({ ...base, effort: "bogus" }).includes("--effort"));
+  assert.ok(!claudeArgs(base).includes("--effort"));
+});
