@@ -251,10 +251,66 @@ export function claudeArgs(o: { settings: string; commands: readonly string[]; m
 /** One thing a run's stream said, in KesherAI's terms. */
 export type ClaudeEvent =
   | { kind: "init"; model?: string }
-  | { kind: "step"; step: AgentStep }
+  | { kind: "step"; step: AgentStep; id?: string }
   | { kind: "text"; text: string }
+  | { kind: "usage"; id: string; tokens: number }
+  | { kind: "toolResult"; id: string; error?: string }
   | { kind: "limit"; window?: string; used?: number; resetsAt?: number; status?: string }
   | { kind: "result"; ok: boolean; text: string; subtype?: string; tokens?: number; use?: ClaudeUse };
+
+/** Per-task caps of one Claude Code run (Settings › Task inbox › Claude Code); 0 turns them off (turns fall back to {@link CLAUDE_MAX_TURNS}). */
+export interface ClaudeCaps { maxTurns: number; maxTokens: number; sameFailureStop: number }
+
+/** What a run must be stopped for, and the note the task row shows (in English; the phone shows it as is). */
+export interface ClaudeCapStop { kind: "tokens" | "failure"; note: string }
+
+/**
+ * Watches one run's stream for the two caps KesherAI sets itself (the turn cap is Claude Code's own `--max-turns`):
+ * the run's total tokens, cache reads included, and the same check command failing the same way again.
+ */
+export class ClaudeCapWatch {
+  private readonly seen = new Set<string>();
+  private readonly calls = new Map<string, string>();
+  private readonly fails = new Map<string, number>();
+  /** Tokens so far, cache reads included. */
+  total = 0;
+
+  /**
+   * @param caps - The caps.
+   * @param commands - The inbox's allowed check commands; only a failing Bash command that starts with one counts as a check.
+   */
+  constructor(private readonly caps: ClaudeCaps, private readonly commands: readonly string[]) {}
+
+  /**
+   * Feeds one event.
+   *
+   * @param e - What the stream said.
+   * @returns Why the run must stop now (undefined: carry on).
+   */
+  feed(e: ClaudeEvent): ClaudeCapStop | undefined {
+    if (e.kind === "usage") {
+      if (this.seen.has(e.id)) return undefined;
+      this.seen.add(e.id);
+      this.total += e.tokens;
+      if (this.caps.maxTokens > 0 && this.total >= this.caps.maxTokens) return { kind: "tokens", note: `Stopped at the token cap (${this.total.toLocaleString("en-US")} of ${this.caps.maxTokens.toLocaleString("en-US")} tokens, cache reads included). Split the task into a narrower one, or raise the cap in Settings › Task inbox › Claude Code.` };
+      return undefined;
+    }
+    if (e.kind === "step" && e.id && e.step.tool === "Bash") {
+      const cmd = String((e.step.args as { command?: unknown } | undefined)?.command ?? "").trim();
+      if (cmd && this.commands.some((c) => c.trim() && cmd.startsWith(c.trim()))) this.calls.set(e.id, cmd.replace(/\s+/g, " ").slice(0, 200));
+      return undefined;
+    }
+    if (e.kind !== "toolResult" || !e.error || !this.caps.sameFailureStop) return undefined;
+    const cmd = this.calls.get(e.id);
+    if (!cmd) return undefined;
+    // Numbers (times, counts, line numbers) differ between runs of the same failure.
+    const key = `${cmd}\n${e.error.replace(/\d+/g, "#").replace(/\s+/g, " ").slice(0, 400)}`;
+    const n = (this.fails.get(key) ?? 0) + 1;
+    this.fails.set(key, n);
+    if (n >= this.caps.sameFailureStop) return { kind: "failure", note: `Stopped: the check "${cmd.slice(0, 80)}" failed ${n} times with the same error. Ask for a narrower task, or fix the cause and run it again.` };
+    return undefined;
+  }
+}
 
 /** An epoch in seconds or milliseconds, as milliseconds (undefined when it is not a number). */
 const epochMs = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v > 0 ? (v < 1e12 ? v * 1000 : v) : undefined);
@@ -278,8 +334,23 @@ export function parseClaudeLine(line: string): ClaudeEvent[] {
     const content = (j.message as { content?: unknown } | undefined)?.content;
     const out: ClaudeEvent[] = [];
     for (const c of Array.isArray(content) ? (content as Array<Record<string, unknown>>) : []) {
-      if (c.type === "tool_use" && typeof c.name === "string") out.push({ kind: "step", step: { tool: c.name, args: c.input } });
+      if (c.type === "tool_use" && typeof c.name === "string") out.push({ kind: "step", step: { tool: c.name, args: c.input }, ...(typeof c.id === "string" ? { id: c.id } : {}) });
       else if (c.type === "text" && typeof c.text === "string" && c.text.trim()) out.push({ kind: "text", text: c.text });
+    }
+    // The turn's whole usage (cache reads included), once per message id: the cap watch sums it while the run goes on.
+    const m = j.message as { id?: unknown; usage?: unknown } | undefined;
+    const use = resultUse(m?.usage);
+    if (use && typeof m?.id === "string") out.push({ kind: "usage", id: m.id, tokens: use.input + use.cacheRead + use.cacheWrite + use.output });
+    return out;
+  }
+  if (j.type === "user") {
+    // A tool's answer: the check commands that fail are what the cap watch counts.
+    const content = (j.message as { content?: unknown } | undefined)?.content;
+    const out: ClaudeEvent[] = [];
+    for (const c of Array.isArray(content) ? (content as Array<Record<string, unknown>>) : []) {
+      if (c.type !== "tool_result" || typeof c.tool_use_id !== "string") continue;
+      const raw = Array.isArray(c.content) ? (c.content as Array<{ text?: unknown }>).map((x) => (typeof x.text === "string" ? x.text : "")).join("\n") : typeof c.content === "string" ? c.content : "";
+      out.push({ kind: "toolResult", id: c.tool_use_id, ...(c.is_error === true ? { error: raw.slice(0, 2000) || "error" } : {}) });
     }
     return out;
   }

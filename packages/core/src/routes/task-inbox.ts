@@ -669,6 +669,15 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         };
         n("fiveHourMax", 10, 100);
         n("weekMax", 10, 100);
+        const cap = (k: "maxTurns" | "maxTokens" | "sameFailureStop", min: number, max: number) => {
+          if (o[k] === undefined) return;
+          const v = Number(o[k]);
+          if (!Number.isInteger(v) || v < min || v > max) throw new Error(`The Claude Code ${k} must be ${min}–${max}.`);
+          cl[k] = v;
+        };
+        cap("maxTurns", 5, 500);
+        cap("maxTokens", 0, 2_000_000_000);
+        cap("sameFailureStop", 0, 10);
         if (o.model !== undefined) {
           const m = String(o.model).trim();
           if (m.length > 80 || !/^[\w.:[\]-]*$/.test(m)) throw new Error("The Claude model name has odd characters.");

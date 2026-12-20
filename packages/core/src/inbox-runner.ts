@@ -29,7 +29,7 @@ import { heavyGate } from "./heavy-gate.js";
 import { localRuns } from "./local-runs.js";
 import { UsageLog, baselineOf, overBaseline, type UsageEntry } from "./usage-log.js";
 import { findSavings } from "./savings.js";
-import type { ClaudeEvent, ClaudeRunEnd } from "./claude-exec.js";
+import { ClaudeCapWatch, type ClaudeEvent, type ClaudeRunEnd } from "./claude-exec.js";
 import { limitsFor, parseReview, parseWatchVerdict, reviewPrompt, rescuePrompt, RunGuard, RunWatch, stopNote, watchdogPrompt, type AgentStep, type GuardHooks, type StopReason } from "./agent-watch.js";
 import { retryAfterMs } from "./free-cloud.js";
 import { nextUtcMidnight, type FreeUsage } from "./openrouter-free.js";
@@ -194,7 +194,7 @@ export interface TaskInboxDeps {
   claude?: {
     check: () => Promise<Pick<ClaudeState, "installed" | "version" | "loggedIn" | "account" | "plan">>;
     quota: () => Promise<ClaudeQuota | undefined>;
-    run: (o: { worktree: string; prompt: string; model: string; commands: readonly string[]; signal: AbortSignal; onEvent: (e: ClaudeEvent) => void; attach: (send: (text: string) => Promise<void>) => void }) => Promise<ClaudeRunEnd>;
+    run: (o: { worktree: string; prompt: string; model: string; maxTurns?: number; commands: readonly string[]; signal: AbortSignal; onEvent: (e: ClaudeEvent) => void; attach: (send: (text: string) => Promise<void>) => void }) => Promise<ClaudeRunEnd>;
   };
   /**
    * OpenAI Codex CLI on this PC (codex-exec.ts; absent: none can run), signed in with the user's ChatGPT plan. `check`:
@@ -836,7 +836,7 @@ export class TaskInbox {
 
   /** The Claude Code settings, with the defaults filled in. */
   private get cs(): ClaudeSettings {
-    return this.s.claude ?? CLAUDE_DEFAULTS;
+    return { ...CLAUDE_DEFAULTS, ...this.s.claude };
   }
 
   /** Today's Claude Code count (UTC); a usage limit's end stays across the day. */
@@ -4285,7 +4285,7 @@ export class TaskInbox {
     if (t.cutOff) await this.salvageCut(this.repo(), t).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not save the cut-off run's work: ${(e as Error).message.slice(0, 200)}`));
     const repo = this.repo();
     // Stop works from here on (also while the worktree is made and the packages are installed).
-    const run: { id: string; ctl: AbortController; why?: "stop" | StopReason } = { id: t.id, ctl: new AbortController() };
+    const run: { id: string; ctl: AbortController; why?: "stop" | StopReason; cap?: string } = { id: t.id, ctl: new AbortController() };
     this.claudeStop = run;
     t.status = "running";
     t.note = "Starting…";
@@ -4332,12 +4332,14 @@ export class TaskInbox {
       signal: run.ctl.signal,
     });
     let out: ClaudeRunEnd;
+    const capWatch = new ClaudeCapWatch(cs, this.s.commands);
     try {
       if (run.ctl.signal.aborted) throw new Error("Stopped before Claude Code started.");
       out = await c.run({
         worktree: wt.path,
         prompt,
         model: cs.model,
+        maxTurns: cs.maxTurns,
         commands: this.s.commands,
         signal: run.ctl.signal,
         attach: (fn) => {
@@ -4345,6 +4347,12 @@ export class TaskInbox {
         },
         onEvent: (e) => {
           if (e.kind === "init" && e.model) t.modelUsed = `Claude Code · ${e.model}`;
+          const capped = capWatch.feed(e);
+          if (capped && !run.cap && !run.why) {
+            run.cap = capped.note;
+            this.log(t, "stop", "warning", { requests: t.steps ?? 0 }, capped.note);
+            run.ctl.abort();
+          }
           if (e.kind !== "step") return;
           t.steps = (t.steps ?? 0) + 1;
           guard.step(e.step);
@@ -4375,8 +4383,10 @@ export class TaskInbox {
       why = `Claude's usage limit was reached; it can run again at ${new Date(until).toISOString()}${out.limit!.until || full.length ? "" : " (estimated)"}.`;
     } else if (run.why === "stop") why = USER_STOP;
     else if (run.why) why = this.stopText(t, run.why);
+    else if (run.cap) why = run.cap;
+    else if (out.result?.subtype === "error_max_turns") why = `Stopped at the turn cap (${cs.maxTurns} turns). Split the task into a narrower one, or raise the cap in Settings › Task inbox › Claude Code.`;
     else if (!out.result?.ok) why = `Claude Code failed: ${(out.result?.text || out.stderr || `exit code ${out.code}`).slice(0, 300)}`;
-    await this.finish(t, wt.path, baseSha, repo, !!out.result?.ok && !run.why && !limited, why, limited ? "deferred-quota" : undefined, limited);
+    await this.finish(t, wt.path, baseSha, repo, !!out.result?.ok && !run.why && !run.cap && !limited, why, limited ? "deferred-quota" : undefined, limited);
   }
 
   // ---- Codex: OpenAI Codex CLI on this PC (the ChatGPT Plus trial, 14.12; codex-exec.ts, docs/CODEX_TRIAL.md) ----

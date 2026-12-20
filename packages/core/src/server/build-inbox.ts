@@ -334,7 +334,7 @@ export function claudeCode(p: { root: string }): NonNullable<TaskInboxDeps["clau
       return runClaude({
         cli: c,
         cwd: o.worktree,
-        args: claudeArgs({ settings: f.settings, commands: o.commands, model: o.model }),
+        args: claudeArgs({ settings: f.settings, commands: o.commands, model: o.model, maxTurns: o.maxTurns }),
         prompt: o.prompt,
         env: claudeEnv(process.env),
         signal: o.signal,
