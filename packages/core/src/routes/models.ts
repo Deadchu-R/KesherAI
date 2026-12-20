@@ -17,6 +17,7 @@ import { EDITOR, HEAVY_FOLDERS, HeavyFolder, enginesRunning, stopProcesses, sugg
 import { engineRoutes } from "./engine.js";
 import { moeTuneRoutes } from "./moe-tune.js";
 import { modelJobRoutes } from "./model-jobs.js";
+import { modelCodeRoutes } from "./model-code.js";
 
 /** The one move of the models folder that may run at a time. */
 const mover = new ModelsMove();
@@ -473,4 +474,5 @@ export async function modelRoutes(app: FastifyInstance, s: KesherServices): Prom
   await engineRoutes(app, s);
   await moeTuneRoutes(app, s);
   await modelJobRoutes(app, s);
+  await modelCodeRoutes(app, s);
 }

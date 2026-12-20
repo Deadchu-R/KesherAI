@@ -6002,3 +6002,20 @@ provider facts below are from earlier knowledge and must be re-checked before re
   every 5 min, resumable from the inbox save, task state `waiting-batch`, sensitive tasks never sent); counters
   `batchTokens` / `batchSavedUsd` on the "Batch API" quota row; `packages/shared/src/boomerang.ts` used by `delegate`
   parts with `return: "summary"`. Batched research has no web search (one answer from the model), the report says so.
+
+## 2026-12-20: 3D modelling as code by the agent, with GeoMeshy (build note, branch r-20261220-21-3d-geomeshy-r2)
+
+Language and weight: English notes; the Hebrew strings of the screen below go in with the screen.
+Sources were not re-fetched in this run (no network); the GeoMeshy facts are from the task text (Roee, 20.12), the rest is general knowledge, to check before the screen is built.
+
+**GeoMeshy's loop** (MIT, Python package `meshcraft`, numpy + pillow): the model is Python code with `build() -> mesh`; a fixed-view render sheet (PNG) is made; JSON measurement checks run; a critique step reads sheet and numbers; the code is changed and the loop repeats; export to GLB / OBJ / STL / HTML. Optional three.js PBR render in headless Chrome/Edge (the only heavy part; not needed for the loop).
+
+**Competitors**: Blender MCP (agent drives a full Blender: strong, but Blender is a ~300 MB install and a GUI process); Meshy / Tripo (text/image to mesh in the cloud: organic shapes, no exact measures, paid, no code to iterate on); CadQuery / OpenSCAD agents (code to exact solids, the agent loop needs a render of the result to see mistakes: the same loop as GeoMeshy).
+
+**Lightest runtime per part**: (1) JS in a `node:vm` sandbox with a few primitives + a software rasteriser in TypeScript: nothing to install, ms per round, good for props made of boxes/cylinders/spheres. (2) GeoMeshy (Python venv + numpy/pillow, no GPU): richer geometry, installed on first use only. (3) OpenSCAD / CadQuery / Blender: heaviest, only if the user asks.
+
+**Built (packages/core)**: `model-code.ts` (sandbox, primitives, 4-view sheet, measurements and checks, PNG encoder, GLB/OBJ/STL export, `runModelLoop`, `ensureGeoMeshy` pinned at 0.1.0 into its own venv, only on first use, refused while a game runs) and `routes/model-code.ts` (`POST /api/model-code/round`, `GET /api/model-code/geomeshy`, `POST /api/model-code/geomeshy/install`, local only). Tested in `model-code.test.ts` (a table prop is built over 3 rounds, rendered, measured, exported as valid GLB).
+
+**Design (screen, before building; 390px first)**: "Model as code" page in the 3D editor: top, the render sheet (2x2 views, full width); under it the measurement checks as pass/fail rows; under that the agent's steps (live, from the same round calls); buttons "Iterate" (sends a note to the agent) and "Approve" (exports and opens in the 3D editor, UVs by xatlas). Same layout on desktop with the code beside the sheet. Hebrew and English strings via i18n; RTL checked.
+
+**Left open**: the web screen and the chat tool that lets the agent call a round; GeoMeshy's own `meshcraft` run path (only the install exists); the actual pinned tag must be checked against the repo's releases; the install needs the user's approval in the UI before the route is called.
