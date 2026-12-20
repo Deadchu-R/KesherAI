@@ -53,10 +53,10 @@ test("the next provider that also hit a limit is skipped until its reset", () =>
   assert.equal(d.action === "move" ? d.to : "", "gemini-code");
 });
 
-test("allowed set: a security task goes only to Antigravity, a relay-unsafe task skips GhostCLI, never outside the order", () => {
+test("allowed set: a security task is never moved to Antigravity by itself, a relay-unsafe task skips GhostCLI, never outside the order", () => {
   const m = rememberLimit(undefined, "opencode", { kind: "quota", until: NOW + 60_000, estimated: true }, NOW);
   const sensitive = pickLimitFallback(task({ runBy: "opencode", sensitive: true, trainOk: false }), rooms(), m, NOW);
-  assert.equal(sensitive.action === "move" ? sensitive.to : "", "antigravity");
+  assert.notEqual(sensitive.action === "move" ? sensitive.to : "", "antigravity");
   assert.equal(pickLimitFallback(task({ runBy: "opencode", sensitive: true, trainOk: false }), rooms({ antigravity: { open: false, needsTap: true } }), m, NOW).action, "stay");
   const noRelay = pickLimitFallback(task({ runBy: "opencode", relayOk: false }), rooms(), m, NOW);
   assert.notEqual(noRelay.action === "move" ? noRelay.to : "", "ghostcli");

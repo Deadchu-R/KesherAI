@@ -16,7 +16,7 @@
  * Pure (no I/O), so the PC, the page and the tests share it.
  */
 import { redactLeaks, type LeakContext } from "./leak-guard.js";
-import { cleanFailoverOrder, EXECUTOR_NAMES, failoverBlock, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask } from "./quota-failover.js";
+import { cleanFailoverOrder, EXECUTOR_NAMES, failoverBlock, noAutoMoveTo, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask } from "./quota-failover.js";
 import type { HandoffStep, HandoffTarget, InboxExecutor, InboxHandoff, InboxStatus } from "./task-inbox.js";
 
 export type { HandoffStep, HandoffTarget, InboxHandoff };
@@ -191,7 +191,7 @@ export function pickHandoff(t: FailoverTask, rooms: Partial<Record<Executor, Exe
   const kind = t.kind === "research" ? "research" : "code";
   const stopped = t.runBy;
   // A Run-gated executor (Antigravity) never gets a leftover: it waits for the user's tap, or ends at once without quota.
-  const gated = (to: FailoverTarget) => !!rooms[to]?.needsTap;
+  const gated = (to: FailoverTarget) => noAutoMoveTo(to) || !!rooms[to]?.needsTap;
   const prefer: readonly FailoverTarget[] = t.size === "S" ? ["local", "opencode"] : ["ghostcli"];
   const order = cleanFailoverOrder(kind, s[kind]);
   const ranked = [...order.filter((x) => prefer.includes(x)), ...order.filter((x) => !prefer.includes(x))];

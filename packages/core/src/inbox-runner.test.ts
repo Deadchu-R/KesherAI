@@ -766,7 +766,7 @@ test("inbox: a research whose web search found nothing waits and tries again wit
   }
 });
 
-test("inbox: a blocked web search gives the research to Antigravity when it has quota (a hand-picked Gemini task too); 'only this executor' waits", async () => {
+test("inbox: a blocked web search never moves the research to Antigravity by itself (r-20261220-65); the task waits and says why", async () => {
   const { root, repo } = await setup({ "r-20261128-05": RESEARCH_TASK("r-20261128-05").replace("kind: research", "executor: gemini\nkind: research"), "r-20261128-06": RESEARCH_TASK("r-20261128-06").replace("kind: research", "executor: gemini\nonly_this: true\nkind: research") });
   const now = 1_000_000;
   const fail = "Web search returned nothing (duckduckgo: Search answered 202 (a bot check).); no report written";
@@ -788,16 +788,16 @@ test("inbox: a blocked web search gives the research to Antigravity when it has 
     await inbox.sync();
     await inbox.idle();
     await inbox.loopTick();
-    const moved = await inbox.task("r-20261128-05");
-    assert.deepEqual([moved.runBy, moved.executor, moved.status, moved.movedFrom?.from, moved.moves], ["antigravity", "gemini", "waiting", "gemini", 1]);
-    assert.match(moved.note ?? "", /^Moved to Antigravity: Gemini web search blocked till \d\d:\d\d UTC, Antigravity has /);
-    assert.equal(notes.filter((n) => n.includes("moved to")).length, 0, "a move is not announced");
+    const waits = await inbox.task("r-20261128-05");
+    assert.notEqual(waits.runBy, "antigravity", "Antigravity needs the owner's OK per run: nothing moves there by itself");
+    assert.equal(waits.movedFrom, undefined);
+    assert.equal(notes.filter((n) => n.includes("moved to")).length, 0);
     const kept = await inbox.task("r-20261128-06");
     assert.deepEqual([kept.runBy, kept.status, kept.onlyThis, kept.movedFrom], ["gemini", "deferred-quota", true, undefined]);
-    // The switch off lets the next pass move it.
     const off = await inbox.setOnlyThis("r-20261128-06", false);
     assert.equal(off.onlyThis, undefined);
-    assert.equal((await inbox.task("r-20261128-06")).runBy, "antigravity");
+    await inbox.loopTick();
+    assert.notEqual((await inbox.task("r-20261128-06")).runBy, "antigravity");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
