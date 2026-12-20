@@ -28,3 +28,6 @@ export { ComfyUIProvider, comfyUIFactory, defaultTextToImageWorkflow, type Comfy
 /** The factories the core server registers before loading plugins. */
 export { LOCAL_ENGINE_TYPE, LocalEngineProvider, localEngineFactory, parseEngineUrl, engineId, probeEngine, setLocalEngineGate, type EngineProbe, type EngineProblem, type EngineUrl } from "./local-engine.js";
 export const BUILT_IN_FACTORIES: readonly ProviderFactory[] = [openAICompatibleFactory, localEngineFactory, anthropicFactory, comfyUIFactory];
+export { batchCall, batchCustomId, errorWords, globalBatchFetch, type BatchAdapterOptions, type BatchFetch, type BatchItemResult, type BatchPoll, type BatchProvider, type BatchRequest, type BatchRunState } from "./batch.js";
+export { anthropicBatch, parseAnthropicResults, ANTHROPIC_BATCH_VERSION } from "./batch-anthropic.js";
+export { geminiBatch, parseGeminiBatch } from "./batch-gemini.js";

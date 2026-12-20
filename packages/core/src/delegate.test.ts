@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentTool, ModelTurn } from "@kesher/agent";
-import { delegateTool, helperTools, roleTools, type HelperApproval } from "./delegate.js";
+import { delegateTool, diffFiles, helperTools, roleTools, type HelperApproval } from "./delegate.js";
 import { waitFor } from "./test-util.js";
 
 const tool = (
@@ -373,4 +373,23 @@ test("helpers ask on every site action unless Settings lets them use 'Always on 
   assert.deepEqual(saved, [], "an 'always' answer counts as once");
   await delegateTool(opts(true)).run({ parts: [{ task: "open it", type: "operate" }] }, ctx);
   assert.equal(asked.length, 1, "with the setting on, the chat's site rule covers the helper");
+});
+
+test("boomerang: a part with return \"summary\" is asked for the short shape and comes back as it", async () => {
+  let asked = "";
+  const turn: ModelTurn = async (req) => {
+    const first = req.messages.find((m) => m.role === "user");
+    asked = typeof first?.content === "string" ? first.content : JSON.stringify(first?.content);
+    return { text: 'Long transcript of work…\n{"status":"partial","summary":"Found half","files":["src\\\\a.ts"],"next":"look at b"}', toolCalls: [] };
+  };
+  const d = delegateTool({ tools: () => [tool("read_file", "read")], currentModel: () => "big", turnFor: () => turn, models: () => ["big"] });
+  const r = await d.run({ parts: [{ task: "find A", return: "summary" }] }, { signal: new AbortController().signal, recordChange: () => undefined });
+  assert.match(asked, /End with ONLY a JSON object/);
+  assert.match(r.output, /Status: partial\nFound half\nFiles: src\/a\.ts\nNext: look at b/);
+  assert.doesNotMatch(r.output, /Long transcript/);
+});
+
+test("boomerang: diffFiles lists the changed paths once", () => {
+  assert.deepEqual(diffFiles("--- a/x.ts\n+++ b/x.ts\n@@\n+++ b/dir/y.md\n+++ b/x.ts\n"), ["x.ts", "dir/y.md"]);
+  assert.deepEqual(diffFiles(undefined), []);
 });
