@@ -5935,3 +5935,13 @@ Tasks: Reconstruct brush; custom export size; refine preview and mask brush. Sto
 - Language and weight: TypeScript in core and the hub, no new dependency; the PC side is a thin client of the server's own routes (one GitHub check raced against 3.5 s so the connector's 5 s lane is not hit; the fast lane keeps the last good answer).
 - Stopped at: built on main; a real call waits for the release.
 
+## 2026-12-20 Provider-neutral lead: handing the orchestrator role between models (0a, r-20261215-85)
+Roee 15.12: "every provider must be able to replace you". No network in this run: from memory of public docs, may have moved.
+- Claude Code subagents / teams: the lead is a model session with a task list and role files in the repo; the role lives in files, so a new session can read it and continue.
+- Codex (AGENTS.md) and Gemini CLI (GEMINI.md) load a repo instruction file at start; one neutral file all read is the common hand-off.
+- Roo Code orchestrator mode, OpenHands, Cline: the orchestrator is a mode with its own tools and the model behind it is a setting. LiteLLM / OpenRouter route with ordered fallbacks and a cooldown for a failing deployment.
+- Take: (1) a neutral playbook (docs/LEAD_PLAYBOOK.md); (2) the role is a setting with an ordered fallback and a failure cooldown (shared/lead-provider.ts, same idea as the task failover); (3) the lead's actions are tools on KesherAI's own server, none Claude-only; (4) sensitive-task rules sit on the task, not on the lead.
+- Leave: unattended merges by a weak local lead (it reviews and prepares; merge needs a green PR matching its task); moving a running lead's context mid-task (the HANDOFF note and the board carry it).
+- Language and weight: pure TypeScript, no dependency; the decision reads the existing quota view on a short timer, no model call.
+- Stopped at: decision module and playbook built; the config setting, route, badge and lead tools still to wire (see HANDOFF).
+
