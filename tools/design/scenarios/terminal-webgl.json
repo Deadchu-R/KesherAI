@@ -1,0 +1,323 @@
+{
+  "group": "צ'אט · Chat",
+  "now": "2026-12-20T00:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/conversations/term1",
+      "method": "GET",
+      "json": {
+        "id": "term1",
+        "projectId": null,
+        "title": "בניית תפריט המשחק",
+        "kind": "code",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "workspace": "D:/Projects/fox-run",
+        "createdAt": {
+          "$ago": "40m"
+        },
+        "updatedAt": {
+          "$ago": "2m"
+        },
+        "messageCount": 2,
+        "session": {
+          "id": "s-term1",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "5m"
+            },
+            "type": "user",
+            "text": "תריץ את השרת הפיתוח ותראה לי את הפלט בטרמינל"
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "4m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "השרת רץ על פורט 5173. הפלט רץ בלשונית טרמינל ב-IDE; אפשר לפתוח שם את ה-CLI של הסוכן."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/term1/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    },
+    {
+      "url": "**/api/conversations/term1/files",
+      "method": "GET",
+      "json": {
+        "folder": "D:/Projects/fox-run",
+        "files": [
+          {
+            "path": "src/menu.ts",
+            "size": 1400,
+            "modifiedAt": "2026-12-19T22:00:00Z"
+          },
+          {
+            "path": "src/main.ts",
+            "size": 1500,
+            "modifiedAt": "2026-12-19T18:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/parts",
+      "json": {
+        "simple": false,
+        "parts": []
+      }
+    },
+    {
+      "url": "**/api/agent-clis",
+      "json": {
+        "agy": {
+          "installed": true,
+          "canInstall": true
+        },
+        "claude": {
+          "installed": true
+        },
+        "freebuff": {
+          "installed": true,
+          "canInstall": true
+        }
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "TerminalWebglHe",
+      "title": "טרמינל של הסוכן: רינדור WebGL (חדש) ליד הרינדור ישן, ומצבי נפילת DOM וניתוק",
+      "titleEn": "Agent terminal: the new WebGL render beside the old one, plus the DOM fallback and disconnect states",
+      "route": "#/c/term1",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 820,
+        "phone": 1150
+      },
+      "mocks": [],
+      "steps": [
+        {
+          "wait": ".ws-tabs"
+        },
+        {
+          "click": ".ws-tabs button:has-text(\"טרמינל\")"
+        },
+        {
+          "wait": ".terminal-pane"
+        },
+        {
+          "waitMs": 400
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".conv-tools"
+        },
+        {
+          "click": ".conv-tools button:text-is(\"IDE\")",
+          "force": true
+        },
+        {
+          "wait": ".ws-tabs"
+        },
+        {
+          "click": ".ws-tabs button:has-text(\"טרמינל\")"
+        },
+        {
+          "wait": ".terminal-pane"
+        },
+        {
+          "top": ".ws-terminal"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "TerminalWebglHeBefore",
+      "replaces": "TerminalWebglHe",
+      "title": "טרמינל של הסוכן לפני: רינדור DOM בלבד (המראה שאליו חוזרים כש-WebGL נופל)",
+      "titleEn": "Agent terminal before: DOM render only (the look it falls back to when WebGL is lost)",
+      "route": "#/c/term1",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 820,
+        "phone": 1150
+      },
+      "mocks": [],
+      "steps": [
+        {
+          "wait": ".ws-tabs"
+        },
+        {
+          "click": ".ws-tabs button:has-text(\"טרמינל\")"
+        },
+        {
+          "wait": ".terminal-pane"
+        },
+        {
+          "waitMs": 400
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".conv-tools"
+        },
+        {
+          "click": ".conv-tools button:text-is(\"IDE\")",
+          "force": true
+        },
+        {
+          "wait": ".ws-tabs"
+        },
+        {
+          "click": ".ws-tabs button:has-text(\"טרמינל\")"
+        },
+        {
+          "wait": ".terminal-pane"
+        },
+        {
+          "top": ".ws-terminal"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "TerminalWebglEn",
+      "title": "Terminal in English: the WebGL render and its fallback line",
+      "titleEn": "Terminal in English: the WebGL render and its fallback line",
+      "route": "#/c/term1",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 820,
+        "phone": 1150
+      },
+      "mocks": [],
+      "steps": [
+        {
+          "wait": ".ws-tabs"
+        },
+        {
+          "click": ".ws-tabs button:has-text(\"Terminal\")"
+        },
+        {
+          "wait": ".terminal-pane"
+        },
+        {
+          "waitMs": 400
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".conv-tools"
+        },
+        {
+          "click": ".conv-tools button:text-is(\"IDE\")",
+          "force": true
+        },
+        {
+          "wait": ".ws-tabs"
+        },
+        {
+          "click": ".ws-tabs button:has-text(\"Terminal\")"
+        },
+        {
+          "wait": ".terminal-pane"
+        },
+        {
+          "top": ".ws-terminal"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "TerminalWebglEnBefore",
+      "replaces": "TerminalWebglEn",
+      "title": "Terminal in English before: the DOM render only",
+      "titleEn": "Terminal in English before: the DOM render only",
+      "route": "#/c/term1",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 820,
+        "phone": 1150
+      },
+      "mocks": [],
+      "steps": [
+        {
+          "wait": ".ws-tabs"
+        },
+        {
+          "click": ".ws-tabs button:has-text(\"Terminal\")"
+        },
+        {
+          "wait": ".terminal-pane"
+        },
+        {
+          "waitMs": 400
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".conv-tools"
+        },
+        {
+          "click": ".conv-tools button:text-is(\"IDE\")",
+          "force": true
+        },
+        {
+          "wait": ".ws-tabs"
+        },
+        {
+          "click": ".ws-tabs button:has-text(\"Terminal\")"
+        },
+        {
+          "wait": ".terminal-pane"
+        },
+        {
+          "top": ".ws-terminal"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    }
+  ]
+}
