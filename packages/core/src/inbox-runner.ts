@@ -1467,7 +1467,7 @@ export class TaskInbox {
     t.runBy = to;
     t.executor = to;
     if (t.model && !this.offersModel(to, t.model)) delete t.model;
-    for (const k of ["retryAt", "autoRetried", "runAsk", "endedAt", "quotaAskAt", "searchRetry"] as const) delete t[k];
+    for (const k of ["retryAt", "autoRetried", "runAsk", "endedAt", "quotaAskAt", "searchRetry", "failure"] as const) delete t[k];
     t.status = "waiting";
     if (!(t.headSha && t.branch.endsWith("-partial"))) t.branch = branchFor(t, to);
     t.movedFrom = { from, at: this.now() };
@@ -3468,7 +3468,12 @@ export class TaskInbox {
       order = relayOk ? await this.ghostcliOrder(c, t.model) : [];
       if (!order.length) {
         // GhostCLI cannot take it: its prompt holds sensitive content, or no GhostCLI key or model is there.
-        t.note = relayOk ? "GhostCLI has no model to offer now (check its key in Settings > Connections)." : `Not sent to GhostCLI: the task's text looks sensitive (the privacy scan found something)${relayRuleMark(t, prompt, this.d.me)}.`;
+        if (!relayOk) {
+          // Security tasks go to Claude (Roee): the block reason stays in the note, the new route is named there.
+          await this.moveToClaude(t, `not sent to GhostCLI: the task's text looks sensitive (the privacy scan found something)${relayRuleMark(t, prompt, this.d.me)}`, { tag: "privacy" });
+          return;
+        }
+        t.note = "GhostCLI has no model to offer now (check its key in Settings > Connections).";
         t.status = "failed";
         t.endedAt = this.now();
         this.rememberFail(t, "failed", this.now());
@@ -7312,6 +7317,7 @@ export class TaskInbox {
     delete t.moves;
     if (t.model && !this.offersModel(to, t.model)) delete t.model;
     delete t.retryAt;
+    clearPrivacyBlock(t, to);
     t.status = to === "antigravity" || to === "gemini" || to === "opencode" || to === "ghostcli" || to === "gemini-code" || to === "claude" || to === "codex" ? "waiting" : "queued";
     // A partial attempt's branch stays: the next attempt continues from it (resumeRef).
     if (!(t.headSha && t.branch.endsWith("-partial") && (to === "opencode" || to === "ghostcli" || to === "gemini-code" || to === "antigravity" || to === "claude" || to === "codex"))) t.branch = branchFor(t, to);
@@ -7588,11 +7594,26 @@ export function relayRuleMark(t: Parameters<typeof safeForRelay>[0], prompt: str
   const safe = safeForRelay(t);
   if (!safe.ok) {
     const why = safe.why ?? "";
-    const id = /high-risk/.test(why) ? "high-risk" : /no path limit/.test(why) ? "no-path-limit" : /sensitive or unlimited/.test(why) ? "sensitive-path" : /marked sensitive|security topic/.test(why) ? "security-words" : "relay";
+    const id = /high-risk/.test(why) ? "high-risk" : /no path limit/.test(why) ? "no-path-limit" : /sensitive or unlimited/.test(why) ? "sensitive-path" : /marked sensitive \(private data\)/.test(why) ? "private-data" : /marked sensitive|security topic/.test(why) ? "security-words" : "relay";
     return ` [rule: relay:${id}]`;
   }
   const hit = scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), me)[0];
   return hit ? ` [rule: scan:${hit.kind.replace(/[^\w .:/-]/g, "").slice(0, 40)}]` : "";
+}
+
+/**
+ * Clears an old block when a task gets a new executor (r-20261220-64: a privacy stop of GhostCLI or Codex stayed on the
+ * card after the task was reassigned to Claude Code). The classified failure always goes (it belonged to the old run);
+ * the "did not succeed" line goes too when it was a privacy stop and the new executor runs on this PC (Claude Code,
+ * Claude's own agent, self-work), where the relay's rule does not apply. The task's sensitivity mark stays.
+ *
+ * @param t - The task being reassigned.
+ * @param to - The new executor.
+ */
+export function clearPrivacyBlock(t: InboxTaskView, to: string): void {
+  delete t.failure;
+  const local = to === "claude" || to === "opus" || to === "local";
+  if (local && t.lastFail && /not sent to \w|looks sensitive|privacy scan|privacy guard|\[rule: (?:relay|scan):/i.test(t.lastFail.note)) delete t.lastFail;
 }
 
 /** Keeps why a run did not succeed on the task (its box shows it even after it goes back to the queue); a done run clears it. */

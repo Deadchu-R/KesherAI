@@ -355,7 +355,8 @@ export const relayProviderOf = (id: string): RelayProvider | undefined => RELAY_
  * Whether a task may go to a relay (Roee, 25.11: "heavy tasks without sensitive information"): any size, but not high
  * risk, path-limited, and not marked sensitive. The text is not scanned here (Roee, 11.12: "remove the 'mentions a
  * security topic' check"): the task's sensitivity is worked out once when it enters the inbox ({@link taskSensitivity},
- * stored on the task) and this goes by that mark. A task with no stored mark (a spec not added yet) is classified now.
+ * stored on the task) and this goes by that mark, except feature words alone (login, permissions, pairing: {@link RELAY_SOFT_WORD},
+ * r-20261220-64). A task with no stored mark (a spec not added yet) is classified now.
  * The caller also scans the prompt for private data, and the leak guard hides secrets in every request.
  *
  * @param t - The task (with its stored `sensitivity` when it has one).
@@ -369,9 +370,28 @@ export function safeForRelay(t: SensitivityInput & { sensitivity?: unknown }): {
   // `!== undefined`: an empty path ("") is found too, and it is falsy.
   if (bad !== undefined) return { ok: false, why: `its paths touch a sensitive or unlimited area (${bad || "an empty path"})` };
   const mark = storedSensitivity(t);
-  if (mark.level === "sensitive") return { ok: false, why: `it is marked sensitive (${mark.reasons.join(", ").slice(0, 120)})` };
+  if (mark.level === "sensitive") {
+    const hard = mark.reasons.filter((r) => !isRelaySoftReason(r));
+    // A full list may have cut a security word off: it blocks as before (never let a cut list pass).
+    if (hard.length || mark.reasons.length >= MAX_SENSITIVITY_REASONS) return { ok: false, why: `it is marked sensitive (${(hard.length ? hard : mark.reasons).join(", ").slice(0, 120)})` };
+  }
   return { ok: true };
 }
+
+/**
+ * Security-near words that name an ordinary app feature (a login screen, a permission card, phone pairing, an installer
+ * page, a sandbox folder). They keep a task off services that may train, but alone they do not keep it off the relay:
+ * the relay still refuses security paths ({@link SECURITY_PATH}, checked again on the real files at commit), the
+ * security words ({@link SECURITY_WORDS}), private data and high risk.
+ */
+const RELAY_SOFT_WORD = /^(?:login|permissions?|pairing|installer|sandbox\w*|[ובהלמשכ]{0,2}הרשא\S*)$/i;
+
+/**
+ * Whether one sensitivity reason alone may not block the relay (a {@link RELAY_SOFT_WORD}).
+ *
+ * @param r - A reason as {@link taskSensitivity} writes it (`word: login`).
+ */
+const isRelaySoftReason = (r: string): boolean => r.startsWith("word: ") && RELAY_SOFT_WORD.test(r.slice(6));
 
 /** The task's stored sensitivity, or (no valid stored mark) the one worked out now. */
 function storedSensitivity(t: SensitivityInput & { sensitivity?: unknown }): TaskSensitivity {

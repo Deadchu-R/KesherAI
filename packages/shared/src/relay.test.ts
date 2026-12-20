@@ -52,6 +52,28 @@ test("heavy tasks without sensitive content may go to the relay", async () => {
   assert.deepEqual(RELAY_PROVIDERS[0]!.pick(["ghostcli/claude-haiku-5-5", "ghostcli/claude-sonnet-5", "ghostcli/claude-opus-5-5", "nvidia-nim/x"]), ["ghostcli/claude-opus-5-5", "ghostcli/claude-sonnet-5"]);
 });
 
+test("r-20261220-64: ordinary feature words do not stop the relay; security words, private data and paths still do", () => {
+  const ok = (title: string, extra: Record<string, unknown> = {}) => safeForRelay({ risk: "medium", allowedPaths: ["apps/web/**"], title, ...extra }).ok;
+  // Ordinary app features that only sound like security.
+  assert.equal(ok("Develop permission card system with one-time/always options"), true);
+  assert.equal(ok("Login screen layout on the phone"), true);
+  assert.equal(ok("Phone pairing page: bigger QR code"), true);
+  assert.equal(ok("מסך הרשאות בטלפון"), true);
+  // Genuinely sensitive: never to GhostCLI.
+  assert.equal(ok("Store the user's password"), false);
+  assert.equal(ok("Rotate the API token"), false);
+  assert.equal(ok("Fix the XSS in the login screen"), false);
+  assert.equal(ok("OAuth sign-in for the phone"), false);
+  assert.equal(ok("Encrypt the backup"), false);
+  assert.equal(ok("מסך הרשאות עם סיסמה"), false);
+  assert.equal(ok("Permission card", { sensitivity: { level: "sensitive", reasons: ["word: permission", "private data"] } }), false);
+  assert.equal(safeForRelay({ risk: "low", allowedPaths: ["apps/web/src/login/permission-gate.tsx"], title: "Permission card" }).ok, false);
+  assert.equal(safeForRelay({ risk: "high", allowedPaths: ["apps/web/**"], title: "Login screen" }).ok, false);
+  // A full reason list may have cut a security word off: it blocks.
+  const full = ["word: login", "word: permission", "word: pairing", "word: installer", "word: sandbox", "word: permissions"];
+  assert.equal(ok("x", { sensitivity: { level: "sensitive", reasons: full } }), false);
+});
+
 test("check messages are counted apart from tasks", async () => {
   const { relayReport } = await import("./task-inbox.js");
   const r = relayReport([

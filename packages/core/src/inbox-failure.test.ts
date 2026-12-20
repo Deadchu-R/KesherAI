@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { InboxTaskView } from "@kesher/shared";
-import { TaskInbox, backfillFailures, relayRuleMark, rememberFail, retryable, stampFailure, type RunCmd } from "./inbox-runner.js";
+import { TaskInbox, backfillFailures, clearPrivacyBlock, relayRuleMark, rememberFail, retryable, stampFailure, type RunCmd } from "./inbox-runner.js";
 import { runRowOf } from "./dispatch-runs.js";
 
 const task = (id: string, extra: Partial<InboxTaskView> = {}): InboxTaskView => ({ id, title: id, executor: "ghostcli", risk: "low", from: "roee", base: "origin/main", allowedPaths: ["docs/**"], forbiddenPaths: [], check: "", maxMinutes: 30, maxFiles: 5, goal: "g", status: "failed", runBy: "ghostcli", branch: `b/${id}`, resultWritten: false, ...extra }) as InboxTaskView;
@@ -44,6 +44,53 @@ test("the privacy rule is named, the matched text is not", () => {
   assert.equal(mark, " [rule: scan:email address]");
   assert.ok(!mark.includes("real-person"));
   assert.equal(relayRuleMark({ risk: "high", allowedPaths: ["docs/**"] }, ""), " [rule: relay:high-risk]");
+});
+
+test("r-20261220-64: the relay rule mark tells security words from private data", () => {
+  const words = { risk: "low", allowedPaths: ["docs/**"], title: "t", sensitivity: { level: "sensitive" as const, reasons: ["word: credentials"] } };
+  assert.equal(relayRuleMark(words, ""), " [rule: relay:security-words]");
+  const priv = { risk: "low", allowedPaths: ["docs/**"], title: "t", sensitivity: { level: "sensitive" as const, reasons: ["private data"] } };
+  assert.equal(relayRuleMark(priv, ""), " [rule: relay:private-data]");
+  // An ordinary feature word alone does not stop the relay: no rule to name.
+  assert.equal(relayRuleMark({ risk: "low", allowedPaths: ["apps/web/**"], title: "Permission card for the phone" }, "Permission card for the phone"), "");
+});
+
+test("r-20261220-64: a reassign to a local executor clears the old privacy block, not other history", () => {
+  const blocked = (): InboxTaskView => {
+    const t = task("p", { note: "Not sent to GhostCLI: the task's text looks sensitive (the privacy scan found something) [rule: relay:security-words].", endedAt: 5 });
+    rememberFail(t, "failed", 5);
+    return t;
+  };
+  const a = blocked();
+  assert.equal(a.failure?.code, "privacy-scan");
+  clearPrivacyBlock(a, "claude");
+  assert.equal(a.failure, undefined);
+  assert.equal(a.lastFail, undefined);
+  // To another remote provider the "did not succeed" line stays (its rule may still apply); the old failure goes.
+  const b = blocked();
+  clearPrivacyBlock(b, "codex");
+  assert.equal(b.failure, undefined);
+  assert.ok(b.lastFail);
+  // A failure that was not a privacy stop stays in the history line.
+  const c = task("c", { note: "Stopped with an error: The model provider failed" });
+  rememberFail(c, "failed", 6);
+  clearPrivacyBlock(c, "claude");
+  assert.ok(c.lastFail);
+});
+
+test("r-20261220-64: reassign to Claude Code drops the privacy block on the card", async () => {
+  const t = task("r", { note: "Not sent to GhostCLI: the task's text looks sensitive [rule: relay:security-words].", endedAt: 5 });
+  rememberFail(t, "failed", 5);
+  const { inbox, root } = await inboxWith([t]);
+  try {
+    const v = await inbox.reassign("r", "claude");
+    assert.equal(v.executor, "claude");
+    assert.equal(v.status, "waiting");
+    assert.equal(v.failure, undefined);
+    assert.equal(v.lastFail, undefined);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("a user's stop is never retried; the run row carries side and code", () => {
