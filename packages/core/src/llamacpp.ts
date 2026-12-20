@@ -12,6 +12,7 @@ import { userChoseGpus, type GpuPlan } from "./gpus.js";
 import { withModelArgs, readGgufMoeHeader, isMoeHeader, planMoeOffload, type MoeMachine, type GgufMoeHeader } from "@kesher/shared";
 import { detectHardwareCached } from "@kesher/downloads";
 import { availableParallelism } from "node:os";
+import { loadAllowed, refusalText, LoadRefusedError, type LoadContext } from "./load-rules.js";
 
 /** Platform facts that decide which llama.cpp build to download. */
 export interface PlatformInfo {
@@ -288,6 +289,8 @@ export interface LoadReason {
   back?: boolean;
   /** Who asked, in a few words, when the kind alone does not say it (e.g. "a course's model"); for the log. */
   by?: string;
+  /** The user pressed something for this load (an automatic kind like "request" then counts as the user's; load-rules.ts). */
+  byUser?: boolean;
   /** When it was loaded (ms since 1970). */
   at?: number;
 }
@@ -297,6 +300,8 @@ export interface EngineStatus {
   installed: boolean;
   /** Why the model that is loaded now was loaded, and when. */
   loadedFor?: LoadReason;
+  /** The last load the day/game rule refused (load-rules.ts): why a model is not loaded. */
+  lastRefusal?: { at: number; text: string };
   /** llama.cpp build installed, e.g. `b12110`. */
   version?: string;
   binaryPath?: string;
@@ -376,11 +381,19 @@ export class LlamaEngine {
    */
   static readonly running = new Map<number, { label: string; model: string; at: number; why?: LoadReason }>();
 
+  /** The setting and the game state the load rule reads (load-rules.ts); set once by the server, unset: nothing is refused. */
+  static loadContext?: () => LoadContext | Promise<LoadContext>;
+  /** The clock of the load rule (tests set it). */
+  static clock: () => Date = () => new Date();
+  /** The last refusal of the load rule, one line for the phone. */
+  static lastRefusal?: { at: number; text: string };
+
   /** @returns The engine's state. */
   status(): EngineStatus {
     const installed = !!this.opts.binaryPath && existsSync(this.opts.binaryPath);
     return {
       installed,
+      ...(LlamaEngine.lastRefusal ? { lastRefusal: LlamaEngine.lastRefusal } : {}),
       ...(this.opts.version ? { version: this.opts.version } : {}),
       ...(installed ? { binaryPath: this.opts.binaryPath } : {}),
       running: !!this.proc && this.proc.exitCode === null,
@@ -1115,6 +1128,14 @@ export class LlamaEngine {
       if (this.proc && this.proc.exitCode === null && this.modelPath === modelPath && this.loadedKey === key) {
         LlamaEngine.perf(`llama-server reuse model=${basename(modelPath)} port=${this.opts.port}`);
         return;
+      }
+      const ctx = await LlamaEngine.loadContext?.();
+      const verdict = ctx ? loadAllowed(why, LlamaEngine.clock(), ctx) : undefined;
+      if (verdict && !verdict.ok) {
+        const text = refusalText(basename(modelPath), why, verdict.why);
+        LlamaEngine.lastRefusal = { at: Date.now(), text };
+        console.info(text);
+        throw new LoadRefusedError(text, verdict.why);
       }
       // Kept aside: the start stops the old server first, and a stop forgets why that one was loaded.
       this.nextWhy = { ...why, at: why.at ?? Date.now() };

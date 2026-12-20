@@ -235,6 +235,8 @@ const WHY: LoadReason = { kind: "chosen" };
 
 /** An engine whose real start is replaced by a counter (no llama-server needed). */
 function countingEngine(args: string[] = []) {
+  // Another test in this process may have started a server, which sets the day rule's context (load-rules.ts); these tests are about counting loads.
+  LlamaEngine.loadContext = undefined;
   const e = new LlamaEngine({ dir: "", port: 1, args });
   const priv = e as unknown as { loadNow: (m: string) => Promise<void>; proc?: { exitCode: number | null; kill: () => boolean; once: (ev: string, f: () => void) => void }; modelPath?: string; running: number; starts: number; max: number };
   priv.starts = 0;

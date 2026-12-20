@@ -35,9 +35,12 @@ const sizeLabel = (gb: number) => (gb === 0 ? L("לשאול קודם", "Ask firs
 export function AutoSetupCard() {
   const [v, setV] = useState<AutoSetupView | null>(null);
   const [err, setErr] = useState("");
+  /** The day rule: no local model loads on its own from 08:00 to 23:00; the last refusal says why a model is not loaded. */
+  const [rules, setRules] = useState<{ noDayLoads: boolean; lastRefusal?: { at: number; text: string } } | null>(null);
   useEffect(() => {
     let alive = true;
     void api<AutoSetupView>("/api/engines/auto-setup").then((x) => alive && setV(x), () => undefined);
+    void api<NonNullable<typeof rules>>("/api/engines/load-rules").then((x) => alive && setRules(x), () => undefined);
     return () => {
       alive = false;
     };
@@ -64,6 +67,13 @@ export function AutoSetupCard() {
           ))}
         </div>
       </div>
+      {rules && (
+        <label className="row small" data-testid="no-day-loads">
+          <input type="checkbox" checked={rules.noDayLoads} onChange={(e) => api<NonNullable<typeof rules>>("/api/engines/load-rules", { method: "PUT", body: { noDayLoads: e.target.checked } }).then(setRules, (x: unknown) => setErr(x instanceof Error ? x.message : String(x)))} />
+          <span dir="auto">{L("בלי מודל מקומי שנטען מעצמו בין 08:00 ל-23:00, אלא אם פעלת", "No local model loads on its own from 08:00 to 23:00 unless you acted")}</span>
+        </label>
+      )}
+      {rules?.lastRefusal && <p className="small muted" dir="auto" role="status" data-testid="load-refusal">{L("טעינה אחרונה שנדחתה: ", "Last load refused: ")}{rules.lastRefusal.text}</p>}
       <p className={v.model === "ready" || v.model === "have-model" ? "small" : "small muted"} dir="auto" role="status">{stateText(v)}</p>
       {err && <p className="small warn" dir="auto" role="alert">{err}</p>}
     </section>

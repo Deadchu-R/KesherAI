@@ -8,7 +8,7 @@ import { basename, dirname, join } from "node:path";
 import { autoSetupView, normalizeConsentGb, cleanRunChoice, RECOMMENDED_MODELS, ROUTER_MODEL, PICK_MODELS, PICK_TASKS, clusterStatus, mergePickModels, parseCuratedUpdate, planPick, rankForTask, recommendPerTask, type PickTask, checkLoadSettings, samplingSummary, suggestModel, type ModelLoadSettings, toolNeed, type ModelTool, type RecommendedModel } from "@kesher/shared";
 import { budgetOf, detectHardware, detectHardwareCached, estimatePerformance, listHubFiles } from "@kesher/downloads";
 import type { KesherServices } from "../services.js";
-import { enginePlatform, findLlamaRelease, vulkanIcds, waitForDownload, type LoadKind, type LoadReason } from "../llamacpp.js";
+import { LlamaEngine, enginePlatform, findLlamaRelease, vulkanIcds, waitForDownload, type LoadKind, type LoadReason } from "../llamacpp.js";
 import { insideAny, looksLikeGguf, matchRecommended, scanComputer, scanFolder, type FoundModel } from "../model-scan.js";
 import { bySpeed, planGpus, type Gpu } from "../gpus.js";
 import { RECOMMENDED_VIDEO_MODEL, comfyWanStatus, ensureImageModel, ensureVideoModel, setupComfyWan, videoStatus } from "../sdcpp.js";
@@ -371,6 +371,15 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
     });
   };
   app.get("/api/engines/auto-setup", async () => autoSetupNow());
+  // The day rule (load-rules.ts): the switch, and the last refusal so the phone shows why a model is not loaded.
+  const loadRulesNow = () => ({ noDayLoads: s.config.engines.noDayLoads !== false, ...(LlamaEngine.lastRefusal ? { lastRefusal: LlamaEngine.lastRefusal } : {}) });
+  app.get("/api/engines/load-rules", async () => loadRulesNow());
+  app.put<{ Body: { noDayLoads?: boolean } }>("/api/engines/load-rules", async (req, reply) => {
+    if (typeof req.body?.noDayLoads !== "boolean") return reply.code(400).send({ error: "No loads by day: on or off." });
+    s.config.engines.noDayLoads = req.body.noDayLoads;
+    await s.saveConfig();
+    return loadRulesNow();
+  });
   app.put<{ Body: { autoInstall?: boolean; autoModelGb?: number } }>("/api/engines/auto-setup", async (req, reply) => {
     const b = req.body ?? {};
     if (b.autoInstall !== undefined && typeof b.autoInstall !== "boolean") return reply.code(400).send({ error: "Install the engine by itself: on or off." });
