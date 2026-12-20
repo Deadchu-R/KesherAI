@@ -31,16 +31,47 @@ export function editWindow(text: string, cursorLine: number): { body: string; fi
   return { body: lines.slice(first - 1, last).map((l, i) => `${first + i}| ${l}`).join("\n"), first };
 }
 
+/** Most recent edits (ring buffer, newest last) and diagnostics put into the prompt, and the longest one-line entry. */
+export const NEXT_EDIT_HISTORY_MAX = 8;
+export const NEXT_EDIT_DIAG_MAX = 10;
+const ENTRY_MAX_CHARS = 200;
+
+const oneLine = (v: string) => v.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").trim();
+
+/** Untrusted `history` from the caller: at most the last 8 non-empty one-line strings. */
+export function cleanHistory(v: unknown): string[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter((x): x is string => typeof x === "string").map((x) => oneLine(x).slice(0, ENTRY_MAX_CHARS)).filter(Boolean).slice(-NEXT_EDIT_HISTORY_MAX);
+}
+
+/** Untrusted `diagnostics` from the caller (LSP: `{line, message}`): at most 10 valid entries. */
+export function cleanDiagnostics(v: unknown): { line: number; message: string }[] {
+  if (!Array.isArray(v)) return [];
+  const out: { line: number; message: string }[] = [];
+  for (const d of v) {
+    const { line, message } = (d ?? {}) as Record<string, unknown>;
+    if (!Number.isInteger(line) || (line as number) < 1 || typeof message !== "string") continue;
+    const m = oneLine(message).slice(0, ENTRY_MAX_CHARS);
+    if (m) out.push({ line: line as number, message: m });
+    if (out.length >= NEXT_EDIT_DIAG_MAX) break;
+  }
+  return out;
+}
+
 /** What the model is asked: the numbered code, the cursor's line, and the exact JSON answer. */
-export function nextEditPrompt(o: { language: string; path: string; text: string; cursorLine: number }): string {
+export function nextEditPrompt(o: { language: string; path: string; text: string; cursorLine: number; history?: string[]; diagnostics?: { line: number; message: string }[] }): string {
   // The language and path are one-line labels: a line break in them must not become an instruction line.
-  const label = (v: string) => v.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").trim();
+  const label = oneLine;
   o = { ...o, language: label(o.language), path: label(o.path) };
+  const history = cleanHistory(o.history);
+  const diags = cleanDiagnostics(o.diagnostics);
   return [
     `Suggest the single most useful NEXT small edit in ${o.path || "this file"} (${o.language}) after the person's last change near line ${o.cursorLine}`,
     "(for example a caller, a test, an import or a sibling line that must follow the change).",
     `Answer with ONLY one JSON object: {"startLine":N,"endLine":M,"text":"the new text for lines N..M"} (1-based, inclusive, at most ${NEXT_EDIT_MAX_LINES} lines).`,
     'To insert before line N use endLine = N-1. Do not include the "12| " line numbers in "text". Answer {} if no edit is needed.',
+    ...(history.length ? ["", "Recent edits by the person (oldest first):", ...history.map((h) => `- ${h}`)] : []),
+    ...(diags.length ? ["", "Editor diagnostics:", ...diags.map((d) => `- line ${d.line}: ${d.message}`)] : []),
     "",
     editWindow(o.text, o.cursorLine).body,
   ].join("\n");
