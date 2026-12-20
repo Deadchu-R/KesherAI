@@ -26,6 +26,8 @@ export interface FailoverSettings {
   enabled: boolean;
   /** Also move a task whose executor was picked by hand (default on); off: the PC asks instead. */
   moveManual: boolean;
+  /** Ask the owner through the lead chat before moving tasks off a stuck provider (default off; provider-rescue.ts). */
+  askFirst?: boolean;
   /** The fallback order of code tasks. */
   code: FailoverTarget[];
   /** The fallback order of research tasks. */

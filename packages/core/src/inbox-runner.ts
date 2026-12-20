@@ -6,7 +6,7 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { FailureWatch, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, codexSettingsOf, codexRunChoice, isCodexModel, type CodexSettings, type CodexState, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, keepsFailing, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, claudeKeeps, partialOnTwo, stoppedExecutors, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, lineOrder, lineReason, type LineInput, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
+import { FailureWatch, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, planRescue, rescueAsk, rescueKey, type RescuePlan, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, codexSettingsOf, codexRunChoice, isCodexModel, type CodexSettings, type CodexState, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, keepsFailing, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, claudeKeeps, partialOnTwo, stoppedExecutors, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, lineOrder, lineReason, type LineInput, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
@@ -1354,6 +1354,8 @@ export class TaskInbox {
   /** One pass of {@link quotaFailover} (the guard keeps two from running inside each other). */
   private async failoverPass(fo: FailoverSettings): Promise<void> {
     let changed = false;
+    // "Ask first": the lead chat asks the owner and nothing moves by itself (provider-rescue.ts).
+    if (fo.askFirst) return this.rescueAskPass(fo);
     for (const t of this.saved.tasks) {
       if (t.status !== "waiting" && t.status !== "queued" && t.status !== "deferred-quota") continue;
       if (this.active?.id === t.id) continue;
@@ -1372,6 +1374,39 @@ export class TaskInbox {
     if (changed) await this.save();
   }
 
+  /** The questions already asked (rescue key → when), so one stuck state is asked about once per 6 hours. */
+  private readonly rescueAsked = new Map<string, number>();
+
+  /**
+   * The "ask first" pass of {@link quotaFailover}: plans the moves off stuck providers (out of quota, waiting for Run,
+   * failing) by the owner's placement rules and sends ONE question to the lead chat (`move-ask`). It moves nothing: the
+   * owner answers in the chat and the move is made with the normal task action.
+   *
+   * @param fo - The failover settings.
+   */
+  private rescueAskPass(fo: FailoverSettings): void {
+    if (!this.d.forClaude) return;
+    const now = this.now();
+    for (const [k, at] of this.rescueAsked) if (now - at > 6 * 3_600_000) this.rescueAsked.delete(k);
+    const merged: RescuePlan = { proposals: [], held: [] };
+    for (const t of this.saved.tasks) {
+      if (this.active?.id === t.id) continue;
+      const since = Math.max(t.addedAt ?? 0, t.movedFrom?.at ?? 0, t.endedAt ?? 0, t.startedAt ?? 0);
+      const one = planRescue([{ ...this.failoverTask(t), id: t.id, title: t.title, ...(since ? { waitedMs: now - since } : {}) }], this.failoverRooms(t), { now, gameRunning: this.d.gameActive?.() === true }, fo);
+      merged.held.push(...one.held);
+      for (const p of one.proposals) {
+        const g = merged.proposals.find((x) => x.from === p.from && x.to === p.to);
+        if (g) g.tasks.push(...p.tasks);
+        else merged.proposals.push(p);
+      }
+    }
+    const fresh = merged.proposals.filter((p) => !this.rescueAsked.has(rescueKey(p)));
+    const text = rescueAsk({ proposals: fresh, held: merged.held });
+    if (!text) return;
+    for (const p of fresh) this.rescueAsked.set(rescueKey(p), now);
+    this.d.forClaude("move-ask", text);
+  }
+
   /**
    * Moves Antigravity tasks that wait too long for the user's Run tap (Settings > Task inbox > "Move tasks that wait for
    * Run too long", default 12 h, 0 = off) to the next automatic executor with quota that may take them. Antigravity itself
@@ -1385,7 +1420,7 @@ export class TaskInbox {
    */
   private async stalePass(fo: FailoverSettings): Promise<void> {
     const hours = staleRunHours(this.s.moveStaleHours);
-    if (hours <= 0) return;
+    if (hours <= 0 || fo.askFirst) return;
     const chain = staleChainOf(this.s.staleChain, fo.code);
     const now = this.now();
     let changed = false;

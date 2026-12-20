@@ -418,6 +418,7 @@ export const KesherConfigSchema = z.object({
         .object({
           enabled: z.boolean().default(true),
           moveManual: z.boolean().default(true),
+          askFirst: z.boolean().optional(),
           code: z.array(z.enum(["ghostcli", "opencode", "gemini-code", "antigravity", "local"])).max(5).optional(),
           research: z.array(z.enum(["gemini", "ghostcli", "antigravity"])).max(3).optional(),
         })
