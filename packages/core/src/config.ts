@@ -808,7 +808,7 @@ export const KesherConfigSchema = z.object({
   /**
    * Block approving HIGH-risk steps from the phone (approval-broker.ts phoneApproveBlocked): when on, a HIGH-risk
    * approval card on the phone (or any other device) offers Deny only, and the server refuses a remote Approve even if
-   * one is sent. Off by default (the phone keeps today's number-match approval); only this computer can change it.
+   * one is sent. Off by default (the phone can approve, after its own lock); only this computer can change it.
    */
   blockHighRiskPhone: z.boolean().default(false),
   /** A cloud-synced folder (Google Drive for desktop, OneDrive, Dropbox) to mirror projects and conversations to. */
