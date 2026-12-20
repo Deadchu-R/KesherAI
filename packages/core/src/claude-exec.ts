@@ -449,6 +449,44 @@ export interface ClaudeRunEnd {
   limit?: { until?: number };
   /** The end of its error output, for the note. */
   stderr: string;
+  /** KesherAI stopped it on a per-task cap (see {@link capOfLine}); `text` is the reason for the note. */
+  capped?: { kind: "tokens" | "repeat"; text: string };
+}
+
+/** The same failing tool result twice in a row stops a run (ask for a narrower task). */
+export const CLAUDE_SAME_FAILURES = 2;
+
+/**
+ * What one stream line adds to the per-task caps: the tokens of a new assistant message (cache reads included; one
+ * message id counts once) and the text of a failing tool result.
+ *
+ * @param line - One stream-json line.
+ * @param seen - Message ids already counted.
+ * @returns Tokens to add and the failures' text (first 200 characters each).
+ */
+export function capOfLine(line: string, seen: Set<string>): { tokens: number; fails: string[] } {
+  const none = { tokens: 0, fails: [] as string[] };
+  let j: { type?: unknown; message?: { id?: unknown; usage?: unknown; content?: unknown } };
+  try {
+    j = JSON.parse(line) as typeof j;
+  } catch {
+    return none;
+  }
+  if (j.type === "assistant" && j.message) {
+    const id = typeof j.message.id === "string" ? j.message.id : "";
+    if (id && seen.has(id)) return none;
+    if (id) seen.add(id);
+    const u = resultUse(j.message.usage);
+    return u ? { tokens: u.input + u.cacheRead + u.cacheWrite + u.output, fails: [] } : none;
+  }
+  if (j.type === "user" && Array.isArray(j.message?.content)) {
+    const fails = (j.message!.content as Array<Record<string, unknown>>)
+      .filter((b) => b && b.type === "tool_result" && b.is_error === true)
+      .map((b) => (typeof b.content === "string" ? b.content : JSON.stringify(b.content ?? "")).replace(/\s+/g, " ").trim().slice(0, 200))
+      .filter(Boolean);
+    return { tokens: 0, fails };
+  }
+  return none;
 }
 
 /**
@@ -467,9 +505,26 @@ export interface ClaudeRunEnd {
  * @param o.spawn - Starts the program (tests pass a fake CLI).
  * @returns How it ended (never throws for the run's own failure; a start failure rejects).
  */
-export function runClaude(o: { cli: ClaudeCli; cwd: string; args: string[]; prompt: string; env: NodeJS.ProcessEnv; signal: AbortSignal; onEvent: (e: ClaudeEvent) => void; attach?: (send: (text: string) => Promise<void>) => void; spawn?: SpawnFn }): Promise<ClaudeRunEnd> {
+export function runClaude(o: { cli: ClaudeCli; cwd: string; args: string[]; prompt: string; env: NodeJS.ProcessEnv; signal: AbortSignal; onEvent: (e: ClaudeEvent) => void; attach?: (send: (text: string) => Promise<void>) => void; spawn?: SpawnFn; maxTokens?: number }): Promise<ClaudeRunEnd> {
   return new Promise((resolve, reject) => {
     const child = (o.spawn ?? realSpawn)(o.cli.program, [...o.cli.pre, ...o.args], { cwd: o.cwd, env: o.env });
+    let capped: ClaudeRunEnd["capped"];
+    let total = 0;
+    let lastFail = "";
+    let sameFails = 0;
+    const seenIds = new Set<string>();
+    const cap = (line: string) => {
+      if (capped) return;
+      const c = capOfLine(line, seenIds);
+      total += c.tokens;
+      for (const f of c.fails) {
+        sameFails = f === lastFail ? sameFails + 1 : 1;
+        lastFail = f;
+      }
+      if (o.maxTokens && o.maxTokens > 0 && total > o.maxTokens) capped = { kind: "tokens", text: `The run used ${Math.round(total / 1000)}k tokens (cap ${Math.round(o.maxTokens / 1000)}k, cache reads included). Split it into a narrower task.` };
+      else if (sameFails >= CLAUDE_SAME_FAILURES) capped = { kind: "repeat", text: `The same check failed ${sameFails} times: "${lastFail.slice(0, 120)}". Ask for a narrower task.` };
+      if (capped) killTree(child);
+    };
     let pending = 0;
     let closed = false;
     let stderr = "";
@@ -495,6 +550,7 @@ export function runClaude(o: { cli: ClaudeCli; cwd: string; args: string[]; prom
     });
     const lines = createInterface({ input: child.stdout! });
     lines.on("line", (line) => {
+      cap(line);
       for (const e of parseClaudeLine(line)) {
         if (e.kind === "limit" && e.status === "rejected") limit = { ...(e.resetsAt ? { until: e.resetsAt } : {}) };
         if (e.kind === "result") {
@@ -519,7 +575,7 @@ export function runClaude(o: { cli: ClaudeCli; cwd: string; args: string[]; prom
         const l = usageLimitOf(stderr);
         if (l) limit = l;
       }
-      resolve({ code, ...(result ? { result } : {}), ...(tokens ? { tokens } : {}), ...(use ? { use } : {}), ...(limit ? { limit } : {}), stderr: stderr.trim() });
+      resolve({ code, ...(result ? { result } : {}), ...(tokens ? { tokens } : {}), ...(use ? { use } : {}), ...(limit ? { limit } : {}), ...(capped ? { capped } : {}), stderr: stderr.trim() });
     });
     void send(o.prompt);
     o.attach?.(send);

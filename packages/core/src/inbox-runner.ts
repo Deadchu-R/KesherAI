@@ -194,7 +194,7 @@ export interface TaskInboxDeps {
   claude?: {
     check: () => Promise<Pick<ClaudeState, "installed" | "version" | "loggedIn" | "account" | "plan">>;
     quota: () => Promise<ClaudeQuota | undefined>;
-    run: (o: { worktree: string; prompt: string; model: string; commands: readonly string[]; signal: AbortSignal; onEvent: (e: ClaudeEvent) => void; attach: (send: (text: string) => Promise<void>) => void }) => Promise<ClaudeRunEnd>;
+    run: (o: { worktree: string; prompt: string; model: string; commands: readonly string[]; maxTurns?: number; maxTokens?: number; signal: AbortSignal; onEvent: (e: ClaudeEvent) => void; attach: (send: (text: string) => Promise<void>) => void }) => Promise<ClaudeRunEnd>;
   };
   /**
    * OpenAI Codex CLI on this PC (codex-exec.ts; absent: none can run), signed in with the user's ChatGPT plan. `check`:
@@ -4297,6 +4297,8 @@ export class TaskInbox {
         prompt,
         model: cs.model,
         commands: this.s.commands,
+        maxTurns: cs.maxTurns,
+        maxTokens: cs.maxTokensK > 0 ? cs.maxTokensK * 1000 : undefined,
         signal: run.ctl.signal,
         attach: (fn) => {
           send = fn;
@@ -4332,6 +4334,8 @@ export class TaskInbox {
       why = `Claude's usage limit was reached; it can run again at ${new Date(until).toISOString()}${out.limit!.until || full.length ? "" : " (estimated)"}.`;
     } else if (run.why === "stop") why = USER_STOP;
     else if (run.why) why = this.stopText(t, run.why);
+    else if (out.capped) why = `Claude Code was stopped: ${out.capped.text}`;
+    else if (out.result?.subtype === "error_max_turns") why = `Claude Code was stopped after ${cs.maxTurns} turns (the per-task cap). Split it into a narrower task.`;
     else if (!out.result?.ok) why = `Claude Code failed: ${(out.result?.text || out.stderr || `exit code ${out.code}`).slice(0, 300)}`;
     await this.finish(t, wt.path, baseSha, repo, !!out.result?.ok && !run.why && !limited, why, limited ? "deferred-quota" : undefined, limited);
   }

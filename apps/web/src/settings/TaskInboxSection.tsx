@@ -251,7 +251,7 @@ function ClaudeSettingsCard({ s, put }: { s: InboxState; put: (body: Record<stri
   const c = { ...CLAUDE_DEFAULTS, ...s.settings.claude };
   const st = s.claude;
   const set = (v: Record<string, unknown>) => put({ claude: v });
-  const pick = (key: "fiveHourMax" | "weekMax", options: number[], he: string, en: string, suffix = "") => (
+  const pick = (key: "fiveHourMax" | "weekMax" | "maxTurns" | "maxTokensK", options: number[], he: string, en: string, suffix = "") => (
     <label className="row wrap small">
       <span className="grow">{L(he, en)}</span>
       <select value={c[key]} disabled={!c.enabled} onChange={(e) => set({ [key]: Number(e.target.value) })} aria-label={L(he, en)}>
@@ -279,6 +279,8 @@ function ClaudeSettingsCard({ s, put }: { s: InboxState; put: (body: Record<stri
       </label>
       {pick("fiveHourMax", [50, 60, 70, 80, 90, 95], "לא להתחיל משימה כשחלון 5 השעות מעל", "Start no task while the 5-hour window is above", "%")}
       {pick("weekMax", [50, 60, 70, 80, 85, 90, 95], "לא להתחיל משימה כשהחלון השבועי מעל", "Start no task while the weekly window is above", "%")}
+      {pick("maxTurns", [20, 40, 60, 80, 120, 200], "עצור משימה אחרי כמה סבבים", "Stop a task after this many turns")}
+      {pick("maxTokensK", [0, 5000, 10000, 20000, 50000, 100000], "עצור משימה אחרי כמה אלפי טוקנים (כולל cache, 0: ללא)", "Stop a task after this many thousand tokens (cache reads included, 0: no cap)")}
       <label className="row wrap small">
         <span className="grow">{L("מודל (ריק: ברירת המחדל של Claude Code)", "Model (empty: Claude Code's default)")}</span>
         <input dir="ltr" defaultValue={c.model} placeholder="sonnet / opus" maxLength={80} disabled={!c.enabled} onBlur={(e) => e.target.value.trim() !== c.model && set({ model: e.target.value.trim() })} aria-label={L("מודל ל-Claude Code", "Claude Code model")} />

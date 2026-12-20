@@ -661,7 +661,7 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         if (typeof o.enabled === "boolean") cl.enabled = o.enabled;
         if (typeof o.askRun === "boolean") cl.askRun = o.askRun;
         if (typeof o.pullUnstarted === "boolean") cl.pullUnstarted = o.pullUnstarted;
-        const n = (k: "fiveHourMax" | "weekMax", min: number, max: number) => {
+        const n = (k: "fiveHourMax" | "weekMax" | "maxTurns" | "maxTokensK", min: number, max: number) => {
           if (o[k] === undefined) return;
           const v = Number(o[k]);
           if (!Number.isInteger(v) || v < min || v > max) throw new Error(`The Claude Code ${k} must be ${min}–${max}.`);
@@ -669,6 +669,8 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         };
         n("fiveHourMax", 10, 100);
         n("weekMax", 10, 100);
+        n("maxTurns", 5, 500);
+        n("maxTokensK", 0, 1_000_000);
         if (o.model !== undefined) {
           const m = String(o.model).trim();
           if (m.length > 80 || !/^[\w.:[\]-]*$/.test(m)) throw new Error("The Claude model name has odd characters.");

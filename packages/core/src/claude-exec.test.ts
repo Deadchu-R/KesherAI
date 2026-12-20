@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, posix, win32 } from "node:path";
-import { checkClaude, claudeArgs, CLAUDE_MAX_TURNS, claudeEnv, findClaude, mergeClaudeLimit, parseClaudeLine, readClaudeQuota, resultTokens, resultUse, runClaude, usageLimitOf, writeClaudeSettings, type ClaudeEvent } from "./claude-exec.js";
+import { capOfLine, checkClaude, claudeArgs, CLAUDE_MAX_TURNS, claudeEnv, findClaude, mergeClaudeLimit, parseClaudeLine, readClaudeQuota, resultTokens, resultUse, runClaude, usageLimitOf, writeClaudeSettings, type ClaudeEvent } from "./claude-exec.js";
 import { claudeQuotaBlock } from "@kesher/shared";
 
 /**
@@ -254,4 +254,13 @@ test("resultTokens: fresh input, cache writes and output count; cache reads and 
   assert.equal(resultTokens(undefined), 0);
   const ev = parseClaudeLine(JSON.stringify({ type: "result", subtype: "success", result: "ok", usage: { input_tokens: 3, output_tokens: 4 } }))[0];
   assert.deepEqual(ev, { kind: "result", ok: true, text: "ok", subtype: "success", tokens: 7, use: { input: 3, cacheRead: 0, cacheWrite: 0, output: 4, turns: 0 } });
+});
+
+test("capOfLine counts a message's tokens once (cache reads included) and reads failing tool results", () => {
+  const seen = new Set<string>();
+  const a = JSON.stringify({ type: "assistant", message: { id: "m1", usage: { input_tokens: 1, cache_read_input_tokens: 1000, cache_creation_input_tokens: 10, output_tokens: 5 } } });
+  assert.equal(capOfLine(a, seen).tokens, 1016);
+  assert.equal(capOfLine(a, seen).tokens, 0);
+  const u = JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", is_error: true, content: "typecheck  failed" }, { type: "tool_result", content: "ok" }] } });
+  assert.deepEqual(capOfLine(u, seen).fails, ["typecheck failed"]);
 });
