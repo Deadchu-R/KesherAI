@@ -289,7 +289,7 @@ export class ConnectorDesk {
         const states = q.filter && q.filter !== "all" ? CONNECTOR_FILTER_STATES[q.filter] : undefined;
         const modes = (await this.deps.researchModes?.().catch(() => undefined)) ?? [];
         const overlaps = findOverlaps(reports.map(({ t }) => t));
-        const rows = reports.filter(({ r }) => (!states || states.includes(r.state)) && (!q.executor || r.executor === q.executor)).map(({ r, t }) => rowOf(r, kindOf(t, modes), attentionOf(t, overlaps))).filter((row) => !q.taskKind || row.kind === q.taskKind);
+        const rows = reports.filter(({ r }) => (!states || states.includes(r.state)) && (!q.executor || r.executor === q.executor)).map(({ r, t }) => ({ ...rowOf(r, kindOf(t, modes), attentionOf(t, overlaps)), updatedAt: updatedOf(t) })).filter((row) => !q.taskKind || row.kind === q.taskKind);
         return { ok: true, tasks: rows.slice(-CONNECTOR_LIMITS.tasks) };
       }
       case "task": {
@@ -590,6 +590,11 @@ function attentionOf(t: InboxTaskView, overlaps: ReturnType<typeof findOverlaps>
   const a = agentAttentionOf(t);
   const with_ = overlaps.filter((o) => o.a === t.id || o.b === t.id).map((o) => (o.a === t.id ? o.b : o.a)).slice(0, 5);
   return { attention: a.state, ...(a.reason ? { attentionReason: a.reason } : {}), ...(with_.length ? { overlaps: with_ } : {}) };
+}
+
+/** When a task last changed (ms): its stamp, or for one saved before the stamp the newest of its own times. */
+function updatedOf(t: InboxTaskView): number {
+  return t.updatedAt ?? Math.max(t.addedAt ?? 0, t.startedAt ?? 0, t.endedAt ?? 0, t.stepLog?.length ? t.stepLog[t.stepLog.length - 1]!.at : 0);
 }
 
 /** A list row: short fields only. */

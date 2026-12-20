@@ -136,6 +136,27 @@ export function updateText(u: ConnectorUpdate, done = ""): string {
 export const TASKS_LIMIT_MAX = 200;
 export const TASK_BATCH_MAX = 20;
 
+/** The `since` argument of `kesher_tasks`: only the rows that changed after this point (ISO time or ms since epoch). */
+export const SINCE_SCHEMA = { type: ["string", "integer"], description: "Only tasks that changed after this point: an ISO time or milliseconds since epoch. Use the `now` the last answer gave." } as const;
+
+/**
+ * Reads a `since` argument.
+ *
+ * @param since - ISO text or ms (undefined means no delta).
+ * @returns The ms, undefined when absent, or a refusal text.
+ */
+export function sinceOf(since: unknown): number | undefined | { fault: string } {
+  if (since === undefined || since === null || since === "") return undefined;
+  const ms = typeof since === "number" ? since : typeof since === "string" ? (/^\d{9,}$/.test(since.trim()) ? Number(since) : Date.parse(since)) : NaN;
+  return Number.isFinite(ms) && ms >= 0 ? ms : { fault: `Bad since: ${String(since).slice(0, 40)}. Use an ISO time (2026-12-20T10:00:00Z) or milliseconds since epoch.` };
+}
+
+/** A refusal for a bad `since` argument, or undefined when it is fine. */
+export function sinceFault(since: unknown): string | undefined {
+  const r = sinceOf(since);
+  return typeof r === "object" ? r.fault : undefined;
+}
+
 /** Column names `kesher_tasks` accepts in `fields`. */
 export const TASK_LIST_FIELDS = ["id", "state", "title", "kind", "executor", "model", "queue", "steps", "attention"] as const;
 /** Column names `kesher_task` accepts in `fields`: the list's plus the detail parts. */
@@ -206,10 +227,20 @@ export function taskFieldsText(a: ConnectorAnswer, fields: unknown): string {
  * only the tasks that need action (waiting for the owner, failed, partial), one line each.
  *
  * @param tasks - The rows the PC sent.
- * @param opts - `summary`, `limit` and `fields` from the tool's arguments (anything else is ignored).
+ * @param opts - `summary`, `limit`, `fields` and `since` (with `now`, the PC's clock) from the tool's arguments (anything else is ignored).
  * @returns The text.
  */
-export function tasksShapedText(tasks: readonly ConnectorTaskRow[], opts: { summary?: unknown; limit?: unknown; fields?: unknown } = {}): string {
+export function tasksShapedText(tasks: readonly ConnectorTaskRow[], opts: { summary?: unknown; limit?: unknown; fields?: unknown; since?: unknown; now?: number } = {}): string {
+  const since = sinceOf(opts.since);
+  if (since === undefined) return tasksBody(tasks, opts);
+  if (typeof since === "object") return since.fault;
+  const now = opts.now ?? Date.now();
+  const changed = tasks.filter((t) => (t.updatedAt ?? 0) > since);
+  return `Changed since ${new Date(since).toISOString()}: ${changed.length} of ${tasks.length} tasks. now=${now} (${new Date(now).toISOString()}); pass it as since next time.\n${changed.length ? tasksBody(changed, opts) : "Nothing changed."}`;
+}
+
+/** The body of {@link tasksShapedText} (the token savers). */
+function tasksBody(tasks: readonly ConnectorTaskRow[], opts: { summary?: unknown; limit?: unknown; fields?: unknown }): string {
   const fields = taskFieldsList(opts.fields, TASK_LIST_FIELDS);
   const rows = (list: readonly ConnectorTaskRow[]): string => (fields.length && list.length ? taskColumnsText(list, fields) : tasksText(list));
   const limit = typeof opts.limit === "number" && Number.isInteger(opts.limit) && opts.limit > 0 ? Math.min(opts.limit, TASKS_LIMIT_MAX) : undefined;

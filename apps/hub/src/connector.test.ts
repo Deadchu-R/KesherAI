@@ -438,6 +438,9 @@ test("kesher_* tools: refused until the PC opts in; then asked sealed, answered 
   assert.match(batch.text, /^All 2 done\.\nr-1 queue: ok/);
   assert.equal((await tool(hub, access, "kesher_task_batch", { actions: [] })).isError, true);
   assert.match((await tool(hub, access, "kesher_tasks", { summary: true })).text, /^2 tasks: /);
+  // since: a point in the far future leaves nothing; a bad value is refused.
+  assert.match((await tool(hub, access, "kesher_tasks", { since: 9_999_999_999_999 })).text, /^Changed since .*: 0 of 2 tasks\. now=\d+ .*\nNothing changed\.$/);
+  assert.equal((await tool(hub, access, "kesher_tasks", { since: "soon" })).isError, true);
   // fields: only the chosen columns; an unknown name is refused with the valid list.
   assert.match((await tool(hub, access, "kesher_tasks", { fields: ["id", "state"] })).text, /^id \| state\nr-1 \| waiting-run\n/);
   const badField = await tool(hub, access, "kesher_tasks", { fields: ["id", "colour"] });
