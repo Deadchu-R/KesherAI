@@ -757,6 +757,8 @@ export interface InboxTaskView extends InboxTaskSpec {
   modelFallback?: string;
   plan?: Array<{ content: string; status: string }>;
   steps?: number;
+  /** Tokens the last Claude Code run of this task reported (input + cache writes + output; cache reads left out). */
+  tokens?: number;
   /** How many times this task was stopped for no progress and put back (stuck-stop.ts; the second stop marks it failed). */
   stuckStops?: number;
   /** The branch of a run a KesherAI close (update, restart, crash) cut off: its work is saved and continued at the next start. */

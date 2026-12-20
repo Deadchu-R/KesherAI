@@ -4196,7 +4196,10 @@ export class TaskInbox {
       this.claudeStop = undefined;
     }
     this.paidRuns.set(t.id, false);
-    if (out.tokens) this.claudeToday().tokens = (this.claudeToday().tokens ?? 0) + out.tokens;
+    if (out.tokens) {
+      t.tokens = out.tokens;
+      this.claudeToday().tokens = (this.claudeToday().tokens ?? 0) + out.tokens;
+    }
     t.summary = out.result?.text.trim().slice(-2000) || undefined;
     const limited = !run.why && !!out.limit;
     let why = "";
