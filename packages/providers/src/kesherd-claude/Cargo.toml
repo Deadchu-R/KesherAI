@@ -1,0 +1,16 @@
+[package]
+name = "kesherd-provider-claude"
+version = "0.1.0"
+description = "Optional kesherd provider: Claude API with the user's own key (off by default)"
+license = "Apache-2.0"
+publish = false
+edition = "2021"
+
+# Standalone until the kesherd workspace exists; then move it in as an optional member.
+[workspace]
+
+# No dependencies on purpose. The official anthropic-sdk-rust is added here (pinned, after its
+# license and repo are checked) behind the feature `sdk`, and only this module depends on it.
+[features]
+default = []
+sdk = []

@@ -1,7 +1,10 @@
 # kesherd: optional Claude API provider (BYO key) — plan
 
-Status: plan only (20.12). No `kesherd` crate exists in this repo yet, so no Rust code was added.
-Task 12 asked for code plus `cargo test`; that needs a crate path outside the allowed task paths.
+Status (20.12): the provider logic (config off by default, `KeyStore` trait, router rule, daily cap, key redaction) is in
+`packages/providers/src/kesherd-claude/` as a standalone dependency-free crate with unit tests. No `kesherd` crate exists
+in this repo yet, so it is not wired in. The `anthropic-sdk-rust` calls (streaming, tools, images), the keyring-backed
+`KeyStore` and the settings UI are still open (they need network to add and check the dependency).
+Run the tests: `cargo test --manifest-path packages/providers/src/kesherd-claude/Cargo.toml`.
 
 ## Rules (from Roee, 20.12)
 - Optional provider, **off by default**. Built only in the optional provider module (cargo feature `provider-claude-api`); the core crate has no dependency on it.
