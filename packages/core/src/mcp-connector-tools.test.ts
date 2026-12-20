@@ -14,9 +14,9 @@ const tool = (tools: ReturnType<typeof connectorTools>, name: string) => tools.f
 
 test("local connector tools: the hub's names, task tools only, read-only ones marked", () => {
   const { tools } = fake(() => ({ ok: true }));
-  assert.deepEqual(tools.map((t) => t.name), ["kesher_tasks", "kesher_task", "kesher_add_task", "kesher_add_design", "kesher_batch_items", "kesher_batch_plan", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task_action", "kesher_quotas", "kesher_agents", "kesher_updates", "kesher_quick_large", "kesher_ask"]);
+  assert.deepEqual(tools.map((t) => t.name), ["kesher_tasks", "kesher_task", "kesher_add_task", "kesher_add_design", "kesher_batch_items", "kesher_batch_plan", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task_action", "kesher_quotas", "kesher_agents", "kesher_night_report", "kesher_updates", "kesher_quick_large", "kesher_ask"]);
   assert.ok(!tools.some((t) => /approve|settings|file/.test(t.name)), "no approvals, settings or files from here");
-  assert.deepEqual(tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name), ["kesher_tasks", "kesher_task", "kesher_batch_items", "kesher_batch_plan", "kesher_quotas", "kesher_agents", "kesher_ask"]);
+  assert.deepEqual(tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name), ["kesher_tasks", "kesher_task", "kesher_batch_items", "kesher_batch_plan", "kesher_quotas", "kesher_agents", "kesher_night_report", "kesher_ask"]);
 });
 
 test("local connector tools: a call becomes a checked query for the desk, and the answer becomes the hub's text", async () => {

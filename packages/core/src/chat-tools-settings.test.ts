@@ -19,6 +19,7 @@ test("change_setting: only listed keys, checked values, always a card with old �
   assert.match(await applySetting(c, "activeModels.image", "sdcpp/x/y.gguf", save), /→ sdcpp\/x\/y.gguf/);
   assert.equal(saved, 2);
   assert.match(await applySetting(c, "taskInbox.leadAutoResume", true, save), /\(not set\) → true/);
+  assert.match(await applySetting(c, "taskInbox.nightSelfCheck", false, save), /→ false/);
   const tool = settingsTool(c, save);
   assert.equal(tool.spec.name, "change_setting");
   assert.match(tool.askFirst!({ key: "meetings.keepRecording", value: true }) ?? "", /false → true/, "the card always shows old → new");
