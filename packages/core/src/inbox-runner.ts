@@ -54,7 +54,7 @@ import { alreadyBuilt, MAX_BUILT_IDS, saysAlreadyBuilt, capTasks, isClosedStatus
 import { CommitBatcher } from "./commit-batch.js";
 import { idDay, nextTaskId, raiseSeq, type IdSeq } from "./inbox-ids.js";
 import { applyDecision, cleanChangeNote, decisionRefusal, readReview } from "./task-review.js";
-import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, parseTaskFile, priorityOf, pushRef, resultFileText, routeTask, runCheckOf, slugOf, taskFileText, taskSize, validBranchName, validTaskId } from "./task-inbox.js";
+import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, parseTaskFile, priorityOf, OWNER_HELD, ownerHold, pushRef, resultFileText, routeTask, runCheckOf, slugOf, taskFileText, taskSize, validBranchName, validTaskId } from "./task-inbox.js";
 
 /**
  * The task inbox on the PC (docs/RESEARCH_LOG.md, "A task inbox", plan steps 2, 4 and 6): fetches the `kesher-inbox`
@@ -7110,11 +7110,17 @@ export class TaskInbox {
     if (left.length) checks.push({ name: "leftovers", ok: true, note: `${left.length} temp item(s) left over (${Math.round(left.reduce((n, l) => n + l.bytes, 0) / 1048576)} MB): ${left.slice(0, 4).map((l) => l.name).join(", ")}; the janitor deletes them` });
     t.checks = checks;
     const allOk = checks.every((c) => c.ok);
+    // The task needs an install or the network: it waits for the owner with that reason, and no other agent gets it
+    // (the same rules hold for all of them). A run cut by a limit or stopped by the user is judged as before.
+    const held = forced || why.startsWith(USER_STOP) ? undefined : ownerHold(t.summary, !files.length);
     let status: InboxStatus;
     if (blocked) status = "failed";
     // Not when it took real steps (26.11: 22 steps on Gemini 4 Hydrogen, no change, read as "quota" and every family
     // was marked out), nor when the quota just read on the PC shows quota left.
-    else if (!files.length && !forced && t.runBy === "antigravity" && !why && this.now() - (t.startedAt ?? this.now()) < 4 * 60_000 && (t.steps ?? 0) <= 3 && !this.agQuotaLeft()) {
+    else if (held) {
+      status = files.length ? "partial" : "failed";
+      why = held;
+    } else if (!files.length && !forced && t.runBy === "antigravity" && !why && this.now() - (t.startedAt ?? this.now()) < 4 * 60_000 && (t.steps ?? 0) <= 3 && !this.agQuotaLeft()) {
       // Antigravity with a spent weekly quota sometimes ends at once with no text we recognise and no change
       // (2026-11-23: 11 research-loop tasks in a row, 1–2 minutes each). Treat it as the quota: the task waits, and the
       // family is marked out for 6 hours so the loop stops feeding Antigravity instead of failing task after task.
@@ -7143,7 +7149,7 @@ export class TaskInbox {
     // A failed run that changed files keeps them on a -partial branch too when the next agent may continue it (handoff).
     // A run stopped because a file it read holds a secret is not handed on: its caller moves it to Claude.
     const keepHere = this.noHandoff.delete(t.id);
-    const handOn = this.s.handoff !== false && !blocked && !why.startsWith(USER_STOP) && t.runBy !== "gemini-chat" && !keepHere;
+    const handOn = this.s.handoff !== false && !blocked && !held && !why.startsWith(USER_STOP) && t.runBy !== "gemini-chat" && !keepHere;
     if (status === "partial" || (status === "deferred-quota" && files.length) || (status === "failed" && files.length && handOn)) {
       const partial = `${t.branch}-partial`;
       if (validBranchName(partial) && (await git(["branch", "-m", partial])).code === 0) t.branch = partial;
@@ -8006,7 +8012,7 @@ const AUTO_RETRIES = 2;
  */
 export function retryable(note?: string): boolean {
   // "sign in again": the user has to sign in first (Codex, 14.12); a retry would only fail the same way.
-  return !/^\s*stopped by you|privacy guard|may not use|outside the allowed paths|personal path|user name|declined|security|forbidden|sign in again/i.test(note ?? "");
+  return !(note ?? "").startsWith(OWNER_HELD) && !/^\s*stopped by you|privacy guard|may not use|outside the allowed paths|personal path|user name|declined|security|forbidden|sign in again/i.test(note ?? "");
 }
 
 /** How long a research whose web search found nothing waits before its one retry (the engines' block cooldown). */

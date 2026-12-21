@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { InboxStatus, InboxTaskView } from "@kesher/shared";
 import { KEEP_FAILED_MS, capTasks, restorableAge } from "./inbox-closed.js";
 import { TASK, fakeCoder, inboxFor, setup, sh } from "./inbox-test-kit.js";
+import { ownerHold } from "./task-inbox.js";
 
 const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10).replace(/-/g, "");
 const view = (id: string, status: InboxStatus, endedAt: number) => ({ id, status, endedAt }) as InboxTaskView;
@@ -85,4 +86,35 @@ test("failed run: retried once on another provider, then it stays on the board a
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("a task that needs an install or the network waits for the owner with the reason: no retry, no other agent", async () => {
+  const { root, repo } = await setup({ "c-20261221-02": TASK("c-20261221-02", "opencode", "size: S\n") });
+  const report = `I checked the folder and the task's files; nothing could be changed here.\nNEEDS-OWNER: install DeskDive from the internet`;
+  const { coder, runs } = fakeCoder({ listed: ["opencode-go/mimo-v2.6-flash"], free: { ghostcli: ["ghostcli/claude-opus-5-5"] }, idle: () => report });
+  const { inbox } = inboxFor(repo, root, coder, { opencode: { enabled: true, useFree: false, useRelay: false, dailyCap: 60 }, ghostcli: { enabled: true, takeHeavy: false, dailyCap: 30, models: [] } });
+  try {
+    await inbox.sync();
+    for (let i = 0; i < 3; i++) {
+      await inbox.pumpOpencode();
+      await inbox.pumpGhostcli();
+      await inbox.idle();
+    }
+    const t = await inbox.task("c-20261221-02");
+    assert.equal(t.status, "failed");
+    assert.match(t.note ?? "", /^Held for you .*install DeskDive/);
+    assert.equal(t.failure?.code, "needs-owner");
+    assert.equal(runs.length, 1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("ownerHold: the marker or a rules conflict about install/network; an ordinary report is not held", () => {
+  assert.match(ownerHold("Done.\n**NEEDS-OWNER:** npm install sharp", false) ?? "", /npm install sharp/);
+  assert.match(ownerHold("This conflicts with the run rules. It needs to install a package.", true) ?? "", /install a package/);
+  assert.equal(ownerHold("This conflicts with the run rules. It needs to install a package.", false), undefined);
+  assert.equal(ownerHold("I followed the run rules: no install, no network. Changed a.ts.", true), undefined);
+  assert.equal(ownerHold("The new test conflicts with the run rules of the linter.", true), undefined);
+  assert.equal(ownerHold("end your report with one line starting `NEEDS-OWNER:` that says what is needed", true), undefined);
 });

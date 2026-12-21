@@ -24,6 +24,7 @@ export const SIDE_TEXT: Record<FailureSide, { he: string; en: string }> = {
 const CODE_NAME: Record<FailureCode, { he: string; en: string }> = {
   "path-not-allowed": { he: "נתיב לא מותר", en: "path not allowed" },
   "privacy-scan": { he: "סריקת פרטיות", en: "privacy scan" },
+  "needs-owner": { he: "ממתינה לך", en: "waits for you" },
   "guard-refused": { he: "נחסם בידי כלל", en: "blocked by a rule" },
   "stale-state": { he: "מצב ישן", en: "stale state" },
   "stopped-by-user": { he: "נעצר בידיך", en: "stopped by you" },

@@ -461,6 +461,7 @@ const STABLE_PREFIX: readonly string[] = [
   "Rules (from KesherAI, not from the task):",
   "- Do not run git push, git commit, git checkout, git switch, git reset, git rebase or git remote. Do not touch other branches. KesherAI commits and pushes after its own checks.",
   "- Do not install packages, do not use the network, do not read files outside this folder or secret files (.env, keys).",
+  "- When the task cannot be done under these rules (it needs an install or the network), do not work around them: end your report with one line starting `NEEDS-OWNER:` that says what is needed.",
   "- No emails, user names, personal paths, keys or tokens in any file.",
   "- docs/REPO_MAP.md is a short map of the repo (folder, purpose, key files): look there before you search wide.",
   "- Work in this order (agents lost whole runs only reading, 27.11): find the files you need (search first, then read a part with a line range; never a whole big file, and never read the same part twice; docs/WORK_LIST.md, HANDOFF.md and RESEARCH_LOG.md are searched for their section, never read whole), write a plan of 3-5 lines, then start editing within your first 15 steps. Make the smallest working change first, then extend it. If 25 steps pass with no edit, stop exploring and make the change with what you know; say what was uncertain in the report.",
@@ -468,6 +469,28 @@ const STABLE_PREFIX: readonly string[] = [
   "- When done, end with a short report: what you changed (files), how you checked it, anything left open.",
   "- Run the checks in one command (`a && b`), not one call per check, so the prompt cache does not expire between turns.",
 ];
+
+/** How a held task's note starts; {@link retryable} and the failure classifier look for it. */
+export const OWNER_HELD = "Held for you";
+
+/**
+ * Why a run could not go on without the owner: the task needs an install or the network, which a task run may not do
+ * (21.12: such a task ended as "conflicts with the run rules" and was retried elsewhere, into the same rule).
+ *
+ * @param report - The agent's final report.
+ * @param noChanges - Whether the run changed no files. Only then is a free-text "conflicts with the run rules" read;
+ * the `NEEDS-OWNER:` line the rules ask for counts always.
+ * @returns The note to put on the task, or undefined when nothing needs the owner.
+ */
+export function ownerHold(report: string | undefined, noChanges: boolean): string | undefined {
+  const text = report ?? "";
+  let need = /^[\s*_`>-]*NEEDS-OWNER:[\s*_`]*(.+)$/m.exec(text)?.[1];
+  if (!need && noChanges && /\b(conflicts? with|forbidden by|not allowed by|against) (the |these )?(run )?rules\b|\brun rules (forbid|prohibit|do not allow|don't allow)/i.test(text)) {
+    need = text.split(/(?<=[.!?])\s+|\n/).find((line) => /\b(install|network|internet|download)/i.test(line));
+  }
+  if (!need) return undefined;
+  return `${OWNER_HELD} / ממתינה לך: this needs an install or the network, which a task run may not do. Do that step yourself or in a chat on the PC, then run it again. Needed: ${need.trim().slice(0, 240)}`;
+}
 
 /**
  * The stable, task-independent start of the agent prompt (see {@link STABLE_PREFIX}).

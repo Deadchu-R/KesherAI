@@ -73,7 +73,7 @@ export async function setup(tasks: Record<string, string>, report?: string) {
 }
 
 /** A fake OpenCode Go coder: writes a file in the worktree, or throws what `fail` says. */
-export function fakeCoder(o: { ready?: boolean; fail?: (model: string) => Error | undefined; listed?: string[]; idle?: (model: string) => boolean; free?: Record<string, string[]>; usage?: { used: number; limit: number; remaining: number } } = {}) {
+export function fakeCoder(o: { ready?: boolean; fail?: (model: string) => Error | undefined; listed?: string[]; idle?: (model: string) => boolean | string; free?: Record<string, string[]>; usage?: { used: number; limit: number; remaining: number } } = {}) {
   const runs: Array<{ model: string; title: string; prompt: string }> = [];
   const coder: NonNullable<TaskInboxDeps["coder"]> = {
     ready: () => o.ready ?? true,
@@ -84,7 +84,9 @@ export function fakeCoder(o: { ready?: boolean; fail?: (model: string) => Error 
       const err = o.fail?.(model);
       if (err) throw err;
       onStep(2);
-      if (o.idle?.(model)) return { text: "" };
+      const idle = o.idle?.(model);
+      // Changes nothing; a string is the agent's final report.
+      if (idle) return { text: typeof idle === "string" ? idle : "" };
       writeFileSync(join(worktree, "apps", "a.ts"), `export const a = ${runs.length + 1};\n`);
       return { text: "Changed apps/a.ts. Checked with git status." };
     },
