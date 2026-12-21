@@ -946,3 +946,43 @@ test("woke: a link that slept with the PC is closed to reconnect now; a live one
   r.client.woke();
   assert.equal(kills, 1, "a link silent since before the sleep is closed");
 });
+
+test("phone providers: only with the owner's switch on, sealed to online phones only, once per snapshot, forgotten when turned off", async (t) => {
+  const key = "sk-test-SECRETSECRETSECRET";
+  const list = [
+    { id: "openrouter", type: "openai-compatible" as const, name: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", apiKey: key },
+    { id: "bad", type: "openai-compatible" as const, name: "Plain http", baseUrl: "http://evil.example.com/v1", apiKey: key },
+  ];
+  const r = await rig({ providers: () => list });
+  t.after(() => {
+    r.client.stop();
+    return r.done();
+  });
+  await r.client.pair();
+  for (let i = 0; i < 100 && !r.client.status().connected; i++) await wait(50);
+  const phone = await generateHubKeys(false);
+  const pcPub = await (await import("@kesher/shared")).importPrivateJwk(r.s.key!).then((k) => k.publicKey);
+  const presence = [
+    { id: "dphone", name: "Phone", kind: "phone", publicKey: phone.publicKey, online: true, busy: false, agents: [], optIn: {} },
+    { id: "dchat", name: "Claude", kind: "claude-chat", publicKey: phone.publicKey, online: true, busy: false, agents: [], optIn: {} },
+  ];
+  await r.client.onMessage(JSON.stringify({ t: "welcome", deviceId: "dpc", hubKey: "", paused: false, rotateDue: false, presence }));
+  const sentProviders = () => r.sent.filter((f) => f.t === "send" && (f.env as SealedEnvelope).kind === "providers").map((f) => f.env as SealedEnvelope);
+  await wait(100);
+  await r.client.sendProviders();
+  assert.equal(sentProviders().length, 0, "switch off: nothing goes");
+  r.s.sendProviders = true;
+  await r.client.sendProviders();
+  assert.deepEqual(sentProviders().map((e) => e.to), ["dphone"]);
+  assert.ok(!JSON.stringify(sentProviders()).includes("SECRETSECRET"), "the hub sees only ciphertext");
+  assert.ok(!JSON.stringify(r.client.status()).includes("SECRETSECRET"));
+  const body = (await openEnvelope(sentProviders()[0]!, phone.privateKey, pcPub)) as Extract<SealedBody, { type: "providers" }>;
+  assert.deepEqual(body.items.map((p) => p.id), ["openrouter"], "a plain-http address is dropped");
+  await r.client.sendProviders();
+  assert.equal(sentProviders().length, 1, "the same snapshot goes once per phone");
+  r.s.sendProviders = false;
+  await r.client.sendProviders();
+  assert.equal(sentProviders().length, 2);
+  const off = (await openEnvelope(sentProviders()[1]!, phone.privateKey, pcPub)) as Extract<SealedBody, { type: "providers" }>;
+  assert.deepEqual(off.items, [], "turning it off tells the phone to forget");
+});

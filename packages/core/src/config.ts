@@ -304,6 +304,11 @@ export const KesherConfigSchema = z.object({
         })
         .prefault({}),
       /**
+       * Send this PC's cloud providers (with their keys) sealed to the owner's phones through the hub, so a phone keeps a
+       * current copy and can use them while the PC is off. Off by default; the hub never sees a key.
+       */
+      sendProviders: z.boolean().default(false),
+      /**
        * Backup relays (Settings › Kesher Cloud › Backup relays; @kesher/shared relay-transport.ts): the Ably API key,
        * and the Supabase project URL and anon key. The two keys are secrets: written encrypted, never sent to a page,
        * the hub or a log; the paired phones get them only inside a sealed `relays` message.

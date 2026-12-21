@@ -10,7 +10,7 @@ import { CompanionDesk } from "./companion.js";
 import { dropLocalPush } from "./push.js";
 import { get, put, type PcKeys } from "./kv.js";
 import type { TaskChatAnswer, TaskChatPartial } from "../../../packages/shared/src/hub-task-chat.js";
-import { DEFAULT_OPT_IN, HUB_LIMITS, syncPinger, type HubClaudeRunning, type HubClaudeSession, type SealedBody, type HubApproval, type HubBoardCommand, type HubBoardItem, type HubCommandAction, type HubExecutor, type HubInboxTask, type HubFrame, type HubIfOffline, type HubPresence, type HubRefusal, type SealedEnvelope } from "../../../packages/shared/src/hub-protocol.js";
+import { DEFAULT_OPT_IN, HUB_LIMITS, syncPinger, type HubClaudeRunning, type HubProvider, type HubClaudeSession, type SealedBody, type HubApproval, type HubBoardCommand, type HubBoardItem, type HubCommandAction, type HubExecutor, type HubInboxTask, type HubFrame, type HubIfOffline, type HubPresence, type HubRefusal, type SealedEnvelope } from "../../../packages/shared/src/hub-protocol.js";
 import { chooseRoute, type RouteDecision } from "../../../packages/shared/src/hub-route.js";
 import { applyAgentBatch, RUN_STARTING_MS, runStarting, type AgentCard } from "../../../packages/shared/src/hub-agents.js";
 import { sameLabel, type AgentLabel } from "../../../packages/shared/src/agent-label.js";
@@ -31,6 +31,13 @@ import type { BackupRelayKind } from "../../../packages/shared/src/relay-keys.js
 interface StoredRelayKeys {
   from: string;
   keys: RelayKeys;
+  at: number;
+}
+
+/** The PC's cloud providers as this browser keeps them (from the PC's sealed `providers` message, only when the owner allowed it). */
+interface StoredProviders {
+  from: string;
+  items: HubProvider[];
   at: number;
 }
 
@@ -431,6 +438,7 @@ export class HubDevice {
     await put("pcKeys", undefined).catch(() => undefined);
     // The backup relays' keys go too (a revoked or forgotten browser keeps nothing of the pairing), and they close.
     await put("relays", undefined).catch(() => undefined);
+    await put("providers", undefined).catch(() => undefined);
     void this.syncRelays();
     this.pcKeysText = "";
     this.changed();
@@ -811,6 +819,24 @@ export class HubDevice {
   }
 
   /**
+   * The PC's cloud providers (sealed to this browser, so the hub never saw a key): kept in this browser's IndexedDB
+   * (kv `providers`), the newest wins; an empty list forgets them. Only a PC may send them. Nothing here reads them
+   * yet: how a phone chat uses them while the PC is off is an open design choice (docs/WORK_LIST.md).
+   *
+   * @param from - The PC (its envelope opened with its key).
+   * @param items - The checked providers.
+   * @param at - When the PC sent them (ms).
+   */
+  private async onProviders(from: string, items: HubProvider[], at: number): Promise<void> {
+    const sender = this.presence.find((d) => d.id === from);
+    if (sender ? sender.kind !== "pc" : !this.keptPcKeys[from]) return;
+    const old = await get<StoredProviders>("providers").catch(() => undefined);
+    if (old && old.at > at) return;
+    await put("providers", items.length ? ({ from, items, at } satisfies StoredProviders) : undefined).catch(() => undefined);
+    this.changed();
+  }
+
+  /**
    * The backup relays' keys from a paired PC (sealed to this browser, so the hub never saw them): kept in this
    * browser's IndexedDB (kv `relays`), the newest wins; empty keys forget them. Only a PC may send them.
    *
@@ -870,6 +896,7 @@ export class HubDevice {
     if (body.type === "command_result") return this.onCommandResult(body.commandId, body.taskId, body.ok, body.text, body.ask);
     if (body.type === "inbox_task") return this.onInboxTask(env.from, body);
     if (body.type === "relays") return this.onRelayKeys(env.from, body.keys, body.at);
+    if (body.type === "providers") return this.onProviders(env.from, body.items, body.at);
     const task = "taskId" in body ? this.tasks.find((t) => t.taskId === body.taskId && !t.inbox) : undefined;
     if (!task) return;
     const now = Date.now();

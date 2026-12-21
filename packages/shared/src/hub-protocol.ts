@@ -103,9 +103,9 @@ export function cleanDeviceKind(x: unknown): HubDeviceKind {
 }
 
 /** What a sealed envelope carries (the hub routes by this; the content stays sealed). */
-export type SealedKind = "task" | "progress" | "result" | "cancel" | "approval_request" | "approval_answer" | "cloud" | "cloud_started" | "agent_event" | "inbox_task" | "approvals" | "command" | "command_result" | "ask_note" | "board" | "relays" | "quotas" | "claude_work" | "connector_query" | "connector_answer" | "taskchat" | "taskchat_answer" | "taskchat_partial" | "research_part" | "research_outbox" | "research_lease" | "companion_cmd" | "companion_result";
+export type SealedKind = "task" | "progress" | "result" | "cancel" | "approval_request" | "approval_answer" | "cloud" | "cloud_started" | "agent_event" | "inbox_task" | "approvals" | "command" | "command_result" | "ask_note" | "board" | "relays" | "providers" | "quotas" | "claude_work" | "connector_query" | "connector_answer" | "taskchat" | "taskchat_answer" | "taskchat_partial" | "research_part" | "research_outbox" | "research_lease" | "companion_cmd" | "companion_result";
 
-const SEALED_KINDS: readonly SealedKind[] = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "relays", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "taskchat_partial", "research_part", "research_outbox", "research_lease", "companion_cmd", "companion_result"];
+const SEALED_KINDS: readonly SealedKind[] = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "relays", "providers", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "taskchat_partial", "research_part", "research_outbox", "research_lease", "companion_cmd", "companion_result"];
 
 /** A message the hub relays without reading: `ct` is AES-GCM under a key only the two devices can derive. */
 export interface SealedEnvelope {
@@ -288,6 +288,12 @@ export type SealedBody =
    * `keys` tells the phone to forget them.
    */
   | { type: "relays"; keys: RelayKeys; at: number }
+  /**
+   * PC to its owner's phones only, and only when the owner turned it on (`hub.sendProviders`): the PC's cloud
+   * providers with their API keys, so the phone can use them while the PC is off. Sealed: the hub never sees a key.
+   * A whole snapshot that replaces the last; an empty list tells the phone to forget them.
+   */
+  | { type: "providers"; items: HubProvider[]; at: number }
   /**
    * PC to its owner's phones only: what is left of each provider its agents use (provider-quotas.ts; names, numbers
    * and times only), a whole snapshot that replaces the last. `at`: when the PC built it.
@@ -580,6 +586,7 @@ export const BODY_FOR_KIND: Record<SealedKind, SealedBody["type"]> = {
   ask_note: "ask_note",
   board: "board",
   relays: "relays",
+  providers: "providers",
   quotas: "quotas",
   claude_work: "claude_work",
   connector_query: "connector_query",
@@ -672,7 +679,7 @@ export function cleanAgents(x: unknown, reportLinks: boolean): HubAgent[] {
  * @returns Seconds, at least 60.
  */
 export function ttlFor(kind: SealedKind, asked: unknown): number {
-  const max = kind === "approval_request" || kind === "approval_answer" || kind === "approvals" || kind === "board" || kind === "command" || kind === "command_result" || kind === "ask_note" || kind === "relays" || kind === "quotas" || kind === "claude_work" || kind === "taskchat" || kind === "taskchat_answer" ? HUB_LIMITS.approvalTtl : kind === "connector_query" || kind === "connector_answer" || kind === "taskchat_partial" ? 60 : kind === "companion_cmd" || kind === "companion_result" ? 300 : HUB_LIMITS.maxTtl;
+  const max = kind === "approval_request" || kind === "approval_answer" || kind === "approvals" || kind === "board" || kind === "command" || kind === "command_result" || kind === "ask_note" || kind === "relays" || kind === "providers" || kind === "quotas" || kind === "claude_work" || kind === "taskchat" || kind === "taskchat_answer" ? HUB_LIMITS.approvalTtl : kind === "connector_query" || kind === "connector_answer" || kind === "taskchat_partial" ? 60 : kind === "companion_cmd" || kind === "companion_result" ? 300 : HUB_LIMITS.maxTtl;
   const n = typeof asked === "number" && Number.isFinite(asked) ? Math.floor(asked) : HUB_LIMITS.defaultTtl;
   return Math.max(60, Math.min(max, n));
 }
@@ -851,6 +858,8 @@ export function parseSealedBody(x: unknown, kind: SealedKind): SealedBody | null
     }
     case "relays":
       return { type: "relays", keys: cleanRelayKeys(b.keys), at: num(b.at) };
+    case "providers":
+      return Array.isArray(b.items) ? { type: "providers", items: cleanHubProviders(b.items), at: num(b.at) } : null;
     case "quotas":
       return Array.isArray(b.items) ? { type: "quotas", items: cleanProviderQuotas(b.items), at: num(b.at) } : null;
     case "claude_work":
@@ -1312,4 +1321,49 @@ export function syncPinger(send: () => void, o: { gapMs?: number; now?: () => nu
       held = undefined;
     },
   };
+}
+
+/** One cloud provider the PC lends its phone (the same fields as `GET /api/providers/sync`). */
+export interface HubProvider {
+  id: string;
+  type: "anthropic" | "openai-compatible";
+  name: string;
+  baseUrl?: string;
+  apiKey: string;
+}
+
+/** How many providers one `providers` message carries. */
+export const HUB_PROVIDERS_MAX = 20;
+
+/**
+ * Checks the providers of a sealed `providers` message: a safe id, an https address (a key is never sent to plain
+ * http), a key; anything else is dropped.
+ *
+ * @param items - Untrusted list.
+ * @returns At most {@link HUB_PROVIDERS_MAX} well-formed providers.
+ */
+export function cleanHubProviders(items: unknown): HubProvider[] {
+  const out: HubProvider[] = [];
+  if (!Array.isArray(items)) return out;
+  for (const raw of items) {
+    if (out.length >= HUB_PROVIDERS_MAX) break;
+    if (!raw || typeof raw !== "object") continue;
+    const p = raw as Record<string, unknown>;
+    const id = typeof p.id === "string" ? p.id : "";
+    const apiKey = typeof p.apiKey === "string" ? p.apiKey.trim() : "";
+    if (!/^[a-z0-9-]{1,40}$/.test(id) || apiKey.length < 8 || apiKey.length > 500 || /\s/.test(apiKey) || out.some((o) => o.id === id)) continue;
+    let baseUrl: string | undefined;
+    if (typeof p.baseUrl === "string" && p.baseUrl) {
+      try {
+        const u = new URL(p.baseUrl);
+        if (u.protocol !== "https:" || u.username || u.password || p.baseUrl.length > 200) continue;
+        baseUrl = p.baseUrl.replace(/\/$/, "");
+      } catch {
+        continue;
+      }
+    }
+    const name = (typeof p.name === "string" && p.name.trim() ? p.name.trim() : id).slice(0, 80);
+    out.push({ id, type: p.type === "anthropic" ? "anthropic" : "openai-compatible", name, ...(baseUrl ? { baseUrl } : {}), apiKey });
+  }
+  return out;
 }

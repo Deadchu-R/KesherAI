@@ -1526,6 +1526,10 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     quiet: () => cleanQuietHint({ schedule: config.notifications.quietHours, tz: new Date().getTimezoneOffset() }),
     settings: () => config.hub,
     persist,
+    providers: () =>
+      config.providers
+        .filter((p) => p.type !== "free-cloud" && (p.location ?? registry.list().find((r) => r.config.id === p.id)?.provider.location) === "cloud" && p.apiKey)
+        .map((p) => ({ id: p.id, type: p.type === "anthropic" ? ("anthropic" as const) : ("openai-compatible" as const), name: p.name ?? p.id, ...(p.baseUrl ? { baseUrl: p.baseUrl } : {}), apiKey: p.apiKey! })),
     board: taskBoard,
     inbox: (t, boardId) => taskInbox.fromHub(t, boardId),
     leadSeen: () => services.leadSession?.seen(),

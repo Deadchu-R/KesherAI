@@ -38,7 +38,9 @@ import {
   type HubAgent,
   cleanAwayNote,
   cleanAblyKey,
+  cleanHubProviders,
   cleanRelayKeys,
+  type HubProvider,
   cleanSupabaseKey,
   cleanSupabaseUrl,
   configuredRelays,
@@ -139,6 +141,8 @@ export interface PendingApproval {
 
 /** What the client needs from the app. */
 export interface HubClientDeps {
+  /** The cloud providers (with keys) this PC may lend the phone; sent sealed only when `hub.sendProviders` is on. */
+  providers?: () => HubProvider[];
   /** A life sign of the lead session working through the cloud connector (hub-connector.ts). */
   leadSeen?: () => void;
   /** The live config section (changed in place, then saved with `persist`). */
@@ -540,6 +544,9 @@ export class HubClient {
   private useSavedAt = 0;
   /** The hash of the relay keys last sent to each phone (in memory: each phone gets them again after a restart). */
   private readonly relaysSent = new Map<string, string>();
+  /** The providers snapshot each phone has had (a hash; the keys are not kept here). */
+  private readonly providersSent = new Map<string, string>();
+  private providersEverSent = false;
   /** The last approvals snapshot sent (its request ids), and the online phones it went to. */
   private approvalsKey = "";
   private approvalsTo = new Set<string>();
@@ -856,6 +863,24 @@ export class HubClient {
     const hash = createHash("sha256").update(JSON.stringify(keys)).digest("base64url").slice(0, 16);
     const phones = this.presence.filter((d) => d.kind === "phone" && d.online && d.id !== this.s.deviceId && this.relaysSent.get(d.id) !== hash);
     for (const p of phones) if (await this.sendSealed(p.id, "relays", { type: "relays", keys, at: Date.now() }, HUB_LIMITS.approvalTtl)) this.relaysSent.set(p.id, hash);
+  }
+
+  /**
+   * Sends the PC's cloud providers, sealed, to each online phone that has not had this snapshot yet. Only when the owner
+   * turned on `hub.sendProviders`; turning it off sends an empty list once, so the phones forget them. Never to
+   * other kinds of device, and never in the status or a log.
+   */
+  async sendProviders(): Promise<void> {
+    if (!this.connected || !this.s.deviceId || !this.deps.providers) return;
+    const on = !!this.s.sendProviders;
+    const items = on ? cleanHubProviders(this.deps.providers()) : [];
+    const hash = createHash("sha256").update(JSON.stringify(items)).digest("base64url").slice(0, 16);
+    const phones = this.presence.filter((d) => d.kind === "phone" && d.online && d.id !== this.s.deviceId && this.providersSent.get(d.id) !== hash);
+    for (const p of phones) {
+      if (!items.length && !this.providersEverSent) break;
+      if (await this.sendSealed(p.id, "providers", { type: "providers", items, at: Date.now() }, HUB_LIMITS.approvalTtl)) this.providersSent.set(p.id, hash);
+    }
+    this.providersEverSent = items.length > 0;
   }
 
   // ---- backup relays (relay-transport.ts, relay-failover.ts) ----
@@ -1443,7 +1468,9 @@ export class HubClient {
         void this.pushResearchOutbox(true).catch(() => undefined);
         // Each new link sends the relay keys again to the phones that are on (in case one lost its storage).
         this.relaysSent.clear();
+        this.providersSent.clear();
         void this.sendRelays().catch(() => undefined);
+        void this.sendProviders().catch(() => undefined);
         void this.syncRelays().catch(() => undefined);
         return;
       case "presence":
@@ -1455,6 +1482,7 @@ export class HubClient {
         void this.reportQuotas().catch(() => undefined);
         void this.reportClaudeWork().catch(() => undefined);
         void this.sendRelays().catch(() => undefined);
+        void this.sendProviders().catch(() => undefined);
         void this.syncRelays().catch(() => undefined);
         return;
       case "pause":
