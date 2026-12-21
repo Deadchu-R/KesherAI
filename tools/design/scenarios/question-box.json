@@ -1,0 +1,118 @@
+{
+  "group": "משטחי סטטוס · Status Surfaces",
+  "now": "2026-12-21T09:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/conversations/c701",
+      "method": "GET",
+      "json": {
+        "id": "c701", "projectId": null, "title": "שאלה מהירה", "kind": "chat", "modelId": "qwen3", "mode": "ask",
+        "createdAt": { "$ago": "5m" }, "updatedAt": { "$ago": "1m" }, "messageCount": 3,
+        "session": { "id": "c701", "status": "idle", "modelId": "qwen3", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] },
+        "events": [
+          { "seq": 1, "at": { "$ago": "5m" }, "type": "user", "text": "פתח לי את תיבת השאלות" },
+          { "seq": 2, "at": { "$ago": "5m" }, "type": "tool_call", "callId": "t1", "name": "question_box", "input": {} },
+          { "seq": 3, "at": { "$ago": "4m" }, "type": "tool_result", "callId": "t1", "name": "question_box", "ok": true, "output": "Question box opened.", "surface": { "kind": "question-box", "data": { "at": 1797843600000 } } }
+        ]
+      }
+    },
+    { "url": "**/api/conversations/c701/events*", "body": ": hi\n\n", "contentType": "text/event-stream" },
+    {
+      "url": "**/api/conversations/c702",
+      "method": "GET",
+      "json": {
+        "id": "c702", "projectId": null, "title": "Quick question", "kind": "chat", "modelId": "qwen3", "mode": "ask",
+        "createdAt": { "$ago": "5m" }, "updatedAt": { "$ago": "1m" }, "messageCount": 3,
+        "session": { "id": "c702", "status": "idle", "modelId": "qwen3", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] },
+        "events": [
+          { "seq": 1, "at": { "$ago": "5m" }, "type": "user", "text": "Open the question box" },
+          { "seq": 2, "at": { "$ago": "5m" }, "type": "tool_call", "callId": "t1", "name": "question_box", "input": {} },
+          { "seq": 3, "at": { "$ago": "4m" }, "type": "tool_result", "callId": "t1", "name": "question_box", "ok": true, "output": "Question box opened.", "surface": { "kind": "question-box", "data": { "at": 1797843600000 } } }
+        ]
+      }
+    },
+    { "url": "**/api/conversations/c702/events*", "body": ": hi\n\n", "contentType": "text/event-stream" }
+  ],
+  "boards": [
+    {
+      "id": "QuestionBoxHe",
+      "title": "צ׳אט › תיבת שאלות: התשובה אומרת מי ענה ולמה, בעברית — \"מודל כרטיס המסך כבר היה טעון\", בטלפון 390px",
+      "titleEn": "Chat › Question box (new): the answer names who answered and why in Hebrew, 390px phone and in-chat card",
+      "route": "#/c/c701",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 700, "phone": 900 },
+      "mocks": [
+        { "url": "**/api/ask", "method": "POST", "json": { "route": "gpu", "why": { "he": "שאלה כללית, אין צורך בענן", "en": "A general question, no cloud needed" }, "answer": "שני דברים רצים עכשיו: בניית הממשק ומשימה t12. אין משימה תקועה.", "answeredBy": "qwen3-14b (GPU model was already loaded)", "canAskStronger": true } }
+      ],
+      "steps": [
+        { "wait": ".qbox-input" },
+        { "top": ".status-card" },
+        { "fill": ".qbox-input", "value": "מה רץ עכשיו?" },
+        { "click": ".qbox button[type=submit]" },
+        { "wait": ".qbox-model" },
+        { "waitMs": 300 }
+      ]
+    },
+    {
+      "id": "QuestionBoxEn",
+      "title": "צ׳אט באנגלית › תיבת שאלות: Answered by, הנימוק ותווית המודל באנגלית, עם גלישת טקסט ב-390px",
+      "titleEn": "Chat in English › Question box: Answered by, the reason and the model label in English, wrapping at 390px",
+      "route": "#/c/c702",
+      "viewports": ["desktop", "phone"],
+      "locale": "en",
+      "height": { "desktop": 700, "phone": 900 },
+      "mocks": [
+        { "url": "**/api/ask", "method": "POST", "json": { "route": "gpu", "why": { "he": "שאלה כללית, אין צורך בענן", "en": "A general question, no cloud needed" }, "answer": "Two things are running: the interface build and task t12. Nothing is stuck.", "answeredBy": "qwen3-14b (GPU model was already loaded)", "canAskStronger": true } }
+      ],
+      "steps": [
+        { "wait": ".qbox-input" },
+        { "top": ".status-card" },
+        { "fill": ".qbox-input", "value": "What's running?" },
+        { "click": ".qbox button[type=submit]" },
+        { "wait": ".qbox-model" },
+        { "waitMs": 300 }
+      ]
+    },
+    {
+      "id": "QuestionBoxQuotaHe",
+      "title": "צ׳אט › תיבת שאלות: ספק שהמכסה שלו נגמרה מדולג, התווית אומרת \"המכסה נגמרה אצל\", וכפתור \"שאל מודל חזק יותר\"",
+      "titleEn": "Chat › Question box: a provider with no quota left is skipped, the label says so, with the Ask a stronger model button",
+      "route": "#/c/c701",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 700, "phone": 900 },
+      "mocks": [
+        { "url": "**/api/ask", "method": "POST", "json": { "route": "cloud", "why": { "he": "אין מודל מקומי מוכן", "en": "No local model is ready" }, "answer": "המכסות: Claude נגמרה עד הערב, Gemini פנויה.", "answeredBy": "gemini-2.5-flash (quota out: claude; provider)", "canAskStronger": true } }
+      ],
+      "steps": [
+        { "wait": ".qbox-input" },
+        { "top": ".status-card" },
+        { "fill": ".qbox-input", "value": "מה מצב המכסות?" },
+        { "click": ".qbox button[type=submit]" },
+        { "wait": ".qbox-model" },
+        { "waitMs": 300 }
+      ]
+    },
+    {
+      "id": "QuestionBoxBeforeHe",
+      "title": "לפני השינוי › תיבת שאלות: התשובה בלי שם המודל והסיבה, רק \"נענה על ידי\" והנימוק הכללי (הלוח הישן, להשוואה)",
+      "titleEn": "Before › Question box (old board, for comparison): no model name and no router reason, only Answered by and the general why",
+      "route": "#/c/c701",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 700, "phone": 900 },
+      "mocks": [
+        { "url": "**/api/ask", "method": "POST", "json": { "route": "cloud", "why": { "he": "אין מודל מקומי מוכן", "en": "No local model is ready" }, "answer": "שני דברים רצים עכשיו: בניית הממשק ומשימה t12. אין משימה תקועה.", "canAskStronger": true } }
+      ],
+      "steps": [
+        { "wait": ".qbox-input" },
+        { "top": ".status-card" },
+        { "fill": ".qbox-input", "value": "מה רץ עכשיו?" },
+        { "click": ".qbox button[type=submit]" },
+        { "wait": ".qbox-answer" },
+        { "waitMs": 300 }
+      ]
+    }
+  ]
+}
