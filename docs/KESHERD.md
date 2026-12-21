@@ -6,8 +6,9 @@ interface stays web/React (plan: docs/research/r-20261219-66.md). This is the fi
 ## What is in this slice
 - **The RPC v1 contract**: `apps/kesherd/rpc-v1.json`. Three endpoints: `GET /v1/health`, `GET /v1/version`,
   `GET /v1/events` (server-sent events: one `hello`, then a `heartbeat` every 15 s). Error bodies are `{ "error": … }`.
-- **TypeScript types**: `packages/shared/src/kesherd-rpc.ts`, kept by hand. `kesherd-rpc.test.ts` reads the JSON file
-  and fails when the two disagree.
+- **TypeScript types**: `packages/shared/src/kesherd-rpc.ts`, generated from the JSON by `tools/gen-kesherd-types.mjs`
+  (`pnpm kesherd-types`; never edit it by hand). CI's lint job runs it with `--check`, and `kesherd-rpc.test.ts`
+  compares the two as well. An endpoint's interface is `Kesherd<Id>` unless the endpoint names a `type`.
 - **The daemon**: `apps/kesherd` (one crate, std only, no crates.io dependencies, like `tools/kesher-disk-scan`).
   Hand-written HTTP/1.1, one request per connection, at most 32 connections at once.
 - **The probe**: `packages/core/src/kesherd-probe.ts` and `GET/PUT /api/kesherd`. Behind the setting
@@ -18,7 +19,7 @@ interface stays web/React (plan: docs/research/r-20261219-66.md). This is the fi
 Nothing in the app depends on kesherd. The server, the agent, the engines, tasks, storage, the phone and hub links
 and the Electron main process are as before. KesherAI never starts kesherd, it is not in the release build, and CI
 does not build it. Later items of the plan: the Rust workspace with SQLite state, a watchdog launcher, moving work
-into it one area at a time, generated client types in CI.
+into it one area at a time.
 
 ## How to run
 ```sh
