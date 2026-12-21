@@ -148,6 +148,11 @@ async function main(): Promise<void> {
     notify: (n) => bridge.request<boolean>("notify", n).catch(() => false),
     focusApp: () => void bridge.request("focus-app").catch(() => undefined),
     appMetrics: () => metrics,
+    // The app's own kesherd: its address and token stay in memory (the window process starts it; kesherd-launch.ts).
+    kesherd: {
+      target: async () => (await bridge.request<{ url: string; token: string } | null>("kesherd-target", undefined, { timeoutMs: 5_000 }).catch(() => null)) ?? undefined,
+      stop: () => void bridge.request("kesherd-stop").catch(() => undefined),
+    },
     restartApp: () => {
       if (server) server.services.restarting = true;
       void bridge.request("restart-app").catch(() => undefined);

@@ -266,8 +266,14 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
   // How held up the server's event loop was lately (numbers only; perf-monitor.ts): the first thing to read when the connector says "busy".
   app.get("/api/loop-lag", async () => loopLagSnapshot());
 
-  // kesherd (docs/KESHERD.md): one line on the health page; only probed when `kesherd.enabled` is on, never started.
-  const kesherdNow = () => probeKesherd({ enabled: s.config.kesherd.enabled === true, target: kesherdTarget(s.config.kesherd, process.env) });
+  // kesherd (docs/KESHERD.md): one line on the health page; only probed when `kesherd.enabled` is on. The desktop app
+  // starts its own kesherd when asked with the setting on (s.kesherd) and stops it once the setting is off. The answer
+  // never carries the token (only the line, the version and who started it).
+  const kesherdNow = () => {
+    const enabled = s.config.kesherd.enabled === true;
+    if (!enabled) s.kesherd?.stop?.();
+    return probeKesherd({ enabled, target: kesherdTarget(s.config.kesherd, process.env), ...(s.kesherd ? { link: s.kesherd } : {}) });
+  };
   app.get("/api/kesherd", async () => kesherdNow());
   app.put<{ Body: { enabled?: boolean } }>("/api/kesherd", async (req, reply) => {
     if (typeof req.body?.enabled !== "boolean") return reply.code(400).send({ error: "kesherd: on or off." });

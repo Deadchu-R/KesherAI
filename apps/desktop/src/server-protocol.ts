@@ -7,7 +7,8 @@
  * - `unseal-legacy` {blobs} → (string | null)[]: secrets sealed earlier with safeStorage (server-secrets.ts).
  * - `render-pdf`, `notify`, `focus-app`, `restart-app`, `restart-server` (only the server process, after an update in
  *   parts), `screen-shot`, `display-capture`, `vcam`,
- *   `update-install`, `pane`, `cdp-send`, `cdp-paint`: the Electron-only hooks of the core (server/options.ts).
+ *   `update-install`, `pane`, `cdp-send`, `cdp-paint`, `kesherd-target` → {url, token} | null, `kesherd-stop`: the
+ *   Electron-only hooks of the core (server/options.ts).
  * Server process tells (events): `ready` {url}, `failed` {error}, `log` {line}, `driving` {value}, `viewing`, `cdp-paint-end` {token}.
  *
  * Window process asks the server process (requests): `ping`, `shutdown`, `status` → {@link HostStatus},

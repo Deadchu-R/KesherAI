@@ -516,8 +516,10 @@ export const KesherConfigSchema = z.object({
   tasksSync: z.object({ enabled: z.boolean().default(false), workList: z.boolean().default(true) }).prefault({}),
   /**
    * kesherd (docs/KESHERD.md): the Rust service beside the app, first slice. When on, the health page asks a running
-   * kesherd for its version (kesherd-probe.ts); KesherAI never starts it. `url` must be a loopback address (unset:
-   * KESHERD_URL, else http://127.0.0.1:7429); the token is only read from the KESHERD_TOKEN environment variable.
+   * kesherd for its version (kesherd-probe.ts). The desktop app starts its own kesherd when the program is there
+   * (apps/desktop/src/kesherd-launch.ts: a free loopback port, a fresh token in memory only). For one started by hand,
+   * `url` must be a loopback address (unset: KESHERD_URL, else http://127.0.0.1:7429); the token is only read from the
+   * KESHERD_TOKEN environment variable.
    */
   kesherd: z.object({ enabled: z.boolean().default(false), url: z.string().max(200).optional() }).prefault({}),
   /** CivitAI: the user's own key, for LoRAs that need one to download (Images → Find LoRAs); never sent to a page. */

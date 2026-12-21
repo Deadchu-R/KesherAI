@@ -278,6 +278,8 @@ export interface KesherServices {
   appMetrics?: () => readonly unknown[];
   /** Restarts the desktop app (and installs a downloaded update); absent when run from the command line. */
   restartApp?: () => void;
+  /** The desktop app's own kesherd (kesherd-probe.ts KesherdLink); absent when run from the command line. */
+  kesherd?: import("./kesherd-probe.js").KesherdLink;
   /** Set while KesherAI restarts (the tunnel is kept for the next start). */
   restarting?: boolean;
   /** "Continue what was running" after a restart (resume-board.ts); the main app only, never a worker. */
