@@ -114,6 +114,7 @@ export * from "./canvas-view.js";
 export * from "./gemini-batch.js";
 export * from "./gemini-batch-claim.js";
 export * from "./gemini-batch-auto.js";
+export * from "./gemini-task-cap.js";
 export * from "./gemini-batch-remote.js";
 export * from "./app-memory.js";
 export * from "./design-auto.js";
