@@ -1222,6 +1222,7 @@ Total: 13 lines (S 4, M 7, L 2). Rough cost for all of B: 400-500k tokens.
 - ✅ A computer about to sleep tells the others; faster device discovery with status (30.11): sleep → "Sleeping since 21:10 (said so)", shutdown/restart/sign-out/closing (Windows session-end too) → "Off since 21:10 (said so)" on the phone, the hub page and the other PCs; on resume it reports at once (a hub link that slept is reconnected now, HubClient.woke); Computers menu refreshes every 5 s while visible (device-status.ts, main.ts, routes/devices.ts, hub-client.ts, ComputersMenu.tsx; board computers.json)
 - ✅ One Computers menu for the whole app (app menu and the top bar's computer panel, phone too): state, last seen, version, use for all chats, switch, disconnect (ComputersMenu.tsx, active-computer.ts)
 - ✅ Pause running commands and tasks on restart, update or shutdown and resume where stopped, for all kinds (2e9a75f agents) (4c47834)
+- ✅ r-20261214-42 (T11 of r-20261127-09, resumption prompt): already built. `packages/core/src/resume-board.ts` saves what was running on shutdown or update and reads it back after the start; `routes/resume.ts` serves it and `resume-board.test.ts` tests it. The card after the start lists each interrupted piece of work with Continue and Drop. Nothing left open; no code changed.
 - ✅ Telegram bot with approval buttons (packages/core/src/telegram.ts)
 - ✅ Remote desktop with a PIN, computer load view with Terminate, computer tabs (FUTURE_FEATURES)
 - ✅ Fixed outside address by Cloudflare domain or Tailscale Funnel (FUTURE_FEATURES)
