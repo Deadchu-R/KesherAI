@@ -103,5 +103,7 @@ test("the player page has back and reload in both languages", () => {
   assert.match(he, /dir="rtl"/);
   assert.match(he, /חזרה/);
   assert.match(playerPage("a".repeat(32), "en"), /Reload/);
+  assert.match(he, /crossOriginIsolated/);
+  assert.match(he, /HTTPS/);
   assert.match(he, /src="\/a{32}\/"/);
 });

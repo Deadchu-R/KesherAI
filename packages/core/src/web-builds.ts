@@ -187,6 +187,9 @@ export function playerPage(id: string, lang: "he" | "en"): string {
   const he = lang === "he";
   const back = he ? "חזרה" : "Back";
   const reload = he ? "טען מחדש" : "Reload";
+  const noIso = he
+    ? "הדף לא מאובטח (אין HTTPS), לכן משחק עם תהליכונים לא יעבוד. פתחו דרך Tailscale או המנהרה."
+    : "This page is not secure (no HTTPS), so a threaded game will not run. Open it through Tailscale or the tunnel.";
   return `<!doctype html>
 <html lang="${lang}" dir="${he ? "rtl" : "ltr"}">
 <head>
@@ -198,6 +201,7 @@ export function playerPage(id: string, lang: "he" | "en"): string {
   iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
   .bar { position: fixed; top: max(8px, env(safe-area-inset-top)); inset-inline-start: 8px; display: flex; gap: 6px; z-index: 2; opacity: .55; }
   .bar:hover, .bar:focus-within { opacity: 1; }
+  #iso { position: fixed; bottom: 0; inset-inline: 0; z-index: 2; background: #b00020; color: #fff; font: 14px system-ui, sans-serif; padding: 8px 12px; }
   button { min-width: 44px; min-height: 44px; border: 0; border-radius: 22px; padding: 0 14px; background: #000a; color: #fff; font: 15px system-ui, sans-serif; }
 </style>
 </head>
@@ -208,6 +212,13 @@ export function playerPage(id: string, lang: "he" | "en"): string {
   <button type="button" id="reload" aria-label="${reload}">&#8635;</button>
 </div>
 <script>
+  // Self-check: SharedArrayBuffer (threads) needs crossOriginIsolated, which needs HTTPS (or localhost).
+  if (!window.crossOriginIsolated) {
+    const n = document.createElement("div");
+    n.id = "iso";
+    n.textContent = ${JSON.stringify(noIso)};
+    document.body.appendChild(n);
+  }
   // The game origin has no home page: back goes to the app's page that opened this one, else the tab closes.
   document.getElementById("back").onclick = () => { if (history.length > 1) history.back(); else window.close(); };
   document.getElementById("reload").onclick = () => { document.getElementById("game").contentWindow.location.reload(); };
