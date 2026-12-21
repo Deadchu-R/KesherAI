@@ -1141,6 +1141,7 @@ Total: 13 lines (S 4, M 7, L 2). Rough cost for all of B: 400-500k tokens.
     ✅ design board for the code tab: WorkspaceCode (1d4aa22); note: design-scenarios.test fails on two titles over 160 characters in editors.json and remote-viewer-controls.json (not from this change).
 - ✅ Draw on a screenshot from the phone and send it as a change request to the engine (Annotator.tsx) (fadc4d4)
 - ✅ Play a web build on the phone (Unity and Godot Web; Unreal shows why not): packages/core/src/web-builds.ts, routes/game-web.ts, apps/web/src/engine/WebPlay.tsx, tools/design/scenarios/games-web-play.json
+- ✅ GE-20 host and secure context: already built (own game port, COOP/COEP for threaded builds, `Content-Encoding: br`, wasm/data MIME, Tailscale 8443 / tunnel HTTPS in web-build-server.ts). Added: the player page shows a he/en notice when `isSecureContext` is false. Left: a real-phone check with a Unity build.
 - ✅ Godot support: bridge addon, scenes, nodes, scripts, run and log (FUTURE_FEATURES)
 - ✅ Minecraft and Roblox modding (mod_new, mod_build) and UEFN / Verse files (FUTURE_FEATURES)
 - ✅ Fab search, installed Unreal plugins list and rebuild for another engine version (FUTURE_FEATURES)

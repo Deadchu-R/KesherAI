@@ -208,6 +208,15 @@ export function playerPage(id: string, lang: "he" | "en"): string {
   <button type="button" id="reload" aria-label="${reload}">&#8635;</button>
 </div>
 <script>
+  // Self-check: threads (SharedArrayBuffer) need a secure context (HTTPS or localhost); say so instead of a blank screen.
+  if (!window.isSecureContext) {
+    const n = document.createElement("div");
+    n.id = "secure-note";
+    n.setAttribute("role", "status");
+    n.style.cssText = "position:fixed;bottom:8px;inset-inline:8px;z-index:2;padding:8px 12px;border-radius:12px;background:#000c;color:#fff;font:14px system-ui,sans-serif";
+    n.textContent = ${JSON.stringify(he ? "הדף אינו מאובטח (לא HTTPS): משחקים עם threads לא יעבדו. פתחו דרך Tailscale או כתובת https." : "This page is not secure (no HTTPS): builds with threads will not run. Open it through Tailscale or an https address.")};
+    document.body.appendChild(n);
+  }
   // The game origin has no home page: back goes to the app's page that opened this one, else the tab closes.
   document.getElementById("back").onclick = () => { if (history.length > 1) history.back(); else window.close(); };
   document.getElementById("reload").onclick = () => { document.getElementById("game").contentWindow.location.reload(); };
