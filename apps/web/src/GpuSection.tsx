@@ -16,6 +16,7 @@ interface Prefs {
   use?: number[];
   split?: number[];
   main?: number;
+  side?: number;
 }
 interface Report {
   gpus: GpuInfo[];
@@ -120,6 +121,15 @@ export function GpuSection() {
         </>
       )}
       {r.gpus.length > 1 && <WorkSplit r={r} reload={load} />}
+      {r.gpus.length > 1 && (
+        <label className="row small">
+          <span>{L("כרטיס לצד: מנוע קטן, ראייה ושכבת עזר", "Side card: small engine, vision and helpers")}</span>
+          <Select value={r.prefs.side === undefined ? "" : String(r.prefs.side)} onChange={(e) => void set({ side: e.target.value === "" ? null : Number(e.target.value) })}>
+            <option value="">{L("כמו המנוע הראשי", "Same as the main engine")}</option>
+            {r.gpus.map((g) => <option key={g.index} value={String(g.index)}>{`#${g.index} ${short(g.name)}`}</option>)}
+          </Select>
+        </label>
+      )}
       <div className="gpu-examples">
         <span className="muted small">{t("gpuWhatHappens")}</span>
         <ul>

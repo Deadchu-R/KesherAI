@@ -269,14 +269,14 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
   });
 
   /** Sets how models use the cards: `{ mode, use?, split?, main? }`. Applies the next time a model loads. */
-  app.put<{ Body: { mode?: "auto" | "fastest" | "all"; use?: number[] | null; split?: number[] | null; main?: number | null } }>("/api/engines/gpus", async (req, reply) => {
+  app.put<{ Body: { mode?: "auto" | "fastest" | "all"; use?: number[] | null; split?: number[] | null; main?: number | null; side?: number | null } }>("/api/engines/gpus", async (req, reply) => {
     const b = req.body ?? {};
     const g = s.config.engines.gpus;
     if (b.mode) {
       if (!["auto", "fastest", "all"].includes(b.mode)) return reply.code(400).send({ error: "mode is auto, fastest or all" });
       g.mode = b.mode;
     }
-    for (const key of ["use", "split", "main"] as const) {
+    for (const key of ["use", "split", "main", "side"] as const) {
       if (b[key] === null) delete g[key];
       else if (b[key] !== undefined) (g as Record<string, unknown>)[key] = b[key];
     }
