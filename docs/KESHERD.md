@@ -16,16 +16,29 @@ interface stays web/React (plan: docs/research/r-20261219-66.md). This is the fi
 - **The watchdog launcher**: `kesher-core::launcher` (std only). `supervise` runs one child, restarts it after an
   error exit with a doubling pause (1 s up to 60 s, back to 1 s after a run of 60 s+), and stops after more than 5
   crashes in 10 minutes (a crash loop) or on a clean exit. The decisions are in `Supervisor`, tested with a fake
-  clock. Nothing starts it yet: not kesherd's `main` and not Electron.
+  clock. kesherd starts it only for `--supervise` (below); Electron does not use it yet.
 - **The probe**: `packages/core/src/kesherd-probe.ts` and `GET/PUT /api/kesherd`. Behind the setting
   `kesherd.enabled` (off by default; Settings › Computer and graphics card › Set up by itself, or the chat's
   `change_setting`). When it is on, the PC health page shows one line: `kesherd: not running` or `kesherd: v0.1`.
 
-## Not moved yet
-Nothing in the app depends on kesherd. The server, the agent, the engines, tasks, storage, the phone and hub links
-and the Electron main process are as before. KesherAI never starts kesherd, it is not in the release build, and CI
-does not build it. Later items of the plan: SQLite state in the workspace, Electron starting kesherd through the
-launcher, moving work into it one area at a time.
+## Supervising a program (`--supervise`)
+`kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
+1 s up to 60 s), given up on after a crash loop, left alone after a clean exit. `/v1/status` then shows its real
+`restarts` and `launcher` state. Everything after `--supervise` is the program and its arguments, so put it last.
+The program comes only from the command line, never from a request; the token and loopback rules are unchanged, and
+without the flag the launcher stays `idle`. The end-to-end test is `crates/kesherd/tests/supervise.rs`.
+
+## CI
+`.github/workflows/kesherd.yml` runs `cargo test` and `cargo clippy --all-targets -- -D warnings` in `apps/kesherd`
+on Ubuntu and Windows, only when a file under `apps/kesherd` or that workflow changes. It is a separate workflow, not
+a job in `ci.yml`, because the release waits for all of `ci.yml`: the release path is unchanged.
+
+## What is left
+1. SQLite state in the workspace (needs a decision on the one crates.io dependency).
+2. Electron starting kesherd through the launcher (today only the command line does).
+3. A WebSocket beside the server-sent events, for two-way messages.
+4. Moving work into kesherd one area at a time (the server, the agent, the engines, tasks, storage, hub links).
+5. Shipping kesherd in the release build; until then it is not in the installers and the app never starts it.
 
 ## How to run
 ```sh
@@ -35,7 +48,7 @@ KESHERD_TOKEN=<a random secret, 16+ characters> cargo run -- --port 7429
 cargo run -- --print-spec      # the contract
 ```
 On Windows (PowerShell): `$env:KESHERD_TOKEN = "<secret>"; cargo run -- --port 7429`.
-Options: `--port N` (else `KESHERD_PORT`, else 7429), `--host` (loopback only), `--heartbeat-secs N` (1-300).
+Options: `--supervise <program> [args…]` (last), `--port N` (else `KESHERD_PORT`, else 7429), `--host` (loopback only), `--heartbeat-secs N` (1-300).
 To see it in the app: set the same `KESHERD_TOKEN` (and `KESHERD_URL` for another port, or `kesherd.url` in the
 settings file) in the environment KesherAI starts in, then turn the setting on.
 
