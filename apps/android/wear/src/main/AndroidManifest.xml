@@ -21,6 +21,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- The phone's bounded thread list (Data Layer item, at most 20 threads). -->
+        <service android:name=".ThreadSyncService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data android:scheme="wear" android:host="*" android:path="/kesher/threads" />
+            </intent-filter>
+        </service>
         <!-- Cards from the phone (the Data Layer wakes it; nothing runs in between). -->
         <service android:name=".CardService" android:exported="true">
             <intent-filter>
