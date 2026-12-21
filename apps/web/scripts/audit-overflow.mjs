@@ -73,13 +73,14 @@ async function audit(page, label) {
 }
 
 try {
+  for (const [locale, dir] of [["he", "rtl"], ["en", "ltr"]])
   for (const width of widths) {
     for (const { hash, embed } of screens) {
-      const label = [width, hash, embed ? "chat" : "page"].join(" ");
-      const page = await browser.newPage({ viewport: { width, height: 900 }, locale: "he-IL" });
+      const label = [locale, width, hash, embed ? "chat" : "page"].join(" ");
+      const page = await browser.newPage({ viewport: { width, height: 900 }, locale: locale === "he" ? "he-IL" : "en-US" });
       page.setDefaultTimeout(6000);
       try {
-        await page.addInitScript(() => localStorage.setItem("locale", "he"));
+        await page.addInitScript(l => localStorage.setItem("locale", l), locale);
         await page.route("**/*", route => {
           const url = new URL(route.request().url());
           if (url.origin !== origin) return route.abort();
@@ -97,7 +98,7 @@ try {
         const root = page.locator(embed ? ".page-panel-body" : "#root");
         async function openScreen() {
           await page.goto(origin + "/" + (embed ? "#/c/overflow" : hash));
-          await page.locator('html[dir="rtl"][lang="he"] body').waitFor();
+          await page.locator("html[dir=" + dir + "][lang=" + locale + "] body").waitFor();
           await page.locator("[data-boot-wait]").waitFor({ state: "detached" });
           if (embed) await page.locator(hash === "#/health" ? ".health-chat-card" : ".item-card").first().click();
           await root.locator(":scope > *").first().waitFor({ state: "attached" });
@@ -133,5 +134,5 @@ try {
   await browser.close();
 }
 for (const problem of problems) console.error(problem);
-console.log(widths.length * screens.length, "visits,", problems.size, "problems");
+console.log(widths.length * screens.length * 2, "visits,", problems.size, "problems");
 if (problems.size) process.exitCode = 1;
