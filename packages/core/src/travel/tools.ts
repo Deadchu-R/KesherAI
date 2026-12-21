@@ -10,7 +10,7 @@ import { cleanStaySearch, type StaySearchService, type StaysResult } from "./sta
 import { cleanTourSearch, type TourSearchService, type ToursResult } from "./tours.js";
 import { isGateCall } from "../gate/gate-turn.js";
 import { publicHttp, tripFromLink, tripFromLinkText } from "./trip-from-link.js";
-import { TravelError, type FlightQuery, type HttpFetch, type StayQuery } from "./types.js";
+import { TravelError, type FlightOffer, type FlightQuery, type HttpFetch, type SearchResult, type StayQuery } from "./types.js";
 import { MAX_POLLS_PER_DAY, MAX_WATCHES, watchLabel, type TravelWatches, type Watch } from "./watches.js";
 import { BEST_MAX_OPTIONS, bestText } from "./best-option.js";
 import { bestTrips, cleanBestBody, runBest } from "./best-run.js";
@@ -53,6 +53,18 @@ export interface TravelToolDeps {
 /** What `flight_prices` says without a Travelpayouts token (Hebrew and English; never asks for the key in the chat). */
 export const FLIGHT_PRICES_NO_KEY =
   "לוח מחירי הטיסות צריך מפתח Travelpayouts חינמי: יש להוסיף אותו בהגדרות › נסיעות (לא בצ'אט). · The flight price calendar needs a free Travelpayouts key: add it in Settings › Travel (not in the chat).";
+
+/**
+ * The answer when only the airline keys searched: the provider table as the text, and the same rows as a
+ * `flight-offers` surface, so `travel_best_option` (best-run.ts) can rank them. No offers: the text alone, as before.
+ */
+function providerFlights(q: FlightQuery, r: SearchResult<FlightOffer>): { output: string; surface?: { kind: string; data: unknown } } {
+  const output = flightsText(q, r);
+  if (!r.offers.length) return { output };
+  const rows = mergeFlightRows([r.offers.map(rowFromOffer)], undefined);
+  const data: FlightRowsResult = { query: q, rows, links: flightSiteLinks(q), used: [...new Set(rows.map((x) => x.source))] as FlightSource[], readNote: "", errors: r.errors, fetchedAt: Date.now() };
+  return { output, surface: { kind: "flight-offers", data } };
+}
 
 /** The sources `travel_search_flights` may be told to use. */
 export const FLIGHT_SOURCE_NAMES = ["providers", "travelpayouts", ...FLIGHT_SITES] as const;
@@ -446,12 +458,12 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
           const sites = d.flightSites?.canRead() ? FLIGHT_SITES.filter((x) => sources.has(x)) : [];
           // Nothing can answer: say so once, naming the free Travelpayouts key first (and give the sites' own pages).
           if (!providers && !useTp && !sites.length) {
-            if (!d.flightSites) return { output: flightsText(q, await d.service.searchFlights(q, ctx.signal)) };
+            if (!d.flightSites) return providerFlights(q, await d.service.searchFlights(q, ctx.signal));
             const links = flightSiteLinks(q).map((l) => l.url).join("\n");
             return { output: `${FLIGHTS_NO_SOURCE}\nMeanwhile the sites' own search pages:\n${links}` };
           }
           // Only the airline keys in play: the answer is the provider table as ever.
-          if (providers && !useTp && !sites.length) return { output: flightsText(q, await d.service.searchFlights(q, ctx.signal)) };
+          if (providers && !useTp && !sites.length) return providerFlights(q, await d.service.searchFlights(q, ctx.signal));
           const [prov, tp, site, ilsPerUsd] = await Promise.all([
             providers ? d.service.searchFlights(q, ctx.signal).catch(() => undefined) : undefined,
             useTp ? d.flights!.exact(q, ctx.signal).catch(() => null) : undefined,
