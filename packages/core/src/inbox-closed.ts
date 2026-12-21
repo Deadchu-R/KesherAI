@@ -7,6 +7,8 @@ export const MAX_CLOSED_IDS = 5000;
 
 /** A closed task this young is dropped only when no older closed task is left to drop (3 days). */
 const RECENT_MS = 3 * 24 * 3_600_000;
+/** A failed or partial task is kept this long after it ended, even when the list is over its cap (30 days). */
+const UNFINISHED_KEEP_MS = 30 * 24 * 3_600_000;
 
 /** Statuses that are over for good (a task waiting for quota still has work to do, so it is open). */
 const CLOSED = new Set<InboxStatus>(["done", "partial", "failed", "declined", "skipped"]);
@@ -21,8 +23,8 @@ export function isClosedStatus(s: InboxStatus): boolean {
 }
 
 /**
- * Keeps the list to {@link MAX_TASKS}: the oldest CLOSED tasks go first; an open task (waiting, queued, running,
- * asking, deferred) is never dropped, so the list may stay longer than the cap when everything in it is open.
+ * Keeps the list to {@link MAX_TASKS}: the oldest done, skipped or declined tasks go first; an open task (waiting, queued, running,
+ * asking, deferred) is never dropped, and a failed or partial one is kept for 30 days, so the list may stay longer than the cap when everything in it is open.
  * (30.11: cutting the oldest of any kind dropped closed and open ones alike.)
  *
  * @param tasks - The list, oldest first.
@@ -35,13 +37,24 @@ export function capTasks(tasks: readonly InboxTaskView[], max = MAX_TASKS, now =
   const dropIds = new Set<string>();
   // A task that closed in the last 3 days goes last: it was found by id and then gone (r-20261219-90/-83/-97/-65).
   const fresh = (t: InboxTaskView): boolean => (t.endedAt ?? t.addedAt ?? 0) > now - RECENT_MS;
+  // A failed or partial task is unfinished work (21.12: DeskDive r-20261218-15/-16 and r-20261215-85 were dropped as "closed"
+  // and vanished from the board). It stays for 30 days after it ended, even over the cap, and goes after every other kind.
+  const unfinished = (t: InboxTaskView): boolean => t.status === "failed" || t.status === "partial";
+  const keptLong = (t: InboxTaskView): boolean => unfinished(t) && (t.endedAt ?? t.addedAt ?? now) > now - UNFINISHED_KEEP_MS;
   for (const pass of [false, true]) {
     for (const t of tasks) {
       if (over <= 0) break;
-      if (isClosedStatus(t.status) && fresh(t) === pass) {
+      if (isClosedStatus(t.status) && !unfinished(t) && fresh(t) === pass) {
         dropIds.add(t.id);
         over--;
       }
+    }
+  }
+  for (const t of tasks) {
+    if (over <= 0) break;
+    if (unfinished(t) && !keptLong(t)) {
+      dropIds.add(t.id);
+      over--;
     }
   }
   return { kept: tasks.filter((t) => !dropIds.has(t.id)), dropped: tasks.filter((t) => dropIds.has(t.id)) };

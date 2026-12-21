@@ -39,3 +39,18 @@ test("cap: a task closed in the last 3 days is dropped only after older closed o
   assert.deepEqual(r.dropped.map((t) => t.id), ["old"]);
   assert.deepEqual(capTasks([fresh, task("w", "waiting")], 1, now).dropped.map((t) => t.id), ["fresh"]);
 });
+
+test("cap: a failed or partial task is kept for 30 days even over the cap, and goes after everything else (21.12)", () => {
+  const now = Date.UTC(2026, 11, 21);
+  const day = 86_400_000;
+  const failed = { id: "f", status: "failed", endedAt: now - 5 * day } as InboxTaskView;
+  const partial = { id: "p", status: "partial", endedAt: now - 20 * day } as InboxTaskView;
+  const done = { id: "d", status: "done", endedAt: now - 1 * day } as InboxTaskView;
+  // Over the cap: the done task goes, the failed and partial ones stay.
+  assert.deepEqual(capTasks([failed, partial, done], 1, now).dropped.map((t) => t.id), ["d"]);
+  // Only unfinished ones left: nothing is dropped inside 30 days.
+  assert.equal(capTasks([failed, partial], 1, now).dropped.length, 0);
+  // Older than 30 days it can go, as the last resort.
+  const stale = { id: "s", status: "failed", endedAt: now - 40 * day } as InboxTaskView;
+  assert.deepEqual(capTasks([stale, failed], 1, now).dropped.map((t) => t.id), ["s"]);
+});

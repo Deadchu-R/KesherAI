@@ -6,7 +6,7 @@
  */
 
 /** The categories, most important first. */
-export const TASK_CATEGORIES = ["0a", "0b", "0c", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "engines", "models", "editors", "study", "platform", "redesign", "future"] as const;
+export const TASK_CATEGORIES = ["0a", "0b", "redesign", "0c", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "engines", "models", "editors", "study", "platform", "future"] as const;
 
 /** One category id. */
 export type TaskCategory = (typeof TASK_CATEGORIES)[number];
