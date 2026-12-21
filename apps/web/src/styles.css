@@ -5337,6 +5337,8 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .gh-clone-list button { flex: none; }
 
 /* Task page: what the agent is doing, one plain line per step (task-steps.ts), newest first. */
+.tinbox-live summary { cursor: pointer; min-height: 32px; }
+.tinbox-live { overflow-wrap: anywhere; }
 .tinbox-doing-list { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 2px; }
 .tinbox-doing-list li.now { font-weight: 600; }
 .tinbox-doing-list li.err { color: var(--danger, #e5484d); }
@@ -5549,6 +5551,16 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .remote-card-wake { gap: var(--sp-2); align-items: center; margin: -2px 0 6px; min-width: 0; }
 .remote-card-wake button { min-height: 44px; }
 .remote-card-wake small { min-width: 0; overflow-wrap: anywhere; }
+.remote-wake-note .remote-wake-cloud { flex: 1 1 100%; text-align: start; }
+/* ModelTeamCheck: model rows with a check mark, a role tag and a status; 44 px touch rows (logical properties). */
+.team-check { display: flex; flex-direction: column; gap: var(--sp-1); }
+.team-check-row { display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; width: 100%; padding-block: var(--sp-1); padding-inline: var(--sp-2); text-align: start; flex-wrap: wrap; }
+.team-check-row.on { border-color: var(--accent); background: var(--accent-soft); }
+.team-check-mark { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border: 1px solid var(--border-strong); border-radius: 6px; }
+.team-check-row.on .team-check-mark { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.team-check-text { flex: 1 1 8rem; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.team-check-role { display: inline-flex; align-items: center; flex: none; }
+.team-check-status { flex: none; }
 .control-sf { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .control-head { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) 10px; flex: none; }
 .control-body { flex: 1; min-height: 0; overflow: auto; padding: var(--sp-1) var(--sp-2); }

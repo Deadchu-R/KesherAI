@@ -161,6 +161,30 @@ function StepsMeter({ t, run, card }: { t: InboxTaskSummary; run?: RunView | und
   );
 }
 
+/**
+ * A running task's latest steps in its queue row (r-20261201-195): collapsed by default, loaded and refreshed every
+ * 4 s only while it is open (the list leaves `stepLog` out), newest first.
+ *
+ * @param props.id - The task.
+ */
+function LiveSteps({ id }: { id: string }) {
+  const [open, setOpen] = useState(false);
+  const [steps, setSteps] = useState<InboxTaskView["stepLog"]>();
+  useEffect(() => {
+    if (!open) return;
+    const get = () => api<unknown>(`/api/task-inbox/tasks/${encodeURIComponent(id)}`).then((r) => setSteps((safeSummaryTask(r) as InboxTaskView | undefined)?.stepLog ?? []), () => undefined);
+    return startPolling(get, 4000, { whenHidden: "pause" });
+  }, [open, id]);
+  return (
+    <details className="small tinbox-live" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>{L("צעדים אחרונים", "Latest steps")}</summary>
+      {open && (steps?.length
+        ? <ol className="tinbox-doing-list">{[...steps].reverse().slice(0, 5).map((x, i) => <li key={`${x.at}-${i}`} className={`${i === 0 ? "now" : "muted"}${x.error ? " err" : ""}`} dir="auto">{describeStep(x, getLocale() === "he")}<span className="muted"> · {ago(Date.now() - x.at)}</span></li>)}</ol>
+        : <span className="muted">{steps ? L("אין עדיין צעדים", "No steps yet") : "…"}</span>)}
+    </details>
+  );
+}
+
 /** A status's chip: its words and colour. */
 function statusChip(t: InboxTaskSummary): { text: string; cls: string } {
   const step = t.plan?.length ? ` · ${L("שלב", "step")} ${Math.min(t.plan.filter((p) => p.status === "completed").length + 1, t.plan.length)}/${t.plan.length}` : "";
@@ -798,6 +822,7 @@ export const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAss
         <MovedLine t={t} />
         <HandoffLine t={t} />
         <StepsMeter t={t} run={run} />
+        {t.status === "running" && <LiveSteps id={t.id} />}
         {failLine(t) && <div className="small tinbox-err" dir="auto">{failLine(t)}</div>}
         {t.failure && t.status !== "done" && t.status !== "running" && <FailureChip f={t.failure} />}
         <RunWidget run={run} />
