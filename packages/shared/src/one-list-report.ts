@@ -38,7 +38,7 @@ export interface OneListReport {
 const CLOSED = new Set(["done", "skipped", "declined"]);
 
 /** Whether the list names the task's id anywhere (`r-20261221-2` is not named by `r-20261221-23`). */
-function cited(listText: string, id: string): boolean {
+export function namesTaskId(listText: string, id: string): boolean {
   const safe = id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`(?<![\\w-])${safe}(?![\\w])`).test(listText);
 }
@@ -84,6 +84,6 @@ export function oneListReport(items: readonly OneListItem[], tasks: readonly One
       if (c && categoryRank(c) > categoryRank(firstWaiting)) outOfOrder.push({ task: t, category: c, waitingCategory: firstWaiting });
     }
   }
-  const tasksNotInWorkList = items.length ? tasks.filter((t) => !CLOSED.has(t.status) && !items.some((it) => matches(t, it)) && !cited(listText, t.id)) : [];
+  const tasksNotInWorkList = items.length ? tasks.filter((t) => !CLOSED.has(t.status) && !items.some((it) => matches(t, it)) && !namesTaskId(listText, t.id)) : [];
   return { itemsWithoutTask, tasksWithoutCategory, outOfOrder, tasksNotInWorkList };
 }
