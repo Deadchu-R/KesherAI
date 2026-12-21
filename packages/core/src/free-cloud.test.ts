@@ -294,3 +294,8 @@ test("RPD exhaustion parks until PT midnight, not UTC midnight", async () => {
     assert.equal(status.until, nextPtMidnight(baseTime));
   }
 });
+
+test("parseModelList: speech, picture, embedding and base models are not listed as chat models", () => {
+  const ids = parseModelList("fc-groq", { data: ["llama-3.3-70b-versatile", "whisper-large-v3", "playai-tts", "text-embedding-004", "llama-guard-4", "starcoder2-15b", "qwen3-8b-base", "deliver-chat"].map((id) => ({ id })) }).map((m) => m.id);
+  assert.deepEqual(ids, ["llama-3.3-70b-versatile", "deliver-chat"]);
+});
