@@ -1032,6 +1032,22 @@ test("phone providers: a phone that was offline when the switch went off, or aft
   assert.equal(x.sent().length, 2, "nothing more once forgotten");
 });
 
+test("phone providers: the settings switch (setSendProviders) is in the status, saved, and sends or erases at once", async (t) => {
+  const x = await providersRig(t);
+  await x.welcome([x.entry("dphone", x.phone.publicKey)]);
+  await wait(50);
+  assert.equal(x.r.client.status().sendProviders, false, "off by default");
+  await x.r.client.setSendProviders(true);
+  await wait(100);
+  assert.equal(x.r.client.status().sendProviders, true);
+  assert.ok(x.persisted() > 0, "the choice is saved");
+  assert.equal(x.sent().length, 1);
+  await x.r.client.setSendProviders(false);
+  await wait(100);
+  assert.equal(x.r.client.status().sendProviders, false);
+  assert.equal(x.sent().length, 2, "turning it off sends the empty list, so the phone erases the keys");
+});
+
 test("phone providers: flipping the switch sends on the next beat, without waiting for a presence event", async (t) => {
   const x = await providersRig(t);
   await x.welcome([x.entry("dphone", x.phone.publicKey)]);

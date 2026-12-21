@@ -102,6 +102,8 @@
   const open = async (hub) => {
     const t = await Promise.race([driveToken().catch(() => null), new Promise((r) => setTimeout(() => r(null), 8000))]);
     const frag = t ? `#kdt=${encodeURIComponent(t.token)}&kde=${Math.max(60, Math.min(3600, Math.floor(t.secs)))}` : "";
+    // The hub page may hand the PC's providers to the app's secure storage (only this origin, chosen here).
+    try { await window.Capacitor?.Plugins?.KesherNotify?.allowHub?.({ origin: new URL(hub).origin }); } catch (e) { console.warn("hub bridge", e); }
     location.replace(`${hub}/?app=${encodeURIComponent(location.origin)}${frag}`);
   };
 

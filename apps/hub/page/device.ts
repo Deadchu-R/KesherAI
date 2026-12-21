@@ -5,7 +5,8 @@
  * their results here in the browser ("the tasks and history are kept on your phone"). Same protocol and sealing code
  * as the PC and the phone app (`packages/shared/src/hub-*.ts`, compiled with this page).
  */
-import { generateHubKeys, keyFingerprint, openEnvelope, randomB64url, ReplayGuard, sealMessage, sealToSelf, type HubCryptoKey } from "../../../packages/shared/src/hub-crypto.js";
+import { applyPcSnapshot, handToApp, type ProvidersBridge } from "../../../packages/shared/src/phone-providers.js";
+import { generateHubKeys, keyFingerprint, openEnvelope, openOwn, randomB64url, ReplayGuard, sealMessage, sealToSelf, type HubCryptoKey } from "../../../packages/shared/src/hub-crypto.js";
 import { CompanionDesk } from "./companion.js";
 import { dropLocalPush } from "./push.js";
 import { get, put, type PcKeys } from "./kv.js";
@@ -43,6 +44,11 @@ interface StoredProviders {
   from: string;
   at: number;
   env: SealedEnvelope;
+}
+
+/** The phone app's native part that keeps the PC's providers in secure storage, when this page runs inside the app. */
+function appProviders(): ProvidersBridge | undefined {
+  return (globalThis as unknown as { Capacitor?: { Plugins?: { KesherNotify?: ProvidersBridge } } }).Capacitor?.Plugins?.KesherNotify;
 }
 
 /** This browser's identity at the hub. */
@@ -223,7 +229,22 @@ export class HubDevice {
       this.connect();
       this.keptPcKeys = (await get<PcKeys>("pcKeys").catch(() => undefined)) ?? {};
       void this.syncRelays();
+      void this.handProvidersToApp();
     }
+  }
+
+  /**
+   * Inside the phone app: opens the PC's providers kept on this browser (sealed to its own key) and hands them to the
+   * app, which keeps them in the phone's secure storage (the Android Keystore). A plain browser has no app, so it
+   * does nothing. Never logs a key.
+   */
+  private async handProvidersToApp(): Promise<void> {
+    const bridge = appProviders();
+    const id = this.ident;
+    if (!bridge || !id) return;
+    const kept = await get<StoredProviders>("providers").catch(() => undefined);
+    const body = kept ? await openOwn(kept.env, id).catch(() => undefined) : undefined;
+    await handToApp(bridge, body?.type === "providers" ? applyPcSnapshot(undefined, body.items, body.at).next : undefined);
   }
 
   /**
@@ -443,6 +464,8 @@ export class HubDevice {
     // The backup relays' keys go too (a revoked or forgotten browser keeps nothing of the pairing), and they close.
     await put("relays", undefined).catch(() => undefined);
     await put("providers", undefined).catch(() => undefined);
+    // Unpaired: the keys leave the phone's secure storage too.
+    await handToApp(appProviders(), undefined);
     void this.syncRelays();
     this.pcKeysText = "";
     this.changed();
@@ -824,8 +847,8 @@ export class HubDevice {
 
   /**
    * The PC's cloud providers (sealed to this browser, so the hub never saw a key): kept in this browser's IndexedDB
-   * (kv `providers`, sealed to this browser's own key), the newest wins; an empty list forgets them. Only a PC may send them. Nothing here reads them
-   * yet: how a phone chat uses them while the PC is off is an open design choice (docs/WORK_LIST.md).
+   * (kv `providers`, sealed to this browser's own key), the newest wins; an empty list forgets them. Only a PC may send them. Inside the phone app they are also
+   * handed to the app's secure storage, which its chat reads (phone-providers.ts).
    *
    * @param from - The PC (its envelope opened with its key).
    * @param items - The checked providers.
@@ -841,6 +864,8 @@ export class HubDevice {
     const kept = items.length && id ? await sealToSelf(id.deviceId, "providers", { type: "providers", items, at }, id).catch(() => undefined) : undefined;
     if (items.length && !kept) return;
     await put("providers", kept ? ({ from, at, env: kept } satisfies StoredProviders) : undefined).catch(() => undefined);
+    // The app (when this page runs in it) keeps them in secure storage, or erases them on the empty list.
+    await handToApp(appProviders(), applyPcSnapshot(undefined, items, at).next);
     this.changed();
   }
 

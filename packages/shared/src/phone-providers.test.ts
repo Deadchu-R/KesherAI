@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { applyPcSnapshot, handToApp, mergeProviders, migrateLegacyProviders, parseStoredSnapshot, type PcSnapshot, type ProvidersBridge } from "./phone-providers.js";
+
+const key = (n: number) => `sk-test-key-${n}-0000`;
+const item = (id: string, n = 1) => ({ id, type: "openai-compatible", name: id, baseUrl: "https://api.example.com/v1", apiKey: key(n) });
+
+test("a snapshot is validated, and a newer one replaces the kept one", () => {
+  const a = applyPcSnapshot(undefined, [item("openai"), { id: "bad id", apiKey: "x" }, item("http-only")], 10);
+  assert.equal(a.changed, true);
+  assert.deepEqual(a.next?.items.map((p) => p.id), ["openai", "http-only"]);
+  const b = applyPcSnapshot(a.next, [item("groq", 2)], 20);
+  assert.deepEqual(b.next?.items.map((p) => p.id), ["groq"]);
+});
+
+test("a stale message changes nothing, not even an empty one", () => {
+  const kept: PcSnapshot = { items: [item("openai") as never], at: 50 };
+  assert.deepEqual(applyPcSnapshot(kept, [], 40), { next: kept, changed: false });
+  assert.deepEqual(applyPcSnapshot(kept, [item("x") as never], 49), { next: kept, changed: false });
+});
+
+test("an empty list wipes the kept snapshot (the PC turned the switch off)", () => {
+  const kept: PcSnapshot = { items: [item("openai") as never], at: 50 };
+  assert.deepEqual(applyPcSnapshot(kept, [], 60), { next: undefined, changed: true });
+  assert.equal(applyPcSnapshot(kept, "junk", 60).next, undefined);
+});
+
+test("the chat list: own providers, the PC's over the same id, lent ones marked", () => {
+  const own = [item("openai", 1), item("mine", 2)] as never[];
+  const pc: PcSnapshot = { items: [item("openai", 9) as never], at: 1 };
+  const all = mergeProviders(own, pc);
+  assert.deepEqual(all.map((p) => [p.id, p.apiKey, p.fromPc === true]), [["mine", key(2), false], ["openai", key(9), true]]);
+  assert.deepEqual(mergeProviders(own, undefined).map((p) => p.id), ["openai", "mine"]);
+});
+
+test("the old plaintext list moves into the secure one without overwriting it", () => {
+  const secure = [item("openai", 1)] as never[];
+  const out = migrateLegacyProviders(secure, JSON.stringify([item("openai", 2), item("groq", 3)]));
+  assert.deepEqual(out.map((p) => [p.id, p.apiKey]), [["openai", key(1)], ["groq", key(3)]]);
+  assert.deepEqual(migrateLegacyProviders([], "not json"), []);
+  // The user's own providers keep their own address (even plain http) and id: nothing valid is lost in the move.
+  const mine = JSON.stringify([{ id: "My_Ollama", type: "openai-compatible", name: "Mine", baseUrl: "http://10.0.0.2:11434/v1", apiKey: "k" }, { id: "", apiKey: "z" }]);
+  assert.deepEqual(migrateLegacyProviders([], mine).map((p) => p.id), ["My_Ollama"]);
+});
+
+test("stored text that is malformed reads as nothing", () => {
+  assert.equal(parseStoredSnapshot("{"), undefined);
+  assert.equal(parseStoredSnapshot(JSON.stringify({ items: [], at: 1 })), undefined);
+});
+
+function fake() {
+  const calls: string[] = [];
+  const bridge: ProvidersBridge = {
+    async providersPcSet({ json }) { calls.push(`set:${parseStoredSnapshot(json)?.items.length}`); },
+    async providersPcWipe() { calls.push("wipe"); },
+  };
+  return { calls, bridge };
+}
+
+test("handing over: a list is stored, an empty list or unpair wipes, no app or a refusal is false", async () => {
+  const { calls, bridge } = fake();
+  assert.equal(await handToApp(bridge, { items: [item("openai") as never], at: 1 }), true);
+  assert.equal(await handToApp(bridge, applyPcSnapshot(undefined, [], 2).next), true);
+  assert.equal(await handToApp(bridge, undefined), true);
+  assert.deepEqual(calls, ["set:1", "wipe", "wipe"]);
+  assert.equal(await handToApp(undefined, undefined), false);
+  assert.equal(await handToApp({ providersPcSet: async () => { throw new Error("no"); }, providersPcWipe: async () => { throw new Error("no"); } }, undefined), false);
+});

@@ -41,6 +41,8 @@ interface HubStatus extends RelaysLive {
   connected: boolean;
   paused: boolean;
   optIn: OptIn;
+  /** Sends the cloud providers with their keys, sealed, to the paired phones (older servers leave it out). */
+  sendProviders?: boolean;
   pairing?: { code: string; fingerprint: string; expiresAt: string };
   devices: Array<{ id: string; name: string; kind: string; online: boolean }>;
   lastError?: string;
@@ -196,6 +198,10 @@ export function CloudHubSection() {
           {opt("connector", "מחבר Claude רשאי לקרוא ולהפעיל (משימות, מכסות וסוכנים; הוספת משימה, הפעלה, תור, העברה ועצירה)", "Claude connector may read and run (tasks, quotas and agents; add, Run, queue, assign and stop a task)")}
           <small className="muted">{L("כבוי: Claude ב-claude.ai רואה רק מה שהמרכז עצמו יודע. דלוק: המרכז שואל את המחשב בהצפנה, והתשובה נפתחת אצלו רק לאותה בקשה, בלי לשמור.", "Off: Claude in claude.ai sees only what the hub itself knows. On: the hub asks this PC, sealed, and opens the answer only for that one request, never stored.")}</small>
           <small className="muted">{L("מחשב חדש לא מקבל משימות עד שמסמנים כאן.", "A new PC takes no tasks until you tick it here.")}</small>
+          <h3>{L("מה המחשב הזה שולח לטלפונים", "What this PC sends to your phones")}</h3>
+          <label className="row small" style={{ minBlockSize: 44, alignItems: "center" }}>
+            <input type="checkbox" checked={s.sendProviders === true} disabled={busy} onChange={(e) => void put({ sendProviders: e.target.checked })} /> {L("לשלוח את ספקי הענן שלי והמפתחות שלהם לטלפונים המצומדים (מוצפן; הטלפון יוכל להשתמש בהם גם כשהמחשב כבוי). כיבוי מוחק אותם מהטלפונים.", "Send my cloud providers and their keys to my paired phones (encrypted; the phone can then use them with the PC off). Turning it off erases them from the phones.")}
+          </label>
           <GeminiConnectorCard />
           {s.relays && <BackupRelays relays={s.relays} live={s} onSaved={load} />}
           {s.devices.length > 0 && (

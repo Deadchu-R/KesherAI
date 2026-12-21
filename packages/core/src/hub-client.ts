@@ -334,6 +334,8 @@ export interface HubStatus {
   connected: boolean;
   paused: boolean;
   optIn: HubOptIn;
+  /** `hub.sendProviders`: whether this PC sends its cloud providers (with keys), sealed, to the owner's phones. */
+  sendProviders: boolean;
   /** While pairing: the code to approve on the hub page, and this PC's key fingerprint to compare. */
   pairing?: { code: string; fingerprint: string; expiresAt: string };
   /** The other devices as the hub shows them (names and on/off). */
@@ -756,6 +758,7 @@ export class HubClient {
       connected: this.connected,
       paused: this.paused,
       optIn: cleanOptIn(s.optIn),
+      sendProviders: !!s.sendProviders,
       ...(this.pairing ? { pairing: { code: this.pairing.code, fingerprint: this.pairing.fingerprint, expiresAt: new Date(this.pairing.expiresAt).toISOString() } } : {}),
       devices: this.presence.filter((d) => d.id !== s.deviceId).map((d) => ({ id: d.id, name: d.name, kind: d.kind, online: d.online })),
       ...(this.lastError ? { lastError: this.lastError } : {}),
@@ -816,6 +819,18 @@ export class HubClient {
     this.s.optIn = cleanOptIn({ ...this.s.optIn, ...change });
     await this.deps.persist();
     this.beat();
+  }
+
+  /**
+   * Turns "send my cloud providers (with keys) to my paired phones" on or off. Off sends the empty list, so the
+   * phones erase them (an offline phone gets it when it next appears).
+   *
+   * @param on - The new value.
+   */
+  async setSendProviders(on: boolean): Promise<void> {
+    this.s.sendProviders = on;
+    await this.deps.persist();
+    void this.sendProviders().catch(() => undefined);
   }
 
   /**

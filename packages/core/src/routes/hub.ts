@@ -12,12 +12,13 @@ export async function hubRoutes(app: FastifyInstance, hub: HubClient): Promise<v
   /** The status (no token, no key). */
   app.get("/api/hub", async () => hub.status());
 
-  /** Body: `{ url }`, `{ enabled }` and/or `{ optIn: { acceptTasks, … } }`. */
-  app.put<{ Body: { url?: unknown; enabled?: unknown; optIn?: unknown } }>("/api/hub", async (req, reply) => {
+  /** Body: `{ url }`, `{ enabled }`, `{ sendProviders }` and/or `{ optIn: { acceptTasks, … } }`. */
+  app.put<{ Body: { url?: unknown; enabled?: unknown; optIn?: unknown; sendProviders?: unknown } }>("/api/hub", async (req, reply) => {
     const b = req.body ?? {};
     try {
       if (typeof b.url === "string") await hub.setUrl(b.url);
       if (b.optIn && typeof b.optIn === "object") await hub.setOptIn(b.optIn as Record<string, boolean>);
+      if (typeof b.sendProviders === "boolean") await hub.setSendProviders(b.sendProviders);
       if (typeof b.enabled === "boolean") await hub.setEnabled(b.enabled);
     } catch (e) {
       return reply.code(400).send({ error: (e as Error).message });
