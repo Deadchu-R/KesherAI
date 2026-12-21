@@ -1,0 +1,43 @@
+name: kesherd
+
+# The Rust workspace in apps/kesherd (docs/KESHERD.md). A separate workflow on purpose: release.yml waits for all of
+# ci.yml, so a job here never slows or blocks a release. It runs only when kesherd or this file changes.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/kesherd/**"
+      - ".github/workflows/kesherd.yml"
+  pull_request:
+    paths:
+      - "apps/kesherd/**"
+      - ".github/workflows/kesherd.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: cargo test and clippy (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/kesherd
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            apps/kesherd/target
+          key: kesherd-${{ runner.os }}-${{ hashFiles('apps/kesherd/Cargo.lock') }}
+          restore-keys: kesherd-${{ runner.os }}-
+      - run: cargo test --locked
+      - run: cargo clippy --locked --all-targets -- -D warnings

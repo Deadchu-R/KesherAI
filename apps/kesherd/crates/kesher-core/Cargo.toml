@@ -1,0 +1,9 @@
+[package]
+name = "kesher-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "kesherd's library: the RPC v1 protocol, auth (loopback + bearer token) and routing."
+
+[dependencies]

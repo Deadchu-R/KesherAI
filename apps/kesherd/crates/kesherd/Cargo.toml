@@ -1,0 +1,10 @@
+[package]
+name = "kesherd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "KesherAI's local service: RPC v1 over loopback HTTP with a bearer token."
+
+[dependencies]
+kesher-core = { path = "../kesher-core" }

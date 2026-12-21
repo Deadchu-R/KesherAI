@@ -372,8 +372,6 @@ Kesher Cloud hub: a thin always-on relay (Cloudflare Worker + one Durable Object
 
 (no description in package.json)
 
-- `src/`: 0 source files
-
 ## apps/web
 
 The KesherAI interface. The desktop app shows it in a window; phones open it from the core server.

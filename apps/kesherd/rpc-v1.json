@@ -33,6 +33,14 @@
         "heartbeat": { "seq": "number", "at": "number" }
       },
       "heartbeatSeconds": 15
+    },
+    {
+      "id": "status",
+      "type": "KesherdDaemonStatus",
+      "method": "GET",
+      "path": "/v1/status",
+      "doc": "Seconds since kesherd started, and its watchdog launcher's restart count and state (idle, running, backing-off, stopped).",
+      "response": { "ok": "boolean", "uptimeSecs": "number", "restarts": "number", "launcher": "string" }
     }
   ],
   "errors": {

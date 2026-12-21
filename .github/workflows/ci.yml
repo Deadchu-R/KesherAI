@@ -26,6 +26,8 @@ jobs:
       - run: pnpm check:hub-js
       # docs/REPO_MAP.md is generated (the same text on every OS, CRLF or LF): regenerate it with `pnpm repo-map`.
       - run: node tools/gen-repo-map.mjs --check
+      # packages/shared/src/kesherd-rpc.ts is generated from apps/kesherd/rpc-v1.json: regenerate it with `pnpm kesherd-types`.
+      - run: node tools/gen-kesherd-types.mjs --check
       - run: pnpm typecheck
       # Versions agree, the extension manifest fits the stores, no personal email or home path is tracked (release.yml calls this file).
       - run: pnpm release:check
