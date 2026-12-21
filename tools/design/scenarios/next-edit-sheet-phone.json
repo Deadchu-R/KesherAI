@@ -1,80 +1,44 @@
 {
- "group": "צ'אט · Chat",
- "target": "hub",
- "mocks": [
-  {
-   "url": "**/design/next-edit-sheet*",
-   "method": "GET",
-   "contentType": "text/html; charset=utf-8",
-   "body": "<!doctype html>\n<html lang=\"he\" dir=\"rtl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<style>\n:root {\n  --bg: #121213; --panel: #18181a; --panel-2: #1f1f22; --raised: #29292d;\n  --border: rgb(255 255 255 / 0.07); --border-strong: rgb(255 255 255 / 0.12);\n  --text: #ededee; --muted: #94949c; --accent: #98a3ff; --accent-ink: #121213;\n  --good: #6fd3a5; --bad: #f08a8a;\n  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px;\n  --fs-2: 12.5px; --fs-3: 14px; --fs-4: 15px; --fs-5: 18px;\n  --r-1: 6px; --r-2: 10px; --r-3: 16px; --r-pill: 999px;\n  --shadow-2: 0 2px 6px rgb(0 0 0 / 0.35), 0 24px 64px rgb(0 0 0 / 0.45);\n}\n* { box-sizing: border-box; }\nbody { margin: 0; background: var(--bg); color: var(--text); font: var(--fs-4)/1.5 system-ui, sans-serif; }\nmain { padding: var(--sp-4); }\nh1 { margin: 0 0 var(--sp-3); font-size: var(--fs-5); font-weight: 600; }\npre { margin: 0; padding: var(--sp-2); white-space: pre-wrap; overflow-wrap: anywhere; text-align: start; }\n.editor { color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-2); font-size: var(--fs-3); }\n.sheet { position: fixed; inset-inline: 0; inset-block-end: 0; display: grid; gap: var(--sp-2); padding: var(--sp-3); padding-block-end: max(var(--sp-3), env(safe-area-inset-bottom)); background: var(--panel); border: 1px solid var(--border); border-block-end: 0; border-start-start-radius: var(--r-3); border-start-end-radius: var(--r-3); box-shadow: var(--shadow-2); }\n.grip { inline-size: calc(var(--sp-4) * 2 + var(--sp-1)); block-size: var(--sp-1); justify-self: center; border-radius: var(--r-pill); background: var(--muted); }\n.heading, .actions { display: flex; align-items: baseline; gap: var(--sp-2); }\n.heading { font-size: var(--fs-3); font-weight: 600; }\n.heading small { margin-inline-start: auto; font: var(--fs-2) monospace; color: var(--muted); }\n.diff { background: var(--bg); border-radius: var(--r-1); font-size: var(--fs-2); }\n.removed { color: var(--bad); }\n.added { color: var(--good); }\nbutton { flex: 1; min-block-size: calc(var(--sp-4) * 2 + var(--sp-3)); border: 1px solid var(--border-strong); border-radius: var(--r-2); background: var(--panel-2); color: var(--text); font: inherit; }\nbutton.primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }\n</style>\n</head>\n<body>\n<main>\n  <h1><bdi dir=\"ltr\">jump.ts</bdi></h1>\n  <pre class=\"editor\" dir=\"ltr\">export function jump(fox: Fox, held: number) {\n  const power = Math.min(held, 0.4) * 30;\n  fox.vy = -power;\n  return power;\n}</pre>\n</main>\n<section class=\"sheet\" role=\"dialog\" aria-labelledby=\"suggestion\">\n  <span class=\"grip\" aria-hidden=\"true\"></span>\n  <header class=\"heading\">\n    <span id=\"suggestion\"><span id=\"label\">עריכה מוצעת ב-</span><bdi dir=\"ltr\">jump.ts</bdi> <span id=\"line\">(שורה <bdi dir=\"ltr\">6</bdi>)</span></span>\n    <small dir=\"ltr\">+1/-1</small>\n  </header>\n  <pre class=\"diff\" dir=\"ltr\"><span class=\"removed\">-   fox.vy = -power;</span>\n<span class=\"added\">+   fox.vy = -Math.max(0, power);</span></pre>\n  <div class=\"actions\">\n    <button class=\"primary\" type=\"button\">✓ <span id=\"apply\">החל</span></button>\n    <button type=\"button\">✕ <span id=\"dismiss\">דחה</span></button>\n  </div>\n</section>\n<script>\nconst params = new URLSearchParams(location.search);\nif (params.has('en')) {\n  document.documentElement.lang = 'en';\n  document.documentElement.dir = 'ltr';\n  document.querySelector('#label').textContent = 'Suggested edit in ';\n  document.querySelector('#line').textContent = '(line 6)';\n  document.querySelector('#apply').textContent = 'Apply';\n  document.querySelector('#dismiss').textContent = 'Dismiss';\n}\n</script>\n</body>\n</html>"
-  }
- ],
- "boards": [
-  {
-   "id": "NextEditSheet",
-   "title": "עריכה מוצעת בטלפון · קודם: החלקה מטה על הגיליון",
-   "titleEn": "Suggested edit on phone · previous: swipe down anywhere on the sheet",
-   "route": "/design/next-edit-sheet?before",
-   "locale": "he",
-   "viewports": [
-    "phone"
-   ],
-   "height": 844,
-   "steps": [
-    {
-     "wait": ".sheet"
-    }
-   ]
-  },
-  {
-   "id": "NextEditSheetGrip",
-   "title": "עריכה מוצעת בטלפון · גרירה מטה מהידית",
-   "titleEn": "Suggested edit on phone · drag down from the handle",
-   "replaces": "NextEditSheet",
-   "route": "/design/next-edit-sheet",
-   "locale": "he",
-   "viewports": [
-    "phone"
-   ],
-   "height": 844,
-   "steps": [
-    {
-     "wait": ".sheet"
-    }
-   ]
-  },
-  {
-   "id": "NextEditSheetGripEn",
-   "title": "עריכה מוצעת בטלפון · אנגלית",
-   "titleEn": "Suggested edit on phone · drag down from the handle",
-   "replaces": "NextEditSheetBeforeEn",
-   "route": "/design/next-edit-sheet?en",
-   "locale": "en",
-   "viewports": [
-    "phone"
-   ],
-   "height": 844,
-   "steps": [
-    {
-     "wait": ".sheet"
-    }
-   ]
-  },
-  {
-   "id": "NextEditSheetBeforeEn",
-   "title": "עריכה מוצעת בטלפון · קודם, באנגלית",
-   "titleEn": "Suggested edit on phone · previous: swipe down anywhere on the sheet",
-   "route": "/design/next-edit-sheet?before&en",
-   "locale": "en",
-   "viewports": [
-    "phone"
-   ],
-   "height": 844,
-   "steps": [
-    {
-     "wait": ".sheet"
-    }
-   ]
-  }
- ]
-}
+  "group": "צ'אט · Chat",
+  "mocks": [
+   {
+    "url": "**/design/next-edit-sheet*",
+    "method": "GET",
+    "contentType": "text/html; charset=utf-8",
+    "body": "<!doctype html>\n<html lang=\"he\" dir=\"rtl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<style>\n:root {\n  --bg: #121213; --panel: #18181a; --panel-2: #1f1f22; --raised: #29292d;\n  --text: #ededee; --muted: #94949c;\n  --border: rgb(255 255 255 / 0.07); --border-strong: rgb(255 255 255 / 0.12);\n  --accent: #98a3ff; --accent-ink: #121213; --accent-soft: rgb(152 163 255 / 0.16);\n  --good: #6fd3a5; --bad: #f08a8a;\n  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-6: 32px;\n  --fs-1: 11px; --fs-2: 12.5px; --fs-3: 14px; --fs-4: 15px; --fs-5: 18px;\n  --r-1: 6px; --r-2: 10px; --r-3: 16px; --r-pill: 999px;\n  --shadow-2: 0 2px 6px rgb(0 0 0 / 0.35), 0 24px 64px rgb(0 0 0 / 0.45);\n}\n* { box-sizing: border-box; }\nbody { margin: 0; background: var(--bg); color: var(--text); font: var(--fs-4)/1.5 system-ui, sans-serif; }\nmain { padding: var(--sp-4); padding-block-end: 120px; }\npre { margin: 0; padding: var(--sp-2); white-space: pre-wrap; overflow-wrap: anywhere; text-align: start; }\n.editor { color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-2); font-size: var(--fs-3); }\n.code-toolbar { display: flex; gap: var(--sp-2); margin-block-end: var(--sp-2); }\n.code-toolbar button { min-block-size: 36px; padding-inline: var(--sp-3); border: 1px solid var(--border-strong); border-radius: var(--r-2); background: var(--panel-2); color: var(--text); font: var(--fs-2) system-ui, sans-serif; }\n.code-toolbar button[aria-pressed=\"true\"] { background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }\n.sheet { position: fixed; inset-inline: 0; inset-block-end: 0; display: grid; gap: var(--sp-2); padding: var(--sp-3); padding-block-end: max(var(--sp-3), env(safe-area-inset-bottom)); background: var(--panel); border: 1px solid var(--border); border-block-end: 0; border-start-start-radius: var(--r-3); border-start-end-radius: var(--r-3); box-shadow: var(--shadow-2); }\n.grip { display: block; inline-size: 36px; block-size: 4px; justify-self: center; border-radius: var(--r-pill); background: var(--muted); touch-action: none; }\n.heading, .actions { display: flex; align-items: baseline; gap: var(--sp-2); }\n.heading { font-size: var(--fs-3); font-weight: 600; flex-wrap: wrap; }\n.heading small { margin-inline-start: auto; font: var(--fs-2) ui-monospace, monospace; color: var(--muted); }\n.diff { max-block-size: 28dvh; overflow: auto; background: var(--bg); border-radius: var(--r-1); font: var(--fs-2) ui-monospace, monospace; }\n.removed { color: var(--bad); }\n.added { color: var(--good); }\n.actions button { flex: 1 1 0; min-block-size: 44px; border: 1px solid var(--border-strong); border-radius: var(--r-2); background: var(--panel-2); color: var(--text); font: var(--fs-4) system-ui, sans-serif; }\n.actions button.primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }\n.note { margin-block-start: var(--sp-2); font: var(--fs-1)/1.4 system-ui, sans-serif; color: var(--muted); }\n</style>\n</head>\n<body>\n<main>\n  <div class=\"code-toolbar\"><button type=\"button\" id=\"tool\" aria-pressed=\"true\">המודל מציע את העריכה הבאה</button></div>\n  <pre class=\"editor\" dir=\"ltr\">export function jump(fox: Fox, held: number) {\n  const power = Math.min(held, 0.4) * 30;\n  fox.vy = -power;\n  return power;\n}</pre>\n  <p class=\"note\" id=\"tapnote\">מקש Esc, או הקשה על הקוד מחוץ לכרטיס, סוגרים בלי להחיל.</p>\n</main>\n<section class=\"sheet\" role=\"dialog\" aria-labelledby=\"suggestion\" aria-label=\"עריכה מוצעת\">\n  <span class=\"grip\" aria-hidden=\"true\"></span>\n  <header class=\"heading\">\n    <span id=\"suggestion\"><span aria-hidden=\"true\">✨ </span><span id=\"label\">עריכה מוצעת ב-</span><bdi dir=\"ltr\">jump.ts</bdi> <span id=\"line\">(שורה <bdi dir=\"ltr\">6</bdi>)</span></span>\n    <small dir=\"ltr\">+1/-1</small>\n  </header>\n  <pre class=\"diff\" dir=\"ltr\"><span class=\"removed\">-   fox.vy = -power;</span>\n<span class=\"added\">+   fox.vy = -Math.max(0, power);</span></pre>\n  <div class=\"actions\">\n    <button class=\"primary\" type=\"button\">✓ <span id=\"apply\">החל</span></button>\n    <button type=\"button\">✕ <span id=\"dismiss\">דחה</span></button>\n  </div>\n</section>\n<script>\nconst params = new URLSearchParams(location.search);\nconst he = location.pathname.includes('before') || !params.has('en');\nif (!he) {\n  document.documentElement.lang = 'en';\n  document.documentElement.dir = 'ltr';\n  document.querySelector('#label').textContent = 'Suggested edit in ';\n  document.querySelector('#line').textContent = '(line 6)';\n  document.querySelector('#apply').textContent = 'Apply';\n  document.querySelector('#dismiss').textContent = 'Dismiss';\n  document.querySelector('#tapnote').textContent = 'Esc, or a tap on the code outside the card, closes it without applying.';\n  document.querySelector('#tool').textContent = 'The model suggests the next edit';\n}\n</script>\n</body>\n</html>"
+   }
+  ],
+  "boards": [
+   {
+    "id": "NextEditSheet",
+    "title": "עריכה מוצעת בטלפון · כרטיס תחתון עם ידית, מקש Esc והקשה על הקוד",
+    "titleEn": "Suggested edit on phone · bottom card with a handle, Esc and a tap on the code",
+    "route": "/design/next-edit-sheet",
+    "locale": "he",
+    "viewports": ["phone"],
+    "height": 844,
+    "steps": [{ "wait": ".sheet" }]
+   },
+   {
+    "id": "NextEditSheetOld",
+    "title": "עריכה מוצעת בטלפון · קודם: גרירת הידית בלבד סוגרת",
+    "titleEn": "Suggested edit on phone · previous: only the handle drag closed it",
+    "route": "/design/next-edit-sheet?before",
+    "locale": "he",
+    "viewports": ["phone"],
+    "height": 844,
+    "steps": [{ "wait": ".sheet" }]
+   },
+   {
+    "id": "NextEditSheetEn",
+    "title": "עריכה מוצעת בטלפון · אנגלית",
+    "titleEn": "Suggested edit on phone · English",
+    "replaces": "NextEditSheet",
+    "route": "/design/next-edit-sheet?en",
+    "locale": "en",
+    "viewports": ["phone"],
+    "height": 844,
+    "steps": [{ "wait": ".sheet" }]
+   }
+  ]
+ }
