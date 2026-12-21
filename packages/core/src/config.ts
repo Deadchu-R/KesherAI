@@ -120,6 +120,8 @@ export const KesherConfigSchema = z.object({
       fitTargetMiB: z.number().int().min(512).max(16384).optional(),
       /** The context memory's type (unset: 8 bits). Set by calibration or by hand. */
       kvType: z.enum(["f16", "q8_0", "q4_0"]).optional(),
+      /** Step the context memory down from 8 to 4 bits only when the context would not fit (unset: on; false: never). Own arguments and kvType win. */
+      kvAuto: z.boolean().optional(),
       /** Load settings per model file (its name): context, context memory, expert layers on the processor, more arguments. */
       modelSettings: z
         .record(
