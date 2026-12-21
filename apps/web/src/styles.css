@@ -5337,6 +5337,8 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .gh-clone-list button { flex: none; }
 
 /* Task page: what the agent is doing, one plain line per step (task-steps.ts), newest first. */
+.tinbox-live summary { cursor: pointer; min-height: 32px; }
+.tinbox-live { overflow-wrap: anywhere; }
 .tinbox-doing-list { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 2px; }
 .tinbox-doing-list li.now { font-weight: 600; }
 .tinbox-doing-list li.err { color: var(--danger, #e5484d); }

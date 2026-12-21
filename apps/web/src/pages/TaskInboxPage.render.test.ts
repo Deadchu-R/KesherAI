@@ -174,3 +174,12 @@ test("the safe state fills what the page reads and leaves the summary's dropped 
   assert.equal(t.check, undefined);
   assert.equal(t.plan?.[0]?.content, "", "the summary empties the plan steps' text");
 });
+
+test("a running task row has a collapsed 'Latest steps' box (closed, nothing loaded); other statuses have none", () => {
+  const s = safeInboxSummary(state(summaryTasks()));
+  const running = s.tasks.find((t) => t.status === "running")!;
+  const done = s.tasks.find((t) => t.status === "done")!;
+  const html = render(createElement(QueueRow, { t: running, state: s, act, busy: false, onAssigned: () => undefined }));
+  assert.match(html, /<details class="small tinbox-live"><summary>[^<]+<\/summary><\/details>/);
+  assert.doesNotMatch(render(createElement(QueueRow, { t: done, state: s, act, busy: false, onAssigned: () => undefined })), /tinbox-live/);
+});
