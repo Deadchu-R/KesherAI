@@ -5,7 +5,7 @@ import { execFile, spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { runTempJanitor } from "./temp-janitor.js";
 import { dataLayout, systemTempDir } from "./data-drive.js";
@@ -256,6 +256,22 @@ export async function installerPathAny(name: string, places: Array<{ root?: stri
     }
   }
   throw last instanceof Error ? last : new Error("No folder for the installer could be made.");
+}
+
+/**
+ * Says whether a source-checkout update must not run: under `NODE_ENV=test`, `node --test` or the UI check
+ * (`KESHER_UI_CHECK`), and the folder is the real repository (it has a `.git` entry) and not a temporary one.
+ *
+ * @param root - The folder the update would run in.
+ * @param env - The environment (a parameter for tests).
+ */
+export function updateBlockedUnderTest(root: string, env: NodeJS.ProcessEnv = process.env): boolean {
+  const testing = env.NODE_ENV === "test" || !!env.KESHER_UI_CHECK || !!env.NODE_TEST_CONTEXT;
+  if (!testing) return false;
+  const r = resolve(root).toLowerCase();
+  const tmp = resolve(tmpdir()).toLowerCase();
+  if (r === tmp || r.startsWith(tmp + sep)) return false;
+  return existsSync(join(root, ".git"));
 }
 
 /** Updates KesherAI: a git checkout in place, or an installed copy from GitHub releases. */
@@ -810,6 +826,9 @@ export class Updater {
     await this.assertNotInstalling("An update is being installed; KesherAI restarts when it finishes.");
     const info = await this.version();
     if (info.install !== "git") return this.applyRelease();
+    // Under tests or the UI check the update must never pull into the real repository (a release clone moved by
+    // `git pull --ff-only` during `pnpm test`, 2026-12-21).
+    if (updateBlockedUnderTest(this.root)) throw new Error("Updating a source checkout is turned off under tests and the UI check.");
     await assertInstallSpace([this.root], undefined, tempCleanup);
     writeFileSync(this.statusFile, JSON.stringify({ running: true, step: "Starting", log: [] }));
     const child = spawn(process.execPath, [join(this.root, "scripts", "update.mjs"), this.statusFile], {
