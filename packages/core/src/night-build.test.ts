@@ -48,6 +48,11 @@ test("trimLog keeps distinct error lines with one line of context, else the tail
 
 const res = (o: Partial<NightResult>): NightResult => ({ id: "i", slot: "2026-11-22", project: "/p/a", name: "A", engine: "unreal", platform: "windows", startedAt: "2026-11-22T00:00:00Z", durationMs: 60_000, ok: true, warnings: 0, errors: 0, changes: [], logFile: "/x", ...o });
 
+test("scorecard note: an Android build with an APK gets the install link line", () => {
+  const c = buildScorecard([res({ id: "apk1", platform: "android", apkPath: "/o/a.apk" })])!;
+  assert.match(scorecardNote(c).body, /📱 .* APK: \/api\/games\/night\/apk1\/apk/);
+});
+
 test("scorecard: newest per project and platform, failures first, failed smoke counts as failure", () => {
   const c = buildScorecard([res({ id: "old", ok: false, startedAt: "2026-11-21T00:00:00Z" }), res({ id: "new" }), res({ id: "b", name: "B", project: "/p/b", smoke: { ok: false, note: "x" } })])!;
   assert.deepEqual(c.rows.map((r) => [r.id, r.ok]), [["b", false], ["new", true]]);

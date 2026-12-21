@@ -264,6 +264,8 @@ export function sizeText(n: number): string {
 export function scorecardNote(c: Scorecard): { title: string; body: string } {
   const mark = c.failed ? `✕ ${c.failed} · ✓ ${c.passed}` : `✓ ${c.passed}`;
   const lines = c.rows.map((r) => `${r.ok ? "✓" : "✕"} ${r.name} (${r.platform === "android" ? "Android" : "Windows"}) · ${durationText(r.durationMs)}${r.sizeBytes ? ` · ${sizeText(r.sizeBytes)}` : ""} · ⚠ ${r.warnings}${r.smoke ? ` · smoke ${r.smoke.ok ? "✓" : "✕"}` : ""}`);
+  // An Android build that made an APK: one line with the hub path the phone opens to install it over local Wi-Fi.
+  for (const r of c.rows) if (r.ok && r.apkPath) lines.push(`📱 ${r.name} APK: /api/games/night/${r.id}/apk${r.phoneInstalled ? " ✓" : ""}`);
   return { title: `בניית לילה · Night build ${mark}`, body: lines.join("\n") };
 }
 
