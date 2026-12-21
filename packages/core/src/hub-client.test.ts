@@ -1013,39 +1013,38 @@ test("phone providers: a phone that was offline when the switch went off, or aft
   const x = await providersRig(t);
   x.r.s.sendProviders = true;
   await x.welcome([x.entry("dphone", x.phone.publicKey)]);
-  await wait(100);
+  await waitFor(() => x.sent().length >= 1 && x.r.s.providerPhones.length >= 1);
   assert.equal(x.sent().length, 1);
   assert.deepEqual(x.r.s.providerPhones, [{ id: "dphone", publicKey: x.phone.publicKey }], "only an id and a public key are kept");
   assert.ok(!JSON.stringify(x.r.s.providerPhones).includes("SECRET"));
   // The switch goes off while the phone is offline: nothing can go, the marker stays.
   x.r.s.sendProviders = false;
   await x.presenceFrame([x.entry("dphone", x.phone.publicKey, false)]);
-  await wait(100);
+  await wait(100); // flake-scan-ok: the offline phone receives no forget and retains its marker
   assert.equal(x.sent().length, 1);
   assert.equal(x.r.s.providerPhones.length, 1);
   // A restart (a new client would have an empty memory): the marker is in the settings, so the phone is told on return.
   (x.r.client as unknown as { providersSent: Map<string, string> }).providersSent.clear();
   await x.presenceFrame([x.entry("dphone", x.phone.publicKey, true)]);
-  await wait(100);
+  await waitFor(() => x.sent().length >= 2 && x.r.s.providerPhones.length === 0);
   assert.equal(x.sent().length, 2);
   assert.deepEqual(x.r.s.providerPhones, [], "the marker goes once the empty list was sent");
   await x.presenceFrame([x.entry("dphone", x.phone.publicKey, true)]);
-  await wait(50);
+  await wait(50); // flake-scan-ok: the next presence update sends no duplicate forget
   assert.equal(x.sent().length, 2, "nothing more once forgotten");
 });
 
 test("phone providers: the settings switch (setSendProviders) is in the status, saved, and sends or erases at once", async (t) => {
   const x = await providersRig(t);
   await x.welcome([x.entry("dphone", x.phone.publicKey)]);
-  await wait(50);
   assert.equal(x.r.client.status().sendProviders, false, "off by default");
   await x.r.client.setSendProviders(true);
-  await wait(100);
+  await waitFor(() => x.sent().length >= 1);
   assert.equal(x.r.client.status().sendProviders, true);
   assert.ok(x.persisted() > 0, "the choice is saved");
   assert.equal(x.sent().length, 1);
   await x.r.client.setSendProviders(false);
-  await wait(100);
+  await waitFor(() => x.sent().length >= 2);
   assert.equal(x.r.client.status().sendProviders, false);
   assert.equal(x.sent().length, 2, "turning it off sends the empty list, so the phone erases the keys");
 });
@@ -1053,15 +1052,15 @@ test("phone providers: the settings switch (setSendProviders) is in the status, 
 test("phone providers: flipping the switch sends on the next beat, without waiting for a presence event", async (t) => {
   const x = await providersRig(t);
   await x.welcome([x.entry("dphone", x.phone.publicKey)]);
-  await wait(50);
+  await wait(50); // flake-scan-ok: no providers are sent while the switch is off
   assert.equal(x.sent().length, 0);
   x.r.s.sendProviders = true;
   x.r.client.beat();
-  await wait(100);
+  await waitFor(() => x.sent().length >= 1);
   assert.equal(x.sent().length, 1, "on: sent promptly");
   x.r.s.sendProviders = false;
   x.r.client.beat();
-  await wait(100);
+  await waitFor(() => x.sent().length >= 2);
   assert.equal(x.sent().length, 2, "off: the forget goes promptly");
 });
 
@@ -1070,7 +1069,7 @@ test("phone providers: an unpaired phone is told to forget when online, queued w
   x.r.s.sendProviders = true;
   const other = await generateHubKeys(false);
   await x.welcome([x.entry("dphone", x.phone.publicKey), x.entry("dtwo", other.publicKey, false)]);
-  await wait(100);
+  await waitFor(() => x.r.s.providerPhones.some((m) => m.id === "dphone"));
   assert.deepEqual(x.r.s.providerPhones.map((m) => m.id), ["dphone"], "the offline phone had nothing sent");
   await x.r.client.forgetPhone("dphone");
   assert.equal(x.sent().length, 2);
@@ -1083,7 +1082,7 @@ test("phone providers: an unpaired phone is told to forget when online, queued w
   // Gone from presence: the pin is kept (a phone merely leaving presence does not drop it).
   x.r.s.sendProviders = false;
   await x.presenceFrame([x.entry("dphone", x.phone.publicKey)]);
-  await wait(100);
+  await wait(100); // flake-scan-ok: leaving presence does not remove the stored pin
   assert.deepEqual(x.r.s.providerPhones.map((m) => m.id), ["dtwo"]);
 });
 
@@ -1092,14 +1091,13 @@ test("phone providers: strict default sends only to phones approved when the swi
   x.r.s.providersPinOnFirstSend = false;
   const late = await generateHubKeys(false);
   await x.welcome([x.entry("dphone", x.phone.publicKey)]);
-  await wait(50);
   await x.r.client.setSendProviders(true);
-  await wait(100);
+  await waitFor(() => x.sent().length >= 1);
   assert.equal(x.sent().length, 1);
   assert.deepEqual(x.r.s.providerPhones, [{ id: "dphone", publicKey: x.phone.publicKey }]);
   // A phone the hub adds later was not approved: no keys.
   await x.presenceFrame([x.entry("dphone", x.phone.publicKey), x.entry("dlate", late.publicKey)]);
-  await wait(100);
+  await wait(100); // flake-scan-ok: the newly present phone receives no providers and gains no pin
   assert.equal(x.sent().length, 1);
   assert.ok(!x.r.s.providerPhones.some((m) => m.id === "dlate"));
 });
@@ -1108,16 +1106,16 @@ test("phone providers: sent only to presence whose public key matches the one fi
   const x = await providersRig(t);
   x.r.s.sendProviders = true;
   await x.welcome([x.entry("dphone", x.phone.publicKey)]);
-  await wait(100);
+  await waitFor(() => x.sent().length >= 1 && x.r.s.providerPhones.length >= 1);
   assert.equal(x.sent().length, 1);
   const attacker = await generateHubKeys(false);
   (x.r.client as unknown as { providersSent: Map<string, string> }).providersSent.clear();
   await x.presenceFrame([x.entry("dphone", attacker.publicKey)]);
-  await wait(100);
+  await wait(100); // flake-scan-ok: the mismatched key receives no providers
   assert.equal(x.sent().length, 1, "a different key for the same id gets no keys");
   x.r.s.sendProviders = false;
   await x.presenceFrame([x.entry("dphone", attacker.publicKey)]);
-  await wait(100);
+  await wait(100); // flake-scan-ok: the mismatched key receives no forget and the pin stays
   assert.equal(x.sent().length, 1, "and no forget either (it would be sealed to the wrong key)");
   assert.equal(x.r.s.providerPhones.length, 1);
 });
@@ -1126,7 +1124,7 @@ test("phone providers: forgetting the pairing tells the phones that had keys fir
   const x = await providersRig(t);
   x.r.s.sendProviders = true;
   await x.welcome([x.entry("dphone", x.phone.publicKey)]);
-  await wait(100);
+  await waitFor(() => x.sent().length >= 1 && x.r.s.providerPhones.length >= 1);
   await x.r.client.forget();
   assert.equal(x.sent().length, 2);
   assert.deepEqual(x.r.s.providerPhones, []);
@@ -1136,17 +1134,17 @@ test("phone providers: a reinstalled phone (same id, new key) gets nothing until
   const x = await providersRig(t);
   await x.r.client.setSendProviders(true);
   await x.welcome([x.entry("dphone", x.phone.publicKey)]);
-  await wait(100);
+  await waitFor(() => x.sent().length >= 1 && x.r.s.providerPhones.length >= 1);
   assert.equal(x.sent().length, 1);
   const fresh = await generateHubKeys(false);
   await x.presenceFrame([x.entry("dphone", fresh.publicKey)]);
-  await wait(100);
+  await wait(100); // flake-scan-ok: reinstall alone triggers no provider send
   assert.equal(x.sent().length, 1, "the new key is not sent to on its own");
   await x.r.client.setSendProviders(false);
-  await wait(100);
+  await wait(100); // flake-scan-ok: turning off sends no forget to the unapproved key
   assert.equal(x.sent().length, 1, "off sends no forget to the unapproved key");
   await x.r.client.setSendProviders(true);
-  await wait(100);
+  await waitFor(() => x.sent().length >= 2);
   assert.deepEqual(x.r.s.providerPhones.map((m: { publicKey: string }) => m.publicKey), [fresh.publicKey], "the current key is recorded");
   assert.equal(x.sent().length, 2, "and the keys go to it");
 });
