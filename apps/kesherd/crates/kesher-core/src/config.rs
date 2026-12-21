@@ -25,11 +25,15 @@ pub struct Config {
     pub addr: SocketAddr,
     /// Seconds between heartbeats on `/v1/events`.
     pub heartbeat_secs: u64,
+    /// `--supervise <program> [args…]`: a program the launcher runs and restarts (its path and arguments). It comes
+    /// only from the command line, never from the network.
+    pub supervise: Option<Vec<String>>,
 }
 
 /// The usage text.
-pub const USAGE: &str = "kesherd [--port N] [--host 127.0.0.1] [--heartbeat-secs N] | --print-spec | --version | --help\n\
-The token comes from KESHERD_TOKEN (required, at least 16 characters, never printed). The port: --port, else KESHERD_PORT, else 7429.";
+pub const USAGE: &str = "kesherd [--port N] [--host 127.0.0.1] [--heartbeat-secs N] [--supervise <program> [args…]] | --print-spec | --version | --help\n\
+The token comes from KESHERD_TOKEN (required, at least 16 characters, never printed). The port: --port, else KESHERD_PORT, else 7429.\n\
+--supervise takes everything after it as the program and its arguments (put it last); the launcher restarts it after an error exit and /v1/status shows the restarts.";
 
 fn parse_port(v: &str) -> Result<u16, String> {
     match v.trim().parse::<u16>() {
@@ -43,6 +47,7 @@ pub fn parse_args(args: &[String], env_port: Option<&str>) -> Result<Command, St
     let mut port: Option<u16> = None;
     let mut host = IpAddr::V4(Ipv4Addr::LOCALHOST);
     let mut heartbeat_secs = DEFAULT_HEARTBEAT_SECS;
+    let mut supervise: Option<Vec<String>> = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut value = |name: &str| it.next().cloned().ok_or_else(|| format!("{name} needs a value"));
@@ -64,6 +69,13 @@ pub fn parse_args(args: &[String], env_port: Option<&str>) -> Result<Command, St
                     _ => return Err(format!("--heartbeat-secs takes 1-300: {v}")),
                 };
             }
+            "--supervise" => {
+                let rest: Vec<String> = it.by_ref().cloned().collect();
+                if rest.first().is_none_or(|p| p.trim().is_empty()) {
+                    return Err("--supervise needs a program".to_string());
+                }
+                supervise = Some(rest);
+            }
             other => return Err(format!("unknown argument: {other}")),
         }
     }
@@ -72,7 +84,7 @@ pub fn parse_args(args: &[String], env_port: Option<&str>) -> Result<Command, St
         (None, Some(p)) => parse_port(p).map_err(|e| format!("{PORT_ENV}: {e}"))?,
         (None, None) => DEFAULT_PORT,
     };
-    Ok(Command::Serve(Config { addr: SocketAddr::new(host, port), heartbeat_secs }))
+    Ok(Command::Serve(Config { addr: SocketAddr::new(host, port), heartbeat_secs, supervise }))
 }
 
 #[cfg(test)]
@@ -110,6 +122,19 @@ mod tests {
         assert!(check_bind("::1".parse().unwrap()).is_ok());
         let Command::Serve(c) = parse_args(&args(&["--host", "localhost"]), None).unwrap() else { panic!() };
         assert!(c.addr.ip().is_loopback());
+    }
+
+    #[test]
+    fn supervise_takes_the_rest_of_the_line() {
+        let Command::Serve(c) = parse_args(&args(&["--supervise", "prog", "--port", "9", "x"]), None).unwrap() else { panic!() };
+        assert_eq!(c.supervise, Some(args(&["prog", "--port", "9", "x"])));
+        assert_eq!(c.addr.port(), DEFAULT_PORT);
+        let Command::Serve(c) = parse_args(&args(&["--port", "9", "--supervise", "prog"]), None).unwrap() else { panic!() };
+        assert_eq!((c.addr.port(), c.supervise), (9, Some(args(&["prog"]))));
+        let Command::Serve(c) = parse_args(&[], None).unwrap() else { panic!() };
+        assert_eq!(c.supervise, None);
+        assert!(parse_args(&args(&["--supervise"]), None).is_err());
+        assert!(parse_args(&args(&["--supervise", " "]), None).is_err());
     }
 
     #[test]

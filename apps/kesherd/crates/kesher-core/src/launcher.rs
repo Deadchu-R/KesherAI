@@ -1,7 +1,7 @@
 //! A watchdog launcher (std only): runs one child process, restarts it when it exits with an error (with a growing
 //! pause between tries), and gives up when it crashes too often in a short time (a crash loop).
 //!
-//! Nothing starts it by itself, and the Electron app does not use it yet: a caller builds a [`CommandSpawner`] (or its
+//! kesherd starts it only for `--supervise <program>`, and the Electron app does not use it yet: a caller builds a [`CommandSpawner`] (or its
 //! own [`Spawner`]), a [`Policy`] and a [`LauncherStatus`], then calls [`supervise`] on its own thread. The decisions
 //! are in [`Supervisor`], which only sees times from a [`Clock`], so the tests drive it with a fake clock.
 
@@ -154,7 +154,7 @@ impl Supervisor {
 /// The launcher's state, as `/v1/status` reports it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum LauncherState {
-    /// Not started (kesherd does not start a launcher by itself yet).
+    /// Not started (kesherd starts a launcher only for `--supervise`).
     Idle,
     /// The child is running.
     Running,

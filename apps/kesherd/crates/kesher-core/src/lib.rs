@@ -9,8 +9,8 @@
 //! - [`config`]: the command line.
 //! - [`routing`]: which answer a request gets.
 //! - [`server`]: the listener and the connection threads, and what `/v1/status` reports.
-//! - [`launcher`]: a watchdog that restarts a child process with backoff and stops on a crash loop (not started by
-//!   anything yet).
+//! - [`launcher`]: a watchdog that restarts a child process with backoff and stops on a crash loop (started only by
+//!   `kesherd --supervise`).
 
 pub mod auth;
 pub mod config;

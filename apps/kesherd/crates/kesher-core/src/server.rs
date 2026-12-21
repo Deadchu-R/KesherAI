@@ -11,7 +11,7 @@ use crate::launcher::LauncherStatus;
 use crate::protocol::{heartbeat_json, hello_json, json_response, parse_request, sse_event, status_json, MAX_CONNECTIONS, MAX_HEAD};
 use crate::routing::{error_json, route, Reply};
 
-/// What `/v1/status` reports: when kesherd started, and the launcher it may run (none starts by itself yet).
+/// What `/v1/status` reports: when kesherd started, and the launcher it may run (only `--supervise` starts one).
 #[derive(Debug)]
 pub struct ServiceStatus {
     started: Instant,
