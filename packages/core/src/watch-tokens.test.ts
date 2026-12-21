@@ -92,6 +92,7 @@ test("through the server: a watch reads and answers low-risk approvals, never ap
     await tokens.load();
     let waiting: WatchPendingApproval[] = [
       { conversationId: "c1", title: "Edit notes", requestId: "req-low-0001", tool: "write_file", reason: "Writes a file", at: "2026-12-01T00:00:00Z" },
+      { conversationId: "c3", title: "Gated step", requestId: "req-gate-0001", tool: "run_command", reason: "Runs a command", at: "2026-12-01T00:00:00Z" },
       { conversationId: "c2", title: "Bank site", requestId: "req-high-0001", tool: "browser_click", reason: "x", at: "2026-12-01T00:00:01Z" },
     ];
     const answered: string[] = [];
@@ -104,6 +105,7 @@ test("through the server: a watch reads and answers low-risk approvals, never ap
       port: () => 7420,
       approvals: () => waiting,
       controlIds: () => new Set(["req-high-0001"]),
+      phoneBlocked: (_c, r) => r === "req-gate-0001",
       answer: async (c, r, d) => {
         answered.push(`${c}/${r}/${d}`);
         waiting = waiting.filter((x) => x.requestId !== r);
@@ -128,13 +130,16 @@ test("through the server: a watch reads and answers low-risk approvals, never ap
     assert.equal((await as("GET", "/api/watch/devices")).statusCode, 403);
     assert.equal((await as("DELETE", "/api/watch/devices")).statusCode, 403);
     const list = (await as("GET", "/api/watch/approvals")).json() as { approvals: Array<{ requestId: string; risk: string; preview?: string }> };
-    assert.deepEqual(list.approvals.map((x) => [x.requestId, x.risk]), [["req-low-0001", "low"], ["req-high-0001", "high"]]);
+    assert.deepEqual(list.approvals.map((x) => [x.requestId, x.risk]), [["req-low-0001", "low"], ["req-gate-0001", "low"], ["req-high-0001", "high"]]);
     assert.ok(!("reason" in list.approvals[0]!), "no step text on the watch");
     assert.equal((await as("POST", "/api/watch/approvals/c2/req-high-0001/approve")).statusCode, 403, "never a high-risk yes");
+    // The phone's gate (block high-risk approvals) holds for the watch too: its yes is refused, its no is not.
+    assert.equal((await as("POST", "/api/watch/approvals/c3/req-gate-0001/approve")).statusCode, 403);
     assert.equal((await as("POST", "/api/watch/approvals/c1/req-low-0001/approve")).statusCode, 200);
     assert.equal((await as("POST", "/api/watch/approvals/c1/req-low-0001/approve")).statusCode, 410, "already answered");
     assert.equal((await as("POST", "/api/watch/approvals/c2/req-high-0001/deny")).statusCode, 200);
-    assert.deepEqual(answered, ["c1/req-low-0001/allow", "c2/req-high-0001/deny"]);
+    assert.equal((await as("POST", "/api/watch/approvals/c3/req-gate-0001/deny")).statusCode, 200);
+    assert.deepEqual(answered, ["c1/req-low-0001/allow", "c2/req-high-0001/deny", "c3/req-gate-0001/deny"]);
     // Revoke (from this computer): the next request is refused.
     const id = ((await a.inject({ url: "/api/watch/devices", headers: { host: "localhost:7420" } })).json() as { watches: Array<{ id: string }> }).watches[0]!.id;
     assert.equal((await a.inject({ method: "DELETE", url: `/api/watch/devices/${id}`, headers: { host: "localhost:7420" } })).statusCode, 200);

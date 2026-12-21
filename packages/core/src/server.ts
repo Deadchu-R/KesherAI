@@ -75,7 +75,8 @@ import { buildResume } from "./server/build-resume.js";
 import { buildLeadSession } from "./server/build-lead-session.js";
 import { matchRecommended, scanComputer, scanFolder } from "./model-scan.js";
 import { Prompts } from "./prompts.js";
-import { Notifier } from "./notify.js";
+import { Notifier, askRisk } from "./notify.js";
+import { phoneApproveBlocked } from "./approval-broker.js";
 import { WatchStatusPush } from "./watch-status-push.js";
 import { UpdateDrain } from "./update-drain.js";
 import { ApiKeys } from "./api-keys.js";
@@ -1975,6 +1976,11 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     approvals: () => services.conversations.pendingApprovals(),
     controlIds: () => new Set(services.conversations.pendingControl().map((c) => c.ev.requestId)),
     answer: async (conversationId, requestId, decision) => !!(await services.conversations.open(conversationId))?.session.approve(requestId, decision),
+    // The same gate as a phone's yes (library.ts phoneBlockedAsk): a step the phone may not approve, a watch may not either.
+    phoneBlocked: (conversationId, requestId) => {
+      const ev = services.conversations.liveEvents(conversationId)?.find((e) => e.type === "approval_request" && e.requestId === requestId);
+      return !!ev && ev.type === "approval_request" && phoneApproveBlocked(ev, { setting: config.blockHighRiskPhone, local: false, decision: "allow", forceHigh: !!askRisk(ev) });
+    },
   });
   // The watch's chats, relayed by the phone with its own key (Roee 12.12; a watch's own key never opens them).
   await watchChatRoutes(app, {
