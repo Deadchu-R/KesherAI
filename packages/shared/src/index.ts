@@ -185,3 +185,4 @@ export * from "./gemini-schedule-cap.js";
 export * from "./finding-verify.js";
 export * from "./one-list-report.js";
 export * from "./iroh-sync.js";
+export * from "./iroh-wire.js";

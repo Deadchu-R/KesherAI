@@ -8,6 +8,8 @@
  * that does not need the network, so it is testable without it.
  */
 
+import { remotePeer, serveFrame } from "./iroh-wire.js";
+
 /** Size of one blob chunk in bytes. */
 export const BLOB_CHUNK_SIZE = 256 * 1024;
 
@@ -202,5 +204,15 @@ export class SyncEngine implements SyncPeer {
     const mine = await this.pullFrom(other);
     await other.pullFrom(this);
     return mine;
+  }
+
+  /** Pull from a remote device over the frame wire; `send` is the native iroh binding's one-frame round trip. */
+  syncOverWire(send: (frame: Uint8Array) => Promise<Uint8Array>): Promise<SyncReport> {
+    return this.pullFrom(remotePeer(send));
+  }
+
+  /** Accepting side for the native binding: answer one request frame from a dialing device. */
+  serveWire(frame: Uint8Array): Promise<Uint8Array> {
+    return serveFrame(this, frame);
   }
 }
