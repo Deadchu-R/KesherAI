@@ -1,0 +1,73 @@
+{
+  "group": "פרופיל קריירה · Career profile",
+  "now": "2026-12-21T12:00:00Z",
+  "boards": [
+    {
+      "id": "CareerResumeReview",
+      "title": "פרופיל קריירה ובדיקת רשומה",
+      "titleEn": "Career profile and entry review",
+      "route": "#/career",
+      "locale": "he",
+      "viewports": ["desktop", "phone"],
+      "mocks": [
+        {
+          "url": "**/api/career/resume",
+          "method": "GET",
+          "json": { "resume": { "skills": [{ "name": "TypeScript" }] }, "revision": "saved" }
+        }
+      ],
+      "steps": [
+        { "wait": ".career-editor" },
+        { "click": ".career-toolbar button" },
+        { "wait": ".career-entry[open] textarea" },
+        { "fill": ".career-entry[open] textarea", "value": "פיתוח ממשקים בעברית ובאנגלית" }
+      ]
+    },
+    {
+      "id": "CareerResumeInChat",
+      "title": "פרופיל קריירה בפאנל הצ׳אט",
+      "titleEn": "Career profile in the chat panel",
+      "route": "#/c/career-demo",
+      "locale": "en",
+      "viewports": ["desktop", "phone"],
+      "mocks": [
+        {
+          "url": "**/api/conversations/career-demo",
+          "method": "GET",
+          "json": {
+            "id": "career-demo",
+            "projectId": null,
+            "title": "Career profile",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": { "$ago": "5m" },
+            "updatedAt": { "$ago": "4m" },
+            "messageCount": 2,
+            "session": { "id": "career-demo", "status": "idle", "modelId": "qwen3", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "queued": [], "grants": [], "canUndo": false },
+            "events": [
+              { "seq": 1, "type": "user", "at": { "$ago": "5m" }, "text": "Open the career profile." },
+              { "seq": 2, "type": "tool_call", "at": { "$ago": "4m" }, "callId": "open-profile", "name": "open_in_chat", "input": { "item": "#/career" } },
+              { "seq": 3, "type": "tool_result", "at": { "$ago": "4m" }, "callId": "open-profile", "name": "open_in_chat", "ok": true, "output": "Opened in the chat: #/career\nThe user sees it in the side panel." },
+              { "seq": 4, "type": "assistant", "turn": 1, "at": { "$ago": "4m" }, "text": "The career profile is open beside the chat." }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/career-demo/events*",
+          "contentType": "text/event-stream",
+          "body": ": hi\n\n"
+        },
+        {
+          "url": "**/api/career/resume",
+          "method": "GET",
+          "json": { "resume": { "languages": [{ "language": "עברית" }, { "language": "English" }] }, "revision": "saved" }
+        }
+      ],
+      "steps": [
+        { "click": ".item-card" },
+        { "wait": ".page-panel-body .career-editor" }
+      ]
+    }
+  ]
+}
