@@ -72,3 +72,29 @@ test("a load that another load overtook does not write its model into the settin
   assert.equal(config.engines.lastModel, "/m/other.gguf");
   assert.equal(config.activeModels.chat, "llamacpp/Other");
 });
+
+test("PUT /api/engines/llamacpp/settings saves kvAuto, passes it to the engine and refuses a non-boolean", async () => {
+  const calls: Array<boolean | undefined> = [];
+  const s = {
+    config: { engines: {} as { kvAuto?: boolean } },
+    saveConfig: async () => undefined,
+    engine: { status: () => ({ running: false, kvAutoWhy: "8-bit context would not fit" }), setKvAuto: (on: boolean | undefined) => void calls.push(on) },
+  } as unknown as KesherServices;
+  const app = Fastify();
+  await engineRoutes(app, s);
+  try {
+    const off = await app.inject({ method: "PUT", url: "/api/engines/llamacpp/settings", payload: { kvAuto: false } });
+    assert.equal(off.statusCode, 200);
+    assert.equal((off.json() as { kvAuto: boolean }).kvAuto, false);
+    assert.equal(s.config.engines.kvAuto, false);
+    const bad = await app.inject({ method: "PUT", url: "/api/engines/llamacpp/settings", payload: { kvAuto: "yes" } });
+    assert.equal(bad.statusCode, 400);
+    const reset = await app.inject({ method: "PUT", url: "/api/engines/llamacpp/settings", payload: { kvAuto: null } });
+    assert.equal((reset.json() as { kvAuto: boolean; kvAutoWhy: string }).kvAuto, true);
+    assert.equal(s.config.engines.kvAuto, undefined);
+    assert.deepEqual(calls, [false, undefined]);
+    assert.equal((reset.json() as { kvAutoWhy: string }).kvAutoWhy, "8-bit context would not fit");
+  } finally {
+    await app.close();
+  }
+});

@@ -202,7 +202,7 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
     return reply.code(202).send(await routerState());
   });
 
-  app.get("/api/engines/llamacpp", async () => ({ ...s.engine.status(), fitTargetMiB: s.config.engines.fitTargetMiB ?? 2048, lastModel: s.config.engines.lastModel ? basename(s.config.engines.lastModel) : null }));
+  app.get("/api/engines/llamacpp", async () => ({ ...s.engine.status(), fitTargetMiB: s.config.engines.fitTargetMiB ?? 2048, kvAuto: s.config.engines.kvAuto ?? true, lastModel: s.config.engines.lastModel ? basename(s.config.engines.lastModel) : null }));
 
   /**
    * "Check the graphics card": what KesherAI sees and which engine build it uses, in one place, to read out or
@@ -489,7 +489,7 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
    * How many chats the engine answers at once, and multi-token prediction's guesses ahead (`mtpDraft`: a number,
    * 0 for off, null for llama.cpp's own). A running model is loaded again with them.
    */
-  app.put<{ Body: { parallel?: number; mtpDraft?: number | null; lookup?: boolean | null; ramCache?: boolean | null; kindSlots?: boolean | null; fitTargetMiB?: number | null; kvType?: "f16" | "q8_0" | "q4_0" | null } }>("/api/engines/llamacpp/settings", async (req, reply) => {
+  app.put<{ Body: { parallel?: number; mtpDraft?: number | null; lookup?: boolean | null; ramCache?: boolean | null; kindSlots?: boolean | null; fitTargetMiB?: number | null; kvType?: "f16" | "q8_0" | "q4_0" | null; kvAuto?: boolean | null } }>("/api/engines/llamacpp/settings", async (req, reply) => {
     const b = req.body ?? {};
     let reload = false;
     if (b.parallel !== undefined) {
@@ -552,10 +552,19 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
       else s.config.engines.kvType = k;
       s.engine.setKvType(k);
     }
+    // Step the context memory down by itself when the context would not fit; null: the default (on).
+    if (b.kvAuto !== undefined) {
+      if (b.kvAuto !== null && typeof b.kvAuto !== "boolean") return reply.code(400).send({ error: "Automatic context memory: true or false." });
+      const a = b.kvAuto ?? undefined;
+      reload ||= s.config.engines.kvAuto !== a;
+      if (a === undefined) delete s.config.engines.kvAuto;
+      else s.config.engines.kvAuto = a;
+      s.engine.setKvAuto(a);
+    }
     await s.saveConfig();
     const st = s.engine.status();
     if (reload && st.running && st.modelPath) void loadModel(s, st.modelPath, undefined, { kind: "settings" }).catch((err) => s.engine.fail(err));
-    return { ...s.engine.status(), mtpDraft: s.config.engines.mtpDraft ?? null, fitTargetMiB: s.config.engines.fitTargetMiB ?? 2048, kvType: s.config.engines.kvType ?? "q8_0" };
+    return { ...s.engine.status(), mtpDraft: s.config.engines.mtpDraft ?? null, fitTargetMiB: s.config.engines.fitTargetMiB ?? 2048, kvType: s.config.engines.kvType ?? "q8_0", kvAuto: s.config.engines.kvAuto ?? true };
   });
 
   /** A model's settings with the engine's own arguments added, so a `--temp` there counts as the user's sampling. */
