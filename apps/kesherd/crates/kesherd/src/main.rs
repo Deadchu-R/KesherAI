@@ -11,7 +11,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
 
-use kesherd::{parse_args, read_token, serve, Command, NAME, PORT_ENV, RPC, SPEC, TOKEN_ENV, USAGE, VERSION};
+use kesher_core::{parse_args, read_token, serve, Command, NAME, PORT_ENV, RPC, SPEC, TOKEN_ENV, USAGE, VERSION};
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
