@@ -16,6 +16,7 @@ import { computerFindTool } from "./vision-find-tools.js";
 import { bestNameMatch } from "./vision-ground.js";
 import type { Grounding } from "./vision-service.js";
 import type { UiaNode, UiaWindow } from "./computer-uia-tools.js";
+import { isFinalTitle, isSensitiveTitle } from "./takeover.js";
 
 /**
  * Computer control: lets a model with vision look at the screen and click,
@@ -1124,6 +1125,7 @@ export class ComputerControl {
       if (fg.app) this.front.set(conversationId, fg);
       return { shot, fg };
     };
+    let inBatch = false;
     const act = async (
       name: string,
       need: "click" | "type",
@@ -1135,6 +1137,12 @@ export class ComputerControl {
       let fg: Foreground = { app: "", title: "" };
       try {
         fg = await this.check(conversationId, need);
+        // A batch step names no control, so every click, key and drag re-reads the window in front: a sign-in, payment
+        // or final-step (confirm, delete, buy…) window stops the batch here (only ever stricter than a single call).
+        if (inBatch && name !== "scroll" && !(name === "key" && need === "click") && (isSensitiveTitle(fg.title) || isFinalTitle(fg.title)))
+          throw new Error(
+            `The window "${fg.title}" looks like a sign-in, payment or final-step (confirm, delete, buy, submit) screen. A batch never clicks or presses keys there: ask the user to do this part, or use single computer_click steps.`,
+          );
         const now = Date.now();
         const st = this.steps.get(conversationId) ?? { n: 0, at: now };
         if (now - st.at > 60_000) st.n = 0;
@@ -1487,6 +1495,7 @@ export class ComputerControl {
           if (!list.length) throw new Error("Give the actions.");
           const done: string[] = [];
           let failed = "";
+          inBatch = true;
           for (const a of list) {
             try {
               const kind = String(a.action ?? "");
@@ -1566,6 +1575,7 @@ export class ComputerControl {
               break;
             }
           }
+          inBatch = false;
           if (/pressed Stop|is off/.test(failed))
             return {
               output: `${done.length} of ${list.length} actions done. ${failed}`,

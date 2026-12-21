@@ -203,8 +203,22 @@ test("batch, zoom, other monitors and bringing an app to the front", async () =>
     },
     ctx,
   );
-  assert.match(r2.output, /1 of 3.*password, sign-in or payment/);
+  assert.match(r2.output, /0 of 3.*sign-in, payment or final-step/);
   assert.equal(r2.isError, true);
+});
+
+test("batch: a click or key in a final-step window stops the batch; typing text and scrolling in a normal window still run", async () => {
+  const f = fake({ app: "notepad", title: "Untitled - Notepad" });
+  const cc = new ComputerControl(() => true, () => undefined, { ...f.be, screenshot: async () => ({ png: Buffer.from("png"), scale: 1, width: 1280, height: 720 }) });
+  const tool = (n: string) => cc.tools("c1").find((t) => t.spec.name === n)!;
+  const ctx = { signal: new AbortController().signal, recordChange: () => undefined };
+  await tool("computer_use_app").run({ app: "notepad" }, ctx);
+  const ok = await tool("computer_batch").run({ actions: [{ action: "scroll", x: 5, y: 5, amount: 2 }, { action: "type", text: "hello" }, { action: "click", x: 3, y: 3 }] }, ctx);
+  assert.match(ok.output, /3 of 3/);
+  f.front.title = "Confirm Delete";
+  const bad = await tool("computer_batch").run({ actions: [{ action: "scroll", x: 5, y: 5, amount: 1 }, { action: "click", x: 3, y: 3 }, { action: "key", keys: "enter" }] }, ctx);
+  assert.match(bad.output, /1 of 3.*final-step/);
+  assert.equal(bad.isError, true);
 });
 
 test("computer_find: the local vision model's point maps to the same screen pixels computer_click uses", async () => {
