@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import "@fastify/websocket";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
+import { MONITOR_ID, resolveDefaultMonitor } from "../displays.js";
 import { CaptureError, RemoteDesktop, deviceHash, hashPin, type RemoteInput } from "../remote-desktop.js";
 import { GoogleKeys, emailHash, verifyIdToken } from "../remote-google.js";
 import { googlePoll, googleStart } from "../guests.js";
@@ -125,6 +126,22 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
     if (!next.enabled) rd.end();
     await s.saveConfig();
     return rd.status();
+  });
+  // The monitor the phone shows first. On the computer, or from a phone with an open session (it passed the PIN or the
+  // owner's approval); it is a view choice and never opens or loosens access. A gone monitor falls back to the main one.
+  app.put<{ Body: { s?: string; id?: string } }>("/api/remote-desktop/default-monitor", { bodyLimit: 1024 }, async (req, reply) => {
+    const id = req.body?.id;
+    if (typeof id !== "string" || (id !== "primary" && id !== "all" && !MONITOR_ID.test(id))) return reply.code(400).send({ error: "A monitor id, primary or all." });
+    if (!isLocalRequest(req)) {
+      try {
+        rd.displays(String(req.body?.s ?? ""));
+      } catch (err) {
+        return reply.code(403).send({ error: (err as Error).message });
+      }
+    }
+    s.config.remoteDesktop = { ...s.config.remoteDesktop, defaultMonitor: id };
+    await s.saveConfig();
+    return { defaultMonitor: id, default: resolveDefaultMonitor(s.displays?.list() ?? [], id) };
   });
   // The computer's banner (or the phone) ends the session.
   app.post("/api/remote-desktop/end", async () => {

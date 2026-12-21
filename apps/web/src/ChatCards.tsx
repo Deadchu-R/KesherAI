@@ -495,6 +495,7 @@ export function SignInCard({ info, pending, answer, send }: { info: NonNullable<
         <span className="signin-icon" aria-hidden="true">{info.wall === "captcha" ? "🤖" : "🔒"}</span>
         <strong className="grow">{title}</strong>
         <span className="q-chip" dir="ltr">{info.site}</span>
+        {info.monitor ? <span className="q-chip" title={L(`מסך ${info.monitor}`, `Monitor ${info.monitor}`)}>{L(`מסך ${info.monitor}`, `monitor ${info.monitor}`)}</span> : null}
       </div>
       {pending ? (
         <>

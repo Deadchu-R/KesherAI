@@ -100,6 +100,28 @@ export function displayAt(list: readonly DisplayInfo[], x: number, y: number): D
 }
 
 /**
+ * The monitor a window is on: the one under the window's middle, else the one it overlaps most (a window half off the
+ * screen or between monitors). Both in the input code's units (`DisplayInfo.input`).
+ *
+ * @returns The monitor, or undefined when the list is empty or the window touches none.
+ */
+export function monitorOfWindow(list: readonly DisplayInfo[], win: Rect): DisplayInfo | undefined {
+  const mid = displayAt(list, Math.round(win.x + win.width / 2), Math.round(win.y + win.height / 2));
+  if (mid) return mid;
+  let best: DisplayInfo | undefined;
+  let area = 0;
+  for (const d of list) {
+    const w = Math.min(win.x + win.width, d.input.x + d.input.width) - Math.max(win.x, d.input.x);
+    const h = Math.min(win.y + win.height, d.input.y + d.input.height) - Math.max(win.y, d.input.y);
+    if (w > 0 && h > 0 && w * h > area) {
+      area = w * h;
+      best = d;
+    }
+  }
+  return best;
+}
+
+/**
  * Where a window goes when it is pulled to a monitor: the same size (never bigger than the monitor) in the monitor's
  * middle. A window whose middle is already on that monitor stays where it is. A maximized window takes the whole monitor.
  *
@@ -116,4 +138,19 @@ export function placeWindow(win: Rect, target: Rect, maximized = false): Rect | 
   const width = Math.min(win.width, target.width);
   const height = Math.min(win.height, target.height);
   return { x: Math.round(target.x + (target.width - width) / 2), y: Math.round(target.y + (target.height - height) / 2), width, height };
+}
+
+/** The id pattern of a monitor (and of the `remoteDesktop.defaultMonitor` setting besides "primary" and "all"). */
+export const MONITOR_ID = /^[\w.-]{1,40}$/;
+
+/**
+ * The monitor the phone shows first: the saved default if that monitor is still there, else the main one.
+ *
+ * @param setting - `remoteDesktop.defaultMonitor`: a monitor id, "primary" or "all".
+ * @returns "all", a monitor id, or "" when there is no monitor at all.
+ */
+export function resolveDefaultMonitor(list: readonly DisplayInfo[], setting: string | undefined): string {
+  if (setting === "all") return "all";
+  const found = setting && setting !== "primary" ? list.find((d) => d.id === setting) : undefined;
+  return (found ?? list.find((d) => d.primary) ?? list[0])?.id ?? "";
 }

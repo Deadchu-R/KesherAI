@@ -2,7 +2,7 @@
  * change_setting (audit F12, like Locally Uncensored 3.0.8): the user asks the chat to change one of KesherAI's
  * settings ("keep meeting recordings for a week", "use Qwen for pictures") and the chat does it, always after an
  * approval card that shows the old and the new value. Only a short list of settings can change this way; access,
- * keys, remote control, permissions and business settings never can (they stay in Settings).
+ * keys, remote-control access, permissions and business settings never can (they stay in Settings).
  */
 import type { AgentTool } from "@kesher/agent";
 import { CODEX_DEFAULTS, CODEX_EFFORTS, isCodexModel } from "@kesher/shared";
@@ -60,6 +60,10 @@ export const SETTABLE: Record<string, Settable> = {
   "notifications.waiting": bool("Tell when an agent waits for an approval or an answer."),
   "notifications.minSeconds": int("Notify only for work that took at least this many seconds.", 0, 86_400),
   "notifications.includeText": bool("Put the start of the answer in the notification."),
+  "remoteDesktop.defaultMonitor": {
+    about: "The monitor the phone's remote-control view opens on: a monitor id, primary (the main one) or all. A view choice only; access and the PIN stay in Settings. המסך שנפתח בטלפון בשליטה מרחוק.",
+    check: (v) => (typeof v === "string" && /^[\w.-]{1,40}$/.test(v.trim()) ? { value: v.trim() } : { error: "Give a monitor id, primary or all. תנו מזהה מסך, primary או all." }),
+  },
   "taskInbox.batchApi": bool("Batch API: at night, research tasks without sensitive content go to the Anthropic or Gemini batch endpoint (about half price, answers within a day; needs a paid API key in that connection). Off by default. מחקר לילי דרך Batch API בחצי מחיר."),
   "taskInbox.leadAutoResume": bool("Start the lead session again, as a Claude Code run on this PC (uses the Claude plan), when it does not come back after KesherAI restarts."),
   "taskInbox.nightSelfCheck": bool("The night self-check: every 20 minutes between 23:00 and 08:00, without a model, starts waiting tasks on an idle Claude Code, moves stuck tasks and re-runs one that failed on a test approval (on unless false)."),

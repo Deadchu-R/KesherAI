@@ -23,7 +23,7 @@ import { DispatchAsk, measureDispatch, type DispatchMeasure } from "./dispatch-a
 import { DispatchLog, DispatchRuns, runRowOf } from "./dispatch-runs.js";
 import type { AskJson } from "./tool-router.js";
 import type { RunNoteKind } from "./run-notify.js";
-import { cleanupWorktrees } from "./worktree-cleanup.js";
+import { cleanupWorktrees, type CleanupResult } from "./worktree-cleanup.js";
 import { createSessionWorktree, excludeWorktrees, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, type Git } from "./session-worktrees.js";
 import { isOwnWorktree, type GitText } from "./worktree-guard.js";
 import { WorktreePool, worktreePerfLine } from "./worktree-pool.js";
@@ -6688,6 +6688,28 @@ export class TaskInbox {
     const by = (k: string) => r.removed.filter((x) => x.reason === k).length;
     this.saved.cleanup = { at: r.at, removed: r.removed.length, merged: by("merged"), empty: by("empty"), duplicate: by("duplicate"), kept: r.kept };
     await this.save();
+  }
+
+  /**
+   * The chat's worktree cleanup (chat-tools-worktrees.ts): the same rules as the automatic one (merged, empty, exact
+   * duplicate), run on request, with a dry run for the preview. A folder an open task or the pool uses is never touched.
+   *
+   * @param dryRun - Only list what would go.
+   */
+  async cleanupForChat(dryRun: boolean): Promise<CleanupResult> {
+    const open = new Set<InboxStatus>(["running", "needs-approval", "waiting", "queued", "deferred-quota"]);
+    const ids = this.saved.tasks.filter((t) => open.has(t.status)).map((t) => `-${t.id}-`);
+    const git = async (cwd: string, args: string[]) => {
+      const r = await this.d.git(cwd, args);
+      if (r.code) throw new Error(r.out.trim());
+      return r.out;
+    };
+    return cleanupWorktrees(this.repo(), git, {
+      dryRun,
+      isBusy: (p) => ids.some((id) => `-${basename(p)}-`.includes(id)) || this.pool.isBusy(p),
+      now: this.now(),
+      onRemove: (i) => void this.d.usage?.append({ level: "info", executor: "inbox", event: "cleanup", why: `Removed ${i.reason} worktree ${basename(i.path)}${i.branch ? ` (${i.branch})` : ""} (asked in chat).` }),
+    });
   }
 
   private async sweepNow(): Promise<string[]> {

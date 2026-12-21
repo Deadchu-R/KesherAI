@@ -103,9 +103,10 @@ export function classifyTakeover(step: TakeoverStep): TakeoverDecision | undefin
   return undefined;
 }
 
-/** The card's one line (notifications, the log), in English; the card shows its own Hebrew / English words. */
-export function takeoverQuestion(d: TakeoverDecision, site: string): string {
-  return `Waiting for you to take over on ${site}: ${d.kind === "login" ? "sign in" : d.kind === "payment" ? "do the payment step" : "press the final button"} yourself, then press Continue.`;
+/** The card's one line (notifications, the log), in English; the card shows its own Hebrew / English words. * @param monitor - The monitor's number (1, 2, 3…) the window is on, when the computer has several.
+ */
+export function takeoverQuestion(d: TakeoverDecision, site: string, monitor?: number): string {
+  return `Waiting for you to take over on ${site}${monitor ? ` (on monitor ${monitor})` : ""}: ${d.kind === "login" ? "sign in" : d.kind === "payment" ? "do the payment step" : "press the final button"} yourself, then press Continue.`;
 }
 
 /**

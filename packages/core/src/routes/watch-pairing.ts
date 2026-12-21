@@ -38,6 +38,11 @@ export interface WatchPairingDeps {
   controlIds: () => Set<string>;
   /** Answers one approval; false when it is no longer waiting. */
   answer: (conversationId: string, requestId: string, decision: "allow" | "deny") => Promise<boolean>;
+  /**
+   * Whether the phone's gate (Settings > Phone > block high-risk approvals) refuses a yes to this waiting step from
+   * another device. A watch is never looser than a phone, so it is asked too (a Deny always goes through).
+   */
+  phoneBlocked?: (conversationId: string, requestId: string) => boolean;
 }
 
 const ONLY_HERE = { error: "Only available on this computer" };
@@ -103,6 +108,7 @@ export async function watchPairingRoutes(app: FastifyInstance, d: WatchPairingDe
     const a = pending().find((p) => p.conversationId === conv && p.requestId === request);
     if (!a) return reply.code(410).send({ error: "Already answered", answered: true });
     if (action === "approve" && a.risk === "high") return reply.code(403).send({ error: "Approve this one on the phone." });
+    if (action === "approve" && d.phoneBlocked?.(conv, request)) return reply.code(403).send({ error: "Approve this one on the phone." });
     if (!(await d.answer(conv, request, action === "approve" ? "allow" : "deny"))) return reply.code(410).send({ error: "Already answered", answered: true });
     return { ok: true };
   });

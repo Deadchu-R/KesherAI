@@ -50,3 +50,8 @@ test("isTextModelId: speech, audio, live, picture, video, embedding and other no
 test("textModelsOnly keeps the order of the text models", () => {
   assert.deepEqual(textModelsOnly(["gemini/models/gemini-2.5-flash-preview-tts", "gemini/models/gemini-2.5-flash", "gemini/gemini-embedding-001", "gemini/gemini-2.5-flash-lite"]), ["gemini/models/gemini-2.5-flash", "gemini/gemini-2.5-flash-lite"]);
 });
+
+test("isTextModelId: base (not instruction-tuned) models are refused, instruct ones pass", () => {
+  for (const id of ["nvidia-nim/bigcode/starcoder2-15b", "nvidia-nim/meta/llama-3.1-8b-base", "huggingface/google/gemma-2-9b-pt"]) assert.equal(isTextModelId(id), false, id);
+  for (const id of ["nvidia-nim/meta/llama-3.1-8b-instruct", "ghostcli/gpt-5", "mistral/codestral-latest", "openrouter/google/gemma-3-27b-it:free", "foo/database-chat"]) assert.equal(isTextModelId(id), true, id);
+});

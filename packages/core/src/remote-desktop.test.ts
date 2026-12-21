@@ -84,6 +84,13 @@ test("several monitors: a tap on a monitor's picture lands on that monitor (nega
   const ds = rd.displays(s);
   assert.equal(ds.displays.length, 2);
   assert.ok(ds.key);
+  assert.equal(ds.default, "1", "the main monitor when nothing is saved");
+  let saved = "2";
+  const rd2 = new RemoteDesktop(() => ({ enabled: true, pinHash: hashPin("246810"), defaultMonitor: saved }), () => be, () => screens);
+  const s2 = rd2.start("246810", "phone");
+  assert.equal(rd2.displays(s2).default, "2");
+  saved = "gone";
+  assert.equal(rd2.displays(s2).default, "1", "a gone monitor falls back to the main one");
   // No monitor asked for: the main one; a gone one: the main one too.
   assert.equal((await rd.frame(s, 800)).display, "1");
   assert.equal((await rd.frame(s, 800, "9")).display, "1");
