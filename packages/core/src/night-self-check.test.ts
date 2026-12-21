@@ -37,6 +37,16 @@ describe("NightSelfCheck", () => {
     assert.equal(acts[0]?.kind, "started");
   });
 
+  test("when every other provider is off or out, a task queues behind a busy Claude Code instead of waiting on an off provider", async () => {
+    const quota = task({ id: "q2", status: "deferred-quota", retryAt: NIGHT_MS + 3_600_000, runBy: "opencode" });
+    const { check, calls } = setup([quota], { claudeIdle: async () => false, providerOpen: (_id, to) => to === "claude" });
+    await check.tick();
+    assert.deepEqual(calls, ["claude:q2"]);
+    const none = setup([quota], { claudeIdle: async () => false, providerOpen: () => false });
+    await none.check.tick();
+    assert.deepEqual(none.calls, []);
+  });
+
   test("a stuck executor is released and shows in the night report", async () => {
     const { check } = setup([], { releaseBusy: async () => ["OpenCode was stuck as busy on t9 (failed); released"] });
     const acts = await check.tick();

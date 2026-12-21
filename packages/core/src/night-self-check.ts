@@ -134,7 +134,7 @@ export class NightSelfCheck {
   private target(t: InboxTaskView, claudeFree: boolean): NightTarget | undefined {
     const sensitive = this.d.sensitive?.(t) === true;
     const research = this.d.research ? this.d.research(t) : (t as { kind?: string }).kind === "research";
-    return ORDER.find((to) => {
+    const open = ORDER.find((to) => {
       if (to === t.runBy) return false;
       if (to === "claude") return claudeFree;
       if (sensitive && (to === "ghostcli" || to === "gemini" || to === "gemini-code")) return false;
@@ -143,6 +143,8 @@ export class NightSelfCheck {
       if (to === "local" && !inNightWindow(new Date(this.now()))) return false;
       return this.d.providerOpen(t.id, to);
     });
+    // Nothing else can run it: queue it behind Claude Code's own line (it is not out of quota), never leave it on a provider that is off.
+    return open ?? (t.runBy !== "claude" && this.d.providerOpen(t.id, "claude") ? "claude" : undefined);
   }
 
   /**

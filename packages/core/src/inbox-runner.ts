@@ -1315,7 +1315,7 @@ export class TaskInbox {
       "gemini-code": { ...(gmUntil || gmCapped ? out(gmUntil ?? midnight, gmUntil ? `free limit reached${at(gmUntil)}` : "daily cap reached") : { open: mine("gemini-code") || gmReady, ...left(this.geminiCodeToday().used, this.gcode.dailyCap) }), training: true, maxSize: "M" as const },
       gemini: searchUntil ? { ...out(searchUntil, `web search blocked${at(searchUntil)}`), training: true } : gemUntil ? { ...out(gemUntil, `free limit reached${at(gemUntil)}`), training: true } : { open: mine("gemini") || !!this.d.research?.ready(), training: true },
       // The local model has no quota; it takes tasks through the board (self-work). It is the last choice (left 0).
-      local: { open: mine("local") || !!this.d.board, left: 0 },
+      local: { open: mine("local") || (!!this.d.board && !this.d.selfWorkDown?.()), left: 0 },
       // Claude Code is never a target (not in a fallback order); only whether a task on it is stopped by its limits.
       claude: claude && claude.code === 429 && claude.until ? out(claude.until, `limit reached${at(claude.until)}`) : { open: true },
       // Codex is never a target (not in a fallback order); only whether a task on it is held by its limit or today's cap.
@@ -4261,7 +4261,9 @@ export class TaskInbox {
    * @param to - The executor.
    */
   executorOpen(id: string, to: InboxTaskView["runBy"]): boolean {
-    return (this.failoverRooms(this.find(id)) as Record<string, ExecutorRoom | undefined>)[to]?.open === true;
+    const room = (this.failoverRooms(this.find(id)) as Record<string, ExecutorRoom | undefined>)[to];
+    // A provider whose last runs all failed is not open either (the night self-check must not move tasks there).
+    return room?.open === true && !room.failing;
   }
 
   /** Task ids the no-progress watchdog stopped (id → minutes), so {@link stopText} words the note. */
