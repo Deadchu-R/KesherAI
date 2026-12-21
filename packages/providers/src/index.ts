@@ -31,3 +31,4 @@ export const BUILT_IN_FACTORIES: readonly ProviderFactory[] = [openAICompatibleF
 export { batchCall, batchCustomId, errorWords, globalBatchFetch, type BatchAdapterOptions, type BatchFetch, type BatchItemResult, type BatchPoll, type BatchProvider, type BatchRequest, type BatchRunState } from "./batch.js";
 export { anthropicBatch, parseAnthropicResults, ANTHROPIC_BATCH_VERSION } from "./batch-anthropic.js";
 export { geminiBatch, parseGeminiBatch } from "./batch-gemini.js";
+export { checkGeminiKey, GEMINI_KEY_ADVICE, type GeminiKeyCheck } from "./gemini-key.js";
