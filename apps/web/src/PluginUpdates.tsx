@@ -4,6 +4,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { closePanel, openSurface } from "./ArtifactPanel";
 import { lastPassWords, UPDATE_HOURS, type AutoUpdateState } from "./plugin-updates-view";
+import { PluginUpdatesLive } from "./PluginUpdatesCard";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -76,11 +77,14 @@ export function UpdatesCard({ item }: SurfaceCardProps) {
   const { state, waiting } = useUpdates();
   const sub = !state ? "…" : `${state.on ? L("אוטומטי פעיל", "Automatic on") : L("אוטומטי כבוי", "Automatic off")} · ${waiting.length ? L(`${waiting.length} ממתינים`, `${waiting.length} waiting`) : L("הכול מעודכן", "Up to date")}`;
   return (
-    <button type="button" className="item-card updates-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("עדכוני תוספים", "Plugin updates")}`}>
-      <span className="item-card-icon" aria-hidden="true">🔄</span>
-      <span className="item-card-text" dir="auto"><strong>{L("עדכוני תוספים", "Plugin updates")}</strong><small>{sub}</small></span>
-      <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-    </button>
+    <div className="stack">
+      <PluginUpdatesLive />
+      <button type="button" className="item-card updates-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("עדכוני תוספים", "Plugin updates")}`}>
+        <span className="item-card-icon" aria-hidden="true">🔄</span>
+        <span className="item-card-text" dir="auto"><strong>{L("הגדרות עדכון", "Update settings")}</strong><small>{sub}</small></span>
+        <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
+      </button>
+    </div>
   );
 }
 
