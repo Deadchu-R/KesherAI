@@ -15,6 +15,7 @@ export * from "./gguf-moe.js";
 export * from "./moe-offload.js";
 export * from "./moe-catalog.js";
 export * from "./kv-draft-presets.js";
+export * from "./kv-profile.js";
 export * from "./gpu-presets.js";
 export * from "./sampling-presets.js";
 export * from "./prompt-fields.js";
