@@ -116,3 +116,14 @@ describe("NightSelfCheck", () => {
     assert.doesNotMatch(text, /r-3|r-4/);
   });
 });
+
+describe("NightSelfCheck out of order", () => {
+  test("the report lists uncategorised and out-of-order tasks (at most 10)", async () => {
+    const tasks = [task({ id: "w1", title: "0a: wait", category: "0a", status: "waiting" } as never), task({ id: "r1", title: "1: run", category: "1", status: "running" } as never), task({ id: "n1", title: "no number" })];
+    const { check } = setup(tasks, { enabled: () => false });
+    const text = await check.report();
+    assert.match(text, /Out of order \/ no category \(2\)/);
+    assert.match(text, /r1 \(running 1, 0a waits\)/);
+    assert.match(text, /n1 \(no category\)/);
+  });
+});
