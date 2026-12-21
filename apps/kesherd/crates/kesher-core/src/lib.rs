@@ -14,6 +14,7 @@
 
 pub mod auth;
 pub mod config;
+pub mod job_search;
 pub mod launcher;
 pub mod protocol;
 pub mod routing;
