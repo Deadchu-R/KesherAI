@@ -308,3 +308,15 @@ export function errorLine(output: string, max = 160): string {
   const first = output.replace(/^\s*Error:\s*/i, "").split("\n").find((l) => l.trim()) ?? "";
   return cut(first, max);
 }
+
+/**
+ * The security note KesherAI puts before an instruction file's text when it removed hidden characters from it
+ * (prompt.ts, path-rules.ts, skill-store.ts): `[KesherAI security note: … Tell the user about this once.]`.
+ *
+ * @param output - A tool result's text.
+ * @returns The note's text, or undefined when the result has none.
+ */
+export function securityNote(output: string): string | undefined {
+  const m = /^\[KesherAI security note: ([\s\S]*?) Tell the user about this once\.\]/.exec(output);
+  return m?.[1]?.trim() || undefined;
+}

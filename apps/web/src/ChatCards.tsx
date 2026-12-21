@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { AgentEvent } from "@kesher/shared";
 import { explainCommand, parseScenePreview } from "@kesher/shared";
 import { api } from "./api";
-import { callDuration, errorLine, formatDuration, maskSecrets, paramSummary, pastChatHits, pastChatTitle, prettyOutput, searchHits, toolInfo, toolLabel, travelTable } from "./chat/tool-cards";
+import { callDuration, errorLine, securityNote, formatDuration, maskSecrets, paramSummary, pastChatHits, pastChatTitle, prettyOutput, searchHits, toolInfo, toolLabel, travelTable } from "./chat/tool-cards";
 import { FileChips } from "./MediaView";
 import { ShotThumb } from "./chat/ShotView";
 import { stepPreview, type ActedOn } from "./chat/step-fold";
@@ -106,6 +106,8 @@ export function ToolCard({ call, result, convId, pinned, acted }: { call: Ev<"to
   const trip = /^travel_search_(flights|stays)$/.test(call.name) && result?.ok ? travelTable(result.output) : undefined;
   const out = result && !result.diff && !hits.length && !past.length && !trip ? prettyOutput(result.output) : "";
   const preview = maskSecrets(stepPreview(call.name, result));
+  // Hidden characters removed from an instruction file: a badge, so the warning does not depend on the model repeating it.
+  const note = result?.ok ? securityNote(result.output) : undefined;
   const card = (
     <details className={`tool tool-card ${state}`}>
       <summary>
@@ -118,6 +120,7 @@ export function ToolCard({ call, result, convId, pinned, acted }: { call: Ev<"to
           <ToolClock call={call} result={result} />
         </span>
         {pinned && <span className="tool-pinned" title={L("נעוץ: המודל מקבל את התוצאה במלואה", "Pinned: the model gets this result in full")}>📌</span>}
+        {note && <span className="tool-err" dir="auto" role="status" title={note}>{L("⚠ הוסרו תווים נסתרים מקובץ הוראות", "⚠ Hidden characters were removed from an instruction file")}</span>}
         {result && !result.ok && <span className="tool-err" dir="auto">{errorLine(result.output)}</span>}
         {/* What the step ended on (page title · domain, window, command's last line, +N −M), as Claude's step rows. */}
         {preview && <bdi className="tool-preview" dir="auto">{preview}</bdi>}
