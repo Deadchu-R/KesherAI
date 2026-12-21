@@ -163,6 +163,8 @@ export const KesherConfigSchema = z.object({
           use: z.array(z.number().int().min(0)).optional(),
           split: z.array(z.number().positive()).optional(),
           main: z.number().int().min(0).optional(),
+          /** The card for the side engine and vision (second card); unset: as the main engine. */
+          side: z.number().int().min(0).optional(),
         })
         .prefault({}),
     })

@@ -46,7 +46,7 @@ import { setAppearance } from "../routes/parts.js";
 import { queueUnityMoves, unitySceneOf, unityScenes } from "../routes/unity-scene.js";
 import { ensureImageModel, ensureVideoModel } from "../sdcpp.js";
 import { readMedia, speechTools } from "../speech-tools.js";
-import { planGpus } from "../gpus.js";
+import { planSideGpus } from "../gpus.js";
 import { modelSize, nvidiaGpus } from "./build-engines.js";
 import { SideEngine, sideEngineOf, smallerBeside, translatorModelId } from "../side-engine.js";
 import { distillAsk, llamaOnDemand } from "../distill-model.js";
@@ -247,7 +247,7 @@ export function buildConversations(p: ConversationParts): ConversationManager {
     // only when that call has a slot of its own: in the chat's slot it threw the chat's prompt cache away every message.
     routeAsk: () => (worker ? undefined : engineAsk({ baseUrl: () => engine.baseUrl, apiKey: engine.apiKey, ready: () => engine.status().running && !!engine.status().modelPath, slots: () => engine.slots(), parallelChats: () => engine.parallelChats(), ownSlotOnly: true })),
     // "Auto": the router's tiny call goes to the small model beside the main one when one is loaded.
-    besideAsk: () => (worker ? undefined : sideEngineOf(registry, () => new SideEngine({ dir: paths.engines, binary: () => engine.status().binaryPath, ...(config.engines.llamaVersion ? { version: config.engines.llamaVersion } : {}), args: config.engines.llamaServerArgs, gpuPlan: async (modelPath) => planGpus(await nvidiaGpus(), config.engines.gpus, await modelSize(modelPath)), registry })).asker()),
+    besideAsk: () => (worker ? undefined : sideEngineOf(registry, () => new SideEngine({ dir: paths.engines, binary: () => engine.status().binaryPath, ...(config.engines.llamaVersion ? { version: config.engines.llamaVersion } : {}), args: config.engines.llamaServerArgs, gpuPlan: async (modelPath) => planSideGpus(await nvidiaGpus(), config.engines.gpus, await modelSize(modelPath)), registry })).asker()),
     saveConfig: () => persist(),
     ...(helperEngine ? { helperEngine } : {}),
     ...(translator ? { translator } : {}),
@@ -257,13 +257,13 @@ export function buildConversations(p: ConversationParts): ConversationManager {
     // "+" → a recording or a video: its speech as text and a few frames, before the model answers.
     ...(config.parts.voice === false ? {} : { readMedia: (path: string) => readMedia({ whisper, speech: () => config.speech, providers: () => config.providers, ffmpeg: () => ensureFfmpeg({ dir: paths.engines, downloads }) }, path) }),
     // Model size per turn: a small model the user loaded beside the main one answers simple messages.
-    smallModel: () => smallerBeside(sideEngineOf(registry, () => new SideEngine({ dir: paths.engines, binary: () => engine.status().binaryPath, ...(config.engines.llamaVersion ? { version: config.engines.llamaVersion } : {}), args: config.engines.llamaServerArgs, gpuPlan: async (modelPath) => planGpus(await nvidiaGpus(), config.engines.gpus, await modelSize(modelPath)), registry })).status(), engine.status().modelPath, fileSize),
+    smallModel: () => smallerBeside(sideEngineOf(registry, () => new SideEngine({ dir: paths.engines, binary: () => engine.status().binaryPath, ...(config.engines.llamaVersion ? { version: config.engines.llamaVersion } : {}), args: config.engines.llamaServerArgs, gpuPlan: async (modelPath) => planSideGpus(await nvidiaGpus(), config.engines.gpus, await modelSize(modelPath)), registry })).status(), engine.status().modelPath, fileSize),
     // The translator, when it is a GGUF file (Settings → Chats → Model team): loaded beside the main model.
-    translatorModel: (pick: string) => translatorModelId(sideEngineOf(registry, () => new SideEngine({ dir: paths.engines, binary: () => engine.status().binaryPath, ...(config.engines.llamaVersion ? { version: config.engines.llamaVersion } : {}), args: config.engines.llamaServerArgs, gpuPlan: async (modelPath) => planGpus(await nvidiaGpus(), config.engines.gpus, await modelSize(modelPath)), registry })), pick),
+    translatorModel: (pick: string) => translatorModelId(sideEngineOf(registry, () => new SideEngine({ dir: paths.engines, binary: () => engine.status().binaryPath, ...(config.engines.llamaVersion ? { version: config.engines.llamaVersion } : {}), args: config.engines.llamaServerArgs, gpuPlan: async (modelPath) => planSideGpus(await nvidiaGpus(), config.engines.gpus, await modelSize(modelPath)), registry })), pick),
     // The distill layer's small model (agent distill.ts; Settings → Chats → Model team): a chosen GGUF file loaded
     // only for the call, else the model already beside the main one. Not in a self-work worker (not its engine).
     ...(p.gameRunning ? { gameRunning: p.gameRunning } : {}),
-    ...(worker ? {} : { distillAsk: distillAsk({ file: () => config.distill?.model, beside: () => sideEngineOf(registry, () => new SideEngine({ dir: paths.engines, binary: () => engine.status().binaryPath, ...(config.engines.llamaVersion ? { version: config.engines.llamaVersion } : {}), args: config.engines.llamaServerArgs, gpuPlan: async (modelPath) => planGpus(await nvidiaGpus(), config.engines.gpus, await modelSize(modelPath)), registry })).endpoint(), engine: () => llamaOnDemand({ dir: paths.engines, binary: () => engine.status().binaryPath, ...(config.engines.llamaVersion ? { version: config.engines.llamaVersion } : {}), args: config.engines.llamaServerArgs }) }) }),
+    ...(worker ? {} : { distillAsk: distillAsk({ file: () => config.distill?.model, beside: () => sideEngineOf(registry, () => new SideEngine({ dir: paths.engines, binary: () => engine.status().binaryPath, ...(config.engines.llamaVersion ? { version: config.engines.llamaVersion } : {}), args: config.engines.llamaServerArgs, gpuPlan: async (modelPath) => planSideGpus(await nvidiaGpus(), config.engines.gpus, await modelSize(modelPath)), registry })).endpoint(), engine: () => llamaOnDemand({ dir: paths.engines, binary: () => engine.status().binaryPath, ...(config.engines.llamaVersion ? { version: config.engines.llamaVersion } : {}), args: config.engines.llamaServerArgs }) }) }),
     tor,
     faults,
     doctorState: async () => {

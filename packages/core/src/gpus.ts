@@ -34,6 +34,8 @@ export interface GpuPrefs {
   split?: number[];
   /** The card that leads (default: the fastest). */
   main?: number;
+  /** The card for the side engine and vision model (default: same as the main engine). Only used with two or more cards. */
+  side?: number;
 }
 
 /** What to start an engine with. */
@@ -101,6 +103,27 @@ export function planGpus(gpus: readonly Gpu[], prefs: GpuPrefs, modelBytes = 0, 
     cards: [leader.index, ...pool.filter((g) => g.index !== leader.index).map((g) => g.index)],
     parts: pool.map((g, i) => ({ index: g.index, share: shares[i]! })),
     summary: `Split across ${pool.map((g, i) => `${g.name} (${shares[i]}%)`).join(" and ")}; ${leader.name} leads`,
+  };
+}
+
+/**
+ * Plans the cards for the side engine and the vision model: pinned to one card when
+ * the user chose one (`prefs.side`) and the PC has more than one; else as for the main engine.
+ *
+ * @param gpus - Detected NVIDIA cards.
+ * @param prefs - The user's choice.
+ * @param modelBytes - Size of the model file(s).
+ * @returns The plan; with one card, or no valid choice, the same as {@link planGpus}.
+ */
+export function planSideGpus(gpus: readonly Gpu[], prefs: GpuPrefs, modelBytes = 0): GpuPlan {
+  const card = prefs.side === undefined ? undefined : gpus.find((g) => g.index === prefs.side);
+  if (!card || gpus.length < 2) return planGpus(gpus, prefs, modelBytes);
+  return {
+    args: ["--split-mode", "none", "--main-gpu", "0"],
+    env: { CUDA_DEVICE_ORDER: "PCI_BUS_ID", CUDA_VISIBLE_DEVICES: String(card.index) },
+    cards: [card.index],
+    parts: [{ index: card.index, share: 100 }],
+    summary: `Using ${card.name} only (the side card)`,
   };
 }
 

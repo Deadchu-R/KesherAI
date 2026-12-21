@@ -11,6 +11,8 @@ import { join } from "node:path";
 import { listHubFiles, type DownloadManager, type HubFile } from "@kesher/downloads";
 import { LOCAL_VISION_ID, VISION_MODELS, pickVisionModel, type VisionChoice, type VisionModel } from "@kesher/shared";
 import { suggestHeavyDir } from "./heavy-folder.js";
+import { planSideGpus, type GpuPrefs } from "./gpus.js";
+import { modelSize, nvidiaGpus } from "./server/build-engines.js";
 import { LlamaEngine, freePort, waitForDownload, type LoadReason } from "./llamacpp.js";
 import { VisionGrounder, type GroundResult, type VisionAnswer, type VisionAsk } from "./vision-ground.js";
 import type { BenchRun } from "./vision-bench.js";
@@ -79,7 +81,7 @@ export function savedName(path: string, mmproj: boolean): string {
 /** What the service needs from the app. */
 export interface VisionDeps {
   paths: { models: string; root: string; engines: string };
-  config: { heavyDir?: string; huggingFaceToken?: string; computer: { visionModel?: VisionChoice }; engines: { llamaVersion?: string } };
+  config: { heavyDir?: string; huggingFaceToken?: string; computer: { visionModel?: VisionChoice }; engines: { llamaVersion?: string; gpus?: GpuPrefs } };
   downloads: DownloadManager;
   /** The installed llama-server, if any. */
   binary: () => string | undefined;
@@ -251,6 +253,7 @@ export class VisionService implements Grounding {
           args: ["-c", "8192", "--flash-attn", "on", "--ubatch-size", "512", "--mmproj", files.mmproj],
           parallel: 1,
           mtpDraft: 0,
+          gpuPlan: async (modelPath) => planSideGpus(await nvidiaGpus(), this.d.config.engines.gpus ?? { mode: "auto" }, await modelSize(modelPath)),
         });
       await engine.load(files.model, { kind: "request", by: "reading a picture" });
       this.engine = engine;

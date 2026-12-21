@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planGpus, userChoseGpus, type Gpu } from "./gpus.js";
+import { planGpus, planSideGpus, userChoseGpus, type Gpu } from "./gpus.js";
 
 const GB = 1024 ** 3;
 const pair: Gpu[] = [
@@ -29,4 +29,18 @@ test("the user's shares, leader and card choice win", () => {
   assert.equal(planGpus(pair, { mode: "auto", use: [0] }, 40 * GB).env.CUDA_VISIBLE_DEVICES, "0");
   assert.equal(userChoseGpus(["-ngl", "99", "--tensor-split", "1,1"]), true);
   assert.equal(userChoseGpus(["-ngl", "99"]), false);
+});
+
+test("the side card pins the side engine and vision to one card", () => {
+  const p = planSideGpus(pair, { mode: "auto", side: 0 }, 40 * GB);
+  assert.deepEqual(p.args, ["--split-mode", "none", "--main-gpu", "0"]);
+  assert.equal(p.env.CUDA_VISIBLE_DEVICES, "0");
+  assert.deepEqual(p.cards, [0]);
+});
+
+test("without a side card, or with one card, the side plan is the main plan", () => {
+  assert.deepEqual(planSideGpus(pair, { mode: "auto" }, 14 * GB), planGpus(pair, { mode: "auto" }, 14 * GB));
+  const one = [pair[0]!];
+  assert.deepEqual(planSideGpus(one, { mode: "auto", side: 1 }, GB), planGpus(one, { mode: "auto", side: 1 }, GB));
+  assert.deepEqual(planSideGpus(pair, { mode: "auto", side: 7 }, GB), planGpus(pair, { mode: "auto" }, GB));
 });
