@@ -55,3 +55,9 @@ test("claude pull: category comes before GhostCLI-failed and sensitive (0a first
   const first = cand(task("z", { category: "0a", addedAt: OLD }));
   assert.equal(pickClaudePull([failedLate, sensitiveLate, first], true, NOW)?.id, "z");
 });
+
+test("claude pull: an old task with no category never outranks a task that names 0a", () => {
+  const old = cand(task("g-20261127-09", { title: "autonomous cleanup", addedAt: OLD - 99_000_000 }));
+  const named = cand(task("r-20261221-23", { title: "0a – אוטונומיה: DeskDive", addedAt: OLD }));
+  assert.equal(pickClaudePull([old, named], true, NOW)?.id, "r-20261221-23");
+});
