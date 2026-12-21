@@ -65,6 +65,10 @@ export interface WindowHooks {
   /** An update's install; `exited` when the installer's end can be told. */
   install(req: InstallRequest): Promise<{ exited?: Promise<number | null> }>;
   log(line: string): void;
+  /** The app's own kesherd (kesherd-launch.ts), started when asked: its address and token, or null. */
+  kesherdTarget?(): Promise<{ url: string; token: string } | null>;
+  /** Stops the app's kesherd (the setting went off). */
+  kesherdStop?(): void;
 }
 
 /** The part of Electron's UtilityProcess used here. */
@@ -193,6 +197,8 @@ export function answer(bridge: IpcBridge, hooks: WindowHooks): void {
     if (r.exited) void r.exited.then((code) => bridge.emit("installer-exited", { token: req.token, code }));
     return { waitExit: !!r.exited };
   });
+  bridge.handle("kesherd-target", () => hooks.kesherdTarget?.() ?? null);
+  bridge.handle("kesherd-stop", () => hooks.kesherdStop?.());
   bridge.on("viewing", () => hooks.viewing());
   bridge.on<{ line: string }>("log", (p) => hooks.log(String(p?.line ?? "").slice(0, 2000)));
 }

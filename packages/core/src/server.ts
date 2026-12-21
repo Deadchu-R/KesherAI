@@ -1828,6 +1828,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   if (options.focusApp) services.focusApp = options.focusApp;
   if (options.appMetrics) services.appMetrics = options.appMetrics;
   if (options.restartApp) services.restartApp = options.restartApp;
+  if (options.kesherd) services.kesherd = options.kesherd;
   // A log of model-API requests (who, which model, how long), shown in Settings.
   // preHandler (not onResponse) so streamed answers, which take over the reply, are logged too.
   app.addHook("preHandler", async (request, reply) => {

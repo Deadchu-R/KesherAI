@@ -16,10 +16,25 @@ interface stays web/React (plan: docs/research/r-20261219-66.md). This is the fi
 - **The watchdog launcher**: `kesher-core::launcher` (std only). `supervise` runs one child, restarts it after an
   error exit with a doubling pause (1 s up to 60 s, back to 1 s after a run of 60 s+), and stops after more than 5
   crashes in 10 minutes (a crash loop) or on a clean exit. The decisions are in `Supervisor`, tested with a fake
-  clock. kesherd starts it only for `--supervise` (below); Electron does not use it yet.
+  clock. kesherd starts it only for `--supervise` (below).
 - **The probe**: `packages/core/src/kesherd-probe.ts` and `GET/PUT /api/kesherd`. Behind the setting
   `kesherd.enabled` (off by default; Settings › Computer and graphics card › Set up by itself, or the chat's
-  `change_setting`). When it is on, the PC health page shows one line: `kesherd: not running` or `kesherd: v0.1`.
+  `change_setting`). When it is on, the PC health page and the setting card show one line: `kesherd: not running`,
+  `kesherd: v0.1 (started by the app)` or `kesherd: v0.1 (started by hand)`.
+
+## The app starts kesherd
+`apps/desktop/src/kesherd-launch.ts`: only while `kesherd.enabled` is on (at the app's start, or when the core first
+asks after the setting went on) and only when the program exists: `resources/kesherd/kesherd(.exe)` or
+`resources/kesherd(.exe)` in an installed copy, `apps/kesherd/target/release/kesherd(.exe)` in a developer copy
+(`cargo build --release`). Without it nothing happens and the line says `kesherd: not running`.
+- Every start gets a free port on `127.0.0.1` (`--host 127.0.0.1 --port N`) and a fresh random token
+  (`crypto.randomBytes`), passed only in the child's `KESHERD_TOKEN`. The token is never logged or written to disk;
+  the window process hands the address and token to the core in memory (in-process, or by the server process's
+  `kesherd-target` request), and `/api/kesherd` never returns it, so the interface, the phone and the hub never see it.
+- Restarts follow the Rust launcher's policy (1 s doubling to 60 s, reset after a 60 s run, no more after more than 5
+  crashes in 10 minutes or a clean exit). It stops when the app quits, and when the setting goes off (the PUT, or the
+  next `/api/kesherd` after a chat `change_setting`).
+- A kesherd started by hand (the environment's `KESHERD_TOKEN`) is still used when the app's own does not run.
 
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
@@ -35,10 +50,10 @@ a job in `ci.yml`, because the release waits for all of `ci.yml`: the release pa
 
 ## What is left
 1. SQLite state in the workspace (needs a decision on the one crates.io dependency).
-2. Electron starting kesherd through the launcher (today only the command line does).
+2. Shipping the program in the installers (the app starts it once it is in `resources/`).
 3. A WebSocket beside the server-sent events, for two-way messages.
 4. Moving work into kesherd one area at a time (the server, the agent, the engines, tasks, storage, hub links).
-5. Shipping kesherd in the release build; until then it is not in the installers and the app never starts it.
+5. Shipping kesherd in the release build; until then only a developer copy with a built kesherd starts it.
 
 ## How to run
 ```sh

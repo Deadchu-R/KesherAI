@@ -44,6 +44,7 @@ import { updateConfirmBox } from "./update-confirm.js";
 import { IPC_CHANNELS } from "./ipc-channels.js";
 import { allowPermission, originOf } from "./app-permissions.js";
 import { appWindow } from "./window-factory.js";
+import { KesherdLauncher, kesherdCandidates } from "./kesherd-launch.js";
 
 /**
  * The project's Google and GitHub sign-in clients. Release builds get it from the
@@ -145,6 +146,31 @@ let startedParts: ActiveParts | undefined;
 /** When the phone last got a picture of a monitor (remote control); 0: never. */
 let lastViewed = 0;
 
+/** The app's own kesherd (docs/KESHERD.md), made on first use; only started while `kesherd.enabled` is on. */
+let kesherd: KesherdLauncher | undefined;
+
+/** The kesherd launcher (kesherd-launch.ts): looks in the resources folder, or apps/kesherd/target/release. */
+function kesherdLauncher(): KesherdLauncher {
+  kesherd ??= new KesherdLauncher({
+    candidates: kesherdCandidates({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, root: resourcesDir(), platform: process.platform }),
+    log: (line) => mainLog?.(line),
+  });
+  return kesherd;
+}
+
+/**
+ * The core asks for kesherd only while the setting is on: start it then (nothing when the program is missing) and
+ * hand over its address and token, in memory only.
+ */
+async function kesherdTargetNow(): Promise<{ url: string; token: string } | undefined> {
+  const l = kesherdLauncher();
+  const fresh = l.state !== "running";
+  await l.start();
+  // A fresh start: give it a moment to open its port before the first probe.
+  if (fresh && l.target()) await new Promise((r) => setTimeout(r, 500));
+  return l.target();
+}
+
 /** Folder of bundled resources: `resources/` when packaged, the repo when not. */
 function resourcesDir(): string {
   return app.isPackaged ? process.resourcesPath : resolve(import.meta.dirname, "../../..");
@@ -180,6 +206,8 @@ async function startCore(inProcess = false): Promise<string> {
   // the windows. When it does not become healthy in 15 s, it runs inside this process as before.
   const config = await readFile(join(kesherDataDir(), "config.json"), "utf8").then((t) => JSON.parse(t) as unknown, () => undefined);
   // Without the server key (it could not be written) the server process could not seal new secrets: in-process then.
+  // kesherd (docs/KESHERD.md): with the setting on, the app starts it now (nothing happens without its program).
+  if ((config as { kesherd?: { enabled?: unknown } } | undefined)?.kesherd?.enabled === true) void kesherdLauncher().start();
   const keyMissing = safeStorage.isEncryptionAvailable() && !sealKey;
   if (keyMissing) mainLog?.("[perf] server: no server key, so the server runs inside the window process");
   if (!inProcess && wantSeparateProcess(config) && !keyMissing) {
@@ -226,6 +254,8 @@ async function startCore(inProcess = false): Promise<string> {
     appMetrics: () => app.getAppMetrics(),
     // From the interface or the phone: restart, with a downloaded update installed first.
     restartApp: () => restartApp(),
+    // The app's own kesherd, only while `kesherd.enabled` is on: its address and token stay in memory.
+    kesherd: { target: () => kesherdTargetNow(), stop: () => kesherd?.stop() },
     screen: { idleSec: () => powerMonitor.getSystemIdleTime(), shot: screenShot },
     // Remote control with several monitors: the list and one picture per monitor (Electron's capture).
     displays: monitors(),
@@ -553,6 +583,8 @@ function separateHooks(root: string, camera: ReturnType<typeof virtualCamera>): 
       return r ? { exited: r.exited } : {};
     },
     log: (line) => mainLog?.(line),
+    kesherdTarget: async () => (await kesherdTargetNow()) ?? null,
+    kesherdStop: () => kesherd?.stop(),
   };
 }
 
@@ -1493,6 +1525,8 @@ async function rescue(err: unknown): Promise<void> {
 
 app.on("will-quit", () => {
   globalShortcut.unregisterAll();
+  // The app's kesherd closes with the app.
+  kesherd?.stop();
   // The browser pane outlives its window (it runs in the background for the phone): it closes with the app.
   if (pane) {
     core?.browser.attachPane(undefined);
