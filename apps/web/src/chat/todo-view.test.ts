@@ -30,3 +30,14 @@ test("todoView: no list, or a cleared one, shows nothing", () => {
   assert.equal(todoView([{ type: "user" }]), undefined);
   assert.equal(todoView([{ type: "todo", items }, { type: "todo", items: [] }]), undefined);
 });
+
+test("todoView: the newest update supplies expandable details for a completed step", () => {
+  const updated = items.map((item) => item.id === "2" ? { ...item, state: "done", details: "The regression test passed." } : item);
+  const v = todoView([{ type: "todo", items }, { type: "todo", items: updated }])!;
+  assert.deepEqual(v.lines.map((line) => [line.text, line.details]), [
+    ["Read the code", undefined],
+    ["Write tests", "The regression test passed."],
+    ["Check the work", undefined],
+  ]);
+  assert.equal(v.done, 2);
+});
