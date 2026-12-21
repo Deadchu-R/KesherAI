@@ -1,0 +1,13 @@
+# Optional Claude API provider for kesherd (docs/KESHERD_CLAUDE_API_PROVIDER.md). A separate crate on purpose: it is
+# not a member of apps/kesherd's workspace, so the core never depends on it. The official anthropic-sdk-rust is
+# plugged in behind the `Transport` trait by the build that enables this module (not added here: no network, no new
+# dependencies without asking).
+[workspace]
+
+[package]
+name = "kesherd-claude"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[dependencies]
