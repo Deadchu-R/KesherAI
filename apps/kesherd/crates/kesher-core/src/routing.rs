@@ -1,0 +1,65 @@
+//! Which answer a request gets: browsers are refused, then the token is checked, then the path and method.
+
+use crate::auth::token_ok;
+use crate::protocol::{error_body, health_json, version_json, Request};
+
+/// What to answer.
+#[derive(Debug, PartialEq)]
+pub enum Reply {
+    /// A JSON answer with this status.
+    Json(u16, String),
+    /// The `/v1/events` stream.
+    Events,
+}
+
+pub(crate) fn error_json(code: u16, message: &str) -> Reply {
+    Reply::Json(code, error_body(message))
+}
+
+/// Answers a parsed request: browsers are refused, then the token is checked, then the route.
+pub fn route(req: &Request, token: &str) -> Reply {
+    if req.header("origin").is_some() {
+        return error_json(403, "browser requests are refused");
+    }
+    if !token_ok(req.header("authorization"), token) {
+        return error_json(401, "a valid bearer token is required");
+    }
+    let known = matches!(req.path.as_str(), "/v1/health" | "/v1/version" | "/v1/events");
+    if !known {
+        return error_json(404, "no such endpoint");
+    }
+    if req.method != "GET" {
+        return error_json(405, "only GET");
+    }
+    match req.path.as_str() {
+        "/v1/health" => Reply::Json(200, health_json()),
+        "/v1/version" => Reply::Json(200, version_json()),
+        _ => Reply::Events,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TOKEN: &str = "test-token-0123456789";
+
+    fn req(method: &str, path: &str, headers: &[(&str, &str)]) -> Request {
+        Request { method: method.into(), path: path.into(), headers: headers.iter().map(|(n, v)| (n.to_string(), v.to_string())).collect() }
+    }
+
+    #[test]
+    fn routes() {
+        let auth = format!("Bearer {TOKEN}");
+        let a = [("authorization", auth.as_str())];
+        assert_eq!(route(&req("GET", "/v1/health", &a), TOKEN), Reply::Json(200, health_json()));
+        assert_eq!(route(&req("GET", "/v1/version", &a), TOKEN), Reply::Json(200, version_json()));
+        assert_eq!(route(&req("GET", "/v1/events", &a), TOKEN), Reply::Events);
+        assert!(matches!(route(&req("GET", "/v1/health", &[]), TOKEN), Reply::Json(401, _)));
+        assert!(matches!(route(&req("GET", "/v1/nope", &[]), TOKEN), Reply::Json(401, _)));
+        assert!(matches!(route(&req("GET", "/v1/nope", &a), TOKEN), Reply::Json(404, _)));
+        assert!(matches!(route(&req("POST", "/v1/health", &a), TOKEN), Reply::Json(405, _)));
+        let browser = [("authorization", auth.as_str()), ("origin", "http://evil.example")];
+        assert!(matches!(route(&req("GET", "/v1/health", &browser), TOKEN), Reply::Json(403, _)));
+    }
+}

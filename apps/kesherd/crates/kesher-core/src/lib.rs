@@ -1,0 +1,26 @@
+//! `kesher-core`: the library behind `kesherd`, KesherAI's local service (docs/KESHERD.md).
+//!
+//! Serves the RPC v1 contract in `apps/kesherd/rpc-v1.json` (health, version, and an SSE stream with a heartbeat) on
+//! a loopback address only, behind a bearer token read from `KESHERD_TOKEN`. Plain std: a hand-written HTTP/1.1
+//! reader that takes one request per connection, and JSON written by hand.
+//!
+//! - [`protocol`]: constants, request heads, JSON bodies, events, responses.
+//! - [`auth`]: loopback-only binding and the bearer token.
+//! - [`config`]: the command line.
+//! - [`routing`]: which answer a request gets.
+//! - [`server`]: the listener and the connection threads.
+
+pub mod auth;
+pub mod config;
+pub mod protocol;
+pub mod routing;
+pub mod server;
+
+pub use auth::{check_bind, read_token, token_ok};
+pub use config::{parse_args, Command, Config, USAGE};
+pub use protocol::{
+    error_body, health_json, heartbeat_json, hello_json, json_response, parse_request, sse_event, version_json, Request, DEFAULT_HEARTBEAT_SECS,
+    DEFAULT_PORT, MAX_CONNECTIONS, MAX_HEAD, MIN_TOKEN_LEN, NAME, PORT_ENV, RPC, SPEC, TOKEN_ENV, VERSION,
+};
+pub use routing::{route, Reply};
+pub use server::{handle, serve};
