@@ -887,6 +887,11 @@ export function browserTools(b: BrowserBridge, saveShot?: (data: Buffer, mimeTyp
       ...(url ? { url } : {}),
       ...(label ? { target: label } : {}),
       browser: target(input),
+      // The tab's address now, for the take-over card's auto-continue (the page moved on by itself).
+      peek: async () => {
+        const tabs = await b.call<BrowserTab[]>("tabs", { browser: input.browser }, ctx.signal).catch(() => [] as BrowserTab[]);
+        return (typeof input.tabId === "number" ? tabs.find((x) => x.id === input.tabId) : tabs.find((x) => x.active))?.url;
+      },
       // Typing into a password or code field is refused inside the tool (the sign-in card): no approval card first.
       ...(secret ? { secretField: true } : {}),
       ...(typeof input.text === "string" ? { typedChars: input.text.length } : {}),

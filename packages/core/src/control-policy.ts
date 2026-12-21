@@ -15,7 +15,7 @@
  * - Take-over (takeover.ts): input on a sign-in page, a payment / checkout page or a form's final button is never
  *   sent; the user does that step themselves and presses Continue.
  */
-import { classifyTakeover, type TakeoverKind } from "./takeover.js";
+import { classifyDesktopTakeover, classifyTakeover, isMoveKeys, type TakeoverKind } from "./takeover.js";
 
 /** How browser and computer actions are approved. */
 export type ControlMode = "manual" | "auto" | "skip";
@@ -78,6 +78,10 @@ export interface PolicyCall {
   plan?: boolean;
   /** What the call acts on, from the last read or snapshot (`button "Place order" (ref e3)`), for the take-over check. */
   target?: string;
+  /** The window title in front, for computer calls (the take-over check). */
+  window?: string;
+  /** The keys of computer_key, so Tab / arrows alone never pause. */
+  keys?: string;
 }
 
 /** The engine's answer. */
@@ -273,7 +277,9 @@ export function decideControl(c: PolicyCall, s: PolicySettings): PolicyDecision 
     return { action: "deny", reason: "Running JavaScript on pages is turned off (Settings → Browser and computer → JavaScript).", why: ["js"], noAlways: true };
   // Take-over (r-20261201-215): sign-in, payment / checkout and a form's final button are the user's own step, in
   // every mode and with every "Always": the input is never sent.
-  const takeover = c.kind === "browser" ? classifyTakeover({ tool: c.tool, ...(c.url ? { url: c.url } : c.site ? { url: `https://${c.site}/` } : {}), ...(c.target ? { target: c.target } : {}) }) : undefined;
+  const takeover = c.kind === "computer"
+    ? (c.tool === "computer_key" && isMoveKeys(c.keys) ? undefined : classifyDesktopTakeover({ tool: c.tool, ...(c.app ? { app: c.app } : {}), ...(c.window ? { window: c.window } : {}), ...(c.target ? { target: c.target } : {}) }))
+    : classifyTakeover({ tool: c.tool, ...(c.url ? { url: c.url } : c.site ? { url: `https://${c.site}/` } : {}), ...(c.target ? { target: c.target } : {}) });
   if (takeover) return { action: "takeover", reason: takeover.reason, why: ["takeover"], noAlways: true, takeover: takeover.kind };
   const sensitive = c.kind === "browser" ? sensitiveKind(c.site, c.url, s.sensitive) : undefined;
   if (sensitive)

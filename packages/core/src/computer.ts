@@ -1569,6 +1569,7 @@ export class ComputerControl {
         ...(app ? { app } : {}),
         ...(r ? { window: r.window.title } : fg?.title ? { window: fg.title } : {}),
         ...(r ? { target: `${r.node.type} "${r.node.name.slice(0, 80)}"` } : {}),
+        peek: async () => (await this.be.foreground().catch(() => undefined))?.title,
         granted: !!app && !!this.allowed.get(conversationId)?.has(app.toLowerCase()),
         ...(typeof input.text === "string" ? { typedChars: input.text.length } : typeof input.value === "string" ? { typedChars: input.value.length } : {}),
         // A little around the control, at most 320 px wide: only made when a card is shown.

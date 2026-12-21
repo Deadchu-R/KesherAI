@@ -21,10 +21,24 @@ export interface TakeoverStep {
   target?: string;
 }
 
+/** One desktop-app step (computer control), as the take-over check sees it. */
+export interface DesktopTakeoverStep {
+  /** The tool's name, e.g. computer_type. */
+  tool: string;
+  /** The app's name, for the sentence. */
+  app?: string;
+  /** The window title in front. */
+  window?: string;
+  /** The control it acts on, from the window's tree: `Edit "Password"`, `Button "Pay now"`. */
+  target?: string;
+}
+
 /** The take-over decision: why, and one English sentence for the model and the log. */
 export interface TakeoverDecision {
   kind: TakeoverKind;
   reason: string;
+  /** The step is in a desktop app (computer control), not a browser. */
+  desktop?: true;
 }
 
 /** Browser tools that send input to the page. Reading, opening, scrolling and hovering never pause. */
@@ -102,9 +116,93 @@ export function takeoverQuestion(d: TakeoverDecision, site: string): string {
  *   be asked (an unattended run, a helper).
  */
 export function takeoverResult(d: TakeoverDecision, answer: string | undefined): string {
+  const work = d.desktop ? "computer" : "browser";
   const head = `TAKE-OVER: ${d.reason} Your command did not run and nothing was typed or clicked.`;
-  if (answer === undefined) return `${head} Stop the browser work here: tell the user which step is waiting for them and ask them to tell you when it is done.`;
-  if (answer.startsWith("continue")) return `${head} The user took over and says they are done: read the page again (browser_snapshot or browser_read) and go on from what it shows. Do not repeat this step.`;
-  if (answer === "(timed out)") return `${head} The user did not take over within 10 minutes. Stop the browser work, tell the user where you stopped, and ask them to tell you when they have done this step.`;
+  if (answer === undefined) return `${head} Stop the ${work} work here: tell the user which step is waiting for them and ask them to tell you when it is done.`;
+  if (answer === "continue:auto") return `${head} The ${d.desktop ? "window" : "page"} moved on by itself (the user did the step): read the ${d.desktop ? "screen again (computer_screenshot)" : "page again (browser_snapshot or browser_read)"} and go on from what it shows. Do not repeat this step.`;
+  if (answer.startsWith("continue")) return `${head} The user took over and says they are done: read the ${d.desktop ? "screen again (computer_screenshot)" : "page again (browser_snapshot or browser_read)"} and go on from what it shows. Do not repeat this step.`;
+  if (answer === "(timed out)") return `${head} The user did not take over within 10 minutes. Stop the ${work} work, tell the user where you stopped, and ask them to tell you when they have done this step.`;
   return `${head} The user chose not to do this step now: do not try it again. Go on with what works without it, or tell the user what you could not do.`;
+}
+
+/** Desktop tools that send input. Screenshots, zoom, scrolling and opening an app never pause. */
+const DESKTOP_INPUT_TOOLS = new Set(["computer_click", "computer_type", "computer_key", "computer_batch"]);
+/** Keys that only move around: allowed on any screen. */
+const DESKTOP_MOVE_KEYS = /^(tab|shift\+tab|esc|escape|up|down|left|right|home|end|pageup|pagedown|page_up|page_down|alt\+tab)$/i;
+/** Window titles of a sign-in screen (English and Hebrew), the same words the browser check uses for pages. */
+const DESKTOP_LOGIN_TITLE = /(password|passcode|sign[ -]?in|log[ -]?in|2fa|two-factor|verification code|סיסמ|התחבר|כניסה לחשבון|קוד אימות)/i;
+/** A control's name that takes a password or code (UI Automation names, `Edit "Password"`). */
+const DESKTOP_SECRET_FIELD = /pass(word|code|phrase)|\bpin\b|\botp\b|one.?time|2fa|סיסמ|קוד אימות/i;
+/** Window titles of a payment or final-confirm screen. */
+const DESKTOP_PAYMENT_TITLE = /(bank|payment|checkout|credit card|paypal|wallet|billing|confirm (order|purchase|payment)|תשלום|כרטיס אשראי|בנק|אישור (הזמנה|תשלום|רכישה))/i;
+
+/**
+ * The same check for a desktop app (computer control): typing or pressing keys in a sign-in or payment window, a
+ * password or card field, or clicking a final button (pay, buy, confirm, delete) is the user's own step. Pure.
+ *
+ * @param step - The tool, the app, the window title and the control.
+ * @returns The take-over decision, or undefined for a normal step.
+ */
+export function classifyDesktopTakeover(step: DesktopTakeoverStep): TakeoverDecision | undefined {
+  if (!DESKTOP_INPUT_TOOLS.has(step.tool)) return undefined;
+  const where = step.app || "this app";
+  if (secretFieldKind(step.target) || DESKTOP_SECRET_FIELD.test(step.target?.replace(/^[^"]*/, "") ?? "")) return { kind: "login", desktop: true, reason: `${where}: this is a password or code field, so the user signs in themselves.` };
+  if (isCardLabel(step.target)) return { kind: "payment", desktop: true, reason: `${where}: this is a payment-card field, so the user fills it themselves.` };
+  if (step.tool === "computer_click" && isFinalButton(step.target?.replace(/^\s*(\w+)\s+"/, 'button "'))) return { kind: "submit", desktop: true, reason: `${step.target} in ${where} is the final step (pay, order, confirm, submit or delete), so the user presses it themselves.` };
+  const typing = step.tool !== "computer_click";
+  if (typing && step.window) {
+    if (DESKTOP_LOGIN_TITLE.test(step.window)) return { kind: "login", desktop: true, reason: `${where} ("${step.window}") is a sign-in screen, so the user signs in themselves.` };
+    if (DESKTOP_PAYMENT_TITLE.test(step.window)) return { kind: "payment", desktop: true, reason: `${where} ("${step.window}") is a payment screen, so the user does this step themselves.` };
+  }
+  return undefined;
+}
+
+/** Whether keys only move around (Tab, arrows, Escape): never a take-over by themselves. */
+export function isMoveKeys(keys: string | undefined): boolean {
+  return !!keys && DESKTOP_MOVE_KEYS.test(keys.trim());
+}
+
+/** Whether a window title is still a sign-in or payment screen. */
+export function isSensitiveTitle(title: string | undefined): boolean {
+  return !!title && (DESKTOP_LOGIN_TITLE.test(title) || DESKTOP_PAYMENT_TITLE.test(title));
+}
+
+/** Origin and path: a query or fragment changing is not the page moving on. */
+function pageKey(where: string): string {
+  try {
+    const u = new URL(where);
+    return `${u.origin}${u.pathname}`;
+  } catch {
+    return where;
+  }
+}
+
+/**
+ * Auto-continue watch for a take-over card: polls where the user is (a page address or a window title) and resolves
+ * `true` once it moved away from where the card started and is no longer a sensitive screen. Resolves `false` when the
+ * card was answered first (the signal).
+ *
+ * @param peek - Reads the page address or window title now.
+ * @param from - What it was when the card started.
+ * @param sensitive - Whether a value is still a sensitive place (a sign-in or payment page, a sign-in window).
+ * @param signal - Ends the watch.
+ * @param pollMs - How often.
+ */
+export async function watchMovedOn(peek: () => Promise<string | undefined>, from: string, sensitive: (now: string) => boolean, signal: AbortSignal, pollMs = 2500): Promise<boolean> {
+  const start = pageKey(from);
+  while (!signal.aborted) {
+    await new Promise<void>((r) => {
+      const done = () => {
+        clearTimeout(t);
+        signal.removeEventListener("abort", done);
+        r();
+      };
+      const t = setTimeout(done, pollMs);
+      signal.addEventListener("abort", done, { once: true });
+    });
+    if (signal.aborted) return false;
+    const now = await peek().catch(() => undefined);
+    if (now && pageKey(now) !== start && !sensitive(now)) return true;
+  }
+  return false;
 }
