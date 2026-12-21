@@ -15,6 +15,8 @@ pub const DEFAULT_PORT: u16 = 7429;
 pub const TOKEN_ENV: &str = "KESHERD_TOKEN";
 /// The environment variable that may give the port.
 pub const PORT_ENV: &str = "KESHERD_PORT";
+/// The environment variable that may give the data directory.
+pub const DATA_DIR_ENV: &str = "KESHERD_DATA_DIR";
 /// The shortest token kesherd accepts.
 pub const MIN_TOKEN_LEN: usize = 16;
 /// The longest request head read (request line and headers).
@@ -88,7 +90,8 @@ pub fn version_json() -> String {
     )
 }
 
-/// The `/v1/status` body: seconds since kesherd started, and its launcher's restart count and state.
+/// The `/v1/status` body: seconds since kesherd started, and its launcher's restart count (over all runs with the same
+/// data directory) and state.
 pub fn status_json(uptime_secs: u64, restarts: u64, launcher: &str) -> String {
     format!("{{\"ok\":true,\"uptimeSecs\":{uptime_secs},\"restarts\":{restarts},\"launcher\":\"{launcher}\"}}")
 }

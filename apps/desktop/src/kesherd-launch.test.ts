@@ -57,8 +57,9 @@ test("token, arguments and environment: loopback only, a fresh long token, no ol
   assert.notEqual(a, b);
   assert.ok(a.length >= 40 && /^[A-Za-z0-9_-]+$/.test(a));
   assert.deepEqual(kesherdArgs(5123), ["--host", "127.0.0.1", "--port", "5123"]);
-  const env = kesherdEnv({ PATH: "p", KESHERD_TOKEN: "old", KESHERD_URL: "http://x", kesherd_port: "1" }, "new-token");
+  const env = kesherdEnv({ PATH: "p", KESHERD_TOKEN: "old", KESHERD_URL: "http://x", kesherd_port: "1", KESHERD_DATA_DIR: "/old" }, "new-token");
   assert.deepEqual(env, { PATH: "p", KESHERD_TOKEN: "new-token" });
+  assert.deepEqual(kesherdEnv({ KESHERD_DATA_DIR: "/old" }, "t", "/data/kesherd"), { KESHERD_TOKEN: "t", KESHERD_DATA_DIR: "/data/kesherd" });
 });
 
 /** A fake child process. */

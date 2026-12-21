@@ -154,6 +154,7 @@ let kesherd: KesherdLauncher | undefined;
 function kesherdLauncher(): KesherdLauncher {
   kesherd ??= new KesherdLauncher({
     candidates: kesherdCandidates({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, root: resourcesDir(), platform: process.platform }),
+    dataDir: resolve(kesherDataDir(), "kesherd"),
     log: (line) => mainLog?.(line),
   });
   return kesherd;

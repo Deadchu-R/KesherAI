@@ -143,15 +143,19 @@ export function kesherdArgs(port: number): string[] {
 }
 
 /**
- * The child's environment: this process's, without any KESHERD_* address or token it had, plus the fresh token.
+ * The child's environment: this process's, without any KESHERD_* address, token or data folder it had, plus the fresh
+ * token and the app's data folder for kesherd. (In the environment and not an argument: a kesherd from before the saved
+ * state ignores it, where an unknown argument would stop it.)
  *
  * @param base - process.env.
  * @param token - The token for this start.
+ * @param dataDir - Where kesherd keeps its state (a full path); without it kesherd saves nothing.
  */
-export function kesherdEnv(base: NodeJS.ProcessEnv, token: string): NodeJS.ProcessEnv {
+export function kesherdEnv(base: NodeJS.ProcessEnv, token: string, dataDir?: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
-  for (const [k, v] of Object.entries(base)) if (!/^KESHERD_(TOKEN|PORT|URL)$/i.test(k)) env[k] = v;
+  for (const [k, v] of Object.entries(base)) if (!/^KESHERD_(TOKEN|PORT|URL|DATA_DIR)$/i.test(k)) env[k] = v;
   env.KESHERD_TOKEN = token;
+  if (dataDir) env.KESHERD_DATA_DIR = dataDir;
   return env;
 }
 
@@ -191,6 +195,8 @@ export type KesherdLaunchState = "idle" | "no-binary" | "running" | "backing-off
 export interface KesherdLaunchDeps {
   /** Where to look (kesherdCandidates). */
   candidates: readonly string[];
+  /** kesherd's own data folder (a full path). */
+  dataDir?: string;
   files?: FileChecks;
   spawn?: (file: string, args: string[], env: NodeJS.ProcessEnv) => KesherdChild;
   freePort?: () => Promise<number>;
@@ -286,7 +292,7 @@ export class KesherdLauncher {
       const token = (this.deps.token ?? newKesherdToken)();
       let child: KesherdChild;
       try {
-        child = (this.deps.spawn ?? realSpawn)(file, kesherdArgs(port), kesherdEnv(this.deps.env ?? process.env, token));
+        child = (this.deps.spawn ?? realSpawn)(file, kesherdArgs(port), kesherdEnv(this.deps.env ?? process.env, token, this.deps.dataDir));
       } catch {
         this.exited(started, false);
         return;

@@ -6,14 +6,14 @@ interface stays web/React (plan: docs/research/r-20261219-66.md). This is the fi
 ## What is in this slice
 - **The RPC v1 contract**: `apps/kesherd/rpc-v1.json`. Four endpoints: `GET /v1/health`, `GET /v1/version`,
   `GET /v1/events` (server-sent events: one `hello`, then a `heartbeat` every 15 s) and `GET /v1/status` (`uptimeSecs`,
-  the launcher's `restarts` and state: `idle` until something runs one). Error bodies are `{ "error": … }`.
+  the launcher's `restarts` (the total kept in the data directory, when there is one) and state: `idle` until something runs one). Error bodies are `{ "error": … }`.
 - **TypeScript types**: `packages/shared/src/kesherd-rpc.ts`, generated from the JSON by `tools/gen-kesherd-types.mjs`
   (`pnpm kesherd-types`; never edit it by hand). CI's lint job runs it with `--check`, and `kesherd-rpc.test.ts`
   compares the two as well. An endpoint's interface is `Kesherd<Id>` unless the endpoint names a `type`.
-- **The daemon**: `apps/kesherd`, a Rust workspace (std only, no crates.io dependencies, like `tools/kesher-disk-scan`):
-  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `server`) and `crates/kesherd` (the
+- **The daemon**: `apps/kesherd`, a Rust workspace (std, and one crates.io dependency, `rusqlite`; see Saved state):
+  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `server`, `launcher`, `state`) and `crates/kesherd` (the
   binary, only `main`). Hand-written HTTP/1.1, one request per connection, at most 32 connections at once.
-- **The watchdog launcher**: `kesher-core::launcher` (std only). `supervise` runs one child, restarts it after an
+- **The watchdog launcher**: `kesher-core::launcher`. `supervise` runs one child, restarts it after an
   error exit with a doubling pause (1 s up to 60 s, back to 1 s after a run of 60 s+), and stops after more than 5
   crashes in 10 minutes (a crash loop) or on a clean exit. The decisions are in `Supervisor`, tested with a fake
   clock. kesherd starts it only for `--supervise` (below).
@@ -34,6 +34,8 @@ asks after the setting went on) and only when the program exists: `resources/kes
 - Restarts follow the Rust launcher's policy (1 s doubling to 60 s, reset after a 60 s run, no more after more than 5
   crashes in 10 minutes or a clean exit). It stops when the app quits, and when the setting goes off (the PUT, or the
   next `/api/kesherd` after a chat `change_setting`).
+- It passes `KESHERD_DATA_DIR`: the folder `kesherd` in the app's data folder. The app never uses `--supervise`, so its
+  file only holds data once kesherd runs something; the app's own restarts of kesherd are counted in the app, not here.
 - A kesherd started by hand (the environment's `KESHERD_TOKEN`) is still used when the app's own does not run.
 
 ## Supervising a program (`--supervise`)
@@ -43,13 +45,28 @@ asks after the setting went on) and only when the program exists: `resources/kes
 The program comes only from the command line, never from a request; the token and loopback rules are unchanged, and
 without the flag the launcher stays `idle`. The end-to-end test is `crates/kesherd/tests/supervise.rs`.
 
+## Saved state (SQLite)
+With a data directory (`--data-dir <full path>`, else `KESHERD_DATA_DIR`) kesherd keeps `kesherd.sqlite` there
+(`kesher-core::state`). Without one nothing is saved, as before.
+- **What is in it:** one table, `launcher`: the total `restarts`, the last state and when it changed, saved at every
+  change. After kesherd itself restarts, `/v1/status` goes on from the saved count; the state starts at `idle`, because
+  the earlier child is not this run's. One count per data directory, whatever program was supervised.
+- **Schema versions:** SQLite's `user_version` and the list `MIGRATIONS`. Missing steps run in one transaction, all or
+  none. To change the schema add a step at the end; never edit one that shipped. A file from a newer kesherd is refused.
+- **One kesherd per folder:** the open file is locked. When it is locked, damaged or too new, kesherd leaves it alone,
+  says so on stderr and runs without saving; a bad folder argument (not a full path) stops it with exit code 2.
+- **The dependency:** `rusqlite` with `bundled`, the only one Roee approved, and only in `apps/kesherd`. SQLite is
+  compiled in, so a C compiler is needed to build (Linux: `cc`; Windows: the Visual Studio C++ build tools), and no
+  system SQLite. The release program grew from 0.43 MB to 2.48 MB (Linux x64).
+
 ## CI
 `.github/workflows/kesherd.yml` runs `cargo test` and `cargo clippy --all-targets -- -D warnings` in `apps/kesherd`
 on Ubuntu and Windows, only when a file under `apps/kesherd` or that workflow changes. It is a separate workflow, not
-a job in `ci.yml`, because the release waits for all of `ci.yml`: the release path is unchanged.
+a job in `ci.yml`, because the release waits for all of `ci.yml`: the release path is unchanged. Both
+runner images have the C compiler that the bundled SQLite needs.
 
 ## What is left
-1. SQLite state in the workspace (needs a decision on the one crates.io dependency).
+1. More in the saved state, as areas move into kesherd (the first slice holds only the launcher's totals).
 2. Shipping the program in the installers (the app starts it once it is in `resources/`).
 3. A WebSocket beside the server-sent events, for two-way messages.
 4. Moving work into kesherd one area at a time (the server, the agent, the engines, tasks, storage, hub links).
@@ -63,7 +80,8 @@ KESHERD_TOKEN=<a random secret, 16+ characters> cargo run -- --port 7429
 cargo run -- --print-spec      # the contract
 ```
 On Windows (PowerShell): `$env:KESHERD_TOKEN = "<secret>"; cargo run -- --port 7429`.
-Options: `--supervise <program> [args…]` (last), `--port N` (else `KESHERD_PORT`, else 7429), `--host` (loopback only), `--heartbeat-secs N` (1-300).
+Options: `--supervise <program> [args…]` (last), `--port N` (else `KESHERD_PORT`, else 7429), `--host` (loopback only), `--heartbeat-secs N` (1-300),
+`--data-dir <folder>` (else `KESHERD_DATA_DIR`).
 To see it in the app: set the same `KESHERD_TOKEN` (and `KESHERD_URL` for another port, or `kesherd.url` in the
 settings file) in the environment KesherAI starts in, then turn the setting on.
 
@@ -76,4 +94,6 @@ settings file) in the environment KesherAI starts in, then turn the setting on.
   settings file.
 - **No browsers.** A request with an `Origin` header gets 403, so a web page cannot use kesherd even if it learned
   the port.
+- **The data directory** comes only from the command line or the environment, never from a request, and no endpoint
+  returns it. On Unix a folder kesherd makes is open to its owner only. The token is never saved in it.
 - Request heads are capped at 8 KiB with a 5 s read timeout.

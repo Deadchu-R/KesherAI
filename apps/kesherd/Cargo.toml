@@ -1,6 +1,7 @@
 # kesherd's Rust workspace (docs/KESHERD.md): `kesher-core` (library: protocol, auth, routing, server) and `kesherd`
-# (the binary). No crates.io dependencies on purpose (like tools/kesher-disk-scan): the HTTP and JSON it needs are a
-# few lines of std, so it builds offline, stays small and has nothing to audit but this folder.
+# (the binary). One crates.io dependency on purpose, `rusqlite` for the saved state (approved by Roee, 21.12), with
+# SQLite itself built in (`bundled`: needs a C compiler, no system SQLite). The HTTP and JSON are a few lines of std;
+# add no other dependency without asking.
 [workspace]
 resolver = "2"
 members = ["crates/kesher-core", "crates/kesherd"]

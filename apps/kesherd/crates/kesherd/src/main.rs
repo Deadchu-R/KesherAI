@@ -1,19 +1,33 @@
 //! `kesherd`: KesherAI's local service, first slice (docs/KESHERD.md).
 //!
 //! ```text
-//! KESHERD_TOKEN=<secret> kesherd [--port 7429] [--host 127.0.0.1] [--heartbeat-secs 15] [--supervise <program> [args…]]
+//! KESHERD_TOKEN=<secret> kesherd [--port 7429] [--host 127.0.0.1] [--heartbeat-secs 15] [--data-dir <folder>]
+//!     [--supervise <program> [args…]]
 //! kesherd --print-spec | --version | --help
 //! ```
-//! Exit codes: 0 done, 2 bad arguments or no token, 3 the address could not be bound.
+//! Exit codes: 0 done, 2 bad arguments or no token, 3 the address could not be bound. A data directory that cannot be
+//! used is not fatal: kesherd says so and runs without saving.
 
 use std::net::TcpListener;
+use std::path::Path;
 use std::process::ExitCode;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::Duration;
 
 use kesher_core::launcher::{supervise, CommandSpawner, LauncherStatus, Policy, SystemClock};
-use kesher_core::{parse_args, read_token, serve_with, Command, ServiceStatus, NAME, PORT_ENV, RPC, SPEC, TOKEN_ENV, USAGE, VERSION};
+use kesher_core::{parse_args, read_token, serve_with, Command, ServiceStatus, StateError, StateStore, DATA_DIR_ENV, NAME, PORT_ENV, RPC, SPEC, TOKEN_ENV, USAGE, VERSION};
+
+/// The launcher's status, saved in `dir` when there is one. Without a usable store it only lives in memory: a locked
+/// or damaged file must not keep the service down.
+fn launcher_status(dir: Option<&Path>) -> LauncherStatus {
+    let Some(dir) = dir else { return LauncherStatus::default() };
+    let opened: Result<LauncherStatus, StateError> = StateStore::open(dir).and_then(LauncherStatus::with_store);
+    opened.unwrap_or_else(|e| {
+        eprintln!("{NAME}: running without saved state: {e}");
+        LauncherStatus::default()
+    })
+}
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -44,6 +58,13 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    let data_dir = match config.data_dir_or(std::env::var_os(DATA_DIR_ENV)) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("{NAME}: {e}");
+            return ExitCode::from(2);
+        }
+    };
     let listener = match TcpListener::bind(config.addr) {
         Ok(l) => l,
         Err(e) => {
@@ -52,7 +73,7 @@ fn main() -> ExitCode {
         }
     };
     println!("{NAME} {VERSION} (rpc {RPC}) listening on http://{}", config.addr);
-    let launcher = Arc::new(LauncherStatus::default());
+    let launcher = Arc::new(launcher_status(data_dir.as_deref()));
     if let Some(mut line) = config.supervise {
         // The program and its arguments come from the command line only, never from a request.
         let program = line.remove(0);

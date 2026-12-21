@@ -1,4 +1,4 @@
-//! A watchdog launcher (std only): runs one child process, restarts it when it exits with an error (with a growing
+//! A watchdog launcher: runs one child process, restarts it when it exits with an error (with a growing
 //! pause between tries), and gives up when it crashes too often in a short time (a crash loop).
 //!
 //! kesherd starts it only for `--supervise <program>`, and the Electron app does not use it yet: a caller builds a [`CommandSpawner`] (or its
@@ -9,7 +9,10 @@ use std::collections::VecDeque;
 use std::io;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
+
+use crate::state::{StateError, StateStore};
 
 /// Time as the launcher sees it: a monotonic "now" and a sleep (a fake clock makes both instant in tests).
 pub trait Clock: Send + Sync {
@@ -177,14 +180,23 @@ impl LauncherState {
 }
 
 /// What other threads (the `/v1/status` route) may read about a launcher: its state and restart count.
+/// With a [`StateStore`] every change is saved, and the count goes on from the saved one.
 #[derive(Debug, Default)]
 pub struct LauncherStatus {
     restarts: AtomicU64,
     state: AtomicU8,
+    store: Option<Mutex<StateStore>>,
 }
 
 impl LauncherStatus {
-    /// Restarts so far.
+    /// A status that goes on from the store's restart count and saves every change to it. The state starts as idle:
+    /// whatever ran under the previous kesherd is not this one's child.
+    pub fn with_store(store: StateStore) -> Result<Self, StateError> {
+        let restarts = store.launcher()?.map_or(0, |r| r.restarts);
+        Ok(LauncherStatus { restarts: AtomicU64::new(restarts), state: AtomicU8::default(), store: Some(Mutex::new(store)) })
+    }
+
+    /// Restarts so far (with a store: over all of kesherd's runs with it).
     pub fn restarts(&self) -> u64 {
         self.restarts.load(Ordering::SeqCst)
     }
@@ -201,6 +213,13 @@ impl LauncherStatus {
 
     fn set(&self, s: LauncherState) {
         self.state.store(s as u8, Ordering::SeqCst);
+        // A failed save must not stop the watchdog: the numbers stay right in memory, and the next change tries again.
+        if let Some(store) = &self.store {
+            let store = store.lock().unwrap_or_else(|e| e.into_inner());
+            if let Err(e) = store.save_launcher(self.restarts(), s.as_str()) {
+                eprintln!("kesherd: the launcher's state was not saved: {e}");
+            }
+        }
     }
 }
 
@@ -289,7 +308,7 @@ pub fn supervise(spawner: &mut dyn Spawner, clock: &dyn Clock, policy: &Policy, 
         };
         match sup.on_exit(started, clock.now(), success) {
             Decision::Restart { after } => {
-                status.restarts.store(sup.restarts(), Ordering::SeqCst);
+                status.restarts.fetch_add(1, Ordering::SeqCst);
                 status.set(LauncherState::BackingOff);
                 if !wait_unless_stopped(clock, after, poll, stop) {
                     break StopReason::Asked;
@@ -305,7 +324,7 @@ pub fn supervise(spawner: &mut dyn Spawner, clock: &dyn Clock, policy: &Policy, 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Mutex;
+    use crate::state::tests::TestDir;
 
     /// A clock whose sleep only moves its time forward.
     #[derive(Default)]
@@ -416,6 +435,20 @@ mod tests {
         assert_eq!(status.state(), LauncherState::Stopped);
         // Runs of 2 + 0 + 0 + 1 polls and pauses of 1 + 2 + 4 s.
         assert_eq!(clock.now(), S(10));
+    }
+
+    #[test]
+    fn the_restart_count_goes_on_after_a_restart_of_kesherd() {
+        let dir = TestDir::new("launcher");
+        for total in [1, 2] {
+            let status = LauncherStatus::with_store(StateStore::open(&dir.0).unwrap()).unwrap();
+            assert_eq!((status.restarts(), status.state()), (total - 1, LauncherState::Idle));
+            let mut sp = FakeSpawner { runs: [Some((1, false)), Some((1, true))].into(), spawned: 0 };
+            supervise(&mut sp, &FakeClock::default(), &policy(), &status, &AtomicBool::new(false));
+            assert_eq!(status.restarts(), total);
+        }
+        let saved = StateStore::open(&dir.0).unwrap().launcher().unwrap().unwrap();
+        assert_eq!((saved.restarts, saved.state.as_str()), (2, "stopped"));
     }
 
     #[test]

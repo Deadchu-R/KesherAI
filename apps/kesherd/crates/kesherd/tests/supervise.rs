@@ -1,4 +1,5 @@
-//! End to end: `kesherd --supervise` restarts a child that fails, and `/v1/status` shows it.
+//! End to end: `kesherd --supervise` restarts a child that fails, and `/v1/status` shows it, also after kesherd
+//! itself was restarted with the same data directory.
 //! The child is kesherd itself with an unknown flag: it exits with code 2 at once, on every system.
 
 use std::io::{Read, Write};
@@ -37,6 +38,7 @@ fn start(extra: &[&str]) -> (Daemon, SocketAddr) {
         .args(["--port", &port.to_string()])
         .args(extra)
         .env("KESHERD_TOKEN", TOKEN)
+        .env_remove("KESHERD_DATA_DIR")
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
@@ -73,4 +75,30 @@ fn a_failing_child_is_restarted_and_status_shows_it() {
 fn without_supervise_the_launcher_stays_idle() {
     let (_daemon, addr) = start(&[]);
     wait_for(addr, "\"restarts\":0,\"launcher\":\"idle\"");
+}
+
+#[test]
+fn the_restart_count_outlives_kesherd_with_a_data_dir() {
+    let exe = env!("CARGO_BIN_EXE_kesherd");
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("state-{}", std::process::id()));
+    let data = ["--data-dir", dir.to_str().unwrap()];
+    let (daemon, addr) = start(&[&data[..], &["--supervise", exe, "--no-such-flag"]].concat());
+    wait_for(addr, "\"restarts\":2,");
+    drop(daemon); // Killed, not closed: the count must already be on disk.
+    let (daemon, addr) = start(&data);
+    let s = wait_for(addr, "\"launcher\":\"idle\"");
+    assert!(!s.contains("\"restarts\":0,"), "{s}");
+    drop(daemon);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_damaged_state_file_does_not_keep_kesherd_down() {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("damaged-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("kesherd.sqlite"), "not a database ".repeat(100)).unwrap();
+    let (daemon, addr) = start(&["--data-dir", dir.to_str().unwrap()]);
+    wait_for(addr, "\"restarts\":0,\"launcher\":\"idle\"");
+    drop(daemon);
+    let _ = std::fs::remove_dir_all(&dir);
 }

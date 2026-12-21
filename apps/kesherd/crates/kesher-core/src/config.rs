@@ -1,9 +1,11 @@
 //! The command line: what to run, where, and how often the event stream beats.
 
+use std::ffi::OsString;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::path::PathBuf;
 
 use crate::auth::check_bind;
-use crate::protocol::{DEFAULT_HEARTBEAT_SECS, DEFAULT_PORT, PORT_ENV};
+use crate::protocol::{DATA_DIR_ENV, DEFAULT_HEARTBEAT_SECS, DEFAULT_PORT, PORT_ENV};
 
 /// What the command line asks for.
 #[derive(Debug, PartialEq)]
@@ -28,11 +30,26 @@ pub struct Config {
     /// `--supervise <program> [args…]`: a program the launcher runs and restarts (its path and arguments). It comes
     /// only from the command line, never from the network.
     pub supervise: Option<Vec<String>>,
+    /// The folder for the saved state (`--data-dir`, or [`Config::data_dir_or`] with the environment's). `None`:
+    /// nothing is saved. Like `supervise`, never from the network.
+    pub data_dir: Option<PathBuf>,
+}
+
+impl Config {
+    /// The data directory: `--data-dir`, else the `KESHERD_DATA_DIR` value (an empty one counts as not set).
+    pub fn data_dir_or(&self, env_dir: Option<OsString>) -> Result<Option<PathBuf>, String> {
+        match (&self.data_dir, env_dir.filter(|d| !d.is_empty())) {
+            (Some(d), _) => Ok(Some(d.clone())),
+            (None, Some(d)) => absolute_dir(d.into()).map(Some).map_err(|e| format!("{DATA_DIR_ENV}: {e}")),
+            (None, None) => Ok(None),
+        }
+    }
 }
 
 /// The usage text.
-pub const USAGE: &str = "kesherd [--port N] [--host 127.0.0.1] [--heartbeat-secs N] [--supervise <program> [args…]] | --print-spec | --version | --help\n\
+pub const USAGE: &str = "kesherd [--port N] [--host 127.0.0.1] [--heartbeat-secs N] [--data-dir <folder>] [--supervise <program> [args…]] | --print-spec | --version | --help\n\
 The token comes from KESHERD_TOKEN (required, at least 16 characters, never printed). The port: --port, else KESHERD_PORT, else 7429.\n\
+--data-dir (else KESHERD_DATA_DIR) is a full path; the launcher's restart count is kept there. Without it nothing is saved.\n\
 --supervise takes everything after it as the program and its arguments (put it last); the launcher restarts it after an error exit and /v1/status shows the restarts.";
 
 fn parse_port(v: &str) -> Result<u16, String> {
@@ -42,12 +59,22 @@ fn parse_port(v: &str) -> Result<u16, String> {
     }
 }
 
+/// A relative path would depend on where kesherd was started, so only a full path is taken.
+fn absolute_dir(dir: PathBuf) -> Result<PathBuf, String> {
+    if dir.is_absolute() {
+        Ok(dir)
+    } else {
+        Err(format!("the data directory must be a full path: {}", dir.display()))
+    }
+}
+
 /// Reads the command line (without the program name) and the `KESHERD_PORT` value.
 pub fn parse_args(args: &[String], env_port: Option<&str>) -> Result<Command, String> {
     let mut port: Option<u16> = None;
     let mut host = IpAddr::V4(Ipv4Addr::LOCALHOST);
     let mut heartbeat_secs = DEFAULT_HEARTBEAT_SECS;
     let mut supervise: Option<Vec<String>> = None;
+    let mut data_dir: Option<PathBuf> = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut value = |name: &str| it.next().cloned().ok_or_else(|| format!("{name} needs a value"));
@@ -69,6 +96,7 @@ pub fn parse_args(args: &[String], env_port: Option<&str>) -> Result<Command, St
                     _ => return Err(format!("--heartbeat-secs takes 1-300: {v}")),
                 };
             }
+            "--data-dir" => data_dir = Some(absolute_dir(value("--data-dir")?.into())?),
             "--supervise" => {
                 let rest: Vec<String> = it.by_ref().cloned().collect();
                 if rest.first().is_none_or(|p| p.trim().is_empty()) {
@@ -84,7 +112,7 @@ pub fn parse_args(args: &[String], env_port: Option<&str>) -> Result<Command, St
         (None, Some(p)) => parse_port(p).map_err(|e| format!("{PORT_ENV}: {e}"))?,
         (None, None) => DEFAULT_PORT,
     };
-    Ok(Command::Serve(Config { addr: SocketAddr::new(host, port), heartbeat_secs, supervise }))
+    Ok(Command::Serve(Config { addr: SocketAddr::new(host, port), heartbeat_secs, supervise, data_dir }))
 }
 
 #[cfg(test)]
@@ -135,6 +163,20 @@ mod tests {
         assert_eq!(c.supervise, None);
         assert!(parse_args(&args(&["--supervise"]), None).is_err());
         assert!(parse_args(&args(&["--supervise", " "]), None).is_err());
+    }
+
+    #[test]
+    fn data_dir_from_flag_then_env_and_only_a_full_path() {
+        let (one, two) = (std::env::temp_dir().join("one"), std::env::temp_dir().join("two"));
+        let Command::Serve(c) = parse_args(&args(&["--data-dir", one.to_str().unwrap()]), None).unwrap() else { panic!() };
+        assert_eq!(c.data_dir_or(Some(two.clone().into())), Ok(Some(one)));
+        let Command::Serve(c) = parse_args(&[], None).unwrap() else { panic!() };
+        assert_eq!(c.data_dir_or(Some(two.clone().into())), Ok(Some(two)));
+        assert_eq!(c.data_dir_or(Some("".into())), Ok(None));
+        assert_eq!(c.data_dir_or(None), Ok(None));
+        assert!(c.data_dir_or(Some("state".into())).is_err());
+        assert!(parse_args(&args(&["--data-dir", "state"]), None).is_err());
+        assert!(parse_args(&args(&["--data-dir"]), None).is_err());
     }
 
     #[test]
