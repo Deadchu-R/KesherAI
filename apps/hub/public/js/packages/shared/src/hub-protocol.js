@@ -91,7 +91,7 @@ export const HUB_LIMITS = {
 export function cleanDeviceKind(x) {
     return x === "phone" || x === "claude-chat" || x === "companion" ? x : "pc";
 }
-const SEALED_KINDS = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "relays", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "taskchat_partial", "research_part", "research_outbox", "research_lease", "companion_cmd", "companion_result"];
+const SEALED_KINDS = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "relays", "providers", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "taskchat_partial", "research_part", "research_outbox", "research_lease", "companion_cmd", "companion_result"];
 /** The opt-in a new PC starts with. */
 export const DEFAULT_OPT_IN = { appear: true, acceptTasks: false, acceptLocal: false, acceptAntigravity: false, reportLinks: false, reportActivity: false, reportFileNames: false, connector: false };
 const EXECUTORS = ["auto", "claude-cloud", "pc-local", "pc-antigravity", "pc-any"];
@@ -166,6 +166,7 @@ export const BODY_FOR_KIND = {
     ask_note: "ask_note",
     board: "board",
     relays: "relays",
+    providers: "providers",
     quotas: "quotas",
     claude_work: "claude_work",
     connector_query: "connector_query",
@@ -256,7 +257,7 @@ export function cleanAgents(x, reportLinks) {
  * @returns Seconds, at least 60.
  */
 export function ttlFor(kind, asked) {
-    const max = kind === "approval_request" || kind === "approval_answer" || kind === "approvals" || kind === "board" || kind === "command" || kind === "command_result" || kind === "ask_note" || kind === "relays" || kind === "quotas" || kind === "claude_work" || kind === "taskchat" || kind === "taskchat_answer" ? HUB_LIMITS.approvalTtl : kind === "connector_query" || kind === "connector_answer" || kind === "taskchat_partial" ? 60 : kind === "companion_cmd" || kind === "companion_result" ? 300 : HUB_LIMITS.maxTtl;
+    const max = kind === "approval_request" || kind === "approval_answer" || kind === "approvals" || kind === "board" || kind === "command" || kind === "command_result" || kind === "ask_note" || kind === "relays" || kind === "providers" || kind === "quotas" || kind === "claude_work" || kind === "taskchat" || kind === "taskchat_answer" ? HUB_LIMITS.approvalTtl : kind === "connector_query" || kind === "connector_answer" || kind === "taskchat_partial" ? 60 : kind === "companion_cmd" || kind === "companion_result" ? 300 : HUB_LIMITS.maxTtl;
     const n = typeof asked === "number" && Number.isFinite(asked) ? Math.floor(asked) : HUB_LIMITS.defaultTtl;
     return Math.max(60, Math.min(max, n));
 }
@@ -458,6 +459,8 @@ export function parseSealedBody(x, kind) {
         }
         case "relays":
             return { type: "relays", keys: cleanRelayKeys(b.keys), at: num(b.at) };
+        case "providers":
+            return Array.isArray(b.items) ? { type: "providers", items: cleanHubProviders(b.items), at: num(b.at) } : null;
         case "quotas":
             return Array.isArray(b.items) ? { type: "quotas", items: cleanProviderQuotas(b.items), at: num(b.at) } : null;
         case "claude_work":
@@ -878,4 +881,44 @@ export function syncPinger(send, o = {}) {
             held = undefined;
         },
     };
+}
+/** How many providers one `providers` message carries. */
+export const HUB_PROVIDERS_MAX = 20;
+/**
+ * Checks the providers of a sealed `providers` message: a safe id, an https address (a key is never sent to plain
+ * http), a key; anything else is dropped.
+ *
+ * @param items - Untrusted list.
+ * @returns At most {@link HUB_PROVIDERS_MAX} well-formed providers.
+ */
+export function cleanHubProviders(items) {
+    const out = [];
+    if (!Array.isArray(items))
+        return out;
+    for (const raw of items) {
+        if (out.length >= HUB_PROVIDERS_MAX)
+            break;
+        if (!raw || typeof raw !== "object")
+            continue;
+        const p = raw;
+        const id = typeof p.id === "string" ? p.id : "";
+        const apiKey = typeof p.apiKey === "string" ? p.apiKey.trim() : "";
+        if (!/^[a-z0-9-]{1,40}$/.test(id) || apiKey.length < 8 || apiKey.length > 500 || /\s/.test(apiKey) || out.some((o) => o.id === id))
+            continue;
+        let baseUrl;
+        if (typeof p.baseUrl === "string" && p.baseUrl) {
+            try {
+                const u = new URL(p.baseUrl);
+                if (u.protocol !== "https:" || u.username || u.password || p.baseUrl.length > 200)
+                    continue;
+                baseUrl = p.baseUrl.replace(/\/$/, "");
+            }
+            catch {
+                continue;
+            }
+        }
+        const name = (typeof p.name === "string" && p.name.trim() ? p.name.trim() : id).slice(0, 80);
+        out.push({ id, type: p.type === "anthropic" ? "anthropic" : "openai-compatible", name, ...(baseUrl ? { baseUrl } : {}), apiKey });
+    }
+    return out;
 }

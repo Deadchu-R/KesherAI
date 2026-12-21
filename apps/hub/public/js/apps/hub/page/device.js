@@ -5,7 +5,8 @@
  * their results here in the browser ("the tasks and history are kept on your phone"). Same protocol and sealing code
  * as the PC and the phone app (`packages/shared/src/hub-*.ts`, compiled with this page).
  */
-import { generateHubKeys, keyFingerprint, openEnvelope, randomB64url, ReplayGuard, sealMessage } from "../../../packages/shared/src/hub-crypto.js";
+import { applyPcSnapshot, handToApp } from "../../../packages/shared/src/phone-providers.js";
+import { generateHubKeys, keyFingerprint, openEnvelope, openOwn, randomB64url, ReplayGuard, sealMessage, sealToSelf } from "../../../packages/shared/src/hub-crypto.js";
 import { CompanionDesk } from "./companion.js";
 import { dropLocalPush } from "./push.js";
 import { get, put } from "./kv.js";
@@ -20,6 +21,10 @@ import { rememberDirect } from "./direct.js";
 import { makeTransports, pairChannel } from "../../../packages/shared/src/relay-transport.js";
 import { countUse, RELAY_PATH_LABELS, RelayRouter } from "../../../packages/shared/src/relay-failover.js";
 import { hubStart, keepPcs, rememberedPresence, useRemembered } from "../../../packages/shared/src/hub-offline.js";
+/** The phone app's native part that keeps the PC's providers in secure storage, when this page runs inside the app. */
+function appProviders() {
+    return globalThis.Capacitor?.Plugins?.KesherNotify;
+}
 /** The timeline words for an inbox task's states. */
 const INBOX_LABEL = {
     waiting: { he: "ממתין", en: "Waiting" },
@@ -141,11 +146,44 @@ export class HubDevice {
         catch {
             // IndexedDB blocked (some private windows): the page still works for signing in and managing.
         }
+        // An unpair whose wipe of the phone's secure storage failed is finished before anything else.
+        await this.retryWipe();
         if (this.ident) {
             this.connect();
             this.keptPcKeys = (await get("pcKeys").catch(() => undefined)) ?? {};
             void this.syncRelays();
+            void this.handProvidersToApp();
         }
+    }
+    /**
+     * Erases the PC's keys from the app's secure storage; the "wipe pending" flag (kv `wipePending`) stays until the app
+     * confirmed, so a failed wipe is retried on the next page load. No app: nothing to wipe, the flag just goes.
+     */
+    async retryWipe() {
+        if (!(await get("wipePending").catch(() => undefined)))
+            return;
+        // Paired again since: the keys in the app now belong to the new pairing, so the old wipe must not run (flag dropped).
+        if (this.ident) {
+            await put("wipePending", undefined).catch(() => undefined);
+            return;
+        }
+        const bridge = appProviders();
+        if (!bridge || (await handToApp(bridge, undefined)))
+            await put("wipePending", undefined).catch(() => undefined);
+    }
+    /**
+     * Inside the phone app: opens the PC's providers kept on this browser (sealed to its own key) and hands them to the
+     * app, which keeps them in the phone's secure storage (the Android Keystore). A plain browser has no app, so it
+     * does nothing. Never logs a key.
+     */
+    async handProvidersToApp() {
+        const bridge = appProviders();
+        const id = this.ident;
+        if (!bridge || !id)
+            return;
+        const kept = await get("providers").catch(() => undefined);
+        const body = kept ? await openOwn(kept.env, id).catch(() => undefined) : undefined;
+        await handToApp(bridge, body?.type === "providers" ? applyPcSnapshot(undefined, body.items, body.at).next : undefined, body?.type === "providers" ? body.at : (await get("providersAt").catch(() => undefined)) || undefined);
     }
     /**
      * The devices to show and route to: the hub's live presence, or, while the hub cannot be reached (opened while it is
@@ -338,6 +376,8 @@ export class HubDevice {
     async forget() {
         await dropLocalPush();
         this.stop();
+        // Before anything is cleared: if the wipe below fails, the next page load finishes it (retryWipe).
+        await put("wipePending", true).catch(() => undefined);
         this.ident = undefined;
         this.livePresence = [];
         this.keptPcKeys = {};
@@ -349,6 +389,11 @@ export class HubDevice {
         await put("pcKeys", undefined).catch(() => undefined);
         // The backup relays' keys go too (a revoked or forgotten browser keeps nothing of the pairing), and they close.
         await put("relays", undefined).catch(() => undefined);
+        await put("providers", undefined).catch(() => undefined);
+        await put("providersAt", undefined).catch(() => undefined);
+        await put("providersPin", undefined).catch(() => undefined);
+        // Unpaired: the keys leave the phone's secure storage too (retried at the next load when it fails).
+        await this.retryWipe();
         void this.syncRelays();
         this.pcKeysText = "";
         this.changed();
@@ -743,6 +788,58 @@ export class HubDevice {
         return true;
     }
     /**
+     * The PC's cloud providers (sealed to this browser, so the hub never saw a key): kept in this browser's IndexedDB
+     * (kv `providers`, sealed to this browser's own key), the newest wins; an empty list forgets them. Only a PC may send them. Inside the phone app they are also
+     * handed to the app's secure storage, which its chat reads (phone-providers.ts).
+     *
+     * @param from - The PC (its envelope opened with its key).
+     * @param items - The checked providers.
+     * @param at - When the PC sent them (ms).
+     */
+    onProviders(from, items, at) {
+        // One at a time: two messages in flight must not both pass the `at` check and then write the older one last.
+        const run = this.providersQueue.then(() => this.onProvidersNow(from, items, at));
+        this.providersQueue = run.catch(() => undefined);
+        return run;
+    }
+    /** Tail of the onProviders chain. */
+    providersQueue = Promise.resolve();
+    async onProvidersNow(from, items, at) {
+        const sender = this.presence.find((d) => d.id === from);
+        if (sender ? sender.kind !== "pc" : !this.keptPcKeys[from])
+            return;
+        // Only the PC pinned at the first providers message (its id and public key) may send or wipe; presence is hub-supplied,
+        // so a different key under the same id, or another PC, is ignored (no wipe either).
+        const key = this.pcKey(from);
+        const pin = await get("providersPin").catch(() => undefined);
+        if (pin ? pin.from !== from || pin.publicKey !== key : !key)
+            return;
+        // The newest `at` ever accepted is kept even after a wipe (the empty list too), so an old sealed message replayed later is refused.
+        const last = (await get("providersAt").catch(() => undefined)) ?? 0;
+        if (typeof at !== "number" || !Number.isFinite(at) || at <= last)
+            return;
+        // A time far ahead of this phone's clock would become the tombstone and lock every later snapshot out: refused.
+        // (Unpairing and pairing again clears providersAt, so a wrong pin is recoverable that way.)
+        if (at > Date.now() + 86_400_000)
+            return;
+        const old = await get("providers").catch(() => undefined);
+        if (old && old.at > at)
+            return;
+        const id = this.ident;
+        // Sealed to this browser's own key (the one that never leaves it), so a copy of the browser profile alone has no keys.
+        const kept = items.length && id ? await sealToSelf(id.deviceId, "providers", { type: "providers", items, at }, id).catch(() => undefined) : undefined;
+        if (items.length && !kept)
+            return;
+        if (!pin && key)
+            await put("providersPin", { from, publicKey: key }).catch(() => undefined);
+        await put("providersAt", at).catch(() => undefined);
+        await put("providers", kept ? { from, at, env: kept } : undefined).catch(() => undefined);
+        // The app (when this page runs in it) keeps them in secure storage, or erases them on the empty list (the time stays as its tombstone).
+        const next = applyPcSnapshot(undefined, items, at).next;
+        await handToApp(appProviders(), next, at);
+        this.changed();
+    }
+    /**
      * The backup relays' keys from a paired PC (sealed to this browser, so the hub never saw them): kept in this
      * browser's IndexedDB (kv `relays`), the newest wins; empty keys forget them. Only a PC may send them.
      *
@@ -820,6 +917,8 @@ export class HubDevice {
             return this.onInboxTask(env.from, body);
         if (body.type === "relays")
             return this.onRelayKeys(env.from, body.keys, body.at);
+        if (body.type === "providers")
+            return this.onProviders(env.from, body.items, body.at);
         const task = "taskId" in body ? this.tasks.find((t) => t.taskId === body.taskId && !t.inbox) : undefined;
         if (!task)
             return;
