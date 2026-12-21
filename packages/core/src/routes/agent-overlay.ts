@@ -26,7 +26,7 @@ export async function agentOverlayRoutes(app: FastifyInstance, s: KesherServices
     const sw = s.selfWork?.current;
     if (sw && sw.status === "running") runs.push({ kind: "selfwork", id: sw.id, title: `עבודה עצמית: ${sw.goal}`, executor: "המודל המקומי", startedAt: sw.startedAt });
     const cur = s.controlTasks?.current();
-    if (cur && (cur.status === "running" || cur.status === "needs-you")) runs.push({ kind: "computer", id: cur.id, title: `שליטה במחשב: ${cur.goal}`, executor: cur.planner === "local" ? "המודל המקומי" : "Gemini", startedAt: cur.startedAt, ...(cur.status === "needs-you" ? { waiting: true } : {}) });
+    if (cur && (cur.status === "running" || cur.status === "needs-you")) runs.push({ kind: "computer", id: cur.id, title: `שליטה במחשב: ${cur.goal}`, executor: cur.planner === "local" ? "המודל המקומי" : "Gemini", startedAt: cur.startedAt, ...(cur.status === "needs-you" ? { waiting: true } : {}), ...(cur.overlay?.phase ? { phase: cur.overlay.phase } : {}) });
     return { enabled: enabled(), paused: !!s.config.taskInbox.paused && runs.length === 0, runs, autoMinSec: s.config.agentOverlayAutoMin ?? 0, pcMin: !!s.config.agentOverlayPcMin };
   };
 

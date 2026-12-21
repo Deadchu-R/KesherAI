@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { agentBarOn, agentOverlayView, overlayMode, type AgentOverlayFrame, type OverlayMode } from "@kesher/shared";
+import { agentBarOn, agentOverlayView, overlayMode, overlayPhaseLabel, type AgentOverlayFrame, type OverlayMode } from "@kesher/shared";
 import { api } from "./api";
 import { startPolling } from "./poll";
 import { getLocale, he$ } from "./i18n";
@@ -98,7 +98,7 @@ export function AgentOverlayBar() {
               <span className="ao-dot" aria-hidden="true" />
               <span className="ao-txt">
                 <span className="ao-t" dir="auto">{r.title}</span>
-                <span className="ao-meta small muted"><bdi>{r.executor}</bdi> · <bdi>{r.elapsed}</bdi></span>
+                <span className="ao-meta small muted"><bdi>{r.executor}</bdi> · <bdi>{r.elapsed}</bdi>{r.phase && <> · <span className="ao-phase">{L(overlayPhaseLabel(r.phase).he, overlayPhaseLabel(r.phase).en)}</span></>}</span>
               </span>
               <button type="button" className="ao-stop" onClick={() => act("/api/agent-overlay/stop", { kind: r.kind, id: r.id })} aria-label={`${L("עצור", "Stop")}: ${r.title}`}>■ {L("עצור", "Stop")}</button>
             </div>

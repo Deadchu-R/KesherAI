@@ -16,6 +16,7 @@
 .ao-run { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .ao-txt { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .ao-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 1.3; }
+.ao-phase { font-weight: 600; }
 .ao-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ao-foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
 .ao-bar .ao-stop { flex: none; min-height: 28px; padding: 2px var(--sp-2); font-size: 0.8rem; white-space: nowrap; }

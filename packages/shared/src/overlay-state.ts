@@ -118,3 +118,46 @@ export function overlayCursorAt(state: OverlayState, elapsedMs: number): Overlay
   const t = elapsedMs / durationMs;
   return { x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t };
 }
+
+// ---------------------------------------------------------------------------
+// Phase: what the computer-control task is doing right now (for the bar and the phone)
+// ---------------------------------------------------------------------------
+
+/** What a computer-control run is doing now: nothing, moving the cursor, clicking, typing, or waiting for the person. */
+export type OverlayPhase = "idle" | "moving" | "clicking" | "typing" | "waiting";
+
+/**
+ * The phase for a planned step's action (`do`). Waiting for the person wins over everything.
+ *
+ * @param action - The step's `do` ("click", "type", "scroll", ...), or undefined between steps.
+ * @param waiting - The task asks the person (status "needs-you").
+ * @returns The phase.
+ */
+export function overlayPhaseOf(action: string | undefined, waiting = false): OverlayPhase {
+  if (waiting || action === "ask") return "waiting";
+  switch (action) {
+    case "click":
+    case "invoke":
+    case "open_app":
+      return "clicking";
+    case "type":
+    case "set_value":
+    case "key":
+      return "typing";
+    case "scroll":
+      return "moving";
+    default:
+      return "idle";
+  }
+}
+
+/** The short label of a phase, Hebrew then English ("" for idle). */
+export function overlayPhaseLabel(phase: OverlayPhase | undefined): { he: string; en: string } {
+  switch (phase) {
+    case "moving": return { he: "זז", en: "moving" };
+    case "clicking": return { he: "לוחץ", en: "clicking" };
+    case "typing": return { he: "מקליד", en: "typing" };
+    case "waiting": return { he: "מחכה לך", en: "waiting for you" };
+    default: return { he: "", en: "" };
+  }
+}

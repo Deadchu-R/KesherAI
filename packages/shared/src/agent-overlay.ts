@@ -7,6 +7,8 @@
  * Not the same as packages/core/src/overlay-state.ts, which is the cursor/caption overlay of one computer-control task.
  */
 
+import type { OverlayPhase } from "./overlay-state.js";
+
 /** What is acting: self-work, a task-inbox run, or a computer-control task. */
 export type OverlayRunKind = "selfwork" | "task" | "computer";
 
@@ -25,6 +27,8 @@ export interface OverlayRunFrame {
   display?: string;
   /** The run waits for the person (a computer-control task asking "needs you"): the overlay opens by itself. */
   waiting?: boolean;
+  /** What a computer-control run does now (moving, clicking, typing, waiting for the person); absent = idle or not a computer run. */
+  phase?: OverlayPhase;
 }
 
 /** What `/api/agent-overlay` returns. */
@@ -55,6 +59,8 @@ export interface OverlayRow {
   display?: string;
   /** Waits for the person. */
   waiting?: boolean;
+  /** What a computer-control run does now. */
+  phase?: OverlayPhase;
 }
 
 /** The overlay's view model. */
@@ -139,6 +145,7 @@ export function agentOverlayView(f: AgentOverlayFrame | undefined, now: number):
     elapsed: elapsedText(now - r.startedAt),
     ...(r.display ? { display: r.display } : {}),
     ...(r.waiting ? { waiting: true } : {}),
+    ...(r.phase && r.phase !== "idle" ? { phase: r.phase } : {}),
   }));
   const visible = !!f?.enabled && runs.length > 0;
   const n = runs.length;

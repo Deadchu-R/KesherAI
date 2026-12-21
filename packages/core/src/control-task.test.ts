@@ -168,6 +168,7 @@ test("computer control's own always-ask becomes a question; a UAC window waits f
   assert.match(waiting.question ?? "", /delete files/);
   assert.equal(waiting.overlay?.caption, "keys delete");
   assert.equal(waiting.overlay?.bubble?.text, waiting.question);
+  assert.equal(waiting.overlay?.phase, "waiting");
   assert.equal(tasks.answer(id, "yes", "stale-bubble"), false);
   assert.ok(waiting.overlay?.bubble?.id);
   assert.equal(tasks.answer(id, "no, leave it", waiting.overlay.bubble.id), true);
