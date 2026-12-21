@@ -1275,6 +1275,8 @@ export class ConversationManager {
       runOn: () => this.deps.library.summary(id)?.runOn,
       // The default noise filter of command output (Settings › Models › model team; unset = light).
       outputFilter: () => this.deps.config.chat?.outputFilter,
+      // Ask before sensitive steps after reading third-party content (Settings: off unless turned on).
+      taintGuard: () => this.deps.config.chat?.taintGuard === true,
       // A blocked page once more through Tor, when it is installed and the chat did not switch it off.
       viaTor: () => {
         const tor = this.deps.tor;
