@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { KesherdLauncher, RestartBackoff, findKesherd, kesherdArgs, kesherdCandidates, kesherdEnv, kesherdFileName, newKesherdToken, type KesherdChild } from "./kesherd-launch.js";
@@ -155,4 +156,16 @@ test("launcher: a clean exit is not restarted; a stop during the start spawns no
   await p;
   assert.equal(g.spawned.length, 0);
   assert.equal(g.l.state, "stopped");
+});
+
+test("the installer packs kesherd where the app looks for it, and the release workflow builds it there", () => {
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { build: { extraResources: { from: string; to: string }[] } };
+  const entry = pkg.build.extraResources.find((r) => r.from === "kesherd");
+  assert.ok(entry, "kesherd is in extraResources");
+  for (const platform of ["win32", "linux"] as const) {
+    const looked = kesherdCandidates({ packaged: true, resourcesPath: "res", root: "root", platform });
+    assert.ok(looked.includes(join("res", entry.to, kesherdFileName(platform))));
+  }
+  const release = readFileSync(new URL("../../../.github/workflows/release.yml", import.meta.url), "utf8");
+  assert.ok(release.includes('OUT="apps/desktop/kesherd/$EXE"'));
 });

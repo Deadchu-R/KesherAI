@@ -53,6 +53,10 @@
         "to": "native"
       },
       {
+        "from": "kesherd",
+        "to": "kesherd"
+      },
+      {
         "from": "../../tools/lipsync",
         "to": "lipsync"
       },

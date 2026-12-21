@@ -62,15 +62,29 @@ With a data directory (`--data-dir <full path>`, else `KESHERD_DATA_DIR`) kesher
 ## CI
 `.github/workflows/kesherd.yml` runs `cargo test` and `cargo clippy --all-targets -- -D warnings` in `apps/kesherd`
 on Ubuntu and Windows, only when a file under `apps/kesherd` or that workflow changes. It is a separate workflow, not
-a job in `ci.yml`, because the release waits for all of `ci.yml`: the release path is unchanged. Both
-runner images have the C compiler that the bundled SQLite needs.
+a job in `ci.yml`, because the release waits for all of `ci.yml`. Both runner images have the C compiler that the
+bundled SQLite needs.
+
+## In the installers
+`release.yml` (step "Build the background service (kesherd)") builds it on each release system, Windows x64 and Linux
+x64, into `apps/desktop/kesherd/`, and `extraResources` in `apps/desktop/package.json` packs that folder as
+`resources/kesherd/`. It is still off by default; the installed app grows by about 2.5 MB.
+- **A failure never stops a release and never packs a bad file** (like the disk scanner): the copy to be packed has to
+  start on the runner and print the same contract as `rpc-v1.json`; otherwise it is removed, the run shows the warning
+  "kesherd is not in this installer", and the app says `kesherd: not running`.
+- **Windows:** the C runtime is compiled in (`crt-static`), so no Visual C++ runtime is needed.
+- **Linux:** built on the runner's Ubuntu, so it needs that system's glibc: 2.39 today (Ubuntu 24.04, Debian 13).
+  On an older system it does not start; the rest of the app is not affected.
+- **macOS:** the release has no macOS build now. The step has no system condition, so it also runs if one comes back.
 
 ## What is left
 1. More in the saved state, as areas move into kesherd (the first slice holds only the launcher's totals).
-2. Shipping the program in the installers (the app starts it once it is in `resources/`).
-3. A WebSocket beside the server-sent events, for two-way messages.
-4. Moving work into kesherd one area at a time (the server, the agent, the engines, tasks, storage, hub links).
-5. Shipping kesherd in the release build; until then only a developer copy with a built kesherd starts it.
+2. A check on a real installer: `resources/kesherd/` is there and the setting starts it (Windows and Linux).
+3. The Windows installer closes `KesherAI.exe` only. If the app was ended by force, a kesherd it left running keeps
+   `kesherd.exe` in use and can block an update: end it in the installer too, before the setting is offered widely.
+4. A Linux build for systems with an older glibc (an older build system or a static musl build).
+5. A WebSocket beside the server-sent events, for two-way messages.
+6. Moving work into kesherd one area at a time (the server, the agent, the engines, tasks, storage, hub links).
 
 ## How to run
 ```sh

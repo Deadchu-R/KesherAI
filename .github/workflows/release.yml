@@ -139,6 +139,26 @@ jobs:
           cargo build --release --locked --manifest-path packages/companion/native/Cargo.toml
           if ($LASTEXITCODE) { exit 1 }
           Copy-Item packages/companion/native/target/release/kesher-tray.exe packages/companion/dist/
+      # The background service kesherd (Rust, apps/kesherd, docs/KESHERD.md), packed into kesherd/ on every system; its
+      # tests run in kesherd.yml. A problem here never stops a release: the service is off by default, and without the
+      # file the app says "kesherd: not running". Only a program that starts on this runner is packed: otherwise the
+      # file is removed and the run shows a warning.
+      - name: Build the background service (kesherd)
+        continue-on-error: true
+        timeout-minutes: 15
+        shell: bash
+        env:
+          # Windows: the C runtime goes into the file, so it runs on a PC without the Visual C++ runtime.
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          EXE=kesherd; if [ "$RUNNER_OS" = "Windows" ]; then EXE=kesherd.exe; fi
+          OUT="apps/desktop/kesherd/$EXE"
+          trap 'rm -f "$OUT"; echo "::warning title=kesherd is not in this installer::Building or checking kesherd failed on $RUNNER_OS."' ERR
+          cargo build --locked --release --manifest-path apps/kesherd/Cargo.toml
+          cp "apps/kesherd/target/release/$EXE" "$OUT"
+          # The packed copy starts and speaks this version's contract.
+          "$OUT" --print-spec > "$RUNNER_TEMP/kesherd-spec.json"
+          cmp "$RUNNER_TEMP/kesherd-spec.json" apps/kesherd/rpc-v1.json
       # The Google sign-in client comes from the repository's secrets, so it is in the app but never in the source.
       - name: Add the Google and GitHub sign-in clients
         env:
