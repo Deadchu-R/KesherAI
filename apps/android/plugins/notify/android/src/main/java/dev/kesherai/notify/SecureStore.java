@@ -56,6 +56,16 @@ final class SecureStore {
     }
 
     /**
+     * Whether the store can be read now (the Keystore works): lets a caller tell "nothing stored" from "cannot read".
+     *
+     * @param c - Any context.
+     * @return true when {@link #get} reads for real.
+     */
+    static synchronized boolean ready(Context c) {
+        return load(c) != null;
+    }
+
+    /**
      * Sets (or, with an empty value, removes) one secret and writes the store at once.
      *
      * @param c - Any context.

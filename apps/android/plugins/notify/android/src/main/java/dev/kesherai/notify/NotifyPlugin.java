@@ -165,6 +165,133 @@ public class NotifyPlugin extends Plugin {
     private boolean bridgeApplied;
 
     /**
+     * { origin: "https://hub.example.com" }: the owner's hub page may use the app's native parts, and may hand the
+     * PC's providers over ({@link #providersPcSet}). Only the app's own home screen may set it.
+     */
+    @PluginMethod
+    public void allowHub(PluginCall call) {
+        String origin = RemoteBridge.origin(call.getString("origin", ""));
+        getActivity().runOnUiThread(() -> {
+            String page = getBridge().getWebView().getUrl();
+            if (origin == null || !isOwnPage(page)) {
+                call.reject("Only the app's own screen can choose the hub.");
+                return;
+            }
+            Prefs.of(getContext()).edit().putString(RemoteBridge.HUB_PREF, origin).apply();
+            call.resolve();
+            getBridge().getWebView().post(() -> {
+                String error = RemoteBridge.apply(getBridge());
+                if (error != null) android.util.Log.w("KesherNotify", "bridge: " + error);
+            });
+        });
+    }
+
+    /** Whether the page is the app's own (its local screens), not a computer's or the hub's. */
+    private boolean isOwnPage(String page) {
+        String own = getBridge().getScheme() + "://" + getBridge().getHost();
+        return page != null && own.equals(RemoteBridge.origin(page));
+    }
+
+    /** Whether the page is the owner's hub page (the origin cloud.html chose with allowHub). */
+    private boolean isHubPage(String page) {
+        String hub = Prefs.of(getContext()).getString(RemoteBridge.HUB_PREF, "");
+        return page != null && hub != null && !hub.isEmpty() && hub.equals(RemoteBridge.origin(page));
+    }
+
+    /** One thread for every secure-store step, so calls apply in the order they were made (a set then a wipe never swaps). */
+    private final java.util.concurrent.ExecutorService secureExec = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    /** The newest snapshot time (ms) kept next to providers_pc: an older PC message is refused, even after a wipe. */
+    private long pcAt() {
+        try {
+            String v = SecureStore.get(getContext(), "providers_pc_at");
+            return v == null || v.isEmpty() ? 0 : Long.parseLong(v);
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    /** Runs a secure-storage step off the main thread (the Keystore store blocks), for the app's own page, or also the hub's page. */
+    private void secure(PluginCall call, boolean hubMayCall, java.util.function.Function<Void, com.getcapacitor.JSObject> work) {
+        getActivity().runOnUiThread(() -> {
+            String page = getBridge().getWebView().getUrl();
+            if (!(isOwnPage(page) || (hubMayCall && isHubPage(page)))) {
+                call.reject("This page may not use the stored providers.");
+                return;
+            }
+            secureExec.execute(() -> {
+                com.getcapacitor.JSObject out = null;
+                try {
+                    out = work.apply(null);
+                } catch (Throwable t) {
+                    out = null;
+                }
+                if (out == null) call.reject("The phone's secure storage cannot be used.");
+                else call.resolve(out);
+            });
+        });
+    }
+
+    /** The PC's snapshot (JSON text; from the hub page) in the secure store. Never logged. */
+    @PluginMethod
+    public void providersPcSet(PluginCall call) {
+        String json = call.getString("json", "");
+        if (json == null || json.isEmpty() || json.length() > 60_000) {
+            call.reject("Nothing to keep.");
+            return;
+        }
+        long at;
+        try {
+            at = new org.json.JSONObject(json).optLong("at", 0);
+        } catch (Throwable t) {
+            call.reject("Nothing to keep.");
+            return;
+        }
+        secure(call, true, v -> {
+            if (at < pcAt()) return null; // an older snapshot than the newest seen (replay): refused
+            // The time first: if the second write fails, an old snapshot is left under a newer tombstone, never the reverse.
+            return SecureStore.put(getContext(), "providers_pc_at", String.valueOf(at)) && SecureStore.put(getContext(), "providers_pc", json) ? new com.getcapacitor.JSObject() : null;
+        });
+    }
+
+    /**
+     * Erases the PC's snapshot. With { at } (the PC turned the switch off) the time is kept as a tombstone, so an older
+     * snapshot cannot come back; without it (this phone was unpaired) everything of the PC's goes, tombstone included.
+     */
+    @PluginMethod
+    public void providersPcWipe(PluginCall call) {
+        long at = call.getData().optLong("at", 0);
+        secure(call, true, v -> {
+            if (at > 0 && at < pcAt()) return new com.getcapacitor.JSObject(); // older than what is kept: nothing to do
+            return SecureStore.put(getContext(), "providers_pc", "") && SecureStore.put(getContext(), "providers_pc_at", at > 0 ? String.valueOf(at) : "") ? new com.getcapacitor.JSObject() : null;
+        });
+    }
+
+    /** The phone's own providers (JSON text), from the app's own chat page only. */
+    @PluginMethod
+    public void providersOwnSet(PluginCall call) {
+        String json = call.getString("json", "");
+        if (json == null || json.length() > 60_000) {
+            call.reject("Too much to keep.");
+            return;
+        }
+        secure(call, false, v -> SecureStore.put(getContext(), "providers_own", json) ? new com.getcapacitor.JSObject() : null);
+    }
+
+    /** { pc, own }: both stored lists as JSON text ("" when none), for the app's own chat page only (never the hub's). */
+    @PluginMethod
+    public void providersGet(PluginCall call) {
+        secure(call, false, v -> {
+            if (!SecureStore.ready(getContext())) return null;
+            com.getcapacitor.JSObject o = new com.getcapacitor.JSObject();
+            o.put("pc", SecureStore.get(getContext(), "providers_pc"));
+            o.put("own", SecureStore.get(getContext(), "providers_own"));
+            return o;
+        });
+    }
+
+
+    /**
      * { origins: ["http://192.168.1.5:7420", …] }: the paired computers whose pages may use the app's native
      * parts. Only the app's own home screen may set this (a computer's page cannot add another origin).
      */

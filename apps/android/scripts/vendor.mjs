@@ -76,4 +76,14 @@ esbuild.buildSync({
   outfile: join(www, "phone-model.js"),
   logLevel: "warning",
 });
+// The providers the PC lends the phone: merge, migrate, parse (local.html keeps them in the Keystore store).
+esbuild.buildSync({
+  entryPoints: [join(here, "..", "providers-core.ts")],
+  bundle: true,
+  format: "iife",
+  minify: true,
+  target: "es2020",
+  outfile: join(www, "providers.js"),
+  logLevel: "warning",
+});
 console.log("vendor files copied to www/vendor");

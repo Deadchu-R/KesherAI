@@ -946,3 +946,207 @@ test("woke: a link that slept with the PC is closed to reconnect now; a live one
   r.client.woke();
   assert.equal(kills, 1, "a link silent since before the sleep is closed");
 });
+
+test("phone providers: only with the owner's switch on, sealed to online phones only, once per snapshot, forgotten when turned off", async (t) => {
+  const key = "sk-test-SECRETSECRETSECRET";
+  const list = [
+    { id: "openrouter", type: "openai-compatible" as const, name: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", apiKey: key },
+    { id: "bad", type: "openai-compatible" as const, name: "Plain http", baseUrl: "http://evil.example.com/v1", apiKey: key },
+  ];
+  const r = await rig({ providers: () => list });
+  r.s.providersPinOnFirstSend = true;
+  t.after(() => {
+    r.client.stop();
+    return r.done();
+  });
+  await r.client.pair();
+  for (let i = 0; i < 100 && !r.client.status().connected; i++) await wait(50);
+  const phone = await generateHubKeys(false);
+  const pcPub = await (await import("@kesher/shared")).importPrivateJwk(r.s.key!).then((k) => k.publicKey);
+  const presence = [
+    { id: "dphone", name: "Phone", kind: "phone", publicKey: phone.publicKey, online: true, busy: false, agents: [], optIn: {} },
+    { id: "dchat", name: "Claude", kind: "claude-chat", publicKey: phone.publicKey, online: true, busy: false, agents: [], optIn: {} },
+  ];
+  await r.client.onMessage(JSON.stringify({ t: "welcome", deviceId: "dpc", hubKey: "", paused: false, rotateDue: false, presence }));
+  const sentProviders = () => r.sent.filter((f) => f.t === "send" && (f.env as SealedEnvelope).kind === "providers").map((f) => f.env as SealedEnvelope);
+  await wait(100);
+  await r.client.sendProviders();
+  assert.equal(sentProviders().length, 0, "switch off: nothing goes");
+  r.s.sendProviders = true;
+  await r.client.sendProviders();
+  assert.deepEqual(sentProviders().map((e) => e.to), ["dphone"]);
+  assert.ok(!JSON.stringify(sentProviders()).includes("SECRETSECRET"), "the hub sees only ciphertext");
+  assert.ok(!JSON.stringify(r.client.status()).includes("SECRETSECRET"));
+  const body = (await openEnvelope(sentProviders()[0]!, phone.privateKey, pcPub)) as Extract<SealedBody, { type: "providers" }>;
+  assert.deepEqual(body.items.map((p) => p.id), ["openrouter"], "a plain-http address is dropped");
+  await r.client.sendProviders();
+  assert.equal(sentProviders().length, 1, "the same snapshot goes once per phone");
+  r.s.sendProviders = false;
+  await r.client.sendProviders();
+  assert.equal(sentProviders().length, 2);
+  const off = (await openEnvelope(sentProviders()[1]!, phone.privateKey, pcPub)) as Extract<SealedBody, { type: "providers" }>;
+  assert.deepEqual(off.items, [], "turning it off tells the phone to forget");
+});
+
+/** A connected rig with a PC key, a paired phone in presence and a list of providers (for the phone-providers tests). */
+async function providersRig(t: { after: (f: () => unknown) => void }) {
+  const key = "sk-test-SECRETSECRETSECRET";
+  const list = [{ id: "openrouter", type: "openai-compatible" as const, name: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", apiKey: key }];
+  let persisted = 0;
+  const r = await rig({ providers: () => list, persist: async () => void persisted++ });
+  t.after(() => {
+    r.client.stop();
+    return r.done();
+  });
+  r.s.providersPinOnFirstSend = true; // the old fallback; the strict default has its own test
+  await r.client.pair();
+  for (let i = 0; i < 100 && !r.client.status().connected; i++) await wait(50);
+  const phone = await generateHubKeys(false);
+  const entry = (id: string, publicKey: string, online = true) => ({ id, name: id, kind: "phone", publicKey, online, busy: false, agents: [], optIn: {} });
+  const welcome = (presence: unknown[]) => r.client.onMessage(JSON.stringify({ t: "welcome", deviceId: "dpc", hubKey: "", paused: false, rotateDue: false, presence }));
+  const presenceFrame = (presence: unknown[]) => r.client.onMessage(JSON.stringify({ t: "presence", presence }));
+  const sent = () => r.sent.filter((f) => f.t === "send" && (f.env as SealedEnvelope).kind === "providers").map((f) => f.env as SealedEnvelope);
+  return { r, phone, entry, welcome, presenceFrame, sent, persisted: () => persisted };
+}
+
+test("phone providers: a phone that was offline when the switch went off, or after a restart, is told to forget when it appears", async (t) => {
+  const x = await providersRig(t);
+  x.r.s.sendProviders = true;
+  await x.welcome([x.entry("dphone", x.phone.publicKey)]);
+  await wait(100);
+  assert.equal(x.sent().length, 1);
+  assert.deepEqual(x.r.s.providerPhones, [{ id: "dphone", publicKey: x.phone.publicKey }], "only an id and a public key are kept");
+  assert.ok(!JSON.stringify(x.r.s.providerPhones).includes("SECRET"));
+  // The switch goes off while the phone is offline: nothing can go, the marker stays.
+  x.r.s.sendProviders = false;
+  await x.presenceFrame([x.entry("dphone", x.phone.publicKey, false)]);
+  await wait(100);
+  assert.equal(x.sent().length, 1);
+  assert.equal(x.r.s.providerPhones.length, 1);
+  // A restart (a new client would have an empty memory): the marker is in the settings, so the phone is told on return.
+  (x.r.client as unknown as { providersSent: Map<string, string> }).providersSent.clear();
+  await x.presenceFrame([x.entry("dphone", x.phone.publicKey, true)]);
+  await wait(100);
+  assert.equal(x.sent().length, 2);
+  assert.deepEqual(x.r.s.providerPhones, [], "the marker goes once the empty list was sent");
+  await x.presenceFrame([x.entry("dphone", x.phone.publicKey, true)]);
+  await wait(50);
+  assert.equal(x.sent().length, 2, "nothing more once forgotten");
+});
+
+test("phone providers: the settings switch (setSendProviders) is in the status, saved, and sends or erases at once", async (t) => {
+  const x = await providersRig(t);
+  await x.welcome([x.entry("dphone", x.phone.publicKey)]);
+  await wait(50);
+  assert.equal(x.r.client.status().sendProviders, false, "off by default");
+  await x.r.client.setSendProviders(true);
+  await wait(100);
+  assert.equal(x.r.client.status().sendProviders, true);
+  assert.ok(x.persisted() > 0, "the choice is saved");
+  assert.equal(x.sent().length, 1);
+  await x.r.client.setSendProviders(false);
+  await wait(100);
+  assert.equal(x.r.client.status().sendProviders, false);
+  assert.equal(x.sent().length, 2, "turning it off sends the empty list, so the phone erases the keys");
+});
+
+test("phone providers: flipping the switch sends on the next beat, without waiting for a presence event", async (t) => {
+  const x = await providersRig(t);
+  await x.welcome([x.entry("dphone", x.phone.publicKey)]);
+  await wait(50);
+  assert.equal(x.sent().length, 0);
+  x.r.s.sendProviders = true;
+  x.r.client.beat();
+  await wait(100);
+  assert.equal(x.sent().length, 1, "on: sent promptly");
+  x.r.s.sendProviders = false;
+  x.r.client.beat();
+  await wait(100);
+  assert.equal(x.sent().length, 2, "off: the forget goes promptly");
+});
+
+test("phone providers: an unpaired phone is told to forget when online, queued when not; one gone from presence is dropped", async (t) => {
+  const x = await providersRig(t);
+  x.r.s.sendProviders = true;
+  const other = await generateHubKeys(false);
+  await x.welcome([x.entry("dphone", x.phone.publicKey), x.entry("dtwo", other.publicKey, false)]);
+  await wait(100);
+  assert.deepEqual(x.r.s.providerPhones.map((m) => m.id), ["dphone"], "the offline phone had nothing sent");
+  await x.r.client.forgetPhone("dphone");
+  assert.equal(x.sent().length, 2);
+  assert.deepEqual(x.r.s.providerPhones, []);
+  assert.equal(x.r.s.sendProviders, true, "the switch itself is untouched");
+  // Queued: forget for an offline phone keeps its marker until it returns.
+  x.r.s.providerPhones = [{ id: "dtwo", publicKey: other.publicKey }];
+  await x.r.client.forgetPhone("dtwo");
+  assert.equal(x.r.s.providerPhones.length, 1);
+  // Gone from presence: the pin is kept (a phone merely leaving presence does not drop it).
+  x.r.s.sendProviders = false;
+  await x.presenceFrame([x.entry("dphone", x.phone.publicKey)]);
+  await wait(100);
+  assert.deepEqual(x.r.s.providerPhones.map((m) => m.id), ["dtwo"]);
+});
+
+test("phone providers: strict default sends only to phones approved when the switch was turned on", async (t) => {
+  const x = await providersRig(t);
+  x.r.s.providersPinOnFirstSend = false;
+  const late = await generateHubKeys(false);
+  await x.welcome([x.entry("dphone", x.phone.publicKey)]);
+  await wait(50);
+  await x.r.client.setSendProviders(true);
+  await wait(100);
+  assert.equal(x.sent().length, 1);
+  assert.deepEqual(x.r.s.providerPhones, [{ id: "dphone", publicKey: x.phone.publicKey }]);
+  // A phone the hub adds later was not approved: no keys.
+  await x.presenceFrame([x.entry("dphone", x.phone.publicKey), x.entry("dlate", late.publicKey)]);
+  await wait(100);
+  assert.equal(x.sent().length, 1);
+  assert.ok(!x.r.s.providerPhones.some((m) => m.id === "dlate"));
+});
+
+test("phone providers: sent only to presence whose public key matches the one first used; a swapped key gets nothing", async (t) => {
+  const x = await providersRig(t);
+  x.r.s.sendProviders = true;
+  await x.welcome([x.entry("dphone", x.phone.publicKey)]);
+  await wait(100);
+  assert.equal(x.sent().length, 1);
+  const attacker = await generateHubKeys(false);
+  (x.r.client as unknown as { providersSent: Map<string, string> }).providersSent.clear();
+  await x.presenceFrame([x.entry("dphone", attacker.publicKey)]);
+  await wait(100);
+  assert.equal(x.sent().length, 1, "a different key for the same id gets no keys");
+  x.r.s.sendProviders = false;
+  await x.presenceFrame([x.entry("dphone", attacker.publicKey)]);
+  await wait(100);
+  assert.equal(x.sent().length, 1, "and no forget either (it would be sealed to the wrong key)");
+  assert.equal(x.r.s.providerPhones.length, 1);
+});
+
+test("phone providers: forgetting the pairing tells the phones that had keys first", async (t) => {
+  const x = await providersRig(t);
+  x.r.s.sendProviders = true;
+  await x.welcome([x.entry("dphone", x.phone.publicKey)]);
+  await wait(100);
+  await x.r.client.forget();
+  assert.equal(x.sent().length, 2);
+  assert.deepEqual(x.r.s.providerPhones, []);
+});
+
+test("phone providers: a reinstalled phone (same id, new key) gets nothing until the switch is turned off and on", async (t) => {
+  const x = await providersRig(t);
+  await x.r.client.setSendProviders(true);
+  await x.welcome([x.entry("dphone", x.phone.publicKey)]);
+  await wait(100);
+  assert.equal(x.sent().length, 1);
+  const fresh = await generateHubKeys(false);
+  await x.presenceFrame([x.entry("dphone", fresh.publicKey)]);
+  await wait(100);
+  assert.equal(x.sent().length, 1, "the new key is not sent to on its own");
+  await x.r.client.setSendProviders(false);
+  await wait(100);
+  assert.equal(x.sent().length, 1, "off sends no forget to the unapproved key");
+  await x.r.client.setSendProviders(true);
+  await wait(100);
+  assert.deepEqual(x.r.s.providerPhones.map((m: { publicKey: string }) => m.publicKey), [fresh.publicKey], "the current key is recorded");
+  assert.equal(x.sent().length, 2, "and the keys go to it");
+});

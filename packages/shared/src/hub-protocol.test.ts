@@ -257,3 +257,26 @@ test("claude_work: sessions are cleaned (links only to github commits, bad commi
   assert.equal(parseSealedBody({ type: "claude_work", sessions: "no", at: 1 }, "claude_work"), null);
   assert.equal(parseSealedBody({ type: "claude_work", sessions: [], at: 1 }, "quotas"), null);
 });
+
+test("cleanHubProviders keeps only safe ids, https addresses and real keys, and at most 20", async () => {
+  const { cleanHubProviders, HUB_PROVIDERS_MAX } = await import("./hub-protocol.js");
+  const ok = { id: "groq", type: "openai-compatible", name: "Groq", baseUrl: "https://api.groq.com/openai/v1/", apiKey: "gsk_abcdefgh" };
+  const out = cleanHubProviders([
+    ok,
+    { ...ok, id: "groq" },
+    { ...ok, id: "Bad Id" },
+    { ...ok, id: "http", baseUrl: "http://x.example.com" },
+    { ...ok, id: "cred", baseUrl: "https://u:p@x.example.com" },
+    { ...ok, id: "short", apiKey: "abc" },
+    { ...ok, id: "space", apiKey: "abcd efgh ijkl" },
+    { id: "claude", type: "anthropic", apiKey: "sk-ant-abcdefgh" },
+    null,
+    "x",
+  ]);
+  assert.deepEqual(out.map((p) => p.id), ["groq", "claude"]);
+  assert.equal(out[0]!.baseUrl, "https://api.groq.com/openai/v1");
+  assert.equal(out[1]!.type, "anthropic");
+  assert.equal(out[1]!.name, "claude");
+  assert.equal(cleanHubProviders(Array.from({ length: 30 }, (_, i) => ({ ...ok, id: `p${i}` }))).length, HUB_PROVIDERS_MAX);
+  assert.deepEqual(cleanHubProviders("nope"), []);
+});

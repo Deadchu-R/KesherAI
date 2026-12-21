@@ -47,8 +47,14 @@ final class RemoteBridge {
         }
     }
 
+    /** The owner's hub page (cloud.html sets it): it gets the native parts too, but only {@link NotifyPlugin} decides which. */
+    static final String HUB_PREF = "hubOrigin";
+
     static Set<String> saved(Context c) {
-        return new HashSet<>(Prefs.of(c).getStringSet(PREF, new HashSet<>()));
+        Set<String> all = new HashSet<>(Prefs.of(c).getStringSet(PREF, new HashSet<>()));
+        String hub = Prefs.of(c).getString(HUB_PREF, "");
+        if (hub != null && !hub.isEmpty()) all.add(hub);
+        return all;
     }
 
     /** Keeps the list and applies it. Call on the UI thread. Returns what went wrong, or null. */

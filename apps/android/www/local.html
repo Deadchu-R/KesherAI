@@ -6,6 +6,7 @@
   <script src="phone-log.js"></script>
   <script src="vendor/address.js"></script>
   <script src="vendor/phone-model.js"></script>
+  <script src="vendor/providers.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="theme-color" content="#121213" />
   <title>KesherAI · On this phone</title>
@@ -1750,9 +1751,49 @@
     { id: "deepseek", name: "DeepSeek", baseUrl: "https://api.deepseek.com/v1" },
     { id: "xai", name: "xAI (Grok)", baseUrl: "https://api.x.ai/v1" },
   ];
+  // The providers (with their keys) live in the phone's secure storage (Android Keystore, plugin KesherNotify), never in
+  // localStorage: the phone's own list, and the snapshot the PC lent it (the hub page hands it over; the PC's empty list
+  // or unpairing erases it there). `PKEY` is the OLD plaintext list: it is moved into secure storage once, then removed.
+  // Only a plain browser (no native plugin, for testing) still uses localStorage. Rules: packages/shared/src/phone-providers.ts.
   const PKEY = "kesherai-phone-providers";
-  const providers = () => { try { return JSON.parse(localStorage.getItem(PKEY) || "[]"); } catch { return []; } };
-  const saveProviders = (list) => localStorage.setItem(PKEY, JSON.stringify(list));
+  const KP = window.kesherProviders;
+  const keystore = () => window.Capacitor?.Plugins?.KesherNotify?.providersGet ? window.Capacitor.Plugins.KesherNotify : null;
+  let ownList = [];
+  let pcSnap;
+  let provCache = [];
+  /** "native": the Keystore store works; "broken": the app has it but it cannot be used (nothing is written in plain text); "browser": no app. */
+  let provMode = "browser";
+  const rebuildProviders = () => { provCache = KP.mergeProviders(ownList, pcSnap); };
+  const providers = () => provCache;
+  /** Keeps the phone's own list (the PC's lent ones, marked fromPc, are never stored as the phone's own). */
+  const saveProviders = (list) => {
+    ownList = list.filter((p) => !p.fromPc);
+    rebuildProviders();
+    if (provMode === "native") keystore().providersOwnSet({ json: JSON.stringify(ownList) }).catch(() => { provMode = "broken"; });
+    else if (provMode === "browser") localStorage.setItem(PKEY, JSON.stringify(ownList));
+  };
+  async function loadProviders() {
+    const n = keystore();
+    if (n) {
+      try {
+        const r = await Promise.race([n.providersGet(), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 5000))]);
+        ownList = KP.parseStoredProviders(r.own);
+        pcSnap = KP.parseStoredSnapshot(r.pc);
+        const old = localStorage.getItem(PKEY);
+        if (old) {
+          const merged = KP.migrateLegacyProviders(ownList, old);
+          await n.providersOwnSet({ json: JSON.stringify(merged) });
+          ownList = merged;
+          localStorage.removeItem(PKEY);
+        }
+        provMode = "native";
+      } catch { provMode = "broken"; }
+    } else {
+      ownList = KP.parseStoredProviders(localStorage.getItem(PKEY));
+    }
+    rebuildProviders();
+  }
+  await loadProviders();
   const http = () => window.Capacitor?.Plugins?.CapacitorHttp;
   const headersFor = (p) => (p.type === "anthropic"
     ? { "x-api-key": p.apiKey, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true", Authorization: `Bearer ${p.apiKey}` }
@@ -1801,7 +1842,7 @@
       let gotHere = 0;
       for (const r of remote) if (!mine.some((m) => m.id === r.id)) { mine.push(r); gotHere++; }
       saveProviders(mine);
-      const send = mine.filter((m) => !remote.some((r) => r.id === m.id));
+      const send = mine.filter((m) => !m.fromPc && !remote.some((r) => r.id === m.id));
       let sentThere = 0;
       if (send.length) {
         const h = http();
@@ -1820,6 +1861,18 @@
   async function renderApi() {
     const list = $("apiList");
     list.replaceChildren();
+    // Lent by the PC but at an address nobody here uses: not used (no key is sent there) until the user adds it as their own.
+    for (const p of KP.unconfirmedPcProviders(ownList, pcSnap)) {
+      const card = document.createElement("div");
+      card.className = "api-conn";
+      card.innerHTML = `<div class="top"><strong></strong><button type="button" class="del"></button></div><div class="api-models muted small"></div>`;
+      card.querySelector("strong").textContent = `${p.name || p.id} · ${T("מהמחשב, ממתין לאישור", "from the PC, needs your confirmation")}`;
+      card.querySelector(".api-models").textContent = T("כתובת לא מוכרת: ", "Unknown address: ") + p.baseUrl;
+      const ok = card.querySelector(".del");
+      ok.textContent = T("אשר והשתמש", "Confirm and use");
+      ok.onclick = () => { saveProviders([...providers(), { ...p }]); renderApi(); };
+      list.append(card);
+    }
     for (const p of providers()) {
       const card = document.createElement("div");
       card.className = "api-conn";
@@ -1828,6 +1881,8 @@
       const del = card.querySelector(".del");
       del.textContent = T("הסר", "Remove");
       del.onclick = () => { saveProviders(providers().filter((x) => x.id !== p.id)); renderApi(); };
+      // Lent by the PC: the PC's switch (Settings, Kesher Cloud) or unpairing removes it, not this button.
+      if (p.fromPc) { del.hidden = true; card.querySelector("strong").textContent = `${p.name || p.id} · ${T("מהמחשב", "from the PC")}`; }
       list.append(card);
       const box = card.querySelector(".api-models");
       box.textContent = T("טוען מודלים…", "Loading models…");
@@ -1862,6 +1917,7 @@
     }
   };
   $("syncNow").onclick = () => syncWithComputer(false);
+  if (provMode === "broken") $("syncState").textContent = T("האחסון המאובטח של הטלפון לא זמין: ספקי הענן לא יישמרו עד שיתוקן.", "The phone's secure storage is not available: cloud providers will not be saved until it works.");
   renderApi();
   syncWithComputer(true);
   renderFast();

@@ -99,6 +99,9 @@ jobs:
           cp -r icon/res/. android/app/src/main/res/
           # The computer serves KesherAI over plain HTTP on the home network or Tailscale.
           sed -i 's/<application/<application android:usesCleartextTraffic="true"/' android/app/src/main/AndroidManifest.xml
+          # No cloud or device-transfer backup of the app's data: the PC's provider keys live in files (kesher_secure) that must stay on the phone.
+          sed -i -E 's/android:allowBackup="[a-z]+"/android:allowBackup="false"/' android/app/src/main/AndroidManifest.xml
+          grep -c 'android:allowBackup="false"' android/app/src/main/AndroidManifest.xml
           # kesherai://connect?server=… links (the QR code in Settings → Phone) open the app and connect.
           python3 - <<'PY'
           p = "android/app/src/main/AndroidManifest.xml"

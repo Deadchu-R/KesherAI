@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { exportPrivateJwk, fromB64url, generateHubKeys, importPrivateJwk, keyFingerprint, openEnvelope, packPlain, ReplayGuard, sameText, SEAL_PLAIN_MAX_BYTES, sealMessage, sha256Hex, toB64url, unpackPlain } from "./hub-crypto.js";
+import { exportPrivateJwk, fromB64url, generateHubKeys, importPrivateJwk, keyFingerprint, openEnvelope, openOwn, packPlain, ReplayGuard, sameText, SEAL_PLAIN_MAX_BYTES, sealMessage, sealToSelf, sha256Hex, toB64url, unpackPlain } from "./hub-crypto.js";
 import { parseEnvelope, type SealedBody, type SealedEnvelope } from "./hub-protocol.js";
 
 const task: SealedBody = { type: "task", taskId: "t-1", title: "Check the failing test", spec: "Run pnpm test", executor: "auto", ifOffline: "wait", createdAt: "2026-11-19T10:00:00.000Z" };
@@ -96,4 +96,14 @@ test("fingerprints and hashes are stable", async () => {
   assert.match(await keyFingerprint(VECTOR.aPub), /^\d{3} \d{3}$/);
   assert.equal(await keyFingerprint(VECTOR.aPub), await keyFingerprint(VECTOR.aPub));
   assert.equal(await sha256Hex("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+});
+
+test("sealed to self: only the device's own key opens it, and nothing readable is left at rest", async () => {
+  const me = await generateHubKeys(false);
+  const other = await generateHubKeys(false);
+  const body: SealedBody = { type: "providers", items: [{ id: "x", type: "openai-compatible", name: "X", baseUrl: "https://x.example/v1", apiKey: "sk-PLAINTEXTCHECK" }], at: 1 };
+  const env = await sealToSelf("dme", "providers", body, me);
+  assert.ok(!JSON.stringify(env).includes("PLAINTEXTCHECK"));
+  assert.deepEqual(await openOwn(env, me), body);
+  await assert.rejects(openOwn(env, other));
 });

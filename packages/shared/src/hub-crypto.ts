@@ -329,3 +329,28 @@ export class ReplayGuard {
     return true;
   }
 }
+
+/**
+ * Seals a body to this same device (its own private key with its own public key), so it can be kept at rest and only
+ * this device's non-extractable key opens it again: a copy of the stored data alone reads as ciphertext.
+ *
+ * @param deviceId - This device's id.
+ * @param kind - The envelope kind the body fits.
+ * @param body - The plain content.
+ * @param own - This device's key pair (private key, public key as raw base64url).
+ * @returns The envelope to store.
+ */
+export async function sealToSelf(deviceId: string, kind: SealTo["kind"], body: SealedBody, own: { privateKey: HubCryptoKey; publicKey: string }): Promise<SealedEnvelope> {
+  return sealMessage({ from: deviceId, to: deviceId, kind }, body, own.privateKey, own.publicKey);
+}
+
+/**
+ * Opens an envelope made by {@link sealToSelf}.
+ *
+ * @param env - The stored envelope.
+ * @param own - This device's key pair.
+ * @returns The body; throws when it was changed or sealed by another key.
+ */
+export function openOwn(env: SealedEnvelope, own: { privateKey: HubCryptoKey; publicKey: string }): Promise<SealedBody> {
+  return openEnvelope(env, own.privateKey, own.publicKey);
+}
