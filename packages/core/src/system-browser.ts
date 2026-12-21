@@ -100,6 +100,20 @@ export function browserArgs(profileDir: string, root = false): string[] {
 export const MAX_SHOT_HEIGHT = 16_000;
 /** How long one protocol command may take. */
 const COMMAND_MS = 20_000;
+/** How long a browser may take to answer its first command (a cold start under load is slow). Override: `KESHER_BROWSER_START_MS`. */
+const START_MS = 30_000;
+/** The startup limit: the option, else `KESHER_BROWSER_START_MS`, else `START_MS`. */
+function startLimit(opt?: number): number {
+  const n = opt ?? Number(process.env.KESHER_BROWSER_START_MS);
+  return Number.isFinite(n) && n > 0 ? n : START_MS;
+}
+/** Options of `systemBrowserShooter` (mostly for tests). */
+export interface ShooterOptions {
+  /** How long the browser may take to answer its first command. */
+  startMs?: number;
+  /** Starts the browser process (default: `child_process.spawn` with the pipe layout). */
+  launch?: (exe: string, args: string[]) => ChildProcess;
+}
 /** How long the browser stays open after the last picture. */
 const IDLE_CLOSE_MS = 8_000;
 /** How long to wait for the page's load event before taking the picture anyway (nothing loads: every request fails). */
@@ -154,16 +168,17 @@ class PipeBrowser {
    * @param method - The command.
    * @param params - Its parameters.
    * @param sessionId - The page session (flat mode), or none for the browser.
+   * @param limitMs - How long to wait for the answer.
    * @returns Its result.
    */
-  send(method: string, params: Record<string, unknown> = {}, sessionId?: string): Promise<Record<string, unknown>> {
+  send(method: string, params: Record<string, unknown> = {}, sessionId?: string, limitMs = COMMAND_MS): Promise<Record<string, unknown>> {
     if (this.closed) return Promise.reject(new Error("browser closed"));
     const id = this.next++;
     return new Promise((ok, fail) => {
       const timer = setTimeout(() => {
         this.waiting.delete(id);
         fail(new Error(`${method} timed out`));
-      }, COMMAND_MS);
+      }, limitMs);
       this.waiting.set(id, { ok, fail, timer });
       (this.child.stdio[3] as Writable).write(`${JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) })}\0`);
     });
@@ -186,10 +201,15 @@ class PipeBrowser {
     this.listeners.clear();
   }
 
-  /** Closes the browser (politely, then for sure) and deletes its profile folder. */
-  async close(): Promise<void> {
+  /**
+   * Closes the browser (politely, then for sure) and deletes its profile folder.
+   *
+   * @param force - Kill it at once, without asking (a browser that never answered).
+   */
+  async close(force = false): Promise<void> {
     const exited = new Promise<void>((done) => (this.child.exitCode !== null || this.child.signalCode !== null ? done() : this.child.once("exit", () => done())));
-    if (!this.closed) await this.send("Browser.close").catch(() => undefined);
+    if (force) this.child.kill();
+    else if (!this.closed) await this.send("Browser.close").catch(() => undefined);
     this.shut(new Error("browser closed"));
     const kill = setTimeout(() => this.child.kill(), 3_000);
     await exited;
@@ -253,7 +273,7 @@ async function shootIn(b: PipeBrowser, html: string, width: number): Promise<Buf
  *   later is found without restarting KesherAI).
  * @returns The shot function; it throws "no-browser" when there is none.
  */
-export function systemBrowserShooter(find: () => string | undefined = () => findSystemBrowser({ home: process.env.HOME })): PageShot {
+export function systemBrowserShooter(find: () => string | undefined = () => findSystemBrowser({ home: process.env.HOME }), opts: ShooterOptions = {}): PageShot {
   let running: PipeBrowser | undefined;
   let idle: NodeJS.Timeout | undefined;
   let chain: Promise<unknown> = Promise.resolve();
@@ -262,11 +282,26 @@ export function systemBrowserShooter(find: () => string | undefined = () => find
     const exe = find();
     if (!exe) throw new Error("no-browser");
     const profile = await mkdtemp(join(tmpdir(), "kesher-shot-"));
-    const child = spawn(exe, browserArgs(profile, typeof process.getuid === "function" && process.getuid() === 0), { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"], windowsHide: true });
-    running = new PipeBrowser(child, profile);
-    // The first command proves the pipe works (an old browser without pipe support never answers).
-    await running.send("Browser.getVersion");
-    return running;
+    const args = browserArgs(profile, typeof process.getuid === "function" && process.getuid() === 0);
+    let b: PipeBrowser;
+    try {
+      const child = opts.launch ? opts.launch(exe, args) : spawn(exe, args, { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"], windowsHide: true });
+      b = new PipeBrowser(child, profile);
+    } catch (e) {
+      await rm(profile, { recursive: true, force: true }).catch(() => undefined);
+      throw e;
+    }
+    running = b;
+    try {
+      // The first command proves the pipe works (an old browser without pipe support never answers).
+      await b.send("Browser.getVersion", {}, undefined, startLimit(opts.startMs));
+    } catch (e) {
+      // Never leave a browser that did not start: kill it and delete its profile folder.
+      if (running === b) running = undefined;
+      await b.close(true).catch(() => undefined);
+      throw e;
+    }
+    return b;
   };
   const closeSoon = () => {
     clearTimeout(idle);
