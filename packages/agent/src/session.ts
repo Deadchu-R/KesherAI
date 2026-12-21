@@ -513,6 +513,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   private readonly assetExists?: AgentSessionOptions["assetExists"];
   private abort?: AbortController;
   private turn = 0;
+  /** Approval requests already answered (request id → the first decision), so a late duplicate tap is a no-op. Newest 200. */
+  private readonly settledApprovals = new Map<string, ApprovalDecision>();
   private readonly approvals = new Map<string, (d: { decision: ApprovalDecision; feedback?: string; edited?: { input: Record<string, unknown>; summary: string } }) => void>();
   /** The gate's check of an edited action, per waiting request that offers "Edit" (approval card v2). */
   private readonly editChecks = new Map<string, { name: string; input: Record<string, unknown>; recheck: NonNullable<GateResult["recheck"]> }>();
@@ -893,8 +895,41 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     const resolve = this.approvals.get(requestId);
     if (!resolve) return false;
     this.approvals.delete(requestId);
+    this.rememberSettled(requestId, decision);
     resolve({ decision, ...(feedback ? { feedback } : {}) });
     return true;
+  }
+
+  /** Keeps the first decision of an answered (or expired) request; the oldest are dropped past 200. */
+  private rememberSettled(requestId: string, decision: ApprovalDecision): void {
+    if (this.settledApprovals.has(requestId)) return;
+    this.settledApprovals.set(requestId, decision);
+    if (this.settledApprovals.size > 200) this.settledApprovals.delete(this.settledApprovals.keys().next().value as string);
+  }
+
+  /**
+   * The first decision of a request that was already answered or expired (a duplicate tap from the phone and the
+   * desktop gets this back and changes nothing: the step never runs twice, "allow" never turns into "deny").
+   *
+   * @param requestId - From the `approval_request` event.
+   * @returns The first decision, or undefined when the request is still waiting or unknown.
+   */
+  approvalOutcome(requestId: string): ApprovalDecision | undefined {
+    return this.approvals.has(requestId) ? undefined : this.settledApprovals.get(requestId);
+  }
+
+  /**
+   * Answers an approval request, or reports its first decision when it was already settled.
+   *
+   * @param requestId - From the `approval_request` event.
+   * @param decision - The answer.
+   * @param feedback - Optional note for the model.
+   * @returns `applied` (this answer counted), `duplicate` (settled before: `decision` is the first one) or `gone`.
+   */
+  answerApproval(requestId: string, decision: "allow" | "always" | "deny", feedback?: string): { status: "applied" | "duplicate" | "gone"; decision?: ApprovalDecision } {
+    if (this.approve(requestId, decision, feedback)) return { status: "applied", decision };
+    const first = this.approvalOutcome(requestId);
+    return first ? { status: "duplicate", decision: first } : { status: "gone" };
   }
 
   /**
@@ -925,6 +960,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     const resolve = this.approvals.get(requestId);
     if (!resolve) return { ok: false, why: "gone", reason: "That request is no longer waiting." };
     this.approvals.delete(requestId);
+    this.rememberSettled(requestId, "allow");
     resolve({ decision: "allow", edited: made, ...(feedback ? { feedback } : {}) });
     return { ok: true };
   }
@@ -2697,6 +2733,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
           ? setTimeout(() => {
               if (this.approvals.get(requestId) !== settle) return;
               this.approvals.delete(requestId);
+              this.rememberSettled(requestId, "expired");
               settle({ decision: "expired", feedback: "No answer in 5 minutes, so it counts as denied." });
               if (this.statusValue === "waiting" && !this.approvals.size && !this.questions.size) this.setStatus(signal.aborted ? "idle" : "running");
             }, gate.timeoutMs)

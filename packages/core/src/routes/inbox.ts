@@ -76,7 +76,9 @@ export async function inboxRoutes(app: FastifyInstance, s: KesherServices): Prom
     if (ev?.type === "approval_request" && phoneApproveBlocked(ev, { setting: s.config.blockHighRiskPhone, local: isLocalRequest(req), decision, forceHigh: !!askRisk(ev) })) {
       return reply.code(403).send({ error: PHONE_HIGH_RISK_REFUSED, desktopOnly: true });
     }
-    if (!opened?.session.approve(requestId, decision)) return reply.code(404).send({ error: "That request is no longer waiting." });
-    return { ok: true };
+    const answered = opened?.session.answerApproval(requestId, decision);
+    if (!answered || answered.status === "gone") return reply.code(404).send({ error: "That request is no longer waiting." });
+    // A second tap (phone and desktop) or a late one after the time ran out: nothing runs again, the first decision stands.
+    return answered.status === "duplicate" ? { ok: true, duplicate: true, decision: answered.decision } : { ok: true };
   });
 }

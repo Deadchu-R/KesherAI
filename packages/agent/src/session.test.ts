@@ -202,6 +202,40 @@ test("auto mode runs safe commands but still asks for dangerous ones", async () 
   await waitFor(session, (e) => e.type === "assistant");
 });
 
+test("duplicate taps (phone + desktop): the first decision stands, the step runs once, deny never flips to allow", async () => {
+  const { session, workspace } = await makeSession([
+    { text: "Creating it.", calls: [{ name: "write_file", arguments: { path: "dup.txt", content: "x\n" } }] },
+    { text: "Done." },
+  ]);
+  session.send("make a file");
+  const req = await waitFor(session, (e) => e.type === "approval_request");
+  const id = req.type === "approval_request" ? req.requestId : "";
+  assert.equal(session.approvalOutcome(id), undefined, "still waiting");
+  assert.deepEqual(session.answerApproval(id, "deny"), { status: "applied", decision: "deny" });
+  // The second tap is a no-op and returns the first decision.
+  assert.deepEqual(session.answerApproval(id, "allow"), { status: "duplicate", decision: "deny" });
+  assert.equal(session.approve(id, "allow"), false);
+  await waitFor(session, (e) => e.type === "assistant" && e.text === "Done.");
+  assert.equal(existsSync(join(workspace, "dup.txt")), false, "a late allow did not run the step");
+  assert.equal(session.events.filter((e) => e.type === "approval_result").length, 1);
+  assert.deepEqual(session.answerApproval("nope", "allow"), { status: "gone" });
+});
+
+test("allow then a second allow or deny: runs once", async () => {
+  const { session, workspace } = await makeSession([
+    { text: "Creating it.", calls: [{ name: "write_file", arguments: { path: "once.txt", content: "x\n" } }] },
+    { text: "Done." },
+  ]);
+  session.send("make a file");
+  const req = await waitFor(session, (e) => e.type === "approval_request");
+  const id = req.type === "approval_request" ? req.requestId : "";
+  assert.equal(session.answerApproval(id, "allow").status, "applied");
+  assert.deepEqual(session.answerApproval(id, "deny"), { status: "duplicate", decision: "allow" });
+  await waitFor(session, (e) => e.type === "assistant" && e.text === "Done.");
+  assert.equal(await readFile(join(workspace, "once.txt"), "utf8"), "x\n");
+  assert.equal(session.events.filter((e) => e.type === "tool_result").length, 1);
+});
+
 test("paths outside the project are refused", async () => {
   const { session, workspace } = await makeSession([{ calls: [{ name: "read_file", arguments: { path: "../../etc/passwd" } }] }, { text: "ok" }]);
   session.send("read");
@@ -982,6 +1016,26 @@ test("a tool's gate decides: its card carries card v2, Always counts as once, an
   await waitFor(session, (e) => e.type === "status" && e.status === "idle");
   assert.equal(runs, 1);
   assert.deepEqual(decided, ["allow/user", "expired/timeout"]);
+});
+
+test("an expired ask: a late allow is a no-op that reports \"expired\" and the step never runs", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "kesher-agent-"));
+  let runs = 0;
+  const gated = {
+    spec: { name: "browser_click", description: "click", inputSchema: { type: "object" } },
+    risk: "read" as const,
+    gate: async () => ({ action: "ask" as const, reason: "asks", noAlways: true, timeoutMs: 40 }),
+    run: async () => ((runs += 1), { output: "clicked" }),
+  };
+  const { model } = scripted([{ calls: [{ name: "browser_click", arguments: {} }] }, { text: "ok" }]);
+  const session = new AgentSession({ id: "s", modelId: "m", model, mode: "auto", workspace, tools: [gated], systemPrompt: "sys" });
+  session.send("go");
+  const req = await waitFor(session, (e) => e.type === "approval_request");
+  const id = req.type === "approval_request" ? req.requestId : "";
+  await waitFor(session, (e) => e.type === "approval_result" && e.decision === "expired");
+  assert.deepEqual(session.answerApproval(id, "allow"), { status: "duplicate", decision: "expired" });
+  await waitFor(session, (e) => e.type === "status" && e.status === "idle");
+  assert.equal(runs, 0);
 });
 
 test("the gate's asked list holds only the owner's own words: no helper report, teammate text or guest message", async () => {

@@ -685,6 +685,10 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       // Settings › Phone › block high-risk approvals: a yes to a HIGH-risk step from another device is refused here,
       // whatever the client sent (the phone's card shows Deny only).
       if (phoneBlockedAsk(opened.session.events, req.params.requestId, isLocalRequest(req), d)) return reply.code(403).send({ error: PHONE_HIGH_RISK_REFUSED, desktopOnly: true });
+      // Already answered (a second tap from the phone or the desktop) or expired: a no-op that returns the first
+      // decision, before any grant or rule is kept, so a late answer never changes what was decided.
+      const settled = opened.session.approvalOutcome(req.params.requestId);
+      if (settled) return { ok: true, duplicate: true, decision: settled };
       // A high-risk ask from another device (the phone) needs the matching number first: a wrong one is a Deny, logged.
       if (d !== "deny" && !isLocalRequest(req) && matchAsk(opened.session.events, req.params.requestId)) {
         const picked = req.body.match;
@@ -755,8 +759,9 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
           if ("until" in rule) d = "allow";
         }
       }
-      if (!opened.session.approve(req.params.requestId, d, req.body.feedback)) return reply.code(404).send({ error: "That request is no longer waiting" });
-      return { ok: true };
+      const answered = opened.session.answerApproval(req.params.requestId, d, req.body.feedback);
+      if (answered.status === "gone") return reply.code(404).send({ error: "That request is no longer waiting" });
+      return answered.status === "duplicate" ? { ok: true, duplicate: true, decision: answered.decision } : { ok: true };
     },
   );
 
