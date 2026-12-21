@@ -5,12 +5,12 @@ import type { Fare, FlightPricesQuery, FlightPricesResult, FlightPricesService }
 import { buildGrid, gridAxes, type FlightGrid, type GridEntry } from "./flight-grid.js";
 import { FLIGHT_SITES, flightRowsText, flightSiteLinks, mergeFlightRows, rowFromOffer, type FlightRow, type FlightRowsResult, type FlightSiteSearch, type FlightSource } from "./flight-sites.js";
 import { flightsText, staysText } from "./format.js";
-import { cleanFlightQuery, cleanStayQuery, NO_KEY_TEXT, type TravelService } from "./service.js";
+import { cleanFlightQuery, cleanStayQuery, NO_KEY_TEXT, type SearchResult, type TravelService } from "./service.js";
 import { cleanStaySearch, type StaySearchService, type StaysResult } from "./stays.js";
 import { cleanTourSearch, type TourSearchService, type ToursResult } from "./tours.js";
 import { isGateCall } from "../gate/gate-turn.js";
 import { publicHttp, tripFromLink, tripFromLinkText } from "./trip-from-link.js";
-import { TravelError, type FlightOffer, type FlightQuery, type HttpFetch, type SearchResult, type StayQuery } from "./types.js";
+import { TravelError, type FlightOffer, type FlightQuery, type HttpFetch, type StayQuery } from "./types.js";
 import { MAX_POLLS_PER_DAY, MAX_WATCHES, watchLabel, type TravelWatches, type Watch } from "./watches.js";
 import { BEST_MAX_OPTIONS, bestText } from "./best-option.js";
 import { bestTrips, cleanBestBody, runBest } from "./best-run.js";
