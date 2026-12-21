@@ -96,3 +96,39 @@ not change; the copy on the phone did, and one new panel appeared. The two colum
 - At 390 px the three choice buttons wrap in one row (64 px wide each) and the remember line wraps under them; the code
   panel keeps its two lines.
 - The in-chat view is the same panel inside the approval card, both as a message card and opened into the side panel.
+
+## Next (inbox task 0b, Roee 20.12): no number on the phone, device lock instead
+
+Design board first, old next to new. The number-match step is removed from the high-risk approval card on the phone
+(and on the watch and in the remote view, where the same card shows). Approve once and Deny stay. A high-risk Approve on
+the phone asks for the phone's own confirmation: Android BiometricPrompt (fingerprint or face), with the device
+credential (PIN, pattern, password) as the fallback. Normal-risk approvals are unchanged and ask for nothing extra.
+Hub sealing and the audit log are unchanged. Every frame has Hebrew RTL and English LTR at 390 px.
+
+| Frame | Old (number match) | New (device lock) |
+| --- | --- | --- |
+| Phone, high-risk card | Panel "בקשה מסוכנת: בחרו את המספר שמוצג במחשב כדי לאשר." + three numbers (47 · 12 · 83) + "remember device" tick; Approve stays off until a number is picked. | No panel, no numbers, no tick. The card shows the action, then "אשר פעם אחת" and "דחה". Approve is enabled at once. |
+| Tap Approve (switch on) | Sends the picked number with the approval. | The system sheet opens: "אשרו עם טביעת אצבע או נעילת המכשיר" / "Confirm with your fingerprint or device lock". Success sends the approval. |
+| Cancel or fail the sheet | Not there. | The card stays as it was and nothing is sent. One line under the buttons: "האישור בוטל. לא נשלח דבר." / "Confirmation cancelled. Nothing was sent." Deny works without the sheet. |
+| No lock on the phone | Not there. | Approve works with one tap and a note: "אין נעילה במכשיר: האישור בלחיצה אחת." / "No device lock set: approval is one tap." |
+| Computer, high-risk card | Big code 47 with the "מוצג רק כאן…" note. | No code, no note. Same Approve / Deny. |
+| Watch and remote view | Number choice drawn inside the card. | Same card without numbers; Approve on the watch hands over to the phone sheet. |
+| Wrong number / spent code errors | 403, 409, 428 texts. | Gone with the step. |
+| Settings › Phone | "Number match" toggle and the "מכשירים מקושרים לאישורים" section. | Switch "אישור בטביעת אצבע או נעילת מכשיר" / "Confirm approvals with fingerprint or device lock", on by default, high-risk steps only. Off: Approve is one tap. |
+
+### New copy
+
+| State | Hebrew | English |
+| --- | --- | --- |
+| Sheet title | אישור פעולה מסוכנת | Approve a high-risk step |
+| Sheet subtitle | אשרו עם טביעת אצבע או נעילת המכשיר | Confirm with your fingerprint or device lock |
+| Cancelled | האישור בוטל. לא נשלח דבר. | Confirmation cancelled. Nothing was sent. |
+| No lock set | אין נעילה במכשיר: האישור בלחיצה אחת. | No device lock set: approval is one tap. |
+| Settings switch | אישור בטביעת אצבע או נעילת מכשיר | Confirm approvals with fingerprint or device lock |
+| Settings hint | רק לפעולות מסוכנות. כבוי: לחיצה אחת מאשרת. | High-risk steps only. Off: one tap approves. |
+
+### Style rules for the new frames
+
+- The card keeps its own tokens; the removed panel leaves no gap (buttons move up, 44 px targets, wrap at 390 px).
+- The system sheet is drawn by Android, not by the app: the board shows it as a labelled placeholder, not a mock-up.
+- The cancel note is `role="status"` text, not colour alone. No emoji, no hard-coded hex.
