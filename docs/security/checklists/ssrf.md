@@ -1,7 +1,7 @@
 # SSRF checklist
 
 - **Source:** Claude-BugHunter, "web-vuln checklists for local hub + phone remote" (Gemini research r-20261221-10, `docs/research/r-20261221-10.md`).
-- **Author / license:** Claude-BugHunter, licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes made: curated and shortened; enterprise CVE chains and bounty-platform templates left out.
+- **Author / license:** Written by KesherAI for this product, inspired by the class names of the Claude-BugHunter checklists (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). The original text was not available when this was written, so the items are KesherAI's own, not a copy or translation. Compare with the original if it is found.
 - **KesherAI adaptation:** KesherAI fetches pages for the user (browser tools, site icons, downloads, connectors, remote video/browser) from a PC on a home network. The danger is a page or a phone request making the PC call loopback services (ComfyUI, llama.cpp, the hub itself), the LAN or cloud metadata.
 - Repo pointers are in `packages/core/src/` unless noted. Mark each item pass / fail / n.a. with where you checked.
 
