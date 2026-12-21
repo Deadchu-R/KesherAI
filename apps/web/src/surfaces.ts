@@ -77,6 +77,9 @@ export interface SurfaceCardProps {
   ver?: number;
   /** The model is still working (a card that first shows then may open the panel on a wide screen). */
   live?: boolean;
+  /** Switches this chat to a cloud model (the remote card's "continue on a cloud model"); with the model's name for the button. */
+  onCloud?: () => void;
+  cloudName?: string;
 }
 
 /** A selection in a surface's panel, for its "ask about this / change only this" message. */

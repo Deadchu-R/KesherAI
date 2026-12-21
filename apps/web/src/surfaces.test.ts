@@ -176,7 +176,7 @@ test("companion_status opens the companion surface (only its own successful step
   assert.deepEqual([s.kinds, s.tools, s.phone], [["companion"], ["companion_status"], "view+ask"]);
 });
 
-import { REMOTE_DATA_KIND, cardCanWake, remoteCardLine, remoteFromResult } from "./remote-surface.js";
+import { REMOTE_DATA_KIND, cardCanWake, pickCloudModel, remoteCardLine, remoteFromResult } from "./remote-surface.js";
 
 test("remote_control_status opens the remote-control surface (only its own successful step with a read time)", () => {
   const ok = remoteFromResult("remote_control_status", true, { surface: { kind: REMOTE_DATA_KIND, data: { at: 1764878400000, monitors: 3 } } });
@@ -206,6 +206,11 @@ test("the remote-control card says its state in Hebrew and English", () => {
   assert.equal(cardCanWake({ ...off, screens: "none" }, "tok"), false, "no monitor: nothing to wake");
   assert.equal(cardCanWake({ ...off, active: false }, "tok"), false);
   assert.equal(cardCanWake(undefined, "tok"), false);
+  // The cloud button: the first non-local model, none when the chat is already on a cloud model.
+  const ms = [{ id: "l1", location: "local" }, { id: "c1", location: "cloud" }, { id: "c2", location: "cloud" }];
+  assert.equal(pickCloudModel(ms, "l1")?.id, "c1");
+  assert.equal(pickCloudModel(ms, "c2"), undefined);
+  assert.equal(pickCloudModel([ms[0]!], "l1"), undefined);
 });
 
 import { GEMINI_BATCH_KIND, geminiBatchFromResult } from "./gemini-batch-surface.js";

@@ -14,9 +14,10 @@ export type WakeNoteState = "loading" | "empty" | "error" | "done";
  * @param p.state - Which of the four states to show.
  * @param p.onWake - The "Wake the screen" tap (shown in "empty" and "error").
  * @param p.onCloud - When given, the one-tap "Continue on a cloud model meanwhile" button (shown while waking and after a failure).
+ * @param p.cloudName - The cloud model's name, shown in the cloud button.
  * @param p.detail - Replaces the state's default sentence.
  */
-export function RemoteWakeNote(p: { state: WakeNoteState; onWake: () => void; onCloud?: () => void; detail?: string }) {
+export function RemoteWakeNote(p: { state: WakeNoteState; onWake: () => void; onCloud?: () => void; cloudName?: string; detail?: string }) {
   const { state } = p;
   const line =
     p.detail ??
@@ -28,7 +29,7 @@ export function RemoteWakeNote(p: { state: WakeNoteState; onWake: () => void; on
       </button>
       {(state === "error" || p.detail) && <small dir="auto">{line}</small>}
       {p.onCloud && (state === "loading" || state === "error") && (
-        <button type="button" className="ghost remote-wake-cloud" onClick={p.onCloud}>☁ {L("המשך במודל בענן בינתיים", "Continue on a cloud model meanwhile")}</button>
+        <button type="button" className="ghost remote-wake-cloud" onClick={p.onCloud}>☁ {L("המשך במודל בענן בינתיים", "Continue on a cloud model meanwhile")}{p.cloudName ? <small dir="auto"> ({p.cloudName})</small> : null}</button>
       )}
     </div>
   );

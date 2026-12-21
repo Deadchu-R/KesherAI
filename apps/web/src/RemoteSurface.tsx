@@ -32,9 +32,9 @@ function tabToken(): string | null {
  * the tab that holds the session; it uses that tab's token) and "Open viewer". It re-reads the state only while a
  * session is on, and not while the page is hidden.
  *
- * @param props - `item`: the remote-control item (its `data` has the monitor count the tool saw).
+ * @param props - `item`: the remote-control item (its `data` has the monitor count the tool saw); `onCloud` / `cloudName`: the chat's switch to a cloud model, offered while the screen is waking or the wake failed.
  */
-export function RemoteCard({ item }: SurfaceCardProps) {
+export function RemoteCard({ item, onCloud, cloudName }: SurfaceCardProps) {
   const [st, setSt] = useState<RemoteCardStatus>();
   const [wake, setWake] = useState<WakeState>("idle");
   const wakeRef = useRef<WakeState>("idle");
@@ -88,7 +88,7 @@ export function RemoteCard({ item }: SurfaceCardProps) {
         <span className="item-card-text" dir="auto"><strong>{L("שליטה במחשב מהטלפון", "Control the computer")}</strong><small>{remoteCardLine(st, monitors, getLocale() === "he")}</small></span>
         <span className="item-card-open">{openLabel} ›</span>
       </button>
-      {showWake && <RemoteWakeNote state={wake === "waking" ? "loading" : wake === "on" ? "done" : wake === "failed" ? "error" : "empty"} onWake={wakeScreen} />}
+      {showWake && <RemoteWakeNote state={wake === "waking" ? "loading" : wake === "on" ? "done" : wake === "failed" ? "error" : "empty"} onWake={wakeScreen} {...(onCloud ? { onCloud } : {})} {...(cloudName ? { cloudName } : {})} />}
     </div>
   );
 }

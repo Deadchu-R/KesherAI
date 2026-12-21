@@ -49,6 +49,19 @@ export function cardCanWake(st: RemoteCardStatus | undefined, token: string | nu
 }
 
 /**
+ * The model the "continue on a cloud model meanwhile" button switches the chat to: none when the chat already runs
+ * on a cloud model, else the first non-local model of the list (the list holds only the connected ones).
+ *
+ * @param models - The chat models (id, name, location).
+ * @param currentId - The chat's model id.
+ * @returns The model to switch to, or undefined.
+ */
+export function pickCloudModel<T extends { id: string; location: string }>(models: readonly T[], currentId: string): T | undefined {
+  if (models.some((m) => m.id === currentId && m.location !== "local")) return undefined;
+  return models.find((m) => m.location !== "local");
+}
+
+/**
  * The card's second line: the state of the page (from `/api/remote-desktop`) and how many monitors the tool saw.
  *
  * @param st - The status (undefined while it loads or when the PC did not answer).

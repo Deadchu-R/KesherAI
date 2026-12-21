@@ -71,6 +71,7 @@ import { ComposerBar } from "../ComposerBar";
 import { ApprovalCard, QuestionCard, ToolCard } from "../ChatCards";
 import { ControlApproval } from "../ControlApproval";
 import { itemFromResult, openedFile, resultExtra } from "../surfaces";
+import { pickCloudModel } from "../remote-surface";
 import { SurfaceCard, SurfaceOpenCard, useSurfaces } from "../chat/surface-ui";
 import { HelperCard, HelperSheet, HelperSwapNotice, HelpersStrip, useHelperRuns } from "../Helpers";
 import { PlanCard, PlanSheet } from "../PlanCard";
@@ -856,6 +857,8 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
     ? models
     : [{ id: conv.modelId, name: conv.modelId, providerId: "", providerModelId: "", category: "chat", location: "local" }, ...models];
 
+  const cloudModel = pickCloudModel(models, conv.modelId);
+
   const lastAnswer = [...events].reverse().find((e): e is Ev<"assistant"> => e.type === "assistant");
   return (
     <>
@@ -1072,7 +1075,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                       const title = typeof st.call.input.title === "string" ? st.call.input.title : undefined;
                       const diff = st.result?.diff;
                       return it ? [[`${it.surface}:${it.id}`, { ...it, convId: id, ...(title ? { title } : {}), ...(diff && it.surface === "code" ? { diff } : {}) }] as const] : [];
-                    })).values()].map((it) => <SurfaceCard key={`${it.surface}:${it.id}:${it.ver ?? 0}`} item={it} live={busy} />),
+                    })).values()].map((it) => <SurfaceCard key={`${it.surface}:${it.id}:${it.ver ?? 0}`} item={it} live={busy} {...(it.surface === "remote-control" && cloudModel ? { onCloud: () => void patch({ modelId: cloudModel.id }), cloudName: cloudModel.name } : {})} />),
                     // A chat file the agent opened with open_in_chat: Open in chat (or the install offer when its tool is off).
                     ...b.steps.flatMap((st) => {
                       const f = st.result ? openedFile(st.call.name, st.result.ok, st.result.output) : undefined;

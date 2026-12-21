@@ -54,6 +54,7 @@ test("RemoteWakeNote draws loading, empty, error and done, and the cloud button 
   assert.match(draw("loading", () => undefined), /Continue on a cloud model meanwhile/);
   assert.match(draw("error", () => undefined), /cloud model/);
   assert.doesNotMatch(draw("done", () => undefined), /cloud model/);
+  assert.match(renderToStaticMarkup(createElement(RemoteWakeNote, { state: "loading", onWake: () => undefined, onCloud: () => undefined, cloudName: "Gemini" })), /Continue on a cloud model meanwhile.*\(Gemini\)/);
   setLocale("he");
   assert.match(draw("error", () => undefined), /נסה שוב.*לא הצלחתי להעיר.*בענן/);
   setLocale("en");
