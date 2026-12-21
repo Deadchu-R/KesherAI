@@ -1,0 +1,12 @@
+[package]
+name = "kesherd-claude"
+version = "0.1.0"
+edition = "2021"
+description = "Optional BYO-key Claude API provider for kesherd (off by default, key only from the OS keyring)"
+publish = false
+
+# Core logic only, std only. The anthropic-sdk-rust calls plug in behind the
+# `Transport` trait later, behind an optional cargo feature (needs approval).
+[dependencies]
+
+[workspace]
