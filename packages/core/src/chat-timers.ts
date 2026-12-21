@@ -10,6 +10,7 @@ import type { AgentTool } from "@kesher/agent";
 import { randomUUID } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { checkGeminiTaskCap, GEMINI_WINDOW_MINUTES, nextGeminiSlot, type GeminiTier } from "@kesher/shared";
 import { isScheduled, nextRun, parseSchedule, SCHEDULED_PER_CHAT, SCHEDULED_TOTAL, scheduleText, type ScheduledTask } from "./chat-schedule.js";
 
 /** One waiting timer. */
@@ -227,6 +228,9 @@ export class ChatTimers {
     this.saveRuns();
   }
 
+  /** The Gemini account tier when schedules run on Gemini: turns on the active-schedule cap (10 free, 50 Pro) and the 5-hour slot spacing. */
+  geminiTier?: GeminiTier;
+
   /** @returns A chat's scheduled tasks (or all of them), soonest first. */
   scheduled(convId?: string): ScheduledTask[] {
     return this.list(convId).filter(isScheduled);
@@ -248,8 +252,20 @@ export class ChatTimers {
     if (typeof sc === "string") return sc;
     if (this.scheduled(convId).length >= SCHEDULED_PER_CHAT) return `This chat already has ${SCHEDULED_PER_CHAT} scheduled tasks. Delete one first.`;
     if (this.scheduled().length >= SCHEDULED_TOTAL) return `There are already ${SCHEDULED_TOTAL} scheduled tasks in all. Delete one first.`;
+    // Gemini account (tier known): cap the active (not paused) schedules, and put a repeating "every N hours" run
+    // at the emptiest minute of the 5-hour window so the runs do not all fire together.
+    let due = nextRun(sc, now);
+    if (this.geminiTier) {
+      const active = this.scheduled().filter((x) => !x.paused);
+      const cap = checkGeminiTaskCap(active.length, this.geminiTier);
+      if (!cap.allowed) return cap.note ?? "Too many active Gemini tasks.";
+      if (sc.t === "every") {
+        const used = active.map((x) => Math.floor(x.due / 60_000) % GEMINI_WINDOW_MINUTES);
+        due += nextGeminiSlot(used) * 60_000;
+      }
+    }
     const t: ScheduledTask = {
-      id: randomUUID().slice(0, 8), convId, prompt: o.prompt.trim().slice(0, 2000), due: nextRun(sc, now), setAt: now,
+      id: randomUUID().slice(0, 8), convId, prompt: o.prompt.trim().slice(0, 2000), due, setAt: now,
       kind: "scheduled", name, when: scheduleText(sc), ...(o.newChat ? { newChat: true } : {}),
     };
     this.list_.push(t);
