@@ -105,6 +105,7 @@ test("the player page has back and reload in both languages", () => {
   assert.match(playerPage("a".repeat(32), "en"), /Reload/);
   assert.match(he, /src="\/a{32}\/"/);
   assert.match(he, /isSecureContext/);
+  assert.match(he, /crossOriginIsolated/);
   assert.match(he, /לא HTTPS/);
   assert.match(playerPage("a".repeat(32), "en"), /not secure \(no HTTPS\)/);
 });
