@@ -16,6 +16,7 @@ test("cap: failed and partial tasks are dropped last for 30 days; older ones go 
   assert.deepEqual(capTasks(list, 4, now).dropped.map((t) => t.id), ["old-done"]);
   assert.deepEqual(capTasks(list, 3, now).dropped.map((t) => t.id), ["old-fail", "old-done"]);
   assert.deepEqual(capTasks(list, 2, now).dropped.map((t) => t.id), ["old-fail", "old-done", "new-done"]);
+  assert.deepEqual(capTasks(list, 0, now).dropped.map((t) => t.id), ["old-fail", "old-done", "new-done"]);
   assert.ok(KEEP_FAILED_MS === 30 * d);
   assert.deepEqual([restorableAge(`r-${day(5)}-01`, now), restorableAge(`r-${day(45)}-01`, now), restorableAge("nodate", now)], [true, false, false]);
 });

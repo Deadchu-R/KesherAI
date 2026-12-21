@@ -35,16 +35,18 @@ export function capTasks(tasks: readonly InboxTaskView[], max = MAX_TASKS, now =
   let over = tasks.length - max;
   if (over <= 0) return { kept: [...tasks], dropped: [] };
   const dropIds = new Set<string>();
-  // A task that closed in the last 3 days goes last: it was found by id and then gone (r-20261219-90/-83/-97/-65).
   const at = (t: InboxTaskView): number => t.endedAt ?? t.addedAt ?? 0;
-  // A failed or partial task goes last of all for 30 days (r-20261218-15/-16: dropped by the cap, then kept out by the ledger).
-  const keptFailure = (t: InboxTaskView): boolean => (t.status === "failed" || t.status === "partial") && at(t) > now - KEEP_FAILED_MS;
-  // Drop order: old closed, then failures older than 30 days, then recent closed, then failures younger than 30 days.
-  const rank = (t: InboxTaskView): number => (keptFailure(t) ? 3 : t.status === "failed" || t.status === "partial" ? 1 : at(t) > now - RECENT_MS ? 2 : 0);
-  for (const pass of [0, 1, 2, 3]) {
+  // A failed or partial task is unfinished work (21.12: DeskDive r-20261218-15/-16 and r-20261215-85 were dropped as "closed"
+  // and vanished from the board). It is NEVER dropped within 30 days of its end, even over the cap.
+  const unfinished = (t: InboxTaskView): boolean => t.status === "failed" || t.status === "partial";
+  const young = (t: InboxTaskView): boolean => unfinished(t) && at(t) > now - KEEP_FAILED_MS;
+  // Drop order: old closed, then failures older than 30 days, then closed in the last 3 days (found by id and then gone,
+  // r-20261219-90/-83/-97/-65). A failure younger than 30 days is not in the order at all.
+  const rank = (t: InboxTaskView): number => (unfinished(t) ? 1 : at(t) > now - RECENT_MS ? 2 : 0);
+  for (const pass of [0, 1, 2]) {
     for (const t of tasks) {
       if (over <= 0) break;
-      if (isClosedStatus(t.status) && rank(t) === pass) {
+      if (isClosedStatus(t.status) && !young(t) && rank(t) === pass) {
         dropIds.add(t.id);
         over--;
       }
