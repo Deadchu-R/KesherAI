@@ -1,6 +1,6 @@
 /**
  * Writes packages/shared/src/kesherd-rpc.ts from apps/kesherd/rpc-v1.json (docs/KESHERD.md): the constants, one
- * interface per JSON answer and per event, the endpoint list and a shape check per JSON answer. Deterministic (spec
+ * interface per JSON answer and per event, the messages of a WebSocket, the endpoint list and a shape check per JSON answer. Deterministic (spec
  * order, `\n` line ends), so two runs give the same file.
  *
  *   node tools/gen-kesherd-types.mjs           (writes packages/shared/src/kesherd-rpc.ts)
@@ -76,6 +76,9 @@ export function buildKesherdTypes(spec) {
   const ids = new Set();
   const methods = new Set();
   const guards = [];
+  /** Event name to its keys: two streams may share an event, with the same keys. */
+  const shared = new Map();
+  let calls = false;
   const list = [];
   for (const [i, e] of spec.endpoints.entries()) {
     const where = `endpoints[${i}]`;
@@ -104,23 +107,41 @@ export function buildKesherdTypes(spec) {
       );
     } else {
       const events = Object.entries(e.events);
-      for (const [ev, map] of events) out.push(...iface(`Kesherd${pascal(ev)}`, `The \`${ev}\` event on ${route}.`, fields(map, `${where}.events.${ev}`)));
-      out.push(...iface(name, `The events ${route} sends, by name.`, events.map(([ev]) => [ev, `Kesherd${pascal(ev)}`])));
+      for (const [ev, map] of events) {
+        const keys = fields(map, `${where}.events.${ev}`);
+        const known = shared.get(ev);
+        if (known && known !== literal(map)) throw new Error(`${where}.events.${ev}: other keys than the same event has elsewhere`);
+        if (!known) out.push(...iface(`Kesherd${pascal(ev)}`, `The \`${ev}\` event on ${route}.`, keys));
+        shared.set(ev, literal(map));
+      }
+      out.push(...iface(name, `The events ${route} sends, by name.${e.doc ? ` ${e.doc}` : ""}`, events.map(([ev]) => [ev, `Kesherd${pascal(ev)}`])));
+      if (e.calls) {
+        for (const [call, ev] of Object.entries(e.calls)) if (!Object.hasOwn(e.events, ev)) throw new Error(`${where}.calls.${call}: no event ${JSON.stringify(ev)}`);
+        out.push(
+          ...docComment(`One message from ${route}: an event's name and its data.`),
+          `export type ${name}Message = { [E in keyof ${name}]: { event: E; data: ${name}[E] } }[keyof ${name}];`,
+          "",
+          ...iface(`${name}Call`, `One message to ${route}: a call, and a number that its answer repeats.`, [["call", Object.keys(e.calls).map((c) => JSON.stringify(c)).join(" | ")], ["id", "number"]]),
+        );
+        item.calls = e.calls;
+        calls = true;
+      }
       item.events = e.events;
     }
     list.push(item);
   }
   out.push(...iface("KesherdError", "The body of every error answer.", fields(spec.errors?.body ?? { error: "string" }, "errors.body")));
   out.push(
-    "/** One endpoint as the contract lists it: the response keys (or, for the stream, the event names). */",
+    "/** One endpoint as the contract lists it: the response keys (or, for a stream, the event names). */",
     "export interface KesherdEndpoint {",
     "  id: string;",
     `  method: ${[...methods].map((m) => JSON.stringify(m)).join(" | ")};`,
     "  path: string;",
     "  /** Response keys and their JSON types (JSON answers). */",
     '  response?: Record<string, "string" | "number" | "boolean">;',
-    "  /** Event names and their keys (the SSE stream). */",
+    "  /** Event names and their keys (the streams). */",
     '  events?: Record<string, Record<string, "string" | "number" | "boolean">>;',
+    ...(calls ? ["  /** The calls a WebSocket takes, each with the event that answers it. */", "  calls?: Record<string, string>;"] : []),
     "}",
     "",
     `/** The endpoints of RPC ${spec.rpc}, the same as \`apps/kesherd/rpc-v1.json\` lists them. */`,

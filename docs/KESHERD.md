@@ -4,14 +4,14 @@ On 19.12 Roee decided to move KesherAI toward Rust gradually: a `kesherd` servic
 interface stays web/React (plan: docs/research/r-20261219-66.md). This is the first, safe slice.
 
 ## What is in this slice
-- **The RPC v1 contract**: `apps/kesherd/rpc-v1.json`. Four endpoints: `GET /v1/health`, `GET /v1/version`,
-  `GET /v1/events` (server-sent events: one `hello`, then a `heartbeat` every 15 s) and `GET /v1/status` (`uptimeSecs`,
+- **The RPC v1 contract**: `apps/kesherd/rpc-v1.json`. Five endpoints: `GET /v1/health`, `GET /v1/version`,
+  `GET /v1/events` (server-sent events: one `hello`, then a `heartbeat` every 15 s), `GET /v1/socket` (the same on a WebSocket, both ways; below) and `GET /v1/status` (`uptimeSecs`,
   the launcher's `restarts` (the total kept in the data directory, when there is one) and state: `idle` until something runs one). Error bodies are `{ "error": … }`.
 - **TypeScript types**: `packages/shared/src/kesherd-rpc.ts`, generated from the JSON by `tools/gen-kesherd-types.mjs`
   (`pnpm kesherd-types`; never edit it by hand). CI's lint job runs it with `--check`, and `kesherd-rpc.test.ts`
   compares the two as well. An endpoint's interface is `Kesherd<Id>` unless the endpoint names a `type`.
 - **The daemon**: `apps/kesherd`, a Rust workspace (std, and one crates.io dependency, `rusqlite`; see Saved state):
-  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `server`, `launcher`, `state`) and `crates/kesherd` (the
+  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `server`, `launcher`, `state`, `websocket`) and `crates/kesherd` (the
   binary, only `main`). Hand-written HTTP/1.1, one request per connection, at most 32 connections at once.
 - **The watchdog launcher**: `kesher-core::launcher`. `supervise` runs one child, restarts it after an
   error exit with a doubling pause (1 s up to 60 s, back to 1 s after a run of 60 s+), and stops after more than 5
@@ -37,6 +37,19 @@ asks after the setting went on) and only when the program exists: `resources/kes
 - It passes `KESHERD_DATA_DIR`: the folder `kesherd` in the app's data folder. The app never uses `--supervise`, so its
   file only holds data once kesherd runs something; the app's own restarts of kesherd are counted in the app, not here.
 - A kesherd started by hand (the environment's `KESHERD_TOKEN`) is still used when the app's own does not run.
+
+## The WebSocket (`/v1/socket`)
+For messages both ways; `/v1/events` stays as it is. Nothing in the app uses it yet. By hand in std
+(`kesher-core::websocket`), no new dependency.
+- **Opening:** a normal WebSocket upgrade (version 13) with the same `Authorization: Bearer` header; a request with an
+  `Origin` header gets 403 here too, so a web page's `WebSocket` cannot connect. Without an upgrade the answer is 426.
+- **kesherd sends** `{"event": name, "data": {...}}`: `hello` first, a `heartbeat` every 15 s, and answers.
+- **The client sends** `{"call": name, "id": n}` (exactly these two keys; `id` is a whole number up to 2^53 - 1).
+  `ping` is answered by `pong`, `status` by `status-reply`, any other name by `refused`; the answer repeats the `id`.
+- **Closing:** a message that is not a call closes with 1008, a binary one with 1003, one over 4 KiB with 1009, broken
+  frames with 1002. An open socket counts as one of the 32 connections.
+- **A new call:** add it to `calls` (and its answer to `events`) in `rpc-v1.json`, run `pnpm kesherd-types`, and answer
+  it in `answer` (`server.rs`).
 
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
@@ -85,8 +98,7 @@ x64, into `apps/desktop/kesherd/`, and `extraResources` in `apps/desktop/package
 2. A check on a real installer: `resources/kesherd/` is there and the setting starts it (Windows and Linux), and on Windows an update
    goes through while a leftover `kesherd.exe` runs.
 3. A Linux build for systems with an older glibc (an older build system or a static musl build).
-4. A WebSocket beside the server-sent events, for two-way messages.
-5. Moving work into kesherd one area at a time (the server, the agent, the engines, tasks, storage, hub links).
+4. Moving work into kesherd one area at a time (the server, the agent, the engines, tasks, storage, hub links).
 
 ## How to run
 ```sh

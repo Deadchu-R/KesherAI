@@ -59,20 +59,63 @@ export interface KesherdDaemonStatus {
   launcher: string;
 }
 
+/** The `pong` event on `GET /v1/socket`. */
+export interface KesherdPong {
+  id: number;
+}
+
+/** The `status-reply` event on `GET /v1/socket`. */
+export interface KesherdStatusReply {
+  id: number;
+  uptimeSecs: number;
+  restarts: number;
+  launcher: string;
+}
+
+/** The `refused` event on `GET /v1/socket`. */
+export interface KesherdRefused {
+  id: number;
+  error: string;
+}
+
+/**
+ * The events `GET /v1/socket` sends, by name. A WebSocket (RFC 6455, version 13), text messages only. kesherd sends
+ * {"event": name, "data": {...}}: hello first, then heartbeats and answers. The client sends {"call": name, "id": n};
+ * the answer event repeats the id, and an unknown call gets refused. Anything else closes the connection.
+ */
+export interface KesherdSocket {
+  hello: KesherdHello;
+  heartbeat: KesherdHeartbeat;
+  pong: KesherdPong;
+  "status-reply": KesherdStatusReply;
+  refused: KesherdRefused;
+}
+
+/** One message from `GET /v1/socket`: an event's name and its data. */
+export type KesherdSocketMessage = { [E in keyof KesherdSocket]: { event: E; data: KesherdSocket[E] } }[keyof KesherdSocket];
+
+/** One message to `GET /v1/socket`: a call, and a number that its answer repeats. */
+export interface KesherdSocketCall {
+  call: "ping" | "status";
+  id: number;
+}
+
 /** The body of every error answer. */
 export interface KesherdError {
   error: string;
 }
 
-/** One endpoint as the contract lists it: the response keys (or, for the stream, the event names). */
+/** One endpoint as the contract lists it: the response keys (or, for a stream, the event names). */
 export interface KesherdEndpoint {
   id: string;
   method: "GET";
   path: string;
   /** Response keys and their JSON types (JSON answers). */
   response?: Record<string, "string" | "number" | "boolean">;
-  /** Event names and their keys (the SSE stream). */
+  /** Event names and their keys (the streams). */
   events?: Record<string, Record<string, "string" | "number" | "boolean">>;
+  /** The calls a WebSocket takes, each with the event that answers it. */
+  calls?: Record<string, string>;
 }
 
 /** The endpoints of RPC v1, the same as `apps/kesherd/rpc-v1.json` lists them. */
@@ -81,6 +124,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "version", method: "GET", path: "/v1/version", response: { name: "string", version: "string", rpc: "string", os: "string", arch: "string" } },
   { id: "events", method: "GET", path: "/v1/events", events: { hello: { service: "string", version: "string", rpc: "string" }, heartbeat: { seq: "number", at: "number" } } },
   { id: "status", method: "GET", path: "/v1/status", response: { ok: "boolean", uptimeSecs: "number", restarts: "number", launcher: "string" } },
+  { id: "socket", method: "GET", path: "/v1/socket", calls: { ping: "pong", status: "status-reply" }, events: { hello: { service: "string", version: "string", rpc: "string" }, heartbeat: { seq: "number", at: "number" }, pong: { id: "number" }, "status-reply": { id: "number", uptimeSecs: "number", restarts: "number", launcher: "string" }, refused: { id: "number", error: "string" } } },
 ];
 
 function hasShape(v: unknown, shape: Record<string, string>): boolean {

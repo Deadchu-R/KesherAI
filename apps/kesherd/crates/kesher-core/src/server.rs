@@ -1,7 +1,7 @@
 //! The loopback HTTP/1.1 server: one request per connection, one thread each, at most `MAX_CONNECTIONS` at once.
 
-use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::io::{ErrorKind, Read, Write};
+use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::thread;
@@ -10,6 +10,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use crate::launcher::LauncherStatus;
 use crate::protocol::{heartbeat_json, hello_json, json_response, parse_request, sse_event, status_json, MAX_CONNECTIONS, MAX_HEAD};
 use crate::routing::{error_json, route, Reply};
+use crate::websocket::{
+    close_frame, event_json, parse_call, pong_frame, pong_json, refused_json, status_reply_json, text_frame, upgrade_response, Decoder, Incoming,
+    CLOSE_POLICY,
+};
 
 /// What `/v1/status` reports: when kesherd started, and the launcher it may run (only `--supervise` starts one).
 #[derive(Debug)]
@@ -28,6 +32,11 @@ impl ServiceStatus {
     /// The `/v1/status` body.
     pub fn json(&self) -> String {
         status_json(self.started.elapsed().as_secs(), self.launcher.restarts(), self.launcher.state().as_str())
+    }
+
+    /// The `status-reply` data on `/v1/socket`.
+    fn reply_json(&self, id: u64) -> String {
+        status_reply_json(id, self.started.elapsed().as_secs(), self.launcher.restarts(), self.launcher.state().as_str())
     }
 }
 
@@ -61,7 +70,73 @@ fn read_head(stream: &mut TcpStream) -> Result<Vec<u8>, String> {
     }
 }
 
-/// Serves one connection: one request, then closes (the event stream stays open until the client leaves).
+/// The answer to one text message on `/v1/socket`, or the code to close with when it is not a call.
+fn answer(text: &str, status: &ServiceStatus) -> Result<String, u16> {
+    let call = parse_call(text).ok_or(CLOSE_POLICY)?;
+    Ok(match call.name.as_str() {
+        "ping" => event_json("pong", &pong_json(call.id)),
+        "status" => event_json("status-reply", &status.reply_json(call.id)),
+        _ => event_json("refused", &refused_json(call.id, "no such call")),
+    })
+}
+
+/// Runs `/v1/socket` after the upgrade: `hello`, then heartbeats and answers to calls, until either side closes. One
+/// thread does both directions: it waits for the client's bytes, at most until the next heartbeat.
+fn serve_socket(stream: &mut TcpStream, heartbeat: Duration, status: &ServiceStatus) -> std::io::Result<()> {
+    stream.write_all(&text_frame(&event_json("hello", &hello_json())))?;
+    let mut decoder = Decoder::default();
+    let mut chunk = [0u8; 1024];
+    let mut seq = 0u64;
+    let mut next_beat = Instant::now() + heartbeat;
+    loop {
+        let wait = next_beat.saturating_duration_since(Instant::now());
+        if wait.is_zero() {
+            seq += 1;
+            stream.write_all(&text_frame(&event_json("heartbeat", &heartbeat_json(seq, now_ms()))))?;
+            next_beat = Instant::now() + heartbeat;
+            continue;
+        }
+        // Under a millisecond some systems round the timeout down to "none".
+        stream.set_read_timeout(Some(wait.max(Duration::from_millis(1))))?;
+        match stream.read(&mut chunk) {
+            Ok(0) => return Ok(()),
+            Ok(n) => decoder.push(&chunk[..n]),
+            Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted) => continue,
+            Err(e) => return Err(e),
+        }
+        loop {
+            let reply = match decoder.next_message() {
+                Ok(None) => break,
+                Ok(Some(Incoming::Ping(payload))) => pong_frame(&payload),
+                Ok(Some(Incoming::Close(code))) => return close_socket(stream, code),
+                Ok(Some(Incoming::Text(text))) => match answer(&text, status) {
+                    Ok(message) => text_frame(&message),
+                    Err(code) => return close_socket(stream, Some(code)),
+                },
+                Err(code) => return close_socket(stream, Some(code)),
+            };
+            stream.write_all(&reply)?;
+        }
+    }
+}
+
+/// Sends the close frame and waits a moment for the client to finish: closing with bytes unread would reset the
+/// connection, and the client could lose the close code.
+fn close_socket(stream: &mut TcpStream, code: Option<u16>) -> std::io::Result<()> {
+    stream.write_all(&close_frame(code))?;
+    stream.shutdown(Shutdown::Write)?;
+    stream.set_read_timeout(Some(Duration::from_millis(500)))?;
+    let mut chunk = [0u8; 1024];
+    for _ in 0..64 {
+        if stream.read(&mut chunk)? == 0 {
+            break;
+        }
+    }
+    Ok(())
+}
+
+/// Serves one connection: one request, then closes (the event stream and the WebSocket stay open until the client
+/// leaves).
 pub fn handle(mut stream: TcpStream, token: &str, heartbeat: Duration, status: &ServiceStatus) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
@@ -75,6 +150,11 @@ pub fn handle(mut stream: TcpStream, token: &str, heartbeat: Duration, status: &
         }
         Reply::Status => {
             let _ = stream.write_all(json_response(200, &status.json()).as_bytes());
+        }
+        Reply::Socket(accept) => {
+            if stream.write_all(upgrade_response(&accept).as_bytes()).is_ok() {
+                let _ = serve_socket(&mut stream, heartbeat, status);
+            }
         }
         Reply::Events => {
             let head = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
@@ -163,5 +243,86 @@ mod tests {
         assert!(ev.contains("text/event-stream"), "{ev}");
         assert!(ev.contains("event: hello"));
         assert!(ev.contains("event: heartbeat\ndata: {\"seq\":1,"), "{ev}");
+    }
+
+    /// A client frame with a zero mask, so its payload is readable here.
+    fn client_frame(first: u8, payload: &[u8]) -> Vec<u8> {
+        [&[first, 0x80 | payload.len() as u8, 0, 0, 0, 0], payload].concat()
+    }
+
+    /// Reads one short server frame: its first byte and payload.
+    fn server_frame(s: &mut TcpStream) -> (u8, String) {
+        let mut head = [0u8; 2];
+        s.read_exact(&mut head).unwrap();
+        let mut len = usize::from(head[1]);
+        if len == 126 {
+            let mut long = [0u8; 2];
+            s.read_exact(&mut long).unwrap();
+            len = usize::from(u16::from_be_bytes(long));
+        }
+        let mut payload = vec![0u8; len];
+        s.read_exact(&mut payload).unwrap();
+        (head[0], String::from_utf8_lossy(&payload).into_owned())
+    }
+
+    /// Opens `/v1/socket` and reads the answer's head and the `hello`.
+    fn open_socket(heartbeat: Duration) -> TcpStream {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        thread::spawn(move || serve(listener, Arc::from(TOKEN), heartbeat));
+        let mut s = TcpStream::connect(addr).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        let upgrade = "Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==";
+        s.write_all(format!("GET /v1/socket HTTP/1.1\r\nAuthorization: Bearer {TOKEN}\r\n{upgrade}\r\n\r\n").as_bytes()).unwrap();
+        let mut head = Vec::new();
+        while !head.ends_with(b"\r\n\r\n") {
+            let mut b = [0u8];
+            s.read_exact(&mut b).unwrap();
+            head.push(b[0]);
+        }
+        let head = String::from_utf8(head).unwrap();
+        assert!(head.starts_with("HTTP/1.1 101 ") && head.contains("Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n"), "{head}");
+        assert_eq!(server_frame(&mut s), (0x81, event_json("hello", &hello_json())));
+        s
+    }
+
+    #[test]
+    fn socket_answers_calls_and_closes() {
+        let mut s = open_socket(Duration::from_secs(60));
+        s.write_all(&client_frame(0x81, br#"{"call":"ping","id":1}"#)).unwrap();
+        assert_eq!(server_frame(&mut s).1, r#"{"event":"pong","data":{"id":1}}"#);
+        s.write_all(&client_frame(0x81, br#"{"call":"status","id":2}"#)).unwrap();
+        let st = server_frame(&mut s).1;
+        assert!(st.starts_with(r#"{"event":"status-reply","data":{"id":2,"uptimeSecs":"#) && st.ends_with(r#""restarts":0,"launcher":"idle"}}"#), "{st}");
+        s.write_all(&client_frame(0x81, br#"{"call":"nope","id":3}"#)).unwrap();
+        assert_eq!(server_frame(&mut s).1, r#"{"event":"refused","data":{"id":3,"error":"no such call"}}"#);
+        s.write_all(&client_frame(0x89, b"hi")).unwrap();
+        assert_eq!(server_frame(&mut s), (0x8a, "hi".into()));
+        s.write_all(&client_frame(0x88, &1000u16.to_be_bytes())).unwrap();
+        let mut rest = Vec::new();
+        s.read_to_end(&mut rest).unwrap();
+        assert_eq!(rest, close_frame(Some(1000)));
+    }
+
+    #[test]
+    fn socket_heartbeats_while_a_message_is_half_sent() {
+        let mut s = open_socket(Duration::from_millis(50));
+        let ping = client_frame(0x81, br#"{"call":"ping","id":9}"#);
+        s.write_all(&ping[..10]).unwrap();
+        for seq in 1..=2 {
+            let beat = server_frame(&mut s).1;
+            assert!(beat.starts_with(&format!(r#"{{"event":"heartbeat","data":{{"seq":{seq},"at":"#)), "{beat}");
+        }
+        s.write_all(&ping[10..]).unwrap();
+        assert!((0..20).any(|_| server_frame(&mut s).1 == r#"{"event":"pong","data":{"id":9}}"#));
+    }
+
+    #[test]
+    fn socket_closes_on_a_message_that_is_not_a_call() {
+        let mut s = open_socket(Duration::from_secs(60));
+        s.write_all(&client_frame(0x81, b"hello")).unwrap();
+        let mut rest = Vec::new();
+        s.read_to_end(&mut rest).unwrap();
+        assert_eq!(rest, close_frame(Some(CLOSE_POLICY)));
     }
 }

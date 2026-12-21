@@ -1,7 +1,7 @@
 {
   "name": "kesherd",
   "rpc": "v1",
-  "transport": "HTTP/1.1 on a loopback address only (127.0.0.1); one request per connection",
+  "transport": "HTTP/1.1 on a loopback address only (127.0.0.1); one request per connection (/v1/events and /v1/socket stay open)",
   "defaultPort": 7429,
   "auth": {
     "scheme": "Bearer",
@@ -41,10 +41,27 @@
       "path": "/v1/status",
       "doc": "Seconds since kesherd started, and its watchdog launcher's restart count and state (idle, running, backing-off, stopped).",
       "response": { "ok": "boolean", "uptimeSecs": "number", "restarts": "number", "launcher": "string" }
+    },
+    {
+      "id": "socket",
+      "method": "GET",
+      "path": "/v1/socket",
+      "stream": "websocket",
+      "doc": "A WebSocket (RFC 6455, version 13), text messages only. kesherd sends {\"event\": name, \"data\": {...}}: hello first, then heartbeats and answers. The client sends {\"call\": name, \"id\": n}; the answer event repeats the id, and an unknown call gets refused. Anything else closes the connection.",
+      "calls": { "ping": "pong", "status": "status-reply" },
+      "events": {
+        "hello": { "service": "string", "version": "string", "rpc": "string" },
+        "heartbeat": { "seq": "number", "at": "number" },
+        "pong": { "id": "number" },
+        "status-reply": { "id": "number", "uptimeSecs": "number", "restarts": "number", "launcher": "string" },
+        "refused": { "id": "number", "error": "string" }
+      },
+      "heartbeatSeconds": 15,
+      "maxMessageBytes": 4096
     }
   ],
   "errors": {
     "body": { "error": "string" },
-    "status": [400, 401, 403, 404, 405, 503]
+    "status": [400, 401, 403, 404, 405, 426, 503]
   }
 }

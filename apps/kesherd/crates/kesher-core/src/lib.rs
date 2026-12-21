@@ -1,9 +1,9 @@
 //! `kesher-core`: the library behind `kesherd`, KesherAI's local service (docs/KESHERD.md).
 //!
-//! Serves the RPC v1 contract in `apps/kesherd/rpc-v1.json` (health, version, and an SSE stream with a heartbeat) on
+//! Serves the RPC v1 contract in `apps/kesherd/rpc-v1.json` (health, version, status, and a heartbeat as an SSE stream or on a WebSocket) on
 //! a loopback address only, behind a bearer token read from `KESHERD_TOKEN`. Plain std but for
-//! `rusqlite` (the saved state): a hand-written HTTP/1.1 reader that takes one request per connection, and JSON
-//! written by hand.
+//! `rusqlite` (the saved state): a hand-written HTTP/1.1 reader that takes one request per connection, and the
+//! WebSocket and JSON written by hand.
 //!
 //! - [`protocol`]: constants, request heads, JSON bodies, events, responses.
 //! - [`auth`]: loopback-only binding and the bearer token.
@@ -13,6 +13,7 @@
 //! - [`launcher`]: a watchdog that restarts a child process with backoff and stops on a crash loop (started only by
 //!   `kesherd --supervise`).
 //! - [`state`]: the SQLite file in the data directory (only with `--data-dir` or `KESHERD_DATA_DIR`).
+//! - [`websocket`]: the handshake, frames and messages of `/v1/socket`.
 
 pub mod auth;
 pub mod config;
@@ -21,6 +22,7 @@ pub mod protocol;
 pub mod routing;
 pub mod server;
 pub mod state;
+pub mod websocket;
 
 pub use auth::{check_bind, read_token, token_ok};
 pub use config::{parse_args, Command, Config, USAGE};

@@ -50,3 +50,17 @@ test("a bad contract is refused with the place it is wrong", () => {
   const twice = { id: "a", method: "GET", path: "/a", response: { x: "string" } };
   assert.throws(() => buildKesherdTypes({ ...base(), endpoints: [twice, twice] }), /repeated id/);
 });
+
+test("a WebSocket: calls, messages, and events shared with another stream", () => {
+  const base = { rpc: "v1", defaultPort: 1, auth: { tokenEnv: "X" } };
+  const feed = { id: "feed", method: "GET", path: "/feed", events: { tick: { seq: "number" } } };
+  const socket = { id: "socket", method: "GET", path: "/socket", calls: { ping: "pong" }, events: { tick: { seq: "number" }, pong: { id: "number" } } };
+  const ts = buildKesherdTypes({ ...base, endpoints: [feed, socket] });
+  assert.equal(ts.split("export interface KesherdTick {").length, 2, "one interface for the shared event");
+  assert.match(ts, /export interface KesherdSocket \{\n {2}tick: KesherdTick;\n {2}pong: KesherdPong;\n\}/);
+  assert.match(ts, /export type KesherdSocketMessage = /);
+  assert.match(ts, /export interface KesherdSocketCall \{\n {2}call: "ping";\n {2}id: number;\n\}/);
+  assert.match(ts, /calls: \{ ping: "pong" \}/);
+  assert.throws(() => buildKesherdTypes({ ...base, endpoints: [feed, { ...socket, events: { ...socket.events, tick: { at: "number" } } }] }), /endpoints\[1\]\.events\.tick/);
+  assert.throws(() => buildKesherdTypes({ ...base, endpoints: [{ ...socket, calls: { ping: "nope" } }] }), /endpoints\[0\]\.calls\.ping/);
+});

@@ -119,6 +119,7 @@ fn status_text(code: u16) -> &'static str {
         403 => "Forbidden",
         404 => "Not Found",
         405 => "Method Not Allowed",
+        426 => "Upgrade Required",
         503 => "Service Unavailable",
         _ => "Error",
     }
@@ -126,9 +127,13 @@ fn status_text(code: u16) -> &'static str {
 
 /// A whole JSON response, closing the connection after it.
 pub fn json_response(code: u16, body: &str) -> String {
-    let auth = if code == 401 { "WWW-Authenticate: Bearer\r\n" } else { "" };
+    let extra = match code {
+        401 => "WWW-Authenticate: Bearer\r\n",
+        426 => "Upgrade: websocket\r\nSec-WebSocket-Version: 13\r\n",
+        _ => "",
+    };
     format!(
-        "HTTP/1.1 {code} {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nCache-Control: no-store\r\n{auth}Connection: close\r\n\r\n{body}",
+        "HTTP/1.1 {code} {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nCache-Control: no-store\r\n{extra}Connection: close\r\n\r\n{body}",
         status_text(code),
         body.len()
     )
@@ -153,10 +158,10 @@ mod tests {
 
     #[test]
     fn spec_lists_what_is_served() {
-        for s in ["\"rpc\": \"v1\"", "\"/v1/health\"", "\"/v1/version\"", "\"/v1/events\"", "\"/v1/status\"", "\"heartbeat\"", "\"hello\"", TOKEN_ENV, "\"defaultPort\": 7429"] {
+        for s in ["\"rpc\": \"v1\"", "\"/v1/health\"", "\"/v1/version\"", "\"/v1/events\"", "\"/v1/status\"", "\"/v1/socket\"", "\"ping\": \"pong\"", "\"status\": \"status-reply\"", "\"refused\"", "\"heartbeat\"", "\"hello\"", TOKEN_ENV, "\"defaultPort\": 7429"] {
             assert!(SPEC.contains(s), "spec lacks {s}");
         }
-        for key in ["ok", "service", "name", "version", "os", "arch", "seq", "at", "uptimeSecs", "restarts", "launcher"] {
+        for key in ["ok", "service", "name", "version", "os", "arch", "seq", "at", "uptimeSecs", "restarts", "launcher", "id", "error"] {
             assert!(SPEC.contains(&format!("\"{key}\":")), "spec lacks key {key}");
         }
         assert!(version_json().contains(VERSION));

@@ -2,6 +2,7 @@
 
 use crate::auth::token_ok;
 use crate::protocol::{error_body, health_json, version_json, Request};
+use crate::websocket::upgrade;
 
 /// What to answer.
 #[derive(Debug, PartialEq)]
@@ -10,6 +11,8 @@ pub enum Reply {
     Json(u16, String),
     /// The `/v1/events` stream.
     Events,
+    /// The `/v1/socket` WebSocket, with its `Sec-WebSocket-Accept` value.
+    Socket(String),
     /// The `/v1/status` answer (the server fills in its uptime and launcher).
     Status,
 }
@@ -26,7 +29,7 @@ pub fn route(req: &Request, token: &str) -> Reply {
     if !token_ok(req.header("authorization"), token) {
         return error_json(401, "a valid bearer token is required");
     }
-    let known = matches!(req.path.as_str(), "/v1/health" | "/v1/version" | "/v1/events" | "/v1/status");
+    let known = matches!(req.path.as_str(), "/v1/health" | "/v1/version" | "/v1/events" | "/v1/status" | "/v1/socket");
     if !known {
         return error_json(404, "no such endpoint");
     }
@@ -37,6 +40,10 @@ pub fn route(req: &Request, token: &str) -> Reply {
         "/v1/health" => Reply::Json(200, health_json()),
         "/v1/version" => Reply::Json(200, version_json()),
         "/v1/status" => Reply::Status,
+        "/v1/socket" => match upgrade(req) {
+            Ok(accept) => Reply::Socket(accept),
+            Err((code, message)) => error_json(code, message),
+        },
         _ => Reply::Events,
     }
 }
@@ -64,6 +71,13 @@ mod tests {
         assert!(matches!(route(&req("GET", "/v1/nope", &[]), TOKEN), Reply::Json(401, _)));
         assert!(matches!(route(&req("GET", "/v1/nope", &a), TOKEN), Reply::Json(404, _)));
         assert!(matches!(route(&req("POST", "/v1/health", &a), TOKEN), Reply::Json(405, _)));
+        let ws = [("upgrade", "websocket"), ("connection", "Upgrade"), ("sec-websocket-version", "13"), ("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ==")];
+        let with = |more: &[(&str, &str)]| route(&req("GET", "/v1/socket", &[&ws[..], more].concat()), TOKEN);
+        assert_eq!(with(&a), Reply::Socket("s3pPLMBiTxaQ9kYGzzhZRbK+xOo=".into()));
+        assert!(matches!(with(&[]), Reply::Json(401, _)), "no token, no upgrade");
+        assert!(matches!(with(&[a[0], ("origin", "http://127.0.0.1")]), Reply::Json(403, _)), "no web page, a local one neither");
+        assert!(matches!(route(&req("GET", "/v1/socket", &a), TOKEN), Reply::Json(426, _)));
+        assert!(matches!(route(&req("POST", "/v1/socket", &a), TOKEN), Reply::Json(405, _)));
         let browser = [("authorization", auth.as_str()), ("origin", "http://evil.example")];
         assert!(matches!(route(&req("GET", "/v1/health", &browser), TOKEN), Reply::Json(403, _)));
     }
