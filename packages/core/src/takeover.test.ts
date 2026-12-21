@@ -84,6 +84,14 @@ test("desktop take-over: decideControl returns takeover for computer calls, neve
   assert.match(takeoverResult({ kind: "login", reason: "r" }, "continue:auto"), /moved on by itself/);
 });
 
+test("desktop take-over: computer_batch pauses on a sensitive window title and not on a normal one", () => {
+  const s: PolicySettings = { mode: "skip", helperMode: "manual", skipAllowed: true, js: "ask", sensitive: [], blocked: [], helperAlways: false };
+  const call: PolicyCall = { kind: "computer", tool: "computer_batch", action: "act", app: "Bank", window: "Payment - Bank", always: true, taskSites: [] };
+  assert.equal(decideControl(call, s).takeover, "payment");
+  assert.equal(decideControl({ ...call, window: "התחברות" }, s).takeover, "login");
+  assert.notEqual(decideControl({ ...call, window: "notes.txt - Notepad" }, s).action, "takeover");
+});
+
 test("take-over auto-continue: resolves when the page or window moves away from the sensitive place; stops when answered", async () => {
   let now = "https://accounts.example/login?x=1";
   const peek = async () => now;

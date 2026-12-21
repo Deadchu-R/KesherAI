@@ -1647,11 +1647,14 @@ export class ComputerControl {
       const fg = this.front.get(conversationId);
       const app = (typeof input.app === "string" && input.app.trim() ? input.app.trim() : fg?.app ?? "").replace(/\.exe$/i, "");
       const r = input.ref !== undefined ? refsOf?.get(String(input.ref).trim()) : undefined;
+      // A batch runs many steps after one gate check: read the window in front now, not the one seen last time, so a
+      // sign-in or payment window pauses the whole batch.
+      const live = Array.isArray(input.actions) ? await this.be.foreground().catch(() => undefined) : undefined;
       const rect = r?.node.rect;
       const zoom = this.be.zoom?.bind(this.be);
       return {
         ...(app ? { app } : {}),
-        ...(r ? { window: r.window.title } : fg?.title ? { window: fg.title } : {}),
+        ...(r ? { window: r.window.title } : live?.title ? { window: live.title } : fg?.title ? { window: fg.title } : {}),
         ...(r ? { target: `${r.node.type} "${r.node.name.slice(0, 80)}"` } : {}),
         // Which monitor the window in front is on (the take-over card names it); only with 2+ monitors.
         monitor: async () => {
