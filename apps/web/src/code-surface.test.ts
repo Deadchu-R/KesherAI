@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { afterDecision, askMessage, buildFileTree, codeFileFromResult, diffPath, diffStats, findInText, highlightLines, outlineOf, pairRows, parseDiff, rejectHunk } from "./code-surface.js";
+import { afterDecision, askMessage, buildFileTree, codeFileFromResult, diffPath, diffStats, findInText, highlightLines, outlineOf, pairRows, parseDiff, rejectHunk, swipeDecision } from "./code-surface.js";
 import { sameRoute } from "./ArtifactPanel.js";
 import { BUILT_IN, buildSurfaces, itemFromResult, loadSurfaceReaders, openTarget } from "./surfaces.js";
 
@@ -65,6 +65,15 @@ test("Reject puts one change back and moves the later hunks; Accept only drops i
   assert.equal(both, before);
   assert.equal(afterDecision(h, 0, false)[0]!.newStart, 18);
   assert.equal(rejectHunk("something else\n", h[0]!), undefined, "edited since: no guess");
+});
+
+test("swipe: right accepts, left rejects, mirrored in rtl, scrolls and short moves do nothing", () => {
+  assert.equal(swipeDecision(120, 10), "accept");
+  assert.equal(swipeDecision(-120, 10), "reject");
+  assert.equal(swipeDecision(120, 10, true), "reject");
+  assert.equal(swipeDecision(-120, 10, true), "accept");
+  assert.equal(swipeDecision(40, 0), undefined);
+  assert.equal(swipeDecision(100, 90), undefined);
 });
 
 test("a hunk that moved is found again, a new file rejects to empty", () => {

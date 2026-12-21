@@ -103,6 +103,19 @@ export function afterDecision(hunks: readonly Hunk[], index: number, rejected: b
   return hunks.filter((_, i) => i !== index).map((x) => (x.newStart > h.newStart ? { ...x, newStart: x.newStart + delta } : x));
 }
 
+/**
+ * What a horizontal swipe on a hunk means: right accepts, left rejects (mirrored in a right-to-left page).
+ *
+ * @param dx - Horizontal movement in px (positive is to the right).
+ * @param dy - Vertical movement in px.
+ * @param rtl - True when the page is right-to-left.
+ * @returns "accept", "reject", or undefined when the move is short or mostly vertical (a scroll).
+ */
+export function swipeDecision(dx: number, dy: number, rtl = false): "accept" | "reject" | undefined {
+  if (Math.abs(dx) < 80 || Math.abs(dx) < Math.abs(dy) * 2) return undefined;
+  return (dx > 0) !== rtl ? "accept" : "reject";
+}
+
 /** One symbol of a file's outline. */
 export interface OutlineSymbol { line: number; name: string; kind: string }
 
