@@ -31,6 +31,17 @@ export async function computerRoutes(app: FastifyInstance, s: KesherServices): P
     return { ok: true };
   });
 
+  /** For the desktop app's Esc stop key: `{ active, escPass }` (hold Esc while active, let go while the agent's own Esc comes). */
+  app.get("/api/computer/esc", async () => s.computer.escState());
+
+  /** Esc on the desktop app while computer control acts: the same Stop, unless it was the agent's own Esc. */
+  app.post("/api/computer/esc", async () => {
+    if (!s.computer.escStop()) return { ok: true, stopped: false };
+    const task = s.controlTasks?.current();
+    if (task) s.controlTasks?.stop(task.id);
+    return { ok: true, stopped: true };
+  });
+
   /** Turns computer control on or off: `{ enabled }`. New messages get (or lose) the tools. */
   app.put<{ Body: { enabled?: boolean } }>("/api/computer", async (req, reply) => {
     if (typeof req.body?.enabled !== "boolean") return reply.code(400).send({ error: "Send { enabled: true | false }" });

@@ -11,6 +11,7 @@ import { deletesFiles, isOwnApp, isSecureWindow, isSystemSettings } from "./comp
 import { monitorOfWindow, type DisplayInfo } from "./displays.js";
 import { withControlInfo } from "./control-gate.js";
 import { PAUSED_MESSAGE } from "./browser-safety.js";
+import { ESC_PASS_LEAD_MS, HumanInputWatch, hasEsc } from "./human-yield.js";
 import { computerFindTool } from "./vision-find-tools.js";
 import { bestNameMatch } from "./vision-ground.js";
 import type { Grounding } from "./vision-service.js";
@@ -141,6 +142,8 @@ export interface Backend {
   placeForeground?(rect: WindowRect, maximize: boolean): Promise<boolean>;
   /** Where the mouse cursor is now (the input code's units), or undefined where it cannot be read. */
   cursor?(): Promise<[number, number] | undefined>;
+  /** The cursor and milliseconds since the last mouse or keyboard input of any kind, in one read (human-yield.ts). */
+  inputState?(): Promise<{ cursor?: [number, number]; idleMs?: number } | undefined>;
   click(
     x: number,
     y: number,
@@ -195,9 +198,12 @@ public static class K {
   [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
   [DllImport("user32.dll")] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
+  [DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref LII p);
+  public static long Idle() { LII l = new LII(); l.cbSize = 8; if (!GetLastInputInfo(ref l)) return -1; return (long)unchecked((uint)Environment.TickCount - l.dwTime); }
 }
 public struct R4 { public int L, T, R, B; }
 public struct P2 { public int X, Y; }
+public struct LII { public uint cbSize; public uint dwTime; }
 '@
 [K]::SetProcessDpiAwareness(2) | Out-Null
 `;
@@ -408,6 +414,14 @@ Write-Output "moved"`);
     const out = await ps(`$p = New-Object P2; [K]::GetCursorPos([ref]$p) | Out-Null; Write-Output "$($p.X) $($p.Y)"`);
     const [x, y] = out.trim().split(/\s+/).map(Number);
     return Number.isFinite(x) && Number.isFinite(y) ? [x!, y!] : undefined;
+  },
+  async inputState() {
+    const out = await ps(`$p = New-Object P2; [K]::GetCursorPos([ref]$p) | Out-Null; Write-Output "$($p.X) $($p.Y) $([K]::Idle())"`);
+    const [x, y, idle] = out.trim().split(/\s+/).map(Number);
+    return {
+      ...(Number.isFinite(x) && Number.isFinite(y) ? { cursor: [x!, y!] as [number, number] } : {}),
+      ...(Number.isFinite(idle) && idle! >= 0 ? { idleMs: idle! } : {}),
+    };
   },
   async click(x, y, button, double) {
     const b = button === "right" ? "right" : "left";
@@ -770,8 +784,39 @@ export function easedPath(from: { x: number; y: number }, to: { x: number; y: nu
   return out;
 }
 
+/**
+ * The backend with its input noted in a HumanInputWatch: where the agent leaves the cursor and when it typed, so the
+ * person's own input can be told apart (human-yield.ts). The agent's own Esc is announced first and waits a moment, so
+ * the desktop app lets go of its Esc stop key and the key reaches the app.
+ *
+ * @param be - The backend.
+ * @param w - The watch.
+ * @returns The same backend, noting its input.
+ */
+export function watchedBackend(be: Backend, w: HumanInputWatch): Backend {
+  const out: Backend = Object.create(be) as Backend;
+  out.click = async (x, y, button, double) => { await be.click(x, y, button, double); w.agentMoved(x, y); };
+  out.move = async (x, y) => { await be.move(x, y); w.agentMoved(x, y); };
+  out.scroll = async (x, y, amount) => { await be.scroll(x, y, amount); w.agentMoved(x, y); };
+  out.type = async (text) => { await be.type(text); w.agentKeys(); };
+  out.key = async (combo) => {
+    if (hasEsc(combo)) {
+      w.escComing();
+      await new Promise((r) => setTimeout(r, ESC_PASS_LEAD_MS));
+    }
+    await be.key(combo);
+    w.agentKeys();
+  };
+  if (be.drag) out.drag = async (x1, y1, x2, y2) => { await be.drag!(x1, y1, x2, y2); w.agentMoved(x2, y2); };
+  if (be.mouseDown) out.mouseDown = async () => { await be.mouseDown!(); w.agentKeys(); };
+  if (be.mouseUp) out.mouseUp = async () => { await be.mouseUp!(); w.agentKeys(); };
+  return out;
+}
+
 /** Keeps per-conversation app approvals, the stop switch and the action log. */
 export class ComputerControl {
+  /** The agent's own input, to tell the person's apart (human-yield.ts): yield to them, and the Esc stop key. */
+  readonly human = new HumanInputWatch();
   /** Per conversation: actions since the last pause of 60 s or more. */
   private readonly steps = new Map<string, { n: number; at: number; x?: number; y?: number }>();
   private readonly allowed = new Map<string, Set<string>>();
@@ -817,6 +862,37 @@ export class ComputerControl {
         ? undefined
         : (opts.uia ?? (process.platform === "win32" ? new UiaWorker(powershellWorker, { release: releaseHeld }) : undefined));
     this.peer = opts.peer;
+    this.be = watchedBackend(be, this.human);
+  }
+
+  /** For the desktop app's Esc stop key: whether computer control acted in the last seconds, and whether its own Esc is coming. */
+  escState(): { active: boolean; escPass: boolean } {
+    // After a Stop, Esc goes back to the person at once (the Stop's own log line is not an action).
+    const acted = Date.now() - this.lastActionAt < 15_000 && this.lastActionAt - this.stoppedAt > 1000;
+    return { active: acted, escPass: this.human.escPass() };
+  }
+
+  /**
+   * Esc on the desktop app: stops like Stop, unless it is the agent's own Esc (then it is ignored).
+   *
+   * @returns Whether it stopped.
+   */
+  escStop(): boolean {
+    if (this.human.escPass()) return false;
+    this.stop();
+    return true;
+  }
+
+  /**
+   * Whether the person used the mouse or keyboard since the agent's last input (read now; false when it cannot tell).
+   */
+  async humanActive(): Promise<boolean> {
+    if (!this.human.acting()) return false;
+    const at = Date.now();
+    const s: { cursor?: [number, number] | undefined; idleMs?: number | undefined } | undefined = this.be.inputState
+      ? await this.be.inputState().catch(() => undefined)
+      : { cursor: await this.be.cursor?.().catch(() => undefined) };
+    return !!s && this.human.humanActive({ cursor: s.cursor, idleMs: s.idleMs, at });
   }
 
   /** @returns Whether it is on, whether it acted in the last 15 s, the app, and the last 30 actions. */
@@ -1580,6 +1656,9 @@ export class ComputerControl {
           return monitorOfWindow(list, fgr.rect)?.index;
         },
         peek: async () => (await this.be.foreground().catch(() => undefined))?.title,
+        // The person took the mouse or keyboard during the run: the gate yields to them (human-yield.ts).
+        human: () => this.humanActive(),
+        humanResume: () => this.human.resume(),
         granted: !!app && !!this.allowed.get(conversationId)?.has(app.toLowerCase()),
         ...(typeof input.text === "string" ? { typedChars: input.text.length } : typeof input.value === "string" ? { typedChars: input.value.length } : {}),
         // A little around the control, at most 320 px wide: only made when a card is shown.

@@ -193,3 +193,31 @@ test("control gate take-over (computer): a sign-in window waits for the user; th
   const r2 = await g!.gate!({ text: "hello" }, ctx, info());
   assert.match(r2.reason, /Stop the computer work/);
 });
+
+test("control gate yield (computer): the person's mouse or keyboard pauses the step with the take-over card; reading never does", async () => {
+  let ran = 0;
+  let human = true;
+  let resumed = 0;
+  const where = async () => ({ app: "Notepad", window: "Untitled - Notepad", granted: true, human: async () => human, humanResume: () => void resumed++ });
+  const click: AgentTool = withControlInfo({ spec: { name: "computer_click", description: "", inputSchema: { type: "object" } }, risk: "exec", run: async () => (ran++, { output: "clicked" }) }, where);
+  const shot: AgentTool = withControlInfo({ spec: { name: "computer_screenshot", description: "", inputSchema: { type: "object" } }, risk: "read", run: async () => ({ output: "png" }) }, where);
+  const log = new ControlLog();
+  const [c, s] = gateControlTools([click, shot], { chatId: "c1", settings: () => ({ ...settings, mode: "auto" }), reviewer: () => undefined, log, sites: new Set() });
+  assert.equal((await s!.gate!({}, ctx, info())).action, "allow", "a screenshot never yields");
+  const cards: Array<{ question: string; info: unknown }> = [];
+  const handOver = async (question: string, i: unknown) => (cards.push({ question, info: i }), "continue");
+  const r = await c!.gate!({ x: 1, y: 2 }, { ...ctx, handOver } as never, info());
+  assert.equal(r.action, "deny");
+  assert.equal(ran, 0);
+  assert.equal(resumed, 1, "after the card the person's letting go is not a new take-over");
+  assert.deepEqual(cards[0]!.info, { wall: "login", site: "Notepad", browser: "pane", takeover: "human", app: "Notepad" });
+  assert.match(cards[0]!.question, /finish what you are doing/);
+  assert.match(r.reason, /TAKE-OVER[\s\S]*gives the computer back[\s\S]*computer_screenshot/);
+  // Cancel: the person keeps the computer; the agent stops its computer work.
+  const r2 = await c!.gate!({ x: 1, y: 2 }, { ...ctx, handOver: async () => "cancel" } as never, info());
+  assert.match(r2.reason, /keeps the computer/);
+  // No person: the normal policy decides as before.
+  human = false;
+  assert.notEqual((await c!.gate!({ x: 1, y: 2 }, { ...ctx, handOver } as never, info())).reason, r.reason);
+  assert.equal(cards.length, 1);
+});

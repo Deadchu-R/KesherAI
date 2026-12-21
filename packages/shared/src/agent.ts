@@ -338,10 +338,10 @@ export interface SignInInfo {
   browser: "pane" | "chrome";
   /**
    * Take-over pause (r-20261201-215): the agent stopped before a sensitive step and waits for the user to do it
-   * themselves: `login` a sign-in, `payment` a payment / checkout step, `submit` a form's final button. Absent for a
-   * plain sign-in wall.
+   * themselves: `login` a sign-in, `payment` a payment / checkout step, `submit` a form's final button, `human` the
+   * person used the mouse or keyboard during the run (the agent yields). Absent for a plain sign-in wall.
    */
-  takeover?: "login" | "payment" | "submit";
+  takeover?: "login" | "payment" | "submit" | "human";
   /** The step waiting for the user, e.g. `button "Place order"` (take-over only). */
   step?: string;
   /** Take-over in a desktop app (computer control): the app's name; the card says "in {app}" instead of a browser. */

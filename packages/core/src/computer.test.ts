@@ -260,3 +260,28 @@ test("computer click: glides through waypoints, then asks after 15 actions", asy
   for (let i = 2; i < 15; i++) await tool("computer_click").run({ x: 10, y: 10 }, ctx);
   await assert.rejects(tool("computer_click").run({ x: 10, y: 10 }, ctx), /ask the user/);
 });
+
+test("computer control: the person's mouse after the agent's click is seen once; Esc stops unless it is the agent's own", async () => {
+  const f = fake({ app: "notepad", title: "Untitled - Notepad" });
+  let cursor: [number, number] = [0, 0];
+  const be = { ...f.be, cursor: async () => cursor };
+  const stopped: string[][] = [];
+  const cc = new ComputerControl(() => true, (ids) => stopped.push(ids), be);
+  const tool = (n: string) => cc.tools("c1").find((t) => t.spec.name === n)!;
+  const ctx = { signal: new AbortController().signal, recordChange: () => undefined };
+  assert.equal(await cc.humanActive(), false, "no run yet: nothing to yield");
+  assert.equal(cc.escState().active, false, "Esc stays the person's until computer control acts");
+  await tool("computer_use_app").run({ app: "Notepad" }, ctx);
+  await tool("computer_screenshot").run({}, ctx);
+  await tool("computer_click").run({ x: 100, y: 50 }, ctx);
+  cursor = [200, 100];
+  assert.equal(await cc.humanActive(), false, "the cursor is where the agent left it");
+  cursor = [600, 400];
+  assert.equal(await cc.humanActive(), true, "the person moved the mouse");
+  assert.equal(await cc.humanActive(), false, "the same move yields once");
+  assert.equal(cc.escState().active, true);
+  cc.human.escComing();
+  assert.deepEqual(cc.escState(), { active: true, escPass: true });
+  assert.equal(cc.escStop(), false, "the agent's own Esc does not stop the run");
+  assert.equal(stopped.length, 0);
+});
