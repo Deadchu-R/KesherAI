@@ -141,6 +141,7 @@ import { partsUpdateRoutes } from "../routes/parts-update.js";
 import { editorUploadRoutes } from "../routes/editor-upload.js";
 import { helperRoutes } from "../routes/helpers.js";
 import { resumeRoutes } from "../routes/resume.js";
+import { oneListRoutes } from "../routes/one-list.js";
 import { taskInboxRoutes } from "../routes/task-inbox.js";
 import { askDepsFor, askRouterRoutes } from "../routes/ask-router.js";
 import { autonomyRoutes } from "../routes/autonomy.js";
@@ -283,6 +284,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await resumeRoutes(app, services);
   if (services.taskInbox) await askRouterRoutes(app, services.taskInbox, askDepsFor(services, services.taskInbox));
   if (services.taskInbox) await taskInboxRoutes(app, services, services.taskInbox, ((r) => (r ? () => r.promptList().then((l) => l.prompts) : undefined))(services.geminiReader));
+  if (services.taskInbox) await oneListRoutes(app, services.taskInbox);
   if (services.autonomy) await autonomyRoutes(app, services, services.autonomy);
   await runsRoutes(app, services);
   if (services.tasksSync) await tasksSyncRoutes(app, services, services.tasksSync);

@@ -8,7 +8,7 @@
  * small answer. It can be turned off in Settings › Task inbox (`taskInbox.nightSelfCheck`, on by default).
  */
 import { readFile, writeFile } from "node:fs/promises";
-import { categoryOf, categoryRank, type InboxTaskView } from "@kesher/shared";
+import { categoryOf, categoryRank, oneListReport, type InboxTaskView } from "@kesher/shared";
 import { inNightWindow } from "./night-lead-watchdog.js";
 
 /** What one check did (the kinds of the summary's lines). */
@@ -68,6 +68,8 @@ const MAX_MOVES = 5;
 const REPORT_MS = 12 * 60 * 60_000;
 /** Statuses that count as "waiting for a start". */
 const WAITING = new Set(["waiting", "deferred-quota"]);
+/** Statuses of tasks still open (the out-of-order section ignores finished ones). */
+const OPEN = new Set(["waiting", "queued", "running", "needs-approval", "deferred-quota", "waiting-batch"]);
 /** How a failed run's note says that a test approval was missing. */
 const APPROVAL_FAIL = /approv|permission|not allowed|denied/i;
 /** Where a blocked task may go, in order (Claude Code first, when it is idle). */
@@ -260,13 +262,33 @@ export class NightSelfCheck {
     const head = `Night self-check (every 20 min, 23:00-08:00): ${on ? "on" : "OFF (Settings › Task inbox)"}.`;
     // Failed and partial tasks that stay on the board, with the reason (22.12: failed tasks vanished from the morning view).
     const kept = await this.keptFailures(from);
-    if (!mine.length && !kept.length) return `${head}\nNothing to report in the last 12 hours.`;
+    const order = await this.outOfOrder();
+    if (!mine.length && !kept.length && !order.length) return `${head}\nNothing to report in the last 12 hours.`;
     const kinds: Array<[NightActionKind, string]> = [["started", "Started"], ["moved", "Moved"], ["rerun", "Re-run"], ["restored", "Restored"], ["released", "Released"], ["failed", "Failed"], ["needs-roee", "Needs Roee"]];
     const lines = kinds.flatMap(([k, label]) => {
       const rows = mine.filter((a) => a.kind === k);
       return rows.length ? [`${label} (${rows.length}):`, ...rows.slice(-8).map((a) => `- ${new Date(a.at).toISOString().slice(11, 16)} ${a.text}`)] : [];
     });
-    return [head, ...lines, ...kept].join("\n");
+    return [head, ...lines, ...kept, ...order].join("\n");
+  }
+
+  /**
+   * "Out of order / no category" (the one-list report, shared one-list-report.ts): tasks with no category and running
+   * tasks whose category comes after one that still has a waiting task. The WORK_LIST part is the route's, not this.
+   *
+   * @returns The lines (a heading and at most 10 ids), or none.
+   */
+  private async outOfOrder(): Promise<string[]> {
+    let tasks: InboxTaskView[];
+    try {
+      tasks = await this.d.tasks();
+    } catch {
+      return [];
+    }
+    const r = oneListReport([], tasks.filter((t) => OPEN.has(t.status)).map((t) => ({ id: t.id, title: t.title, status: t.status, category: t.category })));
+    const ids = [...r.outOfOrder.map((o) => `${o.task.id} (running ${o.category}, ${o.waitingCategory} waits)`), ...r.tasksWithoutCategory.map((t) => `${t.id} (no category)`)];
+    if (!ids.length) return [];
+    return [`Out of order / no category (${ids.length}):`, ...ids.slice(0, 10).map((x) => `- ${x}`)];
   }
 
   /**
