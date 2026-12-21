@@ -3,6 +3,7 @@
  * reads and writes the file (`tools/sync-worklist.mjs`).
  */
 import { namesTaskId } from "./one-list-report.js";
+import { categoryRank, isTaskCategory, TASK_CATEGORY_NAMES, type TaskCategory } from "./task-category.js";
 import { workListLines } from "./work-list.js";
 
 /** A board task, as much as the marks need. */
@@ -12,6 +13,7 @@ export interface SyncTask {
   goal?: string;
   note?: string;
   notes?: string;
+  title?: string;
   /** The task's work is on main (research reports that KesherAI merged itself). */
   merged?: string;
 }
@@ -61,4 +63,67 @@ export function markWorkList(markdown: string, tasks: readonly SyncTask[], when:
     marks.push({ itemId: item.id, taskIds, to, line: item.line });
   }
   return { text: lines.join("\n"), marks };
+}
+
+/** A board task that an open work-list item still lacks. */
+export interface WorkListDraft {
+  itemId: string;
+  category: TaskCategory;
+  /** `0a – אוטונומיה: <name>`, so the board reads the category from the title. */
+  title: string;
+  /** The item's text, ending with the line that ties the task to it. */
+  goal: string;
+}
+
+/** The categories the numbered list writes as numbers; the word ids are written back as theirs in a title. */
+const TITLE_NUMBERS: Partial<Record<TaskCategory, string>> = { engines: "11", models: "12", editors: "13", study: "14", platform: "15", redesign: "16", future: "17" };
+const CAT = "(0a2|0a|0b|0c|1[0-7]|[1-9])(?![\\w.])";
+/** Items only the owner or a device can do: no task for them. */
+const NEEDS_PERSON = /👤|check(?:ed)? on (?:the |a )?(?:pc|phone|device|mac)|on a (?:real )?device|not (?:run|checked) on the pc|roee'?s (?:choice|decision)|needs (?:roee|a mac|a device|an? [\w-]+ account)|waits on an? [\w-]+ account|store release/i;
+/** A task id: an item that names one is already on the board (or was). */
+const HAS_TASK = /(?<![\w-])[rs]-\d{8}-\d+/;
+
+/** The category an item names (`cat 0a …` in its first line), else the number of its section heading. */
+function itemCategory(title: string, section: string): TaskCategory | undefined {
+  const m = new RegExp(`\\bcat\\s+${CAT}`, "i").exec(title) ?? new RegExp(`^\\s*(?:backlog\\s+)?${CAT}`, "i").exec(section);
+  if (!m) return undefined;
+  const raw = m[1]!.toLowerCase();
+  const id = raw === "0a2" ? "0a" : (Object.entries(TITLE_NUMBERS).find(([, n]) => n === raw)?.[0] ?? raw);
+  return isTaskCategory(id) ? id : undefined;
+}
+
+/** The category names a list line may write after its number (some are two words). */
+const CATEGORY_WORDS = Object.values(TASK_CATEGORY_NAMES).map((n) => n.he).join("|");
+
+/** The item's name without its date and category prefix, cut to fit a task title. */
+function itemName(title: string): string {
+  return title
+    .replace(/^\d{1,2}\.\d{1,2}(?:\.\d{2,4})?\s+/, "")
+    .replace(new RegExp(`^cat\\s+${CAT}(?:\\s+[–-]\\s+(?:${CATEGORY_WORDS}|[^\\s:·,;]+))?[\\s:·,;–-]*`, "i"), "")
+    .slice(0, 150)
+    .trim();
+}
+
+/**
+ * The board tasks that are missing for the work list: one per open (⬜) item that has a category and no task. Left out:
+ * items only the owner or a device can do, items that already name a task id, and items a task points to by id or by
+ * name. 🔨 and 🟨 items are left out too: someone is on them, or they wait to be checked.
+ *
+ * @param markdown - The contents of `docs/WORK_LIST.md`.
+ * @param tasks - The board's tasks.
+ * @returns The drafts, in category order and then list order.
+ */
+export function workListDrafts(markdown: string, tasks: readonly SyncTask[]): WorkListDraft[] {
+  const norm = (s: string): string => s.toLowerCase().replace(/\s+/g, " ").trim();
+  const out: WorkListDraft[] = [];
+  for (const item of workListLines(markdown)) {
+    if (item.status !== "next" || NEEDS_PERSON.test(item.text) || HAS_TASK.test(item.text)) continue;
+    const category = itemCategory(item.title, item.section);
+    const name = itemName(item.title);
+    if (!category || name.length < 8) continue;
+    if (tasks.some((t) => namesItem(textOf(t), item.id) || norm(t.title ?? "").includes(norm(name)))) continue;
+    const number = TITLE_NUMBERS[category] ?? category;
+    out.push({ itemId: item.id, category, title: `${number} – ${TASK_CATEGORY_NAMES[category].he}: ${name}`, goal: `${item.text}\n\nWORK_LIST item: ${item.id} (docs/WORK_LIST.md, "${item.section}")` });
+  }
+  return out.sort((a, b) => categoryRank(a.category) - categoryRank(b.category));
 }

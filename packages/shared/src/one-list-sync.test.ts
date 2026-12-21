@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { markWorkList } from "./one-list-sync.js";
+import { categoryFromTitle } from "./task-category.js";
+import { markWorkList, workListDrafts } from "./one-list-sync.js";
 import { parseWorkList, workListLines } from "./work-list.js";
 
 const LIST = [
@@ -36,4 +37,29 @@ test("markWorkList: owner and done items, unfinished tasks and tasks that name n
 
 test("parseWorkList still leaves 🟨 items out of the devices' list", () => {
   assert.equal(parseWorkList(LIST).length, 3);
+});
+
+const OPEN_LIST = [
+  "## Backlog 12 – Models",
+  "- ⬜ Add a new loader for the model files of this engine.",
+  "- ⬜ 21.12 cat 0a – אוטונומיה **Fill the queue by itself** from the list.",
+  "- ⬜ cat 16 – עיצוב מחדש: Draw the boards of the new screens.",
+  "- ⬜ Publish the kit to the registry (needs an npm account).",
+  "- ⬜ Try the new loader on a real device before shipping it.",
+  "- ⬜ Something already handed over as r-20261221-23 to the board.",
+  "- 🟨 A partly built item that waits for its check, no new task.",
+  "## Notes with no number",
+  "- ⬜ An item with no category gets no task at all.",
+].join("\n");
+
+test("workListDrafts: open, buildable, categorised items without a task, in category order", () => {
+  const drafts = workListDrafts(OPEN_LIST, []);
+  assert.deepEqual(drafts.map((d) => d.title), ["0a – אוטונומיה: Fill the queue by itself from the list.", "16 – עיצוב מחדש: Draw the boards of the new screens.", "12 – מודלים: Add a new loader for the model files of this engine."]);
+  assert.deepEqual(drafts.map((d) => categoryFromTitle(d.title)), ["0a", "redesign", "models"]);
+  assert.ok(drafts[0]!.goal.includes(`WORK_LIST item: ${drafts[0]!.itemId}`));
+});
+
+test("workListDrafts: a task that names the item's id or its name means no draft", () => {
+  const [first, second, third] = workListDrafts(OPEN_LIST, []);
+  assert.deepEqual(workListDrafts(OPEN_LIST, [{ id: "a", status: "waiting", goal: first!.goal }, { id: "b", status: "done", title: second!.title }, { id: "c", status: "queued", goal: third!.goal }]), []);
 });

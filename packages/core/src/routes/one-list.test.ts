@@ -31,4 +31,24 @@ describe("one-list route", () => {
     assert.equal(r.workList, true);
     assert.equal(r.report.itemsWithoutTask.length, 1);
   });
+
+  test("sync adds the missing tasks in category order, once, up to the limit", async () => {
+    const md = "## Backlog 3 – Things\n\n- ⬜ Build the unique widget thing for the phone.\n- ⬜ Build a second unique gadget for the desk.\n";
+    const board: InboxTaskView[] = [];
+    const app = Fastify();
+    const add = async (t: { title: string; goal: string }) => {
+      const made = task({ id: `r-${board.length + 1}`, title: t.title, goal: t.goal });
+      board.push(made);
+      return made;
+    };
+    await oneListRoutes(app, { workList: async () => md, list: async () => board, add } as unknown as TaskInbox);
+    const sync = () => app.inject({ method: "POST", url: "/api/task-inbox/one-list/sync", payload: {} });
+    const [a, b] = await Promise.all([sync(), sync()]);
+    assert.equal((a.json() as { added: unknown[] }).added.length, 1);
+    assert.equal((b.json() as { added: unknown[] }).added.length, 1);
+    assert.deepEqual(board.map((t) => t.title), ["3 – כלים בצ'אט: Build the unique widget thing for the phone.", "3 – כלים בצ'אט: Build a second unique gadget for the desk."]);
+    const left = await app.inject({ method: "GET", url: "/api/task-inbox/one-list/drafts" });
+    assert.deepEqual(left.json(), { drafts: [] });
+    await app.close();
+  });
 });
