@@ -1,0 +1,36 @@
+{
+  "group": "אפליקציות צד · Side apps",
+  "now": "2026-12-21T10:00:00Z",
+  "boards": [
+    {
+      "id": "DeskDiveInstall",
+      "title": "DeskDive כאפליקציית צד: כרטיס התקנה בדף האפליקציות, כבוי כברירת מחדל, עם שורת מצב בטקסט ושאלה לפני ההורדה",
+      "titleEn": "DeskDive as a side app: an install card on the apps page, off by default, with a text state and a question before the download",
+      "route": "#/apps",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 560, "phone": 700 },
+      "locale": "he",
+      "steps": [{ "waitMs": 400 }]
+    },
+    {
+      "id": "DeskDiveRunning",
+      "title": "DeskDive רץ: פס הסוכן מראה 'שולט במחשב', כפתורי השהיה ועצירה, ומצב 'הושהה: העכבר נגע' שמתחדש רק בלחיצה",
+      "titleEn": "DeskDive running: the agent bar shows 'controlling the computer', Pause and Stop, and a 'paused: mouse touched' state that resumes only on a tap",
+      "route": "#/apps",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 560, "phone": 700 },
+      "locale": "he",
+      "steps": [{ "waitMs": 400 }]
+    },
+    {
+      "id": "DeskDiveApproval",
+      "title": "אישור לפעולה הרסנית: כרטיס אישור במחשב ובטלפון (מחיקה, שליחה, תשלום), כפתור 'לא' ראשון, פג תוקף כ'לא'",
+      "titleEn": "Approval for a destructive action: an approval card on the computer and the phone (delete, send, pay), 'No' first, times out as 'no'",
+      "route": "#/apps",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 560, "phone": 700 },
+      "locale": "he",
+      "steps": [{ "waitMs": 400 }]
+    }
+  ]
+}

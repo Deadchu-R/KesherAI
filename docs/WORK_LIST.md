@@ -1020,6 +1020,19 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
 4. 🟨 (code done 9.12) S, Study: the phone's own progress page; ✅ M, Study: term pictures travel in the deck file (already built, round trip tested) (Backlog: Study and personal tools).
 5. 🟨 (code done 9.12) S, Settings: per-row labels in the weekly schedule editor, then model-unload hours on the same editor (Backlog: Platform, security and tests).
 
+## DeskDive side app (r-20261221-24, re-add of r-20261218-16; design in docs/DESKDIVE.md, board tools/design/scenarios/deskdive.json)
+Gate: nothing below is built until the DeskDive Windows trial passes (👤 Roee).
+- ✅ 21.12 Design doc `docs/DESKDIVE.md` and design board `deskdive.json` (DeskDiveInstall, DeskDiveRunning, DeskDiveApproval).
+- 👤 DD-0 Roee: run the DeskDive Windows trial; answer the open questions at the end of docs/DESKDIVE.md.
+- ⬜ DD-1 (S) Render the three boards on the PC and get Roee's approval (docs/DESIGN_RULES.md); log it in DESIGN_APPROVALS_LOG.md.
+- ⬜ DD-2 (M) Side-app registry: check whether the plugin/mini-app registry fits; add id, install source, MCP command, area, enabled. Install asks before the download.
+- ⬜ DD-3 (M) MCP area `deskdive` (off, every call asks) that starts DeskDive's MCP server; text-only results for providers without vision; works with Ollama.
+- ⬜ DD-4 (M) Pause on mouse/keyboard touch: stop at once, `paused: user`, resume only by a tap; overlay run kind `deskdive`.
+- ⬜ DD-5 (M) Local approval for destructive actions (modal on the computer, mirrored on the phone, no MCP tool can approve, window blocklist, timeout = no), reusing `classifyDesktopTakeover` and the safety tiers.
+- ⬜ DD-6 (M) Remote from the phone: status, approval card, Pause/Stop, screenshot stream via the existing remote channel; Hebrew/English, 44 px.
+- ⬜ DD-7 (S) Chat tools (cat 3 rule): `deskdive_status`, `deskdive_pause`, `deskdive_stop`; MCP call log entry per call.
+- ⬜ DD-8 (S) Tests (node:test) for pause, approval timeout, blocklist; then a live check on the PC and the phone.
+
 ## 16 – Redesign: design alignment (Gemini boards) (Roee 9.12; rules in docs/DESIGN_RULES.md)
 Gaps found by comparing `apps/web` with the rules written from Gemini's briefs and boards (the Gemini HTML itself lives on the PC in `tools/design/incoming/`, not in git; each line below is to be checked against that board when it is opened). Size S/M/L; token estimate is for one helper agent. Order: shared first, so many screens improve at once.
 A. Shared (about 40k tokens each unless noted)
