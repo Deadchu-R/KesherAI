@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runIn } from "./run-in.js";
 import { setWorktreesRoot, type Git } from "./session-worktrees.js";
-import { cleanupLine, cleanupWorktrees, runTaskId } from "./worktree-cleanup.js";
+import { cleanupLine, cleanupWorktrees, recoverWorktree, runTaskId } from "./worktree-cleanup.js";
 
 const git: Git = async (cwd, args) => {
   const r = await runIn(cwd, "git", args, false);
@@ -78,4 +78,35 @@ test("cleanup removes only exact duplicate runs of one task, keeping the last tr
   const r = await cleanupWorktrees(repo, git);
   assert.deepEqual(r.removed.map((x) => x.reason), ["duplicate"]);
   assert.ok(!existsSync(a) && existsSync(b) && existsSync(c));
+});
+
+test("recoverWorktree: a branch that still exists gets a folder again; nothing else is created", async () => {
+  const { repo, add } = await setup();
+  const w = await add("gcli-r-20261215-1-1", "work");
+  await git(repo, ["worktree", "remove", "--force", w]);
+  // Still checked out nowhere, but the branch lives: recovered.
+  const ok = await recoverWorktree(repo, git, "kesher/gcli-r-20261215-1-1");
+  assert.equal(ok.ok, true);
+  assert.equal(ok.from, "local");
+  assert.ok(existsSync(join(ok.path!, "work.txt")));
+  // Already has a worktree now.
+  assert.match((await recoverWorktree(repo, git, "kesher/gcli-r-20261215-1-1")).reason ?? "", /already has a worktree/);
+  // A deleted branch is not made up from the reflog; main and bad names are refused.
+  assert.match((await recoverWorktree(repo, git, "kesher/never-was")).reason ?? "", /no longer exists/);
+  assert.match((await recoverWorktree(repo, git, "main")).reason ?? "", /main branch/);
+  assert.match((await recoverWorktree(repo, git, "--upload-pack=x")).reason ?? "", /valid/);
+  assert.match((await recoverWorktree(repo, git, "a/../b")).reason ?? "", /valid/);
+});
+
+test("recoverWorktree: a folder an open task uses is refused, and a remote-only branch is recovered from origin", async () => {
+  const { repo, add } = await setup();
+  const w = await add("gcli-r-20261215-2-1", "x");
+  await git(repo, ["worktree", "remove", "--force", w]);
+  assert.match((await recoverWorktree(repo, git, "kesher/gcli-r-20261215-2-1", { isBusy: () => true })).reason ?? "", /task is using/);
+  const sha = (await git(repo, ["rev-parse", "kesher/gcli-r-20261215-2-1"])).trim();
+  await git(repo, ["update-ref", "refs/remotes/origin/kesher/remote-only", sha]);
+  const r = await recoverWorktree(repo, git, "kesher/remote-only");
+  assert.equal(r.ok, true);
+  assert.equal(r.from, "remote");
+  assert.ok(existsSync(join(r.path!, "x.txt")));
 });

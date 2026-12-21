@@ -6,12 +6,14 @@
  */
 import { basename } from "node:path";
 import type { AgentTool } from "@kesher/agent";
-import type { CleanupResult } from "./worktree-cleanup.js";
+import type { CleanupResult, RecoverResult } from "./worktree-cleanup.js";
 
 /** What the tool needs from the task inbox. */
 export interface WorktreeChatOps {
   /** Runs the cleanup (a dry run only lists). */
   cleanup(dryRun: boolean): Promise<CleanupResult>;
+  /** Gives a branch that still exists a worktree again. */
+  recover(branch: string): Promise<RecoverResult>;
 }
 
 /**
@@ -26,6 +28,15 @@ export function cleanupText(r: CleanupResult): string {
 }
 
 /**
+ * The answer text of a recovery.
+ *
+ * @param r - What the recovery did.
+ */
+export function recoverText(r: RecoverResult): string {
+  return r.ok ? `Recovered ${r.branch} (from ${r.from}) into ${r.path}.` : `Not recovered (${r.branch}): ${r.reason}. לא שוחזר.`;
+}
+
+/**
  * Offers the worktree cleanup in chat.
  *
  * @param ops - The task inbox's cleanup.
@@ -36,14 +47,18 @@ export function worktreeChatTools(ops: WorktreeChatOps): AgentTool[] {
     {
       risk: "write",
       // Only the removal asks; the preview is read-only.
-      askFirst: (input) => (input.action === "clean" ? "Remove the merged, empty and duplicate task worktrees and their branches. מחיקת עצי עבודה ממוזגים, ריקים וכפולים." : undefined),
+      askFirst: (input) => (input.action === "clean" ? "Remove the merged, empty and duplicate task worktrees and their branches. מחיקת עצי עבודה ממוזגים, ריקים וכפולים." : input.action === "recover" ? `Make a worktree again for the branch ${String(input.branch ?? "")}. יצירת עץ עבודה מחדש לענף.` : undefined),
       spec: {
         name: "worktree_cleanup",
-        description: "Clean the task worktrees of this repo. action \"preview\" (default) lists what would go; \"clean\" removes only worktrees whose branch is already in main, that are empty (no commit of their own, clean folder) or exact duplicates of another run. Never touches uncommitted files, unmerged commits or a task that is running. ניקוי עצי עבודה של משימות.",
-        inputSchema: { type: "object", properties: { action: { type: "string", enum: ["preview", "clean"] } }, additionalProperties: false },
+        description: "Clean the task worktrees of this repo. action \"preview\" (default) lists what would go; \"clean\" removes only worktrees whose branch is already in main, that are empty (no commit of their own, clean folder) or exact duplicates of another run. Never touches uncommitted files, unmerged commits or a task that is running. action \"recover\" with \"branch\" gives a removed worktree's branch a folder again, only if the branch still exists locally or on origin. ניקוי עצי עבודה של משימות.",
+        inputSchema: { type: "object", properties: { action: { type: "string", enum: ["preview", "clean", "recover"] }, branch: { type: "string", description: "The branch to recover (action recover)." } }, additionalProperties: false },
       },
       async run(input) {
-        if (input.action !== undefined && input.action !== "preview" && input.action !== "clean") throw new Error('action must be "preview" or "clean". הפעולה חייבת להיות preview או clean.');
+        if (input.action !== undefined && input.action !== "preview" && input.action !== "clean" && input.action !== "recover") throw new Error('action must be "preview", "clean" or "recover". הפעולה חייבת להיות preview, clean או recover.');
+        if (input.action === "recover") {
+          if (typeof input.branch !== "string" || !input.branch.trim()) throw new Error("branch is required to recover. חסר שם ענף.");
+          return { output: recoverText(await ops.recover(input.branch.trim())) };
+        }
         return { output: cleanupText(await ops.cleanup(input.action !== "clean")) };
       },
     },

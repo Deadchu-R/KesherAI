@@ -152,3 +152,54 @@ export function cleanupLine(r: CleanupResult): string {
   const by = (k: CleanupReason) => r.removed.filter((x) => x.reason === k).length;
   return `${r.dryRun ? "Would remove" : "Removed"} ${r.removed.length} worktrees (merged ${by("merged")}, empty ${by("empty")}, duplicate ${by("duplicate")}); kept ${r.kept}.`;
 }
+
+/** What {@link recoverWorktree} did. */
+export interface RecoverResult {
+  ok: boolean;
+  branch: string;
+  /** The new folder, when it worked. */
+  path?: string;
+  /** Where the branch came from. */
+  from?: "local" | "remote";
+  /** Why nothing was done, when it was not. */
+  reason?: string;
+}
+
+/** Options of {@link recoverWorktree}. */
+export interface RecoverOptions {
+  /** Whether a task still uses this folder: never touched. */
+  isBusy?: (path: string) => boolean;
+}
+
+/**
+ * Gives a removed worktree's branch a folder again. Only when the branch still exists (as a local branch, or on
+ * `origin`): nothing is guessed from the reflog, no branch is created from nothing, `main` and a branch another
+ * worktree has checked out are refused, and a folder an open task uses or that already exists is never touched.
+ *
+ * @param repo - The repo root.
+ * @param git - Runs git (throws on a failure).
+ * @param branch - The branch name, e.g. `task/r-20261215-1`.
+ * @param o - See {@link RecoverOptions}.
+ */
+export async function recoverWorktree(repo: string, git: Git, branch: string, o: RecoverOptions = {}): Promise<RecoverResult> {
+  const no = (reason: string): RecoverResult => ({ ok: false, branch, reason });
+  if (!/^[\w][\w./-]*$/.test(branch) || branch.includes("..") || branch.endsWith("/") || branch.endsWith(".lock")) return no("not a valid branch name");
+  if ((await mainRef(repo, git)) === branch || branch === "main" || branch === "master") return no("that is the main branch");
+  const has = async (ref: string) => !!(await git(repo, ["rev-parse", "--verify", "-q", ref]).catch(() => "")).trim();
+  const local = await has(`refs/heads/${branch}`);
+  const remote = !local && (await has(`refs/remotes/origin/${branch}`));
+  if (!local && !remote) return no("the branch no longer exists (locally or on origin)");
+  const listed = await git(repo, ["worktree", "list", "--porcelain"]).catch(() => "");
+  if (listed.split(/\r?\n/).some((l) => l.trim() === `branch refs/heads/${branch}`)) return no("the branch already has a worktree");
+  const dir = worktreesDirs(repo)[0]!;
+  const path = resolve(dir, `recovered-${branch.replace(/[\\/]+/g, "-")}`);
+  if (o.isBusy?.(path)) return no("a task is using that folder");
+  if (existsSync(path)) return no("the folder already exists");
+  const args = local ? ["worktree", "add", path, branch] : ["worktree", "add", "-b", branch, path, `origin/${branch}`];
+  try {
+    await gitRetry(git, repo, args);
+  } catch (e) {
+    return no(e instanceof Error ? e.message.split(/\r?\n/)[0]! : String(e));
+  }
+  return { ok: true, branch, path, from: local ? "local" : "remote" };
+}
