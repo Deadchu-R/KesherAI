@@ -112,3 +112,10 @@ keyboard through the system input screen, quick replies, Stop while it works; Ch
 - `POST api/watch/chats/<id>/stop` -> `{ok}`; 404 unknown.
 The relay request is `{id, method, path, text?}`; `text` is read only for the messages call. This is the scope
 r-20261205-135 and r-20261205-136 build on.
+
+Compact sync bridge (r-20261205-136): `packages/shared/src/watch-sync.ts` defines one envelope for both platforms,
+`{v: 1, kind: "chats"|"chat"|"note", ...}`: the chat list (at most 15), one chat (last 6 messages, 600 characters each)
+and a watch voice note (transcript text only, at most 2400 characters, no audio), all under 60 KB. Android carries it on
+the Wearable `DataClient` at `/kesher/sync/<kind>` (`WatchDataSync.kt`, DataMap key `json`); iOS on `WatchConnectivity`
+(`apps/ios/WatchBridge/PhoneWatchBridge.swift`: `updateApplicationContext` for the newest list/chat, `transferUserInfo`
+for queued notes). Neither carries the `kw_`/`kd_` keys; both refuse a payload that holds one.
