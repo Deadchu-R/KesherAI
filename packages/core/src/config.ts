@@ -309,6 +309,11 @@ export const KesherConfigSchema = z.object({
        */
       sendProviders: z.boolean().default(false),
       /**
+       * The phones that were sent providers (device id and public key only, never a key): so a phone offline when the
+       * switch went off, or a PC restart, still gets the "forget" later, and keys go only to that same key (hub-client.ts).
+       */
+      providerPhones: z.array(z.object({ id: z.string().max(64), publicKey: z.string().max(200) })).max(20).default([]),
+      /**
        * Backup relays (Settings › Kesher Cloud › Backup relays; @kesher/shared relay-transport.ts): the Ably API key,
        * and the Supabase project URL and anon key. The two keys are secrets: written encrypted, never sent to a page,
        * the hub or a log; the paired phones get them only inside a sealed `relays` message.

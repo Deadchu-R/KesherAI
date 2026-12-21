@@ -546,7 +546,8 @@ export class HubClient {
   private readonly relaysSent = new Map<string, string>();
   /** The providers snapshot each phone has had (a hash; the keys are not kept here). */
   private readonly providersSent = new Map<string, string>();
-  private providersEverSent = false;
+  /** The `hub.sendProviders` value the last send used (a change is noticed on the next beat). */
+  private providersOn?: boolean;
   /** The last approvals snapshot sent (its request ids), and the online phones it went to. */
   private approvalsKey = "";
   private approvalsTo = new Set<string>();
@@ -867,20 +868,62 @@ export class HubClient {
 
   /**
    * Sends the PC's cloud providers, sealed, to each online phone that has not had this snapshot yet. Only when the owner
-   * turned on `hub.sendProviders`; turning it off sends an empty list once, so the phones forget them. Never to
-   * other kinds of device, and never in the status or a log.
+   * turned on `hub.sendProviders`; turning it off sends an empty list so the phones forget them. Never to other kinds
+   * of device, and never in the status or a log.
+   *
+   * The phones that ever received keys are kept in `hub.providerPhones` (device id and public key, never a key), so an
+   * empty list also reaches a phone that was offline when the switch went off, or after this PC restarted: it is sent
+   * when the phone next appears in presence, and the marker is dropped once it went. A phone no longer in presence was
+   * unpaired or revoked on the hub (the hub cannot deliver to it), so its marker is dropped too.
+   *
+   * Pin: recipient public keys come from hub-supplied presence, and the pairing keeps no key of its own to compare
+   * with, so the key a phone had when it first received keys is remembered, and later sends (keys or forget) go only
+   * to presence that still shows that same key. A hub that swaps a phone's key therefore gets nothing more. The first
+   * send still trusts the presence (see docs/WORK_LIST.md).
    */
-  async sendProviders(): Promise<void> {
+  async sendProviders(only?: string, forget = false): Promise<void> {
     if (!this.connected || !this.s.deviceId || !this.deps.providers) return;
-    const on = !!this.s.sendProviders;
+    const on = !!this.s.sendProviders && !forget;
+    if (!forget) this.providersOn = on;
+    const marked = (this.s.providerPhones ??= []);
+    let changed = false;
+    if (this.presence.length) {
+      const here = new Set(this.presence.map((d) => d.id));
+      const kept = marked.filter((m) => here.has(m.id));
+      if (kept.length !== marked.length) {
+        marked.splice(0, marked.length, ...kept);
+        changed = true;
+      }
+    }
     const items = on ? cleanHubProviders(this.deps.providers()) : [];
     const hash = createHash("sha256").update(JSON.stringify(items)).digest("base64url").slice(0, 16);
-    const phones = this.presence.filter((d) => d.kind === "phone" && d.online && d.id !== this.s.deviceId && this.providersSent.get(d.id) !== hash);
+    const phones = this.presence.filter((d) => d.kind === "phone" && d.online && d.id !== this.s.deviceId && (!only || d.id === only) && this.providersSent.get(d.id) !== hash);
     for (const p of phones) {
-      if (!items.length && !this.providersEverSent) break;
-      if (await this.sendSealed(p.id, "providers", { type: "providers", items, at: Date.now() }, HUB_LIMITS.approvalTtl)) this.providersSent.set(p.id, hash);
+      const mark = marked.find((m) => m.id === p.id);
+      if (mark && mark.publicKey !== p.publicKey) continue;
+      if (!items.length && !mark) continue;
+      if (!(await this.sendSealed(p.id, "providers", { type: "providers", items, at: Date.now() }, HUB_LIMITS.approvalTtl))) continue;
+      this.providersSent.set(p.id, hash);
+      if (items.length && !mark) {
+        marked.push({ id: p.id, publicKey: p.publicKey });
+        changed = true;
+      } else if (!items.length && mark) {
+        marked.splice(marked.indexOf(mark), 1);
+        changed = true;
+      }
     }
-    this.providersEverSent = items.length > 0;
+    if (changed) await this.deps.persist().catch(() => undefined);
+  }
+
+  /**
+   * Tells one phone to forget the providers it was sent (the owner unpaired it from here): at once when it is online,
+   * otherwise its marker stays and the empty list goes when it next appears.
+   *
+   * @param id - The phone's device id.
+   */
+  async forgetPhone(id: string): Promise<void> {
+    this.providersSent.delete(id);
+    await this.sendProviders(id, true);
   }
 
   // ---- backup relays (relay-transport.ts, relay-failover.ts) ----
@@ -1000,6 +1043,12 @@ export class HubClient {
 
   /** Forgets the pairing, the token and this PC's key (the device should also be revoked on the hub page). */
   async forget(): Promise<void> {
+    // The phones that were sent providers are told to forget them while the link is still up (an offline one cannot be).
+    if (this.s.providerPhones?.length) {
+      this.providersSent.clear();
+      await this.sendProviders(undefined, true).catch(() => undefined);
+      this.s.providerPhones = [];
+    }
     this.stop();
     delete this.s.token;
     delete this.s.deviceId;
@@ -1435,6 +1484,7 @@ export class HubClient {
   /** The heartbeat: presence, then results and approvals to send. */
   beat(): void {
     if (!this.connected) return;
+    if (this.providersOn !== undefined && this.providersOn !== !!this.s.sendProviders) void this.sendProviders().catch(() => undefined);
     this.send({ t: "beat", busy: this.deps.busy?.() ?? false, optIn: cleanOptIn(this.s.optIn), agents: this.agents() });
     void this.reportResults().catch(() => undefined);
     void this.sendApprovals().catch(() => undefined);

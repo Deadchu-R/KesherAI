@@ -5,7 +5,7 @@
  * their results here in the browser ("the tasks and history are kept on your phone"). Same protocol and sealing code
  * as the PC and the phone app (`packages/shared/src/hub-*.ts`, compiled with this page).
  */
-import { generateHubKeys, keyFingerprint, openEnvelope, randomB64url, ReplayGuard, sealMessage, type HubCryptoKey } from "../../../packages/shared/src/hub-crypto.js";
+import { generateHubKeys, keyFingerprint, openEnvelope, randomB64url, ReplayGuard, sealMessage, sealToSelf, type HubCryptoKey } from "../../../packages/shared/src/hub-crypto.js";
 import { CompanionDesk } from "./companion.js";
 import { dropLocalPush } from "./push.js";
 import { get, put, type PcKeys } from "./kv.js";
@@ -34,11 +34,15 @@ interface StoredRelayKeys {
   at: number;
 }
 
-/** The PC's cloud providers as this browser keeps them (from the PC's sealed `providers` message, only when the owner allowed it). */
+/**
+ * The PC's cloud providers as this browser keeps them (from the PC's sealed `providers` message, only when the owner
+ * allowed it). The list stays sealed to this browser's own non-extractable key (`env`); only who sent it and when are
+ * plain.
+ */
 interface StoredProviders {
   from: string;
-  items: HubProvider[];
   at: number;
+  env: SealedEnvelope;
 }
 
 /** This browser's identity at the hub. */
@@ -820,7 +824,7 @@ export class HubDevice {
 
   /**
    * The PC's cloud providers (sealed to this browser, so the hub never saw a key): kept in this browser's IndexedDB
-   * (kv `providers`), the newest wins; an empty list forgets them. Only a PC may send them. Nothing here reads them
+   * (kv `providers`, sealed to this browser's own key), the newest wins; an empty list forgets them. Only a PC may send them. Nothing here reads them
    * yet: how a phone chat uses them while the PC is off is an open design choice (docs/WORK_LIST.md).
    *
    * @param from - The PC (its envelope opened with its key).
@@ -832,7 +836,11 @@ export class HubDevice {
     if (sender ? sender.kind !== "pc" : !this.keptPcKeys[from]) return;
     const old = await get<StoredProviders>("providers").catch(() => undefined);
     if (old && old.at > at) return;
-    await put("providers", items.length ? ({ from, items, at } satisfies StoredProviders) : undefined).catch(() => undefined);
+    const id = this.ident;
+    // Sealed to this browser's own key (the one that never leaves it), so a copy of the browser profile alone has no keys.
+    const kept = items.length && id ? await sealToSelf(id.deviceId, "providers", { type: "providers", items, at }, id).catch(() => undefined) : undefined;
+    if (items.length && !kept) return;
+    await put("providers", kept ? ({ from, at, env: kept } satisfies StoredProviders) : undefined).catch(() => undefined);
     this.changed();
   }
 

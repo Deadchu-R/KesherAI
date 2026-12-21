@@ -986,3 +986,113 @@ test("phone providers: only with the owner's switch on, sealed to online phones 
   const off = (await openEnvelope(sentProviders()[1]!, phone.privateKey, pcPub)) as Extract<SealedBody, { type: "providers" }>;
   assert.deepEqual(off.items, [], "turning it off tells the phone to forget");
 });
+
+/** A connected rig with a PC key, a paired phone in presence and a list of providers (for the phone-providers tests). */
+async function providersRig(t: { after: (f: () => unknown) => void }) {
+  const key = "sk-test-SECRETSECRETSECRET";
+  const list = [{ id: "openrouter", type: "openai-compatible" as const, name: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", apiKey: key }];
+  let persisted = 0;
+  const r = await rig({ providers: () => list, persist: async () => void persisted++ });
+  t.after(() => {
+    r.client.stop();
+    return r.done();
+  });
+  await r.client.pair();
+  for (let i = 0; i < 100 && !r.client.status().connected; i++) await wait(50);
+  const phone = await generateHubKeys(false);
+  const entry = (id: string, publicKey: string, online = true) => ({ id, name: id, kind: "phone", publicKey, online, busy: false, agents: [], optIn: {} });
+  const welcome = (presence: unknown[]) => r.client.onMessage(JSON.stringify({ t: "welcome", deviceId: "dpc", hubKey: "", paused: false, rotateDue: false, presence }));
+  const presenceFrame = (presence: unknown[]) => r.client.onMessage(JSON.stringify({ t: "presence", presence }));
+  const sent = () => r.sent.filter((f) => f.t === "send" && (f.env as SealedEnvelope).kind === "providers").map((f) => f.env as SealedEnvelope);
+  return { r, phone, entry, welcome, presenceFrame, sent, persisted: () => persisted };
+}
+
+test("phone providers: a phone that was offline when the switch went off, or after a restart, is told to forget when it appears", async (t) => {
+  const x = await providersRig(t);
+  x.r.s.sendProviders = true;
+  await x.welcome([x.entry("dphone", x.phone.publicKey)]);
+  await wait(100);
+  assert.equal(x.sent().length, 1);
+  assert.deepEqual(x.r.s.providerPhones, [{ id: "dphone", publicKey: x.phone.publicKey }], "only an id and a public key are kept");
+  assert.ok(!JSON.stringify(x.r.s.providerPhones).includes("SECRET"));
+  // The switch goes off while the phone is offline: nothing can go, the marker stays.
+  x.r.s.sendProviders = false;
+  await x.presenceFrame([x.entry("dphone", x.phone.publicKey, false)]);
+  await wait(100);
+  assert.equal(x.sent().length, 1);
+  assert.equal(x.r.s.providerPhones.length, 1);
+  // A restart (a new client would have an empty memory): the marker is in the settings, so the phone is told on return.
+  (x.r.client as unknown as { providersSent: Map<string, string> }).providersSent.clear();
+  await x.presenceFrame([x.entry("dphone", x.phone.publicKey, true)]);
+  await wait(100);
+  assert.equal(x.sent().length, 2);
+  assert.deepEqual(x.r.s.providerPhones, [], "the marker goes once the empty list was sent");
+  await x.presenceFrame([x.entry("dphone", x.phone.publicKey, true)]);
+  await wait(50);
+  assert.equal(x.sent().length, 2, "nothing more once forgotten");
+});
+
+test("phone providers: flipping the switch sends on the next beat, without waiting for a presence event", async (t) => {
+  const x = await providersRig(t);
+  await x.welcome([x.entry("dphone", x.phone.publicKey)]);
+  await wait(50);
+  assert.equal(x.sent().length, 0);
+  x.r.s.sendProviders = true;
+  x.r.client.beat();
+  await wait(100);
+  assert.equal(x.sent().length, 1, "on: sent promptly");
+  x.r.s.sendProviders = false;
+  x.r.client.beat();
+  await wait(100);
+  assert.equal(x.sent().length, 2, "off: the forget goes promptly");
+});
+
+test("phone providers: an unpaired phone is told to forget when online, queued when not; one gone from presence is dropped", async (t) => {
+  const x = await providersRig(t);
+  x.r.s.sendProviders = true;
+  const other = await generateHubKeys(false);
+  await x.welcome([x.entry("dphone", x.phone.publicKey), x.entry("dtwo", other.publicKey, false)]);
+  await wait(100);
+  assert.deepEqual(x.r.s.providerPhones.map((m) => m.id), ["dphone"], "the offline phone had nothing sent");
+  await x.r.client.forgetPhone("dphone");
+  assert.equal(x.sent().length, 2);
+  assert.deepEqual(x.r.s.providerPhones, []);
+  assert.equal(x.r.s.sendProviders, true, "the switch itself is untouched");
+  // Queued: forget for an offline phone keeps its marker until it returns.
+  x.r.s.providerPhones = [{ id: "dtwo", publicKey: other.publicKey }];
+  await x.r.client.forgetPhone("dtwo");
+  assert.equal(x.r.s.providerPhones.length, 1);
+  // Revoked on the hub: no longer listed, so its marker is dropped.
+  x.r.s.sendProviders = false;
+  await x.presenceFrame([x.entry("dphone", x.phone.publicKey)]);
+  await wait(100);
+  assert.deepEqual(x.r.s.providerPhones, []);
+});
+
+test("phone providers: sent only to presence whose public key matches the one first used; a swapped key gets nothing", async (t) => {
+  const x = await providersRig(t);
+  x.r.s.sendProviders = true;
+  await x.welcome([x.entry("dphone", x.phone.publicKey)]);
+  await wait(100);
+  assert.equal(x.sent().length, 1);
+  const attacker = await generateHubKeys(false);
+  (x.r.client as unknown as { providersSent: Map<string, string> }).providersSent.clear();
+  await x.presenceFrame([x.entry("dphone", attacker.publicKey)]);
+  await wait(100);
+  assert.equal(x.sent().length, 1, "a different key for the same id gets no keys");
+  x.r.s.sendProviders = false;
+  await x.presenceFrame([x.entry("dphone", attacker.publicKey)]);
+  await wait(100);
+  assert.equal(x.sent().length, 1, "and no forget either (it would be sealed to the wrong key)");
+  assert.equal(x.r.s.providerPhones.length, 1);
+});
+
+test("phone providers: forgetting the pairing tells the phones that had keys first", async (t) => {
+  const x = await providersRig(t);
+  x.r.s.sendProviders = true;
+  await x.welcome([x.entry("dphone", x.phone.publicKey)]);
+  await wait(100);
+  await x.r.client.forget();
+  assert.equal(x.sent().length, 2);
+  assert.deepEqual(x.r.s.providerPhones, []);
+});
