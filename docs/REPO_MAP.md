@@ -55,7 +55,7 @@ Kesher Companion: a tiny tray program that keeps KesherAI running and updated, a
 
 The local KesherAI server: model registry, chat and image routes, downloads, plugins, skills, remote access and an OpenAI-compatible API.
 
-- `src/`: 905 source files; folders: chat-checks/ (5), gate/ (9), routes/ (157), server/ (19), travel/ (23)
+- `src/`: 906 source files; folders: chat-checks/ (5), gate/ (9), routes/ (157), server/ (19), travel/ (23)
 - `index.ts`: `@kesher/core` — the local server every KesherAI client talks to.
 - name groups: unity* (21), chat* (19), model* (18), disk* (16), video* (16), design* (15), claude* (13), inbox* (13), research* (13), game* (12), unreal* (12), image* (9), mcp* (9), plugin* (8), browser* (7), engine* (7), gemini* (7), godot* (7), hub* (7), log* (7), task* (7), comfy* (6), control* (6), cpu* (6), heavy* (6)
 - `routes/`: HTTP routes, one file per area (listed below)
@@ -156,7 +156,7 @@ The local KesherAI server: model registry, chat and image routes, downloads, plu
 - `moodle.ts`: The student's Moodle in Study (moodle.ts, design MoodleStudy): its courses, what is due, and…
 - `night-builds.ts`: Night builds of game projects (night-build.ts): the setting per project, what waits or runs, the…
 - `notifications.ts`: Notification settings and a test: on this computer, and from a paired device with its own key…
-- `one-list.ts`: The board's tasks as the report reads them…
+- `one-list.ts`: "One list" report (WORK_LIST 0a): what does not line up between the board and the work list.
 - `onedrive.ts`
 - `openai.ts`: The subset of an OpenAI chat completion request KesherAI understands.
 - `pages.ts`: Pages: documents written with the agent.

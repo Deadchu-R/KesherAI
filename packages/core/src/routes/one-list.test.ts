@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import Fastify from "fastify";
 import type { InboxTaskView } from "@kesher/shared";
 import type { TaskInbox } from "../inbox-runner.js";
-import { oneListItemsOf, oneListRoutes } from "./one-list.js";
+import { oneListItemsOf } from "../one-list-inputs.js";
+import { oneListRoutes } from "./one-list.js";
 
 const task = (o: Record<string, unknown>) => ({ goal: "g", status: "waiting", ...o }) as unknown as InboxTaskView;
 

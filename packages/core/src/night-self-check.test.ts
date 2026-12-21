@@ -107,6 +107,15 @@ describe("NightSelfCheck", () => {
     assert.ok(text.length < 1200);
   });
 
+  test("the report lists tasks that belong to no WORK_LIST item; no list, no lines", async () => {
+    const tasks = [task({ id: "r-20261221-01", title: "loose" }), task({ id: "r-20261221-02", title: "named" })];
+    const { check } = setup(tasks, { workList: async () => "## 0a\n- ⬜ An item about r-20261221-02.\n" });
+    const text = await check.report();
+    assert.match(text, /Not in WORK_LIST \(1\):\n- r-20261221-01 loose/);
+    const none = setup(tasks, { workList: async () => undefined });
+    assert.doesNotMatch(await none.check.report(), /Not in WORK_LIST/);
+  });
+
   test("the report lists failed and partial tasks kept on the board, with their reason", async () => {
     const { check } = setup([task({ id: "r-1", status: "failed", note: "The check failed twice.", endedAt: NIGHT_MS - 3_600_000 }), task({ id: "r-2", status: "partial", note: "Half done.", endedAt: NIGHT_MS - 60_000 }), task({ id: "r-3", status: "done", endedAt: NIGHT_MS - 60_000 }), task({ id: "r-4", status: "failed", note: "old", endedAt: NIGHT_MS - 48 * 3_600_000 })]);
     const text = await check.report();

@@ -22,7 +22,7 @@ export interface OneListTask {
   category?: string;
 }
 
-/** The three findings. */
+/** The findings. */
 export interface OneListReport {
   /** Open WORK_LIST items (not done) that no board task points to. */
   itemsWithoutTask: OneListItem[];
@@ -30,6 +30,17 @@ export interface OneListReport {
   tasksWithoutCategory: OneListTask[];
   /** Running tasks whose category comes after a category that still has a waiting task. */
   outOfOrder: Array<{ task: OneListTask; category: TaskCategory; waitingCategory: TaskCategory }>;
+  /** Tasks still on the board that belong to no WORK_LIST item (the "Not in WORK_LIST" bucket); empty without a list. */
+  tasksNotInWorkList: OneListTask[];
+}
+
+/** Statuses of closed tasks: they no longer have to belong to an item. */
+const CLOSED = new Set(["done", "skipped", "declined"]);
+
+/** Whether the list names the task's id anywhere (`r-20261221-2` is not named by `r-20261221-23`). */
+function cited(listText: string, id: string): boolean {
+  const safe = id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<![\\w-])${safe}(?![\\w])`).test(listText);
 }
 
 const WAITING = new Set(["queued", "waiting", "pending", "todo", "inbox"]);
@@ -55,9 +66,10 @@ function matches(t: OneListTask, it: OneListItem): boolean {
  *
  * @param items - Parsed WORK_LIST items.
  * @param tasks - The board's task summaries.
- * @returns What is missing, uncategorised or running out of category order.
+ * @param listText - The whole WORK_LIST.md: a task whose id it names belongs to the list.
+ * @returns What is missing, uncategorised, running out of category order or not in the list.
  */
-export function oneListReport(items: readonly OneListItem[], tasks: readonly OneListTask[]): OneListReport {
+export function oneListReport(items: readonly OneListItem[], tasks: readonly OneListTask[], listText = ""): OneListReport {
   const itemsWithoutTask = items.filter((it) => it.status !== "done" && !tasks.some((t) => matches(t, it)));
   const tasksWithoutCategory = tasks.filter((t) => !knownCategory(t));
   let firstWaiting: TaskCategory | undefined;
@@ -72,5 +84,6 @@ export function oneListReport(items: readonly OneListItem[], tasks: readonly One
       if (c && categoryRank(c) > categoryRank(firstWaiting)) outOfOrder.push({ task: t, category: c, waitingCategory: firstWaiting });
     }
   }
-  return { itemsWithoutTask, tasksWithoutCategory, outOfOrder };
+  const tasksNotInWorkList = items.length ? tasks.filter((t) => !CLOSED.has(t.status) && !items.some((it) => matches(t, it)) && !cited(listText, t.id)) : [];
+  return { itemsWithoutTask, tasksWithoutCategory, outOfOrder, tasksNotInWorkList };
 }

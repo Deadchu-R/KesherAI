@@ -29,3 +29,16 @@ test("oneListReport: a running task after a category that still waits is out of 
   assert.deepEqual(r.outOfOrder.map((o) => [o.task.id, o.category, o.waitingCategory]), [["r1", "5", "0a"]]);
   assert.equal(oneListReport([], [{ id: "r", category: "5", status: "running" }]).outOfOrder.length, 0);
 });
+
+test("oneListReport: tasks no item points to are 'not in WORK_LIST'; an id the list names, closed tasks and a missing list are not", () => {
+  const items = [item("0a/s/a", "Build the parser of the order line")];
+  const tasks = [
+    { id: "r-20261221-2", title: "loose", status: "waiting" },
+    { id: "r-20261221-23", title: "named", status: "failed" },
+    { id: "r-20261221-30", title: "closed", status: "done" },
+    { id: "r-20261221-31", title: "anchored", notes: "0a/s/a", status: "queued" },
+  ];
+  const list = "- ⬜ DeskDive (re-added as r-20261221-23) stays here.";
+  assert.deepEqual(oneListReport(items, tasks, list).tasksNotInWorkList.map((t) => t.id), ["r-20261221-2"]);
+  assert.deepEqual(oneListReport([], tasks, list).tasksNotInWorkList, []);
+});

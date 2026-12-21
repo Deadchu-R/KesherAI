@@ -1077,6 +1077,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     file: join(paths.root, "night-self-check.json"),
     enabled: () => config.taskInbox.nightSelfCheck !== false,
     tasks: () => taskInbox.list(),
+    workList: () => taskInbox.workList(),
     claudeIdle: () => taskInbox.claudeIdle(),
     startOnClaude: (id) => taskInbox.startOnClaude(id),
     moveTo: async (id, to) => void (await taskInbox.reassign(id, to)),

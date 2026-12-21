@@ -9,6 +9,7 @@
  */
 import { readFile, writeFile } from "node:fs/promises";
 import { categoryOf, categoryRank, oneListReport, type InboxTaskView } from "@kesher/shared";
+import { oneListItemsOf, oneListTasksOf } from "./one-list-inputs.js";
 import { inNightWindow } from "./night-lead-watchdog.js";
 
 /** What one check did (the kinds of the summary's lines). */
@@ -38,6 +39,8 @@ export interface NightSelfCheckDeps {
   enabled?: () => boolean;
   /** The inbox's tasks. */
   tasks: () => Promise<InboxTaskView[]>;
+  /** The text of docs/WORK_LIST.md, for the "Not in WORK_LIST" lines (absent or unreadable: those lines are left out). */
+  workList?: () => Promise<string | undefined>;
   /** Whether Claude Code is on and has nothing of its own waiting or running (every guard open). */
   claudeIdle: () => Promise<boolean>;
   /** Moves the task to Claude Code, where it starts as Claude's next. Rejects when it could not. */
@@ -262,7 +265,7 @@ export class NightSelfCheck {
     const head = `Night self-check (every 20 min, 23:00-08:00): ${on ? "on" : "OFF (Settings › Task inbox)"}.`;
     // Failed and partial tasks that stay on the board, with the reason (22.12: failed tasks vanished from the morning view).
     const kept = await this.keptFailures(from);
-    const order = await this.outOfOrder();
+    const order = [...(await this.outOfOrder()), ...(await this.notInWorkList())];
     if (!mine.length && !kept.length && !order.length) return `${head}\nNothing to report in the last 12 hours.`;
     const kinds: Array<[NightActionKind, string]> = [["started", "Started"], ["moved", "Moved"], ["rerun", "Re-run"], ["restored", "Restored"], ["released", "Released"], ["failed", "Failed"], ["needs-roee", "Needs Roee"]];
     const lines = kinds.flatMap(([k, label]) => {
@@ -274,7 +277,7 @@ export class NightSelfCheck {
 
   /**
    * "Out of order / no category" (the one-list report, shared one-list-report.ts): tasks with no category and running
-   * tasks whose category comes after one that still has a waiting task. The WORK_LIST part is the route's, not this.
+   * tasks whose category comes after one that still has a waiting task.
    *
    * @returns The lines (a heading and at most 10 ids), or none.
    */
@@ -289,6 +292,26 @@ export class NightSelfCheck {
     const ids = [...r.outOfOrder.map((o) => `${o.task.id} (running ${o.category}, ${o.waitingCategory} waits)`), ...r.tasksWithoutCategory.map((t) => `${t.id} (no category)`)];
     if (!ids.length) return [];
     return [`Out of order / no category (${ids.length}):`, ...ids.slice(0, 10).map((x) => `- ${x}`)];
+  }
+
+  /**
+   * "Not in WORK_LIST": open, failed and partial tasks that no work-list item points to (by anchor, title or task id),
+   * so the list and the board stay one. Left out when the list cannot be read.
+   *
+   * @returns The lines (a heading and at most 10 tasks), or none.
+   */
+  private async notInWorkList(): Promise<string[]> {
+    const text = await this.d.workList?.().catch(() => undefined);
+    if (!text) return [];
+    let tasks: InboxTaskView[];
+    try {
+      tasks = await this.d.tasks();
+    } catch {
+      return [];
+    }
+    const rows = oneListReport(oneListItemsOf(text), oneListTasksOf(tasks), text).tasksNotInWorkList;
+    if (!rows.length) return [];
+    return [`Not in WORK_LIST (${rows.length}):`, ...rows.slice(-10).map((t) => `- ${t.id} ${(t.title ?? "").slice(0, 60)}`)];
   }
 
   /**
