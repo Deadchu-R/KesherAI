@@ -177,3 +177,4 @@ export * from "./sync-ffi.js";
 export * from "./mini-app.js";
 export * from "./hidden-chars.js";
 export * from "./five-release-audit.js";
+export * from "./finding-verify.js";
