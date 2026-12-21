@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global process, console, URL */
 // Read-only "one list" report: WORK_LIST items vs board tasks (see packages/shared/src/one-list-report.ts).
 // Usage: node tools/one-list-report.mjs <tasks.json> [WORK_LIST.md]   (tasks.json = array of {id,title,notes,status,category})
 // Needs the shared package built (packages/shared/dist) so it can reuse the same function.
