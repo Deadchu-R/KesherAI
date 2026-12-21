@@ -36,6 +36,9 @@ test("types, endpoint list and shape checks follow the contract", () => {
   assert.ok(!ts.includes("isKesherdFeed"), "no shape check for a stream");
   assert.match(ts, /\{ id: "feed", method: "GET", path: "\/v9\/feed", events: \{ tick: \{ seq: "number" \} \} \},/);
   assert.equal(buildKesherdTypes(s), ts, "deterministic");
+  const long = buildKesherdTypes({ ...s, endpoints: [{ ...s.endpoints[0], doc: "word ".repeat(40).trim() }] });
+  assert.ok(long.split("\n").every((l) => l.length <= 120), "doc comments wrap at 120 columns");
+  assert.match(long, /\/\*\*\n \* `GET \/v9\/ping`\. word word/);
   assert.ok(ts.endsWith("}\n") && !ts.includes("\r"));
 });
 

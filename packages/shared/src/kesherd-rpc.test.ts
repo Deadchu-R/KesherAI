@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { KESHERD_DEFAULT_PORT, KESHERD_ENDPOINTS, KESHERD_RPC_VERSION, KESHERD_TOKEN_ENV, isKesherdHealth, isKesherdVersion } from "./kesherd-rpc.js";
+import { KESHERD_DEFAULT_PORT, KESHERD_ENDPOINTS, KESHERD_RPC_VERSION, KESHERD_TOKEN_ENV, isKesherdDaemonStatus, isKesherdHealth, isKesherdVersion } from "./kesherd-rpc.js";
 
 interface Spec {
   rpc: string;
@@ -22,10 +22,12 @@ test("the TS contract and apps/kesherd/rpc-v1.json agree", () => {
   for (const e of spec.endpoints) assert.ok(e.path.startsWith(`/${KESHERD_RPC_VERSION}/`), e.path);
 });
 
-test("the generated shape checks (/v1/version, /v1/health)", () => {
+test("the generated shape checks (/v1/version, /v1/health, /v1/status)", () => {
   assert.equal(isKesherdVersion({ name: "kesherd", version: "0.1.0", rpc: "v1", os: "windows", arch: "x86_64" }), true);
   assert.equal(isKesherdVersion({ name: "kesherd", version: 1 }), false);
   assert.equal(isKesherdVersion(null), false);
   assert.equal(isKesherdHealth({ ok: true, service: "kesherd", rpc: "v1" }), true);
   assert.equal(isKesherdHealth({ ok: "yes", service: "kesherd", rpc: "v1" }), false);
+  assert.equal(isKesherdDaemonStatus({ ok: true, uptimeSecs: 12, restarts: 0, launcher: "idle" }), true);
+  assert.equal(isKesherdDaemonStatus({ ok: true, uptimeSecs: "12", restarts: 0, launcher: "idle" }), false);
 });

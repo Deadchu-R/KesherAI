@@ -48,6 +48,17 @@ export interface KesherdEvents {
   heartbeat: KesherdHeartbeat;
 }
 
+/**
+ * `GET /v1/status`. Seconds since kesherd started, and its watchdog launcher's restart count and state (idle, running,
+ * backing-off, stopped).
+ */
+export interface KesherdDaemonStatus {
+  ok: boolean;
+  uptimeSecs: number;
+  restarts: number;
+  launcher: string;
+}
+
 /** The body of every error answer. */
 export interface KesherdError {
   error: string;
@@ -69,6 +80,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "health", method: "GET", path: "/v1/health", response: { ok: "boolean", service: "string", rpc: "string" } },
   { id: "version", method: "GET", path: "/v1/version", response: { name: "string", version: "string", rpc: "string", os: "string", arch: "string" } },
   { id: "events", method: "GET", path: "/v1/events", events: { hello: { service: "string", version: "string", rpc: "string" }, heartbeat: { seq: "number", at: "number" } } },
+  { id: "status", method: "GET", path: "/v1/status", response: { ok: "boolean", uptimeSecs: "number", restarts: "number", launcher: "string" } },
 ];
 
 function hasShape(v: unknown, shape: Record<string, string>): boolean {
@@ -95,4 +107,14 @@ export function isKesherdHealth(v: unknown): v is KesherdHealth {
  */
 export function isKesherdVersion(v: unknown): v is KesherdVersion {
   return hasShape(v, { name: "string", version: "string", rpc: "string", os: "string", arch: "string" });
+}
+
+/**
+ * Whether a parsed `GET /v1/status` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdDaemonStatus(v: unknown): v is KesherdDaemonStatus {
+  return hasShape(v, { ok: "boolean", uptimeSecs: "number", restarts: "number", launcher: "string" });
 }

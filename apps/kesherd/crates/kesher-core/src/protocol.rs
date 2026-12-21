@@ -88,6 +88,11 @@ pub fn version_json() -> String {
     )
 }
 
+/// The `/v1/status` body: seconds since kesherd started, and its launcher's restart count and state.
+pub fn status_json(uptime_secs: u64, restarts: u64, launcher: &str) -> String {
+    format!("{{\"ok\":true,\"uptimeSecs\":{uptime_secs},\"restarts\":{restarts},\"launcher\":\"{launcher}\"}}")
+}
+
 /// The `hello` event's data, sent first on `/v1/events`.
 pub fn hello_json() -> String {
     format!("{{\"service\":\"{NAME}\",\"version\":\"{VERSION}\",\"rpc\":\"{RPC}\"}}")
@@ -145,14 +150,15 @@ mod tests {
 
     #[test]
     fn spec_lists_what_is_served() {
-        for s in ["\"rpc\": \"v1\"", "\"/v1/health\"", "\"/v1/version\"", "\"/v1/events\"", "\"heartbeat\"", "\"hello\"", TOKEN_ENV, "\"defaultPort\": 7429"] {
+        for s in ["\"rpc\": \"v1\"", "\"/v1/health\"", "\"/v1/version\"", "\"/v1/events\"", "\"/v1/status\"", "\"heartbeat\"", "\"hello\"", TOKEN_ENV, "\"defaultPort\": 7429"] {
             assert!(SPEC.contains(s), "spec lacks {s}");
         }
-        for key in ["ok", "service", "name", "version", "os", "arch", "seq", "at"] {
+        for key in ["ok", "service", "name", "version", "os", "arch", "seq", "at", "uptimeSecs", "restarts", "launcher"] {
             assert!(SPEC.contains(&format!("\"{key}\":")), "spec lacks key {key}");
         }
         assert!(version_json().contains(VERSION));
         assert_eq!(sse_event("heartbeat", &heartbeat_json(2, 5)), "event: heartbeat\ndata: {\"seq\":2,\"at\":5}\n\n");
+        assert_eq!(status_json(5, 2, "idle"), "{\"ok\":true,\"uptimeSecs\":5,\"restarts\":2,\"launcher\":\"idle\"}");
         assert_eq!(error_body("no such endpoint"), "{\"error\":\"no such endpoint\"}");
     }
 }

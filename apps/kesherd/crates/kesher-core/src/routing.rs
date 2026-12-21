@@ -10,6 +10,8 @@ pub enum Reply {
     Json(u16, String),
     /// The `/v1/events` stream.
     Events,
+    /// The `/v1/status` answer (the server fills in its uptime and launcher).
+    Status,
 }
 
 pub(crate) fn error_json(code: u16, message: &str) -> Reply {
@@ -24,7 +26,7 @@ pub fn route(req: &Request, token: &str) -> Reply {
     if !token_ok(req.header("authorization"), token) {
         return error_json(401, "a valid bearer token is required");
     }
-    let known = matches!(req.path.as_str(), "/v1/health" | "/v1/version" | "/v1/events");
+    let known = matches!(req.path.as_str(), "/v1/health" | "/v1/version" | "/v1/events" | "/v1/status");
     if !known {
         return error_json(404, "no such endpoint");
     }
@@ -34,6 +36,7 @@ pub fn route(req: &Request, token: &str) -> Reply {
     match req.path.as_str() {
         "/v1/health" => Reply::Json(200, health_json()),
         "/v1/version" => Reply::Json(200, version_json()),
+        "/v1/status" => Reply::Status,
         _ => Reply::Events,
     }
 }
@@ -55,6 +58,8 @@ mod tests {
         assert_eq!(route(&req("GET", "/v1/health", &a), TOKEN), Reply::Json(200, health_json()));
         assert_eq!(route(&req("GET", "/v1/version", &a), TOKEN), Reply::Json(200, version_json()));
         assert_eq!(route(&req("GET", "/v1/events", &a), TOKEN), Reply::Events);
+        assert_eq!(route(&req("GET", "/v1/status", &a), TOKEN), Reply::Status);
+        assert!(matches!(route(&req("GET", "/v1/status", &[]), TOKEN), Reply::Json(401, _)));
         assert!(matches!(route(&req("GET", "/v1/health", &[]), TOKEN), Reply::Json(401, _)));
         assert!(matches!(route(&req("GET", "/v1/nope", &[]), TOKEN), Reply::Json(401, _)));
         assert!(matches!(route(&req("GET", "/v1/nope", &a), TOKEN), Reply::Json(404, _)));

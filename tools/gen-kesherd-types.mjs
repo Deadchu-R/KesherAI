@@ -30,8 +30,20 @@ function fields(map, where) {
 /** A `{ a: "string", b: "number" }` literal on one line. */
 const literal = (map) => `{ ${Object.entries(map).map(([k, v]) => `${key(k)}: ${typeof v === "string" ? JSON.stringify(v) : literal(v)}`).join(", ")} }`;
 
+/** A TSDoc comment: one line when it fits in 120 columns, else wrapped at word ends. */
+function docComment(text) {
+  if (text.length <= 113) return [`/** ${text} */`];
+  const lines = [""];
+  for (const word of text.split(" ")) {
+    const last = lines.length - 1;
+    if (lines[last] && lines[last].length + word.length + 1 > 116) lines.push(word);
+    else lines[last] = lines[last] ? `${lines[last]} ${word}` : word;
+  }
+  return ["/**", ...lines.map((l) => ` * ${l}`), " */"];
+}
+
 function iface(name, doc, entries) {
-  return [`/** ${doc} */`, `export interface ${name} {`, ...entries.map(([k, t]) => `  ${key(k)}: ${t};`), "}", ""];
+  return [...docComment(doc), `export interface ${name} {`, ...entries.map(([k, t]) => `  ${key(k)}: ${t};`), "}", ""];
 }
 
 /**

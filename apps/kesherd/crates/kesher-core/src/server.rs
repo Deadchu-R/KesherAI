@@ -5,10 +5,37 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use crate::protocol::{heartbeat_json, hello_json, json_response, parse_request, sse_event, MAX_CONNECTIONS, MAX_HEAD};
+use crate::launcher::LauncherStatus;
+use crate::protocol::{heartbeat_json, hello_json, json_response, parse_request, sse_event, status_json, MAX_CONNECTIONS, MAX_HEAD};
 use crate::routing::{error_json, route, Reply};
+
+/// What `/v1/status` reports: when kesherd started, and the launcher it may run (none starts by itself yet).
+#[derive(Debug)]
+pub struct ServiceStatus {
+    started: Instant,
+    /// The launcher's state and restart count.
+    pub launcher: Arc<LauncherStatus>,
+}
+
+impl ServiceStatus {
+    /// Started now, with this launcher's status.
+    pub fn new(launcher: Arc<LauncherStatus>) -> Self {
+        ServiceStatus { started: Instant::now(), launcher }
+    }
+
+    /// The `/v1/status` body.
+    pub fn json(&self) -> String {
+        status_json(self.started.elapsed().as_secs(), self.launcher.restarts(), self.launcher.state().as_str())
+    }
+}
+
+impl Default for ServiceStatus {
+    fn default() -> Self {
+        Self::new(Arc::default())
+    }
+}
 
 fn now_ms() -> u128 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)
@@ -35,7 +62,7 @@ fn read_head(stream: &mut TcpStream) -> Result<Vec<u8>, String> {
 }
 
 /// Serves one connection: one request, then closes (the event stream stays open until the client leaves).
-pub fn handle(mut stream: TcpStream, token: &str, heartbeat: Duration) {
+pub fn handle(mut stream: TcpStream, token: &str, heartbeat: Duration, status: &ServiceStatus) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
     let reply = match read_head(&mut stream).and_then(|h| parse_request(&h)) {
@@ -45,6 +72,9 @@ pub fn handle(mut stream: TcpStream, token: &str, heartbeat: Duration) {
     match reply {
         Reply::Json(code, body) => {
             let _ = stream.write_all(json_response(code, &body).as_bytes());
+        }
+        Reply::Status => {
+            let _ = stream.write_all(json_response(200, &status.json()).as_bytes());
         }
         Reply::Events => {
             let head = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
@@ -67,6 +97,11 @@ pub fn handle(mut stream: TcpStream, token: &str, heartbeat: Duration) {
 
 /// Accepts connections until the listener fails, each on its own thread, at most `MAX_CONNECTIONS` at once.
 pub fn serve(listener: TcpListener, token: Arc<str>, heartbeat: Duration) {
+    serve_with(listener, token, heartbeat, Arc::new(ServiceStatus::default()));
+}
+
+/// [`serve`] with the status `/v1/status` reports (for a caller that runs a launcher).
+pub fn serve_with(listener: TcpListener, token: Arc<str>, heartbeat: Duration, status: Arc<ServiceStatus>) {
     let open = Arc::new(AtomicUsize::new(0));
     for stream in listener.incoming() {
         let Ok(mut stream) = stream else { continue };
@@ -75,9 +110,9 @@ pub fn serve(listener: TcpListener, token: Arc<str>, heartbeat: Duration) {
             let _ = stream.write_all(json_response(503, "{\"error\":\"too many connections\"}").as_bytes());
             continue;
         }
-        let (token, open) = (Arc::clone(&token), Arc::clone(&open));
+        let (token, open, status) = (Arc::clone(&token), Arc::clone(&open), Arc::clone(&status));
         thread::spawn(move || {
-            handle(stream, &token, heartbeat);
+            handle(stream, &token, heartbeat, &status);
             open.fetch_sub(1, Ordering::SeqCst);
         });
     }
@@ -119,6 +154,10 @@ mod tests {
         assert!(ok.ends_with(&health_json()));
         let no = exchange(addr, "GET /v1/health HTTP/1.1\r\nHost: x\r\n\r\n", usize::MAX);
         assert!(no.starts_with("HTTP/1.1 401"), "{no}");
+        let st = exchange(addr, &format!("GET /v1/status HTTP/1.1\r\nAuthorization: Bearer {TOKEN}\r\n\r\n"), usize::MAX);
+        assert!(st.starts_with("HTTP/1.1 200 OK") && st.contains("\"restarts\":0,\"launcher\":\"idle\"}"), "{st}");
+        let st = exchange(addr, "GET /v1/status HTTP/1.1\r\n\r\n", usize::MAX);
+        assert!(st.starts_with("HTTP/1.1 401"), "{st}");
         assert!(!no.contains(TOKEN));
         let ev = exchange(addr, &format!("GET /v1/events HTTP/1.1\r\nAuthorization: Bearer {TOKEN}\r\n\r\n"), 4096);
         assert!(ev.contains("text/event-stream"), "{ev}");
