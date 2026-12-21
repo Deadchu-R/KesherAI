@@ -28,6 +28,7 @@ interface CheckRun {
   startedAt: string;
   finishedAt?: string;
   error?: string;
+  summary?: string;
   results: CheckResult[];
 }
 
@@ -106,6 +107,7 @@ export function ChatChecksSection() {
               {run.state === "running" ? L("רץ עכשיו…", "Running…") : run.state === "failed" ? `${L("נכשל", "Failed")}: ${run.error ?? ""}` : L("עברו", "passed")}
               {" · "}
               {when(run.startedAt)}
+              {run.summary && ` · ${L("הכרטיס היה משותף", "the GPU was shared")}`}
             </span>
             {info.runs.length > 1 && (
               <select value={run.id} aria-label={L("הרצה", "Run")} onChange={(e) => setOpen(e.target.value)}>

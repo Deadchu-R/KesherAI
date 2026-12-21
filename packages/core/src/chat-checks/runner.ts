@@ -66,6 +66,8 @@ export interface ChatCheckRun {
   finishedAt?: string;
   /** Why the whole run failed (e.g. the fixture server did not start). */
   error?: string;
+  /** Set when the GPU was shared during the run, so slow times are not mistaken for a slow model. */
+  summary?: string;
   results: ChatCheckResult[];
 }
 
@@ -212,6 +214,7 @@ export class ChatChecks {
         }
         await this.save();
       }
+      if (run.results.some((r) => r.busy)) run.summary = "the GPU was shared";
       run.state = "done";
     } catch (e) {
       run.state = "failed";
