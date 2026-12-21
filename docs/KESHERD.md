@@ -4,14 +4,16 @@ On 19.12 Roee decided to move KesherAI toward Rust gradually: a `kesherd` servic
 interface stays web/React (plan: docs/research/r-20261219-66.md). This is the first, safe slice.
 
 ## What is in this slice
-- **The RPC v1 contract**: `apps/kesherd/rpc-v1.json`. Five endpoints: `GET /v1/health`, `GET /v1/version`,
+- **The RPC v1 contract**: `apps/kesherd/rpc-v1.json`. Six endpoints: `GET /v1/health`, `GET /v1/version`,
   `GET /v1/events` (server-sent events: one `hello`, then a `heartbeat` every 15 s), `GET /v1/socket` (the same on a WebSocket, both ways; below) and `GET /v1/status` (`uptimeSecs`,
   the launcher's `restarts` (the total kept in the data directory, when there is one) and state: `idle` until something runs one). Error bodies are `{ "error": … }`.
+  `GET /v1/folder-search` is the first real work (below). A key of an answer may be a list of objects, written as one
+  example (`[{ "path": "string" }]`), and `query` names the query-string keys.
 - **TypeScript types**: `packages/shared/src/kesherd-rpc.ts`, generated from the JSON by `tools/gen-kesherd-types.mjs`
   (`pnpm kesherd-types`; never edit it by hand). CI's lint job runs it with `--check`, and `kesherd-rpc.test.ts`
   compares the two as well. An endpoint's interface is `Kesherd<Id>` unless the endpoint names a `type`.
 - **The daemon**: `apps/kesherd`, a Rust workspace (std, and one crates.io dependency, `rusqlite`; see Saved state):
-  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `server`, `launcher`, `state`, `websocket`) and `crates/kesherd` (the
+  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `server`, `launcher`, `state`, `websocket`, `search`) and `crates/kesherd` (the
   binary, only `main`). Hand-written HTTP/1.1, one request per connection, at most 32 connections at once.
 - **The watchdog launcher**: `kesher-core::launcher`. `supervise` runs one child, restarts it after an
   error exit with a doubling pause (1 s up to 60 s, back to 1 s after a run of 60 s+), and stops after more than 5
@@ -37,6 +39,20 @@ asks after the setting went on) and only when the program exists: `resources/kes
 - It passes `KESHERD_DATA_DIR`: the folder `kesherd` in the app's data folder. The app never uses `--supervise`, so its
   file only holds data once kesherd runs something; the app's own restarts of kesherd are counted in the app, not here.
 - A kesherd started by hand (the environment's `KESHERD_TOKEN`) is still used when the app's own does not run.
+
+## Work moved into kesherd: the folder search (`/v1/folder-search`)
+The code panel's "search in the folder" (`GET /api/conversations/:id/files/search`). It was picked first because it is
+small, only reads, has one caller, keeps no state, and gains something: it reads and scans up to 3000 files, and this
+took 4 to 7 times less time in kesherd on this repository's folders (Linux, 21.12: 402 ms against 94 ms for the core).
+- **Who does it:** `searchFolderFast` (`packages/core/src/kesherd-search.ts`) asks kesherd when `kesherd.enabled` is on;
+  otherwise, or when kesherd is not running, older, over 10 s or answers oddly, `searchFolder` (`folder-search.ts`) does
+  it as before. The interface sees no difference.
+- **The same rules in Rust** (`kesher-core::search`): the skipped folders, files over 1 MB and binary files, at most 3000
+  files, lines cut to 200 characters. Change both sides together. The core puts the hits in its own name order, so
+  they come out the same; only when there are more hits than the limit (200), or more files than 3000, may the two keep
+  different ones, because kesherd visits names in byte order. A cut line never ends in half an emoji.
+- **Security:** the first endpoint that takes a path and returns file contents: whoever has the token can read lines of
+  any file kesherd's user can read. The core only sends the chat's own folder. Links are not followed.
 
 ## The WebSocket (`/v1/socket`)
 For messages both ways; `/v1/events` stays as it is. Nothing in the app uses it yet. By hand in std
@@ -98,7 +114,7 @@ x64, into `apps/desktop/kesherd/`, and `extraResources` in `apps/desktop/package
 2. A check on a real installer: `resources/kesherd/` is there and the setting starts it (Windows and Linux), and on Windows an update
    goes through while a leftover `kesherd.exe` runs.
 3. A Linux build for systems with an older glibc (an older build system or a static musl build).
-4. Moving work into kesherd one area at a time (the server, the agent, the engines, tasks, storage, hub links).
+4. Moving more work into kesherd one area at a time (done: the folder search; then the server, the agent, the engines, tasks, storage, hub links).
 
 ## How to run
 ```sh

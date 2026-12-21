@@ -51,6 +51,19 @@ test("a bad contract is refused with the place it is wrong", () => {
   assert.throws(() => buildKesherdTypes({ ...base(), endpoints: [twice, twice] }), /repeated id/);
 });
 
+test("a query string, and a list of objects in an answer", () => {
+  const base = { rpc: "v1", defaultPort: 1, auth: { tokenEnv: "X" } };
+  const find = { id: "find", method: "GET", path: "/find", query: { q: "string" }, response: { hits: [{ path: "string", line: "number" }] } };
+  const ts = buildKesherdTypes({ ...base, endpoints: [find] });
+  assert.match(ts, /export interface KesherdFindQuery \{\n {2}q: string;\n\}/);
+  assert.match(ts, /export interface KesherdFind \{\n {2}hits: Array<\{ path: string; line: number \}>;\n\}/);
+  assert.match(ts, /query: \{ q: "string" \}, response: \{ hits: \[\{ path: "string", line: "number" \}\] \} \},/);
+  const bad = (change) => () => buildKesherdTypes({ ...base, endpoints: [{ ...find, ...change }] });
+  assert.throws(bad({ response: { hits: [] } }), /endpoints\[0\]\.response\.hits/);
+  assert.throws(bad({ response: { hits: [{ at: "date" }] } }), /endpoints\[0\]\.response\.hits\[0\]\.at/);
+  assert.throws(bad({ query: { q: [{ a: "string" }] } }), /endpoints\[0\]\.query\.q/);
+});
+
 test("a WebSocket: calls, messages, and events shared with another stream", () => {
   const base = { rpc: "v1", defaultPort: 1, auth: { tokenEnv: "X" } };
   const feed = { id: "feed", method: "GET", path: "/feed", events: { tick: { seq: "number" } } };

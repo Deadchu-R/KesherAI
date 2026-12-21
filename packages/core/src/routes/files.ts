@@ -19,7 +19,8 @@ import { addChapters } from "../video-chapters.js";
 import { editLength } from "../video-timeline.js";
 import { pickLanguage, toWav } from "../speech-tools.js";
 import { folderOutline, zipOutline } from "../attach-outline.js";
-import { searchFolder } from "../folder-search.js";
+import { searchFolderFast } from "../kesherd-search.js";
+import { kesherdTarget } from "../kesherd-probe.js";
 import { cleanDuckKeys } from "../video-duck.js";
 import { cleanPieces, cleanTextAnim, isTyped } from "../video-textanim.js";
 import { cleanTextKeys } from "../video-textkeys.js";
@@ -80,11 +81,12 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
     return { folder: root, files: await listFiles(root) };
   });
 
-  /** "Search in the folder" of the code panel: `?q=` text, case-insensitive; the lines that hold it. */
+  /** "Search in the folder" of the code panel: `?q=` text, case-insensitive; the lines that hold it. Done by kesherd when it is on. */
   app.get<{ Params: { id: string }; Querystring: { q?: string } }>("/api/conversations/:id/files/search", async (req, reply) => {
     const root = await folderOf(req.params.id);
     if (!root) return reply.code(404).send({ error: "Conversation not found" });
-    return { hits: await searchFolder(root, String(req.query.q ?? "").slice(0, 200)) };
+    const kesherd = { enabled: s.config.kesherd.enabled === true, target: kesherdTarget(s.config.kesherd, process.env), ...(s.kesherd ? { link: s.kesherd } : {}) };
+    return { hits: await searchFolderFast(root, String(req.query.q ?? "").slice(0, 200), kesherd) };
   });
 
   /**

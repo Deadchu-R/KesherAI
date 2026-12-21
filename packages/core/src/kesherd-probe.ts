@@ -96,6 +96,23 @@ export function kesherdLine(state: KesherdState, version?: string, startedBy?: K
 }
 
 /**
+ * Which kesherd to talk to: the desktop app's own when it runs, else the one started by hand. Never throws. Only call it
+ * with the setting on: asking the link starts the app's kesherd.
+ *
+ * @param byHand - From kesherdTarget.
+ * @param link - The desktop app's own kesherd.
+ */
+export async function pickKesherd(byHand: KesherdTarget, link?: KesherdLink): Promise<{ target: KesherdTarget; startedBy: KesherdStartedBy }> {
+  try {
+    const fromApp = await link?.target();
+    if (fromApp?.token) return { target: fromApp, startedBy: "app" };
+  } catch {
+    // The app's kesherd did not start: the one started by hand, if any.
+  }
+  return { target: byHand, startedBy: "hand" };
+}
+
+/**
  * Asks kesherd for `/v1/version`. Never throws; a refused connection or a timeout is "not running".
  *
  * @param opts.enabled - `kesherd.enabled`; off answers at once without a request.
@@ -107,14 +124,7 @@ export function kesherdLine(state: KesherdState, version?: string, startedBy?: K
 export async function probeKesherd(opts: { enabled: boolean; target: KesherdTarget; link?: KesherdLink; fetch?: typeof fetch; timeoutMs?: number }): Promise<KesherdStatus> {
   const done = (state: KesherdState, extra: { version?: string; rpc?: string; startedBy?: KesherdStartedBy } = {}): KesherdStatus => ({ enabled: opts.enabled, state, ...extra, line: kesherdLine(state, extra.version, extra.startedBy) });
   if (!opts.enabled) return done("off");
-  let fromApp: KesherdTarget | undefined;
-  try {
-    fromApp = await opts.link?.target();
-  } catch {
-    fromApp = undefined;
-  }
-  const target = fromApp?.token ? fromApp : opts.target;
-  const startedBy: KesherdStartedBy = target === fromApp ? "app" : "hand";
+  const { target, startedBy } = await pickKesherd(opts.target, opts.link);
   if (!isLoopbackUrl(target.url)) return done("bad-url");
   if (!target.token) return done("no-token");
   const f = opts.fetch ?? fetch;

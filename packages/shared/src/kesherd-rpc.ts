@@ -59,6 +59,22 @@ export interface KesherdDaemonStatus {
   launcher: string;
 }
 
+/** The query string of `GET /v1/folder-search`. */
+export interface KesherdFolderSearchQuery {
+  root: string;
+  text: string;
+  limit: number;
+}
+
+/**
+ * `GET /v1/folder-search`. The lines that hold a text (any case, not a pattern) in the text files under a folder;
+ * read-only. root is a full path, text has at least 2 characters, limit is 1 to 1000 lines. 404 when the folder cannot
+ * be read, 503 when the search takes over 10 s.
+ */
+export interface KesherdFolderSearch {
+  hits: Array<{ path: string; line: number; text: string }>;
+}
+
 /** The `pong` event on `GET /v1/socket`. */
 export interface KesherdPong {
   id: number;
@@ -105,15 +121,20 @@ export interface KesherdError {
   error: string;
 }
 
+/** The JSON type of one key. */
+export type KesherdJsonType = "string" | "number" | "boolean";
+
 /** One endpoint as the contract lists it: the response keys (or, for a stream, the event names). */
 export interface KesherdEndpoint {
   id: string;
   method: "GET";
   path: string;
-  /** Response keys and their JSON types (JSON answers). */
-  response?: Record<string, "string" | "number" | "boolean">;
+  /** Query-string keys and their types. */
+  query?: Record<string, KesherdJsonType>;
+  /** Response keys and their JSON types (JSON answers); a list of objects is written as one example. */
+  response?: Record<string, KesherdJsonType | readonly [Record<string, KesherdJsonType>]>;
   /** Event names and their keys (the streams). */
-  events?: Record<string, Record<string, "string" | "number" | "boolean">>;
+  events?: Record<string, Record<string, KesherdJsonType>>;
   /** The calls a WebSocket takes, each with the event that answers it. */
   calls?: Record<string, string>;
 }
@@ -124,13 +145,17 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "version", method: "GET", path: "/v1/version", response: { name: "string", version: "string", rpc: "string", os: "string", arch: "string" } },
   { id: "events", method: "GET", path: "/v1/events", events: { hello: { service: "string", version: "string", rpc: "string" }, heartbeat: { seq: "number", at: "number" } } },
   { id: "status", method: "GET", path: "/v1/status", response: { ok: "boolean", uptimeSecs: "number", restarts: "number", launcher: "string" } },
+  { id: "folder-search", method: "GET", path: "/v1/folder-search", query: { root: "string", text: "string", limit: "number" }, response: { hits: [{ path: "string", line: "number", text: "string" }] } },
   { id: "socket", method: "GET", path: "/v1/socket", calls: { ping: "pong", status: "status-reply" }, events: { hello: { service: "string", version: "string", rpc: "string" }, heartbeat: { seq: "number", at: "number" }, pong: { id: "number" }, "status-reply": { id: "number", uptimeSecs: "number", restarts: "number", launcher: "string" }, refused: { id: "number", error: "string" } } },
 ];
 
-function hasShape(v: unknown, shape: Record<string, string>): boolean {
+function hasShape(v: unknown, shape: NonNullable<KesherdEndpoint["response"]>): boolean {
   if (!v || typeof v !== "object") return false;
   const o = v as Record<string, unknown>;
-  return Object.entries(shape).every(([k, t]) => typeof o[k] === t);
+  return Object.entries(shape).every(([k, t]) => {
+    const x = o[k];
+    return typeof t === "string" ? typeof x === t : Array.isArray(x) && x.every((item) => hasShape(item, t[0]));
+  });
 }
 
 /**
@@ -161,4 +186,14 @@ export function isKesherdVersion(v: unknown): v is KesherdVersion {
  */
 export function isKesherdDaemonStatus(v: unknown): v is KesherdDaemonStatus {
   return hasShape(v, { ok: "boolean", uptimeSecs: "number", restarts: "number", launcher: "string" });
+}
+
+/**
+ * Whether a parsed `GET /v1/folder-search` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdFolderSearch(v: unknown): v is KesherdFolderSearch {
+  return hasShape(v, { hits: [{ path: "string", line: "number", text: "string" }] });
 }

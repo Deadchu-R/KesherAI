@@ -1,5 +1,5 @@
 //! The wire format of RPC v1: the constants, request heads, JSON bodies, server-sent events and whole responses.
-//! JSON is written by hand (only fixed keys, and values without quotes).
+//! JSON is written by hand (fixed keys; free text goes through [`json_string`]).
 
 /// The service's name, as `/v1/health` and `/v1/version` report it.
 pub const NAME: &str = "kesherd";
@@ -33,6 +33,8 @@ pub struct Request {
     pub method: String,
     /// The path without the query string.
     pub path: String,
+    /// The query string as sent (after `?`), empty without one.
+    pub query: String,
     /// Header names in lower case, with their values.
     pub headers: Vec<(String, String)>,
 }
@@ -42,6 +44,47 @@ impl Request {
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
     }
+
+    /// The first query value with this name, decoded; `None` when it is missing or badly encoded.
+    pub fn query_value(&self, name: &str) -> Option<String> {
+        let mut pairs = self.query.split('&').map(|pair| pair.split_once('=').unwrap_or((pair, "")));
+        pairs.find(|(n, _)| *n == name).and_then(|(_, v)| form_decode(v))
+    }
+}
+
+/// Decodes one `application/x-www-form-urlencoded` value (`+` is a space, `%XX` a byte); `None` when a `%` is not
+/// followed by two hex digits or the bytes are not UTF-8.
+fn form_decode(value: &str) -> Option<String> {
+    let mut out = Vec::with_capacity(value.len());
+    let mut bytes = value.bytes();
+    while let Some(b) = bytes.next() {
+        out.push(match b {
+            b'+' => b' ',
+            b'%' => {
+                let mut digit = || bytes.next().and_then(|d| char::from(d).to_digit(16));
+                let (high, low) = (digit()?, digit()?);
+                u8::try_from(high * 16 + low).ok()?
+            }
+            other => other,
+        });
+    }
+    String::from_utf8(out).ok()
+}
+
+/// A JSON string literal, quotes included (for values that are not fixed text).
+pub fn json_string(value: &str) -> String {
+    let mut out = String::with_capacity(value.len() + 2);
+    out.push('"');
+    for c in value.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if c < ' ' => out.push_str(&format!("\\u{:04x}", u32::from(c))),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
 }
 
 /// Parses a request head (everything before the blank line).
@@ -56,7 +99,7 @@ pub fn parse_request(head: &[u8]) -> Result<Request, String> {
     if !version.starts_with("HTTP/1.") || method.is_empty() || !target.starts_with('/') {
         return Err("bad request line".into());
     }
-    let path = target.split('?').next().unwrap_or(target).to_string();
+    let (path, query) = target.split_once('?').unwrap_or((target, ""));
     let mut headers = Vec::new();
     for line in lines {
         if line.is_empty() {
@@ -68,7 +111,7 @@ pub fn parse_request(head: &[u8]) -> Result<Request, String> {
         }
         headers.push((name.to_ascii_lowercase(), value.trim().to_string()));
     }
-    Ok(Request { method: method.to_string(), path, headers })
+    Ok(Request { method: method.to_string(), path: path.to_string(), query: query.to_string(), headers })
 }
 
 /// An error body, `{"error":"…"}` (the messages are fixed text, never request data or the token).
@@ -157,11 +200,28 @@ mod tests {
     }
 
     #[test]
+    fn decodes_query_values() {
+        let r = parse_request(b"GET /v1/x?root=%2Fa+b%2F%D7%A9&n=5&bad=%zz&cut=%4&raw=%ff&n=6&flag HTTP/1.1").unwrap();
+        assert_eq!(r.path, "/v1/x");
+        assert_eq!(r.query_value("root").as_deref(), Some("/a b/\u{5e9}"));
+        assert_eq!(r.query_value("n").as_deref(), Some("5"), "the first one");
+        assert_eq!(r.query_value("flag").as_deref(), Some(""));
+        for missing in ["bad", "cut", "raw", "nope"] {
+            assert_eq!(r.query_value(missing), None, "{missing}");
+        }
+    }
+
+    #[test]
+    fn json_strings_are_escaped() {
+        assert_eq!(json_string("a\"b\\c\n\u{1}\u{5e9}"), "\"a\\\"b\\\\c\\u000a\\u0001\u{5e9}\"");
+    }
+
+    #[test]
     fn spec_lists_what_is_served() {
-        for s in ["\"rpc\": \"v1\"", "\"/v1/health\"", "\"/v1/version\"", "\"/v1/events\"", "\"/v1/status\"", "\"/v1/socket\"", "\"ping\": \"pong\"", "\"status\": \"status-reply\"", "\"refused\"", "\"heartbeat\"", "\"hello\"", TOKEN_ENV, "\"defaultPort\": 7429"] {
+        for s in ["\"rpc\": \"v1\"", "\"/v1/health\"", "\"/v1/version\"", "\"/v1/events\"", "\"/v1/status\"", "\"/v1/socket\"", "\"/v1/folder-search\"", "\"ping\": \"pong\"", "\"status\": \"status-reply\"", "\"refused\"", "\"heartbeat\"", "\"hello\"", TOKEN_ENV, "\"defaultPort\": 7429"] {
             assert!(SPEC.contains(s), "spec lacks {s}");
         }
-        for key in ["ok", "service", "name", "version", "os", "arch", "seq", "at", "uptimeSecs", "restarts", "launcher", "id", "error"] {
+        for key in ["ok", "service", "name", "version", "os", "arch", "seq", "at", "uptimeSecs", "restarts", "launcher", "id", "error", "root", "text", "limit", "hits", "path", "line"] {
             assert!(SPEC.contains(&format!("\"{key}\":")), "spec lacks key {key}");
         }
         assert!(version_json().contains(VERSION));

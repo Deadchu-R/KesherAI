@@ -10,6 +10,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use crate::launcher::LauncherStatus;
 use crate::protocol::{heartbeat_json, hello_json, json_response, parse_request, sse_event, status_json, MAX_CONNECTIONS, MAX_HEAD};
 use crate::routing::{error_json, route, Reply};
+use crate::search::search_reply;
 use crate::websocket::{
     close_frame, event_json, parse_call, pong_frame, pong_json, refused_json, status_reply_json, text_frame, upgrade_response, Decoder, Incoming,
     CLOSE_POLICY,
@@ -151,6 +152,10 @@ pub fn handle(mut stream: TcpStream, token: &str, heartbeat: Duration, status: &
         Reply::Status => {
             let _ = stream.write_all(json_response(200, &status.json()).as_bytes());
         }
+        Reply::FolderSearch(search) => {
+            let (code, body) = search_reply(&search);
+            let _ = stream.write_all(json_response(code, &body).as_bytes());
+        }
         Reply::Socket(accept) => {
             if stream.write_all(upgrade_response(&accept).as_bytes()).is_ok() {
                 let _ = serve_socket(&mut stream, heartbeat, status);
@@ -239,6 +244,8 @@ mod tests {
         let st = exchange(addr, "GET /v1/status HTTP/1.1\r\n\r\n", usize::MAX);
         assert!(st.starts_with("HTTP/1.1 401"), "{st}");
         assert!(!no.contains(TOKEN));
+        let fs = exchange(addr, &format!("GET /v1/folder-search?root=relative&text=foo&limit=5 HTTP/1.1\r\nAuthorization: Bearer {TOKEN}\r\n\r\n"), usize::MAX);
+        assert!(fs.starts_with("HTTP/1.1 400"), "{fs}");
         let ev = exchange(addr, &format!("GET /v1/events HTTP/1.1\r\nAuthorization: Bearer {TOKEN}\r\n\r\n"), 4096);
         assert!(ev.contains("text/event-stream"), "{ev}");
         assert!(ev.contains("event: hello"));

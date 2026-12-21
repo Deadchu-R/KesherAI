@@ -19,7 +19,7 @@ export interface SearchHit {
 
 /**
  * Finds a text (case-insensitive, literal, not a pattern) in the text files of a folder: the code panel's "search in
- * the folder". Skips dependency and build folders, binary and very big files, and stops at `limit` hits.
+ * the folder". kesherd has the same rules in Rust (`kesher-core::search`): change both together. Skips dependency and build folders, binary and very big files, and stops at `limit` hits.
  *
  * @param root - The folder (the chat's work folder).
  * @param query - The text to find (at least 2 characters).

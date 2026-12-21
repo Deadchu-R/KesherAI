@@ -19,16 +19,27 @@ const URL_ENV = "KESHERD_URL";
 const pascal = (id) => id.split(/[^A-Za-z0-9]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join("");
 const key = (k) => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.stringify(k));
 
-/** Checks one `{ key: "type" }` map and returns its entries. */
-function fields(map, where) {
+/**
+ * Checks one `{ key: "type" }` map and returns its entries. With `lists`, a key may also be a list of objects, written
+ * as one example (`[{ key: "type" }]`); its type is then an inline `Array<{ … }>`.
+ */
+function fields(map, where, lists = false) {
   if (!map || typeof map !== "object" || Array.isArray(map)) throw new Error(`${where}: expected an object of key: type`);
-  const out = Object.entries(map);
-  for (const [k, t] of out) if (!JSON_TYPES.has(t)) throw new Error(`${where}.${k}: unknown type ${JSON.stringify(t)}`);
+  const out = Object.entries(map).map(([k, t]) => {
+    if (!lists || !Array.isArray(t)) return [k, t];
+    if (t.length !== 1) throw new Error(`${where}.${k}: a list needs exactly one example object`);
+    return [k, `Array<{ ${fields(t[0], `${where}.${k}[0]`).map(([n, type]) => `${key(n)}: ${type}`).join("; ")} }>`, true];
+  });
+  for (const [k, t, list] of out) if (!list && !JSON_TYPES.has(t)) throw new Error(`${where}.${k}: unknown type ${JSON.stringify(t)}`);
   return out;
 }
 
-/** A `{ a: "string", b: "number" }` literal on one line. */
-const literal = (map) => `{ ${Object.entries(map).map(([k, v]) => `${key(k)}: ${typeof v === "string" ? JSON.stringify(v) : literal(v)}`).join(", ")} }`;
+/** A `{ a: "string", b: "number", c: [{ d: "string" }] }` literal on one line. */
+const literal = (v) => {
+  if (typeof v === "string") return JSON.stringify(v);
+  if (Array.isArray(v)) return `[${v.map(literal).join(", ")}]`;
+  return `{ ${Object.entries(v).map(([k, x]) => `${key(k)}: ${literal(x)}`).join(", ")} }`;
+};
 
 /** A TSDoc comment: one line when it fits in 120 columns, else wrapped at word ends. */
 function docComment(text) {
@@ -90,8 +101,12 @@ export function buildKesherdTypes(spec) {
     const name = typeof e.type === "string" && /^[A-Z][\w]*$/.test(e.type) ? e.type : `Kesherd${pascal(e.id)}`;
     const route = `\`${e.method} ${e.path}\``;
     const item = { id: e.id, method: e.method, path: e.path };
+    if (e.query) {
+      out.push(...iface(`${name}Query`, `The query string of ${route}.`, fields(e.query, `${where}.query`)));
+      item.query = e.query;
+    }
     if (e.response) {
-      out.push(...iface(name, `${route}.${e.doc ? ` ${e.doc}` : ""}`, fields(e.response, `${where}.response`)));
+      out.push(...iface(name, `${route}.${e.doc ? ` ${e.doc}` : ""}`, fields(e.response, `${where}.response`, true)));
       item.response = e.response;
       guards.push(
         "/**",
@@ -132,15 +147,20 @@ export function buildKesherdTypes(spec) {
   }
   out.push(...iface("KesherdError", "The body of every error answer.", fields(spec.errors?.body ?? { error: "string" }, "errors.body")));
   out.push(
+    "/** The JSON type of one key. */",
+    'export type KesherdJsonType = "string" | "number" | "boolean";',
+    "",
     "/** One endpoint as the contract lists it: the response keys (or, for a stream, the event names). */",
     "export interface KesherdEndpoint {",
     "  id: string;",
     `  method: ${[...methods].map((m) => JSON.stringify(m)).join(" | ")};`,
     "  path: string;",
-    "  /** Response keys and their JSON types (JSON answers). */",
-    '  response?: Record<string, "string" | "number" | "boolean">;',
+    "  /** Query-string keys and their types. */",
+    "  query?: Record<string, KesherdJsonType>;",
+    "  /** Response keys and their JSON types (JSON answers); a list of objects is written as one example. */",
+    "  response?: Record<string, KesherdJsonType | readonly [Record<string, KesherdJsonType>]>;",
     "  /** Event names and their keys (the streams). */",
-    '  events?: Record<string, Record<string, "string" | "number" | "boolean">>;',
+    "  events?: Record<string, Record<string, KesherdJsonType>>;",
     ...(calls ? ["  /** The calls a WebSocket takes, each with the event that answers it. */", "  calls?: Record<string, string>;"] : []),
     "}",
     "",
@@ -149,10 +169,13 @@ export function buildKesherdTypes(spec) {
     ...list.map((item) => `  ${literal(item)},`),
     "];",
     "",
-    "function hasShape(v: unknown, shape: Record<string, string>): boolean {",
+    'function hasShape(v: unknown, shape: NonNullable<KesherdEndpoint["response"]>): boolean {',
     '  if (!v || typeof v !== "object") return false;',
     "  const o = v as Record<string, unknown>;",
-    "  return Object.entries(shape).every(([k, t]) => typeof o[k] === t);",
+    "  return Object.entries(shape).every(([k, t]) => {",
+    "    const x = o[k];",
+    '    return typeof t === "string" ? typeof x === t : Array.isArray(x) && x.every((item) => hasShape(item, t[0]));',
+    "  });",
     "}",
     "",
     ...guards,

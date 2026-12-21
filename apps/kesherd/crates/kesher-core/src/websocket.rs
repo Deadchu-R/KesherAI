@@ -351,7 +351,7 @@ mod tests {
             let mut headers = vec![("upgrade", "WebSocket"), ("connection", "keep-alive, Upgrade"), ("sec-websocket-version", "13"), ("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ==")];
             headers.iter_mut().filter(|h| h.0 == change.0).for_each(|h| h.1 = change.1);
             let headers = headers.into_iter().map(|(n, v)| (n.to_string(), v.to_string())).collect();
-            upgrade(&Request { method: "GET".into(), path: "/v1/socket".into(), headers }).map_err(|e| e.0)
+            upgrade(&Request { method: "GET".into(), path: "/v1/socket".into(), query: String::new(), headers }).map_err(|e| e.0)
         };
         assert_eq!(try_with(("", "")), Ok("s3pPLMBiTxaQ9kYGzzhZRbK+xOo=".into()));
         assert_eq!(try_with(("upgrade", "h2c")), Err(426));

@@ -43,6 +43,14 @@
       "response": { "ok": "boolean", "uptimeSecs": "number", "restarts": "number", "launcher": "string" }
     },
     {
+      "id": "folder-search",
+      "method": "GET",
+      "path": "/v1/folder-search",
+      "doc": "The lines that hold a text (any case, not a pattern) in the text files under a folder; read-only. root is a full path, text has at least 2 characters, limit is 1 to 1000 lines. 404 when the folder cannot be read, 503 when the search takes over 10 s.",
+      "query": { "root": "string", "text": "string", "limit": "number" },
+      "response": { "hits": [{ "path": "string", "line": "number", "text": "string" }] }
+    },
+    {
       "id": "socket",
       "method": "GET",
       "path": "/v1/socket",
