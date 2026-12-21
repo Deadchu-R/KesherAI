@@ -8,6 +8,7 @@ import { CompanionPhoneLink } from "./CompanionPhoneLink";
 import { CompanionConnection } from "./CompanionConnection";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import { startPolling } from "../poll";
+import { DEFAULT_DENYLIST, androidApiLevel, focusWarning } from "../settings/android-compat";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const GB = 1024 ** 3;
@@ -122,6 +123,24 @@ export function CompanionPage() {
  * (`/api/companion/*`), so they work from the phone too, on the page and in the chat's panel. The same buttons are on
  * the Companion's own window (the tray icon), which stays available while KesherAI is down.
  */
+function AndroidCompat() {
+  const ua = typeof navigator === "undefined" ? "" : navigator.userAgent;
+  const api = androidApiLevel(ua);
+  if (!/Android/.test(ua)) return null;
+  const warn = focusWarning(api);
+  const unknown = L("לא ידוע: בדקו בהגדרות", "Unknown: check in Settings");
+  return (
+    <section className="card stack">
+      <strong>{L("בדיקת תאימות (דקה)", "Compatibility check (1 minute)")}</strong>
+      <div className="row small"><span className="muted grow">{L("גרסת Android (API)", "Android SDK (API)")}</span><strong dir="ltr">{api ?? "?"}</strong></div>
+      <div className="row small"><span className="muted grow">{L("ניפוי באג אלחוטי", "Wireless debugging")}</span><strong>{unknown}</strong></div>
+      <div className="row small"><span className="muted grow">{L("נגישות", "Accessibility")}</span><strong>{unknown}</strong></div>
+      <div className="row small"><span className="muted grow">{L("אפליקציות בנק ותשלום", "Banking and payment apps")}</span><strong>{L(`חסומות לאוטומציה (${DEFAULT_DENYLIST.length} חבילות)`, `Blocked from automation (${DEFAULT_DENYLIST.length} packages)`)}</strong></div>
+      {warn && <p className="muted" role="status">⚠ {L(warn[0], warn[1])}</p>}
+    </section>
+  );
+}
+
 function CompanionBody() {
   const { s, setS, gone } = useCompanion();
   const [busy, setBusy] = useState("");
@@ -150,6 +169,7 @@ function CompanionBody() {
     <>
       <a className="primary companion-lead-link" href="#/lead">{L("🧭 שיחת ניהול: לפתוח, לעדכן או לתקן בשיחה", "🧭 Lead chat: open, update or repair by chat")}</a>
       <p className="muted">{L("תוכנה קטנה שרצה ברקע במחשב, גם כש-KesherAI סגור: פותחת, מתקנת ומעדכנת אותו, ומפעילה אותו מחדש אם קרס (עד 3 פעמים בשעה).", "A small program that runs on the PC even when KesherAI is closed: it opens, repairs and updates KesherAI, and restarts it after a crash (at most 3 times an hour).")}</p>
+      <AndroidCompat />
       {gone && <p className="muted" role="status">{L("ה-Companion לא רץ במחשב. פתחו אותו מתפריט התחל (Kesher Companion).", "The Companion is not running on the PC. Open it from the Start menu (Kesher Companion).")}</p>}
       {s && (
         <section className="card stack">
