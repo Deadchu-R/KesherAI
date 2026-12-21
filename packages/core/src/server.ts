@@ -42,6 +42,7 @@ import { extractArchive, findMmproj } from "./llamacpp.js";
 import { Library } from "./library.js";
 import { archiveOldRuns, deleteArchivedRunLogs, markOldRunChats } from "./runs.js";
 import { runTempJanitor, startTempJanitor } from "./temp-janitor.js";
+import { startJobFeeds } from "./job-feeds.js";
 import { finishMoves, initDataLayout } from "./data-drive.js";
 import { startRetention } from "./retention.js";
 import { DriveGuard, freeBytesOf, LOW_SPACE_NOTICE, RESUMED_NOTICE, watchDrive } from "./drive-guard.js";
@@ -1260,6 +1261,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // The temp janitor (temp-janitor.ts): KesherAI's own temp leftovers older than a day go, soon after start and daily.
   if (!options.worker) startTempJanitor((l) => console.warn(l));
   if (!options.worker) startRetention(dataLayout, (l) => console.warn(l));
+  // Tier 2 Israeli job feeds into jobs.db, daily (job-feeds.ts).
+  if (!options.worker) startJobFeeds(paths.root, (l) => console.warn(l));
   // Watch the system drive (every minute): below 20 GB the agents pause with one phone notice (and the janitor runs at
   // once to make room), above 30 GB they go on by themselves. The worker (self-work) reads the same guard.
   services.driveGuard = driveGuard;
