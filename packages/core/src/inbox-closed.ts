@@ -102,3 +102,41 @@ export function restorableAge(id: string, now: number): boolean {
 
 /** How many tasks one look restores. */
 export const RESTORE_PER_LOOK = 20;
+
+/** The ledger of built tasks stays this short (newest last). */
+export const MAX_BUILT_IDS = 2000;
+
+/**
+ * Whether a task is already built: its id is in the ledger of built tasks, or `docs/WORK_LIST.md` has a done line (✅)
+ * that names its id or contains its title. Pure; without the work list text only the ledger counts, so nothing is
+ * skipped by guessing.
+ *
+ * @param task - The task's id and title.
+ * @param workList - The text of docs/WORK_LIST.md, or undefined when it cannot be read.
+ * @param built - The ledger of built task ids.
+ * @returns True when the task must not come back on the board.
+ */
+export function alreadyBuilt(task: { id: string; title: string }, workList: string | undefined, built: readonly string[] | undefined): boolean {
+  if (built?.includes(task.id)) return true;
+  if (!workList) return false;
+  const title = task.title.trim().toLowerCase();
+  for (const line of workList.split(/\r?\n/)) {
+    if (!line.includes("✅")) continue;
+    const l = line.toLowerCase();
+    if (l.includes(task.id.toLowerCase()) || (title.length >= 12 && l.includes(title))) return true;
+  }
+  return false;
+}
+
+/** English and Hebrew ways an agent says the work already exists. */
+const BUILT_SAYS = /already (?:built|in main|exists?|done|implemented|there|in place)|nothing to change|no changes? (?:are |is )?(?:needed|required)|כבר קיים|כבר בנוי|כבר מומש|אין מה לשנות/i;
+
+/**
+ * Whether the agent's final text says the task is already built (so a run with no changes is done, not failed).
+ *
+ * @param text - The agent's final text.
+ * @returns True when it says so.
+ */
+export function saysAlreadyBuilt(text: string | undefined): boolean {
+  return !!text && BUILT_SAYS.test(text);
+}

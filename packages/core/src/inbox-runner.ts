@@ -50,7 +50,7 @@ import { NO_SEARCH_START } from "./research-search.js";
 import { dailySummary, LINE_TARGET, localDay, LOOP_TICK_MS, loopState, standingDue, STANDING_LOOP_NOTE, summaryDue, type LoopState } from "./work-loop.js";
 import type { TaskBoard } from "./task-board.js";
 import { pairReader, type BlobRead, type BlobReader } from "./git-blobs.js";
-import { capTasks, isClosedStatus, parseResultFile, rememberClosed, restorableAge, RESTORE_PER_LOOK } from "./inbox-closed.js";
+import { alreadyBuilt, MAX_BUILT_IDS, saysAlreadyBuilt, capTasks, isClosedStatus, parseResultFile, rememberClosed, restorableAge, RESTORE_PER_LOOK } from "./inbox-closed.js";
 import { CommitBatcher } from "./commit-batch.js";
 import { idDay, nextTaskId, raiseSeq, type IdSeq } from "./inbox-ids.js";
 import { applyDecision, cleanChangeNote, decisionRefusal, readReview } from "./task-review.js";
@@ -321,6 +321,8 @@ interface Saved {
   researchMade?: string[];
   /** Ids of closed tasks (newest last, at most 5000): outlives the capped list, so a task dropped from it is never read from the branch as new. */
   closedIds?: string[];
+  /** Ids of tasks whose run found the work already built (never restored to the board). */
+  builtIds?: string[];
   /** The per-day id counter (inbox-ids.ts): new ids are always above it, so a number is never handed out twice. */
   idSeq?: IdSeq;
   /** The work loop (work-loop.ts): the local day it last offered the standing task and sent the summary, and when. */
@@ -1645,7 +1647,7 @@ export class TaskInbox {
     this.loaded = true;
     try {
       const raw = JSON.parse(await readFile(this.d.file, "utf8")) as Saved;
-      this.saved = { tasks: Array.isArray(raw.tasks) ? raw.tasks : [], today: raw.today ?? { date: "", used: 0 }, ...(raw.quota ? { quota: raw.quota } : {}), ...(Array.isArray(raw.stepRules) && raw.stepRules.length ? { stepRules: stepRulesOf(raw.stepRules) } : {}), ...(raw.geminiUntil ? { geminiUntil: raw.geminiUntil } : {}), ...(raw.searchUntil ? { searchUntil: raw.searchUntil } : {}), ...(raw.opencode ? { opencode: raw.opencode } : {}), ...(raw.ghostcli ? { ghostcli: raw.ghostcli } : {}), ...(raw.geminiCode ? { geminiCode: raw.geminiCode } : {}), ...(raw.geminiChat ? { geminiChat: raw.geminiChat } : {}), ...(raw.claude ? { claude: raw.claude } : {}), ...(raw.codex ? { codex: raw.codex } : {}), ...(Array.isArray(raw.codexLog) ? { codexLog: raw.codexLog } : {}), ...(raw.free ? { free: raw.free } : {}), ...(raw.lastFetch ? { lastFetch: raw.lastFetch } : {}), ...(Array.isArray(raw.closedIds) ? { closedIds: raw.closedIds } : {}), ...(raw.idSeq && typeof raw.idSeq.day === "string" && Number.isFinite(raw.idSeq.n) ? { idSeq: raw.idSeq } : {}), ...(Array.isArray(raw.relayLog) ? { relayLog: raw.relayLog } : {}), ...(raw.relayHealth ? { relayHealth: raw.relayHealth } : {}), ...(raw.relayHours?.bands?.length === 8 ? { relayHours: raw.relayHours } : {}), ...(raw.batch ? { batch: cleanBatchSaved(raw.batch) } : {}) };
+      this.saved = { tasks: Array.isArray(raw.tasks) ? raw.tasks : [], today: raw.today ?? { date: "", used: 0 }, ...(raw.quota ? { quota: raw.quota } : {}), ...(Array.isArray(raw.stepRules) && raw.stepRules.length ? { stepRules: stepRulesOf(raw.stepRules) } : {}), ...(raw.geminiUntil ? { geminiUntil: raw.geminiUntil } : {}), ...(raw.searchUntil ? { searchUntil: raw.searchUntil } : {}), ...(raw.opencode ? { opencode: raw.opencode } : {}), ...(raw.ghostcli ? { ghostcli: raw.ghostcli } : {}), ...(raw.geminiCode ? { geminiCode: raw.geminiCode } : {}), ...(raw.geminiChat ? { geminiChat: raw.geminiChat } : {}), ...(raw.claude ? { claude: raw.claude } : {}), ...(raw.codex ? { codex: raw.codex } : {}), ...(Array.isArray(raw.codexLog) ? { codexLog: raw.codexLog } : {}), ...(raw.free ? { free: raw.free } : {}), ...(raw.lastFetch ? { lastFetch: raw.lastFetch } : {}), ...(Array.isArray(raw.closedIds) ? { closedIds: raw.closedIds } : {}), ...(Array.isArray(raw.builtIds) ? { builtIds: raw.builtIds } : {}), ...(raw.idSeq && typeof raw.idSeq.day === "string" && Number.isFinite(raw.idSeq.n) ? { idSeq: raw.idSeq } : {}), ...(Array.isArray(raw.relayLog) ? { relayLog: raw.relayLog } : {}), ...(raw.relayHealth ? { relayHealth: raw.relayHealth } : {}), ...(raw.relayHours?.bands?.length === 8 ? { relayHours: raw.relayHours } : {}), ...(raw.batch ? { batch: cleanBatchSaved(raw.batch) } : {}) };
     } catch {
       this.saved = { tasks: [], today: { date: "", used: 0 } };
     }
@@ -2565,6 +2567,7 @@ export class TaskInbox {
     const known = new Set(this.saved.tasks.map((t) => t.id));
     const ledger = new Set(this.saved.closedIds ?? []);
     const now = this.now();
+    const workList = await this.workList().catch(() => undefined);
     const cands = taskIds.filter((id) => ledger.has(id) && !known.has(id) && validTaskId(id) && restorableAge(id, now)).sort();
     const ref = (dir: string, id: string) => `refs/remotes/origin/${br}:${dir}/${id}.md`;
     const results = await this.blobReader()(repo, cands.filter((id) => resulted.has(id)).map((id) => ref("results", id)), 64 * 1024);
@@ -2587,6 +2590,12 @@ export class TaskInbox {
       const parsed = parseTaskFile(f.text, w.id, this.s);
       if ("error" in parsed) continue;
       const spec = parsed.spec;
+      // Already built (a done line in WORK_LIST or the ledger of built tasks): it stays off the board.
+      if (alreadyBuilt({ id: w.id, title: spec.title }, workList, this.saved.builtIds)) {
+        back.add(w.id);
+        repairLog(`inbox restore: ${w.id} already built, left off the board`);
+        continue;
+      }
       const runBy = this.routeFor(spec);
       this.saved.tasks.push({
         ...spec,
@@ -4464,6 +4473,7 @@ export class TaskInbox {
    * @param t - The task as it was last seen.
    */
   async restoreTask(t: InboxTaskView): Promise<void> {
+    if (alreadyBuilt(t, await this.workList().catch(() => undefined), this.saved.builtIds)) return void repairLog(`inbox restore: ${t.id} already built, not put back`);
     // The category (and urgency) come back too, so the restored task keeps its place in the line (not "no category").
     await this.add({ title: t.title, goal: t.goal, category: categoryOf(t), ...(t.priority ? { priority: t.priority } : {}), ...(t.executor !== "auto" ? { executor: t.executor } : {}), check: t.check, ...(t.kind ? { kind: t.kind } : {}), ...(t.size ? { size: t.size } : {}), source: "night-self-check" });
   }
@@ -7105,6 +7115,11 @@ export class TaskInbox {
       this.saved.familyUntil = { ...this.saved.familyUntil, ...(fam === "flash" ? { flash: until } : { opus: until, sonnet: until, ...(fam ? {} : { flash: until }) }) };
       status = "deferred-quota";
       why = "Antigravity ended at once without changing anything (its quota is likely spent); it waits and tries again later.";
+    } else if (!files.length && !forced && !blocked && !why && saysAlreadyBuilt(t.summary)) {
+      // The work is already in main: nothing to change is a finished task, not a failure (no retry elsewhere).
+      status = "done";
+      why = "Already built: the agent found the work in place and changed nothing.";
+      this.saved.builtIds = [...(this.saved.builtIds ?? []).filter((x) => x !== t.id), t.id].slice(-MAX_BUILT_IDS);
     } else if (!files.length) status = forced ?? "failed";
     else status = forced ?? (ok && allOk ? "done" : "partial");
     // A Gemini chat diff is judged once: its checks pass (done) or the task fails with the reason; never a half-done branch.
