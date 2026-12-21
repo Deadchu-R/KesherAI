@@ -34,6 +34,16 @@ test("classifyCommand: git branch only reads when it lists", () => {
   for (const c of ["git branch -D old", "git branch -m a b", "git branch new-name", "git branch --delete x"]) assert.notEqual(classifyCommand(c).level, "LOW", c);
 });
 
+test("classifyCommand: a redirect of any stream into a file writes; into another stream or nothing does not", () => {
+  for (const c of ["ls 2>err.txt", "ls 2>>err.txt", "ls &>all.txt", "dir *>all.txt", 'ls 2>"my file.txt"', 'echo \\" > out.txt \\"', "echo 'a\\' > out.txt 'b'"]) assert.equal(classifyCommand(c).level, "MEDIUM", c);
+  for (const c of ["ls 2>&1", "ls 2>/dev/null", "ls >/dev/null 2>&1", "dir 2>$null", "dir >NUL", 'grep "a > b" x.txt']) assert.equal(classifyCommand(c).level, "LOW", c);
+  assert.equal(classifyCommand("ls >/dev/null.txt").level, "MEDIUM", "a file that only starts like it");
+});
+
+test("classifyCommand: a package script is not called read-only", () => {
+  for (const c of ["pnpm test", "npm run build", "pnpm -s lint", "yarn typecheck"]) assert.equal(classifyCommand(c).level, "MEDIUM", c);
+});
+
 test("classifyCommand: the riskiest part of a chain wins", () => {
   assert.equal(classifyCommand("git status && ls").level, "LOW");
   assert.equal(classifyCommand("ls && pnpm install").level, "MEDIUM");

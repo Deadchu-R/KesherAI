@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { runInNewContext } from "node:vm";
-import { classifyDesktopTakeover, classifyTakeover, isFinalButton, isFinalTitle, isSensitiveTitle, takeoverResult, watchMovedOn, controlName, controlProbe } from "./takeover.js";
+import { classifyDesktopTakeover, classifyTakeover, isFinalButton, isFinalTitle, isSensitiveTitle, isThisComputer, takeoverResult, watchMovedOn, controlName, controlProbe } from "./takeover.js";
 import { decideControl, type PolicyCall, type PolicySettings } from "./control-policy.js";
 
 test("takeover: a sign-in page pauses before any input, by host, path or a password field", () => {
@@ -165,4 +165,13 @@ test("desktop take-over: a final button pressed by ref or by the mouse pauses li
   assert.equal(at("computer_set_value", 'Edit "Card number"'), "payment");
   assert.equal(classifyDesktopTakeover({ tool: "computer_set_value", app: "Bank", window: "Payment", target: 'Edit "Name"' })?.kind, "payment");
   assert.equal(classifyDesktopTakeover({ tool: "computer_hold_key", app: "Bank", window: "Sign in" })?.kind, "login");
+});
+
+test("take-over: another device's .local name is not this computer", () => {
+  assert.equal(isThisComputer("desk.local", "Desk"), true);
+  assert.equal(isThisComputer("desk.local", "desk.local"), true, "macOS gives the name with .local");
+  assert.equal(isThisComputer("nas.local", "desk"), false);
+  assert.equal(isThisComputer("127.0.0.1", "desk") && isThisComputer("app.localhost", "desk"), true);
+  assert.equal(classifyTakeover({ tool: "browser_click", url: "http://some-other-nas.local/files", target: 'button "Delete"' })?.kind, "submit");
+  assert.equal(classifyTakeover({ tool: "browser_type", url: "http://some-other-router.local/login", target: 'textbox "Name"' })?.kind, "login");
 });

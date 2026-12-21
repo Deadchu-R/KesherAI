@@ -15,7 +15,7 @@
  * - Take-over (takeover.ts): input on a sign-in page, a payment / checkout page or a form's final button is never
  *   sent; the user does that step themselves and presses Continue.
  */
-import { classifyDesktopTakeover, classifyTakeover, isMoveKeys, type TakeoverKind } from "./takeover.js";
+import { classifyDesktopTakeover, classifyTakeover, isMoveKeys, isThisComputer, type TakeoverKind } from "./takeover.js";
 
 /** How browser and computer actions are approved. */
 export type ControlMode = "manual" | "auto" | "skip";
@@ -167,14 +167,13 @@ export function hostMatches(host: string, entry: string): boolean {
 }
 
 /**
- * Whether a host is this computer or the local network's own name (dev servers).
+ * Whether a host is this computer (dev servers). Another device's `.local` name is not: it is a site like any other.
  *
  * @param host - E.g. "localhost:5173".
  */
 export function isLocalSite(host: string | undefined): boolean {
   if (!host) return false;
-  const h = bareHost(host);
-  return h === "localhost" || h === "0.0.0.0" || h === "[::1]" || /^127\./.test(h) || h.endsWith(".localhost") || h.endsWith(".local");
+  return isThisComputer(bareHost(host));
 }
 
 /**

@@ -5,6 +5,7 @@
  * button of a form (pay, place order, buy, confirm, submit, delete). The agent's own input never reaches the page:
  * the user does the step in the browser and presses Continue, and the agent reads the page again and goes on.
  */
+import { hostname } from "node:os";
 import { secretFieldKind } from "./browser-signin.js";
 import { isCardLabel } from "./secret-fields.js";
 
@@ -69,9 +70,16 @@ function partsOf(url: string | undefined): { host: string; path: string } {
   }
 }
 
-/** Whether a host is this computer (a dev server): its own pages never pause. */
-function isLocal(host: string): boolean {
-  return host === "localhost" || host === "0.0.0.0" || host === "[::1]" || /^127\./.test(host) || host.endsWith(".localhost") || host.endsWith(".local");
+/**
+ * Whether a host is this computer (a dev server): its own pages never pause. A `.local` name is any device on the home
+ * network (a router, a NAS, a neighbour's shop kiosk), so only this computer's own one counts.
+ *
+ * @param host - The host without its port, lower case.
+ * @param own - This computer's name.
+ */
+export function isThisComputer(host: string, own: string = hostname()): boolean {
+  if (host === "localhost" || host === "0.0.0.0" || host === "[::1]" || /^127\./.test(host) || host.endsWith(".localhost")) return true;
+  return host.endsWith(".local") && host === `${own.toLowerCase().replace(/\.local$/, "")}.local`;
 }
 
 /**
@@ -94,7 +102,7 @@ export function isFinalButton(target: string | undefined): boolean {
 export function classifyTakeover(step: TakeoverStep): TakeoverDecision | undefined {
   if (!INPUT_TOOLS.has(step.tool)) return undefined;
   const { host, path } = partsOf(step.url);
-  if (host && isLocal(host)) return undefined;
+  if (host && isThisComputer(host)) return undefined;
   const where = host || "this page";
   // The field itself, whatever the page: a password or code field is a sign-in, a card field a payment.
   if (secretFieldKind(step.target)) return { kind: "login", reason: `${where}: this is a password or code field, so the user signs in themselves.` };

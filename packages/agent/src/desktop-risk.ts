@@ -25,8 +25,23 @@ export interface RiskVerdict {
 /** Commands that only look (no changes): LOW when every part of the chain is one of them. */
 const READ_ONLY = /^(ls|dir|cat|type|head|tail|less|more|grep|rg|findstr|pwd|cd|echo|printf|wc|uniq|diff|which|where|whoami|date|get-childitem|gci|get-content|gc|get-item|get-location|select-string|test-path|true|false)$/i;
 
-/** Read-only git and package-manager subcommands. `git branch` only when it lists (not `-D x`, `-m`, or a new name). */
-const READ_ONLY_SUB = /^(git\s+(status|log|diff|show|rev-parse|ls-files|blame|remote\s+-v)\b|git\s+branch(\s+(-a|-r|-v|-vv|--all|--remotes|--list|--show-current|--verbose))*\s*$|(pnpm|npm|yarn)\s+(-s\s+)?(test|typecheck|lint|run\s+(test|typecheck|lint|build))\b)/i;
+/**
+ * Read-only git subcommands. A package script (`pnpm test`, `pnpm run build`) is not here: it runs whatever the
+ * project's package.json says, so the card must not say "only reads". `git branch` only when it lists (not `-D x`, `-m`, or a new
+ * name).
+ */
+const READ_ONLY_SUB = /^(git\s+(status|log|diff|show|rev-parse|ls-files|blame|remote\s+-v)\b|git\s+branch(\s+(-a|-r|-v|-vv|--all|--remotes|--list|--show-current|--verbose))*\s*$)/i;
+
+/** Redirects that write no file: into another stream (`2>&1`) or into nothing (`2>/dev/null`, `2>$null`, `>NUL`). */
+const HARMLESS_REDIRECT = /[\d*&]?>&\d|[\d*&]?>>?\s*(\/dev\/null|\$null|nul)(?=\s|$)/gi;
+
+/**
+ * Whether one simple command writes a file by a redirect: `>`, `>>`, and also `2>errors.txt`, `&>all.txt`, `*>x`.
+ * Read twice, with and without escaped quotes, because a shell and PowerShell disagree on them; either one counts.
+ */
+function redirectsToFile(part: string): boolean {
+  return [part, part.replace(/\\["']/g, "")].some((p) => p.replace(/"[^"]*"|'[^']*'/g, "").replace(HARMLESS_REDIRECT, "").includes(">"));
+}
 
 /**
  * Classifies a shell command. Every part of a chain is checked (`ls && rm -rf ~` is HIGH); the highest part wins.
@@ -44,7 +59,7 @@ export function classifyCommand(command: string, workspace?: string): RiskVerdic
   const danger = dangerReason(command, workspace);
   if (danger) return { level: "HIGH", blocked: false, reason: danger, parts };
   const readOnly = parts.length > 0 && parts.every((p) => {
-    if (/(^|[^0-9&])>>?/.test(p.replace(/"[^"]*"|'[^']*'/g, ""))) return false;
+    if (redirectsToFile(p)) return false;
     const verb = p.split(/\s+/)[0]!.replace(/^.*[\\/]/, "");
     return READ_ONLY_SUB.test(p) || READ_ONLY.test(verb);
   });

@@ -112,7 +112,7 @@ export function fetchTargetsPublic(p: AcpPermission): boolean {
     const address = scheme.test(raw) && !/^[\w.-]+:\d/.test(raw) ? raw : `https://${raw}`;
     try {
       const u = publicSite(address);
-      return !isLocalSite(u.hostname) && !/\.(internal|lan|home|intranet|corp)$/i.test(u.hostname);
+      return !isLocalSite(u.hostname) && !/\.(local|internal|lan|home|intranet|corp)\.?$/i.test(u.hostname);
     } catch {
       return false;
     }
