@@ -1,0 +1,10 @@
+[package]
+name = "kesher-sync-core"
+version = "0.1.0"
+edition = "2021"
+description = "Encrypted local-first store (SQLite + SQLCipher) with a Hybrid Logical Clock changelog"
+
+[dependencies]
+rusqlite = { version = "0.32", features = ["bundled-sqlcipher-vendored-openssl"] }
+
+[workspace]
