@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import { Segmented } from "./ui/Segmented";
 import { api } from "./api";
+import { ModelTeamCheck } from "./ModelTeamCheck";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 
@@ -33,8 +34,10 @@ export function DebateCard() {
       {v.on && (
         <div className="stack">
           <span className="small">{L("מי מבקר את התשובה", "Who checks the answer")}</span>
-          <Segmented aria-label={L("המבקר", "The critic")} value={v.model === "auto" ? "auto" : "main"} onChange={(id) => put({ model: id })}
-            options={[{ id: "main", label: L("אותו מודל", "Same model") }, { id: "auto", label: L("משפחה אחרת אם טעון", "Another family if loaded") }]} />
+          <ModelTeamCheck single label={L("המבקר", "The critic")} onToggle={(id) => put({ model: id })} rows={[
+            { id: "main", name: L("אותו מודל", "Same model"), role: "critic", checked: v.model !== "auto", status: "ready" },
+            { id: "auto", name: L("משפחה אחרת אם טעון", "Another family if loaded"), role: "critic", checked: v.model === "auto" },
+          ]} />
           <p className="muted small">{L("מבקר ממשפחה אחרת מזהה טעויות שהמודל לא רואה בעצמו. נבחר רק מודל מקומי שכבר טעון, בלי החלפה והורדה.", "A critic from another family catches mistakes the model cannot see in itself. Only a local model that is already loaded is used, no swap or download.")}</p>
           <span className="small">{L("תקציב טוקנים לעוזרים בכל תשובה", "Helper token budget per answer")}</span>
           <Segmented aria-label={L("תקציב טוקנים", "Token budget")} value={String(v.tokenBudget)} onChange={(id) => put({ tokenBudget: Number(id) })}
