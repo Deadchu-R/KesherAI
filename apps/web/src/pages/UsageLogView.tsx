@@ -3,6 +3,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { ago, RANGES, type LogRange } from "../logs-view";
+import { totalsByProvider } from "./usage-providers";
 import { executorsOf, numbersText, totalsByExecutor, usageQuery, type UsageDay, type UsageEntry, type UsageFilters, type UsageLevel } from "../usage-log-view";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -47,6 +48,8 @@ export function UsageLogView() {
 
   const executors = useMemo(() => (data ? executorsOf(data.totals, data.entries) : []), [data]);
   const rows = useMemo(() => totalsByExecutor(data?.totals ?? []), [data]);
+  const providers = useMemo(() => totalsByProvider(data?.totals ?? [], new Date().toISOString().slice(0, 10)), [data]);
+  const sizeText = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k` : String(Math.round(n)));
   // Newest first.
   const entries = useMemo(() => [...(data?.entries ?? [])].reverse(), [data]);
 
@@ -72,6 +75,27 @@ export function UsageLogView() {
       </div>
 
       {busy && !data && <p className="muted">{L("קורא…", "Reading…")}</p>}
+
+      {providers.length > 0 && (
+        <ul className="usage-totals usage-providers">
+          {providers.map((p) => {
+            const peak = Math.max(1, ...p.days);
+            return (
+              <li key={p.provider} className="card usage-total">
+                <strong dir="ltr">{p.provider}</strong>
+                <span className="muted small">
+                  {L(`${p.runs} הרצות (${p.finished} הסתיימו, ${p.failed} נכשלו)`, `${p.runs} runs (${p.finished} finished, ${p.failed} failed)`)} · {numbersText({ requests: p.requests, minutes: p.minutes }, he())}
+                  {p.inputTokens + p.outputTokens > 0 && ` · ${L("קלט/פלט", "in/out")} ${sizeText(p.inputTokens)}/${sizeText(p.outputTokens)}`}
+                  {p.quotaLeftPct !== undefined && ` · ${L(`נשארו ${Math.round(p.quotaLeftPct)}% מהמכסה`, `${Math.round(p.quotaLeftPct)}% of quota left`)}`}
+                </span>
+                <span className="usage-spark" role="img" aria-label={L("7 ימים אחרונים", "Last 7 days")} dir="ltr">
+                  {p.days.map((n, i) => <i key={i} style={{ height: `${Math.max(n ? 12 : 4, Math.round((n / peak) * 100))}%` }} title={String(n)} />)}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       {rows.length > 0 && (
         <ul className="usage-totals">

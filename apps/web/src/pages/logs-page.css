@@ -115,3 +115,8 @@
 .usage-e-suggestion { border-inline-start-color: var(--accent, #3b82f6); }
 /* A file:line in a message (l-03): a link, kept inside its box. */
 .log-ref { display: inline; padding: 0; height: auto; background: transparent; border: 0; font: inherit; text-align: start; overflow-wrap: anywhere; white-space: normal; text-decoration: underline; cursor: pointer; }
+
+/* Usage log: per-provider rows with a 7-day bar chart (UsageLogView.tsx). */
+.usage-spark { display: flex; align-items: flex-end; gap: 3px; height: 28px; max-width: 100%; }
+.usage-spark i { flex: 1 1 0; min-width: 6px; max-width: 18px; background: var(--accent, #4c8bf5); border-radius: 2px 2px 0 0; opacity: 0.8; }
+.usage-providers .usage-total { min-width: 0; overflow-wrap: anywhere; }

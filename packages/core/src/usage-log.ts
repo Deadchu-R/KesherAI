@@ -56,6 +56,14 @@ export interface UsageDay {
   requests: number;
   tokens: number;
   minutes: number;
+  /** Runs that ended well (`ok` 1) and runs that did not (`ok` 0). */
+  finished: number;
+  failed: number;
+  /** Input and output size when the provider reports it (`inputTokens`, `outputTokens`). */
+  inputTokens: number;
+  outputTokens: number;
+  /** The share of the quota left (0-100) from the day's last entry that reported `quotaLeftPct`. */
+  quotaLeftPct?: number;
   warnings: number;
   errors: number;
   suggestions: number;
@@ -160,8 +168,13 @@ export class UsageLog {
     const days = new Map<string, UsageDay>();
     for (const e of await this.read({ since, limit: 5000 })) {
       const key = `${dayOf(e.at)}|${e.executor}`;
-      const d = days.get(key) ?? { day: dayOf(e.at), executor: e.executor, runs: 0, requests: 0, tokens: 0, minutes: 0, warnings: 0, errors: 0, suggestions: 0 };
+      const d = days.get(key) ?? { day: dayOf(e.at), executor: e.executor, runs: 0, requests: 0, tokens: 0, minutes: 0, finished: 0, failed: 0, inputTokens: 0, outputTokens: 0, warnings: 0, errors: 0, suggestions: 0 };
+      if (e.numbers?.quotaLeftPct !== undefined) d.quotaLeftPct = e.numbers.quotaLeftPct;
+      d.inputTokens += e.numbers?.inputTokens ?? 0;
+      d.outputTokens += e.numbers?.outputTokens ?? 0;
       if (e.event === "run-end") {
+        if (e.numbers?.ok === 1) d.finished++;
+        else if (e.numbers?.ok === 0) d.failed++;
         d.runs++;
         d.requests += e.numbers?.requests ?? 0;
         d.tokens += e.numbers?.tokens ?? 0;
