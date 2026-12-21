@@ -6,6 +6,8 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261221-81 | Gemini research: obra/superpowers (Claude Code skills… | [r-20261221-81.md](r-20261221-81.md) |
+| r-20261221-79 | Gemini research: obra/superpowers vs KesherAI's way of working (cheap parts only) | [r-20261221-79.md](r-20261221-79.md) |
 | r-20261221-62 | Gemini research: NVIDIA NOCA (open computer-use agent, 5… | [r-20261221-62.md](r-20261221-62.md) |
 | r-20261221-53 | Gemini research: Job-search side app for KesherAI: how pedrambuilds/job-search-skill and competitors work end to end, incl. Israeli job sources | [r-20261221-53.md](r-20261221-53.md) |
 | r-20261221-49 | Gemini research: Univer (dream-num/univer) and… | [r-20261221-49.md](r-20261221-49.md) |
