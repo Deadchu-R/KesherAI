@@ -5,6 +5,7 @@ export const FAILURE_HINTS = {
     "path-not-allowed": { side: "ours", he: "המשימה ניסתה לכתוב מחוץ לנתיבים המותרים שלה. הוסיפו את הנתיב ל-allowedPaths ותנו לה לרוץ שוב.", en: "The task tried to write outside its allowed paths. Add the path to allowedPaths and run it again." },
     "privacy-scan": { side: "ours", he: "סריקת הפרטיות עצרה את השליחה. בדקו איזה כלל נתפס (בפרטים); אם זה התראת שווא, תקנו את הכלל או את נוסח המשימה.", en: "The privacy scan stopped the send. Check which rule matched (in the detail); if it is a false positive, fix the rule or the task's wording." },
     "guard-refused": { side: "ours", he: "אחד הכללים של KesherAI עצר את המשימה (נתיב אסור, סוד או פקודה לא מותרת). בדקו מה נחסם.", en: "One of KesherAI's own rules stopped the task (a forbidden path, a secret or a command that is not allowed). Check what was blocked." },
+    "needs-owner": { side: "ours", he: "המשימה צריכה התקנה או רשת, ולמשימה אוטומטית אסור. עשו את הצעד בעצמכם או בצ'אט במחשב, והריצו שוב.", en: "The task needs an install or the network, which a task run may not do. Do that step yourself or in a chat on the PC, then run it again." },
     "stale-state": { side: "ours", he: "המצב השמור לא תאם את התהליך (אחרי הפעלה מחדש או עצירה). הריצו שוב.", en: "The saved state did not match the process (after a restart or a stop). Run it again." },
     "stopped-by-user": { side: "user", he: "עצרתם את המשימה. העבודה נשמרה בענף חלקי אם הייתה.", en: "You stopped the task. Any work so far is kept on a partial branch." },
     "provider-error": { side: "provider", he: "שגיאה אצל הספק (שרת או מודל לא זמין). נסו שוב מאוחר יותר או העבירו לספק אחר.", en: "An error on the provider's side (a server or model that is not available). Try again later or move it to another provider." },
@@ -41,6 +42,7 @@ const failedCheck = (i, re) => i.checks?.find((c) => !c.ok && re.test(c.name))?.
  */
 export const RULES = [
     { code: "stopped-by-user", test: (i, n) => (i.status === "skipped" || /^\s*(?:stopped|skipped) by you\b/i.test(n) ? "" : undefined) },
+    { code: "needs-owner", test: (_i, n) => (/^Held for you\b/.test(n) ? "" : undefined) },
     { code: "stale-state", test: noteIs(/queue was cleared when kesherai restarted|process (?:is )?gone|no longer running|stale state|stopped, but .*still (?:marked )?running/i) },
     { code: "privacy-scan", test: (_i, n) => (/not sent to \w+|looks sensitive|privacy scan/i.test(n) ? (RULE_MARK.exec(n)?.[1] ?? "") : undefined) },
     { code: "path-not-allowed", test: (_i, n) => (/outside the allowed paths|may not change|path not allowed/i.test(n) ? "" : undefined) },
