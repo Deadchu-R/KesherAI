@@ -55,3 +55,20 @@ function showDebugger() {
 }
 $("dbgon").onclick = () => void chrome.permissions.request({ permissions: ["debugger"] }).catch(() => false).then(showDebugger);
 showDebugger();
+
+// "Capture Job to KesherAI": on this click only, the text of the open tab if it is Drushim, AllJobs, HiBob or LinkedIn
+// (activeTab gives access for this click; the app checks the site again and keeps it).
+$("job").onclick = async () => {
+  const say = (t) => { $("jobmsg").textContent = t; $("jobmsg").dir = "auto"; };
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const host = new URL(tab?.url || "about:blank").hostname;
+    if (!/(^|\.)(drushim\.co\.il|alljobs\.co\.il|hibob\.com|linkedin\.com)$/i.test(host)) return say(T("פתחו משרה ב-Drushim, AllJobs, HiBob או LinkedIn.", "Open a job on Drushim, AllJobs, HiBob or LinkedIn."));
+    const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => ({ url: location.href, title: document.title, text: (document.body?.innerText || "").slice(0, 40000) }) });
+    say(T("שולח…", "Sending…"));
+    const res = await chrome.runtime.sendMessage({ type: "job-capture", ...r.result });
+    say(res?.ok ? T("המשרה נשמרה ב-KesherAI.", "Job captured to KesherAI.") : (res?.error || T("KesherAI לא מחובר.", "KesherAI is not connected.")));
+  } catch (e) {
+    say(String(e && e.message ? e.message : e));
+  }
+};

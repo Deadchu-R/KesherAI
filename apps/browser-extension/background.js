@@ -40,6 +40,11 @@ async function connect() {
     if (msg.type === "ready") return setState("on");
     if (msg.type === "error") return setState(msg.error === "wrong-key" ? "wrong-key" : "off");
     if (msg.type === "pong") return;
+    if (msg.type === "job-capture-result") {
+      const r = jobWaiting;
+      jobWaiting = undefined;
+      return r?.({ ok: msg.ok === true, error: msg.error });
+    }
     if (!msg.id) return;
     try {
       const result = await run(msg.action, msg.args || {});
@@ -69,6 +74,14 @@ chrome.runtime.onInstalled.addListener(() => void connect());
 chrome.storage.onChanged.addListener(() => { ws?.close(); ws = undefined; void connect(); });
 chrome.runtime.onMessage.addListener((m, _s, reply) => {
   if (m === "state") reply({ state });
+  // "Capture Job to KesherAI" (popup click): hand the page text to the app and pass its answer back.
+  if (m && m.type === "job-capture") {
+    if (!ws || ws.readyState !== WebSocket.OPEN) { reply({ ok: false }); return; }
+    jobWaiting = reply;
+    setTimeout(() => { if (jobWaiting === reply) { jobWaiting = undefined; reply({ ok: false }); } }, 10000);
+    toApp({ type: "job-capture", url: m.url, title: m.title, text: m.text });
+    return true;
+  }
   if (m === "reconnect") { ws?.close(); ws = undefined; void connect().then(() => reply({ state })); return true; }
 });
 void connect();
@@ -201,6 +214,9 @@ const CDP_DOMAINS = /^(Page|Runtime|Log|Network|DOM|Accessibility|Input|Emulatio
 const attached = new Map();
 /** After this long without a command the debugger lets go of a tab (and Chrome's bar goes away). */
 const IDLE_MS = 5 * 60 * 1000;
+
+/** The popup's reply function while a job capture waits for the app's answer. */
+let jobWaiting;
 
 /** Sends a message to the app, if it is connected. */
 function toApp(msg) {

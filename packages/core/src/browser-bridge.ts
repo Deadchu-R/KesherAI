@@ -11,6 +11,7 @@ import { isCardLabel, secretFieldRefusal } from "./secret-fields.js";
 import { ExtensionCdp, extensionHasCdp } from "./browser-ext-cdp.js";
 import { browserFindTool, matchSnapshot } from "./vision-find-tools.js";
 import type { Grounding } from "./vision-service.js";
+import { JobCaptures } from "./job-capture.js";
 
 /** The part of a WebSocket the bridge uses. */
 export interface BridgeSocket {
@@ -75,6 +76,8 @@ export class BrowserBridge {
   private stoppedAt = 0;
   /** What the browser tools did (the pane's activity strip, the phone). */
   readonly log = new BrowserLog();
+  /** Job pages the user captured with "Capture Job to KesherAI" (extension or KesherAI's browser). */
+  readonly jobs = new JobCaptures();
   /** Safety v2's decisions for browser and computer actions of every chat (control-policy.ts): the action log. */
   readonly decisions = new ControlLog();
   /** The last page read per browser and tab ("pane:front", "chrome:7"): ref → what the element is, for approval cards. */
@@ -460,13 +463,17 @@ export class BrowserBridge {
     const ext = extensionHasCdp(hello) ? new ExtensionCdp((action, args) => this.sendExt(action, args)) : undefined;
     this.extCdp = ext;
     socket.on("message", (raw) => {
-      let msg: { id?: string; ok?: boolean; result?: unknown; error?: string; type?: string; tabId?: unknown; method?: unknown; params?: unknown; reason?: unknown };
+      let msg: { url?: unknown; title?: unknown; text?: unknown; id?: string; ok?: boolean; result?: unknown; error?: string; type?: string; tabId?: unknown; method?: unknown; params?: unknown; reason?: unknown };
       try {
         msg = JSON.parse(String(raw)) as typeof msg;
       } catch {
         return;
       }
       if (msg.type === "ping") return socket.send(JSON.stringify({ type: "pong" }));
+      if (msg.type === "job-capture") {
+        const r = this.jobs.add(msg);
+        return socket.send(JSON.stringify({ type: "job-capture-result", ok: !("error" in r), ...("error" in r ? { error: r.error } : { title: r.title }) }));
+      }
       if (msg.type === "cdp-event") return ext?.event(msg);
       if (msg.type === "cdp-detached" && typeof msg.tabId === "number") {
         this.chromeTabs.get(msg.tabId)?.dispose();
