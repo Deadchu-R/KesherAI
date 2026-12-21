@@ -5,6 +5,80 @@ import { rmRetry } from "../../core/src/test-util.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkerFor, clearCodeIntelCache, CODE_INDEX_LIMITS, codeIntelCacheSize, codeMap, gateCommand, indexProject, problemsFrom, symbolsOf } from "./code-intel.js";
+import { CODE_TOOLS } from "./tools.js";
+
+test("repo outline lists TypeScript exports with lines and respects its scope", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "kesher-outline-"));
+  t.after(() => rmRetry(root));
+  await mkdir(join(root, "src"));
+  await writeFile(join(root, "src", "view.tsx"), [
+    "function hidden() {}",
+    "export interface View {}",
+    "export default function () {}",
+    "export const { nested: [item] } = value;",
+    "export { hidden as published };",
+    'export * from "./other";',
+    'export * as models from "./other";',
+  ].join("\n"));
+  await writeFile(join(root, "outside.mts"), "export default class Outside {}");
+  const outline = CODE_TOOLS.find(({ spec }) => spec.name === "get_repo_outline")!;
+  const ctx = { workspace: root, signal: new AbortController().signal, recordChange() {} };
+  assert.equal(outline.risk, "read");
+  assert.deepEqual((await outline.run({ path: "src" }, ctx)).output.split("\n"), [
+    "src/view.tsx:2 View",
+    "src/view.tsx:3 default",
+    "src/view.tsx:4 item",
+    "src/view.tsx:5 published",
+    "src/view.tsx:6 export *",
+    "src/view.tsx:7 models",
+  ]);
+  assert.match((await outline.run({}, ctx)).output, /outside\.mts:1 default \(Outside\)/);
+  assert.match((await outline.run({ path: ".." }, ctx)).output, /inside the project/);
+});
+
+test("repo outline ranks matching symbols within the UTF-8 byte ceiling", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "kesher-outline-"));
+  t.after(() => rmRetry(root));
+  const exports = Array.from({ length: 140 }, (_, i) => `export const פריט${i} = 0;`);
+  await writeFile(join(root, "a.ts"), exports.join("\n"));
+  await writeFile(join(root, "z.cts"), "export function calculateTotal() {}");
+  const outline = CODE_TOOLS.find(({ spec }) => spec.name === "get_repo_outline")!;
+  const ctx = { workspace: root, signal: new AbortController().signal, recordChange() {} };
+  const { output } = await outline.run({ query: "calculateTotal" }, ctx);
+  assert.match(output, /^z\.cts:1 calculateTotal\n/);
+  assert.match(output, /More exports \/ ייצואים נוספים$/);
+  assert.ok(Buffer.byteLength(output) <= 1_024);
+});
+
+test("the outline saves one pre-edit tool call when locating a public alias", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "kesher-outline-"));
+  t.after(() => rmRetry(root));
+  await writeFile(join(root, "billing.ts"), "function sum() { return 1; }\nexport {\n  sum as calculateTotal,\n};\n");
+  const ctx = { workspace: root, signal: new AbortController().signal, recordChange() {} };
+  const calls: string[] = [];
+  const run = async (name: string, input: Record<string, unknown>) => {
+    calls.push(name);
+    return (await CODE_TOOLS.find(({ spec }) => spec.name === name)!.run(input, ctx)).output;
+  };
+  const query = "calculateTotal";
+  assert.doesNotMatch(await run("code_map", { query }), /calculateTotal/);
+  const search = await run("search", { pattern: query });
+  const target = /^billing\.ts:3/m.exec(search);
+  assert.ok(target, search);
+  assert.match(await run("read_file", { path: target[0].split(":")[0], limit: 4 }), /return 1/);
+  const baseline = calls.length;
+  calls.length = 0;
+
+  const outline = await run("get_repo_outline", { query });
+  const first = /^([^:]+):2 calculateTotal/m.exec(outline);
+  assert.ok(first, outline);
+  const path = first[1];
+  assert.match(await run("read_file", { path, limit: 4 }), /return 1/);
+  await run("edit_file", { path, old_text: "return 1", new_text: "return 2" });
+  assert.equal(baseline, 3);
+  assert.equal(calls.indexOf("edit_file"), 2);
+  assert.match(await run("read_file", { path, limit: 4 }), /return 2/);
+});
 
 test("symbols for C#, C++ (Unreal) and TypeScript", () => {
   assert.deepEqual(symbolsOf("public class Player : MonoBehaviour {\n  private void Update() {\n    if (x) {}\n  }\n  public IEnumerator Jump(float h) {}\n}", ".cs"), ["class Player", "Update()", "Jump()"]);
