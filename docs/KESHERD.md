@@ -73,18 +73,20 @@ x64, into `apps/desktop/kesherd/`, and `extraResources` in `apps/desktop/package
   start on the runner and print the same contract as `rpc-v1.json`; otherwise it is removed, the run shows the warning
   "kesherd is not in this installer", and the app says `kesherd: not running`.
 - **Windows:** the C runtime is compiled in (`crt-static`), so no Visual C++ runtime is needed.
+- **Windows updates:** when the app was ended by force, kesherd stays running and keeps `kesherd.exe` in use. So the
+  installer and the uninstaller first close the app, then end this user's `kesherd.exe` (`customCheckAppRunning` in
+  `apps/desktop/build/installer.nsh`). This goes by the program's name, so it also ends one started by hand.
 - **Linux:** built on the runner's Ubuntu, so it needs that system's glibc: 2.39 today (Ubuntu 24.04, Debian 13).
   On an older system it does not start; the rest of the app is not affected.
 - **macOS:** the release has no macOS build now. The step has no system condition, so it also runs if one comes back.
 
 ## What is left
 1. More in the saved state, as areas move into kesherd (the first slice holds only the launcher's totals).
-2. A check on a real installer: `resources/kesherd/` is there and the setting starts it (Windows and Linux).
-3. The Windows installer closes `KesherAI.exe` only. If the app was ended by force, a kesherd it left running keeps
-   `kesherd.exe` in use and can block an update: end it in the installer too, before the setting is offered widely.
-4. A Linux build for systems with an older glibc (an older build system or a static musl build).
-5. A WebSocket beside the server-sent events, for two-way messages.
-6. Moving work into kesherd one area at a time (the server, the agent, the engines, tasks, storage, hub links).
+2. A check on a real installer: `resources/kesherd/` is there and the setting starts it (Windows and Linux), and on Windows an update
+   goes through while a leftover `kesherd.exe` runs.
+3. A Linux build for systems with an older glibc (an older build system or a static musl build).
+4. A WebSocket beside the server-sent events, for two-way messages.
+5. Moving work into kesherd one area at a time (the server, the agent, the engines, tasks, storage, hub links).
 
 ## How to run
 ```sh
