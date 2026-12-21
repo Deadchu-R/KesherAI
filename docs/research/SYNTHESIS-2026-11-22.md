@@ -311,4 +311,6 @@ Visible-control safety (stop hotkey, sensitive-title block, app allow list, per-
 | `c-20261122-38.md` | CH-3, CH-4, CH-5, CH-6, CH-7 |
 | `c-20261122-next-1.md` | X-25 (installer watchdog), X-38; its other topics produced c-29 to c-38 (see their rows) |
 
+**Not yet mapped (X-40 open, 21.12):** the `r-20261126-*` to `r-20261221-*` reports (about 170 files in this folder) and the `c-20261121-01/15/19..22/30/31/40`, `c-20261122-07/08/24..29/45` files have no row yet. A row needs its report read, so add rows report by report (one report, one row, its tasks); do not bulk-add rows without reading. Until then `INDEX.md` is the full list.
+
 Reports covered: 46 (45 files on main other than `INDEX.md`, plus `ui-texts-review.md` which lives only on an `agy/*` branch and is represented by the c-20261121-04 row).
