@@ -883,6 +883,11 @@ export class ComputerControl {
     return true;
   }
 
+  /** The person gave the computer back (Continue): their next input counts again. */
+  humanResume(): void {
+    this.human.resume();
+  }
+
   /**
    * Whether the person used the mouse or keyboard since the agent's last input (read now; false when it cannot tell).
    */

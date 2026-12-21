@@ -84,6 +84,8 @@ export function buildControlTasks(s: KesherServices): ControlTasks {
     allow: (id, a) => s.computer.allow(id, a),
     front: () => s.computer.foregroundNow(),
     watch: (w) => s.computer.watch(w),
+    human: () => s.computer.humanActive(),
+    humanResume: () => s.computer.humanResume(),
     notifyUnseen: () => {
       if (!s.config.notifications.waiting) return;
       const english = s.notifier.lang() === "en";

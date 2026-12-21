@@ -68,6 +68,10 @@ export interface ControlTaskHost {
   changed?(): void;
   /** Notifies the owner when a waiting bubble has gone unseen for ten seconds. */
   notifyUnseen?(): void;
+  /** Whether the person used the mouse or keyboard since the task's last input (human-yield.ts); the task then waits for them. */
+  human?(): Promise<boolean>;
+  /** The person gave the computer back: the next input of theirs counts again. */
+  humanResume?(): void;
 }
 
 /** One step as screens show it. */
@@ -581,6 +585,17 @@ export class ControlTasks {
             history.push(`${r.view.step}. The owner said no to ${describe(step, target)}: ${a}`);
             continue;
           }
+        }
+        // The person took the mouse or keyboard (human-yield.ts): nothing is sent until they answer; then a new picture.
+        if (this.host.human && (await this.host.human().catch(() => false))) {
+          const t0 = this.now();
+          const a = await this.ask(r, "You used the mouse or keyboard, so the task paused and sent nothing. Answer when you are done and it may go on (it takes a new picture first), or tell it what to do instead.");
+          deadline += this.now() - t0;
+          this.host.humanResume?.();
+          wantLook = true;
+          lastSig = undefined;
+          history.push(`${r.view.step}. The owner used the computer themselves; ${describe(step, target)} was not sent. Owner: ${a}`);
+          continue;
         }
         // 6. Act.
         try {

@@ -320,3 +320,36 @@ test("the step budget stops a task that keeps going after its last step and says
   assert.match(v.summary, /all 3 steps/);
   assert.equal(f.calls.filter((c) => c.name === "computer_invoke").length, 3, "no action after the budget");
 });
+
+test("the person using the mouse or keyboard pauses the task before it sends anything; their answer resumes it with a new picture", async () => {
+  const s = script(['{"do":"invoke","ref":"u6"}', '{"do":"done","summary":"ok"}']);
+  const f = fake({ gemini: s.p });
+  let moved = true;
+  let resumed = 0;
+  f.host.human = async () => moved;
+  f.host.humanResume = () => {
+    resumed++;
+    moved = false;
+  };
+  const tasks = new ControlTasks(f.host, Date.now, instant);
+  const { id } = tasks.start(req(), "pc");
+  const v = await until(tasks, id, "needs-you");
+  assert.match(v.question ?? "", /mouse or keyboard/);
+  assert.ok(!f.calls.some((c) => c.name === "computer_invoke"), "nothing is sent while the person has the computer");
+  assert.ok(tasks.answer(id, "done"));
+  await until(tasks, id, "done");
+  assert.equal(resumed, 1);
+  assert.ok(s.seen[1]!.image, "a new picture is taken after the hand-back");
+});
+
+test("Stop while the task waits for the person ends it", async () => {
+  const s = script(['{"do":"invoke","ref":"u6"}']);
+  const f = fake({ gemini: s.p });
+  f.host.human = async () => true;
+  const tasks = new ControlTasks(f.host, Date.now, instant);
+  const { id } = tasks.start(req(), "pc");
+  await until(tasks, id, "needs-you");
+  assert.ok(tasks.stop(id));
+  await until(tasks, id, "stopped");
+  assert.ok(!f.calls.some((c) => c.name === "computer_invoke"));
+});
