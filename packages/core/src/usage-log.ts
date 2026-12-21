@@ -59,6 +59,18 @@ export interface UsageDay {
   warnings: number;
   errors: number;
   suggestions: number;
+  /** Runs that ended done. */
+  finished: number;
+  /** Runs that ended failed (level error). */
+  failed: number;
+  /** Input size (tokens) when the provider reports it, else 0. */
+  inputTokens: number;
+  /** Output size (tokens) when the provider reports it, else 0. */
+  outputTokens: number;
+  /** The share (0-100) of the provider's quota left, from the day's last entry that carries `quotaLeftPct`; absent when unknown. */
+  quotaLeftPct?: number;
+  /** The models seen that day (for the provider grouping), sorted. */
+  models: string[];
 }
 
 /** Days the log is kept. */
@@ -160,8 +172,14 @@ export class UsageLog {
     const days = new Map<string, UsageDay>();
     for (const e of await this.read({ since, limit: 5000 })) {
       const key = `${dayOf(e.at)}|${e.executor}`;
-      const d = days.get(key) ?? { day: dayOf(e.at), executor: e.executor, runs: 0, requests: 0, tokens: 0, minutes: 0, warnings: 0, errors: 0, suggestions: 0 };
+      const d = days.get(key) ?? { day: dayOf(e.at), executor: e.executor, runs: 0, requests: 0, tokens: 0, minutes: 0, warnings: 0, errors: 0, suggestions: 0, finished: 0, failed: 0, inputTokens: 0, outputTokens: 0, models: [] };
+      if (e.model && !d.models.includes(e.model)) d.models = [...d.models, e.model].sort();
+      if (e.numbers?.quotaLeftPct !== undefined) d.quotaLeftPct = e.numbers.quotaLeftPct;
       if (e.event === "run-end") {
+        d.inputTokens += e.numbers?.inputTokens ?? 0;
+        d.outputTokens += e.numbers?.outputTokens ?? 0;
+        if (e.numbers?.ok === 1) d.finished++;
+        else if (e.level === "error") d.failed++;
         d.runs++;
         d.requests += e.numbers?.requests ?? 0;
         d.tokens += e.numbers?.tokens ?? 0;

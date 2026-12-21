@@ -4,8 +4,9 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { ago, RANGES, type LogRange } from "../logs-view";
 import { executorsOf, numbersText, totalsByExecutor, usageQuery, type UsageDay, type UsageEntry, type UsageFilters, type UsageLevel } from "../usage-log-view";
+import { byProvider, PROVIDER_TEXT, weekBars } from "./usage-providers";
 
-const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
+const L =(he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const he = () => getLocale() === "he";
 
 const LEVEL_TEXT: Record<UsageLevel | "", [string, string]> = { "": ["הכול", "All"], info: ["מידע", "Info"], warning: ["אזהרות", "Warnings"], error: ["שגיאות", "Errors"], suggestion: ["הצעות", "Suggestions"] };
@@ -47,6 +48,7 @@ export function UsageLogView() {
 
   const executors = useMemo(() => (data ? executorsOf(data.totals, data.entries) : []), [data]);
   const rows = useMemo(() => totalsByExecutor(data?.totals ?? []), [data]);
+  const providers = useMemo(() => byProvider(data?.totals ?? []), [data]);
   // Newest first.
   const entries = useMemo(() => [...(data?.entries ?? [])].reverse(), [data]);
 
@@ -91,7 +93,31 @@ export function UsageLogView() {
         </ul>
       )}
 
-      {data && !entries.length && <p className="muted">{L("אין רשומות שמתאימות לסינון.", "No entries match the filters.")}</p>}
+      {providers.length > 0 && (
+        <ul className="usage-totals usage-providers">
+          {providers.map((p) => {
+            const bars = weekBars(p.days);
+            const max = Math.max(1, ...bars.map((b) => b.requests));
+            const today = p.days.find((d) => d.day === new Date().toISOString().slice(0, 10));
+            return (
+              <li key={p.provider} className="card usage-total">
+                <strong>{L(...PROVIDER_TEXT[p.provider])}</strong>
+                <span className="small">{L(`היום: ${today?.runs ?? 0} הרצות, ${today?.requests ?? 0} בקשות`, `Today: ${today?.runs ?? 0} runs, ${today?.requests ?? 0} requests`)}</span>
+                <span className="muted small">
+                  {L(`${p.runs} הרצות (${p.finished} הסתיימו, ${p.failed} נכשלו)`, `${p.runs} runs (${p.finished} finished, ${p.failed} failed)`)} · {numbersText({ requests: p.requests, minutes: p.minutes }, he())}
+                  {p.inputTokens + p.outputTokens > 0 && ` · ${L("קלט/פלט", "in/out")} ${p.inputTokens}/${p.outputTokens}`}
+                </span>
+                {p.quotaLeftPct !== undefined && <span className="small">{L(`נשאר ${Math.round(p.quotaLeftPct)}% מהמכסה`, `${Math.round(p.quotaLeftPct)}% of quota left`)}</span>}
+                <div className="usage-week" dir="ltr" role="img" aria-label={L("בקשות ב-7 הימים האחרונים", "Requests in the last 7 days")}>
+                  {bars.map((b) => <span key={b.day} className="usage-bar" title={`${b.day}: ${b.requests}`} style={{ height: `${Math.max(4, Math.round((b.requests / max) * 100))}%` }} />)}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {data && !entries.length &&<p className="muted">{L("אין רשומות שמתאימות לסינון.", "No entries match the filters.")}</p>}
       <div className="usage-entries">
         {entries.map((e, i) => (
           <div key={`${e.at}-${i}`} className={`usage-entry usage-e-${e.level}`}>

@@ -37,6 +37,19 @@ test("usage log: append, filter (level, executor, grep, since), totals, 14-day r
   }
 });
 
+test("usage log: daily totals count finished and failed runs, sizes, models and the quota share", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kesher-usage-"));
+  const log = new UsageLog(dir, () => T0);
+  try {
+    await log.append({ level: "info", executor: "opencode", model: "opencode-go/kimi", event: "run-end", numbers: { requests: 5, ok: 1, inputTokens: 100, outputTokens: 40, quotaLeftPct: 70 } });
+    await log.append({ level: "error", executor: "opencode", model: "opencode-go/kimi", event: "run-end", numbers: { requests: 2, ok: 0, quotaLeftPct: 65 } });
+    const d = (await log.totals())[0]!;
+    assert.deepEqual([d.runs, d.finished, d.failed, d.inputTokens, d.outputTokens, d.quotaLeftPct, d.models], [2, 1, 1, 100, 40, 65, ["opencode-go/kimi"]]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("usage log: the query string is parsed safely", () => {
   assert.deepEqual(usageQueryOf({ level: "warning", executor: "opencode", since: "5", grep: "x", limit: "20" }), { level: "warning", executor: "opencode", since: 5, grep: "x", limit: 20 });
   assert.deepEqual(usageQueryOf({ level: "bogus", since: "abc" }), {});

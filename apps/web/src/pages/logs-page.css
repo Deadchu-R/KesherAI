@@ -103,6 +103,8 @@
 .usage-task-box { min-width: 0; flex: 1 1 140px; }
 .usage-totals { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: var(--sp-2); }
 .usage-total { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-2) var(--sp-3); min-width: 0; overflow-wrap: anywhere; }
+.usage-week { display: flex; align-items: flex-end; gap: 3px; height: 32px; margin-top: 4px; }
+.usage-bar { flex: 1 1 0; min-width: 4px; background: var(--accent, #3b82f6); border-radius: 2px 2px 0 0; }
 .usage-bad { color: var(--danger, #e5484d); }
 .usage-warn { color: var(--warn, #d9a21b); }
 .usage-tip { color: var(--accent, #3b82f6); }
