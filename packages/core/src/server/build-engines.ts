@@ -47,6 +47,7 @@ export function buildLlamaEngine(paths: DataPaths, config: KesherConfig, modelUs
     ...(config.engines.draftModel ? { draftModel: config.engines.draftModel } : {}),
     ...(config.engines.fitTargetMiB !== undefined ? { fitTargetMiB: config.engines.fitTargetMiB } : {}),
     ...(config.engines.kvType !== undefined ? { kvType: config.engines.kvType } : {}),
+    ...(config.engines.kvAuto !== undefined ? { kvAuto: config.engines.kvAuto } : {}),
     // A model's own load settings (Models → ⚙), read at each load so a change needs no restart.
     modelArgs: (modelPath) => loadSettingsArgs(config.engines.modelSettings[basename(modelPath)]),
     gpuPlan: async (modelPath) => planGpus(await nvidiaGpus(), config.engines.gpus, await modelSize(modelPath)),

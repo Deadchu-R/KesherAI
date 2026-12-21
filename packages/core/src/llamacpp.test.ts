@@ -331,3 +331,29 @@ test("serverHelp does not cache an empty answer from a failed run, caches a good
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("kvAutoChoice keeps the default when the context fits", () => {
+  const r = LlamaEngine.kvAutoChoice({ userArgs: [], budgetGb: 24, weightsGb: 8, parallel: 1, fits: false });
+  assert.equal(r.kvType, undefined);
+  assert.deepEqual(r.extraArgs, []);
+});
+
+test("kvAutoChoice steps down to q4_0 only when the context would not fit", () => {
+  const r = LlamaEngine.kvAutoChoice({ userArgs: ["-c", "65536"], budgetGb: 16, weightsGb: 8, parallel: 1, fits: false });
+  assert.equal(r.kvType, "q4_0");
+  assert.deepEqual(r.extraArgs, ["-fa", "1"]);
+  assert.ok(r.why);
+  const fa = LlamaEngine.kvAutoChoice({ userArgs: ["-c", "65536", "-fa", "1"], budgetGb: 16, weightsGb: 8, parallel: 1, fits: false });
+  assert.deepEqual(fa.extraArgs, []);
+});
+
+test("kvAutoChoice: own cache-type args, explicit kvType and kvAuto false win", () => {
+  const tight = { budgetGb: 16, weightsGb: 8, parallel: 1, fits: false };
+  assert.equal(LlamaEngine.kvAutoChoice({ ...tight, userArgs: ["-c", "65536", "-ctk", "f16"] }).kvType, undefined);
+  assert.equal(LlamaEngine.kvAutoChoice({ ...tight, userArgs: ["-c", "65536"], kvType: "q8_0" }).kvType, undefined);
+  assert.equal(LlamaEngine.kvAutoChoice({ ...tight, userArgs: ["-c", "65536"], kvAuto: false }).kvType, undefined);
+});
+
+test("kvAutoChoice ignores unknown budgets", () => {
+  assert.equal(LlamaEngine.kvAutoChoice({ userArgs: ["-c", "65536"], budgetGb: 0, weightsGb: 8, parallel: 1, fits: false }).kvType, undefined);
+});
