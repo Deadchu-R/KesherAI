@@ -80,6 +80,7 @@ test("writes (18.12): 20 in a row are each answered within the soft limit, and a
     assert.ok(Date.now() - t0 < 300, `call ${i} waited ${Date.now() - t0} ms`);
   }
   await waitFor(() => added.length === 10);
+  // flake-scan-ok: absence, no duplicate add may follow the ten
   await wait(50);
   assert.equal(added.length, 10, "ten different titles, each sent twice: each added once");
   // Once done, the same call gets the first answer, said as such.
