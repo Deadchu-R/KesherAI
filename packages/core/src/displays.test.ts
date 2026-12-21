@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { displayAt, pictureToDesktop, placeWindow, topologyKey, type DisplayInfo } from "./displays.js";
+import { displayAt, monitorOfWindow, pictureToDesktop, placeWindow, topologyKey, type DisplayInfo } from "./displays.js";
 
 test("pictureToDesktop: a share of the picture to the monitor, kept inside it", () => {
   const left = { x: -1920, y: 240, width: 1920, height: 1200 };
@@ -29,6 +29,15 @@ test("displayAt: the monitor under a point (negative offsets, edges, between mon
   assert.equal(displayAt(two, 2559, 1439)?.id, "1");
   assert.equal(displayAt(two, 2560, 10), undefined, "past the right edge");
   assert.equal(displayAt(two, -100, 100), undefined, "above the left monitor, which starts lower");
+});
+
+test("monitorOfWindow: under the window's middle, else the biggest overlap, else none", () => {
+  assert.equal(monitorOfWindow(two, { x: -1500, y: 400, width: 800, height: 600 })?.id, "2");
+  assert.equal(monitorOfWindow(two, { x: 100, y: 100, width: 800, height: 600 })?.id, "1");
+  assert.equal(monitorOfWindow(two, { x: -1000, y: 400, width: 1500, height: 600 })?.id, "2", "middle on the left one");
+  assert.equal(monitorOfWindow(two, { x: -2500, y: 300, width: 800, height: 100 })?.id, "2", "middle off every monitor: the one it overlaps");
+  assert.equal(monitorOfWindow(two, { x: 5000, y: 5000, width: 100, height: 100 }), undefined);
+  assert.equal(monitorOfWindow([], { x: 0, y: 0, width: 10, height: 10 }), undefined);
 });
 
 test("placeWindow: centred on the monitor, never bigger than it, left alone when already there", () => {

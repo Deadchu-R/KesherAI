@@ -8,6 +8,7 @@ import { InputHelper, comboCommands, comboKeys } from "./input-helper.js";
 import { UiaWorker, powershellWorker, releaseHeld, type UiaClient } from "./uia-worker.js";
 import { uiaTools, type UiaRef } from "./computer-uia-tools.js";
 import { deletesFiles, isOwnApp, isSecureWindow, isSystemSettings } from "./computer-safety.js";
+import { monitorOfWindow, type DisplayInfo } from "./displays.js";
 import { withControlInfo } from "./control-gate.js";
 import { PAUSED_MESSAGE } from "./browser-safety.js";
 import { computerFindTool } from "./vision-find-tools.js";
@@ -793,6 +794,7 @@ export class ComputerControl {
   private readonly front = new Map<string, Foreground>();
   /** The local vision models for computer_find (Phase 6); set later by the server when it has them. */
   vision: (() => Grounding | undefined) | undefined;
+  private monitors: (() => DisplayInfo[]) | undefined;
 
   /**
    * @param enabled - Whether the user turned computer control on.
@@ -806,9 +808,10 @@ export class ComputerControl {
     private readonly enabled: () => boolean,
     private readonly onStop: (conversationIds: string[]) => void,
     private readonly be: Backend = backend(),
-    opts: { uia?: UiaClient | null; peer?: { stoppedAt(): number; stop(): void; paused?(): boolean }; vision?: () => Grounding | undefined } = {},
+    opts: { uia?: UiaClient | null; peer?: { stoppedAt(): number; stop(): void; paused?(): boolean }; vision?: () => Grounding | undefined; monitors?: () => DisplayInfo[] } = {},
   ) {
     this.vision = opts.vision;
+    this.monitors = opts.monitors;
     this.uia =
       opts.uia === null
         ? undefined
@@ -1569,6 +1572,13 @@ export class ComputerControl {
         ...(app ? { app } : {}),
         ...(r ? { window: r.window.title } : fg?.title ? { window: fg.title } : {}),
         ...(r ? { target: `${r.node.type} "${r.node.name.slice(0, 80)}"` } : {}),
+        // Which monitor the window in front is on (the take-over card names it); only with 2+ monitors.
+        monitor: async () => {
+          const list = this.monitors?.() ?? [];
+          const fgr = list.length > 1 ? await this.be.foregroundRect?.().catch(() => undefined) : undefined;
+          if (!fgr) return undefined;
+          return monitorOfWindow(list, fgr.rect)?.index;
+        },
         peek: async () => (await this.be.foreground().catch(() => undefined))?.title,
         granted: !!app && !!this.allowed.get(conversationId)?.has(app.toLowerCase()),
         ...(typeof input.text === "string" ? { typedChars: input.text.length } : typeof input.value === "string" ? { typedChars: input.value.length } : {}),

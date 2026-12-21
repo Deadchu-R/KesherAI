@@ -100,6 +100,28 @@ export function displayAt(list: readonly DisplayInfo[], x: number, y: number): D
 }
 
 /**
+ * The monitor a window is on: the one under the window's middle, else the one it overlaps most (a window half off the
+ * screen or between monitors). Both in the input code's units (`DisplayInfo.input`).
+ *
+ * @returns The monitor, or undefined when the list is empty or the window touches none.
+ */
+export function monitorOfWindow(list: readonly DisplayInfo[], win: Rect): DisplayInfo | undefined {
+  const mid = displayAt(list, Math.round(win.x + win.width / 2), Math.round(win.y + win.height / 2));
+  if (mid) return mid;
+  let best: DisplayInfo | undefined;
+  let area = 0;
+  for (const d of list) {
+    const w = Math.min(win.x + win.width, d.input.x + d.input.width) - Math.max(win.x, d.input.x);
+    const h = Math.min(win.y + win.height, d.input.y + d.input.height) - Math.max(win.y, d.input.y);
+    if (w > 0 && h > 0 && w * h > area) {
+      area = w * h;
+      best = d;
+    }
+  }
+  return best;
+}
+
+/**
  * Where a window goes when it is pulled to a monitor: the same size (never bigger than the monitor) in the monitor's
  * middle. A window whose middle is already on that monitor stays where it is. A maximized window takes the whole monitor.
  *
