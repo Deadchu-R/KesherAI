@@ -196,6 +196,8 @@ No dependency is mandatory in the core: each loads only when its tool is used, a
 ## Release recipe
 - Version in the six package.json files (root, apps/desktop, apps/web, packages/agent, packages/core, packages/companion); commit `0.6.NN: …`
   with the Desktop-he / Phone-he lines (AGENTS.md "Commits").
+- In the clean clone, after the pull: `git remote remove origin` (21.12: something in the checks ran `git pull` there and the
+  release took commits that were never checked); compare `git log -1` before and after the checks, and push exactly that commit.
 - In a clean clone: pull --rebase → lint → `pnpm test:flake-scan` (must print "no flaky patterns found") → build → hub build:page → `pnpm ui:check:all` (needs the web build; Chrome via `CHROME_PATH` or /usr/bin/google-chrome) → full tests (NODE_OPTIONS=--max-old-space-size=4096)
   → bump all package.json → commit with the repo's configured git identity (name and GitHub nickname only; no email)
   → push main → `git push -qf origin HEAD:release`.
