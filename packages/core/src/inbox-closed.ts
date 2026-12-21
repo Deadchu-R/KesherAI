@@ -7,6 +7,8 @@ export const MAX_CLOSED_IDS = 5000;
 
 /** A closed task this young is dropped only when no older closed task is left to drop (3 days). */
 const RECENT_MS = 3 * 24 * 3_600_000;
+/** A failed or partial task stays on the board this long (30 days): it is work nobody has seen finished. */
+export const KEEP_FAILED_MS = 30 * 24 * 3_600_000;
 
 /** Statuses that are over for good (a task waiting for quota still has work to do, so it is open). */
 const CLOSED = new Set<InboxStatus>(["done", "partial", "failed", "declined", "skipped"]);
@@ -34,11 +36,15 @@ export function capTasks(tasks: readonly InboxTaskView[], max = MAX_TASKS, now =
   if (over <= 0) return { kept: [...tasks], dropped: [] };
   const dropIds = new Set<string>();
   // A task that closed in the last 3 days goes last: it was found by id and then gone (r-20261219-90/-83/-97/-65).
-  const fresh = (t: InboxTaskView): boolean => (t.endedAt ?? t.addedAt ?? 0) > now - RECENT_MS;
-  for (const pass of [false, true]) {
+  const at = (t: InboxTaskView): number => t.endedAt ?? t.addedAt ?? 0;
+  // A failed or partial task goes last of all for 30 days (r-20261218-15/-16: dropped by the cap, then kept out by the ledger).
+  const keptFailure = (t: InboxTaskView): boolean => (t.status === "failed" || t.status === "partial") && at(t) > now - KEEP_FAILED_MS;
+  // Drop order: old closed, then failures older than 30 days, then recent closed, then failures younger than 30 days.
+  const rank = (t: InboxTaskView): number => (keptFailure(t) ? 3 : t.status === "failed" || t.status === "partial" ? 1 : at(t) > now - RECENT_MS ? 2 : 0);
+  for (const pass of [0, 1, 2, 3]) {
     for (const t of tasks) {
       if (over <= 0) break;
-      if (isClosedStatus(t.status) && fresh(t) === pass) {
+      if (isClosedStatus(t.status) && rank(t) === pass) {
         dropIds.add(t.id);
         over--;
       }
@@ -77,3 +83,20 @@ export function parseResultFile(text: string): { status: InboxStatus; note?: str
   const summary = /^## Summary\r?\n([\s\S]*?)(?:\r?\n## |\s*$)/m.exec(text)?.[1]?.trim();
   return { status, ...(summary && summary !== "(none)" ? { note: summary } : {}) };
 }
+
+/**
+ * Whether a task id (its date part) is young enough to be brought back by the restore: under {@link KEEP_FAILED_MS} old.
+ *
+ * @param id - The task id, like `r-20261218-15`.
+ * @param now - Now (ms).
+ * @returns True when the id has a date and it is within 30 days.
+ */
+export function restorableAge(id: string, now: number): boolean {
+  const d = /-(\d{4})(\d{2})(\d{2})-/.exec(id);
+  if (!d) return false;
+  const at = Date.UTC(+d[1]!, +d[2]! - 1, +d[3]!);
+  return at <= now + 2 * 86_400_000 && at >= now - KEEP_FAILED_MS;
+}
+
+/** How many tasks one look restores. */
+export const RESTORE_PER_LOOK = 20;

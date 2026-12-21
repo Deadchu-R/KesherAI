@@ -258,12 +258,33 @@ export class NightSelfCheck {
     const mine = this.actions.filter((a) => a.at >= from);
     const on = this.d.enabled?.() !== false;
     const head = `Night self-check (every 20 min, 23:00-08:00): ${on ? "on" : "OFF (Settings › Task inbox)"}.`;
-    if (!mine.length) return `${head}\nNothing to report in the last 12 hours.`;
+    // Failed and partial tasks that stay on the board, with the reason (22.12: failed tasks vanished from the morning view).
+    const kept = await this.keptFailures(from);
+    if (!mine.length && !kept.length) return `${head}\nNothing to report in the last 12 hours.`;
     const kinds: Array<[NightActionKind, string]> = [["started", "Started"], ["moved", "Moved"], ["rerun", "Re-run"], ["restored", "Restored"], ["released", "Released"], ["failed", "Failed"], ["needs-roee", "Needs Roee"]];
     const lines = kinds.flatMap(([k, label]) => {
       const rows = mine.filter((a) => a.kind === k);
       return rows.length ? [`${label} (${rows.length}):`, ...rows.slice(-8).map((a) => `- ${new Date(a.at).toISOString().slice(11, 16)} ${a.text}`)] : [];
     });
-    return [head, ...lines].join("\n");
+    return [head, ...lines, ...kept].join("\n");
+  }
+
+  /**
+   * The tasks that ended failed or partial since `from` and are still on the board, one line each with its reason.
+   *
+   * @param from - Start of the report window (ms).
+   * @returns The lines (a heading and at most 12 tasks), or none.
+   */
+  private async keptFailures(from: number): Promise<string[]> {
+    let tasks: InboxTaskView[];
+    try {
+      tasks = await this.d.tasks();
+    } catch {
+      return [];
+    }
+    const rows = tasks.filter((t) => (t.status === "failed" || t.status === "partial") && (t.endedAt ?? t.addedAt ?? 0) >= from);
+    if (!rows.length) return [];
+    const why = (t: InboxTaskView) => (t.note ?? t.lastFail?.note ?? "no reason recorded").replace(/\s+/g, " ").slice(0, 140);
+    return [`Failed or partial, kept on the board (${rows.length}):`, ...rows.slice(-12).map((t) => `- ${t.id} ${t.status}: ${t.title.slice(0, 60)} — ${why(t)}`)];
   }
 }

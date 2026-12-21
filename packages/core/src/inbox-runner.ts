@@ -49,7 +49,7 @@ import { NO_SEARCH_START } from "./research-search.js";
 import { dailySummary, LINE_TARGET, localDay, LOOP_TICK_MS, loopState, standingDue, STANDING_LOOP_NOTE, summaryDue, type LoopState } from "./work-loop.js";
 import type { TaskBoard } from "./task-board.js";
 import { pairReader, type BlobRead, type BlobReader } from "./git-blobs.js";
-import { capTasks, isClosedStatus, parseResultFile, rememberClosed } from "./inbox-closed.js";
+import { capTasks, isClosedStatus, parseResultFile, rememberClosed, restorableAge, RESTORE_PER_LOOK } from "./inbox-closed.js";
 import { CommitBatcher } from "./commit-batch.js";
 import { idDay, nextTaskId, raiseSeq, type IdSeq } from "./inbox-ids.js";
 import { applyDecision, cleanChangeNote, decisionRefusal, readReview } from "./task-review.js";
@@ -2502,6 +2502,7 @@ export class TaskInbox {
       // Ids on the branch (tasks and results) are taken too, also when the PC dropped them from its list.
       this.saved.idSeq = raiseSeq(this.saved.idSeq, idDay(this.now()), [...all.map((l) => l.slice(6, -3)), ...resulted]);
       if (rs.code === 0) await this.repairReadded(repo, br, resulted);
+      if (rs.code === 0 && ls.code === 0 && !this.restoredOnStart) await this.restoreDropped(repo, br, all.map((l) => l.slice(6, -3)), resulted).catch((e) => repairLog(`inbox restore: ${String(e).slice(0, 120)}`));
       const names = (ls.code === 0 && rs.code !== 0 ? [] : all).filter((l) => !known.has(l.slice(6, -3)) && !resulted.has(l.slice(6, -3)) && !ledger.has(l.slice(6, -3)) && fresh(l.slice(6, -3))).slice(0, 200);
       // One git process reads every new task file (it was two processes per file).
       const spec = (name: string) => `refs/remotes/origin/${br}:${name}`;
@@ -2543,6 +2544,67 @@ export class TaskInbox {
     if (!dropped.length) return;
     this.saved.closedIds = rememberClosed(this.saved.closedIds, dropped.map((t) => t.id));
     this.saved.tasks = kept;
+  }
+
+  /** Set once the start-up restore of dropped tasks has run (it runs once per start). */
+  private restoredOnStart = false;
+
+  /**
+   * Restore (22.12; once per start, idempotent): a task the 300 cap dropped (id in the closed-ids ledger, not in the list)
+   * whose task file is on the branch, younger than 30 days by its id, and whose result says failed or partial (or that has
+   * no result at all) comes back on the board as failed or partial, with the result's note. Done, skipped and declined
+   * tasks stay closed. At most {@link RESTORE_PER_LOOK} a look; its id leaves the ledger.
+   *
+   * @param repo - The project.
+   * @param br - The inbox branch.
+   * @param taskIds - The ids that have a task file there.
+   * @param resulted - The ids that have a result file there.
+   */
+  private async restoreDropped(repo: string, br: string, taskIds: readonly string[], resulted: ReadonlySet<string>): Promise<void> {
+    const known = new Set(this.saved.tasks.map((t) => t.id));
+    const ledger = new Set(this.saved.closedIds ?? []);
+    const now = this.now();
+    const cands = taskIds.filter((id) => ledger.has(id) && !known.has(id) && validTaskId(id) && restorableAge(id, now)).sort();
+    const ref = (dir: string, id: string) => `refs/remotes/origin/${br}:${dir}/${id}.md`;
+    const results = await this.blobReader()(repo, cands.filter((id) => resulted.has(id)).map((id) => ref("results", id)), 64 * 1024);
+    const wanted: Array<{ id: string; status: "failed" | "partial"; note?: string }> = [];
+    for (const id of cands) {
+      const res = resulted.has(id) ? results.get(ref("results", id)) : undefined;
+      if (resulted.has(id) && res?.text === undefined) continue;
+      const r = res?.text !== undefined ? parseResultFile(res.text) : undefined;
+      if (res?.text !== undefined && !(r?.status === "failed" || r?.status === "partial")) continue;
+      wanted.push({ id, status: r?.status === "partial" ? "partial" : "failed", ...(r?.note ? { note: r.note } : {}) });
+      if (wanted.length >= RESTORE_PER_LOOK) break;
+    }
+    this.restoredOnStart = true;
+    if (!wanted.length) return;
+    const files = await this.blobReader()(repo, wanted.map((w) => ref("tasks", w.id)), 32 * 1024);
+    const back = new Set<string>();
+    for (const w of wanted) {
+      const f = files.get(ref("tasks", w.id));
+      if (f?.text === undefined || this.saved.tasks.some((t) => t.id === w.id)) continue;
+      const parsed = parseTaskFile(f.text, w.id, this.s);
+      if ("error" in parsed) continue;
+      const spec = parsed.spec;
+      const runBy = this.routeFor(spec);
+      this.saved.tasks.push({
+        ...spec,
+        sensitivity: this.sensitivityOf(spec),
+        category: categoryOf(spec),
+        addedAt: now,
+        endedAt: now,
+        runBy,
+        branch: branchFor(spec, runBy),
+        status: w.status,
+        note: w.note ?? "Restored: the task list had dropped it; no result was found.",
+        resultWritten: true,
+      });
+      back.add(w.id);
+      repairLog(`inbox restore: ${w.id} back on the board as ${w.status}`);
+    }
+    if (!back.size) return;
+    this.saved.closedIds = (this.saved.closedIds ?? []).filter((id) => !back.has(id));
+    this.trimTasks();
   }
 
   /**
@@ -7206,6 +7268,27 @@ export class TaskInbox {
     else if (to === "gemini-code") void this.pumpGeminiCode().catch(() => undefined);
   }
 
+
+  /**
+   * Moves a failed task to another executor for its one retry: the same safety rules as the quota failover
+   * ({@link pickFailover}: relay and training checks, no sensitive task, "only this executor" kept, nothing that waits for a Run tap).
+   *
+   * @param t - The failed task.
+   * @returns Whether it moved (it then runs there; no further retry).
+   */
+  private async retryElsewhere(t: InboxTaskView): Promise<boolean> {
+    const fo: FailoverSettings = { ...FAILOVER_DEFAULTS, ...this.s.failover };
+    const task = this.failoverTask(t);
+    // A refused key (401) waits for the key (requeueKeyRefused), it is not the task's failure.
+    if (!fo.enabled || task.sensitive || t.runBy === "gemini-chat" || KEY_REFUSED.test(`${t.note ?? ""} ${t.summary ?? ""}`)) return false;
+    const reason = (t.note ?? "failed").slice(0, 160);
+    const d = pickFailover({ ...task, status: "waiting" }, { ...this.failoverRooms(t), [t.runBy]: { open: false, reason: "failed", relay: true } }, fo);
+    if (d.action !== "move" || d.to === "antigravity") return false;
+    t.autoRetries = AUTO_RETRIES;
+    await this.moveForQuota(t, d.to, undefined, `${EXECUTOR_NAMES[t.runBy]} failed (${reason}); one retry here`);
+    return true;
+  }
+
   /**
    * A failed task goes back to the queue (Roee, 25.11: "after a failure it should be pending"), at most
    * {@link AUTO_RETRIES} times; a run stopped by a safety rule (privacy, paths, a model it may not use) stays failed.
@@ -7218,6 +7301,9 @@ export class TaskInbox {
     if (t.runBy === "gemini-chat") return;
     // A research whose search found nothing has its own one retry after the search cooldown (searchRetry), never at once.
     if (t.status !== "failed" || (t.autoRetries ?? 0) >= AUTO_RETRIES || !retryable(t.note) || t.note?.includes(NO_SEARCH_START)) return;
+    // The first retry goes to another executor that may take the task (22.12); it is the only retry then: a second
+    // failure there stays on the board as failed, with its reason in the note.
+    if ((t.autoRetries ?? 0) === 0 && (await this.retryElsewhere(t))) return;
     t.autoRetries = (t.autoRetries ?? 0) + 1;
     t.note = `Failed: ${(t.note ?? "").slice(0, 200)} — back in the queue (try ${t.autoRetries + 1} of ${AUTO_RETRIES + 1}).`;
     t.status = t.runBy === "local" || t.runBy === "opus" ? "queued" : "waiting";

@@ -106,4 +106,13 @@ describe("NightSelfCheck", () => {
     assert.match(text, /t1/);
     assert.ok(text.length < 1200);
   });
+
+  test("the report lists failed and partial tasks kept on the board, with their reason", async () => {
+    const { check } = setup([task({ id: "r-1", status: "failed", note: "The check failed twice.", endedAt: NIGHT_MS - 3_600_000 }), task({ id: "r-2", status: "partial", note: "Half done.", endedAt: NIGHT_MS - 60_000 }), task({ id: "r-3", status: "done", endedAt: NIGHT_MS - 60_000 }), task({ id: "r-4", status: "failed", note: "old", endedAt: NIGHT_MS - 48 * 3_600_000 })]);
+    const text = await check.report();
+    assert.match(text, /Failed or partial, kept on the board \(2\)/);
+    assert.match(text, /r-1 failed: .* — The check failed twice\./);
+    assert.match(text, /r-2 partial: .* — Half done\./);
+    assert.doesNotMatch(text, /r-3|r-4/);
+  });
 });
