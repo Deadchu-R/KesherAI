@@ -1,0 +1,206 @@
+{
+  "group": "המחשב · Computer",
+  "now": "2026-12-20T04:00:00Z",
+  "boards": [
+    {
+      "id": "PerfCardHe",
+      "title": "ביצועים › כרטיס מדידת בסיס לפני kesherd: זיכרון, השהיית event loop, זמן לטוקן ראשון — וטבלת השוואה לפני/אחרי (עברית, 390 px ומחשב)",
+      "titleEn": "Performance › Baseline before kesherd: memory, event loop lag, first token — with a before/after compare table (Hebrew, 390 px and computer)",
+      "route": "#/perf",
+      "viewports": [
+        "phone",
+        "desktop"
+      ],
+      "height": {
+        "phone": 1500,
+        "desktop": 1000
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/perf/baseline*",
+          "json": {
+            "measuredAt": "2026-12-20T03:41:00Z",
+            "kesherd": false,
+            "runs": 12,
+            "memoryMb": 312,
+            "eventLoopLagMs": 8.4,
+            "eventLoopLagP95Ms": 21.6,
+            "firstTokenMs": 480,
+            "history": [
+              { "at": "2026-12-20T03:11:00Z", "memoryMb": 308, "lagMs": 9.1, "firstTokenMs": 495 },
+              { "at": "2026-12-20T03:26:00Z", "memoryMb": 310, "lagMs": 8.8, "firstTokenMs": 488 },
+              { "at": "2026-12-20T03:41:00Z", "memoryMb": 312, "lagMs": 8.4, "firstTokenMs": 480 }
+            ]
+          }
+        },
+        {
+          "url": "**/api/perf/compare*",
+          "json": {
+            "before": { "at": "2026-12-20T03:41:00Z", "memoryMb": 312, "lagMs": 8.4, "firstTokenMs": 480 },
+            "after": { "at": "2026-12-20T03:58:00Z", "memoryMb": 244, "lagMs": 2.1, "firstTokenMs": 205 }
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".perf-card" }
+      ],
+      "phoneSteps": [
+        { "wait": ".perf-card" }
+      ]
+    },
+    {
+      "id": "PerfCardEn",
+      "title": "Performance › Baseline card before kesherd: memory, event loop lag, first token — and a before/after compare table (English, 390 px and computer)",
+      "titleEn": "Performance › Baseline card before kesherd: memory, event loop lag, first token — and a before/after compare table (English, 390 px and computer)",
+      "route": "#/perf",
+      "viewports": [
+        "phone",
+        "desktop"
+      ],
+      "height": {
+        "phone": 1500,
+        "desktop": 1000
+      },
+      "locale": "en",
+      "mocks": [
+        {
+          "url": "**/api/perf/baseline*",
+          "json": {
+            "measuredAt": "2026-12-20T03:41:00Z",
+            "kesherd": false,
+            "runs": 12,
+            "memoryMb": 312,
+            "eventLoopLagMs": 8.4,
+            "eventLoopLagP95Ms": 21.6,
+            "firstTokenMs": 480,
+            "history": [
+              { "at": "2026-12-20T03:11:00Z", "memoryMb": 308, "lagMs": 9.1, "firstTokenMs": 495 },
+              { "at": "2026-12-20T03:26:00Z", "memoryMb": 310, "lagMs": 8.8, "firstTokenMs": 488 },
+              { "at": "2026-12-20T03:41:00Z", "memoryMb": 312, "lagMs": 8.4, "firstTokenMs": 480 }
+            ]
+          }
+        },
+        {
+          "url": "**/api/perf/compare*",
+          "json": {
+            "before": { "at": "2026-12-20T03:41:00Z", "memoryMb": 312, "lagMs": 8.4, "firstTokenMs": 480 },
+            "after": { "at": "2026-12-20T03:58:00Z", "memoryMb": 244, "lagMs": 2.1, "firstTokenMs": 205 }
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".perf-card" }
+      ],
+      "phoneSteps": [
+        { "wait": ".perf-card" }
+      ]
+    },
+    {
+      "id": "PerfChatCard",
+      "title": "צ'אט: כרטיס ביצועים בהודעה — שלוש שורות (זיכרון, event loop, טוקן ראשון), מצב לפי המדד הגרוע, וכפתור \"השוואה\" לפתיחת הטבלה (במסך מלא בטלפון)",
+      "titleEn": "Chat: the performance card in the message — three rows (memory, event loop, first token), a level dot for the worst metric, and a Compare button that opens the table (full screen on the phone)",
+      "route": "#/c/c58",
+      "viewports": [
+        "phone",
+        "desktop"
+      ],
+      "height": {
+        "phone": 844,
+        "desktop": 760
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/conversations/c58",
+          "method": "GET",
+          "json": {
+            "id": "c58",
+            "projectId": null,
+            "title": "מה הביצועים לפני kesherd?",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": { "$ago": "25m" },
+            "updatedAt": { "$ago": "2m" },
+            "messageCount": 4,
+            "session": {
+              "id": "c58",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              { "seq": 1, "at": { "$ago": "6m" }, "type": "user", "text": "מה הביצועים לפני kesherd?" },
+              {
+                "seq": 2,
+                "at": { "$ago": "6m" },
+                "type": "tool_call",
+                "callId": "c58k0",
+                "name": "open_in_chat",
+                "input": { "item": "#/perf" }
+              },
+              {
+                "seq": 3,
+                "at": { "$ago": "6m" },
+                "type": "tool_result",
+                "callId": "c58k0",
+                "name": "open_in_chat",
+                "ok": true,
+                "output": "Opened in the chat: #/perf\nThe user sees it in the side panel."
+              },
+              {
+                "seq": 4,
+                "at": { "$ago": "2m" },
+                "type": "assistant",
+                "turn": 1,
+                "text": "זה מדד הבסיס: 312 MB זיכרון, השהיית event loop של 8.4 ms וטוקן ראשון ב-480 ms. אפשר להריץ השוואה אחרי kesherd."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/c58/events*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+        },
+        {
+          "url": "**/api/perf/baseline*",
+          "json": {
+            "measuredAt": "2026-12-20T03:41:00Z",
+            "kesherd": false,
+            "runs": 12,
+            "memoryMb": 312,
+            "eventLoopLagMs": 8.4,
+            "eventLoopLagP95Ms": 21.6,
+            "firstTokenMs": 480,
+            "history": []
+          }
+        },
+        {
+          "url": "**/api/perf/compare*",
+          "json": {
+            "before": { "at": "2026-12-20T03:41:00Z", "memoryMb": 312, "lagMs": 8.4, "firstTokenMs": 480 },
+            "after": { "at": "2026-12-20T03:58:00Z", "memoryMb": 244, "lagMs": 2.1, "firstTokenMs": 205 }
+          }
+        },
+        {
+          "url": "**/api/parts",
+          "json": { "simple": false, "parts": [] }
+        },
+        {
+          "url": "**/api/plugins/ui",
+          "json": { "pages": [], "panels": [], "surfaces": [], "styles": [], "composerActions": [] }
+        }
+      ],
+      "steps": [
+        { "wait": ".perf-chat-card .perf-level-dot" }
+      ]
+    }
+  ]
+}
