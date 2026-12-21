@@ -4,6 +4,7 @@ import { closePanel, openSurface } from "./ArtifactPanel";
 import { getLocale, he$ } from "./i18n";
 import { RemotePage } from "./pages/RemotePage";
 import { startPolling } from "./poll";
+import { RemoteWakeNote } from "./RemoteWakeNote";
 import { REMOTE_TOKEN_KEY, cardCanWake, remoteCardLine, type RemoteCardStatus } from "./remote-surface";
 import { WAKE_ON_MS, WAKE_WAIT_MS, wakeStep, type WakeEvent, type WakeState } from "./remote-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
@@ -87,14 +88,7 @@ export function RemoteCard({ item }: SurfaceCardProps) {
         <span className="item-card-text" dir="auto"><strong>{L("שליטה במחשב מהטלפון", "Control the computer")}</strong><small>{remoteCardLine(st, monitors, getLocale() === "he")}</small></span>
         <span className="item-card-open">{openLabel} ›</span>
       </button>
-      {showWake && (
-        <div className="remote-card-wake row wrap" role="status">
-          <button type="button" className={wake === "on" ? "ghost" : "primary"} disabled={wake === "waking" || wake === "on"} onClick={wakeScreen}>
-            {wake === "waking" ? L("מעיר…", "Waking…") : wake === "on" ? `✓ ${L("המסך פעיל", "Screen is on")}` : wake === "failed" ? L("נסה שוב", "Try again") : `☀ ${L("העיר את המסך", "Wake the screen")}`}
-          </button>
-          {wake === "failed" && <small dir="auto">{L("לא הצלחתי להעיר את המסך", "Could not wake the screen")}</small>}
-        </div>
-      )}
+      {showWake && <RemoteWakeNote state={wake === "waking" ? "loading" : wake === "on" ? "done" : wake === "failed" ? "error" : "empty"} onWake={wakeScreen} />}
     </div>
   );
 }
