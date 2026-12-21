@@ -25,6 +25,8 @@ const BULLET_RE = /^(\s*)(?:[-*+]|\d{1,3}[.)])\s+(.*)$/;
 const HEADING_RE = /^#{1,6}\s+(.+?)\s*#*\s*$/;
 /** The marks at the start of an item (the pause sign may carry the emoji variation selector). */
 const MARK_RE = /^(✅|🔨|⬜|👤|⏸)️?\s*/u;
+/** The "partly done" mark, read only when asked ({@link workListLines} `partial`). */
+const PARTIAL_RE = /^(🟨)️?\s*/u;
 /**
  * Removes inline markdown: bold, italics with `*`, strike-through, code ticks, links (keeps the label) and HTML tags.
  *
@@ -104,6 +106,17 @@ const indentOf = (s) => s.replace(/\t/g, "    ").length;
  * @returns The items.
  */
 export function parseWorkList(markdown) {
+    return workListLines(markdown).map(({ line: _line, ...item }) => item);
+}
+/**
+ * {@link parseWorkList} with each item's line (0-based, lines split at `\n`), for a tool that edits the file.
+ *
+ * @param markdown - The contents of `docs/WORK_LIST.md`.
+ * @param opts - `partial`: also read 🟨 items (built, not fully checked) as "doing". The devices' list leaves them out;
+ *   the "one list" report and sync need them.
+ * @returns The items with their first line's number.
+ */
+export function workListLines(markdown, opts = {}) {
     const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
     const out = [];
     const seen = new Map();
@@ -123,10 +136,10 @@ export function parseWorkList(markdown) {
         const bullet = BULLET_RE.exec(line);
         if (!bullet)
             continue;
-        const mark = MARK_RE.exec(bullet[2]);
+        const mark = MARK_RE.exec(bullet[2]) ?? (opts.partial ? PARTIAL_RE.exec(bullet[2]) : null);
         if (!mark)
             continue;
-        const status = WORK_LIST_MARKS[mark[1]];
+        const status = WORK_LIST_MARKS[mark[1]] ?? "doing";
         const indent = indentOf(bullet[1]);
         // The item's own paragraph (its first line and unbulleted continuation lines), then its sub-lines.
         const first = [bullet[2].slice(mark[0].length)];
@@ -148,6 +161,7 @@ export function parseWorkList(markdown) {
             else
                 sub.push(next.replace(/\t/g, "    ").slice(Math.min(indent + 2, indentOf(/^\s*/.exec(next)[0]))));
         }
+        const at = i;
         i = j - 1;
         const lead = stripMarkdown(first.join(" ")).trim();
         if (!lead)
@@ -158,7 +172,7 @@ export function parseWorkList(markdown) {
         seen.set(id, n);
         if (n > 1)
             id = `${id}-${n}`;
-        out.push({ id, section, status, title: firstSentence(lead), text: cutBytes(body, WORK_LIST_LIMITS.textBytes), order: out.length });
+        out.push({ id, section, status, title: firstSentence(lead), text: cutBytes(body, WORK_LIST_LIMITS.textBytes), order: out.length, line: at });
     }
     return out;
 }
