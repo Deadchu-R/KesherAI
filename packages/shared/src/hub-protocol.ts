@@ -103,9 +103,12 @@ export function cleanDeviceKind(x: unknown): HubDeviceKind {
 }
 
 /** What a sealed envelope carries (the hub routes by this; the content stays sealed). */
-export type SealedKind = "task" | "progress" | "result" | "cancel" | "approval_request" | "approval_answer" | "cloud" | "cloud_started" | "agent_event" | "inbox_task" | "approvals" | "command" | "command_result" | "ask_note" | "board" | "relays" | "quotas" | "claude_work" | "connector_query" | "connector_answer" | "taskchat" | "taskchat_answer" | "taskchat_partial" | "research_part" | "research_outbox" | "research_lease" | "companion_cmd" | "companion_result";
+export type SealedKind = "task" | "progress" | "result" | "cancel" | "approval_request" | "approval_answer" | "cloud" | "cloud_started" | "agent_event" | "inbox_task" | "approvals" | "command" | "command_result" | "ask_note" | "board" | "relays" | "quotas" | "claude_work" | "connector_query" | "connector_answer" | "taskchat" | "taskchat_answer" | "taskchat_partial" | "research_part" | "research_outbox" | "research_lease" | "history_delta" | "companion_cmd" | "companion_result";
 
-const SEALED_KINDS: readonly SealedKind[] = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "relays", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "taskchat_partial", "research_part", "research_outbox", "research_lease", "companion_cmd", "companion_result"];
+/** The most characters one history delta envelope may carry (a bigger page is cut into smaller ones by the sender). */
+export const HISTORY_DELTA_CHARS = 200_000;
+
+const SEALED_KINDS: readonly SealedKind[] = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "relays", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "taskchat_partial", "research_part", "research_outbox", "research_lease", "history_delta", "companion_cmd", "companion_result"];
 
 /** A message the hub relays without reading: `ct` is AES-GCM under a key only the two devices can derive. */
 export interface SealedEnvelope {
@@ -320,7 +323,13 @@ export type SealedBody =
    */
   | { type: "research_outbox"; rev: string; part: number; parts: number; data: string }
   /** Hub to that PC: what the research agents did with the outbox (leased, expired, done, idle); queued while it is off. */
-  | { type: "research_lease"; events: LeaseEvent[] };
+  | { type: "research_lease"; events: LeaseEvent[] }
+  /**
+   * PC to phone (or back): one page of the history change feed (history-db.ts `HistoryChangesPage`). Only this delta
+   * crosses the relay, sealed; each device keeps the full history in its own local store. `data` is the JSON of the
+   * page's `changes`; `since` and `next` are the change numbers it starts after and ends at, `last` the sender's newest.
+   */
+  | { type: "history_delta"; since: number; next: number; last: number; more: boolean; data: string };
 
 /**
  * One ask as the phone's notification shows it, with the answer it needs: Run / Not now (`run`, an Antigravity Run
@@ -590,6 +599,7 @@ export const BODY_FOR_KIND: Record<SealedKind, SealedBody["type"]> = {
   research_part: "research_part",
   research_outbox: "research_outbox",
   research_lease: "research_lease",
+  history_delta: "history_delta",
   companion_cmd: "companion_cmd",
   companion_result: "companion_result",
 };
@@ -870,6 +880,12 @@ export function parseSealedBody(x: unknown, kind: SealedKind): SealedBody | null
       if (typeof part !== "number" || !Number.isInteger(part) || part < 0 || part >= parts) return null;
       if (typeof b.data !== "string" || !b.data || b.data.length > RESEARCH_LIMITS.partChars || !B64URL.test(b.data)) return null;
       return { type: "research_outbox", rev: b.rev, part, parts, data: b.data };
+    }
+    case "history_delta": {
+      const seqs = [b.since, b.next, b.last];
+      if (!seqs.every((n) => typeof n === "number" && Number.isInteger(n) && n >= 0) || (b.next as number) < (b.since as number)) return null;
+      if (typeof b.data !== "string" || !b.data || b.data.length > HISTORY_DELTA_CHARS) return null;
+      return { type: "history_delta", since: b.since as number, next: b.next as number, last: b.last as number, more: b.more === true, data: b.data };
     }
     case "research_lease":
       return Array.isArray(b.events) ? { type: "research_lease", events: parseLeaseEvents(b.events) } : null;

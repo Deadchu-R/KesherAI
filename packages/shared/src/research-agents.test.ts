@@ -66,6 +66,10 @@ test("submissions take research_id and agent; sealed bodies for the outbox and l
   assert.equal(parseResearchSubmission({ ...base, agent: "Z" }).ok, false);
   assert.ok(parseSealedBody({ type: "research_outbox", rev: "r1", part: 0, parts: 1, data: "abc" }, "research_outbox"));
   assert.equal(parseSealedBody({ type: "research_outbox", rev: "r1", part: 0, parts: 99, data: "abc" }, "research_outbox"), null);
+  const delta = { type: "history_delta", since: 3, next: 5, last: 9, more: true, data: "[]" };
+  assert.deepEqual(parseSealedBody(delta, "history_delta"), delta);
+  assert.equal(parseSealedBody({ ...delta, next: 2 }, "history_delta"), null);
+  assert.equal(parseSealedBody({ ...delta, data: "" }, "history_delta"), null);
   const lease = parseSealedBody({ type: "research_lease", events: [{ event: "idle", agent: "A", at: 1 }] }, "research_lease");
   assert.ok(lease && lease.type === "research_lease" && lease.events.length === 1);
 });
