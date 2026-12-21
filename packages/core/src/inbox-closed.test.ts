@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { InboxStatus, InboxTaskView } from "@kesher/shared";
-import { capTasks, MAX_CLOSED_IDS, parseResultFile, rememberClosed } from "./inbox-closed.js";
+import { alreadyBuilt, saysAlreadyBuilt, capTasks, MAX_CLOSED_IDS, parseResultFile, rememberClosed } from "./inbox-closed.js";
 
 const task = (id: string, status: InboxStatus) => ({ id, status }) as InboxTaskView;
 
@@ -53,4 +53,21 @@ test("cap: a failed or partial task is kept for 30 days even over the cap, and g
   // Older than 30 days it can go, as the last resort.
   const stale = { id: "s", status: "failed", endedAt: now - 40 * day } as InboxTaskView;
   assert.deepEqual(capTasks([stale, failed], 1, now).dropped.map((t) => t.id), ["s"]);
+});
+
+test("alreadyBuilt: a done WORK_LIST line (id or title) or the built ledger skips; no list skips nothing", () => {
+  const list = "- ⬜ next thing r-1\n- ✅ 20.12 Token column (r-20261220-15): shows tokens\n- ✅ 21.12 Restore keeps failed tasks";
+  assert.equal(alreadyBuilt({ id: "r-20261220-15", title: "x" }, list, undefined), true);
+  assert.equal(alreadyBuilt({ id: "r-9", title: "Restore keeps failed tasks" }, list, undefined), true);
+  assert.equal(alreadyBuilt({ id: "r-1", title: "next thing r-1 long title" }, list, undefined), false);
+  assert.equal(alreadyBuilt({ id: "r-5", title: "other" }, undefined, undefined), false);
+  assert.equal(alreadyBuilt({ id: "r-5", title: "other" }, undefined, ["r-5"]), true);
+});
+
+test("saysAlreadyBuilt: English and Hebrew phrases", () => {
+  assert.equal(saysAlreadyBuilt("This is already built in main, nothing else."), true);
+  assert.equal(saysAlreadyBuilt("Nothing to change."), true);
+  assert.equal(saysAlreadyBuilt("הפיצ'ר כבר קיים"), true);
+  assert.equal(saysAlreadyBuilt("I could not find the file."), false);
+  assert.equal(saysAlreadyBuilt(undefined), false);
 });
