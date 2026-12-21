@@ -8,6 +8,9 @@
 .sd-removed { color: var(--live, #d0443a); }
 .sd-changed { color: var(--accent); }
 .sd-objects { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sd-branch { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sd-branch > .sd-objects { margin-inline-start: 4px; padding-inline-start: 7px; border-inline-start: 1px solid var(--border); }
+.sd-select { min-height: 44px; text-align: start; }
 .sd-obj { border: 1px solid var(--border, rgba(127,127,127,.3)); border-inline-start-width: 3px; border-radius: 8px; padding: 6px var(--sp-2); min-width: 0; }
 .sd-obj.sd-added { border-inline-start-color: #2e9d57; color: inherit; }
 .sd-obj.sd-removed { border-inline-start-color: var(--live, #d0443a); color: inherit; }
@@ -23,9 +26,11 @@
 .sd-new { color: #2e9d57; text-decoration: none; }
 .sd-more { align-self: flex-start; }
 @media (max-width: 480px) {
+  .sd-branch > .sd-objects { margin-inline-start: 0; padding-inline-start: 4px; }
   .sd-props, .sd-props tbody, .sd-props tr, .sd-props th, .sd-props td { display: block; width: auto; }
   .sd-props th { padding: 2px 0 0; }
 }
+.sd-branch > .sd-objects[data-deep] { margin-inline-start: 0; padding-inline-start: 0; border: 0; }
 
 /* The top-down before/after plan of a level change: side by side, stacked below 480 px (a 390 px phone). */
 .sd-plan { display: flex; flex-wrap: wrap; gap: var(--sp-2); }

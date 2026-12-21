@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { sceneCounts, type SceneDiff, type SceneObjectChange, type ScenePlan } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
+import { api } from "./api";
+import { diffBranches } from "./scene-surface";
 import "./scene-diff.css";
 
 /*
@@ -67,9 +69,69 @@ function PlanPicture({ plan }: { plan: ScenePlan }) {
  */
 export function SceneDiffCard({ diff }: { diff: SceneDiff }) {
   const [all, setAll] = useState(false);
+  const [selection, setSelection] = useState<{ object: SceneObjectChange; status: "pending" | "selected" | "missing" | "offline" }>();
   const c = sceneCounts(diff);
   const shown = all ? diff.objects : diff.objects.slice(0, FIRST);
   const [he, en] = ENGINE[diff.engine];
+  const select = async (object: SceneObjectChange) => {
+    setSelection({ object, status: "pending" });
+    const result = await api<{ selected: boolean }>("/api/unity/scene-selection", {
+      method: "POST", body: { name: object.name, scene: diff.scene },
+    }).then((r) => r.selected ? "selected" as const : "missing" as const, () => "offline" as const);
+    setSelection({ object, status: result });
+  };
+  const tree = (branches: ReturnType<typeof diffBranches<SceneObjectChange>>, depth = 0): ReactNode => (
+    <ul className="sd-objects" data-deep={depth > 8 || undefined}>
+      {[...branches.values()].map(({ label, children, objects }) => (
+        <li key={label} className="sd-branch">
+          {objects.length === 0 && <code className="sd-name" dir="ltr">{label}</code>}
+          {objects.map((o, i) => (
+            <div key={i} className={`sd-obj sd-${o.kind}`}>
+              <div className="sd-obj-head">
+                <span className="sd-kind">{kindText(o.kind)}</span>
+                <code className="sd-name" dir="ltr">{o.name.split("/").filter(Boolean).at(-1) ?? label}</code>
+                {o.type && <span className="muted small" dir="ltr">{o.type}</span>}
+                {diff.engine === "unity" && o.kind !== "added" && (
+                  <button type="button" className="link sd-select" disabled={selection?.status === "pending"}
+                    aria-label={`${L("בחירה ב-Unity", "Select in Unity")} · ${o.name}`} onClick={() => void select(o)}>
+                    {L("בחירה ב-Unity", "Select in Unity")}
+                  </button>
+                )}
+              </div>
+              {selection?.object === o && <p className="muted small" role="status" data-selection={selection.status}>{{
+                pending: L("בוחר אובייקט…", "Selecting object…"),
+                selected: L("האובייקט נבחר ב-Unity", "Object selected in Unity"),
+                missing: L("לא נמצאה התאמה יחידה בסצנה הפתוחה", "No unique match in the open scene"),
+                offline: L("לא ניתן היה לבחור. יש לפתוח את הפרויקט ב-Unity.", "Selection failed. Open the project in Unity."),
+              }[selection.status]}</p>}
+              {!!(o.components?.added?.length || o.components?.removed?.length) && (
+                <p className="sd-comps">
+                  {o.components?.added?.map((x) => <span key={`+${x}`} className="sd-chip sd-added" dir="ltr">+ {x}</span>)}
+                  {o.components?.removed?.map((x) => <span key={`-${x}`} className="sd-chip sd-removed" dir="ltr">− {x}</span>)}
+                </p>
+              )}
+              {o.props && o.props.length > 0 && (
+                <table className="sd-props">
+                  <tbody>
+                    {o.props.map((p) => (
+                      <tr key={p.name}>
+                        <th scope="row" dir="ltr">{p.name}</th>
+                        <td dir="ltr">
+                          {p.from !== undefined && <><del className="sd-old">{p.from}</del> <span aria-hidden="true">→</span> </>}
+                          <ins className="sd-new">{p.to}</ins>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          ))}
+          {children.size > 0 && tree(children, depth + 1)}
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <div className="sd-card" role="group" aria-label={L("מה ישתנה בסצנה", "What changes in the scene")}>
       <p className="sd-head">
@@ -82,38 +144,7 @@ export function SceneDiffCard({ diff }: { diff: SceneDiff }) {
         {c.removed > 0 && <li className="sd-removed">−{c.removed} {L("נמחקים", "removed")}</li>}
         {c.changed > 0 && <li className="sd-changed">~{c.changed} {L("משתנים", "changed")}</li>}
       </ul>
-      <ul className="sd-objects">
-        {shown.map((o, i) => (
-          <li key={`${o.name}-${i}`} className={`sd-obj sd-${o.kind}`}>
-            <div className="sd-obj-head">
-              <span className="sd-kind">{kindText(o.kind)}</span>
-              <code className="sd-name" dir="ltr">{o.name}</code>
-              {o.type && <span className="muted small" dir="ltr">{o.type}</span>}
-            </div>
-            {(o.components?.added?.length || o.components?.removed?.length) && (
-              <p className="sd-comps">
-                {o.components?.added?.map((x) => <span key={`+${x}`} className="sd-chip sd-added" dir="ltr">+ {x}</span>)}
-                {o.components?.removed?.map((x) => <span key={`-${x}`} className="sd-chip sd-removed" dir="ltr">− {x}</span>)}
-              </p>
-            )}
-            {o.props && o.props.length > 0 && (
-              <table className="sd-props">
-                <tbody>
-                  {o.props.map((p) => (
-                    <tr key={p.name}>
-                      <th scope="row" dir="ltr">{p.name}</th>
-                      <td dir="ltr">
-                        {p.from !== undefined && <><del className="sd-old">{p.from}</del> <span aria-hidden="true">→</span> </>}
-                        <ins className="sd-new">{p.to}</ins>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </li>
-        ))}
-      </ul>
+      {tree(diffBranches(shown))}
       {diff.objects.length > FIRST && (
         <button type="button" className="link sd-more" onClick={() => setAll(!all)}>
           {all ? L("פחות", "Show less") : L(`הצג את כל ה-${diff.objects.length}`, `Show all ${diff.objects.length}`)}

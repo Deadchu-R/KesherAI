@@ -7,7 +7,8 @@ import { spawn } from "node:child_process";
 import { homedir } from "node:os";
 import type WebSocket from "ws";
 import type { KesherServices } from "../services.js";
-import { sameFolder, type UnityCli } from "../unity-cli.js";
+import { readResult, sameFolder, type UnityCli } from "../unity-cli.js";
+import { SCENE_PRELUDE } from "../unity-edit-tools.js";
 import type { UnrealBridge } from "../unreal-bridge.js";
 import { isLocalRequest } from "../auth.js";
 import { editGraph } from "../graph-edit.js";
@@ -66,6 +67,48 @@ export async function unrealRoutes(app: FastifyInstance, s: KesherServices): Pro
  */
 export async function unityRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
   await editorRoutes(app, s, "unity");
+  app.post<{ Body: { name?: string; scene?: string } }>("/api/unity/scene-selection", async (req, reply) => {
+    const { name, scene = "" } = req.body ?? {};
+    if (typeof name !== "string" || !name.trim() || name.length > 300 || typeof scene !== "string" || scene.length > 300) {
+      return reply.code(400).send({ error: "An object path and optional scene path are required." });
+    }
+    const project = s.unity.activeProject;
+    if (!project) return reply.code(409).send({ error: "Choose a Unity project first." });
+    // Only fixed selection code runs in the Editor. User input travels as encoded data inside C# literals.
+    const decode = (value: string) => `System.Text.Encoding.UTF8.GetString(System.Convert.FromBase64String("${Buffer.from(value).toString("base64")}"))`;
+    const id = name.match(/^(?:#)?(-?\d+)$| #(-?\d+)$/);
+    const path = (id ? name.slice(0, id.index) : name).trim().replace(/^\/+/, "");
+    if (!path && !id) return reply.code(400).send({ error: "An object path or ID is required." });
+    const code = `${SCENE_PRELUDE}
+var scenePath = ${decode(scene)};
+var objectPath = ${decode(path)};
+var objectId = ${decode(id?.[1] ?? id?.[2] ?? "")};
+UnityEngine.GameObject match = null;
+foreach (var sc in kScenes) {
+  if (scenePath != "" && sc.path != scenePath) continue;
+  foreach (var root in sc.GetRootGameObjects()) foreach (var t in root.GetComponentsInChildren<UnityEngine.Transform>(true)) {
+    if (objectId != "" && t.gameObject.GetInstanceID().ToString() != objectId) continue;
+    if (objectPath != "" && PathOf(t) != objectPath) continue;
+    if (match != null) return "missing";
+    match = t.gameObject;
+  }
+}
+if (match == null) return "missing";
+UnityEditor.Selection.activeGameObject = match;
+UnityEditor.EditorGUIUtility.PingObject(match);
+return "selected";`;
+    try {
+      const output = await s.unity.cliRaw(["command", "script", "eval", "--project-path", project, "--result-only", "--timeout", "10", "--", code], 15_000);
+      const value = readResult(output.stdout);
+      const result = typeof value === "object" && value ? (value as { result?: unknown; success?: boolean }) : { result: value };
+      if (output.code === 0 && result.success !== false && (result.result === "selected" || result.result === "missing")) {
+        return { selected: result.result === "selected" };
+      }
+    } catch {
+      // A missing CLI and an editor that did not answer have the same UI recovery.
+    }
+    return reply.code(409).send({ error: "Open the chosen project in Unity to select the object." });
+  });
 }
 
 /**

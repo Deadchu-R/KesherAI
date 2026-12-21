@@ -1086,6 +1086,7 @@ Total: 13 lines (S 4, M 7, L 2). Rough cost for all of B: 400-500k tokens.
 - ✅ Command palette lists chats and projects; /archive instead of delete; day separators in long chats (LM Studio) (in code: chat-archive.ts, pages/ArchivedPage.tsx, CommandPalette.tsx)
 
 ## Backlog 11 – Game engines
+- 🔨 GE-28 The scene diff approval card groups changed objects by hierarchy and can select and ping existing objects in the open Unity editor. `node --conditions=source --import tsx packages/core/src/scene-layout-cli.ts <unity-to-unreal|unreal-to-unity> <input-file|->` writes layout to stdout. It converts Unity text scenes and Unreal stand-in actor JSON, preserving hierarchy and local transforms. Assets, components and unresolved prefab internals are outside the layout format. ⬜ Unreal actor selection and the viewport confirmation overlay depend on CD-5. Unity selection still needs a live editor check, and rendering the `SceneDiffUnity` phone board requires a built app.
 - ✅ Unity: Test button that enters Play mode and reports result and console (in code: unity-test.ts)
 - ✅ Unity: checkpoint and rollback before every agent edit (4c3f6da)
 - ✅ Unity: reconnect after a domain reload; show "waiting for Unity" and retry the command (f13881b)
