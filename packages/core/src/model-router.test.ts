@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decideModel, defaultStrengths, NeedClassifier, needByWords, nextSticky, parseNeed, STICKY_TURNS, type DecideInput, type RouteCandidate } from "./model-router.js";
+import { decideModel, defaultStrengths, NeedClassifier, needByWords, NOT_CHAT, nextSticky, parseNeed, STICKY_TURNS, type DecideInput, type RouteCandidate } from "./model-router.js";
 
 const QWEN: RouteCandidate = { id: "llamacpp/Qwen3.6-27B-Q4_K_M", name: "Qwen3.6-27B", where: "local", strengths: ["tools", "code"], ready: true };
 const DICTA: RouteCandidate = { id: "llamacpp/DictaLM-3.0-24B-Q4_K_M", name: "DictaLM-3.0-24B", where: "local", strengths: ["hebrew"], ready: false, loadSec: 16 };
@@ -112,4 +112,9 @@ test("stickiness: the choice holds for the next turns of the task, then ends", (
   assert.equal(p.modelId, QWEN.id);
   assert.equal(nextSticky(sticky, p, true)?.modelId, QWEN.id);
   assert.equal(nextSticky({ modelId: DICTA.id, left: 1 }, { modelId: DICTA.id, why: "general", swap: false }, false), undefined);
+});
+
+test("NOT_CHAT follows isTextModelId: base and non-text models are refused, chat models pass", () => {
+  for (const id of ["gemini/imagen-4.0", "x/gemini-live-2.5-flash", "x/tts-1", "mistral/mistral-embed", "x/starcoder2-15b", "x/llama-3-base"]) assert.equal(NOT_CHAT.test(id), true, id);
+  for (const id of ["gemini/gemini-2.5-flash", "mistral/devstral-small-latest", "x/deliver-chat"]) assert.equal(NOT_CHAT.test(id), false, id);
 });

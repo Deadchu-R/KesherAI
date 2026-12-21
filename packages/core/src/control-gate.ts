@@ -10,6 +10,7 @@ import { CONTROL_APPROVAL_MS, ControlLog, actionClassOf, controlKindOf, decideCo
 import type { ControlReviewer } from "./control-reviewer.js";
 import { isCardLabel } from "./secret-fields.js";
 import { userOnlyApproval } from "./hub-approvals.js";
+import { HUMAN_YIELD_REASON } from "./human-yield.js";
 
 /** Where a call acts, as its tool knows it. */
 export interface ControlTarget {
@@ -36,6 +37,10 @@ export interface ControlTarget {
   monitor?: () => Promise<number | undefined>;
   /** A PNG of the target cut from a screenshot, for the card (only made when the card is shown). */
   crop?: () => Promise<Buffer | undefined>;
+  /** Computer calls: whether the person used the mouse or keyboard since the agent's last input (human-yield.ts). */
+  human?: () => Promise<boolean>;
+  /** Computer calls: the person answered the yield card; their next moments of input are not a new take-over. */
+  humanResume?: () => void;
 }
 
 const INFO = Symbol("controlInfo");
@@ -105,6 +110,16 @@ export function gateControlTools(tools: AgentTool[], d: ControlGateDeps): AgentT
       const taskSites = [...new Set([...namedSites, ...d.sites])];
       const mustAsk = t.askFirst?.(input);
       const always = gi.always || where.granted === true;
+      // The person took the mouse or keyboard during the run (r-20261201-216): this step does not run; the chat shows
+      // "Waiting for you to take over" until they press Continue, instead of fighting them for the cursor.
+      if (kind === "computer" && action !== "read" && where.human && (await where.human().catch(() => false))) {
+        const hy = { kind: "human" as const, reason: HUMAN_YIELD_REASON, desktop: true as const };
+        const label = app ?? "this computer";
+        const answer = ctx.handOver ? await ctx.handOver(takeoverQuestion(hy, label), { wall: "login", site: label, browser: "pane", takeover: "human", ...(app ? { app } : {}) }).catch(() => "cancel") : undefined;
+        where.humanResume?.();
+        d.log.add({ chatId: d.chatId, ...(gi.helper ? { helper: gi.helper } : {}), kind, tool: t.spec.name, decision: "deny", by: "policy", reason: `Take-over: ${HUMAN_YIELD_REASON}${answer === undefined ? "" : ` (${answer})`}` });
+        return { action: "deny", reason: takeoverResult(hy, answer) };
+      }
       const dec = decideControl({ kind, tool: t.spec.name, action, ...(site ? { site } : {}), ...(where.url ? { url: where.url } : {}), ...(app ? { app } : {}), ...(gi.helper ? { helper: gi.helper } : {}), always, taskSites, namedSites, ...(mustAsk ? { mustAsk } : {}), plan: gi.plan, ...(where.target ? { target: where.target } : {}), ...(where.window ? { window: where.window } : {}), ...(typeof input.keys === "string" ? { keys: input.keys } : {}) }, s);
       const entry = { chatId: d.chatId, ...(gi.helper ? { helper: gi.helper } : {}), kind, tool: t.spec.name, ...(site ? { site } : {}), ...(app ? { app } : {}), ...(where.target ? { target: where.target } : {}) };
       // Reading is not logged as a decision (the activity strip has it); everything else is.

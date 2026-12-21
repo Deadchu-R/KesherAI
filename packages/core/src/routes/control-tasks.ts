@@ -53,8 +53,8 @@ export async function controlTaskRoutes(app: FastifyInstance, s: KesherServices)
     return t ?? reply.code(404).send({ error: "No such computer task (only the last 20 are kept, until KesherAI restarts)." });
   });
 
+  // Stop is never refused to a request that passed the remote auth hook (a phone using the shared token is not a "paired device", but must still be able to stop).
   app.post<{ Params: { id: string } }>("/api/control/tasks/:id/stop", async (req, reply) => {
-    if (!verifiedBy(req)) return reply.code(403).send(refuse);
     return tasks.stop(req.params.id) ? { ok: true } : reply.code(409).send({ error: "That task is not running." });
   });
 
@@ -84,6 +84,8 @@ export function buildControlTasks(s: KesherServices): ControlTasks {
     allow: (id, a) => s.computer.allow(id, a),
     front: () => s.computer.foregroundNow(),
     watch: (w) => s.computer.watch(w),
+    human: () => s.computer.humanActive(),
+    humanResume: () => s.computer.humanResume(),
     notifyUnseen: () => {
       if (!s.config.notifications.waiting) return;
       const english = s.notifier.lang() === "en";

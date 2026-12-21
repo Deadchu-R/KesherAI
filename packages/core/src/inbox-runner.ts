@@ -23,7 +23,7 @@ import { DispatchAsk, measureDispatch, type DispatchMeasure } from "./dispatch-a
 import { DispatchLog, DispatchRuns, runRowOf } from "./dispatch-runs.js";
 import type { AskJson } from "./tool-router.js";
 import type { RunNoteKind } from "./run-notify.js";
-import { cleanupWorktrees, type CleanupResult } from "./worktree-cleanup.js";
+import { cleanupWorktrees, recoverWorktree, type CleanupResult, type RecoverResult } from "./worktree-cleanup.js";
 import { createSessionWorktree, excludeWorktrees, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, type Git } from "./session-worktrees.js";
 import { isOwnWorktree, type GitText } from "./worktree-guard.js";
 import { WorktreePool, worktreePerfLine } from "./worktree-pool.js";
@@ -6710,6 +6710,25 @@ export class TaskInbox {
       now: this.now(),
       onRemove: (i) => void this.d.usage?.append({ level: "info", executor: "inbox", event: "cleanup", why: `Removed ${i.reason} worktree ${basename(i.path)}${i.branch ? ` (${i.branch})` : ""} (asked in chat).` }),
     });
+  }
+
+  /**
+   * The chat's worktree recovery: a branch that still exists gets a folder again (worktree-cleanup.ts
+   * `recoverWorktree`); a folder an open task or the pool uses is never touched.
+   *
+   * @param branch - The branch to give a worktree.
+   */
+  async recoverForChat(branch: string): Promise<RecoverResult> {
+    const open = new Set<InboxStatus>(["running", "needs-approval", "waiting", "queued", "deferred-quota"]);
+    const ids = this.saved.tasks.filter((t) => open.has(t.status)).map((t) => `-${t.id}-`);
+    const git = async (cwd: string, args: string[]) => {
+      const r = await this.d.git(cwd, args);
+      if (r.code) throw new Error(r.out.trim());
+      return r.out;
+    };
+    const r = await recoverWorktree(this.repo(), git, branch, { isBusy: (p) => ids.some((id) => `-${basename(p)}-`.includes(id)) || this.pool.isBusy(p) });
+    if (r.ok) void this.d.usage?.append({ level: "info", executor: "inbox", event: "cleanup", why: `Recovered worktree ${basename(r.path ?? "")} (${r.branch}, asked in chat).` });
+    return r;
   }
 
   private async sweepNow(): Promise<string[]> {

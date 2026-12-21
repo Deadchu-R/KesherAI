@@ -4,6 +4,8 @@ import {
   CURSOR_MOVE_MS,
   OVERLAY_INITIAL,
   overlayCursorAt,
+  overlayPhaseLabel,
+  overlayPhaseOf,
   overlayReduce,
   type OverlayState,
 } from "./overlay-state.js";
@@ -99,4 +101,23 @@ test("overlay: overlayCursorAt eases linearly inside the plan and snaps at its e
   assert.deepEqual(overlayCursorAt(s, CURSOR_MOVE_MS + 999), at(100, 0));
   const noPlan = overlayReduce(OVERLAY_INITIAL, { type: "step-start", caption: "b" });
   assert.equal(overlayCursorAt(noPlan, 10), null, "no target and no plan: nothing to draw");
+});
+
+test("overlayPhaseOf: maps step actions to a phase, waiting wins", () => {
+  assert.equal(overlayPhaseOf("click"), "clicking");
+  assert.equal(overlayPhaseOf("invoke"), "clicking");
+  assert.equal(overlayPhaseOf("type"), "typing");
+  assert.equal(overlayPhaseOf("key"), "typing");
+  assert.equal(overlayPhaseOf("scroll"), "moving");
+  assert.equal(overlayPhaseOf("look"), "idle");
+  assert.equal(overlayPhaseOf(undefined), "idle");
+  assert.equal(overlayPhaseOf("ask"), "waiting");
+  assert.equal(overlayPhaseOf("click", true), "waiting");
+});
+
+test("overlayPhaseLabel: Hebrew and English, empty for idle", () => {
+  assert.equal(overlayPhaseLabel("typing").he, "מקליד");
+  assert.equal(overlayPhaseLabel("waiting").en, "waiting for you");
+  assert.equal(overlayPhaseLabel("idle").he, "");
+  assert.equal(overlayPhaseLabel(undefined).en, "");
 });

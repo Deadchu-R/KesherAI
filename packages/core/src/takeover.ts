@@ -8,8 +8,8 @@
 import { secretFieldKind } from "./browser-signin.js";
 import { isCardLabel } from "./secret-fields.js";
 
-/** Why a step is handed to the user: a sign-in, a payment / checkout, or a final submit button. */
-export type TakeoverKind = "login" | "payment" | "submit";
+/** Why a step is handed to the user: a sign-in, a payment / checkout, a final submit button, or the person took the mouse or keyboard (human-yield.ts). */
+export type TakeoverKind = "login" | "payment" | "submit" | "human";
 
 /** One browser step, as the take-over check sees it. */
 export interface TakeoverStep {
@@ -106,7 +106,7 @@ export function classifyTakeover(step: TakeoverStep): TakeoverDecision | undefin
 /** The card's one line (notifications, the log), in English; the card shows its own Hebrew / English words. * @param monitor - The monitor's number (1, 2, 3…) the window is on, when the computer has several.
  */
 export function takeoverQuestion(d: TakeoverDecision, site: string, monitor?: number): string {
-  return `Waiting for you to take over on ${site}${monitor ? ` (on monitor ${monitor})` : ""}: ${d.kind === "login" ? "sign in" : d.kind === "payment" ? "do the payment step" : "press the final button"} yourself, then press Continue.`;
+  return `Waiting for you to take over on ${site}${monitor ? ` (on monitor ${monitor})` : ""}: ${d.kind === "login" ? "sign in" : d.kind === "payment" ? "do the payment step" : d.kind === "human" ? "finish what you are doing" : "press the final button"} yourself, then press Continue.`;
 }
 
 /**
@@ -120,6 +120,8 @@ export function takeoverResult(d: TakeoverDecision, answer: string | undefined):
   const work = d.desktop ? "computer" : "browser";
   const head = `TAKE-OVER: ${d.reason} Your command did not run and nothing was typed or clicked.`;
   if (answer === undefined) return `${head} Stop the ${work} work here: tell the user which step is waiting for them and ask them to tell you when it is done.`;
+  if (d.kind === "human" && answer.startsWith("continue")) return `${head} The user is done with the mouse and keyboard and gives the computer back: take a new screenshot (computer_screenshot), since the screen may have changed, and go on from what it shows (do this step again if it is still needed).`;
+  if (d.kind === "human" && answer !== "(timed out)") return `${head} The user keeps the computer: stop the computer work, tell the user where you stopped, and ask them to tell you when to go on.`;
   if (answer === "continue:auto") return `${head} The ${d.desktop ? "window" : "page"} moved on by itself (the user did the step): read the ${d.desktop ? "screen again (computer_screenshot)" : "page again (browser_snapshot or browser_read)"} and go on from what it shows. Do not repeat this step.`;
   if (answer.startsWith("continue")) return `${head} The user took over and says they are done: read the ${d.desktop ? "screen again (computer_screenshot)" : "page again (browser_snapshot or browser_read)"} and go on from what it shows. Do not repeat this step.`;
   if (answer === "(timed out)") return `${head} The user did not take over within 10 minutes. Stop the ${work} work, tell the user where you stopped, and ask them to tell you when they have done this step.`;

@@ -25,6 +25,7 @@ import { displaySource } from "./displays.js";
 import { addonFile } from "./native-capture.js";
 import { controlBar } from "./control-bar.js";
 import { agentOverlay } from "./agent-overlay.js";
+import { syncEscHotkey, type EscStatus } from "./esc-abort.js";
 import { automationSwitches } from "./user-agent.js";
 import { connectComputer, forgetComputer, listComputers, openComputer } from "./computers.js";
 import { WORKER_PORT, workerHost } from "./worker.js";
@@ -1217,6 +1218,13 @@ function setupTray(coreUrl: string): void {
     }
   };
   setInterval(() => void poll(), 4000);
+  // Esc stops computer control (esc-abort.ts): held only while it acts, let go while the agent presses Esc itself.
+  const escLoop = async () => {
+    const st = await fetch(`${base}/api/computer/esc`, { signal: AbortSignal.timeout(2000) }).then((r) => (r.ok ? (r.json() as Promise<EscStatus>) : undefined)).catch(() => undefined);
+    const held = syncEscHotkey(globalShortcut, st, () => post("/api/computer/esc"));
+    setTimeout(() => void escLoop(), held || st?.active ? 250 : 1500);
+  };
+  void escLoop();
 }
 
 /**

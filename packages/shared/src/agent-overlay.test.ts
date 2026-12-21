@@ -98,3 +98,11 @@ test("cursorNear: inside the window grown by the margin, not beyond it", () => {
   assert.equal(cursorNear({ x: 160, y: 140 }, r, 28), true);
   assert.equal(cursorNear({ x: 200, y: 140 }, r, 28), false);
 });
+
+test("agentOverlayView: a computer run's phase reaches its row; idle is left out", () => {
+  const run = { kind: "computer" as const, id: "c1", title: "t", executor: "Gemini", startedAt: 0 };
+  const f = (phase?: "idle" | "typing") => ({ enabled: true, paused: false, runs: [{ ...run, ...(phase ? { phase } : {}) }] });
+  assert.equal(agentOverlayView(f("typing"), 1000).rows[0]?.phase, "typing");
+  assert.equal(agentOverlayView(f("idle"), 1000).rows[0]?.phase, undefined);
+  assert.equal(agentOverlayView(f(), 1000).rows[0]?.phase, undefined);
+});

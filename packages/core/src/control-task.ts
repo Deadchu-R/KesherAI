@@ -19,6 +19,7 @@
  * instructions. Every step is written to main.log without personal paths.
  */
 import { randomUUID } from "node:crypto";
+import { overlayPhaseOf, type OverlayPhase } from "@kesher/shared";
 import type { AgentTool, ToolContext } from "@kesher/agent";
 import { decodePng } from "./gif.js";
 import { encodeJpeg } from "./jpeg.js";
@@ -68,6 +69,10 @@ export interface ControlTaskHost {
   changed?(): void;
   /** Notifies the owner when a waiting bubble has gone unseen for ten seconds. */
   notifyUnseen?(): void;
+  /** Whether the person used the mouse or keyboard since the task's last input (human-yield.ts); the task then waits for them. */
+  human?(): Promise<boolean>;
+  /** The person gave the computer back: the next input of theirs counts again. */
+  humanResume?(): void;
 }
 
 /** One step as screens show it. */
@@ -108,6 +113,8 @@ export interface ControlTaskView {
     cursor?: { x: number; y: number };
     /** Yes/no confirmation waiting for the user. */
     bubble?: { id: string; text: string; pending: boolean };
+    /** What the task does now (moving, clicking, typing, waiting for you); absent = between steps. */
+    phase?: OverlayPhase;
   };
 }
 
@@ -332,7 +339,7 @@ export class ControlTasks {
     r.view.question = question.slice(0, 600);
     const caption = r.view.overlay?.caption ?? "";
     const bubble = { id: randomUUID(), text: r.view.question, pending: true };
-    r.view.overlay = { caption, bubble };
+    r.view.overlay = { caption, bubble, phase: "waiting" };
     this.host.log(scrubLog(`[computer-task] ${r.view.id} needs you: ${question}`));
     void this.lastShot(r);
     this.host.changed?.();
@@ -387,6 +394,7 @@ export class ControlTasks {
     };
     const add = (step: Omit<ControlTaskStep, "n">) => {
       r.view.steps.push({ n: r.view.step, ...step });
+      if (r.view.overlay?.phase) r.view.overlay = { ...r.view.overlay, phase: "idle" };
       if (r.view.steps.length > 60) r.view.steps.splice(0, r.view.steps.length - 60);
       this.host.log(scrubLog(`[computer-task] ${r.view.id} step ${r.view.step}: ${step.action}${step.ok ? "" : " (refused or failed)"} — ${step.note}`));
       this.host.changed?.();
@@ -502,7 +510,7 @@ export class ControlTasks {
         }
         badAnswers = 0;
         const note = (step.note ?? "").slice(0, 200);
-        r.view.overlay = { caption: note || (step.do === "ask" ? "" : describe(step)) };
+        r.view.overlay = { caption: note || (step.do === "ask" ? "" : describe(step)), phase: overlayPhaseOf(step.do) };
         // 4. Steps without an action.
         if (step.do === "done") {
           add({ action: "done", note: step.summary ?? "", ok: true, ...(thumb ? { shotThumb: thumb } : {}) });
@@ -581,6 +589,17 @@ export class ControlTasks {
             history.push(`${r.view.step}. The owner said no to ${describe(step, target)}: ${a}`);
             continue;
           }
+        }
+        // The person took the mouse or keyboard (human-yield.ts): nothing is sent until they answer; then a new picture.
+        if (this.host.human && (await this.host.human().catch(() => false))) {
+          const t0 = this.now();
+          const a = await this.ask(r, "You used the mouse or keyboard, so the task paused and sent nothing. Answer when you are done and it may go on (it takes a new picture first), or tell it what to do instead.");
+          deadline += this.now() - t0;
+          this.host.humanResume?.();
+          wantLook = true;
+          lastSig = undefined;
+          history.push(`${r.view.step}. The owner used the computer themselves; ${describe(step, target)} was not sent. Owner: ${a}`);
+          continue;
         }
         // 6. Act.
         try {

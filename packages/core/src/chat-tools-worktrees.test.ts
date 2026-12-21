@@ -7,7 +7,7 @@ const result = (dryRun: boolean): CleanupResult => ({ at: 1, dryRun, kept: 2, re
 
 test("worktree_cleanup: previews by default, removes only on action clean, and asks first only then", async () => {
   const calls: boolean[] = [];
-  const [tool] = worktreeChatTools({ cleanup: async (dry) => (calls.push(dry), result(dry)) });
+  const [tool] = worktreeChatTools({ cleanup: async (dry) => (calls.push(dry), result(dry)), recover: async (b) => ({ ok: true, branch: b, path: "/w/r", from: "local" }) });
   assert.equal(tool!.askFirst?.({}), undefined);
   assert.equal(tool!.askFirst?.({ action: "preview" }), undefined);
   assert.match(tool!.askFirst?.({ action: "clean" }) ?? "", /Remove the merged/);
@@ -19,4 +19,12 @@ test("worktree_cleanup: previews by default, removes only on action clean, and a
 
 test("worktree_cleanup: nothing to clean", () => {
   assert.match(cleanupText({ at: 1, dryRun: true, kept: 3, removed: [] }), /^Nothing to clean: 3 worktrees kept/);
+});
+
+test("worktree_cleanup: recover asks first, needs a branch and reports the result", async () => {
+  const [tool] = worktreeChatTools({ cleanup: async (d) => result(d), recover: async (b) => (b === "gone" ? { ok: false, branch: b, reason: "the branch no longer exists" } : { ok: true, branch: b, path: "/w/r", from: "remote" }) });
+  assert.match(tool!.askFirst?.({ action: "recover", branch: "task/x" }) ?? "", /task\/x/);
+  assert.match((await tool!.run({ action: "recover", branch: "task/x" }, {} as never)).output, /^Recovered task\/x \(from remote\) into \/w\/r/);
+  assert.match((await tool!.run({ action: "recover", branch: "gone" }, {} as never)).output, /^Not recovered \(gone\): the branch no longer exists/);
+  await assert.rejects(tool!.run({ action: "recover" }, {} as never), /branch is required/);
 });

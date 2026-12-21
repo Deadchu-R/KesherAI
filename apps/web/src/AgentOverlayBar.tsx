@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { agentBarOn, agentOverlayView, overlayMode, type AgentOverlayFrame, type OverlayMode } from "@kesher/shared";
+import { agentBarOn, agentOverlayView, overlayMode, overlayPhaseLabel, type AgentOverlayFrame, type OverlayMode } from "@kesher/shared";
 import { api } from "./api";
 import { startPolling } from "./poll";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { useAppearance } from "./appearance";
 import { OPEN_WINDOW_SELECTOR, readAgentBarMode, writeAgentBarMode } from "./agent-bar-state";
+import { AgentPill } from "./AgentPill";
 import "./agent-overlay.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -87,11 +88,7 @@ export function AgentOverlayBar() {
   return (
     <section className={`ao-bar${min ? " ao-min" : ""}`} role="status" aria-label={head}>
       <div className="ao-top">
-        <button type="button" className="ao-head" aria-expanded={!min} onClick={toggle} aria-label={`${head}: ${min ? L("הרחב", "Expand") : L("מזער", "Minimize")}`}>
-          <span className="ao-dot" aria-hidden="true" />
-          <span className="ao-count" dir="auto">{head}</span>
-          <span className="ao-chev" aria-hidden="true">{min ? "▴" : "▾"}</span>
-        </button>
+        <AgentPill status={view.waiting > 0 ? "waiting" : "working"} label={head} count={view.rows.length + view.more} expanded={!min} onToggle={toggle} />
         <button type="button" className="ao-shrink" onClick={() => choose("dot")} aria-label={L("הקטן לנקודה", "Shrink to a dot")} title={L("הקטן לנקודה", "Shrink to a dot")}>–</button>
       </div>
       {!min && (
@@ -101,7 +98,7 @@ export function AgentOverlayBar() {
               <span className="ao-dot" aria-hidden="true" />
               <span className="ao-txt">
                 <span className="ao-t" dir="auto">{r.title}</span>
-                <span className="ao-meta small muted"><bdi>{r.executor}</bdi> · <bdi>{r.elapsed}</bdi></span>
+                <span className="ao-meta small muted"><bdi>{r.executor}</bdi> · <bdi>{r.elapsed}</bdi>{r.phase && <> · <span className="ao-phase">{L(overlayPhaseLabel(r.phase).he, overlayPhaseLabel(r.phase).en)}</span></>}</span>
               </span>
               <button type="button" className="ao-stop" onClick={() => act("/api/agent-overlay/stop", { kind: r.kind, id: r.id })} aria-label={`${L("עצור", "Stop")}: ${r.title}`}>■ {L("עצור", "Stop")}</button>
             </div>

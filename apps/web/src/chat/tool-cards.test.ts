@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { callDuration, errorLine, formatDuration, groupCalls, groupTitle, maskSecrets, paramSummary, prettyOutput, searchHits, toolInfo, toolLabel, travelTable } from "./tool-cards.js";
+import { callDuration, errorLine, formatDuration, groupCalls, groupTitle, maskSecrets, paramSummary, prettyOutput, securityNote, searchHits, toolInfo, toolLabel, travelTable } from "./tool-cards.js";
 
 test("known tools have a friendly name in both languages, unknown ones keep their raw name", () => {
   assert.equal(toolLabel("web_search", true), "חיפוש ברשת");
@@ -106,4 +106,10 @@ test("a travel search result reads into a table; errors and the no-key line do n
   assert.deepEqual(t.foot, ["Cheapest: ₪1,170. Search only: KesherAI does not book or pay."]);
   assert.equal(travelTable("Travel search needs a free key: add one in Settings › Travel (Amadeus Self-Service or Duffel)."), undefined);
   assert.equal(travelTable("Error: to must be a 3-letter airport code"), undefined);
+});
+
+test("securityNote: reads the note KesherAI puts before an instruction file, and only at the start", () => {
+  assert.equal(securityNote("[KesherAI security note: 3 hidden characters were removed from AGENTS.md. Tell the user about this once.]\n[Project rules]\nbody"), "3 hidden characters were removed from AGENTS.md.");
+  assert.equal(securityNote("plain output"), undefined);
+  assert.equal(securityNote("text\n[KesherAI security note: x. Tell the user about this once.]"), undefined);
 });

@@ -14,6 +14,7 @@
  * Only one big model fits on the card at a time and a swap costs ~16 s plus a cold prompt cache, which is why the
  * policy leans so hard toward the loaded model; cloud routers (OpenRouter Auto, NotDiamond) have no such cost.
  */
+import { isTextModelId } from "@kesher/shared";
 import type { AskJson } from "./tool-router.js";
 
 /** What a model is good at (Settings › Models › Auto). */
@@ -301,5 +302,5 @@ export class NeedClassifier {
   }
 }
 
-/** Cloud model ids that are not for chat (pictures, speech, embeddings): never an Auto pick. */
-export const NOT_CHAT = /image|imagen|veo|tts|embed|audio|live|whisper|dall-?e|moderation|transcri|realtime/i;
+/** Cloud model ids that are not for chat (pictures, speech, embeddings, base models): never an Auto pick. */
+export const NOT_CHAT = { test: (id: string): boolean => !isTextModelId(id) };
