@@ -2347,6 +2347,22 @@ export class GeminiReader {
 
   private submitChain: Promise<unknown> = Promise.resolve();
 
+  /**
+   * An answer copied from the Gemini app on the owner's phone (gemini-phone.ts). It goes through the same save as a
+   * connector report (research file, RESEARCH_LOG entry, prompt marked done), labelled as from the phone.
+   *
+   * @param id - The prompt's id.
+   * @param answer - The answer text read from the phone.
+   * @returns The saved research's file, when there is one.
+   */
+  async savePhoneAnswer(id: number, answer: string): Promise<string | undefined> {
+    await this.load();
+    const r = this.saved.requests[String(id)];
+    if (!r) throw new Error("No such prompt.");
+    const sub: ResearchSubmission = { title: `KesherAI#${id}: ${r.topic}`.slice(0, 200), report_markdown: `_From the Gemini app on the phone._\n\n${answer}`, sources: [], tasks: [], research_id: String(id) };
+    return (await this.submitted(sub)).file;
+  }
+
   private async saveSubmitted(sub: ResearchSubmission): Promise<{ saved: boolean; title: string; file?: string }> {
     await this.load();
     const key = await researchKey(sub);

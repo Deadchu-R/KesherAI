@@ -7,6 +7,7 @@ import type { FastifyInstance } from "fastify";
 import type { GeminiReader } from "../gemini-reader.js";
 import type { HubClient } from "../hub-client.js";
 import { isLocalRequest } from "../auth.js";
+import { adbDriver, PhoneRunner } from "../gemini-phone.js";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { LIBRARY_ID, libraryEntry, linkedTasks, reportParts, reportTasks, tasksInInbox, type InboxLite, type LibraryEntry } from "../research-status.js";
@@ -52,6 +53,28 @@ export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiRea
     if (action === "revoke" || r.url) await reader.connectorAddress(action === "revoke" ? undefined : r.url).catch(() => undefined);
     reply.header("cache-control", "no-store");
     return r;
+  });
+  // Sends one simple research to the Gemini app on the phone (gemini-phone.ts): one at a time, steps visible in GET.
+  // The phone app, the PC and the hub all call this; it answers at once and the run goes on.
+  const phone = new PhoneRunner({
+    driver: adbDriver(),
+    pick: async (id) => {
+      const { prompts } = await reader.promptList();
+      return prompts.find((p) => p.status === "not-sent" && p.kind === "research" && !p.deep && (id === undefined || p.id === id));
+    },
+    save: (id, text) => reader.savePhoneAnswer(id, text),
+  });
+  app.get("/api/gemini-reader/phone-run", async () => ({ run: phone.status() ?? null }));
+  app.post<{ Body: { id?: unknown } }>("/api/gemini-reader/phone-run", async (req, reply) => {
+    const raw = req.body?.id;
+    const id = raw === undefined ? undefined : Number(raw);
+    if (id !== undefined && (!Number.isInteger(id) || id <= 0)) return reply.code(400).send({ error: "Bad prompt id." });
+    try {
+      void phone.start(id).catch(() => undefined);
+    } catch (e) {
+      return reply.code(409).send({ error: (e as Error).message });
+    }
+    return reply.code(202).send({ ok: true });
   });
   app.get("/api/gemini-reader", async () => reader.view());
   app.put<{ Body: unknown }>("/api/gemini-reader", async (req) => reader.configure(req.body));
