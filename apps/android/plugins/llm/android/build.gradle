@@ -46,5 +46,8 @@ dependencies {
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2"
     // ProcessLifecycleOwner (the background guard in KesherLlmPlugin: no generation while the app is in the background).
     implementation "androidx.lifecycle:lifecycle-process:2.8.7"
+    // Encrypted AppMemory and pairing storage (SealedStore.kt): Jetpack DataStore sealed by a Tink AEAD, same versions as the watch.
+    implementation "com.google.crypto.tink:tink-android:1.17.0"
+    implementation "androidx.datastore:datastore:1.1.1"
     implementation "androidx.core:core:${project.hasProperty('androidxCoreVersion') ? rootProject.ext.androidxCoreVersion : '1.15.0'}"
 }
