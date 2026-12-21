@@ -100,6 +100,7 @@ export * from "./ask-answers.js";
 export * from "./phone-route-label.js";
 export * from "./schedule.js";
 export * from "./schedule-uses.js";
+export * from "./schedule-slots.js";
 export * from "./watch-status.js";
 export * from "./task-inbox.js";
 export * from "./text-models.js";
