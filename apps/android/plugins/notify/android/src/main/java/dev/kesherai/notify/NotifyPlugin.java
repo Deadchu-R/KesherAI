@@ -249,7 +249,8 @@ public class NotifyPlugin extends Plugin {
         }
         secure(call, true, v -> {
             if (at < pcAt()) return null; // an older snapshot than the newest seen (replay): refused
-            return SecureStore.put(getContext(), "providers_pc", json) && SecureStore.put(getContext(), "providers_pc_at", String.valueOf(at)) ? new com.getcapacitor.JSObject() : null;
+            // The time first: if the second write fails, an old snapshot is left under a newer tombstone, never the reverse.
+            return SecureStore.put(getContext(), "providers_pc_at", String.valueOf(at)) && SecureStore.put(getContext(), "providers_pc", json) ? new com.getcapacitor.JSObject() : null;
         });
     }
 

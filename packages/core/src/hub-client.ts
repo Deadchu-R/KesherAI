@@ -832,7 +832,17 @@ export class HubClient {
     if (on) {
       // The owner turned it on: the phones they see now are the approved recipients (id and public key).
       const marked = (this.s.providerPhones ??= []);
-      for (const d of this.presence) if (d.kind === "phone" && d.id !== this.s.deviceId && d.publicKey && !marked.some((m) => m.id === d.id) && marked.length < 20) marked.push({ id: d.id, publicKey: d.publicKey });
+      for (const d of this.presence) {
+        if (d.kind !== "phone" || d.id === this.s.deviceId || !d.publicKey) continue;
+        // The same id with a new key (a reinstall): keys never went there on their own; turning the switch off and on is
+        // the owner's go-ahead, so the stale marker goes and the current key is recorded.
+        const stale = marked.findIndex((m) => m.id === d.id && m.publicKey !== d.publicKey);
+        if (stale >= 0) {
+          marked.splice(stale, 1);
+          this.providersSent.delete(d.id);
+        }
+        if (!marked.some((m) => m.id === d.id) && marked.length < 20) marked.push({ id: d.id, publicKey: d.publicKey });
+      }
     }
     await this.deps.persist();
     void this.sendProviders().catch(() => undefined);

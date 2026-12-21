@@ -1131,3 +1131,22 @@ test("phone providers: forgetting the pairing tells the phones that had keys fir
   assert.equal(x.sent().length, 2);
   assert.deepEqual(x.r.s.providerPhones, []);
 });
+
+test("phone providers: a reinstalled phone (same id, new key) gets nothing until the switch is turned off and on", async (t) => {
+  const x = await providersRig(t);
+  await x.r.client.setSendProviders(true);
+  await x.welcome([x.entry("dphone", x.phone.publicKey)]);
+  await wait(100);
+  assert.equal(x.sent().length, 1);
+  const fresh = await generateHubKeys(false);
+  await x.presenceFrame([x.entry("dphone", fresh.publicKey)]);
+  await wait(100);
+  assert.equal(x.sent().length, 1, "the new key is not sent to on its own");
+  await x.r.client.setSendProviders(false);
+  await wait(100);
+  assert.equal(x.sent().length, 1, "off sends no forget to the unapproved key");
+  await x.r.client.setSendProviders(true);
+  await wait(100);
+  assert.deepEqual(x.r.s.providerPhones.map((m: { publicKey: string }) => m.publicKey), [fresh.publicKey], "the current key is recorded");
+  assert.equal(x.sent().length, 2, "and the keys go to it");
+});

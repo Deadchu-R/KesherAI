@@ -241,6 +241,11 @@ export class HubDevice {
    */
   private async retryWipe(): Promise<void> {
     if (!(await get<boolean>("wipePending").catch(() => undefined))) return;
+    // Paired again since: the keys in the app now belong to the new pairing, so the old wipe must not run (flag dropped).
+    if (this.ident) {
+      await put("wipePending", undefined).catch(() => undefined);
+      return;
+    }
     const bridge = appProviders();
     if (!bridge || (await handToApp(bridge, undefined))) await put("wipePending", undefined).catch(() => undefined);
   }
@@ -870,7 +875,17 @@ export class HubDevice {
    * @param items - The checked providers.
    * @param at - When the PC sent them (ms).
    */
-  private async onProviders(from: string, items: HubProvider[], at: number): Promise<void> {
+  private onProviders(from: string, items: HubProvider[], at: number): Promise<void> {
+    // One at a time: two messages in flight must not both pass the `at` check and then write the older one last.
+    const run = this.providersQueue.then(() => this.onProvidersNow(from, items, at));
+    this.providersQueue = run.catch(() => undefined);
+    return run;
+  }
+
+  /** Tail of the onProviders chain. */
+  private providersQueue: Promise<void> = Promise.resolve();
+
+  private async onProvidersNow(from: string, items: HubProvider[], at: number): Promise<void> {
     const sender = this.presence.find((d) => d.id === from);
     if (sender ? sender.kind !== "pc" : !this.keptPcKeys[from]) return;
     // Only the PC pinned at the first providers message (its id and public key) may send or wipe; presence is hub-supplied,
@@ -881,6 +896,9 @@ export class HubDevice {
     // The newest `at` ever accepted is kept even after a wipe (the empty list too), so an old sealed message replayed later is refused.
     const last = (await get<number>("providersAt").catch(() => undefined)) ?? 0;
     if (typeof at !== "number" || !Number.isFinite(at) || at <= last) return;
+    // A time far ahead of this phone's clock would become the tombstone and lock every later snapshot out: refused.
+    // (Unpairing and pairing again clears providersAt, so a wrong pin is recoverable that way.)
+    if (at > Date.now() + 86_400_000) return;
     const old = await get<StoredProviders>("providers").catch(() => undefined);
     if (old && old.at > at) return;
     const id = this.ident;

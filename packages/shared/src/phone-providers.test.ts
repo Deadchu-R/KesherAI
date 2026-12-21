@@ -85,3 +85,14 @@ test("a wipe hands the message time to the app as the tombstone; an unpair wipe 
   await handToApp(bridge, undefined);
   assert.deepEqual(seen, [{ at: 77 }, undefined]);
 });
+
+test("only an https address at a known host is trusted; look-alike, userinfo, scheme-relative, http and port variants wait", () => {
+  const at = (baseUrl: string) => ({ ...(item("openrouter", 2) as object), id: "x", baseUrl }) as never;
+  const wait = (u: string, own: never[] = []) => unconfirmedPcProviders(own, { items: [at(u)], at: 1 }).length === 1;
+  for (const u of ["https://api.openai.com.evil.com/v1", "https://api.openai.com@evil.com/v1", "//evil.com/v1", "http://api.openai.com/v1", "https://api.openai.com:8443/v1", "not a url", "https://"]) {
+    assert.ok(wait(u), u);
+  }
+  assert.ok(!wait("https://api.openai.com/v1"));
+  const blank = [{ id: "b", type: "openai-compatible", name: "B", baseUrl: "", apiKey: "k" }] as never[];
+  assert.ok(wait("//evil.com/v1", blank), "an own provider with an empty address trusts nothing");
+});

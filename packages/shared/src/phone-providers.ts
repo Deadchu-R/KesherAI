@@ -93,25 +93,33 @@ export const KNOWN_PROVIDER_HOSTS: readonly string[] = [
   "integrate.api.nvidia.com", "ghostcli.cloud", "api.cloudflare.com", "api.sambanova.ai", "api.cohere.ai", "ollama.com", "api.groq.com", "api.anthropic.com",
 ];
 
-function hostOf(url: string | undefined): string {
+function parseUrl(url: string | undefined): { host: string; https: boolean } | undefined {
   try {
-    return url ? new URL(url).host.toLowerCase() : "";
+    const u = new URL(url ?? "");
+    return u.host ? { host: u.host.toLowerCase(), https: u.protocol === "https:" } : undefined;
   } catch {
-    return "";
+    return undefined;
   }
 }
 
 /**
- * The PC's lent providers that may not be used yet: an address that is neither a known provider host nor one the user's
- * own providers already use. (No address: the provider's default, fine.)
+ * The PC's lent providers that may not be used yet: an address that is neither a known provider host (over https) nor
+ * one the user's own providers already use. An address that cannot be parsed (or is scheme-relative, `//host/v1`) is
+ * unconfirmed too. (No address: the provider's default, fine.)
  *
  * @param own - The providers added on the phone.
  * @param pc - The PC's snapshot.
  * @returns The entries waiting for the user's confirmation.
  */
 export function unconfirmedPcProviders(own: readonly HubProvider[], pc: PcSnapshot | undefined): HubProvider[] {
-  const trusted = new Set([...KNOWN_PROVIDER_HOSTS, ...own.map((o) => hostOf(o.baseUrl))]);
-  return (pc?.items ?? []).filter((p) => p.baseUrl && !trusted.has(hostOf(p.baseUrl)));
+  const known = new Set(KNOWN_PROVIDER_HOSTS);
+  const mine = new Set(own.map((o) => parseUrl(o.baseUrl)?.host).filter((h): h is string => !!h));
+  return (pc?.items ?? []).filter((p) => {
+    if (!p.baseUrl) return false;
+    const u = parseUrl(p.baseUrl);
+    if (!u) return true;
+    return !((u.https && known.has(u.host)) || mine.has(u.host));
+  });
 }
 
 /**
