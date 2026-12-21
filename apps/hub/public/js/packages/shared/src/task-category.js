@@ -5,7 +5,7 @@
  * or {@link classifyCategory} (a keyword guess from its title, goal and source) when nothing says.
  */
 /** The categories, most important first. */
-export const TASK_CATEGORIES = ["0a", "0b", "0c", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "engines", "models", "editors", "study", "platform", "redesign", "future"];
+export const TASK_CATEGORIES = ["0a", "0b", "redesign", "0c", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "engines", "models", "editors", "study", "platform", "future"];
 /** The short names, as the task list and the order's reason show them. */
 export const TASK_CATEGORY_NAMES = {
     "0a": { he: "אוטונומיה", en: "autonomy" },
