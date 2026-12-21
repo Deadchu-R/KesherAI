@@ -153,3 +153,28 @@ test("control gate: a card-number field's card says it is a secret field (the re
   const { c } = setup();
   assert.equal((await c.gate!({ ref: "e2" }, ctx, info())).control?.secret, undefined);
 });
+
+test("control gate take-over (computer): a sign-in window waits for the user; the page moving on continues by itself", async () => {
+  let ran = 0;
+  let title = "Sign in to Contoso";
+  const type: AgentTool = withControlInfo(
+    { spec: { name: "computer_type", description: "", inputSchema: { type: "object" } }, risk: "exec", run: async () => (ran++, { output: "typed" }) },
+    async () => ({ app: "Contoso", window: title, granted: true, peek: async () => title }),
+  );
+  const [g] = gateControlTools([type], { chatId: "c1", settings: () => ({ ...settings, mode: "auto" }), reviewer: () => undefined, log: new ControlLog(), sites: new Set() });
+  const cards: Array<{ question: string; info: unknown }> = [];
+  const handOver = async (question: string, i: unknown, watch?: (s: AbortSignal) => Promise<boolean>) => {
+    cards.push({ question, info: i });
+    setTimeout(() => (title = "Contoso - Inbox"), 10);
+    return (await watch!(new AbortController().signal)) ? "continue:auto" : "cancel";
+  };
+  const r = await g!.gate!({ text: "hello" }, { ...ctx, handOver } as never, info());
+  assert.equal(r.action, "deny");
+  assert.equal(ran, 0);
+  assert.match(r.reason, /TAKE-OVER[\s\S]*moved on by itself[\s\S]*computer_screenshot/);
+  assert.deepEqual(cards[0]!.info, { wall: "login", site: "Contoso", browser: "pane", takeover: "login", app: "Contoso" });
+  // Unattended: no card, stop and hand the step to the user.
+  title = "Sign in to Contoso";
+  const r2 = await g!.gate!({ text: "hello" }, ctx, info());
+  assert.match(r2.reason, /Stop the computer work/);
+});

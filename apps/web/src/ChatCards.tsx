@@ -480,14 +480,14 @@ export function QuestionCard({ convId, ev, pending, answer }: { convId: string; 
  * The card also closes by itself when the page moves on.
  */
 export function SignInCard({ info, pending, answer, send }: { info: NonNullable<Ev<"question">["signIn"]>; pending: boolean; answer?: Ev<"answer"> | undefined; send: (text: string) => void }) {
-  const where = info.browser === "pane" ? L("בדפדפן של KesherAI", "in KesherAI's browser") : L("ב-Chrome שלך", "in your Chrome");
+  const where = info.app ? "" : info.browser === "pane" ? L("בדפדפן של KesherAI", "in KesherAI's browser") : L("ב-Chrome שלך", "in your Chrome");
   // Take-over pause (takeover.ts): the agent stopped before a sensitive step; the user does it, then Continue.
   const tk = info.takeover;
   const title = tk ? L("ממתין שתמשיך בעצמך", "Waiting for you to take over") : info.wall === "captcha" ? L("צריך לאשר שאתה לא רובוט", "Check that you're human") : info.wall === "code" ? L("צריך קוד אימות", "Verification code needed") : L("צריך להתחבר", "Sign in needed");
   const what = tk === "payment" ? L("בצע את שלב התשלום", "Do the payment step") : tk === "submit" ? L("לחץ בעצמך על", "Press") : info.wall === "captcha" ? L("עשה את הבדיקה", "Do the check") : info.wall === "code" ? L("הזן את הקוד", "Enter the code") : L("התחבר", "Sign in");
   const done = answer?.text ?? "";
   const result = done.startsWith("continue")
-    ? done === "continue:auto" ? L("✓ ההתחברות הסתיימה, ממשיך", "✓ Signed in, continuing") : L("✓ ממשיך", "✓ Continued")
+    ? done === "continue:auto" ? (tk ? L("✓ המסך המשיך מעצמו, ממשיך", "✓ It moved on by itself, continuing") : L("✓ ההתחברות הסתיימה, ממשיך", "✓ Signed in, continuing")) : L("✓ ממשיך", "✓ Continued")
     : done === "(timed out)" ? L("הזמן עבר, העבודה נעצרה", "Timed out; the work stopped") : L("בוטל", "Canceled");
   return (
     <div className={`card question signin ${pending ? "" : "done"}`} role="group" aria-label={title} data-guard="">
@@ -499,7 +499,7 @@ export function SignInCard({ info, pending, answer, send }: { info: NonNullable<
       {pending ? (
         <>
           <p dir="auto">
-            {what} {tk === "submit" && info.step ? <><b dir="auto">{info.step}</b> </> : null}{L("ב-", "on ")}<b dir="ltr">{info.site}</b> {where} {L("במחשב, ואז לחץ המשך.", "on the PC, then press Continue.")}
+            {what} {tk === "submit" && info.step ? <><b dir="auto">{info.step}</b> </> : null}{L("ב-", info.app ? "in " : "on ")}<b dir="ltr">{info.site}</b> {where} {L("במחשב, ואז לחץ המשך.", "on the PC, then press Continue.")}
           </p>
           <p className="muted small">{tk ? L("KesherAI עצר לפני השלב הזה ולא שלח שום הקלדה או לחיצה. ממשיך כשתלחץ המשך.", "KesherAI stopped before this step and sent no typing or click. It goes on when you press Continue.") : L("KesherAI לא מקליד סיסמאות או קודים. ממשיך לבד כשהדף עובר הלאה.", "KesherAI never types passwords or codes. It goes on by itself when the page moves on.")}</p>
           <div className="row">

@@ -5,7 +5,7 @@
  */
 import type { AgentTool, GateResult, ToolContext } from "@kesher/agent";
 import { controlEditField, type ControlCard } from "@kesher/shared";
-import { takeoverQuestion, takeoverResult } from "./takeover.js";
+import { isSensitiveTitle, classifyTakeover, takeoverQuestion, takeoverResult, watchMovedOn } from "./takeover.js";
 import { CONTROL_APPROVAL_MS, ControlLog, actionClassOf, controlKindOf, decideControl, hostMatches, sitesInText, type PolicySettings } from "./control-policy.js";
 import type { ControlReviewer } from "./control-reviewer.js";
 import { isCardLabel } from "./secret-fields.js";
@@ -30,6 +30,8 @@ export interface ControlTarget {
   secretField?: boolean;
   /** Which browser the call goes to (the take-over card names it). */
   browser?: "pane" | "chrome";
+  /** Reads where the user is now (the tab's address, or the window title in front), for the take-over auto-continue. */
+  peek?: () => Promise<string | undefined>;
   /** A PNG of the target cut from a screenshot, for the card (only made when the card is shown). */
   crop?: () => Promise<Buffer | undefined>;
 }
@@ -101,7 +103,7 @@ export function gateControlTools(tools: AgentTool[], d: ControlGateDeps): AgentT
       const taskSites = [...new Set([...namedSites, ...d.sites])];
       const mustAsk = t.askFirst?.(input);
       const always = gi.always || where.granted === true;
-      const dec = decideControl({ kind, tool: t.spec.name, action, ...(site ? { site } : {}), ...(where.url ? { url: where.url } : {}), ...(app ? { app } : {}), ...(gi.helper ? { helper: gi.helper } : {}), always, taskSites, namedSites, ...(mustAsk ? { mustAsk } : {}), plan: gi.plan, ...(where.target ? { target: where.target } : {}) }, s);
+      const dec = decideControl({ kind, tool: t.spec.name, action, ...(site ? { site } : {}), ...(where.url ? { url: where.url } : {}), ...(app ? { app } : {}), ...(gi.helper ? { helper: gi.helper } : {}), always, taskSites, namedSites, ...(mustAsk ? { mustAsk } : {}), plan: gi.plan, ...(where.target ? { target: where.target } : {}), ...(where.window ? { window: where.window } : {}), ...(typeof input.keys === "string" ? { keys: input.keys } : {}) }, s);
       const entry = { chatId: d.chatId, ...(gi.helper ? { helper: gi.helper } : {}), kind, tool: t.spec.name, ...(site ? { site } : {}), ...(app ? { app } : {}), ...(where.target ? { target: where.target } : {}) };
       // Reading is not logged as a decision (the activity strip has it); everything else is.
       if (dec.action === "allow") {
@@ -114,9 +116,12 @@ export function gateControlTools(tools: AgentTool[], d: ControlGateDeps): AgentT
       }
       if (dec.action === "takeover" && dec.takeover) {
         // Take-over: the command never runs. The chat shows "Waiting for you to take over" and waits for Continue.
-        const t = { kind: dec.takeover, reason: dec.reason };
+        const t = { kind: dec.takeover, reason: dec.reason, ...(kind === "computer" ? { desktop: true as const } : {}) };
         const step = where.target?.replace(/\s*\(ref [^)]*\)$/, "").slice(0, 160);
-        const answer = ctx.handOver ? await ctx.handOver(takeoverQuestion(t, site ?? "this page"), { wall: "login", site: site ?? "", browser: where.browser ?? "pane", takeover: dec.takeover, ...(step ? { step } : {}) }).catch(() => "cancel") : undefined;
+        // Auto-continue: when the page (or the window) moves on by itself, the card resolves as continued.
+        const from = kind === "computer" ? where.window : where.url;
+        const watch = where.peek && from ? (sig: AbortSignal) => watchMovedOn(where.peek!, from, (now) => (kind === "computer" ? isSensitiveTitle(now) : !!classifyTakeover({ tool: "browser_click", url: now })), sig) : undefined;
+        const answer = ctx.handOver ? await ctx.handOver(takeoverQuestion(t, site ?? app ?? "this page"), { wall: "login", site: site ?? app ?? "", browser: where.browser ?? "pane", takeover: dec.takeover, ...(step ? { step } : {}), ...(kind === "computer" && app ? { app } : {}) }, watch).catch(() => "cancel") : undefined;
         d.log.add({ ...entry, decision: "deny", by: "policy", reason: `Take-over: ${dec.reason}${answer === undefined ? "" : ` (${answer})`}` });
         return { action: "deny", reason: takeoverResult(t, answer) };
       }

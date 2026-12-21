@@ -344,6 +344,8 @@ export interface SignInInfo {
   takeover?: "login" | "payment" | "submit";
   /** The step waiting for the user, e.g. `button "Place order"` (take-over only). */
   step?: string;
+  /** Take-over in a desktop app (computer control): the app's name; the card says "in {app}" instead of a browser. */
+  app?: string;
 }
 
 /** Why the chat offers to answer through the free cloud: the local model gave no word for a while, ran out of memory, or is off. */

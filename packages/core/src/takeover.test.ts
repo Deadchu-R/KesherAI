@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classifyTakeover, isFinalButton, takeoverResult } from "./takeover.js";
+import { classifyDesktopTakeover, classifyTakeover, isFinalButton, isSensitiveTitle, takeoverResult, watchMovedOn } from "./takeover.js";
 import { decideControl, type PolicyCall, type PolicySettings } from "./control-policy.js";
 
 test("takeover: a sign-in page pauses before any input, by host, path or a password field", () => {
@@ -50,4 +50,53 @@ test("takeover: the model's result says the command did not run, and what to do 
   assert.match(takeoverResult(d, "(timed out)"), /10 minutes/);
   assert.match(takeoverResult(d, "cancel"), /chose not to/);
   assert.match(takeoverResult(d, undefined), /Stop the browser work/);
+});
+
+test("desktop take-over: typing in a sign-in or payment window, a password or card field, or a final button pauses", () => {
+  assert.equal(classifyDesktopTakeover({ tool: "computer_type", app: "Notepad", window: "Sign in to your account" })?.kind, "login");
+  assert.equal(classifyDesktopTakeover({ tool: "computer_type", app: "Bank", window: "התחברות - סיסמה" })?.kind, "login");
+  assert.equal(classifyDesktopTakeover({ tool: "computer_key", app: "Shop", window: "Payment details" })?.kind, "payment");
+  assert.equal(classifyDesktopTakeover({ tool: "computer_type", app: "App", window: "Form", target: 'Edit "Card number"' })?.kind, "payment");
+  assert.equal(classifyDesktopTakeover({ tool: "computer_type", app: "App", window: "Form", target: 'Edit "Password"' })?.kind, "login");
+  const pay = classifyDesktopTakeover({ tool: "computer_click", app: "Shop", window: "Cart", target: 'Button "Place order"' });
+  assert.equal(pay?.kind, "submit");
+  assert.equal(pay?.desktop, true);
+  assert.equal(classifyDesktopTakeover({ tool: "computer_click", app: "Shop", window: "Cart", target: 'Button "אשר ושלם"' })?.kind, "submit");
+});
+
+test("desktop take-over: normal steps never pause", () => {
+  assert.equal(classifyDesktopTakeover({ tool: "computer_type", app: "Notepad", window: "notes.txt - Notepad", target: 'Edit "Text"' }), undefined);
+  assert.equal(classifyDesktopTakeover({ tool: "computer_screenshot", window: "Sign in" }), undefined);
+  assert.equal(classifyDesktopTakeover({ tool: "computer_click", app: "App", window: "Sign in", target: 'Button "Cancel"' }), undefined);
+  assert.equal(isSensitiveTitle("Report.docx - Word"), false);
+  assert.equal(isSensitiveTitle("Checkout"), true);
+});
+
+test("desktop take-over: decideControl returns takeover for computer calls, never for Tab or arrows", () => {
+  const s: PolicySettings = { mode: "skip", helperMode: "manual", skipAllowed: true, js: "ask", sensitive: [], blocked: [], helperAlways: false };
+  const call: PolicyCall = { kind: "computer", tool: "computer_type", action: "act", app: "Bank", window: "Sign in", always: true, taskSites: [] };
+  const d = decideControl(call, s);
+  assert.equal(d.action, "takeover");
+  assert.equal(d.takeover, "login");
+  assert.notEqual(decideControl({ ...call, tool: "computer_key", keys: "tab" }, s).action, "takeover");
+  assert.match(takeoverResult({ kind: "login", reason: "r", desktop: true }, "continue"), /computer_screenshot/);
+  assert.match(takeoverResult({ kind: "login", reason: "r", desktop: true }, undefined), /Stop the computer work/);
+  assert.match(takeoverResult({ kind: "login", reason: "r" }, "continue:auto"), /moved on by itself/);
+});
+
+test("take-over auto-continue: resolves when the page or window moves away from the sensitive place; stops when answered", async () => {
+  let now = "https://accounts.example/login?x=1";
+  const peek = async () => now;
+  const sensitive = (u: string) => /login/.test(u);
+  const ac = new AbortController();
+  const p = watchMovedOn(peek, "https://accounts.example/login", sensitive, ac.signal, 5);
+  await new Promise((r) => setTimeout(r, 20));
+  now = "https://accounts.example/login?x=2";
+  await new Promise((r) => setTimeout(r, 20));
+  now = "https://app.example/home";
+  assert.equal(await p, true);
+  const ac2 = new AbortController();
+  const q = watchMovedOn(async () => "Sign in", "Sign in", isSensitiveTitle, ac2.signal, 5);
+  setTimeout(() => ac2.abort(), 20);
+  assert.equal(await q, false);
 });
