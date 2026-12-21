@@ -32,6 +32,8 @@ export interface ControlTarget {
   browser?: "pane" | "chrome";
   /** Reads where the user is now (the tab's address, or the window title in front), for the take-over auto-continue. */
   peek?: () => Promise<string | undefined>;
+  /** The number (1, 2, 3…) of the monitor the window in front is on; undefined with one monitor (only asked for a take-over card). */
+  monitor?: () => Promise<number | undefined>;
   /** A PNG of the target cut from a screenshot, for the card (only made when the card is shown). */
   crop?: () => Promise<Buffer | undefined>;
 }
@@ -121,7 +123,8 @@ export function gateControlTools(tools: AgentTool[], d: ControlGateDeps): AgentT
         // Auto-continue: when the page (or the window) moves on by itself, the card resolves as continued.
         const from = kind === "computer" ? where.window : where.url;
         const watch = where.peek && from ? (sig: AbortSignal) => watchMovedOn(where.peek!, from, (now) => (kind === "computer" ? isSensitiveTitle(now) : !!classifyTakeover({ tool: "browser_click", url: now })), sig) : undefined;
-        const answer = ctx.handOver ? await ctx.handOver(takeoverQuestion(t, site ?? app ?? "this page"), { wall: "login", site: site ?? app ?? "", browser: where.browser ?? "pane", takeover: dec.takeover, ...(step ? { step } : {}), ...(kind === "computer" && app ? { app } : {}) }, watch).catch(() => "cancel") : undefined;
+        const monitor = kind === "computer" ? await where.monitor?.().catch(() => undefined) : undefined;
+        const answer = ctx.handOver ? await ctx.handOver(takeoverQuestion(t, site ?? app ?? "this page", monitor), { wall: "login", site: site ?? app ?? "", browser: where.browser ?? "pane", takeover: dec.takeover, ...(step ? { step } : {}), ...(kind === "computer" && app ? { app } : {}), ...(monitor ? { monitor } : {}) }, watch).catch(() => "cancel") : undefined;
         d.log.add({ ...entry, decision: "deny", by: "policy", reason: `Take-over: ${dec.reason}${answer === undefined ? "" : ` (${answer})`}` });
         return { action: "deny", reason: takeoverResult(t, answer) };
       }

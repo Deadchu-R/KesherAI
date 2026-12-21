@@ -290,6 +290,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // One Stop for the browser and the computer: either button (or Ctrl+Alt+Esc) ends both.
   const computer = new ComputerControl(() => config.computer.enabled, (ids) => ids.forEach((id) => stopConversation(id)), undefined, {
     peer: { stoppedAt: () => browser.activity(1).stoppedAt, stop: () => browser.stop(), paused: () => browser.paused() },
+    monitors: () => options.displays?.list() ?? [],
   });
   const speakers = new Speakers(join(paths.engines, "speakers"), downloads);
   const sd = buildSdEngine(paths, downloads, config);

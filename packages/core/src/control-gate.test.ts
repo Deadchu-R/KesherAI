@@ -116,6 +116,21 @@ test("control gate Edit: a click has no Edit, and a helper's card never offers i
   assert.equal(h.control?.editField, undefined);
 });
 
+test("control gate take-over: a desktop card names the monitor the window is on", async () => {
+  const tool = (monitor: number | undefined): AgentTool => withControlInfo(
+    { spec: { name: "computer_type", description: "", inputSchema: { type: "object" } }, risk: "exec", run: async () => ({ output: "typed" }) },
+    async () => ({ app: "bank", window: "Sign in - Bank", target: 'Edit "Password"', monitor: async () => monitor }),
+  );
+  for (const [m, re] of [[2, /take over on bank \(on monitor 2\)/], [undefined, /take over on bank: /]] as const) {
+    const [g] = gateControlTools([tool(m)], { chatId: "c1", settings: () => ({ ...settings, mode: "skip", skipAllowed: true, skipActs: true }), reviewer: () => undefined, log: new ControlLog(), sites: new Set() });
+    const cards: Array<{ question: string; info: unknown }> = [];
+    const handOver = async (question: string, i: unknown) => (cards.push({ question, info: i }), "cancel");
+    await g!.gate!({ text: "x" }, { ...ctx, handOver } as never, info());
+    assert.match(cards[0]!.question, re);
+    assert.equal((cards[0]!.info as { monitor?: number }).monitor, m);
+  }
+});
+
 test("control gate take-over: a final button waits for the user and sends no input; Continue tells the model to read again", async () => {
   let ran = 0;
   const pay: AgentTool = withControlInfo(
