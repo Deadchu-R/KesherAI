@@ -314,6 +314,8 @@ export interface EngineStatus {
   log: string[];
   /** How the graphics cards are used for the loaded model. */
   gpus?: string;
+  /** Why the last load stepped the context memory down to 4 bits by itself (`kv-auto`); absent when it did not. */
+  kvAutoWhy?: string;
   /** Chats answered at the same time (the setting). */
   parallel: number;
   /** Slots the running server really has (fewer when memory was short). */
@@ -402,6 +404,7 @@ export class LlamaEngine {
       ...(this.job ? { job: this.job } : {}),
       log: this.log.slice(-60),
       ...(this.gpuSummary ? { gpus: this.gpuSummary } : {}),
+      ...(this.kvAutoWhy ? { kvAutoWhy: this.kvAutoWhy } : {}),
       parallel: this.opts.parallel ?? 1,
       ...(this.runningParallel ? { runningParallel: this.runningParallel } : {}),
       ...(this.promptTps !== undefined && this.proc ? { promptTps: this.promptTps } : {}),
@@ -1211,6 +1214,7 @@ export class LlamaEngine {
     if (!binary || !existsSync(binary)) throw new Error("The llama.cpp engine is not installed yet. Install it from the Models screen.");
     const plan = userChoseGpus(userArgs) ? undefined : await this.opts.gpuPlan?.(modelPath).catch(() => undefined);
     this.gpuSummary = plan?.summary ?? "";
+    this.kvAutoWhy = "";
     const gpuArgs = plan?.args ?? [];
           // Automatic launch profile: FlashAttention + q8_0 KV for dense 24 GB models, CPU expert offload for large MoEs.
           // Computed once per load; failures fall back to the existing argument path (header unreadable, etc.).
@@ -1224,6 +1228,7 @@ export class LlamaEngine {
             if (kv.kvType) {
               kvEff = kv.kvType;
               kvExtra = kv.extraArgs;
+              this.kvAutoWhy = kv.why ?? "";
               if (kv.why) this.gpuSummary = [this.gpuSummary, kv.why].filter(Boolean).join(" ");
               LlamaEngine.perf(`kv-auto: ${kv.why ?? ""}`);
             }
@@ -1347,6 +1352,8 @@ export class LlamaEngine {
 
   /** How the cards are used for the loaded model, e.g. "Split across … ; … leads". */
   gpuSummary = "";
+  /** The reason of the last automatic context memory step-down (empty: none). */
+  kvAutoWhy = "";
 
   private async start(binary: string, modelPath: string, args: string[], timeoutMs: number, env?: Record<string, string>): Promise<void> {
     await this.startOnce(binary, modelPath, args, timeoutMs, env, true);
