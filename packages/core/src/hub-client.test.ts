@@ -64,7 +64,7 @@ test("the hello carries this PC's tailnet addresses (the phone's backup path), a
   });
   Object.assign(r.s, { token: "kh_secret_token", deviceId: "dpc" });
   r.client.start();
-  for (let i = 0; i < 50 && !r.client.status().connected; i++) await wait(20);
+  await waitFor(() => r.client.status().connected);
   assert.deepEqual(r.sent[0], { ...r.sent[0], t: "hello", direct: { ip: "100.64.0.9" } });
   direct = { url: "https://pc.tail1.ts.net", ip: "100.64.0.9" };
   r.client.sayHello();
@@ -81,7 +81,7 @@ test("the hello carries the PC's last downtime and its quiet hours (for the phon
   });
   Object.assign(r.s, { token: "kh_secret_token", deviceId: "dpc" });
   r.client.start();
-  for (let i = 0; i < 50 && !r.client.status().connected; i++) await wait(20);
+  await waitFor(() => r.client.status().connected);
   const hello = r.sent.find((f) => f.t === "hello");
   assert.deepEqual(hello && "down" in hello ? hello.down : undefined, down);
   assert.deepEqual(hello && "quiet" in hello ? hello.quiet : undefined, quiet);
@@ -104,12 +104,12 @@ test("pairs, connects with a one-use ticket, takes a sealed task onto the board 
   const p = await r.client.pair();
   assert.equal(p.code, "ABCD-EFGH");
   assert.match(p.fingerprint, /^\d{3} \d{3}$/);
-  for (let i = 0; i < 50 && !r.s.token; i++) await wait(100);
+  await waitFor(() => !!r.s.token);
   assert.equal(r.s.deviceId, "dpc");
   // The status never shows the token or the key.
   assert.ok(!JSON.stringify(r.client.status()).includes("kh_secret") && !JSON.stringify(r.client.status()).includes('"d"'));
 
-  for (let i = 0; i < 50 && !r.client.status().connected; i++) await wait(20);
+  await waitFor(() => r.client.status().connected);
   assert.equal(r.socketUrl(), "wss://hub.example.test/ws/device?ticket=tick1", "the token is not in the socket address");
   assert.equal(r.calls.find((c) => c.path === "/api/ticket")?.auth, "Bearer kh_secret_token");
   assert.equal(r.sent[0]?.t, "hello");
@@ -188,7 +188,7 @@ test("a PC that pairs while Off turns On and connects at once; a cut link reconn
   });
   r.s.enabled = false;
   await r.client.pair();
-  for (let i = 0; i < 100 && !r.client.status().connected; i++) await wait(50);
+  await waitFor(() => r.client.status().connected);
   assert.equal(r.s.enabled, true, "pairing turns the link on");
   assert.equal(r.client.status().connected, true, "and it connects without the On switch");
   assert.ok(r.client.status().lastConnectedAt);
@@ -201,7 +201,7 @@ test("a PC that pairs while Off turns On and connects at once; a cut link reconn
   assert.ok(st.nextRetryAt && Date.parse(st.nextRetryAt) - Date.now() <= 1000);
   // "Try now" (the On switch again) does not wait for the backoff.
   await r.client.setEnabled(true);
-  for (let i = 0; i < 50 && !r.client.status().connected; i++) await wait(20);
+  await waitFor(() => r.client.status().connected);
   assert.equal(r.client.status().connected, true);
   assert.equal(r.client.status().errorCode, undefined);
 });
@@ -331,7 +331,7 @@ test("inbox reports go sealed to each phone, only when a task changed", async (t
   let tasks = [inboxTask({})];
   (r.client as unknown as { deps: { inboxTasks: () => Promise<InboxTaskView[]> } }).deps.inboxTasks = async () => tasks;
   await r.client.pair();
-  for (let i = 0; i < 100 && !r.client.status().connected; i++) await wait(50);
+  await waitFor(() => r.client.status().connected);
   const phone = await generateHubKeys(false);
   const pcPub = await (await import("@kesher/shared")).importPrivateJwk(r.s.key!).then((k) => k.publicKey);
   await r.client.onMessage(JSON.stringify({ t: "welcome", deviceId: "dpc", hubKey: "", paused: false, rotateDue: false, presence: [{ id: "dphone", name: "Phone", kind: "phone", publicKey: phone.publicKey, online: true, busy: false, agents: [], optIn: {} }] }));
@@ -363,7 +363,7 @@ test("approvals: one sealed snapshot to phones when the set changes (with the wa
     answer: async (_c: string, requestId: string, decision: string, from?: { id: string; kind?: string }, forMinutes?: number) => (answers.push({ requestId, decision, ...(from ? { from } : {}), ...(forMinutes ? { forMinutes } : {}) }), true),
   };
   await r.client.pair();
-  for (let i = 0; i < 100 && !r.client.status().connected; i++) await wait(50);
+  await waitFor(() => r.client.status().connected);
   const phone = await generateHubKeys(false);
   const other = await generateHubKeys(false);
   const pcPub = await (await import("@kesher/shared")).importPrivateJwk(r.s.key!).then((k) => k.publicKey);
@@ -416,7 +416,7 @@ test("ask notes: the newest ask (an Antigravity Run first) rides each phone's sn
     answer: async (conversationId: string, requestId: string, decision: string, from?: { id: string; kind?: string }) => (answers.push({ conversationId, requestId, decision, ...(from ? { from } : {}) }), true),
   };
   await r.client.pair();
-  for (let i = 0; i < 100 && !r.client.status().connected; i++) await wait(50);
+  await waitFor(() => r.client.status().connected);
   const phone = await generateHubKeys(false);
   const pcPub = await (await import("@kesher/shared")).importPrivateJwk(r.s.key!).then((k) => k.publicKey);
   await r.client.onMessage(JSON.stringify({ t: "welcome", deviceId: "dpc", hubKey: "", paused: false, rotateDue: false, presence: [{ id: "dphone", name: "Phone", kind: "phone", publicKey: phone.publicKey, online: false, busy: false, agents: [], optIn: {} }] }));
@@ -450,7 +450,7 @@ test("Run / Cancel commands: only from a paired phone; the PC answers sealed wit
   const did: string[] = [];
   (r.client as unknown as { deps: { inboxCommand: unknown } }).deps.inboxCommand = async (action: string, taskId: string, from: { id: string; kind: string }) => (did.push(`${action} ${taskId} ${from.id} ${from.kind}`), { ok: true, text: "Started on the PC." });
   await r.client.pair();
-  for (let i = 0; i < 100 && !r.client.status().connected; i++) await wait(50);
+  await waitFor(() => r.client.status().connected);
   const phone = await generateHubKeys(false);
   const other = await generateHubKeys(false);
   const pcPub = await (await import("@kesher/shared")).importPrivateJwk(r.s.key!).then((k) => k.publicKey);
@@ -477,7 +477,7 @@ test("board: one sealed snapshot to the online phones, on change only; a board c
   });
   await r.board.change("roee", [{ op: "add", title: "Build the hub board", details: "SECRET" }]);
   await r.client.pair();
-  for (let i = 0; i < 100 && !r.client.status().connected; i++) await wait(50);
+  await waitFor(() => r.client.status().connected);
   const phone = await generateHubKeys(false);
   const pcPub = await (await import("@kesher/shared")).importPrivateJwk(r.s.key!).then((k) => k.publicKey);
   const presence = [
@@ -521,7 +521,7 @@ test("quotas: sent to the online phones when they change (at most every 2 minute
     return r.done();
   });
   await r.client.pair();
-  for (let i = 0; i < 100 && !r.client.status().connected; i++) await wait(50);
+  await waitFor(() => r.client.status().connected);
   const phone = await generateHubKeys(false);
   const pcPub = await (await import("@kesher/shared")).importPrivateJwk(r.s.key!).then((k) => k.publicKey);
   const p1 = { id: "dphone", name: "Phone", kind: "phone", publicKey: phone.publicKey, online: true, busy: false, agents: [], optIn: {} };
@@ -603,7 +603,7 @@ test("going to sleep: the hub gets one clean away frame on a live link, nothing 
   r.client.announceAway("asleep", { downloads: 2 }); // not connected yet: nothing is sent
   assert.equal(r.sent.filter((f) => f.t === "away").length, 0);
   await r.client.pair();
-  for (let i = 0; i < 100 && !r.client.status().connected; i++) await wait(50);
+  await waitFor(() => r.client.status().connected);
   r.client.announceAway("asleep", { downloads: 2, selfWork: true, junk: 1 } as never);
   r.client.announceAway("awake");
   const away = r.sent.filter((f) => f.t === "away");
@@ -745,7 +745,7 @@ test("backup relays: keys are checked, never in the status, and go sealed to the
     return r.done();
   });
   await r.client.pair();
-  for (let i = 0; i < 100 && !r.client.status().connected; i++) await wait(50);
+  await waitFor(() => r.client.status().connected);
   await assert.rejects(r.client.setRelays({ supabaseUrl: "https://evil.example.com" }), /Supabase project URL/);
   const phone = await generateHubKeys(false);
   const pcPub = await (await import("@kesher/shared")).importPrivateJwk(r.s.key!).then((k) => k.publicKey);
@@ -759,7 +759,7 @@ test("backup relays: keys are checked, never in the status, and go sealed to the
   assert.equal(sentRelays().length, 0, "no keys: nothing sent");
   const ably = "appId1.keyId1:SECRETSECRETSECRET";
   await r.client.setRelays({ ablyKey: ably, supabaseUrl: "https://abcdefghijklmnop.supabase.co", supabaseKey: "sb_publishable_SECRETSECRETSECRETSECRET" });
-  for (let i = 0; i < 50 && !sentRelays().length; i++) await wait(10);
+  await waitFor(() => sentRelays().length > 0);
   assert.deepEqual(r.client.status().relays, { ably: true, supabase: true, supabaseUrl: "https://abcdefghijklmnop.supabase.co" });
   assert.ok(!JSON.stringify(r.client.status()).includes("SECRET"));
   assert.deepEqual(sentRelays().map((e) => e.to), ["dphone"]);
@@ -769,7 +769,7 @@ test("backup relays: keys are checked, never in the status, and go sealed to the
   await r.client.sendRelays();
   assert.equal(sentRelays().length, 1, "the same keys go once per phone");
   await r.client.setRelays({ ablyKey: "" });
-  for (let i = 0; i < 50 && sentRelays().length < 2; i++) await wait(10);
+  await waitFor(() => sentRelays().length >= 2);
   assert.equal(r.client.status().relays.ably, false);
   assert.equal(sentRelays().length, 2, "a change goes again");
 });
@@ -810,7 +810,7 @@ test("three relays: the hub first; a silent hub fails over to Ably on the pair's
     return r.done();
   });
   await r.client.pair();
-  for (let i = 0; i < 100 && !r.client.status().connected; i++) await wait(50);
+  await waitFor(() => r.client.status().connected);
   const phone = await generateHubKeys(false);
   const pcPub = await (await import("@kesher/shared")).importPrivateJwk(r.s.key!).then((k) => k.publicKey);
   const presence = [{ id: "dphone", name: "Phone", kind: "phone", publicKey: phone.publicKey, online: true, busy: false, agents: [], optIn: {} }];
@@ -884,7 +884,7 @@ test("Gemini research parts from the hub: put together, handed to the reader onc
   const pcKeys = await generateHubKeys(true);
   Object.assign(r.s, { token: "kh_secret_token", deviceId: "dpc", key: await shared.exportPrivateJwk(pcKeys.privateKey) });
   r.client.start();
-  for (let i = 0; i < 50 && !r.client.status().connected; i++) await wait(20);
+  await waitFor(() => r.client.status().connected);
   const hub = await generateHubKeys(true);
   const pcPub = pcKeys.publicKey;
   await r.client.onMessage(JSON.stringify({ t: "welcome", deviceId: "dpc", hubKey: hub.publicKey, paused: false, rotateDue: false, presence: [] }));
@@ -938,7 +938,7 @@ test("woke: a link that slept with the PC is closed to reconnect now; a live one
   });
   Object.assign(r.s, { token: "kh_secret_token", deviceId: "dpc" });
   r.client.start();
-  for (let i = 0; i < 50 && !r.client.status().connected; i++) await wait(20);
+  await waitFor(() => r.client.status().connected);
   r.client.woke();
   assert.equal(kills, 0, "a link that just heard the hub stays");
   assert.equal(sent.at(-1)?.t, "beat");
@@ -960,7 +960,7 @@ test("phone providers: only with the owner's switch on, sealed to online phones 
     return r.done();
   });
   await r.client.pair();
-  for (let i = 0; i < 100 && !r.client.status().connected; i++) await wait(50);
+  await waitFor(() => r.client.status().connected);
   const phone = await generateHubKeys(false);
   const pcPub = await (await import("@kesher/shared")).importPrivateJwk(r.s.key!).then((k) => k.publicKey);
   const presence = [
@@ -1000,7 +1000,7 @@ async function providersRig(t: { after: (f: () => unknown) => void }) {
   });
   r.s.providersPinOnFirstSend = true; // the old fallback; the strict default has its own test
   await r.client.pair();
-  for (let i = 0; i < 100 && !r.client.status().connected; i++) await wait(50);
+  await waitFor(() => r.client.status().connected);
   const phone = await generateHubKeys(false);
   const entry = (id: string, publicKey: string, online = true) => ({ id, name: id, kind: "phone", publicKey, online, busy: false, agents: [], optIn: {} });
   const welcome = (presence: unknown[]) => r.client.onMessage(JSON.stringify({ t: "welcome", deviceId: "dpc", hubKey: "", paused: false, rotateDue: false, presence }));
