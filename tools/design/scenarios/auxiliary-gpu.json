@@ -1,0 +1,74 @@
+{
+  "group": "המחשב וכרטיס המסך · Computer and graphics card",
+  "mocks": [
+    {
+      "url": "**/api/engines/gpus",
+      "method": "GET",
+      "json": {
+        "gpus": [
+          { "index": 0, "name": "NVIDIA GeForce RTX 5090", "vramTotal": 34359738368, "vramFree": 32212254720, "fastest": true },
+          { "index": 1, "name": "NVIDIA GeForce RTX 3090", "vramTotal": 25769803776, "vramFree": 24696061952, "fastest": false }
+        ],
+        "prefs": { "mode": "auto", "use": [0], "auxiliary": 1 },
+        "examples": [],
+        "current": null
+      }
+    },
+    {
+      "url": "**/api/conversations/auxiliary-gpu",
+      "method": "GET",
+      "json": {
+        "id": "auxiliary-gpu",
+        "projectId": null,
+        "title": "Graphics cards",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": { "$ago": "5m" },
+        "updatedAt": { "$ago": "30s" },
+        "messageCount": 2,
+        "session": {
+          "id": "auxiliary-gpu",
+          "status": "idle",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          { "seq": 1, "at": { "$ago": "1m" }, "type": "user", "text": "Open graphics card settings." },
+          { "seq": 2, "at": { "$ago": "30s" }, "type": "tool_call", "callId": "gpu-settings", "name": "open_in_chat", "input": { "item": "#/settings/computer" } },
+          { "seq": 3, "at": { "$ago": "30s" }, "type": "tool_result", "callId": "gpu-settings", "name": "open_in_chat", "ok": true, "output": "Opened in the chat: #/settings/computer" }
+        ]
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "AuxiliaryGpuSettings",
+      "title": "בחירת כרטיס לראיית שכבת־העל ולטיוטות",
+      "titleEn": "Choosing a card for overlay vision and drafts",
+      "route": "#/settings/computer",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 900, "phone": 1200 },
+      "steps": [{ "wait": ".gpus select" }]
+    },
+    {
+      "id": "AuxiliaryGpuInChat",
+      "title": "בחירת כרטיס מסך מתוך הצ׳אט",
+      "titleEn": "Choosing the graphics card from chat",
+      "route": "#/c/auxiliary-gpu",
+      "viewports": ["desktop", "phone"],
+      "locale": "en",
+      "height": { "desktop": 900, "phone": 1200 },
+      "steps": [
+        { "wait": ".item-card" },
+        { "click": ".item-card" },
+        { "wait": ".page-panel-body .gpus select" }
+      ]
+    }
+  ]
+}

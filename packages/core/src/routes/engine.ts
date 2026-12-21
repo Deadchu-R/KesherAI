@@ -10,7 +10,8 @@ import { budgetOf, detectHardware, detectHardwareCached, estimatePerformance, li
 import type { KesherServices } from "../services.js";
 import { LlamaEngine, enginePlatform, findLlamaRelease, vulkanIcds, waitForDownload, type LoadKind, type LoadReason } from "../llamacpp.js";
 import { insideAny, looksLikeGguf, matchRecommended, scanComputer, scanFolder, type FoundModel } from "../model-scan.js";
-import { bySpeed, planGpus, type Gpu } from "../gpus.js";
+import { bySpeed, planGpus, planPinnedGpu } from "../gpus.js";
+import { auxiliaryGpuPin, nvidiaGpus } from "../server/build-engines.js";
 import { RECOMMENDED_VIDEO_MODEL, comfyWanStatus, ensureImageModel, ensureVideoModel, setupComfyWan, videoStatus } from "../sdcpp.js";
 import { HarnessJobs, runOnEngine } from "../harness-run.js";
 import { BENCH_SET, BENCH_SYSTEM, benchRight } from "../bench-set.js";
@@ -149,7 +150,7 @@ function allowedModelPath(s: KesherServices, path: string): boolean {
 export async function engineRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
   // A second model beside the main one (audit F19): loaded only when asked, never remembered.
   let sideEngine: SideEngine | undefined;
-  const side = () => (sideEngine ??= sideEngineOf(s.registry, () => new SideEngine({ dir: s.paths.engines, binary: () => s.engine.status().binaryPath, ...(s.config.engines.llamaVersion ? { version: s.config.engines.llamaVersion } : {}), args: s.config.engines.llamaServerArgs, registry: s.registry })));
+  const side = () => (sideEngine ??= sideEngineOf(s.registry, () => new SideEngine({ dir: s.paths.engines, binary: () => s.engine.status().binaryPath, ...(s.config.engines.llamaVersion ? { version: s.config.engines.llamaVersion } : {}), args: s.config.engines.llamaServerArgs, gpuPin: () => auxiliaryGpuPin(s.config.engines.gpus.auxiliary), registry: s.registry })));
   app.addHook("onClose", async () => sideEngine?.stop());
   app.get("/api/engines/beside", async () => side().status());
   app.post<{ Body: { modelPath?: string } }>("/api/engines/beside/load", async (req, reply) => {
@@ -255,10 +256,7 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
   });
 
   app.get<{ Querystring: { modelGb?: string } }>("/api/engines/gpus", async (req) => {
-    const hw = await detectHardwareCached();
-    const gpus: Gpu[] = hw.gpus
-      .filter((g) => /nvidia|geforce|rtx|gtx|quadro|tesla/i.test(g.name))
-      .map((g, i) => ({ index: g.index ?? i, name: g.name, vramTotal: g.vramTotal, vramFree: g.vramFree, ...(g.computeCap ? { computeCap: g.computeCap } : {}) }));
+    const gpus = await nvidiaGpus();
     const fastest = bySpeed(gpus)[0]?.index;
     const gb = Number(req.query.modelGb ?? 0);
     const examples = [...new Set([gb || 8, 30, 70])].map((size) => {
@@ -268,15 +266,18 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
     return { gpus: gpus.map((g) => ({ ...g, fastest: g.index === fastest })), prefs: s.config.engines.gpus, comfyGpu: s.config.comfyui.gpu ?? null, examples, current: s.engine.status().gpus ?? null };
   });
 
-  /** Sets how models use the cards: `{ mode, use?, split?, main? }`. Applies the next time a model loads. */
-  app.put<{ Body: { mode?: "auto" | "fastest" | "all"; use?: number[] | null; split?: number[] | null; main?: number | null } }>("/api/engines/gpus", async (req, reply) => {
+  /** Sets how models use the cards. Applies the next time a model loads. */
+  app.put<{ Body: { mode?: "auto" | "fastest" | "all"; use?: number[] | null; split?: number[] | null; main?: number | null; auxiliary?: number | null } }>("/api/engines/gpus", async (req, reply) => {
     const b = req.body ?? {};
     const g = s.config.engines.gpus;
+    if (b.auxiliary != null && (!Number.isInteger(b.auxiliary) || !planPinnedGpu(await nvidiaGpus(), b.auxiliary))) {
+      return reply.code(400).send({ error: "invalid_auxiliary_gpu" });
+    }
     if (b.mode) {
       if (!["auto", "fastest", "all"].includes(b.mode)) return reply.code(400).send({ error: "mode is auto, fastest or all" });
       g.mode = b.mode;
     }
-    for (const key of ["use", "split", "main"] as const) {
+    for (const key of ["use", "split", "main", "auxiliary"] as const) {
       if (b[key] === null) delete g[key];
       else if (b[key] !== undefined) (g as Record<string, unknown>)[key] = b[key];
     }
@@ -291,7 +292,7 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
    */
   app.put<{ Body: { chat?: number | null; comfy?: number | null } }>("/api/engines/gpu-split", async (req, reply) => {
     const b = req.body ?? {};
-    const cards = (await detectHardwareCached()).gpus.filter((g) => /nvidia|geforce|rtx|gtx|quadro|tesla/i.test(g.name)).map((g, i) => g.index ?? i);
+    const cards = (await nvidiaGpus()).map((g) => g.index);
     const ok = (x: unknown): x is number => typeof x === "number" && cards.includes(x);
     if (b.chat === null && b.comfy === null) {
       delete s.config.engines.gpus.use;

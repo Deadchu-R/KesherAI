@@ -214,7 +214,7 @@ import type { KesherServices } from "./services.js";
 import { TERMINATED_FILE } from "./routes/system.js";
 import { WEB_CSP, type KesherServer, type KesherServerOptions } from "./server/options.js";
 import { openDataDir } from "./server/data-dir.js";
-import { buildComfy, buildLlamaEngine, buildSdEngine, nvidiaGpus } from "./server/build-engines.js";
+import { auxiliaryGpuPin, buildComfy, buildLlamaEngine, buildSdEngine, nvidiaGpus } from "./server/build-engines.js";
 import { addProviders, openPersonasAndSkills } from "./server/build-chat.js";
 import { buildConversations } from "./server/build-conversations.js";
 import { registerRoutes } from "./server/routes.js";
@@ -330,7 +330,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // The local vision models for computer_find and browser_find_visual (Phase 6): their own llama.cpp slot, on the main
   // app only (a self-work worker shares the main app's graphics card and does not load a second model).
   if (!worker) {
-    const vision = visionServiceOf(config, () => new VisionService({ paths, config, downloads, binary: () => engine.status().binaryPath }))!;
+    const vision = visionServiceOf(config, () => new VisionService({ paths, config, downloads, binary: () => engine.status().binaryPath, gpuPin: () => auxiliaryGpuPin(config.engines.gpus.auxiliary) }))!;
     void vision.refresh();
     computer.vision = () => vision;
   }
@@ -749,7 +749,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const projectFacts = new ProjectFacts(join(paths.root, "project-facts.json"));
   // Helpers in the chat (chat-helpers.ts) on this computer's engine: a small model beside the main one, or a build's
   // one swap and back. A self-work worker shares the main app's engine, so it never loads or swaps there.
-  const besideEngine = () => sideEngineOf(registry, () => new SideEngine({ dir: paths.engines, binary: () => engine.status().binaryPath, ...(config.engines.llamaVersion ? { version: config.engines.llamaVersion } : {}), args: config.engines.llamaServerArgs, registry }));
+  const besideEngine = () => sideEngineOf(registry, () => new SideEngine({ dir: paths.engines, binary: () => engine.status().binaryPath, ...(config.engines.llamaVersion ? { version: config.engines.llamaVersion } : {}), args: config.engines.llamaServerArgs, gpuPin: () => auxiliaryGpuPin(config.engines.gpus.auxiliary), registry }));
   // The translation model beside the main one (TranslateGemma): unloaded after its own idle minutes.
   guard.add({
     name: "translation model",

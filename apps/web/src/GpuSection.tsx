@@ -16,6 +16,7 @@ interface Prefs {
   use?: number[];
   split?: number[];
   main?: number;
+  auxiliary?: number;
 }
 interface Report {
   gpus: GpuInfo[];
@@ -33,6 +34,8 @@ const short = (name: string) => name.replace(/^NVIDIA (GeForce )?/i, "");
 /** Settings → Graphics cards: which cards models use, how a model is split across two, and which card leads. */
 export function GpuSection() {
   const [r, setR] = useState<Report | null>(null);
+  const [savingAuxiliary, setSavingAuxiliary] = useState(false);
+  const [auxiliaryError, setAuxiliaryError] = useState(false);
   const load = () => api<Report>("/api/engines/gpus").then(setR, () => undefined);
   useEffect(() => {
     void load();
@@ -53,6 +56,17 @@ export function GpuSection() {
   const used = r.gpus.filter((g) => !r.prefs.use || r.prefs.use.includes(g.index));
   const shares = r.prefs.split && r.prefs.split.length === used.length ? r.prefs.split : used.map((g) => Math.round(g.vramFree / 1024 ** 3));
   const total = shares.reduce((a, b) => a + b, 0) || 1;
+  const setAuxiliary = async (value: string) => {
+    setSavingAuxiliary(true);
+    setAuxiliaryError(false);
+    try {
+      await set({ auxiliary: value === "" ? null : Number(value) });
+    } catch {
+      setAuxiliaryError(true);
+    } finally {
+      setSavingAuxiliary(false);
+    }
+  };
 
   return (
     <section className="card stack gpus">
@@ -120,6 +134,21 @@ export function GpuSection() {
         </>
       )}
       {r.gpus.length > 1 && <WorkSplit r={r} reload={load} />}
+      {r.gpus.length > 1 && (
+        <label className="stack">
+          <span>{L("כרטיס לראיית שכבת־העל ולטיוטות", "Card for overlay vision and drafts")}</span>
+          <Select
+            value={r.gpus.find((g) => g.index === r.prefs.auxiliary)?.index ?? ""}
+            disabled={savingAuxiliary}
+            onChange={(e) => void setAuxiliary(e.target.value)}
+          >
+            <option value="">{L("אוטומטי", "Automatic")}</option>
+            {r.gpus.map((g) => <option key={g.index} value={g.index} dir="ltr">#{g.index} · {short(g.name)}</option>)}
+          </Select>
+          <span className="muted small">{L("חל בפעם הבאה שמודל הראייה של שכבת־העל או המודל הצדדי נטען.", "Applies the next time the overlay’s vision model or the side model loads.")}</span>
+          {auxiliaryError && <span role="alert">{L("לא ניתן לשמור את הכרטיס שנבחר.", "Could not save the selected card.")}</span>}
+        </label>
+      )}
       <div className="gpu-examples">
         <span className="muted small">{t("gpuWhatHappens")}</span>
         <ul>

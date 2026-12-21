@@ -11,7 +11,7 @@ import { loadSettingsArgs } from "@kesher/shared";
 import { ComfyManager } from "../comfy-manager.js";
 import type { DataPaths, KesherConfig } from "../config.js";
 import type { Runtimes } from "../runtimes.js";
-import { bySpeed, planGpus, type Gpu } from "../gpus.js";
+import { bySpeed, planGpus, planPinnedGpu, type Gpu, type GpuPlan } from "../gpus.js";
 import { LlamaEngine } from "../llamacpp.js";
 import type { ModelUse } from "../pc-fix.js";
 import { SdEngine } from "../sdcpp.js";
@@ -21,6 +21,14 @@ export async function nvidiaGpus(): Promise<Gpu[]> {
   return (await detectHardwareCached()).gpus
     .filter((g) => /nvidia|geforce|rtx|gtx|quadro|tesla/i.test(g.name))
     .map((g, i) => ({ index: g.index ?? i, name: g.name, vramTotal: g.vramTotal, vramFree: g.vramFree, ...(g.computeCap ? { computeCap: g.computeCap } : {}) }));
+}
+
+/**
+ * @param index - The auxiliary NVIDIA card selected in Settings.
+ * @returns A launch plan if the selected card is available on a multi-GPU system.
+ */
+export async function auxiliaryGpuPin(index?: number): Promise<GpuPlan | undefined> {
+  return index === undefined ? undefined : planPinnedGpu(await nvidiaGpus(), index);
 }
 
 /**

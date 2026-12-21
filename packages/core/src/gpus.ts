@@ -105,6 +105,19 @@ export function planGpus(gpus: readonly Gpu[], prefs: GpuPrefs, modelBytes = 0, 
 }
 
 /**
+ * Pins an auxiliary llama-server to one detected card on a multi-card system.
+ *
+ * @param gpus - Detected NVIDIA cards.
+ * @param index - The selected PCI-order card number, if set.
+ * @returns The launch plan, or undefined to keep the engine's default behavior.
+ */
+export function planPinnedGpu(gpus: readonly Gpu[], index?: number): GpuPlan | undefined {
+  if (gpus.length < 2 || !gpus.some((gpu) => gpu.index === index)) return undefined;
+  const plan = planGpus(gpus.filter((gpu) => gpu.index === index), { mode: "fastest" });
+  return { ...plan, args: ["--split-mode", "none"] };
+}
+
+/**
  * Whether the user's own llama-server arguments already choose the cards,
  * in which case KesherAI adds nothing.
  *
@@ -112,5 +125,25 @@ export function planGpus(gpus: readonly Gpu[], prefs: GpuPrefs, modelBytes = 0, 
  * @returns `true` if they set the split or the main card.
  */
 export function userChoseGpus(args: readonly string[]): boolean {
-  return args.some((a) => /^(--tensor-split|-ts|--main-gpu|-mg|--split-mode|-sm|--device|-dev)$/.test(a));
+  return args.some((a) => GPU_FLAG.test(a));
+}
+
+const GPU_FLAG = /^(--tensor-split|-ts|--main-gpu|-mg|--split-mode|-sm|--device|-dev)$/;
+
+/**
+ * Removes card selection flags so they cannot conflict with an explicit pin.
+ *
+ * @param args - The engine's configured arguments.
+ * @returns Arguments that can be used with the pinned card.
+ */
+export function withoutGpuSelection(args: readonly string[]): string[] {
+  const kept: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!;
+    const equals = arg.indexOf("=");
+    const flag = equals === -1 ? arg : arg.slice(0, equals);
+    if (!GPU_FLAG.test(flag)) kept.push(arg);
+    else if (equals === -1) i++;
+  }
+  return kept;
 }

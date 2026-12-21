@@ -8,7 +8,7 @@ import { totalmem } from "node:os";
 import { parseFit, parseFitPrint, type FitPlan } from "./fit-preview.js";
 import { mtpLayers } from "./gguf.js";
 import type { DownloadJob, DownloadManager } from "@kesher/downloads";
-import { userChoseGpus, type GpuPlan } from "./gpus.js";
+import { userChoseGpus, withoutGpuSelection, type GpuPlan } from "./gpus.js";
 import { withModelArgs, readGgufMoeHeader, isMoeHeader, planMoeOffload, chooseKvProfile, type MoeMachine, type GgufMoeHeader } from "@kesher/shared";
 import { detectHardwareCached } from "@kesher/downloads";
 import { availableParallelism } from "node:os";
@@ -374,7 +374,7 @@ export class LlamaEngine {
    * @param opts.label - Who runs it, in a few words (`main chat model`, `task dispatcher`…), shown on the Processor card.
    */
   constructor(
-    private readonly opts: { dir: string; binaryPath?: string; version?: string; port: number; args: string[]; label?: string; parallel?: number; mtpDraft?: number; lookup?: boolean; ramCache?: boolean; kindSlots?: boolean; draftModel?: string; fitTargetMiB?: number; kvType?: "f16" | "q8_0" | "q4_0"; kvAuto?: boolean; modelArgs?: (modelPath: string) => string[]; gpuPlan?: (modelPath: string) => Promise<GpuPlan>; onLoad?: (modelPath: string) => void },
+    private readonly opts: { dir: string; binaryPath?: string; version?: string; port: number; args: string[]; label?: string; parallel?: number; mtpDraft?: number; lookup?: boolean; ramCache?: boolean; kindSlots?: boolean; draftModel?: string; fitTargetMiB?: number; kvType?: "f16" | "q8_0" | "q4_0"; kvAuto?: boolean; modelArgs?: (modelPath: string) => string[]; gpuPlan?: (modelPath: string) => Promise<GpuPlan>; gpuPin?: () => Promise<GpuPlan | undefined>; onLoad?: (modelPath: string) => void },
   ) {}
 
   /**
@@ -1210,9 +1210,11 @@ export class LlamaEngine {
   private async loadNow(modelPath: string, timeoutMs?: number): Promise<void> {
     timeoutMs ??= LlamaEngine.loadTimeout((await stat(modelPath).catch(() => undefined))?.size ?? 0);
     const binary = this.opts.binaryPath;
-    const userArgs = this.argsFor(modelPath);
     if (!binary || !existsSync(binary)) throw new Error("The llama.cpp engine is not installed yet. Install it from the Models screen.");
-    const plan = userChoseGpus(userArgs) ? undefined : await this.opts.gpuPlan?.(modelPath).catch(() => undefined);
+    const configuredArgs = this.argsFor(modelPath);
+    const pin = await this.opts.gpuPin?.().catch(() => undefined);
+    const userArgs = pin ? withoutGpuSelection(configuredArgs) : configuredArgs;
+    const plan = pin ?? (userChoseGpus(userArgs) ? undefined : await this.opts.gpuPlan?.(modelPath).catch(() => undefined));
     this.gpuSummary = plan?.summary ?? "";
     this.kvAutoWhy = "";
     const gpuArgs = plan?.args ?? [];

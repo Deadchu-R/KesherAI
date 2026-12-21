@@ -12,6 +12,7 @@ import { listHubFiles, type DownloadManager, type HubFile } from "@kesher/downlo
 import { LOCAL_VISION_ID, VISION_MODELS, pickVisionModel, type VisionChoice, type VisionModel } from "@kesher/shared";
 import { suggestHeavyDir } from "./heavy-folder.js";
 import { LlamaEngine, freePort, waitForDownload, type LoadReason } from "./llamacpp.js";
+import type { GpuPlan } from "./gpus.js";
 import { VisionGrounder, type GroundResult, type VisionAnswer, type VisionAsk } from "./vision-ground.js";
 import type { BenchRun } from "./vision-bench.js";
 import { findLocalVision, localVisionModel, type LocalVision } from "./vision-local.js";
@@ -83,6 +84,8 @@ export interface VisionDeps {
   downloads: DownloadManager;
   /** The installed llama-server, if any. */
   binary: () => string | undefined;
+  /** The explicit auxiliary card plan, resolved at load. */
+  gpuPin?: () => Promise<GpuPlan | undefined>;
   /** Makes a llama.cpp server (tests pass a fake). */
   makeEngine?: (port: number) => VisionEngine;
 }
@@ -251,6 +254,7 @@ export class VisionService implements Grounding {
           args: ["-c", "8192", "--flash-attn", "on", "--ubatch-size", "512", "--mmproj", files.mmproj],
           parallel: 1,
           mtpDraft: 0,
+          ...(this.d.gpuPin ? { gpuPin: this.d.gpuPin } : {}),
         });
       await engine.load(files.model, { kind: "request", by: "reading a picture" });
       this.engine = engine;

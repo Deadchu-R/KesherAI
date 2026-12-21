@@ -163,6 +163,7 @@ export const KesherConfigSchema = z.object({
           use: z.array(z.number().int().min(0)).optional(),
           split: z.array(z.number().positive()).optional(),
           main: z.number().int().min(0).optional(),
+          auxiliary: z.number().int().min(0).optional(),
         })
         .prefault({}),
     })

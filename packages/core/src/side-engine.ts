@@ -20,9 +20,11 @@ export class SideEngine {
    * @param deps.binary - The main engine's llama-server (undefined until it is installed).
    * @param deps.version - Its version.
    * @param deps.args - The main engine's extra arguments.
+   * @param deps.gpuPlan - The fallback GPU plan when no auxiliary pin applies.
+   * @param deps.gpuPin - The explicit auxiliary card plan, resolved at load.
    * @param deps.registry - Where the model is offered to the chats.
    */
-  constructor(private readonly deps: { dir: string; binary: () => string | undefined; version?: string; args: string[]; gpuPlan?: (modelPath: string) => Promise<GpuPlan>; registry: ProviderRegistry }) {}
+  constructor(private readonly deps: { dir: string; binary: () => string | undefined; version?: string; args: string[]; gpuPlan?: (modelPath: string) => Promise<GpuPlan>; gpuPin?: () => Promise<GpuPlan | undefined>; registry: ProviderRegistry }) {}
 
   /** @returns Whether a model is loaded, and which. */
   status(): { running: boolean; modelPath?: string; modelId?: string; job?: { phase: string; message: string } } {
@@ -51,7 +53,7 @@ export class SideEngine {
     const binary = this.deps.binary();
     if (!binary) throw new Error("Install the engine first (Models → Chat).");
     await this.stop();
-    this.engine = new LlamaEngine({ label: "beside the main model", dir: this.deps.dir, binaryPath: binary, ...(this.deps.version ? { version: this.deps.version } : {}), port: await freePort(), args: [...this.deps.args, ...(opts.extraArgs ?? [])], parallel: opts.parallel ?? 1, ...(this.deps.gpuPlan ? { gpuPlan: this.deps.gpuPlan } : {}) });
+    this.engine = new LlamaEngine({ label: "beside the main model", dir: this.deps.dir, binaryPath: binary, ...(this.deps.version ? { version: this.deps.version } : {}), port: await freePort(), args: [...this.deps.args, ...(opts.extraArgs ?? [])], parallel: opts.parallel ?? 1, ...(this.deps.gpuPlan ? { gpuPlan: this.deps.gpuPlan } : {}), ...(this.deps.gpuPin ? { gpuPin: this.deps.gpuPin } : {}) });
     await this.engine.load(modelPath, { kind: "request", by: "a model beside the main one" });
     this.deps.registry.remove(SIDE_PROVIDER);
     this.deps.registry.add({ id: SIDE_PROVIDER, type: "openai-compatible", name: "KesherAI engine, beside (llama.cpp)", location: "local", baseUrl: this.engine.baseUrl, apiKey: this.engine.apiKey, options: { llamaCpp: { slots: () => this.engine?.slots() ?? 0 } } });
