@@ -1,0 +1,33 @@
+// Apply from android/app/build.gradle: apply from: "../../signing/flavors.gradle"
+// Splits the app into two flavors (same applicationId dev.kesherai.app):
+//   full: sideload/GitHub build, may use AccessibilityService phone control and the in-app updater.
+//   play: Google Play build, without features Play policy does not allow (self-update, restricted accessibility use).
+// The release key comes from the environment (never from the repository):
+//   KESHER_RELEASE_KEYSTORE (path), KESHER_RELEASE_KEYSTORE_PASSWORD, KESHER_RELEASE_KEY_ALIAS, KESHER_RELEASE_KEY_PASSWORD
+android {
+    flavorDimensions "distribution"
+    productFlavors {
+        full {
+            dimension "distribution"
+            buildConfigField "boolean", "PLAY_BUILD", "false"
+        }
+        play {
+            dimension "distribution"
+            buildConfigField "boolean", "PLAY_BUILD", "true"
+        }
+    }
+    buildFeatures { buildConfig true }
+
+    def releaseStore = System.getenv("KESHER_RELEASE_KEYSTORE")
+    if (releaseStore) {
+        signingConfigs {
+            release {
+                storeFile file(releaseStore)
+                storePassword System.getenv("KESHER_RELEASE_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KESHER_RELEASE_KEY_ALIAS")
+                keyPassword System.getenv("KESHER_RELEASE_KEY_PASSWORD")
+            }
+        }
+        buildTypes { release { signingConfig signingConfigs.release } }
+    }
+}
