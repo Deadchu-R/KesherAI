@@ -10,6 +10,7 @@ import { FailureWatch, NO_AUTO_ANTIGRAVITY, detectLimit, limitRows, limitSwitchL
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
+import { releaseStaleQuota } from "./quota-release.js";
 import { attentionNote, cleanBuiltNote, inAutonomousWindow, nextScheduleChange, normalizeSchedule, stuckMinutes, stuckNote, stuckOutcome, stuckStopActive, type StuckStopRecord, WINDOW_NOTE, validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
 import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { BATCH_POLL_MS, BatchRunner, cleanBatchSaved, type BatchSaved } from "./batch-runner.js";
@@ -2768,7 +2769,7 @@ export class TaskInbox {
    *   `paths`: the task's own allowed paths (the Claude connector's `kesher_add_code`), instead of Settings' list; each must be a plain relative path
    *   inside Settings' allowed paths, or the task is refused.
    */
-  async add(input: { title: string; goal: string; executor?: string; risk?: string; check?: string; acceptance?: string; extraPaths?: string[]; paths?: string[]; maxFiles?: number; size?: string; kind?: string; source?: string; priority?: string}): Promise<InboxTaskView> {
+  async add(input: { title: string; goal: string; executor?: string; risk?: string; check?: string; acceptance?: string; extraPaths?: string[]; paths?: string[]; maxFiles?: number; size?: string; kind?: string; source?: string; priority?: string; category?: string}): Promise<InboxTaskView> {
     await this.load();
     const s = this.s;
     const title = String(input.title ?? "").trim().slice(0, 200);
@@ -2792,7 +2793,7 @@ export class TaskInbox {
     const risk = ["low", "medium", "high"].includes(String(input.risk)) ? (input.risk as InboxTaskSpec["risk"]) : "medium";
     const own = (input.paths ?? []).slice(0, 20);
     if (own.some((p) => !validCodePath(p) || !matchesAny(p.replace(/\*+/g, "x"), s.allowedPaths))) throw fail("A path of the task is not a plain relative path inside the allowed paths.", 400);
-    const spec: InboxTaskSpec = { id, title, executor, risk, from: "roee", base: "origin/main", allowedPaths: design ? [`${DESIGN_TASK_PATH}**`] : own.length ? own : [...s.allowedPaths, ...(input.extraPaths ?? []).filter((x) => /^integrations\/[a-z]+\/[\w.-]+\/\*\*$/.test(x) && !x.includes("..")).slice(0, 2)], forbiddenPaths: [...s.forbiddenPaths], check: String(input.check ?? "").trim().slice(0, 300), maxMinutes: s.maxMinutes, maxFiles: Math.min(60, Math.max(1, Math.round(Number(input.maxFiles) || 15))), goal, category: classifyCategory({ title, goal, ...(input.source ? { source: input.source } : {}) }), ...(size ? { size } : {}), ...priorityOf(String(input.priority ?? "")), ...(research ? { kind: "research" as const } : design ? { kind: "design" as const } : {}), ...(input.acceptance?.trim() ? { acceptance: input.acceptance.trim().slice(0, 3000) } : {}), ...(input.source && /^[\w./-]{1,200}$/.test(input.source) && !input.source.includes("..") ? { source: input.source } : {}) };
+    const spec: InboxTaskSpec = { id, title, executor, risk, from: "roee", base: "origin/main", allowedPaths: design ? [`${DESIGN_TASK_PATH}**`] : own.length ? own : [...s.allowedPaths, ...(input.extraPaths ?? []).filter((x) => /^integrations\/[a-z]+\/[\w.-]+\/\*\*$/.test(x) && !x.includes("..")).slice(0, 2)], forbiddenPaths: [...s.forbiddenPaths], check: String(input.check ?? "").trim().slice(0, 300), maxMinutes: s.maxMinutes, maxFiles: Math.min(60, Math.max(1, Math.round(Number(input.maxFiles) || 15))), goal, category: isTaskCategory(input.category) ? input.category : classifyCategory({ title, goal, ...(input.source ? { source: input.source } : {}) }), ...(size ? { size } : {}), ...priorityOf(String(input.priority ?? "")), ...(research ? { kind: "research" as const } : design ? { kind: "design" as const } : {}), ...(input.acceptance?.trim() ? { acceptance: input.acceptance.trim().slice(0, 3000) } : {}), ...(input.source && /^[\w./-]{1,200}$/.test(input.source) && !input.source.includes("..") ? { source: input.source } : {}) };
     // The same checks as a file from git (the text is data either way).
     const parsed = parseTaskFile(taskFileText(spec), spec.id, s);
     if ("error" in parsed) throw fail(parsed.error, 400);
@@ -4236,6 +4237,8 @@ export class TaskInbox {
       if (p) this.makeAsk(p);
       return;
     }
+    // Quota stops whose time has passed are released first, so they take their category's place in the line.
+    if (!this.claudeBlocked()) releaseStaleQuota(this.saved.tasks, this.now(), (x) => x.runBy === "claude");
     if (this.dc.on) await this.refreshOrder().catch(() => undefined);
     if (this.claudeRun) return;
     const t = (queued && this.saved.tasks.includes(queued) && (queued.status === "waiting" || queued.status === "deferred-quota") ? queued : undefined) ?? (this.cs.askRun ? undefined : (await this.pullForClaude()) ?? this.pickNext((x) => x.runBy === "claude" && (x.status === "waiting" || x.status === "deferred-quota")));
@@ -4461,7 +4464,8 @@ export class TaskInbox {
    * @param t - The task as it was last seen.
    */
   async restoreTask(t: InboxTaskView): Promise<void> {
-    await this.add({ title: t.title, goal: t.goal, ...(t.executor !== "auto" ? { executor: t.executor } : {}), check: t.check, ...(t.kind ? { kind: t.kind } : {}), ...(t.size ? { size: t.size } : {}), source: "night-self-check" });
+    // The category (and urgency) come back too, so the restored task keeps its place in the line (not "no category").
+    await this.add({ title: t.title, goal: t.goal, category: categoryOf(t), ...(t.priority ? { priority: t.priority } : {}), ...(t.executor !== "auto" ? { executor: t.executor } : {}), check: t.check, ...(t.kind ? { kind: t.kind } : {}), ...(t.size ? { size: t.size } : {}), source: "night-self-check" });
   }
 
   /**
