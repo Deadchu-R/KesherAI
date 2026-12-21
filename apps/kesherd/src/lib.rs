@@ -31,6 +31,8 @@ pub const MIN_TOKEN_LEN: usize = 16;
 pub const MAX_HEAD: usize = 8 * 1024;
 /// Connections served at once; more get a 503.
 pub const MAX_CONNECTIONS: usize = 32;
+/// The environment variable that may list Chrome extension ids (comma separated) allowed to call kesherd from a browser.
+pub const EXTENSION_IDS_ENV: &str = "KESHERD_EXTENSION_IDS";
 /// Seconds between heartbeats on `/v1/events` by default.
 pub const DEFAULT_HEARTBEAT_SECS: u64 = 15;
 
@@ -231,9 +233,46 @@ pub fn sse_event(name: &str, data: &str) -> String {
     format!("event: {name}\ndata: {data}\n\n")
 }
 
-/// Answers a parsed request: browsers are refused, then the token is checked, then the route.
+/// Whether a `Host` header names a loopback address (an absent header is a non-browser client; browsers always send it).
+/// A rebinding page reaches kesherd under its own name, so any other host is refused.
+pub fn host_ok(host: Option<&str>) -> bool {
+    let Some(h) = host else { return true };
+    let h = h.trim();
+    let name = if let Some(rest) = h.strip_prefix('[') {
+        match rest.split_once(']') {
+            Some((ip, tail)) if tail.is_empty() || tail.starts_with(':') => ip,
+            _ => return false,
+        }
+    } else {
+        h.rsplit_once(':').map_or(h, |(n, _)| n)
+    };
+    name.eq_ignore_ascii_case("localhost") || name.parse::<IpAddr>().map_or(false, |ip| ip.is_loopback())
+}
+
+/// Whether an `Origin` header may pass: none (not a browser), or `chrome-extension://<id>` for a listed id.
+pub fn origin_ok(origin: Option<&str>, extension_ids: &[String]) -> bool {
+    match origin {
+        None => true,
+        Some(o) => o.strip_prefix("chrome-extension://").map_or(false, |id| !id.is_empty() && extension_ids.iter().any(|e| e == id)),
+    }
+}
+
+/// The extension ids from `KESHERD_EXTENSION_IDS` (none when unset).
+pub fn extension_ids_from_env() -> Vec<String> {
+    std::env::var(EXTENSION_IDS_ENV).unwrap_or_default().split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()
+}
+
+/// Answers a parsed request with the extension ids from the environment.
 pub fn route(req: &Request, token: &str) -> Reply {
-    if req.header("origin").is_some() {
+    route_with(req, token, &extension_ids_from_env())
+}
+
+/// Answers a parsed request: other hosts and unlisted browser origins are refused, then the token is checked, then the route.
+pub fn route_with(req: &Request, token: &str, extension_ids: &[String]) -> Reply {
+    if !host_ok(req.header("host")) {
+        return error_json(403, "host is not loopback");
+    }
+    if !origin_ok(req.header("origin"), extension_ids) {
         return error_json(403, "browser requests are refused");
     }
     if !token_ok(req.header("authorization"), token) {
@@ -454,6 +493,29 @@ mod tests {
     }
 
     #[test]
+    fn host_and_origin_checks() {
+        for h in ["127.0.0.1:7429", "localhost", "LOCALHOST:1", "[::1]:7429", "127.0.0.1"] {
+            assert!(host_ok(Some(h)), "{h}");
+        }
+        assert!(host_ok(None));
+        for h in ["evil.example", "evil.example:7429", "localhost.evil.example", "192.168.1.5:7429", "[::1", "127.0.0.1.evil.example"] {
+            assert!(!host_ok(Some(h)), "{h}");
+        }
+        let ids = vec!["abcdefgh".to_string()];
+        assert!(origin_ok(None, &ids));
+        assert!(origin_ok(Some("chrome-extension://abcdefgh"), &ids));
+        assert!(!origin_ok(Some("chrome-extension://other"), &ids));
+        assert!(!origin_ok(Some("chrome-extension://"), &ids));
+        assert!(!origin_ok(Some("http://127.0.0.1:7429"), &ids));
+        let auth = format!("Bearer {TOKEN}");
+        let ext = [("authorization", auth.as_str()), ("origin", "chrome-extension://abcdefgh"), ("host", "127.0.0.1:7429")];
+        assert_eq!(route_with(&req("GET", "/v1/health", &ext), TOKEN, &ids), Reply::Json(200, health_json()));
+        assert!(matches!(route_with(&req("GET", "/v1/health", &ext), TOKEN, &[]), Reply::Json(403, _)));
+        let rebound = [("authorization", auth.as_str()), ("host", "evil.example")];
+        assert!(matches!(route_with(&req("GET", "/v1/health", &rebound), TOKEN, &ids), Reply::Json(403, _)));
+    }
+
+    #[test]
     fn spec_lists_what_is_served() {
         for s in ["\"rpc\": \"v1\"", "\"/v1/health\"", "\"/v1/version\"", "\"/v1/events\"", "\"heartbeat\"", "\"hello\"", TOKEN_ENV, "\"defaultPort\": 7429"] {
             assert!(SPEC.contains(s), "spec lacks {s}");
@@ -488,10 +550,10 @@ mod tests {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();
         thread::spawn(move || serve(listener, Arc::from(TOKEN), Duration::from_millis(50)));
-        let ok = exchange(addr, &format!("GET /v1/health HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {TOKEN}\r\n\r\n"), usize::MAX);
+        let ok = exchange(addr, &format!("GET /v1/health HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {TOKEN}\r\n\r\n"), usize::MAX);
         assert!(ok.starts_with("HTTP/1.1 200 OK"), "{ok}");
         assert!(ok.ends_with(&health_json()));
-        let no = exchange(addr, "GET /v1/health HTTP/1.1\r\nHost: x\r\n\r\n", usize::MAX);
+        let no = exchange(addr, "GET /v1/health HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n", usize::MAX);
         assert!(no.starts_with("HTTP/1.1 401"), "{no}");
         assert!(!no.contains(TOKEN));
         let ev = exchange(addr, &format!("GET /v1/events HTTP/1.1\r\nAuthorization: Bearer {TOKEN}\r\n\r\n"), 4096);

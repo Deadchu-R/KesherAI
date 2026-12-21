@@ -8,7 +8,7 @@
     "header": "Authorization",
     "tokenEnv": "KESHERD_TOKEN",
     "minTokenLength": 16,
-    "note": "Every endpoint needs the token. There is no default token; kesherd refuses to start without one and never prints it. Requests with an Origin header (browsers) are refused."
+    "note": "Every endpoint needs the token. There is no default token; kesherd refuses to start without one and never prints it. A Host header must name a loopback address (anti DNS rebinding). Requests with an Origin header (browsers) are refused, except chrome-extension://<id> for ids listed in KESHERD_EXTENSION_IDS."
   },
   "endpoints": [
     {
