@@ -14,6 +14,14 @@ export async function memoryRoutes(app: FastifyInstance, s: KesherServices): Pro
   };
   app.get("/api/memory", view);
 
+  /** The three layers (core, commitments/people, flat index) for inspection. `?project=` limits to a chat's project. */
+  app.get<{ Querystring: { project?: string } }>("/api/memory/layers", async (req) => s.memory.layers(req.query.project || null));
+
+  /** What retrieval would use for `?q=`: lets the user check that a deleted fact is gone. */
+  app.get<{ Querystring: { q?: string; project?: string } }>("/api/memory/retrieve", async (req) => ({
+    results: await s.memory.retrieve(String(req.query.q ?? "").slice(0, 500), req.query.project || null),
+  }));
+
   app.put<{ Body: { paused?: boolean; auto?: boolean; recap?: boolean; isolate?: { project?: string; on?: boolean } } }>("/api/memory/settings", async (req) => {
     const b = req.body ?? {};
     await s.memory.settings({
