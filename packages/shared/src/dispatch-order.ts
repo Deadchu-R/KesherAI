@@ -160,8 +160,10 @@ export interface LineInput {
   id: string;
   /** Its category (task-category.ts `categoryOf`); absent: after every category. */
   category?: TaskCategory;
-  /** The user's "Queue" tap (the inbox or the connector's `kesher_task_action` queue): first of all. */
+  /** The user's "Queue" tap (the inbox or the connector's `kesher_task_action` queue): first inside its category only (Roee 21.12: always keep the category order). */
   tapped?: boolean;
+  /** The category is only a keyword guess (no number in the title, none saved): after the tasks of the same category that name theirs. */
+  guessed?: boolean;
   /** Marked urgent (`priority: urgent|high`): first inside its category only (r-20261220-10: urgent 11/13 tasks ran before 0a). */
   urgent?: boolean;
   /** The dispatcher's rank (D4), if it ranked the task: breaks ties inside one category. */
@@ -171,8 +173,9 @@ export interface LineInput {
 }
 
 /**
- * An executor's line (Roee 18.12: every executor, the same order): the user's queue taps first, then by category (urgent only first inside one)
- * (`TASK_CATEGORIES`: 0a, 0b, 0c, 1 … 17; no category last), then the dispatcher's rank, then the
+ * An executor's line (Roee 18.12: every executor, the same order): by category first (`TASK_CATEGORIES`: 0a, 0b, 0c, 1 … 17; no
+ * category last; Roee 21.12: a queue tap never jumps over a better category), and inside one category a task that names its
+ * category before one that is only guessed, the user's taps, urgent ones, then the dispatcher's rank, then the
  * oldest, then the order given. So a new 0a task goes before 200 waiting redesign tasks, not after them.
  *
  * @param tasks - The waiting tasks, in the queue file's order.
@@ -183,8 +186,9 @@ export function lineOrder<T extends LineInput>(tasks: readonly T[]): T[] {
   return tasks
     .map((t, i) => ({ t, i }))
     .sort((a, b) =>
-      Number(!!b.t.tapped) - Number(!!a.t.tapped) ||
       categoryRank(a.t.category) - categoryRank(b.t.category) ||
+      Number(!!a.t.guessed) - Number(!!b.t.guessed) ||
+      Number(!!b.t.tapped) - Number(!!a.t.tapped) ||
       Number(!!b.t.urgent) - Number(!!a.t.urgent) ||
       (a.t.rank ?? Number.POSITIVE_INFINITY) - (b.t.rank ?? Number.POSITIVE_INFINITY) ||
       at(a.t) - at(b.t) ||

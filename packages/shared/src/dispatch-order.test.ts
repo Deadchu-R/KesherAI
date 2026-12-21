@@ -76,7 +76,7 @@ test("lineOrder: a new 0a task added after 200 waiting redesign (16) tasks is ne
   assert.equal(line.length, 201);
 });
 
-test("lineOrder: taps, then category (urgent only inside its category), then the dispatcher's rank, the oldest; no category last", () => {
+test("lineOrder: category first (a tap and urgent only inside their category), then the dispatcher's rank, the oldest; no category last", () => {
   const line = lineOrder([
     { id: "none-old", addedAt: NOW - 99 * H },
     { id: "c9-old", category: "9", addedAt: NOW - 50 * H },
@@ -87,11 +87,20 @@ test("lineOrder: taps, then category (urgent only inside its category), then the
     { id: "future-urgent", category: "future", urgent: true, addedAt: NOW },
     { id: "redesign-tapped", category: "redesign", tapped: true, addedAt: NOW },
   ]);
-  assert.deepEqual(line.map((t) => t.id), ["redesign-tapped", "c0a-ranked", "c0a-old", "c0a-new", "c0b", "c9-old", "future-urgent", "none-old"]);
+  assert.deepEqual(line.map((t) => t.id), ["c0a-ranked", "c0a-old", "c0a-new", "c0b", "redesign-tapped", "c9-old", "future-urgent", "none-old"]);
 });
 
 test("lineReason: the place and why, in Hebrew and English", () => {
   assert.equal(lineReason({ id: "a", category: "0a" }, 1, "GhostCLI").en, "Next in GhostCLI's line: category 0a autonomy");
   assert.equal(lineReason({ id: "a", category: "redesign", urgent: true }, 3, "Claude Code").en, "#3 in Claude Code's line: category redesign " + TASK_CATEGORY_NAMES.redesign.en + ", urgent");
   assert.match(lineReason({ id: "a" }, 2, "GhostCLI").he, /בלי קטגוריה/);
+});
+
+test("lineOrder: a tapped old task never jumps over a 0a task, and a guessed 0a never outranks a named one", () => {
+  const line = lineOrder([
+    { id: "old-tapped", category: "9", tapped: true, addedAt: NOW - 500 * H },
+    { id: "old-guessed-0a", category: "0a", guessed: true, addedAt: NOW - 400 * H },
+    { id: "real-0a", category: "0a", addedAt: NOW },
+  ]);
+  assert.deepEqual(line.map((t) => t.id), ["real-0a", "old-guessed-0a", "old-tapped"]);
 });
