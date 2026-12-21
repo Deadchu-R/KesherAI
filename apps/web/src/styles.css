@@ -6192,3 +6192,7 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .pu-ver { font-variant-numeric: tabular-nums; }
 .pu-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .pu-btn { min-block-size: 44px; min-inline-size: 44px; padding-inline: var(--sp-3); }
+.finding-gate-qs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.finding-gate-qs li { overflow-wrap: anywhere; }
+.finding-gate button { min-height: 44px; min-width: 44px; }
+@media (max-width: 640px) { .finding-gate .row { flex-wrap: wrap; } }
