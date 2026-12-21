@@ -28,6 +28,8 @@ jobs:
       - run: node tools/gen-repo-map.mjs --check
       # packages/shared/src/kesherd-rpc.ts is generated from apps/kesherd/rpc-v1.json: regenerate it with `pnpm kesherd-types`.
       - run: node tools/gen-kesherd-types.mjs --check
+      # The category order: docs/WORK_LIST.md decides, TASK_CATEGORIES must match (`node tools/worklist-order.mjs --write` fixes it).
+      - run: node tools/worklist-order.mjs --check
       - run: pnpm typecheck
       # Versions agree, the extension manifest fits the stores, no personal email or home path is tracked (release.yml calls this file).
       - run: pnpm release:check
