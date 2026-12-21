@@ -4,7 +4,7 @@
  * may never be approved from a small screen, writes the short line a watch shows, and hands out single-use nonces
  * that fall back to the desktop when the watch does not answer in time. Pure and in-memory: no model, no network.
  */
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { isPolicyPath, policyWriteTarget, splitCompound } from "./command-parse.js";
 import { dangerReason } from "./permissions.js";
 
@@ -130,7 +130,16 @@ export function approvalSummary(verdict: Pick<RiskVerdict, "level" | "blocked">,
 }
 
 /** What happened to a remote answer. */
-export type NonceResult = "ok" | "unknown" | "replayed" | "expired" | "desktop-only";
+export type NonceResult = "ok" | "unknown" | "replayed" | "expired" | "desktop-only" | "changed";
+
+/** Digest of a call and its target state (keys sorted, so key order does not matter). */
+function bindCall(call: unknown): string {
+  const canon = (v: unknown): unknown =>
+    Array.isArray(v) ? v.map(canon)
+      : v && typeof v === "object" ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, canon(x)]))
+      : v;
+  return createHash("sha256").update(JSON.stringify(canon(call)) ?? "undefined").digest("hex");
+}
 
 /** One approval waiting for a remote answer. */
 interface PendingApproval {
@@ -138,6 +147,8 @@ interface PendingApproval {
   used: boolean;
   level: RiskLevel;
   blocked: boolean;
+  /** Digest of the exact call and its target state, when the approval was bound to one. */
+  binding?: string;
 }
 
 /** The default time a watch has to answer before the approval falls back to the desktop. */
@@ -161,13 +172,15 @@ export class ApprovalNonces {
    * Issues a nonce for one approval.
    *
    * @param verdict - The step's verdict, so HIGH and blocked steps stay at the desktop.
+   * @param call - The exact call (tool, arguments) and its target state (such as the window); the nonce only
+   *   works for this same value, so a changed argument or window is refused.
    * @returns The nonce and when it expires (epoch ms).
    */
-  issue(verdict: Pick<RiskVerdict, "level" | "blocked">): { nonce: string; expiresAt: number } {
+  issue(verdict: Pick<RiskVerdict, "level" | "blocked">, call?: unknown): { nonce: string; expiresAt: number } {
     this.sweep();
     const nonce = randomBytes(16).toString("base64url");
     const expiresAt = this.now() + this.ttlMs;
-    this.pending.set(nonce, { expiresAt, used: false, level: verdict.level, blocked: verdict.blocked });
+    this.pending.set(nonce, { expiresAt, used: false, level: verdict.level, blocked: verdict.blocked, ...(call === undefined ? {} : { binding: bindCall(call) }) });
     return { nonce, expiresAt };
   }
 
@@ -175,14 +188,16 @@ export class ApprovalNonces {
    * Uses a nonce for a remote answer. It works once: the nonce is spent whether or not it is accepted.
    *
    * @param nonce - The nonce the watch sent back.
+   * @param call - The call and target state as they are now; when the approval was bound, they must match.
    * @returns `"ok"` when the remote answer counts; otherwise why it does not (then ask at the desktop).
    */
-  consume(nonce: string): NonceResult {
+  consume(nonce: string, call?: unknown): NonceResult {
     const entry = this.pending.get(nonce);
     if (!entry) return "unknown";
     if (entry.used) return "replayed";
     entry.used = true;
     if (this.now() > entry.expiresAt) return "expired";
+    if (entry.binding !== undefined && (call === undefined || bindCall(call) !== entry.binding)) return "changed";
     if (entry.blocked || entry.level === "HIGH") return "desktop-only";
     return "ok";
   }
