@@ -147,6 +147,18 @@ test("installing from a git address, at a commit (pinned) and from a sub folder"
   await assert.rejects(() => store.installGit("acme/missing", {}), /git failed/);
 });
 
+test("a skipped version is kept per plugin, shown in the list, and cleared with null", async () => {
+  const url = "https://github.com/acme/tools.git";
+  const { store } = await setup({ [url]: { files: Object.fromEntries(Object.entries(plugin()).map(([k, v]) => [`pkg/${k}`, v])), commit: "abc1234def" } });
+  await store.installGit("acme/tools", { subdir: "pkg" });
+  assert.equal((await store.list())[0]!.skippedVersion, undefined);
+  await store.setSkipped("acme", "9.9.9");
+  assert.equal((await store.list())[0]!.skippedVersion, "9.9.9");
+  await store.setSkipped("acme", null);
+  assert.equal((await store.list())[0]!.skippedVersion, undefined);
+  await assert.rejects(() => store.setSkipped("nope", "1"), /No such plugin/);
+});
+
 test("marketplace.json: both source shapes are read, the rest is skipped", () => {
   const m = parseMarketplace({
     name: "Acme Market",

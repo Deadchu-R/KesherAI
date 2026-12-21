@@ -203,6 +203,8 @@ interface PluginState {
   inline?: Record<string, unknown>;
   /** Stays at this version: no update until it is released. */
   pinned?: boolean;
+  /** A newer version the person chose to skip ("not this one"); a still newer one shows as an update again. */
+  skippedVersion?: string;
   installedAt: string;
   /** The user allowed this plugin's programs to use the network (off by default; Claude plugins cannot declare it). */
   network?: boolean;
@@ -226,6 +228,8 @@ export interface PluginInfo {
   source: PluginState["source"];
   commit?: string;
   pinned: boolean;
+  /** The version the person skipped (absent when none). */
+  skippedVersion?: string;
   installedAt: string;
   /** What it adds, for the "what this plugin adds" view. */
   adds: {
@@ -494,6 +498,7 @@ export class ClaudePluginStore {
           source: st.source,
           ...(st.commit ? { commit: st.commit } : {}),
           pinned: st.pinned === true,
+          ...(st.skippedVersion ? { skippedVersion: st.skippedVersion } : {}),
           installedAt: st.installedAt,
           adds: {
             skills: p.skills.map((s) => ({ name: s.name, description: s.description.slice(0, 200) })),
@@ -717,6 +722,16 @@ export class ClaudePluginStore {
     await this.save();
   }
 
+  /** Remembers the version the person skipped for a plugin (`null` clears it). */
+  async setSkipped(name: string, version: string | null): Promise<void> {
+    await this.load();
+    const st = this.state.plugins[name];
+    if (!st) throw new PluginError("No such plugin.");
+    if (version) st.skippedVersion = version;
+    else delete st.skippedVersion;
+    await this.save();
+  }
+
   /** Removes a plugin: its files, its MCP servers and its approvals. */
   async uninstall(name: string): Promise<void> {
     await this.load();
@@ -813,7 +828,7 @@ export class ClaudePluginStore {
   }
 
   /** @returns The marketplaces with their plugins, and which are installed (and whether the marketplace has a newer version). */
-  async marketplaces(): Promise<Array<{ name: string; owner?: string; kind: "git" | "url"; where: string; commit?: string; skipped?: Marketplace["skipped"]; plugins: Array<Omit<MarketplaceEntry, "inline"> & { installed: boolean; installedVersion?: string; update: boolean; pinnedTo?: string; adds?: InlinePart[] }> }>> {
+  async marketplaces(): Promise<Array<{ name: string; owner?: string; kind: "git" | "url"; where: string; commit?: string; skipped?: Marketplace["skipped"]; plugins: Array<Omit<MarketplaceEntry, "inline"> & { installed: boolean; installedVersion?: string; skippedVersion?: string; update: boolean; pinnedTo?: string; adds?: InlinePart[] }> }>> {
     await this.load();
     const out = [];
     for (const m of this.state.marketplaces) {
@@ -836,7 +851,7 @@ export class ClaudePluginStore {
           // never the definitions: hook commands and server commands stay in the core until the user approves them.
           const { inline, ...shown } = e;
           const adds = summarizeInline(inline);
-          return { ...shown, ...(adds.length ? { adds } : {}), installed: !!inst, ...(inst?.version ? { installedVersion: inst.version } : {}), update: !!inst && !!e.version && !!inst.version && e.version !== inst.version, ...(e.source.kind === "git" && e.source.sha ? { pinnedTo: e.source.sha.slice(0, 12) } : {}) };
+          return { ...shown, ...(adds.length ? { adds } : {}), installed: !!inst, ...(inst?.version ? { installedVersion: inst.version } : {}), ...(inst && this.state.plugins[e.name]?.skippedVersion ? { skippedVersion: this.state.plugins[e.name]!.skippedVersion! } : {}), update: !!inst && !!e.version && !!inst.version && e.version !== inst.version, ...(e.source.kind === "git" && e.source.sha ? { pinnedTo: e.source.sha.slice(0, 12) } : {}) };
         }),
       });
     }

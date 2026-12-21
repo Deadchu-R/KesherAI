@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CONFIDENTIALITY, INTEGRITY, SINKS, TOOL_TAINT, TOOL_TAINT_LIST, UNTAINTED, canFlow, join as joinT, joinAll, leq, meet, toolTaint, type Taint } from "./taint.js";
+import { CONFIDENTIALITY, INTEGRITY, SINKS, TOOL_TAINT, TOOL_TAINT_LIST, UNTAINTED, canFlow, join as joinT, joinAll, leq, meet, toolTaint, taintAsk, taintRaisedBy, type Taint } from "./taint.js";
 
 /** The repository's root (this file is packages/agent/src/taint.test.ts). */
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -104,4 +104,28 @@ test("taint: the classes say what the tools do; an unknown tool is the worst cas
   const unknown = toolTaint("mcp__someone__do_it");
   assert.deepEqual(unknown.output, { integrity: "web", confidentiality: "secret" });
   assert.deepEqual([...unknown.sinks].sort(), [...SINKS].sort());
+});
+
+test("taint wiring: web, mail and files from outside the project raise it; the owner's project files do not", () => {
+  assert.equal(taintRaisedBy("web_fetch", {}, "/proj")?.integrity, "web");
+  assert.equal(taintRaisedBy("gmail_read", {}, "/proj")?.integrity, "web");
+  assert.equal(taintRaisedBy("mcp__x__y", {}, "/proj")?.integrity, "web");
+  assert.equal(taintRaisedBy("read_file", { path: "src/a.ts" }, "/proj"), undefined);
+  assert.equal(taintRaisedBy("read_file", { path: "/proj/src/a.ts" }, "/proj"), undefined);
+  assert.equal(taintRaisedBy("read_file", { path: "/other/a.txt" }, "/proj")?.integrity, "web");
+  assert.equal(taintRaisedBy("read_file", { path: "../a.txt" }, "/proj")?.integrity, "web");
+  assert.equal(taintRaisedBy("write_file", { path: "/other/a" }, "/proj"), undefined);
+});
+
+test("taint wiring: only a tainted session asks, only for shell, writes outside the project and sending out", () => {
+  const web: Taint = { integrity: "web", confidentiality: "public" };
+  assert.equal(taintAsk(UNTAINTED, "run_command", "exec", {}, "/proj"), undefined);
+  assert.match(taintAsk(web, "run_command", "exec", {}, "/proj") ?? "", /running a command/);
+  assert.equal(taintAsk(web, "write_file", "write", { path: "/proj/a.txt" }, "/proj"), undefined);
+  assert.match(taintAsk(web, "write_file", "write", { path: "/etc/a.txt" }, "/proj") ?? "", /outside the project/);
+  assert.match(taintAsk(web, "gmail_draft", "write", {}, "/proj") ?? "", /sending data out/);
+  assert.equal(taintAsk(web, "read_file", "read", { path: "/etc/a" }, "/proj"), undefined);
+  assert.equal(taintAsk(web, "web_fetch", "read", {}, "/proj"), undefined);
+  // A user-level session (the owner's own files) is not tainted by the lattice's shell rule.
+  assert.equal(taintAsk({ integrity: "tool-output", confidentiality: "private" }, "run_command", "exec", {}, "/proj"), undefined);
 });

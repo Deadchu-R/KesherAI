@@ -261,3 +261,58 @@ export const TOOL_TAINT: Readonly<Record<string, ToolTaint>> = Object.fromEntrie
 export function toolTaint(name: string): ToolTaint {
   return TOOL_TAINT[name] ?? { output: { integrity: "web", confidentiality: "secret" }, sinks: SINKS };
 }
+
+/** File tools that read from a path: outside the project folder their output is not the owner's project. */
+const FILE_READ_TOOLS = new Set(["list_files", "read_file", "search", "code_map", "find_symbol", "view_image", "read_document", "docx_open"]);
+
+/** Whether `path` is inside `root` (both resolved; a relative path is taken as inside, the file tools resolve it there). */
+function insideFolder(root: string, path: string): boolean {
+  const norm = (p: string): string => p.replace(/\\/g, "/").replace(/\/+$/, "");
+  const r = norm(root);
+  const p = norm(path);
+  if (!/^([a-zA-Z]:)?\//.test(p)) return !p.split("/").includes("..");
+  return p === r || p.startsWith(`${r}/`);
+}
+
+/**
+ * The taint a finished tool call adds to the session (wiring of r-20261205-142). Only the integrity axis is used: a
+ * result a third party wrote (the web, mail, another model) or a file from outside the project is `web`. Everything
+ * else adds nothing, so the session only ever gets more tainted, never less.
+ *
+ * @param name - The tool's name.
+ * @param input - The call's input (its `path` decides for file tools).
+ * @param workspace - The project folder.
+ * @returns The taint to join into the session's, or undefined for none.
+ */
+export function taintRaisedBy(name: string, input: Record<string, unknown>, workspace: string | undefined): Taint | undefined {
+  const known = TOOL_TAINT[name];
+  if (!known || known.output.integrity === "web") return { integrity: "web", confidentiality: known?.output.confidentiality ?? "secret" };
+  if (FILE_READ_TOOLS.has(name) && typeof input.path === "string" && workspace && !insideFolder(workspace, input.path)) {
+    return { integrity: "web", confidentiality: "private" };
+  }
+  return undefined;
+}
+
+/**
+ * The question to ask when a tainted session is about to do something sensitive, or undefined. Used only to ask
+ * MORE: a verdict that already asks or denies is never loosened by it. A `read` or `safe` tool never asks; a shell
+ * tool, a write outside the project, and a changing tool that sends data out do.
+ *
+ * @param session - The session's taint so far.
+ * @param name - The tool's name.
+ * @param risk - The tool's risk.
+ * @param input - The call's input.
+ * @param workspace - The project folder.
+ */
+export function taintAsk(session: Taint, name: string, risk: string, input: Record<string, unknown>, workspace: string | undefined): string | undefined {
+  if (risk !== "write" && risk !== "exec") return undefined;
+  const sinks = toolTaint(name).sinks;
+  const why = (what: string): string => `This chat has read content that someone other than you wrote (a web page, mail, or a file from outside the project), so ${what} needs your approval.`;
+  if (sinks.includes("shell") && !canFlow(session, "shell")) return why("running a command");
+  if (sinks.includes("file-write") && !canFlow(session, "shell")) {
+    const path = typeof input.path === "string" ? input.path : undefined;
+    if (!workspace || !path || !insideFolder(workspace, path)) return why("writing a file outside the project");
+  }
+  if (sinks.includes("network") && !canFlow(session, "shell")) return why("sending data out");
+  return undefined;
+}

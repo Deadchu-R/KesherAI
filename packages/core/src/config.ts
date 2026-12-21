@@ -580,7 +580,7 @@ export const KesherConfigSchema = z.object({
    * Settings › Chats. `runGuardAdvise`: the run guard (chat-run-guard.ts) shows "the agent may be stuck: hint / stop?"
    * under a turn that looks stuck; it never stops the turn or changes what the model sees. On unless false.
    */
-  chat: z.object({ runGuardAdvise: z.boolean().optional(), outputFilter: z.enum(["off", "light", "normal", "strict"]).optional() }).optional(),
+  chat: z.object({ runGuardAdvise: z.boolean().optional(), outputFilter: z.enum(["off", "light", "normal", "strict"]).optional(), taintGuard: z.boolean().optional() }).optional(),
   /** The "agents are acting on this PC" overlay (agent-overlay.ts): on unless false. */
   agentOverlay: z.boolean().optional(),
   /** The overlay shrinks to a dot by itself after this many quiet seconds (0 or unset = never). */

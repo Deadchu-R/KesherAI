@@ -85,7 +85,7 @@ export function PluginUpdatesCard({ view, actions }: { view: PluginUpdatesView; 
 }
 
 const SKIP_KEY = "kesher.pluginSkipped";
-/** The versions the person skipped, per plugin (kept in this browser; the server has no skip field). */
+/** The versions the person skipped, per plugin (the server keeps it too; this browser copy is the fallback when the route fails). */
 function readSkipped(): Record<string, string> {
   try { const v = JSON.parse(localStorage.getItem(SKIP_KEY) ?? "{}") as unknown; return v && typeof v === "object" ? (v as Record<string, string>) : {}; } catch { return {}; }
 }
@@ -99,7 +99,7 @@ export function PluginUpdatesLive() {
   const [view, setView] = useState<PluginUpdatesView>({ phase: "loading", records: [] });
   const load = useCallback(async () => {
     try {
-      const r = await api<{ plugins?: Array<{ name: string; pinned?: boolean }>; marketplaces: Array<{ plugins: Array<{ name: string; version?: string; installed: boolean; installedVersion?: string }> }> }>("/api/claude-plugins");
+      const r = await api<{ plugins?: Array<{ name: string; pinned?: boolean }>; marketplaces: Array<{ plugins: Array<{ name: string; version?: string; installed: boolean; installedVersion?: string; skippedVersion?: string }> }> }>("/api/claude-plugins");
       const pinned = new Set((r.plugins ?? []).filter((p) => p.pinned).map((p) => p.name));
       setView({ phase: "ready", records: updateRecords(r.marketplaces ?? [], pinned, readSkipped()) });
     } catch { setView({ phase: "error", records: [] }); }
@@ -126,7 +126,10 @@ export function PluginUpdatesLive() {
     onSkip: (name) => {
       const rec = view.records.find((r) => r.name === name);
       if (!rec) return;
-      try { localStorage.setItem(SKIP_KEY, JSON.stringify({ ...readSkipped(), [name]: rec.latest_version })); } catch { /* storage off: the skip lasts until reload */ }
+      // The server keeps it (so phone and computer agree); only when that fails does this browser keep it.
+      void api(`/api/claude-plugins/${encodeURIComponent(name)}/skip`, { method: "POST", body: { version: rec.latest_version } }).catch(() => {
+        try { localStorage.setItem(SKIP_KEY, JSON.stringify({ ...readSkipped(), [name]: rec.latest_version })); } catch { /* storage off: the skip lasts until reload */ }
+      });
       setView((v) => ({ ...v, records: v.records.map((r) => (r.name === name ? { ...r, skipped_version: r.latest_version } : r)) }));
     },
   };

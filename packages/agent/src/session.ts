@@ -21,6 +21,7 @@ import type {
 } from "@kesher/shared";
 import { applyTodo, latestTodo, LiveTranslation, takeSteers, todoOpenLine, todoProgress, todoReply } from "@kesher/shared";
 import { dangerReason, decide, policyFileAsk } from "./permissions.js";
+import { UNTAINTED, join as joinTaint, taintAsk, taintRaisedBy, type Taint } from "./taint.js";
 import type { Reviewer } from "./reviewer.js";
 import { CHARS_PER_TOKEN, SUMMARY_PROMPT, cutPoint, shortenOldToolOutputs, sizeOf, transcript } from "./context.js";
 import { DEDUPED_MARK, MASKED_MARK, projectProviderHistory } from "./projection.js";
@@ -271,6 +272,12 @@ export interface AgentSessionOptions {
   runOn?(): string | undefined;
   /** The default noise filter of command output (Settings › Models › model team), read on each tool call; absent = light. */
   outputFilter?(): import("./output-filter.js").OutputFilterLevel | undefined;
+  /**
+   * Taint guard (r-20261205-142): when true, a session that has read content a third party wrote (web, mail, files from
+   * outside the project) asks before a command, a write outside the project, or sending data out. Unset or false: off
+   * (the existing approvals only). It only adds questions, never removes one.
+   */
+  taintGuard?(): boolean | undefined;
   /** Opens a page through Tor (read on each tool call; absent when Tor is off for this chat). */
   viaTor?(): ((url: string, signal: AbortSignal) => Promise<{ url: string; status: number; type: string; body: string }>) | undefined;
   /** How many tokens the model can read (default 12 000, which fits a 16k-context local model). */
@@ -534,6 +541,10 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   private readonly torOf?: AgentSessionOptions["viaTor"];
   /** The default output filter of commands (see {@link AgentSessionOptions.outputFilter}). */
   private readonly outputFilterOf?: AgentSessionOptions["outputFilter"];
+  /** Whether the taint guard is on (see {@link AgentSessionOptions.taintGuard}). */
+  private readonly taintGuardOf?: AgentSessionOptions["taintGuard"];
+  /** What this session has read so far: only ever rises. */
+  private taintValue: Taint = UNTAINTED;
   /** Tokens the model can read; see {@link AgentSessionOptions.contextTokens}. */
   contextTokens: number;
   private changes: Array<{ path: string; before: string | null }> = [];
@@ -702,6 +713,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.warnOf = opts.warn;
     this.torOf = opts.viaTor;
     this.outputFilterOf = opts.outputFilter;
+    this.taintGuardOf = opts.taintGuard;
     this.contextTokens = opts.contextTokens ?? 12_000;
     this.now = opts.now ?? (() => new Date());
     this.timeZone = opts.timeZone;
@@ -2698,6 +2710,10 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     // policy files (.kesher/**, .claude/settings.json, AGENTS.md): asked every time, in every mode.
     const mustAsk = gate ? undefined : (tool.askFirst?.(call.arguments) ?? policyFileAsk(tool.risk, call.arguments));
     if (mustAsk && verdict.action !== "deny") verdict = { action: "ask", reason: mustAsk };
+    // Taint guard (off unless the setting is on): a session that read third-party content asks before sensitive
+    // steps. Only an "allow" becomes "ask"; "ask" and "deny" stay as they are.
+    const taintReason = verdict.action === "allow" && this.taintGuardOf?.() === true ? taintAsk(this.taintValue, call.name, tool.risk, call.arguments, this.workspace) : undefined;
+    if (taintReason) verdict = { action: "ask", reason: taintReason };
     // Smart auto approvals: a plain command in "auto-edit" (not on the always-ask list, not one the tool insists on
     // asking about) goes to the reviewer, which sees only what the person asked and the command. "No", an error or a
     // slow answer leaves the question to the person, as before.
@@ -2726,7 +2742,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       }
       const requestId = randomUUID();
       // No "always" for what is always asked: a gate's sensitive step, a call the tool insists on, a dangerous command.
-      const noAlways = gate?.noAlways === true || !!mustAsk || (!!command && !!dangerReason(command, this.workspace));
+      const noAlways = gate?.noAlways === true || !!mustAsk || !!taintReason || (!!command && !!dangerReason(command, this.workspace));
       const { decision: answered, feedback, edited } = await new Promise<{ decision: ApprovalDecision; feedback?: string; edited?: { input: Record<string, unknown>; summary: string } }>((resolve) => {
         // A gate's time limit (browser and computer: 5 minutes): no answer counts as denied, and the model is told.
         const timer = gate?.timeoutMs
@@ -2779,6 +2795,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
 
     try {
       const out = await tool.run(runInput, ctx);
+      const raised = taintRaisedBy(call.name, runInput, this.workspace);
+      if (raised) this.taintValue = joinTaint(this.taintValue, raised);
       if (readKey) this.readMemo.record(readKey.key, readKey.file, call.id, step);
       const output = truncate(out.output);
       if (out.images?.length) this.pendingImages = out.images;
