@@ -214,3 +214,38 @@ test("computer take-over watch: another app in front is not the window moving on
   await w.present!();
   assert.deepEqual(f.calls.at(-1), { op: "wait", args: { scope: "takeover-watch", window: 7, name: "Delete", type: "Button", gone: false, timeoutMs: 100 } });
 });
+
+test("computer: a press at a point names the control under it, only in an allowed app and only for a press", async () => {
+  const f = fakeUia();
+  let app = "notepad";
+  let hangs = false;
+  const asked: unknown[] = [];
+  const uia: UiaClient = {
+    ...f.uia,
+    call: async <T,>(op: string, args: Record<string, unknown> = {}) => {
+      if (op !== "at") return f.uia.call<T>(op, args);
+      asked.push(args);
+      if (hangs) throw new Error("no answer");
+      return { node: { type: "Button", name: "Pay now" }, window: { handle: 7, title: "Cart", app } } as T;
+    },
+  };
+  const cc = new ComputerControl(() => true, () => undefined, be(), { uia });
+  const tool = (n: string) => cc.tools("c1").find((t) => t.spec.name === n)!;
+  const where = (n: string, input: Record<string, unknown>) => whereOf(tool(n))(input, ctx);
+  assert.equal((await where("computer_click", { x: 10, y: 20 })).target, undefined, "no app allowed yet: nothing is asked");
+  assert.equal(asked.length, 0);
+  await tool("computer_use_app").run({ app: "notepad" }, ctx);
+  await tool("computer_screenshot").run({}, ctx);
+  const w = await where("computer_click", { x: 10, y: 20 });
+  assert.equal(w.target, 'Button "Pay now"');
+  assert.equal(w.window, "Cart");
+  assert.deepEqual(asked, [{ x: 20, y: 40 }], "screenshot pixels to screen pixels");
+  assert.equal((await where("computer_mouse", { action: "down", x: 1, y: 1 })).target, 'Button "Pay now"');
+  assert.equal((await where("computer_click", { x: 1, y: 1, button: "right" })).target, undefined);
+  assert.equal((await where("computer_scroll", { x: 1, y: 1, amount: 2 })).target, undefined);
+  assert.equal(asked.length, 2);
+  app = "bank";
+  assert.equal((await where("computer_click", { x: 1, y: 1 })).target, undefined, "another app's text stays out");
+  hangs = true;
+  assert.equal((await where("computer_click", { x: 1, y: 1 })).target, undefined, "no answer: the click goes on as before");
+});

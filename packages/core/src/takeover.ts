@@ -25,6 +25,8 @@ export interface TakeoverStep {
 export interface DesktopTakeoverStep {
   /** The tool's name, e.g. computer_type. */
   tool: string;
+  /** What the tool does there (its `action`): `expand` of computer_invoke, `middle_click` of computer_mouse. */
+  verb?: string;
   /** The app's name, for the sentence. */
   app?: string;
   /** The window title in front. */
@@ -129,7 +131,13 @@ export function takeoverResult(d: TakeoverDecision, answer: string | undefined):
 }
 
 /** Desktop tools that send input. Screenshots, zoom, scrolling and opening an app never pause. */
-const DESKTOP_INPUT_TOOLS = new Set(["computer_click", "computer_type", "computer_key", "computer_batch"]);
+const DESKTOP_INPUT_TOOLS = new Set(["computer_click", "computer_mouse", "computer_invoke", "computer_type", "computer_set_value", "computer_key", "computer_hold_key", "computer_batch"]);
+/** The ones that press what is under them; the others type. */
+const DESKTOP_PRESS_TOOLS = new Set(["computer_click", "computer_mouse", "computer_invoke"]);
+/** Actions of the press tools that press nothing: opening a menu, moving the focus, letting go of the mouse. */
+const DESKTOP_NO_PRESS = new Set(["focus", "expand", "collapse", "up", "middle_click"]);
+/** Controls that are pressed, not filled: `Button "Show password"` is not a password field, a list row not a button. */
+const DESKTOP_PRESSABLE = /^\s*(button|splitbutton|menuitem|hyperlink)\s+"/i;
 /** Keys that only move around: allowed on any screen. */
 const DESKTOP_MOVE_KEYS = /^(tab|shift\+tab|esc|escape|up|down|left|right|home|end|pageup|pagedown|page_up|page_down|alt\+tab)$/i;
 /** Window titles of a sign-in screen (English and Hebrew), the same words the browser check uses for pages. */
@@ -149,21 +157,24 @@ export function isFinalTitle(title: string | undefined): boolean {
 
 /**
  * The same check for a desktop app (computer control): typing or pressing keys in a sign-in or payment window, a
- * password or card field, or clicking a final button (pay, buy, confirm, delete) is the user's own step. Pure.
+ * password or card field, or pressing a final button (pay, buy, confirm, delete) by the mouse or by its ref is the
+ * user's own step. Pure.
  *
  * @param step - The tool, the app, the window title and the control.
  * @returns The take-over decision, or undefined for a normal step.
  */
 export function classifyDesktopTakeover(step: DesktopTakeoverStep): TakeoverDecision | undefined {
   if (!DESKTOP_INPUT_TOOLS.has(step.tool)) return undefined;
+  const presses = DESKTOP_PRESS_TOOLS.has(step.tool);
+  if (presses && DESKTOP_NO_PRESS.has(step.verb ?? "")) return undefined;
   const where = step.app || "this app";
-  if (secretFieldKind(step.target) || DESKTOP_SECRET_FIELD.test(step.target?.replace(/^[^"]*/, "") ?? "")) return { kind: "login", desktop: true, reason: `${where}: this is a password or code field, so the user signs in themselves.` };
-  if (isCardLabel(step.target)) return { kind: "payment", desktop: true, reason: `${where}: this is a payment-card field, so the user fills it themselves.` };
-  if (step.tool === "computer_click" && isFinalButton(step.target?.replace(/^\s*(\w+)\s+"/, 'button "'))) return { kind: "submit", desktop: true, reason: `${step.target} in ${where} is the final step (pay, order, confirm, submit or delete), so the user presses it themselves.` };
+  const pressable = DESKTOP_PRESSABLE.test(step.target ?? "");
+  if (!pressable && (secretFieldKind(step.target) || DESKTOP_SECRET_FIELD.test(step.target?.replace(/^[^"]*/, "") ?? ""))) return { kind: "login", desktop: true, reason: `${where}: this is a password or code field, so the user signs in themselves.` };
+  if (!pressable && isCardLabel(step.target)) return { kind: "payment", desktop: true, reason: `${where}: this is a payment-card field, so the user fills it themselves.` };
+  if (presses && pressable && isFinalButton(step.target?.replace(DESKTOP_PRESSABLE, 'button "'))) return { kind: "submit", desktop: true, reason: `${step.target} in ${where} is the final step (pay, order, confirm, submit or delete), so the user presses it themselves.` };
   // A batch carries no control name per step, so a final-step window (Confirm, Delete, Buy…) pauses the whole batch.
   if (step.tool === "computer_batch" && isFinalTitle(step.window)) return { kind: "submit", desktop: true, reason: `${where} ("${step.window}") is a final-step window (confirm, delete, buy, transfer or submit), and a batch cannot name the button it presses, so the user does this step themselves.` };
-  const typing = step.tool !== "computer_click";
-  if (typing && step.window) {
+  if (!presses && step.window) {
     if (DESKTOP_LOGIN_TITLE.test(step.window)) return { kind: "login", desktop: true, reason: `${where} ("${step.window}") is a sign-in screen, so the user signs in themselves.` };
     if (DESKTOP_PAYMENT_TITLE.test(step.window)) return { kind: "payment", desktop: true, reason: `${where} ("${step.window}") is a payment screen, so the user does this step themselves.` };
   }

@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { setTimeout as sleep } from "node:timers/promises";
 import { readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -763,6 +764,9 @@ export interface ComputerAction {
   ok: boolean;
   note?: string;
 }
+
+/** How long a press at a point waits for the name of the control under it (the first one also starts the worker). */
+const POINT_NAME_MS = 3000;
 
 /** Actions per conversation before the model must ask the user (reset by the user's next message or a pause). */
 export const MAX_ACTIONS_PER_TURN = 15;
@@ -1653,16 +1657,32 @@ export class ComputerControl {
     );
     // Where each call acts, for safety v2's gate and approval card v2: the app, its window, the control and its picture.
     const refsOf = this.uiaRefs.get(conversationId);
-    const where = async (input: Record<string, unknown>) => {
+    const where = async (tool: string, input: Record<string, unknown>) => {
       const fg = this.front.get(conversationId);
-      const app = (typeof input.app === "string" && input.app.trim() ? input.app.trim() : fg?.app ?? "").replace(/\.exe$/i, "");
-      const r = input.ref !== undefined ? refsOf?.get(String(input.ref).trim()) : undefined;
+      const appKey = (name: string) => name.replace(/\.exe$/i, "").toLowerCase();
+      const allows = (name: string) => !!this.allowed.get(conversationId)?.has(appKey(name));
+      // The control: by its ref, or (a press at a point) what is under that point now, so "Pay" pressed by its place
+      // is known like "Pay" pressed by its ref. Only in an app the user allowed; no answer in time: no name.
+      const presses = (tool === "computer_click" && input.button !== "right") || (tool === "computer_mouse" && (input.action === "down" || input.action === "triple_click"));
+      const under = presses && uia
+        ? await (async () => {
+            this.gate(conversationId);
+            const at = uia.call<{ node?: Pick<UiaNode, "type" | "name"> | null; window?: UiaWindow }>("at", toScreen(input.x, input.y)).catch(() => undefined);
+            // A short wait here, not a time limit of the call: that would end the worker, and with it the model's refs.
+            const wait = new AbortController();
+            const hit = await Promise.race([at, sleep(POINT_NAME_MS, undefined, { signal: wait.signal }).catch(() => undefined)]);
+            wait.abort();
+            return hit?.node?.name && hit.window && allows(hit.window.app) ? { node: hit.node, window: hit.window } : undefined;
+          })().catch(() => undefined)
+        : undefined;
+      const ref = input.ref !== undefined ? refsOf?.get(String(input.ref).trim()) : undefined;
+      const r = ref ?? under;
+      const app = (typeof input.app === "string" && input.app.trim() ? input.app.trim() : r?.window.app ?? fg?.app ?? "").replace(/\.exe$/i, "");
       // A batch runs many steps after one gate check: read the window in front now, not the one seen last time, so a
       // sign-in or payment window pauses the whole batch.
       const live = Array.isArray(input.actions) ? await this.be.foreground().catch(() => undefined) : undefined;
-      const appKey = (name: string) => name.replace(/\.exe$/i, "").toLowerCase();
       const startApp = appKey(r?.window.app ?? live?.app ?? fg?.app ?? "");
-      const rect = r?.node.rect;
+      const rect = ref?.node.rect;
       const zoom = this.be.zoom?.bind(this.be);
       return {
         ...(app ? { app } : {}),
@@ -1688,17 +1708,17 @@ export class ComputerControl {
         // The person took the mouse or keyboard during the run: the gate yields to them (human-yield.ts).
         human: () => this.humanActive(),
         humanResume: () => this.human.resume(),
-        granted: !!app && !!this.allowed.get(conversationId)?.has(app.toLowerCase()),
+        granted: !!app && allows(app),
         ...(typeof input.text === "string" ? { typedChars: input.text.length } : typeof input.value === "string" ? { typedChars: input.value.length } : {}),
         // A little around the control, at most 320 px wide: only made when a card is shown.
         ...(rect && zoom && rect[2] > 2 && rect[3] > 2
           ? { crop: async () => (await zoom(Math.max(0, rect[0] - 8), Math.max(0, rect[1] - 8), rect[2] + 16, rect[3] + 16, 320)).png }
           : // A click at a point (computer_find's answer, a screenshot point): the area around it, so the card shows what is hit.
-            !r && zoom && typeof input.x === "number" && typeof input.y === "number"
+            !ref && zoom && typeof input.x === "number" && typeof input.y === "number"
             ? { crop: async () => { const p = toScreen(input.x, input.y); return (await zoom(Math.max(0, p.x - 120), Math.max(0, p.y - 75), 240, 150, 320)).png; } }
             : {}),
       };
     };
-    return list.map((t) => withControlInfo(t, where));
+    return list.map((t) => withControlInfo(t, (input) => where(t.spec.name, input)));
   }
 }

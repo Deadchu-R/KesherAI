@@ -149,3 +149,20 @@ test("controlName and controlProbe: the button's words, passed as data", () => {
   assert.equal(runInNewContext(controlProbe("Place order"), page("complete", [{ ...button, getClientRects: () => [] }])), false, "hidden");
   assert.equal(runInNewContext(controlProbe("Place order"), page("loading", [])), null);
 });
+
+test("desktop take-over: a final button pressed by ref or by the mouse pauses like a click; opening a menu or a list row does not", () => {
+  const at = (tool: string, target: string, verb?: string) => classifyDesktopTakeover({ tool, app: "Shop", window: "Cart", target, ...(verb ? { verb } : {}) })?.kind;
+  assert.equal(at("computer_invoke", 'Button "Place order"'), "submit");
+  assert.equal(at("computer_invoke", 'MenuItem "מחק"', "invoke"), "submit");
+  assert.equal(at("computer_mouse", 'Button "Pay now"', "down"), "submit");
+  assert.equal(at("computer_mouse", 'Button "Pay now"', "middle_click"), undefined);
+  assert.equal(at("computer_invoke", 'MenuItem "Delete"', "expand"), undefined);
+  assert.equal(at("computer_invoke", 'Button "Delete"', "focus"), undefined);
+  assert.equal(at("computer_click", 'ListItem "Delete.txt"'), undefined, "a file's row is not a button");
+  assert.equal(at("computer_click", 'Button "Show password"'), undefined, "a button is not a field");
+  assert.equal(at("computer_click", 'MenuItem "Pin to taskbar"'), undefined);
+  assert.equal(at("computer_click", 'Edit "Password"'), "login");
+  assert.equal(at("computer_set_value", 'Edit "Card number"'), "payment");
+  assert.equal(classifyDesktopTakeover({ tool: "computer_set_value", app: "Bank", window: "Payment", target: 'Edit "Name"' })?.kind, "payment");
+  assert.equal(classifyDesktopTakeover({ tool: "computer_hold_key", app: "Bank", window: "Sign in" })?.kind, "login");
+});

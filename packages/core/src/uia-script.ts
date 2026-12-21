@@ -8,7 +8,7 @@
  *   says so and exits: KesherAI never drives the computer with administrator rights.
  * - Request: `{"id":1,"op":"tree","args":{...}}`. Answer: `{"id":1,"ok":true,"result":{...}}` or
  *   `{"id":1,"ok":false,"error":"..."}`.
- * - Ops: ping, windows, tree, act, setValue, focus, move, wait, holdKey, cursor, mouse, clipboardGet, clipboardSet,
+ * - Ops: ping, windows, tree, at, act, setValue, focus, move, wait, holdKey, cursor, mouse, clipboardGet, clipboardSet,
  *   quit. Element refs (`u1`, `u2`...) live per `scope` (one per conversation) and expire on the scope's next tree.
  *
  * Kept ASCII only: Windows PowerShell 5.1 reads a script file without a byte order mark in the system code page.
@@ -18,7 +18,7 @@ export const UIA_SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
 [Console]::InputEncoding = New-Object System.Text.UTF8Encoding $false
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase, System.Windows.Forms
 Add-Type @'
 using System; using System.Runtime.InteropServices;
 public static class KU {
@@ -186,6 +186,26 @@ function Op-Tree($a) {
   return @{ window = (WindowInfo $win); nodes = @($list); truncated = ($list.Count -ge $max) }
 }
 
+function TypeOf($el) { return ($el.Current.ControlType.ProgrammaticName -replace '^ControlType\.', '') }
+
+# The control under a point of the desktop and its window. A label or picture inside a button gives the button.
+function Op-At($a) {
+  $el = $AE::FromPoint((New-Object System.Windows.Point ([double]$a.x), ([double]$a.y)))
+  if (-not $el) { return @{ node = $null } }
+  $hit = $el
+  for ($i = 0; $i -lt 4 -and $null -ne $hit; $i++) {
+    if ((TypeOf $hit) -match '^(Button|SplitButton|MenuItem|Hyperlink)$') { $el = $hit; break }
+    $hit = $Walker.GetParent($hit)
+  }
+  $win = $el
+  for ($i = 0; $i -lt 60; $i++) {
+    $up = $Walker.GetParent($win)
+    if ($null -eq $up -or [System.Windows.Automation.Automation]::Compare($up, $AE::RootElement)) { break }
+    $win = $up
+  }
+  return @{ node = @{ type = (TypeOf $el); name = (Clip $el.Current.Name 200) }; window = (WindowInfo $win) }
+}
+
 function Pattern($el, $pat, [string]$what) {
   $o = $null
   if (-not $el.TryGetCurrentPattern($pat, [ref]$o)) { throw "This element cannot $what (it has no such UI Automation pattern). Use computer_click at its place instead." }
@@ -333,6 +353,7 @@ while ($true) {
       'ping' { $r = @{ pong = $true } }
       'windows' { $r = Op-Windows }
       'tree' { $r = Op-Tree $a }
+      'at' { $r = Op-At $a }
       'act' { $r = Op-Act $a }
       'setValue' { $r = Op-SetValue $a }
       'focus' { $r = Op-Focus $a }

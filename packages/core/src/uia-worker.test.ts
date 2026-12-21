@@ -114,7 +114,7 @@ test("uia worker: stops itself when idle", async () => {
 
 test("uia script: ASCII only, every op answered, release script lets go in reverse", () => {
   assert.ok([...UIA_SCRIPT].every((c) => c.charCodeAt(0) < 128), "PowerShell 5.1 reads a file without BOM in the system code page");
-  for (const op of ["ping", "windows", "tree", "act", "setValue", "focus", "move", "wait", "holdKey", "cursor", "mouse", "clipboardGet", "clipboardSet", "quit"])
+  for (const op of ["ping", "windows", "tree", "at", "act", "setValue", "focus", "move", "wait", "holdKey", "cursor", "mouse", "clipboardGet", "clipboardSet", "quit"])
     assert.ok(UIA_SCRIPT.includes(`'${op}' {`), op);
   assert.match(UIA_SCRIPT, /if \(\$elevated\) \{ exit 3 \}/);
   const s = releaseScript([{ vk: 0x11 }, { vk: 0x25, ext: true }], true);

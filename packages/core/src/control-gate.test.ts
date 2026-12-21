@@ -242,3 +242,14 @@ test("control gate take-over: a final button that disappears continues the card;
   const r = await g!.gate!({ x: 1, y: 1 }, { ...ctx, handOver } as never, info());
   assert.match(r.reason, /moved on by itself/);
 });
+
+test("control gate (computer): Edit cannot turn a Tab in a sign-in window into typing", async () => {
+  const key: AgentTool = withControlInfo(
+    { spec: { name: "computer_key", description: "", inputSchema: { type: "object" } }, risk: "exec", run: async () => ({ output: "ok" }) },
+    async () => ({ app: "Contoso", window: "Sign in to Contoso" }),
+  );
+  const [g] = gateControlTools([key], { chatId: "c1", settings: () => settings, reviewer: () => undefined, log: new ControlLog(), sites: new Set() });
+  const r = await g!.gate!({ keys: "tab" }, ctx, info());
+  assert.equal(r.action, "ask");
+  assert.equal((await r.recheck!({ keys: "enter" }, "keys", "user")).action, "deny");
+});
