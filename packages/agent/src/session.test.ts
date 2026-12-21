@@ -11,14 +11,14 @@ import { dangerReason, decide } from "./permissions.js";
 import { globToRegExp, resolveInWorkspace } from "./workspace.js";
 
 /** A fake model that plays back scripted turns and records what it was sent. */
-function scripted(turns: Array<{ text?: string; calls?: Array<Omit<ToolCall, "id">> }>) {
+function scripted(turns: Array<{ text?: string; calls?: Array<Omit<ToolCall, "id">>; usage?: Awaited<ReturnType<ModelTurn>>["usage"] }>) {
   const seen: Array<Parameters<ModelTurn>[0]> = [];
   let i = 0;
   const model: ModelTurn = async (req, _signal, onText) => {
     seen.push(structuredClone(req));
     const t = turns[i++] ?? { text: "done" };
     if (t.text) onText(t.text);
-    return { text: t.text ?? "", toolCalls: (t.calls ?? []).map((c, n) => ({ ...c, id: `c${i}_${n}` })) };
+    return { text: t.text ?? "", toolCalls: (t.calls ?? []).map((c, n) => ({ ...c, id: `c${i}_${n}` })), ...(t.usage ? { usage: t.usage } : {}) };
   };
   return { model, seen };
 }
@@ -910,6 +910,34 @@ test("the usage event carries the cached tokens only when the provider reported 
   await waitFor(s, (e) => e.type === "usage" && e.input === 900);
   const second = s.events.filter((e) => e.type === "usage").at(-1);
   assert.equal(second && "cached" in second, false);
+});
+
+test("the token budget nudges once at 2.5x, after the crossing step's tools run", async (t) => {
+  const read = { name: "read_file", arguments: { path: "notes.txt" } };
+  for (const { goal, edit, note, nudge } of [
+    { goal: "Fix the crash", note: /extended token budget/, nudge: /estimated token budget/ },
+    { goal: "תקן את הבאג", note: /תקציב הטוקנים המוגדל/, nudge: /תקציב הטוקנים המשוער/ },
+    { goal: "Fix the crash with an edit", edit: "updated\n", note: /extended token budget/, nudge: /estimated token budget/ },
+    { goal: "Fix the crash without changing the file", edit: "original\n", note: /extended token budget/, nudge: /estimated token budget/ },
+  ]) {
+    await t.test(goal, async () => {
+      const usage = { inputTokens: 400, outputTokens: 18_350 };
+      const expected = edit === "updated\n" ? 0 : 1;
+      const { session, seen, workspace } = await makeSession([
+        { calls: [read], usage },
+        { calls: [edit === undefined ? read : { name: "write_file", arguments: { path: "notes.txt", content: edit } }], usage },
+        { calls: [read], usage },
+        { text: "Done reviewing the issue." },
+      ], "auto-edit");
+      await writeFile(join(workspace, "notes.txt"), "original\n");
+      session.send(goal);
+      await waitFor(session, (e) => e.type === "status" && e.status === "idle");
+      const nudges = (i: number) => seen[i]!.messages.filter((m) => m.role === "user" && m.content.startsWith("[KesherAI]") && nudge.test(m.content)).length;
+      assert.deepEqual(seen.map((_, i) => nudges(i)), [0, 0, expected, expected]);
+      assert.equal(session.events.filter((e) => e.type === "note" && note.test(e.text)).length, expected);
+      assert.equal(await readFile(join(workspace, "notes.txt"), "utf8"), edit ?? "original\n");
+    });
+  }
 });
 
 test("the usage event logs the pictures each call carried (S4 per-step image budget)", async () => {

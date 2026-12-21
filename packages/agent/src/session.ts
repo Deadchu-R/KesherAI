@@ -19,7 +19,7 @@ import type {
   QueuedMessage,
   SignInInfo,
 } from "@kesher/shared";
-import { applyTodo, latestTodo, LiveTranslation, takeSteers, todoOpenLine, todoProgress, todoReply } from "@kesher/shared";
+import { applyTodo, estimateTaskTokens, latestTodo, LiveTranslation, takeSteers, taskClassOf, todoOpenLine, todoProgress, todoReply } from "@kesher/shared";
 import { dangerReason, decide, policyFileAsk } from "./permissions.js";
 import { UNTAINTED, join as joinTaint, taintAsk, taintRaisedBy, type Taint } from "./taint.js";
 import type { Reviewer } from "./reviewer.js";
@@ -1400,8 +1400,9 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
    * @param result - What came back.
    * @param timing - How long until the first word, and how long the writing took (the main model's calls).
    * @param prefix - The stable prefix's size in tokens (the main model's own calls; see watchPrefix).
+   * @returns Total input and output tokens for the call.
    */
-  private recordUsage(modelId: string, role: "main" | TeamRole, sent: AgentMessage[], result: Awaited<ReturnType<ModelTurn>>, timing?: { waitMs: number; writeMs: number }, prefix?: number): void {
+  private recordUsage(modelId: string, role: "main" | TeamRole, sent: AgentMessage[], result: Awaited<ReturnType<ModelTurn>>, timing?: { waitMs: number; writeMs: number }, prefix?: number): number {
     // What the model really counted: code and Hebrew have fewer characters per token than English prose, so the
     // window is measured with this model's own ratio from now on.
     if (role === "main" && modelId === this.modelId && (result.usage?.inputTokens ?? 0) > 500) this.learnRatio(sizeOf(sent) + JSON.stringify(this.specs()).length, result.usage!.inputTokens!);
@@ -1423,6 +1424,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     const images = sent.reduce((n, m) => n + (m.images?.length ?? 0), 0);
     if (images > 0) this.debugOf?.(`step ${this.id} ${role} ${modelId}: ${images} image(s)`);
     this.push({ type: "usage", modelId, role, input, output, estimated: !reported, tools: result.toolCalls.map((c) => c.name), ...(timing ? { waitMs: timing.waitMs, writeMs: timing.writeMs } : {}), ...(typeof cached === "number" && cached >= 0 ? { cached: Math.min(cached, input) } : {}), ...(cachedShare !== undefined ? { cachedShare } : {}), ...(typeof cacheWrite === "number" && cacheWrite > 0 ? { cacheWrite: Math.min(cacheWrite, input) } : {}), ...(cacheTtl ? { cacheTtl } : {}), ...(pruned > 0 ? { pruned } : {}), ...(images > 0 ? { images } : {}), ...(prefix !== undefined ? { prefix, window: this.contextTokens } : {}) });
+    return input + output;
   }
 
   /** The stable start of this chat's requests, from the last turn (see PrefixWatch). */
@@ -1954,6 +1956,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   private async run(): Promise<void> {
     if (this.external) return this.runExternal(this.external);
     const changedFrom = this.changes.length;
+    const eventsFrom = this.events.length;
     const abort = new AbortController();
     this.abort = abort;
     this.setStatus("running");
@@ -1963,7 +1966,11 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     let stopRan = false;
     try {
       // UserPromptSubmit hooks: one may refuse the message, or add text for the model to see with it.
-      const typed = typedByUser(withoutNotes([...this.messages].reverse().find((m) => m.role === "user")?.content ?? ""));
+      const typed = typedByUser(withoutNotes([...this.messages].reverse().find((m) => m.role === "user")?.content ?? "")) ?? "";
+      const research = /^(?:(?:please\s+)?research\b|חקור|תחקור|מחקר)/i.test(typed.trim());
+      const tokenLimit = 2.5 * estimateTaskTokens(taskClassOf({ kind: research ? "research" : "code", goal: typed }));
+      let tokensUsed = 0;
+      let budgetChecked = false;
       const submitted = typed && this.hooks?.userPrompt ? await this.hooks.userPrompt(typed) : undefined;
       if (submitted?.block) {
         this.push({ type: "note", text: submitted.block });
@@ -2006,6 +2013,18 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         if (this.inbox.length) this.messages.push({ role: "user", content: `[KesherAI] ${this.inbox.splice(0).join("\n\n")}` });
         // Steering (chat-queue.ts): messages the user sent during this turn to change its course go in before the next step.
         if (step > 0) this.injectSteers();
+        if (!budgetChecked && tokensUsed >= tokenLimit) {
+          budgetChecked = true;
+          // Check completed tool results so denied edits, failed writes and unchanged files do not count as progress.
+          const edited = this.events.slice(eventsFrom).some((e) => e.type === "tool_result" && e.ok && e.diff && /^(?:@@ |--- \/dev\/null$)/m.test(e.diff));
+          if (!edited) {
+            const he = scriptLanguage(typed) === "Hebrew";
+            this.push({ type: "note", text: he ? "המשימה הגיעה לתקציב הטוקנים המוגדל בלי ששונה קובץ. הסוכן התבקש לבחון מחדש את הדרך." : "The task reached the extended token budget without editing a file. The agent was asked to reassess." });
+            this.messages.push({ role: "user", content: he
+              ? "[KesherAI] המשימה הגיעה לפי 2.5 מתקציב הטוקנים המשוער בלי ששונה קובץ. סכם מה עדיין מעכב אותך ובחר את הצעד הישיר ביותר להשלמת המשימה."
+              : "[KesherAI] The task reached 2.5 times its estimated token budget without editing a file. Summarize the remaining blockers and choose the most direct next step to finish the task." });
+          }
+        }
         // The last step of a helper: no tools, only the report.
         const lastStep = this.finalStepReport && step === this.maxSteps - 1;
         if (lastStep) this.messages.push({ role: "user", content: "[KesherAI] This is your last step: no more tools. Write your report now, from what you found." });
@@ -2078,7 +2097,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         result = await this.repairBrokenArguments(result, conversation, abort.signal, onText);
         // The main model's own call (not the quick or gate model, not the tool-less last step): watch its stable prefix.
         const prefix = !quick && !gated && !lastStep ? this.watchPrefix(conversation) : undefined;
-        this.recordUsage(quick && small ? small.modelId : gated && gate ? gate.modelId : this.modelId, "main", conversation, result, firstAt ? { waitMs: firstAt - askedAt, writeMs: Date.now() - firstAt } : undefined, prefix);
+        tokensUsed += this.recordUsage(quick && small ? small.modelId : gated && gate ? gate.modelId : this.modelId, "main", conversation, result, firstAt ? { waitMs: firstAt - askedAt, writeMs: Date.now() - firstAt } : undefined, prefix);
         // The turn hit the token limit (a thinking model that reasoned without end): its tool call, if any, is cut
         // off. Ask once for a brief answer or the next step instead of running a broken call.
         if (result.truncated && !cutNudged && !abort.signal.aborted) {
@@ -2101,7 +2120,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
           }
           const sayAt = Date.now();
           const said = await this.model({ messages: [...conversation, { role: "user", content: SAY_ONLY_NUDGE }], tools: this.specs() }, abort.signal, onText).catch(() => undefined);
-          if (said) this.recordUsage(this.modelId, "main", conversation, said, { waitMs: Date.now() - sayAt, writeMs: 0 });
+          if (said) tokensUsed += this.recordUsage(this.modelId, "main", conversation, said, { waitMs: Date.now() - sayAt, writeMs: 0 });
           const sentence = said ? cleanSaid(said.text) : undefined;
           if (sentence) result = { ...result, text: sentence };
         }
