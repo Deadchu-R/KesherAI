@@ -6,6 +6,8 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261221-53 | Gemini research: Job-search side app for KesherAI: how pedrambuilds/job-search-skill and competitors work end to end, incl. Israeli job sources | [r-20261221-53.md](r-20261221-53.md) |
+| r-20261221-49 | Gemini research: Univer (dream-num/univer) and… | [r-20261221-49.md](r-20261221-49.md) |
 | r-20261221-10 | Gemini research: Claude-BugHunter: web-vuln checklists for local hub + phone remote | [r-20261221-10.md](r-20261221-10.md) |
 | r-20261220-45 | Gemini research: VODKA (Xbox emulator) on ROG Xbox Ally X: best settings and fixes | [r-20261220-45.md](r-20261220-45.md) |
 | r-20261220-34 | Gemini research: Mika (getmika.ai): Rust proactive assistant, memory, teams | [r-20261220-34.md](r-20261220-34.md) |
