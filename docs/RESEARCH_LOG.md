@@ -6002,3 +6002,16 @@ provider facts below are from earlier knowledge and must be re-checked before re
   every 5 min, resumable from the inbox save, task state `waiting-batch`, sensitive tasks never sent); counters
   `batchTokens` / `batchSavedUsd` on the "Batch API" quota row; `packages/shared/src/boomerang.ts` used by `delegate`
   parts with `return: "summary"`. Batched research has no web search (one answer from the model), the report says so.
+
+## agy-fast (MCP tool batching): measurement NOT run, status PENDING (r-20261215-142-10)
+
+- **Source**: github.com/INK-Q/agy-fast (MIT, Node 20+, no runtime deps). Batches several actions per call
+  (`batch_search`, `quick_outline`, `run_checks`), as an Antigravity plugin or a standalone MCP server.
+- **Why no result**: this run had no network and no package installs, so the pinned version could not be fetched, its
+  SHA256SUMS could not be verified, and no before/after tasks were run. No numbers are claimed here.
+- **Plan when run by hand (Roee approved 15.12)**: download one pinned release into an empty folder (no piping a
+  script into a shell), check SHA256SUMS, turn auto-update off, mount as an optional MCP server for Codex, GhostCLI
+  and Antigravity, never with the skip-permissions flag. Run 3-5 small real code tasks with and without it; record
+  time, turns, tool calls, tokens in a table here.
+- **Decision rule**: if it saves, make it opt-in per provider and update the token-savings deck and the site chart.
+  If not, write a no-go note. Until then: no code, no default change.
