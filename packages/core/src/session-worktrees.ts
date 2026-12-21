@@ -17,8 +17,9 @@ import { copyFile, mkdir, readFile, appendFile } from "node:fs/promises";
 import { existsSync, realpathSync } from "node:fs";
 import { readdir, rm, rmdir, stat, statfs } from "node:fs/promises";
 import { spawn } from "node:child_process";
-import { basename, dirname, isAbsolute, join, resolve, sep, win32 } from "node:path";
+import { basename, dirname, isAbsolute, join, parse, resolve, sep, win32 } from "node:path";
 import ignore from "ignore";
+import { isInsideAnyRoot } from "./worktree-safety.js";
 
 /** Runs git in a folder; resolves with its output, rejects with its error text. */
 export type Git = (cwd: string, args: string[]) => Promise<string>;
@@ -329,9 +330,16 @@ async function depsFolders(path: string): Promise<string[]> {
  * @returns Whether it is gone.
  */
 export async function removeFolder(path: string): Promise<boolean> {
+  if (parse(resolve(path)).root === resolve(path)) return false; // never a drive or file system root
   await rm(path, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
   if (existsSync(path) && process.platform === "win32") {
     const long = `\\\\?\\${resolve(path)}`;
+    // Read-only files (git objects, package caches) make rmdir fail: clear the attribute first.
+    await new Promise<void>((done) => {
+      const a = spawn("cmd.exe", ["/d", "/c", "attrib", "-R", `${long}\\*`, "/S", "/D"], { windowsHide: true, stdio: "ignore" });
+      a.on("error", () => done());
+      a.on("close", () => done());
+    });
     await new Promise<void>((done) => {
       const p = spawn("cmd.exe", ["/d", "/c", "rmdir", "/s", "/q", long], { windowsHide: true, stdio: "ignore" });
       p.on("error", () => done());
@@ -415,6 +423,8 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
     for (const d of await readdir(root).catch(() => [])) {
       const path = join(root, d);
       if (known.has(real(path)) || o.isBusy?.(path)) continue;
+      // A link or junction that leads out of the worktrees folder is never followed into a delete.
+      if (!isInsideAnyRoot(real(path), [real(root)], true)) continue;
       const touched = await stat(path).then((st) => (st.isDirectory() ? st.mtimeMs : undefined)).catch(() => undefined);
       if (touched === undefined || now - touched < minAge) continue;
       if (await removeFolder(path)) removed.push({ path, orphan: true });
