@@ -16,7 +16,7 @@ test("personal data: real email and home path are found, placeholders and tests 
 });
 
 test("commit identities: only no-reply addresses are clean", () => {
-  assert.deepEqual(checkCommitIdentities(["noreply@anthropic.com", "kesherai@noreply.invalid", "", "123+a@users.noreply.github.com"]), []);
+  assert.deepEqual(checkCommitIdentities(["noreply@anthropic.com", "kesherai@noreply.invalid", "agent@kesherai.invalid", "", "123+a@users.noreply.github.com"]), []);
   const f = checkCommitIdentities(["jane@gmail.com", "jane@gmail.com", "noreply@anthropic.com"]);
   assert.equal(f.length, 1);
   assert.match(f[0].message, /^1 commit/);

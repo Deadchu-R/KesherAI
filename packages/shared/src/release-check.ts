@@ -142,7 +142,7 @@ export function checkPersonalData(files: readonly TrackedFile[]): ReleaseFinding
  * @returns One finding per distinct address that is not a no-reply one (the address itself is not repeated).
  */
 export function checkCommitIdentities(addresses: readonly string[]): ReleaseFinding[] {
-  const bad = new Set(addresses.map((a) => a.trim()).filter((a) => a && !/^[^@\s]*noreply[^@\s]*@|@[^@\s]*noreply[^@\s]*$/i.test(a)));
+  const bad = new Set(addresses.map((a) => a.trim()).filter((a) => a && !/^[^@\s]*noreply[^@\s]*@|@[^@\s]*noreply[^@\s]*$|@[^@\s]+\.invalid$/i.test(a)));
   return bad.size ? [{ check: "identity", message: `${bad.size} commit address(es) are not no-reply addresses (run: git log --format=%ae%n%ce | sort -u)` }] : [];
 }
 
