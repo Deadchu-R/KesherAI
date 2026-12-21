@@ -2302,3 +2302,4 @@ Scope: `pnpm scan:diff` (1 finding, reviewed), watch Stop-task path and watch st
 - **Checked:** no keys, tokens or personal paths in tracked code (only public site names).
 - **Checked:** core top-level dependency scan and flaky-test scan are clean.
 - **Next:** the deeper code reviews of the connectors, computer control and the editors run on GhostCLI (docs/REVIEW_*_2026-12-10.md) and are merged by hand.
+- **Checklists:** web-vulnerability checklists for the local hub and the phone remote (CC BY 4.0, Claude-BugHunter, adapted): [docs/security/checklists/](security/checklists/README.md).
