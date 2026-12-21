@@ -6,6 +6,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { useAppearance } from "./appearance";
 import { OPEN_WINDOW_SELECTOR, readAgentBarMode, writeAgentBarMode } from "./agent-bar-state";
+import { AgentPill } from "./AgentPill";
 import "./agent-overlay.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -87,11 +88,7 @@ export function AgentOverlayBar() {
   return (
     <section className={`ao-bar${min ? " ao-min" : ""}`} role="status" aria-label={head}>
       <div className="ao-top">
-        <button type="button" className="ao-head" aria-expanded={!min} onClick={toggle} aria-label={`${head}: ${min ? L("הרחב", "Expand") : L("מזער", "Minimize")}`}>
-          <span className="ao-dot" aria-hidden="true" />
-          <span className="ao-count" dir="auto">{head}</span>
-          <span className="ao-chev" aria-hidden="true">{min ? "▴" : "▾"}</span>
-        </button>
+        <AgentPill status={view.waiting > 0 ? "waiting" : "working"} label={head} count={view.rows.length + view.more} expanded={!min} onToggle={toggle} />
         <button type="button" className="ao-shrink" onClick={() => choose("dot")} aria-label={L("הקטן לנקודה", "Shrink to a dot")} title={L("הקטן לנקודה", "Shrink to a dot")}>–</button>
       </div>
       {!min && (

@@ -29,3 +29,7 @@
   .ao-bar .ao-stop, .ao-head, .ao-bar .ao-shrink { min-height: 36px; }
   .app:has(.phone-tabs) .ao-pip { bottom: calc(64px + 8px + env(safe-area-inset-bottom, 0px)); min-height: 44px; }
 }
+/* The pill (AgentPill.tsx): counter in tabular numbers, 44px tap target on touch, mirrors with the page direction. */
+.ao-num { font-variant-numeric: tabular-nums; font-weight: 700; }
+.ao-pill-waiting .ao-dot { color: var(--warn, #f2b66d); }
+@media (pointer: coarse) { .ao-pill { min-height: 44px; } }
