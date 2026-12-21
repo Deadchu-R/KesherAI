@@ -6002,3 +6002,13 @@ provider facts below are from earlier knowledge and must be re-checked before re
   every 5 min, resumable from the inbox save, task state `waiting-batch`, sensitive tasks never sent); counters
   `batchTokens` / `batchSavedUsd` on the "Batch API" quota row; `packages/shared/src/boomerang.ts` used by `delegate`
   parts with `return: "summary"`. Batched research has no web search (one answer from the model), the report says so.
+
+## r-20261220-23-9: the phone uses the PC's providers when the PC is off
+- Free clouds with a key (NVIDIA, OpenRouter free, Cloudflare, Zhipu, Mistral) and OAuth tokens: sync sealed with hub-crypto
+  (end-to-end; the Drive/hub copy is ciphertext only), keep on the phone in the Android Keystore, call directly.
+- CLI subscriptions (GhostCLI, OpenCode Go, Claude Code, Codex, Antigravity) need a machine: options are a hub-side runner
+  (check each provider's terms: subscription CLIs are usually for the account owner's own interactive use, so a shared
+  always-on runner may break them) or fall back to the PC when it is on. Until a runner exists they show "needs the computer on".
+- Gemini only through the user's plan, never an API key, and only for free research. GhostCLI refuses sensitive questions.
+- Built: `packages/shared/src/phone-provider-router.ts` (pure router + reasons). Not wired yet: key sync, Keystore, phone list UI,
+  the OpenAI-compatible endpoint.
