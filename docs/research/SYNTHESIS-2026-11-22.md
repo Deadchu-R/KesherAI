@@ -250,7 +250,7 @@ Not covered by any report (no task possible from them): Unreal 4.27 conversion a
 
 **X-39 Epic-style downloads (D1-D8)** — DONE (see below).
 
-**X-40 Maintain this synthesis** — each new report adds a row to the coverage table below and its tasks; LEAD. Size S.
+**X-40 Maintain this synthesis** — DONE. Publishing a report or syncing a Gemini report adds its coverage row and lists its numbered tasks. Use the same format for reports added by hand. LEAD. Size S.
 
 (Section 4 therefore holds 40 numbered items; X-24, X-27, X-39 and X-40 are bookkeeping entries that point to tasks elsewhere or to DONE work.)
 
@@ -263,6 +263,10 @@ Visible-control safety (stop hotkey, sensitive-title block, app allow list, per-
 ---
 
 ## Coverage table: every report file
+
+Linked report rows list task IDs as they appear in each report. A dash marks a report with no recognized numbered tasks. The original curated rows map to the synthesis IDs above. See the [work list](../WORK_LIST.md) for follow-up work.
+
+בשורות עם קישור לדוח מופיעים מזהי המשימות כפי שנכתבו בדוח. מקף מציין שלא זוהו משימות ממוספרות. השורות המקוריות מפנות למזהי המשימות בסיכום שלמעלה. עבודת ההמשך מתועדת ב[רשימת העבודה](../WORK_LIST.md).
 
 | Report | Tasks |
 |---|---|
@@ -310,5 +314,238 @@ Visible-control safety (stop hotkey, sensitive-title block, app allow list, per-
 | `c-20261122-37.md` | X-23 |
 | `c-20261122-38.md` | CH-3, CH-4, CH-5, CH-6, CH-7 |
 | `c-20261122-next-1.md` | X-25 (installer watchdog), X-38; its other topics produced c-29 to c-38 (see their rows) |
+| [`c-20261121-01.md`](c-20261121-01.md) | — |
+| [`c-20261121-15.md`](c-20261121-15.md) | — |
+| [`c-20261121-19.md`](c-20261121-19.md) | — |
+| [`c-20261121-20.md`](c-20261121-20.md) | — |
+| [`c-20261121-21.md`](c-20261121-21.md) | — |
+| [`c-20261121-22.md`](c-20261121-22.md) | — |
+| [`c-20261121-30.md`](c-20261121-30.md) | — |
+| [`c-20261121-31.md`](c-20261121-31.md) | — |
+| [`c-20261121-40.md`](c-20261121-40.md) | — |
+| [`c-20261122-07.md`](c-20261122-07.md) | — |
+| [`c-20261122-08.md`](c-20261122-08.md) | — |
+| [`c-20261122-45.md`](c-20261122-45.md) | — |
+| [`r-20261126-01.md`](r-20261126-01.md) | — |
+| [`r-20261126-02.md`](r-20261126-02.md) | — |
+| [`r-20261126-03.md`](r-20261126-03.md) | — |
+| [`r-20261126-04.md`](r-20261126-04.md) | — |
+| [`r-20261126-05.md`](r-20261126-05.md) | — |
+| [`r-20261126-06.md`](r-20261126-06.md) | — |
+| [`r-20261126-07.md`](r-20261126-07.md) | — |
+| [`r-20261126-08.md`](r-20261126-08.md) | — |
+| [`r-20261126-09.md`](r-20261126-09.md) | — |
+| [`r-20261127-01.md`](r-20261127-01.md) | — |
+| [`r-20261127-02.md`](r-20261127-02.md) | — |
+| [`r-20261127-03.md`](r-20261127-03.md) | — |
+| [`r-20261127-04.md`](r-20261127-04.md) | — |
+| [`r-20261127-05.md`](r-20261127-05.md) | — |
+| [`r-20261127-06.md`](r-20261127-06.md) | — |
+| [`r-20261127-07.md`](r-20261127-07.md) | — |
+| [`r-20261127-08.md`](r-20261127-08.md) | — |
+| [`r-20261127-09.md`](r-20261127-09.md) | `T1`, `T2`, `T3`, `T4`, `T5`, `T6`, `T7`, `T8`, `T9`, `T10`, `T11`, `T12` |
+| [`r-20261127-10.md`](r-20261127-10.md) | — |
+| [`r-20261128-06.md`](r-20261128-06.md) | — |
+| [`r-20261128-07.md`](r-20261128-07.md) | — |
+| [`r-20261129-01.md`](r-20261129-01.md) | — |
+| [`r-20261129-02.md`](r-20261129-02.md) | — |
+| [`r-20261129-03.md`](r-20261129-03.md) | — |
+| [`r-20261129-04.md`](r-20261129-04.md) | — |
+| [`r-20261129-05.md`](r-20261129-05.md) | — |
+| [`r-20261129-19.md`](r-20261129-19.md) | — |
+| [`r-20261129-21.md`](r-20261129-21.md) | — |
+| [`r-20261129-26.md`](r-20261129-26.md) | — |
+| [`r-20261129-29.md`](r-20261129-29.md) | — |
+| [`r-20261129-30.md`](r-20261129-30.md) | — |
+| [`r-20261129-31.md`](r-20261129-31.md) | — |
+| [`r-20261129-32.md`](r-20261129-32.md) | — |
+| [`r-20261129-33.md`](r-20261129-33.md) | — |
+| [`r-20261129-34.md`](r-20261129-34.md) | — |
+| [`r-20261129-35.md`](r-20261129-35.md) | — |
+| [`r-20261129-36.md`](r-20261129-36.md) | — |
+| [`r-20261129-37.md`](r-20261129-37.md) | — |
+| [`r-20261129-38.md`](r-20261129-38.md) | — |
+| [`r-20261130-01.md`](r-20261130-01.md) | — |
+| [`r-20261130-02.md`](r-20261130-02.md) | — |
+| [`r-20261130-03.md`](r-20261130-03.md) | — |
+| [`r-20261130-04.md`](r-20261130-04.md) | — |
+| [`r-20261130-05.md`](r-20261130-05.md) | — |
+| [`r-20261130-06.md`](r-20261130-06.md) | — |
+| [`r-20261130-07.md`](r-20261130-07.md) | — |
+| [`r-20261130-08.md`](r-20261130-08.md) | — |
+| [`r-20261130-09.md`](r-20261130-09.md) | — |
+| [`r-20261130-22.md`](r-20261130-22.md) | — |
+| [`r-20261130-23.md`](r-20261130-23.md) | — |
+| [`r-20261130-44.md`](r-20261130-44.md) | — |
+| [`r-20261130-51.md`](r-20261130-51.md) | — |
+| [`r-20261130-57.md`](r-20261130-57.md) | — |
+| [`r-20261130-66.md`](r-20261130-66.md) | — |
+| [`r-20261130-67.md`](r-20261130-67.md) | — |
+| [`r-20261130-70.md`](r-20261130-70.md) | — |
+| [`r-20261130-73.md`](r-20261130-73.md) | — |
+| [`r-20261130-76.md`](r-20261130-76.md) | — |
+| [`r-20261130-92.md`](r-20261130-92.md) | — |
+| [`r-20261201-01.md`](r-20261201-01.md) | — |
+| [`r-20261201-10.md`](r-20261201-10.md) | — |
+| [`r-20261201-102.md`](r-20261201-102.md) | — |
+| [`r-20261201-12.md`](r-20261201-12.md) | — |
+| [`r-20261201-120.md`](r-20261201-120.md) | — |
+| [`r-20261201-126.md`](r-20261201-126.md) | — |
+| [`r-20261201-132.md`](r-20261201-132.md) | — |
+| [`r-20261201-137.md`](r-20261201-137.md) | — |
+| [`r-20261201-142.md`](r-20261201-142.md) | — |
+| [`r-20261201-146.md`](r-20261201-146.md) | — |
+| [`r-20261201-157.md`](r-20261201-157.md) | — |
+| [`r-20261201-166.md`](r-20261201-166.md) | — |
+| [`r-20261201-170.md`](r-20261201-170.md) | — |
+| [`r-20261201-174.md`](r-20261201-174.md) | — |
+| [`r-20261201-178.md`](r-20261201-178.md) | — |
+| [`r-20261201-183.md`](r-20261201-183.md) | — |
+| [`r-20261201-189.md`](r-20261201-189.md) | — |
+| [`r-20261201-197.md`](r-20261201-197.md) | — |
+| [`r-20261201-203.md`](r-20261201-203.md) | — |
+| [`r-20261201-208.md`](r-20261201-208.md) | — |
+| [`r-20261201-212.md`](r-20261201-212.md) | — |
+| [`r-20261201-242.md`](r-20261201-242.md) | — |
+| [`r-20261201-248.md`](r-20261201-248.md) | — |
+| [`r-20261201-27.md`](r-20261201-27.md) | — |
+| [`r-20261201-33.md`](r-20261201-33.md) | — |
+| [`r-20261201-40.md`](r-20261201-40.md) | — |
+| [`r-20261201-47.md`](r-20261201-47.md) | — |
+| [`r-20261201-53.md`](r-20261201-53.md) | — |
+| [`r-20261201-59.md`](r-20261201-59.md) | — |
+| [`r-20261201-65.md`](r-20261201-65.md) | — |
+| [`r-20261201-70.md`](r-20261201-70.md) | — |
+| [`r-20261201-75.md`](r-20261201-75.md) | — |
+| [`r-20261201-96.md`](r-20261201-96.md) | — |
+| [`r-20261202-01.md`](r-20261202-01.md) | — |
+| [`r-20261202-04.md`](r-20261202-04.md) | — |
+| [`r-20261202-06.md`](r-20261202-06.md) | — |
+| [`r-20261202-10.md`](r-20261202-10.md) | — |
+| [`r-20261202-14.md`](r-20261202-14.md) | — |
+| [`r-20261202-26.md`](r-20261202-26.md) | — |
+| [`r-20261202-35.md`](r-20261202-35.md) | — |
+| [`r-20261202-38.md`](r-20261202-38.md) | — |
+| [`r-20261202-57.md`](r-20261202-57.md) | — |
+| [`r-20261202-64.md`](r-20261202-64.md) | — |
+| [`r-20261202-68.md`](r-20261202-68.md) | — |
+| [`r-20261202-72.md`](r-20261202-72.md) | — |
+| [`r-20261202-83.md`](r-20261202-83.md) | — |
+| [`r-20261202-87.md`](r-20261202-87.md) | — |
+| [`r-20261202-90.md`](r-20261202-90.md) | — |
+| [`r-20261202-95.md`](r-20261202-95.md) | — |
+| [`r-20261203-07.md`](r-20261203-07.md) | — |
+| [`r-20261203-10.md`](r-20261203-10.md) | — |
+| [`r-20261203-14.md`](r-20261203-14.md) | — |
+| [`r-20261203-18.md`](r-20261203-18.md) | — |
+| [`r-20261203-21.md`](r-20261203-21.md) | — |
+| [`r-20261203-25.md`](r-20261203-25.md) | — |
+| [`r-20261203-27.md`](r-20261203-27.md) | — |
+| [`r-20261203-30.md`](r-20261203-30.md) | — |
+| [`r-20261203-43.md`](r-20261203-43.md) | — |
+| [`r-20261203-46.md`](r-20261203-46.md) | — |
+| [`r-20261203-51.md`](r-20261203-51.md) | — |
+| [`r-20261203-55.md`](r-20261203-55.md) | — |
+| [`r-20261203-56.md`](r-20261203-56.md) | — |
+| [`r-20261203-57.md`](r-20261203-57.md) | — |
+| [`r-20261203-61.md`](r-20261203-61.md) | — |
+| [`r-20261204-25.md`](r-20261204-25.md) | — |
+| [`r-20261204-26.md`](r-20261204-26.md) | — |
+| [`r-20261204-30.md`](r-20261204-30.md) | — |
+| [`r-20261204-32.md`](r-20261204-32.md) | — |
+| [`r-20261205-257.md`](r-20261205-257.md) | — |
+| [`r-20261205-71.md`](r-20261205-71.md) | — |
+| [`r-20261205-83.md`](r-20261205-83.md) | — |
+| [`r-20261205-85.md`](r-20261205-85.md) | — |
+| [`r-20261206-108.md`](r-20261206-108.md) | — |
+| [`r-20261206-121.md`](r-20261206-121.md) | — |
+| [`r-20261206-15.md`](r-20261206-15.md) | — |
+| [`r-20261207-05.md`](r-20261207-05.md) | — |
+| [`r-20261207-25.md`](r-20261207-25.md) | — |
+| [`r-20261207-26.md`](r-20261207-26.md) | — |
+| [`r-20261207-32.md`](r-20261207-32.md) | — |
+| [`r-20261207-37.md`](r-20261207-37.md) | — |
+| [`r-20261207-38.md`](r-20261207-38.md) | — |
+| [`r-20261210-25.md`](r-20261210-25.md) | — |
+| [`r-20261214-03.md`](r-20261214-03.md) | — |
+| [`r-20261214-25.md`](r-20261214-25.md) | — |
+| [`r-20261214-30.md`](r-20261214-30.md) | — |
+| [`r-20261214-57.md`](r-20261214-57.md) | — |
+| [`r-20261214-66.md`](r-20261214-66.md) | — |
+| [`r-20261215-102.md`](r-20261215-102.md) | — |
+| [`r-20261215-33.md`](r-20261215-33.md) | — |
+| [`r-20261215-43.md`](r-20261215-43.md) | — |
+| [`r-20261215-52.md`](r-20261215-52.md) | — |
+| [`r-20261215-62.md`](r-20261215-62.md) | — |
+| [`r-20261215-74.md`](r-20261215-74.md) | — |
+| [`r-20261215-87.md`](r-20261215-87.md) | — |
+| [`r-20261219-45.md`](r-20261219-45.md) | — |
+| [`r-20261219-49.md`](r-20261219-49.md) | — |
+| [`r-20261219-66.md`](r-20261219-66.md) | — |
+| [`r-20261220-24.md`](r-20261220-24.md) | — |
+| [`r-20261220-27.md`](r-20261220-27.md) | — |
+| [`r-20261220-30.md`](r-20261220-30.md) | — |
+| [`r-20261220-34.md`](r-20261220-34.md) | — |
+| [`r-20261220-45.md`](r-20261220-45.md) | — |
+| [`r-20261221-10.md`](r-20261221-10.md) | — |
+| [`r-20261221-49.md`](r-20261221-49.md) | — |
+| [`r-20261221-53.md`](r-20261221-53.md) | — |
+| [`r-20261221-62.md`](r-20261221-62.md) | — |
+| [`gemini/gemini-2026-11-30-a-photoshop-affinity-level-pic.md`](gemini/gemini-2026-11-30-a-photoshop-affinity-level-pic.md) | — |
+| [`gemini/gemini-2026-11-30-approvals-from-a-wear-os-watch.md`](gemini/gemini-2026-11-30-approvals-from-a-wear-os-watch.md) | — |
+| [`gemini/gemini-2026-11-30-claude-mcpb-desktop-extensions.md`](gemini/gemini-2026-11-30-claude-mcpb-desktop-extensions.md) | — |
+| [`gemini/gemini-2026-11-30-daily-competitor-review.md`](gemini/gemini-2026-11-30-daily-competitor-review.md) | — |
+| [`gemini/gemini-2026-11-30-game-engines-a-unity-like-work.md`](gemini/gemini-2026-11-30-game-engines-a-unity-like-work.md) | — |
+| [`gemini/gemini-2026-11-30-github-sign-in-from-a-desktop-2.md`](gemini/gemini-2026-11-30-github-sign-in-from-a-desktop-2.md) | — |
+| [`gemini/gemini-2026-11-30-github-sign-in-from-a-desktop.md`](gemini/gemini-2026-11-30-github-sign-in-from-a-desktop.md) | — |
+| [`gemini/gemini-2026-11-30-godot-4-x-editor-automation-fo.md`](gemini/gemini-2026-11-30-godot-4-x-editor-automation-fo.md) | — |
+| [`gemini/gemini-2026-11-30-how-competitors-orchestrate-mo.md`](gemini/gemini-2026-11-30-how-competitors-orchestrate-mo.md) | — |
+| [`gemini/gemini-2026-11-30-llama-cpp-speed-on-one-rtx-309.md`](gemini/gemini-2026-11-30-llama-cpp-speed-on-one-rtx-309.md) | — |
+| [`gemini/gemini-2026-11-30-one-travelpayouts-partner-toke.md`](gemini/gemini-2026-11-30-one-travelpayouts-partner-toke.md) | — |
+| [`gemini/gemini-2026-11-30-public-transport-mcp.md`](gemini/gemini-2026-11-30-public-transport-mcp.md) | — |
+| [`gemini/gemini-2026-11-30-python-scripts-and-tools-that.md`](gemini/gemini-2026-11-30-python-scripts-and-tools-that.md) | — |
+| [`gemini/gemini-2026-11-30-remote-control-of-a-pc-with-se.md`](gemini/gemini-2026-11-30-remote-control-of-a-pc-with-se.md) | — |
+| [`gemini/gemini-2026-11-30-remote-mcp-servers-with-full-o.md`](gemini/gemini-2026-11-30-remote-mcp-servers-with-full-o.md) | — |
+| [`gemini/gemini-2026-11-30-safe-auto-merge-for-ai-agent-p.md`](gemini/gemini-2026-11-30-safe-auto-merge-for-ai-agent-p.md) | — |
+| [`gemini/gemini-2026-11-30-the-ideal-local-model-for-hebr.md`](gemini/gemini-2026-11-30-the-ideal-local-model-for-hebr.md) | — |
+| [`gemini/gemini-2026-11-30-the-phone-s-own-model-when-the.md`](gemini/gemini-2026-11-30-the-phone-s-own-model-when-the.md) | — |
+| [`gemini/gemini-2026-11-30-unity-editor-automation.md`](gemini/gemini-2026-11-30-unity-editor-automation.md) | — |
+| [`gemini/gemini-2026-11-30-unreal-engine-5-x-editor-autom.md`](gemini/gemini-2026-11-30-unreal-engine-5-x-editor-autom.md) | — |
+| [`gemini/gemini-2026-11-30-what-to-research-next-pick-the.md`](gemini/gemini-2026-11-30-what-to-research-next-pick-the.md) | — |
+| [`gemini/gemini-2026-12-01-algorithms.md`](gemini/gemini-2026-12-01-algorithms.md) | — |
+| [`gemini/gemini-2026-12-01-code-design-principles.md`](gemini/gemini-2026-12-01-code-design-principles.md) | — |
+| [`gemini/gemini-2026-12-01-daily-competitor-review.md`](gemini/gemini-2026-12-01-daily-competitor-review.md) | — |
+| [`gemini/gemini-2026-12-01-design-principles.md`](gemini/gemini-2026-12-01-design-principles.md) | — |
+| [`gemini/gemini-2026-12-01-google-gemini-app-and-antigrav.md`](gemini/gemini-2026-12-01-google-gemini-app-and-antigrav.md) | — |
+| [`gemini/gemini-2026-12-01-kesherai-0a-a-separate-tiny-ke.md`](gemini/gemini-2026-12-01-kesherai-0a-a-separate-tiny-ke.md) | — |
+| [`gemini/gemini-2026-12-01-kesherai-0a-compare-our-multi.md`](gemini/gemini-2026-12-01-kesherai-0a-compare-our-multi.md) | — |
+| [`gemini/gemini-2026-12-01-kesherai-0a-host-kesherai-s-ow.md`](gemini/gemini-2026-12-01-kesherai-0a-host-kesherai-s-ow.md) | — |
+| [`gemini/gemini-2026-12-01-kesherai-agents-models-talking.md`](gemini/gemini-2026-12-01-kesherai-agents-models-talking.md) | — |
+| [`gemini/gemini-2026-12-01-kesherai-design-a-deep-ui-ux-r.md`](gemini/gemini-2026-12-01-kesherai-design-a-deep-ui-ux-r.md) | — |
+| [`gemini/gemini-2026-12-01-kesherai-engines-adopt-the-off.md`](gemini/gemini-2026-12-01-kesherai-engines-adopt-the-off.md) | — |
+| [`gemini/gemini-2026-12-01-kesherai-engines-automating-un.md`](gemini/gemini-2026-12-01-kesherai-engines-automating-un.md) | — |
+| [`gemini/gemini-2026-12-01-kesherai-engines-unreal-engine.md`](gemini/gemini-2026-12-01-kesherai-engines-unreal-engine.md) | — |
+| [`gemini/gemini-2026-12-01-kesherai-future-platform-let-a.md`](gemini/gemini-2026-12-01-kesherai-future-platform-let-a.md) | — |
+| [`gemini/gemini-2026-12-01-kesherai-models-picking-the-id.md`](gemini/gemini-2026-12-01-kesherai-models-picking-the-id.md) | — |
+| [`gemini/gemini-2026-12-01-kesherai-models-smart-split-of.md`](gemini/gemini-2026-12-01-kesherai-models-smart-split-of.md) | — |
+| [`gemini/gemini-2026-12-01-kesherai-models-testing-deepse.md`](gemini/gemini-2026-12-01-kesherai-models-testing-deepse.md) | — |
+| [`gemini/gemini-2026-12-01-kesherai-pc-health-a-full-disk.md`](gemini/gemini-2026-12-01-kesherai-pc-health-a-full-disk.md) | — |
+| [`gemini/gemini-2026-12-01-kesherai-providers-freellmapi.md`](gemini/gemini-2026-12-01-kesherai-providers-freellmapi.md) | — |
+| [`gemini/gemini-2026-12-01-live-co-developer-overlay-on-t.md`](gemini/gemini-2026-12-01-live-co-developer-overlay-on-t.md) | — |
+| [`gemini/gemini-2026-12-01-modern-code-approaches.md`](gemini/gemini-2026-12-01-modern-code-approaches.md) | — |
+| [`gemini/gemini-2026-12-01-niagara.md`](gemini/gemini-2026-12-01-niagara.md) | — |
+| [`gemini/gemini-2026-12-01-public-transport-mcp.md`](gemini/gemini-2026-12-01-public-transport-mcp.md) | — |
+| [`gemini/gemini-2026-12-01-research-topic-1-encrypted-loc-2.md`](gemini/gemini-2026-12-01-research-topic-1-encrypted-loc-2.md) | — |
+| [`gemini/gemini-2026-12-01-research-topic-1-encrypted-loc.md`](gemini/gemini-2026-12-01-research-topic-1-encrypted-loc.md) | — |
+| [`gemini/gemini-2026-12-01-research-topic-2-built-in-brow-2.md`](gemini/gemini-2026-12-01-research-topic-2-built-in-brow-2.md) | — |
+| [`gemini/gemini-2026-12-01-research-topic-2-built-in-brow.md`](gemini/gemini-2026-12-01-research-topic-2-built-in-brow.md) | — |
+| [`gemini/gemini-2026-12-01-research-topic-3-prompt-inject-2.md`](gemini/gemini-2026-12-01-research-topic-3-prompt-inject-2.md) | — |
+| [`gemini/gemini-2026-12-01-research-topic-3-prompt-inject.md`](gemini/gemini-2026-12-01-research-topic-3-prompt-inject.md) | — |
+| [`gemini/gemini-2026-12-01-research-topic-4-local-gpu-vra.md`](gemini/gemini-2026-12-01-research-topic-4-local-gpu-vra.md) | — |
+| [`gemini/gemini-2026-12-01-research-topic-5-unified-local.md`](gemini/gemini-2026-12-01-research-topic-5-unified-local.md) | — |
+| [`gemini/gemini-2026-12-01-research-topic-6-sub-300-ms.md`](gemini/gemini-2026-12-01-research-topic-6-sub-300-ms.md) | — |
+| [`gemini/gemini-2026-12-01-ui-ux-kesherai-390px-qa.md`](gemini/gemini-2026-12-01-ui-ux-kesherai-390px-qa.md) | — |
+| [`gemini/gemini-2026-12-01-watch-install-2.md`](gemini/gemini-2026-12-01-watch-install-2.md) | — |
+| [`gemini/gemini-2026-12-01-watch-install.md`](gemini/gemini-2026-12-01-watch-install.md) | — |
 
-Reports covered: 46 (45 files on main other than `INDEX.md`, plus `ui-texts-review.md` which lives only on an `agy/*` branch and is represented by the c-20261121-04 row).
+`ui-texts-review.md` is represented by the `c-20261121-04.md` row.

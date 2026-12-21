@@ -1383,6 +1383,9 @@ Not a fit (pay-per-use only): Runware, ElevenLabs API, Meta Muse Ember ($0.10/$0
 - ⬜ Batch jobs that fit Kaggle as is: LoRA fine-tune of a small coding model on KesherAI's own code; big model-test sweeps.
 
 ## Research results 26.11 (Gemini) → tasks
+
+- ✅ X-40 (r-20261221-42): [the synthesis](research/SYNTHESIS-2026-11-22.md) covers 277 research files. The publisher and Gemini sync update the coverage table when saving reports. ⬜ For reports added by hand, add the coverage row in the same change. Follow-up from older reports without recognizable task IDs stays in the report and the work list.
+
 _4.12: 8 [S] items sent to the PC task inbox (opencode): r-20261204-45…52 (3090 preset, raw-log delete, phone pill, ready-to-show, Hebrew prompt set, router log, light-profile chat cap, Auto → gate role)._
 - r-20261126-02 (Tauri / Rust engines): stay on Electron; llama.cpp stays the only engine; hot spots via napi-rs only if measured.
   - ✅ Baseline `pnpm bench:search` (scripts/bench-search.mjs; numbers kept in RESEARCH_LOG) and ✅ napi-rs log filter: not needed (searches ~30 ms, no stall over 60 ms).

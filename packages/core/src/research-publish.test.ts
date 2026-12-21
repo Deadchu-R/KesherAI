@@ -1,8 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { indexWithLine, publishResearch, researchPathAllowed } from "./research-publish.js";
+import { indexWithLine, publishResearch, researchPathAllowed, synthesisWithReport } from "./research-publish.js";
 
 const INDEX = "# Research index\n\nIntro.\n\n| Id | Topic | File |\n|---|---|---|\n| c-1 | Old | [c-1.md](c-1.md) |\n";
+const SYNTHESIS_PATH = "docs/research/SYNTHESIS-2026-11-22.md";
+const SYNTHESIS = "## Coverage table: every report file\n\n| Report | Tasks |\n|---|---|\n| `c-1.md` (curated) | X-1 |\n\nAfter the table.\n";
+const REPORT = "# Nine\n\n## Tasks\n### T1: First task\n### T2: Second task\n\n## Notes\n### T3: Outside the task list\n";
 
 test("indexWithLine: new id first under the header, a known id replaced", () => {
   const a = indexWithLine(INDEX, "c-2", "New | topic");
@@ -33,19 +36,32 @@ function fakeGit(diff: string, pushes: Array<{ code: number; out: string }>) {
   return { git, calls };
 }
 
-test("publishResearch: commits the report and the index, pushes HEAD to main, retries a rejected push", async () => {
-  const files: Record<string, string> = { "docs/research/INDEX.md": INDEX };
-  const { git, calls } = fakeGit("docs/research/c-9.md\ndocs/research/INDEX.md\n", [{ code: 1, out: "! [rejected] (fetch first)" }, { code: 0, out: "" }]);
-  const sha = await publishResearch(git, "/wt", { id: "c-9", title: "Nine", text: "# Nine" }, [], async (p, t) => { files[p] = t; }, async (p) => files[p] ?? "");
+test("synthesisWithReport: preserves curated rows and updates generated rows in place", () => {
+  const original = SYNTHESIS.replace(/\n/g, "\r\n");
+  assert.equal(synthesisWithReport(original, "c-1.md", REPORT), original);
+  const added = synthesisWithReport(original, "c-9.md", REPORT);
+  const row = "| [`c-9.md`](c-9.md) | `T1`, `T2` |\r\n";
+  assert.equal(added, original.replace("\r\n\r\nAfter", `\r\n${row}\r\nAfter`));
+  assert.equal(synthesisWithReport(added, "c-9.md", REPORT), added);
+  const updated = synthesisWithReport(added, "c-9.md", "# Nine");
+  assert.equal(updated, added.replace(row, "| [`c-9.md`](c-9.md) | — |\r\n"));
+});
+
+test("publishResearch: stages report, index and coverage together, retrying a rejected push", async () => {
+  const files: Record<string, string> = { "docs/research/INDEX.md": INDEX, [SYNTHESIS_PATH]: SYNTHESIS };
+  const { git, calls } = fakeGit(`docs/research/c-9.md\ndocs/research/INDEX.md\n${SYNTHESIS_PATH}\n`, [{ code: 1, out: "! [rejected] (fetch first)" }, { code: 0, out: "" }]);
+  const sha = await publishResearch(git, "/wt", { id: "c-9", title: "Nine", text: REPORT.trimEnd() }, [], async (p, t) => { files[p] = t; }, async (p) => files[p] ?? "");
   assert.equal(sha, "abc123");
-  assert.equal(files["docs/research/c-9.md"], "# Nine\n");
+  assert.equal(files["docs/research/c-9.md"], REPORT);
   assert.match(files["docs/research/INDEX.md"]!, /\| c-9 \| Nine \|/);
+  assert.equal(files[SYNTHESIS_PATH], synthesisWithReport(SYNTHESIS, "c-9.md", REPORT));
+  assert.equal(calls.filter((c) => c === `add -- docs/research/c-9.md docs/research/INDEX.md ${SYNTHESIS_PATH}`).length, 2);
   assert.equal(calls.filter((c) => c.startsWith("push")).length, 2);
   assert.ok(calls.every((c) => !c.includes("--force")));
 });
 
 test("publishResearch: refuses a commit that touches another path", async () => {
   const { git, calls } = fakeGit("docs/research/c-9.md\npackages/core/src/a.ts\n", []);
-  await assert.rejects(publishResearch(git, "/wt", { id: "c-9", title: "Nine", text: "x" }, [], async () => {}, async () => ""), /only docs\/research/);
+  await assert.rejects(publishResearch(git, "/wt", { id: "c-9", title: "Nine", text: "x" }, [], async () => {}, async () => SYNTHESIS), /only docs\/research/);
   assert.ok(!calls.some((c) => c.startsWith("push")));
 });

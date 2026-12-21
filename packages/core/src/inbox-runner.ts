@@ -6452,6 +6452,7 @@ export class TaskInbox {
         await mkdir(dirname(join(wt, ...rel.split("/"))), { recursive: true });
         await writeFile(join(wt, ...rel.split("/")), body, "utf8");
       },
+      async (rel) => readFile(join(wt, ...rel.split("/")), "utf8"),
     );
     for (const r of fresh) sent[r.name] = r.hash;
   }

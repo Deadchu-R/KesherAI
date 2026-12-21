@@ -1,10 +1,14 @@
 /**
  * Research reports merge themselves into main (Roee 2026-11-22: research by itself, code through pull requests).
  *
- * The only push to main KesherAI makes: one commit that adds or updates `docs/research/<id>.md` and its line in
- * `docs/research/INDEX.md`, rebased on origin/main and pushed as a fast-forward (never forced). Any other path in
- * the commit refuses the push.
+ * The only push to main KesherAI makes: one commit for the report, its index line and its synthesis coverage row,
+ * based on origin/main and pushed as a fast-forward (never forced). Paths outside docs/research refuse the push.
  */
+
+import { parseResearchTasks } from "./research-tasks.js";
+
+/** The shared coverage table for published and synced reports. */
+export const RESEARCH_SYNTHESIS_PATH = "docs/research/SYNTHESIS-2026-11-22.md";
 
 type Git = (cwd: string, args: string[], timeoutMs?: number) => Promise<{ code: number; out: string }>;
 
@@ -36,7 +40,34 @@ export function indexWithLine(index: string, id: string, title: string): string 
 }
 
 /**
- * Commits the report and its index line on top of origin/main in its own worktree and pushes it to main. Retries the
+ * Updates a report's coverage row, preserving hand-written mappings to synthesis task IDs.
+ *
+ * @param synthesis - The synthesis Markdown.
+ * @param file - The report path relative to docs/research.
+ * @param report - The report Markdown, including its task list.
+ */
+export function synthesisWithReport(synthesis: string, file: string, report: string): string {
+  const newline = synthesis.includes("\r\n") ? "\r\n" : "\n";
+  const lines = synthesis.split(newline);
+  const header = lines.indexOf("| Report | Tasks |");
+  if (header < 0 || lines[header + 1] !== "|---|---|") throw new Error("Research synthesis coverage table is missing.");
+  let end = header + 2;
+  while (lines[end]?.startsWith("|")) end++;
+
+  const rows = lines.slice(header + 2, end);
+  if (rows.some((line) => line.startsWith(`| \`${file}\``))) return synthesis;
+  const reportLink = `| [\`${file}\`](${file}) | `;
+  const existing = rows.findIndex((line) => line.startsWith(reportLink));
+  const ids = [...new Set(parseResearchTasks(report, file).map((task) => task.key.slice(file.length + 1)))];
+  const tasks = ids.map((id) => `\`${id}\``).join(", ") || "—";
+  const row = `${reportLink}${tasks} |`;
+  if (existing >= 0) lines[header + 2 + existing] = row;
+  else lines.splice(end, 0, row);
+  return lines.join(newline);
+}
+
+/**
+ * Commits the report, index and synthesis on top of origin/main in its own worktree and pushes it to main. Retries the
  * rebase three times when main moved meanwhile. Refuses (throws) if the commit would touch any other path.
  *
  * @param git - Runs git.
@@ -56,7 +87,7 @@ export async function publishResearch(
   read: (path: string) => Promise<string>,
 ): Promise<string> {
   const file = `docs/research/${report.id}.md`;
-  if (!researchPathAllowed(file)) throw new Error("Not a research report path.");
+  if (!researchPathAllowed(file) || file.toLowerCase() === RESEARCH_SYNTHESIS_PATH.toLowerCase()) throw new Error("Not a research report path.");
   let last = "";
   for (let attempt = 0; attempt < 3; attempt++) {
     const f = await git(wt, ["fetch", "--quiet", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main"], 60_000);
@@ -65,7 +96,10 @@ export async function publishResearch(
     await git(wt, ["reset", "--quiet", "--hard", "refs/remotes/origin/main"]);
     await write(file, report.text.endsWith("\n") ? report.text : `${report.text}\n`);
     await write("docs/research/INDEX.md", indexWithLine(await read("docs/research/INDEX.md"), report.id, report.title));
-    await git(wt, ["add", "--", file, "docs/research/INDEX.md"]);
+    const synthesis = await read(RESEARCH_SYNTHESIS_PATH);
+    const covered = synthesisWithReport(synthesis, `${report.id}.md`, report.text);
+    if (covered !== synthesis) await write(RESEARCH_SYNTHESIS_PATH, covered);
+    await git(wt, ["add", "--", file, "docs/research/INDEX.md", RESEARCH_SYNTHESIS_PATH]);
     const c = await git(wt, [...author, "commit", "--quiet", "--no-verify", "-m", `Research ${report.id}: ${report.title.slice(0, 100)}\n\nDesktop-he: אין שינוי.\nPhone-he: אין שינוי.`]);
     if (c.code !== 0) {
       if (/nothing to commit|no changes added/i.test(c.out)) return (await git(wt, ["rev-parse", "HEAD"])).out.trim();

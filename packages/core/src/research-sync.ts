@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { redactReport } from "./inbox-policy.js";
+import { RESEARCH_SYNTHESIS_PATH, synthesisWithReport } from "./research-publish.js";
 
 /**
  * Gemini research reports that the PC saves (its `gemini-research` folder) reach the repository by themselves
@@ -62,14 +63,15 @@ export function newReports(files: Array<{ name: string; text: string }>, sent: R
 }
 
 /**
- * Commits the reports (already scrubbed) in one commit on top of origin/main in its own worktree and pushes it.
- * Retries the rebase three times when main moved. Refuses (throws) if the commit would touch any other path.
+ * Commits the scrubbed reports and their coverage rows together on top of origin/main, then pushes the commit.
+ * Retries when main moves and refuses paths outside the Gemini report folder and synthesis.
  *
  * @param git - Runs git.
  * @param wt - A worktree used only for this (detached HEAD).
  * @param reports - `{ name, text }`, text already scrubbed.
  * @param author - Git `-c user.name=… -c user.email=…` arguments.
  * @param write - Writes a file in the worktree (path relative to it).
+ * @param read - Reads a file in the worktree (path relative to it).
  * @returns The pushed commit, or undefined when main already had every report as it is.
  */
 export async function syncReports(
@@ -78,6 +80,7 @@ export async function syncReports(
   reports: Array<{ name: string; text: string }>,
   author: string[],
   write: (path: string, text: string) => Promise<void>,
+  read: (path: string) => Promise<string>,
 ): Promise<string | undefined> {
   const files = reports.map((r) => `${REPORT_DIR}/${r.name}`);
   if (!files.length || files.some((f) => !reportPathAllowed(f))) throw new Error("Not a research report path.");
@@ -87,16 +90,22 @@ export async function syncReports(
     if (f.code !== 0) throw new Error(`git fetch: ${f.out.slice(0, 200)}`);
     await git(wt, ["checkout", "--quiet", "--detach", "refs/remotes/origin/main"]);
     await git(wt, ["reset", "--quiet", "--hard", "refs/remotes/origin/main"]);
-    for (const r of reports) await write(`${REPORT_DIR}/${r.name}`, r.text.endsWith("\n") ? r.text : `${r.text}\n`);
-    await git(wt, ["add", "--", ...files]);
+    const synthesis = await read(RESEARCH_SYNTHESIS_PATH);
+    let covered = synthesis;
+    for (const r of reports) {
+      await write(`${REPORT_DIR}/${r.name}`, r.text.endsWith("\n") ? r.text : `${r.text}\n`);
+      covered = synthesisWithReport(covered, `gemini/${r.name}`, r.text);
+    }
+    if (covered !== synthesis) await write(RESEARCH_SYNTHESIS_PATH, covered);
+    await git(wt, ["add", "--", ...files, RESEARCH_SYNTHESIS_PATH]);
     const c = await git(wt, [...author, "commit", "--quiet", "--no-verify", "-m", `Research reports from the PC (${reports.length})\n\nDesktop-he: אין שינוי.\nPhone-he: אין שינוי.`]);
     if (c.code !== 0) {
       if (/nothing to commit|no changes added/i.test(c.out)) return undefined;
       throw new Error(c.out.slice(0, 300));
     }
     const names = await git(wt, ["diff", "--name-only", "refs/remotes/origin/main", "HEAD"]);
-    const bad = names.out.split(/\r?\n/).map((s) => s.trim()).filter(Boolean).filter((p) => !reportPathAllowed(p));
-    if (names.code !== 0 || bad.length) throw new Error(`A report sync may change only ${REPORT_DIR}; refused: ${bad.join(", ").slice(0, 200)}`);
+    const bad = names.out.split(/\r?\n/).map((s) => s.trim()).filter(Boolean).filter((p) => p !== RESEARCH_SYNTHESIS_PATH && !reportPathAllowed(p));
+    if (names.code !== 0 || bad.length) throw new Error(`A report sync may change only ${REPORT_DIR} and the synthesis; refused: ${bad.join(", ").slice(0, 200)}`);
     const p = await git(wt, ["push", "--no-verify", "origin", "HEAD:refs/heads/main"], 60_000);
     if (p.code === 0) return (await git(wt, ["rev-parse", "HEAD"])).out.trim();
     last = p.out;
