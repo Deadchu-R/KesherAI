@@ -118,6 +118,7 @@ const SettingsPage = lazy(() => import("./pages/Settings").then((m) => ({ defaul
 const AppsPage = lazy(() => import("./pages/AppsPage").then((m) => ({ default: m.AppsPage })));
 const MiniAppsPage = lazy(() => import("./pages/MiniAppsPage").then((m) => ({ default: m.MiniAppsPage })));
 const UpdatesPage = lazy(() => import("./pages/UpdatesPage").then((m) => ({ default: m.UpdatesPage })));
+const MotionPreviewPage = lazy(() => import("./pages/MotionPreview").then((m) => ({ default: m.MotionPreviewPage })));
 
 /** Moves focus to the page's heading (or the page itself), for the skip link and after opening a page from the sidebar. */
 function focusMain(): void {
@@ -405,6 +406,7 @@ export function App() {
   // The older "Pages" are documents now (same ids): old links and pins open them.
   else if (hash === "#/pages" || hash.startsWith("#/pages/")) page = <DocsPage key={hash} {...(hash.length > 8 ? { id: hash.slice(8) } : {})} />;
   else if (hash === "#/updates") page = <UpdatesPage />;
+  else if (hash === "#/motion-preview" || hash.startsWith("#/motion-preview?")) page = <MotionPreviewPage hash={hash} />;
   else if (hash === "#/models") page = <ModelsPage />;
   else if (hash === "#/downloads") page = <DownloadsPage />;
   else if (hash.startsWith("#/settings")) page = <SettingsPage />;

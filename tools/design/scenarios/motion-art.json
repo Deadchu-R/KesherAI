@@ -1,0 +1,46 @@
+{
+  "group": "עיצוב · Animated icons and line-art",
+  "now": "2026-12-19T10:00:00Z",
+  "boards": [
+    {
+      "id": "MotionIconSet",
+      "title": "סט אייקונים מונפשים: קו אחיד 1.75 על רשת 24, נמתח פנימה, ובגדלים 16-32 (תצוגה בלבד)",
+      "titleEn": "Animated icon set: one 1.75 stroke on a 24 grid, drawn in, at sizes 16-32 (preview only)",
+      "route": "#/motion-preview?board=icons",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 640, "phone": 900 },
+      "locale": "he",
+      "steps": [{ "wait": ".mp-icons" }, { "waitMs": 1500 }]
+    },
+    {
+      "id": "MotionEmptyState",
+      "title": "מצב ריק: מגש פתוח בקו, שורה מרחפת בצבע ההדגשה, כותרת ופעולה אחת",
+      "titleEn": "Empty state: an open line-art tray, a floating accent line, a heading and one action",
+      "route": "#/motion-preview?board=empty",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 560, "phone": 760 },
+      "locale": "he",
+      "steps": [{ "wait": ".mp-card" }, { "waitMs": 1500 }]
+    },
+    {
+      "id": "MotionLoading",
+      "title": "טעינה: שתי נקודות וקו שנמתח ביניהן בלולאה (\"קשר\"), מתחבר למחשב",
+      "titleEn": "Loading: two dots and a line that keeps drawing between them (\"connection\"), connecting to the PC",
+      "route": "#/motion-preview?board=loading",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 480, "phone": 700 },
+      "locale": "he",
+      "steps": [{ "wait": ".la-loading" }, { "waitMs": 800 }]
+    },
+    {
+      "id": "MotionExplainer",
+      "title": "איור הסבר: טלפון ← מחשב ← תשובה, נמתח שלב אחרי שלב, עם שלושה צעדים כתובים",
+      "titleEn": "Explainer: phone → PC → answer, drawn step by step, with three written steps",
+      "route": "#/motion-preview?board=explainer",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 520, "phone": 760 },
+      "locale": "he",
+      "steps": [{ "wait": ".mp-steps" }, { "waitMs": 2200 }]
+    }
+  ]
+}
