@@ -86,12 +86,15 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
   const [samples, setSamples] = useState<PhoneSample[]>([]);
   const [appVersion, setAppVersion] = useState("");
   const [faults, setFaults] = useState<Array<{ at: string; kind: string; where: string; message: string }>>([]);
+  /** kesherd (docs/KESHERD.md): one line, only when Settings › Computer turned the probe on. */
+  const [kesherd, setKesherd] = useState<{ enabled: boolean; line: string } | null>(null);
   const load = (fresh = false) => {
     setBusy(true);
     void api<{ reading: Reading; items: Item[]; live?: Live }>(`/api/pc-health?lang=${getLocale()}${fresh ? "&fresh=1" : ""}`)
       .then((d) => { setLoadError(null); setData(d); }, (e: Error) => setLoadError(e.message || "Error"))
       .finally(() => setBusy(false));
     void api<typeof faults>("/api/faults").then(setFaults, () => undefined);
+    void api<NonNullable<typeof kesherd>>("/api/kesherd").then(setKesherd, () => undefined);
     // In the phone app: the phone's own health too (Android's APIs, through the app).
     // The phone app's own version (the Android app's updater knows it; nothing is shown in a browser).
     const updater = (window as unknown as { Capacitor?: { Plugins?: { KesherUpdater?: { check?: (o: { url: string }) => Promise<{ currentName?: string }> } } } }).Capacitor?.Plugins?.KesherUpdater;
@@ -279,6 +282,7 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
               <p className="muted small">{L("בצ'אט שנכשל יש כפתור \"🔎 חקור\", והמודל יכול לבדוק את התקלות האלה בעצמו.", "A chat that failed has a \"🔎 Investigate\" button; the model can look into these faults itself.")}</p>
             </details>
           )}
+          {kesherd?.enabled && <p className="card small" dir="ltr" role="status" data-testid="kesherd-line">{kesherd.line}</p>}
           {r.startup.length > 0 && (
             <details className="card">
               <summary>{L(`${r.startup.length} תוכנות שעולות עם המחשב`, `${r.startup.length} programs start with the computer`)}</summary>

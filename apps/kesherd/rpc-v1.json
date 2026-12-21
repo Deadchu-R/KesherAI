@@ -1,0 +1,42 @@
+{
+  "name": "kesherd",
+  "rpc": "v1",
+  "transport": "HTTP/1.1 on a loopback address only (127.0.0.1); one request per connection",
+  "defaultPort": 7429,
+  "auth": {
+    "scheme": "Bearer",
+    "header": "Authorization",
+    "tokenEnv": "KESHERD_TOKEN",
+    "minTokenLength": 16,
+    "note": "Every endpoint needs the token. There is no default token; kesherd refuses to start without one and never prints it. Requests with an Origin header (browsers) are refused."
+  },
+  "endpoints": [
+    {
+      "id": "health",
+      "method": "GET",
+      "path": "/v1/health",
+      "response": { "ok": "boolean", "service": "string", "rpc": "string" }
+    },
+    {
+      "id": "version",
+      "method": "GET",
+      "path": "/v1/version",
+      "response": { "name": "string", "version": "string", "rpc": "string", "os": "string", "arch": "string" }
+    },
+    {
+      "id": "events",
+      "method": "GET",
+      "path": "/v1/events",
+      "stream": "text/event-stream",
+      "events": {
+        "hello": { "service": "string", "version": "string", "rpc": "string" },
+        "heartbeat": { "seq": "number", "at": "number" }
+      },
+      "heartbeatSeconds": 15
+    }
+  ],
+  "errors": {
+    "body": { "error": "string" },
+    "status": [400, 401, 403, 404, 405, 503]
+  }
+}

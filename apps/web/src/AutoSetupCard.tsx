@@ -37,10 +37,13 @@ export function AutoSetupCard() {
   const [err, setErr] = useState("");
   /** The day rule: no local model loads on its own from 08:00 to 23:00; the last refusal says why a model is not loaded. */
   const [rules, setRules] = useState<{ noDayLoads: boolean; lastRefusal?: { at: number; text: string } } | null>(null);
+  /** kesherd (docs/KESHERD.md): whether the health page asks a running kesherd for its version (off by default). */
+  const [kesherd, setKesherd] = useState<{ enabled: boolean; line: string } | null>(null);
   useEffect(() => {
     let alive = true;
     void api<AutoSetupView>("/api/engines/auto-setup").then((x) => alive && setV(x), () => undefined);
     void api<NonNullable<typeof rules>>("/api/engines/load-rules").then((x) => alive && setRules(x), () => undefined);
+    void api<NonNullable<typeof kesherd>>("/api/kesherd").then((x) => alive && setKesherd(x), () => undefined);
     return () => {
       alive = false;
     };
@@ -71,6 +74,13 @@ export function AutoSetupCard() {
         <label className="row small" data-testid="no-day-loads">
           <input type="checkbox" checked={rules.noDayLoads} onChange={(e) => api<NonNullable<typeof rules>>("/api/engines/load-rules", { method: "PUT", body: { noDayLoads: e.target.checked } }).then(setRules, (x: unknown) => setErr(x instanceof Error ? x.message : String(x)))} />
           <span dir="auto">{L("בלי מודל מקומי שנטען מעצמו בין 08:00 ל-23:00, אלא אם פעלת", "No local model loads on its own from 08:00 to 23:00 unless you acted")}</span>
+        </label>
+      )}
+      {kesherd && (
+        <label className="row small" data-testid="kesherd-enabled">
+          <input type="checkbox" checked={kesherd.enabled} onChange={(e) => api<NonNullable<typeof kesherd>>("/api/kesherd", { method: "PUT", body: { enabled: e.target.checked } }).then(setKesherd, (x: unknown) => setErr(x instanceof Error ? x.message : String(x)))} />
+          <span dir="auto">{L("לבדוק את kesherd (שירות ה-Rust הניסיוני) בדף בריאות המחשב; KesherAI לא מפעיל אותו", "Check kesherd (the experimental Rust service) on the PC health page; KesherAI does not start it")}</span>
+          {kesherd.enabled && <span className="pill small" dir="ltr">{kesherd.line}</span>}
         </label>
       )}
       {rules?.lastRefusal && <p className="small muted" dir="auto" role="status" data-testid="load-refusal">{L("טעינה אחרונה שנדחתה: ", "Last load refused: ")}{rules.lastRefusal.text}</p>}

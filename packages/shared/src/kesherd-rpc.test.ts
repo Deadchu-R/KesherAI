@@ -1,0 +1,29 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { KESHERD_DEFAULT_PORT, KESHERD_ENDPOINTS, KESHERD_RPC_VERSION, KESHERD_TOKEN_ENV, isKesherdVersion } from "./kesherd-rpc.js";
+
+interface Spec {
+  rpc: string;
+  defaultPort: number;
+  auth: { scheme: string; tokenEnv: string };
+  endpoints: Array<{ id: string; method: string; path: string; response?: Record<string, string>; events?: Record<string, Record<string, string>> }>;
+}
+
+const spec = JSON.parse(readFileSync(new URL("../../../apps/kesherd/rpc-v1.json", import.meta.url), "utf8")) as Spec;
+
+test("the TS contract and apps/kesherd/rpc-v1.json agree", () => {
+  assert.equal(spec.rpc, KESHERD_RPC_VERSION);
+  assert.equal(spec.defaultPort, KESHERD_DEFAULT_PORT);
+  assert.equal(spec.auth.scheme, "Bearer");
+  assert.equal(spec.auth.tokenEnv, KESHERD_TOKEN_ENV);
+  const pick = (list: Spec["endpoints"]) => list.map(({ id, method, path, response, events }) => ({ id, method, path, response, events }));
+  assert.deepEqual(pick(spec.endpoints), pick(KESHERD_ENDPOINTS as Spec["endpoints"]));
+  for (const e of spec.endpoints) assert.ok(e.path.startsWith(`/${KESHERD_RPC_VERSION}/`), e.path);
+});
+
+test("isKesherdVersion checks the /v1/version shape", () => {
+  assert.equal(isKesherdVersion({ name: "kesherd", version: "0.1.0", rpc: "v1", os: "windows", arch: "x86_64" }), true);
+  assert.equal(isKesherdVersion({ name: "kesherd", version: 1 }), false);
+  assert.equal(isKesherdVersion(null), false);
+});

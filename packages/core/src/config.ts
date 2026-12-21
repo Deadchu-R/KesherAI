@@ -514,6 +514,12 @@ export const KesherConfigSchema = z.object({
    * KesherAI folder of the user's own Google Drive. Off until turned on (on this PC only).
    */
   tasksSync: z.object({ enabled: z.boolean().default(false), workList: z.boolean().default(true) }).prefault({}),
+  /**
+   * kesherd (docs/KESHERD.md): the Rust service beside the app, first slice. When on, the health page asks a running
+   * kesherd for its version (kesherd-probe.ts); KesherAI never starts it. `url` must be a loopback address (unset:
+   * KESHERD_URL, else http://127.0.0.1:7429); the token is only read from the KESHERD_TOKEN environment variable.
+   */
+  kesherd: z.object({ enabled: z.boolean().default(false), url: z.string().max(200).optional() }).prefault({}),
   /** CivitAI: the user's own key, for LoRAs that need one to download (Images → Find LoRAs); never sent to a page. */
   civitai: z.object({ token: z.string().max(200).optional() }).prefault({}),
   /** Figma: the user's personal access token (Settings → Appearance → Figma); never sent to a page. */

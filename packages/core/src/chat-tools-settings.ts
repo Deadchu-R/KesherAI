@@ -51,6 +51,7 @@ const dailyCap = (about: string, max: number): Settable => ({
 
 /** The settings the chat may change, by key. */
 export const SETTABLE: Record<string, Settable> = {
+  "kesherd.enabled": bool("Ask a running kesherd (the Rust service beside the app, never started by KesherAI) for its version on the health page."),
   "engines.noDayLoads": bool("No local model loads on its own between 08:00 and 23:00 unless you acted (off: allowed by day too)."),
   "meetings.keepRecording": bool("Keep meeting recordings (off: deleted after the write-up)."),
   "meetings.keepRecordingDays": int("How many days a kept meeting recording stays.", 1, 3650),

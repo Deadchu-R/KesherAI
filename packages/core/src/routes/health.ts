@@ -18,6 +18,7 @@ import { freeDrop, pushFree, readSystemDisk, type FreePoint, type SystemDisk } f
 import { isRecord, readJsonOr, writeJsonAtomic } from "../safe-json.js";
 import { fixActions, liveUse, parseGpuApps, processParent, runFixes, type FixContext } from "../pc-fix.js";
 import { waitForNoGame } from "../game-signal.js";
+import { kesherdTarget, probeKesherd } from "../kesherd-probe.js";
 
 /** What runs on the PC now, for the health screen (the phone shows it): counts, and the running tasks' titles. */
 export interface RunningNow {
@@ -264,6 +265,16 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
   app.get("/api/faults", async () => s.faults.recent({ limit: 15 }));
   // How held up the server's event loop was lately (numbers only; perf-monitor.ts): the first thing to read when the connector says "busy".
   app.get("/api/loop-lag", async () => loopLagSnapshot());
+
+  // kesherd (docs/KESHERD.md): one line on the health page; only probed when `kesherd.enabled` is on, never started.
+  const kesherdNow = () => probeKesherd({ enabled: s.config.kesherd.enabled === true, target: kesherdTarget(s.config.kesherd, process.env) });
+  app.get("/api/kesherd", async () => kesherdNow());
+  app.put<{ Body: { enabled?: boolean } }>("/api/kesherd", async (req, reply) => {
+    if (typeof req.body?.enabled !== "boolean") return reply.code(400).send({ error: "kesherd: on or off." });
+    s.config.kesherd.enabled = req.body.enabled;
+    await s.saveConfig();
+    return kesherdNow();
+  });
   /**
    * A page of the web interface that crashed or could not load its code (the error boundary sends it), so it shows in
    * the Health page's faults and in faults.jsonl. Body: `{ where, error, stack?, device? }`. At most 20 a minute, so a
