@@ -7,8 +7,9 @@ export function translateTarget(text: string, locale: string): "English" | "Hebr
 }
 
 /** The question sent for a quick action, with the selected text quoted. */
-export function actionPrompt(kind: "summarize" | "explain" | "translate" | "fix" | "simpler" | "reply", text: string, locale: string): string {
+export function actionPrompt(kind: "summarize" | "explain" | "translate" | "fix" | "simpler" | "reply" | "actions", text: string, locale: string): string {
   const asks: Record<typeof kind, string> = {
+    actions: "Extract the action items from this text as a short checklist (one line each, with who and when if the text says), in the text's own language. If there are none, say so in one line.",
     summarize: "Summarize this text in a few short points, in the text's own language.",
     explain: "Explain this text simply: what it means and any terms in it.",
     translate: `Translate this text to ${translateTarget(text, locale)}. Answer with the translation only.`,

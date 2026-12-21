@@ -95,6 +95,7 @@ export function TextHelper({ hash }: { hash: string }) {
   const actions: Array<{ kind: Parameters<typeof actionPrompt>[0]; icon: string; label: string }> = [
     { kind: "summarize", icon: "page", label: L("סיכום", "Summarize") },
     { kind: "translate", icon: "globe", label: L("תרגום", "Translate") },
+    { kind: "actions", icon: "check", label: L("משימות לביצוע", "Extract actions") },
     { kind: "fix", icon: "check", label: L("תיקון שגיאות", "Fix mistakes") },
     { kind: "simpler", icon: "pencil", label: L("פשוט יותר", "Simpler") },
     { kind: "explain", icon: "sparkle", label: L("הסבר", "Explain") },

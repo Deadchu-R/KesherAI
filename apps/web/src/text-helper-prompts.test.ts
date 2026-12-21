@@ -10,7 +10,7 @@ test("translate goes from Hebrew to English, and otherwise to the app's language
 });
 
 test("every action quotes the selected text", () => {
-  for (const k of ["summarize", "explain", "translate", "fix", "simpler", "reply"] as const) {
+  for (const k of ["summarize", "explain", "translate", "fix", "simpler", "reply", "actions"] as const) {
     const p = actionPrompt(k, "the text", "en");
     assert.ok(p.endsWith('"""\nthe text\n"""'), k);
   }
