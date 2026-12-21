@@ -14,6 +14,9 @@ export const IMAGE_FILES = /\.(png|jpe?g|webp|gif)$/i;
 /** 3D model files the model viewer opens. */
 export const MODEL_FILES = /\.(glb|gltf|fbx|obj)$/i;
 
+/** A live-scene bundle's manifest (open-scenes style: G-buffer pictures listed in one JSON). */
+export const SCENE_BUNDLE_FILES = /\.scene\.json$/i;
+
 /** The video files and the sound files the media surfaces open. */
 export const VIDEO_FILES = /\.(mp4|mov|webm|mkv)$/i;
 export const SOUND_FILES = /\.(mp3|wav|ogg|flac|m4a)$/i;

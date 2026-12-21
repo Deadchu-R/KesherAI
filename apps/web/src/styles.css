@@ -6171,3 +6171,18 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .qbox, .qbox-answer { min-width: 0; }
 .qbox-input { min-width: 0; }
 .qbox-route, .qbox-text { overflow-wrap: anywhere; white-space: pre-wrap; margin: 0; }
+
+/* Live scene (LiveScenePanel.tsx): the picture fills the width, from 390 px phones up; controls stack. */
+.live-scene { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.live-scene-stage { width: 100%; aspect-ratio: 16 / 10; background: var(--panel-2); border-radius: 10px; overflow: hidden; display: grid; place-items: center; }
+.live-scene-canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
+.live-scene-card { flex-direction: column; align-items: stretch; max-width: 420px; }
+.live-scene-card .live-scene-stage { aspect-ratio: 16 / 9; }
+.live-scene-open { text-align: start; background: none; border: 0; padding: 0; cursor: pointer; color: inherit; }
+.live-scene-panel-body { padding: 12px; }
+.live-scene-controls { display: flex; flex-direction: column; gap: 10px; }
+.live-scene-controls label { display: flex; flex-direction: column; gap: 4px; }
+.live-scene-controls input[type="range"] { width: 100%; }
+.live-scene-weather { display: flex; flex-wrap: wrap; gap: 6px; }
+.live-scene-weather button { min-height: 40px; }
+.live-scene-controls .live-scene-check { flex-direction: row; align-items: center; gap: 8px; }

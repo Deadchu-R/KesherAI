@@ -30,7 +30,7 @@ import type { ComponentType } from "react";
 import { GRAPH_FILES } from "@kesher/shared";
 import { ITEM_KINDS, type ItemKind } from "./doc-items";
 import { EDITOR_FILES, EDITOR_NAMES, type EditorId } from "./editor-handoff";
-import { BEST_DATA_KIND, BLUEPRINT_TOOLS, CODE_FILES, COMPARE_DATA_KIND, IMAGE_FILES, MODEL_FILES, SCENE_TOOLS, SOUND_FILES, VIDEO_FILES } from "./surface-files";
+import { BEST_DATA_KIND, BLUEPRINT_TOOLS, CODE_FILES, COMPARE_DATA_KIND, IMAGE_FILES, MODEL_FILES, SCENE_BUNDLE_FILES, SCENE_TOOLS, SOUND_FILES, VIDEO_FILES } from "./surface-files";
 import { pluginSurface, type PluginSurfaceDecl } from "./plugin-surfaces";
 
 /** What a surface lets the phone do: edit there, view and ask the model, or only "Open on the PC". */
@@ -184,6 +184,18 @@ export const BUILT_IN: readonly ChatSurface[] = [
   docSurface("doc", { he: "מסמך", en: "Document" }),
   docSurface("sheet", { he: "גיליון", en: "Sheet" }),
   docSurface("deck", { he: "מצגת", en: "Slides" }),
+  // A live scene (open-scenes style bundle, `*.scene.json`): WebGPU viewer with light, time-of-day and weather; before
+  // "code" so the .json chip opens it (LiveScenePanel.tsx; nothing loads until it is shown).
+  viewSurface({
+    id: "live-scene",
+    title: { he: "סצנה חיה", en: "Live scene" },
+    kinds: ["live-scene"],
+    fileTypes: SCENE_BUNDLE_FILES,
+    card: () => import("./LiveScenePanel").then((m) => ({ default: m.LiveSceneCard })),
+    panel: () => import("./LiveScenePanel").then((m) => ({ default: m.LiveScenePanel })),
+    panelClass: "live-scene-panel",
+    tools: [],
+  }),
   // Code files: `write_file` / `edit_file` results and "Open in chat" on a source file (CodePanel.tsx).
   {
     id: "code",
