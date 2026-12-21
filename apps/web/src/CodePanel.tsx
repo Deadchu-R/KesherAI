@@ -56,7 +56,7 @@ export function CodePanel({ item, full, onFull }: SurfacePanelProps) {
   const [docs, setDocs] = useState<Record<string, Doc>>({});
   const [files, setFiles] = useState<string[]>([]);
   const [undo, setUndo] = useState<{ path: string; text: string; list: Hunk[]; reject: boolean } | null>(null);
-  const [hunks, setHunks] =useState<Record<string, Hunk[]>>(() => (item.diff ? { [diffPath(item.diff) ?? first]: parseDiff(item.diff) } : {}));
+  const [hunks, setHunks] = useState<Record<string, Hunk[]>>(() => (item.diff ? { [diffPath(item.diff) ?? first]: parseDiff(item.diff) } : {}));
   const [view, setView] = useState<"code" | "diff">(item.diff ? "diff" : "code");
   const [editing, setEditing] = useState(false);
   const [side, setSide] = useState<Side>(() => (narrow() || item.diff ? null : "tree"));
