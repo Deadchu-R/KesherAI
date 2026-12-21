@@ -5,10 +5,14 @@
 import { crc32, deflateRawSync } from "node:zlib";
 import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { openZip } from "./office.js";
+import { docxParagraphs } from "./office-import.js";
+import { xlsxSheets } from "./office.js";
+
+export { docxParagraphs };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 /** XML 1.0 forbids most control characters; drop them. */
+// eslint-disable-next-line no-control-regex
 const clean = (s: string) => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
 
 /**
@@ -130,20 +134,6 @@ export function buildDocx(paragraphs: string[]): Buffer {
   });
 }
 
-/**
- * The paragraphs of a .docx as plain text (the import side, no dependencies).
- *
- * @param data - The .docx bytes.
- */
-export function docxParagraphs(data: Uint8Array): string[] {
-  const xml = openZip(data).read("word/document.xml")?.toString("utf8");
-  if (xml === undefined) throw new Error("Not a Word document (word/document.xml is missing)");
-  const un = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
-  return [...xml.matchAll(/<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g)].map((p) =>
-    [...p[1]!.matchAll(/<w:t\b[^>]*>([^<]*)<\/w:t>|<w:br\/>/g)].map((m) => (m[0] === "<w:br/>" ? "\n" : un(m[1] ?? ""))).join(""),
-  );
-}
-
 /** What a save did. */
 export interface SaveResult {
   /** Where the pre-save copy of the old file went (absent when there was no old file). */
@@ -180,4 +170,26 @@ export function saveWithBackup(file: string, build: () => Uint8Array, backupDir:
     throw e;
   }
   return backup ? { backup } : {};
+}
+
+/**
+ * Saves sheets as .xlsx with a backup snapshot first; the new bytes are read back before they replace the old file.
+ *
+ * @param file - The .xlsx path.
+ * @param sheets - Name and rows of each sheet.
+ * @param backupDir - Where snapshots go.
+ */
+export function saveXlsx(file: string, sheets: { name: string; rows: string[][] }[], backupDir: string): SaveResult {
+  return saveWithBackup(file, () => buildXlsx(sheets), backupDir, (b) => void xlsxSheets(Buffer.from(b)));
+}
+
+/**
+ * Saves paragraphs as .docx with a backup snapshot first; the new bytes are read back before they replace the old file.
+ *
+ * @param file - The .docx path.
+ * @param paragraphs - The paragraphs in order.
+ * @param backupDir - Where snapshots go.
+ */
+export function saveDocx(file: string, paragraphs: string[], backupDir: string): SaveResult {
+  return saveWithBackup(file, () => buildDocx(paragraphs), backupDir, (b) => void docxParagraphs(b));
 }
