@@ -6,8 +6,8 @@ import { basename, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 
 /**
- * A natural Hebrew voice on this computer (Roee, 2026-11-23: every model he installed must work in KesherAI). Kokoro
- * speaks English only, so Hebrew went to the system's voice. Now 🔊 and voice mode can read Hebrew with F5-TTS and the
+ * A natural Hebrew voice on this computer (Roee, 2026-11-23: every model he installed must work in KesherAI).
+ * Read aloud and voice mode can read Hebrew with F5-TTS and the
  * Hebrew fine-tune `Yzamari/f5tts-hebrew-v2` (F5-TTS v1 Base, about 1.3 GB, the file he already has), in its own Python
  * (the pattern of voice-clone.ts and bg-remove.ts): Python 3.11, PyTorch, `f5-tts` and Phonikud (adds the nikud the
  * model was trained with). The model stays loaded in one Python process between sentences, and the process ends after
@@ -18,7 +18,7 @@ import { createInterface } from "node:readline";
  */
 
 /** The Hebrew voice engines the Settings choice offers. `system`: the computer's (or the phone's) own voice. */
-export const HEBREW_TTS_ENGINES = ["system", "f5", "zonos"] as const;
+export const HEBREW_TTS_ENGINES = ["system", "f5", "zonos", "kokoro"] as const;
 /** One of {@link HEBREW_TTS_ENGINES}. */
 export type HebrewTtsEngine = (typeof HEBREW_TTS_ENGINES)[number];
 

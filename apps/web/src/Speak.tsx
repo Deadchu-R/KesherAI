@@ -5,6 +5,7 @@ import { toast } from "./library";
 import { Select } from "./ui/Select";
 import { LineIcon } from "./ui/Glyph";
 import { startPolling } from "./poll";
+import { playKokoroHebrew } from "./kokoro-hebrew-audio";
 
 const VOICE_KEY = "kesher-tts-voice"; // "system:<voiceURI>" | "cloud:openai:<voice>" | ""
 // A new key (0.5.47): reading aloud by itself starts off for everyone; turn it on in Settings → Accessibility.
@@ -174,9 +175,19 @@ export async function speak(text: string, done?: () => void, rate = 1, host: 0 |
     await audio.play().catch(() => onEnd());
   };
   const voice = systemOnly ? "" : read(VOICE_KEY);
-  // Hebrew with a Hebrew voice on this computer chosen (Settings › Speech: F5-TTS Hebrew): it reads, here and on the
-  // phone (the audio comes from the computer). When it cannot, the system's voice reads and a short note says why.
-  if (!systemOnly && /[֐-׿]/.test(say) && (await hebrewVoice()) === "f5") {
+  // The Hebrew voice chosen on the computer also reads on the phone.
+  const engine = !systemOnly && /[֐-׿]/.test(say) ? await hebrewVoice() : "system";
+  if (stale()) return onEnd();
+  if (engine === "kokoro") {
+    const played = await playKokoroHebrew(say, rate, signal).catch(() => false);
+    if (stale() || played) return onEnd();
+    if (Date.now() - hebrewNoteAt > 3 * 60_000) {
+      hebrewNoteAt = Date.now();
+      toast(L("הקול העברי של Kokoro אינו זמין. מקריא בקול של המערכת.", "Kokoro Hebrew is unavailable. Reading with the system voice."));
+    }
+    return speak(text, done, rate, host, true, true);
+  }
+  if (engine === "f5") {
     const res = await fetch(withToken("/api/speech/tts"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: say, provider: "hebrew" }), signal }).catch(() => undefined);
     if (stale()) return onEnd();
     if (res?.ok) return playAudio(res);
@@ -187,7 +198,7 @@ export async function speak(text: string, done?: () => void, rate = 1, host: 0 |
     }
     if (why.code === "off") hebrewEngine = { engine: "system", at: Date.now() };
   }
-  // The natural voice on this computer (Kokoro) speaks English; Hebrew goes to the system's voice.
+  // The standard Kokoro model handles English.
   if (voice.startsWith("local:") && !/[֐-׿]/.test(say)) {
     const res = await fetch(withToken("/api/speech/tts"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: say, provider: "local", voice: host ? otherVoice(voice.slice(6), LOCAL_VOICES) : voice.slice(6) }), signal }).catch(() => undefined);
     if (stale()) return onEnd();
@@ -337,14 +348,14 @@ export function VoicePicker({ clouds }: { clouds: string[] }) {
 
 /** What the server says about the Hebrew voice (routes/speech.ts GET /api/speech/tts/hebrew). */
 interface HebrewInfo {
-  engine: "system" | "f5" | "zonos";
+  engine: "system" | "f5" | "zonos" | "kokoro";
+  kokoro?: { installed: boolean };
   f5: { installed: boolean; phase?: string; message?: string; model?: string; loaded: boolean; sizeGb: number };
   zonos: { found: string[]; supported: boolean; note: { he: string; en: string } };
 }
 
 /**
- * Settings → Speech, the Hebrew voice: who reads Hebrew aloud (🔊 and voice mode). The system's voice, or F5-TTS
- * Hebrew on this computer ("Set it up" installs it once, after a tap); Zonos is listed but cannot run on Windows yet.
+ * Settings → Speech, the Hebrew voice used by read aloud and voice mode.
  * Works the same from the phone: the choice and the setup are the computer's.
  */
 export function HebrewVoicePicker() {
@@ -369,11 +380,14 @@ export function HebrewVoicePicker() {
         <Select value={info.engine} onChange={(e) => choose(e.target.value)}>
           <option value="system">{L("הקול של המערכת (או של הטלפון)", "The system's voice (or the phone's)")}</option>
           <option value="f5" disabled={!f5.installed}>F5-TTS Hebrew{f5.installed ? "" : L(" (צריך התקנה)", " (needs setup)")}</option>
+          <option value="kokoro" disabled={!info.kokoro?.installed}>Kokoro Hebrew{info.kokoro?.installed ? "" : L(" (צריך התקנה)", " (needs setup)")}</option>
           <option value="zonos" disabled>Zonos Hebrew{L(" (לא נתמך עדיין)", " (not supported yet)")}</option>
         </Select>
       </label>
       <p className="muted small">
-        {L("Kokoro מקריא אנגלית בלבד. ", "Kokoro reads English only. ")}
+        {L("הרישיון של Kokoro Hebrew (SASPEECH) מתיר שימוש לא מסחרי בלבד. הקול כבוי כברירת מחדל.", "The Kokoro Hebrew (SASPEECH) license allows non-commercial use only. The voice is off by default.")}
+      </p>
+      <p className="muted small">
         {f5.model ? <>{L("נמצא במחשב: ", "On this computer: ")}<span dir="ltr" style={{ overflowWrap: "anywhere" }}>{f5.model}</span>. </> : null}
         {f5.loaded ? L("טעון ומוכן.", "Loaded and ready.") : ""}
       </p>
@@ -387,7 +401,7 @@ export function HebrewVoicePicker() {
       )}
       {f5.phase === "error" && f5.message && <p className="error small" style={{ overflowWrap: "anywhere" }}>{f5.message}</p>}
       {info.zonos.found.length > 0 && <p className="muted small">Zonos: {he ? he$(info.zonos.note.he) : info.zonos.note.en}</p>}
-      {info.engine === "f5" && <button type="button" onClick={() => void speak("שלום, ככה נשמע הקול העברי שלי.")}>{L("נסה את הקול העברי", "Try the Hebrew voice")}</button>}
+      {(info.engine === "f5" || info.engine === "kokoro") && <button type="button" onClick={() => void speak("שלום, ככה נשמע הקול העברי שלי.")}>{L("נסה את הקול העברי", "Try the Hebrew voice")}</button>}
     </div>
   );
 }

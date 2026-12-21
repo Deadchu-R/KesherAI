@@ -1,9 +1,11 @@
 import type { FastifyInstance } from "fastify";
+import "@fastify/websocket";
 import { join } from "node:path";
 import type { KesherServices } from "../services.js";
 import { myLanguages } from "../lang-detect.js";
 import { CLOUD_STT, transcribeWith } from "../speech-tools.js";
 import { classifySpeechModels, HEBREW_TTS_ENGINES, type HebrewTtsEngine } from "../hebrew-tts.js";
+import { KokoroHebrew } from "../kokoro-hebrew.js";
 import { scanFolder, type FoundModel } from "../model-scan.js";
 import { modelsOnComputer } from "./engine.js";
 
@@ -75,19 +77,20 @@ export async function speechRoutes(app: FastifyInstance, s: KesherServices): Pro
     return reply.code(202).send({ ok: true });
   });
 
-  /**
-   * The Hebrew voice (Settings › Speech): the engine chosen, F5-TTS Hebrew's state (set up, the model on the computer,
-   * the download a setup needs) and Zonos when it is on the computer (found, not run; see ZONOS_NOTE).
-   */
+  const kokoroHebrew = new KokoroHebrew(join(s.paths.engines, "kokoro-hebrew"));
+  let hebrewChoice = 0;
+  /** The Hebrew voice choice and the state of the local engines, for Settings › Speech. */
   app.get("/api/speech/tts/hebrew", async () => {
     const found = classifySpeechModels(await speechModelsOnComputer(s).catch(() => []));
-    return { engine: s.config.speech.ttsHebrew, f5: await s.f5Hebrew.status(), zonos: { found: found.zonos.map((f) => f.name), supported: false, note: ZONOS_NOTE } };
+    return { engine: s.config.speech.ttsHebrew, kokoro: { installed: kokoroHebrew.installed() }, f5: await s.f5Hebrew.status(), zonos: { found: found.zonos.map((f) => f.name), supported: false, note: ZONOS_NOTE } };
   });
-  /** Chooses the Hebrew voice: `{ engine: "system" | "f5" }` (Zonos is refused until it can run here). */
+  /** Chooses the Hebrew voice after an explicit user action in Settings. */
   app.put<{ Body: { engine?: string } }>("/api/speech/tts/hebrew", async (req, reply) => {
     const engine = req.body?.engine as HebrewTtsEngine;
     if (!HEBREW_TTS_ENGINES.includes(engine)) return reply.code(400).send({ error: "Unknown engine." });
     if (engine === "zonos") return reply.code(409).send({ error: ZONOS_NOTE.en, code: "unsupported" });
+    if (engine === "kokoro" && !kokoroHebrew.installed()) return reply.code(409).send({ code: "needs-setup" });
+    hebrewChoice++;
     s.config.speech.ttsHebrew = engine;
     if (engine !== "f5") s.f5Hebrew.stop();
     await s.saveConfig();
@@ -98,7 +101,9 @@ export async function speechRoutes(app: FastifyInstance, s: KesherServices): Pro
    * Hebrew voice when it is done. Already set up: only chooses it.
    */
   app.post("/api/speech/tts/hebrew/setup", async (_req, reply) => {
+    const choice = ++hebrewChoice;
     const use = async () => {
+      if (choice !== hebrewChoice) return;
       s.config.speech.ttsHebrew = "f5";
       await s.saveConfig();
     };
@@ -108,6 +113,42 @@ export async function speechRoutes(app: FastifyInstance, s: KesherServices): Pro
     }
     void s.f5Hebrew.install().then(use, () => undefined);
     return reply.code(202).send({ ok: true });
+  });
+
+  // A single text frame requests speech. Binary messages are complete WAV chunks, in reading order.
+  app.get("/api/speech/tts/hebrew/stream", { websocket: true }, (socket) => {
+    if (s.config.speech.ttsHebrew !== "kokoro") {
+      socket.close(1008);
+      return;
+    }
+    const stop = new AbortController();
+    const first = setTimeout(() => socket.close(1008), 5000);
+    const disconnect = () => { clearTimeout(first); stop.abort(); };
+    socket.on("close", disconnect);
+    socket.on("error", disconnect);
+    socket.once("message", (data, binary) => {
+      clearTimeout(first);
+      const text = data.toString();
+      if (binary || text.length > 4000 || !text.trim()) {
+        socket.close(1008);
+        return;
+      }
+      const stream = async () => {
+        try {
+          for await (const wav of kokoroHebrew.speak(text, stop.signal)) {
+            if (socket.readyState !== socket.OPEN || s.config.speech.ttsHebrew !== "kokoro") {
+              socket.close(1008);
+              break;
+            }
+            await new Promise<void>((resolve, reject) => socket.send(wav, (err) => err ? reject(err) : resolve()));
+          }
+          if (socket.readyState === socket.OPEN) socket.close(1000);
+        } catch {
+          if (socket.readyState === socket.OPEN) socket.close(1011);
+        }
+      };
+      void stream();
+    });
   });
 
   /** Reads text aloud: `{ text, provider: "local", voice }` → WAV (Kokoro), or a cloud voice (OpenAI) → MP3. */

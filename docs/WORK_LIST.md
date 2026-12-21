@@ -1406,6 +1406,10 @@ _4.12: 8 [S] items sent to the PC task inbox (opencode): r-20261204-45…52 (309
   as a hidden note (`voiceCut` on POST /api/conversations/:id/messages → `voiceCutNote` after VOICE_BRIEF); tests in
   voice-handoff.test.ts. No screen changed. ⬜ try it by voice on the PC and the phone. Whisper vs Moonshine and
   Kokoro vs Piper had no numbers in the report: measure ourselves later (the voice latency line already shows ms).
+- ◐ X-21 (r-20261221-94, Kokoro Hebrew voice): added the off-by-default Hebrew voice choice, the SASPEECH non-commercial
+  license notice in both languages, and a local Phonikud ONNX worker and WebSocket playback path.
+  ⬜ Supply and verify the local SASPEECH renderer and model files using [the runtime contract](guides/kokoro-hebrew.md),
+  then use **Try the Hebrew voice** in Settings → Speech on a phone and check playback and stop.
 - r-20261205-83 (VRAM / unified-memory scheduling across LLM, image, video, STT/TTS): thin (only Ollama's home and
   docs pages, nothing on LM Studio, ComfyUI or llama.cpp). No new task; what it asked about already exists (VRAM
   manifest + preflight, slot save around ComfyUI, idle unload, Play-mode standby). ⬜ redo as 3 small asks if wanted:

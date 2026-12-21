@@ -26,7 +26,7 @@ export const KOKORO_VOICES: Array<{ id: number; name: string }> = [
 /**
  * A natural voice on this computer: Kokoro through the sherpa-onnx addon
  * (the same one speaker separation uses), in a worker thread. English
- * only; Hebrew stays with the system's voices.
+ * only. The optional Hebrew fine-tune has a separate runtime (kokoro-hebrew.ts).
  */
 export class Kokoro {
   private preparing: Promise<void> | undefined;
