@@ -12,6 +12,7 @@
  */
 import type { FastifyInstance } from "fastify";
 import type { AgentEvent, ConversationSummary } from "@kesher/shared";
+import { watchThreadsProjection } from "../watch-threads.js";
 
 /** At most this many chats in the watch's list. */
 export const WATCH_CHATS = 15;
@@ -89,6 +90,8 @@ export function watchChatMessages(events: readonly AgentEvent[]): Array<{ role: 
  */
 export async function watchChatRoutes(app: FastifyInstance, d: WatchChatsDeps): Promise<void> {
   app.get("/api/watch/chats", async () => ({ chats: watchChatRows(d.list(), d.busy) }));
+
+  app.get("/api/watch/threads", async () => watchThreadsProjection(d.list(), d.busy));
 
   app.get<{ Params: { id: string } }>("/api/watch/chats/:id", async (req, reply) => {
     const c = d.summary(req.params.id);
