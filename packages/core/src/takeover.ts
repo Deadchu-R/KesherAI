@@ -139,6 +139,14 @@ const DESKTOP_SECRET_FIELD = /pass(word|code|phrase)|\bpin\b|\botp\b|one.?time|2
 /** Window titles of a payment or final-confirm screen. */
 const DESKTOP_PAYMENT_TITLE = /(bank|payment|checkout|credit card|paypal|wallet|billing|confirm (order|purchase|payment)|תשלום|כרטיס אשראי|בנק|אישור (הזמנה|תשלום|רכישה))/i;
 
+/** A dialog or window titled like a final step (confirm, delete, buy, transfer, submit), English and Hebrew. */
+const DESKTOP_FINAL_TITLE = /^\s*(confirm\b|delete\b|remove\b|uninstall\b|erase\b|buy\b|purchase\b|place (your )?order|complete (the )?(order|purchase)|transfer\b|send (money|payment)|submit\b|מחק|מחיק|הסר|אישור|אשר\b|קנה|רכישה|העבר|שלח (כסף|תשלום)|הגש)/i;
+
+/** Whether a window title looks like a final-step dialog (confirm, delete, buy, transfer, submit). */
+export function isFinalTitle(title: string | undefined): boolean {
+  return !!title && DESKTOP_FINAL_TITLE.test(title);
+}
+
 /**
  * The same check for a desktop app (computer control): typing or pressing keys in a sign-in or payment window, a
  * password or card field, or clicking a final button (pay, buy, confirm, delete) is the user's own step. Pure.
@@ -152,6 +160,8 @@ export function classifyDesktopTakeover(step: DesktopTakeoverStep): TakeoverDeci
   if (secretFieldKind(step.target) || DESKTOP_SECRET_FIELD.test(step.target?.replace(/^[^"]*/, "") ?? "")) return { kind: "login", desktop: true, reason: `${where}: this is a password or code field, so the user signs in themselves.` };
   if (isCardLabel(step.target)) return { kind: "payment", desktop: true, reason: `${where}: this is a payment-card field, so the user fills it themselves.` };
   if (step.tool === "computer_click" && isFinalButton(step.target?.replace(/^\s*(\w+)\s+"/, 'button "'))) return { kind: "submit", desktop: true, reason: `${step.target} in ${where} is the final step (pay, order, confirm, submit or delete), so the user presses it themselves.` };
+  // A batch carries no control name per step, so a final-step window (Confirm, Delete, Buy…) pauses the whole batch.
+  if (step.tool === "computer_batch" && isFinalTitle(step.window)) return { kind: "submit", desktop: true, reason: `${where} ("${step.window}") is a final-step window (confirm, delete, buy, transfer or submit), and a batch cannot name the button it presses, so the user does this step themselves.` };
   const typing = step.tool !== "computer_click";
   if (typing && step.window) {
     if (DESKTOP_LOGIN_TITLE.test(step.window)) return { kind: "login", desktop: true, reason: `${where} ("${step.window}") is a sign-in screen, so the user signs in themselves.` };

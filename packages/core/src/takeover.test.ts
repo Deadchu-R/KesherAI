@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classifyDesktopTakeover, classifyTakeover, isFinalButton, isSensitiveTitle, takeoverResult, watchMovedOn } from "./takeover.js";
+import { classifyDesktopTakeover, classifyTakeover, isFinalButton, isFinalTitle, isSensitiveTitle, takeoverResult, watchMovedOn } from "./takeover.js";
 import { decideControl, type PolicyCall, type PolicySettings } from "./control-policy.js";
 
 test("takeover: a sign-in page pauses before any input, by host, path or a password field", () => {
@@ -82,6 +82,24 @@ test("desktop take-over: decideControl returns takeover for computer calls, neve
   assert.match(takeoverResult({ kind: "login", reason: "r", desktop: true }, "continue"), /computer_screenshot/);
   assert.match(takeoverResult({ kind: "login", reason: "r", desktop: true }, undefined), /Stop the computer work/);
   assert.match(takeoverResult({ kind: "login", reason: "r" }, "continue:auto"), /moved on by itself/);
+});
+
+test("desktop take-over: computer_batch pauses on a sensitive window title and not on a normal one", () => {
+  const s: PolicySettings = { mode: "skip", helperMode: "manual", skipAllowed: true, js: "ask", sensitive: [], blocked: [], helperAlways: false };
+  const call: PolicyCall = { kind: "computer", tool: "computer_batch", action: "act", app: "Bank", window: "Payment - Bank", always: true, taskSites: [] };
+  assert.equal(decideControl(call, s).takeover, "payment");
+  assert.equal(decideControl({ ...call, window: "התחברות" }, s).takeover, "login");
+  assert.notEqual(decideControl({ ...call, window: "notes.txt - Notepad" }, s).action, "takeover");
+});
+
+test("desktop take-over: a batch in a final-step window (confirm, delete, buy) pauses; ordinary windows and single tools do not", () => {
+  const s: PolicySettings = { mode: "skip", helperMode: "manual", skipAllowed: true, js: "ask", sensitive: [], blocked: [], helperAlways: false };
+  const call: PolicyCall = { kind: "computer", tool: "computer_batch", action: "act", app: "Shop", window: "Confirm Delete", always: true, taskSites: [] };
+  assert.equal(decideControl(call, s).takeover, "submit");
+  assert.equal(decideControl({ ...call, window: "מחיקת קובץ" }, s).takeover, "submit");
+  for (const w of ["notes.txt - Notepad", "Untitled - Paint", "Design review"]) assert.notEqual(decideControl({ ...call, window: w }, s).action, "takeover", w);
+  assert.equal(isFinalTitle("Confirm Save As"), true);
+  assert.equal(isFinalTitle("Deleted items - Mail"), false);
 });
 
 test("take-over auto-continue: resolves when the page or window moves away from the sensitive place; stops when answered", async () => {
