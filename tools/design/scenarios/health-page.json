@@ -61,6 +61,13 @@
    ]
   },
   {
+   "url": "**/api/kesherd",
+   "json": {
+    "enabled": true,
+    "line": "kesherd: v0.1"
+   }
+  },
+  {
    "url": "**/api/guard",
    "json": {
     "config": {
@@ -413,6 +420,61 @@
     },
     {
      "top": "section.card:has(h2:has-text(\"מקום בכוננים\"))"
+    }
+   ]
+  },
+  {
+   "id": "HealthPageKesherd",
+   "title": "בריאות המחשב: שורת kesherd (שירות ה-Rust הניסיוני) \"kesherd: v0.1\" — מופיעה רק כשהמתג בהגדרות דלוק",
+   "titleEn": "PC Health: the kesherd line (the experimental Rust service) \"kesherd: v0.1\", shown only when the Settings switch is on",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "steps": [
+    {
+     "wait": "[data-testid=kesherd-line]"
+    },
+    {
+     "top": "[data-testid=kesherd-line]"
+    }
+   ]
+  },
+  {
+   "id": "HealthPageKesherdDown",
+   "title": "בריאות המחשב: שורת kesherd כשהשירות לא רץ — \"kesherd: not running\" (באנגלית, משמאל לימין)",
+   "titleEn": "PC Health: the kesherd line when the service is not running: \"kesherd: not running\" (English, left to right)",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/kesherd",
+     "json": {
+      "enabled": true,
+      "line": "kesherd: not running"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "[data-testid=kesherd-line]"
+    },
+    {
+     "top": "[data-testid=kesherd-line]"
     }
    ]
   },
