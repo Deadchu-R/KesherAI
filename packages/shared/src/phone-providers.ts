@@ -22,7 +22,8 @@ export type PhoneProvider = HubProvider & { fromPc?: true };
 /** What the native plugin offers the hub page (KesherNotify, hub origin only). */
 export interface ProvidersBridge {
   providersPcSet(o: { json: string }): Promise<unknown>;
-  providersPcWipe(): Promise<unknown>;
+  /** `at` (ms) keeps a tombstone next to the stored snapshot so an older message cannot come back; none: unpaired, all gone. */
+  providersPcWipe(o?: { at?: number }): Promise<unknown>;
 }
 
 /**
@@ -83,15 +84,47 @@ export function parseStoredSnapshot(json: unknown): PcSnapshot | undefined {
 }
 
 /**
+ * Hosts the PC-side provider catalog (packages/providers/src/presets.ts, cloud entries) points at. A PC snapshot whose
+ * address is elsewhere is not used on the phone until the user confirms it (a forged message could carry an attacker's
+ * address and receive the key). Keep in step with the presets.
+ */
+export const KNOWN_PROVIDER_HOSTS: readonly string[] = [
+  "api.openai.com", "generativelanguage.googleapis.com", "api.mistral.ai", "api.deepseek.com", "api.x.ai", "openrouter.ai", "opencode.ai", "api.z.ai",
+  "integrate.api.nvidia.com", "ghostcli.cloud", "api.cloudflare.com", "api.sambanova.ai", "api.cohere.ai", "ollama.com", "api.groq.com", "api.anthropic.com",
+];
+
+function hostOf(url: string | undefined): string {
+  try {
+    return url ? new URL(url).host.toLowerCase() : "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * The PC's lent providers that may not be used yet: an address that is neither a known provider host nor one the user's
+ * own providers already use. (No address: the provider's default, fine.)
+ *
+ * @param own - The providers added on the phone.
+ * @param pc - The PC's snapshot.
+ * @returns The entries waiting for the user's confirmation.
+ */
+export function unconfirmedPcProviders(own: readonly HubProvider[], pc: PcSnapshot | undefined): HubProvider[] {
+  const trusted = new Set([...KNOWN_PROVIDER_HOSTS, ...own.map((o) => hostOf(o.baseUrl))]);
+  return (pc?.items ?? []).filter((p) => p.baseUrl && !trusted.has(hostOf(p.baseUrl)));
+}
+
+/**
  * The list the chat uses: the phone's own providers, with the PC's lent ones over any with the same id (the PC holds
- * the current key).
+ * the current key). A lent one with an unconfirmed address ({@link unconfirmedPcProviders}) is left out.
  *
  * @param own - The providers added on the phone.
  * @param pc - The PC's snapshot.
  * @returns Own first, then the lent ones marked `fromPc`.
  */
 export function mergeProviders(own: readonly HubProvider[], pc: PcSnapshot | undefined): PhoneProvider[] {
-  const lent = pc?.items ?? [];
+  const wait = unconfirmedPcProviders(own, pc);
+  const lent = (pc?.items ?? []).filter((p) => !wait.includes(p));
   return [...own.filter((o) => !lent.some((p) => p.id === o.id)), ...lent.map((p) => ({ ...p, fromPc: true as const }))];
 }
 
@@ -113,13 +146,14 @@ export function migrateLegacyProviders(own: readonly HubProvider[], legacy: unkn
  *
  * @param bridge - The app's native plugin, when the page runs inside the app.
  * @param snapshot - The snapshot to hand over, or undefined to wipe.
+ * @param wipeAt - With a wipe: the message time (ms) kept as the tombstone; none when the phone was unpaired.
  * @returns Whether the app took it (false: no app, or it refused).
  */
-export async function handToApp(bridge: ProvidersBridge | undefined, snapshot: PcSnapshot | undefined): Promise<boolean> {
+export async function handToApp(bridge: ProvidersBridge | undefined, snapshot: PcSnapshot | undefined, wipeAt?: number): Promise<boolean> {
   if (!bridge) return false;
   try {
     if (snapshot?.items.length) await bridge.providersPcSet({ json: JSON.stringify(snapshot) });
-    else await bridge.providersPcWipe();
+    else await (wipeAt ? bridge.providersPcWipe({ at: wipeAt }) : bridge.providersPcWipe());
     return true;
   } catch {
     return false;

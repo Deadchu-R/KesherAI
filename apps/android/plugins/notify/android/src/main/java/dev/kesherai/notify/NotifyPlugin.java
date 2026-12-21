@@ -198,6 +198,19 @@ public class NotifyPlugin extends Plugin {
         return page != null && hub != null && !hub.isEmpty() && hub.equals(RemoteBridge.origin(page));
     }
 
+    /** One thread for every secure-store step, so calls apply in the order they were made (a set then a wipe never swaps). */
+    private final java.util.concurrent.ExecutorService secureExec = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    /** The newest snapshot time (ms) kept next to providers_pc: an older PC message is refused, even after a wipe. */
+    private long pcAt() {
+        try {
+            String v = SecureStore.get(getContext(), "providers_pc_at");
+            return v == null || v.isEmpty() ? 0 : Long.parseLong(v);
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
     /** Runs a secure-storage step off the main thread (the Keystore store blocks), for the app's own page, or also the hub's page. */
     private void secure(PluginCall call, boolean hubMayCall, java.util.function.Function<Void, com.getcapacitor.JSObject> work) {
         getActivity().runOnUiThread(() -> {
@@ -206,11 +219,16 @@ public class NotifyPlugin extends Plugin {
                 call.reject("This page may not use the stored providers.");
                 return;
             }
-            new Thread(() -> {
-                com.getcapacitor.JSObject out = work.apply(null);
+            secureExec.execute(() -> {
+                com.getcapacitor.JSObject out = null;
+                try {
+                    out = work.apply(null);
+                } catch (Throwable t) {
+                    out = null;
+                }
                 if (out == null) call.reject("The phone's secure storage cannot be used.");
                 else call.resolve(out);
-            }).start();
+            });
         });
     }
 
@@ -222,13 +240,30 @@ public class NotifyPlugin extends Plugin {
             call.reject("Nothing to keep.");
             return;
         }
-        secure(call, true, v -> SecureStore.put(getContext(), "providers_pc", json) ? new com.getcapacitor.JSObject() : null);
+        long at;
+        try {
+            at = new org.json.JSONObject(json).optLong("at", 0);
+        } catch (Throwable t) {
+            call.reject("Nothing to keep.");
+            return;
+        }
+        secure(call, true, v -> {
+            if (at < pcAt()) return null; // an older snapshot than the newest seen (replay): refused
+            return SecureStore.put(getContext(), "providers_pc", json) && SecureStore.put(getContext(), "providers_pc_at", String.valueOf(at)) ? new com.getcapacitor.JSObject() : null;
+        });
     }
 
-    /** Erases the PC's snapshot (the PC turned the switch off, or this phone was unpaired). */
+    /**
+     * Erases the PC's snapshot. With { at } (the PC turned the switch off) the time is kept as a tombstone, so an older
+     * snapshot cannot come back; without it (this phone was unpaired) everything of the PC's goes, tombstone included.
+     */
     @PluginMethod
     public void providersPcWipe(PluginCall call) {
-        secure(call, true, v -> SecureStore.put(getContext(), "providers_pc", "") ? new com.getcapacitor.JSObject() : null);
+        long at = call.getData().optLong("at", 0);
+        secure(call, true, v -> {
+            if (at > 0 && at < pcAt()) return new com.getcapacitor.JSObject(); // older than what is kept: nothing to do
+            return SecureStore.put(getContext(), "providers_pc", "") && SecureStore.put(getContext(), "providers_pc_at", at > 0 ? String.valueOf(at) : "") ? new com.getcapacitor.JSObject() : null;
+        });
     }
 
     /** The phone's own providers (JSON text), from the app's own chat page only. */

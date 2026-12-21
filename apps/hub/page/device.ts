@@ -225,12 +225,24 @@ export class HubDevice {
     } catch {
       // IndexedDB blocked (some private windows): the page still works for signing in and managing.
     }
+    // An unpair whose wipe of the phone's secure storage failed is finished before anything else.
+    await this.retryWipe();
     if (this.ident) {
       this.connect();
       this.keptPcKeys = (await get<PcKeys>("pcKeys").catch(() => undefined)) ?? {};
       void this.syncRelays();
       void this.handProvidersToApp();
     }
+  }
+
+  /**
+   * Erases the PC's keys from the app's secure storage; the "wipe pending" flag (kv `wipePending`) stays until the app
+   * confirmed, so a failed wipe is retried on the next page load. No app: nothing to wipe, the flag just goes.
+   */
+  private async retryWipe(): Promise<void> {
+    if (!(await get<boolean>("wipePending").catch(() => undefined))) return;
+    const bridge = appProviders();
+    if (!bridge || (await handToApp(bridge, undefined))) await put("wipePending", undefined).catch(() => undefined);
   }
 
   /**
@@ -244,7 +256,7 @@ export class HubDevice {
     if (!bridge || !id) return;
     const kept = await get<StoredProviders>("providers").catch(() => undefined);
     const body = kept ? await openOwn(kept.env, id).catch(() => undefined) : undefined;
-    await handToApp(bridge, body?.type === "providers" ? applyPcSnapshot(undefined, body.items, body.at).next : undefined);
+    await handToApp(bridge, body?.type === "providers" ? applyPcSnapshot(undefined, body.items, body.at).next : undefined, body?.type === "providers" ? body.at : (await get<number>("providersAt").catch(() => undefined)) || undefined);
   }
 
   /**
@@ -452,6 +464,8 @@ export class HubDevice {
   async forget(): Promise<void> {
     await dropLocalPush();
     this.stop();
+    // Before anything is cleared: if the wipe below fails, the next page load finishes it (retryWipe).
+    await put("wipePending", true).catch(() => undefined);
     this.ident = undefined;
     this.livePresence = [];
     this.keptPcKeys = {};
@@ -464,8 +478,10 @@ export class HubDevice {
     // The backup relays' keys go too (a revoked or forgotten browser keeps nothing of the pairing), and they close.
     await put("relays", undefined).catch(() => undefined);
     await put("providers", undefined).catch(() => undefined);
-    // Unpaired: the keys leave the phone's secure storage too.
-    await handToApp(appProviders(), undefined);
+    await put("providersAt", undefined).catch(() => undefined);
+    await put("providersPin", undefined).catch(() => undefined);
+    // Unpaired: the keys leave the phone's secure storage too (retried at the next load when it fails).
+    await this.retryWipe();
     void this.syncRelays();
     this.pcKeysText = "";
     this.changed();
@@ -857,15 +873,26 @@ export class HubDevice {
   private async onProviders(from: string, items: HubProvider[], at: number): Promise<void> {
     const sender = this.presence.find((d) => d.id === from);
     if (sender ? sender.kind !== "pc" : !this.keptPcKeys[from]) return;
+    // Only the PC pinned at the first providers message (its id and public key) may send or wipe; presence is hub-supplied,
+    // so a different key under the same id, or another PC, is ignored (no wipe either).
+    const key = this.pcKey(from);
+    const pin = await get<{ from: string; publicKey: string }>("providersPin").catch(() => undefined);
+    if (pin ? pin.from !== from || pin.publicKey !== key : !key) return;
+    // The newest `at` ever accepted is kept even after a wipe (the empty list too), so an old sealed message replayed later is refused.
+    const last = (await get<number>("providersAt").catch(() => undefined)) ?? 0;
+    if (typeof at !== "number" || !Number.isFinite(at) || at <= last) return;
     const old = await get<StoredProviders>("providers").catch(() => undefined);
     if (old && old.at > at) return;
     const id = this.ident;
     // Sealed to this browser's own key (the one that never leaves it), so a copy of the browser profile alone has no keys.
     const kept = items.length && id ? await sealToSelf(id.deviceId, "providers", { type: "providers", items, at }, id).catch(() => undefined) : undefined;
     if (items.length && !kept) return;
+    if (!pin && key) await put("providersPin", { from, publicKey: key }).catch(() => undefined);
+    await put("providersAt", at).catch(() => undefined);
     await put("providers", kept ? ({ from, at, env: kept } satisfies StoredProviders) : undefined).catch(() => undefined);
-    // The app (when this page runs in it) keeps them in secure storage, or erases them on the empty list.
-    await handToApp(appProviders(), applyPcSnapshot(undefined, items, at).next);
+    // The app (when this page runs in it) keeps them in secure storage, or erases them on the empty list (the time stays as its tombstone).
+    const next = applyPcSnapshot(undefined, items, at).next;
+    await handToApp(appProviders(), next, at);
     this.changed();
   }
 

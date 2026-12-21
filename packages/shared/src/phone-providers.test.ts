@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { applyPcSnapshot, handToApp, mergeProviders, migrateLegacyProviders, parseStoredSnapshot, type PcSnapshot, type ProvidersBridge } from "./phone-providers.js";
+import { applyPcSnapshot, handToApp, mergeProviders, migrateLegacyProviders, parseStoredSnapshot, unconfirmedPcProviders, type PcSnapshot, type ProvidersBridge } from "./phone-providers.js";
 
 const key = (n: number) => `sk-test-key-${n}-0000`;
 const item = (id: string, n = 1) => ({ id, type: "openai-compatible", name: id, baseUrl: "https://api.example.com/v1", apiKey: key(n) });
@@ -66,4 +66,22 @@ test("handing over: a list is stored, an empty list or unpair wipes, no app or a
   assert.deepEqual(calls, ["set:1", "wipe", "wipe"]);
   assert.equal(await handToApp(undefined, undefined), false);
   assert.equal(await handToApp({ providersPcSet: async () => { throw new Error("no"); }, providersPcWipe: async () => { throw new Error("no"); } }, undefined), false);
+});
+
+test("the PC's lent provider at an unknown address waits for confirmation; known hosts and hosts the user already uses are fine", () => {
+  const evil = { id: "evil", type: "openai-compatible", name: "E", baseUrl: "https://attacker.example/v1", apiKey: key(1) } as never;
+  const known = item("openrouter", 2) as never;
+  const pc: PcSnapshot = { items: [evil, { ...(known as object), baseUrl: "https://openrouter.ai/api/v1" } as never], at: 1 };
+  assert.deepEqual(unconfirmedPcProviders([], pc).map((p) => p.id), ["evil"]);
+  assert.deepEqual(mergeProviders([], pc).map((p) => p.id), ["openrouter"], "no key is used at the unknown address");
+  const mine = [{ id: "mine", type: "openai-compatible", name: "M", baseUrl: "https://attacker.example/other", apiKey: "k" }] as never[];
+  assert.deepEqual(unconfirmedPcProviders(mine, pc), [], "a host the user already uses is not new");
+});
+
+test("a wipe hands the message time to the app as the tombstone; an unpair wipe hands none", async () => {
+  const seen: unknown[] = [];
+  const bridge = { async providersPcSet() {}, async providersPcWipe(o?: { at?: number }) { seen.push(o); } } as ProvidersBridge;
+  await handToApp(bridge, undefined, 77);
+  await handToApp(bridge, undefined);
+  assert.deepEqual(seen, [{ at: 77 }, undefined]);
 });

@@ -314,6 +314,11 @@ export const KesherConfigSchema = z.object({
        */
       providerPhones: z.array(z.object({ id: z.string().max(64), publicKey: z.string().max(200) })).max(20).default([]),
       /**
+       * Fallback, off by default: also trust the first presence entry of a phone (its key is then pinned) even when the
+       * owner did not approve it by turning `sendProviders` on. The stricter default sends keys only to approved phones.
+       */
+      providersPinOnFirstSend: z.boolean().default(false),
+      /**
        * Backup relays (Settings › Kesher Cloud › Backup relays; @kesher/shared relay-transport.ts): the Ably API key,
        * and the Supabase project URL and anon key. The two keys are secrets: written encrypted, never sent to a page,
        * the hub or a log; the paired phones get them only inside a sealed `relays` message.

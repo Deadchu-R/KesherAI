@@ -829,6 +829,11 @@ export class HubClient {
    */
   async setSendProviders(on: boolean): Promise<void> {
     this.s.sendProviders = on;
+    if (on) {
+      // The owner turned it on: the phones they see now are the approved recipients (id and public key).
+      const marked = (this.s.providerPhones ??= []);
+      for (const d of this.presence) if (d.kind === "phone" && d.id !== this.s.deviceId && d.publicKey && !marked.some((m) => m.id === d.id) && marked.length < 20) marked.push({ id: d.id, publicKey: d.publicKey });
+    }
     await this.deps.persist();
     void this.sendProviders().catch(() => undefined);
   }
@@ -892,9 +897,10 @@ export class HubClient {
    * unpaired or revoked on the hub (the hub cannot deliver to it), so its marker is dropped too.
    *
    * Pin: recipient public keys come from hub-supplied presence, and the pairing keeps no key of its own to compare
-   * with, so the key a phone had when it first received keys is remembered, and later sends (keys or forget) go only
-   * to presence that still shows that same key. A hub that swaps a phone's key therefore gets nothing more. The first
-   * send still trusts the presence (see docs/WORK_LIST.md).
+   * with, so the phones present when the owner turns the switch on are recorded with their key (a marker is not dropped
+   * when the phone merely leaves presence), and sends (keys or forget) go only to presence that still shows that same
+   * key. A hub that swaps a phone's key, or adds a phone later, gets nothing. `hub.providersPinOnFirstSend` restores the
+   * old fallback (the first presence seen is trusted); it is off by default (see docs/WORK_LIST.md).
    */
   async sendProviders(only?: string, forget = false): Promise<void> {
     if (!this.connected || !this.s.deviceId || !this.deps.providers) return;
@@ -902,14 +908,6 @@ export class HubClient {
     if (!forget) this.providersOn = on;
     const marked = (this.s.providerPhones ??= []);
     let changed = false;
-    if (this.presence.length) {
-      const here = new Set(this.presence.map((d) => d.id));
-      const kept = marked.filter((m) => here.has(m.id));
-      if (kept.length !== marked.length) {
-        marked.splice(0, marked.length, ...kept);
-        changed = true;
-      }
-    }
     const items = on ? cleanHubProviders(this.deps.providers()) : [];
     const hash = createHash("sha256").update(JSON.stringify(items)).digest("base64url").slice(0, 16);
     const phones = this.presence.filter((d) => d.kind === "phone" && d.online && d.id !== this.s.deviceId && (!only || d.id === only) && this.providersSent.get(d.id) !== hash);
@@ -917,6 +915,9 @@ export class HubClient {
       const mark = marked.find((m) => m.id === p.id);
       if (mark && mark.publicKey !== p.publicKey) continue;
       if (!items.length && !mark) continue;
+      // Stricter default: keys go only to a phone whose key the owner approved (setSendProviders(true) records the phones
+      // then in presence). The old trust-the-first-presence behaviour is behind `hub.providersPinOnFirstSend`.
+      if (items.length && !mark && !this.s.providersPinOnFirstSend) continue;
       if (!(await this.sendSealed(p.id, "providers", { type: "providers", items, at: Date.now() }, HUB_LIMITS.approvalTtl))) continue;
       this.providersSent.set(p.id, hash);
       if (items.length && !mark) {

@@ -954,6 +954,7 @@ test("phone providers: only with the owner's switch on, sealed to online phones 
     { id: "bad", type: "openai-compatible" as const, name: "Plain http", baseUrl: "http://evil.example.com/v1", apiKey: key },
   ];
   const r = await rig({ providers: () => list });
+  r.s.providersPinOnFirstSend = true;
   t.after(() => {
     r.client.stop();
     return r.done();
@@ -997,6 +998,7 @@ async function providersRig(t: { after: (f: () => unknown) => void }) {
     r.client.stop();
     return r.done();
   });
+  r.s.providersPinOnFirstSend = true; // the old fallback; the strict default has its own test
   await r.client.pair();
   for (let i = 0; i < 100 && !r.client.status().connected; i++) await wait(50);
   const phone = await generateHubKeys(false);
@@ -1078,11 +1080,28 @@ test("phone providers: an unpaired phone is told to forget when online, queued w
   x.r.s.providerPhones = [{ id: "dtwo", publicKey: other.publicKey }];
   await x.r.client.forgetPhone("dtwo");
   assert.equal(x.r.s.providerPhones.length, 1);
-  // Revoked on the hub: no longer listed, so its marker is dropped.
+  // Gone from presence: the pin is kept (a phone merely leaving presence does not drop it).
   x.r.s.sendProviders = false;
   await x.presenceFrame([x.entry("dphone", x.phone.publicKey)]);
   await wait(100);
-  assert.deepEqual(x.r.s.providerPhones, []);
+  assert.deepEqual(x.r.s.providerPhones.map((m) => m.id), ["dtwo"]);
+});
+
+test("phone providers: strict default sends only to phones approved when the switch was turned on", async (t) => {
+  const x = await providersRig(t);
+  x.r.s.providersPinOnFirstSend = false;
+  const late = await generateHubKeys(false);
+  await x.welcome([x.entry("dphone", x.phone.publicKey)]);
+  await wait(50);
+  await x.r.client.setSendProviders(true);
+  await wait(100);
+  assert.equal(x.sent().length, 1);
+  assert.deepEqual(x.r.s.providerPhones, [{ id: "dphone", publicKey: x.phone.publicKey }]);
+  // A phone the hub adds later was not approved: no keys.
+  await x.presenceFrame([x.entry("dphone", x.phone.publicKey), x.entry("dlate", late.publicKey)]);
+  await wait(100);
+  assert.equal(x.sent().length, 1);
+  assert.ok(!x.r.s.providerPhones.some((m) => m.id === "dlate"));
 });
 
 test("phone providers: sent only to presence whose public key matches the one first used; a swapped key gets nothing", async (t) => {

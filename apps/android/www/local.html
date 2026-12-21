@@ -1861,6 +1861,18 @@
   async function renderApi() {
     const list = $("apiList");
     list.replaceChildren();
+    // Lent by the PC but at an address nobody here uses: not used (no key is sent there) until the user adds it as their own.
+    for (const p of KP.unconfirmedPcProviders(ownList, pcSnap)) {
+      const card = document.createElement("div");
+      card.className = "api-conn";
+      card.innerHTML = `<div class="top"><strong></strong><button type="button" class="del"></button></div><div class="api-models muted small"></div>`;
+      card.querySelector("strong").textContent = `${p.name || p.id} · ${T("מהמחשב, ממתין לאישור", "from the PC, needs your confirmation")}`;
+      card.querySelector(".api-models").textContent = T("כתובת לא מוכרת: ", "Unknown address: ") + p.baseUrl;
+      const ok = card.querySelector(".del");
+      ok.textContent = T("אשר והשתמש", "Confirm and use");
+      ok.onclick = () => { saveProviders([...providers(), { ...p }]); renderApi(); };
+      list.append(card);
+    }
     for (const p of providers()) {
       const card = document.createElement("div");
       card.className = "api-conn";
