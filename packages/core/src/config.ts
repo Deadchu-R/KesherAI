@@ -829,7 +829,7 @@ export const KesherConfigSchema = z.object({
    * control is approved from the phone only after picking the 2-digit code the PC shows. On by default; only this
    * computer can turn it off (Settings > Phone).
    */
-  numberMatch: z.boolean().default(true),
+  numberMatchAsk: z.boolean().default(false),
   /**
    * Block approving HIGH-risk steps from the phone (approval-broker.ts phoneApproveBlocked): when on, a HIGH-risk
    * approval card on the phone (or any other device) offers Deny only, and the server refuses a remote Approve even if

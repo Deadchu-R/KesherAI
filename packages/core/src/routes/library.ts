@@ -651,7 +651,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   const numberMatch = new NumberMatchStore();
   /** The conversation's waiting ask that needs a number match, or undefined (setting off, not high risk, or not waiting). */
   const matchAsk = (events: readonly AgentEvent[], requestId: string) => {
-    if (!s.config.numberMatch) return undefined;
+    if (!s.config.numberMatchAsk) return undefined;
     const ev = events.find((e) => e.type === "approval_request" && e.requestId === requestId);
     if (!ev || ev.type !== "approval_request" || !askRisk(ev)) return undefined;
     return events.some((e) => e.type === "approval_result" && e.requestId === requestId) ? undefined : ev;
@@ -1211,7 +1211,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     activeModels: s.config.activeModels,
     syncFolder: s.config.syncFolder ?? null,
     remote: { enabled: s.config.remote.enabled, keepAwake: s.config.remote.keepAwake },
-    numberMatch: s.config.numberMatch,
+    numberMatch: s.config.numberMatchAsk,
     blockHighRiskPhone: s.config.blockHighRiskPhone,
     quickAsk: s.config.quickAsk,
   }));
@@ -1253,7 +1253,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     if (typeof b.blockHighRiskPhone === "boolean") s.config.blockHighRiskPhone = b.blockHighRiskPhone;
     // Turning the check off is a security choice: only on this computer (a stolen phone must not be able to).
     if (b.numberMatch !== undefined && !isLocalRequest(req)) return reply.code(403).send({ error: "The number match can only be changed on this computer." });
-    if (typeof b.numberMatch === "boolean") s.config.numberMatch = b.numberMatch;
+    if (typeof b.numberMatch === "boolean") s.config.numberMatchAsk = b.numberMatch;
     if (b.remote && !isLocalRequest(req)) return reply.code(403).send({ error: "Remote access can only be changed on this computer." });
     let firewall: FirewallResult | undefined;
     if (typeof b.remote?.enabled === "boolean") {

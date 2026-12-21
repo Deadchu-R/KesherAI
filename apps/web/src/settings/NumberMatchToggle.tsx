@@ -3,14 +3,14 @@ import { api } from "../api";
 import { getLocale } from "../i18n";
 
 /**
- * Settings → Phone: number match for high-risk asks (on by default). A dangerous command, a sensitive step or screen
+ * Settings → Phone: number match for high-risk asks (off by default since 0.6.668). A dangerous command, a sensitive step or screen
  * control approved from the phone needs the 2-digit code the computer shows. Only this computer can change it.
  */
 export function NumberMatchToggle() {
   const [on, setOn] = useState<boolean | null>(null);
   const he = getLocale() === "he";
   useEffect(() => {
-    void api<{ numberMatch?: boolean }>("/api/settings").then((s) => setOn(s.numberMatch !== false), () => undefined);
+    void api<{ numberMatch?: boolean }>("/api/settings").then((s) => setOn(s.numberMatch === true), () => undefined);
   }, []);
   if (on === null) return null;
   return (

@@ -42,3 +42,9 @@ test("autonomy buckets: acting (clicks, typing, forms) asks by default, and an o
   assert.equal(off.controlSkipAllowed, false);
   assert.equal(off.controlSkipActs, false);
 });
+
+test("the number match for risky approvals is off by default (one press approves); an old stored numberMatch no longer turns it on", () => {
+  assert.equal(KesherConfigSchema.parse({}).numberMatchAsk, false);
+  assert.equal(KesherConfigSchema.parse({ numberMatch: true } as never).numberMatchAsk, false);
+  assert.equal(KesherConfigSchema.parse({ numberMatchAsk: true }).numberMatchAsk, true);
+});
