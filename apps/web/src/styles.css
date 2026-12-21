@@ -5891,6 +5891,9 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .tinbox-lead-alerts { min-width: 0; overflow-wrap: anywhere; }
 .tinbox-lead-alerts select { max-width: 100%; }
 /* Health › Engines and tools (EngineDiagnosticsCard): name and state wrap inside the card at 390 px and 1280 px. */
+.self-audit-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.self-audit-item { min-width: 0; overflow-wrap: anywhere; }
+.self-audit-steps { margin: 0; padding-inline-start: 1.25em; }
 .engine-diag-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .engine-diag-row { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, auto); gap: var(--sp-1) var(--sp-2); align-items: center; }
 .engine-diag-name, .engine-diag-state { min-width: 0; overflow-wrap: anywhere; }

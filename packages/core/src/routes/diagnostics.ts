@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
 import { findFfmpeg } from "../ffmpeg.js";
 import { collectDiagnostics, parseToolVersion, type DiagnosticDetectors, type DiagnosticRow } from "../tool-diagnostics.js";
+import { GATE_QUESTIONS, runSelfAudit, summarizeAudit } from "../self-audit.js";
 import { findUnityEditors } from "../unity-hub.js";
 import { forgetEngines, findEngines } from "../unreal-install.js";
 import { runProgram } from "../unreal-tools.js";
@@ -55,5 +56,13 @@ export async function diagnosticsRoutes(app: FastifyInstance, s: KesherServices)
     if (fresh || !last || Date.now() - last.at > 30_000) last = { at: Date.now(), rows: collectDiagnostics(detectors) };
     const now = last;
     return { rows: await now.rows, at: now.at };
+  });
+  // Read-only self-audit: GET probes through app.inject, each verified by a second run (self-audit.ts).
+  app.get("/api/self-audit", async () => {
+    const findings = await runSelfAudit(async (p) => {
+      const r = await app.inject({ method: "GET", url: p.path, headers: p.headers });
+      return { status: r.statusCode, headers: r.headers };
+    });
+    return { findings, summary: summarizeAudit(findings), questions: GATE_QUESTIONS, at: Date.now() };
   });
 }
