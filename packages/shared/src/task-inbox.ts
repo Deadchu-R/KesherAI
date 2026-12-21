@@ -837,6 +837,11 @@ export interface InboxTaskView extends InboxTaskSpec {
    */
   searchRetry?: "waiting" | "used";
   /** The one automatic re-queue after a start failed with "a branch named … already exists" was used (2026-11-30). */
+  /**
+   * The user queued it to go next (Queue tap or the connector's queue action): their tap orders it inside its category,
+   * and for Claude Code it is their start even with "Run tap per task" on. Saved, so it survives a restart.
+   */
+  queuedByUser?: boolean;
   branchRetried?: boolean;
   /** How many times a research's web search came back empty (blocked); each wait is twice the one before (30, 60, 120 minutes). */
   searchTries?: number;

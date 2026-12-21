@@ -767,8 +767,6 @@ export class TaskInbox {
 
   /** The dispatcher's last order of the waiting tasks (D4), by id; empty while it is off (see {@link refreshOrder}). */
   private orderCache = new Map<string, OrderEntry>();
-  /** Tasks the user queued to go next (OpenCode Go, GhostCLI "Queue"): their own tap beats the dispatcher's order. */
-  private userNext = new Set<string>();
   /** Tasks the user started by hand (Run, Add to queue): the autonomous work hours never hold or stop them. */
   private byHand = new Set<string>();
 
@@ -1659,14 +1657,24 @@ export class TaskInbox {
         if (t.executor === "opencode") t.executor = "ghostcli";
         if (t.model === RELAY_PIN) delete t.model;
       }
+      // Queued before the mark was saved: the note says so (the last one is what an earlier restart wrote over it).
+      if (t.runBy === "claude" && !t.queuedByUser && /^(Next for Claude Code|Queued for Claude Code|The queue was cleared when KesherAI restarted)/.test(t.note ?? "")) {
+        t.queuedByUser = true;
+        t.note = "Next for Claude Code.";
+      }
+      // The user's Queue tap is still their start after a restart: no Run ask is waited for.
+      if (t.queuedByUser) {
+        this.byHand.add(t.id);
+        if (t.runBy === "claude") delete t.runAsk;
+      }
       if (t.status === "running" || t.status === "needs-approval") {
         // Cut off by a restart, not by the agent: back in line where it was (creation order), ready for Run again.
         t.status = t.runBy === "local" ? "queued" : "waiting";
         // Its work so far is saved and continued at the next start (salvageCut), not started again from zero (Roee 14.12).
         if (t.status === "waiting" && t.startedAt && t.branch && validBranchName(t.branch) && t.runBy !== "gemini-chat") t.cutOff = t.branch;
-        t.note = t.runBy === "opencode" || t.runBy === "ghostcli" || t.runBy === "gemini-code" || t.runBy === "codex" || (t.runBy === "claude" && !this.cs.askRun) ? "KesherAI restarted during the run; it starts again by itself and continues from what it had done." : "KesherAI restarted during the run; it is back in line — press Run again (it continues from what it had done).";
+        t.note = t.runBy === "opencode" || t.runBy === "ghostcli" || t.runBy === "gemini-code" || t.runBy === "codex" || (t.runBy === "claude" && (t.queuedByUser || !this.cs.askRun)) ? "KesherAI restarted during the run; it starts again by itself and continues from what it had done." : "KesherAI restarted during the run; it is back in line — press Run again (it continues from what it had done).";
         delete t.pending;
-      } else if (t.note?.startsWith("Queued") && RUNNABLE.has(t.status)) {
+      } else if (!t.queuedByUser && t.note?.startsWith("Queued") && RUNNABLE.has(t.status)) {
         // The line was in memory only: it is gone, the task waits for Run again.
         t.note = "The queue was cleared when KesherAI restarted; press Run again.";
       }
@@ -1723,7 +1731,7 @@ export class TaskInbox {
   /** A task as {@link lineOrder} needs it: its category (the title's number first), the user's tap, urgent, the dispatcher's rank. */
   private lineInput(t: InboxTaskView): LineInput {
     const rank = this.dc.on ? this.orderCache.get(t.id)?.rank : undefined;
-    return { id: t.id, category: categoryOf(t), ...(categoryIsGuessed(t) ? { guessed: true } : {}), ...(this.userNext.has(t.id) ? { tapped: true } : {}), ...(t.priority === "high" ? { urgent: true } : {}), ...(rank !== undefined ? { rank } : {}), ...(t.addedAt ? { addedAt: t.addedAt } : {}) };
+    return { id: t.id, category: categoryOf(t), ...(categoryIsGuessed(t) ? { guessed: true } : {}), ...(t.queuedByUser ? { tapped: true } : {}), ...(t.priority === "high" ? { urgent: true } : {}), ...(rank !== undefined ? { rank } : {}), ...(t.addedAt ? { addedAt: t.addedAt } : {}) };
   }
 
   /** Tasks in their executor's line order (Roee 18.12): by category, not by where they sit in the queue file. */
@@ -1758,7 +1766,7 @@ export class TaskInbox {
     // Every executor's line goes by category (Roee 18.12): the user's own "Queue" tap first, then
     // 0a, 0b, 0c, 1 … 17 (urgent first inside one category), the dispatcher's rank, then the oldest (lineOrder).
     const best = this.inLineOrder(can)[0] ?? first;
-    if (best !== first && this.dc.on && !this.userNext.has(best.id)) this.logOrder(best.id);
+    if (best !== first && this.dc.on && !best.queuedByUser) this.logOrder(best.id);
     return best;
   }
 
@@ -4239,7 +4247,7 @@ export class TaskInbox {
     if (await this.handHeldToClaude()) return;
     // A task the user queued for Claude Code (Queue tap, or the connector's queue action) is its own start: it begins
     // by itself when Claude Code is free, in line order, even with "Run tap per task" on (Roee 18.12).
-    const queued = this.cs.askRun ? this.pickNext((x) => x.runBy === "claude" && this.userNext.has(x.id) && (x.status === "waiting" || x.status === "deferred-quota")) : undefined;
+    const queued = this.cs.askRun ? this.pickNext((x) => x.runBy === "claude" && !!x.queuedByUser && (x.status === "waiting" || x.status === "deferred-quota")) : undefined;
     if (this.cs.askRun && !queued) {
       // Run tap per task: a pulled task waits for the Run like any other Claude task.
       const p = await this.pullForClaude();
@@ -6135,8 +6143,8 @@ export class TaskInbox {
       const i = this.saved.tasks.indexOf(t);
       if (i > 0) this.saved.tasks.unshift(...this.saved.tasks.splice(i, 1));
       // The dispatcher's order (D4) gives way to this tap.
-      if (this.userNext.size > 50) this.userNext.clear();
-      this.userNext.add(t.id);
+      // Saved on the task, so a restart or an update does not forget it.
+      t.queuedByUser = true;
       this.byHand.add(t.id);
       if (t.status === "deferred-quota") delete t.retryAt;
       if (t.runBy === "claude") delete t.runAsk;
@@ -6984,7 +6992,7 @@ export class TaskInbox {
     t.built = { at: t.endedAt, ...(clean ? { note: clean } : {}) };
     t.note = clean ? `Already built: ${clean}` : "Already built.";
     this.lines.remove(id);
-    this.userNext.delete(id);
+    delete t.queuedByUser;
     delete t.runAsk;
     delete t.retryAt;
     t.resultWritten = false;
@@ -7196,7 +7204,7 @@ export class TaskInbox {
       t.status = "waiting";
       delete t.endedAt;
       t.resultWritten = false;
-      this.userNext.delete(t.id);
+      delete t.queuedByUser;
     }
     if (keepOnClaude) t.note = `Partial on Claude Code${files.length ? ` (${files.length} file${files.length === 1 ? "" : "s"})` : ""}; it stays there and continues${t.pushed ? ` from ${t.branch}` : ""} in its next run.${t.note ? ` ${t.note}` : ""}`.slice(0, 600);
     if (toLead) {

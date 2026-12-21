@@ -332,6 +332,31 @@ test("claude: Claude Code keeps its own line: a task queued while another runs s
   }
 });
 
+test("claude: a queued task is remembered over a restart and starts by itself (Run tap per task on)", async () => {
+  const ids = ["c-20261221-11", "c-20261221-12"];
+  const { root, repo } = await setup(ids);
+  const before = fakeClaude({ account: "none" });
+  const after = fakeClaude();
+  try {
+    // Claude Code cannot run yet, so the queued task is still waiting when KesherAI "restarts".
+    const first = inboxFor(repo, root, before.claude).inbox;
+    await first.sync();
+    await first.queueAdd(ids[0]!, "pc");
+    await first.idle();
+    assert.equal(before.runs.length, 0);
+    assert.equal((await first.task(ids[0]!)).queuedByUser, true);
+    const second = inboxFor(repo, root, after.claude).inbox;
+    await second.sync();
+    for (let i = 0; i < 100 && after.runs.length < 1; i++) await new Promise((r) => setTimeout(r, 20));
+    await second.idle();
+    assert.equal((await second.task(ids[0]!)).status, "done");
+    assert.equal((await second.task(ids[1]!)).status, "waiting", "not queued: still waits for Run");
+    assert.equal(after.runs.length, 1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("claude: its line goes by category: a later 0a task runs before an earlier 16 one", async () => {
   const ids = ["c-20261218-03", "c-20261218-04"];
   const { root, repo } = await setup(ids, { [ids[0]!]: "16 – Redesign the clear button", [ids[1]!]: "0a – Autonomy: the queue by category" });
