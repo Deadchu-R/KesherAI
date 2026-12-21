@@ -87,3 +87,14 @@ export function findFact(topics: MemoryTopicView[], note: string, topic?: string
   }
   return null;
 }
+
+/**
+ * The text of an edited memory fact as the memory page stores it: spaces folded, cut to 300 characters; null when empty
+ * (an empty text would delete the fact, which is what Undo is for).
+ *
+ * @param text - What the user typed.
+ */
+export function editedFactText(text: string): string | null {
+  const t = text.replace(/\s+/g, " ").trim().slice(0, 300);
+  return t || null;
+}

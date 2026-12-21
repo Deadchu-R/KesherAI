@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assetIdOf, findFact, formatDuration, mediaKindOf } from "./chat-inline.js";
+import { assetIdOf, editedFactText, findFact, formatDuration, mediaKindOf } from "./chat-inline.js";
 
 test("a file's kind comes from its MIME type, then its extension", () => {
   assert.equal(mediaKindOf("video/webm"), "video");
@@ -42,4 +42,10 @@ test("Undo finds the fact a remember call kept (spaces folded, its topic first, 
   assert.deepEqual(findFact(topics, "Answers in Hebrew", "Nope"), { topicId: "t2", index: 0 });
   assert.equal(findFact(topics, "Gone"), null);
   assert.equal(findFact(topics, "   "), null);
+});
+
+test("editedFactText folds spaces, cuts to 300 and refuses empty", () => {
+  assert.equal(editedFactText("  likes \n  tea "), "likes tea");
+  assert.equal(editedFactText("   "), null);
+  assert.equal(editedFactText("x".repeat(400))?.length, 300);
 });

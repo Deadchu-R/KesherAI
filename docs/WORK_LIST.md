@@ -143,6 +143,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
    Qwen3.8-27B-UD-Q4_K_XL 15/15 in 181 s · Qwen3.6-27B-Q4_K_M 14/15 in 249 s · gemma-4-31B-it 14/15 in 179 s
    (english-reply: no final answer). Qwen 3.6 restored as the loaded default; suggest Qwen 3.8 as default to Roee.
    ✅ english-reply fix: the chat-context block now ends with "reply in the language of the message after this block".
+3. ✅ (r-20261127-09 T7, memory indicator) The "Saved to memory" chip (MemoryChip.tsx) already showed the kept fact with Manage and Undo; it now also has Edit (inline, Enter saves, Escape cancels; `editedFactText` in chat-inline.ts, test next to it). Left: a chip for facts only recalled into the prompt (no tool call marks them today, so it needs a core event first).
 3. ✅ Category 2 close: the 3 old gap rows were already built (C9 MediaView, C11 FileChips, C12 MemoryChip); e2e phone
    flakiness fixed (1ff22f7: two opens of one chat made two sessions; fake model holds its first answer); Word warning
    redo merged (r-20261128-08, cleaned up by the lead, 60f6950). Left: a cold first e2e run can still time out on the
