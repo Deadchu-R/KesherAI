@@ -390,3 +390,36 @@ export const EXECUTOR_NAMES: Readonly<Record<Exclude<InboxExecutor, "auto">, str
   codex: "Codex",
   opus: "Claude Opus",
 };
+
+/** One recorded quota move: the executor the task left, the one that took it, and when (ms). */
+export interface MoveLogEntry {
+  from: Exclude<InboxExecutor, "auto">;
+  to: Exclude<InboxExecutor, "auto">;
+  at: number;
+}
+
+/** Moves of one UTC day per executor id: tasks moved away (`from`) and tasks taken over (`to`). */
+export interface MovesToday {
+  away: Map<string, number>;
+  taken: Map<string, number>;
+}
+
+/**
+ * The daily counter of quota moves: counts the log entries of the current UTC day (the day quotas reset on) per
+ * executor, as "moved away" and "taken over".
+ *
+ * @param log - The recorded moves (any age; other days are ignored).
+ * @param now - The clock (ms).
+ * @returns The two counts per executor id.
+ */
+export function countMovesToday(log: readonly MoveLogEntry[] | undefined, now: number): MovesToday {
+  const day = Math.floor(now / 86_400_000);
+  const away = new Map<string, number>();
+  const taken = new Map<string, number>();
+  for (const m of log ?? []) {
+    if (Math.floor(m.at / 86_400_000) !== day) continue;
+    away.set(m.from, (away.get(m.from) ?? 0) + 1);
+    taken.set(m.to, (taken.get(m.to) ?? 0) + 1);
+  }
+  return { away, taken };
+}

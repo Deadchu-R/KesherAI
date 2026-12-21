@@ -12,7 +12,7 @@
 import type { ClaudeState } from "./claude-code.js";
 import type { CodexState } from "./codex.js";
 import type { AntigravityQuota, FreeProviderState, GeminiChatState, GeminiCodeState, InboxExecutor, OpencodeState, RelayReport } from "./task-inbox.js";
-import { EXECUTOR_NAMES } from "./quota-failover.js";
+import { countMovesToday, EXECUTOR_NAMES, type MoveLogEntry } from "./quota-failover.js";
 
 /** Which family a row belongs to: picks its icon on the page (the same as the Tasks tab's agent chips). */
 export type QuotaKind = "antigravity" | "ghostcli" | "opencode" | "gemini" | "gemini-code" | "gemini-chat" | "free" | "local" | "claude" | "codex" | "batch";
@@ -108,6 +108,10 @@ export interface ProviderQuota {
   offWhy?: QuotaOffWhy;
   /** Where its waiting work went while it was out of quota (the quota failover): each executor's name and how many tasks. */
   movedTo?: Array<{ name: string; tasks: number }>;
+  /** Tasks the quota failover moved away from this provider today (UTC day); absent: none. */
+  movedAwayToday?: number;
+  /** Tasks the quota failover moved to this provider today (UTC day); absent: none. */
+  takenOverToday?: number;
   /** The Batch API row (core batch-runner.ts): tokens answered through batches so far. */
   batchTokens?: number;
   /** The Batch API row: the estimated saving so far in USD (those tokens at the normal price minus the batch price, about 50%). */
@@ -144,6 +148,8 @@ export interface ProviderQuotaInput {
     quota?: { until: number };
     /** Tasks the quota failover moved that have not ended: from which executor to which. */
     moves?: Array<{ from: Exclude<InboxExecutor, "auto">; to: Exclude<InboxExecutor, "auto"> }>;
+    /** Every quota move with its time: the daily "moved away / taken over" counters read it. */
+    moveLog?: MoveLogEntry[];
     /** Usage limits remembered until their reset (limit-fallback.ts): that provider's row is `out` with `until`. */
     limits?: Array<{ provider: string; until: number }>;
     /** The Batch API (InboxState.batch), when it is on or was used. */
@@ -350,6 +356,15 @@ export function buildProviderQuotas(input: ProviderQuotaInput): ProviderQuota[] 
     for (const m of inbox.moves ?? []) if (m.from === row.id && row.group === "tasks") to.set(EXECUTOR_NAMES[m.to], (to.get(EXECUTOR_NAMES[m.to]) ?? 0) + 1);
     if (to.size) row.movedTo = [...to].map(([name, tasks]) => ({ name, tasks })).slice(0, QUOTA_LIMITS.moves);
   }
+  // The daily counters: moves of today's UTC day, per task provider.
+  const today = countMovesToday(inbox.moveLog, now);
+  for (const row of out) {
+    if (row.group !== "tasks") continue;
+    const away = today.away.get(row.id);
+    const taken = today.taken.get(row.id);
+    if (away) row.movedAwayToday = away;
+    if (taken) row.takenOverToday = taken;
+  }
   return out.slice(0, QUOTA_LIMITS.items);
 }
 
@@ -515,6 +530,8 @@ export function cleanProviderQuotas(x: unknown): ProviderQuota[] {
       ...opt("readAt", n0(q.readAt) || undefined),
       ...opt("offWhy", OFF_WHY.includes(q.offWhy as QuotaOffWhy) ? (q.offWhy as QuotaOffWhy) : undefined),
       ...opt("movedTo", cleanMoves(q.movedTo)),
+      ...opt("movedAwayToday", n0(q.movedAwayToday) || undefined),
+      ...opt("takenOverToday", n0(q.takenOverToday) || undefined),
     });
   }
   return out;

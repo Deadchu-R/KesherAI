@@ -127,6 +127,7 @@ function row(q: ProviderQuota, now: number): HTMLElement {
     q.bars.map((b) => bar(b, now)),
     counts(q),
     usage(q),
+    q.movedAwayToday || q.takenOverToday ? h("div", { class: "xs q-moved", dir: "auto" }, L(`היום: ${q.movedAwayToday ?? 0} עברו הלאה · ${q.takenOverToday ?? 0} נקלטו`, `Today: ${q.movedAwayToday ?? 0} moved away · ${q.takenOverToday ?? 0} taken over`)) : null,
     q.movedTo?.length ? h("div", { class: "xs q-moved", dir: "auto" }, L("↪ העבודה עברה ל: ", "↪ Its work went to: "), q.movedTo.map((m) => L(`${m.name} (${m.tasks} משימות)`, `${m.name} (${m.tasks} ${m.tasks === 1 ? "task" : "tasks"})`)).join(" · ")) : null,
     q.lastRateLimitAt ? h("div", { class: "xs mut" }, L(`הגבלת קצב אחרונה ${ago(q.lastRateLimitAt, now)}`, `Last rate limit ${ago(q.lastRateLimitAt, now)}`)) : null,
     !q.bars.length && !q.offWhy && q.kind !== "local" && q.kind !== "ghostcli" ? h("div", { class: "xs mut" }, q.state === "unknown" ? L("המחשב עוד לא קרא את המכסה", "The PC has not read its quota yet") : L("אין מכסה מדווחת", "No quota reported")) : null,

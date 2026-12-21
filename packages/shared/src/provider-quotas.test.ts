@@ -207,6 +207,26 @@ test("quota failover: an out provider's row says where its waiting work went; th
   assert.ok((clean[0]!.movedTo?.length ?? 0) <= 6);
 });
 
+test("quota failover: rows count today's moves away and taken over (UTC day); the cleaner keeps whole counts", () => {
+  const now = 1_800_000_000_000;
+  const yesterday = now - 86_400_000;
+  const moveLog = [
+    { from: "antigravity", to: "ghostcli", at: now - 1000 },
+    { from: "antigravity", to: "opencode", at: now - 2000 },
+    { from: "gemini", to: "ghostcli", at: now - 3000 },
+    { from: "antigravity", to: "ghostcli", at: yesterday },
+  ] as const;
+  const rows = buildProviderQuotas({ now, inbox: { moveLog: [...moveLog] } });
+  assert.equal(rows.find((r) => r.id === "antigravity")!.movedAwayToday, 2);
+  assert.equal(rows.find((r) => r.id === "ghostcli")!.takenOverToday, 2);
+  assert.equal(rows.find((r) => r.id === "opencode")!.takenOverToday, 1);
+  assert.equal(rows.find((r) => r.id === "antigravity")!.takenOverToday, undefined);
+  assert.equal(buildProviderQuotas({ now }).some((r) => r.movedAwayToday !== undefined), false);
+  const clean = cleanProviderQuotas([{ ...rows.find((r) => r.id === "antigravity")!, movedAwayToday: 2.7, takenOverToday: -1 }]);
+  assert.equal(clean[0]!.movedAwayToday, 2);
+  assert.equal(clean[0]!.takenOverToday, undefined);
+});
+
 test("free cloud helpers carry today's reported tokens, and the cleaner keeps only a sane number", () => {
   const rows = buildProviderQuotas({ now: NOW, freeCloud: [{ id: "fc-groq", name: "Groq", configured: true, enabled: true, state: "ready", day: { used: 3, limit: 100 }, tokensToday: 4200 }, { id: "fc-mistral", name: "Mistral", configured: true, enabled: true, state: "ready", day: { used: 1, limit: 0 } }] });
   assert.equal(rows[rows.length - 2]!.tokensToday, 4200);
