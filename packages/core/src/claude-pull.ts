@@ -59,8 +59,8 @@ export function claudeMayPull(c: ClaudePullCandidate, now: number): boolean {
 }
 
 /**
- * The task Claude Code takes next, or undefined (switch off, or nothing to take). Order: GhostCLI-failed first, then
- * security-sensitive, then by category (task-category.ts), oldest first.
+ * The task Claude Code takes next, or undefined (switch off, or nothing to take). Order: category first (task-category.ts,
+ * 0a before the rest, Roee), then GhostCLI-failed, then security-sensitive, then the oldest.
  *
  * @param candidates - Every task with its running and sensitivity marks.
  * @param on - The `claude.pullUnstarted` setting.
@@ -68,7 +68,7 @@ export function claudeMayPull(c: ClaudePullCandidate, now: number): boolean {
  */
 export function pickClaudePull(candidates: ClaudePullCandidate[], on: boolean, now: number): InboxTaskView | undefined {
   if (!on) return undefined;
-  const key = (c: ClaudePullCandidate): number[] => [ghostcliFailed(c.t) ? 0 : 1, c.sensitive ? 0 : 1, categoryRank(categoryOf(c.t)), c.t.addedAt ?? Number.MAX_SAFE_INTEGER];
+  const key = (c: ClaudePullCandidate): number[] => [categoryRank(categoryOf(c.t)), ghostcliFailed(c.t) ? 0 : 1, c.sensitive ? 0 : 1, c.t.addedAt ?? Number.MAX_SAFE_INTEGER];
   const ok = candidates.filter((c) => claudeMayPull(c, now)).map((c) => ({ c, k: key(c) }));
   ok.sort((a, b) => {
     for (let i = 0; i < a.k.length; i++) if (a.k[i] !== b.k[i]) return a.k[i]! - b.k[i]!;

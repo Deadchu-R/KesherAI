@@ -48,3 +48,10 @@ test("claude pull: switch off, nothing is pulled", () => {
 test("claude pull: a code task waiting in Claude's own agent (opus) may be pulled (r-20261220-10)", () => {
   assert.equal(claudeMayPull(cand(task("a", { runBy: "opus" })), NOW), true);
 });
+
+test("claude pull: category comes before GhostCLI-failed and sensitive (0a first)", () => {
+  const failedLate = cand(task("c", { runBy: "ghostcli", status: "failed", category: "11" as never, addedAt: NOW }));
+  const sensitiveLate = cand(task("s", { runBy: "antigravity", category: "3" }), { sensitive: true });
+  const first = cand(task("z", { category: "0a", addedAt: OLD }));
+  assert.equal(pickClaudePull([failedLate, sensitiveLate, first], true, NOW)?.id, "z");
+});
