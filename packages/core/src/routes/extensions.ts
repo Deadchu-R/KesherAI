@@ -178,6 +178,16 @@ export async function extensionRoutes(app: FastifyInstance, s: KesherServices): 
     });
   });
 
+  // Which version the person skipped. Not local-only (unlike pin/update): it installs nothing, so the phone may set it too.
+  app.post<{ Params: { name: string }; Body: { version?: string | null } }>("/api/claude-plugins/:name/skip", async (req, reply) => {
+    const v = req.body?.version;
+    if (v !== null && (typeof v !== "string" || v.length === 0 || v.length > 100)) return reply.code(400).send({ error: "version must be a text or null." });
+    return guarded(reply, async () => {
+      await s.claudePlugins.setSkipped(req.params.name, v);
+      return { ok: true };
+    });
+  });
+
   app.post<{ Params: { name: string } }>("/api/claude-plugins/:name/update", async (req, reply) => {
     if (refuse(req)) return reply.code(403).send({ error: localOnly });
     return guarded(reply, async () => ({ plugin: (await s.claudePlugins.update(req.params.name)) ?? null }));

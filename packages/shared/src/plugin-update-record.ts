@@ -38,10 +38,10 @@ export function updateStatus(r: PluginUpdateRecord): PluginUpdateStatus {
  *
  * @param marketplaces - The `marketplaces` of that answer.
  * @param pinned - Names of pinned plugins (from `plugins[].pinned`).
- * @param skipped - Skipped version per plugin name.
+ * @param skipped - Skipped version per plugin name (a fallback; the server's `skippedVersion` wins).
  */
 export function updateRecords(
-  marketplaces: ReadonlyArray<{ plugins: ReadonlyArray<{ name: string; version?: string; installed: boolean; installedVersion?: string }> }>,
+  marketplaces: ReadonlyArray<{ plugins: ReadonlyArray<{ name: string; version?: string; installed: boolean; installedVersion?: string; skippedVersion?: string }> }>,
   pinned: ReadonlySet<string> = new Set(),
   skipped: Readonly<Record<string, string>> = {},
 ): PluginUpdateRecord[] {
@@ -49,7 +49,7 @@ export function updateRecords(
   for (const m of marketplaces) {
     for (const p of m.plugins) {
       if (!p.installed || seen.has(p.name)) continue;
-      seen.set(p.name, { name: p.name, installed_version: p.installedVersion ?? "", latest_version: p.version ?? "", pinned: pinned.has(p.name), skipped_version: skipped[p.name] ?? "" });
+      seen.set(p.name, { name: p.name, installed_version: p.installedVersion ?? "", latest_version: p.version ?? "", pinned: pinned.has(p.name), skipped_version: p.skippedVersion ?? skipped[p.name] ?? "" });
     }
   }
   return [...seen.values()];
