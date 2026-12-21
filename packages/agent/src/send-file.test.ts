@@ -91,7 +91,7 @@ test("open_in_chat: a chat file or a doc/sheet/deck address, one of them, with t
 
 test("open_in_chat: the editable-list and tool pages open by their address; a sub-path or an unknown page does not", async () => {
   const { ctx } = await setup();
-  for (const route of ["memory", "knowledge", "libraries", "personas", "prompts", "translate", "compare", "pipelines", "nodes", "batch", "bank", "lens", "ideas", "design"]) {
+  for (const route of ["memory", "knowledge", "libraries", "personas", "prompts", "translate", "career", "compare", "pipelines", "nodes", "batch", "bank", "lens", "ideas", "design"]) {
     assert.match((await openInChatTool.run({ item: `#/${route}` }, ctx())).output, new RegExp(`^Opened in the chat: #/${route}$`, "m"));
     await assert.rejects(openInChatTool.run({ item: `#/${route}/x` }, ctx()), /item must be/);
   }

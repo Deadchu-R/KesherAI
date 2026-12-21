@@ -22,6 +22,7 @@ const LIST_PAGES: Readonly<Record<string, { he: string; en: string }>> = {
 const TOOL_PAGES: Readonly<Record<string, { he: string; en: string }>> = {
   browser: { he: "דפדפן", en: "Browser" },
   travel: { he: "טיולים", en: "Travel" },
+  career: { he: "פרופיל קריירה", en: "Career profile" },
   translate: { he: "תרגום", en: "Translate" },
   compare: { he: "השוואה", en: "Compare" },
   pipelines: { he: "צינורות", en: "Pipelines" },

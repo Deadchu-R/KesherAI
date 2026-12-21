@@ -37,6 +37,7 @@ const APP_VIEW = {
   // Group 4, tools with their own editing: each page stays lazy, so none of them is in the chat's bundle.
   browser: lazy(() => import("./pages/BrowserPage").then((m) => ({ default: m.BrowserPage }))),
   travel: lazy(() => import("./pages/TravelPage").then((m) => ({ default: m.TravelPage }))),
+  career: lazy(() => import("./pages/CareerResumePage").then((m) => ({ default: m.CareerResumePage }))),
   translate: lazy(() => import("./pages/TranslatePage").then((m) => ({ default: m.TranslatePage }))),
   compare: lazy(() => import("./pages/ComparePage").then((m) => ({ default: m.ComparePage }))),
   pipelines: lazy(() => import("./pages/PipelinesPage").then((m) => ({ default: m.PipelinesPage }))),
