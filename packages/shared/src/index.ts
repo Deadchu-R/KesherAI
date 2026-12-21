@@ -157,6 +157,8 @@ export * from "./voice-handoff.js";
 export * from "./voice-stream.js";
 export * from "./training-risk.js";
 export * from "./leak-guard.js";
+export * from "./scope-guard.js";
+export * from "./evidence-redact.js";
 export * from "./file-card.js";
 export * from "./claude-work.js";
 export * from "./claude-status.js";
