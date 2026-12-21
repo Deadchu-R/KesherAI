@@ -8,6 +8,7 @@ import { getLocale, t } from "../i18n";
 import { StartupToggle } from "./StartupToggle";
 import { HttpsCard } from "./HttpsCard";
 import { NumberMatchToggle } from "./NumberMatchToggle";
+import { BiometricToggle } from "./BiometricToggle";
 import { BlockHighRiskToggle } from "./BlockHighRiskToggle";
 import { clipboardWrite } from "../clipboard";
 
@@ -111,6 +112,7 @@ export function PhoneSection() {
       </label>
       <StartupToggle />
       <NumberMatchToggle />
+      <BiometricToggle />
       <BlockHighRiskToggle />
       <HttpsCard />
       {note && <p className="error">{note}</p>}

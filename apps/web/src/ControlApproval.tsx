@@ -6,6 +6,7 @@ import { helperAskerName } from "./Helpers";
 import { useNumberMatch } from "./chat/NumberMatch";
 import { allowLabel, GrantPicker, type GrantChoice } from "./GrantChoice";
 import { buildReceipt, type ReceiptRisk } from "./control-receipt";
+import { confirmBiometric } from "./chat/biometric";
 import "./control-card.css";
 
 /**
@@ -193,12 +194,21 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
   }, [pending, convId]);
   const decide = async (decision: "allow" | "deny", choice: GrantChoice = "once") => {
     setBusy(true);
+    // Phone, connected to the computer: a fingerprint/face (or device PIN) before an allow; a cancel leaves the card open.
+    if (decision === "allow" && !(await confirmBiometric(receipt.risk))) {
+      setBusy(false);
+      return;
+    }
     await api(`/api/conversations/${convId}/approvals/${ev.requestId}`, { method: "POST", body: { decision, ...(decision === "allow" ? nm.body : {}), ...(decision === "allow" && choice !== "once" ? { grant: choice } : {}), ...(note ? { feedback: note } : {}) } }).catch(nm.fail);
     setBusy(false);
   };
   const sendEdit = async () => {
     if (!edited) return;
     setBusy(true);
+    if (!(await confirmBiometric(receipt.risk))) {
+      setBusy(false);
+      return;
+    }
     setEditErr("");
     await api(`/api/conversations/${convId}/approvals/${ev.requestId}`, { method: "POST", body: { decision: "allow", edit: edited, ...nm.body, ...(note ? { feedback: note } : {}) } })
       .catch((e: Error) => {
