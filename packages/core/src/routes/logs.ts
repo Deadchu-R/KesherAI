@@ -40,6 +40,7 @@ function fail(reply: FastifyReply, err: unknown, status = 400) {
  * file is allowed only on the computer itself (a path is typed there, and only files inside the home folder).
  *
  * - GET /api/logs/sources
+ * - PUT /api/logs/sources/:id/mute { muted: boolean }
  * - GET /api/logs/search?source=&q=&regex=1&levels=error,warning&cats=&since=&until=&context=&limit=
  * - GET /api/logs/merged?sources=a,b,c&q=&regex=1&levels=error&since=&limit= (1 to 5 sources, merged by time)
  * - GET /api/logs/patterns?source=&levels=&since=&look=0 · GET /api/logs/patterns/:id/lines?source=&limit=
@@ -64,6 +65,18 @@ export function logRoutes(app: FastifyInstance, s: KesherServices): void {
   });
 
   app.get("/api/logs/sources", async () => ({ sources: await reader.list() }));
+
+  app.put<{ Params: { id: string }; Body: { muted?: boolean } }>("/api/logs/sources/:id/mute", async (req, reply) => {
+    if (!isLocalRequest(req) && !pairedDeviceOf(req)) return reply.code(403).send({ error: "Change this from the computer or a paired phone." });
+    const muted = req.body?.muted;
+    if (typeof muted !== "boolean") return reply.code(400).send({ error: "muted must be true or false." });
+    try {
+      await reader.setSourceMuted(req.params.id, muted);
+      return { muted };
+    } catch (err) {
+      return fail(reply, err, 500);
+    }
+  });
 
   app.get<{ Querystring: Record<string, string | undefined> }>("/api/logs/search", async (req, reply) => {
     const q = req.query;

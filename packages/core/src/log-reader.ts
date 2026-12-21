@@ -9,7 +9,7 @@
  * and Player.log files, and files the user adds (inside the home folder only, never key or password files).
  */
 import { createHash } from "node:crypto";
-import { mkdir, open, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readdir, readFile, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { join } from "node:path";
@@ -19,6 +19,7 @@ import { DEFAULT_HITS, MAX_HITS, searchEntries, type LogQuery, type LogSearchRes
 import { findProjectLog } from "./unreal-log.js";
 import { editorLogPath } from "./unity-compile.js";
 import { freshErrorPatterns, type LogAlertState } from "./log-alerts.js";
+import { writeJsonAtomic } from "./safe-json.js";
 
 /** At most this much is read from the end of one log. */
 export const READ_BYTES = 16 * 1024 * 1024;
@@ -94,6 +95,7 @@ interface Store {
   files: Array<{ id: string; path: string }>;
   labels: SavedLabel[];
   seen: Record<string, string[]>;
+  mutedSources: string[];
   /** "Tell my phone about new errors" in KesherAI's own log (log-alerts.ts). */
   alert?: LogAlertState;
 }
@@ -354,17 +356,23 @@ export class LogReader {
     } catch {
       // No file yet, or a damaged one: start again.
     }
-    this.store = { files: Array.isArray(s.files) ? s.files : [], labels: Array.isArray(s.labels) ? s.labels : [], seen: s.seen && typeof s.seen === "object" ? s.seen : {}, ...(s.alert && typeof s.alert === "object" ? { alert: { on: s.alert.on === true, ...(Array.isArray(s.alert.told) ? { told: s.alert.told.filter((x): x is string => typeof x === "string") } : {}) } } : {}) };
+    this.store ??= { files: Array.isArray(s?.files) ? s.files : [], labels: Array.isArray(s?.labels) ? s.labels : [], seen: s?.seen && typeof s.seen === "object" ? s.seen : {}, mutedSources: Array.isArray(s?.mutedSources) ? s.mutedSources.filter((id) => typeof id === "string") : [], ...(s?.alert && typeof s.alert === "object" ? { alert: { on: s.alert.on === true, ...(Array.isArray(s.alert.told) ? { told: s.alert.told.filter((x): x is string => typeof x === "string") } : {}) } } : {}) };
     return this.store;
   }
 
   private save(): Promise<void> {
-    const data = JSON.stringify(this.store, null, 1);
-    this.saving = this.saving.then(async () => {
-      await mkdir(join(this.deps.root, "logs"), { recursive: true });
-      await writeFile(this.file, data);
-    }).catch(() => undefined);
-    return this.saving;
+    return this.queueSave(() => this.writeStore(this.store!)).catch(() => undefined);
+  }
+
+  private queueSave(write: () => Promise<void>): Promise<void> {
+    const result = this.saving.then(write);
+    this.saving = result.catch(() => undefined);
+    return result;
+  }
+
+  private async writeStore(store: Store): Promise<void> {
+    await mkdir(join(this.deps.root, "logs"), { recursive: true });
+    await writeJsonAtomic(this.file, store);
   }
 
   /** Every source there is now (files that do not exist are left out). */
@@ -410,8 +418,26 @@ export class LogReader {
   }
 
   /** The sources' list for the page. */
-  async list(): Promise<LogSourceInfo[]> {
-    return (await this.sources()).map((s) => s.info);
+  async list(): Promise<Array<LogSourceInfo & { muted?: true }>> {
+    const sources = await this.sources();
+    const { mutedSources } = await this.load();
+    return sources.map(({ info }) => mutedSources.includes(info.id) ? { ...info, muted: true } : info);
+  }
+
+  /**
+   * Saves whether a source belongs in the muted filter.
+   * @param id - The source's id.
+   * @param muted - Whether to mute the source.
+   */
+  async setSourceMuted(id: string, muted: boolean): Promise<void> {
+    await this.source(id);
+    const store = await this.load();
+    await this.queueSave(async () => {
+      if (store.mutedSources.includes(id) === muted) return;
+      const mutedSources = muted ? [...store.mutedSources, id] : store.mutedSources.filter((source) => source !== id);
+      await this.writeStore({ ...store, mutedSources });
+      store.mutedSources = mutedSources;
+    });
   }
 
   private async source(id: string): Promise<LogSource> {

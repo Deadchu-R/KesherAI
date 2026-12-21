@@ -6,5 +6,5 @@
 .logs-surface-text code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .logs-surface-trend { vertical-align: middle; margin-inline-start: 6px; }
 .logs-surface-actions { gap: 6px; }
-.logs-surface-actions button, .logs-surface-panel select { min-height: 44px; }
+.logs-surface-actions button, .logs-surface-panel select, .logs-surface-mute { min-height: 44px; }
 .logs-surface-lines { margin: 0; max-width: 100%; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }

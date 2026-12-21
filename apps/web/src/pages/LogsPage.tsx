@@ -121,7 +121,10 @@ function SurgeRow({ p, lines, onKeep, onLines, onStop }: { p: Pattern; lines: bo
  */
 export function LogsPage() {
   const [sources, setSources] = useState<Source[] | null>(null);
-  const [source, setSource] = useState<string>("");
+  const [pickedSource, setSource] = useState("");
+  const [sourceFilter, setSourceFilter] = useState<"active" | "muted">("active");
+  const [pendingMute, setPendingMute] = useState<{ id: string; muted: boolean } | null>(null);
+  const [refresh, setRefresh] = useState(0);
   const [tab, setTab] = useState<"patterns" | "lines">("patterns");
   const [f, setF] = useState<LogFilters>({ q: "", regex: false, levels: ["error", "warning"], cat: "", range: "all" });
   const [typed, setTyped] = useState("");
@@ -142,6 +145,9 @@ export function LogsPage() {
   const [merging, setMerging] = useState(false);
   const [mergeIds, setMergeIds] = useState<string[]>([]);
   const [merged, setMerged] = useState<MergedResult | null>(null);
+  const visibleSources = (sources ?? []).filter((s) => (pendingMute?.id === s.id ? pendingMute.muted : !!s.muted) === (sourceFilter === "muted"));
+  const current = visibleSources.find((s) => s.id === pickedSource) ?? visibleSources[0];
+  const source = current?.id ?? "";
   const mergeOn = merging && mergeIds.length > 0;
   const toggleMerge = (id: string) => setMergeIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length < MERGE_MAX ? [...cur, id] : cur));
   const pickSource = (id: string) => (merging ? toggleMerge(id) : setSource(id));
@@ -176,12 +182,33 @@ export function LogsPage() {
   };
 
   const loadSources = () =>
-    void api<{ sources?: unknown }>("/api/logs/sources").then((r) => {
+    void api<{ sources?: unknown }>("/api/logs/sources", { cache: "no-store" }).then((r) => {
       const list = safeLogSources(r?.sources);
       setSources(list);
-      setSource((cur) => (cur && list.some((s) => s.id === cur) ? cur : (linkedSource(location.hash, list) ?? list[0]?.id ?? "")));
+      if (!sources) {
+        const linkedId = linkedSource(location.hash, list);
+        const linked = list.find((s) => s.id === linkedId);
+        if (linked) {
+          setSource(linked.id);
+          if (linked.muted) setSourceFilter("muted");
+        }
+      }
     }, (e: Error) => toast(e.message));
   useEffect(loadSources, []);
+
+  const changeSourceFilter = (filter: typeof sourceFilter) => {
+    setSourceFilter(filter);
+    setMergeIds([]);
+    setMerged(null);
+  };
+  const toggleMute = (s: Source) => {
+    const muted = !s.muted;
+    setPendingMute({ id: s.id, muted });
+    void api(`/api/logs/sources/${encodeURIComponent(s.id)}/mute`, { method: "PUT", body: { muted }, keepalive: true }).then(() => {
+      setSources((list) => list?.map((item) => item.id === s.id ? { ...item, muted } : item) ?? null);
+      setMergeIds((ids) => ids.filter((id) => id !== s.id));
+    }, (e: Error) => toast(e.message)).finally(() => setPendingMute(null));
+  };
 
   // The search box waits for a pause in typing.
   useEffect(() => {
@@ -189,25 +216,33 @@ export function LogsPage() {
     return () => clearTimeout(t);
   }, [typed]);
 
-  const load = () => {
-    if (!source) return;
-    setBusy(true);
-    const done = () => setBusy(false);
-    if (mergeOn) {
-      void api<unknown>(`/api/logs/merged?${mergedQuery(mergeIds, f, Date.now(), { limit: 300 })}`).then((r) => setMerged(safeLogMerged(r)), (e: Error) => toast(e.message)).finally(done);
-    } else if (tab === "patterns") {
-      void api<unknown>(`/api/logs/patterns?${logQuery(source, { levels: f.levels, range: f.range })}`).then((r) => setPatterns(safeLogPatterns(r)), (e: Error) => toast(e.message)).finally(done);
-    } else {
-      void api<unknown>(`/api/logs/search?${logQuery(source, f, Date.now(), { context: 2, limit: 200 })}`).then((r) => setFound(safeLogSearch(r)), (e: Error) => toast(e.message)).finally(done);
-    }
-  };
-  useEffect(load, [source, tab, f, mergeOn, mergeIds]);
   useEffect(() => {
+    if (!source && !mergeOn) {
+      setBusy(false);
+      return;
+    }
+    let live = true;
+    setBusy(true);
+    const done = () => { if (live) setBusy(false); };
+    const failed = (e: Error) => { if (live) toast(e.message); };
+    if (mergeOn) {
+      void api<unknown>(`/api/logs/merged?${mergedQuery(mergeIds, f, Date.now(), { limit: 300 })}`).then((r) => { if (live) setMerged(safeLogMerged(r)); }, failed).finally(done);
+    } else if (merging) {
+      done();
+    } else if (tab === "patterns") {
+      void api<unknown>(`/api/logs/patterns?${logQuery(source, { levels: f.levels, range: f.range })}`).then((r) => { if (live) setPatterns(safeLogPatterns(r)); }, failed).finally(done);
+    } else {
+      void api<unknown>(`/api/logs/search?${logQuery(source, f, Date.now(), { context: 2, limit: 200 })}`).then((r) => { if (live) setFound(safeLogSearch(r)); }, failed).finally(done);
+    }
+    return () => { live = false; };
+  }, [source, tab, f, merging, mergeOn, mergeIds, refresh]);
+  useEffect(() => {
+    setPatterns(null);
+    setFound(null);
     setOpen({});
     setExplained({});
   }, [source]);
 
-  const current = sources?.find((s) => s.id === source);
   const shown = useMemo(() => {
     const list = patterns?.patterns ?? [];
     const q = f.q.trim().toLowerCase();
@@ -257,6 +292,7 @@ export function LogsPage() {
     void api<{ source: Source }>("/api/logs/files", { method: "POST", body: { path: addPath } }).then((r) => {
       setAddPath("");
       loadSources();
+      changeSourceFilter("active");
       if (typeof r?.source?.id === "string") setSource(r.source.id);
     }, (e: Error) => toast(e.message));
   const removeFile = (s: Source) =>
@@ -273,7 +309,7 @@ export function LogsPage() {
         <h1 className="grow">{L("יומנים", "Logs")}</h1>
         <button type="button" className="primary" disabled={summary === "loading"} onClick={summarize}>{summary === "loading" ? L("מסכם…", "Summarizing…") : L("✨ סכם את השגיאות של השעה האחרונה", "✨ Summarize the last hour's errors")}</button>
         <button type="button" aria-pressed={usageView} className={usageView ? "on" : ""} onClick={() => setUsageView((x) => !x)}>{usageView ? L("חזרה ליומנים", "Back to logs") : L("📈 יומן שימוש", "📈 Usage log")}</button>
-        <button type="button" disabled={busy} onClick={() => { loadSources(); load(); }}>{L("רענן", "Refresh")}</button>
+        <button type="button" disabled={busy || !!pendingMute} onClick={() => { loadSources(); setRefresh((n) => n + 1); }}>{L("רענן", "Refresh")}</button>
       </div>
       <p className="muted small">{L("כל היומנים של KesherAI, המנועים, הסוכנים ו-Unreal/Unity במקום אחד: חיפוש, קיבוץ לתבניות והסבר עם המודל המקומי. רק קריאה; שום יומן לא נשלח לענן אלא אם בחרת מודל ענן.", "Every log of KesherAI, the engines, the agents and Unreal/Unity in one place: search, grouping into patterns, and Explain with the local model. Read only; no log goes to the cloud unless you pick a cloud model.")}</p>
       <LogAlertToggle />
@@ -288,10 +324,15 @@ export function LogsPage() {
 
       {usageView ? <UsageLogView /> : (
       <div className={`logs-body${merging ? " merging" : ""}`}>
+        <Segmented className="logs-source-filter" aria-label={L("סינון מקורות", "Filter sources")} value={sourceFilter}
+          onChange={changeSourceFilter} options={[
+            { id: "active", label: L("פעילים", "Active") },
+            { id: "muted", label: L("מושתקים", "Muted") },
+          ]} />
         <aside className="logs-sources card" aria-label={L("מקורות", "Sources")}>
           {merging && <p className="muted small">{L(`סמנו עד ${MERGE_MAX} יומנים למיזוג (${mergeIds.length} מסומנים)`, `Tick up to ${MERGE_MAX} logs to merge (${mergeIds.length} ticked)`)}</p>}
           {GROUPS.map(([g, gHe, gEn]) => {
-            const list = (sources ?? []).filter((s) => s.group === g);
+            const list = visibleSources.filter((s) => s.group === g);
             if (!list.length) return null;
             return (
               <div key={g} className="logs-group">
@@ -308,7 +349,6 @@ export function LogsPage() {
               </div>
             );
           })}
-          {sources && !sources.length && <EmptyState icon="box" text={L("אין עדיין יומנים.", "No logs yet.")} />}
           {!isRemote() && (
             <div className="logs-add stack">
               <input dir="ltr" value={addPath} onChange={(e) => setAddPath(e.target.value)} placeholder={L("נתיב מלא לקובץ יומן", "Full path of a log file")} aria-label={L("הוסף קובץ יומן", "Add a log file")} />
@@ -319,9 +359,11 @@ export function LogsPage() {
         </aside>
 
         <section className="logs-main stack">
+          {sources && !current && <EmptyState icon="box" text={sourceFilter === "muted" ? L("אין מקורות מושתקים.", "No muted sources.") : L("אין מקורות פעילים.", "No active sources.")} />}
+          {(current || !sources) && <>
           <select className="logs-source-select" value={source} onChange={(e) => setSource(e.target.value)} aria-label={L("יומן", "Log")}>
             {GROUPS.map(([g, gHe, gEn]) => {
-              const list = (sources ?? []).filter((s) => s.group === g);
+              const list = visibleSources.filter((s) => s.group === g);
               return list.length ? <optgroup key={g} label={L(gHe, gEn)}>{list.map((s) => <option key={s.id} value={s.id}>{nameOf(s)}</option>)}</optgroup> : null;
             })}
           </select>
@@ -338,6 +380,7 @@ export function LogsPage() {
                 { id: "merge" as const, title: L("שורות של כמה יומנים ברצף אחד לפי זמן", "Lines of several logs in one list by time"), label: L("מיזוג", "Merge") },
               ]} />
             {current && !merging && <span className="muted small grow log-source-note" dir="auto">{nameOf(current)}{current.modified ? ` · ${L("נכתב", "written")} ${ago(current.modified, he())}` : ""}</span>}
+            {current && !merging && <button type="button" className="log-mute-source" disabled={!!pendingMute} onClick={() => toggleMute(current)}>{current.muted ? L("בטל השתקה", "Unmute") : L("השתק מקור", "Ignore emitter")}</button>}
           </div>
 
           <div className="logs-filters">
@@ -493,6 +536,7 @@ export function LogsPage() {
                               </div>
             </>
           )}
+          </>}
         </section>
       </div>
       )}

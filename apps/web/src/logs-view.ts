@@ -295,7 +295,7 @@ export function defaultLogSource(sources: ReadonlyArray<{ id: string; group: str
 // /api/logs/* goes through one reader below, so a row never meets a missing list, a `null` text or an unknown level.
 
 /** A log source (GET /api/logs/sources). */
-export interface LogSourceRow { id: string; name: string; nameHe: string; group: "kesher" | "agents" | "engines" | "unreal" | "unity" | "added"; size?: number; modified?: number; removable?: boolean }
+export interface LogSourceRow { id: string; name: string; nameHe: string; group: "kesher" | "agents" | "engines" | "unreal" | "unity" | "added"; size?: number; modified?: number; removable?: boolean; muted?: boolean }
 /** One log line. */
 export interface LogEntry { n: number; t?: number; level: LogLevel; cat?: string; msg: string; extra?: string[] }
 /** A search hit with the lines around it. */
@@ -330,7 +330,7 @@ export function safeLogSources(x: unknown): LogSourceRow[] {
   return lList(x).filter(lObj).flatMap((s): LogSourceRow[] => {
     if (typeof s.id !== "string" || !s.id) return [];
     const name = lStr(s.name).trim() ? lStr(s.name) : s.id;
-    return [{ id: s.id, name, nameHe: lStr(s.nameHe).trim() ? lStr(s.nameHe) : name, group: SOURCE_GROUPS.includes(s.group as LogSourceRow["group"]) ? (s.group as LogSourceRow["group"]) : "added", ...lOptNum("size", s.size), ...lOptNum("modified", s.modified), ...(s.removable === true ? { removable: true } : {}) }];
+    return [{ id: s.id, name, nameHe: lStr(s.nameHe).trim() ? lStr(s.nameHe) : name, group: SOURCE_GROUPS.includes(s.group as LogSourceRow["group"]) ? (s.group as LogSourceRow["group"]) : "added", ...lOptNum("size", s.size), ...lOptNum("modified", s.modified), ...(s.removable === true ? { removable: true } : {}), ...(s.muted === true ? { muted: true } : {}) }];
   });
 }
 

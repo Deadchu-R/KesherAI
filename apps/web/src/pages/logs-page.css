@@ -3,6 +3,9 @@
 .logs-page .logs-alert { align-items: flex-start; gap: var(--sp-2); min-height: 44px; cursor: pointer; overflow-wrap: anywhere; }
 .logs-page .logs-alert input { margin-top: 3px; min-width: 20px; min-height: 20px; }
 .logs-body { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
+.logs-source-filter { grid-column: 1 / -1; justify-self: start; }
+.logs-page .logs-tabs { flex-wrap: wrap; }
+.logs-page .log-mute-source { min-height: 44px; }
 .logs-sources { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3); position: sticky; top: 12px; max-height: calc(100vh - 120px); overflow-y: auto; }
 .logs-group { display: flex; flex-direction: column; gap: 2px; }
 .logs-group-title { padding: 0 6px 2px; text-transform: uppercase; letter-spacing: .04em; font-size: var(--fs-1); }

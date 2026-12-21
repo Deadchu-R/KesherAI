@@ -5,8 +5,39 @@ import { realpathSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify from "fastify";
+import { LogReader } from "../log-reader.js";
 import type { KesherServices } from "../services.js";
 import { logRoutes } from "./logs.js";
+
+test("muting and unmuting a log source persists in local settings", async () => {
+  const root = await mkdtemp(join(tmpdir(), "kesher-log-mute-"));
+  const app = Fastify();
+  try {
+    const engineLog = () => ["E: out of memory"];
+    logRoutes(app, {
+      paths: { root },
+      engine: { status: () => ({ log: engineLog() }) },
+      comfy: { status: () => ({ log: [] }) },
+      sd: {},
+      unreal: {},
+    } as unknown as KesherServices);
+
+    const id = "engine-llama";
+    const url = `/api/logs/sources/${id}/mute`;
+    const persistedMute = async () => (await new LogReader({ root, home: root, engineLog }).list()).find((s) => s.id === id)?.muted;
+    assert.equal((await app.inject({ method: "PUT", url, payload: { muted: "true" } })).statusCode, 400);
+    assert.equal((await app.inject({ method: "PUT", url: "/api/logs/sources/nope/mute", payload: { muted: true } })).statusCode, 404);
+    assert.equal((await app.inject({ method: "PUT", url, payload: { muted: true } })).statusCode, 200);
+    const { sources } = (await app.inject({ url: "/api/logs/sources" })).json<{ sources: Array<{ id: string; muted?: boolean }> }>();
+    assert.deepEqual(sources.filter((s) => s.muted).map((s) => s.id), [id]);
+    assert.equal(await persistedMute(), true);
+    assert.equal((await app.inject({ method: "PUT", url, payload: { muted: false } })).statusCode, 200);
+    assert.equal(await persistedMute(), undefined);
+  } finally {
+    await app.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 test("/api/logs: sources, search, patterns, labels; Explain needs a local model; files only on the computer", async () => {
   const root = await mkdtemp(join(tmpdir(), "kesher-logs-"));

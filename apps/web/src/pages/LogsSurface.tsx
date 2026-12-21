@@ -5,31 +5,31 @@
  * Logs page's own routes (`/api/logs/...`), never through a model turn. Works the same on a 390 px phone (the panel
  * opens full screen) and over remote.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../api";
 import { toast } from "../library";
-import { defaultLogSource, ignoredSurging, safeLogEntries, safeLogPatterns, safeLogSources, surgeText, topPatterns, trendPath, type LogPatternLite } from "../logs-view";
+import { defaultLogSource, ignoredSurging, safeLogEntries, safeLogPatterns, safeLogSources, surgeText, topPatterns, trendPath, type LogPatternLite, type LogSourceRow } from "../logs-view";
 import { getLocale } from "../i18n";
 import { L, StateNote, StatusCard, StatusPanel, useLive } from "../StatusSurfaceShell";
 import { loadState } from "../status-surfaces-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
+import { Segmented } from "../ui/Segmented";
 import "./logs-surface.css";
 
-/** A log source as `/api/logs/sources` sends it (the part read here). */
-interface SourceLite { id: string; name: string; nameHe: string; group: string }
-
 /** What the surface shows: the source, and its patterns of the last 24 hours. */
-interface LogsView { sources: SourceLite[]; source: string; patterns: LogPatternLite[] }
+interface LogsView { sources: LogSourceRow[]; source: string; patterns: LogPatternLite[] }
 
 /**
  * Reads the sources and the patterns of one of them (the default source when none is given).
  *
  * @param source - The source id, or "" for KesherAI's own log.
+ * @param muted - Whether to show muted sources.
  */
-async function readLogs(source: string): Promise<LogsView> {
+async function readLogs(source: string, muted = false): Promise<LogsView> {
   // Both answers checked by the Logs page's readers (logs-view.ts): an older PC or a cut answer never crashes the card.
-  const sources: SourceLite[] = safeLogSources((await api<{ sources?: unknown }>("/api/logs/sources"))?.sources);
-  const id = sources.some((s) => s.id === source) ? source : defaultLogSource(sources);
+  const sources = safeLogSources((await api<{ sources?: unknown }>("/api/logs/sources", { cache: "no-store" }))?.sources);
+  const visible = sources.filter((s) => !!s.muted === muted);
+  const id = visible.some((s) => s.id === source) ? source : defaultLogSource(visible);
   if (!id) return { sources, source: "", patterns: [] };
   const r = safeLogPatterns(await api<unknown>(`/api/logs/patterns?source=${encodeURIComponent(id)}&since=${Date.now() - 24 * 3_600_000}`));
   return { sources, source: id, patterns: r.patterns };
@@ -99,25 +99,54 @@ function Row({ p, source, surging, done }: { p: LogPatternLite; source: string; 
  */
 export function LogsPanel({ full, onFull }: SurfacePanelProps) {
   const [source, setSource] = useState("");
-  const { data, error, reload } = useLive(() => readLogs(source), 15_000);
+  const [sourceFilter, setSourceFilter] = useState<"active" | "muted">("active");
+  const [pendingMute, setPendingMute] = useState<{ id: string; muted: boolean } | null>(null);
+  const { data, error, reload } = useLive(() => readLogs(source, sourceFilter === "muted"), 15_000);
+  useEffect(() => {
+    if (!pendingMute || !data) return;
+    const changed = data.sources.find((s) => s.id === pendingMute.id);
+    if (!changed || !!changed.muted === pendingMute.muted) setPendingMute(null);
+  }, [data, pendingMute]);
   const state = loadState(data, error, false);
   const he = getLocale() === "he";
-  const up = data ? ignoredSurging(data.patterns) : [];
-  const top = data ? topPatterns(data.patterns.filter((p) => !p.surging), 10) : [];
+  const visible = data?.sources.filter((s) => (pendingMute?.id === s.id ? pendingMute.muted : !!s.muted) === (sourceFilter === "muted")) ?? [];
+  const current = visible.find((s) => s.id === source) ?? visible.find((s) => s.id === defaultLogSource(visible));
+  const patterns = current && data?.source === current.id ? data.patterns : [];
+  const up = ignoredSurging(patterns);
+  const top = topPatterns(patterns.filter((p) => !p.surging), 10);
+  const toggleMute = (s: LogSourceRow) => {
+    const muted = !s.muted;
+    setPendingMute({ id: s.id, muted });
+    void api(`/api/logs/sources/${encodeURIComponent(s.id)}/mute`, { method: "PUT", body: { muted }, keepalive: true }).then(reload, (e: Error) => {
+      setPendingMute(null);
+      toast(e.message);
+    });
+  };
   return (
     <StatusPanel icon="📜" title={L("יומנים", "Logs")} full={full} onFull={onFull} className="logs-surface-panel">
       {state !== "done" || !data ? <StateNote state={state} empty="" error={error} retry={reload} /> : (
         <>
-          <label className="stack small">
-            {L("מקור", "Source")}
-            <select value={data.source} onChange={(e) => { setSource(e.target.value); window.setTimeout(reload, 0); }}>
-              {data.sources.map((s) => <option key={s.id} value={s.id}>{he ? s.nameHe : s.name}</option>)}
-            </select>
-          </label>
-          <h3 className="small" dir="auto">{L("הוזנחו, אבל מזנקים", "Ignored, but surging")}</h3>
-          {up.length ? <ul className="stack logs-surface-list">{up.map((p) => <Row key={p.id} p={p} source={data.source} surging done={reload} />)}</ul> : <p className="small muted" dir="auto">{L("אף דפוס שהתעלמת ממנו לא מזנק.", "None of the patterns you ignored is surging.")}</p>}
-          <h3 className="small" dir="auto">{L("הדפוסים הנפוצים (24 שעות)", "Top patterns (24 hours)")}</h3>
-          {top.length ? <ul className="stack logs-surface-list">{top.map((p) => <Row key={p.id} p={p} source={data.source} surging={false} done={reload} />)}</ul> : <p className="small muted" dir="auto">{L("אין דפוסים בטווח הזה.", "No patterns in this range.")}</p>}
+          <Segmented aria-label={L("סינון מקורות", "Filter sources")} value={sourceFilter} onChange={(filter) => { setSourceFilter(filter); window.setTimeout(reload, 0); }}
+            options={[{ id: "active", label: L("פעילים", "Active") }, { id: "muted", label: L("מושתקים", "Muted") }]} />
+          {current ? (
+            <>
+              <label className="stack small">
+                {L("מקור", "Source")}
+                <select value={current.id} onChange={(e) => { setSource(e.target.value); window.setTimeout(reload, 0); }}>
+                  {visible.map((s) => <option key={s.id} value={s.id}>{he ? s.nameHe : s.name}</option>)}
+                </select>
+              </label>
+              <button type="button" className="logs-surface-mute" disabled={!!pendingMute} onClick={() => toggleMute(current)}>{current.muted ? L("בטל השתקה", "Unmute") : L("השתק מקור", "Ignore emitter")}</button>
+              {data.source === current.id && (
+                <>
+                  <h3 className="small" dir="auto">{L("הוזנחו, אבל מזנקים", "Ignored, but surging")}</h3>
+                  {up.length ? <ul className="stack logs-surface-list">{up.map((p) => <Row key={p.id} p={p} source={data.source} surging done={reload} />)}</ul> : <p className="small muted" dir="auto">{L("אף דפוס שהתעלמת ממנו לא מזנק.", "None of the patterns you ignored is surging.")}</p>}
+                  <h3 className="small" dir="auto">{L("הדפוסים הנפוצים (24 שעות)", "Top patterns (24 hours)")}</h3>
+                  {top.length ? <ul className="stack logs-surface-list">{top.map((p) => <Row key={p.id} p={p} source={data.source} surging={false} done={reload} />)}</ul> : <p className="small muted" dir="auto">{L("אין דפוסים בטווח הזה.", "No patterns in this range.")}</p>}
+                </>
+              )}
+            </>
+          ) : <p className="small muted">{sourceFilter === "muted" ? L("אין מקורות מושתקים.", "No muted sources.") : L("אין מקורות פעילים.", "No active sources.")}</p>}
         </>
       )}
     </StatusPanel>
