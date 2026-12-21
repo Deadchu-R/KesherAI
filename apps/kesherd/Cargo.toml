@@ -1,0 +1,18 @@
+[package]
+name = "kesherd"
+version = "0.1.0"
+edition = "2021"
+description = "KesherAI's local service (first slice): RPC v1 over loopback HTTP with a bearer token."
+license = "Apache-2.0"
+publish = false
+
+# No dependencies on purpose (like tools/kesher-disk-scan): the HTTP and JSON it needs are a few lines of std,
+# so it builds offline, stays small and has nothing to audit but this folder.
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
