@@ -139,3 +139,18 @@ export function placeWindow(win: Rect, target: Rect, maximized = false): Rect | 
   const height = Math.min(win.height, target.height);
   return { x: Math.round(target.x + (target.width - width) / 2), y: Math.round(target.y + (target.height - height) / 2), width, height };
 }
+
+/** The id pattern of a monitor (and of the `remoteDesktop.defaultMonitor` setting besides "primary" and "all"). */
+export const MONITOR_ID = /^[\w.-]{1,40}$/;
+
+/**
+ * The monitor the phone shows first: the saved default if that monitor is still there, else the main one.
+ *
+ * @param setting - `remoteDesktop.defaultMonitor`: a monitor id, "primary" or "all".
+ * @returns "all", a monitor id, or "" when there is no monitor at all.
+ */
+export function resolveDefaultMonitor(list: readonly DisplayInfo[], setting: string | undefined): string {
+  if (setting === "all") return "all";
+  const found = setting && setting !== "primary" ? list.find((d) => d.id === setting) : undefined;
+  return (found ?? list.find((d) => d.primary) ?? list[0])?.id ?? "";
+}

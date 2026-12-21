@@ -64,3 +64,11 @@ test("change_setting: taskInbox.hangMinutes takes 0 or 10-240, and the config sc
   const parse = (n: number) => KesherConfigSchema.shape.taskInbox.safeParse({ hangMinutes: n }).success;
   assert.deepEqual([0, 10, 240, 9, 241].map(parse), [true, true, true, false, false]);
 });
+
+test("change_setting: remoteDesktop.defaultMonitor takes an id, primary or all; access stays out", async () => {
+  const c = { remoteDesktop: { enabled: false, defaultMonitor: "primary" } } as unknown as KesherConfig;
+  assert.match(await applySetting(c, "remoteDesktop.defaultMonitor", "2", () => undefined), /primary → 2/);
+  assert.match(await applySetting(c, "remoteDesktop.defaultMonitor", "a b", () => undefined), /^Not changed/);
+  assert.match(await applySetting(c, "remoteDesktop.enabled", true, () => undefined), /only be changed in Settings/);
+  assert.equal(c.remoteDesktop.enabled, false);
+});

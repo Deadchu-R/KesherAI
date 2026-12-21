@@ -44,7 +44,7 @@ function savedMonitor(): string {
  * The monitor picker (several monitors): a numbered button per monitor and "All"; ▦ opens small live pictures of
  * each one (every 3 seconds, only while open). Switching changes the picture at once.
  */
-function MonitorPicker({ token, monitors, current, onPick }: { token: string; monitors: Monitor[]; current: string; onPick: (id: string) => void }) {
+function MonitorPicker({ token, monitors, current, onPick, defaultId, onDefault }: { token: string; monitors: Monitor[]; current: string; onPick: (id: string) => void; defaultId: string; onDefault: (id: string) => void }) {
   const [open, setOpen] = useState(false);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   useEffect(() => {
@@ -116,6 +116,7 @@ function MonitorPicker({ token, monitors, current, onPick }: { token: string; mo
       </div>
       <div className="remote-mon-tools">
         <button type="button" className="ghost" disabled={current === "all" || pulling} title={L("מביא את החלון שבפוקוס במחשב למסך שמוצג כאן", "Brings the focused window on the computer to the monitor shown here")} onClick={pull}>⇥ {L("משוך חלון לכאן", "Pull window here")}</button>
+        <button type="button" className="ghost" disabled={current === defaultId} title={L("המסך הזה ייפתח ראשון בטלפון, גם בפעם הבאה", "This monitor opens first on the phone, next time too")} onClick={() => onDefault(current)}>{current === defaultId ? "★ " : "☆ "}{L("מסך ברירת מחדל", "Default monitor")}</button>
         <button type="button" className={follow ? "ghost on" : "ghost"} aria-pressed={follow} title={L("התמונה עוברת למסך שבו עכבר המחשב נמצא", "The picture goes to the monitor the computer's mouse is on")} onClick={() => setFollow(!follow)}>{follow ? "✓ " : ""}{L("עקוב אחרי הסמן", "Follow cursor")}</button>
       </div>
       {open && (
@@ -204,6 +205,8 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
   const monitorsRef = useRef<Monitor[]>([]);
   monitorsRef.current = monitors;
   const [mon, setMon] = useState(savedMonitor);
+  /** The monitor the computer keeps as the phone's first one (`remoteDesktop.defaultMonitor`, as the server resolved it). */
+  const [defaultMon, setDefaultMon] = useState("");
   const activeRef = useRef(false);
   /** H.264 through WebCodecs: whether this phone can decode it, whether it was given up on, and the smoothed round trip (ms). */
   const videoOk = useRef(false);
@@ -320,9 +323,12 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
     if (s?.readyState === WebSocket.OPEN) s.send(JSON.stringify({ t: "view", w, ...(monRef.current ? { d: monRef.current } : {}), active: activeRef.current, video: videoOk.current && !videoOff.current, rtt: Math.round(rtt.current) }));
   };
   const loadMonitors = () =>
-    void api<{ key: string; displays: Monitor[] }>(`/api/remote-desktop/displays?s=${token}`).then((r) => {
+    void api<{ key: string; default?: string; displays: Monitor[] }>(`/api/remote-desktop/displays?s=${token}`).then((r) => {
       shown.current.key = r.key;
       setMonitors(r.displays);
+      // The server's default monitor, unless this tab already chose one.
+      setDefaultMon(r.default ?? "");
+      if (r.default && !savedMonitor()) setMon((m) => m || r.default!);
     }, () => undefined);
   useEffect(loadMonitors, [token]);
   useEffect(() => {
@@ -336,6 +342,8 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
       // only this page
     }
   };
+  /** Makes the monitor shown now the one the phone opens on next time (kept on the computer). */
+  const makeDefault = (id: string) => api("/api/remote-desktop/default-monitor", { method: "PUT", body: { s: token, id } }).then(() => setDefaultMon(id), () => undefined);
 
   useEffect(() => {
     let closed = false;
@@ -791,7 +799,7 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
   };
   const mid = () => ({ x: Math.round(nat.current.w / 2), y: Math.round(nat.current.h / 2) });
 
-  const picker = monitors.length > 1 && <MonitorPicker token={token} monitors={monitors} current={mon && (mon === "all" || monitors.some((m) => m.id === mon)) ? mon : shown.current.display} onPick={pickMonitor} />;
+  const picker = monitors.length > 1 && <MonitorPicker token={token} monitors={monitors} current={mon && (mon === "all" || monitors.some((m) => m.id === mon)) ? mon : shown.current.display} onPick={pickMonitor} defaultId={defaultMon} onDefault={(id) => void makeDefault(id)} />;
   /** Wakes the PC's monitors (a mouse nudge in place, no click); the next lit picture shows "Screen is on". */
   const wakeScreen = () => {
     wakeOn("tap");

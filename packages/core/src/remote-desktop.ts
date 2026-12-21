@@ -11,11 +11,13 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { screenControl, type Backend } from "./computer.js";
 import { GoogleGate, type LinkedGoogle } from "./remote-google.js";
-import { displayAt, pictureToDesktop, placeWindow, topologyKey, type DisplayInfo, type DisplaySource } from "./displays.js";
+import { displayAt, pictureToDesktop, placeWindow, resolveDefaultMonitor, topologyKey, type DisplayInfo, type DisplaySource } from "./displays.js";
 
 /** What is kept in the config. */
 export interface RemoteDesktopSettings {
   enabled: boolean;
+  /** The monitor the phone shows first: a monitor id, "primary" or "all" (default "primary"). */
+  defaultMonitor?: string;
   /** "salt:hash" (scrypt), never the PIN. */
   pinHash?: string;
   /** Phones allowed for good by the owner ("Always"): a hash of each phone's own id, its name, when. */
@@ -262,10 +264,10 @@ export class RemoteDesktop {
    * The monitors, for the phone's picker. `key` changes when a monitor is added, removed or moved (each picture
    * carries it too, so the phone asks again).
    */
-  displays(token: string): { key: string; displays: Array<{ id: string; index: number; label: string; x: number; y: number; width: number; height: number; scaleFactor: number; primary: boolean }> } {
+  displays(token: string): { key: string; default: string; displays: Array<{ id: string; index: number; label: string; x: number; y: number; width: number; height: number; scaleFactor: number; primary: boolean }> } {
     this.check(token);
     const list = this.monitors();
-    return { key: topologyKey(list), displays: list.map((d) => ({ id: d.id, index: d.index, label: d.label, ...d.bounds, scaleFactor: d.scaleFactor, primary: d.primary })) };
+    return { key: topologyKey(list), default: resolveDefaultMonitor(list, this.settings().defaultMonitor), displays: list.map((d) => ({ id: d.id, index: d.index, label: d.label, ...d.bounds, scaleFactor: d.scaleFactor, primary: d.primary })) };
   }
 
   /** Small pictures of every monitor (160 px wide), for the picker. */

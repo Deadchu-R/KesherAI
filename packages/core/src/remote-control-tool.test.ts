@@ -30,3 +30,10 @@ test("remoteControlText names the hardware H.264 picture only when native captur
   assert.match(remoteControlText(true, true, m, "native"), /hardware H\.264/);
   assert.doesNotMatch(remoteControlText(false, true, m, "native"), /H\.264/);
 });
+
+test("remoteControlText names the phone's first monitor only when it is not the main one", () => {
+  const m = [{ index: 1, label: "1920x1080", primary: true }];
+  assert.doesNotMatch(remoteControlText(true, true, m, "jpeg", "primary"), /opens on/);
+  assert.match(remoteControlText(true, true, m, "jpeg", "all"), /opens on all monitors/);
+  assert.match(remoteControlText(true, true, m, "jpeg", "5"), /monitor id 5/);
+});

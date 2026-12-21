@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { displayAt, monitorOfWindow, pictureToDesktop, placeWindow, topologyKey, type DisplayInfo } from "./displays.js";
+import { displayAt, resolveDefaultMonitor, monitorOfWindow, pictureToDesktop, placeWindow, topologyKey, type DisplayInfo } from "./displays.js";
 
 test("pictureToDesktop: a share of the picture to the monitor, kept inside it", () => {
   const left = { x: -1920, y: 240, width: 1920, height: 1200 };
@@ -47,4 +47,16 @@ test("placeWindow: centred on the monitor, never bigger than it, left alone when
   assert.equal(placeWindow({ x: 100, y: 100, width: 800, height: 600 }, main), undefined, "already on it");
   assert.equal(placeWindow({ x: -300, y: 100, width: 800, height: 600 }, main), undefined, "its middle is on it: leave it");
   assert.deepEqual(placeWindow({ x: -1920, y: 240, width: 1920, height: 1200 }, main, true), { ...main }, "maximized: the whole monitor");
+});
+
+test("resolveDefaultMonitor: the saved monitor, else the main one; a gone monitor falls back", () => {
+  const mk = (id: string, primary: boolean): DisplayInfo => ({ id, index: 1, label: "", bounds: { x: 0, y: 0, width: 1, height: 1 }, input: { x: 0, y: 0, width: 1, height: 1 }, scaleFactor: 1, primary });
+  const list = [mk("7", false), mk("9", true)];
+  assert.equal(resolveDefaultMonitor(list, "primary"), "9");
+  assert.equal(resolveDefaultMonitor(list, undefined), "9");
+  assert.equal(resolveDefaultMonitor(list, "7"), "7");
+  assert.equal(resolveDefaultMonitor(list, "gone"), "9");
+  assert.equal(resolveDefaultMonitor(list, "all"), "all");
+  assert.equal(resolveDefaultMonitor([mk("7", false)], "primary"), "7");
+  assert.equal(resolveDefaultMonitor([], "primary"), "");
 });
