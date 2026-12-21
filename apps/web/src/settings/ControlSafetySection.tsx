@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "../api";
+import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { AutonomyBudgetRow } from "./AutonomyBudgetRow";
 import "../control-card.css";
@@ -63,6 +63,8 @@ export function ControlSafetySection() {
     void api<{ decisions: Decision[] }>("/api/control/decisions?n=8").then((r) => setLog(r.decisions.slice().reverse()), () => undefined);
   }, []);
   if (!s) return null;
+  /** Skip can only be turned on at the computer (the server answers 403 to a phone), so a phone never offers to turn it on. */
+  const remote = isRemote();
   const save = (patch: Partial<ControlSettings>) => void api<ControlSettings>("/api/control/settings", { method: "PUT", body: patch }).then(setS, () => undefined);
   const decided = (d: Decision) =>
     d.decision === "deny" ? L("נדחה", "denied") : d.decision === "expired" ? L("לא נענה: נדחה", "no answer: denied") : d.by === "reviewer" ? L("אושר ע\"י הבודק", "allowed by the reviewer") : d.by === "user" ? L("אישרת", "you allowed") : L("אושר", "allowed");
@@ -96,13 +98,15 @@ export function ControlSafetySection() {
           ["auto", L("אוטומטי עם בודק", "Auto with a reviewer"), L("מודל מקומי בודק כל פעולה (רואה רק מה ביקשת, הפעולה והאתר, אף פעם לא את הדף). מה שהוא לא בטוח בו — נשאל אותך.", "A local model checks each action (it sees only what you asked, the action and the site, never the page). Anything it is unsure of is asked.")],
           ["skip", L("בלי לשאול", "Skip"), s.skipAllowed ? L("קורא ופותח דפים בלי לשאול; לחיצות והקלדות נשאלות, אלא אם הדלקת למטה את הדלי השני. אף פעם לא לסוכני עזר ולא לשליטה במחשב.", "Reads and opens pages without asking; clicks and typing are still asked unless you turn on the second bucket below. Never for helpers or computer control.") : L("נעול: הדלק למטה \"אפשר מצב בלי לשאול\".", "Locked: turn on \"Allow Skip\" below.")],
         ]}
-        disabled={(v) => v === "skip" && !s.skipAllowed}
+        disabled={(v) => v === "skip" && (!s.skipAllowed || (remote && s.mode !== "skip"))}
         onPick={(mode) => save({ mode })}
       />
+      {remote && !s.skipAllowed ? <p className="muted small" dir="auto">{L("מצב \"בלי לשאול\" מופעל רק במחשב עצמו.", "Skip mode is turned on at the computer only.")}</p> : (
       <label className="row">
         <input type="checkbox" checked={s.skipAllowed} onChange={(e) => (e.target.checked ? setWarn(true) : save({ skipAllowed: false, skipActs: false }))} />
         <span dir="auto">{L("אפשר מצב \"בלי לשאול\"", "Allow Skip mode")}</span>
       </label>
+      )}
       {warn && !s.skipAllowed && (
         <div className="cs-warning" role="alert">
           <p dir="auto">⚠ {L(
@@ -118,7 +122,7 @@ export function ControlSafetySection() {
 
       {s.skipAllowed && (
         <>
-          <label className="row">
+          <label className="row" hidden={remote && s.skipActs !== true}>
             <input type="checkbox" checked={s.skipActs === true} onChange={(e) => (e.target.checked ? setWarnActs(true) : save({ skipActs: false }))} />
             <span dir="auto">{L("דלי שני: \"בלי לשאול\" גם ללחיצות, הקלדה ושליחת טפסים", "Second bucket: Skip also clicks, types and submits forms")}</span>
           </label>
