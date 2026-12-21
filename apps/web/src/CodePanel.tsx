@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import type { AgentEvent } from "@kesher/shared";
 import { api } from "./api";
 import { closePanel, openSurface } from "./ArtifactPanel";
-import { afterDecision, askMessage, buildFileTree, diffPath, diffStats, findInText, highlightLines, outlineOf, pairRows, parseDiff, rejectHunk, type Hunk, type TreeNode } from "./code-surface";
+import { afterDecision, askMessage, buildFileTree, diffPath, diffStats, findInText, highlightLines, outlineOf, pairRows, parseDiff, rejectHunk, swipeDecision, type Hunk, type TreeNode } from "./code-surface";
 import { getLocale, he$ } from "./i18n";
 import { languageOf } from "./ide/languages";
 import { toast } from "./library";
@@ -55,6 +55,7 @@ export function CodePanel({ item, full, onFull }: SurfacePanelProps) {
   const [cur, setCur] = useState(first);
   const [docs, setDocs] = useState<Record<string, Doc>>({});
   const [files, setFiles] = useState<string[]>([]);
+  const [undo, setUndo] = useState<{ path: string; text: string; list: Hunk[]; reject: boolean } | null>(null);
   const [hunks, setHunks] = useState<Record<string, Hunk[]>>(() => (item.diff ? { [diffPath(item.diff) ?? first]: parseDiff(item.diff) } : {}));
   const [view, setView] = useState<"code" | "diff">(item.diff ? "diff" : "code");
   const [editing, setEditing] = useState(false);
@@ -170,12 +171,21 @@ export function CodePanel({ item, full, onFull }: SurfacePanelProps) {
 
   const decide = async (i: number, reject: boolean) => {
     const list = hunks[cur] ?? [];
+    if (!list[i]) return;
     if (reject) {
       const next = rejectHunk(text, list[i]!);
       if (next === undefined) return toast(L("הקוד השתנה מאז, אי אפשר להחזיר את השינוי הזה.", "The code changed since, so this change cannot be put back."));
       if (!(await save(cur, next))) return;
     }
+    setUndo({ path: cur, text, list, reject });
     setHunks((h) => ({ ...h, [cur]: afterDecision(list, i, reject) }));
+  };
+  /** Takes the last decision back: the file text and the pending hunks as they were. */
+  const undoLast = async () => {
+    if (!undo) return;
+    if (undo.reject && !(await save(undo.path, undo.text))) return;
+    setHunks((h) => ({ ...h, [undo.path]: undo.list }));
+    setUndo(null);
   };
 
   /** The selected lines of the reading view, from the line numbers of the rows the selection touches. */
@@ -278,7 +288,7 @@ export function CodePanel({ item, full, onFull }: SurfacePanelProps) {
               </Suspense>
             )
           ) : view === "diff" && list.length ? (
-            <DiffView hunks={list} wide={wide} onDecide={(i, r) => void decide(i, r)} />
+            <DiffView hunks={list} wide={wide} onDecide={(i, r) => void decide(i, r)} undo={undo?.path === cur} onUndo={() => void undoLast()} />
           ) : (
             <pre className="code-sf-pre">{lines.map((h, i) => <div key={i} className="code-row" data-line={i + 1}><span className="code-ln" aria-hidden>{i + 1}</span><span className="code-tx" dangerouslySetInnerHTML={{ __html: h || "&#8203;" }} /></div>)}</pre>
           )}
@@ -315,11 +325,23 @@ function Tree({ nodes, open, cur, onToggle, onOpen, depth }: { nodes: TreeNode[]
 }
 
 /** The agent's changes: side by side when wide, inline on a phone; Accept keeps a change, Reject puts it back. */
-function DiffView({ hunks, wide, onDecide }: { hunks: Hunk[]; wide: boolean; onDecide: (i: number, reject: boolean) => void }) {
+function DiffView({ hunks, wide, onDecide, undo, onUndo }: { hunks: Hunk[]; wide: boolean; onDecide: (i: number, reject: boolean) => void; undo?: boolean; onUndo?: () => void }) {
+  const swipeFrom = useRef<{ x: number; y: number } | null>(null);
   return (
     <div className={`code-diff${wide ? " wide" : ""}`}>
+      {undo ? <div className="code-undo"><button type="button" className="ghost" onClick={onUndo}>↩ {L("ביטול ההחלטה האחרונה", "Undo last decision")}</button></div> : null}
+      {hunks.length ? <div className="muted small">{L("החלקה ימינה מאשרת, שמאלה מחזירה", "Swipe right to accept, left to reject")}</div> : null}
       {hunks.map((h, i) => (
-        <section key={`${h.newStart}:${i}`} className="code-hunk">
+        <section key={`${h.newStart}:${i}`} className="code-hunk"
+          onTouchStart={(e) => { const t = e.touches[0]; if (t) swipeFrom.current = { x: t.clientX, y: t.clientY }; }}
+          onTouchEnd={(e) => {
+            const t = e.changedTouches[0];
+            const s = swipeFrom.current;
+            swipeFrom.current = null;
+            if (!t || !s) return;
+            const d = swipeDecision(t.clientX - s.x, t.clientY - s.y, getLocale() === "he");
+            if (d) onDecide(i, d === "reject");
+          }}>
           <header>
             <span className="muted small" dir="ltr">@@ {h.newStart}</span>
             <span className="grow" />
