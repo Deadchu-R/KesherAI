@@ -6,6 +6,7 @@
  * docs/ARCHITECTURE.md for the walk-through.
  */
 import { MissingDependencyError } from "./lazy-deps.js";
+import { GameExitWatcher, GameSaveStore, listRunningProcesses } from "./game-saves.js";
 import { LeadMorning } from "./lead-morning.js";
 import { LeadInbox } from "./lead-inbox.js";
 import { ToolExposure, hideLocalDetails } from "./tool-exposure.js";
@@ -733,6 +734,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     log: (host, ok, note) => browser.log.add({ tool: "travel_search", site: host, ok, note }),
   });
   travel.watches.start();
+  // Game saves: a tracked game that closes gets a local snapshot (game-saves.ts); the game folder is only read.
+  const gameSaveWatcher = new GameExitWatcher(new GameSaveStore(join(paths.root, "game-saves")), listRunningProcesses, { onError: () => undefined });
+  if (!options.worker) gameSaveWatcher.start();
   // While an update waits for a free moment no new agent run starts (inbox, work loop, routines): update-drain.ts.
   const updateDrain = new UpdateDrain();
   // The low-space guard (drive-guard.ts): no new agent task starts while the system drive is almost full.
@@ -1953,6 +1957,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     services.nightSelfCheck?.stop();
   });
   app.addHook("onClose", async () => claudeUsage.stop());
+  app.addHook("onClose", async () => gameSaveWatcher.stop());
   app.addHook("onClose", async () => pcAlive.stop());
   app.addHook("onClose", async () => services.cpuModels?.stop());
   app.addHook("onClose", async () => dispatchEngine.stop());
