@@ -95,8 +95,9 @@ export function orderQueue(tasks, now) {
     });
 }
 /**
- * An executor's line (Roee 18.12: every executor, the same order): the user's queue taps first, then by category (urgent only first inside one)
- * (`TASK_CATEGORIES`: 0a, 0b, 0c, 1 … 17; no category last), then the dispatcher's rank, then the
+ * An executor's line (Roee 18.12: every executor, the same order): by category first (`TASK_CATEGORIES`: 0a, 0b, 0c, 1 … 17; no
+ * category last; Roee 21.12: a queue tap never jumps over a better category), and inside one category a task that names its
+ * category before one that is only guessed, the user's taps, urgent ones, then the dispatcher's rank, then the
  * oldest, then the order given. So a new 0a task goes before 200 waiting redesign tasks, not after them.
  *
  * @param tasks - The waiting tasks, in the queue file's order.
@@ -106,8 +107,9 @@ export function lineOrder(tasks) {
     const at = (t) => t.addedAt ?? idDate(t.id) ?? Number.POSITIVE_INFINITY;
     return tasks
         .map((t, i) => ({ t, i }))
-        .sort((a, b) => Number(!!b.t.tapped) - Number(!!a.t.tapped) ||
-        categoryRank(a.t.category) - categoryRank(b.t.category) ||
+        .sort((a, b) => categoryRank(a.t.category) - categoryRank(b.t.category) ||
+        Number(!!a.t.guessed) - Number(!!b.t.guessed) ||
+        Number(!!b.t.tapped) - Number(!!a.t.tapped) ||
         Number(!!b.t.urgent) - Number(!!a.t.urgent) ||
         (a.t.rank ?? Number.POSITIVE_INFINITY) - (b.t.rank ?? Number.POSITIVE_INFINITY) ||
         at(a.t) - at(b.t) ||

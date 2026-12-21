@@ -105,3 +105,13 @@ export function categoryOf(t) {
         return own;
     return categoryFromTitle(t.title) ?? own ?? classifyCategory(t);
 }
+/**
+ * Whether a task's category is only a keyword guess ({@link classifyCategory}): nothing names it (no number in the title, no
+ * saved or chosen category). Such a task goes after the tasks that name the same category (an old task a word matched to 0a
+ * must not outrank a real 0a task).
+ *
+ * @param t - The task.
+ */
+export function categoryIsGuessed(t) {
+    return !(t.category && isTaskCategory(t.category)) && categoryFromTitle(t.title) === undefined;
+}
