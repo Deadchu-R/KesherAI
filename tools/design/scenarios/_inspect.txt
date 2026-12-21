@@ -1,0 +1,1139 @@
+{
+ "group": "עורכים · Editors",
+ "now": "2026-11-22T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/conversations/c1/files/download*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"512\" height=\"512\" viewBox=\"0 0 512 512\"><defs><linearGradient id=\"g\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#b9824f\"/><stop offset=\"1\" stop-color=\"#6b4423\"/></linearGradient></defs><rect width=\"512\" height=\"512\" fill=\"url(#g)\"/><g stroke=\"#4d2f16\" stroke-width=\"3\" opacity=\".5\"><path d=\"M0 96H512M0 192H512M0 288H512M0 384H512\"/></g></svg>",
+   "contentType": "image/svg+xml"
+  }
+ ],
+ "boards": [
+  {
+   "id": "EditorsEditInVideo",
+   "title": "עורך הווידאו: תפריט \"ערוך ב…\" עם \"ערוך סאונד בעורך הסאונד\" (חוזר אל ציר הזמן)",
+   "titleEn": "Video editor: the \"Edit in…\" menu with \"Edit audio in the sound editor\" (comes back into the timeline)",
+   "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #editIn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #editIn"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1/files/download*",
+     "bodyBase64": "GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAL8EU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHYTbuMU6uEElTDZ1OsggEeTbuMU6uEHFO7a1OsggLm7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsirXsYMPQkBNgI1MYXZmNjAuMTYuMTAwV0GNTGF2ZjYwLjE2LjEwMESJiECPQAAAAAAAFlSua8GuAQAAAAAAADjXgQFzxYgZyBRRAQCaTJyBACK1nIN1bmSIgQCGhVZfVlA4g4EBI+ODhAX14QDgibCBoLqBWpqBAhJUw2f8c3OgY8CAZ8iaRaOHRU5DT0RFUkSHjUxhdmY2MC4xNi4xMDBzc9ZjwItjxYgZyBRRAQCaTGfIoUWjh0VOQ09ERVJEh5RMYXZjNjAuMzEuMTAyIGxpYnZweGfIoUWjiERVUkFUSU9ORIeTMDA6MDA6MDEuMDAwMDAwMDAwAB9DtnVBQeeBAKPTgQAAgPAFAJ0BKqAAWgAARwiFhYiFhIgCAgJ1qgP4AgaaFqTnr0ZeI569GXiOevRl4jnr0ZeI569GXiOUAP79bvP/1OPycfk4/r7f/PTNeYP8LACjmIEAZAARAgABEBAAGAAYWC/0AAiAgQAAAKOYgQDIABECAAEQEAAYABhYL/QACICBAAAAo5iBASwAEQIAARAQABgAGFgv9AAIgIEAAACjmIEBkAARAgABEBAAGAAYWC/0AAiAgQAAAKOYgQH0ABECAAEQEAAYABhYL/QACICBAAAAo5iBAlgAEQIAARAQABgAGFgv9AAIgIEAAACjl4ECvADxAQABEBAUYABhYL/QACICBAAAo5iBAyAAEQIAARAQABgAGFgv9AAIgIEAAACjmIEDhAARAgABEBAAGAAYWC/0AAiAgQAAABxTu2uRu4+zgQC3iveBAfGCAZ/wgQM=",
+     "contentType": "video/webm"
+    }
+   ]
+  },
+  {
+   "id": "EditorsEditInModel",
+   "title": "עורך התלת ממד: תפריט \"ערוך ב…\" עם \"ערוך טקסטורה בעורך התמונות\" (החלק שנבחר, חוזר לחומר שלו)",
+   "titleEn": "3D editor: the \"Edit in…\" menu with \"Edit texture in the picture editor\" (the chosen part, back into its material)",
+   "route": "#/p/model-editor/editor",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #editIn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #editIn"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu"
+    }
+   ]
+  },
+  {
+   "id": "EditorsEditInImage",
+   "title": "עורך התמונות: \"ערוך ב…\" עם \"צור מודל תלת ממד מזה\" (מופיע רק כשיש כלי תמונה-לתלת-ממד במחשב)",
+   "titleEn": "Picture editor: \"Edit in…\" with \"Make a 3D model from this\" (shown only when a picture-to-3D tool exists on the computer)",
+   "route": "#/p/image-editor/editor?c=c1&f=shared%2Fwood.png",
+   "mocks": [
+    {
+     "url": "**/api/comfy-ui/flows",
+     "json": [
+      {
+       "id": "3d-trellis2",
+       "installed": true,
+       "allowed": true,
+       "ready": true,
+       "downloading": false,
+       "missingGb": 0
+      }
+     ]
+    }
+   ],
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #editIn:visible"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #editIn"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu"
+    }
+   ]
+  },
+  {
+   "id": "EditorsReturnChip",
+   "title": "עורך התמונות שנפתח מעורך התלת ממד: שבב \"חזרה לעורך התלת ממד\" בפינה, וגם \"חזרה למודל\" שמחזיר את התוצאה",
+   "titleEn": "Picture editor opened from the 3D editor: the \"Return to the 3D editor\" chip in the corner, next to \"Back to the 3D model\" which brings the result",
+   "route": "#/p/image-editor/editor?c=c1&f=shared%2Fwood.png&ret=shared%2Fchair-working.glb&retp=model-editor&slot=Seat%3Amap",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".return-chip"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #toBack:visible"
+    }
+   ]
+  },
+  {
+   "id": "EditorsInstallOffer",
+   "title": "עורך שחסר: \"חזרה לעורך התלת ממד\" כשהוא לא מותקן פותח את חלון ההתקנה, ואחרי ההתקנה הפעולה ממשיכה",
+   "titleEn": "A missing editor: \"Return to the 3D editor\" while it is not installed opens the Install window; the action goes on after installing",
+   "route": "#/p/image-editor/editor?c=c1&f=shared%2Fwood.png&ret=shared%2Fchair-working.glb&retp=model-editor&slot=Seat%3Amap",
+   "mocks": [
+    {
+     "url": "**/api/parts",
+     "json": {
+      "simple": false,
+      "parts": [
+       {
+        "id": "model-editor",
+        "pages": [],
+        "icon": "🧊",
+        "downloadGb": 0,
+        "plugin": "model-editor",
+        "title": {
+         "en": "3D editor",
+         "he": "עורך תלת ממד"
+        },
+        "description": {
+         "en": "",
+         "he": ""
+        },
+        "on": false
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/installables/model-editor",
+     "json": {
+      "id": "model-editor",
+      "he": "עורך תלת ממד",
+      "en": "3D editor",
+      "aboutHe": "חלקים, חומרים ומידות של מודל תלת ממד בסגנון Blender.",
+      "aboutEn": "Parts, materials and measurements of a 3D model, after Blender.",
+      "sizeGb": 0,
+      "where": "D:/KesherAI/plugins",
+      "changeHref": "#/parts",
+      "ready": false,
+      "busy": false
+     }
+    }
+   ],
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".return-chip"
+    },
+    {
+     "click": ".return-chip"
+    },
+    {
+     "wait": ".install-dialog"
+    }
+   ]
+  },
+  {
+   "id": "EditorsOpenModel",
+   "title": "עורך התלת ממד: כפתורי \"פתח…\" ו\"שמור בשם…\" (Ctrl+O), גרירת קובץ או תיקייה אל התצוגה, ותפריט \"אחרונים\" (10)",
+   "titleEn": "3D editor: Open… and Save as… buttons (Ctrl+O), a file or folder dropped on the view, and the Recent menu (last 10); glTF, FBX, OBJ, STL, PLY",
+   "route": "#/p/model-editor/editor?c=c1",
+   "mocks": [
+    {
+     "url": "**/api/plugins/model-editor/storage/recent",
+     "json": {
+      "value": [
+       {
+        "name": "chair.glb",
+        "size": 2400000,
+        "kind": "model",
+        "at": 1,
+        "chat": "c1",
+        "files": [
+         {
+          "name": "chair.glb",
+          "path": "shared/chair.glb"
+         }
+        ]
+       },
+       {
+        "name": "house.obj",
+        "size": 900000,
+        "kind": "model",
+        "at": 2,
+        "chat": "c1",
+        "files": [
+         {
+          "name": "house.obj",
+          "path": "shared/house.obj"
+         },
+         {
+          "name": "house.mtl",
+          "path": "shared/house.mtl"
+         }
+        ]
+       },
+       {
+        "name": "scan.ply",
+        "size": 58000000,
+        "kind": "model",
+        "at": 3,
+        "chat": null,
+        "files": [
+         {
+          "name": "scan.ply"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #recentBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #recentBtn"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu"
+    }
+   ]
+  },
+  {
+   "id": "EditorsOpenSound",
+   "title": "עורך הסאונד: אותו \"פתח…\", גרירה ו\"אחרונים\" (WAV, MP3, OGG, FLAC, M4A); בטלפון הבחירה מעלה את הקובץ למחשב",
+   "titleEn": "Sound editor: the same Open…, drop and Recent (WAV, MP3, OGG, FLAC, M4A); on the phone the pick uploads the file to the computer",
+   "route": "#/p/sound-editor/editor?c=c1",
+   "mocks": [
+    {
+     "url": "**/api/plugins/sound-editor/storage/recent",
+     "json": {
+      "value": [
+       {
+        "name": "chair.wav",
+        "size": 2400000,
+        "kind": "audio",
+        "at": 1,
+        "chat": "c1",
+        "files": [
+         {
+          "name": "x"
+         }
+        ]
+       },
+       {
+        "name": "house.mp3",
+        "size": 900000,
+        "kind": "audio",
+        "at": 2,
+        "chat": "c1",
+        "files": [
+         {
+          "name": "x"
+         }
+        ]
+       },
+       {
+        "name": "scan.flac",
+        "size": 58000000,
+        "kind": "audio",
+        "at": 3,
+        "chat": null,
+        "files": [
+         {
+          "name": "x"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #recentBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #recentBtn"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu"
+    }
+   ]
+  },
+  {
+   "id": "MaterialGraphEditor",
+   "title": "עורך התלת ממד: \"גרף חומר\" – החומר של החלק כנודים מתחת לתצוגה החיה; הקשה על יציאה ואז על כניסה מחברת, ערכי הנוד בצד",
+   "titleEn": "3D editor: Material graph – the part's material as nodes under the live preview; tap an output, then an input, to connect; values at the side",
+   "route": "#/p/model-editor/editor",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu button:has-text(\"קובייה\")"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #matBtn",
+     "optional": true
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .phonebar [data-do=\"graph\"]",
+     "optional": true
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .mn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .mn.cat-output .mn-head"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "MaterialGraphUnsupported",
+   "title": "גרף חומר: ייצוא ל-Unity Shader Graph נחסם כשיש נוד שאין ב-Unity (Panner), עם רשימה ברורה ומה לשים במקומו",
+   "titleEn": "Material graph: the Unity Shader Graph export is blocked by a node Unity lacks (Panner), with a clear list and what to use instead",
+   "route": "#/p/model-editor/editor",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu button:has-text(\"קובייה\")"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #matBtn",
+     "optional": true
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .phonebar [data-do=\"graph\"]",
+     "optional": true
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .mn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .mn.cat-output .mn-head"
+    },
+    {
+     "waitMs": 400
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #mdAdd"
+    },
+    {
+     "fill": "iframe.plugin-frame >> internal:control=enter-frame >> .md-add input",
+     "value": "panner"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .md-add-list button[data-cls=\"Panner\"]"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #mdExport"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu button:has-text(\"Shader Graph\")"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .md-dialog"
+    }
+   ]
+  },
+  {
+   "id": "MaterialGraphChat",
+   "title": "גרף חומר מהצ'אט: \"ברזל חלוד עם זוהר כתום בשוליים\" – המודל בונה נודים (material_graph), מוצג חי, ואז \"השאר\" או \"בטל\"",
+   "titleEn": "Material graph from the chat: \"rusty iron, orange glow at the edges\" – the model builds nodes (material_graph), shown live, then Keep or Discard",
+   "route": "#/p/model-editor/editor",
+   "mocks": [
+    {
+     "url": "**/api/settings",
+     "json": {
+      "activeModels": {
+       "chat": "demo-model"
+      }
+     }
+    },
+    {
+     "url": "**/v1/chat/completions",
+     "json": {
+      "choices": [
+       {
+        "message": {
+         "role": "assistant",
+         "content": "{\"tool\": \"material_graph\", \"summary\": \"Rusty iron with an orange glow at the edges\", \"ops\": [{\"op\": \"add\", \"cls\": \"Color\", \"id\": \"rust\", \"x\": 0, \"y\": 160, \"props\": {\"value\": \"#7a3412\"}}, {\"op\": \"add\", \"cls\": \"Color\", \"id\": \"iron\", \"x\": 0, \"y\": 20, \"props\": {\"value\": \"#5b5f66\"}}, {\"op\": \"add\", \"cls\": \"UV\", \"id\": \"uv\", \"x\": 0, \"y\": 300}, {\"op\": \"add\", \"cls\": \"Split\", \"id\": \"split\", \"x\": 180, \"y\": 300}, {\"op\": \"add\", \"cls\": \"Lerp\", \"id\": \"mix\", \"x\": 360, \"y\": 60}, {\"op\": \"add\", \"cls\": \"Fresnel\", \"id\": \"rim\", \"x\": 180, \"y\": 460, \"values\": {\"Power\": 3}}, {\"op\": \"add\", \"cls\": \"Multiply\", \"id\": \"glow\", \"x\": 360, \"y\": 420}, {\"op\": \"connect\", \"from\": \"iron\", \"to\": \"mix\", \"in\": \"A\"}, {\"op\": \"connect\", \"from\": \"rust\", \"to\": \"mix\", \"in\": \"B\"}, {\"op\": \"connect\", \"from\": \"uv\", \"to\": \"split\", \"in\": \"In\"}, {\"op\": \"connect\", \"from\": \"split\", \"out\": \"G\", \"to\": \"mix\", \"in\": \"T\"}, {\"op\": \"connect\", \"from\": \"mix\", \"to\": \"out\", \"in\": \"BaseColor\"}, {\"op\": \"connect\", \"from\": \"rim\", \"to\": \"glow\", \"in\": \"A\"}, {\"op\": \"connect\", \"from\": \"rust\", \"to\": \"glow\", \"in\": \"B\"}, {\"op\": \"connect\", \"from\": \"glow\", \"to\": \"out\", \"in\": \"Emissive\"}, {\"op\": \"set\", \"node\": \"out\", \"pin\": \"Metallic\", \"value\": 0.8}, {\"op\": \"set\", \"node\": \"out\", \"pin\": \"Roughness\", \"value\": 0.75}]}"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu button:has-text(\"קובייה\")"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #matBtn",
+     "optional": true
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .phonebar [data-do=\"graph\"]",
+     "optional": true
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .mn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .mn.cat-output .mn-head"
+    },
+    {
+     "waitMs": 400
+    },
+    {
+     "fill": "iframe.plugin-frame >> internal:control=enter-frame >> #mdWords",
+     "value": "ברזל חלוד עם זוהר כתום בשוליים"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #mdGo"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #mdApprove:not([hidden])"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "ImageVersions",
+   "title": "עורך התמונות: ציור מחדש של בחירה ב-3 גרסאות. בשורת המשימות כפתור ×3, ואז ‹ 1/3 › לדפדוף, \"השאר\" או \"שוב\" (כמו Generative Fill בפוטושופ)",
+   "titleEn": "Picture editor: repaint a selection in 3 versions. ×3 in the task bar, then ‹ 1/3 › to step through, Keep or Again (like Photoshop Generative Fill)",
+   "route": "#/p/image-editor/editor?c=c1&f=shared%2Fwood.png",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #selAll"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #selAll"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #taskbar:visible"
+    }
+   ]
+  },
+  {
+   "id": "ImageAdjustmentLayer",
+   "title": "עורך התמונות: שכבת התאמה חיה (\"כשכבת התאמה\" בלשונית התאמות). המחוון משנה אותה בכל רגע, אפשר להסתיר או למסך, ולא נוגעת בפיקסלים (כמו Photoshop ו-Affinity)",
+   "titleEn": "Picture editor: a live adjustment layer. The slider edits it any time; it can be hidden or masked and never touches the pixels (like Photoshop and Affinity)",
+   "route": "#/p/image-editor/editor?c=c1&f=shared%2Fwood.png",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-btn[data-menu=\"mFilter\"]"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-btn[data-menu=\"mFilter\"]"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-pop [data-cmd=\"filter-brightness\"]"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addAdj"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addAdj"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .layer.active"
+    }
+   ]
+  },
+  {
+   "id": "ImageColorRange",
+   "title": "עורך התמונות: גוון, רוויה ובהירות של צבע אחד בלבד (הכול, או אדומים עד מג׳נטה בלשונית התאמות), גם כשכבת התאמה חיה; אפורים לא משתנים",
+   "titleEn": "Picture editor: hue, saturation or brightness of one colour only (All, or reds to magentas, in Adjustments), also as a live adjustment layer; greys stay",
+   "route": "#/p/image-editor/editor?c=c1&f=shared%2Fwood.png",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-btn[data-menu=\"mFilter\"]"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-btn[data-menu=\"mFilter\"]"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-pop [data-cmd=\"filter-hue-rotate\"]"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #ranges"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #ranges [data-range=\"reds\"]"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addAdj"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .layer.active"
+    }
+   ]
+  },
+  {
+   "id": "ImageCurves",
+   "title": "עורך התמונות: עקומות בציור חופשי, לכל הצבעים או לאדום, ירוק וכחול לחוד (הוספה, גרירה, גרירה החוצה להסרה), עם החל או כשכבה חיה",
+   "titleEn": "Picture editor: free-drawn Curves for all colours or red, green and blue alone (add, drag, drag out to remove), with Apply or as a live layer",
+   "route": "#/p/image-editor/editor?c=c1&f=shared%2Fwood.png",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-btn[data-menu=\"mFilter\"]"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-btn[data-menu=\"mFilter\"]"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-pop [data-cmd=\"filter-curves\"]"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #curve"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #curve"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addAdj"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .layer.active"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #curveChans [data-ch=\"r\"]"
+    }
+   ]
+  },
+  {
+   "id": "SoundTrackMixer",
+   "title": "עורך הסאונד: ערוץ משלו עם עוצמה, מיקום שמאל-ימין וסולו (S) ליד השתקה; הערבוב נעשה בלב טהור אחד לנגינה, לייצוא ולמיזוג",
+   "titleEn": "Sound editor: a track of its own gets volume, left-right pan and Solo (S) beside Mute; one tested mixer core serves play, export and merge",
+   "route": "#/p/sound-editor/editor?c=c1",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu"
+    }
+   ]
+  },
+  {
+   "id": "SoundHumToNotes",
+   "title": "עורך הסאונד: כפתור \"זמזום לתווים\" (מודל בינה במכשיר, נטען בלחיצה הראשונה) ושורת תוצאה: כמה תווים נמצאו ו\"הוסף כרצועת סינת׳\"",
+   "titleEn": "Sound editor: a \"Hum to notes\" button (on-device AI model, loaded at first press) and a result row: notes found and \"Add as a synth track\"",
+   "route": "#/p/sound-editor/editor?c=c1",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #toNotes"
+    }
+   ]
+  },
+  {
+   "id": "VideoOpacityKeyframes",
+   "title": "עורך הווידאו: שקיפות הקליפ לאורך הזמן, מפתחות (◆) עם עקומה ישרה, חלקה או מחזיקה, נראים בנגן, נשמרים בפרויקט ובייצוא",
+   "titleEn": "Video editor: a clip's opacity over time with keys (◆) on a straight, smooth or hold curve, seen in the player, kept in the project and in the export",
+   "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #keyAdd"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #keyAdd"
+    }
+   ]
+  },
+  {
+   "id": "VideoQuietMarked",
+   "title": "עורך הווידאו: \"חיתוך שקטים\" מסמן את הקטעים השקטים על ציר הזמן, כל קטע עם תיבת סימון ו-✕ משלו, ו\"מחק מסומנים\"",
+   "titleEn": "Video editor: \"Cut quiet parts\" marks the quiet stretches on the timeline, each with its own tick and ✕, plus \"Delete marked\"",
+   "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #quietCut"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #quietCut"
+    }
+   ]
+  },
+  {
+   "id": "ModelModifierStack",
+   "title": "עורך התלת ממד: ערימת מודיפיירים – מראה, מערך והצללה לפי סדר, כל אחד עם עין, ↑ ↓ ו-✕, ושורת ✨ לשינוי במילים",
+   "titleEn": "3D editor: the modifier stack – mirror, array and smooth in order, each with eye, up, down and remove, plus a ✨ line to change it in words",
+   "route": "#/p/model-editor/editor",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu button:has-text(\"קובייה\")"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .phonebar [data-do=\"inspector\"]",
+     "optional": true
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #mods"
+    }
+   ]
+  },
+  {
+   "id": "ModelAxisButtonsScale",
+   "title": "עורך התלת ממד בטלפון: כפתורי X Y Z לנעילת ציר המושך, ומודיפייר \"גודל\" חדש בערימה",
+   "titleEn": "3D editor on the phone: X Y Z buttons lock the gizmo to an axis, plus a new Scale modifier in the stack",
+   "route": "#/p/model-editor/editor",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu button:has-text(\"קובייה\")"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #axisBar [data-axis=\"x\"]",
+     "optional": true
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #axisBar"
+    }
+   ]
+  },
+  {
+   "id": "VideoPositionScaleKeyframes",
+   "title": "עורך הווידאו: בורר \"מה להנפיש\" – שקיפות, גודל ומיקום אופקי ואנכי, כל אחד עם מפתחות (◆) ועקומה, נראה בנגן ובייצוא",
+   "titleEn": "Video editor: a \"what to animate\" picker – opacity, size and horizontal / vertical place, each with keys (◆) and a curve, seen in the player and the export",
+   "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #keyProp"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #keyAdd",
+     "optional": true
+    }
+   ]
+  },
+  {
+   "id": "VideoColourBox",
+   "title": "עורך הווידאו: תיבת \"צבע\" בהגדרות הקליפ – בהירות, ניגודיות ורוויה עם איפוס, נראית בנגן ובייצוא",
+   "titleEn": "Video editor: the \"Colour\" box in the clip settings – brightness, contrast and saturation sliders with Reset, seen in the player and the export",
+   "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #colorBox"
+    }
+   ]
+  },
+  {
+   "id": "VideoDuckingControls",
+   "title": "עורך הווידאו: הנמכת מוזיקה מתחת לדיבור – מתג, עומק ההנמכה (dB) ורגישות לקול (dB)",
+   "titleEn": "Video editor: music ducking under speech – the switch plus depth (dB) and voice-level threshold (dB) sliders, heard in the player and the export",
+   "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #duck"
+    }
+   ]
+  },
+  {
+   "id": "VideoTitleStyles",
+   "title": "עורך הווידאו: סגנון כותרות – גודל, צבע, קו מתאר ומיקום לכל טקסט, אותו מראה בנגן ובייצוא",
+   "titleEn": "Video editor: title styles – size, colour, outline and place for each text, the same look in the player and the export",
+   "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #textLane"
+    }
+   ]
+  },
+  {
+   "id": "ImageMagicWand",
+   "title": "עורך התמונות: כלי שרביט הקסמים 🪄 עם שורת האפשרויות (סבילות, רק האזור הצמוד, חדשה/הוסף/הסר) וכפתורי הרחב וצמצם",
+   "titleEn": "Picture editor: the magic wand tool 🪄 with its options row (tolerance, connected only, New / Add / Remove) and the Grow and Shrink buttons",
+   "route": "#/p/image-editor/editor?c=c1&f=shared%2Fwood.png",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> [data-tool=\"wand\"]"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> [data-tool=\"wand\"]"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #wandMode"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #selAll"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #selGrow"
+    }
+   ]
+  },
+  {
+   "id": "ImageSelectionFeather",
+   "title": "עורך התמונות: מריחת קצוות והחלקה לבחירה (מחוון רדיוס, כפתור מרח קצוות וכפתור החלק), לצד הרחב וצמצם",
+   "titleEn": "Picture editor: Feather and Smooth for a selection (radius slider, Feather and Smooth buttons) beside Grow and Shrink",
+   "route": "#/p/image-editor/editor?c=c1&f=shared%2Fwood.png",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> [data-tool=\"rect\"]"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> [data-tool=\"rect\"]"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #selAll"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #selAll"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #selFeather"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #selSmooth"
+    }
+   ]
+  },
+  {
+   "id": "ImageMaskGradient",
+   "title": "עורך התמונות: מעבר צבע על מסכת שכבה (ישר או מעגלי, הפוך): גוררים על התמונה, המסכה מראה בהתחלה ומסתירה בסוף, צעד ביטול אחד",
+   "titleEn": "Picture editor: a gradient on a layer mask (linear or radial, reverse): drag on the picture, the mask shows at the start and hides at the end, one undo step",
+   "route": "#/p/image-editor/editor?c=c1&f=shared%2Fwood.png",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #maskLayer"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #maskLayer"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #maskGradient"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #maskGradient"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #gradType"
+    }
+   ]
+  },
+  {
+   "id": "ModelBooleanRow",
+   "title": "עורך התלת ממד: שורת \"בוליאני עם…\" – בוחרים חלק שני ופעולה (איחוד, חיסור, חיתוך), והשניים הופכים לחלק חדש; ביטול מחזיר אותם",
+   "titleEn": "3D editor: the Boolean with… row – pick a second part and an operation (union, subtract, intersect); the two become one new part, undo brings them back",
+   "route": "#/p/model-editor/editor",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu button:has-text(\"קובייה\")"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .phonebar [data-do=\"inspector\"]",
+     "optional": true
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #boolWith"
+    }
+   ]
+  },
+  {
+   "id": "ModelAnimationTimeline",
+   "title": "עורך התלת ממד: ציר זמן לאנימציה – מפתח למיקום, סיבוב וגודל של החלק, מעבר חלק/ישר/החזקה, ניגון ולולאה, ✨ במילים וייצוא ל-GLB",
+   "titleEn": "3D editor: an animation timeline – keys for position, rotation and scale, smooth / linear / hold easing, play and loop, a ✨ line for words, and GLB export",
+   "route": "#/p/model-editor/editor",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu button:has-text(\"קובייה\")"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #animBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #animKey",
+     "optional": true
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #animDock:visible"
+    }
+   ]
+  },
+  {
+   "id": "ModelRigParent",
+   "title": "עורך התלת ממד: שורת \"הורה\" לחלק – הילדים עוקבים אחרי ההורה והמפתחות נעים בהיררכיה; סיבוב חלק (סלרפ); עצירה מחזירה למנוחה",
+   "titleEn": "3D editor: a Parent row per part – children follow the parent, keys move through the hierarchy; smooth (slerp) rotation; stop returns parts to rest",
+   "route": "#/p/model-editor/editor",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu button:has-text(\"קובייה\")"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .phonebar [data-do=\"inspector\"]",
+     "optional": true
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #partParent"
+    }
+   ]
+  },
+  {
+   "id": "VideoVoiceCleanup",
+   "title": "עורך הווידאו: תיבת \"ניקוי קול\" בהגדרות הקליפ – רעש רקע (כבוי, קל, חזק), חיתוך רעש נמוך, ריכוך צלילי ס' חדים ואיזון עוצמה; נשמע בייצוא, לא בנגן",
+   "titleEn": "Video editor: the Voice clean-up box in the clip settings – noise (off, light, strong), rumble, harsh \"s\" sounds and level; heard in the export, not the player",
+   "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #voiceBox"
+    }
+   ]
+  },
+  {
+   "id": "ImageDenoiseLive",
+   "title": "עורך התמונות: ניקוי רעש בעובד רקע — תצוגה חיה של חלק בגודל מלא (לפני / אחרי), התקדמות וכפתור ביטול, העורך לא נתקע על תמונה גדולה",
+   "titleEn": "Picture editor: denoise in a background worker — live before/after of a full-size piece, progress and Cancel, so a big picture never freezes the editor",
+   "route": "#/p/image-editor/editor?c=c1&f=shared%2Fwood.png",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-btn[data-menu=\"mFilter\"]"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-btn[data-menu=\"mFilter\"]"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .menu-pop [data-cmd=\"filter-denoise-median\"]"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #dnBox"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "ModelSubdivideRow",
+   "title": "עורך התלת ממד: שורת \"חלוקה והחלקה\" – בוחרים רמה (×1 עד ×3) והחלק מתעגל (Loop); ביטול מחזיר אותו",
+   "titleEn": "3D editor: the Subdivide row – pick a level (x1 to x3) and the part is rounded (Loop subdivision, like Blender's Subdivision Surface); undo brings it back",
+   "route": "#/p/model-editor/editor",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu button:has-text(\"קובייה\")"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .phonebar [data-do=\"inspector\"]",
+     "optional": true
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #subdBtn"
+    }
+   ]
+  },
+  {
+   "id": "VideoCaptionStyle",
+   "title": "עורך הווידאו: שליחה לצ'אט – מראה הכתוביות הצרובות: גודל, צבע, מיקום ותיבה כהה, עם תצוגה מקדימה קטנה (CapCut, Premiere)",
+   "titleEn": "Video editor: Send to chat – the look of burned captions: size, colour, place and a dark box, with a small preview (like CapCut and Premiere)",
+   "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #toChat"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #toChat"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #chatDialog"
+    }
+   ]
+  },
+  {
+   "id": "ModelSubdivModifier",
+   "title": "עורך התלת ממד: מודיפייר \"חלוקה והחלקה\" בערימה – רמות 1 עד 3, חי ולא הורס; ביטול או כיבוי מחזירים את הצורה",
+   "titleEn": "3D editor: a Subdivision modifier in the stack – levels 1 to 3, live and non-destructive; turning it off brings the first shape back",
+   "route": "#/p/model-editor/editor",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu button:has-text(\"קובייה\")"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .phonebar [data-do=\"inspector\"]",
+     "optional": true
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addMod"
+    }
+   ]
+  },
+  {
+   "id": "ModelBevelEdges",
+   "title": "עורך התלת ממד: שיפוע לקצוות – מקישים על קצה (או 'כל החדים'), קובעים רוחב ומקטעים והקצוות נחתכים או מעוגלים; ביטול מחזיר; חלק עם עצמות נדחה",
+   "titleEn": "3D editor: Bevel – tap edges (or 'All sharp'), set width and segments, and the edges are chamfered or rounded; undo brings it back; a part with bones is refused",
+   "route": "#/p/model-editor/editor",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addBtn"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .am-menu button:has-text(\"קובייה\")"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> .phonebar [data-do=\"inspector\"]",
+     "optional": true
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #bevelSharp"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #bevelGo"
+    }
+   ]
+  },
+  {
+   "id": "VideoCaptionKaraoke",
+   "title": "עורך הווידאו: כתוביות צרובות – הדגשת כל מילה כשאומרים אותה (קריוקי), עם תצוגה מקדימה; בלי זמני מילים הכתוביות נצרבות רגילות",
+   "titleEn": "Video editor: burned captions – highlight each word as it is said (karaoke style), with a preview; without word times the captions are burned normally",
+   "route": "#/p/video-editor/editor?c=c1&f=shared%2Fclip.mp4",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #toChat"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #toChat"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #chatDialog"
+    }
+   ]
+  }
+ ]
+}
