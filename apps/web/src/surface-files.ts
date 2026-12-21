@@ -8,6 +8,9 @@ import type { SceneEngine } from "@kesher/shared";
 /** Source and text files the code panel opens. */
 export const CODE_FILES = /\.(tsx?|jsx?|mjs|cjs|mts|py|cs|cpp|cc|cxx|c|h|hpp|inl|java|go|rs|rb|php|kt|swift|lua|gd|sh|ps1|bat|sql|css|scss|less|html?|json|ya?ml|toml|xml|shader|hlsl|glsl|verse)$/i;
 
+/** Scene bundle manifests the live-scene viewer opens (a picture plus its depth; see live-scene.ts). */
+export const SCENE_BUNDLE_FILES = /\.scene\.json$/i;
+
 /** Picture files the picture panel opens. */
 export const IMAGE_FILES = /\.(png|jpe?g|webp|gif)$/i;
 
