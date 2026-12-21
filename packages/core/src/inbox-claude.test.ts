@@ -465,3 +465,17 @@ test("claude: a run that ends on the turn cap gets its own note with the number 
   assert.match(t.note ?? "", /Stopped at the turn cap \(30 turns\)\. Split the task/);
   assert.ok(!/token cap|same error/.test(t.note ?? ""));
 });
+
+test("claude: waiting tasks in Claude's own line do not make Claude Code count as busy (the night self-check needs it idle)", async () => {
+  const id = "c-20261124-77";
+  const { root, repo } = await setup([id]);
+  const { claude } = fakeClaude();
+  const { inbox } = inboxFor(repo, root, claude, { commands: ["git status"], claude: { model: "sonnet" } });
+  try {
+    await inbox.sync();
+    assert.equal((await inbox.task(id)).status, "waiting");
+    assert.equal(await inbox.claudeIdle(), true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

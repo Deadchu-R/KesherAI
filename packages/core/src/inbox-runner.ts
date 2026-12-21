@@ -4233,12 +4233,13 @@ export class TaskInbox {
   }
 
   /**
-   * Whether Claude Code is idle: on, nothing of its own waiting or running, every guard open (the night self-check asks).
+   * Whether Claude Code is idle: on, nothing of its own running or waiting for an approval, every guard open (the night self-check asks).
    */
   async claudeIdle(): Promise<boolean> {
     await this.load();
     if (this.claudeRun) return false;
-    const busy = new Set<InboxStatus>(["waiting", "deferred-quota", "needs-approval", "running"]);
+    // What Claude Code is doing now, not what waits in its line: old waiting tasks must not keep it "busy" for ever.
+    const busy = new Set<InboxStatus>(["needs-approval", "running"]);
     if (this.saved.tasks.some((x) => x.runBy === "claude" && busy.has(x.status))) return false;
     await this.refreshClaude();
     return !this.claudeBlocked();
