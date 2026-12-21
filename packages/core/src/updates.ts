@@ -70,7 +70,7 @@ export const INSTALL_LOCK_MS = 10 * 60_000;
 /** If the app did not restart this long after the installer ended, the install is counted as failed and the lock is lifted. */
 export const INSTALL_GRACE_MS = 2 * 60_000;
 /** What the updates screen says when the installer ended and the app did not restart. */
-export const INSTALL_FAILED_TEXT = "ההתקנה לא הסתיימה — נסה שוב";
+export const INSTALL_FAILED_TEXT = "ההתקנה לא הסתיימה — נסה שוב / The install did not finish: try again";
 
 /**
  * Whether "An update is being installed" still blocks a new try: from the installer's start for 10 minutes, but not
@@ -406,7 +406,7 @@ export class Updater {
       this.installerStartedAt = 0;
       this.installerEndedAt = undefined;
       this.noteAttempt(to, null, false, `stuck for ${INSTALL_TIMEOUT_MS / 60_000} minutes; stopped`);
-      this.installFailed("ההתקנה נתקעה והופסקה — נסה שוב");
+      this.installFailed("ההתקנה נתקעה והופסקה — נסה שוב / The installer got stuck and was stopped: try again");
       void saveLog();
     }, INSTALL_TIMEOUT_MS);
     timeoutTimer.unref?.();
@@ -421,7 +421,7 @@ export class Updater {
         this.installerStartedAt = 0;
         this.installerEndedAt = undefined;
         this.noteAttempt(to, code, false, `the installer ended with exit code ${code}`);
-        this.installFailed(`ההתקנה הסתיימה עם קוד שגיאה ${code} — נסה שוב`);
+        this.installFailed(`ההתקנה הסתיימה עם קוד שגיאה ${code} — נסה שוב / The installer ended with error code ${code}: try again`);
         void saveLog();
         return;
       }
