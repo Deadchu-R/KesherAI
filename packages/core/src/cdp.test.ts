@@ -282,3 +282,16 @@ test("cdp: a recording keeps the screencast's frames (acknowledged) and a last p
   assert.equal(p.recording, false);
   await assert.rejects(p.stopRecording(), /No recording/);
 });
+
+test("cdp hasControl: the page's yes or no; unknown while it loads, fails or shows a pop-up", async () => {
+  let value: unknown = true;
+  const f = fakeCdp({ "Runtime.evaluate": () => ({ result: { value } }) });
+  const p = new CdpPage(f.t);
+  assert.equal(await p.hasControl("Place order"), true);
+  value = false;
+  assert.equal(await p.hasControl("Place order"), false);
+  value = null;
+  assert.equal(await p.hasControl("Place order"), undefined);
+  const broken = new CdpPage(fakeCdp({ "Runtime.evaluate": () => Promise.reject(new Error("gone")) }).t);
+  assert.equal(await broken.hasControl("Place order"), undefined);
+});

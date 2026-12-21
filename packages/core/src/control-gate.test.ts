@@ -221,3 +221,24 @@ test("control gate yield (computer): the person's mouse or keyboard pauses the s
   assert.notEqual((await c!.gate!({ x: 1, y: 2 }, { ...ctx, handOver } as never, info())).reason, r.reason);
   assert.equal(cards.length, 1);
 });
+
+test("control gate take-over: a final button that disappears continues the card; a confirm window that opens next does not", async () => {
+  let there = true;
+  let title = "Cart";
+  const click: AgentTool = withControlInfo(
+    { spec: { name: "computer_click", description: "", inputSchema: { type: "object" } }, risk: "exec", run: async () => ({ output: "clicked" }) },
+    async () => ({ app: "Shop", window: "Cart", target: 'Button "Delete"', granted: true, peek: async () => title, present: async () => there }),
+  );
+  const [g] = gateControlTools([click], { chatId: "c1", settings: () => settings, reviewer: () => undefined, log: new ControlLog(), sites: new Set() });
+  const handOver = async (_q: string, _i: unknown, watch?: (s: AbortSignal) => Promise<boolean>) => {
+    const ac = new AbortController();
+    const t = setTimeout(() => ac.abort(), 12_000);
+    const moved = await watch!(ac.signal);
+    clearTimeout(t);
+    return moved ? "continue:auto" : "(timed out)";
+  };
+  setTimeout(() => (title = "Confirm Delete"), 100);
+  setTimeout(() => { title = "Cart"; there = false; }, 3000);
+  const r = await g!.gate!({ x: 1, y: 1 }, { ...ctx, handOver } as never, info());
+  assert.match(r.reason, /moved on by itself/);
+});

@@ -192,3 +192,25 @@ test("computer: the browser's Pause holds computer actions too, until resumed", 
   await tool("computer_use_app").run({ app: "notepad" }, ctx);
   await tool("computer_tree").run({}, ctx);
 });
+
+/** What a computer tool tells the gate about one call (where it acts, what is in front). */
+type Where = { target?: string; window?: string; peek(): Promise<string | undefined>; present?(): Promise<boolean | undefined> };
+const whereOf = (t: object) => (t as Record<symbol, (i: Record<string, unknown>, c: unknown) => Promise<Where>>)[Object.getOwnPropertySymbols(t)[0]!]!;
+
+test("computer take-over watch: another app in front is not the window moving on; the button is looked for in its own scope", async () => {
+  const f = fakeUia();
+  const front = { app: "notepad", title: "Untitled - Notepad" };
+  const cc = new ComputerControl(() => true, () => undefined, be(front), { uia: f.uia });
+  const tool = (n: string) => cc.tools("c1").find((t) => t.spec.name === n)!;
+  await tool("computer_use_app").run({ app: "notepad" }, ctx);
+  await tool("computer_tree").run({}, ctx);
+  const w = await whereOf(tool("computer_invoke"))({ ref: "u4" }, ctx);
+  assert.equal(w.target, 'Button "Delete"');
+  assert.equal(await w.peek(), "Untitled - Notepad");
+  Object.assign(front, { app: "KesherAI", title: "KesherAI" });
+  assert.equal(await w.peek(), undefined, "the user reads the card in KesherAI");
+  Object.assign(front, { app: "Notepad.exe", title: "Saved" });
+  assert.equal(await w.peek(), "Saved");
+  await w.present!();
+  assert.deepEqual(f.calls.at(-1), { op: "wait", args: { scope: "takeover-watch", window: 7, name: "Delete", type: "Button", gone: false, timeoutMs: 100 } });
+});

@@ -7,6 +7,7 @@ import { withControlInfo } from "./control-gate.js";
 import { CdpPage, type CdpTransport } from "./cdp.js";
 import { cdpBrowserTools, isCdpRef, snapshotText } from "./browser-cdp-tools.js";
 import { resolveSignIn, SecretFieldError, secretFieldKind } from "./browser-signin.js";
+import { controlName } from "./takeover.js";
 import { isCardLabel, secretFieldRefusal } from "./secret-fields.js";
 import { ExtensionCdp, extensionHasCdp } from "./browser-ext-cdp.js";
 import { browserFindTool, matchSnapshot } from "./vision-find-tools.js";
@@ -873,9 +874,13 @@ export function browserTools(b: BrowserBridge, saveShot?: (data: Buffer, mimeTyp
     const resolved = withBrowser(input0, ctx);
     const input = "input" in resolved ? resolved.input : input0;
     let url = typeof input.url === "string" ? input.url : undefined;
+    // The tab is held by its id, so the user looking at another tab is not "the page moved on".
+    let tabId = typeof input.tabId === "number" ? input.tabId : undefined;
     if (!url) {
       const tabs = await b.call<BrowserTab[]>("tabs", { browser: input.browser }, ctx.signal).catch(() => [] as BrowserTab[]);
-      url = (typeof input.tabId === "number" ? tabs.find((x) => x.id === input.tabId) : tabs.find((x) => x.active))?.url;
+      const tab = tabId !== undefined ? tabs.find((x) => x.id === tabId) : tabs.find((x) => x.active);
+      url = tab?.url;
+      tabId ??= tab?.id;
     }
     const site = url ? hostOf(url) : undefined;
     const ref = input.ref !== undefined ? String(input.ref) : "";
@@ -890,8 +895,10 @@ export function browserTools(b: BrowserBridge, saveShot?: (data: Buffer, mimeTyp
       // The tab's address now, for the take-over card's auto-continue (the page moved on by itself).
       peek: async () => {
         const tabs = await b.call<BrowserTab[]>("tabs", { browser: input.browser }, ctx.signal).catch(() => [] as BrowserTab[]);
-        return (typeof input.tabId === "number" ? tabs.find((x) => x.id === input.tabId) : tabs.find((x) => x.active))?.url;
+        return (tabId !== undefined ? tabs.find((x) => x.id === tabId) : tabs.find((x) => x.active))?.url;
       },
+      // The button itself, for a final step that keeps the page's address (only over CDP, where the page can be read).
+      ...(ref && tabId !== undefined && viaCdp(input) && controlName(label) ? { present: () => b.withCdp({ ...input, tabId }, (p) => p.hasControl(controlName(label)!), ctx.signal) } : {}),
       // Typing into a password or code field is refused inside the tool (the sign-in card): no approval card first.
       ...(secret ? { secretField: true } : {}),
       ...(typeof input.text === "string" ? { typedChars: input.text.length } : {}),

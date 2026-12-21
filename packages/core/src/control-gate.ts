@@ -5,7 +5,7 @@
  */
 import type { AgentTool, GateResult, ToolContext } from "@kesher/agent";
 import { controlEditField, type ControlCard } from "@kesher/shared";
-import { isSensitiveTitle, classifyTakeover, takeoverQuestion, takeoverResult, watchMovedOn } from "./takeover.js";
+import { isFinalTitle, isSensitiveTitle, classifyTakeover, takeoverQuestion, takeoverResult, watchMovedOn } from "./takeover.js";
 import { CONTROL_APPROVAL_MS, ControlLog, actionClassOf, controlKindOf, decideControl, hostMatches, sitesInText, type PolicySettings } from "./control-policy.js";
 import type { ControlReviewer } from "./control-reviewer.js";
 import { isCardLabel } from "./secret-fields.js";
@@ -33,6 +33,8 @@ export interface ControlTarget {
   browser?: "pane" | "chrome";
   /** Reads where the user is now (the tab's address, or the window title in front), for the take-over auto-continue. */
   peek?: () => Promise<string | undefined>;
+  /** Whether the control the call acts on is still shown, for a final button whose page or window keeps its name; undefined when unknown. */
+  present?: () => Promise<boolean | undefined>;
   /** The number (1, 2, 3…) of the monitor the window in front is on; undefined with one monitor (only asked for a take-over card). */
   monitor?: () => Promise<number | undefined>;
   /** A PNG of the target cut from a screenshot, for the card (only made when the card is shown). */
@@ -137,7 +139,7 @@ export function gateControlTools(tools: AgentTool[], d: ControlGateDeps): AgentT
         const step = where.target?.replace(/\s*\(ref [^)]*\)$/, "").slice(0, 160);
         // Auto-continue: when the page (or the window) moves on by itself, the card resolves as continued.
         const from = kind === "computer" ? where.window : where.url;
-        const watch = where.peek && from ? (sig: AbortSignal) => watchMovedOn(where.peek!, from, (now) => (kind === "computer" ? isSensitiveTitle(now) : !!classifyTakeover({ tool: "browser_click", url: now })), sig) : undefined;
+        const watch = where.peek && from ? (sig: AbortSignal) => watchMovedOn(where.peek!, from, (now) => (kind === "computer" ? isSensitiveTitle(now) || isFinalTitle(now) : !!classifyTakeover({ tool: "browser_click", url: now })), sig, undefined, dec.takeover === "submit" ? where.present : undefined) : undefined;
         const monitor = kind === "computer" ? await where.monitor?.().catch(() => undefined) : undefined;
         const answer = ctx.handOver ? await ctx.handOver(takeoverQuestion(t, site ?? app ?? "this page", monitor), { wall: "login", site: site ?? app ?? "", browser: where.browser ?? "pane", takeover: dec.takeover, ...(step ? { step } : {}), ...(kind === "computer" && app ? { app } : {}), ...(monitor ? { monitor } : {}) }, watch).catch(() => "cancel") : undefined;
         d.log.add({ ...entry, decision: "deny", by: "policy", reason: `Take-over: ${dec.reason}${answer === undefined ? "" : ` (${answer})`}` });

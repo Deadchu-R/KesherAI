@@ -180,6 +180,39 @@ export function isSensitiveTitle(title: string | undefined): boolean {
   return !!title && (DESKTOP_LOGIN_TITLE.test(title) || DESKTOP_PAYMENT_TITLE.test(title));
 }
 
+/**
+ * The words on a control, without its type and ref: `button "Place order" (ref e7)` gives `Place order`.
+ *
+ * @param target - The control's label from the last read, snapshot or tree.
+ */
+export function controlName(target: string | undefined): string | undefined {
+  return /"([^"\n]+)"/.exec(target ?? "")?.[1]?.trim() || undefined;
+}
+
+/**
+ * JavaScript that tells whether a page still shows a button or link with this name: true, false, or null while the page
+ * loads. It only reads (no click, no focus), follows open shadow roots, and gives back nothing but the answer.
+ *
+ * @param name - The button's words ({@link controlName}).
+ */
+export function controlProbe(name: string): string {
+  return `((want) => {
+  if (document.readyState !== "complete") return null;
+  const norm = (s) => String(s || "").replace(/\\s+/g, " ").trim().toLowerCase();
+  const w = norm(want);
+  const roots = [document];
+  for (let i = 0; i < roots.length && i < 200; i++) {
+    for (const e of roots[i].querySelectorAll("*")) {
+      if (e.shadowRoot) roots.push(e.shadowRoot);
+      if (!e.matches("button,a,input[type=submit],input[type=button],input[type=image],[role=button],[role=link],[role=menuitem]")) continue;
+      if (!e.getClientRects().length) continue;
+      if ([e.getAttribute("aria-label"), e.innerText, e.tagName === "INPUT" ? e.value : "", e.title, e.getAttribute("alt")].some((t) => norm(t).includes(w))) return true;
+    }
+  }
+  return false;
+})(${JSON.stringify(name.slice(0, 60))})`;
+}
+
 /** Origin and path: a query or fragment changing is not the page moving on. */
 function pageKey(where: string): string {
   try {
@@ -192,17 +225,22 @@ function pageKey(where: string): string {
 
 /**
  * Auto-continue watch for a take-over card: polls where the user is (a page address or a window title) and resolves
- * `true` once it moved away from where the card started and is no longer a sensitive screen. Resolves `false` when the
- * card was answered first (the signal).
+ * `true` once it moved away from where the card started and is no longer a sensitive screen. A final button (pay,
+ * delete…) often leaves the address or title as it was, so with `present` the watch also ends when that button was seen
+ * and is then missing in two reads in a row (one read may fall between two drawings of the page). Resolves `false`
+ * when the card was answered first (the signal).
  *
  * @param peek - Reads the page address or window title now.
  * @param from - What it was when the card started.
  * @param sensitive - Whether a value is still a sensitive place (a sign-in or payment page, a sign-in window).
  * @param signal - Ends the watch.
  * @param pollMs - How often.
+ * @param present - Whether the button of the step is still there; undefined when that cannot be read now.
  */
-export async function watchMovedOn(peek: () => Promise<string | undefined>, from: string, sensitive: (now: string) => boolean, signal: AbortSignal, pollMs = 2500): Promise<boolean> {
+export async function watchMovedOn(peek: () => Promise<string | undefined>, from: string, sensitive: (now: string) => boolean, signal: AbortSignal, pollMs = 2500, present?: () => Promise<boolean | undefined>): Promise<boolean> {
   const start = pageKey(from);
+  let seen = false;
+  let missing = 0;
   while (!signal.aborted) {
     await new Promise<void>((r) => {
       const done = () => {
@@ -216,6 +254,11 @@ export async function watchMovedOn(peek: () => Promise<string | undefined>, from
     if (signal.aborted) return false;
     const now = await peek().catch(() => undefined);
     if (now && pageKey(now) !== start && !sensitive(now)) return true;
+    if (!present) continue;
+    const there = await present().catch(() => undefined);
+    if (there) seen = true;
+    missing = there === false && seen ? missing + 1 : 0;
+    if (missing >= 2 && !signal.aborted && !(now && sensitive(now))) return true;
   }
   return false;
 }

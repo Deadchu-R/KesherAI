@@ -16,6 +16,7 @@
  */
 import { redactBody, redactHeaders, redactUrl } from "./browser-safety.js";
 import { SecretFieldError, SIGN_IN_PROBE, type SignInMarkers } from "./browser-signin.js";
+import { controlProbe } from "./takeover.js";
 import { keyAllowedInSecretField, secretFieldOf, secretFieldRefusal, type SecretFieldKind } from "./secret-fields.js";
 
 /** A CDP connection to one page: commands, and every event. */
@@ -690,6 +691,19 @@ export class CdpPage {
     const r = (await this.t.send("Runtime.evaluate", { expression: SIGN_IN_PROBE, returnByValue: true, timeout: 3000 }).catch(() => undefined)) as { result?: { value?: unknown } } | undefined;
     const v = r?.result?.value as Partial<SignInMarkers> | undefined;
     return v && typeof v === "object" ? { password: v.password === true, otp: v.otp === true, captcha: v.captcha === true } : undefined;
+  }
+
+  /**
+   * Whether the page still shows a button or link with this name (the take-over card's auto-continue). Only reads.
+   *
+   * @param name - The button's words.
+   * @returns The answer, or `undefined` while a pop-up is open, the page loads or the read fails.
+   */
+  async hasControl(name: string): Promise<boolean | undefined> {
+    if (this.dialog) return undefined;
+    const r = (await this.t.send("Runtime.evaluate", { expression: controlProbe(name), returnByValue: true, timeout: 3000 }).catch(() => undefined)) as { result?: { value?: unknown } } | undefined;
+    const v = r?.result?.value;
+    return typeof v === "boolean" ? v : undefined;
   }
 
   /**

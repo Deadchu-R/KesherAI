@@ -318,3 +318,17 @@ test("browser bridge: the approval card names the browser that will really be us
   assert.match(await open().preview!({ url: "https://a.test/" }, ctx("look at a.test")), /in your browser/, "the setting");
   assert.match(await open().preview!({ url: "https://a.test/", browser: "pane" }, ctx("look at a.test")), /in KesherAI's browser/, "what the model named wins");
 });
+
+test("browser bridge: the take-over watch stays on the tab of the step when the user looks at another tab", async () => {
+  const b = new BrowserBridge();
+  let front = 7;
+  b.attach(
+    fakeSocket((m) => (m.action === "tabs" ? [{ id: 7, title: "x", url: "https://shop.example.com/cart", active: front === 7 }, { id: 8, title: "y", url: "https://news.example.com/", active: front === 8 }] : {})),
+    { browser: "Chrome" },
+  );
+  const click = browserTools(b).find((t) => t.spec.name === "browser_click")!;
+  const info = (click as unknown as Record<symbol, (i: Record<string, unknown>, c: unknown) => Promise<{ peek(): Promise<string | undefined> }>>)[Object.getOwnPropertySymbols(click)[0]!]!;
+  const w = await info({ ref: "2" }, { signal: new AbortController().signal });
+  front = 8;
+  assert.equal(await w.peek(), "https://shop.example.com/cart");
+});

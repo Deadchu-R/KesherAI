@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classifyDesktopTakeover, classifyTakeover, isFinalButton, isFinalTitle, isSensitiveTitle, takeoverResult, watchMovedOn } from "./takeover.js";
+import { runInNewContext } from "node:vm";
+import { classifyDesktopTakeover, classifyTakeover, isFinalButton, isFinalTitle, isSensitiveTitle, takeoverResult, watchMovedOn, controlName, controlProbe } from "./takeover.js";
 import { decideControl, type PolicyCall, type PolicySettings } from "./control-policy.js";
 
 test("takeover: a sign-in page pauses before any input, by host, path or a password field", () => {
@@ -117,4 +118,34 @@ test("take-over auto-continue: resolves when the page or window moves away from 
   const q = watchMovedOn(async () => "Sign in", "Sign in", isSensitiveTitle, ac2.signal, 5);
   setTimeout(() => ac2.abort(), 20);
   assert.equal(await q, false);
+});
+
+test("take-over auto-continue: a final button that is gone ends the wait on the same page; one missed read or a button never seen does not", async () => {
+  const run = async (reads: Array<boolean | undefined>, now: string | undefined = "https://shop.example/cart") => {
+    const ac = new AbortController();
+    let i = 0;
+    const p = watchMovedOn(async () => now, "https://shop.example/cart", (u) => /checkout/.test(u), ac.signal, 1, async () => {
+      if (i >= reads.length) ac.abort();
+      return reads[i++];
+    });
+    return p;
+  };
+  assert.equal(await run([true, false, false]), true);
+  assert.equal(await run([true, false, true, false, true]), false, "one missing read is a redraw");
+  assert.equal(await run([true, false, undefined, false]), false, "an unreadable page is not a missing button");
+  assert.equal(await run([false, false, false]), false, "a button this read cannot see proves nothing");
+  assert.equal(await run([true, false, false, false], "https://shop.example/checkout"), false, "still a payment page");
+  assert.equal(await run([true, false, false], undefined), true, "the user is in another app");
+});
+
+test("controlName and controlProbe: the button's words, passed as data", () => {
+  assert.equal(controlName('button "Place order" (ref e7)'), "Place order");
+  assert.equal(controlName("element 7"), undefined);
+  const js = controlProbe('x"); alert(1); ("');
+  assert.ok(js.endsWith('("x\\"); alert(1); (\\"")'), "the name stays inside its string");
+  const button = { matches: () => true, getClientRects: () => [1], getAttribute: () => null, innerText: " Place\n  order ", tagName: "BUTTON", title: "" };
+  const page = (readyState: string, list: unknown[]) => ({ document: { readyState, querySelectorAll: () => list } });
+  assert.equal(runInNewContext(controlProbe("Place order"), page("complete", [button])), true);
+  assert.equal(runInNewContext(controlProbe("Place order"), page("complete", [{ ...button, getClientRects: () => [] }])), false, "hidden");
+  assert.equal(runInNewContext(controlProbe("Place order"), page("loading", [])), null);
 });

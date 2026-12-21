@@ -1660,6 +1660,8 @@ export class ComputerControl {
       // A batch runs many steps after one gate check: read the window in front now, not the one seen last time, so a
       // sign-in or payment window pauses the whole batch.
       const live = Array.isArray(input.actions) ? await this.be.foreground().catch(() => undefined) : undefined;
+      const appKey = (name: string) => name.replace(/\.exe$/i, "").toLowerCase();
+      const startApp = appKey(r?.window.app ?? live?.app ?? fg?.app ?? "");
       const rect = r?.node.rect;
       const zoom = this.be.zoom?.bind(this.be);
       return {
@@ -1673,7 +1675,16 @@ export class ComputerControl {
           if (!fgr) return undefined;
           return monitorOfWindow(list, fgr.rect)?.index;
         },
-        peek: async () => (await this.be.foreground().catch(() => undefined))?.title,
+        // The title counts only while the same app is in front: the user opening KesherAI to read the card (or any
+        // other app) is not "the window moved on".
+        peek: async () => {
+          const now = await this.be.foreground().catch(() => undefined);
+          return now && appKey(now.app) === startApp ? now.title : undefined;
+        },
+        // The button itself, for a final step that keeps the window's title. Its own scope: the model's refs stay.
+        ...(r && uia && r.node.name
+          ? { present: async () => (await uia.call<{ met: boolean }>("wait", { scope: "takeover-watch", window: r.window.handle, name: r.node.name, type: r.node.type, gone: false, timeoutMs: 100 }, { timeoutMs: 10_000 })).met }
+          : {}),
         // The person took the mouse or keyboard during the run: the gate yields to them (human-yield.ts).
         human: () => this.humanActive(),
         humanResume: () => this.human.resume(),
