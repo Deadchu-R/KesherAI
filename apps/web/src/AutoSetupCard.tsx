@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
+import { kesherdLineText, type KesherdView } from "./kesherd-line";
 import type { AutoModelState, AutoSetupView } from "@kesher/shared";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -37,8 +38,8 @@ export function AutoSetupCard() {
   const [err, setErr] = useState("");
   /** The day rule: no local model loads on its own from 08:00 to 23:00; the last refusal says why a model is not loaded. */
   const [rules, setRules] = useState<{ noDayLoads: boolean; lastRefusal?: { at: number; text: string } } | null>(null);
-  /** kesherd (docs/KESHERD.md): whether the health page asks a running kesherd for its version (off by default). */
-  const [kesherd, setKesherd] = useState<{ enabled: boolean; line: string } | null>(null);
+  /** kesherd (docs/KESHERD.md): the app starts it (when its program is there) and the health page shows its version (off by default). */
+  const [kesherd, setKesherd] = useState<KesherdView | null>(null);
   useEffect(() => {
     let alive = true;
     void api<AutoSetupView>("/api/engines/auto-setup").then((x) => alive && setV(x), () => undefined);
@@ -79,8 +80,8 @@ export function AutoSetupCard() {
       {kesherd && (
         <label className="row small" data-testid="kesherd-enabled">
           <input type="checkbox" checked={kesherd.enabled} onChange={(e) => api<NonNullable<typeof kesherd>>("/api/kesherd", { method: "PUT", body: { enabled: e.target.checked } }).then(setKesherd, (x: unknown) => setErr(x instanceof Error ? x.message : String(x)))} />
-          <span dir="auto">{L("לבדוק את kesherd (שירות ה-Rust הניסיוני) בדף בריאות המחשב; KesherAI לא מפעיל אותו", "Check kesherd (the experimental Rust service) on the PC health page; KesherAI does not start it")}</span>
-          {kesherd.enabled && <span className="pill small" dir="ltr">{kesherd.line}</span>}
+          <span dir="auto">{L("להפעיל את kesherd (שירות ה-Rust הניסיוני) כשהוא מותקן, ולהראות אותו בדף בריאות המחשב", "Start kesherd (the experimental Rust service) when it is installed, and show it on the PC health page")}</span>
+          {kesherd.enabled && <span className="pill small" dir="ltr">{kesherdLineText(kesherd, L)}</span>}
         </label>
       )}
       {rules?.lastRefusal && <p className="small muted" dir="auto" role="status" data-testid="load-refusal">{L("טעינה אחרונה שנדחתה: ", "Last load refused: ")}{rules.lastRefusal.text}</p>}

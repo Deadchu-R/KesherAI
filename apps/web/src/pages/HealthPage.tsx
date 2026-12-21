@@ -17,6 +17,7 @@ import { AppMemoryCard } from "../AppMemoryCard";
 import { CheckpointsSection } from "../CheckpointsSection";
 import { DataDriveSection } from "../DataDriveSection";
 import { DiskManager } from "../DiskManager";
+import { kesherdLineText, type KesherdView } from "../kesherd-line";
 import { EngineDiagnosticsCard } from "../EngineDiagnosticsCard";
 import type { HealthSnapshot } from "../health-glance";
 import { Segmented } from "../ui/Segmented";
@@ -87,7 +88,7 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
   const [appVersion, setAppVersion] = useState("");
   const [faults, setFaults] = useState<Array<{ at: string; kind: string; where: string; message: string }>>([]);
   /** kesherd (docs/KESHERD.md): one line, only when Settings › Computer turned the probe on. */
-  const [kesherd, setKesherd] = useState<{ enabled: boolean; line: string } | null>(null);
+  const [kesherd, setKesherd] = useState<KesherdView | null>(null);
   const load = (fresh = false) => {
     setBusy(true);
     void api<{ reading: Reading; items: Item[]; live?: Live }>(`/api/pc-health?lang=${getLocale()}${fresh ? "&fresh=1" : ""}`)
@@ -282,7 +283,7 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
               <p className="muted small">{L("בצ'אט שנכשל יש כפתור \"🔎 חקור\", והמודל יכול לבדוק את התקלות האלה בעצמו.", "A chat that failed has a \"🔎 Investigate\" button; the model can look into these faults itself.")}</p>
             </details>
           )}
-          {kesherd?.enabled && <p className="card small" dir="ltr" role="status" data-testid="kesherd-line">{kesherd.line}</p>}
+          {kesherd?.enabled && <p className="card small" dir="ltr" role="status" data-testid="kesherd-line">{kesherdLineText(kesherd, L)}</p>}
           {r.startup.length > 0 && (
             <details className="card">
               <summary>{L(`${r.startup.length} תוכנות שעולות עם המחשב`, `${r.startup.length} programs start with the computer`)}</summary>
