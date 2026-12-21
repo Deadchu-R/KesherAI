@@ -1,0 +1,87 @@
+{
+ "group": "צ'אט · Chat",
+ "mocks": [
+  {
+   "url": "**/api/conversations/c11",
+   "method": "GET",
+   "json": {
+    "id": "c11",
+    "projectId": null,
+    "title": "סצנה חיה של רחוב",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": { "$ago": "30m" },
+    "updatedAt": { "$ago": "2m" },
+    "messageCount": 4,
+    "session": {
+     "id": "c11",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     { "seq": 1, "at": { "$ago": "10m" }, "type": "user", "text": "תכין סצנה חיה מהתמונה של הרחוב, עם שעה ביום ומזג אוויר" },
+     { "seq": 2, "at": { "$ago": "9m" }, "type": "tool_call", "callId": "s1", "name": "write_file", "input": { "path": "scenes/street.scene.json" } },
+     { "seq": 3, "at": { "$ago": "8m" }, "type": "tool_result", "callId": "s1", "name": "write_file", "ok": true, "output": "Wrote scenes/street.scene.json" },
+     { "seq": 4, "at": { "$ago": "7m" }, "type": "assistant", "turn": 1, "text": "הסצנה מוכנת: אפשר להזיז את השמש ולהחליף מזג אוויר." }
+    ]
+   }
+  },
+  { "url": "**/api/conversations/c11/events*", "body": ": hi\n\n", "contentType": "text/event-stream" },
+  {
+   "url": "**/api/conversations/c11/files/download*scene.json*",
+   "json": { "name": "street", "image": "street.png", "timeOfDay": 18, "weather": "clear" }
+  },
+  {
+   "url": "**/api/conversations/c11/files/download*street.png*",
+   "bodyBase64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+   "contentType": "image/png"
+  },
+  {
+   "url": "**/api/conversations/c11/files",
+   "method": "GET",
+   "json": {
+    "folder": "/work/street",
+    "files": [
+     { "path": "scenes/street.scene.json", "size": 120, "modifiedAt": "2026-12-21T10:00:00Z" },
+     { "path": "scenes/street.png", "size": 70, "modifiedAt": "2026-12-21T10:00:00Z" }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "LiveScenePanel",
+   "title": "סצנה חיה בצ'אט: כרטיס \"פתיחה\", ופאנל עם תמונה מוארת בשמש, סרגל שעה, הפעלת יום, מזג אוויר ו-WebGPU",
+   "titleEn": "Live scene in chat: an Open card, then a panel with a sun-lit picture, time slider, play the day, weather and WebGPU",
+   "route": "#/c/c11",
+   "viewports": ["desktop", "phone"],
+   "height": { "desktop": 820, "phone": 844 },
+   "steps": [
+    { "wait": ".live-scene-card" },
+    { "click": ".live-scene-card" },
+    { "wait": ".live-scene-controls" }
+   ]
+  },
+  {
+   "id": "LiveScenePanelRain",
+   "title": "סצנה חיה בצ'אט: מזג אוויר גשם בשעת ערב; במכשיר בלי WebGPU מוצגת תמונה סטטית עם הערה",
+   "titleEn": "Live scene in chat: rain at evening; on a device without WebGPU a still picture shows with a note",
+   "route": "#/c/c11",
+   "viewports": ["desktop", "phone"],
+   "height": { "desktop": 820, "phone": 844 },
+   "steps": [
+    { "wait": ".live-scene-card" },
+    { "click": ".live-scene-card" },
+    { "wait": ".live-scene-weather .chip" },
+    { "click": ".live-scene-weather .chip:nth-child(3)" }
+   ]
+  }
+ ]
+}
