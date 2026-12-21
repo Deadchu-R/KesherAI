@@ -1763,6 +1763,7 @@ The 29.11 scan already covered 9c04349..6b276393; this one read 6b276393..origin
 ### Picture: game-texture tools (c-01 Phase 3, X-5)
 - ✅ 14.12 Three pure texture functions in `packages/core/src/texture-tools.ts`: `makeSeamlessTile` (offset-and-blend method, tiles without seam), `sobelNormalMap` (3×3 Sobel with wrapping edges, unit-length normals), `packOrm` (R=AO, G=roughness, B=metallic, missing channels default white). Tests in `texture-denoise.test.ts` (12 pass). Typecheck and lint clean.
 - ⬜ IC-Light ComfyUI flow (AGY): foreground-conditioned relighting node (`kijai/ComfyUI-IC-Light`), tool spec, output into Unity. Not started; waiting for AGY assignment.
+  - IC-Light needs a relighting model (not built here); texture tools makeSeamless / sobelNormal / packOrm are pure library functions in packages/shared/src/texture-tools.ts (r-20261220-98), not yet wired into the picture editor or a chat tool (existing `texture_denoise` module in packages/core/src/texture-tools.ts has older seamless / Sobel / ORM helpers).
 
 ### Observation masking and duplicate-read pruning (CH-3)
 - ✅ 19.12 Already done, nothing changed: `pruneToolOutputs` in `packages/agent/src/budget.ts` (`supersededReads` marks earlier reads of the same file; command outputs older than 2 turns become one summary line, recoverable with `tool_output`); tests in `budget.test.ts`; `prunedChars` feeds the session status in `session.ts`. Left: nothing.
