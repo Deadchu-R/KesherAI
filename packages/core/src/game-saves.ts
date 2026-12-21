@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
 import { join } from "node:path";
 
 /** A tracked game: its process name and the folder holding its save files. */
@@ -97,11 +98,18 @@ export class GameSaveStore {
   async snapshot(profile: GameSaveProfile, now = new Date()): Promise<SnapshotManifest> {
     const stamp = now.toISOString().replace(/[:.]/g, "-");
     const dest = join(this.root, "snapshots", profile.id, stamp);
-    await cp(profile.saveDir, join(dest, "files"), { recursive: true });
-    // Hash the copy, not the live folder, so the hash matches what was stored.
-    const { sha256, fileCount } = await hashFolder(join(dest, "files"));
-    const manifest: SnapshotManifest = { profileId: profile.id, createdAt: now.toISOString(), sha256, fileCount };
-    await writeFile(join(dest, "manifest.json"), JSON.stringify(manifest, null, 2));
+    let manifest: SnapshotManifest;
+    try {
+      await cp(profile.saveDir, join(dest, "files"), { recursive: true });
+      // Hash the copy, not the live folder, so the hash matches what was stored.
+      const { sha256, fileCount } = await hashFolder(join(dest, "files"));
+      manifest = { profileId: profile.id, createdAt: now.toISOString(), sha256, fileCount };
+      await writeFile(join(dest, "manifest.json"), JSON.stringify(manifest, null, 2));
+    } catch (e) {
+      // Never leave a half-written snapshot that would count against the rolling limit.
+      await rm(dest, { recursive: true, force: true });
+      throw e;
+    }
     const names = (await readdir(join(this.root, "snapshots", profile.id))).sort();
     for (const old of names.slice(0, Math.max(0, names.length - profile.keep))) {
       await rm(join(this.root, "snapshots", profile.id, old), { recursive: true, force: true });
@@ -163,6 +171,20 @@ export class GameExitWatcher {
     for (const t of this.timers.values()) clearTimeout(t);
     this.timers.clear();
   }
+}
+
+/** Names of the running processes (Windows: tasklist; elsewhere: ps). Read only. */
+export function listRunningProcesses(): Promise<string[]> {
+  const win = process.platform === "win32";
+  const cmd = win ? "tasklist" : "ps";
+  const args = win ? ["/fo", "csv", "/nh"] : ["-A", "-o", "comm="];
+  return new Promise((resolve, reject) => {
+    execFile(cmd, args, { windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (err, out) => {
+      if (err) return reject(err);
+      const lines = out.split(/\r?\n/).filter(Boolean);
+      resolve(win ? lines.map((l) => (l.split('","')[0] ?? "").replace(/^"/, "")) : lines.map((l) => (l.trim().split("/").pop() ?? "")));
+    });
+  });
 }
 
 /** True if `dir` exists and is a folder. */
