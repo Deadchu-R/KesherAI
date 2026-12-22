@@ -8,6 +8,7 @@
  * still goes through the safety gate and its approval card.
  */
 import type { VisionModel } from "@kesher/shared";
+import { layoutHash, type LayoutActionCache } from "./layout-cache.js";
 
 /** A rectangle: x, y, width, height. */
 export type Rect = [number, number, number, number];
@@ -199,7 +200,11 @@ export class VisionGrounder {
    * @param chat - Runs the model.
    * @param now - The clock (tests).
    */
-  constructor(private readonly chat: VisionChat, private readonly now: () => number = Date.now) {}
+  constructor(
+    private readonly chat: VisionChat,
+    private readonly now: () => number = Date.now,
+    private readonly cache?: LayoutActionCache,
+  ) {}
 
   /**
    * Finds one thing on a picture.
@@ -212,12 +217,19 @@ export class VisionGrounder {
   ground(model: VisionModel, req: { png: Buffer; width: number; height: number; query: string; signal?: AbortSignal }): Promise<GroundResult> {
     const run = async (): Promise<GroundResult> => {
       const started = this.now();
+      const layout = this.cache ? layoutHash(req.png, req.width, req.height) : undefined;
+      const key = `${model.id}|${req.query}`;
+      if (this.cache && layout) {
+        const hit = this.cache.get(layout, key);
+        if (hit) return { found: true, x: hit.x, y: hit.y, ...(hit.box ? { box: hit.box } : {}), confidence: 1, ms: this.now() - started, model: "layout-cache" };
+      }
       const prompt = groundPrompt(model, req.query);
       const answer = await this.chat({ model, png: req.png, user: prompt.user, ...(prompt.system ? { system: prompt.system } : {}), ...(req.signal ? { signal: req.signal } : {}) });
       const ms = this.now() - started;
       const p = parseGround(answer.text, model, req.width, req.height);
       if ("none" in p) return { found: false, why: p.none, ms, model: model.id };
       const confidence = confidenceOf(answer.tokens);
+      if (this.cache && layout && confidence !== undefined && confidence >= UNSURE) this.cache.set(layout, key, { x: p.x, y: p.y, ...(p.box ? { box: p.box } : {}) });
       return { found: true, x: p.x, y: p.y, ...(p.box ? { box: p.box } : {}), ...(confidence !== undefined ? { confidence } : {}), ms, model: model.id };
     };
     const next = this.queue.then(run, run);
