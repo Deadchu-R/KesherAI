@@ -23,7 +23,7 @@
     splitS: "פיצול", trimS: "התחלה", trimE: "סוף", deleteS: "מחיקה", playS: "נגן",
     toChatH: "שליחה לצ'אט", toChatMsg: "הודעה איתו (לא חובה)", cancel: "ביטול", send: "שלח", keysH: "קיצורים (כמו ב-Premiere וב-CapCut)", close: "סגור",
     withCaptions: "כתוביות מהתמלול (קובץ srt. לצידו)", transcriptH: "תמלול", transcribe: "תמלל", transcriptHint: "לחיצה על שורה מעבירה אליה; ✂ חותך מהווידאו את מה שנאמר בה. Whisper רץ במחשב שלך.", wordsS: "קליפ",
-    transcribing: "מתמלל במחשב… (whisper)", burnCaptions: "וגם לצרוב אותן בתמונה (לטלפונים ולרשתות)", capSize: "גודל כתוביות", capS: "קטן", capM: "בינוני", capL: "גדול", capColor: "צבע", capWhite: "לבן", capYellow: "צהוב", capCyan: "תכלת", capGreen: "ירוק", capPos: "מיקום", capBottom: "למטה", capMiddle: "באמצע", capTop: "למעלה", capBox: "תיבה כהה מאחור", capKaraoke: "הדגשת כל מילה כשאומרים אותה", capKaraokeNo: "בתמלול הזה אין זמנים למילים, ולכן הכתוביות ייצרבו רגילות.", capKaraokeYes: "יש זמני מילים: המילה שנאמרת תודגש בצהוב (בלבן על קו צהוב).", capSample: "ככה ייראו הכתוביות", shape: "צורה", shapeKeep: "כמו שהיא", shape916: "9:16 (טלפון, רילס, טיקטוק)", shape11: "1:1 (ריבוע)", shape45: "4:5 (פוסט באינסטגרם)", shape169: "16:9 (רחב)", transHint: "נראה בנגן בכל חיתוך, וגם בייצוא", between: "בין הקליפים", tCut: "חיתוך", intoL: "כניסה לקליפ", intoAll: "כמו בין כל הקליפים", tDip: "דהייה לשחור", tDissolve: "המסה", tFade: "מעבר הדרגתי", tWhite: "דרך לבן", tSlide: "החלקה", tWipe: "ניגוב", tCircle: "עיגול", tZoom: "זום פנימה", tPixel: "פיקסלים", dup: "⧉ שכפול", kDup: "שכפול הקליפ", outSize: "גודל", sizeKeep: "כמו שהוא", outQuality: "איכות", qHigh: "גבוהה", qNormal: "רגילה", qSmall: "קובץ קטן", scenes: "🎬 פיצול במעברי שוט", findingScenes: "מחפש מעברי שוט… (FFmpeg במחשב)", noScenes: "לא נמצאו מעברי שוט", scenesDone: (n) => `פוצל ב-${n} מעברי שוט`, quietCut: "🔇 חיתוך שקטים (לפי עוצמת הקול)", findingQuiet: "מחפש קטעים שקטים… (FFmpeg במחשב)", noQuiet: "אין קטעים שקטים ארוכים", quietDone: (n) => `נחתכו ${n} קטעים שקטים`, quietMarked: (n) => `סומנו ${n} קטעים שקטים`, quietSel: (n) => `מחק ${n} מסומנים`, quietAll: "סמן הכל", quietNone: "בטל סימון", quietClear: "נקה סימונים", quietDel: "מחק קטע שקט", quietTog: "סמן / בטל סימון", quietHint: "הקטעים השקטים מסומנים בציר הזמן. הקש על קטע כדי לסמן או לבטל, ומחק את מה שנשאר מסומן.", silences: (n) => `סמן ${n} שתיקות ארוכות`, noSilences: "אין שתיקות ארוכות",
+    transcribing: "מתמלל במחשב… (whisper)", burnCaptions: "וגם לצרוב אותן בתמונה (לטלפונים ולרשתות)", capSize: "גודל כתוביות", capS: "קטן", capM: "בינוני", capL: "גדול", capColor: "צבע", capWhite: "לבן", capYellow: "צהוב", capCyan: "תכלת", capGreen: "ירוק", capPos: "מיקום", capBottom: "למטה", capMiddle: "באמצע", capTop: "למעלה", capBox: "תיבה כהה מאחור", capKaraoke: "הדגשת כל מילה כשאומרים אותה", capKaraokeNo: "בתמלול הזה אין זמנים למילים, ולכן הכתוביות ייצרבו רגילות.", capKaraokeYes: "יש זמני מילים: המילה שנאמרת תודגש בצהוב (בלבן על קו צהוב).", capSample: "ככה ייראו הכתוביות", shape: "צורה", shapeKeep: "כמו שהיא", shape916: "9:16 (טלפון, רילס, טיקטוק)", shape11: "1:1 (ריבוע)", shape45: "4:5 (פוסט באינסטגרם)", shape169: "16:9 (רחב)", transHint: "נראה בנגן בכל חיתוך, וגם בייצוא", between: "בין הקליפים", tCut: "חיתוך", intoL: "כניסה לקליפ", intoAll: "כמו בין כל הקליפים", tDip: "דהייה לשחור", tDissolve: "המסה", tFade: "מעבר הדרגתי", tWhite: "דרך לבן", tSlide: "החלקה", tWipe: "ניגוב", tCircle: "עיגול", tZoom: "זום פנימה", tPixel: "פיקסלים", dup: "⧉ שכפול", kDup: "שכפול הקליפ", outSize: "גודל", sizeKeep: "כמו שהוא", outQuality: "איכות", qHigh: "גבוהה", qNormal: "רגילה", qSmall: "קובץ קטן", scenes: "🎬 פיצול במעברי שוט", findingScenes: "מחפש מעברי שוט… (FFmpeg במחשב)", noScenes: "לא נמצאו מעברי שוט", scenesDone: (n) => `פוצל ב-${n} מעברי שוט`, quietCut: "🔇 חיתוך שקטים (לפי עוצמת הקול)", findingQuiet: "מחפש קטעים שקטים… (FFmpeg במחשב)", noQuiet: "אין קטעים שקטים ארוכים", quietDone: (n) => `נחתכו ${n} קטעים שקטים`, quietMarked: (n) => `סומנו ${n} קטעים שקטים`, quietSel: (n) => `מחק ${n} מסומנים`, quietAll: "סמן הכל", quietNone: "בטל סימון", quietClear: "נקה סימונים", quietDel: "מחק קטע שקט", quietTog: "סמן / בטל סימון", quietHint: "הקטעים השקטים מסומנים בציר הזמן. הקש על קטע כדי לסמן או לבטל, ומחק את מה שנשאר מסומן.", silences: (n) => `סמן ${n} שתיקות ארוכות`, fillers: (n) => `סמן ${n} מילות מילוי (אה, אמ)`, noFillers: "לא נמצאו מילות מילוי (צריך תמלול עם זמני מילים)", fillersMarked: (n) => `סומנו ${n} מילות מילוי`, noSilences: "אין שתיקות ארוכות",
     soundTrack: "סאונד", newSound: "סאונד חדש", openingSound: "מוציא את הסאונד לעורך הסאונד…", dbl: "לחיצה כפולה: עריכה בעורך הסאונד (כלי נגינה, קולות…)", replaced: "הסאונד הוחלף מעורך הסאונד",
     voiceH: "ניקוי קול", voiceNoise: "רעש רקע", vOff: "כבוי", vLight: "קל", vStrong: "חזק", voiceRumble: "חיתוך רעש נמוך (המהום)", voiceLevel: "איזון עוצמת הקול", voiceDeess: "ריכוך צלילי ס' חדים", voiceNote: "נשמע בייצוא, לא בנגן.",
     cropH: "יישור וחיתוך", cropAngle: "זווית", cropS0: "הכול", cropL: "שמאל", cropT: "למעלה", cropR: "ימין", cropB: "למטה", cropFit: "מלא, בלי פינות ריקות", cropDrag: "גרירה על התמונה",
@@ -625,6 +625,12 @@
     b.hidden = !parts.length;
     b.disabled = !quiet.length;
     b.textContent = quiet.length ? (he ? HE.silences(quiet.length) : `Mark ${quiet.length} long silences`) : T("noSilences", "No long silences");
+    // Filler words (um, uh, אה, אמ) from the word times: marked like the quiet parts.
+    const fill = window.KFillers.ranges(parts).filter(([a, c]) => kept(a, c));
+    const f = $("fillers");
+    f.hidden = !parts.length;
+    f.disabled = !fill.length;
+    f.textContent = fill.length ? (he ? HE.fillers(fill.length) : `Mark ${fill.length} filler words (um, uh)`) : (he ? HE.noFillers : "No filler words found (needs a transcript with word times)");
   }
   // The transcript's pauses are MARKED like the sound-level ones (quiet.js); the user deletes them from the list or the timeline.
   $("silences").onclick = () => {
@@ -636,6 +642,16 @@
     nextMark += quiet.length;
     render();
     msg(he ? HE.quietMarked(added) : `Marked ${added} quiet stretches`);
+  };
+  $("fillers").onclick = () => {
+    const fill = window.KFillers.ranges(parts).filter(([a, c]) => kept(a, c));
+    if (!fill.length) return;
+    const before = quietMarks.length;
+    quietMarks = Q.merge(quietMarks, fill, nextMark);
+    const added = quietMarks.length - before;
+    nextMark += fill.length;
+    render();
+    msg(he ? HE.fillersMarked(added) : `Marked ${added} filler words`);
   };
   // ---------- the quiet parts: marked first, deleted by the user (select / deselect each, delete one or the selected) ----------
   const Q = window.KQuiet;
