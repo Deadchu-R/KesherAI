@@ -1,0 +1,19 @@
+# kesher-vault: the encrypted career vault for the job-search side app. SQLite + SQLCipher (bundled), FTS5 for text
+# search, sqlite-vec for embeddings, Argon2id for the key. A standalone workspace on purpose: it has crates.io
+# dependencies, kesherd's workspace has none (apps/kesherd/Cargo.toml).
+[workspace]
+
+[package]
+name = "kesher-vault"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "Encrypted career vault: SQLCipher + FTS5 + sqlite-vec schema and Argon2id key derivation."
+
+[dependencies]
+rusqlite = { version = "0.32", features = ["bundled-sqlcipher-vendored-openssl"] }
+argon2 = "0.5"
+sqlite-vec = "0.1"
+zeroize = "1"
+getrandom = "0.2"
