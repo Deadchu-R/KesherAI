@@ -39,7 +39,7 @@ The KesherAI agent: a tool-calling loop with file and terminal tools, permission
 - `shell.ts`: Character budget for tool output the model sees. [MAX_OUTPUT, ShellResult, ShellDetach]
 - `system-tools.ts`: Tools that reach beyond the project folder: what is installed on this computer, installing… [INSTALLABLE, installCommand, checkToolsTool]
 - `taint.ts`: The two-axis taint lattice and the tool classification registry (r-20261205-142). [INTEGRITY, Integrity, CONFIDENTIALITY]
-- `tools.ts`: What a tool returns. [ToolOutput, ToolContext, GateInfo]
+- `tools.ts`: What a tool returns. [ToolOutput, FastSearch, ToolContext]
 - `turn-shape.ts`: The shape of a chat turn, like Claude's (Roee 27.11, "usability just like Claude"): one short… [TURN_SHAPE_PROMPT, DEFAULT_SHORT_LINES, stripCode]
 - `unreal-cpp-check.ts`: Checks Unreal C++ for the mistakes models make most, without building… [unrealCppProblems, checkUnrealFolder]
 - `web-search.ts`: Web search with fallbacks. [SearchHit, SearchAsk, SearchBackend]
@@ -55,7 +55,7 @@ Kesher Companion: a tiny tray program that keeps KesherAI running and updated, a
 
 The local KesherAI server: model registry, chat and image routes, downloads, plugins, skills, remote access and an OpenAI-compatible API.
 
-- `src/`: 910 source files; folders: chat-checks/ (5), gate/ (9), routes/ (157), server/ (19), travel/ (23)
+- `src/`: 911 source files; folders: chat-checks/ (5), gate/ (9), routes/ (157), server/ (19), travel/ (23)
 - `index.ts`: `@kesher/core` — the local server every KesherAI client talks to.
 - name groups: unity* (21), chat* (19), model* (18), disk* (16), video* (16), design* (15), inbox* (14), claude* (13), research* (13), game* (12), unreal* (12), image* (9), mcp* (9), task* (9), plugin* (8), browser* (7), engine* (7), gemini* (7), godot* (7), hub* (7), log* (7), comfy* (6), control* (6), cpu* (6), heavy* (6)
 - `routes/`: HTTP routes, one file per area (listed below)
