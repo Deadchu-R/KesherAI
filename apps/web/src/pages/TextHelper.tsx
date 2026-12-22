@@ -118,7 +118,7 @@ export function TextHelper({ hash }: { hash: string }) {
           {cut && <p className="muted small">{L("הטקסט קוצר ל-20,000 תווים", "The text was cut to 20,000 characters")}</p>}
         </>
       ) : (
-        <p className="muted small">{L("לא נבחר טקסט. סמנו טקסט בכל אפליקציה ולחצו Ctrl+Alt+K. אפשר גם לשאול כאן.", "No text was selected. Select text in any app and press Ctrl+Alt+K. You can also ask here.")}</p>
+        <p className="muted small">{L("לא נבחר טקסט. סמן טקסט בכל אפליקציה ולחץ Ctrl+Alt+K. אפשר גם לשאול כאן.", "No text was selected. Select text in any app and press Ctrl+Alt+K. You can also ask here.")}</p>
       )}
       {t && (
         <div className="text-actions">

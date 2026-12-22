@@ -32,7 +32,7 @@ export function loadReasonText(r: LoadReason | undefined, now = Date.now()): str
   const why: Record<LoadReason["kind"], string> = {
     chosen: L("נבחר בדף המודלים או דרך ה-API", "chosen on the Models page or through the API"),
     chat: r.chats?.length ? L(`צ׳אט ביקש אותו: "${r.chats.join('", "')}"`, `a chat needed it: "${r.chats.join('", "')}"`) : L("צ׳אט ביקש אותו", "a chat needed it"),
-    request: L("בקשה ברקע (כותרת, דוח, צינור או הטלפון)", "a request in the background (a title, a report, a pipeline or the phone)"),
+    request: L("בקשה ברקע (כותרת, דוח, תהליך או הטלפון)", "a request in the background (a title, a report, a pipeline or the phone)"),
     startup: L("המודל האחרון, בהפעלה", "the last model, at start-up"),
     settings: L("טעינה מחדש אחרי שינוי הגדרות", "reloaded after a settings change"),
     update: L("חזר אחרי עדכון", "back after an update"),

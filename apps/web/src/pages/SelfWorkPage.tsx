@@ -28,10 +28,10 @@ export function SelfWorkPage() {
         <>
           <p className="muted small" dir="ltr">{folder}</p>
           <SelfWorkPanel folder={folder} startOpen />
-          <p className="muted small"><a href="#/code">{L("לפרויקט אחר: בחרו תיקייה בדף הקוד", "Another project: pick a folder on the Code page")}</a></p>
+          <p className="muted small"><a href="#/code">{L("לפרויקט אחר: בחר תיקייה בדף הקוד", "Another project: pick a folder on the Code page")}</a></p>
         </>
       ) : (
-        <p className="muted">{L("עוד לא נבחר פרויקט. בדף הקוד בחרו את תיקיית הפרויקט, ואז חזרו לכאן.", "No project yet. Pick the project's folder on the Code page, then come back here.")} <a href="#/code">{L("לדף הקוד", "To the Code page")}</a></p>
+        <p className="muted">{L("עוד לא נבחר פרויקט. בדף הקוד בחר את תיקיית הפרויקט, ואז חזור לכאן.", "No project yet. Pick the project's folder on the Code page, then come back here.")} <a href="#/code">{L("לדף הקוד", "To the Code page")}</a></p>
       )}
     </div>
   );

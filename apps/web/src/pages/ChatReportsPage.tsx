@@ -182,7 +182,7 @@ function NewReport({ onMade }: { onMade: (id: string) => void }) {
         <>
           <h2>{L("על מה הצ'אט?", "What is the chat?")}</h2>
           {KINDS.map(([k, he, en]) => opt(kind === k, <>{KIND_ICONS[k]} {L(he, en)}</>, () => { setKind(k); go(2); }))}
-          <button type="button" className="link small" onClick={() => setImporting(true)}>{L("יש לך כבר דוח מ-What Brandon Thinks? ייבא אותו", "Already have a report from What Brandon Thinks? Import it")}</button>
+          <button type="button" className="link small" onClick={() => setImporting(true)}>{L("ייבוא דוח מ-What Brandon Thinks", "Import from What Brandon Thinks")}</button>
         </>
       )}
       {step === 2 && (
@@ -280,7 +280,7 @@ function ImportBrandon({ onMade, onBack }: { onMade: (id: string) => void; onBac
     <section className="card stack">
       <h2>{L("ייבוא דוח מ-What Brandon Thinks", "Import a report from What Brandon Thinks")}</h2>
       <div className="row wrap" role="radiogroup">{([["url", "קישור לדוח", "The report's link"], ["pdf", "PDF", "PDF"], ["text", "הדבקת טקסט", "Paste its text"]] as const).map(([v, he, en]) => <button key={v} type="button" role="radio" aria-checked={how === v} className={`chip${how === v ? " on" : ""}`} onClick={() => setHow(v)}>{L(he, en)}</button>)}</div>
-      {how === "url" && <><input dir="ltr" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.whatbrandonthinks.com/…" aria-label={L("הקישור לדוח", "The report's link")} /><p className="muted small">{L("קשר פותח את הדוח בדפדפן הפנימי שלו (עם החשבון שלך שם), קורא אותו ומסדר אותו כאן.", "KesherAI opens the report in its own browser (with your sign-in there), reads it and lays it out here.")}</p><button type="button" className="primary" disabled={busy || !/^https:\/\//.test(url)} onClick={() => void send({ url })}>{busy ? L("מייבא…", "Importing…") : L("ייבא", "Import")}</button></>}
+      {how === "url" && <><input dir="ltr" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.whatbrandonthinks.com/…" aria-label={L("הקישור לדוח", "The report's link")} /><p className="muted small">{L("KesherAI פותח את הדוח בדפדפן הפנימי שלו (עם החשבון שלך שם), קורא אותו ומסדר אותו כאן.", "KesherAI opens the report in its own browser (with your sign-in there), reads it and lays it out here.")}</p><button type="button" className="primary" disabled={busy || !/^https:\/\//.test(url)} onClick={() => void send({ url })}>{busy ? L("מייבא…", "Importing…") : L("ייבא", "Import")}</button></>}
       {how === "pdf" && <><p className="muted small">{L("בדף הדוח: הדפס ← שמור כ-PDF, ואז בחר את הקובץ.", "On the report's page: Print → Save as PDF, then choose the file.")}</p><button type="button" className="primary" disabled={busy} onClick={() => pdfInput.current?.click()}>{busy ? L("מייבא…", "Importing…") : L("בחר PDF", "Choose the PDF")}</button><input ref={pdfInput} type="file" hidden accept="application/pdf,.pdf" onChange={(e) => e.target.files?.[0] && void pdf(e.target.files[0])} /></>}
       {how === "text" && <><textarea rows={8} value={textIn} onChange={(e) => setTextIn(e.target.value)} placeholder={L("הדבק כאן את כל הטקסט של הדוח", "Paste the report's whole text here")} /><button type="button" className="primary" disabled={busy || textIn.trim().length < 200} onClick={() => void send({ text: textIn })}>{busy ? L("מייבא…", "Importing…") : L("ייבא", "Import")}</button></>}
       <p className="muted small">{L("אחר כך אפשר להוסיף את הצ'אט עצמו, כדי לבדוק ציטוטים, לשאול ולעדכן.", "Later you can add the chat itself, to check quotes, ask and update.")}</p>
@@ -452,7 +452,7 @@ function ReportView({ id, onGone }: { id: string; onGone: () => void }) {
             : n.longestStreak > 1 && <div className="cr-card navy"><h3>{L("הרצף הכי ארוך", "The longest streak")}</h3><p className="cr-big">{n.longestStreak} {L("ימים", "days")}<small>{L("ברצף בלי יום שקט", "in a row without a quiet day")}</small></p></div>}
         </div>
       )}
-      {(emojis.length > 0 || laughs > 0) && <div className="cr-card mint w2"><h3>{L("האמוג'ים שלכם", "Your emojis")}</h3>{emojis.length > 0 && <div className="cr-emojis">{emojis.join(" ")}</div>}{laughs > 0 && <p className="cr-note">{L(`צחקתם ${laughs.toLocaleString()} פעמים בכתב.`, `You laughed in writing ${laughs.toLocaleString()} times.`)}</p>}{n.topWords.length > 0 && <p className="muted small" dir="auto">{L("מילים שחוזרות: ", "Words that come back: ")}{n.topWords.slice(0, 8).join(" · ")}</p>}</div>}
+      {(emojis.length > 0 || laughs > 0) && <div className="cr-card mint w2"><h3>{L("האימוג'ים שלכם", "Your emojis")}</h3>{emojis.length > 0 && <div className="cr-emojis">{emojis.join(" ")}</div>}{laughs > 0 && <p className="cr-note">{L(`צחקתם ${laughs.toLocaleString()} פעמים בכתב.`, `You laughed in writing ${laughs.toLocaleString()} times.`)}</p>}{n.topWords.length > 0 && <p className="muted small" dir="auto">{L("מילים שחוזרות: ", "Words that come back: ")}{n.topWords.slice(0, 8).join(" · ")}</p>}</div>}
 </> },
     { id: "reads", name: ["הקריאות שלי", "My reads"], has: !!rep && (rep.scores.length > 0 || rep.roles.length > 0) || prizes.length > 0, body: <>
       {rep && rep.scores.length > 0 && (
@@ -518,7 +518,7 @@ function ReportView({ id, onGone }: { id: string; onGone: () => void }) {
             </div>
           )}
           <h3>{L("שאלות מנחות", "Guiding questions")}</h3>
-          <p className="muted small">{L("כל שאלה כותבת עמוד המשך לדוח, מתוך הצ׳אט.", "Each question writes a follow-on page of the report, from the chat.")}</p>
+          <p className="muted small">{L("כל שאלה כותבת עמוד המשך לדוח, מתוך הצ'אט.", "Each question writes a follow-on page of the report, from the chat.")}</p>
           {rep.askMore.length > 0 && <div className="row wrap">{rep.askMore.map((x) => <button key={x} type="button" className="cr-ask" disabled={busy} onClick={() => void ask(x)} dir="auto">{x}</button>)}</div>}
           {rep.wouldHelp.length > 0 && <><p className="muted small">{L("מה יעזור לי לקרוא טוב יותר:", "What would help me read it better:")}</p><ul className="cr-help">{rep.wouldHelp.map((x) => <li key={x.ask} dir="auto">{x.ask} {x.kind === "export" && <button type="button" className="link small" onClick={() => addInput.current?.click()}>{L("+ הוסף ייצוא", "+ add an export")}</button>}</li>)}</ul></>}
           <form className="row" onSubmit={(e) => { e.preventDefault(); if (q.trim()) void (q.trim().endsWith("?") ? ask(q) : tell(q)); }}>
@@ -546,7 +546,7 @@ function ReportView({ id, onGone }: { id: string; onGone: () => void }) {
   return (
     <div className="cr-story">
       <div className="row"><span className="cr-narrator" aria-hidden>{r.voice === "roast" ? "🌶️" : r.voice === "coach" ? "🧭" : "🦉"}</span>
-        <div className="grow"><b>{r.origin === "brandon" ? L("דוח מ-What Brandon Thinks", "A report from What Brandon Thinks") : L(`הקורא של קשר · ${VOICES.find((v) => v[0] === r.voice)![1]}`, `KesherAI's reader · ${VOICES.find((v) => v[0] === r.voice)![2]}`)}</b>
+        <div className="grow"><b>{r.origin === "brandon" ? L("דוח מ-What Brandon Thinks", "A report from What Brandon Thinks") : L(`הקורא של KesherAI · ${VOICES.find((v) => v[0] === r.voice)![1]}`, `KesherAI's reader · ${VOICES.find((v) => v[0] === r.voice)![2]}`)}</b>
           <div className="muted small" dir="auto">{n.messages ? `${L("קרא", "Read")} ${n.messages.toLocaleString()} ${L("הודעות", "messages")} · ` : ""}{r.title}{(r.version ?? 1) > 1 ? ` · ${L("גרסה", "version")} ${r.version}` : ""}</div></div>
         <button type="button" className="ghost small" onClick={() => { if (confirm(L("למחוק את הדוח ואת העותק של הצ'אט?", "Delete the report and its copy of the chat?"))) void api(`/api/chat-reports/${id}`, { method: "DELETE" }).then(onGone); }}>{L("מחק", "Delete")}</button>
       </div>

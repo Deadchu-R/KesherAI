@@ -108,7 +108,7 @@ export function CodeHome() {
     if (draftId) return draftId;
     if (!folder.trim()) {
       setTyping(true);
-      toast(L("בחרו תיקייה לעבוד בה.", "Choose a folder to work in."));
+      toast(L("בחר תיקייה לעבוד בה.", "Choose a folder to work in."));
       return undefined;
     }
     const id = await createConversation({ kind: "code", workspace: folder.trim(), ...(modelId ? { modelId } : {}), ...(worktree ? { worktree: true } : {}), ...(envChoice && namedEnvs.some((n) => n.id === envChoice) || envChoice === "none" ? { environment: envChoice } : {}), mode }, { open: false });
@@ -121,7 +121,7 @@ export function CodeHome() {
     if (!value || busy) return;
     if (!folder.trim()) {
       setTyping(true);
-      toast(L("בחרו תיקייה לעבוד בה.", "Choose a folder to work in."));
+      toast(L("בחר תיקייה לעבוד בה.", "Choose a folder to work in."));
       return;
     }
     setBusy(true);
@@ -150,7 +150,7 @@ export function CodeHome() {
             autoFocus
             at={{}}
             value={text}
-            placeholder={L("תארו מה לכתוב, לתקן או לבדוק בקוד…", "Describe what to write, fix or check in the code…")}
+            placeholder={L("תאר מה לכתוב, לתקן או לבדוק בקוד…", "Describe what to write, fix or check in the code…")}
             aria-label={L("משימת קוד", "Code task")}
             onValue={setText}
             onKeyDown={(e) => {
@@ -188,7 +188,7 @@ export function CodeHome() {
                       else choose(v);
                     }}
                   >
-                    {!folder && <option value="">{L("📁 בחרו תיקייה", "📁 Choose a folder")}</option>}
+                    {!folder && <option value="">{L("📁 בחר תיקייה", "📁 Choose a folder")}</option>}
                     {folder && !recent.includes(folder) && <option value={folder}>📁 {short(folder)}</option>}
                     {recent.map((f) => <option key={f} value={f}>📁 {short(f)}</option>)}
                     {desktop()?.pickFolder && <option value={"\u0000pick"}>{L("עיון…", "Browse…")}</option>}

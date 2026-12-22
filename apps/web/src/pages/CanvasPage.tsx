@@ -61,7 +61,7 @@ function CanvasList() {
         <h1 className="grow">{L("קנבס", "Canvas")}</h1>
         <button type="button" className="primary" onClick={make}>{L("קנבס חדש", "New canvas")}</button>
       </div>
-      <p className="muted small">{L("לוח ציור שאתם והמודל עורכים יחד: תרשימים, זרימות, ארכיטקטורה. בכל שיחה, בקשו מהמודל לצייר ופתחו את הקנבס מהכותרת.", "A board you and the model draw on together: diagrams, flows, architecture. In any chat, ask the model to draw and open the canvas from the header.")}</p>
+      <p className="muted small">{L("לוח ציור שאתה והמודל עורכים יחד: תרשימים, זרימות, ארכיטקטורה. בכל שיחה, בקש מהמודל לצייר ופתח את הקנבס מהכותרת.", "A board you and the model draw on together: diagrams, flows, architecture. In any chat, ask the model to draw and open the canvas from the header.")}</p>
       {list && list.length === 0 && <EmptyState icon="box" text={L("אין עדיין קנבסים.", "No canvases yet.")} />}
       <ul className="stack canvas-list">
         {list?.map((c) => (

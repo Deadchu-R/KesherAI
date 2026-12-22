@@ -189,8 +189,8 @@ export function BlueprintPanel({ item, full, onFull }: SurfacePanelProps) {
           <div className="bp-sf-ask stack" style={{ gap: 6 }}>
             <strong className="small" dir="auto">{node.title} <small className="muted" dir="ltr">{node.class.replace(/^K2Node_/, "")}</small></strong>
             <div className="row">
-              <input className="grow" dir="auto" value={ask} onChange={(e) => setAsk(e.target.value)} placeholder={L("מה לשאול על הנוד הזה?", "What to ask about this node?")} aria-label={L("השאלה על הנוד", "Your question about the node")} />
-              <button type="button" className="primary" disabled={!ask.trim() || !conv} onClick={() => { void send(askNodeMessage({ path: item.id, graph: graph?.name ?? "", node, instruction: ask, he: getLocale() === "he" })); setAsk(""); }}>💬 {L("שאל על הנוד", "Ask about this node")}</button>
+              <input className="grow" dir="auto" value={ask} onChange={(e) => setAsk(e.target.value)} placeholder={L("מה לשאול על הצומת הזה?", "What to ask about this node?")} aria-label={L("השאלה על הצומת", "Your question about the node")} />
+              <button type="button" className="primary" disabled={!ask.trim() || !conv} onClick={() => { void send(askNodeMessage({ path: item.id, graph: graph?.name ?? "", node, instruction: ask, he: getLocale() === "he" })); setAsk(""); }}>💬 {L("שאל על הצומת", "Ask about this node")}</button>
             </div>
           </div>
         ) : (

@@ -144,7 +144,7 @@ function VideoChoice({ k, onChange, setup }: { k: Kind; onChange: () => void; se
   return (
     <div className="stack" style={{ borderTop: "1px solid var(--border)", paddingTop: 10 }}>
       <strong>{L("עם ComfyUI", "With ComfyUI")}</strong>
-      <p className="muted small">{L("אותו מודל Wan רץ גם ב-ComfyUI (מהיר יותר בכרטיסי NVIDIA, ואפשר לערוך את הזרימה בעמוד הנודים). ComfyUI צריך גם מקודד טקסט משלו (כ-6.7 GB).", "The same Wan model also runs in ComfyUI (faster on NVIDIA cards, and you can edit the flow on the Nodes page). ComfyUI needs its own text encoder too (about 6.7 GB).")}</p>
+      <p className="muted small">{L("אותו מודל Wan רץ גם ב-ComfyUI (מהיר יותר בכרטיסי NVIDIA, ואפשר לערוך את הזרימה בעמוד הצמתים). ComfyUI צריך גם מקודד טקסט משלו (כ-6.7 GB).", "The same Wan model also runs in ComfyUI (faster on NVIDIA cards, and you can edit the flow on the Nodes page). ComfyUI needs its own text encoder too (about 6.7 GB).")}</p>
       {k.comfy && !k.comfy.ready && (
         <div className="row"><button type="button" onClick={() => void setup("/api/models/setup/comfy-video")}>{L(`הכן את Wan ל-ComfyUI (כ-${k.comfy.missingGb.toFixed(1)} GB)`, `Set up Wan in ComfyUI (about ${k.comfy.missingGb.toFixed(1)} GB)`)}</button></div>
       )}
@@ -166,13 +166,13 @@ function VideoChoice({ k, onChange, setup }: { k: Kind; onChange: () => void; se
 export function ComfyOnlyKind({ kind }: { kind: "music" | "3d" }) {
   const he = getLocale() === "he";
   const t = kind === "music"
-    ? [["מוזיקה", "Music"], ["מוזיקה נוצרת עם ACE-Step 1.5 ב-ComfyUI (כ-10 GB, גם שירים בעברית): התקינו את ComfyUI למטה, ואז בקשו שיר בכל צ'אט או טענו את זרימת ACE-Step 1.5 בעמוד הנודים.", "Music is made with ACE-Step 1.5 in ComfyUI (about 10 GB, songs in Hebrew too): install ComfyUI below, then ask for a song in any chat or load the ACE-Step 1.5 flow on the Nodes page."]]
-    : [["תלת-ממד", "3D"], ["אין עדיין מנוע תלת-ממד מובנה. ComfyUI מריץ מודלי תלת-ממד (כמו Hunyuan3D) בעזרת נודים נוספים: התקן את ComfyUI למטה ועבוד איתם בעמוד הנודים.", "There is no built-in 3D engine yet. ComfyUI runs 3D models (such as Hunyuan3D) with extra nodes: install ComfyUI below and work with them on the Nodes page."]];
+    ? [["מוזיקה", "Music"], ["מוזיקה נוצרת עם ACE-Step 1.5 ב-ComfyUI (כ-10 GB, גם שירים בעברית): התקינו את ComfyUI למטה, ואז בקשו שיר בכל צ'אט או טענו את זרימת ACE-Step 1.5 בעמוד הצמתים.", "Music is made with ACE-Step 1.5 in ComfyUI (about 10 GB, songs in Hebrew too): install ComfyUI below, then ask for a song in any chat or load the ACE-Step 1.5 flow on the Nodes page."]]
+    : [["תלת-ממד", "3D"], ["אין עדיין מנוע תלת-ממד מובנה. ComfyUI מריץ מודלי תלת-ממד (כמו Hunyuan3D) בעזרת צמתים נוספים: התקן את ComfyUI למטה ועבוד איתם בעמוד הצמתים.", "There is no built-in 3D engine yet. ComfyUI runs 3D models (such as Hunyuan3D) with extra nodes: install ComfyUI below and work with them on the Nodes page."]];
   return (
     <section className="card stack">
       <h2>{t[0]![he ? 0 : 1]}</h2>
       <p>{t[1]![he ? 0 : 1]}</p>
-      <div className="row"><a className="button" href="#/nodes">{L("פתח את עמוד הנודים", "Open the Nodes page")}</a></div>
+      <div className="row"><a className="button" href="#/nodes">{L("פתח את עמוד הצמתים", "Open the Nodes page")}</a></div>
     </section>
   );
 }

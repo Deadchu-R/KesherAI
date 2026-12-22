@@ -498,13 +498,13 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
       <div className="row wrap small tinbox-status">
         <span className={`tinbox-chip wrap ${s.busy.free ? "good" : "warn"}`}>● {s.busy.free ? L("המחשב פנוי", "The PC is free") : L("המחשב עסוק", "The PC is busy")}{s.busy.reasons.length ? `: ${s.busy.reasons.join(", ")}` : s.busy.gpu !== undefined ? `: GPU ${s.busy.gpu}%` : ""}{!s.busy.free && L(" · Antigravity רץ בכל זאת (בענן)", " · Antigravity still runs (in the cloud)")}</span>
         {s.loop && s.loop.state !== "off" && (
-          <a href="#/settings/inbox" className={`tinbox-chip ${s.loop.state === "running" ? "good" : "warn"}`} title={L("הגדרות › תיבת משימות › לולאת העבודה", "Settings › Task inbox › Work loop")}>
+          <a href="#/settings/inbox" className={`tinbox-chip ${s.loop.state === "running" ? "good" : "warn"}`} title={L("הגדרות ← תיבת משימות ← לולאת העבודה", "Settings → Task inbox → Work loop")}>
             ↻ {s.loop.state === "running" ? L("לולאה: פועלת", "Loop: running") : L(`לולאה: מושהית עד ${s.loop.until ? clock(s.loop.until) : "?"}`, `Loop: paused until ${s.loop.until ? clock(s.loop.until) : "?"}`)}
             {s.loop.why && <span className="muted"> · {s.loop.why === "cap" ? L("הסף היומי", "today's limit") : L("מכסה", "quota")}</span>}
           </a>
         )}
         {s.window && !s.window.open && (
-          <a href="#/settings/inbox" className="tinbox-chip warn wrap" title={L("הגדרות › תיבת משימות › שעות עבודה אוטונומית", "Settings › Task inbox › Autonomous work hours")}>
+          <a href="#/settings/inbox" className="tinbox-chip warn wrap" title={L("הגדרות ← תיבת משימות ← שעות עבודה אוטונומית", "Settings → Task inbox → Autonomous work hours")}>
             🌙 {L(`העבודה האוטונומית תתחדש ב-${s.window.resumeAt ?? ""}`, `Autonomous work resumes at ${s.window.resumeAt ?? ""}`)}
           </a>
         )}
@@ -522,7 +522,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
       {typeof (s as { total?: number }).total === "number" && s.tasks.length < (s as { total?: number }).total! && (
         <p className="small muted" role="status" aria-busy="true" dir="auto" style={{ overflowWrap: "anywhere" }}>⏳ {L(`מוצגות ${s.tasks.length} המשימות החדשות מתוך ${(s as { total?: number }).total}. השאר נטענות ברקע.`, `Showing the newest ${s.tasks.length} of ${(s as { total?: number }).total} tasks. The rest are loading in the background.`)}</p>
       )}
-      {!s.settings.repo && <p className="muted">{L("עוד לא נבחר פרויקט. ", "No project yet. ")}<a href="#/settings/inbox">{L("הגדרות › תיבת משימות", "Settings › Task inbox")}</a></p>}
+      {!s.settings.repo && <p className="muted">{L("עוד לא נבחר פרויקט. ", "No project yet. ")}<a href="#/settings/inbox">{L("הגדרות ← תיבת משימות", "Settings → Task inbox")}</a></p>}
 
       <TermsNote />
 
@@ -595,7 +595,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
         <div className="tinbox-row tinbox-th small muted">
           <span>#</span><span>{L("משימה", "Task")}</span><span>{L("מבצע", "Executor")}</span><span>{L("מצב", "State")}</span><span>{L("ענף", "Branch")}</span><span />
         </div>
-        {!shown.length && <p className="muted tinbox-empty">{searching ? L("לא נמצאה משימה כזו.", "No task matches.") : s.tasks.length ? L("אין משימות כאן.", "No tasks here.") : L("עוד אין משימות. Claude כותב אותן לענף kesher-inbox, או הוסיפו אחת כאן.", "No tasks yet. Claude writes them to the kesher-inbox branch, or add one here.")}</p>}
+        {!shown.length && <p className="muted tinbox-empty">{searching ? L("לא נמצאה משימה כזו.", "No task matches.") : s.tasks.length ? L("אין משימות כאן.", "No tasks here.") : L("עוד אין משימות. Claude כותב אותן לענף kesher-inbox, או הוסף אחת כאן.", "No tasks yet. Claude writes them to the kesher-inbox branch, or add one here.")}</p>}
         {/* A row that still throws shows a small card with "Try again" here, and the rest of the page keeps working. */}
         <PageBoundary page="task-inbox:rows" compact>
           <WindowedRows items={shown} resetKey={`${filter}|${prov}|${cat}|${sens}|${dq}`} moreClassName="tinbox-more" render={(t) => <QueueRow key={t.id} t={t} estMinutes={s.eta?.tasks[t.id]?.estMinutes} etaAt={s.eta?.tasks[t.id]?.etaAt} run={runs.get(t.id)} state={s} act={act} busy={busy} onAssigned={load} busyRun={busyRun === t.id} starting={startingNow(t)} clearBusy={clearBusyRun} />} />

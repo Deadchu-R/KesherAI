@@ -247,7 +247,7 @@ export function PipelinesPage() {
     return (
       <div className="page pipelines">
         <div className="row">
-          <h1 className="grow">{edit.id ? L("עריכת צינור", "Edit pipeline") : L("צינור חדש", "New pipeline")}</h1>
+          <h1 className="grow">{edit.id ? L("עריכת תהליך", "Edit pipeline") : L("תהליך חדש", "New pipeline")}</h1>
           <button type="button" className="as-link" onClick={() => setJson(json === null ? JSON.stringify({ ...edit, id: undefined }, null, 2) : null)}>{json === null ? "JSON" : L("עורך", "Editor")}</button>
         </div>
         {json !== null ? (
@@ -293,10 +293,10 @@ export function PipelinesPage() {
   return (
     <div className="page pipelines">
       <div className="page-head">
-        <h1>{L("צינורות עבודה", "Pipelines")}</h1>
+        <h1>{L("תהליכי עבודה", "Pipelines")}</h1>
         <p className="muted">{L("משימות של כמה צעדים שרצות ברקע: מודלים, ידע, תמונות ותמלול — עם תנאים ולולאות. למשל: לתמלל פגישה, לסכם, ולכתוב מייל לכל משימה.", "Multi-step jobs that run in the background: models, knowledge, images and transcription — with conditions and loops. For example: transcribe a meeting, summarize it, and write an email for each action item.")}</p>
       </div>
-      <div className="row"><button type="button" className="primary" onClick={() => setEdit({ name: "", inputs: [], steps: [] })}>{L("+ צינור חדש", "+ New pipeline")}</button></div>
+      <div className="row"><button type="button" className="primary" onClick={() => setEdit({ name: "", inputs: [], steps: [] })}>{L("+ תהליך חדש", "+ New pipeline")}</button></div>
       {runId && <RunView runId={runId} onClose={() => { setRunId(null); load(); }} />}
       <RoutinesSection pipelines={list} />
       {list.map((p) => (

@@ -79,12 +79,12 @@ export function StremioPage() {
             <input type="file" hidden accept=".xml,.gz,application/xml,text/xml,application/gzip" onChange={async (e) => {
               const f = e.target.files?.[0];
               e.target.value = "";
-              if (f) await run("mal", malText(f).then((xml) => api<{ added: number; total: number }>("/api/stremio/mal", { method: "POST", body: { xml } })).then((r) => toast(L(`נוספו ${r.added} אנימה, סה״כ ${r.total}`, `${r.added} anime added, ${r.total} in all`))));
+              if (f) await run("mal", malText(f).then((xml) => api<{ added: number; total: number }>("/api/stremio/mal", { method: "POST", body: { xml } })).then((r) => toast(L(`נוספו ${r.added} כותרי אנימה, סה״כ ${r.total}`, `${r.added} anime added, ${r.total} in all`))));
             }} />
           </label>
           <input value={malUser} dir="ltr" placeholder={L("או שם משתמש ב-MAL", "or a MAL user name")} aria-label={L("שם משתמש ב-MyAnimeList", "MyAnimeList user name")} onChange={(e) => setMalUser(e.target.value)} />
           {!st.malClient && <input value={malId} dir="ltr" placeholder="Client ID" aria-label={L("Client ID של MyAnimeList", "MyAnimeList client id")} onChange={(e) => setMalId(e.target.value)} />}
-          <button type="button" disabled={!malUser.trim() || (!st.malClient && !malId.trim()) || !!busy} onClick={() => void run("mal", api<{ added: number; total: number }>("/api/stremio/mal", { method: "POST", body: { username: malUser.trim(), ...(malId.trim() ? { clientId: malId.trim() } : {}) } }).then((r) => toast(L(`נוספו ${r.added} אנימה, סה״כ ${r.total}`, `${r.added} anime added, ${r.total} in all`))))}>{busy === "mal" ? "…" : L("ייבוא לפי שם", "Import by name")}</button>
+          <button type="button" disabled={!malUser.trim() || (!st.malClient && !malId.trim()) || !!busy} onClick={() => void run("mal", api<{ added: number; total: number }>("/api/stremio/mal", { method: "POST", body: { username: malUser.trim(), ...(malId.trim() ? { clientId: malId.trim() } : {}) } }).then((r) => toast(L(`נוספו ${r.added} כותרי אנימה, סה״כ ${r.total}`, `${r.added} anime added, ${r.total} in all`))))}>{busy === "mal" ? "…" : L("ייבוא לפי שם", "Import by name")}</button>
         </div>
         <p className="muted small">{L("ב-MyAnimeList: פרופיל ← Export ← My Anime List (קובץ ‎.gz, אפשר להעלות כמו שהוא). לפי שם: הרשימה ציבורית, ו-Client ID פעם אחת מ-myanimelist.net/apiconfig.", "In MyAnimeList: Profile → Export → My Anime List (a .gz file, upload it as it is). By name: a public list, and a Client ID once from myanimelist.net/apiconfig.")}</p>
       </section>

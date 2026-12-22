@@ -91,7 +91,7 @@ export function formBody(f: CodeForm): { title: string; goal: string; check: str
 
 /** The one-line summary for the chat card. */
 export function gcodeLine(v: ChatCodeView): Words {
-  if (!v.on) return { he: "כבוי (הגדרות › תיבת משימות)", en: "Off (Settings › Task inbox)" };
+  if (!v.on) return { he: "כבוי (הגדרות ← תיבת משימות)", en: "Off (Settings → Task inbox)" };
   const n = (s: ChatCodeRowState) => v.tasks.filter((t) => t.state === s).length;
   const active = n("reserved") + n("diff") + n("checks");
   return {

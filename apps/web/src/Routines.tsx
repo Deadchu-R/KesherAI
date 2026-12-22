@@ -92,7 +92,7 @@ export function RoutinesSection({ pipelines }: { pipelines: Array<{ id?: string;
           </button>
         )}
       </div>
-      <p className="muted small">{L("עבודה שרצה לבד לפי לוח זמנים או כשמשהו קורה (עמוד שהשתנה, קבצים בתיקייה, הורדה שהסתיימה) — צינור או שאלה למודל — עם התראה כשהיא מסתיימת. רצה כש-KesherAI פועל (אפשר להפעיל אותו עם המחשב, בהגדרות).", "Work that runs by itself on a schedule or when something happens (a page changed, files in a folder, a download finished) — a pipeline or a question to a model — with a notification when done. Runs while KesherAI runs (it can start with the computer, in Settings).")}</p>
+      <p className="muted small">{L("עבודה שרצה לבד לפי לוח זמנים או כשמשהו קורה (עמוד שהשתנה, קבצים בתיקייה, הורדה שהסתיימה) — תהליך או שאלה למודל — עם התראה כשהיא מסתיימת. רצה כש-KesherAI פועל (אפשר להפעיל אותו עם המחשב, בהגדרות).", "Work that runs by itself on a schedule or when something happens (a page changed, files in a folder, a download finished) — a pipeline or a question to a model — with a notification when done. Runs while KesherAI runs (it can start with the computer, in Settings).")}</p>
       {draft && (
         <form className="stack pl-inputs" onSubmit={(e) => { e.preventDefault(); void save(draft); }}>
           <label className="pl-field">{L("שם", "Name")}<input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder={L("למשל: סיכום בוקר", "e.g. Morning summary")} autoFocus /></label>
@@ -149,7 +149,7 @@ export function RoutinesSection({ pipelines }: { pipelines: Array<{ id?: string;
           <div className="row">
             <Select value={draft.action.type} onChange={(e) => setDraft({ ...draft, action: newAction(e.target.value, pipelines) })}>
               <option value="prompt">{L("שאלה למודל (שיחה חדשה כל פעם)", "Ask a model (a new chat each time)")}</option>
-              <option value="pipeline" disabled={!pipelines.length}>{L("הרצת צינור", "Run a pipeline")}</option>
+              <option value="pipeline" disabled={!pipelines.length}>{L("הרצת תהליך", "Run a pipeline")}</option>
               {WORK_ACTIONS.map(([v, he, en]) => <option key={v} value={v}>{L(he, en)}</option>)}
             </Select>
             {draft.action.type === "prompt" && personas.length > 0 && (

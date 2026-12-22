@@ -198,7 +198,7 @@ export function StudyRecorder({ onDone, onCancel, courseId }: { onDone: (text: s
     if (nativeMode) {
       try {
         if (resume) await long.resume();
-        else if (!(await long.start(undefined, { lines: [], keep }))) return setError(L("הקלטה אחרת (מוח פתוח) עדיין שמורה בטלפון. סיימו אותה קודם.", "Another recording (Open mind) is still kept on the phone. Finish it first."));
+        else if (!(await long.start(undefined, { lines: [], keep }))) return setError(L("הקלטה אחרת (ראש פתוח) עדיין שמורה בטלפון. סיימו אותה קודם.", "Another recording (Open mind) is still kept on the phone. Finish it first."));
       } catch (e) {
         return setError((e as Error).message);
       }

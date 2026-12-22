@@ -80,7 +80,7 @@ export function DayPage() {
         <section className="card stack">
           <p>{L("היומן מצלם את המסך של המחשב, ולכן כברירת מחדל הוא נשאר רק במחשב.", "The journal captures the computer's screen, so by default it stays on the computer.")}</p>
           <p className="muted">{L("כדי לראות אותו גם כאן: במחשב, היום שלי ← הגדרות ← ״לאפשר לטלפון לראות את היום שלי״.", "To see it here too: on the computer, My day → Settings → “Let the phone see my day”.")}</p>
-          <button type="button" style={{ alignSelf: "start" }} onClick={() => void api("/api/journal/pause", { method: "POST", body: { minutes: 60 } }).then(() => toast(L("ההקלטה במחשב מושהית לשעה.", "Recording on the computer is paused for an hour.")), (e: Error) => toast(e.message))}>{L("⏸ השהה את ההקלטה במחשב לשעה", "⏸ Pause recording on the computer for an hour")}</button>
+          <button type="button" style={{ alignSelf: "start" }} onClick={() => void api("/api/journal/pause", { method: "POST", body: { minutes: 60 } }).then(() => toast(L("ההקלטה במחשב מושהית לשעה.", "Recording on the computer is paused for an hour.")), (e: Error) => toast(e.message))}>{L("⏸ השהה לשעה", "⏸ Pause for 1 hr")}</button>
         </section>
       </div>
     );
@@ -343,7 +343,7 @@ function MeetingCard({ day, m, reload }: { day: string; m: Meeting; reload: () =
         <button type="button" className="link-btn" onClick={() => setOpen(!open)}>{open ? L("הסתר תמלול", "Hide transcript") : L(`תמלול (${m.segments.length})`, `Transcript (${m.segments.length})`)}</button>
         {(m.error || !m.summary) && <button type="button" className="link-btn" disabled={busy} onClick={() => { setBusy(true); void api(`/api/journal/meetings/${day}/${m.id}/finish`, { method: "POST", body: {} }).then(reload).finally(() => setBusy(false)); }}>{busy ? L("כותב…", "Writing…") : L("סכם שוב", "Write up again")}</button>}
         {m.segments.length > 0 && <button type="button" className="link-btn" onClick={() => void askAbout(m)}>{L("שאל על הפגישה", "Ask about this meeting")}</button>}
-        {rec && <button type="button" className="link-btn" onClick={() => confirm(L("למחוק רק את ההקלטה? התמלול והסיכום נשארים.", "Delete only the recording? The transcript and write-up stay.")) && void api(`/api/journal/meetings/${day}/${m.id}/recording`, { method: "DELETE" }).then(reload)}>{L("מחק הקלטה", "Delete recording")}</button>}
+        {rec && <button type="button" className="link-btn" onClick={() => confirm(L("למחוק רק את ההקלטה? התמלול והסיכום נשארים.", "Delete only the recording? The transcript and summary stay.")) && void api(`/api/journal/meetings/${day}/${m.id}/recording`, { method: "DELETE" }).then(reload)}>{L("מחק הקלטה", "Delete recording")}</button>}
         <button type="button" className="link-btn" onClick={() => void api(`/api/journal/meetings/${day}/${m.id}`, { method: "DELETE" }).then(reload)}>{L("מחק", "Delete")}</button>
       </div>
       {open && (

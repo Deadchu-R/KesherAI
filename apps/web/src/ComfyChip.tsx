@@ -67,7 +67,7 @@ export function ComfyChip() {
       {st.up && st.managed && (
         <MenuItem icon="■" disabled={acting} onSelect={() => act("stop")} title={jobs ? L("עוצר גם את העבודות שרצות", "Also stops the running jobs") : undefined}>{L("עצור את ComfyUI", "Stop ComfyUI")}</MenuItem>
       )}
-      <MenuItem icon="🧩" href="#/nodes">{L("נודים וזרימות", "Nodes and flows")}</MenuItem>
+      <MenuItem icon="🧩" href="#/nodes">{L("צמתים וזרימות", "Nodes and flows")}</MenuItem>
     </Menu>
   );
 }

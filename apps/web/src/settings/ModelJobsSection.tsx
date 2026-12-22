@@ -33,8 +33,8 @@ const TEXT: Record<JobId, [string, string, string, string]> = {
   "text-to-speech": ["טקסט לדיבור", "Text to speech", "הקראת תשובות באנגלית (Kokoro)", "Reading answers aloud in English (Kokoro)"],
   "hebrew-voice": ["קול לעברית", "Hebrew voice", "הקראה בעברית ושיחה קולית בעברית", "Reading Hebrew aloud and Hebrew voice mode"],
   embedding: ["חיפוש לפי משמעות", "Search by meaning", "מאגרי ידע וחיפוש בשיחות", "Knowledge bases and chat search"],
-  music: ["מוזיקה ואפקטים", "Music & SFX", "נבחר ב-ComfyUI (עמוד הנודים)", "Chosen in ComfyUI (Nodes page)"],
-  "3d": ["תלת-ממד", "3D", "נבחר ב-ComfyUI (עמוד הנודים)", "Chosen in ComfyUI (Nodes page)"],
+  music: ["מוזיקה ואפקטים", "Music & SFX", "נבחר ב-ComfyUI (עמוד הצמתים)", "Chosen in ComfyUI (Nodes page)"],
+  "3d": ["תלת-ממד", "3D", "נבחר ב-ComfyUI (עמוד הצמתים)", "Chosen in ComfyUI (Nodes page)"],
   translator: ["מתרגם התשובות", "Answer translator", "מתרגם תשובה שיצאה בשפה אחרת", "Translates an answer that came out in another language"],
   vision: ["ראייה לשליטה במחשב", "Vision for computer control", "מוצא כפתורים בצילום מסך", "Finds buttons on a screenshot"],
 };

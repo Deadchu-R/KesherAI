@@ -141,7 +141,7 @@ export function MemoryPage() {
         ) : (
           <>
             <h2>{L("ייבוא זיכרון", "Import memory")}</h2>
-            <p className="muted small">{L("בקש מ-ChatGPT או מ-Claude: \"תכתוב רשימה של כל מה שאתה זוכר עליי, שורה לכל פרט\", והדבק כאן. שורה בצורה \"נושא: פרט\" נשמרת תחת הנושא. סיסמאות ומספרים רגישים מדולגים.", "Ask ChatGPT or Claude: \"List everything you remember about me, one fact per line\", and paste it here. A \"Topic: fact\" line keeps its topic. Passwords and sensitive numbers are skipped.")}</p>
+            <p className="muted small">{L("בקש מ-ChatGPT או מ-Claude: \"כתוב רשימה של כל מה שאתה זוכר עליי, שורה לכל פרט\", והדבק כאן. שורה בצורה \"נושא: פרט\" נשמרת תחת הנושא. סיסמאות ומספרים רגישים מדולגים.", "Ask ChatGPT or Claude: \"List everything you remember about me, one fact per line\", and paste it here. A \"Topic: fact\" line keeps its topic. Passwords and sensitive numbers are skipped.")}</p>
             <textarea rows={6} value={importText} onChange={(e) => setImportText(e.target.value)} dir="auto" aria-label={L("הטקסט לייבוא", "Text to import")} />
             <div className="row">
               <button type="button" className="primary" disabled={!importText.trim()} onClick={() => void call(async () => {

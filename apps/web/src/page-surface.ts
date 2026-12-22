@@ -24,7 +24,7 @@ const TOOL_PAGES: Readonly<Record<string, { he: string; en: string }>> = {
   travel: { he: "טיולים", en: "Travel" },
   translate: { he: "תרגום", en: "Translate" },
   compare: { he: "השוואה", en: "Compare" },
-  pipelines: { he: "צינורות", en: "Pipelines" },
+  pipelines: { he: "תהליכים", en: "Pipelines" },
   nodes: { he: "צמתים", en: "Nodes" },
   batch: { he: "תמונות באצווה", en: "Batch images" },
   bank: { he: "בנק", en: "Bank" },

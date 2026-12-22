@@ -792,7 +792,7 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
 
   // "Draw a change": the picture on screen now, copied and marked up.
   const drawChange = () =>
-    canvas.current?.toBlob((b) => (b ? setFrozen(URL.createObjectURL(b)) : toast(L("לא הצלחתי לקחת את התמונה.", "Could not take the picture."))), "image/png");
+    canvas.current?.toBlob((b) => (b ? setFrozen(URL.createObjectURL(b)) : toast(L("לא הצלחתי לצלם את התמונה.", "Could not take the picture."))), "image/png");
   const endDraw = () => {
     if (frozen) URL.revokeObjectURL(frozen);
     setFrozen(null);

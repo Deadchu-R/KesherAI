@@ -65,7 +65,7 @@ export function ClaudeCodeCard() {
       {s.blocked && <p className="small tinbox-err" dir="auto">⏸ {s.blocked.why}{s.blocked.until ? L(` (עד ${claudeWhen(s.blocked.until)})`, ` (until ${claudeWhen(s.blocked.until)})`) : ""}</p>}
       <div className="row wrap">
         <button type="button" disabled={busy} onClick={check}>{busy ? L("בודק…", "Checking…") : L("בדוק שוב", "Check again")}</button>
-        <a className="small" href="#/settings/inbox">{L("הגדרות › תיבת משימות › Claude Code", "Settings › Task inbox › Claude Code")}</a>
+        <a className="small" href="#/settings/inbox">{L("הגדרות ← תיבת משימות ← Claude Code", "Settings → Task inbox → Claude Code")}</a>
       </div>
     </section>
   );

@@ -109,7 +109,7 @@ export function BankPage() {
     if (!ids.length) return;
     const names = ids.slice(0, 12).map((id) => `• ${byId.get(id)?.name ?? id}`).join("\n");
     const more = ids.length > 12 ? `\n${L(`ועוד ${ids.length - 12}`, `and ${ids.length - 12} more`)}` : "";
-    if (!(await askConfirm(`${L(`למחוק ${ids.length} קבצים לתמיד? הם ייעלמו גם מהצ׳אטים שמראים אותם.`, `Delete ${ids.length} files for good? They also disappear from the chats that show them.`)}\n\n${names}${more}`, { yes: L("מחק", "Delete"), danger: true }))) return;
+    if (!(await askConfirm(`${L(`למחוק ${ids.length} קבצים לתמיד? הם ייעלמו גם מהצ'אטים שמראים אותם.`, `Delete ${ids.length} files for good? They also disappear from the chats that show them.`)}\n\n${names}${more}`, { yes: L("מחק", "Delete"), danger: true }))) return;
     const r = await api<{ deleted: number }>("/api/bank/delete", { method: "POST", body: { ids } }).catch((e: Error) => (toast(e.message), undefined));
     if (!r) return;
     toast(L(`נמחקו ${r.deleted} קבצים`, `Deleted ${r.deleted} files`));
@@ -122,7 +122,7 @@ export function BankPage() {
     if (!chatId || !sel.size) return;
     const r = await api<{ paths: string[] }>("/api/bank/copy", { method: "POST", body: { ids: [...sel], conversationId: chatId } }).catch((e: Error) => (toast(e.message), undefined));
     if (!r) return;
-    toast(L(`נוספו ${r.paths.length} קבצים לצ׳אט (בתיקייה shared)`, `Added ${r.paths.length} files to the chat (in shared)`));
+    toast(L(`נוספו ${r.paths.length} קבצים לצ'אט (בתיקייה shared)`, `Added ${r.paths.length} files to the chat (in shared)`));
     setSel(new Set());
   };
 
@@ -193,7 +193,7 @@ export function BankPage() {
         <h2>🗂 {L("בנק היצירות", "Everything made")}</h2>
         {items && <span className="muted">{L(`${items.length} קבצים · ${size(total)}`, `${items.length} files · ${size(total)}`)}</span>}
         <span className="grow" />
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("חיפוש לפי שם, תיאור או צ׳אט", "Search by name, words or chat")} aria-label={L("חיפוש", "Search")} />
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("חיפוש לפי שם, תיאור או צ'אט", "Search by name, words or chat")} aria-label={L("חיפוש", "Search")} />
         <button type="button" onClick={() => (dups ? setDups(null) : void findDups())} disabled={finding}>{finding ? L("מחפש…", "Finding…") : dups ? L("חזרה לכל הקבצים", "Back to all") : L("⧉ מצא כפילויות", "⧉ Find duplicates")}</button>
       </header>
       {!dups && (
@@ -215,7 +215,7 @@ export function BankPage() {
         </div>
       )}
       {!items && <p className="muted">{L("טוען…", "Loading…")}</p>}
-      {items && !items.length && <p className="muted">{L("עוד אין כאן כלום. תמונות, סרטונים, שירים ומודלים שהבינה יוצרת בצ׳אטים יופיעו כאן.", "Nothing here yet. Pictures, videos, songs and models the AI makes in chats appear here.")}</p>}
+      {items && !items.length && <p className="muted">{L("עוד אין כאן כלום. תמונות, סרטונים, שירים ומודלים שהבינה יוצרת בצ'אטים יופיעו כאן.", "Nothing here yet. Pictures, videos, songs and models the AI makes in chats appear here.")}</p>}
       {dups && (
         <div className="stack">
           {!dups.length && <p className="muted">{L("לא נמצאו כפילויות 🎉", "No duplicates found 🎉")}</p>}
@@ -223,7 +223,7 @@ export function BankPage() {
             <div className="row">
               <span className="muted">{L(`${dups.length} קבוצות · אפשר לפנות ${size(dups.reduce((t, g) => t + g.bytes, 0))}`, `${dups.length} groups · ${size(dups.reduce((t, g) => t + g.bytes, 0))} to free`)}</span>
               <span className="grow" />
-              <button type="button" className="danger" onClick={() => void remove(dups.flatMap((g) => g.items.slice(1)))}>{L("🗑 מחק את כל העותקים (הישן בכל קבוצה נשמר)", "🗑 Delete all copies (the oldest in each group stays)")}</button>
+              <button type="button" className="danger" onClick={() => void remove(dups.flatMap((g) => g.items.slice(1)))}>{L("🗑 מחק עותקים (הישן נשמר)", "🗑 Delete copies (oldest kept)")}</button>
             </div>
           )}
           {dups.map((g) => (
@@ -243,8 +243,8 @@ export function BankPage() {
       {sel.size > 0 && (
         <div className="bank-bar" role="toolbar">
           <b>{L(`${sel.size} נבחרו`, `${sel.size} selected`)}</b>
-          <select value="" onChange={(e) => void toChat(e.target.value)} aria-label={L("הוסף לצ׳אט", "Add to a chat")}>
-            <option value="">{L("➕ הוסף לצ׳אט…", "➕ Add to a chat…")}</option>
+          <select value="" onChange={(e) => void toChat(e.target.value)} aria-label={L("הוסף לצ'אט", "Add to a chat")}>
+            <option value="">{L("➕ הוסף לצ'אט…", "➕ Add to a chat…")}</option>
             {chats.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
           </select>
           {sel.size === 1 && <a className="button" href={bankFileUrl([...sel][0]!)} download>{L("⬇ הורד", "⬇ Download")}</a>}
@@ -261,15 +261,15 @@ export function BankPage() {
             {view.kind === "audio" && <audio src={bankFileUrl(view.id)} controls autoPlay />}
             {view.kind === "model" && (/\.(glb|gltf)$/i.test(view.name) || view.id.startsWith("a.")
               ? <Suspense fallback={<p className="muted">{L("טוען…", "Loading…")}</p>}><ModelViewer src={bankFileUrl(view.id)} name={view.name} /></Suspense>
-              : <p className="muted">{L("מודל 3D. הוסף אותו לצ׳אט ופתח בעורך התלת, או הורד.", "A 3D model. Add it to a chat and open it in the 3D editor, or download it.")}</p>)}
+              : <p className="muted">{L("מודל 3D. הוסף אותו לצ'אט ופתח בעורך התלת, או הורד.", "A 3D model. Add it to a chat and open it in the 3D editor, or download it.")}</p>)}
             {view.prompt && <p dir="auto" className="muted">“{view.prompt}”</p>}
             <small className="muted">{size(view.size)} · {new Date(view.createdAt).toLocaleString(getLocale() === "he" ? "he-IL" : undefined)}{view.chat ? ` · ${view.chat.title}` : ""}</small>
             <div className="row">
-              {view.chat && <a className="button" href={`#/c/${view.chat.id}`}>{L("פתח את הצ׳אט", "Open the chat")}</a>}
+              {view.chat && <a className="button" href={`#/c/${view.chat.id}`}>{L("פתח את הצ'אט", "Open the chat")}</a>}
               {view.chat
                 ? <a className="button" href={editorHref(view.kind, view.chat.id, chatPathOf(view.id))}>✎ {L("ערוך בעורך", "Edit in the editor")}</a>
-                : <select value="" onChange={(e) => void editIn(view, e.target.value)} aria-label={L("ערוך בעורך, בצ׳אט…", "Edit in the editor, in a chat…")}>
-                  <option value="">✎ {L("ערוך בעורך, בצ׳אט…", "Edit in the editor, in a chat…")}</option>
+                : <select value="" onChange={(e) => void editIn(view, e.target.value)} aria-label={L("ערוך בעורך, בצ'אט…", "Edit in the editor, in a chat…")}>
+                  <option value="">✎ {L("ערוך בעורך, בצ'אט…", "Edit in the editor, in a chat…")}</option>
                   {chats.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
                 </select>}
               <a className="button" href={bankFileUrl(view.id)} download>{L("⬇ הורד", "⬇ Download")}</a>

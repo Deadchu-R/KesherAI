@@ -223,7 +223,7 @@ export function AddMenu(p: AddMenuProps) {
         </MenuSub>
         <MenuSub icon="📚" label={L("ידע וספריות", "Knowledge and libraries")} {...subProps("knowledge")}>
           {list((x) => <MenuItem key={x.id} dir="auto" onSelect={() => p.onInsert(`${L("חפש בבסיס הידע", "Search the knowledge base")} "${x.name}": `)}>{x.name}</MenuItem>)}
-          <MenuItem icon="📦" href="#/libraries">{L("חנות ספריות", "Library store")}</MenuItem>
+          <MenuItem icon="📦" href="#/libraries">{L("ספריות קוד ותיעוד", "Code libraries and docs")}</MenuItem>
         </MenuSub>
         {p.onAnnotate && <MenuItem icon="🖍" onSelect={() => p.onAnnotate!("file")}>{L("סימון על תמונה", "Mark up a picture")}</MenuItem>}
       </MenuSub>
