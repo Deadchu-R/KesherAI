@@ -86,3 +86,14 @@ test("the URL helper drops a trailing slash from the server", () => {
   assert.equal(ntfyWebhookUrl({ server: "https://ntfy.sh", topic: "t" }), "https://ntfy.sh/");
   assert.doesNotThrow(() => checkNtfyWebhookTarget(target));
 });
+
+test("the token never travels over plain http outside this computer and the home network", async () => {
+  const { fetchImpl, calls } = stubFetch(200);
+  for (const server of ["http://ntfy.example", "http://8.8.8.8", "http://10.example.com", "http://192.168.1.5.example.com"]) {
+    await assert.rejects(sendNtfyWebhook({ ...target, server }, { message: "hi" }, { fetchImpl }), /must use https/, server);
+  }
+  assert.equal(calls.length, 0);
+  for (const server of ["http://localhost:8080", "http://127.0.0.1", "http://[::1]:80", "http://192.168.1.20", "http://10.0.0.4", "http://172.20.1.1", "http://ntfy.local"]) {
+    assert.doesNotThrow(() => checkNtfyWebhookTarget({ ...target, server }), server);
+  }
+});

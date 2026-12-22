@@ -27,7 +27,7 @@ export interface NtfyWebhookAction {
 
 /** Where a message goes: an ntfy server and the topic it listens on. */
 export interface NtfyWebhookTarget {
-  /** The ntfy base address, e.g. `https://ntfy.sh` (no trailing slash needed). */
+  /** The ntfy base address, e.g. `https://ntfy.sh` (no trailing slash needed); `http` only on this computer or the home network. */
   server: string;
   /** The topic name; long and unguessable — whoever can read it can read the messages. */
   topic: string;
@@ -71,12 +71,19 @@ export function ntfyWebhookUrl(target: NtfyWebhookTarget): string {
   return `${target.server.replace(/\/$/, "")}/`;
 }
 
+/** This computer or the home network: loopback, a private or link-local IPv4 address, or a `.local` name. */
+function isHomeHost(host: string): boolean {
+  // `new URL` writes every form of an IPv4 address as four numbers, so a name like `10.example.com` does not match.
+  return host === "localhost" || host === "[::1]" || host.endsWith(".local") || /^(127|10|192\.168|169\.254|172\.(1[6-9]|2\d|3[01]))(\.\d{1,3})+$/.test(host) && /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+}
+
 /**
  * Checks a target before anything is sent, so a bad setting fails with a
  * sentence the settings page can show instead of a fetch error.
  *
  * @param target - The server and topic to publish to.
- * @throws When the server is not an http(s) address or the topic is empty.
+ * @throws When the server is not an http(s) address, is plain `http` outside this computer and the home network (the
+ *   token and the topic would travel readable over the internet), or the topic is empty.
  */
 export function checkNtfyWebhookTarget(target: NtfyWebhookTarget): void {
   let parsed: URL;
@@ -86,6 +93,7 @@ export function checkNtfyWebhookTarget(target: NtfyWebhookTarget): void {
     throw new Error("The ntfy server must be a full http(s) address.");
   }
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error("The ntfy server must be a full http(s) address.");
+  if (parsed.protocol === "http:" && !isHomeHost(parsed.hostname)) throw new Error("The ntfy server must use https: over plain http the access token can be read on the way. http is allowed only for a server on this computer or your home network.");
   if (!target.topic.trim()) throw new Error("The ntfy topic is empty.");
 }
 
