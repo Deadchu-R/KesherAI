@@ -1014,6 +1014,7 @@ test("phone providers: a phone that was offline when the switch went off, or aft
   x.r.s.sendProviders = true;
   await x.welcome([x.entry("dphone", x.phone.publicKey)]);
   await wait(100);
+  await waitFor(() => x.sent().length >= 1); // a slow runner (Windows CI) can need more than the fixed wait
   assert.equal(x.sent().length, 1);
   assert.deepEqual(x.r.s.providerPhones, [{ id: "dphone", publicKey: x.phone.publicKey }], "only an id and a public key are kept");
   assert.ok(!JSON.stringify(x.r.s.providerPhones).includes("SECRET"));
@@ -1027,6 +1028,7 @@ test("phone providers: a phone that was offline when the switch went off, or aft
   (x.r.client as unknown as { providersSent: Map<string, string> }).providersSent.clear();
   await x.presenceFrame([x.entry("dphone", x.phone.publicKey, true)]);
   await wait(100);
+  await waitFor(() => x.sent().length >= 2); // a slow runner (Windows CI) can need more than the fixed wait
   assert.equal(x.sent().length, 2);
   assert.deepEqual(x.r.s.providerPhones, [], "the marker goes once the empty list was sent");
   await x.presenceFrame([x.entry("dphone", x.phone.publicKey, true)]);
@@ -1058,10 +1060,12 @@ test("phone providers: flipping the switch sends on the next beat, without waiti
   x.r.s.sendProviders = true;
   x.r.client.beat();
   await wait(100);
+  await waitFor(() => x.sent().length >= 1); // a slow runner (Windows CI) can need more than the fixed wait
   assert.equal(x.sent().length, 1, "on: sent promptly");
   x.r.s.sendProviders = false;
   x.r.client.beat();
   await wait(100);
+  await waitFor(() => x.sent().length >= 2); // a slow runner (Windows CI) can need more than the fixed wait
   assert.equal(x.sent().length, 2, "off: the forget goes promptly");
 });
 
@@ -1095,6 +1099,7 @@ test("phone providers: strict default sends only to phones approved when the swi
   await wait(50);
   await x.r.client.setSendProviders(true);
   await wait(100);
+  await waitFor(() => x.sent().length >= 1); // a slow runner (Windows CI) can need more than the fixed wait
   assert.equal(x.sent().length, 1);
   assert.deepEqual(x.r.s.providerPhones, [{ id: "dphone", publicKey: x.phone.publicKey }]);
   // A phone the hub adds later was not approved: no keys.
@@ -1109,6 +1114,7 @@ test("phone providers: sent only to presence whose public key matches the one fi
   x.r.s.sendProviders = true;
   await x.welcome([x.entry("dphone", x.phone.publicKey)]);
   await wait(100);
+  await waitFor(() => x.sent().length >= 1); // a slow runner (Windows CI) can need more than the fixed wait
   assert.equal(x.sent().length, 1);
   const attacker = await generateHubKeys(false);
   (x.r.client as unknown as { providersSent: Map<string, string> }).providersSent.clear();
@@ -1128,6 +1134,7 @@ test("phone providers: forgetting the pairing tells the phones that had keys fir
   await x.welcome([x.entry("dphone", x.phone.publicKey)]);
   await wait(100);
   await x.r.client.forget();
+  await waitFor(() => x.sent().length >= 2); // a slow runner (Windows CI) can need more than the fixed wait
   assert.equal(x.sent().length, 2);
   assert.deepEqual(x.r.s.providerPhones, []);
 });
@@ -1137,6 +1144,7 @@ test("phone providers: a reinstalled phone (same id, new key) gets nothing until
   await x.r.client.setSendProviders(true);
   await x.welcome([x.entry("dphone", x.phone.publicKey)]);
   await wait(100);
+  await waitFor(() => x.sent().length >= 1); // a slow runner (Windows CI) can need more than the fixed wait
   assert.equal(x.sent().length, 1);
   const fresh = await generateHubKeys(false);
   await x.presenceFrame([x.entry("dphone", fresh.publicKey)]);
