@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isSecurityFile, relayHourBand, relayReport, safeForRelay, safeForTrainingProvider } from "./task-inbox.js";
+import { isSecurityFile, matchRelayModel, RELAY_PROVIDERS, relayHourBand, relayReport, safeForRelay, safeForTrainingProvider } from "./task-inbox.js";
 import { summarizeHourBand } from "./dispatch-score.js";
 
 /** A time in a day for the byHour tests: 2024-01-01 UTC at `hour` o'clock. */
@@ -209,4 +209,13 @@ test("GhostCLI's success counts only failures on its side, by task, and today ho
   assert.equal(row?.today?.runs, log.length - 1);
   assert.equal(row?.todayByTask?.successPct, 85);
   assert.match(quotasText(row ? [row] : []), /today: 11 of 15 tasks done, 85% on its side \(2 failed on its side: 1 server, 1 model, 0 limits; 2 stopped by KesherAI, not counted; 30 attempts\)/);
+});
+
+test("a relay model is found by its bare name or its parts, and Astra stays listed", () => {
+  const listed = ["ghostcli/claude-fable-5-2", "ghostcli/claude-opus-5-6", "ghostcli/claude-opus-5-5", "ghostcli/claude-sonnet-5", "ghostcli/openai/gpt-6.3-astra"];
+  assert.equal(matchRelayModel("claude-opus-5-6", listed), "ghostcli/claude-opus-5-6");
+  assert.equal(matchRelayModel("gpt-6.3-astra", listed), "ghostcli/openai/gpt-6.3-astra");
+  assert.equal(matchRelayModel("astra-6.3", listed), "ghostcli/openai/gpt-6.3-astra");
+  assert.equal(matchRelayModel("opus", listed), undefined);
+  assert.ok(RELAY_PROVIDERS[0]!.pick(listed).includes("ghostcli/openai/gpt-6.3-astra"));
 });
