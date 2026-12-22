@@ -126,6 +126,7 @@ export * from "./provider-quotas.js";
 export * from "./provider-burn.js";
 export * from "./connector-text.js";
 export * from "./oauth-client-metadata.js";
+export * from "./antigravity-policy.js";
 export * from "./quota-failover.js";
 export * from "./limit-fallback.js";
 export * from "./provider-rescue.js";
