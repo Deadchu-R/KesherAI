@@ -125,32 +125,60 @@
 
   /**
    * A master limiter. `process(channels)` turns the given channels (same length, changed in place) down so no sample
-   * passes the ceiling: one gain for all channels (the stereo image stays), reached at once when a peak needs it (so the
-   * output never passes the ceiling) and let go over about `releaseMs` after. The gain carries from one call to the
-   * next, so feeding blocks in order gives exactly the result of feeding the whole sound at once. `reductionDb()`
-   * is the deepest turn-down since it was last read (0 = it did nothing) and starts the next stretch. No lookahead: a
-   * hard peak is caught in the same sample, which is safe for the ear but can sound rough on extreme overs; the Fit
-   * button and the master volume are the gentler first step.
+   * passes the ceiling: one gain for all channels (the stereo image stays), let go over about `releaseMs` after a peak.
+   * The gain carries from one call to the next, so feeding blocks in order gives exactly the result of feeding the whole
+   * sound at once. `reductionDb()` is the deepest turn-down since it was last read (0 = it did nothing) and starts the
+   * next stretch.
+   *
+   * With `lookaheadMs` 0 the gain is reached in the same sample as the peak, which can sound rough on extreme overs. With
+   * a look-ahead (the maths of the Limiter effect below, block by block) the level comes down smoothly BEFORE the peak,
+   * and the sound comes out `delay` samples late: feed it that much further than you keep (see `reader`).
    *
    * @param rate - Sample rate in Hz.  @param ceilingDb - The highest level allowed (default -1 dBFS, never above 0).
    * @param releaseMs - How long the gain takes to recover (default 80 ms).
+   * @param lookaheadMs - How far ahead it looks (default 0, at most 50 ms).
    * `process(channels, ceilDb?)` may take a per-sample ceiling in dB (an array as long as the block, kept between -24 and 0)
    * that replaces the fixed one, so the ceiling can be automated.
    */
-  function makeLimiter(rate, ceilingDb = -1, releaseMs = 80) {
+  function makeLimiter(rate, ceilingDb = -1, releaseMs = 80, lookaheadMs = 0) {
     const db = Number.isFinite(ceilingDb) ? Math.min(0, Math.max(-24, ceilingDb)) : -1;
     const ceil = Math.pow(10, db / 20);
     const ms = Number.isFinite(releaseMs) ? Math.max(1, releaseMs) : 80;
     const coef = Math.exp(-1 / (Math.max(1, rate) * ms / 1000));
-    let g = 1, low = 1;
+    const ahead = Number.isFinite(lookaheadMs) ? Math.min(50, Math.max(0, lookaheadMs)) : 0;
+    const L = Math.max(1, Math.round((ahead / 1000) * rate)), delay = L - 1; // the window, in samples
+    let g = 1, low = 1, seen = 0, sum = L, held = null; // `held`: the last `delay` samples of each channel
+    const mins = new Float64Array(L).fill(1); // the last L window minima; `sum` is their total
+    const qv = new Float64Array(L), qi = new Float64Array(L); // a monotonic queue (ring) for the sliding minimum
+    let head = 0, size = 0;
+    /** Takes the gain the newest sample needs and gives the smoothed gain for the sample `delay` behind it. */
+    function smooth(need) {
+      while (size && qv[(head + size - 1) % L] >= need) size--;
+      if (size && qi[head] <= seen - L) { head = (head + 1) % L; size--; }
+      qv[(head + size) % L] = need; qi[(head + size) % L] = seen; size++;
+      const k = seen % L;
+      sum += qv[head] - mins[k]; mins[k] = qv[head];
+      // Added up again once per window, so the running total cannot drift.
+      if (k === L - 1) { sum = 0; for (let j = 0; j < L; j++) sum += mins[j]; }
+      return sum / L;
+    }
     return {
+      delay,
       process(chs, ceilDb) {
         const n = chs[0]?.length ?? 0, cd = ceilDb && ceilDb.length >= n ? ceilDb : null;
+        if (delay && !held) held = chs.map(() => new Float32Array(delay));
         for (let i = 0; i < n; i++) {
           let peak = 0;
           for (let c = 0; c < chs.length; c++) { const a = chs[c][i] < 0 ? -chs[c][i] : chs[c][i]; if (a > peak) peak = a; }
           const top = cd ? Math.pow(10, Math.min(0, Math.max(-24, cd[i])) / 20) : ceil;
-          const need = peak > top ? top / peak : 1;
+          let need = peak > top ? top / peak : 1;
+          if (delay) {
+            need = smooth(need);
+            const k = seen % delay;
+            for (let c = 0; c < chs.length; c++) { const x = chs[c][i]; chs[c][i] = held[c][k]; held[c][k] = x; }
+          }
+          seen++;
+          if (seen <= delay) continue; // what comes out now is from before the start
           g = Math.min(need, 1 - (1 - g) * coef);
           if (g < low) low = g;
           if (g < 1) for (let c = 0; c < chs.length; c++) chs[c][i] *= g;
@@ -164,23 +192,24 @@
   function lane(auto, k) { return auto && Array.isArray(auto[k]) && auto[k].length ? auto[k] : null; }
 
   /**
-   * The master bus after the track sum, from the settings `spec` ({ rate, limiter?, ceilingDb?, releaseMs?, width?, chorus?,
-   * auto? }): chorus (a delayed copy swaying about 20 ms, mixed in by `chorus` 0 … 1, a quarter turn later on the second
+   * The master bus after the track sum, from the settings `spec` ({ rate, limiter?, ceilingDb?, releaseMs?, lookaheadMs?, width?,
+   * chorus?, auto? }): chorus (a delayed copy swaying about 20 ms, mixed in by `chorus` 0 … 1, a quarter turn later on the second
    * channel), stereo width (mid/side, the side times `width`, two channels only) and the limiter (on unless `limiter` is
-   * false, or when a ceiling lane has points). `auto` holds the lanes `master`, `ceiling`, `width`, `chorus` (see the
+   * false, or when a ceiling lane has points; it looks `lookaheadMs` ahead, 5 by default, so the bus output is `delay` samples late). `auto` holds the lanes `master`, `ceiling`, `width`, `chorus` (see the
    * header). `volCurve(from, n)` is the master-volume lane over a block (null with no lane), `process(channels, from)` runs
    * chorus, width and limiter in place for the block starting at mix sample `from`, `reductionDb()` is the limiter's.
    * The chorus keeps a delay line, so blocks must be fed in order (as the limiter already needs).
    */
   function makeBus(spec) {
     const rate = Math.max(1, spec.rate), A = spec.auto || {};
-    const lim = spec.limiter !== false || lane(A, "ceiling") ? makeLimiter(rate, spec.ceilingDb, spec.releaseMs) : null;
+    const lim = spec.limiter !== false || lane(A, "ceiling") ? makeLimiter(rate, spec.ceilingDb, spec.releaseMs, spec.lookaheadMs ?? 5) : null;
     const num = (x, d, lo, hi) => (Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d);
     const width = num(spec.width, 1, 0, 2), mixStatic = num(spec.chorus, 0, 0, 1);
     const size = Math.ceil(0.04 * rate) + 4;
     let delays = null, wr = 0;
     const curve = (k, from, n, dflt) => { const p = lane(A, k); return p ? fillCurve(p, from, n, new Float32Array(n), dflt) : null; };
     return {
+      delay: lim ? lim.delay : 0,
       volCurve(from, n) { return curve("master", from, n, 1); },
       process(chs, from = 0) {
         const n = chs[0]?.length ?? 0;
@@ -217,10 +246,32 @@
   /** The master bus for the settings `limit` ({ rate, … }, see makeBus), or null when there are none. */
   function limiterFor(limit) { return limit && limit.rate > 0 ? makeBus(limit) : null; }
 
+  /**
+   * The mix of samples [from, to) through the master bus `bus`, block by block in order: `render(n)` gives the next n
+   * samples (fewer at the end, null once finished). It reads the bus's look-ahead further than it hands out, so what it
+   * gives is aligned with the sound (no added delay). The player, the meter and the export all read through this.
+   */
+  function reader(base, tracks, from, to, master, bus, clip = true) {
+    const delay = bus ? bus.delay : 0;
+    let pos = from, fed = from, primed = !delay; // `pos`: the next sample handed out, `fed`: the next one fed to the bus
+    return {
+      get pos() { return pos; },
+      render(n) {
+        if (pos >= to) return null;
+        if (!primed) { mixRange(base, tracks, fed, fed + delay, master, false, bus); fed += delay; primed = true; }
+        const len = Math.min(n, to - pos);
+        const out = mixRange(base, tracks, fed, fed + len, master, clip, bus);
+        fed += len; pos += len;
+        return out;
+      },
+    };
+  }
+
   /** The whole mix (`limit` = { rate, ceilingDb?, releaseMs? } turns the master limiter on); with no heard track, the master at 1 and no limiter it is the base itself (not a copy), as the editor expects. */
   function mixTracks(base, tracks, master = 1, limit = null) {
     if (!audible(tracks).length && master === 1 && !limit) return base;
-    return mixRange(base, tracks, 0, mixLength(base, tracks), master, true, limiterFor(limit));
+    const n = mixLength(base, tracks);
+    return reader(base, tracks, 0, n, master, limiterFor(limit)).render(n) ?? base.map(() => new Float32Array(0));
   }
 
   /** A level as decibels (20 log10), never below -120 so a silent mix is a number, not minus infinity. */
@@ -238,10 +289,10 @@
    * @param onBlock - Optional `(channels) => void`, called with each block of the mix in order (the loudness meter's `push`, loudness.js).
    */
   function meterMix(base, tracks, master = 1, ceilingDb = -1, limit = null, onBlock = null) {
-    const n = mixLength(base, tracks), BLOCK = 65536, lim = limiterFor(limit);
+    const n = mixLength(base, tracks), BLOCK = 65536, lim = limiterFor(limit), read = reader(base, tracks, 0, n, master, lim, false);
     let peak = 0, sum = 0, count = 0, over = 0;
     for (let from = 0; from < n; from += BLOCK) {
-      const block = mixRange(base, tracks, from, Math.min(n, from + BLOCK), master, false, lim);
+      const block = read.render(BLOCK);
       if (onBlock) onBlock(block);
       for (const c of block) {
         for (let i = 0; i < c.length; i++) {
@@ -328,17 +379,11 @@
    */
   function player(base, tracks, from, to, master = 1, limit = null) {
     const live = audible(tracks), lim = limiterFor(limit);
-    let pos = Math.max(0, from);
+    const read = reader(base, live, Math.max(0, from), to, master, lim);
     return {
-      get pos() { return pos; },
+      get pos() { return read.pos; },
       reductionDb() { return lim ? lim.reductionDb() : 0; },
-      render(n) {
-        if (pos >= to) return null;
-        const end = Math.min(to, pos + n);
-        const out = mixRange(base, live, pos, end, master, true, lim);
-        pos = end;
-        return out;
-      },
+      render(n) { return read.render(n); },
     };
   }
 
@@ -352,7 +397,7 @@
    * also works inside the plugin page); if that is refused, the page plays through a buffer instead.
    */
   function workletSource() {
-    return [audible, panGain, trackGain, easeT, fillCurve, trackLane, makeLimiter, lane, makeBus, limiterFor, mixRange, blockLevel, player].map(String).join("\n") + `
+    return [audible, panGain, trackGain, easeT, fillCurve, trackLane, makeLimiter, lane, makeBus, limiterFor, mixRange, reader, blockLevel, player].map(String).join("\n") + `
 registerProcessor(${JSON.stringify(WORKLET_NAME)}, class extends AudioWorkletProcessor {
   constructor(o) {
     super();
@@ -377,5 +422,5 @@ registerProcessor(${JSON.stringify(WORKLET_NAME)}, class extends AudioWorkletPro
 });`;
   }
 
-  globalThis.KMixer = { audible, panGain, trackGain, easeT, fillCurve, trackLane, gainBound, mixLength, mixRange, mixTracks, meterMix, meterTracks, trackLevelsAt, toDb, makeLimiter, makeBus, limiterFor, blockLevel, meterFall, meterFill, player, workletSource, WORKLET_NAME };
+  globalThis.KMixer = { audible, panGain, trackGain, easeT, fillCurve, trackLane, gainBound, mixLength, mixRange, reader, mixTracks, meterMix, meterTracks, trackLevelsAt, toDb, makeLimiter, makeBus, limiterFor, blockLevel, meterFall, meterFill, player, workletSource, WORKLET_NAME };
 })();

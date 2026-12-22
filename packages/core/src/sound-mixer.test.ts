@@ -258,3 +258,33 @@ test("trackLevelsAt gives each track's peak in the stretch just played, with gai
   const half = { rate: 44100, auto: { master: [{ t: 0, v: 0.5 }] } };
   assert.deepEqual((M.trackLevelsAt([f(0)], tracks, 0, 2, 1, half) as number[]).map((x) => Math.round(x * 1000) / 1000), [0.2, 0, 0]);
 });
+
+test("the master limiter looks ahead: the level comes down smoothly before a peak, and nothing is delayed", () => {
+  const rate = 1000, x = new Float32Array(400).fill(0.5);
+  x[200] = 2;
+  const out = (K.mixTracks([x], [], 1, { rate, ceilingDb: -6, releaseMs: 20, lookaheadMs: 10 }) as Chs)[0]!;
+  const ceil = Math.pow(10, -6 / 20), gain = (i: number) => out[i]! / x[i]!;
+  assert.equal(out.length, x.length);
+  assert.ok(Math.abs(out[200]! - ceil) < 1e-4, "the peak stays in its place, at the ceiling");
+  assert.ok(Math.abs(gain(180) - 1) < 1e-6, "well before it nothing changes");
+  assert.ok(gain(195) < 0.9 && gain(195) > gain(199), "already coming down before the peak");
+  for (let i = 191; i <= 200; i++) assert.ok(gain(i - 1) - gain(i) < 0.1, `no jump at ${i}`);
+  assert.ok(Math.abs(out[399]! - 0.5) < 1e-3, "recovered, and the end of the sound is not lost");
+});
+
+test("with look-ahead, any block size and a late start give the export's samples, and no sample passes the ceiling", () => {
+  const rate = 8000, x = Float32Array.from({ length: 3000 }, (_, i) => Math.sin(i / 7) * (i % 500 < 40 ? 2.5 : 0.4));
+  const limit = { rate, ceilingDb: -3, releaseMs: 30 }, ceil = Math.pow(10, -3 / 20);
+  const whole = (K.mixTracks([x], [], 1, limit) as Chs)[0]!;
+  assert.ok(whole.every((v) => Math.abs(v) <= ceil + 1e-6));
+  const p = K.player([x], [], 0, x.length, 1, limit) as unknown as { render(n: number): Chs | null; readonly pos: number };
+  const got: number[] = [];
+  for (let b = p.render(128); b; b = p.render(128)) got.push(...b[0]!);
+  assert.equal(p.pos, x.length);
+  assert.deepEqual(Float32Array.from(got), whole);
+  const part = K.player([x], [], 1000, 1100, 1, limit) as unknown as { render(n: number): Chs | null };
+  const first = part.render(100)![0]!;
+  assert.equal(first.length, 100);
+  assert.ok(first.every((v) => Math.abs(v) <= ceil + 1e-6));
+  assert.ok(Math.abs(first[0]! - x[1000]!) <= Math.abs(x[1000]!), "aligned with the start asked for");
+});
