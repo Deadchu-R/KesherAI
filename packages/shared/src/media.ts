@@ -41,6 +41,19 @@ export interface Asset {
   sourceModelId?: string;
   /** Free-form metadata such as the prompt and seed. */
   meta?: Record<string, unknown>;
+  /**
+   * Provenance and safety signals attached by the provider or local engine.
+   * - `synthId`: true when the media carries a SynthID watermark (image/audio/video).
+   * - `c2pa`: true when a C2PA manifest is embedded or sidecarred.
+   * - `safetyBlocked`: true when the request was refused by a safety filter (distinct from 403 auth).
+   * - `safetyReason`: short provider-supplied reason for a safety block (e.g. "csam", "violence").
+   */
+  provenance?: {
+    synthId?: boolean;
+    c2pa?: boolean;
+    safetyBlocked?: boolean;
+    safetyReason?: string;
+  };
 }
 
 /** One version of a generated song in the sound workspace's track list. */
