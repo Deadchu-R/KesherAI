@@ -105,3 +105,13 @@ test("the player page has back and reload in both languages", () => {
   assert.match(playerPage("a".repeat(32), "en"), /Reload/);
   assert.match(he, /src="\/a{32}\/"/);
 });
+
+test("the player page checks HTTPS and cross-origin isolation, with texts in both languages", () => {
+  const he = playerPage("a".repeat(32), "he", true);
+  assert.match(he, /crossOriginIsolated/);
+  assert.match(he, /isSecureContext/);
+  assert.match(he, /HTTPS/);
+  assert.match(he, /true && !window\.crossOriginIsolated/);
+  assert.match(playerPage("a".repeat(32), "en"), /false && !window\.crossOriginIsolated/);
+  assert.match(playerPage("a".repeat(32), "en"), /Tailscale or hub address/);
+});

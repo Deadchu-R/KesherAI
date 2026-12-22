@@ -1146,6 +1146,7 @@ Total: 13 lines (S 4, M 7, L 2). Rough cost for all of B: 400-500k tokens.
     ✅ design board for the code tab: WorkspaceCode (1d4aa22); note: design-scenarios.test fails on two titles over 160 characters in editors.json and remote-viewer-controls.json (not from this change).
 - ✅ Draw on a screenshot from the phone and send it as a change request to the engine (Annotator.tsx) (fadc4d4)
 - ✅ Play a web build on the phone (Unity and Godot Web; Unreal shows why not): packages/core/src/web-builds.ts, routes/game-web.ts, apps/web/src/engine/WebPlay.tsx, tools/design/scenarios/games-web-play.json
+  - ✅ (22.12, GE-20) the host (own port, COOP/COEP, `Content-Encoding: br`, wasm/data/unityweb MIME) was already there; added the player-page self-check (HTTPS and `crossOriginIsolated`, warning in Hebrew/English): `playerPage` in web-builds.ts, test web-builds.test.ts. 🟨 Left: a real Unity WebGL build opened on a phone over Tailscale serve / the hub.
 - ✅ Godot support: bridge addon, scenes, nodes, scripts, run and log (FUTURE_FEATURES)
 - ✅ Minecraft and Roblox modding (mod_new, mod_build) and UEFN / Verse files (FUTURE_FEATURES)
 - ✅ Fab search, installed Unreal plugins list and rebuild for another engine version (FUTURE_FEATURES)
