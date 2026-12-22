@@ -594,6 +594,14 @@
         },
         "guard": null
       }
+    },
+    {
+      "url": "**/api/lead-chat/leader",
+      "json": {
+        "chain": [],
+        "out": [],
+        "switches": []
+      }
     }
   ],
   "boards": [
@@ -1490,6 +1498,364 @@
         },
         {
           "wait": ".fl-sf .lead-live"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "LeadLiveLeader",
+      "replaces": "LeadLiveAll",
+      "title": "החלק החי עם שורת 'מוביל עכשיו': Codex מוביל כי המכסה של Claude Code נגמרה, והסיבה מופיעה ליד השם",
+      "titleEn": "The live part with a 'Leading now' line: Codex leads because Claude Code ran out of quota, with the reason beside the name",
+      "route": "#/lead",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1200
+      },
+      "mocks": [
+        {
+          "url": "**/api/lead-chat/leader",
+          "json": {
+            "chain": [
+              "claude",
+              "codex",
+              "opencode",
+              "local"
+            ],
+            "current": {
+              "id": "codex",
+              "name": "Codex",
+              "since": {
+                "$agoMs": "40m"
+              },
+              "why": "Claude Code: weekly quota at 96%"
+            },
+            "out": [
+              {
+                "id": "claude",
+                "until": 1796418000000,
+                "why": "weekly quota at 96%"
+              }
+            ],
+            "switches": [
+              {
+                "at": {
+                  "$agoMs": "40m"
+                },
+                "from": "claude",
+                "to": "codex",
+                "why": "Claude Code: weekly quota at 96%"
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".lead-live > p.small b bdi"
+        },
+        {
+          "wait": ".lead-live .lead-cards .lead-card.done"
+        },
+        {
+          "top": ".lead-live"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "LeadLiveLeaderEn",
+      "title": "שורת 'מוביל עכשיו' באנגלית: Leading now: Codex · why: …, טקסט שמאל לימין מעל 'מה מחכה'",
+      "titleEn": "The 'Leading now' line in English: Leading now: Codex · why: …, left to right above What is waiting",
+      "route": "#/lead",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 1000,
+        "phone": 1200
+      },
+      "mocks": [
+        {
+          "url": "**/api/lead-chat/leader",
+          "json": {
+            "chain": [
+              "claude",
+              "codex",
+              "opencode",
+              "local"
+            ],
+            "current": {
+              "id": "codex",
+              "name": "Codex",
+              "since": {
+                "$agoMs": "40m"
+              },
+              "why": "Claude Code: weekly quota at 96%"
+            },
+            "out": [
+              {
+                "id": "claude",
+                "until": 1796418000000,
+                "why": "weekly quota at 96%"
+              }
+            ],
+            "switches": [
+              {
+                "at": {
+                  "$agoMs": "40m"
+                },
+                "from": "claude",
+                "to": "codex",
+                "why": "Claude Code: weekly quota at 96%"
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".lead-live > p.small b bdi"
+        },
+        {
+          "wait": ".lead-live .lead-cards .lead-card.done"
+        },
+        {
+          "top": ".lead-live"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "LeadLiveNoLeader",
+      "title": "אף ספק לא מוביל עכשיו: כל הספקים בחוץ (מכסה, כניסה, תקלה), השורה אומרת את זה במקום שם",
+      "titleEn": "No provider leads now: every provider is out (quota, sign-in, outage), and the line says so instead of a name",
+      "route": "#/lead",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1200
+      },
+      "mocks": [
+        {
+          "url": "**/api/lead-chat/leader",
+          "json": {
+            "chain": [
+              "claude",
+              "codex",
+              "opencode",
+              "local"
+            ],
+            "out": [
+              {
+                "id": "claude",
+                "until": 1796418000000,
+                "why": "weekly quota at 96%"
+              },
+              {
+                "id": "codex",
+                "until": 1796418000000,
+                "why": "not signed in"
+              },
+              {
+                "id": "opencode",
+                "until": 1796418000000,
+                "why": "daily cap reached"
+              },
+              {
+                "id": "local",
+                "until": 1796418000000,
+                "why": "the game is running"
+              }
+            ],
+            "switches": [
+              {
+                "at": {
+                  "$agoMs": "40m"
+                },
+                "from": "claude",
+                "to": "codex",
+                "why": "Claude Code: weekly quota at 96%"
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".lead-live > p.small"
+        },
+        {
+          "wait": ".lead-live .lead-cards .lead-card.done"
+        },
+        {
+          "top": ".lead-live"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "LeadLiveSidePanelLeader",
+      "replaces": "LeadLiveSidePanelEn",
+      "title": "החלק החי בפאנל הצד של צ'אט (בעברית): אחרי lead_status, 'מה מחכה' נפתח ליד השיחה ובראשו 'מוביל עכשיו: Codex'",
+      "titleEn": "The live part in a chat's side panel (Hebrew): after lead_status, What is waiting opens beside the chat under 'Leading now: Codex'",
+      "route": "#/c/c72",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1200
+      },
+      "mocks": [
+        {
+          "url": "**/api/lead-chat/leader",
+          "json": {
+            "chain": [
+              "claude",
+              "codex",
+              "opencode",
+              "local"
+            ],
+            "current": {
+              "id": "codex",
+              "name": "Codex",
+              "since": {
+                "$agoMs": "40m"
+              },
+              "why": "Claude Code: weekly quota at 96%"
+            },
+            "out": [
+              {
+                "id": "claude",
+                "until": 1796418000000,
+                "why": "weekly quota at 96%"
+              }
+            ],
+            "switches": [
+              {
+                "at": {
+                  "$agoMs": "40m"
+                },
+                "from": "claude",
+                "to": "codex",
+                "why": "Claude Code: weekly quota at 96%"
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/c72",
+          "method": "GET",
+          "json": {
+            "id": "c72",
+            "projectId": null,
+            "title": "מצב הפרויקט",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "30m"
+            },
+            "updatedAt": {
+              "$ago": "2m"
+            },
+            "messageCount": 3,
+            "session": {
+              "id": "c72",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "user",
+                "text": "מי מוביל עכשיו, ומה מחכה לי בפרויקט?"
+              },
+              {
+                "seq": 2,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "tool_call",
+                "callId": "l2",
+                "name": "lead_status",
+                "input": {}
+              },
+              {
+                "seq": 3,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "tool_result",
+                "callId": "l2",
+                "name": "lead_status",
+                "ok": true,
+                "output": "Lead: Codex since 17:20 UTC; switched because Claude Code: weekly quota at 96% (Claude Code → Codex → OpenCode Go → the local model). Waiting: 2 ... Need the owner: 4 (1 approvals in chats).",
+                "surface": {
+                  "kind": "lead-status",
+                  "data": {
+                    "at": {
+                      "$agoMs": "3m"
+                    }
+                  }
+                }
+              },
+              {
+                "seq": 4,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "assistant",
+                "turn": 1,
+                "text": "Codex מוביל עכשיו, כי המכסה השבועית של Claude Code ב-96%. ארבעה דברים מחכים לך: אישור אחד בצ'אט, משימה שמחכה לאישור, משימה שנכשלה ומשימת קלוד שמחכה להרצה."
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".lead-surface-card"
+        },
+        {
+          "waitMs": 300
+        },
+        {
+          "click": ".lead-surface-card .row button"
+        },
+        {
+          "wait": ".fl-sf .lead-live > p.small b bdi"
         },
         {
           "waitMs": 400
