@@ -22,6 +22,7 @@ export { isLoopback, isLocalRequest } from "./auth.js";
 export type { KesherServices } from "./services.js";
 export type { CdpTransport } from "./cdp.js";
 export { CORE_VERSION } from "./routes/system.js";
+export { renderResumePdf, type ResumePdf } from "./resume-pdf.js";
 export * from "./model-scan.js";
 export * from "./tunnel.js";
 export { allowThroughFirewall, type FirewallResult } from "./firewall.js";
