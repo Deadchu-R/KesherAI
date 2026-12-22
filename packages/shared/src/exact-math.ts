@@ -20,12 +20,17 @@ export interface ExactResult {
 }
 
 const MAX_TEXT = 500;
-const MAX_BITS = 100_000;
+// About 6000 digits. The tool runs on the server's own thread, and reducing a fraction costs the square of its length.
+const MAX_BITS = 20_000;
 const MAX_DEPTH = 60;
 const PLACES = 30;
 
 const abs = (x: bigint): bigint => (x < 0n ? -x : x);
-const gcd = (a: bigint, b: bigint): bigint => (b === 0n ? abs(a) : gcd(b, a % b));
+/** Euclid as a loop: two long numbers take tens of thousands of steps, too deep for recursion. */
+const gcd = (a: bigint, b: bigint): bigint => {
+  while (b !== 0n) [a, b] = [b, a % b];
+  return abs(a);
+};
 const bits = (x: bigint): number => abs(x).toString(2).length;
 
 function rat(n: bigint, d = 1n): Rat {

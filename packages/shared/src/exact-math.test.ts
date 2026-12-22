@@ -42,3 +42,8 @@ test("calculate refuses what it cannot do", () => {
   assert.throws(() => calculate("(".repeat(100) + "1"), /nested/);
   assert.equal(exact("1^999999999999"), "1");
 });
+
+test("calculate reduces long fractions without overflowing, and refuses longer ones quickly", () => {
+  assert.ok(calculate("2^9999/3^6300").exact.includes("/"));
+  assert.throws(() => calculate("2^49999/3^31000"), /too large/);
+});
