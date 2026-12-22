@@ -14,7 +14,7 @@ import { CodeTab } from "./CodeTab";
 import { GeminiCodeTab } from "./GeminiCodeTab";
 import { GeminiBatchTabCard } from "./GeminiBatch";
 import { DesignsTab, useDesignProposals } from "./DesignsTab";
-import { hasReview, isStuckNote, TASK_CATEGORIES, TASK_CATEGORY_NAMES, type TaskCategory, BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxSummaryState, type InboxStatus, designTabCount, designTaskGoal, taskAddedText, type InboxResearchRow, type InboxTaskSummary, type InboxTaskView, type AntigravityQuota, filterBySensitivity, sensitivityCounts, type SensitivityFilter, safeInboxSummary, safeSummaryTask } from "@kesher/shared";
+import { hasReview, isStuckNote, TASK_CATEGORY_NAMES, type TaskCategory, BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxSummaryState, type InboxStatus, designTabCount, designTaskGoal, taskAddedText, type InboxResearchRow, type InboxTaskSummary, type InboxTaskView, type AntigravityQuota, filterBySensitivity, sensitivityCounts, type SensitivityFilter, safeInboxSummary, safeSummaryTask } from "@kesher/shared";
 import { api } from "../api";
 import { LocalAgentNotice } from "../LocalAgentNotice";
 import { getLocale, he$ } from "../i18n";
@@ -29,6 +29,7 @@ import { RunUndoButton } from "./RunUndoButton";
 import { StepApprovalCard, TierChip } from "./StepTiers";
 import { AgentBoardStrip } from "./AgentBoardStrip";
 import { OneListSync } from "./OneListSync";
+import { categoryChips } from "../category-chips";
 import { ReviewPane } from "./ReviewPane";
 import { DispatchBar, DispatchChat, PausedStrip, RankBadge, WhyButton } from "./Dispatcher";
 import { orderLine, rankSlots } from "../dispatch-view";
@@ -566,15 +567,9 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
       </div>
       {searching && <p className="small muted" role="status">{L(`נמצאו ${shown.length} משימות (מכל המצבים). Enter פותח את הראשונה.`, `${shown.length} found (in every state). Enter opens the first.`)}</p>}
       {!searching && <>
-      <div className="row wrap tinbox-cats" role="group" aria-label={L("סינון לפי קטגוריה", "Filter by category")}>
-        {TASK_CATEGORIES.map((k) => {
-          const n = cn?.categories?.[k] ?? 0;
-          return (
-            <button key={k} type="button" aria-pressed={cat === k} className={`chip-text${cat === k ? " on" : ""}`} onClick={() => setCat(cat === k ? "" : k)}>
-              <span dir="auto">{k} {L(TASK_CATEGORY_NAMES[k].he, TASK_CATEGORY_NAMES[k].en)}</span>{n > 0 && <span className="tinbox-chip"> {n}</span>}
-            </button>
-          );
-        })}
+      <div className="tinbox-cats">
+        <ChipRow label={L("סינון לפי קטגוריה", "Filter by category")} selected={cat ? [cat] : []} onToggle={(k) => setCat(cat === k ? "" : (k as TaskCategory))}
+          options={categoryChips(cn?.categories).map(({ id, count }) => ({ id, label: `${id} ${L(TASK_CATEGORY_NAMES[id].he, TASK_CATEGORY_NAMES[id].en)}`, ...(count ? { count } : {}) }))} />
       </div>
       <div className="row wrap tinbox-filters">
         <ChipRow label={L("סינון לפי מצב", "Filter by status")} selected={[filter]} onToggle={(k) => setFilter(k as typeof filter)}
