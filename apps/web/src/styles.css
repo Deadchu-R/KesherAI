@@ -29,7 +29,9 @@
   --r-1: calc(6px * var(--r-scale, 1)); --r-2: var(--radius-sm); --r-3: var(--radius); --r-pill: calc(999px * var(--r-scale, 1));
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.22);
   --shadow-2: 0 2px 6px rgb(0 0 0 / 0.35), 0 24px 64px rgb(0 0 0 / 0.45);
-  font-family: Heebo, Rubik, system-ui, sans-serif;
+  font-family: Heebo, Assistant, "IBM Plex Sans Hebrew", Rubik, system-ui, sans-serif;
+  font-weight: 400;
+  letter-spacing: 0;
   font-size: var(--fs-4);
   line-height: 1.5;
   color: var(--text);

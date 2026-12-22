@@ -34,10 +34,13 @@ html, .messages, .page, .chat { scroll-padding-block: 64px 96px; }
 .msg-text, .msg { overflow-wrap: anywhere; }
 
 /* Numbers that change (memory, tokens, clocks) do not jiggle. */
-.usage, .bar-status, .ctx-pop, .hub-row-head, .gpu-check { font-variant-numeric: tabular-nums; }
+.usage, .bar-status, .ctx-pop, .hub-row-head, .gpu-check, .md-table-wrap table, .md-table-wrap td, .md-table-wrap th, table td, table th, [class*="vram"], [class*="token"] { font-variant-numeric: tabular-nums; }
 
-/* Wide screens: a line of chat stays readable (about 70 characters). */
-@media (min-width: 1100px) { .msg-text p, .msg-text li { max-inline-size: 72ch; } }
+/* Chat text: body weight 400+, roomy lines, no letter-spacing (WCAG 1.4.12 Text Spacing: no fixed heights, text wraps). */
+.msg, .msg-text { font-weight: 400; line-height: 1.65; letter-spacing: 0; }
+
+/* Wide screens: a line of chat stays readable (a 38rem column). */
+@media (min-width: 1100px) { .msg-text p, .msg-text li { max-inline-size: 38rem; } }
 
 /* A finger: 16 px text in fields (iOS Safari zooms the page for anything smaller), 44 px targets, no double-tap delay. */
 @media (pointer: coarse) {
