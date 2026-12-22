@@ -1426,6 +1426,11 @@ _4.12: 8 [S] items sent to the PC task inbox (opencode): r-20261204-45…52 (309
   as a hidden note (`voiceCut` on POST /api/conversations/:id/messages → `voiceCutNote` after VOICE_BRIEF); tests in
   voice-handoff.test.ts. No screen changed. ⬜ try it by voice on the PC and the phone. Whisper vs Moonshine and
   Kokoro vs Piper had no numbers in the report: measure ourselves later (the voice latency line already shows ms).
+- X-21 Kokoro Hebrew voice (r-20261219-99): started. Done: `packages/core/src/kokoro-hebrew.ts` (model ids phonikud-onnx +
+  avris/kokoro-hebrew-saspeech, non-commercial license text he/en, off-by-default check, Hebrew detection, sentence
+  chunking for streaming) with tests in kokoro-hebrew.test.ts. ⬜ Left: download/prepare the two models, the worker that
+  runs phonikud then Kokoro, the websocket chunk stream, the Settings toggle showing the license (Hebrew + English),
+  and the Hebrew sentence check on the phone. (F5 Hebrew in hebrew-tts.ts already uses phonikud; reuse its fetch.)
 - r-20261205-83 (VRAM / unified-memory scheduling across LLM, image, video, STT/TTS): thin (only Ollama's home and
   docs pages, nothing on LM Studio, ComfyUI or llama.cpp). No new task; what it asked about already exists (VRAM
   manifest + preflight, slot save around ComfyUI, idle unload, Play-mode standby). ⬜ redo as 3 small asks if wanted:
