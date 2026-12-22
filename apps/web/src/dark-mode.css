@@ -65,7 +65,7 @@
      designed together, so the line-height, weight and metrics match across a locale
      switch instead of the page reflowing. Rubik (also dual-script) is the first
      fallback, then the system stack. */
-  font-family: Heebo, Rubik, system-ui, sans-serif;
+  font-family: Heebo, Inter, Rubik, system-ui, sans-serif;
 }
 
 /* --- Code, paths, times and telemetry: IBM Plex Mono, always LTR ---
@@ -77,7 +77,7 @@ pre,
 .mono,
 kbd,
 samp {
-  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-family: "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace;
   direction: ltr;
   unicode-bidi: isolate;
 }

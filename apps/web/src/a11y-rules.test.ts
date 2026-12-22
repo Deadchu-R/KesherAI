@@ -75,10 +75,14 @@ test("dark-mode.css: :root tokens, the font pairing and code pinned LTR", () => 
   assert.match(dark, /:root\s*\{/, "the base styles start from :root");
   const tiers = ["--bg", "--panel", "--panel-2", "--raised"].map((n) => token(dark, n));
   assert.equal(tiers.length, 4, "the four surface tiers are defined");
-  assert.match(dark, /font-family:\s*Heebo,\s*Rubik,\s*system-ui/, "one family carries Hebrew and Latin");
+  assert.match(dark, /font-family:\s*Heebo,\s*Inter,\s*Rubik,\s*system-ui/, "one family carries Hebrew and Latin");
+  assert.match(dark, /font-family:\s*"JetBrains Mono"/, "code uses JetBrains Mono");
+  const rules = dark.replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.doesNotMatch(rules, /(^|[\s{;])(left|right|(margin|padding|border)-(left|right)|border-(top|bottom)-(left|right)-radius)\s*:/, "logical properties only");
+  assert.doesNotMatch(rules, /text-align:\s*(left|right)/, "no physical text-align");
   assert.match(dark, /direction:\s*ltr/, "code and telemetry stay LTR in either language");
   assert.match(dark, /unicode-bidi:\s*isolate/, "code is isolated from the line around it");
-  for (const t of ["--text", "--text-2"]) for (const s of tiers) assert.ok(ratio(token(dark, t), s) >= 4.5, `${t} on ${s}`);
+  for (const t of ["--text", "--text-2"]) for (const s of tiers) assert.ok(ratio(token(dark, t), s) >= 7, `${t} on ${s} (WCAG AAA)`);
 });
 
 test("design scale tokens (docs/DESIGN_RULES.md): spacing, type and radius exist in :root", () => {
