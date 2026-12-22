@@ -238,6 +238,7 @@ export function TrainingPage() {
               <label>{L("מודל בסיס", "Base model")}<Select value={chatBase} onChange={(e) => setChatBase(e.target.value)}>{chat.bases.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}</Select></label>
               <label>{L("צעדים", "Steps")} <small className="muted">{chatSteps}</small><input type="range" min={50} max={1500} step={50} value={chatSteps} onChange={(e) => setChatSteps(Number(e.target.value))} /></label>
               <div className="look-field"><span>&nbsp;</span><button type="button" className="primary" disabled={!chatDs || chat.phase === "training"} onClick={() => void api("/api/training/chat", { method: "POST", body: { name: chatDs, dataset: chatDs, base: chatBase, steps: chatSteps } }).then(loadChat, (e: Error) => toast(e.message))}>{chat.phase === "training" ? L("מתאמן…", "Training…") : L("התחל אימון", "Start training")}</button></div>
+              {chat.phase === "training" && <div className="look-field"><span>&nbsp;</span><button type="button" onClick={() => void api("/api/training/stop", { method: "POST" }).then(loadChat, (e: Error) => toast(e.message))}>{L("עצור", "Stop")}</button></div>}
             </div>
           )}
           {chat.message && <p className={chat.phase === "error" ? "bad small" : "small"}>{chat.message}</p>}

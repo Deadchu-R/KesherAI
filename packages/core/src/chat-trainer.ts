@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { TrainRunner } from "./training-runner.js";
 
 /**
  * Train models, step 3 (experimental): a LoRA for a small chat model on a
@@ -56,6 +57,7 @@ except Exception as e:
 export class ChatTrainer {
   private state: ChatTrainState = { installed: false, log: [] };
   private busy?: Promise<void>;
+  private abort?: AbortController;
 
   /**
    * @param dir - engines/unsloth.
@@ -84,9 +86,9 @@ export class ChatTrainer {
     if (this.state.log.length > 400) this.state.log.splice(0, 100);
   }
 
-  private run(cmd: string, args: string[], env: NodeJS.ProcessEnv): Promise<void> {
+  private run(cmd: string, args: string[], env: NodeJS.ProcessEnv, signal?: AbortSignal): Promise<void> {
     return new Promise((ok, fail) => {
-      const p = spawn(cmd, args, { env, windowsHide: true });
+      const p = spawn(cmd, args, { env, windowsHide: true, ...(signal ? { signal } : {}) });
       const on = (b: Buffer) => b.toString().split(/\r?\n/).filter(Boolean).forEach((l) => this.add(l));
       p.stdout.on("data", on);
       p.stderr.on("data", on);
@@ -128,36 +130,81 @@ export class ChatTrainer {
    * @throws Error when it cannot start.
    */
   async train(req: { name: string; dataset: string; base: string; steps?: number; rank?: number }): Promise<void> {
+    this.check(req);
+    const out = join(this.dir, "runs", req.name);
+    void this.fit(req, out, async (gguf) => {
+      if (!gguf) return void Object.assign(this.state, { phase: "done", message: `The LoRA is saved (${join(out, "lora")}), but turning it into a GGUF failed; see the log.` });
+      const dest = join(this.opts.modelsDir(), "chat");
+      await mkdir(dest, { recursive: true });
+      const file = `${req.name}-q4_k_m.gguf`;
+      await copyFile(gguf, join(dest, file));
+      Object.assign(this.state, { phase: "done", message: `Done: "${req.name}" is with your chat models (Models → Chat).`, result: file });
+    }).catch(() => undefined);
+  }
+
+  /**
+   * The same training for the generic runner (training-runner.ts): it trains inside the job's work folder with the
+   * first of CHAT_BASES, and the runner puts the GGUF with the chat models.
+   */
+  asRunner(): TrainRunner {
+    return {
+      run: async ({ dataset, workDir, name, steps, signal, log }) => {
+        const req = { name, dataset, base: CHAT_BASES[0]!.id, steps };
+        this.check(req);
+        let made: string | undefined;
+        await this.fit(req, workDir, async (gguf) => {
+          made = gguf;
+          Object.assign(this.state, gguf ? { phase: "done", message: `Done: "${name}" is with your chat models (Models → Chat).` } : { phase: "error", message: "The GGUF export failed; see the log." });
+        }, signal, log);
+        if (!made) throw new Error("The GGUF export failed; see the log.");
+        return made;
+      },
+    };
+  }
+
+  /** @returns Whether it is installing or training now. */
+  running(): boolean {
+    return !!this.busy;
+  }
+
+  /** Stops the running training (an install is left to finish). */
+  stop(): void {
+    this.abort?.abort();
+  }
+
+  private check(req: { dataset: string; base: string }) {
     if (this.busy) throw new Error("The trainer is busy; wait for it to finish.");
     if (!existsSync(this.python)) throw new Error("Set up the trainer first (one download of about 4 GB).");
     if (!CHAT_BASES.some((b) => b.id === req.base)) throw new Error("Choose a base model from the list.");
     if (!existsSync(req.dataset)) throw new Error("That dataset was not found.");
-    const out = join(this.dir, "runs", req.name);
-    await mkdir(out, { recursive: true });
-    const script = join(this.dir, "kesher_train.py");
-    await writeFile(script, SCRIPT);
-    const args = JSON.stringify({ base: req.base, dataset: req.dataset, out, steps: Math.max(20, Math.min(5000, Math.round(req.steps ?? 200))), rank: Math.max(4, Math.min(64, Math.round(req.rank ?? 16))) });
+  }
+
+  /** Runs the Python script into `out`, then hands the GGUF it made (if any) to `done`. `busy` is set at once. */
+  private fit(req: { name: string; dataset: string; base: string; steps?: number; rank?: number }, out: string, done: (gguf?: string) => Promise<void>, signal?: AbortSignal, log?: (line: string) => void): Promise<void> {
+    const abort = (this.abort = new AbortController());
+    signal?.addEventListener("abort", () => abort.abort(), { once: true });
     this.state.log = [];
     Object.assign(this.state, { phase: "training", message: `Training ${req.name}…`, result: undefined });
-    this.busy = (async () => {
+    const work = (async () => {
       try {
-        await this.run(this.python, [script, args], { ...process.env, HF_HOME: join(this.dir, "hf"), PYTHONUTF8: "1" });
+        await mkdir(out, { recursive: true });
+        const script = join(this.dir, "kesher_train.py");
+        await writeFile(script, SCRIPT);
+        const args = JSON.stringify({ base: req.base, dataset: req.dataset, out, steps: Math.max(20, Math.min(5000, Math.round(req.steps ?? 200))), rank: Math.max(4, Math.min(64, Math.round(req.rank ?? 16))) });
+        await this.run(this.python, [script, args], { ...process.env, HF_HOME: join(this.dir, "hf"), PYTHONUTF8: "1" }, abort.signal);
         const gguf = (await readdir(join(out, "gguf")).catch(() => [] as string[])).find((f) => f.endsWith(".gguf"));
-        if (gguf) {
-          const dest = join(this.opts.modelsDir(), "chat");
-          await mkdir(dest, { recursive: true });
-          const file = `${req.name}-q4_k_m.gguf`;
-          await copyFile(join(out, "gguf", gguf), join(dest, file));
-          Object.assign(this.state, { phase: "done", message: `Done: "${req.name}" is with your chat models (Models → Chat).`, result: file });
-        } else {
-          Object.assign(this.state, { phase: "done", message: `The LoRA is saved (${join(out, "lora")}), but turning it into a GGUF failed; see the log.` });
-        }
+        await done(gguf ? join(out, "gguf", gguf) : undefined);
       } catch (e) {
         const msg = (e as Error).message;
-        Object.assign(this.state, { phase: "error", message: this.state.log.some((l) => /out of memory|CUDA error: out/i.test(l)) ? "The graphics card ran out of memory: try a smaller base model, fewer steps or a lower rank." : msg });
+        log?.(this.state.log.at(-1) ?? msg);
+        if (abort.signal.aborted) Object.assign(this.state, { phase: undefined, message: "Stopped." });
+        else Object.assign(this.state, { phase: "error", message: this.state.log.some((l) => /out of memory|CUDA error: out/i.test(l)) ? "The graphics card ran out of memory: try a smaller base model, fewer steps or a lower rank." : msg });
+        throw e;
       } finally {
         this.busy = undefined;
       }
     })();
+    this.busy = work.catch(() => undefined);
+    return work;
   }
 }

@@ -302,8 +302,9 @@ export class Training {
     return out;
   }
 
-  /** Stops the running training. */
+  /** Stops the running training. Does nothing without one, so a picture being made in ComfyUI is not interrupted. */
   stop(): void {
+    if (!this.jobs.some((j) => j.status === "running")) return;
     this.abort?.abort();
     void this.deps.interrupt?.().catch(() => undefined);
   }
