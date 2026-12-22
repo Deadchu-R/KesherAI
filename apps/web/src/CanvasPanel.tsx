@@ -43,7 +43,7 @@ export function CanvasPanel({ item, full, onFull, onClose }: { item: CanvasItem;
   return (
     <>
       <div className="artifact-bar">
-        <button type="button" className="ghost artifact-back" onClick={onClose}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <button type="button" className="ghost artifact-back" onClick={onClose}><span className="dir-icon">‹</span> {L("חזרה לצ'אט", "Back to chat")}</button>
         <strong className="grow" dir="auto">{title}</strong>
         <button type="button" className="ghost" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
         <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={onClose}>✕</button>

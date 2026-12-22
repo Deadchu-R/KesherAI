@@ -255,7 +255,7 @@ export function BrowserDebug(p: { native: boolean; picking: boolean; setPicking:
           {detail ? (
             <>
               <p className="small">
-                <button type="button" className="link" onClick={() => setDetail(null)}>‹ {L("לרשימה", "Back to the list")}</button>
+                <button type="button" className="link" onClick={() => setDetail(null)}><span className="dir-icon">‹</span> {L("לרשימה", "Back to the list")}</button>
                 <span className="muted" dir="auto"> {L("כותרות התחברות וערכים סודיים מוסתרים.", "Sign-in headers and secret values are hidden.")}</span>
               </p>
               <pre className="browser-debug-pre" dir="ltr">{detail.text}</pre>

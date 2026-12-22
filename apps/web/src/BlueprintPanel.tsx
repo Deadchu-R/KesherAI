@@ -32,7 +32,7 @@ export function BlueprintCard({ item }: SurfaceCardProps) {
         <strong dir="auto">{item.title || graphTitle(item.id)}{line?.graph ? ` · ${line.graph}` : ""}</strong>
         {line && <small className="muted" dir="auto">{[nodes, line.text].filter(Boolean).join(" · ")}</small>}
       </span>
-      <span className="item-card-open">{line?.proposal ? L("לבדיקה", "Review") : L("פתיחה", "Open")} ›</span>
+      <span className="item-card-open">{line?.proposal ? L("לבדיקה", "Review") : L("פתיחה", "Open")} <span className="dir-icon">›</span></span>
     </button>
   );
 }
@@ -132,7 +132,7 @@ export function BlueprintPanel({ item, full, onFull }: SurfacePanelProps) {
     <div className="bp-sf" data-bp-sf>
       {marks.size > 0 && <style>{marksCss("[data-bp-sf]", marks)}</style>}
       <div className="artifact-bar">
-        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <button type="button" className="ghost artifact-back" onClick={closePanel}><span className="dir-icon">‹</span> {L("חזרה לצ'אט", "Back to chat")}</button>
         <strong className="grow" dir="auto">{fileMode ? "🎨" : "🔷"} {item.title || graphTitle(item.id)}{graph ? ` · ${graph.name}` : ""}</strong>
         <button type="button" className="ghost" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
         <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>

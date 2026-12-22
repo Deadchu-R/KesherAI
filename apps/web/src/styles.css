@@ -503,6 +503,9 @@ html, body { overflow-x: hidden; }
 /* On a phone the bar buttons are 40 px high (the bar is 48); the width stays 32 so the chat bar's ten buttons still fit. */
 @media (max-width: 760px) { .bar-btn { height: 40px; } }
 [dir="rtl"] .dir-icon { transform: scaleX(-1); }
+span.dir-icon { display: inline-block; }
+/* Dialog buttons in one order: Cancel on the reading-start side (right in Hebrew), the confirm on the far side (left). The markup puts the confirm first, so the row is reversed. */
+.dialog :is(.row, .dialog-actions):has(> button.primary:first-child):has(> button:last-child:not(.primary)) { flex-direction: row-reverse; justify-content: flex-end; }
 .bar-seg { margin-inline-start: auto; display: inline-flex; padding: 2px; gap: 2px; border-radius: var(--r-2); background: var(--bg); border: 1px solid var(--border); }
 .app.sidebar-hidden .bar-seg { margin-inline-start: 6px; }
 .bar-seg > a, .bar-seg > button { width: 32px; height: 26px; padding: 0; display: inline-grid; place-items: center; border: 0; border-radius: calc(7px * var(--r-scale, 1)); background: transparent; color: var(--muted); }

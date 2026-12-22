@@ -272,7 +272,7 @@ export function ArtifactPanel() {
     <aside className={`artifact-panel${full ? " full" : ""}`} aria-label={title}>
       <ResizeEdge />
       <div className="artifact-bar">
-        <button type="button" className="ghost artifact-back" onClick={close}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <button type="button" className="ghost artifact-back" onClick={close}><span className="dir-icon">‹</span> {L("חזרה לצ'אט", "Back to chat")}</button>
         <strong className="grow" dir="auto">{title}</strong>
         {versions.length > 1 && (
           <select value={current} onChange={(e) => { current = Number(e.target.value); changed(); }} aria-label={L("גרסה", "Version")}>

@@ -283,8 +283,8 @@ export function BrowserPanel() {
           if (addr.trim()) void cmd("go", addr.trim());
         }}
       >
-        <button type="button" className="icon-btn" disabled={!active?.canBack} aria-label={L("אחורה", "Back")} onClick={() => void cmd("nav", "back")}>‹</button>
-        <button type="button" className="icon-btn" disabled={!active?.canForward} aria-label={L("קדימה", "Forward")} onClick={() => void cmd("nav", "forward")}>›</button>
+        <button type="button" className="icon-btn" disabled={!active?.canBack} aria-label={L("אחורה", "Back")} onClick={() => void cmd("nav", "back")}><span className="dir-icon">‹</span></button>
+        <button type="button" className="icon-btn" disabled={!active?.canForward} aria-label={L("קדימה", "Forward")} onClick={() => void cmd("nav", "forward")}><span className="dir-icon">›</span></button>
         <button type="button" className="icon-btn" disabled={!active} aria-label={active?.loading ? L("עצור", "Stop") : L("רענן", "Reload")} onClick={() => void cmd("nav", active?.loading ? "stop" : "reload")}>{active?.loading ? "✕" : "↻"}</button>
         {active?.private && <PrivateBadge />}
         {st.instances && <InstanceChip instances={st.instances} onOpen={() => setInstOpen(true)} />}
