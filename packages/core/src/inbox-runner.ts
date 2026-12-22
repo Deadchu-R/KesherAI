@@ -3897,6 +3897,9 @@ export class TaskInbox {
           const privacy = isPrivacySkip(error);
           // A free model that fails in any way (the offer ended, it is overloaded) hands the task to the paid order.
           if (!privacy && (run.why || (!quota && !isFreeOpencodeModel(model) && !relayProviderOf(model)))) break;
+          // A model the user picked is not swapped for another one because of how its run went (22.12: a task set to
+          // Opus "ran on Fable"), and a run that hit the step cap would only hit it again on the next model.
+          if (!privacy && !quota && gh && (model === t.model || /step cap/.test(error))) break;
           // A 429 blocks only this model (until its reset, else 5 hours; a failing free model 1 hour); the task goes
           // on to the next model that is not cooling down: at most one paid retry after the free ones.
           if (privacy) {
