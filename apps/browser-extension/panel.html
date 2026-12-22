@@ -10,6 +10,22 @@
   button:hover { background: #343844; }
   iframe { flex: 1; border: 0; width: 100%; }
   .off { padding: 16px; color: #a9a9b3; line-height: 1.5; }
+  .off b { display: block; color: #e9e9ee; font-size: 15px; margin-bottom: 6px; }
+  .off button, .warn button { flex: none; min-height: 44px; padding: 0 16px; margin-top: 10px; }
+  .warn { padding: 8px 10px; background: #3a2324; border-bottom: 1px solid #6b2f2f; line-height: 1.4; }
+  .warn button { margin: 6px 0 0; }
+  [hidden] { display: none !important; }
+  /* "Ask about this page": what goes to KesherAI (title, site, length), with a way to drop it and 2-3 quick asks. */
+  .ctx { padding: 6px; border-bottom: 1px solid #2a2c33; display: flex; flex-direction: column; gap: 6px; }
+  .pill { display: flex; align-items: center; gap: 8px; padding: 0 0 0 10px; border-radius: 10px; background: #22252d; border: 1px solid #343844; min-width: 0; }
+  html[dir="rtl"] .pill { padding: 0 10px 0 0; }
+  .pill .info { flex: 1; min-width: 0; padding: 6px 0; }
+  .pill .title { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+  .pill .meta { display: block; color: #a9a9b3; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill .domain { unicode-bidi: isolate; }
+  .pill .drop { flex: none; width: 44px; height: 44px; padding: 0; border-radius: 10px; background: transparent; font-size: 16px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chips button { flex: 1 1 auto; min-height: 44px; border-radius: 22px; }
 </style>
 </head>
 <body>
@@ -19,6 +35,22 @@
     <button id="lens" type="button">🔍 Lens</button>
     <button id="home" type="button">💬 New chat</button>
   </div>
+  <div id="warn" class="warn" role="alert" hidden><span id="warn-text"></span><br><button id="warn-retry" type="button">Try again</button></div>
+  <div id="ctx" class="ctx" hidden>
+    <div class="pill" role="group" aria-label="Page context">
+      <span class="info">
+        <span class="title" id="ctx-title"></span>
+        <span class="meta"><bdi class="domain" id="ctx-domain" dir="ltr"></bdi> · <span id="ctx-size"></span></span>
+      </span>
+      <button class="drop" id="ctx-drop" type="button" aria-label="Remove the page">✕</button>
+    </div>
+    <div class="chips">
+      <button type="button" data-ask="summary" id="chip-summary">Summarise</button>
+      <button type="button" data-ask="points" id="chip-points">Key points</button>
+      <button type="button" data-ask="question" id="chip-question">Ask a question</button>
+    </div>
+  </div>
+  <div id="down" class="off" role="alert" hidden><b id="down-title"></b><span id="down-text"></span><br><button id="down-retry" type="button">Try again</button></div>
   <iframe id="app" title="KesherAI" allow="clipboard-write; microphone"></iframe>
   <script src="read-page.js"></script>
   <script src="image-fit.js"></script>
