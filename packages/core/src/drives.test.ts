@@ -165,3 +165,25 @@ test("Storage.scanDrives: cards per drive, files remembered for the bin, a delet
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("Storage.scanDrives runs in a child process: the same answer as in this one, and a cancel reaches it", async () => {
+  const { Storage } = await import("./storage.js");
+  const root = await mkdtemp(join(tmpdir(), "kesher-drive-"));
+  try {
+    await mkdir(join(root, "Work", "Downloads"), { recursive: true });
+    const old = new Date(Date.now() - 100 * 86_400_000);
+    await writeFile(join(root, "Work", "Downloads", "a.pdf"), "a".repeat(20));
+    await utimes(join(root, "Work", "Downloads", "a.pdf"), old, old);
+    await writeFile(join(root, "b.txt"), "b".repeat(10));
+    const drives = [{ id: "D:", root, kind: "fixed" as const, totalBytes: 100, freeBytes: 10 }];
+    const here = await new Storage(root).scanDrivesHere(drives);
+    const s = new Storage(root);
+    assert.deepEqual(await s.scanDrives(drives), here.result);
+    for (const [id, path] of here.files) assert.equal(s.pathOf(id), path);
+    const running = s.scanDrives(drives);
+    assert.equal(s.cancelDrives(), true);
+    assert.equal((await running)[0]!.cancelled, true);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

@@ -1,5 +1,5 @@
 /**
- * The child process of {@link runHeavy} (heavy-jobs.ts): receives one job, runs it with the ordinary function of its
+ * The child process of {@link runHeavy} (heavy-jobs.ts): receives one job (and, for the drives scan, maybe a cancel), runs it with the ordinary function of its
  * module, sends back the result (and, for the scans, progress about once a second) and ends.
  */
 import { buildIndexFast } from "./disk-mft.js";
@@ -15,6 +15,8 @@ function send(m: WorkerMessage, after?: () => void): void {
   if (!process.send) return after?.();
   process.send(m, () => after?.());
 }
+
+const cancelled = new AbortController();
 
 /** Runs the job and returns its answer. */
 async function run(job: HeavyJob): Promise<unknown> {
@@ -46,11 +48,17 @@ async function run(job: HeavyJob): Promise<unknown> {
     }
     case "storage":
       return new Storage(job.home).scanHere();
+    case "drives":
+      return new Storage(job.home).scanDrivesHere(job.drives, { ...(job.kesherDirs ? { kesherDirs: job.kesherDirs } : {}), ...(job.allRoots ? { allRoots: job.allRoots } : {}) }, cancelled.signal);
   }
 }
 
-process.once("message", (job: HeavyJob) => {
-  run(job).then(
+let started = false;
+process.on("message", (m: HeavyJob | { type: "cancel" }) => {
+  if ("type" in m) return cancelled.abort();
+  if (started) return;
+  started = true;
+  run(m).then(
     (result) => send({ type: "done", result }, () => process.exit(0)),
     (e: unknown) => send({ type: "error", message: e instanceof Error ? e.message : String(e) }, () => process.exit(1)),
   );

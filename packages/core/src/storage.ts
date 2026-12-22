@@ -285,6 +285,13 @@ export interface StorageWalk {
 /** A file found by the walk. */
 type Found = { path: string; bytes: number; mtime: number; folder: string; inProject?: true };
 
+/** A drives scan as the child process answers it (JSON-able). */
+export interface DriveWalkResult {
+  result: DriveScan[];
+  /** The listed files' paths, by id. */
+  files: Array<[string, string]>;
+}
+
 /** Keeps the files of the last scan and the programs of the last list, by id. */
 export class Storage {
   private files = new Map<string, string>();
@@ -444,16 +451,37 @@ export class Storage {
    * @param drives - The drives to scan (from listDrives, matched by the route; never a path from the page).
    * @param o.kesherDirs - KesherAI's folders (models, heavy data), for its leftovers' cards.
    * @param o.allRoots - Every drive's root, so a drive mounted inside another is walked once.
+   *
+   * It runs in a child process (heavy-jobs.ts), at once and at the normal priority, like {@link Storage.scan}: hundreds
+   * of thousands of file callbacks kept the server's event loop busy for the whole walk.
    */
   async scanDrives(drives: LocalDrive[], o: { kesherDirs?: string[]; allRoots?: string[] } = {}): Promise<DriveScan[]> {
     this.drivesAbort?.abort();
     const ac = new AbortController();
     this.drivesAbort = ac;
+    const walk = await runHeavy({ kind: "drives", home: this.home, drives, ...o }, { now: true, signal: ac.signal }).catch((e: unknown) => {
+      if (this.drivesAbort === ac) this.drivesAbort = undefined; // nothing runs any more
+      throw e;
+    });
+    // A newer scan took over: its files are the ones kept.
+    if (this.drivesAbort !== ac) return walk.result;
+    this.drivesAbort = undefined;
+    this.driveFiles = new Map(walk.files);
+    this.lastDrives = walk.result;
+    return walk.result;
+  }
+
+  /**
+   * The drives scan itself, in this process (the child process of {@link Storage.scanDrives} runs it).
+   *
+   * @param signal - Cancels the walks (what was found so far is returned, `partial`).
+   */
+  async scanDrivesHere(drives: LocalDrive[], o: { kesherDirs?: string[]; allRoots?: string[] } = {}, signal?: AbortSignal): Promise<DriveWalkResult> {
     const files = new Map<string, string>();
     const now = Date.now();
     const result = await Promise.all(
       drives.map(async (d): Promise<DriveScan> => {
-        const walk = await walkDrive(d.root, { signal: ac.signal, otherRoots: (o.allRoots ?? []).filter((r) => r !== d.root), kesherDirs: o.kesherDirs ?? [] });
+        const walk = await walkDrive(d.root, { ...(signal ? { signal } : {}), otherRoots: (o.allRoots ?? []).filter((r) => r !== d.root), kesherDirs: o.kesherDirs ?? [] });
         const bySize = walk.files.sort((a, b) => b.bytes - a.bytes);
         const pick = (list: typeof bySize) => list.slice(0, 200).map((f) => this.remember(f.path, f.bytes, f.mtime, f.protect, files));
         const card = (id: StorageCard["id"], list: typeof bySize): StorageCard => {
@@ -473,15 +501,10 @@ export class Storage {
           card("compress-videos", bySize.filter((f) => fileKind(f.path) === "video" && f.bytes >= 300 * MB && !/\.compressed[.-]/i.test(f.path) && !f.protect)),
         ].filter((c) => c.files.length > 0);
         const folders = [...walk.folders].map(([name, bytes]) => ({ name, bytes })).sort((a, b) => b.bytes - a.bytes).slice(0, 15);
-        return { id: d.id, ...(d.label ? { label: d.label } : {}), kind: d.kind, totalBytes: d.totalBytes, freeBytes: d.freeBytes, folders, top: pick(bySize.slice(0, 100)), cards, partial: walk.partial, ...(ac.signal.aborted ? { cancelled: true as const } : {}) };
+        return { id: d.id, ...(d.label ? { label: d.label } : {}), kind: d.kind, totalBytes: d.totalBytes, freeBytes: d.freeBytes, folders, top: pick(bySize.slice(0, 100)), cards, partial: walk.partial, ...(signal?.aborted ? { cancelled: true as const } : {}) };
       }),
     );
-    // A newer scan took over: its files are the ones kept.
-    if (this.drivesAbort !== ac) return result;
-    this.drivesAbort = undefined;
-    this.driveFiles = files;
-    this.lastDrives = result;
-    return result;
+    return { result, files: [...files] };
   }
 
   /** Stops a drives scan that is running (it returns what it found so far). */

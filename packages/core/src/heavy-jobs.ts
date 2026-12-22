@@ -4,8 +4,8 @@
  * thousands of file-system callbacks on the same event loop that serves the API).
  *
  * Every job (temp sweep, retention, disk index, big-folder scan, duplicate finder) runs in its own short-lived child process
- * (`heavy-worker.ts`) at a lower priority, one at a time through a queue (the storage scan, which a person waits for,
- * runs beside the queue at the normal priority). The server only forwards a job and waits
+ * (`heavy-worker.ts`) at a lower priority, one at a time through a queue (the storage and drives scans, which a person waits for,
+ * run beside the queue at the normal priority). The server only forwards a job and waits
  * for its answer, so its event loop stays free whatever the job does. The job functions themselves stay ordinary
  * exported functions of their own modules (the child just calls them), so they are tested and used in-process too.
  *
@@ -21,7 +21,8 @@ import type { IndexProgress, DiskIndex } from "./disk-index.js";
 import type { BigFoldersScan, ScanProgress, ScanRoot } from "./big-folders.js";
 import type { SweepResult } from "./temp-janitor.js";
 import type { DupeProgress, DupeResult } from "./disk-dupes.js";
-import type { StorageWalk } from "./storage.js";
+import type { DriveWalkResult, StorageWalk } from "./storage.js";
+import type { LocalDrive } from "./drives.js";
 
 /** A job and its (JSON-able) inputs. */
 export type HeavyJob =
@@ -30,7 +31,8 @@ export type HeavyJob =
   | { kind: "diskIndex"; root: string; maxMs?: number; maxEntries?: number; concurrency?: number; mft?: { binary: string; dir: string; watchMinutes?: number } }
   | { kind: "bigFolders"; roots: ScanRoot[]; maxMs?: number; maxDepth?: number }
   | { kind: "dupes"; folders: string[]; minBytes?: number; maxMs?: number }
-  | { kind: "storage"; home: string };
+  | { kind: "storage"; home: string }
+  | { kind: "drives"; home: string; drives: LocalDrive[]; kesherDirs?: string[]; allRoots?: string[] };
 
 /** What each job answers. */
 export interface HeavyResult {
@@ -40,6 +42,7 @@ export interface HeavyResult {
   bigFolders: BigFoldersScan;
   dupes: DupeResult;
   storage: StorageWalk;
+  drives: DriveWalkResult;
 }
 
 /** Progress a job reports (the scans do; the sweeps do not). */
@@ -56,6 +59,7 @@ const PRIORITY: Record<HeavyJob["kind"], number> = {
   bigFolders: constants.priority.PRIORITY_LOW,
   dupes: constants.priority.PRIORITY_LOW,
   storage: constants.priority.PRIORITY_NORMAL,
+  drives: constants.priority.PRIORITY_NORMAL,
 };
 
 /** The longest a child may run before it is stopped (a hung disk must not hold the queue forever). */
@@ -80,7 +84,7 @@ function workerFile(): string {
 }
 
 /** Runs one job in a child process and answers with its result. */
-function runChild(q: Pick<Queued, "job" | "onProgress">): Promise<unknown> {
+function runChild(q: Pick<Queued, "job" | "onProgress">, signal?: AbortSignal): Promise<unknown> {
   return new Promise((resolve, reject) => {
     // Inside the desktop app `process.execPath` is Electron: ELECTRON_RUN_AS_NODE makes it behave as plain Node.
     const child: ChildProcess = fork(workerFile(), [], {
@@ -89,10 +93,13 @@ function runChild(q: Pick<Queued, "job" | "onProgress">): Promise<unknown> {
       windowsHide: true,
     });
     let settled = false;
+    // The child stops its walk and still answers with what it found; a child already gone ignores it.
+    const cancel = () => void child.send({ type: "cancel" }, () => undefined);
     const finish = (fn: () => void) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      signal?.removeEventListener("abort", cancel);
       fn();
       if (child.exitCode === null && !child.killed) child.kill();
     };
@@ -111,6 +118,8 @@ function runChild(q: Pick<Queued, "job" | "onProgress">): Promise<unknown> {
     child.once("error", (e) => finish(() => reject(e)));
     child.once("exit", (code) => finish(() => reject(new Error(`The background job ended early (code ${code}).`))));
     child.send(q.job);
+    if (signal?.aborted) cancel();
+    else signal?.addEventListener("abort", cancel, { once: true });
   });
 }
 
@@ -136,10 +145,11 @@ function pump(): void {
  * @param o.onProgress - Called (about once a second) with the scan's progress.
  * @param o.urgent - Goes to the front of the waiting jobs (a drive that ran out of room); a running job is not stopped.
  * @param o.now - Runs at once, outside the queue and never joined (the caller keeps one at a time itself).
+ * @param o.signal - With `now` only: asks the running child to stop early (the drives scan answers with what it found).
  * @returns The job's result; rejects when the child failed or took longer than 25 minutes.
  */
-export function runHeavy<K extends HeavyJob["kind"]>(job: Extract<HeavyJob, { kind: K }>, o: { onProgress?: (p: HeavyProgress) => void; urgent?: boolean; now?: boolean } = {}): Promise<HeavyResult[K]> {
-  if (o.now) return runChild({ job }) as Promise<HeavyResult[K]>;
+export function runHeavy<K extends HeavyJob["kind"]>(job: Extract<HeavyJob, { kind: K }>, o: { onProgress?: (p: HeavyProgress) => void; urgent?: boolean; now?: boolean; signal?: AbortSignal } = {}): Promise<HeavyResult[K]> {
+  if (o.now) return runChild({ job }, o.signal) as Promise<HeavyResult[K]>;
   const key = job.kind;
   const existing = joined.get(key);
   if (existing) return existing as Promise<HeavyResult[K]>;
