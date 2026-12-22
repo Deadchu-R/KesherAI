@@ -711,6 +711,8 @@ export const KesherConfigSchema = z.object({
       keepCpuPool: z.boolean().default(false),
       pauseInbox: z.boolean().default(true),
       reloadWhenDone: z.boolean().default(true),
+      /** GPU mode set by hand (heavy-app.ts `gpuMode`); auto when absent. */
+      gpuMode: z.enum(["auto", "light", "heavy"]).optional(),
       /** On heavy: chat goes to the small CPU model, which stays loaded (heavy-app.ts `chatOnCpu`). */
       chatOnCpu: z.boolean().default(true),
       /** On heavy: a local run in progress is paused and put back, then goes on after the game (game-signal.ts). */

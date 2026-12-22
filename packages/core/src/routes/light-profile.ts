@@ -15,7 +15,7 @@ export async function lightProfileRoutes(app: FastifyInstance, s: KesherServices
   // `game`: the shared "a game is running" signal (game-signal.ts) and the message a refused local start shows.
   const view = () => {
     const game = s.gameSignal?.view();
-    return { ...(s.lightProfile?.status() ?? { on: false, enabled: s.config.lightProfile.enabled, apps: [], why: [], unloaded: [], chatOnCpu: false }), settings: { ...s.config.lightProfile, thresholds: resolveThresholds(s.config.lightProfile.thresholds) }, ...(game?.active ? { game: { ...game, message: gameBlockedMessage(game.apps) } } : {}) };
+    return { ...(s.lightProfile?.status() ?? { on: false, enabled: s.config.lightProfile.enabled, gpuMode: s.config.lightProfile.gpuMode ?? "auto", apps: [], why: [], unloaded: [], chatOnCpu: false }), settings: { ...s.config.lightProfile, thresholds: resolveThresholds(s.config.lightProfile.thresholds) }, ...(game?.active ? { game: { ...game, message: gameBlockedMessage(game.apps) } } : {}) };
   };
 
   app.get("/api/light-profile", async () => view());

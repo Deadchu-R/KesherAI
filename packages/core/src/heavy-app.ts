@@ -41,6 +41,8 @@ export interface LightProfileSettings {
   releaseMinutes?: number;
   /** What counts as "a game" by resource use (Settings › Computer); undefined = the defaults. See {@link Thresholds}. */
   thresholds?: Partial<Thresholds>;
+  /** GPU mode set by hand: `auto` (the detector), `light` (always step aside, frees the card now), `heavy` (never step aside). Undefined: auto. */
+  gpuMode?: "auto" | "light" | "heavy";
   /** Which defaults the saved settings were last migrated to (see `migrateGameMode`); not shown. */
   v?: number;
   /** Program (game or process name, lower case, no .exe) → rule. */
@@ -340,6 +342,7 @@ export function mergeLightSettings(cur: LightProfileSettings, body: unknown): Li
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   const out: LightProfileSettings = { ...cur, programs: { ...cur.programs } };
   for (const k of ["enabled", "unloadGpu", "keepCpuPool", "pauseInbox", "reloadWhenDone", "chatOnCpu", "stopRuns"] as const) if (typeof b[k] === "boolean") out[k] = b[k];
+  if (b.gpuMode === "auto" || b.gpuMode === "light" || b.gpuMode === "heavy") out.gpuMode = b.gpuMode;
   if (b.releaseMinutes !== undefined) out.releaseMinutes = releaseMinutes(b.releaseMinutes);
   if (b.thresholds && typeof b.thresholds === "object" && !Array.isArray(b.thresholds)) {
     // Only the fields sent change (the rest keep what was saved); numbers are held to their range, switches must be booleans.
@@ -404,6 +407,8 @@ export interface LightDeps {
 export interface LightStatus {
   on: boolean;
   enabled: boolean;
+  /** The GPU mode set by hand (see {@link LightProfileSettings.gpuMode}). */
+  gpuMode: "auto" | "light" | "heavy";
   apps: string[];
   /** Why each program counts as a game: the rule and the number that tripped it (empty when light). */
   why: HeavyReason[];
@@ -478,13 +483,20 @@ export class LightProfile {
     this.busy = true;
     try {
       const s = this.d.settings();
-      if (!s.enabled) {
-        if (this.detector.reset()) await this.leave(s);
+      const mode = s.gpuMode === "light" || s.gpuMode === "heavy" ? s.gpuMode : "auto";
+      if (!s.enabled && mode !== "light") {
+        if (this.detector.reset() || this.state.heavy) await this.leave(s);
         this.state = { heavy: false, apps: [], why: [] };
         this.d.signal?.set(false, [], false);
         return this.status();
       }
-      this.state = this.detector.feed(await this.d.look().catch(() => ({ games: [] })), s.programs, releaseMinutes(s.releaseMinutes) * 60_000, resolveThresholds(s.thresholds));
+      const before = this.state.heavy;
+      if (mode === "auto") this.state = this.detector.feed(await this.d.look().catch(() => ({ games: [] })), s.programs, releaseMinutes(s.releaseMinutes) * 60_000, resolveThresholds(s.thresholds));
+      // Locked by hand (the desktop header and tray): "light" frees the card at once, "heavy" never steps aside.
+      else this.state = { heavy: mode === "light", apps: mode === "light" ? ["Lock Light"] : [], why: [] };
+      // The change is read against the last state here, so a switch of the mode in either direction is seen.
+      if (this.state.heavy !== before) this.state.changed = this.state.heavy ? "on" : "off";
+      else delete this.state.changed;
       // Every reader sees the same answer (game-signal.ts); set before the actions, so a start racing them is refused.
       // While a game runs no local model loads or answers (Roee 12.12: GTA 6 froze with a model on the card), whatever
       // the inbox switch says; the small chat model on the processor stays exempt in the guard.
@@ -606,6 +618,7 @@ export class LightProfile {
     return {
       on: this.state.heavy,
       enabled: this.d.settings().enabled,
+      gpuMode: this.d.settings().gpuMode ?? "auto",
       apps: this.state.apps,
       why: this.state.why,
       unloaded: this.unloaded,

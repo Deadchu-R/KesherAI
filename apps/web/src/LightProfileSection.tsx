@@ -10,7 +10,7 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type Rule = "light" | "ignore";
 /** What counts as a game by how much a program takes (core heavy-app.ts `Thresholds`; all filled by the server). */
 interface Limits { vramMb: number; gpuPct: number; gpuPctAlone: number; cpuOn: boolean; cpuPct: number; cpuSeconds: number; ramOn: boolean; ramGb: number }
-interface Settings { thresholds?: Partial<Limits>; enabled: boolean; unloadGpu: boolean; keepCpuPool: boolean; pauseInbox: boolean; reloadWhenDone: boolean; chatOnCpu: boolean; stopRuns?: boolean; releaseMinutes?: number; programs: Record<string, Rule> }
+interface Settings { gpuMode?: "auto" | "light" | "heavy"; thresholds?: Partial<Limits>; enabled: boolean; unloadGpu: boolean; keepCpuPool: boolean; pauseInbox: boolean; reloadWhenDone: boolean; chatOnCpu: boolean; stopRuns?: boolean; releaseMinutes?: number; programs: Record<string, Rule> }
 interface Info { on: boolean; enabled: boolean; apps: string[]; why?: WhyGame[]; unloaded: string[]; chatOnCpu?: boolean; freed?: string[]; waits?: Array<"local-work" | "cpu-models">; reloadAt?: number; back?: ModelsBack; settings: Settings }
 
 /**
@@ -54,7 +54,9 @@ export function LightProfileSection() {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const remote = isRemote();
-  const load = () => void api<Info>("/api/light-profile").then(setInfo, () => undefined);
+  const [vram, setVram] = useState<{ used: number; total: number } | null>(null);
+  const loadVram = () => void api<{ gpus: Array<{ vramTotal: number; vramFree: number }> }>("/api/hardware").then((h) => { const g = h.gpus[0]; setVram(g && g.vramTotal > 0 ? { used: g.vramTotal - g.vramFree, total: g.vramTotal } : null); }, () => undefined);
+  const load = () => { void api<Info>("/api/light-profile").then(setInfo, () => undefined); loadVram(); };
   useEffect(() => {
     load();
     const t = startPolling(load, 5000, { whenHidden: "pause", skipFirst: true });
@@ -67,7 +69,7 @@ export function LightProfileSection() {
     api<Info>("/api/light-profile", { method: "PUT", body: patch }).then(setInfo, (e: Error) => setError(e.message));
   };
   /** One switch of the profile: a short name, its text state, and the long explanation as a hint line under it. */
-  const flag = (key: Exclude<keyof Settings, "programs" | "releaseMinutes" | "thresholds">, he: string, en: string, hintHe?: string, hintEn?: string) => (
+  const flag = (key: Exclude<keyof Settings, "programs" | "releaseMinutes" | "thresholds" | "gpuMode">, he: string, en: string, hintHe?: string, hintEn?: string) => (
     <SwitchRow disabled={remote} checked={s[key] !== false} defaultChecked onChange={(v) => save({ [key]: v })} label={L(he, en)} {...(hintHe ? { hint: L(hintHe, hintEn ?? hintHe) } : {})} />
   );
   const setRule = (k: string, rule?: Rule) => {
@@ -93,6 +95,13 @@ export function LightProfileSection() {
   return (
     <section className="card has-head stack light-profile">
       <CardHead icon="gamepad" title={L("פרופיל קל אוטומטי", "Automatic light profile")} state={info.on ? L("מצב משחק פעיל", "Game mode on") : s.enabled !== false ? L("מחכה למשחק", "Waiting for a game") : L("כבוי", "Off")} tone={info.on ? "warn" : "muted"} />
+      <div className="row small wrap" role="group" aria-label={L("מצב כרטיס מסך", "GPU mode")}>
+        {([["auto", "אוטומטי", "Auto"], ["heavy", "נעילה כבדה", "Lock Heavy"], ["light", "נעילה קלה", "Lock Light"]] as const).map(([m, he, en]) => (
+          <button key={m} type="button" disabled={remote} aria-pressed={(s.gpuMode ?? "auto") === m} className={(s.gpuMode ?? "auto") === m ? "primary" : ""}
+            onClick={() => { save({ gpuMode: m }); window.setTimeout(loadVram, 1500); }}>{L(he, en)}</button>
+        ))}
+        {vram && <span className="grow" dir="ltr"><progress max={vram.total} value={vram.used} /> {(vram.used / 1024 ** 3).toFixed(1)} / {(vram.total / 1024 ** 3).toFixed(0)} GB{info.on && info.apps[0] ? ` · ${info.apps[0]}` : ""}</span>}
+      </div>
       {flag("enabled", "להפעיל פרופיל קל כשמשחק רץ", "Turn on the light profile while a game runs")}
       <p className={info.on ? "small" : "muted small"} dir="auto"><b>{lightLine(info)}</b>{lightDetail(info) && <span className="muted"> · <bdi>{lightDetail(info)}</bdi></span>}</p>
       {info.on && why && <p className="small" dir="auto">{L("למה זה משחק: ", "Why this is a game: ")}<bdi>{why}</bdi></p>}

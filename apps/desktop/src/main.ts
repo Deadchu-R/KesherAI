@@ -1162,6 +1162,10 @@ function setupTray(coreUrl: string): void {
   let recording = false;
   let phoneInControl = false;
   const post = (path: string, body?: unknown) => void fetch(`${base}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) }).catch(() => undefined);
+  // The GPU mode (Auto / Lock Heavy / Lock Light) and the live video memory, shown in the menu and the tooltip.
+  let gpuMode: "auto" | "light" | "heavy" = "auto";
+  let gpuLine = "";
+  const put = (path: string, body: unknown) => fetch(`${base}${path}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => undefined);
   /**
    * "Restart and update" from the tray: while work runs, the same named list as the Updates page (update-confirm.ts),
    * with "Wait" (install when free) or "Update now anyway"; nothing running (or the list unreadable): installs at once.
@@ -1183,6 +1187,14 @@ function setupTray(coreUrl: string): void {
       ...(status ? [{ label: status, enabled: false }] : []),
       ...(recording ? [{ label: "● My day is recording the screen", enabled: false }, { label: "Pause My day for an hour", click: () => post("/api/journal/pause", { minutes: 60 }) }] : []),
       ...(phoneInControl ? [{ label: "📱 Your phone is controlling this computer", enabled: false }, { label: "Disconnect the phone", click: () => post("/api/remote-desktop/end") }] : []),
+      ...(gpuLine ? [{ label: gpuLine, enabled: false }] : []),
+      {
+        label: "GPU mode",
+        submenu: ([["auto", "Auto"], ["heavy", "Lock Heavy"], ["light", "Lock Light"]] as const).map(([mode, label]) => ({
+          label, type: "radio" as const, checked: gpuMode === mode,
+          click: () => { gpuMode = mode; tray?.setContextMenu(menu()); void put("/api/light-profile", { gpuMode: mode }).then(() => poll()); },
+        })),
+      },
       ...(readyInstaller ? [{ label: `Restart and update${readyInstaller.version ? ` to v${readyInstaller.version}` : ""}`, click: () => void askThenUpdate() }] : []),
       { type: "separator" },
       { label: "Quit (stops chats and downloads)", click: () => { quitting = true; app.quit(); } },
@@ -1242,9 +1254,16 @@ function setupTray(coreUrl: string): void {
         pause: () => post("/api/agent-overlay/pause-all"),
         setMin: (pcMin) => void fetch(`${base}/api/agent-overlay/settings`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ pcMin }) }).catch(() => undefined),
       });
+      const [lp, hw] = await Promise.all([
+        fetch(`${base}/api/light-profile`).then((r) => (r.ok ? (r.json() as Promise<{ gpuMode?: "auto" | "light" | "heavy"; on: boolean; apps: string[] }>) : null)).catch(() => null),
+        fetch(`${base}/api/hardware`).then((r) => (r.ok ? (r.json() as Promise<{ gpus: Array<{ vramTotal: number; vramFree: number }> }>) : null)).catch(() => null),
+      ]);
+      if (lp?.gpuMode) gpuMode = lp.gpuMode;
+      const g = hw?.gpus[0];
+      gpuLine = g && g.vramTotal > 0 ? `GPU ${((g.vramTotal - g.vramFree) / 1024 ** 3).toFixed(1)} / ${(g.vramTotal / 1024 ** 3).toFixed(0)} GB${lp?.on ? ` · light (${lp.apps.slice(0, 1).join("")})` : ""}` : "";
       const n = Object.keys(activity).length;
       status = [n ? `${n} chat${n > 1 ? "s" : ""} working` : "", active.size ? `${active.size} download${active.size > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
-      tray?.setToolTip([branding.productName, status, recording ? "● recording My day" : "", phoneInControl ? "📱 phone in control" : ""].filter(Boolean).join(" · "));
+      tray?.setToolTip([branding.productName, status, recording ? "● recording My day" : "", gpuLine, phoneInControl ? "📱 phone in control" : ""].filter(Boolean).join(" · "));
       tray?.setContextMenu(menu());
     } catch {
       // the core is restarting; try again next time
