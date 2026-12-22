@@ -5,8 +5,10 @@
  *
  * @packageDocumentation
  */
-/** The defaults (Roee, 2026-11-24). */
-export const CLAUDE_DEFAULTS = { enabled: true, askRun: true, pullUnstarted: true, fiveHourMax: 80, weekMax: 85, model: "", maxTurns: 80, maxTokens: 0, sameFailureStop: 2, cheapSmall: true };
+/** The effort levels KesherAI offers for Claude Code runs. */
+export const CLAUDE_EFFORTS = ["low", "medium", "high"];
+/** The defaults (Roee, 2026-11-24; Sonnet at medium as the cheap default, 14.12). */
+export const CLAUDE_DEFAULTS = { enabled: true, askRun: true, pullUnstarted: true, fiveHourMax: 80, weekMax: 85, model: "sonnet", effort: "medium", maxTurns: 80, maxTokens: 0, sameFailureStop: 2, cheapSmall: true };
 /** The small Claude model (an explicit cheap default, never the CLI's own) and its effort for small tasks. */
 export const CLAUDE_SMALL_MODEL = "haiku";
 /** The effort a small task runs at. */
@@ -14,14 +16,14 @@ export const CLAUDE_SMALL_EFFORT = "low";
 /**
  * Which model and effort a Claude Code run gets. Small tasks: every allowed path is docs (under `docs/` or a `.md` /
  * `.txt` file), or one file at most (`maxFiles` 1 or a single allowed path), or style wording in the title with at most
- * two files. They get the small model at low effort; anything else gets the configured model and Claude's own effort.
+ * two files. They get the small model at low effort; anything else gets the configured model and effort.
  *
  * @param t - The task's title, allowed paths and file limit.
  * @param s - The Claude settings (`cheapSmall` off: always the configured model).
  * @returns The model (empty: the CLI's default) and the effort to pass (absent: not passed); `small` says the rule fired.
  */
 export function pickClaudeModel(t, s) {
-    const big = { model: s.model, small: false };
+    const big = { model: s.model, ...(s.effort ? { effort: s.effort } : {}), small: false };
     if (s.cheapSmall === false)
         return big;
     const paths = t.allowedPaths.map((p) => p.trim().replace(/\\/g, "/").replace(/^\.\//, "")).filter(Boolean);

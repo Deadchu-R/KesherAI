@@ -1630,6 +1630,28 @@
     if (was !== nanoState) plog("nano", `state ${nanoState}`);
     return nanoState;
   }
+  /** Shows or changes "when it answers" from a chat command and says the result in the chat (and in a live call). */
+  async function phoneUseInChat(text, cmd) {
+    $("input").value = "";
+    autosize();
+    if (cmd !== "show") localStorage.setItem(PM.PHONE_MODEL_USE_KEY, cmd);
+    const use = nanoUse();
+    $("nanoWhen").value = use;
+    const said = {
+      offline: T("Gemini Nano עונה רק כשהמחשב כבוי או לא זמין.", "Gemini Nano answers only when the computer is off or cannot be reached."),
+      always: T("Gemini Nano עונה תמיד.", "Gemini Nano always answers."),
+      off: T("Gemini Nano לא עונה אף פעם.", "Gemini Nano never answers."),
+    }[use];
+    const note = (await nanoStatus()) === "ready" ? "" : ` ${T("כרגע הוא לא מוכן בטלפון הזה.", "It is not ready on this phone right now.")}`;
+    const reply = said + note;
+    messages.push({ role: "user", content: text }, { role: "assistant", content: reply });
+    addMsg("user", text);
+    addMsg("assistant", reply);
+    if (current) saveChat();
+    if (live?.onAnswer) { live.onAnswer(reply); live.onAnswer = null; }
+    if (queue.length) { paintQueue(); setTimeout(() => $("composer").requestSubmit(), 50); }
+  }
+
   /** Answers with Gemini Nano, streaming; the Prompt API takes one text, so the turns are folded into it. */
   async function nanoAnswer(msgs, signal, onText) {
     const text = (m) => (typeof m.content === "string" ? m.content : m.content.map((p) => p.text ?? "").join(" "));
@@ -2786,6 +2808,9 @@
     if (!typed && !queue.length && !attachments.length && SPEECH) { $("goLive").click(); return; }
     const text = typed || queue.shift() || (attachments.length ? T("מה רואים כאן?", "What is in this?") : "");
     if (typed === "" && text) paintQueue();
+    // "Nano: always" / "ננו תענה רק כשהמחשב כבוי": the "when it answers" setting from the chat, with no model (6-NC).
+    const useCmd = attachments.length ? undefined : PM?.phoneUseCommand(text);
+    if (useCmd) return void phoneUseInChat(text, useCmd);
     if (!text || (!current?.item.api && !current?.item.native && !current?.item.nano && !wllama.isModelLoaded())) {
       // A live call waits for this answer: tell it, instead of leaving it listening for nothing (Roee 14.12).
       if (live?.onAnswer) { live.onAnswer(T("אין מודל פתוח בצ'אט הזה. בחרו מודל ונסו שוב.", "No model is open in this chat. Pick one and try again.")); live.onAnswer = null; }

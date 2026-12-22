@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ChatBoardTask } from "./hub-task-chat.js";
-import { BENCH_PROMPTS, benchSummary, boardStateOf, parsePhoneModelUse, phoneModelState, phonePrompt, phoneTaskChat, PHONE_MODEL_PROMPT_CHARS, shouldUsePhoneModel } from "./phone-model.js";
+import { BENCH_PROMPTS, benchSummary, boardStateOf, parsePhoneModelUse, phoneModelState, phonePrompt, phoneTaskChat, phoneUseCommand, PHONE_MODEL_PROMPT_CHARS, shouldUsePhoneModel } from "./phone-model.js";
 
 const BOARD: ChatBoardTask[] = [
   { taskId: "r-1", title: "Fix the hub page", state: "waiting", executor: "antigravity" },
@@ -176,4 +176,21 @@ test("incoming notifications: shape checked, one clean row each, empty dropped, 
   assert.deepEqual(rows.slice(0, 2), [{ app: "Mail", text: "Hi there\nline1 line2" }, { app: "?", text: "Only title" }]);
   assert.equal(rows[2].text.length, TRANSLATE_CHARS);
   assert.equal(parseIncomingNotes(Array.from({ length: 30 }, (_, i) => ({ app: "a", title: `t${i}` }))).length, INCOMING_LIMITS.notes);
+});
+
+test("phoneUseCommand: the whole message names the phone model and says when it answers", () => {
+  assert.equal(phoneUseCommand("Nano: always"), "always");
+  assert.equal(phoneUseCommand("Gemini Nano answer only when the computer is off."), "offline");
+  assert.equal(phoneUseCommand("phone model should never answer"), "off");
+  assert.equal(phoneUseCommand("ננו תענה תמיד"), "always");
+  assert.equal(phoneUseCommand("ג'מיני ננו, תענה רק כשהמחשב כבוי"), "offline");
+  assert.equal(phoneUseCommand("מודל הטלפון לא יענה אף פעם"), "off");
+  assert.equal(phoneUseCommand("When does Nano answer?"), "show");
+  assert.equal(phoneUseCommand("מתי ננו עונה?"), "show");
+});
+
+test("phoneUseCommand: ordinary questions are left to the model", () => {
+  for (const text of ["always answer in Hebrew", "why does nano always answer in English?", "nano is always slow", "answer only when the computer is off", "ננו תמיד טועה", "", 5]) {
+    assert.equal(phoneUseCommand(text), undefined, String(text));
+  }
 });

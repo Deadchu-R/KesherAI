@@ -43,6 +43,33 @@ export function parsePhoneModelUse(v: unknown): PhoneModelUse {
 }
 
 /**
+ * A short command in the phone's chat that shows or changes "when it answers" (6-NC), read by rules with no model.
+ * The whole message must be the command and name the phone model ("Nano" or "phone model"), so an ordinary question
+ * about it still goes to the model.
+ *
+ * @param text - What the owner wrote.
+ * @returns The new setting, "show" to say the current one, or undefined when this is not such a command.
+ */
+export function phoneUseCommand(text: unknown): PhoneModelUse | "show" | undefined {
+  if (typeof text !== "string" || text.length > 100) return undefined;
+  const t = text.trim().toLowerCase().replace(/[.!?]+$/, "").replace(/[,:]/g, " ").replace(/\s+/g, " ");
+  const en = /^(?:when (?:does|will) (?:the )?(?:gemini nano|nano|phone model) answer)$/;
+  const he = /^מתי (?:ג'מיני ננו|gemini nano|nano|ננו|מודל הטלפון) (?:עונה|יענה)$/;
+  if (en.test(t) || he.test(t)) return "show";
+  const name = /^(?:(?:gemini nano|nano|ג'מיני ננו|ננו|(?:the )?phone model|מודל הטלפון) )/.exec(t);
+  if (!name) return undefined;
+  const rest = t.slice(name[0].length);
+  if (/^(?:should )?(?:answers? )?always(?: answers?)?$/.test(rest) || /^(?:(?:תענה|יענה|עונה) )?תמיד(?: (?:תענה|יענה|עונה))?$/.test(rest)) return "always";
+  if (/^(?:should )?(?:never answers?|answers? never|off)$/.test(rest) || /^(?:אף פעם לא (?:תענה|יענה|עונה)|לא (?:תענה|יענה|עונה) אף פעם|כבוי)$/.test(rest)) return "off";
+  if (
+    /^(?:should )?(?:answers? )?(?:only )?(?:when|while|if) (?:the |my )?(?:pc|computer) is (?:off|offline)$/.test(rest) ||
+    /^(?:(?:תענה|יענה|עונה) )?(?:רק )?(?:כשה?|אם ה)מחשב (?:כבוי|לא זמין|לא מחובר)$/.test(rest)
+  )
+    return "offline";
+  return undefined;
+}
+
+/**
  * Whether a quick answer (the phone chat, the Tasks chat) goes to the phone model now.
  *
  * @param use - The setting.
