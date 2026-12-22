@@ -16,6 +16,12 @@ export type ThinkingLevel = "off" | "low" | "high";
 export const THINKING_LEVELS: readonly ThinkingLevel[] = ["off", "low", "high"];
 
 /**
+ * Default cap on thinking tokens when Deep Thinking is on for llama.cpp models.
+ * Qwen3 and similar families respect `max_thinking_tokens` inside `chat_template_kwargs`.
+ */
+export const DEFAULT_MAX_THINKING_TOKENS = 4096;
+
+/**
  * Model names (any case) of local families that think before answering. Coder and "instruct" builds of Qwen3 do not.
  */
 const REASONING = /qwen3(?![\w.-]*(?:coder|instruct))|qwq|deepseek-?r1|gpt-oss|magistral|phi-?4[\w-]*reasoning|glm-?4\.[5-9]|glm-?[5-9]|smollm3|exaone-?deep|granite[\w.-]*thinking|thinking|seed-oss|hermes-?4|nemotron[\w.-]*(?:nano|super)|dictalm[\w.-]*nemotron/i;
@@ -50,10 +56,15 @@ export function thinkingLevels(providerId: string, name: string, location?: "loc
  *
  * @param level - The chat's choice; unset sends nothing.
  * @param llamaCpp - Whether the server is llama.cpp's (chat template flags) or another OpenAI-style one.
+ * @param maxThinkingTokens - Cap on thinking tokens for llama.cpp when thinking is on; ignored elsewhere.
  * @returns Fields to add to the chat completion's body.
  */
-export function thinkingFields(level: ThinkingLevel | undefined, llamaCpp: boolean): Record<string, unknown> {
+export function thinkingFields(level: ThinkingLevel | undefined, llamaCpp: boolean, maxThinkingTokens?: number): Record<string, unknown> {
   if (!level) return {};
-  if (llamaCpp) return { chat_template_kwargs: { enable_thinking: level !== "off", reasoning_effort: level === "off" ? "low" : level } };
+  if (llamaCpp) {
+    const kwargs: Record<string, unknown> = { enable_thinking: level !== "off", reasoning_effort: level === "off" ? "low" : level };
+    if (level !== "off" && maxThinkingTokens && maxThinkingTokens > 0) kwargs.max_thinking_tokens = maxThinkingTokens;
+    return { chat_template_kwargs: kwargs };
+  }
   return level === "off" ? {} : { reasoning_effort: level };
 }

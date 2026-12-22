@@ -253,10 +253,10 @@ export class OpenAICompatibleProvider implements Provider {
         stream: true,
         stream_options: { include_usage: true },
         ...(this.llamaCpp ? llamaCppFields(undefined, this.llamaCpp.slots?.() ?? 0, this.llamaCpp.parallelChats?.() ?? 1) : {}),
-        ...thinkingFields(request.thinking, !!this.llamaCpp),
-      }),
-    });
-    if (!res.body) throw new Error("Empty response body");
+                  ...thinkingFields(request.thinking, !!this.llamaCpp, request.maxThinkingTokens),
+                }),
+              });
+              if (!res.body) throw new Error("Empty response body");
 
     let usage: ProviderUsage | undefined;
     let answered = false;
@@ -371,10 +371,10 @@ export class OpenAICompatibleProvider implements Provider {
         stream: true,
         stream_options: { include_usage: true },
         ...(this.llamaCpp ? llamaCppFields(request.slotKind, this.llamaCpp.slots?.() ?? 0, this.llamaCpp.parallelChats?.() ?? 1) : {}),
-        ...thinkingFields(request.thinking, !!this.llamaCpp),
-      }),
-    }), signal);
-    if (!res.body) throw new Error("Empty response body");
+                  ...thinkingFields(request.thinking, !!this.llamaCpp, request.maxThinkingTokens),
+                }),
+              }), signal);
+              if (!res.body) throw new Error("Empty response body");
 
     let text = "";
     const calls = new Map<number, { id: string; name: string; args: string }>();
