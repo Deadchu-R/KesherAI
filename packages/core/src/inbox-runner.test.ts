@@ -1463,6 +1463,27 @@ test("inbox: new ids never repeat after tasks leave the list (03.12: r-20261203-
     ids.push((await make().recordResearch({ title: "R e", summary: "e: saved to r-e.md; 0 tasks." })).id);
     assert.equal(new Set(ids).size, ids.length, ids.join(", "));
     assert.deepEqual(ids.map((id) => Number(id.slice(-2))), [1, 2, 3, 4, 5, 6, 7]);
+    // Two tasks made at the same moment get different ids.
+    const both = await Promise.all([inbox.add({ title: "Same time a", goal: "A." }), inbox.recordResearch({ title: "Same time b", summary: "b." })]);
+    assert.notEqual(both[0].id, both[1].id);
+    // The state file lost (or rewritten without the counter): the counter file keeps the count.
+    rmSync(join(root, "inbox.json"), { force: true });
+    const after = await make().recordResearch({ title: "R f", summary: "f: saved to r-f.md; 0 tasks." });
+    assert.equal(Number(after.id.slice(-2)), 10, after.id);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("inbox: a new task with an id already in the list is refused, the old one stays", async () => {
+  const root = mkdtempSync(join(tmpdir(), "kesher-inbox-dup-"));
+  const noGit: RunCmd = async () => ({ code: -1, out: INBOX_GIT_MISSING });
+  const inbox = new TaskInbox({ settings: () => ({ enabled: false, repo: root, branch: "kesher-inbox" }), file: join(root, "inbox.json"), git: noGit, run: noGit, startAgent: () => Promise.reject(new Error("no")), notify: () => undefined, busy: async () => ({ free: true, reasons: [] }) });
+  try {
+    const old = await inbox.add({ title: "Manual task", goal: "Do it." });
+    const pushNew = (inbox as unknown as { pushNew(t: unknown): void }).pushNew.bind(inbox);
+    assert.throws(() => pushNew({ ...old, title: "From research" }), /already taken/);
+    assert.deepEqual((await inbox.list()).filter((t) => t.id === old.id).map((t) => t.title), ["Manual task"]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
