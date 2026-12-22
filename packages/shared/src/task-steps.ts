@@ -3,6 +3,7 @@
  * call, one small formula. It is a guide for the progress line ("step 4 of ~11"), not a promise: the real count is
  * whatever the agent does, and the line keeps counting past the estimate.
  */
+import type { TaskClass } from "./dispatch-score.js";
 import { classifyStepError } from "./task-failure.js";
 
 /** What the estimate needs from a task (a subset of an inbox task, so the hub page and the PC card share it). */
@@ -27,6 +28,25 @@ export const BIG_MAX_PARTS = 8;
 /** An estimate is never below this nor above {@link MAX_STEPS}. */
 export const MIN_STEPS = 3;
 export const MAX_STEPS = 60;
+
+const TASK_TOKEN_BUDGETS: Record<TaskClass, number> = {
+  research: 20_000,
+  review: 20_000,
+  test: 20_000,
+  docs: 15_000,
+  fix: 15_000,
+  code: 40_000,
+};
+
+/**
+ * Estimates the total model input and output tokens for a task.
+ *
+ * @param taskClass - What the task does.
+ * @returns The expected token count.
+ */
+export function estimateTaskTokens(taskClass: TaskClass): number {
+  return TASK_TOKEN_BUDGETS[taskClass];
+}
 
 /**
  * The parts of a research task: the list items of its acceptance text (`- x`, `* x`, `1. x`), at least one.
