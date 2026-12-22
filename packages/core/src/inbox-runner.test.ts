@@ -114,7 +114,7 @@ function fakeAgy(write: Record<string, string>, seen: { prompts: number; push?: 
 /** The heavy job the test pretends runs (heavy-gate.ts), if any. */
 let heavyNow: string | undefined;
 
-async function inboxFor(repo: string, root: string, write: Record<string, string>, seen: { prompts: number; push?: string; install?: string; mode?: string }, now = () => Date.now(), approvalMs = 300) {
+async function inboxFor(repo: string, root: string, write: Record<string, string>, seen: { prompts: number; push?: string; install?: string; mode?: string }, now = () => Date.now(), approvalMs = 300, run?: RunCmd) {
   const notes: string[] = [];
   const noteOpts: Array<{ path?: string; actions?: Array<{ label: string; path: string }>; ask?: { requestId: string; question: string; until: number } } | undefined> = [];
   const closed: string[] = [];
@@ -124,7 +124,7 @@ async function inboxFor(repo: string, root: string, write: Record<string, string
     settings: () => settings,
     file: join(root, "inbox.json"),
     git,
-    run: git.length ? async (cwd, args) => (args[0] === "git" ? git(cwd, args.slice(1)) : { code: 1, out: "not in tests" }) : git,
+    run: run ?? (git.length ? async (cwd, args) => (args[0] === "git" ? git(cwd, args.slice(1)) : { code: 1, out: "not in tests" }) : git),
     startAgent: (_cwd, h) => AcpAgent.connect(fakeAgy(write, seen), h),
     board,
     notify: (t, b, o) => void (notes.push(`${t} ${b}`), noteOpts.push(o)),
@@ -1623,4 +1623,40 @@ test("a free GhostCLI lane may take only a clean waiting OpenCode Go / Gemini co
   assert.equal(ghostcliMayPull({ ...base, movedFrom: { from: "ghostcli", at: 1 } }, none), false);
   assert.equal(ghostcliMayPull({ ...base, movedFrom: { from: "gemini-code", at: 1, via: ["ghostcli"] } }, none), false);
   assert.equal(ghostcliMayPull({ ...base, movedFrom: { from: "gemini-code", at: 1 } }, none), true);
+});
+
+test("inbox run: generated files are rebuilt outside the task's paths, and a lint error in a changed file keeps it from done", async () => {
+  const { root, repo } = await setup({ "c-20261119-07": TASK("c-20261119-07") });
+  writeFileSync(join(repo, "package.json"), JSON.stringify({ scripts: { "inbox:generate": "node gen.mjs" } }));
+  writeFileSync(join(repo, "pnpm-lock.yaml"), "");
+  writeFileSync(join(repo, "eslint.config.js"), "export default [];\n");
+  await sh(repo, "add", "-A");
+  await sh(repo, "commit", "-q", "-m", "scripts");
+  await sh(repo, "push", "-q", "origin", "main");
+  const ran: string[] = [];
+  const run: RunCmd = async (cwd, args) => {
+    if (args[0] === "git") return git(cwd, args.slice(1));
+    ran.push(args.join(" "));
+    if (args.includes("inbox:generate")) {
+      mkdirSync(join(cwd, "docs"), { recursive: true });
+      writeFileSync(join(cwd, "docs", "REPO_MAP.md"), "map\n");
+      return { code: 0, out: "" };
+    }
+    return args.includes("eslint") ? { code: 1, out: `${cwd}/apps/a.ts\n  1:1  error  unused\n` } : { code: 0, out: "" };
+  };
+  const { inbox } = await inboxFor(repo, root, { "apps/a.ts": "export const a = 2;\n" }, { prompts: 0 }, undefined, undefined, run);
+  try {
+    await inbox.sync();
+    await inbox.run("c-20261119-07", { here: true });
+    const t = await settle(inbox, "c-20261119-07");
+    assert.ok(ran.includes("pnpm -s exec eslint --no-warn-ignored ./apps/a.ts"), ran.join("\n"));
+    assert.equal(t.checks?.find((c) => c.name === "paths")?.ok, true);
+    assert.equal(t.checks?.find((c) => c.name === "generated files")?.ok, true);
+    assert.deepEqual(t.files?.map((f) => f.path).sort(), ["apps/a.ts", "docs/REPO_MAP.md"]);
+    assert.notEqual(t.status, "done");
+    assert.ok(t.chain?.length);
+    assert.match(JSON.stringify([t.note, t.handoff?.note]), /lint: \.\/apps\/a\.ts/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

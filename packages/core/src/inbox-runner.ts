@@ -35,6 +35,7 @@ import { findSavings } from "./savings.js";
 import { ClaudeCapWatch, type ClaudeEvent, type ClaudeRunEnd } from "./claude-exec.js";
 import { limitsFor, parseReview, parseWatchVerdict, reviewPrompt, rescuePrompt, RunGuard, RunWatch, stopNote, watchdogPrompt, type AgentStep, type GuardHooks, type StopReason } from "./agent-watch.js";
 import { retryAfterMs } from "./free-cloud.js";
+import { failureLine, generateCommand, lintCommand } from "./inbox-repo-checks.js";
 import { nextUtcMidnight, type FreeUsage } from "./openrouter-free.js";
 import { claudeMayPull, ghostcliFailed, pickClaudePull } from "./claude-pull.js";
 import { freedSlotNote, periodicDue, PERIODIC_STANDING, queueStep, standingId, standingPlan, STANDING_TEMPLATE_ID, TaskLines, QUEUE_EXECUTORS, type QueueExecutor } from "./inbox-queue.js";
@@ -7070,11 +7071,11 @@ export class TaskInbox {
       await Promise.all(scratch.map((f) => rm(join(worktree, ...f.split("/")), { force: true }).catch(() => undefined)));
       checks.push({ name: "scratch files", ok: true, note: `left out of the commit: ${scratch.slice(0, 5).join(", ")}` });
     }
-    const numstat = await git(["diff", "--cached", "--numstat", base]);
-    const files = numstat.out.split(/\r?\n/).filter((l) => l.trim()).map((l) => {
+    const changedFiles = async () => (await git(["diff", "--cached", "--numstat", base])).out.split(/\r?\n/).filter((l) => l.trim()).map((l) => {
       const [a, r, ...p] = l.split("\t");
       return { path: p.join("\t"), added: Number(a) || 0, removed: Number(r) || 0 };
     });
+    let files = await changedFiles();
     t.files = files.slice(0, 200);
     const diff = (await git(["diff", "--cached", base])).out;
     t.diff = diff.slice(0, 60_000);
@@ -7090,9 +7091,42 @@ export class TaskInbox {
     if (touched.length) checks.push({ name: "security files", ok: false, note: `a third-party model changed security files: ${touched.slice(0, 5).join(", ")}` });
     const version = changesVersion(diff);
     if (version) checks.push({ name: "version fields", ok: false, note: "a package.json version changed (releases are the lead's)" });
-    const blocked = !!paths.outside.length || paths.tooMany || !!found.length || version || !!touched.length;
+    let blocked = !!paths.outside.length || paths.tooMany || !!found.length || version || !!touched.length;
     let tail = "";
+    // Failures the next run must fix (inbox-repo-checks.ts).
+    const fixes: string[] = [];
+    // The repo's committed generated files are rebuilt before its checks. They are KesherAI's change, not the agent's: the
+    // task's allowed paths and file cap do not apply to them; forbidden paths and the secret scan do.
+    const generate = files.length && !blocked && t.kind !== "research" && t.kind !== "design" ? await generateCommand(worktree) : undefined;
+    if (generate) {
+      const r = await this.d.run(worktree, generate, 10 * 60_000).catch((e) => ({ code: 1, out: (e as Error).message }));
+      await git(["add", "-A"]);
+      const own = new Set(files.map((f) => f.path));
+      files = await changedFiles();
+      t.files = files.slice(0, 200);
+      const made = files.map((f) => f.path).filter((f) => !own.has(f));
+      const barred = checkPaths(made, { allowedPaths: ["**"], forbiddenPaths: t.forbiddenPaths, maxFiles: made.length }).outside;
+      const leaked = scanDiff((await git(["diff", "--cached", base])).out, this.d.me);
+      if (barred.length || leaked.length) {
+        blocked = true;
+        checks.push({ name: "generated files", ok: false, note: barred.length ? `generated into forbidden paths: ${barred.slice(0, 5).join(", ")}` : leaked.map((f) => `${f.kind} in ${f.file}`).slice(0, 5).join(", ") });
+      } else {
+        const fail = r.code === 0 ? "" : failureLine(r.out, worktree) || `exit ${r.code}`;
+        checks.push({ name: "generated files", command: generate.join(" "), ok: !fail, note: fail || (made.length ? `rebuilt: ${made.slice(0, 5).join(", ")}` : "up to date") });
+        if (fail) fixes.push(`generated files: ${fail}`);
+      }
+    }
     if (files.length && !blocked) {
+      const lint = t.kind !== "research" && t.kind !== "design" ? lintCommand(worktree, files.map((f) => f.path)) : undefined;
+      if (lint) {
+        const r = await this.d.run(worktree, lint, 10 * 60_000).catch((e) => ({ code: 1, out: (e as Error).message }));
+        const fail = r.code === 0 ? "" : failureLine(r.out, worktree) || `exit ${r.code}`;
+        if (fail) {
+          fixes.push(`lint: ${fail}`);
+          tail += `$ eslint (changed files)\n${r.out.slice(-1500)}\n`;
+        }
+        checks.push({ name: "lint (changed files)", ok: !fail, note: fail || "ok" });
+      }
       const parts = checkParts(runCheckOf(t, this.s.baseCheck), this.s.commands);
       for (const r of parts.refused) checks.push({ name: "check", command: r, ok: false, note: "not on the allowed command list, so KesherAI did not run it" });
       // A sentence describing the check is not a command: not run and not a failure (18.12: every Claude Code task
@@ -7155,6 +7189,9 @@ export class TaskInbox {
       if (validBranchName(partial) && (await git(["branch", "-m", partial])).code === 0) t.branch = partial;
     }
     t.note = blocked ? `${why ? `${why} ` : ""}Not committed or pushed: ${checks.filter((c) => !c.ok).map((c) => c.note).join("; ")}. The work stays on this PC only (${t.branch}).` : why || (files.length ? undefined : "The agent changed no files.");
+    // Ahead of the rest of the note, so the handoff to the next run carries it.
+    const fixNote = fixes.length ? redactReport(`Fix first: ${fixes.join("; ")}.`, this.d.me).text : "";
+    if (fixNote) t.note = `${fixNote}${t.note ? ` ${t.note}` : ""}`.slice(0, 600);
     if (!t.note) delete t.note;
     if (files.length && !blocked) {
       const msg = [`${status === "partial" ? "partial: " : ""}Inbox ${t.id}: ${t.title}`.slice(0, 120), "", `From the task inbox (${t.from}), run by ${t.runBy === "opencode" ? "OpenCode Go" : t.runBy === "claude" ? "Claude Code" : t.runBy === "codex" ? "Codex" : t.runBy === "gemini-chat" ? "a Gemini chat agent" : "Antigravity"}${t.modelUsed ? ` (${t.modelUsed})` : ""}; checked by KesherAI: ${checks.map((c) => `${c.name} ${c.ok ? "ok" : "failed"}`).join(", ")}.`, ...(status !== "done" ? [`Status: ${status}.`] : []), "", `Desktop-he: משימה מתיבת המשימות: ${t.title}`.slice(0, 200), `Phone-he: משימה מתיבת המשימות: ${t.title}`.slice(0, 200)].join("\n");
@@ -7212,6 +7249,8 @@ export class TaskInbox {
       t.resultWritten = false;
       delete t.queuedByUser;
     }
+    // The same agent continues: without this it would not be told what failed.
+    if (keepOnClaude && fixNote) t.handoff = { from: "claude", to: "claude" as HandoffTarget, at: this.now(), ...(t.pushed ? { branch: t.branch } : {}), note: fixNote };
     if (keepOnClaude) t.note = `Partial on Claude Code${files.length ? ` (${files.length} file${files.length === 1 ? "" : "s"})` : ""}; it stays there and continues${t.pushed ? ` from ${t.branch}` : ""} in its next run.${t.note ? ` ${t.note}` : ""}`.slice(0, 600);
     if (toLead) {
       const why = `unfinished on ${stoppedExecutors(t.chain ?? []).map((e) => EXECUTOR_NAMES[e]).join(" and ")}`;

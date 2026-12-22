@@ -18,6 +18,7 @@
     "lint": "eslint .",
     "check:hub-js": "node tools/check-hub-js.mjs",
     "repo-map": "node tools/gen-repo-map.mjs",
+    "inbox:generate": "pnpm --filter @kesher/hub build:page && node tools/gen-repo-map.mjs",
     "kesherd-types": "node tools/gen-kesherd-types.mjs",
     "worklist-order": "node tools/worklist-order.mjs --check",
     "bench:search": "node scripts/bench-search.mjs",
