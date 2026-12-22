@@ -1,0 +1,102 @@
+{
+  "group": "צ'אט · Chat",
+  "now": "2026-12-21T12:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/conversations/app-takeover-he",
+      "json": {
+        "id": "app-takeover-he", "projectId": null, "title": "הזמנה מהחנות", "kind": "chat", "modelId": "llamacpp/Qwen3.8-27B-Q4", "mode": "ask",
+        "createdAt": { "$ago": "4m" }, "updatedAt": { "$ago": "20s" }, "messageCount": 2,
+        "session": { "id": "app-takeover-he", "status": "waiting", "modelId": "llamacpp/Qwen3.8-27B-Q4", "mode": "ask", "pendingApprovals": [], "pendingQuestions": ["q-app-takeover-he"], "canUndo": false, "grants": [], "queued": [], "contextTokens": 32768 },
+        "events": [
+          { "seq": 1, "at": { "$ago": "3m" }, "type": "user", "text": "תשלם על ההזמנה באפליקציית החנות במחשב." },
+          { "seq": 2, "at": { "$ago": "20s" }, "type": "question", "questionId": "q-app-takeover-he", "question": "Do the payment step in Store on the PC, then press Continue.", "kind": "signin", "signIn": { "wall": "login", "site": "Store", "app": true, "takeover": "payment" } }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/app-takeover-en",
+      "json": {
+        "id": "app-takeover-en", "projectId": null, "title": "Order from the store", "kind": "chat", "modelId": "llamacpp/Qwen3.8-27B-Q4", "mode": "ask",
+        "createdAt": { "$ago": "4m" }, "updatedAt": { "$ago": "20s" }, "messageCount": 2,
+        "session": { "id": "app-takeover-en", "status": "waiting", "modelId": "llamacpp/Qwen3.8-27B-Q4", "mode": "ask", "pendingApprovals": [], "pendingQuestions": ["q-app-takeover-en"], "canUndo": false, "grants": [], "queued": [], "contextTokens": 32768 },
+        "events": [
+          { "seq": 1, "at": { "$ago": "3m" }, "type": "user", "text": "Pay for the order in the store app on the PC." },
+          { "seq": 2, "at": { "$ago": "20s" }, "type": "question", "questionId": "q-app-takeover-en", "question": "Do the payment step in Store on the PC, then press Continue.", "kind": "signin", "signIn": { "wall": "login", "site": "Store", "app": true, "takeover": "payment" } }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/app-auto-he",
+      "json": {
+        "id": "app-auto-he", "projectId": null, "title": "הזמנה מהחנות", "kind": "chat", "modelId": "llamacpp/Qwen3.8-27B-Q4", "mode": "ask",
+        "createdAt": { "$ago": "4m" }, "updatedAt": { "$ago": "5s" }, "messageCount": 2,
+        "session": { "id": "app-auto-he", "status": "running", "modelId": "llamacpp/Qwen3.8-27B-Q4", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [], "contextTokens": 32768 },
+        "events": [
+          { "seq": 1, "at": { "$ago": "3m" }, "type": "user", "text": "תשלם על ההזמנה באפליקציית החנות במחשב." },
+          { "seq": 2, "at": { "$ago": "20s" }, "type": "question", "questionId": "q-app-auto-he", "question": "Do the payment step in Store on the PC, then press Continue.", "kind": "signin", "signIn": { "wall": "login", "site": "Store", "app": true, "takeover": "payment" } },
+          { "seq": 3, "at": { "$ago": "5s" }, "type": "answer", "questionId": "q-app-auto-he", "text": "continue:auto" }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/app-auto-en",
+      "json": {
+        "id": "app-auto-en", "projectId": null, "title": "Order from the store", "kind": "chat", "modelId": "llamacpp/Qwen3.8-27B-Q4", "mode": "ask",
+        "createdAt": { "$ago": "4m" }, "updatedAt": { "$ago": "5s" }, "messageCount": 2,
+        "session": { "id": "app-auto-en", "status": "running", "modelId": "llamacpp/Qwen3.8-27B-Q4", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [], "contextTokens": 32768 },
+        "events": [
+          { "seq": 1, "at": { "$ago": "3m" }, "type": "user", "text": "Pay for the order in the store app on the PC." },
+          { "seq": 2, "at": { "$ago": "20s" }, "type": "question", "questionId": "q-app-auto-en", "question": "Do the payment step in Store on the PC, then press Continue.", "kind": "signin", "signIn": { "wall": "login", "site": "Store", "app": true, "takeover": "payment" } },
+          { "seq": 3, "at": { "$ago": "5s" }, "type": "answer", "questionId": "q-app-auto-en", "text": "continue:auto" }
+        ]
+      }
+    },
+    { "url": "**/api/conversations/app-takeover-he/helpers", "json": { "runs": [], "agents": [] } },
+    { "url": "**/api/conversations/app-takeover-en/helpers", "json": { "runs": [], "agents": [] } },
+    { "url": "**/api/conversations/app-auto-he/helpers", "json": { "runs": [], "agents": [] } },
+    { "url": "**/api/conversations/app-auto-en/helpers", "json": { "runs": [], "agents": [] } },
+    { "url": "**/api/conversations/app-takeover-he/events*", "json": null },
+    { "url": "**/api/conversations/app-takeover-en/events*", "json": null },
+    { "url": "**/api/conversations/app-auto-he/events*", "json": null },
+    { "url": "**/api/conversations/app-auto-en/events*", "json": null }
+  ],
+  "boards": [
+    {
+      "id": "ChatCardsAppTakeover",
+      "title": "צ׳אט · עצירה לפני תשלום באפליקציה במחשב: \"ממתין שתמשיך בעצמך\", בלי \"בדפדפן\", וכפתור המשך",
+      "titleEn": "Chat · Pause before payment in a PC app: \"Waiting for you to take over\", no browser label, and a Continue button",
+      "locale": "he",
+      "route": "#/c/app-takeover-he",
+      "viewports": ["desktop", "phone"],
+      "steps": [{ "local": { "key": "kesher-token", "value": "design" } }, { "wait": ".card.signin:not(.done)" }]
+    },
+    {
+      "id": "ChatCardsAppTakeoverEn",
+      "title": "צ׳אט באנגלית · עצירה לפני תשלום באפליקציה במחשב, עם \"in Store\" במקום \"on\"",
+      "titleEn": "Chat (English) · Pause before payment in a PC app, reading \"in Store\" instead of \"on\"",
+      "locale": "en",
+      "route": "#/c/app-takeover-en",
+      "viewports": ["desktop", "phone"],
+      "steps": [{ "local": { "key": "kesher-token", "value": "design" } }, { "wait": ".card.signin:not(.done)" }]
+    },
+    {
+      "id": "ChatCardsAppAutoContinue",
+      "title": "צ׳אט · החלון עבר מעצמו: \"✓ המסך המשיך מעצמו, ממשיך\" (במקום \"ההתחברות הסתיימה\")",
+      "titleEn": "Chat · The window moved on by itself: \"It moved on by itself, continuing\" (replaces \"Signed in, continuing\")",
+      "locale": "he",
+      "route": "#/c/app-auto-he",
+      "viewports": ["desktop", "phone"],
+      "steps": [{ "local": { "key": "kesher-token", "value": "design" } }, { "wait": ".card.signin.done" }]
+    },
+    {
+      "id": "ChatCardsAppAutoContinueEn",
+      "title": "צ׳אט באנגלית · החלון עבר מעצמו: \"It moved on by itself, continuing\"",
+      "titleEn": "Chat (English) · The window moved on by itself: \"It moved on by itself, continuing\"",
+      "locale": "en",
+      "route": "#/c/app-auto-en",
+      "viewports": ["desktop", "phone"],
+      "steps": [{ "local": { "key": "kesher-token", "value": "design" } }, { "wait": ".card.signin.done" }]
+    }
+  ]
+}
