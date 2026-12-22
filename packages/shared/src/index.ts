@@ -130,6 +130,7 @@ export * from "./quota-failover.js";
 export * from "./limit-fallback.js";
 export * from "./provider-rescue.js";
 export * from "./dispatch-score.js";
+export * from "./bench-report.js";
 export * from "./dispatch-order.js";
 export * from "./task-category.js";
 export { applyPcSnapshot, handToApp, mergeProviders, migrateLegacyProviders, parseStoredProviders, parseStoredSnapshot, unconfirmedPcProviders, type PcSnapshot, type PhoneProvider, type ProvidersBridge } from "./phone-providers.js";
