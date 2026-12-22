@@ -53,6 +53,8 @@ export function McpAppView({ app, onMessage }: { app: McpAppRef; onMessage?: (te
         send({ method: "ui/notifications/tool-result", params: app.result ?? {} });
       },
       size: setHeight,
+      // The text arrives labeled `[app_origin: <server>]` by the bridge (the view cannot choose or forge the label).
+      appOrigin: app.server,
       message: (text) => onMessage?.(text),
       callTool: async (name, args) => {
         const body = { name, arguments: args };
