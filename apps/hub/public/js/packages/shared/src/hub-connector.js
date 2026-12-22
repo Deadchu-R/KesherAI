@@ -478,7 +478,7 @@ function cleanRow(x) {
     const attention = AGENT_STATES.find((a) => a === r.attention);
     const reason = ATTENTION_REASONS.find((a) => a === r.attentionReason);
     const overlaps = Array.isArray(r.overlaps) ? r.overlaps.filter((o) => typeof o === "string" && ID.test(o)).slice(0, 5) : [];
-    return { taskId: r.taskId, title, state, executor, ...(kind ? { kind } : {}), ...(attention ? { attention } : {}), ...(attention === "needs-you" && reason ? { attentionReason: reason } : {}), ...(overlaps.length ? { overlaps } : {}), ...optNum("queuePos", r.queuePos), ...optNum("steps", r.steps), ...optNum("estSteps", r.estSteps), ...optStr("model", r.model, 60), ...optNum("updatedAt", r.updatedAt) };
+    return { taskId: r.taskId, title, state, executor, ...(kind ? { kind } : {}), ...(attention ? { attention } : {}), ...(attention === "needs-you" && reason ? { attentionReason: reason } : {}), ...(overlaps.length ? { overlaps } : {}), ...optNum("queuePos", r.queuePos), ...optNum("steps", r.steps), ...optNum("estSteps", r.estSteps), ...optNum("estMinutes", r.estMinutes), ...optNum("etaAt", r.etaAt), ...optStr("model", r.model, 60), ...optNum("updatedAt", r.updatedAt) };
 }
 /** A model job from untrusted input (ids and words checked, texts one line and short, a file name without folders). */
 function cleanJob(x) {
@@ -529,6 +529,8 @@ export function cleanConnectorUpdate(x) {
         ...ver("latest"),
         newer: u.newer === true,
         ...ver("building"),
+        ...optNum("buildEstMinutes", u.buildEstMinutes),
+        ...optNum("buildReadyAt", u.buildReadyAt),
         notes,
         installing: u.installing === true,
         ...optStr("step", u.step, 120),
@@ -598,6 +600,18 @@ export function parseConnectorAnswer(x) {
     }
     if (typeof a.canAnswer === "boolean")
         out.canAnswer = a.canAnswer;
+    if (Array.isArray(a.categoryEta)) {
+        out.categoryEta = a.categoryEta.slice(0, 20).flatMap((c) => {
+            if (!c || typeof c !== "object")
+                return [];
+            const r = c;
+            const category = str(r.category, 40).trim();
+            const open = num(r.open);
+            const estMinutes = num(r.estMinutes);
+            const etaAt = num(r.etaAt);
+            return category && open !== undefined && estMinutes !== undefined && etaAt !== undefined ? [{ category, open, estMinutes, etaAt }] : [];
+        });
+    }
     const ask = cleanAskAnswer(a.ask);
     if (ask)
         out.ask = ask;
