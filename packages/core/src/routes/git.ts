@@ -4,6 +4,7 @@ import { modelTurnFor } from "../conversations.js";
 import { cleanMessage, commitPrompt, git, gitBranches, gitCommit, gitDiff, gitPull, gitPush, gitState, gitSwitch, recentMessages } from "../git-panel.js";
 import { compareUrl, GitHubApi, parsePrText, prPrompt } from "../github-pr.js";
 import { parseReview, reviewPrompt } from "../code-review.js";
+import { vcsStatus } from "../vcs-status.js";
 
 /**
  * The code page's Changes panel: the project's git state, a diff per file, a
@@ -41,6 +42,12 @@ export async function gitRoutes(app: FastifyInstance, s: KesherServices): Promis
   app.get<{ Params: { id: string } }>("/api/conversations/:id/git", async (req, reply) => {
     const r = await repoOf(req.params.id, reply);
     return r ? gitState(r.repo) : undefined;
+  });
+
+  // Git (+ LFS) or Lore, found by itself: branch/revision, changed files, LFS/Lore status.
+  app.get<{ Params: { id: string } }>("/api/conversations/:id/vcs", async (req, reply) => {
+    const r = await repoOf(req.params.id, reply);
+    return r ? vcsStatus(r.repo) : undefined;
   });
 
   app.get<{ Params: { id: string }; Querystring: { path?: string; untracked?: string } }>("/api/conversations/:id/git/diff", async (req, reply) => {
