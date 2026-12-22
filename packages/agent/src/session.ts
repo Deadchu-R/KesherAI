@@ -48,6 +48,12 @@ const CHAT_CONTEXT_LANGUAGE = "Reply in the language of the user's message that 
  * @param message - The user's message that follows the block.
  */
 export function chatContextLanguage(message: string): string {
+  const lang = chatLanguage(message);
+  if (lang === "he") return `${CHAT_CONTEXT_LANGUAGE} The user's message below is in Hebrew: reply in Hebrew. Code, file names, commands and tool arguments stay as they are (English); only your explanations are in Hebrew.`;
+  return lang === "en" ? `${CHAT_CONTEXT_LANGUAGE} The user's message below is in English: reply in English.` : CHAT_CONTEXT_LANGUAGE;
+}
+
+function chatLanguage(message: string): "en" | "he" | undefined {
   // Code, file names and web addresses are not the user's language: a Hebrew request in a code session is full of
   // them (`src/app.ts`, "תתקן את handleClick"), and counting them hid that the request was Hebrew.
   message = withoutNotes(message)
@@ -58,9 +64,9 @@ export function chatContextLanguage(message: string): string {
     .replace(/\b\w*[a-z][A-Z_]\w*\b/g, " ");
   const hebrew = (message.match(/[\u0590-\u05FF]/g) ?? []).length;
   const latin = (message.match(/[A-Za-z]/g) ?? []).length;
-  const named = hebrew === 0 && latin >= 8 ? "English" : hebrew >= 4 && latin <= hebrew ? "Hebrew" : "";
-  if (named === "Hebrew") return `${CHAT_CONTEXT_LANGUAGE} The user's message below is in Hebrew: reply in Hebrew. Code, file names, commands and tool arguments stay as they are (English); only your explanations are in Hebrew.`;
-  return named ? `${CHAT_CONTEXT_LANGUAGE} The user's message below is in ${named}: reply in ${named}.` : CHAT_CONTEXT_LANGUAGE;
+  if (hebrew >= 4 && latin <= hebrew) return "he";
+  if (hebrew === 0 && latin >= 8) return "en";
+  return undefined;
 }
 
 /** The date line ({@link todayLine}) at the start of a user turn as the model reads it (see {@link dateFirst}). */
@@ -2563,10 +2569,11 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
 
     // The live task list: the whole list goes into a `todo` event (saved with the chat), which the page draws as a card.
     if (call.name === TODO_TOOL) {
-      const r = applyTodo(latestTodo(this.events) ?? [], call.arguments);
+      const lang = chatLanguage(this.askedLately().at(-1) ?? "");
+      const r = applyTodo(latestTodo(this.events) ?? [], call.arguments, lang);
       if ("error" in r) return fail(r.error);
       this.push({ type: "todo", callId: call.id, items: r.items });
-      const output = todoReply(r.items);
+      const output = todoReply(r.items, lang);
       this.push({ type: "tool_result", callId: call.id, name: call.name, ok: true, output });
       return output;
     }

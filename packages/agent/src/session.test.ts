@@ -1187,10 +1187,14 @@ test("a turn cut off at the token limit gets one nudge to answer briefly, and it
   assert.equal(session.events.filter((e) => e.type === "note" && /ran out of room/.test(e.text)).length, 1);
 });
 
-test("todo: offered with tools that do work, keeps the list in a saved event, and set marks steps", async () => {
+test("todo: offered with work tools and advances the saved checklist only after verification", async () => {
   const { session, seen } = await makeSession([
     { calls: [{ name: "todo", arguments: { items: [{ title: "Write a.txt", state: "in_progress" }, { title: "Check it" }] } }] },
     { calls: [{ name: "todo", arguments: { set: [{ id: "1", state: "done" }, { id: "2", state: "in_progress" }] } }] },
+    { calls: [{ name: "todo", arguments: { set: [
+      { id: "1", state: "done", verification: { passed: true, evidence: "Read a.txt and found the requested content." } },
+      { id: "2", state: "in_progress" },
+    ] } }] },
     { calls: [{ name: "todo", arguments: { set: [{ id: "7", state: "done" }] } }] },
     { text: "Done." },
   ]);
@@ -1198,10 +1202,11 @@ test("todo: offered with tools that do work, keeps the list in a saved event, an
   await waitFor(session, (e) => e.type === "assistant" && e.text === "Done.");
   assert.ok(seen[0]!.tools.some((t) => t.name === "todo"), "a code session is offered todo");
   const lists = session.events.filter((e) => e.type === "todo");
-  assert.equal(lists.length, 2, "the refused call writes no list");
+  assert.equal(lists.length, 2, "refused calls write no list");
   assert.deepEqual(lists.at(-1)!.type === "todo" && lists.at(-1)!.items.map((i) => i.state), ["done", "in_progress"]);
   const toolText = seen.at(-1)!.messages.filter((m) => m.role === "tool").map((m) => String(m.content)).join("\n");
   assert.match(toolText, /1\/2 done/);
+  assert.match(toolText, /Before moving on, check the output/);
   assert.match(toolText, /no step "7"/);
 });
 

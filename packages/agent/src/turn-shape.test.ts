@@ -74,7 +74,7 @@ test("finish follow-up: open todo steps first, each kind once, never when skippe
   const base = { answer: "Done.", userText: "make it", todo, askedUser: false, used: new Set<string>(), skip: false };
   const a = finishFollowUp(base);
   assert.equal(a?.kind, "open-steps");
-  assert.match(a!.message, /still open: 2\. Check b\. Continue, or mark them done\/dropped with a reason/);
+  assert.match(a!.message, /still open: 2\. Check b\. Verify each result before marking it done/);
   assert.equal(finishFollowUp({ ...base, used: new Set(["open-steps"]) }), undefined);
   assert.equal(finishFollowUp({ ...base, skip: true }), undefined);
   const b = finishFollowUp({ ...base, todo: undefined, answer: "Shall I start?" });

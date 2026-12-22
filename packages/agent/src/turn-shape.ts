@@ -184,7 +184,7 @@ export const SAY_FIRST_NUDGE = "[KesherAI] Start again: write one short sentence
 export const SAY_FIRST_STEPS_NUDGE = `${SAY_FIRST_NUDGE.slice(0, -1)}. For this job with several steps, the first call is todo with the whole list.`;
 
 /** The line added to a message that asks for a job in several steps, when the chat has the todo tool. */
-export const STEPS_NOTE = "[KesherAI] This job has several steps: write one short sentence, then your first tool call is todo with the whole list (one short title per step). Then do the steps and mark each one done.";
+export const STEPS_NOTE = "[KesherAI] This job has several steps: write one short sentence, then your first tool call is todo with the whole list (a short title and success criterion per step). Check each step's output before marking it done and moving on.";
 
 /** Words that join steps: "then", "after that", "finally", Hebrew "ואז / אחר כך / לאחר מכן / ולבסוף". */
 const STEP_WORDS = /\b(?:then|after that|afterwards|next|finally|and lastly)\b|(?<![א-ת])ו?(?:אז|אחר כך|לאחר מכן|לבסוף|בסוף)(?![א-ת])/gi;

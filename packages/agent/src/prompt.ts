@@ -9,7 +9,7 @@ import { sanitizeInstructionText } from "@kesher/shared";
  * work: files, commands, the browser, the screen, documents), not in every chat's system prompt.
  */
 export const TODO_PROMPT =
-  "Your live task list, shown to the user as a checklist. Use it when a job has 3 or more steps or ends with a file; not for one quick answer. First write the steps (items, short, in the user's language; the last step checks the work). Mark a step in_progress just before you start it and done right after it is finished, with set: [{id, state}] (one step in progress at a time).";
+  "Your live task list, shown to the user as a checklist. Use it when a job has 3 or more steps or ends with a file; not for one quick answer. List the steps in order, with a short title and an observable success criterion for each, in the user's language. Mark each step in_progress before starting. Check its actual output against the criterion, then mark it done with set: [{id, state, verification: {passed: true, evidence}}]. Evidence says what you checked and what you observed. If the check fails or cannot run, keep the step open and fix the output or report the blocker. Finish verification before starting the next step.";
 
 /**
  * Splits the fixed part of a system prompt (the same in every chat) from the part that belongs to one chat. The
