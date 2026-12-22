@@ -859,6 +859,8 @@ export const KesherConfigSchema = z.object({
   syncFolder: z.string().optional(),
   /** A folder with an installer this computer built (electron-builder's output: latest.yml and the installer), passed on to my other computers. */
   updateBuildFolder: z.string().optional(),
+  /** Which GitHub releases an installed copy updates from: "stable" (default) or "nightly" (pre-releases too). */
+  updateChannel: z.enum(["stable", "nightly"]).optional(),
   remote: z
     .object({
       /** Listen on all interfaces and accept other devices that present the token. */

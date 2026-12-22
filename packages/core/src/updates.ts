@@ -264,6 +264,8 @@ export class Updater {
   private pending?: { url: string; name: string; size: number; feedUrl?: string; headers?: Record<string, string>; from?: string };
   /** The user's other computers that are online now (set once "My devices" is ready). */
   private peers: () => UpdatePeer[] = () => [];
+  /** The release channel: "nightly" also takes GitHub pre-releases (set from the config). */
+  channel: "stable" | "nightly" = "stable";
 
   /**
    * Lets updates come from the user's other computers too, when one has a newer installer than GitHub.
@@ -571,10 +573,10 @@ export class Updater {
   private async checkGitHub(info: VersionInfo, force = false): Promise<UpdateCheck> {
     if (!this.packaged) throw new Error("This copy was not installed with git, so it cannot update itself here.");
     type Release = { tag_name: string; name?: string; body?: string; draft?: boolean; prerelease?: boolean; assets: Array<{ name: string; browser_download_url: string; size: number }> };
-    const res = await fetchRetrying(`${this.packaged.api ?? "https://api.github.com"}/repos/${this.packaged.repo}/releases?per_page=10`, { headers: { accept: "application/vnd.github+json", "user-agent": "KesherAI" }, signal: AbortSignal.timeout(20_000) });
+    const res = await fetchRetrying(`${this.packaged.api ?? "https://api.github.com"}/repos/${this.packaged.repo}/releases?per_page=${this.channel === "nightly" ? 30 : 10}`, { headers: { accept: "application/vnd.github+json", "user-agent": "KesherAI" }, signal: AbortSignal.timeout(20_000) });
     if (res.status === 404) return { ...info, newCommits: [], localChanges: [], checkedAt: new Date().toISOString() };
     let releases: Release[];
-    if (res.ok) releases = ((await res.json()) as Release[]).filter((r) => !r.draft && !r.prerelease && /^v?\d+\.\d+\.\d+$/.test(r.tag_name));
+    if (res.ok) releases = ((await res.json()) as Release[]).filter((r) => !r.draft && (this.channel === "nightly" || !r.prerelease) && /^v?\d+\.\d+\.\d+$/.test(r.tag_name));
     else if (res.status === 403 || res.status === 429) releases = [await this.releaseFromFeed()];
     else throw new Error(`GitHub answered ${res.status} while looking for a new version.`);
     releases.sort((a, b) => compareVersions(b.tag_name.replace(/^v/, ""), a.tag_name.replace(/^v/, "")));

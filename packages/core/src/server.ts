@@ -571,6 +571,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   whisper.language = () => config.speech.language ?? "auto";
   whisper.keepFitting();
   const updater = new Updater(undefined, options.updates ? { ...options.updates, feedDir: join(paths.root, "update-feed"), lockFile: join(paths.root, "install.lock") } : undefined, join(paths.root, "logs"));
+  updater.channel = config.updateChannel ?? "stable";
   // "Update in parts": only the changed server/interface parts, verified against the shell's keys; on any failure the
   // full installer runs instead (the same path as "Update now").
   const partsUpdater =

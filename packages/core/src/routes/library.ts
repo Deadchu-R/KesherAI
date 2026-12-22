@@ -1310,6 +1310,16 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       return reply.code(503).send({ error: (err as Error).message });
     }
   });
+  /** The update channel (Updates page): stable releases only, or nightly (pre-releases too). */
+  app.get("/api/updates/channel", async () => ({ channel: s.updater.channel }));
+  app.post<{ Body: { channel?: string } | undefined }>("/api/updates/channel", async (req, reply) => {
+    const channel = req.body?.channel;
+    if (channel !== "stable" && channel !== "nightly") return reply.code(400).send({ error: "channel must be stable or nightly" });
+    s.updater.channel = channel;
+    s.config.updateChannel = channel;
+    await s.saveConfig().catch(() => undefined);
+    return { channel };
+  });
   app.get("/api/updates/progress", async () => s.updater.status());
   /** What's new: the last releases and their notes (the updates screen's list). */
   app.get("/api/updates/history", async () => ({ releases: await s.updater.history() }));

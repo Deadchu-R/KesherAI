@@ -30,6 +30,7 @@ export function UpdatesPage() {
       <PartsUpdateBox />
       <Components />
       <WhatsNew />
+      <UpdateChannel />
       <UpdateFeed />
       <PhoneAppUpdates />
     </div>
@@ -399,6 +400,34 @@ function WhatsNew() {
  * Updates without GitHub: what this computer passes on to my other computers (the installer it last downloaded and
  * checked, or one it built), and the folder of a build made here.
  */
+function UpdateChannel() {
+  const he = getLocale() === "he";
+  const [channel, setChannel] = useState<"stable" | "nightly" | null>(null);
+  const [msg, setMsg] = useState("");
+  useEffect(() => void api<{ channel: "stable" | "nightly" }>("/api/updates/channel").then((x) => setChannel(x.channel), () => undefined), []);
+  const pick = async (next: "stable" | "nightly") => {
+    setMsg("");
+    try {
+      await api("/api/updates/channel", { method: "POST", body: { channel: next } });
+      setChannel(next);
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  };
+  if (!channel) return null;
+  return (
+    <section className="card stack">
+      <h2>{he ? "ערוץ עדכונים" : "Update channel"}</h2>
+      <p className="muted small">{he ? "יציב: רק גרסאות רגילות. נייטלי: גם גרסאות ניסוי (pre-release) מ־GitHub, לפני כולם." : "Stable: regular releases only. Nightly: also GitHub pre-releases, before everyone else."}</p>
+      <select value={channel} onChange={(e) => void pick(e.target.value as "stable" | "nightly")}>
+        <option value="stable">{he ? "יציב" : "Stable"}</option>
+        <option value="nightly">{he ? "נייטלי" : "Nightly"}</option>
+      </select>
+      {msg && <p className="small">{msg}</p>}
+    </section>
+  );
+}
+
 function UpdateFeed() {
   const he = getLocale() === "he";
   const [st, setSt] = useState<{ serving: { version: string; built: boolean } | null; buildFolder: string | null } | null>(null);
