@@ -3,7 +3,7 @@ import type { SceneEngine } from "@kesher/shared";
 import { api, isRemote, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { onFrameSend, setPendingFrame, setFramePair } from "./scene-frame";
-import { FRAME_LONG_EDGE, frameDownscale, imageCostText, imageTokens, isLocalLocation, liveViewDefault, modelSeesDefault, stepBudget, tokenProvider, type FrameSize } from "./scene-live";
+import { frameFit, imageCostText, imageTokens, isLocalLocation, liveViewDefault, modelSeesDefault, PROVIDER_LONG_EDGE, stepBudget, tokenProvider, type FrameSize } from "./scene-live";
 import { useModels } from "./useModels";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -26,10 +26,18 @@ const remember = (key: string, on: boolean) => { try { localStorage.setItem(key,
 /** The phone: a narrow screen or a remote browser (frames travel over the network). */
 const onPhone = (): boolean => isRemote() || matchMedia("(max-width: 700px)").matches;
 
-/** Downscales a PNG frame to at most FRAME_LONG_EDGE px and encodes it as JPEG (what the model and the pane get). */
-async function toJpeg(png: Blob): Promise<{ jpeg: Blob; size: FrameSize } | undefined> {
+/**
+ * Downscales a PNG frame to the provider's picture ceiling and encodes it as JPEG (what the model and the pane get):
+ * a frame that already fits the ceiling (e.g. a 1280x720 capture on every provider here) is kept as it is, so the
+ * downscale never loses pixels the model would have seen.
+ *
+ * @param png - The captured frame.
+ * @param provider - The chat model's provider (the ceiling, from {@link tokenProvider}).
+ * @returns The JPEG and the size the model sees, or undefined for an empty frame.
+ */
+async function toJpeg(png: Blob, provider: Parameters<typeof frameFit>[0]): Promise<{ jpeg: Blob; size: FrameSize } | undefined> {
   const bmp = await createImageBitmap(png);
-  const size = frameDownscale(bmp.width, bmp.height);
+  const size = frameFit(provider, bmp.width, bmp.height);
   if (!size.w) { bmp.close(); return undefined; }
   const canvas = document.createElement("canvas");
   canvas.width = size.w;
@@ -49,10 +57,11 @@ interface Feed { url?: string; size?: FrameSize; fps: number; down: boolean }
  *
  * @param engine - The engine to ask.
  * @param active - Poll only while true.
+ * @param provider - The chat model's provider; frames are downscaled to its ceiling.
  * @param onFrame - Gets every downscaled JPEG frame (to keep it for the model).
  * @returns The newest frame and its fps.
  */
-function useFrames(engine: SceneEngine, active: boolean, onFrame: (jpeg: Blob) => void): Feed {
+function useFrames(engine: SceneEngine, active: boolean, provider: Parameters<typeof frameFit>[0], onFrame: (jpeg: Blob) => void): Feed {
   const [feed, setFeed] = useState<Feed>({ fps: 0, down: false });
   const cb = useRef(onFrame);
   cb.current = onFrame;
@@ -70,7 +79,7 @@ function useFrames(engine: SceneEngine, active: boolean, onFrame: (jpeg: Blob) =
         if (!project) throw new Error("no project");
         const res = await fetch(withToken(`/api/games/screenshot${isRemote() ? `?w=${REMOTE_W}` : ""}`), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ engine, project: project.path, view: "scene", engineOnly: true }) });
         if (!res.ok) throw new Error(String(res.status));
-        const frame = await toJpeg(await res.blob());
+        const frame = await toJpeg(await res.blob(), provider);
         if (!alive) return;
         if (!frame) throw new Error("empty frame");
         const now = Date.now();
@@ -89,7 +98,7 @@ function useFrames(engine: SceneEngine, active: boolean, onFrame: (jpeg: Blob) =
     };
     void tick();
     return () => { alive = false; clearTimeout(timer); if (url) URL.revokeObjectURL(url); };
-  }, [engine, active]);
+  }, [engine, active, provider]);
   return feed;
 }
 
@@ -144,7 +153,8 @@ export function SceneLive({ conv, engine }: { conv: string; engine: SceneEngine 
   const viewOn = viewPref ?? liveViewDefault(phone ? "phone" : "desktop");
   const seesOn = seesPref ?? modelSeesDefault(location);
   const active = viewOn && visible && open;
-  const feed = useFrames(engine, active, (jpeg) => { if (seesOn) setPendingFrame(conv, jpeg); });
+  const provider = tokenProvider(modelId);
+  const feed = useFrames(engine, active, provider, (jpeg) => { if (seesOn) setPendingFrame(conv, jpeg); });
   // S4: the per-step image budget and the log of what the last step sent.
   const pairOn = pairPref ?? false;
   useEffect(() => { setFramePair(conv, pairOn && seesOn); }, [conv, pairOn, seesOn]);
@@ -178,7 +188,7 @@ export function SceneLive({ conv, engine }: { conv: string; engine: SceneEngine 
           <Toggle on={viewOn} label={L("תצוגה חיה", "Live view")} onChange={(v) => { setViewPref(v); remember(KEY_VIEW, v); }}
             note={phone && !viewOn ? L("כבויה בטלפון כברירת מחדל: כל תמונה עוברת ברשת וגומרת סוללה ונתונים", "Off on the phone by default: every frame travels over the network and costs battery and data") : undefined} />
           <Toggle on={seesOn} label={L("המודל רואה את התצוגה", "Model sees the view")} onChange={(v) => { setSeesPref(v); remember(KEY_SEES, v); }}
-            note={seesOn && viewOn ? L(`התמונה האחרונה (עד ${FRAME_LONG_EDGE} px) נשלחת עם ההודעה הבאה`, `The newest frame (up to ${FRAME_LONG_EDGE} px) goes with your next message`) : undefined} />
+            note={seesOn && viewOn ? L(`התמונה האחרונה (עד ${PROVIDER_LONG_EDGE[provider]} px, התקרה של המודל) נשלחת עם ההודעה הבאה`, `The newest frame (up to ${PROVIDER_LONG_EDGE[provider]} px, the model's ceiling) goes with your next message`) : undefined} />
           {seesOn ? (
             <Toggle on={pairOn} label={L("לפני ואחרי בכל שלב", "Before and after each step")} onChange={(v) => { setPairPref(v); remember(KEY_PAIR, v); }}
               note={sent ? L(`ההודעה האחרונה שלחה ${sent} תמונות (תקציב לשלב: ${stepBudget(pairOn, true)})`, `The last message sent ${sent} image(s) (budget per step: ${stepBudget(pairOn, true)})`) : L(`תקציב לשלב: ${stepBudget(pairOn, true)} ${pairOn ? "תמונות (לפני ואחרי)" : "תמונה (אחרי השלב)"}`, `Budget per step: ${stepBudget(pairOn, true)} ${pairOn ? "images (before and after)" : "image (after the step)"}`)} />
