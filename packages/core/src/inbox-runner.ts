@@ -6875,6 +6875,11 @@ export class TaskInbox {
     });
   }
 
+  /** The last worktree cleanup that ran, for the chat's preview. */
+  lastCleanup(): InboxState["cleanup"] {
+    return this.saved.cleanup;
+  }
+
   /**
    * The chat's worktree recovery: a branch that still exists gets a folder again (worktree-cleanup.ts
    * `recoverWorktree`); a folder an open task or the pool uses is never touched.

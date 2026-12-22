@@ -28,3 +28,10 @@ test("worktree_cleanup: recover asks first, needs a branch and reports the resul
   assert.match((await tool!.run({ action: "recover", branch: "gone" }, {} as never)).output, /^Not recovered \(gone\): the branch no longer exists/);
   await assert.rejects(tool!.run({ action: "recover" }, {} as never), /branch is required/);
 });
+
+test("worktree_cleanup: the preview also says what the last run removed", async () => {
+  const last = { at: Date.UTC(2026, 11, 22, 3), removed: 3, merged: 2, empty: 1, duplicate: 0, kept: 5 };
+  const [tool] = worktreeChatTools({ cleanup: async (d) => result(d), recover: async (b) => ({ ok: true, branch: b, path: "/w/r", from: "local" }), last: () => last });
+  assert.match((await tool!.run({}, {} as never)).output, /Last automatic run 2026-12-22T03:00:00\.000Z: removed 3 \(2 merged, 1 empty, 0 duplicate\), kept 5\./);
+  assert.doesNotMatch((await tool!.run({ action: "clean" }, {} as never)).output, /Last automatic run/);
+});

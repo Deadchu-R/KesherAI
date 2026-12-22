@@ -6,6 +6,7 @@
  */
 import { basename } from "node:path";
 import type { AgentTool } from "@kesher/agent";
+import type { InboxState } from "@kesher/shared";
 import type { CleanupResult, RecoverResult } from "./worktree-cleanup.js";
 
 /** What the tool needs from the task inbox. */
@@ -14,6 +15,20 @@ export interface WorktreeChatOps {
   cleanup(dryRun: boolean): Promise<CleanupResult>;
   /** Gives a branch that still exists a worktree again. */
   recover(branch: string): Promise<RecoverResult>;
+  /** The last cleanup that ran (absent: none was recorded). */
+  last?(): LastCleanup | undefined;
+}
+
+/** The record the task inbox keeps of its last cleanup. */
+type LastCleanup = NonNullable<InboxState["cleanup"]>;
+
+/**
+ * The line about the last cleanup that ran.
+ *
+ * @param c - Its record.
+ */
+export function lastCleanupText(c: LastCleanup): string {
+  return `Last automatic run ${new Date(c.at).toISOString()}: removed ${c.removed} (${c.merged} merged, ${c.empty} empty, ${c.duplicate} duplicate), kept ${c.kept}.`;
 }
 
 /**
@@ -50,7 +65,7 @@ export function worktreeChatTools(ops: WorktreeChatOps): AgentTool[] {
       askFirst: (input) => (input.action === "clean" ? "Remove the merged, empty and duplicate task worktrees and their branches. מחיקת עצי עבודה ממוזגים, ריקים וכפולים." : input.action === "recover" ? `Make a worktree again for the branch ${String(input.branch ?? "")}. יצירת עץ עבודה מחדש לענף.` : undefined),
       spec: {
         name: "worktree_cleanup",
-        description: "Clean the task worktrees of this repo. action \"preview\" (default) lists what would go; \"clean\" removes only worktrees whose branch is already in main, that are empty (no commit of their own, clean folder) or exact duplicates of another run. Never touches uncommitted files, unmerged commits or a task that is running. action \"recover\" with \"branch\" gives a removed worktree's branch a folder again, only if the branch still exists locally or on origin. ניקוי עצי עבודה של משימות.",
+        description: "Clean the task worktrees of this repo. action \"preview\" (default) lists what would go and what the last automatic run removed; \"clean\" removes only worktrees whose branch is already in main, that are empty (no commit of their own, clean folder) or exact duplicates of another run. Never touches uncommitted files, unmerged commits or a task that is running. action \"recover\" with \"branch\" gives a removed worktree's branch a folder again, only if the branch still exists locally or on origin. ניקוי עצי עבודה של משימות.",
         inputSchema: { type: "object", properties: { action: { type: "string", enum: ["preview", "clean", "recover"] }, branch: { type: "string", description: "The branch to recover (action recover)." } }, additionalProperties: false },
       },
       async run(input) {
@@ -59,7 +74,10 @@ export function worktreeChatTools(ops: WorktreeChatOps): AgentTool[] {
           if (typeof input.branch !== "string" || !input.branch.trim()) throw new Error("branch is required to recover. חסר שם ענף.");
           return { output: recoverText(await ops.recover(input.branch.trim())) };
         }
-        return { output: cleanupText(await ops.cleanup(input.action !== "clean")) };
+        const dryRun = input.action !== "clean";
+        const text = cleanupText(await ops.cleanup(dryRun));
+        const last = dryRun ? ops.last?.() : undefined;
+        return { output: last ? `${text}\n${lastCleanupText(last)}` : text };
       },
     },
   ];
