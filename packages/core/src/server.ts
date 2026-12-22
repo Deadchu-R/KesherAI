@@ -1536,6 +1536,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     inbox: (t, boardId) => taskInbox.fromHub(t, boardId),
     leadSeen: () => services.leadSession?.seen(),
     inboxTasks: () => taskInbox.list(),
+    promptRows: () => geminiReader.promptRows(),
     nightReport: async () => (await services.nightSelfCheck?.report()) ?? "No night self-check on this PC.",
     inboxAskNext: () => ({ antigravity: config.taskInbox.askBeforeNext.antigravity, local: config.taskInbox.askBeforeNext.local }),
     // Run / Cancel pressed on the owner's phone or hub page (hub-client.ts checks the sender; hub-commands.ts).

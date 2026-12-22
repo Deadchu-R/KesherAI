@@ -1558,11 +1558,35 @@ export type InboxSummaryDropped = "allowedPaths" | "forbiddenPaths" | "check";
  * the type makes them optional and the compiler flags any row or chip that reads them without a fallback (the
  * 0.6.588 crash was `check.trim()` on a summary task). The task page reads the whole task from `/tasks/:id`.
  */
-export type InboxTaskSummary = Omit<InboxTaskView, InboxSummaryDropped> & Partial<Pick<InboxTaskView, InboxSummaryDropped>>;
+export type InboxTaskSummary = Omit<InboxTaskView, InboxSummaryDropped> & Partial<Pick<InboxTaskView, InboxSummaryDropped>> & {
+  /** The number of the Gemini research made for this task (`KesherAI#<n>`). */
+  researchNo?: number;
+};
 
 /** `GET /api/task-inbox?fields=summary`: the state with {@link InboxTaskSummary} tasks. */
 export interface InboxSummaryState extends Omit<InboxState, "tasks"> {
   tasks: InboxTaskSummary[];
+  /** Gemini reader prompts that have no inbox task, listed with the tasks (waiting, running, and the newest done). */
+  research?: InboxResearchRow[];
+}
+
+/** Where a Gemini research stands in the task lists: not sent yet, sent (or scheduled), report saved. */
+export type InboxResearchState = "waiting" | "running" | "done";
+
+/** One Gemini research prompt as a row of a task list. */
+export interface InboxResearchRow {
+  /** `research-<n>`. */
+  id: string;
+  /** The research number (`KesherAI#<n>`). */
+  n: number;
+  /** The title with its number first ("#12 topic"). */
+  title: string;
+  state: InboxResearchState;
+  deep: boolean;
+  /** When the prompt was made (ms). */
+  at: number;
+  /** When its report came back (ms). */
+  doneAt?: number;
 }
 
 /** One connected free service for the settings card: today's requests (its own count when it answered, else counted here). */

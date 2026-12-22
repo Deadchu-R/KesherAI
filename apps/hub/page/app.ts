@@ -979,13 +979,18 @@ function askNextToggle(g: "agy" | "local", list: PageTask[]): HTMLElement | null
  *
  * @param t - A task of a PC's inbox that waits, failed, ended partly or was deferred.
  */
+/** A Gemini research listed with the tasks (`research-<n>`): the PC has no task to move or queue for it. */
+function isResearchRow(t: PageTask): boolean {
+  return /^research-\d+$/.test(t.taskId);
+}
+
 /** The model picker's part of "Who does it" for an Antigravity task that has not started (its PC sent the models). */
 function inboxModel(t: PageTask): { model?: { list: string[]; pick: string } } {
   return t.inbox?.executor === "antigravity" && t.inbox.models?.length ? { model: { list: t.inbox.models, pick: t.inbox.model ?? "" } } : {};
 }
 
 function taskControls(t: PageTask): HTMLElement | null {
-  if (!t.inbox || !CHOOSABLE.has(t.status)) return null;
+  if (!t.inbox || !CHOOSABLE.has(t.status) || isResearchRow(t)) return null;
   const ex = t.inbox.executor;
   const pcs = device.assignTargets(t);
   const a = device.taskActions.get(t.taskId);
@@ -1045,7 +1050,7 @@ function taskDetail(t: PageTask): HTMLElement {
     h("div", { class: "row wrap" }, statusTag(t), h("b", { class: "grow" }, t.title), sourceChip(t), deviceChip(t), routeChip(t), t.inbox ? h("span", { class: "mut sm" }, `${L("במחשב", "on")} ${t.toName}`) : null, stepsLine(t) ? h("span", { class: "chip steps" }, stepsLine(t)) : null, liveCard(t) ? h("button", { type: "button", class: "btn", onclick: () => agentsView.setOpen(liveCard(t)) }, L("● כרטיס הסוכן החי ›", "● Live agent card ›")) : null, t.link && isSafeLink(t.link) ? h("a", { class: "btn", href: t.link, target: "_blank", rel: "noopener noreferrer" }, t.route === "claude-cloud" ? L("פתח ב-Claude ↗", "Open in Claude ↗") : L("פתח ↗", "Open ↗")) : null, h("button", { type: "button", class: "btn", onclick: () => void copyText(t.line ?? t.spec) }, L("העתק", "Copy"))),
     t.line || t.spec ? h("div", { class: "sm answer" }, t.line ?? t.spec) : h("div", { class: "sm mut" }, t.inbox ? L("משימה מתיבת המשימות במחשב (ענף kesher-inbox). התוכן שלה נשאר במחשב.", "A task from the PC's task inbox (the kesher-inbox branch). Its text stays on the PC.") : ""),
     t.branch ? h("div", { class: "sm" }, L("ענף ", "Branch "), h("span", { class: "mono" }, t.branch)) : null,
-    t.inbox || t.drive ? assignBox({ device, render, taskId: t.taskId, pcs: device.assignTargets(t), current: t.inbox ? assignOfExecutor(t.inbox.executor === "claude" ? "opus" : t.inbox.executor) : undefined, ...inboxModel(t) }) : null,
+    (t.inbox || t.drive) && !isResearchRow(t) ? assignBox({ device, render, taskId: t.taskId, pcs: device.assignTargets(t), current: t.inbox ? assignOfExecutor(t.inbox.executor === "claude" ? "opus" : t.inbox.executor) : undefined, ...inboxModel(t) }) : null,
     h("div", { class: "pl" }, t.history.map((x) => `${when(x.t)} ${L(x.he, x.en)}`).join(" · ")),
   );
 }

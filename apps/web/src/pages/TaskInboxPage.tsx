@@ -14,7 +14,7 @@ import { CodeTab } from "./CodeTab";
 import { GeminiCodeTab } from "./GeminiCodeTab";
 import { GeminiBatchTabCard } from "./GeminiBatch";
 import { DesignsTab, useDesignProposals } from "./DesignsTab";
-import { hasReview, isStuckNote, TASK_CATEGORIES, TASK_CATEGORY_NAMES, type TaskCategory, BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxSummaryState, type InboxStatus, designTabCount, designTaskGoal, taskAddedText, type InboxTaskSummary, type InboxTaskView, type AntigravityQuota, filterBySensitivity, sensitivityCounts, type SensitivityFilter, safeInboxSummary, safeSummaryTask } from "@kesher/shared";
+import { hasReview, isStuckNote, TASK_CATEGORIES, TASK_CATEGORY_NAMES, type TaskCategory, BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxSummaryState, type InboxStatus, designTabCount, designTaskGoal, taskAddedText, type InboxResearchRow, type InboxTaskSummary, type InboxTaskView, type AntigravityQuota, filterBySensitivity, sensitivityCounts, type SensitivityFilter, safeInboxSummary, safeSummaryTask } from "@kesher/shared";
 import { api } from "../api";
 import { LocalAgentNotice } from "../LocalAgentNotice";
 import { getLocale, he$ } from "../i18n";
@@ -460,7 +460,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
   const found = (t: InboxTaskSummary): boolean => {
     if (goalHits.has(t.id)) return true;
     const c = t.category && Object.hasOwn(TASK_CATEGORY_NAMES, t.category) ? TASK_CATEGORY_NAMES[t.category] : undefined;
-    return matchesQuery(taskSearchText(t, [statusChip(t).text, executorChip(t.runBy, t.kind).text, exName(t.runBy), ...(c ? [c.he, c.en] : [])]), dq);
+    return matchesQuery(taskSearchText(t, [...(t.researchNo !== undefined ? [`#${t.researchNo}`] : []), statusChip(t).text, executorChip(t.runBy, t.kind).text, exName(t.runBy), ...(c ? [c.he, c.en] : [])]), dq);
   };
   const shown = searching ? rankSlots(s.tasks.filter(found)) : rankSlots(filterBySensitivity(s.tasks.filter((t) => inFilter(t, filter) && (!prov || providerOf(t) === prov) && (!cat || t.category === cat)), sens));
   // "Waiting for my approval": Antigravity tasks that start only on Roee's own Run tap (never by themselves).
@@ -589,6 +589,8 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
         </label>
       </div>
       </>}
+
+      {!prov && !cat && sens === "all" && <ResearchRows rows={(s.research ?? []).filter((r) => (searching ? matchesQuery(`${r.title} research מחקר Gemini`, dq) : filter === "all" || (filter === "open" ? r.state !== "done" : filter === "ended" ? r.state === "done" : filter === r.state)))} />}
 
       <div className="card tinbox-table">
         <div className="tinbox-row tinbox-th small muted">
@@ -801,6 +803,31 @@ function RunAsk({ t, state, act, busy }: { t: InboxTaskSummary; state: InboxSumm
 }
 
 /** One task in the queue: a table row on the computer, a card on the phone. */
+const RESEARCH_STATE: Record<InboxResearchRow["state"], { he: string; en: string; tone: string }> = {
+  waiting: { he: "ממתין", en: "Waiting", tone: "" },
+  running: { he: "רץ", en: "Running", tone: "warn" },
+  done: { he: "הסתיים", en: "Done", tone: "good" },
+};
+
+/** The Gemini researches that have no task of their own, with their number and state; each opens its Research tab. */
+function ResearchRows({ rows }: { rows: InboxResearchRow[] }) {
+  if (!rows.length) return null;
+  // Running first, then waiting, then done; the newest first inside each.
+  const order = { running: 0, waiting: 1, done: 2 };
+  return (
+    <section className="card stack" aria-label={L("מחקרי Gemini", "Gemini research")}>
+      <h3>🔬 {L("מחקרי Gemini", "Gemini research")} ({rows.length})</h3>
+      {[...rows].sort((a, b) => order[a.state] - order[b.state] || b.n - a.n).map((r) => (
+        <div key={r.id} className="row wrap small">
+          <a className="grow" href={r.deep ? "#/task-inbox?deep" : "#/task-inbox?research"} dir="auto" style={{ overflowWrap: "anywhere" }}>{r.title}</a>
+          {r.deep && <span className="tinbox-chip">🔭 {L("מעמיק", "Deep")}</span>}
+          <span className={`tinbox-chip ${RESEARCH_STATE[r.state].tone}`}>{L(RESEARCH_STATE[r.state].he, RESEARCH_STATE[r.state].en)}</span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 export const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAssigned, busyRun, starting: _starting, clearBusy }: { t: InboxTaskSummary; run?: RunView | undefined; state: InboxSummaryState; act: Act; busy: boolean; onAssigned: () => void; busyRun?: boolean; starting?: boolean; clearBusy?: () => void }) {
   const st = statusChip(t);
   const ex = executorChip(t.runBy, t.kind);
@@ -814,7 +841,7 @@ export const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAss
     <div className={`tinbox-row stripe-start tone-${statusTone(t.status)}`}>
       <span className="tinbox-id small muted" dir="ltr">{t.id}</span>
       <div className="tinbox-title">
-        <RankBadge t={t} /><button type="button" className="link" onClick={open} dir="auto">{t.label?.name || t.title}</button> <CategoryChip t={t} onDone={onAssigned} /> <SensitivityChip t={t} />
+        <RankBadge t={t} />{t.researchNo !== undefined && <span className="tinbox-chip" dir="ltr">#{t.researchNo}</span>} <button type="button" className="link" onClick={open} dir="auto">{t.label?.name || t.title}</button> <CategoryChip t={t} onDone={onAssigned} /> <SensitivityChip t={t} />
         {t.label?.name && <div className="small muted alab-sub" dir="auto">{t.title}</div>}
         {orderLine(t.order, getLocale() === "he") && <div className="small muted tinbox-order" dir="auto">{orderLine(t.order, getLocale() === "he")}</div>}
         {t.label?.note && <div className="small alab-note" dir="auto">📝 {t.label.note}</div>}

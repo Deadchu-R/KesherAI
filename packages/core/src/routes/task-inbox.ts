@@ -17,6 +17,7 @@ import { rateWindow } from "../rate-window.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
 import { usageQueryOf } from "../usage-log.js";
 import { agentBoardOf, codexSettingsOf, CODEX_EFFORTS, isCodexModel, type CodexEffort, cleanAutonomousHours, localDayOf, inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
+import { promptOnlyRows, researchNumbers, type PromptInfo } from "../research-prompt-rows.js";
 
 /**
  * The task inbox (inbox-runner.ts): the queue, a task's page, Run / Stop / Skip, answers to the PC's "Run this task
@@ -28,7 +29,7 @@ import { agentBoardOf, codexSettingsOf, CODEX_EFFORTS, isCodexModel, type CodexE
  * @param s - Services.
  * @param inbox - The inbox.
  */
-export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, inbox: TaskInbox, researchPrompts?: () => Promise<readonly CountPrompt[]>): Promise<void> {
+export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, inbox: TaskInbox, researchPrompts?: () => Promise<readonly CountPrompt[]>, promptRows?: () => Promise<readonly PromptInfo[]>): Promise<void> {
   const failed = (reply: FastifyReply, e: unknown) => {
     const code = (e as { code?: unknown }).code;
     return reply.code(typeof code === "number" && code >= 400 && code < 600 ? code : 400).send({ error: (e as Error).message });
@@ -45,6 +46,8 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
   const sharedState = (here: boolean, tz: number | undefined) => stateFlight.run(`${here}:${tz ?? ""}`, () => inbox.state(here, tz));
   /** The research prompts only feed the tab counts (a full prompt list is rebuilt on each read): at most every 5 s. */
   const countPrompts = researchPrompts ? cachedReading(() => researchPrompts().catch(() => [] as CountPrompt[]), 5000) : undefined;
+  /** The reader's prompts as the list's research rows and numbers, read at most every 5 s too. */
+  const readPrompts = promptRows ? cachedReading(() => promptRows().catch(() => [] as readonly PromptInfo[]), 5000) : undefined;
   /** Who answered, as verified: this computer, or the paired device whose key the request carried. */
   const verifiedBy = (req: FastifyRequest): string | undefined => (isLocalRequest(req) ? "pc" : pairedDeviceIdOf(req) ?? pairedDeviceOf(req));
 
@@ -77,8 +80,12 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     // `?limit=&offset=`: one page of the list, with `total`; a page is always whole (no `since`).
     const page = pageOf(tasks, req.query.offset, req.query.limit);
     const since = !full && !page.paged && typeof req.query.since === "string" && req.query.since.length <= 64 ? req.query.since : undefined;
-    const shape = (t: (typeof tasks)[number]) => (full ? labelled(t) : summary ? summaryTask(labelled(t)) : lightTask(labelled(t)));
-    const head = { ...rest, counts: inboxCounts(tasks, prompts), ...(page.paged ? { total: page.total, offset: Math.max(0, Math.floor(Number(req.query.offset)) || 0) } : {}) };
+    const readerRows = readPrompts ? await readPrompts() : [];
+    const numbers = researchNumbers(readerRows);
+    const research = promptOnlyRows(readerRows, new Set(tasks.map((t) => t.id)));
+    const light = (t: (typeof tasks)[number]) => (full ? labelled(t) : summary ? summaryTask(labelled(t)) : lightTask(labelled(t)));
+    const shape = (t: (typeof tasks)[number]) => (numbers.has(t.id) ? { ...light(t), researchNo: numbers.get(t.id)! } : light(t));
+    const head = { ...rest, ...(research.length ? { research } : {}), counts: inboxCounts(tasks, prompts), ...(page.paged ? { total: page.total, offset: Math.max(0, Math.floor(Number(req.query.offset)) || 0) } : {}) };
     const ans = (summary ? summaryDeltas : deltas).answer(head, page.items.map(shape), since);
     if (ans.delta) return reply.header("cache-control", "no-store").type("application/json; charset=utf-8").send(ans.body);
     const etag = `W/"${full ? "f" : summary ? "s" : ""}${ans.rev}"`;

@@ -13,6 +13,7 @@ import { categoryOrder, cleanRefill, openCategoryIds, cleanTopic, dayOf, NEXT_RE
 import { slugOf } from "./task-inbox.js";
 import { buildDeepPrompt, buildDeepSubmitPrompt, DEEP_BACKFILL_IDS, isDeepTopic, submitEnding } from "./research-deep.js";
 import { deleteHints, libraryEntry, nextPrompt, promptIdOf, promptStatus, reportParts, reportTasks, researchQueuePlan, withSchedule, type ChatRecord, type DeleteHint, type PromptStatus, type QueuePlanItem, type ReportLinks, type ReportTask } from "./research-status.js";
+import type { PromptInfo } from "./research-prompt-rows.js";
 import { designBoards, isMegaChat, MAX_MEGA_CHATS, MEGA_MAX_TEXT, MEGA_TAIL, megaFromHere, megaPending, megaSegments, megaTail, megaText, newMegaSegments, nextMegaMemo, segmentText, type MegaMemo, type MegaSegment } from "./gemini-mega.js";
 import { batchIds, buildBatchPrompt, MAX_BATCH, splitBatch, splitBatchWithModel, type BatchItem } from "./research-batch.js";
 import { designNote, finishedNote, overdueNote, scheduledDue, waitingNote, type NoteState, type ResearchNote } from "./research-notify.js";
@@ -2479,6 +2480,14 @@ export class GeminiReader {
   async researchModes(): Promise<Array<{ id: number; ref?: string; deep: boolean }>> {
     await this.load();
     return Object.values(this.saved.requests).filter((r) => r.kind === "research").map((r) => ({ id: r.id, ...(r.ref ? { ref: r.ref } : {}), deep: r.deep === true }));
+  }
+
+  /** @returns Every prompt's number, title, status and times for the task lists (light: no prompt texts). */
+  async promptRows(): Promise<PromptInfo[]> {
+    await this.load();
+    const chats = await this.chatRecords();
+    const removed = new Set(this.queueState().removed);
+    return Object.values(this.saved.requests).map((r) => ({ id: r.id, title: r.title, at: r.at, status: this.statusOf(r, chats), ...(r.ref ? { ref: r.ref } : {}), ...(r.doneAt ? { doneAt: r.doneAt } : {}), ...(r.deep ? { deep: true } : {}), ...(removed.has(r.id) ? { cancelled: true } : {}) }));
   }
 
   /** @returns How many prompts are waiting to be sent to Gemini (the Research entry's badge). */

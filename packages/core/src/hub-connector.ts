@@ -10,6 +10,7 @@
  * on, answered only when the user also let connected apps answer cards (Settings › Use KesherAI from other apps, the same
  * switch as the MCP server's `kesher_approve`), and never a dangerous command or screen control. Every text field is scrubbed (home folder, user name, keys, e-mails) before it is sealed.
  */
+import { numberedTitle, promptOnlyRows, researchNumbers, type PromptInfo } from "./research-prompt-rows.js";
 import { homedir, userInfo } from "node:os";
 import {
   CONNECTOR_FILTER_STATES,
@@ -40,7 +41,7 @@ import {
   type ConnectorUpdateAction,
   type HubAgent,
   type HubCommandAction,
-  type HubInboxTask,
+  type HubInboxState, type HubInboxTask,
   type InboxTaskView,
   type ProviderQuota,
 } from "@kesher/shared";
@@ -57,6 +58,8 @@ export interface ConnectorDeps {
   leadSeen?: () => void;
   /** A task's review (task-review.ts): `kesher_task` shows its changed files read only. */
   review?: (taskId: string) => Promise<import("@kesher/shared").TaskReview>;
+  /** The Gemini reader's prompts: listed with the tasks, each with its research number. */
+  promptRows?: () => Promise<PromptInfo[]>;
   /** The task inbox's tasks (oldest first). */
   inboxTasks?: () => Promise<InboxTaskView[]>;
   /** The night self-check's short summary (night-self-check.ts). */
@@ -339,7 +342,10 @@ export class ConnectorDesk {
         const modes = (await this.deps.researchModes?.().catch(() => undefined)) ?? [];
         const overlaps = findOverlaps(reports.map(({ t }) => t));
         const eta = etaOf(reports.map(({ r, t }) => ({ id: r.taskId, t, kind: kindOf(t, modes), ...(r.queuePos ? { queuePos: r.queuePos } : {}), ...(r.estSteps ? { estSteps: r.estSteps } : {}) })), at);
-        const rows = reports.filter(({ r }) => (!states || states.includes(r.state)) && (!q.executor || r.executor === q.executor)).map(({ r, t }) => ({ ...rowOf(r, kindOf(t, modes), attentionOf(t, overlaps), eta.tasks.get(r.taskId)), updatedAt: updatedOf(t) })).filter((row) => !q.taskKind || row.kind === q.taskKind);
+        const taskRows = reports.filter(({ r }) => (!states || states.includes(r.state)) && (!q.executor || r.executor === q.executor)).map(({ r, t }) => ({ ...rowOf(r, kindOf(t, modes), attentionOf(t, overlaps), eta.tasks.get(r.taskId)), updatedAt: updatedOf(t) })).filter((row) => !q.taskKind || row.kind === q.taskKind);
+        const research = (await this.researchRows(reports)).filter((row) => (!states || states.includes(row.state as HubInboxState)) && (!q.executor || q.executor === row.executor) && (!q.taskKind || row.kind === q.taskKind));
+        // Done researches first and open ones last, so the open ones are on page 1 (the newest).
+        const rows = [...research.filter((r) => r.state === "done"), ...taskRows, ...research.filter((r) => r.state !== "done")];
         // Newest last, a page at a time (18.12: the list stopped at about 30 with no way to see the rest).
         const per = CONNECTOR_LIMITS.tasks;
         const pages = Math.max(1, Math.ceil(rows.length / per));
@@ -350,6 +356,8 @@ export class ConnectorDesk {
         return { ok: true, tasks: rows.slice(Math.max(0, end - per), end), categoryEta: eta.categories, text: `${rows.length} task(s) match; page ${page} of ${pages}.${more}${cats ? ` Time left by category (measured pace): ${cats}.` : ""}` };
       }
       case "task": {
+        const research = (await this.researchRows(await this.reports(at))).find((r) => r.taskId === q.taskId);
+        if (research) return { ok: true, task: { ...research, stepLog: [] } };
         const found = (await this.reports(at)).find(({ r }) => r.taskId === q.taskId);
         if (!found) return { ok: false, text: "This PC has no task with that id (kesher_tasks lists them)." };
         const modes = (await this.deps.researchModes?.().catch(() => undefined)) ?? [];
@@ -557,8 +565,15 @@ export class ConnectorDesk {
   }
 
   /** The inbox's tasks as the hub lists them, with their queue places (oldest first). */
+  private async researchRows(reports: ReadonlyArray<{ t: InboxTaskView }>): Promise<ConnectorTaskRow[]> {
+    const prompts = (await this.deps.promptRows?.().catch(() => undefined)) ?? [];
+    return promptOnlyRows(prompts, new Set(reports.map(({ t }) => t.id))).map((r) => ({ taskId: r.id, title: r.title.slice(0, CONNECTOR_LIMITS.titleChars), state: r.state, executor: "gemini", kind: r.deep ? "deep-research" : "research", updatedAt: r.doneAt ?? r.at }));
+  }
+
+  /** The tasks as they are reported, each research task with its number. */
   private async reports(at: number): Promise<Array<{ r: HubInboxTask; t: InboxTaskView }>> {
-    const tasks = (await this.deps.inboxTasks?.()) ?? [];
+    const numbers = researchNumbers((await this.deps.promptRows?.().catch(() => undefined)) ?? []);
+    const tasks = ((await this.deps.inboxTasks?.()) ?? []).map((t) => (numbers.has(t.id) ? { ...t, title: numberedTitle(t.title || t.id, numbers.get(t.id)) } : t));
     let place = 0;
     return tasks.flatMap((t) => {
       const base = hubInboxTask(asReported(t), at);

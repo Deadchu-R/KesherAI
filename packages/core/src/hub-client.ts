@@ -8,6 +8,7 @@
  * The hub never makes this PC run anything: a task becomes a board item like any other, under the board's own rules.
  * The device token and this PC's private key live in the encrypted config and are never logged or sent to a page.
  */
+import { numberedTitle, promptOnlyRows, researchNumbers, type PromptInfo } from "./research-prompt-rows.js";
 import { createHash } from "node:crypto";
 import { hostname } from "node:os";
 import WebSocket from "ws";
@@ -178,6 +179,8 @@ export interface HubClientDeps {
   activity?: Pick<AgentActivity, "has" | "cancel" | "slowDown">;
   /** The task inbox's tasks (inbox-runner.ts), reported to the hub page's Tasks list as metadata. */
   inboxTasks?: () => Promise<InboxTaskView[]>;
+  /** The Gemini reader's prompts (research-prompt-rows.ts): their numbers and rows go to the connector and the phone. */
+  promptRows?: () => Promise<PromptInfo[]>;
   /** The night self-check's short summary (night-self-check.ts), returned by the connector's `kesher_night_report`. */
   nightReport?: () => Promise<string>;
   /**
@@ -595,6 +598,7 @@ export class HubClient {
       {
         ...(deps.leadSeen ? { leadSeen: deps.leadSeen } : {}),
         ...(deps.inboxTasks ? { inboxTasks: deps.inboxTasks } : {}),
+        ...(deps.promptRows ? { promptRows: deps.promptRows } : {}),
         ...(deps.nightReport ? { nightReport: deps.nightReport } : {}),
         ...(deps.quotas ? { quotas: deps.quotas } : {}),
         ...(deps.agents ? { agents: deps.agents } : {}),
@@ -1939,7 +1943,10 @@ export class HubClient {
     const phones = this.devices.filter((d) => d.kind === "phone" && d.id !== this.s.deviceId);
     if (!phones.length) return;
     const now = Date.now();
-    const tasks = (await this.deps.inboxTasks()).slice(-INBOX_REPORTED);
+    const all = await this.deps.inboxTasks();
+    const tasks = all.slice(-INBOX_REPORTED);
+    const prompts = (await this.deps.promptRows?.().catch(() => undefined)) ?? [];
+    const numbers = researchNumbers(prompts);
     // The board's priorities, and the queue order of the tasks that wait (the inbox lists them oldest first).
     const prio = new Map((await this.deps.board?.read().catch(() => undefined))?.tasks.map((b) => [b.id, b.priority]) ?? []);
     let place = 0;
@@ -1950,7 +1957,8 @@ export class HubClient {
     const models = this.deps.inboxModels?.();
     const agQuota = this.deps.inboxAgQuota?.();
     let n = 0;
-    for (const t of tasks) {
+    for (const task of tasks) {
+      const t = numbers.has(task.id) ? { ...task, title: numberedTitle(task.title || task.id, numbers.get(task.id)) } : task;
       // Let the connector's answers and the pages in between: a long report must not hold the loop for its whole length.
       if (++n % 25 === 0) await new Promise<void>((r) => setImmediate(r));
       const base = hubInboxTask(t, now);
@@ -1962,6 +1970,24 @@ export class HubClient {
       for (const p of phones) {
         const key = `${p.id}/${report.taskId}`;
         if (sent[key] === hash) continue;
+        if (!(await this.sendSealed(p.id, "inbox_task", { type: "inbox_task", ...report }, HUB_LIMITS.maxTtl))) continue;
+        delete sent[key];
+        sent[key] = hash;
+        changed = true;
+      }
+    }
+    const cancelled = new Set(prompts.filter((p) => p.cancelled).map((p) => `research-${p.id}`));
+    // A prompt with no task of its own. A finished or cancelled one is sent only to end the card the phone has, or when
+    // it finished in the last week.
+    const researchRows = [...promptOnlyRows(prompts, new Set(all.map((t) => t.id))), ...[...cancelled].map((id) => ({ id, n: Number(id.slice(9)), title: `#${id.slice(9)}`, state: "cancelled" as const, deep: false, at: now, doneAt: undefined }))];
+    for (const r of researchRows) {
+      const report: HubInboxTask = { taskId: r.id, title: r.title.slice(0, 200), state: r.state === "cancelled" ? "done" : r.state, executor: "gemini", from: "claude", ...(r.state === "cancelled" ? { result: "Cancelled." } : {}), at: now };
+      const { at: _at, ...shape } = report;
+      const hash = createHash("sha256").update(JSON.stringify(shape)).digest("base64url").slice(0, 16);
+      for (const p of phones) {
+        const key = `${p.id}/${report.taskId}`;
+        const recent = r.state === "done" && now - (r.doneAt ?? 0) < 7 * 86_400_000;
+        if (sent[key] === hash || (report.state === "done" && !recent && !sent[key])) continue;
         if (!(await this.sendSealed(p.id, "inbox_task", { type: "inbox_task", ...report }, HUB_LIMITS.maxTtl))) continue;
         delete sent[key];
         sent[key] = hash;
