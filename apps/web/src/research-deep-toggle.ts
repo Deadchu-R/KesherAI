@@ -42,6 +42,37 @@ export function moveDeepRequest(id: number, p: Pick<DeepToggleItem, "deep">): { 
 /** How long the "Moved … · Undo" line stays (board ResearchMoveMode). */
 export const MOVE_UNDO_MS = 8000;
 
+/** The last move of one prompt or a group of prompts: what the one-tap Undo needs (board ResearchMoveMode). */
+export interface MoveRecord {
+  ids: number[];
+  /** The title shown in the line (the first one's, when several moved). */
+  title: string;
+  toDeep: boolean;
+  at: number;
+}
+
+/**
+ * Builds the record of a move of one or more prompts.
+ *
+ * @param items - The moved prompts (id and title).
+ * @param toDeep - true when they moved to Deep Research.
+ * @param at - When, in ms.
+ */
+export function makeMoveRecord(items: { id: number; title: string }[], toDeep: boolean, at: number): MoveRecord | undefined {
+  const first = items[0];
+  if (!first) return undefined;
+  return { ids: items.map((i) => i.id), title: first.title, toDeep, at };
+}
+
+/**
+ * The requests that undo a move: every prompt goes back to the other mode.
+ *
+ * @param m - The move record.
+ */
+export function undoMoveRequests(m: Pick<MoveRecord, "ids" | "toDeep">): { path: string; body: { deep: boolean } }[] {
+  return m.ids.map((id) => ({ path: `/api/gemini-reader/prompts/${id}/deep`, body: { deep: !m.toDeep } }));
+}
+
 /**
  * Why a research card's move button is greyed out, in words (board ResearchMoveMode), or undefined when it can move.
  * A plan prompt has no mode and shows no button at all (see `canMoveDeep`); this is only for research prompts.

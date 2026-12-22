@@ -8,16 +8,42 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
-import { canMoveDeep, MOVE_UNDO_MS, moveDeepBlocked, moveDeepLabel, moveDeepRequest, movedText } from "../research-deep-toggle";
+import { canMoveDeep, makeMoveRecord, MOVE_UNDO_MS, type MoveRecord, moveDeepBlocked, moveDeepLabel, moveDeepRequest, movedText, undoMoveRequests } from "../research-deep-toggle";
 import { shownResearchTitle } from "../research-title";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 /** The last move, shared by every open research tab so the Undo line shows on the tab the card left. */
-interface LastMove { id: number; title: string; toDeep: boolean; at: number }
-let lastMove: LastMove | undefined;
+let lastMove: MoveRecord | undefined;
 const listeners = new Set<() => void>();
 const tell = () => listeners.forEach((l) => l());
+
+/**
+ * Moves a group of waiting research prompts to the other mode at once, and sets the one Undo line for all of them.
+ * Local only: no chat message is sent.
+ *
+ * @param items - The prompts to move.
+ * @param toDeep - true to move them to Deep Research.
+ * @returns The ids that moved.
+ */
+export async function moveResearchGroup(items: MovePrompt[], toDeep: boolean): Promise<number[]> {
+  const moved: MovePrompt[] = [];
+  for (const p of items) {
+    if (!canMoveDeep(p) || !!p.deep === toDeep) continue;
+    try {
+      await api(`/api/gemini-reader/prompts/${p.id}/deep`, { method: "POST", body: { deep: toDeep } });
+      moved.push(p);
+    } catch {
+      /* Skipped; the rest still move. */
+    }
+  }
+  const rec = makeMoveRecord(moved, toDeep, Date.now());
+  if (rec) {
+    lastMove = rec;
+    tell();
+  }
+  return moved.map((p) => p.id);
+}
 
 /** The prompt fields the button needs. */
 interface MovePrompt { id: number; kind: "research" | "plan"; status: string; title: string; deep?: boolean }
@@ -39,7 +65,7 @@ export function ResearchMoveButton({ p, onLoad }: { p: MovePrompt; onLoad?: () =
     const r = moveDeepRequest(p.id, p);
     try {
       await api(r.path, { method: "POST", body: r.body });
-      lastMove = { id: p.id, title: p.title, toDeep: r.body.deep, at: Date.now() };
+      lastMove = makeMoveRecord([p], r.body.deep, Date.now());
       tell();
       setState("idle");
       onLoad?.();
@@ -95,7 +121,7 @@ export function ResearchMoveUndo({ onLoad }: { onLoad?: () => void }) {
   const undo = async () => {
     setUndoing(true);
     try {
-      await api(`/api/gemini-reader/prompts/${m.id}/deep`, { method: "POST", body: { deep: !m.toDeep } });
+      for (const r of undoMoveRequests(m)) await api(r.path, { method: "POST", body: r.body });
       lastMove = undefined;
       tell();
       onLoad?.();
@@ -108,7 +134,7 @@ export function ResearchMoveUndo({ onLoad }: { onLoad?: () => void }) {
   const he = getLocale() === "he";
   return (
     <div className="row wrap card research-move-undo" role="status">
-      <span className="grow small" dir="auto">✓ <bdi>{shownResearchTitle(m.title)}</bdi> · {movedText(m.toDeep, he)}</span>
+      <span className="grow small" dir="auto">✓ <bdi>{m.ids.length > 1 ? `${m.ids.length} ${L("פריטים", "items")}` : shownResearchTitle(m.title)}</bdi> ·{movedText(m.toDeep, he)}</span>
       <button type="button" disabled={undoing} onClick={() => void undo()}>↶ {L("ביטול", "Undo")}</button>
     </div>
   );
