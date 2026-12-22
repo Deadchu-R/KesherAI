@@ -34,6 +34,7 @@ const CH = {
   computerForget: "kesher:computer-forget",
   browser: "kesher:browser",
   browserState: "kesher:browser-state",
+  codeApp: "kesher:code-app",
 } as const;
 
 contextBridge.exposeInMainWorld("kesherDesktop", {
@@ -91,6 +92,8 @@ contextBridge.exposeInMainWorld("kesherDesktop", {
   openDevice: (id: string): Promise<{ name?: string; error?: string }> => ipcRenderer.invoke(CH.openDevice, id),
   /** Forgets a saved computer (its key and its window's storage). */
   forgetComputer: (origin: string): Promise<void> => ipcRenderer.invoke(CH.computerForget, origin),
+  /** Opens kesher-code (the Coding Agent side app) for a conversation in its own window. */
+  openCodeApp: (convId: string): Promise<{ error?: string }> => ipcRenderer.invoke(CH.codeApp, convId),
   /** KesherAI's own browser pane: the page is drawn by the app over the area the page reports with bounds. */
   browser: {
     call: (cmd: string, arg?: unknown): Promise<unknown> => ipcRenderer.invoke(CH.browser, cmd, arg),

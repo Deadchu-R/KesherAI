@@ -3,6 +3,7 @@ import { Terminal as XTerm } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { withToken } from "../api";
+import { loadWebglRenderer } from "./xterm-webgl";
 
 /**
  * A real terminal in the conversation's folder (PowerShell on Windows, the
@@ -10,8 +11,9 @@ import { withToken } from "../api";
  *
  * @param props.convId - Conversation id.
  * @param props.run - A command the server knows by name to start in it (e.g. "agy" for Antigravity CLI).
+ * @param props.session - kesher-code: run in the session's own Git worktree, drawn with WebGL when it can.
  */
-export function TerminalPane({ convId, run }: { convId: string; run?: string }) {
+export function TerminalPane({ convId, run, session }: { convId: string; run?: string; session?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!box.current) return;
@@ -25,8 +27,10 @@ export function TerminalPane({ convId, run }: { convId: string; run?: string }) 
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(box.current);
+    if (session) void loadWebglRenderer(term);
     fit.fit();
-    const url = new URL(withToken(`/api/conversations/${convId}/terminal${run ? `?run=${encodeURIComponent(run)}` : ""}`), location.href);
+    const query = new URLSearchParams({ ...(run ? { run } : {}), ...(session ? { session: "1" } : {}) }).toString();
+    const url = new URL(withToken(`/api/conversations/${convId}/terminal${query ? `?${query}` : ""}`), location.href);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
     const ws = new WebSocket(url);
     const send = (o: unknown) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify(o));
@@ -46,6 +50,6 @@ export function TerminalPane({ convId, run }: { convId: string; run?: string }) 
       ws.close();
       term.dispose();
     };
-  }, [convId, run]);
+  }, [convId, run, session]);
   return <div className="terminal-pane" ref={box} dir="ltr" />;
 }

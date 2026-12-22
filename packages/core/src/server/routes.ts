@@ -151,6 +151,7 @@ import { fileRoutes } from "../routes/files.js";
 import { mediaPrepRoutes } from "../routes/media-prep.js";
 import { imageEditRoutes } from "../routes/image-edit.js";
 import { terminalRoutes } from "../routes/terminal.js";
+import { kesherCodeRoutes } from "../routes/kesher-code.js";
 import websocket from "@fastify/websocket";
 import { googleRoutes } from "../routes/google.js";
 import { onedriveRoutes } from "../routes/onedrive.js";
@@ -178,6 +179,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await apiKeyRoutes(app, services, apiKeys);
   await app.register(websocket);
   await terminalRoutes(app, services);
+  await kesherCodeRoutes(app, services);
   await coachRoutes(app, services);
   await memoryRoutes(app, services);
   await healthRoutes(app, services);

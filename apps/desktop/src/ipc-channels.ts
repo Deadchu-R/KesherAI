@@ -29,6 +29,7 @@ export const IPC_CHANNELS = {
   computerForget: "kesher:computer-forget",
   browser: "kesher:browser",
   browserState: "kesher:browser-state",
+  codeApp: "kesher:code-app",
 } as const;
 
 /** One of the desktop bridge's channel names. */

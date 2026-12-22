@@ -5,6 +5,7 @@ import { stat, writeFile, mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { resolveInWorkspace } from "@kesher/agent";
 import { agyPath } from "../agy-path.js";
+import { codeWorktrees } from "../code-worktrees.js";
 import { lazyRequire } from "../lazy-deps.js";
 import type { KesherServices } from "../services.js";
 
@@ -142,8 +143,9 @@ export async function terminalRoutes(app: FastifyInstance, s: KesherServices): P
    * JSON: `{ "type": "input", "data": "…" }` or `{ "type": "resize", "cols", "rows" }`;
    * the server sends the terminal's output as plain text.
    */
-  app.get<{ Params: { id: string }; Querystring: { run?: string } }>("/api/conversations/:id/terminal", { websocket: true }, async (socket, req) => {
-    const cwd = await folderOf(req.params.id);
+  app.get<{ Params: { id: string }; Querystring: { run?: string; session?: string } }>("/api/conversations/:id/terminal", { websocket: true }, async (socket, req) => {
+    // `session=1`: kesher-code's terminal, in the session's own worktree (opened first through /api/kesher-code).
+    const cwd = req.query.session === "1" ? codeWorktrees.get(req.params.id)?.dir : await folderOf(req.params.id);
     // `action:<n>`: one of the project's environment actions (Dev server, Tests), by number, never a command from the request.
     const actionNo = /^action:(\d{1,2})$/.exec(req.query.run ?? "")?.[1];
     const summary = s.library.summary(req.params.id);
