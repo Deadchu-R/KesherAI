@@ -1639,7 +1639,8 @@ export class ComputerControl {
                 this.uiaRefs.set(conversationId, refs);
                 refs.set(n.ref, { node: n, window: r.window });
                 const cx = n.rect[0] + n.rect[2] / 2, cy = n.rect[1] + n.rect[3] / 2;
-                return { x: Math.round((cx - v.left) * v.scale), y: Math.round((cy - v.top) * v.scale), label: `${n.type} "${n.name.slice(0, 80)}"`, ref: n.ref };
+                const rect: [number, number, number, number] = [Math.round((n.rect[0] - v.left) * v.scale), Math.round((n.rect[1] - v.top) * v.scale), Math.round(n.rect[2] * v.scale), Math.round(n.rect[3] * v.scale)];
+                return { x: Math.round((cx - v.left) * v.scale), y: Math.round((cy - v.top) * v.scale), rect, label: `${n.type} "${n.name.slice(0, 80)}"`, ref: n.ref };
               },
             }
           : {}),
