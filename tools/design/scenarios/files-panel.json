@@ -4,8 +4,8 @@
  "boards": [
   {
    "id": "FilesPanelList",
-   "title": "צ׳אט: לשונית \"קבצים\" פתוחה לצד השיחה; \"מוכן להרצה\" למעלה, שורות קבצים עם גודל, \"הורד הכל (ZIP)\" ו\"בנה .exe\" לקובץ פייתון",
-   "titleEn": "Chat: the Files pane open beside the chat; \"Ready to run\" on top, file rows with sizes, \"Download all (ZIP)\" and \"Build .exe\" on a Python file",
+   "title": "צ׳אט: לשונית \"קבצים\" ליד השיחה; כל שורה היא כפתור תצוגה מקדימה עם גודל, לצדו כפתור הורדה ⬇ נפרד, ו\"בנה .exe\" לקובץ פייתון",
+   "titleEn": "Chat: the Files pane beside the chat; each row is a Preview button with its size, a separate ⬇ download button, and \"Build .exe\" on Python files",
    "route": "#/c/c9",
    "viewports": ["desktop", "phone"],
    "locale": "he",
@@ -20,6 +20,54 @@
     { "wait": "button[aria-pressed]" },
     { "click": "button:has-text(\"קבצים\")" },
     { "wait": ".files-panel" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "FilesPanelPreview",
+   "title": "תצוגה מקדימה: לחיצה על שורת קובץ פותחת אותו מתחת לשורה; ⬇ נשאר כפתור נפרד, ולחיצה נוספת על השורה סוגרת",
+   "titleEn": "Preview: tapping a file row opens it under the row; ⬇ stays a separate button, and tapping the row again closes it",
+   "route": "#/c/c9",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "height": { "desktop": 900, "phone": 1300 },
+   "mocks": [
+    { "url": "**/api/conversations/c9", "json": { "id": "c9", "projectId": null, "title": "חבילת שחרור", "kind": "chat", "modelId": "qwen3", "mode": "ask", "createdAt": { "$ago": "6m" }, "updatedAt": { "$ago": "1m" }, "messageCount": 0, "session": { "id": "c9", "status": "idle", "modelId": "qwen3", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] }, "events": [] } },
+    { "url": "**/api/conversations/c9/events*", "json": null },
+    { "url": "**/api/conversations/c9/helpers", "json": { "runs": [], "agents": [] } },
+    { "url": "**/api/conversations/c9/files", "method": "GET", "json": { "folder": "C:/Work/release", "files": [ { "path": "tools/app.py", "size": 4200, "modifiedAt": "2026-12-22T09:50:00Z" }, { "path": "out/report.pdf", "size": 2411000, "modifiedAt": "2026-12-22T09:51:00Z" } ] } },
+    { "url": "**/api/conversations/c9/files/preview*", "json": { "kind": "text", "name": "app.py", "text": "print(\"hello\")\n" } }
+   ],
+   "steps": [
+    { "wait": "button[aria-pressed]" },
+    { "click": "button:has-text(\"קבצים\")" },
+    { "wait": ".files-panel" },
+    { "click": ".files-panel .file-row" },
+    { "wait": ".files-panel .attach-body" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "FilesPanelPreviewEn",
+   "title": "תצוגה מקדימה באנגלית (LTR): שורת הקובץ פתוחה, נתיב וגודל משמאל לימין, כפתור הורדה נפרד",
+   "titleEn": "Preview in English (LTR): the file row open, path and size left to right, a separate download button",
+   "route": "#/c/c9",
+   "viewports": ["desktop", "phone"],
+   "locale": "en",
+   "height": { "desktop": 900, "phone": 1300 },
+   "mocks": [
+    { "url": "**/api/conversations/c9", "json": { "id": "c9", "projectId": null, "title": "Release pack", "kind": "chat", "modelId": "qwen3", "mode": "ask", "createdAt": { "$ago": "6m" }, "updatedAt": { "$ago": "1m" }, "messageCount": 0, "session": { "id": "c9", "status": "idle", "modelId": "qwen3", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] }, "events": [] } },
+    { "url": "**/api/conversations/c9/events*", "json": null },
+    { "url": "**/api/conversations/c9/helpers", "json": { "runs": [], "agents": [] } },
+    { "url": "**/api/conversations/c9/files", "method": "GET", "json": { "folder": "C:/Work/release", "files": [ { "path": "tools/app.py", "size": 4200, "modifiedAt": "2026-12-22T09:50:00Z" }, { "path": "out/report.pdf", "size": 2411000, "modifiedAt": "2026-12-22T09:51:00Z" } ] } },
+    { "url": "**/api/conversations/c9/files/preview*", "json": { "kind": "text", "name": "app.py", "text": "print(\"hello\")\n" } }
+   ],
+   "steps": [
+    { "wait": "button[aria-pressed]" },
+    { "click": "button:has-text(\"Files\")" },
+    { "wait": ".files-panel" },
+    { "click": ".files-panel .file-row" },
+    { "wait": ".files-panel .attach-body" },
     { "waitMs": 300 }
    ]
   },
@@ -63,7 +111,7 @@
     { "wait": "button[aria-pressed]" },
     { "click": "button:has-text(\"קבצים\")" },
     { "wait": ".files-panel" },
-    { "click": ".files-panel .file-line button" },
+    { "click": ".files-panel .file-line button:not(.file-row)" },
     { "wait": ".files-panel p.pill.good" }
    ]
   },
@@ -86,7 +134,7 @@
     { "wait": "button[aria-pressed]" },
     { "click": "button:has-text(\"קבצים\")" },
     { "wait": ".files-panel" },
-    { "click": ".files-panel .file-line button" },
+    { "click": ".files-panel .file-line button:not(.file-row)" },
     { "wait": ".files-panel .error" }
    ]
   },
