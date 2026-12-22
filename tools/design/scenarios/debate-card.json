@@ -226,6 +226,79 @@
    ]
   },
   {
+   "id": "DebateChecklistSame",
+   "title": "בדיקת צוות: \"מי מבקר את התשובה\" כרשימת שורות של 44px עם סימון ✓, תג תפקיד \"מבקר\" ומצב \"● מוכן\"",
+   "titleEn": "Team check: \"Who checks the answer\" as 44 px rows with a ✓ mark, a \"Critic\" role tag and a \"● Ready\" status",
+   "replaces": "DebateOnSame",
+   "route": "#/models",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "height": { "desktop": 800, "phone": 1000 },
+   "mocks": [
+    { "url": "**/api/chat/debate", "method": "GET", "json": { "on": true, "model": "main", "tokenBudget": 1500, "maxRevisions": 1 } }
+   ],
+   "steps": [
+    { "wait": "section[aria-label=\"בדיקת צוות\"] .team-check" },
+    { "top": "section[aria-label=\"בדיקת צוות\"]" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "DebateChecklistAuto",
+   "title": "בדיקת צוות: נבחרה השורה \"משפחה אחרת אם טעון\" (מסומנת ומודגשת), תקציב 3000, טלפון 390px",
+   "titleEn": "Team check: the \"Another family if loaded\" row is picked (marked, highlighted), budget 3000, 390 px phone",
+   "replaces": "DebateOnAuto",
+   "route": "#/models",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "height": { "desktop": 800, "phone": 1000 },
+   "mocks": [
+    { "url": "**/api/chat/debate", "method": "GET", "json": { "on": true, "model": "auto", "tokenBudget": 3000, "maxRevisions": 1 } }
+   ],
+   "steps": [
+    { "wait": "section[aria-label=\"בדיקת צוות\"] .team-check" },
+    { "top": "section[aria-label=\"בדיקת צוות\"]" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "DebateChecklistPick",
+   "title": "בדיקת צוות: לחיצה על שורה מעבירה אליה את הסימון (בחירה אחת, כמו כפתור רדיו)",
+   "titleEn": "Team check: tapping a row moves the mark to it (a choice of one, like a radio button)",
+   "route": "#/models",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "height": { "desktop": 800, "phone": 1000 },
+   "mocks": [
+    { "url": "**/api/chat/debate", "method": "GET", "json": { "on": true, "model": "main", "tokenBudget": 1500, "maxRevisions": 1 } },
+    { "url": "**/api/chat/debate", "method": "PUT", "json": { "on": true, "model": "auto", "tokenBudget": 1500, "maxRevisions": 1 } }
+   ],
+   "steps": [
+    { "wait": "section[aria-label=\"בדיקת צוות\"] .team-check" },
+    { "top": "section[aria-label=\"בדיקת צוות\"]" },
+    { "click": "section[aria-label=\"בדיקת צוות\"] .team-check-row:nth-child(2)" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "DebateChecklistEn",
+   "title": "בדיקת צוות באנגלית: שורות הבחירה עם תג \"Critic\" ומצב \"Ready\", משפחה אחרת מסומנת",
+   "titleEn": "Team check in English: choice rows with a \"Critic\" tag and \"Ready\" status, another family marked",
+   "replaces": "DebateOnEn",
+   "route": "#/models",
+   "viewports": ["desktop", "phone"],
+   "locale": "en",
+   "height": { "desktop": 800, "phone": 1000 },
+   "mocks": [
+    { "url": "**/api/chat/debate", "method": "GET", "json": { "on": true, "model": "auto", "tokenBudget": 1500, "maxRevisions": 1 } }
+   ],
+   "steps": [
+    { "wait": "section[aria-label=\"Team check\"] .team-check" },
+    { "top": "section[aria-label=\"Team check\"]" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
    "id": "DebateOnEn",
    "title": "בדיקת צוות באנגלית: דלוקה, משפחה אחרת, תקציב 1500",
    "titleEn": "Team check in English: on, another family, budget 1500",

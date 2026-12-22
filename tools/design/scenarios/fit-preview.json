@@ -1,0 +1,112 @@
+{
+ "group": "הגדרות · Settings",
+ "now": "2026-12-22T10:00:00Z",
+ "boards": [
+  {
+   "id": "KvAutoOn",
+   "title": "הגדרות › המחשב: \"צ׳אטים במקביל\" עם תיבת סימון \"להוריד אוטומטית את סוג זיכרון ההקשר\" דלוקה (44px), מתחת ל\"להשאיר פנוי בכרטיס המסך\"",
+   "titleEn": "Settings › Computer: \"Chats at once\" with the \"Lower the context memory type automatically\" checkbox on (44 px), under \"Leave free on the graphics card\"",
+   "route": "#/settings/computer",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "height": { "desktop": 700, "phone": 1100 },
+   "mocks": [
+    { "url": "**/api/engines/llamacpp", "method": "GET", "json": { "installed": true, "version": "b9000", "running": true, "parallel": 1, "fitTargetMiB": 2048, "kvAuto": true, "log": [] } }
+   ],
+   "steps": [
+    { "wait": ".kv-auto" },
+    { "scroll": ".kv-auto" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "KvAutoWhy",
+   "title": "תיבת הסימון עם הסבר מהטעינה האחרונה: \"בטעינה האחרונה: …\" מתחתיה, בשורה קטנה ועמומה",
+   "titleEn": "The checkbox with the note from the last load: \"At the last load: …\" under it, in a small muted line",
+   "route": "#/settings/computer",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "height": { "desktop": 700, "phone": 1100 },
+   "mocks": [
+    { "url": "**/api/engines/llamacpp", "method": "GET", "json": { "installed": true, "version": "b9000", "running": true, "parallel": 1, "fitTargetMiB": 2048, "kvAuto": true, "kvAutoWhy": "הקשר 64K לא נכנס ב-8 ביט, ירד ל-4 ביט", "log": [] } }
+   ],
+   "steps": [
+    { "wait": ".kv-auto" },
+    { "scroll": ".kv-auto" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "KvAutoOff",
+   "title": "תיבת הסימון כבויה: הסוג הידני נשאר, והמנוע לא יוריד בעצמו",
+   "titleEn": "The checkbox off: the manual type stays and the engine does not step down on its own",
+   "route": "#/settings/computer",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "height": { "desktop": 700, "phone": 1100 },
+   "mocks": [
+    { "url": "**/api/engines/llamacpp", "method": "GET", "json": { "installed": true, "version": "b9000", "running": true, "parallel": 1, "fitTargetMiB": 2048, "kvAuto": false, "log": [] } }
+   ],
+   "steps": [
+    { "wait": ".kv-auto" },
+    { "scroll": ".kv-auto" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "KvAutoTurnOff",
+   "title": "לחיצה על תיבת הסימון שומרת וטוענת את המודל מחדש; התיבה מתעדכנת מהתשובה",
+   "titleEn": "Ticking the checkbox saves and loads the model again; the box updates from the answer",
+   "route": "#/settings/computer",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "height": { "desktop": 700, "phone": 1100 },
+   "mocks": [
+    { "url": "**/api/engines/llamacpp", "method": "GET", "json": { "installed": true, "version": "b9000", "running": true, "parallel": 1, "fitTargetMiB": 2048, "kvAuto": true, "log": [] } },
+    { "url": "**/api/engines/llamacpp/settings", "method": "PUT", "json": { "installed": true, "running": true, "parallel": 1, "kvAuto": false } }
+   ],
+   "steps": [
+    { "wait": ".kv-auto" },
+    { "scroll": ".kv-auto" },
+    { "click": ".kv-auto input[type=checkbox]" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "KvAutoSaveError",
+   "title": "שמירה נכשלה: הודעה קופצת עם הסיבה, והתיבה נשארת כמו שהייתה",
+   "titleEn": "Saving failed: a toast with the reason and the box stays as it was",
+   "route": "#/settings/computer",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "height": { "desktop": 700, "phone": 1100 },
+   "mocks": [
+    { "url": "**/api/engines/llamacpp", "method": "GET", "json": { "installed": true, "version": "b9000", "running": true, "parallel": 1, "fitTargetMiB": 2048, "kvAuto": true, "log": [] } },
+    { "url": "**/api/engines/llamacpp/settings", "method": "PUT", "status": 500, "json": { "error": "Could not save the settings file." } }
+   ],
+   "steps": [
+    { "wait": ".kv-auto" },
+    { "scroll": ".kv-auto" },
+    { "click": ".kv-auto input[type=checkbox]" },
+    { "wait": ".toast" }
+   ]
+  },
+  {
+   "id": "KvAutoEn",
+   "title": "באנגלית (LTR): \"Lower the context memory type automatically when the context would not fit\" עם \"At the last load\"",
+   "titleEn": "In English (LTR): \"Lower the context memory type automatically when the context would not fit\" with \"At the last load\"",
+   "route": "#/settings/computer",
+   "viewports": ["desktop", "phone"],
+   "locale": "en",
+   "height": { "desktop": 700, "phone": 1100 },
+   "mocks": [
+    { "url": "**/api/engines/llamacpp", "method": "GET", "json": { "installed": true, "version": "b9000", "running": true, "parallel": 1, "fitTargetMiB": 2048, "kvAuto": true, "kvAutoWhy": "64K context did not fit at 8 bits, stepped to 4 bits", "log": [] } }
+   ],
+   "steps": [
+    { "wait": ".kv-auto" },
+    { "scroll": ".kv-auto" },
+    { "waitMs": 300 }
+   ]
+  }
+ ]
+}

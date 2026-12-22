@@ -344,6 +344,45 @@
    ]
   },
   {
+   "id": "TasksResearchPhoneSend",
+   "title": "משימות › מחקרים: בבקשה שעוד לא נשלחה יש עכשיו גם \"📱 שלח לטלפון\" — שולח את המחקר לאפליקציית Gemini בטלפון (ליד העתק, פתח את Gemini וסמן כנשלח)",
+   "titleEn": "Tasks › Research: a prompt not sent yet now has \"📱 Send to phone\" next to Copy, Open Gemini and Mark as sent; it runs the research in the Gemini phone app",
+   "route": "#/task-inbox?research",
+   "height": {
+    "desktop": 1300,
+    "phone": 2000
+   },
+   "steps": [
+    {
+     "wait": ".research-prompt"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "shot": ".research-prompt"
+  },
+  {
+   "id": "TasksResearchPhoneSendEn",
+   "title": "משימות › מחקרים באנגלית: הכפתור \"📱 Send to phone\" בבקשה שעוד לא נשלחה",
+   "titleEn": "Tasks › Research in English: the \"📱 Send to phone\" button on a prompt not sent yet",
+   "route": "#/task-inbox?research",
+   "locale": "en",
+   "height": {
+    "desktop": 1300,
+    "phone": 2000
+   },
+   "steps": [
+    {
+     "wait": ".research-prompt"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "shot": ".research-prompt"
+  },
+  {
    "id": "TasksResearchAgents",
    "title": "משימות › מחקרים: סוכני מחקר A–D (פנוי / בעבודה על… מאז / נשלח לאחרונה, העתק פעולה מתוזמנת) ותור למחקר עם סידור, השהיה והוצאה",
    "route": "#/task-inbox?research",
