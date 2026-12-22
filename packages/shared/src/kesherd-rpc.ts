@@ -91,6 +91,25 @@ export interface KesherdWorktrees {
   worktrees: Array<{ path: string; head: string; branch: string; locked: boolean; gone: boolean; changed: number }>;
 }
 
+/** The query string of `GET /v1/git-state`. */
+export interface KesherdGitStateQuery {
+  repo: string;
+}
+
+/**
+ * `GET /v1/git-state`. What the Changes panel reads from git, in a work tree; read-only. repo is a full path. status
+ * (porcelain v1 with the branch line), numstat (against HEAD), remote (origin's URL) and head (sha, NUL, subject) are
+ * git's output, empty when that command failed; untracked has the line count of up to 200 new files. 404 when this is
+ * not a work tree or git could not say, 503 after 30 s.
+ */
+export interface KesherdGitState {
+  status: string;
+  numstat: string;
+  remote: string;
+  head: string;
+  untracked: Array<{ path: string; added: number }>;
+}
+
 /** The query string of `GET /v1/code-search`. */
 export interface KesherdCodeSearchQuery {
   root: string;
@@ -218,6 +237,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "status", method: "GET", path: "/v1/status", response: { ok: "boolean", uptimeSecs: "number", restarts: "number", launcher: "string" } },
   { id: "folder-search", method: "GET", path: "/v1/folder-search", query: { root: "string", text: "string", limit: "number" }, response: { hits: [{ path: "string", line: "number", text: "string" }] } },
   { id: "worktrees", method: "GET", path: "/v1/worktrees", query: { repo: "string", roots: "string" }, response: { worktrees: [{ path: "string", head: "string", branch: "string", locked: "boolean", gone: "boolean", changed: "number" }] } },
+  { id: "git-state", method: "GET", path: "/v1/git-state", query: { repo: "string" }, response: { status: "string", numstat: "string", remote: "string", head: "string", untracked: [{ path: "string", added: "number" }] } },
   { id: "code-search", method: "GET", path: "/v1/code-search", query: { root: "string", pattern: "string", glob: "string", prefix: "string", limit: "number" }, response: { hits: [{ path: "string", line: "number", text: "string" }] } },
   { id: "pty", method: "GET", path: "/v1/pty", query: { program: "string", arg: "string", cwd: "string", cols: "number", rows: "number" }, events: { started: { pid: "number" }, output: { text: "string" }, exit: { code: "number" } } },
   { id: "socket", method: "GET", path: "/v1/socket", calls: { ping: "pong", status: "status-reply" }, events: { hello: { service: "string", version: "string", rpc: "string" }, heartbeat: { seq: "number", at: "number" }, pong: { id: "number" }, "status-reply": { id: "number", uptimeSecs: "number", restarts: "number", launcher: "string" }, refused: { id: "number", error: "string" } } },
@@ -280,6 +300,16 @@ export function isKesherdFolderSearch(v: unknown): v is KesherdFolderSearch {
  */
 export function isKesherdWorktrees(v: unknown): v is KesherdWorktrees {
   return hasShape(v, { worktrees: [{ path: "string", head: "string", branch: "string", locked: "boolean", gone: "boolean", changed: "number" }] });
+}
+
+/**
+ * Whether a parsed `GET /v1/git-state` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdGitState(v: unknown): v is KesherdGitState {
+  return hasShape(v, { status: "string", numstat: "string", remote: "string", head: "string", untracked: [{ path: "string", added: "number" }] });
 }
 
 /**

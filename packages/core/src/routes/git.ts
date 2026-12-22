@@ -2,6 +2,8 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import type { KesherServices } from "../services.js";
 import { modelTurnFor } from "../conversations.js";
 import { cleanMessage, commitPrompt, git, gitBranches, gitCommit, gitDiff, gitPull, gitPush, gitState, gitSwitch, recentMessages } from "../git-panel.js";
+import { gitStateFast } from "../kesherd-git.js";
+import { kesherdTarget } from "../kesherd-probe.js";
 import { compareUrl, GitHubApi, parsePrText, prPrompt } from "../github-pr.js";
 import { parseReview, reviewPrompt } from "../code-review.js";
 
@@ -40,7 +42,10 @@ export async function gitRoutes(app: FastifyInstance, s: KesherServices): Promis
 
   app.get<{ Params: { id: string } }>("/api/conversations/:id/git", async (req, reply) => {
     const r = await repoOf(req.params.id, reply);
-    return r ? gitState(r.repo) : undefined;
+    if (!r) return;
+    // Polled by the panel, so done by kesherd when it is on. The write steps below ask git themselves.
+    const kesherd = { enabled: s.config.kesherd.enabled === true, target: kesherdTarget(s.config.kesherd, process.env), ...(s.kesherd ? { link: s.kesherd } : {}) };
+    return gitStateFast(r.repo, kesherd);
   });
 
   app.get<{ Params: { id: string }; Querystring: { path?: string; untracked?: string } }>("/api/conversations/:id/git/diff", async (req, reply) => {

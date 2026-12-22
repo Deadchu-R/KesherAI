@@ -122,10 +122,42 @@ export async function gitState(repo: string): Promise<GitState> {
     git(repo, ["remote", "get-url", "origin"]),
     git(repo, ["log", "-1", "--format=%h%x00%s"]),
   ]);
-  const state: GitState = { repo: true, ...parseStatus(status.out) };
+  const state = stateFromGit({ status: status.out, ...(numstat.ok ? { numstat: numstat.out } : {}), ...(remote.ok ? { remote: remote.out } : {}), ...(head.ok ? { head: head.out } : {}) });
+  // New files are not in `git diff HEAD`: count their lines (small ones only).
+  await Promise.all(
+    state.files
+      .filter((f) => f.state === "?")
+      .slice(0, 200)
+      .map(async (f) => {
+        const d = await git(repo, ["diff", "--no-index", "--numstat", "--", nullDevice(), f.path]);
+        f.added = Number(d.out.split("\t")[0]) || 0;
+      }),
+  );
+  return state;
+}
+
+/** The output of the git commands behind {@link gitState}; a command that failed is left out. */
+export interface GitStateOutput {
+  /** `status --porcelain=v1 --branch --untracked-files=all`. */
+  status: string;
+  /** `diff HEAD --numstat -M`. */
+  numstat?: string;
+  /** `remote get-url origin`. */
+  remote?: string;
+  /** `log -1 --format=%h%x00%s`. */
+  head?: string;
+}
+
+/**
+ * The state of a work tree from git's output; new files still have no line counts.
+ *
+ * @param out - What git printed.
+ */
+export function stateFromGit(out: GitStateOutput): GitState {
+  const state: GitState = { repo: true, ...parseStatus(out.status) };
   const counts = new Map<string, [number, number]>();
-  if (numstat.ok) {
-    for (const l of numstat.out.split(/\r?\n/)) {
+  if (out.numstat !== undefined) {
+    for (const l of out.numstat.split(/\r?\n/)) {
       const [a, r, ...p] = l.split("\t");
       if (!p.length) continue;
       // A rename shows as `old => new` or `dir/{old => new}/x`.
@@ -137,23 +169,13 @@ export async function gitState(repo: string): Promise<GitState> {
     const c = counts.get(f.path);
     if (c) [f.added, f.removed] = c;
   }
-  // New files are not in `git diff HEAD`: count their lines (small ones only).
-  await Promise.all(
-    state.files
-      .filter((f) => f.state === "?")
-      .slice(0, 200)
-      .map(async (f) => {
-        const d = await git(repo, ["diff", "--no-index", "--numstat", "--", nullDevice(), f.path]);
-        f.added = Number(d.out.split("\t")[0]) || 0;
-      }),
-  );
-  if (remote.ok) {
+  if (out.remote !== undefined) {
     state.origin = true;
-    const gh = githubRepo(remote.out);
+    const gh = githubRepo(out.remote);
     if (gh) state.github = gh;
   }
-  if (head.ok && head.out) {
-    const [sha, subject] = head.out.split("\0");
+  if (out.head) {
+    const [sha, subject] = out.head.split("\0");
     state.head = { sha: sha!, subject: subject ?? "" };
   }
   return state;

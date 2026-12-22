@@ -8,6 +8,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::code_search::code_search_reply;
+use crate::git_state::git_state_reply;
 use crate::launcher::LauncherStatus;
 use crate::protocol::{error_body, heartbeat_json, hello_json, json_response, parse_request, sse_event, status_json, MAX_CONNECTIONS, MAX_HEAD};
 use crate::pty::{PtyRequest, PtySession, MAX_SESSIONS};
@@ -204,6 +205,10 @@ pub fn handle(mut stream: TcpStream, token: &str, heartbeat: Duration, status: &
             let (code, body) = worktrees_reply(&list);
             let _ = stream.write_all(json_response(code, &body).as_bytes());
         }
+        Reply::GitState(state) => {
+            let (code, body) = git_state_reply(&state);
+            let _ = stream.write_all(json_response(code, &body).as_bytes());
+        }
         Reply::CodeSearch(search) => {
             let (code, body) = code_search_reply(&search);
             let _ = stream.write_all(json_response(code, &body).as_bytes());
@@ -272,10 +277,13 @@ mod tests {
         let mut chunk = [0u8; 512];
         while out.len() < want {
             match s.read(&mut chunk) {
+                // Another test's signal can cut a read short.
+                Err(e) if e.kind() == ErrorKind::Interrupted => continue,
                 Ok(0) | Err(_) => break,
                 Ok(n) => out.extend_from_slice(&chunk[..n]),
             }
-            if String::from_utf8_lossy(&out).matches("event: heartbeat").count() >= 1 {
+            // The whole first heartbeat: its data may arrive in a later read.
+            if String::from_utf8_lossy(&out).split_once("event: heartbeat").is_some_and(|(_, rest)| rest.contains("\n\n")) {
                 break;
             }
         }

@@ -96,9 +96,17 @@ fn worktrees_json(list: &[Worktree]) -> String {
     format!("{{\"worktrees\":[{}]}}", items.join(","))
 }
 
-/// Runs git in a folder and returns what it printed. `-C` picks the folder, so variables that would point git at
-/// another repository are dropped. The program is killed at the deadline.
-fn git(dir: &Path, args: &[&str], deadline: Instant) -> Result<Vec<u8>, ListError> {
+/// Runs git in a folder and returns what it printed; a git that fails is `Unreadable`.
+pub(crate) fn git(dir: &Path, args: &[&str], deadline: Instant) -> Result<Vec<u8>, ListError> {
+    match run_git(dir, args, deadline)? {
+        (true, bytes) => Ok(bytes),
+        _ => Err(ListError::Unreadable),
+    }
+}
+
+/// Runs git in a folder: whether it exited with success, and its standard output. `-C` picks the folder, so variables
+/// that would point git at another repository are dropped. The program is killed at the deadline.
+pub(crate) fn run_git(dir: &Path, args: &[&str], deadline: Instant) -> Result<(bool, Vec<u8>), ListError> {
     let mut command = Command::new("git");
     command.arg("-C").arg(dir).args(["--no-optional-locks", "-c", "core.fsmonitor=false"]).args(args);
     for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE"] {
@@ -122,8 +130,8 @@ fn git(dir: &Path, args: &[&str], deadline: Instant) -> Result<Vec<u8>, ListErro
     let status = child.wait().map_err(|_| ListError::Unreadable)?;
     match read {
         Err(_) => Err(ListError::TooSlow),
-        Ok(Ok(bytes)) if status.success() => Ok(bytes),
-        Ok(_) => Err(ListError::Unreadable),
+        Ok(Ok(bytes)) => Ok((status.success(), bytes)),
+        Ok(Err(_)) => Err(ListError::Unreadable),
     }
 }
 

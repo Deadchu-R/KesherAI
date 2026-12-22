@@ -7,13 +7,13 @@ interface stays web/React (plan: docs/research/r-20261219-66.md). This is the fi
 - **The RPC v1 contract**: `apps/kesherd/rpc-v1.json`. The endpoints: `GET /v1/health`, `GET /v1/version`,
   `GET /v1/events` (server-sent events: one `hello`, then a `heartbeat` every 15 s), `GET /v1/socket` (the same on a WebSocket, both ways; below) and `GET /v1/status` (`uptimeSecs`,
   the launcher's `restarts` (the total kept in the data directory, when there is one) and state: `idle` until something runs one). Error bodies are `{ "error": … }`.
-  `GET /v1/folder-search`, `GET /v1/worktrees` and `GET /v1/code-search` are real work moved from the app (below). A key of an answer may be a list of objects, written as one
+  `GET /v1/folder-search`, `GET /v1/worktrees`, `GET /v1/git-state` and `GET /v1/code-search` are real work moved from the app (below). A key of an answer may be a list of objects, written as one
   example (`[{ "path": "string" }]`), and `query` names the query-string keys.
 - **TypeScript types**: `packages/shared/src/kesherd-rpc.ts`, generated from the JSON by `tools/gen-kesherd-types.mjs`
   (`pnpm kesherd-types`; never edit it by hand). CI's lint job runs it with `--check`, and `kesherd-rpc.test.ts`
   compares the two as well. An endpoint's interface is `Kesherd<Id>` unless the endpoint names a `type`.
 - **The daemon**: `apps/kesherd`, a Rust workspace (std, and five crates.io dependencies: `rusqlite`, see Saved state, ripgrep's three for the code search, and `portable-pty` for the terminals):
-  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `server`, `launcher`, `state`, `websocket`, `search`, `code_search`, `worktrees`, `pty`) and `crates/kesherd` (the
+  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `server`, `launcher`, `state`, `websocket`, `search`, `code_search`, `worktrees`, `git_state`, `pty`) and `crates/kesherd` (the
   binary, only `main`). Hand-written HTTP/1.1, one request per connection, at most 32 connections at once.
 - **The watchdog launcher**: `kesher-core::launcher`. `supervise` runs one child, restarts it after an
   error exit with a doubling pause (1 s up to 60 s, back to 1 s after a run of 60 s+), and stops after more than 5
@@ -106,6 +106,22 @@ cleanup): which worktrees are in KesherAI's worktree folders, and what `git stat
 - **Security:** only worktrees strictly inside the folders the core names are answered or looked into (never the main
   checkout; a drive root is refused). A status that fails is `-1`, never clean.
 
+## Work moved into kesherd: the Changes panel's git state (`/v1/git-state`)
+What the code page's Changes panel and pull request section poll (`GET /api/conversations/:id/git`): branch,
+ahead/behind, changed files with their line counts, origin and the last commit.
+- **Who does it:** `gitStateFast` (`packages/core/src/kesherd-git.ts`) asks kesherd when `kesherd.enabled` is on;
+  otherwise, or when kesherd is not running, older, over 31 s or answers oddly, `gitState` (`git-panel.ts`) does it as
+  before. Both read git's output with the same TypeScript (`stateFromGit`), so the answer is the same.
+- **What it saves:** the TypeScript starts one `git diff --no-index` per new file (up to 200). `kesher-core::git_state`
+  counts those lines itself; symlinks, folders, files over 32 MB, and files with a diff driver, filter or encoding in
+  `.gitattributes` are still counted by git. Measured on Linux (22.12, 300 files; time of one read, and the longest
+  stall of the app's event loop): no new files, 24 ms and 26 ms, no difference; 20 new files, 119 ms (100 ms stall)
+  against 25 ms (5 ms); 200 new files, 864 ms (925 ms) against 36 ms (6 ms).
+- **Only the panel's read.** A diff of one file, the commit message, the pull request text, and the check before a new
+  file's diff (`git diff --no-index` reads any path) still ask git in TypeScript and never rely on kesherd.
+- **Read-only:** no optional locks (so, unlike the TypeScript's `status`, it does not write the refreshed index) and
+  no fsmonitor. It answers file names and counts, never file contents.
+
 ## The WebSocket (`/v1/socket`)
 For messages both ways; `/v1/events` stays as it is. Nothing in the app uses it yet. By hand in std
 (`kesher-core::websocket`), no new dependency.
@@ -166,7 +182,7 @@ x64, into `apps/desktop/kesherd/`, and `extraResources` in `apps/desktop/package
 2. A check on a real installer: `resources/kesherd/` is there and the setting starts it (Windows and Linux), and on Windows an update
    goes through while a leftover `kesherd.exe` runs.
 3. A Linux build for systems with an older glibc (an older build system or a static musl build).
-4. Moving more work into kesherd one area at a time (done: the folder search, the worktree list and the agent's code search; then the server, the agent, the engines, tasks, storage, hub links).
+4. Moving more work into kesherd one area at a time (done: the folder search, the worktree list, the agent's code search and the Changes panel's git state; then the server, the agent, the engines, tasks, storage, hub links).
 
 ## How to run
 ```sh
