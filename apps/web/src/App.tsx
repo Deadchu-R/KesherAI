@@ -31,7 +31,7 @@ import { Suspense, lazy, useEffect, useState } from "react";
 import { SaveToCourse, type WebClip } from "./SaveToCourse";
 import { api, isRemote } from "./api";
 import { startPolling } from "./poll";
-import { getLocale, t } from "./i18n";
+import { getAddress, getLocale, t } from "./i18n";
 import { Sidebar } from "./Sidebar";
 import { categoryStyle } from "./category-hue";
 import { useAppMenu } from "./AppMenu";
@@ -228,7 +228,8 @@ function Home() {
   return (
     <div className="home">
       <h1 className="greeting">{greeting}</h1>
-      {user && !user.address && !askLater && <AboutYou compact onDone={() => { setAskLater(true); void loadUser().then(setUser); }} />}
+      {/* Shown from the first paint where this device knows no address yet, so the message box does not jump down. */}
+      {!user?.address && !getAddress() && !askLater && <AboutYou compact onDone={() => { setAskLater(true); void loadUser().then(setUser); }} />}
       <form className="composer home-composer" onSubmit={(e) => { e.preventDefault(); void start(); }}>
         <div className="box">
           <PromptTextarea

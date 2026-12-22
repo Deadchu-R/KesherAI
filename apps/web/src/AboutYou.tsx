@@ -32,9 +32,10 @@ const CHOICES: Array<[HebrewAddress, string, string]> = [
  * @param props.onDone - Called after saving (the home question closes).
  */
 export function AboutYou({ compact, onDone }: { compact?: boolean; onDone?: () => void }) {
-  const [u, setU] = useState<User | null>(null);
+  // The home question is drawn at once (its size must not appear late); Settings waits for the saved values.
+  const [u, setU] = useState<User | null>(compact ? {} : null);
   const [name, setName] = useState("");
-  useEffect(() => void api<User>("/api/user").then((x) => { setU(x); setName(x.name ?? ""); }, () => setU({})), []);
+  useEffect(() => void api<User>("/api/user").then((x) => { setU(x); setName((typed) => typed || (x.name ?? "")); }, () => setU({})), []);
   if (!u) return null;
   const save = async (p: { name?: string; address?: HebrewAddress | "" }) => {
     const next = await api<User>("/api/user", { method: "PUT", body: p }).catch(() => undefined);
