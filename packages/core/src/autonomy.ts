@@ -256,6 +256,9 @@ export function setVersion(text: string, from: string, to: string): string {
 /**
  * Whether a release is due: K merges since the last one, or H hours with at least one merge.
  *
+ * At night (23:00-08:00 on the PC's clock) there is one version only, near the morning (Roee): nothing from
+ * 23:00 to 07:00, then from 07:00 one release with everything merged, whatever the count.
+ *
  * @param merged - PRs merged since the last release.
  * @param lastAt - When the last release (or the loop's start) was.
  * @param s - The settings.
@@ -263,8 +266,16 @@ export function setVersion(text: string, from: string, to: string): string {
  */
 export function releaseDue(merged: number, lastAt: number, s: Pick<AutonomySettings, "release" | "releaseAfter" | "releaseHours">, now: number): boolean {
   if (s.release === "off" || merged <= 0) return false;
+  const hour = new Date(now).getHours();
+  if (hour >= 23 || hour < NIGHT_RELEASE_HOUR) return false;
+  if (hour < NIGHT_END_HOUR) return lastAt < new Date(now).setHours(NIGHT_RELEASE_HOUR, 0, 0, 0);
   return merged >= s.releaseAfter || now - lastAt >= s.releaseHours * 3_600_000;
 }
+
+/** From this local hour the night's one version may go out. */
+const NIGHT_RELEASE_HOUR = 7;
+/** The local hour the night ends; the usual release rule holds again. */
+const NIGHT_END_HOUR = 8;
 
 /** Clean merges needed before the self-release is offered as ready to go from dry run to real (Roee 30.11: "2–3"). */
 export const CLEAN_MERGES_FOR_REAL = 3;

@@ -7,6 +7,9 @@ import { AUTONOMY_DEFAULTS, isStalePr, REVIEW_BACKOFF_MS, type AutonomyPr, type 
 import { AutonomyLoop, autoMergeWhy, nextReviewAt, onlyReviewMissing, reReviewDue, releaseBaseline, reviewWhyLine, bumpVersion, cleanMerges, githubSlug, prPushAllowed, prText, readyForRealRelease, releaseDue, releaseMessage, setVersion, VERSION_FILES, type AutonomyGitHub } from "./autonomy.js";
 import type { Checks, PrInfo } from "./github-pr.js";
 
+// The fake clock below starts at 1970's first second; this zone makes that local noon (the self-release is quiet at night).
+process.env.TZ = "Etc/GMT-12";
+
 const S = { autoMerge: true, maxFiles: 8, maxLines: 300 };
 const PATHS = { allowedPaths: ["apps/**", "packages/*/src/**"], forbiddenPaths: [] as string[] };
 const small = [{ path: "apps/web/src/a.ts", added: 10, removed: 2 }];
@@ -56,9 +59,16 @@ test("versions, slugs, push rules and the release timing", () => {
   assert.ok(!prPushAllowed("main") && !prPushAllowed("release") && !prPushAllowed("local/a-1"));
   const s = { release: "dry-run" as const, releaseAfter: 5, releaseHours: 12 };
   assert.ok(!releaseDue(0, 0, s, 1e12));
-  assert.ok(releaseDue(5, Date.now(), s, Date.now()));
-  assert.ok(!releaseDue(2, 0, s, 11 * 3_600_000));
-  assert.ok(releaseDue(2, 0, s, 12 * 3_600_000));
+  const at = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute).getTime();
+  assert.ok(releaseDue(5, at(21, 12), s, at(21, 12)));
+  assert.ok(!releaseDue(2, at(21, 9), s, at(21, 20)));
+  assert.ok(releaseDue(2, at(21, 9), s, at(21, 21)));
+  // The night: nothing until 07:00, then one version with whatever was merged.
+  assert.ok(!releaseDue(9, at(20, 12), s, at(21, 23)));
+  assert.ok(!releaseDue(9, at(20, 12), s, at(22, 3)));
+  assert.ok(releaseDue(1, at(21, 22), s, at(22, 7)));
+  assert.ok(!releaseDue(9, at(22, 7, 5), s, at(22, 7, 40)));
+  assert.ok(releaseDue(5, at(22, 7, 5), s, at(22, 8)));
   assert.ok(!releaseDue(9, 0, { ...s, release: "off" }, 1e12));
   const msg = releaseMessage("0.6.539", [{ number: 3, title: "Fix the list" }], "Desktop-he: תיקון ברשימה\nPhone-he: אותו תיקון בטלפון");
   assert.match(msg, /^0\.6\.539: Fix the list\n/);

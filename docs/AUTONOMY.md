@@ -48,7 +48,8 @@ Every 5 minutes while the task inbox is on and not paused:
    CI on `main` is green: the version is bumped (patch) in the 6 package.json files (the Companion's too), the release commit gets
    `Desktop-he` / `Phone-he` lines written by the local model from the merged PR titles, `main` is pushed (never forced;
    refused if main moved, then it tries again next pass) and `release` is force-pushed (the project's recipe; the only
-   force push). Then the Release workflow is watched: "is building", then "is out" or "failed".
+   force push). At night (23:00–08:00, the PC's clock) there is one version only: nothing is released before 07:00, and
+   from 07:00 one release takes everything merged in the night. Then the Release workflow is watched: "is building", then "is out" or "failed".
    The plan's `from` is always read from `origin/main`'s package.json (never the stored plan); the dry-run plan is
    compared with main every 30 minutes and made again when the version or the merged PRs changed. **Plan now** (Code tab,
    chat panel) makes it again at once for the current main, in any release mode, and never pushes. Merged PRs count from
