@@ -19,6 +19,7 @@ import { DataDriveSection } from "../DataDriveSection";
 import { DiskManager } from "../DiskManager";
 import { kesherdLineText, type KesherdView } from "../kesherd-line";
 import { EngineDiagnosticsCard } from "../EngineDiagnosticsCard";
+import { SelfAuditCard } from "../SelfAuditCard";
 import type { HealthSnapshot } from "../health-glance";
 import { Segmented } from "../ui/Segmented";
 import { EmptyState, ErrorRetry, LoadingRows } from "../ui/StateViews";
@@ -269,6 +270,7 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
             <p className="muted small">{L(`פועל ${r.uptimeHours} שעות מאז ההפעלה האחרונה`, `Up ${r.uptimeHours} hours since the last restart`)}{r.restartPending ? L(" · עדכון מחכה להפעלה מחדש", " · an update waits for a restart") : ""}</p>
           </section>
           <EngineDiagnosticsCard />
+          <SelfAuditCard />
           {r.kesher.length > 0 && (
             <section className="card stack">
               <h2>{L("התיקיות של KesherAI", "KesherAI's folders")}</h2>
