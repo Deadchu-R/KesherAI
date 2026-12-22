@@ -16,6 +16,7 @@
 //! - [`server`]: the listener and the connection threads, and what `/v1/status` reports.
 //! - [`launcher`]: a watchdog that restarts a child process with backoff and stops on a crash loop (started only by
 //!   `kesherd --supervise`).
+//! - [`shell_integration`]: user-level `kesher://` registration, the `.kesher` file association, start-at-login and the hotkey switch.
 //! - [`state`]: the SQLite file in the data directory (only with `--data-dir` or `KESHERD_DATA_DIR`).
 //! - [`websocket`]: the handshake, frames and messages of `/v1/socket`.
 
@@ -28,6 +29,7 @@ pub mod pty;
 pub mod routing;
 pub mod search;
 pub mod server;
+pub mod shell_integration;
 pub mod state;
 pub mod websocket;
 pub mod worktrees;
