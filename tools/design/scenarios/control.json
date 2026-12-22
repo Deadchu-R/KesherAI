@@ -224,10 +224,11 @@
   {
    "id": "ControlSettings",
    "title": "הגדרות: בטיחות בדפדפן ובמחשב",
+   "titleEn": "Settings › Browser and computer safety: Skip confirmation on the computer",
    "route": "#/settings/developers",
+   "viewports": ["desktop"],
    "height": {
-    "desktop": 1500,
-    "phone": 2400
+    "desktop": 1500
    },
    "steps": [
     {

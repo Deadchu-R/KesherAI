@@ -1,0 +1,577 @@
+{
+  "group": "דפדפן ומחשב · Browser & computer",
+  "mocks": [
+    {
+      "url": "**/api/control/settings",
+      "method": "GET",
+      "json": {
+        "mode": "manual",
+        "helperMode": "manual",
+        "skipAllowed": false,
+        "skipActs": false,
+        "js": "ask",
+        "sensitive": [],
+        "blocked": [],
+        "browserPreferred": "auto",
+        "stepBudget": 40
+      }
+    },
+    {
+      "url": "**/api/control/decisions*",
+      "json": {
+        "decisions": []
+      }
+    },
+    {
+      "url": "**/api/parts",
+      "json": {
+        "simple": false,
+        "parts": []
+      }
+    },
+    {
+      "url": "**/api/plugins/ui",
+      "json": {
+        "pages": [],
+        "panels": [],
+        "surfaces": [],
+        "styles": [],
+        "composerActions": []
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "ControlSettingsBefore",
+      "title": "בטיחות בדפדפן ובמחשב · לפני השינוי: הטלפון הציג אפשרות להפעלת \"בלי לשאול\"",
+      "titleEn": "Browser and computer safety · Before: the phone offered to enable Skip",
+      "route": "#/settings/developers",
+      "locale": "he",
+      "viewports": [
+        "phone"
+      ],
+      "height": 1100,
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": ""
+          }
+        },
+        {
+          "wait": ".cs-section input[name=\"cs-mode\"][disabled]"
+        },
+        {
+          "wait": ".cs-section label.row input[type=\"checkbox\"]"
+        },
+        {
+          "top": ".cs-section"
+        }
+      ]
+    },
+    {
+      "id": "ControlSafetySection",
+      "title": "בטיחות בדפדפן ובמחשב · הפעלת \"בלי לשאול\" במחשב בלבד",
+      "titleEn": "Browser and computer safety · Enable Skip at the computer only",
+      "route": "#/settings/developers",
+      "locale": "he",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "replaces": "ControlSettingsBefore",
+      "height": {
+        "desktop": 1100,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "wait": ".cs-section input[name=\"cs-mode\"][disabled]"
+        },
+        {
+          "wait": ".cs-section label.row input[type=\"checkbox\"]"
+        },
+        {
+          "top": ".cs-section"
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".cs-section input[name=\"cs-mode\"][disabled]"
+        },
+        {
+          "wait": ".cs-section p:text-is(\"מצב \\\"בלי לשאול\\\" מופעל רק במחשב עצמו.\")"
+        },
+        {
+          "top": ".cs-section"
+        }
+      ]
+    },
+    {
+      "id": "ControlSafetySectionPhoneAllowed",
+      "title": "בטיחות בטלפון · הרשאת \"בלי לשאול\" פעילה והבחירה במצב נעולה",
+      "titleEn": "Phone safety · Skip permission is on and the Skip option is locked",
+      "route": "#/settings/developers",
+      "locale": "he",
+      "viewports": [
+        "phone"
+      ],
+      "steps": [
+        {
+          "wait": ".cs-section input[name=\"cs-mode\"][disabled]"
+        },
+        {
+          "wait": ".cs-section label.row input[type=\"checkbox\"]:checked"
+        },
+        {
+          "top": ".cs-section h3:nth-of-type(2)"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/control/settings",
+          "method": "GET",
+          "json": {
+            "mode": "manual",
+            "helperMode": "manual",
+            "skipAllowed": true,
+            "skipActs": false,
+            "js": "ask",
+            "sensitive": [],
+            "blocked": [],
+            "browserPreferred": "auto",
+            "stepBudget": 40
+          }
+        }
+      ]
+    },
+    {
+      "id": "ControlSafetySectionPhoneActive",
+      "title": "בטיחות בטלפון · מצב \"בלי לשאול\" כבר פעיל ואפשר לכבות אותו",
+      "titleEn": "Phone safety · Active Skip permissions can be turned off",
+      "route": "#/settings/developers",
+      "locale": "he",
+      "viewports": [
+        "phone"
+      ],
+      "steps": [
+        {
+          "wait": ".cs-section .cs-radio:last-child input[name=\"cs-mode\"]:checked:not(:disabled)"
+        },
+        {
+          "wait": ".cs-section label.row ~ label.row:not([hidden]) input[type=\"checkbox\"]:checked"
+        },
+        {
+          "top": ".cs-section h3:nth-of-type(2)"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/control/settings",
+          "method": "GET",
+          "json": {
+            "mode": "skip",
+            "helperMode": "manual",
+            "skipAllowed": true,
+            "skipActs": true,
+            "js": "ask",
+            "sensitive": [],
+            "blocked": [],
+            "browserPreferred": "auto",
+            "stepBudget": 40
+          }
+        }
+      ]
+    },
+    {
+      "id": "ControlSafetySectionInChat",
+      "title": "בטיחות בדפדפן ובמחשב · הגדרות בחלונית הצ׳אט",
+      "titleEn": "Browser and computer safety · Settings in the chat panel",
+      "route": "#/c/control-safety-he",
+      "locale": "he",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "steps": [
+        {
+          "wait": ".item-card"
+        },
+        {
+          "click": ".item-card"
+        },
+        {
+          "wait": ".page-panel-body .cs-section input[name=\"cs-mode\"][disabled]"
+        },
+        {
+          "wait": ".cs-section label.row input[type=\"checkbox\"]"
+        },
+        {
+          "top": ".cs-section h3:nth-of-type(2)"
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".item-card"
+        },
+        {
+          "click": ".item-card"
+        },
+        {
+          "wait": ".page-panel-body .cs-section input[name=\"cs-mode\"][disabled]"
+        },
+        {
+          "wait": ".cs-section p:text-is(\"מצב \\\"בלי לשאול\\\" מופעל רק במחשב עצמו.\")"
+        },
+        {
+          "top": ".cs-section h3:nth-of-type(2)"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/conversations/control-safety-he",
+          "method": "GET",
+          "json": {
+            "id": "control-safety-he",
+            "projectId": null,
+            "title": "בטיחות בדפדפן ובמחשב",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "30m"
+            },
+            "updatedAt": {
+              "$ago": "2m"
+            },
+            "messageCount": 4,
+            "session": {
+              "id": "control-safety-he",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": {
+                  "$ago": "10m"
+                },
+                "type": "user",
+                "text": "אפשר לפתוח את הגדרות הבטיחות בדפדפן?"
+              },
+              {
+                "seq": 2,
+                "at": {
+                  "$ago": "9m"
+                },
+                "type": "tool_call",
+                "callId": "control-safety-he-open",
+                "name": "open_in_chat",
+                "input": {
+                  "item": "#/settings/developers"
+                }
+              },
+              {
+                "seq": 3,
+                "at": {
+                  "$ago": "8m"
+                },
+                "type": "tool_result",
+                "callId": "control-safety-he-open",
+                "name": "open_in_chat",
+                "ok": true,
+                "output": "Opened in the chat: #/settings/developers\nThe user sees it in the side panel."
+              },
+              {
+                "seq": 4,
+                "at": {
+                  "$ago": "7m"
+                },
+                "type": "assistant",
+                "turn": 1,
+                "text": "פתחתי את ההגדרות בחלונית."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/control-safety-he/events*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+        }
+      ]
+    },
+    {
+      "id": "ControlSettingsBeforeEn",
+      "title": "בטיחות בדפדפן ובמחשב · לפני השינוי: הטלפון הציג אפשרות להפעלת \"בלי לשאול\"",
+      "titleEn": "Browser and computer safety · Before: the phone offered to enable Skip",
+      "route": "#/settings/developers",
+      "locale": "en",
+      "viewports": [
+        "phone"
+      ],
+      "height": 1100,
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": ""
+          }
+        },
+        {
+          "wait": ".cs-section input[name=\"cs-mode\"][disabled]"
+        },
+        {
+          "wait": ".cs-section label.row input[type=\"checkbox\"]"
+        },
+        {
+          "top": ".cs-section"
+        }
+      ]
+    },
+    {
+      "id": "ControlSafetySectionEn",
+      "title": "בטיחות בדפדפן ובמחשב · הפעלת \"בלי לשאול\" במחשב בלבד",
+      "titleEn": "Browser and computer safety · Enable Skip at the computer only",
+      "route": "#/settings/developers",
+      "locale": "en",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "replaces": "ControlSettingsBeforeEn",
+      "height": {
+        "desktop": 1100,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "wait": ".cs-section input[name=\"cs-mode\"][disabled]"
+        },
+        {
+          "wait": ".cs-section label.row input[type=\"checkbox\"]"
+        },
+        {
+          "top": ".cs-section"
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".cs-section input[name=\"cs-mode\"][disabled]"
+        },
+        {
+          "wait": ".cs-section p:text-is(\"Skip mode is turned on at the computer only.\")"
+        },
+        {
+          "top": ".cs-section"
+        }
+      ]
+    },
+    {
+      "id": "ControlSafetySectionPhoneAllowedEn",
+      "title": "בטיחות בטלפון · הרשאת \"בלי לשאול\" פעילה והבחירה במצב נעולה",
+      "titleEn": "Phone safety · Skip permission is on and the Skip option is locked",
+      "route": "#/settings/developers",
+      "locale": "en",
+      "viewports": [
+        "phone"
+      ],
+      "steps": [
+        {
+          "wait": ".cs-section input[name=\"cs-mode\"][disabled]"
+        },
+        {
+          "wait": ".cs-section label.row input[type=\"checkbox\"]:checked"
+        },
+        {
+          "top": ".cs-section h3:nth-of-type(2)"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/control/settings",
+          "method": "GET",
+          "json": {
+            "mode": "manual",
+            "helperMode": "manual",
+            "skipAllowed": true,
+            "skipActs": false,
+            "js": "ask",
+            "sensitive": [],
+            "blocked": [],
+            "browserPreferred": "auto",
+            "stepBudget": 40
+          }
+        }
+      ]
+    },
+    {
+      "id": "ControlSafetySectionPhoneActiveEn",
+      "title": "בטיחות בטלפון · מצב \"בלי לשאול\" כבר פעיל ואפשר לכבות אותו",
+      "titleEn": "Phone safety · Active Skip permissions can be turned off",
+      "route": "#/settings/developers",
+      "locale": "en",
+      "viewports": [
+        "phone"
+      ],
+      "steps": [
+        {
+          "wait": ".cs-section .cs-radio:last-child input[name=\"cs-mode\"]:checked:not(:disabled)"
+        },
+        {
+          "wait": ".cs-section label.row ~ label.row:not([hidden]) input[type=\"checkbox\"]:checked"
+        },
+        {
+          "top": ".cs-section h3:nth-of-type(2)"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/control/settings",
+          "method": "GET",
+          "json": {
+            "mode": "skip",
+            "helperMode": "manual",
+            "skipAllowed": true,
+            "skipActs": true,
+            "js": "ask",
+            "sensitive": [],
+            "blocked": [],
+            "browserPreferred": "auto",
+            "stepBudget": 40
+          }
+        }
+      ]
+    },
+    {
+      "id": "ControlSafetySectionInChatEn",
+      "title": "בטיחות בדפדפן ובמחשב · הגדרות בחלונית הצ׳אט",
+      "titleEn": "Browser and computer safety · Settings in the chat panel",
+      "route": "#/c/control-safety-en",
+      "locale": "en",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "steps": [
+        {
+          "wait": ".item-card"
+        },
+        {
+          "click": ".item-card"
+        },
+        {
+          "wait": ".page-panel-body .cs-section input[name=\"cs-mode\"][disabled]"
+        },
+        {
+          "wait": ".cs-section label.row input[type=\"checkbox\"]"
+        },
+        {
+          "top": ".cs-section h3:nth-of-type(2)"
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".item-card"
+        },
+        {
+          "click": ".item-card"
+        },
+        {
+          "wait": ".page-panel-body .cs-section input[name=\"cs-mode\"][disabled]"
+        },
+        {
+          "wait": ".cs-section p:text-is(\"Skip mode is turned on at the computer only.\")"
+        },
+        {
+          "top": ".cs-section h3:nth-of-type(2)"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/conversations/control-safety-en",
+          "method": "GET",
+          "json": {
+            "id": "control-safety-en",
+            "projectId": null,
+            "title": "Browser and computer safety",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "30m"
+            },
+            "updatedAt": {
+              "$ago": "2m"
+            },
+            "messageCount": 4,
+            "session": {
+              "id": "control-safety-en",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": {
+                  "$ago": "10m"
+                },
+                "type": "user",
+                "text": "Can you open browser safety settings?"
+              },
+              {
+                "seq": 2,
+                "at": {
+                  "$ago": "9m"
+                },
+                "type": "tool_call",
+                "callId": "control-safety-en-open",
+                "name": "open_in_chat",
+                "input": {
+                  "item": "#/settings/developers"
+                }
+              },
+              {
+                "seq": 3,
+                "at": {
+                  "$ago": "8m"
+                },
+                "type": "tool_result",
+                "callId": "control-safety-en-open",
+                "name": "open_in_chat",
+                "ok": true,
+                "output": "Opened in the chat: #/settings/developers\nThe user sees it in the side panel."
+              },
+              {
+                "seq": 4,
+                "at": {
+                  "$ago": "7m"
+                },
+                "type": "assistant",
+                "turn": 1,
+                "text": "I opened the settings in the panel."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/control-safety-en/events*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+        }
+      ]
+    }
+  ]
+}
