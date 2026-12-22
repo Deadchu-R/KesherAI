@@ -32,6 +32,8 @@ export interface ProviderCapabilities {
   tools?: boolean;
   /** Makes short videos through {@link Provider.generateVideo}. */
   video?: boolean;
+  /** Counts tokens without consuming quota through {@link Provider.countTokens}. */
+  countTokens?: boolean;
 }
 
 /** Input to {@link Provider.generateVideo}. */
@@ -224,6 +226,18 @@ export interface Provider {
    * research uses it, as its last search backend. Throws a plain reason (free limit, billing needed) on failure.
    */
   webSearch?(query: string, signal?: AbortSignal): Promise<Array<{ title: string; url: string; snippet: string }>>;
+
+  /**
+   * Counts tokens of a prompt without consuming inference quota (zero-quota pre-flight check).
+   * Used to budget context before sending; providers that lack it leave callers to estimate from characters.
+   *
+   * @param request - The model and messages to count.
+   * @returns The token count, or undefined when the provider cannot tell.
+   */
+  countTokens?(
+    request: { providerModelId: string; messages: ChatMessage[] },
+    signal?: AbortSignal,
+  ): Promise<number | undefined>;
 }
 
 /**
