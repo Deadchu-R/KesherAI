@@ -158,6 +158,7 @@ export * from "./span-edit.js";
 export * from "./memory-topics.js";
 export * from "./voice-handoff.js";
 export * from "./voice-stream.js";
+export * from "./duplex-engine.js";
 export * from "./training-risk.js";
 export * from "./leak-guard.js";
 export * from "./scope-guard.js";
