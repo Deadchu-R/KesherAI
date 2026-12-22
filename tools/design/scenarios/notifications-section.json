@@ -480,6 +480,124 @@
      "waitMs": 500
     }
    ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "NotifSectionQuestionReminder",
+   "title": "התראות: \"תזכורת לשאלות ללא תשובה\" מתחת ל\"אחרי דקה\", נבחר \"כל 15 דקות\" (ברירת המחדל \"כבוי\"); השורה מוצגת רק כשההתראה על המתנה דולקת",
+   "titleEn": "Notifications: \"Remind me about unanswered questions\" under \"after 1 min\", \"Every 15 min\" chosen (default \"Off\"); the row shows only while the waiting notification is on",
+   "route": "#/settings/notifications",
+   "height": {
+    "desktop": 2000,
+    "phone": 3000
+   },
+   "mocks": [
+    {
+     "url": "**/api/notifications",
+     "method": "GET",
+     "json": {
+      "ntfy": {
+       "enabled": false,
+       "server": "https://ntfy.sh"
+      },
+      "desktop": true,
+      "minSeconds": 60,
+      "includeText": false,
+      "waiting": true,
+      "agents": true,
+      "approveButtons": true,
+      "runDone": false,
+      "runFailed": true,
+      "runApproval": true,
+      "waitingSeconds": 60,
+      "questionReminderMinutes": 15,
+      "subscribeUrl": "https://ntfy.sh/kesher-7f3a9c2e5b1d4a8f",
+      "recent": [],
+      "categories": {
+       "approvals": true,
+       "tasks": true,
+       "bigTasks": true,
+       "chats": true,
+       "research": true,
+       "reminders": false,
+       "handoffs": false,
+       "quotas": true,
+       "smallTasks": false
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".notify-min"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "NotifSectionQuestionReminderEn",
+   "title": "התראות באנגלית: \"Remind me about unanswered questions\" עם \"Every 30 min\" נבחר, מתחת ל\"When an agent waits\"",
+   "titleEn": "Notifications in English: \"Remind me about unanswered questions\" with \"Every 30 min\" chosen, under \"When an agent waits\"",
+   "route": "#/settings/notifications",
+   "height": {
+    "desktop": 2000,
+    "phone": 3000
+   },
+   "mocks": [
+    {
+     "url": "**/api/notifications",
+     "method": "GET",
+     "json": {
+      "ntfy": {
+       "enabled": false,
+       "server": "https://ntfy.sh"
+      },
+      "desktop": true,
+      "minSeconds": 60,
+      "includeText": false,
+      "waiting": true,
+      "agents": true,
+      "approveButtons": true,
+      "runDone": false,
+      "runFailed": true,
+      "runApproval": true,
+      "waitingSeconds": 60,
+      "questionReminderMinutes": 30,
+      "subscribeUrl": "https://ntfy.sh/kesher-7f3a9c2e5b1d4a8f",
+      "recent": [],
+      "categories": {
+       "approvals": true,
+       "tasks": true,
+       "bigTasks": true,
+       "chats": true,
+       "research": true,
+       "reminders": false,
+       "handoffs": false,
+       "quotas": true,
+       "smallTasks": false
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".notify-min"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
   }
  ]
 }
