@@ -145,6 +145,70 @@
   ],
   "boards": [
     {
+      "id": "UpdatesPageChannelHe",
+      "title": "דף העדכונים: כרטיס חדש \"ערוץ עדכונים\" — בחירה בין יציב (גרסאות רגילות) לנייטלי (גם גרסאות ניסוי), לפני \"מה חדש\"",
+      "titleEn": "Updates page: the new \"Update channel\" card — pick Stable (regular releases) or Nightly (also pre-releases); the older boards below show the page before it",
+      "route": "#/updates",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1100,
+        "phone": 1600
+      },
+      "mocks": [
+        {
+          "url": "**/api/updates/channel",
+          "method": "GET",
+          "json": {
+            "channel": "stable"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".page select"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "UpdatesPageChannelEn",
+      "title": "דף העדכונים באנגלית: כרטיס \"Update channel\" — Stable או Nightly, עם הסבר קצר מתחת לכותרת",
+      "titleEn": "Updates page in English: the \"Update channel\" card — Stable or Nightly, with a short explanation under the heading",
+      "route": "#/updates",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 1100,
+        "phone": 1600
+      },
+      "mocks": [
+        {
+          "url": "**/api/updates/channel",
+          "method": "GET",
+          "json": {
+            "channel": "nightly"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".page select"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
       "id": "UpdatesPageWatchdogHe",
       "title": "דף העדכונים: שומר ההתקנה — העדכון לא הותקן (נשאר 0.6.662), נסה שוב, שני הניסיונות האחרונים (חלקים שנכשלו, מתקין בלי החלפה) והיומן",
       "titleEn": "Updates page: the installer watchdog — the update did not install (still 0.6.662), Retry, the last two tries (parts failed, no replace) and the log",
