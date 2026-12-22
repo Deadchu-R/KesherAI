@@ -190,7 +190,7 @@ export const TOOL_TAINT_LIST: ReadonlyArray<readonly [string, ToolTaint]> = [
   // The owner's answer, asked with their authority.
   ...group(USER, [A], ["ask_user", "question_box", "ask_member", "computer_use_app", "offer_install"]),
   // KesherAI's settings and grants: the owner's authority.
-  ...group(OWN, [A], ["change_setting", "stuck_stop_set", "remote_capture_set", "set_task_model", "manage_tasks", "schedule_task"]),
+  ...group(OWN, [A], ["change_setting", "stuck_stop_set", "remote_capture_set", "set_task_model", "manage_tasks", "schedule_task", "running_work"]),
   // KesherAI's own memory (a file).
   ...group(OWN, [F], ["remember", "forget", "learn_skill", "worktree_cleanup"]),
   // Public web: the query leaves the computer, the answer is third-party text.

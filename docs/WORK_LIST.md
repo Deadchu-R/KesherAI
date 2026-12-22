@@ -177,7 +177,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ⬜ 3-QA Quick asks from the chat: ask one provider by name (the `/v1/ask` path, prefer + model) and the caps (`quickAsk.providerCap`, `taskInbox.codex.askCap`) as `change_setting` keys.
 - ⬜ 3-QL The daytime large-model switch (`quickAsk.largeUntil`, the connector's `kesher_quick_large`) from the chat: on with an end, off, show.
 - ⬜ 3-WT The worktree cleanup from the chat: show what it would remove and its last run, run it now (same guards: never a running or unmerged task's folder).
-- ⬜ 3-RS "Continue what was running" from the chat: list the card's items, Continue / Drop one.
+- ✅ 22.12 3-RS "Continue what was running" from the chat: list the card's items, Continue / Drop one (chat tool `running_work`, packages/core/src/chat-tools-resume.ts; continue and drop ask first, continuing follows the phone's rules). No live check yet.
 
 ## Order of work by whole categories (Roee 28.11 11:42)
 **The one category list (Roee 14.12: one numbering, here only; HANDOFF and every report use these numbers). Same order
