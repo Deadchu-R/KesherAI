@@ -11,6 +11,7 @@ One markdown file per board. Claude sends each through `kesher_add_design` (Desi
 - No text may leave its box at 390 px or 1280 px: long names wrap or truncate with a visible full-text alternative; paths, versions and IDs are isolated LTR (`<bdi dir="ltr">`).
 - Touch: 44 x 44 px targets, 8 px apart (12 px between approve and reject), 16 px text fields. Status is never colour alone. Show all four states where they apply: loading, empty, error, done.
 - Everything acts by itself without the chat unless it needs the model.
+- For the redesign (#93, not before): providers that can load skills use antialgorithm (github.com/mankidev/antialgorithm, MIT) to move past the first generic choice, and run its `check.py` on the board's SVG (text out of its box, contrast, size) before returning it. Plan: docs/REDESIGN_PLAN.md "Later".
 
 ## The boards (status: N = new board, U = update of an existing board, gets the newest marker)
 
