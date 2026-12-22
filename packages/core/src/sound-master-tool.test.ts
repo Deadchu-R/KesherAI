@@ -34,6 +34,24 @@ test("sound_master fades the master out, limits, and narrows, into a new file; t
   } finally { await rm(ws, { recursive: true, force: true }); }
 });
 
+test("sound_master releaseMs turns the limiter on and sets how fast it lets go", async () => {
+  const ws = await mkdtemp(join(tmpdir(), "kesher-master-"));
+  try {
+    const loud = new Float32Array(1000).fill(0.2);
+    loud.fill(1, 100, 110); // a short peak, then quiet
+    await writeFile(join(ws, "in.wav"), writeWav({ rate: 1000, channels: [loud] }));
+    const after = async (releaseMs: number, out: string) => {
+      assert.match(await run(ws, { file: "in.wav", releaseMs, out }), /limiter on/);
+      const w = readWav(await readFile(join(ws, out)));
+      if ("error" in w) throw new Error(w.error);
+      return w.channels[0]![200]!;
+    };
+    const fast = await after(10, "fast.wav"), slow = await after(500, "slow.wav");
+    assert.ok(fast > slow + 0.01, `a short release has recovered more (${fast} vs ${slow})`);
+    assert.ok(Math.abs((await after(1, "clamped.wav")) - fast) < 1e-4, "under 10 ms counts as 10");
+  } finally { await rm(ws, { recursive: true, force: true }); }
+});
+
 test("sound_master says what is wrong: nothing to do, width on a mono file, not a wav", async () => {
   const ws = await mkdtemp(join(tmpdir(), "kesher-master-"));
   try {
