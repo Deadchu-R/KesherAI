@@ -4,6 +4,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Select } from "./ui/Select";
+import { Segmented } from "./ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const when = (iso: string) => new Date(iso).toLocaleString(getLocale() === "he" ? "he-IL" : undefined, { dateStyle: "short", timeStyle: "short" });
@@ -54,11 +55,8 @@ export function AccessLogSection() {
 
       <details className="al-requests">
         <summary>{L(`יומן בקשות מלא (${log.requests?.length ?? 0})`, `Full request log (${log.requests?.length ?? 0})`)}</summary>
-        <div className="seg" role="group">
-          {(["all", "refused", "tunnel"] as const).map((f) => (
-            <button key={f} type="button" className={filter === f ? "on" : ""} onClick={() => setFilter(f)}>{f === "all" ? L("הכל", "All") : f === "refused" ? L("נחסמו", "Refused") : L("דרך האינטרנט", "Through the internet")}</button>
-          ))}
-        </div>
+        <Segmented aria-label={L("איזה בקשות", "Which requests")} value={filter} onChange={setFilter}
+          options={[{ id: "all", label: L("הכל", "All") }, { id: "refused", label: L("נחסמו", "Refused") }, { id: "tunnel", label: L("דרך האינטרנט", "Through the internet") }]} />
         <div className="al-table" role="table">
           {(log.requests ?? []).filter((r) => filter === "all" || (filter === "refused" ? r.status >= 400 : r.via === "tunnel")).slice(0, 300).map((r, i) => (
             <div key={r.at + i} role="row" className={r.status >= 400 ? "bad" : ""}>

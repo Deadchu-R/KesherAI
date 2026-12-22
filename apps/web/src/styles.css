@@ -1811,8 +1811,7 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 .train-catalog .train-jobs li > b { flex: 1 1 100%; }
 .train-catalog .train-jobs li > button { margin-inline-start: auto; }
 .al-requests summary { cursor: pointer; font-weight: 600; margin: var(--sp-1) 0; }
-.al-requests .seg { display: inline-flex; gap: var(--sp-1); margin: 6px 0; }
-.al-requests .seg button { height: 30px; padding: 0 10px; }
+.al-requests .seg-pills { margin: 6px 0; }
 .al-table { display: flex; flex-direction: column; gap: 2px; max-height: 360px; overflow: auto; font-size: var(--fs-2); }
 .al-table > div { display: grid; grid-template-columns: 120px minmax(90px, 1fr) minmax(120px, 2fr) 90px 110px; gap: var(--sp-2); padding: var(--sp-1) 6px; border-radius: 6px; background: var(--panel-2); }
 .al-table > div.bad { border-inline-start: 3px solid var(--bad); }
@@ -2970,8 +2969,6 @@ html.handheld .palette-list button { min-height: 44px; }
 
 /* The graph's wire style menu (Electronic Nodes-like), under the toolbar. */
 .bp-wire-menu { inset-block-start: 56px; inset-inline-end: 8px; gap: 10px; padding: var(--sp-3); }
-.bp-wire-menu .seg { display: flex; gap: var(--sp-1); }
-.bp-wire-menu .seg button { flex: 1; height: 32px; padding: 0 var(--sp-2); font-size: 13px; }
 .bp-wire-menu input[type="range"] { flex: 1; }
 .ue-zoom button.on { color: var(--accent); }
 

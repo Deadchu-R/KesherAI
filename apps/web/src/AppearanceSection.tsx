@@ -9,6 +9,7 @@ import { exportTheme, importTheme, lookFromPicture, lookFromTokens } from "./the
 import { ToolIcon } from "./ToolIcon";
 import { Select } from "./ui/Select";
 import { Glyph, LineIcon } from "./ui/Glyph";
+import { Segmented } from "./ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -237,36 +238,21 @@ export function AppearanceSection() {
         </label>
         <div className="look-field">
           <span>{L("מרווחים", "Spacing")}</span>
-          <div className="seg" role="group">
-            {(["compact", "normal", "roomy"] as const).map((d) => (
-              <button key={d} type="button" className={(look.density ?? "normal") === d ? "on" : ""} aria-pressed={(look.density ?? "normal") === d} onClick={() => patch({ density: d }, true)}>
-                {d === "compact" ? L("צפוף", "Compact") : d === "normal" ? L("רגיל", "Normal") : L("מרווח", "Roomy")}
-              </button>
-            ))}
-          </div>
+          <Segmented aria-label={L("מרווחים", "Spacing")} value={look.density ?? "normal"} onChange={(d) => patch({ density: d }, true)}
+            options={[{ id: "compact", label: L("צפוף", "Compact") }, { id: "normal", label: L("רגיל", "Normal") }, { id: "roomy", label: L("מרווח", "Roomy") }]} />
         </div>
       </div>
 
       <div className="look-field">
         <span>{L("אייקונים", "Icons")}</span>
-        <div className="seg" role="group">
-          {(["line", "emoji"] as const).map((s) => (
-            <button key={s} type="button" className={(look.iconStyle ?? "line") === s ? "on" : ""} aria-pressed={(look.iconStyle ?? "line") === s} onClick={() => patch({ iconStyle: s }, true)}>
-              {s === "line" ? <><LineIcon name="image" size={16} /> {L("קווים", "Line")}</> : <>🖼 {L("אימוג'י", "Emoji")}</>}
-            </button>
-          ))}
-        </div>
+        <Segmented aria-label={L("אייקונים", "Icons")} value={look.iconStyle ?? "line"} onChange={(s) => patch({ iconStyle: s }, true)}
+          options={[{ id: "line", label: <><LineIcon name="image" size={16} /> {L("קווים", "Line")}</> }, { id: "emoji", label: <>🖼 {L("אימוג'י", "Emoji")}</> }]} />
       </div>
 
       <div className="look-field">
         <span>{L("תנועה", "Motion")}</span>
-        <div className="seg" role="group">
-          {(["none", "subtle", "lively"] as const).map((m) => (
-            <button key={m} type="button" className={(look.motion ?? "subtle") === m ? "on" : ""} aria-pressed={(look.motion ?? "subtle") === m} onClick={() => patch({ motion: m }, true)}>
-              {m === "none" ? L("בלי", "None") : m === "subtle" ? L("עדינה", "Subtle") : L("חיה", "Lively")}
-            </button>
-          ))}
-        </div>
+        <Segmented aria-label={L("תנועה", "Motion")} value={look.motion ?? "subtle"} onChange={(m) => patch({ motion: m }, true)}
+          options={[{ id: "none", label: L("בלי", "None") }, { id: "subtle", label: L("עדינה", "Subtle") }, { id: "lively", label: L("חיה", "Lively") }]} />
         <small className="muted">{L("\"חיה\": רקע שזז לאט, כרטיסים שמתרוממים ומעברי דפים. מי שביקש מהמערכת פחות תנועה לא יקבל אנימציות.", "\"Lively\": a slowly moving background, cards that lift and page transitions. If your system asks for less motion, there is none.")}</small>
       </div>
 

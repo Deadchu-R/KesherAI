@@ -23,6 +23,7 @@ import { bpHeadColor, bpNodeKind, isVsNote, noteLines, unityPortsFit, type BpCom
 import { Minimap } from "./GraphMinimap";
 import { nearest } from "./gamepad";
 import { clipboardWrite } from "./clipboard";
+import { Segmented } from "./ui/Segmented";
 
 type Op = Record<string, unknown>;
 /** What a variable row of the variables panel carries when it is dragged onto a graph ({ name, type }). */
@@ -1179,11 +1180,9 @@ export function BlueprintCanvas({ nodes, path, graph, editable, unity = false, o
           {(["style", "exec"] as const).map((key) => (
             <div key={key} className="stack" style={{ gap: "var(--sp-1)" }}>
               <strong className="small">{key === "style" ? L("חוטים", "Wires") : L("חוטי ביצוע (לבנים)", "Execution wires (white)")}</strong>
-              <div className="seg" role="radiogroup">
-                {([["curve", L("עקומות", "Curves")], ["manhattan", L("ישרים", "Right angles")], ["subway", "45°"]] as Array<[WireStyle, string]>).map(([v, label]) => (
-                  <button key={v} type="button" role="radio" aria-checked={wl[key] === v} className={wl[key] === v ? "on" : ""} onClick={() => setWires2(key === "style" && look.wires?.exec === undefined ? { style: v } : { [key]: v })}>{label}</button>
-                ))}
-              </div>
+              <Segmented aria-label={key === "style" ? L("חוטים", "Wires") : L("חוטי ביצוע (לבנים)", "Execution wires (white)")} value={wl[key]}
+                onChange={(v: WireStyle) => setWires2(key === "style" && look.wires?.exec === undefined ? { style: v } : { [key]: v })}
+                options={[{ id: "curve", label: L("עקומות", "Curves") }, { id: "manhattan", label: L("ישרים", "Right angles") }, { id: "subway", label: "45°" }]} />
             </div>
           ))}
           {wl.style !== "curve" || wl.exec !== "curve" ? (
