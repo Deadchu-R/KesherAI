@@ -1415,7 +1415,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     // What the token budget left out of this call (main model only; teammates get their own short prompts).
     // For comparing before and after a speed change (debug only): each model step's input, cached tokens and time.
     const cachedShare = typeof cached === "number" && cached >= 0 && input > 0 ? Math.round((Math.min(cached, input) / input) * 1000) / 1000 : undefined;
-    this.debugOf?.(`step ${this.id} ${role} ${modelId}: input ${input}, cached ${cached ?? "?"}${cachedShare !== undefined ? ` (${Math.round(cachedShare * 100)}%)` : ""}, output ${output}${timing ? `, wait ${timing.waitMs} ms, write ${timing.writeMs} ms` : ""}`);
+    this.debugOf?.(`step ${this.id} ${role} ${modelId}: input ${input}, cached ${cached ?? "?"}${cachedShare !== undefined ? ` (${Math.round(cachedShare * 100)}%)` : ""}, output ${output}${timing ? `, wait ${timing.waitMs} ms, write ${timing.writeMs} ms` : ""}${role === "main" ? `, prunedChars ${this.lastPrunedChars}` : ""}`);
     const pruned = role === "main" ? Math.round((this.lastPrunedChars + this.lastCappedChars) / this.charsPerToken) : 0;
     this.savedTokens += pruned;
     // The pictures this call carried (S4, the live scene view's per-step image budget: one after-frame by default,

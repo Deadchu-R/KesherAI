@@ -1078,7 +1078,8 @@ test("token budget: tool results from before the last two turns go as a summary 
     { calls: [{ name: "tool_output", arguments: { id: "c1_0" } }] },
     { text: "third" },
   ]);
-  const session = new AgentSession({ id: "p", modelId: "m", model, mode: "auto", workspace, tools: [...CODE_TOOLS], systemPrompt: "sys" });
+  const debugLines: string[] = [];
+  const session = new AgentSession({ id: "p", modelId: "m", model, mode: "auto", workspace, tools: [...CODE_TOOLS], systemPrompt: "sys", debug: (line) => debugLines.push(line) });
   for (const text of ["read big.txt", "thanks", "and again"]) {
     const idle = new Promise<void>((resolve) => {
       const on = (e: AgentEvent) => { if (e.type === "status" && e.status === "idle") { session.off("event", on); resolve(); } };
@@ -1092,6 +1093,7 @@ test("token budget: tool results from before the last two turns go as a summary 
   assert.match(toolMsg.content, /^\[pruned output c1_0\] read_file: /);
   assert.ok(third.tools.some((t) => t.name === "tool_output"));
   assert.match(seen[5]!.messages.at(-1)!.content, /z{100}/, "tool_output gave the full text back");
+  assert.ok(debugLines.some((line) => /^step p main m: .* prunedChars [1-9]\d*$/.test(line)));
   assert.ok(session.events.some((e) => e.type === "usage" && (e.pruned ?? 0) > 500));
   const saved = session.events.reduce((n, e) => (e.type === "usage" ? n + (e.pruned ?? 0) : n), 0);
   assert.equal(session.info().savedTokens, saved, "the session's total of tokens not sent");
