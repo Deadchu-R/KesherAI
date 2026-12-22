@@ -74,14 +74,15 @@ export interface TaskEstimate {
 
 /**
  * Estimates every open task. Each provider works one task at a time: a running task counts what is left of its run, then
- * the waiting ones follow in line order. `lanes` = how many tasks a provider runs at once (default 1).
+ * the waiting ones follow in line order. `lanes` = how many tasks a provider runs at once (default 1), for all or per provider.
  */
-export function estimateTasks(open: readonly EstimateTask[], history: readonly RunSample[], now: number, correction = 1, lanes = 1): TaskEstimate[] {
+export function estimateTasks(open: readonly EstimateTask[], history: readonly RunSample[], now: number, correction = 1, lanes: number | ((provider: string) => number) = 1): TaskEstimate[] {
   const out: TaskEstimate[] = [];
   const byProvider = new Map<string, EstimateTask[]>();
   for (const t of open) byProvider.set(t.provider, [...(byProvider.get(t.provider) ?? []), t]);
-  for (const list of byProvider.values()) {
-    const free: number[] = Array.from({ length: Math.max(1, lanes) }, () => now);
+  for (const [provider, list] of byProvider) {
+    const width = typeof lanes === "number" ? lanes : lanes(provider);
+    const free: number[] = Array.from({ length: Math.max(1, width) }, () => now);
     const running = list.filter((t) => t.running);
     const waiting = list.filter((t) => !t.running).sort((a, b) => (a.queuePos ?? 1e9) - (b.queuePos ?? 1e9));
     for (const t of [...running, ...waiting]) {

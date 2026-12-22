@@ -35,11 +35,14 @@ export function resetEtaMemory(): void {
   records.length = 0;
 }
 
+/** How many tasks a provider runs at once: GhostCLI three (the `ghostcli.parallel` default), the others one. */
+export const defaultLanes = (provider: string): number => (provider === "ghostcli" ? 3 : 1);
+
 /**
  * The time estimates for every open task and every category, from the finished tasks' measured run times, and the
  * accuracy of earlier estimates. Records estimate vs actual for tasks that ended since the last call.
  */
-export function etaOf(inputs: readonly EtaInput[], now: number): { tasks: Map<string, TaskEstimate>; categories: CategoryEstimate[] } {
+export function etaOf(inputs: readonly EtaInput[], now: number, lanes: (provider: string) => number = defaultLanes): { tasks: Map<string, TaskEstimate>; categories: CategoryEstimate[] } {
   const history: RunSample[] = [];
   for (const i of inputs) {
     const t = i.t;
@@ -65,7 +68,7 @@ export function etaOf(inputs: readonly EtaInput[], now: number): { tasks: Map<st
       ...(i.queuePos ? { queuePos: i.queuePos } : {}),
       ...(i.estSteps ? { estSteps: i.estSteps } : {}),
     }));
-  const tasks = new Map(estimateTasks(open, history, now, factor).map((e) => [e.id, e]));
+  const tasks = new Map(estimateTasks(open, history, now, factor, lanes).map((e) => [e.id, e]));
   for (const o of open) if (o.running && !made.has(o.id)) made.set(o.id, runMs(o, history).ms);
   const catOf = new Map(inputs.map((i) => [i.id, i.t.category ?? "other"]));
   const categories = estimateCategories(open.map((o) => ({ category: catOf.get(o.id)!, runMinutes: runMs(o, history, factor).ms / 60_000 })), now);

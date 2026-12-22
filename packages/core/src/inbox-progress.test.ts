@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pastMinutes, progressNote, progressRef, ProgressTicker, textBar, type ProgressNote, type ProgressTask } from "./inbox-progress.js";
+import { finishLine, pastMinutes, progressNote, progressRef, ProgressTicker, textBar, type ProgressNote, type ProgressTask } from "./inbox-progress.js";
 import { phoneMessage } from "./phone-push.js";
 
 const MIN = 60_000;
@@ -74,4 +74,9 @@ test("progress on the phone: the same id as the freed-slot note, and the native 
   assert.equal(m.ch, "downloads", "quiet channel");
   assert.deepEqual(m.pg, { v: 2, max: 5 });
   assert.equal(phoneMessage({ title: "x", body: "y" }).pg, undefined);
+});
+
+test("finishLine: the clock time the run should end, on this PC", () => {
+  const at = new Date(2026, 11, 22, 15, 30).getTime();
+  assert.equal(finishLine(at, 10), "סיום משוער: 15:40");
 });

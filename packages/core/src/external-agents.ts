@@ -12,7 +12,7 @@
  */
 import { execFile } from "node:child_process";
 import type { RunSnapshot } from "./agent-activity.js";
-import { MIN_GAP_MS, PROGRESS_EVERY_MS, textBar } from "./inbox-progress.js";
+import { finishLine, MIN_GAP_MS, PROGRESS_EVERY_MS, textBar } from "./inbox-progress.js";
 
 /** What a caller may send. */
 export interface ExternalInput {
@@ -125,11 +125,13 @@ export function externalNote(r: ExternalRun, now: number): ExternalNote {
     return { ref: externalRef(r.id), title, body: [head, ...(r.result ? [r.result] : []), `${n} צעדים · ${took} דק'`].join("\n") };
   }
   const last = r.steps.at(-1)?.text;
+  // Time left from this run's own pace, while it is inside its step estimate.
+  const left = r.of && n > 0 && n < r.of ? Math.max(1, ((now - r.startedAt) / 60_000 / n) * (r.of - n)) : undefined;
   const bar = `${textBar(r.of ? Math.min(1, n / r.of) : 0)} ${n}${r.of ? `/${r.of}` : ""} · ${took} דק'`;
   return {
     ref: externalRef(r.id),
     title,
-    body: [bar, ...(last ? [`שלב: ${last}`] : []), "▶ רץ · Running", r.of ? `${n} בוצעו · ${Math.max(0, r.of - n)} נותרו` : `${n} צעדים עד עכשיו`].join("\n"),
+    body: [bar, ...(left !== undefined ? [`~${Math.round(left)} דק' נותרו · ${finishLine(now, left)}`] : []), ...(last ? [`שלב: ${last}`] : []), "▶ רץ · Running", r.of ? `${n} בוצעו · ${Math.max(0, r.of - n)} נותרו` : `${n} צעדים עד עכשיו`].join("\n"),
     progress: { v: r.of ? Math.min(n, r.of) : n, max: r.of ?? 0 },
   };
 }

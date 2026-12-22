@@ -39,3 +39,10 @@ test("accuracy factor, build and category estimates", () => {
   const c = estimateCategories([{ category: "x", runMinutes: 10 }, { category: "x", runMinutes: 5 }], 0);
   assert.deepEqual(c, [{ category: "x", open: 2, estMinutes: 15, etaAt: 15 * MIN }]);
 });
+
+test("estimateTasks: a provider with three lanes runs three at once", () => {
+  const open = [1, 2, 3, 4].map((n) => ({ id: `t${n}`, provider: "ghostcli", kind: "task", running: false, queuePos: n }));
+  const history = [{ provider: "ghostcli", kind: "task", ms: 600_000 }, { provider: "ghostcli", kind: "task", ms: 600_000 }];
+  const got = estimateTasks(open, history, 0, 1, (p) => (p === "ghostcli" ? 3 : 1));
+  assert.deepEqual(got.map((e) => e.estMinutes), [10, 10, 10, 20]);
+});

@@ -23,6 +23,12 @@ export const MIN_GAP_MS = 3_000;
 /** Cells of the text bar. */
 const CELLS = 5;
 
+/** The expected finish as a clock time on this PC, e.g. "סיום משוער: 15:40". */
+export function finishLine(now: number, leftMinutes: number): string {
+  const at = new Date(now + Math.round(leftMinutes) * 60_000);
+  return `סיום משוער: ${at.toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}`;
+}
+
 /** What the phone gets: the text (for every app version) and the native bar's numbers (for an app that can draw it). */
 export interface ProgressNote {
   taskId: string;
@@ -105,7 +111,7 @@ export function progressNote(t: ProgressTask, now: number, past: Parameters<type
     taskId: t.id,
     ref: progressRef(t.id),
     title: `✦ אנטיגרוויטי: ${name.length > 60 ? `${name.slice(0, 59).trimEnd()}…` : name}`,
-    body: [bar, ...(step ? [`שלב: ${step}`] : []), status, `${done} בוצעו · ${Math.max(0, total - done)} נותרו`].join("\n"),
+    body: [bar, ...(step ? [`שלב: ${step}`] : []), status, `${done} בוצעו · ${Math.max(0, total - done)} נותרו`, ...(left !== undefined ? [finishLine(now, left)] : [])].join("\n"),
     progress: { v: Math.min(done, total), max: total },
     key: `${t.status}|${done}/${total}|${step}`,
   };
