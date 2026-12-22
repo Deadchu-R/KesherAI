@@ -463,86 +463,109 @@
    ]
   },
   {
-   "id": "WeekSchedChatCard",
-   "title": "לוז העבודה האוטונומית בצ'אט: הכרטיס אחרי schedule_status — שורת \"עכשיו פעיל עד…\" / \"יופעל מחר ב-…\" וכפתור פתיחה",
-   "titleEn": "Autonomous work schedule in a chat: the card after schedule_status — the \"Active now until…\" / \"Starts tomorrow at…\" line and Open",
-   "route": "#/c/c304",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 760,
-    "phone": 900
-   },
-   "steps": [
-    {
-     "wait": ".status-card [role=status]"
-    },
-    {
-     "waitMs": 400
-    }
-   ]
-  },
-  {
-   "id": "WeekSchedChatPanel",
-   "title": "לוז העבודה האוטונומית בצ'אט: הפאנל (בטלפון מסך מלא) — אותו עורך כמו בהגדרות, נשמר בלי תור של המודל",
-   "titleEn": "Autonomous work schedule in a chat: the panel (full screen on the phone) — the same editor as in Settings, saved without a model turn",
-   "route": "#/c/c304",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 900,
-    "phone": 1400
-   },
-   "steps": [
-    {
-     "wait": ".status-card .item-card-open"
-    },
-    {
-     "click": ".status-card .item-card-open"
-    },
-    {
-     "wait": ".schedule-panel .wsched"
-    },
-    {
-     "waitMs": 400
-    }
-   ]
-  },
-  {
-   "id": "WeekSchedChatPanelEn",
-   "title": "לוז העבודה האוטונומית בצ'אט באנגלית: הפאנל עם השורות והתבניות",
-   "titleEn": "Autonomous work schedule in a chat, in English: the panel with the rows and the presets",
-   "route": "#/c/c305",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "en",
-   "height": {
-    "desktop": 900,
-    "phone": 1400
-   },
-   "steps": [
-    {
-     "wait": ".status-card .item-card-open"
-    },
-    {
-     "click": ".status-card .item-card-open"
-    },
-    {
-     "wait": ".schedule-panel .wsched"
-    },
-    {
-     "waitMs": 400
-    }
-   ]
-  },
+       "id": "ScheduleSurfaceCard",
+       "title": "צ'אט: כרטיס ScheduleSurface — StatusCard עם מצב פעיל/כבוי ושורת ScheduleSummary (השינוי הבא), לכל לוז (אוטונומי, עדכונים, שקט)",
+       "titleEn": "Chat: ScheduleSurface card — StatusCard with On/Off state and a ScheduleSummary line (next change), for every schedule (autonomous, updates, quiet)",
+       "route": "#/c/c304",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 760,
+        "phone": 900
+       },
+       "steps": [
+        {
+         "wait": ".status-card [role=status]"
+        },
+        {
+         "waitMs": 400
+        }
+       ]
+      },
+      {
+       "id": "ScheduleSurfaceCardEn",
+       "title": "צ'אט באנגלית: כרטיס ScheduleSurface — StatusCard עם On/Off ושורת ScheduleSummary",
+       "titleEn": "Chat in English: ScheduleSurface card — StatusCard with On/Off and a ScheduleSummary line",
+       "route": "#/c/c305",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "en",
+       "height": {
+        "desktop": 760,
+        "phone": 900
+       },
+       "steps": [
+        {
+         "wait": ".status-card [role=status]"
+        },
+        {
+         "waitMs": 400
+        }
+       ]
+      },
+      {
+       "id": "ScheduleSurfacePanel",
+       "title": "צ'אט: פאנל ScheduleSurface — WeeklyScheduleEditor משותף (בטלפון מסך מלא), שמירה דרך /api/task-inbox/settings או /api/schedules/:use בלי תור מודל",
+       "titleEn": "Chat: ScheduleSurface panel — shared WeeklyScheduleEditor (full screen on phone), saves via /api/task-inbox/settings or /api/schedules/:use without a model turn",
+       "route": "#/c/c304",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "he",
+       "height": {
+        "desktop": 900,
+        "phone": 1400
+       },
+       "steps": [
+        {
+         "wait": ".status-card .item-card-open"
+        },
+        {
+         "click": ".status-card .item-card-open"
+        },
+        {
+         "wait": ".schedule-panel .wsched"
+        },
+        {
+         "waitMs": 400
+        }
+       ]
+      },
+      {
+       "id": "ScheduleSurfacePanelEn",
+       "title": "צ'אט באנגלית: פאנל ScheduleSurface — WeeklyScheduleEditor עם שורות ותבניות, שמירה ישירה",
+       "titleEn": "Chat in English: ScheduleSurface panel — WeeklyScheduleEditor with rows and presets, direct save",
+       "route": "#/c/c305",
+       "viewports": [
+        "desktop",
+        "phone"
+       ],
+       "locale": "en",
+       "height": {
+        "desktop": 900,
+        "phone": 1400
+       },
+       "steps": [
+        {
+         "wait": ".status-card .item-card-open"
+        },
+        {
+         "click": ".status-card .item-card-open"
+        },
+        {
+         "wait": ".schedule-panel .wsched"
+        },
+        {
+         "waitMs": 400
+        }
+       ]
+      },
   {
    "id": "WeekSchedRowLabels",
    "title": "הגדרות › תיבת משימות: שם לכל שורה בלוז השבועי — שדה \"שם לשורה (לא חובה)\" מעל המתג והשעות, עד 40 תווים, מנוקה בשמירה",
