@@ -1,0 +1,124 @@
+{
+  "group": "דפדפן ומחשב · Browser & computer",
+  "now": "2026-12-22T10:00:00Z",
+  "mocks": [],
+  "boards": [
+    {
+      "id": "ConversationCloudWakeBefore",
+      "title": "לפני: העירור נכשל, רק מודל מקומי מחובר ולכן אין כפתור המשך בענן",
+      "titleEn": "Before: wake failed with only a local model connected, so no cloud button",
+      "route": "#/c/c90",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 900, "phone": 1100 },
+      "mocks": [
+        {
+          "url": "**/api/conversations/c90",
+          "method": "GET",
+          "json": {
+            "id": "c90", "projectId": null, "title": "המסך במחשב שחור", "kind": "chat", "modelId": "llamacpp/qwen3", "mode": "ask",
+            "createdAt": { "$ago": "10m" }, "updatedAt": { "$ago": "1m" }, "messageCount": 3,
+            "session": { "id": "c90", "status": "idle", "modelId": "llamacpp/qwen3", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] },
+            "events": [
+              { "seq": 1, "at": { "$ago": "2m" }, "type": "user", "text": "למה אני רואה מסך שחור בטלפון?" },
+              { "seq": 2, "at": { "$ago": "2m" }, "type": "tool_call", "callId": "r1", "name": "remote_control_status", "input": {} },
+              { "seq": 3, "at": { "$ago": "2m" }, "type": "tool_result", "callId": "r1", "name": "remote_control_status", "ok": true, "output": "Remote control is on. The last picture was black: the computer's screens are off.", "surface": { "kind": "remote-control", "data": { "at": { "$agoMs": "2m" }, "monitors": 2 } } },
+              { "seq": 4, "at": { "$ago": "2m" }, "type": "assistant", "turn": 1, "text": "מסכי המחשב כבויים. אפשר להעיר אותם." }
+            ]
+          }
+        },
+        { "url": "**/api/conversations/c90/helpers", "json": { "runs": [], "agents": [] } },
+        { "url": "**/api/conversations/c90/events*", "body": ": hi\n\n", "contentType": "text/event-stream" },
+        { "url": "**/api/models", "json": { "models": [{ "id": "llamacpp/qwen3", "name": "Qwen3 8B", "providerId": "llamacpp", "providerModelId": "qwen3", "category": "chat", "location": "local" }], "errors": [] } },
+        { "url": "**/api/remote-desktop", "method": "GET", "json": { "enabled": true, "hasPin": true, "active": true, "screens": "off" } },
+        { "url": "**/api/remote-desktop/wake", "method": "POST", "json": { "ok": false } }
+      ],
+      "steps": [
+        { "wait": ".remote-card-wrap .remote-card" },
+        { "wait": ".remote-card-wake button:has-text(\"העיר את המסך\")" },
+        { "click": ".remote-card-wake button:has-text(\"העיר את המסך\")" },
+        { "waitMs": 600 },
+        { "scroll": ".remote-card-wrap" },
+        { "waitMs": 300 }
+      ]
+    },
+    {
+      "id": "ConversationCloudWake",
+      "title": "אחרי: העירור נכשל ובתיבה כפתור \"☁ המשך במודל בענן בינתיים (Free helper)\" שמחליף את מודל הצ'אט",
+      "titleEn": "After: wake failed and the note offers the cloud button that switches the chat model, in Hebrew",
+      "route": "#/c/c91",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 900, "phone": 1100 },
+      "mocks": [
+        {
+          "url": "**/api/conversations/c91",
+          "method": "GET",
+          "json": {
+            "id": "c91", "projectId": null, "title": "המסך במחשב שחור", "kind": "chat", "modelId": "llamacpp/qwen3", "mode": "ask",
+            "createdAt": { "$ago": "10m" }, "updatedAt": { "$ago": "1m" }, "messageCount": 3,
+            "session": { "id": "c91", "status": "idle", "modelId": "llamacpp/qwen3", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] },
+            "events": [
+              { "seq": 1, "at": { "$ago": "2m" }, "type": "user", "text": "למה אני רואה מסך שחור בטלפון?" },
+              { "seq": 2, "at": { "$ago": "2m" }, "type": "tool_call", "callId": "r1", "name": "remote_control_status", "input": {} },
+              { "seq": 3, "at": { "$ago": "2m" }, "type": "tool_result", "callId": "r1", "name": "remote_control_status", "ok": true, "output": "Remote control is on. The last picture was black: the computer's screens are off.", "surface": { "kind": "remote-control", "data": { "at": { "$agoMs": "2m" }, "monitors": 2 } } },
+              { "seq": 4, "at": { "$ago": "2m" }, "type": "assistant", "turn": 1, "text": "מסכי המחשב כבויים. אפשר להעיר אותם, או להמשיך בינתיים במודל בענן." }
+            ]
+          }
+        },
+        { "url": "**/api/conversations/c91/helpers", "json": { "runs": [], "agents": [] } },
+        { "url": "**/api/conversations/c91/events*", "body": ": hi\n\n", "contentType": "text/event-stream" },
+        { "url": "**/api/models", "json": { "models": [{ "id": "llamacpp/qwen3", "name": "Qwen3 8B", "providerId": "llamacpp", "providerModelId": "qwen3", "category": "chat", "location": "local" }, { "id": "openrouter/free-helper", "name": "Free helper", "providerId": "openrouter", "providerModelId": "free-helper", "category": "chat", "location": "cloud" }], "errors": [] } },
+        { "url": "**/api/remote-desktop", "method": "GET", "json": { "enabled": true, "hasPin": true, "active": true, "screens": "off" } },
+        { "url": "**/api/remote-desktop/wake", "method": "POST", "json": { "ok": false } }
+      ],
+      "steps": [
+        { "wait": ".remote-card-wrap .remote-card" },
+        { "wait": ".remote-card-wake button:has-text(\"העיר את המסך\")" },
+        { "click": ".remote-card-wake button:has-text(\"העיר את המסך\")" },
+        { "wait": ".remote-wake-cloud" },
+        { "scroll": ".remote-card-wrap" },
+        { "waitMs": 300 }
+      ]
+    },
+    {
+      "id": "ConversationCloudWakeEn",
+      "title": "אחרי באנגלית: העירור נכשל ויש כפתור Continue on a cloud model meanwhile (Free helper)",
+      "titleEn": "After, English: wake failed and the Continue on a cloud model meanwhile button shows (Free helper)",
+      "route": "#/c/c92",
+      "viewports": ["desktop", "phone"],
+      "locale": "en",
+      "height": { "desktop": 900, "phone": 1100 },
+      "mocks": [
+        {
+          "url": "**/api/conversations/c92",
+          "method": "GET",
+          "json": {
+            "id": "c92", "projectId": null, "title": "The computer screen is black", "kind": "chat", "modelId": "llamacpp/qwen3", "mode": "ask",
+            "createdAt": { "$ago": "10m" }, "updatedAt": { "$ago": "1m" }, "messageCount": 3,
+            "session": { "id": "c92", "status": "idle", "modelId": "llamacpp/qwen3", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] },
+            "events": [
+              { "seq": 1, "at": { "$ago": "2m" }, "type": "user", "text": "Why is the phone showing a black screen?" },
+              { "seq": 2, "at": { "$ago": "2m" }, "type": "tool_call", "callId": "r1", "name": "remote_control_status", "input": {} },
+              { "seq": 3, "at": { "$ago": "2m" }, "type": "tool_result", "callId": "r1", "name": "remote_control_status", "ok": true, "output": "Remote control is on. The last picture was black: the computer's screens are off.", "surface": { "kind": "remote-control", "data": { "at": { "$agoMs": "2m" }, "monitors": 2 } } },
+              { "seq": 4, "at": { "$ago": "2m" }, "type": "assistant", "turn": 1, "text": "The computer's screens are off. You can wake them, or continue on a cloud model meanwhile." }
+            ]
+          }
+        },
+        { "url": "**/api/conversations/c92/helpers", "json": { "runs": [], "agents": [] } },
+        { "url": "**/api/conversations/c92/events*", "body": ": hi\n\n", "contentType": "text/event-stream" },
+        { "url": "**/api/models", "json": { "models": [{ "id": "llamacpp/qwen3", "name": "Qwen3 8B", "providerId": "llamacpp", "providerModelId": "qwen3", "category": "chat", "location": "local" }, { "id": "openrouter/free-helper", "name": "Free helper", "providerId": "openrouter", "providerModelId": "free-helper", "category": "chat", "location": "cloud" }], "errors": [] } },
+        { "url": "**/api/remote-desktop", "method": "GET", "json": { "enabled": true, "hasPin": true, "active": true, "screens": "off" } },
+        { "url": "**/api/remote-desktop/wake", "method": "POST", "json": { "ok": false } }
+      ],
+      "steps": [
+        { "wait": ".remote-card-wrap .remote-card" },
+        { "wait": ".remote-card-wake button:has-text(\"Wake the screen\")" },
+        { "click": ".remote-card-wake button:has-text(\"Wake the screen\")" },
+        { "wait": ".remote-wake-cloud" },
+        { "scroll": ".remote-card-wrap" },
+        { "waitMs": 300 }
+      ]
+    }
+  ]
+}
