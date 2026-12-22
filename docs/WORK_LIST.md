@@ -407,6 +407,7 @@ Finish one category, release it as a set, then the next. PC agents take the smal
    first test with KesherAI's own Claude connector.
    Research r-20261129-05 (Gemini, 29.11) came back thin (no tasks, weak sources): redo on Antigravity with Roee's Run tap,
    or split it into 3 small asks (remote MCP OAuth for a desktop client; .mcpb; Claude Code plugin layout).
+   ✅ 22.12 (checked) No redo needed: r-20261129-26 (tasks T1-T12) and the 30.11 reports cover the three; see "Every Claude connector and plugin" below.
 9. **Phone & hub**
    - ✅ (29.11) "פתח את הדפדפן של המחשב / Open the PC's browser": the owner's paired phone drives KesherAI's browser pane
      live (CDP screencast ≤10 fps, only while visible; taps, swipes, text via insertText incl. Hebrew, keys, address,
@@ -487,7 +488,7 @@ extensions (.mcpb), and Claude Code plugins (skills, slash commands, agents, hoo
 Today: stdio + HTTP MCP transports (`mcp-transports.ts`, `McpNeedsSignIn`), import of Claude's MCP config
 (`mcp-import.ts`). First real test: KesherAI's own Claude connector (the hub's `/mcp`, OAuth, docs/CLAUDE_CONNECTOR.md)
 connected from a KesherAI chat — sign in, list tools, run kesher_tasks.
-- 🔨 Research first: inbox r-20261128-07 (what Claude supports exactly; the gaps here; language and weight).
+- ✅ 22.12 (checked) Research first (r-20261128-07): done by r-20261129-26 (docs/research/r-20261129-26.md) and the 30.11 reports, broken into T1-T12 below.
 - ✅ (built as T1–T11 below; checks with real servers and plugins stay open there) Then: remote MCP with full OAuth (discovery, dynamic client registration, PKCE, refresh) and the sign-in card in
   the chat; the KesherAI connector test end to end (desktop + phone); `.mcpb` install; Claude Code plugin loader
   (skills → our skills, commands → slash commands, agents → sub-agents, hooks → our tool hooks, plugin MCP servers);
@@ -1541,9 +1542,9 @@ Like Skyscanner, but on the PC and private ("like incognito"): the sites should 
 A chat in the Kesher Cloud hub (also in the phone app) that talks to a small model on the PC, CPU only (`-ngl 0`, the
 watchdog/router model's way: loaded on demand, unloaded after idle). Its only job: organize the task list — add tasks,
 split them into steps, reorder, set priority, assign an executor. No code, no shell; deletes ask first.
-- ⬜ Research to Gemini: r-20261127-01 (competitors' AI task chats, small CPU models with Hebrew + tool calls, GBNF/JSON-schema reliability, latency, safety, Language and weight) — queued in kesher-inbox 27.11.
-- ⬜ Gap list against the code (Claude): reuse watchdog-model.ts (CPU loan of the router GGUF), task-inbox actions (assign/queue/model/priority), hub-protocol (a new relay message pair: hub chat → PC → answer + proposed changes).
-- ⬜ Design boards (cloud doc 1MJnsdiaPC1WWwNt75DS1G): the hub chat (phone 390 + desktop), proposed-changes card with Apply / Undo, "thinking on the CPU" line, model not on this PC → one-tap download ask.
+- ✅ 22.12 (checked) Research: r-20261127-01 (competitors' AI task chats, small CPU models with Hebrew + tool calls, GBNF/JSON-schema reliability, latency, safety, Language and weight): the report is docs/research/r-20261127-01.md.
+- ✅ 22.12 (checked) Gap list against the code: overtaken by the build below (the CPU pool's chat role, the fixed action list, the `taskchat` relay pair).
+- 🟨 22.12 (checked) Design boards (cloud doc 1MJnsdiaPC1WWwNt75DS1G): the hub chat (phone 390 + desktop) with the proposed-changes card is board HubTaskChat (tools/design/scenarios/hub.json). "Model not on this PC → one-tap download ask" was not found in the board's title or the hub panel.
 - ✅ Build (27.11, no release yet): sealed kinds `taskchat` / `taskchat_answer` (packages/shared/src/hub-task-chat.ts, PC desk packages/core/src/hub-task-chat.ts on the CPU pool's chat role, panel apps/hub/page/task-chat.ts on the Tasks page); proposals only, Apply / Cancel, board HubTaskChat. Still open: a chat GGUF for the pool's chat slot, a check on the real PC, a Hebrew quality check.
 - ✅ Build (30.11): fixed action list now add/split/assign/queue/unqueue/skip/run/stop, held by a JSON schema (`TASK_CHAT_SCHEMA` → llama.cpp grammar via the pool's `schema`), tasks named in the message first in the prompt (`boardContext(tasks, query)`), every change (deletes, run, stop) only after Apply; status questions: the model answers from the board, and a "What runs now?" chip (op `status`, `boardStatus`) answers on the PC without the model, on the hub/phone panel and the desktop dispatcher chat (packages/shared/src/hub-task-chat.ts, packages/core/src/hub-task-chat.ts, apps/hub/page/task-chat.ts, apps/web/src/pages/Dispatcher.tsx; board DispatcherChatActions in tools/design/scenarios/dispatcher-chat-actions.json, not rendered). ✅ (07.12) streaming through the relay: the CPU pool streams when asked (`onText`, core/cpu-stream.ts), the desk reads the `reply` field while the JSON is written (`partialReply`), the PC sends paced live `taskchat_partial` envelopes (every ≥700 ms, ≤8 per answer; hub: PC→phone only, never kept) and the hub page shows them as a "Writing…" bubble until the answer replaces it (also project questions in the lead chat); ✅ (07.12) KesherAI's own window (desktop, browser, phone in remote) streams too: `POST /api/task-inbox/chat/stream` and `/api/lead-chat/stream` send `{ partial }` events (every ≥120 ms, core/task-chat-stream.ts) then `{ answer }`, the dispatcher and lead chat show a dashed "כותב… / Writing…" bubble (Dispatcher.tsx, styles.css `.tinbox-chat-msg.writing`; checked no overflow at 390/1280); the model is not stopped when the page closes mid-answer; design board for the "Writing…" bubble: Gemini prompt docs/design-prompts/ (to send through `kesher_add_design`); ⬜ Hebrew quality check on the PC.
 
