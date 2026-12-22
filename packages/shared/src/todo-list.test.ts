@@ -17,11 +17,10 @@ test("todoState reads the usual spellings and refuses others", () => {
 });
 
 test("items writes the whole list: ids by position, pending by default, content/status taken too", () => {
-  const items = list(applyTodo([], { items: [{ title: "Read the code" }, { content: "  Write   tests ", status: "in_progress", activeForm: "Writing tests" }, "Check"] }));
+  const items = list(applyTodo([], { items: [{ content: "  Write   tests ", status: "in_progress", activeForm: "Writing tests" }, "Check"] }));
   assert.deepEqual(items, [
-    { id: "1", title: "Read the code", state: "pending" },
-    { id: "2", title: "Write tests", state: "in_progress", activeForm: "Writing tests" },
-    { id: "3", title: "Check", state: "pending" },
+    { id: "1", title: "Write tests", state: "in_progress", activeForm: "Writing tests" },
+    { id: "2", title: "Check", state: "pending" },
   ]);
 });
 
@@ -36,13 +35,46 @@ test("items: a repeated id gets its position, the list is cut to the most steps,
 
 test("set changes states by id without touching the old list; unknown ids and states are refused", () => {
   const prev = list(applyTodo([], { items: [{ title: "a" }, { title: "b" }] }));
-  const next = list(applyTodo(prev, { set: [{ id: "1", state: "done" }, { id: "2", status: "in_progress" }] }));
+  const verification = { passed: true, evidence: "Read the generated report and found all three expected sections." };
+  const next = list(applyTodo(prev, { set: [{ id: "1", state: "done", verification }, { id: "2", status: "in_progress" }] }));
   assert.deepEqual(next.map((i) => i.state), ["done", "in_progress"]);
   assert.equal(prev[0]!.state, "pending", "the old list is not changed");
-  assert.deepEqual(list(applyTodo(prev, { set: { id: "2", state: "completed" } })).map((i) => i.state), ["pending", "done"]);
+  assert.deepEqual(list(applyTodo(next, { set: { id: "2", state: "completed", verification } })).map((i) => i.state), ["done", "done"]);
   assert.match((applyTodo(prev, { set: [{ id: "9", state: "done" }] }) as { error: string }).error, /no step "9"\. Steps: 1, 2/);
   assert.match((applyTodo(prev, { set: [{ id: "1", state: "later" }] }) as { error: string }).error, /needs a state/);
   assert.match((applyTodo(prev, {}) as { error: string }).error, /needs "items"/);
+});
+
+test("missing, failed or blank checks block advancement and leave the checklist unchanged", () => {
+  const prev = list(applyTodo([], { items: [
+    { id: "report", title: "Generate the report", criterion: "Shows three sections", state: "in_progress" },
+    { id: "send", title: "Send the report" },
+  ] }));
+  for (const verification of [undefined, { passed: false, evidence: "Only two sections" }, { passed: true, evidence: " " }]) {
+    const result = applyTodo(prev, { set: [
+      { id: "report", state: "done", verification },
+      { id: "send", state: "in_progress" },
+    ] });
+    assert.ok("error" in result);
+    assert.match(result.error, /Shows three sections/);
+    assert.deepEqual(prev.map((i) => i.state), ["in_progress", "pending"]);
+  }
+  const later = applyTodo(prev, { set: { id: "send", state: "in_progress" } }, "he");
+  assert.ok("error" in later);
+  assert.match(later.error, /לפני שממשיכים/);
+  assert.match(todoReply(prev, "he"), /יש לבדוק את התוצאה לפי הדרישה "Shows three sections"/);
+});
+
+test("replacing the list still requires verification for new completions and retains the active step", () => {
+  const active: TodoItem = { id: "a", title: "Write tests", state: "in_progress" };
+  const done = { ...active, state: "done" };
+  assert.ok("error" in applyTodo([active], { items: [done] }));
+  assert.ok("error" in applyTodo([active], { items: [] }));
+  assert.ok("error" in applyTodo([active], { items: [{ ...active, criterion: "Changed criterion" }] }));
+  const finished = list(applyTodo([active], {
+    items: [{ ...done, verification: { passed: true, evidence: "Ran node:test and all tests passed." } }],
+  }));
+  assert.deepEqual(list(applyTodo(finished, { items: [done, "Next task"] })).map((i) => i.state), ["done", "pending"]);
 });
 
 test("items: [] clears the list", () => {
