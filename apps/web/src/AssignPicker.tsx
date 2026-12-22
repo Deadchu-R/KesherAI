@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import { parseUsage, presetHint, type UsageData } from "./provider-usage";
-import { ASSIGN_CHOICES, assignQuestion, KNOWN_MODELS, type AssignResult, type AssignTo, type InboxModel, type ModelFamily } from "@kesher/shared";
+import { ASSIGN_CHOICES, assignQuestion, CODEX_EFFORTS, CODEX_MODELS, codexPickParts, codexPickText, KNOWN_MODELS, type AssignResult, type AssignTo, type CodexEffort, type InboxModel, type ModelFamily } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
@@ -17,6 +17,8 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const coding = ASSIGN_CHOICES.filter((c) => c.to === "codex" || c.to === "claude-code");
 const choices = [...coding, ...ASSIGN_CHOICES.filter((c) => !coding.includes(c))];
 
+const EFFORT_TEXT: Record<CodexEffort, [string, string]> = { low: ["נמוכה", "Low"], medium: ["בינונית", "Medium"], high: ["גבוהה", "High"] };
+
 /**
  * @param p.id - The inbox task id, or the work-list item id (`w-…`).
  * @param p.current - Who has it now (marked in the list).
@@ -26,8 +28,10 @@ const choices = [...coding, ...ASSIGN_CHOICES.filter((c) => !coding.includes(c))
  *   quota failover then never moves it). Shown under the list as a switch.
  * @param p.model - For an Antigravity task that has not started: the models to offer, the task's pick ("" = the
  *   default) and the default's family (inbox-models.ts). Shown under the list as "Model".
+ * @param p.codex - For a Codex task that is not running: the task's own `<model>@<effort>` ("" = the settings'). Shown
+ *   under the list as "Model" and "Reasoning".
  */
-export function AssignPicker({ id, current, label, onDone, model, only }: { id: string; current?: AssignTo; label?: string; onDone?: () => void; model?: { list: InboxModel[]; pick: string; auto: ModelFamily }; only?: { on: boolean } }) {
+export function AssignPicker({ id, current, label, onDone, model, only, codex }: { id: string; current?: AssignTo; label?: string; onDone?: () => void; model?: { list: InboxModel[]; pick: string; auto: ModelFamily }; only?: { on: boolean }; codex?: { pick: string } }) {
   const [open, setOpen] = useState(false);
   const [usage, setUsage] = useState<UsageData>();
   useEffect(() => {
@@ -130,6 +134,71 @@ export function AssignPicker({ id, current, label, onDone, model, only }: { id: 
               ))}
             </span>
           )}
+          {codex && current === "codex" && <CodexChoices pick={codex.pick} busy={busy} onPick={(v) => void pickModel(v)} />}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** The model and reasoning chips of one Codex task; each tap saves the whole choice. */
+function CodexChoices({ pick, busy, onPick }: { pick: string; busy: boolean; onPick: (value: string) => void }) {
+  const { model, effort } = codexPickParts(pick);
+  // A model typed through the connector or the chat is not in the list: it still shows as the chosen one.
+  const ids = [...CODEX_MODELS.map((m) => m.id), ...(model && !CODEX_MODELS.some((m) => m.id === model) ? [model] : [])];
+  const chip = (on: boolean, value: string, text: string, key: string, dir?: "ltr") => (
+    <button type="button" key={key} className={`chip-text${on ? " on" : ""}`} aria-pressed={on} disabled={busy} onClick={() => onPick(value)} dir={dir}>
+      {text}
+    </button>
+  );
+  return (
+    <>
+      <span className="assign-models" role="group" aria-label={L("מודל של Codex למשימה הזו", "Codex model for this task")}>
+        <span className="small muted">{L("מודל", "Model")}</span>
+        {chip(!model, codexPickText("", effort), L("לפי ההגדרות", "From Settings"), "")}
+        {ids.map((m) => chip(model === m, codexPickText(m, effort), m, m, "ltr"))}
+      </span>
+      <span className="assign-models" role="group" aria-label={L("רמת החשיבה של Codex למשימה הזו", "Codex reasoning for this task")}>
+        <span className="small muted">{L("חשיבה", "Reasoning")}</span>
+        {chip(!effort, codexPickText(model, ""), L("לפי ההגדרות", "From Settings"), "")}
+        {CODEX_EFFORTS.map((e) => chip(effort === e, codexPickText(model, e), L(...EFFORT_TEXT[e]), e))}
+      </span>
+    </>
+  );
+}
+
+/**
+ * The model on a Codex task's row as a button: tap it to choose this task's model and reasoning (e.g. a stronger one for
+ * one large task); "From Settings" goes back to Settings › Task inbox › Codex.
+ *
+ * @param p.id - The inbox task id.
+ * @param p.pick - The task's own choice ("" = the settings').
+ * @param p.label - What the row shows when the task made no choice (the model it ran on), or null.
+ * @param p.onDone - Called after a change (to load the list again).
+ */
+export function CodexPick({ id, pick, label, onDone }: { id: string; pick: string; label: string | null; onDone?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const save = async (value: string): Promise<void> => {
+    setBusy(true);
+    try {
+      await api(`/api/task-inbox/tasks/${encodeURIComponent(id)}/model`, { method: "PUT", body: { model: value } });
+      toast(value ? L(`ירוץ על ${value}`, `Runs on ${value}`) : L("ירוץ לפי ההגדרות", "Runs as set in Settings"));
+      onDone?.();
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <span className="assign model-pick">
+      <button type="button" className="chip-text tinbox-model" dir="auto" aria-expanded={open} aria-haspopup="true" disabled={busy} title={L("בחר מודל ורמת חשיבה ל-Codex", "Pick Codex's model and reasoning")} onClick={() => setOpen((o) => !o)}>
+        {pick || label || L("מודל לפי ההגדרות", "Model from Settings")} ▾
+      </button>
+      {open && (
+        <span className="assign-list">
+          <CodexChoices pick={pick} busy={busy} onPick={(v) => void save(v)} />
         </span>
       )}
     </span>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CODEX_DEFAULTS, codexRunChoice, codexSettingsOf } from "./codex.js";
+import { CODEX_DEFAULTS, codexPickParts, codexPickText, codexRunChoice, codexSettingsOf } from "./codex.js";
 
 test("codexSettingsOf: off by default, 20 a day; a bad cap or model is cleaned, never trusted", () => {
   assert.deepEqual(codexSettingsOf(undefined), CODEX_DEFAULTS);
@@ -22,4 +22,15 @@ test("codexRunChoice: a task's own model and reasoning over the settings (Sol at
   assert.deepEqual(codexRunChoice("gpt-6-luna", set), { model: "gpt-6-luna", effort: "medium" });
   assert.deepEqual(codexRunChoice("opencode-go/glm-5.3", set), { model: "gpt-6.2-sol", effort: "medium" });
   assert.deepEqual(codexRunChoice("gpt-6.3-astra@ultra", set), { model: "gpt-6.2-sol", effort: "medium" }, "a level KesherAI does not offer is not passed");
+});
+
+test("the task page's model and reasoning chips read and write the task's model field", () => {
+  assert.deepEqual(codexPickParts(undefined), { model: "", effort: "" });
+  assert.deepEqual(codexPickParts("gpt-6.3-astra@high"), { model: "gpt-6.3-astra", effort: "high" });
+  assert.deepEqual(codexPickParts("@low"), { model: "", effort: "low" });
+  assert.deepEqual(codexPickParts("Gemini 3 Pro"), { model: "", effort: "" });
+  assert.equal(codexPickText("gpt-6-luna", ""), "gpt-6-luna");
+  assert.equal(codexPickText("", "high"), "@high");
+  assert.equal(codexPickText("", ""), "");
+  for (const v of ["gpt-6-luna", "gpt-6-luna@low", "@medium", ""]) assert.equal(codexPickText(codexPickParts(v).model, codexPickParts(v).effort), v);
 });

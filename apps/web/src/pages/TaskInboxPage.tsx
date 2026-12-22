@@ -20,7 +20,7 @@ import { LocalAgentNotice } from "../LocalAgentNotice";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { AgentLabelEditor, AgentLabelLines } from "../AgentLabel";
-import { AssignPicker, ModelPick } from "../AssignPicker";
+import { AssignPicker, CodexPick, ModelPick } from "../AssignPicker";
 import { CategoryChip } from "../CategoryChip";
 import { SensitivityChip, SensitivityFilterRow } from "../SensitivityChip";
 import { ChipRow } from "../ui/ChipRow";
@@ -91,6 +91,12 @@ function modelProp(t: InboxTaskSummary, state: InboxSummaryState): { model?: { l
   // Any time it is not running: a failed or put-off task runs again on the model picked here.
   if (t.runBy !== "antigravity" || !["waiting", "queued", "deferred-quota", "failed", "partial"].includes(t.status)) return {};
   return { model: { list: state.models ?? [], pick: t.model ?? "", auto: defaultFamilyFor(t) } };
+}
+
+/** "Model" and "Reasoning" for a Codex task that is not running (the server keeps a running task's choice). */
+function codexProp(t: InboxTaskSummary): { codex?: { pick: string } } {
+  if (t.runBy !== "codex" || !["waiting", "queued", "deferred-quota", "failed", "partial"].includes(t.status)) return {};
+  return { codex: { pick: t.model ?? "" } };
 }
 
 /** The "only this executor" switch of "Who does it": for a task given to an executor that has not started or ended. */
@@ -855,7 +861,7 @@ export const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAss
         {t.failure && t.status !== "done" && t.status !== "running" && <FailureChip f={t.failure} />}
         <RunWidget run={run} />
       </div>
-      <span><span className={`tinbox-ex ${ex.cls}`}>{ex.text}{t.executor === "auto" && <span className="tinbox-auto" title={L("המתזמן בחר", "Picked by the dispatcher")}>{L("אוטו", "auto")}</span>}</span>{modelProp(t, state).model ? <ModelPick id={t.id} label={t.model ?? null} model={modelProp(t, state).model!} onDone={onAssigned} /> : modelLine(t) && <span className="small muted tinbox-model" dir="ltr" title={t.modelFallback}>{modelLine(t)}</span>}{tokenCell(t) && <span className="small muted tinbox-tokens" dir="ltr" title={tokenCell(t)!.title}> · {tokenCell(t)!.text}</span>}</span>
+      <span><span className={`tinbox-ex ${ex.cls}`}>{ex.text}{t.executor === "auto" && <span className="tinbox-auto" title={L("המתזמן בחר", "Picked by the dispatcher")}>{L("אוטו", "auto")}</span>}</span>{modelProp(t, state).model ? <ModelPick id={t.id} label={t.model ?? null} model={modelProp(t, state).model!} onDone={onAssigned} /> : codexProp(t).codex ? <CodexPick id={t.id} pick={codexProp(t).codex!.pick} label={modelLine(t) || null} onDone={onAssigned} /> : modelLine(t) && <span className="small muted tinbox-model" dir="ltr" title={t.modelFallback}>{modelLine(t)}</span>}{tokenCell(t) && <span className="small muted tinbox-tokens" dir="ltr" title={tokenCell(t)!.title}> · {tokenCell(t)!.text}</span>}</span>
       <span><a className={`tinbox-st tinbox-st-link ${st.cls}`} href={statusPillHref(t.id, run?.id)} title={run ? L("פתח את הריצה", "Open the run") : L("פתח את המשימה", "Open the task")}>{st.text}</a></span>
       <span className="tinbox-branch small muted" dir="ltr" title={t.branch}>{t.branch}</span>
       <span className="row tinbox-actions">
@@ -876,7 +882,7 @@ export const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAss
         {t.status === "done" && <button type="button" onClick={copy}>📋 {L("העתק ל-Claude", "Copy for Claude")}</button>}
         {t.runBy === "opus" && t.status === "queued" && <span className="small muted">{L("Claude מריץ", "Claude runs it")}</span>}
         {["running", "needs-approval", "partial", "failed", "deferred-quota", "declined"].includes(t.status) && <button type="button" onClick={open}>{L("פתח", "Open")}</button>}
-        {t.status !== "declined" && t.status !== "skipped" && <AssignPicker id={t.id} current={assignOfExecutor(t.runBy, t.model)} onDone={onAssigned} {...modelProp(t, state)} {...onlyProp(t)} />}
+        {t.status !== "declined" && t.status !== "skipped" && <AssignPicker id={t.id} current={assignOfExecutor(t.runBy, t.model)} onDone={onAssigned} {...modelProp(t, state)} {...codexProp(t)} {...onlyProp(t)} />}
       </span>
     </div>
   );
@@ -1023,7 +1029,7 @@ export function TaskPage({ id, state, act, busy, run, initial }: { id: string; s
         {(t.status === "running" || t.status === "needs-approval") && <button type="button" className="danger" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/stop`)}>■ {L("עצור", "Stop")}</button>}
         {t.status === "done" && <button type="button" onClick={copy}>📋 {L("העתק ל-Claude", "Copy for Claude")}</button>}
         <BuiltButton t={t} busy={busy} act={act} />
-        {t.status !== "declined" && t.status !== "skipped" && <AssignPicker id={t.id} current={assignOfExecutor(t.runBy, t.model)} {...modelProp(t, state)} {...onlyProp(t)} />}
+        {t.status !== "declined" && t.status !== "skipped" && <AssignPicker id={t.id} current={assignOfExecutor(t.runBy, t.model)} {...modelProp(t, state)} {...codexProp(t)} {...onlyProp(t)} />}
       </div>
       <MovedLine t={t} />
       {attempts.length > 0 && (
