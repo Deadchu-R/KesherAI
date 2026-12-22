@@ -6,7 +6,8 @@
       "url": "**/api/speech/tts/hebrew",
       "method": "GET",
       "json": {
-        "engine": "f5",
+        "engine": "kokoro",
+        "kokoro": { "installed": true },
         "f5": {
           "installed": true,
           "loaded": true,
@@ -46,8 +47,8 @@
   "boards": [
     {
       "id": "SpeakSettings",
-      "title": "הגדרות דיבור: בחירת קול (מערכת / מקומי / ענן), קול עברי F5-TTS עם התקנה, והקראה אוטומטית של תשובות",
-      "titleEn": "Speech settings: voice picker (system / local / cloud), F5-TTS Hebrew voice with setup, and automatic answer reading",
+      "title": "הגדרות דיבור: בחירת קול (מערכת / מקומי / ענן), קול עברי (F5-TTS או Kokoro) עם התקנה והערת רישיון, והקראה אוטומטית של תשובות",
+      "titleEn": "Speech settings: voice picker (system / local / cloud), Hebrew voice (F5-TTS or Kokoro) with setup and license note, and automatic answer reading",
       "route": "#/settings/accessibility",
       "viewports": ["desktop", "phone"],
       "height": { "desktop": 720, "phone": 900 },
@@ -55,6 +56,18 @@
       "steps": [
         { "wait": ".hebrew-voice" },
         { "wait": ".tts-auto" }
+      ]
+    },
+    {
+      "id": "SpeakSettingsEn",
+      "title": "הגדרות דיבור באנגלית בטלפון 390 פיקסל: קול עברי Kokoro, הערת רישיון ולחצן ניסוי",
+      "titleEn": "Speech settings in English on a 390 px phone: Kokoro Hebrew voice, license note and try button",
+      "route": "#/settings/accessibility",
+      "viewports": ["phone"],
+      "height": { "phone": 900 },
+      "locale": "en",
+      "steps": [
+        { "wait": ".hebrew-voice" }
       ]
     },
     {
