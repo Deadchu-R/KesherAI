@@ -62,3 +62,16 @@ body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
 
 /* Primary actions on a dialog sit apart from the cancel one (at least 12 px on a phone). */
 @media (max-width: 760px) { .dialog .row, .dialog-actions { gap: var(--sp-3); } }
+
+/* A narrow window on the computer (390 px, a 360 px side pane) gets the same touch sizes as a phone:
+   44 px targets with 8 px between them, 46 px in the bottom bar, 12 px between approve and deny. */
+@media (max-width: 760px) {
+  button, .btn, .button, .bar-btn, .qm-btn, .project-btn { min-height: 44px; min-inline-size: 44px; }
+  .composer button { min-height: 46px; min-inline-size: 46px; }
+  .approval .row, .approval-actions, .tinbox-approve-row { gap: var(--sp-3); }
+  .row, .actions, .toolbar { gap: max(8px, var(--sp-2)); }
+  /* Code and tables in any text block scroll inside themselves, never the page. */
+  pre, table { max-inline-size: 100%; overflow-x: auto; }
+  table { display: block; }
+  body { overflow-x: hidden; }
+}
