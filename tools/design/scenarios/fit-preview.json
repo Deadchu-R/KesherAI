@@ -107,6 +107,58 @@
     { "scroll": ".kv-auto" },
     { "waitMs": 300 }
    ]
+  },
+  {
+   "id": "CalibrateByContext",
+   "title": "מודלים › כיול: טבלה לפי גודל הקשר (0, 16K, 48K) בשני סוגי זיכרון, קריאה וכתיבה בטוקנים לשנייה, עם \"נמדד\" ושם הכרטיס",
+   "titleEn": "Models › Calibrate: a table by context size (0, 16K, 48K) for both memory types, reading and writing in tokens per second, with \"Measured\" and the card name",
+   "route": "#/models",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "height": { "desktop": 760, "phone": 1200 },
+   "mocks": [
+    { "url": "**/api/models/local", "json": [{ "path": "D:/Models/chat/Qwen3.8-27B-Q4_K_M.gguf", "name": "Qwen3.8-27B-Q4_K_M.gguf", "size": 22548578304, "source": "KesherAI", "gguf": true }] },
+    { "url": "**/api/models/calibrate", "method": "GET", "json": { "run": null, "kvType": "f16", "saved": { "Qwen3.8-27B-Q4_K_M.gguf": { "at": "2026-12-20T09:00:00Z", "gpu": "RTX 3090", "kv": "q8_0", "rows": [
+      { "kv": "f16", "depth": 0, "read": 1820, "write": 74 },
+      { "kv": "f16", "depth": 16000, "read": 1490, "write": 66 },
+      { "kv": "f16", "depth": 48000, "read": 980, "write": 52 },
+      { "kv": "q8_0", "depth": 0, "read": 1790, "write": 72 },
+      { "kv": "q8_0", "depth": 16000, "read": 1510, "write": 67 },
+      { "kv": "q8_0", "depth": 48000, "read": 1120, "write": 58 } ] } } } }
+   ],
+   "steps": [
+    { "wait": "button[title*=\"מודד את המודל\"]" },
+    { "click": "button[title*=\"מודד את המודל\"]" },
+    { "wait": ".cal-table" },
+    { "scroll": ".cal-table" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "CalibrateByContextEn",
+   "title": "באנגלית (LTR): \"Depth / Context / Reading / Writing\", \"Tokens per second.\" ו-\"Use 8-bit context\" בטבלת הכיול",
+   "titleEn": "In English (LTR): \"Depth / Context / Reading / Writing\", \"Tokens per second.\" and \"Use 8-bit context\" in the calibration table",
+   "route": "#/models",
+   "viewports": ["desktop", "phone"],
+   "locale": "en",
+   "height": { "desktop": 760, "phone": 1200 },
+   "mocks": [
+    { "url": "**/api/models/local", "json": [{ "path": "D:/Models/chat/Qwen3.8-27B-Q4_K_M.gguf", "name": "Qwen3.8-27B-Q4_K_M.gguf", "size": 22548578304, "source": "KesherAI", "gguf": true }] },
+    { "url": "**/api/models/calibrate", "method": "GET", "json": { "run": null, "kvType": "f16", "saved": { "Qwen3.8-27B-Q4_K_M.gguf": { "at": "2026-12-20T09:00:00Z", "gpu": "RTX 3090", "kv": "q8_0", "rows": [
+      { "kv": "f16", "depth": 0, "read": 1820, "write": 74 },
+      { "kv": "f16", "depth": 16000, "read": 1490, "write": 66 },
+      { "kv": "f16", "depth": 48000, "read": 980, "write": 52 },
+      { "kv": "q8_0", "depth": 0, "read": 1790, "write": 72 },
+      { "kv": "q8_0", "depth": 16000, "read": 1510, "write": 67 },
+      { "kv": "q8_0", "depth": 48000, "read": 1120, "write": 58 } ] } } } }
+   ],
+   "steps": [
+    { "wait": "button[title*=\"Measures this model\"]" },
+    { "click": "button[title*=\"Measures this model\"]" },
+    { "wait": ".cal-table" },
+    { "scroll": ".cal-table" },
+    { "waitMs": 300 }
+   ]
   }
  ]
 }
