@@ -590,7 +590,7 @@ export const KesherConfigSchema = z.object({
    * better chat title after the first message, `tags` topic tags for a saved chat, `query` a long knowledge question
    * rewritten as a short search query. Uses the distill model (above); `perHour` caps the calls (default 30).
    */
-  light: z.object({ on: z.boolean().optional(), tags: z.boolean().optional(), query: z.boolean().optional(), perHour: z.number().int().min(1).max(600).optional() }).optional(),
+  light: z.object({ on: z.boolean().optional(), tags: z.boolean().optional(), query: z.boolean().optional(), perHour: z.number().int().min(1).max(600).optional(), external: z.object({ baseUrl: z.string().url(), model: z.string().min(1).max(200), apiKey: z.string().max(500).optional() }).optional() }).optional(),
   /** Background commands are stopped (newest first) when the computer runs low on memory (background-commands.ts). On unless false. */
   stopOnLowMemory: z.boolean().optional(),
   /**

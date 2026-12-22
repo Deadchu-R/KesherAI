@@ -32,7 +32,7 @@ const MAX_SHARE = 0.5;
 const MAX_LINES = 200;
 
 /** Asks the small local model; undefined when it is not available (then the output passes unchanged). */
-export type DistillAsk = (req: { system: string; user: string; signal: AbortSignal }) => Promise<string | undefined>;
+export type DistillAsk = (req: { system: string; user: string; signal: AbortSignal; maxTokens?: number }) => Promise<string | undefined>;
 
 /** What happened to one output. */
 export type DistillStep = "distilled" | "passed" | "restored";

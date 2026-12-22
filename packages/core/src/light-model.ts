@@ -26,6 +26,9 @@ const SYSTEM: Record<LightKind, string> = {
   query: "Rewrite the user's message as one short web or document search query (at most 12 words), keeping names, numbers and the language of the message. Answer with the query only.",
 };
 
+/** The most tokens the model may answer per job: a title, a few tags or a short query never need more. */
+export const LIGHT_MAX_TOKENS: Record<LightKind, number> = { title: 24, tags: 32, query: 48 };
+
 /** A sliding one-hour ceiling on small-model calls. */
 export class LightCeiling {
   private readonly stamps: number[] = [];
@@ -112,7 +115,7 @@ export async function lightJob(o: { ask: DistillAsk; ceiling: LightCeiling; kind
 export async function lightJob(o: { ask: DistillAsk; ceiling: LightCeiling; kind: LightKind; text: string; signal: AbortSignal }): Promise<string | string[] | undefined> {
   const text = o.text.trim().slice(0, INPUT_CHARS);
   if (!text || !o.ceiling.take()) return undefined;
-  const answer = await o.ask({ system: SYSTEM[o.kind], user: text, signal: o.signal }).catch(() => undefined);
+  const answer = await o.ask({ system: SYSTEM[o.kind], user: text, signal: o.signal, maxTokens: LIGHT_MAX_TOKENS[o.kind] }).catch(() => undefined);
   if (!answer) return undefined;
   if (o.kind === "title") return cleanTitle(answer);
   if (o.kind === "query") return cleanQuery(answer);
@@ -130,6 +133,8 @@ export interface LightSettings {
   query?: boolean;
   /** Calls per hour, all jobs together (default {@link LIGHT_PER_HOUR}). */
   perHour?: number;
+  /** A fast non-reasoning model on an OpenAI-compatible server, used instead of the local one when set. */
+  external?: { baseUrl: string; model: string; apiKey?: string };
 }
 
 /**
@@ -175,7 +180,7 @@ export class LightJobs {
    * @param d.gameRunning - True while a game runs: no model is loaded then, the caller keeps what it has.
    * @param d.now - The clock (tests pass their own).
    */
-  constructor(private readonly d: { ask: () => DistillAsk | undefined; settings: () => LightSettings | undefined; gameRunning: () => boolean | Promise<boolean>; now?: () => number }) {}
+  constructor(private readonly d: { ask: () => DistillAsk | undefined; settings: () => LightSettings | undefined; gameRunning: () => boolean | Promise<boolean>; now?: () => number; external?: (e: NonNullable<LightSettings["external"]>) => DistillAsk }) {}
 
   /**
    * Runs one job when its switch is on, a model is set up, no game runs and the hour's ceiling allows it.
@@ -191,7 +196,8 @@ export class LightJobs {
   /** Implementation of the overloads above. */
   async run(kind: LightKind, text: string, signal: AbortSignal = AbortSignal.timeout(60_000)): Promise<string | string[] | undefined> {
     const s = this.d.settings();
-    const ask = this.d.ask();
+    const ext = s?.external;
+    const ask = ext && this.d.external ? this.d.external(ext) : this.d.ask();
     const skip = (why: LightSkip) => ((this.lastSkip = why), undefined);
     if (!lightSwitchOn(s, kind)) return skip("off");
     if (!ask) return skip("no-model");

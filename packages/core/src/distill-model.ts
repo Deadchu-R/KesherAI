@@ -29,13 +29,14 @@ const CALL_MS = 60_000;
  * @param system - The instructions.
  * @param user - The message.
  * @param signal - Stops it.
+ * @param opts - A cap on the answer tokens (default {@link MAX_TOKENS}) and a model name for a server that needs one.
  * @returns The answer text.
  */
-export async function askEndpoint(e: Endpoint, system: string, user: string, signal: AbortSignal): Promise<string> {
+export async function askEndpoint(e: Endpoint, system: string, user: string, signal: AbortSignal, opts: { maxTokens?: number; model?: string } = {}): Promise<string> {
   const res = await fetch(`${e.baseUrl}/chat/completions`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${e.apiKey}` },
-    body: JSON.stringify({ messages: [{ role: "system", content: system }, { role: "user", content: user }], temperature: 0, max_tokens: MAX_TOKENS, chat_template_kwargs: { enable_thinking: false } }),
+    body: JSON.stringify({ messages: [{ role: "system", content: system }, { role: "user", content: user }], temperature: 0, max_tokens: opts.maxTokens ?? MAX_TOKENS, ...(opts.model ? { model: opts.model } : {}), chat_template_kwargs: { enable_thinking: false } }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(CALL_MS)]),
   });
   if (!res.ok) throw new Error(`The engine answered ${res.status}`);
@@ -64,11 +65,12 @@ export interface OnDemand {
 export function distillAsk(o: { file: () => string | undefined; beside: () => Endpoint | undefined; engine: () => OnDemand; ask?: typeof askEndpoint }): DistillAsk {
   const ask = o.ask ?? askEndpoint;
   let running: { path: string; engine: OnDemand; endpoint: Promise<Endpoint>; users: number } | undefined;
-  return async ({ system, user, signal }) => {
+  return async ({ system, user, signal, maxTokens }) => {
+    const cap = maxTokens ? { maxTokens } : {};
     const file = o.file();
     if (!file) {
       const b = o.beside();
-      return b ? ask(b, system, user, signal) : undefined;
+      return b ? ask(b, system, user, signal, cap) : undefined;
     }
     if (!/\.gguf$/i.test(file) || !existsSync(file)) return undefined;
     // Calls that overlap share one load; the last one out unloads it.
@@ -79,7 +81,7 @@ export function distillAsk(o: { file: () => string | undefined; beside: () => En
     const r = running;
     r.users++;
     try {
-      return await ask(await r.endpoint, system, user, signal);
+      return await ask(await r.endpoint, system, user, signal, cap);
     } finally {
       r.users--;
       if (r.users === 0) {

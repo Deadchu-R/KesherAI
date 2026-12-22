@@ -68,6 +68,7 @@ import { TRAVEL_NOTE } from "./travel/index.js";
 import { READER_NOTE } from "./gemini-reader.js";
 import { USAGE_NOTE } from "./provider-usage-tool.js";
 import { DISK_NOTE } from "./disk-tools.js";
+import { askEndpoint } from "./distill-model.js";
 import { PAST_CHATS_NOTE } from "./past-chat-tools.js";
 
 export { modelTurnFor, onModelSettings, onModelSpeed } from "./model-turn.js";
@@ -184,7 +185,7 @@ export class ConversationManager {
    * The small model's light jobs (light-model.ts): chat titles and tags here, the knowledge search's query rewrite
    * through {@link ConversationManager.rewriteQuery}. Each behind its own switch, one hourly ceiling, never while a game runs.
    */
-  readonly light = new LightJobs({ ask: () => this.deps.distillAsk, settings: () => this.deps.config.light, gameRunning: () => this.deps.gameRunning?.() ?? false });
+  readonly light = new LightJobs({ ask: () => this.deps.distillAsk, settings: () => this.deps.config.light, gameRunning: () => this.deps.gameRunning?.() ?? false, external: (e) => (r) => askEndpoint({ baseUrl: e.baseUrl, apiKey: e.apiKey ?? "" }, r.system, r.user, r.signal, { model: e.model, ...(r.maxTokens ? { maxTokens: r.maxTokens } : {}) }).catch(() => undefined) });
   private readonly router = new ToolRouter({ ask: () => this.deps.routeAsk?.() });
   /** "Auto" as a chat model (auto-model.ts): per message, which of the user's models answers. */
   private readonly auto = new AutoModel({
