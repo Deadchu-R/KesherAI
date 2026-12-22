@@ -1,6 +1,6 @@
 /* global document */
-// The master bus panel (design SoundMasterBus), opened by the "∿" button on the Mix row: three sliders for the bus effects
-// (limiter ceiling, stereo width, chorus) and, under them, the same automation canvas as a track's lane (automation-view.js)
+// The master bus panel (design SoundMasterBus), opened by the "∿" button on the Mix row: four sliders for the bus effects
+// (limiter ceiling and release, stereo width, chorus) and, under them, the same automation canvas as a track's lane (automation-view.js)
 // for the master volume and those three, over the whole mix. The maths is mixer.js (`makeBus`) and automation.js
 // (`cleanBus`); this file only builds the controls. Plain buttons and sliders that wrap and never grow past their box, so it
 // fits 390 px; loaded the first time the panel is opened.
@@ -16,17 +16,18 @@ export const BUS_LANES = [
 /** The sliders: the setting's key, its range and step, how its value reads, and the words. */
 const SLIDERS = [
   { key: "ceilingDb", min: -24, max: 0, step: 0.5, he: "תקרת המגביל", en: "Limiter ceiling", say: (v) => `${v.toFixed(1)} dB` },
+  { key: "releaseMs", min: 10, max: 500, step: 10, he: "שחרור המגביל", en: "Limiter release", say: (v) => `${Math.round(v)} ms` },
   { key: "width", min: 0, max: 200, step: 5, he: "רוחב סטריאו", en: "Stereo width", say: (v) => `${Math.round(v)}%`, scale: 100 },
   { key: "chorus", min: 0, max: 100, step: 5, he: "מקהלה", en: "Chorus", say: (v) => `${Math.round(v)}%`, scale: 100 },
 ];
 
 /**
- * Builds the panel into `host`. The panel owns no data: `h.get()` gives the settings `{ ceilingDb, width, chorus }`,
- * `h.set(patch)` stores a change (the page turns the limiter on when the ceiling moves), `h.lane` is what the automation
+ * Builds the panel into `host`. The panel owns no data: `h.get()` gives the settings `{ ceilingDb, releaseMs, width, chorus }`,
+ * `h.set(patch)` stores a change (the page turns the limiter on when the ceiling or the release moves), `h.lane` is what the automation
  * canvas works on (a track-like object with `auto`, `autoKind`, `autoSel`), `h.setAuto` stores a cleaned `auto`.
  *
  * @param {HTMLElement} host  An empty element.
- * @param {{get: () => {ceilingDb: number, width: number, chorus: number}, set: (patch: object) => void, lane: object, setAuto: (a: object | undefined) => void, length: () => number, view: () => {start: number, perPx: number}, rate: () => number, changed: () => void, mountAutomation: Function, he: boolean, L: (he: string, en: string) => string}} h
+ * @param {{get: () => {ceilingDb: number, releaseMs: number, width: number, chorus: number}, set: (patch: object) => void, lane: object, setAuto: (a: object | undefined) => void, length: () => number, view: () => {start: number, perPx: number}, rate: () => number, changed: () => void, mountAutomation: Function, he: boolean, L: (he: string, en: string) => string}} h
  * @returns {{draw: () => void, sync: () => void}} `draw` repaints the canvas; `sync` re-reads the sliders from `h.get()`.
  */
 export function mountBusPanel(host, h) {

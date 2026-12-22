@@ -10,7 +10,7 @@ test("a project round-trips: sound, tracks with effects and curves, master bus",
   const src = [ramp(50, 2), ramp(50, 3)];
   const same = [ramp(10)];
   const p = {
-    name: "song.wav", rate: 48000, chans: [ramp(100), ramp(100, 0.3)], master: 0.8, limitOn: true, ceilingDb: -3, busWidth: 1.5, busChorus: 0.25,
+    name: "song.wav", rate: 48000, chans: [ramp(100), ramp(100, 0.3)], master: 0.8, limitOn: true, ceilingDb: -3, releaseMs: 200, busWidth: 1.5, busChorus: 0.25,
     busAuto: { master: [{ t: 0, v: 100 }, { t: 90, v: 40, e: "ease" }] },
     layers: [
       { id: 3, name: "Synth", samples, src, fx: ["gate", "chorus"], at: 12, muted: true, solo: false, gain: 1.2, pan: -0.4, auto: { vol: [{ t: 0, v: 100 }] } },
@@ -21,7 +21,7 @@ test("a project round-trips: sound, tracks with effects and curves, master bus",
   const q = unpackProject(bytes);
   assert.equal(q.name, "song.wav");
   assert.equal(q.rate, 48000);
-  assert.deepEqual([q.master, q.limitOn, q.ceilingDb, q.busWidth, q.busChorus], [0.8, true, -3, 1.5, 0.25]);
+  assert.deepEqual([q.master, q.limitOn, q.ceilingDb, q.releaseMs, q.busWidth, q.busChorus], [0.8, true, -3, 200, 1.5, 0.25]);
   assert.deepEqual(q.busAuto, p.busAuto);
   assert.deepEqual(q.chans.map((c: Float32Array) => Array.from(c)), p.chans.map((c) => Array.from(c)));
   assert.equal(q.layers.length, 2);
@@ -72,10 +72,10 @@ test("bad files are refused with a plain message and no big allocation", () => {
 });
 
 test("values from a file are clamped and channels are capped", () => {
-  const q = unpackProject(packProject({ name: "n".repeat(500), rate: 5, chans: [ramp(4)], master: 99, ceilingDb: 5, busWidth: -2, busChorus: 9, layers: [{ id: 1, name: "t", samples: [ramp(4), ramp(4), ramp(4)], at: -9, gain: 50, pan: 7, fx: new Array(100).fill("x".repeat(99)) }] }));
+  const q = unpackProject(packProject({ name: "n".repeat(500), rate: 5, chans: [ramp(4)], master: 99, ceilingDb: 5, releaseMs: 9000, busWidth: -2, busChorus: 9, layers: [{ id: 1, name: "t", samples: [ramp(4), ramp(4), ramp(4)], at: -9, gain: 50, pan: 7, fx: new Array(100).fill("x".repeat(99)) }] }));
   assert.equal(q.name.length, 120);
   assert.equal(q.rate, 8000);
-  assert.deepEqual([q.master, q.ceilingDb, q.busWidth, q.busChorus], [4, 0, 0, 1]);
+  assert.deepEqual([q.master, q.ceilingDb, q.releaseMs, q.busWidth, q.busChorus], [4, 0, 500, 0, 1]);
   const l = q.layers[0];
   assert.equal(q.layers.length, 1);
   assert.deepEqual([l.samples.length, l.at, l.gain, l.pan, l.fx.length, l.fx[0].length], [PROJECT_LIMITS.channels, 0, 4, 1, 32, 40]);

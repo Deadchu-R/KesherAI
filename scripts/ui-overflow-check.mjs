@@ -323,7 +323,7 @@ const SCREENS = [
     await p.locator("#addBtn").first().click({ timeout: 3000 }).catch(() => undefined);
     await p.waitForTimeout(400);
   }, focus: ".am-menu" },
-  // The sound editor's master panel (Mix row "∿"): ceiling / width / chorus sliders and the lane buttons Volume, Ceiling, Width, Chorus over the canvas.
+  // The sound editor's master panel (Mix row "∿"): ceiling / release / width / chorus sliders and the lane buttons Volume, Ceiling, Width, Chorus over the canvas.
   { id: "sound-master-bus", plugin: "sound-editor/ui/editor.html", expect: /(Limiter ceiling|תקרת המגביל)/, label: "Sound editor > Mix: master effects sliders and automation lanes", steps: async (p) => {
     await p.evaluate(() => { const b = document.getElementById("bus"); if (b) b.hidden = false; });
     await p.locator("#busAuto").click({ timeout: 3000 }).catch(() => undefined);

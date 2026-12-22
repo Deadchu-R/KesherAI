@@ -59,12 +59,12 @@
   let master = 1; // the master bus volume (mixer.js): one level for the whole mix, before the clip
   let limitOn = false; // the master limiter (mixer.js makeLimiter): off until the Limiter box is ticked
   /** The limiter's settings for mixer.js (same for the player, the meter and the export), or null when it is off. */
-  let ceilingDb = -1, busWidth = 1, busChorus = 0; // the master bus effects' sliders (bus-panel.js): limiter ceiling dB, stereo width factor, chorus mix
+  let ceilingDb = -1, releaseMs = 80, busWidth = 1, busChorus = 0; // the master bus effects' sliders (bus-panel.js): limiter ceiling dB and release ms, stereo width factor, chorus mix
   const busLane = { auto: undefined, at: 0, samples: [], autoKind: "master", autoSel: -1 }; // what the master panel's automation canvas edits (`auto` = the lanes of mixer.js makeBus)
   const limitSet = () => {
     const au = busLane.auto, ceil = !!au?.ceiling?.length;
     return limitOn || ceil || busWidth !== 1 || busChorus > 0 || au
-      ? { rate, limiter: limitOn || ceil, ceilingDb, releaseMs: 80, width: busWidth, chorus: busChorus, ...(au ? { auto: au } : {}) }
+      ? { rate, limiter: limitOn || ceil, ceilingDb, releaseMs, width: busWidth, chorus: busChorus, ...(au ? { auto: au } : {}) }
       : null;
   };
   /** The sound with its tracks mixed in (what is played and exported); the maths is in mixer.js. */
@@ -1063,7 +1063,7 @@
   async function saveProjectFile() {
     if (!length()) return msg(T("projEmpty", "Nothing to save yet"), true);
     const P = await import("./project.js");
-    const bytes = P.packProject({ name, rate, chans, master, limitOn, ceilingDb, busWidth, busChorus, busAuto: busLane.auto, layers });
+    const bytes = P.packProject({ name, rate, chans, master, limitOn, ceilingDb, releaseMs, busWidth, busChorus, busAuto: busLane.auto, layers });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
     a.download = `${name.replace(/\.[^.]+$/, "") || "sound"}.ksnd`;
@@ -1087,7 +1087,7 @@
       layers = p.layers.map((l) => ({ ...l, auto: window.KAuto.cleanAuto(l.auto, l.samples[0]?.length ?? 0) }));
       for (const l of layers) if (!l.auto || !Object.keys(l.auto).length) delete l.auto;
       nextLayer = layers.reduce((m, l) => Math.max(m, l.id + 1), 1);
-      master = p.master; limitOn = p.limitOn; ceilingDb = p.ceilingDb; busWidth = p.busWidth; busChorus = p.busChorus;
+      master = p.master; limitOn = p.limitOn; ceilingDb = p.ceilingDb; releaseMs = p.releaseMs; busWidth = p.busWidth; busChorus = p.busChorus;
       busLane.auto = window.KAuto.cleanBus(p.busAuto, window.KMixer.mixLength(chans, layers));
       $("busVol").value = String(Math.round(master * 100));
       $("busLim").checked = limitOn;
@@ -1417,7 +1417,7 @@
     gr.hidden = reset || !limitOn || grDb > -0.1;
     if (!gr.hidden) gr.textContent = he ? HE.busGr(Math.abs(grDb).toFixed(1)) : `Limiter −${Math.abs(grDb).toFixed(1)} dB`;
   }
-  $("busAuto").title = TT("busAutoT", "Master effects (ceiling, width, chorus) and automation of the whole mix");
+  $("busAuto").title = TT("busAutoT", "Master effects (ceiling, release, width, chorus) and automation of the whole mix");
   let busPanel = null; // bus-panel.js, loaded the first time the "∿" button on the Mix row is pressed
   $("busAuto").onclick = () => {
     const host = $("busPanel"), open = host.hidden;
@@ -1426,9 +1426,10 @@
     if (!open || busPanel) return;
     void Promise.all([import("./bus-panel.js"), import("./automation-view.js")]).then(([bp, av]) => {
       busPanel = bp.mountBusPanel(host, {
-        get: () => ({ ceilingDb, width: busWidth, chorus: busChorus }),
+        get: () => ({ ceilingDb, releaseMs, width: busWidth, chorus: busChorus }),
         set: (p) => {
           if (p.ceilingDb !== undefined) { ceilingDb = p.ceilingDb; limitOn = true; $("busLim").checked = true; }
+          if (p.releaseMs !== undefined) { releaseMs = p.releaseMs; limitOn = true; $("busLim").checked = true; }
           if (p.width !== undefined) busWidth = p.width;
           if (p.chorus !== undefined) busChorus = p.chorus;
           liveMix = null; busUpdate();

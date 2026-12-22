@@ -19,7 +19,7 @@ const int = (v, lo, hi, d) => Math.round(num(v, lo, hi, d));
 /**
  * Writes a project.
  *
- * @param p - `{ name, rate, chans: Float32Array[], master, limitOn, ceilingDb, busWidth, busChorus, busAuto, layers }`; a layer is
+ * @param p - `{ name, rate, chans: Float32Array[], master, limitOn, ceilingDb, releaseMs, busWidth, busChorus, busAuto, layers }`; a layer is
  *   `{ id, name, samples: Float32Array[], src?: Float32Array[], fx?: string[], at, muted, solo, gain, pan, auto }`. A layer's
  *   `src` (its sound before the effects) is saved only when it is not the same arrays as `samples`.
  * @returns The file's bytes.
@@ -29,7 +29,7 @@ export function packProject(p) {
   const chans = cap(p.chans);
   const head = {
     v: 1, name: txt(p.name, 120), rate: int(p.rate, RATE_MIN, RATE_MAX, 44100), channels: chans.length, length: chans[0]?.length ?? 0,
-    master: num(p.master, 0, 4, 1), limitOn: !!p.limitOn, ceilingDb: num(p.ceilingDb, -24, 0, -1), busWidth: num(p.busWidth, 0, 2, 1), busChorus: num(p.busChorus, 0, 1, 0),
+    master: num(p.master, 0, 4, 1), limitOn: !!p.limitOn, ceilingDb: num(p.ceilingDb, -24, 0, -1), releaseMs: num(p.releaseMs, 10, 500, 80), busWidth: num(p.busWidth, 0, 2, 1), busChorus: num(p.busChorus, 0, 1, 0),
     ...(p.busAuto ? { busAuto: p.busAuto } : {}),
     layers: (p.layers ?? []).slice(0, PROJECT_LIMITS.tracks).map((l) => {
       const same = !l.src || l.src === l.samples || (l.src[0] === l.samples[0]);
@@ -96,7 +96,7 @@ export function unpackProject(bytes) {
   });
   return {
     name: txt(h.name, 120) || "sound", rate: int(h.rate, RATE_MIN, RATE_MAX, 44100), chans, layers,
-    master: num(h.master, 0, 4, 1), limitOn: !!h.limitOn, ceilingDb: num(h.ceilingDb, -24, 0, -1), busWidth: num(h.busWidth, 0, 2, 1), busChorus: num(h.busChorus, 0, 1, 0),
+    master: num(h.master, 0, 4, 1), limitOn: !!h.limitOn, ceilingDb: num(h.ceilingDb, -24, 0, -1), releaseMs: num(h.releaseMs, 10, 500, 80), busWidth: num(h.busWidth, 0, 2, 1), busChorus: num(h.busChorus, 0, 1, 0),
     ...(h.busAuto && typeof h.busAuto === "object" ? { busAuto: h.busAuto } : {}),
   };
 }
