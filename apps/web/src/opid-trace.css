@@ -1,0 +1,9 @@
+/* The merged trace of an operation id in the chat (OpidTraceCard.tsx). Never wider than 560 px; long lines wrap. */
+.ot-card { max-width: 560px; width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--border, #8884); border-radius: 10px; }
+.ot-head { margin: 0 0 6px; overflow-wrap: anywhere; }
+.ot-lines { list-style: none; margin: 0; padding: 0; font-family: ui-monospace, monospace; font-size: 12px; }
+.ot-line { padding: 2px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ot-error { color: var(--danger, #c0392b); }
+.ot-warn { color: var(--warn, #b7791f); }
+.ot-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ot-actions button, .ot-actions a { min-height: 44px; display: inline-flex; align-items: center; padding: 0 14px; }
