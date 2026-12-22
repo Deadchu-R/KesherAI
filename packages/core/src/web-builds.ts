@@ -182,9 +182,12 @@ export function buildHeaders(threads: boolean): Record<string, string> {
  *
  * @param id - The build id.
  * @param lang - "he" or "en".
+ * @param threads - The build needs SharedArrayBuffer: the page checks `crossOriginIsolated` and says so if it is off.
  */
-export function playerPage(id: string, lang: "he" | "en"): string {
+export function playerPage(id: string, lang: "he" | "en", threads = false): string {
   const he = lang === "he";
+  const insecure = he ? "הדף לא נפתח ב-HTTPS, ייתכן שהמשחק לא יעבוד. פתחו דרך כתובת Tailscale או ה-hub." : "This page is not on HTTPS, so the game may not work. Open it through the Tailscale or hub address.";
+  const notIsolated = he ? "הדפדפן לא מפעיל בידוד בין-אתרים (crossOriginIsolated), משחק עם threads לא יעבוד." : "The browser did not turn on cross-origin isolation (crossOriginIsolated); a threaded game will not run.";
   const back = he ? "חזרה" : "Back";
   const reload = he ? "טען מחדש" : "Reload";
   return `<!doctype html>
@@ -198,6 +201,7 @@ export function playerPage(id: string, lang: "he" | "en"): string {
   iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
   .bar { position: fixed; top: max(8px, env(safe-area-inset-top)); inset-inline-start: 8px; display: flex; gap: 6px; z-index: 2; opacity: .55; }
   .bar:hover, .bar:focus-within { opacity: 1; }
+  #warn { position: fixed; inset-inline: 8px; bottom: max(8px, env(safe-area-inset-bottom)); z-index: 3; padding: 10px 14px; border-radius: 12px; background: #7a1f1fe6; color: #fff; font: 14px system-ui, sans-serif; }
   button { min-width: 44px; min-height: 44px; border: 0; border-radius: 22px; padding: 0 14px; background: #000a; color: #fff; font: 15px system-ui, sans-serif; }
 </style>
 </head>
@@ -211,6 +215,13 @@ export function playerPage(id: string, lang: "he" | "en"): string {
   // The game origin has no home page: back goes to the app's page that opened this one, else the tab closes.
   document.getElementById("back").onclick = () => { if (history.length > 1) history.back(); else window.close(); };
   document.getElementById("reload").onclick = () => { document.getElementById("game").contentWindow.location.reload(); };
+  // Self-check: HTTPS (secure context) and, for threaded builds, cross-origin isolation.
+  (() => {
+    const msg = !window.isSecureContext ? ${JSON.stringify(insecure)} : (${threads} && !window.crossOriginIsolated) ? ${JSON.stringify(notIsolated)} : "";
+    if (!msg) return;
+    const d = document.createElement("div"); d.id = "warn"; d.setAttribute("role", "alert"); d.textContent = msg;
+    d.onclick = () => d.remove(); document.body.appendChild(d);
+  })();
 </script>
 </body>
 </html>
