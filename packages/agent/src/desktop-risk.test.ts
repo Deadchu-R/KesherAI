@@ -131,6 +131,16 @@ test("policy files: file tools always ask, never always-allowed", () => {
 });
 
 test("a blocked step is never approved from the watch, even at MEDIUM", () => {
+  const bound = new ApprovalNonces(60_000, () => 0);
+  const call = { tool: "click", args: { x: 1, y: 2 }, window: "Notepad" };
+  const ok = bound.issue({ level: "LOW", blocked: false }, call);
+  assert.equal(bound.consume(ok.nonce, { window: "Notepad", args: { y: 2, x: 1 }, tool: "click" }), "ok");
+  assert.equal(bound.consume(ok.nonce, call), "replayed");
+  const moved = bound.issue({ level: "LOW", blocked: false }, call);
+  assert.equal(bound.consume(moved.nonce, { ...call, window: "Bank" }), "changed");
+  const edited = bound.issue({ level: "LOW", blocked: false }, call);
+  assert.equal(bound.consume(edited.nonce, { ...call, args: { x: 9, y: 2 } }), "changed");
+  assert.equal(bound.consume(edited.nonce, call), "replayed");
   const nonces = new ApprovalNonces(60_000, () => 0);
   const n = nonces.issue({ level: "MEDIUM", blocked: true });
   assert.equal(nonces.route(n.nonce), "desktop");
