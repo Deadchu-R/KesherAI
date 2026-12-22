@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import type { KesherServices } from "../services.js";
 import { findGameProjects, type GameProject } from "../game-projects.js";
 import { suggestHeavyDir } from "../heavy-folder.js";
-import { isLocalRequest } from "../auth.js";
+import { isLocalRequest, pairedDeviceOf } from "../auth.js";
 import { sameFolder } from "../unity-cli.js";
 import { editorOpen, runningUnity } from "../unity-running.js";
 import { buildScorecard, NightBuilds, NightStore, projectKey, projectSlug, readSettings, type NightSettings, type NightPlatform, trimLog } from "../night-build.js";
@@ -13,8 +13,8 @@ import { gitChanges, platformsFor, unityRunner, unrealEditorOpenOn, unrealRunner
 
 /**
  * Night builds of game projects (night-build.ts): the setting per project, what waits or runs, the last builds and the
- * morning scorecard, and a build's log trimmed to its errors. From the phone only the on/off and smoke switches and
- * viewing work (and only for projects found on the computer): the time and platforms are changed on the computer.
+ * morning scorecard, APK download, and a build's log trimmed to its errors. The phone can change the on/off and
+ * smoke switches for projects found on the computer. The time and platforms are changed on the computer.
  *
  * @param app - Fastify instance.
  * @param s - Services.
@@ -47,7 +47,7 @@ export async function nightBuildRoutes(app: FastifyInstance, s: KesherServices):
     },
     changes: gitChanges,
     outDir: (name, project, id) => join(heavy(), projectSlug(name, project), id),
-    notify: (card, note) => s.notifier.send({ ...note, path: "#/games?night=1", tags: [card.failed ? "x" : "white_check_mark"], priority: card.failed ? 4 : 3 }),
+    notify: (card, note) => s.notifier.send({ ...note, phone: true, path: "#/games?night=1", tags: [card.failed ? "x" : "white_check_mark"], priority: card.failed ? 4 : 3 }),
     active: () => Object.keys(s.conversations.activity()).length > 0,
   });
   nb.start();
@@ -93,16 +93,15 @@ export async function nightBuildRoutes(app: FastifyInstance, s: KesherServices):
   });
 
   /**
-   * Serves the APK of a night build for install over local Wi-Fi/hub. The phone opens this link from the scorecard;
-   * the browser triggers the install prompt on Android. Only local requests are allowed.
+   * Serves the APK of a night build to this computer and to paired devices on Wi-Fi or through the hub.
    */
   app.get<{ Params: { id: string } }>("/api/games/night/:id/apk", async (req, reply) => {
-    if (!isLocalRequest(req)) return reply.code(403).send({ error: "Local only." });
+    if (!isLocalRequest(req) && !pairedDeviceOf(req)) return reply.code(403).send({ error: "נדרש מכשיר מקושר / A paired device is required." });
     const r = (await store.results()).find((x) => x.id === req.params.id);
-    if (!r || !r.apkPath) return reply.code(404).send({ error: "No APK for this build." });
+    if (!r?.ok || r.platform !== "android" || !r.apkPath) return reply.code(404).send({ error: "אין APK לבנייה הזאת / No APK for this build." });
     const st = await stat(r.apkPath).catch(() => undefined);
-    if (!st || !st.isFile()) return reply.code(404).send({ error: "APK file missing." });
+    if (!st || !st.isFile()) return reply.code(404).send({ error: "קובץ ה-APK חסר / APK file missing." });
     const name = `${r.name}-${r.slot}.apk`.replace(/[^\w.-]+/g, "_");
-    return reply.header("content-length", st.size).header("content-disposition", `attachment; filename="${name}"`).type("application/vnd.android.package-archive").send(createReadStream(r.apkPath));
+    return reply.header("cache-control", "private, no-store").header("content-length", st.size).header("content-disposition", `attachment; filename="${name}"`).type("application/vnd.android.package-archive").send(createReadStream(r.apkPath));
   });
 }

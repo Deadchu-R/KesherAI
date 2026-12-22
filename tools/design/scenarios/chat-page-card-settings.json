@@ -247,6 +247,7 @@
    "title": "עמוד של המחשב בצ'אט: במחשב נפתח העמוד (משחקים), בטלפון כרטיס קטן שאומר מה זה ו\"פתח במחשב\"",
    "titleEn": "A PC page in chat: the page itself on the PC (Games), a small card on the phone saying what it is and \"Open on the PC\"",
    "route": "#/c/c24",
+   "mocks": [{"url": "**/api/games/night", "json": {"projects": [], "card": {"night": "2026-12-22", "rows": [{"id": "android-build", "platform": "android", "name": "AutoShooter", "engine": "unreal", "durationMs": 1380000, "ok": true, "warnings": 0, "errors": 0, "changes": [], "apkAvailable": true}], "passed": 1, "failed": 0}}}],
    "viewports": [
     "desktop",
     "phone"

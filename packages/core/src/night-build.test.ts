@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildScorecard, countIssues, dueSlot, holdReason, KEEP_BUILDS, NightBuilds, NightStore, readSettings, scorecardNote, trimLog, type IdleState, type NightResult, type NightRequest } from "./night-build.js";
+import { buildScorecard, countIssues, dueSlot, holdReason, KEEP_BUILDS, NightBuilds, NightStore, readSettings, scorecardNote, trimLog, type IdleState, type NightPlatform, type NightResult, type NightRequest, type Scorecard } from "./night-build.js";
 
 const idle: IdleState = { chats: 0, selfWork: false, downloads: 0, updating: false, editorOpen: false };
 const at = (h: number, m = 0, day = 22) => new Date(2026, 10, day, h, m);
@@ -77,26 +77,48 @@ test("store keeps the last seven builds per project and removes the rest", async
   }
 });
 
-async function loop(o: { now: Date; idle?: IdleState; active?: boolean; ok?: boolean; enabled?: boolean }) {
+async function loop(o: { now: Date; idle?: IdleState; active?: boolean; ok?: boolean; enabled?: boolean; platform?: NightPlatform }) {
   const dir = await mkdtemp(join(tmpdir(), "kesher-night-"));
   const store = new NightStore(join(dir, "s.json"));
-  if (o.enabled !== false) await store.setSettings("/p/a", { enabled: true, time: "02:00", platforms: ["windows"], smoke: true });
+  if (o.enabled !== false) await store.setSettings("/p/a", { enabled: true, time: "02:00", platforms: [o.platform ?? "windows"], smoke: true });
   const runs: NightRequest[] = [];
   const sent: string[] = [];
+  const cards: Scorecard[] = [];
   let clock = o.now;
   const nb = new NightBuilds({
     store,
-    runner: async (r) => { runs.push(r); clock = new Date(clock.getTime() + 41 * 60_000); return o.ok === false ? { ok: false, log: "a.cpp(1): error C1: x" } : { ok: true, log: "warning W1\nok", sizeBytes: 5 * 1024 ** 2, smoke: { ok: true, note: "up" } }; },
+    runner: async (r) => {
+      runs.push(r);
+      clock = new Date(clock.getTime() + 41 * 60_000);
+      if (o.ok === false) return { ok: false, log: "a.cpp(1): error C1: x" };
+      if (r.platform === "android") return { ok: true, log: "ok", apkPath: join(r.outDir, "game.apk") };
+      return { ok: true, log: "warning W1\nok", sizeBytes: 5 * 1024 ** 2, smoke: { ok: true, note: "up" } };
+    },
     projects: async () => [{ kind: "unreal", name: "A", path: "/p/a" }],
     idle: async () => o.idle ?? idle,
     changes: async () => ({ head: "h".repeat(40), lines: ["abc1234 fix jump"] }),
     outDir: (n, _p, id) => join(dir, n, id),
-    notify: (_c, n) => void sent.push(n.title),
+    notify: (c, n) => { cards.push(c); sent.push(n.title); },
     active: () => o.active ?? false,
     now: () => clock,
   });
-  return { nb, store, runs, sent, done: () => rm(dir, { recursive: true, force: true }) };
+  return { nb, store, runs, sent, cards, done: () => rm(dir, { recursive: true, force: true }) };
 }
+
+test("loop: keeps the Android APK and offers it in the morning scorecard", async () => {
+  const t = await loop({ now: at(2, 5), platform: "android" });
+  try {
+    await t.nb.tick();
+    const [result] = await t.store.results();
+    assert.equal(result?.apkPath, join(t.runs[0]!.outDir, "game.apk"));
+    assert.equal(await t.nb.report(at(7)), true);
+    const row = t.cards[0]!.rows[0]!;
+    assert.equal(row.apkAvailable, true);
+    assert.equal("apkPath" in row, false);
+  } finally {
+    await t.done();
+  }
+});
 
 test("loop: builds at the set time when idle, keeps the result, holds the scorecard until 07:00", async () => {
   const t = await loop({ now: at(2, 5) });

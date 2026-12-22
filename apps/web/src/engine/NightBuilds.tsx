@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { api, isRemote } from "../api";
-import { getLocale, he$ } from "../i18n";
+import { api, appHome, isRemote, withToken } from "../api";
+import { getLocale, he$, t } from "../i18n";
 import { toast } from "../library";
 import { sizeText } from "./GameCheckpoints";
 import { startPolling } from "../poll";
@@ -37,6 +37,7 @@ interface NightProject {
 
 /** One row of the morning scorecard. */
 interface ScoreRow extends Omit<NightBuild, "slot" | "startedAt"> {
+  apkAvailable?: boolean;
   project: string;
   name: string;
   engine: string;
@@ -53,14 +54,15 @@ const minutes = (ms: number) => {
  * Night builds on the Games page (RESEARCH_LOG 2026-11-21, c-20261121-38 Part D idea 6): the morning scorecard of the
  * last night (one row per project and platform: passed or failed, time, size, warnings, smoke test, what changed since
  * the last build; a failure opens its log cut down to the errors) and, per project, the setting: on or off (off by
- * default), the time, the platforms this computer can build and the smoke test. From the phone only the two switches
- * and viewing work; the time and platforms are changed on the computer.
+ * default), the time, the platforms this computer can build and the smoke test. The phone can download APKs
+ * and use the two switches. The time and platforms are changed on the computer.
  */
 export function NightBuilds() {
   const [data, setData] = useState<{ projects: NightProject[]; card?: { night: string; rows: ScoreRow[]; passed: number; failed: number } } | null>(null);
   const [log, setLog] = useState<{ id: string; text: string; errors: boolean; full: boolean } | null>(null);
   const [open, setOpen] = useState("");
   const remote = isRemote();
+  const inApp = !!appHome();
   const load = () => void api<NonNullable<typeof data>>("/api/games/night").then(setData, (e: Error) => toast(e.message));
   useEffect(() => {
     load();
@@ -71,7 +73,7 @@ export function NightBuilds() {
     void api("/api/games/night", { method: "PUT", body: { project: p.path, ...patch } }).then(load, (e: Error) => toast(e.message));
   const showLog = (id: string, full = false) =>
     void api<{ text: string; errors: boolean }>(`/api/games/night/${encodeURIComponent(id)}/log${full ? "?full=1" : ""}`).then((r) => setLog({ id, full, ...r }), (e: Error) => toast(e.message));
-  if (!data?.projects.length) return null;
+  if (!data || (!data.card && !data.projects.length)) return null;
   const card = data.card;
   return (
     <section className="card games-night" aria-label={L("בניית לילה", "Night build")}>
@@ -93,6 +95,9 @@ export function NightBuilds() {
                   {r.smoke && <span className={`games-chip ${r.smoke.ok ? "" : "bad"}`}>{L("בדיקת עשן", "Smoke")} {r.smoke.ok ? "✓" : "✕"}</span>}
                 </span>
               </button>
+              {r.apkAvailable && (
+                <a className="button small" href={withToken(`/api/games/night/${encodeURIComponent(r.id)}/apk${inApp ? "?kesher-external=1" : ""}`)} download={inApp ? undefined : true} referrerPolicy="no-referrer">{t("downloadApk")}</a>
+              )}
               {open === r.id && (
                 <div className="games-cp-body">
                   {r.smoke && <p className="muted small games-sub" dir="auto">{r.smoke.note}</p>}

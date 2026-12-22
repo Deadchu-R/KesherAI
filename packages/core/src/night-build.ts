@@ -212,11 +212,11 @@ export interface ScoreRow {
   errors: number;
   smoke?: { ok: boolean; note: string };
   changes: string[];
-      /** The APK file path when the build produced one (Android). */
-      apkPath?: string;
-      /** The APK was installed on the phone after a successful Android build. */
-      phoneInstalled?: boolean;
-    }
+  /** Whether the Android build has a recorded APK for download. */
+  apkAvailable?: boolean;
+  /** The APK was installed on the phone after a successful Android build. */
+  phoneInstalled?: boolean;
+}
 
 /** The morning scorecard. */
 export interface Scorecard {
@@ -237,7 +237,7 @@ export function buildScorecard(results: readonly NightResult[]): Scorecard | und
   const latest = new Map<string, NightResult>();
   for (const r of [...results].sort((a, b) => a.startedAt.localeCompare(b.startedAt))) latest.set(`${r.project}\u0000${r.platform}`, r);
   const rows = [...latest.values()]
-    .map((r): ScoreRow => ({ id: r.id, project: r.project, name: r.name, engine: r.engine, platform: r.platform, ok: r.ok && r.smoke?.ok !== false, durationMs: r.durationMs, ...(r.sizeBytes !== undefined ? { sizeBytes: r.sizeBytes } : {}), warnings: r.warnings, errors: r.errors, ...(r.smoke ? { smoke: r.smoke } : {}), changes: r.changes, ...(r.apkPath !== undefined ? { apkPath: r.apkPath } : {}), ...(r.phoneInstalled !== undefined ? { phoneInstalled: r.phoneInstalled } : {}) }))
+    .map((r): ScoreRow => ({ id: r.id, project: r.project, name: r.name, engine: r.engine, platform: r.platform, ok: r.ok && r.smoke?.ok !== false, durationMs: r.durationMs, ...(r.sizeBytes !== undefined ? { sizeBytes: r.sizeBytes } : {}), warnings: r.warnings, errors: r.errors, ...(r.smoke ? { smoke: r.smoke } : {}), changes: r.changes, ...(r.ok && r.platform === "android" && r.apkPath ? { apkAvailable: true } : {}), ...(r.phoneInstalled !== undefined ? { phoneInstalled: r.phoneInstalled } : {}) }))
     .sort((a, b) => Number(a.ok) - Number(b.ok) || a.name.localeCompare(b.name));
   if (!rows.length) return undefined;
   const night = [...latest.values()].map((r) => r.slot).sort().pop()!;
@@ -503,6 +503,7 @@ export class NightBuilds {
         ok: out.ok, ...(out.sizeBytes !== undefined ? { sizeBytes: out.sizeBytes } : {}),
         warnings, errors, ...(out.smoke ? { smoke: out.smoke } : {}),
         ...(ch.head ? { commit: ch.head } : {}), changes: ch.lines, logFile, ...(out.ok ? { outputDir: outDir } : {}),
+        ...(out.ok && platform === "android" && out.apkPath ? { apkPath: out.apkPath } : {}),
       });
       if (!out.ok) await rm(outDir, { recursive: true, force: true }).catch(() => undefined);
     }

@@ -441,6 +441,15 @@
  ],
  "boards": [
   {
+   "id": "GamesNightApk",
+   "title": "הורדת APK מסיכום בניית הלילה",
+   "titleEn": "Download an APK from the night-build scorecard",
+   "route": "#/games?night=1",
+   "viewports": ["desktop", "phone"],
+   "mocks": [{"url": "**/api/games/night", "json": {"projects": [], "card": {"night": "2026-12-22", "rows": [{"id": "android-build", "platform": "android", "name": "AutoShooter", "engine": "unreal", "durationMs": 1380000, "ok": true, "warnings": 0, "errors": 0, "changes": [], "apkAvailable": true}], "passed": 1, "failed": 0}}}],
+   "steps": [{"wait": ".games-night a[download]"}]
+  },
+  {
    "id": "GamesProjects",
    "title": "משחקים: הפרויקטים, נקודות שמירה ומפקח",
    "route": "#/games",
