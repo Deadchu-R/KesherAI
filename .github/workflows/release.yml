@@ -143,6 +143,7 @@ jobs:
       # tests run in kesherd.yml. A problem here never stops a release: the service is off by default, and without the
       # file the app says "kesherd: not running". Only a program that starts on this runner is packed: otherwise the
       # file is removed and the run shows a warning.
+      # Linux: a static musl build, so it also starts on systems with an older glibc than the runner's.
       - name: Build the background service (kesherd)
         continue-on-error: true
         timeout-minutes: 15
@@ -154,8 +155,18 @@ jobs:
           EXE=kesherd; if [ "$RUNNER_OS" = "Windows" ]; then EXE=kesherd.exe; fi
           OUT="apps/desktop/kesherd/$EXE"
           trap 'rm -f "$OUT"; echo "::warning title=kesherd is not in this installer::Building or checking kesherd failed on $RUNNER_OS."' ERR
+          BUILT=apps/kesherd/target/release
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            # musl-gcc compiles the bundled SQLite against musl.
+            sudo apt-get install -y musl-tools || { sudo apt-get update; sudo apt-get install -y musl-tools; }
+            rustup target add x86_64-unknown-linux-musl
+            export CARGO_BUILD_TARGET=x86_64-unknown-linux-musl
+            BUILT="apps/kesherd/target/$CARGO_BUILD_TARGET/release"
+          fi
           cargo build --locked --release --manifest-path apps/kesherd/Cargo.toml
-          cp "apps/kesherd/target/release/$EXE" "$OUT"
+          cp "$BUILT/$EXE" "$OUT"
+          # Linux: the packed copy loads no shared library.
+          if [ "$RUNNER_OS" = "Linux" ] && readelf -d "$OUT" | grep -q '(NEEDED)'; then false; fi
           # The packed copy starts and speaks this version's contract.
           "$OUT" --print-spec > "$RUNNER_TEMP/kesherd-spec.json"
           cmp "$RUNNER_TEMP/kesherd-spec.json" apps/kesherd/rpc-v1.json

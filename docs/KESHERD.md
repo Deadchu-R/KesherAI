@@ -173,16 +173,17 @@ x64, into `apps/desktop/kesherd/`, and `extraResources` in `apps/desktop/package
 - **Windows updates:** when the app was ended by force, kesherd stays running and keeps `kesherd.exe` in use. So the
   installer and the uninstaller first close the app, then end this user's `kesherd.exe` (`customCheckAppRunning` in
   `apps/desktop/build/installer.nsh`). This goes by the program's name, so it also ends one started by hand.
-- **Linux:** built on the runner's Ubuntu, so it needs that system's glibc: 2.39 today (Ubuntu 24.04, Debian 13).
-  On an older system it does not start; the rest of the app is not affected.
+- **Linux:** a static musl build (`x86_64-unknown-linux-musl`; the step installs `musl-tools`, whose `musl-gcc`
+  compiles the bundled SQLite), so it needs no glibc and also starts on older systems. The step packs it only when it
+  loads no shared library. This is about kesherd only, not what the rest of the app needs. The tests in `kesherd.yml`
+  still run on the glibc build.
 - **macOS:** the release has no macOS build now. The step has no system condition, so it also runs if one comes back.
 
 ## What is left
 1. More in the saved state, as areas move into kesherd (the first slice holds only the launcher's totals).
 2. A check on a real installer: `resources/kesherd/` is there and the setting starts it (Windows and Linux), and on Windows an update
    goes through while a leftover `kesherd.exe` runs.
-3. A Linux build for systems with an older glibc (an older build system or a static musl build).
-4. Moving more work into kesherd one area at a time (done: the folder search, the worktree list, the agent's code search and the Changes panel's git state; then the server, the agent, the engines, tasks, storage, hub links).
+3. Moving more work into kesherd one area at a time (done: the folder search, the worktree list, the agent's code search and the Changes panel's git state; then the server, the agent, the engines, tasks, storage, hub links).
 
 ## How to run
 ```sh
