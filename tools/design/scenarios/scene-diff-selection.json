@@ -1,0 +1,413 @@
+{
+ "group": "משחקים · Games",
+ "now": "2026-11-21T10:05:00Z",
+ "mocks": [
+  {
+   "url": "**/api/conversations/sd4",
+   "json": {
+    "id": "sd4",
+    "projectId": null,
+    "title": "?????? ????",
+    "kind": "chat",
+    "modelId": "qwen3-8b",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "20m"
+    },
+    "updatedAt": {
+     "$ago": "1m"
+    },
+    "messageCount": 3,
+    "session": {
+     "id": "sd4",
+     "status": "waiting",
+     "modelId": "qwen3-8b",
+     "mode": "ask",
+     "pendingApprovals": [
+      "r1"
+     ],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "4m"
+      },
+      "type": "user",
+      "text": "תזיז את השומר ליד הדלת ותוסיף מפתח בכניסה"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "אלה השינויים בכניסה. אפשר לבחור את השומר ב-Unity לפני האישור."
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "1m"
+      },
+      "type": "approval_request",
+      "requestId": "r1",
+      "callId": "k1",
+      "name": "unity_modify_scene",
+      "input": {
+       "changes": []
+      },
+      "preview": "Unity scene: 1 changed, 1 added\n~ Entrance/Guard\n    position: (3, 0, 8) → (6.5, 0, 11.25)\n+ Entrance/Door/KeyPickup (Sphere)\n    position: (1, 0.5, 2)\n<!--kesher-scene {\"engine\":\"unity\",\"scene\":\"Level01\",\"undo\":\"undo\",\"readBefore\":true,\"objects\":[{\"kind\":\"changed\",\"name\":\"Entrance/Guard\",\"props\":[{\"name\":\"position\",\"from\":\"(3, 0, 8)\",\"to\":\"(6.5, 0, 11.25)\"}]},{\"kind\":\"added\",\"name\":\"Entrance/Door/KeyPickup\",\"type\":\"Sphere\",\"props\":[{\"name\":\"position\",\"to\":\"(1, 0.5, 2)\"}]}]}-->",
+      "reason": "Moves 1 object and adds 1 in the Unity scene."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/sd4/helpers",
+   "json": {
+    "runs": [],
+    "agents": []
+   }
+  },
+  {
+   "url": "**/api/conversations/sd4/events*",
+   "json": null
+  },
+  {
+   "url": "**/api/conversations/sd4-en",
+   "json": {
+    "id": "sd4-en",
+    "projectId": null,
+    "title": "Level entrance",
+    "kind": "chat",
+    "modelId": "qwen3-8b",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "20m"
+    },
+    "updatedAt": {
+     "$ago": "1m"
+    },
+    "messageCount": 3,
+    "session": {
+     "id": "sd4-en",
+     "status": "waiting",
+     "modelId": "qwen3-8b",
+     "mode": "ask",
+     "pendingApprovals": [
+      "r1"
+     ],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "4m"
+      },
+      "type": "user",
+      "text": "Move the guard next to the door and add a key at the entrance."
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "Here are the proposed changes. You can select the guard in Unity before approving."
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "1m"
+      },
+      "type": "approval_request",
+      "requestId": "r1",
+      "callId": "k1",
+      "name": "unity_modify_scene",
+      "input": {
+       "changes": []
+      },
+      "preview": "Unity scene: 1 changed, 1 added\n~ Entrance/Guard\n    position: (3, 0, 8) → (6.5, 0, 11.25)\n+ Entrance/Door/KeyPickup (Sphere)\n    position: (1, 0.5, 2)\n<!--kesher-scene {\"engine\":\"unity\",\"scene\":\"Level01\",\"undo\":\"undo\",\"readBefore\":true,\"objects\":[{\"kind\":\"changed\",\"name\":\"Entrance/Guard\",\"props\":[{\"name\":\"position\",\"from\":\"(3, 0, 8)\",\"to\":\"(6.5, 0, 11.25)\"}]},{\"kind\":\"added\",\"name\":\"Entrance/Door/KeyPickup\",\"type\":\"Sphere\",\"props\":[{\"name\":\"position\",\"to\":\"(1, 0.5, 2)\"}]}]}-->",
+      "reason": "Moves 1 object and adds 1 in the Unity scene."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/sd4-en/helpers",
+   "json": {
+    "runs": [],
+    "agents": []
+   }
+  },
+  {
+   "url": "**/api/conversations/sd4-en/events*",
+   "json": null
+  }
+ ],
+ "boards": [
+  {
+   "id": "SceneDiffCrossEngine",
+   "title": "שינויי סצנה בצ׳אט: היררכיית אובייקטים ובחירה ב-Unity",
+   "titleEn": "Scene changes in chat: object hierarchy and selection in Unity",
+   "replaces": "SceneDiffUnity",
+   "locale": "he",
+   "route": "#/c/sd4",
+   "height": {
+    "desktop": 1050,
+    "phone": 1600
+   },
+   "steps": [
+    {
+     "wait": ".sd-card"
+    },
+    {
+     "click": ".sd-card .sd-select"
+    },
+    {
+     "wait": ".sd-card [data-selection='selected']"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/unity/scene-selection",
+     "method": "POST",
+     "json": {
+      "selected": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "SceneDiffCrossEngineEn",
+   "title": "שינויי סצנה בצ׳אט: היררכיית אובייקטים ובחירה ב-Unity",
+   "titleEn": "Scene changes in chat: object hierarchy and selection in Unity",
+   "locale": "en",
+   "route": "#/c/sd4-en",
+   "height": {
+    "desktop": 1050,
+    "phone": 1600
+   },
+   "steps": [
+    {
+     "wait": ".sd-card"
+    },
+    {
+     "click": ".sd-card .sd-select"
+    },
+    {
+     "wait": ".sd-card [data-selection='selected']"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/unity/scene-selection",
+     "method": "POST",
+     "json": {
+      "selected": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "SceneDiffCrossEnginePending",
+   "title": "?????? ???? ?????: ????? ??????? ?-Unity ??????",
+   "titleEn": "Scene changes in chat: selecting an object in Unity",
+   "locale": "he",
+   "route": "#/c/sd4",
+   "height": {
+    "desktop": 1050,
+    "phone": 1600
+   },
+   "steps": [
+    {
+     "wait": ".sd-card"
+    },
+    {
+     "click": ".sd-card .sd-select"
+    },
+    {
+     "wait": ".sd-card [data-selection='pending']"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/unity/scene-selection",
+     "method": "POST",
+     "json": {
+      "selected": true
+     },
+     "delayMs": 30000
+    }
+   ]
+  },
+  {
+   "id": "SceneDiffCrossEnginePendingEn",
+   "title": "?????? ???? ?????: ????? ??????? ?-Unity ??????",
+   "titleEn": "Scene changes in chat: selecting an object in Unity",
+   "locale": "en",
+   "route": "#/c/sd4-en",
+   "height": {
+    "desktop": 1050,
+    "phone": 1600
+   },
+   "steps": [
+    {
+     "wait": ".sd-card"
+    },
+    {
+     "click": ".sd-card .sd-select"
+    },
+    {
+     "wait": ".sd-card [data-selection='pending']"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/unity/scene-selection",
+     "method": "POST",
+     "json": {
+      "selected": true
+     },
+     "delayMs": 30000
+    }
+   ]
+  },
+  {
+   "id": "SceneDiffCrossEngineMissing",
+   "title": "?????? ???? ?????: ???????? ?? ???? ????? ??????",
+   "titleEn": "Scene changes in chat: no unique object match in the open scene",
+   "locale": "he",
+   "route": "#/c/sd4",
+   "height": {
+    "desktop": 1050,
+    "phone": 1600
+   },
+   "steps": [
+    {
+     "wait": ".sd-card"
+    },
+    {
+     "click": ".sd-card .sd-select"
+    },
+    {
+     "wait": ".sd-card [data-selection='missing']"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/unity/scene-selection",
+     "method": "POST",
+     "json": {
+      "selected": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "SceneDiffCrossEngineMissingEn",
+   "title": "?????? ???? ?????: ???????? ?? ???? ????? ??????",
+   "titleEn": "Scene changes in chat: no unique object match in the open scene",
+   "locale": "en",
+   "route": "#/c/sd4-en",
+   "height": {
+    "desktop": 1050,
+    "phone": 1600
+   },
+   "steps": [
+    {
+     "wait": ".sd-card"
+    },
+    {
+     "click": ".sd-card .sd-select"
+    },
+    {
+     "wait": ".sd-card [data-selection='missing']"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/unity/scene-selection",
+     "method": "POST",
+     "json": {
+      "selected": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "SceneDiffCrossEngineOffline",
+   "title": "?????? ???? ?????: ????? ?????, ?? ????? ?? ??????? ?-Unity",
+   "titleEn": "Scene changes in chat: selection failed, open the project in Unity",
+   "locale": "he",
+   "route": "#/c/sd4",
+   "height": {
+    "desktop": 1050,
+    "phone": 1600
+   },
+   "steps": [
+    {
+     "wait": ".sd-card"
+    },
+    {
+     "click": ".sd-card .sd-select"
+    },
+    {
+     "wait": ".sd-card [data-selection='offline']"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/unity/scene-selection",
+     "method": "POST",
+     "json": {
+      "error": "Unity is offline"
+     },
+     "status": 503
+    }
+   ]
+  },
+  {
+   "id": "SceneDiffCrossEngineOfflineEn",
+   "title": "?????? ???? ?????: ????? ?????, ?? ????? ?? ??????? ?-Unity",
+   "titleEn": "Scene changes in chat: selection failed, open the project in Unity",
+   "locale": "en",
+   "route": "#/c/sd4-en",
+   "height": {
+    "desktop": 1050,
+    "phone": 1600
+   },
+   "steps": [
+    {
+     "wait": ".sd-card"
+    },
+    {
+     "click": ".sd-card .sd-select"
+    },
+    {
+     "wait": ".sd-card [data-selection='offline']"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/unity/scene-selection",
+     "method": "POST",
+     "json": {
+      "error": "Unity is offline"
+     },
+     "status": 503
+    }
+   ]
+  }
+ ]
+}
