@@ -11,6 +11,7 @@
  * switch as the MCP server's `kesher_approve`), and never a dangerous command or screen control. Every text field is scrubbed (home folder, user name, keys, e-mails) before it is sealed.
  */
 import { homedir, userInfo } from "node:os";
+import { researchRows, type ListPrompt } from "./research-adopt.js";
 import {
   CONNECTOR_FILTER_STATES,
   CONNECTOR_LANE_OPS,
@@ -78,6 +79,8 @@ export interface ConnectorDeps {
   addResearch?: (r: { topic: string; ref?: string; deep: boolean }) => Promise<{ id: number; title: string; deep: boolean; existing?: boolean }>;
   /** Every research prompt's number, inbox link and mode: tells a research task from a Deep Research in `kesher_tasks`. */
   researchModes?: () => Promise<Array<{ id: number; ref?: string; deep: boolean }>>;
+  /** Every research prompt with its state and report file: the ones with no inbox task get their own `kesher_tasks` row (research-adopt.ts `researchRows`). */
+  researchList?: () => Promise<ListPrompt[]>;
   /** Moves a waiting research between Research and Deep Research (the card's button: gemini-reader.ts `setDeep`); `ref` is a prompt number or an inbox task id. */
   moveResearch?: (ref: string, deep: boolean) => Promise<{ id: number; title: string; deep: boolean }>;
   /** Cancels a research prompt that was not sent yet (the card's "Cancel research"). */
@@ -338,6 +341,11 @@ export class ConnectorDesk {
         const modes = (await this.deps.researchModes?.().catch(() => undefined)) ?? [];
         const overlaps = findOverlaps(reports.map(({ t }) => t));
         const rows = reports.filter(({ r }) => (!states || states.includes(r.state)) && (!q.executor || r.executor === q.executor)).map(({ r, t }) => ({ ...rowOf(r, kindOf(t, modes), attentionOf(t, overlaps)), updatedAt: updatedOf(t) })).filter((row) => !q.taskKind || row.kind === q.taskKind);
+        // Research prompts with no inbox task (added in the reader or by kesher_add_research) get a row too: KesherAI#n, state, report file.
+        const orphans = researchRows((await this.deps.researchList?.().catch(() => undefined)) ?? [], new Set(reports.map(({ t }) => t.id)))
+          .filter((o) => (!states || states.includes(o.state)) && (!q.executor || q.executor === "gemini") && (!q.taskKind || q.taskKind === o.where))
+          .map((o) => ({ updatedAt: 0, taskId: o.taskId, title: o.title.slice(0, CONNECTOR_LIMITS.titleChars), state: o.state, executor: "gemini", kind: o.where, ...(o.file ? { reportFile: o.file } : {}) }));
+        rows.unshift(...orphans.reverse());
         // Newest last, a page at a time (18.12: the list stopped at about 30 with no way to see the rest).
         const per = CONNECTOR_LIMITS.tasks;
         const pages = Math.max(1, Math.ceil(rows.length / per));

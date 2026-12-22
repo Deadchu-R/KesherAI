@@ -36,3 +36,43 @@ export function inboxIdOf(ref: string | undefined): string | undefined {
 export function needingPrompt(tasks: readonly AdoptTask[], linked: ReadonlySet<string>): AdoptTask[] {
   return tasks.filter((t) => t.kind === "research" && t.executor === "gemini" && WAITING.has(t.status) && !linked.has(t.id) && t.title.trim()).slice(0, ADOPT_LIMIT);
 }
+
+/** A research prompt as the task list sees it. */
+export interface ListPrompt { id: number; title: string; kind?: string; ref?: string; status: string; deep?: boolean; file?: string }
+
+/** A research prompt shown as a task row: its number, title, state, where it runs and its saved report. */
+export interface ResearchRow {
+  /** `research-<n>`: the row's id (not an inbox id). */
+  taskId: string;
+  /** The prompt's number (`KesherAI#<n>`). */
+  id: number;
+  /** The title, always naming `KesherAI#<n>`. */
+  title: string;
+  /** waiting (not sent), running (at Gemini), done or failed. */
+  state: "waiting" | "running" | "done" | "failed";
+  /** Where it ran: Deep Research or Research (both at Gemini). */
+  where: "deep-research" | "research";
+  /** The saved report file, when there is one. */
+  file?: string;
+}
+
+/**
+ * The research prompts that have no inbox task: they get their own row in the task list. A prompt linked to an inbox task
+ * that exists is that task's row, so it is left out (no duplicate).
+ *
+ * @param prompts - The reader's prompts.
+ * @param taskIds - The ids of the inbox tasks.
+ * @returns The rows, newest prompt first.
+ */
+export function researchRows(prompts: readonly ListPrompt[], taskIds: ReadonlySet<string>): ResearchRow[] {
+  const rows: ResearchRow[] = [];
+  for (const p of prompts) {
+    if (p.kind && p.kind !== "research") continue;
+    const linked = inboxIdOf(p.ref);
+    if (linked !== undefined && taskIds.has(linked)) continue;
+    const state = p.status === "done" ? "done" : p.status === "failed" ? "failed" : p.status === "not-sent" ? "waiting" : "running";
+    const title = new RegExp(`KesherAI#${p.id}\\b`).test(p.title) ? p.title : `KesherAI#${p.id} ${p.title}`.trim();
+    rows.push({ taskId: `research-${p.id}`, id: p.id, title, state, where: p.deep ? "deep-research" : "research", ...(p.file ? { file: p.file } : {}) });
+  }
+  return rows.sort((a, b) => b.id - a.id);
+}

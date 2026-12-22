@@ -467,6 +467,8 @@ export interface ConnectorTaskRow {
   model?: string;
   /** What it is (research, deep-research, design, code or task). */
   kind?: ConnectorKind;
+  /** A research row with no inbox task: where its report was saved (a Gemini research prompt, `taskId` is `research-<n>`). */
+  reportFile?: string;
   /** The one status of an agent task (agent-board.ts): working, needs-you, done, failed, queued or idle. */
   attention?: AgentState;
   /** Why it needs the person (only with `attention: "needs-you"`). */

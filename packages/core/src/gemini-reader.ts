@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { inboxIdOf, inboxRef, needingPrompt, type AdoptTask } from "./research-adopt.js";
+import { inboxIdOf, inboxRef, needingPrompt, type AdoptTask, type ListPrompt } from "./research-adopt.js";
 import { appendFile, mkdir, readdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
@@ -2479,6 +2479,19 @@ export class GeminiReader {
   async researchModes(): Promise<Array<{ id: number; ref?: string; deep: boolean }>> {
     await this.load();
     return Object.values(this.saved.requests).filter((r) => r.kind === "research").map((r) => ({ id: r.id, ...(r.ref ? { ref: r.ref } : {}), deep: r.deep === true }));
+  }
+
+  /** @returns Every research prompt with its state and saved report file (light: no prompt texts), for the task list rows (research-adopt.ts `researchRows`). */
+  async researchList(): Promise<ListPrompt[]> {
+    await this.load();
+    const chats = await this.chatRecords();
+    const removed = new Set(this.queueState().removed);
+    return Object.values(this.saved.requests)
+      .filter((r) => r.kind === "research" && !removed.has(r.id))
+      .map((r) => {
+        const file = r.file ?? chats.find((c) => c.reqId === r.id && c.file)?.file;
+        return { id: r.id, title: r.title, kind: r.kind, ...(r.ref ? { ref: r.ref } : {}), status: this.statusOf(r, chats), ...(r.deep ? { deep: true } : {}), ...(file ? { file } : {}) };
+      });
   }
 
   /** @returns How many prompts are waiting to be sent to Gemini (the Research entry's badge). */
