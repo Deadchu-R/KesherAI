@@ -5740,6 +5740,12 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .research-move-why, .research-move-undo span { min-width: 0; overflow-wrap: anywhere; }
 .research-move-undo { align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); }
 .research-move-undo button { min-height: 44px; }
+/* In-chat reorder card: compact, logical properties so it mirrors in RTL, 44 px targets, text wraps. */
+.research-reorder { max-width: 560px; width: 100%; box-sizing: border-box; padding-inline: var(--sp-3); }
+.research-reorder-list { margin: 0; padding: 0; list-style: none; }
+.research-reorder-item { align-items: center; gap: var(--sp-2); min-width: 0; }
+.research-reorder-item span { min-width: 0; overflow-wrap: anywhere; }
+.research-reorder-item button, .research-reorder-foot button { min-width: 44px; min-height: 44px; }
 /* Phone overflow variant: the move sits under a visible 44 px "More"; on wider screens the trigger is not shown. */
 .research-move-wrap { min-width: 0; max-width: 100%; }
 .research-move-more { display: none; }
