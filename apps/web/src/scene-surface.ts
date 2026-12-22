@@ -245,3 +245,38 @@ export function objectAskMessage(p: { engine: SceneEngine; scene?: string; objec
   const ask = p.instruction.trim();
   return p.he ? `ב${where}, על האובייקט "${obj}":${changed}\n\n${ask}` : `In the ${where}, about the object "${obj}":${changed}\n\n${ask}`;
 }
+
+interface DiffBranch<T> {
+  label: string;
+  children: Map<string, DiffBranch<T>>;
+  objects: T[];
+}
+
+/** Groups changes by engine hierarchy path, preserving each change's identity.
+ * @param objects - Changes in preview order.
+ */
+export function diffBranches<T extends { name: string }>(objects: readonly T[]): Map<string, DiffBranch<T>> {
+  const roots = new Map<string, DiffBranch<T>>();
+  for (const object of objects) {
+    const name = object.name.startsWith("res://") ? object.name.slice(6) : object.name;
+    const parts = name.split("/").filter(Boolean);
+    const leafName = parts.pop() ?? object.name;
+    const leaf = leafName.replace(/ #-?\d+$/, "");
+    let children = roots;
+    for (const label of parts) {
+      let branch = children.get(label);
+      if (!branch) {
+        branch = { label, children: new Map(), objects: [] };
+        children.set(label, branch);
+      }
+      children = branch.children;
+    }
+    let branch = children.get(leaf);
+    if (!branch) {
+      branch = { label: leaf, children: new Map(), objects: [] };
+      children.set(leaf, branch);
+    }
+    branch.objects.push(object);
+  }
+  return roots;
+}

@@ -5,7 +5,17 @@ import { BUILT_IN, buildSurfaces, itemFromResult, loadSurfaceReaders } from "./s
 
 // The readers (what each tool step made) load on first use in the app; load them before the tests read results.
 await loadSurfaceReaders();
-import { changeMarks, countNodes, mergeDiff, objectAskMessage, parseGodotTree, parseHierarchy, parseUnityHierarchy, parseUnrealActors, sceneModel, sceneSummary } from "./scene-surface.js";
+import { changeMarks, countNodes, diffBranches, mergeDiff, objectAskMessage, parseGodotTree, parseHierarchy, parseUnityHierarchy, parseUnrealActors, sceneModel, sceneSummary } from "./scene-surface.js";
+
+test("diff paths share ancestor rows and preserve changed object identities", () => {
+  const child = { name: "Level/Room/Door #-15" };
+  const parent = { name: "Level/Room #12" };
+  const roots = diffBranches([child, parent, { name: "res://Arena/Light" }]);
+  assert.deepEqual([...roots.keys()], ["Level", "Arena"]);
+  const room = roots.get("Level")?.children.get("Room");
+  assert.equal(room?.objects[0], parent);
+  assert.equal(room?.children.get("Door")?.objects[0], child);
+});
 
 const list = buildSurfaces(BUILT_IN, { parts: [], pluginPages: [] });
 const UNITY = "Scene: Assets/Scenes/Main.unity (unsaved changes)\nEach line: name #id (children). Use the #id with unity_inspect_object and unity_modify_scene.\nPlayer #101 (2 children)\n  Camera #102\n  Gun #103 (1 children)\n    Muzzle #104 (inactive)\nWorld #105 (40 children, not shown)\n";

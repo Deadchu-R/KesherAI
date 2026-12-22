@@ -13,9 +13,19 @@
    "steps": [
     {
      "wait": ".sd-card"
+    },
+    {
+     "click": ".sd-select"
+    },
+    {
+     "wait": ".sd-obj [data-selection=selected]"
     }
    ],
    "mocks": [
+    {
+     "url": "**/api/unity/scene-selection",
+     "json": { "selected": true }
+    },
     {
      "url": "**/api/conversations/sd1",
      "json": {
