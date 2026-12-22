@@ -290,152 +290,313 @@
    ]
   },
   {
-   "id": "PluginStorePhoneRequest",
-   "title": "חנות התוספים: הטלפון מבקש התקנה והמחשב מציג כרטיס אישור",
-   "titleEn": "Plugin store: the phone requests an install, the computer shows an approval card",
-   "route": "#/plugins",
-   "height": {
-    "desktop": 1500,
-    "phone": 2700
-   },
-   "mocks": [
-    {
-     "url": "**/api/plugins",
-     "json": [
-      {
-       "id": "image-editor",
-       "name": "Image editor",
-       "version": "1.4.0",
-       "description": "Edit pictures with AI.",
-       "permissions": [],
-       "uses": [
-        "image"
+       "id": "PluginStorePhoneRequest",
+       "title": "חנות התוספים: הטלפון מבקש התקנה והמחשב מציג כרטיס אישור",
+       "titleEn": "Plugin store: the phone requests an install, the computer shows an approval card",
+       "route": "#/plugins",
+       "height": {
+        "desktop": 1500,
+        "phone": 2700
+       },
+       "mocks": [
+        {
+         "url": "**/api/plugins",
+         "json": [
+          {
+           "id": "image-editor",
+           "name": "Image editor",
+           "version": "1.4.0",
+           "description": "Edit pictures with AI.",
+           "permissions": [],
+           "uses": [
+            "image"
+           ],
+           "status": "active",
+           "removable": false,
+           "isolation": {
+            "process": true,
+            "files": true
+           }
+          },
+          {
+           "id": "weather-card",
+           "name": "Weather card",
+           "version": "1.0.0",
+           "description": "A weather card for the chat.",
+           "author": "dana-dev",
+           "permissions": [
+            "network"
+           ],
+           "status": "disabled",
+           "removable": true,
+           "isolation": {
+            "process": true,
+            "files": true
+           }
+          }
+         ]
+        },
+        {
+         "url": "**/api/plugins/store",
+         "json": {
+          "source": "bundled",
+          "plugins": [
+           {
+            "id": "weather-card",
+            "name": {
+             "he": "כרטיס מזג אוויר",
+             "en": "Weather card"
+            },
+            "description": {
+             "he": "כרטיס מזג אוויר קטן בצ'אט",
+             "en": "A small weather card in the chat"
+            },
+            "version": "1.1.0",
+            "author": "dana-dev",
+            "repo": "dana-dev/weather-card",
+            "permissions": [
+             "network"
+            ],
+            "size": 48213,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "installedVersion": "1.0.0",
+            "updateAvailable": true
+           },
+           {
+            "id": "blender-bridge",
+            "name": {
+             "he": "גשר ל-Blender",
+             "en": "Blender bridge"
+            },
+            "description": {
+             "he": "שולח מודלים ל-Blender ובחזרה",
+             "en": "Sends models to Blender and back"
+            },
+            "version": "0.3.0",
+            "author": "omer-3d",
+            "repo": "omer-3d/blender-bridge",
+            "permissions": [
+             "files",
+             "engines",
+             "models"
+            ],
+            "size": 912340,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "installedVersion": null,
+            "updateAvailable": false
+           },
+           {
+            "id": "night-theme",
+            "name": {
+             "he": "ערכת לילה",
+             "en": "Night theme"
+            },
+            "description": {
+             "he": "ערכת צבעים כהה ורכה",
+             "en": "A dark, soft colour theme"
+            },
+            "version": "2.0.0",
+            "author": "noa-ui",
+            "repo": "noa-ui/night-theme",
+            "permissions": [],
+            "size": 8120,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "installedVersion": null,
+            "updateAvailable": false
+           }
+          ],
+          "requests": [
+           {
+            "id": "r1",
+            "pluginId": "blender-bridge",
+            "at": 1763802000000
+           }
+          ]
+         }
+        },
+        {
+         "url": "**/api/plugins/catalog",
+         "json": {
+          "official": [],
+          "community": []
+         }
+        },
+        {
+         "url": "**/api/plugins/dev",
+         "json": {
+          "folders": []
+         }
+        }
        ],
-       "status": "active",
-       "removable": false,
-       "isolation": {
-        "process": true,
-        "files": true
-       }
+       "steps": [
+        {
+         "wait": ".plugin-store .pl-preview[role=alert]"
+        },
+        {
+         "scroll": ".plugin-store .pl-preview"
+        }
+       ]
       },
       {
-       "id": "weather-card",
-       "name": "Weather card",
-       "version": "1.0.0",
-       "description": "A weather card for the chat.",
-       "author": "dana-dev",
-       "permissions": [
-        "network"
+       "id": "VideoEditorSilenceCutRtlSrt",
+       "title": "עורך וידאו: חיתוך קטעים שקטים לפי עוצמת שמע וסימוני RTL בשורות SRT בעברית",
+       "titleEn": "Video editor: cut quiet parts by sound level and RTL marks on Hebrew SRT lines",
+       "route": "#/plugins/video-editor",
+       "height": {
+        "desktop": 1200,
+        "phone": 2400
+       },
+       "mocks": [
+        {
+         "url": "**/api/plugins/ui",
+         "json": {
+          "pages": [
+           {
+            "pluginId": "video-editor",
+            "id": "editor",
+            "title": "Video editor",
+            "file": "index.html",
+            "layout": "app",
+            "uses": [
+             "video"
+            ]
+           }
+          ],
+          "panels": [],
+          "surfaces": [],
+          "styles": [],
+          "composerActions": []
+         }
+        }
        ],
-       "status": "disabled",
-       "removable": true,
-       "isolation": {
-        "process": true,
-        "files": true
-       }
+       "steps": [
+        {
+         "wait": ".video-editor"
+        },
+        {
+         "note": "Show the timeline with a silence-cut region highlighted and an SRT subtitle line with RTL marks"
+        }
+       ]
+      },
+      {
+       "id": "SoundEditorBasicPitch",
+       "title": "עורך שמע: המהום או שריקה לתווים עם Basic Pitch על רצועת סינתי",
+       "titleEn": "Sound editor: hum or whistle to notes with Basic Pitch on a synth track",
+       "route": "#/plugins/sound-editor",
+       "height": {
+        "desktop": 1200,
+        "phone": 2400
+       },
+       "mocks": [
+        {
+         "url": "**/api/plugins/ui",
+         "json": {
+          "pages": [
+           {
+            "pluginId": "sound-editor",
+            "id": "editor",
+            "title": "Sound editor",
+            "file": "index.html",
+            "layout": "app",
+            "uses": [
+             "audio"
+            ]
+           }
+          ],
+          "panels": [],
+          "surfaces": [],
+          "styles": [],
+          "composerActions": []
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".sound-editor"
+        },
+        {
+         "note": "Show a synth track with notes detected from humming via Basic Pitch (lazy, offline)"
+        }
+       ]
+      },
+      {
+       "id": "ScanHelperMake3dEntry",
+       "title": "עוזר סריקה והכנסת Make 3D לפי בחירת המחשב של הצ'אט",
+       "titleEn": "Scan helper and Make 3D entry following the chat's computer choice",
+       "route": "#/plugins",
+       "height": {
+        "desktop": 1200,
+        "phone": 2400
+       },
+       "mocks": [
+        {
+         "url": "**/api/plugins",
+         "json": [
+          {
+           "id": "scan-helper",
+           "name": "Scan helper",
+           "version": "1.0.0",
+           "description": "pnpm scan:diff for local changes.",
+           "permissions": [
+            "files"
+           ],
+           "status": "active",
+           "removable": true,
+           "isolation": {
+            "process": true,
+            "files": true
+           }
+          },
+          {
+           "id": "model-editor",
+           "name": "Model editor",
+           "version": "1.2.0",
+           "description": "Edit 3D models.",
+           "permissions": [
+            "files",
+            "models"
+           ],
+           "status": "active",
+           "removable": false,
+           "isolation": {
+            "process": true,
+            "files": true
+           }
+          }
+         ]
+        },
+        {
+         "url": "**/api/plugins/ui",
+         "json": {
+          "pages": [],
+          "panels": [],
+          "surfaces": [],
+          "styles": [],
+          "composerActions": [
+           {
+            "pluginId": "model-editor",
+            "id": "make-3d",
+            "label": "Make 3D",
+            "prompt": "Turn this picture into a 3D model"
+           }
+          ]
+         }
+        },
+        {
+         "url": "**/api/devices/target?kind=3d*",
+         "json": {
+          "target": "this"
+         }
+        }
+       ],
+       "steps": [
+        {
+         "wait": ".plugin-store .plugin-list li"
+        },
+        {
+         "note": "Show the scan helper entry and the Make 3D composer action available when the chat targets this computer"
+        }
+       ]
       }
      ]
-    },
-    {
-     "url": "**/api/plugins/store",
-     "json": {
-      "source": "bundled",
-      "plugins": [
-       {
-        "id": "weather-card",
-        "name": {
-         "he": "כרטיס מזג אוויר",
-         "en": "Weather card"
-        },
-        "description": {
-         "he": "כרטיס מזג אוויר קטן בצ'אט",
-         "en": "A small weather card in the chat"
-        },
-        "version": "1.1.0",
-        "author": "dana-dev",
-        "repo": "dana-dev/weather-card",
-        "permissions": [
-         "network"
-        ],
-        "size": 48213,
-        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "installedVersion": "1.0.0",
-        "updateAvailable": true
-       },
-       {
-        "id": "blender-bridge",
-        "name": {
-         "he": "גשר ל-Blender",
-         "en": "Blender bridge"
-        },
-        "description": {
-         "he": "שולח מודלים ל-Blender ובחזרה",
-         "en": "Sends models to Blender and back"
-        },
-        "version": "0.3.0",
-        "author": "omer-3d",
-        "repo": "omer-3d/blender-bridge",
-        "permissions": [
-         "files",
-         "engines",
-         "models"
-        ],
-        "size": 912340,
-        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "installedVersion": null,
-        "updateAvailable": false
-       },
-       {
-        "id": "night-theme",
-        "name": {
-         "he": "ערכת לילה",
-         "en": "Night theme"
-        },
-        "description": {
-         "he": "ערכת צבעים כהה ורכה",
-         "en": "A dark, soft colour theme"
-        },
-        "version": "2.0.0",
-        "author": "noa-ui",
-        "repo": "noa-ui/night-theme",
-        "permissions": [],
-        "size": 8120,
-        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "installedVersion": null,
-        "updateAvailable": false
-       }
-      ],
-      "requests": [
-       {
-        "id": "r1",
-        "pluginId": "blender-bridge",
-        "at": 1763802000000
-       }
-      ]
-     }
-    },
-    {
-     "url": "**/api/plugins/catalog",
-     "json": {
-      "official": [],
-      "community": []
-     }
-    },
-    {
-     "url": "**/api/plugins/dev",
-     "json": {
-      "folders": []
-     }
     }
-   ],
-   "steps": [
-    {
-     "wait": ".plugin-store .pl-preview[role=alert]"
-    },
-    {
-     "scroll": ".plugin-store .pl-preview"
-    }
-   ]
-  }
- ]
-}
