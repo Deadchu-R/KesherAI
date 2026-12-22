@@ -19,6 +19,8 @@ export const SLOW_PATHS: ReadonlyArray<readonly [RegExp, number]> = [
   [/^\/api\/pair(\?|$)/, 30_000],
   [/^\/api\/agent-overlay(\?|$)/, 8_000],
   [/^\/api\/appearance(\?|$)/, 60_000],
+  // Asked once ahead of the first screen (main.tsx): the welcome card and the start screen reuse that answer.
+  [/^\/api\/onboarding(\?|$)/, 5_000],
   [/^\/api\/lead-chat\/morning(\?|$)/, 60_000],
   [/^\/api\/inbox(\?|$)/, 15_000],
   [/^\/api\/approvals(\?|$)/, 5_000],

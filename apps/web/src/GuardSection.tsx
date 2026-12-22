@@ -202,10 +202,13 @@ export function GuardSection() {
 export function GuardBanner() {
   const [g, setG] = useGuard(8000);
   if (!g || !g.config.enabled || (!g.paused && !g.cooling && !g.systemHold)) return null;
+  // The slot lets the start screen show the line over its empty top margin instead of being pushed down (styles.css).
   return (
-    <p className="guard-banner row">
-      <span className="grow">{g.cooling ? `🌡 ${t("guardCooling", { temp: g.config.resumeTemp })}` : g.systemHold ? `⏳ ${L("עבודה חדשה ממתינה", "New work waits")}: ${g.systemHold}` : `⏸ ${t("guardPausedNote")}`}{g.waiting ? ` · ${t("guardWaiting", { n: g.waiting })}` : ""}</span>
-      {g.paused && <button type="button" className="primary" onClick={() => void api<GuardStatus>("/api/guard/pause", { method: "POST", body: { on: false } }).then(setG)}>▶ {t("guardResume")}</button>}
-    </p>
+    <div className="guard-slot">
+      <p className="guard-banner row">
+        <span className="grow">{g.cooling ? `🌡 ${t("guardCooling", { temp: g.config.resumeTemp })}` : g.systemHold ? `⏳ ${L("עבודה חדשה ממתינה", "New work waits")}: ${g.systemHold}` : `⏸ ${t("guardPausedNote")}`}{g.waiting ? ` · ${t("guardWaiting", { n: g.waiting })}` : ""}</span>
+        {g.paused && <button type="button" className="primary" onClick={() => void api<GuardStatus>("/api/guard/pause", { method: "POST", body: { on: false } }).then(setG)}>▶ {t("guardResume")}</button>}
+      </p>
+    </div>
   );
 }

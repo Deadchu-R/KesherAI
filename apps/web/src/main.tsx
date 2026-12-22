@@ -1,6 +1,7 @@
 import "./excalidraw-assets";
-import { StrictMode, Suspense, lazy } from "react";
+import { StrictMode, Suspense, lazy, startTransition } from "react";
 import { createRoot } from "react-dom/client";
+import { api } from "./api";
 import { App } from "./App";
 import { isGuest } from "./guest-key";
 import { getLocale, setLocale } from "./i18n";
@@ -64,12 +65,20 @@ startDesktopView();
 void import("./history-cache").then((m) => m.startHistorySync()).catch(() => undefined);
 // The boot guard (public/boot-guard.js) shows a Reload note if this line is never reached.
 (window as { __kesherBooted?: boolean }).__kesherBooted = true;
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    {/* A guest of a shared project (an invite link, or one who joined) sees only the guest page. */}
-    <PageBoundary page="app">{isGuest() ? <Suspense fallback={<SlowLoading />}><GuestApp /></Suspense> : <App />}</PageBoundary>
-  </StrictMode>,
-);
+// The welcome card (and the start screen's ideas) wait for this answer: asked before the page's other ~30 reads,
+// which would otherwise fill the browser's six connections first. Welcome's own call shares it (api-cache.ts).
+if (!isGuest()) void api("/api/onboarding").catch(() => undefined);
+// As a transition, React builds the first screen in small slices and lets the browser breathe between them,
+// instead of one long task.
+const root = createRoot(document.getElementById("root")!);
+startTransition(() => {
+  root.render(
+    <StrictMode>
+      {/* A guest of a shared project (an invite link, or one who joined) sees only the guest page. */}
+      <PageBoundary page="app">{isGuest() ? <Suspense fallback={<SlowLoading />}><GuestApp /></Suspense> : <App />}</PageBoundary>
+    </StrictMode>,
+  );
+});
 
 // Installable on phones: register the service worker (not during development,
 // where it would fight Vite's hot reload).

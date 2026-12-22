@@ -6165,6 +6165,9 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
   .guard-on-demand .wsched-day { min-width: 40px; }
 }
 .guard-banner > .grow { overflow-wrap: anywhere; }
+/* "New work waits" arrives after the first paint: on the start screen it takes no height, so the greeting and the
+   message box do not jump (layout shift 0.07 on a busy computer). The screen's top margin is where it shows. */
+.guard-slot:has(+ .home) { height: 0; position: relative; z-index: 1; }
 
 /* Faster capture (experimental): the measurement table fits 390 px (fixed columns, text wraps inside its cell) */
 .native-capture { min-width: 0; }
