@@ -34,7 +34,7 @@ import { engineAgentTools } from "./engine-agent.js";
 import { guardDirect } from "./engine-specialists.js";
 import { deepResearchTool } from "./deep-research.js";
 import { ChatHelpers, type WorktreeMaker } from "./chat-helpers.js";
-import { reviewHunks, type ReviewOutcome, type ReviewRequest } from "./helper-review.js";
+import { reviewHunks, undoHunks, type ReviewOutcome, type ReviewRequest, type UndoOutcome } from "./helper-review.js";
 import { doctorTool } from "./doctor.js";
 import { projectAgents, type AgentDef } from "./agents.js";
 import { findEngines, readProject } from "./unreal-install.js";
@@ -669,6 +669,33 @@ export class ConversationManager {
     for (const w of out.written) opened.session.rememberChange(w.path, w.before);
     if (out.summary) opened.session.deliver(out.summary);
     return { decisions: out.decisions, conflicts: out.conflicts };
+  }
+
+  /**
+   * Takes back the user's decision on hunks of a build run (Undo on the review card): the file is restored where it
+   * still has the hunk's result, and the hunks are open again.
+   *
+   * @param id - The chat.
+   * @param runId - The build run.
+   * @param path - The file, as in the diff.
+   * @param hunks - Its hunk indexes.
+   * @returns The hunks open again and those that could not be taken back.
+   * @throws Error when the run has no diff or the chat has no project.
+   */
+  async undoReviewHelper(id: string, runId: string, path: string, hunks: number[]): Promise<Pick<UndoOutcome, "cleared" | "conflicts">> {
+    const run = this.helpers.runs.get(runId);
+    if (!run || run.chatId !== id) throw new Error("No such sub-agent.");
+    const full = this.helpers.runs.diffOf(runId);
+    if (run.kind !== "build" || run.state !== "done" || !run.diff || !full) throw new Error("This sub-agent has no changes to review.");
+    const opened = await this.open(id);
+    const ws = opened?.session.workspace;
+    if (!opened || !ws) throw new Error("This chat has no project folder.");
+    const root = (await this.git(ws, ["rev-parse", "--show-toplevel"])).trim();
+    const out = await undoHunks({ root, full, done: run.review ?? {}, path, hunks });
+    if (Object.keys(out.cleared).length) this.helpers.runs.clearReview(runId, out.cleared);
+    for (const w of out.written) opened.session.rememberChange(w.path, w.before);
+    if (out.written.length || Object.keys(out.cleared).length) opened.session.deliver(`The user took back a decision on the build agent's changes in ${path} (hunks ${Object.values(out.cleared).flat().join(", ") || "none"}).`);
+    return { cleared: out.cleared, conflicts: out.conflicts };
   }
 
   /**

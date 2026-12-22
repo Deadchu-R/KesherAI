@@ -30,6 +30,76 @@ export interface ReviewOutcome {
   summary: string;
 }
 
+/** What an undo did. */
+export interface UndoOutcome {
+  /** The hunks whose decision is taken back (the card shows them open again), per file. */
+  cleared: Record<string, number[]>;
+  conflicts: Array<{ path: string; hunk: number; reason: string }>;
+  written: Array<{ path: string; before: string | null }>;
+}
+
+/** The same hunk seen from its result back to its start: added and removed lines swap. */
+function reverseHunk(h: { header: string; oldStart: number; lines: string[] }) {
+  return { ...h, lines: h.lines.map((l) => (l[0] === "+" ? "-" + l.slice(1) : l[0] === "-" ? "+" + l.slice(1) : l)) };
+}
+
+/**
+ * Takes back the user's decision on hunks (the card's Undo, or a swipe by mistake). A rejected hunk only becomes open
+ * again; an accepted one is taken out of the file, only where the file still has the hunk's result (a change made
+ * meanwhile is never overwritten).
+ *
+ * @param o.root - The repository's top folder.
+ * @param o.full - The whole diff.
+ * @param o.done - Decisions made so far.
+ * @param o.path - The file (as in the diff).
+ * @param o.hunks - Its hunk indexes.
+ * @returns The hunks now open again and those that could not be taken back.
+ */
+export async function undoHunks(o: { root: string; full: string; done: Record<string, Record<number, HunkDecision>>; path: string; hunks: number[] }): Promise<UndoOutcome> {
+  const out: UndoOutcome = { cleared: {}, conflicts: [], written: [] };
+  const file = parseDiff(o.full).find((f) => f.path === o.path);
+  if (!file) return out;
+  const decided = [...new Set(o.hunks)].filter((i) => o.done[o.path]?.[i] && file.hunks[i]);
+  const back = file.kind === "add" ? "delete" : file.kind === "delete" ? "add" : file.kind;
+  const accepted = decided.filter((i) => o.done[o.path]![i] === "accepted");
+  if (accepted.length && file.kind === "binary") {
+    out.conflicts.push(...accepted.map((hunk) => ({ path: o.path, hunk, reason: "A binary file cannot be undone here." })));
+  } else if (accepted.length) {
+    if (/(^|[\\/])\.git([\\/]|$)/.test(o.path)) throw new Error("A change inside .git is never applied.");
+    const target = await resolveInWorkspace(o.root, o.path);
+    const read = () => readFile(target, "utf8").then((t) => t as string | null, () => null);
+    const before = await read();
+    let text = before;
+    const undone: number[] = [];
+    // Later hunks first: the lines of earlier ones do not move.
+    for (const i of [...accepted].sort((a, b) => b - a)) {
+      const r = applyHunk(text, { kind: back }, reverseHunk(file.hunks[i]!));
+      if (!r.ok) out.conflicts.push({ path: o.path, hunk: i, reason: r.reason });
+      else {
+        text = r.text;
+        undone.push(i);
+      }
+    }
+    if (undone.length && text !== before) {
+      if ((await read()) !== before) {
+        out.conflicts.push(...undone.map((hunk) => ({ path: o.path, hunk, reason: "The file changed while this was undone." })));
+        undone.length = 0;
+      } else {
+        if (text === null) await rm(target, { force: true });
+        else {
+          await mkdir(dirname(target), { recursive: true });
+          await writeFile(target, text, "utf8");
+        }
+        out.written.push({ path: target, before });
+      }
+    }
+    if (undone.length) out.cleared[o.path] = undone;
+  }
+  const rejected = decided.filter((i) => o.done[o.path]![i] === "rejected");
+  if (rejected.length) out.cleared[o.path] = [...(out.cleared[o.path] ?? []), ...rejected];
+  return out;
+}
+
 /**
  * Applies or rejects hunks of a build run's diff.
  *

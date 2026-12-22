@@ -417,12 +417,11 @@ export function DiffReview({ r, convId }: { r: HelperRunInfo; convId: string }) 
   const review = r.review ?? {};
   const open = (f: DiffFile) => f.hunks.some((_, i) => !review[f.path]?.[i]);
   const send = async (decision: "accepted" | "rejected", path?: string, hunk?: number) => {
-    if (path !== undefined && hunk !== undefined) {
-      setUndoStack((s) => [...s, { path, hunk, decision }]);
-    }
     setBusy(true);
     try {
-      const out = await api<{ conflicts: Array<{ path: string; hunk: number; reason: string }> }>(`/api/conversations/${convId}/helpers/${r.id}/review`, { method: "POST", body: { decision, ...(path !== undefined ? { path } : {}), ...(hunk !== undefined ? { hunks: [hunk] } : {}) } });
+      const out = await api<{ decisions: Record<string, Record<number, string>>; conflicts: Array<{ path: string; hunk: number; reason: string }> }>(`/api/conversations/${convId}/helpers/${r.id}/review`, { method: "POST", body: { decision, ...(path !== undefined ? { path } : {}), ...(hunk !== undefined ? { hunks: [hunk] } : {}) } });
+      // Only a decision that was made is kept for Undo.
+      if (path !== undefined && hunk !== undefined && out.decisions[path]?.[hunk]) setUndoStack((s) => [...s, { path, hunk, decision }]);
       setConflicts((c) => ({ ...c, ...Object.fromEntries(out.conflicts.map((x) => [`${x.path}#${x.hunk}`, x.reason])) }));
       if (out.conflicts.length) toast(L(`${out.conflicts.length} שינויים לא הוחלו: הקובץ השתנה מאז`, `${out.conflicts.length} changes were not applied: the file changed since`));
     } catch (e) {
@@ -431,12 +430,20 @@ export function DiffReview({ r, convId }: { r: HelperRunInfo; convId: string }) 
       setBusy(false);
     }
   };
-  const undoLast = () => {
+  /** Takes the last decision back on the server (an accepted hunk is taken out of the file) and opens the hunk again. */
+  const undoLast = async () => {
     const entry = undoStack.at(-1);
     if (!entry) return;
-    setUndoStack((s) => s.slice(0, -1));
-    const opposite = entry.decision === "accepted" ? "rejected" : "accepted";
-    void send(opposite, entry.path, entry.hunk);
+    setBusy(true);
+    try {
+      const out = await api<{ cleared: Record<string, number[]>; conflicts: Array<{ path: string; hunk: number; reason: string }> }>(`/api/conversations/${convId}/helpers/${r.id}/review/undo`, { method: "POST", body: { path: entry.path, hunks: [entry.hunk] } });
+      if (out.conflicts.length) toast(L("אי אפשר לבטל: הקובץ השתנה מאז", "Cannot undo: the file changed since"));
+      if (out.cleared[entry.path]?.includes(entry.hunk) || !out.conflicts.length) setUndoStack((s) => s.slice(0, -1));
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
   const Buttons = ({ path, hunk, all }: { path?: string; hunk?: number; all?: boolean }) => (
     <span className="hrev-btns">
@@ -449,7 +456,7 @@ export function DiffReview({ r, convId }: { r: HelperRunInfo; convId: string }) 
       <div className="hrev-top">
         {files.some(open) && files.length > 1 && <span className="muted small">{L("כל הקבצים:", "Every file:")}</span>}
         <span className="hrev-btns">
-          {undoStack.length > 0 && <button type="button" className="small" disabled={busy} onClick={undoLast} title={L("בטל את ההחלטה האחרונה", "Undo last decision")}>{L("↩ בטל", "↩ Undo")} <span className="muted">({undoStack.length})</span></button>}
+          {undoStack.length > 0 && <button type="button" className="small" disabled={busy} onClick={() => void undoLast()} title={L("בטל את ההחלטה האחרונה", "Undo last decision")}>{L("↩ בטל", "↩ Undo")} <span className="muted">({undoStack.length})</span></button>}
           {files.some(open) && files.length > 1 && <Buttons all />}
         </span>
       </div>
@@ -476,7 +483,7 @@ export function DiffReview({ r, convId }: { r: HelperRunInfo; convId: string }) 
               </>
             );
             return (
-              <SwipeableHunk key={i} className={`hrev-hunk${d ? ` ${d}` : ""}`} onDecide={(decision) => void send(decision, f.path, i)}>
+              <SwipeableHunk key={i} className={`hrev-hunk${d ? ` ${d}` : ""}`} onDecide={(decision) => { if (!d && !busy) void send(decision, f.path, i); }}>
                 {hunkContent}
               </SwipeableHunk>
             );

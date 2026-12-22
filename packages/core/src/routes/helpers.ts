@@ -101,6 +101,18 @@ export async function helperRoutes(app: FastifyInstance, s: KesherServices): Pro
     }
   });
 
+  /** Undo on the review card: body `path` and `hunks` (indexes); the decisions are taken back, accepted hunks out of the file. */
+  app.post<{ Params: { id: string; hid: string }; Body: { path?: unknown; hunks?: unknown } }>("/api/conversations/:id/helpers/:hid/review/undo", async (req, reply) => {
+    if (!runOf(req.params.id, req.params.hid)) return reply.code(404).send({ error: "No such sub-agent" });
+    const b = req.body ?? {};
+    if (typeof b.path !== "string" || !Array.isArray(b.hunks) || !b.hunks.every((n) => Number.isInteger(n) && n >= 0)) return reply.code(400).send({ error: "path and hunks (indexes) are needed." });
+    try {
+      return await s.conversations.undoReviewHelper(req.params.id, req.params.hid, b.path, b.hunks as number[]);
+    } catch (err) {
+      return reply.code(409).send({ error: (err as Error).message });
+    }
+  });
+
   /** "Stop all" in the strip: the helpers only (the chat's own Stop stops the chat and them). */
   app.post<{ Params: { id: string } }>("/api/conversations/:id/helpers/stop", async (req) => ({ stopped: helpers().runs.stopAll(req.params.id) }));
 

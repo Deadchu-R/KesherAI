@@ -576,6 +576,19 @@ export class HelperRuns extends EventEmitter {
     this.changed(r);
   }
 
+  /** Takes back decisions on a run's hunks (the card's Undo): they are open again. */
+  clearReview(id: string, cleared: Record<string, number[]>): void {
+    const r = this.runs.get(id);
+    if (!r?.info.review) return;
+    for (const [path, hunks] of Object.entries(cleared)) {
+      const f = r.info.review[path];
+      if (!f) continue;
+      for (const h of hunks) delete f[h];
+      if (!Object.keys(f).length) delete r.info.review[path];
+    }
+    this.changed(r);
+  }
+
   /** Marks a run's report as handed to the chat's model (so it is not handed again at its next turn). */
   delivered(id: string): void {
     const r = this.runs.get(id);
