@@ -1,0 +1,49 @@
+{
+  "id": "research-reorder-card",
+  "title": "ResearchReorderCard — כרטיס סידור מחקר (in-chat, max 560px)",
+  "source": "apps/web/src/pages/ResearchReorderCard.tsx (commit e4787e7, inbox task r-20261206-83)",
+  "notes": "Hebrew and English, 390px phone and in-chat view. Tokens only, no hardcoded colors. Loading, empty, error and done states.",
+  "boards": [
+    {
+      "id": "loading",
+      "title": "טעינה — ResearchReorderCard loading (390px)",
+      "viewport": { "width": 390, "height": 844 },
+      "steps": [
+        { "type": "text", "text": "מחקר" },
+        { "type": "text", "text": "טוען את סדר המחקר…" },
+        { "type": "skeleton", "count": 3 }
+      ]
+    },
+    {
+      "id": "empty",
+      "title": "ריק — ResearchReorderCard empty (390px)",
+      "viewport": { "width": 390, "height": 844 },
+      "steps": [
+        { "type": "text", "text": "מחקר" },
+        { "type": "text", "text": "אין עדיין פריטים לסידור" },
+        { "type": "button", "label": "הוסף פריט" }
+      ]
+    },
+    {
+      "id": "error",
+      "title": "שגיאה — ResearchReorderCard error (390px)",
+      "viewport": { "width": 390, "height": 844 },
+      "steps": [
+        { "type": "text", "text": "מחקר" },
+        { "type": "text", "text": "לא הצלחנו לטעון את הסדר. נסו שוב." },
+        { "type": "button", "label": "נסו שוב" }
+      ]
+    },
+    {
+      "id": "done",
+      "title": "מוכן — ResearchReorderCard done, reorder up/down (390px)",
+      "viewport": { "width": 390, "height": 844 },
+      "steps": [
+        { "type": "text", "text": "מחקר" },
+        { "type": "text", "text": "סדר המחקר" },
+        { "type": "list", "items": ["פריט 1", "פריט 2", "פריט 3"], "actions": ["up", "down"] },
+        { "type": "button", "label": "שמור סדר" }
+      ]
+    }
+  ]
+}
