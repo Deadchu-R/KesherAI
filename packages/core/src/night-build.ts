@@ -263,7 +263,7 @@ export function sizeText(n: number): string {
  */
 export function scorecardNote(c: Scorecard): { title: string; body: string } {
   const mark = c.failed ? `✕ ${c.failed} · ✓ ${c.passed}` : `✓ ${c.passed}`;
-  const lines = c.rows.map((r) => `${r.ok ? "✓" : "✕"} ${r.name} (${r.platform === "android" ? "Android" : "Windows"}) · ${durationText(r.durationMs)}${r.sizeBytes ? ` · ${sizeText(r.sizeBytes)}` : ""} · ⚠ ${r.warnings}${r.smoke ? ` · smoke ${r.smoke.ok ? "✓" : "✕"}` : ""}`);
+  const lines = c.rows.map((r) => `${r.ok ? "✓" : "✕"} ${r.name} (${r.platform === "android" ? "Android" : "Windows"}) · ${durationText(r.durationMs)}${r.sizeBytes ? ` · ${sizeText(r.sizeBytes)}` : ""} · ⚠ ${r.warnings}${r.smoke ? ` · smoke ${r.smoke.ok ? "✓" : "✕"}` : ""}${r.ok && r.apkPath ? " · APK ⤓" : ""}`);
   return { title: `בניית לילה · Night build ${mark}`, body: lines.join("\n") };
 }
 
@@ -503,6 +503,8 @@ export class NightBuilds {
         ok: out.ok, ...(out.sizeBytes !== undefined ? { sizeBytes: out.sizeBytes } : {}),
         warnings, errors, ...(out.smoke ? { smoke: out.smoke } : {}),
         ...(ch.head ? { commit: ch.head } : {}), changes: ch.lines, logFile, ...(out.ok ? { outputDir: outDir } : {}),
+        // The Android build, for the phone's install link on the scorecard (GE-19).
+        ...(out.ok && out.apkPath ? { apkPath: out.apkPath } : {}),
       });
       if (!out.ok) await rm(outDir, { recursive: true, force: true }).catch(() => undefined);
     }

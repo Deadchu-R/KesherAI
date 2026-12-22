@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, isRemote } from "../api";
+import { api, isRemote, withToken } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { sizeText } from "./GameCheckpoints";
@@ -41,6 +41,8 @@ interface ScoreRow extends Omit<NightBuild, "slot" | "startedAt"> {
   name: string;
   engine: string;
   changes: string[];
+  /** An Android build left an APK; /api/games/night/:id/apk serves it for install on the phone. */
+  apk?: boolean;
 }
 
 const PLATFORM = { windows: "Windows", android: "Android" } as const;
@@ -96,6 +98,12 @@ export function NightBuilds() {
               {open === r.id && (
                 <div className="games-cp-body">
                   {r.smoke && <p className="muted small games-sub" dir="auto">{r.smoke.note}</p>}
+                  {r.ok && r.apk && (
+                    <p className="small games-sub">
+                      <a className="button" href={withToken(`/api/games/night/${encodeURIComponent(r.id)}/apk`)} download>{remote ? L("⤓ התקנה בטלפון", "⤓ Install on this phone") : L("⤓ הורדת ה-APK", "⤓ Download the APK")}</a>
+                      {!remote && <span className="muted"> {L("פתח את הדף בטלפון (אותה רשת או דרך המרכז) כדי להתקין.", "Open this page on the phone (same Wi-Fi or through the hub) to install.")}</span>}
+                    </p>
+                  )}
                   <p className="small games-sub"><b>{L("מה השתנה מאז אתמול", "What changed since last night")}</b></p>
                   {r.changes.length ? <ul className="games-cp-files">{r.changes.map((c) => <li key={c} className="mono small" dir="ltr">{c}</li>)}</ul> : <p className="muted small games-sub">{L("אין קומיטים חדשים.", "No new commits.")}</p>}
                   {(!r.ok || r.errors > 0) && (

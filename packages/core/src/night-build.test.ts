@@ -77,7 +77,7 @@ test("store keeps the last seven builds per project and removes the rest", async
   }
 });
 
-async function loop(o: { now: Date; idle?: IdleState; active?: boolean; ok?: boolean; enabled?: boolean }) {
+async function loop(o: { now: Date; idle?: IdleState; active?: boolean; ok?: boolean; enabled?: boolean; apk?: string }) {
   const dir = await mkdtemp(join(tmpdir(), "kesher-night-"));
   const store = new NightStore(join(dir, "s.json"));
   if (o.enabled !== false) await store.setSettings("/p/a", { enabled: true, time: "02:00", platforms: ["windows"], smoke: true });
@@ -86,7 +86,7 @@ async function loop(o: { now: Date; idle?: IdleState; active?: boolean; ok?: boo
   let clock = o.now;
   const nb = new NightBuilds({
     store,
-    runner: async (r) => { runs.push(r); clock = new Date(clock.getTime() + 41 * 60_000); return o.ok === false ? { ok: false, log: "a.cpp(1): error C1: x" } : { ok: true, log: "warning W1\nok", sizeBytes: 5 * 1024 ** 2, smoke: { ok: true, note: "up" } }; },
+    runner: async (r) => { runs.push(r); clock = new Date(clock.getTime() + 41 * 60_000); return o.ok === false ? { ok: false, log: "a.cpp(1): error C1: x", ...(o.apk ? { apkPath: o.apk } : {}) } : { ok: true, log: "warning W1\nok", sizeBytes: 5 * 1024 ** 2, smoke: { ok: true, note: "up" }, ...(o.apk ? { apkPath: o.apk } : {}) }; },
     projects: async () => [{ kind: "unreal", name: "A", path: "/p/a" }],
     idle: async () => o.idle ?? idle,
     changes: async () => ({ head: "h".repeat(40), lines: ["abc1234 fix jump"] }),
@@ -116,6 +116,22 @@ test("loop: builds at the set time when idle, keeps the result, holds the scorec
     assert.equal(await t.nb.report(at(7, 1)), false, "sent once");
   } finally {
     await t.done();
+  }
+});
+
+test("loop: a passed Android build keeps its APK for the scorecard; a failed one does not", async () => {
+  const ok = await loop({ now: at(2, 5), apk: "/out/A.apk" });
+  const bad = await loop({ now: at(2, 5), apk: "/out/A.apk", ok: false });
+  try {
+    await ok.nb.tick();
+    await bad.nb.tick();
+    assert.equal((await ok.store.results())[0]!.apkPath, "/out/A.apk");
+    assert.equal(buildScorecard(await ok.store.results())!.rows[0]!.apkPath, "/out/A.apk");
+    assert.match(scorecardNote(buildScorecard(await ok.store.results())!).body, /APK ⤓/, "the morning note says the APK waits");
+    assert.equal((await bad.store.results())[0]!.apkPath, undefined);
+  } finally {
+    await ok.done();
+    await bad.done();
   }
 });
 

@@ -69,7 +69,9 @@ export async function nightBuildRoutes(app: FastifyInstance, s: KesherServices):
     // The card: the newest night's builds, reported or not (the page keeps showing the last one).
     const all = await store.results();
     const night = all[0]?.slot;
-    return { projects, card: buildScorecard(all.filter((r) => r.slot === night)) };
+    const card = buildScorecard(all.filter((r) => r.slot === night));
+    // The page (and the phone) gets only whether an APK is there, never the computer's path; the link is /:id/apk.
+    return { projects, card: card && { ...card, rows: card.rows.map(({ apkPath, ...row }) => ({ ...row, apk: !!apkPath })) } };
   });
 
   app.put<{ Body: { project?: string; enabled?: boolean; time?: string; platforms?: NightPlatform[]; smoke?: boolean } }>("/api/games/night", async (req, reply) => {
@@ -94,10 +96,10 @@ export async function nightBuildRoutes(app: FastifyInstance, s: KesherServices):
 
   /**
    * Serves the APK of a night build for install over local Wi-Fi/hub. The phone opens this link from the scorecard;
-   * the browser triggers the install prompt on Android. Only local requests are allowed.
+   * the browser triggers the install prompt on Android. A phone gets here only paired (the auth hook checks its key,
+   * sent as ?token= since a link cannot add headers), and only an APK that a night build recorded is served.
    */
   app.get<{ Params: { id: string } }>("/api/games/night/:id/apk", async (req, reply) => {
-    if (!isLocalRequest(req)) return reply.code(403).send({ error: "Local only." });
     const r = (await store.results()).find((x) => x.id === req.params.id);
     if (!r || !r.apkPath) return reply.code(404).send({ error: "No APK for this build." });
     const st = await stat(r.apkPath).catch(() => undefined);
