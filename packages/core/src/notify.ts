@@ -482,9 +482,19 @@ export class Notifier {
       // A browser or computer action counts as denied after 5 minutes: its note comes sooner (Phase 7), and not at
       // all while a screen (the phone's live view, the card on screen) already shows it.
       const control = e.type === "approval_request" ? e.control : undefined;
-      const t = setTimeout(() => {
+      const schedule = (seconds: number, repeat = false) => {
+        const t = setTimeout(() => notifyWaiting(repeat), seconds * 1000);
+        t.unref?.();
+        this.waiting.set(convId, t);
+      };
+      const notifyWaiting = (repeat: boolean) => {
         this.waiting.delete(convId);
+        const current = this.settings();
+        const reminderMinutes = current.questionReminderMinutes ?? 0;
+        if (!current.waiting || (repeat && reminderMinutes === 0)) return;
         if (control && this.opts.watching?.(convId)) return;
+        // Only ordinary chat questions can wait indefinitely. Leave access and approval prompts one-shot.
+        if (e.type === "question" && !e.kind && reminderMinutes > 0) schedule(reminderMinutes * 60, true);
         const approval = e.type === "approval_request";
         // The desktop's risk verdict (approval-broker.ts): only classifies the step's strings, never runs anything.
         const verdict = e.type === "approval_request" ? classifyApproval(e, !!askRisk(e)) : undefined;
@@ -510,9 +520,8 @@ export class Notifier {
           ...(approval && verdict ? { approval: { taskId: convId, step: e.requestId, verdict } } : {}),
           ...(askRisk(e) || verdict?.level === "HIGH" ? { risk: "high" as const } : {}),
         }).catch(() => undefined);
-      }, (control ? controlNoteDelay(s.waitingSeconds) : s.waitingSeconds) * 1000);
-      t.unref?.();
-      this.waiting.set(convId, t);
+      };
+      schedule(control ? controlNoteDelay(s.waitingSeconds) : s.waitingSeconds);
       return;
     }
     if (e.type === "approval_result" || e.type === "answer") {

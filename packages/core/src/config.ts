@@ -1119,6 +1119,8 @@ export const KesherConfigSchema = z.object({
       approveButtons: z.boolean().default(true),
       /** Seconds an agent waits for an approval before the phone is told. */
       waitingSeconds: z.number().int().min(0).max(3600).default(60),
+      /** Minutes between reminders for an unanswered chat question. Zero or absent means off. */
+      questionReminderMinutes: z.number().int().min(0).max(60).optional(),
       /**
        * What reaches the phone, per category (see NOTIFY_CATEGORIES in @kesher/shared). Missing = the category's
        * default (6 on, 3 quiet). Off: its notes stay in this computer's list only.

@@ -27,6 +27,7 @@ interface Settings {
   runFailed?: boolean;
   runApproval?: boolean;
   waitingSeconds?: number;
+  questionReminderMinutes?: number;
   subscribeUrl: string;
   recent: Array<{ title: string; at: number; channels: string[] }>;
 }
@@ -91,6 +92,12 @@ export function NotificationsSection() {
             {L("אחרי", "After")}
             <Select value={s.waitingSeconds ?? 60} onChange={(e) => void put({ waitingSeconds: Number(e.target.value) })}>
               {[0, 30, 60, 120, 300].map((n) => <option key={n} value={n}>{n === 0 ? L("מיד", "right away") : n < 60 ? L(`${n} שניות`, `${n} seconds`) : L(`${n / 60} דקות`, `${n / 60} min`)}</option>)}
+            </Select>
+          </label>
+          <label className="row small" style={{ gap: "var(--sp-2)", paddingInlineStart: 26, flexWrap: "wrap" }}>
+            {L("תזכורת לשאלות ללא תשובה", "Remind me about unanswered questions")}
+            <Select value={s.questionReminderMinutes ?? 0} onChange={(e) => void put({ questionReminderMinutes: Number(e.target.value) })}>
+              {[...new Set([0, 5, 10, 15, 30, 60, s.questionReminderMinutes ?? 0])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n === 0 ? L("כבוי", "Off") : L(`כל ${n} דקות`, `Every ${n} min`)}</option>)}
             </Select>
           </label>
           <label className="check" style={{ paddingInlineStart: 26 }}><input type="checkbox" checked={s.approveButtons ?? true} onChange={(e) => void put({ approveButtons: e.target.checked })} /> {L("כפתורי אשר / דחה בהתראה, גם בשעון חכם (צריך גישה \"מכל מקום\")", "Approve / Deny buttons on the notification, on a smartwatch too (needs \"Access from anywhere\")")}</label>

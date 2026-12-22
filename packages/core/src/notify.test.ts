@@ -224,6 +224,47 @@ test("ask notifications follow the phone's language: Hebrew by default, English 
   en.close();
 });
 
+test("unanswered chat questions repeat at the configured interval until answered", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const current = { ...settings, waitingSeconds: 30, questionReminderMinutes: 5, ntfy: { ...settings.ntfy, enabled: false } };
+  const shown: string[] = [];
+  const n = new Notifier(() => current, { desktop: (note) => (shown.push(note.title), true) });
+  t.after(() => n.close());
+
+  n.onConversationEvent("c1", () => "Build", ev({ type: "question", questionId: "q1", question: "Continue?" }), () => undefined);
+  t.mock.timers.tick(29_999);
+  assert.equal(shown.length, 0);
+  t.mock.timers.tick(1);
+  assert.equal(shown.length, 1);
+  t.mock.timers.tick(299_999);
+  assert.equal(shown.length, 1);
+  t.mock.timers.tick(1);
+  assert.equal(shown.length, 2);
+
+  n.onConversationEvent("c1", () => "Build", ev({ type: "answer", questionId: "q1", text: "Continue" }), () => undefined);
+  t.mock.timers.tick(600_000);
+  assert.equal(shown.length, 2);
+});
+
+test("question reminders stop when disabled and skip access prompts", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const current = { ...settings, waitingSeconds: 0, questionReminderMinutes: 5, ntfy: { ...settings.ntfy, enabled: false } };
+  const shown: string[] = [];
+  const n = new Notifier(() => current, { desktop: (note) => (shown.push(note.title), true) });
+  t.after(() => n.close());
+
+  n.onConversationEvent("c1", () => "Build", ev({ type: "question", questionId: "q1", question: "Continue?" }), () => undefined);
+  n.onConversationEvent("c2", () => "Project", ev({ type: "question", questionId: "q2", question: "Grant access?", kind: "access" }), () => undefined);
+  t.mock.timers.tick(1);
+  assert.equal(shown.length, 2);
+  t.mock.timers.tick(300_000);
+  assert.equal(shown.length, 3);
+
+  current.questionReminderMinutes = 0;
+  t.mock.timers.tick(300_000);
+  assert.equal(shown.length, 3);
+});
+
 test("a waiting note is marked answered, opens the chat, and a stopped run is not called Done", async () => {
   const n = new Notifier(() => ({ ...settings, waitingSeconds: 0, desktop: false }), { fetch: (async () => new Response("")) as unknown as typeof fetch });
   n.onConversationEvent("c9", () => "x", ev({ type: "status", status: "running" }), () => undefined);
