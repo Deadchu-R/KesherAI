@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
 import { scenePreview } from "@kesher/shared";
 import type { GodotBridge } from "./godot-bridge.js";
-import { loadClassDbCache, type GodotClassDbCache } from "./godot-classdb.js";
+import { classDbLineage, loadClassDbCache, refreshClassDbCache } from "./godot-classdb.js";
 import { captureGodotFrame, createGodotProject, formatGodotRun, runGodotScript } from "./godot-fast.js";
 import { godotEditDiff } from "./scene-diff-build.js";
 
@@ -42,20 +42,51 @@ export interface GodotSynthesizeNode {
 
 const NODE_NAME_RE = /^[A-Za-z_][\w-]{0,63}$/;
 const CLASS_NAME_RE = /^[A-Za-z_][\w]{0,63}$/;
+const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+const godotText = (message?: string) => (he: string, en: string) => /[\u0590-\u05ff]/.test(message ?? "") ? he : en;
+const TUPLE_SIZE = new Map(Object.entries({
+  Vector2: 2, Vector2i: 2, Vector3: 3, Vector3i: 3, Vector4: 4, Vector4i: 4,
+  Color: 4, Quaternion: 4, Transform2D: 6, Transform3D: 12,
+}));
+const NUMBER_TEXT = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
+
+function matchesPropertyType(value: unknown, type: string): boolean {
+  switch (type) {
+    case "bool": return typeof value === "boolean";
+    case "int": return Number.isInteger(value);
+    case "float": return typeof value === "number" && Number.isFinite(value);
+    case "String":
+    case "StringName":
+    case "NodePath": return typeof value === "string";
+    case "Object": return value === null || (typeof value === "string" && value.startsWith("res://"));
+    case "Dictionary": return isRecord(value);
+    case "Array": return Array.isArray(value);
+    case "Nil": return true;
+    default: {
+      if (typeof value !== "string" || !value.startsWith(`${type}(`) || !value.endsWith(")")) return false;
+      const size = TUPLE_SIZE.get(type);
+      if (size === undefined) return true;
+      const args = value.slice(type.length + 1, -1).split(",").map((arg) => arg.trim());
+      return args.length === size && args.every((arg) => NUMBER_TEXT.test(arg) && Number.isFinite(Number(arg)));
+    }
+  }
+}
 
 /**
  * A class's answer as short lines for the model: `name: Type` properties, `name(arg: Type) -> Type` methods, signals.
  *
  * @param r - The bridge's answer.
+ * @param message - The user's message for choosing Hebrew or English labels.
  * @returns The text.
  */
-export function classInfoText(r: GodotClassInfo): string {
+export function classInfoText(r: GodotClassInfo, message?: string): string {
+  const L = godotText(message);
   const ret = (t: string) => (t && t !== "Nil" ? ` -> ${t}` : "");
   const lines = [`${r.class}${r.inherits?.length ? ` < ${r.inherits.join(" < ")}` : ""}`];
-  if (r.properties?.length) lines.push(`Properties: ${r.properties.map((p) => `${p.name}: ${p.type}`).join(", ")}`);
-  if (r.methods?.length) lines.push(`Methods:\n${r.methods.map((m) => `${m.name}(${(m.args ?? []).map((a) => `${a.name}: ${a.type}`).join(", ")})${ret(m.returns)}`).join("\n")}`);
-  if (r.signals?.length) lines.push(`Signals: ${r.signals.join(", ")}`);
-  if (lines.length === 1) lines.push("No members match.");
+  if (r.properties?.length) lines.push(`${L("מאפיינים", "Properties")}: ${r.properties.map((p) => `${p.name}: ${p.type}`).join(", ")}`);
+  if (r.methods?.length) lines.push(`${L("מתודות", "Methods")}:\n${r.methods.map((m) => `${m.name}(${(m.args ?? []).map((a) => `${a.name}: ${a.type}`).join(", ")})${ret(m.returns)}`).join("\n")}`);
+  if (r.signals?.length) lines.push(`${L("אותות", "Signals")}: ${r.signals.join(", ")}`);
+  if (lines.length === 1) lines.push(L("אין תוצאות מתאימות.", "No members match."));
   return lines.join("\n");
 }
 
@@ -71,6 +102,12 @@ const cut = (s: string) => (s.length > MAX ? `${s.slice(0, MAX)}\n…(${s.length
  */
 export function godotTools(bridge: GodotBridge, saveImage: (png: Buffer) => Promise<string>): AgentTool[] {
   const req = <T>(cmd: string, args: Record<string, unknown> = {}, ms?: number) => bridge.request<T>(cmd, args, ms);
+  const readCache = async () => {
+    if (!bridge.classDbCachePath) return undefined;
+    const cache = await loadClassDbCache(bridge.classDbCachePath);
+    const editor = bridge.status().editor;
+    return !editor || cache?.godotVersion === editor.engine ? cache : undefined;
+  };
   return [
     {
       risk: "read",
@@ -90,8 +127,8 @@ export function godotTools(bridge: GodotBridge, saveImage: (png: Buffer) => Prom
         description: "Connect a Godot project: add KesherAI's addon (addons/kesher_bridge, turned on in project.godot; the project works the same without it) and open the project in the Godot editor. Use a folder with project.godot; with csharp true, the .NET editor is used.",
         inputSchema: { type: "object", properties: { project: { type: "string", description: "The project folder (with project.godot)." }, csharp: { type: "boolean" } }, required: ["project"] },
       },
-      preview: async (input) => `Add the KesherAI Bridge addon to ${String(input.project)} and open it in Godot.`,
-      run: async (input) => {
+      preview: async (input, ctx) => godotText(ctx?.lastUser)(`התקנת תוסף KesherAI Bridge ופתיחת ${String(input.project)} ב-Godot.`, `Add the KesherAI Bridge addon to ${String(input.project)} and open it in Godot.`),
+      run: async (input, ctx) => {
         const dir = String(input.project ?? "").replace(/[\\/]project\.godot$/i, "");
         await bridge.connectProject(dir);
         const editors = await bridge.findGodot();
@@ -100,7 +137,15 @@ export function godotTools(bridge: GodotBridge, saveImage: (png: Buffer) => Prom
         if (!existsSync(ed.path)) return { output: "The addon is in the project; the Godot editor file is missing." };
         const child = spawn(ed.path, ["--editor", "--path", dir], { cwd: dirname(ed.path), detached: true, stdio: "ignore", windowsHide: false });
         child.unref();
-        return { output: `The addon is in the project and Godot ${ed.version}${ed.csharp ? " (.NET)" : ""} is opening it. Wait a few seconds, then godot_status.` };
+        const L = godotText(ctx?.lastUser);
+        const version = `${ed.version}${ed.csharp ? " (.NET)" : ""}`;
+        const opening = L(`התוסף הותקן ו-Godot ${version} פותח את הפרויקט. בדוק את החיבור עם godot_status.`, `The addon is in the project and Godot ${version} is opening it. Check the connection with godot_status.`);
+        if (!bridge.classDbCachePath) return { output: opening };
+        const cacheStatus = await refreshClassDbCache(ed.path, bridge.classDbCachePath).then(
+          () => "",
+          () => L(" מטמון ClassDB לא התרענן. אפשר לקרוא מהעורך אחרי שיתחבר.", " The ClassDB cache could not be refreshed. Class information is available from the editor once it connects."),
+        );
+        return { output: opening + cacheStatus };
       },
     },
     {
@@ -150,19 +195,37 @@ export function godotTools(bridge: GodotBridge, saveImage: (png: Buffer) => Prom
       risk: "read",
       spec: {
         name: "godot_class_info",
-        description: "Look up one Godot class before using it (from the connected editor's own ClassDB, so it matches this Godot version): its parents and its own properties, methods with arguments, and signals. filter narrows by name; inherited true adds the parents' members.",
+        description: "Look up one Godot class from the ClassDB cache or the connected editor: its parents, editor properties, methods, and signals. filter narrows by name; inherited true adds the parents' members.",
         inputSchema: { type: "object", properties: { class: { type: "string", description: "e.g. CharacterBody3D" }, filter: { type: "string" }, inherited: { type: "boolean" } }, required: ["class"] },
       },
-      run: async (input) => {
+      run: async (input, ctx) => {
         const cls = String(input.class ?? "").trim();
-        if (!/^[A-Za-z_][\w]{0,63}$/.test(cls)) return { output: "A Godot class name, e.g. CharacterBody3D.", isError: true };
+        const L = godotText(ctx?.lastUser);
+        if (!CLASS_NAME_RE.test(cls)) return { output: L("יש להזין שם מחלקת Godot, למשל CharacterBody3D.", "A Godot class name, e.g. CharacterBody3D."), isError: true };
+        const filter = String(input.filter ?? "").slice(0, 60);
+        const cache = await readCache();
+        const lineage = cache ? classDbLineage(cache, cls) : [];
+        const cachedInfo = () => {
+          const members = input.inherited === true ? lineage : lineage.slice(0, 1);
+          const needle = filter.toLowerCase();
+          const matches = (name: string) => name.toLowerCase().includes(needle);
+          return { output: cut(classInfoText({
+            class: cls,
+            inherits: lineage.slice(1).map((c) => c.name),
+            properties: members.flatMap((c) => c.properties).filter((p) => matches(p.name)),
+            methods: members.flatMap((c) => c.methods).filter((m) => matches(m.name)),
+            signals: members.flatMap((c) => c.signals).filter(matches),
+          }, ctx?.lastUser)) };
+        };
+        if (lineage.length && !bridge.status().connected) return cachedInfo();
         try {
-          const r = await req<GodotClassInfo>("class_info", { class: cls, filter: String(input.filter ?? "").slice(0, 60), inherited: input.inherited === true });
-          return { output: cut(classInfoText(r)) };
+          const r = await req<GodotClassInfo>("class_info", { class: cls, filter, inherited: input.inherited === true });
+          return { output: cut(classInfoText(r, ctx?.lastUser)) };
         } catch (e) {
+          if (lineage.length) return cachedInfo();
           const msg = e instanceof Error ? e.message : String(e);
           // An addon from before 0.1.4 does not know the command: godot_connect writes the new one.
-          return { output: /Unknown command/.test(msg) ? "The project's KesherAI addon is older than this tool: run godot_connect on the project again to update it, then retry." : msg, isError: true };
+          return { output: /Unknown command/.test(msg) ? L("יש להריץ godot_connect שוב כדי לעדכן את התוסף, ואז לנסות מחדש.", "The project's KesherAI addon is older than this tool: run godot_connect on the project again to update it, then retry.") : msg, isError: true };
         }
       },
     },
@@ -280,97 +343,120 @@ export function godotTools(bridge: GodotBridge, saveImage: (png: Buffer) => Prom
                 type: "object",
                 properties: {
                   parent: { type: "string", description: "Scene path where the root of this subtree will be added (empty for the scene root)." },
-                  nodes: { type: "array", items: { type: "object" }, description: "Root nodes of the subtree; each may have children." },
+                  nodes: {
+                    type: "array", minItems: 1, maxItems: 100,
+                    items: {
+                      type: "object", required: ["name", "type"], additionalProperties: false,
+                      properties: {
+                        name: { type: "string", pattern: NODE_NAME_RE.source },
+                        type: { type: "string", pattern: CLASS_NAME_RE.source },
+                        properties: { type: "object" },
+                        children: { type: "array", items: { type: "object" } },
+                      },
+                    },
+                    description: "Root nodes of the subtree. Children use the same shape as root nodes.",
+                  },
                   apply: { type: "boolean", description: "When true, also sends the ops to godot_edit (one undo step per node). Default false (preview only)." },
                 },
                 required: ["nodes"],
               },
             },
-            preview: async (input) => {
+            preview: async (input, ctx) => {
               const nodes = Array.isArray(input.nodes) ? (input.nodes as GodotSynthesizeNode[]) : [];
-              return `Synthesize ${nodes.length} root node(s) under "${String(input.parent ?? "") || "(scene root)"}"${input.apply ? " and apply" : ""}.`;
+              const L = godotText(ctx?.lastUser);
+              const parent = typeof input.parent === "string" && input.parent ? input.parent : L("שורש הסצנה", "scene root");
+              return L(`${input.apply === true ? "יצירה בסצנה" : "תצוגה מקדימה"} של ${nodes.length} צמתים תחת ${parent}.`, `${input.apply === true ? "Create" : "Preview"} ${nodes.length} root node(s) under ${parent}.`);
             },
-            run: async (input) => {
-              const nodes = Array.isArray(input.nodes) ? (input.nodes as GodotSynthesizeNode[]) : [];
-              if (!nodes.length) return { output: "No nodes provided.", isError: true };
-              const parent = String(input.parent ?? "");
-              // Validate names and collect class names to check.
-              const classNames = new Set<string>();
-              const validate = (n: GodotSynthesizeNode, path: string): string | undefined => {
-                if (!NODE_NAME_RE.test(n.name)) return `${path}: invalid node name "${n.name}" (letters/digits/_/- only, no leading dot or slash).`;
-                if (!CLASS_NAME_RE.test(n.type)) return `${path}: invalid class name "${n.type}".`;
-                classNames.add(n.type);
-                if (n.children) {
-                  for (let i = 0; i < n.children.length; i++) {
-                    const err = validate(n.children[i]!, `${path}/${n.name}`);
-                    if (err) return err;
+            run: async (input, ctx) => {
+              const L = godotText(ctx?.lastUser);
+              const fail = (output: string) => ({ output, isError: true as const });
+              if (!Array.isArray(input.nodes) || !input.nodes.length) return fail(L("יש לספק צמתים.", "No nodes provided."));
+              if ((input.parent !== undefined && typeof input.parent !== "string") || (input.apply !== undefined && typeof input.apply !== "boolean")) {
+                return fail(L("נתיב ההורה חייב להיות טקסט, ו-apply חייב להיות ערך בוליאני.", "parent must be a string and apply must be a boolean."));
+              }
+              const parent = input.parent ?? "";
+              const plan: Array<{ name: string; type: string; parent: string; path: string; properties: Record<string, unknown> }> = [];
+              const walk = (nodes: unknown[], parentPath: string, depth: number): string | undefined => {
+                if (depth > 16 || plan.length + nodes.length > 100) return L("המגבלה היא 100 צמתים בעומק 16.", "Use at most 100 nodes and 16 levels.");
+                const names = new Set<string>();
+                for (const n of nodes) {
+                  if (plan.length >= 100) return L("המגבלה היא 100 צמתים.", "Use at most 100 nodes.");
+                  if (!isRecord(n)) return L("כל צומת חייב להיות אובייקט.", "Each node must be an object.");
+                  const { name, type, properties = {}, children = [] } = n;
+                  if (typeof name !== "string" || !NODE_NAME_RE.test(name) || names.has(name)) {
+                    return L("שם צומת לא תקין או כפול.", "Invalid node name or duplicate sibling.");
+                  }
+                  if (typeof type !== "string" || !CLASS_NAME_RE.test(type)) return L(`שם מחלקה לא תקין עבור ${name}.`, `Invalid class name for ${name}.`);
+                  if (!isRecord(properties) || !Array.isArray(children) || Object.keys(n).some((k) => !["name", "type", "properties", "children"].includes(k))) {
+                    return L(`${name} מצפה לאובייקט properties ולמערך children.`, `${name} expects an optional properties object and children array.`);
+                  }
+                  names.add(name);
+                  const path = parentPath ? `${parentPath}/${name}` : name;
+                  plan.push({ name, type, parent: parentPath, path, properties });
+                  if (children.length) {
+                    const error = walk(children, path, depth + 1);
+                    if (error) return error;
                   }
                 }
-                return undefined;
               };
-              for (let i = 0; i < nodes.length; i++) {
-                const err = validate(nodes[i]!, `$[${i}]`);
-                if (err) return { output: err, isError: true };
-              }
-              // Check classes against the cache first, then the live bridge for any misses.
-              let cache: GodotClassDbCache | undefined;
-              try {
-                // Cache lives next to the data dir the server already knows; fall back silently.
-                const dataDir = process.env.KESHER_DATA_DIR || join(tmpdir(), "kesher-data");
-                cache = await loadClassDbCache(join(dataDir, "godot", "classdb-cache.json"));
-              } catch {
-                /* ignore */
-              }
-              const missing: string[] = [];
-              const notInstantiable: string[] = [];
-              for (const cls of classNames) {
-                if (cache) {
-                  const entry = cache.classes[cls];
-                  if (!entry) {
-                    missing.push(cls);
-                  } else if (!entry.instantiable) {
-                    notInstantiable.push(cls);
+              const error = walk(input.nodes, parent, 1);
+              if (error) return fail(error);
+
+              const cache = await readCache();
+              const schemas = new Map<string, Map<string, string>>();
+              for (const { type } of plan) {
+                if (schemas.has(type)) continue;
+                const lineage = cache ? classDbLineage(cache, type) : [];
+                const entry = lineage[0];
+                try {
+                  if (entry) {
+                    if (!entry.instantiable || !lineage.some((c) => c.name === "Node")) {
+                      return fail(L(`יש להשתמש במחלקת צומת שאפשר ליצור במקום ${type}.`, `Use an instantiable Node class instead of ${type}.`));
+                    }
+                    schemas.set(type, new Map(lineage.reverse().flatMap((c) => c.properties.map((p) => [p.name, p.type]))));
+                  } else {
+                    const info = await req<GodotClassInfo>("class_info", { class: type, inherited: true });
+                    if (info.class !== type || (type !== "Node" && !info.inherits.includes("Node"))) {
+                      return fail(L(`${type} אינה מחלקת צומת.`, `${type} is not a Node class.`));
+                    }
+                    schemas.set(type, new Map(info.properties.map((p) => [p.name, p.type])));
                   }
-                } else if (input.apply !== true) {
-                  // No cache: on a preview, ask the bridge. A failure here means the class does not exist.
-                  // On apply the bridge's own add op reports an unknown class, so the first command sent is the add.
-                  try {
-                    const info = await req<GodotClassInfo>("class_info", { class: cls });
-                    if (!info?.class) missing.push(cls);
-                  } catch {
-                    missing.push(cls);
+                } catch (e) {
+                  return fail(L(`לא ניתן לאמת את ${type}. בדוק את שם המחלקה ואת החיבור לעורך Godot.`, `Could not validate ${type}: ${(e as Error).message}`));
+                }
+              }
+              for (const { type, path, properties } of plan) {
+                for (const [property, value] of Object.entries(properties)) {
+                  const expected = schemas.get(type)?.get(property);
+                  if (!expected || !matchesPropertyType(value, expected)) {
+                    return fail(L(`מאפיין או ערך לא תקין: ${path}.${property} (${expected ?? type}).`, `Invalid editor property or value: ${path}.${property} (${expected ?? type}).`));
                   }
                 }
               }
-              if (notInstantiable.length) return { output: `Classes are not instantiable: ${notInstantiable.join(", ")}. Use a concrete subclass.`, isError: true };
-              if (missing.length) return { output: `Unknown classes: ${missing.join(", ")}. Run godot_connect to refresh the addon/cache, or check the spelling.`, isError: true };
-              // Flatten the tree into add + set ops. Children are added under their parent's path.
-              const ops: Array<Record<string, unknown>> = [];
-              const walk = (n: GodotSynthesizeNode, parentPath: string) => {
-                const nodePath = parentPath ? `${parentPath}/${n.name}` : n.name;
-                ops.push({ op: "add", parent: parentPath, type: n.type, name: n.name });
-                if (n.properties && typeof n.properties === "object") {
-                  for (const [prop, value] of Object.entries(n.properties)) {
-                    ops.push({ op: "set", path: nodePath, property: prop, value });
-                  }
-                }
-                if (n.children) for (const c of n.children) walk(c, nodePath);
-              };
-              for (const n of nodes) walk(n, parent);
               if (input.apply !== true) {
-                return { output: cut(`Preview (${ops.length} ops):\n${JSON.stringify(ops, null, 2)}\n\nPass apply:true to create them.`) };
+                const ops = plan.flatMap((n) => [
+                  { op: "add", parent: n.parent, type: n.type, name: n.name },
+                  ...Object.entries(n.properties).map(([property, value]) => ({ op: "set", path: n.path, property, value })),
+                ]);
+                return { output: cut(L(`תצוגה מקדימה (${ops.length} פעולות)\n${JSON.stringify(ops, null, 2)}\n\nכדי ליצור את הצמתים, העבר apply:true.`, `Preview (${ops.length} ops)\n${JSON.stringify(ops, null, 2)}\n\nPass apply:true to create them.`)) };
               }
+              const actualPaths = new Map<string, string>();
               const lines: string[] = [];
-              for (const o of ops) {
-                const op = String(o.op ?? "");
-                if (!GODOT_EDIT_OPS.includes(op)) {
-                  lines.push(`✗ ${op}: unknown op`);
-                  continue;
+              for (const n of plan) {
+                try {
+                  const added = await req<{ path: string }>("add", { parent: actualPaths.get(n.parent) ?? n.parent, type: n.type, name: n.name });
+                  actualPaths.set(n.path, added.path);
+                  lines.push(`✓ add ${added.path}`);
+                  for (const [property, value] of Object.entries(n.properties)) {
+                    await req("set", { path: added.path, property, value });
+                    lines.push(`✓ set ${added.path}.${property}`);
+                  }
+                } catch (e) {
+                  const message = L(`השינויים נעצרו ב-${n.path}. אפשר לבטל פעולות קודמות בעורך.`, `Stopped at ${n.path}: ${(e as Error).message}. Earlier changes are undoable in Godot.`);
+                  return fail(cut([message, ...lines].join("\n")));
                 }
-                const { op: _op, ...args } = o;
-                lines.push(await req(op, args).then((r) => `✓ ${op} ${JSON.stringify(r)}`, (e: Error) => `✗ ${op}: ${e.message}`));
               }
-              return { output: cut(lines.join("\n") || "No ops.") };
+              return { output: cut(lines.join("\n")) };
             },
           },
         ];

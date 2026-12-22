@@ -17,6 +17,10 @@ Godot 4 and a project folder. KesherAI running on the same computer.
 ## Verify
 Ask "add a Sprite2D named Hero to the main scene" and see it in the scene tree; Ctrl+Z removes it.
 
+For a ClassDB check, run `godot_connect`, then ask for a preview of a `CharacterBody3D` named Player with a `CollisionShape3D` child using a capsule shape resource from the project. Apply the preview, save the scene, and reopen the saved `.tscn` in Godot. After closing the editor, ask `godot_class_info` for `CharacterBody3D` to check the cached lookup.
+
+לבדיקת ClassDB, הפעילו את `godot_connect` ובקשו תצוגה מקדימה של `CharacterBody3D` בשם Player, עם צומת ילד מסוג `CollisionShape3D` שמשתמש במשאב קפסולה מהפרויקט. החילו את השינוי, שמרו את הסצנה ופתחו שוב את קובץ ה-`.tscn` ב-Godot. אחרי סגירת העורך, בקשו מ-`godot_class_info` להציג את `CharacterBody3D` מהמטמון.
+
 ## Troubleshooting
 - Not connected: KesherAI is not running, or its port is not 7420.
 - Changes missing after editing a scene file outside Godot: reload the scene in Godot.

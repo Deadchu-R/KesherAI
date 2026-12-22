@@ -40,8 +40,9 @@ export class GodotBridge {
 
   /**
    * @param enginesDir - Where KesherAI keeps engines (Godot is looked for in its `godot` folder).
+   * @param classDbCachePath - Where to persist the built-in ClassDB data.
    */
-  constructor(private readonly enginesDir: string) {}
+  constructor(private readonly enginesDir: string, readonly classDbCachePath?: string) {}
 
   /** @returns Whether an editor is connected, and which. */
   status(): { connected: boolean; editor?: GodotEditor; latest: string } {

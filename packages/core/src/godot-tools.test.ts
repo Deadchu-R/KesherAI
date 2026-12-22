@@ -1,7 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { classInfoText, GODOT_EDIT_OPS, godotTools } from "./godot-tools.js";
 import type { GodotBridge } from "./godot-bridge.js";
+import { defaultClassDbCachePath, pruneClassDb, saveClassDbCache } from "./godot-classdb.js";
 
 test("godot_edit sends GridMap, resource and navmesh ops to the bridge and refuses unknown ones", async () => {
   const sent: Array<{ cmd: string; args: Record<string, unknown> }> = [];
@@ -53,30 +57,67 @@ test("godot_class_info asks the bridge's ClassDB, reads short lines, refuses a b
   assert.match(classInfoText({ class: "X", inherits: [], properties: [], methods: [], signals: [] }), /No members match/);
 });
 
-test("godot_node_synthesize validates names and classes, previews ops, and applies when asked", async () => {
+test("cached CharacterBody3D lookup and synthesis validate the tree before sending edits", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-godot-tools-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const cachePath = defaultClassDbCachePath(dir);
+  await saveClassDbCache(cachePath, pruneClassDb({
+    Node: { instantiable: true },
+    Node3D: { inherits: "Node", instantiable: true, properties: [{ name: "position", type: "Vector3" }] },
+    PhysicsBody3D: { inherits: "Node3D" },
+    CharacterBody3D: { inherits: "PhysicsBody3D", instantiable: true, properties: [{ name: "floor_snap_length", type: "float" }] },
+    CollisionShape3D: { inherits: "Node3D", instantiable: true, properties: [{ name: "shape", type: "Object" }] },
+    CapsuleShape3D: { inherits: "Resource", instantiable: true },
+    Resource: { instantiable: true },
+  }, "4.4.stable.official"));
   const sent: Array<{ cmd: string; args: Record<string, unknown> }> = [];
+  let engine: string | undefined;
   const bridge = {
+    classDbCachePath: cachePath,
+    status: () => ({ connected: !!engine, editor: engine ? { engine } : undefined }),
     request: async (cmd: string, args: Record<string, unknown>) => {
       sent.push({ cmd, args });
-      if (cmd === "class_info") return { class: String(args.class), inherits: [], properties: [], methods: [], signals: [] };
+      if (cmd === "class_info") return { class: args.class, inherits: ["Node"], properties: [], methods: [], signals: [] };
+      if (cmd === "add") return { path: args.parent ? `${args.parent}/${args.name}` : `${args.name}2` };
       return { ok: true };
     },
   } as unknown as GodotBridge;
-  const tool = godotTools(bridge, async () => "a").find((t) => t.spec.name === "godot_node_synthesize")!;
-  // Bad name rejected.
-  const bad = await tool.run({ nodes: [{ name: "../evil", type: "Node3D" }] }, {} as never);
-  assert.equal(bad.isError, true);
-  assert.match(bad.output, /invalid node name/);
-  // Preview without apply returns ops but sends no add/set commands.
+  const tools = godotTools(bridge, async () => "a");
+  const lookup = tools.find((t) => t.spec.name === "godot_class_info")!;
+  const tool = tools.find((t) => t.spec.name === "godot_node_synthesize")!;
+  const ctx = {} as never;
+  const info = await lookup.run({ class: "CharacterBody3D", inherited: true, filter: "position" }, ctx);
+  assert.match(info.output, /CharacterBody3D < PhysicsBody3D < Node3D < Node/);
+  assert.match(info.output, /position: Vector3/);
+  assert.doesNotMatch(info.output, /floor_snap_length/);
+  for (const node of [
+    null,
+    { name: "../evil", type: "Node3D" },
+    { name: "Body", type: "CharacterBody3D", children: {} },
+    { name: "Abstract", type: "PhysicsBody3D" },
+    { name: "Resource", type: "CapsuleShape3D" },
+    { name: "Body", type: "CharacterBody3D", properties: { floor_snap_length: "bad" } },
+    { name: "Body", type: "CharacterBody3D", properties: { position: "Vector3(1, nope, 2)" } },
+    { name: "Body", type: "CharacterBody3D", properties: { absent: 1 } },
+  ]) {
+    assert.equal((await tool.run({ nodes: [node], apply: true }, ctx)).isError, true);
+  }
+  const nodes = [{
+    name: "Player", type: "CharacterBody3D", properties: { position: "Vector3(0,1,0)", floor_snap_length: 0.25 },
+    children: [{ name: "Collision", type: "CollisionShape3D", properties: { shape: "res://capsule.tres" } }],
+  }];
+  const preview = await tool.run({ nodes }, ctx);
+  assert.match(preview.output, /Preview \(5 ops\)/);
+  assert.deepEqual(sent, []);
+
+  engine = "4.4.stable.official";
+  assert.equal((await tool.run({ nodes, apply: true }, ctx)).isError, undefined);
+  assert.deepEqual(sent.map((s) => s.cmd), ["add", "set", "set", "add", "set"]);
+  assert.deepEqual(sent[3]?.args, { parent: "Player2", type: "CollisionShape3D", name: "Collision" });
+  assert.deepEqual(sent[4]?.args, { path: "Player2/Collision", property: "shape", value: "res://capsule.tres" });
+
+  engine = "4.5.stable.official";
   sent.length = 0;
-  const preview = await tool.run({ parent: "", nodes: [{ name: "Player", type: "CharacterBody3D", properties: { velocity: "Vector3(0,0,0)" }, children: [{ name: "Mesh", type: "MeshInstance3D" }] }] }, {} as never);
-  assert.ok(!preview.isError);
-  assert.match(preview.output, /Preview \(3 ops\)/);
-  assert.equal(sent.filter((s) => s.cmd === "add" || s.cmd === "set").length, 0);
-  // Apply sends add + set ops in order.
-  sent.length = 0;
-  const applied = await tool.run({ parent: "Root", nodes: [{ name: "A", type: "Node3D" }], apply: true }, {} as never);
-  assert.ok(!applied.isError);
-  assert.equal(sent[0]?.cmd, "add");
-  assert.deepEqual(sent[0]?.args, { parent: "Root", type: "Node3D", name: "A" });
+  assert.equal((await tool.run({ nodes: [{ name: "Custom", type: "CustomNode" }] }, ctx)).isError, undefined);
+  assert.deepEqual(sent, [{ cmd: "class_info", args: { class: "CustomNode", inherited: true } }]);
 });
