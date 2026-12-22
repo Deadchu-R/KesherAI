@@ -29,6 +29,7 @@ import { SAY_ONLY_NUDGE, cleanSaid, SAY_FIRST_STEPS_NUDGE, STEPS_NOTE, TURN_SHAP
 import { DISTILLED_MARK, RESTORE_TOOL, distillOutput, openOriginal, type DistillAsk } from "./distill.js";
 import { DEFAULT_TOOL_CAP, OPEN_CHARS, PRUNED_MARK, SUPERSEDED_MARK, TOOL_OUTPUT_TOOL, capTools, isTurnStart, openToolOutput, pinnedBefore, pinnedOutputs, pruneToolOutputs } from "./budget.js";
 import { ASK_USER_TOOL, TODO_TOOL, offersTodo, todoSpec, makeDiff, undoHunk, PRESENT_PLAN_TOOL, REQUEST_ACCESS_TOOL, askUserSpec, presentPlanSpec, requestAccessSpec, truncate, type AgentTool, type GateResult, type ToolContext } from "./tools.js";
+import { capHistoryImages } from "./vision.js";
 
 import { splitPrompt } from "./prompt.js";
 import { PrefixWatch, prefixTokens } from "./prefix-watch.js";
@@ -850,9 +851,9 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     if (this.busy) throw new Error("The agent is still working. Wait for it, or press Stop.");
     // `context` (e.g. web search results, an attached PDF's text) goes to the model with the message, not into the
     // user's bubble; `images` (attached pictures) go with it too.
-    // Pictures are big: only the newest stay in the conversation (as with screenshots).
-    if (images?.length) for (const m of this.messages) if (m.images) delete m.images;
+    // Pictures are big: the conversation keeps them up to 25 MiB, dropping the oldest first (vision.ts).
     this.messages.push({ role: "user", content: context ? `${text}\n\n---\n${context}` : text, ...(images?.length ? { images } : {}) });
+    if (images?.length) capHistoryImages(this.messages);
     this.repeats.clear();
     this.rankSince = this.rankTick;
     this.loadToolsFor(text);
@@ -2229,13 +2230,11 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
           // Long command output goes to the small local model first, when the setting is on (distill.ts).
           const output = await this.distilled(call, raw, abort.signal);
           const images = this.pendingImages as Array<{ mimeType: string; data: string }> | undefined;
-          if (images) {
-            // Screenshots are big: only the newest one stays in the conversation.
-            for (const m of this.messages) if (m.images) delete m.images;
-          }
           // While the `todo` list has open steps, its short state ends each tool result (recitation for small models).
           const open = call.name !== TODO_TOOL && this.shortAnswers?.() ? todoOpenLine(latestTodo(this.events)) : undefined;
           this.messages.push({ role: "tool", toolCallId: call.id, toolName: call.name, content: open ? `${output}\n\n${open}` : output, ...(images ? { images } : {}), ...(output !== raw ? { original: raw } : {}) });
+          // Screenshots are big: the conversation keeps pictures up to 25 MiB, dropping the oldest first (vision.ts).
+          if (images) capHistoryImages(this.messages);
           // The loop guard (from Microsoft's TokenEconomizer): the same step failing the same way three times gets one
           // note to stop and change course, instead of the model trying it again (small local models do).
           const key = failureKey(call.name, output);
