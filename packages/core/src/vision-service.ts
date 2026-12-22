@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { listHubFiles, type DownloadManager, type HubFile } from "@kesher/downloads";
 import { LOCAL_VISION_ID, VISION_MODELS, pickVisionModel, type VisionChoice, type VisionModel } from "@kesher/shared";
 import { suggestHeavyDir } from "./heavy-folder.js";
+import { LayoutActionCache } from "./layout-cache.js";
 import { LlamaEngine, freePort, waitForDownload, type LoadReason } from "./llamacpp.js";
 import { VisionGrounder, type GroundResult, type VisionAnswer, type VisionAsk } from "./vision-ground.js";
 import type { BenchRun } from "./vision-bench.js";
@@ -108,7 +109,13 @@ export class VisionService implements Grounding {
 
   /** @param d - The app's paths, settings, downloads and engine. */
   constructor(private readonly d: VisionDeps) {
-    this.grounder = new VisionGrounder((ask) => this.ask(ask));
+    let cache: LayoutActionCache | undefined;
+    try {
+      cache = new LayoutActionCache(join(d.paths.root, "layout-actions.sqlite"));
+    } catch {
+      cache = undefined; // no cache: every action asks the model
+    }
+    this.grounder = new VisionGrounder((ask) => this.ask(ask), Date.now, cache);
   }
 
   /** The folder the models are saved in: the heavy-data drive when there is one, else the models folder. */
