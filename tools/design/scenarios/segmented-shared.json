@@ -3,14 +3,27 @@
   "now": "2026-12-08T10:00:00Z",
   "boards": [
     {
-      "id": "SharedSegmentedHealth",
-      "title": "בסיס משותף: בורר אחד (Segmented) לכל האפליקציה, כאן במסך בריאות: המחשב או הטלפון, מקלדת וגלישה, בלי טקסט שבורח מהמסגרת",
-      "titleEn": "Shared base: one segmented control for the whole app, here on Health: the computer or the phone, keyboard and swipe, no text leaving its box",
-      "route": "#/health",
-      "viewports": ["desktop", "phone"],
-      "height": { "desktop": 520, "phone": 640 },
-      "locale": "he",
-      "steps": [{ "wait": ".seg-pills" }]
-    }
-  ]
-}
+            "id": "SharedSegmentedHealth",
+            "title": "בסיס משותף: בורר אחד (Segmented) לכל האפליקציה, כאן במסך בריאות: המחשב או הטלפון, מקלדת וגלישה, בלי טקסט שבורח מהמסגרת",
+            "titleEn": "Shared base: one segmented control for the whole app, here on Health: the computer or the phone, keyboard and swipe, no text leaving its box",
+            "route": "#/health",
+            "viewports": ["desktop", "phone"],
+            "height": { "desktop": 520, "phone": 640 },
+            "locale": "he",
+            "steps": [{ "wait": ".seg-pills" }]
+          },
+          {
+            "id": "SharedSegmentedStudyLecture",
+            "title": "בסיס משותף: בורר Segmented בהרצאה מחליף את הכפתורים הישנים ומוסיף לשונית \"עזרים\", בטלפון ובמחשב",
+            "titleEn": "Shared base: Segmented control in a lecture replaces the old buttons and adds an Aids tab, on phone and desktop",
+            "route": "#/study/c1/l1",
+            "viewports": ["desktop", "phone"],
+            "height": { "desktop": 760, "phone": 900 },
+            "locale": "he",
+            "steps": [
+              { "wait": ".study-lecture" },
+              { "wait": ".seg-pills" }
+            ]
+          }
+        ]
+      }

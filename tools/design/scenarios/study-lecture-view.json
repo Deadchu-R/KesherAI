@@ -1,0 +1,60 @@
+{
+  "group": "לימודים · Study",
+  "now": "2026-12-12T23:28:00+02:00",
+  "mocks": [
+    {
+      "url": "**/api/study/courses/c1/lectures/l1",
+      "method": "GET",
+      "json": {
+        "id": "l1",
+        "title": "מערכת הדם",
+        "date": "2026-12-01",
+        "text": "[00:00] הלב שואב דם אל העורק הראשי.\n[00:45] העורק מוביל דם לכליה.\n[01:30] בשנת 1628 תיאר הארווי את מחזור הדם.",
+        "summary": "הלב מזרים דם בעורקים אל הכליות והרקמות.",
+        "terms": [
+          { "term": "לב", "en": "Heart", "explain": "שריר שמזרים דם" },
+          { "term": "עורק", "en": "Artery", "explain": "כלי דם מהלב" }
+        ],
+        "diagram": "A -> B\nB -> C",
+        "notes": "הערות שלי על ההרצאה",
+        "recording": { "bytes": 20971520 }
+      }
+    },
+    {
+      "url": "**/api/study/courses/c1/cards?lecture=*",
+      "method": "GET",
+      "json": { "cards": [] }
+    }
+  ],
+  "boards": [
+    {
+      "id": "StudyLectureView",
+      "title": "לימודים, הרצאה: בורר Segmented משותף לכל התצוגות (סיכום, מונחים, תרשים, עזרים, טקסט) ולשונית \"עזרים\" חדשה עם מפת מושגים וציר זמן; גם בפאנל בצ'אט ובטלפון",
+      "titleEn": "Study, a lecture: shared Segmented control for every view (summary, terms, diagram, aids, text) and a new Aids tab with concept map and timeline; also in the chat panel and on the phone",
+      "route": "#/study/c1/l1",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 760, "phone": 900 },
+      "locale": "he",
+      "steps": [
+        { "wait": ".study-lecture" },
+        { "wait": ".seg-pills" },
+        { "click": ".study-lecture [role=tab]:has-text(\"עזרים\")" },
+        { "wait": ".study-aids" }
+      ]
+    },
+    {
+      "id": "StudyLectureViewChat",
+      "title": "לימודים, הרצאה בתוך צ'אט: אותו בורר Segmented ואותה לשונית \"עזרים\" בפאנל הצדדי, בלי לגלול את הצ'אט",
+      "titleEn": "Study, a lecture inside the chat: the same Segmented control and Aids tab in the side panel, without scrolling the chat",
+      "route": "#/chat/c21",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 760, "phone": 900 },
+      "locale": "he",
+      "steps": [
+        { "wait": ".chat-surface" },
+        { "click": ".chat-surface [role=tab]:has-text(\"עזרים\")" },
+        { "wait": ".study-aids" }
+      ]
+    }
+  ]
+}
