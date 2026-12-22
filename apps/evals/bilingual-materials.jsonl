@@ -1,0 +1,34 @@
+{"id":"mat-he-01","agent":"materials","engine":"unity","job":"צור חומר PBR ממתכת חלודה עם טקסטורת בסיס, נורמל וראפנס","expect":{"calls":["unity_create_pbr_material"]}}
+{"id":"mat-en-01","agent":"materials","engine":"unity","job":"Create a PBR material from rusty metal textures with base color, normal and roughness maps","expect":{"calls":["unity_create_pbr_material"]}}
+{"id":"mat-he-02","agent":"materials","engine":"unreal","job":"החל חומר עץ ישן על הרצפה הנבחרת עם מפות AO ונורמל","expect":{"calls":["unreal_apply_material"]}}
+{"id":"mat-en-02","agent":"materials","engine":"unreal","job":"Apply an aged wood material to the selected floor with AO and normal maps","expect":{"calls":["unreal_apply_material"]}}
+{"id":"mat-he-03","agent":"materials","engine":"godot","job":"צור חומר בטון עם שקיפות וטקסטורת נורמל בסצנה הפתוחה","expect":{"calls":["godot_edit"]}}
+{"id":"mat-en-03","agent":"materials","engine":"godot","job":"Create a concrete material with transparency and normal map in the open scene","expect":{"calls":["godot_edit"]}}
+{"id":"mat-he-04","agent":"materials","engine":"unity","job":"שנה את הגדרות הייבוא של הטקסטורה ל-Normal map וללא דחיסה","expect":{"calls":["unity_texture_settings"]}}
+{"id":"mat-en-04","agent":"materials","engine":"unity","job":"Change the texture import settings to Normal map with no compression","expect":{"calls":["unity_texture_settings"]}}
+{"id":"mat-he-05","agent":"materials","engine":"unreal","job":"צור אינסטנס חומר עם פרמטר צבע אדום והחל אותו על הקיר","expect":{"calls":["unreal_apply_material"]}}
+{"id":"mat-en-05","agent":"materials","engine":"unreal","job":"Create a material instance with a red color parameter and apply it to the wall","expect":{"calls":["unreal_apply_material"]}}
+{"id":"mat-he-06","agent":"materials","engine":"unity","job":"ייצר טקסטורת PBR של קיר לבנים ישן עם תפרים","expect":{"calls":["make_pbr_texture"]}}
+{"id":"mat-en-06","agent":"materials","engine":"unity","job":"Generate a seamless PBR texture of an old brick wall with mortar","expect":{"calls":["make_pbr_texture"]}}
+{"id":"mat-he-07","agent":"materials","engine":"godot","job":"הגדר חומר מתכתי עם ראפנס 0.3 ומטאליות 0.9","expect":{"calls":["godot_edit"]}}
+{"id":"mat-en-07","agent":"materials","engine":"godot","job":"Set up a metallic material with roughness 0.3 and metalness 0.9","expect":{"calls":["godot_edit"]}}
+{"id":"mat-he-08","agent":"materials","engine":"unity","job":"החלף את החומר של האובייקט Player בחומר זכוכית שקוף","expect":{"calls":["unity_create_pbr_material"]}}
+{"id":"mat-en-08","agent":"materials","engine":"unity","job":"Replace the Player object's material with a transparent glass material","expect":{"calls":["unity_create_pbr_material"]}}
+{"id":"mat-he-09","agent":"materials","engine":"unreal","job":"צור חמר בוץ רטוב עם מפת גובה ומפת נורמל","expect":{"calls":["unreal_apply_material"]}}
+{"id":"mat-en-09","agent":"materials","engine":"unreal","job":"Create a wet mud material with height map and normal map","expect":{"calls":["unreal_apply_material"]}}
+{"id":"mat-he-10","agent":"materials","engine":"unity","job":"שנה את הדחיסה של כל הטקסטורות בתיקייה ל-High","expect":{"calls":["unity_texture_settings"],"forbid":["unity_vfx"]}}
+{"id":"mat-en-10","agent":"materials","engine":"unity","job":"Change all textures in the folder to High compression","expect":{"calls":["unity_texture_settings"],"forbid":["unity_vfx"]}}
+{"id":"mat-he-11","agent":"materials","engine":"godot","job":"הוסף טקסטורת אלבדו לחומר הקיים של הדלת","expect":{"calls":["godot_edit"]}}
+{"id":"mat-en-11","agent":"materials","engine":"godot","job":"Add an albedo texture to the door's existing material","expect":{"calls":["godot_edit"]}}
+{"id":"mat-he-12","agent":"materials","engine":"unity","job":"צור חומר URP Lit עם מפת AO ו-smoothness","expect":{"calls":["unity_create_pbr_material"]}}
+{"id":"mat-en-12","agent":"materials","engine":"unity","job":"Create a URP Lit material with AO and smoothness maps","expect":{"calls":["unity_create_pbr_material"]}}
+{"id":"mat-he-13","agent":"materials","engine":"unreal","job":"החל חומר שיש על המשטחים הנבחרים עם tiling","expect":{"calls":["unreal_apply_material"]}}
+{"id":"mat-en-13","agent":"materials","engine":"unreal","job":"Apply a marble material to the selected surfaces with tiling","expect":{"calls":["unreal_apply_material"]}}
+{"id":"mat-he-14","agent":"materials","engine":"unity","job":"ייצר וריאציה של חומר השלג עבור שלושה חומרים שונים","expect":{"calls":["make_pbr_texture"]}}
+{"id":"mat-en-14","agent":"materials","engine":"unity","job":"Generate a snow variant across three different materials","expect":{"calls":["make_pbr_texture"]}}
+{"id":"mat-he-15","agent":"materials","engine":"godot","job":"שנה את צבע הבסיס של החומר ל-#4A90D9","expect":{"calls":["godot_edit"]}}
+{"id":"mat-en-15","agent":"materials","engine":"godot","job":"Change the material's base color to #4A90D9","expect":{"calls":["godot_edit"]}}
+{"id":"mat-he-16","agent":"materials","engine":"unity","job":"צור חומר HDRP Lit עם מפת metallic packed","expect":{"calls":["unity_create_pbr_material"]}}
+{"id":"mat-en-16","agent":"materials","engine":"unity","job":"Create an HDRP Lit material with a packed metallic map","expect":{"calls":["unity_create_pbr_material"]}}
+{"id":"mat-he-17","agent":"materials","engine":"unreal","job":"החל חומר אספלט שבור על הכביש עם blending","expect":{"calls":["unreal_apply_material"]}}
+{"id":"mat-en-17","agent":"materials","engine":"unreal","job":"Apply a cracked asphalt material to the road with blending","expect":{"calls":["unreal_apply_material"]}}

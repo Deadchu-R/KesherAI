@@ -1,0 +1,34 @@
+{"id":"vfx-he-01","agent":"vfx","engine":"unity","job":"צור אפקט ניצוצות שנופל מכדור מתכת עם כבידה","expect":{"calls":["unity_vfx"]}}
+{"id":"vfx-en-01","agent":"vfx","engine":"unity","job":"Create a sparks effect falling from a metal sphere with gravity","expect":{"calls":["unity_vfx"]}}
+{"id":"vfx-he-02","agent":"vfx","engine":"unreal","job":"הוסף אפקט עשן קל מעל הלפיד בסצנה","expect":{"calls":["unreal_vfx"]}}
+{"id":"vfx-en-02","agent":"vfx","engine":"unreal","job":"Add a light smoke effect above the torch in the scene","expect":{"calls":["unreal_vfx"]}}
+{"id":"vfx-he-03","agent":"vfx","engine":"godot","job":"צור אפקט גשם עם טיפות שנופלות ונתזים על הרצפה","expect":{"calls":["godot_edit"]}}
+{"id":"vfx-en-03","agent":"vfx","engine":"godot","job":"Create a rain effect with falling drops and splashes on the floor","expect":{"calls":["godot_edit"]}}
+{"id":"vfx-he-04","agent":"vfx","engine":"unity","job":"כוון את אפקט הפיצוץ כך שיהיו 200 חלקיקים ומהירות התחלתית גבוהה","expect":{"calls":["unity_vfx"]}}
+{"id":"vfx-en-04","agent":"vfx","engine":"unity","job":"Tune the explosion effect to have 200 particles and high initial speed","expect":{"calls":["unity_vfx"]}}
+{"id":"vfx-he-05","agent":"vfx","engine":"unreal","job":"צור אפקט קסם זוהר סביב השחקן עם צבע כחול","expect":{"calls":["unreal_vfx"]}}
+{"id":"vfx-en-05","agent":"vfx","engine":"unreal","job":"Create a glowing magic effect around the player in blue","expect":{"calls":["unreal_vfx"]}}
+{"id":"vfx-he-06","agent":"vfx","engine":"unity","job":"הוסף אפקט אבק שעולה כשהשחקן נוחת","expect":{"calls":["unity_vfx"],"forbid":["unity_blockout"]}}
+{"id":"vfx-en-06","agent":"vfx","engine":"unity","job":"Add a dust effect that rises when the player lands","expect":{"calls":["unity_vfx"],"forbid":["unity_blockout"]}}
+{"id":"vfx-he-07","agent":"vfx","engine":"godot","job":"צור שובל אש מאחורי הטיל עם דעיכה כתומה","expect":{"calls":["godot_edit"]}}
+{"id":"vfx-en-07","agent":"vfx","engine":"godot","job":"Create a fire trail behind the missile with orange fade","expect":{"calls":["godot_edit"]}}
+{"id":"vfx-he-08","agent":"vfx","engine":"unity","job":"שנה את צבע הניצוצות לצהוב והקטן את הגודל שלהם","expect":{"calls":["unity_vfx"]}}
+{"id":"vfx-en-08","agent":"vfx","engine":"unity","job":"Change the spark color to yellow and reduce their size","expect":{"calls":["unity_vfx"]}}
+{"id":"vfx-he-09","agent":"vfx","engine":"unreal","job":"צור אפקט ברקים שפוגעים בקרקע כל 2 שניות","expect":{"calls":["unreal_vfx"]}}
+{"id":"vfx-en-09","agent":"vfx","engine":"unreal","job":"Create a lightning effect that strikes the ground every 2 seconds","expect":{"calls":["unreal_vfx"]}}
+{"id":"vfx-he-10","agent":"vfx","engine":"unity","job":"הוסף אפקט שלג יורד באזור הכניסה","expect":{"calls":["unity_vfx"]}}
+{"id":"vfx-en-10","agent":"vfx","engine":"unity","job":"Add a falling snow effect in the entrance area","expect":{"calls":["unity_vfx"]}}
+{"id":"vfx-he-11","agent":"vfx","engine":"godot","job":"צור אפקט בועות שעולות ממיכל נוזל","expect":{"calls":["godot_edit"]}}
+{"id":"vfx-en-11","agent":"vfx","engine":"godot","job":"Create bubbles rising from a liquid container","expect":{"calls":["godot_edit"]}}
+{"id":"vfx-he-12","agent":"vfx","engine":"unity","job":"כוון את העשן כך שיעלה לאט ויתפזר","expect":{"calls":["unity_vfx"]}}
+{"id":"vfx-en-12","agent":"vfx","engine":"unity","job":"Tune the smoke to rise slowly and dissipate","expect":{"calls":["unity_vfx"]}}
+{"id":"vfx-he-13","agent":"vfx","engine":"unreal","job":"צור אפקט להבות סביב הנורה הדולקת","expect":{"calls":["unreal_vfx"]}}
+{"id":"vfx-en-13","agent":"vfx","engine":"unreal","job":"Create flames around the lit bulb","expect":{"calls":["unreal_vfx"]}}
+{"id":"vfx-he-14","agent":"vfx","engine":"unity","job":"הוסף אפקט ניצוצות ריתוך עם תנועה סיבובית","expect":{"calls":["unity_vfx"]}}
+{"id":"vfx-en-14","agent":"vfx","engine":"unity","job":"Add welding sparks with rotational motion","expect":{"calls":["unity_vfx"]}}
+{"id":"vfx-he-15","agent":"vfx","engine":"godot","job":"צור אפקט גלים סביב הסירה במים","expect":{"calls":["godot_edit"]}}
+{"id":"vfx-en-15","agent":"vfx","engine":"godot","job":"Create wave effects around the boat in water","expect":{"calls":["godot_edit"]}}
+{"id":"vfx-he-16","agent":"vfx","engine":"unity","job":"שנה את משך החיים של הניצוצות ל-0.5 שניות","expect":{"calls":["unity_vfx"]}}
+{"id":"vfx-en-16","agent":"vfx","engine":"unity","job":"Set the spark lifetime to 0.5 seconds","expect":{"calls":["unity_vfx"]}}
+{"id":"vfx-he-17","agent":"vfx","engine":"unreal","job":"צור אפקט טלפורטציה עם חלקיקים סגולים","expect":{"calls":["unreal_vfx"]}}
+{"id":"vfx-en-17","agent":"vfx","engine":"unreal","job":"Create a teleportation effect with purple particles","expect":{"calls":["unreal_vfx"]}}
