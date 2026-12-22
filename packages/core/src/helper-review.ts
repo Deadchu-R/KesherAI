@@ -25,7 +25,7 @@ export interface ReviewOutcome {
   /** Hunks that could not be applied (the file changed), per file: their indexes and why. */
   conflicts: Array<{ path: string; hunk: number; reason: string }>;
   /** Files written (or deleted), with their text before, for the chat's Undo. */
-  written: Array<{ path: string; before: string | null }>;
+  written: Array<{ path: string; before: string | null; after: string | null }>;
   /** One short line for the lead agent. */
   summary: string;
 }
@@ -87,7 +87,7 @@ export async function reviewHunks(o: { root: string; shown: string; full: string
         await mkdir(dirname(target), { recursive: true });
         await writeFile(target, text, "utf8");
       }
-      out.written.push({ path: target, before });
+      out.written.push({ path: target, before, after: text });
     }
     out.decisions[card.path] = Object.fromEntries(applied.map((i) => [i, "accepted"]));
     kept.push(`${card.path} (${applied.length})`);

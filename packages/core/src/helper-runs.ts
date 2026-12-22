@@ -566,13 +566,29 @@ export class HelperRuns extends EventEmitter {
    * Keeps the user's decisions on a build run's hunks (shown on its card, saved with the run).
    *
    * @param id - The run.
-   * @param decisions - Per file path, per hunk index: kept or rejected.
+   * @param decisions - Per file and hunk: kept, rejected, or reopened (null).
+   * @param undo - The snapshot for a single new decision, if any.
    */
-  setReview(id: string, decisions: Record<string, Record<number, "accepted" | "rejected">>): void {
+  setReview(id: string, decisions: Record<string, Record<number, "accepted" | "rejected" | null>>, undo?: { path: string; hunk: number; id: string }): void {
     const r = this.runs.get(id);
     if (!r) return;
-    const review = (r.info.review ??= {});
-    for (const [path, hunks] of Object.entries(decisions)) review[path] = { ...review[path], ...hunks };
+    const review = { ...r.info.review };
+    const reviewUndo = { ...r.info.reviewUndo };
+    for (const [path, hunks] of Object.entries(decisions)) {
+      const file = { ...review[path] };
+      const snapshots = { ...reviewUndo[path] };
+      for (const [i, decision] of Object.entries(hunks)) {
+        const hunk = Number(i);
+        if (decision === null) delete file[hunk];
+        else file[hunk] = decision;
+        delete snapshots[hunk];
+        if (undo?.path === path && undo.hunk === hunk) snapshots[hunk] = undo.id;
+      }
+      review[path] = file;
+      reviewUndo[path] = snapshots;
+    }
+    r.info.review = review;
+    r.info.reviewUndo = reviewUndo;
     this.changed(r);
   }
 

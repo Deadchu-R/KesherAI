@@ -27,6 +27,22 @@ function job(over: Partial<HelperJob> = {}): HelperJob & { release: (text?: stri
   };
 }
 
+test("reopening a reviewed hunk clears only its decision and snapshot", async () => {
+  const runs = new HelperRuns({ limit: () => 1 });
+  const build = job({ kind: "build" });
+  const id = runs.start(build).id;
+  build.release();
+  await runs.wait([id]);
+  runs.setReview(id, { "a.txt": { 0: "accepted" } }, { path: "a.txt", hunk: 0, id: "first" });
+  runs.setReview(id, { "a.txt": { 1: "rejected" } }, { path: "a.txt", hunk: 1, id: "second" });
+  const saved = new HelperRuns({ limit: () => 1 });
+  saved.restore(runs.saved("c1"));
+  assert.deepEqual(saved.get(id)?.reviewUndo?.["a.txt"], { 0: "first", 1: "second" });
+  saved.setReview(id, { "a.txt": { 1: null } });
+  assert.deepEqual(saved.get(id)?.review?.["a.txt"], { 0: "accepted" });
+  assert.deepEqual(saved.get(id)?.reviewUndo?.["a.txt"], { 0: "first" });
+});
+
 test("the queue keeps the limit; the next one starts when one ends", async () => {
   const runs = new HelperRuns({ limit: () => 2 });
   const jobs = [job(), job(), job()];

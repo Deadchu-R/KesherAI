@@ -3,6 +3,7 @@ import { agentDoing, isSpecialist, parseDiff, SPECIALISTS, stepTool, type AgentL
 import { AgentLabelEditor, AgentLabelLines, words } from "./AgentLabel";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
+import { hunkSwipe } from "./hunk-swipe";
 import { SheetHandle } from "./SheetHandle";
 import { RichText } from "./RichText";
 import { toast } from "./library";
@@ -372,9 +373,6 @@ const DECIDED = { accepted: ["✓ נשמר", "✓ Kept"], rejected: ["✕ נדח
  * applies accepted hunks to the project only where the file still matches, and tells the lead agent; conflicts show
  * under the hunk. Decisions come back on the run, so the phone in remote shows the same.
  */
-/** History entry for undo: reverts a hunk decision. */
-interface UndoEntry { path: string; hunk: number; decision: "accepted" | "rejected"; }
-
 /**
  * A hunk card that accepts a swipe gesture (right → accept, left → reject) on touch screens,
  * showing visual feedback during the drag and committing on release past a threshold.
@@ -384,59 +382,68 @@ interface UndoEntry { path: string; hunk: number; decision: "accepted" | "reject
  * @param children - The hunk content (diff lines, buttons, status).
  */
 function SwipeableHunk({ onDecide, className, children }: {
-  onDecide: (decision: "accepted" | "rejected") => void;
+  onDecide: ((decision: "accepted" | "rejected") => void) | undefined;
   className: string;
   children: ReactNode;
 }) {
-  const [dx, setDx] = useState(0);
-  const x0 = useRef<number | null>(null);
+  const start = useRef<{ id: number; x: number; y: number } | null>(null);
+  const [swipe, setSwipe] = useState<ReturnType<typeof hunkSwipe>>();
+  const clear = () => {
+    start.current = null;
+    setSwipe(undefined);
+  };
   return (
     <div
-      className={className}
-      style={dx ? { transform: `translateX(${dx}px)`, opacity: Math.max(0.25, 1 - Math.abs(dx) / 200) } : undefined}
-      onTouchStart={(e) => { x0.current = e.touches[0]!.clientX; setDx(0); }}
-      onTouchMove={(e) => { if (x0.current !== null) setDx(e.touches[0]!.clientX - x0.current); }}
-      onTouchEnd={() => {
-        const w = 320;
-        if (dx > w / 3) onDecide("accepted");
-        else if (dx < -w / 3) onDecide("rejected");
-        setDx(0);
+      className={`${className}${onDecide ? " swipeable" : ""}`}
+      data-swipe={swipe}
+      onPointerDown={(e) => {
+        if (!e.isPrimary) { clear(); return; }
+        if (!onDecide || e.pointerType === "mouse" || (e.target as Element).closest("button")) return;
+        start.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
       }}
+      onPointerMove={(e) => {
+        const from = start.current;
+        if (from?.id === e.pointerId) setSwipe(hunkSwipe(e.clientX - from.x, e.clientY - from.y));
+      }}
+      onPointerUp={(e) => {
+        const from = start.current;
+        if (from?.id !== e.pointerId) return;
+        clear();
+        const decision = hunkSwipe(e.clientX - from.x, e.clientY - from.y);
+        if (decision) onDecide?.(decision);
+      }}
+      onPointerCancel={clear}
+      onLostPointerCapture={clear}
     >
       {children}
     </div>
   );
 }
 
-/** Review a helper diff: accept/reject hunks or the whole diff. */
+/** Review a helper diff: accept or reject changes and undo individual decisions. */
 export function DiffReview({ r, convId }: { r: HelperRunInfo; convId: string }) {
   const [busy, setBusy] = useState(false);
   const [conflicts, setConflicts] = useState<Record<string, string>>({});
-  const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
   const files = parseDiff(r.diff ?? "");
   const review = r.review ?? {};
   const open = (f: DiffFile) => f.hunks.some((_, i) => !review[f.path]?.[i]);
-  const send = async (decision: "accepted" | "rejected", path?: string, hunk?: number) => {
-    if (path !== undefined && hunk !== undefined) {
-      setUndoStack((s) => [...s, { path, hunk, decision }]);
-    }
+  const hasOpen = files.some(open);
+  const send = async (decision: "accepted" | "rejected" | "undo", path?: string, hunk?: number, undo?: string) => {
+    if (busy) return;
     setBusy(true);
     try {
-      const out = await api<{ conflicts: Array<{ path: string; hunk: number; reason: string }> }>(`/api/conversations/${convId}/helpers/${r.id}/review`, { method: "POST", body: { decision, ...(path !== undefined ? { path } : {}), ...(hunk !== undefined ? { hunks: [hunk] } : {}) } });
-      setConflicts((c) => ({ ...c, ...Object.fromEntries(out.conflicts.map((x) => [`${x.path}#${x.hunk}`, x.reason])) }));
-      if (out.conflicts.length) toast(L(`${out.conflicts.length} שינויים לא הוחלו: הקובץ השתנה מאז`, `${out.conflicts.length} changes were not applied: the file changed since`));
+      const out = await api<{ conflicts: Array<{ path: string; hunk: number; reason: string }> }>(`/api/conversations/${convId}/helpers/${r.id}/review`, { method: "POST", body: { decision, ...(path !== undefined ? { path } : {}), ...(hunk !== undefined ? { hunks: [hunk] } : {}), ...(undo ? { undo } : {}) } });
+      if (decision === "undo") {
+        if (out.conflicts.length) toast(L("לא ניתן לבטל את ההחלטה כי הקובץ השתנה מאז.", "The decision could not be undone because the file has changed."));
+      } else {
+        setConflicts((c) => ({ ...c, ...Object.fromEntries(out.conflicts.map((x) => [`${x.path}#${x.hunk}`, x.reason])) }));
+        if (out.conflicts.length) toast(L(`${out.conflicts.length} שינויים לא הוחלו: הקובץ השתנה מאז`, `${out.conflicts.length} changes were not applied: the file changed since`));
+      }
     } catch (e) {
-      toast((e as Error).message);
+      toast(decision === "undo" ? L("לא ניתן לבטל את ההחלטה הזאת.", "This decision could not be undone.") : (e as Error).message);
     } finally {
       setBusy(false);
     }
-  };
-  const undoLast = () => {
-    const entry = undoStack.at(-1);
-    if (!entry) return;
-    setUndoStack((s) => s.slice(0, -1));
-    const opposite = entry.decision === "accepted" ? "rejected" : "accepted";
-    void send(opposite, entry.path, entry.hunk);
   };
   const Buttons = ({ path, hunk, all }: { path?: string; hunk?: number; all?: boolean }) => (
     <span className="hrev-btns">
@@ -446,13 +453,11 @@ export function DiffReview({ r, convId }: { r: HelperRunInfo; convId: string }) 
   );
   return (
     <div className="hrev">
-      <div className="hrev-top">
-        {files.some(open) && files.length > 1 && <span className="muted small">{L("כל הקבצים:", "Every file:")}</span>}
-        <span className="hrev-btns">
-          {undoStack.length > 0 && <button type="button" className="small" disabled={busy} onClick={undoLast} title={L("בטל את ההחלטה האחרונה", "Undo last decision")}>{L("↩ בטל", "↩ Undo")} <span className="muted">({undoStack.length})</span></button>}
-          {files.some(open) && files.length > 1 && <Buttons all />}
-        </span>
-      </div>
+      {hasOpen && <p className="hrev-swipe-hint muted small">{L("החליקו ימינה לאישור, או שמאלה לדחייה.", "Swipe right to accept or left to reject.")}</p>}
+      {hasOpen && files.length > 1 && <div className="hrev-top">
+        <span className="muted small">{L("כל הקבצים:", "Every file:")}</span>
+        <Buttons all />
+      </div>}
       {files.map((f) => (
         <div key={f.path} className="hrev-file">
           <div className="hrev-head">
@@ -462,21 +467,23 @@ export function DiffReview({ r, convId }: { r: HelperRunInfo; convId: string }) 
           </div>
           {f.hunks.map((h, i) => {
             const d = review[f.path]?.[i];
+            const undo = r.reviewUndo?.[f.path]?.[i];
             const why = conflicts[`${f.path}#${i}`];
             const hunkContent = (
               <>
                 <pre className="code diff" dir="ltr">
                   <span className="hunk">{h.header}{"\n"}</span>
-                  {h.lines.map((l, j) => <span key={j} className={l[0] === "+" ? "add" : l[0] === "-" ? "del" : ""}>{l}{"\n"}</span>)}
+                  {h.lines.map((l, j) => <span key={j} className={l[0] === "+" ? "add" : l[0] === "-" ? "del" : ""}><bdi dir="ltr">{l}</bdi>{"\n"}</span>)}
                 </pre>
                 <div className="hrev-row">
                   {d ? <span className={`small ${d === "accepted" ? "ok" : "muted"}`}>{L(DECIDED[d][0], DECIDED[d][1])}</span> : <Buttons path={f.path} hunk={i} />}
+                  {d && undo && <button type="button" className="small hrev-undo" disabled={busy} onClick={() => void send("undo", f.path, i, undo)}>{L("ביטול ההחלטה", "Undo hunk")}</button>}
                   {why && !d && <span className="bad small" dir="auto">{L("לא הוחל: הקובץ השתנה מאז שהסוכן קרא אותו.", "Not applied: the file changed since the agent read it.")}</span>}
                 </div>
               </>
             );
             return (
-              <SwipeableHunk key={i} className={`hrev-hunk${d ? ` ${d}` : ""}`} onDecide={(decision) => void send(decision, f.path, i)}>
+              <SwipeableHunk key={i} className={`hrev-hunk${d ? ` ${d}` : ""}`} onDecide={d || busy ? undefined : (decision) => void send(decision, f.path, i)}>
                 {hunkContent}
               </SwipeableHunk>
             );

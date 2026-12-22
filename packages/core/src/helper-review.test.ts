@@ -33,8 +33,9 @@ test("reviewHunks applies one hunk, rejects another, keeps decided ones, and rep
   writeFileSync(join(root, "a.txt"), before);
   const one = await reviewHunks({ root, shown: DIFF, full: DIFF, request: { path: "a.txt", hunks: [1], decision: "accepted" } });
   assert.deepEqual(one.decisions, { "a.txt": { 1: "accepted" } });
-  assert.equal(readFileSync(join(root, "a.txt"), "utf8"), before.replace("line 16\n", "line 16\nnew line\n"));
-  assert.deepEqual(one.written, [{ path: join(root, "a.txt"), before }]);
+  const after = before.replace("line 16\n", "line 16\nnew line\n");
+  assert.equal(readFileSync(join(root, "a.txt"), "utf8"), after);
+  assert.deepEqual(one.written, [{ path: join(root, "a.txt"), before, after }]);
   assert.match(one.summary, /kept and applied.*a\.txt \(1\)/);
 
   // The user edits the first hunk's lines meanwhile: Accept all keeps the file and reports the conflict.

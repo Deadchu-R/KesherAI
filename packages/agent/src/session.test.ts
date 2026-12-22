@@ -779,6 +779,32 @@ test("a run that changes files ends with a receipt; Undo all puts them back, ask
   await assert.rejects(session.undoRun(r.run), /no longer kept/);
 });
 
+test("helper review undo can reload a snapshot, refuses later edits, and consumes a decision only on success", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "kesher-review-undo-"));
+  const path = join(workspace, "review.txt");
+  const stored = new Map<string, import("./session.js").RunFiles>();
+  const reviewUndoStore = {
+    save: async (id: string, snapshot: import("./session.js").RunFiles) => { stored.set(id, snapshot); },
+    load: async (id: string) => stored.get(id),
+    remove: async (id: string) => { stored.delete(id); },
+  };
+  const open = () => new AgentSession({ id: "review", modelId: "m", model: scripted([]).model, workspace, tools: [], systemPrompt: "", reviewUndoStore });
+  const first = open();
+  const accepted = await first.keepReviewUndo({ path, before: "original\n", after: "accepted\n" });
+  const rejected = await first.keepReviewUndo();
+  const reopened = open();
+  await writeFile(path, "later edit\n");
+  assert.equal(await reopened.restoreReviewUndo(accepted, path), false);
+  assert.equal(await readFile(path, "utf8"), "later edit\n");
+  assert.equal(await reopened.restoreReviewUndo(rejected), true);
+  assert.equal(await readFile(path, "utf8"), "later edit\n");
+  await writeFile(path, "accepted\n");
+  assert.equal(await reopened.restoreReviewUndo(accepted, path), true);
+  assert.equal(await readFile(path, "utf8"), "original\n");
+  assert.equal(stored.size, 0);
+  await assert.rejects(reopened.restoreReviewUndo(accepted, path), /no longer kept/);
+});
+
 test("one file of a run can be put back; the rest stays and Undo all takes the others later", async () => {
   const { session, workspace } = await makeSession(
     [

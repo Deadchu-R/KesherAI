@@ -19,7 +19,7 @@ import { basename, dirname, isAbsolute, join, parse as parsePath, resolve as res
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { LightJobs, worthRewriting } from "./light-model.js";
-import { AgentSession, STOP_LEFT_BEHIND_NOTE, CODE_TOOLS, EffortCalibrator, effortTurn, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
+import { AgentSession, STOP_LEFT_BEHIND_NOTE, CODE_TOOLS, EffortCalibrator, effortTurn, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, resolveInWorkspace, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
 import { detectHardwareCached } from "@kesher/downloads";
 import { stuckMinutes, stuckResumePrompt, stuckStopActive, branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, thinkingLevels, type ThinkingLevel, type AgentEvent, type RerouteReason, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark, type RunChoice } from "@kesher/shared";
 import { heavyGate } from "./heavy-gate.js";
@@ -170,6 +170,7 @@ export class ConversationManager {
   /** Outside agents' session ids, saved with the chat. */
   private readonly agentSessions = new Map<string, string>();
   private readonly sessions = new Map<string, AgentSession>();
+  private readonly reviewing = new Set<string>();
   /** Chats whose running turn goes through the free cloud because the user tapped the offer. */
   private readonly reroutes = new RerouteMarks();
   /** Opens in progress, by conversation id (see `open`). */
@@ -649,7 +650,7 @@ export class ConversationManager {
    * @returns The decisions made now and the hunks that could not be applied.
    * @throws Error when the run has no diff, the chat has no project, or a path leads outside it.
    */
-  async reviewHelper(id: string, runId: string, request: ReviewRequest): Promise<Pick<ReviewOutcome, "decisions" | "conflicts">> {
+  async reviewHelper(id: string, runId: string, request: ReviewRequest | { decision: "undo"; path: string; hunk: number; undo: string }): Promise<Pick<ReviewOutcome, "decisions" | "conflicts">> {
     const run = this.helpers.runs.get(runId);
     if (!run || run.chatId !== id) throw new Error("No such sub-agent.");
     const full = this.helpers.runs.diffOf(runId);
@@ -659,11 +660,37 @@ export class ConversationManager {
     if (!opened || !ws) throw new Error("This chat has no project folder.");
     // The diff's paths are relative to the repository's top folder (the worktree was made from it).
     const root = (await this.git(ws, ["rev-parse", "--show-toplevel"])).trim();
-    const out = await reviewHunks({ root, shown: run.diff, full, ...(run.review ? { done: run.review } : {}), request });
-    if (Object.keys(out.decisions).length) this.helpers.runs.setReview(runId, out.decisions);
-    for (const w of out.written) opened.session.rememberChange(w.path, w.before);
-    if (out.summary) opened.session.deliver(out.summary);
-    return { decisions: out.decisions, conflicts: out.conflicts };
+    if (this.reviewing.has(root)) throw new Error("A review is already in progress for this project.");
+    this.reviewing.add(root);
+    try {
+      const current = this.helpers.runs.get(runId);
+      if (!current) throw new Error("No such sub-agent.");
+      if (request.decision === "undo") {
+        const { path, hunk, undo } = request;
+        if (current.reviewUndo?.[path]?.[hunk] !== undo) throw new Error("This review decision has changed.");
+        const target = current.review?.[path]?.[hunk] === "accepted" ? await resolveInWorkspace(root, path) : undefined;
+        if (!await opened.session.restoreReviewUndo(undo, target)) {
+          return { decisions: {}, conflicts: [{ path, hunk, reason: "The reviewed file has changed." }] };
+        }
+        this.helpers.runs.setReview(runId, { [path]: { [hunk]: null } });
+        opened.session.deliver(`The user undid the decision on ${path}, hunk ${hunk + 1}. It is open for review again.`);
+        return { decisions: {}, conflicts: [] };
+      }
+      const out = await reviewHunks({ root, shown: run.diff, full, ...(current.review ? { done: current.review } : {}), request });
+      const path = request.path;
+      const hunk = request.hunks?.[0];
+      if (path !== undefined && hunk !== undefined && request.hunks?.length === 1 && out.decisions[path]?.[hunk]) {
+        const undo = await opened.session.keepReviewUndo(out.written[0]);
+        this.helpers.runs.setReview(runId, out.decisions, { path, hunk, id: undo });
+      } else {
+        for (const w of out.written) opened.session.rememberChange(w.path, w.before);
+        if (Object.keys(out.decisions).length) this.helpers.runs.setReview(runId, out.decisions);
+      }
+      if (out.summary) opened.session.deliver(out.summary);
+      return { decisions: out.decisions, conflicts: out.conflicts };
+    } finally {
+      this.reviewing.delete(root);
+    }
   }
 
   /**
@@ -1189,7 +1216,10 @@ export class ConversationManager {
       events: conversation.events,
       onChange: () => this.scheduleSave(id),
       // Each run's earlier files, for "Undo all" on its receipt (after a restart too).
-      ...(this.deps.undoDir ? { undoStore: fileUndoStore(this.deps.undoDir, id) } : {}),
+      ...(this.deps.undoDir ? {
+        undoStore: fileUndoStore(this.deps.undoDir, id),
+        reviewUndoStore: fileUndoStore(join(this.deps.undoDir, "helper-review"), id),
+      } : {}),
       // Cloud models read far more than a 16k-context local model.
       contextTokens: this.contextFor(conversation.modelId),
       // Read on every request, so adding or removing a teammate applies to the next message.

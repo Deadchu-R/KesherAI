@@ -50,6 +50,10 @@
             "review": {
               "src/files.ts": { "1": "rejected" },
               "src/folders.ts": { "0": "accepted" }
+            },
+            "reviewUndo": {
+              "src/files.ts": { "1": "7c37b7fc-5f53-4f20-b5d6-8380db2bf256" },
+              "src/folders.ts": { "0": "f2502a12-abde-4246-8f89-0f3d60f7a0eb" }
             }
           }
         ],
@@ -90,8 +94,8 @@
     },
     {
       "id": "HelpersReviewSwipeUndo",
-      "title": "סוכני משנה · החלקה ימינה לאישור ושמאלה לדחייה, ביטול ההחלטה האחרונה",
-      "titleEn": "Helpers · Swipe right to accept or left to reject, undo the last decision",
+      "title": "סוכני משנה · החלקה ימינה לאישור ושמאלה לדחייה, ביטול החלטה במקטע",
+      "titleEn": "Helpers · Swipe right to accept or left to reject, undo a hunk decision",
       "replaces": "HelpersReviewBefore",
       "route": "#/c/helpers-review/h/build-review",
       "shot": { "desktop": "#helper-build-review" },
@@ -99,13 +103,13 @@
       "steps": [
         { "click": "#helper-build-review .hdiff summary" },
         { "click": "#helper-build-review .hrev-hunk .hrev-row button.primary" },
-        { "wait": "#helper-build-review .hrev-top button[title]:enabled" },
+        { "wait": "#helper-build-review .hrev-undo:enabled" },
         { "wait": "#helper-build-review .hrev-row .bad" }
       ],
       "phoneSteps": [
         { "click": ".hsheet .hdiff summary" },
         { "click": ".hsheet .hrev-hunk .hrev-row button.primary" },
-        { "wait": ".hsheet .hrev-top button[title]:enabled" },
+        { "wait": ".hsheet .hrev-undo:enabled" },
         { "wait": ".hsheet .hrev-row .bad" }
       ]
     },
@@ -127,7 +131,7 @@
     },
     {
       "id": "HelpersReviewSwipeUndoEn",
-      "title": "Helpers · Swipe right to accept or left to reject, undo the last decision",
+      "title": "Helpers · Swipe right to accept or left to reject, undo a hunk decision",
       "locale": "en",
       "replaces": "HelpersReviewBeforeEn",
       "route": "#/c/helpers-review/h/build-review",
@@ -136,13 +140,13 @@
       "steps": [
         { "click": "#helper-build-review .hdiff summary" },
         { "click": "#helper-build-review .hrev-hunk .hrev-row button.primary" },
-        { "wait": "#helper-build-review .hrev-top button[title]:enabled" },
+        { "wait": "#helper-build-review .hrev-undo:enabled" },
         { "wait": "#helper-build-review .hrev-row .bad" }
       ],
       "phoneSteps": [
         { "click": ".hsheet .hdiff summary" },
         { "click": ".hsheet .hrev-hunk .hrev-row button.primary" },
-        { "wait": ".hsheet .hrev-top button[title]:enabled" },
+        { "wait": ".hsheet .hrev-undo:enabled" },
         { "wait": ".hsheet .hrev-row .bad" }
       ]
     }

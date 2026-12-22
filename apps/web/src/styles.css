@@ -4661,6 +4661,16 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .hrev-btns button { min-height: 32px; }
 .hrev-hunk { margin-top: 6px; }
 .hrev-hunk pre { max-height: 240px; margin: 0 0 var(--sp-1); }
+.hrev-hunk.swipeable, .hrev-hunk.swipeable pre { touch-action: pan-y pinch-zoom; }
+.hrev-hunk[data-swipe="accepted"] pre { outline: 2px solid var(--good); outline-offset: -2px; }
+.hrev-hunk[data-swipe="rejected"] pre { outline: 2px solid var(--danger); outline-offset: -2px; }
+.hrev-undo { margin-inline-start: auto; min-height: 32px; }
+.hrev-swipe-hint { display: none; margin: 0; }
+@media (max-width: 600px) {
+  .hrev-hunk pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .hrev-btns button, .hrev-undo { min-height: 44px; }
+}
+@media (pointer: coarse) { .hrev-swipe-hint { display: block; } }
 .hrev-hunk.rejected pre { opacity: 0.45; }
 .hrev-hunk.accepted pre { box-shadow: inset 3px 0 0 var(--good); }
 .hrev-row .ok { color: var(--good); }

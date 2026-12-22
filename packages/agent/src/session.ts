@@ -317,6 +317,8 @@ export interface AgentSessionOptions {
    * kept in memory only.
    */
   undoStore?: UndoStore;
+  /** Keeps helper decisions without affecting the saved history of agent receipts. */
+  reviewUndoStore?: UndoStore;
 }
 
 /** A run's files as they were before it, and a fingerprint of each as the run left it. */
@@ -547,10 +549,12 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   private taintValue: Taint = UNTAINTED;
   /** Tokens the model can read; see {@link AgentSessionOptions.contextTokens}. */
   contextTokens: number;
-  private changes: Array<{ path: string; before: string | null }> = [];
+  private changes: Array<{ path: string; before: string | null; reviewUndo?: string }> = [];
   private readonly undoStore?: UndoStore;
   /** The runs' receipts this session made (kept in memory too, for a store that fails). */
   private readonly runs = new Map<string, RunFiles>();
+  private readonly reviewUndoStore?: UndoStore;
+  private readonly reviewSnapshots = new Map<string, RunFiles>();
   private toolsUnsupported = false;
   private readonly team?: () => TeamMember[];
   private readonly toolSearch?: () => readonly string[] | undefined;
@@ -719,6 +723,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.timeZone = opts.timeZone;
     this.team = opts.team;
     if (opts.undoStore) this.undoStore = opts.undoStore;
+    if (opts.reviewUndoStore) this.reviewUndoStore = opts.reviewUndoStore;
     this.toolSearch = opts.toolSearch;
     this.stablePrefix = opts.stablePrefix;
     this.toolCap = opts.toolCap;
@@ -1126,6 +1131,49 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
    */
   rememberChange(path: string, before: string | null): void {
     this.changes.push({ path, before });
+  }
+
+  /**
+   * Keeps the snapshot for an individual helper decision. A rejection has no file change.
+   *
+   * @param change - The file as it was before and after the decision, if it changed.
+   */
+  async keepReviewUndo(change?: { path: string; before: string | null; after: string | null }): Promise<string> {
+    const run = randomUUID();
+    const kept: RunFiles = { files: change ? [{ ...change, after: print(change.after) }] : [] };
+    if (change) this.changes.push({ path: change.path, before: change.before, reviewUndo: run });
+    this.reviewSnapshots.set(run, kept);
+    await this.reviewUndoStore?.save(run, kept).catch(() => undefined);
+    return run;
+  }
+
+  /**
+   * Reverts one helper decision if the file still matches the saved snapshot.
+   *
+   * @param run - The decision's snapshot id.
+   * @param target - The file resolved in the current workspace, if the decision changed it.
+   * @returns False if the file has changed since the decision.
+   */
+  async restoreReviewUndo(run: string, target?: string): Promise<boolean> {
+    const kept = this.reviewSnapshots.get(run) ?? await this.reviewUndoStore?.load(run);
+    if (!kept) throw new Error("This review decision is no longer kept.");
+    const file = kept.files[0];
+    if (file) {
+      if (file.path !== target) throw new Error("The reviewed file is no longer in the same project.");
+      const text = await readFile(file.path, "utf8").catch((err: NodeJS.ErrnoException) => {
+        if (err.code === "ENOENT") return null;
+        throw err;
+      });
+      if (text !== file.before) {
+        if (print(text) !== file.after) return false;
+        if (file.before === null) await rm(file.path, { force: true });
+        else await writeFile(file.path, file.before, "utf8");
+      }
+    }
+    this.changes = this.changes.filter((change) => change.reviewUndo !== run);
+    this.reviewSnapshots.delete(run);
+    await this.reviewUndoStore?.remove(run).catch(() => undefined);
+    return true;
   }
 
   /**
