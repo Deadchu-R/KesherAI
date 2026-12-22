@@ -1,0 +1,178 @@
+{
+  "group": "צ'אט · Chat",
+  "now": "2026-12-12T23:23:00+02:00",
+  "boards": [
+    {
+      "id": "ChatLivePhone",
+      "title": "ChatLive: התקדמות משימות מדיה ופקודות רקע בצ'אט בטלפון",
+      "route": "#/c/clive1",
+      "height": {
+        "desktop": 900,
+        "phone": 840
+      },
+      "width": 390,
+      "mocks": [
+        {
+          "url": "**/api/conversations/clive1",
+          "json": {
+            "id": "clive1",
+            "projectId": null,
+            "title": "טקסטורת קיר לבנים ומודל תלת-ממד",
+            "kind": "code",
+            "modelId": "qwen3-coder",
+            "mode": "ask",
+            "workspace": "D:/Games/Platformer",
+            "createdAt": { "$ago": "12m" },
+            "updatedAt": { "$ago": "5s" },
+            "messageCount": 4,
+            "session": {
+              "id": "clive1",
+              "status": "busy",
+              "modelId": "qwen3-coder",
+              "mode": "ask",
+              "workspace": "D:/Games/Platformer",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": { "$ago": "12m" },
+                "type": "user",
+                "text": "תכין טקסטורת קיר לבנים ישנה עם מפות נורמל ו-AO, ואז תריץ סקריפט שמייצר ממנה מודל תלת-ממד."
+              },
+              {
+                "seq": 2,
+                "at": { "$ago": "11m" },
+                "type": "assistant",
+                "turn": 1,
+                "text": "מתחיל ליצור את הטקסטורה. זה ייקח בערך דקה.",
+                "toolCalls": [
+                  {
+                    "id": "tc-pbr",
+                    "name": "make_pbr_texture",
+                    "state": "running",
+                    "args": { "prompt": "old red brick wall, white mortar, slightly weathered" }
+                  }
+                ]
+              },
+              {
+                "seq": 3,
+                "at": { "$ago": "6m" },
+                "type": "assistant",
+                "turn": 1,
+                "text": "הטקסטורה מוכנה. עכשיו מריץ את הסקריפט שממיר אותה למודל; הפקודה ארוכה אז אני מעביר אותה לרקע כדי להמשיך.",
+                "toolCalls": [
+                  {
+                    "id": "tc-script",
+                    "name": "run_command",
+                    "state": "running",
+                    "args": { "command": "python tools/mesh_from_tex.py --input bricks.png --out model.glb" }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/clive1/events*",
+          "json": null
+        }
+      ],
+      "progress": {
+        "tc-pbr": {
+          "phase": "maps",
+          "step": 3,
+          "steps": 4,
+          "preview": null
+        }
+      },
+      "steps": [
+        { "wait": ".job-progress" },
+        { "note": "JobProgressView shows phaseText('maps') → 'מכין מפות נורמל, חספוס ו-AO', step 3 of 4, Cancel enabled while busy." },
+        { "note": "RunInBackground chip visible under the running run_command step; disabled only when not busy or already sent." }
+      ]
+    },
+    {
+      "id": "ChatLiveInChat",
+      "title": "ChatLive: תצוגת התקדמות בתוך הצ'אט עם שלבי תפר ומפות",
+      "route": "#/c/clive2",
+      "height": {
+        "desktop": 760,
+        "phone": 760
+      },
+      "mocks": [
+        {
+          "url": "**/api/conversations/clive2",
+          "json": {
+            "id": "clive2",
+            "projectId": null,
+            "title": "בדיקת תפר בטקסטורה",
+            "kind": "code",
+            "modelId": "qwen3-coder",
+            "mode": "ask",
+            "workspace": "D:/Games/Platformer",
+            "createdAt": { "$ago": "8m" },
+            "updatedAt": { "$ago": "2s" },
+            "messageCount": 3,
+            "session": {
+              "id": "clive2",
+              "status": "busy",
+              "modelId": "qwen3-coder",
+              "mode": "ask",
+              "workspace": "D:/Games/Platformer",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": { "$ago": "8m" },
+                "type": "user",
+                "text": "תוודא שהטקסטורה חוזרת בלי תפר לפני שאתה ממשיך."
+              },
+              {
+                "seq": 2,
+                "at": { "$ago": "7m" },
+                "type": "assistant",
+                "turn": 1,
+                "text": "בודק את התפר ומתקן אם צריך.",
+                "toolCalls": [
+                  {
+                    "id": "tc-seam",
+                    "name": "make_pbr_texture",
+                    "state": "running",
+                    "args": { "prompt": "seamless mossy stone tiles" }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/clive2/events*",
+          "json": null
+        }
+      ],
+      "progress": {
+        "tc-seam": {
+          "phase": "fixing seam",
+          "step": 2,
+          "steps": 3,
+          "preview": null
+        }
+      },
+      "steps": [
+        { "wait": ".job-progress" },
+        { "note": "phaseText('fixing seam') renders 'מתקן את התפר'; step counter uses L(`צעד ${step} מתוך ${steps}`, `step ${step} of ${steps}`)." },
+        { "note": "Cancel button stays enabled while session is busy; RunInBackground appears only for run_command steps." }
+      ]
+    }
+  ]
+}
