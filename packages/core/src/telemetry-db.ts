@@ -1,8 +1,13 @@
 /**
- * The telemetry table (task r-20261203-35): one SQLite row per token-count call, holding the surface that asked,
- * the Anthropic usage fields as they came back, and the counted tokens. It backs "how many tokens did each surface
- * spend on counting/preflight" without a model run: `/v1/messages/count_tokens` is free, but its numbers show how
- * heavy a payload is before it is sent.
+ * The telemetry database (task r-20261203-35): one small SQLite table.
+ * - `telemetry`: one row per token-count call, holding the surface that asked, the Anthropic usage
+ *   fields as they came back, and the counted tokens. It backs "how many tokens did each surface spend on
+ *   counting/preflight" without a model run: `/v1/messages/count_tokens` is free, but its numbers show how heavy a
+ *   payload is before it is sent.
+ *
+ * Slice runs (task r-20261203-24): one row per attempt of one slice of a split coding task — the model that ran it,
+ * which try it was, whether it passed, and whether it was free or what it cost — are logged by TelemetrySlices
+ * (routes/telemetry-slices.ts), which reports per-model pass rate, retry counts and cost/free usage.
  *
  * Writes are best effort — telemetry never breaks a call. `node:sqlite` (built into Node 22.13+) needs no package.
  */
