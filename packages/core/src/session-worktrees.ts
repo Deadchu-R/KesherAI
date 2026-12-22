@@ -181,7 +181,7 @@ export async function addWorktreeOnBranch(git: Git, repo: string, path: string, 
     await git(repo, ["worktree", "add", "-b", branch, path, base]);
     return branch;
   }
-  await git(repo, ["worktree", "prune"]).catch(() => "");
+  await gitRetry(git, repo, ["worktree", "prune"]).catch(() => "");
   const holder = (await git(repo, ["worktree", "list", "--porcelain"]).catch(() => ""))
     .split(/\r?\n\r?\n/)
     .find((block) => /^branch refs\/heads\/(.+)$/m.exec(block)?.[1]?.trim() === branch);
@@ -189,7 +189,7 @@ export async function addWorktreeOnBranch(git: Git, repo: string, path: string, 
   if (held) {
     const dirty = (await git(held, ["status", "--porcelain"]).catch(() => "?")).trim() !== "";
     // `worktree remove` refuses a folder with changes or untracked files, so nothing unsaved can go.
-    const freed = !dirty && (await git(repo, ["worktree", "remove", held]).then(() => true, () => false));
+    const freed = !dirty && (await gitRetry(git, repo, ["worktree", "remove", held]).then(() => true, () => false));
     if (!freed) {
       for (let i = 2; i <= 20; i++) {
         const other = `${branch}-${i}`;
@@ -231,7 +231,7 @@ export async function createSessionWorktree(folder: string, name: string, git: G
   // hold work).
   let path = worktreeFolder(repo, name);
   if (existsSync(path)) {
-    await git(repo, ["worktree", "prune"]).catch(() => "");
+    await gitRetry(git, repo, ["worktree", "prune"]).catch(() => "");
     for (let i = 2; existsSync(path) && i <= 9; i++) path = worktreeFolder(repo, `${name}-${i}`.slice(-60).replace(/^-+/, ""));
     if (existsSync(path)) throw new Error("Every work folder name for this run is taken; remove old ones in Settings › Worktrees.");
   }
