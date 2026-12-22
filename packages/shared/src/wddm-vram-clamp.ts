@@ -81,3 +81,24 @@ export function clampForWddm(p: VramRunPlan, v: VramState): VramClampResult {
   }
   return { neededMiB: need(), spills, ctx, gpuLayers: layers, notes };
 }
+
+/** Replaces the value after the first of `names` in `args`, or appends `name value`. */
+function setArg(args: string[], names: string[], name: string, value: string): string[] {
+  const out = [...args];
+  const i = out.findIndex((a) => names.includes(a));
+  if (i >= 0 && i + 1 < out.length) out[i + 1] = value;
+  else out.push(name, value);
+  return out;
+}
+
+/**
+ * Applies the clamp to llama-server arguments: lowers `-c` and `-ngl` only when the plan would spill.
+ * @returns The new arguments (the same array content when nothing changed) and the clamp result.
+ */
+export function clampLlamaArgsForWddm(args: string[], p: VramRunPlan, v: VramState): { args: string[]; result: VramClampResult } {
+  const result = clampForWddm(p, v);
+  let out = args;
+  if (result.ctx < p.ctx) out = setArg(out, ["-c", "--ctx-size"], "-c", String(result.ctx));
+  if (result.gpuLayers < p.gpuLayers) out = setArg(out, ["-ngl", "--n-gpu-layers", "--gpu-layers"], "-ngl", String(result.gpuLayers));
+  return { args: out, result };
+}

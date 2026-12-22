@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clampForWddm, detectSharedSpill, type VramRunPlan } from "./wddm-vram-clamp.js";
+import { clampForWddm, clampLlamaArgsForWddm, detectSharedSpill, type VramRunPlan } from "./wddm-vram-clamp.js";
 
 const plan: VramRunPlan = {
   weightsMiB: 18000,
@@ -38,4 +38,17 @@ test("very low VRAM: layers are reduced too", () => {
 test("shared memory already in use counts as spill", () => {
   const r = clampForWddm({ ...plan, ctx: 2048 }, { totalMiB: 24576, freeMiB: 23000, sharedUsedMiB: 800 });
   assert.equal(r.spills, true);
+});
+
+test("llama-server args: -c and -ngl are rewritten before launch", () => {
+  const r = clampLlamaArgsForWddm(["-c", "32768", "-ngl", "99"], plan, { totalMiB: 24576, freeMiB: 12000 });
+  assert.equal(r.args[1], "2048");
+  assert.equal(r.args[3], String(r.result.gpuLayers));
+  assert.ok(r.result.gpuLayers < 60);
+});
+
+test("llama-server args: untouched when the plan fits", () => {
+  const a = ["-c", "8192"];
+  const r = clampLlamaArgsForWddm(a, { ...plan, ctx: 8192 }, { totalMiB: 24576, freeMiB: 23000 });
+  assert.deepEqual(r.args, a);
 });
