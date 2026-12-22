@@ -937,6 +937,10 @@ a.btn.primary { background: var(--accent); color: var(--accent-ink); }
 .memory-chip { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--r-2); background: var(--panel-2); font-size: 13px; max-width: min(560px, 100%); }
 .memory-chip-text { min-width: 0; overflow-wrap: anywhere; }
 .memory-chip.undone { opacity: .7; }
+.memory-recall { display: block; overflow-wrap: anywhere; }
+.memory-recall summary { cursor: pointer; }
+.memory-recall ul { display: grid; gap: var(--sp-2); padding-inline-start: 1.4em; }
+.memory-recall input { display: block; width: 100%; }
 /* The Install button's window (chat/InstallOffer.tsx): label and value side by side, stacked on a phone. */
 .install-dialog { max-width: min(460px, calc(100vw - 24px)); }
 .install-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px var(--sp-3); margin: 0; }

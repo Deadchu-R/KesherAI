@@ -368,6 +368,8 @@ export type AgentEvent = EventBase &
      * copy (the question already shows above) and, once the big answer lands, the quick answer it replaces.
      */
     | { type: "user"; text: string; steered?: boolean; bigFor?: number }
+    /** Stored facts included in this answer's prompt. The event keeps only their IDs. */
+    | { type: "memory_recall"; factIds: string[] }
     | { type: "assistant_delta"; turn: number; text: string }
     | {
         type: "assistant";

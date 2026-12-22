@@ -63,6 +63,7 @@ const VoiceMode = lazy(() => import("../VoiceMode").then((m) => ({ default: m.Vo
 const ContextPanel = lazy(() => import("../ContextPanel").then((m) => ({ default: m.ContextPanel })));
 const PermissionsSection = lazy(() => import("../settings/PermissionsSection").then((m) => ({ default: m.PermissionsSection })));
 import { ActivityGroup, groupSummary, type Step } from "../Activity";
+import { MemoryRecall } from "../chat/MemoryRecall";
 import { getLocale, t, he$ } from "../i18n";
 import { takeFrameLine } from "../scene-frame";
 import { blueprintContext, chatBlueprint } from "../blueprint-chat";
@@ -1250,6 +1251,8 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                     <div className="mate-body"><RichText text={e.text.replace(/^\s*\**APPROVED\**[:.]?\s*/i, "")} /></div>
                   </details>
                 );
+              case "memory_recall":
+                return <MemoryRecall key={e.seq} factIds={e.factIds} />;
               case "note":
                 return <p key={e.seq} className="muted note">{gateNoteText(e.text, L)}</p>;
               case "gate_ack": {

@@ -1,9 +1,48 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MemoryStore } from "./memory-store.js";
+
+test("recall tracks included facts and guards edits to older memory files", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-memory-"));
+  try {
+    const file = join(dir, "memory.json");
+    const at = "2026-01-01T00:00:00.000Z";
+    await writeFile(file, JSON.stringify({ topics: [{
+      id: "general", title: "Preferences", updatedAt: at,
+      facts: [
+        { text: "Prefers short answers", at, source: "you" },
+        { text: "Likes examples", at, source: "you" },
+      ],
+    }] }));
+    const m = new MemoryStore(file);
+    const project = await m.add({ topic: "Project", text: "Use tabs for indentation", project: "one", source: "you" });
+    const ids: string[] = [];
+    const otherPrompt = await m.promptFor("two", ids);
+    assert.match(otherPrompt, /Prefers short answers/);
+    assert.doesNotMatch(otherPrompt, /Use tabs/);
+    const [first, second] = (await m.data()).topics[0]!.facts;
+    assert.deepEqual(ids, [first!.id, second!.id]);
+    await m.settings({ isolate: { project: "one", on: true } });
+    ids.length = 0;
+    assert.match(await m.promptFor("one", ids), /Use tabs/);
+    assert.deepEqual(ids, [project.facts[0]!.id]);
+    await m.settings({ paused: true });
+    ids.length = 0;
+    assert.equal(await m.promptFor("one", ids), "");
+    assert.deepEqual(ids, []);
+
+    const reopened = new MemoryStore(file);
+    await reopened.editFact("general", 0, "");
+    await assert.rejects(reopened.editFact("general", 0, "Prefers detailed answers", first), /changed/);
+    await reopened.editFact("general", 0, "Likes concise examples", second);
+    assert.deepEqual((await reopened.data()).topics[0]!.facts.map((f) => [f.id, f.text]), [[second!.id, "Likes concise examples"]]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
 
 test("the monthly recap is opt-in, hides while paused and after this month's dismiss; merge and move save", async () => {
   const dir = await mkdtemp(join(tmpdir(), "kesher-memory-"));

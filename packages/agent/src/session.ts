@@ -875,8 +875,10 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
    * Writes the last answer again ("another answer"). The model sees the
    * conversation up to the user's last message; the earlier answer stays in
    * the events, so the user can switch between versions.
+   *
+   * @param recalled - IDs of stored facts included in this answer's prompt.
    */
-  regenerate(): void {
+  regenerate(recalled: string[] = []): void {
     if (this.busy) throw new Error("The agent is still working. Wait for it, or press Stop.");
     // A steered message (sent during the turn) belongs to that turn: the turn's own message is the one answered again.
     const user = [...this.events].reverse().find((e): e is Extract<AgentEvent, { type: "user" }> => e.type === "user" && !e.steered);
@@ -892,6 +894,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     if (at < 0) throw new Error("That answer is too far back to write again.");
     this.messages.splice(at + 1);
     this.push({ type: "regenerated", ofUser: user.seq });
+    if (recalled.length) this.push({ type: "memory_recall", factIds: recalled });
     void this.run();
   }
 

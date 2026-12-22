@@ -880,7 +880,7 @@ export class ConversationManager {
     return out;
   }
 
-  private async promptFor(c: Pick<Conversation, "id" | "kind" | "workspace" | "projectId" | "personaId">, notes: string[]): Promise<string> {
+  private async promptFor(c: Pick<Conversation, "id" | "kind" | "workspace" | "projectId" | "personaId">, notes: string[], recalled?: string[]): Promise<string> {
     const project = c.projectId ? this.deps.library.getProject(c.projectId) : undefined;
     const persona = this.deps.personas?.get(c.personaId);
     const workspace = this.workspaceOf(c);
@@ -892,7 +892,7 @@ export class ConversationManager {
       productName: branding.productName,
       ...(workspace ? (c.kind === "code" ? { workspace } : { outputsFolder: workspace }) : {}),
       ...(project?.instructions ? { projectInstructions: project.instructions } : {}),
-      toolNotes: [...notes, ...(guest ? [] : await this.learnedNotes(c)), ...extra, ...(!guest && this.hasGuestText(c) ? [GUEST_TEXT_RULE] : [])],
+      toolNotes: [...notes, ...(guest ? [] : await this.learnedNotes(c, recalled)), ...extra, ...(!guest && this.hasGuestText(c) ? [GUEST_TEXT_RULE] : [])],
       ...(persona ? { persona: personaPrompt(persona) } : {}),
     });
   }
@@ -903,12 +903,12 @@ export class ConversationManager {
     return events.some((e) => e.type === "user" && !!guestLabelOf(e.text));
   }
 
-  private async learnedNotes(c: Pick<Conversation, "id" | "projectId">): Promise<string[]> {
+  private async learnedNotes(c: Pick<Conversation, "id" | "projectId">, recalled?: string[]): Promise<string[]> {
     // An incognito chat reads no memory (and files none).
     if (this.deps.library.summary(c.id)?.incognito) return [];
     const learned = (await this.deps.userNotes?.().catch(() => [])) ?? [];
     const about = this.deps.aboutUser?.() ?? "";
-    const topics = (await this.deps.memory?.promptFor(c.projectId).catch(() => "")) ?? "";
+    const topics = (await this.deps.memory?.promptFor(c.projectId, recalled).catch(() => "")) ?? "";
     return [
       ...(about ? [about] : []),
       ...(learned.length ? [`How this user works (learned by KesherAI's coach; they can see and edit it on the Memory page): ${learned.join("; ")}`] : []),
@@ -1732,7 +1732,8 @@ export class ConversationManager {
     this.incoming.set(id, text);
     const { tools, notes } = this.toolsFor(conversation.kind, conversation.id);
     session.setTools(tools);
-    session.systemPrompt = await this.promptFor(conversation, notes);
+    const recalled: string[] = [];
+    session.systemPrompt = await this.promptFor(conversation, notes, recalled);
     if (session.messages.length === 0 && /^New (chat|code session)$/.test(conversation.title)) {
       await this.deps.library.saveConversation({ ...conversation, title: titleFrom(text), messages: session.messages, events: session.events });
       void this.refineTitle(id, titleFrom(text), text).catch(() => undefined).then(() => this.tagChat(id, text)).catch(() => undefined);
@@ -1824,7 +1825,7 @@ export class ConversationManager {
       const beforeSeq = (session.events.at(-1)?.seq ?? -1) + 1;
       session.viewMessages = (messages) => guestThread(session.events, messages, from, beforeSeq);
     } else session.viewMessages = undefined;
-    session.send(text, context, note, steps, att.images, opts.bigFor);
+    session.send(text, context, note, recalled.length ? [{ type: "memory_recall", factIds: recalled }, ...steps] : steps, att.images, opts.bigFor);
   }
 
   /**
@@ -2358,9 +2359,10 @@ export class ConversationManager {
     }
     const { tools, notes } = this.toolsFor(conversation.kind, conversation.id);
     session.setTools(tools);
-    session.systemPrompt = await this.promptFor(conversation, notes);
+    const recalled: string[] = [];
+    session.systemPrompt = await this.promptFor(conversation, notes, recalled);
     try {
-      session.regenerate();
+      session.regenerate(recalled);
     } catch (err) {
       this.guestTurns.delete(id);
       session.viewMessages = undefined;

@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ProviderFactory } from "@kesher/providers";
-import type { AgentMessage } from "@kesher/shared";
+import type { AgentEvent, AgentMessage } from "@kesher/shared";
 import { createKesherServer } from "./server.js";
 import { debateOn } from "./conversations.js";
 
@@ -633,6 +633,42 @@ test("memory is filed after a turn (not in an incognito chat), and read into the
     assert.equal(((await server.app.inject({ method: "GET", url: "/api/memory" })).json() as { topics: unknown[] }).topics.length, 0);
     const hits = (await server.app.inject({ method: "GET", url: "/api/conversations/search?q=secret" })).json() as Array<{ id: string }>;
     assert.ok(!hits.some((h) => h.id === g.id));
+  } finally {
+    await server.close();
+  }
+});
+
+test("chat reports recalled fact IDs and keeps incognito turns free of recall events", async () => {
+  const { server } = await setup();
+  try {
+    const topic = await server.services.memory.add({ topic: "Style", text: "Prefers short answers", source: "you" });
+    const fact = topic.facts[0]!;
+    const put = await server.app.inject({
+      method: "PUT", url: `/api/memory/topics/${topic.id}/facts/0`,
+      payload: { text: "Prefers concise answers", expected: fact },
+    });
+    assert.equal(put.statusCode, 200);
+    for (const incognito of [false, true]) {
+      const created = await server.app.inject({ method: "POST", url: "/api/conversations", payload: { kind: "chat", modelId: "fake/m", incognito } });
+      assert.equal(created.statusCode, 200);
+      const { id } = created.json() as { id: string };
+      await server.app.inject({ method: "POST", url: `/api/conversations/${id}/messages`, payload: { text: "How does this work?" } });
+      const events = await until(async () => {
+        const chat = (await server.app.inject({ method: "GET", url: `/api/conversations/${id}` })).json() as { events: AgentEvent[]; session: { status: string } };
+        return chat.session.status === "idle" && chat.events.some((event) => event.type === "assistant") ? chat.events : undefined;
+      });
+      const recalled = events.filter((event) => event.type === "memory_recall");
+      assert.deepEqual(recalled.map((event) => event.factIds), incognito ? [] : [[fact.id]]);
+      assert.ok(recalled.every((event) => !JSON.stringify(event).includes("Prefers concise answers")));
+      if (!incognito) {
+        const added = await server.services.memory.add({ topic: "Style", text: "Uses metric units", source: "you" });
+        const regenerated = await server.app.inject({ method: "POST", url: `/api/conversations/${id}/regenerate` });
+        assert.equal(regenerated.statusCode, 200);
+        const chat = (await server.app.inject({ method: "GET", url: `/api/conversations/${id}` })).json() as { events: AgentEvent[] };
+        assert.deepEqual(chat.events.filter((event) => event.type === "memory_recall").map((event) => event.factIds),
+          [[fact.id], [fact.id, added.facts[1]!.id]]);
+      }
+    }
   } finally {
     await server.close();
   }

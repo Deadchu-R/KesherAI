@@ -37,9 +37,9 @@ export async function memoryRoutes(app: FastifyInstance, s: KesherServices): Pro
   });
 
   /** Edit one fact; an empty text deletes it. */
-  app.put<{ Params: { topic: string; index: string }; Body: { text?: string } }>("/api/memory/topics/:topic/facts/:index", async (req, reply) => {
+  app.put<{ Params: { topic: string; index: string }; Body: { text?: string; expected?: { id: string; text: string } } }>("/api/memory/topics/:topic/facts/:index", async (req, reply) => {
     try {
-      await s.memory.editFact(req.params.topic, Number(req.params.index), String(req.body?.text ?? ""));
+      await s.memory.editFact(req.params.topic, Number(req.params.index), String(req.body?.text ?? ""), req.body?.expected);
       return view();
     } catch (err) {
       return reply.code(400).send({ error: (err as Error).message });
