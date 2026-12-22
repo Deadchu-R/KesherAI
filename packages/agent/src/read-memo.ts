@@ -54,7 +54,12 @@ interface Seen {
   /** The file's size and time then: a change makes the next read a real one. */
   size: number;
   mtimeMs: number;
+  /** How many times it ran in this message with the file unchanged. */
+  times: number;
 }
+
+/** From this many real reads of the same unchanged part in one message, the result ends with a nudge. */
+export const REREAD_NUDGE_AT = 3;
 
 /**
  * Remembers what read_file returned in one session, so an identical repeat of a read of an unchanged file is answered
@@ -104,15 +109,27 @@ export class ReadMemo {
     ].join("\n");
   }
 
+  /** A new message from the user: the counts of repeated reads start again. */
+  newMessage(): void {
+    for (const s of this.seen.values()) s.times = 0;
+  }
+
   /**
-   * Records a read that ran.
+   * Records a read that ran. A read whose earlier result was shortened out of view runs again, so a model going round
+   * the same files would read them for the whole request budget (task inbox GhostCLI runs, 100+ steps): from the
+   * {@link REREAD_NUDGE_AT}rd time it is told so.
    *
    * @param key - From {@link ReadMemo.key}.
    * @param file - The file's size and time when it was read.
    * @param callId - The tool call's id.
    * @param step - The step it ran at ({@link ReadMemo.tick}).
+   * @returns The nudge to put after the result, or undefined.
    */
-  record(key: string, file: { size: number; mtimeMs: number }, callId: string, step: number): void {
-    this.seen.set(key, { step, callId, size: file.size, mtimeMs: file.mtimeMs });
+  record(key: string, file: { size: number; mtimeMs: number }, callId: string, step: number): string | undefined {
+    const was = this.seen.get(key);
+    const times = was && was.size === file.size && was.mtimeMs === file.mtimeMs ? was.times + 1 : 1;
+    this.seen.set(key, { step, callId, size: file.size, mtimeMs: file.mtimeMs, times });
+    if (times < REREAD_NUDGE_AT) return undefined;
+    return `[KesherAI] You have now read this same part ${times} times and the file has not changed. Stop going round the same files: write down what you need from it, then make the change (edit_file) or finish and say what blocks you.`;
   }
 }

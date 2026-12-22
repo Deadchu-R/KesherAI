@@ -87,6 +87,19 @@ test("a session answers a repeated identical read with a note, and reads again a
   assert.match(r[3]!.output, /const x1 = 2;/, "a changed file is read again in full");
 });
 
+test("a part read again and again after its result left the view ends with a nudge, until the user writes again", () => {
+  const m = new ReadMemo();
+  const k = ReadMemo.key("/w/a.ts", {});
+  const file = { size: 10, mtimeMs: 1 };
+  assert.equal(m.record(k, file, "c1", m.tick()), undefined);
+  assert.equal(m.record(k, file, "c2", m.tick()), undefined);
+  assert.match(m.record(k, file, "c3", m.tick()) ?? "", /read this same part 3 times/);
+  assert.equal(m.record(k, { size: 11, mtimeMs: 2 }, "c4", m.tick()), undefined, "a changed file starts over");
+  m.record(k, { size: 11, mtimeMs: 2 }, "c5", m.tick());
+  m.newMessage();
+  assert.equal(m.record(k, { size: 11, mtimeMs: 2 }, "c6", m.tick()), undefined);
+});
+
 test("the write guard refuses a write outside the allowed paths at once, naming what may change", async () => {
   const { session } = await run([{ calls: [{ name: "write_file", arguments: { path: "integrations/x/A.cpp", content: "x\n" } }, { name: "write_file", arguments: { path: "docs/ok.md", content: "y\n" } }] }, { text: "done" }], async (s) =>
     s.setWriteGuard((p) => (p.startsWith("docs/") ? undefined : `Refused: only docs/**, not ${p || "outside"}`)),

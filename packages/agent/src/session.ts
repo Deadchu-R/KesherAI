@@ -854,6 +854,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     if (images?.length) for (const m of this.messages) if (m.images) delete m.images;
     this.messages.push({ role: "user", content: context ? `${text}\n\n---\n${context}` : text, ...(images?.length ? { images } : {}) });
     this.repeats.clear();
+    this.readMemo.newMessage();
     this.rankSince = this.rankTick;
     this.loadToolsFor(text);
     this.routeText = text;
@@ -2797,8 +2798,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       const out = await tool.run(runInput, ctx);
       const raised = taintRaisedBy(call.name, runInput, this.workspace);
       if (raised) this.taintValue = joinTaint(this.taintValue, raised);
-      if (readKey) this.readMemo.record(readKey.key, readKey.file, call.id, step);
-      const output = truncate(out.output);
+      const reread = readKey ? this.readMemo.record(readKey.key, readKey.file, call.id, step) : undefined;
+      const output = reread ? `${truncate(out.output)}\n\n${reread}` : truncate(out.output);
       if (out.images?.length) this.pendingImages = out.images;
       this.push({
         type: "tool_result",
