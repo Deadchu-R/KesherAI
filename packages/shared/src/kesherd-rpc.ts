@@ -146,6 +146,23 @@ export interface KesherdSessionsUsage {
   sessions: Array<{ project: string; tokens: number; cacheRead: number; entrypoint: string; cwd: string }>;
 }
 
+/** The query string of `GET /v1/claude-sessions`. */
+export interface KesherdClaudeSessionsQuery {
+  dir: string;
+  limit: number;
+}
+
+/**
+ * `GET /v1/claude-sessions`. Claude Code's newest session files under dir (its folder, a full path) that have a chat
+ * to continue, newest first; read-only, links are not followed. limit (1 to 200) is how many of the newest files are
+ * looked at; files over 60 MB are left out. title is the session's own, else the start of the user's first words (at
+ * most 80 UTF-16 units), else empty; cwd is empty when the file names none; mtime is ms since 1970. 503 after 10 s, or
+ * for a file it cannot read the way the app would.
+ */
+export interface KesherdClaudeSessions {
+  sessions: Array<{ project: string; name: string; title: string; cwd: string; size: number; mtime: number }>;
+}
+
 /** The query string of `GET /v1/pty`. */
 export interface KesherdPtyQuery {
   program: string;
@@ -257,6 +274,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "git-state", method: "GET", path: "/v1/git-state", query: { repo: "string" }, response: { status: "string", numstat: "string", remote: "string", head: "string", untracked: [{ path: "string", added: "number" }] } },
   { id: "code-search", method: "GET", path: "/v1/code-search", query: { root: "string", pattern: "string", glob: "string", prefix: "string", limit: "number" }, response: { hits: [{ path: "string", line: "number", text: "string" }] } },
   { id: "sessions-usage", method: "GET", path: "/v1/sessions-usage", query: { dir: "string", since: "number" }, response: { capped: "boolean", sessions: [{ project: "string", tokens: "number", cacheRead: "number", entrypoint: "string", cwd: "string" }] } },
+  { id: "claude-sessions", method: "GET", path: "/v1/claude-sessions", query: { dir: "string", limit: "number" }, response: { sessions: [{ project: "string", name: "string", title: "string", cwd: "string", size: "number", mtime: "number" }] } },
   { id: "pty", method: "GET", path: "/v1/pty", query: { program: "string", arg: "string", cwd: "string", cols: "number", rows: "number" }, events: { started: { pid: "number" }, output: { text: "string" }, exit: { code: "number" } } },
   { id: "socket", method: "GET", path: "/v1/socket", calls: { ping: "pong", status: "status-reply" }, events: { hello: { service: "string", version: "string", rpc: "string" }, heartbeat: { seq: "number", at: "number" }, pong: { id: "number" }, "status-reply": { id: "number", uptimeSecs: "number", restarts: "number", launcher: "string" }, refused: { id: "number", error: "string" } } },
 ];
@@ -348,4 +366,14 @@ export function isKesherdCodeSearch(v: unknown): v is KesherdCodeSearch {
  */
 export function isKesherdSessionsUsage(v: unknown): v is KesherdSessionsUsage {
   return hasShape(v, { capped: "boolean", sessions: [{ project: "string", tokens: "number", cacheRead: "number", entrypoint: "string", cwd: "string" }] });
+}
+
+/**
+ * Whether a parsed `GET /v1/claude-sessions` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdClaudeSessions(v: unknown): v is KesherdClaudeSessions {
+  return hasShape(v, { sessions: [{ project: "string", name: "string", title: "string", cwd: "string", size: "number", mtime: "number" }] });
 }

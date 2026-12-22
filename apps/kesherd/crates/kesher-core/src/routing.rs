@@ -7,6 +7,7 @@ use crate::protocol::{error_body, health_json, version_json, Request};
 use crate::pty::PtyRequest;
 use crate::search::SearchRequest;
 use crate::sessions_usage::SessionsUsageRequest;
+use crate::claude_sessions::ClaudeSessionsRequest;
 use crate::websocket::upgrade;
 use crate::worktrees::WorktreesRequest;
 
@@ -31,6 +32,8 @@ pub enum Reply {
     CodeSearch(CodeSearchRequest),
     /// The `/v1/sessions-usage` answer (the server reads the session files).
     SessionsUsage(SessionsUsageRequest),
+    /// The `/v1/claude-sessions` answer (the server reads the session files).
+    ClaudeSessions(ClaudeSessionsRequest),
     /// The `/v1/pty` WebSocket (the server refuses it without `--allow-pty`), with its `Sec-WebSocket-Accept` value.
     Pty(String, PtyRequest),
 }
@@ -47,7 +50,7 @@ pub fn route(req: &Request, token: &str) -> Reply {
     if !token_ok(req.header("authorization"), token) {
         return error_json(401, "a valid bearer token is required");
     }
-    let known = matches!(req.path.as_str(), "/v1/health" | "/v1/version" | "/v1/events" | "/v1/status" | "/v1/socket" | "/v1/folder-search" | "/v1/worktrees" | "/v1/git-state" | "/v1/code-search" | "/v1/sessions-usage" | "/v1/pty");
+    let known = matches!(req.path.as_str(), "/v1/health" | "/v1/version" | "/v1/events" | "/v1/status" | "/v1/socket" | "/v1/folder-search" | "/v1/worktrees" | "/v1/git-state" | "/v1/code-search" | "/v1/sessions-usage" | "/v1/claude-sessions" | "/v1/pty");
     if !known {
         return error_json(404, "no such endpoint");
     }
@@ -80,6 +83,10 @@ pub fn route(req: &Request, token: &str) -> Reply {
         },
         "/v1/sessions-usage" => match SessionsUsageRequest::from_request(req) {
             Ok(usage) => Reply::SessionsUsage(usage),
+            Err(message) => error_json(400, message),
+        },
+        "/v1/claude-sessions" => match ClaudeSessionsRequest::from_request(req) {
+            Ok(list) => Reply::ClaudeSessions(list),
             Err(message) => error_json(400, message),
         },
         "/v1/pty" => match upgrade(req) {
@@ -128,6 +135,8 @@ mod tests {
         assert!(matches!(route(&req("GET", "/v1/sessions-usage", &[]), TOKEN), Reply::Json(401, _)));
         assert!(matches!(route(&req("GET", "/v1/sessions-usage", &a), TOKEN), Reply::Json(400, _)), "no dir");
         assert!(matches!(route(&req("POST", "/v1/sessions-usage", &a), TOKEN), Reply::Json(405, _)));
+        assert!(matches!(route(&req("GET", "/v1/claude-sessions", &[]), TOKEN), Reply::Json(401, _)));
+        assert!(matches!(route(&req("GET", "/v1/claude-sessions", &a), TOKEN), Reply::Json(400, _)), "no dir");
         let ws = [("upgrade", "websocket"), ("connection", "Upgrade"), ("sec-websocket-version", "13"), ("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ==")];
         let with = |more: &[(&str, &str)]| route(&req("GET", "/v1/socket", &[&ws[..], more].concat()), TOKEN);
         assert_eq!(with(&a), Reply::Socket("s3pPLMBiTxaQ9kYGzzhZRbK+xOo=".into()));

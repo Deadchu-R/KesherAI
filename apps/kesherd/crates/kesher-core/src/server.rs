@@ -14,6 +14,7 @@ use crate::protocol::{error_body, heartbeat_json, hello_json, json_response, par
 use crate::pty::{PtyRequest, PtySession, MAX_SESSIONS};
 use crate::routing::{error_json, route, Reply};
 use crate::search::search_reply;
+use crate::claude_sessions::claude_sessions_reply;
 use crate::sessions_usage::sessions_usage_reply;
 use crate::websocket::{
     close_frame, event_json, parse_call, pong_frame, pong_json, refused_json, status_reply_json, text_frame, upgrade_response, Decoder, Incoming,
@@ -216,6 +217,10 @@ pub fn handle(mut stream: TcpStream, token: &str, heartbeat: Duration, status: &
         }
         Reply::SessionsUsage(usage) => {
             let (code, body) = sessions_usage_reply(&usage);
+            let _ = stream.write_all(json_response(code, &body).as_bytes());
+        }
+        Reply::ClaudeSessions(list) => {
+            let (code, body) = claude_sessions_reply(&list);
             let _ = stream.write_all(json_response(code, &body).as_bytes());
         }
         Reply::Pty(accept, request) => serve_pty(&mut stream, &accept, &request, status),

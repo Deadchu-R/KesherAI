@@ -105,7 +105,7 @@ struct Found {
 }
 
 /// The names in `dir`, in byte order (as Node lists them); none when it cannot be read.
-fn names(dir: &Path) -> Vec<(String, PathBuf)> {
+pub(crate) fn names(dir: &Path) -> Vec<(String, PathBuf)> {
     let Ok(list) = fs::read_dir(dir) else { return Vec::new() };
     let mut out: Vec<_> = list.flatten().map(|e| (e.file_name().to_string_lossy().into_owned(), e.path())).collect();
     out.sort();
@@ -308,7 +308,7 @@ struct Message<'a> {
 const COUNTS: [&str; 4] = ["input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"];
 
 /// Why a line could not be read.
-enum Bad {
+pub(crate) enum Bad {
     /// Not JSON: the line is left out.
     Syntax,
     /// Deeper than this reader goes.
@@ -339,30 +339,30 @@ fn parse_record(line: &[u8]) -> Result<Option<Record<'_>>, UsageError> {
 
 /// Reads one JSON value at a time, checking all of it (a line that JavaScript's `JSON.parse` refuses is refused here),
 /// and copies only the text that is asked for.
-struct Json<'a> {
-    b: &'a [u8],
-    at: usize,
-    depth: usize,
+pub(crate) struct Json<'a> {
+    pub(crate) b: &'a [u8],
+    pub(crate) at: usize,
+    pub(crate) depth: usize,
 }
 
-type Member<'f, 'a> = dyn FnMut(&mut Json<'a>, &str) -> Result<(), Bad> + 'f;
+pub(crate) type Member<'f, 'a> = dyn FnMut(&mut Json<'a>, &str) -> Result<(), Bad> + 'f;
 
 impl<'a> Json<'a> {
     /// The next byte that is not white space.
-    fn peek(&mut self) -> Option<u8> {
+    pub(crate) fn peek(&mut self) -> Option<u8> {
         while matches!(self.b.get(self.at), Some(b' ' | b'\t' | b'\r' | b'\n')) {
             self.at += 1;
         }
         self.b.get(self.at).copied()
     }
 
-    fn eat(&mut self, byte: u8) -> bool {
+    pub(crate) fn eat(&mut self, byte: u8) -> bool {
         let there = self.peek() == Some(byte);
         self.at += usize::from(there);
         there
     }
 
-    fn expect(&mut self, byte: u8) -> Result<(), Bad> {
+    pub(crate) fn expect(&mut self, byte: u8) -> Result<(), Bad> {
         self.eat(byte).then_some(()).ok_or(Bad::Syntax)
     }
 
@@ -392,13 +392,13 @@ impl<'a> Json<'a> {
         }
     }
 
-    fn string(&mut self) -> Result<Cow<'a, str>, Bad> {
+    pub(crate) fn string(&mut self) -> Result<Cow<'a, str>, Bad> {
         let (raw, escaped) = self.raw_string()?;
         Ok(if escaped { Cow::Owned(unescape(raw)) } else { String::from_utf8_lossy(raw) })
     }
 
     /// The members of an object, each handed to `member`, which reads the value.
-    fn object(&mut self, member: &mut Member<'_, 'a>) -> Result<(), Bad> {
+    pub(crate) fn object(&mut self, member: &mut Member<'_, 'a>) -> Result<(), Bad> {
         self.expect(b'{')?;
         self.enter()?;
         if !self.eat(b'}') {
@@ -416,7 +416,7 @@ impl<'a> Json<'a> {
         Ok(())
     }
 
-    fn enter(&mut self) -> Result<(), Bad> {
+    pub(crate) fn enter(&mut self) -> Result<(), Bad> {
         self.depth += 1;
         if self.depth > MAX_DEPTH {
             return Err(Bad::Depth);
@@ -425,7 +425,7 @@ impl<'a> Json<'a> {
     }
 
     /// Passes any value.
-    fn skip(&mut self) -> Result<(), Bad> {
+    pub(crate) fn skip(&mut self) -> Result<(), Bad> {
         match self.peek() {
             Some(b'"') => self.raw_string().map(|_| ()),
             Some(b'{') => self.object(&mut |json, _| json.skip()),
@@ -465,7 +465,7 @@ impl<'a> Json<'a> {
         (n > 0).then_some(()).ok_or(Bad::Syntax)
     }
 
-    fn number(&mut self) -> Result<f64, Bad> {
+    pub(crate) fn number(&mut self) -> Result<f64, Bad> {
         self.peek();
         let start = self.at;
         let is = |json: &Json, any: &[u8]| json.b.get(json.at).is_some_and(|b| any.contains(b));
@@ -488,7 +488,7 @@ impl<'a> Json<'a> {
     }
 
     /// The value when it is a string.
-    fn text(&mut self) -> Result<Option<Cow<'a, str>>, Bad> {
+    pub(crate) fn text(&mut self) -> Result<Option<Cow<'a, str>>, Bad> {
         if self.peek() == Some(b'"') {
             return self.string().map(Some);
         }

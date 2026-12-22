@@ -1,12 +1,13 @@
 //! `kesher-core`: the library behind `kesherd`, KesherAI's local service (docs/KESHERD.md).
 //!
-//! Serves the RPC v1 contract in `apps/kesherd/rpc-v1.json` (health, version, status, a folder search, a list of git worktrees, the git state of a work tree, the token counts of Claude Code's sessions, and a heartbeat as an SSE stream or on a WebSocket) on
+//! Serves the RPC v1 contract in `apps/kesherd/rpc-v1.json` (health, version, status, a folder search, a list of git worktrees, the git state of a work tree, the token counts and titles of Claude Code's sessions, and a heartbeat as an SSE stream or on a WebSocket) on
 //! a loopback address only, behind a bearer token read from `KESHERD_TOKEN`. Plain std but for
 //! `rusqlite` (the saved state) and ripgrep's `ignore`, `grep-searcher` and `grep-regex` (the code search), and `portable-pty` (the terminals): a hand-written HTTP/1.1 reader that takes one request per connection, and the
 //! WebSocket and JSON written by hand.
 //!
 //! - [`protocol`]: constants, request heads, JSON bodies, events, responses.
 //! - [`auth`]: loopback-only binding and the bearer token.
+//! - [`claude_sessions`]: Claude Code's session files with their titles (`/v1/claude-sessions`), read-only.
 //! - [`code_search`]: the agent's code search, with ripgrep's libraries (`/v1/code-search`).
 //! - [`config`]: the command line.
 //! - [`git_state`]: what the Changes panel reads from git (`/v1/git-state`), read-only.
@@ -22,6 +23,7 @@
 //! - [`websocket`]: the handshake, frames and messages of `/v1/socket`.
 
 pub mod auth;
+pub mod claude_sessions;
 pub mod code_search;
 pub mod config;
 pub mod git_state;

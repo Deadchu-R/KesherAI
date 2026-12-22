@@ -16,7 +16,9 @@ import { assertFolder, NoModelError } from "../conversations.js";
 import { EXPORT_SOURCES, geminiHtmlToActivity, readExport, readJanThreads, type GeminiSplit } from "../chat-import.js";
 import { ImportSessions } from "../import-session.js";
 import { chatSlug, parseInstagram, parseWhatsApp, writePeopleChat } from "../people-chats.js";
-import { findClaudeSessions, readClaudeSession } from "../claude-code-import.js";
+import { readClaudeSession } from "../claude-code-import.js";
+import { findClaudeSessionsFast } from "../kesherd-claude-sessions.js";
+import { kesherdTarget } from "../kesherd-probe.js";
 import { homedir } from "node:os";
 import { join as joinPath } from "node:path";
 import { conversationHtml, conversationMarkdown, exportFileName } from "../chat-export.js";
@@ -296,7 +298,8 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   // Session files can hold secrets from commands, so they are read only here, never from another device.
   app.get("/api/import/claude-code", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Only on the computer that runs KesherAI." });
-    return { sessions: await findClaudeSessions() };
+    const kesherd = { enabled: s.config.kesherd.enabled === true, target: kesherdTarget(s.config.kesherd, process.env), ...(s.kesherd ? { link: s.kesherd } : {}) };
+    return { sessions: await findClaudeSessionsFast(kesherd) };
   });
   app.post<{ Body: { file?: string } }>("/api/import/claude-code", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Only on the computer that runs KesherAI." });
