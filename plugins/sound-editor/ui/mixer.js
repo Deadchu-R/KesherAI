@@ -285,6 +285,22 @@
   }
 
   /**
+   * The level each track gives the mix in samples [from, to), for the lane meters while the sound plays: one linear peak per
+   * track in the same order, through the same maths as the mix (gain, balance, the track's automation, the master volume
+   * and its lane from `limit.auto`; not the bus effects or the limiter, which work on the sum). 0 for a muted or
+   * unsoloed track and for one with no sound in that stretch.
+   */
+  function trackLevelsAt(base, tracks, from, to, master = 1, limit = null) {
+    const live = new Set(audible(tracks)), silent = (base.length ? base : [null]).map(() => new Float32Array(0));
+    const volLane = limit && limit.auto && limit.auto.master;
+    return tracks.map((t) => {
+      if (!live.has(t) || Math.max(0, t.at) >= to || Math.max(0, t.at) + (t.samples[0]?.length ?? 0) <= from) return 0;
+      const vol = volLane ? limiterFor({ rate: limit.rate, limiter: false, auto: { master: volLane } }) : null;
+      return blockLevel(mixRange(silent, [{ ...t, muted: false, solo: false }], from, to, master, false, vol)).peak;
+    });
+  }
+
+  /**
    * The level of one block, for a live meter: `peak` (largest sample over all channels), `sumSq` and `n` (add these up
    * over several blocks, then rms = sqrt(sumSq / n)). The AudioWorklet and the page's fallback both use it.
    */
@@ -361,5 +377,5 @@ registerProcessor(${JSON.stringify(WORKLET_NAME)}, class extends AudioWorkletPro
 });`;
   }
 
-  globalThis.KMixer = { audible, panGain, trackGain, easeT, fillCurve, trackLane, gainBound, mixLength, mixRange, mixTracks, meterMix, meterTracks, toDb, makeLimiter, makeBus, limiterFor, blockLevel, meterFall, meterFill, player, workletSource, WORKLET_NAME };
+  globalThis.KMixer = { audible, panGain, trackGain, easeT, fillCurve, trackLane, gainBound, mixLength, mixRange, mixTracks, meterMix, meterTracks, trackLevelsAt, toDb, makeLimiter, makeBus, limiterFor, blockLevel, meterFall, meterFill, player, workletSource, WORKLET_NAME };
 })();

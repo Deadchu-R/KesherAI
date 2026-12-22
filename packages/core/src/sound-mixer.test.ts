@@ -245,3 +245,16 @@ test("the worklet source carries the limiter and the meter, and no limit means n
   assert.equal(K.limiterFor(null), null);
   assert.equal(K.limiterFor({ rate: 0 }), null);
 });
+
+test("trackLevelsAt gives each track's peak in the stretch just played, with gain and the master volume", () => {
+  const tracks: Track[] = [
+    { samples: [f(0.1, 0.8, 0.2, 0.2)], at: 0, gain: 0.5 },
+    { samples: [f(0.6, 0.6)], at: 2 },
+    { samples: [f(0.9, 0.9, 0.9, 0.9)], at: 0, muted: true },
+  ];
+  const at = (from: number, to: number, master = 1) => (M.trackLevelsAt([f(0.9, 0.9, 0.9, 0.9)], tracks, from, to, master) as number[]).map((x) => Math.round(x * 1000) / 1000);
+  assert.deepEqual(at(0, 2), [0.4, 0, 0]); // the second has not started, the base is not counted
+  assert.deepEqual(at(2, 4, 0.5), [0.05, 0.3, 0]);
+  const half = { rate: 44100, auto: { master: [{ t: 0, v: 0.5 }] } };
+  assert.deepEqual((M.trackLevelsAt([f(0)], tracks, 0, 2, 1, half) as number[]).map((x) => Math.round(x * 1000) / 1000), [0.2, 0, 0]);
+});

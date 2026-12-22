@@ -276,6 +276,7 @@
   // ---------- playback ----------
   let src = null;
   let startedAt = 0, startedFrom = 0, endAt = 0;
+  let playing = null; // what the player was given ({ tracks, master, limit }), so the lane meters show what is heard
   // The tracks are mixed live in an AudioWorklet (the code is mixer.js's own, loaded from a Blob URL so it needs no
   // fetch inside the plugin page). Until it is ready, or where it is unavailable or refused, play() uses a buffer.
   let worklet = "idle"; // idle | loading | ready | no
@@ -302,7 +303,7 @@
       src = { stop() { node.port.postMessage({ stop: true }); } };
       node.port.onmessage = (e) => {
         if (e.data?.level) return liveLevel(e.data.level.peak, e.data.level.grDb);
-        node.disconnect(); src = null; $("play").textContent = "▶"; draw(); liveLevel(0, 0, true);
+        node.disconnect(); src = null; $("play").textContent = "▶"; draw(); liveLevel(0, 0, true); showTrackMeters();
       };
     } else {
       const all = mixed();
@@ -316,13 +317,14 @@
       src.connect(an);
       const poll = setInterval(() => { an.getFloatTimeDomainData(tap); liveLevel(window.KMixer.blockLevel([tap]).peak, 0); }, 60);
       src.start(0, secs(a), secs(b - a));
-      src.onended = () => { clearInterval(poll); src = null; $("play").textContent = "▶"; draw(); liveLevel(0, 0, true); };
+      src.onended = () => { clearInterval(poll); src = null; $("play").textContent = "▶"; draw(); liveLevel(0, 0, true); showTrackMeters(); };
     }
+    playing = { tracks: layers.map((t) => ({ ...t })), master, limit: limitSet(), pos: a, db: new Map(), at: Date.now() };
     startedFrom = a; endAt = b; startedAt = ctx.currentTime;
     $("play").textContent = "⏸";
     requestAnimationFrame(follow);
   }
-  function stop() { src?.stop(); src = null; }
+  function stop() { src?.stop(); src = null; showTrackMeters(); }
   function follow() {
     if (!src) return;
     head = Math.min(endAt, startedFrom + Math.round((ctx.currentTime - startedAt) * rate));
@@ -331,6 +333,7 @@
     if ((head - view.start) / view.perPx > w - 20) view.start = head - (w / 3) * view.perPx;
     draw();
     liveSpectrum();
+    liveTrackMeters();
     requestAnimationFrame(follow);
   }
 
@@ -1380,6 +1383,24 @@
       el.dataset.db = r.active ? `${r.peakDb <= -119 ? "−∞" : r.peakDb.toFixed(1)} dB` : "";
       el.title = r.active ? `${TT("trackLevel", "Track level")}: ${el.dataset.db}` : "";
       el.setAttribute("aria-valuenow", String(Math.round(r.peakDb)));
+    });
+  }
+  /** While playing: each lane's strip follows the stretch just heard (mixer.js trackLevelsAt), falling like the bus meter. */
+  function liveTrackMeters() {
+    const K = window.KMixer, lanes = $("layers")?.children, p = playing, now = Date.now();
+    if (!lanes || !p || !layers.length || now - p.at < 50) return;
+    const from = Math.max(p.pos, head - Math.round(rate / 5)), dt = (now - p.at) / 1000;
+    if (head <= from) return;
+    const peaks = K.trackLevelsAt(chans, p.tracks, from, head, p.master, p.limit);
+    p.pos = head; p.at = now;
+    p.tracks.forEach((t, i) => {
+      const db = K.meterFall(p.db.get(t.id) ?? -120, K.toDb(peaks[i]), dt);
+      p.db.set(t.id, db);
+      const el = lanes[layers.findIndex((l) => l.id === t.id)]?.querySelector(".layer-meter");
+      if (!el) return;
+      el.style.width = `${Math.round(K.meterFill(db) * 100)}%`;
+      el.classList.toggle("hot", peaks[i] > 1);
+      el.setAttribute("aria-valuenow", String(Math.round(Math.max(-60, db))));
     });
   }
   // The live meter under play: the bar rises with the peak and falls at 20 dB a second (mixer.js meterFall).
