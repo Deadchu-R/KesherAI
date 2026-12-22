@@ -1338,6 +1338,7 @@ Total: 13 lines (S 4, M 7, L 2). Rough cost for all of B: 400-500k tokens.
 - No design-doc publishes overnight; boards ready under tools/design/out/, one publish with him at 10:00.
 - ⏳ Roee: extension 0.3.0 (Chrome control over the debugger, optional `debugger` permission) is built (295839f) but its store release is held: manifest stays 0.2.6 until he says yes, because pushing main uploads a changed version to the Chrome Web Store. To release: set apps/browser-extension/manifest.json to 0.3.0 and push.
 - ⏳ Morning (PC link dropped ~01:30): install the newest release on the PC through the built-in browser; start the vision model downloads (Qwen3-VL 8B Q4_K_M + mmproj F16 from Qwen/Qwen3-VL-8B-Instruct-GGUF; UI-TARS-1.5-7B Q4_K_M + mmproj from Mungert/UI-TARS-1.5-7B-GGUF, names unconfirmed) to E: through KesherAI; real tests with Roee: computer control (Notepad), Unreal plugin 0.1.24 tools, vision benchmark.
+- ✅/⏳ CD-15 local GUI vision profile: server flags are done in `packages/core/src/vision-service.ts` (`-c 8192 --flash-attn on --ubatch-size 512 --mmproj`, `parallel: 1` gives `--parallel 1`, `mtpDraft: 0` = no speculative decoding with the projector). Left: a real-3090 bench of Qwen3-VL 8B vs UI-TARS 1.5 (`POST /api/vision/bench` on the PC), recorded in RESEARCH_LOG.md.
 
 ## Cheap flat coding plans (Roee's 8 links, checked 2026-11-22)
 Fits (flat, no per-use billing, drivable from KesherAI):
