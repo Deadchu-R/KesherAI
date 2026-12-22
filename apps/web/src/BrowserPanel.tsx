@@ -119,6 +119,16 @@ export function BrowserPanel() {
       setError((e as Error).message);
     }
   };
+  // "Capture Job to KesherAI": the page in front, on click, when it is Drushim, AllJobs, HiBob or LinkedIn.
+  const captureJob = async () => {
+    setError("");
+    try {
+      await api<{ ok: boolean }>("/api/browser/pane/job-capture", { method: "POST" });
+      setError(L("המשרה נשמרה ב-KesherAI.", "Job captured to KesherAI."));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
   const [addr, setAddr] = useState("");
   const [editing, setEditing] = useState(false);
   const area = useRef<HTMLDivElement>(null);
@@ -291,6 +301,7 @@ export function BrowserPanel() {
         <input dir="ltr" value={addr} onFocus={() => setEditing(true)} onBlur={() => setEditing(false)} onChange={(e) => setAddr(e.target.value)} placeholder={L("כתובת או חיפוש", "Address or search")} aria-label={L("כתובת", "Address")} />
         <button type="button" className={`icon-btn${debugOpen ? " on" : ""}`} disabled={!active} aria-pressed={debugOpen} aria-label={L("ניפוי באגים: קונסול, רשת ורכיבים", "Debug: console, network and elements")} title={L("ניפוי באגים: קונסול, רשת ורכיבים", "Debug: console, network and elements")} onClick={() => setDebugOpen(!debugOpen)}>🐞</button>
         <button type="button" className="browser-to-course" disabled={!active} title={L("שמירת הדף, או מה שסימנת בו, לקורס", "Save the page, or what you selected on it, to a course")} onClick={() => void toCourse()}>🎓 {L("לקורס", "To course")}</button>
+        <button type="button" className="browser-to-course" disabled={!active} title={L("שמירת המשרה שבדף (דרושים, AllJobs, HiBob, LinkedIn)", "Capture the job on this page (Drushim, AllJobs, HiBob, LinkedIn)")} onClick={() => void captureJob()}>💼 {L("שמור משרה", "Capture Job to KesherAI")}</button>
       </form>
       {st.remote && (
         <p className="browser-remote-note small" role="status" dir="auto">📱 {L(`הטלפון (${st.remote.device}) שולט עכשיו בלשונית שלך בדפדפן הזה. המודל ממשיך בלשוניות משלו ברקע.`, `The phone (${st.remote.device}) is controlling your tab in this browser now. The model goes on in its own tabs in the background.`)}</p>

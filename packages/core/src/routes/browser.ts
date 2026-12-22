@@ -278,6 +278,17 @@ export async function browserRoutes(app: FastifyInstance, s: KesherServices): Pr
       return { url: String(r?.url ?? ""), title: String(r?.title ?? ""), text: String(r?.text ?? ""), ...(r?.selection ? { selection: String(r.selection) } : {}) };
     }),
   );
+  /** "Capture Job to KesherAI" in KesherAI's browser: the page in front, kept only when it is a job site. */
+  app.post("/api/browser/pane/job-capture", (_req, reply) =>
+    pane(reply, async () => {
+      const r = await s.browser.paneCall<{ url?: string; title?: string; text?: string }>("pane-read");
+      const cap = s.browser.jobs.add({ url: r?.url, title: r?.title, text: r?.text });
+      if ("error" in cap) return reply.code(400).send({ error: cap.error });
+      return { ok: true, site: cap.site, title: cap.title };
+    }),
+  );
+  /** The jobs captured so far (newest first). */
+  app.get("/api/browser/jobs", async () => ({ jobs: s.browser.jobs.list() }));
   app.post<{ Body: { cmd?: string; x?: number; y?: number; url?: string; what?: string; id?: number | string; op?: string; name?: string; color?: string; kind?: string; on?: boolean } }>("/api/browser/pane", (req, reply) => {
     const b = req.body ?? {};
     const cmd = String(b.cmd ?? "");
