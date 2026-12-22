@@ -3,6 +3,8 @@
 // A plugin page with no build step: it talks to KesherAI only through
 // window.kesher (kesher.js). Read it as an example of an app plugin.
 /* global window, document, kesher, Image, Path2D, Blob, URL, requestAnimationFrame, getComputedStyle, Event, matchMedia, addEventListener, devicePixelRatio, ResizeObserver, setInterval, setTimeout, innerWidth, clearTimeout, PointerEvent, removeEventListener, ImageData, structuredClone, queueMicrotask, Option */
+import { captureTiles, restoreTiles } from "./tile-history.js";
+
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -125,12 +127,33 @@
   // ---------- undo ----------
   const undoStack = [];
   const redoStack = [];
-  function snapshot() {
+  function captureMask(mask, previous) {
+    return mask ? captureTiles(mask.getContext("2d"), previous) : undefined;
+  }
+  function snapshot(previous) {
+    const layers = new Map(previous?.layers.map((l) => [l.id, l]));
+    const groups = new Map(previous?.groups.map((g) => [g.id, g]));
     return {
       w: doc.w, h: doc.h, active: doc.active,
-      groups: doc.groups.map((g) => ({ ...g, mask: g.mask ? copyCanvas(g.mask) : undefined })),
-      layers: doc.layers.map((l) => ({ ...l, data: l.ctx.getImageData(0, 0, l.canvas.width, l.canvas.height), mask: l.mask ? copyCanvas(l.mask) : undefined, text: l.text ? { ...l.text } : undefined, adj: l.adj ? structuredClone(l.adj) : undefined, styles: l.styles ? structuredClone(l.styles) : undefined, clip: l.clip })),
+      groups: doc.groups.map((g) => ({ ...g, mask: captureMask(g.mask, groups.get(g.id)?.mask) })),
+      layers: doc.layers.map(({ id, name, ctx, visible, opacity, blend, x, y, mask, text, adj, styles, guide, clip, gid }) => {
+        const prior = layers.get(id);
+        return {
+          id, name, visible, opacity, blend, x, y, guide, clip, gid,
+          data: captureTiles(ctx, prior?.data), mask: captureMask(mask, prior?.mask),
+          text: text ? { ...text } : undefined, adj: adj ? structuredClone(adj) : undefined,
+          styles: styles ? structuredClone(styles) : undefined,
+        };
+      }),
     };
+  }
+  function restoreRaster(data) {
+    const canvas = document.createElement("canvas");
+    canvas.width = data.width;
+    canvas.height = data.height;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    restoreTiles(ctx, data);
+    return { canvas, ctx };
   }
   function restore(s) {
     // A crop or a turn changed the picture's size: fit it in view again.
@@ -138,22 +161,21 @@
     doc.w = s.w;
     doc.h = s.h;
     doc.active = s.active;
-    doc.groups = (s.groups ?? []).map((g) => ({ ...g, ...(g.mask ? { mask: copyCanvas(g.mask) } : {}) }));
-    doc.layers = s.layers.map((l) => {
-      const c = document.createElement("canvas");
-      c.width = l.data.width;
-      c.height = l.data.height;
-      const ctx = c.getContext("2d", { willReadFrequently: true });
-      ctx.putImageData(l.data, 0, 0);
-      return { id: l.id, name: l.name, canvas: c, ctx, visible: l.visible, opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.adj ? { adj: structuredClone(l.adj) } : {}), ...(l.guide ? { guide: true } : {}), ...(l.mask ? { mask: copyCanvas(l.mask) } : {}), ...(l.text ? { text: { ...l.text } } : {}), ...(l.styles ? { styles: structuredClone(l.styles) } : {}), ...(l.clip ? { clip: true } : {}), ...(l.gid !== undefined ? { gid: l.gid } : {}) };
-    });
+    doc.groups = s.groups.map((g) => ({ ...g, mask: g.mask ? restoreRaster(g.mask).canvas : undefined }));
+    doc.layers = s.layers.map(({ data, mask, text, adj, styles, ...l }) => ({
+      ...l, ...restoreRaster(data),
+      ...(mask ? { mask: restoreRaster(mask).canvas } : {}),
+      ...(text ? { text: { ...text } } : {}),
+      ...(adj ? { adj: structuredClone(adj) } : {}),
+      ...(styles ? { styles: structuredClone(styles) } : {}),
+    }));
     renderLayers();
     if (resized) fit(); else draw();
   }
   // History (Photoshop's History panel): each step keeps the state before it and its name.
   function remember(label = "Edit") {
     styleStamp++;
-    const s = snapshot();
+    const s = snapshot(undoStack.at(-1));
     s.label = label;
     undoStack.push(s);
     if (undoStack.length > 30) undoStack.shift();
@@ -162,18 +184,20 @@
   }
   function undo() {
     if (!undoStack.length) return;
-    const prev = undoStack.pop();
-    const now = snapshot();
+    const prev = undoStack.at(-1);
+    const now = snapshot(prev);
     now.label = prev.label;
+    undoStack.pop();
     redoStack.push(now);
     restore(prev);
     renderHistory();
   }
   function redo() {
     if (!redoStack.length) return;
-    const next = redoStack.pop();
-    const now = snapshot();
+    const next = redoStack.at(-1);
+    const now = snapshot(next);
     now.label = next.label;
+    redoStack.pop();
     undoStack.push(now);
     restore(next);
     renderHistory();

@@ -1765,6 +1765,11 @@ The 29.11 scan already covered 9c04349..6b276393; this one read 6b276393..origin
 - ⬜ Then build the smallest safe version: Settings › Google Drive card (connect, pick/create the "KesherAI" folder, disconnect), batch publish writes into it, a read path for Claude via the Drive connector. Security review before release (tokens, scopes: prefer drive.file).
 - Until then: "Publish folder" setting pointing at a Drive-for-desktop synced folder (agent a68c9a92 working on it).
 
+### Picture: copy-on-write tile history (X-4)
+
+- Implemented 64 × 64 pixel tiles for undo and redo in `plugins/image-editor/ui/tile-history.js`. Layer pixels, layer masks and group masks share unchanged tiles between states. The 30-state `node:test` retains 40.5 MiB of pixel buffers for ten 1024 × 1024 layers with one tile changed per step (1,200 MiB with full pixel copies).
+- Left: run the workspace checks with `pnpm` and verify undo and redo in the editor on desktop and on the phone.
+
 ### Picture: game-texture tools (c-01 Phase 3, X-5)
 - ✅ 14.12 Three pure texture functions in `packages/core/src/texture-tools.ts`: `makeSeamlessTile` (offset-and-blend method, tiles without seam), `sobelNormalMap` (3×3 Sobel with wrapping edges, unit-length normals), `packOrm` (R=AO, G=roughness, B=metallic, missing channels default white). Tests in `texture-denoise.test.ts` (12 pass). Typecheck and lint clean.
 - ⬜ IC-Light ComfyUI flow (AGY): foreground-conditioned relighting node (`kijai/ComfyUI-IC-Light`), tool spec, output into Unity. Not started; waiting for AGY assignment.
