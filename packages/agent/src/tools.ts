@@ -41,8 +41,20 @@ export interface ToolOutput {
   surface?: { kind: string; data: unknown };
 }
 
+/**
+ * Searches `root` like the `search` tool: the lines that match `pattern` (JavaScript syntax, any case) in files whose
+ * path, with `prefix` before it, matches `glob`; at most `limit`, file by file in name order, with paths inside `root`.
+ * Undefined when it cannot answer the same way: the tool then searches by itself.
+ */
+export type FastSearch = (
+  query: { root: string; pattern: string; glob?: string; prefix: string; limit: number },
+  signal: AbortSignal,
+) => Promise<Array<{ path: string; line: number; text: string }> | undefined>;
+
 /** What a tool can use while running. */
 export interface ToolContext {
+  /** The `search` tool's faster engine, when there is one (the core's kesherd). */
+  fastSearch?: FastSearch;
   /** Absolute workspace folder; absent in plain chats. */
   workspace?: string;
   /** Folders or files the user gave access to in this conversation, outside the workspace. */
@@ -399,15 +411,24 @@ const searchTool: AgentTool = {
       for (const found of await Promise.all(batch)) for (const h of found) if (hits.length < SEARCH_HITS) hits.push(h);
       batch = [];
     };
-    for await (const f of walk(root, dir)) {
-      ctx.signal.throwIfAborted();
-      const own = inside ? displayPath(root, f) : relative(dir, f).split(sep).join("/");
-      if (globRe && !globRe.test(own)) continue;
-      batch.push(scan(f, inside ? own : f));
-      if (batch.length >= SEARCH_PARALLEL) await flush();
-      if (hits.length >= SEARCH_HITS) break;
+    const at = inside ? displayPath(root, dir) : ".";
+    const prefix = at === "." ? "" : `${at}/`;
+    const glob = str(input, "glob", false);
+    const fast = await ctx.fastSearch?.({ root: dir, pattern: re.source, ...(glob ? { glob } : {}), prefix, limit: SEARCH_HITS }, ctx.signal);
+    if (fast) {
+      for (const h of fast.slice(0, SEARCH_HITS)) hits.push(`${inside ? prefix + h.path : join(dir, ...h.path.split("/"))}:${h.line}: ${h.text}`);
+    } else {
+      for await (const f of walk(root, dir)) {
+        ctx.signal.throwIfAborted();
+        const own = inside ? displayPath(root, f) : relative(dir, f).split(sep).join("/");
+        if (globRe && !globRe.test(own)) continue;
+        batch.push(scan(f, inside ? own : f));
+        if (batch.length >= SEARCH_PARALLEL) await flush();
+        if (hits.length >= SEARCH_HITS) break;
+      }
+      await flush();
     }
-    await flush();
+    ctx.signal.throwIfAborted();
     if (!hits.length && inside && grants.length) return { output: `No matches in your own folder. You can also search: ${grants.join(", ")} (pass it as path).` };
     return { output: hits.length ? hits.join("\n") : "No matches." };
   },

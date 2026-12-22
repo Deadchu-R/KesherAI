@@ -72,7 +72,7 @@ pub fn search_reply(request: &SearchRequest) -> (u16, String) {
     }
 }
 
-fn hits_json(hits: &[SearchHit]) -> String {
+pub(crate) fn hits_json(hits: &[SearchHit]) -> String {
     let items: Vec<String> =
         hits.iter().map(|h| format!("{{\"path\":{},\"line\":{},\"text\":{}}}", json_string(&h.path), h.line, json_string(&h.text))).collect();
     format!("{{\"hits\":[{}]}}", items.join(","))

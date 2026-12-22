@@ -20,6 +20,8 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { LightJobs, worthRewriting } from "./light-model.js";
 import { AgentSession, STOP_LEFT_BEHIND_NOTE, CODE_TOOLS, EffortCalibrator, effortTurn, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
+import { kesherdTarget } from "./kesherd-probe.js";
+import { kesherdCodeSearch, withFastSearch } from "./kesherd-search.js";
 import { detectHardwareCached } from "@kesher/downloads";
 import { stuckMinutes, stuckResumePrompt, stuckStopActive, branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, thinkingLevels, type ThinkingLevel, type AgentEvent, type RerouteReason, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark, type RunChoice } from "@kesher/shared";
 import { heavyGate } from "./heavy-gate.js";
@@ -445,7 +447,10 @@ export class ConversationManager {
     media.notes.push(...computerNotes);
     // Chats get the file tools too, inside their own outputs folder, so they can make real files and programs.
     const hasImages = media.tools.some((t) => t.spec.name === "generate_image");
-    const codeBase = kind === "chat" && hasImages ? CODE_TOOLS.map(steerImagesToEngine) : CODE_TOOLS;
+    // The search tool uses kesherd when it is on (kesherd-search.ts). Guests below keep the TypeScript search.
+    const fast = kesherdCodeSearch(() => ({ enabled: this.deps.config.kesherd?.enabled === true, target: kesherdTarget(this.deps.config.kesherd, process.env), ...(this.deps.kesherd ? { link: this.deps.kesherd } : {}) }));
+    const files = CODE_TOOLS.map((t) => withFastSearch(t, fast));
+    const codeBase = kind === "chat" && hasImages ? files.map(steerImagesToEngine) : files;
     // run_command with background:true (background-commands.ts), and its command_output / command_stop / commands.
     const bg = id ? this.deps.background : undefined;
     const code = bg ? [...codeBase.map((t) => bg.wrap(id!, t)), ...bg.tools(id!)] : codeBase;

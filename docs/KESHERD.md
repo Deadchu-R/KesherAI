@@ -4,16 +4,16 @@ On 19.12 Roee decided to move KesherAI toward Rust gradually: a `kesherd` servic
 interface stays web/React (plan: docs/research/r-20261219-66.md). This is the first, safe slice.
 
 ## What is in this slice
-- **The RPC v1 contract**: `apps/kesherd/rpc-v1.json`. Seven endpoints: `GET /v1/health`, `GET /v1/version`,
+- **The RPC v1 contract**: `apps/kesherd/rpc-v1.json`. The endpoints: `GET /v1/health`, `GET /v1/version`,
   `GET /v1/events` (server-sent events: one `hello`, then a `heartbeat` every 15 s), `GET /v1/socket` (the same on a WebSocket, both ways; below) and `GET /v1/status` (`uptimeSecs`,
   the launcher's `restarts` (the total kept in the data directory, when there is one) and state: `idle` until something runs one). Error bodies are `{ "error": … }`.
-  `GET /v1/folder-search` and `GET /v1/worktrees` are real work moved from the app (below). A key of an answer may be a list of objects, written as one
+  `GET /v1/folder-search`, `GET /v1/worktrees` and `GET /v1/code-search` are real work moved from the app (below). A key of an answer may be a list of objects, written as one
   example (`[{ "path": "string" }]`), and `query` names the query-string keys.
 - **TypeScript types**: `packages/shared/src/kesherd-rpc.ts`, generated from the JSON by `tools/gen-kesherd-types.mjs`
   (`pnpm kesherd-types`; never edit it by hand). CI's lint job runs it with `--check`, and `kesherd-rpc.test.ts`
   compares the two as well. An endpoint's interface is `Kesherd<Id>` unless the endpoint names a `type`.
-- **The daemon**: `apps/kesherd`, a Rust workspace (std, and one crates.io dependency, `rusqlite`; see Saved state):
-  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `server`, `launcher`, `state`, `websocket`, `search`, `worktrees`) and `crates/kesherd` (the
+- **The daemon**: `apps/kesherd`, a Rust workspace (std, and four crates.io dependencies: `rusqlite`, see Saved state, and ripgrep's three for the code search):
+  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `server`, `launcher`, `state`, `websocket`, `search`, `code_search`, `worktrees`) and `crates/kesherd` (the
   binary, only `main`). Hand-written HTTP/1.1, one request per connection, at most 32 connections at once.
 - **The watchdog launcher**: `kesher-core::launcher`. `supervise` runs one child, restarts it after an
   error exit with a doubling pause (1 s up to 60 s, back to 1 s after a run of 60 s+), and stops after more than 5
@@ -39,6 +39,21 @@ asks after the setting went on) and only when the program exists: `resources/kes
 - It passes `KESHERD_DATA_DIR`: the folder `kesherd` in the app's data folder. The app never uses `--supervise`, so its
   file only holds data once kesherd runs something; the app's own restarts of kesherd are counted in the app, not here.
 - A kesherd started by hand (the environment's `KESHERD_TOKEN`) is still used when the app's own does not run.
+
+## Work moved into kesherd: the agent's code search (`/v1/code-search`)
+The agent's `search` tool in chats and their helpers, with ripgrep's libraries (`ignore`, `grep-searcher`,
+`grep-regex`; approved by Roee, 22.12). `kesher-core::code_search` does it; the core asks only while `kesherd.enabled`
+is on (`packages/core/src/kesherd-search.ts`), else and on any failure the TypeScript in `packages/agent/src/tools.ts`
+searches as before.
+- **The same:** the line format and the 300-line cap, the skipped folders (`IGNORED_DIRS`; change both together), files
+  over 1 MB and binary files left out, links never followed. The path roots are checked by the tool before either
+  search runs (`resolveForTool`).
+- **Different:** inside a git repository kesherd also leaves out what `.gitignore` and `.git/info/exclude` name; the
+  TypeScript search does not. Past the cap the two may keep different lines (kesherd walks names in byte order).
+- **Patterns:** the tool takes JavaScript regular expressions. `rustPattern` rewrites them for Rust (`\d`, `\w`, `\b`
+  stay ASCII, `.` stops where JavaScript's does) and keeps in TypeScript whatever Rust would read otherwise:
+  look-around, back references, unusual escapes, and patterns that match an empty line.
+- **Stays in TypeScript:** a guest's search in a shared project (its secret-file filter is not changed or moved).
 
 ## Work moved into kesherd: the folder search (`/v1/folder-search`)
 The code panel's "search in the folder" (`GET /api/conversations/:id/files/search`). It was picked first because it is
@@ -99,7 +114,7 @@ With a data directory (`--data-dir <full path>`, else `KESHERD_DATA_DIR`) kesher
   none. To change the schema add a step at the end; never edit one that shipped. A file from a newer kesherd is refused.
 - **One kesherd per folder:** the open file is locked. When it is locked, damaged or too new, kesherd leaves it alone,
   says so on stderr and runs without saving; a bad folder argument (not a full path) stops it with exit code 2.
-- **The dependency:** `rusqlite` with `bundled`, the only one Roee approved, and only in `apps/kesherd`. SQLite is
+- **The dependency:** `rusqlite` with `bundled`, approved by Roee, and only in `apps/kesherd`. SQLite is
   compiled in, so a C compiler is needed to build (Linux: `cc`; Windows: the Visual Studio C++ build tools), and no
   system SQLite. The release program grew from 0.43 MB to 2.48 MB (Linux x64).
 
@@ -129,7 +144,7 @@ x64, into `apps/desktop/kesherd/`, and `extraResources` in `apps/desktop/package
 2. A check on a real installer: `resources/kesherd/` is there and the setting starts it (Windows and Linux), and on Windows an update
    goes through while a leftover `kesherd.exe` runs.
 3. A Linux build for systems with an older glibc (an older build system or a static musl build).
-4. Moving more work into kesherd one area at a time (done: the folder search, the worktree list; then the server, the agent, the engines, tasks, storage, hub links).
+4. Moving more work into kesherd one area at a time (done: the folder search, the worktree list and the agent's code search; then the server, the agent, the engines, tasks, storage, hub links).
 
 ## How to run
 ```sh

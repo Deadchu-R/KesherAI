@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use crate::code_search::code_search_reply;
 use crate::launcher::LauncherStatus;
 use crate::protocol::{heartbeat_json, hello_json, json_response, parse_request, sse_event, status_json, MAX_CONNECTIONS, MAX_HEAD};
 use crate::routing::{error_json, route, Reply};
@@ -159,6 +160,10 @@ pub fn handle(mut stream: TcpStream, token: &str, heartbeat: Duration, status: &
         }
         Reply::Worktrees(list) => {
             let (code, body) = worktrees_reply(&list);
+            let _ = stream.write_all(json_response(code, &body).as_bytes());
+        }
+        Reply::CodeSearch(search) => {
+            let (code, body) = code_search_reply(&search);
             let _ = stream.write_all(json_response(code, &body).as_bytes());
         }
         Reply::Socket(accept) => {

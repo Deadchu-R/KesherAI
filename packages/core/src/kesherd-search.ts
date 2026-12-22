@@ -3,7 +3,8 @@
  * on and kesherd running, its `GET /v1/folder-search` reads the files, so the scan of a big folder is faster and not
  * this process's work. Off (the default), not running, too old, too slow or an odd answer: {@link searchFolder} does it here.
  */
-import { isKesherdFolderSearch } from "@kesher/shared";
+import type { AgentTool, FastSearch } from "@kesher/agent";
+import { isKesherdCodeSearch, isKesherdFolderSearch } from "@kesher/shared";
 import { searchFolder, type SearchHit } from "./folder-search.js";
 import { isLoopbackUrl, pickKesherd, type KesherdLink, type KesherdTarget } from "./kesherd-probe.js";
 
@@ -34,22 +35,95 @@ function byPlace(a: SearchHit, b: SearchHit): number {
   return x.length - y.length || a.line - b.line;
 }
 
-/** Asks kesherd; undefined when it cannot answer (the caller then searches here). */
-async function askKesherd(root: string, query: string, limit: number, o: KesherdSearchOptions): Promise<SearchHit[] | undefined> {
-  const { target } = await pickKesherd(o.target, o.link);
-  if (!target.token || !isLoopbackUrl(target.url)) return undefined;
-  const params = new URLSearchParams({ root, text: query, limit: String(limit) });
+/** One GET that answers with hits; undefined when kesherd cannot answer (the caller then searches by itself). */
+async function askHits(path: string, params: Record<string, string>, ok: (body: unknown) => body is { hits: SearchHit[] }, o: KesherdSearchOptions, signal?: AbortSignal): Promise<SearchHit[] | undefined> {
   try {
-    const r = await (o.fetch ?? fetch)(`${target.url}/v1/folder-search?${params}`, { headers: { authorization: `Bearer ${target.token}` }, signal: AbortSignal.timeout(o.timeoutMs ?? 11_000) });
+    const { target } = await pickKesherd(o.target, o.link);
+    if (!target.token || !isLoopbackUrl(target.url)) return undefined;
+    const timeout = AbortSignal.timeout(o.timeoutMs ?? 11_000);
+    const r = await (o.fetch ?? fetch)(`${target.url}${path}?${new URLSearchParams(params)}`, { headers: { authorization: `Bearer ${target.token}` }, signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
     if (!r.ok) {
       await r.body?.cancel();
       return undefined;
     }
     const body: unknown = await r.json();
-    return isKesherdFolderSearch(body) ? body.hits.sort(byPlace) : undefined;
+    return ok(body) ? body.hits.sort(byPlace) : undefined;
   } catch {
     return undefined;
   }
+}
+
+/**
+ * A JavaScript regular expression (flag `i`, one line at a time) rewritten for kesherd's Rust engine, or undefined
+ * when the two could find different lines (look-around, back references, a pattern that matches an empty line, …):
+ * the search then stays in TypeScript.
+ *
+ * @param source - A pattern that JavaScript accepts.
+ * @returns The same pattern in Rust's syntax.
+ */
+export function rustPattern(source: string): string | undefined {
+  if (/[\ud800-\udfff]/.test(source) || new RegExp(source, "i").test("")) return undefined;
+  // JavaScript's \d and \w are ASCII only; Rust's are not.
+  const sets: Record<string, string> = { d: "0-9", w: "0-9A-Za-z_" };
+  let out = "";
+  let inClass = false;
+  for (let i = 0; i < source.length; i++) {
+    const c = source[i]!;
+    const rest = source.slice(i);
+    if (c === "\\") {
+      const n = source[++i] ?? "";
+      const set = sets[n.toLowerCase()];
+      if (set && n === n.toLowerCase()) out += inClass ? set : `[${set}]`;
+      else if (set && !inClass) out += `[^${set}]`;
+      else if (n === "b" && !inClass) out += "(?-u:\\b)";
+      else if (/^[sSt]$/.test(n) || /^[!-/:;=?@[-`{-~]$/.test(n)) out += `\\${n}`;
+      else return undefined;
+    } else if (inClass) {
+      // Nested classes and set operators mean something only in Rust.
+      if (c === "[" || /^(&&|--|~~)/.test(rest)) return undefined;
+      if (c === "]") inClass = false;
+      out += c;
+    } else if (c === "[") {
+      if (/^\[\^?\]/.test(rest)) return undefined;
+      inClass = true;
+      const open = rest.startsWith("[^") ? "[^" : "[";
+      out += open;
+      i += open.length - 1;
+    } else if (rest.startsWith("(?") && !rest.startsWith("(?:")) return undefined;
+    else if (c === "{" && !/^\{\d+(,\d*)?\}/.test(rest)) return undefined;
+    // JavaScript's "." stops at these too.
+    else if (c === ".") out += "[^\\r\\n\\x{2028}\\x{2029}]";
+    else out += c;
+  }
+  return out;
+}
+
+/**
+ * The agent's `search` tool done by kesherd (`GET /v1/code-search`), which also leaves out what `.gitignore` names.
+ * Answers undefined when the setting is off, kesherd cannot answer or the pattern is not one both read the same way;
+ * the tool then searches in TypeScript.
+ *
+ * @param options - Whether and where kesherd runs, read at each call.
+ * @returns The tool context's `fastSearch`.
+ */
+export function kesherdCodeSearch(options: () => KesherdSearchOptions): FastSearch {
+  return async ({ root, pattern, glob, prefix, limit }, signal) => {
+    const o = options();
+    const rust = o.enabled && limit >= 1 && limit <= MAX_LIMIT ? rustPattern(pattern) : undefined;
+    if (rust === undefined) return undefined;
+    return askHits("/v1/code-search", { root, pattern: rust, ...(glob ? { glob } : {}), ...(prefix ? { prefix } : {}), limit: String(limit) }, isKesherdCodeSearch, o, signal);
+  };
+}
+
+/**
+ * Gives the `search` tool its fast search; other tools are returned as they are.
+ *
+ * @param tool - Any agent tool.
+ * @param fast - From {@link kesherdCodeSearch}.
+ * @returns The tool.
+ */
+export function withFastSearch(tool: AgentTool, fast: FastSearch): AgentTool {
+  return tool.spec.name === "search" ? { ...tool, run: (input, ctx) => tool.run(input, { ...ctx, fastSearch: fast }) } : tool;
 }
 
 /**
@@ -65,5 +139,5 @@ async function askKesherd(root: string, query: string, limit: number, o: Kesherd
  */
 export async function searchFolderFast(root: string, query: string, kesherd: KesherdSearchOptions, limit = 200): Promise<SearchHit[]> {
   const ask = kesherd.enabled && query.length >= 2 && limit >= 1 && limit <= MAX_LIMIT;
-  return (ask ? await askKesherd(root, query, limit, kesherd) : undefined) ?? searchFolder(root, query, limit);
+  return (ask ? await askHits("/v1/folder-search", { root, text: query, limit: String(limit) }, isKesherdFolderSearch, kesherd) : undefined) ?? searchFolder(root, query, limit);
 }

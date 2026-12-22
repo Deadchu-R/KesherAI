@@ -59,6 +59,14 @@
       "response": { "worktrees": [{ "path": "string", "head": "string", "branch": "string", "locked": "boolean", "gone": "boolean", "changed": "number" }] }
     },
     {
+      "id": "code-search",
+      "method": "GET",
+      "path": "/v1/code-search",
+      "doc": "The lines that match a regular expression (Rust syntax, any case) in the text files under a folder, leaving out what .gitignore names; read-only. root is a full path, limit is 1 to 1000 lines. glob (optional) keeps only files whose path, with prefix (optional) before it, matches. 400 for a pattern that does not compile, 404 when the folder cannot be read, 503 when the search takes over 10 s.",
+      "query": { "root": "string", "pattern": "string", "glob": "string", "prefix": "string", "limit": "number" },
+      "response": { "hits": [{ "path": "string", "line": "number", "text": "string" }] }
+    },
+    {
       "id": "socket",
       "method": "GET",
       "path": "/v1/socket",

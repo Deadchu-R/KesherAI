@@ -1,6 +1,7 @@
 //! Which answer a request gets: browsers are refused, then the token is checked, then the path and method.
 
 use crate::auth::token_ok;
+use crate::code_search::CodeSearchRequest;
 use crate::protocol::{error_body, health_json, version_json, Request};
 use crate::search::SearchRequest;
 use crate::websocket::upgrade;
@@ -21,6 +22,8 @@ pub enum Reply {
     FolderSearch(SearchRequest),
     /// The `/v1/worktrees` answer (the server runs git).
     Worktrees(WorktreesRequest),
+    /// The `/v1/code-search` answer (the server runs the search).
+    CodeSearch(CodeSearchRequest),
 }
 
 pub(crate) fn error_json(code: u16, message: &str) -> Reply {
@@ -35,7 +38,7 @@ pub fn route(req: &Request, token: &str) -> Reply {
     if !token_ok(req.header("authorization"), token) {
         return error_json(401, "a valid bearer token is required");
     }
-    let known = matches!(req.path.as_str(), "/v1/health" | "/v1/version" | "/v1/events" | "/v1/status" | "/v1/socket" | "/v1/folder-search" | "/v1/worktrees");
+    let known = matches!(req.path.as_str(), "/v1/health" | "/v1/version" | "/v1/events" | "/v1/status" | "/v1/socket" | "/v1/folder-search" | "/v1/worktrees", "/v1/code-search");
     if !known {
         return error_json(404, "no such endpoint");
     }
@@ -56,6 +59,10 @@ pub fn route(req: &Request, token: &str) -> Reply {
         },
         "/v1/worktrees" => match WorktreesRequest::from_request(req) {
             Ok(list) => Reply::Worktrees(list),
+            Err(message) => error_json(400, message),
+        },
+        "/v1/code-search" => match CodeSearchRequest::from_request(req) {
+            Ok(search) => Reply::CodeSearch(search),
             Err(message) => error_json(400, message),
         },
         _ => Reply::Events,

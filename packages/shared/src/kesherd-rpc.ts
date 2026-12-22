@@ -91,6 +91,25 @@ export interface KesherdWorktrees {
   worktrees: Array<{ path: string; head: string; branch: string; locked: boolean; gone: boolean; changed: number }>;
 }
 
+/** The query string of `GET /v1/code-search`. */
+export interface KesherdCodeSearchQuery {
+  root: string;
+  pattern: string;
+  glob: string;
+  prefix: string;
+  limit: number;
+}
+
+/**
+ * `GET /v1/code-search`. The lines that match a regular expression (Rust syntax, any case) in the text files under a
+ * folder, leaving out what .gitignore names; read-only. root is a full path, limit is 1 to 1000 lines. glob (optional)
+ * keeps only files whose path, with prefix (optional) before it, matches. 400 for a pattern that does not compile, 404
+ * when the folder cannot be read, 503 when the search takes over 10 s.
+ */
+export interface KesherdCodeSearch {
+  hits: Array<{ path: string; line: number; text: string }>;
+}
+
 /** The `pong` event on `GET /v1/socket`. */
 export interface KesherdPong {
   id: number;
@@ -163,6 +182,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "status", method: "GET", path: "/v1/status", response: { ok: "boolean", uptimeSecs: "number", restarts: "number", launcher: "string" } },
   { id: "folder-search", method: "GET", path: "/v1/folder-search", query: { root: "string", text: "string", limit: "number" }, response: { hits: [{ path: "string", line: "number", text: "string" }] } },
   { id: "worktrees", method: "GET", path: "/v1/worktrees", query: { repo: "string", roots: "string" }, response: { worktrees: [{ path: "string", head: "string", branch: "string", locked: "boolean", gone: "boolean", changed: "number" }] } },
+  { id: "code-search", method: "GET", path: "/v1/code-search", query: { root: "string", pattern: "string", glob: "string", prefix: "string", limit: "number" }, response: { hits: [{ path: "string", line: "number", text: "string" }] } },
   { id: "socket", method: "GET", path: "/v1/socket", calls: { ping: "pong", status: "status-reply" }, events: { hello: { service: "string", version: "string", rpc: "string" }, heartbeat: { seq: "number", at: "number" }, pong: { id: "number" }, "status-reply": { id: "number", uptimeSecs: "number", restarts: "number", launcher: "string" }, refused: { id: "number", error: "string" } } },
 ];
 
@@ -223,4 +243,14 @@ export function isKesherdFolderSearch(v: unknown): v is KesherdFolderSearch {
  */
 export function isKesherdWorktrees(v: unknown): v is KesherdWorktrees {
   return hasShape(v, { worktrees: [{ path: "string", head: "string", branch: "string", locked: "boolean", gone: "boolean", changed: "number" }] });
+}
+
+/**
+ * Whether a parsed `GET /v1/code-search` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdCodeSearch(v: unknown): v is KesherdCodeSearch {
+  return hasShape(v, { hits: [{ path: "string", line: "number", text: "string" }] });
 }

@@ -3,8 +3,9 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { CODE_TOOLS } from "@kesher/agent";
 import { searchFolder } from "./folder-search.js";
-import { searchFolderFast } from "./kesherd-search.js";
+import { kesherdCodeSearch, rustPattern, searchFolderFast, withFastSearch } from "./kesherd-search.js";
 
 const TOKEN = "test-token-0123456789";
 const target = { url: "http://127.0.0.1:7429", token: TOKEN };
@@ -76,4 +77,43 @@ test("never asks an address that is not this computer, and never for a text that
   assert.deepEqual(places(await searchFolderFast(root, "foo", { enabled: true, target: { url: "http://192.168.1.4:7429", token: TOKEN }, fetch: f })), ["here.ts:1"]);
   assert.deepEqual(await searchFolderFast(root, "f", { enabled: true, target, fetch: f }), []);
   assert.equal(calls.length, 0);
+});
+
+test("code search: only patterns that both engines read the same way go to kesherd", () => {
+  assert.equal(rustPattern("foo\\(\\d+"), "foo\\([0-9]+");
+  assert.equal(rustPattern("\\bconst\\s+[\\w.]+"), "(?-u:\\b)const\\s+[0-9A-Za-z_.]+");
+  assert.equal(rustPattern("a.c"), "a[^\\r\\n\\x{2028}\\x{2029}]c");
+  assert.equal(rustPattern("[^\\w](?:x|y){2,}\\W"), "[^0-9A-Za-z_](?:x|y){2,}[^0-9A-Za-z_]");
+  for (const no of ["(?=a)b", "(?<!a)b", "(a)\\1", "x*", "^$", "a\\nb", "[[a]]", "[a&&b]", "[\\D]", "\\<a", "a{,3}", "\\u05d0", "\u{1f600}"]) assert.equal(rustPattern(no), undefined, no);
+});
+
+/** A project with a match in a.ts, and the `search` tool's answer in it. */
+async function searchTool(fetcher: typeof fetch, enabled = true, pattern = "fo+") {
+  const root = await mkdtemp(join(tmpdir(), "ks-"));
+  await mkdir(join(root, "src"));
+  await writeFile(join(root, "src", "a.ts"), "let x;\n  const foo = 1;\n");
+  const tool = withFastSearch(CODE_TOOLS.find((t) => t.spec.name === "search")!, kesherdCodeSearch(() => ({ enabled, target, fetch: fetcher })));
+  const ctx = { workspace: root, signal: new AbortController().signal, recordChange: () => undefined };
+  return { root, output: (await tool.run({ pattern, glob: "src/*.ts", path: "src" }, ctx)).output };
+}
+
+test("code search: the tool shows kesherd's hits like its own", async () => {
+  const { f, calls } = fakeFetch(() => Response.json({ hits: [{ path: "a.ts", line: 2, text: "const foo = 1;" }] }));
+  const here = await searchTool(f, false);
+  assert.equal(calls.length, 0);
+  const { root, output } = await searchTool(f);
+  assert.equal(output, here.output);
+  assert.equal(output, "src/a.ts:2: const foo = 1;");
+  assert.equal(calls[0]!.url.pathname, "/v1/code-search");
+  const sent = Object.fromEntries(calls[0]!.url.searchParams);
+  assert.ok(sent.root!.endsWith("src") && sent.root!.length > root.length - 8);
+  assert.deepEqual({ ...sent, root: "" }, { root: "", pattern: "fo+", glob: "src/*.ts", prefix: "src/", limit: "300" });
+});
+
+test("code search: kesherd refusing or a pattern it would read otherwise searches in TypeScript", async () => {
+  const { f, calls } = fakeFetch(() => new Response("{}", { status: 400 }));
+  assert.equal((await searchTool(f)).output, "src/a.ts:2: const foo = 1;");
+  assert.equal(calls.length, 1);
+  assert.equal((await searchTool(f, true, "(?=foo)foo")).output, "src/a.ts:2: const foo = 1;");
+  assert.equal(calls.length, 1);
 });

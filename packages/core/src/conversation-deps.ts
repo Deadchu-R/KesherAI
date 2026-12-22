@@ -160,6 +160,8 @@ export interface ConversationDeps {
   faults?: import("./fault-log.js").FaultLog;
   /** KesherAI's state for the doctor tool. */
   doctorState?(): Promise<Record<string, unknown>>;
+  /** The desktop app's own kesherd, for the search tool (docs/KESHERD.md). */
+  kesherd?: import("./kesherd-probe.js").KesherdLink;
   /** Saves the settings (after "Always allow on this site" adds a site). */
   saveConfig?(): Promise<void> | void;
 }
