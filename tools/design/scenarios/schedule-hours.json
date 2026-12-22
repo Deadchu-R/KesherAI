@@ -476,9 +476,61 @@
       ]
     },
     {
-      "id": "QuietHoursChatPanel",
-      "title": "שעות שקט בצ'אט: הלוח בצד עם אותו עורך, נשמר בלי תור של המודל",
-      "titleEn": "Quiet hours in a chat: the side panel with the shared editor, saved without a model turn",
+            "id": "ScheduleSettingComponentHe",
+            "title": "רכיב ScheduleSetting: העורך השבועי המשותף לשעות עדכון ושקט, עם שורת ההסבר",
+            "titleEn": "ScheduleSetting component: the shared weekly editor for update and quiet hours, with the hint line",
+            "route": "#/updates",
+            "viewports": ["desktop", "phone"],
+            "locale": "he",
+            "height": { "desktop": 720, "phone": 1400 },
+            "mocks": [
+              {
+                "url": "**/api/schedules/updates",
+                "json": {
+                  "use": "updates",
+                  "value": {
+                    "enabled": true,
+                    "rows": [
+                      { "id": "r1", "enabled": true, "days": [0, 1, 2, 3, 4, 5, 6], "from": "23:00", "to": "08:00" },
+                      { "id": "r2", "enabled": true, "days": [5, 6], "from": "13:00", "to": "16:30" }
+                    ]
+                  },
+                  "active": false
+                }
+              }
+            ],
+            "steps": [{ "wait": ".wsched" }, { "top": ".wsched" }, { "waitMs": 400 }]
+          },
+          {
+            "id": "ScheduleSettingComponentEn",
+            "title": "ScheduleSetting (English): the same shared editor and hint line, desktop and 390 px phone",
+            "titleEn": "ScheduleSetting in English: identical layout of the shared weekly schedule at 390 px and desktop",
+            "route": "#/updates",
+            "viewports": ["desktop", "phone"],
+            "locale": "en",
+            "height": { "desktop": 720, "phone": 1400 },
+            "mocks": [
+              {
+                "url": "**/api/schedules/updates",
+                "json": {
+                  "use": "updates",
+                  "value": {
+                    "enabled": true,
+                    "rows": [
+                      { "id": "r1", "enabled": true, "days": [0, 1, 2, 3, 4, 5, 6], "from": "23:00", "to": "08:00" },
+                      { "id": "r2", "enabled": true, "days": [5, 6], "from": "13:00", "to": "16:30" }
+                    ]
+                  },
+                  "active": false
+                }
+              }
+            ],
+            "steps": [{ "wait": ".wsched" }, { "top": ".wsched" }, { "waitMs": 400 }]
+          },
+          {
+            "id": "QuietHoursChatPanel",
+            "title": "שעות שקט בצ'אט: הלוח בצד עם אותו עורך, נשמר בלי תור של המודל",
+            "titleEn": "Quiet hours in a chat: the side panel with the shared editor, saved without a model turn",
       "route": "#/c/c307",
       "viewports": [
         "desktop",
