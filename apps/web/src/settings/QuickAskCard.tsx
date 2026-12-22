@@ -14,6 +14,8 @@ interface QuickSettings {
   daytime: boolean;
   idleMinutes: number;
   parallel: number;
+  /** Quick answers a day from each provider asked by name. */
+  providerCap: number;
 }
 
 /** GET /api/quick-ask/models. */
@@ -82,6 +84,12 @@ export function QuickAskCard() {
         <span className="grow">{L("לפרוק אחרי (דקות בלי שימוש)", "Unload after (idle minutes)")}</span>
         <select value={q.idleMinutes} onChange={(e) => put({ idleMinutes: Number(e.target.value) })} aria-label={L("דקות עד פריקה", "Idle minutes")}>
           {[...new Set([5, 10, 15, 30, 60, 120, q.idleMinutes])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </label>
+      <label className="row wrap small">
+        <span className="grow">{L("סף יומי לכל ספק ענן שמבקשים בשמו", "Daily limit for each cloud provider asked by name")}</span>
+        <select value={q.providerCap} onChange={(e) => put({ providerCap: Number(e.target.value) })} aria-label={L("סף יומי לתשובות מהירות לכל ספק", "Quick answers daily limit per provider")}>
+          {[...new Set([0, 50, 100, 300, 600, 1000, 2000, q.providerCap])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n === 0 ? L("0 (כבוי)", "0 (off)") : n}</option>)}
         </select>
       </label>
       <label className="row wrap small">
