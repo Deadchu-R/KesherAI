@@ -67,6 +67,7 @@ export function buildBatchPrompt(items: readonly BatchItem[], o: { prefix: strin
     sections,
     "",
     `Each section is a complete report on its own and ends with its "Language and weight" part and its task list, one task per line: "S — task — How to check it is done: …" (S, M or L).`,
+    "Output contract for every section (read by a program, keep it exact): the headings \"## Summary\", \"## Sources\", \"## Language and weight\", \"## Tasks\" in this order; under \"## Tasks\" one task per line and nothing else.",
     `Output rule for every section: ${o.rule.trim()}`,
     "If the output rule asks you to call kesher_submit_research, make one call per section (with that section's title), not one for the whole batch.",
     `After the last section write this line alone: ${BATCH_END}`,

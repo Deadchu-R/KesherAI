@@ -1062,6 +1062,12 @@ export function cleanSettings(raw: unknown, base: ReaderSettings = READER_DEFAUL
 /** What every generated prompt asks of the answer, when the project has no GEMINI_RESEARCH_PROMPTS.md. */
 export const DEFAULT_OUTPUT_RULE = "Answer as a report: what each competitor does (with links), what to take and what to leave, a concrete plan for KesherAI in numbered steps, which language or runtime suits each part, and a last line \"Tasks:\" with the buildable tasks (S, M or L). Use public sources only and name them.";
 
+/**
+ * The machine-readable output contract every research prompt starts its rules with: the reader (and the submit tool)
+ * turn a report with these parts into a RESEARCH_LOG entry and WORK_LIST tasks without copy-paste.
+ */
+export const OUTPUT_CONTRACT = "Output contract (read by a program, keep it exact): the report has these headings in this order: \"## Summary\", \"## Sources\" (links), \"## Language and weight\", \"## Tasks\". Under \"## Tasks\" write one task per line, nothing else: \"S — task — How to check it is done: …\" (S, M or L first, then an em dash).";
+
 const KESHER_CONTEXT = "KesherAI is an open-source, local-first AI app for the computer and the phone (chat, images, video, audio, coding agents, a built-in browser). Its code and plans are public on GitHub.";
 
 /**
@@ -1101,7 +1107,7 @@ export function buildPrompt(p: { id: number; kind: "research" | "plan"; topic: s
   }
   const title = `KesherAI#${p.id} ${short}`;
   if (p.deep) return { title, prompt: buildDeepPrompt({ id: p.id, title, topic, context: KESHER_CONTEXT, rule }) };
-  return { title, prompt: `${title}\n\nResearch topic: ${topic}\n\nContext: ${KESHER_CONTEXT}\n\nOutput rule: ${rule}\n\n${submitEnding([p.id])}` };
+  return { title, prompt: `${title}\n\nResearch topic: ${topic}\n\nContext: ${KESHER_CONTEXT}\n\n${OUTPUT_CONTRACT}\n\nOutput rule: ${rule}\n\n${submitEnding([p.id])}` };
 }
 
 /** What the reader needs from the rest of KesherAI. */
