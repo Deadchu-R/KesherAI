@@ -111,8 +111,17 @@ export function FilePreview({ convId, path, reloadKey }: { convId: string; path:
   const [error, setError] = useState("");
   const [sheet, setSheet] = useState(0);
   useEffect(() => {
+    let live = true;
     setError("");
-    void api<Preview>(`/api/conversations/${encodeURIComponent(convId)}/files/preview?path=${encodeURIComponent(path)}`).then(setP, (e: Error) => setError(e.message));
+    void api<Preview>(`/api/conversations/${encodeURIComponent(convId)}/files/preview?path=${encodeURIComponent(path)}`).then(
+      (preview) => { if (live) setP(preview); },
+      (e: Error) => {
+        if (!live) return;
+        setP(null);
+        setError(e.message);
+      },
+    );
+    return () => { live = false; };
   }, [convId, path, reloadKey]);
   useEffect(() => {
     setSheet(0);

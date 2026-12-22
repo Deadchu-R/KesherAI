@@ -1,0 +1,56 @@
+{
+ "group": "צ'אט · Chat",
+ "boards": [
+  {
+   "id": "ChatArtifactFiles",
+   "title": "תצוגה מקדימה של קובץ שנוצר בצ׳אט",
+   "titleEn": "Preview a generated file beside the chat",
+   "route": "#/c/artifacts",
+   "viewports": ["desktop", "phone"],
+   "mocks": [
+    {
+     "url": "**/api/conversations/artifacts",
+     "json": {
+      "id": "artifacts",
+      "projectId": null,
+      "title": "סיכום רבעוני",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": { "$ago": "6m" },
+      "updatedAt": { "$ago": "1m" },
+      "messageCount": 2,
+      "session": {
+       "id": "artifacts", "status": "idle", "modelId": "qwen3", "mode": "ask",
+       "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": []
+      },
+      "events": [
+       { "seq": 1, "at": { "$ago": "5m" }, "type": "user", "text": "תכין סיכום רבעוני קצר." },
+       { "seq": 2, "at": { "$ago": "1m" }, "type": "assistant", "text": "הסיכום מוכן בתיקיית הקבצים של הצ׳אט." }
+      ]
+     }
+    },
+    { "url": "**/api/conversations/artifacts/events*", "json": null },
+    {
+     "url": "**/api/conversations/artifacts/files",
+     "json": {
+      "folder": "",
+      "files": [
+       { "path": "summary.txt", "size": 241, "modifiedAt": { "$ago": "1m" } },
+       { "path": "totals.csv", "size": 389, "modifiedAt": { "$ago": "1m" } }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/artifacts/files/preview?path=summary.txt*",
+     "json": { "kind": "text", "name": "summary.txt", "text": "סיכום רבעוני\n\nההכנסות עלו ב-12%.\nהיעד לרבעון הבא הוא קיצור זמן ההמתנה." }
+    }
+   ],
+   "steps": [
+    { "click": "button[aria-pressed]:text-matches(\"^(Files|קבצים) [(]2[)]$\")" },
+    { "click": ".files-panel button.file-row:has-text(\"summary.txt\")" },
+    { "wait": ".files-panel .attach-text" }
+   ]
+  }
+ ]
+}
