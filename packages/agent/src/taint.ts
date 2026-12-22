@@ -176,7 +176,7 @@ export const TOOL_TAINT_LIST: ReadonlyArray<readonly [string, ToolTaint]> = [
     "dispatcher_status", "agent_board_status", "task_sensitivity_status", "task_review_status", "logs_status",
     "own_network_status", "processor_status", "device_target_status", "schedule_status", "computer_help_status",
     "step_permissions_status", "stuck_stop_status", "remote_capture_status", "remote_control_status",
-    "plugin_sandbox_status", "plugin_update_status", "provider_usage", "light_jobs_status", "lead_status", "who_waits",
+    "plugin_sandbox_status", "plugin_update_status", "provider_usage", "light_jobs_status", "lead_status", "who_waits", "calculate",
     "gemini_batch_status", "gemini_code_status", "research_reader_status", "design_canvas_status",
     "design_publish_status", "sites_status", "connector_tools_status", "connector_compat", "notify_categories_status",
     "notifications_digest", "device_answers_status", "kesher_doctor", "check_tools", "task_board", "helper_wait",
