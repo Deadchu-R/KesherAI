@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 export * from "./categories.js";
+export * from "./kesher-commands.js";
 export * from "./models.js";
 export * from "./model-fit.js";
 export * from "./model-recommend.js";

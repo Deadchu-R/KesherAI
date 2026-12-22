@@ -8,6 +8,7 @@
 //! - [`protocol`]: constants, request heads, JSON bodies, events, responses.
 //! - [`auth`]: loopback-only binding and the bearer token.
 //! - [`code_search`]: the agent's code search, with ripgrep's libraries (`/v1/code-search`).
+//! - [`commands`]: the shared command registry and the MCP meta-tools (`describe_command`, `execute`, `batch`).
 //! - [`config`]: the command line.
 //! - [`pty`]: programs in pseudo-terminals (`/v1/pty`, only with `--allow-pty`).
 //! - [`routing`]: which answer a request gets.
@@ -21,6 +22,7 @@
 
 pub mod auth;
 pub mod code_search;
+pub mod commands;
 pub mod config;
 pub mod launcher;
 pub mod protocol;

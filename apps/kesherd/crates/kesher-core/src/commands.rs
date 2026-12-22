@@ -5,7 +5,7 @@
 use crate::protocol::{error_body, health_json, version_json};
 
 /// How much a command may do: `read` only looks, `write` changes files or state, `exec` runs programs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Tier {
     Read,
     Write,
