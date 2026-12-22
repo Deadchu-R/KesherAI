@@ -18,7 +18,8 @@
 
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { gunzipSync } from "node:zlib";
+import { promisify } from "node:util";
+import { gunzip } from "node:zlib";
 import type { DatabaseSync } from "node:sqlite";
 import type { Conversation, InboxTaskView } from "@kesher/shared";
 import { encodeJson } from "./library.js";
@@ -472,7 +473,7 @@ export class FileHistoryStore implements HistoryStore {
   private static async read(path: string): Promise<{ item: HistoryItem; seq?: number } | undefined> {
     try {
       const buf = await readFile(path);
-      const text = buf[0] === 0x1f && buf[1] === 0x8b ? gunzipSync(buf).toString("utf8") : buf.toString("utf8");
+      const text = buf[0] === 0x1f && buf[1] === 0x8b ? (await promisify(gunzip)(buf)).toString("utf8") : buf.toString("utf8");
       const { seq, ...item } = JSON.parse(text) as StoredItem;
       return isHistoryKind(item?.kind) && typeof item.id === "string" ? { item, seq: typeof seq === "number" ? seq : undefined } : undefined;
     } catch {

@@ -337,3 +337,11 @@ test("rows saved before the change feed get numbers on first open, oldest first 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("the folder store reads a compressed item back", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-history-gz-"));
+  const item = chatHistoryItem(chat({ messages: [{ role: "user", content: "long text ".repeat(20_000) }] }))!;
+  await new FileHistoryStore(dir).put(item);
+  assert.equal((await new FileHistoryStore(dir).get("chat", "c1"))?.text, item.text);
+  await rm(dir, { recursive: true, force: true });
+});
