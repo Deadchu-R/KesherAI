@@ -1,0 +1,66 @@
+{
+  "viewports": [
+    "desktop",
+    "phone"
+  ],
+  "locale": "he",
+  "id": "ComputersMenuOnlyThis",
+  "title": "תפריט מחשבים עם המחשב הזה בלבד: \"המחשב המחובר · זמין · v0.6.442\", בלי סינון, ו\"לא נמצאו מחשבים אחרים…\" עם ההסבר וכפתור \"⟳ חפש מחשבים\"",
+  "titleEn": "Computers menu with only this PC: \"Connected computer · Online · v0.6.442\", no filter, and \"No other computers found…\" with the hint and \"⟳ Find computers\"",
+  "route": "#/",
+  "height": {
+    "desktop": 1000,
+    "phone": 1150
+  },
+  "mocks": [
+    {
+      "url": "**/api/devices",
+      "method": "GET",
+      "json": {
+        "connected": true,
+        "share": true,
+        "syncSettings": false,
+        "me": {
+          "id": "d-home",
+          "name": "PC-Haifa"
+        },
+        "running": false,
+        "step": null,
+        "checking": [],
+        "lastRun": null,
+        "error": null,
+        "devices": [
+          {
+            "id": "d-home",
+            "name": "PC-Haifa",
+            "platform": "win32",
+            "me": true,
+            "online": true,
+            "models": 4,
+            "lastSeen": {
+              "$ago": "1m"
+            },
+            "version": "0.6.442"
+          }
+        ]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "local": {
+        "key": "kesher-token",
+        "value": "design"
+      }
+    },
+    {
+      "click": ".bar-status"
+    },
+    {
+      "wait": ".pcs"
+    },
+    {
+      "wait": ".pcs-row"
+    }
+  ]
+}
