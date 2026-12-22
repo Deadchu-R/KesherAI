@@ -1,0 +1,442 @@
+# רשימת ה־PRים הפתוחים, 22.12
+
+סך הכל 404. לא מוזג ולא נסגר שום PR. הסיווג אוטומטי: כותרות, מצב המיזוג ב־GitHub, תוצאות CI ושמות קבצים. לא קראתי את הקוד.
+
+| קבוצה | כמה |
+|---|---|
+| למזג: עיצוב ומסמכים בלבד (סיכון נמוך) | 35 |
+| למזג: קוד ירוק ובלי התנגשות (כדאי במנות קטנות) | 72 |
+| לבדוק לפני מיזוג: נוגע באישורים, הרשאות, CI או תלויות | 3 |
+| לסגור: כפולים | 55 |
+| לסגור: כנראה כבר ב־main | 25 |
+| לסגור ולהריץ מחדש: התנגשות | 94 |
+| לא ברור: בדיקות נכשלות (לתקן או לסגור) | 120 |
+| לא ברור: אחר | 0 |
+
+## למזג: עיצוב ומסמכים בלבד (סיכון נמוך) (35)
+
+- #20 Design boards for built screens: processor card, game mode status, failure chips and panel
+- #64 Build a research-gap analyzer that scores roadmap categories by missing technical specs an
+- #87 Add a post-merge main smoke-check workflow that automatically opens a revert PR and pauses
+- #301 17 – עתיד: לרשום כלי חישוב בצ'אט ומודל מתמטי קטן ב־WORK_LIST וב־HANDOFF (תיעוד בלבד)
+- #304 16 – עיצוב מחדש: rust-glass כבסיס לממשק תוכנה צדדית אחת, מול liquid-glass (מהירות וזיכרון)
+- #308 16 – עיצוב מחדש: נוכחות חיה לכל סוכן – אווטאר (open-bot-avatar) ומפת פעילות (lot-map)
+- #315 16 – עיצוב מחדש: להשתמש ב־antialgorithm בעיצוב החדש (כשנגיע לזה)
+- #334 17 – עתיד: Picsou ו־Aurelio ל־COMPETITORS תחת תוכנת הכספים העתידית
+- #337 עיצוב: LeadLive
+- #340 16 – עיצוב מחדש: קנבס המסכים בסגנון Rounds — כל מסך שסוכן יצר, הערה למסך חוזרת לסוכן שיצר,
+- #354 15 – פלטפורמה: רעיונות מ־cookout – תיבת "מחכה לך / מחכה לסוכן" ותיוג סוכנים
+- #377 16 – עיצוב מחדש: ספריית אייקונים מקורית מהטוקנים עם generate-icons (דוגמה בקנבס קודם)
+- #392 S2
+- #396 17 – עתיד: אימון לילי של המודל המקומי מהתיקונים של רועי (שכבה קטנה, חזרה לגרסה קודמת)
+- #405 Port coding-agent PTYs, ripgrep code search, and git-worktree management to Rust
+- #406 Move image/audio/video ffmpeg-next/Symphonia pipelines into kesherd
+- #407 Ship QR-paired kesherd PWA remote over LAN/Tailscale and opt-in E2EE blind relay
+- #421 Cloudflare hub: avoid the 100k row-write limit
+- #425 Highlight-to-edit popover in docs (A4)
+- #426 Build artifact/side panel system
+- #430 עיצוב: Terminal
+- #434 Sound: Basic Pitch hum-to-MIDI spike, then SoundFont playback
+- #441 Gamepad prompting and voice during fullscreen play
+- #445 Develop progress notification system
+- #462 עיצוב: KesherAIStatusCard
+- #466 עיצוב: ContextPanel
+- #480 עיצוב: ControlApproval
+- #483 16 – עיצוב מחדש: תגובה על לוח בקנבס העיצוב חוזרת לסוכן שיצר אותו
+- #496 16 – עיצוב מחדש: ניסיון Stitch (stitch-design + DESIGN.md) לקנבס העיצוב
+- #498 Logs: an ignored pattern that rises comes back flagged; opt-in phone note for new error pa
+- #499 Task inbox runs live inside the task, not in the chat list
+- #513 עיצוב: scene-diff.css
+- #528 Develop permission card system with one-time/always options
+- #529 עיצוב: FilesPanel
+- #532 עיצוב: GpuSection
+
+## למזג: קוד ירוק ובלי התנגשות (כדאי במנות קטנות) (72)
+
+- #8 Add AI unknown-folder classifier using anonymized path/extension metadata and safety tiers
+- #36 Create hybrid routing algorithm with isochrones
+- #39 In the chat, group 1: Tasks, Self-work, Scheduled, Archived, Chat reports and Day open as 
+- #42 Refactor backend into a Hexagonal Rust workspace with tauri-specta/ts-rs end-to-end type g
+- #43 Implement risk-tiered tool capability registry (ReadOnly vs ApprovalRequired) with Cancell
+- #48 מסך ההרשאה של גוגל: להזכיר גם משימות קוד
+- #53 Wire local ComfyUI / diffusers pipelines for selection-cropped Flux.1 Fill / SDXL generati
+- #54 Build Undo-Safe ProBuilder Toolset wrapping UnityEngine.ProBuilder behind semantic C# acti
+- #68 Backup path from phone to PC: finish
+- #81 Add CI ESLint rules banning raw leaf margins, row-reverse/column-reverse, physical directi
+- #92 Implement SoCProfileDetector on Android to detect Snapdragon 8 Elite (SM8750) / 8 Gen 3 (S
+- #93 Build the kesher-wear Jetpack Compose for Wear OS micro-app with MessageClient listener, s
+- #260 Add Thinking vs
+- #262 Implement pre-flight models.countTokens budgeting and automatic context compaction to keep
+- #265 הוספת טיפול מובנה בשגיאות 400/403/429/בטיחות, שמירה מקומית של תוצרים ומעקב שימוש מקומי עם 
+- #267 Build a startup key health-check probe and diagnostic modal that validates free-tier eligi
+- #271 Add asymmetric per-role model routing and a local/cloud concurrency semaphore to prevent R
+- #277 Register Undo undoRedoPerformed listener to restore mesh data and wireframes on Ctrl+Z
+- #292 Define unified SQLite FTS5 catalog schema for Connectors, Apps, Skills, and Local Models w
+- #293 Build single-clock Rust/C++ full-duplex voice engine with WebRTC AEC3, Silero VAD v6.2.3, 
+- #294 K96-02 Wireless ADB TLS Pairing & mDNS Auto-Reconnect
+- #295 K96-05 Cross-Platform Mirror Canvas with WebCodecs & Linux Fallback
+- #297 Integrate LiteRT-LM runtime with Gemma 4 E2B/E4B model downloader, GPU/NPU negotiation, an
+- #310 Implement UDS/Named Pipe dual-plane transport with Codex-style bidirectional JSON-RPC 2.0 
+- #312 16 – עיצוב מחדש: gridlines – מעבר יישור על כל המסכים (קווי מנחה, תיקון ריווח)
+- #314 16 – עיצוב מחדש: סט אחיד של אייקונים ואיורים מונפשים (Kubai Icons + line-art-animation)
+- #318 Implement the Pre-Install Permission Audit & user_config UI card in React, storing sensiti
+- #320 Implement YAML frontmatter parser and brace-budgeted glob engine for path-scoped rules acr
+- #321 Implement progressive-disclosure SKILL.md discovery and catalog injection across skill dir
+- #324 Build MCP 2026-07-28 + MCP Apps SEP-1865 ui:// sandboxed iframe host with visibility: ["ap
+- #331 כתיבת מודול Rust לארגז חול OS (macOS/Linux/Windows) + פילטר דחיסת פלט CLI בסגנון RTK מתחת 
+- #335 דחוף: GhostCLI 401 — הפניית 307 מוחקת את Authorization; לשלוח מחדש עם המפתח
+- #341 Point-to-confirm from Unity and Unreal ("is this the object?")
+- #342 K96-04 scrcpy-server v5.1 Session Manager
+- #344 One grounding resolver (engine, then UIA, then VLM)
+- #346 inject_input bridge command (Unity)
+- #347 inject_input bridge command (Unreal)
+- #348 Godot AST scene writer
+- #349 Godot headless daemon (dummy renderer)
+- #350 Wire Electron's webContents.debugger (Accessibility.getFullAXTree + Input.dispatchMouseEve
+- #358 M1
+- #359 M3
+- #361 Proactive suggestion bubble
+- #367 Headless apply of collaborator moves with a checkpoint
+- #369 Unreal native MCP: toolset navigator and version gate
+- #372 Build the Rust kesher-voice-core 10 ms full-duplex audio engine with lock-free ring buffer
+- #373 Build the streaming LLM clause-chunker and dual TTS backend (Kokoro-82M ONNX on desktop, P
+- #380 באג דחוף: מזהה משימה חדש נדרס על קיים (r-20261203-01..09 חוזרים)
+- #383 Add vision auto-resizer (1568/2576 px, 25 MiB history cap) and Lanczos multimodal crop/zoo
+- #391 הגדרת עץ קטגוריות עברי ברירת מחדל ומיפוי קטגוריות חברות האשראי בישראל
+- #398 Implement SQLite-backed Anthropic Message Batches and OpenAI Batch API submitter/poller ke
+- #399 Add pre-write checkpoint/rollback guard for write-capable Boomerang helpers
+- #400 Render provider_handoff events and active-lead badges in KesherAI's chat and run views
+- #404 Replace Node MCP layer with rmcp 3.x enforcing Host-header validation and stderr logging
+- #409 0a – אוטונומיה: דחוף – קשר אומר "עסוק" בלי סיבה ותוקע הכל: לאתר כל מקור, לתקן, ולהראות למה
+- #411 Web build automation (Unity WebGL/WebGPU, UE 5.9 Web)
+- #413 Muse-parity asset pipelines (remaining)
+- #414 Figma to UMG and UI Toolkit (remaining)
+- #417 Picture: 8-bit mask channel, refine edge, marching ants
+- #419 Kokoro Hebrew voice
+- #431 Ghost diff rendering and Tab/Esc in Monaco
+- #432 Findings roll-up protocol for helpers
+- #433 Repo-map tool (1,024 token outline)
+- #440 Wan in-betweening between two clips with 4n+1 frame math
+- #451 Implement lazy on-disk MCP schema caching and 50k-char disk spill for large tool results
+- #453 S1
+- #465 Add OrchestratorLease (owner_epoch) and checkpoint schema with completed_steps, touched_fi
+- #485 0a – אוטונומיה: Repo-map given to every run
+- #497 Settings: GhostCLI trial report card (desktop and phone)
+- #509 Implement single-use exact-call approval nonces invalidated on target state change
+- #518 Picture: copy-on-write tile history
+- #531 Web build on the phone: host and secure context
+
+## לבדוק לפני מיזוג: נוגע באישורים, הרשאות, CI או תלויות (3)
+
+- #326 Build three-tier version-pinned permission manager with static-bundle enforcement and OS p
+- #332 שדרוג תוסף הכרום והדפדפן המובנה ל-Readability+Turndown, Accessibility Snapshots מנוקי igno
+- #360 עיצוב: ApprovalDevicesSection
+
+## לסגור: כפולים (55)
+
+- #2 0a: Agent overlay — minimize to a small chip + "running now" in the tray icon's right-clic · כפול של #3
+- #4 Overlay window (click-through, always on top) · כפול של #436
+- #5 One grounding resolver (engine, then UIA, then VLM) · כפול של #344
+- #6 Proactive suggestion bubble · כפול של #361
+- #7 Ghost diff rendering and Tab/Esc in Monaco · כפול של #431
+- #16 Backup path from phone to PC: finish · כפול של #68
+- #19 Point-to-confirm from Unity and Unreal ("is this the object?") · כפול של #341
+- #23 Viewport render back to the collaborator · כפול של #343
+- #28 Build the kesher-wear Jetpack Compose for Wear OS micro-app with MessageClient listener, s · כפול של #93
+- #34 Kokoro Hebrew voice · כפול של #419
+- #45 Mobile player shell with joystick and memory gauge · כפול של #412
+- #46 Cloudflare hub: avoid the 100k row-write limit · כפול של #421
+- #49 Muse-parity asset pipelines (remaining) · כפול של #413
+- #69 Implement SoCProfileDetector on Android to detect Snapdragon 8 Elite (SM8750) / 8 Gen 3 (S · כפול של #92
+- #72 Create MCP connector status dashboard · כפול של #420
+- #96 Wake-on-LAN from phone · כפול של #76
+- #98 Next-edit on the phone (bottom sheet) · כפול של #246
+- #99 Web build on the phone: host and secure context · כפול של #531
+- #100 Night builds: phone scorecard and APK handoff · כפול של #385
+- #107 inject_input bridge command (Unity) · כפול של #346
+- #108 inject_input bridge command (Unreal) · כפול של #347
+- #109 Picture: game-texture tools (seamless tile, Sobel normal, ORM packer), IC-Light · כפול של #395
+- #110 Godot AST scene writer · כפול של #348
+- #111 Web build automation (Unity WebGL/WebGPU, UE 5.9 Web) · כפול של #411
+- #118 עיצוב: WatchNotifyTest · כפול של #165
+- #135 Scene-diff visualizer with click-to-highlight and cross-engine layout translate · כפול של #512
+- #136 Proactive suggestion bubble · כפול של #361
+- #159 עיצוב: styles.css · כפול של #184
+- #163 עיצוב: LightProfileSection · כפול של #401
+- #170 עיצוב: styles.css · כפול של #184
+- #182 עיצוב: LeadLive · כפול של #337
+- #217 Build verification step system · כפול של #525
+- #230 Ghost diff rendering and Tab/Esc in Monaco · כפול של #431
+- #263 Visible model cursor and human pacing · כפול של #458
+- #279 Headless apply of collaborator moves with a checkpoint · כפול של #367
+- #298 Unreal native MCP: toolset navigator and version gate · כפול של #369
+- #299 KesherAI as an MCP server (engine-closed tools) · כפול של #370
+- #300 Collaborator without engines: sync page and conflicts sheet · כפול של #454
+- #328 Develop progress notification system · כפול של #445
+- #330 Web build on the phone: host and secure context · כפול של #531
+- #351 Findings roll-up protocol for helpers · כפול של #432
+- #352 Repo-map tool (1,024 token outline) · כפול של #433
+- #362 Predictive token budget and runaway interceptor · כפול של #510
+- #365 inject_input bridge command (Unreal) · כפול של #347
+- #376 Next-edit backend /api/code/next-edit · כפול של #438
+- #379 Live co-editing decision and presence · כפול של #253
+- #415 Scene-diff visualizer with click-to-highlight and cross-engine layout translate · כפול של #512
+- #418 Backup path from phone to PC: finish · כפול של #68
+- #422 Picture: copy-on-write tile history · כפול של #518
+- #428 Build verification step system · כפול של #525
+- #444 Develop permission card system with one-time/always options · כפול של #528
+- #470 עיצוב: SceneDiffCard · כפול של #533
+- #489 Live co-editing decision and presence · כפול של #253
+- #511 Web build on the phone: host and secure context · כפול של #531
+- #519 Create MCP connector status dashboard · כפול של #420
+
+## לסגור: כנראה כבר ב־main (25)
+
+- #76 Wake-on-LAN from phone
+- #172 עיצוב: HealthPage
+- #173 עיצוב: RemoteViewer
+- #184 עיצוב: styles.css
+- #246 Next-edit on the phone (bottom sheet)
+- #366 Unreal level cache written at editor exit
+- #368 Godot ClassDB cache and on-demand tools
+- #385 Night builds: phone scorecard and APK handoff
+- #395 Picture: game-texture tools (seamless tile, Sobel normal, ORM packer), IC-Light
+- #423 Video: 3D LUT pipeline and real-time GLSL transitions
+- #424 Distributed splitting: decision recorded
+- #427 עיצוב: NextEditSheet
+- #436 Overlay window (click-through, always on top)
+- #454 Collaborator without engines: sync page and conflicts sheet
+- #458 Visible model cursor and human pacing
+- #460 Windows worktree hardening
+- #461 S3
+- #463 S5
+- #469 עיצוב: GameLauncher
+- #474 Drive and VRAM janitor
+- #476 Bidi pass (A6b)
+- #477 עיצוב: GuestLiveChat
+- #481 עיצוב: TaskInboxSection
+- #492 עיצוב: ChatCards
+- #533 עיצוב: SceneDiffCard
+
+## לסגור ולהריץ מחדש: התנגשות (94)
+
+- #3 0a: Agent overlay — minimize to a small chip + "running now" in the tray icon's right-clic
+- #11 Build Canvas squarified treemap and one-click Reclaim Space PC Health UI in KesherAI
+- #13 Add a "While You Were Away" background agent digest and push notification to the mobile ap
+- #22 Translator runs on the processor (CPU) by default, the graphics card only for long texts
+- #27 "Running light": NVML poll, 1 heavy job, thermal guard
+- #29 Implement Hybrid Logical Clock (HLC) + idempotent SQLite WAL mutation outbox for PC-to-pho
+- #30 Task inbox on phone: scheduler card text squeezed into a one-word-wide column
+- #31 Research page: "מחקרים מעמיקים" as its own tab button next to "מחקרים", with a count
+- #32 דחוף: תור המחקר בטלפון בורח מהמסך (קופסאות גבוהות וכפתורים חתוכים משמאל)
+- #33 Implement ModelRouter in TypeScript with a 300ms PC health probe, automatic failover to th
+- #35 Expose desktop MCP tools and local agent skills inside the mobile companion app with live 
+- #37 Build the interactive infinite canvas grouped by area with newest badges, comments, and re
+- #38 Build the dual-form-factor AppShell and WidgetCard container-query wrapper supporting mode
+- #44 Implement unified in-process MCP server/client bus for internal modules and external MCP p
+- #47 Implement the 2-stage duck-then-cancel barge-in state machine with backchannel filtering a
+- #52 Enforce a 21.0 GB VRAM ceiling and Ampere Flash Attention defaults in KesherAI's llama-ser
+- #55 Implement Undo group management and mesh mutation pipeline for ProBuilder operations
+- #56 פסי הסוכנים (הירוק ו״N סוכנים פועלים על המחשב״): למטה ומתחת לחלונות
+- #60 בניית שכבת טלמטריית שימוש ומטמון ב-SQLite לפי משטח + קריאות preflight חינמיות ל-/v1/messag
+- #61 מימוש מנוע הקשר היברידי משמר-מטמון (דה-דופליקציית כלים, Observation Masking M=10, גיזום בג
+- #62 Lead chat duplicate check misses most duplicates
+- #65 Define dark-mode CSS custom property tokens, Hebrew/English font pairing, and Tailwind log
+- #67 0a: משימה שנכשלה אצל רוב הספקים עוברת לערוץ Claude לבד
+- #74 תור המחקר בטלפון: כפתורי הפעולה נחתכים והכרטיסים גבוהים
+- #75 Implement Trusted Host / LAN origin allowlisting on the local Node API server (inspired by
+- #77 לאפשר דחיפה של ענפי gcode/* (גמיני־קוד)
+- #78 Add optional TTL-cached quota/stats readers (e.g., Gemini CLI /stats model and Antigravity
+- #80 Connect kesher-companion to KesherAI's phone app and a lightweight desktop quick-chat over
+- #83 הוספת בידוד Git Worktree, צ'קפוינטים מוגבלי־קבצים ומשוב LSP אוטומטי לסוכן הקוד
+- #84 Add an automatic hardware-profile calibrator in KesherAI that detects MoE GGUF metadata an
+- #85 Build curated 24GB hardware model preset registry with optimal llama-server flags
+- #89 Build the kesher-remote-native Rust napi-rs addon supporting per-monitor DXGI Desktop Dupl
+- #104 Add task-based auto-routing (chat, code, vision, hebrew, deep_offline) with Unicode Hebrew
+- #105 Build Dual-Service Quick-Launch and Approvals Tiles (ProtoLayout M3) plus Wear OS 7 Glance
+- #106 Build native Kotlin Wear Compose Material 3 Expressive watch app (Control Hub, Approval Ca
+- #128 עיצוב: LimitFallback
+- #141 עיצוב: parts-update.css
+- #158 VI Launcher v2: 2 presets (VODKA PC / LarpCity-AMD Ally X), gamepad UI, direct-launch shor
+- #160 עיצוב: PrRow
+- #161 עיצוב: StaleMoveSurface
+- #162 עיצוב: KvDraftChoices
+- #164 עיצוב: main
+- #165 עיצוב: WatchNotifyTest
+- #166 עיצוב: ProcessorCard
+- #167 עיצוב: Dispatcher
+- #168 עיצוב: DispatcherSurface
+- #169 עיצוב: ModelMenu
+- #171 עיצוב: EngineDiagnosticsCard
+- #174 Upgrade MCP host to 2026-07-28 with deferred tool_search skill loading and add hybrid WebM
+- #175 עיצוב: Usage
+- #176 Build a JSON schema minifier and two-tier lazy tool loader (list_tools / enable_tools meta
+- #177 עיצוב: ProviderUsage
+- #178 עיצוב: TaskInboxPage
+- #179 עיצוב: ModelTeamSection
+- #180 עיצוב: FailureViews
+- #181 עיצוב: AgentCliBar
+- #183 עיצוב: LeadChatPage
+- #185 עיצוב: ChatChecksSection
+- #186 עיצוב: DiskManager
+- #187 עיצוב: App
+- #205 עיצוב: InboxPage, AgentOverlayBar, App, Knowledge, ChatReportsPage, IdeasPage, DesignPage,
+- #208 עיצוב: control-card.css, CodeTab, ResearchLibraryPage, styles.css, ControlLive, ResearchAg
+- #249 Add a provider telemetry dashboard and quota-runway estimator in the KesherAI desktop hub
+- #253 Live co-editing decision and presence
+- #261 Enforce a Free-Tier Safe Mode capability filter that disables paid-only models, Search/Map
+- #266 Build a real-time token, turn, and USD budget circuit breaker with graceful early-synthesi
+- #272 Add an expandable Agent Trace & Cost UI component with a manual "Stop Sub-Agents & Answer 
+- #303 11 – מנועי משחק: ללמוד את AnyMachine (ריג מכני ב־Blender ע״י סוכן) ולבנות ממנו סקיל/תוכנה 
+- #305 15 – פלטפורמה: גיבוי ריפואים לפי לוח זמנים כתוכנה צדדית (בהשראת GitSave)
+- #306 12 – מודלים: ניסיון לילה Songe – המודל המקומי לומד מהשימוש (LoRA בלילה, חזרה לגרסה קודמת)
+- #307 14 – לימוד: מורה על לוח לבן במצב סטודנטים (בהשראת whiteboard-ai-tutor)
+- #309 Extract headless Rust core daemon kesherd with JIT model TTL and SQLite WAL state
+- #313 16 – עיצוב מחדש: unslop-anything על המסכים הראשיים (דוח, ואז תיקון דרך קנבס וטוקנים)
+- #319 Implement cross-platform credential storage with envelope encryption or Windows DPAPI fall
+- #322 15 – פלטפורמה: מתקין תוכנות צדדיות בהשראת RecompLauncher (+ פתק 17 כלי גיימרים)
+- #345 Lazy tool discovery for MCP and engine toolsets
+- #353 11 – מנועי משחק: blueprint — מסקיצה/תוכנית קומה לבניין תלת־ממדי ב־Blender, עם ייצוא לאנריל
+- #355 13 – עורכים: ניסוי RainGen – סאונד מזג אוויר פיזיקלי מטקסט
+- #363 Slot arbiter for lead and helpers
+- #364 Model choice per step with hysteresis
+- #370 KesherAI as an MCP server (engine-closed tools)
+- #386 Build painted terrain layout canvas with semantic biome/feature brushes and engine resolut
+- #402 Define versioned kesherd RPC/SSE/WebSocket schema and generated TS client types
+- #408 0a – אוטונומיה: לרשום את ההחלטה על ראסט (#103) ב־WORK_LIST וב־HANDOFF ולסדר את התור
+- #410 10 – ביצועים: מדידת בסיס לפני kesherd – זיכרון, השהיית event loop, זמן לטוקן ראשון, עם מסך
+- #412 Mobile player shell with joystick and memory gauge
+- #420 Create MCP connector status dashboard
+- #438 Next-edit backend /api/code/next-edit
+- #439 Store page packager and docs generator
+- #475 Keep full conversation, task, and research history in local SQLite on PC and phone with de
+- #479 11 – מנועי משחק: מתמונה לסצנה תלת־ממדית מכוילת (בניית הסצנה של open-scenes)
+- #482 0a – אוטונומיה: מדידת קצב והערכת זמן סיום לכל משימה וסוכן
+- #484 0a – אוטונומיה: Quota card with cache reads, 7-day total and other Claude users
+- #491 Docs: check docs/CLAUDE_CONNECTOR.md against the connector tool list
+
+## לא ברור: בדיקות נכשלות (לתקן או לסגור) (120)
+
+- #9 Implement 3-tier remediation engine integrating CleanerML rules, cleanmgr /sagerun, DISM… · נכשל: Lint, typecheck, test
+- #10 Persist directory size snapshots in SQLite and compute historical folder growth deltas · נכשל: Windows tests and smoke test
+- #12 Implement the sync_oplog delta sync engine between desktop SQLite and mobile SQLite (sqlit · נכשל: Lint, typecheck, test
+- #14 Implement KesherAI's design-doc MCP server with add_design_board, replace_design_board, mo · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #15 Build task-aware model router and hot-swap supervisor with RAM page-cache warming · נכשל: Lint, typecheck, test
+- #17 Live scene view S4 + S5: per-step image budget and phone frames downscaled on the server · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #18 Implement the mobile WKWebView / Android WebView injected JS DOM+ARIA walker with computed · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #24 Build parallel work-stealing directory scanner (jwalk) and FastCDC + BLAKE3 duplicate dete · נכשל: Lint, typecheck, test
+- #26 Implement a GGUF header parser and pre-flight VRAM/KV-cache calculator to prevent silent W · נכשל: Lint, typecheck, test
+- #41 Build deterministic bilingual agent tool-call eval suite and dual-viewport RTL/LTR Playwri · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #50 Build the central vram-broker drain-and-evict supervisor coordinating llama-server/MLX, Co · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #51 Implement lightweight TypeScript AgentOrchestrator supporting fanout_synthesize and genera · נכשל: Lint, typecheck, test
+- #58 Scaffold internal telemetry adapter and run #46 primary-doc audit on PowerSync vs · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #59 אוטומציה: מחקר שהסתיים מחזיר נושאי מחקר חדשים כ״מחכים לאישור״ · נכשל: Lint, typecheck, test
+- #63 Build automated topic-to-Task-Inbox ingestion so each completed research report creates tr · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #66 0a: הערכת גודל ועדיפות לכל הצעת משימה בצ׳אט המנהל (חשובה או רעש) · נכשל: Windows tests and smoke test
+- #70 Develop mobile app interface for voice input · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #71 Build the QuarantineStore indirection layer and tool-less Q-LLM structured JSON-Schema ext · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #73 Hebrew quality prompt set for small CPU models · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #79 Implement ClaudeCliRunner spawning official claude -p --output-format stream-json with rea · נכשל: Lint, typecheck, test
+- #82 פיצול ליבת KesherAI לדמון Node/TypeScript עם API ב-JSON-RPC/WebSocket ומאגר SQLite WAL · נכשל: End-to-end flows and security, Lint, typecheck, test, Windows tests and smoke test
+- #86 Integrate Moonshine v2 Streaming INT8 ONNX for English STT and Faster-Whisper fallback for · נכשל: Lint, typecheck, test
+- #97 Build a local nearby-airport finder and route graph loader from free public airport/route  · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #101 Engine agents: compile check fails only on new errors (old Unity console errors ignored) · נכשל: Lint, typecheck, test
+- #102 Log the CPU router's loaded preset keys after start · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #103 Implement GGUF header parser and VRAM/RAM fit calculator accounting for dense vs · נכשל: Lint, typecheck, test
+- #112 עיצוב: ScheduleSurface · נכשל: Lint, typecheck, test
+- #113 עיצוב: SavedWatches · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #114 עיצוב: StuckStopRow · נכשל: Lint, typecheck, test
+- #115 עיצוב: WeeklyScheduleEditor · נכשל: Lint, typecheck, test
+- #116 עיצוב: weekly-schedule.css · נכשל: Lint, typecheck, test
+- #117 עיצוב: wear-install.css · נכשל: Lint, typecheck, test
+- #119 עיצוב: ScheduleSetting · נכשל: Lint, typecheck, test
+- #120 עיצוב: LoadState · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #121 עיצוב: Rows · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #122 עיצוב: StateViews · נכשל: Lint, typecheck, test
+- #123 עיצוב: ConnectorTools · נכשל: Lint, typecheck, test
+- #124 עיצוב: ConnectorCompat · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #125 עיצוב: ChipRow · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #126 עיצוב: ResearchLibraryPage · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #127 עיצוב: ReviewSurface · נכשל: Lint, typecheck, test
+- #129 עיצוב: LimitFallbackSurface · נכשל: Lint, typecheck, test
+- #130 עיצוב: MemoryBar · נכשל: Lint, typecheck, test
+- #131 עיצוב: StuckStopCard · נכשל: Lint, typecheck, test
+- #132 עיצוב: StuckStopSurface · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #133 עיצוב: HubBrowser · נכשל: Lint, typecheck, test
+- #134 עיצוב: NativeCaptureSection · נכשל: Lint, typecheck, test
+- #137 Record per-model slice pass rate, retry count, and cost/free telemetry in SQLite for routi · נכשל: Lint, typecheck, test
+- #188 Build VFX Graph Authoring & Diagnostics Module with DescribeGraph and ApplyVfxOpScript · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #189 Add a local semantic tool router in KesherAI's Node backend using lightweight local embedd · נכשל: Lint, typecheck, test
+- #190 עיצוב: PersonasPage · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #191 עיצוב: ModuleSurface · נכשל: Lint, typecheck, test
+- #192 עיצוב: McpAppView · נכשל: Lint, typecheck, test
+- #193 עיצוב: ChatLive · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #194 עיצוב: PhoneUpdates · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #195 עיצוב: PhoneSettings · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #196 עיצוב: McpSection · נכשל: Lint, typecheck, test
+- #197 עיצוב: plugins · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #198 עיצוב: StudyPage · נכשל: Lint, typecheck, test
+- #199 עיצוב: StorageSection · נכשל: Lint, typecheck, test
+- #200 עיצוב: StudyLectureView · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #201 עיצוב: Models, Workspace, Attachments, StudyClinical · נכשל: Lint, typecheck, test
+- #202 עיצוב: StudyAids · נכשל: Lint, typecheck, test
+- #203 עיצוב: StudyAudioOverview · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #204 עיצוב: container.css · נכשל: Lint, typecheck, test
+- #206 עיצוב: Menu · נכשל: Lint, typecheck, test
+- #207 עיצוב: AppBar · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #209 עיצוב: ConnectorSignInCard · נכשל: Lint, typecheck, test
+- #210 עיצוב: RichText, Routines, Speak, TrainingPage, UpdatesPage, Sidebar, AppMemoryCard, AutoM · נכשל: Lint, typecheck, test
+- #211 עיצוב: LeadChatPage, CategoryChip, Routines, ResearchTab, RunUndoButton · נכשל: Lint, typecheck, test
+- #212 עיצוב: design-page.css, downloads-page.css, gemini-batch.css, runs-page.css, wear-install. · נכשל: Lint, typecheck, test
+- #213 עיצוב: McpSignInCard · נכשל: Lint, typecheck, test
+- #214 עיצוב: GameSaveBackup · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #231 בדיקת גלישת טקסט: אף טקסט לא בורח מהקופסה (390px / 1280px) · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #255 Add a free-tier privacy consent gate (18+, unpaid-tier training/review notice, AI Pro/Ultr · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #256 Define Zod-validated JSON task contracts and summary-only return schemas for Planner, Work · נכשל: Windows tests and smoke test
+- #264 Add bounded retry (max 2) with trimmed error feedback and automatic escalation to a strong · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #296 Add remote PC live screen video streaming and a one-tap privacy stop/pause control across  · נכשל: Windows tests and smoke test
+- #302 10 – ביצועים / 16 – עיצוב מחדש: לרשום את vsrustium כדוגמה (מסמכים בלבד) · נכשל: Lint, typecheck, test
+- #311 Extract Coding Agent side app with @xterm/xterm WebGL and isolated Git worktree undo · נכשל: Windows tests and smoke test
+- #316 0a: התראה אוטומטית לערוץ Claude אחרי X כשלים בחלון זמן (כולל כשל הפצה), עם השלמת r-69 ו-r- · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #317 M2 · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #325 Implement .mcpb bundle loader with Ed25519/Minisign signature verification and OS keychain · נכשל: Windows tests and smoke test
+- #333 Wire ServerLinkConfirm to KesherAI Ed25519/SAS pairing handshake and scope selector (צ'אט  · נכשל: Windows tests and smoke test
+- #338 Free cloud fallback with one-tap reroute · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #343 Viewport render back to the collaborator · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #374 [גבוהה | גלובלי — Design System] לכייל 4 שכבות מצב כהה (#0F1115 עד #242B38), טקסט (#ECEFF4 · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #375 [גבוהה | חלונית צד Alt+K] להוסיף Page Context Pill מעל הקומפוזר (כותרת, דומיין LTR, אומדן  · נכשל: Windows tests and smoke test
+- #382 Implement client-side 1280x720/max-API-fit screenshot downscaler and HiDPI coordinate mapp · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #401 עיצוב: LightProfileSection · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #403 Port LLM provider router and llama.cpp/MLX sidecar lifecycle into kesherd behind feature f · נכשל: Lint, typecheck, test
+- #416 Picture: LaMa object remove and SAM 2.1 cached tap select · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #429 עיצוב: ProviderHandoff · נכשל: Windows tests and smoke test
+- #435 Video: word-level cutting and filler removal · נכשל: Windows tests and smoke test
+- #443 עיצוב: PerfCard · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #448 Add BoomerangSubTask summary-only response schema and changed_files manifest validation · נכשל: Lint, typecheck, test
+- #471 Implement the phone-to-watch BLE proxy (WatchConnectivity in Swift and Wear OS DataClient/ · נכשל: Lint, typecheck, test
+- #472 Build the native iOS WatchConnectivity and Android Wearable DataClient phone-to-watch brid · נכשל: Lint, typecheck, test
+- #473 Containerize and deploy the proxy service (Fly.io, Railway, or Cloudflare Workers) with… · נכשל: Lint, typecheck, test
+- #478 Add TOML skill manifest loading and declarative hub-and-spoke multi-agent team runner (pla · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #494 Wire read-only finding verification (CONFIRMED / FAILED) and a 7-Question Gate summary car · נכשל: Lint, typecheck, test
+- #495 0b – שליטה מרחוק: אישור סיכון גבוה בטלפון בטביעת אצבע (במקום בחירת מספר) · נכשל: Lint, typecheck, test
+- #500 Implement live task list with collapsible steps · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #501 Define OfficeDocumentBridge types and fidelity-warning manifest for .xlsx and .docx · נכשל: Lint, typecheck, test
+- #502 Embed Univer Sheets/Docs in KesherAI's in-chat artifact viewer with RTL/dark styling and u · נכשל: Lint, typecheck, test
+- #503 Create encrypted SQLite+SQLCipher+FTS5+sqlite-vec career vault schema and Rust core crate · נכשל: Lint, typecheck, test
+- #504 Build canonical JSON Resume onboarding importer and bilingual Hebrew/English profile edito · נכשל: Lint, typecheck, test
+- #505 Implement Comeet public Careers API connector with automatic HTML uid/token extractor · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #506 Add "Capture Job to KesherAI" action to the 127.0.0.1 Chrome extension and built-in browse · נכשל: Lint, typecheck, test
+- #507 Build deterministic zero-LLM prompt-injection sanitizer and CV fact-verification/ATS-struc · נכשל: Windows tests and smoke test
+- #508 Integrate Forme (Rust/WASM) or Typst in-process PDF renderer with English LTR and Hebrew R · נכשל: Lint, typecheck, test
+- #510 Predictive token budget and runaway interceptor · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #512 Scene-diff visualizer with click-to-highlight and cross-engine layout translate · נכשל: Lint, typecheck, test
+- #514 Swipe and undo for per-hunk review · נכשל: Lint, typecheck, test
+- #515 Define the SQLite + SQLCipher schema and Hybrid Logical Clock (HLC) changelog tables in a  · נכשל: Lint, typecheck, test
+- #516 0a: a test or UI check runs `git pull` in the real repository folder · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #517 עיצוב: PluginUpdatesCard · נכשל: Lint, typecheck, test
+- #520 עיצוב: ControlSafetySection · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #525 Build verification step system · נכשל: Lint, typecheck, test, Windows tests and smoke test
+- #534 Add a local SQLite layout-hash action cache to replay verified element targets without red · נכשל: Lint, typecheck, test, Windows tests and smoke test
+
+## לא ברור: אחר (0)
+
