@@ -173,6 +173,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
   (7/9), 03-06 worst (0/5); availability ~61%, runs ~23% done. By-hour card + hour-aware dispatcher: r-20261129-07.
 
 ## Category 3 – Tools in the chat: missing chat paths (Roee 14.12: a standing rule; every new tool reachable from the chat)
+- ✅ (CH-4) `get_repo_outline` (`packages/agent/src/repo-outline.ts`, registered in `CODE_TOOLS`, read-only): every .ts/.tsx file with its exported symbols (TypeScript API, regex fallback if `typescript` is not installed), hard ceiling 1,024 tokens (~4,096 chars) with a "N more files not shown" note; optional `path` folder; test repo-outline.test.ts. ⬜ not measured yet: first-edit tool-call count on a sample task; ⬜ `typescript` is a root devDependency only (a packaged app uses the regex fallback until we agree to ship it); ⬜ prompt.ts still tells the model to call code_map first.
 - ⬜ 3-CX Codex's model and reasoning from the chat (`change_setting` keys `taskInbox.codex.model`, `.effort`, `.askModel`, `.askEffort`), and one task's own model (`<model>@<level>`) by a chat tool, like the connector's `model` action.
 - ⬜ 3-QA Quick asks from the chat: ask one provider by name (the `/v1/ask` path, prefer + model) and the caps (`quickAsk.providerCap`, `taskInbox.codex.askCap`) as `change_setting` keys.
 - ⬜ 3-QL The daytime large-model switch (`quickAsk.largeUntil`, the connector's `kesher_quick_large`) from the chat: on with an end, off, show.

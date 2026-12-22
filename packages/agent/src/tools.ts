@@ -13,6 +13,7 @@ import { MAX_OUTPUT, runShell } from "./shell.js";
 import { OUTPUT_FILTER_LEVELS, filterTerminalOutput, isOutputFilterLevel } from "./output-filter.js";
 import { checkCodeTool, codeMapTool, findAssetsTool, findSymbolTool } from "./code-intel.js";
 import { readDocumentTool } from "./documents.js";
+import { repoOutlineTool } from "./repo-outline.js";
 import { MIN_READ_LINES, OUTLINE_MIN_LINES, fileOutline } from "./read-memo.js";
 
 /** What a tool returns. */
@@ -773,4 +774,4 @@ export const viewImageTool: AgentTool = {
   },
 };
 
-export const CODE_TOOLS: readonly AgentTool[] = [listFiles, codeMapTool, findSymbolTool, findAssetsTool, readFileTool, viewImageTool, readDocumentTool, searchTool, writeFileTool, editFileTool, checkCodeTool, runCommandTool, buildExecutableTool, ...SYSTEM_TOOLS];
+export const CODE_TOOLS: readonly AgentTool[] = [listFiles, codeMapTool, repoOutlineTool,findSymbolTool, findAssetsTool, readFileTool, viewImageTool, readDocumentTool, searchTool, writeFileTool, editFileTool, checkCodeTool, runCommandTool, buildExecutableTool, ...SYSTEM_TOOLS];
