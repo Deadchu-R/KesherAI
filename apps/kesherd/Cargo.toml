@@ -1,7 +1,7 @@
 # kesherd's Rust workspace (docs/KESHERD.md): `kesher-core` (library: protocol, auth, routing, server) and `kesherd`
 # (the binary). Few crates.io dependencies on purpose, all approved by Roee: `rusqlite` for the saved state (21.12), with
 # SQLite itself built in (`bundled`: needs a C compiler, no system SQLite), and ripgrep's `ignore`, `grep-searcher` and
-# `grep-regex` for the code search (22.12). The HTTP and JSON are a few lines of std; add no other dependency without
+# `grep-regex` for the code search and `portable-pty` for the terminals (22.12). The HTTP and JSON are a few lines of std; add no other dependency without
 # asking.
 [workspace]
 resolver = "2"

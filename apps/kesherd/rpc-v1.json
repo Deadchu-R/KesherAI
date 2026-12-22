@@ -67,6 +67,20 @@
       "response": { "hits": [{ "path": "string", "line": "number", "text": "string" }] }
     },
     {
+      "id": "pty",
+      "method": "GET",
+      "path": "/v1/pty",
+      "stream": "websocket",
+      "doc": "Off unless kesherd is started with --allow-pty (else 403). Runs program (arg repeats, in order) in a pseudo-terminal in cwd (a full path), cols and rows 1 to 1000; one connection is one session, at most 4 (503), and it is killed when the connection ends. The client sends text messages: i<input>, r<cols>x<rows>, k (kill).",
+      "query": { "program": "string", "arg": "string", "cwd": "string", "cols": "number", "rows": "number" },
+      "events": {
+        "started": { "pid": "number" },
+        "output": { "text": "string" },
+        "exit": { "code": "number" }
+      },
+      "maxMessageBytes": 4096
+    },
+    {
       "id": "socket",
       "method": "GET",
       "path": "/v1/socket",

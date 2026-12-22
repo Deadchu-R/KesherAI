@@ -2,13 +2,14 @@
 //!
 //! Serves the RPC v1 contract in `apps/kesherd/rpc-v1.json` (health, version, status, a folder search, a list of git worktrees, and a heartbeat as an SSE stream or on a WebSocket) on
 //! a loopback address only, behind a bearer token read from `KESHERD_TOKEN`. Plain std but for
-//! `rusqlite` (the saved state) and ripgrep's `ignore`, `grep-searcher` and `grep-regex` (the code search): a hand-written HTTP/1.1 reader that takes one request per connection, and the
+//! `rusqlite` (the saved state) and ripgrep's `ignore`, `grep-searcher` and `grep-regex` (the code search), and `portable-pty` (the terminals): a hand-written HTTP/1.1 reader that takes one request per connection, and the
 //! WebSocket and JSON written by hand.
 //!
 //! - [`protocol`]: constants, request heads, JSON bodies, events, responses.
 //! - [`auth`]: loopback-only binding and the bearer token.
 //! - [`code_search`]: the agent's code search, with ripgrep's libraries (`/v1/code-search`).
 //! - [`config`]: the command line.
+//! - [`pty`]: programs in pseudo-terminals (`/v1/pty`, only with `--allow-pty`).
 //! - [`routing`]: which answer a request gets.
 //! - [`search`]: the text search in a folder (`/v1/folder-search`), the first work moved from the app's server.
 //! - [`worktrees`]: the list of git worktrees with their status (`/v1/worktrees`), read-only.
@@ -23,6 +24,7 @@ pub mod code_search;
 pub mod config;
 pub mod launcher;
 pub mod protocol;
+pub mod pty;
 pub mod routing;
 pub mod search;
 pub mod server;

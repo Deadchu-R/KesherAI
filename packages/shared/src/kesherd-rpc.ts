@@ -110,6 +110,42 @@ export interface KesherdCodeSearch {
   hits: Array<{ path: string; line: number; text: string }>;
 }
 
+/** The query string of `GET /v1/pty`. */
+export interface KesherdPtyQuery {
+  program: string;
+  arg: string;
+  cwd: string;
+  cols: number;
+  rows: number;
+}
+
+/** The `started` event on `GET /v1/pty`. */
+export interface KesherdStarted {
+  pid: number;
+}
+
+/** The `output` event on `GET /v1/pty`. */
+export interface KesherdOutput {
+  text: string;
+}
+
+/** The `exit` event on `GET /v1/pty`. */
+export interface KesherdExit {
+  code: number;
+}
+
+/**
+ * The events `GET /v1/pty` sends, by name. Off unless kesherd is started with --allow-pty (else 403). Runs program
+ * (arg repeats, in order) in a pseudo-terminal in cwd (a full path), cols and rows 1 to 1000; one connection is one
+ * session, at most 4 (503), and it is killed when the connection ends. The client sends text messages: i<input>,
+ * r<cols>x<rows>, k (kill).
+ */
+export interface KesherdPty {
+  started: KesherdStarted;
+  output: KesherdOutput;
+  exit: KesherdExit;
+}
+
 /** The `pong` event on `GET /v1/socket`. */
 export interface KesherdPong {
   id: number;
@@ -183,6 +219,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "folder-search", method: "GET", path: "/v1/folder-search", query: { root: "string", text: "string", limit: "number" }, response: { hits: [{ path: "string", line: "number", text: "string" }] } },
   { id: "worktrees", method: "GET", path: "/v1/worktrees", query: { repo: "string", roots: "string" }, response: { worktrees: [{ path: "string", head: "string", branch: "string", locked: "boolean", gone: "boolean", changed: "number" }] } },
   { id: "code-search", method: "GET", path: "/v1/code-search", query: { root: "string", pattern: "string", glob: "string", prefix: "string", limit: "number" }, response: { hits: [{ path: "string", line: "number", text: "string" }] } },
+  { id: "pty", method: "GET", path: "/v1/pty", query: { program: "string", arg: "string", cwd: "string", cols: "number", rows: "number" }, events: { started: { pid: "number" }, output: { text: "string" }, exit: { code: "number" } } },
   { id: "socket", method: "GET", path: "/v1/socket", calls: { ping: "pong", status: "status-reply" }, events: { hello: { service: "string", version: "string", rpc: "string" }, heartbeat: { seq: "number", at: "number" }, pong: { id: "number" }, "status-reply": { id: "number", uptimeSecs: "number", restarts: "number", launcher: "string" }, refused: { id: "number", error: "string" } } },
 ];
 

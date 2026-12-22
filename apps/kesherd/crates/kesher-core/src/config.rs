@@ -33,6 +33,8 @@ pub struct Config {
     /// The folder for the saved state (`--data-dir`, or [`Config::data_dir_or`] with the environment's). `None`:
     /// nothing is saved. Like `supervise`, never from the network.
     pub data_dir: Option<PathBuf>,
+    /// `--allow-pty`: `/v1/pty` may run programs. Off without it.
+    pub allow_pty: bool,
 }
 
 impl Config {
@@ -47,9 +49,10 @@ impl Config {
 }
 
 /// The usage text.
-pub const USAGE: &str = "kesherd [--port N] [--host 127.0.0.1] [--heartbeat-secs N] [--data-dir <folder>] [--supervise <program> [args…]] | --print-spec | --version | --help\n\
+pub const USAGE: &str = "kesherd [--port N] [--host 127.0.0.1] [--heartbeat-secs N] [--data-dir <folder>] [--allow-pty] [--supervise <program> [args…]] | --print-spec | --version | --help\n\
 The token comes from KESHERD_TOKEN (required, at least 16 characters, never printed). The port: --port, else KESHERD_PORT, else 7429.\n\
 --data-dir (else KESHERD_DATA_DIR) is a full path; the launcher's restart count is kept there. Without it nothing is saved.\n\
+--allow-pty lets /v1/pty run any program a caller with the token names (off by default; docs/KESHERD.md).\n\
 --supervise takes everything after it as the program and its arguments (put it last); the launcher restarts it after an error exit and /v1/status shows the restarts.";
 
 fn parse_port(v: &str) -> Result<u16, String> {
@@ -75,6 +78,7 @@ pub fn parse_args(args: &[String], env_port: Option<&str>) -> Result<Command, St
     let mut heartbeat_secs = DEFAULT_HEARTBEAT_SECS;
     let mut supervise: Option<Vec<String>> = None;
     let mut data_dir: Option<PathBuf> = None;
+    let mut allow_pty = false;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut value = |name: &str| it.next().cloned().ok_or_else(|| format!("{name} needs a value"));
@@ -97,6 +101,7 @@ pub fn parse_args(args: &[String], env_port: Option<&str>) -> Result<Command, St
                 };
             }
             "--data-dir" => data_dir = Some(absolute_dir(value("--data-dir")?.into())?),
+            "--allow-pty" => allow_pty = true,
             "--supervise" => {
                 let rest: Vec<String> = it.by_ref().cloned().collect();
                 if rest.first().is_none_or(|p| p.trim().is_empty()) {
@@ -112,7 +117,7 @@ pub fn parse_args(args: &[String], env_port: Option<&str>) -> Result<Command, St
         (None, Some(p)) => parse_port(p).map_err(|e| format!("{PORT_ENV}: {e}"))?,
         (None, None) => DEFAULT_PORT,
     };
-    Ok(Command::Serve(Config { addr: SocketAddr::new(host, port), heartbeat_secs, supervise, data_dir }))
+    Ok(Command::Serve(Config { addr: SocketAddr::new(host, port), heartbeat_secs, supervise, data_dir, allow_pty }))
 }
 
 #[cfg(test)]
@@ -181,6 +186,9 @@ mod tests {
 
     #[test]
     fn flags_and_unknown_args() {
+        let pty = |a: &[&str]| matches!(parse_args(&args(a), None), Ok(Command::Serve(c)) if c.allow_pty);
+        assert!(!pty(&[]) && pty(&["--allow-pty"]));
+        assert!(!pty(&["--supervise", "prog", "--allow-pty"]), "an argument of the supervised program");
         assert_eq!(parse_args(&args(&["--print-spec"]), None).unwrap(), Command::PrintSpec);
         assert_eq!(parse_args(&args(&["--version"]), None).unwrap(), Command::Version);
         assert_eq!(parse_args(&args(&["-h"]), None).unwrap(), Command::Help);

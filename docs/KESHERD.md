@@ -12,8 +12,8 @@ interface stays web/React (plan: docs/research/r-20261219-66.md). This is the fi
 - **TypeScript types**: `packages/shared/src/kesherd-rpc.ts`, generated from the JSON by `tools/gen-kesherd-types.mjs`
   (`pnpm kesherd-types`; never edit it by hand). CI's lint job runs it with `--check`, and `kesherd-rpc.test.ts`
   compares the two as well. An endpoint's interface is `Kesherd<Id>` unless the endpoint names a `type`.
-- **The daemon**: `apps/kesherd`, a Rust workspace (std, and four crates.io dependencies: `rusqlite`, see Saved state, and ripgrep's three for the code search):
-  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `server`, `launcher`, `state`, `websocket`, `search`, `code_search`, `worktrees`) and `crates/kesherd` (the
+- **The daemon**: `apps/kesherd`, a Rust workspace (std, and five crates.io dependencies: `rusqlite`, see Saved state, ripgrep's three for the code search, and `portable-pty` for the terminals):
+  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `server`, `launcher`, `state`, `websocket`, `search`, `code_search`, `worktrees`, `pty`) and `crates/kesherd` (the
   binary, only `main`). Hand-written HTTP/1.1, one request per connection, at most 32 connections at once.
 - **The watchdog launcher**: `kesher-core::launcher`. `supervise` runs one child, restarts it after an
   error exit with a doubling pause (1 s up to 60 s, back to 1 s after a run of 60 s+), and stops after more than 5
@@ -39,6 +39,28 @@ asks after the setting went on) and only when the program exists: `resources/kes
 - It passes `KESHERD_DATA_DIR`: the folder `kesherd` in the app's data folder. The app never uses `--supervise`, so its
   file only holds data once kesherd runs something; the app's own restarts of kesherd are counted in the app, not here.
 - A kesherd started by hand (the environment's `KESHERD_TOKEN`) is still used when the app's own does not run.
+
+## The terminal host (`/v1/pty`): off unless asked for
+A program in a pseudo-terminal (`portable-pty`, approved by Roee, 22.12; `kesher-core::pty`): spawn, write, resize,
+kill, streamed output. **Nothing in KesherAI uses it yet**: the app does not pass the flag, and no TypeScript terminal
+or command runs through it.
+
+**The risk.** It is the one part of kesherd that runs what a request names. With `--allow-pty`, anyone who has the
+token can run any program with any arguments, as the user who started kesherd, with that user's files and network.
+There is no list of allowed programs, no approval card and no sandbox: the token is the whole protection. So it is off
+by default (403), and turning it on for the app needs its own decision.
+- Loopback only, the bearer token, and no `Origin` header, as everywhere. kesherd says at start that terminals are on.
+- One WebSocket connection is one session. `GET /v1/pty?program=&arg=&arg=&cwd=&cols=&rows=`; the client sends
+  `i<input>`, `r<cols>x<rows>` or `k`; kesherd sends `started`, `output` and `exit`.
+- Limits: 4 sessions; 4 KiB per message from the client; 128 KiB of output held for a client that reads slowly, then
+  the program waits (a client that does not read for 5 s is dropped); input a program never reads closes the session.
+  There is no time limit.
+- The program does not get `KESHERD_TOKEN`. It gets the rest of kesherd's environment.
+- **No orphans:** the program and what it started are killed when it ends, when the connection closes, and when
+  kesherd gets SIGHUP, SIGINT or SIGTERM. On Linux that is its whole session and its descendants; on other Unix
+  systems its process group; on Windows `taskkill /T`, and closing the pseudo console ends what is still on it.
+- **What can survive:** a program that detaches on purpose (a daemon with its own session), and, when kesherd is ended
+  by force or crashes, a program that ignores the hang-up the closing terminal sends.
 
 ## Work moved into kesherd: the agent's code search (`/v1/code-search`)
 The agent's `search` tool in chats and their helpers, with ripgrep's libraries (`ignore`, `grep-searcher`,
@@ -155,7 +177,7 @@ cargo run -- --print-spec      # the contract
 ```
 On Windows (PowerShell): `$env:KESHERD_TOKEN = "<secret>"; cargo run -- --port 7429`.
 Options: `--supervise <program> [args…]` (last), `--port N` (else `KESHERD_PORT`, else 7429), `--host` (loopback only), `--heartbeat-secs N` (1-300),
-`--data-dir <folder>` (else `KESHERD_DATA_DIR`).
+`--data-dir <folder>` (else `KESHERD_DATA_DIR`), `--allow-pty` (the terminal host; off without it).
 To see it in the app: set the same `KESHERD_TOKEN` (and `KESHERD_URL` for another port, or `kesherd.url` in the
 settings file) in the environment KesherAI starts in, then turn the setting on.
 

@@ -3,6 +3,7 @@
 use crate::auth::token_ok;
 use crate::code_search::CodeSearchRequest;
 use crate::protocol::{error_body, health_json, version_json, Request};
+use crate::pty::PtyRequest;
 use crate::search::SearchRequest;
 use crate::websocket::upgrade;
 use crate::worktrees::WorktreesRequest;
@@ -24,6 +25,8 @@ pub enum Reply {
     Worktrees(WorktreesRequest),
     /// The `/v1/code-search` answer (the server runs the search).
     CodeSearch(CodeSearchRequest),
+    /// The `/v1/pty` WebSocket (the server refuses it without `--allow-pty`), with its `Sec-WebSocket-Accept` value.
+    Pty(String, PtyRequest),
 }
 
 pub(crate) fn error_json(code: u16, message: &str) -> Reply {
@@ -38,7 +41,7 @@ pub fn route(req: &Request, token: &str) -> Reply {
     if !token_ok(req.header("authorization"), token) {
         return error_json(401, "a valid bearer token is required");
     }
-    let known = matches!(req.path.as_str(), "/v1/health" | "/v1/version" | "/v1/events" | "/v1/status" | "/v1/socket" | "/v1/folder-search" | "/v1/worktrees", "/v1/code-search");
+    let known = matches!(req.path.as_str(), "/v1/health" | "/v1/version" | "/v1/events" | "/v1/status" | "/v1/socket" | "/v1/folder-search" | "/v1/worktrees" | "/v1/code-search" | "/v1/pty");
     if !known {
         return error_json(404, "no such endpoint");
     }
@@ -64,6 +67,13 @@ pub fn route(req: &Request, token: &str) -> Reply {
         "/v1/code-search" => match CodeSearchRequest::from_request(req) {
             Ok(search) => Reply::CodeSearch(search),
             Err(message) => error_json(400, message),
+        },
+        "/v1/pty" => match upgrade(req) {
+            Ok(accept) => match PtyRequest::from_request(req) {
+                Ok(pty) => Reply::Pty(accept, pty),
+                Err(message) => error_json(400, message),
+            },
+            Err((code, message)) => error_json(code, message),
         },
         _ => Reply::Events,
     }

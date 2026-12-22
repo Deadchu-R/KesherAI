@@ -9,7 +9,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::code_search::code_search_reply;
 use crate::launcher::LauncherStatus;
-use crate::protocol::{heartbeat_json, hello_json, json_response, parse_request, sse_event, status_json, MAX_CONNECTIONS, MAX_HEAD};
+use crate::protocol::{error_body, heartbeat_json, hello_json, json_response, parse_request, sse_event, status_json, MAX_CONNECTIONS, MAX_HEAD};
+use crate::pty::{PtyRequest, PtySession, MAX_SESSIONS};
 use crate::routing::{error_json, route, Reply};
 use crate::search::search_reply;
 use crate::websocket::{
@@ -24,12 +25,22 @@ pub struct ServiceStatus {
     started: Instant,
     /// The launcher's state and restart count.
     pub launcher: Arc<LauncherStatus>,
+    /// Whether `/v1/pty` runs programs (`--allow-pty`).
+    pty: bool,
+    /// The terminal sessions open now.
+    ptys: AtomicUsize,
 }
 
 impl ServiceStatus {
     /// Started now, with this launcher's status.
     pub fn new(launcher: Arc<LauncherStatus>) -> Self {
-        ServiceStatus { started: Instant::now(), launcher }
+        ServiceStatus { started: Instant::now(), launcher, pty: false, ptys: AtomicUsize::new(0) }
+    }
+
+    /// Lets `/v1/pty` run programs: only for `--allow-pty`.
+    pub fn allow_pty(mut self) -> Self {
+        self.pty = true;
+        self
     }
 
     /// The `/v1/status` body.
@@ -138,6 +149,37 @@ fn close_socket(stream: &mut TcpStream, code: Option<u16>) -> std::io::Result<()
     Ok(())
 }
 
+/// Runs `/v1/pty`: refused unless allowed and below the session limit; the program starts before the upgrade, so a
+/// failure is a plain HTTP answer. The session ends with this function.
+fn serve_pty(stream: &mut TcpStream, accept: &str, request: &PtyRequest, status: &ServiceStatus) {
+    let refuse = |stream: &mut TcpStream, code, message| {
+        let _ = stream.write_all(json_response(code, &error_body(message)).as_bytes());
+    };
+    if !status.pty {
+        return refuse(stream, 403, "terminals are off (kesherd --allow-pty)");
+    }
+    if status.ptys.fetch_add(1, Ordering::SeqCst) >= MAX_SESSIONS {
+        refuse(stream, 503, "too many terminals");
+    } else {
+        match PtySession::spawn(request) {
+            Ok(session) => {
+                if stream.write_all(upgrade_response(accept).as_bytes()).is_ok() {
+                    match session.serve(stream) {
+                        Ok(code) => {
+                            let _ = close_socket(stream, Some(code.unwrap_or(1000)));
+                        }
+                        Err(_) => {
+                            let _ = stream.shutdown(Shutdown::Both);
+                        }
+                    }
+                }
+            }
+            Err(message) => refuse(stream, 400, message),
+        }
+    }
+    status.ptys.fetch_sub(1, Ordering::SeqCst);
+}
+
 /// Serves one connection: one request, then closes (the event stream and the WebSocket stay open until the client
 /// leaves).
 pub fn handle(mut stream: TcpStream, token: &str, heartbeat: Duration, status: &ServiceStatus) {
@@ -166,6 +208,7 @@ pub fn handle(mut stream: TcpStream, token: &str, heartbeat: Duration, status: &
             let (code, body) = code_search_reply(&search);
             let _ = stream.write_all(json_response(code, &body).as_bytes());
         }
+        Reply::Pty(accept, request) => serve_pty(&mut stream, &accept, &request, status),
         Reply::Socket(accept) => {
             if stream.write_all(upgrade_response(&accept).as_bytes()).is_ok() {
                 let _ = serve_socket(&mut stream, heartbeat, status);

@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! KESHERD_TOKEN=<secret> kesherd [--port 7429] [--host 127.0.0.1] [--heartbeat-secs 15] [--data-dir <folder>]
-//!     [--supervise <program> [args…]]
+//!     [--allow-pty] [--supervise <program> [args…]]
 //! kesherd --print-spec | --version | --help
 //! ```
 //! Exit codes: 0 done, 2 bad arguments or no token, 3 the address could not be bound. A data directory that cannot be
@@ -16,6 +16,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use kesher_core::launcher::{supervise, CommandSpawner, LauncherStatus, Policy, SystemClock};
+use kesher_core::pty::kill_sessions_on_stop;
 use kesher_core::{parse_args, read_token, serve_with, Command, ServiceStatus, StateError, StateStore, DATA_DIR_ENV, NAME, PORT_ENV, RPC, SPEC, TOKEN_ENV, USAGE, VERSION};
 
 /// The launcher's status, saved in `dir` when there is one. Without a usable store it only lives in memory: a locked
@@ -84,6 +85,12 @@ fn main() -> ExitCode {
             eprintln!("{NAME}: the supervised program stopped: {reason:?}");
         });
     }
-    serve_with(listener, Arc::from(token), Duration::from_secs(config.heartbeat_secs), Arc::new(ServiceStatus::new(launcher)));
+    let mut status = ServiceStatus::new(launcher);
+    if config.allow_pty {
+        println!("{NAME}: terminals are on (--allow-pty): a caller with the token can run any program");
+        kill_sessions_on_stop();
+        status = status.allow_pty();
+    }
+    serve_with(listener, Arc::from(token), Duration::from_secs(config.heartbeat_secs), Arc::new(status));
     ExitCode::SUCCESS
 }

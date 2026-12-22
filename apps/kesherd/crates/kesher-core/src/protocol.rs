@@ -45,6 +45,12 @@ impl Request {
         self.headers.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
     }
 
+    /// Every query value with this name, in order, decoded; `None` when one is badly encoded.
+    pub fn query_values(&self, name: &str) -> Option<Vec<String>> {
+        let pairs = self.query.split('&').map(|pair| pair.split_once('=').unwrap_or((pair, "")));
+        pairs.filter(|(n, _)| *n == name).map(|(_, v)| form_decode(v)).collect()
+    }
+
     /// The first query value with this name, decoded; `None` when it is missing or badly encoded.
     pub fn query_value(&self, name: &str) -> Option<String> {
         let mut pairs = self.query.split('&').map(|pair| pair.split_once('=').unwrap_or((pair, "")));

@@ -10,4 +10,5 @@ description = "kesherd's library: the RPC v1 protocol, auth (loopback + bearer t
 grep-regex = "0.1.15"
 grep-searcher = "0.1.18"
 ignore = "0.4.35"
+portable-pty = "0.9.0"
 rusqlite = { version = "0.44.0", default-features = false, features = ["bundled"] }
