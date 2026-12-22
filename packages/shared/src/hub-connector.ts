@@ -405,6 +405,9 @@ export interface ConnectorUpdate {
   newer: boolean;
   /** A newer version whose installer for this PC is still being built. */
   building?: string;
+  /** While `building`: minutes to go and the ready-at time (ms), from past build durations. */
+  buildEstMinutes?: number;
+  buildReadyAt?: number;
   /** What is new (the release's lines, newest first). */
   notes: string[];
   /** True while an update downloads or installs. */
@@ -464,6 +467,9 @@ export interface ConnectorTaskRow {
   /** Steps taken so far and the estimate ("step X of ~N"). */
   steps?: number;
   estSteps?: number;
+  /** Minutes until it is done (wait in line plus run, from measured run times) and the clock time (ms since epoch). */
+  estMinutes?: number;
+  etaAt?: number;
   model?: string;
   /** What it is (research, deep-research, design, code or task). */
   kind?: ConnectorKind;
@@ -546,6 +552,8 @@ export interface ConnectorAnswer {
   ok: boolean;
   text?: string;
   tasks?: ConnectorTaskRow[];
+  /** `tasks`: the time left per WORK_LIST category (open tasks, minutes, clock time). */
+  categoryEta?: Array<{ category: string; open: number; estMinutes: number; etaAt: number }>;
   task?: ConnectorTaskDetail;
   quotas?: ProviderQuota[];
   agents?: ConnectorAgent[];
@@ -759,7 +767,7 @@ function cleanRow(x: unknown): ConnectorTaskRow | undefined {
   const attention = AGENT_STATES.find((a) => a === r.attention);
   const reason = ATTENTION_REASONS.find((a) => a === r.attentionReason);
   const overlaps = Array.isArray(r.overlaps) ? r.overlaps.filter((o): o is string => typeof o === "string" && ID.test(o)).slice(0, 5) : [];
-  return { taskId: r.taskId, title, state, executor, ...(kind ? { kind } : {}), ...(attention ? { attention } : {}), ...(attention === "needs-you" && reason ? { attentionReason: reason } : {}), ...(overlaps.length ? { overlaps } : {}), ...optNum("queuePos", r.queuePos), ...optNum("steps", r.steps), ...optNum("estSteps", r.estSteps), ...optStr("model", r.model, 60), ...optNum("updatedAt", r.updatedAt) };
+  return { taskId: r.taskId, title, state, executor, ...(kind ? { kind } : {}), ...(attention ? { attention } : {}), ...(attention === "needs-you" && reason ? { attentionReason: reason } : {}), ...(overlaps.length ? { overlaps } : {}), ...optNum("queuePos", r.queuePos), ...optNum("steps", r.steps), ...optNum("estSteps", r.estSteps), ...optNum("estMinutes", r.estMinutes), ...optNum("etaAt", r.etaAt), ...optStr("model", r.model, 60), ...optNum("updatedAt", r.updatedAt) };
 }
 
 /** A model job from untrusted input (ids and words checked, texts one line and short, a file name without folders). */
@@ -807,6 +815,8 @@ export function cleanConnectorUpdate(x: unknown): ConnectorUpdate | undefined {
     ...ver("latest"),
     newer: u.newer === true,
     ...ver("building"),
+    ...optNum("buildEstMinutes", u.buildEstMinutes),
+    ...optNum("buildReadyAt", u.buildReadyAt),
     notes,
     installing: u.installing === true,
     ...optStr("step", u.step, 120),
@@ -870,6 +880,17 @@ export function parseConnectorAnswer(x: unknown): ConnectorAnswer | null {
     });
   }
   if (typeof a.canAnswer === "boolean") out.canAnswer = a.canAnswer;
+  if (Array.isArray(a.categoryEta)) {
+    out.categoryEta = a.categoryEta.slice(0, 20).flatMap((c) => {
+      if (!c || typeof c !== "object") return [];
+      const r = c as Record<string, unknown>;
+      const category = str(r.category, 40).trim();
+      const open = num(r.open);
+      const estMinutes = num(r.estMinutes);
+      const etaAt = num(r.etaAt);
+      return category && open !== undefined && estMinutes !== undefined && etaAt !== undefined ? [{ category, open, estMinutes, etaAt }] : [];
+    });
+  }
   const ask = cleanAskAnswer(a.ask);
   if (ask) out.ask = ask;
   const update = cleanConnectorUpdate(a.update);

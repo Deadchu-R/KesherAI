@@ -7,6 +7,7 @@ import type { ConnectorAgent, ConnectorApproval, ConnectorJob, ConnectorTaskRow,
 import type { ConnectorAnswer } from "./hub-connector.js";
 import { CONNECTOR_ACTIONS } from "./hub-connector.js";
 import type { ProviderQuota } from "./provider-quotas.js";
+import { minutesText } from "./time-estimates.js";
 
 /**
  * The task list: one line per task.
@@ -15,7 +16,7 @@ import type { ProviderQuota } from "./provider-quotas.js";
  * @returns The lines, or "No tasks match."
  */
 export function tasksText(tasks: readonly ConnectorTaskRow[]): string {
-  return tasks.length ? tasks.map((t) => `${t.taskId} [${t.state}] ${t.title}${t.attention === "needs-you" ? ` ⚠ waits for you${t.attentionReason ? ` (${t.attentionReason})` : ""}` : ""}${t.overlaps?.length ? ` ⚠ may collide with ${t.overlaps.join(", ")}` : ""} (${t.kind ? `${t.kind}, ` : ""}${t.executor}${t.queuePos ? `, #${t.queuePos} in line` : ""}${t.steps ? `, step ${t.steps}${t.estSteps ? ` of ~${t.estSteps}` : ""}` : ""})`).join("\n") : "No tasks match.";
+  return tasks.length ? tasks.map((t) => `${t.taskId} [${t.state}] ${t.title}${t.attention === "needs-you" ? ` ⚠ waits for you${t.attentionReason ? ` (${t.attentionReason})` : ""}` : ""}${t.overlaps?.length ? ` ⚠ may collide with ${t.overlaps.join(", ")}` : ""} (${t.kind ? `${t.kind}, ` : ""}${t.executor}${t.queuePos ? `, #${t.queuePos} in line` : ""}${t.steps ? `, step ${t.steps}${t.estSteps ? ` of ~${t.estSteps}` : ""}` : ""}${t.estMinutes ? `, ${minutesText(t.estMinutes)}${t.etaAt ? ` (ready ${new Date(t.etaAt).toISOString().slice(11, 16)} UTC)` : ""}` : ""})`).join("\n") : "No tasks match.";
 }
 
 /**
@@ -26,7 +27,7 @@ export function tasksText(tasks: readonly ConnectorTaskRow[]): string {
  */
 export function taskText(a: ConnectorAnswer): string {
   const t = a.task!;
-  const head = `${t.taskId} [${t.state}] ${t.title} (${[t.kind, t.executor, t.model, t.branch, t.steps ? `step ${t.steps}${t.estSteps ? ` of ~${t.estSteps}` : ""}` : ""].filter(Boolean).join(", ")})`;
+  const head = `${t.taskId} [${t.state}] ${t.title} (${[t.kind, t.executor, t.model, t.branch, t.steps ? `step ${t.steps}${t.estSteps ? ` of ~${t.estSteps}` : ""}` : "", t.estMinutes ? minutesText(t.estMinutes) : ""].filter(Boolean).join(", ")})`;
   const extra = [t.tokens ? `${t.tokens} tok` : "", t.lineReason ? `Line: ${t.lineReason}` : ""].filter(Boolean).join(" · ");
   const steps = t.stepLog.map((s) => `- ${s.tool}${s.target ? ` ${s.target}` : ""}${s.error ? " (failed)" : ""}`);
   const r = t.review;
@@ -131,7 +132,7 @@ export function updateText(u: ConnectorUpdate, done = ""): string {
       : u.newer && u.latest
         ? `A newer version is out: ${u.latest} (installed: ${u.installed}).`
         : u.building
-          ? `Installed: ${u.installed}. ${u.building} is out but its installer for this PC is still being built; check again in a few minutes.`
+          ? `Installed: ${u.installed}. ${u.building} is out but its installer for this PC is still being built${u.buildEstMinutes ? ` (${minutesText(u.buildEstMinutes)} to go)` : ""}; check again in a few minutes.`
           : `Up to date: ${u.installed}${u.checkError ? " (as far as known: the check could not reach GitHub)" : ""}.`;
   const notes = u.newer && u.notes.length ? `What is new:\n${u.notes.map((n) => `- ${n}`).join("\n")}` : "";
   const waits = u.holding

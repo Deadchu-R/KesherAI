@@ -44,7 +44,8 @@ import {
   type InboxTaskView,
   type ProviderQuota,
 } from "@kesher/shared";
-import { agentAttentionOf, findOverlaps, EXPOSURE_LIMITS, exposureJobData, type ExposureJobView, type ConnectorReview } from "@kesher/shared";
+import { etaOf } from "./task-eta.js";
+import { minutesText, agentAttentionOf, findOverlaps, EXPOSURE_LIMITS, exposureJobData, type ExposureJobView, type ConnectorReview } from "@kesher/shared";
 import { HELPER_ASKS, INBOX_APPROVALS } from "./agent-activity.js";
 import { hubInboxTask, type PendingApproval } from "./hub-client.js";
 import { geminiNote, planCodeTask, type CodeLimits } from "./connector-code.js";
@@ -337,20 +338,23 @@ export class ConnectorDesk {
         const states = q.filter && q.filter !== "all" ? CONNECTOR_FILTER_STATES[q.filter] : undefined;
         const modes = (await this.deps.researchModes?.().catch(() => undefined)) ?? [];
         const overlaps = findOverlaps(reports.map(({ t }) => t));
-        const rows = reports.filter(({ r }) => (!states || states.includes(r.state)) && (!q.executor || r.executor === q.executor)).map(({ r, t }) => ({ ...rowOf(r, kindOf(t, modes), attentionOf(t, overlaps)), updatedAt: updatedOf(t) })).filter((row) => !q.taskKind || row.kind === q.taskKind);
+        const eta = etaOf(reports.map(({ r, t }) => ({ id: r.taskId, t, kind: kindOf(t, modes), ...(r.queuePos ? { queuePos: r.queuePos } : {}), ...(r.estSteps ? { estSteps: r.estSteps } : {}) })), at);
+        const rows = reports.filter(({ r }) => (!states || states.includes(r.state)) && (!q.executor || r.executor === q.executor)).map(({ r, t }) => ({ ...rowOf(r, kindOf(t, modes), attentionOf(t, overlaps), eta.tasks.get(r.taskId)), updatedAt: updatedOf(t) })).filter((row) => !q.taskKind || row.kind === q.taskKind);
         // Newest last, a page at a time (18.12: the list stopped at about 30 with no way to see the rest).
         const per = CONNECTOR_LIMITS.tasks;
         const pages = Math.max(1, Math.ceil(rows.length / per));
         const page = Math.min(q.page ?? 1, pages);
         const end = rows.length - (page - 1) * per;
         const more = page < pages ? ` Older ones: page ${page + 1}.` : "";
-        return { ok: true, tasks: rows.slice(Math.max(0, end - per), end), text: `${rows.length} task(s) match; page ${page} of ${pages}.${more}` };
+        const cats = eta.categories.map((c) => `${c.category}: ${c.open} open, ${minutesText(c.estMinutes)} left`).join("; ");
+        return { ok: true, tasks: rows.slice(Math.max(0, end - per), end), categoryEta: eta.categories, text: `${rows.length} task(s) match; page ${page} of ${pages}.${more}${cats ? ` Time left by category (measured pace): ${cats}.` : ""}` };
       }
       case "task": {
         const found = (await this.reports(at)).find(({ r }) => r.taskId === q.taskId);
         if (!found) return { ok: false, text: "This PC has no task with that id (kesher_tasks lists them)." };
         const modes = (await this.deps.researchModes?.().catch(() => undefined)) ?? [];
-        const detail = detailOf(found.r, found.t, kindOf(found.t, modes));
+        const all = (await this.reports(at)).map(({ r, t }) => ({ id: r.taskId, t, kind: kindOf(t, modes), ...(r.queuePos ? { queuePos: r.queuePos } : {}), ...(r.estSteps ? { estSteps: r.estSteps } : {}) }));
+        const detail = detailOf(found.r, found.t, kindOf(found.t, modes), etaOf(all, at).tasks.get(found.r.taskId));
         const review = await this.reviewOf(found.t.id);
         return { ok: true, task: review ? { ...detail, review } : detail };
       }
@@ -652,14 +656,14 @@ function updatedOf(t: InboxTaskView): number {
 }
 
 /** A list row: short fields only. */
-function rowOf(r: HubInboxTask, kind?: ConnectorKind, extra: Pick<ConnectorTaskRow, "attention" | "attentionReason" | "overlaps"> = {}): ConnectorTaskRow {
-  return { ...extra, taskId: r.taskId, title: r.title.slice(0, CONNECTOR_LIMITS.titleChars), state: r.state, executor: r.executor, ...(kind ? { kind } : {}), ...(r.queuePos ? { queuePos: r.queuePos } : {}), ...(r.steps ? { steps: r.steps } : {}), ...(r.estSteps ? { estSteps: r.estSteps } : {}), ...(r.model ? { model: r.model } : {}) };
+function rowOf(r: HubInboxTask, kind?: ConnectorKind, extra: Pick<ConnectorTaskRow, "attention" | "attentionReason" | "overlaps"> = {}, est?: { estMinutes: number; etaAt: number }): ConnectorTaskRow {
+  return { ...extra, ...(est && r.state !== "done" && r.state !== "failed" && r.state !== "partial" ? { estMinutes: est.estMinutes, etaAt: est.etaAt } : {}), taskId: r.taskId, title: r.title.slice(0, CONNECTOR_LIMITS.titleChars), state: r.state, executor: r.executor, ...(kind ? { kind } : {}), ...(r.queuePos ? { queuePos: r.queuePos } : {}), ...(r.steps ? { steps: r.steps } : {}), ...(r.estSteps ? { estSteps: r.estSteps } : {}), ...(r.model ? { model: r.model } : {}) };
 }
 
 /** One task in full: the row, branch, result, cause, times and the newest steps. */
-function detailOf(r: HubInboxTask, t: InboxTaskView, kind?: ConnectorKind): ConnectorTaskDetail {
+function detailOf(r: HubInboxTask, t: InboxTaskView, kind?: ConnectorKind, est?: { estMinutes: number; etaAt: number }): ConnectorTaskDetail {
   return {
-    ...rowOf(r, kind),
+    ...rowOf(r, kind, {}, est),
     updatedAt: updatedOf(t),
     title: r.title,
     ...(r.branch ? { branch: r.branch } : {}),

@@ -7,7 +7,7 @@
  * Modelled on Home Assistant's update entity and its MCP server's `ha_manage_updates` (installed and latest version,
  * in progress, a short summary; install restarts, so it is checked again afterwards): docs/RESEARCH_LOG.md, 11.12.
  */
-import { CONNECTOR_UPDATE_LIMITS, updateWaitText, type ConnectorUpdate, type ConnectorUpdateAction, type UpdateWaits } from "@kesher/shared";
+import { CONNECTOR_UPDATE_LIMITS, estimateBuild, updateWaitText, type ConnectorUpdate, type ConnectorUpdateAction, type UpdateWaits } from "@kesher/shared";
 import { compareVersions } from "@kesher/shared/update-helpers";
 
 /** One call to the server's own routes (localCall bound to the port; a fake in tests). */
@@ -74,6 +74,36 @@ export function updateFactsOf(c: CheckJson, p: ProgressJson, r: ReadyJson, check
   };
 }
 
+/** When each version was first seen "building" (ms), and how long past builds took (first seen until its installer was ready). */
+const buildSeen = new Map<string, number>();
+const buildMs: number[] = [];
+
+/** Forgets the measured builds (tests). */
+export function resetBuildHistory(): void {
+  buildSeen.clear();
+  buildMs.length = 0;
+}
+
+/**
+ * Adds the build's estimate (minutes to go, ready-at time) while a version is `building`, from the durations of the
+ * builds seen finish on this PC; records a build's duration when a version that was building is now installable.
+ */
+export function withBuildEta(u: ConnectorUpdate, now: number): ConnectorUpdate {
+  if (u.latest && u.newer) {
+    const began = buildSeen.get(u.latest);
+    if (began !== undefined) {
+      buildMs.push(now - began);
+      if (buildMs.length > 20) buildMs.shift();
+      buildSeen.delete(u.latest);
+    }
+  }
+  if (!u.building || u.newer) return u;
+  const began = buildSeen.get(u.building) ?? now;
+  buildSeen.set(u.building, began);
+  const e = estimateBuild(began, buildMs, now);
+  return { ...u, buildEstMinutes: e.estMinutes, buildReadyAt: e.readyAt };
+}
+
 /**
  * The connector desk's `updates` (hub-connector.ts `ConnectorDeps.updates`).
  *
@@ -99,7 +129,8 @@ export function connectorUpdates(call: RouteCall, waitMs = CHECK_WAIT_MS): { vie
       c = { version: v.json.version, install: v.json.install };
       checkError ??= "The check did not answer.";
     }
-    return updateFactsOf(c, p.json, r.json, checkError?.slice(0, 240));
+    const facts = updateFactsOf(c, p.json, r.json, checkError?.slice(0, 240));
+    return withBuildEta(facts, Date.now());
   };
   return {
     view,

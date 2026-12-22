@@ -66,7 +66,8 @@ function chip(state){var s=STATE[state]||["c-off",state,state];return h("span",{
 var EXEC={antigravity:"Antigravity",opencode:"OpenCode Go",ghostcli:"GhostCLI",gemini:"Gemini",claude:"Claude",codex:"Codex",opus:"Claude"};
 function execName(e){return e==="local"?T("מודל מקומי","Local model"):EXEC[e]||e}
 function clock(ms){try{return new Date(ms).toLocaleTimeString(LANG==="he"?"he-IL":"en-GB",{hour:"2-digit",minute:"2-digit"})}catch(e){return ""}}
-function stepsText(t){return t.steps?T("צעד "+t.steps+(t.estSteps?" מתוך ~"+t.estSteps:""),"step "+t.steps+(t.estSteps?" of ~"+t.estSteps:"")):t.estSteps?T("~"+t.estSteps+" צעדים","~"+t.estSteps+" steps"):""}
+function minText(t){return t.estMinutes?T(" · ~"+t.estMinutes+" דק׳"," · ~"+t.estMinutes+" min"):""}
+function stepsText(t){return (t.steps?T("צעד "+t.steps+(t.estSteps?" מתוך ~"+t.estSteps:""),"step "+t.steps+(t.estSteps?" of ~"+t.estSteps:"")):t.estSteps?T("~"+t.estSteps+" צעדים","~"+t.estSteps+" steps"):"")+minText(t)}
 function actionButtons(t,after,statusEl){var box=h("div",{"class":"actions"});
  function act(action,label,primary,extra){return h("button",{"class":primary?"primary":null,text:label,on:function(ev){var b=ev.currentTarget;b.disabled=true;
   statusEl.textContent=T("שולח…","Sending…");var args={taskId:t.taskId,action:action};if(PC)args.device=PC;for(var k in (extra||{}))args[k]=extra[k];
