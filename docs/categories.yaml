@@ -1,0 +1,81 @@
+# Roadmap categories 1-15 (names from docs/research/RESEARCH_GAPS.md).
+# Schema: docs/categories.schema.json
+#   depends_on: ids of upstream categories (must be built or specced first)
+#   platforms:  computer | phone | browser-extension
+#   workflows:  chat | images | video | audio | coding-agents | built-in-browser
+categories:
+  - id: 1
+    name: Local models and built-in engines
+    depends_on: []
+    platforms: [computer]
+    workflows: [chat, images, video, audio, coding-agents]
+  - id: 2
+    name: Code agent, tools, approvals and permissions
+    depends_on: [1]
+    platforms: [computer, phone]
+    workflows: [chat, coding-agents]
+  - id: 3
+    name: Conversations, projects and cloud-folder backup
+    depends_on: []
+    platforms: [computer, phone]
+    workflows: [chat, coding-agents]
+  - id: 4
+    name: Phone app, pairing and notifications
+    depends_on: [3, 10]
+    platforms: [phone]
+    workflows: [chat, coding-agents]
+  - id: 5
+    name: Video, audio and Pipelines
+    depends_on: [1, 6]
+    platforms: [computer]
+    workflows: [video, audio]
+  - id: 6
+    name: Images with managed ComfyUI
+    depends_on: [1]
+    platforms: [computer]
+    workflows: [images]
+  - id: 7
+    name: Knowledge, memory and embeddings
+    depends_on: [1, 3]
+    platforms: [computer, phone]
+    workflows: [chat, coding-agents, built-in-browser]
+  - id: 8
+    name: Plugins, MCP and the plugin marketplace
+    depends_on: [2]
+    platforms: [computer, browser-extension]
+    workflows: [chat, coding-agents, built-in-browser]
+  - id: 9
+    name: Built-in browser and the Alt+K side panel
+    depends_on: [2, 8]
+    platforms: [computer, browser-extension]
+    workflows: [built-in-browser, chat]
+  - id: 10
+    name: PC-Phone sync and shared state
+    depends_on: [3]
+    platforms: [computer, phone]
+    workflows: [chat, coding-agents]
+  - id: 11
+    name: Task inbox, dispatchers and autonomy
+    depends_on: [2, 10]
+    platforms: [computer, phone]
+    workflows: [coding-agents, chat]
+  - id: 12
+    name: Game-engine bridges (Unity, Unreal, Godot)
+    depends_on: [2, 8]
+    platforms: [computer]
+    workflows: [coding-agents, chat]
+  - id: 13
+    name: "Pro editors: image/video, audio STT/TTS, 3D"
+    depends_on: [5, 6]
+    platforms: [computer]
+    workflows: [images, video, audio]
+  - id: 14
+    name: Study
+    depends_on: [7, 9]
+    platforms: [computer, phone, browser-extension]
+    workflows: [chat, built-in-browser]
+  - id: 15
+    name: Release, CI and in-app updates
+    depends_on: []
+    platforms: [computer, phone, browser-extension]
+    workflows: [coding-agents]
