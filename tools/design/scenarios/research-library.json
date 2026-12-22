@@ -1,0 +1,110 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-10T21:28:00Z",
+ "mocks": [
+  {
+   "url": "**/api/research",
+   "method": "GET",
+   "json": {
+    "items": [
+     {
+      "id": "gemini-2026-12-10-voice-clone",
+      "title": "Voice cloning for local TTS",
+      "date": "2026-12-10",
+      "source": "reader",
+      "tasks": 5,
+      "queued": 3,
+      "open": 2,
+      "summary": "XTTS-v2 and OpenVoice v2 are the two open models that run on a gaming PC; latency, VRAM and licensing compared."
+     },
+     {
+      "id": "gemini-2026-12-09-offline-maps",
+      "title": "Offline maps for travel",
+      "date": "2026-12-09",
+      "source": "reader-agent",
+      "tasks": 4,
+      "queued": 4,
+      "open": 1,
+      "needsRoee": 1,
+      "summary": "Organic Maps and OsmAnd both read OSM tiles offline; Organic Maps is lighter, OsmAnd has hill shading and GPX overlay."
+     },
+     {
+      "id": "gemini-2026-12-08-godot-export",
+      "title": "Godot export presets",
+      "date": "2026-12-08",
+      "source": "connector",
+      "tasks": 3,
+      "summary": "A per-platform export_presets.cfg template with Android arm64, iOS arm64 and Windows x86_64; CI signs each."
+     },
+     {
+      "id": "gemini-2026-12-07-plugin-reviews",
+      "title": "Plugin store reviews",
+      "date": "2026-12-07",
+      "source": "reader",
+      "tasks": 2,
+      "summary": "Unity Asset Store and Unreal Fab both allow review replies; a script can pull them nightly into the inbox."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/research/gemini-2026-12-10-voice-clone",
+   "method": "GET",
+   "json": {
+    "id": "gemini-2026-12-10-voice-clone",
+    "title": "Voice cloning for local TTS",
+    "date": "2026-12-10",
+    "source": "reader",
+    "tasks": 5,
+    "prompts": [41],
+    "summary": "XTTS-v2 and OpenVoice v2 are the two open models that run on a gaming PC; latency, VRAM and licensing compared.",
+    "text": "# Voice cloning for local TTS\n\nSource: Gemini scheduled action, read by KesherAI on 2026-12-10.\n\nXTTS-v2 needs 4 GB VRAM and runs at 0.3× real time on a 3060; OpenVoice v2 fits in 2 GB and is 0.6× but sounds flatter.\n\n## Tasks\n- S: add a voice-cloning picker to the TTS settings\n- M: benchmark both on the user's GPU\n- L: fine-tune XTTS on the user's own voice (needs Roee)",
+    "report": "# Voice cloning for local TTS\n\nSource: Gemini scheduled action, read by KesherAI on 2026-12-10.\n\nXTTS-v2 needs 4 GB VRAM and runs at 0.3× real time on a 3060; OpenVoice v2 fits in 2 GB and is 0.6× but sounds flatter.\n\n## Tasks\n- S: add a voice-cloning picker to the TTS settings\n- M: benchmark both on the user's GPU\n- L: fine-tune XTTS on the user's own voice (needs Roee)\n\n## How to check\n- S: the picker shows up in Settings → Speech\n- M: `tts-bench` prints ms/char for both\n- L: a cloned sample plays back without artifacts",
+    "prompt": "KesherAI#41 Voice cloning for local TTS\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.\n\nOutput rule: Answer as a report with tasks sized S/M/L and a 'How to check' line per task.",
+    "taskList": [
+     { "size": "S", "title": "Add a voice-cloning picker to the TTS settings", "check": "The picker shows up in Settings → Speech", "state": "task", "status": "waiting" },
+     { "size": "M", "title": "Benchmark both on the user's GPU", "check": "`tts-bench` prints ms/char for both", "state": "listed" },
+     { "size": "L", "title": "Fine-tune XTTS on the user's own voice", "check": "A cloned sample plays back without artifacts", "state": "none" }
+    ],
+    "created": [
+     { "id": "c-20261210-01", "title": "Add a voice-cloning picker to the TTS settings", "status": "waiting" },
+     { "id": "c-20261210-02", "title": "Benchmark both on the user's GPU", "status": "queued" }
+    ],
+    "needsRoee": ["Fine-tune XTTS on the user's own voice"]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "title": "ספריית מחקרים – רשימה וחיפוש / Research library – list and search",
+   "width": 1280,
+   "route": "#/research",
+   "note": "הרשימה הראשית: כרטיס לכל דוח עם תקציר, חיפוש מקומי וכפתורים לבקשות ולעיצובים. Main list: one card per report with its summary, local search and buttons to prompts and designs."
+  },
+  {
+   "title": "ספריית מחקרים – טלפון 390px / Research library – 390 px phone",
+   "width": 390,
+   "route": "#/research",
+   "note": "אותה רשימה בטלפון: הכרטיסים בעמודה אחת, החיפוש והכפתורים מתקפלים לשורה אחת. Same list on the phone: cards stack, search and buttons share one row."
+  },
+  {
+   "title": "דוח מחקר – תקציר ומשימות / Research report – summary and tasks",
+   "width": 1280,
+   "route": "#/research/gemini-2026-12-10-voice-clone",
+   "note": "תצוגת דוח: תקציר מוצמד למעלה, משימות שנוצרו בתיבה, משימות מהדוח עם מצבן, והבקשה נפתחת רק בלחיצה. Report view: summary pinned at the top, tasks made in the inbox, tasks from the report with their state, and the prompt opens only on click."
+  },
+  {
+   "title": "דוח מחקר – טלפון 390px / Research report – 390 px phone",
+   "width": 390,
+   "route": "#/research/gemini-2026-12-10-voice-clone",
+   "note": "אותו דוח בטלפון: התקציר, המשימות והגוף בעמודה אחת, הכפתור 'הצג את הבקשה' ברוחב מלא. Same report on the phone: summary, tasks and body stack, the 'Show the prompt' button spans the width."
+  },
+  {
+   "title": "ספריית מחקרים – בתוך הצ'אט / Research library – in-chat surface",
+   "width": 480,
+   "route": "#/research",
+   "surface": "chat",
+   "note": "הספרייה ככרטיס בצ'אט: גובה קבוע עם גלילה פנימית, החיפוש והכפתורים בשורה אחת מעל הרשימה. Library as a chat card: fixed height with inner scroll, search and buttons in one row above the list."
+  }
+ ]
+}
