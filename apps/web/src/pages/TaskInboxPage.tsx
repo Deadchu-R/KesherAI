@@ -28,6 +28,7 @@ import { statusTone } from "../task-status-tone";
 import { RunUndoButton } from "./RunUndoButton";
 import { StepApprovalCard, TierChip } from "./StepTiers";
 import { AgentBoardStrip } from "./AgentBoardStrip";
+import { OneListSync } from "./OneListSync";
 import { ReviewPane } from "./ReviewPane";
 import { DispatchBar, DispatchChat, PausedStrip, RankBadge, WhyButton } from "./Dispatcher";
 import { orderLine, rankSlots } from "../dispatch-view";
@@ -608,6 +609,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
 
       {chat && <DispatchChat s={s} onClose={() => setChat(false)} onChanged={load} />}
       <WorkListSend onSent={load} />
+      <OneListSync onAdded={load} />
 
       <div className="row wrap small tinbox-legend">
         <span><span className="tinbox-ex agy">✦ Antigravity</span> {L("3–15 קבצים, משימה מוגדרת עם בדיקה", "3–15 files, a defined task with a check")}</span>
