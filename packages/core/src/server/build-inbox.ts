@@ -8,6 +8,7 @@ import { AGENT_GIT_IDENTITY, searchWeb, webFetchTool, type ModelTurn, type ToolC
 import { keyRefusals, type ProviderRegistry } from "@kesher/providers";
 import { type StuckStopRecord, inAutonomousWindow, FREE_PROVIDERS, leadAlertSettings, RELAY_PROVIDERS, OPENCODE_PROVIDER, inboxModelAllowed, redactLeaks, trainingRiskOf, type InboxBusy } from "@kesher/shared";
 import { DispatchLog, DispatchRuns } from "../dispatch-runs.js";
+import { FINISH_NOW, turnEnd, WRITE_SOON, WRITE_SOON_AFTER } from "../task-run-steps.js";
 import { privacyContext } from "../privacy-guard.js";
 import { UsageLog } from "../usage-log.js";
 import type { WatchdogModel } from "../watchdog-model.js";
@@ -181,6 +182,9 @@ export function opencodeCoder(p: { config: KesherConfig; registry: ProviderRegis
         attach?.(async (text) => void (await chats.send(c.id, text, { steer: true })));
         const startedAt = Date.now();
         let reported = 0;
+        let sentAt = startedAt;
+        let toldToWrite = false;
+        let toldToFinish = false;
         for (;;) {
           await new Promise((r) => setTimeout(r, 2000));
           if (signal.aborted) throw new Error("Stopped.");
@@ -195,12 +199,27 @@ export function opencodeCoder(p: { config: KesherConfig; registry: ProviderRegis
             const res = events.find((e): e is Extract<typeof e, { type: "tool_result" }> => e.type === "tool_result" && e.callId === call.callId);
             onStep(reported + 1, { tool: call.name, args: call.input, ...(res && !res.ok ? { error: String(res.output).slice(0, 200) } : {}) });
           }
+          if (!toldToWrite && status === "running" && calls.length >= WRITE_SOON_AFTER && !calls.some((e) => e.name === "write_file" || e.name === "edit_file")) {
+            toldToWrite = true;
+            await chats.send(c.id, WRITE_SOON, { steer: true });
+          }
           if (status === "running" || status === "waiting") continue;
           // The turn may not have started yet right after the send.
           if (status === "idle" && !events.some((e) => e.type === "assistant") && Date.now() - startedAt < 15_000) continue;
           if (status === "error") {
             const last = [...events].reverse().find((e) => e.type === "status" && e.status === "error");
             throw new Error((last && last.type === "status" && last.message) || "The OpenCode Go model failed.");
+          }
+          // A turn that stopped at the step cap only says what it was doing: one more turn to write the result, and a
+          // second stop is a failure with its reason (22.12: GhostCLI design tasks "ended" mid-step with no error).
+          const end = turnEnd(events);
+          if (end === "starting" && Date.now() - sentAt < 15_000) continue;
+          if (end === "step-cap") {
+            if (toldToFinish) throw new Error(`Stopped at the step cap twice without finishing (${reported} tool calls).`);
+            toldToFinish = true;
+            sentAt = Date.now();
+            await chats.send(c.id, FINISH_NOW);
+            continue;
           }
           const answer = [...events].reverse().find((e) => e.type === "assistant");
           return { text: answer && answer.type === "assistant" ? answer.text : "" };
