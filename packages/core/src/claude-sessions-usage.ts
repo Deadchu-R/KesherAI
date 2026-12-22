@@ -20,6 +20,16 @@ export interface SessionsUsage {
   capped: boolean;
 }
 
+/** What one session file adds up to. */
+export interface SessionTotals {
+  /** The name of its project folder. */
+  project: string;
+  tokens: number;
+  cacheRead: number;
+  entrypoint?: string;
+  cwd?: string;
+}
+
 /** The last path segment, either slash. */
 const base = (p: string): string => p.split(/[\\/]+/).filter(Boolean).pop() ?? "";
 
@@ -109,7 +119,7 @@ export async function readSessionsUsage(claudeDir: string, now: number): Promise
   files.sort((a, b) => b.mtime - a.mtime);
   let capped = files.length > SESSIONS_LIMITS.files;
   let budget = SESSIONS_LIMITS.totalBytes;
-  const groups = new Map<string, QuotaSource>();
+  const sessions: SessionTotals[] = [];
   for (const f of files.slice(0, SESSIONS_LIMITS.files)) {
     if (budget <= 0) {
       capped = true;
@@ -118,10 +128,23 @@ export async function readSessionsUsage(claudeDir: string, now: number): Promise
     if (f.size > SESSIONS_LIMITS.fileBytes) capped = true;
     const text = await tail(f.path, f.size, Math.min(SESSIONS_LIMITS.fileBytes, budget)).catch(() => "");
     budget -= Math.min(f.size, SESSIONS_LIMITS.fileBytes);
-    const u = sumSession(text, since);
+    sessions.push({ project: f.project, ...sumSession(text, since) });
+  }
+  return groupSessions(sessions, capped);
+}
+
+/**
+ * The week's totals and top sources from the per-file sums (kesherd-sessions.ts gets those from kesherd).
+ *
+ * @param sessions - One entry per file, newest first.
+ * @param capped - Whether a limit cut the read.
+ */
+export function groupSessions(sessions: SessionTotals[], capped: boolean): SessionsUsage {
+  const groups = new Map<string, QuotaSource>();
+  for (const u of sessions) {
     if (!u.tokens && !u.cacheRead) continue;
-    const kind = sourceKind(u.entrypoint, u.cwd ?? f.project);
-    const label = (base(u.cwd ?? "") || f.project).replace(/[\r\n]/g, " ").slice(0, QUOTA_LIMITS.nameChars);
+    const kind = sourceKind(u.entrypoint, u.cwd ?? u.project);
+    const label = (base(u.cwd ?? "") || u.project).replace(/[\r\n]/g, " ").slice(0, QUOTA_LIMITS.nameChars);
     const key = `${kind}|${label}`;
     const g = groups.get(key) ?? { kind, label, tokens: 0, cacheRead: 0, share: 0 };
     g.tokens += u.tokens;

@@ -224,10 +224,10 @@ mod tests {
 
     #[test]
     fn spec_lists_what_is_served() {
-        for s in ["\"rpc\": \"v1\"", "\"/v1/health\"", "\"/v1/version\"", "\"/v1/events\"", "\"/v1/status\"", "\"/v1/socket\"", "\"/v1/folder-search\"", "\"/v1/worktrees\"", "\"/v1/git-state\"", "\"ping\": \"pong\"", "\"status\": \"status-reply\"", "\"refused\"", "\"heartbeat\"", "\"hello\"", TOKEN_ENV, "\"defaultPort\": 7429"] {
+        for s in ["\"rpc\": \"v1\"", "\"/v1/health\"", "\"/v1/version\"", "\"/v1/events\"", "\"/v1/status\"", "\"/v1/socket\"", "\"/v1/folder-search\"", "\"/v1/worktrees\"", "\"/v1/git-state\"", "\"/v1/sessions-usage\"", "\"ping\": \"pong\"", "\"status\": \"status-reply\"", "\"refused\"", "\"heartbeat\"", "\"hello\"", TOKEN_ENV, "\"defaultPort\": 7429"] {
             assert!(SPEC.contains(s), "spec lacks {s}");
         }
-        for key in ["ok", "service", "name", "version", "os", "arch", "seq", "at", "uptimeSecs", "restarts", "launcher", "id", "error", "root", "text", "limit", "hits", "path", "line", "repo", "roots", "worktrees", "head", "branch", "locked", "gone", "changed", "status", "numstat", "remote", "untracked", "added"] {
+        for key in ["ok", "service", "name", "version", "os", "arch", "seq", "at", "uptimeSecs", "restarts", "launcher", "id", "error", "root", "text", "limit", "hits", "path", "line", "repo", "roots", "worktrees", "head", "branch", "locked", "gone", "changed", "status", "numstat", "remote", "untracked", "added", "dir", "since", "capped", "sessions", "project", "tokens", "cacheRead", "entrypoint", "cwd"] {
             assert!(SPEC.contains(&format!("\"{key}\":")), "spec lacks key {key}");
         }
         assert!(version_json().contains(VERSION));

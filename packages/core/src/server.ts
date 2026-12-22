@@ -19,7 +19,9 @@ import { LinkWatch } from "./link-watch.js";
 import { beaconPost, LinkBeaconPoster } from "./link-beacon-post.js";
 import { LipSync } from "./lipsync.js";
 import { basename, join } from "node:path";
-import { readSessionsUsage, type SessionsUsage } from "./claude-sessions-usage.js";
+import type { SessionsUsage } from "./claude-sessions-usage.js";
+import { kesherdTarget } from "./kesherd-probe.js";
+import { readSessionsUsageFast } from "./kesherd-sessions.js";
 import Fastify from "fastify";
 import { constants as zlibConstants } from "node:zlib";
 import cors from "@fastify/cors";
@@ -1503,7 +1505,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // Who used the Claude plan this week (r-20261220-72): Claude Code's session files, read on demand and kept 10 minutes.
   let sessionsWeek: { at: number; value: Promise<SessionsUsage | undefined> } | undefined;
   const claudeWeek = (): Promise<SessionsUsage | undefined> => {
-    if (!sessionsWeek || Date.now() - sessionsWeek.at > 600_000) sessionsWeek = { at: Date.now(), value: readSessionsUsage(join(homedir(), ".claude"), Date.now()).catch(() => undefined) };
+    if (!sessionsWeek || Date.now() - sessionsWeek.at > 600_000) sessionsWeek = { at: Date.now(), value: readSessionsUsageFast(join(homedir(), ".claude"), Date.now(), { enabled: config.kesherd.enabled === true, target: kesherdTarget(config.kesherd, process.env), ...(services.kesherd ? { link: services.kesherd } : {}) }).catch(() => undefined) };
     return sessionsWeek.value;
   };
   const providerQuotas = async () => {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { KESHERD_DEFAULT_PORT, KESHERD_ENDPOINTS, KESHERD_RPC_VERSION, KESHERD_TOKEN_ENV, isKesherdDaemonStatus, isKesherdFolderSearch, isKesherdGitState, isKesherdHealth, isKesherdVersion, isKesherdWorktrees } from "./kesherd-rpc.js";
+import { KESHERD_DEFAULT_PORT, KESHERD_ENDPOINTS, KESHERD_RPC_VERSION, KESHERD_TOKEN_ENV, isKesherdDaemonStatus, isKesherdFolderSearch, isKesherdGitState, isKesherdHealth, isKesherdSessionsUsage, isKesherdVersion, isKesherdWorktrees } from "./kesherd-rpc.js";
 
 interface Spec {
   rpc: string;
@@ -22,7 +22,11 @@ test("the TS contract and apps/kesherd/rpc-v1.json agree", () => {
   for (const e of spec.endpoints) assert.ok(e.path.startsWith(`/${KESHERD_RPC_VERSION}/`), e.path);
 });
 
-test("the generated shape checks (/v1/version, /v1/health, /v1/status, /v1/folder-search, /v1/worktrees, /v1/git-state)", () => {
+test("the generated shape checks (/v1/version, /v1/health, /v1/status, /v1/folder-search, /v1/worktrees, /v1/git-state, /v1/sessions-usage)", () => {
+  const session = { project: "-p", tokens: 1, cacheRead: 0, entrypoint: "", cwd: "" };
+  assert.equal(isKesherdSessionsUsage({ capped: false, sessions: [session] }), true);
+  assert.equal(isKesherdSessionsUsage({ capped: false, sessions: [{ ...session, tokens: "1" }] }), false);
+  assert.equal(isKesherdSessionsUsage({ sessions: [] }), false);
   assert.equal(isKesherdVersion({ name: "kesherd", version: "0.1.0", rpc: "v1", os: "windows", arch: "x86_64" }), true);
   assert.equal(isKesherdVersion({ name: "kesherd", version: 1 }), false);
   assert.equal(isKesherdVersion(null), false);

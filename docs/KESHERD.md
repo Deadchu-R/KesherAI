@@ -7,13 +7,13 @@ interface stays web/React (plan: docs/research/r-20261219-66.md). This is the fi
 - **The RPC v1 contract**: `apps/kesherd/rpc-v1.json`. The endpoints: `GET /v1/health`, `GET /v1/version`,
   `GET /v1/events` (server-sent events: one `hello`, then a `heartbeat` every 15 s), `GET /v1/socket` (the same on a WebSocket, both ways; below) and `GET /v1/status` (`uptimeSecs`,
   the launcher's `restarts` (the total kept in the data directory, when there is one) and state: `idle` until something runs one). Error bodies are `{ "error": … }`.
-  `GET /v1/folder-search`, `GET /v1/worktrees`, `GET /v1/git-state` and `GET /v1/code-search` are real work moved from the app (below). A key of an answer may be a list of objects, written as one
+  `GET /v1/folder-search`, `GET /v1/worktrees`, `GET /v1/git-state`, `GET /v1/code-search` and `GET /v1/sessions-usage` are real work moved from the app (below). A key of an answer may be a list of objects, written as one
   example (`[{ "path": "string" }]`), and `query` names the query-string keys.
 - **TypeScript types**: `packages/shared/src/kesherd-rpc.ts`, generated from the JSON by `tools/gen-kesherd-types.mjs`
   (`pnpm kesherd-types`; never edit it by hand). CI's lint job runs it with `--check`, and `kesherd-rpc.test.ts`
   compares the two as well. An endpoint's interface is `Kesherd<Id>` unless the endpoint names a `type`.
 - **The daemon**: `apps/kesherd`, a Rust workspace (std, and five crates.io dependencies: `rusqlite`, see Saved state, ripgrep's three for the code search, and `portable-pty` for the terminals):
-  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `server`, `launcher`, `state`, `websocket`, `search`, `code_search`, `worktrees`, `git_state`, `pty`) and `crates/kesherd` (the
+  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `server`, `launcher`, `state`, `websocket`, `search`, `code_search`, `worktrees`, `git_state`, `sessions_usage`, `pty`) and `crates/kesherd` (the
   binary, only `main`). Hand-written HTTP/1.1, one request per connection, at most 32 connections at once.
 - **The watchdog launcher**: `kesher-core::launcher`. `supervise` runs one child, restarts it after an
   error exit with a doubling pause (1 s up to 60 s, back to 1 s after a run of 60 s+), and stops after more than 5
@@ -122,6 +122,26 @@ ahead/behind, changed files with their line counts, origin and the last commit.
 - **Read-only:** no optional locks (so, unlike the TypeScript's `status`, it does not write the refreshed index) and
   no fsmonitor. It answers file names and counts, never file contents.
 
+## Work moved into kesherd: the Claude sessions' usage (`/v1/sessions-usage`)
+"Who used the Claude plan this week" (the quotas view): the token counts of Claude Code's session files under
+`~/.claude/projects`, up to 300 files and 96 MB of JSON lines, read when asked and kept for 10 minutes.
+- **Who does it:** `readSessionsUsageFast` (`packages/core/src/kesherd-sessions.ts`) asks kesherd when `kesherd.enabled`
+  is on; otherwise, or when kesherd is not running, older, over 11 s or answers oddly, `readSessionsUsage`
+  (`claude-sessions-usage.ts`) does it as before. kesherd answers one sum per file; both group them with
+  `groupSessions`.
+- **What it saves:** the TypeScript parses every line on the core's event loop. Measured on Linux (22.12, 4 CPUs,
+  generated session files; median of 5: time of one read, and the longest stall of the event loop): 96 MB in 60 files,
+  904 ms (20 ms stall) against 202 ms (14 ms); 96 MB in 6 files of 16 MB, 880 ms (103 ms) against 253 ms (12 ms);
+  10 MB in 20 files, 77 ms against 40 ms, no difference in the stall.
+- **The same rules in Rust** (`kesher-core::sessions_usage`): the limits, which lines count, one count per message id,
+  and only whole, valid JSON lines. Change both sides together. It reads 4 files at once, with its own JSON reader.
+- **Left to the TypeScript** (kesherd answers 503): a link among the project folders or session files (kesherd never
+  follows one), a date that is not ISO 8601 with a zone, and JSON deeper than 128 levels.
+- **Read-only, and counts only:** it answers token counts, project folder names, and each session's entrypoint and
+  folder; never a prompt or an answer.
+- **Not moved:** the disk manager's drive scan. It already runs in its own low-priority process (`heavy-jobs.ts`), so
+  it does not stall the app; its speed against Rust was not measured.
+
 ## The WebSocket (`/v1/socket`)
 For messages both ways; `/v1/events` stays as it is. Nothing in the app uses it yet. By hand in std
 (`kesher-core::websocket`), no new dependency.
@@ -183,7 +203,7 @@ x64, into `apps/desktop/kesherd/`, and `extraResources` in `apps/desktop/package
 1. More in the saved state, as areas move into kesherd (the first slice holds only the launcher's totals).
 2. A check on a real installer: `resources/kesherd/` is there and the setting starts it (Windows and Linux), and on Windows an update
    goes through while a leftover `kesherd.exe` runs.
-3. Moving more work into kesherd one area at a time (done: the folder search, the worktree list, the agent's code search and the Changes panel's git state; then the server, the agent, the engines, tasks, storage, hub links).
+3. Moving more work into kesherd one area at a time (done: the folder search, the worktree list, the agent's code search, the Changes panel's git state and the Claude sessions' usage; then the server, the agent, the engines, tasks, storage, hub links).
 
 ## How to run
 ```sh
