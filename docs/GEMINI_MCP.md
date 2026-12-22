@@ -16,7 +16,7 @@ chats that do not call the tool).
    to an MCP server** (Create new) › paste the address into **MCP Server URL**. Leave **Additional settings** empty
    (no client id, no secret). Next › accept › name it `KesherAI`.
    - **If Gemini opens a KesherAI hub page** (it signs in with OAuth even on this address): the page must say
-     **"Gemini — send research and designs only"** (Gemini — שליחת מחקרים ועיצובים בלבד) and "Returns to:
+     **"Gemini — send research, designs and small code tasks only"** (Gemini — שליחת מחקרים, עיצובים ומשימות קוד קטנות בלבד) and "Returns to:
      oauth-redirect.googleusercontent.com". Sign in to the hub if it asks, press **Approve** (אשר); the browser goes
      back to Gemini by itself. If the page says anything else (a full "asks to use your hub" page), press **Refuse**.
    - Check that "Available actions" shows `kesher_submit_research`, `kesher_submit_design` and `kesher_next_research`
