@@ -44,7 +44,7 @@ export function TimeLeftCard({ eta, ids }: { eta: InboxEta; ids: readonly string
       ))}
       {ROUGH_WORK.map((w) => (
         <div key={w.category + w.name.en}>
-          <div>{w.category} · <bdi>{L(w.name.he, w.name.en)}</bdi> · {L(`~${w.hours} שעות סוכן`, `~${w.hours} agent-hours`)} · <span className="tinbox-chip">{L(ROUGH_MARK.he, ROUGH_MARK.en)}</span></div>
+          <div><bdi>{w.label}</bdi> · <bdi>{L(w.name.he, w.name.en)}</bdi> · {L(`~${w.hours} שעות סוכן`, `~${w.hours} agent-hours`)} · <span className="tinbox-chip">{L(ROUGH_MARK.he, ROUGH_MARK.en)}</span></div>
           <div className="muted">{L("בסיס: ", "Basis: ")}{L(w.basis.he, w.basis.en)} ({w.date})</div>
         </div>
       ))}

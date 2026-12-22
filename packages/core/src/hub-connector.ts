@@ -357,7 +357,7 @@ export class ConnectorDesk {
         const open = rows.filter((row) => row.etaAt).length;
         const set = open ? ` These ${open} open task(s): ${minutesText(Math.max(1, Math.round((last - at) / 60_000)))} until the last one is done.` : "";
         const cats = eta.categories.map((c) => `${c.category}: ${c.open} open, ${minutesText(c.estMinutes)} left`).join("; ");
-        const rough = ROUGH_WORK.map((w) => ` Not yet split into tasks, ${ROUGH_MARK.en} (${w.date}): category ${w.category}, ${w.name.en}: ~${w.hours} agent-hours; ${w.basis.en}.`).join("");
+        const rough = ROUGH_WORK.map((w) => ` Not yet split into tasks, ${ROUGH_MARK.en} (${w.date}): category ${w.label}, ${w.name.en}: ~${w.hours} agent-hours; ${w.basis.en}.`).join("");
         return { ok: true, tasks: rows.slice(Math.max(0, end - per), end), categoryEta: eta.categories, text: `${rows.length} task(s) match; page ${page} of ${pages}.${more}${set}${cats ? ` Time left by category (measured pace): ${cats}.` : ""}${rough}` };
       }
       case "task": {

@@ -7,6 +7,8 @@
 export interface RoughWork {
   /** The WORK_LIST category number or id. */
   category: string;
+  /** The category as a person reads it (the number alone means nothing on screen). */
+  label: string;
   name: { he: string; en: string };
   /** Agent-hours, very rough. */
   hours: number;
@@ -23,6 +25,7 @@ export const ROUGH_MARK = { he: "הערכה גסה", en: "rough estimate" } as c
 export const ROUGH_WORK: readonly RoughWork[] = [
   {
     category: "16",
+    label: "16 · Rust (kesherd)",
     name: { he: "להעביר את שאר האפליקציה ל-Rust (kesherd)", en: "Move the rest of the app to Rust (kesherd)" },
     hours: 230,
     basis: {
