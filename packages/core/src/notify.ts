@@ -339,6 +339,16 @@ export class Notifier {
     return { ...n, actions: [{ label, path: askButtonPath({ route: "quick-stop", taskId: n.stopTask }, code) }], ttl: kept?.ms ?? ASK_CODE_MS };
   }
 
+  /**
+   * Clears a task's progress note from the phone when no later note replaced it (inbox-progress.ts). A note with the
+   * Stop button only: after the task's end note took its place, this does nothing.
+   *
+   * @param ref - The note's id.
+   */
+  progressEnd(ref: string): void {
+    this.endStop(ref);
+  }
+
   /** A task's note lost its Stop button (it ended, or the task is not running): voids the code and clears the watch's card. */
   private endStop(ref: string | undefined): void {
     if (!ref || !this.stopRefs.delete(ref)) return;

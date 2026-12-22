@@ -1,12 +1,13 @@
 import { estimateTaskSteps, type InboxTaskView } from "@kesher/shared";
 
 /**
- * The live progress notification of a running Antigravity task on the phone (Roee, 2026-11-22; board
- * PhoneInboxProgress). One notification per task (the same id, so each update replaces the last): a bar, the status,
+ * The live progress notification of a running inbox task on the phone (Antigravity, GhostCLI, OpenCode Go, Codex and
+ * Claude Code; Roee, 2026-11-22; board PhoneInboxProgress). One notification per task (the same id, so each update replaces the last): a bar, the status,
  * the current step, steps done and left, and the time left. It goes through the phone app's own push path (live, or
  * UnifiedPush when the phone is away), so it works in remote too, and never to the notifications list, ntfy or the
- * PC (a note every 20 seconds there would bury everything else). When the task ends, the freed-slot notification takes
- * the same id and replaces it.
+ * PC (a note every 20 seconds there would bury everything else). When the task ends, its end note (Antigravity: the
+ * freed-slot notification) takes the same id and replaces it; with no end note on the phone, the note is cleared.
+ * With {@link CROWD} or more tasks running, each one updates less often, so together they do not flood the phone.
  *
  * The time left comes from the agent's plan when it has one (time per finished entry x entries left), else from the
  * step estimate (tool steps so far against estimateTaskSteps), else from past runs of the same kind, else from the
@@ -20,6 +21,10 @@ export const progressRef = (taskId: string): string => `agy-${taskId}`;
 export const PROGRESS_EVERY_MS = 20_000;
 /** Even a step change waits this long after the last update (a burst of tool calls is one update). */
 export const MIN_GAP_MS = 3_000;
+/** From this many tasks with a live note, each updates only every {@link PROGRESS_EVERY_MS} x the number of them. */
+export const CROWD = 3;
+/** The title's start, by the worker that runs the task. */
+const WORKERS: Partial<Record<InboxTaskView["runBy"], string>> = { antigravity: "✦ אנטיגרוויטי", ghostcli: "👻 GhostCLI", opencode: "◈ OpenCode Go", codex: "◎ Codex", claude: "✳ Claude Code" };
 /** Cells of the text bar. */
 const CELLS = 5;
 
@@ -45,15 +50,16 @@ export interface ProgressNote {
 export type ProgressTask = Pick<InboxTaskView, "id" | "title" | "status" | "plan" | "steps" | "startedAt" | "maxMinutes" | "kind" | "acceptance" | "runBy" | "maxFiles" | "goal" | "check" | "label" | "modelUsed">;
 
 /**
- * The median minutes of past runs of the same kind (Antigravity runs that ended done), or undefined with fewer than two.
+ * The median minutes of past runs of the same kind (the same worker's runs that ended done), or undefined with fewer than two.
  *
  * @param past - Earlier tasks of the inbox.
  * @param kind - The running task's kind.
+ * @param runBy - The worker.
  * @returns Minutes.
  */
-export function pastMinutes(past: readonly Pick<InboxTaskView, "runBy" | "kind" | "status" | "startedAt" | "endedAt">[], kind: InboxTaskView["kind"]): number | undefined {
+export function pastMinutes(past: readonly Pick<InboxTaskView, "runBy" | "kind" | "status" | "startedAt" | "endedAt">[], kind: InboxTaskView["kind"], runBy: InboxTaskView["runBy"] = "antigravity"): number | undefined {
   const runs = past
-    .filter((p) => p.runBy === "antigravity" && (p.kind ?? "code") === (kind ?? "code") && p.status === "done" && p.startedAt && p.endedAt && p.endedAt > p.startedAt)
+    .filter((p) => p.runBy === runBy && (p.kind ?? "code") === (kind ?? "code") && p.status === "done" && p.startedAt && p.endedAt && p.endedAt > p.startedAt)
     .map((p) => (p.endedAt! - p.startedAt!) / 60_000)
     .sort((a, b) => a - b)
     .slice(-20);
@@ -91,12 +97,12 @@ export function progressNote(t: ProgressTask, now: number, past: Parameters<type
   if (plan.length) {
     done = planDone;
     total = plan.length;
-    const typical = pastMinutes(past, t.kind);
+    const typical = pastMinutes(past, t.kind, t.runBy);
     left = done > 0 ? (elapsed / done) * (total - done) : typical !== undefined ? typical - elapsed : undefined;
   } else {
     done = t.steps ?? 0;
     total = Math.max(estimateTaskSteps(t), done + 1);
-    const typical = pastMinutes(past, t.kind);
+    const typical = pastMinutes(past, t.kind, t.runBy);
     left = typical !== undefined ? typical - elapsed : done > 0 ? (elapsed / done) * (total - done) : undefined;
   }
   // Never past the task's own limit, never below a minute while it still runs.
@@ -110,7 +116,7 @@ export function progressNote(t: ProgressTask, now: number, past: Parameters<type
   return {
     taskId: t.id,
     ref: progressRef(t.id),
-    title: `✦ אנטיגרוויטי: ${name.length > 60 ? `${name.slice(0, 59).trimEnd()}…` : name}`,
+    title: `${WORKERS[t.runBy] ?? t.runBy}: ${name.length > 60 ? `${name.slice(0, 59).trimEnd()}…` : name}`,
     body: [bar, ...(step ? [`שלב: ${step}`] : []), status, `${done} בוצעו · ${Math.max(0, total - done)} נותרו`, ...(left !== undefined ? [finishLine(now, left)] : [])].join("\n"),
     progress: { v: Math.min(done, total), max: total },
     key: `${t.status}|${done}/${total}|${step}`,
@@ -132,15 +138,18 @@ export class ProgressTicker {
    * @param read - The task as it is now, and the earlier tasks.
    * @param send - Delivers a note to the phone.
    * @param now - The clock (tests).
+   * @param crowd - The tickers running now, shared by all tasks (from {@link start} to {@link stop}).
    */
   constructor(
     private readonly read: () => { t: ProgressTask; past: Parameters<typeof pastMinutes>[0] },
     private readonly send: (n: ProgressNote) => void,
     private readonly now: () => number = Date.now,
+    private readonly crowd: Set<ProgressTicker> = new Set(),
   ) {}
 
   /** Sends the first note and updates it every {@link PROGRESS_EVERY_MS} until {@link stop}. */
   start(): void {
+    this.crowd.add(this);
     this.tick(true);
     this.timer = setInterval(() => this.tick(), PROGRESS_EVERY_MS);
     this.timer.unref?.();
@@ -158,7 +167,9 @@ export class ProgressTicker {
     const now = this.now();
     const n = progressNote(t, now, past);
     const gap = now - this.last;
-    const due = force || (n.key !== this.lastKey ? gap >= MIN_GAP_MS : gap >= PROGRESS_EVERY_MS - 500);
+    // Many tasks at once: a step change no longer jumps the line, and each task's turn comes less often.
+    const slow = this.crowd.size >= CROWD ? PROGRESS_EVERY_MS * this.crowd.size : 0;
+    const due = force || !this.lastBody || (slow ? gap >= slow - 500 : n.key !== this.lastKey ? gap >= MIN_GAP_MS : gap >= PROGRESS_EVERY_MS - 500);
     if (!due || (!force && n.body === this.lastBody)) return;
     this.last = now;
     this.lastKey = n.key;
@@ -169,6 +180,7 @@ export class ProgressTicker {
   /** No more notes (the run ended; the freed-slot note replaces the last one). */
   stop(): void {
     this.stopped = true;
+    this.crowd.delete(this);
     if (this.timer) clearInterval(this.timer);
   }
 }

@@ -80,3 +80,36 @@ test("finishLine: the clock time the run should end, on this PC", () => {
   const at = new Date(2026, 11, 22, 15, 30).getTime();
   assert.equal(finishLine(at, 10), "סיום משוער: 15:40");
 });
+
+test("progress note: the worker's name in the title, its own past runs", () => {
+  for (const [runBy, name] of [["ghostcli", "GhostCLI"], ["opencode", "OpenCode Go"], ["codex", "Codex"], ["claude", "Claude Code"]] as const) {
+    assert.match(progressNote(task({ runBy }), MIN).title, new RegExp(`${name}: Clear all downloads$`));
+  }
+  const past = [10, 20].map((m, i) => ({ runBy: "codex" as const, kind: undefined, status: "done" as const, startedAt: (i + 1) * 100 * MIN, endedAt: (i + 1) * 100 * MIN + m * MIN }));
+  assert.match(progressNote(task({ runBy: "codex" }), 5 * MIN, past).body, /~10 דק'/);
+  assert.doesNotMatch(progressNote(task({ runBy: "claude" }), 5 * MIN, past).body, /דק'/);
+});
+
+test("progress tickers: with 3 tasks running each updates once a minute, and normally again when they end", () => {
+  let now = 1_000;
+  const crowd = new Set<ProgressTicker>();
+  const t = task({ steps: 1 });
+  const sent: ProgressNote[] = [];
+  const all = [0, 1, 2].map(() => new ProgressTicker(() => ({ t, past: [] }), (n) => sent.push(n), () => now, crowd));
+  for (const k of all) k.start();
+  assert.equal(sent.length, 3, "the first note of each");
+  now += 30_000;
+  t.steps = 2;
+  all[0]!.tick();
+  assert.equal(sent.length, 3, "a new step waits its turn");
+  now += 30_000;
+  all[0]!.tick();
+  assert.equal(sent.length, 4);
+  all[1]!.stop();
+  all[2]!.stop();
+  now += 3_000;
+  t.steps = 3;
+  all[0]!.tick();
+  assert.equal(sent.length, 5, "alone again: a new step goes after 3 s");
+  all[0]!.stop();
+});

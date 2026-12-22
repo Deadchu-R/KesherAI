@@ -483,6 +483,12 @@ test("Stop task on a running task's note: one-time, idempotent, off in quiet hou
   assert.deepEqual(b.got.at(-2), { t: "clear", id: "agy-t1" });
   const used = b.got[0]!.actions![0]!.path.split("/").pop()!;
   assert.equal(await b.n.quickAsk("quick-stop", used), "answered", "ended: the old button is void");
+  // A run that ended with no end note on the phone: its progress note is cleared once; after an end note, nothing more.
+  const gone = run();
+  await gone.progress();
+  gone.n.progressEnd("agy-t1");
+  gone.n.progressEnd("agy-t1");
+  assert.deepEqual(gone.got.slice(1), [{ t: "clear", id: "agy-t1" }]);
   // A task that stopped on its own: the tap is told "already answered" and nothing is stopped.
   const c = run();
   await c.progress();

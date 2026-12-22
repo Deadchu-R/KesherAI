@@ -505,10 +505,11 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     // It is sent even when its end-of-run kind is off (it waits for the user's answer, like an approval).
     notify: (title, body, opts) => opts?.ask ? void p.notifier.ask({ kind: "run", ref: opts.ref ?? `ask-${opts.ask.requestId}`, group: opts.ask.requestId, title, body, question: opts.ask.question, path: opts.path ?? "#/task-inbox", ms: opts.ask.until - Date.now(), buttons: inboxAskButtons(opts.ask.requestId, p.notifier.lang()) }).catch(() => undefined)
       : !runNoteAllowed(opts?.kind, p.config.notifications) ? undefined : void p.notifier.send({ title, body, path: opts?.path ?? "#/task-inbox", tags: ["inbox_tray"], ...(opts?.actions ? { actions: opts.actions } : {}), ...(opts?.ref ? { ref: opts.ref } : {}), ...(opts?.phone ? { phone: true } : {}), ...(opts?.category ? { category: opts.category } : {}) }).catch(() => undefined),
-    // A running Antigravity task's live progress: the phone app only (one notification per task, updated in place).
+    // A running task's live progress: the phone app only (one notification per task, updated in place).
     // An ask ended (answered anywhere, run, expired): its phone notification is cleared and its buttons stop.
     asksClosed: (ids) => ids.forEach((id) => p.notifier.askAnswered(id)),
     progress: (n) => void p.notifier.phone({ title: n.title, body: n.body, ref: n.ref, path: `#/task-inbox/${n.taskId}`, tags: ["inbox_tray"], progress: n.progress, stopTask: n.taskId, category: "bigTasks" }).catch(() => undefined),
+    progressEnd: (ref) => p.notifier.progressEnd(ref),
     busy,
     ...(p.selfWorkDown ? { selfWorkDown: p.selfWorkDown } : {}),
     ...(p.chatCodeChanged ? { chatCodeChanged: p.chatCodeChanged } : {}),

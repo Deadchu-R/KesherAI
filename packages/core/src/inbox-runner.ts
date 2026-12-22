@@ -131,10 +131,13 @@ export interface TaskInboxDeps {
    */
   asksClosed?: (requestIds: string[]) => void;
   /**
-   * The live progress notification of a running Antigravity task, to the phone app only (inbox-progress.ts); the same
-   * `ref` as the task's started and freed-slot notifications, so each one replaces the last. Absent: none.
+   * The live progress notification of a running task (Antigravity, GhostCLI, OpenCode Go, Codex, Claude Code), to the
+   * phone app only (inbox-progress.ts); the same `ref` as the task's started and end notifications, so each one
+   * replaces the last. Absent: none.
    */
   progress?: (n: ProgressNote) => void;
+  /** Takes a task's progress note off the phone when no end note replaced it (the same id as {@link progress}'s `ref`). */
+  progressEnd?: (ref: string) => void;
   /**
    * Whether a game, an editor, the graphics card or the light profile holds the PC. `view`: only to show the state
    * (the page), so a slightly older program list will do (inbox-busy.ts `ProgramsCache`).
@@ -3290,7 +3293,7 @@ export class TaskInbox {
       this.saved.lastError = `Could not write the result: ${(e as Error).message.slice(0, 160)}`;
     });
     await this.save();
-    this.d.notify(`${endIcon(status)} ${t.id} ${endWord(t, status)}`, endBody(t, status), { path: `#/task-inbox/${t.id}`, kind: runEndKind(t, status), phone: bigTask(t), category: bigTask(t) ? "bigTasks" : "smallTasks" });
+    this.d.notify(`${endIcon(status)} ${t.id} ${endWord(t, status)}`, endBody(t, status), { path: `#/task-inbox/${t.id}`, ref: progressRef(t.id), kind: runEndKind(t, status), phone: bigTask(t), category: bigTask(t) ? "bigTasks" : "smallTasks" });
     this.rememberFail(t, status, this.now());
     await this.save();
     await this.retryLater(t);
@@ -3524,7 +3527,7 @@ export class TaskInbox {
       this.ghostcliActive.add(t.id);
       const lane: Promise<void> = (async () => {
         try {
-          if (t.kind === "research") await this.runGhostcliResearch(t, this.d.coder!);
+          if (t.kind === "research") await this.withProgress(t, () => this.runGhostcliResearch(t, this.d.coder!));
           else await this.runOpencode(t, this.d.coder!);
         } catch {
           // a failing lane ends its own task; the others go on
@@ -3575,6 +3578,7 @@ export class TaskInbox {
         for (const model of order) {
           if ((this.ghostcliCooldowns()[model] ?? 0) > this.now()) continue;
           t.modelUsed = modelLabel(model);
+          this.liveTick(t.id);
           try {
             const report = await via(question, model, signal);
             this.noteRelay({ at: this.now(), id: t.id, model, status: "done", ms: this.now() - (t.startedAt ?? this.now()) });
@@ -3623,7 +3627,8 @@ export class TaskInbox {
    */
   private async runOpencode(t: InboxTaskView, c: NonNullable<TaskInboxDeps["coder"]>): Promise<void> {
     try {
-      await this.runOpencodeInner(t, c);
+      // Gemini code shares this harness but has no live note.
+      await (t.runBy === "gemini-code" ? this.runOpencodeInner(t, c) : this.withProgress(t, () => this.runOpencodeInner(t, c)));
     } catch (e) {
       // A throw before the run's own `finally` (work folder, installs, a save) must not leave the task "running" with its
       // stop entry set: that showed the executor as busy and the queue never started the next task.
@@ -3634,6 +3639,44 @@ export class TaskInbox {
       }
       throw e;
     }
+  }
+
+  /** The progress tickers running now, Antigravity's too (with several, each updates less often). */
+  private readonly tickers = new Set<ProgressTicker>();
+  /** A GhostCLI, OpenCode Go, Codex or Claude Code run's ticker, by task id. */
+  private readonly live = new Map<string, { runBy: InboxTaskView["runBy"]; ticker: ProgressTicker }>();
+
+  /**
+   * A run with a live progress note on the phone (inbox-progress.ts). The end note has the same id and replaces it;
+   * a run that ends with no end note on the phone has its progress note cleared.
+   *
+   * @param t - The task.
+   * @param run - The run.
+   */
+  private async withProgress(t: InboxTaskView, run: () => Promise<void>): Promise<void> {
+    const send = this.d.progress;
+    const old = this.live.get(t.id);
+    // A second start of the same run is dropped by the run itself: the first one keeps its ticker.
+    if (!send || old?.runBy === t.runBy) return run();
+    old?.ticker.stop();
+    const ticker = new ProgressTicker(() => ({ t, past: this.saved.tasks }), send, () => this.now(), this.tickers);
+    const mine = { runBy: t.runBy, ticker };
+    this.live.set(t.id, mine);
+    ticker.start();
+    try {
+      await run();
+    } finally {
+      ticker.stop();
+      if (this.live.get(t.id) === mine) {
+        this.live.delete(t.id);
+        this.d.progressEnd?.(progressRef(t.id));
+      }
+    }
+  }
+
+  /** Sends a task's progress note now when it is due (a new step, or the run has just started). */
+  private liveTick(id: string): void {
+    this.live.get(id)?.ticker.tick();
   }
 
   /**
@@ -3784,8 +3827,9 @@ export class TaskInbox {
     for (const k of ["endedAt", "note", "summary", "headSha", "diff", "modelFallback", "mayTrain", "retryAt", "plan", "decisions", "watchLog", "review"] as const) delete t[k];
     if (resume) t.note = `Continuing from the partial branch ${resume.replace(/^refs\/(heads|remotes\/origin)\//, "")}.`;
     await this.save();
-    this.d.notify(`${icon} ${lane} התחיל משימה`, `${t.title} · ${opencodeModelName(model)}`, { path: `#/task-inbox/${t.id}`, category: "smallTasks" });
+    this.d.notify(`${icon} ${lane} התחיל משימה`, `${t.title} · ${opencodeModelName(model)}`, { path: `#/task-inbox/${t.id}`, category: "smallTasks", ref: progressRef(t.id) });
     await this.installDeps(wt.path);
+    this.liveTick(t.id);
     const run: { id: string; ctl: AbortController; why?: "stop" | StopReason } = { id: t.id, ctl: new AbortController() };
     if (gh) this.ghostcliStops.set(t.id, run);
     else if (gem) this.geminiCodeStop = run;
@@ -3848,6 +3892,7 @@ export class TaskInbox {
                 // Each new step goes to the guard: the real one when the coder says it, else a step that is never a repeat.
                 for (let i = attemptSteps; i < n; i++) guard.step(i === n - 1 && step ? step : { tool: "step", args: ++seq });
                 attemptSteps = n;
+                this.liveTick(t.id);
                 void this.save();
               },
             }),
@@ -4225,7 +4270,7 @@ export class TaskInbox {
       throw fail(no.msg, no.code);
     }
     delete t.runAsk;
-    this.claudeRun = this.runClaudeTask(t).catch(async (e: unknown) => {
+    this.claudeRun = this.withProgress(t, () => this.runClaudeTask(t)).catch(async (e: unknown) => {
       this.claudeStop = undefined;
       if (t.status !== "running") return;
       Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: `Claude Code could not run: ${((e as Error).message || String(e)).slice(0, 200)}` });
@@ -4583,8 +4628,9 @@ export class TaskInbox {
     // A started task counts in today's tally (a failed one too: it used the limits).
     this.claudeToday().used++;
     await this.save();
-    this.d.notify("✳ Claude Code התחיל משימה", t.title, { path: `#/task-inbox/${t.id}`, phone: true, category: "bigTasks" });
+    this.d.notify("✳ Claude Code התחיל משימה", t.title, { path: `#/task-inbox/${t.id}`, phone: true, category: "bigTasks", ref: progressRef(t.id) });
     await this.installDeps(wt.path);
+    this.liveTick(t.id);
     const prompt = agentPrompt(t, wt.branch, this.s.baseCheck);
     const canTrain = this.s.opencode?.freeTrainingOk !== false && safeForTrainingProvider({ ...t, size: taskSize(t) }).ok && scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
     let send: ((text: string) => Promise<void>) | undefined;
@@ -4623,6 +4669,7 @@ export class TaskInbox {
           if (e.kind !== "step") return;
           t.steps = (t.steps ?? 0) + 1;
           guard.step(e.step);
+          this.liveTick(t.id);
           void this.save();
         },
       });
@@ -4806,7 +4853,7 @@ export class TaskInbox {
       if (no.code === 429) await this.quotaFailover().catch(() => undefined);
       return;
     }
-    this.codexRun = this.runCodexTask(t)
+    this.codexRun = this.withProgress(t, () => this.runCodexTask(t))
       .catch(async (e: unknown) => {
         this.codexStop = undefined;
         if (t.status !== "running") return;
@@ -4910,8 +4957,9 @@ export class TaskInbox {
     // A started task counts in today's tally (a failed one too: it used the plan's window).
     this.codexToday().used++;
     await this.save();
-    this.d.notify("◎ Codex התחיל משימה", t.title, { path: `#/task-inbox/${t.id}`, phone: true, category: "bigTasks" });
+    this.d.notify("◎ Codex התחיל משימה", t.title, { path: `#/task-inbox/${t.id}`, phone: true, category: "bigTasks", ref: progressRef(t.id) });
     await this.installDeps(wt.path);
+    this.liveTick(t.id);
     // No rescue hint: `codex exec` takes no message while it runs.
     const { guard, end } = this.startGuard(t, wt.path, {
       stop: (r) => {
@@ -4945,6 +4993,7 @@ export class TaskInbox {
           if (e.kind !== "step") return;
           t.steps = (t.steps ?? 0) + 1;
           guard.step(e.step);
+          this.liveTick(t.id);
           void this.save();
         },
       });
@@ -5601,7 +5650,7 @@ export class TaskInbox {
     let error = "";
     let stop = "";
     const progress = this.d.progress;
-    const ticker = progress ? new ProgressTicker(() => ({ t, past: this.saved.tasks }), progress, () => this.now()) : undefined;
+    const ticker = progress ? new ProgressTicker(() => ({ t, past: this.saved.tasks }), progress, () => this.now(), this.tickers) : undefined;
     // The run guard (agent-watch.ts): stall, repeat, request budget and safety ceiling stop the run by cancelling the
     // turn; a rescue hint is sent as the next prompt (an ACP turn cannot take a message while it runs).
     const prompt0 = agentPrompt(t, t.branch, this.s.baseCheck);
@@ -7323,9 +7372,9 @@ export class TaskInbox {
     const icon = endIcon(status);
     const body = endBody(t, status);
     // An Antigravity task's end is told by the freed-slot notification (slotFreed), one per slot.
-    if (t.runBy === "claude") this.d.notify(`${icon} Claude Code ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: endKind(status), phone: true, category: "bigTasks" });
-    else if (t.runBy === "opencode") this.d.notify(`${icon} OpenCode Go ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: endKind(status), phone: bigTask(t), category: bigTask(t) ? "bigTasks" : "smallTasks" });
-    else if (t.runBy !== "antigravity") this.d.notify(`${icon} ${t.id} ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: runEndKind(t, status), phone: bigTask(t), category: bigTask(t) ? "bigTasks" : "smallTasks" });
+    if (t.runBy === "claude") this.d.notify(`${icon} Claude Code ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, ref: progressRef(t.id), kind: endKind(status), phone: true, category: "bigTasks" });
+    else if (t.runBy === "opencode") this.d.notify(`${icon} OpenCode Go ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, ref: progressRef(t.id), kind: endKind(status), phone: bigTask(t), category: bigTask(t) ? "bigTasks" : "smallTasks" });
+    else if (t.runBy !== "antigravity") this.d.notify(`${icon} ${t.id} ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, ref: progressRef(t.id), kind: runEndKind(t, status), phone: bigTask(t), category: bigTask(t) ? "bigTasks" : "smallTasks" });
     this.rememberFail(t, status, this.now());
     await this.save();
     await this.retryLater(t);

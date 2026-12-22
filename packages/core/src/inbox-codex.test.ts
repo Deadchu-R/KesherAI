@@ -126,6 +126,11 @@ test("codex: off by default; on and signed in with ChatGPT it runs by itself on 
   const { codex, runs } = fakeCodex();
   let settings: Record<string, unknown> = {};
   const { inbox, notes } = inboxFor(repo, root, codex, {}, () => Date.now());
+  const live: string[] = [];
+  const ended: string[] = [];
+  const deps = (inbox as unknown as { d: TaskInboxDeps }).d;
+  deps.progress = (n) => void live.push(`${n.ref} ${n.title}`);
+  deps.progressEnd = (ref) => void ended.push(ref);
   // The settings are read on every call: the same inbox sees Codex turned on later.
   const real = inbox as unknown as { d: { settings: () => Record<string, unknown> } };
   const base = real.d.settings;
@@ -143,6 +148,8 @@ test("codex: off by default; on and signed in with ChatGPT it runs by itself on 
     assert.deepEqual([t.status, t.pushed, t.steps, t.modelUsed], ["done", true, 2, "Codex · gpt-5-codex · medium"]);
     assert.match(t.branch, /^codex\/c-20261214-01-/);
     assert.deepEqual(runs, [{ model: "gpt-5-codex", effort: "medium" }]);
+    assert.equal(live[0], `agy-${id} ◎ Codex: Add a clear button ${id}`, "a live progress note while it runs");
+    assert.deepEqual(ended, [`agy-${id}`], "cleared, unless the end note replaced it");
     assert.match(await sh(repo, "ls-remote", "origin", t.branch), /refs\/heads\/codex\//);
     await sh(repo, "fetch", "-q", "origin", t.branch);
     assert.match(await sh(repo, "log", "-1", "--format=%B", "FETCH_HEAD"), /run by Codex/);
