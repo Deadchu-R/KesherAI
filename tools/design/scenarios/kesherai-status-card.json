@@ -1,0 +1,222 @@
+{
+  "group": "מחשב · Computer",
+  "now": "2026-12-20T05:51:00Z",
+  "boards": [
+    {
+      "id": "KesherAIStatusCardYielded",
+      "title": "סטטוס KesherAI (כרטיס בצ'אט): VRAM שוחרר למשחק, \"משחק פעיל: Slay the Spire 2\", כפתור \"החזר מודלים\" בן 44 פיקסלים",
+      "titleEn": "KesherAI status (chat card): VRAM yielded to a game, \"Game active: Slay the Spire 2\", a 44 px \"Restore models\" button",
+      "route": "#/c/c341",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/light-profile",
+          "method": "GET",
+          "json": {
+            "on": true,
+            "enabled": true,
+            "apps": [
+              "Slay the Spire 2"
+            ],
+            "unloaded": [
+              "chat model",
+              "ComfyUI"
+            ],
+            "chatOnCpu": false,
+            "settings": {
+              "unloadGpu": true,
+              "keepCpuPool": true,
+              "pauseInbox": false,
+              "chatOnCpu": false,
+              "reloadWhenDone": false
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "KesherAIStatusCardFallback",
+      "title": "סטטוס KesherAI, מצב נסיגה: \"מצב נסיגה: צ'אט על המעבד\", ללא משחק פעיל, כפתור \"שחרר VRAM למשחק\"",
+      "titleEn": "KesherAI status, fallback: \"Fallback: chat on CPU\", no active game, a \"Yield VRAM to game\" button",
+      "route": "#/c/c341",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/light-profile",
+          "method": "GET",
+          "json": {
+            "on": false,
+            "enabled": false,
+            "apps": [],
+            "unloaded": [],
+            "chatOnCpu": true,
+            "waits": [
+              "cpu-models"
+            ],
+            "settings": {
+              "unloadGpu": false,
+              "keepCpuPool": true,
+              "pauseInbox": false,
+              "chatOnCpu": true,
+              "reloadWhenDone": false
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "KesherAIStatusCardIdle",
+      "title": "סטטוס KesherAI, מוכן: \"מוכן\", \"אין משחק פעיל\", כפתור רגיל \"שחרר VRAM למשחק\"; אין לוח ישן (מסך חדש)",
+      "titleEn": "KesherAI status, ready: \"Ready\", \"No game active\", a plain \"Yield VRAM to game\" button; no old board (new screen)",
+      "route": "#/c/c341",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/light-profile",
+          "method": "GET",
+          "json": {
+            "on": false,
+            "enabled": false,
+            "apps": [],
+            "unloaded": [],
+            "chatOnCpu": false,
+            "settings": {
+              "unloadGpu": true,
+              "keepCpuPool": true,
+              "pauseInbox": false,
+              "chatOnCpu": false,
+              "reloadWhenDone": false
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "KesherAIStatusCardLoading",
+      "title": "סטטוס KesherAI, טוען: שלד הכרטיס לפני שהמחשב ענה — \"טוען…\"",
+      "titleEn": "KesherAI status, loading: the card's skeleton before the PC answers — \"Loading…\"",
+      "route": "#/c/c341",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/light-profile",
+          "method": "GET",
+          "json": {
+            "on": true,
+            "enabled": true,
+            "apps": [
+              "Slay the Spire 2"
+            ],
+            "unloaded": [
+              "chat model"
+            ],
+            "settings": {
+              "unloadGpu": true,
+              "keepCpuPool": true,
+              "pauseInbox": false,
+              "chatOnCpu": false,
+              "reloadWhenDone": false
+            }
+          },
+          "delayMs": 30000
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card.status-loading"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "KesherAIStatusCardError",
+      "title": "סטטוס KesherAI, שגיאה: \"לא נטען\" עם הסיבה בכרטיס ו\"נסה שוב\"",
+      "titleEn": "KesherAI status, error: \"Could not load\" with the reason in the card and Retry",
+      "route": "#/c/c341",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/light-profile",
+          "method": "GET",
+          "json": {
+            "error": "ECONNREFUSED 127.0.0.1:8710"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card.status-error"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    }
+  ]
+}
