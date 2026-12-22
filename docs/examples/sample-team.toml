@@ -1,0 +1,49 @@
+[team]
+name = "sample-research-team"
+description = "Hub-and-spoke team (planner, specialists, critic) operating over a shared workspace."
+version = "0.1.0"
+max_subtasks = 3
+concurrency = 2
+max_revisions = 1
+
+[workspace]
+mode = "read-write"
+artifact_dir = "team-artifacts"
+
+[trace]
+enabled = true
+service_name = "kesher-sample-team"
+file = "traces/team-run.otlp.json"
+
+[trace.attributes]
+topology = "hub-and-spoke"
+
+[planner]
+id = "planner"
+label = "Hub Planner"
+instructions = """
+Break the user's request into small, independent subtasks and assign each
+subtask to the most suitable specialist.
+"""
+max_tokens = 400
+
+[[specialists]]
+id = "analyst"
+label = "Workspace Analyst"
+instructions = "Inspect shared workspace files and summarize key findings with file references."
+specialties = ["analysis", "docs", "requirements"]
+skills = ["cite-sources"]
+max_tokens = 600
+
+[[specialists]]
+id = "builder"
+label = "Solution Builder"
+instructions = "Propose concrete steps and write concise design artifacts into the shared workspace."
+specialties = ["code", "design", "implementation"]
+max_tokens = 800
+
+[critic]
+id = "critic"
+label = "Hub Critic"
+instructions = "Verify specialist reports against the request and shared workspace artifacts, then integrate the final answer."
+max_tokens = 800
