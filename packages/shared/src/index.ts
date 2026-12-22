@@ -145,6 +145,7 @@ export * from "./control-edit.js";
 export * from "./inbox-models.js";
 export * from "./task-steps.js";
 export * from "./time-estimates.js";
+export * from "./rough-work.js";
 export * from "./task-failure.js";
 export * from "./agent-board.js";
 export * from "./task-review.js";

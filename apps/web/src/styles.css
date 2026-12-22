@@ -6197,3 +6197,7 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .finding-gate-qs li { overflow-wrap: anywhere; }
 .finding-gate button { min-height: 44px; min-width: 44px; }
 @media (max-width: 640px) { .finding-gate .row { flex-wrap: wrap; } }
+
+/* Time left (TimeLeftCard.tsx). */
+.tinbox-timeleft { display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+details.tinbox-timeleft > summary { cursor: pointer; display: block; }

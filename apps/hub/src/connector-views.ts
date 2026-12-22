@@ -11,6 +11,8 @@
  * layout that works 390 px wide. A host without MCP Apps never loads these; the tools' text answers stand alone.
  */
 
+import { ROUGH_MARK, ROUGH_WORK } from "../../../packages/shared/src/rough-work.js";
+
 /** The MIME type of an MCP App view. */
 export const MCP_APP_MIME = "text/html;profile=mcp-app";
 
@@ -97,12 +99,15 @@ function boot(name,onResult){root=document.getElementById("app");
 
 /** The task board: rows with status chips and Run / Queue / Stop / Assign, which call kesher_task_action through the host. */
 const BOARD_JS = `
+var ROUGH=${JSON.stringify(ROUGH_WORK)},MARK=${JSON.stringify(ROUGH_MARK)};
 function refresh(){callTool("kesher_tasks",lastArgs).then(function(r){render(r.sc)},function(){})}
 function render(sc){var tasks=(sc.tasks||[]).slice().reverse();var wrap=h("main",{});
  wrap.appendChild(h("h1",{},T("משימות","Tasks"),sc.pc?h("small",{text:"· "+sc.pc+" · "+tasks.length}):null));
  if(!tasks.length)wrap.appendChild(h("div",{"class":"empty",text:sc.error||T("אין משימות כאן.","No tasks here.")}));
  if((sc.categoryEta||[]).length){var sets=h("div",{"class":"card"},h("div",{"class":"title",text:T("זמן שנותר לפי קטגוריה (הערכה)","Time left by category (estimate)")}));
-  sc.categoryEta.forEach(function(c){sets.appendChild(h("div",{"class":"mut",dir:"auto",text:c.category+" · "+c.open+T(" פתוחות"," open")+minText(c)}))});wrap.appendChild(sets)}
+  sc.categoryEta.forEach(function(c){sets.appendChild(h("div",{"class":"mut",dir:"auto",text:c.category+" · "+c.open+T(" פתוחות"," open")+minText(c)}))});
+  ROUGH.forEach(function(w){sets.appendChild(h("div",{dir:"auto",text:w.category+" · "+T(w.name.he,w.name.en)+" · ~"+w.hours+T(" שעות סוכן"," agent-hours")+" · "+T(MARK.he,MARK.en)}));
+   sets.appendChild(h("div",{"class":"mut",dir:"auto",text:T("בסיס: ","Basis: ")+T(w.basis.he,w.basis.en)+" ("+w.date+")"}))});wrap.appendChild(sets)}
  tasks.forEach(function(t){var status=h("div",{"class":"status"});
   var meta=[execName(t.executor),t.model,stepsText(t),t.queuePos?T("מקום "+t.queuePos+" בתור","#"+t.queuePos+" in line"):""].filter(Boolean).join(" · ");
   wrap.appendChild(h("div",{"class":"card"},h("div",{"class":"row"},chip(t.state),h("span",{"class":"title grow",text:t.title})),

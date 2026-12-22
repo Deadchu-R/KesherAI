@@ -12,6 +12,7 @@ import { etagMatches, lightTask, pageOf, searchGoalIds, summaryTask } from "../i
 import { InboxDeltas } from "../inbox-delta.js";
 import { cachedReading, SingleFlight } from "../single-flight.js";
 import { validBranchName } from "../task-inbox.js";
+import { inboxEta } from "../hub-connector.js";
 import { decisionRefusal } from "../task-review.js";
 import { rateWindow } from "../rate-window.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
@@ -85,7 +86,9 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     const research = promptOnlyRows(readerRows, new Set(tasks.map((t) => t.id)));
     const light = (t: (typeof tasks)[number]) => (full ? labelled(t) : summary ? summaryTask(labelled(t)) : lightTask(labelled(t)));
     const shape = (t: (typeof tasks)[number]) => (numbers.has(t.id) ? { ...light(t), researchNo: numbers.get(t.id)! } : light(t));
-    const head = { ...rest, ...(research.length ? { research } : {}), counts: inboxCounts(tasks, prompts), ...(page.paged ? { total: page.total, offset: Math.max(0, Math.floor(Number(req.query.offset)) || 0) } : {}) };
+    // Rounded to the minute, so polls within a minute get the same estimates (and the same ETag).
+    const eta = inboxEta(tasks, Math.floor(Date.now() / 60_000) * 60_000, readerRows.map((p) => ({ ...(p.ref ? { ref: p.ref } : {}), deep: p.deep === true })));
+    const head = { ...rest, eta, ...(research.length ? { research } : {}), counts: inboxCounts(tasks, prompts), ...(page.paged ? { total: page.total, offset: Math.max(0, Math.floor(Number(req.query.offset)) || 0) } : {}) };
     const ans = (summary ? summaryDeltas : deltas).answer(head, page.items.map(shape), since);
     if (ans.delta) return reply.header("cache-control", "no-store").type("application/json; charset=utf-8").send(ans.body);
     const etag = `W/"${full ? "f" : summary ? "s" : ""}${ans.rev}"`;

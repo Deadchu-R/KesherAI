@@ -183,3 +183,11 @@ test("a running task row has a collapsed 'Latest steps' box (closed, nothing loa
   assert.match(html, /<details class="small tinbox-live"><summary>[^<]+<\/summary><\/details>/);
   assert.doesNotMatch(render(createElement(QueueRow, { t: done, state: s, act, busy: false, onAssigned: () => undefined })), /tinbox-live/);
 });
+
+test("time left: each listed task, per category, and the rough rows marked as rough", () => {
+  const s = safeInboxSummary({ ...state([summaryTask(fullTask(1, "waiting", "local", undefined, true) as never)]), eta: { tasks: { t1: { estMinutes: 75, etaAt: NOW + 4_500_000 } }, categories: [{ category: "0a", open: 1, estMinutes: 75, etaAt: NOW + 4_500_000 }] } });
+  const html = render(createElement(TaskInboxPage, { initial: s }));
+  assert.match(html, /~1 שע׳ 15 דק׳/);
+  assert.match(html, /0a אוטונומיה/);
+  assert.match(html, /הערכה גסה/);
+});

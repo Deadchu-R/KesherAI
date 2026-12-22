@@ -12,7 +12,7 @@
  */
 import { numberedTitle, promptOnlyRows, researchNumbers, type PromptInfo } from "./research-prompt-rows.js";
 import { homedir, userInfo } from "node:os";
-import {
+import { ROUGH_WORK, ROUGH_MARK, type InboxEta,
   CONNECTOR_FILTER_STATES,
   CONNECTOR_LANE_OPS,
   CONNECTOR_LIMITS,
@@ -45,7 +45,7 @@ import {
   type InboxTaskView,
   type ProviderQuota,
 } from "@kesher/shared";
-import { etaOf } from "./task-eta.js";
+import { etaOf, type EtaInput } from "./task-eta.js";
 import { minutesText, agentAttentionOf, findOverlaps, EXPOSURE_LIMITS, exposureJobData, type ExposureJobView, type ConnectorReview } from "@kesher/shared";
 import { HELPER_ASKS, INBOX_APPROVALS } from "./agent-activity.js";
 import { hubInboxTask, type PendingApproval } from "./hub-client.js";
@@ -341,7 +341,7 @@ export class ConnectorDesk {
         const states = q.filter && q.filter !== "all" ? CONNECTOR_FILTER_STATES[q.filter] : undefined;
         const modes = (await this.deps.researchModes?.().catch(() => undefined)) ?? [];
         const overlaps = findOverlaps(reports.map(({ t }) => t));
-        const eta = etaOf(reports.map(({ r, t }) => ({ id: r.taskId, t, kind: kindOf(t, modes), ...(r.queuePos ? { queuePos: r.queuePos } : {}), ...(r.estSteps ? { estSteps: r.estSteps } : {}) })), at);
+        const eta = etaOf(etaInputs(reports, modes), at);
         const taskRows = reports.filter(({ r }) => (!states || states.includes(r.state)) && (!q.executor || r.executor === q.executor)).map(({ r, t }) => ({ ...rowOf(r, kindOf(t, modes), attentionOf(t, overlaps), eta.tasks.get(r.taskId)), updatedAt: updatedOf(t) })).filter((row) => !q.taskKind || row.kind === q.taskKind);
         const research = (await this.researchRows(reports)).filter((row) => (!states || states.includes(row.state as HubInboxState)) && (!q.executor || q.executor === row.executor) && (!q.taskKind || row.kind === q.taskKind));
         // Done researches first and open ones last, so the open ones are on page 1 (the newest).
@@ -357,7 +357,8 @@ export class ConnectorDesk {
         const open = rows.filter((row) => row.etaAt).length;
         const set = open ? ` These ${open} open task(s): ${minutesText(Math.max(1, Math.round((last - at) / 60_000)))} until the last one is done.` : "";
         const cats = eta.categories.map((c) => `${c.category}: ${c.open} open, ${minutesText(c.estMinutes)} left`).join("; ");
-        return { ok: true, tasks: rows.slice(Math.max(0, end - per), end), categoryEta: eta.categories, text: `${rows.length} task(s) match; page ${page} of ${pages}.${more}${set}${cats ? ` Time left by category (measured pace): ${cats}.` : ""}` };
+        const rough = ROUGH_WORK.map((w) => ` Not yet split into tasks, ${ROUGH_MARK.en} (${w.date}): category ${w.category}, ${w.name.en}: ~${w.hours} agent-hours; ${w.basis.en}.`).join("");
+        return { ok: true, tasks: rows.slice(Math.max(0, end - per), end), categoryEta: eta.categories, text: `${rows.length} task(s) match; page ${page} of ${pages}.${more}${set}${cats ? ` Time left by category (measured pace): ${cats}.` : ""}${rough}` };
       }
       case "task": {
         const research = (await this.researchRows(await this.reports(at))).find((r) => r.taskId === q.taskId);
@@ -365,7 +366,7 @@ export class ConnectorDesk {
         const found = (await this.reports(at)).find(({ r }) => r.taskId === q.taskId);
         if (!found) return { ok: false, text: "This PC has no task with that id (kesher_tasks lists them)." };
         const modes = (await this.deps.researchModes?.().catch(() => undefined)) ?? [];
-        const all = (await this.reports(at)).map(({ r, t }) => ({ id: r.taskId, t, kind: kindOf(t, modes), ...(r.queuePos ? { queuePos: r.queuePos } : {}), ...(r.estSteps ? { estSteps: r.estSteps } : {}) }));
+        const all = etaInputs(await this.reports(at), modes);
         const detail = detailOf(found.r, found.t, kindOf(found.t, modes), etaOf(all, at).tasks.get(found.r.taskId));
         const review = await this.reviewOf(found.t.id);
         return { ok: true, task: review ? { ...detail, review } : detail };
@@ -578,15 +579,7 @@ export class ConnectorDesk {
   private async reports(at: number): Promise<Array<{ r: HubInboxTask; t: InboxTaskView }>> {
     const numbers = researchNumbers((await this.deps.promptRows?.().catch(() => undefined)) ?? []);
     const tasks = ((await this.deps.inboxTasks?.()) ?? []).map((t) => (numbers.has(t.id) ? { ...t, title: numberedTitle(t.title || t.id, numbers.get(t.id)) } : t));
-    let place = 0;
-    return tasks.flatMap((t) => {
-      const base = hubInboxTask(asReported(t), at);
-      if (!base) return [];
-      const waits = base.state === "waiting" || base.state === "waiting-run";
-      // The place in the line by category order (the PC's `order.rank`, Roee 18.12), not the list's order.
-      const r = waits ? hubInboxTask(asReported(t), at, { queuePos: t.order?.rank ?? ++place }) ?? base : base;
-      return [{ r, t }];
-    });
+    return reportedOf(tasks, at);
   }
 
   /**
@@ -625,6 +618,36 @@ export class ConnectorDesk {
 /** A task from the hub is listed too here (the hub page leaves those out because it sent them; the connector did not). */
 function asReported(t: InboxTaskView): InboxTaskView {
   return t.from === "hub" ? { ...t, from: "claude" } : t;
+}
+
+/** Each inbox task with its report to the hub; a waiting one gets its place in the line. */
+function reportedOf(tasks: readonly InboxTaskView[], at: number): Array<{ r: HubInboxTask; t: InboxTaskView }> {
+  let place = 0;
+  return tasks.flatMap((t) => {
+    const base = hubInboxTask(asReported(t), at);
+    if (!base) return [];
+    const waits = base.state === "waiting" || base.state === "waiting-run";
+    // The place in the line by category order (the PC's `order.rank`, Roee 18.12), not the list's order.
+    const r = waits ? hubInboxTask(asReported(t), at, { queuePos: t.order?.rank ?? ++place }) ?? base : base;
+    return [{ r, t }];
+  });
+}
+
+/** What the estimate reads of the reported tasks. */
+function etaInputs(reports: ReadonlyArray<{ r: HubInboxTask; t: InboxTaskView }>, modes: ReadonlyArray<{ ref?: string; deep: boolean }>): EtaInput[] {
+  return reports.map(({ r, t }) => ({ id: r.taskId, t, kind: kindOf(t, modes), ...(r.queuePos ? { queuePos: r.queuePos } : {}), ...(r.estSteps ? { estSteps: r.estSteps } : {}) }));
+}
+
+/**
+ * The computer's task list estimates: the same numbers the connector and the phone page show.
+ *
+ * @param tasks - The inbox's whole tasks.
+ * @param at - Now (ms).
+ * @param modes - The research prompts (inbox link, mode).
+ */
+export function inboxEta(tasks: readonly InboxTaskView[], at: number, modes: ReadonlyArray<{ ref?: string; deep: boolean }> = []): InboxEta {
+  const eta = etaOf(etaInputs(reportedOf(tasks, at), modes), at);
+  return { tasks: Object.fromEntries([...eta.tasks].map(([id, e]) => [id, { estMinutes: e.estMinutes, etaAt: e.etaAt }])), categories: eta.categories };
 }
 
 /** Whether only the user may allow this card (a dangerous command, screen control). */

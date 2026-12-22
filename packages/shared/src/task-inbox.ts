@@ -4,6 +4,7 @@
  * names, checks the work itself and returns it as a branch for Claude to review. These are the shapes the server
  * sends to the page (`GET /api/task-inbox`), shared so the page and the server agree.
  */
+import type { CategoryEstimate } from "./time-estimates.js";
 import type { InboxModel } from "./inbox-models.js";
 import type { AgentLabel } from "./agent-label.js";
 import { freeTierTrains } from "./training-risk.js";
@@ -1568,6 +1569,14 @@ export interface InboxSummaryState extends Omit<InboxState, "tasks"> {
   tasks: InboxTaskSummary[];
   /** Gemini reader prompts that have no inbox task, listed with the tasks (waiting, running, and the newest done). */
   research?: InboxResearchRow[];
+  /** Measured time estimates (core task-eta.ts): per open task, and the time left per category. An older PC sends none. */
+  eta?: InboxEta;
+}
+
+/** The time estimates the task list carries. */
+export interface InboxEta {
+  tasks: Record<string, { estMinutes: number; etaAt: number }>;
+  categories: CategoryEstimate[];
 }
 
 /** Where a Gemini research stands in the task lists: not sent yet, sent (or scheduled), report saved. */

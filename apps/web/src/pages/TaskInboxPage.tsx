@@ -42,6 +42,7 @@ import { clipboardWrite } from "../clipboard";
 import { RefreshNow } from "../RefreshNow";
 import { WindowedRows } from "../ShowMoreRows";
 import { ProviderUsage } from "../ProviderUsage";
+import { etaText, TimeLeftCard } from "./TimeLeftCard";
 import { QuestionBox } from "../QuestionBox";
 import { barView } from "../provider-usage";
 import type { ProviderQuota } from "@kesher/shared";
@@ -592,6 +593,8 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
 
       {!prov && !cat && sens === "all" && <ResearchRows rows={(s.research ?? []).filter((r) => (searching ? matchesQuery(`${r.title} research מחקר Gemini`, dq) : filter === "all" || (filter === "open" ? r.state !== "done" : filter === "ended" ? r.state === "done" : filter === r.state)))} />}
 
+      {s.eta && <TimeLeftCard eta={s.eta} ids={shown.map((t) => t.id)} />}
+
       <div className="card tinbox-table">
         <div className="tinbox-row tinbox-th small muted">
           <span>#</span><span>{L("משימה", "Task")}</span><span>{L("מבצע", "Executor")}</span><span>{L("מצב", "State")}</span><span>{L("ענף", "Branch")}</span><span />
@@ -599,7 +602,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
         {!shown.length && <p className="muted tinbox-empty">{searching ? L("לא נמצאה משימה כזו.", "No task matches.") : s.tasks.length ? L("אין משימות כאן.", "No tasks here.") : L("עוד אין משימות. Claude כותב אותן לענף kesher-inbox, או הוסיפו אחת כאן.", "No tasks yet. Claude writes them to the kesher-inbox branch, or add one here.")}</p>}
         {/* A row that still throws shows a small card with "Try again" here, and the rest of the page keeps working. */}
         <PageBoundary page="task-inbox:rows" compact>
-          <WindowedRows items={shown} resetKey={`${filter}|${prov}|${cat}|${sens}|${dq}`} moreClassName="tinbox-more" render={(t) => <QueueRow key={t.id} t={t} run={runs.get(t.id)} state={s} act={act} busy={busy} onAssigned={load} busyRun={busyRun === t.id} starting={startingNow(t)} clearBusy={clearBusyRun} />} />
+          <WindowedRows items={shown} resetKey={`${filter}|${prov}|${cat}|${sens}|${dq}`} moreClassName="tinbox-more" render={(t) => <QueueRow key={t.id} t={t} estMinutes={s.eta?.tasks[t.id]?.estMinutes} etaAt={s.eta?.tasks[t.id]?.etaAt} run={runs.get(t.id)} state={s} act={act} busy={busy} onAssigned={load} busyRun={busyRun === t.id} starting={startingNow(t)} clearBusy={clearBusyRun} />} />
         </PageBoundary>
       </div>
 
@@ -828,7 +831,7 @@ function ResearchRows({ rows }: { rows: InboxResearchRow[] }) {
   );
 }
 
-export const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAssigned, busyRun, starting: _starting, clearBusy }: { t: InboxTaskSummary; run?: RunView | undefined; state: InboxSummaryState; act: Act; busy: boolean; onAssigned: () => void; busyRun?: boolean; starting?: boolean; clearBusy?: () => void }) {
+export const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAssigned, busyRun, starting: _starting, clearBusy, estMinutes, etaAt }: { estMinutes?: number | undefined; etaAt?: number | undefined; t: InboxTaskSummary; run?: RunView | undefined; state: InboxSummaryState; act: Act; busy: boolean; onAssigned: () => void; busyRun?: boolean; starting?: boolean; clearBusy?: () => void }) {
   const st = statusChip(t);
   const ex = executorChip(t.runBy, t.kind);
   const open = () => (location.hash = `#/task-inbox/${t.id}`);
@@ -843,6 +846,7 @@ export const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAss
       <div className="tinbox-title">
         <RankBadge t={t} />{t.researchNo !== undefined && <span className="tinbox-chip" dir="ltr">#{t.researchNo}</span>} <button type="button" className="link" onClick={open} dir="auto">{t.label?.name || t.title}</button> <CategoryChip t={t} onDone={onAssigned} /> <SensitivityChip t={t} />
         {t.label?.name && <div className="small muted alab-sub" dir="auto">{t.title}</div>}
+        {estMinutes !== undefined && etaAt !== undefined && <div className="small muted tinbox-eta">{etaText(estMinutes, etaAt)}</div>}
         {orderLine(t.order, getLocale() === "he") && <div className="small muted tinbox-order" dir="auto">{orderLine(t.order, getLocale() === "he")}</div>}
         {t.label?.note && <div className="small alab-note" dir="auto">📝 {t.label.note}</div>}
         <div className="small tinbox-from">{L("מאת", "From")} {fromName(t.from)}{t.source ? ` · ${L("מקור", "Source")}: ${t.source.replace(/^docs\/research\//, "").replace(/\.md$/, "")}` : ""}</div>
@@ -879,7 +883,7 @@ export const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAss
       </span>
     </div>
   );
-}, (a, b) => a.t === b.t && a.run === b.run && a.act === b.act && a.busy === b.busy && a.onAssigned === b.onAssigned && a.busyRun === b.busyRun && a.starting === b.starting && a.clearBusy === b.clearBusy
+}, (a, b) => a.t === b.t && a.run === b.run && a.act === b.act && a.busy === b.busy && a.onAssigned === b.onAssigned && a.busyRun === b.busyRun && a.starting === b.starting && a.clearBusy === b.clearBusy && a.estMinutes === b.estMinutes && a.etaAt === b.etaAt
   // The state is a new object whenever any task changes: a row looks only at what it shows from it.
   && a.state.runHere === b.state.runHere && a.state.models === b.state.models && a.state.settings.dispatch === b.state.settings.dispatch);
 
