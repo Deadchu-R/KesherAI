@@ -268,6 +268,23 @@ function MovedLine({ t }: { t: InboxTaskSummary }) {
 }
 
 /**
+ * "Ran on Antigravity" with one-click fallbacks (API = OpenCode Go, or the local model) for an Antigravity task that
+ * hit a limit or was put off for quota, so it need not wait for Antigravity.
+ */
+function BackendFallback({ t, state, act, busy }: { t: InboxTaskSummary; state: InboxSummaryState; act: Act; busy: boolean }) {
+  const limited = t.runBy === "antigravity" && (t.status === "deferred-quota" || !!t.quotaAskAt || (t.status === "failed" && !!t.lastFail));
+  if (!limited) return null;
+  const move = (to: "opencode" | "local") => void act(`/api/task-inbox/tasks/${encodeURIComponent(t.id)}/reassign`, { to });
+  return (
+    <div className="row wrap small" role="group" aria-label={L("מעבר לגיבוי", "Fallback backend")}>
+      <span className="grow warn" dir="auto">✦ {L("Antigravity הגיע למגבלה או מושבת. עבור לגיבוי:", "Antigravity hit a limit or is off. Switch backend:")}</span>
+      {state.opencode?.ready && state.settings.opencode?.enabled && <button type="button" disabled={busy} onClick={() => move("opencode")}>{L("◈ API (OpenCode Go)", "◈ API (OpenCode Go)")}</button>}
+      <button type="button" disabled={busy} onClick={() => move("local")}>{L("◆ מודל מקומי", "◆ Local model")}</button>
+    </div>
+  );
+}
+
+/**
  * The relay chain of a task handed between agents (task-handoff.ts): "GhostCLI (partial: 3 files) → OpenCode Go free
  * (finished)", with the run going on now at the end. Nothing when there was no handoff. Its direction follows the
  * language, not the first word (an executor's Latin name would turn a Hebrew line left to right).
@@ -998,6 +1015,7 @@ export function TaskPage({ id, state, act, busy, run, initial }: { id: string; s
         {t.status !== "declined" && t.status !== "skipped" && <AssignPicker id={t.id} current={assignOfExecutor(t.runBy, t.model)} {...modelProp(t, state)} {...onlyProp(t)} />}
       </div>
       <MovedLine t={t} />
+      <BackendFallback t={t} state={state} act={act} busy={busy} />
       {attempts.length > 0 && (
         <section>
           <h3>{L("ניסיונות ביצוע", "Task attempts")}</h3>
