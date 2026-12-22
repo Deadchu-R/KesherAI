@@ -14,6 +14,26 @@ export function isCodexModel(x) {
     return /^[a-z][\w.:-]{1,60}$/i.test(x);
 }
 /**
+ * A task's model field split into the two choices the task page shows (the parts codexRunChoice reads).
+ *
+ * @param pick - The task's model field.
+ * @returns The model and effort the task chose itself; "" = it leaves that one to the settings.
+ */
+export function codexPickParts(pick) {
+    const m = /^([^@]*)(?:@(low|medium|high))?$/.exec((pick ?? "").trim());
+    return { model: m?.[1] && isCodexModel(m[1]) ? m[1] : "", effort: m?.[2] ?? "" };
+}
+/**
+ * The task's model field for a model and effort chosen on the task page.
+ *
+ * @param model - A Codex model id, or "" for the settings' model.
+ * @param effort - A reasoning level, or "" for the settings' level.
+ * @returns `<model>`, `<model>@<effort>`, `@<effort>` or "" (both from the settings).
+ */
+export function codexPickText(model, effort) {
+    return effort ? `${model}@${effort}` : model;
+}
+/**
  * A task's own Codex choice (the task's model field): `<model>`, `<model>@<effort>` or `@<effort>`; the settings fill
  * what it leaves out. Anything else (another provider's model name) is ignored.
  *
