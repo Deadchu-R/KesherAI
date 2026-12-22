@@ -1234,6 +1234,7 @@ Total: 13 lines (S 4, M 7, L 2). Rough cost for all of B: 400-500k tokens.
 
 ## Backlog 13 – Editors and media
 - ⬜ Picture editor to Photoshop and Affinity level: layers, masks, AI tools (research first) not built
+  - ✅ X-4 (r-20261221-88): Picture undo and redo share unchanged 64×64 pixel tiles across history states for layers, layer masks and group masks. The 30-state test keeps 40.45 MiB of pixel buffers for ten 1024×1024 layers with one tile edited per step (full snapshots: 1,200 MiB). Typecheck, lint and 31 focused tests passed. The full suite returned failures. Left: verify undo and redo in the running editor on desktop and phone.
   - ✅ (1.12) research sync: Gemini reports saved on the PC go to `docs/research/gemini/` by themselves (scrubbed, one batch per 30 min, nothing when nothing is new): `research-sync.ts`, wired in `inbox-runner.ts` (`syncGeminiReports`), test `research-sync.test.ts`.
   - ✅ (1.12) live adjustment layers (brightness, contrast, saturation, hue, B&W, sepia, invert, blur; levels in the engine, no panel yet): `adjust.js`, compose() in editor.js, saved in the project file, undo; test `image-adjust.test.ts`, board ImageAdjustmentLayer. Left from r-20261130-76: WebGL2 tile compositor + `.kesherimg`, curves/HSL, blend-mode set.
   - ✅ (6.12) curves (S-curve), shadows (lift) and highlights (recover) as live adjustment layers and as Apply: `toneLut` in `plugins/image-editor/ui/adjust.js`, options in editor.html, Hebrew names, test `image-adjust.test.ts`. Left: free-drawn curve points, HSL, WebGL2 compositor.
