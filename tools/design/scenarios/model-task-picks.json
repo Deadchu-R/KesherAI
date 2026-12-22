@@ -175,8 +175,8 @@
     },
     {
       "id": "ModelTeamCheck",
-      "title": "מודלים: \"בדיקת צוות\" דלוק — מתכנן, מודל ומבקר; בחירת מבקר (אותו מודל / משפחה אחרת), תקציב טוקנים (800 / 1500 / 3000)",
-      "titleEn": "Models: \"Team check\" on: planner, model and critic; critic choice (same model / another family), token budget (800 / 1500 / 3000)",
+      "title": "מודלים: \"מי מבקר את התשובה\" כרשימת שורות (44 פיקסל): סימון, שם, תג תפקיד ומצב (● מוכן); במקום שני כפתורים. אחריה תקציב טוקנים",
+      "titleEn": "Models: \"Who checks the answer\" as a checklist (44 px rows): check mark, name, role tag and status (● Ready), replacing two buttons; token budget below",
       "route": "#/models",
       "viewports": [
         "phone",
@@ -275,7 +275,7 @@
           }
         },
         {
-          "wait": ".task-picks"
+          "wait": ".team-check-row"
         }
       ]
     },
