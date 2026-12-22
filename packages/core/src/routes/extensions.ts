@@ -50,6 +50,12 @@ export async function extensionRoutes(app: FastifyInstance, s: KesherServices): 
     if (!Buffer.isBuffer(req.body)) return reply.code(400).send({ error: "Send the .mcpb file." });
     return guarded(reply, async () => ({ extension: await s.extensions.install(new Uint8Array(req.body)) }));
   });
+  // The pre-install permission audit: what the file would run and ask for; nothing is written or started.
+  app.post<{ Body: Buffer }>("/api/extensions/audit", async (req, reply) => {
+    if (refuse(req)) return reply.code(403).send({ error: localOnly });
+    if (!Buffer.isBuffer(req.body)) return reply.code(400).send({ error: "Send the .mcpb file." });
+    return guarded(reply, async () => ({ audit: await s.extensions.audit(new Uint8Array(req.body)) }));
+  });
 
   app.put<{ Params: { id: string }; Body: { values?: Record<string, unknown> } }>("/api/extensions/:id/config", async (req, reply) => {
     if (refuse(req)) return reply.code(403).send({ error: localOnly });
