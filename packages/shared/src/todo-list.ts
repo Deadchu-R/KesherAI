@@ -18,6 +18,8 @@ export interface TodoItem {
   state: TodoState;
   /** The step while it runs ("Writing the tests"), shown instead of the title when it is in progress. */
   activeForm?: string;
+  /** The criterion and observed result used to verify a completed step. */
+  verification?: { criterion: string; result: string };
 }
 
 /** The most steps a list keeps (a longer list is cut; weak local models wrote 30-line lists). */
@@ -53,12 +55,15 @@ export type TodoApply = { items: TodoItem[] } | { error: string };
  * `items` first, then `set`.
  *
  * @param prev - The list before the call (empty when there is none).
- * @param input - The call's arguments: `{ items?: [{ id?, title, state, activeForm? }], set?: [{ id, state }] }`.
+ * @param input - The call's arguments. A new `done` state needs `verification: { criterion, result, passed: true }`.
  *   `content` and `status` are taken for `title` and `state` too.
+ * @param lang - Language for verification errors shown in the chat.
+ * @param canReplaceActive - Allow a new user turn to replace the old plan with `items`.
  * @returns The new list (the old one is not changed), or an error naming what to fix.
  */
-export function applyTodo(prev: readonly TodoItem[], input: Record<string, unknown>): TodoApply {
+export function applyTodo(prev: readonly TodoItem[], input: Record<string, unknown>, lang: "en" | "he" = "en", canReplaceActive = false): TodoApply {
   let items = prev.map((i) => ({ ...i }));
+  const checks = new Map<TodoItem, unknown>();
   if (input.items !== undefined) {
     if (!Array.isArray(input.items)) return { error: 'todo: "items" must be a list of steps.' };
     const used = new Set<string>();
@@ -71,7 +76,9 @@ export function applyTodo(prev: readonly TodoItem[], input: Record<string, unkno
       if (used.has(id)) id = `${id}-${n + 1}`;
       used.add(id);
       const active = text(r.activeForm);
-      items.push({ id, title, state: todoState(r.state ?? r.status) ?? "pending", ...(active && active !== title ? { activeForm: active } : {}) });
+      const item = { id, title, state: todoState(r.state ?? r.status) ?? "pending", ...(active && active !== title ? { activeForm: active } : {}) };
+      items.push(item);
+      checks.set(item, r.verification);
     }
   }
   if (input.set !== undefined) {
@@ -84,9 +91,45 @@ export function applyTodo(prev: readonly TodoItem[], input: Record<string, unkno
       if (!item) return { error: `todo: there is no step "${id}". Steps: ${items.map((i) => i.id).join(", ") || "(none yet: send items)"}.` };
       if (!state) return { error: `todo: step "${id}" needs a state: pending, in_progress or done.` };
       item.state = state;
+      checks.set(item, r.verification);
     }
   }
   if (input.items === undefined && input.set === undefined) return { error: 'todo needs "items" (the whole list) or "set" (state changes by id).' };
+  const newlyDone: TodoItem[] = [];
+  for (const item of items) {
+    if (item.state !== "done") {
+      delete item.verification;
+      continue;
+    }
+    const previous = prev.find((step) => step.id === item.id && step.title === item.title);
+    if (previous?.state === "done") {
+      if (previous.verification) item.verification = previous.verification;
+      continue;
+    }
+    const raw = checks.get(item);
+    const check = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+    const criterion = text(check.criterion);
+    const result = text(check.result);
+    if (check.passed !== true || !criterion || !result) {
+      return { error: lang === "he"
+        ? `כדי לסמן את השלב „${item.title}” כהושלם, יש לבדוק את התוצר ולשלוח ב-verification את הקריטריון (criterion), את התוצאה שנצפתה (result) ואת passed: true.`
+        : `To complete "${item.title}", check its output and send verification with the criterion, observed result, and passed: true.` };
+    }
+    item.verification = { criterion, result };
+    newlyDone.push(item);
+  }
+  const matching = (step: TodoItem) => items.find((item) => item.id === step.id && item.title === step.title);
+  const active = items.filter((item) => item.state === "in_progress");
+  const blocked = !(canReplaceActive && input.items !== undefined) && prev.some((step) => {
+    if (step.state !== "in_progress") return false;
+    const updated = matching(step);
+    return updated?.state !== "done" && (updated?.state !== "in_progress" || newlyDone.length > 0);
+  });
+  if (active.length > 1 || blocked) {
+    return { error: lang === "he"
+      ? "יש לבדוק את תוצאת השלב הפעיל ולסמן אותו כהושלם לפני שמחליפים אותו או מתחילים שלב נוסף."
+      : "Verify and complete the active step before replacing it or starting another step." };
+  }
   return { items };
 }
 
@@ -130,15 +173,22 @@ export function latestTodo(events: readonly { type: string; items?: unknown }[])
  * What the `todo` tool answers the model: the list as it now stands, short, and what to do next.
  *
  * @param items - The new list.
+ * @param lang - Language for the tool result shown in the chat.
  * @returns One or two lines.
  */
-export function todoReply(items: readonly TodoItem[]): string {
-  if (!items.length) return "The list is cleared.";
+export function todoReply(items: readonly TodoItem[], lang: "en" | "he" = "en"): string {
+  if (!items.length) return lang === "he" ? "הרשימה נוקתה." : "The list is cleared.";
   const p = todoProgress(items);
   const mark = (i: TodoItem) => (i.state === "done" ? "[x]" : i.state === "in_progress" ? "[>]" : "[ ]");
   const list = items.map((i) => `${mark(i)} ${i.id}. ${i.title}`).join("\n");
+  if (lang === "he") {
+    const next = p.finished ? "כל השלבים הושלמו. אפשר לסכם בקצרה."
+      : p.current ? `שלב ${p.current.id} בביצוע. יש לבדוק שהתוצר עומד בקריטריון ולדווח על התוצאה לפני סימון השלב כהושלם.`
+        : "יש לסמן את השלב הבא כשלב בביצוע לפני שמתחילים בו.";
+    return `${p.done}/${p.total} הושלמו.\n${list}\n${next}`;
+  }
   const next = p.finished ? "All steps are done: give the user a short summary."
-    : p.current ? `Now: ${p.current.id}. Mark it done as soon as it is finished.`
+    : p.current ? `Now: ${p.current.id}. Check its output against a criterion and report the result before marking it done.`
     : "Mark the next step in_progress before you start it.";
   return `${p.done}/${p.total} done.\n${list}\n${next}`;
 }

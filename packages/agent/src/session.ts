@@ -2563,10 +2563,13 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
 
     // The live task list: the whole list goes into a `todo` event (saved with the chat), which the page draws as a card.
     if (call.name === TODO_TOOL) {
-      const r = applyTodo(latestTodo(this.events) ?? [], call.arguments);
+      const previous = this.events.findLast((event) => event.type === "todo");
+      const user = this.events.findLast((event) => event.type === "user");
+      const lang = chatContextLanguage(this.askedLately().at(-1) ?? "").includes("reply in Hebrew") ? "he" : "en";
+      const r = applyTodo(previous?.items ?? [], call.arguments, lang, !!previous && !!user && user.seq > previous.seq);
       if ("error" in r) return fail(r.error);
       this.push({ type: "todo", callId: call.id, items: r.items });
-      const output = todoReply(r.items);
+      const output = todoReply(r.items, lang);
       this.push({ type: "tool_result", callId: call.id, name: call.name, ok: true, output });
       return output;
     }

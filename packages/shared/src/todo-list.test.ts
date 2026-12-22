@@ -36,13 +36,45 @@ test("items: a repeated id gets its position, the list is cut to the most steps,
 
 test("set changes states by id without touching the old list; unknown ids and states are refused", () => {
   const prev = list(applyTodo([], { items: [{ title: "a" }, { title: "b" }] }));
-  const next = list(applyTodo(prev, { set: [{ id: "1", state: "done" }, { id: "2", status: "in_progress" }] }));
+  const verification = { criterion: "The file exists", result: "Found the file", passed: true };
+  const next = list(applyTodo(prev, { set: [{ id: "1", state: "done", verification }, { id: "2", status: "in_progress" }] }));
   assert.deepEqual(next.map((i) => i.state), ["done", "in_progress"]);
   assert.equal(prev[0]!.state, "pending", "the old list is not changed");
-  assert.deepEqual(list(applyTodo(prev, { set: { id: "2", state: "completed" } })).map((i) => i.state), ["pending", "done"]);
+  assert.deepEqual(list(applyTodo(prev, { set: { id: "2", state: "completed", verification } })).map((i) => i.state), ["pending", "done"]);
   assert.match((applyTodo(prev, { set: [{ id: "9", state: "done" }] }) as { error: string }).error, /no step "9"\. Steps: 1, 2/);
   assert.match((applyTodo(prev, { set: [{ id: "1", state: "later" }] }) as { error: string }).error, /needs a state/);
   assert.match((applyTodo(prev, {}) as { error: string }).error, /needs "items"/);
+});
+
+test("completion requires a passing check, including when replacing the list", () => {
+  const verification = { criterion: "Tests pass", result: "All 12 tests passed", passed: true };
+  const item = { id: "tests", title: "Run tests", state: "done" };
+  for (const check of [undefined, { ...verification, result: " " }, { ...verification, passed: false }]) {
+    assert.deepEqual(applyTodo([], { items: [{ ...item, verification: check }] }), {
+      error: 'To complete "Run tests", check its output and send verification with the criterion, observed result, and passed: true.',
+    });
+  }
+  assert.match((applyTodo([], { items: [item] }, "he") as { error: string }).error, /יש לבדוק את התוצר/);
+  const completed = list(applyTodo([], { items: [{ ...item, verification }] }));
+  assert.deepEqual(completed[0]?.verification, { criterion: verification.criterion, result: verification.result });
+  assert.deepEqual(list(applyTodo(completed, { items: [item] })), completed);
+  assert.deepEqual(list(applyTodo(completed, { set: { id: item.id, state: "pending" } })), [{ ...item, state: "pending" }]);
+  assert.deepEqual(list(applyTodo([{ ...item, state: "done" }], { items: [item] })), [item], "older completed steps still load");
+});
+
+test("the active step must pass verification before the checklist advances", () => {
+  const prev = list(applyTodo([], { items: [{ title: "Write report", state: "in_progress" }, { title: "Publish report" }] }));
+  const advance = { id: "2", state: "in_progress" };
+  const verification = { criterion: "Report has a summary", result: "Found the summary", passed: true };
+  assert.ok("error" in applyTodo(prev, { set: [advance] }));
+  assert.ok("error" in applyTodo(prev, { set: [{ id: "2", state: "done", verification }] }));
+  assert.ok("error" in applyTodo(prev, { items: [{ title: "Publish report", state: "in_progress" }] }));
+  assert.ok("error" in applyTodo(prev, { items: [] }));
+  assert.ok("error" in applyTodo(prev, { set: [{ id: "1", state: "done" }, advance] }));
+  assert.deepEqual(prev.map((item) => item.state), ["in_progress", "pending"]);
+  const next = list(applyTodo(prev, { set: [{ id: "1", state: "done", verification }, advance] }));
+  assert.deepEqual(next.map((item) => item.state), ["done", "in_progress"]);
+  assert.deepEqual(list(applyTodo(prev, { items: [] }, "en", true)), []);
 });
 
 test("items: [] clears the list", () => {

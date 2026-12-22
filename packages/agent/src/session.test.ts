@@ -1190,7 +1190,10 @@ test("a turn cut off at the token limit gets one nudge to answer briefly, and it
 test("todo: offered with tools that do work, keeps the list in a saved event, and set marks steps", async () => {
   const { session, seen } = await makeSession([
     { calls: [{ name: "todo", arguments: { items: [{ title: "Write a.txt", state: "in_progress" }, { title: "Check it" }] } }] },
-    { calls: [{ name: "todo", arguments: { set: [{ id: "1", state: "done" }, { id: "2", state: "in_progress" }] } }] },
+    { calls: [{ name: "todo", arguments: { set: [
+      { id: "1", state: "done", verification: { criterion: "a.txt exists", result: "a.txt is present", passed: true } },
+      { id: "2", state: "in_progress" },
+    ] } }] },
     { calls: [{ name: "todo", arguments: { set: [{ id: "7", state: "done" }] } }] },
     { text: "Done." },
   ]);
@@ -1279,6 +1282,25 @@ test("done-gate: a final answer with open todo steps is sent back once; tool res
   assert.equal(seen.length, 4, "one nudge, then the second final answer stands");
   assert.match(JSON.stringify(seen[2]!.messages.filter((m) => m.role === "tool").at(-1)), /Open steps: 2\/2 — Write a\.txt; Check it/);
   assert.match(JSON.stringify(seen[3]!.messages.at(-1)), /These steps are still open: 1\. Write a\.txt; 2\. Check it/);
+});
+
+test("todo verification blocks progression even with short answers off", async () => {
+  const { model, seen } = scripted([
+    { calls: [{ name: "todo", arguments: { items: [{ title: "Draft report", state: "in_progress" }, { title: "Share report" }] } }] },
+    { calls: [{ name: "todo", arguments: { set: [{ id: "1", state: "done" }, { id: "2", state: "in_progress" }] } }] },
+    { calls: [{ name: "todo", arguments: { set: [
+      { id: "1", state: "done", verification: { criterion: "Summary is present", result: "Read the summary", passed: true } },
+      { id: "2", state: "in_progress" },
+    ] } }] },
+    { text: "The report was drafted and checked." },
+  ]);
+  const session = new AgentSession({ id: "s", modelId: "m", model, mode: "auto", tools: [...CODE_TOOLS], systemPrompt: "sys" });
+  session.send("Draft and share the report.");
+  await waitFor(session, (e) => e.type === "status" && e.status === "idle");
+  assert.match(JSON.stringify(seen[2]!.messages.at(-1)), /To complete.*check its output/);
+  const updates = session.events.filter((e) => e.type === "todo");
+  assert.deepEqual(updates.map((e) => e.items.map((item) => item.state)), [["in_progress", "pending"], ["done", "in_progress"]]);
+  assert.deepEqual(updates[1]?.items[0]?.verification, { criterion: "Summary is present", result: "Read the summary" });
 });
 
 test("done-gate: off without the setting", async () => {

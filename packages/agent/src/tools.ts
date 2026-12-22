@@ -681,6 +681,16 @@ export const presentPlanSpec: ToolSpec = {
 /** Name of the special tool through which the agent keeps the chat's live task list. */
 export const TODO_TOOL = "todo";
 
+const todoVerification = {
+  type: "object",
+  properties: {
+    criterion: { type: "string", description: "What the output had to satisfy." },
+    result: { type: "string", description: "What you observed when you checked the output." },
+    passed: { type: "boolean", description: "True when the observed result meets the criterion." },
+  },
+  required: ["criterion", "result", "passed"],
+};
+
 /** Spec of the todo tool; the session handles it itself (todo-list.ts in @kesher/shared has the rules). */
 export const todoSpec: ToolSpec = {
   name: TODO_TOOL,
@@ -698,6 +708,7 @@ export const todoSpec: ToolSpec = {
             title: { type: "string", description: "The step, e.g. Write the tests." },
             state: { type: "string", enum: ["pending", "in_progress", "done"] },
             activeForm: { type: "string", description: "The step while it runs, e.g. Writing the tests." },
+            verification: todoVerification,
           },
           required: ["title"],
         },
@@ -705,7 +716,7 @@ export const todoSpec: ToolSpec = {
       set: {
         type: "array",
         description: "State changes of steps already in the list.",
-        items: { type: "object", properties: { id: { type: "string" }, state: { type: "string", enum: ["pending", "in_progress", "done"] } }, required: ["id", "state"] },
+        items: { type: "object", properties: { id: { type: "string" }, state: { type: "string", enum: ["pending", "in_progress", "done"] }, verification: todoVerification }, required: ["id", "state"] },
       },
     },
   },
