@@ -1146,6 +1146,7 @@ Total: 13 lines (S 4, M 7, L 2). Rough cost for all of B: 400-500k tokens.
     ✅ design board for the code tab: WorkspaceCode (1d4aa22); note: design-scenarios.test fails on two titles over 160 characters in editors.json and remote-viewer-controls.json (not from this change).
 - ✅ Draw on a screenshot from the phone and send it as a change request to the engine (Annotator.tsx) (fadc4d4)
 - ✅ Play a web build on the phone (Unity and Godot Web; Unreal shows why not): packages/core/src/web-builds.ts, routes/game-web.ts, apps/web/src/engine/WebPlay.tsx, tools/design/scenarios/games-web-play.json
+- GE-21 web build automation: done = one-click build task (`/api/games/web-builds/build`, Unity and Godot, status with link back), the Unity preset constant `UNITY_WEB_PRESET` (wasm32, 256 MB heap, Brotli) shown in the status call, and the UE 5.9 preview cook named as experimental (`UNREAL_WEB_EXPERIMENTAL`, not started). Left: apply the preset to the project's Player Settings before the build (needs a Unity editor script), a button in WebPlay.tsx showing the preset and the experimental note, WebGPU option, and actually running the UE 5.9 cook.
 - ✅ Godot support: bridge addon, scenes, nodes, scripts, run and log (FUTURE_FEATURES)
 - ✅ Minecraft and Roblox modding (mod_new, mod_build) and UEFN / Verse files (FUTURE_FEATURES)
 - ✅ Fab search, installed Unreal plugins list and rebuild for another engine version (FUTURE_FEATURES)

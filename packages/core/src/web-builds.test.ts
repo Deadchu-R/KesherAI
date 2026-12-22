@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { canSymlink, NO_SYMLINK } from "./test-utils.js";
 import {
   WebBuilds, buildHeaders, detectThreads, godotWebExportArgs, godotWebPreset, parseRange, playerPage, resolveBuildFile, typeOf, unityWebBuildArgs,
+  UNITY_WEB_PRESET, UNREAL_WEB_EXPERIMENTAL,
 } from "./web-builds.js";
 
 async function project() {
@@ -96,6 +97,15 @@ test("the command builders", () => {
   assert.equal(godotWebPreset(cfg), "Web build");
   assert.equal(godotWebPreset('[preset.0]\nname="Windows"\nplatform="Windows Desktop"\n'), undefined);
   assert.equal(godotWebPreset(""), undefined);
+});
+
+test("the Unity web preset and the experimental Unreal 5.9 note", () => {
+  assert.equal(UNITY_WEB_PRESET.wasm, "wasm32");
+  assert.equal(UNITY_WEB_PRESET.initialHeapMb, 256);
+  assert.equal(UNITY_WEB_PRESET.compression, "brotli");
+  assert.match(UNITY_WEB_PRESET.note.he, /256/);
+  assert.match(UNREAL_WEB_EXPERIMENTAL.en, /experimental/);
+  assert.match(UNREAL_WEB_EXPERIMENTAL.he, /ניסיוני/);
 });
 
 test("the player page has back and reload in both languages", () => {

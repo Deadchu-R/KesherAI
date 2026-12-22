@@ -3,7 +3,7 @@ import { mkdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { CliRun } from "../unity-cli.js";
 import type { GameProject } from "../game-projects.js";
-import { DEFAULT_WEB_FOLDER, UNREAL_WEB_NOTE, godotWebExportArgs, godotWebPreset, unityWebBuildArgs } from "../web-builds.js";
+import { DEFAULT_WEB_FOLDER, UNITY_WEB_PRESET, UNREAL_WEB_EXPERIMENTAL, UNREAL_WEB_NOTE, godotWebExportArgs, godotWebPreset, unityWebBuildArgs } from "../web-builds.js";
 import { WebBuildServer } from "../web-build-server.js";
 import { isLocalRequest } from "../auth.js";
 import { GAME_RULE, allowThroughFirewall } from "../firewall.js";
@@ -68,7 +68,8 @@ export function gameWebRoutes(
       const p = await known(req.query.projectId);
       const job = jobs.get(p.path);
       const base = { engine: p.kind, folder: folderOf(p), ready: await ready(p), ...(job ? { job: { state: job.state, ...(job.state === "failed" ? { log: job.log } : {}) } } : {}) };
-      if (p.kind === "unreal") return { ...base, canBuild: false, note: UNREAL_WEB_NOTE };
+      if (p.kind === "unreal") return { ...base, canBuild: false, note: UNREAL_WEB_NOTE, experimental: UNREAL_WEB_EXPERIMENTAL };
+      if (p.kind === "unity") return { ...base, canBuild: true, preset: UNITY_WEB_PRESET };
       if (p.kind === "godot" && !godotWebPreset(await readFile(join(p.path, "export_presets.cfg"), "utf8").catch(() => ""))) {
         return { ...base, canBuild: false, note: { he: 'אין ב-Godot פריסט ייצוא בשם "Web". הוסף אחד ב-Project > Export.', en: 'This Godot project has no "Web" export preset. Add one in Project > Export.' } };
       }
