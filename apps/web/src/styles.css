@@ -5553,6 +5553,10 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .remote-card-wake button { min-height: 44px; }
 .remote-card-wake small { min-width: 0; overflow-wrap: anywhere; }
 .remote-wake-note .remote-wake-cloud { flex: 1 1 100%; text-align: start; }
+.remote-wake-timer { font-variant-numeric: tabular-nums; }
+.remote-wake-addr { display: inline-flex; gap: var(--sp-2); flex-wrap: wrap; }
+.remote-wake-checklist { flex: 1 1 100%; margin: 0; padding-inline-start: 20px; text-align: start; }
+.remote-wake-checklist li { min-height: 44px; display: list-item; padding-block: var(--sp-1); }
 /* ModelTeamCheck: model rows with a check mark, a role tag and a status; 44 px touch rows (logical properties). */
 .team-check { display: flex; flex-direction: column; gap: var(--sp-1); }
 .team-check-row { display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; width: 100%; padding-block: var(--sp-1); padding-inline: var(--sp-2); text-align: start; flex-wrap: wrap; }
