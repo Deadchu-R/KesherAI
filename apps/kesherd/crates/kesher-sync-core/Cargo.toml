@@ -1,0 +1,9 @@
+[package]
+name = "kesher-sync-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Wire schema of Kesher sync: HLC timestamps, device pairing trust records and sharded CRDT state vectors (postcard-compatible bytes, std only)."
+
+[dependencies]

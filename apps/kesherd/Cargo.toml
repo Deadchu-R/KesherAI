@@ -4,7 +4,7 @@
 # add no other dependency without asking.
 [workspace]
 resolver = "2"
-members = ["crates/kesher-core", "crates/kesherd"]
+members = ["crates/kesher-core", "crates/kesherd", "crates/kesher-sync-core"]
 
 [workspace.package]
 version = "0.1.0"
