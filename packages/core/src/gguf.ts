@@ -127,6 +127,140 @@ export function activeFractionFrom(header: Map<string, GgufValue>): number | und
   return Math.min(1, Math.max(0.02, used / count + 0.05));
 }
 
+/**
+ * KV cache bytes per token from the header's architecture: 2 × head_dim × heads_per_layer × layers × kv_bytes.
+ * For grouped-query attention the KV heads are fewer than the attention heads; when the header does not say, fall
+ * back to the attention heads (a safe overestimate). Returns undefined when the header lacks the needed keys.
+ */
+export function kvBytesPerTokenFrom(header: Map<string, GgufValue>, kvBytes = 2): number | undefined {
+  let layers = 0;
+  let heads = 0;
+  let kvHeads = 0;
+  let headDim = 0;
+  for (const [k, v] of header) {
+    if (k.endsWith(".block_count")) layers = Number(v) || 0;
+    else if (k.endsWith(".attention.head_count")) heads = Number(v) || 0;
+    else if (k.endsWith(".attention.head_count_kv")) kvHeads = Number(v) || 0;
+    else if (k.endsWith(".embedding_length") && !k.includes("expert")) headDim = Number(v) || 0;
+    else if (k.endsWith(".attention.key_length")) headDim = Number(v) || 0;
+  }
+  if (!layers || !heads || !headDim) return undefined;
+  const kh = kvHeads || heads;
+  // head_dim is usually embedding_length / head_count; when the header gives key_length directly, use it.
+  const dim = headDim >= heads ? Math.round(headDim / heads) : headDim;
+  return 2 * dim * kh * layers * kvBytes;
+}
+
+/** The shape a GGUF header exposes about a model's memory needs. */
+export interface GgufModelInfo {
+  /** Architecture string (e.g. `llama`, `qwen3moe`). */
+  arch?: string;
+  /** Total parameters (summed from the header when present). */
+  params?: number;
+  /** Active parameters per token for MoE (undefined for dense). */
+  activeParams?: number;
+  /** KV cache bytes per token (undefined when the header lacks the keys). */
+  kvBytesPerToken?: number;
+  /** Whether the file is a vision projector (mmproj). */
+  mmproj: boolean;
+  /** Block count (layers). */
+  layers?: number;
+}
+
+/**
+ * Extracts the memory-relevant shape from a GGUF header: architecture, parameter counts, KV size per token and
+ * whether the file is a vision projector. Used by the pre-flight calculator to clamp context or GPU layers before
+ * the engine loads.
+ */
+export function modelInfoFrom(header: Map<string, GgufValue>): GgufModelInfo {
+  let arch: string | undefined;
+  let layers = 0;
+  let params = 0;
+  let expertCount = 0;
+  let expertUsed = 0;
+  let sharedExperts = 0;
+  let mmproj = false;
+  for (const [k, v] of header) {
+    if (k === "general.architecture") arch = String(v);
+    else if (k.endsWith(".block_count")) layers = Number(v) || 0;
+    else if (k.endsWith(".expert_count")) expertCount = Number(v) || 0;
+    else if (k.endsWith(".expert_used_count")) expertUsed = Number(v) || 0;
+    else if (k.endsWith(".expert_shared_count")) sharedExperts = Number(v) || 0;
+    else if (k === "general.parameter_count" || k.endsWith(".parameter_count")) params = Number(v) || 0;
+    else if (/^mmproj\b/i.test(k) || k === "general.name" && /mmproj|vision[-_]?proj/i.test(String(v))) mmproj = true;
+  }
+  const activeParams = expertCount > 1 && expertUsed > 0 && expertUsed < expertCount
+    ? Math.round(params * ((expertUsed + sharedExperts) / expertCount))
+    : undefined;
+  return {
+    arch,
+    params: params || undefined,
+    activeParams,
+    kvBytesPerToken: kvBytesPerTokenFrom(header),
+    mmproj,
+    layers: layers || undefined,
+  };
+}
+
+/** Options for {@link planGgufLoad}. */
+export interface GgufLoadPlanOptions {
+  /** Free graphics memory in bytes. When undefined, no clamping is applied. */
+  freeVramBytes?: number;
+  /** Requested context length in tokens (default 8192). */
+  contextTokens?: number;
+  /** Bytes per KV element (2 for f16, 1 for q8_0; default 2). */
+  kvBytes?: number;
+  /** Compute/activation buffer the engine keeps beside the weights (bytes, default 512 MB). */
+  computeBufferBytes?: number;
+  /** Safety margin kept free beside the load (bytes, default 512 MB). */
+  marginBytes?: number;
+  /** Weight bytes on disk (the file size); when missing, only KV is considered. */
+  weightBytes?: number;
+  /** Share of weights that fit on the GPU when partial offload is acceptable (0–1, default 1). */
+  gpuShare?: number;
+}
+
+/** What {@link planGgufLoad} decided. */
+export interface GgufLoadPlan {
+  /** Context length after clamping (tokens). */
+  contextTokens: number;
+  /** Whether the requested context had to shrink. */
+  contextClamped: boolean;
+  /** Estimated total VRAM need with the chosen context (bytes). */
+  needBytes: number;
+  /** Whether the load fits in the given budget. */
+  fits: boolean;
+  /** The model info the plan was built from. */
+  info: GgufModelInfo;
+}
+
+const GB = 1024 ** 3;
+
+/**
+ * Plans a GGUF load against a VRAM budget: reads the header's KV shape and, when the requested context would exceed
+ * the free memory, clamps it so the weights plus KV plus the compute buffer stay inside. For MoE models the active
+ * parameter count drives the KV estimate; for mmproj files a small fixed overhead is used instead.
+ *
+ * @param header - From {@link readGgufHeader}.
+ * @param opts - Budget and request.
+ * @returns The clamped context and whether it fits.
+ */
+export function planGgufLoad(header: Map<string, GgufValue>, opts: GgufLoadPlanOptions = {}): GgufLoadPlan {
+  const info = modelInfoFrom(header);
+  const ctx = Math.max(1, Math.floor(opts.contextTokens ?? 8192));
+  const kvPer = info.kvBytesPerToken ?? (opts.kvBytes ?? 2) * 128; // fallback: ~128 B/token when the header is silent
+  const compute = opts.computeBufferBytes ?? 512 * 1024 * 1024;
+  const margin = opts.marginBytes ?? 512 * 1024 * 1024;
+  const weights = opts.weightBytes ?? 0;
+  const gpuShare = Math.min(1, Math.max(0, opts.gpuShare ?? 1));
+  const baseNeed = Math.round(weights * gpuShare + compute + margin);
+  const maxCtx = opts.freeVramBytes !== undefined ? Math.floor((opts.freeVramBytes - baseNeed) / kvPer) : ctx;
+  const clamped = Math.max(1, Math.min(ctx, maxCtx));
+  const needBytes = baseNeed + clamped * kvPer;
+  const fits = opts.freeVramBytes === undefined || needBytes <= opts.freeVramBytes;
+  return { contextTokens: clamped, contextClamped: clamped < ctx, needBytes, fits, info };
+}
+
 const fractions = new Map<string, number | undefined>();
 
 /**

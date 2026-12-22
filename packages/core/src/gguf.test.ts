@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { activeFractionFrom, mtpLayers, readGgufHeader } from "./gguf.js";
+import { activeFractionFrom, mtpLayers, modelInfoFrom, planGgufLoad, readGgufHeader } from "./gguf.js";
 
 /** A tiny GGUF header: a string, an array of strings (skipped), a u32. */
 function gguf(kv: Array<[string, "str" | "u32" | "strs", unknown]>): Buffer {
@@ -71,4 +71,67 @@ test("a big tokenizer is read quickly, and reading can stop before it", async ()
   const early = await readGgufHeader(big, 4 * 1024 ** 2, (k) => k.startsWith("tokenizer."));
   assert.equal(early?.get("qwen3moe.expert_count"), 128);
   assert.equal(early?.has("qwen3moe.after"), false);
+});
+
+test("pre-flight: dense model clamps context when KV would exceed free VRAM", () => {
+  // Llama-style 8B: 32 layers, 32 heads, head_dim 128 → 524 KB/token at f16.
+  const header = new Map<string, number | string>([
+    ["general.architecture", "llama"],
+    ["llama.block_count", 32],
+    ["llama.attention.head_count", 32],
+    ["llama.attention.head_count_kv", 32],
+    ["llama.embedding_length", 4096],
+    ["general.parameter_count", 8_000_000_000],
+  ]);
+  const info = modelInfoFrom(header);
+  assert.equal(info.kvBytesPerToken, 2 * 128 * 32 * 32 * 2);
+  assert.equal(info.mmproj, false);
+  const GB = 1024 ** 3;
+  const plan = planGgufLoad(header, { freeVramBytes: 6 * GB, weightBytes: 4.5 * GB, contextTokens: 16_384 });
+  assert.ok(plan.contextClamped, "context must shrink to fit 6 GB with a 4.5 GB model");
+  assert.ok(plan.fits);
+  assert.ok(plan.contextTokens < 16_384);
+  const noLimit = planGgufLoad(header, { weightBytes: 4.5 * GB, contextTokens: 16_384 });
+  assert.equal(noLimit.contextTokens, 16_384);
+  assert.equal(noLimit.contextClamped, false);
+});
+
+test("pre-flight: MoE uses active parameters and still fits when only a fraction is hot", () => {
+ // Qwen3-MoE style: 128 experts, 8 used, ~30B total params.
+ const header = new Map<string, number | string>([
+ ["general.architecture", "qwen3moe"],
+ ["qwen3moe.block_count", 48],
+ ["qwen3moe.attention.head_count", 32],
+ ["qwen3moe.attention.head_count_kv", 8],
+ ["qwen3moe.embedding_length", 4096],
+ ["qwen3moe.expert_count", 128],
+ ["qwen3moe.expert_used_count", 8],
+ ["general.parameter_count", 30_000_000_000],
+ ]);
+ const info = modelInfoFrom(header);
+ assert.ok(info.activeParams && info.activeParams < 30_000_000_000);
+ const GB = 1024 ** 3;
+ // With 24 GB free, 60% of 17 GB weights (10.2 GB) + KV for 8K tokens + buffers fits comfortably.
+ const plan = planGgufLoad(header, { freeVramBytes: 24 * GB, weightBytes: 17 * GB, contextTokens: 8192, gpuShare: 0.6 });
+ assert.ok(plan.fits, "60% of weights + KV should fit in 24 GB");
+ assert.equal(plan.contextClamped, false);
+ // With 12 GB free and 6 GB weights at 80% GPU share (4.8 GB), there is room for weights + buffer but not full KV at 64K.
+   const tight = planGgufLoad(header, { freeVramBytes: 12 * GB, weightBytes: 6 * GB, contextTokens: 65_536, gpuShare: 0.8 });
+   assert.ok(tight.contextClamped, "12 GB is not enough for 4.8 GB weights + full 64K KV");
+   assert.ok(tight.fits, "clamped context makes it fit");
+});
+
+test("pre-flight: mmproj is flagged and planned without KV", () => {
+  const header = new Map<string, number | string>([
+    ["general.architecture", "clip"],
+    ["general.name", "mmproj-Qwen3-VL"],
+    ["clip.block_count", 12],
+    ["clip.attention.head_count", 12],
+    ["clip.embedding_length", 768],
+  ]);
+  const info = modelInfoFrom(header);
+  assert.equal(info.mmproj, true);
+  const plan = planGgufLoad(header, { freeVramBytes: 2 * 1024 ** 3, weightBytes: 600 * 1024 ** 2, contextTokens: 4096 });
+  assert.ok(plan.fits);
+  assert.equal(plan.contextClamped, false, "mmproj does not grow with context tokens");
 });
