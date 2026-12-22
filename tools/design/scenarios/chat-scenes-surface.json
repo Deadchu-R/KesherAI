@@ -2,6 +2,11 @@
  "group": "צ'אט · Chat",
  "mocks": [
   {
+   "url": "**/api/conversations/c11/scene-selection",
+   "method": "POST",
+   "json": { "selected": true }
+  },
+  {
    "url": "**/api/conversations/c11",
    "method": "GET",
    "json": {
@@ -175,6 +180,21 @@
     {
      "click": ".scenes-row .tree-row"
     }
+   ]
+  },
+  {
+   "id": "ChatSceneDiffPhone",
+   "title": "שינויים בסצנת Unity ובחירת אובייקט מהטלפון",
+   "titleEn": "Unity scene changes and object selection on the phone",
+   "route": "#/c/c11",
+   "viewports": ["phone"],
+   "height": { "phone": 844 },
+   "steps": [
+    { "wait": ".scenes-card" },
+    { "click": ".scenes-card" },
+    { "click": ".scenes-tabs button:last-child" },
+    { "click": ".scenes-diff .sd-changed .scenes-obj" },
+    { "wait": ".scenes-diff .scenes-obj[aria-pressed='true']" }
    ]
   }
  ]

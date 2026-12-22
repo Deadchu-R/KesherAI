@@ -94,10 +94,26 @@ export function ScenesPanel({ item }: SurfacePanelProps) {
   const [tab, setTab] = useState<"tree" | "diff">("tree");
   const [sel, setSel] = useState<{ path: string; name: string } | null>(null);
   const [ask, setAsk] = useState("");
-  const marks = useMemo(() => changeMarks(m?.diff), [m?.diff]);
+  const treeDiff = m?.hierarchyScene && m.diff?.scene && m.hierarchyScene !== m.diff.scene ? undefined : m?.diff;
+  const marks = useMemo(() => changeMarks(treeDiff), [treeDiff]);
   const change = sel ? m?.diff?.objects.find((o) => o.name === sel.name || o.name === sel.path) : undefined;
   const counts = m ? sceneSummary(m) : undefined;
   useEffect(() => { if (m && !m.nodes.length && m.diff) setTab("diff"); }, [m]);
+
+  const pick = async (path: string, name: string, scene?: string, inEditor = true) => {
+    setSel({ path, name });
+    if (engine !== "unity" || !conv || !inEditor) return;
+    const unavailable = L("לא ניתן לבחור את האובייקט בעורך Unity.", "The object could not be selected in Unity.");
+    try {
+      const result = await api<{ selected: boolean }>(`/api/conversations/${encodeURIComponent(conv)}/scene-selection`, {
+        method: "POST",
+        body: { scene, object: path },
+      });
+      if (!result.selected) toast(unavailable);
+    } catch {
+      toast(unavailable);
+    }
+  };
 
   const send = async () => {
     if (!sel || !ask.trim()) return;
@@ -128,13 +144,13 @@ export function ScenesPanel({ item }: SurfacePanelProps) {
       </div>
       <div className="scenes-body">
         {!m ? <p className="muted small">…</p> : tab === "tree" ? (
-          m.nodes.length ? <ul role="tree" className="scenes-tree">{m.nodes.map((n) => <Row key={n.path} node={n} depth={0} marks={marks} sel={sel?.path ?? ""} onSel={(n2) => setSel({ path: n2.path, name: n2.name })} />)}</ul>
+          m.nodes.length ? <ul role="tree" className="scenes-tree">{m.nodes.map((n) => <Row key={n.path} node={n} depth={0} marks={marks} sel={sel?.path ?? ""} onSel={(n2) => void pick(n2.path, n2.name, m.hierarchyScene)} />)}</ul>
             : <p className="muted small">{L("הסוכן עוד לא קרא את רשימת האובייקטים של הסצנה הזו בצ'אט.", "The agent has not read this scene's object list in this chat yet.")}</p>
         ) : m.diff && m.diff.objects.length ? (
           <ul className="sd-objects scenes-diff">
             {m.diff.objects.map((o, i) => (
               <li key={`${o.name}-${i}`} className={`sd-obj sd-${o.kind}${sel?.name === o.name ? " on" : ""}`}>
-                <button type="button" className="sd-obj-head scenes-obj" onClick={() => setSel({ path: o.name, name: o.name })} aria-pressed={sel?.name === o.name}>
+                <button type="button" className="sd-obj-head scenes-obj" onClick={() => void pick(o.name, o.name, m.diff?.scene ?? m.hierarchyScene, o.kind !== "removed")} aria-pressed={sel?.name === o.name}>
                   <span className="sd-kind">{L(...KIND[o.kind])}</span>
                   <code className="sd-name" dir="ltr">{o.name}</code>
                   {o.type && <span className="muted small" dir="ltr">{o.type}</span>}

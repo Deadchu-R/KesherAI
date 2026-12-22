@@ -66,6 +66,21 @@ test("the scene diff model: added, removed, changed, joined across steps, only f
   assert.equal(sceneModel("godot", events).diff, undefined);
 });
 
+test("the hierarchy and latest diff keep their own scene identities", () => {
+  const first = diff([{ kind: "changed", name: "Player" }]);
+  const second = diff([{ kind: "changed", name: "Door" }], { scene: "Assets/Other.unity" });
+  const model = sceneModel("unity", [
+    { type: "tool_result", name: "unity_scene", ok: true, output: UNITY },
+    { type: "approval_request", callId: "1", preview: scenePreview(first) },
+    { type: "tool_result", callId: "1", ok: true },
+    { type: "approval_request", callId: "2", preview: scenePreview(second) },
+    { type: "tool_result", callId: "2", ok: true },
+  ]);
+  assert.equal(model.hierarchyScene, "Assets/Scenes/Main.unity");
+  assert.equal(model.diff?.scene, "Assets/Other.unity");
+  assert.deepEqual(model.diff?.objects.map((o) => o.name), ["Door"]);
+});
+
 test("a picked object becomes the ask message with its changed values", () => {
   const change = { kind: "changed" as const, name: "Player", props: [{ name: "position", from: "(0, 0, 0)", to: "(1, 2, 3)" }] };
   const en = objectAskMessage({ engine: "unity", scene: "Assets/Main.unity", object: "Player/Gun", change, instruction: "Why did it move?", he: false });

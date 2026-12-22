@@ -1059,6 +1059,10 @@ Total: 13 lines (S 4, M 7, L 2). Rough cost for all of B: 400-500k tokens.
 - ✅ Side canvas for heavy results: images, PBR maps, code diffs (02094ed documents) (539cb4b)
 - ✅ Unity and ComfyUI status chips in the composer of every chat, live when the Editor closes (f13881b Unity chip; 2ee1740 41a33bd ComfyUI chip in every chat, Unity chip in plain chats once in use)
 - ✅ Approval card shows the diff or object list for Unity scene changes (e72dc60 helper hunks) (035a5f2)
+- 🟨 GE-28 Scene-diff visualizer: the Scenes surface shows changes in the hierarchy and in the Changes tab. Unity rows select and ping a matching GameObject in the conversation project's open scene. Added the ChatSceneDiffPhone design scenario. Left: verify on a phone with Unity open, verify generated YAML in Unity, and add Unreal actor selection and the CD-5 viewport highlight when the bridge commands are available.
+  - Layout CLI (run from the repository root with the existing dependencies):
+    - `node --import tsx packages/core/src/scene-layout-cli.ts to-unreal Room.unity /Game/Maps/Room` emits Unreal stand-in JSON with world positions, yaw, scale, and attachment IDs.
+    - `node --import tsx packages/core/src/scene-layout-cli.ts to-unity Room.json` emits a fresh Unity YAML scene with root GameObjects at the actors' world transforms. Both directions write to stdout and translate placeholder placement. Assets, components, and scripts need their own migration.
 - ✅ Router that picks tool groups and model size per turn; pin agent kinds to their own engine slots (fc714f2 tool groups; 15aaa9d model size per turn, slotKind main/helper/other via llamaCppFields; checked 2026-11-21)
 - ✅ One shared chat component everywhere; the new-chat box on the main screen gets the same + menu (ComposerBar + useChatAttach in every box; 846a898 tools in this chat and approvals mode on the start screens)
 - ✅ Rich + menu: files, camera, projects, devices, skills, memory and more (apps/web/src/AddMenu.tsx)

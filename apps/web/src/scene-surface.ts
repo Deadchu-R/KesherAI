@@ -181,8 +181,10 @@ export interface SceneEvent { type: string; callId?: string; name?: string; ok?:
 export interface SceneModel {
   engine: SceneEngine;
   scene?: string;
+  /** The scene of the hierarchy read, which can differ from the latest change's scene. */
+  hierarchyScene?: string;
   nodes: HNode[];
-  /** Every change the agent made in this chat that went through, joined. */
+  /** Successful changes in the chat, joined since the last known scene change. */
   diff?: SceneDiff;
 }
 
@@ -201,11 +203,14 @@ export function sceneModel(engine: SceneEngine, events: readonly SceneEvent[]): 
     if (e.type === "tool_result" && e.ok && e.name && SCENE_TOOLS[e.name] === engine) h = parseHierarchy(engine, e.name, e.output ?? "") ?? h;
     if (e.type === "approval_request" && e.preview && e.callId && ran.has(e.callId)) {
       const p = parseScenePreview(e.preview);
-      if (p && p.diff.engine === engine) diff = mergeDiff(diff, p.diff);
+      if (p && p.diff.engine === engine) {
+        const next = p.diff;
+        diff = mergeDiff(diff?.scene && next.scene && diff.scene !== next.scene ? undefined : diff, next);
+      }
     }
   }
   const scene = diff?.scene ?? h?.scene;
-  return { engine, ...(scene ? { scene } : {}), nodes: h?.nodes ?? [], ...(diff ? { diff } : {}) };
+  return { engine, ...(scene ? { scene } : {}), ...(h?.scene ? { hierarchyScene: h.scene } : {}), nodes: h?.nodes ?? [], ...(diff ? { diff } : {}) };
 }
 
 /**
