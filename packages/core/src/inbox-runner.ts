@@ -556,6 +556,34 @@ export interface GhostcliRunLog {
 /** The most tasks one GhostCLI pass takes from other executors' queues (each runs before the next is taken). */
 export const GHOSTCLI_PULLS_PER_PASS = 50;
 
+/** The longest a free GhostCLI lane waits before it looks again for a task to take from another executor. */
+export const GHOSTCLI_PULL_MAX_WAIT_MS = 4 * 60_000;
+
+/**
+ * Spaces out the looks for another executor's task after ones that found nothing: 15 s, 30 s, 1 min, 2 min, then every
+ * {@link GHOSTCLI_PULL_MAX_WAIT_MS}. A queued task or an ended lane starts over ({@link PullBackoff.reset}).
+ */
+export class PullBackoff {
+  private misses = 0;
+  private at = 0;
+
+  /** Whether to look now. */
+  ready(now: number): boolean {
+    return now >= this.at;
+  }
+
+  /** A look found nothing. */
+  empty(now: number): void {
+    this.at = now + Math.min(GHOSTCLI_PULL_MAX_WAIT_MS, 15_000 * 2 ** this.misses++);
+  }
+
+  /** Something changed: look at once. */
+  reset(): void {
+    this.misses = 0;
+    this.at = 0;
+  }
+}
+
 /** GhostCLI's most tasks at once (11.12: more than 3 heavy runs drew "too many requests"). */
 export const GHOSTCLI_MAX_LANES = 3;
 
@@ -3463,11 +3491,13 @@ export class TaskInbox {
    * ends (Roee, 10.12: four queued tasks sat beside one running lane for minutes).
    *
    * @param lanes - The running lanes.
+   * @returns True when a lane ended or a task was queued (false: only the timer passed).
    */
-  private async ghostcliWait(lanes: Set<Promise<void>>): Promise<void> {
+  private async ghostcliWait(lanes: Set<Promise<void>>): Promise<boolean> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await Promise.race([...lanes, new Promise<void>((r) => void (this.ghostcliWake = r)), new Promise<void>((r) => void (timer = setTimeout(r, 15_000)))]);
+      const event = new Promise<void>((r) => void (this.ghostcliWake = r));
+      return await Promise.race([...[...lanes, event].map((p) => p.then(() => true)), new Promise<boolean>((r) => void (timer = setTimeout(() => r(false), 15_000)))]);
     } finally {
       if (timer) clearTimeout(timer);
       this.ghostcliWake = undefined;
@@ -3492,6 +3522,7 @@ export class TaskInbox {
     const lanes = new Set<Promise<void>>();
     let blocked = false;
     let pulls = 0;
+    const pullBackoff = new PullBackoff();
     for (;;) {
       if (blocked) break;
       // Every lane is busy: wait for one to end, or for a new task to be queued.
@@ -3503,12 +3534,16 @@ export class TaskInbox {
       const t = this.pickNext((x) => x.runBy === "ghostcli" && !this.ghostcliActive.has(x.id) && (x.status === "waiting" || x.status === "deferred-quota") && !(x.status === "deferred-quota" && (x.retryAt ?? 0) > this.now()) && !tried.spent(x.id));
       if (!t) {
         // Nothing of its own: a free lane takes a safe task waiting on OpenCode Go or Gemini code.
-        if (pulls < GHOSTCLI_PULLS_PER_PASS && (await this.pullToGhostcli())) {
-          pulls++;
-          continue;
+        if (pulls < GHOSTCLI_PULLS_PER_PASS && pullBackoff.ready(this.now())) {
+          if (await this.pullToGhostcli()) {
+            pullBackoff.reset();
+            pulls++;
+            continue;
+          }
+          pullBackoff.empty(this.now());
         }
         if (!lanes.size) return;
-        await this.ghostcliWait(lanes);
+        if (await this.ghostcliWait(lanes)) pullBackoff.reset();
         continue;
       }
       tried.add(t.id);

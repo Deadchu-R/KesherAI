@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { TaskInbox, cleanProviderError, isProviderTransientError, ghostcliBusyWait, ghostcliErrorClass, ghostcliLanes, isConcurrencyError, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
+import { TaskInbox, PullBackoff, GHOSTCLI_PULL_MAX_WAIT_MS, cleanProviderError, isProviderTransientError, ghostcliBusyWait, ghostcliErrorClass, ghostcliLanes, isConcurrencyError, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
 
 /** GhostCLI's parallel lanes: the lane count, the one-at-a-time fallback after a "too many at once" answer, and no double start. */
 
@@ -239,4 +239,22 @@ test("provider 5xx and HTML error pages are transient and shown short", () => {
   assert.equal(cleanProviderError(html), "GhostCLI server unavailable (502)");
   assert.equal(cleanProviderError("<body><div>Bad <b>input</b></div><script>x()</script></body>"), "Bad input");
   assert.equal(cleanProviderError("plain ".repeat(100), 20).length, 20);
+});
+
+test("looking for another executor's task backs off while there is none, and starts over on a change", () => {
+  const b = new PullBackoff();
+  let now = 1000;
+  const waits: number[] = [];
+  for (let i = 0; i < 7; i++) {
+    assert.equal(b.ready(now), true);
+    b.empty(now);
+    let wait = 0;
+    while (!b.ready(now + wait)) wait += 15_000;
+    waits.push(wait);
+    now += wait;
+  }
+  assert.deepEqual(waits, [15_000, 30_000, 60_000, 120_000, GHOSTCLI_PULL_MAX_WAIT_MS, GHOSTCLI_PULL_MAX_WAIT_MS, GHOSTCLI_PULL_MAX_WAIT_MS]);
+  b.empty(now);
+  b.reset();
+  assert.equal(b.ready(now), true);
 });
