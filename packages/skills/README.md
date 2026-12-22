@@ -11,6 +11,6 @@ my-skill/
   scripts/…       ← optional
 ```
 
-Only the `name` and `description` of every skill go into a model's context. When the model decides a skill is relevant, KesherAI loads the full `SKILL.md` body (`loadSkillBody`). This keeps hundreds of installed skills cheap.
+Only the `name` and `description` of every skill go into a model's context. Budget: a `SKILL.md` over 64 KB is refused and a description over 1024 characters is cut (CI fails for the repository's own skills). When the model decides a skill is relevant, KesherAI loads the full `SKILL.md` body (`loadSkillBody`). This keeps hundreds of installed skills cheap.
 
 KesherAI looks in `~/.kesher/skills/` and in a project's `.kesher/skills/` (and `.claude/skills/` for compatibility).

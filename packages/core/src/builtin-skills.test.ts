@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { skillBudgetProblem } from "@kesher/skills";
 import { BUILTIN_SKILLS, seedBuiltinSkills } from "./builtin-skills.js";
 import { SkillStore } from "./skill-store.js";
 
@@ -12,6 +13,7 @@ test("the specialist skills are written once, found by the skill store, and a us
   assert.deepEqual(await seedBuiltinSkills(dir), [], "already there");
   const names = (await new SkillStore(dir).list()).map((s) => s.name).sort();
   assert.deepEqual(names, ["level-design-specialist", "materials-specialist", "vfx-specialist"]);
+  for (const n of names) assert.equal(skillBudgetProblem(await readFile(join(dir, n, "SKILL.md"), "utf8")), undefined, n);
   // The user removes the marker and edits: kept.
   const file = join(dir, "vfx-specialist", "SKILL.md");
   await writeFile(file, "---\nname: vfx-specialist\ndescription: \"mine\"\n---\nmy own text\n");

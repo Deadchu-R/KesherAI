@@ -55,9 +55,9 @@ Kesher Companion: a tiny tray program that keeps KesherAI running and updated, a
 
 The local KesherAI server: model registry, chat and image routes, downloads, plugins, skills, remote access and an OpenAI-compatible API.
 
-- `src/`: 911 source files; folders: chat-checks/ (5), gate/ (9), routes/ (157), server/ (19), travel/ (23)
+- `src/`: 917 source files; folders: chat-checks/ (5), gate/ (9), routes/ (157), server/ (19), travel/ (23)
 - `index.ts`: `@kesher/core` — the local server every KesherAI client talks to.
-- name groups: unity* (21), chat* (19), model* (18), disk* (16), video* (16), design* (15), inbox* (14), claude* (13), research* (13), game* (12), unreal* (12), image* (9), mcp* (9), task* (9), plugin* (8), browser* (7), engine* (7), gemini* (7), godot* (7), hub* (7), log* (7), comfy* (6), control* (6), cpu* (6), heavy* (6)
+- name groups: unity* (21), chat* (20), model* (18), disk* (16), video* (16), design* (15), inbox* (14), research* (14), claude* (13), game* (12), unreal* (12), image* (9), mcp* (9), task* (9), plugin* (8), browser* (7), engine* (7), gemini* (7), godot* (7), hub* (7), log* (7), comfy* (6), control* (6), cpu* (6), heavy* (6)
 - `routes/`: HTTP routes, one file per area (listed below)
 - `server/`: server start-up and wiring
 
@@ -277,16 +277,16 @@ The Provider interface and adapters for llama.cpp, LM Studio, Ollama, ComfyUI, O
 
 Types, zod schemas, branding and feature flags shared by every KesherAI package.
 
-- `src/`: 213 source files; folders: fixtures/ (0)
+- `src/`: 217 source files; folders: fixtures/ (0)
 - `index.ts`: `@kesher/shared` — types, schemas and configuration shared by every KesherAI package.
-- name groups: study* (11), hub* (10), task* (10), design* (7), gemini* (7), agent* (5), cluster* (5), lead* (5), csharp* (4), phone* (4), claude* (3), inbox* (3), media* (3), model* (3), provider* (3), relay* (3)
+- name groups: study* (11), hub* (10), task* (10), design* (7), gemini* (7), agent* (6), cluster* (5), inbox* (5), lead* (5), csharp* (4), phone* (4), claude* (3), media* (3), model* (3), provider* (3), relay* (3)
 
 ## packages/skills
 
 Loads SKILL.md skills — the same open format Claude Code, Codex and LobeHub use.
 
 - `src/`: 1 source files
-- `index.ts`: `@kesher/skills` — discover and load `SKILL.md` skills. [SkillSummary, parseSkillMarkdown, discoverSkills]
+- `index.ts`: `@kesher/skills` — discover and load `SKILL.md` skills. [SkillSummary, MAX_SKILL_BYTES, MAX_DESCRIPTION_CHARS]
 
 ## apps/android
 
@@ -300,7 +300,7 @@ Android app: connects to KesherAI running on your computer. Built into an APK by
 
 Electron shell: starts the core server in-process and shows the web UI in a window.
 
-- `src/`: 42 source files
+- `src/`: 43 source files
 - `agent-overlay.ts`: The "agents are acting on this PC" window (0a autonomy): a small always-on-top pill in the corner… [agentOverlay]
 - `app-permissions.ts`: Which web permissions KesherAI's own window session grants (architecture audit Q5). [APP_ONLY_PERMISSIONS, ANY_FRAME_PERMISSIONS, originOf]
 - `auto-update.ts`: The automatic update check of an installed copy: now and then ask GitHub for a newer version and… [AutoUpdater, AutoUpdateState, autoUpdateOnce]
@@ -316,6 +316,7 @@ Electron shell: starts the core server in-process and shows the web UI in a wind
 - `frame-blank.ts`: Blank-picture check for the phone's live view of the browser pane (remote browser). [isBlankBitmap, isDarkBitmap, FrameMemo]
 - `heap-report.ts`: Memory lines for main.log, from V8's sampling heap profile… [HeapNode, heapHolders, memLine]
 - `host-guards.ts`: Small guards between the window and server processes (security review, 2026-12-07): the request log… [RequestLogGate, InstallerRejectReason, InstallerCheck]
+- `install-watch.ts`: The installer watchdog's desktop half. [INSTALL_MARK, WATCH_AFTER_SEC, installerVersion]
 - `ipc-bridge.ts`: A small typed message bridge between the window process (Electron's main process) and the server… [BridgePort, BridgeTimeout, BridgeClosed]
 - `ipc-channels.ts`: The names of the desktop bridge's IPC channels, in one place for main.ts. [IPC_CHANNELS, IpcChannel]
 - `kesherd-launch.ts`: Electron starts kesherd (docs/KESHERD.md): only when the setting `kesherd.enabled` is on and a… [KESHERD_HOST, RestartPolicy, KESHERD_POLICY]
@@ -380,8 +381,8 @@ Kesher Cloud hub: a thin always-on relay (Cloudflare Worker + one Durable Object
 
 The KesherAI interface. The desktop app shows it in a window; phones open it from the core server.
 
-- `src/`: 754 source files; folders: chat/ (44), engine/ (26), ide/ (24), pages/ (107), settings/ (68), ui/ (17)
-- name groups: study* (35), model* (14), media* (11), travel* (11), phone* (9), research* (8), chat* (7), control* (7), plugin* (7), scene* (7), agent* (6), blueprint* (6), disk* (6), remote* (6), app* (5), design* (5), mcp* (5), page* (5), task* (5), browser* (4), code* (4), connector* (4), api* (3), computer* (3), computers* (3)
+- `src/`: 758 source files; folders: chat/ (44), engine/ (26), ide/ (24), pages/ (109), settings/ (68), ui/ (17)
+- name groups: study* (35), model* (14), media* (11), travel* (11), phone* (10), research* (8), chat* (7), control* (7), plugin* (7), scene* (7), agent* (6), blueprint* (6), disk* (6), remote* (6), app* (5), design* (5), mcp* (5), page* (5), task* (5), browser* (4), code* (4), connector* (4), api* (3), category* (3), computer* (3)
 
 ## Other
 

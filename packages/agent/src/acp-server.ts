@@ -10,11 +10,14 @@
  *
  * @packageDocumentation
  */
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { loadPathRules, type PathRule } from "./path-rules.js";
 import { sanitizeInstructionText } from "@kesher/shared";
 import { readProjectGuide } from "./prompt.js";
+
+/** The skill budget, as `MAX_SKILL_BYTES` in `@kesher/skills` (which this package does not depend on). */
+const MAX_SKILL_BYTES = 64 * 1024;
 
 /** A skill summary exposed to ACP clients (same shape as `@kesher/skills` but without the folder path). */
 export interface AcpSkillSummary {
@@ -69,7 +72,9 @@ async function discoverWorkspaceSkills(workspace: string, extraRoots: string[]):
     const entries = await import("node:fs/promises").then((m) => m.readdir(root, { withFileTypes: true }).catch(() => []));
     for (const entry of entries) {
       if (!entry.isDirectory()) continue;
-      const text = await readFile(join(root, entry.name, "SKILL.md"), "utf8").catch(() => undefined);
+      const file = join(root, entry.name, "SKILL.md");
+      if (((await stat(file).catch(() => undefined))?.size ?? 0) > MAX_SKILL_BYTES) continue;
+      const text = await readFile(file, "utf8").catch(() => undefined);
       if (!text) continue;
       const fm = parseSimpleFrontmatter(sanitizeInstructionText(text, `${entry.name}/SKILL.md`).text);
       const name = fm.name || entry.name;

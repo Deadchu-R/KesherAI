@@ -1,6 +1,6 @@
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import { discoverSkills, loadSkillBody, parseSkillMarkdown, skillsPromptSection, type SkillSummary } from "@kesher/skills";
+import { discoverSkills, loadSkillBody, parseSkillMarkdown, skillBudgetProblem, skillsPromptSection, type SkillSummary } from "@kesher/skills";
 import type { AgentTool } from "@kesher/agent";
 import { sanitizeInstructionText } from "@kesher/shared";
 
@@ -83,9 +83,12 @@ export class SkillStore {
     if (!name) throw new Error("Give the skill a name.");
     if (!input.description.trim()) throw new Error("Say when to use the skill (its description); models choose skills by it.");
     const folder = join(this.dir, name);
-    await mkdir(folder, { recursive: true });
     const desc = input.description.trim().replace(/\s+/g, " ").slice(0, 1000);
-    await writeFile(join(folder, "SKILL.md"), `---\nname: ${name}\ndescription: ${JSON.stringify(desc)}\n---\n\n${input.body.trim()}\n`);
+    const text = `---\nname: ${name}\ndescription: ${JSON.stringify(desc)}\n---\n\n${input.body.trim()}\n`;
+    const over = skillBudgetProblem(text);
+    if (over) throw new Error(over);
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(folder, "SKILL.md"), text);
     this.cache = undefined;
     return folder;
   }
@@ -150,6 +153,9 @@ export class SkillStore {
       const md = files.find((f) => f.rel.toUpperCase() === "SKILL.MD");
       const text = md ? await (await this.fetcher(md.url, { signal: AbortSignal.timeout(15_000) })).text() : "";
       const { frontmatter } = parseSkillMarkdown(text);
+      // A long description is cut at discovery; only the size refuses a skill (skills written elsewhere vary).
+      const over = skillBudgetProblem(text);
+      if (over && !over.startsWith("The description")) throw new Error(`${folder || repo}: ${over}`);
       const name = (frontmatter.name ?? folder.split("/").pop() ?? repo).toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, "-").slice(0, 60);
       if (!frontmatter.description) throw new Error(`${folder || repo}/SKILL.md has no description.`);
       const target = join(this.dir, name);
