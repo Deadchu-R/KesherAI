@@ -7,6 +7,7 @@ import { scanBigFolders } from "./big-folders.js";
 import { findDuplicates } from "./disk-dupes.js";
 import { runRetention } from "./retention.js";
 import { sweepTemp } from "./temp-janitor.js";
+import { Storage } from "./storage.js";
 import type { HeavyJob, HeavyProgress, WorkerMessage } from "./heavy-jobs.js";
 
 /** Sends a message to the server, then runs `after` once it left (the process may not exit before). */
@@ -43,6 +44,8 @@ async function run(job: HeavyJob): Promise<unknown> {
       const { kind: _k, folders, ...o } = job;
       return findDuplicates(folders, { ...o, onProgress });
     }
+    case "storage":
+      return new Storage(job.home).scanHere();
   }
 }
 

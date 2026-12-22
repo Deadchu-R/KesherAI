@@ -21,6 +21,7 @@ import { homedir, platform } from "node:os";
 import { basename, dirname, extname, join, resolve, sep } from "node:path";
 import type { DriveKind, LocalDrive } from "./drives.js";
 import { walkDrive, type DriveFileTag } from "./drive-scan.js";
+import { runHeavy } from "./heavy-jobs.js";
 
 /** What a file is. */
 export type FileKind = "video" | "image" | "audio" | "document" | "archive" | "other";
@@ -271,6 +272,16 @@ export interface CompressedOriginal {
   bytes: number;
 }
 
+/** A scan of the person's folders with what it remembered, as the child process answers it (JSON-able). */
+export interface StorageWalk {
+  result: StorageScan;
+  /** The listed files' paths, by id. */
+  files: Array<[string, string]>;
+  /** Compressed copies found beside their originals, and each pair's paths by the original's id. */
+  found: Array<{ original: StorageFile; result: StorageFile }>;
+  pairs: Array<[string, { original: string; copy: string; checked: boolean }]>;
+}
+
 /** A file found by the walk. */
 type Found = { path: string; bytes: number; mtime: number; folder: string; inProject?: true };
 
@@ -286,6 +297,8 @@ export class Storage {
   private found: Array<{ original: StorageFile; result: StorageFile }> = [];
   private apps = new Map<string, { app: InstalledApp; uninstall: { file: string; args: string[] } }>();
   private scanning: Promise<StorageScan> | undefined;
+  /** Files listed by {@link Storage.add} while a scan runs: the scan's answer does not forget them. */
+  private added: Map<string, string> | undefined;
   last: StorageScan | undefined;
   /** Files of the last drives scan, by id (kept apart: a new scan of the person's folders does not forget them). */
   private driveFiles = new Map<string, string>();
@@ -306,13 +319,32 @@ export class Storage {
     return { id, name: basename(path), folder: this.short(dirname(path)), bytes, kind: fileKind(path), mtime, ...(inProject ? { inProject: true as const } : {}) };
   }
 
-  /** Walks the person's folders (at most 400,000 entries or 25 s, then partial). */
+  /**
+   * Walks the person's folders (at most 600,000 entries or 45 s, then partial), in a child process (heavy-jobs.ts): the
+   * walk and the duplicates' hashing stalled the server's event loop. It does not wait behind the queued background
+   * jobs, and runs at the normal priority: the person is waiting for it.
+   */
   scan(): Promise<StorageScan> {
-    this.scanning ??= this.doScan().finally(() => (this.scanning = undefined));
+    this.scanning ??= this.scanApart().finally(() => {
+      this.scanning = undefined;
+      this.added = undefined;
+    });
     return this.scanning;
   }
 
-  private async doScan(): Promise<StorageScan> {
+  private async scanApart(): Promise<StorageScan> {
+    this.added = new Map();
+    const walk = await runHeavy({ kind: "storage", home: this.home }, { now: true });
+    this.files = new Map([...walk.files, ...this.added]);
+    this.found = walk.found;
+    // A pair known from before keeps its "checked".
+    for (const [id, pair] of walk.pairs) if (!this.compressed.has(id)) this.compressed.set(id, pair);
+    this.last = walk.result;
+    return walk.result;
+  }
+
+  /** The scan itself, in this process: what the child of {@link Storage.scan} runs, on a new Storage. */
+  async scanHere(): Promise<StorageWalk> {
     const started = Date.now();
     const folders = await userFolders(this.home);
     const all: Found[] = [];
@@ -372,7 +404,6 @@ export class Storage {
         }
       }),
     );
-    this.files.clear();
     const kinds: Record<FileKind, number> = { video: 0, image: 0, audio: 0, document: 0, archive: 0, other: 0 };
     for (const f of all) kinds[fileKind(f.path)] += f.bytes;
     const bySize = [...all].sort((a, b) => b.bytes - a.bytes);
@@ -402,8 +433,7 @@ export class Storage {
       card("duplicates", await this.duplicates(bySize, started)),
     ].filter((c) => c.files.length > 0);
     const result: StorageScan = { at: new Date().toISOString(), kinds, folders: folders.map((f) => ({ name: f.name, bytes: totals.get(f.name) ?? 0 })), top, cards, partial };
-    this.last = result;
-    return result;
+    return { result, files: [...this.files], found: this.found, pairs: [...this.compressed] };
   }
 
   /**
@@ -501,7 +531,10 @@ export class Storage {
   /** Lists one more file (a compressed copy just made), so the page can act on it. */
   async add(path: string): Promise<StorageFile | undefined> {
     const st = await stat(path).catch(() => undefined);
-    return st?.isFile() ? this.remember(path, st.size, st.mtimeMs) : undefined;
+    if (!st?.isFile()) return undefined;
+    const file = this.remember(path, st.size, st.mtimeMs);
+    this.added?.set(file.id, path);
+    return file;
   }
 
   /**

@@ -72,6 +72,23 @@ test("storage: files inside projects are never offered as duplicates and are mar
   assert.equal(r.top.other.find((f) => f.folder === `~${sep}Downloads`)?.inProject, undefined);
 });
 
+test("storage: the scan runs in a child process and answers the same as in this one; a file added meanwhile stays", async (t) => {
+  const home = mkdtempSync(join(tmpdir(), "st-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  mkdirSync(join(home, "Videos"));
+  for (const n of ["a.mp4", "a.compressed.mp4", "extra.txt"]) writeFileSync(join(home, "Videos", n), Buffer.alloc(2 * 1024 * 1024, 1));
+  const here = await new Storage(home).scanHere();
+  const st = new Storage(home);
+  const running = st.scan();
+  const added = await st.add(join(home, "Videos", "extra.txt"));
+  const r = await running;
+  assert.deepEqual({ ...r, at: "" }, { ...here.result, at: "" });
+  assert.equal(st.last, r);
+  for (const [id, path] of here.files) assert.equal(st.pathOf(id), path);
+  assert.equal(st.pathOf(added!.id), join(home, "Videos", "extra.txt"));
+  assert.deepEqual(st.foundCompressed().map((f) => [f.original.name, f.result.name, f.checked]), [["a.mp4", "a.compressed.mp4", false]]);
+});
+
 test("storage helpers: the drive of an install folder or command line", () => {
   assert.equal(driveOf("E:\\SteamLibrary"), "E:");
   assert.equal(driveOf("c:/Games"), "C:");
