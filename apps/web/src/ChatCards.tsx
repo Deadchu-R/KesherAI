@@ -16,6 +16,7 @@ import { allowLabel, GrantPicker, grantWhere, type GrantChoice } from "./GrantCh
 import { McpAppView } from "./McpAppView";
 import { helperAskerName } from "./Helpers";
 import { SceneDiffCard } from "./SceneDiffCard";
+import { UsageLogCard } from "./UsageLogCard";
 import { ScheduleConfirmCard } from "./chat/ScheduleConfirmCard";
 import { parseSchedulePreview } from "./schedule-confirm";
 import { useNumberMatch } from "./chat/NumberMatch";
@@ -126,6 +127,7 @@ export function ToolCard({ call, result, convId, pinned, acted }: { call: Ev<"to
         {preview && <bdi className="tool-preview" dir="auto">{preview}</bdi>}
       </summary>
       {result && convId && <PinResult convId={convId} callId={call.callId} pinned={!!pinned} />}
+      {result?.ok && convId && call.name === "usage_log" && <UsageLogCard convId={convId} />}
       {result?.diff && <Diff diff={result.diff} />}
       {/* Search hits: a list of titles that open the page. */}
       {hits.length > 0 && (
