@@ -89,6 +89,15 @@ Each asks for a "Language and weight" part, every platform, under 1,200 words an
 - **KesherAI#56 — updates in parts for an Electron app** (re-queue of r-20261125-03, which never returned): swap only the
   changed part while running, health check and fallback, signing.
 
+## Queued round 3 (3.12, r-20261203-57): active prompts
+
+Each asks for a "Language and weight" part, every platform, under 1,200 words and a `## Tasks` list.
+- **KesherAI#57 — desktop and phone CRDT/SQLite sync**: Automerge/Yjs vs cr-sqlite/PowerSync/ElectricSQL, encrypted
+  transport without a cloud server, chats/settings/agent state, conflicts. Not again: r-20261130-70.
+- **KesherAI#58 (round 3) — browser extension and agent prompt-injection hardening**: page text as untrusted data,
+  confirming tool calls, origin allow-lists, what Claude in Chrome, Comet and Atlas do.
+- Topics #59 to #64 wait for these two (see WORK_LIST "Research round 3").
+
 ## Round 3 follow-ups #76–#80 (from r-20261204-32, "research what competitors do")
 
 Topic numbers are the report's own; the queue gives each its KesherAI# when the PC adopts it (KesherAI#76 is already

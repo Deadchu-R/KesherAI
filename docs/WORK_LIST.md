@@ -1799,3 +1799,17 @@ The 29.11 scan already covered 9c04349..6b276393; this one read 6b276393..origin
 ### Cloudflare hub: avoid the 100k row-write limit (X-24, part of X-23)
 - ✅ 20.12 Already done, nothing changed in code: `WRITE_PACE` in `apps/hub/src/hub.ts` (presence/busy/agents in memory, last-seen written at most every 15 min, snapshots one row per phone per minute), `cached-store.ts` (devices, settings, audit lines, queue size cached), `storage-guard.ts` (503 `hub-storage-limit` and live relay from memory when the quota is used up), `connect` audit at most once per `HUB_TIMES.connectAudit` per device, Gemini trace ring at most once per 10 s, cleanup hourly and skipped when nothing expiring was written. Tests: `storage-budget.test.ts`, `hub.test.ts`.
 - ⬜ Left (rest of X-23): other audit lines are still written one by one (all are rare events, not per frame); `/ws/signal` for WebRTC signalling and the status-bar icon for the active path (local / hub / Tailscale).
+
+## Research round 3 (Gemini, 3.12, r-20261203-57) → topics #57 to #64
+Eight prioritized topics, in dependency order. Only #57 and #58 are queued now (Research Inbox, see
+GEMINI_RESEARCH_PROMPTS.md "Queued round 3"); the rest wait for their dependency. Note: the queue number KesherAI#58
+was later also used for the MoE-inference research (RESEARCH_LOG 2026-12-08); the round-3 topic below is the
+browser/agent-hardening one, called "round-3 #58" where the two could be mixed up.
+- ⬜ #57 Desktop and phone CRDT / SQLite sync (Automerge/Yjs, cr-sqlite/PowerSync/ElectricSQL, transport). Depends on: nothing; queued. Builds on r-20261130-70 (encrypted P2P sync), asks only what is new.
+- ⬜ #58 Browser extension and agent prompt-injection hardening (page content as untrusted data, tool-call confirmation, origin allow-lists). Depends on: nothing; queued. Feeds #59 and #61.
+- ⬜ #59 (proposed) Tool-permission policy engine from the #58 findings. Depends on: #58.
+- ⬜ #60 (proposed) Sync conflict UI and history (what the user sees when two devices edit). Depends on: #57.
+- ⬜ #61 (proposed) Extension and desktop pairing and message signing. Depends on: #58.
+- ⬜ #62 (proposed) Offline phone queue: tasks and chats written offline, merged on reconnect. Depends on: #57, #60.
+- ⬜ #63 (proposed) Per-device key management and revocation for synced data. Depends on: #57, #61.
+- ⬜ #64 (proposed) Sync and injection test suite (fuzzed merges, hostile-page fixtures). Depends on: #57, #58.
