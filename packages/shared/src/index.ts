@@ -81,6 +81,7 @@ export * from "./relay-failover.js";
 export * from "./hub-offline.js";
 export * from "./sheet.js";
 export * from "./office-out.js";
+export * from "./office-document-bridge.js";
 export * from "./hub.js";
 export * from "./hub-sync.js";
 export * from "./device-status.js";
