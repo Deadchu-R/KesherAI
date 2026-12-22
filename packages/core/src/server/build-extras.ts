@@ -19,7 +19,7 @@ import { transcribeWith } from "../speech-tools.js";
 import type { WhisperEngine } from "../whisper.js";
 import { IMAGE_SUPPORT_FILE } from "../chat-tools-media.js";
 import type { LlamaEngine } from "../llamacpp.js";
-import { DEFAULT_ROUTINES, Routines, awaitRoutineChat } from "../routines.js";
+import { DEFAULT_ROUTINES, Routines, awaitRoutineChat, routineChatLook } from "../routines.js";
 import { buildDigest, DIGEST_FILE, digestSince } from "../inbox-digest.js";
 import type { AgentEvent, InboxState, InboxTaskView } from "@kesher/shared";
 import { runIn } from "../run-in.js";
@@ -112,10 +112,7 @@ export function buildRoutines(p: { paths: DataPaths; pipelines: Pipelines; injec
       return awaitRoutineChat({
         link: `#/c/${c.id}`,
         stop: () => chats().stop(c.id),
-        look: async () => {
-          const opened = await chats().open(c.id);
-          return opened ? { status: opened.session.info().status, events: opened.session.events } : undefined;
-        },
+        look: () => routineChatLook(chats(), c.id),
       });
     },
     notify: async (title, body, path) => void (await notifier.send({ title, category: "reminders", body: config.notifications.includeText ? body : body.length > 80 ? "Done — open KesherAI to read it." : body, path, tags: ["alarm_clock"] })),

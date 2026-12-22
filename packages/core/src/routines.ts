@@ -549,6 +549,25 @@ export interface RoutineChatLook {
 }
 
 /**
+ * What {@link awaitRoutineChat} looks at: the chat's session in memory; only a chat that has none is opened, which reads
+ * its whole file (up to 1,200 times in a 30-minute wait).
+ *
+ * @param chats - The conversations.
+ * @param id - The routine's chat.
+ * @returns The status and events, or undefined when the chat is gone.
+ */
+export async function routineChatLook(chats: { liveSession(id: string): RoutineSession | undefined; open(id: string): Promise<{ session: RoutineSession } | undefined> }, id: string): Promise<RoutineChatLook | undefined> {
+  const session = chats.liveSession(id) ?? (await chats.open(id))?.session;
+  return session ? { status: session.info().status, events: session.events } : undefined;
+}
+
+/** The parts of a chat's session a routine reads. */
+export interface RoutineSession {
+  info(): { status: string };
+  events: RoutineChatLook["events"];
+}
+
+/**
  * Waits for a routine's chat to end (or to wait for an approval) and returns the routine's result. A chat still running
  * at the limit is stopped, so a routine never leaves a chat working on its own (found 13.12: "feature research" ran on
  * the local model from 02:46 to 08:45 and held two updates; the routine had already reported done at 03:16).

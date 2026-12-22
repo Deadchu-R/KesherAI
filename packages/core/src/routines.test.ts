@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DEFAULT_ROUTINES, Routines, awaitRoutineChat, nextRun, pageChange, parseAt, routineLocalHeld, type RoutineChatLook } from "./routines.js";
+import { DEFAULT_ROUTINES, Routines, awaitRoutineChat, routineChatLook, nextRun, pageChange, parseAt, routineLocalHeld, type RoutineChatLook } from "./routines.js";
 import { waitFor } from "./test-util.js";
 
 test("next run: daily at a time on chosen days, and every N minutes", () => {
@@ -394,4 +394,15 @@ test("routines: a start-up prompt routine on a held model stays due and runs onc
   await r.tick();
   assert.deepEqual(asked, ["news"], "runs once the hold ends");
   r.close();
+});
+
+test("a routine's wait reads the live session, and opens the chat only when there is none", async () => {
+  const session = { info: () => ({ status: "running" }), events: [] };
+  let opened = 0;
+  const open = async () => (opened++, { session });
+  assert.equal((await routineChatLook({ liveSession: () => session, open }, "c"))?.status, "running");
+  assert.equal(opened, 0);
+  assert.equal((await routineChatLook({ liveSession: () => undefined, open }, "c"))?.status, "running");
+  assert.equal(opened, 1);
+  assert.equal(await routineChatLook({ liveSession: () => undefined, open: async () => undefined }, "c"), undefined);
 });
