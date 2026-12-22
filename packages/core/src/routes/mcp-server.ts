@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { isLocalRequest, pairedDeviceOf } from "../auth.js";
 import { findBridgeFile, mcpbFromDisk } from "../claude-extension.js";
+import { attachMode, CONTROL_HEADER, writeControlPort } from "../mcp-control.js";
 import { connectorTools } from "../mcp-connector-tools.js";
 import { travelMcpTools } from "../mcp-travel-tools.js";
 import { exposureMcpTools } from "../mcp-exposure-tools.js";
@@ -275,6 +276,7 @@ export async function mcpServerRoutes(app: FastifyInstance, s: KesherServices): 
     return {
       enabled: s.config.mcpServer.enabled,
       allowApprovals: s.config.mcpServer.allowApprovals,
+      liveAttach: s.config.mcpServer.liveAttach,
       url,
       /** Whether the Claude Desktop extension (.mcpb) can be made here (the bridge file is there). */
       extension: !!bridge,
@@ -294,8 +296,12 @@ export async function mcpServerRoutes(app: FastifyInstance, s: KesherServices): 
     if (!bytes) return reply.code(404).send({ error: "The bridge file is missing from this install." });
     return reply.header("content-type", "application/octet-stream").header("content-disposition", 'attachment; filename="KesherAI.mcpb"').header("cache-control", "no-store").send(Buffer.from(bytes));
   });
-  app.put<{ Body: { enabled?: boolean; allowApprovals?: boolean } }>("/api/mcp-server", async (req, reply) => {
+  app.put<{ Body: { enabled?: boolean; allowApprovals?: boolean; liveAttach?: boolean } }>("/api/mcp-server", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Only on this computer." });
+    if (typeof req.body?.liveAttach === "boolean") {
+      s.config.mcpServer.liveAttach = req.body.liveAttach;
+      await writeControlPort(s.paths.root, s.config.port, req.body.liveAttach).catch(() => undefined);
+    }
     if (typeof req.body?.enabled === "boolean") s.config.mcpServer.enabled = req.body.enabled;
     if (typeof req.body?.allowApprovals === "boolean") s.config.mcpServer.allowApprovals = req.body.allowApprovals;
     await s.saveConfig();
@@ -306,6 +312,8 @@ export async function mcpServerRoutes(app: FastifyInstance, s: KesherServices): 
   app.delete("/mcp", async (_req, reply) => reply.code(405).send());
   app.post<{ Body: { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> } | unknown[] }>("/mcp", async (req, reply) => {
     if (!s.config.mcpServer.enabled) return reply.code(403).send({ error: "KesherAI's MCP server is turned off (Settings → Use KesherAI from other apps)." });
+    // Live attach (--connect) needs the toggle and the token from control/current.port; no header = headless (the default).
+    if (attachMode(s.config.mcpServer.liveAttach, req.headers[CONTROL_HEADER]) === "denied") return reply.code(403).send({ error: "Attaching to the live KesherAI is off (Settings → Use KesherAI from other apps) or the token is wrong. Run headless instead." });
     const msg = req.body;
     if (Array.isArray(msg) || !msg || typeof msg !== "object") return reply.code(400).send({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Send one JSON-RPC message." } });
     const { id, method, params } = msg as { id?: string | number | null; method?: string; params?: Record<string, unknown> };

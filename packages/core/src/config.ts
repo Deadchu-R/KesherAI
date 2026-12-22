@@ -1068,6 +1068,8 @@ export const KesherConfigSchema = z.object({
       enabled: z.boolean().default(true),
       /** Whether another app (Claude, through KesherAI's MCP server) may approve KesherAI's own approval cards. Off: only the user does. */
       allowApprovals: z.boolean().default(false),
+      /** Whether an external MCP client may attach to the live UI (`--connect`, via control/current.port + token). Off: clients run headless only. */
+      liveAttach: z.boolean().default(false),
       /** Settings > Connector: which areas of KesherAI's tools other AI apps may call (packages/shared tool-exposure.ts); unset = on only for areas that change nothing. */
       areas: z.record(z.string(), z.boolean()).default({}),
     })
