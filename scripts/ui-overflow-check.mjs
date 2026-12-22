@@ -330,6 +330,19 @@ const SCREENS = [
     await p.locator(".bus-panel .auto-row button", { hasText: /Ceiling|תקרה/ }).first().click({ timeout: 3000 }).catch(() => undefined);
     await p.waitForTimeout(500);
   }, focus: "#bus" },
+  // The sound editor's Mix row with a clipping mix (every Fit button shown): the peak / average / clips line must keep a readable width.
+  { id: "sound-bus-clips", plugin: "sound-editor/ui/editor.html", expect: /(clips|קטיעה)/, label: "Sound editor > Mix: clipping readout and Fit buttons", steps: async (p) => {
+    await p.evaluate(() => {
+      const $ = (id) => document.getElementById(id), he = document.documentElement.dir === "rtl";
+      $("bus").hidden = false;
+      for (const id of ["busFit", "busFit14", "busFit16"]) $(id).hidden = false;
+      $("busLufs").textContent = "−5.2 LUFS";
+      $("busMeter").textContent = he ? "שיא +3.4 dB · ממוצע −8.1 dB · קטיעה" : "Peak +3.4 dB · average −8.1 dB · clips";
+      $("busMeter").classList.add("clip");
+      const w = $("busMeter").getBoundingClientRect().width;
+      if (w < 180) $("busMeter").textContent = `squeezed to ${Math.round(w)}px`;
+    });
+  }, focus: "#bus" },
   // The sound editor's effect sliders (gate, de-esser, limiter ceiling, chorus, width) in the selection's tools.
   { id: "sound-fx-sliders", plugin: "sound-editor/ui/editor.html", expect: /(Ceiling|תקרה)/, label: "Sound editor > Effects: five sliders", steps: async (p) => {
     await p.evaluate(() => { const f = document.getElementById("fxSliders"); if (f) f.scrollIntoView(); });

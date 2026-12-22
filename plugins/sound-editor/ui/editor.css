@@ -171,7 +171,8 @@ select { background: var(--well); border: 1px solid var(--line); border-radius: 
 .bus { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 4px; padding: 4px 8px; background: var(--well); border-radius: 6px; min-width: 0; }
 .bus[hidden], .bus button[hidden] { display: none; }
 .bus input[type=range] { width: 120px; max-width: 40vw; }
-.bus #busMeter { min-width: 0; overflow-wrap: anywhere; }
+/* The readout keeps a readable width: when the Fit buttons leave less, it takes its own line instead of a thin column. */
+.bus #busMeter { flex: 1 1 14em; min-width: 0; overflow-wrap: anywhere; }
 .bus #busMeter.clip { color: #ff8a80; }
 .bus .bus-lim { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; min-width: 0; }
 .bus .live-meter { flex: 1 1 80px; min-width: 60px; max-width: 100%; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
