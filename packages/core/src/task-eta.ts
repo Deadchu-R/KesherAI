@@ -6,6 +6,7 @@ import {
   type AccuracyRecord,
   type CategoryEstimate,
   type EstimateTask,
+  isRealRun,
   type InboxTaskView,
   type RunSample,
   type TaskEstimate,
@@ -46,8 +47,10 @@ export function etaOf(inputs: readonly EtaInput[], now: number, lanes: (provider
   const history: RunSample[] = [];
   for (const i of inputs) {
     const t = i.t;
-    if (t.status !== "done" || !t.startedAt || !t.endedAt || t.endedAt <= t.startedAt) continue;
-    history.push({ provider: t.runBy, ...(t.modelUsed || t.model ? { model: t.modelUsed ?? t.model } : {}), kind: i.kind, ms: t.endedAt - t.startedAt });
+    if ((t.status !== "done" && t.status !== "partial") || !t.startedAt || !t.endedAt) continue;
+    const ran = { ms: t.endedAt - t.startedAt, ...(t.steps ? { steps: t.steps } : {}) };
+    if (!isRealRun(ran)) continue;
+    history.push({ provider: t.runBy, ...(t.modelUsed || t.model ? { model: t.modelUsed ?? t.model } : {}), kind: i.kind, ...ran });
     const was = made.get(i.id);
     if (was) {
       records.push({ estMs: was, actualMs: t.endedAt - t.startedAt });

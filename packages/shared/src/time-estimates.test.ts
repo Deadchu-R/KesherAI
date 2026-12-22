@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accuracyFactor, estimateBuild, estimateCategories, estimateTasks, runMs } from "./time-estimates.js";
+import { accuracyFactor, estimateBuild, estimateCategories, estimateTasks, isRealRun, runMs } from "./time-estimates.js";
 
 const MIN = 60_000;
 const hist = [
@@ -45,4 +45,15 @@ test("estimateTasks: a provider with three lanes runs three at once", () => {
   const history = [{ provider: "ghostcli", kind: "task", ms: 600_000 }, { provider: "ghostcli", kind: "task", ms: 600_000 }];
   const got = estimateTasks(open, history, 0, 1, (p) => (p === "ghostcli" ? 3 : 1));
   assert.deepEqual(got.map((e) => e.estMinutes), [10, 10, 10, 20]);
+});
+
+test("runMs: a bigger task takes longer, and empty runs do not count as history", () => {
+  const history = [
+    { provider: "p", kind: "code", ms: 10 * MIN, steps: 20 },
+    { provider: "p", kind: "code", ms: 20 * MIN, steps: 40 },
+  ];
+  assert.equal(runMs({ provider: "p", kind: "code", estSteps: 60 }, history).ms, 30 * MIN);
+  assert.equal(isRealRun({ ms: 5_000 }), false, "marked as built without a run");
+  assert.equal(isRealRun({ ms: 5 * MIN, steps: 1 }), false);
+  assert.equal(isRealRun({ ms: 5 * MIN, steps: 12 }), true);
 });

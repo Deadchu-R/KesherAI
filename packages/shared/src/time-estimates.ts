@@ -11,7 +11,16 @@ export interface RunSample {
   kind: string;
   /** How long it ran (ms). */
   ms: number;
+  /** Tool steps it took, when known: lets a big task be told from a small one. */
+  steps?: number;
 }
+
+/** A run shorter than this, or with fewer steps than {@link REAL_RUN_STEPS}, did no real work (marked as built, moved away). */
+export const REAL_RUN_MS = 60_000;
+export const REAL_RUN_STEPS = 3;
+
+/** Whether a finished run says anything about how long work takes. */
+export const isRealRun = (s: Pick<RunSample, "ms" | "steps">): boolean => s.ms >= REAL_RUN_MS && (s.steps === undefined || s.steps >= REAL_RUN_STEPS);
 
 /** A task as the estimate needs it. */
 export interface EstimateTask {
@@ -57,7 +66,12 @@ export function runMs(t: Pick<EstimateTask, "provider" | "model" | "kind" | "est
   ];
   for (const [basis, pick] of tiers) {
     const got = history.filter((s) => pick(s) && s.ms > 0);
-    if (got.length >= (basis === "all" ? 1 : 2) || (got.length === 1 && basis === "model")) return { ms: Math.max(MIN_MS, median(got.map((s) => s.ms)) * correction), basis };
+    if (got.length >= (basis === "all" ? 1 : 2) || (got.length === 1 && basis === "model")) {
+      // With a step estimate and enough measured steps, the size counts: time per step times this task's steps.
+      const perStep = t.estSteps ? got.filter((s) => s.steps).map((s) => s.ms / s.steps!) : [];
+      const ms = perStep.length >= 2 ? median(perStep) * t.estSteps! : median(got.map((s) => s.ms));
+      return { ms: Math.max(MIN_MS, ms * correction), basis };
+    }
   }
   return { ms: Math.max(MIN_MS, (t.estSteps ?? 10) * FALLBACK_MS_PER_STEP * correction), basis: "steps" };
 }

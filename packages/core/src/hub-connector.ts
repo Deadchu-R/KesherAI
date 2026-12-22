@@ -352,8 +352,12 @@ export class ConnectorDesk {
         const page = Math.min(q.page ?? 1, pages);
         const end = rows.length - (page - 1) * per;
         const more = page < pages ? ` Older ones: page ${page + 1}.` : "";
+        // Any filtered list is a set: it is ready when its last open task is.
+        const last = Math.max(0, ...rows.map((row) => row.etaAt ?? 0));
+        const open = rows.filter((row) => row.etaAt).length;
+        const set = open ? ` These ${open} open task(s): ${minutesText(Math.max(1, Math.round((last - at) / 60_000)))} until the last one is done.` : "";
         const cats = eta.categories.map((c) => `${c.category}: ${c.open} open, ${minutesText(c.estMinutes)} left`).join("; ");
-        return { ok: true, tasks: rows.slice(Math.max(0, end - per), end), categoryEta: eta.categories, text: `${rows.length} task(s) match; page ${page} of ${pages}.${more}${cats ? ` Time left by category (measured pace): ${cats}.` : ""}` };
+        return { ok: true, tasks: rows.slice(Math.max(0, end - per), end), categoryEta: eta.categories, text: `${rows.length} task(s) match; page ${page} of ${pages}.${more}${set}${cats ? ` Time left by category (measured pace): ${cats}.` : ""}` };
       }
       case "task": {
         const research = (await this.researchRows(await this.reports(at))).find((r) => r.taskId === q.taskId);
