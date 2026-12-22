@@ -17,7 +17,7 @@ import { decisionRefusal } from "../task-review.js";
 import { rateWindow } from "../rate-window.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
 import { usageQueryOf } from "../usage-log.js";
-import { agentBoardOf, codexSettingsOf, CODEX_EFFORTS, isCodexModel, type CodexEffort, cleanAutonomousHours, localDayOf, inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
+import { agentBoardOf, codexSettingsOf, CLAUDE_EFFORTS, CODEX_EFFORTS, isCodexModel, type CodexEffort, cleanAutonomousHours, localDayOf, inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
 import { promptOnlyRows, researchNumbers, type PromptInfo } from "../research-prompt-rows.js";
 
 /**
@@ -700,6 +700,10 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
           const m = String(o.model).trim();
           if (m.length > 80 || !/^[\w.:[\]-]*$/.test(m)) throw new Error("The Claude model name has odd characters.");
           cl.model = m;
+        }
+        if (o.effort !== undefined) {
+          if (o.effort !== "" && !(CLAUDE_EFFORTS as readonly unknown[]).includes(o.effort)) throw new Error("Claude's reasoning must be low, medium, high or empty.");
+          cl.effort = o.effort as typeof cl.effort;
         }
         cur.claude = cl;
       }

@@ -302,8 +302,14 @@ function ClaudeSettingsCard({ s, put }: { s: InboxState; put: (body: Record<stri
         </select>
       </label>
       <label className="row wrap small">
-        <span className="grow">{L("מודל (ריק: ברירת המחדל של Claude Code)", "Model (empty: Claude Code's default)")}</span>
+        <span className="grow">{L("מודל וחשיבה (ריק: ברירת המחדל של Claude Code)", "Model and reasoning (empty: Claude Code's default)")}</span>
         <input dir="ltr" defaultValue={c.model} placeholder="sonnet / opus" maxLength={80} disabled={!c.enabled} onBlur={(e) => e.target.value.trim() !== c.model && set({ model: e.target.value.trim() })} aria-label={L("מודל ל-Claude Code", "Claude Code model")} />
+        <select value={c.effort ?? ""} disabled={!c.enabled} onChange={(e) => set({ effort: e.target.value })} aria-label={L("חשיבה למשימות Claude Code", "Reasoning for Claude Code tasks")}>
+          <option value="">{L("ברירת מחדל", "default")}</option>
+          <option value="low">{L("נמוכה", "low")}</option>
+          <option value="medium">{L("בינונית", "medium")}</option>
+          <option value="high">{L("גבוהה (יקר)", "high (costly)")}</option>
+        </select>
       </label>
     </div>
   );

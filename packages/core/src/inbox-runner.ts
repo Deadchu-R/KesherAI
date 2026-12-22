@@ -208,7 +208,7 @@ export interface TaskInboxDeps {
   claude?: {
     check: () => Promise<Pick<ClaudeState, "installed" | "version" | "loggedIn" | "account" | "plan">>;
     quota: () => Promise<ClaudeQuota | undefined>;
-    run: (o: { worktree: string; prompt: string; model: string; maxTurns?: number; effort?: "low"; commands: readonly string[]; signal: AbortSignal; onEvent: (e: ClaudeEvent) => void; attach: (send: (text: string) => Promise<void>) => void }) => Promise<ClaudeRunEnd>;
+    run: (o: { worktree: string; prompt: string; model: string; maxTurns?: number; effort?: "low" | "medium" | "high"; commands: readonly string[]; signal: AbortSignal; onEvent: (e: ClaudeEvent) => void; attach: (send: (text: string) => Promise<void>) => void }) => Promise<ClaudeRunEnd>;
   };
   /**
    * OpenAI Codex CLI on this PC (codex-exec.ts; absent: none can run), signed in with the user's ChatGPT plan. `check`:

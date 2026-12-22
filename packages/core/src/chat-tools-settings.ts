@@ -5,7 +5,7 @@
  * keys, remote-control access, permissions and business settings never can (they stay in Settings).
  */
 import type { AgentTool } from "@kesher/agent";
-import { CODEX_DEFAULTS, CODEX_EFFORTS, isCodexModel } from "@kesher/shared";
+import { CODEX_DEFAULTS, CLAUDE_DEFAULTS, CLAUDE_EFFORTS, CODEX_EFFORTS, isCodexModel } from "@kesher/shared";
 import type { KesherConfig } from "./config.js";
 
 /** One setting the chat may change: what it means, and how a value is checked. */
@@ -31,7 +31,7 @@ const codexModel = (about: string, valid: (model: string) => boolean): Settable 
   about,
   check: (v) => typeof v === "string" && (v.trim() === "" || valid(v.trim()))
     ? { value: v.trim() }
-    : { error: "Enter a Codex model ID or an empty string. הזינו מזהה מודל של Codex או מחרוזת ריקה." },
+    : { error: "Enter a model ID or an empty string. הזינו מזהה מודל או מחרוזת ריקה." },
 });
 const codexEffort = (about: string): Settable => ({
   about,
@@ -78,6 +78,11 @@ export const SETTABLE: Record<string, Settable> = {
   "taskInbox.claude.maxTurns": int("Claude Code: the most turns one task run may take (default 80); a run past it is stopped.", 5, 500),
   "taskInbox.claude.maxTokens": int("Claude Code: the most tokens one task run may use, cache reads included (0 = no cap); a run past it is stopped.", 0, 2_000_000_000),
   "taskInbox.claude.sameFailureStop": int("Claude Code: stop a task run when the same check fails this many times with the same error (default 2; 0 = off) and ask for a narrower task.", 0, 10),
+  "taskInbox.claude.model": codexModel(`Claude Code task model (default ${CLAUDE_DEFAULTS.model}; empty uses Claude Code's own default). מודל Claude Code למשימות.`, (v) => /^[\w.:[\]-]{1,80}$/.test(v)),
+  "taskInbox.claude.effort": {
+    about: `Claude Code task reasoning (low, medium, high, or empty for Claude Code's own; default ${CLAUDE_DEFAULTS.effort}). רמת חשיבה למשימות Claude Code.`,
+    check: (v) => (v === "" || (CLAUDE_EFFORTS as readonly unknown[]).includes(v) ? { value: v } : { error: "Choose low, medium, high or an empty string. בחרו low, medium, high או ריק." }),
+  },
   "taskInbox.claude.cheapSmall": bool("Run small Claude Code tasks (docs only, style, one file) on the small Claude model at low effort (default on). משימות קטנות על מודל Claude קטן."),
   "taskInbox.failover.askFirst": bool("When a provider runs out, ask the lead chat before moving waiting tasks to another provider (default on; off: they move by themselves). לשאול לפני העברת משימות לספק אחר."),
   "taskInbox.codex.model": codexModel(`Codex task model (default ${CODEX_DEFAULTS.model}; empty uses the CLI default). מודל Codex למשימות.`, (v) => /^[\w.:/-]{1,80}$/.test(v)),

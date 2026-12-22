@@ -35,6 +35,8 @@ for (const [key, before, value, invalid] of [
   ["taskInbox.claude.maxTurns", 80, 120, 4],
   ["taskInbox.claude.maxTokens", 0, 25_000_000, 2_000_000_001],
   ["taskInbox.claude.sameFailureStop", 2, 3, 11],
+  ["taskInbox.claude.model", "sonnet", "opus", "bad name"],
+  ["taskInbox.claude.effort", "medium", "high", "max"],
   ["quickAsk.providerCap", 300, 5000, false],
 ] as const) {
   test(`change_setting: ${key} checks values and saves after approval`, async () => {

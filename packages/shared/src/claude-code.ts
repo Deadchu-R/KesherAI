@@ -24,6 +24,8 @@ export interface ClaudeSettings {
   weekMax: number;
   /** The model alias or id passed to `--model` (empty: Claude Code's own default). */
   model: string;
+  /** The reasoning effort passed to `--effort` (empty: Claude Code's own; absent counts as the default, medium). */
+  effort?: ClaudeEffort | "";
   /** The most turns one run may take (`--max-turns`; default 80). */
   maxTurns: number;
   /** The most tokens one run may use, cache reads included (0: no cap, the default). */
@@ -37,8 +39,13 @@ export interface ClaudeSettings {
   cheapSmall?: boolean;
 }
 
-/** The defaults (Roee, 2026-11-24). */
-export const CLAUDE_DEFAULTS: ClaudeSettings = { enabled: true, askRun: true, pullUnstarted: true, fiveHourMax: 80, weekMax: 85, model: "", maxTurns: 80, maxTokens: 0, sameFailureStop: 2, cheapSmall: true };
+/** The effort levels KesherAI offers for Claude Code runs. */
+export const CLAUDE_EFFORTS = ["low", "medium", "high"] as const;
+/** One of {@link CLAUDE_EFFORTS}. */
+export type ClaudeEffort = (typeof CLAUDE_EFFORTS)[number];
+
+/** The defaults (Roee, 2026-11-24; Sonnet at medium as the cheap default, 14.12). */
+export const CLAUDE_DEFAULTS: ClaudeSettings = { enabled: true, askRun: true, pullUnstarted: true, fiveHourMax: 80, weekMax: 85, model: "sonnet", effort: "medium", maxTurns: 80, maxTokens: 0, sameFailureStop: 2, cheapSmall: true };
 
 /** The small Claude model (an explicit cheap default, never the CLI's own) and its effort for small tasks. */
 export const CLAUDE_SMALL_MODEL = "haiku";
@@ -55,14 +62,14 @@ export interface ClaudeTaskShape {
 /**
  * Which model and effort a Claude Code run gets. Small tasks: every allowed path is docs (under `docs/` or a `.md` /
  * `.txt` file), or one file at most (`maxFiles` 1 or a single allowed path), or style wording in the title with at most
- * two files. They get the small model at low effort; anything else gets the configured model and Claude's own effort.
+ * two files. They get the small model at low effort; anything else gets the configured model and effort.
  *
  * @param t - The task's title, allowed paths and file limit.
  * @param s - The Claude settings (`cheapSmall` off: always the configured model).
  * @returns The model (empty: the CLI's default) and the effort to pass (absent: not passed); `small` says the rule fired.
  */
-export function pickClaudeModel(t: ClaudeTaskShape, s: Pick<ClaudeSettings, "model" | "cheapSmall">): { model: string; effort?: "low"; small: boolean } {
-  const big = { model: s.model, small: false };
+export function pickClaudeModel(t: ClaudeTaskShape, s: Pick<ClaudeSettings, "model" | "effort" | "cheapSmall">): { model: string; effort?: ClaudeEffort; small: boolean } {
+  const big = { model: s.model, ...(s.effort ? { effort: s.effort } : {}), small: false };
   if (s.cheapSmall === false) return big;
   const paths = t.allowedPaths.map((p) => p.trim().replace(/\\/g, "/").replace(/^\.\//, "")).filter(Boolean);
   const docsOnly = paths.length > 0 && paths.every((p) => /^docs\//.test(p) || /\.(md|txt)$/i.test(p));

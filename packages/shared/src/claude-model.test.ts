@@ -29,3 +29,9 @@ test("the switch off, and the default on", () => {
   assert.equal(pickClaudeModel(t("Docs", ["docs/a.md"]), { model: "opus", cheapSmall: false }).small, false);
   assert.equal(CLAUDE_DEFAULTS.cheapSmall, true);
 });
+
+test("a big task gets the configured model and effort; empty effort passes none", () => {
+  const big = t("Fix bug", ["packages/core/src", "apps/web"]);
+  assert.deepEqual(pickClaudeModel(big, CLAUDE_DEFAULTS), { model: "sonnet", effort: "medium", small: false });
+  assert.deepEqual(pickClaudeModel(big, { model: "", effort: "", cheapSmall: true }), { model: "", small: false });
+});

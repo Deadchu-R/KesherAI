@@ -420,7 +420,8 @@ export const KesherConfigSchema = z.object({
           // The old `dailyCap` (removed 11.12) is still accepted in old config files: the object drops unknown keys.
           fiveHourMax: z.number().int().min(10).max(100).default(80),
           weekMax: z.number().int().min(10).max(100).default(85),
-          model: z.string().max(80).default(""),
+          model: z.string().max(80).default("sonnet"),
+          effort: z.enum(["low", "medium", "high", ""]).default("medium"),
           // Per-task caps (r-20261220-73): turns (`--max-turns`), total tokens with cache reads (0: off), identical check failures (0: off).
           maxTurns: z.number().int().min(5).max(500).default(80),
           maxTokens: z.number().int().min(0).max(2_000_000_000).default(0),

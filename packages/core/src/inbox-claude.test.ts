@@ -126,7 +126,7 @@ test("claude: a task waits for Run, then runs on a claude/* branch with its step
     await inbox.answerRun(t.runAsk!.requestId, "allow", "phone-1");
     await inbox.idle();
     t = await inbox.task(id);
-    assert.deepEqual([t.status, t.pushed, t.steps, t.modelUsed], ["done", true, 2, "Claude Code · claude-sonnet-4-5"]);
+    assert.deepEqual([t.status, t.pushed, t.steps, t.modelUsed], ["done", true, 2, "Claude Code · claude-sonnet-4-5 · medium"]);
     assert.deepEqual(runs, [{ model: "sonnet", commands: ["git status"] }]);
     assert.match(await sh(repo, "ls-remote", "origin", t.branch), /refs\/heads\/claude\//);
     await sh(repo, "fetch", "-q", "origin", t.branch);
