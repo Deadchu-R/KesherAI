@@ -1,4 +1,4 @@
-/* global atob, setTimeout, clearTimeout */
+/* global atob, setTimeout, clearTimeout, window */
 // Runs Spotify's Basic Pitch note model (Apache-2.0) in the page: audio in, notes out (the maths around it is in
 // pitch-notes.js). Rules (Roee, 7-8.12): the model is closed by default and loads only at the FIRST use (never at page
 // start), never while a game runs (the caller's `guard`, checked before loading and between windows), has no network
@@ -122,7 +122,9 @@ async function runWindow(ready, win) {
     let out = [];
     try {
       out = model.execute(input, OUTPUTS);
-      const [f, o] = await Promise.all(out.map((t) => t.array()));
+      // Off the page (hum-worker.js) the reading blocks: it holds nothing up there, and the WebGL backend's
+      // waiting read never came back inside a worker (seen in headless Chromium).
+      const [f, o] = typeof window === "undefined" ? out.map((t) => t.arraySync()) : await Promise.all(out.map((t) => t.array()));
       return { frames: cleanActivations(f[0]), onsets: cleanActivations(o[0]) };
     } finally {
       input.dispose();
