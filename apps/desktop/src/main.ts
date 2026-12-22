@@ -37,6 +37,7 @@ import { startSeparateServer, type CoreLink, type WindowHooks } from "./server-c
 import { wantSeparateProcess, type HostInit, type HostStatus } from "./server-protocol.js";
 import { hybridBox, SERVER_KEY_FILE } from "./server-secrets.js";
 import { startAutoUpdate, type AutoUpdateState } from "./auto-update.js";
+import { installerVersion, markInstallStarted, startInstallWatch } from "./install-watch.js";
 import { showWhenReady } from "./first-show.js";
 import { isBackgroundStart, isRelaunchStart, relaunchArgs, takeLock } from "./single-instance.js";
 import { confirmParts, startParts, type ActiveParts } from "./parts-active.js";
@@ -394,6 +395,9 @@ const kesherDataDir = () => process.env.KESHER_DATA_DIR ?? join(app.getPath("hom
 /** Before an update's installer closes every KesherAI.exe: notes that Kesher Companion runs, so the new app starts it again. */
 const noteCompanion = () => markCompanionForRestart(kesherDataDir(), { alive: pidAlive }).catch(() => false);
 
+/** A note for the next start that this installer ran, so a silent failure is told (install-watch.ts). */
+const noteInstall = (file: string) => markInstallStarted(kesherDataDir(), app.getVersion(), installerVersion(file, upd.latestSeen));
+
 /** Runs a downloaded installer: silently on Windows (then the app starts again), opened on a Mac. */
 async function runInstaller(file: string): Promise<void | { exited: Promise<number | null> }> {
   if (process.platform === "darwin") {
@@ -406,6 +410,10 @@ async function runInstaller(file: string): Promise<void | { exited: Promise<numb
   core?.setRestarting();
   updatingTo = upd.latestSeen;
   await noteCompanion();
+  // Windows: when the app never comes back, a waiting script says so (install-watch.ts).
+  if (process.platform === "win32" && app.isPackaged && noteInstall(file)) {
+    startInstallWatch({ root: kesherDataDir(), resources: process.resourcesPath, he: app.getLocale().startsWith("he"), spawn: (cmd, args) => spawn(cmd, args, { detached: true, stdio: "ignore", windowsHide: false }).on("error", (err) => mainLog?.(`install watch could not start: ${err.message}`)).unref() });
+  }
   // NSIS: /S installs without questions, --force-run opens the new version when done.
   const child = spawn(file, process.platform === "win32" ? ["/S", "--force-run"] : [], { detached: true, stdio: "ignore" });
   child.unref();
@@ -1560,6 +1568,7 @@ app.on("before-quit", (event) => {
     updatingTo = readyInstaller.version;
     readyInstaller = undefined;
     void noteCompanion();
+    noteInstall(file);
     // A file removed meanwhile (the next download empties the folder) must not crash the closing app.
     const child = spawn(file, process.platform === "win32" ? ["/S"] : [], { detached: true, stdio: "ignore" });
     child.on("error", (err) => mainLog?.(`update on quit could not start: ${err.message}`));

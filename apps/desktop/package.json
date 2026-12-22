@@ -125,6 +125,10 @@
         "to": "kesher-companion.vbs"
       },
       {
+        "from": "resources/kesher-install-watch.vbs",
+        "to": "kesher-install-watch.vbs"
+      },
+      {
         "from": "resources/mcp-bridge.cjs",
         "to": "mcp-bridge.cjs"
       },

@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { compareVersions } from "./updates.js";
 
 /**
@@ -240,6 +240,18 @@ export class UpdateGuard {
     await this.save();
   }
 
+  /** The desktop app's note of an installer it started by itself (apps/desktop install-watch.ts), beside the state. */
+  private get markFile(): string {
+    return join(dirname(this.d.file), "install-started.json");
+  }
+
+  /** Reads and removes that note. */
+  private async takeMark(): Promise<GuardState["pending"]> {
+    const raw = await readFile(this.markFile, "utf8").then((t) => JSON.parse(t) as { from?: unknown; to?: unknown; at?: unknown }, () => undefined);
+    await rm(this.markFile, { force: true }).catch(() => undefined);
+    return typeof raw?.to === "string" ? { from: String(raw.from ?? ""), to: raw.to, at: Number(raw.at) || this.now(), hubUp: false } : undefined;
+  }
+
   /**
    * At start: checks the new version within the window and rolls it back when the check fails; finishes a rollback
    * or drops an install that never happened.
@@ -250,6 +262,9 @@ export class UpdateGuard {
     await this.load();
     const running = await this.d.version();
     this.running = running;
+    // An install nobody noted with beforeInstall (the kept installer of the automatic update): only its failure matters.
+    const mark = await this.takeMark();
+    if (mark && !this.st.pending && !this.st.rollingBack && silentInstallFailure(mark, running)) this.st.pending = mark;
     const decision = startDecision(this.st, running);
     if (decision === "rolled-back" || decision === "not-installed") {
       const pending = this.st.pending;
@@ -297,6 +312,8 @@ export class UpdateGuard {
    * (the updater already sent the notification).
    */
   async installFailedNow(): Promise<void> {
+    // Told already: the desktop app's note goes too, so the next start does not tell it again.
+    await rm(this.markFile, { force: true }).catch(() => undefined);
     const pending = this.st.pending;
     if (!pending) return;
     delete this.st.pending;

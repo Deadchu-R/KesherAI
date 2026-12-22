@@ -163,3 +163,32 @@ test("UpdateGuard: a failure the updater already told drops the pending install 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("UpdateGuard: the desktop's note of a kept installer that did not install is told once", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-guard-"));
+  try {
+    const notes: string[] = [];
+    const g = new UpdateGuard({
+      file: join(dir, "guard.json"),
+      version: async () => "0.6.1",
+      hubUp: () => false,
+      probe: async () => ok,
+      previous: async () => undefined,
+      reinstall: async () => undefined,
+      notify: (n) => void notes.push(n.title),
+    });
+    const mark = join(dir, "install-started.json");
+    await writeFile(mark, JSON.stringify({ from: "0.6.1", to: "0.6.2", at: 1 }));
+    assert.equal(await g.onStart(), "not-installed");
+    assert.equal(g.view().lastNotInstalled?.to, "0.6.2");
+    assert.equal(notes.length, 1);
+    assert.equal(await g.onStart(), "none");
+    // A failure the updater already told removes the note.
+    await writeFile(mark, JSON.stringify({ from: "0.6.1", to: "0.6.3", at: 2 }));
+    await g.installFailedNow();
+    assert.equal(await g.onStart(), "none");
+    assert.equal(notes.length, 1);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
