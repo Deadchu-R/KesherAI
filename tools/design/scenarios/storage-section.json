@@ -1,0 +1,57 @@
+{
+  "group": "המחשב · Computer",
+  "now": "2026-12-12T20:00:00Z",
+  "boards": [
+    {
+      "id": "StorageSectionSegmented",
+      "title": "אחסון: בורר Segmented משותף לסוג וכונן במקום seg-pills ישנים, עם סריקה, כרטיסי ניקוי ודו־שיח תוכנות",
+      "titleEn": "Storage: shared Segmented control for kind and drive replaces old seg-pills, with scan, cleanup cards and programs dialog",
+      "route": "#/settings/computer",
+      "height": { "desktop": 760, "phone": 980 },
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/storage",
+          "json": {
+            "at": "2026-12-12T20:00:00Z",
+            "kinds": { "video": 48318382080, "image": 12884901888, "audio": 6442450944, "document": 3221225472, "archive": 2147483648, "other": 1073741824 },
+            "folders": [
+              { "name": "Downloads", "bytes": 21474836480 },
+              { "name": "Videos", "bytes": 18253611008 },
+              { "name": "Pictures", "bytes": 8589934592 }
+            ],
+            "top": {
+              "video": [{ "id": "v1", "name": "clip.mp4", "folder": "Videos", "bytes": 1073741824, "kind": "video", "mtime": 1733990400000 }],
+              "image": [], "audio": [], "document": [], "archive": [], "other": []
+            },
+            "cards": [
+              { "id": "large", "files": [], "bytes": 5368709120 },
+              { "id": "old-downloads", "files": [], "bytes": 2147483648 },
+              { "id": "temp", "files": [], "bytes": 536870912 }
+            ],
+            "partial": false
+          }
+        },
+        {
+          "url": "**/api/storage/drives",
+          "json": {
+            "drives": [
+              { "id": "C:", "label": "System", "kind": "fixed", "totalBytes": 536870912000, "freeBytes": 107374182400, "system": true },
+              { "id": "D:", "label": "Data", "kind": "fixed", "totalBytes": 1099511627776, "freeBytes": 439804651110 }
+            ],
+            "home": "C:"
+          }
+        },
+        {
+          "url": "**/api/storage/compress",
+          "json": { "queue": [], "done": [], "failed": [] }
+        }
+      ],
+      "steps": [
+        { "wait": ".seg-pills" },
+        { "scroll": ".card.stack" }
+      ]
+    }
+  ]
+}
