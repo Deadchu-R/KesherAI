@@ -14,7 +14,7 @@ export interface WatchStatusDeps {
   /** Tasks running now. */
   tasks: () => Promise<number> | number;
   /** Approvals waiting. */
-  approvals: () => number;
+  approvals: () => Promise<number> | number;
   /** `taskInbox.autonomousHours`. */
   autonomousHours: () => unknown;
   /** `notifications.quietHours`. */
@@ -41,7 +41,8 @@ export class WatchStatusPush {
   async status(): Promise<WatchStatus> {
     const now = this.deps.now?.() ?? Date.now();
     const tasks = await Promise.resolve(this.deps.tasks()).catch(() => 0);
-    return watchStatusOf({ tasks, approvals: this.deps.approvals(), autonomousHours: this.deps.autonomousHours(), quietHours: this.deps.quietHours(), now });
+    const approvals = await Promise.resolve(this.deps.approvals()).catch(() => 0);
+    return watchStatusOf({ tasks, approvals,autonomousHours: this.deps.autonomousHours(), quietHours: this.deps.quietHours(), now });
   }
 
   /** @returns The status as the watch gets it (also what GET /api/watch/status answers). */
