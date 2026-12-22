@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, parseTaskFile, pushAllowed, pushRef, resultFileText, routeTask, runCheckOf, stablePrefix, taskFileText, validBranchName, validTaskId } from "./task-inbox.js";
+import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, noSourceData, parseTaskFile, researchPrompt, pushAllowed, pushRef, resultFileText, routeTask, runCheckOf, stablePrefix, taskFileText, validBranchName, validTaskId } from "./task-inbox.js";
 
 const FILE = `---
 id: c-20261119-04
@@ -281,4 +281,25 @@ test("agentPrompt tells the agent to search first, read ranges, and never read t
   const p = agentPrompt({ title: "t", goal: "g", kind: "code", allowedPaths: ["a"], forbiddenPaths: [] } as never, "agy/x");
   assert.match(p, /search first, then read a part with a line range/);
   assert.match(p, /HANDOFF\.md and RESEARCH_LOG\.md are searched/);
+});
+
+test("researchPrompt: source-data guard makes an empty-source run write a `status: no data` note (X-37)", () => {
+  const p = researchPrompt({ id: "r-1", title: "Competitor daily review", goal: "What did competitors ship?" } as never, "claude/r-1");
+  assert.match(p, /Source-data guard/);
+  assert.match(p, /zero sources and zero facts/);
+  assert.match(p, /do NOT write a report/);
+  assert.match(p, /`status: no data`/);
+  assert.match(p, /Never invent facts/);
+});
+
+test("noSourceData: empty, `status: no data` and sourceless reports become a no-data note in the result file", () => {
+  assert.ok(noSourceData(""));
+  assert.ok(noSourceData("status: no data\nNothing found."));
+  assert.ok(noSourceData("# T\n\nGeneric text.\n\n## Sources\n\n(none)"));
+  assert.ok(noSourceData("# T\n\nGeneric text."));
+  assert.ok(!noSourceData("# T\n\nText [1]\n\n## Sources\n\n1. [A](https://a.example/x)"));
+  const spec = { id: "r-1", status: "done", runBy: "gemini", branch: "", base: "main" };
+  const empty = resultFileText({ ...spec, researchReport: "status: no data\nNothing." } as never);
+  assert.match(empty, /## Research report\nstatus: no data — no sources/);
+  assert.doesNotMatch(empty, /Nothing\./);
 });

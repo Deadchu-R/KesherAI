@@ -439,7 +439,9 @@ export function resultFileText(t: InboxTaskView, checkTail = ""): string {
     "## Summary",
     (t.summary ?? t.note ?? "").trim().slice(0, 2000) || "(none)",
     "",
-    ...(t.researchReport ? ["## Research report", t.researchReport.slice(0, 60_000), ""] : []),
+    ...(t.researchReport !== undefined && noSourceData(t.researchReport)
+      ? ["## Research report", NO_DATA_NOTE, ""]
+      : t.researchReport ? ["## Research report", t.researchReport.slice(0, 60_000), ""] : []),
     "## Files",
     ...(t.files?.length ? t.files.map((f) => `- ${f.path} (+${f.added} -${f.removed})`) : ["(none)"]),
     "",
@@ -578,6 +580,23 @@ export function isProseCheck(part: string): boolean {
   if (/[^\p{ASCII}]/u.test(s)) return true;
   if (/^[A-Z][a-z]/.test(words[0]!) && words.length >= 3) return true;
   return words.length >= 5 && /[a-z][.,:!?](\s|$)/.test(s);
+}
+
+/** The note that replaces a research report written without sources (X-37). */
+export const NO_DATA_NOTE = "status: no data — no sources were found, so no report was written. / אין נתונים: לא נמצאו מקורות, לכן לא נכתב דוח.";
+
+/**
+ * True when a research report has no source data: it is empty, says `status: no data` on its first line, or has no
+ * http(s) link in its Sources list. Such a report is not passed on as findings (the guard the Gemini fallback has).
+ *
+ * @param report - The report text.
+ */
+export function noSourceData(report: string): boolean {
+  const text = report.trim();
+  if (!text) return true;
+  if (/^status:\s*no data\b/i.test(text)) return true;
+  const at = text.search(/^#{1,3}\s*Sources\b/im);
+  return at < 0 || !/https?:\/\//i.test(text.slice(at));
 }
 
 /**
