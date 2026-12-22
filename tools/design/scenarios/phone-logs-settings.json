@@ -1,0 +1,21 @@
+{
+ "group": "טלפון · Phone",
+ "now": "2026-12-22T09:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "id": "PhoneLogsSettings",
+   "title": "הגדרות › טלפון: היומנים שהטלפון שלח למחשב, עם הצגה והעתקה; אותו עמוד בצ'אט",
+   "titleEn": "Settings, Phone: the logs the phone sent to the computer, with show and copy; the same page in the chat",
+   "route": "#/settings/phone",
+   "viewports": ["desktop", "phone"],
+   "height": { "desktop": 900, "phone": 1200 },
+   "locale": "he",
+   "mocks": [
+    { "url": "**/api/phone/logs", "method": "GET", "json": { "logs": [{ "name": "phone-2026-12-22T08-55-00.txt", "head": "app 0.6.679 · Linux; Android 16; Pixel 9 · received 2026-12-22T08:55:00.000Z" }] } },
+    { "url": "**/api/phone/logs/*", "method": "GET", "json": { "text": "app 0.6.679 · Pixel 9\n12-22 08:54:10 [app] open local.html\n12-22 08:54:31 [nano] error 7 at 362 ms" } }
+   ],
+   "steps": [{ "wait": "text=יומנים מהטלפון" }]
+  }
+ ]
+}

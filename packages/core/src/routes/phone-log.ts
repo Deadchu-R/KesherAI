@@ -32,7 +32,8 @@ export function cleanPhoneLog(text: string): string {
  * The phone app's logs on the computer (Roee 14.12: logs from the phone, sent to the computer, so failures on the
  * phone can be read here):
  * - POST /api/phone/log `{ text, app?, device? }` → `{ ok, name }`, kept under the data folder's phone-logs (the last 20).
- * - GET /api/phone/logs → `{ logs: [{ name, size }] }`, and GET /api/phone/logs/:name → the text; only on this computer.
+ * - GET /api/phone/logs → `{ logs: [{ name, head }] }` (newest first; `head` is the line with app, phone and time), and
+ *   GET /api/phone/logs/:name → the text (`?as=json` → `{ text }`, for the Settings page); only on this computer.
  *
  * @param app - The server.
  * @param s - Services (the data folder).
@@ -54,11 +55,14 @@ export async function phoneLogRoutes(app: FastifyInstance, s: Pick<KesherService
   app.get("/api/phone/logs", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Only on the computer that runs KesherAI." });
     const all = await names();
-    return { logs: all.reverse().map((name) => ({ name })) };
+    const head = async (name: string) => (await readFile(join(dir, name), "utf8").catch(() => "")).split("\n", 1)[0]!.slice(0, 200);
+    return { logs: await Promise.all(all.reverse().map(async (name) => ({ name, head: await head(name) }))) };
   });
-  app.get<{ Params: { name: string } }>("/api/phone/logs/:name", async (req, reply) => {
+  app.get<{ Params: { name: string }; Querystring: { as?: string } }>("/api/phone/logs/:name", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Only on the computer that runs KesherAI." });
     if (!(await names()).includes(req.params.name)) return reply.code(404).send({ error: "No such log." });
-    return reply.type("text/plain; charset=utf-8").send(await readFile(join(dir, req.params.name), "utf8"));
+    const text = await readFile(join(dir, req.params.name), "utf8");
+    if (req.query.as === "json") return { text };
+    return reply.type("text/plain; charset=utf-8").send(text);
   });
 }
