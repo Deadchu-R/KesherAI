@@ -475,6 +475,10 @@ export interface ConnectorTaskRow {
   overlaps?: string[];
   /** When it last changed state or steps (ms since epoch); `kesher_tasks since` keeps the rows newer than this. */
   updatedAt?: number;
+  /** A research prompt with no inbox task (reader or kesher_add_research): its KesherAI#n number. */
+  promptId?: number;
+  /** Its saved report's file name (no folder), once it is done. */
+  reportFile?: string;
 }
 
 /** One task in full, for `kesher_task` and the task view: the short fields, its branch, result, cause and newest steps. */

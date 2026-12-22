@@ -46,6 +46,7 @@ import {
 } from "@kesher/shared";
 import { agentAttentionOf, findOverlaps, EXPOSURE_LIMITS, exposureJobData, type ExposureJobView, type ConnectorReview } from "@kesher/shared";
 import { HELPER_ASKS, INBOX_APPROVALS } from "./agent-activity.js";
+import { promptOnlyRows } from "./research-prompt-rows.js";
 import { hubInboxTask, type PendingApproval } from "./hub-client.js";
 import { geminiNote, planCodeTask, type CodeLimits } from "./connector-code.js";
 import type { GeminiBatchBuilt, GeminiBatchList } from "./gemini-batch.js";
@@ -77,7 +78,7 @@ export interface ConnectorDeps {
   /** Puts a topic into the research queue (normal or deep), as the Research tab's "New research" does; answers the prompt's number and title. */
   addResearch?: (r: { topic: string; ref?: string; deep: boolean }) => Promise<{ id: number; title: string; deep: boolean; existing?: boolean }>;
   /** Every research prompt's number, inbox link and mode: tells a research task from a Deep Research in `kesher_tasks`. */
-  researchModes?: () => Promise<Array<{ id: number; ref?: string; deep: boolean }>>;
+  researchModes?: () => Promise<Array<{ id: number; ref?: string; deep: boolean; title?: string; status?: string; file?: string }>>;
   /** Moves a waiting research between Research and Deep Research (the card's button: gemini-reader.ts `setDeep`); `ref` is a prompt number or an inbox task id. */
   moveResearch?: (ref: string, deep: boolean) => Promise<{ id: number; title: string; deep: boolean }>;
   /** Cancels a research prompt that was not sent yet (the card's "Cancel research"). */
@@ -337,7 +338,9 @@ export class ConnectorDesk {
         const states = q.filter && q.filter !== "all" ? CONNECTOR_FILTER_STATES[q.filter] : undefined;
         const modes = (await this.deps.researchModes?.().catch(() => undefined)) ?? [];
         const overlaps = findOverlaps(reports.map(({ t }) => t));
-        const rows = reports.filter(({ r }) => (!states || states.includes(r.state)) && (!q.executor || r.executor === q.executor)).map(({ r, t }) => ({ ...rowOf(r, kindOf(t, modes), attentionOf(t, overlaps)), updatedAt: updatedOf(t) })).filter((row) => !q.taskKind || row.kind === q.taskKind);
+        // Reader prompts with no inbox task (added in the reader or by kesher_add_research) are listed too, once, with KesherAI#n.
+        const promptRows = promptOnlyRows(modes, new Set(reports.map(({ r }) => r.taskId))).filter((p) => !states || states.includes(p.state)).filter((p) => !q.executor || p.executor === q.executor);
+        const rows = [...promptRows, ...reports.filter(({ r }) => (!states || states.includes(r.state)) && (!q.executor || r.executor === q.executor)).map(({ r, t }) => ({ ...rowOf(r, kindOf(t, modes), attentionOf(t, overlaps)), updatedAt: updatedOf(t) }))].filter((row) => !q.taskKind || row.kind === q.taskKind);
         // Newest last, a page at a time (18.12: the list stopped at about 30 with no way to see the rest).
         const per = CONNECTOR_LIMITS.tasks;
         const pages = Math.max(1, Math.ceil(rows.length / per));

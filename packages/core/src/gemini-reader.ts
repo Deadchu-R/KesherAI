@@ -2476,9 +2476,10 @@ export class GeminiReader {
   }
 
   /** @returns Every research prompt's number, inbox link and mode (light: no prompt texts), for the connector's task kinds. */
-  async researchModes(): Promise<Array<{ id: number; ref?: string; deep: boolean }>> {
+  async researchModes(): Promise<Array<{ id: number; ref?: string; deep: boolean; title: string; status: string; file?: string }>> {
     await this.load();
-    return Object.values(this.saved.requests).filter((r) => r.kind === "research").map((r) => ({ id: r.id, ...(r.ref ? { ref: r.ref } : {}), deep: r.deep === true }));
+    const chats = await this.chatRecords();
+    return Object.values(this.saved.requests).filter((r) => r.kind === "research").map((r) => ({ id: r.id, ...(r.ref ? { ref: r.ref } : {}), deep: r.deep === true, title: r.title, status: this.statusOf(r, chats), ...(r.file ? { file: r.file } : {}) }));
   }
 
   /** @returns How many prompts are waiting to be sent to Gemini (the Research entry's badge). */
