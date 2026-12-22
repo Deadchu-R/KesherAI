@@ -4992,6 +4992,8 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .games-chip.bad { color: var(--bad); border-color: var(--bad); }
 .games-sub, .games-problem { margin: 0; }
 .games-problem { color: var(--bad); }
+.games-render { margin: 0; display: grid; gap: 4px; }
+.games-render img { display: block; width: 100%; max-width: 100%; max-height: 50vh; object-fit: contain; border-radius: 8px; background: var(--panel-2, #000); }
 .games-actions button, .games-actions .button, .games-choices button { min-height: 40px; }
 .games-actions p { flex-basis: 100%; margin: 0; }
 .games-clash-banner { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 var(--sp-3); padding: 10px 14px; border-radius: 12px; border: 1px solid rgb(240 179 126 / .5); background: rgb(240 179 126 / .1); color: inherit; text-align: start; cursor: pointer; }

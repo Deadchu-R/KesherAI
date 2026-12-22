@@ -16,6 +16,7 @@ import { sameFolder } from "../unity-cli.js";
 import { unityCapture } from "../unity-tools.js";
 import { isLocalRequest } from "../auth.js";
 import { frameWidth, phoneFrame } from "../phone-frame.js";
+import { renderAfterSync, renderNote, SyncRenders, wantsRender } from "../sync-render.js";
 import { editorOpen, runningUnity, type UnityProcesses } from "../unity-running.js";
 import type { BlueprintJson, QueuedEdit } from "../unreal-bridge.js";
 import { makeDiff } from "@kesher/agent";
@@ -87,6 +88,8 @@ export interface GameProjectState {
   canSync: boolean;
   /** Its page in the app. */
   page: string;
+  /** GE-13: the picture taken after the last batch that applied changes (GET /api/games/render). */
+  render?: { at: string; applied: number };
 }
 
 /** One clash on the Sync and conflicts sheet. */
@@ -158,10 +161,20 @@ export async function gamesRoutes(app: FastifyInstance, s: KesherServices, unity
     },
   });
 
-  // Notify only on a failure or a clash; tapping the note opens the Sync and conflicts sheet.
+  // Notify on a failure or a clash; tapping the note opens the Sync and conflicts sheet.
   const onSync = (r: SyncReport) => {
     const n = syncNote(r);
     if (n) void s.notifier.send({ ...n, path: "#/games?sync=1", tags: [r.clashes ? "twisted_rightwards_arrows" : "warning"], priority: 4 }).catch(() => undefined);
+    void renderSync(r);
+  };
+  // GE-13: after a batch that applied changes, the engine's view as a small WebP for the phone's project card.
+  const renders = new SyncRenders();
+  const renderSync = async (r: SyncReport) => {
+    if (!wantsRender(r)) return;
+    const p = (await found().catch(() => [] as GameProject[])).find((x) => x.kind === r.engine && (sameFolder(x.path, r.project) || x.name.toLowerCase() === r.project.toLowerCase()));
+    if (!p) return;
+    const done = await renderAfterSync(r, p.path, { shot: () => engineShot(p, "scene"), frame: (png) => phoneFrame(png, { width: 960, format: "webp" }) }, renders);
+    if (done) void s.notifier.send({ ...renderNote(p.name, r.applied), path: "#/games", tags: ["frame_with_picture"], priority: 3 }).catch(() => undefined);
   };
   s.unreal.onSync = onSync;
   s.unity.onSync = onSync;
@@ -260,6 +273,10 @@ export async function gamesRoutes(app: FastifyInstance, s: KesherServices, unity
       const vs = valuesOf(vals, p);
       return { ...base, open: !!godot.connected && !!godot.editor?.projectFile && sameFolder(dirname(godot.editor.projectFile), p.path), pending: vs.length, ...(vs.length ? { values: vs.length } : {}), clashes: vs.filter((v) => v.clash && !v.decision).length, canSync: vs.length > 0, page: "#/godot" };
     }));
+    for (const p of projects) {
+      const r = renders.get(p.engine, p.path);
+      if (r) p.render = { at: r.at, applied: r.applied };
+    }
     const order = { unity: 0, unreal: 1, godot: 2 } as const;
     projects.sort((a, b) => b.clashes - a.clashes || b.pending - a.pending || Number(b.open) - Number(a.open) || order[a.engine] - order[b.engine] || a.name.localeCompare(b.name));
     return { projects, clashes: projects.reduce((n, p) => n + p.clashes, 0) };
@@ -380,6 +397,15 @@ export async function gamesRoutes(app: FastifyInstance, s: KesherServices, unity
     return reply.type("image/png").header("cache-control", "no-store").header("x-shot-source", source).send(png);
   });
 
+  /** GE-13: the picture of the engine's view taken after the project's last applied batch (WebP, or JPEG without sharp). */
+  app.get<{ Querystring: { engine?: string; project?: string } }>("/api/games/render", async (req, reply) => {
+    const p = await findOne(req.query?.engine, req.query?.project);
+    if (!p) return reply.code(400).send({ error: "Choose one of the projects found on this computer." });
+    const r = renders.get(p.kind, p.path);
+    if (!r) return reply.code(404).send({ error: "No picture yet: one is taken after a sync applies changes with the editor open." });
+    return reply.type(r.mimeType).header("cache-control", "no-store").send(r.data);
+  });
+
   /** "Sync now" for one project: started in the background (it can take minutes); the page follows /api/games. */
   app.post<{ Body: { engine?: string; project?: string } }>("/api/games/sync", async (req, reply) => {
     const p = await findOne(req.body?.engine, req.body?.project);
@@ -402,12 +428,18 @@ export async function gamesRoutes(app: FastifyInstance, s: KesherServices, unity
       if (wrote.clashes || wrote.failed) onSync({ engine: p.kind, project: p.path, applied: wrote.applied, failed: wrote.failed, clashes: wrote.clashes, ...(wrote.failed ? { error: `${wrote.failed} value(s) could not be written; their files could not be read.` } : {}) });
     }
     const valuesDone = wrote && !("error" in wrote) ? { values: wrote } : {};
+    // A values-only batch has no engine report of its own: its picture is taken here (a graph sync reports itself).
+    const valuesRender = () => {
+      if (wrote && !("error" in wrote) && !wrote.clashes && !wrote.failed) void renderSync({ engine: p.kind, project: p.path, applied: wrote.applied, failed: 0, clashes: 0 });
+    };
     if (p.kind === "unity") {
       const graphs = (await s.unity.queue()).some((q) => sameFolder(q.project, p.path));
       if (graphs && !s.unity.hasProject(p.path)) return reply.code(409).send({ error: "Add this project on the Unity page first.", ...valuesDone });
       if (graphs) void s.unity.syncNow(p.path).catch(() => undefined);
+      else valuesRender();
       return { started: graphs, ...valuesDone };
     }
+    valuesRender();
     if (wrote) return { started: false, ...valuesDone };
     return reply.code(400).send({ error: "Nothing is waiting in this Godot project." });
   });
