@@ -5554,8 +5554,8 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .remote-card-wake small { min-width: 0; overflow-wrap: anywhere; }
 .remote-wake-note .remote-wake-cloud { flex: 1 1 100%; text-align: start; }
 /* ModelTeamCheck: model rows with a check mark, a role tag and a status; 44 px touch rows (logical properties). */
-.team-check { display: flex; flex-direction: column; gap: var(--sp-1); }
-.team-check-row { display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; width: 100%; padding-block: var(--sp-1); padding-inline: var(--sp-2); text-align: start; flex-wrap: wrap; }
+.team-check { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; max-width: 100%; }
+.team-check-row { box-sizing: border-box; min-width: 0; max-width: 100%; display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; width: 100%; padding-block: var(--sp-1); padding-inline: var(--sp-2); text-align: start; flex-wrap: wrap; }
 .team-check-row.on { border-color: var(--accent); background: var(--accent-soft); }
 .team-check-mark { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border: 1px solid var(--border-strong); border-radius: 6px; }
 .team-check-row.on .team-check-mark { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
