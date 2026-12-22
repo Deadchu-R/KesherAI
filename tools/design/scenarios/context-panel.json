@@ -1,0 +1,295 @@
+{
+  "group": "צ'אט · ContextPanel",
+  "now": "2026-12-20T06:30:00Z",
+  "mocks": [],
+  "boards": [
+    {
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "id": "ContextPanelHe",
+      "title": "חלונית הקשר: פס אילוסטרציה של שלוש שכבות (מערכת, כלים, הודעות), קצת אילוף שסומן, וכלי עם שיעור",
+      "titleEn": "Context panel: the bar of three layers (system, tools, messages), a little tool output marked, a tool with its share",
+      "route": "#/c/ctx1",
+      "height": {
+        "desktop": 900,
+        "phone": 1200
+      },
+      "mocks": [
+        {
+          "url": "**/api/conversations/ctx1",
+          "method": "GET",
+          "json": {
+            "id": "ctx1",
+            "projectId": null,
+            "title": "סקריפט תנועה לשחקן",
+            "kind": "chat",
+            "modelId": "llamacpp/Qwen3.8-27B-Q4",
+            "mode": "ask",
+            "createdAt": { "$ago": "30m" },
+            "updatedAt": { "$ago": "2m" },
+            "messageCount": 6,
+            "session": {
+              "id": "ctx1",
+              "status": "idle",
+              "modelId": "llamacpp/Qwen3.8-27B-Q4",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": [],
+              "contextTokens": 32768
+            },
+            "events": [
+              { "seq": 1, "at": { "$ago": "6m" }, "type": "user", "text": "תכתוב לי סקריפט שמזיז את השחקן ב-Unity" },
+              { "seq": 2, "at": { "$ago": "5m" }, "type": "assistant", "turn": 1, "text": "הנה סקריפט קצר: הוא קורא את מקשי החיצים ומזיז את השחקן במהירות קבועה." },
+              { "seq": 3, "at": { "$ago": "4m" }, "type": "tool", "toolName": "read_file", "text": "קראתי את PlayerController.cs: 312 שורות, מתוכם 40 שורות של תנועה." },
+              { "seq": 4, "at": { "$ago": "2m" }, "type": "assistant", "turn": 2, "text": "עודכן: המהירות עכשיו 5 יחידות לשנייה." }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/ctx1/helpers",
+          "json": { "runs": [], "agents": [] }
+        },
+        {
+          "url": "**/api/conversations/ctx1/events*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+        },
+        {
+          "url": "**/api/conversations/ctx1/context",
+          "json": {
+            "windowTokens": 32768,
+            "system": { "tokens": 3421, "text": "אתה סוכן קוד ב-KesherAI. כל תשובה בעברית. קרא קוד לפני שאתה משנה אותו." },
+            "tools": [
+              { "name": "read_file", "tokens": 210 },
+              { "name": "edit_file", "tokens": 180 },
+              { "name": "run_command", "tokens": 460 },
+              { "name": "web_search", "tokens": 120 }
+            ],
+            "messages": [
+              { "role": "user", "tokens": 42, "text": "תכתוב לי סקריפט שמזיז את השחקן ב-Unity" },
+              { "role": "assistant", "tokens": 388, "text": "הנה סקריפט קצר: הוא קורא את מקשי החיצים ומזיז את השחקן במהירות קבועה." },
+              { "role": "tool", "tokens": 1600, "toolName": "read_file", "text": "קראתי את PlayerController.cs: 312 שורות, מתוכם 40 שורות של תנועה.", "shortened": true },
+              { "role": "assistant", "tokens": 96, "text": "עודכן: המהירות עכשיו 5 יחידות לשנייה." }
+            ],
+            "totalTokens": 6117,
+            "lastCall": { "input": 6117, "cached": 4200 }
+          }
+        },
+        { "url": "**/api/comfy/live", "json": { "installed": false, "up": false, "managed": false, "running": 0, "pending": 0 } },
+        {
+          "url": "**/api/models",
+          "json": {
+            "models": [
+              { "id": "llamacpp/Qwen3.8-27B-Q4", "name": "Qwen3.8 27B", "providerId": "llamacpp", "providerModelId": "Qwen3.8-27B-Q4", "category": "chat", "location": "local" }
+            ],
+            "errors": []
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".box .box-bar" },
+        { "click": "button:text-is('הקשר')" },
+        { "wait": ".ctx-panel .ctx-bar" },
+        { "waitMs": 600 }
+      ]
+    },
+    {
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "id": "ContextPanelEn",
+      "title": "Context panel in English: the bar of three layers, a tool output marked as shortened, a tool with its share",
+      "titleEn": "Context panel in English: the bar of three layers, a tool output marked as shortened, a tool with its share",
+      "route": "#/c/ctx2",
+      "height": {
+        "desktop": 900,
+        "phone": 1200
+      },
+      "mocks": [
+        {
+          "url": "**/api/conversations/ctx2",
+          "method": "GET",
+          "json": {
+            "id": "ctx2",
+            "projectId": null,
+            "title": "Player movement script",
+            "kind": "chat",
+            "modelId": "llamacpp/Qwen3.8-27B-Q4",
+            "mode": "ask",
+            "createdAt": { "$ago": "30m" },
+            "updatedAt": { "$ago": "2m" },
+            "messageCount": 6,
+            "session": {
+              "id": "ctx2",
+              "status": "idle",
+              "modelId": "llamacpp/Qwen3.8-27B-Q4",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": [],
+              "contextTokens": 32768
+            },
+            "events": [
+              { "seq": 1, "at": { "$ago": "6m" }, "type": "user", "text": "Write a script that moves the player in Unity" },
+              { "seq": 2, "at": { "$ago": "5m" }, "type": "assistant", "turn": 1, "text": "Here is a short script: it reads the arrow keys and moves the player at a constant speed." },
+              { "seq": 3, "at": { "$ago": "4m" }, "type": "tool", "toolName": "read_file", "text": "Read PlayerController.cs: 312 lines, 40 of them are movement." },
+              { "seq": 4, "at": { "$ago": "2m" }, "type": "assistant", "turn": 2, "text": "Updated: the speed is now 5 units per second." }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/ctx2/helpers",
+          "json": { "runs": [], "agents": [] }
+        },
+        {
+          "url": "**/api/conversations/ctx2/events*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+        },
+        {
+          "url": "**/api/conversations/ctx2/context",
+          "json": {
+            "windowTokens": 32768,
+            "system": { "tokens": 3421, "text": "You are a coding agent in KesherAI. Answer in the user's language. Read code before you change it." },
+            "tools": [
+              { "name": "read_file", "tokens": 210 },
+              { "name": "edit_file", "tokens": 180 },
+              { "name": "run_command", "tokens": 460 },
+              { "name": "web_search", "tokens": 120 }
+            ],
+            "messages": [
+              { "role": "user", "tokens": 42, "text": "Write a script that moves the player in Unity" },
+              { "role": "assistant", "tokens": 388, "text": "Here is a short script: it reads the arrow keys and moves the player at a constant speed." },
+              { "role": "tool", "tokens": 1600, "toolName": "read_file", "text": "Read PlayerController.cs: 312 lines, 40 of them are movement.", "shortened": true },
+              { "role": "assistant", "tokens": 96, "text": "Updated: the speed is now 5 units per second." }
+            ],
+            "totalTokens": 6117,
+            "lastCall": { "input": 6117, "cached": 4200 }
+          }
+        },
+        { "url": "**/api/comfy/live", "json": { "installed": false, "up": false, "managed": false, "running": 0, "pending": 0 } },
+        {
+          "url": "**/api/models",
+          "json": {
+            "models": [
+              { "id": "llamacpp/Qwen3.8-27B-Q4", "name": "Qwen3.8 27B", "providerId": "llamacpp", "providerModelId": "Qwen3.8-27B-Q4", "category": "chat", "location": "local" }
+            ],
+            "errors": []
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".box .box-bar" },
+        { "click": "button:text-is('Context')" },
+        { "wait": ".ctx-panel .ctx-bar" },
+        { "waitMs": 600 }
+      ]
+    },
+    {
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "id": "ContextPanelBudget",
+      "title": "חלונית הקשר בתקציב מלא: הפס כמעט מלא, סעיף ההודעות פתוח, הודעה מסומנת כנקצרה ומסומנת כסוכמה",
+      "titleEn": "Context panel at a full budget: the bar almost full, the messages section open, one message marked shortened and one summarized",
+      "route": "#/c/ctx3",
+      "height": {
+        "desktop": 900,
+        "phone": 1200
+      },
+      "mocks": [
+        {
+          "url": "**/api/conversations/ctx3",
+          "method": "GET",
+          "json": {
+            "id": "ctx3",
+            "projectId": null,
+            "title": "תיקון באג התאורה",
+            "kind": "chat",
+            "modelId": "llamacpp/Qwen3.8-27B-Q4",
+            "mode": "ask",
+            "createdAt": { "$ago": "2h" },
+            "updatedAt": { "$ago": "1m" },
+            "messageCount": 8,
+            "session": {
+              "id": "ctx3",
+              "status": "idle",
+              "modelId": "llamacpp/Qwen3.8-27B-Q4",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": [],
+              "contextTokens": 131072
+            },
+            "events": [
+              { "seq": 1, "at": { "$ago": "1h" }, "type": "user", "text": "למה האור אדום בלילה?" },
+              { "seq": 2, "at": { "$ago": "1m" }, "type": "assistant", "turn": 1, "text": "זה באג ב-Shader Graph: ערך ה-Intensity יורד אחרי שעה." }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/ctx3/helpers",
+          "json": { "runs": [], "agents": [] }
+        },
+        {
+          "url": "**/api/conversations/ctx3/events*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+        },
+        {
+          "url": "**/api/conversations/ctx3/context",
+          "json": {
+            "windowTokens": 131072,
+            "system": { "tokens": 5120, "text": "אתה סוכן קוד ב-KesherAI. כל תשובה בעברית." },
+            "tools": [
+              { "name": "read_file", "tokens": 210 },
+              { "name": "edit_file", "tokens": 180 },
+              { "name": "run_command", "tokens": 460 },
+              { "name": "unity_screenshot", "tokens": 340 }
+            ],
+            "messages": [
+              { "role": "user", "tokens": 18, "text": "למה האור אדום בלילה?" },
+              { "role": "assistant", "tokens": 240, "text": "בודק את הגרף..." },
+              { "role": "tool", "tokens": 4200, "toolName": "unity_read_graph", "text": "קראתי את גרף ה-Shader: צומת Intensity עם זמן מופחת.", "shortened": true },
+              { "role": "assistant", "tokens": 121340, "summarized": true, "text": "סיכום: מצאנו את הצומת שאחראי לירידת הערך אחרי שעה." },
+              { "role": "assistant", "tokens": 260, "text": "זה באג ב-Shader Graph: ערך ה-Intensity יורד אחרי שעה." }
+            ],
+            "totalTokens": 131560,
+            "lastCall": { "input": 131560, "cached": 98000 }
+          }
+        },
+        { "url": "**/api/comfy/live", "json": { "installed": false, "up": false, "managed": false, "running": 0, "pending": 0 } },
+        {
+          "url": "**/api/models",
+          "json": {
+            "models": [
+              { "id": "llamacpp/Qwen3.8-27B-Q4", "name": "Qwen3.8 27B", "providerId": "llamacpp", "providerModelId": "Qwen3.8-27B-Q4", "category": "chat", "location": "local" }
+            ],
+            "errors": []
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".box .box-bar" },
+        { "click": "button:text-is('הקשר')" },
+        { "wait": ".ctx-panel .ctx-bar" },
+        { "click": ".ctx-panel details:nth-of-type(3) > summary" },
+        { "waitMs": 600 }
+      ]
+    }
+  ]
+}
