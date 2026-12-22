@@ -42,8 +42,8 @@ function mediaLength(ffmpeg: string, path: string): Promise<number | undefined> 
  * from the phone too (the owner's token; the page asks before anything is removed).
  */
 export async function storageRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
-  const storage = new Storage();
-  const compress: CompressState = { queue: [], done: [], failed: [] };
+ const storage = new Storage(undefined, s.paths.root);
+ const compress: CompressState = { queue: [], done: [], failed: [] };
 
   /**
    * Copies made in an earlier session (found by the scan beside their originals): each is checked to play, then
@@ -206,10 +206,12 @@ export async function storageRoutes(app: FastifyInstance, s: KesherServices): Pr
     };
   });
   app.post<{ Body: { ids?: unknown } }>("/api/storage/compress", async (req, reply) => {
-    const ids = (Array.isArray(req.body?.ids) ? (req.body.ids as unknown[]).map(String) : []).filter((id) => storage.pathOf(id));
-    if (!ids.length) return reply.code(400).send({ error: "Nothing chosen (or scan again)." });
-    for (const id of ids.slice(0, 50)) if (!compress.queue.includes(id) && compress.running?.id !== id) compress.queue.push(id);
-    void next();
-    return compress;
-  });
-}
+        const ids = (Array.isArray(req.body?.ids) ? (req.body.ids as unknown[]).map(String) : []).filter((id) => storage.pathOf(id));
+        if (!ids.length) return reply.code(400).send({ error: "Nothing chosen (or scan again)." });
+        for (const id of ids.slice(0, 50)) if (!compress.queue.includes(id) && compress.running?.id !== id) compress.queue.push(id);
+        void next();
+        return compress;
+      });
+      /** Folder growth deltas between the two latest scans. */
+      app.get("/api/storage/growth-deltas", async () => ({ deltas: await storage.folderGrowthDeltas() }));
+    }
