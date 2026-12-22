@@ -42,8 +42,20 @@ function statusWord(s: TeamStatus): string {
  * @param p.label - The group's accessible name.
  */
 export function ModelTeamCheck(p: { rows: readonly TeamCheckRow[]; onToggle: (id: string) => void; single?: boolean; label: string }) {
+  const picked = p.rows.filter((r) => r.checked);
+  const blocked = picked.filter((r) => r.status === "notLoaded").length;
+  const waiting = picked.filter((r) => r.status === "checking").length;
+  const summary =
+    picked.length === 0
+      ? L("לא נבחר מודל", "No model chosen")
+      : blocked > 0
+        ? L(`${blocked} מתוך ${picked.length} לא טעונים`, `${blocked} of ${picked.length} not loaded`)
+        : waiting > 0
+          ? L("בודק את הצוות…", "Checking the team…")
+          : L(`הצוות מוכן (${picked.length})`, `Team ready (${picked.length})`);
   return (
     <div className="team-check" role={p.single ? "radiogroup" : "group"} aria-label={p.label}>
+      <small className={`team-check-summary${picked.length > 0 && blocked === 0 && waiting === 0 ? " ok" : ""}`} role="status" aria-live="polite">{summary}</small>
       {p.rows.map((r) => (
         <button
           key={r.id}

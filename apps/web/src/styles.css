@@ -5562,6 +5562,8 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .team-check-text { flex: 1 1 8rem; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .team-check-role { display: inline-flex; align-items: center; flex: none; }
 .team-check-status { flex: none; }
+.team-check-summary { overflow-wrap: anywhere; color: var(--muted); }
+.team-check-summary.ok { color: var(--accent); }
 .control-sf { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .control-head { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) 10px; flex: none; }
 .control-body { flex: 1; min-height: 0; overflow: auto; padding: var(--sp-1) var(--sp-2); }
