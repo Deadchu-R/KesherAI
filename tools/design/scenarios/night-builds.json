@@ -1,0 +1,98 @@
+{
+ "group": "משחקים · Games",
+ "now": "2026-12-22T10:00:00Z",
+ "boards": [
+  {
+   "id": "NightBuildsOld",
+   "title": "לפני: סיכום הבוקר בטלפון 390px, בלי כפתור הורדה, שורה לכל פלטפורמה",
+   "titleEn": "Before: the morning scorecard at 390 px phone, no download button, one row per platform",
+   "route": "#/games",
+   "viewports": ["phone"],
+   "locale": "he",
+   "height": { "phone": 1300 },
+   "fullPage": false,
+   "mocks": [
+    { "url": "**/api/games/night", "json": { "projects": [
+      { "engine": "unity", "name": "DungeonKeep", "path": "D:/Games/DungeonKeep", "settings": { "enabled": true, "time": "02:00", "platforms": ["android"], "smoke": true }, "platforms": ["windows", "android"], "last": [] },
+      { "engine": "unreal", "name": "SkyHarbor", "path": "D:/Games/SkyHarbor", "settings": { "enabled": true, "time": "02:00", "platforms": ["android"], "smoke": true }, "platforms": ["windows", "android"], "last": [] }
+     ], "card": { "night": "2026-12-22", "passed": 1, "failed": 1, "rows": [
+      { "id": "a1", "slot": "2026-12-22", "platform": "android", "startedAt": "2026-12-22T00:00:00Z", "durationMs": 1500000, "ok": true, "sizeBytes": 88080384, "warnings": 4, "errors": 0, "smoke": { "ok": true, "note": "Stayed up 30 s" }, "changes": ["c90d2aa Tune jump height"], "project": "D:/Games/DungeonKeep", "name": "DungeonKeep", "engine": "unity" },
+      { "id": "a2", "slot": "2026-12-22", "platform": "android", "startedAt": "2026-12-22T00:00:00Z", "durationMs": 1500000, "ok": false, "warnings": 4, "errors": 2, "changes": ["a41c9e2 Boss AI: new charge attack"], "project": "D:/Games/SkyHarbor", "name": "SkyHarbor", "engine": "unreal" }
+     ] } } }
+   ],
+   "steps": [{ "wait": ".games-night li" }, { "waitMs": 300 }]
+  },
+  {
+   "id": "NightBuildsApk",
+   "title": "אחרי: בנייה שעברה מציגה כפתור \"הורד APK\" ליד השורה; בנייה שנכשלה בלי כפתור (390px)",
+   "titleEn": "After: a passed build shows a \"Download the APK\" button beside its row; a failed build has none (390 px)",
+   "route": "#/games",
+   "viewports": ["phone", "desktop"],
+   "locale": "he",
+   "height": { "desktop": 900, "phone": 1300 },
+   "fullPage": false,
+   "mocks": [
+    { "url": "**/api/games/night", "json": { "projects": [
+      { "engine": "unity", "name": "DungeonKeep", "path": "D:/Games/DungeonKeep", "settings": { "enabled": true, "time": "02:00", "platforms": ["android"], "smoke": true }, "platforms": ["windows", "android"], "last": [] },
+      { "engine": "unreal", "name": "SkyHarbor", "path": "D:/Games/SkyHarbor", "settings": { "enabled": true, "time": "02:00", "platforms": ["android"], "smoke": true }, "platforms": ["windows", "android"], "last": [] }
+     ], "card": { "night": "2026-12-22", "passed": 1, "failed": 1, "rows": [
+      { "id": "a1", "slot": "2026-12-22", "platform": "android", "startedAt": "2026-12-22T00:00:00Z", "durationMs": 1500000, "ok": true, "sizeBytes": 88080384, "warnings": 4, "errors": 0, "smoke": { "ok": true, "note": "Stayed up 30 s" }, "changes": ["c90d2aa Tune jump height"], "project": "D:/Games/DungeonKeep", "name": "DungeonKeep", "engine": "unity", "apkAvailable": true },
+      { "id": "a2", "slot": "2026-12-22", "platform": "android", "startedAt": "2026-12-22T00:00:00Z", "durationMs": 1500000, "ok": false, "warnings": 4, "errors": 2, "changes": ["a41c9e2 Boss AI: new charge attack"], "project": "D:/Games/SkyHarbor", "name": "SkyHarbor", "engine": "unreal" }
+     ] } } }
+   ],
+   "steps": [{ "wait": ".games-night li" }, { "waitMs": 300 }]
+  },
+  {
+   "id": "NightBuildsApkEn",
+   "title": "באנגלית (LTR): כפתור \"Download the APK\" ליד DungeonKeep בטלפון 390px",
+   "titleEn": "In English (LTR): the \"Download the APK\" button beside DungeonKeep on the 390 px phone",
+   "route": "#/games",
+   "viewports": ["phone", "desktop"],
+   "locale": "en",
+   "height": { "desktop": 900, "phone": 1300 },
+   "fullPage": false,
+   "mocks": [
+    { "url": "**/api/games/night", "json": { "projects": [
+      { "engine": "unity", "name": "DungeonKeep", "path": "D:/Games/DungeonKeep", "settings": { "enabled": true, "time": "02:00", "platforms": ["android"], "smoke": true }, "platforms": ["windows", "android"], "last": [] }
+     ], "card": { "night": "2026-12-22", "passed": 1, "failed": 0, "rows": [
+      { "id": "a1", "slot": "2026-12-22", "platform": "android", "startedAt": "2026-12-22T00:00:00Z", "durationMs": 1500000, "ok": true, "sizeBytes": 88080384, "warnings": 4, "errors": 0, "smoke": { "ok": true, "note": "Stayed up 30 s" }, "changes": ["c90d2aa Tune jump height"], "project": "D:/Games/DungeonKeep", "name": "DungeonKeep", "engine": "unity", "apkAvailable": true }
+     ] } } }
+   ],
+   "steps": [{ "wait": ".games-night li" }, { "waitMs": 300 }]
+  },
+  {
+   "id": "NightBuildsApkOpen",
+   "title": "שורה פתוחה: פירוט השינויים מתחת, וכפתור ההורדה נשאר בשורה (עברית)",
+   "titleEn": "Open row: the changes list below, the download button stays on the row (Hebrew)",
+   "route": "#/games",
+   "viewports": ["phone", "desktop"],
+   "locale": "he",
+   "height": { "desktop": 900, "phone": 1300 },
+   "fullPage": false,
+   "mocks": [
+    { "url": "**/api/games/night", "json": { "projects": [
+      { "engine": "unity", "name": "DungeonKeep", "path": "D:/Games/DungeonKeep", "settings": { "enabled": true, "time": "02:00", "platforms": ["android"], "smoke": true }, "platforms": ["windows", "android"], "last": [] }
+     ], "card": { "night": "2026-12-22", "passed": 1, "failed": 0, "rows": [
+      { "id": "a1", "slot": "2026-12-22", "platform": "android", "startedAt": "2026-12-22T00:00:00Z", "durationMs": 1500000, "ok": true, "sizeBytes": 88080384, "warnings": 4, "errors": 0, "smoke": { "ok": true, "note": "Stayed up 30 s" }, "changes": ["c90d2aa Tune jump height"], "project": "D:/Games/DungeonKeep", "name": "DungeonKeep", "engine": "unity", "apkAvailable": true }
+     ] } } }
+   ],
+   "steps": [{ "wait": ".games-night li" }, { "click": ".games-night .games-cp-head >> nth=0" }, { "waitMs": 300 }]
+  },
+  {
+   "id": "NightBuildsNoProjects",
+   "title": "אין פרויקטים אבל יש סיכום: הכרטיס מוצג עם כפתור ההורדה, בלי מתגים",
+   "titleEn": "No projects but a scorecard exists: the card shows with the download button and no switches",
+   "route": "#/games",
+   "viewports": ["phone", "desktop"],
+   "locale": "he",
+   "height": { "desktop": 900, "phone": 1300 },
+   "fullPage": false,
+   "mocks": [
+    { "url": "**/api/games/night", "json": { "projects": [], "card": { "night": "2026-12-22", "passed": 1, "failed": 0, "rows": [
+      { "id": "a1", "slot": "2026-12-22", "platform": "android", "startedAt": "2026-12-22T00:00:00Z", "durationMs": 1500000, "ok": true, "sizeBytes": 88080384, "warnings": 4, "errors": 0, "smoke": { "ok": true, "note": "Stayed up 30 s" }, "changes": ["c90d2aa Tune jump height"], "project": "D:/Games/DungeonKeep", "name": "DungeonKeep", "engine": "unity", "apkAvailable": true }
+     ] } } }
+   ],
+   "steps": [{ "wait": ".games-night li" }, { "waitMs": 300 }]
+  }
+ ]
+}
