@@ -1800,3 +1800,7 @@ The 29.11 scan already covered 9c04349..6b276393; this one read 6b276393..origin
 ### Cloudflare hub: avoid the 100k row-write limit (X-24, part of X-23)
 - ✅ 20.12 Already done, nothing changed in code: `WRITE_PACE` in `apps/hub/src/hub.ts` (presence/busy/agents in memory, last-seen written at most every 15 min, snapshots one row per phone per minute), `cached-store.ts` (devices, settings, audit lines, queue size cached), `storage-guard.ts` (503 `hub-storage-limit` and live relay from memory when the quota is used up), `connect` audit at most once per `HUB_TIMES.connectAudit` per device, Gemini trace ring at most once per 10 s, cleanup hourly and skipped when nothing expiring was written. Tests: `storage-budget.test.ts`, `hub.test.ts`.
 - ⬜ Left (rest of X-23): other audit lines are still written one by one (all are rare events, not per frame); `/ws/signal` for WebRTC signalling and the status-bar icon for the active path (local / hub / Tailscale).
+
+### Memory indicator UI (research r-20261127-09, T7)
+- ✅ 22.12 `MemoryChip` (saved-to-memory chip under the answer) now has Edit (inline, Hebrew/English, Enter/Escape) next to Manage and Undo; `editedFactText` in `apps/web/src/chat/chat-inline.ts`, test in `chat-inline.test.ts`.
+- ⬜ Left: a cue for recalled context (facts injected into the prompt) with the same edit; core must send which facts were used with the answer.

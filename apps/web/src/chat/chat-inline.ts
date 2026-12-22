@@ -68,6 +68,18 @@ export interface MemoryTopicView {
 }
 
 /**
+ * The text to save when the user edits a fact in a memory chip.
+ *
+ * @param draft - What the user typed.
+ * @param current - The fact as it is now.
+ * @returns The cleaned text, or null when empty or unchanged (an empty text would delete the fact).
+ */
+export function editedFactText(draft: string, current: string): string | null {
+  const t = draft.replace(/\s+/g, " ").trim().slice(0, 300);
+  return t && t !== current.trim() ? t : null;
+}
+
+/**
  * Finds the fact a `remember` call kept, so "Undo" can delete exactly it. The store keeps the note with its spaces
  * folded and cut at 300 characters (memory-store.ts `add`), so the same is done here; the topic named in the call is
  * searched first, and the last match wins (a re-added fact moves to the end).

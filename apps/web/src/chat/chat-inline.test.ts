@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assetIdOf, findFact, formatDuration, mediaKindOf } from "./chat-inline.js";
+import { assetIdOf, editedFactText, findFact, formatDuration, mediaKindOf } from "./chat-inline.js";
+
+test("editedFactText: cleans, skips empty or unchanged", () => {
+  assert.equal(editedFactText("  Likes   tea ", "Likes coffee"), "Likes tea");
+  assert.equal(editedFactText("Likes tea", "Likes tea"), null);
+  assert.equal(editedFactText("   ", "Likes tea"), null);
+});
 
 test("a file's kind comes from its MIME type, then its extension", () => {
   assert.equal(mediaKindOf("video/webm"), "video");
