@@ -365,7 +365,8 @@ export const KesherConfigSchema = z.object({
       // OpenCode Go (inbox-runner.ts): the flat coding plan that takes S/M code tasks while Antigravity is out.
       opencode: z
         .object({
-          enabled: z.boolean().default(true),
+          // Off since 22.12 (the OpenCode Go subscription was cancelled); turn on again if it is renewed.
+          enabled: z.boolean().default(false),
           small: z.string().max(120).default("opencode-go/mimo-v2.6-flash"),
           strong: z.string().max(120).default("opencode-go/mimo-v2.6-pro"),
           dailyCap: z.number().int().min(0).max(100).default(15),

@@ -715,6 +715,11 @@ test("reassign: a model the new executor does not offer is cleared (Antigravity'
   }
 });
 
+test("opencode: off by default (subscription cancelled 22.12); the code and its models stay", () => {
+  assert.equal(OPENCODE_DEFAULTS.enabled, false);
+  assert.ok(OPENCODE_DEFAULTS.strong.startsWith("opencode-go/"));
+});
+
 test("opencode: the coder gets the task's allowed and forbidden paths (its write guard refuses others when they are made)", async () => {
   const { root, repo } = await setup({ "c-20261127-54": TASK("c-20261127-54", "opencode") });
   const { coder } = fakeCoder();
