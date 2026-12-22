@@ -103,6 +103,12 @@ export function CodexCard({ s, put }: { s: InboxState; put: (body: Record<string
           ))}
         </select>
       </label>
+      <label className="row wrap small">
+        <span className="grow">{L("שאלות מהירות ביום (0: כבוי)", "Quick answers a day (0: off)")}</span>
+        <select value={c.askCap} disabled={!c.enabled} onChange={(e) => set({ askCap: Number(e.target.value) })} aria-label={L("סף יומי לשאלות מהירות של Codex", "Codex quick answers daily limit")}>
+          {[...new Set([0, 100, 300, 600, 1000, 2000, c.askCap])].sort((x, y) => x - y).map((x) => <option key={x} value={x}>{x}</option>)}
+        </select>
+      </label>
       {/astra/i.test(c.model) && <p className="small warn">{L("Astra הוא המודל היקר: הוא גמר את חלון 5 השעות בשעתיים (14.12). עדיף Sol, ו-Astra רק למשימה גדולה אחת.", "Astra is the expensive model: it used the 5-hour window in two hours (14.12). Prefer Sol, and Astra only for one large task.")}</p>}
       {(n.today || n.all) && (
         <ul className="small tinbox-trial-facts" dir="auto">
