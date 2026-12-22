@@ -5831,6 +5831,13 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .disk-drive { display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-height: 44px; min-width: 0; max-width: 100%; padding: var(--sp-1) var(--sp-3); }
 .disk-drive.on { border-color: var(--accent, #3a6df0); }
 .disk-drive-name, .disk-drive-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.disk-drive-skeleton { width: 96px; min-height: 44px; background: var(--surface-2, rgba(128, 128, 128, 0.18)); border: 1px solid var(--border); border-radius: var(--radius-sm); animation: disk-drive-pulse 1.2s ease-in-out infinite; }
+@keyframes disk-drive-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .disk-drive-skeleton { animation: none; } }
+.disk-drives-error { align-items: center; gap: var(--sp-2); }
+.disk-drives-error > span { min-width: 0; overflow-wrap: anywhere; }
+/* Card form in a chat message: same chips, capped at 560 px, never wider than the message. */
+.disk-drives-compact, #in-chat .disk-drives { max-width: min(560px, 100%); }
 .disk-rules-import { min-width: 0; }
 .disk-skipped { margin: var(--sp-1) 0 0; padding-inline-start: 18px; display: grid; gap: 2px; }
 .disk-skipped li { min-width: 0; overflow-wrap: anywhere; }
