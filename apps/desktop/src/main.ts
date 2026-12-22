@@ -1182,7 +1182,7 @@ function setupTray(coreUrl: string): void {
       { label: `Open ${branding.productName}`, click: showWindow },
       ...(status ? [{ label: status, enabled: false }] : []),
       ...(recording ? [{ label: "● My day is recording the screen", enabled: false }, { label: "Pause My day for an hour", click: () => post("/api/journal/pause", { minutes: 60 }) }] : []),
-      ...(phoneInControl ? [{ label: "📱 Your phone is controlling this computer", enabled: false }, { label: "Disconnect the phone", click: () => post("/api/remote-desktop/end") }] : []),
+      ...(phoneInControl ? [{ label: "📱 Your phone is controlling this computer", enabled: false }, { label: "Pause screen sharing (the phone sees nothing)", click: () => post("/api/remote-desktop/privacy", { on: true }) }, { label: "Disconnect the phone", click: () => post("/api/remote-desktop/end") }] : []),
       ...(readyInstaller ? [{ label: `Restart and update${readyInstaller.version ? ` to v${readyInstaller.version}` : ""}`, click: () => void askThenUpdate() }] : []),
       { type: "separator" },
       { label: "Quit (stops chats and downloads)", click: () => { quitting = true; app.quit(); } },

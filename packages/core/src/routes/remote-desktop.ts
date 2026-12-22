@@ -30,7 +30,9 @@ export type LiveMessage =
   | { t: "ping"; n: number }
   | { t: "keyframe" }
   /** "Retry now" on the "No screen found" note: try the capture again without waiting out the pause. */
-  | { t: "retry" };
+  | { t: "retry" }
+  /** The one-tap privacy switch on the viewer: stop (true) or resume (false) the pictures. */
+  | { t: "privacy"; on: boolean };
 
 /** The pause between capture tries while there is nothing to capture (monitors off or none attached). */
 export const CAPTURE_RETRY_MS = 3000;
@@ -65,6 +67,7 @@ export function parseLive(raw: string): LiveMessage | null {
   if (o.t === "ping" && typeof o.n === "number" && Number.isFinite(o.n)) return { t: "ping", n: o.n };
   if (o.t === "keyframe") return { t: "keyframe" };
   if (o.t === "retry") return { t: "retry" };
+  if (o.t === "privacy" && typeof o.on === "boolean") return { t: "privacy", on: o.on };
   if (o.t === "input" && o.input && typeof o.input === "object") {
     const i = o.input as { kind?: unknown; d?: unknown };
     if (typeof i.kind !== "string" || !INPUT_KINDS.includes(i.kind)) return null;
@@ -79,7 +82,9 @@ export function parseLive(raw: string): LiveMessage | null {
  * the screen and input. See remote-desktop.ts for the safety rules.
  */
 export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
-  const rd = new RemoteDesktop(() => s.config.remoteDesktop, undefined, () => s.displays);
+  // Each live connection's "privacy changed" handler: stops its encoders at once and wakes its picture loop.
+  const privacyListeners = new Set<(on: boolean) => void>();
+  const rd = new RemoteDesktop(() => s.config.remoteDesktop, undefined, () => s.displays, { privacy: (on) => privacyListeners.forEach((f) => f(on)) });
   // The waiting requests' codes and the trusted phones only on the computer itself (scan 55: a phone that could
   // read a waiting code could approve its own request).
   app.get("/api/remote-desktop", async (req) => ({ ...rd.status(), ...(isLocalRequest(req) ? { waiting: rd.waiting(), trusted: (s.config.remoteDesktop.trusted ?? []).map((t) => ({ name: t.name, at: t.at, id: t.id })) } : {}) }));
@@ -146,6 +151,19 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
   // The computer's banner (or the phone) ends the session.
   app.post("/api/remote-desktop/end", async () => {
     rd.end();
+    return rd.status();
+  });
+  // The one-tap privacy switch: the computer's banner, or the phone with its session. On: no picture is taken or sent
+  // from this moment (the live loops stop at once); off: the pictures come back. The session stays either way.
+  app.post<{ Body: { on?: boolean; s?: string } }>("/api/remote-desktop/privacy", { bodyLimit: 1024 }, async (req, reply) => {
+    if (!isLocalRequest(req)) {
+      try {
+        rd.displays(String(req.body?.s ?? "")); // checks the session
+      } catch (err) {
+        return reply.code(403).send({ error: (err as Error).message });
+      }
+    }
+    rd.privacy(req.body?.on !== false);
     return rd.status();
   });
   app.post<{ Body: { pin?: string; device?: string; deviceId?: string; ticket?: string } }>("/api/remote-desktop/session", async (req, reply) => {
@@ -429,7 +447,7 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
       return new LiveVideo<Meta>({
         start: (type, kbps) => spawnFfmpeg(v.ff, streamArgs(v.enc, type, kbps)),
         onFrame: (au, m) => {
-          if (socket.readyState !== 1 || socket.bufferedAmount > 1024 * 1024) return;
+          if (socket.readyState !== 1 || socket.bufferedAmount > 1024 * 1024 || rd.privacyOn) return;
           say({ t: "frame", ...m, video: true, keyframe: au.key, ...(au.codec ? { codec: au.codec } : {}) });
           socket.send(au.data);
         },
@@ -461,7 +479,7 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
       if (u === undefined) return false;
       nativeOwner = socket;
       if (u === null) return true;
-      if (socket.readyState === 1 && socket.bufferedAmount <= 1024 * 1024) {
+      if (socket.readyState === 1 && socket.bufferedAmount <= 1024 * 1024 && !rd.privacyOn) {
         say({ t: "frame", display: t.display, key: t.key, width: u.width, height: u.height, video: true, keyframe: u.key, ...(u.codec ? { codec: u.codec } : {}) });
         socket.send(u.data);
         meter.record(Date.now(), 0, u.data.length);
@@ -471,11 +489,41 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
     let captureFailed = false;
     /** Ends the pause between capture tries at once (set only during that pause). */
     let retryNow: (() => void) | undefined;
+    /** Ends the privacy pause at once (set only during that pause). */
+    let privacyWake: (() => void) | undefined;
+    // The privacy switch (from any viewer or the computer): on stops the encoders now, so not one more picture leaves.
+    const onPrivacy = (on: boolean) => {
+      if (on) {
+        live?.close();
+        live = undefined;
+        if (nativeOwner === socket) {
+          nativeOwner = undefined;
+          native.peek()?.close();
+        }
+      }
+      say({ t: "privacy", on });
+      privacyWake?.();
+      retryNow?.();
+    };
+    privacyListeners.add(onPrivacy);
+    if (rd.privacyOn) say({ t: "privacy", on: true });
     const meter = new CaptureMeter();
     // Pictures, one at a time (the next only after the last was sent and the phone's link has room).
     void (async () => {
       while (open && socket.readyState === 1) {
         const started = Date.now();
+        if (rd.privacyOn) {
+          // Privacy: nothing is captured; wait for the switch (or check again in a second, e.g. the session ended).
+          await new Promise<void>((r) => {
+            const t = setTimeout(r, 1000);
+            privacyWake = () => {
+              clearTimeout(t);
+              r();
+            };
+          });
+          privacyWake = undefined;
+          continue;
+        }
         try {
           if (socket.bufferedAmount < 512 * 1024 && nativeStep()) {
             // Native waits for a changed screen itself (60 ms), so only a short pause here.
@@ -485,6 +533,8 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
           } else if (socket.bufferedAmount < 512 * 1024) {
             const f = await rd.frame(token, view.w, view.d);
             if (!open) return;
+            // Privacy came on while this picture was taken: it is dropped, never sent.
+            if (rd.privacyOn) continue;
             const meta: Meta = { display: f.display, key: f.key, width: f.width, height: f.height, ...(f.dark ? { dark: true } : {}) };
             captureFailed = false;
             if (view.video && !videoOff) live ??= await startLive();
@@ -498,6 +548,7 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
           }
         } catch (err) {
           if (!(err instanceof CaptureError)) return ends(err);
+          if (err.reason === "privacy") continue;
           // Nothing to capture (monitors off or none attached): say so once, then try again every 3 s ("Retry now" sooner).
           if (!captureFailed) say({ t: "no-capture", reason: err.reason, retryMs: CAPTURE_RETRY_MS });
           captureFailed = true;
@@ -544,6 +595,7 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
       if (m.t === "ping") return void say({ t: "pong", n: m.n, stats: meter.summary() });
       if (m.t === "keyframe") return nativeOwner === socket ? native.peek()?.keyframe() : live?.keyframe();
       if (m.t === "retry") return retryNow?.();
+      if (m.t === "privacy") return void rd.privacy(m.on);
       if (m.t === "view") {
         view = { w: Math.min(1920, Math.max(320, Math.round(m.w ?? view.w))), d: m.d ?? view.d, active: m.active === true, video: m.video ?? view.video };
         if (m.rtt !== undefined) rate = stepBitrate(rate, m.rtt);
@@ -556,6 +608,8 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
     });
     socket.on("close", () => {
       open = false;
+      privacyListeners.delete(onPrivacy);
+      privacyWake?.();
       live?.close();
       if (nativeOwner === socket) {
         nativeOwner = undefined;
