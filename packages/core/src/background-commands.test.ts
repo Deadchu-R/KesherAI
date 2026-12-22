@@ -50,6 +50,9 @@ async function setup() {
       },
       startedAtOf: async (pid) => osStart.get(pid),
       now: () => t,
+      // Never the real free memory: on a loaded computer a command still running after 5 s would be stopped for low
+      // memory, and its output would end with that note.
+      memory: () => ({ free: 8 * 1024 ** 3, total: 16 * 1024 ** 3 }),
     });
   return { dir, sent, woke, procs, killed, osStart, mk, tick: (ms: number) => (t += ms) };
 }
@@ -168,8 +171,10 @@ test("the output file is a ring: past 5 MB the older half is dropped", async () 
   const chunk = "x".repeat(1023) + "\n";
   for (let i = 0; i < 5300; i++) s.procs[0]!.stdout.write(chunk);
   s.procs[0]!.stdout.write("THE END\n");
-  // The writes are queued: wait until the last line is in the file.
-  for (let i = 0; i < 100 && !(await readFile(c.file, "utf8")).endsWith("THE END\n"); i++) await new Promise((r) => setTimeout(r, 100));
+  // The writes are queued, one file append each: wait until the last line is in the file. A loaded computer can need far
+  // more than the few seconds this takes alone, so the deadline is generous.
+  const deadline = Date.now() + 120_000;
+  while (!(await readFile(c.file, "utf8")).endsWith("THE END\n") && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100));
   const text = await readFile(c.file, "utf8");
   assert.ok(text.endsWith("THE END\n"));
   assert.ok(text.length <= 5 * 1024 * 1024 + 1024, `size ${text.length}`);

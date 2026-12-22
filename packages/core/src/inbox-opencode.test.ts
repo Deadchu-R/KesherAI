@@ -536,7 +536,9 @@ test("run guard: a stall (fake clock) is rescued once by a second model, the hin
   let skew = 0;
   const injected: string[] = [];
   const asked: Array<{ canTrain: boolean; prompt: string }> = [];
-  // The coder stalls (the clock jumps 11 min after its first step) and waits for the hint, then ends.
+  // The coder stalls (the clock jumps 16 min after its first step) and waits for the hint, then ends. The jump must be
+  // longer than the stall window in use: "stop what is stuck" is on by default (15 min, not the older 10), and a
+  // shorter jump leaves the rest to be waited in real time.
   let hintSeen!: () => void;
   const hinted = new Promise<void>((r) => (hintSeen = r));
   const coder: NonNullable<TaskInboxDeps["coder"]> = {
@@ -550,7 +552,10 @@ test("run guard: a stall (fake clock) is rescued once by a second model, the hin
       });
       writeFileSync(join(worktree, "apps", "a.ts"), "export const a = 99;\n");
       onStep(1, { tool: "read", args: "a" });
-      skew += 11 * 60_000;
+      // Let the guard see the changed file first: seen only after the jump, it would count as progress at the new time
+      // and the stall would again take the whole window in real time.
+      await new Promise((r) => setTimeout(r, 50));
+      skew += 16 * 60_000;
       await hinted;
       return { text: "Changed apps/a.ts." };
     },
