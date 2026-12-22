@@ -134,6 +134,8 @@ export interface GateResult {
 export interface AgentTool {
   /** Name, description and JSON Schema, as sent to the model. */
   spec: ToolSpec;
+  /** A large toolset whose members are discovered through the session's navigator. */
+  toolset?: { id: string; name: string };
   /** Decides when the tool needs approval; see `decide` in permissions.ts. */
   risk: ToolRisk;
   /** For `exec` tools: the command line, checked against the dangerous list. */

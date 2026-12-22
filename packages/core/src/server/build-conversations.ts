@@ -303,10 +303,9 @@ export function buildConversations(p: ConversationParts): ConversationManager {
                 const byServer = new Map<string, number>();
                 for (const t of mcpAll) byServer.set(t.server.id, (byServer.get(t.server.id) ?? 0) + 1);
                 return mcpAll.map(({ server, tool, spec }): AgentTool => {
-                  const defer = (byServer.get(server.id) ?? 0) >= 10;
-                  const fullSpec: typeof spec = defer ? { ...spec, defer_loading: true } : spec;
                   return {
-                    spec: fullSpec,
+                    spec,
+                    ...((byServer.get(server.id) ?? 0) >= 10 ? { toolset: { id: server.id, name: server.name } } : {}),
                     // Tools that only read run without asking; the rest ask, like any command.
                     risk: tool.annotations?.readOnlyHint && !tool.annotations.destructiveHint ? ("read" as const) : ("exec" as const),
                     preview: async (input) => `${server.name} → ${tool.annotations?.title ?? tool.name}\n${JSON.stringify(input, null, 2)}`,

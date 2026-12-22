@@ -55,6 +55,11 @@ const TOOLS: Record<string, ToolInfo> = {
   request_access: { icon: "🔑", he: "בקשת גישה", en: "Request access" },
   offer_install: { icon: "📦", he: "הצעת התקנה", en: "Offer install" },
   android_run_on_phone: { icon: "📱", he: "הרצה בטלפון", en: "Run on phone" },
+  list_toolsets: { icon: "🧰", he: "ערכות כלים", en: "Toolsets" },
+  describe_toolsets: { icon: "🧰", he: "כלים בערכה", en: "Tools in toolset" },
+  describe_tools: { icon: "🧰", he: "פרטי כלי", en: "Tool details" },
+  call_tool: { icon: "🧰", he: "הפעלת כלי", en: "Run tool" },
+  godot_class_info: { icon: "🎮", he: "פרטי מחלקה ב-Godot", en: "Godot class details" },
 };
 
 /** Tools by name prefix (browser, computer, engines), used when the exact name is not in the map. */

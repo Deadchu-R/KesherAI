@@ -32,6 +32,7 @@ import { ASK_USER_TOOL, TODO_TOOL, offersTodo, todoSpec, makeDiff, undoHunk, PRE
 
 import { splitPrompt } from "./prompt.js";
 import { PrefixWatch, prefixTokens } from "./prefix-watch.js";
+import { TOOLSET_SPECS, navigateToolsets } from "./toolset-navigator.js";
 
 /** Around the chat's own part of the prompt when it rides in front of the first user message (see stabilize). */
 const CHAT_CONTEXT_OPEN = "[Instructions and context for this chat]";
@@ -503,6 +504,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   private model: ModelTurn;
   private readonly external?: ExternalAgent;
   private tools: Map<string, AgentTool>;
+  private readonly describedTools = new Set<string>();
   private readonly maxSteps: number;
   private readonly finalStepReport: boolean;
   /** Notes for the model's next turn (a background helper's report), added before it is asked. */
@@ -814,6 +816,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
    */
   setTools(tools: AgentTool[]): void {
     this.tools = new Map(tools.map((t) => [t.spec.name, t]));
+    this.describedTools.clear();
   }
 
   /** @returns The names of the tools this session has now (sorted). */
@@ -1288,7 +1291,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       const times = Math.min(4, Math.max(1, Math.round(opts.times ?? 1)));
       for (let i = 0; i < times && !abort.signal.aborted; i++) {
         const id = `direct-${randomUUID()}`;
-        const output = await this.execute({ id, name, arguments: { ...input } }, abort.signal);
+        const output = await this.execute({ id, name, arguments: { ...input } }, abort.signal, true);
         const done = this.events.findLast((e) => e.type === "tool_result" && e.callId === id);
         results.push({ ok: done?.type === "tool_result" ? done.ok : false, output });
       }
@@ -1822,7 +1825,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   private async askGate(gate: { model: ModelTurn; tools: ReadonlySet<string> }, conversation: AgentMessage[], signal: AbortSignal, onText: (text: string) => void): Promise<Awaited<ReturnType<ModelTurn>> | undefined> {
     // Straight from the registry, not specs(): offering the light tools to the gate must not load them into the big
     // model's list (a fallback or a "big" turn then keeps its list, and the engine its prompt cache).
-    const tools = sortSpecs([...this.tools.values()].map((t) => t.spec).filter((t) => gate.tools.has(t.name)));
+    const tools = sortSpecs([...this.tools.values()].filter((t) => !t.toolset && gate.tools.has(t.spec.name)).map((t) => t.spec));
     const r = await gate.model({ messages: gateView(conversation), tools }, signal, onText).catch(() => undefined);
     if (!r || signal.aborted) return undefined;
     if (!r.text.trim() && !r.toolCalls.length) return undefined;
@@ -1861,13 +1864,13 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     if (this.toolsUnsupported) return [];
     // By name, not by the order tools were registered (MCP servers and plugins connect in any order), so the tool
     // list, which sits at the top of the prompt, stays the same from turn to turn and the engine keeps its cache.
-    const all = sortSpecs([...this.tools.values()].map((t) => t.spec).filter((t) => this.stablePrefix?.() || !this.hidden.has(t.name)));
+    const all = sortSpecs([...this.tools.values()].filter((t) => !t.toolset).map((t) => t.spec).filter((t) => this.stablePrefix?.() || !this.hidden.has(t.name)));
     const core = this.toolSearch?.();
     const list = latestTodo(this.events);
     const todo = offersTodo(all.map((t) => t.name), !!list?.length && !todoProgress(list).finished) ? [todoSpec] : [];
     // The tools every chat sends come first and never move (the chat template puts them right after the system turn,
     // so they are part of the prompt cache's start); what depends on this chat or message comes after them.
-    const always = [askUserSpec, requestAccessSpec];
+    const always = [askUserSpec, requestAccessSpec, ...(this.toolsetMembers().length ? TOOLSET_SPECS : [])];
     const extra = [...todo, ...(this.mode === "plan" ? [presentPlanSpec] : []), ...(this.pruned().ids.length || (this.masking() && this.messages.some((m) => m.role === "tool")) ? [toolOutputSpec] : []), ...(this.messages.some((m) => m.original !== undefined) ? [restoreSpec] : [])];
     if (!core?.length) return [...always, ...all, ...extra];
     // Tool search: the core tools and the ones loaded so far in full; the rest by name only. Loaded tools come after
@@ -1892,6 +1895,10 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       inputSchema: { type: "object", properties: { names: { type: "array", items: { type: "string" }, description: "Tool names from the list." } }, required: ["names"] },
     };
     return [...stable, find, ...extra, ...loadedFull];
+  }
+
+  private toolsetMembers(): AgentTool[] {
+    return [...this.tools.values()].filter((tool) => tool.toolset && !this.hidden.has(tool.spec.name));
   }
 
   /** One turn of an outside agent: its text, steps and approval questions, shown like KesherAI's own. */
@@ -2454,7 +2461,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     const toolCalls = [...result.toolCalls];
     for (const [i, call] of toolCalls.entries()) {
       if (typeof call.arguments._invalidJson !== "string" || signal.aborted) continue;
-      const spec = this.tools.get(call.name)?.spec;
+      const spec = this.specs().find((tool) => tool.name === call.name) ??
+        (this.tools.get(call.name)?.toolset ? undefined : this.tools.get(call.name)?.spec);
       const note: AgentMessage = { role: "user", content: `[KesherAI] Your last tool call (${call.name}) was not valid JSON. Send it again with valid JSON arguments.` };
       this.push({ type: "note", text: `The model's call to ${call.name} had broken JSON arguments; KesherAI asked for it again${spec ? " with the tool's JSON schema" : ""}.` });
       try {
@@ -2479,8 +2487,23 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     );
   }
 
-  /** Runs one tool call, asking for approval when needed. Returns what the model sees. */
-  private async execute(call: ToolCall, signal: AbortSignal): Promise<string> {
+  /** Runs one tool call, asking for approval when needed. Direct user actions already identify the tool. */
+  private async execute(call: ToolCall, signal: AbortSignal, direct = false): Promise<string> {
+    let viaToolset = direct;
+    if (!direct && typeof call.arguments._invalidJson !== "string" && TOOLSET_SPECS.some((spec) => spec.name === call.name)) {
+      const members = this.toolsetMembers();
+      if (members.length) {
+        const navigation = navigateToolsets(call, members, this.describedTools);
+        if ("output" in navigation) {
+          this.push({ type: "tool_call", callId: call.id, name: call.name, input: call.arguments });
+          this.push({ type: "tool_result", callId: call.id, name: call.name, ok: navigation.ok, output: truncate(navigation.output) });
+          return navigation.ok ? navigation.output : `Error: ${navigation.output}`;
+        }
+        // Run under the member's identity so all its usual gates, hooks and approval scopes apply.
+        call = navigation.call;
+        viaToolset = true;
+      }
+    }
     // A file posted to the chat is not posted again by the same call in the same message (a model that repeats it after a
     // nudge or a todo reminder): the second one answers at once, posts nothing and is not shown. Other tools may repeat on purpose.
     if (call.name === "send_file" && this.sentAlready(call)) {
@@ -2520,7 +2543,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       }
     }
     if (call.name === FIND_TOOLS_TOOL || call.name === OLD_FIND_TOOLS) {
-      const names = (Array.isArray(call.arguments.names) ? call.arguments.names : [call.arguments.names]).map(String).filter((n) => this.tools.has(n));
+      const names = (Array.isArray(call.arguments.names) ? call.arguments.names : [call.arguments.names]).map(String).filter((n) => this.tools.has(n) && !this.tools.get(n)?.toolset);
       for (const n of names) this.loadTool(n);
       const output = names.length ? `Loaded: ${names.join(", ")}. Use them now.` : "None of those names is a tool; use names from the list.";
       this.push({ type: "tool_result", callId: call.id, name: call.name, ok: names.length > 0, output });
@@ -2599,6 +2622,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     const tool = this.tools.get(call.name);
     // A name the model made up: say so plainly, so it answers with what it has instead of ending the turn.
     if (!tool) return fail(`There is no tool called "${call.name}". Do not call it again: use one of your tools, or answer in words.`);
+    if (tool.toolset && !viaToolset) return fail("Use describe_tools and call_tool for this toolset member. / לכלי זה יש להשתמש ב-describe_tools וב-call_tool.");
     // A tool that exists but was not sent in full this turn (tool search): it runs, and is loaded so that its full
     // description goes with the next step.
     if (this.toolSearch?.()?.length && !this.toolSearch()!.includes(call.name) && !this.loadedTools.has(call.name)) this.loadTool(call.name);

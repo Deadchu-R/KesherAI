@@ -21,7 +21,7 @@ import { HELPER_STEPS, type AgentDef } from "./agents.js";
 
 /** Read tools every specialist gets: files, pictures, the game index and each engine's read tools. */
 const READS =
-  /^(list_files|read_file|search|view_image|game_find|unity_(status|wait_ready|console|inspect_object|screenshot|performance)|unreal_(status|inspect_level)|level_(describe|check)|godot_(status|tree|get|screenshot|log))$/;
+  /^(list_files|read_file|search|view_image|game_find|unity_(status|wait_ready|console|inspect_object|screenshot|performance)|unreal_(status|inspect_level)|level_(describe|check)|godot_(status|tree|get|class_info|screenshot|log))$/;
 
 /** Unreal's own MCP server (5.8+), any prefix: listing toolsets is a read; `call_tool` keeps the server's risk. */
 const UNREAL_MCP_READ = /(^|_)(list_toolsets|describe_toolset)$/;
@@ -84,7 +84,7 @@ const COMMON = [
 export function specialistInstructions(id: SpecialistId, unrealMcp = false): string {
   return [
     STEPS[id],
-    unrealMcp ? `For Unreal work beyond these tools, use Unreal's own MCP server: list_toolsets, then describe_toolset on ${UNREAL_TOOLSETS[id]}, then call_tool with the exact names it gives.` : "",
+    unrealMcp ? `For Unreal work beyond these tools, use Unreal's own MCP server: list_toolsets, then describe_toolset on ${UNREAL_TOOLSETS[id]}, then call_tool with the exact names it gives. If the prefixed tools are inside a KesherAI toolset, use describe_toolsets and describe_tools to find them and the navigator's call_tool to invoke them.` : "",
     COMMON,
     checklistTemplate(id),
   ].filter(Boolean).join("\n\n");
