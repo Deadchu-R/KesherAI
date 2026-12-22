@@ -31,6 +31,8 @@
   .app:has(.phone-tabs) .ao-pip { bottom: calc(64px + 8px + env(safe-area-inset-bottom, 0px)); min-height: 44px; }
 }
 /* The pill (AgentPill.tsx): counter in tabular numbers, 44px tap target on touch, mirrors with the page direction. */
-.ao-num { font-variant-numeric: tabular-nums; font-weight: 700; }
-.ao-pill-waiting .ao-dot { color: var(--warn, #f2b66d); }
+.ao-num { font-variant-numeric: tabular-nums; font-weight: 700; flex: none; }
+/* The pill's icon is a glyph (not the 8px round dot), so it needs no box or background of its own. */
+.ao-pill .ao-dot { width: auto; height: auto; background: none; border-radius: 0; color: #4ade80; line-height: 1; }
+.ao-pill.ao-pill-waiting .ao-dot { color: var(--warn, #f2b66d); }
 @media (pointer: coarse) { .ao-pill { min-height: 44px; } }
