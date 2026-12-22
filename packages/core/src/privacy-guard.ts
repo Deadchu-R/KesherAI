@@ -45,6 +45,13 @@ export const isPrivacySkip = (message: string): boolean => message.startsWith(`$
 const HIDDEN_NOTE =
   "Some values in this conversation were hidden by KesherAI's privacy guard (shown as [key hidden], [password hidden], [email hidden], [home hidden] and the like). Never write these placeholders into a file; leave the lines that hold them as they are.";
 
+/** Whether a hit is a made-up key or password from a test or doc (`ghp_aaaa…`, `test-password-1`, `changeme`). */
+function isMadeUp(h: LeakHit, text: string): boolean {
+  const v = text.slice(h.start, h.end);
+  if (h.kind === "key") return looksFakeKey(v);
+  return h.kind === "password" && /^(?:changeme|(?:password|secret)\d*)$|(?:^|[-_.])(?:test|fake|dummy|example|sample|placeholder)(?:[-_.]|$)/i.test(v);
+}
+
 /** Results of earlier scans by text (agent sessions resend the same messages every turn). */
 const cache = new Map<string, { text: string; hits: LeakHit[] }>();
 const CACHE_MAX = 400;
@@ -98,7 +105,7 @@ export function guardMessages(modelId: string, messages: readonly AgentMessage[]
     const toolCalls = m.toolCalls?.map((c) => ({ ...c, arguments: redactArgs(c.arguments, ctx, argHits) as Record<string, unknown> }));
     all.push(...r.hits, ...argHits);
     // A made-up key in a file the agent read (KesherAI's own tests) is hidden like any other, but need not stop the run.
-    if (m.role === "tool") inTools.push(...r.hits.filter((h) => !(h.kind === "key" && looksFakeKey(m.content.slice(h.start, h.end)))));
+    if (m.role === "tool") inTools.push(...r.hits.filter((h) => !isMadeUp(h, m.content)));
     if (!r.hits.length && !argHits.length) return m;
     return { ...m, content: r.text, ...(toolCalls ? { toolCalls } : {}) };
   });
@@ -147,6 +154,6 @@ export function checkText(modelId: string, text: string): { risk: ReturnType<typ
 export function readLeaks(text: string): string | undefined {
   if (!text) return undefined;
   const { ctx } = privacyContext();
-  const hits = redact(text, ctx).hits.filter((h) => h.kind !== "path" && h.kind !== "user" && !(h.kind === "key" && looksFakeKey(text.slice(h.start, h.end))));
+  const hits = redact(text, ctx).hits.filter((h) => h.kind !== "path" && h.kind !== "user" && !isMadeUp(h, text));
   return hits.length ? describe(hits) : undefined;
 }

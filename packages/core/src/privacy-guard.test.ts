@@ -89,3 +89,13 @@ test("readLeaks: what a command printed stops an outside coder for a password or
   assert.equal(readLeaks("/home/dana/app/src/a.ts:1: export const a = 1;"), undefined);
   assert.equal(readLeaks(""), undefined);
 });
+
+test("a made-up password in a file an unattended run read does not stop it, a real-looking one does", () => {
+  set("ask");
+  const mk = (c: string): AgentMessage[] => [{ role: "user", content: "fix" }, { role: "tool", toolCallId: "a1", toolName: "read", content: c }];
+  const model = "opencode-go/big-pickle-contributor-free";
+  const r = guardMessages(model, mk("DB_PASSWORD=test-password-1"), { unattended: true });
+  assert.ok(!JSON.stringify(r.messages).includes("test-password-1"));
+  assert.throws(() => guardMessages(model, mk("DB_PASSWORD=hunter2hunter"), { unattended: true }), /skip/);
+  assert.equal(readLeaks("DB_PASSWORD=test-password-1"), undefined);
+});
