@@ -4,10 +4,14 @@
 
 :root {
   /* A control's border (inputs, switches, outline buttons) must reach 3:1 on every surface (WCAG 1.4.11);
-     --border-strong is for decoration only. #808089 is 4.8:1 on --bg and 3.7:1 on --raised. */
-  --border-control: #808089;
-  --focus-ring: var(--accent);
+     --border-strong is for decoration only. #6d7b92 is about 4.4:1 on --bg and 3.3:1 on --raised. */
+  --border-control: #6d7b92;
+  /* The focus ring: light blue that reads on all four tiers and next to the accent fill. */
+  --focus-ring: #93c5fd;
 }
+
+/* Keyboard focus uses the ring colour everywhere the base rule draws an outline. */
+:focus-visible { outline-color: var(--focus-ring); }
 
 /* Screen-reader-only text (announcements that must not show). */
 .sr-only {
