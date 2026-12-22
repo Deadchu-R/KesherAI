@@ -240,6 +240,7 @@ test("gemini reader: the prompt generator counts up, titles follow the format an
     assert.equal(a.title, "KesherAI#1 How do others sync notes offline?");
     assert.equal(b.title, "KesherAI#2 plan");
     assert.match(a.prompt, /^KesherAI#1 How do others sync notes offline\?\n\nResearch topic: How do others sync notes offline\?\n\nContext: KesherAI is[\s\S]*Output rule: Always end with a Tasks line\.\n\nDelivery \(do this last\):/);
+    assert.match(a.prompt, /Output contract[\s\S]*## Tasks[\s\S]*Output rule:/);
     assert.ok(a.prompt.endsWith(submitEnding([1])));
     assert.ok(!b.prompt.includes("Delivery (do this last)"));
     assert.match(b.prompt, /docs\/WORK_LIST\.md[\s\S]*category/);
