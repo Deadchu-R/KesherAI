@@ -343,7 +343,7 @@ export interface AutonomyGitHub {
   checks(slug: string, sha: string): Promise<Checks>;
   failedLogs(slug: string, runId: number, maxPerJob?: number): Promise<string>;
   /** The latest completed runs on main, newest first (the alert to Claude for a failed build or security check). */
-  recentRuns?(slug: string): Promise<Array<{ id: number; name: string; conclusion: string }>>;
+  recentRuns?(slug: string, branch?: string): Promise<Array<{ id: number; name: string; conclusion: string }>>;
   merge(slug: string, n: number, method?: "squash"): Promise<void>;
   close(slug: string, n: number): Promise<void>;
 }
@@ -536,18 +536,26 @@ export class AutonomyLoop {
   }
 
   /** GitHub run ids already told to Claude (the first look only records what already failed: no flood after a restart). */
-  private toldRuns?: Set<number>;
+  private readonly toldRuns = new Set<number>();
+  /** The branches looked at once already (their first look only records). */
+  private readonly runBranches = new Set<string>();
 
-  /** Tells Claude once about each failed run on main (a release build or the security check), when the alert is on. */
+  /**
+   * Tells Claude once about each failed run on `main` or `release` (a release build or the security check, the same as
+   * `gh run list --branch release`), when the alert is on. A branch that cannot be read is skipped this pass.
+   */
   private async watchRuns(slug: string): Promise<void> {
     const a = this.d.alerts;
-    if (!a || !this.d.gh.recentRuns) return;
-    const runs = await this.d.gh.recentRuns(slug).catch(() => undefined);
-    if (!runs) return;
-    const first = !this.toldRuns;
-    this.toldRuns ??= new Set();
-    const msgs = failedRunAlerts(runs, this.toldRuns);
-    if (!first && a.on()) for (const m of msgs) a.send(m.kind, m.text);
+    const gh = this.d.gh;
+    if (!a || !gh.recentRuns) return;
+    for (const branch of ["main", "release"]) {
+      const runs = await gh.recentRuns(slug, branch).catch(() => undefined);
+      if (!runs) continue;
+      const first = !this.runBranches.has(branch);
+      this.runBranches.add(branch);
+      const msgs = failedRunAlerts(runs.map((r) => ({ ...r, branch })), this.toldRuns);
+      if (!first && a.on()) for (const m of msgs) a.send(m.kind, m.text);
+    }
   }
 
   /** Finished work not yet in a PR (inbox tasks and the last self-work run), newest work only. */
