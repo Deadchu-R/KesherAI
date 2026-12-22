@@ -34,6 +34,7 @@ export { DISTILL_MIN_CHARS, RESTORE_TOOL, distillTotals, type DistillAsk, type D
 export { optionalImport, setOptionalLoader, type OptionalLoader } from "./optional.js";
 export { documentText, formatPages, readDocumentTool, type DocumentText } from "./documents.js";
 export { csvRows, docxHtml, openZip, pptxSlides, sheetText, xlsxSheets, type Sheet } from "./office.js";
+export { defaultIgnoreDir, FsIndex, type FsEntry, type FsIndexOptions, type FsIndexStats, type SymbolParser } from "./fs-index.js";
 export { bare, clearCodeIntelCache, codeIntelCacheSize, codeMap, indexProject, listAssets, symbolsOf, symbolsWithLines, type AssetEntry, type Indexed } from "./code-intel.js";
 export { AGENT_GIT_IDENTITY, runShell, spawnShell, killTree, sshArgs, sshTarget, type ShellResult, type ShellDetach } from "./shell.js";
 export { OUTPUT_FILTER_LEVELS, filterTerminalOutput, isOutputFilterLevel, type FilteredOutput, type OutputFilterLevel } from "./output-filter.js";

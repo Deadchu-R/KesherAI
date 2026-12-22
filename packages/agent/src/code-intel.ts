@@ -18,7 +18,7 @@ import { checkUnrealFolder } from "./unreal-cpp-check.js";
  */
 
 /** Folders of game engines and build tools that are never source. */
-const EXTRA_IGNORED = new Set(["Library", "Temp", "Logs", "obj", "Obj", "Build", "Builds", "UserSettings", "Binaries", "Intermediate", "DerivedDataCache", "Saved", "Packages", ".vs", "dist", "build", "out", "target", "__pycache__", "venv", ".venv"]);
+export const EXTRA_IGNORED = new Set(["Library", "Temp", "Logs", "obj", "Obj", "Build", "Builds", "UserSettings", "Binaries", "Intermediate", "DerivedDataCache", "Saved", "Packages", ".vs", "dist", "build", "out", "target", "__pycache__", "venv", ".venv"]);
 
 const PATTERNS: Record<string, RegExp[]> = {
   cs: [/^\s*(?:public|private|protected|internal|static|sealed|abstract|partial|\s)*\s*(class|struct|interface|enum|record)\s+(\w+)/, /^\s*(?:public|private|protected|internal)\s+(?:static\s+|virtual\s+|override\s+|async\s+|abstract\s+)*[\w<>[\],\s]+?\s+(\w+)\s*\(/],
