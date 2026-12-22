@@ -15,7 +15,7 @@ import { modelTurnFor } from "../conversations.js";
 import { blueprintToCode, codeText, type CodeNode } from "@kesher/shared";
 import { describeRun, judgeRun, runBlueprintTest } from "../blueprint-test.js";
 import { runUnityTest } from "../unity-test.js";
-import { describePlayTest, functionalTestStub, listPlans, loadPlan, parsePlan, runPlayTest, savePlan, stepLine, type PlayStepResult } from "../play-test.js";
+import { describePlayTest, functionalTestStub, injectInputPlan, listPlans, loadPlan, parsePlan, runPlayTest, savePlan, stepLine, type PlayStepResult } from "../play-test.js";
 import { projectPath } from "../unity-tools.js";
 import { connectUnityAssistant } from "../unity-assistant.js";
 import { applyCodeAnswer, codeEditPrompt, parseCodeErrors, type CodeError } from "../code-errors.js";
@@ -208,6 +208,27 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
     app.post(`${base}/play-tests/stop`, async () => {
       stopRun?.abort();
       return { ok: true };
+    });
+    // inject_input (GE-3): one Enhanced Input action for some frames, in a short play session.
+    app.post<{ Body: { action?: string; value?: unknown; frames?: number; screenshot?: boolean } }>(`${base}/inject-input`, async (req, reply) => {
+      if (live?.running || testing) return reply.code(409).send({ error: "A test is already running.", errorHe: "בדיקה כבר רצה." });
+      let plan;
+      try {
+        plan = injectInputPlan(req.body);
+      } catch (err) {
+        return reply.code(400).send({ error: (err as Error).message, errorHe: "צריך נתיב של פעולת קלט, למשל /Game/Input/IA_Jump." });
+      }
+      testing = true;
+      try {
+        const r = await runPlayTest(unreal, plan);
+        const pictureIds: string[] = [];
+        for (const pic of r.pictures.slice(0, 1)) pictureIds.push((await s.assets.save(pic.data, "image/png", { meta: { use: "unreal-play-test" } })).id);
+        return { passed: r.passed, mode: r.mode, ...(r.reason ? { reason: r.reason } : {}), steps: r.steps, pictureIds, summary: describePlayTest(r, plan) };
+      } catch (err) {
+        return fail(reply, err);
+      } finally {
+        testing = false;
+      }
     });
     app.post<{ Body: { name?: string; kind?: string } }>(`${base}/play-tests/stub`, async (req, reply) => {
       try {
