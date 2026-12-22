@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { FileChips, MadeMedia, MediaView, fileUrl } from "./MediaView";
 import { SentFileCard } from "./chat/SentFileCard";
-import { MemoryChip } from "./chat/MemoryChip";
+import { MemoryCard } from "./chat/MemoryCard";
 import { InstallOffer } from "./chat/InstallOffer";
 import { DepInstallCard } from "./DepInstallCard";
 import { mediaKindOf } from "./chat/chat-inline";
@@ -268,7 +268,7 @@ export function ActivityGroup({ steps, live, renderStep, convId, liveOutput, aft
       {cards.length > 0 && convId && <div className="made">{cards.map((c) => <SentFileCard key={`${c.path}`} convId={convId} card={c} />)}</div>}
       {made.length > 0 && convId && <div className="made">{made.map((f) => <FileCard key={f} convId={convId} path={f} />)}</div>}
       {offers.length > 0 && <div className="memory-chips">{offers.map((o) => o.id.startsWith("dep-") ? <DepInstallCard key={o.key} id={o.id} {...(convId ? { convId } : {})} /> : <InstallOffer key={o.key} id={o.id} {...(o.why ? { why: o.why } : {})} {...(convId ? { convId } : {})} />)}</div>}
-      {kept.length > 0 && <div className="memory-chips">{kept.map((k) => <MemoryChip key={k.key} note={k.note} {...(k.topic ? { topic: k.topic } : {})} />)}</div>}
+      {kept.length > 0 && <MemoryCard items={kept.map((k) => ({ key: k.key, note: k.note, ...(k.topic ? { topic: k.topic } : {}) }))} />}
       {sounds.length > 0 && (
         <div className="activity-audio">
           {sounds.map(({ id, title, lyrics, cover }) => (
