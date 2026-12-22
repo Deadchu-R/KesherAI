@@ -29,6 +29,17 @@ export const TASK_CATEGORY_NAMES = {
     redesign: { he: "עיצוב מחדש", en: "redesign" },
     future: { he: "עתיד", en: "future" },
 };
+/**
+ * A category as the lists write it: a numbered one with its number first ("0a autonomy"), a word id by its name only.
+ *
+ * @param c - The category.
+ * @param he - Hebrew, else English.
+ * @returns The label.
+ */
+export function categoryLabel(c, he) {
+    const name = TASK_CATEGORY_NAMES[c][he ? "he" : "en"];
+    return /^\d/.test(c) ? `${c} ${name}` : name;
+}
 /** Whether a value is a category id. */
 export function isTaskCategory(v) {
     return typeof v === "string" && TASK_CATEGORIES.includes(v);

@@ -57,7 +57,8 @@ export function ChipRow(p: { options: readonly ChipOption[]; selected: readonly 
           <button key={id} type="button" className={`chip-text${on ? " on" : ""}`} aria-pressed={on} onClick={() => p.onToggle(id)}>
             {on && <span aria-hidden="true">✓ </span>}
             <span dir="auto">{o.label}</span>
-            {o.count !== undefined && <span className="chip-count" dir="ltr"> {o.count}</span>}
+            {o.count !== undefined && " "}
+            {o.count !== undefined && <span className="chip-count" dir="ltr">{o.count}</span>}
           </button>
         );
       })}

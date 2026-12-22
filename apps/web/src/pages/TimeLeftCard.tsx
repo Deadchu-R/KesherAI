@@ -1,4 +1,4 @@
-import { ROUGH_MARK, ROUGH_WORK, TASK_CATEGORY_NAMES, type InboxEta, type TaskCategory } from "@kesher/shared";
+import { categoryLabel, ROUGH_MARK, ROUGH_WORK, TASK_CATEGORY_NAMES, type InboxEta, type TaskCategory } from "@kesher/shared";
 import { getLocale, he$ } from "../i18n";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -32,15 +32,15 @@ export function etaText(estMinutes: number, etaAt: number): string {
 export function TimeLeftCard({ eta, ids }: { eta: InboxEta; ids: readonly string[] }) {
   const listed = ids.flatMap((id) => (Object.hasOwn(eta.tasks, id) ? [eta.tasks[id]!] : []));
   const last = listed.reduce((a, b) => (b.etaAt > a.etaAt ? b : a), { estMinutes: 0, etaAt: 0 });
-  const name = (c: string) => (Object.hasOwn(TASK_CATEGORY_NAMES, c) ? `${c} ${L(TASK_CATEGORY_NAMES[c as TaskCategory].he, TASK_CATEGORY_NAMES[c as TaskCategory].en)}` : c === "other" ? L("אחר", "other") : c);
+  const name = (c: string) => (Object.hasOwn(TASK_CATEGORY_NAMES, c) ? categoryLabel(c as TaskCategory, getLocale() === "he") : c === "other" ? L("אחר", "other") : c);
   return (
     <details className="card small tinbox-timeleft" open>
       <summary>
         <b>{L("זמן שנותר (הערכה)", "Time left (estimate)")}</b>
-        {listed.length > 0 && <span className="muted"> · {L(`ברשימה: ${listed.length} פתוחות`, `listed: ${listed.length} open`)} · {etaText(last.estMinutes, last.etaAt)}</span>}
+        {listed.length > 0 && <span className="muted"> · {L(`פתוחות ברשימה: ${listed.length}`, `listed: ${listed.length} open`)} · {etaText(last.estMinutes, last.etaAt)}</span>}
       </summary>
       {eta.categories.map((c) => (
-        <div key={c.category}><bdi>{name(c.category)}</bdi> · {L(`${c.open} פתוחות`, `${c.open} open`)} · {etaText(c.estMinutes, c.etaAt)}</div>
+        <div key={c.category}><bdi>{name(c.category)}</bdi> · {L(`פתוחות: ${c.open}`, `${c.open} open`)} · {etaText(c.estMinutes, c.etaAt)}</div>
       ))}
       {ROUGH_WORK.map((w) => (
         <div key={w.category + w.name.en}>

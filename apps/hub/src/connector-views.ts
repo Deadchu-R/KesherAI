@@ -12,6 +12,7 @@
  */
 
 import { ROUGH_MARK, ROUGH_WORK } from "../../../packages/shared/src/rough-work.js";
+import { categoryLabel, TASK_CATEGORIES } from "../../../packages/shared/src/task-category.js";
 
 /** The MIME type of an MCP App view. */
 export const MCP_APP_MIME = "text/html;profile=mcp-app";
@@ -68,8 +69,9 @@ function chip(state){var s=STATE[state]||["c-off",state,state];return h("span",{
 var EXEC={antigravity:"Antigravity",opencode:"OpenCode Go",ghostcli:"GhostCLI",gemini:"Gemini",claude:"Claude",codex:"Codex",opus:"Claude"};
 function execName(e){return e==="local"?T("מודל מקומי","Local model"):EXEC[e]||e}
 function clock(ms){try{return new Date(ms).toLocaleTimeString(LANG==="he"?"he-IL":"en-GB",{hour:"2-digit",minute:"2-digit"})}catch(e){return ""}}
-function minText(t){return t.estMinutes?T(" · ~"+t.estMinutes+" דק׳"," · ~"+t.estMinutes+" min"):""}
-function stepsText(t){return (t.steps?T("צעד "+t.steps+(t.estSteps?" מתוך ~"+t.estSteps:""),"step "+t.steps+(t.estSteps?" of ~"+t.estSteps:"")):t.estSteps?T("~"+t.estSteps+" צעדים","~"+t.estSteps+" steps"):"")+minText(t)}
+function minText(t){var m=t.estMinutes;if(!m)return "";if(m<60)return T("~"+m+" דק׳","~"+m+" min");var h=Math.floor(m/60),r=m%60;return T("~"+h+" שע׳"+(r?" "+r+" דק׳":""),"~"+h+" h"+(r?" "+r+" min":""))}
+function iso(s){return "\\u2068"+s+"\\u2069"}
+function stepsText(t){return [t.steps?T("צעד "+t.steps+(t.estSteps?" מתוך ~"+t.estSteps:""),"step "+t.steps+(t.estSteps?" of ~"+t.estSteps:"")):t.estSteps?T("~"+t.estSteps+" צעדים","~"+t.estSteps+" steps"):"",minText(t)].filter(Boolean).join(" · ")}
 function actionButtons(t,after,statusEl){var box=h("div",{"class":"actions"});
  function act(action,label,primary,extra){return h("button",{"class":primary?"primary":null,text:label,on:function(ev){var b=ev.currentTarget;b.disabled=true;
   statusEl.textContent=T("שולח…","Sending…");var args={taskId:t.taskId,action:action};if(PC)args.device=PC;for(var k in (extra||{}))args[k]=extra[k];
@@ -100,18 +102,20 @@ function boot(name,onResult){root=document.getElementById("app");
 /** The task board: rows with status chips and Run / Queue / Stop / Assign, which call kesher_task_action through the host. */
 const BOARD_JS = `
 var ROUGH=${JSON.stringify(ROUGH_WORK)},MARK=${JSON.stringify(ROUGH_MARK)};
+var CATS=${JSON.stringify(Object.fromEntries(TASK_CATEGORIES.map((c) => [c, { he: categoryLabel(c, true), en: categoryLabel(c, false) }])))};
+function catName(c){return Object.prototype.hasOwnProperty.call(CATS,c)?T(CATS[c].he,CATS[c].en):c==="other"?T("אחר","other"):c}
 function refresh(){callTool("kesher_tasks",lastArgs).then(function(r){render(r.sc)},function(){})}
 function render(sc){var tasks=(sc.tasks||[]).slice().reverse();var wrap=h("main",{});
  wrap.appendChild(h("h1",{},T("משימות","Tasks"),sc.pc?h("small",{text:"· "+sc.pc+" · "+tasks.length}):null));
  if(!tasks.length)wrap.appendChild(h("div",{"class":"empty",text:sc.error||T("אין משימות כאן.","No tasks here.")}));
  if((sc.categoryEta||[]).length){var sets=h("div",{"class":"card"},h("div",{"class":"title",text:T("זמן שנותר לפי קטגוריה (הערכה)","Time left by category (estimate)")}));
-  sc.categoryEta.forEach(function(c){sets.appendChild(h("div",{"class":"mut",dir:"auto",text:c.category+" · "+c.open+T(" פתוחות"," open")+minText(c)}))});
+  sc.categoryEta.forEach(function(c){sets.appendChild(h("div",{"class":"mut",text:[iso(catName(c.category)),T("פתוחות: "+c.open,c.open+" open"),minText(c)].filter(Boolean).join(" · ")}))});
   ROUGH.forEach(function(w){sets.appendChild(h("div",{dir:"auto",text:w.category+" · "+T(w.name.he,w.name.en)+" · ~"+w.hours+T(" שעות סוכן"," agent-hours")+" · "+T(MARK.he,MARK.en)}));
    sets.appendChild(h("div",{"class":"mut",dir:"auto",text:T("בסיס: ","Basis: ")+T(w.basis.he,w.basis.en)+" ("+w.date+")"}))});wrap.appendChild(sets)}
  tasks.forEach(function(t){var status=h("div",{"class":"status"});
-  var meta=[execName(t.executor),t.model,stepsText(t),t.queuePos?T("מקום "+t.queuePos+" בתור","#"+t.queuePos+" in line"):""].filter(Boolean).join(" · ");
-  wrap.appendChild(h("div",{"class":"card"},h("div",{"class":"row"},chip(t.state),h("span",{"class":"title grow",text:t.title})),
-   h("div",{"class":"mut",dir:"auto",text:meta+" · "+t.taskId}),actionButtons(t,refresh,status),status))});
+  var meta=[execName(t.executor),t.model,stepsText(t),t.queuePos?T("מקום "+t.queuePos+" בתור","#"+t.queuePos+" in line"):"",t.taskId].filter(Boolean).map(iso).join(" · ");
+  wrap.appendChild(h("div",{"class":"card"},h("div",{"class":"row"},chip(t.state),h("span",{"class":"title grow",dir:"auto",text:t.title})),
+   h("div",{"class":"mut",text:meta}),actionButtons(t,refresh,status),status))});
  paint(wrap)}
 boot("kesher-board",render);
 `;

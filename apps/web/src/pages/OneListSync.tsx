@@ -35,7 +35,8 @@ export function OneListDrafts(p: { drafts: readonly WorkListDraft[]; busy: boole
       <p className="small muted">{L(`${p.drafts.length} פריטים פתוחים בלי משימה. הראשונים לפי סדר הקטגוריות:`, `${p.drafts.length} open items have no task. The first ones by category order:`)}</p>
       {p.drafts.slice(0, n).map((d) => (
         <div key={d.itemId} className="tinbox-wl-item">
-          <div className="grow tinbox-wl-t" dir="auto">{d.title}</div>
+          {/* "0a – אוטונומיה: …" starts with a Latin letter, so "auto" would lay a Hebrew title out left to right. */}
+          <div className="grow tinbox-wl-t" dir={/[\u0590-\u05FF]/.test(d.title) ? "rtl" : "auto"}>{d.title}</div>
         </div>
       ))}
       {p.armed && <p className="small" role="status" dir="auto">{L("משימה חדשה עשויה להתחיל לרוץ מיד. לחץ שוב כדי להוסיף.", "A new task may start to run at once. Tap again to add.")}</p>}

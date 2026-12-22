@@ -14,7 +14,7 @@ import { CodeTab } from "./CodeTab";
 import { GeminiCodeTab } from "./GeminiCodeTab";
 import { GeminiBatchTabCard } from "./GeminiBatch";
 import { DesignsTab, useDesignProposals } from "./DesignsTab";
-import { hasReview, isStuckNote, TASK_CATEGORY_NAMES, type TaskCategory, BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxSummaryState, type InboxStatus, designTabCount, designTaskGoal, taskAddedText, type InboxResearchRow, type InboxTaskSummary, type InboxTaskView, type AntigravityQuota, filterBySensitivity, sensitivityCounts, type SensitivityFilter, safeInboxSummary, safeSummaryTask } from "@kesher/shared";
+import { categoryLabel, hasReview, isStuckNote, TASK_CATEGORY_NAMES, type TaskCategory, BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxSummaryState, type InboxStatus, designTabCount, designTaskGoal, taskAddedText, type InboxResearchRow, type InboxTaskSummary, type InboxTaskView, type AntigravityQuota, filterBySensitivity, sensitivityCounts, type SensitivityFilter, safeInboxSummary, safeSummaryTask } from "@kesher/shared";
 import { api } from "../api";
 import { LocalAgentNotice } from "../LocalAgentNotice";
 import { getLocale, he$ } from "../i18n";
@@ -569,7 +569,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
       {!searching && <>
       <div className="tinbox-cats">
         <ChipRow label={L("סינון לפי קטגוריה", "Filter by category")} selected={cat ? [cat] : []} onToggle={(k) => setCat(cat === k ? "" : (k as TaskCategory))}
-          options={categoryChips(cn?.categories).map(({ id, count }) => ({ id, label: `${id} ${L(TASK_CATEGORY_NAMES[id].he, TASK_CATEGORY_NAMES[id].en)}`, ...(count ? { count } : {}) }))} />
+          options={categoryChips(cn?.categories).map(({ id, count }) => ({ id, label: categoryLabel(id, getLocale() === "he"), ...(count ? { count } : {}) }))} />
       </div>
       <div className="row wrap tinbox-filters">
         <ChipRow label={L("סינון לפי מצב", "Filter by status")} selected={[filter]} onToggle={(k) => setFilter(k as typeof filter)}
@@ -819,7 +819,7 @@ function ResearchRows({ rows }: { rows: InboxResearchRow[] }) {
       <h3>🔬 {L("מחקרי Gemini", "Gemini research")} ({rows.length})</h3>
       {[...rows].sort((a, b) => order[a.state] - order[b.state] || b.n - a.n).map((r) => (
         <div key={r.id} className="row wrap small">
-          <a className="grow" href={r.deep ? "#/task-inbox?deep" : "#/task-inbox?research"} dir="auto" style={{ overflowWrap: "anywhere" }}>{r.title}</a>
+          <a className="grow" href={r.deep ? "#/task-inbox?deep" : "#/task-inbox?research"} style={{ overflowWrap: "anywhere" }}><bdi>{r.title}</bdi></a>
           {r.deep && <span className="tinbox-chip">🔭 {L("מעמיק", "Deep")}</span>}
           <span className={`tinbox-chip ${RESEARCH_STATE[r.state].tone}`}>{L(RESEARCH_STATE[r.state].he, RESEARCH_STATE[r.state].en)}</span>
         </div>
