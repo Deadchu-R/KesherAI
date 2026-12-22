@@ -1,4 +1,5 @@
 import { parseModelId, type ModelInfo } from "@kesher/shared";
+import { serialLocal } from "./local-serial.js";
 import type { Provider, ProviderConfig, ProviderFactory } from "./provider.js";
 
 /**
@@ -154,7 +155,9 @@ export class ProviderRegistry {
     const factory = this.factories.get(config.type);
     if (!factory) throw new Error(`Unknown provider type "${config.type}"`);
     const created = factory.create(config);
-    const provider = created.location === "local" ? this.gated(created) : created;
+    // Local inference runs one request at a time (local-serial.ts); a managed local engine also passes the gate.
+    const serial = serialLocal(created);
+    const provider = created.location === "local" ? this.gated(serial) : serial;
     this.providers.set(config.id, { provider, config });
     return provider;
   }
