@@ -157,7 +157,7 @@ export async function readMedia(d: SpeechDeps, path: string, frames = 4): Promis
     const seconds = m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : 0;
     // At the shot changes when there are some (r-20261203-38: scene score 0.30), else spread evenly. Only for a video
     // up to 30 minutes, and at most a minute of looking, so an attachment never waits long for it.
-    const scenes = seconds > 0 && seconds <= 30 * 60 ? await Promise.race([findScenes(ff, path, 0.3).catch(() => []), new Promise<number[]>((ok) => setTimeout(() => ok([]), 60_000).unref())]) : [];
+    const scenes = seconds > 0 && seconds <= 30 * 60 ? await findScenes(ff, path, 0.3, AbortSignal.timeout(60_000)).catch(() => []) : [];
     for (const at of frameTimes(seconds, scenes, frames)) {
       const file = join(tmpdir(), `kesher-frame-${randomUUID()}.jpg`);
       try {

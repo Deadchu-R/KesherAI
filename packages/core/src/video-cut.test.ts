@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bidiLine, checkSegments, cutArgs, hasTransform, probeText, sceneArgs, sceneTimes, silenceArgs, silenceRanges, soundArgs, srtOf } from "./video-cut.js";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { bidiLine, checkSegments, cutArgs, hasTransform, probeText, findScenes, sceneArgs, sceneTimes, silenceArgs, silenceRanges, soundArgs, srtOf } from "./video-cut.js";
 
 test("the stretches to keep are checked and rounded", () => {
   assert.deepEqual(checkSegments([{ from: 0, to: 2.00049 }, { from: 5, to: 9 }]), [{ from: 0, to: 2 }, { from: 5, to: 9 }]);
@@ -226,4 +229,23 @@ test("a stretch with size or place keys is laid over black by time, the others a
   assert.equal((graph.match(/overlay=/g) ?? []).length, 1);
   // The second stretch has no curves: it is fitted into the frame only.
   assert.match(graph, /\[0:v\]trim=start=2:end=4,setpts=PTS-STARTPTS,scale=640:360[^;]*format=yuv420p\[v1\]/);
+});
+
+test("giving up on the shot search ends FFmpeg too", { skip: process.platform === "win32" }, async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-scenes-"));
+  // A stand-in FFmpeg that writes its process id and then runs far longer than the caller waits.
+  const fake = join(dir, "ffmpeg");
+  await writeFile(fake, `#!/bin/sh\necho $$ > "${join(dir, "pid")}"\nexec sleep 30\n`, { mode: 0o755 });
+  await assert.rejects(findScenes(fake, "in.mp4", 0.3, AbortSignal.timeout(500)));
+  const pid = Number(await readFile(join(dir, "pid"), "utf8"));
+  const alive = () => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  for (let i = 0; i < 50 && alive(); i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(alive(), false);
 });
