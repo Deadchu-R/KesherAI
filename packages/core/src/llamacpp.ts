@@ -6,11 +6,11 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { totalmem } from "node:os";
 import { parseFit, parseFitPrint, type FitPlan } from "./fit-preview.js";
-import { mtpLayers } from "./gguf.js";
+import { kvF16BytesPerToken, mtpLayers, readGgufHeader } from "./gguf.js";
 import type { DownloadJob, DownloadManager } from "@kesher/downloads";
 import { userChoseGpus, type GpuPlan } from "./gpus.js";
-import { withModelArgs, readGgufMoeHeader, isMoeHeader, planMoeOffload, chooseKvProfile, type MoeMachine, type GgufMoeHeader } from "@kesher/shared";
-import { detectHardwareCached } from "@kesher/downloads";
+import { withModelArgs, readGgufMoeHeader, isMoeHeader, planMoeOffload, chooseKvProfile, type MoeMachine, type GgufMoeHeader, type KvType } from "@kesher/shared";
+import { budgetOf, detectHardwareCached } from "@kesher/downloads";
 import { availableParallelism } from "node:os";
 import { loadAllowed, refusalText, LoadRefusedError, type LoadContext } from "./load-rules.js";
 
@@ -314,8 +314,10 @@ export interface EngineStatus {
   log: string[];
   /** How the graphics cards are used for the loaded model. */
   gpus?: string;
-  /** Why the last load stepped the context memory down to 4 bits by itself (`kv-auto`); absent when it did not. */
+  /** English explanation of the last automatic context memory profile, when available. */
   kvAutoWhy?: string;
+  /** Hebrew explanation of the last automatic context memory profile, when available. */
+  kvAutoWhyHe?: string;
   /** Chats answered at the same time (the setting). */
   parallel: number;
   /** Slots the running server really has (fewer when memory was short). */
@@ -404,7 +406,7 @@ export class LlamaEngine {
       ...(this.job ? { job: this.job } : {}),
       log: this.log.slice(-60),
       ...(this.gpuSummary ? { gpus: this.gpuSummary } : {}),
-      ...(this.kvAutoWhy ? { kvAutoWhy: this.kvAutoWhy } : {}),
+      ...(this.kvAutoWhy ? { kvAutoWhy: this.kvAutoWhy, kvAutoWhyHe: this.kvAutoWhyHe } : {}),
       parallel: this.opts.parallel ?? 1,
       ...(this.runningParallel ? { runningParallel: this.runningParallel } : {}),
       ...(this.promptTps !== undefined && this.proc ? { promptTps: this.promptTps } : {}),
@@ -868,26 +870,31 @@ export class LlamaEngine {
   }
 
   /**
-   * Chooses the context memory type for a launch. The default 8 bits is kept whenever the requested context fits
-   * the memory budget (so nothing changes then); it steps down to 4 bits only when it would not fit. An explicit
-   * type setting, the user's own cache-type arguments, or `kvAuto: false` always win.
+   * Chooses the context memory type for a launch. Automatic profiles prefer 8 bits and try 4 bits when needed.
+   * Explicit cache settings take precedence. Disabling flash attention uses f16 for the automatic profile.
    *
    * @param input - Arguments, settings and the machine's numbers (GB).
-   * @returns The type to pass on (undefined: use the default path) and the reason text, when it changed.
+   * @returns The type to pass on, any flash attention arguments, and the reason in both languages.
    */
-  static kvAutoChoice(input: { userArgs: readonly string[]; kvType?: "f16" | "q8_0" | "q4_0"; kvAuto?: boolean; budgetGb: number; weightsGb: number; parallel: number; fits: boolean }): { kvType?: "q4_0"; extraArgs: string[]; why?: string } {
+  static kvAutoChoice(input: { userArgs: readonly string[]; kvType?: KvType; kvAuto?: boolean; budgetGb: number; weightsGb: number; kvF16BytesPerToken?: number; parallel: number; fits: boolean }): { kvType?: KvType; extraArgs: string[]; why?: { he: string; en: string } } {
     const none = { extraArgs: [] as string[] };
     if (input.kvAuto === false || input.kvType !== undefined) return none;
     if (input.userArgs.some((a) => a.startsWith("--cache-type") || a === "-ctk" || a === "-ctv")) return none;
-    const i = input.userArgs.findIndex((a) => a === "-c" || a === "--ctx-size");
-    const own = Number(input.userArgs[i + 1]);
-    const par = Math.max(1, input.parallel);
-    const contextTokens = i >= 0 && Number.isFinite(own) && own > 0 ? own : input.fits ? 32768 * par : 32768 + 16384 * (par - 1);
     if (!(input.budgetGb > 0) || !(input.weightsGb > 0)) return none;
-    const profile = chooseKvProfile({ budgetGb: input.budgetGb, weightsGb: input.weightsGb, contextTokens });
-    if (!profile.lowered) return none;
-    const hasFa = input.userArgs.some((a) => a === "-fa" || a === "--flash-attn");
-    return { kvType: "q4_0", extraArgs: hasFa ? [] : ["-fa", "1"], why: profile.why.en };
+    const args = LlamaEngine.serverArgs([...input.userArgs], false, input.parallel, input.fits);
+    const contextIndex = args.findIndex((a) => a === "-c" || a === "--ctx-size");
+    const slotsIndex = args.findIndex((a) => a === "-np" || a === "--parallel");
+    const contextTokens = contextIndex >= 0 ? Number(args[contextIndex + 1]) : 32768 * (Number(args[slotsIndex + 1]) || 1);
+    if (!Number.isFinite(contextTokens) || contextTokens <= 0) return none;
+    const flashIndex = args.findIndex((a) => /^(?:-fa|--flash-attn)(?:=|$)/.test(a));
+    const flash = flashIndex >= 0 ? args[flashIndex]?.split("=")[1] ?? args[flashIndex + 1] : undefined;
+    const flashOff = flash === "off" || flash === "0";
+    const profile = chooseKvProfile({ ...input, contextTokens, flashAttnAvailable: !flashOff, preferred: flashOff ? "f16" : "q8_0" });
+    return {
+      kvType: profile.fits ? profile.kv : flashOff ? "f16" : "q8_0",
+      extraArgs: profile.flashAttn && (flashIndex < 0 || flash === "auto") ? ["-fa", "on"] : [],
+      why: profile.why,
+    };
   }
 
   /**
@@ -1078,7 +1085,7 @@ export class LlamaEngine {
          * @returns Extra arguments to append (may be empty).
          */
         static async launchProfileArgs(modelPath: string, args: readonly string[], machine: MoeMachine): Promise<string[]> {
-            const hasFlash = args.some((a) => a === "-fa" || a === "--flash-attn");
+            const hasFlash = args.some((a) => /^(?:-fa|--flash-attn)(?:=|$)/.test(a));
             const hasCacheType = args.some((a) => a.startsWith("--cache-type") || a === "-ctk" || a === "-ctv");
             try {
               const size = (await stat(modelPath)).size;
@@ -1215,36 +1222,49 @@ export class LlamaEngine {
     const plan = userChoseGpus(userArgs) ? undefined : await this.opts.gpuPlan?.(modelPath).catch(() => undefined);
     this.gpuSummary = plan?.summary ?? "";
     this.kvAutoWhy = "";
+    this.kvAutoWhyHe = "";
     const gpuArgs = plan?.args ?? [];
-          // Automatic launch profile: FlashAttention + q8_0 KV for dense 24 GB models, CPU expert offload for large MoEs.
-          // Computed once per load; failures fall back to the existing argument path (header unreadable, etc.).
+    const fits = LlamaEngine.fits(this.opts.version);
+    const parallel = this.opts.parallel ?? 1;
+    const engineArgs = LlamaEngine.gpuArgs(userArgs, this.opts.version);
+    let kvInput: Omit<Parameters<typeof LlamaEngine.kvAutoChoice>[0], "parallel"> | undefined;
+    const chooseKv = (p: number): ReturnType<typeof LlamaEngine.kvAutoChoice> =>
+      kvInput ? LlamaEngine.kvAutoChoice({ ...kvInput, parallel: p }) : { extraArgs: [] };
+    const launchArgs = (p: number, withJinja: boolean, kv: ReturnType<typeof LlamaEngine.kvAutoChoice>) => [
+      ...LlamaEngine.serverArgs(engineArgs, withJinja, p, fits, this.opts.fitTargetMiB, kv.kvType ?? this.opts.kvType),
+      ...kv.extraArgs,
+    ];
+          // Read the memory budget once per load. The profile is selected for each attempted context size.
           let profileArgs: string[] = [];
-          let kvEff = this.opts.kvType;
-          let kvExtra: string[] = [];
           try {
             const hw = await detectHardwareCached();
-            const gb = hw.gpus.length && !hw.unifiedMemory ? hw.gpus[0]!.vramFree / 1024 ** 3 : hw.ramFree / 1024 ** 3;
-            const kv = LlamaEngine.kvAutoChoice({ userArgs, ...(this.opts.kvType ? { kvType: this.opts.kvType } : {}), ...(this.opts.kvAuto !== undefined ? { kvAuto: this.opts.kvAuto } : {}), budgetGb: gb, weightsGb: (await stat(modelPath)).size / 1024 ** 3, parallel: this.opts.parallel ?? 1, fits: LlamaEngine.fits(this.opts.version) });
-            if (kv.kvType) {
-              kvEff = kv.kvType;
-              kvExtra = kv.extraArgs;
-              this.kvAutoWhy = kv.why ?? "";
-              if (kv.why) this.gpuSummary = [this.gpuSummary, kv.why].filter(Boolean).join(" ");
-              LlamaEngine.perf(`kv-auto: ${kv.why ?? ""}`);
-            }
+            const selected = hw.gpus.filter((gpu) => gpu.index !== undefined && plan?.cards.includes(gpu.index));
+            const gpus = selected.length ? selected : hw.gpus;
+            const budget = budgetOf({ ...hw, gpus });
+            const free = budget.unified || !budget.vram
+              ? hw.ramFree
+              : Math.max(0, ...gpus.filter((gpu) => gpu.vramTotal === budget.vram).map((gpu) => gpu.vramFree));
+            const gb = Math.min(budget.vram || budget.ram, free) / 1024 ** 3;
+            const header = await readGgufHeader(modelPath, 4 << 20, (key) => key.startsWith("tokenizer."));
+            const kvBytes = kvF16BytesPerToken(header);
+            kvInput = {
+              userArgs, fits, budgetGb: gb, weightsGb: (await stat(modelPath)).size / 1024 ** 3,
+              ...(this.opts.kvType ? { kvType: this.opts.kvType } : {}),
+              ...(this.opts.kvAuto !== undefined ? { kvAuto: this.opts.kvAuto } : {}),
+              ...(kvBytes !== undefined ? { kvF16BytesPerToken: kvBytes } : {}),
+            };
             const machine: MoeMachine = {
               kind: hw.unifiedMemory ? "apple" : !hw.gpus.length ? "cpu" : hw.gpus[0]!.vendor === "nvidia" ? "nvidia" : "amd",
               vramGb: hw.gpus.length ? Math.round((hw.gpus[0]!.vramFree / 1024 ** 3) * 10) / 10 : 0,
               ramGb: Math.round((hw.ramFree / 1024 ** 3) * 10) / 10,
               cpuThreads: Math.max(1, availableParallelism()),
             };
-            const baseArgs = LlamaEngine.serverArgs(LlamaEngine.gpuArgs(userArgs, this.opts.version), true, 1, LlamaEngine.fits(this.opts.version), this.opts.fitTargetMiB, kvEff);
+            const baseArgs = launchArgs(parallel, true, chooseKv(parallel));
             profileArgs = await LlamaEngine.launchProfileArgs(modelPath, [...baseArgs, ...gpuArgs], machine);
           } catch {
             // Hardware detection or header read failed: continue without profile args.
           }
           await this.track("loading", `Loading ${basename(modelPath)}…${plan?.summary ? ` ${plan.summary}.` : ""}`, async () => {
-      const parallel = this.opts.parallel ?? 1;
       let failure: unknown;
       // Multi-token prediction: a model that carries its own MTP head (Qwen3.5–3.8 GGUFs with NextN tensors) guesses
       // a few tokens ahead and the main model checks them, so it writes faster. Only on builds that have it, and
@@ -1252,8 +1272,12 @@ export class LlamaEngine {
       let mtp = await LlamaEngine.mtpArgs(modelPath, userArgs, this.opts.version, this.opts.mtpDraft);
       // Several chats at once need more memory for their context; if that does not fit, one at a time may.
       for (const p of parallel > 1 ? [parallel, 1] : [1]) {
+        const kv = chooseKv(p);
+        this.kvAutoWhy = kv.why?.en ?? "";
+        this.kvAutoWhyHe = kv.why?.he ?? "";
+        if (kv.why) LlamaEngine.perf(`kv-auto: ${kv.why.en}`);
         try {
-          await this.start(binary, modelPath, [...LlamaEngine.serverArgs(LlamaEngine.gpuArgs(userArgs, this.opts.version), true, p, LlamaEngine.fits(this.opts.version), this.opts.fitTargetMiB, kvEff), ...kvExtra, ...gpuArgs, ...LlamaEngine.samplingArgs(modelPath, userArgs), ...LlamaEngine.hybridArgs(modelPath, userArgs, this.opts.version), ...mtp, ...profileArgs], timeoutMs, plan?.env);
+          await this.start(binary, modelPath, [...launchArgs(p, true, kv), ...gpuArgs, ...LlamaEngine.samplingArgs(modelPath, userArgs), ...LlamaEngine.hybridArgs(modelPath, userArgs, this.opts.version), ...mtp, ...profileArgs], timeoutMs, plan?.env);
           this.runningParallel = p;
           return;
         } catch (err) {
@@ -1261,7 +1285,7 @@ export class LlamaEngine {
           if (mtp.length) {
             mtp = [];
             try {
-              await this.start(binary, modelPath, [...LlamaEngine.serverArgs(LlamaEngine.gpuArgs(userArgs, this.opts.version), true, p, LlamaEngine.fits(this.opts.version)), ...gpuArgs, ...LlamaEngine.samplingArgs(modelPath, userArgs), ...LlamaEngine.hybridArgs(modelPath, userArgs, this.opts.version), ...profileArgs], timeoutMs, plan?.env);
+              await this.start(binary, modelPath, [...launchArgs(p, true, kv), ...gpuArgs, ...LlamaEngine.samplingArgs(modelPath, userArgs), ...LlamaEngine.hybridArgs(modelPath, userArgs, this.opts.version), ...profileArgs], timeoutMs, plan?.env);
               this.log.push("KesherAI: started without multi-token prediction (the engine refused it).");
               this.runningParallel = p;
               return;
@@ -1272,7 +1296,7 @@ export class LlamaEngine {
           // Builds that predate --jinja (or where it became the default and the flag was removed) reject it.
           if (!/jinja/i.test(this.log.join("\n"))) continue;
           try {
-            await this.start(binary, modelPath, [...LlamaEngine.serverArgs(LlamaEngine.gpuArgs(userArgs, this.opts.version), false, p, LlamaEngine.fits(this.opts.version)), ...gpuArgs, ...LlamaEngine.samplingArgs(modelPath, userArgs), ...LlamaEngine.hybridArgs(modelPath, userArgs, this.opts.version), ...profileArgs], timeoutMs, plan?.env);
+            await this.start(binary, modelPath, [...launchArgs(p, false, kv), ...gpuArgs, ...LlamaEngine.samplingArgs(modelPath, userArgs), ...LlamaEngine.hybridArgs(modelPath, userArgs, this.opts.version), ...profileArgs], timeoutMs, plan?.env);
             this.runningParallel = p;
             return;
           } catch (err2) {
@@ -1352,8 +1376,9 @@ export class LlamaEngine {
 
   /** How the cards are used for the loaded model, e.g. "Split across … ; … leads". */
   gpuSummary = "";
-  /** The reason of the last automatic context memory step-down (empty: none). */
+  /** The last automatic context memory profile's explanation. */
   kvAutoWhy = "";
+  kvAutoWhyHe = "";
 
   private async start(binary: string, modelPath: string, args: string[], timeoutMs: number, env?: Record<string, string>): Promise<void> {
     await this.startOnce(binary, modelPath, args, timeoutMs, env, true);

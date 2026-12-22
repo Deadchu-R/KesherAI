@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
+import { budgetOf } from "@kesher/downloads";
+import { kvF16BytesPerToken, type GgufValue } from "./gguf.js";
 import { LlamaEngine, pickLlamaAssets, type LoadReason } from "./llamacpp.js";
 
 // Real asset names from llama.cpp build b12110 (November 2026).
@@ -334,17 +336,43 @@ test("serverHelp does not cache an empty answer from a failed run, caches a good
 
 test("kvAutoChoice keeps the default when the context fits", () => {
   const r = LlamaEngine.kvAutoChoice({ userArgs: [], budgetGb: 24, weightsGb: 8, parallel: 1, fits: false });
-  assert.equal(r.kvType, undefined);
-  assert.deepEqual(r.extraArgs, []);
+  assert.equal(r.kvType, "q8_0");
+  assert.deepEqual(r.extraArgs, ["-fa", "on"]);
 });
 
 test("kvAutoChoice steps down to q4_0 only when the context would not fit", () => {
   const r = LlamaEngine.kvAutoChoice({ userArgs: ["-c", "65536"], budgetGb: 16, weightsGb: 8, parallel: 1, fits: false });
   assert.equal(r.kvType, "q4_0");
-  assert.deepEqual(r.extraArgs, ["-fa", "1"]);
-  assert.ok(r.why);
+  assert.deepEqual(r.extraArgs, ["-fa", "on"]);
+  assert.match(r.why!.he, /q4_0/);
+  assert.match(r.why!.en, /q4_0/);
   const fa = LlamaEngine.kvAutoChoice({ userArgs: ["-c", "65536", "-fa", "1"], budgetGb: 16, weightsGb: 8, parallel: 1, fits: false });
   assert.deepEqual(fa.extraArgs, []);
+});
+
+test("kvAutoChoice uses context size and GGUF attention dimensions on a 24 GiB GPU", () => {
+  const GiB = 1024 ** 3;
+  const budget = budgetOf({ ramTotal: 64 * GiB, unifiedMemory: false, gpus: [{ name: "GPU", vramTotal: 24 * GiB, vramFree: 24 * GiB }] });
+  const header = new Map<string, GgufValue>([
+    ["general.architecture", "qwen2"], ["qwen2.block_count", 64], ["qwen2.embedding_length", 5120],
+    ["qwen2.attention.head_count", 40], ["qwen2.attention.head_count_kv", 8],
+  ]);
+  const bytes = kvF16BytesPerToken(header);
+  assert.equal(bytes, 256 * 1024);
+  assert.equal(kvF16BytesPerToken(new Map()), undefined);
+  const input = { budgetGb: budget.vram / GiB, weightsGb: 17.5, kvF16BytesPerToken: bytes!, parallel: 1, fits: false };
+  for (const [context, weightsGb, expected] of [[16384, 20, "q8_0"], [32768, 17.5, "q8_0"], [32768, 20, "q4_0"], [65536, 17.5, "q4_0"]] as const) {
+    const profile = LlamaEngine.kvAutoChoice({ ...input, weightsGb, userArgs: ["-c", String(context)] });
+    assert.equal(profile.kvType, expected);
+    assert.deepEqual(LlamaEngine.serverArgs(["-c", String(context)], false, 1, false, 2048, profile.kvType).slice(-4),
+      ["--cache-type-k", expected, "--cache-type-v", expected]);
+    assert.deepEqual(profile.extraArgs, ["-fa", "on"]);
+  }
+  const flashOff = LlamaEngine.kvAutoChoice({ ...input, userArgs: ["-c", "32768", "--flash-attn=off"] });
+  assert.equal(flashOff.kvType, "f16");
+  assert.deepEqual(flashOff.extraArgs, []);
+  assert.equal(LlamaEngine.kvAutoChoice({ ...input, userArgs: [], fits: true, parallel: 2 }).kvType, "q4_0");
+  assert.equal(LlamaEngine.kvAutoChoice({ ...input, userArgs: [], fits: true, parallel: 1 }).kvType, "q8_0");
 });
 
 test("kvAutoChoice: own cache-type args, explicit kvType and kvAuto false win", () => {

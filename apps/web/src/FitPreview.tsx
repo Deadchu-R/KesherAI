@@ -102,19 +102,21 @@ export function FitButton({ path, name }: { path: string; name: string }) {
  * the context would not fit (`engines.kvAuto`). Shows why it did so at the last load. Changing it loads the model again.
  */
 export function KvAutoToggle() {
-  const [st, setSt] = useState<{ kvAuto: boolean; kvAutoWhy?: string } | null>(null);
+  type KvAutoStatus = { kvAuto?: boolean; kvAutoWhy?: string; kvAutoWhyHe?: string };
+  const [st, setSt] = useState<KvAutoStatus | null>(null);
   useEffect(() => {
-    void api<{ kvAuto?: boolean; kvAutoWhy?: string }>("/api/engines/llamacpp").then((r) => setSt({ kvAuto: r.kvAuto ?? true, ...(r.kvAutoWhy ? { kvAutoWhy: r.kvAutoWhy } : {}) }), () => undefined);
+    void api<KvAutoStatus>("/api/engines/llamacpp").then(setSt, () => undefined);
   }, []);
   if (!st) return null;
-  const set = (on: boolean) => void api<{ kvAuto?: boolean; kvAutoWhy?: string }>("/api/engines/llamacpp/settings", { method: "PUT", body: { kvAuto: on } }).then((r) => setSt({ kvAuto: r.kvAuto ?? on, ...(r.kvAutoWhy ? { kvAutoWhy: r.kvAutoWhy } : {}) }), (e: Error) => toast(e.message));
+  const set = (on: boolean) => void api<KvAutoStatus>("/api/engines/llamacpp/settings", { method: "PUT", body: { kvAuto: on } }).then((r) => setSt({ ...r, kvAuto: r.kvAuto ?? on }), (e: Error) => toast(e.message));
+  const why = L(st.kvAutoWhyHe ?? "", st.kvAutoWhy ?? "");
   return (
     <>
       <label className="row check-row kv-auto" title={L("מוריד את הקשר הזיכרון מ-8 ל-4 ביט רק כשההקשר לא היה נכנס. ההגדרה הידנית והארגומנטים שלכם קודמים.", "Steps the context memory from 8 to 4 bits only when the context would not fit. Your manual setting and arguments win.")}>
-        <input type="checkbox" checked={st.kvAuto} onChange={(e) => set(e.target.checked)} />
+        <input type="checkbox" checked={st.kvAuto ?? true} onChange={(e) => set(e.target.checked)} />
         <span>{L("להוריד אוטומטית את סוג זיכרון ההקשר כשההקשר לא היה נכנס", "Lower the context memory type automatically when the context would not fit")}</span>
       </label>
-      {st.kvAutoWhy && <p className="muted small" dir="auto">{L("בטעינה האחרונה: ", "At the last load: ")}{st.kvAutoWhy}</p>}
+      {why && <p className="muted small" dir="auto">{L("בטעינה האחרונה: ", "At the last load: ")}{why}</p>}
     </>
   );
 }

@@ -96,6 +96,27 @@ export async function readGgufHeader(path: string, maxBytes = 64 * 1024 ** 2, st
 }
 
 /**
+ * Estimates f16 KV bytes per token from scalar attention dimensions. Counts every layer as an attention layer.
+ *
+ * @param header - The GGUF scalar metadata.
+ * @returns Bytes per token, or undefined when the dimensions are unavailable.
+ */
+export function kvF16BytesPerToken(header: Map<string, GgufValue> | undefined): number | undefined {
+  if (!header) return undefined;
+  const arch = header.get("general.architecture");
+  if (typeof arch !== "string") return undefined;
+  const get = (suffix: string) => Number(header.get(`${arch}.${suffix}`));
+  const heads = get("attention.head_count");
+  const kvHeads = get("attention.head_count_kv") || heads;
+  const width = get("embedding_length") / heads;
+  const key = get("attention.key_length") || width;
+  const value = get("attention.value_length") || width;
+  const layers = get("block_count");
+  if (![kvHeads, key, value, layers].every((n) => Number.isSafeInteger(n) && n > 0)) return undefined;
+  return 2 * layers * kvHeads * (key + value);
+}
+
+/**
  * How many MTP (NextN) layers a model file has (Qwen3.5–3.8, DeepSeek, GLM carry them as `<arch>.nextn_predict_layers`).
  *
  * @param path - A `.gguf` file.
