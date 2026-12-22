@@ -3,7 +3,8 @@ import { closePanel, openSurface } from "./ArtifactPanel";
 import { getLocale, he$ } from "./i18n";
 import { api, isRemote } from "./api";
 import { PC_ONLY_ON_PHONE, pageTitle, parsePageRef, phoneDecision, type PageKind } from "./page-surface";
-import { PluginFrame, usePluginUi } from "./plugins";
+import { usePluginUi } from "./plugins";
+import { PluginFrame } from "./plugin-frame";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { glanceLevel, glanceLine, healthGlance, type HealthSnapshot } from "./health-glance";
 

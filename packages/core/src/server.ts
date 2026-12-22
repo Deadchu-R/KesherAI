@@ -2023,6 +2023,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       root: options.webDir,
       // Our own cache headers (setHeaders) instead of the library's.
       cacheControl: false,
+      // The build puts a maximum-brotli copy next to the first paint's files (apps/web/vite.config.ts).
+      preCompressed: true,
       // (@fastify/static 10 passes the reply here.)
       setHeaders: (reply: { header(name: string, value: string): unknown }, path: string) => {
         if (path.endsWith(".html")) {

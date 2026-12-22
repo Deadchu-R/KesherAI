@@ -2,25 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { RichText } from "./RichText";
-import { PluginFrame, type GuestSceneInput } from "./plugins";
+import { PluginFrame, type GuestSceneInput } from "./plugin-frame";
 import { GuestLiveChat } from "./GuestLiveChat";
 import { SceneLockChip, useSceneLocks } from "./SceneLockChip";
 import { sceneLockKey } from "./scene-lock";
+import { GUEST_KEY } from "./guest-key";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const TOKEN_KEY = "kesher-token";
-/** Marks this browser as a guest of a shared project (the whole app shows only this page). */
-export const GUEST_KEY = "kesher-guest";
-
-/** Whether this browser should show the guest page: an invite link, or a guest who already joined. */
-export function isGuest(): boolean {
-  try {
-    return location.hash.startsWith("#/join/") || localStorage.getItem(GUEST_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
 interface Me {
   name: string;
   project: string;

@@ -136,11 +136,19 @@ test("a phone loads the interface files without the token, but not the data", as
   await mkdir(join(web, "assets"));
   await writeFile(join(web, "index.html"), "<!doctype html><script src=/assets/app.js></script>");
   await writeFile(join(web, "assets", "app.js"), "console.log(1)");
+  // What the build puts next to the first paint's files (here not real brotli: only which file is sent matters).
+  await writeFile(join(web, "assets", "app.js.br"), "BR");
   const server = await createKesherServer({ dataDir: await mkdtemp(join(tmpdir(), "kesher-wd-")), autodetect: false, pluginRoots: [], webDir: web });
   try {
     for (const url of ["/", "/assets/app.js", "/?token=abc"]) {
       assert.equal((await server.app.inject({ method: "GET", url, remoteAddress: "192.168.1.20" })).statusCode, 200, url);
     }
+    const br = await server.app.inject({ method: "GET", url: "/assets/app.js", headers: { "accept-encoding": "gzip, br" } });
+    assert.equal(br.body, "BR");
+    assert.equal(br.headers["content-encoding"], "br");
+    assert.match(String(br.headers["content-type"]), /javascript/);
+    assert.match(String(br.headers["cache-control"]), /immutable/);
+    assert.equal((await server.app.inject({ method: "GET", url: "/assets/app.js", headers: { "accept-encoding": "gzip" } })).body, "console.log(1)");
     assert.equal((await server.app.inject({ method: "GET", url: "/api/conversations", remoteAddress: "192.168.1.20" })).statusCode, 401);
   } finally {
     await server.close();

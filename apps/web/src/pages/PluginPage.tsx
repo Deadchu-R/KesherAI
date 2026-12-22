@@ -1,4 +1,5 @@
-import { PluginFrame, usePluginUi } from "../plugins";
+import { usePluginUi } from "../plugins";
+import { PluginFrame } from "../plugin-frame";
 import { t } from "../i18n";
 import { EDITOR_NAMES, returnChipHref, ticketOf } from "../editor-handoff";
 import { getLocale } from "../i18n";

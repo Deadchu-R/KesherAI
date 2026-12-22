@@ -1,8 +1,8 @@
 import "./excalidraw-assets";
-import { StrictMode } from "react";
+import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
-import { GuestApp, isGuest } from "./GuestApp";
+import { isGuest } from "./guest-key";
 import { getLocale, setLocale } from "./i18n";
 import { startDesktopView } from "./desktop-view";
 // The default font (redesign 2026-11): Heebo. Rubik and the others load only when picked in Appearance.
@@ -22,8 +22,11 @@ import { startAppLock } from "./appLock";
 import { refocusAfterDialogs } from "./ui/refocus";
 import { startKeyboardInset } from "./ui/keyboard-inset";
 import { recoverFromStale, watchVersion } from "./stale-shell";
-import { PageBoundary } from "./PageBoundary";
+import { PageBoundary, SlowLoading } from "./PageBoundary";
 import { confirmServerLink } from "./server-link-card";
+
+// The guest page is its own chunk: only a guest's browser loads it.
+const GuestApp = lazy(() => import("./GuestApp").then((m) => ({ default: m.GuestApp })));
 
 setLocale(getLocale());
 refocusAfterDialogs();
@@ -64,7 +67,7 @@ void import("./history-cache").then((m) => m.startHistorySync()).catch(() => und
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     {/* A guest of a shared project (an invite link, or one who joined) sees only the guest page. */}
-    <PageBoundary page="app">{isGuest() ? <GuestApp /> : <App />}</PageBoundary>
+    <PageBoundary page="app">{isGuest() ? <Suspense fallback={<SlowLoading />}><GuestApp /></Suspense> : <App />}</PageBoundary>
   </StrictMode>,
 );
 
