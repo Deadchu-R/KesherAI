@@ -2446,9 +2446,12 @@ main h1[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 .todo-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
 .todo-item { display: flex; gap: var(--sp-2); align-items: baseline; font-size: var(--fs-3); overflow-wrap: anywhere; }
 .todo-item.done { color: var(--muted); }
-.todo-item.done > span[dir] { text-decoration: line-through; text-decoration-color: var(--border-strong); }
+.todo-item.done .todo-step-title { text-decoration: line-through; text-decoration-color: var(--border-strong); }
 .todo-item.in_progress { font-weight: 500; }
 .todo-mark { flex: none; width: 18px; text-align: center; font-size: 13px; }
+.todo-step-details { min-width: 0; }
+.todo-step-details > summary { list-style: revert; }
+.todo-step-note { margin-block: 4px; color: var(--muted); font-weight: normal; white-space: pre-wrap; }
 @media (prefers-reduced-motion: no-preference) { .todo-item.live .todo-mark { animation: step-pulse 1.2s ease-in-out infinite; } }
 .steps-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .step { display: flex; gap: 10px; align-items: baseline; font-size: var(--fs-3); color: var(--text-2, var(--text)); }

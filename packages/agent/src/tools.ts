@@ -719,6 +719,7 @@ export const todoSpec: ToolSpec = {
             title: { type: "string", description: "The step, e.g. Write the tests." },
             state: { type: "string", enum: ["pending", "in_progress", "done"] },
             activeForm: { type: "string", description: "The step while it runs, e.g. Writing the tests." },
+            details: { type: "string", description: "Optional context in the user's language, shown when they expand the step." },
           },
           required: ["title"],
         },
@@ -726,7 +727,15 @@ export const todoSpec: ToolSpec = {
       set: {
         type: "array",
         description: "State changes of steps already in the list.",
-        items: { type: "object", properties: { id: { type: "string" }, state: { type: "string", enum: ["pending", "in_progress", "done"] } }, required: ["id", "state"] },
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string" },
+            state: { type: "string", enum: ["pending", "in_progress", "done"] },
+            details: { type: "string", description: "Optional progress or result in the user's language. An empty string clears the details." },
+          },
+          required: ["id", "state"],
+        },
       },
     },
   },

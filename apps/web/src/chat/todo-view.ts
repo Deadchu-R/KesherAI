@@ -10,6 +10,8 @@ export interface TodoLine {
   id: string;
   /** The step as shown: its active form while it runs ("Writing the tests"), otherwise its title. */
   text: string;
+  /** Optional text shown when the step is expanded. */
+  details?: string;
   state: TodoItem["state"];
   /** ✅ done, 🔄 in progress, ⬜ not started. */
   mark: string;
@@ -46,7 +48,13 @@ export function todoView(events: readonly { type: string; items?: unknown; steer
   }
   const p = todoProgress(items);
   return {
-    lines: items.map((i) => ({ id: i.id, text: i.state === "in_progress" && i.activeForm ? i.activeForm : i.title, state: i.state, mark: MARKS[i.state] })),
+    lines: items.map((i) => ({
+      id: i.id,
+      text: i.state === "in_progress" && i.activeForm ? i.activeForm : i.title,
+      state: i.state,
+      mark: MARKS[i.state],
+      ...(i.details ? { details: i.details } : {}),
+    })),
     done: p.done,
     total: p.total,
     finished: p.finished,

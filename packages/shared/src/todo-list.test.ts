@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TODO_MAX_ITEMS, applyTodo, latestTodo, todoProgress, todoReply, todoState, type TodoItem } from "./todo-list.js";
+import { TODO_MAX_DETAILS, TODO_MAX_ITEMS, applyTodo, latestTodo, todoProgress, todoReply, todoState, type TodoItem } from "./todo-list.js";
 
 const list = (r: ReturnType<typeof applyTodo>): TodoItem[] => {
   assert.ok("items" in r, "error" in r ? r.error : "");
@@ -48,6 +48,18 @@ test("set changes states by id without touching the old list; unknown ids and st
 test("items: [] clears the list", () => {
   assert.deepEqual(list(applyTodo([{ id: "1", title: "a", state: "pending" }], { items: [] })), []);
   assert.equal(todoReply([]), "The list is cleared.");
+});
+
+test("step details can be added, retained across updates, replaced, and cleared", () => {
+  const prev = list(applyTodo([], { items: [{ title: "Check the work", details: "  Run both checks.\nRecord the result.  " }] }));
+  const running = list(applyTodo(prev, { set: [{ id: "1", state: "in_progress" }] }));
+  assert.equal(running[0]?.details, "Run both checks.\nRecord the result.");
+  const result = "a".repeat(TODO_MAX_DETAILS + 1);
+  const done = list(applyTodo(running, { set: [{ id: "1", state: "done", details: result }] }));
+  assert.equal(done[0]?.details, result.slice(0, TODO_MAX_DETAILS));
+  assert.equal(running[0]?.details, prev[0]?.details);
+  const cleared = list(applyTodo(done, { set: [{ id: "1", state: "done", details: " " }] }));
+  assert.equal(cleared[0]?.details, undefined);
 });
 
 test("todoProgress counts, finds the step in progress and knows when all are done", () => {

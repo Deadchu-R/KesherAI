@@ -7,8 +7,8 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 /**
  * The chat's live task list (as Claude's task list widget): the agent's steps for the current job, ✅ done, 🔄 now,
  * ⬜ next, at the end of the thread above the turn's status line. While steps are left it is open; when all are done it
- * folds to "✅ 7/7 steps" (a tap opens it again). The same card is the phone's (remote) view: it wraps on a 390 px
- * screen, and the step texts take their own direction (`dir="auto"`), so Hebrew and English steps both read right.
+ * folds to "✅ 7/7 steps" (a tap opens it again). Steps with details can be expanded and fold when they finish.
+ * The same card is the phone's view, and step text takes its own direction (`dir="auto"`).
  *
  * @param props.view - The list (todoView).
  * @param props.busy - The agent works now: the step in progress pulses.
@@ -21,7 +21,9 @@ export function TodoCard({ view, busy }: { view: TodoView; busy: boolean }) {
   }, [view.finished]);
   const count = <bdi dir="ltr">{view.done}/{view.total}</bdi>;
   return (
-    <details className={`card todo-card${view.finished ? " finished" : ""}`} open={open} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
+    <details className={`card todo-card${view.finished ? " finished" : ""}`} open={open} onToggle={(e) => {
+      if (e.target === e.currentTarget) setOpen(e.currentTarget.open);
+    }}>
       <summary className="row todo-head">
         <span aria-hidden="true">{view.finished ? "✅" : "📋"}</span>
         <strong className="grow">{view.finished ? <>{count} {L("שלבים הושלמו", "steps done")}</> : <>{L("משימות", "Tasks")} · {count}</>}</strong>
@@ -33,7 +35,12 @@ export function TodoCard({ view, busy }: { view: TodoView; busy: boolean }) {
         {view.lines.map((l) => (
           <li key={l.id} className={`todo-item ${l.state}${l.state === "in_progress" && busy ? " live" : ""}`}>
             <span className="todo-mark" role="img" aria-label={l.state === "done" ? L("בוצע", "Done") : l.state === "in_progress" ? L("בעבודה", "In progress") : L("ממתין", "Waiting")}>{l.mark}</span>
-            <span dir="auto">{l.text}</span>
+            {l.details ? (
+              <details key={l.state === "done" ? "done" : "open"} className="todo-step-details">
+                <summary><span className="todo-step-title" dir="auto">{l.text}</span></summary>
+                <div className="todo-step-note" dir="auto">{l.details}</div>
+              </details>
+            ) : <span className="todo-step-title" dir="auto">{l.text}</span>}
           </li>
         ))}
       </ol>

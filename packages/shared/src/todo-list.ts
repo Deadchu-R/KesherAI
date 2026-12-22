@@ -18,12 +18,16 @@ export interface TodoItem {
   state: TodoState;
   /** The step while it runs ("Writing the tests"), shown instead of the title when it is in progress. */
   activeForm?: string;
+  /** Optional progress or result shown when the user expands the step. */
+  details?: string;
 }
 
 /** The most steps a list keeps (a longer list is cut; weak local models wrote 30-line lists). */
 export const TODO_MAX_ITEMS = 12;
 /** The longest title or active form kept, in characters. */
 export const TODO_MAX_TITLE = 120;
+/** The longest step details kept, in characters. */
+export const TODO_MAX_DETAILS = 500;
 
 /** Words weak models use for a state, mapped to the three states (as Claude's and ACP's names too). */
 const STATE_WORDS: Record<string, TodoState> = {
@@ -43,6 +47,7 @@ export function todoState(v: unknown): TodoState | undefined {
 }
 
 const text = (v: unknown): string => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, TODO_MAX_TITLE) : "");
+const detailText = (v: unknown): string => (typeof v === "string" ? v.trim().slice(0, TODO_MAX_DETAILS) : "");
 
 /** The result of a `todo` call: the new list, or why it was refused (sent back to the model). */
 export type TodoApply = { items: TodoItem[] } | { error: string };
@@ -53,8 +58,8 @@ export type TodoApply = { items: TodoItem[] } | { error: string };
  * `items` first, then `set`.
  *
  * @param prev - The list before the call (empty when there is none).
- * @param input - The call's arguments: `{ items?: [{ id?, title, state, activeForm? }], set?: [{ id, state }] }`.
- *   `content` and `status` are taken for `title` and `state` too.
+ * @param input - The call's arguments: `items` defines steps, and `set` updates their state by id. Both accept
+ *   optional `details`; an empty string clears them. `content` and `status` are aliases for `title` and `state`.
  * @returns The new list (the old one is not changed), or an error naming what to fix.
  */
 export function applyTodo(prev: readonly TodoItem[], input: Record<string, unknown>): TodoApply {
@@ -71,7 +76,8 @@ export function applyTodo(prev: readonly TodoItem[], input: Record<string, unkno
       if (used.has(id)) id = `${id}-${n + 1}`;
       used.add(id);
       const active = text(r.activeForm);
-      items.push({ id, title, state: todoState(r.state ?? r.status) ?? "pending", ...(active && active !== title ? { activeForm: active } : {}) });
+      const details = detailText(r.details);
+      items.push({ id, title, state: todoState(r.state ?? r.status) ?? "pending", ...(active && active !== title ? { activeForm: active } : {}), ...(details ? { details } : {}) });
     }
   }
   if (input.set !== undefined) {
@@ -84,6 +90,11 @@ export function applyTodo(prev: readonly TodoItem[], input: Record<string, unkno
       if (!item) return { error: `todo: there is no step "${id}". Steps: ${items.map((i) => i.id).join(", ") || "(none yet: send items)"}.` };
       if (!state) return { error: `todo: step "${id}" needs a state: pending, in_progress or done.` };
       item.state = state;
+      if (typeof r.details === "string") {
+        const details = detailText(r.details);
+        if (details) item.details = details;
+        else delete item.details;
+      }
     }
   }
   if (input.items === undefined && input.set === undefined) return { error: 'todo needs "items" (the whole list) or "set" (state changes by id).' };
