@@ -5978,6 +5978,16 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 }
 @keyframes next-edit-up { from { transform: translateY(24px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .next-edit-sheet { animation: none; } }
+/* Phone bottom sheet (NextEditSheetPhone.tsx, CD-13): fixed to the bottom,
+   capped at 390 px wide, safe-area aware, Accept / Skip / Why actions. */
+.next-edit-phone { position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 70; width: 100%; max-width: 390px; margin-inline: auto; display: grid; gap: var(--sp-2); padding: 10px var(--sp-3) max(12px, env(safe-area-inset-bottom)); border: 1px solid var(--border, #2c2d33); border-block-end: 0; border-radius: 16px 16px 0 0; background: var(--panel, #1b1c21); box-shadow: 0 -8px 24px rgba(0, 0, 0, .35); animation: next-edit-up .18s ease-out; }
+.next-edit-phone__grip { width: 36px; height: 4px; border-radius: 2px; background: var(--border, #2c2d33); justify-self: center; }
+.next-edit-phone__title { margin: 0; font-size: var(--fs-4); }
+.next-edit-phone__why { margin: 0; font-size: 13px; opacity: .85; overflow-wrap: anywhere; }
+.next-edit-phone__actions { display: flex; gap: var(--sp-2); }
+.next-edit-phone__btn { flex: 1 1 0; min-width: 0; min-height: 44px; font-size: var(--fs-4); }
+.next-edit-phone__btn--accept { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .next-edit-phone { animation: none; } }
 
 /* Disk manager: treemap, reclaim card, Windows tools. Nothing may leave its box at 390 px: long text wraps or is cut. */
 .disk-treemap { inline-size: 100%; max-inline-size: 100%; overflow: hidden; display: grid; gap: var(--sp-1); }
