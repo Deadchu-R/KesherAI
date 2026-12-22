@@ -699,6 +699,146 @@
      "waitMs": 600
     }
    ]
+  },
+  {
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "id": "ConversationMemoryRecallHe",
+   "title": "צ'אט עם חיווי זיכרון פתוח: העובדות ששימשו את התשובה, עריכה וקישור לניהול זיכרון",
+   "titleEn": "A chat with the memory indicator open: the facts used for the answer, edit, and a link to manage memory",
+   "route": "#/c/c7",
+   "height": { "desktop": 900, "phone": 1100 },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c7",
+     "method": "GET",
+     "json": {
+      "id": "c7",
+      "projectId": null,
+      "title": "שם לקובץ",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": { "$ago": "30m" },
+      "updatedAt": { "$ago": "2m" },
+      "messageCount": 2,
+      "session": {
+       "id": "c7",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       { "seq": 1, "at": { "$ago": "6m" }, "type": "user", "text": "תציע לי שם לקובץ הסקריפט" },
+       { "seq": 2, "at": { "$ago": "5m" }, "type": "memory_recall", "factIds": ["f1", "f2"] },
+       { "seq": 3, "at": { "$ago": "5m" }, "type": "assistant", "turn": 1, "text": "אפשר לקרוא לו `PlayerMove.cs`: שם באנגלית, בלי רווחים, כמו שאתה מעדיף." }
+      ]
+     }
+    },
+    { "url": "**/api/conversations/c7/helpers", "json": { "runs": [], "agents": [] } },
+    { "url": "**/api/conversations/c7/events*", "body": ": hi\n\n", "contentType": "text/event-stream" },
+    { "url": "**/api/comfy/live", "json": { "installed": false, "up": false, "managed": false, "running": 0, "pending": 0 } },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       { "id": "llamacpp/Qwen3.8-27B-Q4", "name": "Qwen3.8 27B", "providerId": "llamacpp", "providerModelId": "Qwen3.8-27B-Q4", "category": "chat", "location": "local" }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/memory",
+     "method": "GET",
+     "json": {
+      "topics": [
+       { "id": "t1", "title": "העדפות", "facts": [{ "id": "f1", "text": "מעדיף שמות קבצים באנגלית" }, { "id": "f2", "text": "בלי רווחים בשמות" }] }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    { "wait": ".box .box-bar" },
+    { "click": ".memory-recall summary" },
+    { "wait": ".memory-recall li" },
+    { "waitMs": 400 }
+   ]
+  },
+  {
+   "viewports": ["desktop", "phone"],
+   "locale": "en",
+   "id": "ConversationMemoryRecallEn",
+   "title": "A chat with the memory indicator open: the facts used for the answer, edit, and a link to manage memory",
+   "titleEn": "A chat with the memory indicator open: the facts used for the answer, edit, and a link to manage memory",
+   "route": "#/c/c8",
+   "height": { "desktop": 900, "phone": 1100 },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c8",
+     "method": "GET",
+     "json": {
+      "id": "c8",
+      "projectId": null,
+      "title": "Script file name",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": { "$ago": "30m" },
+      "updatedAt": { "$ago": "2m" },
+      "messageCount": 2,
+      "session": {
+       "id": "c8",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       { "seq": 1, "at": { "$ago": "6m" }, "type": "user", "text": "Suggest a name for the script file" },
+       { "seq": 2, "at": { "$ago": "5m" }, "type": "memory_recall", "factIds": ["f1", "f2"] },
+       { "seq": 3, "at": { "$ago": "5m" }, "type": "assistant", "turn": 1, "text": "How about `PlayerMove.cs`? English, no spaces, as you prefer." }
+      ]
+     }
+    },
+    { "url": "**/api/conversations/c8/helpers", "json": { "runs": [], "agents": [] } },
+    { "url": "**/api/conversations/c8/events*", "body": ": hi\n\n", "contentType": "text/event-stream" },
+    { "url": "**/api/comfy/live", "json": { "installed": false, "up": false, "managed": false, "running": 0, "pending": 0 } },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       { "id": "llamacpp/Qwen3.8-27B-Q4", "name": "Qwen3.8 27B", "providerId": "llamacpp", "providerModelId": "Qwen3.8-27B-Q4", "category": "chat", "location": "local" }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/memory",
+     "method": "GET",
+     "json": {
+      "topics": [
+       { "id": "t1", "title": "Preferences", "facts": [{ "id": "f1", "text": "Prefers English file names" }, { "id": "f2", "text": "No spaces in file names" }] }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    { "wait": ".box .box-bar" },
+    { "click": ".memory-recall summary" },
+    { "wait": ".memory-recall li" },
+    { "waitMs": 400 }
+   ]
   }
  ]
 }
