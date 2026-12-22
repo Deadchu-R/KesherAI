@@ -4,6 +4,7 @@ use crate::auth::token_ok;
 use crate::protocol::{error_body, health_json, version_json, Request};
 use crate::search::SearchRequest;
 use crate::websocket::upgrade;
+use crate::worktrees::WorktreesRequest;
 
 /// What to answer.
 #[derive(Debug, PartialEq)]
@@ -18,6 +19,8 @@ pub enum Reply {
     Status,
     /// The `/v1/folder-search` answer (the server runs the search).
     FolderSearch(SearchRequest),
+    /// The `/v1/worktrees` answer (the server runs git).
+    Worktrees(WorktreesRequest),
 }
 
 pub(crate) fn error_json(code: u16, message: &str) -> Reply {
@@ -32,7 +35,7 @@ pub fn route(req: &Request, token: &str) -> Reply {
     if !token_ok(req.header("authorization"), token) {
         return error_json(401, "a valid bearer token is required");
     }
-    let known = matches!(req.path.as_str(), "/v1/health" | "/v1/version" | "/v1/events" | "/v1/status" | "/v1/socket" | "/v1/folder-search");
+    let known = matches!(req.path.as_str(), "/v1/health" | "/v1/version" | "/v1/events" | "/v1/status" | "/v1/socket" | "/v1/folder-search" | "/v1/worktrees");
     if !known {
         return error_json(404, "no such endpoint");
     }
@@ -49,6 +52,10 @@ pub fn route(req: &Request, token: &str) -> Reply {
         },
         "/v1/folder-search" => match SearchRequest::from_request(req) {
             Ok(search) => Reply::FolderSearch(search),
+            Err(message) => error_json(400, message),
+        },
+        "/v1/worktrees" => match WorktreesRequest::from_request(req) {
+            Ok(list) => Reply::Worktrees(list),
             Err(message) => error_json(400, message),
         },
         _ => Reply::Events,
@@ -81,6 +88,9 @@ mod tests {
         assert!(matches!(route(&req("GET", "/v1/folder-search", &[]), TOKEN), Reply::Json(401, _)));
         assert!(matches!(route(&req("GET", "/v1/folder-search", &a), TOKEN), Reply::Json(400, _)), "no root");
         assert!(matches!(route(&req("POST", "/v1/folder-search", &a), TOKEN), Reply::Json(405, _)));
+        assert!(matches!(route(&req("GET", "/v1/worktrees", &[]), TOKEN), Reply::Json(401, _)));
+        assert!(matches!(route(&req("GET", "/v1/worktrees", &a), TOKEN), Reply::Json(400, _)), "no repo");
+        assert!(matches!(route(&req("POST", "/v1/worktrees", &a), TOKEN), Reply::Json(405, _)));
         let ws = [("upgrade", "websocket"), ("connection", "Upgrade"), ("sec-websocket-version", "13"), ("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ==")];
         let with = |more: &[(&str, &str)]| route(&req("GET", "/v1/socket", &[&ws[..], more].concat()), TOKEN);
         assert_eq!(with(&a), Reply::Socket("s3pPLMBiTxaQ9kYGzzhZRbK+xOo=".into()));

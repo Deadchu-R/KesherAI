@@ -24,7 +24,7 @@ import { DispatchAsk, measureDispatch, type DispatchMeasure } from "./dispatch-a
 import { DispatchLog, DispatchRuns, runRowOf } from "./dispatch-runs.js";
 import type { AskJson } from "./tool-router.js";
 import type { RunNoteKind } from "./run-notify.js";
-import { cleanupWorktrees, recoverWorktree, type CleanupResult, type RecoverResult } from "./worktree-cleanup.js";
+import { cleanupWorktrees, recoverWorktree, type CleanupResult, type RecoverResult, type ListedWorktree } from "./worktree-cleanup.js";
 import { createSessionWorktree, excludeWorktrees, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, type Git } from "./session-worktrees.js";
 import { isOwnWorktree, type GitText } from "./worktree-guard.js";
 import { WorktreePool, worktreePerfLine } from "./worktree-pool.js";
@@ -109,6 +109,8 @@ export interface TaskInboxDeps {
   git: RunCmd;
   /** Runs one check command (an argument list), at low priority. */
   run: RunCmd;
+  /** The cleanup preview's worktree listing from kesherd (kesherd-worktrees.ts); absent or undefined: git here. */
+  worktreeList?: (repo: string, roots: string[]) => Promise<ListedWorktree[] | undefined>;
   /** Reads many files out of git with one process (git-blobs.ts); absent: one pair of git commands per file. */
   blobs?: BlobReader;
   /** Starts the unmodified `agy acp` in the folder (it signs in by itself; no token passes through KesherAI). */
@@ -6781,7 +6783,7 @@ export class TaskInbox {
       return r.out;
     };
     const isBusy = (p: string) => ids.some((id) => `-${basename(p)}-`.includes(id)) || this.pool.isBusy(p);
-    const plan = await cleanupWorktrees(this.repo(), git, { dryRun: true, isBusy, now: this.now() });
+    const plan = await cleanupWorktrees(this.repo(), git, { dryRun: true, isBusy, now: this.now(), list: this.worktreeLister() });
     if (!plan.removed.length) {
       this.saved.cleanup = { at: plan.at, removed: 0, merged: 0, empty: 0, duplicate: 0, kept: plan.kept };
       return;
@@ -6794,6 +6796,11 @@ export class TaskInbox {
     const by = (k: string) => r.removed.filter((x) => x.reason === k).length;
     this.saved.cleanup = { at: r.at, removed: r.removed.length, merged: by("merged"), empty: by("empty"), duplicate: by("duplicate"), kept: r.kept };
     await this.save();
+  }
+
+  /** kesherd's listing of the project's worktrees, for a cleanup preview. */
+  private worktreeLister(): (roots: string[]) => Promise<ListedWorktree[] | undefined> {
+    return async (roots) => this.d.worktreeList?.(this.repo(), roots);
   }
 
   /**
@@ -6812,6 +6819,7 @@ export class TaskInbox {
     };
     return cleanupWorktrees(this.repo(), git, {
       dryRun,
+      list: this.worktreeLister(),
       isBusy: (p) => ids.some((id) => `-${basename(p)}-`.includes(id)) || this.pool.isBusy(p),
       now: this.now(),
       onRemove: (i) => void this.d.usage?.append({ level: "info", executor: "inbox", event: "cleanup", why: `Removed ${i.reason} worktree ${basename(i.path)}${i.branch ? ` (${i.branch})` : ""} (asked in chat).` }),

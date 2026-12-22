@@ -75,6 +75,22 @@ export interface KesherdFolderSearch {
   hits: Array<{ path: string; line: number; text: string }>;
 }
 
+/** The query string of `GET /v1/worktrees`. */
+export interface KesherdWorktreesQuery {
+  repo: string;
+  roots: string;
+}
+
+/**
+ * `GET /v1/worktrees`. The git worktrees of a repository that lie inside the given folders, each with its git status;
+ * read-only, it removes nothing. repo is a full path, roots up to 8 full paths, one per line. changed counts status
+ * lines, -1 when git could not say; branch is empty when detached. 404 when the repository cannot be read, 503 after
+ * 60 s.
+ */
+export interface KesherdWorktrees {
+  worktrees: Array<{ path: string; head: string; branch: string; locked: boolean; gone: boolean; changed: number }>;
+}
+
 /** The `pong` event on `GET /v1/socket`. */
 export interface KesherdPong {
   id: number;
@@ -146,6 +162,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "events", method: "GET", path: "/v1/events", events: { hello: { service: "string", version: "string", rpc: "string" }, heartbeat: { seq: "number", at: "number" } } },
   { id: "status", method: "GET", path: "/v1/status", response: { ok: "boolean", uptimeSecs: "number", restarts: "number", launcher: "string" } },
   { id: "folder-search", method: "GET", path: "/v1/folder-search", query: { root: "string", text: "string", limit: "number" }, response: { hits: [{ path: "string", line: "number", text: "string" }] } },
+  { id: "worktrees", method: "GET", path: "/v1/worktrees", query: { repo: "string", roots: "string" }, response: { worktrees: [{ path: "string", head: "string", branch: "string", locked: "boolean", gone: "boolean", changed: "number" }] } },
   { id: "socket", method: "GET", path: "/v1/socket", calls: { ping: "pong", status: "status-reply" }, events: { hello: { service: "string", version: "string", rpc: "string" }, heartbeat: { seq: "number", at: "number" }, pong: { id: "number" }, "status-reply": { id: "number", uptimeSecs: "number", restarts: "number", launcher: "string" }, refused: { id: "number", error: "string" } } },
 ];
 
@@ -196,4 +213,14 @@ export function isKesherdDaemonStatus(v: unknown): v is KesherdDaemonStatus {
  */
 export function isKesherdFolderSearch(v: unknown): v is KesherdFolderSearch {
   return hasShape(v, { hits: [{ path: "string", line: "number", text: "string" }] });
+}
+
+/**
+ * Whether a parsed `GET /v1/worktrees` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdWorktrees(v: unknown): v is KesherdWorktrees {
+  return hasShape(v, { worktrees: [{ path: "string", head: "string", branch: "string", locked: "boolean", gone: "boolean", changed: "number" }] });
 }

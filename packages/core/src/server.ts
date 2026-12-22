@@ -1066,6 +1066,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     // "Not while a game runs" asks the shared game signal (its one game watch, full screen and the graphics card).
     games: () => services.gameSignal,
     onStuckStop: (r) => void services.stuckStops?.record(r),
+    kesherdLink: () => services.kesherd,
     localChat: () => {
       const st = engine.status();
       return st.running && st.modelPath && !st.job ? `llamacpp/${basename(st.modelPath).replace(/\.gguf$/i, "").replace(/[\s/]+/g, "-")}` : undefined;

@@ -51,6 +51,14 @@
       "response": { "hits": [{ "path": "string", "line": "number", "text": "string" }] }
     },
     {
+      "id": "worktrees",
+      "method": "GET",
+      "path": "/v1/worktrees",
+      "doc": "The git worktrees of a repository that lie inside the given folders, each with its git status; read-only, it removes nothing. repo is a full path, roots up to 8 full paths, one per line. changed counts status lines, -1 when git could not say; branch is empty when detached. 404 when the repository cannot be read, 503 after 60 s.",
+      "query": { "repo": "string", "roots": "string" },
+      "response": { "worktrees": [{ "path": "string", "head": "string", "branch": "string", "locked": "boolean", "gone": "boolean", "changed": "number" }] }
+    },
+    {
       "id": "socket",
       "method": "GET",
       "path": "/v1/socket",

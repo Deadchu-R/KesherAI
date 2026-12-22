@@ -4,16 +4,16 @@ On 19.12 Roee decided to move KesherAI toward Rust gradually: a `kesherd` servic
 interface stays web/React (plan: docs/research/r-20261219-66.md). This is the first, safe slice.
 
 ## What is in this slice
-- **The RPC v1 contract**: `apps/kesherd/rpc-v1.json`. Six endpoints: `GET /v1/health`, `GET /v1/version`,
+- **The RPC v1 contract**: `apps/kesherd/rpc-v1.json`. Seven endpoints: `GET /v1/health`, `GET /v1/version`,
   `GET /v1/events` (server-sent events: one `hello`, then a `heartbeat` every 15 s), `GET /v1/socket` (the same on a WebSocket, both ways; below) and `GET /v1/status` (`uptimeSecs`,
   the launcher's `restarts` (the total kept in the data directory, when there is one) and state: `idle` until something runs one). Error bodies are `{ "error": … }`.
-  `GET /v1/folder-search` is the first real work (below). A key of an answer may be a list of objects, written as one
+  `GET /v1/folder-search` and `GET /v1/worktrees` are real work moved from the app (below). A key of an answer may be a list of objects, written as one
   example (`[{ "path": "string" }]`), and `query` names the query-string keys.
 - **TypeScript types**: `packages/shared/src/kesherd-rpc.ts`, generated from the JSON by `tools/gen-kesherd-types.mjs`
   (`pnpm kesherd-types`; never edit it by hand). CI's lint job runs it with `--check`, and `kesherd-rpc.test.ts`
   compares the two as well. An endpoint's interface is `Kesherd<Id>` unless the endpoint names a `type`.
 - **The daemon**: `apps/kesherd`, a Rust workspace (std, and one crates.io dependency, `rusqlite`; see Saved state):
-  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `server`, `launcher`, `state`, `websocket`, `search`) and `crates/kesherd` (the
+  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `server`, `launcher`, `state`, `websocket`, `search`, `worktrees`) and `crates/kesherd` (the
   binary, only `main`). Hand-written HTTP/1.1, one request per connection, at most 32 connections at once.
 - **The watchdog launcher**: `kesher-core::launcher`. `supervise` runs one child, restarts it after an
   error exit with a doubling pause (1 s up to 60 s, back to 1 s after a run of 60 s+), and stops after more than 5
@@ -53,6 +53,21 @@ took 4 to 7 times less time in kesherd on this repository's folders (Linux, 21.1
   different ones, because kesherd visits names in byte order. A cut line never ends in half an emoji.
 - **Security:** the first endpoint that takes a path and returns file contents: whoever has the token can read lines of
   any file kesherd's user can read. The core only sends the chat's own folder. Links are not followed.
+
+## Work moved into kesherd: the worktree list (`/v1/worktrees`)
+The preview of the task worktree cleanup (the chat's `worktree_cleanup` "preview", and the plan before the automatic
+cleanup): which worktrees are in KesherAI's worktree folders, and what `git status` says in each.
+- **Who does it:** `listWorktreesFast` (`packages/core/src/kesherd-worktrees.ts`) asks kesherd when `kesherd.enabled` is
+  on; otherwise, or when kesherd is not running, older, over 65 s or answers oddly, `cleanupWorktrees`
+  (`worktree-cleanup.ts`) asks git itself as before. The merged / empty / duplicate rules stay in TypeScript.
+- **In Rust** (`kesher-core::worktrees`): `git worktree list` and `git status --porcelain` (the `git` program on the
+  PATH, two at once, below normal priority on Windows, no optional locks, no fsmonitor). Not measured for speed: the
+  point is that these git runs are not the app server's work.
+- **Read-only, and only listing:** creating and removing worktrees was **not** moved. Their safety rules (branches left
+  from earlier runs, the pool, busy tasks, `.worktreeinclude`, links, Windows retries) would have to be kept twice.
+  A removal never relies on kesherd: the run that removes asks git again in TypeScript.
+- **Security:** only worktrees strictly inside the folders the core names are answered or looked into (never the main
+  checkout; a drive root is refused). A status that fails is `-1`, never clean.
 
 ## The WebSocket (`/v1/socket`)
 For messages both ways; `/v1/events` stays as it is. Nothing in the app uses it yet. By hand in std
@@ -114,7 +129,7 @@ x64, into `apps/desktop/kesherd/`, and `extraResources` in `apps/desktop/package
 2. A check on a real installer: `resources/kesherd/` is there and the setting starts it (Windows and Linux), and on Windows an update
    goes through while a leftover `kesherd.exe` runs.
 3. A Linux build for systems with an older glibc (an older build system or a static musl build).
-4. Moving more work into kesherd one area at a time (done: the folder search; then the server, the agent, the engines, tasks, storage, hub links).
+4. Moving more work into kesherd one area at a time (done: the folder search, the worktree list; then the server, the agent, the engines, tasks, storage, hub links).
 
 ## How to run
 ```sh

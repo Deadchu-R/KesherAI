@@ -15,6 +15,7 @@ use crate::websocket::{
     close_frame, event_json, parse_call, pong_frame, pong_json, refused_json, status_reply_json, text_frame, upgrade_response, Decoder, Incoming,
     CLOSE_POLICY,
 };
+use crate::worktrees::worktrees_reply;
 
 /// What `/v1/status` reports: when kesherd started, and the launcher it may run (only `--supervise` starts one).
 #[derive(Debug)]
@@ -154,6 +155,10 @@ pub fn handle(mut stream: TcpStream, token: &str, heartbeat: Duration, status: &
         }
         Reply::FolderSearch(search) => {
             let (code, body) = search_reply(&search);
+            let _ = stream.write_all(json_response(code, &body).as_bytes());
+        }
+        Reply::Worktrees(list) => {
+            let (code, body) = worktrees_reply(&list);
             let _ = stream.write_all(json_response(code, &body).as_bytes());
         }
         Reply::Socket(accept) => {

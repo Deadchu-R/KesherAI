@@ -1,6 +1,6 @@
 //! `kesher-core`: the library behind `kesherd`, KesherAI's local service (docs/KESHERD.md).
 //!
-//! Serves the RPC v1 contract in `apps/kesherd/rpc-v1.json` (health, version, status, a folder search, and a heartbeat as an SSE stream or on a WebSocket) on
+//! Serves the RPC v1 contract in `apps/kesherd/rpc-v1.json` (health, version, status, a folder search, a list of git worktrees, and a heartbeat as an SSE stream or on a WebSocket) on
 //! a loopback address only, behind a bearer token read from `KESHERD_TOKEN`. Plain std but for
 //! `rusqlite` (the saved state): a hand-written HTTP/1.1 reader that takes one request per connection, and the
 //! WebSocket and JSON written by hand.
@@ -10,6 +10,7 @@
 //! - [`config`]: the command line.
 //! - [`routing`]: which answer a request gets.
 //! - [`search`]: the text search in a folder (`/v1/folder-search`), the first work moved from the app's server.
+//! - [`worktrees`]: the list of git worktrees with their status (`/v1/worktrees`), read-only.
 //! - [`server`]: the listener and the connection threads, and what `/v1/status` reports.
 //! - [`launcher`]: a watchdog that restarts a child process with backoff and stops on a crash loop (started only by
 //!   `kesherd --supervise`).
@@ -25,6 +26,7 @@ pub mod search;
 pub mod server;
 pub mod state;
 pub mod websocket;
+pub mod worktrees;
 
 pub use auth::{check_bind, read_token, token_ok};
 pub use config::{parse_args, Command, Config, USAGE};

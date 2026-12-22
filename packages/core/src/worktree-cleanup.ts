@@ -6,6 +6,7 @@
  * - `duplicate`: the same task run twice, with exactly the same commit as another run of it (only one is kept).
  * A worktree with uncommitted files, a branch with commits main does not have (and no exact twin), a busy task's
  * folder and the folder the process runs in are never touched.
+ * The preview's listing and status may come from kesherd (kesherd-worktrees.ts); a removal always asks git here.
  */
 import { existsSync, realpathSync } from "node:fs";
 import { basename, resolve, sep } from "node:path";
@@ -43,6 +44,24 @@ export interface CleanupOptions {
   now?: number;
   /** Called for every removal (the usage log). */
   onRemove?: (item: CleanupItem) => void;
+  /**
+   * A quicker listing with each folder's status (kesherd), asked only in a dry run; undefined when it cannot answer.
+   * A removal never relies on it.
+   */
+  list?: (roots: string[]) => Promise<ListedWorktree[] | undefined>;
+}
+
+/** One worktree as {@link CleanupOptions.list} reports it (kesherd's `/v1/worktrees`). */
+export interface ListedWorktree {
+  path: string;
+  head: string;
+  /** Empty when detached. */
+  branch: string;
+  locked: boolean;
+  /** The folder does not exist. */
+  gone: boolean;
+  /** Lines of `git status --porcelain`; -1 when git could not say. */
+  changed: number;
 }
 
 /** A task run's folder: `<lane>-<task id>-<try>`; the task id is `r-YYYYMMDD-N` style. */
@@ -82,16 +101,22 @@ export async function cleanupWorktrees(repo: string, git: Git, o: CleanupOptions
   if (!main) return result;
   const roots = worktreesDirs(repo).map(real);
   const here = real(process.cwd());
-  const listed = (await git(repo, ["worktree", "list", "--porcelain"]).catch(() => "")).split(/\r?\n\r?\n/);
-  const found: Array<{ path: string; branch?: string; head: string }> = [];
+  const fast = o.dryRun ? await o.list?.(worktreesDirs(repo)) : undefined;
+  const listed = fast ? [] : (await git(repo, ["worktree", "list", "--porcelain"]).catch(() => "")).split(/\r?\n\r?\n/);
+  const found: Array<{ path: string; branch?: string; head: string; clean?: boolean }> = [];
+  const ours = (path: string) => roots.some((r) => real(path).startsWith(`${r}${sep}`));
   for (const block of listed) {
     const path = /^worktree (.+)$/m.exec(block)?.[1]?.trim();
     const head = /^HEAD (\w+)$/m.exec(block)?.[1];
-    if (!path || !head || !roots.some((r) => real(path).startsWith(`${r}${sep}`))) continue;
+    if (!path || !head || !ours(path)) continue;
     // Pool slots are reused by the pool itself; a locked or detached worktree is left alone.
     if (basename(path).startsWith("pool-") || /^locked/m.test(block)) continue;
     const branch = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1]?.trim();
     found.push({ path, head, ...(branch ? { branch } : {}) });
+  }
+  for (const { path, head, branch, locked, gone, changed } of fast ?? []) {
+    if (!ours(path) || basename(path).startsWith("pool-") || locked) continue;
+    found.push({ path, head, ...(branch ? { branch } : {}), clean: gone || changed === 0 });
   }
   const gone = new Set<string>();
   const mark = async (w: (typeof found)[number], reason: CleanupReason) => {
@@ -109,7 +134,7 @@ export async function cleanupWorktrees(repo: string, git: Git, o: CleanupOptions
   const safe: typeof found = [];
   for (const w of found) {
     const here1 = here === real(w.path) || here.startsWith(`${real(w.path)}${sep}`);
-    const clean = existsSync(w.path) ? !(await git(w.path, ["status", "--porcelain"]).catch(() => "x")).trim() : true;
+    const clean = w.clean ?? (existsSync(w.path) ? !(await git(w.path, ["status", "--porcelain"]).catch(() => "x")).trim() : true);
     if (here1 || o.isBusy?.(resolve(w.path)) || !clean) {
       result.kept++;
       continue;

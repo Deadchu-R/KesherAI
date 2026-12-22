@@ -2,6 +2,8 @@
 
 Status: plan only. No Rust code was added in this task (see "Why no code yet").
 
+Update: `apps/kesherd` exists (docs/KESHERD.md). Of step 3, the read-only worktree list is done; create and remove stay in TypeScript.
+
 Source: research r-20261219-66 (broad move to Rust). `kesherd` does not exist in the repo yet.
 
 ## Scope of the first kesherd slice

@@ -34,6 +34,8 @@ import { inboxAskButtons } from "../notify.js";
 import { inboxRunAnswer } from "../ask-note.js";
 import { commandPlan, findGit, gitPlan, startErrorText } from "../inbox-spawn.js";
 import { inboxGit } from "../bg-git.js";
+import { kesherdTarget, type KesherdLink } from "../kesherd-probe.js";
+import { listWorktreesFast } from "../kesherd-worktrees.js";
 import { batchReader } from "../git-blobs.js";
 import { githubTokenEnv } from "../git-credential.js";
 import type { TaskBoard } from "../task-board.js";
@@ -376,7 +378,7 @@ export function claudeCode(p: { root: string }): NonNullable<TaskInboxDeps["clau
  *   tasks run on its "gemini" provider), and the chats (OpenCode Go code tasks run in code chats).
  * @returns The inbox (fetching starts when it is on).
  */
-export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel"]; config: KesherConfig; root: string; board: TaskBoard; notifier: Notifier; guard: GpuGuard; registry: ProviderRegistry; freeCloud?: FreeCloudPool; chats?: () => ConversationManager; localChat?: () => string | undefined; watchdog?: WatchdogModel; githubToken?: () => string | undefined; draining?: () => boolean; lowSpace?: () => boolean; forClaude?: (kind: string, text: string) => void; lightPaused?: () => string[]; games?: () => Pick<GameSignal, "playing" | "installedGames" | "active"> | undefined; onStuckStop?: (r: StuckStopRecord) => void; selfWorkDown?: () => boolean; chatCodeChanged?: () => void; saveReport?: (name: string, text: string) => Promise<unknown> }): TaskInbox {
+export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel"]; config: KesherConfig; root: string; board: TaskBoard; notifier: Notifier; guard: GpuGuard; registry: ProviderRegistry; freeCloud?: FreeCloudPool; chats?: () => ConversationManager; localChat?: () => string | undefined; watchdog?: WatchdogModel; githubToken?: () => string | undefined; draining?: () => boolean; lowSpace?: () => boolean; forClaude?: (kind: string, text: string) => void; lightPaused?: () => string[]; games?: () => Pick<GameSignal, "playing" | "installedGames" | "active"> | undefined; onStuckStop?: (r: StuckStopRecord) => void; selfWorkDown?: () => boolean; chatCodeChanged?: () => void; saveReport?: (name: string, text: string) => Promise<unknown>; kesherdLink?: () => KesherdLink | undefined }): TaskInbox {
   // The inbox's own fetches and pushes use the GitHub device sign-in's token when there is one (through the
   // environment only, never the remote URL); task programs ("run") never get it.
   const git = runner("git", false, (args) => {
@@ -437,6 +439,10 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     // The plain look is kept 90 s (it lists processes with PowerShell and netstat); a look that asks why is fresh.
     agQuota: ((kept) => (why) => (why ? readAntigravityQuota({ why }) : kept()))(ttlCached(() => readAntigravityQuota(), 90_000)),
     git,
+    worktreeList: (repo, roots) => {
+      const link = p.kesherdLink?.();
+      return listWorktreesFast(repo, roots, { enabled: p.config.kesherd.enabled === true, target: kesherdTarget(p.config.kesherd, process.env), ...(link ? { link } : {}) });
+    },
     // Many files out of git with one process (git-blobs.ts), not two per file.
     blobs: batchReader(() => findGit()),
     run: runner("run", true),

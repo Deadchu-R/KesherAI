@@ -1,0 +1,296 @@
+//! `/v1/worktrees`: the git worktrees of a repository that lie inside the worktree folders, each with what its
+//! `git status` says. It is the listing of the worktree cleanup's preview (`cleanupWorktrees` in
+//! packages/core/src/worktree-cleanup.ts, which stays as the fallback). Read-only: it runs only `git worktree list` and
+//! `git status`, creates and removes nothing, and never looks into a worktree outside the folders the request names.
+
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use crate::protocol::{error_body, json_string, Request};
+
+/// The most folders a request may name.
+const MAX_ROOTS: usize = 8;
+/// `git status` runs at once: as many as the app's own background git (bg-git.ts `inboxGit`).
+const WORKERS: usize = 2;
+/// How long one listing may take; the caller then lists by itself.
+const MAX_TIME: Duration = Duration::from_secs(60);
+
+/// What to list, checked.
+#[derive(Debug, PartialEq)]
+pub struct WorktreesRequest {
+    /// The repository, a full path.
+    pub repo: PathBuf,
+    /// The worktree folders: only worktrees strictly inside one of these are listed.
+    pub roots: Vec<PathBuf>,
+}
+
+impl WorktreesRequest {
+    /// Reads `repo` and `roots` (one full path per line) from the query string; the error is the fixed text of a 400.
+    pub fn from_request(req: &Request) -> Result<Self, &'static str> {
+        let repo = req.query_value("repo").map(PathBuf::from).filter(|p| p.is_absolute()).ok_or("repo must be a full path")?;
+        let lines = req.query_value("roots").unwrap_or_default();
+        let roots: Vec<PathBuf> = lines.split('\n').map(PathBuf::from).collect();
+        // A drive or file system root would let every folder through.
+        if roots.len() > MAX_ROOTS || !roots.iter().all(|r| r.is_absolute() && r.parent().is_some()) {
+            return Err("roots must be up to 8 full folder paths, one per line");
+        }
+        Ok(WorktreesRequest { repo, roots })
+    }
+}
+
+/// One worktree inside the folders.
+#[derive(Debug, PartialEq)]
+pub struct Worktree {
+    /// The folder, as git writes it.
+    pub path: String,
+    /// The commit it is on.
+    pub head: String,
+    /// The branch, empty when detached.
+    pub branch: String,
+    /// `git worktree lock` holds it.
+    pub locked: bool,
+    /// The folder does not exist.
+    pub gone: bool,
+    /// Lines of `git status --porcelain` (changed and untracked); -1 when it failed, so never to be taken as clean.
+    pub changed: i64,
+}
+
+/// Why a listing gave no answer.
+#[derive(Debug, PartialEq)]
+pub enum ListError {
+    /// Not a repository, or git cannot be run.
+    Unreadable,
+    /// It ran past its deadline.
+    TooSlow,
+}
+
+/// The status and body that answer a listing.
+pub fn worktrees_reply(request: &WorktreesRequest) -> (u16, String) {
+    match list_worktrees(request, Instant::now() + MAX_TIME) {
+        Ok(list) => (200, worktrees_json(&list)),
+        Err(ListError::Unreadable) => (404, error_body("the repository cannot be read")),
+        Err(ListError::TooSlow) => (503, error_body("the listing took too long")),
+    }
+}
+
+fn worktrees_json(list: &[Worktree]) -> String {
+    let items: Vec<String> = list
+        .iter()
+        .map(|w| {
+            format!(
+                "{{\"path\":{},\"head\":{},\"branch\":{},\"locked\":{},\"gone\":{},\"changed\":{}}}",
+                json_string(&w.path),
+                json_string(&w.head),
+                json_string(&w.branch),
+                w.locked,
+                w.gone,
+                w.changed
+            )
+        })
+        .collect();
+    format!("{{\"worktrees\":[{}]}}", items.join(","))
+}
+
+/// Runs git in a folder and returns what it printed. `-C` picks the folder, so variables that would point git at
+/// another repository are dropped. The program is killed at the deadline.
+fn git(dir: &Path, args: &[&str], deadline: Instant) -> Result<Vec<u8>, ListError> {
+    let mut command = Command::new("git");
+    command.arg("-C").arg(dir).args(["--no-optional-locks", "-c", "core.fsmonitor=false"]).args(args);
+    for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE"] {
+        command.env_remove(name);
+    }
+    // No console window, and below the normal priority like the app's own git.
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000 | 0x0000_4000);
+    let mut child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|_| ListError::Unreadable)?;
+    let mut out = child.stdout.take().ok_or(ListError::Unreadable)?;
+    let (send, receive) = mpsc::channel();
+    thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let read = out.read_to_end(&mut bytes).map(|_| bytes);
+        let _ = send.send(read);
+    });
+    let read = receive.recv_timeout(deadline.saturating_duration_since(Instant::now()));
+    if read.is_err() {
+        let _ = child.kill();
+    }
+    let status = child.wait().map_err(|_| ListError::Unreadable)?;
+    match read {
+        Err(_) => Err(ListError::TooSlow),
+        Ok(Ok(bytes)) if status.success() => Ok(bytes),
+        Ok(_) => Err(ListError::Unreadable),
+    }
+}
+
+/// A path in one comparable form: links and short names resolved when it exists, lower case (as the TypeScript's `real`).
+fn comparable(path: &Path) -> PathBuf {
+    let real = path.canonicalize().unwrap_or_else(|_| path.components().collect());
+    let text = real.to_string_lossy().to_lowercase();
+    PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(&text))
+}
+
+/// The worktrees in `git worktree list --porcelain` that lie strictly inside one of `roots`; status not asked yet.
+fn inside_roots(porcelain: &str, roots: &[PathBuf]) -> Vec<Worktree> {
+    let roots: Vec<PathBuf> = roots.iter().map(|r| comparable(r)).collect();
+    let mut list = Vec::new();
+    let porcelain = porcelain.replace("\r\n", "\n");
+    for block in porcelain.split("\n\n") {
+        let field = |name: &str| block.lines().find_map(|l| l.strip_prefix(name)).map(str::trim);
+        let (Some(path), Some(head)) = (field("worktree "), field("HEAD ")) else { continue };
+        let at = comparable(Path::new(path));
+        if !roots.iter().any(|r| at != *r && at.starts_with(r)) {
+            continue;
+        }
+        list.push(Worktree {
+            path: path.to_string(),
+            head: head.to_string(),
+            branch: field("branch refs/heads/").unwrap_or_default().to_string(),
+            locked: block.lines().any(|l| l == "locked" || l.starts_with("locked ")),
+            gone: !Path::new(path).exists(),
+            changed: 0,
+        });
+    }
+    list
+}
+
+/// Lists the worktrees inside the folders and asks git for each one's status, `WORKERS` at a time.
+pub fn list_worktrees(request: &WorktreesRequest, deadline: Instant) -> Result<Vec<Worktree>, ListError> {
+    let porcelain = String::from_utf8(git(&request.repo, &["worktree", "list", "--porcelain"], deadline)?).map_err(|_| ListError::Unreadable)?;
+    let mut list = inside_roots(&porcelain, &request.roots);
+    let next = AtomicUsize::new(0);
+    let counts: Vec<(usize, Result<i64, ListError>)> = thread::scope(|scope| {
+        let workers: Vec<_> = (0..WORKERS)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut done = Vec::new();
+                    loop {
+                        let i = next.fetch_add(1, Ordering::SeqCst);
+                        let Some(w) = list.get(i) else { return done };
+                        if !w.gone {
+                            let status = git(Path::new(&w.path), &["status", "--porcelain"], deadline);
+                            done.push((i, status.map(|s| s.split(|b| *b == b'\n').filter(|l| !l.is_empty()).count() as i64)));
+                        }
+                    }
+                })
+            })
+            .collect();
+        workers.into_iter().flat_map(|w| w.join().unwrap_or_default()).collect()
+    });
+    let wanted = list.iter().filter(|w| !w.gone).count();
+    if counts.len() != wanted {
+        return Err(ListError::Unreadable);
+    }
+    for (i, count) in counts {
+        list[i].changed = match count {
+            Ok(n) => n,
+            Err(ListError::TooSlow) => return Err(ListError::TooSlow),
+            Err(ListError::Unreadable) => -1,
+        };
+    }
+    Ok(list)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::protocol::parse_request;
+    use std::fs;
+
+    /// A repository in a fresh folder, removed when dropped.
+    struct Repo(PathBuf);
+
+    impl Repo {
+        fn new(name: &str) -> Self {
+            let dir = std::env::temp_dir().join(format!("kesherd-worktrees-{}-{name}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir_all(dir.join("repo")).unwrap();
+            let repo = Repo(dir);
+            repo.git(&["init", "-q"]);
+            fs::write(repo.path().join("a.txt"), "a\n").unwrap();
+            repo.git(&["add", "."]);
+            repo.git(&["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-qm", "first"]);
+            repo
+        }
+
+        fn path(&self) -> PathBuf {
+            self.0.join("repo")
+        }
+
+        fn root(&self) -> PathBuf {
+            self.path().join(".kesher").join("worktrees")
+        }
+
+        fn git(&self, args: &[&str]) {
+            assert!(Command::new("git").arg("-C").arg(self.path()).args(args).status().unwrap().success(), "{args:?}");
+        }
+
+        fn add(&self, folder: &Path, branch: &str) {
+            self.git(&["worktree", "add", "-q", "-b", branch, folder.to_str().unwrap()]);
+        }
+
+        fn list(&self) -> Vec<Worktree> {
+            let request = WorktreesRequest { repo: self.path(), roots: vec![self.root()] };
+            list_worktrees(&request, Instant::now() + MAX_TIME).unwrap()
+        }
+    }
+
+    impl Drop for Repo {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn lists_only_the_folders_inside_the_roots_with_their_status() {
+        let r = Repo::new("lists");
+        for name in ["clean", "dirty", "gone", "held"] {
+            r.add(&r.root().join(name), &format!("kesher/{name}"));
+        }
+        r.add(&r.0.join("outside"), "outside");
+        r.add(&r.path().join(".kesher").join("worktrees-other"), "sibling");
+        fs::write(r.root().join("dirty").join("a.txt"), "changed\n").unwrap();
+        fs::write(r.root().join("dirty").join("new.txt"), "new\n").unwrap();
+        fs::remove_dir_all(r.root().join("gone")).unwrap();
+        r.git(&["worktree", "lock", r.root().join("held").to_str().unwrap()]);
+        let mut list = r.list();
+        list.sort_by(|a, b| a.branch.cmp(&b.branch));
+        let seen: Vec<_> = list.iter().map(|w| (w.branch.as_str(), w.changed, w.gone, w.locked)).collect();
+        assert_eq!(seen, [("kesher/clean", 0, false, false), ("kesher/dirty", 2, false, false), ("kesher/gone", 0, true, false), ("kesher/held", 0, false, true)]);
+        assert!(list.iter().all(|w| w.head.len() >= 40));
+        assert!(r.root().join("dirty").join("new.txt").exists(), "nothing is removed");
+    }
+
+    #[test]
+    fn a_folder_git_cannot_read_is_never_clean() {
+        let r = Repo::new("broken");
+        r.add(&r.root().join("broken"), "kesher/broken");
+        fs::write(r.root().join("broken").join(".git"), "gitdir: nowhere\n").unwrap();
+        assert_eq!(r.list()[0].changed, -1);
+    }
+
+    #[test]
+    fn no_repository_and_a_passed_deadline_are_errors() {
+        let r = Repo::new("errors");
+        let request = |repo: PathBuf| WorktreesRequest { repo, roots: vec![r.root()] };
+        assert_eq!(worktrees_reply(&request(r.0.join("nope"))).0, 404);
+        assert_eq!(list_worktrees(&request(r.path()), Instant::now()), Err(ListError::TooSlow));
+        assert_eq!(worktrees_reply(&request(r.path())), (200, r#"{"worktrees":[]}"#.to_string()));
+    }
+
+    #[test]
+    fn checks_the_query() {
+        let from = |query: &str| WorktreesRequest::from_request(&parse_request(format!("GET /v1/worktrees?{query} HTTP/1.1").as_bytes()).unwrap());
+        let (dir, top) = if cfg!(windows) { ("C%3A%5Cw", "C%3A%5C") } else { ("%2Fw", "%2F") };
+        assert_eq!(from(&format!("repo={dir}&roots={dir}%0A{dir}")).unwrap().roots.len(), 2);
+        assert!(from(&format!("roots={dir}")).is_err(), "no repo");
+        assert!(from(&format!("repo={dir}")).is_err(), "no roots");
+        assert!(from(&format!("repo={dir}&roots=w")).is_err(), "not a full path");
+        assert!(from(&format!("repo={dir}&roots={top}")).is_err(), "a whole drive");
+        assert!(from(&format!("repo={dir}&roots={}", [dir; 9].join("%0A"))).is_err(), "too many");
+    }
+}
