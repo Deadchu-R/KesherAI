@@ -89,3 +89,16 @@ test("readLeaks: what a command printed stops an outside coder for a password or
   assert.equal(readLeaks("/home/dana/app/src/a.ts:1: export const a = 1;"), undefined);
   assert.equal(readLeaks(""), undefined);
 });
+
+test("made-up passwords and empty private-key headers in a file do not stop a run; real-looking ones still do", () => {
+  set("ask");
+  const run = (content: string) => guardMessages("opencode-go/big-pickle-contributor-free", [{ role: "user", content: "fix" }, { role: "tool", toolCallId: "a1", content }], { unattended: true });
+  const header = ["-----BEGIN", "PRIVATE KEY-----"].join(" ");
+  const footer = ["-----END", "PRIVATE KEY-----"].join(" ");
+  const skip = (e: unknown) => isPrivacySkip((e as Error).message);
+  assert.doesNotThrow(() => run('const password = "test-password-1";'));
+  assert.doesNotThrow(() => run(`const sample = "${header}\\nabc\\n${footer}";`));
+  assert.throws(() => run('const password = "q8Zr2LpX7vNw4";'), skip);
+  const body = Array.from({ length: 30 }, (_, i) => `MIIEvQIBADANBgkqhkiG9w0BAQEFAASC${i.toString(36)}q${(i * 7919).toString(36)}Zx`).join("\n");
+  assert.throws(() => run(`${header}\n${body}\n${footer}`), skip);
+});

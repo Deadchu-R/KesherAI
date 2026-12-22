@@ -60,6 +60,29 @@ function redact(text: string, ctx: LeakContext): { text: string; hits: LeakHit[]
   return r;
 }
 
+/** Made-up passwords from tests and docs (`test-password`, `changeme`). */
+const FAKE_PASSWORD = /(fake|dummy|example|sample|placeholder|mock|demo|test|changeme|password123|secret123)/i;
+
+/**
+ * Whether a hit in a file the agent read is a made-up value from a test or doc (a fake key, a fake password, a
+ * private-key header with no real body). Such a hit is still hidden, but does not stop an unattended run. Real keys
+ * are random and long, so they never match.
+ *
+ * @param h - The hit.
+ * @param text - The text the hit's offsets point into.
+ */
+export function isFixtureHit(h: LeakHit, text: string): boolean {
+  const span = text.slice(h.start, h.end);
+  if (h.kind === "key") return looksFakeKey(span);
+  if (h.kind === "password") return looksFakeKey(span) || FAKE_PASSWORD.test(span);
+  if (h.kind === "private-key") {
+    // A real key has a long base64 body; a header in a regex, a doc or a test has none, or a made-up one.
+    const body = span.replace(/-----(?:BEGIN|END)[^-]*-----/g, "").replace(/\s+/g, "");
+    return body.length < 64 || looksFakeKey(body);
+  }
+  return false;
+}
+
 /** Hides hits in every string inside a tool call's arguments. */
 function redactArgs(v: unknown, ctx: LeakContext, found: LeakHit[]): unknown {
   if (typeof v === "string") {
@@ -98,7 +121,7 @@ export function guardMessages(modelId: string, messages: readonly AgentMessage[]
     const toolCalls = m.toolCalls?.map((c) => ({ ...c, arguments: redactArgs(c.arguments, ctx, argHits) as Record<string, unknown> }));
     all.push(...r.hits, ...argHits);
     // A made-up key in a file the agent read (KesherAI's own tests) is hidden like any other, but need not stop the run.
-    if (m.role === "tool") inTools.push(...r.hits.filter((h) => !(h.kind === "key" && looksFakeKey(m.content.slice(h.start, h.end)))));
+    if (m.role === "tool") inTools.push(...r.hits.filter((h) => !isFixtureHit(h, m.content)));
     if (!r.hits.length && !argHits.length) return m;
     return { ...m, content: r.text, ...(toolCalls ? { toolCalls } : {}) };
   });
@@ -147,6 +170,6 @@ export function checkText(modelId: string, text: string): { risk: ReturnType<typ
 export function readLeaks(text: string): string | undefined {
   if (!text) return undefined;
   const { ctx } = privacyContext();
-  const hits = redact(text, ctx).hits.filter((h) => h.kind !== "path" && h.kind !== "user" && !(h.kind === "key" && looksFakeKey(text.slice(h.start, h.end))));
+  const hits = redact(text, ctx).hits.filter((h) => h.kind !== "path" && h.kind !== "user" && !isFixtureHit(h, text));
   return hits.length ? describe(hits) : undefined;
 }
