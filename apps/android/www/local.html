@@ -374,6 +374,7 @@
       <p class="intro" data-he="מודלים שהוכנו לטלפונים ורצים על הכרטיס הגרפי (Adreno ב-Snapdragon) עם המנוע של Google, ‏LiteRT. מהירים בהרבה מהמודלים שלמטה." data-en="Models prepared for phones that run on the graphics chip (Adreno on Snapdragon) with Google's LiteRT engine. Much faster than the models below.">מודלים שהוכנו לטלפונים ורצים על הכרטיס הגרפי (Adreno ב-Snapdragon) עם המנוע של Google, ‏LiteRT. מהירים בהרבה מהמודלים שלמטה.</p>
       <div id="fastList"></div>
     </section>
+    <section class="api" id="controlSection" data-cat="chat" hidden></section>
     <div id="modelList" data-cat="chat"></div>
     <section class="api" id="imgNone" data-cat="images">
       <p class="intro" data-he="תמונות בטלפון צריכות אנדרואיד 64-ביט וגרסה עדכנית של האפליקציה. אם אין כאן כלום, הטלפון הזה לא יכול לצייר בעצמו; אפשר לצייר דרך המחשב." data-en="Pictures on the phone need 64-bit Android and an up-to-date app. If nothing shows here, this phone cannot draw by itself; you can draw through your computer.">תמונות בטלפון צריכות אנדרואיד 64-ביט וגרסה עדכנית של האפליקציה. אם אין כאן כלום, הטלפון הזה לא יכול לצייר בעצמו; אפשר לצייר דרך המחשב.</p>
@@ -1039,6 +1040,8 @@
     void import("./phone-health.js").then((m) => m.renderPhoneHealth($("healthSection")));
   };
   document.querySelectorAll("#cats [data-tab]").forEach((b) => b.addEventListener("click", drawHealth));
+  // Mode A (the phone controls itself offline with Gemma 4): its own block in the Chat tab, only in the phone app.
+  if (window.Capacitor?.Plugins?.KesherLlm?.startControl) void import("./phone-control.js").then((m) => m.renderPhoneControl($("controlSection")));
   // Study (no computer): drawn the first time its tab opens; it asks the model chosen in the Chat tab.
   let studyDrawn = false;
   const drawStudy = () => {
