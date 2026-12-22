@@ -1,0 +1,288 @@
+{
+  "group": "צ'אט · Chat",
+  "target": "app",
+  "boards": [
+    {
+      "id": "ModuleSurfaceInline",
+      "title": "ModuleSurface: רנדור inline בתוך ההודעה עם כפתור הרחבה לפאנל או לדף מלא",
+      "titleEn": "ModuleSurface: inline render inside the message with an expand button to panel or full page",
+      "route": "#/chat?surface=module",
+      "height": {
+        "desktop": 320,
+        "phone": 280
+      },
+      "mocks": [
+        {
+          "url": "**/api/conversations/c42",
+          "method": "GET",
+          "json": {
+            "id": "c42",
+            "projectId": null,
+            "title": "מודול חישוב מסלול",
+            "kind": "code",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": { "$ago": "12m" },
+            "updatedAt": { "$ago": "1m" },
+            "messageCount": 4,
+            "session": {
+              "id": "c42",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": { "$ago": "5m" },
+                "type": "user",
+                "text": "תציג את המודול הזה בצורה נוחה לקריאה"
+              },
+              {
+                "seq": 2,
+                "at": { "$ago": "4m" },
+                "type": "tool_call",
+                "callId": "m1",
+                "name": "open_in_chat",
+                "input": { "item": "#/modules/route-calc" }
+              },
+              {
+                "seq": 3,
+                "at": { "$ago": "4m" },
+                "type": "tool_result",
+                "callId": "m1",
+                "name": "open_in_chat",
+                "ok": true,
+                "output": "Opened module route-calc.",
+                "surface": {
+                  "kind": "module",
+                  "data": {
+                    "id": "route-calc",
+                    "title": "חישוב מסלול",
+                    "mode": "inline",
+                    "lines": 48,
+                    "mentions": ["@map", "@nav"]
+                  }
+                }
+              },
+              {
+                "seq": 4,
+                "at": { "$ago": "3m" },
+                "type": "assistant",
+                "turn": 1,
+                "text": "הנה המודול בתצוגה מקוצרת. אפשר להרחיב לפאנל או לדף מלא."
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".module-surface-inline" }
+      ]
+    },
+    {
+      "id": "ModuleSurfaceSheet",
+      "title": "ModuleSurface: תצוגת sheet בפאנל הצדדי עם אזכורי @ בקומפוזר ועריכה מהירה",
+      "titleEn": "ModuleSurface: sheet view in the side panel with @-mentions in the composer and quick edit",
+      "route": "#/chat?surface=module&full=1",
+      "height": {
+        "desktop": 720,
+        "phone": 960
+      },
+      "mocks": [
+        {
+          "url": "**/api/conversations/c43",
+          "method": "GET",
+          "json": {
+            "id": "c43",
+            "projectId": null,
+            "title": "עריכת מודול תשלום",
+            "kind": "code",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": { "$ago": "20m" },
+            "updatedAt": { "$ago": "2m" },
+            "messageCount": 6,
+            "session": {
+              "id": "c43",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": { "$ago": "8m" },
+                "type": "user",
+                "text": "תפתח את מודול התשלום בפאנל"
+              },
+              {
+                "seq": 2,
+                "at": { "$ago": "7m" },
+                "type": "tool_call",
+                "callId": "m2",
+                "name": "open_in_chat",
+                "input": { "item": "#/modules/payment-flow" }
+              },
+              {
+                "seq": 3,
+                "at": { "$ago": "7m" },
+                "type": "tool_result",
+                "callId": "m2",
+                "name": "open_in_chat",
+                "ok": true,
+                "output": "Opened module payment-flow.",
+                "surface": {
+                  "kind": "module",
+                  "data": {
+                    "id": "payment-flow",
+                    "title": "תהליך תשלום",
+                    "mode": "sheet",
+                    "lines": 112,
+                    "mentions": ["@stripe", "@invoice"],
+                    "editable": true
+                  }
+                }
+              },
+              {
+                "seq": 4,
+                "at": { "$ago": "5m" },
+                "type": "assistant",
+                "turn": 1,
+                "text": "המודול פתוח בפאנל. הקלד @payment-flow כדי להתייחס אליו בהודעה הבאה."
+              },
+              {
+                "seq": 5,
+                "at": { "$ago": "3m" },
+                "type": "user",
+                "text": "@payment-flow תוסיף בדיקת תקינות לשדה הסכום"
+              },
+              {
+                "seq": 6,
+                "at": { "$ago": "2m" },
+                "type": "assistant",
+                "turn": 2,
+                "text": "הוספתי בדיקה שמוודאת שהסכום חיובי לפני שליחת הבקשה."
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".module-surface-sheet" }
+      ]
+    },
+    {
+      "id": "ModuleSurfacePage",
+      "title": "ModuleSurface: תצוגת page מלאה עם ניווט בין מודולים ואזכור @ אוטומטי בקומפוזר",
+      "titleEn": "ModuleSurface: full page view with navigation between modules and automatic @-mention in the composer",
+      "route": "#/chat?surface=module&full=1&page=1",
+      "height": {
+        "desktop": 900,
+        "phone": 960
+      },
+      "mocks": [
+        {
+          "url": "**/api/conversations/c44",
+          "method": "GET",
+          "json": {
+            "id": "c44",
+            "projectId": null,
+            "title": "סקירת מודולי מערכת",
+            "kind": "code",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": { "$ago": "30m" },
+            "updatedAt": { "$ago": "5m" },
+            "messageCount": 8,
+            "session": {
+              "id": "c44",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": { "$ago": "15m" },
+                "type": "user",
+                "text": "תפתח את כל המודולים בדף מלא"
+              },
+              {
+                "seq": 2,
+                "at": { "$ago": "14m" },
+                "type": "tool_call",
+                "callId": "m3",
+                "name": "open_in_chat",
+                "input": { "item": "#/modules/all" }
+              },
+              {
+                "seq": 3,
+                "at": { "$ago": "14m" },
+                "type": "tool_result",
+                "callId": "m3",
+                "name": "open_in_chat",
+                "ok": true,
+                "output": "Opened all modules.",
+                "surface": {
+                  "kind": "module",
+                  "data": {
+                    "id": "all",
+                    "title": "כל המודולים",
+                    "mode": "page",
+                    "modules": [
+                      { "id": "auth", "title": "אימות", "lines": 64 },
+                      { "id": "payment-flow", "title": "תהליך תשלום", "lines": 112 },
+                      { "id": "route-calc", "title": "חישוב מסלול", "lines": 48 },
+                      { "id": "notifications", "title": "התראות", "lines": 36 }
+                    ],
+                    "activeModule": "payment-flow",
+                    "mentions": ["@payment-flow"]
+                  }
+                }
+              },
+              {
+                "seq": 4,
+                "at": { "$ago": "10m" },
+                "type": "assistant",
+                "turn": 1,
+                "text": "המודולים פתוחים בדף מלא. לחץ על מודול כדי לעבור אליו; השם יתווסף אוטומטית כ-@ בקומפוזר."
+              },
+              {
+                "seq": 5,
+                "at": { "$ago": "8m" },
+                "type": "user",
+                "text": "@auth תוסיף לוג לכל ניסיון התחברות שנכשל"
+              },
+              {
+                "seq": 6,
+                "at": { "$ago": "7m" },
+                "type": "assistant",
+                "turn": 2,
+                "text": "הוספתי לוג שמפרט את סיבת הכישלון ואת כתובת ה-IP."
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".module-surface-page" }
+      ]
+    }
+  ]
+}
