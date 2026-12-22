@@ -107,6 +107,7 @@ import { buildGate } from "./server/build-gate.js";
 import { GameWatch } from "./game-watch.js";
 import { TrainingRunner } from "./training-runner.js";
 import { FreeCloudPool, FreeCloudPoolProvider, FREE_POOL_PROVIDER, freeCloudFactory } from "./free-cloud.js";
+import { deepgramFactory } from "./deepgram.js";
 import { quickChatTools } from "./chat-tools-quick.js";
 import { worktreeChatTools } from "./chat-tools-worktrees.js";
 import { changeQuickLarge, QUICK_SMALL_MAX_BYTES, QuickAsk, quickLocalAllowed } from "./quick-ask.js";
@@ -278,6 +279,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   for (const factory of BUILT_IN_FACTORIES) registry.registerFactory(factory);
   // Free cloud helpers (Groq, OpenRouter :free, Cloudflare, Mistral, Zhipu): keys the user enters, rate-limit aware, never paid.
   registry.registerFactory(freeCloudFactory);
+  // Deepgram speech to text (Hebrew), a key the user enters; speech only (deepgram.ts).
+  registry.registerFactory(deepgramFactory);
   const freeCloud = new FreeCloudPool({ registry, settings: () => ({ ...config.freeCloud, order: config.freeCloud.order.length ? config.freeCloud.order : [...FREE_PROVIDER_IDS] }), store: freeCloudFileStore(join(paths.root, "free-cloud.json")) });
   registry.registerFactory({ type: "free-cloud-pool", displayName: "Free cloud helpers", categories: ["chat"], create: () => new FreeCloudPoolProvider(freeCloud) });
   registry.add({ id: FREE_POOL_PROVIDER, type: "free-cloud-pool", name: "Free cloud helpers", location: "cloud" });

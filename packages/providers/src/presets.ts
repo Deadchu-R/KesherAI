@@ -184,4 +184,10 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = withTrainingRisk([
     description: "Fast inference for open-weight models.",
     needsApiKey: true,
   },
+  {
+    // Speech to text only (core deepgram.ts): Settings › Speech lists it; it adds no chat models.
+    config: { id: "deepgram", type: "deepgram", name: "Deepgram", baseUrl: "https://api.deepgram.com/v1", location: "cloud" },
+    description: "Speech to text that reads Hebrew well (Nova-3), on the free credit of your own account.",
+    needsApiKey: true,
+  },
 ]);
