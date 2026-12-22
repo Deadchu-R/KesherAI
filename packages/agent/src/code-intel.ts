@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 import type { AgentTool, ToolContext } from "./tools.js";
-import { IGNORED_DIRS, displayPath } from "./workspace.js";
+import { IGNORED_DIRS, displayPath, resolveInWorkspace } from "./workspace.js";
 import { runShell } from "./shell.js";
 import { checkUnrealFolder } from "./unreal-cpp-check.js";
 
@@ -63,7 +63,10 @@ export function symbolsOf(text: string, ext: string): string[] {
   return [...new Set(out)];
 }
 
-async function* sources(root: string, dir: string, depth = 0): AsyncGenerator<string> {
+const codeSource = (name: string) => !!LANG[extname(name).toLowerCase()];
+const outlineSource = (name: string) => /\.(?:[cm]ts|tsx?)$/i.test(name);
+
+async function* sources(dir: string, accepts = codeSource, depth = 0): AsyncGenerator<string> {
   if (depth > 12) return;
   const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
   entries.sort((a, b) => a.name.localeCompare(b.name));
@@ -71,8 +74,8 @@ async function* sources(root: string, dir: string, depth = 0): AsyncGenerator<st
     if (e.name.startsWith(".")) continue;
     const full = join(dir, e.name);
     if (e.isDirectory()) {
-      if (!IGNORED_DIRS.has(e.name) && !EXTRA_IGNORED.has(e.name)) yield* sources(root, full, depth + 1);
-    } else if (e.isFile() && LANG[extname(e.name).toLowerCase()]) yield full;
+      if (!IGNORED_DIRS.has(e.name) && !EXTRA_IGNORED.has(e.name)) yield* sources(full, accepts, depth + 1);
+    } else if (e.isFile() && accepts(e.name)) yield full;
   }
 }
 
@@ -189,7 +192,7 @@ export const bare = (sym: string) => sym.replace(/\(\)$/, "").split(/\s+/).pop()
 export async function indexProject(root: string, under = "."): Promise<Indexed[]> {
   const out: Indexed[] = [];
   let seen = 0;
-  for await (const f of sources(root, join(root, under))) {
+  for await (const f of sources(join(root, under))) {
     if (out.length >= 5000) break;
     // A turn for the event loop now and then: a project of thousands of files never holds up the app.
     if (++seen % CODE_INDEX_LIMITS.yieldEvery === 0) await new Promise<void>((done) => setImmediate(done));
@@ -439,6 +442,97 @@ export const codeMapTool: AgentTool = {
   },
   async run(input, ctx) {
     return { output: await codeMap(rootOf(ctx), str(input, "path") || ".", 8_000, str(input, "query")) };
+  },
+};
+
+type TypeScript = typeof import("typescript");
+
+function exportedNames(ts: TypeScript, statement: import("typescript").Statement): string[] {
+  if (ts.isExportDeclaration(statement)) {
+    const clause = statement.exportClause;
+    if (!clause) return ["export *"];
+    return ts.isNamedExports(clause) ? clause.elements.map(({ name }) => name.text) : [clause.name.text];
+  }
+  if (ts.isExportAssignment(statement)) return [statement.isExportEquals ? "export =" : "default"];
+  if (!ts.canHaveModifiers(statement)) return [];
+  const modifiers = ts.getModifiers(statement);
+  if (!modifiers?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword)) return [];
+  if (modifiers.some(({ kind }) => kind === ts.SyntaxKind.DefaultKeyword)) {
+    if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name) {
+      return [`default (${statement.name.text})`];
+    }
+    return ["default"];
+  }
+  if (ts.isVariableStatement(statement)) {
+    const names = (binding: import("typescript").BindingName): string[] =>
+      ts.isIdentifier(binding) ? [binding.text] : binding.elements.flatMap((element) =>
+        ts.isBindingElement(element) ? names(element.name) : []);
+    return statement.declarationList.declarations.flatMap(({ name }) => names(name));
+  }
+  if (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement) || ts.isInterfaceDeclaration(statement) ||
+      ts.isTypeAliasDeclaration(statement) || ts.isEnumDeclaration(statement) || ts.isModuleDeclaration(statement)) {
+    return statement.name ? [statement.name.text] : [];
+  }
+  return [];
+}
+
+/** Lists TypeScript exports and their source locations within a strict output budget. */
+export const repoOutlineTool: AgentTool = {
+  risk: "read",
+  spec: {
+    name: "get_repo_outline",
+    description: "Compact TypeScript repo outline: exported names with file and line locations. Use the task's words as query to locate code before reading it. Optional path scopes the outline to a project subfolder.",
+    inputSchema: { type: "object", properties: { query: { type: "string" }, path: { type: "string" } } },
+  },
+  async run(input, ctx) {
+    if (!ctx.workspace) return { output: "This conversation has no project folder. / אין תיקיית פרויקט בשיחה הזאת." };
+    const root = await resolveInWorkspace(ctx.workspace, ".").catch(() => undefined);
+    const dir = root && await resolveInWorkspace(root, str(input, "path") || ".").catch(() => undefined);
+    if (!root || !dir || (root !== dir && displayPath(root, dir).split("/").some(
+      (part) => part.startsWith(".") || IGNORED_DIRS.has(part) || EXTRA_IGNORED.has(part),
+    ))) return { output: "Choose a source folder inside the project. / יש לבחור תיקיית קוד בתוך הפרויקט." };
+
+    const ts = await import("typescript").then((module) => module.default).catch(() => undefined);
+    if (!ts) return { output: "TypeScript is unavailable. Try code_map. / TypeScript אינו זמין. אפשר להשתמש ב־code_map." };
+    const words = str(input, "query").toLowerCase().split(/[^\p{L}\p{N}_]+/u).filter((word) => word.length > 1);
+    const rows: { text: string; score: number }[] = [];
+    let scanned = 0;
+    for await (const file of sources(dir, outlineSource)) {
+      ctx.signal.throwIfAborted();
+      if (scanned++ >= 5_000) break;
+      if (GENERATED.test(file)) continue;
+      const info = await stat(file).catch(() => undefined);
+      if (!info || info.size > 400_000) continue;
+      const source = ts.createSourceFile(file, await readFile(file, "utf8").catch(() => ""), ts.ScriptTarget.Latest);
+      const path = displayPath(root, file);
+      const pathScore = words.filter((word) => path.toLowerCase().includes(word)).length;
+      const seen = new Set<string>();
+      for (const statement of source.statements) {
+        const line = source.getLineAndCharacterOfPosition(statement.getStart(source)).line + 1;
+        for (const name of exportedNames(ts, statement)) {
+          if (seen.has(name) && name !== "export *") continue;
+          seen.add(name);
+          const score = words.filter((word) => name.toLowerCase().includes(word)).length;
+          rows.push({ text: `${path}:${line} ${name}`, score: pathScore + 2 * score });
+        }
+      }
+    }
+    if (!rows.length) return { output: "No TypeScript exports found. / לא נמצאו ייצואי TypeScript." };
+
+    rows.sort((a, b) => b.score - a.score);
+    // Byte-based model tokenizers can split down to individual UTF-8 bytes.
+    // Counting bytes gives a conservative ceiling without assuming a tokenizer.
+    const more = "… More exports / ייצואים נוספים";
+    let remaining = 1_024 - Buffer.byteLength(more);
+    const lines: string[] = [];
+    for (const { text } of rows) {
+      const cost = Buffer.byteLength(text) + 1;
+      if (cost > remaining) continue;
+      lines.push(text);
+      remaining -= cost;
+    }
+    if (lines.length < rows.length || scanned > 5_000) lines.push(more);
+    return { output: lines.join("\n") };
   },
 };
 

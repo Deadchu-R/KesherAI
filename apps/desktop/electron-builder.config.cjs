@@ -12,4 +12,12 @@ const base = require("./package.json").build;
 const full = process.env.KESHER_FULL_INSTALLER === "1";
 const excludes = full ? [] : require("./lean-excludes.json");
 
-module.exports = { ...base, files: [...base.files, ...excludes] };
+// The repo outline uses the compiler API at runtime. Include the parser from
+// the existing build dependency in both installers.
+const typescript = {
+  from: "node_modules/typescript",
+  to: "node_modules/typescript",
+  filter: ["package.json", "lib/typescript.js", "LICENSE.txt", "ThirdPartyNoticeText.txt"],
+};
+
+module.exports = { ...base, files: [...base.files, typescript, ...excludes] };

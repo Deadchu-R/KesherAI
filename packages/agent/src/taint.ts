@@ -156,7 +156,7 @@ function group(out: Taint, sinks: readonly Sink[], names: readonly string[]): Ar
 export const TOOL_TAINT_LIST: ReadonlyArray<readonly [string, ToolTaint]> = [
   // Reading the owner's files, code, chats and apps.
   ...group(LOCAL, [], [
-    "list_files", "read_file", "search", "code_map", "find_symbol", "find_assets", "view_image", "read_document",
+    "list_files", "read_file", "search", "code_map", "get_repo_outline", "find_symbol", "find_assets", "view_image", "read_document",
     "search_chats", "recent_chats", "read_chat", "analyze_chat", "search_knowledge", "docx_open", "game_find",
     "game_texture_audit", "game_workspace", "collab_packet_check", "media_range", "disk_browse", "disk_recommend",
     "disk_media_review", "disk_dupes", "commands", "command_output", "list_scheduled", "mini_apps_list",
@@ -263,7 +263,7 @@ export function toolTaint(name: string): ToolTaint {
 }
 
 /** File tools that read from a path: outside the project folder their output is not the owner's project. */
-const FILE_READ_TOOLS = new Set(["list_files", "read_file", "search", "code_map", "find_symbol", "view_image", "read_document", "docx_open"]);
+const FILE_READ_TOOLS = new Set(["list_files", "read_file", "search", "code_map", "get_repo_outline", "find_symbol", "view_image", "read_document", "docx_open"]);
 
 /** Whether `path` is inside `root` (both resolved; a relative path is taken as inside, the file tools resolve it there). */
 function insideFolder(root: string, path: string): boolean {
