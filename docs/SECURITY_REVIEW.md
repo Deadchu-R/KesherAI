@@ -209,6 +209,7 @@ This review went through the code part by part. Each finding is listed with what
 ## Known, not yet fixed
 
 - ~~**zod 3:**~~ fixed in 0.5.96: moved to zod 4.6.7 (GHSA-mrhx-c7xc-m3w5 no longer applies; the audit has no exceptions). `.default({})` became `.prefault({})` so nested defaults still fill in; the parsed config of an empty and of partial files is identical to before.
+- **Policy files and inline scripts** (low, 14.12 scan, by design for now): `policyWriteTarget` (packages/agent/src/command-parse.ts) sees shell write verbs and redirects only. An inline interpreter script (`python -c "open('AGENTS.md','w')…"`) is rated MEDIUM, so it can be approved from the phone instead of being blocked.
 
 ## Still to review
 
