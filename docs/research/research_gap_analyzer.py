@@ -6,19 +6,36 @@ technical-spec mentions, status tags), scores the remaining research gap of
 each category and ranks the next research prompts, with a justification tied
 to KesherAI's six workflows.
 
-Usage:  python docs/research/research_gap_analyzer.py
-Output: a ranked list on stdout and docs/research/RESEARCH_GAPS.md
+Usage:  python docs/research/research_gap_analyzer.py [report]
+            Ranked list on stdout, docs/research/RESEARCH_GAPS.md, and a
+            timestamped snapshot appended to docs/research/score_history.json
+            (tagged by rubric hash, with the score diff to the last snapshot).
+        python docs/research/research_gap_analyzer.py validate [--strict]
+            Checks the foundational categories. With --strict, exit code 1
+            when one is Not Reported (no status tag) or Failed (needs_research)
+            under the current rubric. Checks recorded under an older rubric
+            hash are expired and re-opened (re-checked, flagged in the output).
 """
 
 from __future__ import annotations
 
+import argparse
+import hashlib
+import inspect
+import json
 import os
 import re
+import sys
+import time
 from typing import Dict, List
 
 # The docs tree this script analyzes (docs/ one level up from this file).
 DOCS_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 OUTPUT_FILE = os.path.join(os.path.dirname(__file__), "RESEARCH_GAPS.md")
+HISTORY_FILE = os.path.join(os.path.dirname(__file__), "score_history.json")
+
+# Foundational categories: a gap here fails `validate --strict`.
+FOUNDATIONAL = (1, 2, 3, 8, 11, 15)
 
 # KesherAI's six workflows (the categories.yaml contract, r-20261202-90).
 WORKFLOWS = {
@@ -324,16 +341,96 @@ def format_report(ranked: List[Dict]) -> str:
     return "\n".join(lines)
 
 
-def main() -> None:
-    """Build the dataset, rank it, print the list and write RESEARCH_GAPS.md."""
-    dataset = build_dataset()
-    ranked = rank_gaps(dataset)
+def rubric_hash() -> str:
+    """Hash of the rubric: categories, workflows, foundational set and scoring rules."""
+    material = json.dumps(
+        [CATEGORIES, WORKFLOWS, list(FOUNDATIONAL), inspect.getsource(score_gap)],
+        sort_keys=True, default=str)
+    return hashlib.sha256(material.encode("utf-8")).hexdigest()[:12]
+
+
+def load_history(path: str = HISTORY_FILE) -> List[Dict]:
+    """Read the saved snapshots (oldest first); an empty list if none or unreadable."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data if isinstance(data, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def make_snapshot(ranked: List[Dict], history: List[Dict]) -> Dict:
+    """Build a timestamped snapshot tagged by rubric hash, with the diff to the last one."""
+    rhash = rubric_hash()
+    scores = {str(r["num"]): r["score"] for r in ranked}
+    last = history[-1] if history else None
+    prev = last["scores"] if last else {}
+    diff = {k: v - prev[k] for k, v in scores.items() if k in prev and v != prev[k]}
+    return {
+        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "rubric_hash": rhash,
+        "rubric_changed": bool(last) and last["rubric_hash"] != rhash,
+        "scores": scores,
+        "diff_from_previous": diff,
+    }
+
+
+def save_snapshot(snapshot: Dict, history: List[Dict], path: str = HISTORY_FILE) -> None:
+    """Append the snapshot to the history file."""
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(history + [snapshot], fh, indent=2)
+        fh.write("\n")
+
+
+def validate(ranked: List[Dict], history: List[Dict]) -> List[str]:
+    """Check the foundational categories; return one problem line per failing check.
+
+    A check is Not Reported when the category has no status tag and Failed when
+    its status is needs_research. When the last saved snapshot has another rubric
+    hash, earlier results are expired and every check is re-opened (re-run here).
+    """
+    problems: List[str] = []
+    if history and history[-1]["rubric_hash"] != rubric_hash():
+        print(f"Rubric changed ({history[-1]['rubric_hash']} -> {rubric_hash()}): "
+              "expired checks re-opened.")
+    for rec in ranked:
+        if rec["num"] not in FOUNDATIONAL:
+            continue
+        label = f"category {rec['num']} ({rec['title']})"
+        if rec["status"] is None:
+            problems.append(f"Not Reported: {label}")
+        elif rec["status"] == "needs_research":
+            problems.append(f"Failed: {label}")
+    return problems
+
+
+def main(argv: List[str] | None = None) -> int:
+    """Run `report` (default) or `validate [--strict]`; return the exit code."""
+    parser = argparse.ArgumentParser(prog="kesher-gaps")
+    parser.add_argument("command", nargs="?", default="report",
+                        choices=["report", "validate"])
+    parser.add_argument("--strict", action="store_true",
+                        help="validate: exit 1 on Not Reported or Failed foundational checks")
+    args = parser.parse_args(argv)
+    ranked = rank_gaps(build_dataset())
+    history = load_history()
+    if args.command == "validate":
+        problems = validate(ranked, history)
+        for line in problems:
+            print(line)
+        if not problems:
+            print("All foundational checks passed.")
+        return 1 if (problems and args.strict) else 0
     report = format_report(ranked)
     print(report)
     with open(OUTPUT_FILE, "w", encoding="utf-8") as fh:
         fh.write(report)
-    print(f"Wrote {OUTPUT_FILE}")
+    snapshot = make_snapshot(ranked, history)
+    save_snapshot(snapshot, history)
+    print(f"Wrote {OUTPUT_FILE} and a snapshot (rubric {snapshot['rubric_hash']}) "
+          f"to {HISTORY_FILE}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
