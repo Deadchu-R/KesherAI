@@ -34,7 +34,7 @@ import { engineAgentTools } from "./engine-agent.js";
 import { guardDirect } from "./engine-specialists.js";
 import { deepResearchTool } from "./deep-research.js";
 import { ChatHelpers, type WorktreeMaker } from "./chat-helpers.js";
-import { reviewHunks, type ReviewOutcome, type ReviewRequest } from "./helper-review.js";
+import { recordPreWrite, reviewHunks, rollbackSnapshot, type HelperSnapshot, type ReviewOutcome, type ReviewRequest } from "./helper-review.js";
 import { doctorTool } from "./doctor.js";
 import { projectAgents, type AgentDef } from "./agents.js";
 import { findEngines, readProject } from "./unreal-install.js";
@@ -666,9 +666,42 @@ export class ConversationManager {
     const root = (await this.git(ws, ["rev-parse", "--show-toplevel"])).trim();
     const out = await reviewHunks({ root, shown: run.diff, full, ...(run.review ? { done: run.review } : {}), request });
     if (Object.keys(out.decisions).length) this.helpers.runs.setReview(runId, out.decisions);
+    // The pre-write checkpoint: the first text of each file this run writes, so "Revert" undoes all of it in one step.
+    if (out.written.length) {
+      const snap = this.helperSnapshots.get(runId) ?? new Map();
+      recordPreWrite(snap, out.written);
+      this.helperSnapshots.set(runId, snap);
+    }
     for (const w of out.written) opened.session.rememberChange(w.path, w.before);
     if (out.summary) opened.session.deliver(out.summary);
     return { decisions: out.decisions, conflicts: out.conflicts };
+  }
+
+  /** Each build run's pre-write checkpoint (helper-review.ts), by run id; kept while the app runs. */
+  private readonly helperSnapshots = new Map<string, HelperSnapshot>();
+
+  /**
+   * Reverts everything a build sub-agent wrote into the chat's project, in one step, to its pre-task snapshot (the
+   * files as they were before its first accepted hunk). Files edited since are left alone and returned as conflicts;
+   * each restored file can be undone with the chat's Undo, and the lead agent reads one line about it.
+   *
+   * @param id - The chat.
+   * @param runId - The build run.
+   * @returns The files restored and those left alone (paths in the project).
+   * @throws Error when the run is not this chat's or wrote nothing.
+   */
+  async revertHelper(id: string, runId: string): Promise<{ restored: string[]; conflicts: string[] }> {
+    const run = this.helpers.runs.get(runId);
+    if (!run || run.chatId !== id) throw new Error("No such sub-agent.");
+    const snap = this.helperSnapshots.get(runId);
+    if (!snap?.size) throw new Error("This sub-agent has written nothing to revert.");
+    const opened = await this.open(id);
+    if (!opened) throw new Error("Conversation not found");
+    const out = await rollbackSnapshot(snap);
+    if (!snap.size) this.helperSnapshots.delete(runId);
+    for (const r of out.restored) opened.session.rememberChange(r.path, r.before);
+    if (out.restored.length) opened.session.deliver(`The user reverted the build agent's changes (${run.title}): ${out.restored.length} file(s) back to before it ran${out.conflicts.length ? `; left alone, edited since: ${out.conflicts.length}` : ""}.`);
+    return { restored: out.restored.map((r) => r.path), conflicts: out.conflicts };
   }
 
   /**

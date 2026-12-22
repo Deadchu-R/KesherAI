@@ -24,8 +24,8 @@ export interface ReviewOutcome {
   decisions: Record<string, Record<number, HunkDecision>>;
   /** Hunks that could not be applied (the file changed), per file: their indexes and why. */
   conflicts: Array<{ path: string; hunk: number; reason: string }>;
-  /** Files written (or deleted), with their text before, for the chat's Undo. */
-  written: Array<{ path: string; before: string | null }>;
+  /** Files written (or deleted), with their text before (for the chat's Undo) and after (null = deleted). */
+  written: Array<{ path: string; before: string | null; after: string | null }>;
   /** One short line for the lead agent. */
   summary: string;
 }
@@ -87,7 +87,7 @@ export async function reviewHunks(o: { root: string; shown: string; full: string
         await mkdir(dirname(target), { recursive: true });
         await writeFile(target, text, "utf8");
       }
-      out.written.push({ path: target, before });
+      out.written.push({ path: target, before, after: text });
     }
     out.decisions[card.path] = Object.fromEntries(applied.map((i) => [i, "accepted"]));
     kept.push(`${card.path} (${applied.length})`);
@@ -95,4 +95,52 @@ export async function reviewHunks(o: { root: string; shown: string; full: string
   const parts = [kept.length ? `kept and applied to the user's folder: ${kept.join(", ")}` : "", dropped.length ? `rejected: ${dropped.join(", ")}` : "", out.conflicts.length ? `not applied, the file changed since: ${[...new Set(out.conflicts.map((c) => c.path))].join(", ")}` : ""].filter(Boolean);
   out.summary = parts.length ? `The user reviewed the build agent's changes (hunks in brackets): ${parts.join("; ")}.` : "";
   return out;
+}
+
+/**
+ * A build helper's pre-write checkpoint: for each file it wrote into the user's folder, the text before its first
+ * write (the pre-task snapshot) and after its last one. Several Accepts on the same run add to it; the first `before`
+ * of a file is kept, so a rollback goes back to the state before the helper touched the folder at all.
+ */
+export type HelperSnapshot = Map<string, { before: string | null; after: string | null }>;
+
+/**
+ * Adds what a review wrote to a helper's checkpoint (call it with every review's `written`).
+ *
+ * @param snap - The run's checkpoint (changed in place).
+ * @param written - The files the review wrote.
+ */
+export function recordPreWrite(snap: HelperSnapshot, written: ReviewOutcome["written"]): void {
+  for (const w of written) {
+    const had = snap.get(w.path);
+    snap.set(w.path, { before: had ? had.before : w.before, after: w.after });
+  }
+}
+
+/**
+ * Rolls a helper's edits back in one step: every file it wrote goes back to its pre-task text (a file it made is
+ * removed). A file edited since the helper wrote it (an editor, the lead agent) is left alone and comes back as a
+ * conflict, so no later work is lost.
+ *
+ * @param snap - The run's checkpoint; restored files leave it (a second call only retries the conflicts).
+ * @returns The files restored (with the helper's text, for the chat's Undo) and those left alone.
+ */
+export async function rollbackSnapshot(snap: HelperSnapshot): Promise<{ restored: Array<{ path: string; before: string | null }>; conflicts: string[] }> {
+  const restored: Array<{ path: string; before: string | null }> = [];
+  const conflicts: string[] = [];
+  for (const [path, s] of snap) {
+    const now = await readFile(path, "utf8").then((t) => t as string | null, () => null);
+    if (now !== s.after) {
+      conflicts.push(path);
+      continue;
+    }
+    if (s.before === null) await rm(path, { force: true });
+    else {
+      await mkdir(dirname(path), { recursive: true });
+      await writeFile(path, s.before, "utf8");
+    }
+    restored.push({ path, before: now });
+    snap.delete(path);
+  }
+  return { restored, conflicts };
 }
