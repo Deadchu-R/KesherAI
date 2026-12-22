@@ -833,15 +833,19 @@ test("three relays: the hub first; a silent hub fails over to Ably on the pair's
   // The hub's socket stays open but hears nothing for 60 s: the next message goes through Ably.
   now += 61_000;
   assert.equal(r.client.status().path, "ably");
+  const onHub = boards(); // not before + 1: the change's own delayed report can have added one more
   await r.board.change("roee", [{ op: "add", title: "Two" }]);
   await r.client.reportBoard();
-  assert.equal(boards(), before + 1);
-  assert.equal(published.length, 1);
-  assert.equal(published[0]!.url, `https://rest.ably.io/channels/${channel}/messages`);
-  const env = JSON.parse(published[0]!.body.data) as SealedEnvelope;
+  // The relay can also carry other kinds, so wait for the board itself.
+  const relayed = () => published.filter((p) => (JSON.parse(p.body.data) as SealedEnvelope).kind === "board");
+  await waitFor(() => relayed().length > 0);
+  assert.equal(boards(), onHub, "nothing more through the silent hub");
+  const sent = relayed().at(-1)!;
+  assert.equal(sent.url, `https://rest.ably.io/channels/${channel}/messages`);
+  const env = JSON.parse(sent.body.data) as SealedEnvelope;
   const body = (await openEnvelope(env, phone.privateKey, pcPub)) as Extract<SealedBody, { type: "board" }>;
   assert.deepEqual(body.items.map((i) => i.title), ["One", "Two"]);
-  assert.equal(r.client.status().relayUse.ably, 2, "a publish counts two messages");
+  await waitFor(() => r.client.status().relayUse.ably === published.length * 2); // a publish counts two messages
 
   // A command from the phone through Ably and the same one through the hub: applied once.
   const applied: string[] = [];

@@ -19,6 +19,25 @@ for (let i = 0; i < process.execArgv.length; i++) if (/(^|[\\/])test-tmp\.mjs$/.
 
 // The real OS temp before the override: anything KesherAI-looking that appears there outside `mine` is a leak (a test that
 // wrote to a fixed temp path, or a child that ignored TMPDIR). The process fails and names the test file.
+// --test-force-exit calls process.exit() while the end of a test file's report may still wait in the async stdout pipe
+// (Linux): that output is lost, so the counts differ from run to run and a failed test's name can vanish. Blocking writes
+// leave nothing behind. Only the runner and its test files: other children keep the normal stdout.
+const isTestFile = !!process.env.NODE_TEST_CONTEXT && /\.test\.[cm]?[jt]sx?$/.test(process.argv[1] ?? "");
+if (isTestFile || process.execArgv.includes("--test")) process.stdout._handle?.setBlocking?.(true);
+
+// A test file that ends early (a process.exit(0) in a test or in the code under test) would pass with its remaining
+// tests never run: only the test runner may end a test file successfully.
+if (isTestFile) {
+  const exit = process.exit.bind(process);
+  process.exit = (code) => {
+    if (Number(code ?? process.exitCode ?? 0) === 0 && !new Error().stack?.split("\n")[2]?.includes("node:internal/test_runner")) {
+      process.stderr.write(`TEST FILE DID NOT FINISH: ${process.argv[1]} called process.exit before all its tests ran\n`);
+      return exit(1);
+    }
+    return exit(code);
+  };
+}
+
 const osTemp = tmpdir();
 const before = listNames(osTemp);
 const mine = mkdtempSync(join(tmpdir(), `kesher-test-${process.pid}-`));
