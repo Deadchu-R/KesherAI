@@ -30,6 +30,8 @@ const rows: Array<{ name: string; c: Partial<PolicyCall>; s?: Partial<PolicySett
   { name: "checkout path: a click is the user's take-over", c: { site: "shop.example", url: "https://shop.example/checkout?step=2", always: true }, action: "takeover", why: "takeover", noAlways: true },
   { name: "the user's own sensitive site asks", c: { site: "portal.mycorp.example" }, s: { mode: "skip", skipAllowed: true, sensitive: ["mycorp.example"] }, action: "ask", why: "sensitive", noAlways: true },
   { name: "blocked site is refused, even reading", c: { site: "ads.tracker.example", action: "read" }, s: { blocked: ["tracker.example"] }, action: "deny", why: "blocked", noAlways: true },
+  { name: "a site off the allowed list is refused, even reading", c: { site: "other.example", action: "read" }, s: { allowed: ["docs.example"] }, action: "deny", why: "blocked", noAlways: true },
+  { name: "a subdomain of an allowed site is not refused", c: { site: "api.docs.example", action: "read" }, s: { allowed: ["docs.example"] }, action: "allow", why: "read", noAlways: false },
   { name: "plan mode refuses acting", c: { plan: true }, action: "deny", why: "plan", noAlways: true },
   { name: "plan mode still reads", c: { plan: true, action: "read" }, action: "allow", why: "read", noAlways: false },
   { name: "JS off is refused", c: { tool: "browser_eval", action: "eval" }, s: { js: "off" }, action: "deny", why: "js", noAlways: true },
