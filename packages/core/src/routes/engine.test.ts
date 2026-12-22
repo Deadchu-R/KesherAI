@@ -98,3 +98,26 @@ test("PUT /api/engines/llamacpp/settings saves kvAuto, passes it to the engine a
     await app.close();
   }
 });
+
+test("PUT /api/engines/llamacpp/settings takes as draft model only a listed model, or none", async () => {
+  const calls: Array<string | undefined> = [];
+  const s = {
+    config: { engines: {} as { draftModel?: string } },
+    saveConfig: async () => undefined,
+    localModels: async () => [{ path: "/m/draft.gguf", name: "draft.gguf", size: 1 }],
+    engine: { status: () => ({ running: false }), setDraftModel: (p: string | undefined) => void calls.push(p) },
+  } as unknown as KesherServices;
+  const app = Fastify();
+  await engineRoutes(app, s);
+  try {
+    const put = (draftModel: unknown) => app.inject({ method: "PUT", url: "/api/engines/llamacpp/settings", payload: { draftModel } });
+    assert.equal((await put("/etc/passwd")).statusCode, 400);
+    assert.equal((await put(5)).statusCode, 400);
+    assert.equal((await put("/m/draft.gguf")).json().draftModel, "/m/draft.gguf");
+    assert.equal((await put(null)).json().draftModel, null);
+    assert.equal(s.config.engines.draftModel, undefined);
+    assert.deepEqual(calls, ["/m/draft.gguf", undefined]);
+  } finally {
+    await app.close();
+  }
+});

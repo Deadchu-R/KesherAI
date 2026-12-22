@@ -202,7 +202,7 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
     return reply.code(202).send(await routerState());
   });
 
-  app.get("/api/engines/llamacpp", async () => ({ ...s.engine.status(), fitTargetMiB: s.config.engines.fitTargetMiB ?? 2048, kvAuto: s.config.engines.kvAuto ?? true, lastModel: s.config.engines.lastModel ? basename(s.config.engines.lastModel) : null }));
+  app.get("/api/engines/llamacpp", async () => ({ ...s.engine.status(), fitTargetMiB: s.config.engines.fitTargetMiB ?? 2048, kvAuto: s.config.engines.kvAuto ?? true, draftModel: s.config.engines.draftModel ?? null, lastModel: s.config.engines.lastModel ? basename(s.config.engines.lastModel) : null }));
 
   /**
    * "Check the graphics card": what KesherAI sees and which engine build it uses, in one place, to read out or
@@ -489,7 +489,7 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
    * How many chats the engine answers at once, and multi-token prediction's guesses ahead (`mtpDraft`: a number,
    * 0 for off, null for llama.cpp's own). A running model is loaded again with them.
    */
-  app.put<{ Body: { parallel?: number; mtpDraft?: number | null; lookup?: boolean | null; ramCache?: boolean | null; kindSlots?: boolean | null; fitTargetMiB?: number | null; kvType?: "f16" | "q8_0" | "q4_0" | null; kvAuto?: boolean | null } }>("/api/engines/llamacpp/settings", async (req, reply) => {
+  app.put<{ Body: { parallel?: number; mtpDraft?: number | null; lookup?: boolean | null; ramCache?: boolean | null; kindSlots?: boolean | null; fitTargetMiB?: number | null; kvType?: "f16" | "q8_0" | "q4_0" | null; kvAuto?: boolean | null; draftModel?: string | null } }>("/api/engines/llamacpp/settings", async (req, reply) => {
     const b = req.body ?? {};
     let reload = false;
     if (b.parallel !== undefined) {
@@ -561,10 +561,19 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
       else s.config.engines.kvAuto = a;
       s.engine.setKvAuto(a);
     }
+    // The small draft model for speculative decoding; null: off. Also from the phone, so only a model KesherAI lists.
+    if (b.draftModel !== undefined) {
+      const d = b.draftModel ?? undefined;
+      if (d !== undefined && !(typeof d === "string" && (await s.localModels?.())?.some((m) => m.path === d))) return reply.code(400).send({ error: "Draft model: one of the local models KesherAI lists, or none." });
+      reload ||= s.config.engines.draftModel !== d;
+      if (d === undefined) delete s.config.engines.draftModel;
+      else s.config.engines.draftModel = d;
+      s.engine.setDraftModel(d);
+    }
     await s.saveConfig();
     const st = s.engine.status();
     if (reload && st.running && st.modelPath) void loadModel(s, st.modelPath, undefined, { kind: "settings" }).catch((err) => s.engine.fail(err));
-    return { ...s.engine.status(), mtpDraft: s.config.engines.mtpDraft ?? null, fitTargetMiB: s.config.engines.fitTargetMiB ?? 2048, kvType: s.config.engines.kvType ?? "q8_0", kvAuto: s.config.engines.kvAuto ?? true };
+    return { ...s.engine.status(), mtpDraft: s.config.engines.mtpDraft ?? null, fitTargetMiB: s.config.engines.fitTargetMiB ?? 2048, kvType: s.config.engines.kvType ?? "q8_0", kvAuto: s.config.engines.kvAuto ?? true, draftModel: s.config.engines.draftModel ?? null };
   });
 
   /** A model's settings with the engine's own arguments added, so a `--temp` there counts as the user's sampling. */

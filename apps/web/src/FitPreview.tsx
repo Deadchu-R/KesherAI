@@ -140,6 +140,31 @@ export function FitMargin() {
   );
 }
 
+/**
+ * "Draft model": a small model of the same family that guesses words ahead for the chat model (speculative
+ * decoding). Only models up to 8 GB are offered. Changing it loads the running model again.
+ */
+export function DraftModelPick() {
+  const [cur, setCur] = useState<string | null>(null);
+  const [models, setModels] = useState<Array<{ path: string; name: string }> | null>(null);
+  useEffect(() => {
+    void api<{ draftModel?: string | null }>("/api/engines/llamacpp").then((r) => setCur(r.draftModel ?? ""), () => undefined);
+    void api<Array<{ path: string; name: string; size: number; gguf: boolean }>>("/api/models/local").then((r) => setModels(r.filter((m) => m.gguf && m.size <= 8 * 1024 ** 3)), () => undefined);
+  }, []);
+  if (cur === null || !models) return null;
+  const set = (v: string) => void api<{ draftModel?: string | null }>("/api/engines/llamacpp/settings", { method: "PUT", body: { draftModel: v || null } }).then((r) => setCur(r.draftModel ?? ""), (e: Error) => toast(e.message));
+  return (
+    <label className="row wrap" title={L("מודל קטן מאותה משפחה (למשל 0.5B) שמנחש מילים מראש ומאיץ את הכתיבה. לא פועל עם תמונות, טמפרטורה מעל 0.8 או תשובות JSON.", "A small model of the same family (e.g. 0.5B) that guesses words ahead to speed up writing. Not used with pictures, temperature above 0.8 or JSON answers.")}>
+      <span>{L("מודל טיוטה (האצה)", "Draft model (speed-up)")}</span>
+      <Select value={cur} onChange={(e) => set(e.target.value)}>
+        <option value="">{L("ללא (ברירת מחדל)", "None (default)")}</option>
+        {cur && !models.some((m) => m.path === cur) && <option value={cur}>{cur.split(/[\\/]/).pop()}</option>}
+        {models.map((m) => <option key={m.path} value={m.path}>{m.name}</option>)}
+      </Select>
+    </label>
+  );
+}
+
 interface CalRow { kv: "f16" | "q8_0" | "q4_0"; depth: number; read?: number; write?: number }
 interface CalState {
   run: { model: string; status: "running" | "done" | "failed" | "stopped"; step: number; steps: number; rows: CalRow[]; advice?: { kv: "f16" | "q8_0" | "q4_0"; why: string; whyHe: string }; error?: string } | null;

@@ -357,3 +357,24 @@ test("kvAutoChoice: own cache-type args, explicit kvType and kvAuto false win", 
 test("kvAutoChoice ignores unknown budgets", () => {
   assert.equal(LlamaEngine.kvAutoChoice({ userArgs: ["-c", "65536"], budgetGb: 0, weightsGb: 8, parallel: 1, fits: false }).kvType, undefined);
 });
+
+test("load: a running server is kept for the same model and settings, started again when a launch setting changed", async () => {
+  const engine = new LlamaEngine({ dir: "/nowhere", port: 1, args: [], parallel: 1 });
+  let starts = 0;
+  const inner = engine as unknown as { loadNow(path: string): Promise<void>; proc: unknown; modelPath: string };
+  inner.loadNow = async (path) => {
+    starts++;
+    inner.proc = { exitCode: null };
+    inner.modelPath = path;
+  };
+  const why = { kind: "settings" } as LoadReason;
+  await engine.load("/m/a.gguf", why);
+  await engine.load("/m/a.gguf", why);
+  assert.equal(starts, 1);
+  engine.setDraftModel("/m/draft.gguf");
+  await engine.load("/m/a.gguf", why);
+  assert.equal(starts, 2);
+  engine.setParallel(3);
+  await engine.load("/m/a.gguf", why);
+  assert.equal(starts, 3);
+});

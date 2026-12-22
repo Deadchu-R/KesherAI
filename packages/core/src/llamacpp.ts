@@ -858,6 +858,16 @@ export class LlamaEngine {
   }
 
   /**
+   * The small draft model for speculative decoding (`engines.draftModel`), used from the next load.
+   *
+   * @param path - The model file; undefined turns it off.
+   */
+  setDraftModel(path: string | undefined): void {
+    if (path === undefined) delete this.opts.draftModel;
+    else this.opts.draftModel = path;
+  }
+
+  /**
    * Turns the automatic context memory step-down on or off (`engines.kvAuto`; unset: on).
    *
    * @param on - False keeps the fixed type.
@@ -1156,7 +1166,9 @@ export class LlamaEngine {
     this.opts.onLoad?.(modelPath);
     // Same model and settings: a load already under way is joined, a running server is kept (no unload/reload churn);
     // a different one waits for the first, so two servers never start at once (the old one is stopped by startOnce).
-    const key = `${modelPath}\0${JSON.stringify(this.argsFor(modelPath))}`;
+    const o = this.opts;
+    const settings = [o.parallel, o.mtpDraft, o.lookup, o.ramCache, o.kindSlots, o.fitTargetMiB, o.kvType, o.kvAuto, o.draftModel];
+    const key = `${modelPath}\0${JSON.stringify([this.argsFor(modelPath), settings])}`;
     const prev = this.loading;
     if (prev?.key === key) return prev.done;
     const done = (async () => {
@@ -1390,7 +1402,7 @@ export class LlamaEngine {
       }
     }
     const vision = args.includes("--mmproj");
-    const fast = speed ? LlamaEngine.speedArgs(args, this.opts.version, { ...(this.opts.lookup !== undefined ? { lookup: this.opts.lookup } : {}), ...(this.opts.kindSlots !== undefined ? { kindSlots: this.opts.kindSlots } : {}), ...(this.opts.ramCache !== undefined ? { ramCache: this.opts.ramCache } : {}), ...(this.opts.draftModel !== undefined ? { draftModel: this.opts.draftModel } : {}), vision, ...LlamaEngine.specHints(args) }) : { args: [], features: [] };
+    const fast = speed ? LlamaEngine.speedArgs(args, this.opts.version, { ...(this.opts.lookup !== undefined ? { lookup: this.opts.lookup } : {}), ...(this.opts.kindSlots !== undefined ? { kindSlots: this.opts.kindSlots } : {}), ...(this.opts.ramCache !== undefined ? { ramCache: this.opts.ramCache } : {}), ...(this.opts.draftModel !== undefined && this.opts.draftModel !== modelPath && existsSync(this.opts.draftModel) ? { draftModel: this.opts.draftModel } : {}), vision, ...LlamaEngine.specHints(args) }) : { args: [], features: [] };
     if (fast.features.length) this.log.push(`KesherAI: speed features on: ${fast.features.join(", ")}.`);
     const plain = args;
     args = [...args, ...fast.args];
