@@ -9,13 +9,13 @@
  *   node tools/test-changed.js --since HEAD~3  # tests for changes in last 3 commits
  *
  * Finds changed source files, matches them to *.test.ts files in the same folder,
- * and runs `node --test` on the matching test files.
+ * and runs `node --test` on the matching test files with the flags of `pnpm test` (read from package.json).
  *
  * Requires git. Falls back to running all tests if git is unavailable.
  */
 
 import { execSync } from "node:child_process";
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, dirname, basename } from "node:path";
 
 // --- helpers ---
@@ -27,6 +27,15 @@ function buildPath() {
   return [bin, process.env.PATH].filter(Boolean).join(sep);
 }
 const execEnv = { ...process.env, PATH: buildPath() };
+
+/**
+ * The command of `pnpm test` without its file patterns, so both run tests the same way (`--conditions=source` above
+ * all: without it the workspace packages resolve to their built `dist`, which may be old or missing).
+ */
+function testCommand() {
+  const script = JSON.parse(readFileSync("package.json", "utf-8")).scripts.test;
+  return script.slice(0, script.indexOf(' "'));
+}
 
 /** Run a shell command and return stdout as a string. */
 function sh(cmd, opts) {
@@ -127,7 +136,7 @@ function main() {
   const gitOk = sh("git rev-parse --is-inside-work-tree 2>/dev/null").trim() === "true";
   if (!gitOk) {
     console.error("Not a git repo (or git not found). Running all tests as fallback.");
-    execSync("tsx --test packages/**/*.test.ts packages/**/**/*.test.ts", {
+    execSync("pnpm test", {
       stdio: "inherit",
       env: execEnv,
       shell: true,
@@ -162,9 +171,8 @@ function main() {
   for (const t of testsToRun) console.log("  " + t);
   console.log();
 
-  // Run tests via tsx --test (tsx handles .ts -> .js module resolution correctly)
   const testFiles = [...testsToRun];
-  const cmd = `tsx --import ./tools/test-tmp.mjs --test --test-force-exit --test-timeout=300000 ${testFiles.map(p => JSON.stringify(p)).join(" ")}`;
+  const cmd = `${testCommand()} ${testFiles.map(p => JSON.stringify(p)).join(" ")}`;
   try {
     execSync(cmd, { stdio: "inherit", env: execEnv, shell: true });
     console.log("\nAll changed-file tests passed.");

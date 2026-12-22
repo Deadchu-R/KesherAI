@@ -60,6 +60,12 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
     return reading;
   };
 
+  // Every timer of these routes, cleared when the server closes: nothing writes into the data folder after that.
+  const timers: NodeJS.Timeout[] = [];
+  let closed = false;
+  const after = (ms: number, run: () => unknown) => timers.push(setTimeout(() => void run(), ms).unref());
+  const every = (ms: number, run: () => unknown) => timers.push(setInterval(() => void run(), ms).unref());
+
   // The daily check: a fresh reading every 6 hours (the first 10 minutes after start); a note only when something
   // needs attention (healthDigest). What was told last is kept, so a restart does not tell it again.
   const toldFile = join(s.paths.root, "pc-health-told.json");
@@ -68,15 +74,15 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
       const told = await readJsonOr<{ at: number; titles: string[] } | null>(toldFile, null, (v): v is { at: number; titles: string[] } => isRecord(v) && typeof v.at === "number" && Array.isArray(v.titles));
       const r = await read(true);
       const note = healthDigest(healthItems(r, false), told ?? undefined);
-      if (!note) return;
+      if (!note || closed) return;
       await s.notifier.send({ title: note.title, body: note.body, path: "#/health", tags: ["computer"] });
       await writeJsonAtomic(toldFile, { at: Date.now(), titles: note.titles });
     } catch {
       /* the next check tries again */
     }
   };
-  setTimeout(() => void check(), 10 * 60_000).unref();
-  setInterval(() => void check(), 6 * 3_600_000).unref();
+  after(10 * 60_000, check);
+  every(6 * 3_600_000, check);
 
   // "What's big on C" (big-folders.ts): the largest folders in the places that fill the system drive, scanned in the
   // background (at most 4 min, one at a time), the last two kept on disk so "growing fast" survives a restart.
@@ -101,7 +107,7 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
       const cur = await runHeavy({ kind: "bigFolders", roots, ...(process.platform === "win32" ? { maxMs: 600_000 } : {}) }, { onProgress: (p) => (progress = { ...(p as ScanProgress), startedAt }) }); // low-priority child process (heavy-jobs.ts)
       const system = await readSystemDisk().catch(() => undefined);
       scans = { last: cur, ...(had.last ? { prev: had.last } : {}), ...((system ?? had.system) ? { system: (system ?? had.system)! } : {}) };
-      await writeJsonAtomic(scanFile, scans);
+      if (!closed) await writeJsonAtomic(scanFile, scans);
     })()
       .catch(() => undefined)
       .finally(() => {
@@ -136,13 +142,16 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
       /* the next sample tries again */
     }
   };
-  setTimeout(() => void sampleFree(), 5_000).unref();
-  setInterval(() => void sampleFree(), 10 * 60_000).unref();
+  // A sample already under way is awaited on close (its write must not land after it).
+  let sampling: Promise<void> | undefined;
+  const sample = () => (sampling = sampleFree());
+  after(5_000, sample);
+  every(10 * 60_000, sample);
   // Every 6 hours (first one 15 minutes after start), so "growing fast" has two scans to compare.
   // The timed scans wait while a game runs (game-signal.ts); a scan the user asks for does not.
-  const timedScan = () => void waitForNoGame(() => s.gameSignal).then(scanDisk);
-  setTimeout(timedScan, 15 * 60_000).unref();
-  setInterval(timedScan, 6 * 3_600_000).unref();
+  const timedScan = () => waitForNoGame(() => s.gameSignal).then(() => (closed ? undefined : scanDisk()));
+  after(15 * 60_000, timedScan);
+  every(6 * 3_600_000, timedScan);
 
   // The system drive almost full (under 30 GB): the phone is told, at most every 12 hours, every 15 minutes checked
   // (drive C went from fine to 0 bytes in a few days, 2026-12).
@@ -161,8 +170,13 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
       /* the next check tries again */
     }
   };
-  setTimeout(() => void checkLowDisk(), 60_000).unref();
-  setInterval(() => void checkLowDisk(), 15 * 60_000).unref();
+  after(60_000, checkLowDisk);
+  every(15 * 60_000, checkLowDisk);
+  app.addHook("onClose", async () => {
+    closed = true;
+    for (const t of timers) clearTimeout(t); // clears intervals too
+    await sampling;
+  });
 
   // The programs on the graphics card (NVIDIA only; empty elsewhere).
   const gpuApps = () =>

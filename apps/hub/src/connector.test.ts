@@ -230,6 +230,31 @@ test("tokens: two refreshes with the same token at once give one new token pair,
   assert.equal((await rpc(hub, String(won.data.access_token), "ping")).status, 200, "the answer that won is the live one");
 });
 
+test("tokens: of two refreshes at once, one that hashes after the other rotated does not end the connection; an old token sent twice at once does", async (t) => {
+  const { hub, store } = setup();
+  const c = await connect(hub);
+  const body = form({ grant_type: "refresh_token", refresh_token: c.refresh, client_id: c.clientId });
+  // The second request's first hash is held until the first request answered (what a busy machine can do).
+  const digest = crypto.subtle.digest.bind(crypto.subtle);
+  let release = (): void => {};
+  const held = new Promise<void>((r) => (release = r));
+  let seen = 0;
+  const mock = t.mock.method(crypto.subtle, "digest", async (...args: Parameters<typeof digest>) => {
+    if (new TextDecoder().decode(args[1] as Uint8Array) === c.refresh && ++seen === 2) await held;
+    return digest(...args);
+  });
+  const both = [call(hub, "POST", "/oauth/token", body), call(hub, "POST", "/oauth/token", body)];
+  const first = await Promise.race(both);
+  release();
+  assert.deepEqual((await Promise.all(both)).map((r) => r.status).sort(), [200, 400]);
+  assert.equal(first.status, 200);
+  assert.equal(store.grants().length, 1, "the connection lives on");
+  mock.mock.restore();
+  // Now it is an old token: sent again, even twice at once, it ends the connection.
+  await Promise.all([call(hub, "POST", "/oauth/token", body), call(hub, "POST", "/oauth/token", body)]);
+  assert.equal(store.grants().length, 0);
+});
+
 test("/mcp: one caller is limited before any token lookup (scan 169)", async () => {
   const { hub } = setup();
   const bad = { body: "{}", headers: { authorization: "Bearer kc_wrong", "content-type": "application/json" } };

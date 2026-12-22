@@ -291,8 +291,19 @@ export interface ConnectionView {
   audience: Audience;
 }
 
+/** The requests holding one refresh token at the same moment. */
+interface Flight {
+  /** How many have not answered yet. */
+  open: number;
+  /** One of them rotated the token. */
+  rotated: boolean;
+}
+
 /** The connector's authorization server. One lives in the {@link Hub}. */
 export class ConnectorAuth {
+  /** Refresh requests under way, by the token they sent (in memory only, gone when the last one answers). */
+  private readonly refreshing = new Map<string, Flight>();
+
   /**
    * @param store - The hub's storage.
    * @param now - The clock.
@@ -455,22 +466,37 @@ export class ConnectorAuth {
     if (grantType === "refresh_token") {
       const refresh = form.get("refresh_token") ?? "";
       if (!refresh.startsWith("kr_") || refresh.length > 100) return oerr(400, "invalid_grant", "Unknown refresh token.");
-      const hash = await sha256Hex(refresh);
-      const g = this.store.grantByRefresh(hash);
-      const t = this.now();
-      if (!g || g.refreshExpiresAt <= t) return oerr(400, "invalid_grant", "Unknown or expired refresh token.");
-      if (g.clientId !== clientId) return oerr(400, "invalid_grant", "The token was issued to another client.");
-      const target = form.get("resource");
-      if (target && (grantAudience(g) === "hub" ? target !== resource : !geminiTargetOk(target, resource))) return oerr(400, "invalid_target", "The resource is not this connection's.");
-      if (g.refreshHash !== hash) {
-        // An old refresh token came back: someone else may hold it. The whole connection ends (OAuth 2.1 §4.3.1).
-        this.store.deleteGrant(g.id);
-        this.audit("mcp-refresh-reused", g.id);
-        return oerr(400, "invalid_grant", "This refresh token was already used; connect again.");
+      // Before anything awaits: the requests that hold this token at the same time are noted together.
+      const flight = this.refreshing.get(refresh) ?? { open: 0, rotated: false };
+      this.refreshing.set(refresh, flight);
+      flight.open++;
+      try {
+        return await this.refreshTokens(form, clientId, refresh, resource, flight);
+      } finally {
+        if (--flight.open === 0) this.refreshing.delete(refresh);
       }
-      return (await this.issue(g, g.refreshHash, grantAudience(g) === "gemini" ? refresh : undefined)) ?? oerr(400, "invalid_grant", "This refresh token was just used; use the newest one.");
     }
     return oerr(400, "unsupported_grant_type", "Only authorization_code and refresh_token.");
+  }
+
+  /** The refresh token grant of {@link ConnectorAuth.token}; `flight` is shared by the requests sent at once. */
+  private async refreshTokens(form: URLSearchParams, clientId: string, refresh: string, resource: string, flight: Flight): Promise<TokenAnswer | OauthError> {
+    const hash = await sha256Hex(refresh);
+    const g = this.store.grantByRefresh(hash);
+    const t = this.now();
+    if (!g || g.refreshExpiresAt <= t) return oerr(400, "invalid_grant", "Unknown or expired refresh token.");
+    if (g.clientId !== clientId) return oerr(400, "invalid_grant", "The token was issued to another client.");
+    const target = form.get("resource");
+    if (target && (grantAudience(g) === "hub" ? target !== resource : !geminiTargetOk(target, resource))) return oerr(400, "invalid_target", "The resource is not this connection's.");
+    if (g.refreshHash !== hash) {
+      // A request sent together with this one rotated it while this one was still hashing: not a reuse.
+      if (flight.rotated) return oerr(400, "invalid_grant", "This refresh token was just used; use the newest one.");
+      // An old refresh token came back: someone else may hold it. The whole connection ends (OAuth 2.1 §4.3.1).
+      this.store.deleteGrant(g.id);
+      this.audit("mcp-refresh-reused", g.id);
+      return oerr(400, "invalid_grant", "This refresh token was already used; connect again.");
+    }
+    return (await this.issue(g, g.refreshHash, grantAudience(g) === "gemini" ? refresh : undefined, flight)) ?? oerr(400, "invalid_grant", "This refresh token was just used; use the newest one.");
   }
 
   /**
@@ -482,7 +508,7 @@ export class ConnectorAuth {
    *   live token pairs (security scan 169).
    * @returns The tokens, or undefined when the connection changed meanwhile.
    */
-  private async issue(g: Pick<OauthGrantRow, "id" | "clientId" | "name" | "createdAt" | "lastUsed" | "scope">, prev: string | undefined, keep?: string): Promise<TokenAnswer | undefined> {
+  private async issue(g: Pick<OauthGrantRow, "id" | "clientId" | "name" | "createdAt" | "lastUsed" | "scope">, prev: string | undefined, keep?: string, flight?: Flight): Promise<TokenAnswer | undefined> {
     const access = `kc_${randomB64url(32)}`;
     // Google's account linking breaks when the refresh token rotates ("Persistent Linking"): a Gemini connection
     // keeps the refresh token it sent (`keep`) and only gets a new access token and a later expiry.
@@ -497,6 +523,7 @@ export class ConnectorAuth {
     const t = this.now();
     const refreshExpiresAt = Math.min(t + CONNECTOR.refresh, g.createdAt + CONNECTOR.grantMax);
     this.store.putGrant({ ...g, accessHash, accessExpiresAt: t + CONNECTOR.access, refreshHash, ...(prev ? { prevRefreshHash: prev } : {}), refreshExpiresAt });
+    if (flight && !keep) flight.rotated = true;
     return { access_token: access, token_type: "Bearer", expires_in: Math.floor(CONNECTOR.access / 1000), refresh_token: refresh, scope: g.scope ?? CONNECTOR.scope };
   }
 
