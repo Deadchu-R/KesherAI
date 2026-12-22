@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { groupWaits, inboxMembers } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { PHONE_HIGH_RISK_REFUSED, phoneApproveBlocked } from "../approval-broker.js";
 import { isLocalRequest } from "../auth.js";
@@ -47,6 +48,12 @@ export async function inboxRoutes(app: FastifyInstance, s: KesherServices): Prom
 
   /** Everything waiting for the user's approval, in every conversation and the self-work run. */
   app.get("/api/approvals", async () => approvals());
+
+  /** "Who waits on whom": what waits for the user first, then each agent's line (shared inbox-waits.ts). */
+  app.get("/api/inbox/waits", async () => groupWaits({ approvals: await approvals(), questions: s.conversations.pendingQuestions(), tasks: (await s.taskInbox?.list()) ?? [] }));
+
+  /** The task inbox's executors with their state (shared inbox-members.ts). */
+  app.get("/api/inbox/members", async () => inboxMembers((await s.taskInbox?.list()) ?? [], s.taskInbox?.limitsView() ?? []));
 
   /** The notifications page: approvals and the last notifications (newest first; bodies as they were sent). */
   app.get("/api/inbox", async () => ({

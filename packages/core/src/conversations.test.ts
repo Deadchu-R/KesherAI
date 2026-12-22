@@ -334,6 +334,10 @@ test("the notifications page lists what waits for approval and answers it; bad a
     const p = inbox.approvals[0]!;
     assert.equal(p.kind, "chat");
     assert.ok(Array.isArray(inbox.notes));
+    // The who-waits list is built from the same approvals, with the inbox's executors beside it.
+    const waits = (await app.inject({ method: "GET", url: "/api/inbox/waits" })).json() as Array<{ who: string; what: string; link: string }>;
+    assert.deepEqual(waits.map((w) => [w.who, w.what, w.link]), [["roee", "approval", `#/c/${c.id}`]]);
+    assert.ok(((await app.inject({ method: "GET", url: "/api/inbox/members" })).json() as Array<{ id: string }>).some((m) => m.id === "claude"));
     assert.equal((await app.inject({ method: "POST", url: "/api/inbox/answer", payload: { kind: "chat", conversationId: c.id, requestId: "../../x" } })).statusCode, 400);
     assert.equal((await app.inject({ method: "POST", url: "/api/inbox/answer", payload: { kind: "chat", conversationId: "nope", requestId: p.requestId, decision: "allow" } })).statusCode, 404);
     assert.equal((await app.inject({ method: "POST", url: "/api/inbox/answer", payload: { kind: "chat", conversationId: c.id, requestId: p.requestId, decision: "deny" } })).statusCode, 200);

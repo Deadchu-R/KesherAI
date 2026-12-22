@@ -2581,6 +2581,24 @@ export class ConversationManager {
   }
 
   /**
+   * The questions (`ask_user`, folder-access and sign-in cards) waiting for the user, in every open conversation.
+   *
+   * @returns Oldest first.
+   */
+  pendingQuestions(): Array<{ conversationId: string; title: string; at: string }> {
+    const titles = new Map(this.deps.library.listConversations().map((c) => [c.id, c.title]));
+    const out: Array<{ conversationId: string; title: string; at: string }> = [];
+    for (const [id, s] of this.sessions) {
+      const pending = new Set(s.info().pendingQuestions);
+      if (!pending.size) continue;
+      for (const e of s.events) {
+        if (e.type === "question" && pending.has(e.questionId)) out.push({ conversationId: id, title: titles.get(id) ?? "", at: e.at });
+      }
+    }
+    return out.sort((a, b) => a.at.localeCompare(b.at));
+  }
+
+  /**
    * Browser and computer actions waiting for the user, whole (the phone's live view draws approval card v2 from them).
    *
    * @returns Oldest first, each with its conversation and title.

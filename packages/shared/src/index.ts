@@ -29,6 +29,7 @@ export * from "./agent.js";
 export * from "./agent-label.js";
 export * from "./agent-mention.js";
 export * from "./inbox-members.js";
+export * from "./inbox-waits.js";
 export * from "./task-assign.js";
 export * from "./runs.js";
 export * from "./engine-specialists.js";

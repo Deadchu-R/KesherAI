@@ -1,0 +1,34 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { groupWaits, waitsSummary, type WaitTaskLike } from "./inbox-waits.js";
+
+const task = (id: string, status: string, runBy: string, extra: Partial<WaitTaskLike> = {}): WaitTaskLike => ({ id, title: id, status, runBy, ...extra });
+
+test("the user's waits come first, oldest first, then each agent's line", () => {
+  const items = groupWaits({
+    approvals: [{ conversationId: "c1", title: "chat", at: new Date(500).toISOString(), kind: "chat" }, { conversationId: "w1", title: "self", at: new Date(100).toISOString(), kind: "self-work" }],
+    questions: [{ conversationId: "c2", title: "ask", at: new Date(300).toISOString() }],
+    tasks: [
+      task("run", "running", "claude", { addedAt: 20 }),
+      task("line", "queued", "claude", { addedAt: 10 }),
+      task("part", "partial", "codex", { updatedAt: 200 }),
+      task("merged", "partial", "codex", { merged: "abc" }),
+      task("go", "waiting", "local", { runAsk: { until: 5000 }, updatedAt: 400 }),
+      task("over", "done", "claude"),
+    ],
+  }, 1000);
+  assert.deepEqual(items.map((i) => [i.who, i.what, i.link]), [
+    ["roee", "approval", "#/inbox"],
+    ["roee", "review", "#/task-inbox/part"],
+    ["roee", "question", "#/c/c2"],
+    ["roee", "task", "#/task-inbox/go"],
+    ["roee", "approval", "#/c/c1"],
+    ["claude", "task", "#/task-inbox/line"],
+    ["claude", "task", "#/task-inbox/run"],
+  ]);
+  assert.equal(waitsSummary(items), "5 wait on you, Claude Code has 2 in line");
+});
+
+test("an empty list says nothing waits", () => {
+  assert.equal(waitsSummary(groupWaits({})), "Nothing waits on you");
+});
