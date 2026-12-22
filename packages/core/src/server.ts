@@ -1095,7 +1095,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // The watch's status line for the Wear OS Tile and complication: sent to the phone app when it changes.
   services.watchStatus = new WatchStatusPush({
     tasks: async () => (await taskInbox.list()).filter((t) => t.status === "running" || t.status === "needs-approval").length,
-    approvals: () => services.conversations.pendingApprovals().length,
+    // A task that enters waiting-for-approval changes this count, so the watch's Tile and complication refresh on the note's poke.
+    approvals: async () => services.conversations.pendingApprovals().length + (await taskInbox.list()).filter((t) => t.status === "needs-approval").length,
     autonomousHours: () => config.taskInbox.autonomousHours,
     quietHours: () => config.notifications.quietHours,
     send: (status) => notifier.sendStatus(status),
