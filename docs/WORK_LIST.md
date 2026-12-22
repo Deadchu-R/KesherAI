@@ -1,5 +1,7 @@
 # Work list (Roee and Claude)
 
+CD-11 Ghost diff in Monaco (partly done): `MonacoEditor.tsx` draws the "next edit" as struck-through deleted lines plus a view zone for added lines; Tab applies it as one undo step (`editRange` in `next-edit.ts`, tested), Esc dismisses; the view jumps to a distant edit. Left: auto-ask with the adaptive debounce (`ghostDelay`: 250 ms after a delimiter, 400 ms otherwise; written and tested, not yet wired to typing), and the Playwright check on the code page.
+
 Full backlog: see the 'Backlog' sections at the end. Categories: one numbered list, in "Order of work by whole categories".
 
 The running list of what is being worked on, what is next and what waits on Roee. Claude keeps it up to date after

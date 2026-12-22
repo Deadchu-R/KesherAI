@@ -2064,6 +2064,10 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 /* The script's code editor (VS Code's) with its checks and the AI bubble. */
 .script-code-wrap { position: relative; display: flex; flex-direction: column; gap: var(--sp-2); }
 .script-code-bar { gap: 10px; align-items: center; }
+/* Ghost edit in the code editor: removed lines struck through, added lines in grey. */
+.kesher-ghost-del { background: rgba(255, 80, 80, 0.14); }
+.kesher-ghost-del-text { text-decoration: line-through; opacity: 0.7; }
+.kesher-ghost-add { background: rgba(80, 200, 120, 0.14); color: #7fbf8f; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 13px; white-space: pre; padding-inline-start: 64px; opacity: 0.85; }
 .code-editor { height: min(70dvh, 760px); min-height: 320px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border, #2c2d33); }
 .fs-box.fs-on .code-editor { height: calc(100dvh - 120px); }
 .code-problems { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; max-height: 160px; overflow: auto; }

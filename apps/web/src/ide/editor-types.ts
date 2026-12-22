@@ -21,6 +21,9 @@ export interface EditorProps {
   /** Shows "Go to definition" in the toolbar; called with the word at the cursor. */
   onDefinition?: (word: string) => void;
   /** A language server for this file (Rider-like help): its WebSocket, the project folder and the file's full path. */
+  /** A suggested edit drawn in the text (desktop engine): removed lines struck through, added lines in grey; Tab applies, Esc dismisses. */
+  ghost?: { startLine: number; endLine: number; text: string };
+  onGhostDone?: (applied: boolean) => void;
   lsp?: { url: string; root: string; file: string; onStatus?: (s: string) => void };
 }
 
