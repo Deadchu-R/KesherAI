@@ -1,0 +1,194 @@
+{
+  "group": "מערכת עיצוב · Design system",
+  "now": "2026-12-10T23:25:00+02:00",
+  "boards": [
+    {
+      "id": "RowsComponentsHe",
+      "title": "מערכת שורות: CardHead עם אייקון ומצב, StatusRow עם פעולה, SwitchRow עם ברירת מחדל, WarnBox; הכל בטוקנים של צבע וטקסט",
+      "titleEn": "Rows system: CardHead with icon and state, StatusRow with action, SwitchRow with default, WarnBox; all in colour + text tokens",
+      "route": "#/design/rows",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 980, "phone": 1420 },
+      "fullPage": false,
+      "steps": [
+        { "wait": ".rows-showcase" }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/design/rows",
+          "method": "GET",
+          "json": {
+            "locale": "he",
+            "cards": [
+              {
+                "icon": "cpu",
+                "title": "מודלים בזיכרון",
+                "state": "3 פעילים",
+                "tone": "good",
+                "rows": [
+                  {
+                    "kind": "status",
+                    "icon": "box",
+                    "name": "qwen3.6-27b-q4",
+                    "detail": "נטען לפני 12 דקות · שיחה",
+                    "state": "פעיל",
+                    "tone": "good",
+                    "value": "4.2 GB"
+                  },
+                  {
+                    "kind": "status",
+                    "icon": "image",
+                    "name": "Qwen-Image-2512-Q4_K_M",
+                    "detail": "ממתין לבקשה",
+                    "state": "ממתין",
+                    "tone": "muted",
+                    "value": "3.1 GB",
+                    "action": { "label": "פרוק", "busyLabel": "פורק…", "danger": true }
+                  },
+                  {
+                    "kind": "status",
+                    "icon": "music",
+                    "name": "ACE-Step-1.5",
+                    "detail": "שגיאת VRAM",
+                    "state": "נכשל",
+                    "tone": "bad",
+                    "action": { "label": "נסה שוב", "busyLabel": "טוען…" }
+                  }
+                ]
+              },
+              {
+                "icon": "bell",
+                "title": "התראות",
+                "state": "2 ממתינות",
+                "tone": "warn",
+                "rows": [
+                  {
+                    "kind": "switch",
+                    "label": "התראות שולחן עבודה",
+                    "hint": "הודעה מקומית כשעבודה ארוכה מסתיימת",
+                    "checked": true,
+                    "defaultChecked": true
+                  },
+                  {
+                    "kind": "switch",
+                    "label": "התראות המתנה",
+                    "hint": "סמן כשסוכן מחכה לאישור או לתשובה",
+                    "checked": false,
+                    "defaultChecked": false
+                  },
+                  {
+                    "kind": "switch",
+                    "label": "כלול טקסט בהתראה",
+                    "hint": "הוסף את תחילת התשובה להודעה",
+                    "checked": true,
+                    "disabled": true
+                  }
+                ],
+                "warn": {
+                  "tone": "warn",
+                  "icon": "bell",
+                  "text": "התראות טלפון כבויות; רק המחשב יצלצל."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "RowsComponentsEn",
+      "title": "Rows system: CardHead with icon and state, StatusRow with action, SwitchRow with default label, WarnBox; shared primitives for every list screen",
+      "titleEn": "Rows system in English: same components, LTR values, \"on/off (default)\" labels, danger action styling",
+      "route": "#/design/rows",
+      "viewports": ["desktop", "phone"],
+      "locale": "en",
+      "height": { "desktop": 980, "phone": 1420 },
+      "fullPage": false,
+      "steps": [
+        { "wait": ".rows-showcase" }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/design/rows",
+          "method": "GET",
+          "json": {
+            "locale": "en",
+            "cards": [
+              {
+                "icon": "cpu",
+                "title": "Models in memory",
+                "state": "3 active",
+                "tone": "good",
+                "rows": [
+                  {
+                    "kind": "status",
+                    "icon": "box",
+                    "name": "qwen3.6-27b-q4",
+                    "detail": "Loaded 12 min ago · chat",
+                    "state": "Running",
+                    "tone": "good",
+                    "value": "4.2 GB"
+                  },
+                  {
+                    "kind": "status",
+                    "icon": "image",
+                    "name": "Qwen-Image-2512-Q4_K_M",
+                    "detail": "Waiting for a request",
+                    "state": "Idle",
+                    "tone": "muted",
+                    "value": "3.1 GB",
+                    "action": { "label": "Unload", "busyLabel": "Unloading…", "danger": true }
+                  },
+                  {
+                    "kind": "status",
+                    "icon": "music",
+                    "name": "ACE-Step-1.5",
+                    "detail": "VRAM error",
+                    "state": "Failed",
+                    "tone": "bad",
+                    "action": { "label": "Retry", "busyLabel": "Loading…" }
+                  }
+                ]
+              },
+              {
+                "icon": "bell",
+                "title": "Notifications",
+                "state": "2 pending",
+                "tone": "warn",
+                "rows": [
+                  {
+                    "kind": "switch",
+                    "label": "Desktop notifications",
+                    "hint": "A local alert when long work finishes",
+                    "checked": true,
+                    "defaultChecked": true
+                  },
+                  {
+                    "kind": "switch",
+                    "label": "Waiting alerts",
+                    "hint": "Tell when an agent waits for approval or answer",
+                    "checked": false,
+                    "defaultChecked": false
+                  },
+                  {
+                    "kind": "switch",
+                    "label": "Include text in notification",
+                    "hint": "Put the start of the answer in the message",
+                    "checked": true,
+                    "disabled": true
+                  }
+                ],
+                "warn": {
+                  "tone": "warn",
+                  "icon": "bell",
+                  "text": "Phone notifications are off; only this PC will chime."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
