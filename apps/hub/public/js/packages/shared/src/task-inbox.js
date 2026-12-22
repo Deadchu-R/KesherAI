@@ -145,9 +145,33 @@ export const RELAY_PROVIDERS = [
         id: "ghostcli",
         name: "GhostCLI",
         allowed: (id) => /^ghostcli\/[\w./:-]+$/.test(id),
-        pick: (l) => l.filter((m) => m.startsWith("ghostcli/") && isTextModelId(m) && !/haiku|mini|nano|flash/i.test(m)).sort((a, b) => relayRank(a) - relayRank(b)).slice(0, 3),
+        // The best three, and Astra beside them (Roee, 22.12): it ranks last, but must be listed to be picked and compared.
+        pick: (l) => {
+            const all = l.filter((m) => m.startsWith("ghostcli/") && isTextModelId(m) && !/haiku|mini|nano|flash/i.test(m)).sort((a, b) => relayRank(a) - relayRank(b));
+            return all.filter((m, i) => i < 3 || /astra/i.test(m));
+        },
     },
 ];
+/**
+ * The relay model a typed name means: the full id, the name without `ghostcli/`, or the only listed model that has all
+ * the name's parts ("astra-6.3" for `ghostcli/gpt-6.3-astra`).
+ *
+ * @param want - What was typed.
+ * @param listed - The model ids the relay lists now.
+ * @returns The full model id, or undefined when none or several match.
+ */
+export function matchRelayModel(want, listed) {
+    const w = want.trim().toLowerCase().replace(/^ghostcli\//, "");
+    if (!w)
+        return undefined;
+    const bare = listed.map((id) => ({ id, name: id.toLowerCase().replace(/^ghostcli\//, "") }));
+    const exact = bare.find((m) => m.name === w) ?? bare.find((m) => m.name.endsWith(`/${w}`));
+    if (exact)
+        return exact.id;
+    const parts = w.split(/[^a-z0-9]+/).filter(Boolean);
+    const hits = bare.filter((m) => parts.every((part) => m.name.split(/[^a-z0-9]+/).includes(part)));
+    return parts.length && hits.length === 1 ? hits[0].id : undefined;
+}
 /** The relay a model id belongs to. */
 export const relayProviderOf = (id) => RELAY_PROVIDERS.find((p) => p.allowed(id));
 /**
