@@ -143,11 +143,11 @@
   const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
 
   /** Texts, the music's start, the ducking points and the markers as one copy: undo gives them back after a trim or a ripple delete moved them. */
-  const overlaySnap = () => ({ t: JSON.parse(JSON.stringify(texts)), m: music ? music.start : null, k: duckKeys.map((k) => ({ ...k })), mk: markers.map((m) => ({ ...m })) });
+  const overlaySnap = () => ({ t: JSON.parse(JSON.stringify(texts)), m: music ? music.start : null, mc: music?.cuts, k: duckKeys.map((k) => ({ ...k })), mk: markers.map((m) => ({ ...m })) });
   /** Puts a copy made by {@link overlaySnap} back (the copy itself is not kept, so it can be used again). */
   function overlaysRestore(o) {
     texts = JSON.parse(JSON.stringify(o.t));
-    if (music && o.m !== null) music.start = o.m;
+    if (music && o.m !== null) { music.start = o.m; music.cuts = o.mc; }
     duckKeys = o.k.map((k) => ({ ...k }));
     markers = o.mk.map((m) => ({ ...m }));
     if (chosenText !== null && !texts.some((x) => x.id === chosenText)) { chosenText = null; showTextTools(); }
@@ -188,7 +188,11 @@
     overlaysRestore(base);
     const moved = K.moveSpans(texts, ch);
     texts = texts.map((x, j) => moved[j]).filter(Boolean);
-    if (music) music.start = Math.min(K.mapTime(music.start, ch), Math.max(0, total() - 0.5));
+    if (music) {
+      // A deleted range under the music takes that stretch of the music with it (not a trim drag).
+      if (ch.cutsMusic) music.cuts = K.cutMusic(music.cuts, music.start, music.duration, ch.lo, ch.hi);
+      music.start = Math.min(K.mapTime(music.start, ch), Math.max(0, total() - 0.5));
+    }
     duckKeys = duckKeys.map((k) => ({ ...k, t: K.mapTime(k.t, ch) })).filter((k, j, a) => !a.slice(j + 1).some((n) => n.t === k.t));
     if (chosenText !== null && !texts.some((x) => x.id === chosenText)) { chosenText = null; showTextTools(); }
     markers = K.moveMarkers(markers, ch);
@@ -438,8 +442,8 @@
       const m = musicSettings();
       d.className = "clip mus";
       d.style.left = `${music.start * zoom}px`;
-      d.style.width = `${Math.max(4, Math.min(music.duration, total() - music.start) * zoom - 2)}px`;
-      d.textContent = `🎵 ${music.name} · ${Math.round(m.volume * 100)}%${m.duck ? " · ⇣" : ""}`;
+      d.style.width = `${Math.max(4, Math.min(window.KTimeline.musicLength(music.cuts, music.duration), total() - music.start) * zoom - 2)}px`;
+      d.textContent = `🎵 ${music.name}${music.cuts?.length ? " ✂" : ""} · ${Math.round(m.volume * 100)}%${m.duck ? " · ⇣" : ""}`;
       d.title = T("musicDrag", "Drag: where the music starts");
       d.onpointerdown = (e) => {
         e.stopPropagation();
@@ -923,8 +927,9 @@
     if (!music) return;
     const rel = t - music.start;
     musicAudio.volume = musicLevel(t);
-    if (rel < 0 || rel > musicAudio.duration) { musicAudio.pause(); return; }
-    if (Math.abs(musicAudio.currentTime - rel) > 0.3) musicAudio.currentTime = rel;
+    const at = window.KTimeline.musicSource(music.cuts, rel);
+    if (rel < 0 || at > musicAudio.duration) { musicAudio.pause(); return; }
+    if (Math.abs(musicAudio.currentTime - at) > (music.cuts?.length ? 0.15 : 0.3)) musicAudio.currentTime = at;
     if (playing && musicAudio.paused) musicAudio.play().catch(() => undefined);
     if (!playing) musicAudio.pause();
   }
@@ -1674,7 +1679,7 @@
     const baseO = overlaySnap();
     remember($("ovOn").checked);
     clips = r.clips;
-    moveOverlays(baseO, { kind: "gap", lo: Math.min(rangeA, rangeB), hi: Math.max(rangeA, rangeB) });
+    moveOverlays(baseO, { kind: "gap", cutsMusic: true, lo: Math.min(rangeA, rangeB), hi: Math.max(rangeA, rangeB) });
     for (const c of clips) for (const [n, p] of Object.entries(window.KKeyframes.PROPS)) if (c[n]?.length) c[n] = window.KKeyframes.clean(c[n], p.min, p.max);
     now = Math.min(Math.min(rangeA, rangeB), Math.max(0, total() - 0.01));
     rangeA = rangeB = null;
@@ -2300,7 +2305,7 @@
     busy(T("cutting", "Cutting on your computer… (FFmpeg)"));
     try {
       const withCaptions = parts.length > 0 && $("withCaptions").checked;
-      const r = await kesher.call("video.cut", { ...cutPlan(), ...(await textPlan()), send, text, ...(withCaptions ? { captions: captions(), burn: $("burnCaptions").checked, ...($("burnCaptions").checked && captionLook() ? { captionStyle: captionLook() } : {}) } : {}), ...($("shape").value ? { shape: $("shape").value } : {}), ...($("trans").value === "dip" ? { fade: Number($("transSec").value) } : $("trans").value ? { transition: { kind: $("trans").value, seconds: Number($("transSec").value) } } : {}), ...($("outSize").value ? { size: Number($("outSize").value) } : {}), quality: $("outQuality").value, ...(music ? { music: { path: music.path, start: music.start, ...musicSettings() } } : {}), ...(markers.length && $("chaptersOn").checked ? { chapters: markers.map((m) => ({ t: m.t, label: m.label })) } : {}) });
+      const r = await kesher.call("video.cut", { ...cutPlan(), ...(await textPlan()), send, text, ...(withCaptions ? { captions: captions(), burn: $("burnCaptions").checked, ...($("burnCaptions").checked && captionLook() ? { captionStyle: captionLook() } : {}) } : {}), ...($("shape").value ? { shape: $("shape").value } : {}), ...($("trans").value === "dip" ? { fade: Number($("transSec").value) } : $("trans").value ? { transition: { kind: $("trans").value, seconds: Number($("transSec").value) } } : {}), ...($("outSize").value ? { size: Number($("outSize").value) } : {}), quality: $("outQuality").value, ...(music ? { music: { path: music.path, start: music.start, ...(music.cuts?.length ? { cuts: music.cuts } : {}), ...musicSettings() } } : {}), ...(markers.length && $("chaptersOn").checked ? { chapters: markers.map((m) => ({ t: m.t, label: m.label })) } : {}) });
       if (saveAs) {
         // "Save as…": the cut copied out where the person chooses (on a phone: Downloads).
         const bytes = await kesher.call("media.bytes", { id: `chat:${r.path}` });

@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { cleanMusicCuts } from "./video-timeline.js";
 import { MEDIA_TRANSITIONS } from "@kesher/shared";
 import { dirname } from "node:path";
 import { ffInput } from "./ffmpeg-input.js";
@@ -231,6 +232,8 @@ export interface MusicTrack {
   file: string;
   /** Where it starts in the cut video, in seconds. */
   start: number;
+  /** Stretches of the file left out ([from, to] in its seconds): what was under a deleted range of the edit. */
+  cuts?: ReadonlyArray<readonly [number, number]>;
   /** 0…1.5 (1 = as recorded). */
   volume: number;
   fadeIn: number;
@@ -261,7 +264,10 @@ export function musicGraph(m: MusicTrack, input: number, total: number, voice?: 
   const start = n(m.start, 0, total), len = Math.max(0.1, total - start);
   const fi = n(m.fadeIn, 0, len / 2), fo = n(m.fadeOut, 0, len / 2), vol = n(m.volume, 0, 1.5);
   const ms = Math.round(start * 1000);
-  let g = `[${input}:a]atrim=0:${len.toFixed(3)},asetpts=PTS-STARTPTS,volume=${vol.toFixed(3)}${fi ? `,afade=t=in:d=${fi.toFixed(3)}` : ""}${fo ? `,afade=t=out:st=${(len - fo).toFixed(3)}:d=${fo.toFixed(3)}` : ""}${ms ? `,adelay=${ms}|${ms}` : ""},apad=whole_dur=${total.toFixed(3)}[mu]`;
+  // The cut stretches first (short audio frames, so the joins are within a few milliseconds).
+  const cuts = cleanMusicCuts(m.cuts);
+  const skip = cuts.length ? `asetnsamples=n=256:p=0,aselect='not(${cuts.map(([a, b]) => `between(t,${a.toFixed(3)},${b.toFixed(3)})`).join("+")})',asetpts=N/SR/TB,` : "";
+  let g = `[${input}:a]${skip}atrim=0:${len.toFixed(3)},asetpts=PTS-STARTPTS,volume=${vol.toFixed(3)}${fi ? `,afade=t=in:d=${fi.toFixed(3)}` : ""}${fo ? `,afade=t=out:st=${(len - fo).toFixed(3)}:d=${fo.toFixed(3)}` : ""}${ms ? `,adelay=${ms}|${ms}` : ""},apad=whole_dur=${total.toFixed(3)}[mu]`;
   if (!voice) return { graph: g, out: "[mu]" };
   // The voice keeps its level; the music is pressed down while the voice is there, and comes back after it.
   if (m.duck) {

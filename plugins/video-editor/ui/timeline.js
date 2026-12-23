@@ -168,11 +168,37 @@
     return cleanMarkers(markers.filter((m) => ch.kind !== "gap" || m.t <= lo || m.t >= hi).map((m) => ({ t: mapTime(m.t, ch), label: m.label })));
   }
 
+  /** Where `rel` seconds of the music as heard is in its file, given the stretches cut out of it ([from, to] in file seconds, in order). */
+  function musicSource(cuts, rel) {
+    let s = rel;
+    for (const [a, b] of cuts ?? []) if (s >= a) s += b - a;
+    return round3(s);
+  }
+
+  /** How many seconds of a file `duration` long are left after the cuts. */
+  const musicLength = (cuts, duration) => round3((cuts ?? []).reduce((n, [a, b]) => n - Math.max(0, Math.min(b, duration) - a), duration));
+
+  /** The cuts after the edit's range lo..hi is deleted under music that starts at `start`: what sounded in the range goes too. */
+  function cutMusic(cuts, start, duration, lo, hi) {
+    const from = Math.max(lo, start) - start, to = hi - start;
+    const old = cuts ?? [];
+    if (!(to - from > 0.001)) return [...old];
+    const a = musicSource(old, from), b = Math.min(duration, musicSource(old, to));
+    if (!(b - a > 0.001)) return [...old];
+    const out = [];
+    for (const [x, y] of [...old, [a, b]].sort((p, q) => p[0] - q[0])) {
+      const last = out[out.length - 1];
+      if (last && x <= last[1] + 0.001) last[1] = Math.max(last[1], y);
+      else out.push([x, y]);
+    }
+    return out;
+  }
+
   /** A dragged clip's length now and how much it changed, one decimal. */
   function trimReadout(was, now) {
     const d = Math.round((now - was) * 10) / 10;
     return { len: now.toFixed(1), delta: d === 0 ? "0.0" : `${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(1)}` };
   }
 
-  globalThis.KTimeline = { MAX_MARKERS, cleanMarkers, addMarker, markerNear, renameMarker, stepMarker, snap, editLength, edgeTimes, rippleDelete, trimEdge, rollEdge, mapTime, trimChange, moveSpans, moveMarkers, trimReadout };
+  globalThis.KTimeline = { MAX_MARKERS, cleanMarkers, addMarker, markerNear, renameMarker, stepMarker, snap, editLength, edgeTimes, rippleDelete, trimEdge, rollEdge, mapTime, trimChange, moveSpans, moveMarkers, trimReadout, musicSource, musicLength, cutMusic };
 })();

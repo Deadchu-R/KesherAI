@@ -323,3 +323,59 @@ export function keepAround(seconds: number, ranges: ReadonlyArray<{ start: numbe
   if (seconds - at >= MIN_SOURCE) keep.push({ from: round3(at), to: round3(seconds) });
   return keep;
 }
+
+/** Stretches cut out of a music file: [from, to] in the file's seconds, in order, not touching. */
+export type MusicCuts = ReadonlyArray<readonly [number, number]>;
+
+/**
+ * Where `rel` seconds of the music as heard is in its file.
+ *
+ * @param cuts - What was cut out of it.
+ * @param rel - Seconds since the music started.
+ */
+export function musicSource(cuts: MusicCuts | undefined, rel: number): number {
+  let s = rel;
+  for (const [a, b] of cuts ?? []) if (s >= a) s += b - a;
+  return round3(s);
+}
+
+/**
+ * The cuts after the edit's range `lo`..`hi` is deleted under music that starts at `start` (Premiere's Ripple Delete with
+ * the audio track targeted): the music that sounded in the range goes too, so what follows it comes right after.
+ *
+ * @param cuts - The cuts so far.
+ * @param start - Where the music starts in the edit, before the delete.
+ * @param duration - The music file's length.
+ * @param lo - The range's start (s of the edit).
+ * @param hi - The range's end.
+ * @returns The new cuts (the same ones when the range misses the music).
+ */
+export function cutMusic(cuts: MusicCuts | undefined, start: number, duration: number, lo: number, hi: number): Array<[number, number]> {
+  const from = Math.max(lo, start) - start, to = hi - start;
+  const old = (cuts ?? []).map(([a, b]): [number, number] => [a, b]);
+  if (!(to - from > 0.001)) return old;
+  const a = musicSource(old, from), b = Math.min(duration, musicSource(old, to));
+  if (!(b - a > 0.001)) return old;
+  const out: Array<[number, number]> = [];
+  for (const [x, y] of [...old, [a, b] as [number, number]].sort((p, q) => p[0] - q[0])) {
+    const last = out[out.length - 1];
+    if (last && x <= last[1] + 0.001) last[1] = Math.max(last[1], y);
+    else out.push([x, y]);
+  }
+  return out;
+}
+
+/**
+ * Safe cuts from what a page sends: pairs of finite times in order and apart, at most 100.
+ *
+ * @param given - Untrusted pairs.
+ */
+export function cleanMusicCuts(given: unknown): Array<[number, number]> {
+  if (!Array.isArray(given)) return [];
+  const out: Array<[number, number]> = [];
+  for (const g of given.slice(0, 100) as unknown[]) {
+    const a = Number(Array.isArray(g) ? g[0] : NaN), b = Number(Array.isArray(g) ? g[1] : NaN);
+    if (Number.isFinite(a) && Number.isFinite(b) && a >= (out[out.length - 1]?.[1] ?? 0) && b - a > 0.001 && b <= 86_400) out.push([a, b]);
+  }
+  return out;
+}
