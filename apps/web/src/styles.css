@@ -611,6 +611,8 @@ html, body { overflow-x: hidden; }
 .return-chip:hover, .return-chip:focus-visible { border-color: var(--accent); }
 .plugin-panel { margin: 0 var(--sp-5) var(--sp-2); height: 42vh; border: 1px solid var(--border); border-radius: calc(14px * var(--r-scale, 1)); overflow: hidden; }
 .chip-text { height: 28px; padding: 0 10px; border-radius: var(--r-pill); font-size: var(--fs-2); background: transparent; color: var(--text-2); border: 1px solid var(--border-strong); }
+/* The "computer is busy" popup's Try now is a full touch target on the phone. */
+@media (max-width: 600px) { .server-busy .chip-text { min-height: 40px; } }
 .plugins h2 { font-size: 16px; font-weight: 500; margin: 0 0 var(--sp-2); }
 .plugins .card { display: flex; flex-direction: column; gap: 10px; }
 .plugin-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
