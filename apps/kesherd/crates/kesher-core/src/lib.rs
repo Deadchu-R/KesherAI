@@ -43,7 +43,9 @@ pub mod server;
 pub mod sessions_usage;
 pub mod chat_search;
 pub mod gzip;
+pub mod json;
 pub mod state;
+pub mod tasks;
 pub mod websocket;
 pub mod worktrees;
 
