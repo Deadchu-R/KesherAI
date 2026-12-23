@@ -7,43 +7,11 @@
 import { useEffect, useState } from "react";
 import { EXECUTOR_NAMES, FAILURE_HINTS, FAILURE_SIDES, type FailureCode, type FailureSide, type FailureSummary, type TaskFailure } from "@kesher/shared";
 import { api } from "./api";
+import { codeName, SIDE_TEXT } from "./failure-words";
 import { getLocale, he$ } from "./i18n";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
-/** Each side's chip text and color class. */
-export const SIDE_TEXT: Record<FailureSide, { he: string; en: string }> = {
-  ours: { he: "אצלנו", en: "Ours" },
-  provider: { he: "אצל הספק", en: "Provider" },
-  model: { he: "המודל", en: "Model" },
-  user: { he: "מצדך", en: "Yours" },
-  unknown: { he: "לא ידוע", en: "Unknown" },
-};
-
-/** A short name for a code (its hint's first words are too long for a chip). */
-const CODE_NAME: Record<FailureCode, { he: string; en: string }> = {
-  "path-not-allowed": { he: "נתיב לא מותר", en: "path not allowed" },
-  "privacy-scan": { he: "סריקת פרטיות", en: "privacy scan" },
-  "needs-owner": { he: "ממתינה לך", en: "waits for you" },
-  "guard-refused": { he: "נחסם בידי כלל", en: "blocked by a rule" },
-  "stale-state": { he: "מצב ישן", en: "stale state" },
-  "stopped-by-user": { he: "נעצר בידיך", en: "stopped by you" },
-  "provider-error": { he: "שגיאת ספק", en: "provider error" },
-  "rate-limit": { he: "הגבלת קצב", en: "rate limit" },
-  quota: { he: "מכסה", en: "quota" },
-  auth: { he: "התחברות", en: "auth" },
-  timeout: { he: "חריגת זמן", en: "timeout" },
-  network: { he: "רשת", en: "network" },
-  stalled: { he: "תקוע", en: "stalled" },
-  "step-budget": { he: "תקציב צעדים", en: "step budget" },
-  "no-output": { he: "בלי תוצאה", en: "no output" },
-  "tests-failed": { he: "בדיקות נכשלו", en: "tests failed" },
-  "build-failed": { he: "בנייה נכשלה", en: "build failed" },
-  unknown: { he: "לא זוהה", en: "unrecognised" },
-};
-
-/** A code's short name in the current language (also used by the Provider usage page). */
-export const codeName = (c: FailureCode): string => (CODE_NAME[c] ? L(CODE_NAME[c].he, CODE_NAME[c].en) : c);
 const hintOf = (c: FailureCode, f?: TaskFailure): string => (f?.hint ? L(f.hint.he ?? "", f.hint.en ?? "") : FAILURE_HINTS[c] ? L(FAILURE_HINTS[c].he, FAILURE_HINTS[c].en) : "");
 /** A side's words; a side this page does not know (a newer PC through the relay) is shown as it came. */
 const sideName = (side: string): string => (SIDE_TEXT[side as FailureSide] ? L(SIDE_TEXT[side as FailureSide].he, SIDE_TEXT[side as FailureSide].en) : side);

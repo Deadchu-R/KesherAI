@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { FailureSummary, ProviderQuota } from "@kesher/shared";
 import { closePanel, openSurface } from "./ArtifactPanel";
 import { api } from "./api";
-import { codeName, SIDE_TEXT } from "./FailureViews";
+import { codeName, SIDE_TEXT } from "./failure-words";
 import { getLocale, he$ } from "./i18n";
 import { barView, batchWords, failuresOf, inWords, otherFailures, parseUsage, tokensToday, USAGE_SIDES, usageLine, weekWords, type UsageData, type Words } from "./provider-usage";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
