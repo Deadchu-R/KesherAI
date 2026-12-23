@@ -37,6 +37,7 @@ pub mod code_search;
 pub mod config;
 pub mod engines;
 mod endpoints;
+pub mod games;
 pub mod git_state;
 pub mod launcher;
 pub mod line_order;
