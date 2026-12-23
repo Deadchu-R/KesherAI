@@ -318,10 +318,8 @@ pub fn plan_moe_offload(h: &MoeHeader, m: &MoeMachine, o: MoeOptions) -> MoePlan
         if q8 {
             push(&["--cache-type-k", "q8_0", "--cache-type-v", "q8_0"]);
         }
-        if n > 0 {
-            if !o.use_override {
-                push(&["--n-cpu-moe", &n.to_string()]);
-            }
+        if n > 0 && !o.use_override {
+            push(&["--n-cpu-moe", &n.to_string()]);
         }
         if m.kind != MoeKind::Cpu {
             push(&["-fa", "on"]);
