@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
+import { probeComputer } from "../computer-probe.js";
 
 /**
  * Computer control: whether it is on, what it is doing (and the action
@@ -12,6 +13,9 @@ import type { KesherServices } from "../services.js";
 export async function computerRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
   /** `{ enabled, active, app, log }`: `active` means it acted in the last 15 seconds. */
   app.get("/api/computer/status", async () => s.computer.status());
+
+  /** Whether computer control can work on this computer, and why not (a read-only probe, computer-probe.ts). */
+  app.get("/api/computer/support", async () => probeComputer());
 
   /** The screen now, as PNG, for watching the agent work (only while computer control is on). */
   app.get<{ Querystring: { w?: string } }>("/api/computer/screen", async (req, reply) => {

@@ -338,6 +338,20 @@
      "waitMs": 400
     }
    ]
+  },
+  {
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "id": "ComputerSectionUnavailable",
+   "title": "שליטה במחשב ב-Linux עם Wayland: למה היא לא זמינה, וכפתור \"בדוק שוב\"",
+   "titleEn": "Computer control on Linux with Wayland: why it is unavailable, and \"Check again\"",
+   "route": "#/settings/privacy",
+   "height": { "desktop": 1100, "phone": 1600 },
+   "mocks": [
+    { "url": "**/api/computer/status", "method": "GET", "json": { "enabled": true, "active": false, "app": "", "log": [], "uia": "none" } },
+    { "url": "**/api/computer/support", "method": "GET", "json": { "platform": "linux", "session": "wayland", "ok": false, "problems": ["wayland"] } }
+   ],
+   "steps": [{ "wait": ".cc-unavailable" }, { "scroll": ".computer" }]
   }
  ]
 }

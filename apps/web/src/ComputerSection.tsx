@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { startPolling } from "./poll";
 import { getLocale, he$, t } from "./i18n";
+import type { ComputerSupport } from "@kesher/shared";
+import { ComputerProblems } from "./ComputerProblems";
 import type { LiveState } from "./control-live-view";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -20,6 +22,10 @@ interface Status {
 export function ComputerSection() {
   const [s, setS] = useState<Status | null>(null);
   const load = () => api<Status>("/api/computer/status").then(setS, () => undefined);
+  const [support, setSupport] = useState<ComputerSupport | null>(null);
+  const probe = () => void api<ComputerSupport>("/api/computer/support").then(setSupport, () => undefined);
+  // Once per visit (it starts a few small processes): "Check again" repeats it after something was installed.
+  useEffect(probe, []);
   useEffect(() => {
     void load();
     const id = setInterval(load, 4000);
@@ -32,6 +38,7 @@ export function ComputerSection() {
       <h2>{t("ccTitle")}</h2>
       <p className="muted small">{t("ccIntro")}</p>
       <SwitchRow checked={s.enabled} defaultChecked={false} onChange={(v) => void api<Status>("/api/computer", { method: "PUT", body: { enabled: v } }).then(setS)} label={t("ccEnable")} />
+      <ComputerProblems support={support} onCheck={probe} />
       <ul className="cc-rules small">
         <li>{t("ccRuleApps")}</li>
         <li>{t("ccRuleBrowsers")}</li>
