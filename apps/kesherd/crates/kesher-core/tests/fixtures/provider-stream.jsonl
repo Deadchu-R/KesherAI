@@ -1,0 +1,60 @@
+{"fn":"sse","in":{"text":"data: {\"a\":1}\n\ndata:[DONE]\n\n","size":1},"out":["{\"a\":1}","[DONE]"]}
+{"fn":"sse","in":{"text":"data: {\"a\":1}\n\ndata:[DONE]\n\n","size":3},"out":["{\"a\":1}","[DONE]"]}
+{"fn":"sse","in":{"text":"data: {\"a\":1}\n\ndata:[DONE]\n\n","size":7},"out":["{\"a\":1}","[DONE]"]}
+{"fn":"sse","in":{"text":"data: {\"a\":1}\n\ndata:[DONE]\n\n","size":1000},"out":["{\"a\":1}","[DONE]"]}
+{"fn":"sse","in":{"text":"﻿: ping\r\nevent: x\r\ndata: שלום 😀\r\ndata:  two\r\nid: 3\r\n\r\n\r\ndata: last\n","size":1},"out":["שלום 😀\n two","last"]}
+{"fn":"sse","in":{"text":"﻿: ping\r\nevent: x\r\ndata: שלום 😀\r\ndata:  two\r\nid: 3\r\n\r\n\r\ndata: last\n","size":3},"out":["שלום 😀\n two","last"]}
+{"fn":"sse","in":{"text":"﻿: ping\r\nevent: x\r\ndata: שלום 😀\r\ndata:  two\r\nid: 3\r\n\r\n\r\ndata: last\n","size":7},"out":["שלום 😀\n two","last"]}
+{"fn":"sse","in":{"text":"﻿: ping\r\nevent: x\r\ndata: שלום 😀\r\ndata:  two\r\nid: 3\r\n\r\n\r\ndata: last\n","size":1000},"out":["שלום 😀\n two","last"]}
+{"fn":"sse","in":{"text":"data: cut with no end","size":1},"out":[]}
+{"fn":"sse","in":{"text":"data: cut with no end","size":3},"out":[]}
+{"fn":"sse","in":{"text":"data: cut with no end","size":7},"out":[]}
+{"fn":"sse","in":{"text":"data: cut with no end","size":1000},"out":[]}
+{"fn":"sse","in":{"text":"data\n\ndata:\n\n","size":1},"out":[""]}
+{"fn":"sse","in":{"text":"data\n\ndata:\n\n","size":3},"out":[""]}
+{"fn":"sse","in":{"text":"data\n\ndata:\n\n","size":7},"out":[""]}
+{"fn":"sse","in":{"text":"data\n\ndata:\n\n","size":1000},"out":[""]}
+{"fn":"think","in":{"text":"a<think>b</think>c","size":1,"inside":false},"out":[["a",""],["",""],["",""],["",""],["",""],["",""],["",""],["",""],["","b"],["",""],["",""],["",""],["",""],["",""],["",""],["",""],["",""],["c",""],["",""]]}
+{"fn":"think","in":{"text":"a<think>b</think>c","size":1,"inside":true},"out":[["","a"],["",""],["","<t"],["","h"],["","i"],["","n"],["","k"],["",">"],["","b"],["",""],["",""],["",""],["",""],["",""],["",""],["",""],["",""],["c",""],["",""]]}
+{"fn":"think","in":{"text":"a<think>b</think>c","size":4,"inside":false},"out":[["a",""],["",""],["","b"],["",""],["c",""],["",""]]}
+{"fn":"think","in":{"text":"a<think>b</think>c","size":4,"inside":true},"out":[["","a<th"],["","ink>"],["","b"],["",""],["c",""],["",""]]}
+{"fn":"think","in":{"text":"a<think>b</think>c","size":100,"inside":false},"out":[["ac","b"],["",""]]}
+{"fn":"think","in":{"text":"a<think>b</think>c","size":100,"inside":true},"out":[["c","a<think>b"],["",""]]}
+{"fn":"think","in":{"text":"<think>ש<thin</think> x </think>","size":1,"inside":false},"out":[["",""],["",""],["",""],["",""],["",""],["",""],["",""],["","ש"],["",""],["","<t"],["","h"],["","i"],["","n"],["",""],["",""],["",""],["",""],["",""],["",""],["",""],["",""],[" ",""],["x",""],[" ",""],["",""],["</",""],["t",""],["h",""],["i",""],["n",""],["k",""],[">",""],["",""]]}
+{"fn":"think","in":{"text":"<think>ש<thin</think> x </think>","size":1,"inside":true},"out":[["",""],["","<t"],["","h"],["","i"],["","n"],["","k"],["",">"],["","ש"],["",""],["","<t"],["","h"],["","i"],["","n"],["",""],["",""],["",""],["",""],["",""],["",""],["",""],["",""],[" ",""],["x",""],[" ",""],["",""],["</",""],["t",""],["h",""],["i",""],["n",""],["k",""],[">",""],["",""]]}
+{"fn":"think","in":{"text":"<think>ש<thin</think> x </think>","size":4,"inside":false},"out":[["",""],["","ש"],["","<thi"],["","n"],["",""],[" x ",""],["</th",""],["ink>",""],["",""]]}
+{"fn":"think","in":{"text":"<think>ש<thin</think> x </think>","size":4,"inside":true},"out":[["","<thi"],["","nk>ש"],["","<thi"],["","n"],["",""],[" x ",""],["</th",""],["ink>",""],["",""]]}
+{"fn":"think","in":{"text":"<think>ש<thin</think> x </think>","size":100,"inside":false},"out":[[" x </think>","ש<thin"],["",""]]}
+{"fn":"think","in":{"text":"<think>ש<thin</think> x </think>","size":100,"inside":true},"out":[[" x </think>","<think>ש<thin"],["",""]]}
+{"fn":"think","in":{"text":"<<think>>y</thin","size":1,"inside":false},"out":[["",""],["<",""],["",""],["",""],["",""],["",""],["",""],["",""],["",">"],["","y"],["",""],["",""],["",""],["",""],["",""],["",""],["","</thin"]]}
+{"fn":"think","in":{"text":"<<think>>y</thin","size":1,"inside":true},"out":[["",""],["","<"],["","<t"],["","h"],["","i"],["","n"],["","k"],["",">"],["",">"],["","y"],["",""],["",""],["",""],["",""],["",""],["",""],["","</thin"]]}
+{"fn":"think","in":{"text":"<<think>>y</thin","size":4,"inside":false},"out":[["<",""],["",""],["",">y"],["",""],["","</thin"]]}
+{"fn":"think","in":{"text":"<<think>>y</thin","size":4,"inside":true},"out":[["","<<th"],["","ink>"],["",">y"],["",""],["","</thin"]]}
+{"fn":"think","in":{"text":"<<think>>y</thin","size":100,"inside":false},"out":[["<",">y"],["","</thin"]]}
+{"fn":"think","in":{"text":"<<think>>y</thin","size":100,"inside":true},"out":[["","<<think>>y"],["","</thin"]]}
+{"fn":"think","in":{"text":"no tags <th","size":1,"inside":false},"out":[["n",""],["o",""],[" ",""],["t",""],["a",""],["g",""],["s",""],[" ",""],["",""],["",""],["",""],["<th",""]]}
+{"fn":"think","in":{"text":"no tags <th","size":1,"inside":true},"out":[["","n"],["","o"],[""," "],["","t"],["","a"],["","g"],["","s"],[""," "],["",""],["","<t"],["","h"],["",""]]}
+{"fn":"think","in":{"text":"no tags <th","size":4,"inside":false},"out":[["no t",""],["ags ",""],["",""],["<th",""]]}
+{"fn":"think","in":{"text":"no tags <th","size":4,"inside":true},"out":[["","no t"],["","ags "],["","<th"],["",""]]}
+{"fn":"think","in":{"text":"no tags <th","size":100,"inside":false},"out":[["no tags ",""],["<th",""]]}
+{"fn":"think","in":{"text":"no tags <th","size":100,"inside":true},"out":[["","no tags <th"],["",""]]}
+{"fn":"textCalls","in":{"text":"plain <function= x"},"out":[[],"plain <function= x"]}
+{"fn":"textCalls","in":{"text":"Sure.\n<tool_call>\n<function=read_file>\n<parameter=path>\nsrc/a.ts\n</parameter>\n<parameter=limit>40</parameter>\n</function>\n</tool_call>"},"out":[[["read_file",{"path":"src/a.ts","limit":40}]],"Sure."]}
+{"fn":"textCalls","in":{"text":"<function=a.b-c><parameter=x>{\"b\":1,\"2\":1.50}</parameter><parameter=x>[1, 2]</parameter><parameter=y>{bad}</parameter><parameter=z> true </parameter><parameter=w>-007</parameter><parameter=open>no end</function> tail"},"out":[[["a.b-c",{"x":[1,2],"y":"{bad}","z":true,"w":"-007"}]],"tail"]}
+{"fn":"textCalls","in":{"text":"<function=one><parameter=p>v</parameter>\n\n\n\nnever closed"},"out":[[["one",{"p":"v"}]],""]}
+{"fn":"textCalls","in":{"text":"a\n\n\n\n<tool_call> {\"name\":\"n\",\"arguments\":{\"k\":\"}\"}} </tool_call>\n\n\n\nb"},"out":[[["n",{"k":"}"}]],"a\n\nb"]}
+{"fn":"textCalls","in":{"text":"<tool_call>{\"name\":\"n\",\"arguments\":\"{\\\"q\\\":1}\"}</tool_call><tool_call>{\"name\":\"m\",\"parameters\":[1]}</tool_call><tool_call>{\"name\":\"o\",\"arguments\":5}</tool_call>"},"out":[[["n",{"q":1}],["m",[1]],["o",{}]],""]}
+{"fn":"textCalls","in":{"text":"<tool_call>{\"arguments\":{}}</tool_call>"},"out":[[],"<tool_call>{\"arguments\":{}}</tool_call>"]}
+{"fn":"textCalls","in":{"text":"<tool_call>{not json}</tool_call>"},"out":[[],"<tool_call>{not json}</tool_call>"]}
+{"fn":"textCalls","in":{"text":"<tool_call>words</tool_call>"},"out":[[],"<tool_call>words</tool_call>"]}
+{"fn":"textCalls","in":{"text":"<function=> <function=ok></function><function=two></function>"},"out":[[["ok",{}],["two",{}]],"<function=>"]}
+{"fn":"args","in":{"raw":""},"out":{}}
+{"fn":"args","in":{"raw":"  "},"out":{}}
+{"fn":"args","in":{"raw":"{\"b\":1,\"a\":{\"10\":1,\"9\":2},\"b\":2.0}"},"out":{"b":2,"a":{"9":2,"10":1}}}
+{"fn":"args","in":{"raw":"[1]"},"out":{"value":[1]}}
+{"fn":"args","in":{"raw":"5"},"out":{"value":5}}
+{"fn":"args","in":{"raw":"null"},"out":{"value":null}}
+{"fn":"args","in":{"raw":"\"s\""},"out":{"value":"s"}}
+{"fn":"args","in":{"raw":"{bad"},"out":{"_invalidJson":"{bad"}}
+{"fn":"sortKeys","in":{"value":{"type":"object","properties":{"2":2,"10":1,"b":{"enum":["z","a"]},"a":{"type":"string"},"שם":1,"😀":1,"￿":1},"required":["b","a"]}},"out":{"properties":{"2":2,"10":1,"a":{"type":"string"},"b":{"enum":["z","a"]},"שם":1,"😀":1,"￿":1},"required":["b","a"],"type":"object"}}
+{"fn":"toolOrder","in":{"names":["b","a","B","a_1","😀","￿"]},"out":["B","a","a_1","b","😀","￿"]}
