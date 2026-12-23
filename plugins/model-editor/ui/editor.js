@@ -32,8 +32,8 @@ import { SolidifyError, solidify } from "./solidify.js";
 import { CleanError, analyze as analyzeMesh, cleanMesh, fillHoles, flipWinding, removeLoose, meshSize, opFromWords as cleanFromWords, orientNormals, recalcNormals } from "./mesh-clean.js";
 import { canParent, depthOf, dropParent, dropZone, parentOptions, reexpressKeys } from "./rig.js";
 import { advance, animationChatMessages, autoKey, curveGraph, easePath, eulerToQuat, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
-import { SubdivideError, maxLevels, subdivide } from "./subdivide.js";
-import { BevelError, CONTOURS, bevel, bevelFromWords, contourAt, cleanBevelPlan, edgeAt, edgeLines, sharpEdges, toggleEdge, widthFor } from "./bevel.js";
+import { SubdivideError, maxLevels, creasePairs, weld, subdivide } from "./subdivide.js";
+import { BevelError, CONTOURS, bevel, bevelFromWords, contourAt, edgeKey, cleanBevelPlan, edgeAt, edgeLines, sharpEdges, toggleEdge, widthFor } from "./bevel.js";
 import { AXES, LIMITS, addModifier, modifierChatMessages, moveModifier, parseModifierReply, planStack, removeModifier, restoreStack, subdivStep, toggleModifier, updateModifier } from "./modifier-stack.js";
 
 const $ = (id) => document.getElementById(id);
@@ -65,7 +65,7 @@ const HE = {
   relaxDone: (a, b) => `UV הורפו · מתיחה ${a} ← ${b}`, relaxSame: "הפריסה כבר אחידה", relaxNone: "לחלק אין UV להרפות; פרסו אותו קודם", tUnwrap: "נפרס לפי תפרים", tRelax: "UV הורפו",
   uvModeL: "סוג ההקרנה", uvAxisL: "ציר", uvBox: "קובייה (תיבה)", uvPlanar: "מישורית", uvCyl: "גלילית", uvAuto: "ציר אוטומטי", uvTileL: "אריח (יחידות, 0 = התאמה)", uvGo: "🗺 הקרנת UV", uvShow: "פריסת UV", uvChecker: "▦ משבצות", uvPack: "▤ סידור האיים", uvPackNone: "לחלק אין UV לסדר; הקרינו אותם קודם", uvPackDone: (n, pct) => `סודרו ${n} איי UV בתוך התמונה · ${pct}% מכוסה`, uvNeed: "בחרו חלק עם צורה", uvSkin: "בחלק יש עצמות; הקרינו UV לפני העצמות", uvMorph: "בחלק יש צורות מורף; אי אפשר להקרין UV", uvBad: "אי אפשר להקרין UV לחלק הזה", uvBig: "יותר מדי משולשים להקרנה", uvDone: (m, t, mir) => `הוקרנו UV (${m}) · ${t} משולשים${mir ? ` · ${mir} הפוכים (נורמלי במישורית)` : ""}`, uvNone: "לחלק אין UV. הקרינו אותם כדי לראות פריסה.", uvStat: (t, mir, out) => `${t} משולשים${mir ? ` · ${mir} הפוכים (באדום)` : ""}${out ? ` · ${out} מחוץ לתמונה (אריחים)` : ""}`, uvMade: "לחלק לא היו UV: נוצרו (הקרנת קובייה)", tUv: "UV הוקרנו",
   subd1: "החלקה ×1 (פי 4 משולשים)", subd2: "החלקה ×2 (פי 16)", subd3: "החלקה ×3 (פי 64)", subdLevelsL: "רמות החלקה", subdBtn: "◠ חלוקה והחלקה", subdDone: (n) => `החלק: ${n} משולשים`, subdNeed: "בחרו חלק", subdSkin: "לחלק יש עצמות; אי אפשר להחליק אותו", subdBig: "יותר מדי משולשים; בחרו רמה נמוכה יותר", subdBad: "אי אפשר להחליק את החלק הזה",
-  bevelEdges: "◢ בחירת קצוות", bevelContourL: "קו מתאר", bevelContourA: "עקומת קו המתאר: גוררים את הנקודות", ctRound: "עגול", ctFlat: "ישר", ctCove: "שקוע", ctBead: "חרוז", ctStep: "מדרגה", ctCustom: "עקומה משלי", bevelSharp: "כל החדים", bevelClear: "נקה", bevelBtn: "◢ שיפוע לקצוות", bevelWidthL: "רוחב (% מהחלק)", bevelSegL: "מקטעים", bevelInfo: (n) => `${n} קצוות נבחרו`, bevelHint: "הקש על קצה של החלק כדי לבחור או לבטל; 'כל החדים' בוחר לפי הזווית.", bevelNeed: "בחרו חלק וקצוות", bevelNone: "בחרו קודם קצוות (הקשה על קצה, או 'כל החדים')", bevelOpen: "אי אפשר לשפע קצה פתוח", bevelSkin: "לחלק יש עצמות; אי אפשר לשפע אותו", bevelBig: "יותר מדי משולשים; בחרו פחות קצוות או פחות מקטעים", bevelBad: "אי אפשר לשפע את החלק הזה", bevelDone: (n, t) => `שופעו ${n} קצוות · ${t} משולשים`, bevelNarrow: "הרוחב הוקטן כדי שלא יקפל את המשולשים", tBevel: "שיפוע לקצוות",
+  bevelEdges: "◢ בחירת קצוות", bevelContourL: "קו מתאר", creaseBtn: "◆ קמט", uncreaseBtn: "◇ הסרת קמט", creased: "סומנו: הקצוות האלה יישארו חדים בהחלקה", uncreased: "הקמט הוסר", bevelContourA: "עקומת קו המתאר: גוררים את הנקודות", ctRound: "עגול", ctFlat: "ישר", ctCove: "שקוע", ctBead: "חרוז", ctStep: "מדרגה", ctCustom: "עקומה משלי", bevelSharp: "כל החדים", bevelClear: "נקה", bevelBtn: "◢ שיפוע לקצוות", bevelWidthL: "רוחב (% מהחלק)", bevelSegL: "מקטעים", bevelInfo: (n) => `${n} קצוות נבחרו`, bevelHint: "הקש על קצה של החלק כדי לבחור או לבטל; 'כל החדים' בוחר לפי הזווית.", bevelNeed: "בחרו חלק וקצוות", bevelNone: "בחרו קודם קצוות (הקשה על קצה, או 'כל החדים')", bevelOpen: "אי אפשר לשפע קצה פתוח", bevelSkin: "לחלק יש עצמות; אי אפשר לשפע אותו", bevelBig: "יותר מדי משולשים; בחרו פחות קצוות או פחות מקטעים", bevelBad: "אי אפשר לשפע את החלק הזה", bevelDone: (n, t) => `שופעו ${n} קצוות · ${t} משולשים`, bevelNarrow: "הרוחב הוקטן כדי שלא יקפל את המשולשים", tBevel: "שיפוע לקצוות",
   boolWith: "🧊 בוליאני עם…", bUnion: "איחוד", bSubtract: "חיסור", bIntersect: "חיתוך", boolBusy: "מחשב איחוד/חיסור/חיתוך…", boolDone: "הפעולה הושלמה", boolNeed: "בחרו חלק, ואז חלק שני לפעולה", boolNoLib: "ספריית הבוליאני לא נטענה, אפשר לנסות שוב", boolOpen: "אחד החלקים אינו גוף סגור (בלי חורים)", boolEmpty: "התוצאה ריקה: החלקים לא נוגעים", boolBig: "לחלק יש יותר מדי משולשים",
   splitH: "✂ חלוקה לחלקים…", sLoose: "לפי חלקים נפרדים", sMaterial: "לפי חומר", sAi: "לפי משמעות (AI)…", splitDone: (n) => `חולק ל-${n} חלקים`, splitNone: "החלק הזה הוא כבר חתיכה אחת",
   piece: "חתיכה",
@@ -1550,6 +1550,8 @@ function roundMesh(mesh, want) {
   const st = subdState.get(mesh) ?? { base: mesh.userData.subdLevels ? null : g, levels: Number(mesh.userData.subdLevels) || 0, geo: null };
   const step = subdivStep({ base: !!st.base, levels: st.levels }, want);
   if (!step) return;
+  // A creased part is always rounded from its first shape, where the crease names fit.
+  if (st.base && step.levels > 0 && creasesOf(mesh, st.base).size) Object.assign(step, { from: "base", levels: want });
   const src = step.from === "base" ? st.base : g;
   let next = src;
   if (step.levels > 0) {
@@ -1558,7 +1560,7 @@ function roundMesh(mesh, want) {
     const lv = Math.min(step.levels, maxLevels(count / 3));
     if (lv < 1) return msg(T("subdBig", "Too many triangles; choose a lower level"), true);
     try {
-      const r = subdivide({ positions: pos.array.slice(0, pos.count * 3), index: src.index ? src.index.array : null, uv: uv && !uv.isInterleavedBufferAttribute ? uv.array.slice(0, uv.count * 2) : undefined }, lv);
+      const r = subdivide({ positions: pos.array.slice(0, pos.count * 3), index: src.index ? src.index.array : null, uv: uv && !uv.isInterleavedBufferAttribute ? uv.array.slice(0, uv.count * 2) : undefined, creases: creasePairs(creasesOf(mesh, src), pos.count) }, lv);
       next = new THREE.BufferGeometry();
       next.setAttribute("position", new THREE.BufferAttribute(r.positions, 3));
       if (r.uv) next.setAttribute("uv", new THREE.BufferAttribute(r.uv, 2));
@@ -2316,7 +2318,7 @@ function subdivideChosen() {
   const count = g.index ? g.index.count : pos.count;
   const levels = Math.min(Number($("subdLevels").value) || 1, maxLevels(count / 3) || 1);
   try {
-    const r = subdivide({ positions: pos.array.slice(0, pos.count * 3), index: g.index ? g.index.array : null, uv: uv && !uv.isInterleavedBufferAttribute ? uv.array.slice(0, uv.count * 2) : undefined }, levels);
+    const r = subdivide({ positions: pos.array.slice(0, pos.count * 3), index: g.index ? g.index.array : null, uv: uv && !uv.isInterleavedBufferAttribute ? uv.array.slice(0, uv.count * 2) : undefined, creases: creasePairs(creasesOf(a), pos.count) }, levels);
     remember();
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(r.positions, 3));
@@ -2327,9 +2329,11 @@ function subdivideChosen() {
     out.name = a.name;
     out.position.copy(a.position); out.quaternion.copy(a.quaternion); out.scale.copy(a.scale); out.visible = a.visible;
     out.userData = { ...a.userData };
+    keepCreases(out, r);
     for (const child of [...a.children]) if (!child.userData.generated) out.add(child);
     a.parent.add(out);
     a.removeFromParent();
+    if (edging) $("bevelEdges").click();
     rebuild();
     choose(out);
     stats();
@@ -2681,10 +2685,29 @@ function swapChecker() {
 }
 $("uvChecker").onclick = () => { checkerOn = !checkerOn; $("uvChecker").setAttribute("aria-pressed", String(checkerOn)); };
 
+// ---------- creases (Blender's Edge Crease): chosen edges that stay sharp when the part is subdivided ----------
+/** The part's creased edge names; none once its corners have changed. Kept in userData, so a saved GLB carries them in its extras. */
+function creasesOf(mesh, geo = mesh?.geometry) {
+  const s = mesh?.userData.kesherCreases, pos = geo?.getAttribute("position");
+  return new Set(s && pos && Array.isArray(s.keys) && s.n === pos.count && s.idx === (geo.index ? geo.index.count : 0) ? s.keys : []);
+}
+function setCreases(mesh, keys) {
+  const pos = mesh.geometry.getAttribute("position");
+  if (keys.size) mesh.userData.kesherCreases = { keys: [...keys], n: pos.count, idx: mesh.geometry.index ? mesh.geometry.index.count : 0 };
+  else delete mesh.userData.kesherCreases;
+}
+/** After a subdivision: the creased halves of `r` (corner pairs) as the new part's creases. */
+function keepCreases(mesh, r) {
+  if (!r.creases) return void delete mesh.userData.kesherCreases;
+  const w = weld(r.positions, r.positions.length / 3);
+  setCreases(mesh, new Set(r.creases.map(([a, b]) => edgeKey(w[a], w[b]))));
+}
+
 // ---------- bevel: choose edges by a tap (or all the sharp ones), then chamfer or round them (bevel.js; Blender's Bevel) ----------
 let edging = false;
 let edgePick = null; // { mesh, keys: Set of edge names }
 let edgeOverlay = null;
+let creaseOverlay = null;
 const bevelData = new WeakMap();
 /** A geometry as bevel.js reads it ({ positions, index, uv, skinned }), kept until its positions change. */
 function dataOf(geo) {
@@ -2702,7 +2725,21 @@ function showEdges() {
   $("bevelRow").hidden = !edging;
   const n = edgePick?.keys.size ?? 0;
   $("bevelInfo").textContent = n ? (he ? HE.bevelInfo(n) : `${n} edges chosen`) : T("bevelHint", "Tap an edge of the part to choose or un-choose it; 'All sharp' chooses by the angle.");
-  $("bevelGo").disabled = !n;
+  $("bevelGo").disabled = $("creaseBtn").disabled = !n;
+  // The part's creases, in light blue, while edges are being chosen.
+  creaseOverlay?.removeFromParent();
+  creaseOverlay = null;
+  const part = edging ? (edgePick?.mesh ?? meshOfChosen()) : null;
+  const sharp = part && !isGenerated(part) ? creasesOf(part) : new Set();
+  if (sharp.size) {
+    const lines = new THREE.BufferGeometry();
+    lines.setAttribute("position", new THREE.BufferAttribute(edgeLines(dataOf(part.geometry), sharp), 3));
+    creaseOverlay = new THREE.LineSegments(lines, new THREE.LineBasicMaterial({ color: 0x40c8ff, depthTest: false }));
+    creaseOverlay.renderOrder = 998;
+    creaseOverlay.userData.generated = true;
+    part.add(creaseOverlay);
+  }
+  $("creaseBtn").textContent = n && [...edgePick.keys].every((k) => sharp.has(k)) ? T("uncreaseBtn", "◇ Remove crease") : T("creaseBtn", "◆ Crease");
   if (!n) return;
   const data = dataOf(edgePick.mesh.geometry);
   const g = new THREE.BufferGeometry();
@@ -2738,6 +2775,17 @@ $("bevelSharp").onclick = () => {
   showEdges();
 };
 $("bevelClear").onclick = () => { edgePick = null; showEdges(); };
+// Crease the chosen edges, or remove the crease when all of them already have it; one undo step.
+$("creaseBtn").onclick = () => {
+  const mesh = edgePick?.mesh;
+  if (!mesh || !edgePick.keys.size) return;
+  remember();
+  const sharp = creasesOf(mesh), off = [...edgePick.keys].every((k) => sharp.has(k));
+  for (const k of edgePick.keys) if (off) sharp.delete(k); else sharp.add(k);
+  setCreases(mesh, sharp);
+  showEdges();
+  msg(off ? T("uncreased", "The crease was removed") : T("creased", "Creased: these edges stay sharp when you subdivide"));
+};
 /**
  * Bevels the chosen edges of the chosen part: the part is replaced by a new one with the same place, material, children
  * and keys; one undo step brings the first back. A part with bones is refused. `plan` (from the chat words) bevels all

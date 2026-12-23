@@ -74,3 +74,20 @@ test("levels allowed follow the triangle limit", () => {
   assert.equal(maxLevels(LIMITS.tris), 0);
   assert.equal(maxLevels(LIMITS.tris / 4), 1);
 });
+
+test("edge creases: a fully creased cube keeps its corners and volume, and the creases are halved for the next level", async () => {
+  const { creasePairs, subdivide: sd } = await import("../../../plugins/model-editor/ui/subdivide.js");
+  const { sharpEdges } = await import("../../../plugins/model-editor/ui/bevel.js");
+  const positions = Float32Array.from([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1]);
+  const index = Uint32Array.from([0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5]);
+  const creases = creasePairs([...sharpEdges({ positions, index }, 30), "junk", "0|99"], 8);
+  assert.equal(creases.length, 12);
+  const sharp = sd({ positions, index, creases }, 2), soft = sd({ positions, index }, 2);
+  const span = (p: Float32Array) => Math.max(...p) - Math.min(...p);
+  assert.equal(span(sharp.positions), 1);
+  assert.ok(span(soft.positions) < 0.95);
+  assert.equal(sharp.creases.length, 48);
+  assert.equal(soft.creases, undefined);
+  // Every corner of the sharp result lies on the cube's surface.
+  for (let i = 0; i < sharp.positions.length; i += 3) assert.ok([0, 1, 2].some((k) => sharp.positions[i + k] === 0 || sharp.positions[i + k] === 1));
+});
