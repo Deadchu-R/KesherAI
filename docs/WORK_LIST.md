@@ -148,7 +148,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 3. ✅ Category 2 close: the 3 old gap rows were already built (C9 MediaView, C11 FileChips, C12 MemoryChip); e2e phone
    flakiness fixed (1ff22f7: two opens of one chat made two sessions; fake model holds its first answer); Word warning
    redo merged (r-20261128-08, cleaned up by the lead, 60f6950). Left: a cold first e2e run can still time out on the
-   Unity stand-in (68 s vs 25 s warm, 1 of 3 runs on 28.11) — give the first page load a longer wait.
+   Unity stand-in (68 s vs 25 s warm, 1 of 3 runs on 28.11) — give the first page load a longer wait. ✅ (checked 23.12) already in scripts/e2e.mjs (that wait is T(25_000), tripled by T to 75 s, above the 68 s seen).
 4. ⬜ Category 3: ✅ sound Cut / Normalize / Silence / Speed + sound mode in the phone editor; ✅ Text and Music in the phone
    video editor (28.11, `media-sound.ts`, `SoundEditor.tsx`, `MediaOverlays.tsx`; boards ChatSoundSurface, PhoneMediaEditorSound/Text/Music);
    ✅ plugin `ui.surfaces` + notes example; ✅ Study / whiteboard / plugin panels from a chat card; Word export
