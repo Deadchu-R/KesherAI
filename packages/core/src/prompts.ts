@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { fillCommandArgs, usesCommandArgs } from "@kesher/shared";
+import { askKesherdStore, type KesherdPortOptions } from "./kesherd-port.js";
+import { withFileLock, writeDurable } from "./store-lock.js";
 
 /**
  * The prompt library: saved prompts the user runs by typing `/name` in any
@@ -57,27 +59,38 @@ export function fillPrompt(text: string, input: string): string {
   return rest ? `${text.trim()}\n\n${rest}` : text.trim();
 }
 
-/** Keeps saved prompts in a JSON file. */
+/**
+ * Keeps saved prompts in a JSON file. With `kesherd.enabled` on and kesherd running, kesherd reads and writes it
+ * (docs/KESHERD.md, "D2"); nothing is kept in memory, so either side sees the other's saves.
+ */
 export class Prompts {
-  private items: SavedPrompt[] = [];
-  private loaded?: Promise<void>;
+  private turn: Promise<unknown> = Promise.resolve();
 
-  /** @param file - prompts.json in KesherAI's data folder. */
-  constructor(private readonly file: string) {}
+  /**
+   * @param file - prompts.json in KesherAI's data folder.
+   * @param kesherd - Whether and where kesherd runs, asked at each call (none: never).
+   */
+  constructor(
+    private readonly file: string,
+    private readonly kesherd?: () => KesherdPortOptions,
+  ) {}
 
-  /** Reads the file (once). */
-  load(): Promise<void> {
-    this.loaded ??= readFile(this.file, "utf8").then(
-      (t) => void (this.items = (JSON.parse(t) as SavedPrompt[]).filter((p) => p && p.id && p.command)),
-      () => undefined,
-    );
-    return this.loaded;
+  private async ask(method: "GET" | "POST" | "DELETE", path: string, body?: unknown) {
+    const o = this.kesherd?.();
+    return o ? askKesherdStore(method, path, body, dirname(this.file), o) : undefined;
   }
 
   /** @returns All prompts, by command. */
   async list(): Promise<SavedPrompt[]> {
-    await this.load();
-    return [...this.items].sort((a, b) => a.command.localeCompare(b.command));
+    const answer = await this.ask("GET", "/store/prompts");
+    let items: unknown;
+    try {
+      items = answer ? (JSON.parse(answer.body) as { items: unknown }).items : JSON.parse(await readFile(this.file, "utf8"));
+    } catch {
+      return [];
+    }
+    if (!Array.isArray(items)) return [];
+    return (items as SavedPrompt[]).filter((p) => p && p.id && p.command).sort((a, b) => a.command.localeCompare(b.command));
   }
 
   /**
@@ -88,27 +101,61 @@ export class Prompts {
    * @throws Error when the command is empty or taken by another prompt.
    */
   async save(input: Partial<SavedPrompt> & { command: string; text: string }): Promise<SavedPrompt> {
-    await this.load();
     const command = commandName(input.command);
     if (!command) throw new Error("Give the prompt a command name, like summarize.");
     if (!input.text.trim()) throw new Error("The prompt is empty.");
-    if (this.items.some((p) => p.command === command && p.id !== input.id)) throw new Error(`/${command} already exists.`);
-    const old = input.id ? this.items.find((p) => p.id === input.id) : undefined;
-    const p: SavedPrompt = { id: old?.id ?? randomUUID(), command, title: input.title?.trim().slice(0, 80) || command, text: input.text.trim().slice(0, 20_000), updatedAt: new Date().toISOString() };
-    this.items = old ? this.items.map((x) => (x.id === p.id ? p : x)) : [...this.items, p];
-    await this.persist();
-    return p;
+    const taken = `/${command} already exists.`;
+    const p: SavedPrompt = { id: randomUUID(), command, title: input.title?.trim().slice(0, 80) || command, text: input.text.trim().slice(0, 20_000), updatedAt: new Date().toISOString() };
+    const answer = await this.ask("POST", "/store/prompts", { ...(input.id ? { id: input.id } : {}), prompt: p });
+    if (answer?.status === 409) throw new Error(taken);
+    if (answer) return JSON.parse(answer.body) as SavedPrompt;
+    return this.change((items) => {
+      if (items.some((x) => x?.command === command && x.id !== input.id)) throw new Error(taken);
+      const at = input.id ? items.findIndex((x) => x?.id === input.id) : -1;
+      if (at < 0) return { items: [...items, p], result: p };
+      const saved = { ...p, id: items[at]!.id };
+      return { items: items.with(at, saved), result: saved };
+    });
   }
 
   /** Deletes a prompt. */
   async remove(id: string): Promise<void> {
-    await this.load();
-    this.items = this.items.filter((p) => p.id !== id);
-    await this.persist();
+    if (await this.ask("DELETE", `/store/prompts/${encodeURIComponent(id)}`)) return;
+    await this.change((items) => ({ items: items.filter((x) => x?.id !== id), result: undefined }));
   }
 
-  private async persist() {
-    await mkdir(dirname(this.file), { recursive: true });
-    await writeFile(this.file, JSON.stringify(this.items, null, 2));
+  /** Read, change and write, one at a time here and against kesherd. */
+  private change<T>(edit: (items: SavedPrompt[]) => { items: SavedPrompt[]; result: T }): Promise<T> {
+    const run = async () => {
+      await mkdir(dirname(this.file), { recursive: true });
+      return withFileLock(this.file, async () => {
+        const { items, result } = edit(await this.readForWrite());
+        await writeDurable(this.file, JSON.stringify(items, null, 2));
+        return result;
+      });
+    };
+    const next = this.turn.then(run, run);
+    this.turn = next;
+    return next;
+  }
+
+  /** The entries as they are. A damaged file is copied aside first, so writing over it loses nothing. */
+  private async readForWrite(): Promise<SavedPrompt[]> {
+    let text: string;
+    try {
+      text = await readFile(this.file, "utf8");
+    } catch (e) {
+      // A file that is there but cannot be read now must not be written over.
+      if ((e as NodeJS.ErrnoException).code === "ENOENT") return [];
+      throw e;
+    }
+    try {
+      const items: unknown = JSON.parse(text);
+      if (Array.isArray(items)) return items as SavedPrompt[];
+    } catch {
+      // Damaged: kept below.
+    }
+    await copyFile(this.file, `${this.file}.damaged-${Date.now()}`);
+    return [];
   }
 }

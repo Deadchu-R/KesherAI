@@ -431,7 +431,8 @@ put an older text over a newer one.
 **Not covered:** two computers sharing one data folder; power loss on a disk that ignores sync.
 
 **Migration order** (one store a step, each with its identity and concurrency tests):
-1. Saved prompts, `prompts.json` (K53, first: one small file, one class writes it).
+1. Saved prompts, `prompts.json` (K53, first: one small file, one class writes it). **Done:** `port/prompts.rs`,
+   `Prompts` in `packages/core/src/prompts.ts`, test `packages/core/src/kesherd-prompts.test.ts` (with `KESHERD_BIN`).
 2. Other one-file lists with one writer class: skills and memory (K53), ideas and journal (K52), personas (K54).
 3. Study plan files (K57), then courses (K55, K56): several writers inside the app (reminders), so each write becomes one
    operation first.
@@ -505,7 +506,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K50 | 2 | - | writes: one owner (D2) |
 | K51 | 2 | - (zip avoidable) | - |
 | K52 | 4 | - | one owner (D2); speech is a program |
-| K53 | 3 | - | one owner (D2) |
+| K53 | 2.5 | - | one owner (D2); saved prompts done |
 | K54 | 4 | -; catalog stays TS | one owner (D2) |
 | K55 | 6 | - | one owner (D2) |
 | K56 | 6 | - | one owner (D2), model turn (D5) |
@@ -678,7 +679,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K50 | canvas, design and design proposal routes (part built: the canvas list and one canvas) | S | 3 | Claude | port/canvas.rs | routes/canvas.ts, routes/design.ts, routes/design-proposals.ts; design-proposals-light.ts | HTTP replay: status, body, files | K30 |
 | K51 | Word import and document import routes (zip) (waits for a crate) | S | 2 | GhostCLI/Codex | port/docx.rs | routes/docx.ts, routes/imports.ts | HTTP replay: status, body, files | K30 |
 | K52 | journal and ideas routes | M | 4 | Claude | port/journal.rs | routes/journal.ts, routes/ideas.ts; ideas.ts | HTTP replay: status, body, files; speech and ffmpeg through a fake program | K30 |
-| K53 | memory, knowledge, bank, skills and prompts routes | S | 3 | Claude | port/memory.rs | routes/memory.ts, routes/knowledge.ts, routes/bank.ts, routes/skills.ts, routes/prompts.ts; asset-bank.ts | HTTP replay: status, body, files | K30 |
+| K53 | memory, knowledge, bank, skills and prompts routes (part built: the saved prompts' store) | S | 3 | Claude | port/memory.rs | routes/memory.ts, routes/knowledge.ts, routes/bank.ts, routes/skills.ts, routes/prompts.ts; asset-bank.ts | HTTP replay: status, body, files | K30 |
 | K54 | personas, libraries and library catalog routes (local parts) | M | 4 | Claude | port/personas.rs | routes/personas.ts, routes/libraries.ts, routes/library-store.ts; persona-import.ts, persona-research.ts | HTTP replay: status, body, files; catalog download stays in TypeScript | K30 |
 
 #### Routes: study

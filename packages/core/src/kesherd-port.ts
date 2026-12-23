@@ -86,3 +86,47 @@ export async function askKesherdFor(path: string, s: Pick<KesherServices, "confi
   if (s.config?.kesherd?.enabled !== true) return undefined;
   return askKesherdRoute(path, s.paths.root, { enabled: true, target: kesherdTarget(s.config.kesherd, process.env), ...(s.kesherd ? { link: s.kesherd } : {}) }, send);
 }
+
+/** What kesherd said to a store request: its answer (200 done, 409 refused), or that nothing was written. */
+export type KesherdStoreAnswer = { status: 200 | 409; body: string } | undefined;
+
+/**
+ * A request to a store kesherd owns (docs/KESHERD.md, "D2"). Call it only after the app's own checks.
+ *
+ * @param method - `GET` reads; the others write.
+ * @param path - `/store/…`, already encoded.
+ * @param body - The JSON to send with a `POST`.
+ * @param dataDir - The app's data folder.
+ * @param o - Whether and where kesherd runs.
+ * @returns kesherd's answer; undefined when the app must do it itself (nothing was written).
+ * @throws Error when a write may or may not have happened: the app must not write it too.
+ */
+export async function askKesherdStore(method: "GET" | "POST" | "DELETE", path: string, body: unknown, dataDir: string, o: KesherdPortOptions): Promise<KesherdStoreAnswer> {
+  if (!o.enabled) return undefined;
+  let url: URL;
+  let token: string;
+  try {
+    const { target } = await pickKesherd(o.target, o.link);
+    if (!target.token || !isLoopbackUrl(target.url)) return undefined;
+    url = new URL(`${target.url}${path}`);
+    if (url.pathname !== new URL(target.url).pathname.replace(/\/$/, "") + path) return undefined;
+    token = target.token;
+  } catch {
+    return undefined;
+  }
+  try {
+    const r = await (o.fetch ?? fetch)(url, {
+      method,
+      headers: { authorization: `Bearer ${token}`, "x-kesher-data": encodeURIComponent(dataDir), ...(body === undefined ? {} : { "content-type": "application/json" }) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: AbortSignal.timeout(o.timeoutMs ?? 5000),
+    });
+    if (r.status === 200 || r.status === 409) return { status: r.status, body: await r.text() };
+    await r.body?.cancel();
+    return undefined;
+  } catch (e) {
+    // Nobody listened: the request never left.
+    if (method === "GET" || (e as { cause?: { code?: string } }).cause?.code === "ECONNREFUSED") return undefined;
+    throw new Error("kesherd did not answer, so it is not known whether the change was saved. Check the list and try again.");
+  }
+}

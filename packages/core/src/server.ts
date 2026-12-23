@@ -869,7 +869,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     conversationSearch: new ConversationSearch(library, { dir: paths.library, options: () => ({ enabled: config.kesherd.enabled === true, target: kesherdTarget(config.kesherd, process.env), ...(services.kesherd ? { link: services.kesherd } : {}) }) }),
     notifier,
     phonePush,
-    prompts: new Prompts(join(paths.root, "prompts.json")),
+    prompts: new Prompts(join(paths.root, "prompts.json"), () => ({ enabled: config.kesherd.enabled === true, target: kesherdTarget(config.kesherd, process.env), ...(services.kesherd ? { link: services.kesherd } : {}) })),
     whisper,
     speakers,
     kokoro: new Kokoro(join(paths.engines, "voice"), speakers, downloads),
