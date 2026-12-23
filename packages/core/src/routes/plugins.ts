@@ -47,7 +47,8 @@ export async function pluginRoutes(app: FastifyInstance, s: KesherServices): Pro
         .type(TYPES[extname(file).toLowerCase()] ?? "application/octet-stream")
         // The page may load only its own files and talk to the app through postMessage. 'wasm-unsafe-eval' lets it
         // compile a WebAssembly module it ships itself (the 3D editor's boolean, manifold-3d); it allows no eval().
-        .header("content-security-policy", "default-src 'self' 'unsafe-inline' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' data: blob:; connect-src 'none'; frame-ancestors 'self'")
+        // Only a plugin that ships a .wasm file gets it.
+        .header("content-security-policy", `default-src 'self' 'unsafe-inline' data: blob:; script-src 'self' 'unsafe-inline'${s.plugins.shipsWasm(req.params.id) ? " 'wasm-unsafe-eval'" : ""} data: blob:; connect-src 'none'; frame-ancestors 'self'`)
         // A sandboxed page has no origin ("null"), and the browser fetches its module scripts (the 3D editor's three.js)
         // with CORS: they load only when the answer allows that origin. The key in the path still guards the files.
         .header("access-control-allow-origin", req.headers.origin === "null" ? "null" : undefined)

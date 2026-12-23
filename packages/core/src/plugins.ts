@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync, watch, type FSWatcher } from "node:fs";
+import { existsSync, readdirSync, watch, type FSWatcher } from "node:fs";
 import { mkdir, readdir, readFile, rm } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import type { CategoryDefinition } from "@kesher/shared";
@@ -282,6 +282,27 @@ export class PluginHost {
     if (!p) return undefined;
     const full = resolve(p.dir, rel);
     return full.startsWith(resolve(p.dir) + sep) ? full : undefined;
+  }
+
+  /**
+   * Whether an active plugin ships a `.wasm` file (only then its pages may compile WebAssembly).
+   *
+   * @param id - Plugin id.
+   * @returns `true` when its folder holds a `.wasm` file.
+   */
+  shipsWasm(id: string): boolean {
+    const p = this.plugins.find((x) => x.manifest.id === id && x.status === "active");
+    if (!p) return false;
+    const walk = (dir: string, depth: number): boolean => {
+      let entries: import("node:fs").Dirent[];
+      try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return false; }
+      for (const e of entries) {
+        if (e.isFile() && e.name.toLowerCase().endsWith(".wasm")) return true;
+        if (e.isDirectory() && depth < 6 && e.name !== "node_modules" && e.name !== ".git" && walk(join(dir, e.name), depth + 1)) return true;
+      }
+      return false;
+    };
+    return walk(p.dir, 0);
   }
 
   /**
