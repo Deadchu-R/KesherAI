@@ -359,11 +359,8 @@ export function ResearchTab({ mode = "regular" }: { mode?: "regular" | "deep" })
       <h2>{L("צ'אטים ב-Gemini", "Gemini chats")} ({shown.length})</h2>
       <p className="small muted">{L("רק צ'אטים ש-KesherAI זיהה כשלו. KesherAI לא מוחק ב-Gemini: פתחו ומחקו בעצמכם, ואז סמנו.", "Only chats KesherAI recognised as its own. KesherAI never deletes in Gemini: open, delete it yourself, then mark it.")}</p>
       <WindowedRows items={shown} render={(c) => (
-        <div key={c.id} className={`card stack research-chat${c.hint && !c.mark ? " research-del" : ""}`}>
-          <div className="row wrap">
-            <b className="grow">{c.title}</b>
-            <span className={`tinbox-chip research-st-${c.status}`}>{L(...STATUS[c.status])}</span>
-          </div>
+        <div key={c.id} className={`card stack research-chat stripe-start tone-${researchTone(c.status)}${c.hint && !c.mark ? " research-del" : ""}`}>
+          <CardHead level={3} title={c.title} state={L(...STATUS[c.status])} tone={researchTone(c.status)} />
           <span className="small muted">{new Date(c.at).toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB")}{c.mark === "keep" ? ` · ${L("נשמר", "kept")}` : ""}</span>
           {c.hint && !c.mark && <span className="small research-hint">🗑 {L(...HINT[c.hint])}</span>}
           <div className="row wrap">
