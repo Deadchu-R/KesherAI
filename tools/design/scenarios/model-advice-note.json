@@ -1,0 +1,208 @@
+{
+ "group": "מחשב · Computer",
+ "now": "2026-12-23T01:00:00Z",
+ "boards": [
+  {
+   "id": "ModelAdviceNoteHe",
+   "title": "הערת ייעוץ בתפריט המודל: נבחר מודל MoE והתפריט מציע מודל צפוף של כ-27B שעבר יותר בדיקות צ'אט",
+   "titleEn": "Model-advice note in the model menu (Hebrew): an MoE model is picked and the menu names a dense ~27B model that passed more chat checks",
+   "route": "#/c/c372",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "height": {"desktop": 700, "phone": 844},
+   "mocks": [
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {"id": "llamacpp/Qwen3.6-35B-A3B-Q4", "name": "Qwen3.6 35B-A3B", "providerId": "llamacpp", "providerModelId": "Qwen3.6-35B-A3B-Q4", "category": "chat", "location": "local"},
+       {"id": "llamacpp/Qwen3.8-27B-Q4", "name": "Qwen3.8 27B", "providerId": "llamacpp", "providerModelId": "Qwen3.8-27B-Q4", "category": "chat", "location": "local"},
+       {"id": "llamacpp/gemma-3-12b", "name": "Gemma 3 12B", "providerId": "llamacpp", "providerModelId": "gemma-3-12b", "category": "chat", "location": "local"}
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c372",
+     "method": "GET",
+     "json": {
+      "id": "c372",
+      "projectId": null,
+      "title": "משימת סוכן",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.6-35B-A3B-Q4",
+      "mode": "ask",
+      "createdAt": {"$ago": "20m"},
+      "updatedAt": {"$ago": "2m"},
+      "messageCount": 2,
+      "session": {"id": "c372", "status": "idle", "modelId": "llamacpp/Qwen3.6-35B-A3B-Q4", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": []},
+      "events": [
+       {"seq": 1, "at": {"$ago": "40m"}, "type": "user", "text": "תסכם לי את המחקר על המתזמן"},
+       {"seq": 2, "at": {"$ago": "39m"}, "type": "assistant", "turn": 1, "text": "סיכום: המתזמן מדרג משימות לפי דחיפות, סיכוי הצלחה ומקום פנוי."}
+      ]
+     }
+    },
+    {"url": "**/api/conversations/c372/events*", "body": ": hi\n\n", "contentType": "text/event-stream"},
+    {"url": "**/api/conversations/c372/helpers", "json": {"runs": [], "agents": []}},
+    {"url": "**/api/timers*", "json": {"timers": []}}
+   ],
+   "steps": [
+    {"wait": ".model-chip"},
+    {"click": ".model-chip"},
+    {"wait": ".model-advice-note"},
+    {"waitMs": 300}
+   ]
+  },
+  {
+   "id": "ModelAdviceNoteEn",
+   "title": "הערת ייעוץ בתפריט המודל, תאום באנגלית (LTR)",
+   "titleEn": "The model-advice note in the model menu (English twin, LTR)",
+   "route": "#/c/c372",
+   "viewports": ["desktop", "phone"],
+   "locale": "en",
+   "height": {"desktop": 700, "phone": 844},
+   "mocks": [
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {"id": "llamacpp/Qwen3.6-35B-A3B-Q4", "name": "Qwen3.6 35B-A3B", "providerId": "llamacpp", "providerModelId": "Qwen3.6-35B-A3B-Q4", "category": "chat", "location": "local"},
+       {"id": "llamacpp/Qwen3.8-27B-Q4", "name": "Qwen3.8 27B", "providerId": "llamacpp", "providerModelId": "Qwen3.8-27B-Q4", "category": "chat", "location": "local"},
+       {"id": "llamacpp/gemma-3-12b", "name": "Gemma 3 12B", "providerId": "llamacpp", "providerModelId": "gemma-3-12b", "category": "chat", "location": "local"}
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c372",
+     "method": "GET",
+     "json": {
+      "id": "c372",
+      "projectId": null,
+      "title": "Agent task",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.6-35B-A3B-Q4",
+      "mode": "ask",
+      "createdAt": {"$ago": "20m"},
+      "updatedAt": {"$ago": "2m"},
+      "messageCount": 2,
+      "session": {"id": "c372", "status": "idle", "modelId": "llamacpp/Qwen3.6-35B-A3B-Q4", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": []},
+      "events": [
+       {"seq": 1, "at": {"$ago": "40m"}, "type": "user", "text": "Summarize the scheduler research"},
+       {"seq": 2, "at": {"$ago": "39m"}, "type": "assistant", "turn": 1, "text": "Summary: the scheduler ranks tasks by urgency, odds of success and free room."}
+      ]
+     }
+    },
+    {"url": "**/api/conversations/c372/events*", "body": ": hi\n\n", "contentType": "text/event-stream"},
+    {"url": "**/api/conversations/c372/helpers", "json": {"runs": [], "agents": []}},
+    {"url": "**/api/timers*", "json": {"timers": []}}
+   ],
+   "steps": [
+    {"wait": ".model-chip"},
+    {"click": ".model-chip"},
+    {"wait": ".model-advice-note"},
+    {"waitMs": 300}
+   ]
+  },
+  {
+   "id": "ModelAdviceNoteNone",
+   "title": "בלי הערה: נבחר מודל MoE אבל אין מודל צפוף של 20-40B ברשימה, התפריט נפתח בלי השורה (מצב ריק)",
+   "titleEn": "No note: an MoE model is picked but no dense 20-40B model is offered, so the menu shows no line (empty state)",
+   "route": "#/c/c372",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "height": {"desktop": 700, "phone": 844},
+   "mocks": [
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {"id": "llamacpp/Qwen3.6-35B-A3B-Q4", "name": "Qwen3.6 35B-A3B", "providerId": "llamacpp", "providerModelId": "Qwen3.6-35B-A3B-Q4", "category": "chat", "location": "local"},
+       {"id": "llamacpp/gemma-3-12b", "name": "Gemma 3 12B", "providerId": "llamacpp", "providerModelId": "gemma-3-12b", "category": "chat", "location": "local"}
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c372",
+     "method": "GET",
+     "json": {
+      "id": "c372",
+      "projectId": null,
+      "title": "משימת סוכן",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.6-35B-A3B-Q4",
+      "mode": "ask",
+      "createdAt": {"$ago": "20m"},
+      "updatedAt": {"$ago": "2m"},
+      "messageCount": 2,
+      "session": {"id": "c372", "status": "idle", "modelId": "llamacpp/Qwen3.6-35B-A3B-Q4", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": []},
+      "events": [
+       {"seq": 1, "at": {"$ago": "40m"}, "type": "user", "text": "תסכם לי את המחקר על המתזמן"},
+       {"seq": 2, "at": {"$ago": "39m"}, "type": "assistant", "turn": 1, "text": "סיכום: המתזמן מדרג משימות לפי דחיפות, סיכוי הצלחה ומקום פנוי."}
+      ]
+     }
+    },
+    {"url": "**/api/conversations/c372/events*", "body": ": hi\n\n", "contentType": "text/event-stream"},
+    {"url": "**/api/conversations/c372/helpers", "json": {"runs": [], "agents": []}},
+    {"url": "**/api/timers*", "json": {"timers": []}}
+   ],
+   "steps": [
+    {"wait": ".model-chip"},
+    {"click": ".model-chip"},
+    {"wait": ".model-pop"},
+    {"waitMs": 300}
+   ]
+  },
+  {
+   "id": "ModelAdviceNoteNoneEn",
+   "title": "בלי הערה, תאום באנגלית",
+   "titleEn": "No note (English twin): no dense 20-40B model offered, no line",
+   "route": "#/c/c372",
+   "viewports": ["desktop", "phone"],
+   "locale": "en",
+   "height": {"desktop": 700, "phone": 844},
+   "mocks": [
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {"id": "llamacpp/Qwen3.6-35B-A3B-Q4", "name": "Qwen3.6 35B-A3B", "providerId": "llamacpp", "providerModelId": "Qwen3.6-35B-A3B-Q4", "category": "chat", "location": "local"},
+       {"id": "llamacpp/gemma-3-12b", "name": "Gemma 3 12B", "providerId": "llamacpp", "providerModelId": "gemma-3-12b", "category": "chat", "location": "local"}
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c372",
+     "method": "GET",
+     "json": {
+      "id": "c372",
+      "projectId": null,
+      "title": "Agent task",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.6-35B-A3B-Q4",
+      "mode": "ask",
+      "createdAt": {"$ago": "20m"},
+      "updatedAt": {"$ago": "2m"},
+      "messageCount": 2,
+      "session": {"id": "c372", "status": "idle", "modelId": "llamacpp/Qwen3.6-35B-A3B-Q4", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": []},
+      "events": [
+       {"seq": 1, "at": {"$ago": "40m"}, "type": "user", "text": "Summarize the scheduler research"},
+       {"seq": 2, "at": {"$ago": "39m"}, "type": "assistant", "turn": 1, "text": "Summary: the scheduler ranks tasks by urgency, odds of success and free room."}
+      ]
+     }
+    },
+    {"url": "**/api/conversations/c372/events*", "body": ": hi\n\n", "contentType": "text/event-stream"},
+    {"url": "**/api/conversations/c372/helpers", "json": {"runs": [], "agents": []}},
+    {"url": "**/api/timers*", "json": {"timers": []}}
+   ],
+   "steps": [
+    {"wait": ".model-chip"},
+    {"click": ".model-chip"},
+    {"wait": ".model-pop"},
+    {"waitMs": 300}
+   ]
+  }
+ ]
+}
