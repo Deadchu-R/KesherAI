@@ -2,5 +2,7 @@
 //! kesherd to decide yet, and kesherd's own endpoints keep their checks (`auth`). Change both sides together.
 //!
 //! - [`guards`]: where a request comes from, which web origins may call, guest limits and size limits.
+//! - [`app_auth`]: whether a request is let in, and as whom.
 
+pub mod app_auth;
 pub mod guards;
