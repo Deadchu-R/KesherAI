@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { GameProject } from "../game-projects.js";
 import { tailProjectLog } from "../unreal-log.js";
+import { sendFromKesherd, type KesherdRead } from "../kesherd-port.js";
 
 /**
  * GET /api/unreal/log: the end of a project's Unreal Editor log (Saved/Logs/<Project>.log, else the newest log
@@ -11,11 +12,14 @@ import { tailProjectLog } from "../unreal-log.js";
  *
  * @param app - Fastify instance.
  * @param projects - The Unreal projects found on this computer.
+ * @param kesherd - kesherd's answer of a read, when it is on.
  */
-export function unrealLogRoute(app: FastifyInstance, projects: () => Promise<GameProject[]>): void {
+export function unrealLogRoute(app: FastifyInstance, projects: () => Promise<GameProject[]>, kesherd?: KesherdRead): void {
   app.get<{ Querystring: { project?: string; lines?: string; grep?: string } }>("/api/unreal/log", async (req, reply) => {
     const p = (await projects()).find((x) => x.kind === "unreal" && x.path === req.query.project);
     if (!p) return reply.code(400).send({ error: "Choose one of the projects found on this computer (its path from /api/unreal/projects)." });
+    // Asked only for a found project; the name picks its own log.
+    if (await sendFromKesherd(kesherd, `${req.url}&name=${encodeURIComponent(p.name)}`, reply)) return reply;
     try {
       const tail = await tailProjectLog(p.path, p.name, {
         ...(req.query.lines ? { lines: Number(req.query.lines) } : {}),

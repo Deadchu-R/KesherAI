@@ -33,6 +33,7 @@ import { MCP_PRESETS } from "../mcp.js";
 import { findGameProjects, listUnityScripts, unityProjectMenu } from "../game-projects.js";
 import { readFile as readFileFs } from "node:fs/promises";
 import { unrealLogRoute } from "./unreal-log.js";
+import { askKesherdFor } from "../kesherd-port.js";
 
 /** The plugin and package versions that edit variables. */
 const VARS_UNREAL = "0.1.9";
@@ -881,7 +882,7 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
     });
 
   // The end of a project's editor log (GET /api/unreal/log), for finding faults without opening Unreal.
-  unrealLogRoute(app, unrealProjects);
+  unrealLogRoute(app, unrealProjects, (url) => askKesherdFor(url, s));
 
   /**
    * "Install in all projects": the plugin into every Unreal project found on this computer, one after another (from

@@ -3,6 +3,7 @@ import { projectFileInFolder } from "../project-path.js";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { KesherServices } from "../services.js";
+import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
 import { findGameProjects } from "../game-projects.js";
 import { projectPath } from "../unity-tools.js";
 import { findEngines, readProject } from "../unreal-install.js";
@@ -48,6 +49,8 @@ export function unrealSourceRoutes(app: FastifyInstance, s: KesherServices): voi
   app.get<{ Querystring: { project?: string } }>("/api/unreal/source/files", async (req, reply) => {
     try {
       const p = await known(req.query.project);
+      // kesherd walks the same folders when it is on, after the check above.
+      if (await sendFromKesherd((url) => askKesherdFor(url, s), req.url, reply)) return reply;
       const files: Array<{ path: string; size: number }> = [];
       const walk = async (rel: string, depth: number) => {
         for (const d of await readdir(join(p.path, rel), { withFileTypes: true }).catch(() => [])) {
@@ -67,6 +70,7 @@ export function unrealSourceRoutes(app: FastifyInstance, s: KesherServices): voi
   app.get<{ Querystring: { project?: string; path?: string } }>("/api/unreal/source/file", async (req, reply) => {
     try {
       const p = await known(req.query.project);
+      if (await sendFromKesherd((url) => askKesherdFor(url, s), req.url, reply)) return reply;
       const { abs, rel } = projectPath(p.path, String(req.query.path ?? ""), ROOTS);
       if (!EXT.test(rel)) return reply.code(400).send({ error: "Only code and settings files (.h, .cpp, .cs, .ini)." });
       const st = await stat(abs);

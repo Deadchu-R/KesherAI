@@ -11,6 +11,8 @@ import { askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
 import { Pipelines } from "./pipelines.js";
 import { godotSceneRoutes } from "./routes/godot-scene.js";
 import { unitySceneRoutes } from "./routes/unity-scene.js";
+import { unrealLogRoute } from "./routes/unreal-log.js";
+import { unrealSourceRoutes } from "./routes/unreal-source.js";
 import { phoneLogRoutes } from "./routes/phone-log.js";
 
 const TOKEN = "test-token-0123456789";
@@ -112,4 +114,32 @@ test("Godot and Unity scene lists: kesherd's answers equal the app's", { skip },
   const q = encodeURIComponent;
   await same(`/api/godot/scenes?project=${q(godot)}`, ...[unity, bare, none].map((p) => `/api/unity/scenes?project=${q(p)}`));
   await left(`/api/godot/scenes?project=${q(dir)}`, "/api/godot/scenes", `/api/unity/scenes?project=${q(godot)}`, `/api/unity/scenes?project=${q(`${unity}/Assets/..`)}`);
+});
+
+test("Unreal log and source: kesherd's answers equal the app's", { skip }, async (t) => {
+  const { dir, app, ask, same, left } = await setup(t);
+  const project = join(dir, "Shooter משחק");
+  await files(project, {
+    "Shooter.uproject": "{}",
+    "Saved/Logs/Shooter.log": "\uFEFFone KesherAI\r\ntwo\nthree kesherai\r\n",
+    "Saved/Logs/other.log": "x",
+    "Source/Game/A.cpp": "// שלום\r\nint x;\n",
+    "Source/Game/Game.Build.cs": "",
+    "Source/Game/note.txt": "",
+    "Source/Intermediate/skip.h": "",
+    "Config/DefaultGame.ini": "[x]",
+  });
+  unrealLogRoute(app, async () => [{ kind: "unreal", name: "Shooter", path: project } as never]);
+  unrealSourceRoutes(app, { unreal: { projectFile: join(project, "Shooter.uproject"), connected: false }, paths: { root: dir }, config: {} } as never);
+  const q = encodeURIComponent;
+  const log = `/api/unreal/log?project=${q(project)}`;
+  // The app sends the found project's name with the request.
+  for (const extra of ["", "&lines=2&grep=KESHERAI", "&lines=0"]) {
+    const here = await app.inject({ url: `${log}${extra}` });
+    assert.equal(here.statusCode, 200, here.body);
+    assert.equal(await ask(`${log}${extra}&name=Shooter`), here.body, extra);
+  }
+  const source = `/api/unreal/source`;
+  await same(`${source}/files?project=${q(project)}`, `${source}/file?project=${q(project)}&path=${q("Source/Game/A.cpp")}`, `${source}/file?project=${q(project)}&path=${q("Config/DefaultGame.ini")}`);
+  await left(log, `${log}&lines=1.5&name=Shooter`, `${source}/files?project=${q(dir)}`, `${source}/file?project=${q(project)}&path=${q("Saved/Logs/other.log")}`, `${source}/file?project=${q(project)}&path=${q("Source/../Shooter.uproject")}`);
 });
