@@ -30,6 +30,9 @@ const WAIT_MS = 150_000;
 /** The state of a proposal card. */
 export type ProposalState = "open" | "applying" | "applied" | "cancelled" | "expired";
 
+/** The state of the model download ask. */
+export type OfferState = "open" | "sending" | "started" | "dismissed";
+
 /** One message of the transcript. */
 export interface ChatMsg {
   id: string;
@@ -43,6 +46,8 @@ export interface ChatMsg {
   proposal?: { id: string; actions: TaskChatAction[]; state: ProposalState; result?: string; destructive?: boolean };
   /** `pc`: the action log (changes of the last 24 hours, each with Undo while it can be undone). */
   log?: TaskChatLogRow[];
+  /** `pc`: the chat model is missing on the PC; the card asks whether to download it. */
+  getModel?: { name: string; sizeGb: number; state: OfferState };
   /** `me`: answered by the phone's own model. */
   onPhone?: boolean;
   /** `pc`, from the phone model: the changes it drafted, and whether its message went to the PC yet. */
@@ -57,7 +62,7 @@ export interface TaskChatView {
 
 /** The panel's state: the transcript, the draft, whether it is open (undefined = open when there are messages). */
 /** The transcript and the panel's state. `partial`: the PC model's reply so far per ask (shown while it writes, never saved). */
-const chat: { msgs: ChatMsg[]; draft: string; open?: boolean; loaded: boolean; wired: boolean; applying: Map<string, string>; partial: Map<string, string> } = { msgs: [], draft: "", loaded: false, wired: false, applying: new Map(), partial: new Map() };
+const chat: { msgs: ChatMsg[]; draft: string; open?: boolean; loaded: boolean; wired: boolean; applying: Map<string, string>; getting: Map<string, string>; partial: Map<string, string> } = { msgs: [], draft: "", loaded: false, wired: false, applying: new Map(), getting: new Map(), partial: new Map() };
 
 /** Loads the saved transcript once (an ask older than the wait is marked unanswered). */
 export function loadTaskChat(render: () => void): void {
@@ -167,7 +172,13 @@ export function onChatAnswer(a: TaskChatAnswer, render: () => void): void {
   const applyOf = chat.applying.get(a.chatId);
   chat.applying.delete(a.chatId);
   const card = applyOf ? chat.msgs.find((m) => m.proposal?.id === applyOf) : undefined;
-  if (a.kind === "applied" && card?.proposal) {
+  const getOf = chat.getting.get(a.chatId);
+  chat.getting.delete(a.chatId);
+  const offer = getOf ? chat.msgs.find((m) => m.id === getOf)?.getModel : undefined;
+  if (offer) {
+    offer.state = a.kind === "reply" ? "started" : "open";
+    chat.msgs.push({ id: randomB64url(6), who: "pc", text: a.text, at: Date.now(), ...(a.kind === "refused" ? { failed: true } : {}) });
+  } else if (a.kind === "applied" && card?.proposal) {
     card.proposal.state = "applied";
     card.proposal.result = a.text;
   } else if (a.kind === "refused" && card?.proposal) {
@@ -184,7 +195,7 @@ export function onChatAnswer(a: TaskChatAnswer, render: () => void): void {
     // The card already shows "cancelled" (set when pressed).
   } else if (ask) {
     ask.pending = false;
-    chat.msgs.push({ id: randomB64url(6), who: "pc", text: a.text, at: Date.now(), ...(a.kind === "refused" ? { failed: true } : {}), ...(a.proposal ? { proposal: { ...a.proposal, state: "open" as const } } : {}) });
+    chat.msgs.push({ id: randomB64url(6), who: "pc", text: a.text, at: Date.now(), ...(a.kind === "refused" ? { failed: true } : {}), ...(a.proposal ? { proposal: { ...a.proposal, state: "open" as const } } : {}), ...(a.getModel ? { getModel: { ...a.getModel, state: "open" as const } } : {}) });
   } else return;
   save();
   render();
@@ -300,6 +311,47 @@ async function decide(v: TaskChatView, msg: ChatMsg, op: "apply" | "cancel"): Pr
   }
 }
 
+/** The owner tapped "Download": the only way the PC downloads the model for this chat. */
+async function getModel(v: TaskChatView, msg: ChatMsg): Promise<void> {
+  const o = msg.getModel;
+  const pc = target(v.device);
+  if (!o || !pc || o.state !== "open") return;
+  o.state = "sending";
+  const id = randomB64url(9);
+  chat.getting.set(id, msg.id);
+  save();
+  v.render();
+  const reopen = () => {
+    if (!chat.getting.delete(id)) return;
+    o.state = "open";
+    save();
+    v.render();
+  };
+  const sent = await v.device.sendTaskChat(pc, { type: "taskchat", chatId: id, op: "getmodel", at: Date.now() });
+  if (!sent) reopen();
+  else setTimeout(reopen, WAIT_MS);
+}
+
+/** "The model is not on the PC, download it?": it only asks; nothing is downloaded before the tap. */
+function modelCard(v: TaskChatView, m: ChatMsg): HTMLElement {
+  const o = m.getModel!;
+  const size = `\u2066${o.sizeGb} GB\u2069`;
+  return h(
+    "div",
+    { class: "tc-prop", role: "group", "aria-label": L("הורדת מודל", "Model download") },
+    h("b", { class: "sm" }, L("המודל לא נמצא במחשב. להוריד אותו?", "The model is not on this PC. Download it?")),
+    h("div", { class: "xs mut", dir: "auto" }, `${o.name} · ${size}`),
+    o.state === "open" || o.state === "sending"
+      ? h(
+          "div",
+          { class: "row wrap" },
+          h("button", { type: "button", class: "btn pri", disabled: o.state === "sending" || !target(v.device), onclick: () => void getModel(v, m) }, o.state === "sending" ? L("שולח…", "Sending…") : L(`הורד (${size})`, `Download (${size})`)),
+          h("button", { type: "button", class: "btn", disabled: o.state === "sending", onclick: () => { o.state = "dismissed"; save(); v.render(); } }, L("לא עכשיו", "Not now")),
+        )
+      : h("span", { class: `tag ${o.state === "started" ? "t-ok" : "t-off"}` }, o.state === "started" ? L("ההורדה התחילה", "Download started") : L("לא הורד", "Not downloaded")),
+  );
+}
+
 /** One proposed change, in words. */
 export function actionText(a: TaskChatAction): string {
   const who = (to: string) => {
@@ -396,6 +448,7 @@ function bubble(v: TaskChatView, m: ChatMsg): HTMLElement {
     m.pending ? h("div", { class: "xs mut", role: "status" }, m.onPhone ? L("חושב בטלפון…", "Thinking on the phone…") : L("חושב במעבד של המחשב…", "Thinking on the PC's processor…")) : null,
     m.who === "me" && m.failed ? h("div", { class: "xs tc-err" }, L("אין תשובה מהמחשב. נסו שוב.", "No answer from the PC. Try again.")) : null,
     m.proposal ? proposalCard(v, m) : null,
+    m.getModel ? modelCard(v, m) : null,
     m.log ? logList(v, m.log) : null,
     m.draft ? draftCard(v, m) : null,
   );

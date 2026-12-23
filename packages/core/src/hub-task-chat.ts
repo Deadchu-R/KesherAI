@@ -38,6 +38,7 @@ import {
   type TaskChatIntent,
   type TaskChatLogRow,
   type TaskChatPriority,
+  type TaskChatModelOffer,
 } from "@kesher/shared";
 
 /** What the chat reads and does (the same functions the connector and the hub page's commands use). */
@@ -51,6 +52,10 @@ export interface TaskChatDeps {
   complete?: (messages: Array<{ role: "system" | "user" | "assistant"; content: string }>, o: { maxTokens: number; temperature: number; schema?: Record<string, unknown>; onText?: (soFar: string) => void; signal?: AbortSignal }) => Promise<string>;
   /** Whether a chat model is on this PC (so the page can say so before the model loads). */
   hasModel?: () => boolean;
+  /** The model to offer when the chat model's file is not on this PC; undefined when it is there. Never downloads. */
+  modelOffer?: () => Promise<TaskChatModelOffer | undefined>;
+  /** Starts downloading that model. Called only for the owner's own tap (`getmodel`), never by the chat itself. */
+  downloadModel?: () => Promise<void>;
   /** "+ Task" (inbox-runner.ts `add`). */
   addTask?: (t: { title: string; goal: string; executor: string; acceptance?: string; size?: string; kind?: string }) => Promise<InboxTaskView>;
   /** Lead chat: a research prompt in the Gemini queue (gemini-reader.ts `makePrompt`); returns its id. */
@@ -144,6 +149,7 @@ const REASON = {
   rate: "Too many messages. Wait a minute.",
   busy: "The small model is still answering. Wait a moment.",
   noModel: "No small chat model on this PC. Settings › CPU models.",
+  noDownload: "The download did not start. See Downloads on the PC.",
   noInbox: "This PC has no task inbox.",
   gone: "That proposal is no longer waiting (it expired or was used).",
   failed: "The small model did not answer. Try again.",
@@ -215,6 +221,7 @@ export class TaskChatDesk {
     if (ask.op === "log") return { chatId: ask.chatId, kind: "log", text: "log", log: await this.rows() };
     if (ask.op === "status") return this.status(ask);
     if (ask.op === "summary") return this.summary(ask);
+    if (ask.op === "getmodel") return this.getModel(ask);
     return this.say(ask, onPartial, signal);
   }
 
@@ -222,6 +229,25 @@ export class TaskChatDesk {
   private no(ask: TaskChatAsk, text: string): TaskChatAnswer {
     this.deps.log?.(`Task chat: ${ask.op} -> refused`);
     return { chatId: ask.chatId, kind: "refused", text };
+  }
+
+  /** A refusal for a missing model: with the offer to download it when its file is not on the PC. */
+  private async noModel(ask: TaskChatAsk, text: string): Promise<TaskChatAnswer> {
+    const offer = await this.deps.modelOffer?.().catch(() => undefined);
+    return offer ? { ...this.no(ask, REASON.noModel), getModel: offer } : this.no(ask, text);
+  }
+
+  /** The owner tapped "Download": starts it (only while the model is really missing). */
+  private async getModel(ask: TaskChatAsk): Promise<TaskChatAnswer> {
+    const offer = await this.deps.modelOffer?.().catch(() => undefined);
+    if (!offer || !this.deps.downloadModel) return this.no(ask, REASON.noDownload);
+    try {
+      await this.deps.downloadModel();
+    } catch {
+      return this.no(ask, REASON.noDownload);
+    }
+    this.deps.log?.("Task chat: model download started");
+    return { chatId: ask.chatId, kind: "reply", text: `Downloading ${offer.name} on the PC. Send your message again when it is done.` };
   }
 
   /** Drops proposals past their time and the oldest beyond the cap. */
@@ -366,7 +392,7 @@ export class TaskChatDesk {
       const action: TaskChatAction = { op: "add", title: shortTitle(title, TASK_CHAT_LIMITS.newTitleChars), goal: title.slice(0, TASK_CHAT_LIMITS.newGoalChars), category: classifyCategory({ title }), executor: "auto" };
       return this.propose(ask, he ? "משימה חדשה (בלי מודל: כותרת וקטגוריה לפי המילים)." : "New task (no model: title and category from the words).", [action], false);
     };
-    if (!this.deps.complete || this.deps.hasModel?.() === false) return intent?.kind === "add" ? plainAdd(intent.title) : this.no(ask, REASON.noModel);
+    if (!this.deps.complete || this.deps.hasModel?.() === false) return intent?.kind === "add" ? plainAdd(intent.title) : this.noModel(ask, REASON.noModel);
     if (this.busy) return intent?.kind === "add" ? plainAdd(intent.title) : this.no(ask, REASON.busy);
     this.busy = true;
     try {
@@ -381,7 +407,7 @@ export class TaskChatDesk {
           { maxTokens: TASK_CHAT_LIMITS.maxTokens, temperature: 0.2, schema: TASK_CHAT_SCHEMA as unknown as Record<string, unknown>, ...(onPartial ? { onText: (s: string) => { const r = partialReply(s); if (r) onPartial(r); } } : {}), ...(signal ? { signal } : {}) },
         );
       } catch {
-        return intent?.kind === "add" ? plainAdd(intent.title) : this.no(ask, REASON.failed);
+        return intent?.kind === "add" ? plainAdd(intent.title) : this.noModel(ask, REASON.failed);
       }
       const r = parseModelReply(raw, ctx.tasks);
       this.deps.log?.(`Task chat: say -> ${r.ok ? `${r.actions.length} proposed, ${r.refused} refused` : "unreadable"}`);

@@ -140,6 +140,24 @@ function allowedModelPath(s: KesherServices, path: string): boolean {
 }
 
 /**
+ * Downloads the small router model when it is not on this PC yet. Call it only after the owner asked for it.
+ *
+ * @param s - Services.
+ * @returns The model file's path, and when the download ends (resolved at once when the file is already there).
+ */
+export async function downloadRouterModel(s: KesherServices): Promise<{ path: string; done: Promise<void> }> {
+  const found = matchRecommended(await modelsOnComputer(s, true), ROUTER_MODEL.repo, ROUTER_MODEL.filePattern)?.path;
+  if (found) return { path: found, done: Promise.resolve() };
+  const files = await listHubFiles(ROUTER_MODEL.repo, { ...(s.config.huggingFaceToken ? { token: s.config.huggingFaceToken } : {}) });
+  const file = files.find((f) => new RegExp(ROUTER_MODEL.filePattern, "i").test(f.path));
+  if (!file) throw new Error(`No file matching ${ROUTER_MODEL.filePattern} in ${ROUTER_MODEL.repo}`);
+  const path = join(s.paths.models, "chat", ROUTER_MODEL.repo, file.path);
+  if (existsSync(path)) return { path, done: Promise.resolve() };
+  const job = s.downloads.enqueue({ url: file.url, dest: path, size: file.size, ...(file.sha256 ? { sha256: file.sha256 } : {}), label: `${ROUTER_MODEL.name} · ${file.path}` });
+  return { path, done: waitForDownload(s.downloads, job.id).then(() => undefined) };
+}
+
+/**
  * The built-in engine: install llama.cpp, load and stop models, and the
  * one-click "Start here" models.
  *
@@ -182,17 +200,8 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
     if (!s.engine.status().binaryPath) return reply.code(409).send({ error: "Install the engine first (Models → Chat)." });
     routerJob = { phase: "downloading" };
     void (async () => {
-      let path = matchRecommended(await modelsOnComputer(s, true), ROUTER_MODEL.repo, ROUTER_MODEL.filePattern)?.path;
-      if (!path) {
-        const files = await listHubFiles(ROUTER_MODEL.repo, { ...(s.config.huggingFaceToken ? { token: s.config.huggingFaceToken } : {}) });
-        const file = files.find((f) => new RegExp(ROUTER_MODEL.filePattern, "i").test(f.path));
-        if (!file) throw new Error(`No file matching ${ROUTER_MODEL.filePattern} in ${ROUTER_MODEL.repo}`);
-        path = join(s.paths.models, "chat", ROUTER_MODEL.repo, file.path);
-        if (!existsSync(path)) {
-          const job = s.downloads.enqueue({ url: file.url, dest: path, size: file.size, ...(file.sha256 ? { sha256: file.sha256 } : {}), label: `${ROUTER_MODEL.name} · ${file.path}` });
-          await waitForDownload(s.downloads, job.id);
-        }
-      }
+      const { path, done } = await downloadRouterModel(s);
+      await done;
       routerJob = { phase: "loading" };
       await side().load(path);
       routerJob = undefined;

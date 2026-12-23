@@ -2859,8 +2859,8 @@
   },
   {
    "id": "HubTaskChat",
-   "title": "ענן Kesher: משימות — צ'אט משימות: מודל קטן במחשב מארגן את הלוח; כל שינוי הוא כרטיס הצעה עם החל / בטל, ושום דבר לא משתנה לפני ההחלה",
-   "titleEn": "Kesher Cloud: Tasks — Task chat: a small model on the PC organises the board; every change is a proposal card with Apply / Cancel, nothing changes before Apply",
+   "title": "ענן Kesher: משימות — צ'אט משימות: מודל קטן במחשב מארגן את הלוח; כל שינוי הוא כרטיס הצעה עם החל / בטל, ושום דבר לא משתנה לפני ההחלה. כשהמודל לא במחשב: שואל אם להוריד, ומוריד רק בלחיצה",
+   "titleEn": "Kesher Cloud: Tasks — Task chat: a small model on the PC organises the board; every change is a proposal card with Apply / Cancel, nothing changes before Apply. Model not on the PC: it asks, and downloads only on your tap",
    "route": "#tasks",
    "height": {
     "desktop": 1500,
@@ -3028,6 +3028,20 @@
       "who": "me",
       "text": "ומה עם המשימה על ההורדות?",
       "pending": true
+     },
+     {
+      "who": "me",
+      "text": "מה כדאי לעשות קודם?"
+     },
+     {
+      "who": "pc",
+      "text": "No small chat model on this PC. Settings › CPU models.",
+      "failed": true,
+      "getModel": {
+       "name": "Qwen3.5 2B",
+       "sizeGb": 1.3,
+       "state": "open"
+      }
      }
     ]
    }

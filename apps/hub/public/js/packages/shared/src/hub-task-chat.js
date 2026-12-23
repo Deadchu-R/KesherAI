@@ -385,11 +385,11 @@ export function parseTaskChatAsk(x) {
     if (!x || typeof x !== "object")
         return undefined;
     const b = x;
-    if (typeof b.chatId !== "string" || !ID.test(b.chatId) || (b.op !== "say" && b.op !== "apply" && b.op !== "cancel" && b.op !== "status" && b.op !== "summary" && b.op !== "undo" && b.op !== "log"))
+    if (typeof b.chatId !== "string" || !ID.test(b.chatId) || (b.op !== "say" && b.op !== "apply" && b.op !== "cancel" && b.op !== "status" && b.op !== "summary" && b.op !== "undo" && b.op !== "log" && b.op !== "getmodel"))
         return undefined;
     const at = typeof b.at === "number" && Number.isFinite(b.at) ? b.at : 0;
-    if (b.op === "log")
-        return { chatId: b.chatId, op: "log", at };
+    if (b.op === "log" || b.op === "getmodel")
+        return { chatId: b.chatId, op: b.op, at };
     if (b.op === "undo")
         return { chatId: b.chatId, op: "undo", ...(typeof b.logId === "string" && ID.test(b.logId) ? { logId: b.logId } : {}), at };
     if (b.op === "status" || b.op === "summary")
@@ -474,6 +474,9 @@ export function parseTaskChatAnswer(x) {
     const l = b.lead && typeof b.lead === "object" ? b.lead : undefined;
     if (l && typeof l.route === "string" && typeof l.worker === "string")
         out.lead = { route: clean(l.route, 20), worker: clean(l.worker, 40), ...(typeof l.link === "string" && /^#\/[\w?=&/-]{1,60}$/.test(l.link) ? { link: l.link } : {}) };
+    const g = b.getModel && typeof b.getModel === "object" ? b.getModel : undefined;
+    if (g && clean(g.name, 60) && typeof g.sizeGb === "number" && g.sizeGb > 0 && g.sizeGb < 100)
+        out.getModel = { name: clean(g.name, 60), sizeGb: g.sizeGb };
     if (typeof b.done === "number" && Number.isFinite(b.done))
         out.done = Math.max(0, Math.min(99, Math.floor(b.done)));
     if (typeof b.failed === "number" && Number.isFinite(b.failed))

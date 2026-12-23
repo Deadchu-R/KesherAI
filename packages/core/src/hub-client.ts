@@ -260,7 +260,7 @@ export interface HubClientDeps {
   taskChat?: {
     complete: (messages: Array<{ role: "system" | "user" | "assistant"; content: string }>, o: { maxTokens: number; temperature: number; schema?: Record<string, unknown>; onText?: (soFar: string) => void; signal?: AbortSignal }) => Promise<string>;
     hasModel?: () => boolean;
-  };
+  } & Pick<TaskChatDeps, "modelOffer" | "downloadModel">;
   /** Whether connected apps may answer approval cards (`mcpServer.allowApprovals`): the connector's `approve` needs it too. */
   allowApprovals?: () => boolean;
   /** One line to the app's log (the Claude connector notes each request here: op, task id, outcome). */
@@ -635,6 +635,8 @@ export class HubClient {
         ...(deps.addTask ? { addTask: deps.addTask } : {}),
         ...(deps.assign ? { assign: deps.assign } : {}),
         ...(deps.inboxCommand ? { inboxCommand: deps.inboxCommand } : {}),
+        ...(deps.taskChat?.modelOffer ? { modelOffer: deps.taskChat.modelOffer } : {}),
+        ...(deps.taskChat?.downloadModel ? { downloadModel: deps.taskChat.downloadModel } : {}),
         ...deps.taskChatEdit,
         ...(deps.quotas ? { quotas: async () => (await deps.quotas!()).map(quotaLineOf) } : {}),
         ...(deps.log ? { log: deps.log } : {}),

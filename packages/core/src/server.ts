@@ -57,7 +57,7 @@ import { GoogleDrive, GOOGLE_ENDPOINTS } from "./google.js";
 import { Knowledge } from "./knowledge.js";
 import { Semantic } from "./semantic.js";
 import { Tailscale } from "./tailscale.js";
-import { ensureEngine, loadModel, modelsOnComputer } from "./routes/engine.js";
+import { downloadRouterModel, ensureEngine, loadModel, modelsOnComputer } from "./routes/engine.js";
 import { buildDispatchEngine } from "./server/build-dispatch-engine.js";
 import { SIDE_PROVIDER, SideEngine, sideEngineOf } from "./side-engine.js";
 import { buildTranslator, findTranslationFile } from "./server/build-translator.js";
@@ -982,6 +982,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const modelFileNamed = async (name: string) => (await modelsOnComputer(services).catch(() => [])).find((m) => m.path.replace(/\\/g, "/").endsWith(`/${name}`))?.path;
   // The chat role (hub task chat): the chosen file, else the router's small model (one 2B serves both roles).
   const chatRoleFile = async () => (config.cpuPool.chatModel ? await modelFileNamed(config.cpuPool.chatModel) : undefined) ?? (await routerFile());
+  // The chat model's download the owner asked for from the task chat: a second tap joins it, never starts another.
+  let chatModelDownload: Promise<void> | undefined;
   // "A game is running" (game-signal.ts) with the one game watch: made before its readers (the CPU pool, the task
   // inbox), written by the light profile once the engines start.
   const gameWatch = new GameWatch();
@@ -1645,6 +1647,17 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
         return cpu.complete("chat", messages, o, signal);
       },
       hasModel: () => services.cpuModels?.enabled() === true,
+      // The model's file is missing: the chat offers it, and only the owner's tap starts the download.
+      modelOffer: async () => (services.cpuModels?.enabled() && !(await chatRoleFile()) ? { name: ROUTER_MODEL.name, sizeGb: ROUTER_MODEL.sizeGb } : undefined),
+      downloadModel: () =>
+        (chatModelDownload ??= downloadRouterModel(services)
+          .then(({ done }) => {
+            void done.catch(() => undefined).finally(() => (chatModelDownload = undefined));
+          })
+          .catch((err: Error) => {
+            chatModelDownload = undefined;
+            throw err;
+          })),
     },
     // The Claude connector's "+ Task" (only while Settings › Kesher Cloud › "Claude connector may read and run" is on).
     // Gemini takes only research, so a connector task sent to it is a research task (the connector has no kind field).

@@ -32,7 +32,7 @@ function setup(says: string | Error, over: Partial<TaskChatDeps> = {}) {
     ...over,
   };
   const desk = new TaskChatDesk(deps, () => now);
-  const ask = (op: "say" | "apply" | "cancel" | "status" | "summary", extra: object = {}) => desk.handle({ chatId: "c1", op, at: now, ...extra });
+  const ask = (op: "say" | "apply" | "cancel" | "status" | "summary" | "getmodel", extra: object = {}) => desk.handle({ chatId: "c1", op, at: now, ...extra });
   return { desk, ask, did, prompts, tick: (ms: number) => (now += ms) };
 }
 
@@ -328,4 +328,16 @@ test("a message hands the page's signal to the model call, and the chat is free 
   assert.equal(r.kind, "refused");
   t.tick(1);
   assert.equal((await t.ask("say", { text: "think about the plan" })).text, "The small model did not answer. Try again.", "not left busy");
+});
+
+test("missing model: the chat offers it and downloads only on the owner's getmodel", async () => {
+  let downloads = 0;
+  const s = setup(new Error("no model"), { modelOffer: async () => ({ name: "Small", sizeGb: 1.3 }), downloadModel: async () => void downloads++ });
+  const a = await s.ask("say", { text: "x" });
+  assert.deepEqual([a.kind, a.getModel?.name, downloads], ["refused", "Small", 0]);
+  assert.equal((await s.ask("getmodel")).kind, "reply");
+  assert.equal(downloads, 1);
+  const there = setup("{}", { modelOffer: async () => undefined, downloadModel: async () => void downloads++ });
+  assert.equal((await there.ask("getmodel")).kind, "refused");
+  assert.equal(downloads, 1);
 });

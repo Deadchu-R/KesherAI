@@ -94,6 +94,7 @@ export function cleanSavedChat(x) {
             continue;
         const p = m.proposal;
         const d = m.draft;
+        const g = m.getModel;
         const log = Array.isArray(m.log) ? checked([], m.log).log : undefined;
         out.push({
             id: m.id,
@@ -105,6 +106,7 @@ export function cleanSavedChat(x) {
             ...(m.onPhone === true ? { onPhone: true } : {}),
             ...(isObj(p) && typeof p.id === "string" ? { proposal: { id: p.id, actions: checked(p.actions, undefined).actions, state: oneOf(p.state, PROPOSAL_STATES, "expired"), ...opt("result", p.result), ...(p.destructive === true ? { destructive: true } : {}) } } : {}),
             ...(log ? { log } : {}),
+            ...(isObj(g) && typeof g.name === "string" && g.name ? { getModel: { name: text(g.name), sizeGb: num(g.sizeGb), state: oneOf(g.state === "sending" ? "open" : g.state, ["open", "started", "dismissed"], "dismissed") } } : {}),
             ...(isObj(d) ? { draft: { text: text(d.text), actions: checked(d.actions, undefined).actions, state: oneOf(d.state, ["waiting", "sent", "dropped"], "dropped") } } : {}),
         });
     }
