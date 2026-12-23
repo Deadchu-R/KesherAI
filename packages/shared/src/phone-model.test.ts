@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ChatBoardTask } from "./hub-task-chat.js";
-import { BENCH_PROMPTS, benchSummary, boardStateOf, parsePhoneModelUse, phoneModelState, phonePrompt, phoneTaskChat, phoneUseCommand, PHONE_MODEL_PROMPT_CHARS, shouldUsePhoneModel } from "./phone-model.js";
+import { BENCH_PROMPTS, benchSummary, boardStateOf, parsePhoneModelUse, phoneBoardAnswer, phoneBoardCommand, phoneModelState, phonePrompt, phoneTaskChat, phoneUseCommand, PHONE_MODEL_PROMPT_CHARS, shouldUsePhoneModel } from "./phone-model.js";
 
 const BOARD: ChatBoardTask[] = [
   { taskId: "r-1", title: "Fix the hub page", state: "waiting", executor: "antigravity" },
@@ -193,4 +193,29 @@ test("phoneUseCommand: ordinary questions are left to the model", () => {
   for (const text of ["always answer in Hebrew", "why does nano always answer in English?", "nano is always slow", "answer only when the computer is off", "ננו תמיד טועה", "", 5]) {
     assert.equal(phoneUseCommand(text), undefined, String(text));
   }
+});
+
+test("phoneBoardCommand: only a whole board command (6-NT)", () => {
+  assert.equal(phoneBoardCommand("My tasks"), "tasks");
+  assert.equal(phoneBoardCommand("what's running on the computer?"), "tasks");
+  assert.equal(phoneBoardCommand("המשימות שלי"), "tasks");
+  assert.equal(phoneBoardCommand("מה מחכה לי?"), "approvals");
+  assert.equal(phoneBoardCommand("show approvals"), "approvals");
+  assert.equal(phoneBoardCommand("how do I plan my tasks better"), undefined);
+  assert.equal(phoneBoardCommand("מה מחכה לי במקרר"), undefined);
+  assert.equal(phoneBoardCommand(undefined), undefined);
+});
+
+test("phoneBoardAnswer: open tasks by state, closed ones left out, long lists cut", () => {
+  const tasks = [
+    { status: "done", goal: "Old" },
+    { status: "queued", goal: "Second\nmore detail" },
+    { status: "needs-approval", goal: "First" },
+  ];
+  assert.equal(phoneBoardAnswer("tasks", { tasks }, false), "Open tasks (2):\n• waiting for approval: First\n• queued: Second");
+  const many = Array.from({ length: 11 }, (_, i) => ({ status: "running", goal: `t${i}` }));
+  assert.ok(phoneBoardAnswer("tasks", { tasks: many }, false).endsWith("And 3 more."));
+  assert.equal(phoneBoardAnswer("tasks", null, false), "There are no open tasks on the board.");
+  assert.equal(phoneBoardAnswer("approvals", [{ title: "Chat A", tool: "run_command" }, 5], false), "Waiting for approval (1). Approve them in the Computer tab:\n• Chat A (run_command)");
+  assert.ok(phoneBoardAnswer("approvals", [], true).includes("אין"));
 });

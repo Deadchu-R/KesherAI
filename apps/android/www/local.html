@@ -1652,6 +1652,26 @@
     if (queue.length) { paintQueue(); setTimeout(() => $("composer").requestSubmit(), 50); }
   }
 
+  /**
+   * "What's waiting for me" / "my tasks" (6-NT): read from the computer by rules, no model. Shown only, never put in
+   * the chat's history, so a later turn never sends the board to an outside model.
+   */
+  async function phoneBoardInChat(text, cmd) {
+    $("input").value = "";
+    autosize();
+    addMsg("user", text);
+    const pc = computer();
+    let reply = T("הטלפון עוד לא מקושר למחשב (לשונית מחשב).", "The phone is not paired with a computer yet (Computer tab).");
+    if (pc) {
+      const path = cmd === "approvals" ? "/api/approvals" : "/api/task-inbox?fields=summary";
+      try { reply = PM.phoneBoardAnswer(cmd, await getJson(`${pc.base}${path}`, { Authorization: `Bearer ${pc.token}` }), he); }
+      catch (e) { plog("board", `failed: ${e?.message || e}`); reply = T("אי אפשר להגיע למחשב כרגע.", "The computer cannot be reached right now."); }
+    }
+    addMsg("assistant", reply);
+    if (live?.onAnswer) { live.onAnswer(reply); live.onAnswer = null; }
+    if (queue.length) { paintQueue(); setTimeout(() => $("composer").requestSubmit(), 50); }
+  }
+
   /** Answers with Gemini Nano, streaming; the Prompt API takes one text, so the turns are folded into it. */
   async function nanoAnswer(msgs, signal, onText) {
     const text = (m) => (typeof m.content === "string" ? m.content : m.content.map((p) => p.text ?? "").join(" "));
@@ -2811,6 +2831,8 @@
     // "Nano: always" / "ננו תענה רק כשהמחשב כבוי": the "when it answers" setting from the chat, with no model (6-NC).
     const useCmd = attachments.length ? undefined : PM?.phoneUseCommand(text);
     if (useCmd) return void phoneUseInChat(text, useCmd);
+    const boardCmd = attachments.length ? undefined : PM?.phoneBoardCommand(text);
+    if (boardCmd) return void phoneBoardInChat(text, boardCmd);
     if (!text || (!current?.item.api && !current?.item.native && !current?.item.nano && !wllama.isModelLoaded())) {
       // A live call waits for this answer: tell it, instead of leaving it listening for nothing (Roee 14.12).
       if (live?.onAnswer) { live.onAnswer(T("אין מודל פתוח בצ'אט הזה. בחרו מודל ונסו שוב.", "No model is open in this chat. Pick one and try again.")); live.onAnswer = null; }

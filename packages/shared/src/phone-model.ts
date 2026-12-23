@@ -69,6 +69,68 @@ export function phoneUseCommand(text: unknown): PhoneModelUse | "show" | undefin
   return undefined;
 }
 
+/** A read-only board question the phone's chat answers from the computer (6-NT). */
+export type PhoneBoardCommand = "tasks" | "approvals";
+
+/**
+ * A short board command in the phone's chat (6-NT), read by rules: the phone model has no tool calling, so the phone
+ * runs these itself. The whole message must be the command, so an ordinary question still goes to the model.
+ *
+ * @param text - What the owner wrote.
+ * @returns "tasks" (the open tasks), "approvals" (what waits for the owner), or undefined.
+ */
+export function phoneBoardCommand(text: unknown): PhoneBoardCommand | undefined {
+  if (typeof text !== "string" || text.length > 60) return undefined;
+  const t = text.trim().toLowerCase().replace(/[.!?]+$/, "").replace(/’/g, "'").replace(/\s+/g, " ");
+  if (/^(?:(?:show )?(?:my |the )?(?:open )?tasks|what(?:'s| is) running(?: (?:now|on (?:the|my) (?:computer|pc)))?)$/.test(t)) return "tasks";
+  if (/^(?:(?:הצג |תראה |תראי )?(?:את )?(?:המשימות(?: שלי| הפתוחות)?|משימות(?: פתוחות)?)|מה רץ(?: עכשיו| במחשב)?)$/.test(t)) return "tasks";
+  if (/^(?:(?:show )?(?:my |the )?approvals|what(?:'s| is) waiting (?:for me|for (?:my )?approval))$/.test(t)) return "approvals";
+  if (/^(?:(?:הצג |תראה |תראי )?(?:את )?(?:ה)?אישורים|מה (?:מחכה|ממתין) (?:לי|לאישור|לאישור שלי))$/.test(t)) return "approvals";
+  return undefined;
+}
+
+/** How many rows a board answer lists. */
+const BOARD_ROWS = 8;
+
+/** Open task states in the order they are listed, with their names. */
+const BOARD_STATES: ReadonlyArray<readonly [string, string, string]> = [
+  ["needs-approval", "מחכה לאישור", "waiting for approval"],
+  ["running", "רצה", "running"],
+  ["queued", "בתור", "queued"],
+  ["waiting", "ממתינה", "waiting"],
+  ["waiting-batch", "ממתינה לאצווה", "waiting for a batch"],
+  ["deferred-quota", "מחכה למכסה", "waiting for quota"],
+  ["partial", "חלקית", "partial"],
+  ["failed", "נכשלה", "failed"],
+];
+
+/** A title in one short line. */
+const oneLine = (v: unknown): string => {
+  const first = typeof v === "string" ? (v.trim().split(/\r?\n/)[0] ?? "").trim() : "";
+  return first.length > 80 ? `${first.slice(0, 79)}…` : first;
+};
+
+/**
+ * The chat's answer to a board command, from what the computer sent. Anything malformed is left out.
+ *
+ * @param cmd - The command.
+ * @param data - `GET /api/approvals` (a list) for "approvals", `GET /api/task-inbox?fields=summary` for "tasks".
+ * @param he - Hebrew.
+ */
+export function phoneBoardAnswer(cmd: PhoneBoardCommand, data: unknown, he: boolean): string {
+  const rows = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === "object") : []);
+  const list = (head: string, lines: string[]) => [head, ...lines.slice(0, BOARD_ROWS), ...(lines.length > BOARD_ROWS ? [he ? `ועוד ${lines.length - BOARD_ROWS}.` : `And ${lines.length - BOARD_ROWS} more.`] : [])].join("\n");
+  if (cmd === "approvals") {
+    const lines = rows(data).map((a) => `• ${oneLine(a["title"]) || (he ? "צ'אט" : "Chat")} (${oneLine(a["tool"])})`);
+    if (!lines.length) return he ? "אין בקשות אישור שמחכות בצ'אטים במחשב." : "No approval requests are waiting in the computer's chats.";
+    return list(he ? `מחכים לאישור (${lines.length}). מאשרים בלשונית המחשב:` : `Waiting for approval (${lines.length}). Approve them in the Computer tab:`, lines);
+  }
+  const tasks = rows(data && typeof data === "object" ? (data as { tasks?: unknown }).tasks : undefined);
+  const lines = BOARD_STATES.flatMap(([state, heName, enName]) => tasks.filter((t) => t["status"] === state).map((t) => `• ${he ? heName : enName}: ${oneLine(t["goal"])}`));
+  if (!lines.length) return he ? "אין משימות פתוחות בלוח." : "There are no open tasks on the board.";
+  return list(he ? `משימות פתוחות (${lines.length}):` : `Open tasks (${lines.length}):`, lines);
+}
+
 /**
  * Whether a quick answer (the phone chat, the Tasks chat) goes to the phone model now.
  *
