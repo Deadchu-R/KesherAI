@@ -1,0 +1,60 @@
+{
+  "group": "סוכנים · Agents",
+  "boards": [
+    {
+      "id": "AlreadyBuiltHe",
+      "title": "שורות המשימות: כפתור \"כבר נבנה\" וצ'יפ הסטטוס \"✓ כבר נבנה\"",
+      "titleEn": "Task rows: the \"Already built\" button and the \"✓ Already built\" status chip",
+      "route": "#/task-inbox",
+      "locale": "he",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 900, "phone": 1200 },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox?fields=summary*",
+          "json": {
+            "settings": { "enabled": true },
+            "tasks": [
+              { "id": "t-0714", "title": "שמירת מסננים במחשב", "status": "waiting", "runBy": "local", "from": "self-work" },
+              { "id": "t-0713", "title": "שמירת מסננים בטלפון", "status": "done", "built": true, "runBy": "local", "from": "self-work" }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".tinbox-row:has-text('t-0714') button:has-text('כבר נבנה')" },
+        { "click": ".tinbox-filters button:has-text('הכול')" },
+        { "wait": ".tinbox-row:has-text('t-0713') .tinbox-st.good:has-text('✓ כבר נבנה')" }
+      ]
+    },
+    {
+      "id": "AlreadyBuiltEn",
+      "title": "שורות המשימות באנגלית: כפתור \"Already built\" וצ'יפ \"✓ Already built\"",
+      "titleEn": "Task rows in English: the \"Already built\" button and the \"✓ Already built\" chip",
+      "route": "#/task-inbox",
+      "locale": "en",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 900, "phone": 1200 },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox?fields=summary*",
+          "json": {
+            "settings": { "enabled": true },
+            "tasks": [
+              { "id": "t-0714", "title": "Save filters on desktop", "status": "waiting", "runBy": "local", "from": "self-work" },
+              { "id": "t-0713", "title": "Save filters on phone", "status": "done", "built": true, "runBy": "local", "from": "self-work" }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".tinbox-row:has-text('t-0714') button:has-text('Already built')" },
+        { "click": ".tinbox-filters button:has-text('All')" },
+        { "wait": ".tinbox-row:has-text('t-0713') .tinbox-st.good:has-text('✓ Already built')" }
+      ]
+    }
+  ],
+  "mocks": [
+    { "url": "**/api/task-inbox/work-list", "json": { "items": [] } }
+  ]
+}
