@@ -40,6 +40,7 @@ export interface ConnectorTool {
 export type ConnectorAsk = (q: ConnectorQuery) => Promise<ConnectorAnswer>;
 
 const READ_ONLY = { readOnlyHint: true };
+const URGENT_ARG = { type: "boolean", description: "true: put it at the head of its executor's line, not at the end. Only for work that cannot wait." } as const;
 const TASK_ID = { type: "string", description: "The task's id (from kesher_tasks).", pattern: "^[\\w-]{1,64}$" } as const;
 
 /**
@@ -110,9 +111,10 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
     {
       name: "kesher_tasks",
       description: "Lists KesherAI's task inbox: id, kind (research, deep-research, design, code or task), title, state, executor, queue place and steps. filter: open (waiting/queued), running, ended, or all (default); kind: only that kind. Needs \"Claude connector may read and run\" (KesherAI › Settings › Kesher Cloud).",
-      inputSchema: { type: "object", properties: { filter: { type: "string", enum: ["open", "running", "ended", "all"] }, summary: { type: "boolean", description: "Token saver: only counts by state plus the tasks that need action (waiting for the owner, failed, partial)." }, limit: { type: "integer", minimum: 1, maximum: 200, description: "Token saver: only the newest N rows." }, fields: FIELDS_SCHEMA, since: SINCE_SCHEMA, kind: { type: "string", enum: [...CONNECTOR_KINDS], description: "Only this kind of task." }, executor: { type: "string", description: "Only this executor's tasks: antigravity, local, opencode, ghostcli, gemini-code, gemini, claude." } }, additionalProperties: false },
+      inputSchema: { type: "object", properties: { filter: { type: "string", enum: ["open", "running", "ended", "all"] }, summary: { type: "boolean", description: "Token saver: only counts by state plus the tasks that need action (waiting for the owner, failed, partial)." }, limit: { type: "integer", minimum: 1, maximum: 200, description: "Token saver: only the newest N rows." }, fields: FIELDS_SCHEMA, since: SINCE_SCHEMA, kind: { type: "string", enum: [...CONNECTOR_KINDS], description: "Only this kind of task." }, executor: { type: "string", description: "Only this executor's tasks: antigravity, local, opencode, ghostcli, gemini-code, gemini, claude." }, categories: { type: "string", maxLength: 200, description: "Also one summed time estimate for these work categories together, e.g. \"0a, 0b, 16\"." }, deadline: { type: "string", maxLength: 100, description: "The owner's deadline in words (\"by tomorrow 9:00\"): adds agents needed, whether it can be met and the Claude quota share." }, page: { type: "integer", minimum: 1, maximum: 100, description: "Which page (1, the default, is the newest 30)." } }, additionalProperties: false },
       annotations: READ_ONLY,
-      run: (args) => viaDesk(ask, { op: "tasks", filter: args.filter, executor: args.executor, kind: args.kind }, (a) => tasksShapedText(a.tasks ?? [], { ...args, now: a.at }), sinceFault(args.since) ?? fieldsFault(args.fields, TASK_LIST_FIELDS)),
+      // The PC's text holds the page, the time left by category and the deadline plan (as the hub's answer does).
+      run: (args) => viaDesk(ask, { op: "tasks", filter: args.filter, executor: args.executor, kind: args.kind, page: args.page, categories: args.categories, deadline: args.deadline }, (a) => [tasksShapedText(a.tasks ?? [], { ...args, now: a.at }), a.text].filter(Boolean).join("\n"), sinceFault(args.since) ?? fieldsFault(args.fields, TASK_LIST_FIELDS)),
     },
     {
       name: "kesher_task",
@@ -126,12 +128,12 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
       description: "Adds a task to KesherAI's inbox, as its \"+ Task\" does. executor auto (default) lets KesherAI pick; antigravity waits for Run.",
       inputSchema: {
         type: "object",
-        properties: { title: { type: "string", maxLength: 200 }, goal: { type: "string", description: "What to do and how to check it (up to 6000 characters).", maxLength: 6000 }, executor: { type: "string", enum: [...CONNECTOR_EXECUTORS] } },
+        properties: { title: { type: "string", maxLength: 200 }, goal: { type: "string", description: "What to do and how to check it (up to 6000 characters).", maxLength: 6000 }, executor: { type: "string", enum: [...CONNECTOR_EXECUTORS] }, urgent: URGENT_ARG },
         required: ["title", "goal"],
         additionalProperties: false,
       },
       annotations: { readOnlyHint: false, destructiveHint: false },
-      run: (args) => viaDesk(ask, { op: "add", title: args.title, goal: args.goal, executor: args.executor }, (a) => (a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added.")),
+      run: (args) => viaDesk(ask, { op: "add", title: args.title, goal: args.goal, executor: args.executor, urgent: args.urgent }, (a) => (a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added.")),
     },
     {
       name: "kesher_add_design",
@@ -206,6 +208,7 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
           max_files: { type: "integer", minimum: 1, maximum: 60, description: "Most files it may change (default 15)." },
           risk: { type: "string", enum: ["low", "normal", "high"], description: "Default normal." },
           executor: { type: "string", enum: [...CODE_EXECUTORS], description: "Who does it (default auto)." },
+          urgent: URGENT_ARG,
         },
         required: ["title", "goal"],
         additionalProperties: false,
@@ -214,7 +217,7 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
       run: (args) => {
         const fault = codeArgsFault(args);
         if (fault) throw new Error(fault);
-        return viaDesk(ask, { op: "add", kind: "code", title: args.title, goal: args.goal, executor: args.executor, check: args.check, paths: args.paths, maxFiles: args.max_files, risk: args.risk }, (a) => (a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added."));
+        return viaDesk(ask, { op: "add", kind: "code", title: args.title, goal: args.goal, executor: args.executor, check: args.check, paths: args.paths, maxFiles: args.max_files, risk: args.risk, urgent: args.urgent }, (a) => (a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added."));
       },
     },
     {
