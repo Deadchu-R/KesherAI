@@ -31,6 +31,7 @@ pub mod config;
 pub mod git_state;
 pub mod launcher;
 pub mod protocol;
+pub mod providers;
 pub mod pty;
 pub mod routing;
 pub mod search;
