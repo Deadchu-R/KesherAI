@@ -17,7 +17,7 @@ use crate::protocol::{error_body, Request};
 use crate::search::{hits_json, SearchError, SearchHit};
 
 /// Folders never searched: `IGNORED_DIRS` in packages/agent/src/workspace.ts; change both together.
-const SKIP: [&str; 17] = [
+pub(crate) const SKIP: [&str; 17] = [
     ".git", "node_modules", "dist", "build", "out", ".next", ".venv", "venv", "__pycache__", ".cache", "target", "Library", "Temp", "Binaries",
     "Intermediate", "DerivedDataCache", "Saved",
 ];
@@ -77,7 +77,7 @@ pub enum CodeSearchError {
 }
 
 /// The glob as a regular expression, as `globToRegExp` (packages/agent/src/workspace.ts) writes it.
-fn glob_regex(glob: &str) -> String {
+pub(crate) fn glob_regex(glob: &str) -> String {
     let mut re = String::from("^");
     let mut chars = glob.chars().peekable();
     while let Some(c) = chars.next() {
