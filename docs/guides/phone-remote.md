@@ -27,5 +27,15 @@ Open the app away from the computer: the chat list loads and a message gets an a
 - QR link stopped working after a quick tunnel restart: the address changed; scan again.
 - Tailscale link times out: both devices must show as connected in Tailscale.
 
+## TailRemote side tool
+
+Local callers can use the optional `TailRemote` wrapper from `@kesher/core`. Set
+`KESHER_TAILREMOTE_ENABLED=1` in the calling process to enable it. The wrapper
+expects a compatible `tailremote` executable on that process's PATH.
+
+`status()` runs `tailremote status` and `wake()` runs `tailremote wake` using
+the CLI's local configuration. Each call returns a state of `disabled`,
+`missing`, `failed`, or `ok`. Successful calls also return the command output.
+
 ## Safety
 The pairing link carries a key; share it with nobody (revoke the phone's key in Settings > Phone). Never forward KesherAI's port on the router. Local plain-HTTP links are fine at home only.

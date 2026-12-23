@@ -19,6 +19,7 @@ export { GpuGuard, GUARD_DEFAULTS, parseSmi, shouldCool, type GpuReading, type G
 export { OneDrive, ONEDRIVE_ENDPOINTS, type OneDriveConfig, type OneDriveEndpoints } from "./onedrive.js";
 export { DriveSync, type SyncResult } from "./drive-sync.js";
 export { isLoopback, isLocalRequest } from "./auth.js";
+export { TailRemote } from "./tailremote.js";
 export type { KesherServices } from "./services.js";
 export type { CdpTransport } from "./cdp.js";
 export { CORE_VERSION } from "./routes/system.js";
