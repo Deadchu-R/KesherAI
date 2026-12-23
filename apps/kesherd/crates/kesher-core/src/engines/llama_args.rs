@@ -1,6 +1,7 @@
 //! The arguments of llama-server (K124), as the static argument functions of packages/core/src/llamacpp.ts make them:
-//! change them together. `tests/engine_llama.rs` replays what the TypeScript writes. The automatic launch presets
-//! (memory offload plans, the context-type choice) and the load settings are not ported.
+//! change them together. `tests/engine_llama.rs` replays what the TypeScript writes. Also the load rules
+//! (load-rules.ts). The presets that read the model file (the MoE offload plan, multi-token drafts) wait for the
+//! GGUF header (K126).
 
 use std::sync::OnceLock;
 
@@ -225,4 +226,157 @@ pub fn server_args(extra: &[String], with_jinja: bool, parallel: u64, fits: bool
         args.extend(owned(&["--cache-type-k", kv_type, "--cache-type-v", kv_type]));
     }
     args
+}
+
+/// The flags a model's own settings may set, each with whether it takes a value (model-args.ts).
+const FLAGS: &[(&[&str], bool)] = &[
+    (&["-c", "--ctx-size"], true),
+    (&["-ngl", "--n-gpu-layers", "--gpu-layers"], true),
+    (&["-t", "--threads"], true),
+    (&["-tb", "--threads-batch"], true),
+    (&["-b", "--batch-size"], true),
+    (&["-ub", "--ubatch-size"], true),
+    (&["-ctk", "--cache-type-k"], true),
+    (&["-ctv", "--cache-type-v"], true),
+    (&["-fa", "--flash-attn"], true),
+    (&["-ncmoe", "--n-cpu-moe"], true),
+    (&["--moe-cache-mib"], true),
+    (&["-ot", "--override-tensor"], true),
+    (&["-sm", "--split-mode"], true),
+    (&["-ts", "--tensor-split"], true),
+    (&["-mg", "--main-gpu"], true),
+    (&["--temp"], true),
+    (&["--top-k"], true),
+    (&["--top-p"], true),
+    (&["--min-p"], true),
+    (&["--repeat-penalty"], true),
+    (&["--presence-penalty"], true),
+    (&["--frequency-penalty"], true),
+    (&["--seed"], true),
+    (&["-n", "--n-predict"], true),
+    (&["--rope-scaling"], true),
+    (&["--rope-freq-base"], true),
+    (&["--rope-freq-scale"], true),
+    (&["--yarn-orig-ctx"], true),
+    (&["--reasoning-budget"], true),
+    (&["--reasoning-format"], true),
+    (&["--spec-type"], true),
+    (&["--spec-draft-n-max"], true),
+    (&["--draft-max"], true),
+    (&["--draft-min"], true),
+    (&["--no-mmap"], false),
+    (&["--mlock"], false),
+    (&["-nkvo", "--no-kv-offload"], false),
+    (&["--swa-full"], false),
+    (&["--no-context-shift"], false),
+    (&["--context-shift"], false),
+    (&["--no-warmup"], false),
+];
+
+/// The engine's arguments with a model's own over them: a flag the model sets is dropped from the engine's (with its
+/// value) and the model's are added at the end.
+pub fn with_model_args(engine: &[String], model: &[String]) -> Vec<String> {
+    if model.is_empty() {
+        return engine.to_vec();
+    }
+    let group = |a: &str| FLAGS.iter().find(|(names, _)| names.contains(&a));
+    let set: Vec<&str> = model.iter().filter_map(|a| group(a)).flat_map(|(names, _)| names.iter().copied()).collect();
+    let mut kept = Vec::new();
+    let mut i = 0;
+    while i < engine.len() {
+        let a = engine[i].as_str();
+        let takes_value = group(a).map_or_else(|| engine.get(i + 1).is_some_and(|n| !n.starts_with('-')), |(_, value)| *value);
+        if set.contains(&a) {
+            i += usize::from(takes_value);
+        } else {
+            kept.push(engine[i].clone());
+        }
+        i += 1;
+    }
+    kept.extend_from_slice(model);
+    kept
+}
+
+/// How long a model of this size may take to load, ms (about 30 MB/s at worst, at least 5 minutes).
+pub fn load_timeout_ms(bytes: u64) -> u64 {
+    let seconds = (bytes as f64 / (30.0 * 1024.0 * 1024.0) + 0.5).floor() as u64;
+    (seconds * 1000).max(300_000)
+}
+
+/// The arguments with the folder slots are saved to, unless one is set.
+pub fn slot_save_args(args: &[String], dir: &str) -> Vec<String> {
+    let mut out = args.to_vec();
+    if !has(&out, &["--slot-save-path"]) {
+        let slots = std::path::Path::new(dir).join("slots").to_string_lossy().into_owned();
+        out.extend(owned(&["--slot-save-path", &slots]));
+    }
+    out
+}
+
+/// What [`kv_auto_choice`] reads.
+#[derive(Debug, Clone, Copy)]
+pub struct KvAuto<'a> {
+    /// The config's arguments.
+    pub user_args: &'a [String],
+    /// The type the setting names.
+    pub kv_type: Option<&'a str>,
+    /// The `kvAuto` setting.
+    pub kv_auto: Option<bool>,
+    /// Memory for the model and its context, GB.
+    pub budget_gb: f64,
+    /// The weights, GB.
+    pub weights_gb: f64,
+    /// Chats at once.
+    pub parallel: u64,
+    /// Whether the build fits by itself.
+    pub fits: bool,
+}
+
+/// The step down to 4 bits of context memory, when the context does not fit at 8: the extra arguments and why.
+pub fn kv_auto_choice(o: &KvAuto) -> Option<(Vec<String>, String)> {
+    let args = o.user_args;
+    if o.kv_auto == Some(false) || o.kv_type.is_some() || args.iter().any(|a| a.starts_with("--cache-type")) || has(args, &["-ctk", "-ctv"]) {
+        return None;
+    }
+    let own = args.iter().position(|a| a == "-c" || a == "--ctx-size").and_then(|i| args.get(i + 1)).and_then(|v| v.parse::<f64>().ok());
+    let par = o.parallel.max(1) as f64;
+    let tokens = own.filter(|n| n.is_finite() && *n > 0.0).unwrap_or(if o.fits { 32768.0 * par } else { 32768.0 + 16384.0 * (par - 1.0) });
+    if !(o.budget_gb > 0.0 && o.weights_gb > 0.0) {
+        return None;
+    }
+    // 8 bits is the preferred type; 0.8 of the weights per 32K tokens at 16 bits is the guess of the context's size.
+    let f16_gb = o.weights_gb * 0.8 * tokens / 32768.0;
+    let room = (o.budget_gb - o.weights_gb - 1.5) * 0.9;
+    let q4_gb = f16_gb * (4.5 / 16.0);
+    if f16_gb * (8.5 / 16.0) <= room || q4_gb > room {
+        return None;
+    }
+    let extra = if has(args, &["-fa", "--flash-attn"]) { Vec::new() } else { owned(&["-fa", "1"]) };
+    let gb = (q4_gb * 100.0 + 0.5).floor() / 100.0;
+    Some((extra, format!("The context does not fit at q8_0, so the context memory moved to q4_0 (about {gb} GB).")))
+}
+
+/// Whether a load was the user's own act.
+pub fn is_user_load(kind: &str, by_user: bool) -> bool {
+    by_user || !matches!(kind, "request" | "startup")
+}
+
+/// Whether a model may load now; else `day` or `game` (load-rules.ts): nothing loads by itself by day (08:00 to
+/// 23:00, unless the setting is off) or while a game runs. `hour` is the local one.
+pub fn load_allowed(kind: &str, by_user: bool, hour: u32, no_day_loads: bool, game_running: bool) -> Result<(), &'static str> {
+    if is_user_load(kind, by_user) {
+        Ok(())
+    } else if game_running {
+        Err("game")
+    } else if no_day_loads && (8..23).contains(&hour) {
+        Err("day")
+    } else {
+        Ok(())
+    }
+}
+
+/// The refusal's line, for the log, the error and the phone.
+pub fn refusal_text(file: &str, kind: &str, why: &str) -> String {
+    let why = if why == "day" { "by day" } else { "game running" };
+    format!("model load refused: {file}, reason {kind}: {why}")
 }

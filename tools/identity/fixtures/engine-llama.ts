@@ -1,5 +1,7 @@
 /** Golden fixtures of llamacpp.ts's argument and log functions for tests/engine_llama.rs (K124, K125). Made up. */
 import { LlamaEngine as L } from "../../../packages/core/src/llamacpp.js";
+import { withModelArgs } from "../../../packages/shared/src/index.js";
+import { loadAllowed, refusalText } from "../../../packages/core/src/load-rules.js";
 import { writeGolden } from "../golden.mjs";
 
 const cases: unknown[] = [];
@@ -26,5 +28,16 @@ for (const args of [[], ["--cache-ram", "1"], ["--spec-type", "x"], ["--no-cache
 for (const line of ["new slot n_ctx_slot = 49152", "new slot, n_ctx = 4096", "new slot n_ctx = 12", "llama_context: n_ctx_seq   = 2048", "n_ctx_seq (100) < n_ctx_train", "n_ctx_slot = x", "prompt processing done, 1234.56 tokens per second", "prompt eval time = 10 ms / 5 tokens ( 2 ms per token, 512.04 tokens per second)", "Prompt Eval Time = 3. tokens per second", "eval time = 1 tokens per second", ""]) {
   const s = L.slotFromLog(line);
   add("log", { line }, [s ? [s.tokens, s.slot] : null, L.promptSpeed(line) ?? null]);
+}
+for (const engine of lists) for (const model of [[], ["-c", "4096", "--temp", "1"], ["-ngl", "3"], ["--jinja"], ["-fa", "on", "-kvu"], ["--mine", "-np", "2"]]) add("modelArgs", { engine, model }, withModelArgs(engine, model));
+for (const bytes of [0, 2 * 1024 ** 3, 17.4 * 1024 ** 3, 60e9]) add("timeout", { bytes }, L.loadTimeout(bytes));
+for (const userArgs of [[], ["-c", "8192"], ["-c", "200000"], ["-ctk", "f16"], ["-fa", "1"]]) for (const [budgetGb, weightsGb] of [[24, 17], [24, 10], [22, 18], [48, 17], [0, 17]]) for (const parallel of [1, 3]) for (const fits of [true, false]) {
+  const input = { userArgs, budgetGb: budgetGb!, weightsGb: weightsGb!, parallel, fits };
+  const r = L.kvAutoChoice(input);
+  add("kvAuto", input, r.kvType ? [r.extraArgs, r.why] : null);
+}
+for (const kind of ["chosen", "chat", "request", "startup", "settings", "update", "calibration", "setup", "benchmark", "helper"] as const) for (const byUser of [false, true]) for (const hour of [3, 8, 22, 23]) for (const gameRunning of [false, true]) {
+  const v = loadAllowed({ kind, byUser }, new Date(2026, 0, 1, hour), { noDayLoads: true, gameRunning });
+  add("load", { kind, byUser, hour, gameRunning }, v.ok ? null : refusalText("m.gguf", { kind }, v.why));
 }
 writeGolden("engine-llama", cases);
