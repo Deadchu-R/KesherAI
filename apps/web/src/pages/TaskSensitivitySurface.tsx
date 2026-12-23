@@ -16,11 +16,12 @@ import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 
 const read = () => api<InboxState>(inboxSummaryPath());
 const ENDED = ["done", "partial", "failed", "declined", "skipped"];
+const openOf = (data: InboxState) => data.tasks.filter((t) => !ENDED.includes(t.status));
 
 /** The filter, the rows of the chosen kind (at most `max`) and the check button, bound to the live list. */
 function Body({ data, reload, max }: { data: InboxState; reload: () => void; max: number }) {
   const [f, setF] = useState<SensitivityFilter>("sensitive");
-  const open = data.tasks.filter((t) => !ENDED.includes(t.status));
+  const open = openOf(data);
   const rows = byCategoryOrder(filterBySensitivity(open, f));
   const recheck = () => void api<{ changed: number }>("/api/task-inbox/sensitivity/recheck", { method: "POST", body: {} }).then((r) => { toast(L(`נבדק מחדש: ${r.changed} השתנו`, `Checked again: ${r.changed} changed`)); reload(); }, (e: Error) => toast(e.message));
   return (
@@ -47,7 +48,7 @@ function Body({ data, reload, max }: { data: InboxState; reload: () => void; max
 export function TaskSensitivityCard({ item }: SurfaceCardProps) {
   const { data, error, reload } = useLive(read, 0);
   const state = loadState(data, error, false);
-  const n = data ? sensitivityCounts(data.tasks.filter((t) => !ENDED.includes(t.status))) : undefined;
+  const n = data ? sensitivityCounts(openOf(data)) : undefined;
   return (
     <StatusCard item={item} icon="🔒" title={L("משימות רגישות", "Sensitive tasks")} state={state} error={error} retry={reload} empty="" {...(n ? { stateWord: L(`${n.sensitive} רגישות`, `${n.sensitive} sensitive`), tone: n.sensitive ? "warn" : "good" } : {})}>
       {data && <Body data={data} reload={reload} max={4} />}
@@ -68,7 +69,7 @@ export function TaskSensitivityPanel({ full, onFull }: SurfacePanelProps) {
       {state !== "done" || !data ? <StateNote state={state} empty="" error={error} retry={reload} /> : (
         <>
           <Body data={data} reload={reload} max={60} />
-          <p className="small muted" dir="auto">{L("משימה רגישה (מילות אבטחה, סיכון גבוה, נתיב רגיש או מידע פרטי) הולכת רק ל-Claude או למודל המקומי. משימה שבחרתם לה מבצע ידנית לא זזה לעולם.", "A sensitive task (security words, high risk, a sensitive path or private data) goes only to Claude or the local model. A task you gave an executor by hand is never moved.")}</p>
+          <p className="small muted" dir="auto">{L("משימה רגישה (אבטחה, סיכון, נתיב או מידע פרטי) הולכת רק ל-Claude או למודל המקומי. בחירת מבצע ידנית נשמרת.", "Sensitive tasks (security, risk, path or private data) go only to Claude or the local model. A hand-picked executor stays.")}</p>
         </>
       )}
     </StatusPanel>
