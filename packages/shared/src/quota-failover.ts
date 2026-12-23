@@ -163,6 +163,8 @@ const MOVABLE = new Set<InboxStatus>(["waiting", "queued", "deferred-quota"]);
  * @returns The reason in English, or undefined.
  */
 export function failoverBlock(t: FailoverTask, to: FailoverTarget, room: ExecutorRoom | undefined): string | undefined {
+  // A design task waits for the design agents (kesher_next_design): no code executor takes it.
+  if (t.kind === "design") return `${to} does not take design tasks`;
   const kind = t.kind === "research" ? "research" : "code";
   if (!FAILOVER_TARGETS[kind].includes(to)) return `${to} does not take ${kind} tasks`;
   if (!room) return `${to} is not set up`;

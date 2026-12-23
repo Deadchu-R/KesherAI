@@ -271,3 +271,8 @@ test("r-20261220-65: Antigravity is never an automatic target, whatever its room
   assert.deepEqual(plain, { action: "stay", why: NO_AUTO_ANTIGRAVITY }, "the waiting note says why");
   assert.deepEqual(pickFailover(task({ runBy: "opencode" }), { ...down, ghostcli: { open: true, relay: true }, opencode: { open: false } }, FAILOVER_DEFAULTS).action, "move");
 });
+
+test("failoverBlock: a design task goes to no code executor", () => {
+  const design = { ...task(), kind: "design" as const };
+  for (const to of ["gemini-code", "ghostcli", "opencode", "antigravity", "local"] as const) assert.match(failoverBlock(design, to, { open: true }) ?? "", /does not take design tasks/);
+});

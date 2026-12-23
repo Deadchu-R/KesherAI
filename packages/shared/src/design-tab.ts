@@ -24,7 +24,9 @@ export function isDesignTask(t: { title?: string; goal?: string; allowedPaths?: 
   const paths = (t.allowedPaths ?? []).map((p) => p.replace(/^\.\//, ""));
   if (paths.some((p) => /^(apps|packages|plugins)\//.test(p))) return false;
   if (paths.some((p) => p.startsWith("tools/design/"))) return true;
-  return DESIGN_WORDS.test(`${t.title ?? ""}\n${t.goal ?? ""}`);
+  // Only a task that asks to draw a screen or board is design; a mention of the Designs tab or the document alone is not.
+  const text = `${t.title ?? ""}\n${t.goal ?? ""}`.replace(/\bdesigns? tab\b|טאב העיצוב|לשונית העיצוב|דף העיצוב|מסמך העיצוב/gi, "");
+  return DESIGN_WORDS.test(text);
 }
 
 /**

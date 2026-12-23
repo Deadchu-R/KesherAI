@@ -127,6 +127,12 @@ test("dupCards and counters: one card per key with its arrivals, older ones fold
   assert.equal(designBucket("superseded"), "ended");
 });
 
+test("isDesignTask: a code task that only mentions the Designs tab or the design doc is not design", () => {
+  assert.equal(isDesignTask({ title: "Fix the Designs tab count", goal: "The Designs tab shows a wrong number." }), false);
+  assert.equal(isDesignTask({ title: "תיקון בלשונית העיצוב", goal: "מסמך העיצוב לא נטען" }), false);
+  assert.equal(isDesignTask({ title: "Mockup for the phone screen", goal: "x" }), true);
+});
+
 test("taskAddedText names the open task a design add joined, and is safe on odd answers", () => {
   assert.equal(taskAddedText({ id: "r-20261206-3", existing: true }, false), "Joined r-20261206-3");
   assert.equal(taskAddedText({ id: "r-20261206-3", existing: true }, true), "צורף למשימה הקיימת r-20261206-3");

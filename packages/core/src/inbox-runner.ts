@@ -1715,6 +1715,17 @@ export class TaskInbox {
       // An open ask does not survive a restart either (its answer would start a task nobody is waiting on).
       if (t.runAsk?.next) delete t.runAsk;
     }
+    // A design task a code executor's guard failed ("only low-risk tasks go to services that may train") goes back to waiting.
+    const revived: string[] = [];
+    for (const t of this.saved.tasks) {
+      if (t.kind === "design" && t.status === "failed" && /^Not sent to Gemini code:/.test(t.note ?? "") && !revived.includes(t.id)) {
+        t.status = "waiting";
+        delete t.endedAt;
+        t.note = "A design task waits for the design agents; code executors do not take it.";
+        revived.push(t.id);
+      }
+    }
+    if (revived.length) console.info(`[task-inbox] design tasks put back to waiting: ${revived.join(", ")}`);
     // Tasks from before the categories: classified once from their words and saved (a category set by hand stays).
     let categorized = false;
     for (const t of this.saved.tasks) {
@@ -2837,6 +2848,9 @@ export class TaskInbox {
       if (same && "task" in same) return same.task;
       if (same) throw fail(`A design proposal for this screen waits for review (${same.proposal}, Designs tab), so no new design task was made.`, 409);
     }
+    // The same title again within 10 minutes (a connector timeout, then a retry) returns the first task.
+    const dup = this.saved.tasks.find((x) => x.title === title && this.now() - (x.addedAt ?? 0) < 10 * 60_000);
+    if (dup) return dup;
     const id = this.newTaskId();
     const wanted = input.executor === "claude-code" ? "claude" : input.executor;
     const executor = ["auto", "antigravity", "local", "opus", "opencode", "ghostcli", "gemini-code", "claude", "codex", "gemini"].includes(String(wanted)) ? (wanted as InboxTaskSpec["executor"]) : "auto";
@@ -3356,7 +3370,7 @@ export class TaskInbox {
     for (;;) {
       // A task its plan's limit cut off goes again by itself once the limit is over (opencodeBlocked holds it until then).
       if (this.dc.on) await this.refreshOrder().catch(() => undefined);
-      const t = this.pickNext((x) => x.runBy === "opencode" && (x.status === "waiting" || x.status === "deferred-quota") && !tried.spent(x.id));
+      const t = this.pickNext((x) => x.kind !== "design" && x.runBy === "opencode" && (x.status === "waiting" || x.status === "deferred-quota") && !tried.spent(x.id));
       if (!t) return;
       tried.add(t.id);
       if (await this.drainNote(t)) return;
@@ -3407,7 +3421,7 @@ export class TaskInbox {
     const busy = new Set([this.opencodeStop?.id, this.geminiCodeStop?.id].filter((x): x is string => !!x));
     const skip = new Set<string>();
     for (let i = 0; i < 25; i++) {
-      const t = this.pickNext((x) => !skip.has(x.id) && ghostcliMayPull(x, busy));
+      const t = this.pickNext((x) => x.kind !== "design" && !skip.has(x.id) && ghostcliMayPull(x, busy));
       if (!t) return false;
       const f = this.failoverTask(t);
       if (!f.relayOk || f.sensitive) {
@@ -3466,7 +3480,7 @@ export class TaskInbox {
     const tried = new TryCounter(MAX_TRIES_PER_PASS);
     for (;;) {
       if (this.dc.on) await this.refreshOrder().catch(() => undefined);
-      const t = this.pickNext((x) => x.runBy === "gemini-code" && (x.status === "waiting" || x.status === "deferred-quota") && !(x.status === "deferred-quota" && (x.retryAt ?? 0) > this.now()) && !tried.spent(x.id));
+      const t = this.pickNext((x) => x.kind !== "design" && x.runBy === "gemini-code" && (x.status === "waiting" || x.status === "deferred-quota") && !(x.status === "deferred-quota" && (x.retryAt ?? 0) > this.now()) && !tried.spent(x.id));
       if (!t) return;
       tried.add(t.id);
       if (await this.drainNote(t)) return;
@@ -3531,7 +3545,7 @@ export class TaskInbox {
         continue;
       }
       if (this.dc.on) await this.refreshOrder().catch(() => undefined);
-      const t = this.pickNext((x) => x.runBy === "ghostcli" && !this.ghostcliActive.has(x.id) && (x.status === "waiting" || x.status === "deferred-quota") && !(x.status === "deferred-quota" && (x.retryAt ?? 0) > this.now()) && !tried.spent(x.id));
+      const t = this.pickNext((x) => x.kind !== "design" && x.runBy === "ghostcli" && !this.ghostcliActive.has(x.id) && (x.status === "waiting" || x.status === "deferred-quota") && !(x.status === "deferred-quota" && (x.retryAt ?? 0) > this.now()) && !tried.spent(x.id));
       if (!t) {
         // Nothing of its own: a free lane takes a safe task waiting on OpenCode Go or Gemini code.
         if (pulls < GHOSTCLI_PULLS_PER_PASS && pullBackoff.ready(this.now())) {
@@ -3729,6 +3743,13 @@ export class TaskInbox {
     // A second start of a task that already works in a pooled folder: the first run goes on, nothing new is made.
     if (this.pool.holds(t.id)) return void console.info(`[task-inbox] ${t.id} is already running; the second start was dropped.`);
     if (t.cutOff) await this.salvageCut(this.repo(), t).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not save the cut-off run's work: ${(e as Error).message.slice(0, 200)}`));
+    // A design task never goes to a code executor: it stays waiting for the design agents (kesher_next_design).
+    if (t.kind === "design") {
+      t.status = "waiting";
+      t.note = "A design task waits for the design agents; code executors do not take it.";
+      await this.save();
+      return;
+    }
     const gh = t.runBy === "ghostcli";
     const gem = t.runBy === "gemini-code";
     const lane = gh ? "GhostCLI" : gem ? "Gemini code" : "OpenCode Go";
