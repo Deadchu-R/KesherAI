@@ -27,6 +27,7 @@ export function inboxMetaOf(r, deviceId) {
         ...(r.priority !== undefined ? { priority: r.priority } : {}),
         ...(r.queuePos ? { queuePos: r.queuePos } : {}),
         ...(r.lineAt ? { lineAt: r.lineAt } : {}),
+        ...(r.workItem ? { workItem: r.workItem } : {}),
         ...(r.askNext !== undefined ? { askNext: r.askNext } : {}),
         ...(r.models?.length ? { models: r.models } : {}),
         ...(r.standing ? { standing: true } : {}),

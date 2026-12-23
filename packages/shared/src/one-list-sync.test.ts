@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { categoryFromTitle } from "./task-category.js";
-import { markWorkList, workListDrafts } from "./one-list-sync.js";
+import { markWorkList, workItemLineOf, workListDrafts } from "./one-list-sync.js";
 import { parseWorkList, workListLines } from "./work-list.js";
 
 const LIST = [
@@ -62,4 +62,12 @@ test("workListDrafts: open, buildable, categorised items without a task, in cate
 test("workListDrafts: a task that names the item's id or its name means no draft", () => {
   const [first, second, third] = workListDrafts(OPEN_LIST, []);
   assert.deepEqual(workListDrafts(OPEN_LIST, [{ id: "a", status: "waiting", goal: first!.goal }, { id: "b", status: "done", title: second!.title }, { id: "c", status: "queued", goal: third!.goal }]), []);
+});
+
+test("workItemLineOf: the line of the item a task names, by id only", () => {
+  const items = workListLines(LIST, { partial: true });
+  assert.equal(workItemLineOf({ goal: `x\nWORK_LIST item: ${ids[0]} (docs/WORK_LIST.md)` }, items), `⬜ ${items[0]!.title}`);
+  assert.equal(workItemLineOf({ note: `${ids[1]}` }, items), `🟨 ${items[1]!.title}`);
+  assert.equal(workItemLineOf({ goal: items[0]!.title }, items), undefined);
+  assert.equal(workItemLineOf({ goal: "w-00000000000" }, items), undefined);
 });

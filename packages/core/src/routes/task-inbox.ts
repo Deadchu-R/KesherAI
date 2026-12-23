@@ -18,6 +18,7 @@ import { rateWindow } from "../rate-window.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
 import { usageQueryOf } from "../usage-log.js";
 import { agentBoardOf, codexSettingsOf, CLAUDE_EFFORTS, CODEX_EFFORTS, isCodexModel, type CodexEffort, cleanAutonomousHours, localDayOf, inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
+import { workLineReader } from "../one-list-inputs.js";
 import { promptOnlyRows, researchNumbers, type PromptInfo } from "../research-prompt-rows.js";
 
 /**
@@ -52,6 +53,8 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
   /** Who answered, as verified: this computer, or the paired device whose key the request carried. */
   const verifiedBy = (req: FastifyRequest): string | undefined => (isLocalRequest(req) ? "pc" : pairedDeviceIdOf(req) ?? pairedDeviceOf(req));
 
+  const workLines = workLineReader(() => inbox.workList());
+
   /** A task with the owner's name and note for its agent run (agent-labels.ts). */
   const labelled = <T extends InboxTaskView>(t: T): T => {
     const l = s.agentLabels?.get(inboxRunId(t.id));
@@ -85,7 +88,11 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     const numbers = researchNumbers(readerRows);
     const research = promptOnlyRows(readerRows, new Set(tasks.map((t) => t.id)));
     const light = (t: (typeof tasks)[number]) => (full ? labelled(t) : summary ? summaryTask(labelled(t)) : lightTask(labelled(t)));
-    const shape = (t: (typeof tasks)[number]) => (numbers.has(t.id) ? { ...light(t), researchNo: numbers.get(t.id)! } : light(t));
+    const lineOf = workLines(tasks);
+    const shape = (t: (typeof tasks)[number]) => {
+      const workItem = lineOf(t);
+      return { ...light(t), ...(numbers.has(t.id) ? { researchNo: numbers.get(t.id)! } : {}), ...(workItem ? { workItem } : {}) };
+    };
     // Rounded to the minute, so polls within a minute get the same estimates (and the same ETag).
     const eta = inboxEta(tasks, Math.floor(Date.now() / 60_000) * 60_000, readerRows.map((p) => ({ ...(p.ref ? { ref: p.ref } : {}), deep: p.deep === true })));
     const head = { ...rest, eta, ...(research.length ? { research } : {}), counts: inboxCounts(tasks, prompts), ...(page.paged ? { total: page.total, offset: Math.max(0, Math.floor(Number(req.query.offset)) || 0) } : {}) };

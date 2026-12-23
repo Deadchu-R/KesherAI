@@ -17,3 +17,9 @@ test("a task title gets the number once", () => {
   assert.equal(numberedTitle("#120 watch", 12), "#12 #120 watch");
   assert.equal(numberedTitle("watch", undefined), "watch");
 });
+
+test("a row says which chat it ran in and names its report", () => {
+  const [row] = promptOnlyRows([p(1, "done", { chat: "KesherAI#1 topic", report: "docs/research/gemini/r-1.md" })], new Set());
+  assert.equal(row!.chat, "KesherAI#1 topic");
+  assert.equal(row!.report, "r-1");
+});

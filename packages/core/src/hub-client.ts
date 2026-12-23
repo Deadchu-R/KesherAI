@@ -8,6 +8,7 @@
  * The hub never makes this PC run anything: a task becomes a board item like any other, under the board's own rules.
  * The device token and this PC's private key live in the encrypted config and are never logged or sent to a page.
  */
+import { workLineReader } from "./one-list-inputs.js";
 import { numberedTitle, promptOnlyRows, researchNumbers, type PromptInfo } from "./research-prompt-rows.js";
 import { createHash } from "node:crypto";
 import { hostname } from "node:os";
@@ -189,6 +190,8 @@ export interface HubClientDeps {
    */
   /** The inbox's "ask before the next task" settings per executor (reported with each task). */
   inboxAskNext?: () => { antigravity: boolean; local: boolean };
+  /** `docs/WORK_LIST.md`, for the line of a task's work-list item on the phone's card. */
+  workList?: () => Promise<string | undefined>;
   inboxCommand?: (action: HubCommandAction, taskId: string, from: { id: string; kind: string }, on?: boolean, note?: string) => Promise<{ ok: boolean; text: string }>;
   /** "Who does it" for a task or a work-list item, from the owner's phone or hub page (task-assign.ts). */
   assign?: (taskId: string, to: AssignTo, confirm: boolean) => Promise<AssignResult>;
@@ -415,7 +418,7 @@ const INBOX_STATE: Record<InboxTaskView["status"], HubInboxState> = {
  *   the waiting tasks (1 = next). Both optional; an older page ignores them.
  * @returns The report, or undefined when it is not reported.
  */
-export function hubInboxTask(t: InboxTaskView, now: number, order: { priority?: number; queuePos?: number; askNext?: { antigravity: boolean; local: boolean }; models?: string[]; agQuota?: { left: number; resetAt?: number } } = {}): HubInboxTask | undefined {
+export function hubInboxTask(t: InboxTaskView, now: number, order: { priority?: number; queuePos?: number; askNext?: { antigravity: boolean; local: boolean }; models?: string[]; agQuota?: { left: number; resetAt?: number }; workItem?: string } = {}): HubInboxTask | undefined {
   if (t.from === "hub" || !/^[\w-]{1,64}$/.test(t.id)) return undefined;
   let state = INBOX_STATE[t.status];
   // An Antigravity task waiting on the PC waits for the user's Run; a local one waits for self-work.
@@ -450,6 +453,7 @@ export function hubInboxTask(t: InboxTaskView, now: number, order: { priority?: 
     ...(order.priority !== undefined ? { priority: order.priority } : {}),
     ...(order.queuePos && (state === "waiting" || state === "waiting-run") ? { queuePos: order.queuePos } : {}),
     ...(t.queued ? { lineAt: t.queued } : {}),
+    ...(order.workItem ? { workItem: order.workItem.slice(0, 160) } : {}),
     ...(t.standing ? { standing: true } : {}),
     // The model picker's choices, only for an Antigravity task that has not started (a running one keeps its model).
     ...(order.models?.length && t.runBy === "antigravity" && ["waiting", "queued", "deferred-quota", "failed", "partial"].includes(t.status) ? { models: order.models.slice(0, 12) } : {}),
@@ -1937,6 +1941,7 @@ export class HubClient {
     this.inboxTimer.unref?.();
   }
   private inboxAgain = false;
+  private workLines?: ReturnType<typeof workLineReader>;
 
   private async reportInboxOnce(): Promise<void> {
     if (!this.deps.inboxTasks || !this.linked || !this.s.deviceId) return;
@@ -1954,6 +1959,8 @@ export class HubClient {
     let changed = false;
     // Read once for the whole report, not once per task (up to INBOX_REPORTED times, each a walk over the queue).
     const askNext = this.deps.inboxAskNext?.();
+    this.workLines ??= this.deps.workList ? workLineReader(this.deps.workList) : undefined;
+    const lineOf = this.workLines?.(tasks);
     const models = this.deps.inboxModels?.();
     const agQuota = this.deps.inboxAgQuota?.();
     let n = 0;
@@ -1963,7 +1970,8 @@ export class HubClient {
       if (++n % 25 === 0) await new Promise<void>((r) => setImmediate(r));
       const base = hubInboxTask(t, now);
       const waits = base?.state === "waiting" || base?.state === "waiting-run";
-      const report = base && hubInboxTask(t, now, { ...(agQuota ? { agQuota } : {}), ...(askNext ? { askNext } : {}), ...(models?.length ? { models } : {}), ...(t.boardId && prio.has(t.boardId) ? { priority: prio.get(t.boardId)! } : {}), ...(waits ? { queuePos: t.order?.rank ?? ++place } : {}) });
+      const workItem = lineOf?.(t);
+      const report = base && hubInboxTask(t, now, { ...(workItem ? { workItem } : {}), ...(agQuota ? { agQuota } : {}), ...(askNext ? { askNext } : {}), ...(models?.length ? { models } : {}), ...(t.boardId && prio.has(t.boardId) ? { priority: prio.get(t.boardId)! } : {}), ...(waits ? { queuePos: t.order?.rank ?? ++place } : {}) });
       if (!report) continue;
       const { at: _at, ...shape } = report;
       const hash = createHash("sha256").update(JSON.stringify(shape)).digest("base64url").slice(0, 16);
@@ -1981,7 +1989,7 @@ export class HubClient {
     // it finished in the last week.
     const researchRows = [...promptOnlyRows(prompts, new Set(all.map((t) => t.id))), ...[...cancelled].map((id) => ({ id, n: Number(id.slice(9)), title: `#${id.slice(9)}`, state: "cancelled" as const, deep: false, at: now, doneAt: undefined }))];
     for (const r of researchRows) {
-      const report: HubInboxTask = { taskId: r.id, title: r.title.slice(0, 200), state: r.state === "cancelled" ? "done" : r.state, executor: "gemini", from: "claude", ...(r.state === "cancelled" ? { result: "Cancelled." } : {}), at: now };
+      const report: HubInboxTask = { taskId: r.id, title: r.title.slice(0, 200), state: r.state === "cancelled" ? "done" : r.state, executor: "gemini", from: "claude", ...(r.state === "cancelled" ? { result: "Cancelled." } : r.chat ? { result: `Gemini: ${r.chat}`.slice(0, 300) } : {}), at: now };
       const { at: _at, ...shape } = report;
       const hash = createHash("sha256").update(JSON.stringify(shape)).digest("base64url").slice(0, 16);
       for (const p of phones) {

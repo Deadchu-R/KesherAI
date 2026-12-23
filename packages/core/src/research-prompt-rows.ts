@@ -18,6 +18,10 @@ export interface PromptInfo {
   deep?: boolean;
   /** Cancelled before it was sent: not listed. */
   cancelled?: boolean;
+  /** The Gemini chat it ran in (its title). */
+  chat?: string;
+  /** The saved report's file. */
+  report?: string;
 }
 
 /** The most finished researches a task list carries (the Research tab has them all). */
@@ -69,6 +73,8 @@ export function promptOnlyRows(prompts: readonly PromptInfo[], taskIds: Readonly
       deep: p.deep === true,
       at: p.at,
       ...(p.doneAt ? { doneAt: p.doneAt } : {}),
+      ...(p.chat ? { chat: p.chat.slice(0, 120) } : {}),
+      ...(p.report ? { report: p.report.replace(/^.*\//, "").replace(/\.md$/, "") } : {}),
     }))
     .sort((a, b) => a.n - b.n);
   const done = new Set(rows.filter((r) => r.state === "done").sort((a, b) => (b.doneAt ?? b.at) - (a.doneAt ?? a.at)).slice(0, DONE_ROWS).map((r) => r.id));

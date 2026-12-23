@@ -2487,7 +2487,12 @@ export class GeminiReader {
     await this.load();
     const chats = await this.chatRecords();
     const removed = new Set(this.queueState().removed);
-    return Object.values(this.saved.requests).map((r) => ({ id: r.id, title: r.title, at: r.at, status: this.statusOf(r, chats), ...(r.ref ? { ref: r.ref } : {}), ...(r.doneAt ? { doneAt: r.doneAt } : {}), ...(r.deep ? { deep: true } : {}), ...(removed.has(r.id) ? { cancelled: true } : {}) }));
+    return Object.values(this.saved.requests).map((r) => {
+      // Where it ran: the chat with its saved report, else its newest chat.
+      const mine = chats.filter((c) => c.reqId === r.id);
+      const ran = mine.find((c) => c.file) ?? mine[mine.length - 1];
+      return { id: r.id, title: r.title, at: r.at, status: this.statusOf(r, chats), ...(r.ref ? { ref: r.ref } : {}), ...(r.doneAt ? { doneAt: r.doneAt } : {}), ...(r.deep ? { deep: true } : {}), ...(removed.has(r.id) ? { cancelled: true } : {}), ...(ran?.title ? { chat: ran.title } : {}), ...(ran?.file ? { report: ran.file } : {}) };
+    });
   }
 
   /** @returns How many prompts are waiting to be sent to Gemini (the Research entry's badge). */

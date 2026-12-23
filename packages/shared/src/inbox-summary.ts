@@ -59,7 +59,7 @@ export function safeSummaryTask(raw: unknown): InboxTaskSummary | undefined {
   else delete out.plan;
   if (Array.isArray(out.chain)) out.chain = (out.chain as unknown[]).filter((c) => isObj(c) && typeof c.by === "string");
   // Strings a row cuts or trims.
-  for (const k of ["check", "note", "source", "model", "modelUsed", "modelFallback", "category"]) if (k in out && typeof out[k] !== "string") delete out[k];
+  for (const k of ["check", "note", "source", "model", "modelUsed", "modelFallback", "category", "workItem"]) if (k in out && typeof out[k] !== "string") delete out[k];
   // Nested objects: kept only with the parts the row reads.
   if (!isObj(out.label)) delete out.label;
   const ask = out.runAsk;

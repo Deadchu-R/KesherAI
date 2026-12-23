@@ -478,6 +478,8 @@ export interface HubInboxTask {
   queuePos?: number;
   /** The place in its executor's line while the user has it queued (1 = next), and that executor's "ask before the next task" setting. */
   lineAt?: number;
+  /** The line of its work-list item (mark and first sentence), when the task names one. */
+  workItem?: string;
   askNext?: boolean;
   /** An Antigravity task that has not started: the models the PC's Antigravity offers (names), for the model picker. */
   models?: string[];
@@ -922,7 +924,7 @@ export function parseSealedBody(x: unknown, kind: SealedKind): SealedBody | null
       // An unknown executor from a newer PC is kept as written (a short word); only a missing or odd one is "claude".
       const executor: HubInboxExecutor = typeof b.executor === "string" && /^[a-z][a-z-]{0,23}$/.test(b.executor) ? b.executor : "claude";
       const from = b.from === "roee" || b.from === "self-work" ? b.from : "claude";
-      return { type: "inbox_task", taskId: b.taskId, title, state, executor, from, ...optStr("branch", b.branch, 200), ...optStr("result", b.result, 300), ...optNum("estSteps", b.estSteps), ...optNum("steps", b.steps), ...stepNoteOf(b.now), ...agQuotaOf(b.agQuota), ...(state === "deferred" ? optNum("retryAt", b.retryAt) : {}), ...(isHubId(b.runId) ? { runId: b.runId } : {}), ...optStr("model", b.model, HUB_LIMITS.nameChars), ...(isHubId(b.boardId) ? { boardId: b.boardId } : {}), ...optNum("priority", b.priority), ...optNum("queuePos", b.queuePos), ...optNum("lineAt", b.lineAt), ...(typeof b.askNext === "boolean" ? { askNext: b.askNext } : {}), ...(Array.isArray(b.models) ? { models: b.models.filter((m): m is string => typeof m === "string" && m.length > 0).slice(0, 12).map((m) => m.slice(0, HUB_LIMITS.nameChars)) } : {}), ...(b.standing === true ? { standing: true } : {}), ...(HUB_WORK_KINDS.includes(b.kind as HubWorkKind) ? { kind: b.kind as HubWorkKind } : {}), ...optNum("startedAt", b.startedAt), ...optNum("endedAt", b.endedAt), ...optStr("cause", oneLine(b.cause), 160), at: num(b.at) };
+      return { type: "inbox_task", taskId: b.taskId, title, state, executor, from, ...optStr("branch", b.branch, 200), ...optStr("result", b.result, 300), ...optNum("estSteps", b.estSteps), ...optNum("steps", b.steps), ...stepNoteOf(b.now), ...agQuotaOf(b.agQuota), ...(state === "deferred" ? optNum("retryAt", b.retryAt) : {}), ...(isHubId(b.runId) ? { runId: b.runId } : {}), ...optStr("model", b.model, HUB_LIMITS.nameChars), ...(isHubId(b.boardId) ? { boardId: b.boardId } : {}), ...optNum("priority", b.priority), ...optNum("queuePos", b.queuePos), ...optNum("lineAt", b.lineAt), ...optStr("workItem", oneLine(b.workItem), 160), ...(typeof b.askNext === "boolean" ? { askNext: b.askNext } : {}), ...(Array.isArray(b.models) ? { models: b.models.filter((m): m is string => typeof m === "string" && m.length > 0).slice(0, 12).map((m) => m.slice(0, HUB_LIMITS.nameChars)) } : {}), ...(b.standing === true ? { standing: true } : {}), ...(HUB_WORK_KINDS.includes(b.kind as HubWorkKind) ? { kind: b.kind as HubWorkKind } : {}), ...optNum("startedAt", b.startedAt), ...optNum("endedAt", b.endedAt), ...optStr("cause", oneLine(b.cause), 160), at: num(b.at) };
     }
     case "ask_note": {
       const a = b.ask && typeof b.ask === "object" ? (b.ask as Record<string, unknown>) : undefined;

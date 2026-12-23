@@ -828,6 +828,8 @@ function ResearchRows({ rows }: { rows: InboxResearchRow[] }) {
           <a className="grow" href={r.deep ? "#/task-inbox?deep" : "#/task-inbox?research"} style={{ overflowWrap: "anywhere" }}><bdi>{r.title}</bdi></a>
           {r.deep && <span className="tinbox-chip">🔭 {L("מעמיק", "Deep")}</span>}
           <span className={`tinbox-chip ${RESEARCH_STATE[r.state].tone}`}>{L(RESEARCH_STATE[r.state].he, RESEARCH_STATE[r.state].en)}</span>
+          {r.report && <a className="button" href={`#/research/${encodeURIComponent(r.report)}`}>📚 {L("לדוח", "Report")}</a>}
+          {r.chat && <span className="muted tinbox-ran" dir="auto" style={{ flexBasis: "100%", overflowWrap: "anywhere" }}>{L("רץ בצ'אט Gemini", "Ran in Gemini chat")}: <bdi>{r.chat}</bdi></span>}
         </div>
       ))}
     </section>
@@ -852,6 +854,7 @@ export const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAss
         {estMinutes !== undefined && etaAt !== undefined && <div className="small muted tinbox-eta">{etaText(estMinutes, etaAt)}</div>}
         {orderLine(t.order, getLocale() === "he") && <div className="small muted tinbox-order" dir="auto">{orderLine(t.order, getLocale() === "he")}</div>}
         {t.label?.note && <div className="small alab-note" dir="auto">📝 {t.label.note}</div>}
+        {t.workItem && <div className="small muted tinbox-workitem" dir="auto">{L("ברשימת העבודה", "Work list")}: <bdi>{t.workItem}</bdi></div>}
         <div className="small tinbox-from">{L("מאת", "From")} {fromName(t.from)}{t.source ? ` · ${L("מקור", "Source")}: ${t.source.replace(/^docs\/research\//, "").replace(/\.md$/, "")}` : ""}</div>
         <MovedLine t={t} />
         <HandoffLine t={t} />

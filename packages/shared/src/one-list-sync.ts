@@ -4,7 +4,7 @@
  */
 import { namesTaskId } from "./one-list-report.js";
 import { categoryRank, isTaskCategory, TASK_CATEGORY_NAMES, type TaskCategory } from "./task-category.js";
-import { workListLines } from "./work-list.js";
+import { workListLines, type WorkListItem } from "./work-list.js";
 
 /** A board task, as much as the marks need. */
 export interface SyncTask {
@@ -35,6 +35,31 @@ export function namesItem(text: string, itemId: string): boolean {
 }
 
 const textOf = (t: SyncTask): string => [t.goal, t.note, t.notes].filter(Boolean).join("\n");
+
+/** A work-list item id as a task's text writes it. */
+const ITEM_ID = /(?<![\w-])w-[0-9a-z]{11}(?:-\d+)?(?![\w-])/g;
+const MARK_OF: Record<WorkListItem["status"], string> = { done: "✅", doing: "🟨", next: "⬜", roee: "👤", paused: "⏸" };
+
+/** Whether the task's text names any work-list item. */
+export function namesWorkItem(t: Pick<SyncTask, "goal" | "note" | "notes">): boolean {
+  return textOf(t as SyncTask).search(ITEM_ID) >= 0;
+}
+
+/**
+ * The line a task card shows for its work-list item: the item's mark and its first sentence. Only an id the task's text
+ * names counts (no guessing by title).
+ *
+ * @param t - The task.
+ * @param items - The work list's items.
+ * @returns "⬜ Title", or undefined when the task names no item that is still in the list.
+ */
+export function workItemLineOf(t: Pick<SyncTask, "goal" | "note" | "notes">, items: readonly WorkListItem[]): string | undefined {
+  for (const [id] of textOf(t as SyncTask).matchAll(ITEM_ID)) {
+    const item = items.find((i) => i.id === id);
+    if (item) return `${MARK_OF[item.status]} ${item.title}`;
+  }
+  return undefined;
+}
 
 /**
  * Marks the items whose tasks ended done. A task belongs to an item only when its text names the item's id (no

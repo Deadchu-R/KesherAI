@@ -783,6 +783,8 @@ export interface InboxTaskView extends InboxTaskSpec {
   chat?: { agent?: string; tries: number; reason?: string; was: Exclude<InboxExecutor, "auto"> };
   /** The place in its executor's queue (1 = next), while the user has it queued (added by the PC's list, never stored). */
   queued?: number;
+  /** The line of the work-list item its text names ("⬜ Title"; added by the PC's list, never stored). */
+  workItem?: string;
   /** When it came into the queue (ms; absent on tasks from before the dispatcher: their id's date counts). */
   addedAt?: number;
   /** When the task last changed state, steps, executor or note (ms; stamped by the runner's save; the connector's `since` reads it). */
@@ -1596,6 +1598,10 @@ export interface InboxResearchRow {
   at: number;
   /** When its report came back (ms). */
   doneAt?: number;
+  /** The Gemini chat it ran in (its title), once it has one. */
+  chat?: string;
+  /** The saved report's id (`#/research/<id>`), once KesherAI has it. */
+  report?: string;
 }
 
 /** One connected free service for the settings card: today's requests (its own count when it answered, else counted here). */

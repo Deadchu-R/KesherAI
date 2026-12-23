@@ -31,6 +31,7 @@ export interface InboxMeta {
   queuePos?: number;
   /** The place in its executor's line (1 = next) while queued, and that executor's "ask before the next task" switch. */
   lineAt?: number;
+  workItem?: string;
   askNext?: boolean;
   /** The models the PC's Antigravity offers (names), sent only while the task has not started. */
   models?: string[];
@@ -66,6 +67,7 @@ export function inboxMetaOf(r: HubInboxTask, deviceId: string): InboxMeta {
     ...(r.priority !== undefined ? { priority: r.priority } : {}),
     ...(r.queuePos ? { queuePos: r.queuePos } : {}),
     ...(r.lineAt ? { lineAt: r.lineAt } : {}),
+    ...(r.workItem ? { workItem: r.workItem } : {}),
     ...(r.askNext !== undefined ? { askNext: r.askNext } : {}),
     ...(r.models?.length ? { models: r.models } : {}),
     ...(r.standing ? { standing: true } : {}),

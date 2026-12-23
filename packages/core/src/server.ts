@@ -1541,6 +1541,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     inbox: (t, boardId) => taskInbox.fromHub(t, boardId),
     leadSeen: () => services.leadSession?.seen(),
     inboxTasks: () => taskInbox.list(),
+    workList: () => taskInbox.workList(),
     promptRows: () => geminiReader.promptRows(),
     nightReport: async () => (await services.nightSelfCheck?.report()) ?? "No night self-check on this PC.",
     inboxAskNext: () => ({ antigravity: config.taskInbox.askBeforeNext.antigravity, local: config.taskInbox.askBeforeNext.local }),
