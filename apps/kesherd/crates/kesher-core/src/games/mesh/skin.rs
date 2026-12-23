@@ -1,5 +1,6 @@
 //! Bones and skinning (plugins/model-editor/ui/skin.js, with the keys of animation.js a bone carries).
 
+use crate::v8_math;
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
 
@@ -377,8 +378,8 @@ pub fn skin_weights(bones: &[Bone], positions: &[f32]) -> Skin {
 
 fn euler_to_quat(r: [f64; 3]) -> [f64; 4] {
     let h = PI / 360.0;
-    let [sx, sy, sz] = r.map(|v| (v * h).sin());
-    let [cx, cy, cz] = r.map(|v| (v * h).cos());
+    let [sx, sy, sz] = r.map(|v| v8_math::sin(v * h));
+    let [cx, cy, cz] = r.map(|v| v8_math::cos(v * h));
     [sx * cy * cz + cx * sy * sz, cx * sy * cz - sx * cy * sz, cx * cy * sz + sx * sy * cz, cx * cy * cz - sx * sy * sz]
 }
 
@@ -388,10 +389,10 @@ fn slerp(a: [f64; 4], b: [f64; 4], u: f64) -> [f64; 4] {
     d = d.abs();
     let (mut ka, mut kb) = (1.0 - u, u);
     if d < 0.9995 {
-        let th = d.acos();
-        let sn = th.sin();
-        ka = ((1.0 - u) * th).sin() / sn;
-        kb = (u * th).sin() / sn;
+        let th = v8_math::acos(d);
+        let sn = v8_math::sin(th);
+        ka = v8_math::sin((1.0 - u) * th) / sn;
+        kb = v8_math::sin(u * th) / sn;
     }
     let q = [0, 1, 2, 3].map(|i| ka * a[i] + kb * sign * b[i]);
     let n = hypot(&q);

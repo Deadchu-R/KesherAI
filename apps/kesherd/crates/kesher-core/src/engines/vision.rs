@@ -3,6 +3,7 @@
 //! and the request to the vision slot through a [`Transport`]. Downloading, loading llama.cpp and the idle unload
 //! stay with the app. Change it together with the TypeScript.
 
+use crate::v8_math;
 use std::sync::atomic::AtomicBool;
 
 use super::js::{head, truthy};
@@ -243,7 +244,7 @@ pub fn confidence_of(tokens: &[(String, f64)]) -> Option<f64> {
         return None;
     }
     let mean = digits.iter().sum::<f64>() / digits.len() as f64;
-    Some(round(mean.exp().clamp(0.0, 1.0) * 100.0) / 100.0)
+    Some(round(v8_math::exp(mean).clamp(0.0, 1.0) * 100.0) / 100.0)
 }
 
 const LOOK_WORDS: [&str; 47] = [

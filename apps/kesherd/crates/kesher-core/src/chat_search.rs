@@ -4,6 +4,7 @@
 //! words again at each search, on the app's event loop; here the files are read and ranked on other threads.
 //! Read-only: it never follows a link. The same rules on both sides: change them together.
 
+use crate::v8_math;
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -424,7 +425,7 @@ fn rank(chats: &[Chat], query: &Query, limit: usize) -> Found {
                     continue;
                 }
                 let (tf, docs) = (f64::from(tf), docs as f64);
-                let idf = (1.0 + (n - docs + 0.5) / (docs + 0.5)).ln();
+                let idf = v8_math::ln(1.0 + (n - docs + 0.5) / (docs + 0.5));
                 score += (idf * tf * (k1 + 1.0)) / (tf + k1 * (1.0 - b + (b * m.length as f64) / average));
             }
             if m.phrase {

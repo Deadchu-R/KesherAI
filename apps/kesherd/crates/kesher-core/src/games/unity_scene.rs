@@ -6,6 +6,7 @@
 //! A placed prefab is expanded into its own objects when its file's text is given ([`read_unity_scene_with`], with
 //! [`super::unity_prefabs`]); without it, it stays one object whose place is in the instance's overrides.
 
+use crate::v8_math;
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
@@ -1740,7 +1741,7 @@ pub fn world_places(objects: &[UnityObject]) -> HashMap<String, UnityWorld> {
             s if s == 0.0 || s.is_nan() => 1.0,
             s => s,
         };
-        out.insert(o.id.clone(), UnityWorld { position: [m[3], m[7], m[11]], yaw: (m[2] / sz).atan2(m[10] / sz) * 180.0 / std::f64::consts::PI, scale: [col(0), col(1), sz] });
+        out.insert(o.id.clone(), UnityWorld { position: [m[3], m[7], m[11]], yaw: v8_math::atan2(m[2] / sz, m[10] / sz) * 180.0 / std::f64::consts::PI, scale: [col(0), col(1), sz] });
     }
     out
 }

@@ -4,6 +4,7 @@
 // The loops are the module's, index by index.
 #![allow(clippy::needless_range_loop)]
 
+use crate::v8_math;
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
 
@@ -150,7 +151,7 @@ pub fn project_uv(pos: &[f32], index: Option<&[u32]>, mode: &str, axis: &str, ti
         let turn = if tile != 0.0 { 2.0 * PI * radius / tile } else { 1.0 };
         for t in 0..count / 3 {
             let c = [0, 1, 2].map(|k| corner(t, k));
-            let us = c.map(|i| ((at(i, a2) - cy).atan2(at(i, a1) - cx) / (2.0 * PI) + 0.5) * turn);
+            let us = c.map(|i| (v8_math::atan2(at(i, a2) - cy, at(i, a1) - cx) / (2.0 * PI) + 0.5) * turn);
             let wrap = us[0].max(us[1]).max(us[2]) - us[0].min(us[1]).min(us[2]) > turn / 2.0;
             for k in 0..3 {
                 let lift = wrap && us[k] < turn / 2.0;

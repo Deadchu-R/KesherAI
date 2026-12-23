@@ -4,6 +4,7 @@
 // The loops are the module's, index by index.
 #![allow(clippy::needless_range_loop)]
 
+use crate::v8_math;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
@@ -131,7 +132,7 @@ fn face_normal(t: &Topology, pos: &[f32], f: usize) -> V3 {
 pub fn seams_by_angle(pos: &[f32], index: Option<&[u32]>, angle: f64) -> Result<Vec<Seam>, &'static str> {
     let t = topology(pos, index)?;
     let angle = if angle == 0.0 || angle.is_nan() { 66.0 } else { angle };
-    let limit = (angle.clamp(1.0, 180.0) * PI / 180.0).cos();
+    let limit = v8_math::cos(angle.clamp(1.0, 180.0) * PI / 180.0);
     let bent = |e: &&Edge| {
         if e.faces.len() != 2 {
             return false;
@@ -633,8 +634,8 @@ pub fn unwrap_by_seams(pos: &[f32], index: Option<&[u32]>, seams: &[Seam], paddi
                 cyy += y * y;
                 cxy += x * y;
             }
-            let th = 0.5 * f64::atan2(2.0 * cxy, cxx - cyy);
-            let (cs, sn) = (th.cos(), th.sin());
+            let th = 0.5 * v8_math::atan2(2.0 * cxy, cxx - cyy);
+            let (cs, sn) = (v8_math::cos(th), v8_math::sin(th));
             points
                 .iter()
                 .map(|&(v, p)| {
