@@ -229,6 +229,8 @@ test("inbox: the research prompt may search but not download, sign in or pay, an
   assert.match(p, /Do not download files.*sign in.*buy.*accept any offer, upgrade or credits/);
   assert.match(p, /exactly one file: docs\/research\/r-20261121-01\.md/);
   assert.match(p, /numbered ## Sources list/);
+  assert.match(p, /Source-data guard.*zero sources and zero facts.*do NOT write a report.*`status: no data`/);
+  assert.match(p, /fewer than two sources.*`unverified`/);
   assert.doesNotMatch(p, /do not use the network/i);
   const text = resultFileText({ ...r.spec, status: "done", runBy: "gemini", branch: "", researchReport: "# Sync\n\nText [1]\n\n## Sources\n\n1. [A](https://a.example/x)" });
   assert.match(text, /## Research report\n# Sync/);
