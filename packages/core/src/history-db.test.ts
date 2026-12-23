@@ -122,12 +122,15 @@ test("the SQLite store keeps, lists, searches and removes", async () => {
   store.close();
 });
 
-test("a long SQLite search lets other work run and still answers newest first", async () => {
+test("a long SQLite search lets other work run and still answers newest first", async (t) => {
   const store = new SqliteHistoryStore(new DatabaseSync(":memory:"));
   const filler = "a".repeat(1024 * 1024);
   for (let i = 0; i < 40; i++) {
     await store.put({ kind: "chat", id: `c${i}`, title: "t", updatedAt: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(), text: `${filler}${i % 20 === 0 ? " needle" : ""}` });
   }
+  // Each row "takes" 4 ms: a fast machine reads all 40 within one slice of real time, and nothing would yield.
+  let clock = 0;
+  t.mock.method(performance, "now", () => (clock += 4));
   let turned = false;
   setImmediate(() => (turned = true));
   const hits = await store.list({ q: "needle" });
