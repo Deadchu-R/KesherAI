@@ -105,7 +105,7 @@ export function refillDue(s: RefillState, now: number): boolean {
 }
 
 /** Text that must never go into a prompt: paths, addresses, the owner's name, keys. */
-const PRIVATE = /[A-Za-z]:[\\/]|(?:^|\s)[~/](?:home|Users|mnt|sessions)\b|\\Users\\|[\w.+-]+@[\w-]+\.[\w.]+|\bRoee\b|https?:\/\/(?:localhost|127\.|192\.168\.|10\.)/i;
+const PRIVATE = /[A-Za-z]:[\\/]|(?:^|\s)[~/](?:home|Users|mnt|sessions)\b|\\Users\\|[\w.+-]{1,254}@[\w-]+\.[\w.]+|\bRoee\b|https?:\/\/(?:localhost|127\.|192\.168\.|10\.)/i;
 
 /**
  * Makes a work-list phrase into a public research topic: no bold marks, check marks, dated or id notes in brackets,

@@ -46,7 +46,7 @@ const BLOCKED_EXT = /\.(exe|dll|so|dylib|bat|cmd|ps1|sh|msi|com|scr|jar|lnk|vbs|
 /** Folders the engine or a tool owns: never a place a collaborator writes. */
 const BLOCKED_DIR = /(^|\/)(library|binaries|intermediate|saved|deriveddatacache|\.git|\.godot|\.import|node_modules|plugins|kesherai|\.kesher)(\/|$)/i;
 /** Text that must never ride in a packet: a drive path, a home folder, an email address. */
-const PERSONAL = /[A-Za-z]:[\\/]|\\\\|\/(?:home|users)\/[^/\s]+|[\w.+-]+@[\w-]+\.[\w.-]+/i;
+const PERSONAL = /[A-Za-z]:[\\/]|\\\\|\/(?:home|users)\/[^/\s]+|[\w.+-]{1,254}@[\w-]+\.[\w.-]+/i;
 /** Whether a text holds a control character (including NUL). */
 const hasControl = (t: string): boolean => [...t].some((ch) => ch.charCodeAt(0) < 32);
 const HASH = /^[0-9a-f]{64}$/;

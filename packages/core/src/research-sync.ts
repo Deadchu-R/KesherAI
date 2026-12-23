@@ -42,7 +42,7 @@ export function reportHash(text: string): string {
  * @param me - This computer's user name and home folder.
  */
 export function scrubReport(text: string, me: { username?: string; home?: string } = {}): string {
-  return redactReport(text, me).text.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g, "<email>");
+  return redactReport(text, me).text.replace(/[A-Za-z0-9._%+-]{1,254}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g, "<email>");
 }
 
 /**

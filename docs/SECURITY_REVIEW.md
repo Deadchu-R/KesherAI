@@ -2304,3 +2304,15 @@ Scope: `pnpm scan:diff` (1 finding, reviewed), watch Stop-task path and watch st
 - **Checked:** core top-level dependency scan and flaky-test scan are clean.
 - **Next:** the deeper code reviews of the connectors, computer control and the editors run on GhostCLI (docs/REVIEW_*_2026-12-10.md) and are merged by hand.
 - **Checklists:** web-vulnerability checklists for the local hub and the phone remote (CC BY 4.0, Claude-BugHunter, adapted): [docs/security/checklists/](security/checklists/README.md).
+
+## Partial review (2026-12-23): slow redaction patterns; pattern findings since 0.6.640
+
+Not the full scan: that one is still due.
+
+- Fixed (high): the leak guard took about 100 s on 200,000 characters without a space (measured), and the phone-log
+  cleaner about 24 s, blocking the server. The settings, URL-password, e-mail and log-URL patterns are bounded now
+  (also the e-mail pattern in the other redactors and the hub's diagnostics). Tests: leak-guard.test.ts, phone-log.test.ts.
+- `pnpm scan:diff --since 666204993`: 18 findings, none real (token counts read as secrets, the three timers are
+  unref'ed and cleared, log names are checked against the folder's list, one `existsSync` in a model route).
+- Read, no finding: `routes/phone-log.ts`, `routes/mini-apps.ts`, `wake-on-lan.ts`.
+- Left: the hand review of the rest of the lines added since 0.6.640.
