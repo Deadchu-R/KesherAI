@@ -454,7 +454,7 @@ put an older text over a newer one.
 1. Saved prompts, `prompts.json` (K53, first: one small file, one class writes it). **Done:** `port/prompts.rs`,
    `Prompts` in `packages/core/src/prompts.ts`, test `packages/core/src/kesherd-prompts.test.ts` (with `KESHERD_BIN`).
 2. Other one-file lists with one writer class: skills and memory (K53), ideas and journal (K52), personas (K54).
-   **Done:** memory (`memory.json`, a whole-file store). **Staying in TypeScript:** skills are folders, not a list file
+   **Done:** memory (`memory.json`) and personas (`personas.json`), whole-file stores. **Staying in TypeScript:** skills are folders, not a list file
    (each save is its own file; installs download from GitHub); the asset bank keeps no file of its own (it lists the
    chats' files); knowledge bases (`bases.json` and the indexes) are held and written by indexing jobs that run in the
    app, so they move with D5.
@@ -532,7 +532,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K51 | 2 | - (zip avoidable) | - |
 | K52 | 4 | - | one owner (D2); speech is a program |
 | K53 | 1 | - | saved prompts and memory done; knowledge: indexing jobs (D5); routes answered by the app |
-| K54 | 4 | -; catalog stays TS | one owner (D2) |
+| K54 | 2.5 | -; catalog stays TS | the personas file done; libraries (indexing jobs, D5); routes answered by the app |
 | K55 | 6 | - | one owner (D2) |
 | K56 | 6 | - | one owner (D2), model turn (D5) |
 | K57 | 3 | - | one owner (D2), settings (D3) |
@@ -705,7 +705,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K51 | Word import and document import routes (zip) (waits for a crate) | S | 2 | GhostCLI/Codex | port/docx.rs | routes/docx.ts, routes/imports.ts | HTTP replay: status, body, files | K30 |
 | K52 | journal and ideas routes | M | 4 | Claude | port/journal.rs | routes/journal.ts, routes/ideas.ts; ideas.ts | HTTP replay: status, body, files; speech and ffmpeg through a fake program | K30 |
 | K53 | memory, knowledge, bank, skills and prompts routes (part built: the saved prompts' and memory's stores) | S | 3 | Claude | port/memory.rs | routes/memory.ts, routes/knowledge.ts, routes/bank.ts, routes/skills.ts, routes/prompts.ts; asset-bank.ts | HTTP replay: status, body, files | K30 |
-| K54 | personas, libraries and library catalog routes (local parts) | M | 4 | Claude | port/personas.rs | routes/personas.ts, routes/libraries.ts, routes/library-store.ts; persona-import.ts, persona-research.ts | HTTP replay: status, body, files; catalog download stays in TypeScript | K30 |
+| K54 | personas, libraries and library catalog routes (local parts) (part built: the personas' store) | M | 4 | Claude | port/personas.rs | routes/personas.ts, routes/libraries.ts, routes/library-store.ts; persona-import.ts, persona-research.ts | HTTP replay: status, body, files; catalog download stays in TypeScript | K30 |
 
 #### Routes: study
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |

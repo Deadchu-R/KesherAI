@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import type { KesherdPortOptions } from "./kesherd-port.js";
+import { OwnedFile } from "./owned-file.js";
 
 /**
  * Personas: saved assistants with their own instructions, and optionally
@@ -110,21 +110,59 @@ export const PERSONA_TEMPLATES: Array<Omit<Persona, "id" | "updatedAt">> = [
   { name: "Teacher", icon: "🧑‍🏫", instructions: "You teach step by step. Check what the user already knows, explain with simple examples, and end each answer with one short question that checks understanding." },
 ];
 
-/** Keeps personas in a JSON file. */
+/** The file's entries; none for no file or a damaged one. */
+function readPersonas(text: string | undefined): Persona[] {
+  try {
+    const list: unknown = JSON.parse(text!);
+    return Array.isArray(list) ? (list as Persona[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Keeps personas in a JSON file. With `kesherd.enabled` on and kesherd running, kesherd reads and writes it
+ * (docs/KESHERD.md, "D2"); the app keeps what it last saw, and every change starts from the file.
+ */
 export class Personas {
   private list_: Persona[] = [];
   private loaded?: Promise<void>;
+  private owned: OwnedFile;
 
   /** @param file - personas.json in KesherAI's data folder. */
-  constructor(private readonly file: string) {}
+  constructor(private readonly file: string) {
+    this.owned = new OwnedFile(file, "personas");
+  }
+
+  /** Lets kesherd own the file. */
+  useKesherd(kesherd: () => KesherdPortOptions): void {
+    this.owned = new OwnedFile(this.file, "personas", kesherd);
+    this.loaded = undefined;
+  }
 
   /** Reads the file (once). */
   load(): Promise<void> {
-    this.loaded ??= readFile(this.file, "utf8").then(
-      (t) => void (this.list_ = (JSON.parse(t) as Persona[]).filter((p) => p && p.id && p.name)),
-      () => undefined,
-    );
+    this.loaded ??= this.owned.read().then((t) => {
+      if (t !== undefined) this.list_ = readPersonas(t).filter((p) => p && p.id && p.name);
+    });
     return this.loaded;
+  }
+
+  /** One change to the file as it is now; entries it does not know stay. */
+  private async change(edit: (list: Persona[]) => Persona[]): Promise<void> {
+    try {
+      const list = await this.owned.update((text) => {
+        const next = edit(readPersonas(text));
+        return { text: JSON.stringify(next, null, 2), result: next };
+      });
+      this.list_ = list.filter((p) => p && p.id && p.name);
+      this.loaded = Promise.resolve();
+    } catch (e) {
+      // It may have been written: read it again now, since `get` and `now` do not wait.
+      this.loaded = undefined;
+      await this.load();
+      throw e;
+    }
   }
 
   /** @returns All personas, by name. */
@@ -176,21 +214,13 @@ export class Personas {
       updatedAt: new Date().toISOString(),
     };
     if (!p.name || !p.instructions) throw new Error("A persona needs a name and instructions.");
-    this.list_ = old ? this.list_.map((x) => (x.id === p.id ? p : x)) : [...this.list_, p];
-    await this.persist();
+    await this.change((list) => (list.some((x) => x?.id === p.id) ? list.map((x) => (x?.id === p.id ? p : x)) : [...list, p]));
     return p;
   }
 
   /** Deletes a persona (chats that used it go back to the default). */
   async remove(id: string): Promise<void> {
-    await this.load();
-    this.list_ = this.list_.filter((p) => p.id !== id);
-    await this.persist();
-  }
-
-  private async persist() {
-    await mkdir(dirname(this.file), { recursive: true });
-    await writeFile(this.file, JSON.stringify(this.list_, null, 2));
+    await this.change((list) => list.filter((p) => p?.id !== id));
   }
 }
 

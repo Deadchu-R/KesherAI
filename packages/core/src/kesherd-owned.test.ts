@@ -8,6 +8,7 @@ import { test, type TestContext } from "node:test";
 import type { KesherdPortOptions } from "./kesherd-port.js";
 import { MemoryStore } from "./memory-store.js";
 import { OwnedFile, type OwnedName } from "./owned-file.js";
+import { Personas } from "./personas.js";
 
 const TOKEN = "test-token-0123456789";
 
@@ -106,6 +107,23 @@ test("owned files: kesherd and the app write one file at once and lose nothing",
   assert.deepEqual(await new MemoryStore(file).data(), await memory.data());
   assert.equal((await memory.data()).topics.length, 1);
   assert.deepEqual((await readdir(dir)).sort(), ["memory.json", "personas.json", "study"]);
+
+  // Personas: one saved through kesherd and one by the app alone, both stay.
+  const personas = new Personas(join(dir, "people.json"));
+  assert.equal((await personas.list()).length, 0);
+  const through = new Personas(join(dir, "personas.json"));
+  await writeFile(join(dir, "personas.json"), "[]");
+  through.useKesherd(options(port, { fetch: counted }));
+  wrote = 0;
+  const first = await through.save({ name: "אלף", instructions: "x" });
+  await new Personas(join(dir, "personas.json")).save({ name: "bet", instructions: "y" });
+  await through.save({ id: first.id, name: "gimel", instructions: "z", params: { temperature: 0.7 } });
+  assert.equal(wrote, 2);
+  assert.deepEqual((await through.list()).map((p) => p.name), ["bet", "gimel"]);
+  assert.equal(through.get(first.id)?.name, "gimel");
+  await through.remove(first.id);
+  assert.deepEqual((await through.list()).map((p) => p.name), ["bet"]);
+  await writeFile(join(dir, "personas.json"), JSON.stringify(names));
 
   // kesherd stops: the app carries on.
   child.kill();
