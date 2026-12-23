@@ -137,6 +137,21 @@ export function mergeProviders(own: readonly HubProvider[], pc: PcSnapshot | und
 }
 
 /**
+ * What to keep as the phone's own list after the user changed the list the chat shows. The lent entries are never
+ * stored; an own entry that a lent one with the same id hides is not in that list, so it is kept (else removing or
+ * adding another connection would erase the user's own key). The last entry of an id wins.
+ *
+ * @param own - The own list kept until now.
+ * @param list - The shown list after the change (own entries, and lent ones marked `fromPc`).
+ * @returns The list to store.
+ */
+export function ownToStore(own: readonly PhoneProvider[], list: readonly PhoneProvider[]): PhoneProvider[] {
+  const kept = new Map(list.filter((p) => !p.fromPc).map((p) => [p.id, p]));
+  const hidden = own.filter((o) => !kept.has(o.id) && list.some((p) => p.fromPc && p.id === o.id));
+  return [...hidden, ...kept.values()];
+}
+
+/**
  * Moves the old plaintext list into the secure one: what the secure list lacks is added.
  *
  * @param own - The providers already in secure storage.

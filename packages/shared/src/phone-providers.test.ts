@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { applyPcSnapshot, handToApp, mergeProviders, migrateLegacyProviders, parseStoredSnapshot, unconfirmedPcProviders, type PcSnapshot, type ProvidersBridge, adoptPcProviders, askWithCurrentKey, followKeyRedirect, type PhoneProvider } from "./phone-providers.js";
+import { ownToStore, applyPcSnapshot, handToApp, mergeProviders, migrateLegacyProviders, parseStoredSnapshot, unconfirmedPcProviders, type PcSnapshot, type ProvidersBridge, adoptPcProviders, askWithCurrentKey, followKeyRedirect, type PhoneProvider } from "./phone-providers.js";
 
 const key = (n: number) => `sk-test-key-${n}-0000`;
 const item = (id: string, n = 1) => ({ id, type: "openai-compatible", name: id, baseUrl: "https://api.example.com/v1", apiKey: key(n) });
@@ -141,4 +141,17 @@ test("a 307 is followed with the key only inside the same service", async () => 
   assert.deepEqual(await run("https://us-server-1.ghostcli.cloud/v1/chat/completions"), ["ghostcli.cloud", "us-server-1.ghostcli.cloud"]);
   assert.deepEqual(await run("https://evil.example/v1"), ["ghostcli.cloud"]);
   assert.deepEqual(await run("http://us-server-1.ghostcli.cloud/v1"), ["ghostcli.cloud"]);
+});
+
+test("saving the list keeps the own key a lent one hides, and keeps a confirmed lent one", () => {
+  const own = [item("openai", 1), item("groq", 2)];
+  const pc: PcSnapshot = { items: [item("openai", 9) as never], at: 1 };
+  // Removing groq: the own openai key, hidden by the PC's, stays.
+  const left = mergeProviders(own, pc).filter((p) => p.id !== "groq");
+  assert.deepEqual(ownToStore(own, left).map((p) => [p.id, p.apiKey]), [["openai", key(1)]]);
+  // Confirming a lent connection at an unknown address while an own one has the same id: the confirmed one is stored once.
+  const odd: PcSnapshot = { items: [{ ...item("openai", 9), baseUrl: "https://proxy.example.net/v1" } as never], at: 2 };
+  const confirmed = ownToStore(own, [...mergeProviders(own, odd), odd.items[0]!]);
+  assert.deepEqual(confirmed.filter((p) => p.id === "openai").map((p) => p.apiKey), [key(9)]);
+  assert.equal(unconfirmedPcProviders(confirmed, odd).length, 0);
 });

@@ -1887,7 +1887,7 @@
   const providers = () => provCache;
   /** Keeps the phone's own list (the PC's lent ones, marked fromPc, are never stored as the phone's own). */
   const saveProviders = (list) => {
-    ownList = list.filter((p) => !p.fromPc);
+    ownList = KP.ownToStore(ownList, list);
     rebuildProviders();
     if (provMode === "native") keystore().providersOwnSet({ json: JSON.stringify(ownList) }).catch(() => { provMode = "broken"; });
     else if (provMode === "browser") localStorage.setItem(PKEY, JSON.stringify(ownList));
