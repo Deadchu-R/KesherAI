@@ -425,7 +425,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K-G5 | Engines | the uasset header parser as a kesher-core module (r-20261223-70) (part built) | M | 4 | GhostCLI | - |
 | K-G6 | Engines | the Unity scene reader as a kesher-core module (r-20261223-71) (part built) | M | 4 | GhostCLI | - |
 | K-G7 | Engines | measure the stall of the engine and log parsers (r-20261223-72) (built) | S | 2 | GhostCLI | - |
-| K-G8 | Checks | a smoke script for a built kesherd (r-20261223-73) | S | 2 | GhostCLI | - |
+| K-G8 | Checks | a smoke script for a built kesherd (r-20261223-73) (built) | S | 2 | GhostCLI | - |
 
 #### The second split: routes, agent loop, engines, providers
 129 more items (K29 to K157), about 562 agent-hours (Claude 406, GhostCLI and Codex 156).
@@ -725,6 +725,7 @@ cd apps/kesherd
 cargo test                     # the whole workspace
 KESHERD_TOKEN=<a random secret, 16+ characters> cargo run -- --port 7429
 cargo run -- --print-spec      # the contract
+cargo build --release && node scripts/smoke.mjs target/release/kesherd   # smoke test of the built program
 ```
 On Windows (PowerShell): `$env:KESHERD_TOKEN = "<secret>"; cargo run -- --port 7429`.
 Options: `--supervise <program> [args…]` (last), `--port N` (else `KESHERD_PORT`, else 7429), `--host` (loopback only), `--heartbeat-secs N` (1-300),
