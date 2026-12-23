@@ -197,6 +197,7 @@ test("memory, processor and processor temperature limits hold new work, with roo
   const g = new GpuGuard(() => ({ ...NO_CPU, maxRamPercent: 90 }), async () => { throw new Error("no card"); }, (t) => notes.push(t), async () => undefined, () => mem);
   await g.check();
   assert.match(g.status().systemHold ?? "", /memory/);
+  assert.match(g.status().systemHoldHe ?? "", /^הזיכרון \(RAM\) תפוס ב-97%/, "the reason comes in Hebrew too");
   const started = g.before("local");
   let ran = false;
   void started.then(() => (ran = true));

@@ -203,17 +203,22 @@ export async function linuxHwmonCpuTemp(root = "/sys/class/hwmon"): Promise<numb
  * @param r - The readings.
  * @param cfg - The limits.
  * @param was - The previous reason.
- * @returns The reason in words, or undefined.
+ * @returns The reason in words (English and Hebrew), or undefined.
  */
-export function systemHold(r: SystemReading, cfg: Pick<GuardConfig, "maxRamPercent" | "maxCpuPercent" | "maxCpuTemp" | "resumeCpuTemp">, was?: string): string | undefined {
+export function systemHoldWords(r: SystemReading, cfg: Pick<GuardConfig, "maxRamPercent" | "maxCpuPercent" | "maxCpuTemp" | "resumeCpuTemp">, was?: string): { en: string; he: string } | undefined {
   const ram = r.ramTotal ? (r.ramUsed / r.ramTotal) * 100 : 0;
   const slack = (n: number) => (was ? n : 0);
   // The temperature goes on at its own resume value (default 7 °C under the limit), never at or above the limit.
   const tempSlack = cfg.resumeCpuTemp && cfg.resumeCpuTemp < cfg.maxCpuTemp ? cfg.maxCpuTemp - cfg.resumeCpuTemp : 7;
-  if (cfg.maxRamPercent > 0 && ram >= cfg.maxRamPercent - slack(5)) return `memory (RAM) is ${Math.round(ram)}% used (limit ${cfg.maxRamPercent}%)`;
-  if (cfg.maxCpuPercent > 0 && r.cpu >= cfg.maxCpuPercent - slack(15)) return `the processor is ${Math.round(r.cpu)}% busy (limit ${cfg.maxCpuPercent}%)`;
-  if (cfg.maxCpuTemp > 0 && r.cpuTemp !== undefined && r.cpuTemp >= cfg.maxCpuTemp - slack(tempSlack)) return `the processor is ${r.cpuTemp} °C (limit ${cfg.maxCpuTemp} °C)`;
+  if (cfg.maxRamPercent > 0 && ram >= cfg.maxRamPercent - slack(5)) return { en: `memory (RAM) is ${Math.round(ram)}% used (limit ${cfg.maxRamPercent}%)`, he: `הזיכרון (RAM) תפוס ב-${Math.round(ram)}% (גבול ${cfg.maxRamPercent}%)` };
+  if (cfg.maxCpuPercent > 0 && r.cpu >= cfg.maxCpuPercent - slack(15)) return { en: `the processor is ${Math.round(r.cpu)}% busy (limit ${cfg.maxCpuPercent}%)`, he: `המעבד עסוק ב-${Math.round(r.cpu)}% (גבול ${cfg.maxCpuPercent}%)` };
+  if (cfg.maxCpuTemp > 0 && r.cpuTemp !== undefined && r.cpuTemp >= cfg.maxCpuTemp - slack(tempSlack)) return { en: `the processor is ${r.cpuTemp} °C (limit ${cfg.maxCpuTemp} °C)`, he: `המעבד בטמפרטורה ${r.cpuTemp} °C (גבול ${cfg.maxCpuTemp} °C)` };
   return undefined;
+}
+
+/** {@link systemHoldWords} in English only. */
+export function systemHold(r: SystemReading, cfg: Pick<GuardConfig, "maxRamPercent" | "maxCpuPercent" | "maxCpuTemp" | "resumeCpuTemp">, was?: string): string | undefined {
+  return systemHoldWords(r, cfg, was)?.en;
 }
 
 /** The defaults: safe for every NVIDIA card (they slow themselves down near 90 °C). */
@@ -267,6 +272,8 @@ export interface GuardStatus {
   system: SystemReading;
   /** Why new work waits because of the computer itself (memory, processor), if it does. */
   systemHold?: string;
+  /** The same reason in Hebrew. */
+  systemHoldHe?: string;
   /** The processor's stage: `slow` (the CPU models use half their threads) before `hold`. */
   cpuStage: CpuStage;
   /** Requests waiting right now. */
@@ -404,6 +411,7 @@ export class GpuGuard {
   private cooling = false;
   private sys: SystemReading = { ramUsed: 0, ramTotal: totalmem(), cpu: 0 };
   private sysHold?: string;
+  private sysHoldHe?: string;
   private stage: CpuStage = "ok";
   /** Told the processor stage at every check (the CPU models slow down, then pause; server wiring). */
   onCpuStage?: (stage: CpuStage) => void;
@@ -550,7 +558,9 @@ export class GpuGuard {
     const sysCfg = withAutoCpuTemp(cfg, this.limits);
     await this.readSystem(sysCfg).catch(() => undefined);
     const hadSys = this.sysHold;
-    this.sysHold = cfg.enabled ? systemHold(this.sys, sysCfg, hadSys) : undefined;
+    const why = cfg.enabled ? systemHoldWords(this.sys, sysCfg, hadSys) : undefined;
+    this.sysHold = why?.en;
+    this.sysHoldHe = why?.he;
     if (this.sysHold && !hadSys) {
       this.notify(`New local work waits: ${this.sysHold}.`);
       // Short of memory: free what nobody is using.
@@ -811,7 +821,7 @@ export class GpuGuard {
       paused: this.paused,
       cooling: this.cooling,
       system: this.sys,
-      ...(this.sysHold ? { systemHold: this.sysHold } : {}),
+      ...(this.sysHold ? { systemHold: this.sysHold, systemHoldHe: this.sysHoldHe } : {}),
       cpuStage: this.stage,
       waiting: this.waiting,
       running: this.running,

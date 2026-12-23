@@ -19,6 +19,7 @@ export interface GuardStatus {
   cooling: boolean;
   system?: { ramUsed: number; ramTotal: number; cpu: number; cpuTemp?: number };
   systemHold?: string;
+  systemHoldHe?: string;
   waiting: number;
   running: number;
   lastUnload?: { what: string; at: string };
@@ -121,7 +122,7 @@ export function GuardSection() {
         )}
         <button type="button" disabled={g.running > 0} onClick={() => void run("/api/guard/free")}>{t("guardFree")}</button>
         <span className="muted small">
-          {g.cooling ? `🌡 ${t("guardCooling", { temp: c.resumeTemp })}` : g.systemHold ? `⏳ ${L("עבודה חדשה ממתינה", "New work waits")}: ${g.systemHold}` : g.paused ? t("guardPausedNote") : g.running ? t("guardRunning", { n: g.running }) : ""}
+          {g.cooling ? `🌡 ${t("guardCooling", { temp: c.resumeTemp })}` : g.systemHold ? `⏳ ${L("עבודה חדשה ממתינה", "New work waits")}: ${L(g.systemHoldHe ?? g.systemHold, g.systemHold)}` : g.paused ? t("guardPausedNote") : g.running ? t("guardRunning", { n: g.running }) : ""}
           {g.waiting ? ` · ${t("guardWaiting", { n: g.waiting })}` : ""}
         </span>
       </div>
@@ -206,7 +207,7 @@ export function GuardBanner() {
   return (
     <div className="guard-slot">
       <p className="guard-banner row">
-        <span className="grow">{g.cooling ? `🌡 ${t("guardCooling", { temp: g.config.resumeTemp })}` : g.systemHold ? `⏳ ${L("עבודה חדשה ממתינה", "New work waits")}: ${g.systemHold}` : `⏸ ${t("guardPausedNote")}`}{g.waiting ? ` · ${t("guardWaiting", { n: g.waiting })}` : ""}</span>
+        <span className="grow">{g.cooling ? `🌡 ${t("guardCooling", { temp: g.config.resumeTemp })}` : g.systemHold ? `⏳ ${L("עבודה חדשה ממתינה", "New work waits")}: ${L(g.systemHoldHe ?? g.systemHold, g.systemHold)}` : `⏸ ${t("guardPausedNote")}`}{g.waiting ? ` · ${t("guardWaiting", { n: g.waiting })}` : ""}</span>
         {g.paused && <button type="button" className="primary" onClick={() => void api<GuardStatus>("/api/guard/pause", { method: "POST", body: { on: false } }).then(setG)}>▶ {t("guardResume")}</button>}
       </p>
     </div>

@@ -30,6 +30,7 @@ interface GuardView {
   system?: { cpu: number; cpuTemp?: number };
   cpuStage?: "ok" | "slow" | "hold";
   systemHold?: string;
+  systemHoldHe?: string;
 }
 
 /** The parts of GET /api/cpu-pool the card uses (with the models' switch, idle minutes and processes). */
@@ -231,7 +232,7 @@ export function ProcessorCard() {
         </label>
       )}
       {g.cpuStage === "slow" && <WarnBox>{L("קרוב לגבול: המודלים על המעבד עובדים בחצי מהליבות.", "Near the limit: the CPU models use half their threads.")}</WarnBox>}
-      {g.cpuStage === "hold" && <WarnBox>{L("בגבול: עבודה מקומית חדשה ממתינה עד שהמעבד יירגע.", "At the limit: new local work waits until the processor settles.")}{g.systemHold ? ` (${g.systemHold})` : ""}</WarnBox>}
+      {g.cpuStage === "hold" && <WarnBox>{L("בגבול: עבודה מקומית חדשה ממתינה עד שהמעבד יירגע.", "At the limit: new local work waits until the processor settles.")}{g.systemHold ? ` (${L(g.systemHoldHe ?? g.systemHold, g.systemHold)})` : ""}</WarnBox>}
       {pool?.stopped && <WarnBox icon="gamepad">{L("מצב משחק: המודלים על המעבד כבויים עד שהמשחק ייסגר.", "Game mode: the CPU models are off until the game closes.")}</WarnBox>}
       {pool?.available && pool.settings && (
         <>

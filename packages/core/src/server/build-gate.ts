@@ -87,7 +87,7 @@ export function buildGate(p: {
         if (g.standby) return line("העורך במצב Play", "the editor is in Play");
         if (g.cooling) return line("כרטיס המסך חם מדי", "the graphics card is too hot");
         if (g.paused) return line("עבודה מקומית מושהית", "local work is paused");
-        if (g.systemHold) return line(g.systemHold, g.systemHold);
+        if (g.systemHold) return line(g.systemHoldHe ?? g.systemHold, g.systemHold);
         return undefined;
       },
       freeVramMb: async () => {
