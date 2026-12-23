@@ -223,13 +223,15 @@ export class RpcGate {
  *
  * @param remote - The helper's gate (`host:port`, checked), reached through the tunnel or the home network.
  * @param token - The session token the helper gave.
+ * @param pairedHosts - Addresses (host part only) of the paired peers; any other host is refused.
  * @returns The local port and a function that closes it.
- * @throws When the helper address is malformed.
+ * @throws When the helper address is malformed or its host is not a paired peer.
  */
-export async function openRpcForward(remote: string, token: string): Promise<{ port: number; close: () => Promise<void> }> {
+export async function openRpcForward(remote: string, token: string, pairedHosts: readonly string[]): Promise<{ port: number; close: () => Promise<void> }> {
   if (!validRpcAddress(remote)) throw new Error("rpc forward: bad helper address");
   const i = remote.lastIndexOf(":");
   const host = remote.slice(0, i);
+  if (!pairedHosts.some((h) => h.toLowerCase() === host.toLowerCase())) throw new Error("rpc forward: host is not a paired peer");
   const port = Number(remote.slice(i + 1));
   const open = new Set<Socket>();
   const srv = createServer((local) => {

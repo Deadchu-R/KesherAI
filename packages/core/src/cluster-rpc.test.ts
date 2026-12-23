@@ -97,12 +97,12 @@ test("host + forward carry bytes with the right token; a wrong token reaches not
   assert.deepEqual(host.status(), { running: true, host: "127.0.0.1", port: s.port, build: "b12110" });
   assert.ok(!JSON.stringify(host.status()).includes(s.token), "status never shows the token");
 
-  const good = await openRpcForward(`127.0.0.1:${s.port}`, s.token);
+  const good = await openRpcForward(`127.0.0.1:${s.port}`, s.token, ["127.0.0.1"]);
   assert.equal(await roundTrip(good.port, "hello rpc"), "hello rpc");
   assert.equal(state.connections, 1);
   await good.close();
 
-  const bad = await openRpcForward(`127.0.0.1:${s.port}`, "wrong-token");
+  const bad = await openRpcForward(`127.0.0.1:${s.port}`, "wrong-token", ["127.0.0.1"]);
   assert.equal(await roundTrip(bad.port, "hello"), "", "the gate drops it");
   await bad.close();
   // A raw client that skips the handshake gets nothing either, and the fake server never saw it.
@@ -129,15 +129,20 @@ test("a new start replaces the old session and the old token stops working", asy
   const first = await host.start({ llamaServerPath: "/e/llama-server", build: "b1" });
   const second = await host.start({ llamaServerPath: "/e/llama-server", build: "b1" });
   assert.equal(state.killed, 1);
-  const old = await openRpcForward(`127.0.0.1:${second.port}`, first.token);
+  const old = await openRpcForward(`127.0.0.1:${second.port}`, first.token, ["127.0.0.1"]);
   assert.equal(await roundTrip(old.port, "x"), "");
   await old.close();
   await host.stop();
 });
 
 test("the forward refuses a malformed helper address", async () => {
-  await assert.rejects(openRpcForward("a b:1", "t"), /bad helper address/);
-  await assert.rejects(openRpcForward("host:99999", "t"), /bad helper address/);
+  await assert.rejects(openRpcForward("a b:1", "t", ["a b"]), /bad helper address/);
+  await assert.rejects(openRpcForward("host:99999", "t", ["host"]), /bad helper address/);
+});
+
+test("openRpcForward refuses a host that is not a paired peer", async () => {
+  await assert.rejects(openRpcForward("evil.example:5000", "t", ["10.0.0.5"]), /not a paired peer/);
+  await assert.rejects(openRpcForward("127.0.0.1:5000", "t", []), /not a paired peer/);
 });
 
 test("address checks: out-of-range, mapped and odd forms are judged by their real address", () => {
