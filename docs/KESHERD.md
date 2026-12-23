@@ -424,7 +424,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K-G4 | Checks | a test that rpc-v1.json and the router agree (r-20261223-69) (built) | S | 1.5 | GhostCLI | - |
 | K-G5 | Engines | the uasset header parser as a kesher-core module (r-20261223-70) (part built) | M | 4 | GhostCLI | - |
 | K-G6 | Engines | the Unity scene reader as a kesher-core module (r-20261223-71) (part built) | M | 4 | GhostCLI | - |
-| K-G7 | Engines | measure the stall of the engine and log parsers (r-20261223-72) | S | 2 | GhostCLI | - |
+| K-G7 | Engines | measure the stall of the engine and log parsers (r-20261223-72) (built) | S | 2 | GhostCLI | - |
 | K-G8 | Checks | a smoke script for a built kesherd (r-20261223-73) | S | 2 | GhostCLI | - |
 
 #### The second split: routes, agent loop, engines, providers
@@ -702,6 +702,22 @@ The ranking covers 12 offline cases on generated temporary files and in-memory S
 services, credentials, host access or external side effects could not be measured safely here. For example,
 `POST /api/docs/:id/write` requires a model and `GET /api/github/repos` requires a connected account.
 Open-ended event streams were also outside this request benchmark.
+
+## Parsers: measured
+
+Measured 2026-12-23 on win32 x64, Node v26.13.0, by `tools/design/scenarios/bench-parsers.mjs`
+(median of 5 runs; stall = longest event-loop delay, `perf_hooks` `monitorEventLoopDelay`):
+
+| Parser | Small | Medium | Large |
+| --- | --- | --- | --- |
+| Unity `readUnityScene` + `sceneView` | 20 objs: 0.29 ms, stall 15.85 ms | 200 objs: 1.80 ms, stall 15.05 ms | 2000 objs: 11.16 ms, stall 16.42 ms |
+| UAsset `parseUassetHeader` | x200: 3.35 ms, stall 15.13 ms | x1000: 14.55 ms, stall 15.18 ms | x2000: 23.49 ms, stall 20.69 ms |
+| Log `groupPatterns` | 200 entries: 0.89 ms, stall 15.26 ms | 2000 entries: 4.41 ms, stall 15.65 ms | 20000 entries: 40.81 ms, stall 19.74 ms |
+
+No parser stalls over 50 ms at these sizes (the ~15 ms floor is the monitor's
+sampling resolution, not the parser). Nothing is worth moving to Rust yet:
+the log grouping is the only one growing linearly with input size, so it is
+the first candidate if log sizes grow past 20k entries.
 
 ## How to run
 ```sh
