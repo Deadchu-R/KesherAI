@@ -21,7 +21,7 @@ fn list(items: &[String]) -> Value {
 fn same_as_typescript() {
     let dir = std::env::temp_dir().join(format!("kesher-undo-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
-    let root = format!("{}/", dir.display());
+    let root = format!("{}{}", dir.display(), std::path::MAIN_SEPARATOR);
     let show = |p: &str| p.strip_prefix(&root).unwrap_or(p).to_string();
     let mut store = FakeUndoStore::default();
     let mut changes = Changes::new(&mut store, &show);
