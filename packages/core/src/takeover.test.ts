@@ -175,3 +175,10 @@ test("take-over: another device's .local name is not this computer", () => {
   assert.equal(classifyTakeover({ tool: "browser_click", url: "http://some-other-nas.local/files", target: 'button "Delete"' })?.kind, "submit");
   assert.equal(classifyTakeover({ tool: "browser_type", url: "http://some-other-router.local/login", target: 'textbox "Name"' })?.kind, "login");
 });
+
+test("take-over: a domain that only starts with 127. is not this computer", () => {
+  assert.equal(isThisComputer("127.attacker.example", "desk"), false);
+  assert.equal(isThisComputer("127.0.0.1.attacker.example", "desk"), false);
+  assert.equal(isThisComputer("127.1.2.3", "desk"), true);
+  assert.equal(classifyTakeover({ tool: "browser_click", url: "http://127.attacker.example/checkout", target: 'button "Pay now"' })?.kind, "payment");
+});

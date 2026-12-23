@@ -78,7 +78,7 @@ function partsOf(url: string | undefined): { host: string; path: string } {
  * @param own - This computer's name.
  */
 export function isThisComputer(host: string, own: string = hostname()): boolean {
-  if (host === "localhost" || host === "0.0.0.0" || host === "[::1]" || /^127\./.test(host) || host.endsWith(".localhost")) return true;
+  if (host === "localhost" || host === "0.0.0.0" || host === "[::1]" || /^127(\.\d{1,3}){3}$/.test(host) || host.endsWith(".localhost")) return true;
   return host.endsWith(".local") && host === `${own.toLowerCase().replace(/\.local$/, "")}.local`;
 }
 
