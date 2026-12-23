@@ -3184,6 +3184,11 @@
     });
   });
 
+  // The AI tab folds its panel away, to leave the room to the layer list (on a computer; the phone shows one sheet at a time).
+  const aiTab = document.querySelector(".ai-panel .tabs button");
+  aiTab.setAttribute("aria-expanded", "true");
+  aiTab.onclick = () => aiTab.setAttribute("aria-expanded", String(!aiTab.closest(".ai-panel").classList.toggle("folded")));
+
   // ---------- personas (Affinity): Photo, Pixel, AI ----------
   function setPersona(p) {
     $("app").className = `app persona-${p}`;
