@@ -8,6 +8,7 @@ pub mod code_intel;
 pub mod command_api;
 pub mod shell_host;
 pub mod diff;
+pub mod documents;
 pub mod execute;
 pub mod external;
 pub mod fit;

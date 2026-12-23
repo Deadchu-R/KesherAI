@@ -518,7 +518,6 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K99 | 3 | - | self work, one list (D2, D5) |
 | K100 | 3 | - | log sources in memory (D4) |
 | K104 | 6 | - | K10 store (D2) |
-| K123 | 5 | - (zip avoidable) | - |
 | K129 | 2.5 | TLS (other computer) | process and card readers (D5) |
 | K130 | 1 | TLS (downloads) | - |
 | K131 | 1 | TLS (downloads, cloud words) | Kokoro stays in the app |
@@ -749,7 +748,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K120 | team: debate, fan-out and role reports (built) | M | 4 | GhostCLI/Codex | agent/team.rs | debate.ts, fanout.ts, role-report.ts | scripted models: same outputs | K32 |
 | K121 | prompt, path rules, answer links and send file (built) | M | 4 | GhostCLI/Codex | agent/prompt.rs | prompt.ts, path-rules.ts, answer-links.ts, send-file.ts | golden: byte-identical prompt | K32 |
 | K122 | web search result parsing and ranking (HTTPS fetch excluded) (built) | M | 4 | GhostCLI/Codex | agent/web_parse.rs | web-search.ts (parsing) | golden from saved synthetic pages | K32 |
-| K123 | office and document readers (zip) (waits for a crate) | M | 5 | GhostCLI/Codex | agent/documents.rs | office.ts, documents.ts | golden on made-up files | K32 |
+| K123 | office and document readers (zip) (built; PDF and Word are read by JavaScript libraries and stay in TypeScript) | M | 5 | GhostCLI/Codex | agent/documents.rs | office.ts, documents.ts | golden on made-up files | K32 |
 
 #### Engines
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |

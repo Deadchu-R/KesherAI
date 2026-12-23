@@ -162,7 +162,7 @@ fn dynamic_codes(bits: &mut Bits) -> Option<(Huffman, Huffman)> {
 }
 
 /// The bytes of a DEFLATE stream and where it ended, at most `max` bytes.
-fn inflate(data: &[u8], max: usize) -> Option<(Vec<u8>, usize)> {
+pub(crate) fn inflate(data: &[u8], max: usize) -> Option<(Vec<u8>, usize)> {
     let mut bits = Bits { data, at: 0, held: 0, count: 0 };
     let mut out = Vec::with_capacity(data.len().saturating_mul(3).min(max));
     loop {
