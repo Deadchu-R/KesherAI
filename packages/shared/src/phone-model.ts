@@ -89,6 +89,37 @@ export function phoneBoardCommand(text: unknown): PhoneBoardCommand | undefined 
   return undefined;
 }
 
+/** The longest "add a task" message the phone takes (the inbox's own cap on a goal). */
+const ADD_TASK_CHARS = 6000;
+
+/**
+ * "add a task: …" in the phone's chat (6-NT), read by rules with no model. The message must start with the command
+ * and its colon, so an ordinary question about tasks still goes to the model.
+ *
+ * @param text - What the owner wrote.
+ * @returns The new task (its title is the first line), or undefined when this is not such a command.
+ */
+export function phoneAddTaskCommand(text: unknown): { title: string; goal: string } | undefined {
+  if (typeof text !== "string" || text.length > ADD_TASK_CHARS) return undefined;
+  const m = /^(?:add (?:a )?(?:new )?task|new task|(?:הוסף|תוסיף|תוסיפי|הוסיפי) משימה(?: חדשה)?|משימה חדשה)\s*:([\s\S]*)$/i.exec(text.trim());
+  const goal = m?.[1]?.trim();
+  return goal ? { title: oneLine(goal), goal } : undefined;
+}
+
+/**
+ * The chat's words for what the computer answered to "add a task".
+ *
+ * @param data - `POST /api/task-inbox/tasks`'s answer (untrusted shape).
+ * @param title - The title that was sent.
+ * @param he - Hebrew.
+ */
+export function phoneAddTaskAnswer(data: unknown, title: string, he: boolean): string {
+  const t = (data && typeof data === "object" ? data : {}) as { id?: unknown; existing?: unknown };
+  if (typeof t.id !== "string" || !t.id) return he ? "המחשב לא אישר שהמשימה נוספה. בדקו ב\"המשימות שלי\"." : "The computer did not confirm that the task was added. Check with \"my tasks\".";
+  if (t.existing) return he ? `כבר יש משימת עיצוב פתוחה למסך הזה (${t.id}). השינוי נוסף אליה.` : `A design task for this screen is already open (${t.id}). The change was added to it.`;
+  return he ? `נוספה ללוח המשימות במחשב: ${title} (${t.id}).` : `Added to the computer's task board: ${title} (${t.id}).`;
+}
+
 /** How many rows a board answer lists. */
 const BOARD_ROWS = 8;
 

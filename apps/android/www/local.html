@@ -1672,6 +1672,34 @@
     if (queue.length) { paintQueue(); setTimeout(() => $("composer").requestSubmit(), 50); }
   }
 
+  /**
+   * "add a task: …" (6-NT): sent to the computer's task board by rules, no model, as "+ Task" does (executor auto).
+   * When it surely was not added, the words stay in the box. Shown only, like the board answers.
+   */
+  async function phoneAddTaskInChat(text, task) {
+    $("input").value = "";
+    autosize();
+    addMsg("user", text);
+    const keep = () => { if (!$("input").value) { $("input").value = text; autosize(); } };
+    const pc = computer();
+    let reply;
+    if (!pc) { reply = T("הטלפון עוד לא מקושר למחשב (לשונית מחשב). המשימה לא נוספה.", "The phone is not paired with a computer yet (Computer tab). The task was not added."); keep(); }
+    else {
+      try {
+        const r = await postJson(`${pc.base}/api/task-inbox/tasks`, { Authorization: `Bearer ${pc.token}` }, { ...task, executor: "auto" });
+        if (r.status >= 400) { reply = `${T("המשימה לא נוספה: ", "The task was not added: ")}${String(r.data?.error || r.status).slice(0, 200)}`; keep(); }
+        else reply = PM.phoneAddTaskAnswer(r.data, task.title, he);
+      } catch (e) {
+        plog("board", `add failed: ${e?.message || e}`);
+        // No answer: it may have arrived, so do not invite a second send.
+        reply = T("לא התקבלה תשובה מהמחשב, ולכן לא ידוע אם המשימה נוספה. בדקו ב\"המשימות שלי\" לפני ששולחים שוב.", "No answer from the computer, so it is not known whether the task was added. Check \"my tasks\" before sending it again.");
+      }
+    }
+    addMsg("assistant", reply);
+    if (live?.onAnswer) { live.onAnswer(reply); live.onAnswer = null; }
+    if (queue.length) { paintQueue(); setTimeout(() => $("composer").requestSubmit(), 50); }
+  }
+
   /** Answers with Gemini Nano, streaming; the Prompt API takes one text, so the turns are folded into it. */
   async function nanoAnswer(msgs, signal, onText) {
     const text = (m) => (typeof m.content === "string" ? m.content : m.content.map((p) => p.text ?? "").join(" "));
@@ -1854,6 +1882,19 @@
     if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 160)}`);
     return r.json();
   }
+
+  /** POST JSON the same way; returns `{ status, data }`, and throws only when no answer came. */
+  async function postJson(url, headers, body) {
+    const h = http();
+    const all = { ...headers, "Content-Type": "application/json" };
+    if (h) {
+      const r = await h.post({ url, headers: all, data: body, connectTimeout: 6000, readTimeout: 20000 });
+      return { status: r.status, data: typeof r.data === "string" ? parseOr(r.data) : r.data };
+    }
+    const r = await fetch(url, { method: "POST", headers: all, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+    return { status: r.status, data: parseOr(await r.text()) };
+  }
+  const parseOr = (s) => { try { return JSON.parse(s); } catch { return {}; } };
 
   async function listModels(p) {
     const j = await getJson(`${baseOf(p)}/models`, headersFor(p));
@@ -2833,6 +2874,8 @@
     if (useCmd) return void phoneUseInChat(text, useCmd);
     const boardCmd = attachments.length ? undefined : PM?.phoneBoardCommand(text);
     if (boardCmd) return void phoneBoardInChat(text, boardCmd);
+    const addCmd = attachments.length ? undefined : PM?.phoneAddTaskCommand(text);
+    if (addCmd) return void phoneAddTaskInChat(text, addCmd);
     if (!text || (!current?.item.api && !current?.item.native && !current?.item.nano && !wllama.isModelLoaded())) {
       // A live call waits for this answer: tell it, instead of leaving it listening for nothing (Roee 14.12).
       if (live?.onAnswer) { live.onAnswer(T("אין מודל פתוח בצ'אט הזה. בחרו מודל ונסו שוב.", "No model is open in this chat. Pick one and try again.")); live.onAnswer = null; }

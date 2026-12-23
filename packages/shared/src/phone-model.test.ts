@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ChatBoardTask } from "./hub-task-chat.js";
-import { BENCH_PROMPTS, benchSummary, boardStateOf, parsePhoneModelUse, phoneBoardAnswer, phoneBoardCommand, phoneModelState, phonePrompt, phoneTaskChat, phoneUseCommand, PHONE_MODEL_PROMPT_CHARS, shouldUsePhoneModel } from "./phone-model.js";
+import { BENCH_PROMPTS, benchSummary, boardStateOf, parsePhoneModelUse, phoneAddTaskAnswer, phoneAddTaskCommand, phoneBoardAnswer, phoneBoardCommand, phoneModelState, phonePrompt, phoneTaskChat, phoneUseCommand, PHONE_MODEL_PROMPT_CHARS, shouldUsePhoneModel } from "./phone-model.js";
 
 const BOARD: ChatBoardTask[] = [
   { taskId: "r-1", title: "Fix the hub page", state: "waiting", executor: "antigravity" },
@@ -218,4 +218,17 @@ test("phoneBoardAnswer: open tasks by state, closed ones left out, long lists cu
   assert.equal(phoneBoardAnswer("tasks", null, false), "There are no open tasks on the board.");
   assert.equal(phoneBoardAnswer("approvals", [{ title: "Chat A", tool: "run_command" }, 5], false), "Waiting for approval (1). Approve them in the Computer tab:\n• Chat A (run_command)");
   assert.ok(phoneBoardAnswer("approvals", [], true).includes("אין"));
+});
+
+test("phoneAddTaskCommand takes only a message that starts with the command and a colon", () => {
+  assert.deepEqual(phoneAddTaskCommand("add a task: fix the login\nand test it"), { title: "fix the login", goal: "fix the login\nand test it" });
+  assert.deepEqual(phoneAddTaskCommand("הוסף משימה: לתקן את הכניסה"), { title: "לתקן את הכניסה", goal: "לתקן את הכניסה" });
+  assert.equal(phoneAddTaskCommand("New task:  buy milk ")?.goal, "buy milk");
+  for (const t of ["add a task", "add a task:", "how do I add a task: like this", "approve it", `add a task: ${"x".repeat(6000)}`]) assert.equal(phoneAddTaskCommand(t), undefined, t);
+});
+
+test("phoneAddTaskAnswer says it was added only when the computer gave a task id", () => {
+  assert.match(phoneAddTaskAnswer({ id: "t9" }, "fix", false), /^Added .*fix \(t9\)/);
+  assert.match(phoneAddTaskAnswer({ id: "t9", existing: true }, "fix", false), /already open/);
+  assert.match(phoneAddTaskAnswer({}, "fix", false), /did not confirm/);
 });
