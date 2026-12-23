@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! KESHERD_TOKEN=<secret> kesherd [--port 7429] [--host 127.0.0.1] [--heartbeat-secs 15] [--data-dir <folder>]
-//!     [--allow-pty] [--supervise <program> [args…]]
+//!     [--allow-pty] [--web-dir <folder>] [--supervise <program> [args…]]
 //! kesherd --print-spec | --version | --help
 //! ```
 //! Exit codes: 0 done, 2 bad arguments or no token, 3 the address could not be bound. A data directory that cannot be
@@ -90,6 +90,10 @@ fn main() -> ExitCode {
         println!("{NAME}: terminals are on (--allow-pty): a caller with the token can run any program");
         kill_sessions_on_stop();
         status = status.allow_pty();
+    }
+    if let Some(dir) = config.web_dir {
+        println!("{NAME}: serving the web files of {} under /web/", dir.display());
+        status = status.web_dir(dir);
     }
     serve_with(listener, Arc::from(token), Duration::from_secs(config.heartbeat_secs), Arc::new(status));
     ExitCode::SUCCESS

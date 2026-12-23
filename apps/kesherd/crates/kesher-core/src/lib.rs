@@ -29,6 +29,7 @@
 //! - [`launcher`]: a watchdog that restarts a child process with backoff and stops on a crash loop (started only by
 //!   `kesherd --supervise`).
 //! - [`state`]: the SQLite file in the data directory (only with `--data-dir` or `KESHERD_DATA_DIR`).
+//! - [`web_files`]: the built web files (`/web/…`, only with `--web-dir`).
 //! - [`websocket`]: the handshake, frames and messages of `/v1/socket`.
 
 pub mod api;
@@ -63,6 +64,7 @@ pub mod json;
 pub mod state;
 pub mod store;
 pub mod tasks;
+pub mod web_files;
 pub mod websocket;
 pub mod worktrees;
 

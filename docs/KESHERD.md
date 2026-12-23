@@ -331,6 +331,11 @@ a 200. Identity test: `packages/core/src/kesherd-port-files.test.ts` (with `KESH
 - `GET /api/mini-apps` and `/:id/versions` (K99, `port/mini_apps.rs`): from `mini-apps.db`, read-only; the JSON store is
   declined.
 - `GET /api/training/datasets` (K101, `port/training.rs`): declined for file names beyond ASCII.
+## The built web files (`--web-dir`)
+With `--web-dir <full path>` (the built `apps/web`), `GET /web/<path>` answers a file of that folder; `/web/` is its
+`index.html`. Off without the flag; the app does not pass it yet. **What is exposed:** only files inside that folder, to
+a caller that passed the same checks as every endpoint (loopback, no `Origin`, the token), so a browser cannot open it
+directly. No folder lists, no names starting with a dot, no links that lead out, at most 32 MiB a file.
 
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
@@ -392,9 +397,9 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 |---|---|---|---|---|---|---|
 | K1 | Server | shared JSON reader moved out of sessions_usage.rs (built) | S | 2 | GhostCLI | K25, K30 |
 | K2 | Server | one module per endpoint, so routing.rs and server.rs stop being shared files (built) | M | 4 | Claude | K10, K25, K30 |
-| K3 | Server | POST with a JSON body: size caps, time limits, one reader | M | 4 | Claude | K30 |
+| K3 | Server | POST with a JSON body: size caps, time limits, one reader (built) | M | 4 | Claude | K30 |
 | K4 | Server | measure the event-loop stall of the app's routes and list the next ten to move (built) | S | 3 | GhostCLI | - |
-| K5 | Server | kesherd serves the built web files on loopback behind the token | M | 4 | Claude | K30 |
+| K5 | Server | kesherd serves the built web files on loopback behind the token (built) | M | 4 | Claude | K30 |
 | K6 | Storage | history.db read and search endpoint (rusqlite) with the TypeScript as fallback (built) | M | 5 | GhostCLI | K31 |
 | K7 | Storage | history writes and deletions (change numbers, tombstones) (built) | M | 5 | Claude | K31 |
 | K8 | Storage | the chat list read from the chat files (built) | M | 5 | GhostCLI | K25, K31 |
@@ -411,7 +416,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K19 | Engines | log pattern grouping (log-reader.ts) as a kesher-core module (built) | M | 4 | GhostCLI | K-G7 |
 | K20 | Engines | endpoints and TypeScript fallback for the Rust parsers | S | 3 | GhostCLI | K30, K-G5, K-G6, K-G7 |
 | K21 | Engines | supervision of the local model servers with the launcher (built) | M | 6 | Claude | K29 |
-| K22 | Hub links | list the new crates the port needs (TLS, crypto, randomness, zip, images, WebSocket client) | S | 2 | Claude | - |
+| K22 | Hub links | list the new crates the port needs (TLS, crypto, randomness, zip, images, WebSocket client) (built) | S | 2 | Claude | - |
 | K23 | Hub links | hub client framing and end-to-end encryption (waits for crates) | M | 6 | Claude | K22, K3 |
 | K24 | Hub links | provider streaming over HTTPS (keys stay protected) (waits for crates) | M | 6 | Claude | K22, K33 |
 | K25 | Server | the next measured hot spot (read-only search and scan) into kesherd (built) | M | 5 | Claude | - |
@@ -729,7 +734,7 @@ cargo build --release && node scripts/smoke.mjs target/release/kesherd   # smoke
 ```
 On Windows (PowerShell): `$env:KESHERD_TOKEN = "<secret>"; cargo run -- --port 7429`.
 Options: `--supervise <program> [args…]` (last), `--port N` (else `KESHERD_PORT`, else 7429), `--host` (loopback only), `--heartbeat-secs N` (1-300),
-`--data-dir <folder>` (else `KESHERD_DATA_DIR`), `--allow-pty` (the terminal host; off without it).
+`--data-dir <folder>` (else `KESHERD_DATA_DIR`), `--web-dir <folder>`, `--allow-pty` (the terminal host; off without it).
 To see it in the app: set the same `KESHERD_TOKEN` (and `KESHERD_URL` for another port, or `kesherd.url` in the
 settings file) in the environment KesherAI starts in, then turn the setting on.
 
