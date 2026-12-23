@@ -118,12 +118,17 @@ impl<B: Backend> Session<B> {
         Ok(())
     }
 
-    /// The next picture of the open monitor.
+    /// The next picture of the open monitor. A failure stops the capture, so the next `open` (also of the same
+    /// monitor) starts it from scratch instead of reusing a lost device or a stuck encoder.
     pub fn next_frame(&mut self, timeout_ms: u32) -> Result<Option<Frame>, BackendError> {
         if self.current.is_none() {
             return Err(BackendError::Closed);
         }
-        self.backend.next_frame(timeout_ms.min(1000))
+        let frame = self.backend.next_frame(timeout_ms.min(1000));
+        if frame.is_err() {
+            self.close();
+        }
+        frame
     }
 
     /// The next frame is a keyframe.
@@ -289,5 +294,48 @@ mod tests {
         let mut s = Session::new(UnsupportedBackend);
         assert!(matches!(s.outputs(), Err(BackendError::Unsupported(_))));
         assert!(matches!(s.open("0.0"), Err(BackendError::Unsupported(_))));
+    }
+
+    /// A backend whose capture breaks once (device removed, encoder stalled) until it is started again.
+    struct Breaks {
+        inner: FakeBackend,
+        broken: bool,
+        starts: u32,
+    }
+
+    impl Backend for Breaks {
+        fn outputs(&mut self) -> Result<Vec<Output>, BackendError> {
+            self.inner.outputs()
+        }
+        fn start(&mut self, id: &str) -> Result<(), BackendError> {
+            self.starts += 1;
+            self.broken = self.starts == 1;
+            self.inner.start(id)
+        }
+        fn next_frame(&mut self, t: u32) -> Result<Option<Frame>, BackendError> {
+            if self.broken {
+                return Err(BackendError::Failed("device removed".into()));
+            }
+            self.inner.next_frame(t)
+        }
+        fn force_keyframe(&mut self) {
+            self.inner.force_keyframe()
+        }
+        fn set_bitrate(&mut self, k: u32) {
+            self.inner.set_bitrate(k)
+        }
+        fn stop(&mut self) {
+            self.inner.stop()
+        }
+    }
+
+    #[test]
+    fn a_failed_capture_is_started_again_by_the_next_open() {
+        let mut s = Session::new(Breaks { inner: FakeBackend::two_monitors(), broken: false, starts: 0 });
+        s.open("0.0").unwrap();
+        assert!(matches!(s.next_frame(10), Err(BackendError::Failed(_))));
+        // native-live.ts opens the same monitor again after an error.
+        s.open("0.0").unwrap();
+        assert!(s.next_frame(10).unwrap().unwrap().key);
     }
 }
