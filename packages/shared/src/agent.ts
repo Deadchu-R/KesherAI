@@ -377,6 +377,13 @@ export type AgentEvent = EventBase &
         original?: string;
         /** `gate`: the small model on the processor answered itself (the chat shows ⚡ and "answer with the big model"). */
         by?: "gate";
+        /**
+         * Whether this run recorded a verification check: `verified` (the last run_command exited 0), `failed` (it did not),
+         * `unverified` (no command with a known exit code ran). Set on the final answer of a run that changed files.
+         */
+        verification?: "verified" | "failed" | "unverified";
+        /** The last lines of the command that decided `verification`, trimmed. */
+        verificationTail?: string;
       }
     /**
      * The gate's translation of the user's Hebrew message above it: what the big model got (code, paths and names kept
