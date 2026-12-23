@@ -331,6 +331,18 @@ a 200. Identity test: `packages/core/src/kesherd-port-files.test.ts` (with `KESH
 - `GET /api/mini-apps` and `/:id/versions` (K99, `port/mini_apps.rs`): from `mini-apps.db`, read-only; the JSON store is
   declined.
 - `GET /api/training/datasets` (K101, `port/training.rs`): declined for file names beyond ASCII.
+## Bytes and events through a moved route (design D6)
+A moved route answers JSON, or a file's bytes (`Response::file`: the path it has checked, the type, the disposition).
+The app passes the bytes on as they arrive (`askKesherdBytes`, `kesherdSender`); its time limit is for the answer's
+start. What a route tells with `Host::event` rides back in `X-Kesher-Events` and reaches the app's `onEvent`; no route
+tells anything yet, and no `onEvent` is set.
+- Unity asset (K69): `GET /api/unity/asset` (`port/unity_scene.rs`).
+- Godot scene and asset (K70): `GET /api/godot/scene` and `/asset` (`port/godot_scene.rs`, with `readTscn`); scenes over
+  16 MB, unusual paths and number spellings are declined.
+- A chat's files (K43): `GET /api/conversations/:id/files` and `/files/download` (`port/files.rs`). The app finds the
+  chat and names its folder in `x-kesher-folder`.
+Identity test: `packages/core/src/kesherd-port-bytes.test.ts` (with `KESHERD_BIN`).
+
 ## The built web files (`--web-dir`)
 With `--web-dir <full path>` (the built `apps/web`), `GET /web/<path>` answers a file of that folder; `/web/` is its
 `index.html`. Off without the flag; the app does not pass it yet. **What is exposed:** only files inside that folder, to
@@ -355,7 +367,7 @@ Read-only, asked only while `kesherd.enabled` is on, after the app's own checks 
 but a 200. Identity test: `packages/core/src/kesherd-port-reads.test.ts` (with `KESHERD_BIN`).
 - Phone logs (K88): `GET /api/phone/logs` and `/:name?as=json` (`port/phone_log.rs`); only this computer may ask, as before.
 - Pipelines (K90): `GET /api/pipelines` (the app adds the templates) and `/:id` (`port/pipelines.rs`). The list is declined when `localeCompare` order is not certain (names beyond ASCII letters, digits, spaces and Hebrew letters).
-- Scene lists (K69, K70): `GET /api/godot/scenes` and `/api/unity/scenes` (`port/scenes.rs`), only for a folder that is a project of that engine; links, caps and unusual paths are declined. Reading one scene or its files stays in the app (`tscn.ts` has no Rust twin; `unity_scene.rs` does not expand placed prefabs).
+- Scene lists (K69, K70): `GET /api/godot/scenes` and `/api/unity/scenes` (`port/scenes.rs`), only for a folder that is a project of that engine; links, caps and unusual paths are declined. Reading one Unity scene stays in the app (its `.meta` index and picture lookups have no Rust twin).
 - Unreal log and source (K70): `GET /api/unreal/log` and `/api/unreal/source/files`, `/file` (`port/unreal_files.rs`). The app first checks the project against the ones found on this computer; kesherd also wants a `.uproject` and reads nothing that leads out of the folder. Unreal levels ask the editor and stay.
 - Study goal and recording settings (K57): `GET /api/study/goal` and `/recordings` (`port/study_plan.rs`), with the same rule as the other study files. Week, next, progress and search depend on the clock and every course, and stay.
 
@@ -468,14 +480,15 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 - **D4, state in the request:** as `/v1/line-order` does: the app sends what it holds, kesherd computes and answers.
 - **D5, the runtime moves:** running chats, jobs, programs and sessions start and live in kesherd (K104 for tasks,
   `agent/run.rs` for chats), and the app subscribes on `/v1/socket`. A route of live state moves with its runtime.
-- **D6, the app's asking side:** `kesherd-port.ts` passes bytes and events, not only JSON text. A change in the app only.
+- **D6, the app's asking side (built):** `kesherd-port.ts` passes bytes and events, not only JSON text; see "Bytes and
+  events through a moved route".
 
 **Proposed order** (agent-hours of the rows):
 1. No crate, no state: done 23.12 (K124, K125, K146, K123, K143, K93's git steps and texts, the Windows clippy job of
    K26, the capture defect). Not built: K20 (below "Parsers: measured" no parser is worth an HTTP round trip yet) and K51
    (its routes write the docs, decks and sheets stores, so they wait for D2; the Word conversion uses JavaScript
    libraries).
-2. D6, then K69, K70, K43 (about 12 h with D6).
+2. D6, then K69, K70, K43: done as far as they go without new state or crates.
 3. D2 for files that are only stored: K49, K50, K52 to K58 (about 35 h).
 4. D3 (about 6 h), then K41, K72, K73, K82.
 5. K10 and K104 (the task runtime), then K97 to K99.
@@ -496,7 +509,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K40 | 2.5 | - | import: live chats (D5) |
 | K41 | 4.5 | - | settings (D3) |
 | K42 | 6 | TLS (update check) | jobs (D5) |
-| K43 | 4 | - (zip avoidable) | bytes answer (D6) |
+| K43 | 2.5 | - (zip avoidable) | writes: one owner (D2); zip and pictures stay TS |
 | K44 | 3 | - | live rooms and locks (D5) |
 | K45 | 5 | randomness (avoidable) | guest sessions (D5) |
 | K46 | 4 | - | running helpers and commands (D5) |
@@ -522,8 +535,8 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K66 | 6 | - | programs and install jobs (D5) |
 | K67 | 5 | - | running games (D5) |
 | K68 | 4 | - | build jobs (D5) |
-| K69 | 3.5 | - | bytes answer (D6); `.meta` pictures |
-| K70 | 3 | - | bytes answer (D6); `tscn.ts` has no Rust twin |
+| K69 | 2.5 | - | reading one scene (`.meta` index and pictures); queued moves (D2) |
+| K70 | 1.5 | - | editor link (D5): levels, live Godot; scene writes (D2) |
 | K71 | 3 | - | LSP and jobs (D5) |
 | K72 | 5 | - | settings (D3), move jobs (D5) |
 | K73 | 3 | - | settings (D3), programs (D5) |
@@ -665,7 +678,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K40 | chat search and chat import routes (part built: the search across chats) | M | 5 | Claude | port/library_import.rs | routes/library.ts (/api/search, /api/import/*); import-session.ts | HTTP replay: status, body, files | K30, K31 |
 | K41 | permissions, web filter, model team, router and effort settings routes (part built: the web filter and chat bar GETs and the chat bar change, design D3) | M | 5 | Claude | port/library_prefs.rs | routes/library.ts (/api/permissions*, web-filter, model-team, model-router, light-jobs, debate, effort, chat-bar, settings) | HTTP replay: status, body, files | K30 |
 | K42 | update and version routes | M | 6 | Claude | port/library_updates.rs | routes/library.ts (/api/version, /api/updates*, /api/jobs, quick-install) | HTTP replay: status, body, files | K30 |
-| K43 | files of a chat: list, read and write routes | M | 4 | Claude | port/files.rs | routes/files.ts, routes/editor-upload.ts; editor-upload.ts | HTTP replay: status, body, files; images and zip stay in TypeScript | K30 |
+| K43 | files of a chat: list, read and write routes (part built: the list and downloads) | M | 4 | Claude | port/files.rs | routes/files.ts, routes/editor-upload.ts; editor-upload.ts | HTTP replay: status, body, files; images and zip stay in TypeScript | K30 |
 | K44 | shared chats, shares, rooms and collaboration lock routes (part built: the owner's share list and a chat's share) | M | 4 | Claude | port/shared_chat.rs | routes/shared-chat.ts, routes/shares.ts, routes/rooms.ts, routes/collab-locks.ts; collab-lock-store.ts | HTTP replay: status, body, files | K30 |
 | K45 | project invites and guest routes | M | 5 | Claude | port/guests.rs | routes/guests.ts; guest-scenes.ts | HTTP replay: status, body, files; refused requests compared too | K30 |
 | K46 | chat side reports: coach, chat checks, chat reports, background commands, helpers | M | 4 | GhostCLI/Codex | port/chat_reports.rs | routes/chat-checks.ts, routes/coach.ts, routes/chat-reports.ts, routes/background.ts, routes/helpers.ts | HTTP replay: status, body, files | K30 |
@@ -703,8 +716,8 @@ in its own place (a file and its fixtures) and no shared file.
 | K66 | Unreal projects, scripts, CLI and install routes | M | 6 | Claude | port/unreal_projects.rs | routes/unreal.ts (projects, scripts, cli, create, open-editor, install, queue) | HTTP replay with a fake program: argv, env, stdin, answer | K30, K35 |
 | K67 | games, game helper and game inspector routes | M | 5 | Claude | port/games.rs | routes/games.ts, routes/game.ts, routes/game-inspector.ts; capture-bench.ts, game-console.ts, phone-frame.ts | HTTP replay: status, body, files; capture stays in TypeScript | K30 |
 | K68 | game source, web build and night build routes | M | 4 | Claude | port/game_source.rs | routes/game-source.ts, routes/game-web.ts, routes/night-builds.ts; game-backups.ts, night-build-runners.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
-| K69 | Unity scene routes (part built: the scene list) | M | 5 | Claude | port/unity_scene.rs | routes/unity-scene.ts; unity-prefabs.ts | HTTP replay: status, body, files | K30, K-G6 |
-| K70 | Godot scene, Unreal level, log and source routes (part built: the Godot scene list, the Unreal log and source reads) | M | 4 | Claude | port/godot_scene.rs | routes/godot-scene.ts, routes/godot.ts, routes/unreal-level.ts, routes/unreal-log.ts, routes/unreal-source.ts; tscn.ts | HTTP replay: status, body, files | K30 |
+| K69 | Unity scene routes (part built: the scene list and assets) | M | 5 | Claude | port/unity_scene.rs | routes/unity-scene.ts; unity-prefabs.ts | HTTP replay: status, body, files | K30, K-G6 |
+| K70 | Godot scene, Unreal level, log and source routes (part built: the Godot scene list, scene and assets, the Unreal log and source reads) | M | 4 | Claude | port/godot_scene.rs | routes/godot-scene.ts, routes/godot.ts, routes/unreal-level.ts, routes/unreal-log.ts, routes/unreal-source.ts; tscn.ts | HTTP replay: status, body, files | K30 |
 | K71 | engine plugin conversion and C# language server routes | S | 3 | Claude | port/engine_conversion.rs | routes/engine-conversion.ts, routes/lsp.ts; lsp.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 
 #### Routes: models

@@ -240,7 +240,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ⬜ 23.12 cat 16 [M] K40: chat search and chat import routes. ~5 h, Claude. After: K30, K31. Files and identity test: docs/KESHERD.md, row K40.
 - ⬜ 23.12 cat 16 [M] K41: permissions, web filter, model team, router and effort settings routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K41.
 - ⬜ 23.12 cat 16 [M] K42: update and version routes. ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K42.
-- ⬜ 23.12 cat 16 [M] K43: files of a chat: list, read and write routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K43.
+- ⬜ 23.12 cat 16 [M] K43: files of a chat: list, read and write routes (part built: list and download). ~2.5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K43.
 - ⬜ 23.12 cat 16 [M] K44: shared chats, shares, rooms and collaboration lock routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K44.
 - ⬜ 23.12 cat 16 [M] K45: project invites and guest routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K45.
 - ⬜ 23.12 cat 16 [M] K46: chat side reports: coach, chat checks, chat reports, background commands, helpers. ~4 h, GhostCLI/Codex. After: K30. Files and identity test: docs/KESHERD.md, row K46.
@@ -266,8 +266,8 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ⬜ 23.12 cat 16 [M] K66: Unreal projects, scripts, CLI and install routes. ~6 h, Claude. After: K30, K35. Files and identity test: docs/KESHERD.md, row K66.
 - ⬜ 23.12 cat 16 [M] K67: games, game helper and game inspector routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K67.
 - ⬜ 23.12 cat 16 [M] K68: game source, web build and night build routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K68.
-- ⬜ 23.12 cat 16 [M] K69: Unity scene routes. ~5 h, Claude. After: K30, K-G6. Files and identity test: docs/KESHERD.md, row K69.
-- ⬜ 23.12 cat 16 [M] K70: Godot scene, Unreal level, log and source routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K70.
+- ⬜ 23.12 cat 16 [M] K69: Unity scene routes (part built: list and assets). ~2.5 h, Claude. After: K30, K-G6. Files and identity test: docs/KESHERD.md, row K69.
+- ⬜ 23.12 cat 16 [M] K70: Godot scene, Unreal level, log and source routes (part built: Godot reads, Unreal log and source). ~1.5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K70.
 - ⬜ 23.12 cat 16 [S] K71: engine plugin conversion and C# language server routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K71.
 - ⬜ 23.12 cat 16 [M] K72: model list, move and delete routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K72.
 - ⬜ 23.12 cat 16 [S] K73: speculative decoding, CPU pool and light profile routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K73.
