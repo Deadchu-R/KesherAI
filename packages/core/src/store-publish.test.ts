@@ -97,3 +97,14 @@ test("the workflow skips each store without its secrets", () => {
     }
   }
 });
+
+test("docs/store/listing.md gives a reason for every permission in the manifest", () => {
+  const manifest = JSON.parse(readFileSync(join(root, "apps/browser-extension/manifest.json"), "utf8")) as Record<string, string[] | undefined>;
+  const listing = readFileSync(join(root, "docs/store/listing.md"), "utf8");
+  const all = ["permissions", "optional_permissions", "host_permissions", "optional_host_permissions"].flatMap((k) => manifest[k] ?? []);
+  assert.ok(all.length >= 9);
+  for (const p of all) assert.ok(listing.includes(`\n- \`${p}\`: `), `a line for ${p}`);
+  const summaries = [...listing.matchAll(/^- \*\*(?:English|עברית):\*\* (.+)$/gm)].map((m) => m[1]!);
+  assert.equal(summaries.length, 2);
+  for (const s of summaries) assert.ok(s.length <= 132, `${s.length} characters: ${s}`);
+});
