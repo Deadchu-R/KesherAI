@@ -54,12 +54,22 @@ impl FileLock {
     /// Replaces the file: a synced temporary file beside it, renamed over, so a crash leaves the old or the new one.
     /// On an error the file is as it was.
     pub fn replace(&self, bytes: &[u8]) -> std::io::Result<()> {
+        self.replace_as(bytes, false)
+    }
+
+    /// [`replace`](Self::replace); a `private` file is readable by its user only (no effect on Windows).
+    pub fn replace_as(&self, bytes: &[u8], private: bool) -> std::io::Result<()> {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let tmp = beside(&self.file, &format!(".{}-k{}.tmp", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
-        let written = OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
+        let mut options = OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        if private {
+            std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        }
+        #[cfg(not(unix))]
+        let _ = private;
+        let written = options
             .open(&tmp)
             .and_then(|mut f| f.write_all(bytes).and_then(|()| f.sync_all()))
             .and_then(|()| if self.since.elapsed() < HELD_MAX { Ok(()) } else { Err(std::io::Error::from(ErrorKind::TimedOut)) })

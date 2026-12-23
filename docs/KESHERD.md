@@ -425,6 +425,12 @@ copy in memory. Otherwise TypeScript does both, on the same file and format, so 
 **What the app keeps:** the checks and the making of a record (names, ids, times). kesherd gets a finished record or an
 id, so there are no cleaning rules to keep identical.
 
+**Whole-file stores** (`port/store_file.rs`, `owned-file.ts`): `GET /store/file/:name` gives the file's text; the app
+makes the new text by its own rules and `POST`s it with the SHA-256 of the text it started from. kesherd writes it byte
+for byte, only while the file still is that (else 409: the app reads and changes again). The names are a fixed list in
+kesherd. A change over 1 MB, or a file kesherd cannot read (not JSON, a link), is written by the app under the same lock.
+So no rule of a store is written twice. Test: `packages/core/src/kesherd-owned.test.ts` (with `KESHERD_BIN`).
+
 **Routes:** `/store/<name>` (in `src/port/`; not the app's `/api/…` paths), with the port's checks (loopback, token, no
 `Origin`, `x-kesher-data`, 1 MB). kesherd writes only its fixed file name inside that folder.
 
@@ -448,6 +454,10 @@ put an older text over a newer one.
 1. Saved prompts, `prompts.json` (K53, first: one small file, one class writes it). **Done:** `port/prompts.rs`,
    `Prompts` in `packages/core/src/prompts.ts`, test `packages/core/src/kesherd-prompts.test.ts` (with `KESHERD_BIN`).
 2. Other one-file lists with one writer class: skills and memory (K53), ideas and journal (K52), personas (K54).
+   **Done:** memory (`memory.json`, a whole-file store). **Staying in TypeScript:** skills are folders, not a list file
+   (each save is its own file; installs download from GitHub); the asset bank keeps no file of its own (it lists the
+   chats' files); knowledge bases (`bases.json` and the indexes) are held and written by indexing jobs that run in the
+   app, so they move with D5.
 3. Study plan files (K57), then courses (K55, K56): several writers inside the app (reminders), so each write becomes one
    operation first.
 4. Docs, sheets, decks, pages, canvases (K49, K50): after D6, because open editors need the change events.
@@ -521,7 +531,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K50 | 2 | - | writes: one owner (D2) |
 | K51 | 2 | - (zip avoidable) | - |
 | K52 | 4 | - | one owner (D2); speech is a program |
-| K53 | 2.5 | - | one owner (D2); saved prompts done |
+| K53 | 1 | - | saved prompts and memory done; knowledge: indexing jobs (D5); routes answered by the app |
 | K54 | 4 | -; catalog stays TS | one owner (D2) |
 | K55 | 6 | - | one owner (D2) |
 | K56 | 6 | - | one owner (D2), model turn (D5) |
@@ -694,7 +704,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K50 | canvas, design and design proposal routes (part built: the canvas list and one canvas) | S | 3 | Claude | port/canvas.rs | routes/canvas.ts, routes/design.ts, routes/design-proposals.ts; design-proposals-light.ts | HTTP replay: status, body, files | K30 |
 | K51 | Word import and document import routes (zip) (waits for a crate) | S | 2 | GhostCLI/Codex | port/docx.rs | routes/docx.ts, routes/imports.ts | HTTP replay: status, body, files | K30 |
 | K52 | journal and ideas routes | M | 4 | Claude | port/journal.rs | routes/journal.ts, routes/ideas.ts; ideas.ts | HTTP replay: status, body, files; speech and ffmpeg through a fake program | K30 |
-| K53 | memory, knowledge, bank, skills and prompts routes (part built: the saved prompts' store) | S | 3 | Claude | port/memory.rs | routes/memory.ts, routes/knowledge.ts, routes/bank.ts, routes/skills.ts, routes/prompts.ts; asset-bank.ts | HTTP replay: status, body, files | K30 |
+| K53 | memory, knowledge, bank, skills and prompts routes (part built: the saved prompts' and memory's stores) | S | 3 | Claude | port/memory.rs | routes/memory.ts, routes/knowledge.ts, routes/bank.ts, routes/skills.ts, routes/prompts.ts; asset-bank.ts | HTTP replay: status, body, files | K30 |
 | K54 | personas, libraries and library catalog routes (local parts) | M | 4 | Claude | port/personas.rs | routes/personas.ts, routes/libraries.ts, routes/library-store.ts; persona-import.ts, persona-research.ts | HTTP replay: status, body, files; catalog download stays in TypeScript | K30 |
 
 #### Routes: study

@@ -1,0 +1,115 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+import type { KesherdPortOptions } from "./kesherd-port.js";
+import { MemoryStore } from "./memory-store.js";
+import { OwnedFile, type OwnedName } from "./owned-file.js";
+
+const TOKEN = "test-token-0123456789";
+
+/** A free loopback port. */
+async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as { port: number };
+  server.close();
+  return port;
+}
+
+async function folder(t: TestContext) {
+  const dir = await mkdtemp(join(tmpdir(), "kesherd owned "));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+const options = (port: number, more: Partial<KesherdPortOptions> = {}): (() => KesherdPortOptions) => () => ({ enabled: true, target: { url: `http://127.0.0.1:${port}`, token: TOKEN }, ...more });
+
+/** Adds a name to a list kept in the file. */
+const add = (f: OwnedFile, name: string) => f.update((text) => ({ text: JSON.stringify([...(JSON.parse(text ?? "[]") as string[]), name]), result: undefined }));
+const listed = async (f: OwnedFile) => (JSON.parse((await f.read()) ?? "[]") as string[]).sort();
+const names = Array.from({ length: 30 }, (_, i) => `n${String(i).padStart(2, "0")}`);
+
+test("an owned file: changes at once all stay, and a damaged file is kept aside", async (t) => {
+  const dir = await folder(t);
+  const file = join(dir, "personas.json");
+  await writeFile(file, "[1,");
+  const owned = new OwnedFile(file, "personas");
+  await Promise.all(names.map((n) => add(owned, n)));
+  assert.deepEqual(await listed(owned), names);
+  const aside = (await readdir(dir)).find((n) => n.startsWith("personas.json.damaged-"))!;
+  assert.equal(await readFile(join(dir, aside), "utf8"), "[1,");
+  assert.equal((await readdir(dir)).length, 2, "no lock or temporary file left");
+});
+
+test("an owned file: the app writes only when kesherd surely did not", async (t) => {
+  const file = join(await folder(t), "personas.json");
+  await writeFile(file, '["kept"]');
+  const answering = (post: () => Promise<Response>) =>
+    new OwnedFile(file, "personas", options(1, { fetch: async (_url, init) => (init?.method === "POST" ? post() : new Response(JSON.stringify({ text: '["kept"]' }))) }));
+  const silent = answering(async () => {
+    throw new TypeError("fetch failed", { cause: { code: "ECONNRESET" } });
+  });
+  await assert.rejects(add(silent, "other"), /not known/);
+  assert.equal(await readFile(file, "utf8"), '["kept"]');
+
+  // Declined, or always "changed": nothing was written by kesherd, so the app writes it, once.
+  await add(answering(async () => new Response("{}", { status: 503 })), "declined");
+  await add(answering(async () => new Response("{}", { status: 409 })), "changed");
+  assert.deepEqual(await listed(new OwnedFile(file, "personas")), ["changed", "declined", "kept"]);
+});
+
+// Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it).
+test("owned files: kesherd and the app write one file at once and lose nothing", { skip: !process.env.KESHERD_BIN }, async (t) => {
+  const dir = await folder(t);
+  await mkdir(join(dir, "study"));
+  const port = await freePort();
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  t.after(() => void child.kill());
+  let wrote = 0;
+  const counted: typeof fetch = async (url, init) => {
+    const r = await fetch(url, init);
+    if (r.status === 200 && init?.method === "POST") wrote++;
+    return r;
+  };
+  const make = (name: OwnedName, path: string, through: boolean, mode?: number) => new OwnedFile(join(dir, path), name, through ? options(port, { fetch: counted }) : undefined, dir, mode);
+  for (let i = 0; i < 100; i++) {
+    if (await fetch(`http://127.0.0.1:${port}/`).catch(() => undefined)) break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+
+  const theirs = make("personas", "personas.json", true);
+  const ours = make("personas", "personas.json", false);
+  await Promise.all(names.map((n, i) => add(i % 2 ? theirs : ours, n)));
+  assert.ok(wrote > 0, "kesherd did its part");
+  assert.deepEqual(await listed(theirs), names);
+  assert.deepEqual(await listed(ours), names);
+
+  // A file in a subfolder, private.
+  await add(make("study-grades", "study/_grades.json", true, 0o600), "a");
+  if (process.platform !== "win32") assert.equal((await stat(join(dir, "study", "_grades.json"))).mode & 0o777, 0o600);
+  assert.deepEqual(await readdir(join(dir, "study")), ["_grades.json"]);
+
+  // The memory, through both.
+  const file = join(dir, "memory.json");
+  const memory = new MemoryStore(file);
+  memory.useKesherd(options(port, { fetch: counted }));
+  wrote = 0;
+  const topic = await memory.add({ topic: "עבודה", text: "אני בונה משחקים 😀", source: "you" });
+  await memory.add({ topic: "Work", text: "uses Unity", source: "auto" });
+  await memory.settings({ paused: true });
+  await memory.editFact(topic.id, 0, "");
+  assert.equal(wrote, 4, "kesherd wrote each change");
+  assert.deepEqual(await new MemoryStore(file).data(), await memory.data());
+  assert.equal((await memory.data()).topics.length, 1);
+  assert.deepEqual((await readdir(dir)).sort(), ["memory.json", "personas.json", "study"]);
+
+  // kesherd stops: the app carries on.
+  child.kill();
+  await new Promise((done) => child.once("exit", done));
+  await add(theirs, "after");
+  assert.equal((await listed(ours)).length, 31);
+});

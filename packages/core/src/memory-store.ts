@@ -11,10 +11,10 @@
  * - Topics can be merged and facts moved between them (shared/memory-topics.ts). The monthly recap ("what I learned
  *   about you this month") is opt-in and shows only on the Memory page, never in a notification.
  */
-import { readFile, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { mergeTopics, monthKey, monthlyRecap, moveFact, type FactRef } from "@kesher/shared";
-import { replaceFile, uniqueTmp } from "./replace-file.js";
+import type { KesherdPortOptions } from "./kesherd-port.js";
+import { OwnedFile } from "./owned-file.js";
 
 /** One remembered fact and where it came from. */
 export interface MemoryFact {
@@ -58,44 +58,66 @@ export function refusal(text: string): string | undefined {
   return undefined;
 }
 
-/** The memory file and its operations. */
+/** The file's content with every part it must have; an empty memory for none. */
+function readData(text: string | undefined): MemoryData {
+  try {
+    const d = JSON.parse(text!) as Partial<MemoryData>;
+    return { topics: Array.isArray(d.topics) ? d.topics : [], paused: !!d.paused, auto: d.auto !== false, isolated: Array.isArray(d.isolated) ? d.isolated : [], recap: d.recap === true, ...(typeof d.recapSeen === "string" ? { recapSeen: d.recapSeen } : {}) };
+  } catch {
+    return { topics: [], paused: false, auto: true, isolated: [], recap: false };
+  }
+}
+
+/**
+ * The memory file and its operations. With `kesherd.enabled` on and kesherd running, kesherd reads and writes it
+ * (docs/KESHERD.md, "D2"); the app keeps what it last saw, and every change starts from the file.
+ */
 export class MemoryStore {
   private cache: MemoryData | undefined;
-  private writes: Promise<void> = Promise.resolve();
+  private owned: OwnedFile;
 
   /** @param file - The memory's JSON file. */
-  constructor(private file: string) {}
-
-  /** Everything (read once, then kept). */
-  async data(): Promise<MemoryData> {
-    if (this.cache) return this.cache;
-    try {
-      const d = JSON.parse(await readFile(this.file, "utf8")) as Partial<MemoryData>;
-      this.cache = { topics: Array.isArray(d.topics) ? d.topics : [], paused: !!d.paused, auto: d.auto !== false, isolated: Array.isArray(d.isolated) ? d.isolated : [], recap: d.recap === true, ...(typeof d.recapSeen === "string" ? { recapSeen: d.recapSeen } : {}) };
-    } catch {
-      this.cache = { topics: [], paused: false, auto: true, isolated: [], recap: false };
-    }
-    return this.cache;
+  constructor(private file: string) {
+    this.owned = new OwnedFile(file, "memory");
   }
 
-  private save(): Promise<void> {
-    this.writes = this.writes.then(async () => {
-      const tmp = uniqueTmp(this.file);
-      await writeFile(tmp, JSON.stringify(this.cache, null, 1));
-      await replaceFile(tmp, this.file);
-    });
-    return this.writes;
+  /** Lets kesherd own the file (none: the app). */
+  useKesherd(kesherd: () => KesherdPortOptions): void {
+    this.owned = new OwnedFile(this.file, "memory", kesherd);
+    this.cache = undefined;
+  }
+
+  /** Everything (read once, then kept up to date by the changes). */
+  async data(): Promise<MemoryData> {
+    return (this.cache ??= readData(await this.owned.read()));
+  }
+
+  /** One change to the file as it is now. */
+  private async mutate<T>(edit: (d: MemoryData) => T): Promise<T> {
+    try {
+      const { d, result } = await this.owned.update((text) => {
+        const d = readData(text);
+        const result = edit(d);
+        return { text: JSON.stringify(d, null, 1), result: { d, result } };
+      });
+      this.cache = d;
+      return result;
+    } catch (e) {
+      // It may have been written: read it again next time.
+      this.cache = undefined;
+      throw e;
+    }
   }
 
   /** Changes settings (pause, auto filing, a project's isolation, the monthly recap). */
   async settings(p: { paused?: boolean; auto?: boolean; recap?: boolean; isolate?: { project: string; on: boolean } }): Promise<MemoryData> {
-    const d = await this.data();
-    if (p.paused !== undefined) d.paused = p.paused;
-    if (p.auto !== undefined) d.auto = p.auto;
-    if (p.recap !== undefined) d.recap = p.recap;
-    if (p.isolate) d.isolated = p.isolate.on ? [...new Set([...d.isolated, p.isolate.project])] : d.isolated.filter((x) => x !== p.isolate!.project);
-    await this.save();
-    return d;
+    return this.mutate((d) => {
+      if (p.paused !== undefined) d.paused = p.paused;
+      if (p.auto !== undefined) d.auto = p.auto;
+      if (p.recap !== undefined) d.recap = p.recap;
+      if (p.isolate) d.isolated = p.isolate.on ? [...new Set([...d.isolated, p.isolate.project])] : d.isolated.filter((x) => x !== p.isolate!.project);
+      return d;
+    });
   }
 
   private topicFor(d: MemoryData, title: string, project?: string): MemoryTopic {
@@ -119,77 +141,77 @@ export class MemoryStore {
     if (!text) throw new Error("Nothing to remember.");
     const why = refusal(text);
     if (why) throw new Error(why);
-    const d = await this.data();
-    const topic = this.topicFor(d, o.topic, o.project);
-    const key = text.toLowerCase();
-    topic.facts = topic.facts.filter((f) => f.text.toLowerCase() !== key);
-    topic.facts.push({ text, at: new Date().toISOString(), source: o.source });
-    if (topic.facts.length > MAX_FACTS) topic.facts.splice(0, topic.facts.length - MAX_FACTS);
-    topic.updatedAt = new Date().toISOString();
-    await this.save();
-    return topic;
+    return this.mutate((d) => {
+      const topic = this.topicFor(d, o.topic, o.project);
+      const key = text.toLowerCase();
+      topic.facts = topic.facts.filter((f) => f.text.toLowerCase() !== key);
+      topic.facts.push({ text, at: new Date().toISOString(), source: o.source });
+      if (topic.facts.length > MAX_FACTS) topic.facts.splice(0, topic.facts.length - MAX_FACTS);
+      topic.updatedAt = new Date().toISOString();
+      return topic;
+    });
   }
 
   /** Removes every fact containing the words (in the general memory, or one project's); empty topics go too. */
   async forget(about: string, project?: string): Promise<number> {
     const words = about.trim().toLowerCase();
     if (!words) return 0;
-    const d = await this.data();
-    let n = 0;
-    for (const t of d.topics) {
-      if (project !== undefined && (t.project ?? "") !== project) continue;
-      const before = t.facts.length;
-      t.facts = t.facts.filter((f) => !f.text.toLowerCase().includes(words) && !t.title.toLowerCase().includes(words));
-      n += before - t.facts.length;
-    }
-    d.topics = d.topics.filter((t) => t.facts.length);
-    await this.save();
-    return n;
+    return this.mutate((d) => {
+      let n = 0;
+      for (const t of d.topics) {
+        if (project !== undefined && (t.project ?? "") !== project) continue;
+        const before = t.facts.length;
+        t.facts = t.facts.filter((f) => !f.text.toLowerCase().includes(words) && !t.title.toLowerCase().includes(words));
+        n += before - t.facts.length;
+      }
+      d.topics = d.topics.filter((t) => t.facts.length);
+      return n;
+    });
   }
 
   /** Edits or deletes one fact (by topic id and index); `text` empty deletes. */
   async editFact(topicId: string, index: number, text: string): Promise<MemoryData> {
-    const d = await this.data();
-    const t = d.topics.find((x) => x.id === topicId);
-    if (!t || !t.facts[index]) throw new Error("That fact is gone.");
-    const v = text.replace(/\s+/g, " ").trim().slice(0, 300);
-    if (v) {
-      const why = refusal(v);
-      if (why) throw new Error(why);
-      t.facts[index] = { ...t.facts[index]!, text: v, source: "you" };
-    } else t.facts.splice(index, 1);
-    d.topics = d.topics.filter((x) => x.facts.length);
-    await this.save();
-    return d;
+    return this.mutate((d) => {
+      const t = d.topics.find((x) => x.id === topicId);
+      if (!t || !t.facts[index]) throw new Error("That fact is gone.");
+      const v = text.replace(/\s+/g, " ").trim().slice(0, 300);
+      if (v) {
+        const why = refusal(v);
+        if (why) throw new Error(why);
+        t.facts[index] = { ...t.facts[index]!, text: v, source: "you" };
+      } else t.facts.splice(index, 1);
+      d.topics = d.topics.filter((x) => x.facts.length);
+      return d;
+    });
   }
 
   /** Deletes a topic, or renames it. */
   async editTopic(topicId: string, title?: string): Promise<MemoryData> {
-    const d = await this.data();
-    if (title === undefined) d.topics = d.topics.filter((x) => x.id !== topicId);
-    else {
-      const t = d.topics.find((x) => x.id === topicId);
-      if (t && title.trim()) t.title = title.trim().slice(0, 60);
-    }
-    await this.save();
-    return d;
+    return this.mutate((d) => {
+      if (title === undefined) d.topics = d.topics.filter((x) => x.id !== topicId);
+      else {
+        const t = d.topics.find((x) => x.id === topicId);
+        if (t && title.trim()) t.title = title.trim().slice(0, 60);
+      }
+      return d;
+    });
   }
 
   /** Merges one topic into another of the same scope (general, or the same project). */
   async mergeTopic(fromId: string, intoId: string): Promise<MemoryData> {
-    const d = await this.data();
-    mergeTopics(d.topics, fromId, intoId);
-    await this.save();
-    return d;
+    return this.mutate((d) => {
+      mergeTopics(d.topics, fromId, intoId);
+      return d;
+    });
   }
 
   /** Moves one fact to another topic of the same scope: an existing one (`toId`) or a new one by `title`. */
   async moveFact(topicId: string, index: number, to: { toId: string } | { title: string }): Promise<MemoryData> {
-    const d = await this.data();
-    moveFact(d.topics, topicId, index, to, randomUUID);
-    if (d.topics.length > MAX_TOPICS) d.topics.splice(0, d.topics.length - MAX_TOPICS);
-    await this.save();
-    return d;
+    return this.mutate((d) => {
+      moveFact(d.topics, topicId, index, to, randomUUID);
+      if (d.topics.length > MAX_TOPICS) d.topics.splice(0, d.topics.length - MAX_TOPICS);
+      return d;
+    });
   }
 
   /**
@@ -206,18 +228,18 @@ export class MemoryStore {
 
   /** Hides this month's recap card (it comes back next month). */
   async dismissRecap(now = new Date()): Promise<MemoryData> {
-    const d = await this.data();
-    d.recapSeen = monthKey(now);
-    await this.save();
-    return d;
+    return this.mutate((d) => {
+      d.recapSeen = monthKey(now);
+      return d;
+    });
   }
 
   /** Deletes everything (general and project memory). */
   async reset(): Promise<MemoryData> {
-    const d = await this.data();
-    d.topics = [];
-    await this.save();
-    return d;
+    return this.mutate((d) => {
+      d.topics = [];
+      return d;
+    });
   }
 
   /**

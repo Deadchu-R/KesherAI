@@ -869,7 +869,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     conversationSearch: new ConversationSearch(library, { dir: paths.library, options: () => ({ enabled: config.kesherd.enabled === true, target: kesherdTarget(config.kesherd, process.env), ...(services.kesherd ? { link: services.kesherd } : {}) }) }),
     notifier,
     phonePush,
-    prompts: new Prompts(join(paths.root, "prompts.json"), () => ({ enabled: config.kesherd.enabled === true, target: kesherdTarget(config.kesherd, process.env), ...(services.kesherd ? { link: services.kesherd } : {}) })),
+    prompts: new Prompts(join(paths.root, "prompts.json"), () => kesherdStore()),
     whisper,
     speakers,
     kokoro: new Kokoro(join(paths.engines, "voice"), speakers, downloads),
@@ -921,6 +921,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       }
     },
   };
+  // The stores kesherd can own (docs/KESHERD.md, "D2").
+  const kesherdStore = () => ({ enabled: config.kesherd.enabled === true, target: kesherdTarget(config.kesherd, process.env), ...(services.kesherd ? { link: services.kesherd } : {}) });
+  memory.useKesherd(kesherdStore);
   services.conversations.plugins = { agents: () => claudePlugins.agents(), hooks: pluginHooks };
   // "Stop what is stuck" in chats (chat-run-guard.ts): a running game pauses the clock; each stop is recorded once.
   services.conversations.gameActive = () => services.gameSignal?.active() === true;

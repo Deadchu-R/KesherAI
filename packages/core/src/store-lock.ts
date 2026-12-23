@@ -54,12 +54,13 @@ export async function withFileLock<T>(file: string, run: () => Promise<T>, o: Fi
  *
  * @param file - The file to replace.
  * @param text - Its new content.
+ * @param mode - The new file's mode (default: the system's).
  */
-export async function writeDurable(file: string, text: string): Promise<void> {
+export async function writeDurable(file: string, text: string, mode?: number): Promise<void> {
   const real = await realpath(file).catch(() => file);
   const tmp = uniqueTmp(real);
   try {
-    const handle = await open(tmp, "w");
+    const handle = await open(tmp, "w", mode);
     try {
       await handle.writeFile(text, "utf8");
       await handle.sync();
