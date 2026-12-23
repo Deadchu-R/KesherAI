@@ -1,4 +1,4 @@
-//! The chat files, `<data>/conversations/<id>.json`, as `LibraryStore` of packages/core/src/library.ts writes them:
+//! The chat files, `<data>/conversations/<id>.json`, as `Library` of packages/core/src/library.ts lists and writes them:
 //! `JSON.stringify`'s text, gzipped above 64 Ki UTF-16 units, written beside the file and renamed over it. Library only
 //! (no endpoint). Change both sides together.
 //!
@@ -6,6 +6,7 @@
 //!
 //! Where it differs: the gzip bytes are not zlib's (both sides read both), and `list` leaves out a file it cannot read.
 
+use std::collections::HashMap;
 use std::fs;
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
@@ -118,6 +119,47 @@ impl FileChatStore {
             return Err("a chat file: half a surrogate pair".to_string());
         }
         Value::parse(&text).map(|v| Some(ChatRecord(v))).ok_or_else(|| "a chat file: not JSON".to_string())
+    }
+}
+
+impl FileChatStore {
+    /// `listConversations` after `load`: every chat without its `messages` and `events`, newest first, equal times in
+    /// file name order. `project` is the list's filter: `Some(None)` keeps the chats whose `projectId` is `null`.
+    /// A file that cannot be read leaves the whole list to the TypeScript, so no chat goes missing without a word.
+    pub fn summaries(&self, project: Option<Option<&str>>) -> Result<Vec<Value>, String> {
+        let entries = match fs::read_dir(&self.folder) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(e) => return Err(format!("the chats: {e}")),
+        };
+        let mut files: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.to_string_lossy().ends_with(".json")).collect();
+        files.sort();
+        let mut chats: Vec<(String, Value)> = Vec::new();
+        let mut at: HashMap<String, usize> = HashMap::new();
+        for file in files {
+            let Some(ChatRecord(Value::Obj(mut members))) = Self::read(&file)? else { continue };
+            members.retain(|(key, _)| key != "messages" && key != "events");
+            let chat = ChatRecord(Value::Obj(members));
+            let (id, updated) = (chat.id().to_string(), chat.updated_at().to_string());
+            if id.is_empty() {
+                continue;
+            }
+            // As a `Map`: a later file with the same id takes the earlier one's place.
+            match at.get(&id) {
+                Some(&i) => chats[i] = (updated, chat.0),
+                None => {
+                    at.insert(id, chats.len());
+                    chats.push((updated, chat.0));
+                }
+            }
+        }
+        chats.retain(|(_, chat)| match project {
+            None => true,
+            Some(None) => chat.get("projectId") == Some(&Value::Null),
+            Some(Some(id)) => chat.get("projectId").and_then(Value::as_str) == Some(id),
+        });
+        chats.sort_by(|a, b| b.0.cmp(&a.0));
+        Ok(chats.into_iter().map(|(_, chat)| chat).collect())
     }
 }
 

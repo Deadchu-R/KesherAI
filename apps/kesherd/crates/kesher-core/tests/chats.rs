@@ -46,3 +46,26 @@ fn writes_the_text_the_app_writes() {
     assert!(store.save(ChatRecord(Value::parse(r#"{"id":"../out"}"#).unwrap())).is_err());
     let _ = fs::remove_dir_all(&data);
 }
+
+#[test]
+fn lists_the_chats_as_the_app_does() {
+    let data = std::env::temp_dir().join(format!("kesher-chat-list-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&data);
+    let folder = data.join("conversations");
+    fs::create_dir_all(&folder).unwrap();
+    let store = FileChatStore::new(&data);
+    let mut asked = 0;
+    for (line, case) in golden::cases("chat-list") {
+        if let Some(name) = case.get("name").and_then(Value::as_str) {
+            fs::write(folder.join(format!("{name}.json")), case.get("text").and_then(Value::as_str).unwrap()).unwrap();
+            continue;
+        }
+        let project = (case.get("all") != Some(&Value::Bool(true))).then(|| case.get("project").and_then(Value::as_str));
+        assert_eq!(Value::Arr(store.summaries(project).unwrap()).write(), case.get("out").unwrap().write(), "{line}");
+        asked += 1;
+    }
+    assert_eq!(asked, 4);
+    fs::write(folder.join("broken.json"), "{").unwrap();
+    assert!(store.summaries(None).is_err(), "left to the app");
+    let _ = fs::remove_dir_all(&data);
+}
