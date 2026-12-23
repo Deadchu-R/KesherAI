@@ -19,7 +19,7 @@
     saved: "נשמר", done: "מוכן", noLayer: "אין שכבה פעילה",
     pPhoto: "צילום", pPixel: "פיקסלים", pAi: "AI", pGame: "משחק", openAffinity: "פתח ב-Affinity", size: "גודל", toAi: "צייר מחדש עם AI…", tolerance: "סבילות",
     styleH: "סגנונות שכבה", sShadow: "צל", sGlow: "זוהר", sStroke: "מסגרת", sOverlay: "כיסוי צבע", sOpacity: "אטימות", sAngle: "זווית", sDistance: "מרחק", sBlur: "טשטוש", sSpread: "פיזור", sSize: "גודל", sPos: "מיקום", sOutside: "בחוץ", sInside: "בפנים", sCenter: "באמצע", sColour: "צבע", sClear: "הסר הכול", sAdj: "לשכבת התאמה אין סגנונות.", sHint: "הסגנונות לא משנים את הפיקסלים של השכבה; כבה אותם והשכבה כמו שהייתה.",
-    lqMode: "סוג", lqPush: "דחיפה", lqBloat: "ניפוח", lqPucker: "כיווץ", lqTwirl: "סחרור", lqStrength: "עוצמה", lqHint: "גרור כדי לדחוף את התמונה · ניפוח וכיווץ: הקש או גרור", hLiquify: "עיצוב נוזלי", lqNoMask: "אי אפשר לעצב על מסכה.", rbT: "מברשת ליטוש קצה", rbRange: "טווח", rbShift: "הזזת קצה", rbHint: "צבע על הקצה הרך של החיתוך כדי להצמיד אותו לקצה האמיתי · אפשר לחזור על אותו מקום", rbNoMask: "אי אפשר ללטש מסכה.",
+    lqMode: "סוג", lqPush: "דחיפה", lqBloat: "ניפוח", lqPucker: "כיווץ", lqTwirl: "סחרור", lqRestore: "שחזור", lqNothing: "אין מה לשחזר: קודם עצבו את השכבה.", lqStrength: "עוצמה", lqHint: "גרור כדי לדחוף את התמונה · ניפוח וכיווץ: הקש או גרור", hLiquify: "עיצוב נוזלי", lqNoMask: "אי אפשר לעצב על מסכה.", rbT: "מברשת ליטוש קצה", rbRange: "טווח", rbShift: "הזזת קצה", rbHint: "צבע על הקצה הרך של החיתוך כדי להצמיד אותו לקצה האמיתי · אפשר לחזור על אותו מקום", rbNoMask: "אי אפשר ללטש מסכה.",
     exportSizes: "ייצוא לפי גדלים…", xpT: "ייצוא לפי גדלים", xpQ: "איכות", xpHint: "סמן גדלים, ויורד קובץ אחד (ZIP) עם כולם", xpFill: "רקע ל-JPEG", xpCustom: "גודל משלך", xpWPh: "רוחב", xpHPh: "גובה", xpCover: "למלא ולחתוך", xpContain: "כל התמונה, עם שוליים", xpMax: "הצלע הארוכה", xpCustomHint: "רוחב ריק = בלי גודל משלך. גובה ריק = ריבוע.", xpGo: "ייצא", xpNone: "סמן לפחות גודל אחד", xpDone: "יוצאו {n} קבצים", xpBusy: "מייצא…", xpFail: "לא הצלחתי לכתוב את הקובץ",
     reT: "ליטוש קצה", reHint: "מצמיד את קצה החיתוך לקצה האמיתי בתמונה ומנקה צבעי רקע מהשוליים", reRadius: "טווח", reDetail: "דיוק", reShift: "הזזת קצה", reContrast: "חדות", reDecon: "נקה צבע בשוליים", reBefore: "לפני (מקור)", rePrevH: "תצוגה חיה על עותק קטן", reApply: "החל", reBig: "השכבה גדולה מדי לליטוש (מעל 12 מגה־פיקסל)", rfDone: "הקצה עבר ליטוש", reNothing: "אין קצה רך לליטוש בשכבה הזו", reName: "ליטוש קצה…",
     rtMode: "מצב", rtSpot: "ריפוי נקודתי (אוטומטי)", rtHeal: "מכחול ריפוי (ממקור)", rtClone: "שיבוט", rtSetSource: "קבע מקור", rtAligned: "מיושר", rtNeedSource: "קודם קבע מקור: Alt והקשה, או הלחצן \"קבע מקור\" ואז הקשה.", rtSourceSet: "המקור נקבע. צייר על הפגם.", rtHint: "ריפוי נקודתי: הקש על פגם · ריפוי ושיבוט: קבע מקור ואז צייר", rtNoSource: "לא נמצא מקום מתאים בקרבת הפגם", rtPick: "מקור", hRetouch: "ריפוי ושיבוט", rtNoMask: "אי אפשר לשבט או לרפא על מסכה.",
@@ -151,7 +151,11 @@
     if (resized) fit(); else draw();
   }
   // History (Photoshop's History panel): each step keeps the state before it and its name.
+  /** Layer id -> the layer's canvas before liquifying, for Reconstruct; any other edit (or its undo) drops them. */
+  const lqBase = new Map();
+  const keepLiquifyBase = (label) => { if (label !== T("hLiquify", "Liquify")) lqBase.clear(); };
   function remember(label = "Edit") {
+    keepLiquifyBase(label);
     styleStamp++;
     const s = snapshot();
     s.label = label;
@@ -163,6 +167,7 @@
   function undo() {
     if (!undoStack.length) return;
     const prev = undoStack.pop();
+    keepLiquifyBase(prev.label);
     const now = snapshot();
     now.label = prev.label;
     redoStack.push(now);
@@ -172,6 +177,7 @@
   function redo() {
     if (!redoStack.length) return;
     const next = redoStack.pop();
+    keepLiquifyBase(next.label);
     const now = snapshot();
     now.label = next.label;
     undoStack.push(now);
@@ -385,7 +391,10 @@
     const pw = Math.min(l.canvas.width, Math.floor(cx) + pad + 1) - x0, ph = Math.min(l.canvas.height, Math.floor(cy) + pad + 1) - y0;
     if (pw < 3 || ph < 3) return false;
     const img = l.ctx.getImageData(x0, y0, pw, ph);
-    if (!LQ.liquifyDab(img.data, pw, ph, cx - x0, cy - y0, r, mode, strength, d.dx, d.dy)) return false;
+    if (mode === "restore") {
+      const orig = lqBase.get(l.id).getContext("2d").getImageData(x0, y0, pw, ph);
+      if (!LQ.reconstructDab(img.data, orig.data, pw, ph, cx - x0, cy - y0, r, strength)) return false;
+    } else if (!LQ.liquifyDab(img.data, pw, ph, cx - x0, cy - y0, r, mode, strength, d.dx, d.dy)) return false;
     const tmp = document.createElement("canvas");
     tmp.width = pw;
     tmp.height = ph;
@@ -416,8 +425,13 @@
     if (onMask && l.mask) return msg(T("lqNoMask", "You cannot liquify a mask."), true);
     if (!LQ) return msg(T("reWork", "Working…"));
     const mode = $("lqMode").value;
+    // Reconstruct paints back the layer as it was before the first liquify stroke (kept until another kind of edit).
+    let base = lqBase.get(l.id);
+    if (base && (base.width !== l.canvas.width || base.height !== l.canvas.height)) base = undefined;
+    if (mode === "restore" && !base) return msg(T("lqNothing", "Nothing to reconstruct: liquify this layer first."), true);
     delete l.text;
     remember(T("hLiquify", "Liquify"));
+    if (!base) lqBase.set(l.id, copyCanvas(l.canvas));
     drag.liquify = { mode };
     if (mode !== "push") liquifyStroke(l, p, p, mode);
     renderLayers();
@@ -2180,6 +2194,7 @@
     doc.active = 0;
     selection = null;
     undoStack.length = redoStack.length = 0;
+    lqBase.clear();
     renderLayers();
     fit();
   }
@@ -2487,6 +2502,7 @@
       }
       doc.active = Math.min(p.active, doc.layers.length - 1);
       undoStack.length = redoStack.length = 0;
+      lqBase.clear();
       selection = null;
       renderLayers();
       fit();

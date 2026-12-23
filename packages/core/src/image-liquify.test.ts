@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { liquifyDab, liquifyStrokes, strokeDabs, MODES } from "../../../plugins/image-editor/ui/liquify.js";
+import { liquifyDab, liquifyStrokes, reconstructDab, strokeDabs, MODES } from "../../../plugins/image-editor/ui/liquify.js";
 
 /** A w*h opaque picture from f(x, y) -> grey level. */
 function grey(w: number, h: number, f: (x: number, y: number) => number): Uint8ClampedArray {
@@ -104,4 +104,15 @@ test("liquify_image tool: reshapes, saves a new version, checks input", async ()
   assert.match((await liquifyImage({ image: "zz", strokes: [{ mode: "bloat", x: 1, y: 1, radius: 5 }] }, io as never, api, codec)).output, /No picture/);
   assert.match((await liquifyImage({ image: "a1", strokes: [{ mode: "bloat", x: 1, y: 1, radius: 5 }] }, io as never, api, { decode: async () => undefined, encode: async () => undefined })).output, /sharp/);
   assert.equal(typeof liquifyImageTool, "function");
+});
+
+test("reconstruct brings the liquified spot back to the original and leaves the rest", () => {
+  const W = 61;
+  const orig = grey(W, W, (x) => (x < 30 ? 0 : 255));
+  const d = orig.slice();
+  liquifyDab(d, W, W, 30, 30, 20, "push", 1, 8, 0);
+  const far = d.slice();
+  for (let i = 0; i < 400; i++) reconstructDab(d, orig, W, W, 30, 30, 30, 1);
+  assert.ok(reconstructDab(far, orig, W, W, 3, 3, 3, 1) === 0, "a dab where nothing moved changes nothing");
+  assert.deepEqual(d, orig);
 });

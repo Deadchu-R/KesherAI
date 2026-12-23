@@ -86,6 +86,47 @@ export function liquifyDab(data, w, h, cx, cy, r, mode, strength = 0.5, dx = 0, 
 }
 
 /**
+ * A Reconstruct dab (Photoshop's Reconstruct Tool): inside the disc each pixel goes back toward the picture as it was
+ * before liquifying, most at the centre and not at all at the rim. Colour is mixed premultiplied by alpha.
+ *
+ * @param data - RGBA bytes of the patch now (changed in place), w*h*4.
+ * @param orig - RGBA bytes of the same patch before liquifying.
+ * @param w - Patch width.
+ * @param h - Patch height.
+ * @param cx - The dab's centre x in the patch.
+ * @param cy - The dab's centre y in the patch.
+ * @param r - Radius in pixels (1 to {@link MAX_RADIUS}).
+ * @param strength - 0 to 1, how much one dab brings back.
+ * @returns How many pixels changed.
+ */
+export function reconstructDab(data, orig, w, h, cx, cy, r, strength = 0.5) {
+  if (!(r >= 1) || orig.length !== data.length) return 0;
+  r = Math.min(MAX_RADIUS, r);
+  const s = Math.max(0, Math.min(1, strength));
+  const x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(w - 1, Math.ceil(cx + r));
+  const y0 = Math.max(0, Math.floor(cy - r)), y1 = Math.min(h - 1, Math.ceil(cy + r));
+  let changed = 0;
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const k = s * falloff(Math.hypot(x - cx, y - cy), r);
+      if (!k) continue;
+      const i = (y * w + x) * 4, a0 = data[i + 3] * (1 - k), a1 = orig[i + 3] * k, a = a0 + a1;
+      let diff = false;
+      for (let c = 0; c < 4; c++) {
+        const v = c === 3 ? a : a > 0 ? (data[i + c] * a0 + orig[i + c] * a1) / a : 0;
+        // Step at least one level toward the original, so repeated dabs really arrive (rounding would stall).
+        const goal = c === 3 || a > 0 ? orig[i + c] : 0;
+        let n = Math.round(v);
+        if (n === data[i + c] && goal !== n) n += goal > n ? 1 : -1;
+        if (n !== data[i + c]) { data[i + c] = n; diff = true; }
+      }
+      if (diff) changed++;
+    }
+  }
+  return changed;
+}
+
+/**
  * The dabs of one stroke: a push is a run of small dabs along the line, each carrying the step it moves the picture; the
  * other modes are the same dab at the start, `repeat` times (a tap and hold), or along the line when it has an end.
  *
