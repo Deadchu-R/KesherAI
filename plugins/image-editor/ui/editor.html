@@ -47,8 +47,9 @@
         <span class="muted" data-t="rbHint">Paint over a cut-out's soft edge to snap it to the real edge · going over a place again changes nothing more</span>
       </div>
       <div class="ctx" data-for="liquify">
-        <label><span data-t="lqMode">Mode</span> <select id="lqMode"><option value="push" data-t="lqPush">Push</option><option value="bloat" data-t="lqBloat">Bloat</option><option value="pucker" data-t="lqPucker">Pucker</option><option value="twirl" data-t="lqTwirl">Twirl</option><option value="restore" data-t="lqRestore">Reconstruct</option></select></label>
+        <label><span data-t="lqMode">Mode</span> <select id="lqMode"><option value="push" data-t="lqPush">Push</option><option value="bloat" data-t="lqBloat">Bloat</option><option value="pucker" data-t="lqPucker">Pucker</option><option value="twirl" data-t="lqTwirl">Twirl</option><option value="restore" data-t="lqRestore">Reconstruct</option><option value="freeze" data-t="lqFreeze">Freeze</option><option value="thaw" data-t="lqThaw">Thaw</option></select></label>
         <label><span data-t="lqStrength">Strength</span> <input type="range" id="lqStrength" min="5" max="100" value="50" /></label>
+        <button id="lqThawAll" data-t="lqThawAll">Thaw all</button>
         <span class="muted" data-t="lqHint">Drag to push the picture · Bloat, pucker, twirl: tap or drag</span>
       </div>
       <div class="ctx" data-for="rect ellipse lasso wand">

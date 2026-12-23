@@ -48,9 +48,10 @@ function sample(src, w, h, x, y, out) {
  * @param strength - 0 to 1, how much one dab does.
  * @param dx - Push only: how far the picture moves right in this dab (pixels).
  * @param dy - Push only: how far it moves down.
+ * @param frozen - Freeze mask of the patch (w*h, 0 to 255): a frozen pixel moves less, a fully frozen one not at all.
  * @returns How many pixels changed.
  */
-export function liquifyDab(data, w, h, cx, cy, r, mode, strength = 0.5, dx = 0, dy = 0) {
+export function liquifyDab(data, w, h, cx, cy, r, mode, strength = 0.5, dx = 0, dy = 0, frozen = null) {
   if (!(r >= 1) || !MODES.includes(mode)) return 0;
   r = Math.min(MAX_RADIUS, r);
   const s = Math.max(0, Math.min(1, strength));
@@ -70,7 +71,8 @@ export function liquifyDab(data, w, h, cx, cy, r, mode, strength = 0.5, dx = 0, 
     for (let x = x0; x <= x1; x++) {
       const ox = x - cx, oy = y - cy, d = Math.hypot(ox, oy);
       if (d >= r) continue;
-      const f = falloff(d, r);
+      const f = falloff(d, r) * (frozen ? 1 - frozen[y * w + x] / 255 : 1);
+      if (!f) continue;
       let sx, sy;
       if (mode === "push") { sx = x - mx * f; sy = y - my * f; }
       else if (mode === "bloat") { const k = 1 - 0.8 * s * f; sx = cx + ox * k; sy = cy + oy * k; }
@@ -97,9 +99,10 @@ export function liquifyDab(data, w, h, cx, cy, r, mode, strength = 0.5, dx = 0, 
  * @param cy - The dab's centre y in the patch.
  * @param r - Radius in pixels (1 to {@link MAX_RADIUS}).
  * @param strength - 0 to 1, how much one dab brings back.
+ * @param frozen - Freeze mask of the patch (w*h, 0 to 255), as for {@link liquifyDab}.
  * @returns How many pixels changed.
  */
-export function reconstructDab(data, orig, w, h, cx, cy, r, strength = 0.5) {
+export function reconstructDab(data, orig, w, h, cx, cy, r, strength = 0.5, frozen = null) {
   if (!(r >= 1) || orig.length !== data.length) return 0;
   r = Math.min(MAX_RADIUS, r);
   const s = Math.max(0, Math.min(1, strength));
@@ -108,7 +111,7 @@ export function reconstructDab(data, orig, w, h, cx, cy, r, strength = 0.5) {
   let changed = 0;
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
-      const k = s * falloff(Math.hypot(x - cx, y - cy), r);
+      const k = s * falloff(Math.hypot(x - cx, y - cy), r) * (frozen ? 1 - frozen[y * w + x] / 255 : 1);
       if (!k) continue;
       const i = (y * w + x) * 4, a0 = data[i + 3] * (1 - k), a1 = orig[i + 3] * k, a = a0 + a1;
       let diff = false;
@@ -121,6 +124,35 @@ export function reconstructDab(data, orig, w, h, cx, cy, r, strength = 0.5) {
         if (n !== data[i + c]) { data[i + c] = n; diff = true; }
       }
       if (diff) changed++;
+    }
+  }
+  return changed;
+}
+
+/**
+ * A Freeze or Thaw dab (Photoshop's Freeze Mask and Thaw Mask tools) on the freeze mask: the inner 70% of the disc is
+ * set fully, the rim fades out. Painting over a place again never takes away what is already there.
+ *
+ * @param mask - The layer's freeze mask (w*h, 0 free to 255 frozen), changed in place.
+ * @param w - Mask width.
+ * @param h - Mask height.
+ * @param cx - The dab's centre x.
+ * @param cy - The dab's centre y.
+ * @param r - Radius in pixels (1 to {@link MAX_RADIUS}).
+ * @param thaw - True frees instead of freezing.
+ * @returns How many mask pixels changed.
+ */
+export function freezeDab(mask, w, h, cx, cy, r, thaw = false) {
+  if (!(r >= 1) || mask.length !== w * h) return 0;
+  r = Math.min(MAX_RADIUS, r);
+  const x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(w - 1, Math.ceil(cx + r));
+  const y0 = Math.max(0, Math.floor(cy - r)), y1 = Math.min(h - 1, Math.ceil(cy + r));
+  let changed = 0;
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const v = Math.round(255 * Math.max(0, Math.min(1, (r - Math.hypot(x - cx, y - cy)) / (r * 0.3))));
+      const i = y * w + x, n = thaw ? Math.min(mask[i], 255 - v) : Math.max(mask[i], v);
+      if (n !== mask[i]) { mask[i] = n; changed++; }
     }
   }
   return changed;

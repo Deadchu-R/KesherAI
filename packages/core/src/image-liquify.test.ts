@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { liquifyDab, liquifyStrokes, reconstructDab, strokeDabs, MODES } from "../../../plugins/image-editor/ui/liquify.js";
+import { freezeDab, liquifyDab, liquifyStrokes, reconstructDab, strokeDabs, MODES } from "../../../plugins/image-editor/ui/liquify.js";
 
 /** A w*h opaque picture from f(x, y) -> grey level. */
 function grey(w: number, h: number, f: (x: number, y: number) => number): Uint8ClampedArray {
@@ -115,4 +115,22 @@ test("reconstruct brings the liquified spot back to the original and leaves the 
   for (let i = 0; i < 400; i++) reconstructDab(d, orig, W, W, 30, 30, 30, 1);
   assert.ok(reconstructDab(far, orig, W, W, 3, 3, 3, 1) === 0, "a dab where nothing moved changes nothing");
   assert.deepEqual(d, orig);
+});
+
+test("frozen pixels stay while the rest of the dab moves, and Thaw frees them again", () => {
+  const W = 61;
+  const d = grey(W, W, (x) => (x < 30 ? 0 : 255));
+  const mask = new Uint8Array(W * W);
+  assert.ok(freezeDab(mask, W, W, 30, 20, 10) > 0);
+  assert.equal(mask[20 * W + 30], 255);
+  liquifyDab(d, W, W, 30, 30, 20, "push", 1, 8, 0, mask);
+  assert.equal(at(d, W, 31, 20), 255, "frozen: the edge did not move here");
+  assert.ok(at(d, W, 33, 34) < 128, "free: the edge moved");
+  const moved = d.slice();
+  const orig = grey(W, W, (x) => (x < 30 ? 0 : 255));
+  const all = new Uint8Array(W * W).fill(255);
+  assert.equal(reconstructDab(d, orig, W, W, 30, 30, 20, 1, all), 0);
+  assert.deepEqual(d, moved);
+  freezeDab(mask, W, W, 30, 20, 20, true);
+  assert.equal(mask[20 * W + 30], 0);
 });

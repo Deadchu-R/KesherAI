@@ -19,7 +19,7 @@
     saved: "נשמר", done: "מוכן", noLayer: "אין שכבה פעילה",
     pPhoto: "צילום", pPixel: "פיקסלים", pAi: "AI", pGame: "משחק", openAffinity: "פתח ב-Affinity", size: "גודל", toAi: "צייר מחדש עם AI…", tolerance: "סבילות",
     styleH: "סגנונות שכבה", sShadow: "צל", sGlow: "זוהר", sStroke: "מסגרת", sPreset: "סגנון מוכן", sPreSoft: "צל רך", sPreSticker: "מדבקה", sPreNeon: "זוהר ניאון", sPrePressed: "שקוע", sInner: "צל פנימי", sOverlay: "כיסוי צבע", sOpacity: "אטימות", sAngle: "זווית", sDistance: "מרחק", sBlur: "טשטוש", sSpread: "פיזור", sSize: "גודל", sPos: "מיקום", sOutside: "בחוץ", sInside: "בפנים", sCenter: "באמצע", sColour: "צבע", sClear: "הסר הכול", sAdj: "לשכבת התאמה אין סגנונות.", sHint: "הסגנונות לא משנים את הפיקסלים של השכבה; כבה אותם והשכבה כמו שהייתה.",
-    lqMode: "סוג", lqPush: "דחיפה", lqBloat: "ניפוח", lqPucker: "כיווץ", lqTwirl: "סחרור", lqRestore: "שחזור", lqNothing: "אין מה לשחזר: קודם עצבו את השכבה.", lqStrength: "עוצמה", lqHint: "גרור כדי לדחוף את התמונה · ניפוח וכיווץ: הקש או גרור", hLiquify: "עיצוב נוזלי", lqNoMask: "אי אפשר לעצב על מסכה.", rbT: "מברשת ליטוש קצה", rbRange: "טווח", rbShift: "הזזת קצה", rbHint: "צבע על הקצה הרך של החיתוך כדי להצמיד אותו לקצה האמיתי · אפשר לחזור על אותו מקום", rbNoMask: "אי אפשר ללטש מסכה.",
+    lqMode: "סוג", lqPush: "דחיפה", lqBloat: "ניפוח", lqPucker: "כיווץ", lqTwirl: "סחרור", lqRestore: "שחזור", lqNothing: "אין מה לשחזר: קודם עצבו את השכבה.", lqStrength: "עוצמה", lqHint: "גרור כדי לדחוף את התמונה · ניפוח וכיווץ: הקש או גרור", hLiquify: "עיצוב נוזלי", lqNoMask: "אי אפשר לעצב על מסכה.", lqFreeze: "הקפאה", lqThaw: "הפשרה", lqThawAll: "הפשר הכול", rbT: "מברשת ליטוש קצה", rbRange: "טווח", rbShift: "הזזת קצה", rbHint: "צבע על הקצה הרך של החיתוך כדי להצמיד אותו לקצה האמיתי · אפשר לחזור על אותו מקום", rbNoMask: "אי אפשר ללטש מסכה.",
     exportSizes: "ייצוא לפי גדלים…", xpT: "ייצוא לפי גדלים", xpQ: "איכות", xpHint: "סמן גדלים, ויורד קובץ אחד (ZIP) עם כולם", xpFill: "רקע ל-JPEG", xpCustom: "גודל משלך", xpWPh: "רוחב", xpHPh: "גובה", xpCover: "למלא ולחתוך", xpContain: "כל התמונה, עם שוליים", xpMax: "הצלע הארוכה", xpCustomHint: "רוחב ריק = בלי גודל משלך. גובה ריק = ריבוע.", xpGo: "ייצא", xpNone: "סמן לפחות גודל אחד", xpDone: "יוצאו {n} קבצים", xpBusy: "מייצא…", xpFail: "לא הצלחתי לכתוב את הקובץ",
     reT: "ליטוש קצה", reHint: "מצמיד את קצה החיתוך לקצה האמיתי בתמונה ומנקה צבעי רקע מהשוליים", reRadius: "טווח", reDetail: "דיוק", reShift: "הזזת קצה", reContrast: "חדות", reDecon: "נקה צבע בשוליים", reBefore: "לפני (מקור)", rePrevH: "תצוגה חיה על עותק קטן", reApply: "החל", reBig: "השכבה גדולה מדי לליטוש (מעל 12 מגה־פיקסל)", rfDone: "הקצה עבר ליטוש", reNothing: "אין קצה רך לליטוש בשכבה הזו", reName: "ליטוש קצה…",
     rtMode: "מצב", rtSpot: "ריפוי נקודתי (אוטומטי)", rtHeal: "מכחול ריפוי (ממקור)", rtClone: "שיבוט", rtSetSource: "קבע מקור", rtAll: "דגימה גם מהשכבות שמתחת", rtAligned: "מיושר", rtNeedSource: "קודם קבע מקור: Alt והקשה, או הלחצן \"קבע מקור\" ואז הקשה.", rtSourceSet: "המקור נקבע. צייר על הפגם.", rtHint: "ריפוי נקודתי: הקש על פגם · ריפוי ושיבוט: קבע מקור ואז צייר", rtNoSource: "לא נמצא מקום מתאים בקרבת הפגם", rtPick: "מקור", hRetouch: "ריפוי ושיבוט", rtNoMask: "אי אפשר לשבט או לרפא על מסכה.",
@@ -263,6 +263,12 @@
     vctx.globalAlpha = 1;
     vctx.globalCompositeOperation = "source-over";
     if (strokePreview) vctx.drawImage(strokePreview.canvas, 0, 0);
+    const fl = tool === "liquify" ? active() : null, fz = fl && freezeOf(fl);
+    if (fz) {
+      vctx.globalAlpha = 0.45;
+      vctx.drawImage(fz.canvas, fl.x, fl.y);
+      vctx.globalAlpha = 1;
+    }
     if (selection || draftPath) {
       vctx.lineWidth = 1 / cam.scale;
       vctx.setLineDash([5 / cam.scale, 5 / cam.scale]);
@@ -371,6 +377,7 @@
     $("ctxTool").textContent = document.querySelector(`[data-tool="${t}"]`)?.textContent ?? "";
     $("ctxHint").textContent = t === "move" ? T("hMove", "Drag to move the active layer.") : t === "hand" ? T("hHand", "Drag to move the view. Wheel: zoom.") : t === "picker" ? T("hPicker", "Click the picture to take its color.") : "";
     stage.style.cursor = t === "hand" ? "grab" : t === "move" ? "move" : t === "text" ? "text" : "crosshair";
+    draw();
   }
   document.querySelectorAll("[data-tool]").forEach((b) => (b.onclick = () => setTool(b.dataset.tool)));
   $("phoneTool").onchange = () => setTool($("phoneTool").value);
@@ -395,10 +402,16 @@
     const pw = Math.min(l.canvas.width, Math.floor(cx) + pad + 1) - x0, ph = Math.min(l.canvas.height, Math.floor(cy) + pad + 1) - y0;
     if (pw < 3 || ph < 3) return false;
     const img = l.ctx.getImageData(x0, y0, pw, ph);
+    const fz = freezeOf(l);
+    let frozen = null;
+    if (fz) {
+      frozen = new Uint8Array(pw * ph);
+      for (let y = 0; y < ph; y++) frozen.set(fz.mask.subarray((y0 + y) * fz.w + x0, (y0 + y) * fz.w + x0 + pw), y * pw);
+    }
     if (mode === "restore") {
       const orig = lqBase.get(l.id).getContext("2d").getImageData(x0, y0, pw, ph);
-      if (!LQ.reconstructDab(img.data, orig.data, pw, ph, cx - x0, cy - y0, r, strength)) return false;
-    } else if (!LQ.liquifyDab(img.data, pw, ph, cx - x0, cy - y0, r, mode, strength, d.dx, d.dy)) return false;
+      if (!LQ.reconstructDab(img.data, orig.data, pw, ph, cx - x0, cy - y0, r, strength, frozen)) return false;
+    } else if (!LQ.liquifyDab(img.data, pw, ph, cx - x0, cy - y0, r, mode, strength, d.dx, d.dy, frozen)) return false;
     const tmp = document.createElement("canvas");
     tmp.width = pw;
     tmp.height = ph;
@@ -413,6 +426,37 @@
     g.restore();
     return true;
   }
+  /** Layer id -> what Freeze painted: the mask and the red tint that shows it. A tool setting, not a picture edit: no undo step, not saved. */
+  const lqFrozen = new Map();
+  function freezeOf(l) {
+    const fz = lqFrozen.get(l.id);
+    return fz && fz.w === l.canvas.width && fz.h === l.canvas.height ? fz : null;
+  }
+  /** Paints Freeze or Thaw from `from` to `to` and redraws that part of the tint. */
+  function freezeStroke(l, from, to, thaw) {
+    let fz = freezeOf(l);
+    if (!fz) {
+      if (thaw) return false;
+      const w = l.canvas.width, h = l.canvas.height, canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      lqFrozen.set(l.id, (fz = { w, h, mask: new Uint8Array(w * h), canvas }));
+    }
+    const r = Math.min(LQ.MAX_RADIUS, Math.max(1, +$("size").value / 2));
+    let any = false;
+    for (const d of LQ.strokeDabs({ mode: "bloat", x: from.x, y: from.y, toX: to.x, toY: to.y, radius: r })) {
+      const cx = d.x - l.x, cy = d.y - l.y;
+      if (!LQ.freezeDab(fz.mask, fz.w, fz.h, cx, cy, r, thaw)) continue;
+      any = true;
+      const x0 = Math.max(0, Math.floor(cx - r)), y0 = Math.max(0, Math.floor(cy - r));
+      const pw = Math.min(fz.w, Math.ceil(cx + r) + 1) - x0, ph = Math.min(fz.h, Math.ceil(cy + r) + 1) - y0;
+      const img = new ImageData(pw, ph);
+      for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) img.data.set([255, 40, 40, fz.mask[(y0 + y) * fz.w + x0 + x]], (y * pw + x) * 4);
+      fz.canvas.getContext("2d").putImageData(img, x0, y0);
+    }
+    return any;
+  }
+  $("lqThawAll").onclick = () => { const l = active(); if (l) lqFrozen.delete(l.id); draw(); };
   /** The liquify stroke from picture point `from` to `to` on layer `l`; returns whether anything changed. */
   function liquifyStroke(l, from, to, mode) {
     const r = Math.min(LQ.MAX_RADIUS, Math.max(1, +$("size").value / 2));
@@ -428,6 +472,11 @@
     if (onMask && l.mask) return msg(T("lqNoMask", "You cannot liquify a mask."), true);
     if (!LQ) return msg(T("reWork", "Working…"));
     const mode = $("lqMode").value;
+    if (mode === "freeze" || mode === "thaw") {
+      drag.liquify = { mode };
+      if (freezeStroke(l, p, p, mode === "thaw")) draw();
+      return;
+    }
     // Reconstruct paints back the layer as it was before the first liquify stroke (kept until another kind of edit).
     let base = lqBase.get(l.id);
     if (base && (base.width !== l.canvas.width || base.height !== l.canvas.height)) base = undefined;
@@ -715,7 +764,8 @@
     } else if (drag.t === "brush" || drag.t === "eraser") {
       stroke(drag.last, p);
     } else if (drag.t === "liquify" && drag.liquify && l) {
-      if (liquifyStroke(l, drag.last, p, drag.liquify.mode)) draw();
+      const m = drag.liquify.mode;
+      if (m === "freeze" || m === "thaw" ? freezeStroke(l, drag.last, p, m === "thaw") : liquifyStroke(l, drag.last, p, m)) draw();
     } else if (drag.t === "refinebrush" && drag.refineBrush && l) {
       if (refineBrushMove(l, p)) draw();
     } else if (drag.t === "retouch" && drag.retouch && l) {
