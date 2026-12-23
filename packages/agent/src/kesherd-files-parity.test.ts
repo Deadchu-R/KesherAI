@@ -50,12 +50,17 @@ const LINKS: Array<[string, string]> = [
   ["ws/out-file", "../out/secret.txt"],
   ["ws/dangling-out", "../out/new.txt"],
   ["ws/dangling-in", "src/new.txt"],
+  // Links through links: refused when the end is outside.
+  ["ws/chain", "dangling-out"],
+  ["ws/through", "out-link/new.txt"],
+  ["ws/back", "out-link/../x"],
+  ["ws/hop", "dangling-in"],
 ];
 
 const LISTS: Array<[string, string]> = [["", ""], [".", "**/*.ts"], ["", "*.txt"], ["", "src/*.{ts,cs}"], ["", "**/*.TXT"], ["", "a?b.txt"], ["src", ""], ["src", "src/**"], ["in-link", ""], ["a.txt", ""], ["nope", ""], ["..", ""], ["out-link", ""], ["$B/given", ""], ["$B/given", "Assets/*"], ["$B/out", ""], ["node_modules", ""]];
 /** path, offset, limit ("" = not given). */
 const READS: Array<[string, string, string]> = [
-  ...["a.txt", "B.txt", "b2.txt", "src/app.ts", "src/../a.txt", "in-link/app.ts", "$B/ws/a.txt", "$B/given/only.txt", "only.txt", "Assets/A.cs", "..dots", "logs/600.txt", "logs/601.txt", "logs/long.txt", "logs/big.txt", "bin.dat", "huge.txt", "nope.txt", "src", "", "../out/secret.txt", "$B/out/secret.txt", "out-link/secret.txt", "out-file", "dangling-out", "dangling-in", "a.txt/x", "src/../../out/secret.txt"].map((p): [string, string, string] => [p, "", ""]),
+  ...["a.txt", "B.txt", "b2.txt", "src/app.ts", "src/../a.txt", "in-link/app.ts", "$B/ws/a.txt", "$B/given/only.txt", "only.txt", "Assets/A.cs", "..dots", "logs/600.txt", "logs/601.txt", "logs/long.txt", "logs/big.txt", "bin.dat", "huge.txt", "nope.txt", "src", "", "../out/secret.txt", "$B/out/secret.txt", "out-link/secret.txt", "out-file", "dangling-out", "dangling-in", "a.txt/x", "src/../../out/secret.txt", "chain", "through", "back", "hop"].map((p): [string, string, string] => [p, "", ""]),
   ["logs/601.txt", "1", ""],
   ["logs/601.txt", "", "5"],
   ["logs/big.txt", "2990", "1"],

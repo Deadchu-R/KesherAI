@@ -1,6 +1,6 @@
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, readlinkSync, realpathSync } from "node:fs";
 import { lstat, readlink, realpath } from "node:fs/promises";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 
 /**
  * Resolves a path the model gave against the workspace and refuses anything
@@ -43,7 +43,55 @@ export async function resolveInWorkspace(root: string, path: string): Promise<st
     if (!st) break;
     if (st.isSymbolicLink()) assertInside(realRoot, resolve(dirname(at), await readlink(at)), path);
   }
+  // A link's target may itself go through links (`chain` -> `second` -> outside): follow them all to the end.
+  const end = physicalPath(target);
+  if (end === undefined) throw new Error(`"${path}" cannot be used.`);
+  assertInside(realRoot, await realSpelling(end), path);
   return target;
+}
+
+/** More links than this on one path is a loop. */
+const MAX_LINKS = 40;
+
+/**
+ * Where a path really leads: every link on the way followed, also one whose target does not exist yet, and `..` taken
+ * after the link before it, as the system does.
+ *
+ * @param path - An absolute path.
+ * @returns The path without links, or undefined when it cannot be followed (a link loop, no access).
+ */
+export function physicalPath(path: string): string | undefined {
+  // Parts are split by hand, last first: `join` would fold a `..` before the link in front of it is followed.
+  const partsOf = (p: string) => p.slice(parse(p).root.length).split(sep === "/" ? "/" : /[\\/]/).filter(Boolean).reverse();
+  const todo = partsOf(path);
+  let done = parse(path).root;
+  let links = 0;
+  while (todo.length) {
+    const part = todo.pop()!;
+    if (part === ".") continue;
+    if (part === "..") {
+      done = dirname(done);
+      continue;
+    }
+    const at = join(done, part);
+    let to: string;
+    try {
+      if (!lstatSync(at).isSymbolicLink()) {
+        done = at;
+        continue;
+      }
+      to = readlinkSync(at);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") return undefined;
+      done = at;
+      continue;
+    }
+    if (++links > MAX_LINKS) return undefined;
+    const root = parse(to).root;
+    if (root) done = resolve(done, root);
+    todo.push(...partsOf(to));
+  }
+  return done;
 }
 
 /** The path with its existing part replaced by that part's real path (the rest kept as given). */

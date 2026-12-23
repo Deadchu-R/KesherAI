@@ -264,6 +264,22 @@ test("paths outside the project are refused", async () => {
   await assert.rejects(resolveInWorkspace(workspace, "dangling/x.txt"), /outside/);
 });
 
+test("a chain of links, or a dangling link through a folder link, may not leave the workspace", async (t) => {
+  const { symlink, mkdir } = await import("node:fs/promises");
+  const workspace = await mkdtemp(join(tmpdir(), "kesher-agent-"));
+  const outside = await mkdtemp(join(tmpdir(), "kesher-outside-"));
+  await mkdir(join(workspace, "src"));
+  const links: Array<[string, string]> = [["second", join(outside, "new")], ["chain", "second"], ["door", outside], ["through", "door/new.txt"], ["back", "door/../x"], ["near", "src/new.txt"], ["hop", "near"]];
+  try {
+    for (const [name, to] of links) await symlink(to, join(workspace, name));
+  } catch (e) {
+    if (!["EPERM", "EACCES"].includes((e as NodeJS.ErrnoException).code ?? "")) throw e;
+    return t.skip("links need special rights here");
+  }
+  for (const p of ["chain", "through", "back"]) await assert.rejects(resolveInWorkspace(workspace, p), /outside/, p);
+  await resolveInWorkspace(workspace, "hop");
+});
+
 test("stop ends the run and denies a pending approval", async () => {
   const { session } = await makeSession([{ calls: [{ name: "write_file", arguments: { path: "y", content: "y" } }] }]);
   session.send("go");
