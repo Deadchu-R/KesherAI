@@ -18,6 +18,7 @@ import { lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildIndex, type DiskIndex, type IndexNode, type IndexProgress } from "./disk-index.js";
+import { pinnedScannerCommand, pinnedScannerScript, readScannerPin } from "./disk-scan-pin.js";
 
 /** The helper's file name. */
 export const DISK_SCAN_EXE = "kesher-disk-scan.exe";
@@ -69,6 +70,22 @@ export const elevateWithPowerShell: Elevate = (exe, args) => {
   const command = "Start-Process -FilePath $env:KESHER_DS_EXE -ArgumentList $env:KESHER_DS_ARGS -Verb RunAs -WindowStyle Hidden";
   return new Promise((ok, fail) => {
     execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command], { windowsHide: true, timeout: 120_000, env: { ...process.env, KESHER_DS_EXE: exe, KESHER_DS_ARGS: args.map((a) => `"${a}"`).join(" ") } }, (err) => (err ? fail(err) : ok()));
+  });
+};
+
+/**
+ * The default start: the scanner packed with the app must match the hash recorded when the installer was built (it
+ * runs from an administrators-only copy, see disk-scan-pin.ts), else the walker scans. A scanner built in the
+ * repository (development) starts as it is.
+ */
+export const elevateScanner: Elevate = (exe, args) => {
+  const resources = (process as { resourcesPath?: string }).resourcesPath;
+  if (!resources || !exe.startsWith(join(resources, "disk-scan"))) return elevateWithPowerShell(exe, args);
+  const pin = readScannerPin(resources);
+  if (!pin || args.some((a) => a.includes('"') || a.endsWith("\\"))) return Promise.reject(new Error("the disk scanner cannot be verified"));
+  const c = pinnedScannerCommand(pinnedScannerScript(exe, pin, args));
+  return new Promise((ok, fail) => {
+    execFile(c.file, c.args, { windowsHide: true, timeout: 120_000 }, (err) => (err ? fail(err) : ok()));
   });
 };
 
@@ -148,7 +165,7 @@ export async function buildIndexMft(root: string, o: MftOptions): Promise<DiskIn
   if (await unsafeOutputReason(o.dir, outputs)) return undefined;
   const started = Date.now();
   try {
-    await (o.elevate ?? elevateWithPowerShell)(o.binary, ["index", "--root", `${letter}:`, "--out", f.out, "--watch-minutes", String(o.watchMinutes ?? 0)]);
+    await (o.elevate ?? elevateScanner)(o.binary, ["index", "--root", `${letter}:`, "--out", f.out, "--watch-minutes", String(o.watchMinutes ?? 0)]);
   } catch {
     return undefined; // declined, or the prompt could not be shown
   }
