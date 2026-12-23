@@ -378,7 +378,7 @@ but a 200. Identity test: `packages/core/src/kesherd-port-reads.test.ts` (with `
 - Phone logs (K88): `GET /api/phone/logs` and `/:name?as=json` (`port/phone_log.rs`); only this computer may ask, as before.
 - Pipelines (K90): `GET /api/pipelines` (the app adds the templates) and `/:id` (`port/pipelines.rs`). The list is declined when `localeCompare` order is not certain (names beyond ASCII letters, digits, spaces and Hebrew letters).
 - Scene lists (K69, K70): `GET /api/godot/scenes` and `/api/unity/scenes` (`port/scenes.rs`), only for a folder that is a project of that engine; links, caps and unusual paths are declined.
-- Unreal log and source (K70): `GET /api/unreal/log` and `/api/unreal/source/files`, `/file` (`port/unreal_files.rs`). The app first checks the project against the ones found on this computer; kesherd also wants a `.uproject` and reads nothing that leads out of the folder. Unreal levels ask the editor and stay.
+- Unreal log and source (K70): `GET /api/unreal/log` and `/api/unreal/source/files`, `/file` (`port/unreal_files.rs`). The app first checks the project against the ones found on this computer; kesherd also wants a `.uproject` and reads nothing that leads out of the folder. The level list of a project without the KesherAI plugin (`GET /api/unreal/levels`, from its files) comes the same way; a level itself, and the list of a project with the plugin, ask the editor and stay.
 - Study goal and recording settings (K57): `GET /api/study/goal` and `/recordings` (`port/study_plan.rs`), with the same rule as the other study files. Week, next, progress and search depend on the clock and every course, and stay.
 
 ## Supervising a program (`--supervise`)
@@ -559,7 +559,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K67 | 5 | - | running games (D5) |
 | K68 | 4 | - | build jobs (D5) |
 | K69 | 1 | - | queued moves (D2) |
-| K70 | 1.5 | - | editor link (D5): levels, live Godot; scene writes (D2) |
+| K70 | 1.5 | - | editor link (D5): a level, its meshes, live Godot; scene writes (D2) |
 | K71 | 3 | - | LSP and jobs (D5) |
 | K72 | 5 | - | settings (D3), move jobs (D5) |
 | K73 | 3 | - | settings (D3), programs (D5) |
@@ -740,7 +740,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K67 | games, game helper and game inspector routes | M | 5 | Claude | port/games.rs | routes/games.ts, routes/game.ts, routes/game-inspector.ts; capture-bench.ts, game-console.ts, phone-frame.ts | HTTP replay: status, body, files; capture stays in TypeScript | K30 |
 | K68 | game source, web build and night build routes | M | 4 | Claude | port/game_source.rs | routes/game-source.ts, routes/game-web.ts, routes/night-builds.ts; game-backups.ts, night-build-runners.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 | K69 | Unity scene routes (part built: the scene list, one scene and assets; left: moves) | M | 5 | Claude | port/unity_scene.rs | routes/unity-scene.ts; unity-prefabs.ts | HTTP replay: status, body, files | K30, K-G6 |
-| K70 | Godot scene, Unreal level, log and source routes (part built: the Godot scene list, scene and assets, the Unreal log and source reads) | M | 4 | Claude | port/godot_scene.rs | routes/godot-scene.ts, routes/godot.ts, routes/unreal-level.ts, routes/unreal-log.ts, routes/unreal-source.ts; tscn.ts | HTTP replay: status, body, files | K30 |
+| K70 | Godot scene, Unreal level, log and source routes (part built: the Godot scene list, scene and assets, the Unreal log and source reads, the level list from files) | M | 4 | Claude | port/godot_scene.rs | routes/godot-scene.ts, routes/godot.ts, routes/unreal-level.ts, routes/unreal-log.ts, routes/unreal-source.ts; tscn.ts | HTTP replay: status, body, files | K30 |
 | K71 | engine plugin conversion and C# language server routes | S | 3 | Claude | port/engine_conversion.rs | routes/engine-conversion.ts, routes/lsp.ts; lsp.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 
 #### Routes: models

@@ -1,5 +1,5 @@
-//! `GET /api/unreal/log` and `/api/unreal/source/files`, `/file` (K70), as packages/core/src/unreal-log.ts and
-//! routes/unreal-source.ts read a project; read-only. Change both sides together. Which projects may be read is the
+//! `GET /api/unreal/log`, `/api/unreal/source/files`, `/file` and `/api/unreal/levels` (K70), as
+//! packages/core/src/unreal-log.ts, routes/unreal-source.ts and routes/unreal-level.ts read a project; read-only. Change both sides together. Which projects may be read is the
 //! app's check, made before it asks (only a project found on this computer); here the folder must also hold a
 //! `.uproject`, and nothing that leads out of it is read.
 
@@ -17,6 +17,7 @@ pub(super) static ROUTES: &[Route] = &[
     Route { method: "GET", pattern: "/api/unreal/log", handle: |req, host| log(req, host).unwrap_or_else(Response::declined) },
     Route { method: "GET", pattern: "/api/unreal/source/files", handle: |req, host| files(req, host).unwrap_or_else(Response::declined) },
     Route { method: "GET", pattern: "/api/unreal/source/file", handle: |req, host| file(req, host).unwrap_or_else(Response::declined) },
+    Route { method: "GET", pattern: "/api/unreal/levels", handle: |req, host| levels(req, host).unwrap_or_else(Response::declined) },
 ];
 
 const LOG_READ_BYTES: u64 = 2 * 1024 * 1024;
@@ -33,6 +34,103 @@ fn project(req: &Request<'_>) -> Option<(String, PathBuf)> {
     }
     let has = list_folder(&dir)?.iter().any(|(name, kind)| kind.is_file() && name.to_ascii_lowercase().ends_with(".uproject"));
     has.then_some((asked, dir))
+}
+
+const MAX_LEVELS: usize = 500;
+const MAX_SEEN: usize = 20_000;
+
+/// What `scanContent` finds under `Content`.
+#[derive(Default)]
+struct Content {
+    levels: Vec<String>,
+    assets: u64,
+    seen: usize,
+}
+
+/// A character of the app's level paths (`[\w ./-]`); only these are kept, so their order is certain.
+fn level_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || "_ ./-".contains(c)
+}
+
+/// The order of `localeCompare` for those characters: space, `_`, `-`, `.`, `/`, digits, letters; case only breaks a tie,
+/// the small letter first.
+fn level_order(path: &str) -> (Vec<u8>, Vec<bool>) {
+    let rank = |b: u8| match b {
+        b' ' => 1,
+        b'_' => 2,
+        b'-' => 3,
+        b'.' => 4,
+        b'/' => 5,
+        other => other.to_ascii_lowercase(),
+    };
+    (path.bytes().map(rank).collect(), path.bytes().map(|b| b.is_ascii_uppercase()).collect())
+}
+
+fn scan_content(dir: &Path, rel: &str, depth: usize, out: &mut Content) -> Option<()> {
+    for (name, kind) in list_folder(dir)? {
+        out.seen += 1;
+        if out.seen > MAX_SEEN {
+            break;
+        }
+        let at = format!("{rel}/{name}");
+        let lower = name.to_ascii_lowercase();
+        if kind.is_dir() {
+            let skipped = ["__externalactors__", "__externalobjects__", "collections", "developers"].contains(&lower.as_str());
+            if depth > 0 && !skipped && !name.starts_with('.') {
+                scan_content(&dir.join(&name), &at, depth - 1, out)?;
+            }
+        } else if lower.ends_with(".uasset") {
+            out.assets += 1;
+        } else if lower.ends_with(".umap") && out.levels.len() < MAX_LEVELS {
+            let path = format!("/Game{}", &at[..at.len() - ".umap".len()]);
+            let tail = path.strip_prefix("/Game/")?;
+            if (1..=300).contains(&tail.len()) && tail.chars().all(level_char) && !path.contains("..") {
+                out.levels.push(path);
+            }
+        }
+    }
+    Some(())
+}
+
+/// The level list of a project without the KesherAI plugin, from its files (with one, the app asks the editor).
+fn levels(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
+    let (_, dir) = project(req)?;
+    if dir.join("Plugins").join("KesherAIBridge").join("KesherAIBridge.uplugin").exists() {
+        return None;
+    }
+    let content = dir.join("Content");
+    let mut found = Content::default();
+    if content.exists() {
+        inside(&dir, &content)?;
+        scan_content(&content, "", 12, &mut found)?;
+    }
+    found.levels.sort_by_cached_key(|path| level_order(path));
+    let mut sizes = Vec::new();
+    for level in &found.levels {
+        let base = content.join(level.strip_prefix("/Game/")?);
+        let mut total = 0;
+        for end in [".umap", "_BuiltData.uasset"] {
+            let mut file = base.clone().into_os_string();
+            file.push(end);
+            let file = PathBuf::from(file);
+            if file.exists() {
+                total += fs::metadata(inside(&dir, &file)?).ok()?.len();
+            }
+        }
+        if total > 0 {
+            sizes.push((level.clone(), Json::number(total as f64)));
+        }
+    }
+    let none = found.levels.is_empty();
+    let mut out = vec![
+        ("levels".into(), Json::Arr(found.levels.into_iter().map(Json::Str).collect())),
+        ("fromDisk".into(), Json::Bool(true)),
+        ("assets".into(), Json::number(found.assets as f64)),
+    ];
+    if !none {
+        out.push(("sizes".into(), Json::Obj(sizes)));
+    }
+    Some(Response::ok(&Json::Obj(out)))
 }
 
 /// The file, only when it really is inside the folder.

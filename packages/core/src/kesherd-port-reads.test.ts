@@ -11,6 +11,7 @@ import { askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
 import { Pipelines } from "./pipelines.js";
 import { godotSceneRoutes } from "./routes/godot-scene.js";
 import { unitySceneRoutes } from "./routes/unity-scene.js";
+import { unrealLevelRoutes } from "./routes/unreal-level.js";
 import { unrealLogRoute } from "./routes/unreal-log.js";
 import { unrealSourceRoutes } from "./routes/unreal-source.js";
 import { phoneLogRoutes } from "./routes/phone-log.js";
@@ -143,6 +144,31 @@ test("Unreal log and source: kesherd's answers equal the app's", { skip }, async
   const source = `/api/unreal/source`;
   await same(`${source}/files?project=${q(project)}`, `${source}/file?project=${q(project)}&path=${q("Source/Game/A.cpp")}`, `${source}/file?project=${q(project)}&path=${q("Config/DefaultGame.ini")}`);
   await left(log, `${log}&lines=1.5&name=Shooter`, `${source}/files?project=${q(dir)}`, `${source}/file?project=${q(project)}&path=${q("Saved/Logs/other.log")}`, `${source}/file?project=${q(project)}&path=${q("Source/../Shooter.uproject")}`);
+});
+
+test("Unreal levels of a project without the plugin: kesherd's answer equals the app's", { skip }, async (t) => {
+  const { dir, app, ask, left } = await setup(t);
+  const project = join(dir, "Levels משחק");
+  const names = ["Level_10", "Level-2", "level 1", "Level.3", "LevelA", "levela2", "Maps/Zoo", "Maps_old/a", "maps2/B", "Developers/me/No", "__ExternalActors__/No", "bad(1)", "שלום"];
+  await files(project, {
+    "Levels.uproject": "{}",
+    ...Object.fromEntries(names.map((n) => [`Content/${n}.umap`, n])),
+    "Content/Level_10_BuiltData.uasset": "built",
+    "Content/UI/w.uasset": "",
+    "Content/.hidden/x.umap": "x",
+  });
+  await unrealLevelRoutes(app, { projectFile: join(project, "Levels.uproject") } as never);
+  const url = `/api/unreal/levels?project=${encodeURIComponent(project)}`;
+  const same = async () => {
+    const here = await app.inject({ url });
+    assert.equal(here.statusCode, 200, here.body);
+    assert.equal(await ask(url), here.body);
+  };
+  await same();
+  await rm(join(project, "Content"), { recursive: true });
+  await same();
+  await files(project, { "Plugins/KesherAIBridge/KesherAIBridge.uplugin": "{}" });
+  await left(url, `/api/unreal/levels?project=${encodeURIComponent(dir)}`, "/api/unreal/levels");
 });
 
 test("study goal and recording settings: kesherd's answers equal the app's", { skip }, async (t) => {
