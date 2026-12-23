@@ -274,7 +274,14 @@ export function parseDeadline(text, now) {
         hour = Number(time[1]);
         minute = Number(time[2] || 0);
         const late = time[3] === "pm" || /בערב|בלילה|\bevening\b|\btonight\b|\bafternoon\b|אחר הצהריים|אחה"צ/.test(rest);
-        if (late && hour < 12 && hour >= (/בלילה|\bnight\b/.test(rest) ? 6 : 1))
+        const night = /בלילה|הלילה|\bnight\b|\btonight\b/.test(rest);
+        // "12 at night" ends the day; "tonight at 1" is after midnight (both may roll into the next day below).
+        const thisNight = !date && (day === undefined || day === today.getDate());
+        if (night && hour === 12)
+            hour = 24;
+        else if (night && thisNight && hour >= 1 && hour < 6 && time[3] !== "pm")
+            hour += 24;
+        else if (late && hour < 12 && hour >= (night ? 6 : 1))
             hour += 12;
         else if (time[3] === "am" && hour === 12)
             hour = 0;
@@ -290,7 +297,10 @@ export function parseDeadline(text, now) {
     }
     let at = new Date(year, month, day ?? today.getDate(), hour, minute).getTime();
     // Only an hour or a part of the day: the next time it comes.
-    if (day === undefined && at <= now)
+    const early = new Date(year, month, today.getDate(), hour - 24, minute).getTime();
+    if (hour > 24 && (day === undefined || day === today.getDate()) && early > now)
+        at = early;
+    else if (day === undefined && at <= now)
         at = new Date(year, month, today.getDate() + 1, hour, minute).getTime();
     return { at, ...(assumption ? { assumption } : {}) };
 }

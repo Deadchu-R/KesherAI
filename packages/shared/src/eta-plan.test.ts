@@ -78,3 +78,16 @@ test("reads Hebrew and English deadline phrases", () => {
   assert.equal(at("use 3 agents"), undefined);
   assert.ok(parseDeadline("by tomorrow", now)?.assumption);
 });
+
+test("12 at night is midnight, and a small hour said for tonight is tomorrow's", () => {
+  const now = new Date(2026, 11, 23, 14, 0).getTime();
+  const at = (s: string) => parseDeadline(s, now)?.at;
+  const midnight = new Date(2026, 11, 24, 0, 0).getTime();
+  assert.equal(at("עד 12 בלילה"), midnight);
+  assert.equal(at("by 12 at night"), midnight);
+  assert.equal(at("tonight at 12"), midnight);
+  assert.equal(at("עד הלילה ב-2"), new Date(2026, 11, 24, 2, 0).getTime());
+  assert.equal(at("tonight at 1"), new Date(2026, 11, 24, 1, 0).getTime());
+  assert.equal(at("tonight at 11"), new Date(2026, 11, 23, 23, 0).getTime());
+  assert.equal(at("עד 2 בלילה"), new Date(2026, 11, 24, 2, 0).getTime());
+});
