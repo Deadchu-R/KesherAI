@@ -111,6 +111,82 @@
         }
       ],
       "notes": "The chat opens the same #/settings/remote surface; the board shows it side-by-side with the chat so reviewers see the in-chat entry point and the full page together."
+    },
+    {
+      "id": "RemotePageLaunchDesktop",
+      "title": "כרטיס השקה מרחוק: רמזי preflight ל-tcp:7443 ו-UDP, קוד QR וקישור",
+      "titleEn": "Remote launch card: tcp:7443 and UDP preflight hints, QR code and link",
+      "route": "#/settings/remote",
+      "viewports": ["desktop"],
+      "locale": "he",
+      "height": { "desktop": 1200 },
+      "notes": "Commit 580728389 added RemoteLaunch (apps/web/src/RemoteLaunch.tsx) to the remote view: a launch card with tcp:7443/UDP preflight hints, a QR code and a link to open the remote view from the phone. Shown on desktop next to the older setup boards above."
+    },
+    {
+      "id": "RemotePageLaunchPhone",
+      "title": "כרטיס השקה מרחוק בטלפון: רמזי preflight, QR וקישור ב-390px",
+      "titleEn": "Remote launch card on the phone: preflight hints, QR and link at 390px",
+      "route": "#/settings/remote",
+      "viewports": ["phone"],
+      "locale": "he",
+      "height": { "phone": 1400 },
+      "notes": "Same RemoteLaunch card as the desktop board, stacked for 390 px: preflight hints for tcp:7443 and UDP first, then the QR code and link. The older phone setup board stays above for comparison."
+    },
+    {
+      "id": "RemotePageLaunchInChat",
+      "title": "כרטיס השקה מרחוק בתוך צ'אט: QR, קישור ורמזי preflight ל-7443",
+      "titleEn": "Remote launch card in-chat: QR, link and 7443 preflight hints",
+      "route": "#/c/r-setup",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 900, "phone": 1100 },
+      "mocks": [
+        {
+          "url": "**/api/conversations/r-setup",
+          "method": "GET",
+          "json": {
+            "id": "r-setup",
+            "projectId": null,
+            "title": "הגדרות שליטה מרחוק",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": { "$ago": "5m" },
+            "updatedAt": { "$ago": "30s" },
+            "messageCount": 2,
+            "session": {
+              "id": "r-setup",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": { "$ago": "5m" },
+                "type": "user",
+                "text": "תפתח את מסך השליטה מרחוק"
+              },
+              {
+                "seq": 2,
+                "at": { "$ago": "5m" },
+                "type": "assistant",
+                "text": "פתחתי את ההגדרות. כרטיס ההשקה עם ה-QR, הקישור ורמזי ה-preflight ל-tcp:7443 ו-UDP נמצא בראש המסך.",
+                "surface": {
+                  "kind": "page",
+                  "data": { "route": "#/settings/remote" }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "notes": "In-chat entry to the same #/settings/remote surface, now with the RemoteLaunch card (commit 580728389) at the top: QR, link and tcp:7443/UDP preflight hints. Shown next to the older in-chat setup board above."
     }
   ]
 }
