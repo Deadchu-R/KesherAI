@@ -1,0 +1,14 @@
+GROUP="צ'אט · Chat"
+TARGET=None
+MOCKS
+0 '**/api/conversations/c9' 'GET' keys=['url', 'method', 'json']
+1 '**/api/conversations/c9/events*' None keys=['url', 'body', 'contentType']
+2 '**/api/parts' None keys=['url', 'json']
+3 '**/api/conversations/c9/files' 'GET' keys=['url', 'method', 'json']
+4 '**/api/conversations/c9/files/text*' 'GET' keys=['url', 'method', 'json']
+5 '**/api/code/next-edit' 'POST' keys=['url', 'method', 'json']
+BOARDS
+NextEditSheetDesktop | 'עריכה מוצעת בתוך עורך הקוד · תצוגת השינויים, החל ודחה' | 'Suggested edit inline in the code editor · diff preview, Apply and Dismiss' | '#/c/c9' | None | ['desktop'] | replaces=None
+NextEditSheetDesktopEn | 'עריכה מוצעת בתוך עורך הקוד · אנגלית' | 'Suggested edit inline in the code editor · diff preview, Apply and Dismiss' | '#/c/c9' | 'en' | ['desktop'] | replaces=None
+NextEditSheetChat | 'כרטיס הקובץ בצ׳אט הקוד · פתיחת העורך' | 'File card in code chat · open the editor' | '#/c/c9' | None | ['desktop', 'phone'] | replaces=None
+NextEditSheetChatEn | 'כרטיס הקובץ בצ׳אט הקוד · אנגלית' | 'File card in code chat · open the editor' | '#/c/c9' | 'en' | ['desktop', 'phone'] | replaces=None

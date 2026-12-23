@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root {
+  --bg: #121213; --panel: #18181a; --panel-2: #1f1f22; --raised: #29292d;
+  --border: rgb(255 255 255 / 0.07); --border-strong: rgb(255 255 255 / 0.12);
+  --text: #ededee; --muted: #94949c; --accent: #98a3ff; --accent-ink: #121213;
+  --good: #6fd3a5; --bad: #f08a8a;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px;
+  --fs-2: 12.5px; --fs-3: 14px; --fs-4: 15px; --fs-5: 18px;
+  --r-1: 6px; --r-2: 10px; --r-3: 16px; --r-pill: 999px;
+  --shadow-2: 0 2px 6px rgb(0 0 0 / 0.35), 0 24px 64px rgb(0 0 0 / 0.45);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: var(--fs-4)/1.5 system-ui, sans-serif; }
+main { padding: var(--sp-4); }
+h1 { margin: 0 0 var(--sp-3); font-size: var(--fs-5); font-weight: 600; }
+pre { margin: 0; padding: var(--sp-2); white-space: pre-wrap; overflow-wrap: anywhere; text-align: start; }
+.editor { color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-2); font-size: var(--fs-3); }
+.sheet { position: fixed; inset-inline: 0; inset-block-end: 0; display: grid; gap: var(--sp-2); padding: var(--sp-3); padding-block-end: max(var(--sp-3), env(safe-area-inset-bottom)); background: var(--panel); border: 1px solid var(--border); border-block-end: 0; border-start-start-radius: var(--r-3); border-start-end-radius: var(--r-3); box-shadow: var(--shadow-2); }
+.grip { inline-size: calc(var(--sp-4) * 2 + var(--sp-1)); block-size: var(--sp-1); justify-self: center; border-radius: var(--r-pill); background: var(--muted); }
+.heading, .actions { display: flex; align-items: baseline; gap: var(--sp-2); }
+.heading { font-size: var(--fs-3); font-weight: 600; }
+.heading small { margin-inline-start: auto; font: var(--fs-2) monospace; color: var(--muted); }
+.diff { background: var(--bg); border-radius: var(--r-1); font-size: var(--fs-2); }
+.removed { color: var(--bad); }
+.added { color: var(--good); }
+button { flex: 1; min-block-size: calc(var(--sp-4) * 2 + var(--sp-3)); border: 1px solid var(--border-strong); border-radius: var(--r-2); background: var(--panel-2); color: var(--text); font: inherit; }
+button.primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1><bdi dir="ltr">jump.ts</bdi></h1>
+  <pre class="editor" dir="ltr">export function jump(fox: Fox, held: number) {
+  const power = Math.min(held, 0.4) * 30;
+  fox.vy = -power;
+  return power;
+}</pre>
+</main>
+<section class="sheet" role="dialog" aria-labelledby="suggestion">
+  <span class="grip" aria-hidden="true"></span>
+  <header class="heading">
+    <span id="suggestion"><span id="label">עריכה מוצעת ב-</span><bdi dir="ltr">jump.ts</bdi> <span id="line">(שורה <bdi dir="ltr">6</bdi>)</span></span>
+    <small dir="ltr">+1/-1</small>
+  </header>
+  <pre class="diff" dir="ltr"><span class="removed">-   fox.vy = -power;</span>
+<span class="added">+   fox.vy = -Math.max(0, power);</span></pre>
+  <div class="actions">
+    <button class="primary" type="button">✓ <span id="apply">החל</span></button>
+    <button type="button">✕ <span id="dismiss">דלג</span></button>
+    <button type="button">? <span id="why">למה</span></button>
+  </div>
+</section>
+<script>
+const params = new URLSearchParams(location.search);
+if (params.has('en')) {
+  document.documentElement.lang = 'en';
+  document.documentElement.dir = 'ltr';
+  document.querySelector('#label').textContent = 'Suggested edit in ';
+  document.querySelector('#line').textContent = '(line 6)';
+  document.querySelector('#apply').textContent = 'Accept';
+  document.querySelector('#dismiss').textContent = 'Skip';
+  document.querySelector('#why').textContent = 'Why';
+}
+</script>
+</body>
+</html>

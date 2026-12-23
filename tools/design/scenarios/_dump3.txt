@@ -1,0 +1,43 @@
+.next-edit-sheet { display: grid; gap: var(--sp-2); min-width: 0; max-width: 100%; padding: 10px var(--sp-3); border: 1px solid var(--border, #2c2d33); border-radius: 12px; background: var(--panel, #1b1c21); }
+.next-edit-grip { display: none; width: 36px; height: 4px; border-radius: 2px; background: var(--border, #2c2d33); justify-self: center; }
+.next-edit-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-width: 0; font-size: var(--fs-3); }
+.next-edit-title { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+.next-edit-stats { font-size: 12px; opacity: .8; }
+.next-edit-diff { margin: 0; max-height: 28dvh; overflow: auto; padding: 6px var(--sp-2); border-radius: 8px; background: rgba(0, 0, 0, .25); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+.next-edit-old { color: var(--danger, #ff7b7b); }
+.next-edit-new { color: var(--ok, #7bd88f); }
+.next-edit-why { margin: 0; font-size: 13px; opacity: .85; overflow-wrap: anywhere; }
+.next-edit-actions { display: flex; gap: var(--sp-2); }
+.next-edit-actions button { flex: 1 1 0; min-width: 0; min-height: 44px; font-size: var(--fs-4); }
+@media (max-width: 700px) {
+  .next-edit-sheet { position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 60; border-radius: 16px 16px 0 0; border-block-end: 0; padding-block-end: max(12px, env(safe-area-inset-bottom)); box-shadow: 0 -8px 24px rgba(0, 0, 0, .35); animation: next-edit-up .18s ease-out; }
+  .next-edit-grip { display: block; }
+}
+@keyframes next-edit-up { from { transform: translateY(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .next-edit-sheet { animation: none; } }
+
+/* Disk manager: treemap, reclaim card, Windows tools. Nothing may leave its box at 390 px: long text wraps or is cut. */
+.disk-treemap { inline-size: 100%; max-inline-size: 100%; overflow: hidden; display: grid; gap: var(--sp-1); }
+.disk-treemap canvas { display: block; max-inline-size: 100%; border-radius: 8px; cursor: pointer; touch-action: manipulation; color: var(--text, #ededee); }
+.disk-treemap-note { overflow-wrap: anywhere; }
+.disk-entry.hot { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 8px; }
+.disk-reclaim { padding: var(--sp-3); border: 1px solid #3fa56b; border-radius: 12px; min-inline-size: 0; overflow-wrap: anywhere; }
+.disk-reclaim-num { font-size: 1.25rem; }
+.disk-wintools, .disk-steps { min-inline-size: 0; }
+.disk-step-list { margin: 0; padding-inline-start: 1.2em; display: grid; gap: 6px; overflow-wrap: anywhere; }
+.disk-cmd { display: block; max-inline-size: 100%; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, monospace; }
+
+/* Number match for high-risk asks (chat/NumberMatch.tsx): the PC's code, and the phone's three numbers. */
+.nm-box { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: var(--sp-2) 10px; border-radius: 8px; background: var(--hover, rgba(127,127,127,.1)); overflow-wrap: anywhere; }
+.nm-code { font-size: 2rem; line-height: 1.1; letter-spacing: 0.12em; font-variant-numeric: tabular-nums; }
+.nm-choices { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.nm-choices button { min-width: 64px; min-height: 44px; font-size: 1.2rem; }
+.nm-err { margin: 0; overflow-wrap: anywhere; }
+/* Plugin sandbox (PluginSandbox.tsx): badge, setting and network switch never leave their box at 390 px or 1280 px. */
+.sandbox-line { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; min-width: 0; }
+.sandbox-line .pill { flex: 0 0 auto; max-width: 100%; overflow-wrap: anywhere; }
+.sandbox-why, .sandbox-network span, .sandbox-setting span { min-width: 0; overflow-wrap: anywhere; }
+.sandbox-network { min-height: 36px; }
+.sandbox-body, .sandbox-panel .fl-body { min-width: 0; overflow-wrap: anywhere; }
+.sandbox-card .item-card-text strong, .sandbox-card .item-card-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Plugin updates (PluginUp
