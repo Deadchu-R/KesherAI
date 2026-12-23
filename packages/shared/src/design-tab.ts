@@ -13,6 +13,9 @@ export const DESIGN_TASK_PATH = "tools/design/scenarios/";
 /** Words that make a task a design task (a board or a mockup), in Hebrew and English. */
 const DESIGN_WORDS = /\bmock-?ups?\b|\bdesign[- ]?(?:board|doc)s?\b|\bscenario board\b|מוקאפ|לוח עיצוב|לוחות עיצוב|עיצוב מסך|עיצוב למסך|מסמך העיצוב/i;
 
+/** Mentions of the Designs tab (not a request to draw a screen). */
+const TAB_MENTION = /\bdesigns? tab\b|לשונית (?:ה)?עיצובים|טאב (?:ה)?עיצובים|"?🎨 ?עיצובים"?/gi;
+
 /**
  * Whether a task is a design task: its output is a design-doc board (`tools/design/scenarios/…`) or a mockup. A task that
  * is allowed to change app code (`apps/`, `packages/`, `plugins/`) is a code task even when it mentions a board.
@@ -24,7 +27,9 @@ export function isDesignTask(t: { title?: string; goal?: string; allowedPaths?: 
   const paths = (t.allowedPaths ?? []).map((p) => p.replace(/^\.\//, ""));
   if (paths.some((p) => /^(apps|packages|plugins)\//.test(p))) return false;
   if (paths.some((p) => p.startsWith("tools/design/"))) return true;
-  return DESIGN_WORDS.test(`${t.title ?? ""}\n${t.goal ?? ""}`);
+  // A mention of the Designs tab itself (a code task about the tab) says nothing about drawing a board.
+  const text = `${t.title ?? ""}\n${t.goal ?? ""}`.replace(TAB_MENTION, " ");
+  return DESIGN_WORDS.test(text);
 }
 
 /**

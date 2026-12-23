@@ -1,5 +1,6 @@
 import { dataLayout } from "./data-drive.js";
 import { findLeftovers } from "./retention.js";
+import { CODE_EXECUTORS, findRecentTwin, keepDesignWaiting, revivePolicyFailedDesigns } from "./design-guard.js";
 import { cleanStepEdit, STEP_EDIT_MAX, stepRulesOf, tierOfVerdict, withStepRule, type StepRule, designTaskKey, findOpenDesignProposal, findOpenDesignTask, mergeDesignGoal, planDesignDedupe } from "@kesher/shared";
 import { createHash, randomBytes } from "node:crypto";
 import { AGENT_GIT_IDENTITY } from "@kesher/agent";
@@ -1424,7 +1425,7 @@ export class TaskInbox {
     if (fo.askFirst) return this.rescueAskPass(fo);
     for (const t of this.saved.tasks) {
       if (t.status !== "waiting" && t.status !== "queued" && t.status !== "deferred-quota") continue;
-      if (this.active?.id === t.id) continue;
+      if (this.active?.id === t.id || t.kind === "design") continue;
       const rooms = this.failoverRooms(t);
       const d = pickFailover(this.failoverTask(t), rooms, fo);
       if (d.action === "move") {
@@ -1715,6 +1716,12 @@ export class TaskInbox {
       // An open ask does not survive a restart either (its answer would start a task nobody is waiting on).
       if (t.runAsk?.next) delete t.runAsk;
     }
+    // Design tasks that an old guard failed ("Not sent to Gemini code: only low-risk…"): back to waiting for the design agents.
+    const revived = revivePolicyFailedDesigns(this.saved.tasks);
+    if (revived.length) {
+      console.info(`[task-inbox] design tasks put back to waiting: ${revived.join(", ")}`);
+      await this.save().catch(() => undefined);
+    }
     // Tasks from before the categories: classified once from their words and saved (a category set by hand stays).
     let categorized = false;
     for (const t of this.saved.tasks) {
@@ -1820,7 +1827,7 @@ export class TaskInbox {
     const inputs: OrderInput[] = [];
     for (const t of this.saved.tasks) {
       if (t.status !== "waiting" && t.status !== "queued" && t.status !== "deferred-quota") continue;
-      if (this.active?.id === t.id) continue;
+      if (this.active?.id === t.id || t.kind === "design") continue;
       const rooms = this.failoverRooms(t);
       const r = scoreExecutors({ ...this.failoverTask(t), cls: taskClassOf(t) }, stats, rooms, fo, { explore: dc.exploration }, hours);
       const pick = r.picks.find((p) => p.executor === t.runBy);
@@ -2826,6 +2833,9 @@ export class TaskInbox {
     const title = String(input.title ?? "").trim().slice(0, 200);
     const goal = String(input.goal ?? "").trim().slice(0, 6000);
     if (!title || !goal) throw fail("A task needs a title and a goal.", 400);
+    // The same title added again within 10 minutes (a connector timeout and its retry) is the same task.
+    const twin = findRecentTwin(this.saved.tasks, title, this.now());
+    if (twin) return twin;
     // A research task ("research only", no code) is marked so: free Gemini and Antigravity take it (25.11: four research
     // tasks went to the Claude queue as code tasks).
     const research = input.kind === "research" || (input.kind === undefined && /^research\b|^מחקר/i.test(input.title.trim()) && /research only|no code|רק מחקר/i.test(input.goal));
@@ -3729,9 +3739,14 @@ export class TaskInbox {
     // A second start of a task that already works in a pooled folder: the first run goes on, nothing new is made.
     if (this.pool.holds(t.id)) return void console.info(`[task-inbox] ${t.id} is already running; the second start was dropped.`);
     if (t.cutOff) await this.salvageCut(this.repo(), t).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not save the cut-off run's work: ${(e as Error).message.slice(0, 200)}`));
+    // A design task never goes to a code executor: it waits for the design agents (kesher_next_design), never failed.
+    if (t.kind === "design") {
+      if (keepDesignWaiting(t)) await this.save();
+      return;
+    }
     const gh = t.runBy === "ghostcli";
     const gem = t.runBy === "gemini-code";
-    const lane = gh ? "GhostCLI" : gem ? "Gemini code" : "OpenCode Go";
+    const lane =gh ? "GhostCLI" : gem ? "Gemini code" : "OpenCode Go";
     const icon = gh ? "👻" : gem ? "✧" : "◈";
     const cooldowns = (): Record<string, number> => (gh ? this.ghostcliCooldowns() : gem ? this.geminiCodeCooldowns() : this.opencodeCooldowns());
     const prompt = agentPrompt(t, t.branch, this.s.baseCheck);
@@ -7434,6 +7449,7 @@ export class TaskInbox {
    * @param filesDone - Files the run changed.
    */
   private nextForHandoff(t: InboxTaskView, filesDone: number): { to: HandoffTarget; why: string } | undefined {
+    if (t.kind === "design") return undefined;
     const task = { ...this.failoverTask(t), size: leftoverSize(taskSize(t), filesDone) };
     return pickHandoff(task, this.failoverRooms(t), { ...FAILOVER_DEFAULTS, ...this.s.failover }, t.chain ?? []);
   }
@@ -7958,6 +7974,7 @@ export class TaskInbox {
     const t = this.find(id);
     if (t.status === "running" || t.status === "needs-approval") throw fail("Stop it first.", 409);
     if ((t.status === "done" || t.status === "partial") && !o.again) throw fail("It is done.", 409);
+    if (t.kind === "design" && CODE_EXECUTORS.has(to)) throw fail("A design task waits for the design agents; it does not go to a code executor.", 409);
     if (to === "gemini" && t.kind !== "research") throw fail("Free Gemini does only research tasks.", 409);
     if (to === "opencode" && t.kind === "research") throw fail("OpenCode Go does only code tasks.", 409);
     // GhostCLI (Roee, 26.11): only tasks without sensitive content.
