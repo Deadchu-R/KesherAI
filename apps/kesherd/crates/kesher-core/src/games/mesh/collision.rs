@@ -1,5 +1,6 @@
 //! Collision shapes (plugins/model-editor/ui/collision.js): box, sphere, capsule and convex hull.
 
+use crate::v8_math;
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
 
@@ -205,8 +206,8 @@ fn capsule_shape(positions: &[f32]) -> Result<Shape, &'static str> {
 fn volume(s: &Shape) -> f64 {
     match s {
         Shape::Box { half, .. } => 8.0 * half[0] * half[1] * half[2],
-        Shape::Sphere { radius, .. } => (4.0 / 3.0) * PI * radius.powf(3.0),
-        Shape::Capsule { radius, half, .. } => PI * radius.powf(2.0) * 2.0 * half + (4.0 / 3.0) * PI * radius.powf(3.0),
+        Shape::Sphere { radius, .. } => (4.0 / 3.0) * PI * v8_math::pow(*radius, 3.0),
+        Shape::Capsule { radius, half, .. } => PI * v8_math::pow(*radius, 2.0) * 2.0 * half + (4.0 / 3.0) * PI * v8_math::pow(*radius, 3.0),
         Shape::Hull(h) => {
             let p = widen(&h.positions);
             let mut v = 0.0;
@@ -379,7 +380,7 @@ fn directions(count: usize) -> Vec<[f64; 3]> {
         let y = 1.0 - (2.0 * (i as f64 + 0.5)) / extra as f64;
         let r = (1.0 - y * y).max(0.0).sqrt();
         let th = golden * i as f64;
-        out.push([th.cos() * r, y, th.sin() * r]);
+        out.push([v8_math::cos(th) * r, y, v8_math::sin(th) * r]);
     }
     out.truncate(count.max(14));
     out
@@ -505,13 +506,13 @@ pub fn shape_mesh(shape: &Shape) -> Result<Hull, &'static str> {
     let o: Vec<usize> = (0..3).filter(|&a| a != axis).collect();
     for i in 0..=rings {
         let th = (f64::from(i) / f64::from(rings)) * PI;
-        let (y, ring) = (th.cos() * r, th.sin() * r);
+        let (y, ring) = (v8_math::cos(th) * r, v8_math::sin(th) * r);
         for j in 0..(if i == 0 || i == rings { 1 } else { seg }) {
             let ph = (f64::from(j) / f64::from(seg)) * PI * 2.0;
             let mut p = [0.0; 3];
             p[axis] = center[axis] + y + if i <= rings / 2 { straight } else { -straight };
-            p[o[0]] = center[o[0]] + ph.cos() * ring;
-            p[o[1]] = center[o[1]] + ph.sin() * ring;
+            p[o[0]] = center[o[0]] + v8_math::cos(ph) * ring;
+            p[o[1]] = center[o[1]] + v8_math::sin(ph) * ring;
             pts.extend(p);
         }
     }

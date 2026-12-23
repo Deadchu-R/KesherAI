@@ -121,6 +121,8 @@ fn the_calls_answers_and_files_are_those_of_the_typescript() {
                 let home = Path::new("HOME");
                 let said = preview(text(&case, "tool"), case.get("input").unwrap(), dir, home).unwrap_or_default();
                 let said = dir.map_or(said.clone(), |d| said.replace(&*d.to_string_lossy(), "PROJECT"));
+                // The default folder is joined with the system's separator, as `path.join` does; the fixture was written with `/`.
+                let said = said.replace(&format!("HOME{}", std::path::MAIN_SEPARATOR), "HOME/");
                 (Value::Str(said), case.get("said").unwrap().clone())
             }
             "level" => {

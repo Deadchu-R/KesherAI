@@ -5,6 +5,7 @@
 //! `rusqlite` (the saved state) and ripgrep's `ignore`, `grep-searcher` and `grep-regex` (the code search), and `portable-pty` (the terminals): a hand-written HTTP/1.1 reader that takes one request per connection, and the
 //! WebSocket and JSON written by hand.
 //!
+//! - [`v8_math`]: JavaScript's `Math` functions to the bit, for code whose output must equal the TypeScript's.
 //! - [`agent_files`]: the agent's read and list tools and their path roots (library only, no endpoint).
 //! - [`agent_rules`]: the agent's command parsing and permission rules (library only, no endpoint).
 //! - [`api`]: what a route moved from the app is written against; `port` holds those routes, collected by `build.rs`.
@@ -68,6 +69,7 @@ pub mod tasks;
 pub mod web_files;
 pub mod websocket;
 pub mod worktrees;
+pub mod v8_math;
 
 pub use auth::{check_bind, read_token, token_ok};
 pub use config::{parse_args, Command, Config, USAGE};

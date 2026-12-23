@@ -6,6 +6,7 @@
 //! look-ahead is one character consumed after the group that is kept, and the two patterns with back references are
 //! written out by hand. Offsets here are bytes. Where a match cannot be made the answer is [`Refused`], never the text.
 
+use crate::v8_math;
 use std::sync::OnceLock;
 
 use grep_matcher::{Captures, Matcher};
@@ -150,7 +151,7 @@ fn entropy(s: &str) -> f64 {
         *counts.entry(c).or_insert(0u32) += 1;
     }
     let len = units(s) as f64;
-    counts.values().map(|n| f64::from(*n) / len).map(|p| -p * p.log2()).sum()
+    counts.values().map(|n| f64::from(*n) / len).map(|p| -p * v8_math::log2(p)).sum()
 }
 
 fn luhn(digits: &[u32]) -> bool {

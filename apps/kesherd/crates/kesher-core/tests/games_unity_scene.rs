@@ -215,3 +215,146 @@ fn hostile_input_does_not_panic_or_recurse() {
         let _ = read_unity_scene(t);
     }
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Golden: what tools/identity/fixtures/unity-scene.ts wrote from the TypeScript (placed prefabs expanded).
+// ---------------------------------------------------------------------------------------------------------------
+
+use std::collections::HashMap;
+
+use kesher_core::games::unity_prefabs::prefab_sources;
+use kesher_core::games::unity_scene::{read_unity_scene_with, HAlign, ReadOnly, SpriteRect, VAlign};
+use kesher_core::json::Value;
+
+fn obj(members: Vec<(&str, Option<Value>)>) -> Value {
+    Value::Obj(members.into_iter().filter_map(|(k, v)| v.map(|v| (k.to_string(), v))).collect())
+}
+
+fn nums(v: &[f64]) -> Value {
+    Value::Arr(v.iter().map(|&x| Value::number(x)).collect())
+}
+
+fn yes(b: bool) -> Option<Value> {
+    b.then_some(Value::Bool(true))
+}
+
+fn rect_members(r: &SpriteRect) -> Value {
+    obj(vec![("rect", r.rect.map(|x| nums(&x))), ("pivot", r.pivot.map(|x| nums(&x))), ("ppu", r.ppu.map(Value::number))])
+}
+
+/// The object with the TypeScript's member names. Tilemaps and SpriteShapes are not in these scenes.
+fn object_value(o: &UnityObject) -> Value {
+    assert!(o.tilemap.is_none() && o.shape.is_none() && o.model.is_none());
+    let look = o.look.as_ref().map(|l| match l {
+        UnityLook::Builtin(b) => obj(vec![("builtin", Some(Value::text(format!("{b:?}").to_lowercase())))]),
+        UnityLook::Guid(g) => obj(vec![("guid", Some(Value::text(g)))]),
+    });
+    let ui = o.ui.as_ref().map(|u| {
+        let text = u.text.as_ref().map(|t| {
+            let align = match t.align {
+                HAlign::Left => "left",
+                HAlign::Center => "center",
+                HAlign::Right => "right",
+            };
+            let valign = match t.valign {
+                VAlign::Top => "top",
+                VAlign::Middle => "middle",
+                VAlign::Bottom => "bottom",
+            };
+            obj(vec![
+                ("value", Some(Value::text(&t.value))),
+                ("size", Some(Value::number(t.size))),
+                ("color", Some(nums(&t.color))),
+                ("align", Some(Value::text(align))),
+                ("valign", Some(Value::text(valign))),
+                ("auto", yes(t.auto)),
+                ("min", t.min.map(Value::number)),
+                ("max", t.max.map(Value::number)),
+                ("noWrap", yes(t.no_wrap)),
+            ])
+        });
+        obj(vec![
+            ("size", Some(nums(&u.size))),
+            ("pivot", Some(nums(&u.pivot))),
+            ("order", Some(Value::number(u.order as f64))),
+            ("canvas", u.canvas.map(|c| Value::text(if c == CanvasMode::Screen { "screen" } else { "world" }))),
+            ("color", u.color.map(|c| nums(&c))),
+            ("image", u.image.as_ref().map(Value::text)),
+            ("text", text),
+        ])
+    });
+    let sprite_info = o.sprite_info.as_ref().map(|s| {
+        let mut members = vec![("fileID", Some(Value::text(&s.file_id))), ("color", Some(nums(&s.color))), ("flip", Some(Value::Arr(s.flip.iter().map(|&b| Value::Bool(b)).collect()))), ("sort", Some(nums(&s.sort))), ("size", s.size.map(|x| nums(&x)))];
+        if let Value::Obj(rect) = rect_members(&s.rect) {
+            assert!(rect.is_empty(), "the reader does not fill the sprite's rect");
+        }
+        members.retain(|(_, v)| v.is_some());
+        obj(members)
+    });
+    let read_only = o.read_only.map(|r| {
+        Value::text(match r {
+            ReadOnly::Ui => "ui",
+            ReadOnly::Prefab => "prefab",
+            ReadOnly::Tilemap => "tilemap",
+        })
+    });
+    obj(vec![
+        ("id", Some(Value::text(&o.id))),
+        ("name", Some(Value::text(&o.name))),
+        ("parent", Some(Value::text(&o.parent))),
+        ("position", Some(nums(&o.position))),
+        ("rotation", Some(nums(&o.rotation))),
+        ("scale", Some(nums(&o.scale))),
+        ("prefab", yes(o.prefab)),
+        ("look", look),
+        ("components", (!o.components.is_empty()).then(|| Value::Arr(o.components.iter().map(Value::text).collect()))),
+        ("sprite", o.sprite.as_ref().map(Value::text)),
+        ("spriteInfo", sprite_info),
+        ("active", (!o.active).then_some(Value::Bool(false))),
+        ("readOnly", read_only),
+        ("ui", ui),
+    ])
+}
+
+/// Member order is not compared.
+fn sorted(v: &Value) -> Value {
+    match v {
+        Value::Obj(m) => {
+            let mut m: Vec<(String, Value)> = m.iter().map(|(k, v)| (k.clone(), sorted(v))).collect();
+            m.sort_by(|a, b| a.0.cmp(&b.0));
+            Value::Obj(m)
+        }
+        Value::Arr(a) => Value::Arr(a.iter().map(sorted).collect()),
+        other => other.clone(),
+    }
+}
+
+#[test]
+fn golden_scenes_with_expanded_prefabs_match_the_typescript() {
+    let mut wrong = Vec::new();
+    for line in include_str!("fixtures/games-unity-scene.jsonl").lines() {
+        let case = Value::parse(line).unwrap();
+        let text = |k: &str| case.get(k).and_then(Value::as_str).unwrap_or_default();
+        if text("fn") == "sources" {
+            assert_eq!(&Value::Arr(prefab_sources(text("text")).into_iter().map(Value::text).collect()), case.get("out").unwrap());
+            continue;
+        }
+        let Some(Value::Obj(files)) = case.get("prefabs") else { panic!("prefabs") };
+        let prefabs: HashMap<String, String> = files.iter().map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string())).collect();
+        let objects = read_unity_scene_with(text("text"), &prefabs).unwrap();
+        let have = Value::Arr(objects.iter().map(object_value).collect());
+        let want = case.get("objects").unwrap();
+        if sorted(&have) != sorted(want) {
+            wrong.push(format!("{}\n  rust {}\n  ts   {}", text("name"), have.write(), want.write()));
+        }
+        let world = world_places(&objects);
+        let Some(Value::Obj(places)) = case.get("world") else { panic!("world") };
+        assert_eq!(world.len(), places.len(), "{}", text("name"));
+        for (id, p) in places {
+            let w = &world[id];
+            let have = obj(vec![("position", Some(nums(&w.position))), ("yaw", Some(Value::number(w.yaw))), ("scale", Some(nums(&w.scale)))]);
+            assert_eq!(sorted(&have), sorted(p), "{} {id}", text("name"));
+        }
+    }
+    assert!(wrong.is_empty(), "{} differ:\n{}", wrong.len(), wrong.join("\n"));
+}
