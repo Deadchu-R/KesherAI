@@ -3,7 +3,8 @@
 //! [`unreal_install`] finds engines and plugins and puts plugins into projects (K142), [`godot`]
 //! runs, checks and edits Godot projects (K145), [`mesh_a`] and [`mesh_b`]
 //! change 3D models (K147, K148; [`mesh`] is what they share), [`unity_edit`] writes into Unity projects (K138),
-//! [`unity_cli`] drives Unity's command line (K137, in part).
+//! [`unity_cli`] drives Unity's command line (K137, in part),
+//! [`unreal_tools`] holds Unreal's source and level tools (K143, in part).
 
 pub mod godot;
 pub mod mesh;
@@ -14,3 +15,4 @@ pub mod unity_cli;
 pub mod unity_edit;
 pub mod unreal_checks;
 pub mod unreal_install;
+pub mod unreal_tools;

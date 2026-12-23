@@ -60,7 +60,7 @@ pub fn cs_string(text: &str) -> String {
 }
 
 /// A number as JavaScript writes it.
-fn js(n: f64) -> String {
+pub(crate) fn js(n: f64) -> String {
     Value::number(n).write()
 }
 
@@ -76,7 +76,7 @@ fn string(value: Option<&Value>) -> String {
 }
 
 /// `String(value ?? "")`.
-fn text(value: Option<&Value>) -> String {
+pub(crate) fn text(value: Option<&Value>) -> String {
     match value {
         None | Some(Value::Null) => String::new(),
         v => string(v),
@@ -84,7 +84,7 @@ fn text(value: Option<&Value>) -> String {
 }
 
 /// A string's length as JavaScript counts it.
-fn length(s: &str) -> usize {
+pub(crate) fn length(s: &str) -> usize {
     s.encode_utf16().count()
 }
 
@@ -643,8 +643,8 @@ pub fn safe_name(text: &str, default: &str) -> String {
 
 const PICTURES: &str = "png, jpg, tga, psd, tif, bmp, exr, hdr, gif";
 
-/// A path under `Assets`, checked as unity-tools.ts `projectPath` checks it.
-fn project_path(project: &Path, given: &str) -> Result<(PathBuf, String), String> {
+/// A path under one of `roots`, checked as unity-tools.ts `projectPath` checks it: the full and project paths.
+pub(crate) fn project_path(project: &Path, given: &str, roots: &[&str]) -> Result<(PathBuf, String), String> {
     let raw = given.trim().replace('\\', "/");
     if raw.is_empty() || length(&raw) > 400 || raw.contains('\0') {
         return Err("Give a path inside the Unity project, like Assets/Scripts/Player.cs.".to_string());
@@ -656,8 +656,8 @@ fn project_path(project: &Path, given: &str) -> Result<(PathBuf, String), String
     if rel.is_empty() || rel.starts_with("..") {
         return Err(outside());
     }
-    if rel != "Assets" && !rel.starts_with("Assets/") {
-        return Err(format!("Only Assets can be used here (got {rel})."));
+    if !roots.iter().any(|r| rel.strip_prefix(r).is_some_and(|x| x.is_empty() || x.starts_with('/'))) {
+        return Err(format!("Only {} can be used here (got {rel}).", roots.join(", ")));
     }
     let mut probe = abs.as_path();
     while !probe.exists() {
@@ -686,7 +686,7 @@ pub fn bring_image(d: &mut Deps<'_>, given: &str, folder: &str, name: Option<&st
     let project = d.project.ok_or(NO_PROJECT)?;
     let src = given.trim().replace('\\', "/");
     if src.get(..7).is_some_and(|p| p.eq_ignore_ascii_case("Assets/")) {
-        let (abs, rel) = project_path(project, &src)?;
+        let (abs, rel) = project_path(project, &src, &["Assets"])?;
         let lower = rel.to_ascii_lowercase();
         let picture = lower.rsplit_once('.').is_some_and(|(_, e)| ["png", "jpg", "jpeg", "tga", "psd", "tif", "tiff", "bmp", "exr", "hdr", "gif"].contains(&e));
         if !picture {
@@ -722,13 +722,13 @@ pub fn bring_image(d: &mut Deps<'_>, given: &str, folder: &str, name: Option<&st
     for i in 1..1000 {
         let again = if i == 1 { String::new() } else { format!("-{i}") };
         let candidate = format!("{folder}/{base}{again}.{ext}");
-        if !project_path(project, &candidate)?.0.exists() {
+        if !project_path(project, &candidate, &["Assets"])?.0.exists() {
             rel = Some(candidate);
             break;
         }
     }
     let rel = rel.ok_or_else(|| format!("Too many pictures named {base} in {folder}."))?;
-    let (abs, _) = project_path(project, &rel)?;
+    let (abs, _) = project_path(project, &rel, &["Assets"])?;
     if let Some(parent) = abs.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
