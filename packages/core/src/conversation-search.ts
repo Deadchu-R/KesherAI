@@ -1,5 +1,5 @@
 import type { Library } from "./library.js";
-import { rank } from "./knowledge.js";
+import { rank, words } from "./knowledge.js";
 import { guestLabelOf, guestUntrusted } from "./shared-chat.js";
 import { registerCache } from "./memory-watchdog.js";
 import { askKesherdChatSearch, type KesherdChatSearchOptions } from "./kesherd-chat-search.js";
@@ -32,7 +32,8 @@ export interface ConversationHit {
 /** What a model may be given of a hit (ideas' "tried before"): at most this many characters of snippet. */
 export const MODEL_SNIPPET_CHARS = 380;
 
-type Passage = { text: string; seq: number; role: "user" | "assistant"; guest?: string };
+/** `wordCount`: kept with a chat's passages, so ranking does not split every passage into words at each search. */
+type Passage = { text: string; seq: number; role: "user" | "assistant"; guest?: string; wordCount?: number };
 
 /** Searches conversations. */
 export class ConversationSearch {
@@ -61,7 +62,10 @@ export class ConversationSearch {
         const g = e.type === "user" ? guestLabelOf(e.text) : undefined;
         const text = g ? g.text : e.text;
         // Long answers are cut into parts, so the snippet is the part that matches.
-        for (let i = 0; i < text.length; i += 1200) passages.push({ text: text.slice(i, i + 1400), seq: e.seq, role: e.type, ...(g ? { guest: g.name } : {}) });
+        for (let i = 0; i < text.length; i += 1200) {
+          const part = text.slice(i, i + 1400);
+          passages.push({ text: part, seq: e.seq, role: e.type, wordCount: words(part).length, ...(g ? { guest: g.name } : {}) });
+        }
       }
     }
     this.cache.set(id, { updatedAt, passages });

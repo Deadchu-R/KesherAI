@@ -114,34 +114,65 @@ export function passagesOf(text: string, size = 1000): string[] {
   return out;
 }
 
+const WORD_CHAR = /[\p{L}\p{N}'_-]/u;
+
+/**
+ * How often each query word is among `words(lower)`, without splitting the whole text: only the runs of word
+ * characters around the places a query word appears are split (every search word is a part of its run).
+ */
+function termCounts(lower: string, q: string[]): number[] {
+  const tf = q.map(() => 0);
+  for (let t = 0; t < q.length; t++) {
+    const w = q[t]!;
+    for (let at = lower.indexOf(w); at >= 0; ) {
+      let start = at;
+      while (start > 0) {
+        // A letter outside the BMP is two units.
+        const pair = start > 1 && (lower.codePointAt(start - 2) ?? 0) > 0xffff;
+        const c = lower.slice(start - (pair ? 2 : 1), start);
+        if (!WORD_CHAR.test(c)) break;
+        start -= c.length;
+      }
+      let end = at + w.length;
+      while (end < lower.length) {
+        const c = String.fromCodePoint(lower.codePointAt(end)!);
+        if (!WORD_CHAR.test(c)) break;
+        end += c.length;
+      }
+      for (const x of words(lower.slice(start, end))) if (x === w) tf[t]!++;
+      at = lower.indexOf(w, end);
+    }
+  }
+  return tf;
+}
+
 /**
  * Ranks passages for a question with BM25.
  *
- * @param passages - What to search.
+ * @param passages - What to search. `wordCount` is `words(text).length` when the caller keeps it, so the text is not
+ *   split again at each search.
  * @param query - The question.
  * @param k - How many to return.
  * @returns The best passages with their score.
  */
-export function rank<T extends { text: string }>(passages: T[], query: string, k = 8): Array<T & { score: number }> {
+export function rank<T extends { text: string; wordCount?: number }>(passages: T[], query: string, k = 8): Array<T & { score: number }> {
   const q = [...new Set(words(query))];
   if (!q.length || !passages.length) return [];
-  const docs = passages.map((p) => words(p.text));
-  const avg = docs.reduce((n, d) => n + d.length, 0) / docs.length || 1;
-  const df = new Map<string, number>();
-  for (const d of docs) for (const w of new Set(d)) if (q.includes(w)) df.set(w, (df.get(w) ?? 0) + 1);
-  const N = docs.length;
+  const lengths = passages.map((p) => p.wordCount ?? words(p.text).length);
+  const avg = lengths.reduce((n, l) => n + l, 0) / lengths.length || 1;
+  const counts = passages.map((p) => termCounts(p.text.toLowerCase(), q));
+  const df = q.map((_, t) => counts.reduce((n, c) => n + (c[t] ? 1 : 0), 0));
+  const N = passages.length;
   const k1 = 1.4;
   const b = 0.75;
   const scored = passages.map((p, i) => {
-    const d = docs[i]!;
     let score = 0;
-    for (const w of q) {
-      const n = df.get(w);
-      if (!n) continue;
-      const tf = d.filter((x) => x === w).length;
+    for (let t = 0; t < q.length; t++) {
+      const n = df[t]!;
+      const tf = counts[i]![t]!;
       if (!tf) continue;
       const idf = Math.log(1 + (N - n + 0.5) / (n + 0.5));
-      score += (idf * tf * (k1 + 1)) / (tf + k1 * (1 - b + (b * d.length) / avg));
+      score += (idf * tf * (k1 + 1)) / (tf + k1 * (1 - b + (b * lengths[i]!) / avg));
     }
     // Passages that contain the words close together, or the whole phrase, first.
     if (q.length > 1 && p.text.toLowerCase().includes(query.toLowerCase().trim())) score *= 1.5;
