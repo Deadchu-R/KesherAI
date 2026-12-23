@@ -35,8 +35,11 @@ async function fakeGoogle() {
     if (url.pathname === "/api/files" && req.method === "GET") {
       const q = url.searchParams.get("q") ?? "";
       const parent = /'([^']+)' in parents/.exec(q)?.[1];
+      // As Drive does: without the name, a search for settings.json in the folder answers a project's file, which the
+      // settings upload (it runs by itself on a slow machine) then overwrites.
+      const name = /(?:^| )name='([^']*)'/.exec(q)?.[1];
       const list = [...files.entries()]
-        .filter(([, f]) => !f.trashed)
+        .filter(([, f]) => !f.trashed && (name === undefined || f.name === name))
         .filter(([, f]) => (parent ? (parent === "root" && !f.parents) || f.parents?.includes(parent) : q.includes("mimeType") ? f.mimeType === "application/vnd.google-apps.folder" : true))
         .map(([id, f]) => ({ id, name: f.name, appProperties: f.appProperties }));
       const size = Number(url.searchParams.get("pageSize") ?? 1000);
