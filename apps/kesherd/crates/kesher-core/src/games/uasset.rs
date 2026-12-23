@@ -193,14 +193,16 @@ impl<'a> Cursor<'a> {
                 return Err(Fail::Bad("string too long"));
             }
             let b = self.take(len)?;
-            return Ok(b[..b.len() - 1].iter().map(|&c| c as char).collect());
+            let text = b.strip_suffix(&[0]).ok_or(Fail::Bad("Missing string terminator."))?;
+            return Ok(text.iter().map(|&c| c as char).collect());
         }
         if len < -MAX_STRING {
             return Err(Fail::Bad("string too long"));
         }
         let n = -len;
         let b = self.take(n * 2)?;
-        let units: Vec<u16> = b.as_chunks::<2>().0.iter().take(n as usize - 1).map(|p| u16::from_le_bytes([p[0], p[1]])).collect();
+        let text = b.strip_suffix(&[0, 0]).ok_or(Fail::Bad("Missing string terminator."))?;
+        let units: Vec<u16> = text.as_chunks::<2>().0.iter().copied().map(u16::from_le_bytes).collect();
         Ok(String::from_utf16_lossy(&units))
     }
 }

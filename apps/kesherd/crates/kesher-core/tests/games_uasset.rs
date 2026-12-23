@@ -397,6 +397,23 @@ fn utf16_names() {
 }
 
 #[test]
+fn unterminated_names_are_reported_as_corrupt() {
+    for name in ["BP_TestDoor", "BP_TestDoor_\u{2603}"] {
+        let mut spec = door_spec(-8, 522, 1010);
+        spec.names[7] = name.into();
+        let mut bytes = build(&spec);
+        let mut encoded = W::default();
+        encoded.str(name);
+        let start = bytes.windows(encoded.len()).position(|window| window == encoded.0.as_slice()).unwrap();
+        bytes[start + encoded.len() - 1] = 1;
+
+        let header = parse_uasset_header(&bytes);
+        assert!(header.error.is_some() || !header.problems.is_empty(), "accepted {name} without a terminator");
+        assert!(header.exports.is_empty());
+    }
+}
+
+#[test]
 fn not_a_package_byte_swapped_or_empty() {
     assert!(!parse_uasset_header(&[]).ok);
     let h = parse_uasset_header(b"hello world, this is not a package at all");
@@ -566,6 +583,13 @@ fn golden_headers_and_names_match_the_typescript() {
                 let bytes = unhex(text("hex"));
                 let h = parse_uasset_header(&bytes);
                 let needed = header_bytes_needed(&bytes).map_or(Value::Null, int);
+                if text("name") == "corrupt 7" {
+                    // This fixture has an unterminated FString that the TypeScript reader accepts.
+                    assert!(!h.ok);
+                    assert_eq!(h.error.as_deref(), Some("Missing string terminator."));
+                    assert_eq!(needed, Value::Null);
+                    continue;
+                }
                 if sorted(&header_value(&h)) != sorted(case.get("header").unwrap()) || &needed != case.get("needed").unwrap() {
                     wrong.push(format!("{}\n  rust {}\n  ts   {}", text("name"), header_value(&h).write(), case.get("header").unwrap().write()));
                 }
