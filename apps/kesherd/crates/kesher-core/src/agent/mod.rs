@@ -8,6 +8,7 @@ pub mod finish;
 mod js;
 pub mod prompt;
 mod prompt_text;
+pub mod routing;
 pub mod safety;
 pub mod shape;
 pub mod text;
