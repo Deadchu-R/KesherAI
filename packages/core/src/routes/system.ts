@@ -12,6 +12,7 @@ import { currentBusy } from "../busy.js";
 import { heavyGate } from "../heavy-gate.js";
 import { ALREADY_ANSWERED } from "../ask-note.js";
 import { ignoreQuickBody } from "./quick-body.js";
+import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
 
 /** Left by Terminate in the data folder: the next start loads no model and starts no ComfyUI (once). */
 export const TERMINATED_FILE = "terminated";
@@ -30,7 +31,7 @@ const tailscale = new Tailscale();
  */
 export async function systemRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
   /** Keyboard shortcuts (Settings → Keyboard): the user's changes and the in-app master switch. */
-  app.get("/api/settings/keyboard", async () => ({ shortcuts: s.config.keyboardShortcuts ?? {}, off: s.config.keyboardOff ?? false }));
+  app.get("/api/settings/keyboard", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/settings/keyboard", reply)) ?? { shortcuts: s.config.keyboardShortcuts ?? {}, off: s.config.keyboardOff ?? false });
   app.put<{ Body: { shortcuts?: unknown; off?: unknown } }>("/api/settings/keyboard", async (req) => {
     if (req.body?.shortcuts !== undefined) s.config.keyboardShortcuts = cleanShortcuts(req.body.shortcuts);
     if (typeof req.body?.off === "boolean") s.config.keyboardOff = req.body.off;

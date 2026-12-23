@@ -21,6 +21,13 @@ export interface KesherdPortOptions {
   timeoutMs?: number;
 }
 
+/** A request with a body: the change routes and the runs. Without it the request is a GET. */
+export interface KesherdSend {
+  method: "PUT" | "POST";
+  /** Sent as JSON. */
+  body: unknown;
+}
+
 /** A moved route's answer from kesherd for this path and query; undefined when the app must answer itself. */
 export type KesherdRead = (url: string) => Promise<string | undefined>;
 
@@ -43,9 +50,10 @@ export async function sendFromKesherd(read: KesherdRead | undefined, url: string
  * @param path - The request's path and query, as it arrived.
  * @param dataDir - The app's data folder.
  * @param o - Whether and where kesherd runs.
+ * @param send - The method and body, for a request that is not a GET.
  * @returns The JSON text of a 200; undefined when the app must answer itself.
  */
-export async function askKesherdRoute(path: string, dataDir: string, o: KesherdPortOptions): Promise<string | undefined> {
+export async function askKesherdRoute(path: string, dataDir: string, o: KesherdPortOptions, send?: KesherdSend): Promise<string | undefined> {
   if (!o.enabled) return undefined;
   try {
     const { target } = await pickKesherd(o.target, o.link);
@@ -53,7 +61,8 @@ export async function askKesherdRoute(path: string, dataDir: string, o: KesherdP
     const url = new URL(`${target.url}${path}`);
     // fetch folds `.` and `..` segments (also written as %2e): that would be another route.
     if (url.pathname !== new URL(target.url).pathname.replace(/\/$/, "") + path.split("?")[0]) return undefined;
-    const r = await (o.fetch ?? fetch)(url, { headers: { authorization: `Bearer ${target.token}`, "x-kesher-data": encodeURIComponent(dataDir) }, signal: AbortSignal.timeout(o.timeoutMs ?? 5000) });
+    const headers = { authorization: `Bearer ${target.token}`, "x-kesher-data": encodeURIComponent(dataDir), ...(send ? { "content-type": "application/json" } : {}) };
+    const r = await (o.fetch ?? fetch)(url, { headers, ...(send ? { method: send.method, body: JSON.stringify(send.body) } : {}), signal: AbortSignal.timeout(o.timeoutMs ?? 5000) });
     if (r.status !== 200) {
       await r.body?.cancel();
       return undefined;
@@ -70,9 +79,10 @@ export async function askKesherdRoute(path: string, dataDir: string, o: KesherdP
  *
  * @param path - The request's path and query, as it arrived.
  * @param s - The services (settings, data folder, the desktop app's kesherd).
+ * @param send - The method and body, for a request that is not a GET.
  * @returns The JSON text of a 200; undefined when the app must answer itself.
  */
-export async function askKesherdFor(path: string, s: Pick<KesherServices, "config" | "paths" | "kesherd">): Promise<string | undefined> {
+export async function askKesherdFor(path: string, s: Pick<KesherServices, "config" | "paths" | "kesherd">, send?: KesherdSend): Promise<string | undefined> {
   if (s.config?.kesherd?.enabled !== true) return undefined;
-  return askKesherdRoute(path, s.paths.root, { enabled: true, target: kesherdTarget(s.config.kesherd, process.env), ...(s.kesherd ? { link: s.kesherd } : {}) });
+  return askKesherdRoute(path, s.paths.root, { enabled: true, target: kesherdTarget(s.config.kesherd, process.env), ...(s.kesherd ? { link: s.kesherd } : {}) }, send);
 }

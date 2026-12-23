@@ -19,6 +19,8 @@ import { chatSlug, parseInstagram, parseWhatsApp, writePeopleChat } from "../peo
 import { readClaudeSession } from "../claude-code-import.js";
 import { findClaudeSessionsFast } from "../kesherd-claude-sessions.js";
 import { kesherdTarget } from "../kesherd-probe.js";
+import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
+import { askKesherdPatch } from "../kesherd-settings.js";
 import { homedir } from "node:os";
 import { join as joinPath } from "node:path";
 import { conversationHtml, conversationMarkdown, exportFileName } from "../chat-export.js";
@@ -1197,7 +1199,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
 
   // Settings → Web: the user's filter for every chat (safe search, .onion through Tor, blocked sites). Changed only
   // on this computer, since it can loosen what the model may read.
-  app.get("/api/web-filter", async () => s.config.webFilter);
+  app.get("/api/web-filter", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/web-filter", reply)) ?? s.config.webFilter);
   app.put<{ Body: { safeSearch?: string; onion?: boolean; blocked?: unknown } }>("/api/web-filter", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Web filtering is changed on the computer that runs KesherAI." });
     const b = req.body ?? {};
@@ -1209,9 +1211,10 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   });
 
   // Settings → Chats: which buttons every chat's bar shows by default (a chat can change its own). Any device.
-  app.get("/api/chat-bar", async () => s.config.chatBar ?? {});
+  app.get("/api/chat-bar", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/chat-bar", reply)) ?? s.config.chatBar ?? {});
   app.put<{ Body: unknown }>("/api/chat-bar", async (req) => {
-    s.config.chatBar = cleanBar(req.body) ?? {};
+    const patch = await askKesherdPatch("/api/chat-bar", req.body, ["chatBar"], s);
+    s.config.chatBar = patch ? patch.chatBar! : (cleanBar(req.body) ?? {});
     await s.saveConfig();
     return s.config.chatBar;
   });
