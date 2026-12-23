@@ -393,7 +393,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K1 | Server | shared JSON reader moved out of sessions_usage.rs (built) | S | 2 | GhostCLI | K25, K30 |
 | K2 | Server | one module per endpoint, so routing.rs and server.rs stop being shared files (built) | M | 4 | Claude | K10, K25, K30 |
 | K3 | Server | POST with a JSON body: size caps, time limits, one reader | M | 4 | Claude | K30 |
-| K4 | Server | measure the event-loop stall of the app's routes and list the next ten to move | S | 3 | GhostCLI | - |
+| K4 | Server | measure the event-loop stall of the app's routes and list the next ten to move (built) | S | 3 | GhostCLI | - |
 | K5 | Server | kesherd serves the built web files on loopback behind the token | M | 4 | Claude | K30 |
 | K6 | Storage | history.db read and search endpoint (rusqlite) with the TypeScript as fallback (built) | M | 5 | GhostCLI | K31 |
 | K7 | Storage | history writes and deletions (change numbers, tombstones) (built) | M | 5 | Claude | K31 |
@@ -674,6 +674,34 @@ tests in the package in all; route items cover the route files and the modules l
 through the `Host` trait), `packages/agent` and `packages/shared` code not named above, the desktop app and the
 interface. Training runners, the hub client's sync logic, chat storage internals and research and night-work runners
 are in that rest. `routes/history.ts` is K6 and K7.
+
+## Route event-loop stalls (K4)
+
+Measured on Windows with Node 26.13.0. Run from the repo root with
+`node --conditions=source --import tsx apps/kesherd/scripts/measure-route-stalls.mjs`.
+The production `[perf] loop-lag` monitor reports process-wide windows above 200 ms, and `[perf] server` reports
+supervisor and heartbeat timing. For route attribution, the script injects one request at a time into the
+existing Fastify route handlers and reports the median of 11 per-request maximum gaps between `setImmediate` callbacks
+after 3 warm-ups. The idle median maximum gap over 20 ms was 0.11 ms. Request time includes body handling and
+serialization. Loop gaps include runtime and scheduler noise and can end just after injection resolves.
+
+| Next route to move | Loop stall (ms) | Request (ms) | Sample workload |
+| --- | ---: | ---: | --- |
+| `GET /api/sheets` | 54.72 | 107.10 | List 24 sheets with 20,000 cells each |
+| `GET /api/pages` | 20.05 | 24.18 | List 24 pages with 192 kB of text each |
+| `GET /api/docs` | 19.14 | 23.67 | List 24 documents with 192 kB of text each |
+| `POST /api/sheets` | 13.12 | 20.02 | Create one sheet from 20,000 cells |
+| `GET /api/sheets/:id` | 5.86 | 7.04 | Read one sheet with 20,000 cells |
+| `GET /api/canvases` | 4.53 | 10.32 | List 24 canvases with 2,000 shapes each |
+| `GET /api/history/changes` | 4.35 | 4.33 | Fetch 50 changes from 1,000 SQLite rows |
+| `GET /api/history` | 4.27 | 4.25 | Search 1,000 SQLite rows with 15 kB of text each, return 100 matches |
+| `PUT /api/canvases/:id` | 0.65 | 3.12 | Save one canvas with 2,000 shapes |
+| `GET /api/canvases/:id` | 0.57 | 1.07 | Read one canvas with 2,000 shapes |
+
+The ranking covers 12 offline cases on generated temporary files and in-memory SQLite. Routes that require live
+services, credentials, host access or external side effects could not be measured safely here. For example,
+`POST /api/docs/:id/write` requires a model and `GET /api/github/repos` requires a connected account.
+Open-ended event streams were also outside this request benchmark.
 
 ## How to run
 ```sh
