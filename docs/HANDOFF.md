@@ -23,6 +23,11 @@ so a new chat starts from a few small files.
 - Tools in the chat is a standing rule, not a closed category (Roee 14.12): every tool or setting added from now on is also reachable from the chat (a chat tool, `change_setting` key or chat surface), in the same change, next to the 28.11 rule that every page also works inside the chat. Missing ones go to WORK_LIST category 3.
 - Every provider answers quick asks (Roee 14.12, "כל פרוביידר אמור לתמוך בפעולה כזאת"): `/v1/ask` and the connector's ask take `prefer: "<provider>"` for each one, same pattern as Codex (12-CQ): low reasoning (medium only with `think`), its own daily cap, its own line so it never blocks that provider's task work, and stopped while it is signed out or its limit is reached. A new provider gets this in the same change that adds it (quick-named.ts). Exceptions are written there with the reason (Antigravity: runs only inside its editor; the local engines go through prefer "local").
 
+## Keep agents running (Roee, 23.12: "לא אמרנו שהם אמורים לרוץ בלי הפסקה?")
+- The lead keeps cloud Claude agents running without a break, also while a release is built. When one ends, take its commits and start the next by WORK_LIST order at once.
+- Never end a turn without a running agent or a next timer (send_later) that checks they run.
+- Spread the Claude weekly quota so it lasts until its reset (Friday noon) and is used; check kesher_quotas at each check.
+
 ## One night version (Roee, repeated 22.12)
 - Between 23:00 and 08:00 (Israel) there is ONE consolidated version, close to the morning (from 07:00), with all the
   night's work. It holds for the lead session and for KesherAI's self-release (`releaseDue` in autonomy.ts). On the night
