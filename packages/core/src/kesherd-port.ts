@@ -173,9 +173,9 @@ export function kesherdSender(s: KesherdServices): KesherdSend {
  * @param send - The method and body, for a request that is not a GET.
  * @returns The JSON text of a 200; undefined when the app must answer itself.
  */
-export async function askKesherdFor(path: string, s: KesherdServices, headers?: Record<string, string>, send?: KesherdRequest): Promise<string | undefined> {
+export async function askKesherdFor(path: string, s: KesherdServices, headers?: Record<string, string>, send?: KesherdRequest, timeoutMs?: number): Promise<string | undefined> {
   if (s.config?.kesherd?.enabled !== true) return undefined;
-  return askKesherdRoute(path, s.paths.root, options(s), headers, send);
+  return askKesherdRoute(path, s.paths.root, { ...options(s), ...(timeoutMs ? { timeoutMs } : {}) }, headers, send);
 }
 
 /** What kesherd said to a store request: its answer (200 done, 409 refused), or that nothing was written. */

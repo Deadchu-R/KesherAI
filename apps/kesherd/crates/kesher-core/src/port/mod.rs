@@ -92,7 +92,7 @@ pub(super) fn header_path(head: &protocol::Request, name: &str) -> Option<PathBu
 
 /// The file at a relative path of plain parts (`/` between them), only when it really is a file inside the folder.
 /// `None` for any other spelling, which the app resolves (or refuses) itself.
-pub(super) fn inside_file(dir: &Path, rel: &str) -> Option<(PathBuf, fs::Metadata)> {
+pub(crate) fn inside_file(dir: &Path, rel: &str) -> Option<(PathBuf, fs::Metadata)> {
     let plain = |part: &str| !matches!(part, "" | "." | "..") && !part.ends_with(['.', ' ']) && !part.contains(['\\', ':', '\0']);
     if !rel.split('/').all(plain) {
         return None;

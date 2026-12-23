@@ -1,21 +1,41 @@
-//! `GET /api/unity/asset` (K69), as `unityAssetOf` (packages/core/src/routes/unity-scene.ts) sends a model file or a
-//! picture of a project; read-only. Change both sides together. Errors are left to the app, which says why.
+//! `GET /api/unity/scene` and `/api/unity/asset` (K69), as `unitySceneOf` and `unityAssetOf`
+//! (packages/core/src/routes/unity-scene.ts, with [`crate::unity`]) read a project; read-only. Change both sides together.
+//! Errors and unusual paths are left to the app, which says why.
 
-use crate::api::{Host, Request, Response};
+use std::path::PathBuf;
+
+use crate::api::{Request, Response};
+use crate::unity;
 
 use super::project_facts::normal;
 use super::{inside_file, Route};
 
-pub(super) static ROUTES: &[Route] = &[Route { method: "GET", pattern: "/api/unity/asset", handle: |req, host| asset(req, host).unwrap_or_else(Response::declined) }];
+pub(super) static ROUTES: &[Route] = &[
+    Route { method: "GET", pattern: "/api/unity/scene", handle: |req, _| scene(req).unwrap_or_else(Response::declined) },
+    Route { method: "GET", pattern: "/api/unity/asset", handle: |req, _| asset(req).unwrap_or_else(Response::declined) },
+];
 
 const KINDS: [&str; 8] = [".fbx", ".obj", ".glb", ".gltf", ".png", ".jpg", ".jpeg", ".webp"];
 const MAX: u64 = 150 * 1024 * 1024;
 
-fn asset(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
-    let dir = std::path::PathBuf::from(normal(&req.query("project").ok()??)?);
-    if !dir.is_absolute() || !dir.join("Assets").exists() || !dir.join("ProjectSettings").exists() {
+/// The `project` query, when it is a Unity project's folder.
+fn project(req: &Request<'_>) -> Option<PathBuf> {
+    let dir = PathBuf::from(normal(&req.query("project").ok()??)?);
+    (dir.is_absolute() && dir.join("Assets").exists() && dir.join("ProjectSettings").exists()).then_some(dir)
+}
+
+fn scene(req: &Request<'_>) -> Option<Response> {
+    let dir = project(req)?;
+    let rel = req.query("scene").ok()??.replace('\\', "/");
+    let lower = rel.to_ascii_lowercase();
+    if !(lower.starts_with("assets/") || lower.starts_with("packages/")) || !lower.ends_with(".unity") {
         return None;
     }
+    unity::project::scene_of(&dir, &rel).map(|answer| Response::ok(&answer))
+}
+
+fn asset(req: &Request<'_>) -> Option<Response> {
+    let dir = project(req)?;
     let rel = req.query("path").ok()??;
     let lower = rel.to_ascii_lowercase();
     if !rel.starts_with("Assets/") || !KINDS.iter().any(|kind| lower.ends_with(kind)) {

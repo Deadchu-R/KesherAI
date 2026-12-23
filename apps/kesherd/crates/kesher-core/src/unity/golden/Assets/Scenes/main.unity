@@ -1,0 +1,437 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!29 &1
+OcclusionCullingSettings:
+  m_Dropped: {fileID: 5}
+--- !u!1 &100
+GameObject:
+  m_Component:
+  - component: {fileID: 101}
+  - component: {fileID: 102}
+  - component: {fileID: 103}
+  - component: {fileID: 104}
+  m_Name: "\u05D7\u05D3\u05E8 one"
+--- !u!4 &101
+Transform:
+  m_GameObject: {fileID: 100}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 1.5, y: -2, z: 3e-3}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 111}
+  - {fileID: 121}
+  m_Father: {fileID: 0}
+--- !u!33 &102
+MeshFilter:
+  m_GameObject: {fileID: 100}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!65 &103
+BoxCollider:
+  m_GameObject: {fileID: 100}
+--- !u!114 &104
+MonoBehaviour:
+  m_GameObject: {fileID: 100}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, type: 3}
+--- !u!1 &110
+GameObject:
+  m_Component:
+  - component: {fileID: 111}
+  - component: {fileID: 112}
+  m_Name: 'it''s off'
+  m_IsActive: 0
+--- !u!4 &111
+Transform:
+  m_GameObject: {fileID: 110}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 101}
+--- !u!33 &112
+MeshFilter:
+  m_GameObject: {fileID: 110}
+  m_Mesh: {fileID: 4300000, guid: cccccccccccccccccccccccccccccccc, type: 3}
+--- !u!1 &120
+GameObject:
+  m_Component:
+  - component: {fileID: 121}
+  - component: {fileID: 122}
+  m_Name: A long name that Unity
+    folded
+--- !u!4 &121
+Transform:
+  m_GameObject: {fileID: 120}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 1, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 101}
+--- !u!114 &122
+MonoBehaviour:
+  m_GameObject: {fileID: 120}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: 99999999999999999999999999999999, type: 3}
+--- !u!1001 &8613532470283735421
+PrefabInstance:
+  m_Modification:
+    m_TransformParent: {fileID: 101}
+    m_Modifications:
+    - target: {fileID: 21, guid: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 20, guid: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, type: 3}
+      propertyPath: m_Name
+      value: Lamp two
+      objectReference: {fileID: 0}
+    - target: {fileID: 11, guid: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 3
+      objectReference: {fileID: 0}
+  m_SourcePrefab: {fileID: 100100000, guid: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, type: 3}
+--- !u!1001 &500
+PrefabInstance:
+  m_Modification:
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 400000, guid: cccccccccccccccccccccccccccccccc, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -7.25
+      objectReference: {fileID: 0}
+    - target: {fileID: 400000, guid: cccccccccccccccccccccccccccccccc, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 100000, guid: cccccccccccccccccccccccccccccccc, type: 3}
+      propertyPath: m_Name
+      value: Seat
+      objectReference: {fileID: 0}
+  m_SourcePrefab: {fileID: 100100000, guid: cccccccccccccccccccccccccccccccc, type: 3}
+--- !u!1001 &501
+PrefabInstance:
+  m_Modification:
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 400000, guid: 99999999999999999999999999999999, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 2
+      objectReference: {fileID: 0}
+  m_SourcePrefab: {fileID: 100100000, guid: 99999999999999999999999999999999, type: 3}
+--- !u!1 &200
+GameObject:
+  m_Component:
+  - component: {fileID: 201}
+  - component: {fileID: 202}
+  m_Name: Hero
+--- !u!4 &201
+Transform:
+  m_GameObject: {fileID: 200}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -3, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!212 &202
+SpriteRenderer:
+  m_GameObject: {fileID: 200}
+  m_Enabled: 1
+  m_SortingLayerID: 424242
+  m_SortingOrder: 5
+  m_Sprite: {fileID: 21300000, guid: 11111111111111111111111111111111, type: 3}
+  m_Color: {r: 1, g: 0.5, b: 0, a: 1}
+  m_FlipX: 1
+  m_DrawMode: 1
+  m_Size: {x: 2, y: 3}
+--- !u!1 &210
+GameObject:
+  m_Component:
+  - component: {fileID: 211}
+  - component: {fileID: 212}
+  m_Name: Walker
+--- !u!4 &211
+Transform:
+  m_GameObject: {fileID: 210}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!212 &212
+SpriteRenderer:
+  m_GameObject: {fileID: 210}
+  m_Sprite: {fileID: -555, guid: 22222222222222222222222222222222, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+--- !u!1 &220
+GameObject:
+  m_Component:
+  - component: {fileID: 221}
+  - component: {fileID: 222}
+  m_Name: Grid
+--- !u!4 &221
+Transform:
+  m_GameObject: {fileID: 220}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 231}
+  m_Father: {fileID: 0}
+--- !u!156049354 &222
+Grid:
+  m_GameObject: {fileID: 220}
+  m_CellSize: {x: 0.5, y: 0.5, z: 0}
+--- !u!1 &230
+GameObject:
+  m_Component:
+  - component: {fileID: 231}
+  - component: {fileID: 232}
+  - component: {fileID: 233}
+  m_Name: Ground
+--- !u!4 &231
+Transform:
+  m_GameObject: {fileID: 230}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 221}
+--- !u!1839735485 &232
+Tilemap:
+  m_GameObject: {fileID: 230}
+  m_Tiles:
+  - first: {x: 0, y: 0, z: 0}
+    second:
+      serializedVersion: 2
+      m_TileSpriteIndex: 0
+      m_TileColorIndex: 0
+  - first: {x: 3, y: -2, z: 0}
+    second:
+      serializedVersion: 2
+      m_TileSpriteIndex: 1
+      m_TileColorIndex: 0
+  m_TileSpriteArray:
+  - m_RefCount: 1
+    m_Data: {fileID: 777, guid: 22222222222222222222222222222222, type: 3}
+  - m_RefCount: 1
+    m_Data: {fileID: 0}
+  m_TileColorArray:
+  - m_RefCount: 2
+    m_Data: {r: 1, g: 1, b: 1, a: 0.5}
+  m_TileAnchor: {x: 0.5, y: 0.5, z: 0}
+--- !u!483693784 &233
+TilemapRenderer:
+  m_GameObject: {fileID: 230}
+  m_SortingLayerID: 424242
+  m_SortingOrder: -1
+--- !u!1 &240
+GameObject:
+  m_Component:
+  - component: {fileID: 241}
+  - component: {fileID: 242}
+  m_Name: Hill
+--- !u!4 &241
+Transform:
+  m_GameObject: {fileID: 240}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!114 &242
+MonoBehaviour:
+  m_GameObject: {fileID: 240}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: 99999999999999999999999999999999, type: 3}
+  m_IsOpenEnded: 0
+  m_Spline:
+    m_ControlPoints:
+    - position: {x: -1, y: 0, z: 0}
+      height: 1
+    - position: {x: 2.5, y: 1e-2, z: 0}
+--- !u!1 &300
+GameObject:
+  m_Component:
+  - component: {fileID: 301}
+  - component: {fileID: 302}
+  - component: {fileID: 303}
+  m_Name: Canvas
+--- !u!224 &301
+RectTransform:
+  m_GameObject: {fileID: 300}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 0, y: 0, z: 0}
+  m_Children:
+  - {fileID: 311}
+  - {fileID: 321}
+  m_Father: {fileID: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!223 &302
+Canvas:
+  m_GameObject: {fileID: 300}
+  m_RenderMode: 0
+--- !u!114 &303
+MonoBehaviour:
+  m_GameObject: {fileID: 300}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: 99999999999999999999999999999999, type: 3}
+  m_UiScaleMode: 1
+  m_ReferenceResolution: {x: 1280, y: 720}
+--- !u!1 &310
+GameObject:
+  m_Component:
+  - component: {fileID: 311}
+  - component: {fileID: 312}
+  m_Name: Title
+--- !u!224 &311
+RectTransform:
+  m_GameObject: {fileID: 310}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 301}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: -20}
+  m_SizeDelta: {x: -40, y: 60}
+  m_Pivot: {x: 0.5, y: 1}
+--- !u!114 &312
+MonoBehaviour:
+  m_GameObject: {fileID: 310}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, type: 3}
+  m_text: "<color=red>\u05E9\u05DC\u05D5\u05DD</color><br/>&nbsp;x < y
+    more"
+  m_fontColor: {r: 0, g: 0, b: 0, a: 1}
+  m_fontSize: 42
+  m_enableAutoSizing: 1
+  m_fontSizeMin: 0
+  m_textAlignment: 514
+  m_enableWordWrapping: 0
+--- !u!1 &320
+GameObject:
+  m_Component:
+  - component: {fileID: 321}
+  - component: {fileID: 322}
+  m_Name: Row
+--- !u!224 &321
+RectTransform:
+  m_GameObject: {fileID: 320}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children:
+  - {fileID: 331}
+  - {fileID: 341}
+  m_Father: {fileID: 301}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 400, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &322
+MonoBehaviour:
+  m_GameObject: {fileID: 320}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: 30649d3a9faa99c48a7b1166b86bf2a0, type: 3}
+  m_Padding:
+    m_Left: 10
+    m_Right: 10
+    m_Top: 5
+    m_Bottom: 5
+  m_ChildAlignment: 4
+  m_Spacing: 8
+  m_ChildControlWidth: 1
+  m_ChildControlHeight: 0
+  m_ChildForceExpandWidth: 1
+  m_ChildForceExpandHeight: 0
+--- !u!1 &330
+GameObject:
+  m_Component:
+  - component: {fileID: 331}
+  - component: {fileID: 332}
+  m_Name: Icon
+--- !u!224 &331
+RectTransform:
+  m_GameObject: {fileID: 330}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 321}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &332
+MonoBehaviour:
+  m_GameObject: {fileID: 330}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: 99999999999999999999999999999999, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 11111111111111111111111111111111, type: 3}
+  m_Type: 0
+  m_Color: {r: 1, g: 1, b: 1, a: 0.8}
+--- !u!1 &340
+GameObject:
+  m_Component:
+  - component: {fileID: 341}
+  - component: {fileID: 342}
+  m_Name: Old
+--- !u!224 &341
+RectTransform:
+  m_GameObject: {fileID: 340}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 321}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &342
+MonoBehaviour:
+  m_GameObject: {fileID: 340}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: 99999999999999999999999999999999, type: 3}
+  m_Text: OK
+  m_FontData:
+    m_FontSize: 18
+    m_Alignment: 5
+  m_Color: {r: 1, g: 0, b: 0, a: 1}
+--- !u!1 &400
+GameObject:
+  m_Component:
+  - component: {fileID: 401}
+  - component: {fileID: 402}
+  m_Name: Sign
+--- !u!224 &401
+RectTransform:
+  m_GameObject: {fileID: 400}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 5, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 20, y: 5}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &402
+MonoBehaviour:
+  m_GameObject: {fileID: 400}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, type: 3}
+  m_text: Exit
+  m_fontSize: 36
+  m_HorizontalAlignment: 4
+  m_VerticalAlignment: 256

@@ -1,0 +1,35 @@
+fileFormatVersion: 2
+guid: 22222222222222222222222222222222
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -555
+    second: walk_1
+  spritePixelsToUnits: 100
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: walk_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 16
+        height: 24.5
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      internalID: 777
+    - serializedVersion: 2
+      name: walk_1
+      rect:
+        serializedVersion: 2
+        x: 16
+        y: 0
+        width: 16
+        height: 24.5
+      alignment: 7
+      pivot: {x: 0.5, y: 0.5}
+      internalID: 0
+  fileIDToRecycleName:
+    21300002: walk_0

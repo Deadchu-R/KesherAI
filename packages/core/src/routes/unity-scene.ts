@@ -495,8 +495,9 @@ export async function queueUnityMoves(project: unknown, scene: unknown, moves: u
  * @param checkpoints - Keeps the files before a write.
  * @param kesherd - kesherd's answer of a read, when it is on.
  * @param kesherdFile - Sends a file from kesherd, when it is on.
+ * @param kesherdScene - kesherd's answer of one scene, with a longer time limit (a big project takes seconds).
  */
-export async function unitySceneRoutes(app: FastifyInstance, checkpoints?: GameCheckpoints, kesherd?: KesherdRead, kesherdFile?: KesherdSend): Promise<void> {
+export async function unitySceneRoutes(app: FastifyInstance, checkpoints?: GameCheckpoints, kesherd?: KesherdRead, kesherdFile?: KesherdSend, kesherdScene?: KesherdRead): Promise<void> {
   app.get<{ Querystring: { project?: string } }>("/api/unity/scenes", async (req, reply) => {
     try {
       return (await sendFromKesherd(kesherd, req.url, reply)) ?? (await unitySceneList(req.query.project));
@@ -508,7 +509,7 @@ export async function unitySceneRoutes(app: FastifyInstance, checkpoints?: GameC
 
   app.get<{ Querystring: { project?: string; scene?: string } }>("/api/unity/scene", async (req, reply) => {
     try {
-      return await unitySceneOf(req.query.project, req.query.scene);
+      return (await sendFromKesherd(kesherdScene, req.url, reply)) ?? (await unitySceneOf(req.query.project, req.query.scene));
     } catch (e) {
       const f = fail(e);
       return reply.code(f.code).send({ error: f.error });

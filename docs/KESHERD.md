@@ -336,7 +336,7 @@ A moved route answers JSON, or a file's bytes (`Response::file`: the path it has
 The app passes the bytes on as they arrive (`askKesherdBytes`, `kesherdSender`); its time limit is for the answer's
 start. What a route tells with `Host::event` rides back in `X-Kesher-Events` and reaches the app's `onEvent`; no route
 tells anything yet, and no `onEvent` is set.
-- Unity asset (K69): `GET /api/unity/asset` (`port/unity_scene.rs`).
+- Unity scene and asset (K69): `GET /api/unity/scene` and `/asset` (`port/unity_scene.rs`); one scene is read below.
 - Godot scene and asset (K70): `GET /api/godot/scene` and `/asset` (`port/godot_scene.rs`, with `readTscn`); scenes over
   16 MB, unusual paths and number spellings are declined.
 - A chat's files (K43): `GET /api/conversations/:id/files`, `/files/download` and `/files/preview` (`port/files.rs`).
@@ -344,6 +344,14 @@ tells anything yet, and no `onEvent` is set.
   text that is not UTF-8 and anything the app answers with an error are declined.
 - A plugin page's saved value (K92): `GET /api/plugins/:id/storage/:key` (`port/plugin_storage.rs`).
 Identity tests: `packages/core/src/kesherd-port-bytes.test.ts` and `kesherd-settings.test.ts` (with `KESHERD_BIN`).
+
+## Reading one Unity scene (K69)
+`GET /api/unity/scene` (`unity/`: `yaml.rs` is `unity-prefabs.ts`, `scene.rs` is `unity-scene.ts`, `project.rs` the
+reading half of `routes/unity-scene.ts`), with the app's limits and its two "not read in time" answers. kesherd keeps its
+own `.meta` index (a minute; packages once). The app gives this answer 40 s. Declined, so the app answers: every error,
+a link that leads out of the project or a `.meta` that is a link, U+2028 or U+2029, an infinite number, half a surrogate
+pair, a line of 128 MB, layouts more than 400 deep. The guests' and the project-assets' reads stay in the app. Identity:
+`packages/core/src/kesherd-port-unity.test.ts` and `cargo test` check the same golden project (`unity/golden/`).
 
 ## The built web files (`--web-dir`)
 With `--web-dir <full path>` (the built `apps/web`), `GET /web/<path>` answers a file of that folder; `/web/` is its
@@ -369,7 +377,7 @@ Read-only, asked only while `kesherd.enabled` is on, after the app's own checks 
 but a 200. Identity test: `packages/core/src/kesherd-port-reads.test.ts` (with `KESHERD_BIN`).
 - Phone logs (K88): `GET /api/phone/logs` and `/:name?as=json` (`port/phone_log.rs`); only this computer may ask, as before.
 - Pipelines (K90): `GET /api/pipelines` (the app adds the templates) and `/:id` (`port/pipelines.rs`). The list is declined when `localeCompare` order is not certain (names beyond ASCII letters, digits, spaces and Hebrew letters).
-- Scene lists (K69, K70): `GET /api/godot/scenes` and `/api/unity/scenes` (`port/scenes.rs`), only for a folder that is a project of that engine; links, caps and unusual paths are declined. Reading one Unity scene stays in the app (its `.meta` index and picture lookups have no Rust twin).
+- Scene lists (K69, K70): `GET /api/godot/scenes` and `/api/unity/scenes` (`port/scenes.rs`), only for a folder that is a project of that engine; links, caps and unusual paths are declined.
 - Unreal log and source (K70): `GET /api/unreal/log` and `/api/unreal/source/files`, `/file` (`port/unreal_files.rs`). The app first checks the project against the ones found on this computer; kesherd also wants a `.uproject` and reads nothing that leads out of the folder. Unreal levels ask the editor and stay.
 - Study goal and recording settings (K57): `GET /api/study/goal` and `/recordings` (`port/study_plan.rs`), with the same rule as the other study files. Week, next, progress and search depend on the clock and every course, and stay.
 
@@ -550,7 +558,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K66 | 6 | - | programs and install jobs (D5) |
 | K67 | 5 | - | running games (D5) |
 | K68 | 4 | - | build jobs (D5) |
-| K69 | 2.5 | - | reading one scene (`.meta` index and pictures); queued moves (D2) |
+| K69 | 1 | - | queued moves (D2) |
 | K70 | 1.5 | - | editor link (D5): levels, live Godot; scene writes (D2) |
 | K71 | 3 | - | LSP and jobs (D5) |
 | K72 | 5 | - | settings (D3), move jobs (D5) |
@@ -731,7 +739,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K66 | Unreal projects, scripts, CLI and install routes | M | 6 | Claude | port/unreal_projects.rs | routes/unreal.ts (projects, scripts, cli, create, open-editor, install, queue) | HTTP replay with a fake program: argv, env, stdin, answer | K30, K35 |
 | K67 | games, game helper and game inspector routes | M | 5 | Claude | port/games.rs | routes/games.ts, routes/game.ts, routes/game-inspector.ts; capture-bench.ts, game-console.ts, phone-frame.ts | HTTP replay: status, body, files; capture stays in TypeScript | K30 |
 | K68 | game source, web build and night build routes | M | 4 | Claude | port/game_source.rs | routes/game-source.ts, routes/game-web.ts, routes/night-builds.ts; game-backups.ts, night-build-runners.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
-| K69 | Unity scene routes (part built: the scene list and assets; left: one scene (prefab index, looks, their time limits) and moves) | M | 5 | Claude | port/unity_scene.rs | routes/unity-scene.ts; unity-prefabs.ts | HTTP replay: status, body, files | K30, K-G6 |
+| K69 | Unity scene routes (part built: the scene list, one scene and assets; left: moves) | M | 5 | Claude | port/unity_scene.rs | routes/unity-scene.ts; unity-prefabs.ts | HTTP replay: status, body, files | K30, K-G6 |
 | K70 | Godot scene, Unreal level, log and source routes (part built: the Godot scene list, scene and assets, the Unreal log and source reads) | M | 4 | Claude | port/godot_scene.rs | routes/godot-scene.ts, routes/godot.ts, routes/unreal-level.ts, routes/unreal-log.ts, routes/unreal-source.ts; tscn.ts | HTTP replay: status, body, files | K30 |
 | K71 | engine plugin conversion and C# language server routes | S | 3 | Claude | port/engine_conversion.rs | routes/engine-conversion.ts, routes/lsp.ts; lsp.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 

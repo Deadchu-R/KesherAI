@@ -72,6 +72,7 @@ pub mod state;
 mod store_files;
 pub mod store;
 pub mod tasks;
+mod unity;
 pub mod web_files;
 pub mod websocket;
 pub mod worktrees;
