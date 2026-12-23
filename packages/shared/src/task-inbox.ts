@@ -1593,7 +1593,7 @@ export interface InboxEta {
 }
 
 /** Where a Gemini research stands in the task lists: not sent yet, sent (or scheduled), report saved. */
-export type InboxResearchState = "waiting" | "running" | "done";
+export type InboxResearchState = "waiting" | "running" | "done" | "failed";
 
 /** One Gemini research prompt as a row of a task list. */
 export interface InboxResearchRow {
@@ -1604,6 +1604,8 @@ export interface InboxResearchRow {
   /** The title with its number first ("#12 topic"). */
   title: string;
   state: InboxResearchState;
+  /** For a failed row: why the last reading failed. */
+  failure?: string;
   deep: boolean;
   /** When the prompt was made (ms). */
   at: number;

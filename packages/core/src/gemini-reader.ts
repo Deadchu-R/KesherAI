@@ -149,6 +149,8 @@ export interface ResearchRequest {
   ref?: string;
   at: number;
   status: "asked" | "done";
+  /** The last reading of its chat failed (which chat, and why); cleared when that chat is read. */
+  readFail?: { chat: string; why: string };
   /** The saved result's file, once it is done. */
   file?: string;
   /** When its result came back (ms; the refill does not ask a topic done in the last 30 days again). */
@@ -2065,7 +2067,18 @@ export class GeminiReader {
     const row = this.seen.find((x) => x.id === c.id);
     if (row) row.why = why;
     this.d.log?.(`chat ${c.id}: ${why}`);
+    this.readState(c, why);
     return undefined;
+  }
+
+  /** Keeps why a prompt's chat was not read, for the task lists; without `why` the chat was read and that is over. */
+  private readState(c: GeminiChat, why?: string): void {
+    if (why === undefined) {
+      for (const r of Object.values(this.saved.requests)) if (r.readFail?.chat === c.id) delete r.readFail;
+      return;
+    }
+    const req = this.saved.requests[String(promptIdOf(this.saved.probed[c.id]?.as ?? c.title))];
+    if (req?.status === "asked") req.readFail = { chat: c.id, why };
   }
 
   private async needSignIn(): Promise<ReaderView> {
@@ -2203,8 +2216,12 @@ export class GeminiReader {
    */
   private async readChat(c: PickedChat, signal: AbortSignal, isPlan = false): Promise<string | "signed-out" | undefined> {
     const page = c.page ?? (await this.openChat(c, signal, c.sidebar));
-    if (!page) return undefined;
+    if (!page) {
+      if (!signal.aborted) this.readState(c, "not read (it did not load)");
+      return undefined;
+    }
     if (signedOut(page, parseChats(page))) return "signed-out";
+    this.readState(c);
     // Still being written (or a Deep Research run still researching): read again next run.
     if (notReadyYet(page)) return undefined;
     if (this.staleRead(c.id, page)) {
@@ -2491,7 +2508,7 @@ export class GeminiReader {
       // Where it ran: the chat with its saved report, else its newest chat.
       const mine = chats.filter((c) => c.reqId === r.id);
       const ran = mine.find((c) => c.file) ?? mine[mine.length - 1];
-      return { id: r.id, title: r.title, at: r.at, status: this.statusOf(r, chats), ...(r.ref ? { ref: r.ref } : {}), ...(r.doneAt ? { doneAt: r.doneAt } : {}), ...(r.deep ? { deep: true } : {}), ...(removed.has(r.id) ? { cancelled: true } : {}), ...(ran?.title ? { chat: ran.title } : {}), ...(ran?.file ? { report: ran.file } : {}) };
+      return { id: r.id, title: r.title, at: r.at, status: this.statusOf(r, chats), ...(r.readFail ? { readFail: r.readFail.why } : {}), ...(r.ref ? { ref: r.ref } : {}), ...(r.doneAt ? { doneAt: r.doneAt } : {}), ...(r.deep ? { deep: true } : {}), ...(removed.has(r.id) ? { cancelled: true } : {}), ...(ran?.title ? { chat: ran.title } : {}), ...(ran?.file ? { report: ran.file } : {}) };
     });
   }
 

@@ -15,6 +15,8 @@ export interface PromptInfo {
   at: number;
   doneAt?: number;
   status: PromptStatus;
+  /** Why the last reading of its chat failed (it is tried again on the next run). */
+  readFail?: string;
   deep?: boolean;
   /** Cancelled before it was sent: not listed. */
   cancelled?: boolean;
@@ -69,7 +71,8 @@ export function promptOnlyRows(prompts: readonly PromptInfo[], taskIds: Readonly
       id: `research-${p.id}`,
       n: p.id,
       title: numberedTitle(p.title.replace(/^KesherAI(?=#\d)/, ""), p.id),
-      state: p.status === "done" ? "done" : p.status === "not-sent" ? "waiting" : "running",
+      state: p.status === "done" ? "done" : p.readFail ? "failed" : p.status === "not-sent" ? "waiting" : "running",
+      ...(p.readFail && p.status !== "done" ? { failure: p.readFail.slice(0, 160) } : {}),
       deep: p.deep === true,
       at: p.at,
       ...(p.doneAt ? { doneAt: p.doneAt } : {}),

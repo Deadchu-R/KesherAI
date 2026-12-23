@@ -23,3 +23,8 @@ test("a row says which chat it ran in and names its report", () => {
   assert.equal(row!.chat, "KesherAI#1 topic");
   assert.equal(row!.report, "r-1");
 });
+
+test("a prompt whose chat could not be read is listed as failed, until its report is in", () => {
+  const rows = promptOnlyRows([p(1, "sent", { readFail: "not read (timeout)" }), p(2, "done", { readFail: "not read (timeout)" })], new Set());
+  assert.deepEqual(rows.map((r) => [r.state, r.failure]), [["failed", "not read (timeout)"], ["done", undefined]]);
+});

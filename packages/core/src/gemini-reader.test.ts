@@ -1028,6 +1028,23 @@ test("big pages: a chat whose read times out is skipped with its reason and the 
   }
 });
 
+test("a prompt whose chat fails to read keeps the reason until the chat is read", async () => {
+  const reads: Record<string, PageRead | undefined> = {};
+  const s = await setup(reads);
+  try {
+    const { id } = await s.reader.makePrompt({ topic: "watch approvals" });
+    const title = `KesherAI#${id} watch approvals`;
+    reads[GEMINI_HOME] = home(["big0001", title]);
+    await s.reader.runNow();
+    assert.match((await s.reader.promptRows())[0]!.readFail ?? "", /^not read/);
+    reads[`${GEMINI_HOME}/big0001`] = chatPage(title, `Findings. ${LONG}`);
+    await s.reader.runNow();
+    assert.equal((await s.reader.promptRows())[0]!.readFail, undefined);
+  } finally {
+    await rmRetry(s.root);
+  }
+});
+
 test("matcher version: a \"no match\" from an older matcher is opened once more; one from this matcher is not", async () => {
   const { MATCHER_VERSION } = await import("./gemini-reader.js");
   const reads: Record<string, PageRead | undefined> = { [GEMINI_HOME]: home(["seen001", "Seen A"], ["seen002", "Seen B"], ["seen003", "Seen C"], ["orch001", "AI Model Orchestration & Routing"]) };

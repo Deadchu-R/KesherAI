@@ -814,13 +814,14 @@ const RESEARCH_STATE: Record<InboxResearchRow["state"], { he: string; en: string
   waiting: { he: "ממתין", en: "Waiting", tone: "" },
   running: { he: "רץ", en: "Running", tone: "warn" },
   done: { he: "הסתיים", en: "Done", tone: "good" },
+  failed: { he: "הקריאה נכשלה", en: "Reading failed", tone: "bad" },
 };
 
 /** The Gemini researches that have no task of their own, with their number and state; each opens its Research tab. */
 function ResearchRows({ rows }: { rows: InboxResearchRow[] }) {
   if (!rows.length) return null;
-  // Running first, then waiting, then done; the newest first inside each.
-  const order = { running: 0, waiting: 1, done: 2 };
+  // Failed and running first, then waiting, then done; the newest first inside each.
+  const order = { failed: 0, running: 1, waiting: 2, done: 3 };
   return (
     <section className="card stack" aria-label={L("מחקרי Gemini", "Gemini research")}>
       <h3>🔬 {L("מחקרי Gemini", "Gemini research")} ({rows.length})</h3>
@@ -831,6 +832,7 @@ function ResearchRows({ rows }: { rows: InboxResearchRow[] }) {
           <span className={`tinbox-chip ${RESEARCH_STATE[r.state].tone}`}>{L(RESEARCH_STATE[r.state].he, RESEARCH_STATE[r.state].en)}</span>
           {r.report && <a className="button" href={`#/research/${encodeURIComponent(r.report)}`}>📚 {L("לדוח", "Report")}</a>}
           {r.chat && <span className="muted tinbox-ran" dir="auto" style={{ flexBasis: "100%", overflowWrap: "anywhere" }}>{L("רץ בצ'אט Gemini", "Ran in Gemini chat")}: <bdi>{r.chat}</bdi></span>}
+          {r.failure && <span className="muted tinbox-ran" dir="auto" style={{ flexBasis: "100%", overflowWrap: "anywhere" }}>{L("ינוסה שוב בקריאה הבאה", "Tried again on the next reading")}: <bdi>{r.failure}</bdi></span>}
         </div>
       ))}
     </section>
