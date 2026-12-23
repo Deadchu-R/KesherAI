@@ -12,6 +12,7 @@ mod prompt_text;
 pub mod routing;
 pub mod safety;
 pub mod shape;
+pub mod team;
 pub mod text;
 pub mod undo;
 pub mod usage;
