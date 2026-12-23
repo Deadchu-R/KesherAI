@@ -2,7 +2,7 @@
 //! order, new ones are refused while the computer is low on memory. `tests/engine_guard.rs` replays what the
 //! TypeScript writes. A state machine: the caller runs the jobs and calls [`HeavyGate::release`] when one ends. A job
 //! started from inside the running one needs no turn of its own. The job process queue, the routing, the program
-//! watch and the folder rules (heavy-jobs, heavy-route, heavy-app, heavy-folder) are not ported.
+//! watch and the folder rules are in `heavy_jobs.rs`, `heavy_route.rs`, `heavy_app.rs` and `heavy_folder.rs`.
 
 use std::collections::VecDeque;
 
