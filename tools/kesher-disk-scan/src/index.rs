@@ -152,7 +152,7 @@ impl Table {
         let old = self.size[no as usize];
         self.size[no as usize] = size;
         self.modified[no as usize] = modified;
-        size as i64 - old as i64
+        size.min(i64::MAX as u64) as i64 - old.min(i64::MAX as u64) as i64
     }
 
     /// Forgets a deleted record. @returns its size before.
@@ -227,7 +227,7 @@ impl Table {
                 agg.dir[ks] = i;
             } else {
                 let s = self.size[at];
-                agg.own[ps] += s;
+                agg.own[ps] = agg.own[ps].saturating_add(s);
                 agg.files[ps] += 1;
                 if s >= KEEP_FILE_BYTES {
                     if let Some(name) = self.names.get(&i) {
@@ -261,7 +261,7 @@ impl Table {
             let mut bytes = agg.own[s];
             let mut count = agg.files[s];
             for k in &ks {
-                bytes += k.b;
+                bytes = bytes.saturating_add(k.b);
                 count += k.c;
             }
             ks.retain(|k| k.b >= KEEP_FOLDER_BYTES);
@@ -520,5 +520,14 @@ mod tests {
                 t.remove(30);
             }
         }
+    }
+
+    #[test]
+    fn damaged_sizes_do_not_overflow() {
+        let mut t = sample();
+        t.add_record(30, &rec(17, "bad1", false, Some(u64::MAX)));
+        t.add_record(31, &rec(5, "bad2", false, Some(u64::MAX)));
+        assert_eq!(t.build("C:\\").0.b, u64::MAX);
+        t.set_size(30, 1, 0);
     }
 }

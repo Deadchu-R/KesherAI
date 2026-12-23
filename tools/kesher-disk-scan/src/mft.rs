@@ -80,7 +80,7 @@ pub fn parse_boot_sector(b: &[u8]) -> Option<BootSector> {
     let mft_lcn = u64_at(b, 0x30)?;
     let cpr = *b.get(0x40)? as i8;
     let record_size: u64 = if cpr > 0 { (cpr as u64).checked_mul(bytes_per_cluster)? } else { 1u64.checked_shl(-(cpr as i32) as u32)? };
-    if !bytes_per_sector.is_power_of_two() || bytes_per_sector < 256 || bytes_per_cluster == 0 || bytes_per_cluster > MAX_CLUSTER || !(256..=65536).contains(&record_size) {
+    if !bytes_per_sector.is_power_of_two() || bytes_per_sector < 256 || !bytes_per_cluster.is_power_of_two() || bytes_per_cluster > MAX_CLUSTER || !(256..=65536).contains(&record_size) {
         return None;
     }
     let record_size = record_size as u32;

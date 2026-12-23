@@ -309,4 +309,18 @@ mod tests {
         apply_changes(&mut t, &[ch(REASON_FILE_CREATE, "new.bin")], &mut New, &mut live);
         assert_eq!(live.growth.get(&6), Some(&(50 * MB as i64)));
     }
+
+    #[test]
+    fn a_cluster_size_that_is_not_a_power_of_two_is_refused() {
+        // 6 sectors per cluster: 3 KB clusters hold whole records, but a 4 MB read is not a whole number of them.
+        let mut img = vec![0u8; 8 * 3072];
+        img[3..11].copy_from_slice(b"NTFS    ");
+        img[0x0B..0x0D].copy_from_slice(&512u16.to_le_bytes());
+        img[0x0D] = 6;
+        img[0x30..0x38].copy_from_slice(&2u64.to_le_bytes());
+        img[0x40] = 0xF6;
+        let rec = record(1, 0, &[Attr::DataNonResident { first_vcn: 0, size: 64 * MB, runs: &[0x12, 0x00, 0x40, 0x02, 0x00] }]);
+        img[2 * 3072..2 * 3072 + 1024].copy_from_slice(&rec);
+        assert!(scan_volume(&mut Image(img)).is_err());
+    }
 }
