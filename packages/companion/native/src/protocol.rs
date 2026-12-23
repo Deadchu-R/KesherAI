@@ -115,7 +115,7 @@ pub fn entries(items: &[Item]) -> Vec<Entry> {
         }
         let id = i.id.as_deref().filter(|id| valid_id(id)).map(str::to_owned);
         let enabled = id.is_some() && !i.disabled;
-        out.push(Entry::Item { id, label: clip(&i.label, MAX_LABEL), enabled });
+        out.push(Entry::Item { id, label: one_line(&i.label, MAX_LABEL), enabled });
     }
     if out.last() == Some(&Entry::Separator) {
         out.pop();
@@ -136,7 +136,7 @@ pub fn clickable_ids(entries: &[Entry]) -> Vec<String> {
 
 /// The tooltip to show (cut so Windows does not refuse it).
 pub fn tooltip(text: &str) -> String {
-    let t = clip(text, MAX_TOOLTIP);
+    let t = one_line(text, MAX_TOOLTIP);
     if t.is_empty() { "Kesher Companion".to_owned() } else { t }
 }
 
@@ -167,8 +167,14 @@ pub fn circle_rgba(size: u32, rgb: [u8; 3]) -> Vec<u8> {
     out
 }
 
+/// [`clip`] for a menu line or tooltip: a line break becomes a space.
+fn one_line(text: &str, max: usize) -> String {
+    clip(&text.replace('\n', " "), max)
+}
+
 /// Cuts text to at most `max` characters (not bytes, so Hebrew is never split in the middle of a letter) and drops
-/// control characters (a line break would let a label look like two lines).
+/// control characters except the line breaks a
+/// balloon's text may have.
 fn clip(text: &str, max: usize) -> String {
     text.chars().filter(|c| !c.is_control() || *c == '\n').take(max).collect::<String>().trim().to_owned()
 }
@@ -252,5 +258,12 @@ mod tests {
         assert_eq!(alpha(0, 0), 0);
         assert_eq!(&px[(8 * 16 + 8) * 4..(8 * 16 + 8) * 4 + 3], &[0x2e, 0x9e, 0x5b]);
         assert_ne!(state_color(TrayState::Warn), state_color(TrayState::Off));
+    }
+
+    #[test]
+    fn a_menu_label_and_tooltip_stay_on_one_line() {
+        let e = entries(&[Item { id: Some("open".into()), label: "one\ntwo".into(), disabled: false, separator: false }]);
+        assert!(matches!(&e[0], Entry::Item { label, .. } if label == "one two"));
+        assert_eq!(tooltip("a\nb"), "a b");
     }
 }
