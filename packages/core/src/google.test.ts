@@ -37,7 +37,7 @@ async function fakeGoogle() {
       const parent = /'([^']+)' in parents/.exec(q)?.[1];
       const list = [...files.entries()]
         .filter(([, f]) => !f.trashed)
-        .filter(([, f]) => (parent ? f.parents?.includes(parent) : q.includes("mimeType") ? f.mimeType === "application/vnd.google-apps.folder" : true))
+        .filter(([, f]) => (parent ? (parent === "root" && !f.parents) || f.parents?.includes(parent) : q.includes("mimeType") ? f.mimeType === "application/vnd.google-apps.folder" : true))
         .map(([id, f]) => ({ id, name: f.name, appProperties: f.appProperties }));
       return json(200, { files: list });
     }
@@ -140,6 +140,29 @@ test("a reused or unknown sign-in state is refused", async () => {
     assert.match(cb.body, /expired/);
     const remote = await s.app.inject({ method: "POST", url: "/api/google/connect", remoteAddress: "192.168.1.9", headers: { authorization: `Bearer ${s.services.config.remote.token}` } });
     assert.equal(remote.statusCode, 403, "sign-in only from this computer");
+  } finally {
+    await s.close();
+    g.close();
+  }
+});
+
+test("the card's folder: create and use, pick a listed one, refuse an unknown id, back to the default", async () => {
+  const g = await fakeGoogle();
+  const s = await createKesherServer({ dataDir: await mkdtemp(join(tmpdir(), "kesher-gd-")), autodetect: false, pluginRoots: [], googleEndpoints: g.endpoints });
+  const put = (payload: object) => s.app.inject({ method: "PUT", url: "/api/google/folder", payload });
+  const chosen = async () => ((await s.app.inject({ method: "GET", url: "/api/google" })).json() as { folder: { id: string; name: string } | null }).folder;
+  try {
+    assert.equal((await put({ name: "x" })).statusCode, 409);
+    await s.app.inject({ method: "PUT", url: "/api/google/client", payload: { clientId: "cid" } });
+    await signIn(s);
+    assert.equal((await put({ name: "Shared" })).statusCode, 200);
+    const first = (await chosen())!;
+    assert.deepEqual([first.name, g.files.get(first.id)?.mimeType], ["Shared", "application/vnd.google-apps.folder"]);
+    await put({});
+    assert.equal(await chosen(), null);
+    assert.equal((await put({ id: first.id })).statusCode, 200);
+    assert.equal((await chosen())?.id, first.id);
+    assert.equal((await put({ id: "nope" })).statusCode, 400);
   } finally {
     await s.close();
     g.close();

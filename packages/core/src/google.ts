@@ -26,6 +26,8 @@ export interface GoogleConfig {
   name?: string;
   picture?: string;
   folderId?: string;
+  /** The folder chosen on the Google Drive card (saved files and design batches). */
+  saveFolder?: { id: string; name: string };
   lastSync?: string;
   lastError?: string;
   /** Extra services the user connected on top of Drive (granted scopes). */
@@ -213,6 +215,7 @@ export class GoogleDrive {
     delete this.config.name;
     delete this.config.picture;
     delete this.config.folderId;
+    delete this.config.saveFolder;
     delete this.config.lastSync;
     delete this.config.services;
     this.access = undefined;
@@ -297,6 +300,53 @@ export class GoogleDrive {
     const found = await this.call<{ files: Array<{ id: string; capabilities?: { canAddChildren?: boolean } }> }>(`${this.endpoints.api}/files?q=${q}&fields=files(id,capabilities(canAddChildren))&orderBy=createdTime`);
     const usable = found.files.find((f) => f.capabilities?.canAddChildren !== false);
     return usable ? usable.id : make();
+  }
+
+  /**
+   * The folders at the top of the user's Drive that KesherAI made or was given, so it can add files to them
+   * (drive.file). With "Gmail and Drive files" connected Google lists the user's other folders too: they are left out.
+   */
+  async listFolders(): Promise<Array<{ id: string; name: string }>> {
+    const q = encodeURIComponent(`mimeType='${FOLDER_MIME}' and 'root' in parents and trashed=false`);
+    const found = await this.call<{ files: Array<{ id: string; name: string; isAppAuthorized?: boolean; capabilities?: { canAddChildren?: boolean } }> }>(`${this.endpoints.api}/files?q=${q}&fields=files(id,name,isAppAuthorized,capabilities(canAddChildren))&orderBy=name&pageSize=100`);
+    return found.files.filter((f) => f.isAppAuthorized !== false && f.capabilities?.canAddChildren !== false).map(({ id, name }) => ({ id, name }));
+  }
+
+  /**
+   * Chooses the folder for saved files and design batches. Sync keeps its own `KesherAI` folder.
+   *
+   * @param pick - `id` of a listed folder, or `name` of one to use or make; neither goes back to the default.
+   * @returns The chosen folder, or undefined for the default.
+   * @throws When the id is not a listed folder.
+   */
+  async chooseFolder(pick: { id?: string; name?: string }): Promise<{ id: string; name: string } | undefined> {
+    const name = pick.name?.trim().slice(0, 100);
+    if (!pick.id && !name) delete this.config.saveFolder;
+    else {
+      const folders = await this.listFolders();
+      const found = folders.find((f) => (pick.id ? f.id === pick.id : f.name === name));
+      if (!found && pick.id) throw new Error("That folder is not one KesherAI can add files to.");
+      this.config.saveFolder = found ?? { id: await this.ensureFolder(name!, true), name: name! };
+    }
+    await this.save();
+    return this.config.saveFolder;
+  }
+
+  /**
+   * The chosen folder's id, checked to still be there (Drive takes uploads into a trashed folder without a word).
+   *
+   * @returns The id, or undefined when none was chosen.
+   * @throws When the chosen folder was deleted or moved to the trash.
+   */
+  async chosenFolder(): Promise<string | undefined> {
+    const chosen = this.config.saveFolder;
+    if (!chosen) return undefined;
+    const gone = `The chosen Drive folder "${chosen.name}" is gone. Choose it again in Settings › Google Drive.`;
+    const f = await this.call<{ trashed?: boolean }>(`${this.endpoints.api}/files/${encodeURIComponent(chosen.id)}?fields=trashed`).catch((err: Error) => {
+      throw /\b404\b/.test(err.message) ? new Error(gone) : err;
+    });
+    if (f?.trashed) throw new Error(gone);
+    return chosen.id;
   }
 
   /**

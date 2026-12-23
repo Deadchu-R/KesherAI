@@ -1,9 +1,47 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { t } from "../i18n";
+import { getLocale, he$, t } from "../i18n";
 import { LoadState } from "../ui/LoadState";
 
-interface GoogleStatus { configured: boolean; connected: boolean; email: string | null; lastSync: string | null; lastError: string | null; customClient: boolean }
+interface GoogleStatus { configured: boolean; connected: boolean; email: string | null; lastSync: string | null; lastError: string | null; customClient: boolean; folder?: { id: string; name: string } | null }
+
+const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
+
+/** Which Drive folder saved files and design batches go to: one KesherAI can add files to, or a new one. */
+function DriveFolderPick({ current, onChange }: { current: { id: string; name: string } | null; onChange: () => void }) {
+  const [folders, setFolders] = useState<Array<{ id: string; name: string }>>([]);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const load = () => void api<{ folders: Array<{ id: string; name: string }> }>("/api/google/folders").then((r) => { setFolders(r.folders); setError(""); }).catch((e: Error) => setError(e.message));
+  useEffect(load, []);
+  const choose = (body: { id?: string; name?: string }) => {
+    setBusy(true);
+    setError("");
+    void api("/api/google/folder", { method: "PUT", body })
+      .then(() => { setName(""); load(); onChange(); })
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setBusy(false));
+  };
+  const listed = current && !folders.some((f) => f.id === current.id) ? [current, ...folders] : folders;
+  return (
+    <div className="stack">
+      <label>
+        {L("תיקייה לקבצים ששומרים ולסבבי עיצוב", "Folder for saved files and design batches")}
+        <select value={current?.id ?? ""} disabled={busy} onChange={(e) => choose(e.target.value ? { id: e.target.value } : {})}>
+          <option value="">{L("ברירת המחדל של KesherAI", "KesherAI's default")}</option>
+          {listed.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+        </select>
+      </label>
+      <form className="row" style={{ flexWrap: "wrap" }} onSubmit={(e) => { e.preventDefault(); choose({ name }); }}>
+        <input dir="auto" value={name} maxLength={100} placeholder="KesherAI" aria-label={L("שם לתיקייה חדשה", "New folder name")} onChange={(e) => setName(e.target.value)} />
+        <button type="submit" disabled={busy || !name.trim()}>{L("צור ובחר", "Create and use")}</button>
+      </form>
+      <p className="muted small">{L("מוצגות רק תיקיות ש-KesherAI יצר. הסנכרון נשאר בתיקייה KesherAI.", "Only folders KesherAI made are listed. Sync stays in the KesherAI folder.")}</p>
+      {error && <p className="error">{error}</p>}
+    </div>
+  );
+}
 
 /** "Connect Google Drive": the folder the chats are mirrored to, with the app’s OAuth or your own client. */
 export function GoogleDriveSection() {
@@ -57,6 +95,7 @@ export function GoogleDriveSection() {
         <>
           <p>{t("driveConnected", { email: g.email ?? "" })}{g.lastSync ? ` · ${t("driveLastSync", { time: new Date(g.lastSync).toLocaleString() })}` : ""}</p>
           {g.lastError && <p className="error">{g.lastError}</p>}
+          <DriveFolderPick current={g.folder ?? null} onChange={load} />
           <div className="row">
             <button type="button" className="primary" onClick={() => void syncNow()}>{t("driveSyncNow")}</button>
             <button type="button" onClick={() => void api("/api/google/disconnect", { method: "POST" }).then(load)}>{t("driveDisconnect")}</button>

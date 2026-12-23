@@ -32,6 +32,8 @@ export async function googleRoutes(app: FastifyInstance, s: KesherServices): Pro
     lastError: s.config.google.lastError ?? null,
     /** True when the user entered their own OAuth client (rather than the project's). */
     customClient: !!s.config.google.clientId,
+    /** The chosen folder for saved files and design batches (absent: the default ones). */
+    folder: s.config.google.saveFolder ?? null,
     /** Gmail and Calendar, when connected. */
     services: s.config.google.services ?? [],
   }));
@@ -89,6 +91,27 @@ export async function googleRoutes(app: FastifyInstance, s: KesherServices): Pro
     }
   });
 
+  /** The Drive folders that can be chosen on the card. */
+  app.get("/api/google/folders", async (_req, reply) => {
+    if (!s.google.connected) return reply.code(409).send({ error: "Not connected to Google Drive" });
+    try {
+      return { folders: await s.google.listFolders() };
+    } catch (err) {
+      return reply.code(502).send({ error: (err as Error).message });
+    }
+  });
+
+  /** Chooses (`id`, or `name` to use or make) or clears (empty body) the folder for saved files and design batches. */
+  app.put<{ Body: { id?: unknown; name?: unknown } }>("/api/google/folder", async (req, reply) => {
+    if (!s.google.connected) return reply.code(409).send({ error: "Not connected to Google Drive" });
+    const { id, name } = req.body ?? {};
+    try {
+      return { folder: (await s.google.chooseFolder({ ...(typeof id === "string" ? { id } : {}), ...(typeof name === "string" ? { name } : {}) })) ?? null };
+    } catch (err) {
+      return reply.code(400).send({ error: (err as Error).message });
+    }
+  });
+
   app.post("/api/google/disconnect", async () => {
     await s.google.disconnect();
     return { connected: false };
@@ -96,8 +119,8 @@ export async function googleRoutes(app: FastifyInstance, s: KesherServices): Pro
 
   /**
    * "Save to Drive" under a file the chat made: `{ assetId }` (a picture, video or sound KesherAI made) or
-   * `{ conversationId, path }` (a file in that chat's folder, path inside it). Goes into a "KesherAI" folder at the top
-   * of the user's Drive; returns the link (it opens on the phone too). Only files KesherAI keeps can be sent, never
+   * `{ conversationId, path }` (a file in that chat's folder, path inside it). Goes into the folder chosen on the
+   * Google Drive card, else a "KesherAI" folder at the top of the user's Drive; returns the link (it opens on the phone too). Only files KesherAI keeps can be sent, never
    * any path on the computer.
    */
   app.post<{ Body: { assetId?: string; conversationId?: string; path?: string } }>("/api/google/save-file", async (req, reply) => {
@@ -122,12 +145,13 @@ export async function googleRoutes(app: FastifyInstance, s: KesherServices): Pro
       name = basename(file);
     }
     try {
-      let folder = await s.google.ensureFolder("KesherAI");
+      const chosen = await s.google.chosenFolder();
+      let folder = chosen ?? (await s.google.ensureFolder("KesherAI"));
       try {
         return { link: (await s.google.uploadFile(file, folder, undefined, name)).link };
       } catch (err) {
         // A folder the user made by hand may not take KesherAI's files (drive.file): make KesherAI's own of that name.
-        if (!/\b(403|404)\b/.test((err as Error).message)) throw err;
+        if (chosen || !/\b(403|404)\b/.test((err as Error).message)) throw err;
         folder = await s.google.ensureFolder("KesherAI", true);
         return { link: (await s.google.uploadFile(file, folder, undefined, name)).link };
       }

@@ -246,6 +246,8 @@ export const KesherConfigSchema = z.object({
       name: z.string().optional(),
       picture: z.string().optional(),
       folderId: z.string().optional(),
+      /** The folder the user chose on the Google Drive card for saved files and design batches. */
+      saveFolder: z.object({ id: z.string(), name: z.string() }).optional(),
       lastSync: z.string().optional(),
       lastError: z.string().optional(),
       services: z.array(z.enum(["gmail", "calendar", "drive", "sync"])).optional(),

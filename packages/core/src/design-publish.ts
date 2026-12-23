@@ -316,6 +316,8 @@ export interface DriveTarget {
   readonly connected: boolean;
   ensureFolder(name: string, fresh?: boolean, parent?: string): Promise<string>;
   uploadFile(path: string, folderId: string, onProgress?: undefined, name?: string): Promise<{ id: string; link: string; size: number }>;
+  /** The folder chosen on the Google Drive card (undefined: the top of the Drive). */
+  chosenFolder?(): Promise<string | undefined>;
 }
 
 /** What the optional Drive upload of a batch did (this run only; the whole batch is in the ledger, `design-drive-ledger.ts`). */
@@ -367,7 +369,7 @@ export async function uploadBatchToDrive(drive: DriveTarget, batch: { id: string
   };
   try {
     if (!ledger.batchFolder) {
-      const top = await drive.ensureFolder(DRIVE_TOP_FOLDER);
+      const top = await drive.ensureFolder(DRIVE_TOP_FOLDER, false, await drive.chosenFolder?.());
       ledger.batchFolder = await drive.ensureFolder(batch.id, true, top);
     }
     out.link = `https://drive.google.com/drive/folders/${ledger.batchFolder}`;
