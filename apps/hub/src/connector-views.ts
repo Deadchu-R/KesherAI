@@ -47,6 +47,7 @@ ol.steps{margin:0;padding-inline-start:20px;display:flex;flex-direction:column;g
 pre.pre{margin:0;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:9px;font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:200px;overflow:auto}
 .note{background:var(--c-wait-bg);color:var(--warn);border-radius:9px;padding:6px 10px;font-size:12.5px}
 button.danger{color:var(--bad)}
+@media (max-width:600px){button,select{min-height:44px}}
 `;
 
 /** The host bridge and helpers every view shares (plain ES2017, no template literals: this sits inside one). */
@@ -251,7 +252,7 @@ function render(sc){SC=sc;var u=sc.update||null;var wrap=h("main",{});
   if(u.error)card.appendChild(h("div",{"class":"bad",dir:"auto",text:T("שגיאת ההתקנה האחרונה: ","Last install error: ")+u.error}));
   if(u.checkError)card.appendChild(h("div",{"class":"mut",dir:"auto",text:T("הבדיקה: ","Check: ")+u.checkError}));
   wrap.appendChild(card);
-  if(u.newer&&(u.notes||[]).length){var list=h("ol",{"class":"steps"});u.notes.forEach(function(n){list.appendChild(h("li",{dir:"auto",text:n}))});
+  if(u.newer&&(u.notes||[]).length){var list=h("ol",{"class":"steps"});u.notes.forEach(function(n){list.appendChild(h("li",{},h("span",{dir:"auto",text:n})))});
    wrap.appendChild(h("div",{"class":"card"},h("div",{"class":"mut",text:T("מה חדש","What is new")}),list))}
   if(u.holding){var waits=h("div",{"class":"card"},h("div",{"class":"mut",text:T("העדכון מחכה ל-"+u.holding+" דברים שרצים","The update waits for what runs now: "+u.holding)}));
    (u.waits||[]).forEach(function(w){waits.appendChild(h("div",{dir:"auto",text:w.what+(w.why?" ("+w.why+")":"")}))});wrap.appendChild(waits)}

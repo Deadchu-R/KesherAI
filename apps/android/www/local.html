@@ -1667,9 +1667,9 @@
     const use = nanoUse();
     $("nanoWhen").value = use;
     const said = {
-      offline: T("Gemini Nano עונה רק כשהמחשב כבוי או לא זמין.", "Gemini Nano answers only when the computer is off or cannot be reached."),
-      always: T("Gemini Nano עונה תמיד.", "Gemini Nano always answers."),
-      off: T("Gemini Nano לא עונה אף פעם.", "Gemini Nano never answers."),
+      offline: T("המודל Gemini Nano עונה רק כשהמחשב כבוי או לא זמין.", "Gemini Nano answers only when the computer is off or cannot be reached."),
+      always: T("המודל Gemini Nano עונה תמיד.", "Gemini Nano always answers."),
+      off: T("המודל Gemini Nano לא עונה אף פעם.", "Gemini Nano never answers."),
     }[use];
     const note = (await nanoStatus()) === "ready" ? "" : ` ${T("כרגע הוא לא מוכן בטלפון הזה.", "It is not ready on this phone right now.")}`;
     const reply = said + note;

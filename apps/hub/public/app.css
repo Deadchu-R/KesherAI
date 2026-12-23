@@ -196,6 +196,7 @@ button.chip { cursor: pointer; min-height: 30px; }
   .grid4 { grid-template-columns: repeat(2, 1fr); }
   .acard { padding: 10px 12px; }
   .bottom-tabs .nt { font-size: 10.5px; }
+  .tc-prop .btn { min-height: 44px; }
 }
 /* Google Drive line of the Tasks tab, a task's device chip and the "last seen" agent snapshots (drive.ts). */
 .drive-line { flex-wrap: wrap; gap: 8px 10px; }

@@ -4,6 +4,7 @@ import { api } from "../api";
 import { desktop } from "../library";
 import { getLocale, he$ } from "../i18n";
 import { CodeView } from "../ide/CodeView";
+import { languageOf } from "../ide/languages";
 import { MediaView, fileUrl, useNear } from "../MediaView";
 import { RichText } from "../RichText";
 import { FilePreview, framed } from "./Attachments";
@@ -61,7 +62,9 @@ export function SentFileCard({ convId, card }: { convId: string; card: FileCardI
       {peek && "text" in peek && plan === "pdf-page" && <pre className="sent-file-text" dir="auto">{firstLines(firstPdfPage(text)).text}</pre>}
       {peek && "text" in peek && plan === "markdown" && <div className="sent-file-body sent-file-md" dir="auto"><RichText text={text.slice(0, 20_000)} /></div>}
       {peek && "html" in peek && plan === "html" && <iframe className="sent-file-frame" sandbox="" srcDoc={framed(peek.html)} title={card.name} />}
-      {shown && <CodeView className="sent-file-code" language={card.name} code={`${shown.text}${shown.more > 0 ? `\n… +${shown.more}` : ""}`} />}
+      {shown && (languageOf(card.name) === "plaintext"
+        ? <pre className="sent-file-text" dir="auto">{shown.text}{shown.more > 0 && `\n… +${shown.more}`}</pre>
+        : <CodeView className="sent-file-code" language={card.name} code={`${shown.text}${shown.more > 0 ? `\n… +${shown.more}` : ""}`} />)}
       <div className="sent-file-actions">
         <button type="button" onClick={() => (desktop()?.openPath ? void absolute().then((p) => desktop()!.openPath!(p)) : window.open(url, "_blank", "noopener"))}>{L("פתח", "Open")}</button>
         {desktop()?.openPath && <button type="button" onClick={() => void absolute().then((p) => desktop()!.openPath!(p.replace(/[\\/][^\\/]+$/, "")))}>{L("הצג בתיקייה", "Show in folder")}</button>}
