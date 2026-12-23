@@ -13,7 +13,7 @@ pub mod execute;
 pub mod external;
 pub mod fit;
 pub mod finish;
-mod js;
+pub(crate) mod js;
 pub mod output_filter;
 pub mod projection;
 pub mod prompt;
