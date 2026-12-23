@@ -404,7 +404,147 @@ x64, into `apps/desktop/kesherd/`, and `extraResources` in `apps/desktop/package
   still run on the glibc build.
 - **macOS:** the release has no macOS build now. The step has no system condition, so it also runs if one comes back.
 
-## What is left
+## What is left and what it needs
+Audit of 23.12 against the code: a row's mark now says it all. "(built)" and "(part built)" as below; **no mark: not
+built.** "Built" is mostly a library in `kesher-core` with its identity test, not yet used by the app. Open: 85
+rows, about 310 agent-hours. That does not fit before Friday 25.12: most of it waits for the state designs below,
+and D3 and D5 come before the routes that need them.
+
+**Crates** (crates.io metadata, 23.12; package counts from resolving each alone for Linux x64; "new" is beyond
+kesherd's `Cargo.lock`). None was added.
+
+| Crate | For | Crate file | Runtime packages (new) | Avoidable |
+|---|---|---|---|---|
+| `rustls` 0.23.49 + `aws-lc-rs` 1.20.0 + `rustls-platform-verifier` 0.7.1 | outbound HTTPS; `aws-lc-rs` also the hub's encryption (K23) | 381 + 272 + 59 kB (and the C library `aws-lc-sys`) | 13 (12); K22 measured +3.4 MB | Yes while HTTPS stays in TypeScript. Not for K23/K24 in Rust: never hand-write TLS or ciphers |
+| `getrandom` 0.4.4 | tokens and ids (K45, K88) | 49 kB | 3 (1) | Yes: `/dev/urandom` with std, `BCryptGenRandom` declared by hand on Windows |
+| `zip` 9.10.1 | K51, K123, parts of K43 and K92 | 260 kB | 23 (15) | Yes: `gzip.rs` already has deflate and inflate; a zip directory reader is about 150 lines |
+| `image` 0.25.10 (png, jpeg, webp) | K79 | 297 kB | 19 (17); `png` alone 9 (7) | Yes: leave resizing in TypeScript (`sharp`). Same pixels as `sharp` cannot be expected |
+| `ureq` 3.6.0 (instead of a hand-written HTTPS client) | with TLS | 187 kB | 26 (24) | Yes |
+| `tungstenite` 0.30.0 | hub WebSocket | 70 kB | 27 (18) | Yes: extend `websocket.rs` |
+| `serde_json` 1.0.157 | shorter JSON code | 157 kB | 5 (3) | Yes: `json.rs` does it |
+
+So the only approval the port really needs is the TLS set, and only when HTTPS has to work without Node.
+
+**Designs that let state move** (the "Needs" column):
+- **D2, one owner per store:** kesherd takes a store's reads and writes together; the app calls it and keeps no cached
+  copy. Two writers of one file is what this prevents.
+- **D3, settings:** one owner for the settings file. First step: kesherd reads it and answers a change as a patch that
+  the app applies and saves. Later the file moves.
+- **D4, state in the request:** as `/v1/line-order` does: the app sends what it holds, kesherd computes and answers.
+- **D5, the runtime moves:** running chats, jobs, programs and sessions start and live in kesherd (K104 for tasks,
+  `agent/run.rs` for chats), and the app subscribes on `/v1/socket`. A route of live state moves with its runtime.
+- **D6, the app's asking side:** `kesherd-port.ts` passes bytes and events, not only JSON text. A change in the app only.
+
+**Proposed order** (agent-hours of the rows):
+1. No crate, no state: K20, K124, K125, K146, K51, K123, K93, the tray and Windows clippy of K26, the capture defect (about 20 h).
+2. D6, then K69, K70, K43 (about 12 h with D6).
+3. D2 for files that are only stored: K49, K50, K52 to K58 (about 35 h).
+4. D3 (about 6 h), then K41, K72, K73, K82.
+5. K10 and K104 (the task runtime), then K97 to K99.
+6. D5 for programs and jobs: K61 to K68, K71, K74 to K78, K80, K81, K84 to K86, K101.
+7. D5 for chats: K36 to K40, K46 to K48, K91.
+8. After Roee's yes to the TLS set: K23, K24, K42, K59, K60, K94 to K96.
+
+| Item | Hours left | Crate | Needs |
+|---|---|---|---|
+| K10 | 3 | - | owner of task-inbox.json (D2) |
+| K20 | 2 | - | - |
+| K23 | 6 | TLS+crypto | hub state (D5) |
+| K24 | 6 | TLS | runtime (D5) |
+| K26 | 1 | - | tray and Windows clippy run on Windows |
+| K36 | 5 | - | settings (D3), live chats (D5) |
+| K37 | 6 | - | live chats (D5) |
+| K38 | 6 | - | running turns and approvals (D5) |
+| K39 | 5 | - | live chats (D5) |
+| K40 | 2.5 | - | import: live chats (D5) |
+| K41 | 5 | - | settings (D3) |
+| K42 | 6 | TLS (update check) | jobs (D5) |
+| K43 | 4 | - (zip avoidable) | bytes answer (D6) |
+| K44 | 3 | - | live rooms and locks (D5) |
+| K45 | 5 | randomness (avoidable) | guest sessions (D5) |
+| K46 | 4 | - | running helpers and commands (D5) |
+| K47 | 3 | TLS for cloud models | model turn (D5) |
+| K48 | 4 | TLS for cloud models | model turn (D5) |
+| K49 | 2.5 | - | writes: one owner (D2), open-editor events (D6) |
+| K50 | 2 | - | writes: one owner (D2) |
+| K51 | 2 | - (zip avoidable) | - |
+| K52 | 4 | - | one owner (D2); speech is a program |
+| K53 | 3 | - | one owner (D2) |
+| K54 | 4 | -; catalog stays TS | one owner (D2) |
+| K55 | 6 | - | one owner (D2) |
+| K56 | 6 | - | one owner (D2), model turn (D5) |
+| K57 | 3 | - | one owner (D2), settings (D3) |
+| K58 | 4 | - | one owner (D2), programs (D5) |
+| K59 | 4 | TLS (Moodle) | live quiz and timers in memory (D5) |
+| K60 | 2 | TLS | settings (D3) |
+| K61 | 6 | TLS for downloads | running engines (D5) |
+| K62 | 5 | TLS for downloads | running engines (D5) |
+| K63 | 5 | TLS | running engines (D5) |
+| K64 | 6 | - | editor link and queue (D5) |
+| K65 | 4 | - | editor link, programs (D5) |
+| K66 | 6 | - | programs and install jobs (D5) |
+| K67 | 5 | - | running games (D5) |
+| K68 | 4 | - | build jobs (D5) |
+| K69 | 3.5 | - | bytes answer (D6); `.meta` pictures |
+| K70 | 3 | - | bytes answer (D6); `tscn.ts` has no Rust twin |
+| K71 | 3 | - | LSP and jobs (D5) |
+| K72 | 5 | - | settings (D3), move jobs (D5) |
+| K73 | 3 | - | settings (D3), programs (D5) |
+| K74 | 5 | - (transfer stays TS) | download list in memory (D5) |
+| K75 | 4 | - | install jobs (D5) |
+| K76 | 3 | - | ComfyUI jobs (D5) |
+| K77 | 3 | - (cloud STT stays TS) | voice programs (D5) |
+| K78 | 4 | - | programs (D5) |
+| K79 | 2 | image codecs | - |
+| K101 | 1.5 | - | training jobs (D5) |
+| K80 | 5 | - | scan jobs (D5); file parts can go now |
+| K81 | 5 | - | programs, settings (D3) |
+| K82 | 5 | - | settings (D3), restart the app |
+| K83 | 6 | - | capture and input stay in the app (D4) |
+| K84 | 5 | - | browser session (D5) |
+| K85 | 3 | - | terminal sessions (D5) |
+| K86 | 3 | - | control session (D5) |
+| K87 | 3 | - | reset restarts the app (D4) |
+| K88 | 3 | randomness (avoidable) | pairing codes in memory (D5) |
+| K89 | 3 | -; push stays TS | notifier in memory (D5) |
+| K90 | 2 | - | schedules and runs (D5) |
+| K91 | 4 | - | model and tool runtime (D5) |
+| K92 | 3 | - (zip and HTTPS stay TS) | plugin registry, settings (D3) |
+| K93 | 4 | -; GitHub calls stay TS | - |
+| K94 | 4 | TLS | OAuth state (D5) |
+| K95 | 3 | TLS | bots and hub links (D5) |
+| K96 | 3 | TLS | settings (D3) |
+| K97 | 6 | - | task inbox owner (D2) |
+| K98 | 5 | - | dispatcher (D5) |
+| K99 | 3 | - | self work, one list (D2, D5) |
+| K100 | 3 | - | log sources in memory (D4) |
+| K104 | 6 | - | K10 store (D2) |
+| K123 | 5 | - (zip avoidable) | - |
+| K124 | 1.5 | - | - |
+| K125 | 1 | - (download errors stay TS) | - |
+| K129 | 2.5 | TLS (other computer) | process and card readers (D5) |
+| K130 | 1 | TLS (downloads) | - |
+| K131 | 1 | TLS (downloads, cloud words) | Kokoro stays in the app |
+| K133 | 1 | TLS (downloads) | - |
+| K136 | 1 | TLS (downloads) | download jobs (D5) |
+| K137 | 2.5 | - | visual graph copies and sync; live window |
+| K139 | 1.5 | - | unity-fast.ts |
+| K141 | 2 | - | play; shared graph operations |
+| K143 | 2.5 | - | status, compile, Python, package, plugins, Niagara |
+| K146 | 1 | - | wire `uasset` into the index (K-G5 is built) |
+
+**Found in the reviews (K28), not changed:**
+- `native/remote-capture/node/src/win.rs`, `grab`: after `ACCESS_LOST` the output is duplicated again without comparing
+  its size with the textures made at `start`. After a resolution or rotation change `CopyResource` then gets two sizes,
+  which D3D11 ignores, so the picture would stay frozen. Fix: keep the duplication's width, height and rotation, and
+  return an error when they differ (the session then stops and the next `open` starts again). Read in the code, not run:
+  there is no Windows here.
+- The tray reads its input line with no limit before the 64 KiB check. Its only writer is the Companion that started
+  it, so it was left as it is.
+- K-G6: on a scene with Windows line ends the TypeScript loses object names (`yamlScalar` does not match a line that
+  ends in `\r`), and Rust keeps them.
+
+### Older notes on what is left
 1. More in the saved state, as areas move into kesherd (now the launcher's totals and the task line). The executors'
    "Queue" lines stay in memory on purpose: a restart empties them, so nothing starts without a fresh tap.
 2. A check on a real installer: `resources/kesherd/` is there and the setting starts it (Windows and Linux), and on Windows an update
@@ -426,7 +566,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K7 | Storage | history writes and deletions (change numbers, tombstones) (built) | M | 5 | Claude | K31 |
 | K8 | Storage | the chat list read from the chat files (built) | M | 5 | GhostCLI | K25, K31 |
 | K9 | Storage | chat file writes (atomic, gzipped, same format) (built) | M | 5 | Claude | K31 |
-| K10 | Tasks | task queue and saved state in kesherd (being built) | M | 6 | Claude | - |
+| K10 | Tasks | task queue and saved state in kesherd (part built: the launcher's totals, the line order, the queue decisions and the store's interface) | M | 6 | Claude | - |
 | K11 | Tasks | task time arithmetic (task-eta.ts, inbox-delta.ts) as a kesher-core module (built) | S | 3 | GhostCLI | - |
 | K12 | Tasks | queue and policy decisions (inbox-queue.ts, inbox-policy.ts) (built) | M | 6 | Claude | K29 |
 | K13 | Tasks | the process runner for task executors (built) | M | 6 | Claude | K29 |
@@ -436,15 +576,15 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K17 | Agent | command parsing and permission rules (command-parse.ts, permissions.ts, desktop-risk.ts) (built) | M | 6 | Claude | - |
 | K18 | Agent | run_command through kesherd's terminal host (built) | M | 6 | Claude | K31 |
 | K19 | Engines | log pattern grouping (log-reader.ts) as a kesher-core module (built) | M | 4 | GhostCLI | K-G7 |
-| K20 | Engines | endpoints and TypeScript fallback for the Rust parsers | S | 3 | GhostCLI | K30, K-G5, K-G6, K-G7 |
+| K20 | Engines | endpoints and TypeScript fallback for the Rust parsers (part built: the log patterns endpoint and its fallback) | S | 3 | GhostCLI | K30, K-G5, K-G6, K-G7 |
 | K21 | Engines | supervision of the local model servers with the launcher (built) | M | 6 | Claude | K29 |
 | K22 | Hub links | list the new crates the port needs (TLS, crypto, randomness, zip, images, WebSocket client) (built) | S | 2 | Claude | - |
 | K23 | Hub links | hub client framing and end-to-end encryption (waits for crates) | M | 6 | Claude | K22, K3 |
 | K24 | Hub links | provider streaming over HTTPS (keys stay protected) (waits for crates) | M | 6 | Claude | K22, K33 |
 | K25 | Server | the next measured hot spot (read-only search and scan) into kesherd (built) | M | 5 | Claude | - |
-| K26 | Other crates | tests and clippy hardening of disk-scan, the Companion tray and remote capture (being built) | M | 4 | Claude | - |
-| K27 | Other crates | review the disk scanner's unsafe Windows calls and MFT parsing of bad input (reviewed 23.12: the calls in `win.rs` and the record, run, boot sector and journal parsing; no defect found) | S | 3 | Claude | K26 |
-| K28 | Other crates | review the capture binding's unsafe code and the tray's protocol input | S | 3 | Claude | K26 |
+| K26 | Other crates | tests and clippy hardening of disk-scan, the Companion tray and remote capture (part built: disk-scan tests and clippy, tray tests, capture tests and clippy) | M | 4 | Claude | - |
+| K27 | Other crates | review the disk scanner's unsafe Windows calls and MFT parsing of bad input (built: reviewed 23.12; the calls in `win.rs` and the record, run, boot sector and journal parsing; no defect found) | S | 3 | Claude | K26 |
+| K28 | Other crates | review the capture binding's unsafe code and the tray's protocol input (built: reviewed 23.12; one defect in the Windows capture, under "What is left") | S | 3 | Claude | K26 |
 | K-G1 | Checks | tests for the gzip reader (r-20261223-66) (built) | S | 1.5 | GhostCLI | - |
 | K-G2 | Checks | tests for the WebSocket frames (r-20261223-67) (built) | S | 1.5 | GhostCLI | - |
 | K-G3 | Checks | tests for the HTTP request head parser (r-20261223-68) (built) | S | 1.5 | GhostCLI | - |
@@ -457,27 +597,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 #### The second split: routes, agent loop, engines, providers
 129 more items (K29 to K157), about 562 agent-hours (Claude 406, GhostCLI and Codex 156).
 
-**Built so far (23.12).** A row's What column ends in "(built)" or "(part built)"; a row without either is not
-built or was not checked. "Built" means the Rust library is in `kesher-core`; most of it is not yet connected, and
-starting programs, downloads and sending with keys often stays in TypeScript. Part built, and what is left:
-
-- K129: running the heavy jobs (their worker is TypeScript), the processes and card readers, heavy-route's requests to the other computer.
-- K133: downloads.
-- K130: the downloads. K131: the whisper server, the cloud word list and the downloads (Kokoro stays in the app).
-- K136: the download job list.
-- K137: Unity's saved graph copies, offline change queue and sync, status, installs, the live window.
-- K139: unity-fast.
-- K141: play; putting the waiting changes on a saved graph (the shared graph operations, passed in by the caller).
-- K143: status, compile, Python, open, package, plugins and porting, the Niagara tools, the material approval preview.
-- K146: an Unreal asset's class and users in the index (package headers); nothing else.
-- K-G5 and K-G6 are built: golden identity tests, and placed prefabs are expanded from their files (`games/unity_prefabs.rs`). One known difference, on a scene with Windows line ends: the TypeScript loses object names (`yamlScalar` does not match a line that ends in `\r`) and Rust keeps them.
-
-**K69 to K101, what is not moved (23.12).** K79, K88, K94, K95 and K96 wait for a crate. The other items without a
-"built" mark are still open, and not every route in them was read. Many of those read answer from state the app holds in
-memory (the settings, running chats, jobs and programs), which kesherd cannot see. Of what reads files, the scene
-lists, the Unreal log and source, the pipelines and the phone logs have moved; reading one Godot or Unity scene (and its
-files) has not: `tscn.ts` has no Rust twin, and pictures and models are
-bytes, which the app's asking side (JSON text only) does not pass on.
+**Marks and what is left:** "What is left and what it needs", above (audited 23.12).
 
 **Where the files go** (all under `apps/kesherd/crates/kesher-core/src/`): `port/` routes, `store/`, `tasks/`,
 `agent/`, `providers/`, `engines/`, `games/`, `appauth/`, `net/`. K30 creates these folders with a `build.rs` that lists
@@ -511,7 +631,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K37 | chat create, read, update, delete and cleanup routes | M | 6 | Claude | port/library_chats.rs | routes/library.ts (/api/conversations, /api/conversations/:id, cleanup, activity, peek, resume) | HTTP replay: status, body, files | K30, K31 |
 | K38 | chat queue, messages, side chat and approvals routes | M | 6 | Claude | port/library_turns.rs | routes/library.ts (queue, messages, side, approvals, answers, regenerate, retry, stop) | HTTP replay with a recorded model: same SSE events | K30, K31, K32 |
 | K39 | chat undo, checkpoints, branch, context, goal and access routes | M | 5 | Claude | port/library_history_ops.rs | routes/library.ts (undo, runs/:run, checkpoints, branch, compact, context, goal, access, export) | HTTP replay: status, body, files | K30, K31 |
-| K40 | chat search and chat import routes | M | 5 | Claude | port/library_import.rs | routes/library.ts (/api/search, /api/import/*); import-session.ts | HTTP replay: status, body, files | K30, K31 |
+| K40 | chat search and chat import routes (part built: the search across chats) | M | 5 | Claude | port/library_import.rs | routes/library.ts (/api/search, /api/import/*); import-session.ts | HTTP replay: status, body, files | K30, K31 |
 | K41 | permissions, web filter, model team, router and effort settings routes | M | 5 | Claude | port/library_prefs.rs | routes/library.ts (/api/permissions*, web-filter, model-team, model-router, light-jobs, debate, effort, chat-bar, settings) | HTTP replay: status, body, files | K30 |
 | K42 | update and version routes | M | 6 | Claude | port/library_updates.rs | routes/library.ts (/api/version, /api/updates*, /api/jobs, quick-install) | HTTP replay: status, body, files | K30 |
 | K43 | files of a chat: list, read and write routes | M | 4 | Claude | port/files.rs | routes/files.ts, routes/editor-upload.ts; editor-upload.ts | HTTP replay: status, body, files; images and zip stay in TypeScript | K30 |
@@ -639,8 +759,8 @@ in its own place (a file and its fixtures) and no shared file.
 #### Engines
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
-| K124 | llama.cpp arguments, presets and load settings (built) | M | 5 | GhostCLI/Codex | engines/llama_args.rs | llamacpp.ts (arguments, presets) | golden: same argv | K29 |
-| K125 | llama.cpp health, status, logs and errors (built) | M | 4 | GhostCLI/Codex | engines/llama_status.rs | llamacpp.ts (status, log parsing) | golden on synthetic logs | K29 |
+| K124 | llama.cpp arguments, presets and load settings (part built: the arguments, not the MoE offload plan) | M | 5 | GhostCLI/Codex | engines/llama_args.rs | llamacpp.ts (arguments, presets) | golden: same argv | K29 |
+| K125 | llama.cpp health, status, logs and errors (part built: the log reading, not the status and errors) | M | 4 | GhostCLI/Codex | engines/llama_status.rs | llamacpp.ts (status, log parsing) | golden on synthetic logs | K29 |
 | K126 | GGUF header and model folder scan (built) | M | 4 | GhostCLI/Codex | engines/gguf.rs | gguf.ts, gguf-scan.ts, model-scan.ts | same result on made-up model files | - |
 | K127 | graphics card list and watch (built) | M | 4 | Claude | engines/gpus.rs | gpus.ts, gpu-watch.ts | fake nvidia-smi: same list | K29 |
 | K128 | graphics card guard (stops programs) (built) | M | 6 | Claude | engines/gpu_guard.rs | gpu-guard.ts | fake programs: same decisions | K29 |
@@ -682,10 +802,6 @@ in its own place (a file and its fixtures) and no shared file.
 | K156 | local engine and ComfyUI providers (built) | M | 4 | GhostCLI/Codex | providers/local.rs | local-engine.ts, comfyui.ts, comfy-progress.ts | fake server: same requests and events | K33, K35 |
 | K157 | batch APIs and Gemini grounding (payloads only) (built) | M | 4 | GhostCLI/Codex | providers/batch.rs | batch.ts, batch-anthropic.ts, batch-gemini.ts, gemini-grounding.ts | golden: same payloads and parsed results | K33 |
 
-**What can start now** (no dependency): K4, K10, K11, K15, K16, K17, K22, K25, K26, K-G1, K-G2, K-G3, K-G4, K-G5, K-G6, K-G7, K-G8, K29, K30, K31, K32, K33, K34, K126. After K30 (3 h) most route and game engine items
-are open, after K32 the agent items, after K33 the provider items, after K29 the task and engine items.
-K10 and K26 are being built.
-
 **What cannot run in parallel:**
 - K2 is done: endpoints can be added at once ("Adding an endpoint"). Only the generated `rpc-v1.json` and `kesherd-rpc.ts` are still shared; after a merge they are regenerated, not merged by hand. K-G4 is covered by `every_endpoint_is_in_the_contract_and_guarded` (`routing.rs`). A branch that added an endpoint the old way moves it to the two files when it merges. K30's folders register through the same `build.rs`.
 - The longest chain without a crate is K29, K12, K104 (14 hours).
@@ -694,8 +810,8 @@ K10 and K26 are being built.
   only read it; the switch from the TypeScript handler to kesherd is a later edit, one file at a time.
 
 **Blocked by the dependency rule:** none of the approved crates (`portable-pty`, `ignore`, `grep-searcher`,
-`grep-regex`, `rusqlite`) does TLS, encryption, OS randomness, zip or image codecs. The items marked
-"waits for a crate" (and K23, K24) are 👤 in the work list; K22 lists what is needed; nothing is added without Roee.
+`grep-regex`, `rusqlite`) does TLS, encryption, OS randomness or image codecs (which of these can be done without one:
+"What is left and what it needs"). The items marked "waits for a crate" (and K23, K24) are 👤 in the work list; K22 lists what is needed; nothing is added without Roee.
 JSON is written by hand in std (K30); `serde_json` would shorten many items but is not assumed.
 
 **Still not split:** the rest of the domain modules of `packages/core` that no row names (about 219,000 lines without
