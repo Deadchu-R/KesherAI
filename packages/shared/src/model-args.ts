@@ -34,6 +34,7 @@ const FLAGS: Array<{ names: string[]; value: boolean }> = [
   { names: ["-ctv", "--cache-type-v"], value: true },
   { names: ["-fa", "--flash-attn"], value: true },
   { names: ["-ncmoe", "--n-cpu-moe"], value: true },
+  { names: ["--moe-cache-mib"], value: true },
   { names: ["-ot", "--override-tensor"], value: true },
   { names: ["-sm", "--split-mode"], value: true },
   { names: ["-ts", "--tensor-split"], value: true },

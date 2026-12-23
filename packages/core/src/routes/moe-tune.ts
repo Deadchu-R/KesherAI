@@ -18,7 +18,7 @@ import { availableParallelism } from "node:os";
 import { open, stat } from "node:fs/promises";
 import { basename } from "node:path";
 import type { FastifyInstance } from "fastify";
-import { checkLoadSettings, isMoeHeader, markMoeCatalog, parseSpecSupport, planMoeOffload, readGgufMoeHeader, type GgufMoeHeader, type ModelLoadSettings, type MoeMachine, type MoeOffloadPlan } from "@kesher/shared";
+import { checkLoadSettings, isMoeHeader, markMoeCatalog, parseSpecSupport, planMoeOffload, readGgufMoeHeader, supportsMoeCache, type GgufMoeHeader, type ModelLoadSettings, type MoeMachine, type MoeOffloadPlan } from "@kesher/shared";
 import { detectHardwareCached } from "@kesher/downloads";
 import type { KesherServices } from "../services.js";
 import { gameBlockedMessage } from "../game-signal.js";
@@ -126,6 +126,11 @@ export async function moeTuneRoutes(app: FastifyInstance, s: KesherServices, dep
   const build = () => s.engine.status().version ?? "unknown";
 
   /** Saves settings for a file, keeping its sampling choice. */
+  const withoutMoeCache = (st: ModelLoadSettings): ModelLoadSettings => {
+    const at = st.extra?.indexOf("--moe-cache-mib") ?? -1;
+    return at < 0 ? st : { ...st, extra: st.extra!.filter((_, i) => i !== at && i !== at + 1) };
+  };
+
   const saveSettings = async (name: string, plan: MoeOffloadPlan["settings"], nCpuMoe?: number): Promise<ModelLoadSettings | string> => {
     const old = s.config.engines.modelSettings[name];
     const next: ModelLoadSettings = { ...plan, ...(nCpuMoe !== undefined ? { cpuMoe: nCpuMoe } : {}), ...(old?.samplingOff ? { samplingOff: true } : {}) };
@@ -169,7 +174,8 @@ export async function moeTuneRoutes(app: FastifyInstance, s: KesherServices, dep
         if (out.stoppedEarly) r.gameStopped = true;
         r.status = "done";
         if (plan && out.best) {
-          const saved = await saveSettings(name, plan.settings, out.best.nCpuMoe);
+          // The expert cache was sized for the planned split; another measured split has another free space.
+          const saved = await saveSettings(name, out.best.nCpuMoe === plan.nCpuMoe ? plan.settings : withoutMoeCache(plan.settings), out.best.nCpuMoe);
           if (typeof saved !== "string") {
             s.config.engines.moeTunings[name] = { at: new Date().toISOString(), build: build(), nCpuMoe: out.best.nCpuMoe, source: "sweep", ...(out.best.tg ? { tg: out.best.tg } : {}), ...(out.best.pp ? { pp: out.best.pp } : {}), fits: plan.fits, rows: out.rows, reason: plan.reason };
             await s.saveConfig();
@@ -249,7 +255,8 @@ export async function moeTuneRoutes(app: FastifyInstance, s: KesherServices, dep
     if (!head?.ok) return reply.code(400).send({ error: "The model file's header could not be read.", reason: head?.error ?? "unreadable" });
     if (!isMoeHeader(head.header)) return reply.code(400).send({ error: "This model is not a mixture-of-experts model; there is nothing to tune.", dense: true });
     const ctx = Number.isInteger(req.body?.ctx) && req.body!.ctx! >= 512 ? req.body!.ctx! : undefined;
-    const plan = planMoeOffload(head.header, await machine(), ctx ? { ctx } : {});
+    const help = await Promise.resolve().then(deps.help ?? (() => s.engine.serverHelp())).catch(() => "");
+    const plan = planMoeOffload(head.header, await machine(), { ...(ctx ? { ctx } : {}), ...(supportsMoeCache(help) ? { moeCache: true } : {}) });
     const name = basename(path);
     const saved = await saveSettings(name, plan.settings);
     if (typeof saved === "string") return reply.code(400).send({ error: saved });

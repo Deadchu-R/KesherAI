@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { GgufMoeHeader } from "./gguf-moe.js";
 import { checkLoadSettings } from "./model-args.js";
-import { detectHardwareProfile, planMoeOffload, type MoeMachine } from "./moe-offload.js";
+import { detectHardwareProfile, planMoeOffload, supportsMoeCache, type MoeMachine } from "./moe-offload.js";
 
 const GIB = 1024 ** 3;
 /** A header with sizes in GiB (Qwen-like 35B-A3B at about 4 bits, and a gpt-oss-120B-like model). */
@@ -104,3 +104,16 @@ test("useOverride gives the same split as an -ot pattern", () => {
     assert.equal(p.vramTotalGb, 0);
     assert.equal(p.denseVramCapGb, undefined);
   });
+
+test("the expert cache: only on a build that lists it, only from video memory no layer uses", () => {
+  assert.equal(supportsMoeCache("  -ncmoe, --n-cpu-moe N\n  --moe-cache-mib N   expert cache"), true);
+  assert.equal(supportsMoeCache("  -ncmoe, --n-cpu-moe N"), false);
+  const without = planMoeOffload(big, gpu(24));
+  const withIt = planMoeOffload(big, gpu(24), { moeCache: true });
+  assert.ok(!without.flags.includes("--moe-cache-mib"));
+  assert.equal(withIt.nCpuMoe, without.nCpuMoe);
+  const mib = Number(withIt.flags[withIt.flags.indexOf("--moe-cache-mib") + 1]);
+  assert.ok(withIt.flags.includes("--moe-cache-mib") && mib >= 256 && mib <= (60 * 1024) / 10, `got ${mib}`);
+  assert.equal(checkLoadSettings(withIt.settings), undefined);
+  assert.ok(!planMoeOffload(small, gpu(24), { moeCache: true }).flags.includes("--moe-cache-mib"));
+});

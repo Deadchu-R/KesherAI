@@ -72,6 +72,20 @@ export interface MoeOffloadOptions {
   ctx?: number;
   /** Also emit `-ot` (the same split as a tensor pattern) instead of `--n-cpu-moe`, for engines without the latter. */
   useOverride?: boolean;
+  /** The engine build takes `--moe-cache-mib` ({@link supportsMoeCache}): never set for one that does not, it would not start. */
+  moeCache?: boolean;
+}
+
+/** The smallest expert cache worth asking for, in MiB. */
+const MOE_CACHE_MIN_MIB = 256;
+
+/**
+ * Whether this engine build takes `--moe-cache-mib` (experts that stay in system memory, cached in video memory).
+ *
+ * @param help - `llama-server --help` ("" when it could not be read: then no).
+ */
+export function supportsMoeCache(help: string): boolean {
+  return /(^|[\s,])--moe-cache-mib\b/.test(help);
 }
 
 /** The plan. */
@@ -189,11 +203,15 @@ export function planMoeOffload(h: GgufMoeHeader, m: MoeMachine, opts: MoeOffload
   const nCpuMoe = h.blockCount - onGpu;
   const cpuBytes = nCpuMoe * perLayer;
   const fits = cpuBytes <= ramBudget && roomForExperts >= 0;
+  // A tenth of the experts' size, only from the video memory no whole layer could use: the split stays as it is.
+  const cacheMib = opts.moeCache && fits && nCpuMoe > 0 ? Math.floor(Math.min(h.expertBytes / 10, roomForExperts - onGpu * perLayer) / 1024 ** 2) : 0;
+  if (cacheMib >= MOE_CACHE_MIN_MIB) extra.push("--moe-cache-mib", String(cacheMib));
+  const cached = cacheMib >= MOE_CACHE_MIN_MIB ? { he: ` ${cacheMib} MiB פנויים בכרטיס ישמשו מטמון למומחים.`, en: ` ${cacheMib} MiB of free video memory caches experts.` } : { he: "", en: "" };
   const he = fits
     ? `${onGpu} מתוך ${h.blockCount} שכבות מומחים בכרטיס (${gb(onGpu * perLayer + h.nonExpertBytes)} GB), ${nCpuMoe} בזיכרון המערכת (${gb(cpuBytes)} GB מתוך ${gb(ramBudget)} GB פנויים).`
     : `אין מספיק זיכרון: ${gb(cpuBytes)} GB של מומחים צריכים לשבת בזיכרון המערכת (${gb(ramBudget)} GB פנויים). המודל יקרא מהדיסק לאט.`;
   const en = fits
     ? `${onGpu} of ${h.blockCount} expert layers on the GPU (${gb(onGpu * perLayer + h.nonExpertBytes)} GB), ${nCpuMoe} in system memory (${gb(cpuBytes)} GB of ${gb(ramBudget)} GB free).`
     : `Not enough memory: ${gb(cpuBytes)} GB of experts must sit in system memory (${gb(ramBudget)} GB free). The model would stream from disk, slowly.`;
-  return done(nCpuMoe, fits, he, en);
+  return done(nCpuMoe, fits, he + cached.he, en + cached.en);
 }

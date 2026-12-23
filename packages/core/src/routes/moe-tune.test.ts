@@ -155,6 +155,22 @@ test("tune with the sweep saves the fastest value", async () => {
   }
 });
 
+test("tune adds the expert cache only for a build that lists it, and drops it when the sweep picks another split", async () => {
+  // 26 GB leaves video memory that no whole layer uses.
+  const r = await rig(128, { help: async () => "--moe-cache-mib N\n", machine: async () => ({ kind: "nvidia", vramGb: 26, ramGb: 90, cpuThreads: 32 }) });
+  try {
+    const saved = () => (r.s.config.engines as unknown as { modelSettings: Record<string, { cpuMoe?: number; extra?: string[] }> }).modelSettings["big.gguf"]!;
+    const res = await r.app.inject({ method: "POST", url: "/api/models/moe-tune", payload: { modelPath: r.path } });
+    const planned = (res.json() as { plan: { nCpuMoe: number; flags: string[] } }).plan;
+    assert.ok(planned.flags.includes("--moe-cache-mib"), planned.flags.join(" "));
+    await r.app.inject({ method: "POST", url: "/api/models/moe-tune", payload: { modelPath: r.path, sweep: true } });
+    await finished(r);
+    assert.equal(saved().extra?.includes("--moe-cache-mib"), saved().cpuMoe === planned.nCpuMoe);
+  } finally {
+    await r.cleanup();
+  }
+});
+
 test("a dense model, a path outside the models folder and an unreadable header are refused", async () => {
   const dense = await rig(0);
   try {
