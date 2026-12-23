@@ -58,3 +58,23 @@ test("a restart keeps live locks, and a removed guest's locks go", async () => {
   await empty.load();
   assert.equal(empty.list("p1").length, 0);
 });
+
+test("A guest cannot release the lock of another guest with the same name", async () => {
+  const root = await mkdtemp(join(tmpdir(), "kesher-locks-"));
+  const first: LockGuest = { id: "d1", name: "Dana (guest)", projectId: "p1", role: "edit" };
+  const second: LockGuest = { id: "d2", name: "Dana (guest)", projectId: "p1", role: "edit" };
+  let guest = first;
+  const s = { paths: { root }, library: { getProject: (id: string) => (id === "p1" ? { id } : undefined) } } as unknown as KesherServices;
+  const app = Fastify();
+  await collabLockRoutes(app, s, () => guest, (r) => r.code(403).send({ error: "no" }), () => [first, second]);
+  await app.inject({ method: "POST", url: "/api/guest/locks/take", payload: { key: scene } });
+  guest = second;
+  const taken = await app.inject({ method: "POST", url: "/api/guest/locks/take", payload: { key: scene } });
+  assert.equal(taken.statusCode, 409);
+  assert.equal(taken.json().heldBy, "Dana");
+  const released = await app.inject({ method: "POST", url: "/api/guest/locks/release", payload: { key: scene } });
+  assert.equal(released.json().released, false);
+  const list = (await app.inject({ url: "/api/guest/locks" })).json();
+  assert.equal(list.you, "Dana 2");
+  assert.equal(list.locks.length, 1);
+});
