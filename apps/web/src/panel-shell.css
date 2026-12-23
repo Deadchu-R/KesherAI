@@ -1,0 +1,9 @@
+/* The side panel shell (bar + scrolling body) of the travel surfaces and the game workspace card. */
+.fl-sf { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.fl-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: var(--sp-3) 14px 20px; display: flex; flex-direction: column; gap: 10px; }
+.fl-body h2 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.fl-body h3 { margin: var(--sp-1) 0 0; font-size: 14.5px; }
+.fl-body p { margin: 0; }
+@media (max-width: 700px) {
+  .fl-body { padding: 10px 10px 18px; }
+}

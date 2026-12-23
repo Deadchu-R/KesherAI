@@ -7,7 +7,8 @@
  * only rows that say they have one. Layovers and bags come from the airline APIs; the sites' pages do not give them yet.
  * KesherAI never books: a card's buttons open the source's page.
  */
-import { priceText, safeFlightUrl, type SecondCurrency } from "./flights-surface";
+import type { SecondCurrency } from "./flights-surface";
+import { priceText, safeFlightUrl } from "./travel-price";
 import { ALLIANCES, allianceOf, type Alliance } from "./airline-alliances";
 
 /** One connection: the airport code and the wait in minutes (when known). */

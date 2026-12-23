@@ -7,7 +7,7 @@
 import { closePanel, openSurface } from "../ArtifactPanel";
 import { getLocale, he$ } from "../i18n";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
-import "../flights.css";
+import "../panel-shell.css";
 import { EngineWorkspace } from "./EngineWorkspace";
 import { parseWorkspace } from "./workspace-surface";
 

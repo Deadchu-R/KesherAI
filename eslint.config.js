@@ -12,7 +12,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 
 export default tseslint.config(
   // .kesher-self/ is the self-work agent's own scratch area (plan.md + throwaway scripts) — never linted.
-  { ignores: ["**/dist/**", "**/out/**", "**/node_modules/**", "docs/api/**", "apps/android/www/vendor/**", "apps/hub/public/js/**", "vendor/**", "plugins/*/ui/vendor/**", ".kesher-self/**"] },
+  { ignores: ["**/dist/**", "**/out/**", "**/node_modules/**", "docs/api/**", "apps/android/www/vendor/**", "apps/hub/public/js/**", "vendor/**", "plugins/*/ui/vendor/**", ".kesher-self/**", ".claude/**"] },
   js.configs.recommended,
   { files: ["scripts/**", "apps/desktop/**", "tools/hub-report/**", "tools/identity/**", "tools/worklist-order.mjs", "tools/worklist-items.mjs", "tools/worklist-items.test.mjs"], languageOptions: { globals: globals.node } },
   // Boundaries (docs/ARCHITECTURE_REVIEW.md A6): the HTTP routes sit on top of everything else, so nothing below

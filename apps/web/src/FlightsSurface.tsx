@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 import { closePanel, openSurface } from "./ArtifactPanel";
 import {
@@ -28,8 +28,6 @@ import {
   type FlightOption,
   type OptionKind,
 } from "./flights-surface";
-import { FlightGridView } from "./FlightGridView";
-import { MultiCityResultView } from "./MultiCity";
 import { parseMulti, type MultiData } from "./multi-city-surface";
 import { getLocale, he$ } from "./i18n";
 import { TravelFullButton, TravelPageButton } from "./travel-ui";
@@ -38,6 +36,10 @@ import { toast } from "./library";
 import { openInBrowser, privateChoice } from "./open-in-browser";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import "./flights.css";
+
+// The date grid and the multi-city result load when first shown: opening the flight panel stays small.
+const FlightGridView = lazy(() => import("./FlightGridView").then((m) => ({ default: m.FlightGridView })));
+const MultiCityResultView = lazy(() => import("./MultiCity").then((m) => ({ default: m.MultiCityResultView })));
 
 /**
  * The flights chat surface (design boards TravelFlightsCalendar desktop + phone, TravelSelfTransferWarning): a card in
@@ -355,7 +357,7 @@ function MultiPanel({ full, onFull, data }: SurfacePanelProps & { data: MultiDat
         <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
         <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
       </div>
-      <div className="fl-body" dir="auto"><MultiCityResultView data={data} /></div>
+      <div className="fl-body" dir="auto"><Suspense fallback={<p className="muted small">…</p>}><MultiCityResultView data={data} /></Suspense></div>
     </div>
   );
 }
@@ -528,7 +530,7 @@ function MonthPanel({ item, full, onFull }: SurfacePanelProps) {
             </span>
           </div>
         )}
-        {view === "grid" && d.grid && <FlightGridView key={`${d.from}${d.to}${d.month}${d.returnMonth ?? ""}`} grid={d.grid} from={d.from} to={d.to} second={d.second} />}
+        {view === "grid" && d.grid && <Suspense fallback={<p className="muted small">…</p>}><FlightGridView key={`${d.from}${d.to}${d.month}${d.returnMonth ?? ""}`} grid={d.grid} from={d.from} to={d.to} second={d.second} /></Suspense>}
         <div className="fl-row" role="group" aria-label={L("סינון", "Filter")}>
           {OPTION_KINDS.map((k) => (
             <button key={k} type="button" className={`fl-chip${on.has(k) ? " on" : ""}`} aria-pressed={on.has(k)} disabled={!counts[k] && !on.has(k)} onClick={() => toggle(k)}>{KIND_TEXT[k]()} <bdi>{counts[k]}</bdi></button>

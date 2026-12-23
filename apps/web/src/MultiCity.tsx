@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { safeFlightUrl } from "./flights-surface";
+import { safeFlightUrl } from "./travel-price";
 import type { MultiData } from "./multi-city-surface";
 import { L, dayText, openLabel, openPage } from "./travel-ui";
 import "./flights.css";

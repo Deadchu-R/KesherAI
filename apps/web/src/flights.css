@@ -1,12 +1,8 @@
 /* The flights chat surface (FlightsSurface.tsx; boards TravelFlightsCalendar, TravelSelfTransferWarning). At 390 px the
    calendar keeps 7 columns with no sideways scroll, and the self-transfer warning is a bottom sheet. */
+@import "./panel-shell.css";
 .fl-card .item-card-text > small { display: block; overflow-wrap: anywhere; }
 .fl-sub { font-size: 0.78em; color: var(--muted); margin-inline-start: var(--sp-1); font-weight: 400; }
-.fl-sf { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.fl-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: var(--sp-3) 14px 20px; display: flex; flex-direction: column; gap: 10px; }
-.fl-body h2 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
-.fl-body h3 { margin: var(--sp-1) 0 0; font-size: 14.5px; }
-.fl-body p { margin: 0; }
 .fl-cities { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--sp-2); }
 .fl-city { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; min-height: 44px; padding: 10px var(--sp-3); border: 1px solid var(--border); border-radius: 14px; background: var(--panel-2); text-align: start; white-space: normal; overflow-wrap: anywhere; }
 .fl-multi { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -71,7 +67,6 @@ button.fl-day:hover { border-color: rgb(255 255 255 / 0.35); }
 .fl-read span { flex: 1; min-width: 0; }
 .fl-sheet button { min-height: 40px; white-space: normal; }
 @media (max-width: 700px) {
-  .fl-body { padding: 10px 10px 18px; }
   .fl-cal { gap: 3px; }
   .fl-day { min-height: 50px; border-radius: 7px; }
   .fl-day b { font-size: 12px; }

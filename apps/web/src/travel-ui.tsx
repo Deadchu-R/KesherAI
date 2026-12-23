@@ -1,5 +1,6 @@
 import { getLocale, he$ } from "./i18n";
-import { priceText, type CurrencyMode, type SecondCurrency } from "./flights-surface";
+import type { SecondCurrency } from "./flights-surface";
+import { priceText, type CurrencyMode } from "./travel-price";
 import { toast } from "./library";
 import { openInBrowser, privateChoice } from "./open-in-browser";
 import { openSurface } from "./ArtifactPanel";

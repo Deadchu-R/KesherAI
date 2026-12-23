@@ -5,7 +5,8 @@ import { prefillFromBest } from "./travel-prefill";
 import { api } from "./api";
 import { getLocale } from "./i18n";
 import { amountText, durationText } from "./flight-filters";
-import { priceText, type FlightData, type FlightOption, type SecondCurrency } from "./flights-surface";
+import type { FlightData, FlightOption, SecondCurrency } from "./flights-surface";
+import { priceText } from "./travel-price";
 import { L, dayText, openPage, openTravelPage } from "./travel-ui";
 import { BEST_MAX, bestCandidates, parseBest, parseDestinations, splitDeals, type BestData, type BestReason, type DatePair } from "./travel-best";
 // The cards use the flights styles (fl-row, fl-chip, fl-sf, fo-out): loaded here too, so the chat's best-option card
