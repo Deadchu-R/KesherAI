@@ -23,8 +23,8 @@ pub const CLOSE_POLICY: u16 = 1008;
 /// Close code: a message longer than [`MAX_MESSAGE`].
 pub const CLOSE_TOO_BIG: u16 = 1009;
 
-/// SHA-1, only for the handshake's answer: RFC 6455 fixes it, and nothing secret rests on it.
-fn sha1(data: &[u8]) -> [u8; 20] {
+/// SHA-1 for the RFC 6455 handshake and Smart log reader identifier compatibility.
+pub(crate) fn sha1(data: &[u8]) -> [u8; 20] {
     let mut h: [u32; 5] = [0x6745_2301, 0xefcd_ab89, 0x98ba_dcfe, 0x1032_5476, 0xc3d2_e1f0];
     let mut msg = data.to_vec();
     msg.push(0x80);

@@ -29,6 +29,7 @@ pub mod code_search;
 pub mod config;
 pub mod git_state;
 pub mod launcher;
+pub mod log_patterns;
 pub mod protocol;
 pub mod pty;
 pub mod routing;
