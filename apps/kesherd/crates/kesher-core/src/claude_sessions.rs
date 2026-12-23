@@ -13,8 +13,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
+use crate::json::{Bad, Json};
 use crate::protocol::{error_body, json_string, Request};
-use crate::sessions_usage::{names, Bad, Json, UsageError};
+use crate::sessions_usage::{names, UsageError};
 
 /// Files larger than this are left out.
 const MAX_BYTES: u64 = 60 * 1024 * 1024;
