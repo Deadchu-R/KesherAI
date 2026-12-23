@@ -43,9 +43,57 @@
     {
      "url": "**/design/mention-agent",
      "contentType": "text/html; charset=utf-8",
-     "body": "<!DOCTYPE html><html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#0f1117;color:#e8eaed;font-family:system-ui,sans-serif}.mc{max-width:760px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:10px}.msg{align-self:flex-start;background:#2d3344;border-radius:14px;padding:10px 14px;max-width:90%;overflow-wrap:anywhere}.chip{background:#3b5bdb;color:#fff;border-radius:6px;padding:0 6px}.follow{background:#1b1e27;border-radius:12px;padding:12px 14px;border-inline-start:4px solid #a5b4ff}.t{font-weight:600}.m{font-size:13px;color:#9aa3b5;margin-top:4px}.steps{display:flex;gap:6px;margin-top:8px;font-size:12px;flex-wrap:wrap}.steps b{padding:4px 8px;border-radius:999px;background:#2d3344;font-weight:500}.steps b.on{background:#a5b4ff;color:#111}.pick{background:#1b1e27;border-radius:12px;padding:6px;margin-top:20px}.row{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px;border-radius:8px}.row.on{background:#2d3344}.dot{width:10px;height:10px;border-radius:50%}.st{margin-inline-start:auto;font-size:12px;color:#9aa3b5}.box{background:#1b1e27;border-radius:12px;padding:12px 14px;color:#cdd}</style></head><body><div class=\"mc\"><div class=\"msg\"><span class=\"chip\">@claude-code</span> תתקן את הבדיקה שנכשלה ב־session.test.ts</div><div class=\"follow\"><div class=\"t\">Claude Code קיבל משימה</div><div class=\"m\">r-20261219-14 · מקום 1 בתור שלו</div><div class=\"steps\"><b>בתור</b><b class=\"on\">רץ</b><b>מחכה לסקירה</b><b>הסתיים</b></div></div><div class=\"pick\"><div class=\"row on\"><i class=\"dot\" style=\"background:#a5b4ff\"></i>Claude Code<span class=\"st\">עסוק · 1 בתור</span></div><div class=\"row\"><i class=\"dot\" style=\"background:#63e6be\"></i>GhostCLI<span class=\"st\">פנוי</span></div><div class=\"row\"><i class=\"dot\" style=\"background:#ffa94d\"></i>Codex<span class=\"st\">נגמרה המכסה</span></div><div class=\"row\"><i class=\"dot\" style=\"background:#ced4da\"></i>הסוכן המקומי<span class=\"st\">פנוי</span></div></div><div class=\"box\">@</div></div></body></html>"
+     "body": "<!DOCTYPE html><html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#0f1117;color:#e8eaed;font-family:system-ui,sans-serif}.mc{max-width:760px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:10px}.msg{align-self:flex-start;background:#2d3344;border-radius:14px;padding:10px 14px;max-width:90%;overflow-wrap:anywhere}.chip{background:#3b5bdb;color:#fff;border-radius:6px;padding:0 6px}.follow{background:#1b1e27;border-radius:12px;padding:12px 14px;border-inline-start:4px solid #a5b4ff}.t{font-weight:600}.m{font-size:13px;color:#9aa3b5;margin-top:4px}.steps{display:flex;gap:6px;margin-top:8px;font-size:12px;flex-wrap:wrap}.steps b{padding:4px 8px;border-radius:999px;background:#2d3344;font-weight:500}.steps b.on{background:#a5b4ff;color:#111}.pick{background:#1b1e27;border-radius:12px;padding:6px;margin-top:20px}.row{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px;border-radius:8px}.row.on{background:#2d3344}.dot{width:10px;height:10px;border-radius:50%}.st{margin-inline-start:auto;font-size:12px;color:#9aa3b5}.box{background:#1b1e27;border-radius:12px;padding:12px 14px;color:#cdd}</style></head><body><div class=\"mc\"><div class=\"msg\"><span class=\"chip\" dir=\"ltr\">@claude-code</span> תתקן את הבדיקה שנכשלה ב־session.test.ts</div><div class=\"follow\"><div class=\"t\">Claude Code קיבל משימה</div><div class=\"m\">r-20261219-14 · מקום 1 בתור שלו</div><div class=\"steps\"><b>בתור</b><b class=\"on\">רץ</b><b>מחכה לסקירה</b><b>הסתיים</b></div></div><div class=\"pick\"><div class=\"row on\"><i class=\"dot\" style=\"background:#a5b4ff\"></i>Claude Code<span class=\"st\">עסוק · 1 בתור</span></div><div class=\"row\"><i class=\"dot\" style=\"background:#63e6be\"></i>GhostCLI<span class=\"st\">פנוי</span></div><div class=\"row\"><i class=\"dot\" style=\"background:#ffa94d\"></i>Codex<span class=\"st\">נגמרה המכסה</span></div><div class=\"row\"><i class=\"dot\" style=\"background:#ced4da\"></i>הסוכן המקומי<span class=\"st\">פנוי</span></div></div><div class=\"box\">@</div></div></body></html>"
     }
    ]
+  },
+  {
+   "id": "WhoWaitsInboxEn",
+   "title": "מי מחכה למי, באנגלית (W3)",
+   "route": "/design/who-waits-en",
+   "hub": {},
+   "height": {
+    "desktop": 900,
+    "phone": 1150
+   },
+   "steps": [
+    {
+     "wait": ".ww"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/design/who-waits-en",
+     "contentType": "text/html; charset=utf-8",
+     "body": "<!DOCTYPE html><html lang=\"en\" dir=\"ltr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#0f1117;color:#e8eaed;font-family:system-ui,sans-serif}.ww{max-width:760px;margin:0 auto;padding:16px}h1{font-size:20px;margin:4px 0 12px}.seg{display:flex;gap:4px;background:#1b1e27;border-radius:10px;padding:4px;margin-bottom:14px}.seg b{flex:1;text-align:center;padding:10px;border-radius:8px;font-weight:500;color:#aab}.seg b.on{background:#2d3344;color:#fff}h2{font-size:14px;color:#9aa3b5;margin:16px 4px 8px}.card{background:#1b1e27;border-radius:12px;padding:12px 14px;margin-bottom:8px;overflow-wrap:anywhere}.t{font-weight:600}.m{font-size:13px;color:#9aa3b5;margin-top:4px}.acts{display:flex;gap:8px;margin-top:10px}.acts span{min-height:44px;display:grid;place-items:center;padding:0 16px;border-radius:10px;background:#2d3344}.acts span.ok{background:#3b5bdb;color:#fff}.ag{display:flex;align-items:center;gap:10px}.dot{width:10px;height:10px;border-radius:50%;flex:none}.st{margin-inline-start:auto;font-size:12px;color:#9aa3b5}</style></head><body><div class=\"ww\"><h1>Who waits on whom</h1><div class=\"seg\"><b class=\"on\">Waiting on you · 3</b><b>Waiting on agents · 4</b></div><h2>Waiting on you</h2><div class=\"card\"><div class=\"t\">Approve: delete 14 old files from Downloads</div><div class=\"m\">Claude Code · task r-20261219-12 · waiting 6 min</div><div class=\"acts\"><span class=\"ok\">Allow</span><span>Deny</span></div></div><div class=\"card\"><div class=\"t\">Question: which branch first?</div><div class=\"m\">Main chat · waiting 20 min</div></div><div class=\"card\"><div class=\"t\">Review: TaskInboxSection design</div><div class=\"m\">GhostCLI · partly done · waiting 1 h</div></div><h2>Waiting on agents</h2><div class=\"card ag\"><i class=\"dot\" style=\"background:#a5b4ff\"></i><div><div class=\"t\">Claude Code</div><div class=\"m\">Running: fix the failing test · 2 queued</div></div><span class=\"st\">Busy</span></div><div class=\"card ag\"><i class=\"dot\" style=\"background:#63e6be\"></i><div><div class=\"t\">GhostCLI</div><div class=\"m\">1 queued</div></div><span class=\"st\">Free</span></div><div class=\"card ag\"><i class=\"dot\" style=\"background:#ffa94d\"></i><div><div class=\"t\">Codex</div><div class=\"m\">1 queued · back at 14:00</div></div><span class=\"st\">Out of quota</span></div></div></body></html>"
+    }
+   ],
+   "locale": "en",
+   "titleEn": "Who waits on whom (W3)"
+  },
+  {
+   "id": "MentionAgentChatEn",
+   "title": "תיוג סוכן בצ׳אט, באנגלית (W6, W7)",
+   "route": "/design/mention-agent-en",
+   "hub": {},
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "steps": [
+    {
+     "wait": ".mc"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/design/mention-agent-en",
+     "contentType": "text/html; charset=utf-8",
+     "body": "<!DOCTYPE html><html lang=\"en\" dir=\"ltr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#0f1117;color:#e8eaed;font-family:system-ui,sans-serif}.mc{max-width:760px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:10px}.msg{align-self:flex-start;background:#2d3344;border-radius:14px;padding:10px 14px;max-width:90%;overflow-wrap:anywhere}.chip{background:#3b5bdb;color:#fff;border-radius:6px;padding:0 6px}.follow{background:#1b1e27;border-radius:12px;padding:12px 14px;border-inline-start:4px solid #a5b4ff}.t{font-weight:600}.m{font-size:13px;color:#9aa3b5;margin-top:4px}.steps{display:flex;gap:6px;margin-top:8px;font-size:12px;flex-wrap:wrap}.steps b{padding:4px 8px;border-radius:999px;background:#2d3344;font-weight:500}.steps b.on{background:#a5b4ff;color:#111}.pick{background:#1b1e27;border-radius:12px;padding:6px;margin-top:20px}.row{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px;border-radius:8px}.row.on{background:#2d3344}.dot{width:10px;height:10px;border-radius:50%}.st{margin-inline-start:auto;font-size:12px;color:#9aa3b5}.box{background:#1b1e27;border-radius:12px;padding:12px 14px;color:#cdd}</style></head><body><div class=\"mc\"><div class=\"msg\"><span class=\"chip\" dir=\"ltr\">@claude-code</span> fix the failing test in session.test.ts</div><div class=\"follow\"><div class=\"t\">Claude Code got a task</div><div class=\"m\">r-20261219-14 · first in its line</div><div class=\"steps\"><b>Queued</b><b class=\"on\">Running</b><b>Waiting for review</b><b>Done</b></div></div><div class=\"pick\"><div class=\"row on\"><i class=\"dot\" style=\"background:#a5b4ff\"></i>Claude Code<span class=\"st\">Busy · 1 queued</span></div><div class=\"row\"><i class=\"dot\" style=\"background:#63e6be\"></i>GhostCLI<span class=\"st\">Free</span></div><div class=\"row\"><i class=\"dot\" style=\"background:#ffa94d\"></i>Codex<span class=\"st\">Out of quota</span></div><div class=\"row\"><i class=\"dot\" style=\"background:#ced4da\"></i>Local agent<span class=\"st\">Free</span></div></div><div class=\"box\">@</div></div></body></html>"
+    }
+   ],
+   "locale": "en",
+   "titleEn": "@mention an agent in the chat (W6, W7)"
   }
  ]
 }

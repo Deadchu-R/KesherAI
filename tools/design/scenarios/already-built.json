@@ -1,0 +1,594 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-12T10:00:00.000Z",
+ "boards": [
+  {
+   "id": "AlreadyBuiltList",
+   "title": "תיבת המשימות: כפתור ״כבר נבנה״ ושבב ״✓ כבר נבנה״",
+   "titleEn": "Task inbox: the Already built button and chip",
+   "route": "#/task-inbox",
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [
+        "packages/core/src/secrets/"
+       ],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0
+      },
+      "today": {
+       "date": "2026-12-12",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0508",
+        "title": "להוסיף ייצוא CSV ליומן השימוש",
+        "goal": "להוסיף ייצוא CSV ליומן השימוש",
+        "status": "failed",
+        "runBy": "antigravity",
+        "branch": "agy/t-0508",
+        "model": "Gemini 3 Pro",
+        "note": "check failed"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0509",
+        "title": "לשמור את גודל החלון בין הפעלות",
+        "goal": "לשמור את גודל החלון בין הפעלות",
+        "status": "done",
+        "runBy": "antigravity",
+        "branch": "agy/t-0509",
+        "model": "Gemini 3 Pro",
+        "built": {
+         "note": "4f1c2a9 · window-state.ts"
+        },
+        "endedAt": {
+         "$agoMs": "3m"
+        }
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0516",
+        "title": "לתרגם את מסך ההגדרות לאנגלית",
+        "goal": "לתרגם את מסך ההגדרות לאנגלית",
+        "status": "waiting",
+        "runBy": "antigravity",
+        "branch": "agy/t-0516",
+        "model": "Gemini 3 Pro"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/task-inbox?*",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [
+        "packages/core/src/secrets/"
+       ],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0
+      },
+      "today": {
+       "date": "2026-12-12",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0508",
+        "title": "להוסיף ייצוא CSV ליומן השימוש",
+        "goal": "להוסיף ייצוא CSV ליומן השימוש",
+        "status": "failed",
+        "runBy": "antigravity",
+        "branch": "agy/t-0508",
+        "model": "Gemini 3 Pro",
+        "note": "check failed"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0509",
+        "title": "לשמור את גודל החלון בין הפעלות",
+        "goal": "לשמור את גודל החלון בין הפעלות",
+        "status": "done",
+        "runBy": "antigravity",
+        "branch": "agy/t-0509",
+        "model": "Gemini 3 Pro",
+        "built": {
+         "note": "4f1c2a9 · window-state.ts"
+        },
+        "endedAt": {
+         "$agoMs": "3m"
+        }
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0516",
+        "title": "לתרגם את מסך ההגדרות לאנגלית",
+        "goal": "לתרגם את מסך ההגדרות לאנגלית",
+        "status": "waiting",
+        "runBy": "antigravity",
+        "branch": "agy/t-0516",
+        "model": "Gemini 3 Pro"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/task-inbox/tasks/t-0508",
+     "method": "GET",
+     "json": {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude",
+      "id": "t-0508",
+      "title": "להוסיף ייצוא CSV ליומן השימוש",
+      "goal": "להוסיף ייצוא CSV ליומן השימוש",
+      "status": "failed",
+      "runBy": "antigravity",
+      "branch": "agy/t-0508",
+      "model": "Gemini 3 Pro",
+      "note": "check failed",
+      "task": {
+       "executor": "auto",
+       "risk": "low",
+       "base": "main",
+       "allowedPaths": [
+        "apps/web/"
+       ],
+       "forbiddenPaths": [],
+       "check": "pnpm -s typecheck",
+       "maxMinutes": 30,
+       "maxFiles": 6,
+       "from": "claude",
+       "id": "t-0508",
+       "title": "להוסיף ייצוא CSV ליומן השימוש",
+       "goal": "להוסיף ייצוא CSV ליומן השימוש",
+       "status": "failed",
+       "runBy": "antigravity",
+       "branch": "agy/t-0508",
+       "model": "Gemini 3 Pro",
+       "note": "check failed"
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".tinbox-row:has(.tinbox-title)"
+    },
+    {
+     "click": ".tinbox-filters button:has-text('הכול')"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "AlreadyBuiltListEn",
+   "title": "תיבת המשימות: כפתור ״כבר נבנה״ ושבב ״✓ כבר נבנה״ (אנגלית)",
+   "titleEn": "Task inbox: the Already built button and chip",
+   "route": "#/task-inbox",
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [
+        "packages/core/src/secrets/"
+       ],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0
+      },
+      "today": {
+       "date": "2026-12-12",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0508",
+        "title": "להוסיף ייצוא CSV ליומן השימוש",
+        "goal": "להוסיף ייצוא CSV ליומן השימוש",
+        "status": "failed",
+        "runBy": "antigravity",
+        "branch": "agy/t-0508",
+        "model": "Gemini 3 Pro",
+        "note": "check failed"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0509",
+        "title": "לשמור את גודל החלון בין הפעלות",
+        "goal": "לשמור את גודל החלון בין הפעלות",
+        "status": "done",
+        "runBy": "antigravity",
+        "branch": "agy/t-0509",
+        "model": "Gemini 3 Pro",
+        "built": {
+         "note": "4f1c2a9 · window-state.ts"
+        },
+        "endedAt": {
+         "$agoMs": "3m"
+        }
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0516",
+        "title": "לתרגם את מסך ההגדרות לאנגלית",
+        "goal": "לתרגם את מסך ההגדרות לאנגלית",
+        "status": "waiting",
+        "runBy": "antigravity",
+        "branch": "agy/t-0516",
+        "model": "Gemini 3 Pro"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/task-inbox?*",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [
+        "packages/core/src/secrets/"
+       ],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0
+      },
+      "today": {
+       "date": "2026-12-12",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0508",
+        "title": "להוסיף ייצוא CSV ליומן השימוש",
+        "goal": "להוסיף ייצוא CSV ליומן השימוש",
+        "status": "failed",
+        "runBy": "antigravity",
+        "branch": "agy/t-0508",
+        "model": "Gemini 3 Pro",
+        "note": "check failed"
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0509",
+        "title": "לשמור את גודל החלון בין הפעלות",
+        "goal": "לשמור את גודל החלון בין הפעלות",
+        "status": "done",
+        "runBy": "antigravity",
+        "branch": "agy/t-0509",
+        "model": "Gemini 3 Pro",
+        "built": {
+         "note": "4f1c2a9 · window-state.ts"
+        },
+        "endedAt": {
+         "$agoMs": "3m"
+        }
+       },
+       {
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "id": "t-0516",
+        "title": "לתרגם את מסך ההגדרות לאנגלית",
+        "goal": "לתרגם את מסך ההגדרות לאנגלית",
+        "status": "waiting",
+        "runBy": "antigravity",
+        "branch": "agy/t-0516",
+        "model": "Gemini 3 Pro"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/task-inbox/tasks/t-0508",
+     "method": "GET",
+     "json": {
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude",
+      "id": "t-0508",
+      "title": "להוסיף ייצוא CSV ליומן השימוש",
+      "goal": "להוסיף ייצוא CSV ליומן השימוש",
+      "status": "failed",
+      "runBy": "antigravity",
+      "branch": "agy/t-0508",
+      "model": "Gemini 3 Pro",
+      "note": "check failed",
+      "task": {
+       "executor": "auto",
+       "risk": "low",
+       "base": "main",
+       "allowedPaths": [
+        "apps/web/"
+       ],
+       "forbiddenPaths": [],
+       "check": "pnpm -s typecheck",
+       "maxMinutes": 30,
+       "maxFiles": 6,
+       "from": "claude",
+       "id": "t-0508",
+       "title": "להוסיף ייצוא CSV ליומן השימוש",
+       "goal": "להוסיף ייצוא CSV ליומן השימוש",
+       "status": "failed",
+       "runBy": "antigravity",
+       "branch": "agy/t-0508",
+       "model": "Gemini 3 Pro",
+       "note": "check failed"
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".tinbox-row:has(.tinbox-title)"
+    },
+    {
+     "click": ".tinbox-filters button:has-text('All')"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  }
+ ]
+}

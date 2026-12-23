@@ -1,191 +1,199 @@
 {
-  "group": "עיצוב · Design",
-  "now": "2026-12-11T19:05:00Z",
-  "boards": [
+ "group": "עיצוב · Design",
+ "target": "hub",
+ "now": "2026-12-23T09:00:00Z",
+ "boards": [
+  {
+   "id": "FigmaCommentsList",
+   "title": "Figma: רשימת תגובות, פתוחות ונפתרו, תשובות מקופלות",
+   "titleEn": "Figma comments: list with open/resolved and folded replies",
+   "route": "/design/figma-comments-list",
+   "hub": {},
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "steps": [
     {
-      "id": "FigmaCommentsList",
-      "title": "Figma: רשימת תגובות עם מצבי פתרון וקיפול תשובות",
-      "route": "#/figma/comments/file-123",
-      "height": {
-        "desktop": 900,
-        "phone": 844
-      },
-      "mocks": [
-        {
-          "url": "**/api/figma/comments*",
-          "json": {
-            "fileKey": "file-123",
-            "fileName": "Mobile App Redesign v2.4 - Final Review with long name that truncates.fig",
-            "comments": [
-              {
-                "id": "cmt-1",
-                "author": "דנה כהן",
-                "avatarColor": "#e57373",
-                "text": "הכפתור הזה לא נגיש מספיק לקוראי מסך, צריך להוסיף aria-label מתאים.",
-                "createdAt": {
-                  "$ago": "2h"
-                },
-                "resolved": false,
-                "replies": [
-                  {
-                    "id": "cmt-1-r1",
-                    "author": "רועי",
-                    "avatarColor": "#98a3ff",
-                    "text": "סידרתי, הוספתי תווית בעברית ובאנגלית.",
-                    "createdAt": {
-                      "$ago": "1h"
-                    }
-                  }
-                ]
-              },
-              {
-                "id": "cmt-2",
-                "author": "נועה לוי",
-                "avatarColor": "#81c784",
-                "text": "הצבע כאן לא תואם ל-design system שלנו, אפשר לעדכן ל-#98a3ff?",
-                "createdAt": {
-                  "$ago": "5h"
-                },
-                "resolved": true,
-                "replies": []
-              },
-              {
-                "id": "cmt-3",
-                "author": "מערכת",
-                "avatarColor": "#ffb74d",
-                "text": "ייצוא אוטומטי הסתיים בהצלחה.",
-                "createdAt": {
-                  "$ago": "1d"
-                },
-                "resolved": false,
-                "replies": []
-              }
-            ]
-          }
-        }
-      ],
-      "steps": [
-        {
-          "wait": ".figma-comment-item"
-        },
-        {
-          "click": ".figma-reply-toggle"
-        }
-      ]
-    },
-    {
-      "id": "FigmaCommentsCompose",
-      "title": "Figma: תיבת שליחת תגובה חדשה עם אינדיקטור שליחה",
-      "route": "#/figma/comments/file-123",
-      "height": {
-        "desktop": 400,
-        "phone": 360
-      },
-      "mocks": [
-        {
-          "url": "**/api/figma/comments*",
-          "json": {
-            "fileKey": "file-123",
-            "fileName": "Empty State Test.fig",
-            "comments": []
-          }
-        },
-        {
-          "url": "**/api/figma/comment",
-          "method": "POST",
-          "json": {
-            "ok": true,
-            "id": "cmt-new"
-          }
-        }
-      ],
-      "steps": [
-        {
-          "wait": ".figma-compose-box"
-        },
-        {
-          "fill": ".figma-compose-input",
-          "value": "תגובה חדשה לבדיקה"
-        },
-        {
-          "click": ".figma-send-btn"
-        }
-      ]
-    },
-    {
-      "id": "FigmaCommentsError",
-      "title": "Figma: מצב שגיאה בטעינת תגובות עם כפתור ניסיון חוזר",
-      "route": "#/figma/comments/file-err",
-      "height": {
-        "desktop": 500,
-        "phone": 440
-      },
-      "mocks": [
-        {
-          "url": "**/api/figma/comments*",
-          "status": 503,
-          "json": {
-            "error": "Service Unavailable"
-          }
-        }
-      ],
-      "steps": [
-        {
-          "wait": ".figma-error-state"
-        },
-        {
-          "click": ".figma-retry-btn"
-        }
-      ]
-    },
-    {
-      "id": "FigmaCommentsChatCard",
-      "title": "צ'אט: כרטיסיית תגובות Figma בתוך שיחה עם קישור למסך מלא",
-      "route": "#/c/c-figma",
-      "height": {
-        "desktop": 700,
-        "phone": 600
-      },
-      "mocks": [
-        {
-          "url": "**/api/conversations/c-figma",
-          "json": {
-            "id": "c-figma",
-            "title": "סקירת עיצוב Figma",
-            "kind": "design",
-            "events": [
-              {
-                "seq": 1,
-                "at": {
-                  "$ago": "10m"
-                },
-                "type": "assistant",
-                "surface": "figma-comments",
-                "data": {
-                  "fileKey": "file-123",
-                  "fileName": "Mobile App Redesign.fig",
-                  "summary": "3 תגובות פתוחות, 1 נפתרה",
-                  "previewComments": [
-                    {
-                      "author": "דנה",
-                      "text": "נגישות בכפתור הראשי..."
-                    },
-                    {
-                      "author": "נועה",
-                      "text": "צבע לא תואם..."
-                    }
-                  ]
-                }
-              }
-            ]
-          }
-        }
-      ],
-      "steps": [
-        {
-          "wait": ".surface-figma-comments"
-        }
-      ]
+     "wait": ".bd"
     }
-  ]
+   ],
+   "mocks": [
+    {
+     "url": "**/design/figma-comments-list",
+     "contentType": "text/html; charset=utf-8",
+     "body": "<!DOCTYPE html><html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#121213;color:#ededee;font:15px/1.45 Rubik,Heebo,system-ui,sans-serif;overflow-wrap:anywhere}\nh1{font-size:20px;margin:0}h2{font-size:16px;margin:0}h3{font-size:13px;margin:8px 4px 0;color:#94949c;font-weight:500}\n.app{display:flex;min-height:100vh}.side{width:220px;flex:none;background:#18181a;border-inline-end:1px solid #2a2a2e;padding:20px 12px;display:flex;flex-direction:column;gap:4px}\n.side b{padding:8px 12px;font-size:18px}.side span{padding:9px 12px;border-radius:9px;color:#c6c6cb}.side span.on{background:rgba(152,163,255,.13);color:#ededee}\n.main{flex:1;min-width:0;padding:24px;display:flex;flex-direction:column;gap:12px;max-width:860px;margin:0 auto}\n.card{background:#18181a;border:1px solid #2a2a2e;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}\n.card.inner{background:#1f1f22}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.grow{flex:1;min-width:0}.col{display:flex;flex-direction:column;gap:10px}\n.m{color:#94949c;font-size:13px}.btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 16px;border-radius:10px;border:1px solid #38383d;background:#1f1f22;font-weight:500;white-space:nowrap}\n.btn.p{background:#98a3ff;color:#121213;border-color:#98a3ff}.btn.d{color:#ff9b9b}.btn.off{opacity:.45}\n.pill{font-size:12px;padding:3px 10px;border-radius:999px;background:#29292d;white-space:nowrap}.pill.good{color:#8fe0a8}.pill.warn{color:#f0b37e}.pill.bad{color:#ff9b9b}.pill.run{color:#98a3ff}\n.seg{display:flex;gap:4px;background:#1f1f22;border-radius:12px;padding:4px;overflow:hidden}.seg span{flex:1;min-width:0;text-align:center;min-height:44px;display:grid;place-items:center;border-radius:9px;color:#94949c;padding:0 6px;font-size:14px}.seg span.on{background:#29292d;color:#ededee}\n.stripe{border-inline-start:4px solid #98a3ff}.stripe.good{border-inline-start-color:#8fe0a8}.stripe.warn{border-inline-start-color:#f0b37e}.stripe.bad{border-inline-start-color:#ff9b9b}.stripe.idle{border-inline-start-color:#55555c}\n.radio{display:flex;gap:12px;align-items:center;min-height:52px;padding:6px 12px;border:1px solid #2a2a2e;border-radius:12px}.radio i{width:18px;height:18px;border-radius:50%;border:2px solid #55555c;flex:none}.radio.on{border-color:#98a3ff}.radio.on i{border:5px solid #98a3ff}\n.field{min-height:44px;border:1px solid #38383d;border-radius:12px;padding:10px 14px;background:#121213;color:#94949c}\n.note{border:1px solid #f0b37e55;background:#f0b37e14;border-radius:10px;padding:10px 12px;font-size:13px}.note.bad{border-color:#ff9b9b66;background:#ff9b9b14}\n.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}\n.dots{display:flex;gap:6px;justify-content:center}.dots i{width:22px;height:4px;border-radius:2px;background:#38383d}.dots i.on{background:#98a3ff}\n.phonebar{position:fixed;inset-inline:0;bottom:0;display:flex;background:#18181a;border-top:1px solid #2a2a2e;padding:6px 4px 10px}.phonebar span{flex:1;min-width:0;text-align:center;font-size:12px;color:#94949c;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.phonebar span b{font-size:19px;font-weight:400}.phonebar span.on{color:#98a3ff}\n.ph{padding:14px 14px 90px;display:flex;flex-direction:column;gap:12px}\n@media (max-width:600px){.side{display:none}.main{padding:12px}.acts .btn{flex:1}}</style></head><body><div class=\"bd\"><div class=\"app\"><nav class=\"side\"><b>KesherAI</b><span class=\"\">צ׳אט חדש</span><span class=\"\">משימות</span><span class=\"on\">עיצוב</span><span class=\"\">מודלים</span><span class=\"\">הגדרות</span></nav><main class=\"main\"><div class=\"row\"><h1 class=\"grow\">תגובות Figma</h1><span class=\"btn \">↻ רענון</span></div><span class=\"m\" style=\"white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr\">Mobile App Redesign v2.4 - Final Review with a long name that truncates.fig</span><div class=\"seg\"><span class=\"on\">פתוחות · 2</span><span>נפתרו · 5</span><span>הכול</span></div>\n  <div class=\"card stripe warn\"><div class=\"row\"><b class=\"grow\">דנה כהן</b><span class=\"m\">לפני שעתיים</span><span class=\"pill warn\">פתוח</span></div><span>הכפתור לא נגיש מספיק לקוראי מסך, צריך תווית.</span><div class=\"card inner\"><div class=\"row\"><b class=\"grow\">אני</b><span class=\"m\">לפני שעה</span></div><span>הוספתי תווית בעברית ובאנגלית.</span></div><div class=\"row acts\"><span class=\"btn \">השב</span><span class=\"btn \">פתח ב-Figma</span></div></div>\n  <div class=\"card stripe warn\"><div class=\"row\"><b class=\"grow\">נועה לוי</b><span class=\"m\">אתמול</span><span class=\"pill warn\">פתוח</span></div><span>הריווח בין הכרטיסים קטן מדי בטלפון.</span><span class=\"m\">▸ 3 תשובות</span><div class=\"row acts\"><span class=\"btn \">השב</span><span class=\"btn \">פתח ב-Figma</span></div></div></main></div></div></body></html>"
+    }
+   ]
+  },
+  {
+   "id": "FigmaCommentsListEn",
+   "title": "Figma: רשימת תגובות, פתוחות ונפתרו, תשובות מקופלות (אנגלית)",
+   "titleEn": "Figma comments: list with open/resolved and folded replies",
+   "route": "/design/figma-comments-list-en",
+   "hub": {},
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "steps": [
+    {
+     "wait": ".bd"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/design/figma-comments-list-en",
+     "contentType": "text/html; charset=utf-8",
+     "body": "<!DOCTYPE html><html lang=\"en\" dir=\"ltr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#121213;color:#ededee;font:15px/1.45 Rubik,Heebo,system-ui,sans-serif;overflow-wrap:anywhere}\nh1{font-size:20px;margin:0}h2{font-size:16px;margin:0}h3{font-size:13px;margin:8px 4px 0;color:#94949c;font-weight:500}\n.app{display:flex;min-height:100vh}.side{width:220px;flex:none;background:#18181a;border-inline-end:1px solid #2a2a2e;padding:20px 12px;display:flex;flex-direction:column;gap:4px}\n.side b{padding:8px 12px;font-size:18px}.side span{padding:9px 12px;border-radius:9px;color:#c6c6cb}.side span.on{background:rgba(152,163,255,.13);color:#ededee}\n.main{flex:1;min-width:0;padding:24px;display:flex;flex-direction:column;gap:12px;max-width:860px;margin:0 auto}\n.card{background:#18181a;border:1px solid #2a2a2e;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}\n.card.inner{background:#1f1f22}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.grow{flex:1;min-width:0}.col{display:flex;flex-direction:column;gap:10px}\n.m{color:#94949c;font-size:13px}.btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 16px;border-radius:10px;border:1px solid #38383d;background:#1f1f22;font-weight:500;white-space:nowrap}\n.btn.p{background:#98a3ff;color:#121213;border-color:#98a3ff}.btn.d{color:#ff9b9b}.btn.off{opacity:.45}\n.pill{font-size:12px;padding:3px 10px;border-radius:999px;background:#29292d;white-space:nowrap}.pill.good{color:#8fe0a8}.pill.warn{color:#f0b37e}.pill.bad{color:#ff9b9b}.pill.run{color:#98a3ff}\n.seg{display:flex;gap:4px;background:#1f1f22;border-radius:12px;padding:4px;overflow:hidden}.seg span{flex:1;min-width:0;text-align:center;min-height:44px;display:grid;place-items:center;border-radius:9px;color:#94949c;padding:0 6px;font-size:14px}.seg span.on{background:#29292d;color:#ededee}\n.stripe{border-inline-start:4px solid #98a3ff}.stripe.good{border-inline-start-color:#8fe0a8}.stripe.warn{border-inline-start-color:#f0b37e}.stripe.bad{border-inline-start-color:#ff9b9b}.stripe.idle{border-inline-start-color:#55555c}\n.radio{display:flex;gap:12px;align-items:center;min-height:52px;padding:6px 12px;border:1px solid #2a2a2e;border-radius:12px}.radio i{width:18px;height:18px;border-radius:50%;border:2px solid #55555c;flex:none}.radio.on{border-color:#98a3ff}.radio.on i{border:5px solid #98a3ff}\n.field{min-height:44px;border:1px solid #38383d;border-radius:12px;padding:10px 14px;background:#121213;color:#94949c}\n.note{border:1px solid #f0b37e55;background:#f0b37e14;border-radius:10px;padding:10px 12px;font-size:13px}.note.bad{border-color:#ff9b9b66;background:#ff9b9b14}\n.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}\n.dots{display:flex;gap:6px;justify-content:center}.dots i{width:22px;height:4px;border-radius:2px;background:#38383d}.dots i.on{background:#98a3ff}\n.phonebar{position:fixed;inset-inline:0;bottom:0;display:flex;background:#18181a;border-top:1px solid #2a2a2e;padding:6px 4px 10px}.phonebar span{flex:1;min-width:0;text-align:center;font-size:12px;color:#94949c;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.phonebar span b{font-size:19px;font-weight:400}.phonebar span.on{color:#98a3ff}\n.ph{padding:14px 14px 90px;display:flex;flex-direction:column;gap:12px}\n@media (max-width:600px){.side{display:none}.main{padding:12px}.acts .btn{flex:1}}</style></head><body><div class=\"bd\"><div class=\"app\"><nav class=\"side\"><b>KesherAI</b><span class=\"\">New chat</span><span class=\"\">Tasks</span><span class=\"on\">Design</span><span class=\"\">Models</span><span class=\"\">Settings</span></nav><main class=\"main\"><div class=\"row\"><h1 class=\"grow\">Figma comments</h1><span class=\"btn \">↻ Refresh</span></div><span class=\"m\" style=\"white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr\">Mobile App Redesign v2.4 - Final Review with a long name that truncates.fig</span><div class=\"seg\"><span class=\"on\">Open · 2</span><span>Resolved · 5</span><span>All</span></div>\n  <div class=\"card stripe warn\"><div class=\"row\"><b class=\"grow\">Dana Cohen</b><span class=\"m\">2 h ago</span><span class=\"pill warn\">Open</span></div><span>The button is not accessible enough for screen readers; it needs a label.</span><div class=\"card inner\"><div class=\"row\"><b class=\"grow\">Me</b><span class=\"m\">1 h ago</span></div><span>Added a label in Hebrew and English.</span></div><div class=\"row acts\"><span class=\"btn \">Reply</span><span class=\"btn \">Open in Figma</span></div></div>\n  <div class=\"card stripe warn\"><div class=\"row\"><b class=\"grow\">Noa Levi</b><span class=\"m\">Yesterday</span><span class=\"pill warn\">Open</span></div><span>The spacing between cards is too small on the phone.</span><span class=\"m\">▸ 3 replies</span><div class=\"row acts\"><span class=\"btn \">Reply</span><span class=\"btn \">Open in Figma</span></div></div></main></div></div></body></html>"
+    }
+   ]
+  },
+  {
+   "id": "FigmaCommentsCompose",
+   "title": "Figma: כתיבת תגובה במחשב, ובטלפון קריאה בלבד",
+   "titleEn": "Figma comments: writing on the computer; the phone is read only",
+   "route": "/design/figma-comments-compose",
+   "hub": {},
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "steps": [
+    {
+     "wait": ".bd"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/design/figma-comments-compose",
+     "contentType": "text/html; charset=utf-8",
+     "body": "<!DOCTYPE html><html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#121213;color:#ededee;font:15px/1.45 Rubik,Heebo,system-ui,sans-serif;overflow-wrap:anywhere}\nh1{font-size:20px;margin:0}h2{font-size:16px;margin:0}h3{font-size:13px;margin:8px 4px 0;color:#94949c;font-weight:500}\n.app{display:flex;min-height:100vh}.side{width:220px;flex:none;background:#18181a;border-inline-end:1px solid #2a2a2e;padding:20px 12px;display:flex;flex-direction:column;gap:4px}\n.side b{padding:8px 12px;font-size:18px}.side span{padding:9px 12px;border-radius:9px;color:#c6c6cb}.side span.on{background:rgba(152,163,255,.13);color:#ededee}\n.main{flex:1;min-width:0;padding:24px;display:flex;flex-direction:column;gap:12px;max-width:860px;margin:0 auto}\n.card{background:#18181a;border:1px solid #2a2a2e;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}\n.card.inner{background:#1f1f22}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.grow{flex:1;min-width:0}.col{display:flex;flex-direction:column;gap:10px}\n.m{color:#94949c;font-size:13px}.btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 16px;border-radius:10px;border:1px solid #38383d;background:#1f1f22;font-weight:500;white-space:nowrap}\n.btn.p{background:#98a3ff;color:#121213;border-color:#98a3ff}.btn.d{color:#ff9b9b}.btn.off{opacity:.45}\n.pill{font-size:12px;padding:3px 10px;border-radius:999px;background:#29292d;white-space:nowrap}.pill.good{color:#8fe0a8}.pill.warn{color:#f0b37e}.pill.bad{color:#ff9b9b}.pill.run{color:#98a3ff}\n.seg{display:flex;gap:4px;background:#1f1f22;border-radius:12px;padding:4px;overflow:hidden}.seg span{flex:1;min-width:0;text-align:center;min-height:44px;display:grid;place-items:center;border-radius:9px;color:#94949c;padding:0 6px;font-size:14px}.seg span.on{background:#29292d;color:#ededee}\n.stripe{border-inline-start:4px solid #98a3ff}.stripe.good{border-inline-start-color:#8fe0a8}.stripe.warn{border-inline-start-color:#f0b37e}.stripe.bad{border-inline-start-color:#ff9b9b}.stripe.idle{border-inline-start-color:#55555c}\n.radio{display:flex;gap:12px;align-items:center;min-height:52px;padding:6px 12px;border:1px solid #2a2a2e;border-radius:12px}.radio i{width:18px;height:18px;border-radius:50%;border:2px solid #55555c;flex:none}.radio.on{border-color:#98a3ff}.radio.on i{border:5px solid #98a3ff}\n.field{min-height:44px;border:1px solid #38383d;border-radius:12px;padding:10px 14px;background:#121213;color:#94949c}\n.note{border:1px solid #f0b37e55;background:#f0b37e14;border-radius:10px;padding:10px 12px;font-size:13px}.note.bad{border-color:#ff9b9b66;background:#ff9b9b14}\n.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}\n.dots{display:flex;gap:6px;justify-content:center}.dots i{width:22px;height:4px;border-radius:2px;background:#38383d}.dots i.on{background:#98a3ff}\n.phonebar{position:fixed;inset-inline:0;bottom:0;display:flex;background:#18181a;border-top:1px solid #2a2a2e;padding:6px 4px 10px}.phonebar span{flex:1;min-width:0;text-align:center;font-size:12px;color:#94949c;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.phonebar span b{font-size:19px;font-weight:400}.phonebar span.on{color:#98a3ff}\n.ph{padding:14px 14px 90px;display:flex;flex-direction:column;gap:12px}\n@media (max-width:600px){.side{display:none}.main{padding:12px}.acts .btn{flex:1}}</style></head><body><div class=\"bd\"><div class=\"app\"><nav class=\"side\"><b>KesherAI</b><span class=\"\">צ׳אט חדש</span><span class=\"\">משימות</span><span class=\"on\">עיצוב</span><span class=\"\">מודלים</span><span class=\"\">הגדרות</span></nav><main class=\"main\"><div class=\"row\"><h1 class=\"grow\">תגובות Figma</h1><span class=\"btn \">↻ רענון</span></div><span class=\"m\" style=\"white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr\">Mobile App Redesign v2.4 - Final Review with a long name that truncates.fig</span><style>@media (max-width:600px){.pc{display:none}}@media (min-width:601px){.tel{display:none}}</style><div class=\"card pc\"><b>תגובה חדשה בקובץ</b><div class=\"field\">כתוב תגובה…</div><div class=\"row\"><span class=\"m grow\">תפורסם ב-Figma בשמך.</span><span class=\"btn p\">פרסם</span></div></div><div class=\"note tel\">כתיבה ב-Figma אפשרית רק מהמחשב עצמו. כאן אפשר לקרוא ולפתוח ב-Figma.</div><div class=\"seg\"><span class=\"on\">פתוחות · 2</span><span>נפתרו · 5</span><span>הכול</span></div>\n  <div class=\"card stripe warn\"><div class=\"row\"><b class=\"grow\">דנה כהן</b><span class=\"m\">לפני שעתיים</span><span class=\"pill warn\">פתוח</span></div><span>הכפתור לא נגיש מספיק לקוראי מסך, צריך תווית.</span><div class=\"card inner\"><div class=\"row\"><b class=\"grow\">אני</b><span class=\"m\">לפני שעה</span></div><span>הוספתי תווית בעברית ובאנגלית.</span></div><div class=\"row acts\"><span class=\"btn \">השב</span><span class=\"btn \">פתח ב-Figma</span></div></div>\n  <div class=\"card stripe warn\"><div class=\"row\"><b class=\"grow\">נועה לוי</b><span class=\"m\">אתמול</span><span class=\"pill warn\">פתוח</span></div><span>הריווח בין הכרטיסים קטן מדי בטלפון.</span><span class=\"m\">▸ 3 תשובות</span><div class=\"row acts\"><span class=\"btn \">השב</span><span class=\"btn \">פתח ב-Figma</span></div></div></main></div></div></body></html>"
+    }
+   ]
+  },
+  {
+   "id": "FigmaCommentsComposeEn",
+   "title": "Figma: כתיבת תגובה במחשב, ובטלפון קריאה בלבד (אנגלית)",
+   "titleEn": "Figma comments: writing on the computer; the phone is read only",
+   "route": "/design/figma-comments-compose-en",
+   "hub": {},
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "steps": [
+    {
+     "wait": ".bd"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/design/figma-comments-compose-en",
+     "contentType": "text/html; charset=utf-8",
+     "body": "<!DOCTYPE html><html lang=\"en\" dir=\"ltr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#121213;color:#ededee;font:15px/1.45 Rubik,Heebo,system-ui,sans-serif;overflow-wrap:anywhere}\nh1{font-size:20px;margin:0}h2{font-size:16px;margin:0}h3{font-size:13px;margin:8px 4px 0;color:#94949c;font-weight:500}\n.app{display:flex;min-height:100vh}.side{width:220px;flex:none;background:#18181a;border-inline-end:1px solid #2a2a2e;padding:20px 12px;display:flex;flex-direction:column;gap:4px}\n.side b{padding:8px 12px;font-size:18px}.side span{padding:9px 12px;border-radius:9px;color:#c6c6cb}.side span.on{background:rgba(152,163,255,.13);color:#ededee}\n.main{flex:1;min-width:0;padding:24px;display:flex;flex-direction:column;gap:12px;max-width:860px;margin:0 auto}\n.card{background:#18181a;border:1px solid #2a2a2e;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}\n.card.inner{background:#1f1f22}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.grow{flex:1;min-width:0}.col{display:flex;flex-direction:column;gap:10px}\n.m{color:#94949c;font-size:13px}.btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 16px;border-radius:10px;border:1px solid #38383d;background:#1f1f22;font-weight:500;white-space:nowrap}\n.btn.p{background:#98a3ff;color:#121213;border-color:#98a3ff}.btn.d{color:#ff9b9b}.btn.off{opacity:.45}\n.pill{font-size:12px;padding:3px 10px;border-radius:999px;background:#29292d;white-space:nowrap}.pill.good{color:#8fe0a8}.pill.warn{color:#f0b37e}.pill.bad{color:#ff9b9b}.pill.run{color:#98a3ff}\n.seg{display:flex;gap:4px;background:#1f1f22;border-radius:12px;padding:4px;overflow:hidden}.seg span{flex:1;min-width:0;text-align:center;min-height:44px;display:grid;place-items:center;border-radius:9px;color:#94949c;padding:0 6px;font-size:14px}.seg span.on{background:#29292d;color:#ededee}\n.stripe{border-inline-start:4px solid #98a3ff}.stripe.good{border-inline-start-color:#8fe0a8}.stripe.warn{border-inline-start-color:#f0b37e}.stripe.bad{border-inline-start-color:#ff9b9b}.stripe.idle{border-inline-start-color:#55555c}\n.radio{display:flex;gap:12px;align-items:center;min-height:52px;padding:6px 12px;border:1px solid #2a2a2e;border-radius:12px}.radio i{width:18px;height:18px;border-radius:50%;border:2px solid #55555c;flex:none}.radio.on{border-color:#98a3ff}.radio.on i{border:5px solid #98a3ff}\n.field{min-height:44px;border:1px solid #38383d;border-radius:12px;padding:10px 14px;background:#121213;color:#94949c}\n.note{border:1px solid #f0b37e55;background:#f0b37e14;border-radius:10px;padding:10px 12px;font-size:13px}.note.bad{border-color:#ff9b9b66;background:#ff9b9b14}\n.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}\n.dots{display:flex;gap:6px;justify-content:center}.dots i{width:22px;height:4px;border-radius:2px;background:#38383d}.dots i.on{background:#98a3ff}\n.phonebar{position:fixed;inset-inline:0;bottom:0;display:flex;background:#18181a;border-top:1px solid #2a2a2e;padding:6px 4px 10px}.phonebar span{flex:1;min-width:0;text-align:center;font-size:12px;color:#94949c;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.phonebar span b{font-size:19px;font-weight:400}.phonebar span.on{color:#98a3ff}\n.ph{padding:14px 14px 90px;display:flex;flex-direction:column;gap:12px}\n@media (max-width:600px){.side{display:none}.main{padding:12px}.acts .btn{flex:1}}</style></head><body><div class=\"bd\"><div class=\"app\"><nav class=\"side\"><b>KesherAI</b><span class=\"\">New chat</span><span class=\"\">Tasks</span><span class=\"on\">Design</span><span class=\"\">Models</span><span class=\"\">Settings</span></nav><main class=\"main\"><div class=\"row\"><h1 class=\"grow\">Figma comments</h1><span class=\"btn \">↻ Refresh</span></div><span class=\"m\" style=\"white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr\">Mobile App Redesign v2.4 - Final Review with a long name that truncates.fig</span><style>@media (max-width:600px){.pc{display:none}}@media (min-width:601px){.tel{display:none}}</style><div class=\"card pc\"><b>New comment on the file</b><div class=\"field\">Write a comment…</div><div class=\"row\"><span class=\"m grow\">Posted to Figma under your name.</span><span class=\"btn p\">Post</span></div></div><div class=\"note tel\">Writing to Figma works only on the computer itself. Here you can read and open in Figma.</div><div class=\"seg\"><span class=\"on\">Open · 2</span><span>Resolved · 5</span><span>All</span></div>\n  <div class=\"card stripe warn\"><div class=\"row\"><b class=\"grow\">Dana Cohen</b><span class=\"m\">2 h ago</span><span class=\"pill warn\">Open</span></div><span>The button is not accessible enough for screen readers; it needs a label.</span><div class=\"card inner\"><div class=\"row\"><b class=\"grow\">Me</b><span class=\"m\">1 h ago</span></div><span>Added a label in Hebrew and English.</span></div><div class=\"row acts\"><span class=\"btn \">Reply</span><span class=\"btn \">Open in Figma</span></div></div>\n  <div class=\"card stripe warn\"><div class=\"row\"><b class=\"grow\">Noa Levi</b><span class=\"m\">Yesterday</span><span class=\"pill warn\">Open</span></div><span>The spacing between cards is too small on the phone.</span><span class=\"m\">▸ 3 replies</span><div class=\"row acts\"><span class=\"btn \">Reply</span><span class=\"btn \">Open in Figma</span></div></div></main></div></div></body></html>"
+    }
+   ]
+  },
+  {
+   "id": "FigmaCommentsError",
+   "title": "Figma: אין חיבור או שהאסימון פג, מה עושים",
+   "titleEn": "Figma comments: not connected or token expired",
+   "route": "/design/figma-comments-error",
+   "hub": {},
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".bd"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/design/figma-comments-error",
+     "contentType": "text/html; charset=utf-8",
+     "body": "<!DOCTYPE html><html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#121213;color:#ededee;font:15px/1.45 Rubik,Heebo,system-ui,sans-serif;overflow-wrap:anywhere}\nh1{font-size:20px;margin:0}h2{font-size:16px;margin:0}h3{font-size:13px;margin:8px 4px 0;color:#94949c;font-weight:500}\n.app{display:flex;min-height:100vh}.side{width:220px;flex:none;background:#18181a;border-inline-end:1px solid #2a2a2e;padding:20px 12px;display:flex;flex-direction:column;gap:4px}\n.side b{padding:8px 12px;font-size:18px}.side span{padding:9px 12px;border-radius:9px;color:#c6c6cb}.side span.on{background:rgba(152,163,255,.13);color:#ededee}\n.main{flex:1;min-width:0;padding:24px;display:flex;flex-direction:column;gap:12px;max-width:860px;margin:0 auto}\n.card{background:#18181a;border:1px solid #2a2a2e;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}\n.card.inner{background:#1f1f22}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.grow{flex:1;min-width:0}.col{display:flex;flex-direction:column;gap:10px}\n.m{color:#94949c;font-size:13px}.btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 16px;border-radius:10px;border:1px solid #38383d;background:#1f1f22;font-weight:500;white-space:nowrap}\n.btn.p{background:#98a3ff;color:#121213;border-color:#98a3ff}.btn.d{color:#ff9b9b}.btn.off{opacity:.45}\n.pill{font-size:12px;padding:3px 10px;border-radius:999px;background:#29292d;white-space:nowrap}.pill.good{color:#8fe0a8}.pill.warn{color:#f0b37e}.pill.bad{color:#ff9b9b}.pill.run{color:#98a3ff}\n.seg{display:flex;gap:4px;background:#1f1f22;border-radius:12px;padding:4px;overflow:hidden}.seg span{flex:1;min-width:0;text-align:center;min-height:44px;display:grid;place-items:center;border-radius:9px;color:#94949c;padding:0 6px;font-size:14px}.seg span.on{background:#29292d;color:#ededee}\n.stripe{border-inline-start:4px solid #98a3ff}.stripe.good{border-inline-start-color:#8fe0a8}.stripe.warn{border-inline-start-color:#f0b37e}.stripe.bad{border-inline-start-color:#ff9b9b}.stripe.idle{border-inline-start-color:#55555c}\n.radio{display:flex;gap:12px;align-items:center;min-height:52px;padding:6px 12px;border:1px solid #2a2a2e;border-radius:12px}.radio i{width:18px;height:18px;border-radius:50%;border:2px solid #55555c;flex:none}.radio.on{border-color:#98a3ff}.radio.on i{border:5px solid #98a3ff}\n.field{min-height:44px;border:1px solid #38383d;border-radius:12px;padding:10px 14px;background:#121213;color:#94949c}\n.note{border:1px solid #f0b37e55;background:#f0b37e14;border-radius:10px;padding:10px 12px;font-size:13px}.note.bad{border-color:#ff9b9b66;background:#ff9b9b14}\n.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}\n.dots{display:flex;gap:6px;justify-content:center}.dots i{width:22px;height:4px;border-radius:2px;background:#38383d}.dots i.on{background:#98a3ff}\n.phonebar{position:fixed;inset-inline:0;bottom:0;display:flex;background:#18181a;border-top:1px solid #2a2a2e;padding:6px 4px 10px}.phonebar span{flex:1;min-width:0;text-align:center;font-size:12px;color:#94949c;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.phonebar span b{font-size:19px;font-weight:400}.phonebar span.on{color:#98a3ff}\n.ph{padding:14px 14px 90px;display:flex;flex-direction:column;gap:12px}\n@media (max-width:600px){.side{display:none}.main{padding:12px}.acts .btn{flex:1}}</style></head><body><div class=\"bd\"><div class=\"app\"><nav class=\"side\"><b>KesherAI</b><span class=\"\">צ׳אט חדש</span><span class=\"\">משימות</span><span class=\"on\">עיצוב</span><span class=\"\">מודלים</span><span class=\"\">הגדרות</span></nav><main class=\"main\"><div class=\"row\"><h1 class=\"grow\">תגובות Figma</h1><span class=\"btn \">↻ רענון</span></div><span class=\"m\" style=\"white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr\">Mobile App Redesign v2.4 - Final Review with a long name that truncates.fig</span><div class=\"note bad\">✕ Figma לא אישרה את הגישה. כנראה שהאסימון פג.</div><div class=\"row acts\"><span class=\"btn p\">חבר מחדש בהגדרות</span><span class=\"btn \">נסה שוב</span></div></main></div></div></body></html>"
+    }
+   ]
+  },
+  {
+   "id": "FigmaCommentsErrorEn",
+   "title": "Figma: אין חיבור או שהאסימון פג, מה עושים (אנגלית)",
+   "titleEn": "Figma comments: not connected or token expired",
+   "route": "/design/figma-comments-error-en",
+   "hub": {},
+   "locale": "en",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".bd"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/design/figma-comments-error-en",
+     "contentType": "text/html; charset=utf-8",
+     "body": "<!DOCTYPE html><html lang=\"en\" dir=\"ltr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#121213;color:#ededee;font:15px/1.45 Rubik,Heebo,system-ui,sans-serif;overflow-wrap:anywhere}\nh1{font-size:20px;margin:0}h2{font-size:16px;margin:0}h3{font-size:13px;margin:8px 4px 0;color:#94949c;font-weight:500}\n.app{display:flex;min-height:100vh}.side{width:220px;flex:none;background:#18181a;border-inline-end:1px solid #2a2a2e;padding:20px 12px;display:flex;flex-direction:column;gap:4px}\n.side b{padding:8px 12px;font-size:18px}.side span{padding:9px 12px;border-radius:9px;color:#c6c6cb}.side span.on{background:rgba(152,163,255,.13);color:#ededee}\n.main{flex:1;min-width:0;padding:24px;display:flex;flex-direction:column;gap:12px;max-width:860px;margin:0 auto}\n.card{background:#18181a;border:1px solid #2a2a2e;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}\n.card.inner{background:#1f1f22}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.grow{flex:1;min-width:0}.col{display:flex;flex-direction:column;gap:10px}\n.m{color:#94949c;font-size:13px}.btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 16px;border-radius:10px;border:1px solid #38383d;background:#1f1f22;font-weight:500;white-space:nowrap}\n.btn.p{background:#98a3ff;color:#121213;border-color:#98a3ff}.btn.d{color:#ff9b9b}.btn.off{opacity:.45}\n.pill{font-size:12px;padding:3px 10px;border-radius:999px;background:#29292d;white-space:nowrap}.pill.good{color:#8fe0a8}.pill.warn{color:#f0b37e}.pill.bad{color:#ff9b9b}.pill.run{color:#98a3ff}\n.seg{display:flex;gap:4px;background:#1f1f22;border-radius:12px;padding:4px;overflow:hidden}.seg span{flex:1;min-width:0;text-align:center;min-height:44px;display:grid;place-items:center;border-radius:9px;color:#94949c;padding:0 6px;font-size:14px}.seg span.on{background:#29292d;color:#ededee}\n.stripe{border-inline-start:4px solid #98a3ff}.stripe.good{border-inline-start-color:#8fe0a8}.stripe.warn{border-inline-start-color:#f0b37e}.stripe.bad{border-inline-start-color:#ff9b9b}.stripe.idle{border-inline-start-color:#55555c}\n.radio{display:flex;gap:12px;align-items:center;min-height:52px;padding:6px 12px;border:1px solid #2a2a2e;border-radius:12px}.radio i{width:18px;height:18px;border-radius:50%;border:2px solid #55555c;flex:none}.radio.on{border-color:#98a3ff}.radio.on i{border:5px solid #98a3ff}\n.field{min-height:44px;border:1px solid #38383d;border-radius:12px;padding:10px 14px;background:#121213;color:#94949c}\n.note{border:1px solid #f0b37e55;background:#f0b37e14;border-radius:10px;padding:10px 12px;font-size:13px}.note.bad{border-color:#ff9b9b66;background:#ff9b9b14}\n.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}\n.dots{display:flex;gap:6px;justify-content:center}.dots i{width:22px;height:4px;border-radius:2px;background:#38383d}.dots i.on{background:#98a3ff}\n.phonebar{position:fixed;inset-inline:0;bottom:0;display:flex;background:#18181a;border-top:1px solid #2a2a2e;padding:6px 4px 10px}.phonebar span{flex:1;min-width:0;text-align:center;font-size:12px;color:#94949c;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.phonebar span b{font-size:19px;font-weight:400}.phonebar span.on{color:#98a3ff}\n.ph{padding:14px 14px 90px;display:flex;flex-direction:column;gap:12px}\n@media (max-width:600px){.side{display:none}.main{padding:12px}.acts .btn{flex:1}}</style></head><body><div class=\"bd\"><div class=\"app\"><nav class=\"side\"><b>KesherAI</b><span class=\"\">New chat</span><span class=\"\">Tasks</span><span class=\"on\">Design</span><span class=\"\">Models</span><span class=\"\">Settings</span></nav><main class=\"main\"><div class=\"row\"><h1 class=\"grow\">Figma comments</h1><span class=\"btn \">↻ Refresh</span></div><span class=\"m\" style=\"white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr\">Mobile App Redesign v2.4 - Final Review with a long name that truncates.fig</span><div class=\"note bad\">✕ Figma refused access. The token has probably expired.</div><div class=\"row acts\"><span class=\"btn p\">Reconnect in Settings</span><span class=\"btn \">Try again</span></div></main></div></div></body></html>"
+    }
+   ]
+  },
+  {
+   "id": "FigmaCommentsChatCard",
+   "title": "Figma: כרטיס התגובות בתוך הצ'אט",
+   "titleEn": "Figma comments: the card inside the chat",
+   "route": "/design/figma-comments-chat-card",
+   "hub": {},
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".bd"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/design/figma-comments-chat-card",
+     "contentType": "text/html; charset=utf-8",
+     "body": "<!DOCTYPE html><html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#121213;color:#ededee;font:15px/1.45 Rubik,Heebo,system-ui,sans-serif;overflow-wrap:anywhere}\nh1{font-size:20px;margin:0}h2{font-size:16px;margin:0}h3{font-size:13px;margin:8px 4px 0;color:#94949c;font-weight:500}\n.app{display:flex;min-height:100vh}.side{width:220px;flex:none;background:#18181a;border-inline-end:1px solid #2a2a2e;padding:20px 12px;display:flex;flex-direction:column;gap:4px}\n.side b{padding:8px 12px;font-size:18px}.side span{padding:9px 12px;border-radius:9px;color:#c6c6cb}.side span.on{background:rgba(152,163,255,.13);color:#ededee}\n.main{flex:1;min-width:0;padding:24px;display:flex;flex-direction:column;gap:12px;max-width:860px;margin:0 auto}\n.card{background:#18181a;border:1px solid #2a2a2e;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}\n.card.inner{background:#1f1f22}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.grow{flex:1;min-width:0}.col{display:flex;flex-direction:column;gap:10px}\n.m{color:#94949c;font-size:13px}.btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 16px;border-radius:10px;border:1px solid #38383d;background:#1f1f22;font-weight:500;white-space:nowrap}\n.btn.p{background:#98a3ff;color:#121213;border-color:#98a3ff}.btn.d{color:#ff9b9b}.btn.off{opacity:.45}\n.pill{font-size:12px;padding:3px 10px;border-radius:999px;background:#29292d;white-space:nowrap}.pill.good{color:#8fe0a8}.pill.warn{color:#f0b37e}.pill.bad{color:#ff9b9b}.pill.run{color:#98a3ff}\n.seg{display:flex;gap:4px;background:#1f1f22;border-radius:12px;padding:4px;overflow:hidden}.seg span{flex:1;min-width:0;text-align:center;min-height:44px;display:grid;place-items:center;border-radius:9px;color:#94949c;padding:0 6px;font-size:14px}.seg span.on{background:#29292d;color:#ededee}\n.stripe{border-inline-start:4px solid #98a3ff}.stripe.good{border-inline-start-color:#8fe0a8}.stripe.warn{border-inline-start-color:#f0b37e}.stripe.bad{border-inline-start-color:#ff9b9b}.stripe.idle{border-inline-start-color:#55555c}\n.radio{display:flex;gap:12px;align-items:center;min-height:52px;padding:6px 12px;border:1px solid #2a2a2e;border-radius:12px}.radio i{width:18px;height:18px;border-radius:50%;border:2px solid #55555c;flex:none}.radio.on{border-color:#98a3ff}.radio.on i{border:5px solid #98a3ff}\n.field{min-height:44px;border:1px solid #38383d;border-radius:12px;padding:10px 14px;background:#121213;color:#94949c}\n.note{border:1px solid #f0b37e55;background:#f0b37e14;border-radius:10px;padding:10px 12px;font-size:13px}.note.bad{border-color:#ff9b9b66;background:#ff9b9b14}\n.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}\n.dots{display:flex;gap:6px;justify-content:center}.dots i{width:22px;height:4px;border-radius:2px;background:#38383d}.dots i.on{background:#98a3ff}\n.phonebar{position:fixed;inset-inline:0;bottom:0;display:flex;background:#18181a;border-top:1px solid #2a2a2e;padding:6px 4px 10px}.phonebar span{flex:1;min-width:0;text-align:center;font-size:12px;color:#94949c;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.phonebar span b{font-size:19px;font-weight:400}.phonebar span.on{color:#98a3ff}\n.ph{padding:14px 14px 90px;display:flex;flex-direction:column;gap:12px}\n@media (max-width:600px){.side{display:none}.main{padding:12px}.acts .btn{flex:1}}</style></head><body><div class=\"bd\"><div class=\"app\"><nav class=\"side\"><b>KesherAI</b><span class=\"on\">צ׳אט חדש</span><span class=\"\">משימות</span><span class=\"\">עיצוב</span><span class=\"\">מודלים</span><span class=\"\">הגדרות</span></nav><main class=\"main\"><div class=\"card\" style=\"align-self:flex-start;background:#29292d\">מה פתוח בקובץ העיצוב?</div><div class=\"card\"><div class=\"row\"><h2 class=\"grow\">תגובות Figma</h2><span class=\"pill warn\">2 פתוחות</span></div><div class=\"card inner stripe warn\"><b>דנה כהן</b><span>הכפתור לא נגיש מספיק לקוראי מסך.</span></div><div class=\"card inner stripe warn\"><b>נועה לוי</b><span>הריווח בין הכרטיסים קטן מדי.</span></div><div class=\"row acts\"><span class=\"btn p\">פתח את כל התגובות</span><span class=\"btn \">↻ רענון</span></div></div></main></div></div></body></html>"
+    }
+   ]
+  },
+  {
+   "id": "FigmaCommentsChatCardEn",
+   "title": "Figma: כרטיס התגובות בתוך הצ'אט (אנגלית)",
+   "titleEn": "Figma comments: the card inside the chat",
+   "route": "/design/figma-comments-chat-card-en",
+   "hub": {},
+   "locale": "en",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".bd"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/design/figma-comments-chat-card-en",
+     "contentType": "text/html; charset=utf-8",
+     "body": "<!DOCTYPE html><html lang=\"en\" dir=\"ltr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#121213;color:#ededee;font:15px/1.45 Rubik,Heebo,system-ui,sans-serif;overflow-wrap:anywhere}\nh1{font-size:20px;margin:0}h2{font-size:16px;margin:0}h3{font-size:13px;margin:8px 4px 0;color:#94949c;font-weight:500}\n.app{display:flex;min-height:100vh}.side{width:220px;flex:none;background:#18181a;border-inline-end:1px solid #2a2a2e;padding:20px 12px;display:flex;flex-direction:column;gap:4px}\n.side b{padding:8px 12px;font-size:18px}.side span{padding:9px 12px;border-radius:9px;color:#c6c6cb}.side span.on{background:rgba(152,163,255,.13);color:#ededee}\n.main{flex:1;min-width:0;padding:24px;display:flex;flex-direction:column;gap:12px;max-width:860px;margin:0 auto}\n.card{background:#18181a;border:1px solid #2a2a2e;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}\n.card.inner{background:#1f1f22}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.grow{flex:1;min-width:0}.col{display:flex;flex-direction:column;gap:10px}\n.m{color:#94949c;font-size:13px}.btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 16px;border-radius:10px;border:1px solid #38383d;background:#1f1f22;font-weight:500;white-space:nowrap}\n.btn.p{background:#98a3ff;color:#121213;border-color:#98a3ff}.btn.d{color:#ff9b9b}.btn.off{opacity:.45}\n.pill{font-size:12px;padding:3px 10px;border-radius:999px;background:#29292d;white-space:nowrap}.pill.good{color:#8fe0a8}.pill.warn{color:#f0b37e}.pill.bad{color:#ff9b9b}.pill.run{color:#98a3ff}\n.seg{display:flex;gap:4px;background:#1f1f22;border-radius:12px;padding:4px;overflow:hidden}.seg span{flex:1;min-width:0;text-align:center;min-height:44px;display:grid;place-items:center;border-radius:9px;color:#94949c;padding:0 6px;font-size:14px}.seg span.on{background:#29292d;color:#ededee}\n.stripe{border-inline-start:4px solid #98a3ff}.stripe.good{border-inline-start-color:#8fe0a8}.stripe.warn{border-inline-start-color:#f0b37e}.stripe.bad{border-inline-start-color:#ff9b9b}.stripe.idle{border-inline-start-color:#55555c}\n.radio{display:flex;gap:12px;align-items:center;min-height:52px;padding:6px 12px;border:1px solid #2a2a2e;border-radius:12px}.radio i{width:18px;height:18px;border-radius:50%;border:2px solid #55555c;flex:none}.radio.on{border-color:#98a3ff}.radio.on i{border:5px solid #98a3ff}\n.field{min-height:44px;border:1px solid #38383d;border-radius:12px;padding:10px 14px;background:#121213;color:#94949c}\n.note{border:1px solid #f0b37e55;background:#f0b37e14;border-radius:10px;padding:10px 12px;font-size:13px}.note.bad{border-color:#ff9b9b66;background:#ff9b9b14}\n.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}\n.dots{display:flex;gap:6px;justify-content:center}.dots i{width:22px;height:4px;border-radius:2px;background:#38383d}.dots i.on{background:#98a3ff}\n.phonebar{position:fixed;inset-inline:0;bottom:0;display:flex;background:#18181a;border-top:1px solid #2a2a2e;padding:6px 4px 10px}.phonebar span{flex:1;min-width:0;text-align:center;font-size:12px;color:#94949c;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.phonebar span b{font-size:19px;font-weight:400}.phonebar span.on{color:#98a3ff}\n.ph{padding:14px 14px 90px;display:flex;flex-direction:column;gap:12px}\n@media (max-width:600px){.side{display:none}.main{padding:12px}.acts .btn{flex:1}}</style></head><body><div class=\"bd\"><div class=\"app\"><nav class=\"side\"><b>KesherAI</b><span class=\"on\">New chat</span><span class=\"\">Tasks</span><span class=\"\">Design</span><span class=\"\">Models</span><span class=\"\">Settings</span></nav><main class=\"main\"><div class=\"card\" style=\"align-self:flex-start;background:#29292d\">What is open on the design file?</div><div class=\"card\"><div class=\"row\"><h2 class=\"grow\">Figma comments</h2><span class=\"pill warn\">2 open</span></div><div class=\"card inner stripe warn\"><b>Dana Cohen</b><span>The button is not accessible to screen readers.</span></div><div class=\"card inner stripe warn\"><b>Noa Levi</b><span>The card spacing is too small.</span></div><div class=\"row acts\"><span class=\"btn p\">Open all comments</span><span class=\"btn \">↻ Refresh</span></div></div></main></div></div></body></html>"
+    }
+   ]
+  }
+ ]
 }

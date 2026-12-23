@@ -1,0 +1,298 @@
+{
+ "group": "צ'אט · Chat",
+ "now": "2026-12-12T01:00:00Z",
+ "boards": [
+  {
+   "id": "ModelAdviceNote",
+   "title": "בורר המודלים בצ'אט: הערה שמודל צפוף עדיף למשימות סוכן",
+   "titleEn": "Chat model picker: the note that a dense model is better for agent work",
+   "route": "#/c/c1",
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.6-35B-A3B-Q4",
+        "name": "Qwen3.6 35B-A3B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.6-35B-A3B-Q4",
+        "category": "chat",
+        "location": "local"
+       },
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/guard",
+     "json": {
+      "config": {
+       "resumeTemp": 75
+      },
+      "cooling": false,
+      "paused": false,
+      "running": 0,
+      "waiting": 0
+     }
+    },
+    {
+     "url": "**/api/conversations/c1",
+     "method": "GET",
+     "json": {
+      "id": "c1",
+      "projectId": null,
+      "title": "סקריפט תנועה לשחקן",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.6-35B-A3B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.6-35B-A3B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תכתוב לי סקריפט שמזיז את השחקן ב-Unity"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "הנה סקריפט קצר: הוא קורא את מקשי החיצים ומזיז את השחקן במהירות קבועה.\n\n```csharp\nvoid Update() {\n  var d = new Vector3(Input.GetAxis(\"Horizontal\"), 0, Input.GetAxis(\"Vertical\"));\n  transform.position += d * speed * Time.deltaTime;\n}\n```"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".box .box-bar"
+    },
+    {
+     "click": "button.model-chip:has(.where-dot):visible",
+     "force": true
+    },
+    {
+     "wait": ".model-advice-note"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "ModelAdviceNoteEn",
+   "title": "בורר המודלים בצ'אט: הערה שמודל צפוף עדיף למשימות סוכן (אנגלית)",
+   "titleEn": "Chat model picker: the note that a dense model is better for agent work",
+   "route": "#/c/c1",
+   "locale": "en",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.6-35B-A3B-Q4",
+        "name": "Qwen3.6 35B-A3B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.6-35B-A3B-Q4",
+        "category": "chat",
+        "location": "local"
+       },
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/guard",
+     "json": {
+      "config": {
+       "resumeTemp": 75
+      },
+      "cooling": false,
+      "paused": false,
+      "running": 0,
+      "waiting": 0
+     }
+    },
+    {
+     "url": "**/api/conversations/c1",
+     "method": "GET",
+     "json": {
+      "id": "c1",
+      "projectId": null,
+      "title": "סקריפט תנועה לשחקן",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.6-35B-A3B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.6-35B-A3B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תכתוב לי סקריפט שמזיז את השחקן ב-Unity"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "הנה סקריפט קצר: הוא קורא את מקשי החיצים ומזיז את השחקן במהירות קבועה.\n\n```csharp\nvoid Update() {\n  var d = new Vector3(Input.GetAxis(\"Horizontal\"), 0, Input.GetAxis(\"Vertical\"));\n  transform.position += d * speed * Time.deltaTime;\n}\n```"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".box .box-bar"
+    },
+    {
+     "click": "button.model-chip:has(.where-dot):visible",
+     "force": true
+    },
+    {
+     "wait": ".model-advice-note"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  }
+ ]
+}

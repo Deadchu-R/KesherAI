@@ -20,8 +20,18 @@
 - 15 פתיחה: במחשב ובטלפון המסך הראשון עולה מהר יותר ולא קופץ.
 - 15 עדכון בחלקים: אם עוד לא הגדרת ב-GitHub את PARTS_MIN_SHELL (Settings > Variables, גרסת המתקין המלא), להגדיר; בגרסה הבאה העדכון צריך להיכנס בלי מתקין מלא.
 
+## לוחות עיצוב שמחכים לאישור שלך (נוספו 23.12)
+לפני אישור לא בונים. כל לוח בעברית ובאנגלית, מחשב וטלפון (אפליקציית הטלפון: טלפון בלבד), בקובץ tools/design/scenarios/ שבסוגריים.
+- עיצוב מחדש של אפליקציית הטלפון (phone-redesign.json): PhoneRedesignHome, ‏PhoneRedesignOffline, ‏PhoneRedesignModels, ‏PhoneRedesignMore. ההצעה: סרגל תחתון של 4 (בית, צ'אט, בטלפון, עוד) במקום הלשוניות.
+- צוות סוכנים (agent-team.json): AgentTeamStart, ‏AgentTeamRun, ‏AgentTeamDone. המנוע נמצא בענף agy/r-20261220-37 שלא מוזג (PR 478).
+- הסכמה להורדת מודל בפתיחה (welcome-consent.json): WelcomeConsentAsk, ‏WelcomeConsentAuto, ‏WelcomeConsentNoRoom.
+- כפתור הורדה בקטלוג מודלי MoE (moe-download.json): MoeDownloadButton, ‏MoeDownloadConfirm, ‏MoeDownloadStates, ‏MoeDownloadInChat. זו ההבנה שלנו ל"כפתור הורדת מודל"; לכפתור "Use it" כבר יש לוחות (task-picks-card.json).
+- מסך תגובות Figma (figma-comments.json): FigmaCommentsList, ‏FigmaCommentsCompose, ‏FigmaCommentsError, ‏FigmaCommentsChatCard. הלוח הקודם הפנה למסך שלא קיים ולא צויר, והוחלף.
+- W3 ו-W6, מי מחכה למי ותיוג סוכן (who-waits.json): WhoWaitsInbox, ‏MentionAgentChat. היו בעברית בלבד; נוספה אנגלית.
+- עיצוב מחדש, קטגוריה 16, מסכים שכבר בנויים ולא היה להם לוח: AlreadyBuiltList (already-built.json), ‏ModelAdviceNote (model-advice.json).
+
 ## החלטות שלך
-- אישור לוחות העיצוב החדשים.
+- אישור לוחות העיצוב החדשים (הרשימה למעלה).
 - דף הלימוד עבר לפנייה ניטרלית בעברית: להשאיר?
 - שני דברים מוחזקים עד ניסיון ב-Windows: חלון ההתראה כשהתוכנה לא עולה אחרי עדכון, ונעילת כלי סריקת הדיסק. לאשר ניסיון?
 - ריפקטורים R1–R11: אילו לעשות.
