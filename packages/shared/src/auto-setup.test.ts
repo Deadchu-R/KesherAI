@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { autoSetupView, consentChoices, normalizeConsentGb } from "./auto-setup.js";
+import { welcomeConsent, autoSetupView, consentChoices, normalizeConsentGb } from "./auto-setup.js";
 
 const base = { engineInstalled: true, hasChatModel: false, freeGb: 100, starter: { name: "Qwen", sizeGb: 5.2 }, autoModelGb: 10 };
 
@@ -33,4 +33,13 @@ test("the install habit is on unless switched off", () => {
   assert.equal(autoSetupView(base).installOn, true);
   assert.equal(autoSetupView({ ...base, autoInstall: true }).installOn, true);
   assert.equal(autoSetupView({ ...base, autoInstall: false }).installOn, false);
+});
+
+test("welcome consent: asked only with a starter and no chat model; ticked when the size covers it", () => {
+  const starter = { name: "Qwen3.6 9B", sizeGb: 5.2 };
+  assert.deepEqual(welcomeConsent({ model: "ask-first", consentGb: 0, starter }), { checked: false, gb: 6, ...starter });
+  assert.equal(welcomeConsent({ model: "ready", consentGb: 8, starter })!.checked, true);
+  assert.equal(welcomeConsent({ model: "too-big", consentGb: 4, starter })!.checked, false);
+  assert.equal(welcomeConsent({ model: "have-model", consentGb: 0, starter }), null);
+  assert.equal(welcomeConsent({ model: "no-starter", consentGb: 0 }), null);
 });

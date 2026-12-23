@@ -1,6 +1,6 @@
 import { BrandMark } from "./ui/BrandMark";
 import { useEffect, useState } from "react";
-import { RECOMMENDED_MODELS, ROLES, partsForRole, pinsForRoles, type RoleDefinition } from "@kesher/shared";
+import { welcomeConsent, type AutoSetupView, RECOMMENDED_MODELS, ROLES, partsForRole, pinsForRoles, type RoleDefinition } from "@kesher/shared";
 import { api, isRemote } from "./api";
 import { setPinOrder, usePins } from "./Sidebar";
 import { getLocale, setLocale, he$ } from "./i18n";
@@ -312,11 +312,14 @@ function ModelsStep({ roles, onBack, onNext }: { roles: string[]; onBack: () => 
   const [failed, setFailed] = useState(false);
   const [have, setHave] = useState<Record<string, boolean>>({});
   const [state, setState] = useState<Record<string, "busy" | "started" | string>>({});
+  const [auto, setAuto] = useState<AutoSetupView | null>(null);
   useEffect(() => {
+    void api<AutoSetupView>("/api/engines/auto-setup").then(setAuto, () => undefined);
     void api<WelcomeCheck>(`/api/welcome/check?roles=${encodeURIComponent(roles.join(","))}&lang=${getLocale()}`).then(setCheck, () => setFailed(true));
     void api<Array<{ id: string; downloaded: boolean }>>("/api/models/recommended").then((list) => setHave(Object.fromEntries(list.map((m) => [m.id, m.downloaded]))), () => undefined);
   }, [roles]);
   const drive = check?.drives.find((d) => d.default) ?? check?.drives[0];
+  const consent = auto ? welcomeConsent(auto) : null;
   /** Finds the model's file in its repo and starts the download to the default drive (the heavy-data one first). */
   const download = async (id: string) => {
     const m = RECOMMENDED_MODELS.find((x) => x.id === id);
@@ -382,6 +385,12 @@ function ModelsStep({ roles, onBack, onNext }: { roles: string[]; onBack: () => 
                 );
               })}
             </div>
+          )}
+          {consent && (
+            <label className="row small welcome-auto">
+              <input type="checkbox" checked={consent.checked} onChange={(e) => void api<AutoSetupView>("/api/engines/auto-setup", { method: "PUT", body: { autoModelGb: e.target.checked ? consent.gb : 0 } }).then(setAuto, () => undefined)} />
+              <span dir="auto">{L(`להוריד לבד את מודל הפתיחה ${consent.name} (${gb(consent.sizeGb)}) כשהמחשב פנוי`, `Download the starter model ${consent.name} (${gb(consent.sizeGb)}) by itself when the computer is idle`)}</span>
+            </label>
           )}
           <p className="muted small">{L("ההורדה ממשיכה ברקע; אפשר לעקוב בעיגול ההורדות ולהמשיך כבר עכשיו.", "Downloads go on in the background; follow them in the downloads circle and carry on now.")}</p>
         </>
