@@ -25,3 +25,7 @@
 .gbatch-limit input { width: 5rem; min-height: 44px; }
 /* The one-time Gem setup (7.12): its own block under the copies; long Hebrew lines wrap inside it. */
 .gbatch-gem { border-top: 1px solid var(--border, rgba(127,127,127,.25)); padding-top: var(--sp-2); min-width: 0; overflow-wrap: anywhere; }
+/* In-chat batch card (GeminiBatchInChat.tsx): fits a chat bubble, 44 px buttons. */
+.gbatch-inchat { max-width: 560px; width: 100%; box-sizing: border-box; min-width: 0; }
+.gbatch-inchat button { min-height: 44px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.gbatch-inchat-bar { width: 100%; }
