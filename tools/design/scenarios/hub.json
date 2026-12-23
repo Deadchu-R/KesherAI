@@ -2859,8 +2859,8 @@
   },
   {
    "id": "HubTaskChat",
-   "title": "ענן Kesher: משימות — צ'אט משימות: מודל קטן במחשב מארגן את הלוח; כל שינוי הוא כרטיס הצעה עם החל / בטל, ושום דבר לא משתנה לפני ההחלה. כשהמודל לא במחשב: שואל אם להוריד, ומוריד רק בלחיצה",
-   "titleEn": "Kesher Cloud: Tasks — Task chat: a small model on the PC organises the board; every change is a proposal card with Apply / Cancel, nothing changes before Apply. Model not on the PC: it asks, and downloads only on your tap",
+   "title": "ענן Kesher: צ'אט משימות: מודל במחשב מציע שינויים (החל / בטל); כשהמודל חסר שואל לפני הורדה",
+   "titleEn": "Kesher Cloud: Task chat: a PC model proposes changes (Apply / Cancel); a missing model is asked for before download",
    "route": "#tasks",
    "height": {
     "desktop": 1500,
