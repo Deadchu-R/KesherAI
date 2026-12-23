@@ -1,3 +1,4 @@
 //! Storage (docs/KESHERD.md, "The second split"): [`api`] holds the interfaces the other parts build against.
 
 pub mod api;
+pub mod history;
