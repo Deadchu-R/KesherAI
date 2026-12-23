@@ -418,7 +418,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K26 | Other crates | tests and clippy hardening of disk-scan, the Companion tray and remote capture (being built) | M | 4 | Claude | - |
 | K27 | Other crates | review the disk scanner's unsafe Windows calls and MFT parsing of bad input | S | 3 | Claude | K26 |
 | K28 | Other crates | review the capture binding's unsafe code and the tray's protocol input | S | 3 | Claude | K26 |
-| K-G1 | Checks | tests for the gzip reader (r-20261223-66) | S | 1.5 | GhostCLI | - |
+| K-G1 | Checks | tests for the gzip reader (r-20261223-66) (built) | S | 1.5 | GhostCLI | - |
 | K-G2 | Checks | tests for the WebSocket frames (r-20261223-67) | S | 1.5 | GhostCLI | - |
 | K-G3 | Checks | tests for the HTTP request head parser (r-20261223-68) | S | 1.5 | GhostCLI | - |
 | K-G4 | Checks | a test that rpc-v1.json and the router agree (r-20261223-69) | S | 1.5 | GhostCLI | - |
