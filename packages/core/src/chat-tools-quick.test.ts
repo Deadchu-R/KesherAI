@@ -74,3 +74,11 @@ test("quick_large shows status, requires an end to turn on, expires and turns of
   assert.equal(r.settings.largeUntil, undefined);
   assert.equal(r.saves(), 3);
 });
+
+test("quick_ask asks first when the question holds a key: it leaves the computer to a provider", () => {
+  const tool = rig().tool("quick_ask");
+  assert.equal(tool.askFirst?.({ prompt: "Up or down?", prefer: "gemini" }), undefined);
+  const key = `sk-ant-api03-${"a1B2c3D4".repeat(6)}`;
+  assert.match(tool.askFirst?.({ prompt: `Why does ${key} fail?`, prefer: "gemini" }) ?? "", /gemini/);
+  assert.match(tool.askFirst?.({ prompt: "Why?", system: key, prefer: "gemini" }) ?? "", /gemini/);
+});
