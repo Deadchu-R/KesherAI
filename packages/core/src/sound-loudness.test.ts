@@ -10,6 +10,7 @@ const K = (globalThis as unknown as { KLoudness: {
   measure: (ch: Float32Array[], r: number) => number | null;
   gainFor: (l: number | null, t: number) => number;
   fitToLufs: (f: (m: number) => number | null, t: number, m: number, o?: object) => { master: number; lufs: number | null; reached: boolean };
+  truePeak: (ch: Float32Array[]) => number | null;
 } }).KLoudness;
 
 /** A sine of `db` dBFS peak at `hz`, `secs` long. */
@@ -96,4 +97,14 @@ test("the gain for a target, and the fit loop reaching it through a limiter that
   assert.equal(d.master, 2);
   assert.equal(d.reached, false);
   assert.equal(K.fitToLufs(() => null, -14, 1).reached, false);
+});
+
+test("the true peak reads the wave between the samples too", () => {
+  // A quarter-rate sine with its samples at 45 degrees: every sample is 3 dB under the wave's real top.
+  const c = Float32Array.from({ length: 2000 }, (_, i) => Math.sin((Math.PI / 2) * i + Math.PI / 4));
+  const sample = 20 * Math.log10(Math.max(...Array.from(c, Math.abs)));
+  assert.ok(Math.abs(sample + 3.01) < 0.05);
+  assert.ok(Math.abs(K.truePeak([c])!) < 0.3, "about 0 dBTP");
+  assert.ok(Math.abs(K.truePeak([sine(-6, 0.5, 48000)])! + 6) < 0.1, "a slow sine has nothing hidden");
+  assert.equal(K.truePeak([new Float32Array(100)]), null);
 });

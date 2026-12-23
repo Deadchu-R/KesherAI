@@ -122,5 +122,40 @@
     return { master: m, lufs, reached: lufs !== null && Math.abs(lufs - target) <= tol };
   }
 
-  globalThis.KLoudness = { kWeighting, createMeter, measure, gainFor, fitToLufs, lufsOf };
+  // The 4x interpolation of the true-peak reading: for each quarter-sample phase, 12 taps of a Hann-windowed sinc.
+  const PHASES = [0.25, 0.5, 0.75].map((f) => {
+    const taps = Array.from({ length: 12 }, (_, k) => {
+      const x = k - 5 - f;
+      return (Math.sin(Math.PI * x) / (Math.PI * x)) * (0.5 + 0.5 * Math.cos((Math.PI * x) / 6));
+    });
+    const sum = taps.reduce((a, b) => a + b, 0);
+    return taps.map((t) => t / sum);
+  });
+
+  /**
+   * The true peak (BS.1770 annex 2): the loudest point of the wave BETWEEN the samples too, read with 4x oversampling,
+   * which is what a converter or a lossy encoder will reach. Only the neighbourhood of loud samples is interpolated
+   * (a point between quiet samples cannot be the peak), so a long sound stays quick.
+   * @param {Float32Array[]} channels
+   * @returns {number | null} dBTP, or null for silence
+   */
+  function truePeak(channels) {
+    let peak = 0;
+    for (const c of channels) for (let i = 0; i < c.length; i++) peak = Math.max(peak, Math.abs(c[i]));
+    if (!peak) return null;
+    const near = peak / 2;
+    for (const c of channels) {
+      for (let i = 0; i + 1 < c.length; i++) {
+        if (Math.abs(c[i]) < near && Math.abs(c[i + 1]) < near) continue;
+        for (const taps of PHASES) {
+          let y = 0;
+          for (let k = 0; k < 12; k++) { const j = i + k - 5; if (j >= 0 && j < c.length) y += taps[k] * c[j]; }
+          peak = Math.max(peak, Math.abs(y));
+        }
+      }
+    }
+    return 20 * Math.log10(peak);
+  }
+
+  globalThis.KLoudness = { kWeighting, createMeter, measure, gainFor, fitToLufs, lufsOf, truePeak };
 })();

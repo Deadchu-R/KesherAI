@@ -24,7 +24,7 @@
     instMix: "ערבב מעל הסאונד", withChords: "אקורדים מתחת", cPiano: "פסנתר", cGuitar: "גיטרה", cStrings: "כלי קשת", cChoir: "מקהלה", instReplace: "החלף בכלי", instS: "כלי", instHint: "זמזם או שרוק צלילים נפרדים (\"טה טה\" עוזר); ביטבוקס הופך לתופים. הכלים: FluidR3 (CC BY 3.0, Frank Wen).",
     found: (n) => `נמצאו ${n} תווים`, hitsFound: (n) => `נמצאו ${n} מכות`, none: "לא נמצאו תווים ברורים. נסה לזמזם חזק וברור יותר.", rendering: "מנגן את הכלי…", countIn: "ספירה…", recording: "מקליט… (R או עצור)", recCancelled: "ההקלטה בוטלה", micAsk: "לחצו על ״להתחיל להקליט״ בפס שלמעלה",
     keyName: (k) => `לסולם: ${k}`,
-    toNotes: "🎼 זמזום לתווים", toNotesHint: "זמזום או שריקה לתווים ברצועת סינת׳ (מודל בינה במכשיר, נטען בלחיצה הראשונה)", notesAdd: "＋ הוסף כרצועת סינת׳", notesDrop: "✕", notesFound: (n, lo, hi) => `נמצאו ${n} תווים, ${lo} עד ${hi}`, synthName: "סינת׳", rollBtn: "🎹 פסנתר (פיאנו רול)", notesEdit: "✎ עריכה", prLen: "תו", prWave: "צליל", wSaw: "משונן", wTri: "משולש", wSq: "מרובע", wSine: "סינוס", wDrums: "תופים", prPlay: "▶ נגן", prStop: "■ עצור", prQuant: "יישור", prClear: "ניקוי", prClose: "✕", busName: "מיקס", trackLevel: "עוצמת הרצועה", busFit: "התאם", busFit14: "התאם ל־14− LUFS", busFit16: "התאם ל־16− LUFS", busLufs: (v) => `עוצמה ${v} LUFS`, lufsHint: "עוצמה נתפסת (LUFS), כמו בסטרימינג", fitDone: (t, lim) => `הוגדר ל־${t} LUFS${lim ? " (המגביל הופעל)" : ""}`, fitShort: (v) => `הכי קרוב שאפשר: ${v} LUFS`, fitBusy: "מודד…", busLim: "מגביל −1 dB", busLimDb: (d) => `מגביל ${d} dB`, busAuto: "∿", busAutoT: "אפקטים ואוטומציה של הערוץ הראשי (תקרה, רוחב, מקהלה)", busGr: (d) => `המגביל מנמיך עד ${d} dB`, liveLevel: "עוצמה חיה", busMeter: (p, r, clip) => `שיא ${p} dB · ממוצע ${r} dB${clip ? " · קטיעה" : ""}`, prChat: "💬 פתח בצ׳אט", prCount: (n) => `${n} תווים`, prEmpty: "הקש על הרשת להוספת תו, על תו להסרה; גרור תו להזזה, גרור את קצהו לשינוי אורך",
+    toNotes: "🎼 זמזום לתווים", toNotesHint: "זמזום או שריקה לתווים ברצועת סינת׳ (מודל בינה במכשיר, נטען בלחיצה הראשונה)", notesAdd: "＋ הוסף כרצועת סינת׳", notesDrop: "✕", notesFound: (n, lo, hi) => `נמצאו ${n} תווים, ${lo} עד ${hi}`, synthName: "סינת׳", rollBtn: "🎹 פסנתר (פיאנו רול)", notesEdit: "✎ עריכה", prLen: "תו", prWave: "צליל", wSaw: "משונן", wTri: "משולש", wSq: "מרובע", wSine: "סינוס", wDrums: "תופים", prPlay: "▶ נגן", prStop: "■ עצור", prQuant: "יישור", prClear: "ניקוי", prClose: "✕", busName: "מיקס", trackLevel: "עוצמת הרצועה", busFit: "התאם", busFit14: "התאם ל־14− LUFS", busFit16: "התאם ל־16− LUFS", busLufs: (v) => `עוצמה ${v} LUFS`, truePeak: (v) => `שיא אמיתי \u2066${v} dBTP\u2069`, loudness: (v) => `עוצמה \u2066${v} LUFS\u2069`, loudNone: "קצר או שקט מדי למדידת עוצמה", lufsHint: "עוצמה נתפסת (LUFS), כמו בסטרימינג", fitDone: (t, lim) => `הוגדר ל־${t} LUFS${lim ? " (המגביל הופעל)" : ""}`, fitShort: (v) => `הכי קרוב שאפשר: ${v} LUFS`, fitBusy: "מודד…", busLim: "מגביל −1 dB", busLimDb: (d) => `מגביל ${d} dB`, busAuto: "∿", busAutoT: "אפקטים ואוטומציה של הערוץ הראשי (תקרה, רוחב, מקהלה)", busGr: (d) => `המגביל מנמיך עד ${d} dB`, liveLevel: "עוצמה חיה", busMeter: (p, r, clip) => `שיא ${p} dB · ממוצע ${r} dB${clip ? " · קטיעה" : ""}`, prChat: "💬 פתח בצ׳אט", prCount: (n) => `${n} תווים`, prEmpty: "הקש על הרשת להוספת תו, על תו להסרה; גרור תו להזזה, גרור את קצהו לשינוי אורך",
     humLoading: "מוצא תווים… (בפעם הראשונה נטען המודל)", humPct: (p) => `מוצא תווים… ${p}%`, humTooLong: "הקטע ארוך מדקה. בחר קטע קצר יותר.", humSilent: "אין צליל בקטע הזה.",
     humBlocked: "משחק רץ עכשיו, אז המודל לא נטען. נסה שוב אחרי המשחק.", humLoad: "לא הצלחנו לטעון את מודל התווים. טען את העמוד מחדש ונסה שוב.", humOutput: "מודל התווים החזיר תשובה לא תקינה.", humCheck: "לא ניתן לבדוק אם משחק רץ, אז המודל לא נטען.",
     toVoice: "🗣 בקול אחר…", voiceH: "בקול אחר", voiceText: "מה להגיד (מהשורה שנבחרה, או לכתוב)", voicePick: "הקול", voiceNone: "אין עדיין קולות: צור קול משלך בקול ← \"קול משלך\", או הפעל את הקול הטבעי בהגדרות ← דיבור.",
@@ -1375,7 +1375,7 @@
       const m = window.KMixer.meterMix(chans, layers, master, -1, limitSet(), lm.push), clip = m.over > 0;
       busFit = m.fit;
       const lufs = lm.result().lufs;
-      $("busLufs").textContent = lufs === null ? "" : he ? HE.busLufs(fmtLufs(lufs)) : `${fmtLufs(lufs)} LUFS`;
+      $("busLufs").textContent = lufs === null ? "" : he ? HE.loudness(fmtLufs(lufs)) : `${fmtLufs(lufs)} LUFS`;
       $("busFit14").hidden = $("busFit16").hidden = lufs === null;
       showTrackMeters();
       const db = (x) => (x <= -119 ? "−∞" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(1)}`);
@@ -1585,7 +1585,19 @@
     liveBars = null; liveMix = null;
     $("spectrumDialog").showModal();
     drawSpectrum(r);
+    showLoudness(a, b);
     $("spectrumInfo").textContent = (sel ? T("spectrumSel", "The selection") : T("spectrumAll", "The whole sound")) + " · " + T("spectrumDb", "0 dB = loudest; log frequency axis");
+  }
+  /** The stretch's loudness (LUFS) and true peak under the spectrum: the readout of a sound that has no tracks, and so no Mix row. */
+  function showLoudness(a, b) {
+    const el = $("spectrumLoud"), part = chans.map((c) => c.subarray(a, b));
+    el.textContent = T("fitBusy", "Measuring…");
+    // A frame later, so the dialog is on screen before a long sound is read.
+    setTimeout(() => {
+      const K = window.KLoudness, lufs = K.measure(part, rate), tp = K.truePeak(part);
+      const loud = lufs === null ? T("loudNone", "Too short or quiet to measure loudness") : he ? HE.loudness(fmtLufs(lufs)) : `${fmtLufs(lufs)} LUFS`;
+      el.textContent = tp === null ? loud : `${loud} · ${he ? HE.truePeak(fmtLufs(tp)) : `true peak ${fmtLufs(tp)} dBTP`}`;
+    }, 30);
   }
   $("spectrumPlay").onclick = () => { liveBars = null; play(); };
   $("spectrumBtn").onclick = () => void showSpectrum();
