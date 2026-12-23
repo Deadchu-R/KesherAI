@@ -58,6 +58,8 @@ export interface OpencodeSettings {
    * models; outside the daily cap (Roee, 25.11: a one-month trial).
    */
   useRelay?: boolean;
+  /** How much the model thinks in a task run (`reasoning_effort`); empty: the model's own default. Absent counts as the default, low. */
+  thinking?: "low" | "high" | "";
 }
 
 /**
@@ -70,7 +72,7 @@ export interface GhostcliSettings {
   enabled: boolean;
   /** GhostCLI tasks a day (it is "unlimited" by its terms; this keeps one day from running away). */
   dailyCap: number;
-  /** The models to try, in order (`ghostcli/<model>`); empty: the relay's own list, strongest first. */
+  /** The models to try, in order (`ghostcli/<model>`); empty: the relay's own list with Sonnet first ({@link relayCheapFirst}). */
   models: string[];
   /**
    * Send heavy (M/L) OpenCode tasks without sensitive content to GhostCLI while it answers (they become GhostCLI tasks).
@@ -86,10 +88,12 @@ export interface GhostcliSettings {
   parallel: number;
   /** Manual list of allowed bands (0 = 00–03 … 7 = 21–24, the PC's local day); empty or absent: the learned bands. */
   hours?: number[];
+  /** How much the model thinks in a task run (`reasoning_effort`); empty: the model's own default. Absent counts as the default, low. */
+  thinking?: "low" | "high" | "";
 }
 
 /** GhostCLI's defaults: on, 30 tasks a day, the relay's own best-first order, only at its good hours. */
-export const GHOSTCLI_DEFAULTS: GhostcliSettings = { enabled: true, dailyCap: 300, models: [], goodHoursOnly: true, parallel: 3 };
+export const GHOSTCLI_DEFAULTS: GhostcliSettings = { enabled: true, dailyCap: 300, models: [], goodHoursOnly: true, parallel: 3, thinking: "low" };
 
 /**
  * Settings > Task inbox > Gemini code (config `taskInbox.geminiCode`): the user's free AI Studio Gemini key (the one the
@@ -183,7 +187,7 @@ export function ghostcliCompat<E extends string>(executor: E, model: string | un
 /** The defaults: a cheap model for small work, a stronger (still cheap) one for the rest, 15 a day. */
 // Defaults by cost (Go plan, 2026-11-22, requests a month): Kimi K3 ~98 (44 requests spent a 5-hour window and 20% of
 // the month), MiMo-V2.6-Pro ~3,260, MiMo-V2.6-Flash ~30,100. An agent task makes tens of requests, so the cheap pair.
-export const OPENCODE_DEFAULTS: OpencodeSettings = { enabled: true, small: "opencode-go/mimo-v2.6-flash", strong: "opencode-go/mimo-v2.6-pro", dailyCap: 15, freeTrainingOk: true };
+export const OPENCODE_DEFAULTS: OpencodeSettings = { enabled: true, small: "opencode-go/mimo-v2.6-flash", strong: "opencode-go/mimo-v2.6-pro", dailyCap: 15, freeTrainingOk: true, thinking: "low" };
 
 /**
  * The OpenCode Go model for a task, by its size: the cheap one for S, the strong one for M and L (like OpenCode's own
@@ -342,6 +346,15 @@ export interface RelayProvider {
 
 /** Fable / Mythos first (Roee, 10.12), then Opus, then Sonnet, then GLM 5.x and the rest; Haiku-size models are skipped (heavy tasks only). */
 const relayRank = (id: string): number => (/fable|mythos/i.test(id) ? 0 : /opus/i.test(id) ? 1 : /sonnet/i.test(id) ? 2 : /glm-5/i.test(id) ? 3 : 4);
+
+/**
+ * The relay's models with the cheaper default first: Sonnet before the strongest ones (Roee's standing rule, 14.12: a
+ * cheap default for every provider). Used when the user set no model order; the rest keeps the relay's order.
+ *
+ * @param listed - The relay's models, strongest first.
+ * @returns The same models, Sonnet ones first.
+ */
+export const relayCheapFirst = (listed: readonly string[]): string[] => [...listed].sort((a, b) => Number(!/sonnet/i.test(a)) - Number(!/sonnet/i.test(b)));
 
 /** The relays the task inbox can use. */
 export const RELAY_PROVIDERS: readonly RelayProvider[] = [

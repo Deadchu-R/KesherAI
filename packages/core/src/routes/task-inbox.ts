@@ -564,6 +564,10 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
           if (!Number.isInteger(n) || n < 0 || n > 100) throw new Error("The OpenCode Go daily limit must be 0–100.");
           oc.dailyCap = n;
         }
+        if (o.thinking !== undefined) {
+          if (o.thinking !== "low" && o.thinking !== "high" && o.thinking !== "") throw new Error("OpenCode Go thinking must be low, high or empty.");
+          oc.thinking = o.thinking;
+        }
         cur.opencode = oc;
       }
       // Quota failover (Settings › Task inbox › When a quota runs out): the two switches and the two fallback orders.
@@ -668,6 +672,10 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
           const list = Array.isArray(o.models) ? o.models.map((m) => String(m).trim()).filter(Boolean) : [];
           if (list.length > 10 || list.some((m) => m.length > 120 || !/^ghostcli\/[\w./:-]+$/.test(m))) throw new Error("Pick GhostCLI models (ghostcli/…), at most 10.");
           gc.models = [...new Set(list)];
+        }
+        if (o.thinking !== undefined) {
+          if (o.thinking !== "low" && o.thinking !== "high" && o.thinking !== "") throw new Error("GhostCLI thinking must be low, high or empty.");
+          gc.thinking = o.thinking;
         }
         cur.ghostcli = gc;
       }

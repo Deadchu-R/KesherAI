@@ -154,7 +154,12 @@ export class OpenAICompatibleProvider implements Provider {
    */
   private async keyed(url: string, init: RequestInit): Promise<Response> {
     try {
-      const res = await fetchOk(url, init);
+      // A service or model that refuses `reasoning_effort` answers without it (the reasoning setting is a wish).
+      const res = await fetchOk(url, init).catch((e: unknown) => {
+        const without = withoutEffort(e, init.body);
+        if (without === undefined) throw e;
+        return fetchOk(url, { ...init, body: without });
+      });
       if (this.hasKey) keyRefusals.clear(this.id);
       return res;
     } catch (e) {
@@ -478,6 +483,20 @@ const MAX_KEPT_REASONING = 32_000;
 
 /** Shown when a thinking model spent its whole token budget thinking and wrote no answer. */
 export const THINKING_BUDGET_MESSAGE = "The model used all its tokens thinking and wrote no answer. Turn thinking off for this model, or raise the token limit.";
+
+/**
+ * The request body to try again when a server refused `reasoning_effort`.
+ *
+ * @param error - The failed request.
+ * @param body - Its JSON body.
+ * @returns The body without the field, or undefined when that was not the refusal.
+ */
+function withoutEffort(error: unknown, body: RequestInit["body"]): string | undefined {
+  const e = error as Partial<HttpError> & { message?: string };
+  if ((e.status !== 400 && e.status !== 422) || typeof body !== "string" || !/reasoning[_ .]?effort/i.test(e.message ?? "")) return undefined;
+  const { reasoning_effort, ...rest } = JSON.parse(body) as Record<string, unknown>;
+  return reasoning_effort === undefined ? undefined : JSON.stringify(rest);
+}
 
 /**
  * For llama.cpp's Nemotron models (also the DictaLM 3.0 Nemotron builds), thinking is switched by a `/no_think`

@@ -766,7 +766,8 @@ test("ghostcli: a task's own error (not a limit) moves that task to the next mod
   const { root, repo } = await setup({ "c-20261127-58": TASK("c-20261127-58", "ghostcli") });
   const own = new Error("The edit tool failed: old_string not found.");
   const { coder, runs } = fakeCoder({ free: { ghostcli: ["ghostcli/claude-opus-5-5", "ghostcli/claude-sonnet-5"] }, fail: (m) => (m === "ghostcli/claude-opus-5-5" ? own : undefined) });
-  const { inbox } = inboxFor(repo, root, coder);
+  // The user's own order (with none set, Sonnet leads).
+  const { inbox } = inboxFor(repo, root, coder, { ghostcli: { enabled: true, dailyCap: 300, goodHoursOnly: true, parallel: 3, models: ["ghostcli/claude-opus-5-5", "ghostcli/claude-sonnet-5"] } });
   try {
     await inbox.sync();
     await inbox.pumpGhostcli();
@@ -784,7 +785,8 @@ test("ghostcli: a 429 cools that GhostCLI model only and the next one goes on; O
   const { root, repo } = await setup({ "c-20261127-57": TASK("c-20261127-57", "ghostcli") });
   const busy = Object.assign(new Error("429 Too Many Requests"), { retryAfterMs: 60_000 });
   const { coder, runs } = fakeCoder({ free: { ghostcli: ["ghostcli/claude-opus-5-5", "ghostcli/claude-sonnet-5"] }, fail: (m) => (m === "ghostcli/claude-opus-5-5" ? busy : undefined) });
-  const { inbox } = inboxFor(repo, root, coder);
+  // The user's own order (with none set, Sonnet leads).
+  const { inbox } = inboxFor(repo, root, coder, { ghostcli: { enabled: true, dailyCap: 300, goodHoursOnly: true, parallel: 3, models: ["ghostcli/claude-opus-5-5", "ghostcli/claude-sonnet-5"] } });
   try {
     await inbox.sync();
     await inbox.pumpGhostcli();
@@ -829,6 +831,24 @@ test("restart: a run a KesherAI close cut off keeps its changes; the next run co
     assert.match(await sh(repo, "log", "--format=%s", done.branch), /wip: Inbox c-20261214-91 cut off by a KesherAI restart/);
   } finally {
     await old.inbox.stopAll().catch(() => undefined);
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("ghostcli: with no model order set, Sonnet runs first and reasoning is low by default (12-MP)", async () => {
+  const { root, repo } = await setup({ "c-20261223-60": TASK("c-20261223-60", "ghostcli") });
+  const { coder, runs } = fakeCoder({ free: { ghostcli: ["ghostcli/claude-opus-5-5", "ghostcli/claude-sonnet-5"] } });
+  const thinking: Array<string | undefined> = [];
+  const run = coder.run;
+  coder.run = (o) => (thinking.push(o.thinking), run(o));
+  const { inbox } = inboxFor(repo, root, coder);
+  try {
+    await inbox.sync();
+    await inbox.pumpGhostcli();
+    await inbox.idle();
+    assert.deepEqual(runs.map((r) => r.model), ["ghostcli/claude-sonnet-5"]);
+    assert.deepEqual(thinking, ["low"]);
+  } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });

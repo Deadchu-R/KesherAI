@@ -377,6 +377,7 @@ export const KesherConfigSchema = z.object({
           useRelay: z.boolean().default(true),
           // Free services that may train on prompts (Gemini free, Mistral, NVIDIA, OpenCode Contributor): only low-risk non-security tasks go there (safeForTrainingProvider); off stops them.
           freeTrainingOk: z.boolean().default(true),
+          thinking: z.enum(["low", "high", ""]).default("low"),
         })
         .prefault({}),
       // GhostCLI (inbox-runner.ts): the flat-rate relay as its own executor (27.11), with its own cap and model order. The cap is
@@ -393,6 +394,7 @@ export const KesherConfigSchema = z.object({
           // Tasks that run at once, each in its own worktree (1–5).
           parallel: z.number().int().min(1).max(5).default(3),
           hours: z.array(z.number().int().min(0).max(7)).max(8).optional(),
+          thinking: z.enum(["low", "high", ""]).default("low"),
         })
         .prefault({}),
       // Gemini code (inbox-runner.ts): the free AI Studio Gemini key as a code executor for S/M tasks without sensitive content.

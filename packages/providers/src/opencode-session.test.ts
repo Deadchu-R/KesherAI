@@ -72,3 +72,22 @@ test("the key's Authorization header wins over an empty one in the connection's 
   const auth = Object.entries(seen[0] ?? {}).filter(([k]) => k.toLowerCase() === "authorization");
   assert.deepEqual(auth, [["authorization", "Bearer test-key"]]);
 });
+
+test("a server that refuses reasoning_effort gets the same request without it", async () => {
+  const bodies: Array<Record<string, unknown>> = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (_u: unknown, init?: { body?: string }) => {
+    const body = JSON.parse(init?.body ?? "{}") as Record<string, unknown>;
+    bodies.push(body);
+    if ("reasoning_effort" in body) return new Response('{"error":{"message":"Unknown parameter: reasoning_effort"}}', { status: 400 });
+    return new Response('data: {"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n', { status: 200, headers: { "content-type": "text/event-stream" } });
+  }) as typeof fetch;
+  try {
+    const p = new OpenAICompatibleProvider({ id: "relay", type: "openai-compatible", baseUrl: "https://relay.example/v1", apiKey: "k" });
+    const r = await p.chatWithTools({ providerModelId: "m", messages: [{ role: "user", content: "hi" }], tools: [], thinking: "low" } as never);
+    assert.equal(r.text, "ok");
+  } finally {
+    globalThis.fetch = real;
+  }
+  assert.deepEqual(bodies.map((b) => b.reasoning_effort), ["low", undefined]);
+});

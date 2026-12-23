@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CLAUDE_DEFAULTS, leadAlertSettings, leadMorningSettings, cleanFailoverOrder, FAILOVER_DEFAULTS, staleChainOf, staleMoveLine, staleRunHours, type FailoverTarget, GEMINI_CHAT_DEFAULTS, GEMINI_CODE_DEFAULTS, GHOSTCLI_DEFAULTS, OPENCODE_DEFAULTS, OPENCODE_MONTHLY_REQUESTS, opencodeModelName, type InboxState } from "@kesher/shared";
+import { CLAUDE_DEFAULTS, leadAlertSettings, leadMorningSettings, cleanFailoverOrder, FAILOVER_DEFAULTS, staleChainOf, staleMoveLine, staleRunHours, type FailoverTarget, GEMINI_CHAT_DEFAULTS, GEMINI_CODE_DEFAULTS, GHOSTCLI_DEFAULTS, relayCheapFirst, OPENCODE_DEFAULTS, OPENCODE_MONTHLY_REQUESTS, opencodeModelName, type InboxState } from "@kesher/shared";
 import { ClaudeQuotaLine, claudeWhen } from "../ClaudeCodeCard";
 import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
@@ -101,6 +101,14 @@ function OpencodeSettings({ s, put }: { s: InboxState; put: (body: Record<string
       {pick("small", "מודל למשימות קטנות (S): זול ומהיר", "Model for small tasks (S): cheap and fast")}
       {pick("strong", "מודל למשימות בינוניות וגדולות (M/L): חזק", "Model for medium and large tasks (M/L): strong")}
       <label className="row wrap small">
+        <span className="grow">{L("חשיבה", "Reasoning")}</span>
+        <select value={c.thinking ?? "low"} disabled={!c.enabled} onChange={(e) => set({ thinking: e.target.value })} aria-label={L("חשיבה למשימות OpenCode Go", "Reasoning for OpenCode Go tasks")}>
+          <option value="low">{L("נמוכה (ברירת מחדל)", "Low (default)")}</option>
+          <option value="high">{L("גבוהה", "High")}</option>
+          <option value="">{L("של המודל", "The model's own")}</option>
+        </select>
+      </label>
+      <label className="row wrap small">
         <span className="grow">{L(`סף יומי למודלים בתשלום (היום ${st?.used ?? 0})`, `Daily limit for paid models (today ${st?.used ?? 0})`)}</span>
         <select value={c.dailyCap} disabled={!c.enabled} onChange={(e) => set({ dailyCap: Number(e.target.value) })} aria-label={L("סף יומי ל-OpenCode Go", "OpenCode Go daily limit")}>
           {[...new Set([5, 10, 15, 20, 30, 50, c.dailyCap])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}
@@ -124,7 +132,7 @@ function GhostcliSettings({ s, put }: { s: InboxState; put: (body: Record<string
   const set = (v: Record<string, unknown>) => put({ ghostcli: v });
   const heavy = c.takeHeavy ?? s.settings.opencode?.useRelay !== false;
   const name = (m: string) => m.replace(/^ghostcli\//, "");
-  const order = c.models.length ? c.models : (st?.models ?? []);
+  const order = c.models.length ? c.models : relayCheapFirst(st?.models ?? []);
   const rest = (st?.models ?? []).filter((m) => !order.includes(m));
   const cool = st?.cooldowns ?? {};
   const hhmm = (ms: number) => new Date(ms).toLocaleTimeString(getLocale() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
@@ -155,6 +163,14 @@ function GhostcliSettings({ s, put }: { s: InboxState; put: (body: Record<string
           {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       </label>
+      <label className="row wrap small">
+        <span className="grow">{L("חשיבה", "Reasoning")}</span>
+        <select value={c.thinking ?? "low"} disabled={!c.enabled} onChange={(e) => set({ thinking: e.target.value })} aria-label={L("חשיבה למשימות GhostCLI", "Reasoning for GhostCLI tasks")}>
+          <option value="low">{L("נמוכה (ברירת מחדל)", "Low (default)")}</option>
+          <option value="high">{L("גבוהה", "High")}</option>
+          <option value="">{L("של המודל", "The model's own")}</option>
+        </select>
+      </label>
       <span className="small muted">{L("סדר המודלים (הקש כדי להעביר לראש הרשימה)", "Model order (tap to move to the front)")}</span>
       <ul className="small stack tinbox-ocmodels" dir="ltr">
         {[...order, ...rest].map((m, i) => (
@@ -167,7 +183,7 @@ function GhostcliSettings({ s, put }: { s: InboxState; put: (body: Record<string
         ))}
         {!order.length && !rest.length && <li className="muted">{L("עוד לא ידוע (צריך חיבור)", "Not known yet (needs the connection)")}</li>}
       </ul>
-      {c.models.length > 0 && <button type="button" className="chip-text" disabled={!c.enabled} onClick={() => set({ models: [] })}>{L("חזרה לסדר של GhostCLI", "Back to GhostCLI's own order")}</button>}
+      {c.models.length > 0 && <button type="button" className="chip-text" disabled={!c.enabled} onClick={() => set({ models: [] })}>{L("חזרה לסדר ברירת המחדל (Sonnet תחילה)", "Back to the default order (Sonnet first)")}</button>}
     </div>
   );
 }
