@@ -249,6 +249,58 @@ x64, into `apps/desktop/kesherd/`, and `extraResources` in `apps/desktop/package
    goes through while a leftover `kesherd.exe` runs.
 3. Moving more work into kesherd one area at a time (done: the folder search, the worktree list, the agent's code search, the Changes panel's git state, the Claude sessions' usage, the list of Claude Code sessions and the search across chats; then the server, the agent, the engines, tasks, storage, hub links).
 
+### The split (23.12)
+36 items, about 144 agent-hours (Claude 91, GhostCLI 53); hours are rough. S and M are the board's size marks.
+Claude takes what is security-sensitive (auth, writes and deletions of user data, running programs, keys, unsafe code); GhostCLI the rest.
+
+| Item | Area | What | Size | Hours | Owner | After |
+|---|---|---|---|---|---|---|
+| K1 | Server | shared JSON reader moved out of sessions_usage.rs | S | 2 | GhostCLI | K25 |
+| K2 | Server | one module per endpoint, so routing.rs and server.rs stop being shared files | M | 4 | Claude | K10, K25 |
+| K3 | Server | POST with a JSON body: size caps, time limits, one reader | M | 4 | Claude | K1, K2 |
+| K4 | Server | measure the event-loop stall of the app's routes and list the next ten to move | S | 3 | GhostCLI | - |
+| K5 | Server | kesherd serves the built web files on loopback behind the token | M | 4 | Claude | K2 |
+| K6 | Storage | history.db read and search endpoint (rusqlite) with the TypeScript as fallback | M | 5 | GhostCLI | K2, K3 |
+| K7 | Storage | history writes and deletions (change numbers, tombstones) | M | 5 | Claude | K6 |
+| K8 | Storage | the chat list read from the chat files | M | 5 | GhostCLI | K2, K25 |
+| K9 | Storage | chat file writes (atomic, gzipped, same format) | M | 5 | Claude | K3, K8 |
+| K10 | Tasks | task queue and saved state in kesherd (being built) | M | 6 | Claude | - |
+| K11 | Tasks | task time arithmetic (task-eta.ts, inbox-delta.ts) as a kesher-core module | S | 3 | GhostCLI | - |
+| K12 | Tasks | queue and policy decisions (inbox-queue.ts, inbox-policy.ts) | M | 6 | Claude | K10 |
+| K13 | Tasks | the process runner for task executors | M | 6 | Claude | K3, K12 |
+| K14 | Agent | the agent's file read and list tools with the same path roots | M | 4 | Claude | K3, K25 |
+| K15 | Agent | the command output filter (output-filter.ts) as a kesher-core module | M | 4 | GhostCLI | - |
+| K16 | Agent | context budget and projection (budget.ts, projection.ts) as a kesher-core module | M | 6 | GhostCLI | - |
+| K17 | Agent | command parsing and permission rules (command-parse.ts, permissions.ts, desktop-risk.ts) | M | 6 | Claude | - |
+| K18 | Agent | run_command through kesherd's terminal host | M | 6 | Claude | K3, K17 |
+| K19 | Engines | log pattern grouping (log-reader.ts) as a kesher-core module | M | 4 | GhostCLI | K-G7 |
+| K20 | Engines | endpoints and TypeScript fallback for the Rust parsers | S | 3 | GhostCLI | K2, K-G5, K-G6, K-G7 |
+| K21 | Engines | supervision of the local model servers with the launcher | M | 6 | Claude | K13 |
+| K22 | Hub links | list the crates hub links and cloud providers need (TLS, crypto, WebSocket client) | S | 2 | Claude | - |
+| K23 | Hub links | hub client framing and end-to-end encryption (waits for crates) | M | 6 | Claude | K22, K3 |
+| K24 | Hub links | provider streaming over HTTPS (keys stay protected) (waits for crates) | M | 6 | Claude | K22, K3 |
+| K25 | Server | the next measured hot spot (read-only search and scan) into kesherd (being built) | M | 5 | Claude | - |
+| K26 | Other crates | tests and clippy hardening of disk-scan, the Companion tray and remote capture (being built) | M | 4 | Claude | - |
+| K27 | Other crates | review the disk scanner's unsafe Windows calls and MFT parsing of bad input | S | 3 | Claude | K26 |
+| K28 | Other crates | review the capture binding's unsafe code and the tray's protocol input | S | 3 | Claude | K26 |
+| K-G1 | Checks | tests for the gzip reader (r-20261223-66) | S | 1.5 | GhostCLI | - |
+| K-G2 | Checks | tests for the WebSocket frames (r-20261223-67) | S | 1.5 | GhostCLI | - |
+| K-G3 | Checks | tests for the HTTP request head parser (r-20261223-68) | S | 1.5 | GhostCLI | - |
+| K-G4 | Checks | a test that rpc-v1.json and the router agree (r-20261223-69) | S | 1.5 | GhostCLI | - |
+| K-G5 | Engines | the uasset header parser as a kesher-core module (r-20261223-70) | M | 4 | GhostCLI | - |
+| K-G6 | Engines | the Unity scene reader as a kesher-core module (r-20261223-71) | M | 4 | GhostCLI | - |
+| K-G7 | Engines | measure the stall of the engine and log parsers (r-20261223-72) | S | 2 | GhostCLI | - |
+| K-G8 | Checks | a smoke script for a built kesherd (r-20261223-73) | S | 2 | GhostCLI | - |
+
+**What cannot run in parallel:**
+- `rpc-v1.json`, the generated `kesherd-rpc.ts`, `routing.rs`, `server.rs` and `lib.rs` are shared by every new endpoint. Until K2 lands, only one agent at a time adds an endpoint (now K10 and K25); library-only items (a new module and its `pub mod` line) can run at once.
+- Chains: K10, K12, K13, K21 (the longest, about 24 hours); K2, K3, K6, K7; K8, K9; K17, K18; K22, then K23 and K24; K26, then K27 and K28.
+- K14 and K8 wait for K25, which works in the same search code.
+
+**Blocked by the dependency rule:** hub links and cloud providers need TLS and encryption, and none of the approved crates (`portable-pty`, `ignore`, `grep-searcher`, `grep-regex`, `rusqlite`) does that. K22 lists what is needed; nothing is added without Roee.
+
+**Not split yet:** most of `packages/core/src/routes` (about 26,000 lines), the agent's chat loop (`session.ts`), the rest of the core (about 219,000 lines without tests in `packages/core` in all), and the interface. These items are the next step, not the whole port; K4 picks the routes to split next.
+
 ## How to run
 ```sh
 cd apps/kesherd

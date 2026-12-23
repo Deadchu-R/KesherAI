@@ -183,6 +183,45 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ✅ 23.12 3-DP The task dispatcher's settings from the chat: `change_setting` keys `taskInbox.dispatch.on`, `taskInbox.dispatch.exploration` and `taskInbox.notWhileGame` (chat-tools-settings.ts). Before, only the card's on/off switch was reachable from the chat. No live check yet.
 - ✅ 23.12 3-TR Trip watch settings from the chat: `change_setting` keys `travel.origin`, `travel.everyHours`, `travel.dropPercent`, `travel.dropShekel` (the keys and tokens stay in Settings). No live check yet.
 
+## 16 – Rust port work items (split 23.12; the table and order are in docs/KESHERD.md)
+
+- ⬜ 23.12 cat 16 [S] K1: shared JSON reader moved out of sessions_usage.rs. ~2 h, GhostCLI. After: K25. Std only, no behaviour change.
+- ⬜ 23.12 cat 16 [M] K2: one module per endpoint, so routing.rs and server.rs stop being shared files. ~4 h, Claude. After: K10, K25. Auth surface; unlocks parallel endpoint work.
+- ⬜ 23.12 cat 16 [M] K3: POST with a JSON body: size caps, time limits, one reader. ~4 h, Claude. After: K1, K2. Everything that writes needs it.
+- ⬜ 23.12 cat 16 [S] K4: measure the event-loop stall of the app's routes and list the next ten to move. ~3 h, GhostCLI. Numbers go in docs/KESHERD.md; no code moved.
+- ⬜ 23.12 cat 16 [M] K5: kesherd serves the built web files on loopback behind the token. ~4 h, Claude. After: K2. What is exposed is decided here.
+- ⬜ 23.12 cat 16 [M] K6: history.db read and search endpoint (rusqlite) with the TypeScript as fallback. ~5 h, GhostCLI. After: K2, K3. Synthetic data in tests only.
+- ⬜ 23.12 cat 16 [M] K7: history writes and deletions (change numbers, tombstones). ~5 h, Claude. After: K6. Data loss risk.
+- ⬜ 23.12 cat 16 [M] K8: the chat list read from the chat files. ~5 h, GhostCLI. After: K2, K25. Read-only.
+- ⬜ 23.12 cat 16 [M] K9: chat file writes (atomic, gzipped, same format). ~5 h, Claude. After: K3, K8. One writer at a time.
+- 🔨 23.12 cat 16 [M] K10: task queue and saved state in kesherd. ~6 h, Claude. A cloud agent is building it (23.12).
+- ⬜ 23.12 cat 16 [S] K11: task time arithmetic (task-eta.ts, inbox-delta.ts) as a kesher-core module. ~3 h, GhostCLI. Library and tests only.
+- ⬜ 23.12 cat 16 [M] K12: queue and policy decisions (inbox-queue.ts, inbox-policy.ts). ~6 h, Claude. After: K10. Decides what runs.
+- ⬜ 23.12 cat 16 [M] K13: the process runner for task executors. ~6 h, Claude. After: K3, K12. Runs programs.
+- ⬜ 23.12 cat 16 [M] K14: the agent's file read and list tools with the same path roots. ~4 h, Claude. After: K3, K25. Path checks.
+- ⬜ 23.12 cat 16 [M] K15: the command output filter (output-filter.ts) as a kesher-core module. ~4 h, GhostCLI. Library and golden tests.
+- ⬜ 23.12 cat 16 [M] K16: context budget and projection (budget.ts, projection.ts) as a kesher-core module. ~6 h, GhostCLI. Must keep sent bytes identical.
+- ⬜ 23.12 cat 16 [M] K17: command parsing and permission rules (command-parse.ts, permissions.ts, desktop-risk.ts). ~6 h, Claude. Security rules.
+- ⬜ 23.12 cat 16 [M] K18: run_command through kesherd's terminal host. ~6 h, Claude. After: K3, K17. Turning it on for the app is a separate decision.
+- ⬜ 23.12 cat 16 [M] K19: log pattern grouping (log-reader.ts) as a kesher-core module. ~4 h, GhostCLI. After: K-G7. Only if the measurement says so.
+- ⬜ 23.12 cat 16 [S] K20: endpoints and TypeScript fallback for the Rust parsers. ~3 h, GhostCLI. After: K2, K-G5, K-G6, K-G7. One endpoint at a time.
+- ⬜ 23.12 cat 16 [M] K21: supervision of the local model servers with the launcher. ~6 h, Claude. After: K13. Starts and stops programs.
+- ⬜ 23.12 cat 16 [S] K22: list the crates hub links and cloud providers need (TLS, crypto, WebSocket client). ~2 h, Claude. The list goes to Roee; no code.
+- 👤 23.12 cat 16 [M] K23: hub client framing and end-to-end encryption. ~6 h, Claude. After: K22, K3. Blocked until Roee approves crates.
+- 👤 23.12 cat 16 [M] K24: provider streaming over HTTPS (keys stay protected). ~6 h, Claude. After: K22, K3. Blocked until Roee approves crates.
+- 🔨 23.12 cat 16 [M] K25: the next measured hot spot (read-only search and scan) into kesherd. ~5 h, Claude. A cloud agent is building it (23.12).
+- 🔨 23.12 cat 16 [M] K26: tests and clippy hardening of disk-scan, the Companion tray and remote capture. ~4 h, Claude. A cloud agent is building it (23.12).
+- ⬜ 23.12 cat 16 [S] K27: review the disk scanner's unsafe Windows calls and MFT parsing of bad input. ~3 h, Claude. After: K26. Tools/kesher-disk-scan.
+- ⬜ 23.12 cat 16 [S] K28: review the capture binding's unsafe code and the tray's protocol input. ~3 h, Claude. After: K26. Native/remote-capture/node, packages/companion/native.
+- ⬜ 23.12 cat 16 [S] K-G1: tests for the gzip reader. ~1.5 h, GhostCLI. On the board as r-20261223-66.
+- ⬜ 23.12 cat 16 [S] K-G2: tests for the WebSocket frames. ~1.5 h, GhostCLI. On the board as r-20261223-67.
+- ⬜ 23.12 cat 16 [S] K-G3: tests for the HTTP request head parser. ~1.5 h, GhostCLI. On the board as r-20261223-68.
+- ⬜ 23.12 cat 16 [S] K-G4: a test that rpc-v1.json and the router agree. ~1.5 h, GhostCLI. On the board as r-20261223-69.
+- ⬜ 23.12 cat 16 [M] K-G5: the uasset header parser as a kesher-core module. ~4 h, GhostCLI. On the board as r-20261223-70.
+- ⬜ 23.12 cat 16 [M] K-G6: the Unity scene reader as a kesher-core module. ~4 h, GhostCLI. On the board as r-20261223-71.
+- ⬜ 23.12 cat 16 [S] K-G7: measure the stall of the engine and log parsers. ~2 h, GhostCLI. On the board as r-20261223-72.
+- ⬜ 23.12 cat 16 [S] K-G8: a smoke script for a built kesherd. ~2 h, GhostCLI. On the board as r-20261223-73.
+
 ## Order of work by whole categories (Roee 28.11 11:42)
 **The one category list (Roee 14.12: one numbering, here only; HANDOFF and every report use these numbers). Same order
 as the task inbox's dispatcher (packages/shared/src/task-category.ts `TASK_CATEGORIES`; its id in brackets).**
