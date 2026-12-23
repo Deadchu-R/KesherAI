@@ -16,6 +16,7 @@ pub mod safety;
 pub mod shape;
 pub mod team;
 pub mod text;
+pub mod tools_write;
 pub mod undo;
 pub mod usage;
 pub mod web_parse;
