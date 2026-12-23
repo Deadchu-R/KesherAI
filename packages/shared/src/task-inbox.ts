@@ -770,6 +770,8 @@ export interface InboxTaskView extends InboxTaskSpec {
   /** Eligible alternate for the current unsuccessful attempt. */
   codingFallback?: "codex" | "claude";
   status: InboxStatus;
+  /** Made held and not yet released (stays through skip and unskip). */
+  held?: boolean;
   /** The owner's own name and note for its agent run (agent-labels.ts; added by the route, not stored with it). */
   label?: AgentLabel;
   /** The executor after routing (`auto` resolved). */

@@ -40,3 +40,31 @@ test("a held task never starts by itself: no agent, no Run, no reassign; Release
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("a held task that is skipped and then taken back is still held", async () => {
+  const root = mkdtempSync(join(tmpdir(), "kesher-held-"));
+  writeFileSync(join(root, "inbox.json"), JSON.stringify({ tasks: [], today: { date: "", used: 0 } }));
+  const inbox = new TaskInbox({
+    settings: () => ({ enabled: false, repo: "", branch: "kesher-inbox" }),
+    file: join(root, "inbox.json"),
+    git: NOT_GIT,
+    run: NOT_GIT,
+    startAgent: () => Promise.reject(new Error("nothing starts here")),
+    notify: () => undefined,
+    busy: async () => ({ free: true, reasons: [] }),
+    now: () => 5_000,
+  });
+  try {
+    const t = await inbox.add({ title: "a held item", goal: "Build it.", held: true });
+    await inbox.skip(t.id);
+    const back = await inbox.unskip(t.id);
+    assert.equal(back.status, "held");
+    await assert.rejects(inbox.run(t.id, { here: true }), /release/);
+    assert.equal((await inbox.release(t.id)).status === "held", false);
+    await inbox.skip(t.id);
+    assert.equal((await inbox.unskip(t.id)).status, "waiting");
+  } finally {
+    await inbox.close?.();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

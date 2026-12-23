@@ -2732,6 +2732,7 @@ export class TaskInbox {
     };
     if (noAg) t.note = noAg;
     if (held) {
+      t.held = true;
       t.status = "held";
       t.note = HELD_NOTE;
       this.saved.tasks.push(t);
@@ -2784,6 +2785,7 @@ export class TaskInbox {
     await this.load();
     const t = this.find(id);
     if (t.status !== "held") throw fail("The task is not held.", 409);
+    delete t.held;
     t.status = t.runBy === "local" || t.runBy === "opus" ? "queued" : "waiting";
     if (t.runBy === "claude") t.note = this.claudeNote();
     else delete t.note;
@@ -5924,9 +5926,11 @@ export class TaskInbox {
     await this.load();
     const t = this.find(id);
     if (t.status !== "skipped") throw fail("It is not skipped.", 409);
-    t.status = "waiting";
+    // Skipped while held: it comes back held (only Release lets it start).
+    t.status = t.held ? "held" : "waiting";
     delete t.endedAt;
     delete t.note;
+    if (t.held) t.note = HELD_NOTE;
     t.resultWritten = false;
     await this.save();
     return t;
