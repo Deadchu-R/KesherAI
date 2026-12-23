@@ -81,10 +81,10 @@ test("parseHooks and parseMcpServers read both file shapes and skip what they ca
   assert.equal(warns.length, 1);
   assert.match(warns[0]!, /prompt hook was skipped/);
   const prompts = parseHooks({ PreToolUse: [{ hooks: [{ type: "prompt", prompt: "Block .env reads: $ARGUMENTS" }, { type: "agent", prompt: "x" }] }], Stop: [{ hooks: [{ type: "prompt", prompt: "done?" }] }], Notification: [{ hooks: [{ type: "prompt", prompt: "n" }] }] }, "p", "/p", (w) => warns.push(w));
-  // An agent hook is used as a plain question to the local model (no tools), and the warning says so.
-  assert.deepEqual(prompts.map((h) => [h.event, h.type, h.command, h.timeoutMs]), [["PreToolUse", "prompt", "Block .env reads: $ARGUMENTS", 30_000], ["PreToolUse", "prompt", "x", 30_000], ["Stop", "prompt", "done?", 30_000]]);
-  assert.equal(warns.length, 3, "the agent hook (runs without tools) and the Notification prompt hook (skipped) each leave a warning");
-  assert.match(warns[1]!, /agent hook runs here as a question to the local model, without the tools/);
+  // An agent hook asks the local model too, and may read the chat's folder; the warning says so.
+  assert.deepEqual(prompts.map((h) => [h.event, h.type, h.command, h.timeoutMs]), [["PreToolUse", "prompt", "Block .env reads: $ARGUMENTS", 30_000], ["PreToolUse", "prompt", "x", 60_000], ["Stop", "prompt", "done?", 30_000]]);
+  assert.equal(warns.length, 3, "the agent hook (may read files) and the Notification prompt hook (skipped) each leave a warning");
+  assert.match(warns[1]!, /agent hook asks the local model, which may only list, search and read files/);
   assert.match(warns[2]!, /Notification prompt hook was skipped/);
   const skippedAgent: string[] = [];
   assert.equal(parseHooks({ SessionStart: [{ hooks: [{ type: "agent", prompt: "x" }] }] }, "p", "/p", (w) => skippedAgent.push(w)).length, 0);

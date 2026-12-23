@@ -20,6 +20,7 @@
  */
 import { spawn } from "node:child_process";
 import { killTree, type SessionHooks } from "@kesher/agent";
+import { askAgentHook } from "./plugin-agent-hook.js";
 import { childEnv } from "./child-env.js";
 import type { AskJson } from "./tool-router.js";
 
@@ -42,6 +43,8 @@ export interface HookCommand {
   command: string;
   /** `prompt`: a question for the local model (see the file's note); absent: a shell command. */
   type?: "prompt";
+  /** A prompt hook that was `type: "agent"`: the model may read the chat's folder before it answers (plugin-agent-hook.ts). */
+  agent?: true;
   timeoutMs: number;
   /** `block`: when the hook itself fails (a timeout, it cannot start, or an exit code other than 0 and 2), a PreToolUse call is refused instead of going on. */
   onFailure?: "block";
@@ -284,11 +287,15 @@ export class HookRunner {
    * @param h - The prompt hook.
    * @param stdin - The event as JSON.
    */
-  private async askPrompt(h: HookCommand, stdin: string): Promise<Verdict> {
+  private async askPrompt(h: HookCommand, stdin: string, cwd: string | undefined): Promise<Verdict> {
     const ask = this.ask?.();
     if (!ask) return {};
     const signal = AbortSignal.timeout(Math.min(Math.max(h.timeoutMs, 1000), HOOK_MAX_MS));
-    const answer = await ask(PROMPT_HOOK_SYSTEM, promptHookText(h.command, stdin), PROMPT_HOOK_SCHEMA as unknown as Record<string, unknown>, signal).catch(() => "");
+    const user = promptHookText(h.command, stdin);
+    const answer = await (h.agent && cwd
+      ? askAgentHook({ ask, system: PROMPT_HOOK_SYSTEM, user, root: cwd, signal })
+      : ask(PROMPT_HOOK_SYSTEM, user, PROMPT_HOOK_SCHEMA as unknown as Record<string, unknown>, signal)
+    ).catch(() => "");
     return readPromptVerdict(answer);
   }
 
@@ -307,7 +314,7 @@ export class HookRunner {
       const stdin = JSON.stringify({ session_id: base.sessionId, ...(base.cwd ? { cwd: base.cwd } : {}), hook_event_name: event, ...payload, ...(out.input ? { tool_input: out.input } : {}) });
       if (h.type === "prompt") {
         if (!PROMPT_HOOK_EVENTS.includes(event)) continue;
-        const v = await this.askPrompt(h, stdin);
+        const v = await this.askPrompt(h, stdin, base.cwd);
         if (v.block) return { block: `[${h.plugin}] ${v.block}` };
         continue;
       }

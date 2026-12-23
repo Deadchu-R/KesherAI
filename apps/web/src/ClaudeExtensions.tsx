@@ -66,7 +66,7 @@ export interface Plug {
     agents: Array<{ name: string; description: string }>;
     mcp: Array<{ name: string; transport: string; target: string }>;
     /** `type: "prompt"`: `command` is a question for the local model, not a program. */
-    hooks: Array<{ event: string; matcher?: string; command: string; type?: "prompt"; timeoutMs: number; used: boolean }>;
+    hooks: Array<{ event: string; matcher?: string; command: string; type?: "prompt"; agent?: true; timeoutMs: number; used: boolean }>;
   };
   hooks: "none" | "needs-approval" | "approved";
   hooksHash: string;
@@ -383,7 +383,7 @@ function PluginView({ plugin: p, remote, onClose, onChanged }: { plugin: Plug; r
                 <ul className="list">
                   {hooks.map((h, i) => (
                     <li key={i}>
-                      <span className="pill">{h.event}{h.matcher ? ` · ${h.matcher}` : ""}</span> {h.type === "prompt" && <span className="pill">{L("שאלה למודל", "Question for the model")}</span>} <span className="muted small">{h.used ? `${Math.round(h.timeoutMs / 1000)}s` : L("לא בשימוש ב-KesherAI", "not used by KesherAI")}</span>
+                      <span className="pill">{h.event}{h.matcher ? ` · ${h.matcher}` : ""}</span> {h.type === "prompt" && <span className="pill">{L("שאלה למודל", "Question for the model")}</span>} {h.agent && <span className="pill warn">{L("קורא קבצים בתיקיית הצ'אט", "Reads files in the chat's folder")}</span>} <span className="muted small">{h.used ? `${Math.round(h.timeoutMs / 1000)}s` : L("לא בשימוש ב-KesherAI", "not used by KesherAI")}</span>
                       <code className="small mcp-found-cmd" dir={h.type === "prompt" ? "auto" : "ltr"}>{h.command}</code>
                     </li>
                   ))}
