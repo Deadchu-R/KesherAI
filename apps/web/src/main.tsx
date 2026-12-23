@@ -6,6 +6,7 @@ import { App } from "./App";
 import { isGuest } from "./guest-key";
 import { getLocale, setLocale } from "./i18n";
 import { startDesktopView } from "./desktop-view";
+import { afterFirstScreen, holdStartReads } from "./start-gate";
 // The default font (redesign 2026-11): Heebo. Rubik and the others load only when picked in Appearance.
 import "@fontsource/heebo/400.css";
 import "@fontsource/heebo/500.css";
@@ -60,14 +61,16 @@ watchVersion(typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : undefined);
 
 // A phone with a mouse lays the page out as the computer does (desktop-view.ts).
 startDesktopView();
-// On the phone: the PC's history is copied here by deltas, to read it when the PC is off (history-cache.ts).
-// Its own chunk, after first paint (the first-paint budget is 400 KB gzip).
-void import("./history-cache").then((m) => m.startHistorySync()).catch(() => undefined);
 // The boot guard (public/boot-guard.js) shows a Reload note if this line is never reached.
 (window as { __kesherBooted?: boolean }).__kesherBooted = true;
 // The welcome card (and the start screen's ideas) wait for this answer: asked before the page's other ~30 reads,
 // which would otherwise fill the browser's six connections first. Welcome's own call shares it (api-cache.ts).
 if (!isGuest()) void api("/api/onboarding").catch(() => undefined);
+// The start screen is drawn before the rest of the reads go out (start-gate.ts).
+if (!isGuest() && /^(#\/?)?$/.test(location.hash)) holdStartReads();
+// On the phone: the PC's history is copied here by deltas, to read it when the PC is off (history-cache.ts).
+// Its own chunk, after the first screen (the first-paint budget is 400 KB gzip).
+void afterFirstScreen().then(() => import("./history-cache")).then((m) => m.startHistorySync()).catch(() => undefined);
 // As a transition, React builds the first screen in small slices and lets the browser breathe between them,
 // instead of one long task.
 const root = createRoot(document.getElementById("root")!);

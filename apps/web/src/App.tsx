@@ -45,6 +45,7 @@ import { useModels } from "./useModels";
 import { PairPrompt } from "./PairPrompt";
 import { PageBoundary, SlowLoading } from "./PageBoundary";
 import { safeDecode } from "./stale-shell";
+import { firstScreenShown } from "./start-gate";
 import { Reconnecting } from "./Reconnect";
 import { ServerBusy } from "./ServerBusy";
 import { DepMissingHost } from "./DepMissingHost";
@@ -325,6 +326,10 @@ export function App() {
     };
     for (const e of events) window.addEventListener(e, load);
     return stop;
+  }, []);
+  // The first screen is up: the reads held back for it may start (start-gate.ts).
+  useEffect(() => {
+    firstScreenShown();
   }, []);
   const [, rerender] = useState(0);
   const [online, setOnline] = useState<boolean | null>(null);

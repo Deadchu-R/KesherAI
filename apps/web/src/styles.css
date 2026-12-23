@@ -1377,7 +1377,8 @@ button.big { padding: var(--sp-3) 22px; font-size: 16px; border-radius: calc(12p
 .welcome-model-error { flex-basis: 100%; }
 .apps-show-all { margin: var(--sp-1) 0 var(--sp-4); }
 @media (max-width: 760px) {
-  .welcome { padding: 0; place-items: stretch; }
+  /* The card covers the whole screen here, so a blur behind it is work nobody sees. */
+  .welcome { padding: 0; place-items: stretch; backdrop-filter: none; }
   .welcome-card { border-radius: 0; max-height: none; min-height: 100dvh; border: 0; }
   .welcome-body { padding: 20px 18px calc(20px + env(safe-area-inset-bottom)); flex: 1; }
   .welcome-points { grid-template-columns: 1fr; }

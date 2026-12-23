@@ -11,6 +11,7 @@ import { inboxDeltas, isDeltaPath } from "./inbox-delta";
 import { netFailure, netFailureText, shouldRetry } from "./net-errors";
 import { reportReach, watchRead } from "./server-busy";
 import { isAndroidAppOrigin, type ChatMessage, type ChatStreamEvent, type ModelInfo, type Asset } from "@kesher/shared";
+import { startHold } from "./start-gate";
 
 const TOKEN_KEY = "kesher-token";
 
@@ -157,6 +158,9 @@ export async function api<T>(path: string, init: Omit<RequestInit, "body"> & { b
   // A change drops every saved reading; a plain GET shares requests and slow data (api-cache.ts).
   if (method !== "GET") getCache.clear();
   else if (init.body === undefined && !init.signal && init.cache !== "no-store") {
+    // While the first screen is being built, reads it does not show wait a moment (start-gate.ts).
+    const hold = startHold(path);
+    if (hold) await hold;
     // The task list asks only for what changed since its last reading (inbox-delta.ts).
     return getCache.get(path, () => (isDeltaPath(path) ? inboxDeltas.get<T>(path, (p) => send<unknown>(p, init)) : send<T>(path, init)));
   }

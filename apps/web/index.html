@@ -17,7 +17,8 @@
       @media (prefers-color-scheme: light) { html:has([data-boot-wait]), body:has([data-boot-wait]) { background: #fafafa; color: #1d1d1f; } }
     </style>
     <!-- A white window for ever becomes a note with Reload (public/boot-guard.js). -->
-    <script src="./boot-guard.js"></script>
+    <!-- defer: it does not hold the first paint, and still runs before the app's module script (document order). -->
+    <script defer src="./boot-guard.js"></script>
   </head>
   <body>
     <div id="root"><div data-boot-wait style="padding-top:20vh;text-align:center;font:15px system-ui,sans-serif;opacity:.6">KesherAI…</div></div>
