@@ -12,8 +12,9 @@ import { join } from "node:path";
 import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { createEmptyCard, fsrs, generatorParameters, Rating, type Card, type Grade } from "./fsrs-lazy.js";
 import { downloadPicture } from "./look-pictures.js";
-import { clampRetention, courseRetention, exportDeck, parseDeck, mergeDeck, extractiveSummary, offlineCourseSummary, offlineTerms, clozeQuestions, QUESTION_CHECK_PROMPT, parseQuestionCheck, fixQuizQuestion, type QuestionCheck, backlogPlan, backlogOrder, type BacklogPlan, cleanStudyPrefs, type StudyPrefs, parseBibtex, parseRis, cleanProject, type StudyProject, ENGLISH_PROMPT, cleanEnglish, type EnglishPractice, speechStats, REHEARSE_PROMPT, LETTER_KINDS, letterPrompt, parseLetter, type LetterKind, TIMETABLE_PHOTO_PROMPT, cleanReadClasses, type ReadClass, noteCards, leechCards, LEECH_PROMPT, type LeechFix, PODCAST_PROMPT, parsePodcast, PALACE_PROMPT, cleanPalace, type StudyPalace, QUIZ_TALK_PROMPT, cleanSources, cleanDoi, parseOpenAlex, PAPERS_PROMPT, type StudySource, cleanGroupLinks, AUDIO_PROMPT, VIDEO_PROMPT, parseVideoSlides, CHAPTERS_PROMPT, parseChapters, lastStamp, TEACH_BACK_PROMPT, parseTeachBack, type TeachBackResult, cardsToReview, detectField, examPlan, findPassages, openSharedCourse, shareCourse, MISSED_PROMPT, tutorMessages, gradeMessages, gradeLine, cleanScript, explainMessages, TRANSLATE_PROMPT, type TutorMessage, type StudyPassage, type SharedCourse, jsonIn, mergeCourseData, STUDY_FIELDS, STUDY_FORMATS, topicMastery, weakLectures, type StudyCard, type StudyCourse, type StudyCourseData, type StudyFocus, type StudyPastExam, pastExamStyle, parseSyllabus, SYLLABUS_PROMPT, checkCalcQuestion, studyNext, type StudyNext, cardsFromTsv, dayKey, COURSE_SUMMARY_PROMPT, STUDY_FIELD_HINTS, RECORDING_DEFAULTS, recordingExpired, semesterEnd, type StudyRecordingSettings, pictureQueries, relevantPictures, commonsSearchUrl, parseCommonsPictures, type StudyPicture, type StudyMediaKind, STUDY_TOOLS, toolMaterial, LEVEL_RULE, OPEN_QUIZ_PROMPT, rubricMessages, parseRubric, rulesGrade, rubricLine, gradeMark, type OpenGrade, parseOpenQuestions, type StudyLevel, type StudyMock, cleanGrades, type Grades, cleanHighlights, type StudyHighlight, alignSlides, stampedChunks, type StudySlide, cleanBoxes, cleanTimetable, classRemindNow, attendanceAskNow, type Timetable, searchStudy, type StudyHit, courseSummaryInput, parseCourseSummary, type StudyCourseSummary, type StudySyllabus, studyStreak, studyDays, focusWeek, goalToday, goalRemindNow, GOAL_DEFAULTS, GOAL_KINDS, type StudyGoal, type StudyActivity, type GoalKind, type StudyEnergy, weekRecap, studyBadges, type StudyBadge, WRITING_PROMPT, parseWritingFeedback, type WritingFeedback, type WritingStage, type StudyDrug, type StudyFormat, type StudyLecture, type StudyQuestion, type StudyQuiz, type StudyReview, type StudyTerm } from "@kesher/shared";
+import { clampRetention, courseRetention, exportDeck, parseDeck, mergeDeck, extractiveSummary, offlineCourseSummary, offlineTerms, clozeQuestions, QUESTION_CHECK_PROMPT, parseQuestionCheck, fixQuizQuestion, type QuestionCheck, backlogPlan, backlogOrder, type BacklogPlan, cleanStudyPrefs, type StudyPrefs, parseBibtex, parseRis, cleanProject, type StudyProject, ENGLISH_PROMPT, cleanEnglish, type EnglishPractice, speechStats, REHEARSE_PROMPT, LETTER_KINDS, letterPrompt, parseLetter, type LetterKind, TIMETABLE_PHOTO_PROMPT, cleanReadClasses, type ReadClass, noteCards, leechCards, LEECH_PROMPT, type LeechFix, PODCAST_PROMPT, parsePodcast, PALACE_PROMPT, cleanPalace, type StudyPalace, QUIZ_TALK_PROMPT, cleanSources, cleanDoi, parseOpenAlex, PAPERS_PROMPT, type StudySource, cleanGroupLinks, AUDIO_PROMPT, VIDEO_PROMPT, parseVideoSlides, CHAPTERS_PROMPT, parseChapters, lastStamp, TEACH_BACK_PROMPT, parseTeachBack, type TeachBackResult, cardsToReview, detectField, examPlan, findPassages, openSharedCourse, shareCourse, MISSED_PROMPT, tutorMessages, gradeMessages, gradeLine, cleanScript, explainMessages, TRANSLATE_PROMPT, type TutorMessage, type StudyPassage, type SharedCourse, jsonIn, mergeCourseData, STUDY_FIELDS, STUDY_FORMATS, topicMastery, weakLectures, type StudyCard, type StudyCourse, type StudyCourseData, type StudyFocus, type StudyPastExam, pastExamStyle, parseSyllabus, SYLLABUS_PROMPT, checkCalcQuestion, studyNext, type StudyNext, cardsFromTsv, dayKey, COURSE_SUMMARY_PROMPT, STUDY_FIELD_HINTS, RECORDING_DEFAULTS, recordingExpired, semesterEnd, type StudyRecordingSettings, pictureQueries, relevantPictures, commonsSearchUrl, parseCommonsPictures, type StudyPicture, type StudyMediaKind, STUDY_TOOLS, toolMaterial, LEVEL_RULE, OPEN_QUIZ_PROMPT, rubricMessages, parseRubric, rulesGrade, rubricLine, gradeMark, type OpenGrade, parseOpenQuestions, type StudyLevel, type StudyMock, cleanGrades, type Grades, cleanHighlights, type StudyHighlight, alignSlides, stampedChunks, type StudySlide, cleanBoxes, cleanTimetable, classRemindNow, attendanceAskNow, type Timetable, searchStudy, type StudyHit, courseSummaryInput, parseCourseSummary, type StudyCourseSummary, type StudySyllabus, studyStreak, studyDays, focusWeek, goalToday, goalRemindNow, GOAL_DEFAULTS, GOAL_KINDS, type StudyGoal, type StudyActivity, type GoalKind, type StudyEnergy, weekRecap, studyBadges, type StudyBadge, WRITING_PROMPT, parseWritingFeedback, type WritingFeedback, type WritingStage, type StudyDrug, type StudyFormat, type StudyLecture, type StudyQuestion, type StudyQuiz, type StudyReview, type StudyTerm, type AgentMessage } from "@kesher/shared";
 import { documentText, type ModelTurn } from "@kesher/agent";
+import { calculateTools } from "./calculate-tool.js";
 
 /** Everything kept for one course. */
 export type CourseData = StudyCourseData;
@@ -67,6 +68,10 @@ export function cleanCourseData(raw: unknown): CourseData | undefined {
 }
 
 type Model = { turn: ModelTurn; id: string } | undefined;
+
+/** Added to the homework tutor's prompt when it is offered `calculate`. */
+export const CALC_RULE =
+  "You have the calculate tool (exact arithmetic and one-unknown equations). Before you state a number as a result, a final answer or whether her number is right, work it out with calculate and use its result; never rely on mental arithmetic for it. Do not mention the tool to her.";
 
 const LANG = "Write in the same language as the material (usually Hebrew). Keep English medical and scientific terms in English, as written in the material.";
 const ONLY_MATERIAL = "Use only what the material says; do not add facts that are not in it.";
@@ -1167,7 +1172,8 @@ export class Study {
       }
     }
     const { messages, passages } = tutorMessages({ lectures: d.lectures, question, history, mode, hint });
-    return { answer: cleanScript((await say(messages)).trim(), he), sources: sourcesOf(passages) };
+    const text = mode === "homework" ? await this.turnWithCalculate(m, messages, signal ?? AbortSignal.timeout(300_000)) : await say(messages);
+    return { answer: cleanScript(text.trim(), he), sources: sourcesOf(passages) };
   }
 
   /**
@@ -1346,6 +1352,32 @@ export class Study {
         }
       }
     }
+  }
+
+  /**
+   * A homework turn with the `calculate` tool offered, so the numbers of a step-by-step explanation are computed and
+   * not guessed. A model or server that cannot take tools (or fails on the way) answers as a plain turn instead.
+   */
+  private async turnWithCalculate(m: NonNullable<Model>, messages: TutorMessage[], signal: AbortSignal): Promise<string> {
+    const tool = calculateTools()[0]!;
+    const list: AgentMessage[] = messages.map((x, i) => ({ role: x.role, content: i === 0 ? `${x.content}\n${CALC_RULE}` : x.content }));
+    try {
+      for (let round = 0; round < 5; round++) {
+        const r = await m.turn({ messages: list, tools: round < 4 ? [tool.spec] : [] }, signal, () => undefined);
+        if (!r.toolCalls?.length) {
+          if (r.text.trim()) return r.text;
+          break;
+        }
+        list.push({ role: "assistant", content: r.text, toolCalls: r.toolCalls });
+        for (const call of r.toolCalls) {
+          const out = call.name === tool.spec.name ? (await tool.run(call.arguments, undefined as never)).output : `No tool named ${call.name}.`;
+          list.push({ role: "tool", content: out, toolCallId: call.id, toolName: call.name });
+        }
+      }
+    } catch (err) {
+      if (signal.aborted) throw err;
+    }
+    return this.turnFit(m, messages, signal);
   }
 
   /**

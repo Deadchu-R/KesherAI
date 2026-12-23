@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pieces, Study } from "./study.js";
+import { CALC_RULE, pieces, Study } from "./study.js";
 
 /** A model that answers by what the system prompt asks for. */
 const fake = () => ({
@@ -510,4 +510,40 @@ test("open quiz: with no model at grading time the rules grade it and an empty a
     const blank = await st.answerOpenQuiz(c.id, quiz.id, [""]);
     assert.deepEqual(blank.marks, [0]);
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("homework help offers calculate, asks for checked numbers, and feeds the result back", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "study-calc-"));
+  try {
+    type Req = { messages: Array<{ role: string; content: string }>; tools: Array<{ name: string }> };
+    const seen: Req[] = [];
+    let noTools = false;
+    const st = new Study(dir, () => ({
+      id: "fake",
+      turn: (async (req: Req) => {
+        seen.push(structuredClone(req));
+        if (noTools && req.tools.length) throw new Error("this model does not support tools");
+        if (!req.tools.length || req.messages.at(-1)!.role === "tool") return { text: "התשובה: 41.67", toolCalls: [] };
+        return { text: "", toolCalls: [{ id: "c1", name: "calculate", arguments: { expression: "1000 * 20 / 480" } }] };
+      }) as never,
+    }));
+    const c = await st.addCourse("סיעוד");
+    const r = await st.askCourse(c.id, "מה הקצב?", [], undefined, "homework");
+    assert.equal(r.answer, "התשובה: 41.67");
+    assert.deepEqual(seen[0]!.tools.map((t) => t.name), ["calculate"]);
+    assert.ok(seen[0]!.messages[0]!.content.includes(CALC_RULE));
+    assert.match(seen[1]!.messages.at(-1)!.content, /41\.6/);
+
+    seen.length = 0;
+    noTools = true;
+    assert.equal((await st.askCourse(c.id, "ועכשיו?", [], undefined, "homework")).answer, "התשובה: 41.67");
+    assert.equal(seen.at(-1)!.tools.length, 0);
+    assert.ok(!seen.at(-1)!.messages[0]!.content.includes(CALC_RULE));
+
+    seen.length = 0;
+    await st.askCourse(c.id, "מה עושה אינסולין?");
+    assert.equal(seen[0]!.tools.length, 0);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

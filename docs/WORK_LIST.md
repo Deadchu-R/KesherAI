@@ -1602,7 +1602,7 @@ Every screen: Hebrew and English, 390 px and remote, with its design board scena
 
 ### Math for Study
 - ⬜ [S] cat 14 – לימוד MA-1 `evals/math`: 30 school and first-year problems in Hebrew and English with known answers, and a runner like `evals/agents` that reports correct answers, tokens and seconds for a given local model. Done when: the runner's scoring is tested with a fake model.
-- ⬜ [S] cat 14 – לימוד MA-2 Study's step-by-step explanations check the final number with `calculate` before answering (check first what the Study prompt already does). Done when: a test shows the tool offered and the instruction in the prompt.
+- ✅ [S] cat 14 – לימוד MA-2 Study's step-by-step explanations check the final number with `calculate` before answering (check first what the Study prompt already does). Done when: a test shows the tool offered and the instruction in the prompt. ✅ 23.12 (not released): Homework help offers `calculate` and asks for checked numbers (`turnWithCalculate`, `CALC_RULE`, core study.ts; study.test.ts); a model that cannot take tools answers as before. The prompt had no such check. The phone's own tutor (no computer) has no tools and is unchanged. No live model check.
 - ⬜ [S] cat 14 – לימוד MA-3 Run MA-1 on Qwen3.5-9B and write the numbers in RESEARCH_LOG. Waits for Roee (a run on the PC).
 
 ### Your own hub
