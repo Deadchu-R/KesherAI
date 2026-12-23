@@ -1,0 +1,13 @@
+{"type":"HistoryItem","v":{"kind":"chat","id":"c-1","title":"שלום \"עולם\"","updatedAt":"2026-01-02T03:04:05.000Z","text":"First line\nsecond\tline","meta":{"kind":"chat","model":"m/x","n":3}}}
+{"type":"HistoryItem","v":{"kind":"task","id":"t-1","title":"A task","updatedAt":"2026-01-03T00:00:00.000Z","text":"Do it"}}
+{"type":"HistorySummary","v":{"kind":"task","id":"t-1","title":"A task","updatedAt":"2026-01-03T00:00:00.000Z","snippet":"Do it"}}
+{"type":"HistorySummary","v":{"kind":"chat","id":"c-1","title":"שלום \"עולם\"","updatedAt":"2026-01-02T03:04:05.000Z","snippet":"First line second line","meta":{"kind":"chat","model":"m/x","n":3}}}
+{"type":"HistoryChangesPage","v":{"changes":[{"seq":1,"kind":"chat","id":"c-1","item":{"kind":"chat","id":"c-1","title":"שלום \"עולם\"","updatedAt":"2026-01-02T03:04:05.000Z","text":"First line\nsecond\tline","meta":{"kind":"chat","model":"m/x","n":3}}}],"next":1,"more":true,"last":2}}
+{"type":"HistoryChangesPage","v":{"changes":[{"seq":3,"kind":"task","id":"t-1","deleted":true}],"next":3,"more":false,"last":3}}
+{"type":"ShellResult","v":{"output":"ok\r\n","code":0,"status":"exit code 0"}}
+{"type":"ShellResult","v":{"output":"","code":null,"status":"stopped"}}
+{"fn":"decide","in":{"mode":"ask","risk":"read","alwaysAllowed":false},"out":{"action":"allow"}}
+{"fn":"decide","in":{"mode":"plan","risk":"write","alwaysAllowed":false},"out":{"action":"deny","reason":"Plan mode: you may only read and look around. Put this step in your plan and finish with present_plan."}}
+{"fn":"decide","in":{"mode":"ask","risk":"write","alwaysAllowed":false},"out":{"action":"ask","reason":"The agent wants to change a file."}}
+{"fn":"decide","in":{"mode":"auto-edit","risk":"exec","alwaysAllowed":false,"command":"pnpm test"},"out":{"action":"ask","reason":"The agent wants to run a command on your computer."}}
+{"fn":"decide","in":{"mode":"auto","risk":"exec","alwaysAllowed":true,"command":"git push"},"out":{"action":"ask","reason":"This command rewrites or publishes git history, so it always needs your approval."}}

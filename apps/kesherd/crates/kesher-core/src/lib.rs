@@ -28,6 +28,7 @@
 
 pub mod agent_files;
 pub mod agent_rules;
+pub mod agent;
 pub mod auth;
 pub mod claude_sessions;
 pub mod code_search;
@@ -45,6 +46,7 @@ pub mod chat_search;
 pub mod gzip;
 pub mod json;
 pub mod state;
+pub mod store;
 pub mod tasks;
 pub mod websocket;
 pub mod worktrees;
