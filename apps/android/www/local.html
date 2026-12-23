@@ -2143,7 +2143,7 @@
     const act = new URLSearchParams(location.search);
     if (act.has("talk") || act.has("photo")) setTimeout(() => (act.has("talk") ? $("mic") : $("photoPick"))?.click(), 400);
     const shared = sessionStorage.getItem("kesherai-shared-text");
-    if (shared) { sessionStorage.removeItem("kesherai-shared-text"); setTimeout(() => { $("input").value = shared; $("input").dispatchEvent(new Event("input")); }, 0); }
+    if (shared) { sessionStorage.removeItem("kesherai-shared-text"); setTimeout(() => { if (shared === sessionStorage.getItem("kesherai-shared-outside")) fillByCode(shared); else $("input").value = shared; $("input").dispatchEvent(new Event("input")); }, 0); }
     // Shared pictures and files (Share → KesherAI from any app): attached, with the lens's quick actions.
     const sharedFiles = sessionStorage.getItem("kesherai-shared-files");
     if (sharedFiles) {
@@ -2804,6 +2804,12 @@
 
   // ---------- message queue: send more while it answers; each goes when it is free ----------
   const queue = [];
+  /** Words the page put in the box by itself (a model's card, shared text): never run as a command. */
+  const putByCode = new Set();
+  function fillByCode(value) {
+    $("input").value = value;
+    putByCode.add($("input").value.trim());
+  }
   let stoppedByUser = false;
   function paintQueue() {
     const box = $("queue");
@@ -2845,7 +2851,7 @@
       messages.splice(-2, 2);
       out.previousElementSibling?.remove();
       out.remove();
-      $("input").value = q.content;
+      fillByCode(q.content);
       $("composer").requestSubmit();
     });
     return row;
@@ -2898,13 +2904,11 @@
     if (!typed && !queue.length && !attachments.length && SPEECH) { $("goLive").click(); return; }
     const text = typed || queue.shift() || (attachments.length ? T("מה רואים כאן?", "What is in this?") : "");
     if (typed === "" && text) paintQueue();
-    // "Nano: always" / "ננו תענה רק כשהמחשב כבוי": the "when it answers" setting from the chat, with no model (6-NC).
-    const useCmd = attachments.length ? undefined : PM?.phoneUseCommand(text);
-    if (useCmd) return void phoneUseInChat(text, useCmd);
-    const boardCmd = attachments.length ? undefined : PM?.phoneBoardCommand(text);
-    if (boardCmd) return void phoneBoardInChat(text, boardCmd);
-    const addCmd = attachments.length ? undefined : PM?.phoneAddTaskCommand(text);
-    if (addCmd) return void phoneAddTaskInChat(text, addCmd);
+    // Commands run with no model, and only from the owner's own words (6-NC: "Nano: always"; 6-NT: tasks).
+    const cmd = attachments.length ? undefined : PM?.phoneChatCommand(text, putByCode);
+    if (cmd?.use) return void phoneUseInChat(text, cmd.use);
+    if (cmd?.board) return void phoneBoardInChat(text, cmd.board);
+    if (cmd?.add) return void phoneAddTaskInChat(text, cmd.add);
     if (!text || (!current?.item.api && !current?.item.native && !current?.item.nano && !wllama.isModelLoaded())) {
       // A live call waits for this answer: tell it, instead of leaving it listening for nothing (Roee 14.12).
       if (live?.onAnswer) { live.onAnswer(T("אין מודל פתוח בצ'אט הזה. בחרו מודל ונסו שוב.", "No model is open in this chat. Pick one and try again.")); live.onAnswer = null; }
@@ -3082,7 +3086,7 @@
     send.onclick = () => {
       const lines = items.map((q, i) => `${q.question} — ${[...picked[i], ...(others[i].value.trim() ? [others[i].value.trim()] : [])].join(", ") || T("תחליט אתה", "you decide")}`);
       card.querySelectorAll("button, input").forEach((x) => (x.disabled = true));
-      $("input").value = lines.join("\n");
+      fillByCode(lines.join("\n"));
       $("composer").requestSubmit();
     };
     card.append(send);

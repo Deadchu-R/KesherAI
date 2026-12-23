@@ -113,6 +113,26 @@ export function phoneAddTaskAnswer(data, title, he) {
         return he ? `כבר יש משימת עיצוב פתוחה למסך הזה (${t.id}). השינוי נוסף אליה.` : `A design task for this screen is already open (${t.id}). The change was added to it.`;
     return he ? `נוספה ללוח המשימות במחשב: ${title} (${t.id}).` : `Added to the computer's task board: ${title} (${t.id}).`;
 }
+/**
+ * The command in a sent message, only when the words are the owner's. Text the page itself put in the box (a model's
+ * question card, "Another answer", text shared from another app) never runs one: it could add a task that starts an
+ * agent run on the computer.
+ *
+ * @param text - The message being sent.
+ * @param putByCode - What the page wrote into the box by itself (trimmed, as the box holds it).
+ */
+export function phoneChatCommand(text, putByCode) {
+    if (putByCode.has(text.trim()))
+        return undefined;
+    const use = phoneUseCommand(text);
+    if (use)
+        return { use };
+    const board = phoneBoardCommand(text);
+    if (board)
+        return { board };
+    const add = phoneAddTaskCommand(text);
+    return add ? { add } : undefined;
+}
 /** How many rows a board answer lists. */
 const BOARD_ROWS = 8;
 /** Open task states in the order they are listed, with their names. */

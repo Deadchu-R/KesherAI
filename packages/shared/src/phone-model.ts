@@ -120,6 +120,27 @@ export function phoneAddTaskAnswer(data: unknown, title: string, he: boolean): s
   return he ? `נוספה ללוח המשימות במחשב: ${title} (${t.id}).` : `Added to the computer's task board: ${title} (${t.id}).`;
 }
 
+/** A message the phone's chat runs by itself, with no model. */
+export type PhoneChatCommand = { use: PhoneModelUse | "show" } | { board: PhoneBoardCommand } | { add: { title: string; goal: string } };
+
+/**
+ * The command in a sent message, only when the words are the owner's. Text the page itself put in the box (a model's
+ * question card, "Another answer", text shared from another app) never runs one: it could add a task that starts an
+ * agent run on the computer.
+ *
+ * @param text - The message being sent.
+ * @param putByCode - What the page wrote into the box by itself (trimmed, as the box holds it).
+ */
+export function phoneChatCommand(text: string, putByCode: ReadonlySet<string>): PhoneChatCommand | undefined {
+  if (putByCode.has(text.trim())) return undefined;
+  const use = phoneUseCommand(text);
+  if (use) return { use };
+  const board = phoneBoardCommand(text);
+  if (board) return { board };
+  const add = phoneAddTaskCommand(text);
+  return add ? { add } : undefined;
+}
+
 /** How many rows a board answer lists. */
 const BOARD_ROWS = 8;
 

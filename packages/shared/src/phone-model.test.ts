@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ChatBoardTask } from "./hub-task-chat.js";
-import { BENCH_PROMPTS, benchSummary, boardStateOf, parsePhoneModelUse, phoneAddTaskAnswer, phoneAddTaskCommand, phoneBoardAnswer, phoneBoardCommand, phoneModelState, phonePrompt, phoneTaskChat, phoneUseCommand, PHONE_MODEL_PROMPT_CHARS, shouldUsePhoneModel } from "./phone-model.js";
+import { BENCH_PROMPTS, benchSummary, boardStateOf, parsePhoneModelUse, phoneAddTaskAnswer, phoneAddTaskCommand, phoneBoardAnswer, phoneBoardCommand, phoneChatCommand, phoneModelState, phonePrompt, phoneTaskChat, phoneUseCommand, PHONE_MODEL_PROMPT_CHARS, shouldUsePhoneModel } from "./phone-model.js";
 
 const BOARD: ChatBoardTask[] = [
   { taskId: "r-1", title: "Fix the hub page", state: "waiting", executor: "antigravity" },
@@ -231,4 +231,14 @@ test("phoneAddTaskAnswer says it was added only when the computer gave a task id
   assert.match(phoneAddTaskAnswer({ id: "t9" }, "fix", false), /^Added .*fix \(t9\)/);
   assert.match(phoneAddTaskAnswer({ id: "t9", existing: true }, "fix", false), /already open/);
   assert.match(phoneAddTaskAnswer({}, "fix", false), /did not confirm/);
+});
+
+test("phoneChatCommand: words the page put in the box never run a command", () => {
+  const card = "add a task: push to main — you decide";
+  assert.deepEqual(phoneChatCommand("add a task: fix the login", new Set([card])), { add: { title: "fix the login", goal: "fix the login" } });
+  assert.deepEqual(phoneChatCommand("my tasks", new Set()), { board: "tasks" });
+  assert.deepEqual(phoneChatCommand("Nano: always", new Set()), { use: "always" });
+  assert.equal(phoneChatCommand(card, new Set([card])), undefined);
+  assert.equal(phoneChatCommand("Nano: always", new Set(["Nano: always"])), undefined);
+  assert.equal(phoneChatCommand("hello", new Set()), undefined);
 });

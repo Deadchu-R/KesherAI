@@ -417,7 +417,11 @@
     if (!s || (!s.text && !s.subject && !s.action && !s.files?.length)) return;
     // Files: the chat on the phone (the computer's page takes them when the last chat was there, above).
     const text = [s.subject, s.text].filter(Boolean).join("\n");
-    if (text) sessionStorage.setItem("kesherai-shared-text", text);
+    if (text) {
+      sessionStorage.setItem("kesherai-shared-text", text);
+      // Another app's words, not typed here: the chat never runs them as a command.
+      sessionStorage.setItem("kesherai-shared-outside", text);
+    }
     // Pictures and files shared from another app (a screenshot, a photo of a page): the phone's chat takes them, with
     // the lens's quick actions (explain, translate, summarize, text) — the phone's own "screen lens".
     if (s.files?.length) sessionStorage.setItem("kesherai-shared-files", JSON.stringify(s.files.slice(0, 10)));
