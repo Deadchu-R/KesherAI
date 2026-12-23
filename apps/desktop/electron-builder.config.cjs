@@ -7,16 +7,9 @@
  * all (for computers that are offline, or for people who prefer one big download).
  */
 /* eslint-disable @typescript-eslint/no-require-imports -- electron-builder loads this file as CommonJS */
-const { join } = require("node:path");
 const base = require("./package.json").build;
 
 const full = process.env.KESHER_FULL_INSTALLER === "1";
 const excludes = full ? [] : require("./lean-excludes.json");
 
-/** Records the disk scanner's hash inside the app: it is checked before the scanner runs as administrator. */
-async function beforePack() {
-  const { writeScannerPin } = await import("../../packages/core/dist/disk-scan-pin.js");
-  writeScannerPin(join(__dirname, "disk-scan", "kesher-disk-scan.exe"), join(__dirname, "dist"));
-}
-
-module.exports = { ...base, files: [...base.files, ...excludes], beforePack };
+module.exports = { ...base, files: [...base.files, ...excludes] };
