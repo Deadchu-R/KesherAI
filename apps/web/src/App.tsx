@@ -234,7 +234,9 @@ function Home() {
         <div className="box">
           <PromptTextarea
             rows={3}
-            autoFocus
+            // Not on a touch screen: no keyboard opens by itself there, and focusing while the page is first built
+            // makes the browser lay the whole page out inside that one long step.
+            autoFocus={!matchMedia("(pointer: coarse)").matches}
             at={{}}
             value={text}
             placeholder={t("homePlaceholder")}
@@ -307,16 +309,22 @@ export function App() {
     const timer = window.setTimeout(() => focusMain(), 150);
     return () => window.clearTimeout(timer);
   }, [hash]);
-  // The chat page is its own chunk (kept out of the first paint); fetch it once the app is idle so opening a chat
-  // stays as quick as when it was in the main bundle (Safari has no requestIdleCallback: a short timer instead).
+  // The chat page is its own chunk (kept out of the first paint). It is fetched on the first touch or key press, so
+  // opening a chat stays as quick as when it was in the main bundle, or after the start has settled: an idle moment
+  // during the start is not free, and evaluating this chunk there held up the first screen on a phone.
   useEffect(() => {
-    const load = () => void import("./pages/Conversation").catch(() => undefined);
-    if (typeof requestIdleCallback === "function") {
-      const id = requestIdleCallback(load, { timeout: 4000 });
-      return () => cancelIdleCallback(id);
-    }
-    const timer = window.setTimeout(load, 1500);
-    return () => window.clearTimeout(timer);
+    const events = ["pointerdown", "keydown"] as const;
+    const load = () => {
+      stop();
+      void import("./pages/Conversation").catch(() => undefined);
+    };
+    const timer = window.setTimeout(load, 8000);
+    const stop = () => {
+      window.clearTimeout(timer);
+      for (const e of events) window.removeEventListener(e, load);
+    };
+    for (const e of events) window.addEventListener(e, load);
+    return stop;
   }, []);
   const [, rerender] = useState(0);
   const [online, setOnline] = useState<boolean | null>(null);
