@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { POLICY_REASON } from "@kesher/agent";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,6 +15,8 @@ test("classifyApproval: commands by every chain part, policy files blocked, brow
   const policy = classifyApproval({ name: "write_file", input: { path: ".kesher/policy.json" } });
   assert.deepEqual([policy.level, policy.blocked], ["HIGH", true]);
   assert.equal(classifyApproval({ name: "edit_file", input: { path: "src/a.ts" } }).level, "MEDIUM");
+  // A link to a policy file: the path does not show it, the card's reason does.
+  assert.equal(classifyApproval({ name: "write_file", input: { path: "notes.txt" }, reason: `This step ${POLICY_REASON} (notes.txt), so it always needs your approval at the computer.` }).blocked, true);
   assert.equal(classifyApproval({ name: "browser_click", control: { kind: "browser" } }).level, "HIGH");
   assert.equal(classifyApproval({ name: "something_else" }).level, "MEDIUM");
   assert.equal(classifyApproval({ name: "run_command", input: { command: "git status" } }, true).level, "HIGH");

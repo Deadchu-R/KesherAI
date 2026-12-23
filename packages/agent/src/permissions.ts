@@ -1,5 +1,6 @@
 import type { PermissionMode, ToolRisk } from "@kesher/shared";
-import { commandWords, isPolicyPath, policyWriteTarget, splitCompound } from "./command-parse.js";
+import { commandWords, policyWriteTarget, splitCompound } from "./command-parse.js";
+import { leadsToPolicyPath } from "./workspace.js";
 
 /** What to do with a tool call before running it. */
 export type PermissionVerdict = { action: "allow" } | { action: "ask"; reason: string } | { action: "deny"; reason: string };
@@ -130,11 +131,12 @@ export function dangerReason(command: string, workspace?: string): string | unde
  * asked every time, in every mode, never "always allowed" and never approved from a watch (desktop-risk.ts).
  *
  * @param risk - The tool's risk; only `write` tools are checked.
- * @param input - The tool call's input; its `path` is checked.
+ * @param input - The tool call's input; its `path` is checked, also where its links lead.
+ * @param roots - The session's folder and granted folders, to follow a relative path's links.
  * @returns The question to ask, or undefined.
  */
-export function policyFileAsk(risk: ToolRisk, input: Record<string, unknown>): string | undefined {
-  if (risk !== "write" || typeof input.path !== "string" || !isPolicyPath(input.path)) return undefined;
+export function policyFileAsk(risk: ToolRisk, input: Record<string, unknown>, roots: readonly string[] = []): string | undefined {
+  if (risk !== "write" || typeof input.path !== "string" || !leadsToPolicyPath(input.path, roots)) return undefined;
   return `This step ${POLICY_REASON} (${input.path}), so it always needs your approval at the computer.`;
 }
 

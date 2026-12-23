@@ -256,7 +256,8 @@ pub fn display_path(root: &Path, absolute: &Path) -> String {
 }
 
 /// The question to ask before a file tool changes a policy file, by the path as given and by where it really leads (a
-/// link named `notes.txt` to AGENTS.md is AGENTS.md). Stricter than `policyFileAsk`, which looks at the given path.
+/// link named `notes.txt` to AGENTS.md is AGENTS.md). As `policyFileAsk`; stricter in that the whole resolved path is
+/// checked, not only the part below the folder.
 pub fn policy_file_ask_resolved(risk: Risk, path: &str, resolved: &Path) -> Option<String> {
     let real_path = physical(resolved);
     policy_file_ask(risk, Some(path))

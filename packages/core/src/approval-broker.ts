@@ -17,7 +17,7 @@
  */
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFile, rename, writeFile, unlink } from "node:fs/promises";
-import { APPROVAL_TTL_MS, classifyCommand, classifyFileChange, type RiskLevel, type RiskVerdict } from "@kesher/agent";
+import { APPROVAL_TTL_MS, POLICY_REASON, classifyCommand, classifyFileChange, type RiskLevel, type RiskVerdict } from "@kesher/agent";
 
 /** What the broker needs of a waiting approval to classify it (an `approval_request` event's fields). */
 export interface ApprovalStep {
@@ -26,6 +26,8 @@ export interface ApprovalStep {
   input?: Record<string, unknown>;
   /** The folder the command runs in (so a delete outside it is caught). */
   folder?: string;
+  /** Why the chat asks, as its card says it. */
+  reason?: string;
   /** Set for a browser or computer step (its picture cannot be checked on a small screen). */
   control?: unknown;
 }
@@ -44,7 +46,11 @@ export function classifyApproval(step: ApprovalStep, forceHigh = false): RiskVer
   let v: RiskVerdict;
   if (step.control) v = { level: "HIGH", blocked: false, reason: "a browser or computer step", parts: [] };
   else if (step.name === "run_command" && typeof input.command === "string") v = classifyCommand(input.command, step.folder);
-  else if ((step.name === "write_file" || step.name === "edit_file") && typeof input.path === "string") v = classifyFileChange(input.path);
+  else if ((step.name === "write_file" || step.name === "edit_file") && typeof input.path === "string") {
+    v = classifyFileChange(input.path);
+    // The session followed the path's links when it asked (`notes.txt` -> AGENTS.md): its reason says so.
+    if (step.reason?.includes(POLICY_REASON)) v = { level: "HIGH", blocked: true, reason: `changes KesherAI's own safety rules (${input.path})`, parts: [] };
+  }
   else v = { level: "MEDIUM", blocked: false, reason: "a step that needs approval", parts: [] };
   return forceHigh && v.level !== "HIGH" ? { ...v, level: "HIGH" } : v;
 }

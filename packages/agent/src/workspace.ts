@@ -1,6 +1,7 @@
 import { existsSync, lstatSync, readlinkSync, realpathSync } from "node:fs";
 import { lstat, readlink, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
+import { isPolicyPath } from "./command-parse.js";
 
 /**
  * Resolves a path the model gave against the workspace and refuses anything
@@ -92,6 +93,26 @@ export function physicalPath(path: string): string | undefined {
     todo.push(...partsOf(to));
   }
   return done;
+}
+
+/**
+ * Whether changing a file changes one of KesherAI's policy files: by the path as given, or by where its links lead (a
+ * link `notes.txt` to AGENTS.md is AGENTS.md).
+ *
+ * @param path - The path as the model gave it.
+ * @param roots - The folders (or files) the tool may use; a relative path is looked up in each.
+ * @returns True if the change needs the policy-file question.
+ */
+export function leadsToPolicyPath(path: string, roots: readonly string[]): boolean {
+  if (isPolicyPath(path)) return true;
+  const realRoots = roots.map((r) => physicalPath(resolve(r)) ?? resolve(r));
+  return (isAbsolute(path) ? [""] : roots).some((base) => {
+    const end = physicalPath(resolve(base, path));
+    if (end === undefined) return false;
+    // Inside a folder, only the part below it counts: a project kept under `.kesher/` is not all policy files.
+    const below = realRoots.map((r) => relative(r, end)).filter((rel) => rel && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+    return below.length ? below.some(isPolicyPath) : isPolicyPath(end);
+  });
 }
 
 /** The path with its existing part replaced by that part's real path (the rest kept as given). */

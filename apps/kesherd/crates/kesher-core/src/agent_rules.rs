@@ -504,7 +504,7 @@ pub enum Verdict {
 }
 
 /// The question to ask before a file tool changes a policy file. `path` is the tool call's `path` as given; a caller
-/// that resolved it asks again with the real file ([`crate::agent_files::policy_file_ask_resolved`]).
+/// that resolved it asks with the real file too, as the TypeScript does ([`crate::agent_files::policy_file_ask_resolved`]).
 pub fn policy_file_ask(risk: Risk, path: Option<&str>) -> Option<String> {
     let path = path.filter(|p| risk == Risk::Write && is_policy_path(p))?;
     Some(format!("This step {POLICY_REASON} ({path}), so it always needs your approval at the computer."))

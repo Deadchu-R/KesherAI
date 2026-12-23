@@ -2742,7 +2742,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     }
     // A call the tool says the person must agree to (a download of several GB), or a file tool changing KesherAI's own
     // policy files (.kesher/**, .claude/settings.json, AGENTS.md): asked every time, in every mode.
-    const mustAsk = gate ? undefined : (tool.askFirst?.(call.arguments) ?? policyFileAsk(tool.risk, call.arguments));
+    const mustAsk = gate ? undefined : (tool.askFirst?.(call.arguments) ?? policyFileAsk(tool.risk, call.arguments, this.workspace ? [this.workspace, ...this.grants] : this.grants));
     if (mustAsk && verdict.action !== "deny") verdict = { action: "ask", reason: mustAsk };
     // Taint guard (off unless the setting is on): a session that read third-party content asks before sensitive
     // steps. Only an "allow" becomes "ask"; "ask" and "deny" stay as they are.

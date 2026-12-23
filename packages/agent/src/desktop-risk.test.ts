@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { isPolicyPath, policyWriteTarget, splitCompound } from "./command-parse.js";
 import { ApprovalNonces, SUMMARY_MAX, approvalSummary, classifyCommand, classifyField, classifyFileChange, sensitiveField } from "./desktop-risk.js";
 import { POLICY_REASON, dangerReason, decide, policyFileAsk } from "./permissions.js";
@@ -134,6 +137,31 @@ test("policy files: file tools always ask, never always-allowed", () => {
   assert.equal(dangerReason("cat .claude/settings.json"), undefined);
   // In auto mode a policy write by the shell still asks.
   assert.equal(decide("auto", "exec", true, "echo x >> AGENTS.md").action, "ask");
+});
+
+test("policy files: writing through a link to one asks too", async (t) => {
+  const base = await mkdtemp(join(tmpdir(), "kesher-policy-"));
+  const ws = join(base, ".kesher", "project");
+  try {
+    await mkdir(join(ws, "docs"), { recursive: true });
+    await writeFile(join(ws, "AGENTS.md"), "rules");
+    try {
+      await symlink("AGENTS.md", join(ws, "notes.txt"));
+      await symlink("notes.txt", join(ws, "again.txt"));
+      await symlink("../CLAUDE.md", join(ws, "docs", "new.txt"));
+      await symlink("docs", join(ws, "d"));
+    } catch (e) {
+      if (!["EPERM", "EACCES"].includes((e as NodeJS.ErrnoException).code ?? "")) throw e;
+      return t.skip("links need special rights here");
+    }
+    for (const path of ["notes.txt", "again.txt", "docs/new.txt", "d/new.txt", join(ws, "notes.txt")]) {
+      assert.match(policyFileAsk("write", { path }, [ws]) ?? "", /safety rules/, path);
+    }
+    // A folder that itself sits under .kesher does not make its every file a policy file.
+    assert.equal(policyFileAsk("write", { path: "docs/a.txt" }, [ws]), undefined);
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
 });
 
 test("a blocked step is never approved from the watch, even at MEDIUM", () => {
