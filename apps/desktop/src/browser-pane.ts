@@ -28,6 +28,7 @@ import type { CdpTransport } from "@kesher/core";
 import { randomBytes } from "node:crypto";
 import { chromeUserAgent, cleanClientHints, googleSignInUserAgent } from "./user-agent.js";
 import { DEFAULT_INSTANCE, InstanceStore, TabBook, instancePartition, isGoogleSignIn, mayAttachDebugger, type BrowserInstance, type TabOwner } from "./pane-tabs.js";
+import { AGENT_SANDBOX_PARTITION, taintObservation } from "./agent-sandbox.js";
 import { PrivateSessions, isPrivatePartition, isThirdParty, privatePartition, privateUrl } from "./private-session.js";
 import { FrameMemo } from "./frame-blank.js";
 import { BackgroundHost, type HostMode, type HostSize } from "./background-host.js";
@@ -436,14 +437,21 @@ export class BrowserPane {
    * @param opts - `owner` (user by default); `instance` (the current one by default; the model's own for its tabs);
    *   `partition`: a private partition from `privateSession` (the tab is counted in it).
    */
-  newTab(url = "about:blank", opts: { owner?: TabOwner; instance?: string; partition?: string } = {}): Tab {
+  newTab(url = "about:blank", opts: { owner?: TabOwner; instance?: string; partition?: string; sandbox?: boolean } = {}): Tab {
     const owner = opts.owner ?? "user";
     const priv = isPrivatePartition(opts.partition) ? opts.partition : undefined;
     const want = opts.instance ?? (owner === "agent" ? this.instances.usedBy("model") : this.currentInstance());
     const instance = this.instances.has(want) ? want : DEFAULT_INSTANCE;
-    if (!priv) this.sessionOf(instance);
+    const sandbox = !priv && !!opts.sandbox && owner === "agent";
+    if (sandbox) {
+      const ses = session.fromPartition(AGENT_SANDBOX_PARTITION);
+      if (!this.guarded.has(AGENT_SANDBOX_PARTITION)) {
+        this.guarded.add(AGENT_SANDBOX_PARTITION);
+        this.guardSession(ses);
+      }
+    } else if (!priv) this.sessionOf(instance);
     const view = new WebContentsView({
-      webPreferences: { partition: priv ?? instancePartition(instance), contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false, safeDialogs: true },
+      webPreferences: { partition: priv ?? (sandbox ? AGENT_SANDBOX_PARTITION : instancePartition(instance)), contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false, safeDialogs: true },
     });
     const { tab: info, evicted } = this.book.add(owner, instance, !!priv);
     const tab: Tab = { id: info.id, view, owner, instance, partition: priv };
@@ -594,10 +602,10 @@ export class BrowserPane {
    * @param instance - For a new tab: its instance.
    * @returns The tab it opened in.
    */
-  async open(text: string, tabId?: number, newTab = false, partition?: string, owner: TabOwner = "user", instance?: string): Promise<Tab> {
+  async open(text: string, tabId?: number, newTab = false, partition?: string, owner: TabOwner = "user", instance?: string, sandbox = false): Promise<Tab> {
     const url = addressFrom(text);
     if (!paneAllows(url, this.ownPort)) throw new Error("KesherAI's browser opens web pages only (http and https), not KesherAI itself or files.");
-    const t = newTab || !this.tabs.length ? this.newTab(undefined, { partition, owner, instance }) : this.tab(tabId);
+    const t = newTab || !this.tabs.length ? this.newTab(undefined, { partition, owner, instance, sandbox }) : this.tab(tabId);
     if (t.owner === "user") this.book.select(t.id);
     this.layout();
     await t.view.webContents.loadURL(url).catch(() => undefined);
@@ -660,6 +668,11 @@ export class BrowserPane {
     return out;
   }
 
+  /** The page as the model reads it: hidden Unicode tags removed, marked `untrusted`. */
+  private async observe(t: Tab): Promise<unknown> {
+    return taintObservation(await this.inPage(t, "readPage()"));
+  }
+
   private async settle(t: Tab, ms: number): Promise<void> {
     const wc = t.view.webContents;
     await new Promise((r) => setTimeout(r, 300));
@@ -681,9 +694,9 @@ export class BrowserPane {
     if (action === "tabs") return this.list().map(({ id, title, url, owner }) => ({ id, title, url, active: id === this.book.agentCurrent, mine: owner === "agent" }));
     if (action === "open") {
       const own = typeof a.tabId === "number" ? this.agentTab(a.tabId).id : undefined;
-      const t = await this.open(String(a.url ?? ""), own, own === undefined, undefined, "agent");
+      const t = await this.open(String(a.url ?? ""), own, own === undefined, undefined, "agent", undefined, true);
       await this.settle(t, 20_000);
-      return this.inPage(t, "readPage()");
+      return this.observe(t);
     }
     if (action === "private-read") {
       // Stays and tours search (travel/stays.ts): one results page read in a fresh private session, then the tab is closed
@@ -693,7 +706,7 @@ export class BrowserPane {
         await this.settle(t, 20_000);
         // These pages fill in their list after the load event.
         await new Promise((r) => setTimeout(r, 3000));
-        return await this.inPage(t, "readPage()");
+        return await this.observe(t);
       } finally {
         this.close(t.id);
       }
@@ -721,18 +734,18 @@ export class BrowserPane {
     if (action === "stremio") return this.stremio(String(a.op ?? ""));
     if (action === "site-cookies") return this.siteCookies(String(a.url ?? ""));
     const t = this.agentTab(a.tabId);
-    if (action === "read") return this.inPage(t, "readPage()");
+    if (action === "read") return this.observe(t);
     if (action === "click") {
       await this.inPage(t, `clickRef(${JSON.stringify(Number(a.ref))})`);
       await new Promise((r) => setTimeout(r, 800));
       await this.settle(t, 8000);
-      return this.inPage(t, "readPage()");
+      return this.observe(t);
     }
     if (action === "type") {
       await this.inPage(t, `typeRef(${JSON.stringify(Number(a.ref))}, ${JSON.stringify(String(a.text ?? ""))}, ${a.submit ? "true" : "false"})`);
       await new Promise((r) => setTimeout(r, a.submit ? 1200 : 300));
       if (a.submit) await this.settle(t, 8000);
-      return this.inPage(t, "readPage()");
+      return this.observe(t);
     }
     if (action === "screenshot") {
       // Pictured where it is (off screen for a background tab); the model's tab never takes the front.

@@ -300,8 +300,9 @@ Android app: connects to KesherAI running on your computer. Built into an APK by
 
 Electron shell: starts the core server in-process and shows the web UI in a window.
 
-- `src/`: 43 source files
+- `src/`: 44 source files
 - `agent-overlay.ts`: The "agents are acting on this PC" window (0a autonomy): a small always-on-top pill in the corner… [agentOverlay]
+- `agent-sandbox.ts`: The built-in browser agent's sandbox: the pure parts, kept apart from Electron so they are tested. [AGENT_SANDBOX_PARTITION, stripUnicodeTags, taintObservation]
 - `app-permissions.ts`: Which web permissions KesherAI's own window session grants (architecture audit Q5). [APP_ONLY_PERMISSIONS, ANY_FRAME_PERMISSIONS, originOf]
 - `auto-update.ts`: The automatic update check of an installed copy: now and then ask GitHub for a newer version and… [AutoUpdater, AutoUpdateState, autoUpdateOnce]
 - `background-host.ts`: The browser's background window (Roee, 29.11 22:52): the phone's remote browser and the model's… [IDLE_MS, SWEEP_MS, EMPTY_LIMIT]
