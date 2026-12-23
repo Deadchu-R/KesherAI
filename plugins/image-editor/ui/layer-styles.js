@@ -20,7 +20,7 @@ const DEFAULTS = {
   stroke: { on: true, color: "#ffffff", opacity: 100, size: 4, position: "outside" },
   overlay: { on: true, color: "#ff0000", opacity: 50 },
   inner: { on: true, color: "#000000", opacity: 60, angle: 120, distance: 5, blur: 8 },
-  bevel: { on: true, color: "#ffffff", shade: "#000000", opacity: 75, size: 10, soften: 0, angle: 120, altitude: 30, direction: "up" },
+  bevel: { on: true, color: "#ffffff", shade: "#000000", opacity: 75, size: 10, soften: 0, angle: 120, altitude: 30, direction: "up", style: "inner" },
 };
 
 /** Ready-made looks for the fx panel (Photoshop's Styles panel): each replaces the layer's styles. */
@@ -74,7 +74,7 @@ export function cleanStyles(raw) {
     const c = { on: true, color: hexColour(s.color, d.color), opacity: clamp(s.opacity, 0, 100, d.opacity) };
     if (k === "shadow") Object.assign(c, { angle: clamp(s.angle, -360, 360, d.angle), distance: clamp(s.distance, 0, STYLE_MAX_PX, d.distance), blur: clamp(s.blur, 0, STYLE_MAX_PX, d.blur), spread: clamp(s.spread, 0, 100, d.spread) });
     if (k === "inner") Object.assign(c, { angle: clamp(s.angle, -360, 360, d.angle), distance: clamp(s.distance, 0, STYLE_MAX_PX, d.distance), blur: clamp(s.blur, 0, STYLE_MAX_PX, d.blur) });
-    if (k === "bevel") Object.assign(c, { shade: hexColour(s.shade, d.shade), size: clamp(s.size, 0, STYLE_MAX_PX, d.size), soften: clamp(s.soften, 0, 30, d.soften), angle: clamp(s.angle, -360, 360, d.angle), altitude: clamp(s.altitude, 0, 90, d.altitude), direction: s.direction === "down" ? "down" : "up" });
+    if (k === "bevel") Object.assign(c, { shade: hexColour(s.shade, d.shade), size: clamp(s.size, 0, STYLE_MAX_PX, d.size), soften: clamp(s.soften, 0, 30, d.soften), angle: clamp(s.angle, -360, 360, d.angle), altitude: clamp(s.altitude, 0, 90, d.altitude), direction: s.direction === "down" ? "down" : "up", style: s.style === "outer" ? "outer" : "inner" });
     if (k === "glow") c.size = clamp(s.size, 0, STYLE_MAX_PX, d.size);
     if (k === "stroke") Object.assign(c, { size: clamp(s.size, 0, STYLE_MAX_PX, d.size), position: STROKE_POSITIONS.includes(s.position) ? s.position : d.position });
     out[k] = c;
@@ -101,6 +101,7 @@ export function styleMargin(styles) {
   const s = styles.shadow;
   if (s?.on) m = Math.max(m, Math.ceil(s.distance + s.blur + (s.spread / 100) * s.blur));
   if (styles.glow?.on) m = Math.max(m, Math.ceil(styles.glow.size));
+  if (styles.bevel?.on && styles.bevel.style === "outer") m = Math.max(m, Math.ceil(styles.bevel.size));
   if (styles.stroke?.on) m = Math.max(m, Math.ceil(styles.stroke.position === "center" ? styles.stroke.size / 2 : styles.stroke.position === "outside" ? styles.stroke.size : 0));
   return Math.min(MAX_MARGIN, m ? m + 2 : 0);
 }
@@ -251,18 +252,20 @@ const reachMap = (dist, reach) => {
 /**
  * Inner bevel (Photoshop's Bevel & Emboss, Inner Bevel, smooth): the shape rises from its edge over `size` pixels in a
  * rounded profile, and the light from `angle` / `altitude` lightens the slopes turned to it and darkens the others.
- * The flat middle stays as it was. The edge of the picture counts as an edge of the shape.
+ * The flat middle stays as it was. The edge of the picture counts as an edge of the shape. With `style` "outer" (Outer
+ * Bevel) the slope lies outside the shape instead, falling from its edge over `size` pixels, and the layer itself is not shaded.
  *
  * @returns Two 0..1 maps, the highlight and the shadow.
  */
 function bevelMaps(solid, cover, w, h, s) {
-  const bw = w + 2, open = new Uint8Array(bw * (h + 2)).fill(1);
+  const outer = s.style === "outer", bw = w + 2, open = new Uint8Array(bw * (h + 2)).fill(1);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (solid[y * w + x]) open[(y + 1) * bw + x + 1] = 0;
-  const dist = distanceTo(open, bw, h + 2);
+  const dist = outer ? distanceTo(solid, w, h) : distanceTo(open, bw, h + 2);
   const height = new Float32Array(w * h);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const t = Math.max(0, Math.min(1, (dist[(y + 1) * bw + x + 1] - 0.5) / s.size));
+      const d = outer ? s.size - dist[y * w + x] + 0.5 : dist[(y + 1) * bw + x + 1] - 0.5;
+      const t = Math.max(0, Math.min(1, d / s.size));
       height[y * w + x] = Math.sin((t * Math.PI) / 2) * s.size * 0.8;
     }
   }
@@ -275,12 +278,13 @@ function bevelMaps(solid, cover, w, h, s) {
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
-      if (!cover[i]) continue;
+      const amount = outer ? 1 - cover[i] : cover[i]; // where the slope shows
+      if (!amount) continue;
       const gx = (sign * (at(x + 1, y) - at(x - 1, y))) / 2, gy = (sign * (at(x, y + 1) - at(x, y - 1))) / 2;
       if (!gx && !gy) continue;
       const v = (-gx * lx - gy * ly + lz) / Math.hypot(gx, gy, 1) - lz;
-      if (v > 0) light[i] = Math.min(1, v / Math.max(0.2, 1 - lz)) * cover[i];
-      else dark[i] = Math.min(1, -v / Math.max(0.2, lz)) * cover[i];
+      if (v > 0) light[i] = Math.min(1, v / Math.max(0.2, 1 - lz)) * amount;
+      else dark[i] = Math.min(1, -v / Math.max(0.2, lz)) * amount;
     }
   }
   return { light, dark };

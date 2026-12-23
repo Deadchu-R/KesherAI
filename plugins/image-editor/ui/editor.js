@@ -18,7 +18,7 @@
     background: "רקע", layer: "שכבה", aiWorking: "המודל מצייר… (זה יכול לקחת דקה)", upscaling: "מגדיל…", needSelection: "קודם בחר אזור (מלבן, אליפסה או לאסו).", needPrompt: "כתוב מה לצייר.",
     saved: "נשמר", done: "מוכן", noLayer: "אין שכבה פעילה",
     pPhoto: "צילום", pPixel: "פיקסלים", pAi: "AI", pGame: "משחק", openAffinity: "פתח ב-Affinity", size: "גודל", toAi: "צייר מחדש עם AI…", tolerance: "סבילות",
-    styleH: "סגנונות שכבה", sShadow: "צל", sGlow: "זוהר", sStroke: "מסגרת", sPreset: "סגנון מוכן", sPreSoft: "צל רך", sPreSticker: "מדבקה", sPreNeon: "זוהר ניאון", sPrePressed: "שקוע", sInner: "צל פנימי", sBevel: "שיפוע ותבליט", sSoften: "ריכוך", sAltitude: "גובה האור", sDirection: "כיוון", sUp: "בולט", sDown: "שקוע", sHighlight: "צבע האור", sShade: "צבע הצל", sOverlay: "כיסוי צבע", sOpacity: "אטימות", sAngle: "זווית", sDistance: "מרחק", sBlur: "טשטוש", sSpread: "פיזור", sSize: "גודל", sPos: "מיקום", sOutside: "בחוץ", sInside: "בפנים", sCenter: "באמצע", sColour: "צבע", sClear: "הסר הכול", sAdj: "לשכבת התאמה אין סגנונות.", sHint: "הסגנונות לא משנים את הפיקסלים של השכבה; כבה אותם והשכבה כמו שהייתה.",
+    styleH: "סגנונות שכבה", sShadow: "צל", sGlow: "זוהר", sStroke: "מסגרת", sPreset: "סגנון מוכן", sPreSoft: "צל רך", sPreSticker: "מדבקה", sPreNeon: "זוהר ניאון", sPrePressed: "שקוע", sInner: "צל פנימי", sBevel: "שיפוע ותבליט", sSoften: "ריכוך", sAltitude: "גובה האור", sDirection: "כיוון", sUp: "בולט", sDown: "שקוע", sBevIn: "בתוך הקצה", sBevOut: "מחוץ לקצה", sBevWhere: "מיקום השיפוע", sHighlight: "צבע האור", sShade: "צבע הצל", sOverlay: "כיסוי צבע", sOpacity: "אטימות", sAngle: "זווית", sDistance: "מרחק", sBlur: "טשטוש", sSpread: "פיזור", sSize: "גודל", sPos: "מיקום", sOutside: "בחוץ", sInside: "בפנים", sCenter: "באמצע", sColour: "צבע", sClear: "הסר הכול", sAdj: "לשכבת התאמה אין סגנונות.", sHint: "הסגנונות לא משנים את הפיקסלים של השכבה; כבה אותם והשכבה כמו שהייתה.",
     lqMode: "סוג", lqPush: "דחיפה", lqBloat: "ניפוח", lqPucker: "כיווץ", lqTwirl: "סחרור", lqRestore: "שחזור", lqNothing: "אין מה לשחזר: קודם עצבו את השכבה.", lqStrength: "עוצמה", lqHint: "גרור כדי לדחוף את התמונה · ניפוח וכיווץ: הקש או גרור", hLiquify: "עיצוב נוזלי", lqNoMask: "אי אפשר לעצב על מסכה.", lqFreeze: "הקפאה", lqThaw: "הפשרה", lqThawAll: "הפשר הכול", rbT: "מברשת ליטוש קצה", rbRange: "טווח", rbShift: "הזזת קצה", rbRestore: "שחזור", rbNothing: "אין מה לשחזר: השכבה עוד לא לוטשה", rbHint: "צבע על הקצה הרך של החיתוך כדי להצמיד אותו לקצה האמיתי · אפשר לחזור על אותו מקום", rbNoMask: "אי אפשר ללטש מסכה.",
     exportSizes: "ייצוא לפי גדלים…", xpT: "ייצוא לפי גדלים", xpQ: "איכות", xpHint: "סמן גדלים, ויורד קובץ אחד (ZIP) עם כולם", xpFill: "רקע ל-JPEG", xpCustom: "גודל משלך", xpWPh: "רוחב", xpHPh: "גובה", xpCover: "למלא ולחתוך", xpContain: "כל התמונה, עם שוליים", xpMax: "הצלע הארוכה", xpCustomHint: "רוחב ריק = בלי גודל משלך. גובה ריק = ריבוע.", xpGo: "ייצא", xpNone: "סמן לפחות גודל אחד", xpDone: "יוצאו {n} קבצים", xpBusy: "מייצא…", xpFail: "לא הצלחתי לכתוב את הקובץ",
     reT: "ליטוש קצה", reHint: "מצמיד את קצה החיתוך לקצה האמיתי בתמונה ומנקה צבעי רקע מהשוליים", reRadius: "טווח", reDetail: "דיוק", reShift: "הזזת קצה", reContrast: "חדות", reDecon: "נקה צבע בשוליים", reBefore: "לפני (מקור)", rePrevH: "תצוגה חיה על עותק קטן", reApply: "החל", reBig: "השכבה גדולה מדי לליטוש (מעל 12 מגה־פיקסל)", rfDone: "הקצה עבר ליטוש", reNothing: "אין קצה רך לליטוש בשכבה הזו", reName: "ליטוש קצה…",
@@ -1633,7 +1633,12 @@
           dir.value = st.direction;
           dir.setAttribute("aria-label", T("sDirection", "Direction"));
           dir.onchange = () => { remember(T("styleH", "Layer styles")); st.direction = dir.value; draw(); };
-          grid.append(shade, dir);
+          const where = document.createElement("select");
+          for (const [v, tk, en] of [["inner", "sBevIn", "Inside the edge"], ["outer", "sBevOut", "Outside the edge"]]) where.append(new Option(T(tk, en), v));
+          where.value = st.style;
+          where.setAttribute("aria-label", T("sBevWhere", "Where the bevel lies"));
+          where.onchange = () => { remember(T("styleH", "Layer styles")); st.style = where.value; draw(); };
+          grid.append(shade, dir, where);
         }
         for (const [key, tk, en, min, max, step] of STYLE_FIELDS[kind]) {
           const f = document.createElement("label");

@@ -158,3 +158,17 @@ test("bevel lightens the edges toward the light, darkens the others and leaves t
   assert.equal(cleanStyles({ bevel: { direction: "sideways", altitude: 500, shade: "red" } })!.bevel.direction, "up");
   assert.equal(cleanStyles({ bevel: { altitude: 500 } })!.bevel.altitude, 90);
 });
+
+test("outer bevel shades round the shape and leaves the shape itself alone", () => {
+  const W = 30, data = new Uint8ClampedArray(W * W * 4);
+  for (let y = 10; y < 20; y++) for (let x = 10; x < 20; x++) data.set([128, 128, 128, 255], (y * W + x) * 4);
+  const r = renderStyles(data, W, W, cleanStyles({ bevel: { style: "outer", size: 6, angle: 90, opacity: 100 } }));
+  assert.ok(r.margin >= 6, "room for the slope");
+  const at = (x: number, y: number) => Array.from(r.data.subarray(((y + r.margin) * r.width + x + r.margin) * 4).subarray(0, 4));
+  assert.deepEqual(at(15, 15), [128, 128, 128, 255]);
+  assert.deepEqual(at(10, 10), [128, 128, 128, 255]);
+  const above = at(15, 8), below = at(15, 21);
+  assert.ok(above[3]! > 0 && above[0]! > 200, "lit above, toward the light");
+  assert.ok(below[3]! > 0 && below[0]! < 60, "dark below");
+  assert.equal(cleanStyles({ bevel: { style: "nonsense" } })!.bevel.style, "inner");
+});
