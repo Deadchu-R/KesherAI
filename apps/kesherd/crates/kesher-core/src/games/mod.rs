@@ -20,6 +20,7 @@ pub mod unity_cli;
 pub mod unity_edit;
 pub mod uasset;
 pub mod unity_read;
+pub mod unity_scene;
 pub mod unity_live;
 pub mod web_builds;
 pub mod web_serve;
