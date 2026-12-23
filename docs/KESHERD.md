@@ -406,8 +406,8 @@ x64, into `apps/desktop/kesherd/`, and `extraResources` in `apps/desktop/package
 
 ## What is left and what it needs
 Audit of 23.12 against the code: a row's mark now says it all. "(built)" and "(part built)" as below; **no mark: not
-built.** "Built" is mostly a library in `kesher-core` with its identity test, not yet used by the app. Open: 85
-rows, about 310 agent-hours. That does not fit before Friday 25.12: most of it waits for the state designs below,
+built.** "Built" is mostly a library in `kesher-core` with its identity test, not yet used by the app. Open: 79
+rows, about 296 agent-hours. That does not fit before Friday 25.12: most of it waits for the state designs below,
 and D3 and D5 come before the routes that need them.
 
 **Crates** (crates.io metadata, 23.12; package counts from resolving each alone for Linux x64; "new" is beyond
@@ -436,7 +436,10 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 - **D6, the app's asking side:** `kesherd-port.ts` passes bytes and events, not only JSON text. A change in the app only.
 
 **Proposed order** (agent-hours of the rows):
-1. No crate, no state: K20, K124, K125, K146, K51, K123, K93, the tray and Windows clippy of K26, the capture defect (about 20 h).
+1. No crate, no state: done 23.12 (K124, K125, K146, K123, K143, K93's git steps and texts, the Windows clippy job of
+   K26, the capture defect). Not built: K20 (below "Parsers: measured" no parser is worth an HTTP round trip yet) and K51
+   (its routes write the docs, decks and sheets stores, so they wait for D2; the Word conversion uses JavaScript
+   libraries).
 2. D6, then K69, K70, K43 (about 12 h with D6).
 3. D2 for files that are only stored: K49, K50, K52 to K58 (about 35 h).
 4. D3 (about 6 h), then K41, K72, K73, K82.
