@@ -94,7 +94,7 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
    * The video editor's export: keeps the stretches of a video of the chat's folder, in their order, as a new .mp4 in
    * `shared/` (body `{ path, segments: [{ from, to }] }`, seconds). Returns the new file's path.
    */
-  app.post<{ Params: { id: string }; Body: { path?: string; segments?: unknown; name?: string; captions?: unknown; sound?: string; burn?: boolean; luts?: unknown; shape?: string; music?: { path?: string; start?: number; volume?: number; fadeIn?: number; fadeOut?: number; duck?: boolean; duckDepth?: number; duckThreshold?: number; duckAttack?: number; duckRelease?: number; duckKeys?: unknown }; clips?: unknown; fade?: number; texts?: unknown; size?: number; quality?: string; captionStyle?: unknown; transition?: { kind?: unknown; seconds?: unknown }; chapters?: unknown } }>("/api/conversations/:id/files/cut", async (req, reply) => {
+  app.post<{ Params: { id: string }; Body: { path?: string; segments?: unknown; name?: string; captions?: unknown; sound?: string; burn?: boolean; luts?: unknown; shape?: string; music?: { path?: string; start?: number; volume?: number; fadeIn?: number; fadeOut?: number; duck?: boolean; duckDepth?: number; duckThreshold?: number; duckAttack?: number; duckRelease?: number; cuts?: unknown; duckKeys?: unknown }; clips?: unknown; fade?: number; texts?: unknown; size?: number; quality?: string; captionStyle?: unknown; transition?: { kind?: unknown; seconds?: unknown }; chapters?: unknown } }>("/api/conversations/:id/files/cut", async (req, reply) => {
     const root = await folderOf(req.params.id);
     if (!root) return reply.code(404).send({ error: "Conversation not found" });
     let full: string;
