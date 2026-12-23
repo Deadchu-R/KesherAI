@@ -8,13 +8,15 @@
  * page's route stays exactly `#/travel`, nothing of the search lands in the history, and it works the same on the
  * computer, on the phone and over remote (each browser keeps its own entry). Pure apart from the storage it is given.
  */
+import type { FullForm } from "./travel-full";
 import type { FlightsForm, StaysForm, ToursForm } from "./travel-page";
 
 /** What the Travel page opens with: the tab and the fields of its form. */
 export type TravelPrefill =
   | { tab: "flights"; flights: Partial<FlightsForm> }
   | { tab: "stays"; stays: Partial<StaysForm> }
-  | { tab: "tours"; tours: Partial<ToursForm> };
+  | { tab: "tours"; tours: Partial<ToursForm> }
+  | { tab: "full"; full: Partial<FullForm> };
 
 /** The storage key of the hand-off. */
 export const PREFILL_KEY = "kesher.travel.prefill";
@@ -93,6 +95,17 @@ export function prefillFromTours(q: { city: unknown; date?: unknown; interests?:
 }
 
 /**
+ * The full compare view's form for a trip shown in a flights or stays panel.
+ *
+ * @param t - Whatever the panel knows: airports, the days, the city and the adults.
+ * @returns The hand-off for the compare tab; anything odd is left out.
+ */
+export function prefillFull(t: { from?: unknown; to?: unknown; depart?: unknown; back?: unknown; city?: unknown; adults?: unknown }): TravelPrefill {
+  const airport = (v: unknown) => (typeof v === "string" && /^[A-Za-z]{3}$/.test(v) ? v.toUpperCase() : undefined);
+  return { tab: "full", full: defined({ from: airport(t.from), to: airport(t.to), depart: day(t.depart), back: day(t.back), city: text(t.city), adults: count(t.adults, 9) }) };
+}
+
+/**
  * Checks a hand-off read back from storage field by field (storage is shared with any script on the page's origin, so
  * nothing is trusted as it is): unknown tabs and fields are dropped, texts are cut, numbers and dates must look right.
  *
@@ -109,6 +122,7 @@ export function cleanPrefill(raw: unknown): TravelPrefill | undefined {
     const back = f.back === "" ? "" : dayOrMonth(f.back);
     return { tab: "flights", flights: defined({ from: airport(f.from), to: airport(f.to), depart: dayOrMonth(f.depart), back, flexible: typeof f.flexible === "boolean" ? f.flexible : undefined }) };
   }
+  if (r.tab === "full") return prefillFull(form("full"));
   if (r.tab === "stays") {
     const s = form("stays");
     return prefillFromStays({ ...s, city: s.city, checkin: s.checkin, checkout: s.checkout, guests: s.guests, type: s.type, maxPrice: typeof s.maxPrice === "string" ? Number(s.maxPrice) : undefined });

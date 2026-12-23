@@ -45,6 +45,18 @@ export function TravelPageButton({ prefill }: { prefill: TravelPrefill }) {
 }
 
 /**
+ * The "full compare view" button of the flights and stays panels: the Travel page's compare tab, with what this panel
+ * knows filled in. An icon only, like {@link TravelPageButton}; not shown on the Travel page itself.
+ *
+ * @param props - `prefill`: the trip to hand over.
+ */
+export function TravelFullButton({ prefill }: { prefill: TravelPrefill }) {
+  if (location.hash === "#/travel") return null;
+  const label = L("השוואה מלאה: טיסות, תאריכים ולינה", "Full compare view: flights, dates and stays");
+  return <button type="button" className="ghost" title={label} aria-label={label} onClick={() => openTravelPage(prefill)}>⇄</button>;
+}
+
+/**
  * Opens the Travel page with its form filled: in the chat's side panel inside a chat, else as the page itself.
  *
  * @param prefill - The tab and the fields to fill.

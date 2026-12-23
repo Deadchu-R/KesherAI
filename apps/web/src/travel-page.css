@@ -26,3 +26,19 @@
   .travel-leg { grid-template-columns: 1fr 1fr auto; }
   .travel-leg .travel-field:nth-of-type(3) { grid-column: 1 / 3; }
 }
+/* Full compare view (TravelFull.tsx): columns on the computer; List / Dates / Map tabs under 900 px. */
+.travel-page:has(.tfull) { max-width: 1200px; }
+.tfull-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); align-items: start; }
+.tfull-body section { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.tfull-body h3 { margin: 0; font-size: 15px; }
+.tfull-dates, .tfull-map { grid-column: 1 / -1; }
+.tfull-map { max-width: 620px; }
+.tfull .tfull-narrow { display: none; }
+@media (max-width: 900px) {
+  .tfull .tfull-wide { display: none; }
+  .tfull .tfull-narrow { display: flex; }
+  .tfull .tfull-body { grid-template-columns: minmax(0, 1fr); }
+  .tfull[data-view="list"] .tfull-body section:not([data-part="list"]),
+  .tfull[data-view="dates"] .tfull-body section:not([data-part="dates"]),
+  .tfull[data-view="map"] .tfull-body section:not([data-part="map"]) { display: none; }
+}

@@ -3,8 +3,8 @@ import { closePanel, openSurface } from "./ArtifactPanel";
 import { distanceLabel, filterStays, lowestNight, parseStaysData, safeSiteUrl, stayMap, type StayCardData, type StayFilters, type StaysData } from "./stays-surface";
 import { getLocale } from "./i18n";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
-import { L, Price, TravelPageButton, agoText, dayText, openLabel, openPage, readNoteText } from "./travel-ui";
-import { prefillFromStays } from "./travel-prefill";
+import { L, Price, TravelFullButton, TravelPageButton, agoText, dayText, openLabel, openPage, readNoteText } from "./travel-ui";
+import { prefillFromStays, prefillFull } from "./travel-prefill";
 import "./flights.css";
 import "./travel-sites.css";
 
@@ -58,7 +58,7 @@ export function StaysCard({ item }: SurfaceCardProps) {
 }
 
 /** One stay: name and kind, rating, distance, price per night and total, cancellation, and the button that opens its page. */
-function StayRow({ s, d, pick }: { s: StayCardData; d: StaysData; pick?: "near" | "balanced" | "cheap" }) {
+export function StayRow({ s, d, pick }: { s: StayCardData; d: StaysData; pick?: "near" | "balanced" | "cheap" }) {
   const pickText = pick === "near" ? L("הכי קרוב", "Nearest") : pick === "balanced" ? L("איזון מחיר ומרחק", "Balance of price and distance") : pick === "cheap" ? L("הכי זול", "Cheapest") : "";
   return (
     <div className={`fl-opt ts-stay${pick ? " ts-pick" : ""}`}>
@@ -98,7 +98,7 @@ function StayRow({ s, d, pick }: { s: StayCardData; d: StaysData; pick?: "near" 
  *
  * @param props - `list`: the filtered stays; `d`: the data; `pickOf`: the marked pick of a stay.
  */
-function StayMap({ list, d, pickOf }: { list: StayCardData[]; d: StaysData; pickOf: (s: StayCardData) => string | undefined }) {
+export function StayMap({ list, d, pickOf }: { list: StayCardData[]; d: StaysData; pickOf: (s: StayCardData) => string | undefined }) {
   const m = useMemo(() => stayMap(list), [list]);
   const [sel, setSel] = useState<string>();
   const W = 320, H = 200, L0 = 34, B0 = 22, T0 = 8, R0 = 10;
@@ -155,6 +155,7 @@ export function StaysPanel({ item, full, onFull }: SurfacePanelProps) {
         <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
         <strong className="grow" dir="auto">🛏 {L("לינה", "Stays")} · <bdi>{q.city}</bdi></strong>
         <TravelPageButton prefill={prefillFromStays(q)} />
+        <TravelFullButton prefill={prefillFull({ city: q.city, depart: q.checkin, back: q.checkout, adults: q.guests })} />
         <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
         <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
       </div>
