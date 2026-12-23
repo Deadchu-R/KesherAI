@@ -4,7 +4,8 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { definitionsOf, hitsText, searchGameProject } from "../../../packages/core/src/game-index.js";
+import { definitionsOf, hitsText, searchGameProject, unrealAssetText } from "../../../packages/core/src/game-index.js";
+import { build, doorSpec } from "../../../packages/core/src/uasset-fake.test.js";
 import { unityProjectMenu } from "../../../packages/core/src/game-projects.js";
 import { WebBuildServer } from "../../../packages/core/src/web-build-server.js";
 import { writeGolden } from "../golden.mjs";
@@ -31,7 +32,15 @@ for (const [rel, body] of Object.entries(files)) {
   mkdirSync(dirname(join(root, rel)), { recursive: true });
   writeFileSync(join(root, rel), body);
 }
-for (const query of ["player", "Player jump", "jump", "enemy", "script", "class", "scene", "סצנה", "פריפאב player", "material", "main", "p", "", "zzz", "assets scripts", "update function"])
+// Unreal packages: their class, parent and references come from the header.
+const door = Buffer.from(build(doorSpec(-8, 522, 1012)));
+const binary: Record<string, Buffer> = { "Content/BP/BP_Door.uasset": door, "Content/Props/SM_Door.uasset": door, "Content/Maps/broken.umap": Buffer.from("not a package") };
+for (const [rel, body] of Object.entries(binary)) {
+  mkdirSync(dirname(join(root, rel)), { recursive: true });
+  writeFileSync(join(root, rel), body);
+}
+for (const rel of ["Content/BP/BP_Door.uasset", "Content/Props/SM_Door.uasset", "Content/Maps/broken.umap", "Assets/Art/player.mat", "Content/none.uasset"]) cases.push({ fn: "assetText", in: { rel }, out: await unrealAssetText(root, rel) });
+for (const query of ["door", "blueprint", "BP_Door actor", "player", "Player jump", "jump", "enemy", "script", "class", "scene", "סצנה", "פריפאב player", "material", "main", "p", "", "zzz", "assets scripts", "update function"])
   for (const kind of [undefined, "code", "prefab"] as const) {
     const r = await searchGameProject(root, query, { ...(kind ? { kind } : {}), limit: query === "player" ? 4 : 60 });
     cases.push({ fn: "search", in: { query, kind: kind ?? null, limit: query === "player" ? 4 : 60 }, out: { text: hitsText(r), counts: [r.counts.code, r.counts.script, r.counts.scene, r.counts.prefab, r.counts.asset], files: r.files, assets: r.assets } });
@@ -66,4 +75,4 @@ for (const [method, path, range] of [["GET", "/ID/"], ["GET", "/ID/index.html"],
   cases.push({ fn: "serve", in: { method, path, range: range ?? null }, out: await get(method, path, range) });
 await server.close();
 rmSync(root, { recursive: true, force: true });
-writeGolden("game-index", [{ fn: "files", in: files, out: null }, ...cases]);
+writeGolden("game-index", [{ fn: "files", in: files, out: Object.fromEntries(Object.entries(binary).map(([rel, body]) => [rel, body.toString("hex")])) }, ...cases]);

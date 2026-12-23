@@ -529,7 +529,6 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K139 | 1.5 | - | unity-fast.ts |
 | K141 | 2 | - | play; shared graph operations |
 | K143 | 2.5 | - | status, compile, Python, package, plugins, Niagara |
-| K146 | 1 | - | wire `uasset` into the index (K-G5 is built) |
 
 **Found in the reviews (K28), not changed:**
 - `native/remote-capture/node/src/win.rs`, `grab`: after `ACCESS_LOST` the output is duplicated again without comparing
@@ -783,7 +782,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K143 | Unreal tools and level tools (part built) | M | 6 | Claude | games/unreal_tools.rs | unreal-tools.ts, unreal-level-tools.ts | fake editor: same calls | K35 |
 | K144 | Unreal project, build error, Niagara and lint checks (built) | M | 4 | GhostCLI/Codex | games/unreal_checks.rs | unreal-project-check.ts, unreal-build-errors.ts, unreal-niagara-check.ts, unreal-lint.ts, unreal-profile.ts, unreal-assets.ts | golden on made-up files | K30 |
 | K145 | Godot command line, bridge and tools (built) | M | 6 | Claude | games/godot.rs | godot-cli.ts, godot-bridge.ts, godot-tools.ts, godot-fast.ts, godot-project-check.ts, godot-classdb.ts | fake Godot: same argv and answers | K30 |
-| K146 | game projects, index, checkpoints and web builds (part built) | M | 6 | Claude | games/projects.rs | game-projects.ts, game-index.ts, game-checkpoints.ts, web-builds.ts, web-build-server.ts | same files and answers on a made-up project | K30 |
+| K146 | game projects, index, checkpoints and web builds (built) | M | 6 | Claude | games/projects.rs | game-projects.ts, game-index.ts, game-checkpoints.ts, web-builds.ts, web-build-server.ts | same files and answers on a made-up project | K30 |
 | K147 | 3D model mesh tools, first half (built) | M | 5 | GhostCLI/Codex | games/mesh_a.rs | model-uv-tool.ts, model-unwrap-tool.ts, model-lod-tool.ts, model-seams.ts, model-clean-tool.ts | byte-identical GLB on made-up models | K30 |
 | K148 | 3D model mesh tools, second half (built) | M | 5 | GhostCLI/Codex | games/mesh_b.rs | model-bones-tool.ts, model-subdivide-tool.ts, model-collision-tool.ts, model-solidify-tool.ts, model-origin-tool.ts, model-glb-edit.ts | byte-identical GLB on made-up models | K30 |
 

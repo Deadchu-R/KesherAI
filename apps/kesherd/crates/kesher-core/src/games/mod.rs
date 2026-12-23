@@ -8,7 +8,7 @@
 //! editor's plugin (K141, in part),
 //! [`unity_read`] and [`unity_live`] Unity's read tools, on the files and through the open Editor (K139, in part),
 //! [`web_builds`] a game's web build on the phone, [`projects`] finds projects and scripts and [`checkpoints`]
-//! keeps the files before an engine write, [`index`] searches a project and [`web_serve`] listens for web builds (K146),
+//! keeps the files before an engine write, [`index`] searches a project (an Unreal asset's kind and parent: [`unreal_assets`]) and [`web_serve`] listens for web builds (K146),
 //! [`uasset`] reads Unreal package headers (K-G5) and [`unity_scene`] text scenes (K-G6; placed prefabs are expanded by
 //! [`unity_prefabs`]).
 
@@ -27,6 +27,7 @@ pub mod unity_prefabs;
 pub mod web_builds;
 pub mod web_serve;
 pub mod index;
+pub mod unreal_assets;
 pub mod checkpoints;
 pub mod projects;
 pub mod unreal_checks;

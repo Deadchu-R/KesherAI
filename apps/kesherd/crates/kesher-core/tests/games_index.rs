@@ -11,7 +11,7 @@ use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
-use kesher_core::games::{index, projects, web_builds::WebBuilds, web_serve};
+use kesher_core::games::{index, unreal_assets, projects, web_builds::WebBuilds, web_serve};
 use kesher_core::json::Value;
 
 const ID: &str = "0123456789abcdef0123456789abcdef";
@@ -87,14 +87,22 @@ fn search_menu_and_server_match_the_typescript() {
         fs::create_dir_all(root.join(rel).parent().unwrap()).unwrap();
         fs::write(root.join(rel), body.as_str().unwrap()).unwrap();
     }
+    let Some(Value::Obj(binary)) = cases[0].1.get("out") else { panic!("binary files") };
+    for (rel, hex) in binary {
+        let hex = hex.as_str().unwrap();
+        let bytes: Vec<u8> = (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap()).collect();
+        fs::create_dir_all(root.join(rel).parent().unwrap()).unwrap();
+        fs::write(root.join(rel), bytes).unwrap();
+    }
     let root = fs::canonicalize(&root).unwrap();
-    let (sources, assets) = index::read_index(&root);
+    let (sources, mut assets) = index::read_index(&root);
     let builds = Arc::new(RwLock::new(WebBuilds::default()));
     builds.write().unwrap().register(&root.join("Assets"), "web", None, ID).unwrap();
     let server = web_serve::listen(builds, "127.0.0.1", 39217).unwrap();
     for (line, case) in &cases[1..] {
         let (i, want) = (case.get("in").unwrap(), case.get("out").unwrap());
         let got = match text(case, "fn").unwrap() {
+            "assetText" => Value::Str(unreal_assets::asset_text(&root, &mut assets, text(i, "rel").unwrap())),
             "search" => {
                 let limit = i.get("limit").and_then(Value::as_f64).unwrap() as usize;
                 let r = index::search(&sources, &assets, text(i, "query").unwrap(), text(i, "kind"), limit);
