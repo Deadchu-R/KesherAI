@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { blurMap, cleanStyles, defaultStyle, distanceTo, hasStyles, renderStyles, styleMargin } from "../../../plugins/image-editor/ui/layer-styles.js";
+import { STYLE_PRESETS, stylePreset, blurMap, cleanStyles, defaultStyle, distanceTo, hasStyles, renderStyles, styleMargin } from "../../../plugins/image-editor/ui/layer-styles.js";
 
 /** A w*h layer, opaque red inside the box (x0..x1, y0..y1 inclusive), clear elsewhere. */
 function box(w: number, h: number, x0: number, y0: number, x1: number, y1: number) {
@@ -131,4 +131,13 @@ test("inner shadow darkens the edge toward the light, stays inside the shape and
   assert.equal(r.data[(2 * W + 20) * 4], 0, "light from above: the top edge is shaded");
   assert.equal(r.data[(30 * W + 20) * 4], 200, "the rest keeps its colour");
   assert.equal(r.data[(2 * W + 20) * 4 + 3], 255);
+});
+
+test("every ready-made style is complete and unchanged by cleaning; an unknown name gives nothing", () => {
+  for (const name of Object.keys(STYLE_PRESETS)) {
+    const s = stylePreset(name);
+    assert.deepEqual(Object.keys(s).sort(), Object.keys(STYLE_PRESETS[name]).sort());
+    assert.deepEqual(cleanStyles(s), s);
+  }
+  assert.equal(stylePreset("toString"), undefined);
 });

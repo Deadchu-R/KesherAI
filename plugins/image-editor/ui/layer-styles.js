@@ -22,6 +22,24 @@ const DEFAULTS = {
   inner: { on: true, color: "#000000", opacity: 60, angle: 120, distance: 5, blur: 8 },
 };
 
+/** Ready-made looks for the fx panel (Photoshop's Styles panel): each replaces the layer's styles. */
+export const STYLE_PRESETS = {
+  soft: { shadow: { opacity: 45, distance: 10, blur: 24 } },
+  sticker: { stroke: { color: "#ffffff", size: 10 }, shadow: { opacity: 40, distance: 6, blur: 12 } },
+  neon: { glow: { color: "#33e1ff", opacity: 95, size: 28 }, stroke: { color: "#e6fdff", size: 2 } },
+  pressed: { inner: { opacity: 55, distance: 4, blur: 6 } },
+};
+
+/**
+ * A preset's styles as a fresh, complete styles object.
+ *
+ * @param name - A key of {@link STYLE_PRESETS}.
+ * @returns Clean styles, or undefined for an unknown name.
+ */
+export function stylePreset(name) {
+  return Object.hasOwn(STYLE_PRESETS, name) ? cleanStyles(STYLE_PRESETS[name]) : undefined;
+}
+
 /**
  * A fresh copy of a style's default settings.
  *
