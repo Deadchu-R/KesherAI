@@ -249,7 +249,7 @@ export function parseHooks(json: unknown, plugin: string, root: string, warn: (w
         }
         // `timeout` is in seconds (Claude Code); `timeoutMs` is accepted too.
         const ms = typeof hook!.timeoutMs === "number" ? hook!.timeoutMs : typeof hook!.timeout === "number" ? hook!.timeout * 1000 : isPrompt ? PROMPT_HOOK_DEFAULT_MS : HOOK_DEFAULT_MS;
-        out.push({ plugin, root, event, ...(str(group?.matcher, 200) ? { matcher: str(group?.matcher, 200)! } : {}), command, ...(isPrompt ? { type: "prompt" as const } : {}), timeoutMs: Math.round(ms) });
+        out.push({ plugin, root, event, ...(str(group?.matcher, 200) ? { matcher: str(group?.matcher, 200)! } : {}), command, ...(isPrompt ? { type: "prompt" as const } : {}), timeoutMs: Math.round(ms), ...(hook!.onFailure === "block" && !isPrompt ? { onFailure: "block" as const } : {}) });
       }
     }
   }
