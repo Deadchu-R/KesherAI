@@ -1,0 +1,415 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-23T10:00:00.000Z",
+ "mocks": [
+  {
+   "url": "**/api/task-inbox?*",
+   "method": "GET",
+   "json": {
+    "settings": { "enabled": true, "dailyCap": 10 },
+    "today": { "date": "2026-12-23", "used": 0 },
+    "busy": { "free": true, "reasons": [] },
+    "runHere": false,
+    "tasks": [
+     { "id": "t410", "title": "Preview attachments", "kind": "code", "status": "waiting", "category": "3" },
+     { "id": "t411", "title": "Update migration notes", "kind": "code", "status": "waiting", "category": "redesign" }
+    ],
+    "eta": {
+     "tasks": {
+      "t410": { "estMinutes": 20, "etaAt": 1798021200000 },
+      "t411": { "estMinutes": 15, "etaAt": 1798022100000 }
+     },
+     "categories": [
+      { "category": "3", "open": 1, "estMinutes": 20, "etaAt": 1798021200000 },
+      { "category": "redesign", "open": 1, "estMinutes": 15, "etaAt": 1798022100000 }
+     ],
+     "rollup": {
+      "categories": [
+       { "category": "3", "tasks": 1, "taskMinutes": 20, "items": { "S": 1, "M": 0, "L": 0 }, "itemMinutes": 10, "open": 2, "estMinutes": 30, "highMinutes": 38, "variance": 36, "p90Sum": 40, "etaAt": 1798021800000, "waiting": 0 },
+       { "category": "8", "tasks": 0, "taskMinutes": 0, "items": { "S": 0, "M": 1, "L": 0 }, "itemMinutes": 25, "open": 1, "estMinutes": 25, "highMinutes": 38, "variance": 100, "p90Sum": 38, "etaAt": 1798021500000, "waiting": 1 },
+       { "category": "redesign", "tasks": 1, "taskMinutes": 15, "items": { "S": 0, "M": 0, "L": 0 }, "itemMinutes": 0, "open": 1, "estMinutes": 15, "highMinutes": 22, "variance": 30, "p90Sum": 22, "etaAt": 1798020900000, "waiting": 1, "coversRough": true }
+      ],
+      "total": { "category": "total", "tasks": 2, "taskMinutes": 35, "items": { "S": 1, "M": 1, "L": 0 }, "itemMinutes": 35, "open": 4, "estMinutes": 70, "highMinutes": 87, "variance": 166, "p90Sum": 100, "etaAt": 1798024200000, "waiting": 2 },
+      "pace": {
+       "S": { "minutes": 10, "mean": 10, "variance": 16, "p90": 15, "basis": "measured", "samples": 14 },
+       "M": { "minutes": 25, "mean": 25, "variance": 100, "p90": 38, "basis": "measured", "samples": 10 },
+       "L": { "minutes": 55, "mean": 55, "variance": 400, "p90": 81, "basis": "scaled", "samples": 24 }
+      },
+      "unmarked": 0,
+      "listRead": true,
+      "providers": {}
+     }
+    }
+   }
+  },
+  {
+   "url": "**/api/task-inbox/one-list/drafts",
+   "method": "GET",
+   "json": {
+    "drafts": [
+     { "itemId": "t401", "title": "3 · כלים בצ׳אט: צירוף מסמכים" },
+     { "itemId": "t402", "title": "8 · מחברים: שיפור החיפוש" }
+    ]
+   }
+  },
+  {
+   "url": "**/api/task-inbox/one-list/held",
+   "method": "GET",
+   "json": { "missing": 2, "room": 8, "batch": 2 }
+  },
+  {
+   "url": "**/api/conversations/one-list-sync",
+   "method": "GET",
+   "json": {
+    "id": "one-list-sync",
+    "projectId": null,
+    "title": "Task Inbox",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": { "$ago": "10m" },
+    "updatedAt": { "$ago": "2m" },
+    "messageCount": 2,
+    "session": { "id": "one-list-sync", "status": "idle", "modelId": "qwen3", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] },
+    "events": [
+     { "seq": 1, "at": { "$ago": "3m" }, "type": "tool_call", "callId": "open-inbox", "name": "open_in_chat", "input": { "item": "#/task-inbox" } },
+     { "seq": 2, "at": { "$ago": "2m" }, "type": "tool_result", "callId": "open-inbox", "name": "open_in_chat", "ok": true, "output": "Opened in the chat: #/task-inbox\nThe user sees it in the side panel." }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/one-list-sync/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  }
+ ],
+ "boards": [
+  {
+   "id": "OneListSyncBefore",
+   "title": "רשימת העבודה · לפני השינוי: הערכת זמן למשימות שבלוח",
+   "titleEn": "Work list before the change · Estimates for board tasks",
+   "route": "#/task-inbox",
+   "shot": ".tinbox-timeleft",
+   "mocks": [
+    {
+     "url": "**/api/task-inbox?*",
+     "method": "GET",
+     "json": {
+      "settings": { "enabled": true, "dailyCap": 10 },
+      "today": { "date": "2026-12-23", "used": 0 },
+      "busy": { "free": true, "reasons": [] },
+      "runHere": false,
+      "tasks": [
+       { "id": "t410", "title": "Preview attachments", "kind": "code", "status": "waiting", "category": "3" },
+       { "id": "t411", "title": "Update migration notes", "kind": "code", "status": "waiting", "category": "redesign" }
+      ],
+      "eta": {
+       "tasks": {
+        "t410": { "estMinutes": 20, "etaAt": 1798021200000 },
+        "t411": { "estMinutes": 15, "etaAt": 1798022100000 }
+       },
+       "categories": [
+        { "category": "3", "open": 1, "estMinutes": 20, "etaAt": 1798021200000 },
+        { "category": "redesign", "open": 1, "estMinutes": 15, "etaAt": 1798022100000 }
+       ]
+      }
+     }
+    }
+   ],
+   "steps": [{ "wait": ".tinbox-timeleft[open]" }]
+  },
+  {
+   "id": "OneListSync",
+   "replaces": "OneListSyncBefore",
+   "title": "רשימת העבודה · הערכת זמן לכל קטגוריה ולכמה קטגוריות יחד",
+   "titleEn": "Work list · Time estimates for each whole category and a selected set",
+   "route": "#/task-inbox",
+   "shot": ".tinbox-timeleft",
+   "steps": [
+    { "click": ".tinbox-timeleft > .tinbox-eta-row:nth-of-type(3) input" },
+    { "click": ".tinbox-timeleft > .tinbox-eta-row:nth-of-type(4) input" },
+    { "wait": ".tinbox-timeleft .tinbox-eta-set[role=status]" }
+   ]
+  },
+  {
+   "id": "OneListSyncBeforeEn",
+   "title": "רשימת העבודה · לפני השינוי: הערכת זמן למשימות שבלוח (אנגלית)",
+   "titleEn": "Work list before the change · Estimates for board tasks (English)",
+   "route": "#/task-inbox",
+   "locale": "en",
+   "shot": ".tinbox-timeleft",
+   "mocks": [
+    {
+     "url": "**/api/task-inbox?*",
+     "method": "GET",
+     "json": {
+      "settings": { "enabled": true, "dailyCap": 10 },
+      "today": { "date": "2026-12-23", "used": 0 },
+      "busy": { "free": true, "reasons": [] },
+      "runHere": false,
+      "tasks": [
+       { "id": "t410", "title": "Preview attachments", "kind": "code", "status": "waiting", "category": "3" },
+       { "id": "t411", "title": "Update migration notes", "kind": "code", "status": "waiting", "category": "redesign" }
+      ],
+      "eta": {
+       "tasks": {
+        "t410": { "estMinutes": 20, "etaAt": 1798021200000 },
+        "t411": { "estMinutes": 15, "etaAt": 1798022100000 }
+       },
+       "categories": [
+        { "category": "3", "open": 1, "estMinutes": 20, "etaAt": 1798021200000 },
+        { "category": "redesign", "open": 1, "estMinutes": 15, "etaAt": 1798022100000 }
+       ]
+      }
+     }
+    }
+   ],
+   "steps": [{ "wait": ".tinbox-timeleft[open]" }]
+  },
+  {
+   "id": "OneListSyncEn",
+   "replaces": "OneListSyncBeforeEn",
+   "title": "רשימת העבודה · הערכת זמן לכל קטגוריה ולכמה קטגוריות יחד (אנגלית)",
+   "titleEn": "Work list · Time estimates for each whole category and a selected set (English)",
+   "route": "#/task-inbox",
+   "locale": "en",
+   "shot": ".tinbox-timeleft",
+   "steps": [
+    { "click": ".tinbox-timeleft > .tinbox-eta-row:nth-of-type(3) input" },
+    { "click": ".tinbox-timeleft > .tinbox-eta-row:nth-of-type(4) input" },
+    { "wait": ".tinbox-timeleft .tinbox-eta-set[role=status]" }
+   ]
+  },
+  {
+   "id": "OneListSyncInChat",
+   "title": "רשימת העבודה בצ׳אט · סכום הקטגוריות שנבחרו ופריטים בלי משימה",
+   "titleEn": "Work list in chat · Selected category total and items without a task",
+   "route": "#/c/one-list-sync",
+   "height": { "desktop": 1360, "phone": 1660 },
+   "steps": [
+    { "click": ".item-card" },
+    { "click": ".page-panel-body .tinbox-timeleft > .tinbox-eta-row:nth-of-type(3) input" },
+    { "click": ".page-panel-body .tinbox-timeleft > .tinbox-eta-row:nth-of-type(4) input" },
+    { "click": ".page-panel-body .tinbox-wl > button[aria-expanded=false]" },
+    { "wait": ".page-panel-body .tinbox-wl-item" },
+    { "top": ".page-panel-body .tinbox-timeleft" }
+   ]
+  },
+  {
+   "id": "OneListSyncInChatEn",
+   "title": "רשימת העבודה בצ׳אט · סכום הקטגוריות שנבחרו ופריטים בלי משימה (אנגלית)",
+   "titleEn": "Work list in chat · Selected category total and items without a task (English)",
+   "route": "#/c/one-list-sync",
+   "locale": "en",
+   "height": { "desktop": 1360, "phone": 1660 },
+   "steps": [
+    { "click": ".item-card" },
+    { "click": ".page-panel-body .tinbox-timeleft > .tinbox-eta-row:nth-of-type(3) input" },
+    { "click": ".page-panel-body .tinbox-timeleft > .tinbox-eta-row:nth-of-type(4) input" },
+    { "click": ".page-panel-body .tinbox-wl > button[aria-expanded=false]" },
+    { "wait": ".page-panel-body .tinbox-wl-item" },
+    { "top": ".page-panel-body .tinbox-timeleft" }
+   ]
+  },
+  {
+   "id": "OneListSyncHeldBefore",
+   "title": "רשימת העבודה במחשב · לפני השינוי: הוספת הפריטים ללוח",
+   "titleEn": "Work list on desktop before the change · Adding items to the board",
+   "route": "#/task-inbox",
+   "viewports": ["desktop"],
+   "shot": ".tinbox-wl",
+   "steps": [
+    { "click": ".tinbox-wl > button[aria-expanded=false]" },
+    { "wait": ".tinbox-wl-item" }
+   ]
+  },
+  {
+   "id": "OneListSyncHeld",
+   "replaces": "OneListSyncHeldBefore",
+   "title": "רשימת העבודה · יצירת משימות מוחזקות להערכה נפרדת",
+   "titleEn": "Work list · Create held tasks for individual estimates",
+   "route": "#/task-inbox",
+   "viewports": ["desktop"],
+   "shot": ".tinbox-wl",
+   "mocks": [
+    {
+     "url": "**/api/task-inbox?*",
+     "method": "GET",
+     "json": {
+      "settings": { "enabled": true, "dailyCap": 10 },
+      "today": { "date": "2026-12-23", "used": 0 },
+      "busy": { "free": true, "reasons": [] },
+      "runHere": true,
+      "tasks": []
+     }
+    }
+   ],
+   "steps": [
+    { "click": ".tinbox-wl > button[aria-expanded=false]" },
+    { "click": ".tinbox-wl > .stack > button" },
+    { "wait": ".tinbox-wl > .stack > button.primary" }
+   ]
+  },
+  {
+   "id": "OneListSyncHeldBeforeEn",
+   "title": "רשימת העבודה במחשב · לפני השינוי: הוספת הפריטים ללוח (אנגלית)",
+   "titleEn": "Work list on desktop before the change · Adding items to the board (English)",
+   "route": "#/task-inbox",
+   "locale": "en",
+   "viewports": ["desktop"],
+   "shot": ".tinbox-wl",
+   "steps": [
+    { "click": ".tinbox-wl > button[aria-expanded=false]" },
+    { "wait": ".tinbox-wl-item" }
+   ]
+  },
+  {
+   "id": "OneListSyncHeldEn",
+   "replaces": "OneListSyncHeldBeforeEn",
+   "title": "רשימת העבודה · יצירת משימות מוחזקות להערכה נפרדת (אנגלית)",
+   "titleEn": "Work list · Create held tasks for individual estimates (English)",
+   "route": "#/task-inbox",
+   "locale": "en",
+   "viewports": ["desktop"],
+   "shot": ".tinbox-wl",
+   "mocks": [
+    {
+     "url": "**/api/task-inbox?*",
+     "method": "GET",
+     "json": {
+      "settings": { "enabled": true, "dailyCap": 10 },
+      "today": { "date": "2026-12-23", "used": 0 },
+      "busy": { "free": true, "reasons": [] },
+      "runHere": true,
+      "tasks": []
+     }
+    }
+   ],
+   "steps": [
+    { "click": ".tinbox-wl > button[aria-expanded=false]" },
+    { "click": ".tinbox-wl > .stack > button" },
+    { "wait": ".tinbox-wl > .stack > button.primary" }
+   ]
+  },
+  {
+   "id": "OneListSyncLoading",
+   "title": "רשימת העבודה · טעינת פריטים בלי משימה",
+   "titleEn": "Work list · Loading items without a task",
+   "route": "#/task-inbox",
+   "shot": ".tinbox-wl",
+   "mocks": [
+    { "url": "**/api/task-inbox/one-list/drafts", "method": "GET", "delayMs": 20000, "json": { "drafts": [] } }
+   ],
+   "steps": [
+    { "click": ".tinbox-wl > button[aria-expanded=false]" },
+    { "wait": ".tinbox-wl .state-loading" }
+   ]
+  },
+  {
+   "id": "OneListSyncLoadingEn",
+   "title": "רשימת העבודה · טעינת פריטים בלי משימה (אנגלית)",
+   "titleEn": "Work list · Loading items without a task (English)",
+   "route": "#/task-inbox",
+   "locale": "en",
+   "shot": ".tinbox-wl",
+   "mocks": [
+    { "url": "**/api/task-inbox/one-list/drafts", "method": "GET", "delayMs": 20000, "json": { "drafts": [] } }
+   ],
+   "steps": [
+    { "click": ".tinbox-wl > button[aria-expanded=false]" },
+    { "wait": ".tinbox-wl .state-loading" }
+   ]
+  },
+  {
+   "id": "OneListSyncRetry",
+   "title": "רשימת העבודה · השגיאה והכפתור לנסות שוב",
+   "titleEn": "Work list · Read error with Retry",
+   "route": "#/task-inbox",
+   "shot": ".tinbox-wl",
+   "mocks": [
+    { "url": "**/api/task-inbox/one-list/drafts", "method": "GET", "status": 503, "json": { "error": "Work list unavailable" } }
+   ],
+   "steps": [
+    { "click": ".tinbox-wl > button[aria-expanded=false]" },
+    { "wait": ".tinbox-wl .state-error .state-action" }
+   ]
+  },
+  {
+   "id": "OneListSyncRetryEn",
+   "title": "רשימת העבודה · השגיאה והכפתור לנסות שוב (אנגלית)",
+   "titleEn": "Work list · Read error with Retry (English)",
+   "route": "#/task-inbox",
+   "locale": "en",
+   "shot": ".tinbox-wl",
+   "mocks": [
+    { "url": "**/api/task-inbox/one-list/drafts", "method": "GET", "status": 503, "json": { "error": "Work list unavailable" } }
+   ],
+   "steps": [
+    { "click": ".tinbox-wl > button[aria-expanded=false]" },
+    { "wait": ".tinbox-wl .state-error .state-action" }
+   ]
+  },
+  {
+   "id": "OneListSyncUpToDate",
+   "title": "רשימת העבודה · לכל פריט פתוח יש משימה בלוח",
+   "titleEn": "Work list · Every open item has a board task",
+   "route": "#/task-inbox",
+   "shot": ".tinbox-wl",
+   "mocks": [
+    { "url": "**/api/task-inbox/one-list/drafts", "method": "GET", "json": { "drafts": [] } }
+   ],
+   "steps": [
+    { "click": ".tinbox-wl > button[aria-expanded=false]" },
+    { "wait": ".tinbox-wl .state-empty" }
+   ]
+  },
+  {
+   "id": "OneListSyncUpToDateEn",
+   "title": "רשימת העבודה · לכל פריט פתוח יש משימה בלוח (אנגלית)",
+   "titleEn": "Work list · Every open item has a board task (English)",
+   "route": "#/task-inbox",
+   "locale": "en",
+   "shot": ".tinbox-wl",
+   "mocks": [
+    { "url": "**/api/task-inbox/one-list/drafts", "method": "GET", "json": { "drafts": [] } }
+   ],
+   "steps": [
+    { "click": ".tinbox-wl > button[aria-expanded=false]" },
+    { "wait": ".tinbox-wl .state-empty" }
+   ]
+  },
+  {
+   "id": "OneListSyncAdding",
+   "title": "רשימת העבודה · הוספת משימות אחרי אישור",
+   "titleEn": "Work list · Adding tasks after confirmation",
+   "route": "#/task-inbox",
+   "shot": ".tinbox-wl",
+   "mocks": [
+    { "url": "**/api/task-inbox/one-list/sync", "method": "POST", "delayMs": 20000, "json": { "added": [{ "id": "t501" }, { "id": "t502" }], "failed": [] } }
+   ],
+   "steps": [
+    { "click": ".tinbox-wl > button[aria-expanded=false]" },
+    { "click": ".tinbox-wl > button:not([aria-expanded])" },
+    { "click": ".tinbox-wl > button.primary:not([aria-expanded])" },
+    { "wait": ".tinbox-wl > button:disabled:not([aria-expanded])" }
+   ]
+  },
+  {
+   "id": "OneListSyncAddingEn",
+   "title": "רשימת העבודה · הוספת משימות אחרי אישור (אנגלית)",
+   "titleEn": "Work list · Adding tasks after confirmation (English)",
+   "route": "#/task-inbox",
+   "locale": "en",
+   "shot": ".tinbox-wl",
+   "mocks": [
+    { "url": "**/api/task-inbox/one-list/sync", "method": "POST", "delayMs": 20000, "json": { "added": [{ "id": "t501" }, { "id": "t502" }], "failed": [] } }
+   ],
+   "steps": [
+    { "click": ".tinbox-wl > button[aria-expanded=false]" },
+    { "click": ".tinbox-wl > button:not([aria-expanded])" },
+    { "click": ".tinbox-wl > button.primary:not([aria-expanded])" },
+    { "wait": ".tinbox-wl > button:disabled:not([aria-expanded])" }
+   ]
+  }
+ ]
+}
