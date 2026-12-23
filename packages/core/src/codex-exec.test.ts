@@ -282,3 +282,9 @@ test("runCodex: a real sign-in failure still marks it (the turn's error, or Code
   for (const m of ["unexpected status 401 Unauthorized: token expired", "Your access token could not be refreshed because your refresh token was already used. Please log out and sign in again."]) assert.equal((await failedRun(turn(m))).auth, true, m);
   for (const l of ["Error: Not logged in. Please run codex login.", "Not logged in", "Error: unexpected status 401 Unauthorized", "2026-12-23T10:00:00Z ERROR codex_core::auth: Failed to refresh token: 401 Unauthorized"]) assert.equal((await failedRun([], l)).auth, true, l);
 });
+
+test("checkCodex: a `login status` that did not answer (timeout) is not signed out; tasks still wait", async () => {
+  const c = await checkCodex(async (args) => (args[0] === "--version" ? { code: 0, out: "codex-cli 0.73.0\n" } : { code: -1, out: "" }));
+  assert.deepEqual(c, { installed: true, version: "0.73.0", account: "unknown" });
+  assert.match(codexCheckBlock(c)!, /not clear/);
+});

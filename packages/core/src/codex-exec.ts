@@ -467,6 +467,8 @@ export async function checkCodex(run: (args: string[]) => Promise<{ code: number
   const version = /\d+\.\d+\.\d+/.exec(v.out)?.[0];
   if (v.code !== 0 || !version) return { installed: false };
   const a = await run(["login", "status"]).catch(() => ({ code: -1, out: "" }));
+  // No exit code (it timed out on a busy PC, or did not start): nothing was said about the sign-in.
+  if (a.code === -1) return { installed: true, version, account: "unknown" };
   if (a.code !== 0 || /not logged in|not signed in/i.test(a.out)) return { installed: true, version, loggedIn: false, account: "none" };
   const account: CodexCheck["account"] = /api[\s_-]?key/i.test(a.out) ? "api-key" : /chatgpt/i.test(a.out) ? "chatgpt" : "unknown";
   return { installed: true, version, loggedIn: true, account };
