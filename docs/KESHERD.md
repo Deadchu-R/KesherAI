@@ -459,7 +459,10 @@ put an older text over a newer one.
    chats' files); knowledge bases (`bases.json` and the indexes) are held and written by indexing jobs that run in the
    app, so they move with D5.
 3. Study plan files (K57), then courses (K55, K56): several writers inside the app (reminders), so each write becomes one
-   operation first.
+   operation first. **Done (K57):** the goal, prefs, grades, timetable, energy, activity, recording settings, removed
+   courses and assignment plans (`study/_*.json`, `study/plans.json`) are whole-file stores; grades and the timetable stay
+   readable by their user only. **Courses stay in TypeScript:** a course is held in memory and changed around long model
+   calls, and its file (lecture texts) is often over 1 MB, so they move with the model turn (D5).
 4. Docs, sheets, decks, pages, canvases (K49, K50): after D6, because open editors need the change events.
 5. The task queue (K10, K104): with D5, not before.
 
@@ -530,12 +533,12 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K49 | 2.5 | - | writes: one owner (D2), open-editor events (D6) |
 | K50 | 2 | - | writes: one owner (D2) |
 | K51 | 2 | - (zip avoidable) | - |
-| K52 | 4 | - | one owner (D2); speech is a program |
+| K52 | 4 | - | live idea sessions, capture timers and journal state in memory (D5); speech is a program |
 | K53 | 1 | - | saved prompts and memory done; knowledge: indexing jobs (D5); routes answered by the app |
 | K54 | 2.5 | -; catalog stays TS | the personas file done; libraries (indexing jobs, D5); routes answered by the app |
-| K55 | 6 | - | one owner (D2) |
+| K55 | 6 | - | courses held in memory around model turns, files over 1 MB (D5) |
 | K56 | 6 | - | one owner (D2), model turn (D5) |
-| K57 | 3 | - | one owner (D2), settings (D3) |
+| K57 | 2 | - | plan files done; week, next, progress, search need every course; settings (D3) |
 | K58 | 4 | - | one owner (D2), programs (D5) |
 | K59 | 4 | TLS (Moodle) | live quiz and timers in memory (D5) |
 | K60 | 2 | TLS | settings (D3) |
@@ -712,7 +715,7 @@ in its own place (a file and its fixtures) and no shared file.
 |---|---|---|---|---|---|---|---|---|
 | K55 | study courses, cards, decks and review routes | M | 6 | Claude | port/study_courses.rs | routes/study.ts (courses, cards, deck, review, leeches, mistakes, progress, export) | HTTP replay: status, body, files | K30 |
 | K56 | study lectures, sources, notes, summary and quiz routes | M | 6 | Claude | port/study_material.rs | routes/study.ts (lectures, sources, notes, summary, quiz, syllabus, past-exams, papers, writing) | HTTP replay: status, body, files | K30 |
-| K57 | study plan routes: week, goal, grades, timetable, energy, prefs, search, sync (part built: the prefs, grades, timetable, goal and recording settings GETs) | M | 5 | Claude | port/study_plan.rs | routes/study.ts (week, next, goal, grades, timetable, energy, prefs, search, sync, english) | HTTP replay: status, body, files | K30 |
+| K57 | study plan routes: week, goal, grades, timetable, energy, prefs, search, sync (part built: the prefs, grades, timetable, goal and recording settings GETs; the plan files' stores) | M | 5 | Claude | port/study_plan.rs | routes/study.ts (week, next, goal, grades, timetable, energy, prefs, search, sync, english) | HTTP replay: status, body, files | K30 |
 | K58 | study avatar routes: clips, lipsync, camera | M | 4 | Claude | port/study_avatar.rs | routes/study.ts (avatar*, activity/video) | HTTP replay: status, body, files | K30 |
 | K59 | live quiz, study plans, Moodle view and timers routes | M | 4 | Claude | port/live_quiz.rs | routes/live-quiz.ts, routes/study-plans.ts, routes/timers.ts; live-quiz.ts, focus-room.ts, study-plans.ts | HTTP replay: status, body, files | K30 |
 | K60 | Moodle connector routes (HTTPS) (waits for a crate) | S | 2 | Claude | port/moodle.rs | routes/moodle.ts; moodle.ts | HTTP replay: status and body against a recorded server | K30 |

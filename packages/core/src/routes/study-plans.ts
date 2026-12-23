@@ -11,7 +11,7 @@ import type { KesherServices } from "../services.js";
  * those steps on Google Calendar when it is connected.
  */
 export async function studyPlanRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
-  const plans = new StudyPlans(join(s.paths.root, "study", "plans.json"));
+  const plans = new StudyPlans(join(s.paths.root, "study", "plans.json"), () => s.study.kesherd?.());
   const ask = async (system: string, user: string) => {
     const id = s.config.activeModels.chat;
     if (!id) throw Object.assign(new Error("Choose a chat model first (Models page)."), { statusCode: 409 });

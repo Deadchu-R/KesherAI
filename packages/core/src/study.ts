@@ -8,7 +8,9 @@ import { renderPdfPages } from "./pdf-pages.js";
 import { mergePlan, planPdf } from "./pdf-router.js";
 import { ocrText } from "./ocr.js";
 import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
+import type { KesherdPortOptions } from "./kesherd-port.js";
+import { OwnedFile } from "./owned-file.js";
 import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { createEmptyCard, fsrs, generatorParameters, Rating, type Card, type Grade } from "./fsrs-lazy.js";
 import { downloadPicture } from "./look-pictures.js";
@@ -227,9 +229,24 @@ export class Study {
     return studyNext(all, now) ?? null;
   }
 
+  /** Whether and where kesherd runs: it then owns the plan files (docs/KESHERD.md, "D2"). */
+  kesherd?: () => KesherdPortOptions;
+  private files = new Map<string, OwnedFile>();
+
+  /** `_<name>.json`, one of the plan files. Grades and the timetable are for her eyes only. */
+  private owned(name: "goal" | "prefs" | "grades" | "timetable" | "energy" | "activity" | "recordings" | "removed"): OwnedFile {
+    let f = this.files.get(name);
+    if (!f) this.files.set(name, (f = new OwnedFile(join(this.dir, `_${name}.json`), `study-${name}`, () => this.kesherd?.(), dirname(this.dir), name === "grades" || name === "timetable" ? 0o600 : undefined)));
+    return f;
+  }
+
   /** Her daily goal (design DailyGoal): off until she turns it on. */
   async goal(): Promise<StudyGoal & { lastReminded?: string }> {
-    const j = await readFile(join(this.dir, "_goal.json"), "utf8").then((t) => JSON.parse(t) as Partial<StudyGoal & { lastReminded: string }>, () => ({}) as Partial<StudyGoal & { lastReminded: string }>);
+    return this.readGoal(await this.owned("goal").read());
+  }
+
+  private readGoal(text: string | undefined): StudyGoal & { lastReminded?: string } {
+    const j = (text === undefined ? {} : JSON.parse(text)) as Partial<StudyGoal & { lastReminded: string }>;
     const targets: StudyGoal["targets"] = {};
     const src = j.targets && typeof j.targets === "object" ? j.targets : GOAL_DEFAULTS.targets;
     for (const k of GOAL_KINDS) {
@@ -247,65 +264,72 @@ export class Study {
 
   /** Changes the goal (any part); a reminder time of "" turns the reminder off. */
   async setGoal(change: Partial<{ on: boolean; targets: Partial<Record<GoalKind, number>>; remind: string; phone: boolean }>, lastReminded?: string): Promise<StudyGoal> {
-    const cur = await this.goal();
     // A changed goal is judged again at the next minute.
     if (lastReminded === undefined) this.goalDoneUntil = 0;
-    const remind = change.remind !== undefined ? (/^\d{1,2}:\d{2}$/.test(change.remind) ? change.remind : undefined) : cur.remind;
-    const next = {
-      on: typeof change.on === "boolean" ? change.on : cur.on,
-      targets: change.targets && typeof change.targets === "object" ? { ...cur.targets, ...change.targets } : cur.targets,
-      ...(remind ? { remind } : {}),
-      ...((typeof change.phone === "boolean" ? change.phone : cur.phone) ? { phone: true } : {}),
-      ...(lastReminded ?? cur.lastReminded ? { lastReminded: lastReminded ?? cur.lastReminded } : {}),
-    };
-    await mkdir(this.dir, { recursive: true });
-    await writeFile(join(this.dir, "_goal.json"), JSON.stringify(next));
+    await this.owned("goal").update((text) => {
+      const cur = this.readGoal(text);
+      const remind = change.remind !== undefined ? (/^\d{1,2}:\d{2}$/.test(change.remind) ? change.remind : undefined) : cur.remind;
+      const next = {
+        on: typeof change.on === "boolean" ? change.on : cur.on,
+        targets: change.targets && typeof change.targets === "object" ? { ...cur.targets, ...change.targets } : cur.targets,
+        ...(remind ? { remind } : {}),
+        ...((typeof change.phone === "boolean" ? change.phone : cur.phone) ? { phone: true } : {}),
+        ...(lastReminded ?? cur.lastReminded ? { lastReminded: lastReminded ?? cur.lastReminded } : {}),
+      };
+      return { text: JSON.stringify(next), result: undefined };
+    });
     const { lastReminded: _l, ...goal } = await this.goal();
     return goal;
   }
 
   /** How Study looks for her (design StudySimple): simple mode, and whether she went through the first visit. */
   async prefs(): Promise<StudyPrefs> {
-    const j = await readFile(join(this.dir, "_prefs.json"), "utf8").then((t) => JSON.parse(t) as Record<string, unknown>, () => ({}) as Record<string, unknown>);
     // The course path (design CoursePath) is on until she turns it off (Roee: optional, 2026-11-17).
-    return cleanStudyPrefs(j);
+    return this.readPrefs(await this.owned("prefs").read());
   }
 
   /** Changes them (only the keys given; each checked). */
   async setPrefs(change: Partial<StudyPrefs>): Promise<StudyPrefs> {
-    const next = cleanStudyPrefs({ ...(await this.prefs()), ...change });
-    await mkdir(this.dir, { recursive: true });
-    await writeFile(join(this.dir, "_prefs.json"), JSON.stringify(next));
-    return next;
+    return this.owned("prefs").update((text) => {
+      const next = cleanStudyPrefs({ ...this.readPrefs(text), ...change });
+      return { text: JSON.stringify(next), result: next };
+    });
+  }
+
+  private readPrefs(text: string | undefined): StudyPrefs {
+    return cleanStudyPrefs((text === undefined ? {} : JSON.parse(text)) as Record<string, unknown>);
   }
 
   /** Her grades and weighted average (design Grades, students part 27 #2). */
   async grades(): Promise<Grades> {
-    return cleanGrades(await readFile(join(this.dir, "_grades.json"), "utf8").then((t) => JSON.parse(t) as unknown, () => ({})));
+    const text = await this.owned("grades").read();
+    return cleanGrades(text === undefined ? {} : (JSON.parse(text) as unknown));
   }
 
   /** Saves her grades (the whole list, checked). */
   async setGrades(raw: unknown, at = Date.now()): Promise<Grades> {
     const g = { ...cleanGrades(raw), t: at };
-    await mkdir(this.dir, { recursive: true });
-    await writeFile(join(this.dir, "_grades.json"), JSON.stringify(g), { mode: 0o600 });
-    return g;
+    return this.owned("grades").update(() => ({ text: JSON.stringify(g), result: g }));
   }
 
   /** Her weekly timetable (design Timetable, students part 27 #3). */
   async timetable(): Promise<Timetable> {
-    return cleanTimetable(await readFile(join(this.dir, "_timetable.json"), "utf8").then((t) => JSON.parse(t) as unknown, () => ({})));
+    return this.readTimetable(await this.owned("timetable").read());
   }
 
   /** Saves her timetable (classes of courses she has; the reminder state is kept). */
   async setTimetable(raw: unknown, lastReminded?: string, at = Date.now()): Promise<Timetable> {
-    const cur = await this.timetable();
     const ids = new Set((await this.list()).map((c) => c.id));
-    const t = cleanTimetable({ ...(raw && typeof raw === "object" ? raw : {}), lastReminded: lastReminded ?? cur.lastReminded, t: at });
-    t.slots = t.slots.filter((s) => ids.has(s.courseId));
-    await mkdir(this.dir, { recursive: true });
-    await writeFile(join(this.dir, "_timetable.json"), JSON.stringify(t), { mode: 0o600 });
-    return t;
+    return this.owned("timetable").update((text) => {
+      const cur = this.readTimetable(text);
+      const t = cleanTimetable({ ...(raw && typeof raw === "object" ? raw : {}), lastReminded: lastReminded ?? cur.lastReminded, t: at });
+      t.slots = t.slots.filter((s) => ids.has(s.courseId));
+      return { text: JSON.stringify(t), result: t };
+    });
+  }
+
+  private readTimetable(text: string | undefined): Timetable {
+    return cleanTimetable(text === undefined ? {} : (JSON.parse(text) as unknown));
   }
 
   /** A note when a class starts (once per class a day), to record it into its course. */
@@ -340,38 +364,39 @@ export class Study {
 
   /** How she felt each day (dayKey → level), the last 400 days. */
   async energy(): Promise<Record<string, StudyEnergy>> {
-    const j = await readFile(join(this.dir, "_energy.json"), "utf8").then((t) => JSON.parse(t) as Record<string, unknown>, () => ({}) as Record<string, unknown>);
+    return this.readEnergy(await this.owned("energy").read());
+  }
+
+  private readEnergy(text: string | undefined): Record<string, StudyEnergy> {
+    const j = (text === undefined ? {} : JSON.parse(text)) as Record<string, unknown>;
     return Object.fromEntries(Object.entries(j).filter(([k, v]) => /^\d{4}-\d{2}-\d{2}$/.test(k) && (v === "high" || v === "ok" || v === "low"))) as Record<string, StudyEnergy>;
   }
 
   /** Today's "how am I today". */
   async setEnergy(level: StudyEnergy, now = Date.now()): Promise<void> {
     this.goalDoneUntil = 0; // energy changes today's targets
-    const all = { ...(await this.energy()), [dayKey(now)]: level };
-    const keep = Object.keys(all).sort().slice(-400);
-    await mkdir(this.dir, { recursive: true });
-    await writeFile(join(this.dir, "_energy.json"), JSON.stringify(Object.fromEntries(keep.map((k) => [k, all[k]]))));
+    await this.owned("energy").update((text) => {
+      const all: Record<string, StudyEnergy> = { ...this.readEnergy(text), [dayKey(now)]: level };
+      const keep = Object.keys(all).sort().slice(-400);
+      return { text: JSON.stringify(Object.fromEntries(keep.map((k) => [k, all[k]]))), result: undefined };
+    });
   }
 
   /** What she did that a goal counts (a lecture added, a video watched, a quiz done, a summary), newest last. */
   async activity(): Promise<StudyActivity[]> {
-    const j = await readFile(join(this.dir, "_activity.json"), "utf8").then((t) => JSON.parse(t) as unknown, () => []);
+    return this.readActivity(await this.owned("activity").read());
+  }
+
+  private readActivity(text: string | undefined): StudyActivity[] {
+    const j = (text === undefined ? [] : JSON.parse(text)) as unknown;
     return Array.isArray(j) ? (j as StudyActivity[]).filter((a) => a && typeof a.t === "number" && ["lectures", "videos", "quizzes", "summaries"].includes(a.kind)) : [];
   }
 
   /** Notes one thing she did (the last 20,000 are kept: years of study). */
   async logActivity(kind: StudyActivity["kind"], t = Date.now()): Promise<void> {
-    // One write at a time, so two at once never lose one.
-    const run = this.activityChain.then(async () => {
-      const all = await this.activity();
-      all.push({ t, kind });
-      await mkdir(this.dir, { recursive: true });
-      await writeFile(join(this.dir, "_activity.json"), JSON.stringify(all.slice(-20_000)));
-    });
-    this.activityChain = run.catch(() => undefined);
-    return run;
+    // The file takes one change at a time, so two at once never lose one.
+    await this.owned("activity").update((text) => ({ text: JSON.stringify([...this.readActivity(text), { t, kind }].slice(-20_000)), result: undefined }));
   }
-  private activityChain: Promise<unknown> = Promise.resolve();
 
   /** Until when (ms) the minute reminder skips the full read, after it found today's goal reached (memory only). */
   private goalDoneUntil = 0;
@@ -547,21 +572,26 @@ export class Study {
 
   /** What happens to kept recordings (Settings → Study). */
   async recordingSettings(): Promise<StudyRecordingSettings> {
-    const j: Partial<StudyRecordingSettings> = await readFile(join(this.dir, "_recordings.json"), "utf8").then((t) => JSON.parse(t) as Partial<StudyRecordingSettings>, () => ({}));
+    return this.readRecordingSettings(await this.owned("recordings").read());
+  }
+
+  private readRecordingSettings(text: string | undefined): StudyRecordingSettings {
+    const j = (text === undefined ? {} : JSON.parse(text)) as Partial<StudyRecordingSettings>;
     const after = ["never", "30", "90", "semester"].includes(String(j.deleteAfter)) ? (j.deleteAfter as StudyRecordingSettings["deleteAfter"]) : RECORDING_DEFAULTS.deleteAfter;
     return { keep: typeof j.keep === "boolean" ? j.keep : RECORDING_DEFAULTS.keep, deleteAfter: after, ...(j.asked ? { asked: true } : {}) };
   }
 
   /** Changes them (and deletes what the new choice says is due). */
   async setRecordingSettings(change: Partial<StudyRecordingSettings>): Promise<StudyRecordingSettings> {
-    const cur = await this.recordingSettings();
-    const next: StudyRecordingSettings = {
-      keep: typeof change.keep === "boolean" ? change.keep : cur.keep,
-      deleteAfter: change.deleteAfter && ["never", "30", "90", "semester"].includes(change.deleteAfter) ? change.deleteAfter : cur.deleteAfter,
-      ...(change.asked || cur.asked ? { asked: true } : {}),
-    };
-    await mkdir(this.dir, { recursive: true });
-    await writeFile(join(this.dir, "_recordings.json"), JSON.stringify(next));
+    const next = await this.owned("recordings").update((text) => {
+      const cur = this.readRecordingSettings(text);
+      const made: StudyRecordingSettings = {
+        keep: typeof change.keep === "boolean" ? change.keep : cur.keep,
+        deleteAfter: change.deleteAfter && ["never", "30", "90", "semester"].includes(change.deleteAfter) ? change.deleteAfter : cur.deleteAfter,
+        ...(change.asked || cur.asked ? { asked: true } : {}),
+      };
+      return { text: JSON.stringify(made), result: made };
+    });
     await this.cleanRecordings().catch(() => undefined);
     return next;
   }
@@ -754,13 +784,19 @@ export class Study {
     await rm(this.recDir(id), { recursive: true, force: true }).catch(() => undefined);
     await rm(this.imgDir(id), { recursive: true, force: true }).catch(() => undefined);
     this.cache.delete(id);
-    const gone = await this.removedCourses();
-    if (!gone.includes(id)) await writeFile(join(this.dir, "_removed.json"), JSON.stringify([...gone, id].slice(-2000)));
+    await this.owned("removed").update((text) => {
+      const gone = this.readRemoved(text);
+      return { ...(gone.includes(id) ? {} : { text: JSON.stringify([...gone, id].slice(-2000)) }), result: undefined };
+    });
   }
 
   /** Courses deleted on this computer (a sync from the phone does not bring them back). */
   private async removedCourses(): Promise<string[]> {
-    return arr<string>(await readFile(join(this.dir, "_removed.json"), "utf8").then((t) => JSON.parse(t) as unknown, () => []), 2000);
+    return this.readRemoved(await this.owned("removed").read());
+  }
+
+  private readRemoved(text: string | undefined): string[] {
+    return arr<string>(text === undefined ? [] : (JSON.parse(text) as unknown), 2000);
   }
 
   /**

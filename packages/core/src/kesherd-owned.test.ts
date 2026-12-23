@@ -9,6 +9,8 @@ import type { KesherdPortOptions } from "./kesherd-port.js";
 import { MemoryStore } from "./memory-store.js";
 import { OwnedFile, type OwnedName } from "./owned-file.js";
 import { Personas } from "./personas.js";
+import { StudyPlans } from "./study-plans.js";
+import { Study } from "./study.js";
 
 const TOKEN = "test-token-0123456789";
 
@@ -124,6 +126,24 @@ test("owned files: kesherd and the app write one file at once and lose nothing",
   await through.remove(first.id);
   assert.deepEqual((await through.list()).map((p) => p.name), ["bet"]);
   await writeFile(join(dir, "personas.json"), JSON.stringify(names));
+
+  // The study plan files: kesherd writes, the app alone reads the same.
+  const study = new Study(join(dir, "study"), () => undefined);
+  study.kesherd = options(port, { fetch: counted });
+  wrote = 0;
+  await Promise.all([study.logActivity("quizzes", 1), study.logActivity("videos", 2)]);
+  await study.setGoal({ on: true, remind: "18:00" });
+  await study.setPrefs({});
+  await study.setEnergy("low");
+  await study.setGrades({});
+  await study.setRecordingSettings({ keep: false });
+  await new StudyPlans(join(dir, "study", "plans.json"), study.kesherd).put({ id: "p", title: "t", course: "c", due: Date.now() + 1000, steps: [], createdAt: 1 });
+  assert.ok(wrote >= 8, `kesherd wrote ${wrote}`);
+  const alone = new Study(join(dir, "study"), () => undefined);
+  assert.equal((await alone.activity()).length, 2);
+  assert.deepEqual([(await alone.goal()).remind, (await alone.recordingSettings()).keep, (await alone.energy()) !== undefined], ["18:00", false, true]);
+  assert.equal((await new StudyPlans(join(dir, "study", "plans.json")).list()).length, 1);
+  if (process.platform !== "win32") assert.equal((await stat(join(dir, "study", "_grades.json"))).mode & 0o777, 0o600);
 
   // kesherd stops: the app carries on.
   child.kill();

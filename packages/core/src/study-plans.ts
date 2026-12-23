@@ -1,9 +1,8 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 import type { PlanStep } from "@kesher/shared";
-import { replaceFile } from "./replace-file.js";
+import type { KesherdPortOptions } from "./kesherd-port.js";
+import { OwnedFile } from "./owned-file.js";
 
 /** Plans and checking the model's steps live in @kesher/shared (study-plan.ts), shared with the phone. */
 export { checkPlan, planPrompt, type PlanStep } from "@kesher/shared";
@@ -12,20 +11,34 @@ export interface StudyPlan { id: string; title: string; course: string; due: num
 
 /** Plans kept in one file in the Study folder. */
 export class StudyPlans {
-  /** @param file - The plans file. */
-  constructor(private readonly file: string) {}
+  private readonly owned: OwnedFile;
+
+  /**
+   * @param file - The plans file.
+   * @param kesherd - Whether and where kesherd runs: it then owns the file (docs/KESHERD.md, "D2").
+   */
+  constructor(file: string, kesherd?: () => KesherdPortOptions | undefined) {
+    this.owned = new OwnedFile(file, "study-plans", kesherd, dirname(dirname(file)));
+  }
+
+  private read(text: string | undefined): StudyPlan[] {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(text!);
+    } catch {
+      // No file, or a damaged one.
+    }
+    return Array.isArray(raw) ? (raw as StudyPlan[]) : [];
+  }
 
   /** Every plan, soonest due first. */
   async list(): Promise<StudyPlan[]> {
-    const raw = await readFile(this.file, "utf8").then((t) => JSON.parse(t) as StudyPlan[], () => [] as StudyPlan[]);
-    return (Array.isArray(raw) ? raw : []).sort((a, b) => a.due - b.due);
+    return this.read(await this.owned.read()).sort((a, b) => a.due - b.due);
   }
 
-  private async save(plans: StudyPlan[]): Promise<void> {
-    await mkdir(dirname(this.file), { recursive: true });
-    const tmp = `${this.file}.${randomUUID()}.tmp`;
-    await writeFile(tmp, JSON.stringify(plans));
-    await replaceFile(tmp, this.file);
+  /** One change to the plans as they are now. */
+  private change(edit: (plans: StudyPlan[]) => StudyPlan[]): Promise<void> {
+    return this.owned.update((text) => ({ text: JSON.stringify(edit(this.read(text).sort((a, b) => a.due - b.due))), result: undefined }));
   }
 
   /** Minutes already planned per day (open steps of other plans). */
@@ -37,9 +50,8 @@ export class StudyPlans {
 
   /** Adds or replaces a plan. */
   async put(plan: StudyPlan): Promise<StudyPlan> {
-    const all = (await this.list()).filter((p) => p.id !== plan.id);
     // Plans long past their due day leave after two weeks.
-    await this.save([...all.filter((p) => p.due > Date.now() - 14 * 86_400_000), plan]);
+    await this.change((all) => [...all.filter((p) => p.id !== plan.id && p.due > Date.now() - 14 * 86_400_000), plan]);
     return plan;
   }
 
@@ -50,6 +62,6 @@ export class StudyPlans {
 
   /** Removes a plan. */
   async remove(id: string): Promise<void> {
-    await this.save((await this.list()).filter((p) => p.id !== id));
+    await this.change((all) => all.filter((p) => p.id !== id));
   }
 }
