@@ -337,6 +337,380 @@
      "waitMs": 300
     }
    ]
+  },
+  {
+   "id": "TravelMultiCityHe",
+   "title": "טיולים: כמה ערים — מחיר לכל קטע, סה\"כ ואזהרה",
+   "titleEn": "Travel: Multi-city — a price per leg, the total and the warning",
+   "route": "#/travel",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1500,
+    "phone": 2100
+   },
+   "mocks": [
+    {
+     "url": "**/api/travel",
+     "method": "GET",
+     "json": {
+      "keys": {
+       "amadeus": true,
+       "duffel": false,
+       "travelpayouts": true
+      },
+      "amadeusHost": "production",
+      "origin": "TLV",
+      "everyHours": 6,
+      "dropPercent": 8,
+      "dropShekel": 150,
+      "maxWatches": 10,
+      "maxPollsPerDay": 6,
+      "rate": {
+       "USD": 3.62,
+       "EUR": 3.95,
+       "date": "2026-11-27",
+       "source": "Bank of Israel"
+      },
+      "watches": [
+       {
+        "id": "w1",
+        "kind": "flight",
+        "label": "TLV→ROM 2027-03-10",
+        "maxIls": 1200,
+        "paused": false,
+        "expired": false,
+        "lastIls": 1184,
+        "firstIls": 1290,
+        "lowestIls": 1184,
+        "carrier": "Wizz Air",
+        "lastPollAt": 1795965900000,
+        "pollsToday": 2,
+        "lastError": null,
+        "history": [
+         {
+          "at": 1795879500000,
+          "ils": 1290
+         },
+         {
+          "at": 1795965900000,
+          "ils": 1184
+         }
+        ]
+       },
+       {
+        "id": "w2",
+        "kind": "stay",
+        "label": "Rome 2027-03-10→13",
+        "maxIls": null,
+        "paused": true,
+        "expired": false,
+        "lastIls": 2280,
+        "firstIls": 2280,
+        "lowestIls": 2280,
+        "carrier": "",
+        "lastPollAt": 1795965900000,
+        "pollsToday": 0,
+        "lastError": null,
+        "history": [
+         {
+          "at": 1795965900000,
+          "ils": 2280
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/travel/search/flights",
+     "method": "POST",
+     "json": {
+      "output": "Multi-city",
+      "surface": {
+       "kind": "flight-multi",
+       "data": {
+        "multi": true,
+        "legs": [
+         {
+          "from": "TLV",
+          "to": "ATH",
+          "date": "2027-03-10",
+          "price": 46,
+          "ils": 167,
+          "airline": "W6",
+          "source": "travelpayouts",
+          "stops": 0
+         },
+         {
+          "from": "ATH",
+          "to": "ROM",
+          "date": "2027-03-14",
+          "price": 39,
+          "ils": 141,
+          "airline": "FR",
+          "source": "travelpayouts",
+          "stops": 0
+         },
+         {
+          "from": "ROM",
+          "to": "TLV",
+          "date": "2027-03-18",
+          "price": 88,
+          "ils": 319,
+          "airline": "LY",
+          "source": "google",
+          "stops": 0
+         }
+        ],
+        "adults": 1,
+        "total": 173,
+        "totalIls": 627,
+        "warnings": [
+         "separate-tickets"
+        ],
+        "links": [
+         {
+          "site": "kayak",
+          "url": "https://www.kayak.com/flights/TLV-ATH/2027-03-10"
+         }
+        ],
+        "errors": []
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".travel-grid"
+    },
+    {
+     "click": ".travel-check >> nth=0"
+    },
+    {
+     "fill": ".travel-leg >> nth=0 >> input >> nth=1",
+     "value": "ATH"
+    },
+    {
+     "fill": ".travel-leg >> nth=0 >> input >> nth=2",
+     "value": "2027-03-10"
+    },
+    {
+     "fill": ".travel-leg >> nth=1 >> input >> nth=0",
+     "value": "ATH"
+    },
+    {
+     "fill": ".travel-leg >> nth=1 >> input >> nth=1",
+     "value": "TLV"
+    },
+    {
+     "fill": ".travel-leg >> nth=1 >> input >> nth=2",
+     "value": "2027-03-14"
+    },
+    {
+     "click": ".travel-go"
+    },
+    {
+     "wait": ".fl-multi"
+    },
+    {
+     "top": ".travel-form"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "TravelMultiCityEn",
+   "title": "טיולים: כמה ערים — מחיר לכל קטע, סה\"כ ואזהרה",
+   "titleEn": "Travel: Multi-city — a price per leg, the total and the warning",
+   "route": "#/travel",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1500,
+    "phone": 2100
+   },
+   "mocks": [
+    {
+     "url": "**/api/travel",
+     "method": "GET",
+     "json": {
+      "keys": {
+       "amadeus": true,
+       "duffel": false,
+       "travelpayouts": true
+      },
+      "amadeusHost": "production",
+      "origin": "TLV",
+      "everyHours": 6,
+      "dropPercent": 8,
+      "dropShekel": 150,
+      "maxWatches": 10,
+      "maxPollsPerDay": 6,
+      "rate": {
+       "USD": 3.62,
+       "EUR": 3.95,
+       "date": "2026-11-27",
+       "source": "Bank of Israel"
+      },
+      "watches": [
+       {
+        "id": "w1",
+        "kind": "flight",
+        "label": "TLV→ROM 2027-03-10",
+        "maxIls": 1200,
+        "paused": false,
+        "expired": false,
+        "lastIls": 1184,
+        "firstIls": 1290,
+        "lowestIls": 1184,
+        "carrier": "Wizz Air",
+        "lastPollAt": 1795965900000,
+        "pollsToday": 2,
+        "lastError": null,
+        "history": [
+         {
+          "at": 1795879500000,
+          "ils": 1290
+         },
+         {
+          "at": 1795965900000,
+          "ils": 1184
+         }
+        ]
+       },
+       {
+        "id": "w2",
+        "kind": "stay",
+        "label": "Rome 2027-03-10→13",
+        "maxIls": null,
+        "paused": true,
+        "expired": false,
+        "lastIls": 2280,
+        "firstIls": 2280,
+        "lowestIls": 2280,
+        "carrier": "",
+        "lastPollAt": 1795965900000,
+        "pollsToday": 0,
+        "lastError": null,
+        "history": [
+         {
+          "at": 1795965900000,
+          "ils": 2280
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/travel/search/flights",
+     "method": "POST",
+     "json": {
+      "output": "Multi-city",
+      "surface": {
+       "kind": "flight-multi",
+       "data": {
+        "multi": true,
+        "legs": [
+         {
+          "from": "TLV",
+          "to": "ATH",
+          "date": "2027-03-10",
+          "price": 46,
+          "ils": 167,
+          "airline": "W6",
+          "source": "travelpayouts",
+          "stops": 0
+         },
+         {
+          "from": "ATH",
+          "to": "ROM",
+          "date": "2027-03-14",
+          "price": 39,
+          "ils": 141,
+          "airline": "FR",
+          "source": "travelpayouts",
+          "stops": 0
+         },
+         {
+          "from": "ROM",
+          "to": "TLV",
+          "date": "2027-03-18",
+          "price": 88,
+          "ils": 319,
+          "airline": "LY",
+          "source": "google",
+          "stops": 0
+         }
+        ],
+        "adults": 1,
+        "total": 173,
+        "totalIls": 627,
+        "warnings": [
+         "separate-tickets"
+        ],
+        "links": [
+         {
+          "site": "kayak",
+          "url": "https://www.kayak.com/flights/TLV-ATH/2027-03-10"
+         }
+        ],
+        "errors": []
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".travel-grid"
+    },
+    {
+     "click": ".travel-check >> nth=0"
+    },
+    {
+     "fill": ".travel-leg >> nth=0 >> input >> nth=1",
+     "value": "ATH"
+    },
+    {
+     "fill": ".travel-leg >> nth=0 >> input >> nth=2",
+     "value": "2027-03-10"
+    },
+    {
+     "fill": ".travel-leg >> nth=1 >> input >> nth=0",
+     "value": "ATH"
+    },
+    {
+     "fill": ".travel-leg >> nth=1 >> input >> nth=1",
+     "value": "TLV"
+    },
+    {
+     "fill": ".travel-leg >> nth=1 >> input >> nth=2",
+     "value": "2027-03-14"
+    },
+    {
+     "click": ".travel-go"
+    },
+    {
+     "wait": ".fl-multi"
+    },
+    {
+     "top": ".travel-form"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
   }
  ]
 }

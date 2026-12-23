@@ -323,7 +323,7 @@ export const BUILT_IN: readonly ChatSurface[] = [
     card: () => import("./FlightsSurface").then((m) => ({ default: m.FlightsCard })),
     panel: () => import("./FlightsSurface").then((m) => ({ default: m.FlightsPanel })),
     panelClass: "flights-panel",
-    tools: ["flight_prices"],
+    tools: ["flight_prices", "travel_search_flights"],
   }),
   // Stays and tours (stay_search, tour_search): separate from flights, each its own lazy panel; and the saved-options comparison.
   viewSurface({

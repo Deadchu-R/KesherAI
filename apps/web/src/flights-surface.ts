@@ -4,6 +4,7 @@
  * tool puts in its result's `surface` field (`kind: "flight-prices"`, packages/core/src/travel/flights.ts): a month of
  * cheapest prices per day and the ranked ways to make the trip. KesherAI only searches; the user books on the site.
  */
+import { MULTI_DATA_KIND, parseMulti } from "./multi-city-surface";
 import type { ResultExtra } from "./surfaces";
 
 /** The ways an option is made (split-search.ts `OptionKind`). */
@@ -247,6 +248,12 @@ export function cityMonthRequest(d: Pick<AnywhereData, "from" | "second">, c: Pi
  * @returns The item, or undefined.
  */
 export function flightsFromResult(tool: string, ok: boolean, extra?: ResultExtra): { kind: string; id: string; title: string; data: string } | undefined {
+  if (tool === "travel_search_flights" && ok && extra?.surface?.kind === MULTI_DATA_KIND) {
+    const m = parseMulti(extra.surface.data);
+    if (!m) return undefined;
+    const route = [m.legs[0]!.from, ...m.legs.map((l) => l.to)].join(" → ");
+    return { kind: "flights", id: `multi-${m.legs.map((l) => `${l.from}${l.to}${l.date}`).join("-")}`, title: route, data: JSON.stringify(m) };
+  }
   if (tool !== "flight_prices" || !ok || extra?.surface?.kind !== FLIGHT_DATA_KIND) return undefined;
   const a = parseAnywhere(extra.surface.data);
   if (a) return { kind: "flights", id: `${a.from}-anywhere-${a.month ?? "any"}-${a.fetchedAt}`, title: `${a.from} → ✈ ${a.month ?? ""}`.trim(), data: JSON.stringify(a) };

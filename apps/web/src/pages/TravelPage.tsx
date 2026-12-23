@@ -5,6 +5,8 @@ import { FlightOffers } from "../FlightOffers";
 import { parseFlightRows, secondFrom } from "../flight-filters";
 import { parseFlightData, parseGrid } from "../flights-surface";
 import { BestOption, SplitTickets } from "../TravelBest";
+import { MultiCityResultView } from "../MultiCity";
+import { MAX_LEGS, MIN_LEGS, addLeg, buildMulti, parseMulti, removeLeg, startLegs, type LegForm, type MultiFormError } from "../multi-city-surface";
 import { SavedTab } from "../TravelSaved";
 import { StaysPanel } from "../StaysSurface";
 import { ToursPanel } from "../ToursSurface";
@@ -13,7 +15,7 @@ import { getLocale } from "../i18n";
 import { L } from "../travel-ui";
 import {
   DEFAULT_HUBS, FLIGHT_SOURCES, TRAVEL_TABS, buildFlights, buildLink, buildStays, buildTours, chatContext, panelItem, watchBody,
-  type Built, type FlightsForm, type FlightsExactBody, type StaysForm, type ToursForm, type TravelFormError, type TravelTab,
+  today, type Built, type FlightsForm, type FlightsExactBody, type StaysForm, type ToursForm, type TravelFormError, type TravelTab,
 } from "../travel-page";
 import { PREFILL_EVENT, takePrefill } from "../travel-prefill";
 import "../flights.css";
@@ -161,6 +163,7 @@ function FlightsTab({ st, reload, init }: { st: TravelState; reload: () => void;
   const [watch, goWatch] = useSearch();
   const SOURCE_LABEL: Record<string, string> = { providers: L("API של חברות", "Airline APIs"), travelpayouts: "Travelpayouts", google: "Google Flights", skyscanner: "Skyscanner", kayak: "Kayak" };
   const set = (p: Partial<FlightsForm>) => setF((x) => ({ ...x, ...p }));
+  const [multi, setMulti] = useState(false);
   const hasOffers = st.keys.amadeus || st.keys.duffel;
   const hasCalendar = !!st.keys.travelpayouts;
   const shown = month.s !== "idle" || exact.s !== "idle";
@@ -197,8 +200,11 @@ function FlightsTab({ st, reload, init }: { st: TravelState; reload: () => void;
     const found = await goWatch("watch", watchBody(asked, Number(limit)));
     if (found) { toast(found.output.split("\n")[0] ?? ""); reload(); }
   };
+  const multiToggle = <label className="travel-check"><input type="checkbox" checked={multi} onChange={(e) => setMulti(e.target.checked)} /> {L("כמה ערים (2 עד 5 טיסות)", "Multi-city (2 to 5 flights)")}</label>;
+  if (multi) return <div className="travel-form">{multiToggle}<MultiCityForm origin={st.origin} from={f.from} to={f.to} /></div>;
   return (
     <form className="travel-form" onSubmit={submit} noValidate>
+      {multiToggle}
       <div className="travel-grid">
         <Field label={L("מ-", "From")}><input dir="ltr" value={f.from} maxLength={3} placeholder={st.origin || "TLV"} autoCapitalize="characters" onChange={(e) => set({ from: e.target.value })} /></Field>
         <Field label={L("אל", "To")}><input dir="ltr" value={f.anywhere ? "" : f.to} disabled={!!f.anywhere} maxLength={3} placeholder={f.anywhere ? L("לכל מקום", "Anywhere") : "ROM"} autoCapitalize="characters" onChange={(e) => set({ to: e.target.value })} /></Field>
@@ -255,6 +261,49 @@ function FlightsTab({ st, reload, init }: { st: TravelState; reload: () => void;
           )}
         </div>
       )}
+    </form>
+  );
+}
+
+/** What is wrong with a multi-city form, in words. */
+const MULTI_ERRORS: Record<MultiFormError, [string, string]> = {
+  "from-to": FORM_ERRORS["from-to"],
+  "same-airport": FORM_ERRORS["same-airport"],
+  "date-needed": FORM_ERRORS["date-needed"],
+  "date-past": FORM_ERRORS["date-past"],
+  "date-order": ["הטיסות צריכות להיות לפי סדר התאריכים.", "The flights must be in date order."],
+};
+
+/** The multi-city form: add and remove legs; the same tool as the other flight search. */
+function MultiCityForm({ origin, from, to }: { origin: string; from: string; to: string }) {
+  const [legs, setLegs] = useState(() => startLegs(from, to));
+  const [adults, setAdults] = useState(1);
+  const [run, go] = useSearch();
+  const [err, setErr] = useState<MultiFormError>();
+  const set = (i: number, p: Partial<LegForm>) => setLegs((all) => all.map((l, k) => (k === i ? { ...l, ...p } : l)));
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const b = buildMulti(legs, adults, origin, today());
+    setErr(b.ok ? undefined : b.error);
+    if (b.ok) void go("flights", b.body);
+  };
+  return (
+    <form className="travel-form" onSubmit={submit} noValidate>
+      {legs.map((l, i) => (
+        <div key={i} className="travel-leg" role="group" aria-label={`${L("טיסה", "Flight")} ${i + 1}`}>
+          <Field label={L("מ-", "From")}><input dir="ltr" value={l.from} maxLength={3} placeholder={i === 0 ? origin || "TLV" : ""} autoCapitalize="characters" onChange={(e) => set(i, { from: e.target.value })} /></Field>
+          <Field label={L("אל", "To")}><input dir="ltr" value={l.to} maxLength={3} autoCapitalize="characters" onChange={(e) => set(i, { to: e.target.value })} /></Field>
+          <Field label={L("תאריך", "Date")}><input type="date" min={legs[i - 1]?.date || todayDate()} value={l.date} onChange={(e) => set(i, { date: e.target.value })} /></Field>
+          <button type="button" className="ghost travel-leg-x" disabled={legs.length <= MIN_LEGS} title={L("הסר טיסה", "Remove flight")} aria-label={`${L("הסר טיסה", "Remove flight")} ${i + 1}`} onClick={() => setLegs((all) => removeLeg(all, i))}>✕</button>
+        </div>
+      ))}
+      <div className="fl-row">
+        <button type="button" disabled={legs.length >= MAX_LEGS} onClick={() => setLegs(addLeg)}>+ {L("עוד טיסה", "Add a flight")}</button>
+        <Field label={L("מבוגרים", "Adults")}><input type="number" min={1} max={9} inputMode="numeric" value={adults} onChange={(e) => setAdults(Number(e.target.value))} /></Field>
+      </div>
+      {err && <p className="travel-err small" role="alert">{L(...MULTI_ERRORS[err])}</p>}
+      <Go busy={run.s === "busy"}>✈ {L("חפש טיסות", "Search flights")}</Go>
+      <Result run={run} keyName="Travelpayouts">{(r) => { const d = parseMulti(r.surface?.data); return <>{d ? <MultiCityResultView data={d} /> : <Plain text={r.output} />}<SendToChat tab="flights" found={r} /></>; }}</Result>
     </form>
   );
 }

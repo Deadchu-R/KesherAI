@@ -29,6 +29,8 @@ import {
   type OptionKind,
 } from "./flights-surface";
 import { FlightGridView } from "./FlightGridView";
+import { MultiCityResultView } from "./MultiCity";
+import { parseMulti, type MultiData } from "./multi-city-surface";
 import { getLocale, he$ } from "./i18n";
 import { TravelPageButton } from "./travel-ui";
 import { prefillFromFlights } from "./travel-prefill";
@@ -117,6 +119,19 @@ function Price({ usd, mode, d, compact }: { usd: number; mode: CurrencyMode; d: 
 export function FlightsCard({ item }: SurfaceCardProps) {
   const d = useData(item.data);
   const any = useAnywhere(item.data);
+  const multi = useMulti(item.data);
+  if (multi) {
+    return (
+      <button type="button" className="item-card fl-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("טיול כמה ערים", "Multi-city trip")}`}>
+        <span className="item-card-icon" aria-hidden="true">✈</span>
+        <span className="item-card-text" dir="auto">
+          <strong><bdi dir="ltr">{[multi.legs[0]!.from, ...multi.legs.map((l) => l.to)].join(" → ")}</bdi></strong>
+          <small>{multi.total !== undefined ? <>{L("סה\"כ", "Total")}: <bdi>{multi.totalIls !== undefined ? `₪${Math.round(multi.totalIls)}` : `$${Math.round(multi.total)}`}</bdi> · {L("כרטיסים נפרדים", "separate tickets")}</> : L("לחלק מהקטעים אין מחיר.", "Some legs have no price.")}</small>
+        </span>
+        <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
+      </button>
+    );
+  }
   if (any) {
     const low = any.cities[0];
     return (
@@ -314,7 +329,35 @@ export function WarningSheet({ o, d, mode, onClose }: { o: FlightOption; d: Flig
  */
 export function FlightsPanel(props: SurfacePanelProps) {
   const any = useAnywhere(props.item.data);
+  const multi = useMulti(props.item.data);
+  if (multi) return <MultiPanel {...props} data={multi} />;
   return any ? <AnywherePanel {...props} first={any} /> : <MonthPanel {...props} />;
+}
+
+/** The parsed multi-city answer of an item, or undefined. */
+function useMulti(data: string | undefined): MultiData | undefined {
+  return useMemo(() => {
+    try {
+      return parseMulti(JSON.parse(data ?? "null"));
+    } catch {
+      return undefined;
+    }
+  }, [data]);
+}
+
+/** The panel of a multi-city answer. */
+function MultiPanel({ full, onFull, data }: SurfacePanelProps & { data: MultiData }) {
+  return (
+    <div className="fl-sf">
+      <div className="artifact-bar">
+        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <strong className="grow" dir="auto">✈ {L("כמה ערים", "Multi-city")}</strong>
+        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
+        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+      </div>
+      <div className="fl-body" dir="auto"><MultiCityResultView data={data} /></div>
+    </div>
+  );
 }
 
 /** @returns "Athens" (or the code alone when the name is not known). */
