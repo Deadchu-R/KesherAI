@@ -5831,6 +5831,14 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .disk-drive { display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-height: 44px; min-width: 0; max-width: 100%; padding: var(--sp-1) var(--sp-3); }
 .disk-drive.on { border-color: var(--accent, #3a6df0); }
 .disk-drive-name, .disk-drive-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Loading / empty / error states and the in-chat compact card (max 560 px): same chips, never wider than the message. */
+.disk-drives-state { align-items: center; padding: var(--sp-2) var(--sp-3); border: 1px dashed var(--border); border-radius: var(--radius-sm); }
+.disk-drive-skeleton { width: 88px; min-height: 44px; border-radius: var(--radius-sm); background: var(--border); opacity: 0.5; animation: disk-drive-pulse 1.2s ease-in-out infinite; }
+@keyframes disk-drive-pulse { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .disk-drive-skeleton { animation: none; } }
+.disk-drive-retry { min-height: 44px; max-width: 100%; }
+.disk-drives-compact { max-width: 560px; width: 100%; box-sizing: border-box; gap: 4px; }
+.disk-drives-compact .disk-drive { min-height: 44px; padding: 2px var(--sp-2); }
 .disk-rules-import { min-width: 0; }
 .disk-skipped { margin: var(--sp-1) 0 0; padding-inline-start: 18px; display: grid; gap: 2px; }
 .disk-skipped li { min-width: 0; overflow-wrap: anywhere; }
