@@ -1,5 +1,5 @@
 import { fetchRetrying } from "@kesher/downloads";
-import { mkdir, readFile, readdir, rm, statfs, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, readdir, rm, statfs, writeFile } from "node:fs/promises";
 import { fastDownload, redact } from "./fast-download.js";
 import { execFile, spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -217,7 +217,9 @@ export async function assertInstallSpace(folders: string[], free: (path: string)
  * folder, one per release, never deleted (drive C filled up, 2026-12). The one being run cannot be deleted while it
  * runs; the next update deletes it. The `kesher-installer` folders of the other places an installer may have been
  * downloaded to before (the system temp folder before the data folder moved to another drive, or the data drive's own
- * temp, 0.6.588 and older) are emptied too, so moving the data folder never leaves an installer behind.
+ * temp, 0.6.588 and older) are emptied too, so moving the data folder never leaves an installer behind. A
+ * `kesher-installer` that is a link or junction is never emptied (it leads to files KesherAI did not make): as the
+ * download folder it is refused, as another folder it is skipped.
  *
  * @param name - The installer's file name from the release (only its last part is used).
  * @param root - The temp folder (tests give their own).
@@ -227,12 +229,14 @@ export async function assertInstallSpace(folders: string[], free: (path: string)
 export async function installerPath(name: string, root = tmpdir(), others: string[] = []): Promise<string> {
   const dir = join(root, "kesher-installer");
   const keep = basename(name);
+  const linked = (d: string) => lstat(d).then((s) => s.isSymbolicLink(), () => false);
   await mkdir(dir, { recursive: true });
+  if (await linked(dir)) throw new Error("The installer folder is a link to another place, so it is not used.");
   for (const f of await readdir(dir).catch(() => [] as string[])) {
     if (f !== keep) await rm(join(dir, f), { recursive: true, force: true }).catch(() => undefined);
   }
   for (const other of new Set(others.map((o) => resolve(o, "kesher-installer")))) {
-    if (other === resolve(dir)) continue;
+    if (other === resolve(dir) || (await linked(other))) continue;
     for (const f of await readdir(other).catch(() => [] as string[])) await rm(join(other, f), { recursive: true, force: true }).catch(() => undefined);
   }
   return join(dir, keep);

@@ -308,7 +308,10 @@ const TASK_RUN_FOLDER = /^[a-z]+-[a-z]-\d{8}-\d+(-\d+)+$/;
 export interface SweepOptions {
   /** Whether a task still uses this folder (running, waiting, needing approval): never touched. */
   isBusy?: (path: string) => boolean;
-  /** Whether this folder's task is closed (merged, skipped, declined, or gone from the list): removed without the day's wait. */
+  /**
+   * Whether this folder's task is closed (merged, skipped, declined, or gone from the list): removed without the day's wait.
+   * A pool slot's name holds no task, so it is asked with the branch the slot is on.
+   */
   isClosed?: (path: string) => boolean;
   /** The time (ms). */
   now?: number;
@@ -316,7 +319,7 @@ export interface SweepOptions {
   minAgeMs?: number;
   /** How long an idle worktree keeps its packages (node_modules, rebuilt at the next run); default 1 day. */
   depsAfterMs?: number;
-  /** At most this many idle folders keep their packages, the newest; older ones lose them first. Default 20. */
+  /** At most this many idle folders keep their packages, the newest; older ones lose them first. Default 5. */
   maxWithDeps?: number;
   /** Below this much free space (GB) on the worktrees drive every idle folder loses its packages at once. Default 50. */
   minFreeGB?: number;
@@ -537,7 +540,8 @@ export async function dropDeps(path: string, onError?: (path: string, error: str
  * - Removals cut off earlier are finished first; each removal is reported at once.
  * - The packages (node_modules) of an idle worktree go after a day, and beyond the newest `maxWithDeps` at once, and
  *   all of them when the drive has under `minFreeGB` free; its work (commits, files) stays.
- * - The build output (Rust `target`, `dist`, …) of a finished task's folder goes at once ({@link dropOutputs}).
+ * - The build output (Rust `target`, `dist`, …) of a finished task's folder goes at once ({@link dropOutputs}), also in
+ *   a pool slot still on a closed task's branch.
  * Then `git worktree prune`.
  *
  * @param repo - The repo root.
@@ -626,7 +630,7 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
   }
   // Packages of idle folders: after a day, beyond the newest few, or all when the drive runs low.
   const depsAfter = o.depsAfterMs ?? 24 * 3600_000;
-  const keep = o.maxWithDeps ?? 20;
+  const keep = o.maxWithDeps ?? 5;
   const minFree = (o.minFreeGB ?? 50) * 1024 ** 3;
   for (const root of roots) {
     const free = await freeOf(root);
@@ -636,9 +640,16 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
     for (const d of await readdir(root).catch(() => [])) {
       const path = join(root, d);
       // Pool slots keep their packages (that is what makes the next start quick) unless the drive runs low.
+      const pool = POOL_FOLDER.test(d);
       // Only a task run's folder (`<lane>-<task id>-<try>`): a code chat's worktree may be in use without a task knowing.
-      if (!TASK_RUN_FOLDER.test(d) && !(low && d.startsWith("pool-"))) continue;
+      if (!TASK_RUN_FOLDER.test(d) && !pool) continue;
       if (inUse(path)) continue;
+      // With room, a slot loses only the build output a closed task left in it (a given-back slot is detached and clean).
+      if (pool && !low) {
+        const branch = existsSync(join(path, ".git")) ? (await git(path, ["branch", "--show-current"]).catch(() => "")).trim() : "";
+        if (branch && o.isClosed?.(branch) && (await dropOutputs(path, git, o.onFail))) done({ path, outputs: true });
+        continue;
+      }
       // Build output goes at once: it is the big part (a Rust target is many GB) and the next build makes it again.
       if (await dropOutputs(path, git, o.onFail)) done({ path, outputs: true });
       if (!existsSync(join(path, "node_modules"))) continue;

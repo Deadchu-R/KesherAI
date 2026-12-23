@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -83,6 +83,52 @@ test("with room, a finished task folder loses its build output at once and keeps
     await writeFile(join(finished.path, "keep.ts"), "x\n");
     await sweepWorktrees(repo, git, { freeBytes: async () => 500 * GB });
     assert.deepEqual(built(finished.path), ["node_modules"]);
+  } finally {
+    setWorktreesRoot(undefined);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("with room, a pool slot loses its build output only when its branch's task is closed and it is not in use", async () => {
+  const { root, repo } = await project();
+  setWorktreesRoot(join(root, "worktrees"));
+  try {
+    const slot = async (n: number, task: string) => {
+      const w = await createSessionWorktree(repo, `pool-codex-${n}`, git, { branch: `codex/${task}-fix` });
+      await build(w.path);
+      await writeFile(join(w.path, "new-work.ts"), "not committed\n");
+      return w;
+    };
+    const closed = await slot(1, "r-20261223-2");
+    const open = await slot(2, "r-20261223-3");
+    const busy = await slot(3, "r-20261223-4");
+    const isClosed = (p: string) => /r-20261223-(2|4)-/.test(p);
+    await sweepWorktrees(repo, git, { isClosed, isBusy: (p) => p === busy.path || p.endsWith("pool-codex-3"), freeBytes: async () => 500 * GB });
+    assert.deepEqual(built(closed.path), ["node_modules"], "closed: build output goes, packages stay");
+    assert.equal(existsSync(join(closed.path, "new-work.ts")), true, "uncommitted work stays");
+    assert.equal(built(open.path).length, 4, "an open task's slot keeps everything");
+    assert.equal(built(busy.path).length, 4, "a slot in use keeps everything");
+  } finally {
+    setWorktreesRoot(undefined);
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("by default only the newest 5 idle folders keep their packages", async () => {
+  const { root, repo } = await project();
+  setWorktreesRoot(join(root, "worktrees"));
+  try {
+    const made: string[] = [];
+    for (let n = 1; n <= 7; n++) {
+      const w = await createSessionWorktree(repo, `codex-r-20261223-${n}-1`, git);
+      await build(w.path);
+      await writeFile(join(w.path, "keep.ts"), "x\n");
+      const at = new Date(Date.now() - (8 - n) * 60_000);
+      await utimes(w.path, at, at);
+      made.push(w.path);
+    }
+    await sweepWorktrees(repo, git, { freeBytes: async () => 500 * GB });
+    assert.deepEqual(made.map((p) => existsSync(join(p, "node_modules"))), [false, false, true, true, true, true, true]);
   } finally {
     setWorktreesRoot(undefined);
     await rm(root, { recursive: true, force: true });

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assertInstallSpace, installerPath, installerPathAny, installSpaceError, isServerTrouble, MIN_INSTALL_FREE } from "./updates.js";
@@ -70,6 +70,23 @@ test("installerPath on the data drive: older installers in the system temp and t
     assert.deepEqual(await readdir(sys), ["kesher-installer", "someone-elses.exe"]);
     // A folder that was never made is no error.
     await installerPath("x.exe", join(data, "installers"), [join(base, "missing")]);
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+});
+
+test("installerPath never empties a linked installer folder: refused as the target, skipped elsewhere", async () => {
+  const base = await mkdtemp(join(tmpdir(), "kesher-inst-test-"));
+  try {
+    const mine = join(base, "mine");
+    await mkdir(mine);
+    await writeFile(join(mine, "photo.jpg"), "not ours");
+    const linked = join(base, "linked");
+    await mkdir(linked);
+    await symlink(mine, join(linked, "kesher-installer"), "junction");
+    await assert.rejects(installerPath("KesherAI-Setup-0.6.2.exe", linked), /is a link/);
+    await installerPath("KesherAI-Setup-0.6.2.exe", join(base, "temp"), [linked]);
+    assert.deepEqual(await readdir(mine), ["photo.jpg"]);
   } finally {
     await rm(base, { recursive: true, force: true });
   }
