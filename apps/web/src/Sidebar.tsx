@@ -220,6 +220,7 @@ function ConversationLink({ c, active }: { c: ConversationSummary; active: boole
 }
 
 const TESTS_OPEN_KEY = "kesher.side.testsOpen";
+const RUNS_SHOWN_KEY = "kesher.side.showRuns";
 
 /**
  * The sidebar's closed "Tests" section (Roee, 29.11): test chats (core test-chats.ts) stay out of the lists above and
@@ -276,6 +277,56 @@ function TestChatsSection({ chats, activeId }: { chats: ConversationSummary[]; a
         )}
       </div>
       {shown && <WindowedRows items={chats} keep={(c) => c.id === activeId} moreClassName="side-more" render={(c) => <ConversationLink key={c.id} c={c} active={c.id === activeId} />} />}
+    </div>
+  );
+}
+
+/**
+ * "Show task runs": the chats that task runs made (core runs.ts) are left out of the lists; this switch reads them
+ * (`?runs=1`) and lists them below. On or off is kept per device. No model turn.
+ *
+ * @param props.activeId - The open chat.
+ * @param props.library - The sidebar's chat list; the runs are read again when it changes (rename, delete, new run).
+ */
+function TaskRunsSection({ activeId, library }: { activeId: string; library: ConversationSummary[] }) {
+  const he = getLocale() === "he";
+  const [shown, setShown] = useState(() => {
+    try {
+      return localStorage.getItem(RUNS_SHOWN_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [runs, setRuns] = useState<ConversationSummary[] | null>(null);
+  useEffect(() => {
+    if (!shown) return;
+    let live = true;
+    api<ConversationSummary[]>("/api/conversations?runs=1").then(
+      (all) => live && setRuns(splitArchived(all.filter((c) => c.run)).active),
+      (e: Error) => live && toast(e.message),
+    );
+    return () => {
+      live = false;
+    };
+  }, [shown, library]);
+  const toggle = () => {
+    setShown(!shown);
+    try {
+      localStorage.setItem(RUNS_SHOWN_KEY, shown ? "0" : "1");
+    } catch {
+      // Private mode or a full storage: the switch still works, only not remembered.
+    }
+  };
+  return (
+    <div className="side-tests">
+      <div className="section-head side-tests-head">
+        <button type="button" className="side-tests-toggle" aria-expanded={shown} onClick={toggle}>
+          <span aria-hidden="true">{shown ? "▾" : "▸"}</span> {shown ? (he ? "הסתרת ריצות משימות" : "Hide task runs") : he ? "הצגת ריצות משימות" : "Show task runs"}
+          {shown && runs && <span className="count-badge">{runs.length}</span>}
+        </button>
+      </div>
+      {shown && runs?.length === 0 && <p className="muted" style={{ padding: "0 12px" }}>{he ? "אין ריצות משימות." : "No task runs."}</p>}
+      {shown && runs && <WindowedRows items={runs} keep={(c) => c.id === activeId} moreClassName="side-more" render={(c) => <ConversationLink key={c.id} c={c} active={c.id === activeId} />} />}
     </div>
   );
 }
@@ -611,6 +662,7 @@ export function Sidebar({ hash, online, open: menuOpen, onLocale }: { hash: stri
           </details>
         )}
         {tests.length > 0 && <TestChatsSection chats={tests} activeId={activeId} />}
+        <TaskRunsSection activeId={activeId} library={conversations} />
         {archived.length > 0 && (
           <a className="nav-link side-archived muted" href="#/archived" aria-current={hash === "#/archived" ? "page" : undefined}>
             🗄 {getLocale() === "he" ? `צ'אטים בארכיון (${archived.length})` : `Archived chats (${archived.length})`}
