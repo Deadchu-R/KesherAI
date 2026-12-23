@@ -1349,7 +1349,7 @@ Ideas only (licence not checked; COMPETITORS "cookout"). Rules for every item: w
 - ⬜ Live avatar instead of the camera in video calls, with a warning to the user not built
 - ⬜ Approvals from a Wear OS watch not built → moved up to 0b/0c (30.11)
 - ⬜ Paid models fully supported for other users (not needed for himself) not built
-- 🟨 (22.12, not released: the calculator part, chat tool `calculate`: exact fractions and big numbers, `packages/shared/src/exact-math.ts`, core `calculate-tool.ts`; left: Python/SymPy for algebra, needs a download) Exact math tool in the chat (Roee 15.12: far but relevant): a calculator plus sandboxed Python/SymPy that the model calls for exact answers instead of guessing; works with any provider, no GPU. When built it belongs to 3 – Tools in the chat (reachable from the chat).
+- 🟨 (22.12, not released: the calculator part, chat tool `calculate`: exact fractions and big numbers, `packages/shared/src/exact-math.ts`, core `calculate-tool.ts`; 23.12: the same tool solves equations with one unknown up to x^2 exactly, no download, no live check yet; left: Python/SymPy for the rest of algebra, needs a download) Exact math tool in the chat (Roee 15.12: far but relevant): a calculator plus sandboxed Python/SymPy that the model calls for exact answers instead of guessing; works with any provider, no GPU. When built it belongs to 3 – Tools in the chat (reachable from the chat).
 - ⬜ Research a small math model vs the current Qwen3.5-9B for step-by-step explanations (for 14 – Study): adopt only if clearly better; optional download, never bundled (side-app rule). Not researched.
 
 ### Roee's answers for the night of 2026-11-20 (22:46)

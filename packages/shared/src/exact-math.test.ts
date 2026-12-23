@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { calculate } from "./exact-math.js";
+import { calculate, solve } from "./exact-math.js";
 
 const exact = (s: string) => calculate(s).exact;
 
@@ -46,4 +46,32 @@ test("calculate refuses what it cannot do", () => {
 test("calculate reduces long fractions without overflowing, and refuses longer ones quickly", () => {
   assert.ok(calculate("2^9999/3^6300").exact.includes("/"));
   assert.throws(() => calculate("2^49999/3^31000"), /too large/);
+});
+
+test("solve finds exact roots of equations up to x^2", () => {
+  const roots = (s: string) => solve(s).roots.map((r) => r.exact);
+  assert.deepEqual(roots("2x + 3 = 7"), ["2"]);
+  assert.deepEqual(roots("3(y - 1) = y/2"), ["6/5"]);
+  assert.deepEqual(roots("x^2 - 5x + 6 = 0"), ["2", "3"]);
+  assert.deepEqual(roots("x² = 4x - 4"), ["2"]);
+  assert.deepEqual(roots("-x^2 + x + 1 = 0"), ["(1 - sqrt(5))/2", "(1 + sqrt(5))/2"]);
+  assert.deepEqual(roots("x^2 = 2"), ["-sqrt(2)", "sqrt(2)"]);
+  assert.deepEqual(roots("4x^2 = 3"), ["-sqrt(3)/2", "sqrt(3)/2"]);
+  assert.deepEqual(roots("x^2 - 4x - 4 = 0"), ["2 - 2*sqrt(2)", "2 + 2*sqrt(2)"]);
+  assert.equal(solve("x^2 - x - 1 = 0").roots[1]!.decimal.slice(0, 12), "1.6180339887");
+  assert.deepEqual(roots("x^2 + 1 = 0"), []);
+  assert.deepEqual(solve("x + 1 = x"), { unknown: "x", roots: [], all: false });
+  assert.equal(solve("2x = x + x").all, true);
+});
+
+test("solve refuses what it cannot do", () => {
+  assert.throws(() => solve("x^3 = 1"), /up to x\^2/);
+  assert.throws(() => solve("x*x*x = 1"), /up to x\^2/);
+  assert.throws(() => solve("x + y = 1"), /one unknown/);
+  assert.throws(() => solve("1 = 1"), /one unknown/);
+  assert.throws(() => solve("1/x = 2"), /inside a divisor/);
+  assert.throws(() => solve("2^x = 8"), /inside an exponent/);
+  assert.throws(() => solve("sqrt(x) = 2"), /inside sqrt/);
+  assert.throws(() => solve("x = sqrt(2)"), /not exact/);
+  assert.throws(() => solve("x = 1 = 2"), /one "="/);
 });
