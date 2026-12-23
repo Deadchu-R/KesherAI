@@ -1,0 +1,84 @@
+{
+  "boards": [
+    {
+      "id": "AlreadyBuiltHe",
+      "title": "שורות המשימות: כפתור \"כבר נבנה\" וצ'יפ הסטטוס \"✓ כבר נבנה\"",
+      "titleEn": "Task rows: the \"Already built\" button and the \"✓ Already built\" status chip",
+      "route": "#/task-inbox",
+      "locale": "he",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 1200
+      },
+      "mocks": [],
+      "steps": [
+        {
+          "wait": ".page"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    },
+    {
+      "id": "AlreadyBuiltEn",
+      "title": "שורות המשימות באנגלית: כפתור \"Already built\" וצ'יפ \"✓ Already built\"",
+      "titleEn": "Task rows in English: the \"Already built\" button and the \"✓ Already built\" chip",
+      "route": "#/task-inbox",
+      "locale": "en",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 1200
+      },
+      "mocks": [],
+      "steps": [
+        {
+          "wait": ".page"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    }
+  ],
+  "mocks": [
+    {
+      "url": "**/api/task-inbox/tasks",
+      "json": {
+        "items": [
+          {
+            "id": "t-0713",
+            "title": "כפתור \"כבר נבנה\" וצ'יפ הסטטוס",
+            "goal": "כפתור \"כבר נבנה\" וצ'יפ הסטטוס",
+            "status": "waiting",
+            "runBy": "local",
+            "branch": "lo/t-0713",
+            "alreadyBuilt": true
+          },
+          {
+            "id": "t-0714",
+            "title": "משימה שעדיין לא נבנתה",
+            "goal": "משימה שעדיין לא נבנתה",
+            "status": "waiting",
+            "runBy": "local",
+            "branch": "lo/t-0714"
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/task-inbox/work-list",
+      "json": {
+        "items": []
+      }
+    }
+  ]
+}
