@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { copyFile, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import type { GodotBridge } from "../godot-bridge.js";
-import { sendFromKesherd, type KesherdRead } from "../kesherd-port.js";
+import { sendFromKesherd, type KesherdRead, type KesherdSend } from "../kesherd-port.js";
 import { readTscn, writeTscn, type TscnChange, type TscnNode } from "../tscn.js";
 
 /**
@@ -144,8 +144,9 @@ export async function godotAssetOf(project: unknown, path: unknown): Promise<{ t
  * @param g - The Godot bridge (to know whether the editor is open).
  * @param checkpoints - Keeps the files before a write.
  * @param kesherd - kesherd's answer of a read, when it is on.
+ * @param kesherdFile - Sends a file from kesherd, when it is on.
  */
-export async function godotSceneRoutes(app: FastifyInstance, g: GodotBridge, checkpoints?: GameCheckpoints, kesherd?: KesherdRead): Promise<void> {
+export async function godotSceneRoutes(app: FastifyInstance, g: GodotBridge, checkpoints?: GameCheckpoints, kesherd?: KesherdRead, kesherdFile?: KesherdSend): Promise<void> {
   app.get<{ Querystring: { project?: string } }>("/api/godot/scenes", async (req, reply) => {
     try {
       return (await sendFromKesherd(kesherd, req.url, reply)) ?? { scenes: await godotScenes(req.query.project) };
@@ -156,7 +157,7 @@ export async function godotSceneRoutes(app: FastifyInstance, g: GodotBridge, che
 
   app.get<{ Querystring: { project?: string; scene?: string } }>("/api/godot/scene", async (req, reply) => {
     try {
-      return await godotSceneOf(req.query.project, req.query.scene);
+      return (await sendFromKesherd(kesherd, req.url, reply)) ?? (await godotSceneOf(req.query.project, req.query.scene));
     } catch (e) {
       return reply.code((e as { statusCode?: number }).statusCode ?? 500).send({ error: (e as Error).message });
     }
@@ -165,6 +166,7 @@ export async function godotSceneRoutes(app: FastifyInstance, g: GodotBridge, che
   // A model file the scene uses (res://….glb / .gltf), or a 2D sprite's picture, for the stand-in to show its real shape.
   app.get<{ Querystring: { project?: string; path?: string } }>("/api/godot/asset", async (req, reply) => {
     try {
+      if (await kesherdFile?.(req.url, reply)) return reply;
       const a = await godotAssetOf(req.query.project, req.query.path);
       // Sent as bytes (never as a page): an .svg is not run here, the stand-in draws it as a picture.
       return reply.type(a.type).header("content-disposition", "attachment").send(a.bytes);

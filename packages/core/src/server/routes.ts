@@ -346,7 +346,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
     });
   }
   // A Godot scene without Godot: read it, and write the moves made in KesherAI back into its .tscn.
-  await godotSceneRoutes(app, services.godot, services.gameCheckpoints, (url) => askKesherdFor(url, services));
+  await godotSceneRoutes(app, services.godot, services.gameCheckpoints, (url) => askKesherdFor(url, services), kesherdSender(services));
   await unitySceneRoutes(app, services.gameCheckpoints, (url) => askKesherdFor(url, services), kesherdSender(services));
   await unrealLevelRoutes(app, services.unreal);
   // The editors' "Open from project": a found Unity/Unreal project's assets opened in the editors, saved back with approval.

@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import Fastify from "fastify";
 import { askKesherdBytes, askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
+import { godotSceneRoutes } from "./routes/godot-scene.js";
 import { unitySceneRoutes } from "./routes/unity-scene.js";
 
 const TOKEN = "test-token-0123456789";
@@ -77,6 +78,50 @@ async function setup(t: TestContext) {
   const left = async (url: string, headers: Record<string, string> = {}) => assert.equal(await askKesherdRoute(url, dir, options, headers), undefined, url);
   return { dir, app, same, sameBytes, left, target: options.target };
 }
+
+test("Godot: a scene and its files equal the app's", { skip }, async (t) => {
+  const { dir, app, same, sameBytes, left } = await setup(t);
+  const main = [
+    '[gd_scene load_steps=9 format=3 uid="uid://a"]',
+    '[ext_resource type="Script" path="res://door.gd" id="1_s"]',
+    '[ext_resource type="Texture2D" path="res://art/p.PNG" id="2_t"]',
+    '[ext_resource type="PackedScene" path="res://door.tscn" id="3_d"]',
+    '[ext_resource type="PackedScene" path="res://m/chair.glb" id="4_m"]',
+    '[ext_resource type="PackedScene" path="res://missing.tscn" id="5_x"]',
+    '[sub_resource type="BoxMesh" id="Box"]',
+    "size = Vector3(2, 0.5, 1e-3)",
+    '[sub_resource type="CylinderMesh" id="Cyl"]',
+    "top_radius = 0.25",
+    '[sub_resource type="CircleShape2D" id="Circle"]',
+    '[node name="Main" type="Node3D" unique_id=123]',
+    'script = ExtResource("1_s")',
+    '[node name="חדר" type="MeshInstance3D" parent="."]',
+    "transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0, 3)",
+    'mesh = SubResource("Box")',
+    '[node name="Pipe" type="MeshInstance3D" parent="."]',
+    'mesh = SubResource("Cyl")',
+    '[node name="Door" parent="." instance=ExtResource("3_d")]',
+    "position = Vector2(4, -0.0)",
+    "rotation = -1.5707963",
+    "scale = Vector2(2)",
+    '[node name="Chair" parent="." instance=ExtResource("4_m")]',
+    '[node name="Gone" parent="." instance=ExtResource("5_x")]',
+    '[node name="Sprite" type="Sprite2D" parent="Door"]',
+    'texture = ExtResource("2_t")',
+    'shape = SubResource("Circle")',
+  ].join("\r\n");
+  const door = ['[gd_scene format=3]', '[sub_resource type="SphereMesh" id="S"]', '[node name="Root" type="MeshInstance3D"]', 'mesh = SubResource("S")', '[node name="Knob" parent="."]', '[node name="Again" parent="Knob" instance=ExtResource("self")]', ""].join("\n");
+  await files(dir, { "game/project.godot": "", "game/main.tscn": main, "game/door.tscn": door, "game/old.tscn": "[gd_scene format=2]\n", "game/m/chair.glb": "glTF\u0000\u0001", "game/m/a.gltf": "{}", "game/art/p.svg": "<svg/>" });
+  await godotSceneRoutes(app, {} as never);
+  const game = `project=${encodeURIComponent(join(dir, "game"))}`;
+  await same(`/api/godot/scene?${game}&scene=${encodeURIComponent("res://main.tscn")}`);
+  await same(`/api/godot/scene?${game}&scene=door.tscn`);
+  for (const path of ["res://m/chair.glb", "m/a.gltf", "res://art/p.svg"]) await sameBytes(`/api/godot/asset?${game}&path=${encodeURIComponent(path)}`);
+  await left(`/api/godot/scene?${game}&scene=old.tscn`);
+  await left(`/api/godot/scene?${game}&scene=none.tscn`);
+  await left(`/api/godot/asset?${game}&path=main.tscn`);
+  await left(`/api/godot/asset?${game}&path=${encodeURIComponent("../secret.png")}`);
+});
 
 test("Unity: an asset equals the app's", { skip }, async (t) => {
   const { dir, app, sameBytes, left } = await setup(t);
