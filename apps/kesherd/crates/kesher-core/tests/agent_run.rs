@@ -1,0 +1,140 @@
+//! agent/run.rs and agent/execute.rs against what the TypeScript's session does with a scripted model
+//! (tools/identity/fixtures/agent-run.ts). Usage events are not ported; approval and question ids are renamed.
+
+mod golden;
+
+use std::collections::VecDeque;
+use std::sync::atomic::AtomicBool;
+
+use kesher_core::agent::api::*;
+use kesher_core::agent::execute::{Asker, CallInfo, Chat, Mode};
+use kesher_core::agent::run::{run, Limits};
+use kesher_core::json::{Value, Wire};
+
+struct Scripted {
+    replies: VecDeque<Value>,
+    asked: Vec<usize>,
+}
+
+impl ModelTurn for Scripted {
+    fn turn(&mut self, request: &ModelRequest, _stop: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<ModelReply, String> {
+        self.asked.push(request.messages.len());
+        match self.replies.pop_front() {
+            Some(Value::Str(error)) => Err(error[1..].to_string()),
+            Some(reply) => {
+                let reply = ModelReply::from_value(&reply).unwrap();
+                if !reply.text.is_empty() {
+                    on_text(&reply.text);
+                }
+                Ok(reply)
+            }
+            None => panic!("no reply left"),
+        }
+    }
+}
+
+const TOOLS: [&str; 4] = ["peek", "poke", "boom", "build_executable"];
+
+struct Tools;
+
+impl ToolRunner for Tools {
+    fn specs(&self) -> Vec<ToolSpec> {
+        TOOLS.iter().map(|n| ToolSpec { name: n.to_string(), description: n.to_string(), input_schema: Value::parse(r#"{"type":"object"}"#).unwrap(), defer_loading: None }).collect()
+    }
+    fn run(&mut self, call: &ToolCall, _stop: &AtomicBool) -> Result<ToolOutput, String> {
+        if call.name == "boom" {
+            return Err("it failed: no such file".to_string());
+        }
+        let path = call.arguments.get("path").and_then(Value::as_str).unwrap_or("?");
+        Ok(ToolOutput::from_value(&Value::Obj(vec![("output".into(), Value::text(format!("{} ran on {path}", call.name)))])).unwrap())
+    }
+}
+
+struct User {
+    decisions: VecDeque<String>,
+    answers: VecDeque<String>,
+}
+
+impl Asker for User {
+    fn info(&self, call: &ToolCall) -> Option<CallInfo> {
+        let risk = match call.name.as_str() {
+            "peek" | "boom" => "read",
+            "poke" => "write",
+            "build_executable" => "safe",
+            _ => return None,
+        };
+        Some(CallInfo { risk: risk.to_string(), ..CallInfo::default() })
+    }
+    fn approve(&mut self, _request: &Event) -> (String, String) {
+        (self.decisions.pop_front().unwrap(), String::new())
+    }
+    fn answer(&mut self, _question: &Event) -> String {
+        self.answers.pop_front().unwrap()
+    }
+}
+
+#[derive(Default)]
+struct Sink(Vec<Event>);
+
+impl EventSink for Sink {
+    fn push(&mut self, event: Event, _persist: bool) {
+        self.0.push(event);
+    }
+}
+
+/// An event without what differs by nature.
+fn plain(event: &Value) -> Value {
+    let Value::Obj(members) = event else { panic!("not an object") };
+    let keep = |(k, v): &(String, Value)| match k.as_str() {
+        "seq" | "at" => None,
+        "requestId" | "questionId" => Some((k.clone(), Value::text("id"))),
+        _ => Some((k.clone(), v.clone())),
+    };
+    Value::Obj(members.iter().filter_map(keep).collect())
+}
+
+fn list(v: Option<&Value>) -> Vec<Value> {
+    match v {
+        Some(Value::Arr(a)) => a.clone(),
+        _ => vec![],
+    }
+}
+
+#[test]
+fn same_as_typescript() {
+    let strings = |v: Option<&Value>| list(v).iter().map(|s| s.as_str().unwrap().to_string()).collect();
+    for (line, case) in golden::cases("agent-run") {
+        let (input, out) = (case.get("in").unwrap(), case.get("out").unwrap());
+        let name = input.get("name").and_then(Value::as_str).unwrap().to_string();
+        let mode = match input.get("mode").and_then(Value::as_str).unwrap() {
+            "plan" => Mode::Plan,
+            "auto" => Mode::Auto,
+            _ => Mode::Ask,
+        };
+        let text = input.get("text").and_then(Value::as_str).unwrap();
+        let mut model = Scripted { replies: list(input.get("replies")).into(), asked: vec![] };
+        let mut tools = Tools;
+        let mut person = User { decisions: strings(input.get("decisions")), answers: strings(input.get("answers")) };
+        let mut sink = Sink::default();
+        let now = || "2026-01-01T00:00:00.000Z".to_string();
+        let messages = {
+            let mut chat = Chat::new(mode, &mut tools, &mut person, &mut sink, &now);
+            chat.messages.push(AgentMessage { role: Role::User, content: text.to_string(), tool_calls: None, tool_call_id: None, tool_name: None, images: None, original: None });
+            chat.push("user", vec![("text", Value::text(text))], true);
+            let limits = Limits { max_steps: input.get("maxSteps").and_then(Value::as_f64).map_or(60, |n| n as usize), ..Limits::default() };
+            run(&mut chat, &mut model, &TOOLS, limits, &mut Vec::new, &AtomicBool::new(false));
+            chat.messages
+        };
+        let told: Vec<Value> = sink.0.iter().map(|e| plain(&e.to_value())).collect();
+        let wanted: Vec<Value> = list(out.get("events")).iter().filter(|e| e.get("type").and_then(Value::as_str) != Some("usage")).map(plain).collect();
+        for (i, (a, b)) in told.iter().zip(&wanted).enumerate() {
+            assert_eq!(a.write(), b.write(), "{name}: event {i}");
+        }
+        assert_eq!(told.len(), wanted.len(), "{name}: events");
+        let got: Vec<String> = messages.iter().map(|m| m.to_value().write()).collect();
+        let want: Vec<String> = list(out.get("messages")).iter().map(|m| AgentMessage::from_value(m).unwrap().to_value().write()).collect();
+        assert_eq!(got, want, "{name}: messages of {line}");
+        let asked: Vec<Value> = model.asked.iter().map(|n| Value::number((*n + 1) as f64)).collect(); // the TypeScript counts its system message
+        assert_eq!(asked, list(out.get("asked")), "{name}: requests");
+    }
+}
