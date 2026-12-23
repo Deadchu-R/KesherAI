@@ -66,6 +66,38 @@ fn answer(function: &str, i: &Value) -> Value {
                 Err(why) => Value::Str(refusal_text("m.gguf", kind, why)),
             }
         }
+        "status" => {
+            let owned = |k: &str| text(k).map(str::to_string);
+            let count = |k: &str| num(k).map(|n| n as u64);
+            let part = |k: &str, m: &str| i.get(k).and_then(|v| v.get(m)).and_then(Value::as_str).expect("member").to_string();
+            let e = EngineState {
+                installed: flag("installed"),
+                binary_path: Some("/bin/llama-server".into()),
+                version: owned("version"),
+                has_process: i.get("process").is_some(),
+                running: text("process") == Some("running"),
+                model_path: owned("modelPath"),
+                loaded_for: i.get("loadedFor").cloned(),
+                last_refusal: i.get("lastRefusal").map(|v| (v.get("at").and_then(Value::as_f64).expect("at"), part("lastRefusal", "text"))),
+                job: i.get("job").map(|_| (part("job", "phase"), part("job", "message"))),
+                gpus: owned("gpus").unwrap_or_default(),
+                kv_auto_why: owned("kvAutoWhy").unwrap_or_default(),
+                parallel: count("parallel").unwrap_or(1),
+                running_parallel: count("runningParallel").unwrap_or(0),
+                prompt_tps: num("promptTps"),
+                slot_tokens: count("slotTokens"),
+                arg_slot_tokens: count("argSlotTokens"),
+                mtp_draft: count("mtpDraft"),
+                lookup: switch("lookup"),
+                ram_cache: switch("ramCache"),
+                kind_slots: flag("kindSlots"),
+            };
+            let mut log = ServerLog::default();
+            for line in i.get("lines").and_then(Vec::<String>::from_value).expect("lines") {
+                log.note(&line);
+            }
+            status_value(&e, &log.lines)
+        }
         other => panic!("unknown function {other}"),
     }
 }
@@ -99,4 +131,32 @@ fn the_log_is_read_as_it_arrives() {
     assert_eq!((log.lines.len(), log.lines[0].as_str()), (LOG_LINES, "0"));
     assert_eq!(ended_line(Some(0), None, Some("x")), "KesherAI: llama-server ended (exit code 0).");
     assert_eq!(ended_line(None, Some("SIGTERM"), Some("unused")), "KesherAI: llama-server ended (stopped: unused).");
+}
+
+#[test]
+fn the_health_and_the_slot_size_are_asked_of_the_server() {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a port");
+    let port = listener.local_addr().expect("an address").port();
+    let server = std::thread::spawn(move || {
+        let answers = [("200 OK", ""), ("503 Busy", ""), ("200 OK", r#"{"default_generation_settings":{"n_ctx":49152}}"#)];
+        answers.map(|(status, body)| {
+            let (mut stream, _) = listener.accept().expect("a call");
+            let mut head = Vec::new();
+            let mut piece = [0; 512];
+            while !head.windows(4).any(|w| w == b"\r\n\r\n") {
+                let n = stream.read(&mut piece).expect("a request");
+                assert!(n > 0, "a whole head");
+                head.extend_from_slice(&piece[..n]);
+            }
+            write!(stream, "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).expect("an answer");
+            String::from_utf8(head).expect("text")
+        })
+    });
+    assert!(healthy(port));
+    assert!(!healthy(port));
+    assert_eq!(slot_from_props(port, "k"), Some(49152));
+    let seen = server.join().expect("the server");
+    assert!(seen[0].starts_with("GET /health HTTP/1.1\r\n"));
+    assert!(seen[2].starts_with("GET /props HTTP/1.1\r\n") && seen[2].contains("\r\nauthorization: Bearer k\r\n"));
 }

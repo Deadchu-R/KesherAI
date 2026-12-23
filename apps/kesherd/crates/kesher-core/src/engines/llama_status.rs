@@ -1,6 +1,11 @@
 //! What llama-server's log says (K125), as `slotFromLog` and `promptSpeed` of packages/core/src/llamacpp.ts read it:
-//! change them together. `tests/engine_llama.rs` replays what the TypeScript writes. The install's status and the
-//! errors of the download and install are not ported; the health and `/props` requests are the caller's.
+//! change them together. `tests/engine_llama.rs` replays what the TypeScript writes. Also `status()`, the health and
+//! `/props` requests and the engine's own error lines. The errors of the download and install stay in TypeScript.
+
+use std::time::Duration;
+
+use crate::json::Value;
+use crate::net::loopback::{Limits, Loopback};
 
 /// The number right after `prefix`, the first time one follows it.
 fn number_after(line: &str, prefix: &str) -> Option<(usize, u64)> {
@@ -75,6 +80,13 @@ impl ServerLog {
         self.lines.drain(..over);
     }
 
+    /// A line of KesherAI's own in the engine log.
+    pub fn note(&mut self, line: &str) {
+        self.lines.push(format!("KesherAI: {line}"));
+        let over = self.lines.len().saturating_sub(400);
+        self.lines.drain(..over);
+    }
+
     /// Whether the slot's own line said the context (else `/props` is asked).
     pub fn has_slot_line(&self) -> bool {
         self.from_slot_line
@@ -111,4 +123,115 @@ pub fn ended_line(code: Option<i32>, signal: Option<&str>, stop_reason: Option<&
         (None, code) => format!("exit code {}", code.map_or_else(|| "null".to_string(), |c| c.to_string())),
     };
     format!("KesherAI: llama-server ended ({why}).")
+}
+
+/// The refusals before a server starts.
+pub const NOT_INSTALLED: &str = "The llama.cpp engine is not installed yet. Install it from the Models screen.";
+/// The note when the server is started again without the speed features.
+pub const SPEED_REFUSED_NOTE: &str = "the engine refused a speed feature, starting without them.";
+
+/// What the engine knows about itself; `status()`'s input. Absent and empty are the same for the texts.
+#[derive(Debug, Clone, Default)]
+pub struct EngineState {
+    /// The program is set and exists on disk.
+    pub installed: bool,
+    pub binary_path: Option<String>,
+    pub version: Option<String>,
+    /// A server process is held; `running` says it has not exited.
+    pub has_process: bool,
+    pub running: bool,
+    pub model_path: Option<String>,
+    /// Why the model is loaded, as the app wrote it.
+    pub loaded_for: Option<Value>,
+    /// The last refusal of the load rule: when (ms) and the line.
+    pub last_refusal: Option<(f64, String)>,
+    /// What the engine is busy with: phase and message.
+    pub job: Option<(String, String)>,
+    pub gpus: String,
+    pub kv_auto_why: String,
+    pub parallel: u64,
+    pub running_parallel: u64,
+    pub prompt_tps: Option<f64>,
+    /// The context a slot got: as the log or `/props` said, and by the arguments.
+    pub slot_tokens: Option<u64>,
+    pub arg_slot_tokens: Option<u64>,
+    pub mtp_draft: Option<u64>,
+    pub lookup: Option<bool>,
+    pub ram_cache: Option<bool>,
+    pub kind_slots: bool,
+}
+
+/// `EngineStatus` as llamacpp.ts's `status()` writes it, member for member; `log` is the server's last lines.
+pub fn status_value(e: &EngineState, log: &[String]) -> Value {
+    let text = |s: &str| Value::Str(s.to_string());
+    let count = |n: u64| Value::number(n as f64);
+    let mut out: Vec<(String, Value)> = Vec::new();
+    let mut put = |key: &str, value: Value| out.push((key.to_string(), value));
+    put("installed", Value::Bool(e.installed));
+    if let Some((at, line)) = &e.last_refusal {
+        put("lastRefusal", Value::Obj(vec![("at".into(), Value::number(*at)), ("text".into(), text(line))]));
+    }
+    if let Some(v) = e.version.as_deref().filter(|v| !v.is_empty()) {
+        put("version", text(v));
+    }
+    if let Some(path) = e.binary_path.as_deref().filter(|_| e.installed) {
+        put("binaryPath", text(path));
+    }
+    put("running", Value::Bool(e.has_process && e.running));
+    if let Some(path) = e.model_path.as_deref().filter(|p| !p.is_empty()) {
+        put("modelPath", text(path));
+        if let Some(why) = &e.loaded_for {
+            put("loadedFor", why.clone());
+        }
+    }
+    if let Some((phase, message)) = &e.job {
+        put("job", Value::Obj(vec![("phase".into(), text(phase)), ("message".into(), text(message))]));
+    }
+    put("log", Value::Arr(log[log.len().saturating_sub(60)..].iter().map(|l| text(l)).collect()));
+    if !e.gpus.is_empty() {
+        put("gpus", text(&e.gpus));
+    }
+    if !e.kv_auto_why.is_empty() {
+        put("kvAutoWhy", text(&e.kv_auto_why));
+    }
+    put("parallel", count(e.parallel));
+    if e.running_parallel > 0 {
+        put("runningParallel", count(e.running_parallel));
+    }
+    if let Some(tps) = e.prompt_tps.filter(|_| e.has_process) {
+        put("promptTps", Value::number(tps));
+    }
+    if let Some(n) = e.slot_tokens.or(e.arg_slot_tokens).filter(|n| *n > 0 && e.has_process && e.running) {
+        put("slotTokens", count(n));
+    }
+    if let Some(n) = e.mtp_draft {
+        put("mtpDraft", count(n));
+    }
+    put("lookup", Value::Bool(e.lookup != Some(false)));
+    put("ramCache", Value::Bool(e.ram_cache != Some(false)));
+    put("kindSlots", Value::Bool(e.kind_slots));
+    Value::Obj(out)
+}
+
+fn server(port: u16) -> Option<Loopback> {
+    Loopback::parse(&format!("http://127.0.0.1:{port}")).ok()
+}
+
+/// Whether the server on this port answers `/health` with success.
+pub fn healthy(port: u16) -> bool {
+    let limits = Limits { timeout: Duration::from_secs(5), ..Limits::default() };
+    server(port).and_then(|s| s.request("GET", "/health", &[], &[], limits).ok()).is_some_and(|r| (200..300).contains(&r.status))
+}
+
+/// The slot size the running server says (`/props`: default_generation_settings.n_ctx), with the server's key.
+pub fn slot_from_props(port: u16, api_key: &str) -> Option<u64> {
+    let limits = Limits { timeout: Duration::from_secs(3), ..Limits::default() };
+    let bearer = format!("Bearer {api_key}");
+    let answer = server(port)?.request("GET", "/props", &[("authorization", &bearer)], &[], limits).ok()?;
+    if !(200..300).contains(&answer.status) {
+        return None;
+    }
+    let body = Value::parse(std::str::from_utf8(&answer.body).ok()?)?;
+    let n = body.get("default_generation_settings")?.get("n_ctx")?;
+    n.as_f64().filter(|n| *n > 0.0).map(|n| n as u64)
 }

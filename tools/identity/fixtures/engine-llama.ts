@@ -40,4 +40,26 @@ for (const kind of ["chosen", "chat", "request", "startup", "settings", "update"
   const v = loadAllowed({ kind, byUser }, new Date(2026, 0, 1, hour), { noDayLoads: true, gameRunning });
   add("load", { kind, byUser, hour, gameRunning }, v.ok ? null : refusalText("m.gguf", { kind }, v.why));
 }
+// status(): an engine with its private state set, never started.
+const states: Array<Record<string, unknown>> = [
+  {}, { installed: true, version: "b9000", modelPath: "/m/a.gguf", process: "running", loadedFor: { kind: "chat" }, job: { phase: "loading", message: "Loading a…" } },
+  { installed: true, process: "exited", modelPath: "/m/a.gguf", promptTps: 12.5, slotTokens: 4096, runningParallel: 2, parallel: 3 },
+  { process: "running", argSlotTokens: 2048, gpus: "two cards", kvAutoWhy: "why", mtpDraft: 0, lookup: false, ramCache: false, kindSlots: true },
+  { version: "", process: "running", slotTokens: 0, argSlotTokens: 9, loadedFor: { kind: "chat" }, lines: 75, lastRefusal: { at: 5, text: "not now" } },
+];
+for (const state of states) {
+  const binaryPath = state.installed ? process.execPath : "/nowhere/llama-server";
+  const e = new L({ dir: "/e", binaryPath, port: 1, args: [], ...(state.version !== undefined ? { version: String(state.version) } : {}), ...(state.parallel ? { parallel: Number(state.parallel) } : {}), ...(state.mtpDraft !== undefined ? { mtpDraft: Number(state.mtpDraft) } : {}), ...(state.lookup !== undefined ? { lookup: Boolean(state.lookup) } : {}), ...(state.ramCache !== undefined ? { ramCache: Boolean(state.ramCache) } : {}), ...(state.kindSlots ? { kindSlots: true } : {}) });
+  const x = e as unknown as Record<string, unknown>;
+  if (state.process) x.proc = { exitCode: state.process === "running" ? null : 1 };
+  for (const key of ["modelPath", "loadedFor", "job", "promptTps", "slotTokens", "argSlotTokens", "runningParallel"]) if (state[key] !== undefined) x[key] = state[key];
+  x.gpuSummary = state.gpus ?? "";
+  x.kvAutoWhy = state.kvAutoWhy ?? "";
+  L.lastRefusal = state.lastRefusal as typeof L.lastRefusal;
+  const lines = Array.from({ length: Number(state.lines ?? 2) }, (_, n) => `line ${n}`);
+  for (const line of lines) e.note(line);
+  const got = e.status();
+  if (state.installed) got.binaryPath = "/bin/llama-server";
+  add("status", { ...state, lines }, got);
+}
 writeGolden("engine-llama", cases);
