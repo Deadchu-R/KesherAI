@@ -27,7 +27,7 @@
     soundTrack: "סאונד", newSound: "סאונד חדש", openingSound: "מוציא את הסאונד לעורך הסאונד…", dbl: "לחיצה כפולה: עריכה בעורך הסאונד (כלי נגינה, קולות…)", replaced: "הסאונד הוחלף מעורך הסאונד",
     voiceH: "ניקוי קול", voiceNoise: "רעש רקע", vOff: "כבוי", vLight: "קל", vStrong: "חזק", voiceRumble: "חיתוך רעש נמוך (המהום)", voiceLevel: "איזון עוצמת הקול", voiceDeess: "ריכוך צלילי ס' חדים", voiceNote: "נשמע בייצוא, לא בנגן.",
     cropH: "יישור וחיתוך", cropAngle: "זווית", cropS0: "הכול", cropL: "שמאל", cropT: "למעלה", cropR: "ימין", cropB: "למטה", cropFit: "מלא, בלי פינות ריקות", cropDrag: "גרירה על התמונה",
-    ovL: "להזיז איתם טקסטים ומוזיקה כשמקצרים או גוזרים טווח", trimDragS: "גרור כדי לקצר את ההתחלה", trimDragE: "גרור כדי לקצר את הסוף", rollL: "גלגול: להזיז את החיתוך ולשמור על האורך",
+    ovL: "להזיז איתם טקסטים, מוזיקה וסימונים כשמקצרים או גוזרים טווח", trimDragS: "גרור כדי לקצר את ההתחלה", trimDragE: "גרור כדי לקצר את הסוף", rollL: "גלגול: להזיז את החיתוך ולשמור על האורך",
     markName: "שם", markChapters: "לשמור את הסמנים כפרקים בסרטון", markUnnamed: "סמן ללא שם",
     orientH: "סיבוב והיפוך", orL: "⟲ שמאלה", orR: "⟳ ימינה", orFH: "⇋ מראה", orFV: "⇅ הפוך", orLT: "סיבוב שמאלה", orRT: "סיבוב ימינה", orFHT: "מראה ימין־שמאל", orFVT: "היפוך למעלה־למטה", opacityH: "שקיפות", colorH: "צבע", colorReset: "איפוס", colB: "בהירות", colC: "ניגודיות", colS: "רוויה", gradeH: "גלגלי צבע", wLift: "צללים", wGamma: "גוונים בינוניים", wGain: "הארות", wLiftL: "Lift: צללים", wGammaL: "Gamma: גוונים בינוניים", wGainL: "Gain: הארות", lutH: "LUT", lutL: "LUT", lutNone: "בלי LUT", lutAdd: "+ ‎.cube", lutDel: "הסר LUT מהפרויקט", lutNote: "ה-LUT מופיע בנגן ובסרטון המיוצא", lutBad: "קובץ ה-LUT לא תקין (נדרש LUT תלת־ממדי בפורמט cube)", lutFull: "אפשר עד 4 LUT בפרויקט", lutBig: "ה-LUT גדול מדי", pScale: "גודל", colKey: "◆ מפתחות צבע", colUnkey: "הפסק אנימציה", duckKey: "◆ מפתח עומק", duckClear: "נקה מפתחות", pX: "מיקום אופקי", pY: "מיקום אנכי", propL: "מה להנפיש", keyAdd: "◆ מפתח", keyDel: "✕ מפתח", keyEase: "מהמפתח הזה", eLinear: "ישר", eEase: "חלק", eHold: "מחזיק", opacityL: "שקיפות", curveL: "מפתחות השקיפות", opacityKeyed: (n) => `${n} מפתחות שקיפות`,
     clip: "קליפ", of: "מתוך", length: "אורך", from: "מ-", cutting: "חותך במחשב… (FFmpeg)", saved: "נשמר בתיקיית הצ'אט:", tooShort: "קצר מדי לפיצול כאן",
@@ -142,13 +142,14 @@
   const startOf = (i) => clips.slice(0, i).reduce((s, c) => s + len(c), 0);
   const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
 
-  /** Texts, the music's start and the ducking points as one copy: undo gives them back after a trim or a ripple delete moved them. */
-  const overlaySnap = () => ({ t: JSON.parse(JSON.stringify(texts)), m: music ? music.start : null, k: duckKeys.map((k) => ({ ...k })) });
+  /** Texts, the music's start, the ducking points and the markers as one copy: undo gives them back after a trim or a ripple delete moved them. */
+  const overlaySnap = () => ({ t: JSON.parse(JSON.stringify(texts)), m: music ? music.start : null, k: duckKeys.map((k) => ({ ...k })), mk: markers.map((m) => ({ ...m })) });
   /** Puts a copy made by {@link overlaySnap} back (the copy itself is not kept, so it can be used again). */
   function overlaysRestore(o) {
     texts = JSON.parse(JSON.stringify(o.t));
     if (music && o.m !== null) music.start = o.m;
     duckKeys = o.k.map((k) => ({ ...k }));
+    markers = o.mk.map((m) => ({ ...m }));
     if (chosenText !== null && !texts.some((x) => x.id === chosenText)) { chosenText = null; showTextTools(); }
     syncDuckKeys();
   }
@@ -177,7 +178,7 @@
     after();
   }
   /**
-   * Moves the texts, the music's start and the ducking points of `base` (an {@link overlaySnap}) along with a change of the edit's
+   * Moves the texts, the music's start, the ducking points and the markers of `base` (an {@link overlaySnap}) along with a change of the edit's
    * length (window.KTimeline.moveSpans / mapTime); with the "move along" tick off, or no change, they go back to `base`. A text that
    * falls wholly inside a cut range is removed (undo gives it back).
    */
@@ -190,6 +191,7 @@
     if (music) music.start = Math.min(K.mapTime(music.start, ch), Math.max(0, total() - 0.5));
     duckKeys = duckKeys.map((k) => ({ ...k, t: K.mapTime(k.t, ch) })).filter((k, j, a) => !a.slice(j + 1).some((n) => n.t === k.t));
     if (chosenText !== null && !texts.some((x) => x.id === chosenText)) { chosenText = null; showTextTools(); }
+    markers = K.moveMarkers(markers, ch);
     syncDuckKeys();
   }
   function after() {
@@ -288,6 +290,8 @@
       // Ripple: the texts and music after the clip's end follow it (a roll keeps the length, so nothing moves).
       if (!roll) moveOverlays(baseO, window.KTimeline.trimChange(clipEnd, edge === "end" ? r.moved : -r.moved));
       layoutClips();
+      drawLanes();
+      drawMarks();
     };
     const done = () => {
       grip.onpointermove = grip.onpointerup = grip.onpointercancel = null;
@@ -417,52 +421,9 @@
 
   // ---------- drawing ----------
   const tracks = $("tracks");
-  function render() {
+  /** The music and text lanes under the clips (also redrawn while a clip's end is dragged, as they move along). */
+  function drawLanes() {
     const box = $("clips");
-    box.style.width = `${total() * zoom + 40}px`;
-    box.replaceChildren(...clips.map((c, i) => {
-      const d = document.createElement("div");
-      d.className = `clip${i === chosen ? " on" : ""}`;
-      d.style.left = `${startOf(i) * zoom}px`;
-      d.style.width = `${Math.max(4, len(c) * zoom - 2)}px`;
-      const md = media[mOf(c)];
-      d.textContent = mOf(c) ? `${md?.kind === "image" ? "🖼" : "🎬"} ${md?.name ?? ""}` : `🎬 ${T("clip", "Clip")} ${i + 1}`;
-      if (mOf(c)) d.classList.add("added");
-      const s = document.createElement("small");
-      // Its speed and volume, when changed, so a faster or quieter clip shows on the timeline.
-      const marks = [(c.speed ?? 1) !== 1 ? `${c.speed}×` : "", (c.vol ?? 1) !== 1 ? `🔊${Math.round(c.vol * 100)}%` : "", c.opacity?.length ? "◐" : "", window.KVoice.mark(c.voice), c.scale?.length || c.x?.length || c.y?.length ? "⤢" : ""].filter(Boolean).join(" ");
-      s.textContent = `${fmt(c.from)}–${fmt(c.to)}${marks ? ` · ${marks}` : ""}`;
-      d.append(s);
-      // The two ends of the clip are handles: drag one to trim (the clips after it follow; Alt or the Roll tick moves the cut instead).
-      for (const edge of ["start", "end"]) {
-        const g = document.createElement("span");
-        g.className = `trim-h ${edge === "start" ? "l" : "r"}`;
-        g.setAttribute("aria-hidden", "true");
-        g.title = T(edge === "start" ? "trimDragS" : "trimDragE", edge === "start" ? "Drag to trim the start" : "Drag to trim the end");
-        g.onpointerdown = (e) => dragTrim(e, g, i, edge);
-        d.append(g);
-      }
-      d.onpointerdown = (e) => {
-        e.stopPropagation();
-        chosen = i;
-        seek(startOf(i) + (e.clientX - d.getBoundingClientRect().left) / zoom);
-        render();
-      };
-      return d;
-    }));
-    // The sound under each clip; double-click opens the video's sound in the sound editor (asked 2026-11-18).
-    const sb = $("sounds");
-    sb.style.width = box.style.width;
-    sb.replaceChildren(...clips.map((c, i) => {
-      const d = document.createElement("div");
-      d.className = "clip snd";
-      d.style.left = `${startOf(i) * zoom}px`;
-      d.style.width = `${Math.max(4, len(c) * zoom - 2)}px`;
-      d.textContent = mOf(c) ? (media[mOf(c)]?.kind === "image" ? "" : "〰") : soundPath ? `🔊 ${T("newSound", "New sound")}` : "〰〰〰";
-      d.title = T("dbl", "Double-click: edit in the sound editor (instruments, voices…)");
-      d.ondblclick = (e) => { e.stopPropagation(); openSound(); };
-      return d;
-    }));
     // The music lane: one bar from where it starts to the end of the edit (or of the music), dragged to move it.
     const ml = $("musicLane");
     ml.style.width = box.style.width;
@@ -515,6 +476,54 @@
       d.ondblclick = (e) => { e.stopPropagation(); const v = window.prompt(T("textAsk", "What should it say?"), t.text); if (v?.trim()) { t.text = v.trim(); textPics.delete(t.id); void saveEdit(); render(); } };
       return d;
     }));
+  }
+  function render() {
+    const box = $("clips");
+    box.style.width = `${total() * zoom + 40}px`;
+    box.replaceChildren(...clips.map((c, i) => {
+      const d = document.createElement("div");
+      d.className = `clip${i === chosen ? " on" : ""}`;
+      d.style.left = `${startOf(i) * zoom}px`;
+      d.style.width = `${Math.max(4, len(c) * zoom - 2)}px`;
+      const md = media[mOf(c)];
+      d.textContent = mOf(c) ? `${md?.kind === "image" ? "🖼" : "🎬"} ${md?.name ?? ""}` : `🎬 ${T("clip", "Clip")} ${i + 1}`;
+      if (mOf(c)) d.classList.add("added");
+      const s = document.createElement("small");
+      // Its speed and volume, when changed, so a faster or quieter clip shows on the timeline.
+      const marks = [(c.speed ?? 1) !== 1 ? `${c.speed}×` : "", (c.vol ?? 1) !== 1 ? `🔊${Math.round(c.vol * 100)}%` : "", c.opacity?.length ? "◐" : "", window.KVoice.mark(c.voice), c.scale?.length || c.x?.length || c.y?.length ? "⤢" : ""].filter(Boolean).join(" ");
+      s.textContent = `${fmt(c.from)}–${fmt(c.to)}${marks ? ` · ${marks}` : ""}`;
+      d.append(s);
+      // The two ends of the clip are handles: drag one to trim (the clips after it follow; Alt or the Roll tick moves the cut instead).
+      for (const edge of ["start", "end"]) {
+        const g = document.createElement("span");
+        g.className = `trim-h ${edge === "start" ? "l" : "r"}`;
+        g.setAttribute("aria-hidden", "true");
+        g.title = T(edge === "start" ? "trimDragS" : "trimDragE", edge === "start" ? "Drag to trim the start" : "Drag to trim the end");
+        g.onpointerdown = (e) => dragTrim(e, g, i, edge);
+        d.append(g);
+      }
+      d.onpointerdown = (e) => {
+        e.stopPropagation();
+        chosen = i;
+        seek(startOf(i) + (e.clientX - d.getBoundingClientRect().left) / zoom);
+        render();
+      };
+      return d;
+    }));
+    // The sound under each clip; double-click opens the video's sound in the sound editor (asked 2026-11-18).
+    const sb = $("sounds");
+    sb.style.width = box.style.width;
+    sb.replaceChildren(...clips.map((c, i) => {
+      const d = document.createElement("div");
+      d.className = "clip snd";
+      d.style.left = `${startOf(i) * zoom}px`;
+      d.style.width = `${Math.max(4, len(c) * zoom - 2)}px`;
+      d.textContent = mOf(c) ? (media[mOf(c)]?.kind === "image" ? "" : "〰") : soundPath ? `🔊 ${T("newSound", "New sound")}` : "〰〰〰";
+      d.title = T("dbl", "Double-click: edit in the sound editor (instruments, voices…)");
+      d.ondblclick = (e) => { e.stopPropagation(); openSound(); };
+      return d;
+    }));
+    drawLanes();
     // The inspector's text fields follow a drag on the lane.
     if (chosenText !== null) showTextTools();
     const c = clips[chosen];
@@ -1651,7 +1660,7 @@
     if (end === "in") rangeA = now; else rangeB = now;
     render();
   }
-  /** Cuts the In-Out range out of every clip and closes the gap; one undo step (texts, music and the ducking points move along unless the tick is off; markers stay where they are). */
+  /** Cuts the In-Out range out of every clip and closes the gap; one undo step (texts, music, the ducking points and the markers move along unless the tick is off). */
   function deleteRange() {
     if (rangeA === null || rangeB === null) return msg(T("rangeNone", "Mark the range's start and end (I, O)"), true);
     const r = window.KTimeline.rippleDelete(clips, rangeA, rangeB, () => nextId++, window.KRamp.slice);

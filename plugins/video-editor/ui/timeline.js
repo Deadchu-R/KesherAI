@@ -162,5 +162,11 @@
     });
   }
 
-  globalThis.KTimeline = { MAX_MARKERS, cleanMarkers, addMarker, markerNear, renameMarker, stepMarker, snap, editLength, edgeTimes, rippleDelete, trimEdge, rollEdge, mapTime, trimChange, moveSpans };
+  /** Markers moved along with a change; one inside a cut range is dropped. */
+  function moveMarkers(markers, ch) {
+    const lo = ch.kind === "gap" ? Math.min(ch.lo, ch.hi) : 0, hi = ch.kind === "gap" ? Math.max(ch.lo, ch.hi) : 0;
+    return cleanMarkers(markers.filter((m) => ch.kind !== "gap" || m.t <= lo || m.t >= hi).map((m) => ({ t: mapTime(m.t, ch), label: m.label })));
+  }
+
+  globalThis.KTimeline = { MAX_MARKERS, cleanMarkers, addMarker, markerNear, renameMarker, stepMarker, snap, editLength, edgeTimes, rippleDelete, trimEdge, rollEdge, mapTime, trimChange, moveSpans, moveMarkers };
 })();

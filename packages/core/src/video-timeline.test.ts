@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addMarker, cleanMarkers, edgeTimes, editLength, keepAround, mapTime, markerNear, moveSpans, renameMarker, rippleDelete, rollEdge, snap, stepMarker, trimChange, trimEdge } from "./video-timeline.js";
+import { addMarker, cleanMarkers, edgeTimes, editLength, keepAround, mapTime, markerNear, moveMarkers, moveSpans, renameMarker, rippleDelete, rollEdge, snap, stepMarker, trimChange, trimEdge } from "./video-timeline.js";
 import { sliceKeys } from "./video-ramp.js";
 // @ts-expect-error plain browser scripts, they set globalThis.KKeyframes, KRamp and KTimeline
 import "../../../plugins/video-editor/ui/keyframes.js";
@@ -180,4 +180,12 @@ test("mapTime / moveSpans: texts follow a ripple delete and a ripple trim; the p
     assert.deepEqual(P.KTimeline.moveSpans!(spans, ch), moveSpans(spans, ch));
   }
   assert.deepEqual(P.KTimeline.trimChange!(30, -5), trimChange(30, -5));
+});
+
+test("markers move along with a ripple; one inside the cut goes", () => {
+  const list = [{ t: 2, label: "a" }, { t: 12, label: "in" }, { t: 20, label: "b" }];
+  const gap = { kind: "gap", lo: 10, hi: 15 } as const, open = { kind: "open", at: 5, by: 3 } as const;
+  assert.deepEqual(moveMarkers(list, gap), [{ t: 2, label: "a" }, { t: 15, label: "b" }]);
+  assert.deepEqual(moveMarkers(list, open), [{ t: 2, label: "a" }, { t: 15, label: "in" }, { t: 23, label: "b" }]);
+  for (const ch of [gap, open]) assert.deepEqual(P.KTimeline.moveMarkers!(list, ch), moveMarkers(list, ch));
 });
