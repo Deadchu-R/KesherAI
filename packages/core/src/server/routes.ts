@@ -17,6 +17,8 @@ import type { Library } from "../library.js";
 import { Pages } from "../pages.js";
 import { systemRoutes } from "../routes/system.js";
 import type { KesherServices } from "../services.js";
+import { askKesherdRoute, type KesherdRead } from "../kesherd-port.js";
+import { kesherdTarget } from "../kesherd-probe.js";
 import type { TelegramBridge } from "../telegram.js";
 import { mcpServerRoutes } from "../routes/mcp-server.js";
 import { connectorToolsRoutes } from "../routes/connector-tools.js";
@@ -243,13 +245,15 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await designRoutes(app, services);
   if (services.designProposals) await designProposalRoutes(app, services.designProposals);
   if (services.geminiBatches) await geminiBatchRoutes(app, services.geminiBatches);
+  // kesherd answers the read routes of the file-backed stores when it is on (docs/KESHERD.md, "A moved route").
+  const kesherdRead: KesherdRead = (url) => askKesherdRoute(url, paths.root, { enabled: services.config.kesherd.enabled === true, target: kesherdTarget(services.config.kesherd, process.env), ...(services.kesherd ? { link: services.kesherd } : {}) });
   await canvasRoutes(app, canvases, (convId) => library.summary(convId)?.title);
-  await deckRoutes(app, deckStoreFor(join(paths.root, "decks")));
+  await deckRoutes(app, deckStoreFor(join(paths.root, "decks")), kesherdRead);
   {
     // The older "Pages" join the documents (one place for documents); their files stay.
     const docs = docStoreFor(join(paths.root, "docs"));
     await docs.importPages(join(paths.root, "pages")).catch(() => 0);
-    await docRoutes(app, docs, services);
+    await docRoutes(app, docs, services, kesherdRead);
     // Real Word files: in, out and saved back (the libraries load on first use).
     const { docxRoutes } = await import("../routes/docx.js");
     const { docxRoots } = await import("../docx-service.js");
@@ -258,7 +262,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
       return c ? services.conversations.workspaceOf(c) : undefined;
     });
   }
-  await sheetRoutes(app, sheetStoreFor(join(paths.root, "sheets")));
+  await sheetRoutes(app, sheetStoreFor(join(paths.root, "sheets")), kesherdRead);
   await lensRoutes(app, services);
   await importRoutes(app, { docs: docStoreFor(join(paths.root, "docs")), decks: deckStoreFor(join(paths.root, "decks")), sheets: sheetStoreFor(join(paths.root, "sheets")) });
   // Share links: a chat as a read-only page at /s/<token> (never an incognito chat).
@@ -391,6 +395,6 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
     await hubRoutes(app, services.hub);
     services.hub.start();
   }
-  await pagesRoutes(app, services, new Pages(join(paths.root, "pages")));
+  await pagesRoutes(app, services, new Pages(join(paths.root, "pages")), kesherdRead);
   await pairRoutes(app, services);
 }

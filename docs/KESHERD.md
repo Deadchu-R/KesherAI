@@ -336,6 +336,11 @@ With `--web-dir <full path>` (the built `apps/web`), `GET /web/<path>` answers a
 `index.html`. Off without the flag; the app does not pass it yet. **What is exposed:** only files inside that folder, to
 a caller that passed the same checks as every endpoint (loopback, no `Origin`, the token), so a browser cannot open it
 directly. No folder lists, no names starting with a dot, no links that lead out, at most 32 MiB a file.
+## Work moved into kesherd: the file-backed stores' read routes
+`GET /api/docs`, `/api/sheets`, `/api/decks`, `/api/pages` and each one's `/:id` (`port/docs.rs`, on `store_files.rs`).
+The app asks while `kesherd.enabled` is on; writes, exports and the live streams stay in the app. kesherd answers only a
+file written exactly as `JSON.stringify` writes it, and declines what is missing or could be read otherwise (a bad id,
+two items with one `updatedAt`). Identity: `packages/core/src/kesherd-port-stores.test.ts` (with `KESHERD_BIN`).
 
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
@@ -500,7 +505,7 @@ in its own place (a file and its fixtures) and no shared file.
 #### Routes: documents
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
-| K49 | docs, pages, sheets and decks routes | M | 4 | Claude | port/docs.rs | routes/docs.ts, routes/pages.ts, routes/sheets.ts, routes/decks.ts | HTTP replay: status, body, files | K30 |
+| K49 | docs, pages, sheets and decks routes (part built: the list and one-item GETs) | M | 4 | Claude | port/docs.rs | routes/docs.ts, routes/pages.ts, routes/sheets.ts, routes/decks.ts | HTTP replay: status, body, files | K30 |
 | K50 | canvas, design and design proposal routes | S | 3 | Claude | port/canvas.rs | routes/canvas.ts, routes/design.ts, routes/design-proposals.ts; design-proposals-light.ts | HTTP replay: status, body, files | K30 |
 | K51 | Word import and document import routes (zip) (waits for a crate) | S | 2 | GhostCLI/Codex | port/docx.rs | routes/docx.ts, routes/imports.ts | HTTP replay: status, body, files | K30 |
 | K52 | journal and ideas routes | M | 4 | Claude | port/journal.rs | routes/journal.ts, routes/ideas.ts; ideas.ts | HTTP replay: status, body, files; speech and ffmpeg through a fake program | K30 |

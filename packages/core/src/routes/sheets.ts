@@ -4,6 +4,7 @@ import type { SheetStore } from "../sheets.js";
 import { csvCells } from "@kesher/shared";
 
 type P = { Params: { id: string } };
+import { sendFromKesherd, type KesherdRead } from "../kesherd-port.js";
 
 /**
  * Sheets (design SheetEditor): the list, one sheet, saving the cells the open page changed, CSV in, versions, and a
@@ -11,15 +12,16 @@ type P = { Params: { id: string } };
  *
  * @param app - Fastify instance.
  * @param store - The sheets.
+ * @param kesherd - With it, kesherd reads the files when it is on and answers (kesherd-port.ts).
  */
-export async function sheetRoutes(app: FastifyInstance, store: SheetStore): Promise<void> {
-  app.get("/api/sheets", async () => ({ sheets: await store.list() }));
+export async function sheetRoutes(app: FastifyInstance, store: SheetStore, kesherd?: KesherdRead): Promise<void> {
+  app.get("/api/sheets", async (req, reply) => (await sendFromKesherd(kesherd, req.url, reply)) ?? { sheets: await store.list() });
   /** A new sheet: `{ title, cells? }` or `{ title, csv }` (a CSV she opened). */
   app.post<{ Body: { title?: string; cells?: unknown; csv?: string } }>("/api/sheets", { bodyLimit: 8 * 1024 * 1024 }, async (req) => {
     const b = req.body ?? {};
     return store.create({ title: String(b.title ?? "Sheet"), cells: typeof b.csv === "string" ? csvCells(b.csv.slice(0, 6_000_000)) : b.cells });
   });
-  app.get<P>("/api/sheets/:id", async (req, reply) => (await store.get(req.params.id)) ?? reply.code(404).send({ error: "No such sheet." }));
+  app.get<P>("/api/sheets/:id", async (req, reply) => (await sendFromKesherd(kesherd, req.url, reply)) ?? (await store.get(req.params.id)) ?? reply.code(404).send({ error: "No such sheet." }));
   app.put<P & { Body: { title?: unknown; changes?: unknown; cols?: unknown; rows?: unknown; rev?: number } }>("/api/sheets/:id", { bodyLimit: 8 * 1024 * 1024 }, async (req) => {
     const b = req.body ?? {};
     return store.save(req.params.id, { title: b.title, changes: b.changes, cols: b.cols, rows: b.rows, rev: Number(b.rev) });

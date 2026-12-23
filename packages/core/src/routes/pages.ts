@@ -4,6 +4,7 @@ import { pagePrompt, type Pages } from "../pages.js";
 import { modelTurnFor } from "../conversations.js";
 import { conversationHtml } from "../chat-export.js";
 import type { Conversation } from "@kesher/shared";
+import { sendFromKesherd, type KesherdRead } from "../kesherd-port.js";
 
 /**
  * Pages: documents written with the agent. CRUD, the writing requests
@@ -12,11 +13,12 @@ import type { Conversation } from "@kesher/shared";
  * @param app - Fastify instance.
  * @param s - Services.
  * @param pages - The pages store.
+ * @param kesherd - With it, kesherd reads the files when it is on and answers (kesherd-port.ts).
  */
-export async function pagesRoutes(app: FastifyInstance, s: KesherServices, pages: Pages): Promise<void> {
-  app.get("/api/pages", async () => pages.list());
+export async function pagesRoutes(app: FastifyInstance, s: KesherServices, pages: Pages, kesherd?: KesherdRead): Promise<void> {
+  app.get("/api/pages", async (req, reply) => (await sendFromKesherd(kesherd, req.url, reply)) ?? pages.list());
   app.post<{ Body: { title?: string; content?: string } }>("/api/pages", async (req) => pages.save({ title: req.body?.title ?? "Untitled", content: req.body?.content ?? "" }));
-  app.get<{ Params: { id: string } }>("/api/pages/:id", async (req, reply) => (await pages.get(req.params.id)) ?? reply.code(404).send({ error: "Page not found" }));
+  app.get<{ Params: { id: string } }>("/api/pages/:id", async (req, reply) => (await sendFromKesherd(kesherd, req.url, reply)) ?? (await pages.get(req.params.id)) ?? reply.code(404).send({ error: "Page not found" }));
   app.put<{ Params: { id: string }; Body: { title?: string; content?: string } }>("/api/pages/:id", { bodyLimit: 10 * 1024 * 1024 }, async (req, reply) => {
     if (!(await pages.get(req.params.id))) return reply.code(404).send({ error: "Page not found" });
     return pages.save({ id: req.params.id, ...(typeof req.body?.title === "string" ? { title: req.body.title } : {}), ...(typeof req.body?.content === "string" ? { content: req.body.content } : {}) });

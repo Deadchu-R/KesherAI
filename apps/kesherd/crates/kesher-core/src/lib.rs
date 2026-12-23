@@ -62,6 +62,7 @@ pub mod chat_search;
 pub mod gzip;
 pub mod json;
 pub mod state;
+mod store_files;
 pub mod store;
 pub mod tasks;
 pub mod web_files;

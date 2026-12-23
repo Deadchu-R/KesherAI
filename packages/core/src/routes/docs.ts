@@ -6,6 +6,7 @@ import { pagePrompt } from "../pages.js";
 import { modelTurnFor } from "../conversations.js";
 
 type P = { Params: { id: string } };
+import { sendFromKesherd, type KesherdRead } from "../kesherd-port.js";
 
 /**
  * Documents (design DocEditor): the list, one document, saving the open page's text, versions, and a live stream so
@@ -14,11 +15,12 @@ type P = { Params: { id: string } };
  * @param app - Fastify instance.
  * @param store - The documents.
  * @param s - The services (the chat model, for the writing buttons).
+ * @param kesherd - With it, kesherd reads the files when it is on and answers (kesherd-port.ts).
  */
-export async function docRoutes(app: FastifyInstance, store: DocStore, s?: KesherServices): Promise<void> {
-  app.get("/api/docs", async () => ({ docs: await store.list() }));
+export async function docRoutes(app: FastifyInstance, store: DocStore, s?: KesherServices, kesherd?: KesherdRead): Promise<void> {
+  app.get("/api/docs", async (req, reply) => (await sendFromKesherd(kesherd, req.url, reply)) ?? { docs: await store.list() });
   app.post<{ Body: { title?: string; body?: string } }>("/api/docs", { bodyLimit: 4 * 1024 * 1024 }, async (req) => store.create({ title: String(req.body?.title ?? "Document"), body: String(req.body?.body ?? "") }));
-  app.get<P>("/api/docs/:id", async (req, reply) => (await store.get(req.params.id)) ?? reply.code(404).send({ error: "No such document." }));
+  app.get<P>("/api/docs/:id", async (req, reply) => (await sendFromKesherd(kesherd, req.url, reply)) ?? (await store.get(req.params.id)) ?? reply.code(404).send({ error: "No such document." }));
   app.put<P & { Body: { title?: unknown; body?: unknown; rev?: number } }>("/api/docs/:id", { bodyLimit: 4 * 1024 * 1024 }, async (req) => {
     const b = req.body ?? {};
     return store.save(req.params.id, { title: b.title, body: b.body, rev: Number(b.rev) });

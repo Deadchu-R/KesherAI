@@ -3,6 +3,7 @@
  * kesherd running, the route asks kesherd for the same path and passes its answer on. Off (the default), not running,
  * too old, too slow or any answer but 200: the route answers itself as before.
  */
+import type { FastifyReply } from "fastify";
 import { isLoopbackUrl, kesherdTarget, pickKesherd, type KesherdLink, type KesherdTarget } from "./kesherd-probe.js";
 import type { KesherServices } from "./services.js";
 
@@ -18,6 +19,22 @@ export interface KesherdPortOptions {
   fetch?: typeof fetch;
   /** How long to wait for kesherd (default 5 s). */
   timeoutMs?: number;
+}
+
+/** A moved route's answer from kesherd for this path and query; undefined when the app must answer itself. */
+export type KesherdRead = (url: string) => Promise<string | undefined>;
+
+/**
+ * Sends kesherd's answer of a read route, when it gives one. Call it only after the route's own checks.
+ *
+ * @param read - How to ask (none: never).
+ * @param url - The request's path and query.
+ * @param reply - The request's reply.
+ * @returns The sent reply, or undefined when the route must answer itself.
+ */
+export async function sendFromKesherd(read: KesherdRead | undefined, url: string, reply: FastifyReply): Promise<FastifyReply | undefined> {
+  const text = await read?.(url);
+  return text === undefined ? undefined : reply.type("application/json; charset=utf-8").send(text);
 }
 
 /**
