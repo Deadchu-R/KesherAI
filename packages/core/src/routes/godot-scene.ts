@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { copyFile, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import type { GodotBridge } from "../godot-bridge.js";
+import { sendFromKesherd, type KesherdRead } from "../kesherd-port.js";
 import { readTscn, writeTscn, type TscnChange, type TscnNode } from "../tscn.js";
 
 /**
@@ -141,11 +142,13 @@ export async function godotAssetOf(project: unknown, path: unknown): Promise<{ t
  *
  * @param app - The server.
  * @param g - The Godot bridge (to know whether the editor is open).
+ * @param checkpoints - Keeps the files before a write.
+ * @param kesherd - kesherd's answer of a read, when it is on.
  */
-export async function godotSceneRoutes(app: FastifyInstance, g: GodotBridge, checkpoints?: GameCheckpoints): Promise<void> {
+export async function godotSceneRoutes(app: FastifyInstance, g: GodotBridge, checkpoints?: GameCheckpoints, kesherd?: KesherdRead): Promise<void> {
   app.get<{ Querystring: { project?: string } }>("/api/godot/scenes", async (req, reply) => {
     try {
-      return { scenes: await godotScenes(req.query.project) };
+      return (await sendFromKesherd(kesherd, req.url, reply)) ?? { scenes: await godotScenes(req.query.project) };
     } catch (e) {
       return reply.code((e as { statusCode?: number }).statusCode ?? 500).send({ error: (e as Error).message });
     }

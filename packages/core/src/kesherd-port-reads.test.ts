@@ -9,6 +9,8 @@ import { test, type TestContext } from "node:test";
 import Fastify from "fastify";
 import { askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
 import { Pipelines } from "./pipelines.js";
+import { godotSceneRoutes } from "./routes/godot-scene.js";
+import { unitySceneRoutes } from "./routes/unity-scene.js";
 import { phoneLogRoutes } from "./routes/phone-log.js";
 
 const TOKEN = "test-token-0123456789";
@@ -77,4 +79,37 @@ test("pipelines: kesherd reads them as the app does", { skip }, async (t) => {
   for (const p of await pipelines.list()) assert.equal(await ask(`/api/pipelines/${p.id}`), JSON.stringify(await pipelines.get(p.id)));
   await pipelines.save({ name: "Image → video", steps: [step], inputs: [] });
   await left("/api/pipelines", "/api/pipelines/none", "/api/pipelines/a_b");
+});
+
+/** Writes made-up files under a folder. */
+async function files(root: string, entries: Record<string, string>): Promise<void> {
+  for (const [name, text] of Object.entries(entries)) {
+    await mkdir(join(root, name, ".."), { recursive: true });
+    await writeFile(join(root, name), text);
+  }
+}
+
+test("Godot and Unity scene lists: kesherd's answers equal the app's", { skip }, async (t) => {
+  const { dir, app, same, left } = await setup(t);
+  await godotSceneRoutes(app, {} as never);
+  await unitySceneRoutes(app);
+  const godot = join(dir, "My Game משחק");
+  await files(godot, { "project.godot": "", "b.tscn": "", "A.TSCN": "", "levels/one.tscn": "", "levels/note.txt": "", ".godot/x.tscn": "", "addons/y.tscn": "" });
+  const unity = join(dir, "unity");
+  await files(unity, {
+    "ProjectSettings/EditorBuildSettings.asset": "  - enabled: 1\r\n    path: Assets/Scenes/Main.unity\r\n    path: Library/Other.unity\r\n    path: Assets/gone.unity\r\n",
+    "Assets/Scenes/Main.unity": "abc",
+    "Assets/b.unity": "",
+    "Assets/A.Unity": "1",
+    "Assets/skip~/c.unity": "1",
+    "Packages/com.x/Demo.unity": "12",
+  });
+  const bare = join(dir, "unity-empty");
+  await files(bare, { "ProjectSettings/x.txt": "" });
+  await mkdir(join(bare, "Assets"));
+  const none = join(dir, "unity-none");
+  await files(none, { "ProjectSettings/x.txt": "", "Assets/readme.txt": "" });
+  const q = encodeURIComponent;
+  await same(`/api/godot/scenes?project=${q(godot)}`, ...[unity, bare, none].map((p) => `/api/unity/scenes?project=${q(p)}`));
+  await left(`/api/godot/scenes?project=${q(dir)}`, "/api/godot/scenes", `/api/unity/scenes?project=${q(godot)}`, `/api/unity/scenes?project=${q(`${unity}/Assets/..`)}`);
 });

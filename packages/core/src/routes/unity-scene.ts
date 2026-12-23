@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { sendFromKesherd, type KesherdRead } from "../kesherd-port.js";
 import type { GameCheckpoints } from "../game-checkpoints.js";
 import { createReadStream, existsSync } from "node:fs";
 import { mkdir, open, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
@@ -492,10 +493,10 @@ export async function queueUnityMoves(project: unknown, scene: unknown, moves: u
  *
  * @param app - The server.
  */
-export async function unitySceneRoutes(app: FastifyInstance, checkpoints?: GameCheckpoints): Promise<void> {
+export async function unitySceneRoutes(app: FastifyInstance, checkpoints?: GameCheckpoints, kesherd?: KesherdRead): Promise<void> {
   app.get<{ Querystring: { project?: string } }>("/api/unity/scenes", async (req, reply) => {
     try {
-      return await unitySceneList(req.query.project);
+      return (await sendFromKesherd(kesherd, req.url, reply)) ?? (await unitySceneList(req.query.project));
     } catch (e) {
       const f = fail(e);
       return reply.code(f.code).send({ error: f.error });

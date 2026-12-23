@@ -12,7 +12,7 @@ use super::Route;
 pub(super) static ROUTES: &[Route] = &[Route { method: "GET", pattern: "/api/project-facts", handle: |req, host| facts(req, host).unwrap_or_else(Response::declined) }];
 
 /// The folder as `path.normalize` writes it, only when that takes no work (on Windows: `/` turned to `\`).
-fn normal(path: &str) -> Option<String> {
+pub(super) fn normal(path: &str) -> Option<String> {
     let windows = cfg!(windows);
     let path = if windows { path.replace('/', "\\") } else { path.to_string() };
     let separator = if windows { '\\' } else { '/' };
