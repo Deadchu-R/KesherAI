@@ -38,8 +38,9 @@ export async function googleRoutes(app: FastifyInstance, s: KesherServices): Pro
     services: s.config.google.services ?? [],
   }));
 
-  /** Sets (or clears) the user's own OAuth client. */
-  app.put<{ Body: { clientId?: string; clientSecret?: string } }>("/api/google/client", async (req) => {
+  /** Sets (or clears) the user's own OAuth client. Only from this computer: it decides which app the next sign-in trusts. */
+  app.put<{ Body: { clientId?: string; clientSecret?: string } }>("/api/google/client", async (req, reply) => {
+    if (!isLocalRequest(req)) return reply.code(403).send({ error: "Set the Google client from the computer that runs KesherAI." });
     const id = req.body?.clientId?.trim();
     if (id) {
       s.config.google.clientId = id;

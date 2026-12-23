@@ -221,7 +221,8 @@ export class GoogleDrive {
     this.access = undefined;
     this.fileIds.clear();
     await this.save();
-    if (token) await fetch(`${this.endpoints.revoke}?token=${encodeURIComponent(token)}`, { method: "POST" }).catch(() => undefined);
+    // In the body, not the address: a token in a URL ends up in proxy and server logs.
+    if (token) await fetch(this.endpoints.revoke, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ token }) }).catch(() => undefined);
   }
 
   private async tokenRequest(body: Record<string, string>): Promise<{

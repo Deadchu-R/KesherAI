@@ -107,7 +107,7 @@ export function GoogleDriveSection() {
           {waiting && <span className="muted">{t("driveWaiting")}</span>}
         </div>
       ) : (
-        <form className="stack" onSubmit={(e) => { e.preventDefault(); void api("/api/google/client", { method: "PUT", body: client }).then(load); }}>
+        <form className="stack" onSubmit={(e) => { e.preventDefault(); setError(""); void api("/api/google/client", { method: "PUT", body: client }).then(load).catch((err: Error) => setError(err.message)); }}>
           <p>{t("driveNeedsClient")} <a href="https://github.com/Deadchu-R/KesherAI/blob/main/docs/GOOGLE_DRIVE.md" target="_blank" rel="noreferrer">docs/GOOGLE_DRIVE.md</a></p>
           <label>Client ID<input dir="ltr" value={client.clientId} onChange={(e) => setClient({ ...client, clientId: e.target.value })} /></label>
           <label>Client secret<input dir="ltr" type="password" value={client.clientSecret} onChange={(e) => setClient({ ...client, clientSecret: e.target.value })} /></label>

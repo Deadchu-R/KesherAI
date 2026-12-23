@@ -2342,3 +2342,12 @@ packages/shared, taint.ts, takeover.ts, the Android and watch apps and the Rust 
 - `pnpm release:check` also reports one commit address in the history that is not a no-reply address (not changed: the
   history is not rewritten without the owner).
 
+## Google Drive connection review (23.12, WORK_LIST "Google Drive connection through KesherAI")
+- **Checked, fine:** PKCE with a one-time `state` that expires after 10 minutes; `connect` only from this computer; the
+  refresh token and client secret are sealed in the config; no token in logs or error texts; "Drive" sync and uploads
+  use `drive.file`; uploads ask first and show the full path.
+- **Fixed (medium):** `PUT /api/google/client` took requests from any paired device, so one could point the next
+  sign-in at its own OAuth client. It is now this computer only (test in google.test.ts).
+- **Fixed (low):** disconnect sends the token to Google's revoke address in the body, not in the URL.
+- Open, for the owner: the optional "Gmail and Drive files" connection asks for `drive.readonly` (the whole Drive), and
+  `drive_upload_file` can send any file of this computer to the owner's Drive after the approval card.

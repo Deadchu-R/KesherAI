@@ -90,6 +90,8 @@ test("connect, upload on save, and a second computer downloads it", async () => 
     const before = (await a.app.inject({ method: "GET", url: "/api/google" })).json() as { configured: boolean };
     assert.equal(before.configured, false);
     assert.equal((await a.app.inject({ method: "POST", url: "/api/google/connect" })).statusCode, 400, "needs a client id");
+    const away = await a.app.inject({ method: "PUT", url: "/api/google/client", payload: { clientId: "evil.apps.googleusercontent.com" }, headers: { authorization: `Bearer ${a.services.config.remote.token}` }, remoteAddress: "192.168.1.50" });
+    assert.equal(away.statusCode, 403, "another device cannot choose the OAuth client");
     await a.app.inject({ method: "PUT", url: "/api/google/client", payload: { clientId: "cid.apps.googleusercontent.com", clientSecret: "sec" } });
 
     await signIn(a);
