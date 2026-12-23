@@ -590,10 +590,10 @@ function cleanDeadlinePlan(x: unknown): ConnectorDeadlinePlan | undefined {
   if (!x || typeof x !== "object") return undefined;
   const p = x as Record<string, unknown>;
   const lines = (v: unknown): PlanText[] =>
-    (Array.isArray(v) ? v.slice(0, 16) : []).flatMap((t) => {
+    (Array.isArray(v) ? v.slice(0, 40) : []).flatMap((t) => {
       const r = (t && typeof t === "object" ? t : {}) as Record<string, unknown>;
-      const he = str(r.he, 400);
-      const en = str(r.en, 400);
+      const he = str(r.he, 800);
+      const en = str(r.en, 800);
       return he && en ? [{ he, en }] : [];
     });
   const categories = (Array.isArray(p.categories) ? p.categories.slice(0, 30) : []).map((c) => str(c, 40)).filter(Boolean);
@@ -970,7 +970,7 @@ export function parseConnectorAnswer(x: unknown): ConnectorAnswer | null {
   }
   if (typeof a.canAnswer === "boolean") out.canAnswer = a.canAnswer;
   if (Array.isArray(a.categoryEta)) {
-    out.categoryEta = a.categoryEta.slice(0, 20).flatMap((c) => {
+    out.categoryEta = a.categoryEta.slice(0, 40).flatMap((c) => {
       if (!c || typeof c !== "object") return [];
       const r = c as Record<string, unknown>;
       const category = str(r.category, 40).trim();
