@@ -41,7 +41,7 @@ pub(crate) fn found(matcher: &RegexMatcher, text: &str) -> bool {
 }
 
 /// A pattern written for this file: `{S}` is one white space, `{D}` one character of a line, `{B}` a word edge.
-fn pattern(source: &str, any_case: bool) -> RegexMatcher {
+pub(crate) fn pattern(source: &str, any_case: bool) -> RegexMatcher {
     let source = source
         .replace("{S}", r"[\s\x{FEFF}]")
         .replace("{D}", r"[^\n\r\x{2028}\x{2029}]")
