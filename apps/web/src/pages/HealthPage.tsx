@@ -42,6 +42,8 @@ interface Reading {
   gpus: Array<{ name: string; temp: number; memUsedBytes: number; memTotalBytes: number }>;
   uptimeHours: number;
 }
+/** The task work folders' drive (core: inbox-runner.ts spaceStatus): free now, and what the cleanups freed. */
+interface TaskSpace { freeBytes?: number; freedBytes: number; lastBytes?: number; lastAt?: string; waiting: boolean }
 interface Live { model?: string; gpuApps: Array<{ pid: number; name: string; bytes: number; own: boolean }> }
 interface Bi { he: string; en: string }
 /** How the last run ended (core: shutdown-info.ts) and the heavy-job gate (core: heavy-gate.ts). */
@@ -75,7 +77,7 @@ function Meter({ label, used, total, note }: { label: string; used: number; tota
  * reads; every fix is a step the user takes. Works from the phone too (it shows the computer).
  */
 export function HealthPage({ focus }: { focus?: "disk" } = {}) {
-  const [data, setData] = useState<{ reading: Reading; items: Item[]; live?: Live; shutdown?: Shutdown; heavy?: Heavy; running?: HealthSnapshot["running"]; disk?: HealthSnapshot["disk"] } | null>(null);
+  const [data, setData] = useState<{ reading: Reading; items: Item[]; live?: Live; shutdown?: Shutdown; heavy?: Heavy; running?: HealthSnapshot["running"]; disk?: HealthSnapshot["disk"]; taskSpace?: TaskSpace } | null>(null);
   const [busy, setBusy] = useState(false);
   /** Why the reading could not be loaded: shown in the page (with a retry), not as a passing toast. */
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -250,6 +252,16 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
           <section className="card stack">
             <h2>{L("מקום בכוננים", "Drive space")}</h2>
             {r.drives.map((d) => <Meter key={d.name} label={d.name} used={d.totalBytes - d.freeBytes} total={d.totalBytes} note={L(`\u2066${gb(d.freeBytes)} GB\u2069 פנויים מתוך \u2066${gb(d.totalBytes)} GB\u2069`, `${gb(d.freeBytes)} GB free of ${gb(d.totalBytes)}`)} />)}
+            {data?.taskSpace && (
+              <p className="muted small" data-testid="task-space">
+                {L("תיקיות המשימות: ", "Task work folders: ")}
+                {data.taskSpace.freeBytes !== undefined ? L(`\u2066${gb(data.taskSpace.freeBytes)} GB\u2069 פנויים בכונן · `, `${gb(data.taskSpace.freeBytes)} GB free on their drive · `) : ""}
+                {data.taskSpace.lastAt
+                  ? L(`הניקוי פינה \u2066${gb(data.taskSpace.freedBytes)} GB\u2069 (אחרון: \u2066${gb(data.taskSpace.lastBytes ?? 0)} GB\u2069, \u2066${new Date(data.taskSpace.lastAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}\u2069)`, `cleanup freed ${gb(data.taskSpace.freedBytes)} GB (last: ${gb(data.taskSpace.lastBytes ?? 0)} GB, ${new Date(data.taskSpace.lastAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" })})`)
+                  : L("הניקוי לא פינה מקום מאז ההפעלה", "the cleanup has freed nothing since the start")}
+                {data.taskSpace.waiting ? L(" · משימות ממתינות למקום", " · tasks are waiting for space") : ""}
+              </p>
+            )}
             {r.temp && <p className="muted small">{L(`קבצים זמניים: \u2066${gb(r.temp.bytes)} GB${r.temp.partial ? "+" : ""}\u2069`, `Temporary files: ${gb(r.temp.bytes)} GB${r.temp.partial ? "+" : ""}`)}{r.windowsOld ? L(" · Windows.old קיים", " · Windows.old is there") : ""}</p>}
             {r.janitor && (
               <p className="muted small">

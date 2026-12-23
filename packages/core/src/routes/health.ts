@@ -218,7 +218,8 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
     const heavy = await part("heavy", () => heavyGate.status());
     const running = await part("running", () => runningNow(s));
     const disk = await part("disk", () => diskView());
-    return { reading: r, items, live, shutdown, heavy, running, disk, ...(unavailable.length ? { unavailable } : {}) };
+    const taskSpace = await part("taskSpace", () => s.taskInbox?.spaceStatus());
+    return { reading: r, items, live, shutdown, heavy, running, disk, ...(taskSpace ? { taskSpace } : {}), ...(unavailable.length ? { unavailable } : {}) };
   });
   /** KesherAI's own memory by process (Electron's metrics from the desktop; else only the core's Node process). */
   app.get("/api/pc-health/app-memory", async (): Promise<AppMemory> => {

@@ -1277,12 +1277,14 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // Watch the system drive (every minute): below 20 GB the agents pause with one phone notice (and the janitor runs at
   // once to make room), above 30 GB they go on by themselves. The worker (self-work) reads the same guard.
   services.driveGuard = driveGuard;
+  // The system drive itself: the temp folder may have moved to the data drive (data-drive.ts).
+  const systemDrive = process.platform === "win32" ? `${process.env.SystemDrive ?? "C:"}\\` : tmpdir();
   watchDrive(driveGuard, (paused, free) => {
     if (options.worker) return;
     const n = paused ? LOW_SPACE_NOTICE : RESUMED_NOTICE;
     void notifier.send({ phone: true, title: n.title, body: `${n.body} (${(free / 1024 ** 3).toFixed(1)} GB free)`, path: DISK_ALERT_PATH }).catch(() => undefined);
-    if (paused) void runTempJanitor((l) => console.warn(l), { maxAgeMs: 30 * 60_000 }, true).then(() => freeBytesOf(tmpdir())).then((f) => driveGuard.update(f));
-  });
+    if (paused) void runTempJanitor((l) => console.warn(l), { maxAgeMs: 30 * 60_000 }, true).then(() => taskInbox.cleanForSpace()).then(() => freeBytesOf(systemDrive)).then((f) => driveGuard.update(f)).catch(() => undefined);
+  }, systemDrive);
   // The chat's @antigravity agent asks the same "Run this in Antigravity?" before each message it sends.
   services.conversations.helpers.askAntigravity = (info) => taskInbox.askMessage(info);
   // Live agent activity for the hub page and the phone's Cloud tab (agent-activity.ts): off until the PC's opt-in.

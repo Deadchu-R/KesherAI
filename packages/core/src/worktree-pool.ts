@@ -17,7 +17,7 @@
  */
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { excludeWorktrees, getWorktreesRoot, worktreeFolder, type Git, type SessionWorktree } from "./session-worktrees.js";
 import { isOwnWorktree } from "./worktree-guard.js";
 
@@ -82,7 +82,10 @@ export class WorktreePool {
 
   /** Whether a folder is a pool slot a task is using now (the daily sweep leaves it alone). */
   isBusy(path: string): boolean {
-    return this.held.has(path);
+    // git prints Windows paths with "/", while the slot was made with "\".
+    const norm = (p: string) => (process.platform === "win32" ? resolve(p).toLowerCase() : resolve(p));
+    const want = norm(path);
+    return [...this.held.keys()].some((p) => norm(p) === want);
   }
 
   /** Whether a task already works in a pool slot (a second start of it is a duplicate). */

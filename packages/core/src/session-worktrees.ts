@@ -291,6 +291,8 @@ export interface SweptWorktree {
   orphan?: true;
   /** Only its packages (node_modules) were removed; the folder and its work stay. */
   deps?: true;
+  /** Only its build output (Rust `target`, `dist` and the like) was removed; the folder and its work stay. */
+  outputs?: true;
 }
 
 /** A task run's worktree folder: `<lane>-<task id>-<try>`, e.g. `gcli-r-20261208-36-2` or `codex-r-20261214-63-1`. */
@@ -312,6 +314,44 @@ export interface SweepOptions {
   maxWithDeps?: number;
   /** Below this much free space (GB) on the worktrees drive every idle folder loses its packages at once. Default 50. */
   minFreeGB?: number;
+  /**
+   * Whether a task is working in this folder right now. On a low drive the packages and build output of every other task
+   * folder go, also of a task that only waits for its next run (they are made again then). Default {@link isBusy}.
+   */
+  isActive?: (path: string) => boolean;
+  /** The free bytes of the drive that holds a folder (tests give their own). */
+  freeBytes?: (dir: string) => Promise<number | undefined>;
+}
+
+/** Folder names a build writes to; removed only when git ignores them (a Rust `target` also by its cache tag). */
+const OUTPUT_DIRS = new Set(["target", "dist", "build", "out", ".next", ".turbo", "coverage"]);
+
+/**
+ * The build output folders of a checkout: ignored folders with a build's name (and an untracked Rust `target` with
+ * cargo's `CACHEDIR.TAG`). git lists a folder as one line only when nothing in it is tracked.
+ *
+ * @param path - The checkout (its own `.git` must be there, else git would answer for a parent repository).
+ * @param git - Runs git.
+ */
+async function outputFolders(path: string, git: Git): Promise<string[]> {
+  if (!existsSync(join(path, ".git"))) return [];
+  const dirs = async (args: string[]) => (await git(path, ["ls-files", "-z", "--others", "--directory", ...args]).catch(() => "")).split("\0").filter((e) => e.endsWith("/")).map((e) => e.trim().slice(0, -1));
+  const found = new Set((await dirs(["--ignored", "--exclude-standard"])).filter((d) => OUTPUT_DIRS.has(d.split("/").pop()!)));
+  for (const d of await dirs([])) if (d.split("/").pop() === "target" && existsSync(join(path, d, "CACHEDIR.TAG"))) found.add(d);
+  return [...found].map((d) => join(path, ...d.split("/")));
+}
+
+/**
+ * Removes a checkout's build output, which the next build makes again.
+ *
+ * @param path - The checkout.
+ * @param git - Runs git.
+ * @returns Whether any were removed.
+ */
+export async function dropOutputs(path: string, git: Git): Promise<boolean> {
+  let any = false;
+  for (const d of await outputFolders(path, git)) if (await removeFolder(d)) any = true;
+  return any;
 }
 
 /** The package folders of a checkout: `node_modules` at its root and in each workspace package (packages, apps, tools). */
@@ -364,11 +404,13 @@ export async function dropDeps(path: string): Promise<boolean> {
 /**
  * The sweep (every few hours): cleans the worktrees of `repo` that KesherAI made (under the worktrees folder or
  * `<repo>/.kesher/worktrees`). A folder a task still uses is never touched. Then:
- * - A worktree goes when its task is closed (merged, skipped, declined, gone from the list), or when it was last touched over a day ago, has no uncommitted or untracked files and its HEAD is on a remote branch.
+ * - A worktree with no uncommitted or untracked files goes when its task is closed (merged, skipped, declined, gone from
+ *   the list) and its commits stay on a branch or a remote, or when it was last touched over a day ago and its HEAD is on a remote branch.
  *   A folder git leaves half-removed is removed in full ({@link removeFolder}).
  * - A leftover folder git no longer knows goes after a day.
  * - The packages (node_modules) of an idle worktree go after a day, and beyond the newest `maxWithDeps` at once, and
  *   all of them when the drive has under `minFreeGB` free; its work (commits, files) stays.
+ * - The build output (Rust `target`, `dist`, …) of a finished task's folder goes at once ({@link dropOutputs}).
  * Then `git worktree prune`.
  *
  * @param repo - The repo root.
@@ -390,7 +432,10 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
   };
   const inside = (p: string, root: string) => real(p).startsWith(`${real(root)}${sep}`);
   const roots = worktreesDirs(repo);
-  const listed = (await git(repo, ["worktree", "list", "--porcelain"]).catch(() => "")).split(/\r?\n\r?\n/);
+  // No list, no sweep: without it every folder would look forgotten, unsaved work included.
+  const list = await git(repo, ["worktree", "list", "--porcelain"]).catch(() => undefined);
+  if (list === undefined) return [];
+  const listed = list.split(/\r?\n\r?\n/);
   const removed: SweptWorktree[] = [];
   const known = new Set<string>();
   for (const block of listed) {
@@ -405,12 +450,12 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
       // Closed: its task was merged, skipped or dropped. Then the day's wait does not apply. (Not "HEAD on main": a new
       // chat's worktree is on main too. A pool slot, `pool-<lane>-<n>`, sits on main between tasks: the old rule only.)
       const closed = !basename(path).startsWith("pool-") && o.isClosed?.(path) === true;
-      if (!closed) {
-        if (now - touched < minAge) continue;
-        // Uncommitted work, or a HEAD no remote branch holds, keeps the folder.
-        const dirty = (await git(path, ["status", "--porcelain"]).catch(() => "x")).trim();
-        if (dirty || !onRemote) continue;
-      }
+      if (!closed && now - touched < minAge) continue;
+      // Uncommitted work keeps the folder, closed or not. Lines that are only deletions (a half-removed folder) hold nothing.
+      const status = (await git(path, ["status", "--porcelain"]).catch(() => "x")).split(/\r?\n/).filter((l) => l.trim());
+      if (status.some((l) => !/^( D|D ) /.test(l))) continue;
+      // So does a HEAD that nothing else holds: a closed task's branch keeps its commits after the folder goes.
+      if (!onRemote && !(closed && branch)) continue;
       if (real(process.cwd()) === real(path) || real(process.cwd()).startsWith(`${real(path)}${sep}`)) continue;
       await gitRetry(git, repo, ["worktree", "remove", "--force", path]).catch(() => "");
       if (existsSync(path) && !(await removeFolder(path))) continue;
@@ -425,6 +470,9 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
       if (known.has(real(path)) || o.isBusy?.(path)) continue;
       // A link or junction that leads out of the worktrees folder is never followed into a delete.
       if (!isInsideAnyRoot(real(path), [real(root)], true)) continue;
+      // A live worktree of another repository (two projects with one folder name share a root) is not forgotten.
+      const link = /^gitdir: (.+)$/m.exec(await readFile(join(path, ".git"), "utf8").catch(() => ""))?.[1]?.trim();
+      if (link && existsSync(resolve(path, link))) continue;
       const touched = await stat(path).then((st) => (st.isDirectory() ? st.mtimeMs : undefined)).catch(() => undefined);
       if (touched === undefined || now - touched < minAge) continue;
       if (await removeFolder(path)) removed.push({ path, orphan: true });
@@ -435,14 +483,19 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
   const keep = o.maxWithDeps ?? 20;
   const minFree = (o.minFreeGB ?? 50) * 1024 ** 3;
   for (const root of roots) {
-    const low = await statfs(root).then((f) => f.bavail * f.bsize < minFree).catch(() => false);
+    const free = o.freeBytes ? await o.freeBytes(root) : await statfs(root).then((f) => f.bavail * f.bsize).catch(() => undefined);
+    const low = free !== undefined && free < minFree;
+    const inUse = (p: string) => (low && o.isActive ? o.isActive(p) : o.isBusy?.(p)) === true;
     const withDeps: Array<{ path: string; touched: number }> = [];
     for (const d of await readdir(root).catch(() => [])) {
       const path = join(root, d);
       // Pool slots keep their packages (that is what makes the next start quick) unless the drive runs low.
       // Only a task run's folder (`<lane>-<task id>-<try>`): a code chat's worktree may be in use without a task knowing.
       if (!TASK_RUN_FOLDER.test(d) && !(low && d.startsWith("pool-"))) continue;
-      if (o.isBusy?.(path) || !existsSync(join(path, "node_modules"))) continue;
+      if (inUse(path)) continue;
+      // Build output goes at once: it is the big part (a Rust target is many GB) and the next build makes it again.
+      if (await dropOutputs(path, git)) removed.push({ path, outputs: true });
+      if (!existsSync(join(path, "node_modules"))) continue;
       const touched = await stat(path).then((st) => (st.isDirectory() ? st.mtimeMs : undefined)).catch(() => undefined);
       if (touched !== undefined) withDeps.push({ path, touched });
     }
