@@ -1,0 +1,35 @@
+{
+ "group": "משימות · Tasks",
+ "target": "hub",
+ "mocks": [
+  {
+   "url": "**/design/gemini-batch-in-chat.html?lang=*",
+   "method": "GET",
+   "contentType": "text/html; charset=utf-8",
+   "body": "<!doctype html>\n<html lang='he' dir='rtl'>\n<meta charset='utf-8'>\n<meta name='viewport' content='width=device-width, initial-scale=1'>\n<title>העתקה מרוכזת ל-Gemini בצ׳אט</title>\n<style>\n:root {\n  --bg: #121213; --panel: #18181a; --panel-2: #1f1f22; --raised: #29292d;\n  --border: rgb(255 255 255 / .07); --border-strong: rgb(255 255 255 / .12);\n  --text: #ededee; --muted: #94949c; --accent: #98a3ff; --good: #6fd3a5; --bad: #f08a8a;\n  --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px;\n  --fs-2: 12.5px; --fs-3: 14px; --fs-5: 18px; --fs-6: 22px;\n  --radius-sm: 10px; --radius: 16px; --r-1: 6px; --r-pill: 999px;\n  font: var(--fs-3)/1.5 Heebo, Rubik, system-ui, sans-serif;\n  color: var(--text); background: var(--bg); color-scheme: dark;\n}\n* { box-sizing: border-box; }\nbody { margin: 0; padding: var(--sp-5); }\nmain { max-inline-size: 560px; margin-inline: auto; display: grid; gap: var(--sp-4); }\nh1, h2, p { margin: 0; }\nh1, h2 { font-weight: 600; }\nh1 { font-size: var(--fs-6); }\nh2 { font-size: var(--fs-5); min-inline-size: 0; overflow-wrap: anywhere; }\n.gbatch-inchat { display: grid; gap: var(--sp-2); width: 100%; max-width: 560px; min-width: 0; padding: var(--sp-4); background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); }\n.card-head, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }\n.card-head h2 { flex: 1; }\nbutton { min-height: 44px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; padding-inline: var(--sp-3); color: inherit; font: inherit; background: var(--panel-2); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }\nbutton.ghost { background: transparent; }\nbutton:hover, button:focus-visible { border-color: var(--accent); }\n.state-view { display: grid; gap: var(--sp-2); justify-items: start; }\n.state-empty, .state-loading, .muted { color: var(--muted); }\n.state-error p { color: var(--bad); }\n.state-done .icon { color: var(--good); }\n.skeleton { display: grid; gap: var(--sp-2); }\n.skeleton span { display: block; background: var(--raised); border-radius: var(--r-1); block-size: var(--sp-3); }\n.skeleton span:last-child { inline-size: 70%; }\n.gbatch-inchat-bar { width: 100%; block-size: var(--sp-2); border: 0; overflow: hidden; border-radius: var(--r-pill); accent-color: var(--accent); }\nprogress::-webkit-progress-bar { background: var(--raised); }\nprogress::-webkit-progress-value { background: var(--accent); }\n.muted { font-size: var(--fs-2); font-variant-numeric: tabular-nums; }\n@media (max-width: 600px) { body { padding: 14px; } main { gap: var(--sp-3); } .gbatch-inchat { padding: var(--sp-3); } }\n</style>\n<main id='in-chat'></main>\n<script>\nconst he = new URLSearchParams(location.search).get('lang') !== 'en';\nconst L = (hebrew, english) => he ? hebrew : english;\ndocument.documentElement.lang = L('he', 'en');\ndocument.documentElement.dir = L('rtl', 'ltr');\nconst heading = L('העתקה מרוכזת ל-Gemini בצ׳אט', 'Gemini batch in chat');\ndocument.title = heading;\nconst gemini = '<bdi dir=ltr>Gemini</bdi>';\nconst title = L('העתקה מרוכזת ל-' + gemini, 'Copy many for ' + gemini);\nconst icon = (mark) => '<span class=icon aria-hidden=true>' + mark + '</span>';\nconst button = (label, mark, ghost = false) => '<button type=button' + (ghost ? ' class=ghost' : '') + '>' + (mark ? icon(mark) + ' ' : '') + label + '</button>';\nconst card = (state, content) => `<section class='gbatch-inchat' data-state='${state}' aria-labelledby='title-${state}'>\n  <div class='card-head'><h2 id='title-${state}'>${title}</h2>${button(L('רענון', 'Refresh'), '↻', true)}</div>\n  ${content}\n</section>`;\nconst loading = `<div class='state-view state-loading' role='status' aria-busy='true'>${L('טוען את מצב האצווה…', 'Loading the batch…')}</div><div class='skeleton' aria-hidden='true'><span></span><span></span></div>`;\nconst empty = `<p class='state-empty'>${L('אין פריטים באצווה כרגע.', 'Nothing in the batch right now.')}</p>`;\nconst error = `<div class='state-view state-error' role='alert'><p>${L('לא הצלחנו לטעון את האצווה.', 'Could not load the batch.')}</p>${button(L('נסו שוב', 'Try again'))}</div>`;\nconst live = `<progress class='gbatch-inchat-bar' max='5' value='2' aria-label='${L('התקדמות', 'Progress')}'></progress>\n  <p class='muted' role='status'>${L('2 מתוך 5 בטיפול ב-' + gemini, '2 of 5 in progress at ' + gemini)}</p>\n  <div class='actions'>${button(L('ייבוא', 'Import'), '↓')}${button(L('ביטול', 'Cancel'), '×', true)}</div>`;\nconst done = `<p class='state-done' role='status'>${icon('✓')} ${L('הכול הושלם.', 'All done.')}</p>`;\ndocument.querySelector('main').innerHTML = '<h1>' + heading + '</h1>' + card('loading', loading) + card('empty', empty) + card('error', error) + card('live', live) + card('done', done);\n</script>\n</html>"
+  }
+ ],
+ "boards": [
+  {
+   "id": "ChatGeminiBatchStates",
+   "title": "העתקה מרוכזת ל-Gemini בצ׳אט · טעינה, ריק, שגיאה, בתהליך והושלם",
+   "titleEn": "Gemini batch in chat (Hebrew) · loading, empty, error, in progress and done",
+   "replaces": "ChatGeminiBatchEmpty",
+   "route": "/design/gemini-batch-in-chat.html?lang=he",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "height": { "desktop": 860, "phone": 860 },
+   "steps": [{ "wait": ".gbatch-inchat[data-state=done]" }]
+  },
+  {
+   "id": "ChatGeminiBatchStatesEn",
+   "title": "העתקה מרוכזת ל-Gemini בצ׳אט באנגלית · טעינה, ריק, שגיאה, בתהליך והושלם",
+   "titleEn": "Gemini batch in chat (English) · loading, empty, error, in progress and done",
+   "route": "/design/gemini-batch-in-chat.html?lang=en",
+   "viewports": ["desktop", "phone"],
+   "locale": "en",
+   "height": { "desktop": 860, "phone": 860 },
+   "steps": [{ "wait": ".gbatch-inchat[data-state=done]" }]
+  }
+ ]
+}
