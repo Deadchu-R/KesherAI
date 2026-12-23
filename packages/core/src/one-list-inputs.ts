@@ -1,4 +1,5 @@
-import { isRealRun, MIN_PROVIDER_SAMPLES, WORK_SIZES, workRollup, type WorkRollup, namesWorkItem, openWorkItems, sizePace, type OpenWorkItem, type RollupTask, type SizePace, type WorkSize, workItemLineOf, workListLines, type InboxTaskView, type OneListItem, type OneListTask, type WorkListItem } from "@kesher/shared";
+import { isRealRun, MIN_PROVIDER_SAMPLES, WORK_SIZES, workRollup, planUnits, type PlanData, type WorkRollup, namesWorkItem, openWorkItems, sizePace, type OpenWorkItem, type RollupTask, type SizePace, type WorkSize, workItemLineOf, workListLines, type InboxTaskView, type OneListItem, type OneListTask, type WorkListItem } from "@kesher/shared";
+import { defaultLanes } from "./task-eta.js";
 import { OWNER_HELD, taskSize } from "./task-inbox.js";
 
 /** The board's tasks as the report reads them (the saved category, the text where a WORK_LIST anchor may be named). */
@@ -81,6 +82,16 @@ export function rollupOf(items: readonly OpenWorkItem[], tasks: readonly InboxTa
   const { pace, providers } = paceOf(tasks);
   return { ...workRollup(items, rollupTasksOf(tasks, eta.runMinutes), pace, at, providers), ...(eta.accuracy ? { accuracy: eta.accuracy } : {}) };
 }
+
+/** What a deadline is planned from: the open units, the lanes and the Claude quota with its stop percents. */
+export function planDataOf(items: readonly OpenWorkItem[], tasks: readonly InboxTaskView[], eta: { runMinutes: ReadonlyMap<string, number>; tasks: ReadonlyMap<string, { estMinutes: number }> }, claude: PlanClaude = {}): PlanData {
+  const { pace, providers } = paceOf(tasks);
+  const units = planUnits(items, rollupTasksOf(tasks, eta.runMinutes), pace, providers, new Map([...eta.tasks].map(([id, e]) => [id, e.estMinutes])));
+  return { items: units, lanes: Object.fromEntries(units.map((u) => [u.provider, defaultLanes(u.provider)])), ...claude };
+}
+
+/** The measured Claude quota and the percents KesherAI stops at. */
+export type PlanClaude = Pick<PlanData, "quota" | "ceilings">;
 
 /**
  * The work list's open items, read and parsed at most every 10 minutes (the read goes through git). `now` never waits:

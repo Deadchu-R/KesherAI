@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { categoryLabel, ROUGH_MARK, ROUGH_WORK, TASK_CATEGORY_NAMES, sumRows, WORK_SIZES, type InboxEta, type SizePace, type TaskCategory, type WorkRow } from "@kesher/shared";
+import { categoryLabel, ROUGH_MARK, ROUGH_WORK, TASK_CATEGORY_NAMES, sumRows, planForDeadline, WORK_SIZES, type InboxEta, type PlanData, type SizePace, type TaskCategory, type WorkRow } from "@kesher/shared";
 import { getLocale, he$ } from "../i18n";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -35,6 +35,33 @@ function Row({ r, label, pick }: { r: WorkRow; label: string; pick?: { on: boole
       {r.tasks > 0 && <div className="muted">{L(`נמדד: ${r.tasks} משימות בלוח · ${minutes(r.taskMinutes)}`, `Measured: ${r.tasks} board tasks · ${minutes(r.taskMinutes)}`)}</div>}
       {n > 0 && <div className="muted">{L(`לפי גודל: ${n} פריטים בלי משימה · ${minutes(r.itemMinutes)}`, `By size: ${n} items with no task · ${minutes(r.itemMinutes)}`)} <bdi>({WORK_SIZES.filter((s) => r.items[s]).map((s) => `${s} ${r.items[s]}`).join(", ")})</bdi></div>}
       {r.waiting > 0 && <div className="warn">{L(`מחכים לך: ${r.waiting} פריטים (לא בזמן)`, `Waiting for you: ${r.waiting} items (not in the time)`)}</div>}
+    </div>
+  );
+}
+
+/** A deadline typed for the ticked categories: agents needed, can it be met, and the Claude quota share. */
+function Deadline({ data, categories, label }: { data: PlanData; categories: readonly string[]; label: string }) {
+  const [text, setText] = useState("");
+  const plan = text.trim() ? planForDeadline(data, text, categories, Date.now()) : undefined;
+  const say = (s: { he: string; en: string }) => L(s.he, s.en);
+  return (
+    <div className="tinbox-eta-deadline">
+      <label>
+        <span>{L("מועד יעד", "Deadline")} · <bdi>{label}</bdi></span>
+        <input type="text" dir="auto" maxLength={100} value={text} onChange={(e) => setText(e.target.value)} placeholder={L("עד מחר בבוקר", "by tomorrow 9:00")} />
+      </label>
+      {text.trim() && (
+        <div role="status">
+          {plan ? (
+            <>
+              <div><b>{L("עד", "By")} <bdi>{finish(plan.deadline)}</bdi></b></div>
+              {plan.summary.map((s) => <div key={s.en} className={plan.verdict === "met" ? undefined : "warn"} dir="auto">{say(s)}</div>)}
+              <div className="muted">{L("הנחות:", "Assumptions:")}</div>
+              {plan.assumptions.map((s) => <div key={s.en} className="muted" dir="auto">{say(s)}</div>)}
+            </>
+          ) : <div className="warn">{L("לא זוהה מועד. למשל: עד מחר בבוקר, תוך 3 שעות, 24.12 בשעה 10:00.", "No deadline recognised. For example: by tomorrow 9:00, in 3 hours, 24.12 at 10:00.")}</div>}
+        </div>
+      )}
     </div>
   );
 }
@@ -78,6 +105,7 @@ export function TimeLeftCard({ eta, ids }: { eta: InboxEta; ids: readonly string
           {set.length > 0
             ? <div className="tinbox-eta-set" role="status"><Row r={sumRows(set, Date.now())} label={L(`נבחרו ${set.length}: ${set.map((c) => name(c.category)).join(" + ")}`, `${set.length} selected: ${set.map((c) => name(c.category)).join(" + ")}`)} /><button type="button" className="link" onClick={() => setPicked([])}>{L("נקה בחירה", "Clear selection")}</button></div>
             : <div className="muted">{L("סמן קטגוריות כדי לראות סכום של כמה יחד.", "Tick categories to see several summed together.")}</div>}
+          {eta.plan && <Deadline data={eta.plan} categories={set.map((c) => c.category)} label={set.length ? set.map((c) => name(c.category)).join(" + ") : L("כל הקטגוריות", "all categories")} />}
           {roll.categories.map((c) => <Row key={c.category} r={c} label={name(c.category)} pick={{ on: picked.includes(c.category), flip: () => flip(c.category) }} />)}
           <div className="muted">{L("זמן עבודה של סוכן, משימה אחת בכל פעם. ", "Agent time, one task at a time. ")}{!roll.listRead && L("רשימת העבודה עוד לא נקראה: רק משימות בלוח.", "The work list is not read yet: board tasks only.")}</div>
           <div className="muted">{L("הטווח לפי הזמנים בפועל של משימות שהסתיימו, ומחושב מחדש בכל רענון.", "The range comes from the actual times of finished tasks and is recalculated on every refresh.")}{roll.accuracy && L(` תיקון לפי הערכה מול בפועל: ×${roll.accuracy.factor.toFixed(2)} (${roll.accuracy.runs} ריצות).`, ` Corrected by estimate against actual: ×${roll.accuracy.factor.toFixed(2)} (${roll.accuracy.runs} runs).`)}</div>

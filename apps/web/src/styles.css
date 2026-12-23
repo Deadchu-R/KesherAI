@@ -6212,4 +6212,8 @@ details.tinbox-timeleft > summary { cursor: pointer; display: block; }
 .tinbox-eta-row .warn { color: var(--warn); }
 .tinbox-eta-pick { display: flex; flex-direction: row; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
 .tinbox-eta-pick input { flex: none; width: auto; margin: 0; }
+.tinbox-eta-deadline { padding-block: 6px; border-bottom: 1px solid var(--border-strong); }
+.tinbox-eta-deadline input { min-height: 40px; min-width: 0; width: 100%; max-width: 28em; box-sizing: border-box; }
+.tinbox-eta-deadline label { display: flex; flex-direction: column; gap: 4px; }
+.tinbox-eta-deadline .warn { color: var(--warn); }
 .tinbox-eta-set { border: 1px solid var(--border-strong); border-radius: 12px; padding: 6px 10px; }

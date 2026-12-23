@@ -1,4 +1,5 @@
 import type { WorkRollup } from "./work-estimate.js";
+import type { PlanData } from "./eta-plan.js";
 /**
  * The task inbox (docs/RESEARCH_LOG.md, "A task inbox"): coding tasks Claude (or Roee from the phone, or the Kesher
  * Cloud hub) writes to the `kesher-inbox` git branch; KesherAI on the PC lists them, runs each one with the executor it
@@ -1583,6 +1584,8 @@ export interface InboxEta {
   categories: CategoryEstimate[];
   /** Every category's whole remaining work: open tasks and work-list items with no task (work-estimate.ts). */
   rollup?: WorkRollup;
+  /** What a typed deadline is planned from (eta-plan.ts `planForDeadline`). */
+  plan?: PlanData;
 }
 
 /** Where a Gemini research stands in the task lists: not sent yet, sent (or scheduled), report saved. */

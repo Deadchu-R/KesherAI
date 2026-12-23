@@ -1,8 +1,3 @@
-/**
- * A time estimate for every whole category (Roee, 23.12): the board's open tasks by their measured estimate, plus the
- * work-list items that have no task yet, by size times the measured time of finished tasks of that size. Items that wait
- * for the owner or a device are counted apart and never in the time. Pure (no I/O).
- */
 import { minutesText, median, isRealRun } from "./time-estimates.js";
 import { itemCategory, itemName, ITEM_ID, NEEDS_PERSON, TITLE_NUMBERS } from "./one-list-sync.js";
 import { categoryRank, classifyCategory, TASK_CATEGORY_NAMES } from "./task-category.js";
@@ -204,6 +199,26 @@ function taskUnit(t, pace, providers) {
     const median = t.runMinutes ?? p.minutes;
     const k = median / p.minutes;
     return { task: true, median, mean: p.mean * k, variance: p.variance * k * k, p90: p.p90 * k };
+}
+/**
+ * What {@link workRollup} times, one by one, for the deadline planner: each open task, and each work-list item with no
+ * task (it has no provider yet, so it is counted as Claude's). Category order; nothing that waits for the owner.
+ *
+ * @param items - {@link openWorkItems}.
+ * @param tasks - The board's tasks.
+ * @param pace - {@link sizePace}.
+ * @param providers - Per-provider pace.
+ * @param left - Minutes left of the running tasks.
+ */
+export function planUnits(items, tasks, pace, providers = {}, left = new Map()) {
+    const own = tasks.filter((t) => ROLLUP_OPEN.has(t.status)).map((t) => {
+        const u = taskUnit(t, pace, providers);
+        const running = t.status === "running";
+        const minutes = running ? (left.get(t.id) ?? u.median) : u.median;
+        return { id: t.id, category: t.category ?? "other", provider: t.provider ?? "claude", minutes: Math.round(minutes), minutes90: Math.round(u.median ? (minutes * u.p90) / u.median : u.p90), ...(running ? { running } : {}) };
+    });
+    const rest = uncoveredItems(items, tasks).filter((i) => !i.waits).map((i) => ({ id: i.id, category: i.category, provider: "claude", minutes: Math.round(pace[i.size].minutes), minutes90: Math.round(pace[i.size].p90), noTask: true }));
+    return [...own, ...rest].sort((a, b) => categoryRank(a.category) - categoryRank(b.category));
 }
 /**
  * The rollup: per category and overall. One unit alone shows its median and 90th percentile; several add up by their

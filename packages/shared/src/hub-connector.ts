@@ -213,6 +213,8 @@ export interface ConnectorQuery {
   taskKind?: ConnectorKind;
   /** `tasks`: also one summed time left for these categories together. */
   categories?: TaskCategory[];
+  /** `tasks`: the owner's deadline words; the answer adds the deadline plan. */
+  deadline?: string;
   /** `tasks`: which page of the list (1, the default, is the newest {@link CONNECTOR_LIMITS.tasks}). */
   page?: number;
   /** `add`: put the new task at the head of its executor's line (the inbox's `priority: high`, 18.12: it got place 295). */
@@ -644,8 +646,9 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
       // The tool says `kind`; a query that was parsed once already (the hub's, sealed to the PC) says `taskKind`.
       const taskKind = CONNECTOR_KINDS.find((k) => k === (q.taskKind ?? q.kind));
       const categories = parseCategorySet(q.categories);
+      const deadline = str(q.deadline, 100).trim();
       const page = typeof q.page === "number" && Number.isInteger(q.page) && q.page > 1 && q.page <= 100 ? q.page : undefined;
-      return { ...base, filter, ...(executor ? { executor } : {}), ...(taskKind ? { taskKind } : {}), ...(page ? { page } : {}), ...(categories.length ? { categories } : {}) };
+      return { ...base, filter, ...(executor ? { executor } : {}), ...(taskKind ? { taskKind } : {}), ...(page ? { page } : {}), ...(categories.length ? { categories } : {}), ...(deadline ? { deadline } : {}) };
     }
     case "task":
       return typeof q.taskId === "string" && ID.test(q.taskId) ? { ...base, taskId: q.taskId } : null;

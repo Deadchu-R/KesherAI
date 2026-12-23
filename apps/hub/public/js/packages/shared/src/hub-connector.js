@@ -309,8 +309,9 @@ export function parseConnectorQuery(x) {
             // The tool says `kind`; a query that was parsed once already (the hub's, sealed to the PC) says `taskKind`.
             const taskKind = CONNECTOR_KINDS.find((k) => k === (q.taskKind ?? q.kind));
             const categories = parseCategorySet(q.categories);
+            const deadline = str(q.deadline, 100).trim();
             const page = typeof q.page === "number" && Number.isInteger(q.page) && q.page > 1 && q.page <= 100 ? q.page : undefined;
-            return { ...base, filter, ...(executor ? { executor } : {}), ...(taskKind ? { taskKind } : {}), ...(page ? { page } : {}), ...(categories.length ? { categories } : {}) };
+            return { ...base, filter, ...(executor ? { executor } : {}), ...(taskKind ? { taskKind } : {}), ...(page ? { page } : {}), ...(categories.length ? { categories } : {}), ...(deadline ? { deadline } : {}) };
         }
         case "task":
             return typeof q.taskId === "string" && ID.test(q.taskId) ? { ...base, taskId: q.taskId } : null;

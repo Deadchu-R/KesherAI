@@ -4,6 +4,7 @@
  * Pure: the caller passes the item estimates, the limits, the measured quota data and the clock. Nothing is invented:
  * without a measured quota cost per agent-hour no share is suggested, and the text says so.
  */
+import type { CategoryPlanItem } from "./work-estimate.js";
 import { CLAUDE_DEFAULTS, type ClaudeQuota, type ClaudeWindow } from "./claude-code.js";
 
 const MIN = 60_000;
@@ -412,4 +413,43 @@ export function parseDeadline(text: string, now: number): ParsedDeadline | undef
   // Only an hour or a part of the day: the next time it comes.
   if (day === undefined && at <= now) at = new Date(year, month, today.getDate() + 1, hour, minute).getTime();
   return { at, ...(assumption ? { assumption } : {}) };
+}
+
+/** What a deadline is planned from: the open units, the real parallel limits and the last quota reading. */
+export interface PlanData {
+  items: CategoryPlanItem[];
+  /** Agents per provider (core task-eta's `defaultLanes`). */
+  lanes: Record<string, number>;
+  quota?: ClaudeQuota;
+  ceilings?: { fiveHourMax: number; weekMax: number };
+}
+
+/**
+ * The plan for the owner's typed deadline, for the chosen categories (none chosen: all of them).
+ *
+ * @param data - {@link PlanData}.
+ * @param text - The deadline in the owner's words ({@link parseDeadline}).
+ * @param categories - The ticked category or set.
+ * @param now - ms.
+ * @returns The plan, or undefined when no deadline is recognised.
+ */
+export function planForDeadline(data: PlanData, text: string, categories: readonly string[], now: number): (DeadlinePlan & { deadline: number }) | undefined {
+  const parsed = parseDeadline(text, now);
+  if (!parsed) return undefined;
+  const items = categories.length ? data.items.filter((i) => categories.includes(i.category)) : data.items;
+  const plan = planDeadline({ items, deadline: parsed.at, now, lanes: (p) => data.lanes[p] ?? planLanes(p), ...(data.quota ? { quota: data.quota } : {}), ...(data.ceilings ? { ceilings: data.ceilings } : {}) });
+  const noTask = items.filter((i) => i.noTask).length;
+  const extra: PlanText[] = [
+    ...(parsed.assumption ? [parsed.assumption] : []),
+    ...(noTask ? [{ he: `${noTask} פריטים בלי משימה נספרו כעבודה של Claude.`, en: `${noTask} item(s) with no task are counted as Claude's work.` }] : []),
+    { he: "מה שמחכה לך (אישורים) לא נכלל.", en: "What waits for you (approvals) is not included." },
+  ];
+  return { ...plan, deadline: parsed.at, assumptions: [...extra, ...plan.assumptions] };
+}
+
+/** The plan as the `kesher_tasks` answer says it (English). */
+export function deadlineText(data: PlanData, text: string, categories: readonly string[], now: number): string {
+  const plan = planForDeadline(data, text, categories, now);
+  if (!plan) return ` Deadline "${text}": not recognised (try "by tomorrow 9:00", "in 3 hours", "24.12 10:00").`;
+  return ` Deadline ${clock(plan.deadline)} (PC time), for ${categories.length ? `categories ${categories.join(", ")}` : "all categories"}: ${plan.summary.map((s) => s.en).join(" ")} Assumptions: ${plan.assumptions.map((s) => s.en).join(" ")}`;
 }

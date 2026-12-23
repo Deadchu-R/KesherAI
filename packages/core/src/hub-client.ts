@@ -225,6 +225,7 @@ export interface HubClientDeps {
   /** The connector's research kinds, move and cancel (see {@link ConnectorDeps}). */
   researchModes?: ConnectorDeps["researchModes"];
   workItems?: ConnectorDeps["workItems"];
+  planClaude?: ConnectorDeps["planClaude"];
   /** A task's review for `kesher_task` (read only; see {@link ConnectorDeps}). */
   review?: ConnectorDeps["review"];
   /** The "Model jobs" view (comfy-jobs.ts; see {@link ConnectorDeps}). */
@@ -618,6 +619,7 @@ export class HubClient {
         ...(deps.geminiBatch ? { geminiBatch: deps.geminiBatch } : {}),
         ...(deps.researchModes ? { researchModes: deps.researchModes } : {}),
         ...(deps.workItems ? { workItems: deps.workItems } : {}),
+        ...(deps.planClaude ? { planClaude: deps.planClaude } : {}),
         ...(deps.review ? { review: deps.review } : {}),
         ...(deps.moveResearch ? { moveResearch: deps.moveResearch } : {}),
         ...(deps.cancelResearch ? { cancelResearch: deps.cancelResearch } : {}),

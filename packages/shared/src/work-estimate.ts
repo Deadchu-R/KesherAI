@@ -3,6 +3,7 @@
  * work-list items that have no task yet, by size times the measured time of finished tasks of that size. Items that wait
  * for the owner or a device are counted apart and never in the time. Pure (no I/O).
  */
+import type { PlanItem } from "./eta-plan.js";
 import { minutesText, median, isRealRun } from "./time-estimates.js";
 import { itemCategory, itemName, ITEM_ID, NEEDS_PERSON, TITLE_NUMBERS } from "./one-list-sync.js";
 import { categoryRank, classifyCategory, TASK_CATEGORY_NAMES, type TaskCategory } from "./task-category.js";
@@ -158,6 +159,13 @@ export function openWorkItems(markdown: string): OpenWorkItem[] {
     const category = itemCategory(i.title, i.section) ?? bulletCategory(lines, i.line) ?? classifyCategory({ title: i.title, goal: i.text });
     return [{ id: i.id, category, name: itemName(i.title), text: i.text, section: i.section, size: partial ? "S" : (size ?? DEFAULT_ITEM_SIZE), marked: partial || size !== undefined, waits: itemWaits(i, partial) }];
   });
+}
+
+/** One unit of the time left, as the deadline planner takes it. */
+export interface CategoryPlanItem extends PlanItem {
+  category: string;
+  /** A work-list item with no task: no provider was chosen for it. */
+  noTask?: boolean;
 }
 
 /** A board task, as the rollup reads it. */
@@ -318,6 +326,27 @@ function taskUnit(t: RollupTask, pace: Record<WorkSize, SizePace>, providers: Wo
   const median = t.runMinutes ?? p.minutes;
   const k = median / p.minutes;
   return { task: true, median, mean: p.mean * k, variance: p.variance * k * k, p90: p.p90 * k };
+}
+
+/**
+ * What {@link workRollup} times, one by one, for the deadline planner: each open task, and each work-list item with no
+ * task (it has no provider yet, so it is counted as Claude's). Category order; nothing that waits for the owner.
+ *
+ * @param items - {@link openWorkItems}.
+ * @param tasks - The board's tasks.
+ * @param pace - {@link sizePace}.
+ * @param providers - Per-provider pace.
+ * @param left - Minutes left of the running tasks.
+ */
+export function planUnits(items: readonly OpenWorkItem[], tasks: readonly RollupTask[], pace: Record<WorkSize, SizePace>, providers: WorkRollup["providers"] = {}, left: ReadonlyMap<string, number> = new Map()): CategoryPlanItem[] {
+  const own = tasks.filter((t) => ROLLUP_OPEN.has(t.status)).map((t): CategoryPlanItem => {
+    const u = taskUnit(t, pace, providers);
+    const running = t.status === "running";
+    const minutes = running ? (left.get(t.id) ?? u.median) : u.median;
+    return { id: t.id, category: t.category ?? "other", provider: t.provider ?? "claude", minutes: Math.round(minutes), minutes90: Math.round(u.median ? (minutes * u.p90) / u.median : u.p90), ...(running ? { running } : {}) };
+  });
+  const rest = uncoveredItems(items, tasks).filter((i) => !i.waits).map((i): CategoryPlanItem => ({ id: i.id, category: i.category, provider: "claude", minutes: Math.round(pace[i.size].minutes), minutes90: Math.round(pace[i.size].p90), noTask: true }));
+  return [...own, ...rest].sort((a, b) => categoryRank(a.category as TaskCategory) - categoryRank(b.category as TaskCategory));
 }
 
 /**
