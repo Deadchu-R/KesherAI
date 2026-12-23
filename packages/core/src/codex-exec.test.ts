@@ -263,3 +263,22 @@ test("runCodex: an MCP server's own sign-in error is not Codex's sign-in", async
   assert.equal((await failedRun([item])).auth, undefined);
   assert.equal((await failedRun([item, { type: "turn.failed", error: { message: "unexpected status 401 Unauthorized" } }])).auth, true);
 });
+
+test("runCodex: a 401 or 'refresh token' in stderr noise or printed tool output is not a sign-in problem", async () => {
+  const noise = [
+    "2026-12-23T10:00:00Z ERROR codex_core::tools::router: error=exec_command failed: Exit code: 1",
+    "Output:",
+    "Error: 401 Unauthorized",
+    "  expected the refresh token to rotate; please log in again",
+    "2026-12-23T10:00:01Z WARN codex_core::client: retrying after unexpected status 401 Unauthorized",
+    "apps/a.test.ts:401:5 AssertionError: session expired",
+  ].join("\n");
+  assert.equal((await failedRun([BOOM], noise)).auth, undefined, "Codex named another error");
+  assert.equal((await failedRun([], noise)).auth, undefined, "no error named: still only Codex's own sign-in lines");
+});
+
+test("runCodex: a real sign-in failure still marks it (the turn's error, or Codex's own stderr line)", async () => {
+  const turn = (message: string) => [{ type: "turn.failed", error: { message } }];
+  for (const m of ["unexpected status 401 Unauthorized: token expired", "Your access token could not be refreshed because your refresh token was already used. Please log out and sign in again."]) assert.equal((await failedRun(turn(m))).auth, true, m);
+  for (const l of ["Error: Not logged in. Please run codex login.", "Not logged in", "Error: unexpected status 401 Unauthorized", "2026-12-23T10:00:00Z ERROR codex_core::auth: Failed to refresh token: 401 Unauthorized"]) assert.equal((await failedRun([], l)).auth, true, l);
+});

@@ -284,6 +284,32 @@ export function codexAuthProblem(text: string): boolean {
   return text.split(/\r?\n/).some((l) => !MCP_RE.test(l) && AUTH_RE.test(l));
 }
 
+/** A timestamped log line on stderr: its level and target. */
+const STDERR_LOG_RE = /^\s*\S*\d{2}:\d{2}:\d{2}\S*\s+(TRACE|DEBUG|INFO|WARN|ERROR)\s+(\S+)/;
+
+/** How a plain stderr line starts when it is Codex itself saying the sign-in failed. */
+const SIGN_IN_LINE_RE = /^\s*(error:\s*)?(not (logged|signed) in|please (log|sign) ?in|unexpected status 401|401 unauthorized|exceeded retry limit|failed to refresh|your (access |authentication |refresh )?(token|session))/i;
+
+/**
+ * The text a sign-in problem is read from: Codex's own error, and of stderr only Codex's own sign-in lines (a plain line
+ * that starts as one, or an ERROR of its auth code). Other log lines and what a tool printed (the lines under a tools
+ * log line) may mention a 401 or a token without Codex being signed out.
+ *
+ * @param error - The error Codex reported (a failed turn, an `error` event).
+ * @param stderr - What it printed on stderr.
+ */
+function codexSignInText(error: string | undefined, stderr: string): string {
+  let printed = false;
+  // eslint-disable-next-line no-control-regex -- colour codes of the terminal
+  const own = stderr.replace(/\x1b\[[0-9;]*m/g, "").split(/\r?\n/).filter((l) => {
+    const log = STDERR_LOG_RE.exec(l);
+    if (!log) return !printed && SIGN_IN_LINE_RE.test(l);
+    printed = /tools|exec|mcp/i.test(log[2]!);
+    return log[1] === "ERROR" && /codex_(login|core::auth)/.test(log[2]!);
+  });
+  return `${error ?? ""}\n${own.join("\n")}`;
+}
+
 /** A server-side failure that may pass by itself (5xx, a cut stream, an overload). */
 const SERVER_RE = /\b5\d\d\b|server error|internal error|bad gateway|service unavailable|gateway time-?out|overloaded|stream disconnected|connection (reset|closed)|upstream/i;
 
@@ -386,7 +412,7 @@ export function runCodex(o: { cli: CodexCli; cwd: string; args: string[]; lastFi
         const ok = completed && !failed && !o.signal.aborted;
         const said = ok ? "" : codexErrorText(error, stderr);
         const limit = ok ? undefined : codexLimitOf(said, now());
-        const auth = !ok && !limit && codexAuthProblem(said);
+        const auth = !ok && !limit && codexAuthProblem(codexSignInText(error, stderr));
         const busy = !ok && !limit && !auth && codexBusyOf(said);
         const server = !ok && !limit && !auth && !busy && codexServerProblem(said);
         resolve({ code, ok, text: (last.trim() || text).slice(-4000), ...(threadId ? { threadId } : {}), ...(tokens ? { tokens } : {}), ...(error ? { error } : {}), ...(limit ? { limit } : {}), ...(auth ? { auth } : {}), ...(busy ? { busy } : {}), ...(server ? { server } : {}), stderr: stderr.trim() });
