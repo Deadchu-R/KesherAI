@@ -68,11 +68,21 @@ fn now_ms() -> u128 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)
 }
 
-/// Reads the request head, up to `MAX_HEAD` bytes.
+/// The longest a caller may take to send its request head, however it splits the bytes.
+const HEAD_TIME: Duration = Duration::from_secs(10);
+
+/// Reads the request head, up to `MAX_HEAD` bytes, within `HEAD_TIME`.
 fn read_head(stream: &mut TcpStream) -> Result<Vec<u8>, String> {
     let mut buf = Vec::with_capacity(1024);
     let mut chunk = [0u8; 1024];
+    let deadline = Instant::now() + HEAD_TIME;
     loop {
+        // Before the token is seen: a per-read timeout alone lets a byte now and then hold a slot for hours.
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err("request head too slow".into());
+        }
+        stream.set_read_timeout(Some(left.clamp(Duration::from_millis(1), Duration::from_secs(5)))).map_err(|_| "read failed".to_string())?;
         let n = stream.read(&mut chunk).map_err(|_| "read failed".to_string())?;
         if n == 0 {
             return Err("closed".into());
@@ -407,5 +417,27 @@ mod tests {
         let mut rest = Vec::new();
         s.read_to_end(&mut rest).unwrap();
         assert_eq!(rest, close_frame(Some(CLOSE_POLICY)));
+    }
+
+    #[test]
+    fn a_request_head_sent_byte_by_byte_is_dropped_at_the_deadline() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        thread::spawn(move || serve(listener, Arc::from(TOKEN), Duration::from_secs(60)));
+        let mut s = TcpStream::connect(addr).unwrap();
+        let start = Instant::now();
+        s.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
+        let mut byte = [0u8; 1];
+        // No token and never a full head: without a deadline each byte buys five more seconds.
+        loop {
+            if s.write_all(b"a").is_err() {
+                break;
+            }
+            match s.read(&mut byte) {
+                Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted) => {}
+                _ => break,
+            }
+            assert!(start.elapsed() < Duration::from_secs(20), "the connection is still held");
+        }
     }
 }
