@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { boxMean, guidedFilter, refineEdge, decontaminate, MAX_RADIUS, previewPlan, PREVIEW_SIDE } from "../../../plugins/image-editor/ui/refine.js";
+import { boxMean, guidedFilter, refineEdge, decontaminate, MAX_RADIUS, previewPlan, PREVIEW_SIDE, restoreBrush } from "../../../plugins/image-editor/ui/refine.js";
 
 const W = 60, H = 20;
 /** A red object left of x = 30 on blue; the cut-out's alpha is a wide soft ramp from x = 26 (1) to x = 34 (0), and the colour in the ramp is the blend. */
@@ -188,4 +188,13 @@ test("refine_edge tool with a brush: only the stroke's place changes; bad stroke
   assert.match(await bad({ points: [[1, 1]], hardness: 3 }), /hardness/);
   assert.match(await bad({ points: [[900, 900]] }), /outside/);
   assert.match((await refineEdgeTool_({ image: "a1", brush: { points: [[1, 1]] } }, io as never, { MAX_RADIUS: 64, refineEdge: api.refineEdge }, codec)).output, /not available/);
+});
+
+test("restore paints the layer back only under the stroke", () => {
+  const w = 20, h = 10, original = new Uint8ClampedArray(w * h * 4).fill(200), base = new Uint8ClampedArray(w * h * 4).fill(40);
+  const r = restoreBrush(base, original, w, h, [{ x: 5, y: 5 }], { size: 4, hardness: 1 })!;
+  assert.equal(r.data[((5 - r.y0) * r.w + (5 - r.x0)) * 4], 200);
+  assert.equal(r.data[0], 40, "a corner of the box, outside the round brush, keeps the layer");
+  assert.ok(r.changed > 0 && r.changed < r.w * r.h);
+  assert.equal(restoreBrush(base, original, w, h, []), null);
 });

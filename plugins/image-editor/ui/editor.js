@@ -19,7 +19,7 @@
     saved: "נשמר", done: "מוכן", noLayer: "אין שכבה פעילה",
     pPhoto: "צילום", pPixel: "פיקסלים", pAi: "AI", pGame: "משחק", openAffinity: "פתח ב-Affinity", size: "גודל", toAi: "צייר מחדש עם AI…", tolerance: "סבילות",
     styleH: "סגנונות שכבה", sShadow: "צל", sGlow: "זוהר", sStroke: "מסגרת", sPreset: "סגנון מוכן", sPreSoft: "צל רך", sPreSticker: "מדבקה", sPreNeon: "זוהר ניאון", sPrePressed: "שקוע", sInner: "צל פנימי", sBevel: "שיפוע ותבליט", sSoften: "ריכוך", sAltitude: "גובה האור", sDirection: "כיוון", sUp: "בולט", sDown: "שקוע", sHighlight: "צבע האור", sShade: "צבע הצל", sOverlay: "כיסוי צבע", sOpacity: "אטימות", sAngle: "זווית", sDistance: "מרחק", sBlur: "טשטוש", sSpread: "פיזור", sSize: "גודל", sPos: "מיקום", sOutside: "בחוץ", sInside: "בפנים", sCenter: "באמצע", sColour: "צבע", sClear: "הסר הכול", sAdj: "לשכבת התאמה אין סגנונות.", sHint: "הסגנונות לא משנים את הפיקסלים של השכבה; כבה אותם והשכבה כמו שהייתה.",
-    lqMode: "סוג", lqPush: "דחיפה", lqBloat: "ניפוח", lqPucker: "כיווץ", lqTwirl: "סחרור", lqRestore: "שחזור", lqNothing: "אין מה לשחזר: קודם עצבו את השכבה.", lqStrength: "עוצמה", lqHint: "גרור כדי לדחוף את התמונה · ניפוח וכיווץ: הקש או גרור", hLiquify: "עיצוב נוזלי", lqNoMask: "אי אפשר לעצב על מסכה.", lqFreeze: "הקפאה", lqThaw: "הפשרה", lqThawAll: "הפשר הכול", rbT: "מברשת ליטוש קצה", rbRange: "טווח", rbShift: "הזזת קצה", rbHint: "צבע על הקצה הרך של החיתוך כדי להצמיד אותו לקצה האמיתי · אפשר לחזור על אותו מקום", rbNoMask: "אי אפשר ללטש מסכה.",
+    lqMode: "סוג", lqPush: "דחיפה", lqBloat: "ניפוח", lqPucker: "כיווץ", lqTwirl: "סחרור", lqRestore: "שחזור", lqNothing: "אין מה לשחזר: קודם עצבו את השכבה.", lqStrength: "עוצמה", lqHint: "גרור כדי לדחוף את התמונה · ניפוח וכיווץ: הקש או גרור", hLiquify: "עיצוב נוזלי", lqNoMask: "אי אפשר לעצב על מסכה.", lqFreeze: "הקפאה", lqThaw: "הפשרה", lqThawAll: "הפשר הכול", rbT: "מברשת ליטוש קצה", rbRange: "טווח", rbShift: "הזזת קצה", rbRestore: "שחזור", rbNothing: "אין מה לשחזר: השכבה עוד לא לוטשה", rbHint: "צבע על הקצה הרך של החיתוך כדי להצמיד אותו לקצה האמיתי · אפשר לחזור על אותו מקום", rbNoMask: "אי אפשר ללטש מסכה.",
     exportSizes: "ייצוא לפי גדלים…", xpT: "ייצוא לפי גדלים", xpQ: "איכות", xpHint: "סמן גדלים, ויורד קובץ אחד (ZIP) עם כולם", xpFill: "רקע ל-JPEG", xpCustom: "גודל משלך", xpWPh: "רוחב", xpHPh: "גובה", xpCover: "למלא ולחתוך", xpContain: "כל התמונה, עם שוליים", xpMax: "הצלע הארוכה", xpCustomHint: "רוחב ריק = בלי גודל משלך. גובה ריק = ריבוע.", xpGo: "ייצא", xpNone: "סמן לפחות גודל אחד", xpDone: "יוצאו {n} קבצים", xpBusy: "מייצא…", xpFail: "לא הצלחתי לכתוב את הקובץ",
     reT: "ליטוש קצה", reHint: "מצמיד את קצה החיתוך לקצה האמיתי בתמונה ומנקה צבעי רקע מהשוליים", reRadius: "טווח", reDetail: "דיוק", reShift: "הזזת קצה", reContrast: "חדות", reDecon: "נקה צבע בשוליים", reBefore: "לפני (מקור)", rePrevH: "תצוגה חיה על עותק קטן", reApply: "החל", reBig: "השכבה גדולה מדי לליטוש (מעל 12 מגה־פיקסל)", rfDone: "הקצה עבר ליטוש", reNothing: "אין קצה רך לליטוש בשכבה הזו", reName: "ליטוש קצה…",
     rtMode: "מצב", rtSpot: "ריפוי נקודתי (אוטומטי)", rtHeal: "מכחול ריפוי (ממקור)", rtClone: "שיבוט", rtSetSource: "קבע מקור", rtAll: "דגימה גם מהשכבות שמתחת", rtAligned: "מיושר", rtNeedSource: "קודם קבע מקור: Alt והקשה, או הלחצן \"קבע מקור\" ואז הקשה.", rtSourceSet: "המקור נקבע. צייר על הפגם.", rtHint: "ריפוי נקודתי: הקש על פגם · ריפוי ושיבוט: קבע מקור ואז צייר", rtNoSource: "לא נמצא מקום מתאים בקרבת הפגם", rtPick: "מקור", hRetouch: "ריפוי ושיבוט", rtNoMask: "אי אפשר לשבט או לרפא על מסכה.",
@@ -490,12 +490,16 @@
     draw();
   }
   // ---------- refine brush: refine the edge only where the finger or mouse paints (refine.js refineBrush) ----------
+  const refineOrig = new WeakMap(); // layer → its pixels before it was first refined, what "Restore" paints back
   /**
    * Redraws the refine brush's stroke from the layer as it was before the stroke (`st.base`), so a longer stroke never refines
    * the same place twice; the changed box is put back inside the selection.
    */
   function refineBrushPaint(l, st) {
-    const r = RFB.refineBrush(st.base.data, st.base.width, st.base.height, st.points, { size: +$("size").value, hardness: +$("hardness").value / 100, radius: +$("rbRange").value, detail: 0.7, shift: +$("rbShift").value / 100, contrast: 0.3, decontaminate: true });
+    const orig = $("rbRestore").checked ? refineOrig.get(l) : null;
+    const r = orig
+      ? RFB.restoreBrush(st.base.data, orig.data, st.base.width, st.base.height, st.points, { size: +$("size").value, hardness: +$("hardness").value / 100 })
+      : RFB.refineBrush(st.base.data, st.base.width, st.base.height, st.points, { size: +$("size").value, hardness: +$("hardness").value / 100, radius: +$("rbRange").value, detail: 0.7, shift: +$("rbShift").value / 100, contrast: 0.3, decontaminate: true });
     if (!r) return false;
     const tmp = document.createElement("canvas");
     tmp.width = r.w;
@@ -516,9 +520,13 @@
     if (onMask && l.mask) return msg(T("rbNoMask", "You cannot refine a mask."), true);
     if (l.canvas.width * l.canvas.height > 12e6) return msg(T("reBig", "The layer is too big to refine (over 12 megapixels)"), true);
     if (!RFB) return msg(T("reWork", "Working…"));
+    const kept = refineOrig.get(l), sized = kept && kept.width === l.canvas.width && kept.height === l.canvas.height;
+    if ($("rbRestore").checked && !sized) return msg(T("rbNothing", "Nothing to restore: this layer was not refined yet"), true);
     delete l.text;
     remember(T("rbT", "Refine brush"));
-    drag.refineBrush = { base: l.ctx.getImageData(0, 0, l.canvas.width, l.canvas.height), points: [{ x: p.x - l.x, y: p.y - l.y }] };
+    const base = l.ctx.getImageData(0, 0, l.canvas.width, l.canvas.height);
+    if (!sized) refineOrig.set(l, base);
+    drag.refineBrush = { base, points: [{ x: p.x - l.x, y: p.y - l.y }] };
     refineBrushPaint(l, drag.refineBrush);
     renderLayers();
     draw();

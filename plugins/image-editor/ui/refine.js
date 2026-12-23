@@ -241,3 +241,32 @@ export function refineBrush(base, w, h, points, o = {}) {
   }
   return { x0: box.x0, y0: box.y0, w: box.w, h: box.h, data, changed };
 }
+
+/**
+ * The refine brush's Restore mode (Photoshop's Refine Edge Eraser): paints the layer back to how it was before it was first
+ * refined, where the stroke passes. Like {@link refineBrush} it works from the layer as it was before the stroke.
+ *
+ * @param base - RGBA bytes of the layer before the stroke, w*h*4 (not changed).
+ * @param original - RGBA bytes of the layer before any refining, the same size (not changed).
+ * @param w - Layer width.
+ * @param h - Layer height.
+ * @param points - The stroke's points, see {@link brushCoverage}.
+ * @param o - `size` (brush diameter in pixels, default 40) and `hardness` (0-1, default 0.5).
+ * @returns As {@link refineBrush}: the stroke's box and its new bytes; `null` when the stroke is empty or off the layer.
+ */
+export function restoreBrush(base, original, w, h, points, o = {}) {
+  const box = brushCoverage(w, h, points, Math.max(1, num(o.size, 2, 800, 40) / 2), num(o.hardness, 0, 1, 0.5));
+  if (!box) return null;
+  const data = new Uint8ClampedArray(box.w * box.h * 4);
+  let changed = 0;
+  for (let y = 0; y < box.h; y++) for (let x = 0; x < box.w; x++) {
+    const bi = ((box.y0 + y) * w + box.x0 + x) * 4, di = (y * box.w + x) * 4, c = box.cov[y * box.w + x];
+    let diff = false;
+    for (let k = 0; k < 4; k++) {
+      data[di + k] = Math.round(base[bi + k] + (original[bi + k] - base[bi + k]) * c);
+      if (data[di + k] !== base[bi + k]) diff = true;
+    }
+    if (diff) changed++;
+  }
+  return { x0: box.x0, y0: box.y0, w: box.w, h: box.h, data, changed };
+}
