@@ -105,7 +105,7 @@ function isHttp(url: string): boolean {
 }
 
 /** @returns Whether the host is this machine or the local network (a pasted link must not reach into them). */
-function isPrivateHost(url: string): boolean {
+export function isPrivateHost(url: string): boolean {
   const h = new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, "");
   if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".internal")) return true;
   if (h === "::1" || /^f[cd][0-9a-f]{2}:/.test(h) || h.startsWith("fe80:")) return true;
@@ -117,7 +117,7 @@ function isPrivateHost(url: string): boolean {
 }
 
 /** @returns The YouTube video id from a watch, short or embed URL, or undefined. */
-function youtubeId(url: string): string | undefined {
+export function youtubeId(url: string): string | undefined {
   try {
     const u = new URL(url);
     if (u.hostname === "youtu.be") return u.pathname.slice(1) || undefined;
@@ -135,7 +135,7 @@ function youtubeId(url: string): string | undefined {
  * Fetches the public English timed-text track of a YouTube video (no login, no API key).
  * Returns the plain text of the transcript, or undefined when there is none.
  */
-async function youtubeTranscript(id: string, http: HttpFetch, signal: AbortSignal): Promise<string | undefined> {
+export async function youtubeTranscript(id: string, http: HttpFetch, signal: AbortSignal): Promise<string | undefined> {
   const infoUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
   const info = await http(infoUrl, { signal });
   if (!info.ok) return undefined;
@@ -169,7 +169,7 @@ async function youtubeTranscript(id: string, http: HttpFetch, signal: AbortSigna
 }
 
 /** Strips HTML tags and collapses whitespace to single spaces. */
-function stripHtml(html: string): string {
+export function stripHtml(html: string): string {
   return html
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")

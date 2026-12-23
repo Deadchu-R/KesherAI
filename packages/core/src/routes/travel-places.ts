@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { findPlaces, type FindPlacesDeps } from "../travel/find-places.js";
 import { PLACES_MAX, cleanPlace, type PlaceInput, type SavedPlaces } from "../travel/places.js";
 
 /**
@@ -7,8 +8,19 @@ import { PLACES_MAX, cleanPlace, type PlaceInput, type SavedPlaces } from "../tr
  *
  * @param app - Fastify instance.
  * @param places - The store.
+ * @param finder - The fetch and the local model that find places in a shared text.
  */
-export function travelPlacesRoutes(app: FastifyInstance, places: SavedPlaces): void {
+export function travelPlacesRoutes(app: FastifyInstance, places: SavedPlaces, finder?: FindPlacesDeps): void {
+  // Finds places in a shared link or caption. It saves nothing: the user ticks what to keep, then POSTs it above.
+  app.post<{ Body: { text?: unknown } | null }>("/api/travel/places/find", async (req, reply) => {
+    if (!finder) return reply.code(404).send({ error: "Finding places is not available here." });
+    const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
+    if (!text) return reply.code(400).send({ error: "Paste a link or a text first." });
+    const stop = new AbortController();
+    reply.raw.once("close", () => stop.abort());
+    return findPlaces(text, finder, stop.signal);
+  });
+
   app.get("/api/travel/places", async () => ({ places: await places.all(), max: PLACES_MAX }));
 
   app.post<{ Body: { places?: unknown } | null }>("/api/travel/places", async (req, reply) => {
