@@ -102,3 +102,40 @@ fn a_damaged_state_file_does_not_keep_kesherd_down() {
     drop(daemon);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+const REPORT: &str = "KESHERD_TEST_TOKEN_REPORT";
+
+/// Does nothing in a normal run: as the supervised program it writes whether it can see the service's token.
+#[test]
+fn helper_reports_the_token_it_sees() {
+    if let Some(file) = std::env::var_os(REPORT) {
+        let seen = if std::env::var_os("KESHERD_TOKEN").is_some() { "present" } else { "absent" };
+        std::fs::write(file, seen).unwrap();
+    }
+}
+
+#[test]
+fn the_supervised_program_does_not_get_the_token() {
+    let report = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("token-{}", std::process::id()));
+    let _ = std::fs::remove_file(&report);
+    let me = std::env::current_exe().unwrap();
+    let port = free_port();
+    let child = Command::new(env!("CARGO_BIN_EXE_kesherd"))
+        .args(["--port", &port.to_string(), "--supervise", me.to_str().unwrap(), "--exact", "helper_reports_the_token_it_sees"])
+        .env("KESHERD_TOKEN", TOKEN)
+        .env(REPORT, &report)
+        .env_remove("KESHERD_DATA_DIR")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let _daemon = Daemon(child);
+    let end = Instant::now() + Duration::from_secs(20);
+    let mut seen = String::new();
+    while seen.is_empty() && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(100));
+        seen = std::fs::read_to_string(&report).unwrap_or_default();
+    }
+    let _ = std::fs::remove_file(&report);
+    assert_eq!(seen, "absent");
+}

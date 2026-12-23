@@ -5,6 +5,7 @@
 //! own [`Spawner`]), a [`Policy`] and a [`LauncherStatus`], then calls [`supervise`] on its own thread. The decisions
 //! are in [`Supervisor`], which only sees times from a [`Clock`], so the tests drive it with a fake clock.
 
+use crate::protocol::TOKEN_ENV;
 use std::collections::VecDeque;
 use std::io;
 use std::process::{Child, Command, Stdio};
@@ -247,7 +248,8 @@ impl Running for Child {
     }
 }
 
-/// Starts a real program: no shell, its own arguments and extra environment, no console input.
+/// Starts a real program: no shell, its own arguments and extra environment, no console input. The service's own
+/// token is not handed down: whoever holds it may call kesherd.
 #[derive(Debug, Clone)]
 pub struct CommandSpawner {
     /// The program's path.
@@ -260,7 +262,7 @@ pub struct CommandSpawner {
 
 impl Spawner for CommandSpawner {
     fn spawn(&mut self) -> io::Result<Box<dyn Running>> {
-        let child = Command::new(&self.program).args(&self.args).envs(self.env.iter().map(|(k, v)| (k, v))).stdin(Stdio::null()).spawn()?;
+        let child = Command::new(&self.program).args(&self.args).env_remove(TOKEN_ENV).envs(self.env.iter().map(|(k, v)| (k, v))).stdin(Stdio::null()).spawn()?;
         Ok(Box::new(child))
     }
 }
