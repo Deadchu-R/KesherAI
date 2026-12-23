@@ -105,3 +105,14 @@ test("subdivStep: from the first shape when it is kept, only forwards when the f
   assert.equal(subdivStep({ base: false, levels: 2 }, 1), null);
   assert.deepEqual(subdivStep({ base: true, levels: 0 }, 99), { from: "base", levels: LIMITS.levels[1] });
 });
+
+test("solidify modifier: cleaned, the last enabled one wins, and it makes no copies", () => {
+  assert.deepEqual(addModifier([], "solidify"), [{ kind: "solidify", on: true, thickness: 0.02, outward: false }]);
+  assert.equal(restoreStack([{ kind: "solidify", thickness: 9, outward: "yes" }])[0].thickness, LIMITS.thickness[1]);
+  assert.equal(restoreStack([{ kind: "solidify", outward: "yes" }])[0].outward, false);
+  const stack = [{ kind: "solidify", on: true, thickness: 0.02, outward: false }, { kind: "solidify", on: true, thickness: 0.1, outward: true }, { kind: "solidify", on: false, thickness: 0.05, outward: false }];
+  const plan = planStack(stack, { x: 1, y: 1, z: 1 });
+  assert.deepEqual(plan.solid, { share: 0.1, outward: true });
+  assert.deepEqual(plan.copies, []);
+  assert.equal(planStack([], { x: 1, y: 1, z: 1 }).solid, null);
+});
