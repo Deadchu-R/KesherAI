@@ -7,13 +7,13 @@ interface stays web/React (plan: docs/research/r-20261219-66.md). This is the fi
 - **The RPC v1 contract**: `apps/kesherd/rpc-v1.json`. The endpoints: `GET /v1/health`, `GET /v1/version`,
   `GET /v1/events` (server-sent events: one `hello`, then a `heartbeat` every 15 s), `GET /v1/socket` (the same on a WebSocket, both ways; below) and `GET /v1/status` (`uptimeSecs`,
   the launcher's `restarts` (the total kept in the data directory, when there is one) and state: `idle` until something runs one). Error bodies are `{ "error": … }`.
-  `GET /v1/folder-search`, `GET /v1/worktrees`, `GET /v1/git-state`, `GET /v1/code-search`, `GET /v1/sessions-usage`, `GET /v1/claude-sessions` and `GET /v1/chat-search` are real work moved from the app (below). A key of an answer may be a list of objects, written as one
+  `GET /v1/line-order` and `POST /v1/line-order` (below; the only request with a body), `GET /v1/folder-search`, `GET /v1/worktrees`, `GET /v1/git-state`, `GET /v1/code-search`, `GET /v1/sessions-usage`, `GET /v1/claude-sessions` and `GET /v1/chat-search` are real work moved from the app (below). A key of an answer may be a list of objects, written as one
   example (`[{ "path": "string" }]`), and `query` names the query-string keys.
 - **TypeScript types**: `packages/shared/src/kesherd-rpc.ts`, generated from the JSON by `tools/gen-kesherd-types.mjs`
   (`pnpm kesherd-types`; never edit it by hand). CI's lint job runs it with `--check`, and `kesherd-rpc.test.ts`
   compares the two as well. An endpoint's interface is `Kesherd<Id>` unless the endpoint names a `type`.
 - **The daemon**: `apps/kesherd`, a Rust workspace (std, and five crates.io dependencies: `rusqlite`, see Saved state, ripgrep's three for the code search, and `portable-pty` for the terminals):
-  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `server`, `launcher`, `state`, `websocket`, `search`, `code_search`, `worktrees`, `git_state`, `sessions_usage`, `claude_sessions`, `chat_search`, `gzip`, `pty`) and `crates/kesherd` (the
+  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `server`, `launcher`, `state`, `line_order`, `websocket`, `search`, `code_search`, `worktrees`, `git_state`, `sessions_usage`, `claude_sessions`, `chat_search`, `gzip`, `pty`) and `crates/kesherd` (the
   binary, only `main`). Hand-written HTTP/1.1, one request per connection, at most 32 connections at once.
 - **The watchdog launcher**: `kesher-core::launcher`. `supervise` runs one child, restarts it after an
   error exit with a doubling pause (1 s up to 60 s, back to 1 s after a run of 60 s+), and stops after more than 5
@@ -186,6 +186,23 @@ every search, on the app's event loop.
 - **Read-only:** it answers passages of the chats, which whoever has the token can already read through the folder
   search.
 
+## Work moved into kesherd: the task inbox's line order (`/v1/line-order`)
+Which waiting task goes first (`lineOrder`, `packages/shared/src/dispatch-order.ts`): category, a named one before a
+guessed one, the user's tap, urgent, the dispatcher's rank, the oldest, then the queue file's order.
+- **Who does it:** `askKesherdLineOrder` (`packages/core/src/kesherd-line.ts`) asks kesherd when `kesherd.enabled` is
+  on, for the places the Task inbox list shows; otherwise, or when kesherd is not running, older, over 1.5 s or answers
+  oddly, or the queue changed while it was asked, `lineOrder` orders them as before.
+- **Still in TypeScript:** which task starts next (`pickNext`), a single task's row, the dispatcher's own ranking
+  (`orderQueue`), and the categories themselves: those are synchronous paths that must not wait for a request.
+- **The body:** `POST`, only after the token is checked, at most 1 MiB and 5000 tasks: each task's id and ordering keys,
+  never its title or text. `GET` answers the saved line's ids.
+- **The same rules in Rust** (`kesher-core::line_order`, with its own copy of `TASK_CATEGORIES`): change both sides
+  together. `dispatch-order-kesherd.test.ts` writes `line-order-cases.json` (`UPDATE_FIXTURES=1`), which `cargo test`
+  reads too; `kesherd-line.test.ts` also compares a built kesherd (skipped when there is none).
+- **Not faster.** Measured on Linux (23.12, 4 CPUs, release build; median of 41): 50, 200 and 1000 tasks take 0.03,
+  0.08 and 0.43 ms in TypeScript, against 5.3, 3.6 and 5.5 ms to ask kesherd (6, 4.5 and 10 ms when the line changed and
+  is saved). It was moved as groundwork for the tasks living in kesherd, not for speed.
+
 ## The WebSocket (`/v1/socket`)
 For messages both ways; `/v1/events` stays as it is. Nothing in the app uses it yet. By hand in std
 (`kesher-core::websocket`), no new dependency.
@@ -209,7 +226,8 @@ without the flag the launcher stays `idle`. The end-to-end test is `crates/keshe
 ## Saved state (SQLite)
 With a data directory (`--data-dir <full path>`, else `KESHERD_DATA_DIR`) kesherd keeps `kesherd.sqlite` there
 (`kesher-core::state`). Without one nothing is saved, as before.
-- **What is in it:** one table, `launcher`: the total `restarts`, the last state and when it changed, saved at every
+- **What is in it:** two tables. `task_line`: the task inbox's line as the app last sent it (schema 2; a copy for the
+  order above, the queue file stays the source; written only when it changed). `launcher`: the total `restarts`, the last state and when it changed, saved at every
   change. After kesherd itself restarts, `/v1/status` goes on from the saved count; the state starts at `idle`, because
   the earlier child is not this run's. One count per data directory, whatever program was supervised.
 - **Schema versions:** SQLite's `user_version` and the list `MIGRATIONS`. Missing steps run in one transaction, all or
@@ -244,10 +262,11 @@ x64, into `apps/desktop/kesherd/`, and `extraResources` in `apps/desktop/package
 - **macOS:** the release has no macOS build now. The step has no system condition, so it also runs if one comes back.
 
 ## What is left
-1. More in the saved state, as areas move into kesherd (the first slice holds only the launcher's totals).
+1. More in the saved state, as areas move into kesherd (now the launcher's totals and the task line). The executors'
+   "Queue" lines stay in memory on purpose: a restart empties them, so nothing starts without a fresh tap.
 2. A check on a real installer: `resources/kesherd/` is there and the setting starts it (Windows and Linux), and on Windows an update
    goes through while a leftover `kesherd.exe` runs.
-3. Moving more work into kesherd one area at a time (done: the folder search, the worktree list, the agent's code search, the Changes panel's git state, the Claude sessions' usage, the list of Claude Code sessions and the search across chats; then the server, the agent, the engines, tasks, storage, hub links).
+3. Moving more work into kesherd one area at a time (done: the folder search, the worktree list, the agent's code search, the Changes panel's git state, the Claude sessions' usage, the list of Claude Code sessions, the search across chats and the task inbox's line order; then the server, the agent, the engines, tasks, storage, hub links).
 
 ### The split (23.12)
 165 items, about 706 agent-hours (Claude 497, GhostCLI and Codex 209); 10 of them (37 h) wait for a new crate. Hours are rough. S and M are the board's size marks.

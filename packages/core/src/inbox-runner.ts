@@ -112,6 +112,8 @@ export interface TaskInboxDeps {
   run: RunCmd;
   /** The cleanup preview's worktree listing from kesherd (kesherd-worktrees.ts); absent or undefined: git here. */
   worktreeList?: (repo: string, roots: string[]) => Promise<ListedWorktree[] | undefined>;
+  /** The waiting tasks' line order from kesherd (kesherd-line.ts); absent, or undefined at once while it is off: {@link lineOrder} here. */
+  lineOrder?: (tasks: () => LineInput[]) => Promise<string[] | undefined> | undefined;
   /** Reads many files out of git with one process (git-blobs.ts); absent: one pair of git commands per file. */
   blobs?: BlobReader;
   /** Starts the unmodified `agy acp` in the folder (it signs in by itself; no token passes through KesherAI). */
@@ -262,6 +264,12 @@ export interface TaskInboxDeps {
 const AUTHOR = ["-c", `user.name=${AGENT_GIT_IDENTITY.GIT_AUTHOR_NAME}`, "-c", `user.email=${AGENT_GIT_IDENTITY.GIT_AUTHOR_EMAIL}`, "-c", "commit.gpgsign=false"];
 
 /** What is kept in the queue file. */
+/** kesherd's order of the line, and the line it was asked about. */
+interface KesherdLine {
+  asked: string;
+  ids: string[];
+}
+
 interface Saved {
   tasks: InboxTaskView[];
   /** The Batch API's open batches and counters (batch-runner.ts); kept so collecting goes on after a restart. */
@@ -1958,12 +1966,16 @@ export class TaskInbox {
    *
    * @param only - Only these executors' tasks (absent: all).
    */
-  private linePlaces(only?: readonly string[]): Map<string, { rank: number; reason: DispatchText }> {
-    const waiting = this.saved.tasks.filter((t) => (t.status === "waiting" || t.status === "queued" || t.status === "deferred-quota") && this.active?.id !== t.id && (!only || only.includes(t.runBy)));
+  private linePlaces(only?: readonly string[], fromKesherd?: KesherdLine): Map<string, { rank: number; reason: DispatchText }> {
+    const waiting = this.waitingTasks(only);
+    const inputs = waiting.map((t) => this.lineInput(t));
     const runBy = new Map(waiting.map((t) => [t.id, t.runBy as string]));
     const seen = new Map<string, number>();
     const out = new Map<string, { rank: number; reason: DispatchText }>();
-    lineOrder(waiting.map((t) => this.lineInput(t))).forEach((x, i) => {
+    // kesherd's order only while the line is still the one it was asked about.
+    const byId = new Map(inputs.map((x) => [x.id, x]));
+    const line = fromKesherd && fromKesherd.asked === JSON.stringify(inputs) ? fromKesherd.ids.map((id) => byId.get(id)!) : lineOrder(inputs);
+    line.forEach((x, i) => {
       const ex = runBy.get(x.id) ?? "";
       const place = (seen.get(ex) ?? 0) + 1;
       seen.set(ex, place);
@@ -1973,10 +1985,29 @@ export class TaskInbox {
     return out;
   }
 
+  /** The tasks that have a place in a line: waiting, queued or out of quota, and not the running one. */
+  private waitingTasks(only?: readonly string[]): InboxTaskView[] {
+    return this.saved.tasks.filter((t) => (t.status === "waiting" || t.status === "queued" || t.status === "deferred-quota") && this.active?.id !== t.id && (!only || only.includes(t.runBy)));
+  }
+
+  /** The whole line in kesherd's order, when it is on and answers; else undefined. */
+  private async kesherdLine(): Promise<KesherdLine | undefined> {
+    let asked = "";
+    const pending = this.d.lineOrder?.(() => {
+      const inputs = this.waitingTasks().map((t) => this.lineInput(t));
+      asked = JSON.stringify(inputs);
+      return inputs;
+    });
+    // Off: no extra wait, the list is as it always was.
+    if (!pending) return undefined;
+    const ids = await pending.catch(() => undefined);
+    return ids && { asked, ids };
+  }
+
   /** The tasks as they are now, oldest first, without their diffs; each waiting one with its place in its line. */
   async list(): Promise<InboxTaskView[]> {
     await this.load();
-    const places = this.linePlaces();
+    const places = this.linePlaces(undefined, await this.kesherdLine());
     return this.saved.tasks.map(({ diff: _d, ...t }) => this.withPlace(t, places));
   }
 

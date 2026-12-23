@@ -36,6 +36,7 @@ import { inboxRunAnswer } from "../ask-note.js";
 import { commandPlan, findGit, gitPlan, startErrorText } from "../inbox-spawn.js";
 import { inboxGit } from "../bg-git.js";
 import { kesherdTarget, type KesherdLink } from "../kesherd-probe.js";
+import { askKesherdLineOrder } from "../kesherd-line.js";
 import { listWorktreesFast } from "../kesherd-worktrees.js";
 import { batchReader } from "../git-blobs.js";
 import { githubTokenEnv } from "../git-credential.js";
@@ -446,6 +447,11 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     worktreeList: (repo, roots) => {
       const link = p.kesherdLink?.();
       return listWorktreesFast(repo, roots, { enabled: p.config.kesherd.enabled === true, target: kesherdTarget(p.config.kesherd, process.env), ...(link ? { link } : {}) });
+    },
+    lineOrder: (tasks) => {
+      if (p.config.kesherd.enabled !== true) return undefined;
+      const link = p.kesherdLink?.();
+      return askKesherdLineOrder(tasks(), { enabled: true, target: kesherdTarget(p.config.kesherd, process.env), ...(link ? { link } : {}) });
     },
     // Many files out of git with one process (git-blobs.ts), not two per file.
     blobs: batchReader(() => findGit()),
