@@ -254,7 +254,7 @@ export class ConnectorDesk {
   private async inLane(q: ConnectorQuery, at: number): Promise<Omit<ConnectorAnswer, "queryId" | "at">> {
     if (q.op === "add" || q.op === "action") return this.write(q, at);
     const read = CONNECTOR_LANE_OPS.includes(q.op);
-    const key = read ? JSON.stringify([q.op, q.taskId ?? "", q.filter ?? "", q.executor ?? "", q.taskKind ?? "", q.categories ?? ""]) : "";
+    const key = read ? JSON.stringify([q.op, q.taskId ?? "", q.filter ?? "", q.executor ?? "", q.taskKind ?? "", q.categories ?? "", q.deadline ?? "", q.page ?? 1]) : "";
     let work = read ? this.running.get(key) : undefined;
     if (!work) {
       work = this.run(q, at);

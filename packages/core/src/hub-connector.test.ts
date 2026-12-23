@@ -425,3 +425,10 @@ test("ask: a quick answer runs past the fast lane's 5 s limit, has its own minut
   const none = await new ConnectorDesk({}, Date.now, { home: HOME, username: "someone" }).answer({ queryId: "q3", op: "ask", prompt: "x" }, true);
   assert.match(none.text ?? "", /does not answer quick questions/);
 });
+
+test("connector desk: two asks at once with different deadlines each get their own answer", async () => {
+  const { d } = desk();
+  const ask = (queryId: string, extra: object) => d.answer({ queryId, op: "tasks", ...extra }, true);
+  const [soon, later] = await Promise.all([ask("q1", { deadline: "in 1 hour" }), ask("q2", { deadline: "in 5 days" })]);
+  assert.notEqual(soon.text, later.text);
+});
