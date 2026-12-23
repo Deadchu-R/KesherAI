@@ -687,7 +687,11 @@ export function wireHistory(store: HistoryStore, src: HistorySources): HistoryWi
     return copyChat(id).catch((e) => log(`history: chat ${id}: ${String(e)}`));
   };
   const copyTasks = async (): Promise<void> => {
-    for (const t of (await src.inbox?.list()) ?? []) {
+    const tasks = (await src.inbox?.list()) ?? [];
+    // Ids of tasks that are gone are forgotten, so the map does not grow for the life of the server.
+    const ids = new Set(tasks.map((t) => t.id));
+    for (const id of seenTasks.keys()) if (!ids.has(id)) seenTasks.delete(id);
+    for (const t of tasks) {
       const fp = taskFingerprint(t);
       if (seenTasks.get(t.id) === fp) continue;
       seenTasks.set(t.id, fp);

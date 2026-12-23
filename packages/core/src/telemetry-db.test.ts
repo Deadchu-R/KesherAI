@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { countTokensOf, TelemetryDb } from "./telemetry-db.js";
 
@@ -75,4 +79,17 @@ test("cacheRead measures the real answers' cache reads and the controlled model 
   assert.deepEqual(db.cacheRead(), { calls: 2, promptTokens: 2000, readTokens: 800, writeTokens: 1100, hitRatio: 0.4, modelSwitches: 1, switchRewriteTokens: 1000 });
   assert.equal(db.cacheRead(2_000).calls, 0);
   assert.equal(db.cacheRead(2_000).hitRatio, 0);
+});
+
+test("the telemetry table is indexed by time", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "telemetry-"));
+  try {
+    const file = join(dir, "t.db");
+    new TelemetryDb(file).close();
+    const raw = new DatabaseSync(file);
+    assert.ok(raw.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'telemetry_at'").get());
+    raw.close();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

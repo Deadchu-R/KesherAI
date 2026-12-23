@@ -345,3 +345,22 @@ test("the folder store reads a compressed item back", async () => {
   assert.equal((await new FileHistoryStore(dir).get("chat", "c1"))?.text, item.text);
   await rm(dir, { recursive: true, force: true });
 });
+
+test("wireHistory forgets a task that left the inbox: when it comes back it is copied again", async () => {
+  const store = new SqliteHistoryStore(new DatabaseSync(":memory:"));
+  let puts = 0;
+  const put = store.put.bind(store);
+  store.put = async (item) => (puts++, put(item));
+  let tasks = [task()];
+  const wire = wireHistory(store, { inbox: { onChange: () => () => undefined, list: async () => tasks } });
+  await wire.backfill();
+  await wire.backfill();
+  assert.equal(puts, 1);
+  tasks = [];
+  await wire.backfill();
+  tasks = [task()];
+  await wire.backfill();
+  assert.equal(puts, 2);
+  wire.stop();
+  store.close();
+});

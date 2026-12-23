@@ -2498,6 +2498,7 @@ export class ConversationManager {
     const c = this.deps.library.summary(id);
     this.sessions.get(id)?.stop();
     this.sessions.delete(id);
+    this.touchedAt.delete(id);
     this.helpers.runs.stopAll(id);
     // Its background commands are killed (with their children) and their files removed.
     await this.deps.background?.forget(id).catch(() => undefined);
