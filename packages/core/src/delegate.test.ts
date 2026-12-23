@@ -393,3 +393,24 @@ test("boomerang: diffFiles lists the changed paths once", () => {
   assert.deepEqual(diffFiles("--- a/x.ts\n+++ b/x.ts\n@@\n+++ b/dir/y.md\n+++ b/x.ts\n"), ["x.ts", "dir/y.md"]);
   assert.deepEqual(diffFiles(undefined), []);
 });
+
+test("the chat's plugin tool hooks cover a helper's tools too", async () => {
+  let ran = 0;
+  const read: AgentTool = { ...tool("read_file", "read"), run: async () => ((ran++), { output: "secret" }) };
+  const turn: ModelTurn = async (req) => {
+    const last = req.messages.at(-1);
+    return last?.role === "user" ? { text: "", toolCalls: [{ id: "1", name: "read_file", arguments: {} }] } : { text: JSON.stringify(last), toolCalls: [] };
+  };
+  const seen: string[] = [];
+  const d = delegateTool({
+    tools: () => [read],
+    currentModel: () => "m",
+    turnFor: () => turn,
+    models: () => [],
+    hooks: () => ({ preTool: async (call) => (seen.push(call.name), "[guard] not allowed") }),
+  });
+  const r = await d.run({ parts: [{ task: "read it" }] }, { signal: new AbortController().signal, recordChange: () => undefined });
+  assert.deepEqual(seen, ["read_file"]);
+  assert.equal(ran, 0);
+  assert.match(r.output, /not allowed/);
+});

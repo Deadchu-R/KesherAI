@@ -705,6 +705,7 @@ export class ConversationManager {
       },
       models: () => this.chatModelIds,
       workspace: () => this.sessions.get(id)?.workspace,
+      hooks: (cwd) => this.plugins?.hooks.forSession({ sessionId: id, ...(cwd ? { cwd } : {}) }),
       contextTokens: (m) => this.contextFor(m),
       worktree: () => this.helperWorktree(id),
       agents: () => this.helperAgents(id),
