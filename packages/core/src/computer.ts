@@ -9,6 +9,7 @@ import { InputHelper, comboCommands, comboKeys } from "./input-helper.js";
 import { UiaWorker, powershellWorker, releaseHeld, type UiaClient } from "./uia-worker.js";
 import { uiaTools, type UiaRef } from "./computer-uia-tools.js";
 import { deletesFiles, isOwnApp, isSecureWindow, isSystemSettings } from "./computer-safety.js";
+import { systemLinuxBackend } from "./computer-linux.js";
 import { monitorOfWindow, type DisplayInfo } from "./displays.js";
 import { withControlInfo } from "./control-gate.js";
 import { PAUSED_MESSAGE } from "./browser-safety.js";
@@ -52,9 +53,9 @@ import { isFinalTitle, isSensitiveTitle } from "./takeover.js";
 export type AppKind = "full" | "view-only" | "click-only";
 
 const BROWSERS =
-  /^(chrome|msedge|firefox|brave|opera|vivaldi|safari|arc|chromium|iexplore|google chrome|microsoft edge)$/i;
+  /^(chrome|msedge|firefox|brave|opera|vivaldi|safari|arc|chromium|iexplore|google chrome|microsoft edge|chromium-browse|firefox-bin|firefox-esr|librewolf|waterfox|zen|zen-bin|epiphany|vivaldi-bin|brave-browser)$/i;
 const CLICK_ONLY =
-  /^(cmd|powershell|pwsh|windowsterminal|wt|conhost|openconsole|terminal|iterm2|alacritty|wezterm|kitty|gnome-terminal|konsole|xterm|tilix|explorer|finder|nautilus|dolphin|thunar|regedit|taskmgr|mmc|code|code - insiders|cursor|windsurf|zed|devenv|idea|idea64|pycharm|pycharm64|webstorm|webstorm64|rider|rider64|clion|clion64|goland|goland64|rubymine64|phpstorm64|datagrip64|studio|studio64|eclipse|sublime_text|atom|nvim-qt|gvim)$/i;
+  /^(cmd|powershell|pwsh|windowsterminal|wt|conhost|openconsole|terminal|iterm2|alacritty|wezterm|kitty|gnome-terminal|konsole|xterm|tilix|explorer|finder|nautilus|dolphin|thunar|regedit|taskmgr|mmc|code|code - insiders|cursor|windsurf|zed|devenv|idea|idea64|pycharm|pycharm64|webstorm|webstorm64|rider|rider64|clion|clion64|goland|goland64|rubymine64|phpstorm64|datagrip64|studio|studio64|eclipse|sublime_text|atom|nvim-qt|gvim|gnome-terminal-|xfce4-terminal|mate-terminal|lxterminal|qterminal|terminator|ptyxis|kgx|foot|footclient|st|urxvt|urxvtd|rxvt|ghostty|tilda|guake|yakuake|x-terminal-emul|nemo|caja|pcmanfm|pcmanfm-qt|codium)$/i;
 const SENSITIVE =
   /(password|passcode|sign[ -]?in|log[ -]?in|2fa|two-factor|verification code|bank|payment|checkout|credit card|paypal|wallet|סיסמ|התחבר|כניסה לחשבון|תשלום|כרטיס אשראי|בנק)/i;
 
@@ -620,122 +621,8 @@ const mac: Backend = {
   },
 };
 
-// ---------- Linux (X11): xdotool + ImageMagick ----------
-const linux: Backend = {
-  async screenshot(maxWidth) {
-    const file = join(tmpdir(), `kesher-shot-${randomUUID()}.png`);
-    await run("import", [
-      "-window",
-      "root",
-      "-resize",
-      `${maxWidth}x>`,
-      file,
-    ]).catch(() => cleanOnFail(file, run("scrot", ["-o", file])));
-    const geo = await run("xdotool", ["getdisplaygeometry"]).catch(() => "0 0");
-    const [w = 0] = geo.trim().split(/\s+/).map(Number);
-    const png = await readFile(file);
-    await rm(file, { force: true });
-    const scale = w > maxWidth ? maxWidth / w : 1;
-    return { png, scale, width: Math.round(w * scale), height: 0 };
-  },
-  async foreground() {
-    const id = (
-      await run("xdotool", ["getactivewindow"]).catch(() => "")
-    ).trim();
-    if (!id) return { app: "", title: "" };
-    const title = (
-      await run("xdotool", ["getwindowname", id]).catch(() => "")
-    ).trim();
-    const pid = (
-      await run("xdotool", ["getwindowpid", id]).catch(() => "")
-    ).trim();
-    const app = pid
-      ? (await readFile(`/proc/${pid}/comm`, "utf8").catch(() => "")).trim()
-      : "";
-    return { app, title };
-  },
-  async foregroundRect() {
-    const g = parseShellNumbers(await run("xdotool", ["getactivewindow", "getwindowgeometry", "--shell"]).catch(() => ""));
-    return g.WIDTH && g.HEIGHT && g.X !== undefined && g.Y !== undefined ? { rect: { x: g.X, y: g.Y, width: g.WIDTH, height: g.HEIGHT }, maximized: false } : undefined;
-  },
-  async placeForeground(r) {
-    const [x, y, w, h] = [r.x, r.y, r.width, r.height].map((n) => String(Math.round(n)));
-    return run("xdotool", ["getactivewindow", "windowmove", x!, y!, "windowsize", w!, h!]).then(
-      () => true,
-      () => false,
-    );
-  },
-  async cursor() {
-    const g = parseShellNumbers(await run("xdotool", ["getmouselocation", "--shell"]).catch(() => ""));
-    return g.X !== undefined && g.Y !== undefined ? [g.X, g.Y] : undefined;
-  },
-  async click(x, y, button, double) {
-    await run("xdotool", [
-      "mousemove",
-      String(Math.round(x)),
-      String(Math.round(y)),
-      "click",
-      ...(double ? ["--repeat", "2"] : []),
-      button === "right" ? "3" : "1",
-    ]);
-  },
-  async move(x, y) {
-    await run("xdotool", [
-      "mousemove",
-      String(Math.round(x)),
-      String(Math.round(y)),
-    ]);
-  },
-  async type(text) {
-    await run("xdotool", ["type", "--delay", "20", "--", text]);
-  },
-  async key(combo) {
-    await run("xdotool", [
-      "key",
-      combo
-        .replace(/\bctrl\b/gi, "ctrl")
-        .replace(/\benter\b/gi, "Return")
-        .replace(/\besc\b/gi, "Escape"),
-    ]);
-  },
-  async activate(app) {
-    return run("xdotool", [
-      "search",
-      "--onlyvisible",
-      "--class",
-      app,
-      "windowactivate",
-    ]).then(
-      () => true,
-      () => false,
-    );
-  },
-  async drag(x1, y1, x2, y2) {
-    await run("xdotool", [
-      "mousemove",
-      String(Math.round(x1)),
-      String(Math.round(y1)),
-      "mousedown",
-      "1",
-      "mousemove",
-      String(Math.round(x2)),
-      String(Math.round(y2)),
-      "mouseup",
-      "1",
-    ]);
-  },
-  async scroll(x, y, amount) {
-    await run("xdotool", [
-      "mousemove",
-      String(Math.round(x)),
-      String(Math.round(y)),
-      "click",
-      "--repeat",
-      String(Math.min(20, Math.abs(Math.round(amount)) || 1)),
-      amount > 0 ? "5" : "4",
-    ]);
-  },
-};
+// Linux (X11) is in computer-linux.ts; made on first use.
+let linux: Backend | undefined;
 
 /** The full screen and input backend (the person's own remote control from the phone, remote-desktop.ts). */
 export function screenControl(): Backend {
@@ -752,7 +639,7 @@ function backend(): Backend {
     ? windows
     : process.platform === "darwin"
       ? mac
-      : linux;
+      : (linux ??= systemLinuxBackend(run));
 }
 
 /** One logged action. */

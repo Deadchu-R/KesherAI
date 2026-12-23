@@ -31,11 +31,11 @@ export interface UiaTarget {
 }
 
 /** UAC, the Windows sign-in screen and credential prompts: KesherAI never touches them, not even to read. */
-const SECURE_APPS = /^(consent|credentialuibroker|logonui|lockapp|winlogon|secure ?desktop)$/i;
+const SECURE_APPS = /^(consent|credentialuibroker|logonui|lockapp|winlogon|secure ?desktop|polkit-gnome-au|polkit-kde-auth|polkit-mate-aut|lxpolkit|pinentry(-.*)?)$/i;
 const SECURE_TITLES = /^(user account control|windows security|credential|בקרת חשבון משתמש|אבטחת windows)/i;
 /** System and security settings: may be looked at, never acted in (AGENTS.md: never change system settings). */
 const SETTINGS_APPS =
-  /^(systemsettings|control|rundll32|regedit|regedt32|mmc|gpedit|secpol|sechealthui|useraccountcontrolsettings|systempropertiesadvanced|systempropertiesprotection|msconfig|netplwiz|lusrmgr|wf|firewall\.cpl|services|taskschd|compmgmt|devmgmt|diskmgmt|eventvwr|optionalfeatures)$/i;
+  /^(systemsettings|control|rundll32|regedit|regedt32|mmc|gpedit|secpol|sechealthui|useraccountcontrolsettings|systempropertiesadvanced|systempropertiesprotection|msconfig|netplwiz|lusrmgr|wf|firewall\.cpl|services|taskschd|compmgmt|devmgmt|diskmgmt|eventvwr|optionalfeatures|gnome-control-c|systemsettings5|kcmshell[56]|xfce4-settings-|cinnamon-settin|mate-control-ce|nm-connection-e|gnome-disks|gparted|gpartedbin|seahorse)$/i;
 const SETTINGS_TITLES = /^(settings|control panel|registry editor|windows security|הגדרות|לוח הבקרה|עורך הרישום|אבטחת windows)/i;
 /** Payment, banking and wallet apps (process names). */
 const PAYMENT_APPS = /(paypal|paybox|revolut|venmo|cashapp|wallet|bank|stripe|coinbase|binance|ledger|exodus|electrum|metamask|^bit$|^pepper$)/i;
