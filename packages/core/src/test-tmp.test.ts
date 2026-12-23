@@ -26,3 +26,11 @@ test("test-tmp preload: also deleted when the test process crashes", () => {
   assert.match(r.dir, /kesher-test-\d+-/);
   assert.equal(existsSync(r.dir), false);
 });
+
+test("test-tmp preload: a test's helper process does not call the test's own folders leaks", () => {
+  // This process's temp folder is its kesher-test-* one; the helper makes a folder beside its own, as the test would
+  // while the helper runs.
+  const r = run(`const fs=require("fs"),os=require("os"),p=require("path");const up=p.dirname(os.tmpdir());fs.mkdtempSync(p.join(up,"kesher-core-"));console.log(os.tmpdir())`);
+  assert.equal(r.status, 0, r.stderr);
+  assert.doesNotMatch(r.stderr, /TEMP LEAK/);
+});

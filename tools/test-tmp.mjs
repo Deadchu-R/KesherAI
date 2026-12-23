@@ -9,7 +9,8 @@
 /* global process */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import { isMainThread } from "node:worker_threads";
 import { leakedNames, listNames } from "./temp-leaks.mjs";
 
 // Child processes reuse process.execArgv; make this preload's path absolute so a child started in another folder
@@ -39,6 +40,10 @@ if (isTestFile) {
 }
 
 const osTemp = tmpdir();
+// A helper of a test (a plugin host, a worker thread, a spawned node) already lives in that test's folder: what shows up
+// there while it runs is the test's own data folders, not a leak (under load the two overlap and the run failed). It
+// still gets its own folder; the test file and the runner do the checking.
+const isHelper = !isMainThread || (!isTestFile && !process.execArgv.includes("--test") && /^kesher-test-\d+-/.test(basename(osTemp)));
 const before = listNames(osTemp);
 const mine = mkdtempSync(join(tmpdir(), `kesher-test-${process.pid}-`));
 for (const k of ["TMPDIR", "TEMP", "TMP"]) process.env[k] = mine;
@@ -49,7 +54,7 @@ process.on("exit", () => {
   } catch {
     // locked on Windows: the janitor deletes it within hours
   }
-  const leaked = leakedNames(before, listNames(osTemp));
+  const leaked = isHelper ? [] : leakedNames(before, listNames(osTemp));
   if (leaked.length) {
     process.stderr.write(`TEMP LEAK in ${process.argv[1] ?? "(unknown test)"}: left ${leaked.slice(0, 10).join(", ")} in ${osTemp} (outside its own kesher-test-* folder)\n`);
     process.exitCode = 1;
