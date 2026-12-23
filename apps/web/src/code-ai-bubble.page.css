@@ -1,0 +1,7 @@
+/* Rules only CodeAiBubble.tsx, UnrealPage.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+.ue-ai-fab { position: absolute; inset-block-end: 12px; inset-inline-start: 12px; width: 44px; height: 44px; border-radius: 50%; font-size: 1.2rem; padding: 0; box-shadow: 0 4px 14px rgb(0 0 0 / 0.45); }
+.ue-bubble { position: absolute; inset-block-end: 12px; inset-inline-start: 12px; width: min(360px, calc(100% - 24px)); max-height: calc(100% - 24px); display: flex; flex-direction: column; gap: var(--sp-2); padding: 10px; background: var(--panel, #1b1c20); border: 1px solid var(--border, #2c2d33); border-radius: 16px; box-shadow: var(--shadow-2, 0 10px 30px rgb(0 0 0 / 0.5)); }
+.ue-bubble-head { gap: 6px; align-items: center; }
+.ue-bubble-head select { max-width: 150px; }
+.script-canvas > .ue-ai-fab, .script-canvas > .ue-bubble { z-index: 5; }

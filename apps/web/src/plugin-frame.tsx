@@ -10,6 +10,7 @@ import { getLocale } from "./i18n";
 import { pluginAskMessage, surfaceFrameEvent, type SurfaceFrameEvent } from "./plugin-surfaces";
 import { backHref, checkRequest, isEditor, openHref, runHandoff, ticketOf, image3dAvailable, type Capabilities, type EditorId, type HandoffDeps, type OpenRequest } from "./editor-handoff";
 import { offerPart, pluginFileUrl } from "./plugins";
+import "./pages/bank-page.page.css";
 
 /** A file as a `data:` URL, the form plugin pages get pictures and sound in. */
 /**

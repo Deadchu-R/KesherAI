@@ -1,0 +1,47 @@
+/* Rules only IdeasPage.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+/* Open mind (design IdeaSession). */
+.ideas-layout { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
+@media (max-width: 760px) {
+  .ideas-layout { grid-template-columns: 1fr; }
+  .ideas-rec { position: static; }
+}
+.ideas-rec { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; position: sticky; top: 12px; }
+.ideas-dial { --p: 0; width: 132px; height: 132px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(closest-side, var(--bg, #121213) 88%, transparent 89%), conic-gradient(#ff7a7a calc(var(--p) * 360deg), var(--border, #2a2a30) 0); }
+.ideas-dial.paused { opacity: 0.7; }
+.ideas-dial b { font-size: 28px; font-variant-numeric: tabular-nums; }
+.ideas-levels { display: flex; gap: var(--sp-1); align-items: flex-end; height: 30px; }
+.ideas-levels span { width: 4px; border-radius: 2px; background: var(--accent); transition: height 0.1s; }
+.ideas-mins, .ideas-filters { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.ideas-filters { justify-content: flex-start; margin-bottom: var(--sp-2); }
+.ideas-sessions { list-style: none; padding: 0; margin: 0 0 var(--sp-3); display: flex; flex-direction: column; gap: 6px; }
+.ideas-session-row { width: 100%; display: flex; gap: 10px; align-items: baseline; text-align: start; padding: 10px var(--sp-3); border-radius: 10px; border: 1px solid var(--border); background: transparent; }
+.ideas-session-head { flex-wrap: wrap; gap: var(--sp-2); align-items: center; margin-bottom: 10px; }
+.idea-top { display: flex; flex-wrap: wrap; gap: 6px var(--sp-2); align-items: center; }
+.idea-prompt { font-size: var(--fs-3); line-height: 1.6; color: var(--muted); }
+.idea-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
+.idea-was { margin-inline-start: 6px; }
+.ideas-paste textarea { width: 100%; margin: 6px 0; }
+.ideas-transcript { margin-top: var(--sp-3); }
+/* Open mind: the big record button, search, review and the four ways on (390 px: buttons wrap, text never cut). */
+.ideas-big { cursor: pointer; border: 2px solid #ff7a7a; width: 156px; height: 156px; gap: var(--sp-1); color: var(--text); background: radial-gradient(circle, rgba(255, 122, 122, 0.18), transparent 70%); }
+.ideas-big:hover, .ideas-big:focus-visible { background: radial-gradient(circle, rgba(255, 122, 122, 0.32), transparent 70%); }
+.ideas-big-mic { font-size: 44px; line-height: 1; }
+.ideas-big b { font-size: var(--fs-5); }
+.ideas-search { width: 100%; margin-bottom: var(--sp-2); }
+.ideas-session-row { flex-wrap: wrap; }
+.ideas-session-titles { flex-basis: 100%; color: var(--muted); overflow-wrap: anywhere; }
+.ideas-progress { border-radius: 20px; padding: 18px 20px; border: 1px solid var(--border); background: linear-gradient(160deg, rgba(255, 122, 122, 0.10), transparent 65%), var(--panel); margin: var(--sp-3) 0; }
+.ideas-progress h3 { margin: 0; font-size: var(--fs-5); font-weight: 800; }
+.ideas-progress .cr-steps li { overflow-wrap: anywhere; }
+.ideas-progress .cr-steps li.now { color: var(--text); }
+.ideas-mergebar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; padding: var(--sp-2) 10px; margin-bottom: var(--sp-2); border-radius: 10px; border: 1px solid var(--accent); background: var(--panel); }
+.idea-title { overflow-wrap: anywhere; min-width: 0; }
+.idea-quote { margin: 0; padding-inline-start: 10px; border-inline-start: 2px solid var(--border-strong); font-style: italic; line-height: 1.6; overflow-wrap: anywhere; }
+.idea-next { overflow-wrap: anywhere; }
+.idea-prompt { overflow-wrap: anywhere; }
+.idea-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; }
+.idea-review { display: flex; flex-wrap: wrap; gap: var(--sp-1) 14px; font-size: 13px; }
+.idea-edit { display: flex; flex-direction: column; gap: var(--sp-2); }
+.idea-edit label { display: flex; flex-direction: column; gap: var(--sp-1); font-size: 13px; }
+.idea-edit input, .idea-edit textarea, .idea-edit select { width: 100%; }

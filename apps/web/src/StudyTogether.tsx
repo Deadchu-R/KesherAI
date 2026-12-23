@@ -6,6 +6,7 @@ import { shareBase } from "./chat/ShareDialog";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { clipboardWrite } from "./clipboard";
+import "./study-together.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const mmss = (n: number) => { const s = Math.max(0, Math.round(n)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };

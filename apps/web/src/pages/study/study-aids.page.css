@@ -1,0 +1,13 @@
+/* Rules only StudyAids.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+.study-aids h3 { margin: 0 0 6px; }
+.study-aids-steps li { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); }
+.study-aids-steps li.done { opacity: .7; }
+.study-aids-steps button, .study-aids-steps a { min-width: 0; text-align: start; overflow-wrap: anywhere; }
+.study-aids-graph line { stroke: var(--border); }
+.study-aids-graph circle { fill: var(--panel); stroke: var(--accent); stroke-width: 2; }
+.study-aids-graph text { fill: currentColor; font-size: var(--fs-4); }
+.study-aids-pic svg { width: 36px; height: 36px; flex: none; fill: none; stroke: var(--accent, currentColor); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.study-aids-pic img { width: 56px; height: 56px; flex: none; object-fit: cover; border-radius: var(--radius-sm); }
+.study-aids-timeline li { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.study-aids-fact.formula { font-family: var(--mono, monospace); }

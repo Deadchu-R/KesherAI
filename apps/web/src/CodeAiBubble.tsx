@@ -3,6 +3,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Select } from "./ui/Select";
+import "./code-ai-bubble.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

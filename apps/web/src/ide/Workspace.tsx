@@ -13,6 +13,7 @@ import { useSessionEnv } from "../CodeEnvironment";
 import { GitPanel } from "./GitPanel";
 import { AgentCliBar } from "./AgentCliBar";
 import { Segmented } from "../ui/Segmented";
+import "../engine/engine-workspace.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

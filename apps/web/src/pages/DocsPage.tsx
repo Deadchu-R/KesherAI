@@ -7,6 +7,7 @@ import { ImportFile } from "../ImportFile";
 import { downloadDocx } from "../word-download";
 import { RichText } from "../RichText";
 import { clipboardWrite } from "../clipboard";
+import "./docs-page.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

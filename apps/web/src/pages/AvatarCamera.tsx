@@ -5,6 +5,7 @@ import { toast } from "../library";
 import { openCamera as openCameraStream } from "../mic-access";
 import { clipboardWrite } from "../clipboard";
 import { startPolling } from "../poll";
+import "./avatar-camera.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

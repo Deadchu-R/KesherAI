@@ -1,0 +1,11 @@
+/* Rules only StudyMistakes.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+.mistakes-head { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); align-items: baseline; }
+.mistakes-bar { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.mistakes-item { padding: var(--sp-4); display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+.mistakes-front { font-size: 1.1em; font-weight: 600; }
+.mistakes-back { padding-top: var(--sp-2); border-top: 1px solid var(--border); }
+.mistakes-options { display: flex; flex-direction: column; gap: 6px; }
+.mistakes-options button.right { border-color: #7fd8a8; background: #7fd8a822; }
+.mistakes-options button.wrong { border-color: #ff7a7a; background: #ff7a7a22; }
+.mistakes-done { display: flex; flex-direction: column; gap: 10px; align-items: center; padding: 20px; }

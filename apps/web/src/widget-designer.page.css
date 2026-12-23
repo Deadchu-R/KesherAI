@@ -1,0 +1,19 @@
+/* Rules only WidgetDesigner.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+.wd-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; background: #0d0e10 repeating-conic-gradient(#15161a 0% 25%, #101114 0% 50%) 0 0 / 24px 24px; border: 1px solid var(--border); direction: ltr; }
+.wd-screen { position: absolute; inset-block-start: 0; left: 0; transform-origin: 0 0; outline: 2px dashed rgb(255 255 255 / 0.15); }
+.wd-screen > .wd-w { width: 100%; height: 100%; }
+.wd-w.sel { outline: 3px solid #f0a830; outline-offset: 1px; z-index: 50; }
+.wd-pic { font-size: 28px; opacity: 0.6; }
+.wd-progress { height: 24px; background: #2a2b30; }
+.wd-progress > span { display: block; height: 100%; }
+.wd-tag { font: 14px system-ui; color: #aaa; }
+.wd-empty { position: absolute; inset: 40% 10% auto; font-size: 40px; text-align: center; }
+.wd-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.wd-side h3 { margin: 0 0 var(--sp-1); }
+.wd-tree, .wd-tree ul { list-style: none; margin: 0; padding: 0; }
+.wd-tree { max-height: 220px; overflow: auto; }
+.wd-details { display: flex; flex-direction: column; gap: 6px; padding: var(--sp-2); border: 1px solid var(--border); border-radius: 10px; }
+.wd-field { display: flex; flex-direction: column; gap: 2px; }
+.wd-field input[type="color"] { width: 60px; height: 30px; padding: 0; }
+.wd-ask { gap: 6px; }

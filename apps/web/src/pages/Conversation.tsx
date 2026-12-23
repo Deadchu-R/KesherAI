@@ -87,6 +87,7 @@ import { gateNoteText } from "../chat/gate-text";
 import { namedDocuments, splitAttachments } from "../attach-lines";
 import { isShortcut } from "../keyboard";
 import { LineIcon } from "../ui/Glyph";
+import "./conversation.page.css";
 
 /** The first line of a guest's message in a shared chat (core shared-chat.ts guestMessage). */
 const GUEST_LABEL = /^\[Guest: ([^\]\n]{1,40})\]\n/;

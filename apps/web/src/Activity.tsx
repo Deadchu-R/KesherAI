@@ -15,6 +15,7 @@ import { getLocale, t, type StringKey } from "./i18n";
 import { callDuration, formatDuration, groupCalls, groupTitle, maskSecrets, toolInfo, type ToolRun } from "./chat/tool-cards";
 import { ShotLightbox } from "./chat/ShotView";
 import { actedOnShots, foldHeader, foldKind, turnDuration, type ActedOn, type FoldKind } from "./chat/step-fold";
+import "./activity.page.css";
 
 type Ev<T extends AgentEvent["type"]> = Extract<AgentEvent, { type: T }>;
 

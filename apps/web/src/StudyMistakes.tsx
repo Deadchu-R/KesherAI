@@ -5,6 +5,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { RichText } from "./RichText";
+import "./study-mistakes.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type Item = { key: string; card?: StudyCard; q?: StudyQuestion & { t: number }; right: number };

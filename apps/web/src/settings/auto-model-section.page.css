@@ -1,0 +1,11 @@
+/* Rules only AutoModelSection.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+/* Settings › Models › Auto: chips wrap on a 390 px phone. */
+.auto-block { display: flex; flex-direction: column; gap: 6px; }
+.auto-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.auto-chip { height: 28px; padding: 0 10px; border-radius: var(--r-pill); font-size: var(--fs-2); background: transparent; color: var(--text-2); border: 1px solid var(--border-strong); }
+.auto-chip.small { height: 26px; font-size: 12px; padding: 0 var(--sp-2); }
+.auto-chip.on { background: color-mix(in srgb, var(--accent) 22%, transparent); border-color: var(--accent); color: var(--text); }
+.auto-model-row { display: flex; flex-direction: column; gap: 6px; padding: var(--sp-2) 10px; border: 1px solid var(--border); border-radius: var(--r-2); }
+.auto-model-head { gap: var(--sp-2); min-width: 0; }
+.router-card { display: flex; flex-direction: column; gap: var(--sp-1); padding: 10px; border-radius: var(--r-2); background: var(--panel-2); border: 1px solid var(--border); }

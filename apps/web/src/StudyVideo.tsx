@@ -6,6 +6,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { speak, stopSpeaking } from "./Speak";
+import "./study-video.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const TONES = ["#a5b4ff", "#7fd8a8", "#f0a830", "#e88ad8", "#6ac0d0", "#f07a5a"];

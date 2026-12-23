@@ -1,0 +1,26 @@
+/* Rules only StudyGrades.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+.study-grades label { display: inline-flex; flex-direction: row; align-items: center; gap: var(--sp-1); }
+.study-grades input[type="number"] { width: 64px; }
+.study-grades input[type="checkbox"] { width: 16px; height: 16px; }
+.study-grade-part input:not([type]) { flex: 1 1 100px; min-width: 0; }
+.study-grade-top .study-grade-name, .study-grade-part input:not([type]) { flex: 1 1 0; min-width: 0; }
+.study-grade-row button.ghost.small { padding: 2px 6px; min-width: 0; flex: none; }
+@media (max-width: 600px) {
+  .study-grades input[type="number"] { width: 52px; }
+}
+.study-grades input[type="number"] { padding: 6px var(--sp-1); text-align: center; box-sizing: border-box; }
+@media (max-width: 600px) {
+  .study-grades input[type="number"] { width: 56px; }
+}
+/* Degree progress inside Grades (design DegreeProgress). */
+.degree { display: flex; flex-direction: column; gap: var(--sp-2); padding-top: 10px; border-top: 1px solid var(--border, #333); }
+.degree-head { align-items: center; gap: var(--sp-2); }
+.degree-edit { display: flex; flex-direction: column; gap: 6px; }
+.degree-kind { gap: var(--sp-2); align-items: center; }
+.degree-kind > input { flex: 1; min-width: 0; }
+.degree-kind input[type=number], .degree-more input[type=number] { width: 72px; }
+.degree-more { gap: var(--sp-2); flex-wrap: wrap; align-items: center; }
+.degree-total, .degree-row { display: flex; flex-direction: column; gap: 3px; }
+.degree-bar { display: flex; height: 8px; border-radius: 4px; background: color-mix(in srgb, currentColor 12%, transparent); overflow: hidden; }
+.degree-bar .doing { background: repeating-linear-gradient(45deg, var(--accent, #a5b4ff) 0 4px, transparent 4px 7px); opacity: .8; }

@@ -10,6 +10,7 @@ import { openWithDraft } from "../phone";
 import { openMic } from "../mic-access";
 import { nativeRec, useLongRecorder } from "../long-recorder";
 import { RecNote } from "../RecNote";
+import "./ideas-page.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type Row = Omit<IdeaSession, "transcript" | "ideas"> & { count: number; good: number; titles?: string[] };

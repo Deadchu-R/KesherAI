@@ -5,6 +5,7 @@ import { GameInspector } from "./GameInspector";
 import { GameSource } from "./GameSource";
 import { OpenInChat } from "./OpenInChat";
 import { graphPage, liveIntervalMs, nextWorkspaceTab, workspaceChatLine, WORKSPACE_TABS, type WorkspaceEngine, type WorkspaceTab } from "./workspace-line";
+import "./engine-workspace.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const TAB_LABEL: Record<WorkspaceTab, [string, string]> = { scene: ["סצנה", "Scene"], view: ["תצוגה", "View"], console: ["קונסולה", "Console"], materials: ["חומרים", "Materials"], animation: ["אנימציה", "Animation"], graphs: ["גרפים", "Graphs"], code: ["קוד", "Code"] };

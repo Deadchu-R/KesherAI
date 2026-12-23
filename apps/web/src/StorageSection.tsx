@@ -5,6 +5,8 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { startPolling } from "./poll";
 import { Segmented } from "./ui/Segmented";
+import "./storage-section-2.page.css";
+import "./storage-section.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const GB = 1024 ** 3;

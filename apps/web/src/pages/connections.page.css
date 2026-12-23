@@ -1,0 +1,14 @@
+/* Rules only Connections.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+/* Connections as rows (redesign 2026-11). */
+.conn-grid { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+@media (max-width: 480px) {
+  .conn-grid { grid-template-columns: 1fr; }
+}
+.conn-row { display: flex; align-items: center; gap: var(--sp-3); padding: 14px var(--sp-4); background: var(--panel); border: 1px solid var(--border-strong); border-radius: var(--radius); min-width: 0; }
+.conn-mark { width: 40px; height: 40px; flex: none; border-radius: var(--radius-sm); background: var(--raised); color: var(--accent); display: grid; place-items: center; font-weight: 700; }
+.conn-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.conn-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conn-state.good { color: var(--good); }
+.conn-state.bad { color: var(--bad); }
+.conn-text .train-tag { align-self: flex-start; }

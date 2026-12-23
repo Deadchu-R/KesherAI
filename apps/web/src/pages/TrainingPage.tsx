@@ -6,6 +6,7 @@ import { toast, useLibrary } from "../library";
 import { Select } from "../ui/Select";
 import { VoiceCloneSection } from "../VoiceCloneSection";
 import { startPolling } from "../poll";
+import "./training-page.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

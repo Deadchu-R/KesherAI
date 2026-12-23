@@ -10,6 +10,7 @@ import { getLocale, t, type StringKey, he$ } from "./i18n";
 import { RatingBadge, type Estimate } from "./Estimate";
 import { DownloadBar, useDownloads } from "./Downloads";
 import { Select } from "./ui/Select";
+import "./hub-browser.page.css";
 
 interface HubModel {
   repo: string;

@@ -6,6 +6,7 @@ import { LineIcon } from "../ui/Glyph";
 import { fileIcon } from "../attach-lines";
 import { offerPart, usePluginUi } from "../plugins";
 import { Segmented } from "../ui/Segmented";
+import "./attachments.page.css";
 
 // three.js is big: the 3D viewer loads only when a model is opened.
 const ModelViewer = lazy(() => import("../ModelViewer"));

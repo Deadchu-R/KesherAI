@@ -1,0 +1,22 @@
+/* Rules only QueueChips.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+.queue-head { display: flex; justify-content: space-between; align-items: center; color: var(--muted); }
+.queue-n { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-1); background: var(--panel-2); color: var(--muted); flex: none; }
+.queue-text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.queue-top { display: flex; align-items: flex-start; gap: var(--sp-2); min-width: 0; }
+.queue-actions { display: flex; align-items: center; justify-content: flex-end; gap: 2px; flex-wrap: wrap; }
+.queue-now { min-height: 26px; padding: 0 10px; font-size: 12px; border-radius: 999px; margin-inline-end: auto; }
+.queue-x:disabled { opacity: .35; }
+.queue-note { color: var(--muted); }
+.queue-stop { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px var(--sp-2); border-radius: var(--r-2); background: var(--panel-2); }
+@media (max-width: 760px) {
+  .queue-x { width: 32px; height: 32px; }
+  .queue-now { min-height: 32px; }
+}
+.queue-tag { display: inline-block; margin-inline-end: 6px; padding: 0 6px; border-radius: 999px; font-size: var(--fs-1); background: var(--panel-2); color: var(--accent); }
+.queue-edit { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.queue-edit textarea { width: 100%; resize: vertical; }
+.queue-head { flex-wrap: wrap; gap: 6px; }
+.queue-mode button { padding: 2px 10px; font-size: 12px; min-height: 28px; }
+.queue-x { width: 26px; height: 26px; padding: 0; border: 0; border-radius: calc(8px * var(--r-scale, 1)); background: transparent; color: var(--muted); flex: none; }
+.queue-x:hover { background: var(--panel-2); color: var(--text); }

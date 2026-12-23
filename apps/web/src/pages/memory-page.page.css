@@ -1,0 +1,16 @@
+/* Rules only MemoryPage.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+/* Memory by topic. */
+.memory-page .memory-group { margin-top: 14px; gap: var(--sp-2); }
+.memory-topic h3 { margin: 0; font-size: 1em; }
+.memory-add { flex-wrap: wrap; gap: 6px; }
+.memory-add input:first-child { flex: 0 1 150px; min-width: 110px; }
+/* Memory topics (MemoryPage.tsx): search, merge and move, and the opt-in monthly recap card. */
+.memory-search { width: 100%; margin-top: var(--sp-3); }
+.memory-topic-bar { flex-wrap: wrap; gap: 6px 10px; }
+.memory-topic-bar h3 { min-width: min(100%, 9em); overflow-wrap: anywhere; }
+.memory-topic-bar select, .memory-move { max-width: 140px; font-size: 13px; padding-block: 2px; }
+.memory-page .memory-list li { flex-wrap: wrap; }
+.memory-page .memory-list li > .grow { min-width: min(100%, 180px); overflow-wrap: anywhere; }
+.memory-recap { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
+.memory-recap h2 { margin: 0; }

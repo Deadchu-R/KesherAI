@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { t, type StringKey } from "./i18n";
+import "./coach-panel.page.css";
 
 /** Cost and waste of one request, from `/api/conversations/:id/usage`. */
 export interface RequestStats {

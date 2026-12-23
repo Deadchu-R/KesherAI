@@ -1,0 +1,12 @@
+/* Rules only ImagePanel.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+/* The image surface (ImagePanel.tsx): the card, the tool row and the picture with a draggable region. */
+.image-card { flex: none; flex-wrap: nowrap; height: auto; }
+.image-card-thumb { width: 56px; height: 56px; flex: none; object-fit: cover; border-radius: calc(8px * var(--r-scale, 1)); background: var(--raised); }
+.image-card-prompt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.img-sf { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+.img-sf-tools { display: flex; gap: 6px; padding: 6px 10px; overflow-x: auto; flex: none; }
+.img-sf-main { display: flex; flex-direction: column; gap: var(--sp-2); flex: 1 1 auto; min-height: 0; overflow: auto; }
+.img-sf-edit { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) 10px; }
+.img-rect { position: absolute; border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 22%, transparent); pointer-events: none; }
+.img-sf-edit input[type="number"] { width: 92px; }

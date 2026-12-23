@@ -1,0 +1,13 @@
+/* Rules only DocsPage.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+.docs-block { border-radius: 6px; padding: 2px 6px; margin: 0 -6px; cursor: text; }
+.docs-block:hover { background: #1d1d2210; }
+.docs-block-edit { width: 100%; font: inherit; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: var(--fs-3); background: #fff; color: #1d1d22; border: 1px solid #3d5afe; border-radius: 6px; padding: 6px var(--sp-2); box-sizing: border-box; }
+.docs-add { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-top: 10px; }
+.docs-add button { color: #5b5e6b; border: 1px dashed #b9bcc8; }
+.docs-empty { cursor: text; }
+.docs-write { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-top: var(--sp-1); }
+.docs-write button, .docs-add button { color: #3a3d4a; background: #eceaf3; border: 1px solid #d6d4e0; }
+.docs-add button { border-style: dashed; }
+.docs-title-wrap { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.docs-title-wrap small { font-size: 0.72rem; padding-inline-start: var(--sp-1); }

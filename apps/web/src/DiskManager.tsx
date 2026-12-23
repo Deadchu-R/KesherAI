@@ -9,6 +9,7 @@ import { DiskTreemap } from "./DiskTreemap";
 import { CardHead } from "./ui/Rows";
 import { DiskWinTools } from "./DiskWinTools";
 import { growthFor } from "./treemap";
+import "./disk-manager.page.css";
 
 type Risk = "safe" | "check" | "never";
 interface Rec { id: string; ruleId: string; path: string; bytes: number; risk: Risk; action: string; admin: boolean; he: string; en: string; project?: { marker: string; git: "clean" | "dirty" | "none" | "unknown" } }

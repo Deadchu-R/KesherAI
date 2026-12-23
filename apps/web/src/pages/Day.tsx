@@ -7,6 +7,7 @@ import { MeetingRecorder } from "../MeetingRecorder";
 import { Entities } from "../Entities";
 import { Select } from "../ui/Select";
 import { startPolling } from "../poll";
+import "./day.page.css";
 
 /** Hebrew or English, for this page's own words. */
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);

@@ -6,6 +6,7 @@ import { startPolling } from "../poll";
 import { getLocale, he$ } from "../i18n";
 import { text, unzipSome, waTitle } from "../ImportPeopleChats";
 import { toast } from "../library";
+import "./chat-reports-page.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

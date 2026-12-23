@@ -1,0 +1,14 @@
+/* Rules only EngineWorkspace.tsx, Workspace.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+.ws-tabs { padding: 0 var(--sp-2); flex: none; }
+.ws-bar { align-items: center; justify-content: space-between; }
+.ws-tabs { display: flex; gap: var(--sp-1); padding: 3px; border: 1px solid var(--border); border-radius: 12px; }
+/* Seven tabs: on a 390 px phone the strip scrolls sideways inside its own box. */
+.ws .ws-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.ws-pane { min-width: 0; }
+.ws-console { display: flex; flex-direction: column; gap: var(--sp-2); }
+.ws-log { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-1); font: 12px/1.4 ui-monospace, monospace; max-height: 60vh; overflow: auto; }
+.ws-log-error { border-color: var(--danger, #d33) !important; }
+.ws-log-warn { border-color: var(--warn, #c90) !important; }
+.ws-shot { max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); }
+.ws-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-3); align-items: start; }

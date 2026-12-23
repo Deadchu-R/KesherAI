@@ -3,6 +3,7 @@ import type { WritingFeedback, WritingStage } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import "./study-writing.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const STAGES: Array<[WritingStage, string, string]> = [

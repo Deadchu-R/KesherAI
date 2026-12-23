@@ -1,0 +1,14 @@
+/* Rules only StudyWriting.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+.study-writing textarea { width: 100%; line-height: 1.7; }
+.writing-stages { display: flex; flex-wrap: wrap; gap: 6px; }
+.writing-stages button { padding: var(--sp-1) var(--sp-3); border-radius: 999px; border: 1px solid var(--border-strong); background: transparent; font-size: 13px; }
+.writing-text { white-space: pre-wrap; line-height: 1.9; padding: var(--sp-3); border: 1px solid var(--border); border-radius: 10px; }
+.writing-text mark { background: #f0a83033; color: inherit; border-bottom: 2px solid #f0a830; cursor: pointer; border-radius: 3px; }
+.writing-text mark.on { background: #a5b4ff44; border-bottom-color: var(--accent); }
+.writing-feedback { display: flex; flex-direction: column; gap: var(--sp-2); }
+.writing-dims { padding: 10px var(--sp-3); display: flex; flex-direction: column; gap: 6px; }
+.writing-dim { display: grid; grid-template-columns: minmax(80px, 120px) 1fr; gap: var(--sp-2); align-items: start; }
+.writing-comment { display: flex; flex-direction: column; gap: var(--sp-1); text-align: start; padding: 10px var(--sp-3); border-color: #f0a83088; }
+.writing-comment.on { border-color: var(--accent); }
+.writing-next { margin: 0; padding-inline-start: 20px; }

@@ -1,0 +1,24 @@
+/* Rules only StudyPage.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+.study-new-lecture textarea { min-height: 160px; resize: vertical; }
+.study-quiz progress { width: 100%; height: 6px; }
+.study-bars meter { width: 100%; height: 10px; }
+.mastery-bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.mastery-bars .mid { color: #f0a830; }
+.mastery-bars .high { color: #7fd8a8; }
+.mastery-drop { border-color: #ff7a7a; }
+.study-bars meter.thin { opacity: 0.55; }
+@media (max-width: 480px) {
+  .study-bars meter { grid-column: 1 / -1; grid-row: 2; }
+}
+.study-plan h2 { margin: 0 0 var(--sp-1); }
+.study-past h3 { margin: 0; font-size: var(--fs-4); }
+/* Study: the course's syllabus (what is next) and its review before saving. */
+.study-syllabus h3 { margin: var(--sp-2) 0 2px; font-size: var(--fs-3); }
+.study-syllabus ul { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 2px; }
+.yt-mark { width: 30px; height: 22px; border-radius: 6px; background: #e62117; color: #fff; display: grid; place-items: center; font-size: var(--fs-1); flex: none; }
+/* The course as a path (design CoursePath). */
+.course-path { margin-bottom: var(--sp-3); }
+.course-path ol { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.study-sources ul { margin: var(--sp-2) 0; padding-inline-start: 20px; line-height: 1.8; }
+.study-deck-pics span { overflow-wrap: anywhere; }

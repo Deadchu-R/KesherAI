@@ -5,6 +5,7 @@ import { toast } from "./library";
 import { DrawChange } from "./DrawChange";
 import { edgePush, neighbour, clampView, fitSize, fitView, followCursor, followMonitor, pullMessage, isTap, retryIn, wakeStep, WAKE_ON_MS, WAKE_WAIT_MS, type WakeEvent, type WakeState, moveCursor, onPicture, pair, panBy, toPicture, wheelSteps, zoomAround, type Edge, type FollowState, type Pt, type Size, type View } from "./remote-view";
 import { startPolling } from "./poll";
+import "./remote-viewer.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

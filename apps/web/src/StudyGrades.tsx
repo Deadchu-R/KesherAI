@@ -3,6 +3,7 @@ import { averageNeeded, degreeProgress, moedB, neededFor, rowGrade, weightedAver
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import "./study-grades.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const newId = () => `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;

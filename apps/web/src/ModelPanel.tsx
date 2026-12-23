@@ -6,6 +6,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { LIGHT_PRESETS, chooseView, detectGpu, partAskMessage, partsFromGlb, partsFromGltf, partsFromObj, type LightId, type ModelParts, type ViewPref } from "./model-surface";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import "./model-panel.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 /** three.js is big: the viewer loads only when a model is shown live. */

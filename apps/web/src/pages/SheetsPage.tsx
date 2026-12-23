@@ -6,6 +6,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { ImportFile } from "../ImportFile";
 import { clipboardWrite } from "../clipboard";
+import "./sheets-page.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const safeName = (t: string) => t.replace(/[\\/:*?"<>|]+/g, "").slice(0, 80) || "sheet";

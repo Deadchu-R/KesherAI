@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { InstanceChip, InstanceSheet, TabSheet, type InstanceAction, type PaneInstances, type PaneTabInfo } from "./BrowserInstances";
+import "./remote-browser-view.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

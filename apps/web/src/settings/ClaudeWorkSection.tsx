@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { isMaybeStuck, minutesSince, splitToday, type ClaudeAgentStatus, type ClaudeSession } from "@kesher/shared";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
+import "./claude-work-section.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

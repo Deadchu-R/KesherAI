@@ -3,6 +3,7 @@ import type { QueueMode, StopAfter } from "@kesher/shared";
 import { api } from "../api";
 import { getLocale, he$, t } from "../i18n";
 import { toast } from "../library";
+import "./queue-chips.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

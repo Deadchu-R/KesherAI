@@ -1,0 +1,17 @@
+/* Rules only AvatarCamera.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+.study-avatar-steps code { overflow-wrap: anywhere; }
+/* Breathing and a slight sway (a person never sits perfectly still); the grain sits over it, like a webcam's. */
+.avatar-sway { position: absolute; inset: -2%; animation: avatar-breathe 5.3s ease-in-out infinite, avatar-sway 17s ease-in-out infinite; }
+.avatar-lips { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.15s linear; z-index: 1; }
+.avatar-lips.on { opacity: 1; }
+.avatar-grain { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.045; mix-blend-mode: overlay; pointer-events: none; z-index: 2; image-rendering: pixelated; }
+.avatar-steps { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; overflow-x: auto; }
+.avatar-checklist { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: var(--sp-2); line-height: 1.6; }
+.avatar-frame { position: relative; width: 100%; max-width: 640px; }
+.avatar-guide { position: absolute; inset: 0; pointer-events: none; }
+.avatar-guide-head { position: absolute; left: 50%; top: 14%; width: 30%; height: 56%; transform: translateX(-50%); border: 2px dashed rgb(255 255 255 / 0.7); border-radius: 50% 50% 45% 45%; }
+.avatar-guide-eyes { position: absolute; left: 25%; right: 25%; top: 36%; border-top: 2px dashed rgb(152 163 255 / 0.85); }
+.avatar-count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 96px; font-weight: 800; color: #fff; text-shadow: 0 2px 12px rgb(0 0 0 / 0.6); }
+.avatar-hint { position: absolute; inset-inline: 8px; bottom: 8px; padding: var(--sp-2) var(--sp-3); border-radius: 10px; background: rgb(0 0 0 / 0.6); color: #fff; font-size: var(--fs-4); text-align: center; }
+.study-avatar progress { width: 100%; max-width: 640px; height: 6px; }

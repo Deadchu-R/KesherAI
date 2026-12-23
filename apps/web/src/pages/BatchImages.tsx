@@ -5,6 +5,7 @@ import { api, withToken } from "../api";
 import { t } from "../i18n";
 import { Select } from "../ui/Select";
 import { startPolling } from "../poll";
+import "./batch-images.page.css";
 
 /** How many images one batch takes. */
 const MAX = 50;

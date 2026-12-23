@@ -7,6 +7,7 @@ import { calcCorrect, LAB_VALUES, practiceProblem, type CalcKind, type LabValue,
 import { api } from "../../api";
 import { CourseInfo, L, call } from "./common";
 import { Segmented } from "../../ui/Segmented";
+import "./study-clinical.page.css";
 
 /** The course's drug cards: the list, adding one from the material, and each card's fields. */
 export function Drugs({ courseId, info, onChange }: { courseId: string; info: CourseInfo; onChange: () => void }) {

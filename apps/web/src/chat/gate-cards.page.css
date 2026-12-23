@@ -1,0 +1,36 @@
+/* Rules only GateCards.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+/* A translated answer (chat/GateCards.tsx TranslatedText): each translated paragraph has its own Show original toggle. */
+.translated { display: grid; gap: 6px; }
+.translated-toggle { justify-self: start; height: 24px; margin-top: 2px; padding: 0 10px; border: 0; border-radius: 999px; font-size: 12px; background: color-mix(in srgb, #3fbf7f 14%, transparent); color: #7fd8a8; cursor: pointer; }
+.translated-toggle.on { background: color-mix(in srgb, #3fbf7f 26%, transparent); }
+.gate-ack.ready .gate-ack-mark { color: #3fbf7f; }
+.gate-ack.failed .gate-ack-mark { color: var(--danger, #e5484d); }
+.gate-bar { display: block; block-size: 3px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.gate-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.gate-kind { flex: none; inline-size: 22px; text-align: center; font-size: 16px; line-height: 1.4; }
+.gate-step-body { min-inline-size: 0; gap: 2px; }
+.gate-step-input { overflow-wrap: anywhere; }
+.gate-result { margin-top: 6px; max-inline-size: 100%; }
+.gate-result-text { white-space: pre-wrap; margin: 0; }
+.gate-results { display: grid; gap: 6px; }
+.gate-actions { justify-content: flex-end; gap: var(--sp-2); }
+.gate-paused { margin: 0; padding: 6px 10px; border-radius: calc(8px * var(--r-scale, 1)); background: color-mix(in srgb, #f5a524 14%, transparent); }
+.gate-gpu { margin: 0; }
+.gate-quick { gap: var(--sp-2); align-items: center; margin-top: var(--sp-1); }
+.gate-tag { display: inline-flex; align-items: center; height: 22px; padding: 0 var(--sp-2); border-radius: 999px; font-size: 11.5px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text-2); }
+/* Busy PC choices (smaller model / wait / schedule), reorder controls, the reload line and "what the model got". */
+.gate-busy { display: grid; gap: 6px; }
+.gate-busy-live, .gate-busy-why, .gate-reorder-hint { margin: 0; }
+.gate-busy-actions { gap: 6px; }
+.gate-schedule { display: grid; gap: 6px; padding: var(--sp-2) 10px; border: 1px solid var(--border); border-radius: calc(8px * var(--r-scale, 1)); }
+.gate-schedule label.gate-when input { inline-size: auto; margin: 0; }
+.gate-reorder { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.gate-move:disabled { opacity: .35; }
+.gate-step.dragging { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.gate-input { display: grid; gap: var(--sp-1); margin-top: var(--sp-1); }
+.gate-input-sent { padding: 6px 10px; border-inline-start: 2px solid #3fbf7f55; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-2); }
+@media (max-width: 480px) {
+  .gate-actions > button, .gate-busy-actions > button { flex: 1 1 100%; }
+  .gate-reorder { flex-direction: row; flex-wrap: wrap; inline-size: 32px; }
+}

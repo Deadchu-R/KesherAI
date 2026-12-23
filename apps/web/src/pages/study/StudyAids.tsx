@@ -4,6 +4,7 @@ import { conceptMap, factCards, graphLayout, nextSteps, TERM_GLYPHS, termMiniCar
 import { TERM_PICS_KEY, fitSize, parsePictures, pictureKey, withPicture, type TermPictures } from "../../study-term-pictures";
 import { L } from "./common";
 import { StudyAudioOverview } from "./StudyAudioOverview";
+import "./study-aids.page.css";
 
 /** Side of the square the drawn concept graph uses (its viewBox; the picture scales to the box). */
 const GRAPH_SIZE = 600;

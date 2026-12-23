@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { signInConnector } from "./ConnectorSignInCard";
 import { scopeHint, scopesFromSignInUrl, scopesOf, signInDone, type ConnectorLike } from "./connector-sign-in";
+import "./mcp-sign-in-card.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

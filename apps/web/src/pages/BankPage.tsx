@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { askConfirm } from "../ui/askText";
 import { dHash, hamming } from "../image-hash";
+import "./bank-page.page.css";
 
 const ModelViewer = lazy(() => import("../ModelViewer"));
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);

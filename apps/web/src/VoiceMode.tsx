@@ -6,6 +6,7 @@ import { speak, stopSpeaking } from "./Speak";
 import { toast } from "./library";
 import { getLocale, he$, t } from "./i18n";
 import { openMic as openMicStream } from "./mic-access";
+import "./voice-mode.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

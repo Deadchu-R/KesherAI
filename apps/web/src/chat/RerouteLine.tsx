@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { RerouteReason } from "@kesher/shared";
 import { getLocale, he$ } from "../i18n";
 import { rerouteWhy } from "./reroute-line";
+import "./reroute-line.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

@@ -18,6 +18,7 @@ import { toast } from "../../library";
 import { MoodleCard } from "../../MoodleCard";
 import { StudyPlans } from "../../StudyPlans";
 import { CourseRow, L, LIFE, LIFE_RULE, askChat, call, go } from "./common";
+import "./study-home-cards.page.css";
 
 /** In simple mode, a "More tools" fold; otherwise the children as they are. */
 function MoreTools({ simple, children }: { simple: boolean; children: React.ReactNode }) {

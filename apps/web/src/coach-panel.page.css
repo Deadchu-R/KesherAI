@@ -1,0 +1,13 @@
+/* Rules only CoachPanel.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+.coach-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-3); }
+.coach-head p { margin: 2px 0 0; }
+.coach-requests { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.coach-requests li { display: grid; gap: var(--sp-1); }
+.coach-prompt { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coach-meter { display: flex; height: 5px; border-radius: calc(3px * var(--r-scale, 1)); overflow: hidden; background: var(--raised); }
+.coach-meter .used { background: var(--accent); }
+.coach-meter .waste { background: var(--live); }
+.coach-tips { display: grid; gap: 10px; }
+.coach-tip p { margin: 0; line-height: 1.5; color: var(--text-2); }
+.coach-tip pre { width: 100%; white-space: pre-wrap; margin: 0; }

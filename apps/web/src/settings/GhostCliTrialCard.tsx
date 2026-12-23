@@ -1,6 +1,7 @@
 import type { InboxState, RelayReport, RelayRun } from "@kesher/shared";
 import { getLocale, he$ } from "../i18n";
 import { agoParts, hasTrialData, hourBandCell, hourBandLineParts, showHourBands, trialVerdict } from "./ghostcli-trial";
+import "./ghost-cli-trial-card.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const locale = () => (getLocale() === "he" ? "he-IL" : "en-GB");

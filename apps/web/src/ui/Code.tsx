@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import "../pages/study-page-2.page.css";
 
 /**
  * Code, a command or an id inside a sentence: always left to right and isolated, so in a Hebrew sentence the

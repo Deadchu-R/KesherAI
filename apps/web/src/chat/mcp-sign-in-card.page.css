@@ -1,0 +1,12 @@
+/* Rules only McpSignInCard.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+.connector-signin { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: var(--sp-2) 10px; border-radius: var(--r-2); background: color-mix(in srgb, var(--accent) 8%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); font-size: 13px; max-width: 100%; box-sizing: border-box; }
+.connector-signin-text { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.connector-signin-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-start: auto; }
+/* McpSignInCard (chat/McpSignInCard.tsx): scope preview chips on their own line; done state in green. */
+.mcp-signin-scopes { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+.mcp-signin-scope { font-size: 12px; max-width: 100%; overflow-wrap: anywhere; }
+.mcp-signin-card.done { background: color-mix(in srgb, var(--good) 10%, transparent); border-color: color-mix(in srgb, var(--good) 30%, transparent); }
+@media (max-width: 760px) {
+  .mcp-signin-card .connector-signin-actions button { min-height: 44px; }
+}

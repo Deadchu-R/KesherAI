@@ -9,6 +9,7 @@ import { usePersonas } from "../Personas";
 import { Menu, MenuItem, MenuLabel } from "../ui/Menu";
 import { LineIcon } from "../ui/Glyph";
 import { clockText } from "./clock-text";
+import "./chat-header-tools.page.css";
 
 /**
  * Agent group: personas this chat's model leads. It splits a request between

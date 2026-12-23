@@ -1,0 +1,13 @@
+/* Rules only DocPanel.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+/* Documents, sheets and decks in the panel (design DocPanel). */
+.doc-panel-view, .doc-panel-edit { flex: 1; overflow: auto; min-height: 0; }
+.doc-panel-view { padding: var(--sp-3); }
+.doc-panel-empty { padding: var(--sp-4); }
+.doc-panel-old { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 10px; background: color-mix(in srgb, var(--accent) 14%, var(--panel)); border-bottom: 1px solid var(--border); }
+.doc-panel-sheet { overflow: auto; }
+.doc-panel-sheet table { border-collapse: collapse; font-size: 13px; }
+.doc-panel-deck { display: grid; gap: 14px; }
+.doc-panel-deck figure { margin: 0; display: grid; gap: var(--sp-1); justify-items: center; }
+.doc-panel-menu { position: relative; }
+.doc-panel-menu > summary::-webkit-details-marker { display: none; }

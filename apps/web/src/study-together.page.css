@@ -1,0 +1,13 @@
+/* Rules only StudyTogether.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+.study-room h2, .study-groups h2 { margin: 0; }
+.study-room-clock > b { font-size: 52px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.study-room-clock .brk { color: var(--ok, #2e9e6a); }
+.study-room-here li { padding: 6px 10px; border: 1px solid var(--border, #333); border-radius: 10px; overflow-wrap: anywhere; }
+.study-groups-add input { flex: 1 1 160px; min-width: 0; }
+.study-project h2 { margin: 0; }
+.study-project-tasks li { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--sp-2); padding: var(--sp-2) 10px; border: 1px solid var(--border, #333); border-radius: 10px; }
+.study-project-tasks li > button { grid-column: 2; grid-row: 1 / span 2; align-self: center; padding: 2px var(--sp-2); }
+.study-project-tasks li.done span[dir] { text-decoration: line-through; color: var(--muted); }
+.study-project-add input:not([type=date]) { flex: 1 1 160px; min-width: 0; }
+.study-project-add .study-project-who { flex: 0 1 100px; }

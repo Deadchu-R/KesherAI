@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { getLocale, he$ } from "./i18n";
+import "./fullscreen.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

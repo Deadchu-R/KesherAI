@@ -1,0 +1,16 @@
+/* Rules only GuestApp.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+/* A guest of a shared project (GuestApp, design ProjectGuestPhone): one column, phone first. */
+.guest-page { max-width: 720px; margin: 0 auto; padding: 0 var(--sp-3) var(--sp-5); min-height: 100vh; background: var(--bg); color: var(--text); }
+.guest-bar { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 10px 0; border-bottom: 1px solid var(--border); gap: var(--sp-2); }
+.guest-join { margin-top: 15vh; padding: 18px; }
+.guest-title { font-size: 20px; }
+.guest-chat { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--sp-3); text-align: start; width: 100%; }
+/* A guest's Scenes tab and a scene opened in the 3D editor (guest mode), the whole screen. */
+.guest-tabs { margin-top: 10px; }
+.guest-scene { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-1); padding: var(--sp-3); text-align: start; width: 100%; height: auto; min-height: 64px; }
+.guest-scene-top { gap: var(--sp-2); align-items: center; min-width: 0; }
+.guest-scene-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guest-scene-page { display: flex; flex-direction: column; height: 100vh; height: 100dvh; background: var(--bg); color: var(--text); }
+.guest-scene-page .guest-bar { padding: var(--sp-2) var(--sp-3); }
+.guest-scene-frame { flex: 1; min-height: 0; }

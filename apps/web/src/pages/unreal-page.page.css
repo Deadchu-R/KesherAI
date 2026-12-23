@@ -1,0 +1,29 @@
+/* Rules only UnrealPage.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+/* Unreal page */
+.ue-page { max-width: none; }
+.ue-head { gap: 10px; flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .ue-head h1 { flex-basis: 100%; }
+}
+.ue-tools { gap: 6px; flex-wrap: wrap; }
+.ue-check { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) 10px; border: 1px solid var(--accent); border-radius: 10px; background: rgb(240 168 48 / 0.08); }
+.ue-views { display: flex; gap: var(--sp-1); flex-wrap: wrap; }
+.ue-split[hidden] { display: none; }
+.ue-split { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.ue-split.both { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 900px) {
+  .ue-split.both { grid-template-columns: minmax(0, 1fr); }
+  .ue-split.both .bp-code-lines, .ue-split.both .bp-code-edit { max-height: 32dvh; }
+}
+.ue-stage { position: relative; }
+.ue-report, .ue-queue { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: var(--sp-1); }
+.ue-queue { list-style: none; padding: 0; }
+.ue-bubble-link { gap: 6px; align-items: center; padding: 0 10px 6px; }
+.ue-bubble-link select { flex: 1; min-width: 0; font-size: 0.85em; }
+/* A Blueprint's graph with its variables beside it (My Blueprint). */
+.ue-graph-row { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 10px; align-items: start; }
+.ue-vars { min-width: 0; }
+@media (max-width: 1100px) {
+  .ue-graph-row { grid-template-columns: minmax(0, 1fr); }
+}

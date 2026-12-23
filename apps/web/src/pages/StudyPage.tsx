@@ -33,6 +33,8 @@ import { Glossary, LectureView, RATINGS } from "./study/StudyLectureView";
 import { CalcPractice, Drugs, LabValues } from "./study/StudyClinical";
 import { clipboardWrite } from "../clipboard";
 import { Segmented } from "../ui/Segmented";
+import "./study-page-2.page.css";
+import "./study-page.page.css";
 
 /**
  * Study (students): courses and their lectures, summaries, flashcards on a spaced-repetition schedule, quizzes,

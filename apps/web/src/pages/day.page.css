@@ -1,0 +1,57 @@
+/* Rules only Day.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+/* My day (journal) */
+.day-page { max-width: 1180px; }
+.day-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.day-nav { display: flex; align-items: center; gap: var(--sp-1); }
+.rec-pill { display: inline-flex; align-items: center; gap: 7px; padding: var(--sp-1) 11px; border-radius: var(--r-pill); border: 1px solid var(--border-strong); color: var(--muted); font-size: 13px; }
+.rec-pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.rec-pill.on { color: var(--text); }
+.rec-pill.on::before { background: #f06a6a; box-shadow: 0 0 0 3px rgb(240 106 106 / .18); }
+.day-tabs { margin-bottom: 18px; }
+.day-empty { padding: 40px 0; text-align: center; }
+.day-intro { max-width: 640px; margin: 40px auto; display: flex; flex-direction: column; gap: var(--sp-4); }
+.day-intro h1 { font-size: 34px; letter-spacing: -.02em; margin: 0; }
+.day-promises { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: var(--sp-2); color: var(--muted); line-height: 1.55; }
+.day-settings { margin-bottom: var(--sp-4); }
+.day-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 900px) {
+  .day-grid { grid-template-columns: 1fr; }
+}
+.day-story h3 { font-size: var(--fs-3); margin: 22px 0 var(--sp-2); color: var(--muted); }
+.obs-time { background: none; border: 0; padding: 2px 0; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; text-align: start; height: auto; }
+.obs-time:hover { color: var(--accent); }
+.obs.meeting p::before { content: "● "; color: var(--live); }
+.day-timeline ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.tl-time { color: var(--muted); font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.tl-app { font-weight: 600; font-size: var(--fs-3); }
+.tl-dur { color: var(--muted); font-size: var(--fs-2); }
+.tl-title { grid-column: 2 / 4; color: var(--muted); font-size: var(--fs-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ent-chip.person::before { content: "👤 "; }
+.replay-screen { background: #000; border-radius: calc(12px * var(--r-scale, 1)); overflow: hidden; aspect-ratio: 16 / 9; display: grid; place-items: center; }
+.replay-screen img { max-width: 100%; max-height: 100%; display: block; }
+.replay-bar { display: flex; align-items: center; gap: var(--sp-3); }
+.replay-time { font-variant-numeric: tabular-nums; min-width: 52px; }
+.replay-caption { margin: 0; color: var(--muted); }
+.reflect h3 { font-size: var(--fs-3); color: var(--muted); margin: 0 0 10px; }
+.reflect-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--sp-3); }
+.reflect-figures strong { font-size: 24px; letter-spacing: -.01em; }
+.reflect-figures span { color: var(--muted); font-size: 13px; }
+.bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-track { height: 10px; background: var(--panel-2); border-radius: calc(5px * var(--r-scale, 1)); overflow: hidden; }
+.bar-val { color: var(--muted); font-variant-numeric: tabular-nums; }
+.week-bar { width: 100%; max-width: 46px; background: var(--raised); border-radius: var(--r-1) 6px 0 0; min-height: 3px; }
+.week .on .week-bar { background: var(--accent); }
+.week-label { font-size: 12px; color: var(--muted); }
+.hits { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.hits a { flex-direction: column; gap: 2px; }
+.hits img { width: 120px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-1); flex-shrink: 0; }
+[dir="rtl"] .day-nav .icon-btn { transform: scaleX(-1); }
+.obs-time { direction: ltr; unicode-bidi: isolate; }
+.meeting-card { border: 1px solid var(--border); border-radius: calc(12px * var(--r-scale, 1)); padding: var(--sp-3) 14px; display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.meeting-card p { margin: 0; line-height: 1.6; }
+.meeting-card h4 { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+/* A meeting's kept recording: the transcript follows playback. */
+.meeting-player { width: 100%; margin: 6px 0; }
+.transcript li.seekable { cursor: pointer; border-radius: var(--r-1); padding: 2px 6px; }
+.transcript li.seekable:hover { background: var(--raised, #ffffff0d); }

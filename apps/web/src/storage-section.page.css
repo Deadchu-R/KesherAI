@@ -1,0 +1,12 @@
+/* Rules only StorageSection.tsx, GamesPage.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+.games-card { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.games-state { gap: var(--sp-2); flex-wrap: wrap; }
+.games-clash-banner { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 var(--sp-3); padding: 10px 14px; border-radius: 12px; border: 1px solid rgb(240 179 126 / .5); background: rgb(240 179 126 / .1); color: inherit; text-align: start; cursor: pointer; }
+.games-clash { border: 1px solid var(--border); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: var(--sp-2); }
+.games-side { min-width: 0; background: var(--bg); border-radius: 8px; padding: var(--sp-2); }
+.games-waiting { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: var(--sp-1); }
+.games-search-box { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 0 0 var(--sp-3); padding: var(--sp-2) 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: inherit; text-align: start; cursor: text; }
+/* The Checkpoints sheet (engine/GameCheckpoints.tsx) */
+.games-top-links { margin: -4px 0 var(--sp-2); }
+.games-code-head { gap: var(--sp-2); align-items: center; }

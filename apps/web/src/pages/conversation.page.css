@@ -1,0 +1,80 @@
+/* Rules only Conversation.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+.retry-btn { display: inline-flex; align-items: center; }
+.workspace-bar { font-size: 12px; color: var(--muted); padding: 6px 28px; border-bottom: 1px solid var(--border); text-align: start; }
+@media (max-width: 760px) {
+  .workspace-bar { padding: 6px var(--sp-4); }
+}
+@media (max-width: 760px) {
+  .topbar .title-btn { flex: 1 1 100%; }
+}
+.topbar { padding: 10px var(--sp-5); border-bottom: 0; }
+@media (max-width: 1000px) {
+  .conv-split.with-ide { flex-direction: column; }
+}
+.conv-split { min-height: 0; overflow: hidden; }
+.conv-split .chat { overflow-y: auto; }
+.bar-title:hover, .bar-title[aria-expanded="true"] { background: var(--panel-2); }
+.bar-title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conv-tools { padding-block: 6px; }
+.routed-line { font-size: 12px; margin: 6px 0 2px; }
+.composer-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 var(--sp-1) 6px; }
+.send.queue-send { background: var(--raised); color: var(--text); border: 1px dashed var(--border-strong); margin-inline-end: 6px; }
+.checkpoint-line { display: flex; justify-content: flex-end; margin: -4px 0 -6px; opacity: .55; }
+.checkpoint-line:hover, .checkpoint-line:focus-within { opacity: 1; }
+.msg-tools { position: absolute; inset-block-end: -12px; inset-inline-end: 8px; opacity: 0; transition: opacity .12s; }
+.msg.user:hover .msg-tools, .msg-tools:focus-within { opacity: 1; }
+.msg-tool { height: 24px; min-width: 24px; padding: 0 6px; border-radius: var(--r-pill); border: 1px solid var(--border-strong); background: var(--panel); color: var(--muted); font-size: 12px; }
+.branch-btn { margin-inline-start: var(--sp-1); }
+.photo-ask { position: sticky; top: 0; z-index: 5; margin: var(--sp-2); gap: 10px; }
+/* After adding an Unreal project to a chat: connect it. */
+.unreal-setup { gap: var(--sp-2); padding: var(--sp-2) 10px; margin: 0 0 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel-2); flex-wrap: wrap; }
+/* Answer versions: ‹ 2/3 › and ↻ under the last answer of a message. */
+.answer-versions { display: inline-flex; align-items: center; gap: 2px; margin-inline-start: var(--sp-1); }
+.resume-card { gap: 10px; flex-wrap: wrap; align-items: center; padding: 10px 14px; border-color: var(--accent, #9aa4ff); margin: var(--sp-2) 0; }
+.retry-btn { flex: none; font-size: 0.85em; padding: 3px 10px; }
+.persona-starters { display: flex; flex-wrap: wrap; gap: var(--sp-2); justify-content: center; margin: var(--sp-2) 0 var(--sp-4); }
+@media (max-width: 700px) {
+  .conv-tools::-webkit-scrollbar { display: none; }
+  .workspace-bar { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+.conv-panes-grip:hover, .conv-panes-grip:active { background: color-mix(in srgb, var(--accent) 40%, transparent); }
+@media (max-width: 900px) {
+  /* No room for a column: the panes sit above the chat, under the buttons that open them. */
+  .conv-split { flex-direction: column; }
+  .conv-panes { order: -1; width: auto !important; max-height: 45dvh; border-inline-start: 0; border-bottom: 1px solid var(--border); }
+  .conv-panes-grip { display: none; }
+  /* The expanded browser is the whole screen on a phone; the button in its header goes back. */
+  .conv-panes.expanded { position: fixed; inset: 0; z-index: 40; max-height: none; border-bottom: 0; }
+}
+.pane-btn-count { font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.answer-stats { margin-inline-start: 6px; font-variant-numeric: tabular-nums; opacity: .8; }
+/* The token line under an answer: small quiet chips in the .sources-btn / .pill style; wraps on narrow screens. */
+.answer-tokens { display: inline-flex; flex-wrap: wrap; gap: var(--sp-1); margin-inline-start: 6px; font-variant-numeric: tabular-nums; opacity: .85; }
+.tk-model { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; }
+.tk-pruned { color: var(--text-2); }
+.tk-images { color: var(--text-2); }
+.tk-context { color: var(--text-2); }
+.tk-context.warn { color: var(--warn, #c98a00); }
+@media (max-width: 480px) {
+  .answer-tokens .tk-model, .answer-tokens .tk-io, .answer-tokens .tk-pruned { display: none; }
+  .answer-tokens.no-cache { display: none; }
+}
+/* The Browser pane: KesherAI's own browser beside a chat (the app draws the page over .browser-area on the computer;
+   elsewhere it is a picture of it that refreshes). It takes the column's height. */
+.conv-panes-body > .browser-pane { flex: 1 1 auto !important; min-height: 420px; }
+@media (max-width: 700px) {
+  .conv-panes-body > .browser-pane { min-height: 0; }
+}
+/* The ↓ button when she read up (Conversation.tsx) */
+.jump-down { position: sticky; bottom: 12px; margin-inline-start: auto; margin-inline-end: auto; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--border-strong); box-shadow: var(--shadow-2, 0 8px 24px rgb(0 0 0 / .35)); font-size: var(--fs-5); z-index: 5; }
+.jump-dot { position: absolute; top: 4px; inset-inline-end: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+/* ‹ n/m › on an edited message (branch-versions.ts): always visible, so a phone (no hover) can switch too. */
+.msg-versions { display: flex; align-items: center; justify-content: flex-end; gap: 2px; margin-top: var(--sp-1); }
+.msg-versions .say-btn { min-width: 32px; min-height: 32px; }
+.img-fork { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; max-width: 100%; font-size: 12px; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+/* Day separators in a long chat, the archive (chat-archive.ts, pages/ArchivedPage.tsx). */
+.day-sep { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; color: var(--muted); font-size: 12px; }
+.day-sep::before, .day-sep::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
+.archived-note { align-items: center; gap: var(--sp-2); margin: 6px 0; }
+.guest-tag { display: block; font-size: 12px; color: var(--muted); margin-bottom: var(--sp-1); }

@@ -8,6 +8,7 @@ import type { MediaKind } from "./chat-inline";
 import { activeStep, bilingualError, canReorder, loadFraction, moveStep, orderProblem, planCounts, suggestScheduleAt, translatedParts, type GatePlanView, type GateStepView, type TranslatedPart } from "./gate-view";
 import { fromLocalInput, toLocalInput } from "./scheduled-merge";
 import { startPolling } from "../poll";
+import "./gate-cards.page.css";
 
 /*
  * The chat gate's cards (core gate/chat-gate.ts, plan-runner.ts; state folded in gate-view.ts): the live "got it —

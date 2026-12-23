@@ -1,0 +1,23 @@
+/* Rules only Activity.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+.steps .tool-run { border: 0; }
+.tool-run[open] > summary .chev { transform: rotate(90deg); }
+[dir="rtl"] .tool-run[open] > summary .chev { transform: rotate(-90deg); }
+.activity-fails { margin: 2px 0 0; padding-inline-start: var(--sp-5); list-style: none; font-size: var(--fs-2); color: var(--bad, #e5534b); }
+.activity-images { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.activity-thumbs { display: inline-flex; align-items: center; gap: var(--sp-1); }
+/* A folded line's thumbnail is a button (opens the picture large); 44 px tall tap area on touch without a bigger picture. */
+.activity-thumb { padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 4px; }
+.activity-thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (pointer: coarse) {
+  .activity-thumb { padding: 11px 2px; margin: -11px 0; }
+}
+.activity > details[open] > summary .activity-thumbs { display: none; }
+.activity-kinds { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.activity-audio { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-2); }
+.audio-card { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.audio-card .audio-lyrics { flex-basis: 100%; }
+.audio-card .audio-lyrics pre { white-space: pre-wrap; font: inherit; line-height: 1.6; margin: 6px 0 0; max-height: 320px; overflow: auto; }
+/* Inline action buttons under a result (design ChatQuickActions): a row of chips that wraps on the phone, and what a
+   press made right under it. */
+.made-with-actions { display: flex; flex-direction: column; gap: 6px; min-width: 0; }

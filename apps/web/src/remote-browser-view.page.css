@@ -1,0 +1,22 @@
+/* Rules only RemoteBrowserView.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+.rbrowser { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: var(--bg, #0f1420); padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+.rbrowser-banner { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) 10px; background: rgba(217,162,27,.18); border-bottom: 1px solid rgba(217,162,27,.6); font-size: .9em; font-weight: 600; }
+.rbrowser-bar { display: flex; align-items: center; gap: var(--sp-1); padding: 6px var(--sp-2); border-bottom: 1px solid var(--border); }
+.rbrowser-bar input { flex: 1; min-width: 0; font-size: 16px; padding: 6px 10px; border-radius: 999px; }
+.rbrowser-error { margin: var(--sp-1) 10px; }
+.rbrowser-view { position: relative; flex: 1; min-height: 0; overflow: auto; background: #fff; }
+.rbrowser-view.empty { background: var(--bg, #0f1420); }
+/* Instead of a white screen: the connection's or the picture's state over the view (only its box takes taps). */
+.rbrowser-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: var(--sp-4); pointer-events: none; }
+.rbrowser-overlay p { margin: 0; max-width: 320px; padding: 10px 14px; border-radius: 10px; background: rgba(15,20,32,.88); color: #fff; text-align: center; font-size: .92em; }
+.rbrowser-overlay button { pointer-events: auto; min-height: 40px; padding: var(--sp-2) 18px; }
+.rbrowser-view img { display: block; max-width: none; height: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+.rbrowser-view.zoomed img { touch-action: pan-x pan-y; }
+.rbrowser-keys { display: flex; gap: var(--sp-1); padding: 6px var(--sp-2); border-top: 1px solid var(--border); background: var(--panel, rgba(255,255,255,.06)); }
+.rbrowser-keys button { flex: 1; min-width: 0; padding: var(--sp-2) 0; font-size: 1.05em; }
+.rbrowser-tabs { display: flex; align-items: center; gap: 6px; padding: 6px var(--sp-2) 0; }
+.rbrowser-tab-btn { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; padding: var(--sp-1) var(--sp-2); border-radius: 8px; border: 1px solid var(--border); background: none; color: inherit; font-size: .85em; }
+.rbrowser-tab-count { flex: none; min-width: 20px; height: 20px; padding: 0 var(--sp-1); border: 1.5px solid currentColor; border-radius: 5px; font-size: .8em; font-weight: 700; line-height: 17px; text-align: center; }
+.rbrowser-tab-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rbrowser-watch { margin: var(--sp-1) 10px 0; padding: 6px 10px; border-radius: 8px; background: rgba(79,140,255,.14); border: 1px solid rgba(79,140,255,.5); }

@@ -1,0 +1,13 @@
+/* Rules only TrainingPage.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+/* Train models */
+.train-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--sp-3); margin-bottom: 14px; }
+.train-kind h2 { font-size: 16px; margin: 0 0 var(--sp-1); }
+.train-kind.ready { border-color: color-mix(in srgb, var(--good) 45%, transparent); }
+.train-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+.train-thumbs img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-sm); }
+.train-jobs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.train-jobs li { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; padding: var(--sp-2) 10px; border-radius: var(--radius-sm); background: var(--panel-2); }
+.train-catalog .train-jobs li > b { flex: 1 1 100%; }
+.train-catalog .train-jobs li > button { margin-inline-start: auto; }
+.train-chats { list-style: none; margin: 6px 0 0; padding: 0; max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }

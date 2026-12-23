@@ -5,6 +5,7 @@ import { frameSize } from "./design-frame";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { askText } from "./ui/askText";
+import "./design-board.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

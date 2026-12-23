@@ -7,6 +7,7 @@ import { GuestLiveChat } from "./GuestLiveChat";
 import { SceneLockChip, useSceneLocks } from "./SceneLockChip";
 import { sceneLockKey } from "./scene-lock";
 import { GUEST_KEY } from "./guest-key";
+import "./guest-app.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const TOKEN_KEY = "kesher-token";

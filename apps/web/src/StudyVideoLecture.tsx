@@ -5,6 +5,7 @@ import type { StudyLecture, VideoChapter } from "@kesher/shared";
 import { api, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import "./study-video-lecture.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const clock = (s: number) => {

@@ -1,0 +1,12 @@
+/* Rules only StudyClinical.tsx needs, loaded with it instead of blocking the first paint.
+   Moved from styles.css where no other rule of equal specificity depends on the order. */
+.study-calc-answer input { width: 120px; font-size: var(--fs-5); }
+.study-calc-result.good b { color: var(--good); }
+.study-calc-result.bad b { color: var(--bad); }
+.study-calc-result ol { margin: var(--sp-2) 0 0; padding-inline-start: 20px; font-variant-numeric: tabular-nums; }
+.study-drug-head small { color: var(--muted); }
+.study-drug-body dt { font-size: var(--fs-2); color: var(--muted); }
+.study-drug-body dd { margin: 2px 0 0; color: var(--text-2); line-height: 1.55; }
+.study-lab-table th, .study-lab-table td { padding: var(--sp-2) var(--sp-1); border-bottom: 1px solid var(--border); font-weight: 400; vertical-align: top; }
+.study-lab-table th { text-align: start; }
+.study-lab-table small { color: var(--muted); }
