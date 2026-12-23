@@ -7,6 +7,7 @@
  * authenticated data, so the hub (or anyone) cannot read it, alter it, or pass it off as another message, sender,
  * recipient or kind. Replays of a whole envelope are caught by the recipient with {@link ReplayGuard}.
  */
+import { CONNECTOR_LIMITS, fitConnectorAnswer, type ConnectorAnswer } from "./hub-connector.js";
 import { BODY_FOR_KIND, HUB_PROTOCOL, parseSealedBody, ttlFor, type SealedBody, type SealedEnvelope, type SealedKind } from "./hub-protocol.js";
 
 /** WebCrypto as this runtime has it (Node, the Worker, a browser), typed from the runtime's own declarations. */
@@ -251,6 +252,24 @@ export async function packPlain(body: SealedBody, compress: boolean): Promise<Ui
 export async function unpackPlain(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   const gz = bytes.length >= 2 && bytes[0] === GZIP_MAGIC[0] && bytes[1] === GZIP_MAGIC[1];
   return dec.decode(gz ? await throughStream(bytes, new DecompressionStream("gzip"), SEAL_PLAIN_MAX_BYTES) : bytes);
+}
+
+/**
+ * A connector answer ready to seal: cut to {@link CONNECTOR_LIMITS.answerBytes}, and when its plain JSON is over the
+ * envelope's room, to be gzipped (cut further in the rare case that is still too big). A small answer stays plain, so a
+ * hub from before compression still opens it.
+ *
+ * @param a - The PC's answer.
+ * @returns The sealed body and whether to compress it.
+ */
+export async function packConnectorAnswer(a: ConnectorAnswer): Promise<{ body: Extract<SealedBody, { type: "connector_answer" }>; compress: boolean }> {
+  let max: number = CONNECTOR_LIMITS.answerBytes;
+  for (;;) {
+    const body = { type: "connector_answer" as const, ...fitConnectorAnswer(a, max) };
+    if (enc.encode(JSON.stringify(body)).length <= CONNECTOR_LIMITS.sealedBytes) return { body, compress: false };
+    if ((await packPlain(body, true)).length <= CONNECTOR_LIMITS.sealedBytes || max <= CONNECTOR_LIMITS.sealedBytes) return { body, compress: true };
+    max = Math.max(CONNECTOR_LIMITS.sealedBytes, Math.floor(max * 0.75));
+  }
 }
 
 /**

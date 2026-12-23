@@ -476,6 +476,9 @@ function exposureAnswer(a: ConnectorAnswer, pc: string): { data: Record<string, 
 
 const str = (v: unknown, max: number): string => (typeof v === "string" ? v.slice(0, max) : "");
 
+/** A list's text, with the PC's note under it (what was left out of a long answer). */
+const withNote = (list: string, a: ConnectorAnswer): string => (a.text ? `${list}\n${a.text}` : list);
+
 /**
  * Runs one tool for a connection.
  *
@@ -499,7 +502,7 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
     case "kesher_task": {
       const fault = sinceFault(args.since) ?? fieldsFault(args.fields, TASK_DETAIL_FIELDS);
       if (fault) return toolError(fault);
-      return viaPc(hub, grantId, args, { op: "task", taskId: args.taskId }, (a, pc) => ({ data: { pc, ...(a.task ? { task: a.task } : {}) }, text: a.task ? taskShapedText(a, args) : a.text ?? "No such task." }));
+      return viaPc(hub, grantId, args, { op: "task", taskId: args.taskId }, (a, pc) => ({ data: { pc, ...(a.task ? { task: a.task } : {}), ...(a.text ? { text: a.text } : {}) }, text: a.task ? withNote(taskShapedText(a, args), a) : a.text ?? "No such task." }));
     }
     case "kesher_add_task":
       return viaPc(hub, grantId, args, { op: "add", title: args.title, goal: args.goal, executor: args.executor, urgent: args.urgent }, (a, pc) => ({ data: { pc, text: a.text ?? "Added.", ...(a.task ? { task: a.task } : {}) }, text: a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added." }));
@@ -557,8 +560,8 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
     }
     case "kesher_quotas":
       return viaPc(hub, grantId, args, { op: "quotas" }, (a, pc) => ({
-        data: { pc, quotas: a.quotas ?? [] },
-        text: quotasText(a.quotas ?? []),
+        data: { pc, quotas: a.quotas ?? [], ...(a.text ? { text: a.text } : {}) },
+        text: withNote(quotasText(a.quotas ?? []), a),
       }));
     case "kesher_tools": {
       // An area the line would drop (another case, a typo) is said, not silently turned into "every area" (18.12).
@@ -578,15 +581,15 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
     }
     case "kesher_agents":
       return viaPc(hub, grantId, args, { op: "agents" }, (a, pc) => ({
-        data: { pc, agents: a.agents ?? [] },
-        text: agentsText(a.agents ?? []),
+        data: { pc, agents: a.agents ?? [], ...(a.text ? { text: a.text } : {}) },
+        text: withNote(agentsText(a.agents ?? []), a),
       }));
     case "kesher_night_report":
       return viaPc(hub, grantId, args, { op: "night" }, (a, pc) => ({ data: { pc, text: a.text ?? "" }, text: a.text ?? "Nothing to report." }));
     case "kesher_approvals":
-      return viaPc(hub, grantId, args, { op: "approvals" }, (a, pc) => ({ data: { pc, approvals: a.approvals ?? [], canAnswer: a.canAnswer === true }, text: approvalsText(a.approvals ?? [], a.canAnswer) }));
+      return viaPc(hub, grantId, args, { op: "approvals" }, (a, pc) => ({ data: { pc, approvals: a.approvals ?? [], canAnswer: a.canAnswer === true, ...(a.text ? { text: a.text } : {}) }, text: withNote(approvalsText(a.approvals ?? [], a.canAnswer), a) }));
     case "kesher_jobs":
-      return viaPc(hub, grantId, args, { op: "jobs" }, (a, pc) => ({ data: { pc, jobs: a.jobs ?? [], ...(a.ok ? {} : { error: a.text ?? "" }) }, text: a.jobs ? jobsText(a.jobs) : a.text ?? "No model jobs." }));
+      return viaPc(hub, grantId, args, { op: "jobs" }, (a, pc) => ({ data: { pc, jobs: a.jobs ?? [], ...(a.text ? { text: a.text } : {}) }, text: a.jobs ? withNote(jobsText(a.jobs), a) : a.text ?? "No model jobs." }));
     case "kesher_call":
       return viaPc(hub, grantId, args, { op: "tool-call", tool: args.tool, toolArgs: args.arguments ?? {} }, (a, pc) => exposureAnswer(a, pc));
     case "kesher_job":

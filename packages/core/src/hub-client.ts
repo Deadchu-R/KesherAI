@@ -36,6 +36,7 @@ import {
   keyFingerprint,
   openEnvelope,
   ReplayGuard,
+  packConnectorAnswer,
   sealMessage,
   syncPinger,
   workKindOf,
@@ -1650,11 +1651,11 @@ export class HubClient {
   }
 
   /** Seals and sends a message to a device. */
-  private async sendSealed(to: string, kind: SealedEnvelope["kind"], body: SealedBody, ttl?: number, waiting?: number, note?: HubAskNote): Promise<boolean> {
+  private async sendSealed(to: string, kind: SealedEnvelope["kind"], body: SealedBody, ttl?: number, waiting?: number, note?: HubAskNote, compress?: boolean): Promise<boolean> {
     const pub = this.senderKey(to);
     if (!pub || !this.s.deviceId) return false;
     const own = (await this.ownKey()).privateKey;
-    const env = await sealMessage({ from: this.s.deviceId, to, kind, ...(ttl ? { ttl } : {}) }, body, own, pub);
+    const env = await sealMessage({ from: this.s.deviceId, to, kind, ...(ttl ? { ttl } : {}), ...(compress ? { compress } : {}) }, body, own, pub);
     // `approvals` only: the count in clear, for the hub's "N waiting for you" push (see SealedEnvelope.waiting).
     if (waiting !== undefined) env.waiting = waiting;
     // `approvals` only: the newest ask sealed to the same phone, for its notification with buttons (the hub copies
@@ -1725,7 +1726,8 @@ export class HubClient {
         // A quick answer (kesher_ask) may take up to 90 s: the envelope is acknowledged first, so the hub never holds it as undelivered.
         if (q.op === "ask") ack();
         const a = stale ? this.desk.refuse(q, stale) : await this.desk.answer(q, cleanOptIn(this.s.optIn).connector);
-        await this.sendSealed("hub", "connector_answer", { type: "connector_answer", ...a }, 60);
+        const packed = await packConnectorAnswer(a);
+        await this.sendSealed("hub", "connector_answer", packed.body, 60, undefined, undefined, packed.compress);
         if (q.op !== "ask") ack();
         return;
       }

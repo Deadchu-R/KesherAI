@@ -139,7 +139,7 @@ export function codeArgsFault(a: Record<string, unknown>): string | undefined {
   return undefined;
 }
 
-/** Limits of the connector's line (the sealed answer must stay under the envelope cap: about 12 KB of plain text). */
+/** Limits of the connector's line (the sealed answer must stay under the envelope cap: about 12 KB). */
 export const CONNECTOR_LIMITS = {
   /** Tasks one `tasks` answer lists. */
   tasks: 30,
@@ -164,8 +164,12 @@ export const CONNECTOR_LIMITS = {
   maxAllowMinutes: 60,
   /** A row's title in a list. */
   titleChars: 120,
-  /** The plain answer, in characters, before it is sealed. */
-  answerChars: 10_000,
+  /**
+   * The most bytes of an answer's JSON before sealing, and of the bytes that are sealed (the envelope takes 16K base64url
+   * characters, about 12 KB). A bigger answer than `sealedBytes` is gzipped first (hub-crypto.ts `packConnectorAnswer`).
+   */
+  answerBytes: 40_000,
+  sealedBytes: 12_000,
   /** The words Claude reads with an answer (task lists, category times, the deadline, a tool's JSON): kept with their lines. */
   textChars: 24_000,
   /** How long the hub waits for the PC's answer to one try (a try that fails is made once more: see `retryBackoffMs`). */
@@ -1009,29 +1013,52 @@ export function parseConnectorAnswer(x: unknown): ConnectorAnswer | null {
 }
 
 /**
- * Makes an answer fit the sealed envelope: drops the oldest list rows and steps until its JSON is under
- * {@link CONNECTOR_LIMITS.answerChars}, and says how many rows were left out.
+ * Makes an answer fit its envelope, cutting the least needed parts first: the diff, old steps, changed-file rows, list
+ * rows beyond ten, the plan's assumptions, the category rows, then the rest of the lists, the plan and last the text.
+ * What was left out is said at the end of `text`; the text that was there stays.
  *
  * @param a - The answer.
- * @returns The same answer, small enough to seal.
+ * @param maxBytes - The most bytes of its JSON (UTF-8: Hebrew is two bytes a letter).
+ * @returns A copy that is small enough.
  */
-export function fitConnectorAnswer(a: ConnectorAnswer): ConnectorAnswer {
-  const out: ConnectorAnswer = { ...a, ...(a.tasks ? { tasks: [...a.tasks] } : {}), ...(a.task ? { task: { ...a.task, stepLog: [...a.task.stepLog] } } : {}), ...(a.quotas ? { quotas: [...a.quotas] } : {}), ...(a.approvals ? { approvals: [...a.approvals] } : {}), ...(a.jobs ? { jobs: [...a.jobs] } : {}), ...(a.jobs ? { jobs: [...a.jobs] } : {}) };
-  let cut = 0;
-  const size = () => JSON.stringify(out).length;
+export function fitConnectorAnswer(a: ConnectorAnswer, maxBytes: number = CONNECTOR_LIMITS.answerBytes): ConnectorAnswer {
+  const out = JSON.parse(JSON.stringify(a)) as ConnectorAnswer;
+  const enc = new TextEncoder();
   // Room for the "left out" note added below.
-  while (size() > CONNECTOR_LIMITS.answerChars - 60) {
-    if (out.tasks?.length) {
-      out.tasks.shift();
-      cut++;
-    } else if (out.task?.stepLog.length) out.task.stepLog.shift();
-    else if (out.jobs?.length) out.jobs.pop();
-    else if (out.approvals?.length) out.approvals.pop();
-    else if (out.quotas?.length) out.quotas.pop();
-    else if (out.agents?.length) out.agents.pop();
-    else break;
+  const over = () => enc.encode(JSON.stringify(out)).length > maxBytes - 300;
+  const left = new Map<string, number>();
+  const drop = (list: unknown[] | undefined, what: string, from: "start" | "end", keep = 0) => {
+    while (over() && list && list.length > keep) {
+      if (from === "start") list.shift();
+      else list.pop();
+      left.set(what, (left.get(what) ?? 0) + 1);
+    }
+  };
+  const review = out.task?.review;
+  while (over() && review?.diff) {
+    if (review.diff.length > 400) review.diff = `${review.diff.slice(0, review.diff.length >> 1)}\n... [cut]`;
+    else delete review.diff;
   }
-  if (cut) out.text = `${cut} older task(s) left out.`;
+  drop(out.task?.stepLog, "older step(s)", "start");
+  drop(review?.files, "changed file(s)", "end");
+  drop(out.tasks, "older task(s)", "start", 10);
+  drop(out.deadlinePlan?.assumptions, "plan assumption(s)", "end");
+  if (over() && out.categoryEta) {
+    left.set("category row(s)", out.categoryEta.length);
+    delete out.categoryEta;
+  }
+  drop(out.tasks, "older task(s)", "start");
+  drop(out.jobs, "older job(s)", "end");
+  // Approvals come oldest first: the oldest, which waited longest, stay.
+  drop(out.approvals, "newer approval card(s)", "end");
+  drop(out.quotas, "provider(s)", "end");
+  drop(out.agents, "agent(s)", "end");
+  if (over() && out.deadlinePlan) {
+    left.set("deadline plan", 1);
+    delete out.deadlinePlan;
+  }
+  while (over() && out.text && out.text.length > 200) out.text = `${out.text.slice(0, Math.floor(out.text.length * 0.75))} ... [cut]`;
+  if (left.size) out.text = [out.text, `Too long for one answer, left out: ${[...left].map(([what, n]) => `${n} ${what}`).join(", ")}.`].filter(Boolean).join("\n");
   return out;
 }
 

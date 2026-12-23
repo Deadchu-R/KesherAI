@@ -16,7 +16,6 @@ import { ROUGH_WORK, ROUGH_MARK, rollupText, deadlineText, planForDeadline, type
   CONNECTOR_FILTER_STATES,
   CONNECTOR_LANE_OPS,
   CONNECTOR_LIMITS,
-  fitConnectorAnswer,
   mapConnectorText,
   redactLeaks,
   batchClaimAck,
@@ -209,7 +208,8 @@ export class ConnectorDesk {
     const what = `${q.op}${q.action ? `:${q.action}` : ""}${q.updateAction ? `:${q.updateAction}` : ""}${q.decision ? `:${q.decision}` : ""}${q.taskId ? ` ${q.taskId}` : ""}`;
     const done = (a: Omit<ConnectorAnswer, "queryId" | "at">): ConnectorAnswer => {
       this.deps.log?.(`Claude connector: ${what} -> ${a.ok ? "ok" : "refused"}`);
-      return fitConnectorAnswer(mapConnectorText({ queryId: q.queryId, at, ...a }, this.scrub));
+      // Cut to size only when sealed (hub-client.ts): KesherAI's own /mcp gets the whole answer.
+      return mapConnectorText({ queryId: q.queryId, at, ...a }, this.scrub);
     };
     // Gemini's claim / done only mark copied items (the Gemini connector is its own setup), so the Claude opt-in does not gate them.
     // Turned off: forget the fast lane's remembered answers, so none comes back (stale) when it is turned on again.

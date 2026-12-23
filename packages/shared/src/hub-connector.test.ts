@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { askArgsFault, CONNECTOR_LIMITS, CONNECTOR_RETRY_OPS, CONNECTOR_UPDATE_LIMITS, CONNECTOR_WRITE_OPS, codeArgsFault, connectorQueryStale, fitConnectorAnswer, GEMINI_CONNECTOR_OPS, mapConnectorText, parseConnectorAnswer, parseConnectorQuery, quickLargeQuery, sentUnconfirmed } from "./hub-connector.js";
 import { DEFAULT_OPT_IN, cleanOptIn, parseSealedBody } from "./hub-protocol.js";
+import { packConnectorAnswer, packPlain } from "./hub-crypto.js";
 import { BUILT_NOTE_MAX, cleanBuiltNote } from "./built-note.js";
 
 test("connector queries: only the listed ops and the hub page's actions; ids and fields checked", () => {
@@ -31,9 +32,9 @@ test("connector answers: rows capped, fitted under the envelope cap, text mapped
   const a = parseConnectorAnswer({ queryId: "q", ok: true, at: 1, tasks: rows })!;
   assert.equal(a.tasks!.length, CONNECTOR_LIMITS.tasks);
   assert.equal(a.tasks![0]!.title.length, CONNECTOR_LIMITS.titleChars);
-  const fit = fitConnectorAnswer({ ...a, tasks: Array.from({ length: 200 }, (_, i) => ({ taskId: `r-${i}`, title: "x".repeat(120), state: "done", executor: "local" })) });
-  assert.ok(JSON.stringify(fit).length <= CONNECTOR_LIMITS.answerChars);
-  assert.equal(fit.tasks!.at(-1)!.taskId, "r-199", "the newest stay");
+  const fit = fitConnectorAnswer({ ...a, tasks: Array.from({ length: 800 }, (_, i) => ({ taskId: `r-${i}`, title: "x".repeat(120), state: "done", executor: "local" })) });
+  assert.ok(Buffer.byteLength(JSON.stringify(fit)) <= CONNECTOR_LIMITS.answerBytes);
+  assert.equal(fit.tasks!.at(-1)!.taskId, "r-799", "the newest stay");
   assert.match(fit.text!, /left out/);
   const m = mapConnectorText({ queryId: "q", ok: true, at: 1, text: "a", task: { taskId: "r", title: "b", state: "done", executor: "x", result: "c", stepLog: [{ tool: "d", target: "e", at: 1 }] } }, (s) => s.toUpperCase());
   assert.deepEqual([m.text, m.task!.title, m.task!.result, m.task!.stepLog[0]!.target, m.task!.taskId], ["A", "B", "C", "E", "r"]);
@@ -73,7 +74,7 @@ test("connector approvals: answers are cleaned, capped, scrubbed and fitted", ()
   const m = mapConnectorText(a, (s) => s.replace(/line/g, "L"));
   assert.ok(m.approvals![0]!.preview.startsWith("L 1"), "preview scrubbed");
   const fat = fitConnectorAnswer({ ...a, approvals: Array.from({ length: 10 }, (_, i) => ({ ...a.approvals![0]!, requestId: `r-${i}`, preview: "p".repeat(700), reason: "r".repeat(240), title: "t".repeat(120) })) });
-  assert.ok(JSON.stringify(fat).length <= CONNECTOR_LIMITS.answerChars);
+  assert.ok(JSON.stringify(fitConnectorAnswer(fat, 6000)).length <= 6000);
 });
 
 test("parseConnectorQuery: research keeps the topic and the deep flag; design is an add with kind design", () => {
@@ -248,4 +249,20 @@ test("r-20261218-40: tasks takes a page (2-100), add takes urgent only as true",
 test("a long answer text is not cut to 300 characters and keeps its lines", () => {
   const text = `${"a".repeat(900)}\nBy tomorrow 09:00: 3 agents.`;
   assert.equal(parseConnectorAnswer({ queryId: "q1", ok: true, text, at: 1 })?.text, text);
+});
+
+test("a full Hebrew task list with categories and a plan is sealed whole (gzipped), and the text is never replaced", async () => {
+  const tasks = Array.from({ length: 30 }, (_, i) => ({ taskId: `r-20261223-${i}`, title: "תיקון המסך של המשימות בטלפון ".repeat(4), state: "waiting", executor: "antigravity", estMinutes: 40, etaAt: 1_700_000_000_000 + i, updatedAt: 1_700_000_000_000 }));
+  const categoryEta = Array.from({ length: 21 }, (_, i) => ({ category: `c${i}`, open: 3, estMinutes: 100, etaAt: 1_700_000_000_000, tasks: 1, taskMinutes: 30, itemMinutes: 70, highMinutes: 200, variance: 400, p90Sum: 180 }));
+  const a = { queryId: "q", ok: true, at: 1, tasks, categoryEta, text: "30 task(s) match; page 1 of 2." };
+  const { body, compress } = await packConnectorAnswer(a);
+  assert.equal(compress, true);
+  assert.equal(body.tasks!.length, 30);
+  assert.equal(body.categoryEta!.length, 21);
+  assert.ok((await packPlain(body, true)).length <= CONNECTOR_LIMITS.sealedBytes);
+  const small = fitConnectorAnswer(a, 8000);
+  assert.ok(Buffer.byteLength(JSON.stringify(small)) <= 8000);
+  assert.ok(small.tasks!.length > 0, "rows stay");
+  assert.match(small.text!, /^30 task\(s\) match.*\n.*left out: .*older task/);
+  assert.equal((await packConnectorAnswer({ queryId: "q", ok: true, at: 1, text: "short" })).compress, false);
 });
