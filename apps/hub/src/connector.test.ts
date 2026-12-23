@@ -683,3 +683,28 @@ test("r-20261218-40: a PC's connector answer is taken even when its frame budget
   assert.match(bad.text, /No such area "nope"/);
   assert.equal(seen.length, before, "nothing asked of the PC");
 });
+
+test("connector_answer frames are rate-limited too, even while a question is pending", async () => {
+  const { hub, sockets, tick } = setup();
+  const { access } = await connect(hub);
+  const pc = await pair(hub, "pc", "Desk");
+  sockets.on.add(pc.id);
+  await hub.onOpen(pc.id);
+  await hub.onFrame(pc.id, JSON.stringify({ t: "hello", version: "0.6.660", busy: false, optIn: { appear: true, connector: true }, agents: [] }));
+  const refused = () => (sockets.got.get(pc.id) ?? []).filter((f) => f.t === "refused" && (f as { code?: string }).code === "rate-limited").length;
+  let flood = 0;
+  sockets.onSend = (id, f) => {
+    if (id !== pc.id || f.t !== "deliver" || f.env.kind !== "connector_query") return;
+    void (async () => {
+      const q = (await openEnvelope(f.env, pc.keys.privateKey, pc.hubKey)) as unknown as { queryId: string };
+      const answer = async (queryId: string) => JSON.stringify({ t: "send", env: await sealMessage({ from: pc.id, to: "hub", kind: "connector_answer" }, { type: "connector_answer", queryId, at: 1, ok: true, tasks: SAMPLE_TASKS } as never, pc.keys.privateKey, pc.hubKey) });
+      const junk = await answer("nobody-asked");
+      for (let i = 0; i < 400; i++) await hub.onFrame(pc.id, junk);
+      flood = refused();
+      tick(60_000);
+      await hub.onFrame(pc.id, await answer(q.queryId));
+    })();
+  };
+  assert.equal((await tool(hub, access, "kesher_tasks")).isError, false, "a real answer is taken once the count refills");
+  assert.ok(flood > 0, "400 answer frames in no time are not all taken");
+});

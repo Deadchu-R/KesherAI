@@ -1092,9 +1092,10 @@ export class Hub {
     const f = parseDeviceFrame(raw);
     // A PC's answer to a connector question the hub is waiting for is not counted with its other frames (18.12: a PC
     // that reported live activity used up its frames, its answer was refused "rate-limited" and dropped, and the call
-    // ended "did not answer within 8 s" though the PC had done it). It is bounded by the hub's own asks.
+    // ended "did not answer within 8 s" though the PC had done it). These frames have a count of their own (a frame says
+    // its kind before it is opened, so a PC with one question pending could otherwise send without end).
     const answer = f?.t === "send" && f.env.to === "hub" && f.env.kind === "connector_answer" && [...this.asks.values()].some((a) => a.pc === deviceId);
-    if (!answer && !this.limits.take(`message:${deviceId}`, LIMITS.message)) return refuse("rate-limited");
+    if (!(answer && this.limits.take(`connectorAnswer:${deviceId}`, LIMITS.connectorAnswer)) && !this.limits.take(`message:${deviceId}`, LIMITS.message)) return refuse("rate-limited");
     if (this.paused) return refuse("paused");
     // An unknown or malformed frame is refused alone: the device stays connected and online (an older or newer
     // KesherAI may send fields or frames this hub does not know).
