@@ -20,7 +20,6 @@ type Req = [method: string, url: string, ip: string, headers: Record<string, str
 const LAN = "192.168.1.20";
 const at = (method: string, url: string, headers: Record<string, string> = {}, ip = LAN): Req => [method, url, ip, { host: "pc:7423", ...headers }];
 const bearer = (k: string) => ({ authorization: `Bearer ${k}` });
-const cf = { "cf-connecting-ip": "203.0.113.9" };
 const HEX = "0123456789abcdef0123456789abcdef";
 const CODE = "A".repeat(32);
 

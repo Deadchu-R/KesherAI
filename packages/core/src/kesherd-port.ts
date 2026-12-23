@@ -3,7 +3,8 @@
  * kesherd running, the route asks kesherd for the same path and passes its answer on. Off (the default), not running,
  * too old, too slow or any answer but 200: the route answers itself as before.
  */
-import { isLoopbackUrl, pickKesherd, type KesherdLink, type KesherdTarget } from "./kesherd-probe.js";
+import { isLoopbackUrl, kesherdTarget, pickKesherd, type KesherdLink, type KesherdTarget } from "./kesherd-probe.js";
+import type { KesherServices } from "./services.js";
 
 /** How to reach kesherd, when the setting is on. */
 export interface KesherdPortOptions {
@@ -44,4 +45,17 @@ export async function askKesherdRoute(path: string, dataDir: string, o: KesherdP
   } catch {
     return undefined;
   }
+}
+
+/**
+ * {@link askKesherdRoute} with the app's own settings, for a route that has the services. As there: call it only after
+ * the app's own checks of the caller.
+ *
+ * @param path - The request's path and query, as it arrived.
+ * @param s - The services (settings, data folder, the desktop app's kesherd).
+ * @returns The JSON text of a 200; undefined when the app must answer itself.
+ */
+export async function askKesherdFor(path: string, s: Pick<KesherServices, "config" | "paths" | "kesherd">): Promise<string | undefined> {
+  if (s.config?.kesherd?.enabled !== true) return undefined;
+  return askKesherdRoute(path, s.paths.root, { enabled: true, target: kesherdTarget(s.config.kesherd, process.env), ...(s.kesherd ? { link: s.kesherd } : {}) });
 }

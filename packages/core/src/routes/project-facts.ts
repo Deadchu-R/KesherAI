@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
+import { askKesherdFor } from "../kesherd-port.js";
 
 /**
  * Project facts on the code page: what KesherAI learned about a project from
@@ -10,6 +11,8 @@ export async function projectFactsRoutes(app: FastifyInstance, s: KesherServices
   app.get<{ Querystring: { workspace?: string } }>("/api/project-facts", async (req, reply) => {
     const ws = String(req.query.workspace ?? "").trim();
     if (!ws || ws.length > 1000) return reply.code(400).send({ error: "Which project folder?" });
+    const read = await askKesherdFor(req.url, s);
+    if (read !== undefined) return reply.type("application/json; charset=utf-8").send(read);
     return { facts: (await s.projectFacts.list(ws)).map(({ id, family, text, state, confirmations }) => ({ id, family, text, state, confirmations })) };
   });
 
