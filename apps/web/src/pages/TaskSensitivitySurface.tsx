@@ -68,7 +68,7 @@ export function TaskSensitivityPanel({ full, onFull }: SurfacePanelProps) {
       {state !== "done" || !data ? <StateNote state={state} empty="" error={error} retry={reload} /> : (
         <>
           <Body data={data} reload={reload} max={60} />
-          <p className="small muted" dir="auto">{L("משימה רגישה (מילות אבטחה, סיכון גבוה, נתיב רגיש או מידע פרטי) הולכת רק ל-Claude או למודל המקומי. משימה שבחרתם לה מבצע ידנית לא זזה לעולם.", "A sensitive task (security words, high risk, a sensitive path or private data) goes only to Claude or the local model. A task you gave an executor by hand is never moved.")}</p>
+          <p className="small muted" dir="auto">{L("משימה רגישה (מילות אבטחה, סיכון גבוה, נתיב רגיש או מידע פרטי) הולכת רק ל-Claude או למודל המקומי. משימה שבחרתם לה מבצע ידנית לא זזה לעולם.", "A sensitive task (security words, high risk, a sensitive path or private data) goes only to Claude or the local model. A task you assigned by hand is never moved.")}</p>
         </>
       )}
     </StatusPanel>
