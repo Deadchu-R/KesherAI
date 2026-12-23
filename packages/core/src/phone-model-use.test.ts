@@ -36,3 +36,12 @@ test("connected apps reach the tools, and setting is a write (it waits for the o
   const tools = phoneModelUseTools("/nowhere");
   assert.deepEqual(tools.map((x) => [x.spec.name, x.risk, exposureAreaOf(x.spec.name)]), [["phone_model_status", "read", "remote"], ["phone_model_set", "write", "remote"]]);
 });
+
+test("a phone report at the same moment as a new request does not lose the request", async (t) => {
+  const root = await folder(t);
+  for (let i = 0; i < 20; i++) {
+    const use = i % 2 ? "off" : "always";
+    await Promise.all([askPhoneUse(root, use, 1000 + i), phoneUseReport(root, { use: "offline" }, 1000 + i), phoneUseReport(root, { use: "offline" }, 1000 + i)]);
+    assert.equal((await readPhoneUse(root)).wanted?.at, 1000 + i, `round ${i}`);
+  }
+});

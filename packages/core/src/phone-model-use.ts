@@ -30,6 +30,16 @@ export interface PhoneUseState {
 /** The file in the data folder. */
 const file = (root: string) => join(root, "phone-model-use.json");
 
+/** The last change of the file under each data folder. */
+const changing = new Map<string, Promise<unknown>>();
+
+/** Runs one read-change-write of the file at a time, so a phone's report never writes over a new request. */
+function inTurn<T>(root: string, change: () => Promise<T>): Promise<T> {
+  const run = (changing.get(root) ?? Promise.resolve()).then(change, change);
+  changing.set(root, run.catch(() => undefined));
+  return run;
+}
+
 /** Reads the state; a missing or broken file is empty. */
 export async function readPhoneUse(root: string): Promise<PhoneUseState> {
   try {
@@ -48,8 +58,10 @@ export async function readPhoneUse(root: string): Promise<PhoneUseState> {
  * @param now - The clock.
  */
 export async function askPhoneUse(root: string, use: PhoneModelUse, now = Date.now()): Promise<void> {
-  const st = await readPhoneUse(root);
-  await writeJsonAtomic(file(root), { ...st, wanted: { id: randomUUID().slice(0, 12), use, at: now } });
+  await inTurn(root, async () => {
+    const st = await readPhoneUse(root);
+    await writeJsonAtomic(file(root), { ...st, wanted: { id: randomUUID().slice(0, 12), use, at: now } });
+  });
 }
 
 /**
@@ -63,18 +75,21 @@ export async function askPhoneUse(root: string, use: PhoneModelUse, now = Date.n
  */
 export async function phoneUseReport(root: string, body: unknown, now = Date.now()): Promise<{ wanted?: { id: string; use: PhoneModelUse } } | undefined> {
   const b = (body && typeof body === "object" ? body : {}) as { use?: unknown; ready?: unknown; seen?: unknown; changedAgoMs?: unknown };
-  if (!isUse(b.use)) return undefined;
-  const st = await readPhoneUse(root);
-  st.report = { use: b.use, at: now, ready: b.ready === true };
-  const w = st.wanted;
-  let give: { id: string; use: PhoneModelUse } | undefined;
-  if (w && isUse(w.use) && now - w.at <= PHONE_USE_WAIT_MS) {
-    if (b.seen === w.id) w.applied ??= now;
-    else if (typeof b.changedAgoMs === "number" && now - b.changedAgoMs > w.at) w.kept = now;
-    else give = { id: w.id, use: w.use };
-  }
-  await writeJsonAtomic(file(root), st);
-  return give ? { wanted: give } : {};
+  const use = b.use;
+  if (!isUse(use)) return undefined;
+  return inTurn(root, async () => {
+    const st = await readPhoneUse(root);
+    st.report = { use, at: now, ready: b.ready === true };
+    const w = st.wanted;
+    let give: { id: string; use: PhoneModelUse } | undefined;
+    if (w && isUse(w.use) && now - w.at <= PHONE_USE_WAIT_MS) {
+      if (b.seen === w.id) w.applied ??= now;
+      else if (typeof b.changedAgoMs === "number" && now - b.changedAgoMs > w.at) w.kept = now;
+      else give = { id: w.id, use: w.use };
+    }
+    await writeJsonAtomic(file(root), st);
+    return give ? { wanted: give } : {};
+  });
 }
 
 const SAYS: Record<PhoneModelUse, string> = { offline: "only when the computer cannot be reached", always: "always (in the phone chat)", off: "never" };
