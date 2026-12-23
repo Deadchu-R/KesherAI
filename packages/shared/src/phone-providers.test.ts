@@ -1,7 +1,9 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { applyPcSnapshot, handToApp, mergeProviders, migrateLegacyProviders, parseStoredSnapshot, unconfirmedPcProviders, type PcSnapshot, type ProvidersBridge } from "./phone-providers.js";
+import { applyPcSnapshot, handToApp, mergeProviders, migrateLegacyProviders, parseStoredSnapshot, unconfirmedPcProviders, type PcSnapshot, type ProvidersBridge, adoptPcProviders, askWithCurrentKey, followKeyRedirect, type PhoneProvider } from "./phone-providers.js";
 
 const key = (n: number) => `sk-test-key-${n}-0000`;
 const item = (id: string, n = 1) => ({ id, type: "openai-compatible", name: id, baseUrl: "https://api.example.com/v1", apiKey: key(n) });
@@ -95,4 +97,48 @@ test("only an https address at a known host is trusted; look-alike, userinfo, sc
   assert.ok(!wait("https://api.openai.com/v1"));
   const blank = [{ id: "b", type: "openai-compatible", name: "B", baseUrl: "", apiKey: "k" }] as never[];
   assert.ok(wait("//evil.com/v1", blank), "an own provider with an empty address trusts nothing");
+});
+
+test("a key replaced on the PC: a refused phone copy is replaced and asked again; a fake service says which and what to do", async () => {
+  const srv = createServer((q, r) => {
+    if (q.headers.authorization === "Bearer new-key-12345") return void r.end("ok");
+    r.writeHead(401).end('{"error":{"message":"Invalid or revoked API key"}}');
+  });
+  await new Promise<void>((done) => srv.listen(0, "127.0.0.1", done));
+  const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}/v1`;
+  const ask = async (p: PhoneProvider): Promise<string> => {
+    const res = await fetch(`${base}/chat/completions`, { method: "POST", headers: { Authorization: `Bearer ${p.apiKey}` } });
+    if (!res.ok) throw Object.assign(new Error(await res.text()), { status: res.status });
+    return res.text();
+  };
+  const stale: PhoneProvider = { id: "ghostcli", type: "openai-compatible", name: "GhostCLI", baseUrl: base, apiKey: "old-key-12345" };
+  const current = { ...stale, apiKey: "new-key-12345" };
+  try {
+    assert.equal(await askWithCurrentKey(stale, ask, async () => current, false), "ok");
+    await assert.rejects(askWithCurrentKey(stale, ask, async () => undefined, false), /GhostCLI rejected the key \(401\).*Sync with my computer/);
+    await assert.rejects(askWithCurrentKey(stale, ask, async () => { throw new Error("PC off"); }, true), /GhostCLI דחה את המפתח/);
+  } finally {
+    srv.close();
+  }
+});
+
+test("syncing refreshes a copy taken from the PC, keeps a key typed on the phone, and adds new ones", () => {
+  const p = (id: string, apiKey: string, typed?: true): PhoneProvider => ({ id, type: "openai-compatible", name: id, apiKey, ...(typed ? { typed } : {}) });
+  const got = adoptPcProviders([p("ghostcli", "old-key-12345"), p("openai", "my-key-12345", true)], [p("ghostcli", "new-key-12345"), p("openai", "pc-key-12345"), p("groq", "gq-key-12345")]);
+  assert.deepEqual(got.list.map((x) => x.apiKey), ["new-key-12345", "my-key-12345", "gq-key-12345"]);
+  assert.deepEqual([got.added, got.updated], [1, 1]);
+});
+
+test("a 307 is followed with the key only inside the same service", async () => {
+  const run = async (location: string): Promise<string[]> => {
+    const asked: string[] = [];
+    await followKeyRedirect("https://ghostcli.cloud/v1/chat/completions", async (to) => {
+      asked.push(new URL(to).host);
+      return asked.length === 1 ? { status: 307, headers: { Location: location } } : { status: 200 };
+    });
+    return asked;
+  };
+  assert.deepEqual(await run("https://us-server-1.ghostcli.cloud/v1/chat/completions"), ["ghostcli.cloud", "us-server-1.ghostcli.cloud"]);
+  assert.deepEqual(await run("https://evil.example/v1"), ["ghostcli.cloud"]);
+  assert.deepEqual(await run("http://us-server-1.ghostcli.cloud/v1"), ["ghostcli.cloud"]);
 });

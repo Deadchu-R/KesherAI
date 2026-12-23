@@ -1906,12 +1906,12 @@
   async function getJson(url, headers) {
     const h = http();
     if (h) {
-      const r = await h.get({ url, headers });
-      if (r.status >= 400) throw new Error(`${r.status} ${typeof r.data === "string" ? r.data.slice(0, 160) : JSON.stringify(r.data).slice(0, 160)}`);
+      const r = await KP.followKeyRedirect(url, (to) => h.get({ url: to, headers, disableRedirects: true }));
+      if (r.status >= 300) throw Object.assign(new Error(`${r.status} ${typeof r.data === "string" ? r.data.slice(0, 160) : JSON.stringify(r.data).slice(0, 160)}`), { status: r.status });
       return typeof r.data === "string" ? JSON.parse(r.data) : r.data;
     }
     const r = await fetch(url, { headers });
-    if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 160)}`);
+    if (!r.ok) throw Object.assign(new Error(`${r.status} ${(await r.text()).slice(0, 160)}`), { status: r.status });
     return r.json();
   }
 
@@ -1945,6 +1945,24 @@
     } catch { return null; }
   }
 
+  /** Takes the computer's list into the phone's own (the lent ones live in their own store and are left there). */
+  function adoptFromPc(remote) {
+    const got = KP.adoptPcProviders(ownList, remote.filter((r) => !providers().some((p) => p.fromPc && p.id === r.id)));
+    saveProviders(got.list);
+    return got;
+  }
+
+  /** The computer's current copy of a connection whose key was refused, when it differs; else undefined. */
+  async function freshFromPc(p) {
+    const c = computer();
+    if (!c || p.typed) return undefined;
+    const remote = await Promise.race([getJson(`${c.base}/api/providers/sync`, { Authorization: `Bearer ${c.token}` }), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 6000))]);
+    const r = remote.find((x) => x.id === p.id);
+    if (!r || r.apiKey === p.apiKey) return undefined;
+    adoptFromPc(remote);
+    return r;
+  }
+
   /** Two-way: adds the computer's cloud connections here, and this phone's to the computer. */
   async function syncWithComputer(quiet) {
     const c = computer();
@@ -1953,10 +1971,9 @@
     try {
       const headers = { Authorization: `Bearer ${c.token}`, "Content-Type": "application/json" };
       const remote = await getJson(`${c.base}/api/providers/sync`, headers);
+      // Ones copied from the computer before are refreshed: a key replaced there must not stay old here.
+      const got = adoptFromPc(remote);
       const mine = providers();
-      let gotHere = 0;
-      for (const r of remote) if (!mine.some((m) => m.id === r.id)) { mine.push(r); gotHere++; }
-      saveProviders(mine);
       const send = mine.filter((m) => !m.fromPc && !remote.some((r) => r.id === m.id));
       let sentThere = 0;
       if (send.length) {
@@ -1966,7 +1983,7 @@
         if (r.status >= 400) throw new Error(String(r.data?.error ?? r.status));
         sentThere = (typeof r.data === "string" ? JSON.parse(r.data) : r.data).added?.length ?? 0;
       }
-      $("syncState").textContent = T(`מסונכרן עם המחשב · ${gotHere} נוספו מהמחשב · ${sentThere} נשלחו למחשב`, `Synced with the computer · ${gotHere} added from it · ${sentThere} sent to it`);
+      $("syncState").textContent = T(`מסונכרן עם המחשב · ${got.added} נוספו מהמחשב · ${got.updated} עודכנו · ${sentThere} נשלחו למחשב`, `Synced with the computer · ${got.added} added from it · ${got.updated} updated · ${sentThere} sent to it`);
       renderApi();
     } catch (e) {
       $("syncState").textContent = (quiet ? "" : T("הסנכרון נכשל: ", "Sync failed: ") + (e.message || e)) || T("המחשב לא זמין כרגע; הסנכרון יקרה בפעם הבאה.", "The computer is not reachable now; it will sync next time.");
@@ -2001,7 +2018,7 @@
       list.append(card);
       const box = card.querySelector(".api-models");
       box.textContent = T("טוען מודלים…", "Loading models…");
-      listModels(p).then((ids) => {
+      KP.askWithCurrentKey(p, listModels, freshFromPc, T("he", "en") === "he").then((ids) => {
         box.replaceChildren(...ids.map((id) => {
           const b = Object.assign(document.createElement("button"), { type: "button", textContent: id });
           b.onclick = () => openChat({ name: `${id} · ${p.name || p.id}`, api: { provider: p.id, model: id } }, `api:${p.id}/${id}`);
@@ -2019,7 +2036,7 @@
     const key = $("apiKey").value.trim();
     if (!key) return;
     const preset = PRESETS.find((p) => p.id === sel.value);
-    const p = { id: preset.id, name: preset.name, baseUrl: preset.baseUrl, apiKey: key, ...(preset.type ? { type: preset.type } : {}) };
+    const p = { id: preset.id, name: preset.name, baseUrl: preset.baseUrl, apiKey: key, ...(preset.type ? { type: preset.type } : {}), typed: true };
     $("syncState").textContent = T("בודק את המפתח…", "Checking the key…");
     try {
       await listModels(p);
@@ -2041,11 +2058,19 @@
   async function apiAnswer(api, msgs, signal, onText) {
     const p = providers().find((x) => x.id === api.provider);
     if (!p) throw new Error(T("החיבור הוסר", "The connection was removed"));
+    await KP.askWithCurrentKey(p, (now) => apiAsk(now, api, msgs, signal, onText), freshFromPc, T("he", "en") === "he");
+  }
+
+  /** One request with one connection; a refusal is thrown with its `status`. */
+  async function apiAsk(p, api, msgs, signal, onText) {
     const url = `${baseOf(p)}/chat/completions`;
     const body = { model: api.model, messages: msgs, stream: true, max_tokens: 2048 };
     try {
-      const res = await fetch(url, { method: "POST", headers: { ...headersFor(p), "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
-      if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 200)}`);
+      const send = (to) => fetch(to, { method: "POST", headers: { ...headersFor(p), "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+      let res = await send(url);
+      // The WebView drops the key on a redirect to another host (GhostCLI's 307): ask that host directly, same service only.
+      if (res.status === 401 && res.redirected && KP.sameKeyService(url, res.url)) res = await send(res.url);
+      if (!res.ok) throw Object.assign(new Error(`${p.name || p.id}: ${res.status} ${(await res.text()).slice(0, 200)}`), { status: res.status });
       const reader = res.body.getReader();
       const dec = new TextDecoder();
       let buf = "";
@@ -2066,8 +2091,8 @@
     } catch (err) {
       if (signal.aborted || !(err instanceof TypeError) || !http()) throw err;
       // The site does not allow browser requests (CORS): ask through native HTTP, without streaming.
-      const r = await http().post({ url, headers: { ...headersFor(p), "Content-Type": "application/json" }, data: { ...body, stream: false } });
-      if (r.status >= 400) throw new Error(`${r.status} ${JSON.stringify(r.data).slice(0, 200)}`);
+      const r = await KP.followKeyRedirect(url, (to) => http().post({ url: to, headers: { ...headersFor(p), "Content-Type": "application/json" }, data: { ...body, stream: false }, disableRedirects: true }));
+      if (r.status >= 300) throw Object.assign(new Error(`${p.name || p.id}: ${r.status} ${JSON.stringify(r.data).slice(0, 200)}`), { status: r.status });
       const j = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
       onText(j.choices?.[0]?.message?.content ?? "");
     }
@@ -3024,7 +3049,7 @@
       }
     } catch (err) {
       if (abort?.signal.aborted) { reply += T(" (נעצר)", " (stopped)"); stoppedByUser = true; }
-      else { failedWhy = String(err.message || err).slice(0, 200); plog("chat", `failed: ${failedWhy}`); addMsg("note", T("שגיאה: ", "Error: ") + failedWhy); $("status").textContent = ""; }
+      else { failedWhy = String(err.message || err).slice(0, 320); plog("chat", `failed: ${failedWhy}`); addMsg("note", T("שגיאה: ", "Error: ") + failedWhy); $("status").textContent = ""; }
     } finally {
       abort = null;
       paintSend();
