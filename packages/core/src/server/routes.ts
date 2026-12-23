@@ -272,7 +272,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
     if (!summary || summary.incognito) return undefined;
     const opened = await services.conversations.open(convId);
     return opened ? { title: summary.title ?? "Chat", events: opened.session.events } : undefined;
-  });
+  }, kesherdRead);
   // "Allow replies" on a shared chat: the project's guests write in it, under the owner's rules (shared-chat.ts).
   await sharedChatRoutes(app, services, shares);
   await knowledgeRoutes(app, services);

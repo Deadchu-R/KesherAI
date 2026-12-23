@@ -343,6 +343,10 @@ The app asks while `kesherd.enabled` is on; writes, exports and the live streams
 file written exactly as `JSON.stringify` writes it, and declines what is missing or could be read otherwise (a bad id,
 two items with one `updatedAt`). Identity: `packages/core/src/kesherd-port-stores.test.ts` (with `KESHERD_BIN`).
 
+`GET /api/shares` and `/api/conversations/:id/share` come the same way from `shares.json` (`port/shared_chat.rs`).
+The public page `/s/:token` stays in the app, which counts its views and writes them after answering, so a list asked in
+the same moment may be one view behind.
+
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
 1 s up to 60 s), given up on after a crash loop, left alone after a clean exit. `/v1/status` then shows its real
@@ -497,7 +501,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K41 | permissions, web filter, model team, router and effort settings routes | M | 5 | Claude | port/library_prefs.rs | routes/library.ts (/api/permissions*, web-filter, model-team, model-router, light-jobs, debate, effort, chat-bar, settings) | HTTP replay: status, body, files | K30 |
 | K42 | update and version routes | M | 6 | Claude | port/library_updates.rs | routes/library.ts (/api/version, /api/updates*, /api/jobs, quick-install) | HTTP replay: status, body, files | K30 |
 | K43 | files of a chat: list, read and write routes | M | 4 | Claude | port/files.rs | routes/files.ts, routes/editor-upload.ts; editor-upload.ts | HTTP replay: status, body, files; images and zip stay in TypeScript | K30 |
-| K44 | shared chats, shares, rooms and collaboration lock routes | M | 4 | Claude | port/shared_chat.rs | routes/shared-chat.ts, routes/shares.ts, routes/rooms.ts, routes/collab-locks.ts; collab-lock-store.ts | HTTP replay: status, body, files | K30 |
+| K44 | shared chats, shares, rooms and collaboration lock routes (part built: the owner's share list and a chat's share) | M | 4 | Claude | port/shared_chat.rs | routes/shared-chat.ts, routes/shares.ts, routes/rooms.ts, routes/collab-locks.ts; collab-lock-store.ts | HTTP replay: status, body, files | K30 |
 | K45 | project invites and guest routes | M | 5 | Claude | port/guests.rs | routes/guests.ts; guest-scenes.ts | HTTP replay: status, body, files; refused requests compared too | K30 |
 | K46 | chat side reports: coach, chat checks, chat reports, background commands, helpers | M | 4 | GhostCLI/Codex | port/chat_reports.rs | routes/chat-checks.ts, routes/coach.ts, routes/chat-reports.ts, routes/background.ts, routes/helpers.ts | HTTP replay: status, body, files | K30 |
 | K47 | model streaming routes: chat generate, span edit, code complete | S | 3 | GhostCLI/Codex | port/generate.rs | routes/generate.ts, routes/span-edit.ts, routes/code.ts; code-complete.ts, next-edit.ts | HTTP replay with a recorded model: same SSE events | K30, K33 |

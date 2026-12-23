@@ -15,8 +15,10 @@ import { canvasRoutes } from "./routes/canvas.js";
 import { deckRoutes } from "./routes/decks.js";
 import { docRoutes } from "./routes/docs.js";
 import { pagesRoutes } from "./routes/pages.js";
+import { shareRoutes } from "./routes/shares.js";
 import { sheetRoutes } from "./routes/sheets.js";
 import type { KesherServices } from "./services.js";
+import { ShareStore } from "./shares.js";
 import { SheetStore } from "./sheets.js";
 
 const TOKEN = "test-token-0123456789";
@@ -38,6 +40,7 @@ async function appOver(dir: string, kesherd?: KesherdRead) {
   await deckRoutes(app, new DeckStore(join(dir, "decks")), kesherd);
   await pagesRoutes(app, {} as KesherServices, new Pages(join(dir, "pages")), kesherd);
   await canvasRoutes(app, new CanvasStore(join(dir, "canvases")), () => undefined, kesherd);
+  await shareRoutes(app, new ShareStore(join(dir, "shares.json")), async () => undefined, kesherd);
   return app;
 }
 
@@ -76,10 +79,13 @@ test("the document and canvas read routes: kesherd's answers equal the app's", {
   await later();
   await canvases.create("Chat board", "c1");
   await writeFile(join(dir, "docs", "not an id.json"), "left out");
+  const shares = new ShareStore(join(dir, "shares.json"));
+  await shares.share("c1", "Shared", [{ role: "user", text }, { role: "assistant", text: "yes", files: ["a.txt"] }], 0, Date.parse("2026-03-01T10:00:00Z"), "he");
+  await shares.share("c 2", "Second", [{ role: "user", text: "hi" }], 7);
 
   const here = await appOver(dir);
   const moved = await appOver(dir, read);
-  const urls = ["/api/docs", `/api/docs/${doc.id}`, "/api/docs/chat-c1", "/api/sheets", `/api/sheets/${sheet.id}`, "/api/decks", `/api/decks/${deck.id}`, "/api/pages", `/api/pages/${page.id}`, "/api/canvases", `/api/canvases/${canvas.id}`];
+  const urls = ["/api/docs", `/api/docs/${doc.id}`, "/api/docs/chat-c1", "/api/sheets", `/api/sheets/${sheet.id}`, "/api/decks", `/api/decks/${deck.id}`, "/api/pages", `/api/pages/${page.id}`, "/api/canvases", `/api/canvases/${canvas.id}`, "/api/shares", "/api/conversations/c1/share", "/api/conversations/c%202/share", "/api/conversations/none/share"];
   for (const url of urls) {
     const mine = await here.inject({ url });
     assert.equal(mine.statusCode, 200, url);

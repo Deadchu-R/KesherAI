@@ -1,4 +1,4 @@
-//! The moved document (K49) and canvas (K50) read routes over loopback: the answers, and what is left to the app. The
+//! The moved document (K49), canvas (K50) and share (K44) read routes over loopback: the answers, and what is left to the app. The
 //! comparison with the TypeScript itself is packages/core/src/kesherd-port-stores.test.ts.
 
 use std::io::{Read, Write};
@@ -46,6 +46,14 @@ fn the_store_routes_answer_as_the_app_does() {
     put("canvases/k.json", r#"{"id":"k","title":"K","elements":[{"type":"box"},{"type":"text"},{"type":"box","isDeleted":true}],"pending":[{"type":"arrow"},{"type":"note"}],"rev":2,"updatedAt":"2026-03-01T10:00:00.000Z"}"#);
     let canvases = r#"{"canvases":[{"id":"k","title":"K","shapes":2,"updatedAt":"2026-03-01T10:00:00.000Z"}]}"#;
     assert_eq!(get(at, "/api/canvases", &with), (200, canvases.to_string()));
+
+    assert_eq!(get(at, "/api/shares", &with), (200, r#"{"shares":[]}"#.to_string()));
+    put("shares.json", r#"[{"id":"s","token":"abc","convId":"c","title":"T","messages":[{"role":"user","text":"hi"}],"updatedAt":"2026-03-01T10:00:00.000Z","views":0}]"#);
+    let share = r#"{"id":"s","convId":"c","title":"T","messages":1,"updatedAt":"2026-03-01T10:00:00.000Z","views":0,"path":"/s/abc"}"#;
+    assert_eq!(get(at, "/api/shares", &with), (200, format!(r#"{{"shares":[{share}]}}"#)));
+    assert_eq!(get(at, "/api/conversations/c/share", &with), (200, format!(r#"{{"share":{share}}}"#)));
+    assert_eq!(get(at, "/api/conversations/none/share", &with), (200, r#"{"share":null}"#.to_string()));
+    assert_eq!(get(at, "/api/shares", "").0, 401);
 
     put("docs/spaced.json", "{ \"id\": \"spaced\" }");
     put("docs/keys.json", r#"{"b":1,"2":3}"#);
