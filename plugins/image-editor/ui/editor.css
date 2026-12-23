@@ -220,7 +220,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 .layer.group.active { background: #2f4a6b; }
 .layer .gicon { flex: none; opacity: .8; }
 .layer .gcount { flex: none; min-width: 1.4em; text-align: center; }
-.layer.ingroup { margin-inline-start: 18px; }
+.layer.ingroup { margin-inline-start: calc(var(--depth, 1) * 18px); }
 .layer .grip { flex: none; cursor: grab; touch-action: none; color: var(--muted, #888); padding: 6px 4px; user-select: none; line-height: 1; letter-spacing: -2px; }
 .layer.dropabove { box-shadow: 0 -2px 0 var(--accent, #8ab4ff); }
 .layer.dropbelow { box-shadow: 0 2px 0 var(--accent, #8ab4ff); }

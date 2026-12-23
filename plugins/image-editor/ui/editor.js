@@ -24,7 +24,7 @@
     reT: "ליטוש קצה", reHint: "מצמיד את קצה החיתוך לקצה האמיתי בתמונה ומנקה צבעי רקע מהשוליים", reRadius: "טווח", reDetail: "דיוק", reShift: "הזזת קצה", reContrast: "חדות", reDecon: "נקה צבע בשוליים", reBefore: "לפני (מקור)", rePrevH: "תצוגה חיה על עותק קטן", reApply: "החל", reBig: "השכבה גדולה מדי לליטוש (מעל 12 מגה־פיקסל)", rfDone: "הקצה עבר ליטוש", reNothing: "אין קצה רך לליטוש בשכבה הזו", reName: "ליטוש קצה…",
     rtMode: "מצב", rtSpot: "ריפוי נקודתי (אוטומטי)", rtHeal: "מכחול ריפוי (ממקור)", rtClone: "שיבוט", rtSetSource: "קבע מקור", rtAll: "דגימה גם מהשכבות שמתחת", rtAligned: "מיושר", rtNeedSource: "קודם קבע מקור: Alt והקשה, או הלחצן \"קבע מקור\" ואז הקשה.", rtSourceSet: "המקור נקבע. צייר על הפגם.", rtHint: "ריפוי נקודתי: הקש על פגם · ריפוי ושיבוט: קבע מקור ואז צייר", rtNoSource: "לא נמצא מקום מתאים בקרבת הפגם", rtPick: "מקור", hRetouch: "ריפוי ושיבוט", rtNoMask: "אי אפשר לשבט או לרפא על מסכה.",
     fxUnsharp: "חידוד (Unsharp mask)", fxVignette: "וינייטה", fxGrain: "גרעין פילם", fxLens: "טשטוש עדשה (לפי מסכה)", fxTilt: "טילט-שיפט", fxKindL: "אפקט", fAmount: "כמות", fRadius: "רדיוס", fThreshold: "סף", fSize: "גודל", fFeather: "ריכוך", fRound: "עגלגלות", fColour: "צבע", fCenter: "מיקום", fBand: "רצועה חדה", fAngle: "זווית", fxLensNote: "מסכת השכבה קובעת איפה מטשטשים: לבן = הכי הרבה טשטוש, שחור = חד. הוסף מסכה עם ◐ וצייר עליה. בלי מסכה הכול מטשטש באופן שווה.", fxTiltNote: "רצועה חדה לרוחב התמונה; ככל שמתרחקים ממנה הטשטוש גדל.", fxGrainNote: "אותו גרעין בכל פעם עבור דגם אחד; \"דגם חדש\" משנה אותו.", fxNewGrain: "דגם חדש", fxReset: "אפס", hFx: "שכבת אפקט", fxHint: "המחוונים משנים את השכבה הזו בזמן אמת. אפשר להסתיר, למסך או להגביל אותה בכל רגע.", fxAddT: "הוסף שכבת אפקט", fxAddB: "＋ אפקט",
-    gGroup: "קבוצה", gGroupT: "קבוצה: הכנס את השכבה לתיקייה חדשה", gUngroupT: "פרק את הקבוצה", gMoveTo: "העבר לקבוצה", gNone: "ללא קבוצה", gPass: "מעבר דרך", gOpen: "פתח את הקבוצה", gClose: "סגור את הקבוצה", gEye: "הצג או הסתר את הקבוצה", gGrip: "גרור לתוך קבוצה או החוצה ממנה", gMove: "הזזה בין קבוצות", gDelete: "מחיקת קבוצה", hGroup: "קבוצה חדשה", hUngroup: "פירוק קבוצה", gMerge: "שתי השכבות לא באותה קבוצה. העבר אחת לקבוצה של השנייה קודם.", gLast: "בתמונה צריכה להישאר לפחות שכבה אחת מחוץ לקבוצה הזו.", gMade: "הקבוצה נוצרה. גרור שכבה בידית ⋮⋮ או השתמש ב\"העבר לקבוצה\" כדי להוסיף עוד.",
+    gGroup: "קבוצה", gGroupT: "קבוצה: הכנס את השכבה לתיקייה חדשה", gUngroupT: "פרק את הקבוצה", gMoveTo: "העבר לקבוצה", gNone: "ללא קבוצה", gPass: "מעבר דרך", gOpen: "פתח את הקבוצה", gClose: "סגור את הקבוצה", gEye: "הצג או הסתר את הקבוצה", gGrip: "גרור לתוך קבוצה או החוצה ממנה", gMove: "הזזה בין קבוצות", gDelete: "מחיקת קבוצה", hGroup: "קבוצה חדשה", gDeep: "אי אפשר לקנן קבוצות עמוק יותר.", hUngroup: "פירוק קבוצה", gMerge: "שתי השכבות לא באותה קבוצה. העבר אחת לקבוצה של השנייה קודם.", gLast: "בתמונה צריכה להישאר לפחות שכבה אחת מחוץ לקבוצה הזו.", gMade: "הקבוצה נוצרה. גרור שכבה בידית ⋮⋮ או השתמש ב\"העבר לקבוצה\" כדי להוסיף עוד.",
     layerClip: "הגבל לשכבה שמתחת", hLayerClip: "הגבלה לשכבה שמתחת (מסכת חיתוך)",
     tColor: "צבע", tAdjust: "התאמות", rangeAll: "הכול", curveHint: "הקש להוספת נקודה וגרור אותה; גרור החוצה כדי להסיר.", curveReset: "קו ישר", curveChan: "ערוץ", curveAria: "עקומה: הקש להוספת נקודה, גרור להזזה, גרור החוצה או הקש פעמיים להסרה", rangeGroup: "טווח צבע", tAi: "AI", tLayers: "שכבות", tHistory: "היסטוריה", adjustHint: "לשכבה הפעילה, בתוך הבחירה.",
     affinityChanged: "נשמר ב-Affinity.", bringBack: "החזר כשכבה", addAdj: "כשכבת התאמה", adjClip: "הגבל לשכבה שמתחת", hAdjClip: "הגבלת התאמה לשכבה שמתחת", adjNo: "את זה אפשר רק להחיל, לא לשמור כשכבה.", hAdj: "שכבת התאמה", hCurve: "נקודת עקומה", curveFull: "עקומה שומרת עד 16 נקודות.", adjHint: "המחוון משנה את השכבה הזאת. אפשר להסתיר או למסך בכל רגע.", adjMerge: "שכבת התאמה נשארת שכבה. שטח את התמונה כדי לאפות אותה.", adjOnAdj: "זו שכבת התאמה; השתמש במחוון.", reWork: "מעבד…", dnBefore: "לפני", dnAfter: "אחרי", dnCancel: "ביטול", dnNote: "תצוגה של חלק בגודל מלא; 'החל' עובד על כל התמונה.", dnProgress: "מעבד… {pct}%", dnTexture: "מצב טקסטורה", dnOn: "פעיל", dnOff: "כבוי (ברירת מחדל)", dnMap: "סוג מפה", dnMapAlbedo: "אלבדו (צבע)", dnMapNormal: "נורמל", dnMapRough: "חספוס", dnMapHeight: "גובה", dnMapAo: "הצללה סביבתית (AO)", dnMapPacked: "ארוז (ORM, כל ערוץ לחוד)", dnTile: "בטוח לתפרים (טקסטורה חוזרת)", dnTexNote: "שומר שהקצוות ימשיכו זה את זה כשהטקסטורה חוזרת, ושומר על הפרטים.", dnStopped: "בוטל; התמונה לא שונתה.", dnFail: "ניקוי הרעש נכשל; התמונה לא שונתה.", dnGone: "השכבה השתנתה בזמן העיבוד; התוצאה נזרקה.", reDone: "ניקוי הרעש הוחל.", stDone: "התמונה יושרה ב-{deg}°.", stNone: "לא נמצאו קווים ברורים ליישור; התמונה לא שונתה.", verKeep: "השאר", verAgain: "שוב", affinityOpened: "נפתח ב-Affinity. כשתסיים: File ← Export ← PNG, ושמור באותו שם (החלף).", affinityDefault: "Affinity לא נמצא במחשב, אז הקובץ נפתח בתוכנה הרגילה לתמונות.", affinityRemote: "Affinity נפתח במחשב, לא בטלפון.",
@@ -1163,10 +1163,10 @@
     box.textContent = "";
     const rows = LG ? LG.rowsOf(doc.layers, doc.groups) : [...doc.layers].reverse().map((x) => ({ kind: "layer", index: doc.layers.indexOf(x), gid: null }));
     rows.forEach((r) => {
-      if (r.kind === "group") { box.append(groupRow(r.group, r.count)); return; }
+      if (r.kind === "group") { box.append(indentRow(groupRow(r.group, r.count), r.depth)); return; }
       const i = r.index, l = doc.layers[i];
       const row = document.createElement("div");
-      row.className = `layer${i === doc.active && activeGroup === null ? " active" : ""}${A?.isClipped(l) ? " clipped" : ""}${r.gid !== null ? " ingroup" : ""}`;
+      row.className = `layer${i === doc.active && activeGroup === null ? " active" : ""}${A?.isClipped(l) ? " clipped" : ""}`;
       row.dataset.i = String(i);
       const thumb = document.createElement("canvas");
       thumb.width = 80;
@@ -1216,7 +1216,7 @@
       grip.onpointerdown = (e) => startRowDrag(e, i);
       row.append(grip, ...parts, name, eye, up, down, del);
       row.onclick = () => { if (doc.active !== i || activeGroup !== null) onMask = false; activeGroup = null; doc.active = i; renderLayers(); };
-      box.append(row);
+      box.append(indentRow(row, r.depth));
     });
     const l = propsTarget();
     if (l) {
@@ -1230,6 +1230,11 @@
     $("maskApply").hidden = !!activeGrp();
     syncGroupControls();
     $("docInfo").textContent = `${doc.w} × ${doc.h}`;
+  }
+  /** A row steps in once per group round it (at most four steps: a phone's panel is narrow). */
+  function indentRow(row, depth) {
+    if (depth) { row.classList.add("ingroup"); row.style.setProperty("--depth", String(Math.min(4, depth))); }
+    return row;
   }
   function move(i, dir) {
     const j = i + dir;
@@ -1340,15 +1345,14 @@
   }
   /** Puts the layer at `from` where `target` says (the one move behind a drag, the "Move to" list and Group). */
   function dropRow(from, target) {
-    const { to, gid } = LG.dropPlace(doc.layers, from, target);
+    const { to, gid } = target.kind === "none" ? LG.leavePlace(doc.layers, doc.groups, from) : LG.dropPlace(doc.layers, from, target, doc.groups);
     remember(T("gMove", "Move layer"));
     const r = LG.moveLayer(doc.layers, doc.groups, from, to, gid);
     doc.layers = r.layers;
     doc.groups = r.groups;
     doc.active = r.index;
     activeGroup = null;
-    const g = gid === null ? null : groupById(gid);
-    if (g) g.collapsed = false;
+    LG.revealLayer(doc.layers, doc.groups, doc.active);
     renderLayers();
     draw();
   }
@@ -1382,25 +1386,30 @@
       if (t) dropRow(from, t);
     };
   }
-  /** The "Move to group" list and the Group / Ungroup buttons follow what is picked. */
+  /** The "Move to group" list and the Group / Ungroup buttons follow what is picked (a layer, or a whole group). */
   function syncGroupControls() {
-    const l = active();
+    const l = active(), grp = activeGrp();
     const sel = $("moveTo");
     sel.textContent = "";
     sel.append(new Option(T("gNone", "No group"), ""));
-    for (const g of doc.groups) sel.append(new Option(g.name, String(g.id)));
-    sel.value = l?.gid !== undefined ? String(l.gid) : "";
+    for (const g of doc.groups) {
+      if (grp && !LG.canNest(doc.groups, grp.id, g.id)) continue;
+      sel.append(new Option(`${"– ".repeat(LG.pathOf(doc.groups, g.id).length - 1)}${g.name}`, String(g.id)));
+    }
+    const at = grp ? grp.parent : l?.gid;
+    sel.value = at !== undefined ? String(at) : "";
     $("groupRow").hidden = !doc.groups.length;
-    $("groupBtn").disabled = !l || activeGroup !== null || l.gid !== undefined;
-    $("ungroupBtn").disabled = !(activeGrp() || l?.gid !== undefined);
+    $("groupBtn").disabled = !l;
+    $("ungroupBtn").disabled = !(grp || l?.gid !== undefined);
   }
   $("groupBtn").onclick = () => {
-    if (!LG || !active() || active().gid !== undefined) return;
+    if (!LG || !active()) return;
     remember(T("hGroup", "New group"));
-    const r = LG.groupLayers(doc.layers, doc.groups, [doc.active], `${T("gGroup", "Group")} ${doc.groups.length + 1}`);
-    if (!r.group) return;
+    const grp = activeGrp(), cur = active(), name = `${T("gGroup", "Group")} ${doc.groups.length + 1}`;
+    // A picked group goes inside a new one; a picked layer gets a new group where it is (inside its group, if it has one).
+    const r = grp ? LG.wrapGroup(doc.layers, doc.groups, grp.id, name) : LG.groupLayers(doc.layers, doc.groups, [doc.active], name);
+    if (!r.group) return msg(T("gDeep", "Groups cannot go deeper than this."), true);
     Object.assign(r.group, { x: 0, y: 0 });
-    const cur = active();
     doc.layers = r.layers;
     doc.groups = r.groups;
     doc.active = doc.layers.indexOf(cur);
@@ -1424,9 +1433,17 @@
   };
   $("moveTo").onchange = () => {
     if (!LG || !active()) return;
-    const v = $("moveTo").value;
-    if (v === "") dropRow(doc.active, { kind: "layer", index: doc.active, above: false });
-    else dropRow(doc.active, { kind: "group", gid: Number(v) });
+    const v = $("moveTo").value, grp = activeGrp();
+    if (!grp) return dropRow(doc.active, v === "" ? { kind: "none" } : { kind: "group", gid: Number(v) });
+    const cur = active();
+    remember(T("gMove", "Move group"));
+    const r = LG.moveIntoGroup(doc.layers, doc.groups, grp.id, v === "" ? null : Number(v));
+    doc.layers = r.layers;
+    doc.groups = r.groups;
+    doc.active = Math.max(0, doc.layers.indexOf(cur));
+    for (const id of LG.pathOf(doc.groups, grp.id).slice(0, -1)) groupById(id).collapsed = false;
+    renderLayers();
+    draw();
   };
   // ---------- effect layers: the effect picker, the sliders of the picked effect layer ----------
   // Fields come from effects.js FX_PARAMS; every change is live (the picture under it is worked on at a smaller size while a big
@@ -1674,10 +1691,11 @@
   $("delLayer").onclick = () => {
     const grp = activeGrp();
     if (grp) { // the picked group goes with its layers (at least one layer must stay)
-      if (doc.layers.every((l) => l.gid === grp.id)) return msg(T("gLast", "A picture needs at least one layer outside this group."), true);
+      if (LG.membersOf(doc.layers, grp.id, doc.groups).length === doc.layers.length) return msg(T("gLast", "A picture needs at least one layer outside this group."), true);
       remember(T("gDelete", "Delete group"));
-      doc.layers = doc.layers.filter((l) => l.gid !== grp.id);
-      doc.groups = doc.groups.filter((g) => g !== grp);
+      const left = LG.removeGroup(doc.layers, doc.groups, grp.id);
+      doc.layers = left.layers;
+      doc.groups = left.groups;
       activeGroup = null;
       doc.active = Math.min(doc.active, doc.layers.length - 1);
       renderLayers();
@@ -2564,7 +2582,7 @@
   }
   const exportPng = () => flatten().toBlob((b) => download(`${docName}.png`, b), "image/png");
   const saveProject = () => {
-    const project = { kesherImage: 1, w: doc.w, h: doc.h, active: doc.active, ...(doc.groups.length ? { groups: doc.groups.map((g) => ({ id: g.id, name: g.name, collapsed: g.collapsed, visible: g.visible, opacity: g.opacity, blend: g.blend, ...(g.mask ? { mask: g.mask.toDataURL("image/png") } : {}) })) } : {}), layers: doc.layers.map((l) => ({ name: l.name, visible: l.visible, opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.text ? { text: l.text } : {}), ...(l.adj ? { adj: l.adj } : {}), ...(l.styles ? { styles: l.styles } : {}), ...(l.clip ? { clip: true } : {}), ...(l.gid !== undefined ? { gid: l.gid } : {}), ...(l.mask ? { mask: l.mask.toDataURL("image/png") } : {}), png: l.canvas.toDataURL("image/png") })) };
+    const project = { kesherImage: 1, w: doc.w, h: doc.h, active: doc.active, ...(doc.groups.length ? { groups: doc.groups.map((g) => ({ id: g.id, name: g.name, collapsed: g.collapsed, visible: g.visible, opacity: g.opacity, blend: g.blend, ...(g.parent !== undefined ? { parent: g.parent } : {}), ...(g.mask ? { mask: g.mask.toDataURL("image/png") } : {}) })) } : {}), layers: doc.layers.map((l) => ({ name: l.name, visible: l.visible, opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.text ? { text: l.text } : {}), ...(l.adj ? { adj: l.adj } : {}), ...(l.styles ? { styles: l.styles } : {}), ...(l.clip ? { clip: true } : {}), ...(l.gid !== undefined ? { gid: l.gid } : {}), ...(l.mask ? { mask: l.mask.toDataURL("image/png") } : {}), png: l.canvas.toDataURL("image/png") })) };
     download(`${docName}.kesherimg`, new Blob([JSON.stringify(project)], { type: "application/json" }));
     msg(T("saved", "Saved"));
   };

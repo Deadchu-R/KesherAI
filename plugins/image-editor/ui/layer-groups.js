@@ -4,7 +4,8 @@
 // The model stays flat. `doc.layers` is still one array (bottom first); a layer that sits in a folder carries `gid`,
 // the id of its group, and `doc.groups` holds the folders: { id, name, collapsed, visible, opacity, blend, mask? }.
 // The members of a group are always next to each other (see {@link tidy}), so the Layers panel can draw the group's
-// row above them, and every old function that walks `doc.layers` keeps working. A group is one level deep.
+// row above them, and every old function that walks `doc.layers` keeps working. A group may sit inside another group
+// (`parent` on the group record, up to MAX_DEPTH deep); `gid` is the layer's innermost group.
 //
 // Drawing order is worked out by {@link plan}: a list of steps the editor turns into canvases.
 
@@ -20,8 +21,23 @@ export const GROUP_BLENDS = ["pass", ...BLENDS];
 const NAME_MAX = 80;
 /** The most groups a project file may hold (a file is not trusted). */
 export const MAX_GROUPS = 200;
+/** How many folders may sit inside one another (Photoshop allows 10). */
+export const MAX_DEPTH = 8;
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+/**
+ * The groups round a group, outermost first, ending with the group itself (empty for no or an unknown group). A file
+ * that says two groups are inside each other cannot loop it.
+ * @param {{id: number, parent?: number}[]} groups the groups
+ * @param {number | undefined | null} gid the group
+ * @returns {number[]} the ids
+ */
+export function pathOf(groups, gid) {
+  const path = [];
+  for (let g = groups.find((x) => x.id === gid); g && !path.includes(g.id); g = groups.find((x) => x.id === g.parent)) path.unshift(g.id);
+  return path;
+}
 
 /**
  * A new, empty group record.
@@ -37,7 +53,7 @@ export function makeGroup(groups, name) {
 /**
  * Groups from an untrusted source (a project file): only plain, known values come through, ids are unique whole numbers.
  * @param {unknown} raw whatever the file held
- * @returns {{id: number, name: string, collapsed: boolean, visible: boolean, opacity: number, blend: string}[]} clean groups (the mask is not here: the page reads it)
+ * @returns {{id: number, name: string, collapsed: boolean, visible: boolean, opacity: number, blend: string, parent?: number}[]} clean groups (the mask is not here: the page reads it)
  */
 export function cleanGroups(raw) {
   if (!Array.isArray(raw)) return [];
@@ -56,33 +72,52 @@ export function cleanGroups(raw) {
       visible: g.visible !== false,
       opacity: Number.isFinite(op) ? clamp(op, 0, 1) : 1,
       blend: GROUP_BLENDS.includes(g.blend) ? g.blend : "pass",
+      ...(Number.isInteger(g.parent) ? { parent: g.parent } : {}),
     });
   }
+  freeBadParents(out);
   return out;
 }
 
+/** Takes a group out of its parent when the parent is unknown, is the group itself, loops back or is too deep. */
+function freeBadParents(groups) {
+  for (const g of groups) {
+    if (g.parent === undefined) continue;
+    const up = pathOf(groups, g.parent);
+    if (!up.length || up.includes(g.id) || up.length >= MAX_DEPTH) delete g.parent;
+  }
+}
+
 /**
- * Puts every group's members side by side, drops groups with no member, forgets a `gid` that names no group, and frees a
- * clipped layer that has nothing under it in its own list (the first layer of a group cannot be clipped).
- * A group sits where its topmost member was. Layers are mutated only to clear `gid` / clip flags; the array is new.
+ * Puts every group's members side by side (the groups inside it too), drops groups with no layer anywhere inside, forgets
+ * a `gid` or `parent` that names no group, and frees a clipped layer that has nothing under it in its own list (the first
+ * layer of a group cannot be clipped). A group sits where its topmost member was. Layers are mutated only to clear
+ * `gid` / clip flags; the array is new.
  * @template {{gid?: number, clip?: boolean, adj?: {clip?: boolean}}} L
  * @param {L[]} layers the stack, bottom first
- * @param {{id: number}[]} groups the groups
+ * @param {{id: number, parent?: number}[]} groups the groups
  * @returns {{layers: L[], groups: {id: number}[], order: number[]}} the new stack, the groups that still have members, and for each new place the old place
  */
 export function tidy(layers, groups) {
   const known = new Set(groups.map((g) => g.id));
   for (const l of layers) if (l.gid !== undefined && !known.has(l.gid)) delete l.gid;
-  const top = new Map(); // group id -> place of its topmost member
-  layers.forEach((l, i) => { if (l.gid !== undefined) top.set(l.gid, i); });
+  freeBadParents(groups);
+  const paths = layers.map((l) => pathOf(groups, l.gid));
   const order = [];
-  layers.forEach((l, i) => {
-    if (l.gid === undefined) order.push(i);
-    else if (top.get(l.gid) === i) layers.forEach((m, j) => { if (m.gid === l.gid) order.push(j); });
-  });
+  const arrange = (places, depth) => {
+    const top = new Map(); // group id -> its topmost member among `places`
+    for (const i of places) if (paths[i][depth] !== undefined) top.set(paths[i][depth], i);
+    for (const i of places) {
+      const g = paths[i][depth];
+      if (g === undefined) order.push(i);
+      else if (top.get(g) === i) arrange(places.filter((j) => paths[j][depth] === g), depth + 1);
+    }
+  };
+  arrange(layers.map((_, i) => i), 0);
   const out = order.map((i) => layers[i]);
   freeOrphanClips(out);
-  return { layers: out, groups: groups.filter((g) => top.has(g.id)), order };
+  const used = new Set(paths.flat());
+  return { layers: out, groups: groups.filter((g) => used.has(g.id)), order };
 }
 
 /** Clears the clip flag of a layer that is the first of its list (the bottom of the picture, or the bottom of a group). */
@@ -125,13 +160,13 @@ export function moveLayer(layers, groups, from, to, gid) {
  * @param {L[]} layers the stack
  * @param {number} from the dragged layer's place
  * @param {{kind: "layer", index: number, above: boolean} | {kind: "group", gid: number}} target the row it was dropped on: above / below a layer, or on a group's own row (joins it at the top)
+ * @param {{id: number, parent?: number}[]} [groups] the groups (needed when groups sit inside one another)
  * @returns {{to: number, gid: number | null}} the arguments for {@link moveLayer}
  */
-export function dropPlace(layers, from, target) {
+export function dropPlace(layers, from, target, groups = []) {
   if (target.kind === "group") {
-    let topMember = -1;
-    layers.forEach((l, i) => { if (l.gid === target.gid && i !== from) topMember = i; });
-    const base = topMember < 0 ? layers.length : topMember + 1;
+    const members = membersOf(layers, target.gid, groups).filter((i) => i !== from);
+    const base = members.length ? members[members.length - 1] + 1 : layers.length;
     return { to: base - (from < base ? 1 : 0), gid: target.gid };
   }
   const t = layers[target.index];
@@ -140,83 +175,187 @@ export function dropPlace(layers, from, target) {
 }
 
 /**
- * The places of a group's members, bottom first.
+ * Where a layer goes when it is taken out of every group: just above the outermost group it was in.
+ * @param {{gid?: number}[]} layers the stack
+ * @param {{id: number, parent?: number}[]} groups the groups
+ * @param {number} from the layer's place
+ * @returns {{to: number, gid: null}} the arguments for {@link moveLayer}
+ */
+export function leavePlace(layers, groups, from) {
+  const outer = pathOf(groups, layers[from]?.gid)[0];
+  if (outer === undefined) return { to: from, gid: null };
+  return { to: membersOf(layers, outer, groups).at(-1), gid: null };
+}
+
+/**
+ * The places of a group's members, bottom first; with `groups`, the layers of the groups inside it too.
  * @param {{gid?: number}[]} layers the stack
  * @param {number} gid the group
+ * @param {{id: number, parent?: number}[]} [groups] the groups
  * @returns {number[]} the places
  */
-export function membersOf(layers, gid) {
+export function membersOf(layers, gid, groups = []) {
   const out = [];
-  layers.forEach((l, i) => { if (l.gid === gid) out.push(i); });
+  layers.forEach((l, i) => { if (l.gid !== undefined && (l.gid === gid || pathOf(groups, l.gid).includes(gid))) out.push(i); });
   return out;
 }
 
 /**
- * Puts the layers at `places` into one new group (Photoshop's Ctrl+G); they gather where the topmost of them is.
+ * Puts the layers at `places` into one new group (Photoshop's Ctrl+G); they gather where the topmost of them is. The new
+ * group sits inside the group the topmost of them was in.
  * @template {{gid?: number}} L
  * @param {L[]} layers the stack
- * @param {{id: number}[]} groups the groups so far
+ * @param {{id: number, parent?: number}[]} groups the groups so far
  * @param {number[]} places the layers to group
  * @param {string} name the new group's name
- * @returns {{layers: L[], groups: any[], group: any | null, order: number[]}} the new state; `group` is null when there was nothing to group
+ * @returns {{layers: L[], groups: any[], group: any | null, order: number[]}} the new state; `group` is null when there was nothing to group (or it would be too deep)
  */
 export function groupLayers(layers, groups, places, name) {
-  const picked = [...new Set(places)].filter((i) => layers[i]);
-  if (!picked.length) return { layers, groups, group: null, order: layers.map((_, i) => i) };
-  const group = makeGroup(groups, name);
+  const picked = [...new Set(places)].filter((i) => layers[i]).sort((a, b) => a - b);
+  const parent = picked.length ? layers[picked[picked.length - 1]].gid : undefined;
+  if (!picked.length || pathOf(groups, parent).length >= MAX_DEPTH) return { layers, groups, group: null, order: layers.map((_, i) => i) };
+  const group = { ...makeGroup(groups, name), ...(parent !== undefined ? { parent } : {}) };
   for (const i of picked) layers[i].gid = group.id;
   const t = tidy(layers, [...groups, group]);
   return { layers: t.layers, groups: t.groups, group, order: t.order };
 }
 
+/** How many levels of groups a group holds, itself included. */
+function heightOf(groups, gid) {
+  return groups.reduce((h, g) => { const p = pathOf(groups, g.id), at = p.indexOf(gid); return at < 0 ? h : Math.max(h, p.length - at); }, 1);
+}
+
 /**
- * Takes a group apart (Photoshop's Ctrl+Shift+G): its members stay where they are, outside any group.
+ * Puts a group inside a new group (Ctrl+G on a folder).
  * @template {{gid?: number}} L
  * @param {L[]} layers the stack
- * @param {{id: number}[]} groups the groups
+ * @param {{id: number, parent?: number}[]} groups the groups
+ * @param {number} gid the group to wrap
+ * @param {string} name the new group's name
+ * @returns {{layers: L[], groups: any[], group: any | null}} the new state; `group` is null when it would be too deep
+ */
+export function wrapGroup(layers, groups, gid, name) {
+  const g = groups.find((x) => x.id === gid);
+  if (!g || pathOf(groups, gid).length - 1 + heightOf(groups, gid) >= MAX_DEPTH) return { layers, groups, group: null };
+  const group = { ...makeGroup(groups, name), ...(g.parent !== undefined ? { parent: g.parent } : {}) };
+  g.parent = group.id;
+  const t = tidy(layers, [...groups, group]);
+  return { layers: t.layers, groups: t.groups, group };
+}
+
+/**
+ * Whether group `gid` may move into group `parent`: not into itself or a group inside it, and not too deep.
+ * @param {{id: number, parent?: number}[]} groups the groups
+ * @param {number} gid the group to move
+ * @param {number} parent where to
+ * @returns {boolean} true when it may
+ */
+export function canNest(groups, gid, parent) {
+  const up = pathOf(groups, parent);
+  return up.length > 0 && !up.includes(gid) && up.length + heightOf(groups, gid) <= MAX_DEPTH;
+}
+
+/**
+ * Moves a whole group into another group (at its top) or out to the loose layers (just above its outermost group).
+ * @template {{gid?: number}} L
+ * @param {L[]} layers the stack
+ * @param {{id: number, parent?: number}[]} groups the groups
+ * @param {number} gid the group to move
+ * @param {number | null} parent its new parent, or null for none
+ * @returns {{layers: L[], groups: any[], moved: boolean}} the new state
+ */
+export function moveIntoGroup(layers, groups, gid, parent) {
+  const g = groups.find((x) => x.id === gid);
+  if (!g || (g.parent ?? null) === parent || (parent !== null && !canNest(groups, gid, parent))) return { layers, groups, moved: false };
+  const mine = membersOf(layers, gid, groups);
+  const anchor = parent ?? pathOf(groups, gid)[0];
+  const block = mine.map((i) => layers[i]);
+  const rest = layers.filter((_, i) => !mine.includes(i));
+  const near = membersOf(rest, anchor, groups);
+  // With nothing left to stand on (the group was all there was in it) the block stays where it was.
+  rest.splice(near.length ? near[near.length - 1] + 1 : mine[0], 0, ...block);
+  if (parent === null) delete g.parent; else g.parent = parent;
+  const t = tidy(rest, groups);
+  return { layers: t.layers, groups: t.groups, moved: true };
+}
+
+/**
+ * Takes a group apart (Photoshop's Ctrl+Shift+G): its members and inner groups stay where they are, one level up.
+ * @template {{gid?: number}} L
+ * @param {L[]} layers the stack
+ * @param {{id: number, parent?: number}[]} groups the groups
  * @param {number} gid the group to remove
  * @returns {{layers: L[], groups: {id: number}[], order: number[]}} the new state
  */
 export function ungroup(layers, groups, gid) {
-  for (const l of layers) if (l.gid === gid) delete l.gid;
+  const parent = groups.find((g) => g.id === gid)?.parent;
+  for (const l of layers) {
+    if (l.gid !== gid) continue;
+    if (parent === undefined) delete l.gid; else l.gid = parent;
+  }
+  for (const g of groups) {
+    if (g.parent !== gid) continue;
+    if (parent === undefined) delete g.parent; else g.parent = parent;
+  }
   return tidy(layers, groups.filter((g) => g.id !== gid));
 }
 
 /**
- * The rows the Layers panel draws, top first: a group's row, then its members' rows unless it is collapsed.
+ * Deletes a group with everything in it.
+ * @template {{gid?: number}} L
+ * @param {L[]} layers the stack
+ * @param {{id: number, parent?: number}[]} groups the groups
+ * @param {number} gid the group to delete
+ * @returns {{layers: L[], groups: {id: number}[]}} what is left
+ */
+export function removeGroup(layers, groups, gid) {
+  const mine = membersOf(layers, gid, groups);
+  const t = tidy(layers.filter((_, i) => !mine.includes(i)), groups.filter((g) => !pathOf(groups, g.id).includes(gid)));
+  return { layers: t.layers, groups: t.groups };
+}
+
+/**
+ * The rows the Layers panel draws, top first: a group's row, then what is in it unless it is collapsed. `depth` is how
+ * many groups are round the row.
  * @param {{gid?: number}[]} layers the stack
- * @param {{id: number, collapsed: boolean}[]} groups the groups
- * @returns {({kind: "group", group: any, count: number} | {kind: "layer", index: number, gid: number | null})[]} the rows
+ * @param {{id: number, collapsed: boolean, parent?: number}[]} groups the groups
+ * @returns {({kind: "group", group: any, count: number, depth: number} | {kind: "layer", index: number, gid: number | null, depth: number})[]} the rows
  */
 export function rowsOf(layers, groups) {
   const byId = new Map(groups.map((g) => [g.id, g]));
   const rows = [];
   const done = new Set();
   for (let i = layers.length - 1; i >= 0; i--) {
-    const l = layers[i];
-    const g = l.gid !== undefined ? byId.get(l.gid) : undefined;
-    if (!g) { rows.push({ kind: "layer", index: i, gid: null }); continue; }
-    if (!done.has(g.id)) {
-      done.add(g.id);
-      rows.push({ kind: "group", group: g, count: membersOf(layers, g.id).length });
-    }
-    if (!g.collapsed) rows.push({ kind: "layer", index: i, gid: g.id });
+    const path = pathOf(groups, layers[i].gid);
+    let hidden = false;
+    path.forEach((id, depth) => {
+      if (hidden) return;
+      const g = byId.get(id);
+      if (!done.has(id)) {
+        done.add(id);
+        rows.push({ kind: "group", group: g, count: membersOf(layers, id, groups).length, depth });
+      }
+      hidden = g.collapsed;
+    });
+    if (!hidden) rows.push({ kind: "layer", index: i, gid: path.at(-1) ?? null, depth: path.length });
   }
   return rows;
 }
 
 /**
- * The picked layer's place is hidden inside a collapsed group: the panel opens that group so the layer shows.
+ * The picked layer's place is hidden inside collapsed groups: the panel opens them so the layer shows.
  * @param {{gid?: number}[]} layers the stack
- * @param {{id: number, collapsed: boolean}[]} groups the groups
+ * @param {{id: number, collapsed: boolean, parent?: number}[]} groups the groups
  * @param {number} i the layer
  * @returns {boolean} true when a group was opened
  */
 export function revealLayer(layers, groups, i) {
-  const g = groups.find((x) => x.id === layers[i]?.gid);
-  if (!g || !g.collapsed) return false;
-  g.collapsed = false;
-  return true;
+  let opened = false;
+  for (const id of pathOf(groups, layers[i]?.gid)) {
+    const g = groups.find((x) => x.id === id);
+    if (g.collapsed) { g.collapsed = false; opened = true; }
+  }
+  return opened;
 }
 
 /**
@@ -262,27 +401,33 @@ export function isIsolated(g) {
  */
 export function plan(layers, groups, guides = false) {
   const byId = new Map(groups.map((g) => [g.id, g]));
-  // One list per level: the top level holds the loose layers and the groups' places; a group's own list holds its members.
-  const top = [];
-  const seen = new Set();
-  layers.forEach((l, i) => {
-    const g = l.gid !== undefined ? byId.get(l.gid) : undefined;
-    if (!g) top.push({ i });
-    else if (!seen.has(g.id)) { seen.add(g.id); top.push({ g }); }
-  });
-  return planList(layers, top, byId, guides);
+  const paths = layers.map((l) => pathOf(groups, l.gid));
+  // What stands directly in one list, bottom first: `{i}` (a layer) or `{g, places}` (a group's place and its layers).
+  const entries = (places, depth) => {
+    const out = [];
+    const seen = new Set();
+    for (const i of places) {
+      const id = paths[i][depth];
+      if (id === undefined) out.push({ i });
+      else if (!seen.has(id)) { seen.add(id); out.push({ g: byId.get(id), places: places.filter((j) => paths[j][depth] === id), depth: depth + 1 }); }
+    }
+    return out;
+  };
+  return planList(layers, entries(layers.map((_, i) => i), 0), entries, guides);
 }
 
-/** One level of {@link plan}: `entries` are `{i}` (a layer) or `{g}` (a group's place), bottom first. */
-function planList(layers, entries, byId, guides) {
+/** One level of {@link plan}. */
+function planList(layers, level, entries, guides) {
   // A pass-through group is only a folder: its members stand in its place, so clipping and blending carry on through it.
   const flat = [];
-  for (const e of entries) {
-    if (e.g && !isIsolated(e.g)) {
-      if (!e.g.visible) continue;
-      layers.forEach((l, i) => { if (l.gid === e.g.id) flat.push({ i }); });
-    } else flat.push(e);
-  }
+  const open = (list) => {
+    for (const e of list) {
+      if (e.g && !isIsolated(e.g)) {
+        if (e.g.visible) open(entries(e.places, e.depth));
+      } else flat.push(e);
+    }
+  };
+  open(level);
   const out = [];
   let baseGone = false; // the last unclipped layer was left out: layers clipped to it go too
   for (let k = 0; k < flat.length; k++) {
@@ -290,9 +435,7 @@ function planList(layers, entries, byId, guides) {
     if (e.g) {
       baseGone = false;
       if (!e.g.visible) continue;
-      const members = [];
-      layers.forEach((l, i) => { if (l.gid === e.g.id) members.push({ i }); });
-      const items = planList(layers, members, byId, guides);
+      const items = planList(layers, entries(e.places, e.depth), entries, guides);
       if (items.length) out.push({ t: "group", group: e.g, items });
       continue;
     }
@@ -329,21 +472,25 @@ export function hasBelowInList(layers, i) {
 }
 
 /**
- * Moves a whole group one step up or down the stack, past the loose layer or the other group next to it.
+ * Moves a whole group one step up or down among what stands beside it: past a layer or a whole group of the same list
+ * (it never leaves the group it is in).
  * @template {{gid?: number}} L
  * @param {L[]} layers the stack, bottom first
- * @param {{id: number}[]} groups the groups
+ * @param {{id: number, parent?: number}[]} groups the groups
  * @param {number} gid the group to move
  * @param {1 | -1} dir 1 = up (towards the top of the picture), -1 = down
- * @returns {{layers: L[], groups: {id: number}[], moved: boolean}} the new stack; `moved` is false at the end of the stack
+ * @returns {{layers: L[], groups: {id: number}[], moved: boolean}} the new stack; `moved` is false at the end of the list
  */
 export function moveBlock(layers, groups, gid, dir) {
-  const mine = membersOf(layers, gid);
+  const mine = membersOf(layers, gid, groups);
   if (!mine.length) return { layers, groups, moved: false };
   const edge = dir > 0 ? mine[mine.length - 1] + 1 : mine[0] - 1;
   if (edge < 0 || edge >= layers.length) return { layers, groups, moved: false };
-  const other = layers[edge].gid;
-  const neighbour = other === undefined ? [edge] : membersOf(layers, other);
+  const parent = groups.find((g) => g.id === gid)?.parent;
+  const path = pathOf(groups, layers[edge].gid);
+  if (parent !== undefined && !path.includes(parent)) return { layers, groups, moved: false };
+  const other = path[parent === undefined ? 0 : path.indexOf(parent) + 1];
+  const neighbour = other === undefined ? [edge] : membersOf(layers, other, groups);
   const block = mine.map((i) => layers[i]);
   const rest = layers.filter((_, i) => !mine.includes(i));
   const nb = neighbour.map((i) => layers[i]);

@@ -111,3 +111,69 @@ test("moveBlock steps a group past a loose layer or another group; hasBelowInLis
   assert.equal(hasBelowInList(g.layers, 2), true);
   assert.equal(hasBelowInList(g.layers, 3), true, "a loose layer sees the loose layer under the group");
 });
+
+test("nested groups: group inside a group, contiguous, with rows and drawing steps per level", async () => {
+  // @ts-expect-error plain browser JS, no types
+  const G = await import("../../../plugins/image-editor/ui/layer-groups.js");
+  const outer = groupLayers([L("a"), L("b"), L("c"), L("d")], [], [1, 2], "Outer"); // a, [b c], d
+  const inner = groupLayers(outer.layers, outer.groups, [2], "Inner"); // a, [b [c]], d
+  const [o, i] = [outer.group.id, inner.group.id];
+  assert.equal(inner.group.parent, o);
+  assert.deepEqual(G.pathOf(inner.groups, i), [o, i]);
+  assert.deepEqual(membersOf(inner.layers, o, inner.groups), [1, 2]);
+  assert.deepEqual(rowsOf(inner.layers, inner.groups).map((r: { depth: number }) => r.depth), [0, 0, 1, 2, 1, 0]);
+  inner.groups.find((g: { id: number }) => g.id === o).collapsed = true;
+  assert.equal(rowsOf(inner.layers, inner.groups).length, 3);
+  assert.equal(G.revealLayer(inner.layers, inner.groups, 2), true);
+  // an isolated outer group holds an isolated inner group as its own step
+  for (const g of inner.groups) g.opacity = 0.5;
+  const p = plan(inner.layers, inner.groups);
+  assert.deepEqual(p.map((s: { t: string }) => s.t), ["layer", "group", "layer"]);
+  assert.deepEqual(p[1].items.map((s: { t: string }) => s.t), ["layer", "group"]);
+  // pass-through inside an isolated group is inline; a hidden outer group hides everything in it
+  inner.groups.find((g: { id: number }) => g.id === i).opacity = 1;
+  assert.deepEqual(plan(inner.layers, inner.groups)[1].items.map((s: { t: string }) => s.t), ["layer", "layer"]);
+  inner.groups.find((g: { id: number }) => g.id === o).visible = false;
+  assert.equal(plan(inner.layers, inner.groups).length, 2);
+});
+
+test("nested groups: move, wrap, ungroup, delete and leave", async () => {
+  // @ts-expect-error plain browser JS, no types
+  const G = await import("../../../plugins/image-editor/ui/layer-groups.js");
+  const one = groupLayers([L("a"), L("b"), L("c"), L("d")], [], [1], "One"); // a, [b], c, d
+  const two = groupLayers(one.layers, one.groups, [3], "Two"); // a, [b], c, [d]
+  const [x, y] = [one.group.id, two.group.id];
+  const into = G.moveIntoGroup(two.layers, two.groups, y, x); // a, [b [d]], c
+  assert.equal(names(into.layers), "a,b,d,c");
+  assert.equal(G.canNest(into.groups, x, y), false, "not into its own child");
+  assert.equal(G.moveIntoGroup(into.layers, into.groups, x, y).moved, false);
+  // inside its parent the child cannot step past the parent's edge
+  assert.equal(G.moveBlock(into.layers, into.groups, y, 1).moved, false);
+  assert.equal(names(G.moveBlock(into.layers, into.groups, y, -1).layers), "a,d,b,c");
+  // the parent moves with its child
+  assert.equal(names(G.moveBlock(into.layers, into.groups, x, 1).layers), "a,c,b,d");
+  const out = G.moveIntoGroup(into.layers, into.groups, y, null);
+  assert.equal(out.groups.find((g: { id: number }) => g.id === y).parent, undefined);
+  // leaving from the innermost group lands above the outermost one, in no group
+  const again = G.moveIntoGroup(out.layers, out.groups, y, x);
+  const d = again.layers.findIndex((l: { name: string }) => l.name === "d");
+  assert.equal(G.leavePlace(again.layers, again.groups, d).gid, null);
+  const wrap = G.wrapGroup(again.layers, again.groups, y, "Wrap");
+  assert.deepEqual(G.pathOf(wrap.groups, y), [x, wrap.group.id, y]);
+  const un = ungroup(wrap.layers, wrap.groups, x);
+  assert.deepEqual(G.pathOf(un.groups, y), [wrap.group.id, y]);
+  assert.equal(un.layers.find((l: { name: string }) => l.name === "b")!.gid, undefined);
+  const gone = G.removeGroup(un.layers, un.groups, wrap.group.id);
+  assert.equal(names(gone.layers), "a,b,c");
+  assert.equal(gone.groups.length, 0);
+});
+
+test("nested groups from a file cannot loop or go too deep", () => {
+  const loop = cleanGroups([{ id: 1, parent: 2 }, { id: 2, parent: 1 }, { id: 3, parent: 3 }, { id: 4, parent: 99 }]);
+  assert.ok(loop.some((g: { parent?: number }) => g.parent === undefined));
+  assert.equal(loop[2].parent, undefined);
+  assert.equal(loop[3].parent, undefined);
+  const chain = cleanGroups(Array.from({ length: 12 }, (_, i) => ({ id: i + 1, ...(i ? { parent: i } : {}) })));
+  const depth = (id: number): number => { const g = chain.find((x: { id: number }) => x.id === id); return g.parent ? 1 + depth(g.parent) : 1; };
+  assert.ok(chain.every((g: { id: number }) => depth(g.id) <= 8));
+});
