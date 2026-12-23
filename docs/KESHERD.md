@@ -450,7 +450,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K-G3 | Checks | tests for the HTTP request head parser (r-20261223-68) (built) | S | 1.5 | GhostCLI | - |
 | K-G4 | Checks | a test that rpc-v1.json and the router agree (r-20261223-69) (built) | S | 1.5 | GhostCLI | - |
 | K-G5 | Engines | the uasset header parser as a kesher-core module (r-20261223-70) (built) | M | 4 | GhostCLI | - |
-| K-G6 | Engines | the Unity scene reader as a kesher-core module (r-20261223-71) (part built) | M | 4 | GhostCLI | - |
+| K-G6 | Engines | the Unity scene reader as a kesher-core module (r-20261223-71) (built) | M | 4 | GhostCLI | - |
 | K-G7 | Engines | measure the stall of the engine and log parsers (r-20261223-72) (built) | S | 2 | GhostCLI | - |
 | K-G8 | Checks | a smoke script for a built kesherd (r-20261223-73) (built) | S | 2 | GhostCLI | - |
 
@@ -470,13 +470,13 @@ starting programs, downloads and sending with keys often stays in TypeScript. Pa
 - K141: play; putting the waiting changes on a saved graph (the shared graph operations, passed in by the caller).
 - K143: status, compile, Python, open, package, plugins and porting, the Niagara tools, the material approval preview.
 - K146: an Unreal asset's class and users in the index (package headers); nothing else.
-- K-G5 and K-G6: golden identity tests (the Rust tests repeat the TypeScript tests' cases); K-G6 also: placed prefabs expanded from their files.
+- K-G5 and K-G6 are built: golden identity tests, and placed prefabs are expanded from their files (`games/unity_prefabs.rs`). One known difference, on a scene with Windows line ends: the TypeScript loses object names (`yamlScalar` does not match a line that ends in `\r`) and Rust keeps them.
 
 **K69 to K101, what is not moved (23.12).** K79, K88, K94, K95 and K96 wait for a crate. The other items without a
 "built" mark are still open, and not every route in them was read. Many of those read answer from state the app holds in
 memory (the settings, running chats, jobs and programs), which kesherd cannot see. Of what reads files, the scene
 lists, the Unreal log and source, the pipelines and the phone logs have moved; reading one Godot or Unity scene (and its
-files) has not: `tscn.ts` has no Rust twin, `unity_scene.rs` does not expand placed prefabs, and pictures and models are
+files) has not: `tscn.ts` has no Rust twin, and pictures and models are
 bytes, which the app's asking side (JSON text only) does not pass on.
 
 **Where the files go** (all under `apps/kesherd/crates/kesher-core/src/`): `port/` routes, `store/`, `tasks/`,

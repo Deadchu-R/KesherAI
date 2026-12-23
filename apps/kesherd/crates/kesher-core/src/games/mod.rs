@@ -9,7 +9,8 @@
 //! [`unity_read`] and [`unity_live`] Unity's read tools, on the files and through the open Editor (K139, in part),
 //! [`web_builds`] a game's web build on the phone, [`projects`] finds projects and scripts and [`checkpoints`]
 //! keeps the files before an engine write, [`index`] searches a project and [`web_serve`] listens for web builds (K146),
-//! [`uasset`] reads Unreal package headers (K-G5) and [`unity_scene`] text scenes (K-G6).
+//! [`uasset`] reads Unreal package headers (K-G5) and [`unity_scene`] text scenes (K-G6; placed prefabs are expanded by
+//! [`unity_prefabs`]).
 
 pub mod godot;
 pub mod mesh;
@@ -22,6 +23,7 @@ pub mod uasset;
 pub mod unity_read;
 pub mod unity_scene;
 pub mod unity_live;
+pub mod unity_prefabs;
 pub mod web_builds;
 pub mod web_serve;
 pub mod index;
