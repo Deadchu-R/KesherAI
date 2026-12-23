@@ -6129,3 +6129,94 @@ Sources: https://github.com/MicrosoftDocs/edge-developer (publish-extension.md),
 https://extensionworkshop.com/documentation/publish/source-code-submission/ ,
 https://github.com/mozilla/extension-workshop , https://chromium.googlesource.com/external/gitlab.freedesktop.org/libinput/libei.git ,
 https://github.com/GilangPambudi/protol , https://github.com/tailscale/tailscale/issues/17311
+
+## 2026-12-23 — Crates for Rust hub links and cloud providers, K22 (Claude helper, code in view; no crate added)
+
+**Recommendation:** leave TLS, HTTP and crypto in TypeScript until kesherd has to work without Node. If K23/K24 are
+wanted now, approve set A (three crates) and hand-write the rest.
+
+**What Rust has to do.** `packages/shared/src/hub-crypto.ts`, `hub-sync.ts`, `relay-transport.ts`: ECDH P-256 with a
+**stored** private key, HKDF-SHA-256, AES-256-GCM with authenticated data, SHA-256, random bytes, gzip (optional per
+message, needed for large connector answers). No signatures or passwords in the hub protocol. `core/src/hub-client.ts`: an outward WebSocket
+and HTTPS. `providers/src/sse.ts`: HTTPS POST, streamed reply, redirects that must not leak the key.
+
+**Set A, the smallest** (versions, dates and licences from the crates.io API, 23.12):
+
+| Crate | Version (released) | Licence | Releases in 12 months | Replaces |
+|---|---|---|---|---|
+| `rustls` (`std`, `tls12`, `aws_lc_rs`) | 0.23.49 (11.12) | Apache-2.0 OR ISC OR MIT | 19 | Node's TLS |
+| `aws-lc-rs` (C code in `aws-lc-sys` 0.48.0) | 1.20.0 (12.12) | ISC AND (Apache-2.0 OR ISC); `-sys` adds MIT, BSD-3, MIT-0 | 16 | WebCrypto: ECDH, HKDF, AES-GCM, SHA-256, random |
+| `rustls-platform-verifier` | 0.7.1 (24.9) | MIT OR Apache-2.0 | 2 | Node's certificate store (uses the system's instead) |
+
+- Size, Linux x64, kesherd's release profile, a scratch program that calls the code: **+3.4 MB** (303 KB to 3.70 MB).
+  The crypto costs only 9 KB on top of TLS, because TLS already contains it. kesherd is about 2.5 MB today.
+- Transitive: 14 runtime crates on Linux and Windows, 18 on macOS, 29 on Android (JNI); 22 with build crates on
+  Linux. About 12 are new to kesherd's `Cargo.lock` on Linux.
+- Hand-written with it: the WebSocket client (client side of `kesher-core::websocket`, which has SHA-1, base64 and
+  frames), a small HTTPS client, base64url. JSON: the reader K1 shares.
+
+**Optional, each a separate yes or no:**
+
+| Crate | Version | Licence | Size | Runtime crates it adds | Instead of |
+|---|---|---|---|---|---|
+| `ureq` | 3.6.0 (5.12), 11 releases | MIT OR Apache-2.0 | +0.3 MB | 9 | a hand-written HTTPS client (chunked bodies, redirects, proxy) |
+| `tungstenite` | 0.30.0 (11.7), 2 | MIT OR Apache-2.0 | +0.18 MB alone | about 17 new | extending our WebSocket code |
+| `flate2` | 1.1.11 | MIT OR Apache-2.0 (not re-checked) | +0.07 MB | about 5 new | writing a DEFLATE compressor (`gzip.rs` only unpacks) |
+| `serde_json` | 1.0.157 (7.12), 11 | MIT OR Apache-2.0 | +0.06 MB | 4 new | the hand-written JSON reader |
+
+My pick among them: `ureq` yes (parsing what a server sends, with API keys in the request, is not worth hand-writing),
+`flate2` yes if K23 is done, the other two no. It is blocking, so it needs no async runtime, like the rest of kesherd.
+Stopping a stream mid-read needs its own test.
+
+**Looked at and not proposed**
+- `ring` 0.17.14 instead of `aws-lc-rs`: TLS adds only +1.3 MB, but it has no key agreement with a stored private key,
+  so it also needs `p256`, `aes-gcm`, `hkdf`, `sha2` (+38 crates, about 50 in all; 1.72 MB total, 2 MB smaller than A).
+  No release since 3.2025; the rustls team does security maintenance only (RUSTSEC-2025-0007, withdrawn).
+- `reqwest`, `hyper`, `tokio`: an async runtime kesherd does not have (not measured).
+- `native-tls`: a different TLS library per system, OpenSSL on Linux; no crypto for the hub protocol (not measured).
+- `webpki-roots` (roots built in, CDLA-Permissive-2.0): ignores company and antivirus certificates the user installed.
+
+**Competitors** (their public `Cargo.toml`, read 23.12): Codex CLI uses `rustls`, `aws-lc-rs`, `reqwest` and
+`tungstenite`; Goose `rustls` with `aws_lc_rs` and `reqwest`; Zed `rustls`, `rustls-platform-verifier` and `reqwest`.
+All run on an async runtime, so their HTTP choice does not carry over. None publishes our case (a phone-to-PC sealed
+hub); screens and limits do not apply to a dependency choice.
+
+**Platforms**
+- Windows: needs the MSVC C++ tools kesherd already needs. `aws-lc-sys` ships ready assembly objects for when NASM is
+  missing (rustls turns on `prebuilt-nasm`). Not built on Windows here: check in the CI workflow first.
+- Linux: system certificate files. macOS: Security.framework (kesherd is not in a macOS installer today).
+- Android: kesherd does not run there and the phone keeps WebCrypto. If it ever does, the verifier needs a Kotlin
+  part in Gradle. NVIDIA, AMD, Apple GPUs and CPU-only: no difference, nothing here uses a GPU.
+
+**The TypeScript alternative:** no crates, no new size, no C build, one copy of the protocol (the phone and the Worker
+need the TypeScript anyway, so Rust would be a second copy that must stay byte-compatible). Node already does the
+crypto and TLS in native OpenSSL. Cost: kesherd cannot keep the hub link or call providers by itself, so Node stays.
+
+**Language and weight**
+
+| Part | Fastest and lightest on the PC | Expected gain | Cost | Measure first |
+|---|---|---|---|---|
+| Sealing and opening | TypeScript (native WebCrypto) | none worth having: 1.5 ms per full seal of 8 KB here (Node 22) | a second copy of the protocol | how many seals a day |
+| Hub WebSocket | Rust only if it lets Node exit | idle memory, unmeasured | framing, reconnect, relays | Node's idle memory with and without the hub |
+| Provider streaming | TypeScript | the model's speed decides; unmeasured | keys would go from Node to kesherd on each request | event-loop stall while streaming |
+| TLS | whatever carries the two above | none | +3.4 MB, C build, security updates are ours to ship | Windows build time and size |
+
+Go, C++, WebAssembly and GPU shaders add nothing here: each brings a second toolchain or runs inside Node anyway.
+Coding agents write `rustls` and `ureq` well; check `aws-lc-rs` and `ureq` 3 calls against the compiler, their APIs
+changed recently.
+
+**Plan**
+1. The owner answers the list in NEEDS_ROEE. Until then K23 and K24 wait.
+2. If approved: add set A, build in CI on Windows and Linux, record size and build time.
+3. K23: sealing first, with test vectors made by the TypeScript and checked both ways; then the socket.
+4. K24 after that, behind a switch, TypeScript as fallback.
+
+**Stopped at:** measured on Linux x64 only; nothing built on Windows or macOS; idle memory and streaming stall not
+measured; no advisory database run on the set (`cargo audit` not installed). The scratch measurement downloaded the
+crates into the Cargo cache outside the repository.
+
+**Sources:** crates.io API (`https://crates.io/api/v1/crates/<name>`); crate READMEs of `aws-lc-sys` 0.48.0 and
+`rustls-platform-verifier` 0.7.1; `agreement.rs` of `ring` 0.17.14 and `aws-lc-rs` 1.20.0;
+https://rustsec.org/advisories/RUSTSEC-2025-0007 (read through a search summary);
+https://github.com/openai/codex/blob/main/codex-rs/Cargo.toml ,
+https://github.com/block/goose/blob/main/Cargo.toml , https://github.com/zed-industries/zed/blob/main/Cargo.toml
