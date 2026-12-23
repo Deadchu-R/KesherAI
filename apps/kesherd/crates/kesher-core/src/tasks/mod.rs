@@ -7,4 +7,5 @@ pub mod outcome;
 pub mod policy;
 pub mod queue;
 pub mod runner;
+pub mod task_time;
 pub mod views;
