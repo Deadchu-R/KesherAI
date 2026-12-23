@@ -22,6 +22,7 @@ pub mod js;
 pub mod llama_args;
 pub mod llama_status;
 pub mod router;
+pub mod run;
 pub mod sdcpp;
 pub mod side;
 pub mod speech;
