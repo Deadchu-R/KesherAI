@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { sendFromKesherd, type KesherdRead } from "../kesherd-port.js";
+import { sendFromKesherd, type KesherdRead, type KesherdSend } from "../kesherd-port.js";
 import type { GameCheckpoints } from "../game-checkpoints.js";
 import { createReadStream, existsSync } from "node:fs";
 import { mkdir, open, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
@@ -492,8 +492,11 @@ export async function queueUnityMoves(project: unknown, scene: unknown, moves: u
  * The routes.
  *
  * @param app - The server.
+ * @param checkpoints - Keeps the files before a write.
+ * @param kesherd - kesherd's answer of a read, when it is on.
+ * @param kesherdFile - Sends a file from kesherd, when it is on.
  */
-export async function unitySceneRoutes(app: FastifyInstance, checkpoints?: GameCheckpoints, kesherd?: KesherdRead): Promise<void> {
+export async function unitySceneRoutes(app: FastifyInstance, checkpoints?: GameCheckpoints, kesherd?: KesherdRead, kesherdFile?: KesherdSend): Promise<void> {
   app.get<{ Querystring: { project?: string } }>("/api/unity/scenes", async (req, reply) => {
     try {
       return (await sendFromKesherd(kesherd, req.url, reply)) ?? (await unitySceneList(req.query.project));
@@ -515,6 +518,7 @@ export async function unitySceneRoutes(app: FastifyInstance, checkpoints?: GameC
   // A model file the scene uses (Assets/….fbx / .obj / .glb / .gltf), for the stand-in to show its real shape.
   app.get<{ Querystring: { project?: string; path?: string } }>("/api/unity/asset", async (req, reply) => {
     try {
+      if (await kesherdFile?.(req.url, reply)) return reply;
       const bytes = await unityAssetOf(req.query.project, req.query.path);
       return reply.type("application/octet-stream").send(bytes);
     } catch (e) {

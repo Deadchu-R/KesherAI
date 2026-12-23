@@ -30,7 +30,7 @@ import { libraryStoreRoutes } from "../routes/library-store.js";
 import { comfyRoutes } from "../routes/comfy.js";
 import { installableRoutes } from "../routes/installables.js";
 import { diagnosticsRoutes } from "../routes/diagnostics.js";
-import { askKesherdFor } from "../kesherd-port.js";
+import { askKesherdFor, kesherdSender } from "../kesherd-port.js";
 import { phoneLogRoutes } from "../routes/phone-log.js";
 import { pipelineRoutes } from "../routes/pipelines.js";
 import { notificationRoutes } from "../routes/notifications.js";
@@ -347,7 +347,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   }
   // A Godot scene without Godot: read it, and write the moves made in KesherAI back into its .tscn.
   await godotSceneRoutes(app, services.godot, services.gameCheckpoints, (url) => askKesherdFor(url, services));
-  await unitySceneRoutes(app, services.gameCheckpoints, (url) => askKesherdFor(url, services));
+  await unitySceneRoutes(app, services.gameCheckpoints, (url) => askKesherdFor(url, services), kesherdSender(services));
   await unrealLevelRoutes(app, services.unreal);
   // The editors' "Open from project": a found Unity/Unreal project's assets opened in the editors, saved back with approval.
   {

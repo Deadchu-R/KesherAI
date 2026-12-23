@@ -90,6 +90,21 @@ pub(super) fn header_path(head: &protocol::Request, name: &str) -> Option<PathBu
     head.header(name).and_then(|v| protocol::form_decode(&v.replace('+', "%2B"))).map(PathBuf::from).filter(|p| p.is_absolute())
 }
 
+/// The file at a relative path of plain parts (`/` between them), only when it really is a file inside the folder.
+/// `None` for any other spelling, which the app resolves (or refuses) itself.
+pub(super) fn inside_file(dir: &Path, rel: &str) -> Option<(PathBuf, fs::Metadata)> {
+    let plain = |part: &str| !matches!(part, "" | "." | "..") && !part.ends_with(['.', ' ']) && !part.contains(['\\', ':', '\0']);
+    if !rel.split('/').all(plain) {
+        return None;
+    }
+    let real = fs::canonicalize(dir.join(rel)).ok()?;
+    if !real.starts_with(fs::canonicalize(dir).ok()?) {
+        return None;
+    }
+    let meta = fs::metadata(&real).ok()?;
+    meta.is_file().then_some((real, meta))
+}
+
 fn events_header(events: &[(String, Json)]) -> String {
     if events.is_empty() {
         return String::new();
@@ -178,6 +193,15 @@ mod tests {
     fn events_ride_in_one_header_line() {
         assert_eq!(events_header(&[]), "");
         assert_eq!(events_header(&[("a b".into(), Json::Null)]), "X-Kesher-Events: %5B%5B%22a%20b%22%2Cnull%5D%5D\r\n");
+    }
+
+    #[test]
+    fn a_file_is_reached_only_by_a_plain_path_inside_the_folder() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        assert!(inside_file(dir, "src/lib.rs").is_some());
+        for bad in ["src", "../kesher-core/src/lib.rs", "src//lib.rs", "src\\lib.rs", "/etc/hosts", "src/./lib.rs", "src/lib.rs."] {
+            assert!(inside_file(dir, bad).is_none(), "{bad}");
+        }
     }
 
     #[test]
