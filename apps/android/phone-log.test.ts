@@ -27,3 +27,10 @@ test("phone log: personal data is taken out of each line", () => {
   assert.doesNotMatch(line, /abc|a@b\.co|xyz123|501234567|sk-1234/);
   assert.match(line, /^12-14 21:00:00 \[chat\] failed http:\/\/10\.0\.0\.2:7420\/api\/phone\/log\?<query>/);
 });
+
+test("phone log: keys without a name next to them, and keys inside JSON, are taken out too", () => {
+  const log = load();
+  const google = "AI" + "za" + "SyD-1234567890abcdefghijklmnopqrstu";
+  const line = log.add("chat", `failed ${google} and {"apiKey":"short-secret-1"} and sk-proj-abcdefgh12345`);
+  assert.doesNotMatch(line, /1234567890abc|short-secret|abcdefgh12345/);
+});

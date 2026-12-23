@@ -12,7 +12,9 @@
     return String(text ?? "")
       .slice(0, 500)
       .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "<email>")
-      .replace(/\b(Bearer|token|key|apikey|api_key|password|secret)([=: ]+)[^\s&"',]+/gi, "$1$2<hidden>")
+      .replace(/\b(Bearer|token|key|apikey|api_key|password|secret)(["']?[=: ]+["']?)[^\s&"',}]+/gi, "$1$2<hidden>")
+      // Provider keys by their own shape, wherever they stand (some are shorter than the long-string rule below).
+      .replace(/\b(AIza[\w-]{20,}|(sk|gsk|xai)[-_][\w-]{10,})/g, "<hidden>")
       .replace(/(https?:\/\/[^\s?#"']+)\?[^\s"']*/g, "$1?<query>")
       .replace(/\+?\d[\d -]{8,}\d/g, "<number>")
       .replace(/\b[A-Za-z0-9+/_-]{40,}={0,2}/g, "<long string>");
