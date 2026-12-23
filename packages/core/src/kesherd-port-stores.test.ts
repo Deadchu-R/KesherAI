@@ -6,10 +6,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import Fastify from "fastify";
+import { CanvasStore } from "./canvas.js";
 import { DeckStore } from "./decks.js";
 import { DocStore } from "./docs.js";
 import { askKesherdRoute, type KesherdPortOptions, type KesherdRead } from "./kesherd-port.js";
 import { Pages } from "./pages.js";
+import { canvasRoutes } from "./routes/canvas.js";
 import { deckRoutes } from "./routes/decks.js";
 import { docRoutes } from "./routes/docs.js";
 import { pagesRoutes } from "./routes/pages.js";
@@ -35,11 +37,12 @@ async function appOver(dir: string, kesherd?: KesherdRead) {
   await sheetRoutes(app, new SheetStore(join(dir, "sheets")), kesherd);
   await deckRoutes(app, new DeckStore(join(dir, "decks")), kesherd);
   await pagesRoutes(app, {} as KesherServices, new Pages(join(dir, "pages")), kesherd);
+  await canvasRoutes(app, new CanvasStore(join(dir, "canvases")), () => undefined, kesherd);
   return app;
 }
 
 // The identity check against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it).
-test("the document read routes: kesherd's answers equal the app's", { skip: !process.env.KESHERD_BIN }, async (t) => {
+test("the document and canvas read routes: kesherd's answers equal the app's", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "kesherd-port "));
   const port = await freePort();
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
@@ -56,6 +59,7 @@ test("the document read routes: kesherd's answers equal the app's", { skip: !pro
   const sheets = new SheetStore(join(dir, "sheets"));
   const decks = new DeckStore(join(dir, "decks"));
   const pages = new Pages(join(dir, "pages"));
+  const canvases = new CanvasStore(join(dir, "canvases"));
   const later = () => new Promise((r) => setTimeout(r, 5));
   const doc = await docs.create({ title: "One", body: text });
   await later();
@@ -68,11 +72,14 @@ test("the document read routes: kesherd's answers equal the app's", { skip: !pro
   const page = await pages.save({ title: "Page", content: text });
   await later();
   await pages.save({ title: "Page two" });
+  const canvas = await canvases.create("Board");
+  await later();
+  await canvases.create("Chat board", "c1");
   await writeFile(join(dir, "docs", "not an id.json"), "left out");
 
   const here = await appOver(dir);
   const moved = await appOver(dir, read);
-  const urls = ["/api/docs", `/api/docs/${doc.id}`, "/api/docs/chat-c1", "/api/sheets", `/api/sheets/${sheet.id}`, "/api/decks", `/api/decks/${deck.id}`, "/api/pages", `/api/pages/${page.id}`];
+  const urls = ["/api/docs", `/api/docs/${doc.id}`, "/api/docs/chat-c1", "/api/sheets", `/api/sheets/${sheet.id}`, "/api/decks", `/api/decks/${deck.id}`, "/api/pages", `/api/pages/${page.id}`, "/api/canvases", `/api/canvases/${canvas.id}`];
   for (const url of urls) {
     const mine = await here.inject({ url });
     assert.equal(mine.statusCode, 200, url);
@@ -81,7 +88,7 @@ test("the document read routes: kesherd's answers equal the app's", { skip: !pro
   }
   // Left to the app: what is not there, a name that is no id, and a file written another way.
   await writeFile(join(dir, "docs", "spaced.json"), '{ "id": "spaced" }');
-  for (const url of ["/api/docs", "/api/docs/spaced", "/api/docs/none", "/api/docs/..%2F..%2Fx", "/api/pages/a.b"]) {
+  for (const url of ["/api/docs", "/api/docs/spaced", "/api/docs/none", "/api/docs/..%2F..%2Fx", "/api/pages/a.b", "/api/canvases/none"]) {
     assert.equal(await read(url), undefined, url);
   }
   assert.equal((await moved.inject({ url: "/api/docs/none" })).statusCode, 404);

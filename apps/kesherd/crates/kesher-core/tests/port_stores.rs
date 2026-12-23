@@ -1,4 +1,4 @@
-//! The moved document (K49) read routes over loopback: the answers, and what is left to the app. The
+//! The moved document (K49) and canvas (K50) read routes over loopback: the answers, and what is left to the app. The
 //! comparison with the TypeScript itself is packages/core/src/kesherd-port-stores.test.ts.
 
 use std::io::{Read, Write};
@@ -22,7 +22,7 @@ fn get(at: SocketAddr, target: &str, headers: &str) -> (u16, String) {
 fn the_store_routes_answer_as_the_app_does() {
     let dir = std::env::temp_dir().join(format!("kesher-port-stores-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    for folder in ["docs", "pages"] {
+    for folder in ["docs", "pages", "canvases"] {
         std::fs::create_dir_all(dir.join(folder)).unwrap();
     }
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -43,10 +43,15 @@ fn the_store_routes_answer_as_the_app_does() {
     put("pages/p.json", r#"{"id":"p","title":"P","content":"x y z","createdAt":"2026-03-01T10:00:00.000Z","updatedAt":"2026-03-01T10:00:00.000Z"}"#);
     let pages = r#"[{"id":"p","title":"P","createdAt":"2026-03-01T10:00:00.000Z","updatedAt":"2026-03-01T10:00:00.000Z","words":3}]"#;
     assert_eq!(get(at, "/api/pages", &with), (200, pages.to_string()));
+    put("canvases/k.json", r#"{"id":"k","title":"K","elements":[{"type":"box"},{"type":"text"},{"type":"box","isDeleted":true}],"pending":[{"type":"arrow"},{"type":"note"}],"rev":2,"updatedAt":"2026-03-01T10:00:00.000Z"}"#);
+    let canvases = r#"{"canvases":[{"id":"k","title":"K","shapes":2,"updatedAt":"2026-03-01T10:00:00.000Z"}]}"#;
+    assert_eq!(get(at, "/api/canvases", &with), (200, canvases.to_string()));
+
     put("docs/spaced.json", "{ \"id\": \"spaced\" }");
     put("docs/keys.json", r#"{"b":1,"2":3}"#);
     put("docs/number.json", r#"{"rev":1.0}"#);
-    for left in ["/api/docs", "/api/docs/spaced", "/api/docs/keys", "/api/docs/number", "/api/docs/none", "/api/docs/..%2Fdocs%2Fa", "/api/pages/a.b"] {
+    put("canvases/old.json", r#"{"id":"old","title":"O","updatedAt":"2026-03-01T10:00:00.000Z"}"#);
+    for left in ["/api/docs", "/api/docs/spaced", "/api/docs/keys", "/api/docs/number", "/api/docs/none", "/api/docs/..%2Fdocs%2Fa", "/api/pages/a.b", "/api/canvases", "/api/canvases/old"] {
         assert_eq!(get(at, left, &with).0, 503, "{left}");
     }
     assert_eq!(get(at, "/api/docs/a", &auth).0, 503, "no data folder");

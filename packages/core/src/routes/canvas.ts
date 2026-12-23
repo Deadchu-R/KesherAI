@@ -10,6 +10,7 @@ const fail = (reply: { code: (n: number) => { send: (b: unknown) => unknown } },
   const e = err as Error & { code?: number };
   return reply.code(typeof e.code === "number" && e.code >= 400 && e.code < 500 ? e.code : 500).send({ error: e.message });
 };
+import { sendFromKesherd, type KesherdRead } from "../kesherd-port.js";
 
 /**
  * Routes for canvases.
@@ -17,9 +18,10 @@ const fail = (reply: { code: (n: number) => { send: (b: unknown) => unknown } },
  * @param app - Fastify instance.
  * @param store - The canvases.
  * @param chatTitle - A chat's title (for a chat's new canvas), or undefined when there is no such chat.
+ * @param kesherd - With it, kesherd reads the files when it is on and answers (kesherd-port.ts).
  */
-export async function canvasRoutes(app: FastifyInstance, store: CanvasStore, chatTitle: (convId: string) => string | undefined): Promise<void> {
-  app.get("/api/canvases", async () => ({ canvases: await store.list() }));
+export async function canvasRoutes(app: FastifyInstance, store: CanvasStore, chatTitle: (convId: string) => string | undefined, kesherd?: KesherdRead): Promise<void> {
+  app.get("/api/canvases", async (req, reply) => (await sendFromKesherd(kesherd, req.url, reply)) ?? { canvases: await store.list() });
 
   app.post<{ Body: { title?: string } }>("/api/canvases", async (req) => store.create(String(req.body?.title ?? "Canvas")));
 
@@ -35,6 +37,8 @@ export async function canvasRoutes(app: FastifyInstance, store: CanvasStore, cha
   });
 
   app.get<{ Params: { id: string } }>("/api/canvases/:id", async (req, reply) => {
+    const read = await sendFromKesherd(kesherd, req.url, reply);
+    if (read) return read;
     try {
       return (await store.get(req.params.id)) ?? reply.code(404).send({ error: "No such canvas." });
     } catch (err) {

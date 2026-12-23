@@ -247,7 +247,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   if (services.geminiBatches) await geminiBatchRoutes(app, services.geminiBatches);
   // kesherd answers the read routes of the file-backed stores when it is on (docs/KESHERD.md, "A moved route").
   const kesherdRead: KesherdRead = (url) => askKesherdRoute(url, paths.root, { enabled: services.config.kesherd.enabled === true, target: kesherdTarget(services.config.kesherd, process.env), ...(services.kesherd ? { link: services.kesherd } : {}) });
-  await canvasRoutes(app, canvases, (convId) => library.summary(convId)?.title);
+  await canvasRoutes(app, canvases, (convId) => library.summary(convId)?.title, kesherdRead);
   await deckRoutes(app, deckStoreFor(join(paths.root, "decks")), kesherdRead);
   {
     // The older "Pages" join the documents (one place for documents); their files stay.
