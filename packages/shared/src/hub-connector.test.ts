@@ -244,3 +244,8 @@ test("r-20261218-40: tasks takes a page (2-100), add takes urgent only as true",
   assert.equal(parseConnectorQuery({ queryId: "q", op: "add", title: "T", urgent: "yes" })?.urgent, undefined);
   assert.equal(parseConnectorQuery({ queryId: "q", op: "add", kind: "code", title: "T", urgent: true })?.urgent, true);
 });
+
+test("a long answer text is not cut to 300 characters and keeps its lines", () => {
+  const text = `${"a".repeat(900)}\nBy tomorrow 09:00: 3 agents.`;
+  assert.equal(parseConnectorAnswer({ queryId: "q1", ok: true, text, at: 1 })?.text, text);
+});

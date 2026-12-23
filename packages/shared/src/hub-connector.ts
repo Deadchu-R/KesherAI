@@ -166,6 +166,8 @@ export const CONNECTOR_LIMITS = {
   titleChars: 120,
   /** The plain answer, in characters, before it is sealed. */
   answerChars: 10_000,
+  /** The words Claude reads with an answer (task lists, category times, the deadline): kept with their lines. */
+  textChars: 6000,
   /** How long the hub waits for the PC's answer to one try (a try that fails is made once more: see `retryBackoffMs`). */
   waitMs: 8_000,
   /** The pause before the hub's one retry of a try that got no answer, or a "busy:" answer (ms; shortened for short waits). */
@@ -927,7 +929,8 @@ export function parseConnectorAnswer(x: unknown): ConnectorAnswer | null {
   if (!x || typeof x !== "object") return null;
   const a = x as Record<string, unknown>;
   if (typeof a.queryId !== "string" || !ID.test(a.queryId)) return null;
-  const out: ConnectorAnswer = { queryId: a.queryId, ok: a.ok === true, ...optStr("text", a.text, 300), at: num(a.at) ?? 0 };
+  const text = typeof a.text === "string" ? a.text.replace(/\p{Cc}/gu, (c) => (c === "\n" || c === "\t" ? c : " ")).slice(0, CONNECTOR_LIMITS.textChars).trim() : "";
+  const out: ConnectorAnswer = { queryId: a.queryId, ok: a.ok === true, ...(text ? { text } : {}), at: num(a.at) ?? 0 };
   if (Array.isArray(a.tasks)) out.tasks = a.tasks.slice(0, CONNECTOR_LIMITS.tasks).map(cleanRow).filter((r): r is ConnectorTaskRow => !!r);
   if (a.task && typeof a.task === "object") {
     const t = a.task as Record<string, unknown>;
