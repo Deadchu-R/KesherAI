@@ -1,21 +1,45 @@
-//! The history in `history.db`, as `SqliteHistoryStore` of packages/core/src/history-db.ts reads it: the same SQL, the
+//! The history in `history.db`, as `SqliteHistoryStore` of packages/core/src/history-db.ts reads and writes it: the same SQL, the
 //! same page rules and the same passage around searched words. Library only (no endpoint). Change both sides together.
 //!
 //! An `Err` means "leave it to the TypeScript": no file, a file from before the change feed (the app gives its rows
 //! numbers when it opens it), or a row that cannot be read.
 //!
-//! Where it differs: a passage never ends in half an emoji.
+//! Where it differs: a passage never ends in half an emoji; each write takes its change number inside one transaction,
+//! from the file, while the TypeScript counts in memory. So one of the two writes a given file, never both.
 
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use rusqlite::{params, params_from_iter, Connection, OpenFlags, OptionalExtension, Row};
+use rusqlite::{params, params_from_iter, Connection, OpenFlags, OptionalExtension, Row, TransactionBehavior};
 
 use crate::json::{Value, Wire};
 use crate::store::api::{HistoryChange, HistoryChangesPage, HistoryChangesQuery, HistoryItem, HistoryKind, HistoryQuery, HistoryStore, HistorySummary};
 
 const SNIPPET: usize = 160;
+
+/// The TypeScript's `SCHEMA`, byte for byte (SQLite keeps the text of each statement).
+const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS history (
+  kind TEXT NOT NULL,
+  id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  saved_at INTEGER NOT NULL,
+  text TEXT NOT NULL,
+  meta TEXT,
+  PRIMARY KEY (kind, id)
+);
+CREATE INDEX IF NOT EXISTS history_updated ON history (updated_at DESC);
+CREATE INDEX IF NOT EXISTS history_kind_updated ON history (kind, updated_at DESC);
+CREATE TABLE IF NOT EXISTS history_deleted (
+  kind TEXT NOT NULL,
+  id TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  PRIMARY KEY (kind, id)
+);
+CREATE INDEX IF NOT EXISTS history_deleted_seq ON history_deleted (seq);";
+
+const TOP_SEQ: &str = "SELECT max(s) AS s FROM (SELECT max(seq) AS s FROM history UNION ALL SELECT max(seq) FROM history_deleted)";
 
 fn text_of(e: rusqlite::Error) -> String {
     format!("history.db: {e}")
@@ -75,6 +99,33 @@ pub struct SqliteHistory {
 }
 
 impl SqliteHistory {
+    /// Opens (or makes) a `history.db` for writing, as the TypeScript does when it starts: the tables, the `seq` column,
+    /// and numbers for rows from before the change feed, in the order they changed.
+    pub fn open(file: &Path) -> Result<Self, String> {
+        let mut db = Connection::open(file).map_err(text_of)?;
+        db.busy_timeout(Duration::from_secs(5)).map_err(text_of)?;
+        // `:memory:` and some file systems keep their own journal mode.
+        let _ = db.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()));
+        let step = db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(text_of)?;
+        step.execute_batch(SCHEMA).map_err(text_of)?;
+        let has_seq: bool = step.query_row("SELECT EXISTS (SELECT 1 FROM pragma_table_info('history') WHERE name = 'seq')", [], |r| r.get(0)).map_err(text_of)?;
+        if !has_seq {
+            step.execute_batch("ALTER TABLE history ADD COLUMN seq INTEGER").map_err(text_of)?;
+        }
+        step.execute_batch("CREATE INDEX IF NOT EXISTS history_seq ON history (seq)").map_err(text_of)?;
+        let mut seq = top_seq(&step)?;
+        {
+            let mut legacy = step.prepare("SELECT kind, id FROM history WHERE seq IS NULL ORDER BY updated_at, kind, id").map_err(text_of)?;
+            let keys = legacy.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).map_err(text_of)?.collect::<rusqlite::Result<Vec<_>>>().map_err(text_of)?;
+            for (kind, id) in keys {
+                seq += 1;
+                step.execute("UPDATE history SET seq = ? WHERE kind = ? AND id = ?", params![seq, kind, id]).map_err(text_of)?;
+            }
+        }
+        step.commit().map_err(text_of)?;
+        Ok(SqliteHistory { db })
+    }
+
     /// Opens a `history.db` for reading only.
     pub fn open_read(file: &Path) -> Result<Self, String> {
         let db = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX).map_err(text_of)?;
@@ -87,11 +138,11 @@ impl SqliteHistory {
         Ok(SqliteHistory { db })
     }
 
-    /// The newest change number.
-    fn last(&self) -> Result<i64, String> {
-        let sql = "SELECT max(s) AS s FROM (SELECT max(seq) AS s FROM history UNION ALL SELECT max(seq) FROM history_deleted)";
-        self.db.query_row(sql, [], |r| r.get::<_, Option<i64>>(0)).map(Option::unwrap_or_default).map_err(text_of)
-    }
+}
+
+/// The newest change number.
+fn top_seq(db: &Connection) -> Result<i64, String> {
+    db.query_row(TOP_SEQ, [], |r| r.get::<_, Option<i64>>(0)).map(Option::unwrap_or_default).map_err(text_of)
 }
 
 /// The head of a change before its text is read.
@@ -104,12 +155,33 @@ struct Head {
 }
 
 impl HistoryStore for SqliteHistory {
-    fn put(&mut self, _item: HistoryItem) -> Result<(), String> {
-        Err("history.db: open for reading only".to_string())
+    fn put(&mut self, item: HistoryItem) -> Result<(), String> {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
+        // `item.meta ? … : null`
+        let meta = item.meta.as_ref().filter(|m| !matches!(m, Value::Null | Value::Bool(false))).map(Value::write);
+        let write = self.db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(text_of)?;
+        let seq = top_seq(&write)? + 1;
+        let kind = item.kind.as_str();
+        write
+            .execute(
+                "INSERT OR REPLACE INTO history (kind, id, title, updated_at, saved_at, text, meta, seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                params![kind, item.id, item.title, item.updated_at, now, item.text, meta, seq],
+            )
+            .map_err(text_of)?;
+        write.execute("DELETE FROM history_deleted WHERE kind = ? AND id = ?", params![kind, item.id]).map_err(text_of)?;
+        write.commit().map_err(text_of)
     }
 
-    fn remove(&mut self, _kind: HistoryKind, _id: &str) -> Result<(), String> {
-        Err("history.db: open for reading only".to_string())
+    fn remove(&mut self, kind: HistoryKind, id: &str) -> Result<(), String> {
+        let write = self.db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(text_of)?;
+        // The number is read before the row goes: it may be the newest.
+        let seq = top_seq(&write)? + 1;
+        let gone = write.execute("DELETE FROM history WHERE kind = ? AND id = ?", [kind.as_str(), id]).map_err(text_of)?;
+        // Only a row that was there leaves a tombstone.
+        if gone > 0 {
+            write.execute("INSERT OR REPLACE INTO history_deleted (kind, id, seq) VALUES (?, ?, ?)", params![kind.as_str(), id, seq]).map_err(text_of)?;
+        }
+        write.commit().map_err(text_of)
     }
 
     fn get(&self, kind: HistoryKind, id: &str) -> Result<Option<HistoryItem>, String> {
@@ -207,7 +279,7 @@ impl HistoryStore for SqliteHistory {
                 changes.push(change(None, Some(item)));
             }
         }
-        Ok(HistoryChangesPage { changes, next: next as f64, more, last: self.last()? as f64 })
+        Ok(HistoryChangesPage { changes, next: next as f64, more, last: top_seq(&self.db)? as f64 })
     }
 }
 

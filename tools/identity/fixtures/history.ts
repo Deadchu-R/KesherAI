@@ -43,4 +43,13 @@ for (const query of [{}, { kind: "chat" }, { limit: 2 }, { before: at(4) }, { q:
   cases.push({ op: "list", query, out: await store.list(query) });
 for (const query of [{}, { since: 3 }, { since: 4, limit: 2 }, { since: 3, maxBytes: 65_536 }, { since: 999 }]) cases.push({ op: "changes", query, out: await store.changes(query) });
 for (const kind of ["chat", "task", "research"] as const) cases.push({ op: "stamps", kind, out: Object.fromEntries([...(await store.stamps(kind))].sort()) });
+const statements = (of: DatabaseSync) => (of.prepare("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name").all() as Array<{ sql: string }>).map((r) => r.sql);
+cases.push({ schema: statements(db) });
+// A file from before the change feed: its rows get numbers when the store opens it.
+const old = new DatabaseSync(":memory:");
+old.exec("CREATE TABLE history (kind TEXT NOT NULL, id TEXT NOT NULL, title TEXT NOT NULL, updated_at TEXT NOT NULL, saved_at INTEGER NOT NULL, text TEXT NOT NULL, meta TEXT, PRIMARY KEY (kind, id))");
+const legacy = [["task", "b", at(2)], ["chat", "z", at(1)], ["chat", "a", at(2)]];
+for (const [kind, id, when] of legacy) old.prepare("INSERT INTO history VALUES (?, ?, 'T', ?, 0, '', NULL)").run(kind!, id!, when!);
+new SqliteHistoryStore(old);
+cases.push({ legacy, out: old.prepare("SELECT kind, id, seq FROM history ORDER BY seq").all().map((r) => Object.values(r as object)) });
 writeGolden("history", JSON.parse(JSON.stringify(cases).replaceAll(BIG, "<big>")) as unknown[]);
