@@ -19,6 +19,8 @@ import { LinkWatch } from "./link-watch.js";
 import { beaconPost, LinkBeaconPoster } from "./link-beacon-post.js";
 import { LipSync } from "./lipsync.js";
 import { basename, join } from "node:path";
+import { loadEtaMemory } from "./task-eta.js";
+import { inboxEta } from "./hub-connector.js";
 import type { SessionsUsage } from "./claude-sessions-usage.js";
 import { kesherdTarget } from "./kesherd-probe.js";
 import { readSessionsUsageFast } from "./kesherd-sessions.js";
@@ -289,6 +291,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   registry.add({ id: FREE_POOL_PROVIDER, type: "free-cloud-pool", name: "Free cloud helpers", location: "cloud" });
   // The built-in image engine (stable-diffusion.cpp), shown as the "sdcpp" connection.
   const coach = new Coach(paths.root);
+  // The estimate-against-actual correction of the time estimates survives a restart.
+  loadEtaMemory(join(paths.root, "eta-memory.json"));
   const memory = new MemoryStore(join(paths.root, "memory.json"));
   // Stops conversations through a late-bound reference: the manager is created below.
   let stopConversation: (id: string) => void = () => undefined;
@@ -1692,9 +1696,14 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     // At most 5 s for the work list (a git read); after that the last read serves.
     ...(taskInbox
       ? {
+          timeLeft: async () => {
+            const st = await taskInbox.state(false);
+            const modes = (await geminiReader.researchModes().catch(() => undefined)) ?? [];
+            return inboxEta(st.tasks, Math.floor(Date.now() / 60_000) * 60_000, modes, taskInbox.workItems.now(), { ...(st.claude?.quota ? { quota: st.claude.quota } : {}), ...(st.claude?.cost ? { measuring: st.claude.cost } : {}), ...(st.settings.claude ? { ceilings: { fiveHourMax: st.settings.claude.fiveHourMax, weekMax: st.settings.claude.weekMax } } : {}) });
+          },
           planClaude: async () => {
             const st = await taskInbox.state(false);
-            return { ...(st.claude?.quota ? { quota: st.claude.quota } : {}), ...(st.settings.claude ? { ceilings: { fiveHourMax: st.settings.claude.fiveHourMax, weekMax: st.settings.claude.weekMax } } : {}) };
+            return { ...(st.claude?.quota ? { quota: st.claude.quota } : {}), ...(st.claude?.cost ? { measuring: st.claude.cost } : {}), ...(st.settings.claude ? { ceilings: { fiveHourMax: st.settings.claude.fiveHourMax, weekMax: st.settings.claude.weekMax } } : {}) };
           },
         }
       : {}),
@@ -1963,6 +1972,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // The Claude plan's usage (Roee 27.11): checked every 30 minutes when Claude Code is installed and signed in.
   const claudeUsage = new ClaudeUsageWatch({ root: paths.root, log: (l) => app.log.info(l) });
   claudeUsage.start();
+  // Readings and Claude run times, kept for the measured quota cost per agent-hour (the deadline planner).
+  const quotaRecord = setInterval(() => void taskInbox?.recordClaudeQuota().catch(() => undefined), 5 * 60_000);
+  quotaRecord.unref();
   // Anthropic usage telemetry (r-20261203-35/62): every answer, preflight and prompt-cache keep-alive becomes a row
   // in telemetry.db (TelemetryDb.cacheKeepAlive reads the keep-alive measurement); 30 days are kept.
   // Loaded on demand: `node:sqlite` needs Node 22.13+, and the desktop app's Electron 33 runs Node 20, where a static
@@ -1990,7 +2002,10 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     services.nightLeadWatchdog?.stop();
     services.nightSelfCheck?.stop();
   });
-  app.addHook("onClose", async () => claudeUsage.stop());
+  app.addHook("onClose", async () => {
+    clearInterval(quotaRecord);
+    claudeUsage.stop();
+  });
   app.addHook("onClose", async () => pcAlive.stop());
   app.addHook("onClose", async () => services.cpuModels?.stop());
   app.addHook("onClose", async () => dispatchEngine.stop());

@@ -15,6 +15,7 @@
  * offers pairing by code there instead, plus a button that opens the hub in the phone's own browser.
  */
 import { companionCard } from "./companion.js";
+import { timeLeftCards } from "./time-left.js";
 import { copyText } from "./clipboard.js";
 import { keyFingerprint } from "../../../packages/shared/src/hub-crypto.js";
 import { BUSY_RUN_TEXT } from "../../../packages/shared/src/task-inbox.js";
@@ -730,6 +731,7 @@ function tasksTab(): HTMLElement {
     waitingSection(waitingView),
     device.paired ? taskChatPanel({ device, render: () => render() }) : null,
     ...nowNextSections(workView),
+    ...timeLeftCards(device, () => render()),
     workTabs(workView, items),
     h("div", { class: "row wrap filters" }, h("span", { class: "grow" }), h("input", { class: "inp search", type: "search", placeholder: L("🔍 חיפוש", "🔍 Search"), "aria-label": L("חיפוש", "Search"), value: app.search, oninput: (e) => { app.search = (e.target as HTMLInputElement).value; renderSoon(); } })),
     h(

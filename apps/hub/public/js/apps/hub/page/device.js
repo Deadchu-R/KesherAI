@@ -126,6 +126,8 @@ export class HubDevice {
     boardActions = new Map();
     /** Each PC's providers and what is left of them (its newest sealed `quotas` snapshot, in memory; quotas.ts shows it). */
     quotas = new Map();
+    /** Each PC's last time-left snapshot (kept in memory only). */
+    timeLeft = new Map();
     /** Each PC's agents' work list (its newest sealed `claude_work` snapshot, in memory; claude-work.ts shows it). */
     claudeWork = new Map();
     /** Run / Cancel sent for a task (by task id): waiting for the PC's answer, then its answer (in memory only). */
@@ -903,6 +905,8 @@ export class HubDevice {
             return this.onBoard(env.from, body.items, body.doneTotal, body.rev, body.at);
         if (body.type === "quotas")
             return this.onQuotas(env.from, body.items, body.at);
+        if (body.type === "time_left")
+            return this.onTimeLeft(env.from, { rollup: body.rollup, ...(body.plan ? { plan: body.plan } : {}), at: body.at });
         if (body.type === "claude_work")
             return this.onClaudeWork(env.from, body.sessions, body.running ?? [], body.at);
         if (body.type === "taskchat_answer")
@@ -965,6 +969,13 @@ export class HubDevice {
         if (last && last.at > at)
             return;
         this.quotas.set(from, { items, at });
+        this.changed();
+    }
+    onTimeLeft(from, snap) {
+        const last = this.timeLeft.get(from);
+        if (last && last.at > snap.at)
+            return;
+        this.timeLeft.set(from, snap);
         this.changed();
     }
     /** A PC's board snapshot: replaces the last one (an older one that arrives late is ignored). */

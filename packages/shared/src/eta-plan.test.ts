@@ -37,7 +37,7 @@ test("without a measured cost no share is suggested", () => {
   const p = planDeadline({ items: items(2, "claude"), now, deadline: now + 6 * H, quota });
   assert.equal(p.quota?.fiveHour?.usableNowPct, 50);
   assert.equal(p.quota?.fiveHour?.suggestedPct, undefined);
-  assert.match(en(p), /not measured/);
+  assert.match(en(p), /Still measuring/);
   assert.match(en(planDeadline({ items: items(1, "claude"), now, deadline: now + 6 * H })), /no current quota reading/);
 });
 

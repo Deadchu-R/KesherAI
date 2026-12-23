@@ -18,7 +18,7 @@ test("the task list carries what a deadline is planned from, and the plan reads 
   assert.deepEqual(plan.fitIds, ["t1"]);
   assert.equal(plan.verdict, "met");
   assert.equal(planForDeadline(data, "soon-ish", [], now), undefined);
-  assert.match(deadlineText(data, "by tomorrow 9:00", [], now), /agents needed: 2.*was not measured.*Assumptions/);
+  assert.match(deadlineText(data, "by tomorrow 9:00", [], now), /agents needed: 2.*Still measuring.*Assumptions/);
 });
 
 test("the connector query keeps the deadline words", () => {

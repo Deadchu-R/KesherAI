@@ -5,6 +5,8 @@
  * without a measured quota cost per agent-hour no share is suggested, and the text says so.
  */
 import type { CategoryPlanItem } from "./work-estimate.js";
+import type { ClaudeCostMeasure } from "./quota-cost.js";
+import { QUOTA_COST_MIN } from "./quota-cost.js";
 import { CLAUDE_DEFAULTS, type ClaudeQuota, type ClaudeWindow } from "./claude-code.js";
 
 const MIN = 60_000;
@@ -45,6 +47,8 @@ export interface PlanInput {
   quota?: ClaudeQuota;
   /** Measured only; leave out what was not measured. */
   claudeCost?: ClaudeCost;
+  /** How far the measurement of that cost got (quota-cost.ts), for the "still measuring" line. */
+  measuring?: ClaudeCostMeasure;
   /** The percent of each window KesherAI stops at (the Claude settings). */
   ceilings?: { fiveHourMax: number; weekMax: number };
   /** Providers that spend the Claude subscription. */
@@ -301,9 +305,15 @@ export function planDeadline(input: PlanInput): DeadlinePlan {
       quota![name.key] = { leftPct: Math.round(w.left), usableNowPct: Math.round(w.usable), resetsAt: w.resetsAt, ...need };
       const left = { he: `נשארו ${Math.round(w.left)}% (עד תקרת העצירה ${Math.round(w.usable)}%), איפוס ${clock(w.resetsAt)}`, en: `${Math.round(w.left)}% left (${Math.round(w.usable)}% up to the stop limit), resets ${clock(w.resetsAt)}` };
       if (!cost) {
-        summary.push({ he: `${name.he}: ${left.he}. כמה מכסה עולה שעת סוכן לא נמדד, ולכן אין הצעה לחלק מהמכסה.`, en: `${name.en}: ${left.en}. The quota cost per agent-hour was not measured, so no share is suggested.` });
+        const m = input.measuring?.[name.key];
+        const got = m
+          ? { he: ` (עד עכשיו ${m.agentHours.toFixed(1)} מתוך ${QUOTA_COST_MIN.agentHours} שעות סוכן, ו-${Math.round(m.pct)} מתוך ${m.needPct} נקודות אחוז מכסה)`, en: ` (so far ${m.agentHours.toFixed(1)} of ${QUOTA_COST_MIN.agentHours} agent-hours and ${Math.round(m.pct)} of ${m.needPct} quota points)` }
+          : { he: "", en: "" };
+        summary.push({ he: `${name.he}: ${left.he}. עדיין מודדים כמה מכסה עולה שעת סוכן${got.he}, ולכן אין הצעה לחלק מהמכסה.`, en: `${name.en}: ${left.en}. Still measuring the quota cost per agent-hour${got.en}, so no share is suggested.` });
         return;
       }
+      const measured = input.measuring?.[name.key];
+      if (measured?.pctPerAgentHour !== undefined) assumptions.push({ he: `${name.he}: שעת סוכן עולה כ-${measured.pctPerAgentHour.toFixed(1)}% (נמדד מ-${measured.agentHours.toFixed(1)} שעות סוכן).`, en: `${name.en}: one agent-hour costs about ${measured.pctPerAgentHour.toFixed(1)}% (measured over ${measured.agentHours.toFixed(1)} agent-hours).` });
       summary.push({ he: `${name.he}: סביר להקצות עד ${need.suggestedPct}% (צפוי ${need.needPct}%, ב-90% ‏${need.needPct90}%). ${left.he}.`, en: `${name.en}: reasonable to spend up to ${need.suggestedPct}% (likely ${need.needPct}%, 90% ${need.needPct90}%). ${left.en}.` });
       if (need.suggestedPct! > w.usable) summary.push({ he: `${name.he}: החלק הזה כולל את מה שמתחדש באיפוס שלפני המועד.`, en: `${name.en}: this share includes what comes back at the reset before the deadline.` });
       if (need.needPct! > usable) summary.push({ he: `${name.he}: המכסה לא מספיקה עד המועד.`, en: `${name.en}: the quota is not enough before the deadline.` });
@@ -429,6 +439,8 @@ export interface PlanData {
   lanes: Record<string, number>;
   quota?: ClaudeQuota;
   ceilings?: { fiveHourMax: number; weekMax: number };
+  /** How far the cost per agent-hour was measured; its figures are what the share is worked out from. */
+  measuring?: ClaudeCostMeasure;
 }
 
 /**
@@ -444,7 +456,7 @@ export function planForDeadline(data: PlanData, text: string, categories: readon
   const parsed = parseDeadline(text, now);
   if (!parsed) return undefined;
   const items = categories.length ? data.items.filter((i) => categories.includes(i.category)) : data.items;
-  const plan = planDeadline({ items, deadline: parsed.at, now, lanes: (p) => data.lanes[p] ?? planLanes(p), ...(data.quota ? { quota: data.quota } : {}), ...(data.ceilings ? { ceilings: data.ceilings } : {}) });
+  const plan = planDeadline({ items, deadline: parsed.at, now, lanes: (p) => data.lanes[p] ?? planLanes(p), ...(data.quota ? { quota: data.quota } : {}), ...(data.ceilings ? { ceilings: data.ceilings } : {}), ...(data.measuring ? { measuring: data.measuring, claudeCost: claudeCostOf(data.measuring) } : {}) });
   const noTask = items.filter((i) => i.noTask).length;
   const extra: PlanText[] = [
     ...(parsed.assumption ? [parsed.assumption] : []),
@@ -452,6 +464,13 @@ export function planForDeadline(data: PlanData, text: string, categories: readon
     { he: "מה שמחכה לך (אישורים) לא נכלל.", en: "What waits for you (approvals) is not included." },
   ];
   return { ...plan, deadline: parsed.at, assumptions: [...extra, ...plan.assumptions] };
+}
+
+/** The measured figures as {@link planDeadline} takes them. */
+export function claudeCostOf(m: ClaudeCostMeasure): ClaudeCost {
+  const five = m.fiveHour.pctPerAgentHour;
+  const week = m.week.pctPerAgentHour;
+  return { ...(five !== undefined ? { fiveHourPctPerAgentHour: five } : {}), ...(week !== undefined ? { weekPctPerAgentHour: week } : {}) };
 }
 
 /** The plan as the `kesher_tasks` answer says it (English). */

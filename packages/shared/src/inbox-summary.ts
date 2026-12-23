@@ -106,6 +106,6 @@ export function safeInboxSummary(raw: unknown): InboxSummaryState {
     busy: { ...busy, free: busy.free !== false, reasons: Array.isArray(busy.reasons) ? busy.reasons.filter((r): r is string => typeof r === "string") : [] },
     runHere: s.runHere === true,
     tasks,
-    eta: isObj(s.eta) && isObj(s.eta.tasks) && Array.isArray(s.eta.categories) ? { tasks: s.eta.tasks, categories: s.eta.categories.filter(isObj), ...(isObj(s.eta.rollup) && Array.isArray(s.eta.rollup.categories) && isObj(s.eta.rollup.total) && isObj(s.eta.rollup.pace) ? { rollup: s.eta.rollup } : {}) } : undefined,
+    eta: isObj(s.eta) && isObj(s.eta.tasks) && Array.isArray(s.eta.categories) ? { tasks: s.eta.tasks, categories: s.eta.categories.filter(isObj), ...(isObj(s.eta.rollup) && Array.isArray(s.eta.rollup.categories) && isObj(s.eta.rollup.total) && isObj(s.eta.rollup.pace) ? { rollup: s.eta.rollup } : {}), ...(isObj(s.eta.plan) && Array.isArray(s.eta.plan.items) && isObj(s.eta.plan.lanes) ? { plan: s.eta.plan } : {}) } : undefined,
   } as unknown as InboxSummaryState;
 }

@@ -16,6 +16,7 @@ import { fetchFreeUsage } from "../openrouter-free.js";
 import { AcpAgent } from "../acp.js";
 import { agyPath } from "../agy-path.js";
 import { checkClaude, claudeArgs, claudeEnv, claudeOnce, fileExists, findClaude, mergeClaudeLimit, readClaudeQuota, runClaude, writeClaudeSettings } from "../claude-exec.js";
+import { quotaCostRecorder } from "../claude-quota-cost.js";
 import { checkCodex, codexArgs, codexAskArgs, codexEnv, findCodex, runCodex } from "../codex-exec.js";
 import type { KesherConfig } from "../config.js";
 import { modelTurnFor, withFilter, type ConversationManager } from "../conversations.js";
@@ -348,6 +349,7 @@ export function claudeCode(p: { root: string }): NonNullable<TaskInboxDeps["clau
       return c ? checkClaude(claudeOnce(c, claudeEnv(process.env))) : { installed: false };
     },
     quota: () => readClaudeQuota(quotaFile),
+    observe: quotaCostRecorder(join(dir, "quota-history.json")),
     run: async (o) => {
       const c = cli();
       if (!c) throw new Error("Claude Code is not installed on this PC.");
