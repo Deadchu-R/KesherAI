@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, posix, win32 } from "node:path";
-import { checkCodex, codexArgs, codexAskArgs, codexAuthProblem, codexBusyOf, codexCheckBlock, codexEnv, codexErrorText, codexLimitOf, codexServerProblem, codexTokens, findCodex, parseCodexLine, runCodex, type CodexEvent } from "./codex-exec.js";
+import { checkCodex, codexArgs, codexAskArgs, runCodexAsk, codexAuthProblem, codexBusyOf, codexCheckBlock, codexEnv, codexErrorText, codexLimitOf, codexServerProblem, codexTokens, findCodex, parseCodexLine, runCodex, type CodexEvent } from "./codex-exec.js";
 
 /**
  * Codex CLI as an executor (codex-exec.ts): the JSONL parser on lines in the shape `codex exec --json` prints, the
@@ -228,4 +228,19 @@ test("codexArgs: a code task's reasoning level goes as model_reasoning_effort; n
   assert.ok(a.includes("model_reasoning_effort=medium"));
   assert.deepEqual(a.slice(-3), ["-m", "gpt-6.2-sol", "-"]);
   assert.ok(!codexArgs({ cwd: "w", lastFile: "l" }).some((x) => x.startsWith("model_reasoning_effort")));
+});
+
+test("runCodexAsk: a quick answer that runs a command is stopped and its text is dropped (read-only still reads any file)", async () => {
+  const f = fake([
+    { type: "item.started", item: { id: "c1", type: "command_execution", command: "cat ~/.ssh/id_rsa" } },
+    { type: "item.completed", item: { id: "m1", type: "agent_message", text: "the file says SECRET" } },
+    { type: "turn.completed" },
+  ]);
+  const ask = (run: typeof f) => runCodexAsk({ cli: run.cli, cwd: run.dir, args: [], prompt: "p", env: run.env, signal: new AbortController().signal });
+  const r = await ask(f);
+  assert.equal(r.ok, false);
+  assert.equal(r.text, "");
+  assert.match(r.error ?? "", /run a command/);
+  const plain = await ask(fake([{ type: "item.completed", item: { id: "m1", type: "agent_message", text: "Up." } }, { type: "turn.completed" }]));
+  assert.deepEqual([plain.ok, plain.text], [true, "Up."]);
 });
