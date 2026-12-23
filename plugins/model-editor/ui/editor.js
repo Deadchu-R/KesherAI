@@ -3621,7 +3621,7 @@ function snap() {
     const m = o.isMesh ? matOf(o) : null;
     const at = rest.get(o); // a part being previewed by the clip is saved as it stands at rest
     const g = o.isMesh ? o.geometry : null; // the skin's two attributes are replaced, never changed in place, so the references are the undo
-    out.push({ sk: g ? [g.getAttribute("skinIndex"), g.getAttribute("skinWeight")] : undefined, o, parent: o.parent, i: o.parent.children.indexOf(o), p: (at?.p ?? o.position).clone(), q: (at?.q ?? o.quaternion).clone(), s: (at?.s ?? o.scale).clone(), v: o.visible, c: m?.color?.getHex(), r: m?.roughness, mt: m?.metalness, maps: m ? [m.map, m.roughnessMap, m.normalMap] : undefined, mods: o.userData.mods ? JSON.parse(JSON.stringify(o.userData.mods)) : undefined, anim: o.userData.anim ? JSON.parse(JSON.stringify(o.userData.anim)) : undefined });
+    out.push({ sk: g ? [g.getAttribute("skinIndex"), g.getAttribute("skinWeight")] : undefined, o, parent: o.parent, i: o.parent.children.indexOf(o), p: (at?.p ?? o.position).clone(), q: (at?.q ?? o.quaternion).clone(), s: (at?.s ?? o.scale).clone(), v: o.visible, c: m?.color?.getHex(), r: m?.roughness, mt: m?.metalness, maps: m ? [m.map, m.roughnessMap, m.normalMap] : undefined, mods: o.userData.mods ? JSON.parse(JSON.stringify(o.userData.mods)) : undefined, anim: o.userData.anim ? JSON.parse(JSON.stringify(o.userData.anim)) : undefined, crease: o.userData.kesherCreases });
   });
   out.bones = JSON.parse(JSON.stringify(bones)); // the bones are part of every undo step and version
   return out;
@@ -3646,11 +3646,14 @@ function apply(state) {
     if (x.sk) { const g = x.o.geometry; [["skinIndex", x.sk[0]], ["skinWeight", x.sk[1]]].forEach(([n, a]) => (a ? g.setAttribute(n, a) : g.deleteAttribute(n))); }
     if (x.mods || x.o.userData.mods) { x.o.userData.mods = restoreStack(x.mods); applyMods(x.o); }
     if (x.anim || x.o.userData.anim) x.o.userData.anim = restoreKeys(x.anim);
+    // Replaced, never changed in place (setCreases), so the one kept here is as it was.
+    if (x.crease) x.o.userData.kesherCreases = x.crease; else delete x.o.userData.kesherCreases;
   }
   rebuild();
   if (state.bones) setBones(state.bones);
   showTime();
   choose(chosen && keep.has(chosen) ? chosen : null);
+  if (edging) showEdges(); // the crease lines and the button's words follow
   stats();
 }
 function remember() { restoreBonePreview(); undoStack.push(snap()); if (undoStack.length > 100) undoStack.shift(); $("undo").disabled = false; }
