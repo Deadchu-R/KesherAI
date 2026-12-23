@@ -1,18 +1,26 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { unzipSync } from "fflate";
+import { packExtension } from "./routes/browser.js";
 
 const root = join(import.meta.dirname, "../../..");
 interface Req { url: string; init: { method?: string; headers: Record<string, string>; body?: unknown } }
 interface StorePublish {
+  FIREFOX_ID: string;
+  amoJwt(issuer: string, secret: string, now: number, jti: string): string;
   edgeRequests(c: object): { upload(z: Uint8Array): Req; publish(n: string): Req; uploadStatus(o: string): Req };
+  amoRequests(c: object): { upload(z: Uint8Array): Req; createVersion(u: string): Req };
   publishEdge(c: object, z: Uint8Array, o: object): Promise<void>;
+  publishFirefox(c: object, z: Uint8Array, o: object): Promise<void>;
 }
 const store = (await import(pathToFileURL(join(root, "scripts/store-publish.mjs")).href)) as StorePublish;
 const zip = new Uint8Array([80, 75, 3, 4]);
 const edge = { productId: "prod-1", clientId: "client-1", apiKey: "key-1" };
+const amo = { issuer: "user:1:2", secret: "s3cret" };
 
 /** A fake store: answers in order, remembers what was asked. */
 function fake(answers: Array<{ status?: number; body?: object; location?: string }>) {
@@ -46,9 +54,42 @@ test("Edge publishing: upload, wait, publish, wait; a refusal stops it", async (
   assert.equal(bad.seen.length, 2, "nothing is published after a failed upload");
 });
 
-test("the workflow skips the store without its secrets", () => {
+test("the AMO token is HS256, short-lived and one-use", () => {
+  const [head, body, sig] = store.amoJwt("iss", "sec", 1000, "id-1").split(".") as [string, string, string];
+  assert.deepEqual(JSON.parse(Buffer.from(head, "base64url").toString()), { alg: "HS256", typ: "JWT" });
+  assert.deepEqual(JSON.parse(Buffer.from(body, "base64url").toString()), { iss: "iss", jti: "id-1", iat: 1000, exp: 1060 });
+  assert.equal(sig, createHmac("sha256", "sec").update(`${head}.${body}`).digest("base64url"));
+});
+
+test("AMO requests: a listed upload, then a new version of this add-on", async () => {
+  const r = store.amoRequests(amo);
+  const up = r.upload(zip);
+  assert.equal(up.url, "https://addons.mozilla.org/api/v5/addons/upload/");
+  assert.match(up.init.headers.Authorization!, /^JWT [\w-]+\.[\w-]+\.[\w-]+$/);
+  const form = up.init.body as FormData;
+  assert.equal(form.get("channel"), "listed");
+  assert.equal((form.get("upload") as Blob).size, zip.length);
+  const v = r.createVersion("u-1");
+  assert.equal(v.url, `https://addons.mozilla.org/api/v5/addons/addon/${encodeURIComponent(store.FIREFOX_ID)}/versions/`);
+  assert.equal(v.init.body, '{"upload":"u-1"}');
+
+  const ok = fake([{ status: 201, body: { uuid: "u-1" } }, { body: { processed: false } }, { body: { processed: true, valid: true } }, { status: 201 }]);
+  await store.publishFirefox(amo, zip, ok.opts);
+  assert.equal(ok.seen.length, 4);
+  const bad = fake([{ status: 201, body: { uuid: "u-1" } }, { body: { processed: true, valid: false } }]);
+  await assert.rejects(store.publishFirefox(amo, zip, bad.opts), /validation failed/);
+  await assert.rejects(store.publishFirefox(amo, zip, fake([{ status: 401 }]).opts), /401/);
+});
+
+test("the add-on id is the one in the packed Firefox manifest", async () => {
+  const files = unzipSync(await packExtension(join(root, "apps/browser-extension"), "firefox"));
+  const manifest = JSON.parse(Buffer.from(files["manifest.json"]!).toString("utf8"));
+  assert.equal(manifest.browser_specific_settings.gecko.id, store.FIREFOX_ID);
+});
+
+test("the workflow skips each store without its secrets", () => {
   const yml = readFileSync(join(root, ".github/workflows/extension-store.yml"), "utf8");
-  for (const [job, secret] of [["edge", "EDGE_API_KEY"]] as const) {
+  for (const [job, secret] of [["edge", "EDGE_API_KEY"], ["firefox", "AMO_JWT_SECRET"]] as const) {
     const block = yml.slice(yml.indexOf(`\n  ${job}:\n`)).split(/\n  \w+:\n/)[1]!;
     assert.ok(block.includes(`secrets.${secret} != ''`), `${job}: HAS_KEY looks at ${secret}`);
     for (const step of block.split("\n      - ").slice(1)) {
