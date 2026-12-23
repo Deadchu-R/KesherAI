@@ -425,7 +425,8 @@ built or was not checked. "Built" means the Rust library is in `kesher-core`; mo
 starting programs, downloads and sending with keys often stays in TypeScript. Part built, and what is left:
 
 - K105: the leak guard itself (the handoff notes take it from the caller) and the Codex gates (sensitivity words).
-- K129, K133: the parts that run programs, download or ask the running engine.
+- K129: running the heavy jobs (their worker is TypeScript), the processes and card readers, heavy-route's requests to the other computer.
+- K133: downloads.
 - K130: the downloads. K131: the whisper server, the cloud word list and the downloads (Kokoro stays in the app).
 - K136: the download job list (waits for K126).
 - K137: Unity's saved graph copies, offline change queue and sync, status, installs, the live window.

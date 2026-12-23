@@ -1,5 +1,5 @@
 /** Golden fixtures of heavy-app.ts and heavy-route.ts for tests/engine_heavy.rs (K129). Made up. */
-import { HeavyAppDetector, heavyReasons, programKey, resolveThresholds, type HeavySnapshot, type ProgramRule } from "../../../packages/core/src/heavy-app.js";
+import { gameLogLine, mergeLightSettings, migrateGameMode, parseGpuCounters, HeavyAppDetector, heavyReasons, programKey, resolveThresholds, type HeavySnapshot, type ProgramRule } from "../../../packages/core/src/heavy-app.js";
 import { choiceNote, forwardInput, heavyRefusal, mayRunHere, whyNotHere } from "../../../packages/core/src/heavy-route.js";
 import { writeGolden } from "../golden.mjs";
 
@@ -42,4 +42,21 @@ for (const he of [true, false]) {
   }
 }
 for (const input of [{ prompt: "x", download: true, "bad key": 1, n: 2.5, ok: false, list: [1], o: {}, nil: null, long: "y".repeat(10_005) }, Object.fromEntries(Array.from({ length: 35 }, (_, i) => [`k${i}`, i]))]) add("forward", { input }, forwardInput(input));
+const full = { enabled: true, unloadGpu: true, keepCpuPool: true, pauseInbox: false, reloadWhenDone: false, programs: { a: "light" } };
+for (const saved of [full, { ...full, keepCpuPool: false }, { ...full, chatOnCpu: true }, { v: 2, chatOnCpu: true }, { v: 2 }, { v: 3, chatOnCpu: true }, { v: 1, chatOnCpu: true }]) {
+  const s = structuredClone(saved) as never;
+  const changed = migrateGameMode(s);
+  add("migrate", { saved }, { changed, saved: s });
+}
+const current = { enabled: true, releaseMinutes: 3, programs: { old: "ignore" }, thresholds: { vramMb: 700 } };
+const bodies: unknown[] = [null, {}, { enabled: false, chatOnCpu: true, stopRuns: "no" }, { releaseMinutes: "7" }, { releaseMinutes: 99 }, { releaseMinutes: 0 }, { releaseMinutes: null }, { releaseMinutes: true }, { releaseMinutes: 2.5 }, { thresholds: { gpuPct: 200, cpuSeconds: 1.5, ramGb: "3", cpuOn: true, ramOn: 1 } }, { thresholds: [] }, { fullscreenOff: ["linux", "windows", "beos", "linux"] }, { programs: { "C:\\x\\Game.EXE": "light", game: "ignore", "": "light", bad: "maybe" } }, { programs: [] }];
+for (const body of bodies) add("merge", { current, body }, mergeLightSettings(current as never, body));
+const names = new Map([[12, "game.exe"]]);
+const counters = [
+  { mem: ["pid_12_luid_0\t1048576", "pid_13_x\t5242880", "nope\t1", "pid_12_b\tbad"], util: ["pid_12_engtype_3D\t10.5", "pid_12_engtype_Copy\t50", "PID_14_ENGTYPE_3d\t3", "pid_13_engtype_3D\t"] },
+  { mem: [], util: [] },
+];
+for (const c of counters) add("counters", c, parseGpuCounters(c.mem, c.util, names));
+for (const why of [[], [{ app: "GTA6", kind: "gpu", value: 85, vramMb: 9000.4 }], [{ app: "x", kind: "game" }], [{ app: "y", kind: "gpu" }]])
+  for (const [unloaded, unloadOn] of [[[], true], [["chat model", "vision"], true], [[], false]] as Array<[string[], boolean]>) add("logLine", { why, unloaded, unloadOn }, gameLogLine(why as never, unloaded, unloadOn));
 writeGolden("engine-heavy", cases);

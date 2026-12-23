@@ -1,6 +1,7 @@
 //! The program watch (K129): which programs are heavy and why, and the detector with its hysteresis, as
 //! packages/core/src/heavy-app.ts has them: change them together. `tests/engine_heavy.rs` replays what the TypeScript
-//! writes. Reading the processes and the card, the light profile itself and the settings merge are not ported.
+//! writes. The settings merge and the counters' reading are here; running the readers of the processes and the card
+//! and the light profile itself are not ported.
 
 use std::collections::HashMap;
 
@@ -223,4 +224,140 @@ impl Detector {
     pub fn reset(&mut self) -> bool {
         std::mem::take(self).heavy
     }
+}
+
+fn set(fields: &mut Vec<(String, Value)>, key: &str, value: Value) {
+    match fields.iter_mut().find(|f| f.0 == key) {
+        Some(f) => f.1 = value,
+        None => fields.push((key.to_string(), value)),
+    }
+}
+
+fn members(v: Option<&Value>) -> Vec<(String, Value)> {
+    match v {
+        Some(Value::Obj(fields)) => fields.clone(),
+        _ => Vec::new(),
+    }
+}
+
+/// Moves saved settings to the full game mode when they still equal the old defaults; whether they changed.
+pub fn migrate_game_mode(saved: &mut Value) -> bool {
+    let Value::Obj(fields) = saved else { return false };
+    let get = |fields: &[(String, Value)], k: &str| fields.iter().find(|f| f.0 == k).map(|f| f.1.clone());
+    let version = get(fields, "v").and_then(|v| v.as_f64());
+    if version.is_some_and(|v| v >= 3.0) {
+        return false;
+    }
+    if version != Some(2.0) {
+        let old = [("enabled", true), ("unloadGpu", true), ("keepCpuPool", true), ("pauseInbox", false), ("reloadWhenDone", false)];
+        if old.iter().all(|(k, v)| get(fields, k) == Some(Value::Bool(*v))) {
+            for (k, v) in [("keepCpuPool", false), ("pauseInbox", true), ("reloadWhenDone", true)] {
+                set(fields, k, Value::Bool(v));
+            }
+        }
+        set(fields, "v", Value::number(3.0));
+    }
+    if get(fields, "chatOnCpu") == Some(Value::Bool(true)) {
+        set(fields, "chatOnCpu", Value::Bool(false));
+    }
+    set(fields, "v", Value::number(3.0));
+    true
+}
+
+/// The settings with what the page sent (`body`) merged in; anything of the wrong shape is left as it was.
+pub fn merge_settings(current: &Value, body: &Value) -> Value {
+    let mut out = members(Some(current));
+    let programs = members(current.get("programs"));
+    set(&mut out, "programs", Value::Obj(programs));
+    for k in ["enabled", "unloadGpu", "keepCpuPool", "pauseInbox", "reloadWhenDone", "chatOnCpu", "stopRuns"] {
+        if let Some(v @ Value::Bool(_)) = body.get(k) {
+            set(&mut out, k, v.clone());
+        }
+    }
+    if let Some(v) = body.get("releaseMinutes") {
+        let n = match v {
+            Value::Bool(b) => f64::from(u8::from(*b)),
+            Value::Str(s) => s.trim_matches(js_space).parse().unwrap_or(0.0),
+            other => other.as_f64().unwrap_or(0.0),
+        };
+        let n = (n + 0.5).floor();
+        set(&mut out, "releaseMinutes", Value::number(if n.is_finite() && n >= 1.0 { n.min(30.0) } else { 3.0 }));
+    }
+    if let Some(sent @ Value::Obj(_)) = body.get("thresholds") {
+        let mut next = members(current.get("thresholds"));
+        for (k, low, high) in [("vramMb", 0.0, 262_144.0), ("gpuPct", 1.0, 100.0), ("gpuPctAlone", 1.0, 100.0), ("cpuPct", 1.0, 100.0), ("cpuSeconds", 10.0, 3600.0), ("ramGb", 1.0, 1024.0)] {
+            if let Some(n) = sent.get(k).and_then(Value::as_f64).filter(|n| n.is_finite()) {
+                set(&mut next, k, Value::number((n + 0.5).floor().clamp(low, high)));
+            }
+        }
+        for k in ["cpuOn", "ramOn"] {
+            if let Some(v @ Value::Bool(_)) = sent.get(k) {
+                set(&mut next, k, v.clone());
+            }
+        }
+        set(&mut out, "thresholds", Value::Obj(next));
+    }
+    if let Some(Value::Arr(off)) = body.get("fullscreenOff") {
+        let kept = ["windows", "macos", "linux"].iter().filter(|p| off.iter().any(|o| o.as_str() == Some(p))).map(|p| Value::text(*p)).collect();
+        set(&mut out, "fullscreenOff", Value::Arr(kept));
+    }
+    if let Some(Value::Obj(sent)) = body.get("programs") {
+        let mut next: Vec<(String, Value)> = Vec::new();
+        for (name, rule) in sent {
+            let key = program_key(crate::engines::js::head(name, 120));
+            if !key.is_empty() && matches!(rule.as_str(), Some("light" | "ignore")) && next.len() < 200 {
+                set(&mut next, &key, rule.clone());
+            }
+        }
+        set(&mut out, "programs", Value::Obj(next));
+    }
+    Value::Obj(out)
+}
+
+/// Per-process graphics use from the Windows counters' `instance<TAB>value` lines (memory in bytes, engines in
+/// percent); `names` gives a process id its name.
+pub fn parse_gpu_counters(memory: &[&str], engines: &[&str], names: &HashMap<u32, String>) -> Vec<GpuProcess> {
+    fn pid(instance: &str) -> Option<u32> {
+        let at = instance.to_ascii_lowercase().match_indices("pid_").map(|(i, _)| i + 4).find(|i| instance[*i..].starts_with(|c: char| c.is_ascii_digit()))?;
+        instance[at..].chars().take_while(char::is_ascii_digit).collect::<String>().parse().ok()
+    }
+    let mut ids: Vec<u32> = Vec::new();
+    let mut out: Vec<GpuProcess> = Vec::new();
+    let lines = memory.iter().map(|l| (l, true)).chain(engines.iter().map(|l| (l, false)));
+    for (line, is_memory) in lines {
+        let mut parts = line.split('\t');
+        let instance = parts.next().unwrap_or_default();
+        let value = parts.next().unwrap_or_default().trim_matches(js_space).parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(0.0);
+        let Some(id) = pid(instance).filter(|_| is_memory || instance.to_ascii_lowercase().contains("engtype_3d")) else { continue };
+        let at = ids.iter().position(|x| *x == id).unwrap_or_else(|| {
+            ids.push(id);
+            out.push(GpuProcess { name: names.get(&id).cloned().unwrap_or_else(|| format!("pid {id}")), vram_mb: 0.0, gpu_pct: 0.0 });
+            out.len() - 1
+        });
+        if is_memory {
+            out[at].vram_mb += value / (1024.0 * 1024.0);
+        } else {
+            out[at].gpu_pct += value;
+        }
+    }
+    out
+}
+
+/// The one line written when a game turns the light profile on.
+pub fn game_log_line(why: &[Reason], unloaded: &[String], unload_on: bool) -> String {
+    let first = why.first();
+    let number = |v: Option<f64>| Value::number(v.unwrap_or(0.0)).write();
+    let used = match first {
+        Some(r) if r.kind == "gpu" => format!(" (gpu {}%, vram {} MB)", number(r.value), number(r.vram_mb)),
+        Some(r) => format!(" ({})", r.kind),
+        None => String::new(),
+    };
+    let after = if !unload_on {
+        "local models kept (unload is off)".to_string()
+    } else if unloaded.is_empty() {
+        "local models unloaded (none were loaded)".to_string()
+    } else {
+        format!("local models unloaded ({})", unloaded.join(", "))
+    };
+    format!("game: {}{used} → {after}", first.map_or("?", |r| r.app.as_str()))
 }

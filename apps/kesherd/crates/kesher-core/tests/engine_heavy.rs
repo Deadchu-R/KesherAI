@@ -58,6 +58,33 @@ fn answer(function: &str, i: &Value) -> Value {
             let t = resolve_thresholds(i.get("thresholds").unwrap());
             Value::Arr(heavy_reasons(&snapshot(i.get("snapshot").unwrap()), &rules, &t).iter().map(reason).collect())
         }
+        "migrate" => {
+            let mut saved = i.get("saved").unwrap().clone();
+            let changed = migrate_game_mode(&mut saved);
+            Value::Obj(vec![("changed".into(), Value::Bool(changed)), ("saved".into(), saved)])
+        }
+        "merge" => merge_settings(i.get("current").unwrap(), i.get("body").unwrap()),
+        "counters" => {
+            let lines = |k: &str| list(i.get(k)).iter().filter_map(Value::as_str).collect::<Vec<_>>();
+            let names = HashMap::from([(12, "game.exe".to_string())]);
+            let found = parse_gpu_counters(&lines("mem"), &lines("util"), &names);
+            Value::Arr(found.into_iter().map(|g| Value::Obj(vec![("name".into(), Value::Str(g.name)), ("vramMb".into(), Value::number(g.vram_mb)), ("gpuPct".into(), Value::number(g.gpu_pct))])).collect())
+        }
+        "logLine" => {
+            let why: Vec<Reason> = list(i.get("why"))
+                .iter()
+                .map(|r| Reason {
+                    app: r.get("app").and_then(Value::as_str).unwrap().to_string(),
+                    kind: if r.get("kind").and_then(Value::as_str) == Some("gpu") { "gpu" } else { "game" },
+                    value: r.get("value").and_then(Value::as_f64),
+                    limit: None,
+                    vram_mb: r.get("vramMb").and_then(Value::as_f64),
+                    seconds: None,
+                })
+                .collect();
+            let unloaded: Vec<String> = list(i.get("unloaded")).iter().filter_map(Value::as_str).map(str::to_string).collect();
+            Value::Str(game_log_line(&why, &unloaded, i.get("unloadOn") == Some(&Value::Bool(true))))
+        }
         "detector" => {
             let mut detector = Detector::default();
             let steps = list(i.get("looks")).iter().enumerate().map(|(n, games)| {
