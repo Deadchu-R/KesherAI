@@ -7,6 +7,7 @@ import { parseDesignSubmission, type DesignSubmission } from "@kesher/shared";
 import { DesignProposals, designShooter } from "./design-proposals.js";
 import { GameSignal, waitForNoGame } from "./game-signal.js";
 import { canvasIndexItem } from "./design-proposals-light.js";
+import { waitFor } from "./test-util.js";
 
 /** A 1×1 PNG header is enough: the store reads only the size. */
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4d90000000049454e44ae426082", "hex");
@@ -109,7 +110,9 @@ test("a game pauses the render queue; it goes on once the game is off", async ()
   const store = new DesignProposals({ dir, shoot: async () => (shots++, PNG), sharpThumb: async () => undefined, whenNoGame: () => waitForNoGame(game) });
   try {
     game.set(true, ["GTA5"], true);
-    await store.add(sub("G"));
+    const [id] = await store.add(sub("G"));
+    // The render reads the page from disk before it asks about games: wait until it is held, however slow the disk.
+    await waitFor(() => store.heldByGame(id!));
     // flake-scan-ok: absence, nothing to poll for
     await new Promise((r) => setTimeout(r, 30));
     assert.equal(shots, 0);
