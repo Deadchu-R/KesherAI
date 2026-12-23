@@ -1600,7 +1600,7 @@ Every screen: Hebrew and English, 390 px and remote, with its design board scena
 
 ### Your own hub
 - ✅ 23.12 [S] cat 9 – טלפון ורכז HB-1 Hub setup status (not released, not on a real hub): `GET /api/config` also says `setup: {allowedEmail, googleClientId}`, yes/no only (`hubSetupStatus` in apps/hub/src/worker.ts, packages/shared/src/hub-setup.ts; test hub-setup.test.ts covers none, some, all).
-- ⬜ [S] cat 9 – טלפון ורכז HB-2 Hub page: with a required setting missing, show which one and where to add it (he/en) instead of a failing sign-in. Done when: page test passes and `build:page` output is committed.
+- ✅ 23.12 [S] cat 9 – טלפון ורכז HB-2 Hub page (not released, not on a real hub): with ALLOWED_EMAIL or GOOGLE_CLIENT_ID missing, the sign-in screen says which and where to add it, he/en (apps/hub/page/setup-missing.ts; test setup-page.test.ts; `build:page` output committed; seen at 390 px in both languages; board HubSetupMissing in hub.json, not rendered).
 - ⬜ [M] cat 9 – טלפון ורכז HB-3 Settings › Cloud hub "Build your own hub": the README's steps as a wizard (fork, import with root `apps/hub`, Google client ID, secrets typed by the user in Cloudflare, pair), each with its link and a Check button that reads HB-1; KesherAI never asks for a key. Done when: component tests pass, 390 px.
 - ⬜ [S] cat 9 – טלפון ורכז HB-4 Decide: sign-in without a Google client (setup code, then a passkey). Waits for Roee.
 

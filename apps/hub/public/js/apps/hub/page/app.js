@@ -18,6 +18,8 @@ import { companionCard } from "./companion.js";
 import { timeLeftCards } from "./time-left.js";
 import { copyText } from "./clipboard.js";
 import { keyFingerprint } from "../../../packages/shared/src/hub-crypto.js";
+import { parseHubSetup } from "../../../packages/shared/src/hub-setup.js";
+import { setupMissingCard } from "./setup-missing.js";
 import { BUSY_RUN_TEXT } from "../../../packages/shared/src/task-inbox.js";
 import { isSafeLink } from "../../../packages/shared/src/hub-protocol.js";
 import { deviceIcon, getLocale, h, initLocale, L, setLocale, when } from "./dom.js";
@@ -49,6 +51,8 @@ const TABS = ["dash", "agents", "devices", "tasks", "pair", "settings"];
 const device = new HubDevice();
 const app = {
     googleClientId: "",
+    /** Which required settings the hub has (undefined: an older hub, or `/api/config` did not answer). */
+    setup: undefined,
     /** The hub's Web Push key ("" when the hub has no notifications set up). */
     vapidKey: "",
     signedIn: false,
@@ -383,6 +387,10 @@ function inAppNote() {
 /** The sign-in screen (PhoneHubSignIn), also the first screen on a computer. */
 function signInScreen() {
     const pairing = device.pending;
+    // A required setting is missing: say which and where, instead of a sign-in that cannot work.
+    const missing = setupMissingCard(app.setup, location.origin);
+    if (missing)
+        return h("main", { class: "signin" }, h("div", { class: "logo", "aria-hidden": "true" }, "☁"), h("h1", null, "Kesher Cloud"), missing);
     return h("main", { class: "signin" }, h("div", { class: "logo", "aria-hidden": "true" }, "☁"), h("h1", null, "Kesher Cloud"), h("p", { class: "mut" }, L("המרכז הפרטי שלך: מחבר את הטלפון, המחשבים והסוכנים בענן, ושולח כל משימה למי שפנוי.", "Your private hub: it links your phone, your PCs and the cloud agents, and sends each task to whoever is free.")), ...(app.inApp
         ? // In the app: pairing by code is the main action (Google refuses to sign in inside a WebView).
             [pairing ? selfPairing() : h("button", { type: "button", class: "btn pri big", onclick: () => void startSelfPair() }, L("לחבר את המכשיר הזה עם קוד", "Pair this device with a code")), inAppNote()]
@@ -1044,6 +1052,7 @@ async function main() {
     });
     // A hung connection (Cloudflare down, the page from the service worker's copy) must not hold the page: 5 seconds.
     const cfg = await fetch("/api/config", { signal: AbortSignal.timeout(5000) }).then((r) => r.json()).catch(() => ({}));
+    app.setup = parseHubSetup(cfg.setup);
     app.googleClientId = typeof cfg.googleClientId === "string" ? cfg.googleClientId : "";
     app.vapidKey = typeof cfg.vapidPublicKey === "string" && /^[\w-]{80,100}$/.test(cfg.vapidPublicKey) ? cfg.vapidPublicKey : "";
     await device.load();

@@ -73,6 +73,8 @@ const stepSchema = z.union([
 const hubSeedSchema = z.object({
   signedIn: z.boolean().default(true),
   owner: z.record(z.string(), z.unknown()).optional(),
+  /** Which required settings `/api/config` reports, for the "a setting is missing" screen (absent: an older hub). */
+  setup: z.object({ allowedEmail: z.boolean(), googleClientId: z.boolean() }).strict().optional(),
   device: z.object({ name: z.string().min(1).max(60) }).optional(),
   pcs: z.array(z.object({ id: z.string().regex(/^[\w-]{1,64}$/), name: z.string().min(1).max(60), online: z.boolean().default(true), kind: z.enum(["pc", "claude-chat"]).default("pc"), away: z.object({ update: z.string().regex(/^\d{1,4}\.\d{1,4}\.\d{1,6}$/).optional() }).optional() })).max(8).default([]),
   tasks: z.array(z.record(z.string(), z.unknown())).max(50).default([]),

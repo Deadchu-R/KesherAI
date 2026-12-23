@@ -3045,6 +3045,27 @@
      }
     ]
    }
+  },
+  {
+   "id": "HubSetupMissing",
+   "title": "ענן Kesher: מרכז חדש שחסרות בו הגדרות — איזו, ואיפה מוסיפים אותה ב-Cloudflare",
+   "route": "#dash",
+   "hub": {
+    "signedIn": false,
+    "setup": {
+     "allowedEmail": false,
+     "googleClientId": false
+    }
+   },
+   "height": {
+    "desktop": 900,
+    "phone": 900
+   },
+   "steps": [
+    {
+     "wait": ".setup-missing"
+    }
+   ]
   }
  ]
 }

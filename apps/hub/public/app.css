@@ -360,3 +360,7 @@ button.nowrow { cursor: pointer; } button.nowrow:hover { background: #1e1e22; }
 .time-left .tl-pick { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .time-left .tl-pick input { width: 20px; height: 20px; flex: none; }
 .time-left .tl-pick span { min-width: 0; }
+
+/* The "a setting is missing" card (page/setup-missing.ts): long names and addresses wrap on a narrow phone. */
+.setup-missing { width: 100%; text-align: start; }
+.setup-missing code { overflow-wrap: anywhere; }

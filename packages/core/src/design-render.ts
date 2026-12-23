@@ -267,7 +267,7 @@ async function prepareHub(page: PwPage, hubBase: string, job: DesignJob): Promis
   const json = (url: string, body: unknown, method?: "GET" | "POST", status = 200) => ({ url, ...(method ? { method } : {}), status, json: body });
   // The defaults first, so the board's own mocks win.
   await addMocks(page, [
-    json("**/api/config", { googleClientId: "", vapidPublicKey: FAKE_VAPID }),
+    json("**/api/config", { googleClientId: "", vapidPublicKey: FAKE_VAPID, ...(seed.setup ? { setup: seed.setup } : {}) }),
     seed.signedIn ? json("**/api/state", owner) : json("**/api/state", {}, undefined, 401),
     json("**/api/ticket", { ticket: "design-ticket" }, "POST"),
     json("**/api/agents*", { envs: sealed.envs, more: false }),
