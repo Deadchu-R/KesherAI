@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -93,6 +93,15 @@ test("the settings sections and the chat bar patch: kesherd's answers equal the 
   await put("/api/permissions/auto-review", { on: "yes" }, { autoReview: false });
   await put("/api/chat/effort", { on: true }, { effortCalibration: { on: true } });
   await put("/api/pins", { pins: ["#/images", "#/images", "#/a-b/c"] }, { pins: ["#/images", "#/a-b/c"] });
+  // A plugin page's saved value: the file as the app wrote it, `null` for none, and another spelling is the app's.
+  const storage = join(dir, "plugin-data", "my-plugin", "storage");
+  await mkdir(storage, { recursive: true });
+  const saved = { b: [1, -0.5, "שלום"], a: null };
+  await writeFile(join(storage, "k.1.json"), JSON.stringify(saved));
+  await writeFile(join(storage, "odd.json"), "1.50");
+  assert.equal(await read("/api/plugins/my-plugin/storage/k.1"), JSON.stringify({ value: saved }));
+  assert.equal(await read("/api/plugins/my-plugin/storage/none"), '{"value":null}');
+  for (const path of ["/api/plugins/my-plugin/storage/odd", "/api/plugins/My/storage/k", "/api/plugins/my-plugin/storage/a%2Fb"]) assert.equal(await askKesherdRoute(path, dir, options), undefined, path);
   const body = { goal: false, "a/b-c": true, "not a key": true, x: "yes" };
   assert.equal(await read("/api/chat-bar", { method: "PUT", body }), JSON.stringify({ patch: { chatBar: cleanBar(body) } }));
 });

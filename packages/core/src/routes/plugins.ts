@@ -204,6 +204,7 @@ export async function pluginRoutes(app: FastifyInstance, s: KesherServices): Pro
   /** A plugin page's saved value (JSON), by key. */
   app.get<{ Params: { id: string; key: string } }>("/api/plugins/:id/storage/:key", async (req, reply) => {
     if (!/^[\w.-]{1,80}$/.test(req.params.key) || !/^[a-z0-9-]+$/.test(req.params.id)) return reply.code(400).send({ error: "Bad key" });
+    if (await sendFromKesherd((u) => askKesherdFor(u, s), req.url, reply)) return reply;
     const raw = await readFile(join(s.paths.root, "plugin-data", req.params.id, "storage", `${req.params.key}.json`), "utf8").catch(() => "null");
     return { value: JSON.parse(raw) as unknown };
   });
