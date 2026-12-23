@@ -5,6 +5,7 @@ import { toast } from "../library";
 import { GeminiConnectorCard } from "./GeminiConnectorCard";
 import { BackupRelays, type RelaysLive, type RelaysStatus } from "./BackupRelays";
 import { startPolling } from "../poll";
+import { HubWizard } from "./HubWizard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -146,6 +147,7 @@ export function CloudHubSection() {
         )}
       </div>
       <p className="muted">{L("מרכז פרטי שלך (Cloudflare, בחינם) שמחבר את הטלפון והמחשבים: רואים מי דלוק, ושולחים משימות נעולות גם כשהמחשב כבוי. המרכז רק מעביר ולא יכול לקרוא אותן.", "Your own private hub (Cloudflare, free) that links your phone and PCs: see who is on, and send sealed tasks even when the PC is off. The hub only relays and cannot read them.")}</p>
+      <HubWizard url={s.url} paired={s.paired} onSave={(u) => { setUrl(u); void put({ url: u }); }} />
 
       <label className="cloud-hub-url">
         <span className="small muted">{L("כתובת המרכז", "Hub address")}</span>

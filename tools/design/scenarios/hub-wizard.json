@@ -1,0 +1,28 @@
+{
+ "group": "טלפון ומרכז · Phone and hub",
+ "mocks": [
+  {
+   "url": "**/api/hub",
+   "json": { "enabled": false, "paired": false, "connected": false, "paused": false, "devices": [], "optIn": { "appear": true, "acceptTasks": false, "acceptLocal": false, "acceptAntigravity": false, "reportLinks": false, "reportActivity": false, "reportFileNames": false } }
+  },
+  {
+   "url": "**/api/hub/check*",
+   "json": { "url": "https://kesher-hub.example.workers.dev", "state": "ok", "setup": { "allowedEmail": false, "googleClientId": true } }
+  }
+ ],
+ "boards": [
+  {
+   "id": "SettingsHubWizard",
+   "title": "הגדרות › ענן Kesher: \"בנו מרכז משלכם\" אחרי בדיקה, עם שלב שחסר",
+   "route": "#/settings/phone",
+   "height": { "desktop": 1400, "phone": 1600 },
+   "steps": [
+    { "click": ".hub-wizard summary" },
+    { "fill": ".hub-wizard input", "value": "https://kesher-hub.example.workers.dev" },
+    { "click": ".hub-step.unknown button" },
+    { "wait": ".hub-step.todo" },
+    { "top": ".hub-wizard" }
+   ]
+  }
+ ]
+}

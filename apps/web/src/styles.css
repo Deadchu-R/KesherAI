@@ -1538,6 +1538,12 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 .tasks-sync-wl { align-items: flex-start; gap: var(--sp-2); } .tasks-sync-wl input { margin-top: 3px; flex: none; }
 .cloud-hub-url { display: flex; flex-direction: column; gap: 6px; }
 .cloud-hub-url input { min-width: 0; }
+/* The "Build your own hub" wizard (HubWizard.tsx): a numbered list whose long paths wrap on a narrow phone. */
+.hub-wizard summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+.hub-wizard-steps { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: var(--sp-3, 12px); }
+.hub-step { border-top: 1px solid var(--border); padding-top: 8px; min-width: 0; }
+.hub-step code { overflow-wrap: anywhere; align-self: flex-start; max-width: 100%; }
+.hub-step.done .hub-step-mark { color: var(--good); }
 /* The Gemini connector card (GeminiConnectorCard.tsx): the long address shrinks and scrolls inside its box on a phone. */
 .gemini-connector { border-top: 1px solid var(--border); padding-top: 10px; }
 .gemini-connector-url input { min-width: 0; font-family: ui-monospace, monospace; font-size: 12px; }

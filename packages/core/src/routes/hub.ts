@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { isLocalRequest } from "../auth.js";
 import type { HubClient } from "../hub-client.js";
+import { checkHub } from "../hub-check.js";
 
 /**
  * Settings → Cloud hub: the status, the hub address, on/off, what this PC accepts, pairing and forgetting. Works from
@@ -9,10 +10,14 @@ import type { HubClient } from "../hub-client.js";
  *
  * @param app - The server.
  * @param hub - The hub link.
+ * @param fetchImpl - `fetch` for the wizard's check (tests pass a fake).
  */
-export async function hubRoutes(app: FastifyInstance, hub: HubClient): Promise<void> {
+export async function hubRoutes(app: FastifyInstance, hub: HubClient, fetchImpl: typeof fetch = fetch): Promise<void> {
   /** The status (no token, no key). */
   app.get("/api/hub", async () => hub.status());
+
+  /** The "Build your own hub" wizard: whether a hub answers at `url` and which required settings it has (yes/no only). */
+  app.get<{ Querystring: { url?: string } }>("/api/hub/check", async (req) => checkHub(String(req.query.url ?? ""), fetchImpl));
 
   /** Body: `{ url }`, `{ enabled }`, `{ sendProviders }` and/or `{ optIn: { acceptTasks, … } }`. */
   app.put<{ Body: { url?: unknown; enabled?: unknown; optIn?: unknown; sendProviders?: unknown } }>("/api/hub", async (req, reply) => {
