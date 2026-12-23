@@ -168,5 +168,11 @@
     return cleanMarkers(markers.filter((m) => ch.kind !== "gap" || m.t <= lo || m.t >= hi).map((m) => ({ t: mapTime(m.t, ch), label: m.label })));
   }
 
-  globalThis.KTimeline = { MAX_MARKERS, cleanMarkers, addMarker, markerNear, renameMarker, stepMarker, snap, editLength, edgeTimes, rippleDelete, trimEdge, rollEdge, mapTime, trimChange, moveSpans, moveMarkers };
+  /** A dragged clip's length now and how much it changed, one decimal. */
+  function trimReadout(was, now) {
+    const d = Math.round((now - was) * 10) / 10;
+    return { len: now.toFixed(1), delta: d === 0 ? "0.0" : `${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(1)}` };
+  }
+
+  globalThis.KTimeline = { MAX_MARKERS, cleanMarkers, addMarker, markerNear, renameMarker, stepMarker, snap, editLength, edgeTimes, rippleDelete, trimEdge, rollEdge, mapTime, trimChange, moveSpans, moveMarkers, trimReadout };
 })();

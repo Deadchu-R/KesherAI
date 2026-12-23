@@ -293,6 +293,18 @@ export function moveMarkers(markers: readonly Marker[], ch: TimeChange): Marker[
 }
 
 /**
+ * The numbers shown while a clip's end is dragged: each touched clip's length now and how much it changed.
+ *
+ * @param was - The length before the drag (s).
+ * @param now - The length now (s).
+ * @returns `len` ("3.2") and `delta` ("+0.5", "−0.8", "0.0"), one decimal.
+ */
+export function trimReadout(was: number, now: number): { len: string; delta: string } {
+  const d = Math.round((now - was) * 10) / 10;
+  return { len: now.toFixed(1), delta: d === 0 ? "0.0" : `${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(1)}` };
+}
+
+/**
  * The stretches to keep of one video of `seconds` when the listed ranges are cut out (the chat tool's plain case): the
  * gaps between the ranges, each at least 0.1 s, in order.
  *

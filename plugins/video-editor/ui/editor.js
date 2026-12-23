@@ -13,7 +13,7 @@
     kMark: "סמן כאן / הסמן הקודם / הבא", kRange: "התחלת / סוף הטווח כאן", kRangeDel: "חיתוך הטווח, הרווח נסגר",
     duckAtk: "יורדת תוך", duckRel: "חוזרת תוך",
     markH: "סמנים וטווח", markAdd: "◆ סמן", rangeIn: "⟦ התחלה", rangeOut: "סוף ⟧", rangeDel: "מחק טווח", snapL: "🧲 להידבק לקצוות ולסמנים",
-    markNone: "אין סמן כאן", markNoMore: "אין עוד סמנים", rangeNone: "סמן התחלה וסוף של טווח (I, O)", rangeInfo: (a, b) => `טווח ${a} עד ${b} (${(b - a).toFixed(1)} שנ׳)`, rangeGone: (n) => `נמחקו ${n} שניות והרווח נסגר (Ctrl+Z מבטל)`, rangeMiss: "הטווח לא נוגע בעריכה",
+    markNone: "אין סמן כאן", markNoMore: "אין עוד סמנים", rangeNone: "סמן התחלה וסוף של טווח (I, O)", rangeInfo: (a, b) => `טווח ${a} עד ${b} (${(b - a).toFixed(1)} שנ׳)`, sec: "שנ׳", trimLen: "אורך", rangeGone: (n) => `נמחקו ${n} שניות והרווח נסגר (Ctrl+Z מבטל)`, rangeMiss: "הטווח לא נוגע בעריכה",
     rampL: "עקומת מהירות", rampNone: "בחירה…", rampOwn: "ציור ביד…", rampHint: "הקשה מוסיפה נקודה, גרירה מזיזה, הקשה כפולה מסירה. למעלה = מהר יותר.", rampApply: "החל את העקומה", rampFlat: "קו ישר", rampClose: "סגור", rampFlatMsg: "העקומה ישרה: קודם הזיזו נקודה", rampDone: (n) => `עקומת מהירות הוחלה: ${n} חלקים (Ctrl+Z מבטל)`,
     addB: "＋ הוסף", addS: "הוסף", addAt: "נכנס במקום הסמן", fromDevice: "מהמחשב / מהטלפון", fromChat: "מהקבצים של הצ׳אט", fromBank: "מבנק היצירות", fromProject: "מפרויקט משחק", dragToo: "גם גרירה", picClip: "תמונה כקליפ", speedL: "מהירות", clipVol: "עוצמה", picWords: "תמונה ממילים", picWordsHint: "מודל התמונות, 5 שנ׳", picWordsAsk: "מה לצייר? (למשל: שקיעה מעל הים, בסגנון קולנועי)", picMaking: "מצייר… (דקה-שתיים)", textOver: "טקסט על הסרטון", textHint: "מהסמן, 3 שנ׳", textAsk: "מה לכתוב?", textLane: "🔤 טקסט", textDrag: "גרירה: מתי הוא מופיע · לחיצה כפולה: עריכה", textStyle: "סגנון", sBox: "רקע כהה", sPlain: "קו מתאר", sBig: "גדול", pBottom: "למטה", pCenter: "באמצע", pTop: "למעלה", textDel: "מחיקת הטקסט", textPos: "מיקום", textFont: "גופן", fSans: "נקי", fSerif: "קלאסי", fMono: "מכונת כתיבה", textSize: "גודל", zAuto: "לפי הסגנון", zS: "קטן", zM: "בינוני", zL: "גדול", textStart: "מ- (שנ׳)", textEnd: "עד (שנ׳)", noMusicYet: "קודם בוחרים מוזיקה (מוזיקה בצד)", musicHere: "המוזיקה מתחילה כאן", kMusic: "מוזיקה מכאן", dip: "דהייה לשחור בין הקליפים", titleCard: "כרטיס כותרת", freeze: "הקפאת פריים", aiClip: "✦ עם AI…", aiH: "הקליפ הזה, עם AI", aiPicture: "תמונה ממילים במקומו (מודל התמונות, דקה-שתיים)", aiRestyle: "השוט הזה בסגנון אחר (הפריים שלו, מצויר מחדש)", aiContinue: "המשך את השוט הזה (הפריים האחרון שלו בתנועה, דרך הצ׳אט; נכנס אחריו)", aiVideo: "קליפ וידאו ממילים במקומו (דרך הצ׳אט, כמה דקות; נכנס לבד)", aiWhat: "מה זה צריך להיות?", aiGo: "צור", aiNoWords: "כתוב מה זה צריך להיות", aiWaiting: "ביקשתי מהצ׳אט; הקליפ ייכנס לבד כשיהיה מוכן (כמה דקות)", aiLate: "הקליפ לא הגיע תוך 20 דקות; הוסף אותו מקבצי הצ׳אט כשיגיע", saveFrame: "שמירת הפריים כתמונה", saveFrameHint: "לצ׳אט ולבנק", frameSaved: "הפריים נשמר בקבצי הצ׳אט (ובבנק)", freezeHint: "הפריים כאן, 2 שנ׳", freezeNone: "קודם שמים את הסמן על קליפ וידאו", titleHint: "טקסט על רקע, 3 שנ׳", titleAsk: "מה לכתוב בכרטיס?", picHint: "5 שנ׳, מקצרים בקיצוץ", addedClip: (n) => `נוסף: ${n}`, needChat: "כדי להוסיף קליפים, פתח את עורך הווידאו מצ׳אט", startVideo: "התחל מסרטון: תמונה נכנסת אחרי שיש וידאו", cantPlay: "את הסרטון הזה אי אפשר לנגן כאן",
     export: "ייצוא", toChat: "שלח לצ'אט", empty: "פתח וידאו מצ'אט: \"עריכה בעורך הווידאו\" בתצוגה שלו.", clipH: "הקליפ הנבחר",
@@ -292,6 +292,12 @@
       layoutClips();
       drawLanes();
       drawMarks();
+      // The readout while dragging: the clip's length and the change; a roll shows both sides of the cut.
+      const parts = (roll ? [left, left + 1] : [i]).map((j) => {
+        const n = window.KTimeline.trimReadout(len(base[j]), len(clips[j]));
+        return `\u2066${n.len} ${T("sec", "s")} (${n.delta})\u2069`;
+      });
+      msg(`${T("trimLen", "Length")} ${parts.join(" | ")}`);
     };
     const done = () => {
       grip.onpointermove = grip.onpointerup = grip.onpointercancel = null;

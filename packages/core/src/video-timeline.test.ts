@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addMarker, cleanMarkers, edgeTimes, editLength, keepAround, mapTime, markerNear, moveMarkers, moveSpans, renameMarker, rippleDelete, rollEdge, snap, stepMarker, trimChange, trimEdge } from "./video-timeline.js";
+import { addMarker, cleanMarkers, edgeTimes, editLength, keepAround, mapTime, markerNear, moveMarkers, moveSpans, renameMarker, rippleDelete, rollEdge, snap, stepMarker, trimChange, trimEdge, trimReadout } from "./video-timeline.js";
 import { sliceKeys } from "./video-ramp.js";
 // @ts-expect-error plain browser scripts, they set globalThis.KKeyframes, KRamp and KTimeline
 import "../../../plugins/video-editor/ui/keyframes.js";
@@ -188,4 +188,11 @@ test("markers move along with a ripple; one inside the cut goes", () => {
   assert.deepEqual(moveMarkers(list, gap), [{ t: 2, label: "a" }, { t: 15, label: "b" }]);
   assert.deepEqual(moveMarkers(list, open), [{ t: 2, label: "a" }, { t: 15, label: "in" }, { t: 23, label: "b" }]);
   for (const ch of [gap, open]) assert.deepEqual(P.KTimeline.moveMarkers!(list, ch), moveMarkers(list, ch));
+});
+
+test("the trim readout: the length now and the change", () => {
+  assert.deepEqual(trimReadout(4, 3.2), { len: "3.2", delta: "−0.8" });
+  assert.deepEqual(trimReadout(2, 2.5), { len: "2.5", delta: "+0.5" });
+  assert.deepEqual(trimReadout(2, 2.01), { len: "2.0", delta: "0.0" });
+  for (const [a, b] of [[4, 3.2], [2, 2.5]]) assert.deepEqual(P.KTimeline.trimReadout!(a, b), trimReadout(a!, b!));
 });
