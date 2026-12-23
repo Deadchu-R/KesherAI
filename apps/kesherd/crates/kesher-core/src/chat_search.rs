@@ -251,23 +251,32 @@ fn blank(text: &str) -> bool {
 }
 
 /// The text cut as the app cuts it: `PART` units from every `STEP`th. A character a cut would halve is left out.
-fn parts(text: &str) -> Vec<&str> {
-    // The byte and the UTF-16 offset of every character, and of the end.
-    let mut at = Vec::with_capacity(text.len() + 1);
-    let mut units = 0;
-    for (byte, c) in text.char_indices() {
-        at.push((units, byte));
-        units += c.len_utf16();
-    }
-    at.push((units, text.len()));
-    (0..units)
-        .step_by(STEP)
-        .map(|from| {
-            let start = at[at.partition_point(|&(u, _)| u < from)].1;
-            let end = at[at.partition_point(|&(u, _)| u <= from + PART) - 1].1;
-            &text[start..end.max(start)]
-        })
-        .collect()
+/// No table of the offsets is built: a chat can hold hundreds of megabytes of text, and a release build aborts when
+/// memory runs out.
+fn parts(text: &str) -> impl Iterator<Item = &str> {
+    // The next passage's start in UTF-16 units, and the units and bytes before the first character at or past it.
+    let (mut from, mut units, mut start) = (0, 0, 0);
+    std::iter::from_fn(move || {
+        let mut chars = text[start..].chars();
+        while units < from {
+            let c = chars.next()?;
+            units += c.len_utf16();
+            start += c.len_utf8();
+        }
+        if units == from && start == text.len() {
+            return None;
+        }
+        let (mut upto, mut end) = (units, start);
+        for c in text[start..].chars() {
+            upto += c.len_utf16();
+            if upto > from + PART {
+                break;
+            }
+            end += c.len_utf8();
+        }
+        from += STEP;
+        Some(&text[start..end])
+    })
 }
 
 /// One event of a chat: what the user or the assistant said.
@@ -464,12 +473,16 @@ mod tests {
     #[test]
     fn parts_labels_and_blanks() {
         let text = "a".repeat(1199) + "😀" + &"b".repeat(1300);
-        let cut = parts(&text);
+        let cut: Vec<&str> = parts(&text).collect();
         assert_eq!(cut.len(), 3);
         assert_eq!(cut[0].encode_utf16().count(), 1400);
         assert!(cut[1].starts_with('b'), "the halved character is left out");
         assert_eq!(cut[2].len(), 101);
-        assert!(parts("").is_empty());
+        assert_eq!(parts("").count(), 0);
+        // The last cut falls inside the last character: the app has a passage there, with nothing left in it.
+        let tail = "a".repeat(1199) + "😀";
+        assert_eq!(parts(&tail).map(str::len).collect::<Vec<_>>(), [1203, 0]);
+        assert_eq!(parts(&"a".repeat(STEP)).count(), 1);
         assert_eq!(guest_label("[Guest: Dana #3f9a]\nhi"), Some(("Dana #3f9a", "hi")));
         assert_eq!(guest_label("[Guest: ]\nhi"), None);
         assert_eq!(guest_label("[Guest: a] hi"), None);

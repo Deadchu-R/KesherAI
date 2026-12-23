@@ -2,6 +2,8 @@
 //! (`encodeJson` in packages/core/src/library.ts). One member, its length checked (not its CRC-32); anything odd is
 //! `None`, and the caller leaves the file to the TypeScript.
 
+use std::sync::OnceLock;
+
 /// Codes up to this many bits are looked up in one step.
 const FAST: usize = 10;
 /// The longest code DEFLATE has.
@@ -121,11 +123,17 @@ const DIST_EXTRA: [u8; 30] = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
 /// The order the code-length code's lengths are written in.
 const ORDER: [usize; 19] = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
 
-fn fixed_codes() -> Option<(Huffman, Huffman)> {
-    let mut lengths = [8u8; 288];
-    lengths[144..256].fill(9);
-    lengths[256..280].fill(7);
-    Some((Huffman::new(&lengths)?, Huffman::new(&[5u8; 30])?))
+/// The codes of a fixed block, built once: a stream can be nothing but millions of empty ones, ten bits each.
+fn fixed_codes() -> Option<&'static (Huffman, Huffman)> {
+    static CODES: OnceLock<Option<(Huffman, Huffman)>> = OnceLock::new();
+    CODES
+        .get_or_init(|| {
+            let mut lengths = [8u8; 288];
+            lengths[144..256].fill(9);
+            lengths[256..280].fill(7);
+            Some((Huffman::new(&lengths)?, Huffman::new(&[5u8; 30])?))
+        })
+        .as_ref()
 }
 
 fn dynamic_codes(bits: &mut Bits) -> Option<(Huffman, Huffman)> {
@@ -170,9 +178,13 @@ fn inflate(data: &[u8], max: usize) -> Option<(Vec<u8>, usize)> {
                 out.push(bits.take(8)? as u8);
             }
         } else {
+            let own;
             let (literals, distances) = match kind {
                 1 => fixed_codes()?,
-                2 => dynamic_codes(&mut bits)?,
+                2 => {
+                    own = dynamic_codes(&mut bits)?;
+                    &own
+                }
                 _ => return None,
             };
             loop {
@@ -209,7 +221,8 @@ fn inflate(data: &[u8], max: usize) -> Option<(Vec<u8>, usize)> {
 /// The content of a gzip file, at most `max` bytes; `None` when it is not one whole, well-formed member.
 pub fn gunzip(data: &[u8], max: usize) -> Option<Vec<u8>> {
     let head = data.get(..10)?;
-    if head[..3] != [0x1f, 0x8b, 8] {
+    // The top three flag bits are reserved: Node's zlib refuses them.
+    if head[..3] != [0x1f, 0x8b, 8] || head[3] & 0xe0 != 0 {
         return None;
     }
     let flags = head[3];
@@ -256,5 +269,18 @@ mod tests {
             }
         }
         assert_eq!(gunzip(b"{\"id\":1}  ", 100), None);
+        let mut reserved = HELLO;
+        reserved[3] = 0x20;
+        assert_eq!(gunzip(&reserved, 100), None);
+    }
+
+    #[test]
+    fn many_empty_blocks() {
+        let mut data = HELLO[..10].to_vec();
+        for _ in 0..250_000 {
+            data.extend([0x02, 0x08, 0x20, 0x80, 0x00]); // four empty fixed blocks
+        }
+        data.extend([0x03, 0, 0, 0, 0, 0, 0, 0, 0, 0]); // the last one and the trailer
+        assert_eq!(gunzip(&data, 0).as_deref(), Some(&[][..]));
     }
 }
