@@ -6,6 +6,7 @@ pub mod command_api;
 pub mod shell_host;
 pub mod diff;
 pub mod execute;
+pub mod external;
 pub mod finish;
 mod js;
 pub mod prompt;
