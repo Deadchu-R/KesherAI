@@ -97,18 +97,22 @@ export function ImagesPage() {
     setError("");
     const key = crypto.randomUUID();
     setJob(undefined);
+    let finished = false;
     const stopLooking = startPolling(() =>
-      api<ImageJob>(`/api/images/progress/${key}`, { cache: "no-store" }).then((p) => setJob(Object.keys(p).length ? p : undefined), () => undefined), 1000, { whenHidden: "pause", skipFirst: true });
+      api<ImageJob>(`/api/images/progress/${key}`, { cache: "no-store" }).then((p) => {
+        if (!finished) setJob(Object.keys(p).length ? p : undefined);
+      }, () => undefined), 1000, { whenHidden: "pause", skipFirst: true });
     try {
       const { assets } = await api<{ assets: Asset[] }>("/api/images", {
         method: "POST",
-        headers: { "x-kesher-job": key },
+        headers: { "x-kesher-job": key, "accept-language": getLocale() },
         body: { modelId: use, prompt: withLoras(prompt), steps, ...(start ? { width: start.width, height: start.height, initImage: start.image, strength: start.strength, ...(start.mask ? { mask: start.mask } : {}) } : { width, height }) },
       });
       setResults((prev) => [...assets, ...prev]);
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      finished = true;
       stopLooking();
       setJob(undefined);
       setBusy(false);

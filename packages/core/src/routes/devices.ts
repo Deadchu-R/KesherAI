@@ -97,6 +97,7 @@ export async function deviceRoutes(app: FastifyInstance, s: KesherServices): Pro
     }
     const id = heavyJobs.start(name, (signal, report) => tool.run(input, {
       signal,
+      forwardedHeavyJob: true,
       recordChange: () => undefined,
       ...(folder ? { workspace: folder } : {}),
       progress: report.progress,

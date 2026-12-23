@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import type { AgentTool, ToolContext, ToolOutput } from "@kesher/agent";
+import type { GeneratedFile, Provider, ProviderImageRequest } from "@kesher/providers";
 import { cleanRunChoice, type ChoiceRefusal, type JobProgress, type RunChoice } from "@kesher/shared";
 import { IMAGE_JOB_HEADER } from "./image-progress.js";
 import { HEAVY_DEFAULT_VRAM_MB, type JobKind, type JobNeed, type JobTarget } from "./device-profile.js";
@@ -122,11 +124,11 @@ const REFUSED_WORDS: Record<ChoiceRefusal, { he: string; en: string }> = {
  * @param t - The router's answer.
  * @param lang - `he` or `en`.
  */
-export function choiceNote(t: Pick<JobTarget, "target" | "refused" | "asked" | "name">, lang: "he" | "en"): string {
+export function choiceNote(t: Pick<JobTarget, "target" | "refused" | "asked" | "name"> & Partial<Pick<JobTarget, "reason">>, lang: "he" | "en"): string {
   if (!t.refused) return "";
   const who = t.asked ?? (lang === "he" ? "המחשב הזה" : "this computer");
   const why = REFUSED_WORDS[t.refused][lang];
-  const then = t.target === "here" ? (lang === "he" ? "העבודה רצה במחשב הזה לפי החומרה" : "it runs on this computer by hardware")
+  const then = mayRunHere(t) ? (lang === "he" ? "העבודה רצה במחשב הזה לפי החומרה" : "it runs on this computer by hardware")
     : t.target === "peer" ? (lang === "he" ? `העבודה עברה ל-${t.name ?? "מחשב אחר"} לפי החומרה` : `it went to ${t.name ?? "another computer"} by hardware`)
       : lang === "he" ? "אין עכשיו מחשב אחר שיכול לקחת אותה" : "no other computer can take it now";
   return lang === "he" ? `הבחירה של הצ'אט (${who}) לא התקבלה: ${why}. ${then}.` : `This chat's choice (${who}) was not used: ${why}. ${then}.`;
@@ -225,10 +227,7 @@ export async function runOnPeer(d: HeavyRouteDeps, peer: PeerAddress, tool: stri
         if (p) opts.onJob?.(p);
       }
       if (job.state !== "running") break;
-      await new Promise<void>((resolve, reject) => {
-        const t = setTimeout(resolve, d.pollMs ?? 2000);
-        signal.addEventListener("abort", () => (clearTimeout(t), reject(new Error("Stopped."))), { once: true });
-      });
+      await delay(d.pollMs ?? 2000, undefined, { signal });
     }
     if (job.state === "error" || !job.result) throw new Error(job.error ?? `${peer.name} finished without a result`);
     return await bringBack(d, f, base, headers.authorization, peer.name, id, job.result, opts.workspace, signal, HEAVY_TOOLS[tool]?.textAssets);
@@ -238,47 +237,96 @@ export async function runOnPeer(d: HeavyRouteDeps, peer: PeerAddress, tool: stri
 }
 
 /**
- * Runs a request of the Images page on another computer (`POST /api/images` there, marked {@link FORWARDED_HEADER} so
- * it is never sent on again), its starting picture and mask included, and copies the pictures back.
+ * Runs a request of the Images page on another computer and saves the returned pictures here.
  *
  * @param d - Saving assets here, and fetch (tests).
  * @param peer - The computer to run it on.
  * @param body - The request as this computer got it.
  * @param signal - Aborted when the page closes the request.
  * @param onJob - Its step, phase and preview there while it works (looked at every `pollMs`, default 1.5 s).
+ * @param lang - The language used for the other computer's guard response.
  * @returns The new pictures' asset ids on this computer.
  */
-export async function runImagesOnPeer(d: Pick<HeavyRouteDeps, "saveAsset" | "fetch" | "pollMs">, peer: PeerAddress, body: Record<string, unknown>, signal: AbortSignal, onJob?: (p: JobProgress) => void): Promise<string[]> {
+export async function runImagesOnPeer(d: Pick<HeavyRouteDeps, "saveAsset" | "fetch" | "pollMs">, peer: PeerAddress, body: Record<string, unknown>, signal: AbortSignal, onJob?: (p: JobProgress) => void, lang: "he" | "en" = "en"): Promise<string[]> {
+  return receiveImagesOnPeer(d, peer, body, signal, (file) => d.saveAsset(file.data, file.mimeType, peer.name), onJob, lang);
+}
+
+/** Runs an image request on the peer and hands each returned file to its caller's normal output path. */
+async function receiveImagesOnPeer<T>(d: Pick<HeavyRouteDeps, "fetch" | "pollMs">, peer: PeerAddress, body: Record<string, unknown>, signal: AbortSignal, receive: (file: GeneratedFile) => T | Promise<T>, onJob: ((p: JobProgress) => void) | undefined, lang: "he" | "en"): Promise<T[]> {
   for (const k of ["initImage", "mask"]) {
     const v = body[k];
-    if (typeof v === "string" && v.length > MAX_SEND_B64 + 100) throw new Error(`The starting picture is too large to send to ${peer.name} (over ${MAX_SEND_BYTES / 1048576} MB).`);
+    if (typeof v === "string" && v.length > MAX_SEND_B64 + 100) {
+      const mb = MAX_SEND_BYTES / 1048576;
+      throw new Error(lang === "he" ? `תמונת המקור גדולה מדי לשליחה אל ${peer.name} (מעל ${mb} MB).` : `The starting picture is too large to send to ${peer.name} (over ${mb} MB).`);
+    }
   }
   const f = d.fetch ?? fetch;
   const base = peer.url.replace(/\/+$/, "");
   const authorization = `Bearer ${peer.token}`;
   // The other computer keeps this request's progress under a key of our own; it is looked at until the answer comes.
   const key = randomUUID();
-  let answered = false;
+  const polling = new AbortController();
+  const pollSignal = AbortSignal.any([signal, polling.signal]);
   const look = async () => {
-    for (;;) {
-      await new Promise((r) => setTimeout(r, d.pollMs ?? 1500));
-      if (answered || signal.aborted) return;
-      const r = await f(`${base}/api/images/progress/${key}`, { headers: { authorization }, signal }).catch(() => undefined);
+    while (!pollSignal.aborted) {
+      await delay(d.pollMs ?? 1500, undefined, { signal: pollSignal });
+      const r = await f(`${base}/api/images/progress/${key}`, { headers: { authorization }, signal: pollSignal }).catch(() => undefined);
       const p = r?.ok ? cleanJob(await r.json().catch(() => undefined)) : undefined;
-      if (p && !answered) onJob?.(p);
+      if (p && !pollSignal.aborted) onJob?.(p);
     }
   };
-  if (onJob) void look();
+  if (onJob) void look().catch(() => undefined);
   let res: Response;
   try {
-    res = await f(`${base}/api/images`, { method: "POST", headers: { authorization, "content-type": "application/json", [FORWARDED_HEADER]: "1", [IMAGE_JOB_HEADER]: key }, body: JSON.stringify(body), signal });
+    res = await f(`${base}/api/images`, { method: "POST", headers: { authorization, "accept-language": lang, "content-type": "application/json", [FORWARDED_HEADER]: "1", [IMAGE_JOB_HEADER]: key }, body: JSON.stringify(body), signal });
+  } catch (err) {
+    if (signal.aborted) throw err;
+    const detail = err instanceof Error ? err.message : String(err);
+    throw new Error(lang === "he"
+      ? `השליחה אל ${peer.name} נכשלה (${detail}). בדקו שהמחשב מחובר ונסו שוב.`
+      : `Sending to ${peer.name} failed (${detail}). Check that the computer is online and try again.`, { cause: err });
   } finally {
-    answered = true;
+    polling.abort();
   }
   const out = (await res.json().catch(() => ({}))) as { assets?: Array<{ id?: unknown }>; error?: string };
   if (!res.ok) throw new Error(out.error ?? `${peer.name} answered ${res.status}`);
-  const ids = Array.isArray(out.assets) ? out.assets.map((a) => String(a?.id ?? "")) : [];
-  return (await copyAssets(d, f, base, authorization, peer.name, ids, signal)) ?? [];
+  const files: T[] = [];
+  for (const asset of Array.isArray(out.assets) ? out.assets.slice(0, MAX_FILES) : []) {
+    const id = String(asset?.id ?? "");
+    if (!ASSET_ID.test(id)) continue;
+    const { data, mime } = await fetchCapped(f, `${base}/api/assets/${id}`, authorization, peer.name, signal);
+    files.push(await receive({ data, mimeType: mime }));
+  }
+  return files;
+}
+
+/**
+ * Runs a direct provider image job through the laptop guard, leaving file storage to its caller.
+ *
+ * @param d - The device router, when available.
+ * @param provider - The selected image provider.
+ * @param modelId - The public model id understood by the peer's Images endpoint.
+ * @param request - The generation request, with any starting image and mask.
+ * @param signal - Stops the request.
+ * @param userText - The user's words, for the language of a refusal.
+ */
+export async function generateGuardedImage(d: Pick<HeavyRouteDeps, "target" | "peer" | "fetch" | "pollMs"> | undefined, provider: Provider, modelId: string, request: ProviderImageRequest, signal?: AbortSignal, userText = request.prompt): Promise<GeneratedFile[]> {
+  if (d && provider.location === "local") {
+    const t = await d.target({ kind: "image" });
+    if (!mayRunHere(t)) {
+      const lang = /[\u05d0-\u05ea]/.test(userText) ? "he" : "en";
+      const peer = t.target === "peer" && t.id ? d.peer(t.id) : undefined;
+      if (!peer) throw new Error(heavyRefusal({ ...t, target: "none" }, "image", lang));
+      const { providerModelId: _providerModelId, initImage, mask, steps, onProgress, ...rest } = request;
+      const body = {
+        ...rest, modelId, ...(steps ? { steps } : {}),
+        ...(initImage ? { initImage: Buffer.from(initImage).toString("base64") } : {}),
+        ...(mask ? { mask: Buffer.from(mask).toString("base64") } : {}),
+      };
+      return receiveImagesOnPeer<GeneratedFile>(d, peer, body, signal ?? new AbortController().signal, (file) => file, onProgress, lang);
+    }
+  }
+  return provider.generateImage!(request, signal);
 }
 
 /** The input as it may go to another computer: plain values only, long text cut, and never a download "yes". */
@@ -454,19 +502,23 @@ export function guardHeavyTools(tools: AgentTool[], d: HeavyRouteDeps | undefine
     tool.run = async (input: Record<string, unknown>, ctx: ToolContext): Promise<ToolOutput> => {
       if (!runsHere(name)) return run(input, ctx);
       // The chat's own computer choice (Conversation.runOn); a refused one is said in the result, never dropped silently.
-      const t = await d.target({ kind: spec.kind }, cleanRunChoice(ctx.runOn)).catch((): JobTarget => ({ target: "here", reason: "fits", heavy: true }));
-      const note = choiceNote(t, "en");
+      const lang = /[\u05d0-\u05ea]/.test(ctx.lastUser ?? "") ? "he" : "en";
+      const t = await d.target({ kind: spec.kind }, cleanRunChoice(ctx.runOn)).catch(() => undefined);
+      if (!t) return { output: lang === "he"
+        ? "לא הופעל: לא ניתן לבדוק אם מחשב יכול להריץ את העבודה בבטחה. נסו שוב. Tell the user this."
+        : "Not run: KesherAI could not check which computer can safely run this job. Ask the user to try again." };
+      const note = choiceNote(t, lang);
       if (note) ctx.progress?.(note);
       const say = (r: ToolOutput): ToolOutput => (note ? { ...r, output: `${note} Tell the user this.\n${r.output}` } : r);
       if (mayRunHere(t)) return say(await run(input, ctx));
-      const peer = t.target === "peer" && t.id ? d.peer(t.id) : undefined;
+      const peer = !ctx.forwardedHeavyJob && t.target === "peer" && t.id ? d.peer(t.id) : undefined;
       const tell = " Tell the user this; do not try another way to make it on this computer.";
-      if (!peer || !spec.forward) return say({ output: heavyRefusal({ ...t, target: "none" }, spec.kind, "en") + tell });
+      if (!peer || !spec.forward) return say({ output: heavyRefusal({ ...t, target: "none" }, spec.kind, lang) + tell });
       let file: SentFile | undefined;
       if (spec.file) {
         const read = await readSendFile(ctx.workspace, input[spec.file]);
-        if (read === "too-large") return say({ output: heavyRefusal({ ...t, name: peer.name }, spec.kind, "en") + tell });
-        if (!read) return { output: `No picture at ${attachedPath(input[spec.file])}. Ask the user to attach it.` };
+        if (read === "too-large") return say({ output: heavyRefusal({ ...t, name: peer.name }, spec.kind, lang) + tell });
+        if (!read) return say({ output: `No picture at ${attachedPath(input[spec.file])}. Ask the user to attach it.` });
         file = read;
       }
       ctx.progress?.(`Sending to ${peer.name}…`);
@@ -479,7 +531,10 @@ export function guardHeavyTools(tools: AgentTool[], d: HeavyRouteDeps | undefine
         }));
       } catch (err) {
         if (ctx.signal.aborted) throw err;
-        return say({ output: `Not run: sending it to ${peer.name} failed (${(err as Error).message}), and it does not run on this computer because ${whyNotHere(t, "en")}. Tell the user, and that they can try again or open KesherAI on ${peer.name}.` });
+        const detail = (err as Error).message;
+        return say({ output: lang === "he"
+          ? `לא הופעל: השליחה אל ${peer.name} נכשלה (${detail}). ${whyNotHere(t, lang)}. נסו שוב או פתחו את KesherAI ב-${peer.name}. Tell the user this.`
+          : `Not run: sending it to ${peer.name} failed (${detail}), and it does not run on this computer because ${whyNotHere(t, lang)}. Tell the user, and that they can try again or open KesherAI on ${peer.name}.` });
       }
     };
   }
@@ -492,7 +547,7 @@ export function guardHeavyTools(tools: AgentTool[], d: HeavyRouteDeps | undefine
  *
  * @param t - The router's answer.
  */
-export function mayRunHere(t: Pick<JobTarget, "target" | "reason">): boolean {
+export function mayRunHere(t: Pick<JobTarget, "target"> & Partial<Pick<JobTarget, "reason">>): boolean {
   return t.target === "here" || (t.target === "none" && t.reason === "low-vram");
 }
 

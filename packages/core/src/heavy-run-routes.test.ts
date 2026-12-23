@@ -96,6 +96,7 @@ test("a picture-based job runs in its own folder with the sent picture, and repo
     const { id } = r.json<{ id: string }>();
     await new Promise((res) => setImmediate(res));
     assert.deepEqual(seen.input, { image: "cup.png" });
+    assert.equal(seen.ctx?.forwardedHeavyJob, true);
     assert.ok(seen.ctx?.workspace?.includes("kesher-heavy-"));
     const job = (await server.app.inject({ method: "GET", url: `/api/devices/heavy-run/${id}` })).json<{ state: string; tick: number; job: unknown }>();
     assert.equal(job.state, "done");

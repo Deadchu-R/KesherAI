@@ -18,6 +18,7 @@ import type { Personas } from "../personas.js";
 import { transcribeWith } from "../speech-tools.js";
 import type { WhisperEngine } from "../whisper.js";
 import { IMAGE_SUPPORT_FILE } from "../chat-tools-media.js";
+import { generateGuardedImage, type HeavyRouteDeps } from "../heavy-route.js";
 import type { LlamaEngine } from "../llamacpp.js";
 import { DEFAULT_ROUTINES, Routines, awaitRoutineChat, routineChatLook } from "../routines.js";
 import { buildDigest, DIGEST_FILE, digestSince } from "../inbox-digest.js";
@@ -352,11 +353,11 @@ export function buildSelfWork(p: { paths: DataPaths; chats: () => ConversationMa
  * Pipelines (B6): chains of model calls and tools, with conditions and loops, saved in the data folder.
  *
  * @param p - The data folders, the settings, the models, the personas, the knowledge bases, the speech engine and the
- *   notifier (each pipeline step reaches what it needs through them).
+ *   notifier and device router (each pipeline step reaches what it needs through them).
  * @returns The pipelines.
  */
-export function buildPipelines(p: { paths: DataPaths; config: KesherConfig; registry: ProviderRegistry; personas: Personas; knowledge: Knowledge; whisper: WhisperEngine; notifier: Notifier }): Pipelines {
-  const { paths, config, registry, personas, knowledge, whisper, notifier } = p;
+export function buildPipelines(p: { paths: DataPaths; config: KesherConfig; registry: ProviderRegistry; personas: Personas; knowledge: Knowledge; whisper: WhisperEngine; notifier: Notifier; devices: Pick<HeavyRouteDeps, "target" | "peer"> }): Pipelines {
+  const { paths, config, registry, personas, knowledge, whisper, notifier, devices } = p;
   return new Pipelines(join(paths.root, "pipelines"), join(paths.root, "outputs", "pipelines"), {
     ask: async ({ prompt, system, model, persona }, signal) => {
       await personas.load();
@@ -378,7 +379,7 @@ export function buildPipelines(p: { paths: DataPaths; config: KesherConfig; regi
       if (IMAGE_SUPPORT_FILE.test(id)) throw new Error(`The active image model (${id.split(/[\\/]/).pop()}) is part of a model, not one. Pick an image model on the Models page.`);
       const { provider, providerModelId } = registry.resolve(id);
       if (!provider.generateImage) throw new Error(`${id} does not make images.`);
-      return provider.generateImage({ providerModelId, prompt, width: width ?? 1024, height: height ?? 1024, steps: 20, seed: Math.floor(Math.random() * 2 ** 31) }, signal);
+      return generateGuardedImage(devices, provider, id, { providerModelId, prompt, width: width ?? 1024, height: height ?? 1024, steps: 20, seed: Math.floor(Math.random() * 2 ** 31) }, signal);
     },
     transcribe: async (path) => {
       const ext = extname(path);

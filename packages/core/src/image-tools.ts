@@ -8,6 +8,7 @@ import { readFile, stat } from "node:fs/promises";
 import type { AgentTool } from "@kesher/agent";
 import { resolveInWorkspace } from "@kesher/agent";
 import type { ConversationDeps } from "./conversation-deps.js";
+import { generateGuardedImage } from "./heavy-route.js";
 import { checkRect, cropImage, imageSize, rectMaskPng, resizeImage, rotateImage, versionMeta, type SharpLoader } from "./image-ops.js";
 
 /** The edits the tool offers. */
@@ -92,9 +93,10 @@ export async function editImage(input: Record<string, unknown>, io: ImageToolIo,
  * @param deps - The manager's services.
  * @param usableModel - The active image model's id when it runs here (the same test `generate_image` uses).
  * @param sharp - Tests pass a fake `sharp`.
+ * @param userText - The chat message, for the language of a refusal.
  * @returns The io the tools run on.
  */
-export function imageToolIo(deps: ConversationDeps, usableModel: () => string | undefined, sharp?: SharpLoader): ImageToolIo {
+export function imageToolIo(deps: ConversationDeps, usableModel: () => string | undefined, sharp?: SharpLoader, userText?: string): ImageToolIo {
   return {
     ...(sharp ? { sharp } : {}),
     async load(ref, workspace) {
@@ -119,7 +121,7 @@ export function imageToolIo(deps: ConversationDeps, usableModel: () => string | 
       const id = usableModel();
       if (!id) return undefined;
       const { provider, providerModelId } = deps.registry.resolve(id);
-      const files = await provider.generateImage!({ providerModelId, prompt: o.prompt, width: o.width, height: o.height, steps: 0, seed: Math.floor(Math.random() * 2 ** 31), initImage: o.image, mask: o.mask }, o.signal);
+      const files = await generateGuardedImage(deps.heavyRoute, provider, id, { providerModelId, prompt: o.prompt, width: o.width, height: o.height, steps: 0, seed: Math.floor(Math.random() * 2 ** 31), initImage: o.image, mask: o.mask }, o.signal, userText);
       const f = files[0];
       return f ? { data: f.data, mimeType: f.mimeType, model: id } : undefined;
     },
@@ -134,7 +136,6 @@ export function imageToolIo(deps: ConversationDeps, usableModel: () => string | 
  * @param sharp - Tests pass a fake `sharp`.
  */
 export function editImageTool(deps: ConversationDeps, usableModel: () => string | undefined, sharp?: SharpLoader): AgentTool {
-  const io = imageToolIo(deps, usableModel, sharp);
   return {
     risk: "safe",
     spec: {
@@ -156,6 +157,6 @@ export function editImageTool(deps: ConversationDeps, usableModel: () => string 
         required: ["image", "op"],
       },
     },
-    run: (input, ctx) => editImage(input, io, ctx.workspace, ctx.signal),
+    run: (input, ctx) => editImage(input, imageToolIo(deps, usableModel, sharp, ctx.lastUser), ctx.workspace, ctx.signal),
   };
 }

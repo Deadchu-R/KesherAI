@@ -349,7 +349,7 @@ export function PluginFrame({ pluginId, file, title, conversationId, onInsertPro
           if (!(await editorCapabilities(input.conversationId)).image3d) throw new Error("No picture-to-3D tool is set up on this computer or the one this chat uses (the Nodes page).");
           const he = getLocale() === "he";
           const picture = await saveInChat(input.conversationId, p.data, String(p.name ?? "picture.png"));
-          const post = (download: boolean) => fetch(withToken(`/api/conversations/${encodeURIComponent(input.conversationId)}/files/model3d`), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ image: picture, download, colours: p.colours !== false }) });
+          const post = (download: boolean) => fetch(withToken(`/api/conversations/${encodeURIComponent(input.conversationId)}/files/model3d`), { method: "POST", headers: { "content-type": "application/json", "accept-language": getLocale() }, body: JSON.stringify({ image: picture, download, colours: p.colours !== false }) });
           let res = await post(false);
           let body = (await res.json().catch(() => ({}))) as { path?: string; error?: string; needGb?: number; downloading?: boolean };
           if (res.status === 409 && body.needGb) {
@@ -523,7 +523,7 @@ export function PluginFrame({ pluginId, file, title, conversationId, onInsertPro
         case "model.fromPicture": {
           need("model");
           if (!input) throw new Error("This page was not opened from a chat.");
-          const res = await fetch(withToken(`/api/conversations/${encodeURIComponent(input.conversationId)}/files/model3d`), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ image: String(p.image ?? ""), download: p.download === true, colours: p.colours === true }) });
+          const res = await fetch(withToken(`/api/conversations/${encodeURIComponent(input.conversationId)}/files/model3d`), { method: "POST", headers: { "content-type": "application/json", "accept-language": getLocale() }, body: JSON.stringify({ image: String(p.image ?? ""), download: p.download === true, colours: p.colours === true }) });
           const body = (await res.json().catch(() => ({}))) as { path?: string; error?: string; needGb?: number; downloading?: boolean };
           if (res.ok || res.status === 202 || (res.status === 409 && (body.needGb || body.downloading))) return body;
           throw new Error(body.error ?? String(res.status));
@@ -533,7 +533,7 @@ export function PluginFrame({ pluginId, file, title, conversationId, onInsertPro
         case "model.paint": {
           need("model");
           if (!input) throw new Error("This page was not opened from a chat.");
-          const res = await fetch(withToken(`/api/conversations/${encodeURIComponent(input.conversationId)}/files/paint3d`), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ model: String(p.model ?? ""), look: String(p.look ?? "").slice(0, 600), download: p.download === true }) });
+          const res = await fetch(withToken(`/api/conversations/${encodeURIComponent(input.conversationId)}/files/paint3d`), { method: "POST", headers: { "content-type": "application/json", "accept-language": getLocale() }, body: JSON.stringify({ model: String(p.model ?? ""), look: String(p.look ?? "").slice(0, 600), download: p.download === true }) });
           const body = (await res.json().catch(() => ({}))) as { path?: string; error?: string; needGb?: number; downloading?: boolean };
           if (res.ok || res.status === 202 || (res.status === 409 && (body.needGb || body.downloading))) return body;
           throw new Error(body.error ?? String(res.status));
@@ -667,7 +667,7 @@ export function PluginFrame({ pluginId, file, title, conversationId, onInsertPro
             ...(typeof p.mask === "string" ? { mask: p.mask } : {}),
             ...(typeof p.strength === "number" ? { strength: p.strength } : {}),
           };
-          const r = await api<{ assets: Array<{ id: string }> }>("/api/images", { method: "POST", body });
+          const r = await api<{ assets: Array<{ id: string }> }>("/api/images", { method: "POST", headers: { "accept-language": getLocale() }, body });
           return Promise.all(r.assets.map(async (a) => dataUrl(await fetch(withToken(`/api/assets/${a.id}`)).then((x) => x.blob()))));
         }
         case "image.upscale": {

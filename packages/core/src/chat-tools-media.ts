@@ -21,7 +21,7 @@ import { HEAL_IMAGE_NOTE, healImageTool } from "./image-retouch-tools.js";
 import { REFINE_EDGE_NOTE, refineEdgeTool } from "./image-refine-tools.js";
 import { EXPORT_IMAGE_NOTE, exportImageTool } from "./image-export-tools.js";
 import { LIQUIFY_IMAGE_NOTE, liquifyImageTool } from "./image-liquify-tools.js";
-import { guardHeavyTools } from "./heavy-route.js";
+import { guardHeavyTools, mayRunHere } from "./heavy-route.js";
 
 
 /**
@@ -239,8 +239,9 @@ export function mediaTools(deps: ConversationDeps, quick: () => QuickServices = 
   // The laptop guard (CH-15, heavy-route.ts): heavy work goes to the computer that can carry it, or is refused in
   // plain words; never run on a laptop on battery. A cloud model, or one on another computer's connection, is left alone.
   guardHeavyTools(tools, deps.heavyRoute, (name) => {
-    const model = name === "generate_image" ? deps.config.activeModels.image : name === "generate_video" ? deps.config.activeModels.video : undefined;
-    if (!model) return true;
+    // generate_video always uses the built-in local engine, regardless of the selected video model.
+    const model = name === "generate_image" ? deps.config.activeModels.image : undefined;
+    if (!usable(model)) return true;
     try {
       return deps.registry.resolve(model).provider.location === "local";
     } catch {
@@ -396,7 +397,7 @@ export function musicKey(v: unknown): string | undefined {
 }
 
 /**
- * A square cover picture for a song, with the active image model (none: undefined).
+ * A square cover picture for a song, with the active image model when it can run here.
  *
  * @param deps - The chat's dependencies.
  * @param tags - The song's style.
@@ -409,6 +410,7 @@ export async function songCover(deps: ConversationDeps, tags: string, title: str
   if (!id || IMAGE_SUPPORT_FILE.test(id) || deps.config.parts?.images === false) return undefined;
   const { provider, providerModelId } = deps.registry.resolve(id);
   if (!provider.generateImage) return undefined;
+  if (provider.location === "local" && deps.heavyRoute && !mayRunHere(await deps.heavyRoute.target({ kind: "image" }))) return undefined;
   // No words on the picture: image models misspell them (and a Hebrew title in letters they cannot draw).
   const prompt = `Album cover art for a ${tags.slice(0, 300)} song${title ? ` called "${title.slice(0, 80)}"` : ""}. Striking, simple composition, rich colors, square. No text, no letters, no words.`;
   const files = await provider.generateImage({ providerModelId, prompt, width: 768, height: 768, steps: 0, seed: randomInt(2 ** 31) }, signal);

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { JobTarget } from "./device-profile.js";
 import { createKesherServer } from "./server.js";
+import type { JobProgress } from "@kesher/shared";
 
 /**
  * The laptop guard on the editors' ComfyUI graphs (CH-15, routes/files.ts) and the Images page's progress route
@@ -49,6 +50,38 @@ test("the Images progress route answers an empty object for an unknown request",
     const r = await server.app.inject({ url: "/api/images/progress/3f2a9c1e-7b1d-4e0a" });
     assert.equal(r.statusCode, 200);
     assert.deepEqual(r.json(), {});
+  });
+});
+
+test("a failed Images request clears its progress and ignores late provider updates", async () => {
+  await withServer({ target: "here", reason: "fits", heavy: true }, async (server) => {
+    const key = "failed-picture";
+    const url = `/api/images/progress/${key}`;
+    const progress = { phase: "sampling", step: 2, steps: 4 } satisfies JobProgress;
+    let late: (() => void) | undefined;
+    const s = server.services as unknown as { registry: { resolve: () => unknown } };
+    s.registry.resolve = () => ({
+      providerModelId: "picture",
+      provider: {
+        location: "local",
+        generateImage: async ({ onProgress }: { onProgress: (p: JobProgress) => void }) => {
+          onProgress(progress);
+          late = () => onProgress({ ...progress, step: 3 });
+          assert.deepEqual((await server.app.inject({ url })).json(), progress);
+          throw new Error("Picture generation failed");
+        },
+      },
+    });
+    const result = await server.app.inject({
+      url: "/api/images", method: "POST", headers: { "x-kesher-job": key },
+      payload: { modelId: "fake/picture", prompt: "a cat", width: 512, height: 512 },
+    });
+    assert.equal(result.statusCode, 502);
+    assert.match(result.json<{ error: string }>().error, /Picture generation failed/);
+    assert.deepEqual((await server.app.inject({ url })).json(), {});
+    assert.ok(late);
+    late();
+    assert.deepEqual((await server.app.inject({ url })).json(), {});
   });
 });
 

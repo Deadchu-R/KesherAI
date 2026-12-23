@@ -80,6 +80,8 @@ export interface ToolContext {
   detach?: import("./shell.js").ShellDetach;
   /** Which computer carries this chat's heavy work (`Conversation.runOn`): "here" or a `device-…` id; absent = auto. */
   runOn?: string;
+  /** The device runner received this tool from another computer. It can run locally or refuse it. */
+  forwardedHeavyJob?: boolean;
   /** The chat's web search settings (sites, depth). */
   web?: import("@kesher/shared").WebPrefs;
   /** How much run_command's output is filtered before the model sees it (output-filter.ts); absent = "light". */

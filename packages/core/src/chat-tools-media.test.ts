@@ -74,3 +74,65 @@ test("generate_image refuses a music request (a weak model drew covers for an mp
   const drawn = await tool.run({ prompt: "a cat" }, ctx("make a song and an album cover picture"));
   assert.doesNotMatch(drawn.output, /asked for music/);
 });
+
+test("the chat's local picture, video, music and texture runners ask the guard before starting", async () => {
+  const { mediaTools } = await import("./chat-tools-media.js");
+  const asked: string[] = [];
+  const start = () => assert.fail("a local model started on battery");
+  const deps = {
+    config: { activeModels: { image: "local/picture", video: "cloud/video" } },
+    registry: { resolve: (id: string) => ({
+      provider: id === "cloud/video" ? { location: "cloud" } : { location: "local", generateImage: start },
+    }) },
+    video: { ensure: start },
+    flows: { state: start },
+    comfyGraph: { nodes: start },
+    assets: {},
+    heavyRoute: {
+      target: async ({ kind }: { kind: string }) => {
+        asked.push(kind);
+        return { target: "none", reason: "battery", heavy: true };
+      },
+    },
+  } as never;
+  const { tools } = mediaTools(deps);
+  const runners = {
+    generate_image: "image", generate_video: "video", animate_picture: "video", make_music: "music",
+    make_sound: "music", make_3d: "3d", make_pbr_texture: "image", make_ui_sprite: "image",
+  };
+  const ctx = { signal: new AbortController().signal, recordChange: () => undefined, lastUser: "תכין לי את זה" };
+  for (const [name, kind] of Object.entries(runners)) {
+    const tool = tools.find((t) => t.spec.name === name);
+    assert.ok(tool, name);
+    const before = asked.length;
+    const result = await tool.run({ prompt: "a cat" }, ctx);
+    assert.deepEqual(asked.slice(before), [kind], name);
+    assert.match(result.output, /^לא הופעל: .*סוללה.*מטען/, name);
+  }
+});
+
+test("an unusable remote picture model cannot bypass the guard before local model selection", async () => {
+  const { mediaTools } = await import("./chat-tools-media.js");
+  const deps = {
+    config: { activeModels: { image: "cloud/unavailable" } },
+    registry: { resolve: () => ({ provider: { location: "cloud" } }) },
+    ensureImageModel: () => assert.fail("local model selection started on battery"),
+    heavyRoute: { target: async () => ({ target: "none", reason: "battery", heavy: true }) },
+  } as never;
+  const tool = mediaTools(deps).tools.find((t) => t.spec.name === "generate_image")!;
+  const result = await tool.run({ prompt: "a cat" }, { signal: new AbortController().signal, recordChange: () => undefined });
+  assert.match(result.output, /^Not run: making pictures: .*on battery.*charger/);
+});
+
+test("an optional song cover skips local generation when the image guard chooses another computer", async () => {
+  const { songCover } = await import("./chat-tools-media.js");
+  const deps = {
+    config: { activeModels: { image: "comfyui/picture" } },
+    registry: { resolve: () => ({ provider: { location: "local", generateImage: () => assert.fail("local cover started") } }) },
+    heavyRoute: { target: async (job: unknown) => {
+      assert.deepEqual(job, { kind: "image" });
+      return { target: "peer", reason: "low-vram", heavy: true };
+    } },
+  } as never;
+  assert.equal(await songCover(deps, "pop", undefined), undefined);
+});

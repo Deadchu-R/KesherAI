@@ -684,7 +684,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // Updates without GitHub: my other computers that are online, and pass on the installer they have.
   updater.setPeers(() => devices.peers().filter((p) => p.online && p.urls[0]).map((p) => ({ name: p.name, url: p.urls[0]!, token: p.token })));
   // Pipelines: chains of model calls and tools, with conditions and loops.
-  const pipelines = buildPipelines({ paths, config, registry, personas, knowledge, whisper, notifier });
+  const pipelines = buildPipelines({ paths, config, registry, personas, knowledge, whisper, notifier, devices });
   const comfy = buildComfy({ paths, downloads, runtimes, config, registry });
   // After Terminate (see routes/system.ts) this start stays light: no ComfyUI, no model, until asked.
   const terminatedFile = join(paths.root, TERMINATED_FILE);

@@ -12,6 +12,7 @@ import { branding } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { modelTurnFor } from "../conversations.js";
 import { speechTools } from "../speech-tools.js";
+import { generateGuardedImage } from "../heavy-route.js";
 
 /**
  * KesherAI as an MCP server, so other AI apps (Claude Code, Claude Desktop,
@@ -227,7 +228,7 @@ function ownTools(s: KesherServices): Tool[] {
         const { provider, providerModelId } = s.registry.resolve(id);
         if (!provider.generateImage) throw new Error(`${id} does not make images.`);
         const size = (v: unknown) => Math.min(2048, Math.max(256, Math.round((Number(v) || 1024) / 64) * 64));
-        const files = await provider.generateImage({ providerModelId, prompt: String(args.prompt ?? ""), width: size(args.width), height: size(args.height), steps: 20, seed: randomInt(2 ** 31) }, signal);
+        const files = await generateGuardedImage(s.devices, provider, id, { providerModelId, prompt: String(args.prompt ?? ""), width: size(args.width), height: size(args.height), steps: 20, seed: randomInt(2 ** 31) }, signal);
         const dir = join(s.paths.root, "outputs", "mcp");
         await mkdir(dir, { recursive: true });
         const out: Array<{ type: "text"; text: string } | { type: "image"; data: string; mimeType: string }> = [];

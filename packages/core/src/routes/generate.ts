@@ -80,7 +80,8 @@ export async function generateRoutes(app: FastifyInstance, s: KesherServices): P
       const parsed = ImageRequestSchema.safeParse(req.body);
       if (!parsed.success) return reply.code(400).send({ error: parsed.error.message });
       const key = imageJobKey(req.headers[IMAGE_JOB_HEADER]);
-      const report = key ? (p: Parameters<ImageProgress["set"]>[1]) => progress.set(key, p) : undefined;
+      let finished = false;
+      const report = key ? (p: Parameters<ImageProgress["set"]>[1]) => { if (!finished) progress.set(key, p); } : undefined;
       const { modelId: asked, seed, initImage, mask, ...rest } = parsed.data;
       // A request another computer sent on (heavy-route.ts) runs here or is refused, never sent on again; when its
       // model is not on this computer, this computer's own picture model draws it.
@@ -109,7 +110,7 @@ export async function generateRoutes(app: FastifyInstance, s: KesherServices): P
             reply.raw.on("close", () => !reply.raw.writableFinished && ac.abort());
             const save = async (data: Uint8Array, mime: string, from: string) => (await s.assets.save(data, mime, { sourceModelId: `device:${from}` })).id;
             report?.({ device: peer.name, phase: "queued" });
-            const ids = await runImagesOnPeer({ saveAsset: save }, peer, { ...parsed.data }, ac.signal, report && ((p) => report({ ...p, device: peer.name })));
+            const ids = await runImagesOnPeer({ saveAsset: save }, peer, { ...parsed.data }, ac.signal, report && ((p) => report({ ...p, device: peer.name })), he ? "he" : "en");
             const assets = (await Promise.all(ids.map(async (id) => (await s.assets.get(id))?.asset))).filter((a) => !!a);
             return { assets, device: peer.name, ...(note ? { note } : {}) };
           }
@@ -138,6 +139,7 @@ export async function generateRoutes(app: FastifyInstance, s: KesherServices): P
       } catch (err) {
         return reply.code(502).send({ error: err instanceof Error ? err.message : String(err) });
       } finally {
+        finished = true;
         if (key) progress.done(key);
       }
     });

@@ -1,12 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentTool, ToolContext } from "@kesher/agent";
-import type { JobTarget } from "./device-profile.js";
+import type { Provider } from "@kesher/providers";
+import { pickWithChoice, type JobTarget } from "./device-profile.js";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { JobProgress } from "@kesher/shared";
-import { FORWARDED_HEADER, HeavyJobs, choiceNote, MAX_SEND_BYTES, forwardInput, guardHeavyTools, heavyRefusal, parseSentFile, readSendFile, runImagesOnPeer, type HeavyRouteDeps } from "./heavy-route.js";
+import { FORWARDED_HEADER, HeavyJobs, choiceNote, MAX_SEND_BYTES, forwardInput, generateGuardedImage, guardHeavyTools, heavyRefusal, parseSentFile, readSendFile, runImagesOnPeer, type HeavyRouteDeps } from "./heavy-route.js";
 
 const ctx = (): ToolContext => ({ signal: new AbortController().signal, recordChange: () => undefined });
 const tool = (name: string, ran: string[]): AgentTool => ({
@@ -20,6 +21,73 @@ const deps = (t: JobTarget, extra: Partial<HeavyRouteDeps> = {}): HeavyRouteDeps
   saveAsset: async (_d, mime) => `saved-${mime}`,
   pollMs: 1,
   ...extra,
+});
+
+test("an offline strong PC falls back on AC and refuses on battery, with the actual outcome in the note", async () => {
+  const pc = { id: "abcdef123456", name: "Desk-PC", online: false, profile: { ramMb: 32768, vramMb: 16384 } };
+  const runOn = "device-abcdef12";
+  const ran: string[] = [];
+  for (const power of ["ac", "battery"] as const) {
+    const target = pickWithChoice({ kind: "image" }, { ramMb: 8192, vramMb: 4096, power }, [pc], runOn);
+    const image = tool("generate_image", ran);
+    guardHeavyTools([image], deps(target, { peer: () => assert.fail("an offline peer was selected") }));
+    const result = await image.run({}, { ...ctx(), runOn });
+    assert.match(result.output, /Desk-PC.*offline now/);
+    if (power === "ac") {
+      assert.match(result.output, /runs on this computer/);
+      assert.deepEqual(result.assetIds, ["local1"]);
+    } else {
+      assert.match(result.output, /Not run: .*on battery.*charger/);
+    }
+  }
+  assert.deepEqual(ran, ["generate_image"]);
+});
+
+test("failed forwarding aborts an outstanding Images progress read", async () => {
+  let progressSignal: AbortSignal | undefined;
+  let rejectPost!: (error: Error) => void;
+  const post = new Promise<Response>((_resolve, reject) => { rejectPost = reject; });
+  const fake: typeof fetch = async (_url, init) => {
+    if (init?.method === "POST") return post;
+    progressSignal = init?.signal ?? undefined;
+    rejectPost(new Error("PC offline"));
+    return new Promise<Response>((_resolve, reject) => {
+      progressSignal?.addEventListener("abort", () => reject(progressSignal?.reason), { once: true });
+    });
+  };
+  const peer = deps({ target: "here", reason: "fits", heavy: true }).peer("pc")!;
+  const seen: JobProgress[] = [];
+  await assert.rejects(runImagesOnPeer({ saveAsset: async () => "x", fetch: fake, pollMs: 1 }, peer, {}, ctx().signal, (p) => seen.push(p)), /PC offline/);
+  assert.equal(progressSignal?.aborted, true);
+  assert.deepEqual(seen, []);
+});
+
+test("direct image jobs refuse on battery and send repainting with its picture and mask to a strong PC", async () => {
+  const provider = { location: "local", generateImage: () => assert.fail("the local image model ran") } as unknown as Provider;
+  const request = {
+    providerModelId: "picture", prompt: "paint a cat", width: 512, height: 512, steps: 0, seed: 1,
+    initImage: new Uint8Array([1]), mask: new Uint8Array([2]),
+  };
+  await assert.rejects(generateGuardedImage(deps({ target: "none", reason: "battery", heavy: true }), provider, "local/picture", request, undefined, "צייר חתול"), /לא הופעל: .*סוללה/);
+  let sent = false;
+  const fetch: typeof globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith("/api/images")) {
+      sent = true;
+      assert.equal((init?.headers as Record<string, string>)["accept-language"], "he");
+      assert.equal((init?.headers as Record<string, string>)[FORWARDED_HEADER], "1");
+      assert.deepEqual(JSON.parse(String(init?.body)), {
+        prompt: "paint a cat", width: 512, height: 512, seed: 1, modelId: "local/picture", initImage: "AQ==", mask: "Ag==",
+      });
+      return Response.json({ assets: [{ id: "picture" }] });
+    }
+    assert.match(String(url), /\/api\/assets\/picture$/);
+    return new Response(new Uint8Array([3]), { headers: { "content-type": "image/png" } });
+  };
+  const d = deps({ target: "peer", reason: "battery", heavy: true, id: "pc" }, { fetch });
+  assert.deepEqual(await generateGuardedImage(d, provider, "local/picture", request, undefined, "צייר חתול"), [
+    { data: new Uint8Array([3]), mimeType: "image/png" },
+  ]);
+  assert.equal(sent, true);
 });
 
 test("heavy tools run here when this computer can carry them; light tools are never wrapped", async () => {
@@ -47,6 +115,26 @@ test("short of graphics memory with no stronger computer online: runs here as be
   const tools = [tool("generate_image", ran)];
   guardHeavyTools(tools, deps({ target: "none", reason: "low-vram", heavy: true }));
   assert.equal((await tools[0]!.run({}, ctx())).output, "made here");
+});
+
+test("a received job cannot bounce back to a peer when the receiving computer goes on battery", async () => {
+  const ran: string[] = [];
+  const image = tool("generate_image", ran);
+  const t: JobTarget = { target: "peer", reason: "battery", heavy: true, id: "pc" };
+  guardHeavyTools([image], deps(t, { peer: () => assert.fail("a forwarded job was sent again") }));
+  const result = await image.run({}, { ...ctx(), forwardedHeavyJob: true });
+  assert.match(result.output, /^Not run: .*on battery/);
+  assert.deepEqual(ran, []);
+});
+
+test("a failed guard check stops local generation with an explanation", async () => {
+  const ran: string[] = [];
+  const image = tool("generate_image", ran);
+  guardHeavyTools([image], deps({ target: "here", reason: "fits", heavy: true }, {
+    target: async () => { throw new Error("profile unavailable"); },
+  }));
+  assert.match((await image.run({}, ctx())).output, /^Not run: KesherAI could not check/);
+  assert.deepEqual(ran, []);
 });
 
 test("a cloud or other-computer model is left alone (runsHere false)", async () => {
