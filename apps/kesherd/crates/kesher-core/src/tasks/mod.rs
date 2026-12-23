@@ -1,6 +1,7 @@
 //! The task chain (docs/KESHERD.md, "The second split"): [`api`] holds the interfaces the other parts build against,
 //! [`queue`] and [`policy`] the decisions (K12), [`runner`] the programs of the executors (K13),
-//! [`outcome`], [`views`], [`failover`] and [`handoff`] what a run's end leads to (K105).
+//! [`outcome`], [`views`], [`failover`] and [`handoff`] what a run's end leads to, and [`sensitivity`] which tasks the
+//! services that may train (Codex among them) may take (K105).
 
 pub mod api;
 pub mod failover;
@@ -9,4 +10,5 @@ pub mod outcome;
 pub mod policy;
 pub mod queue;
 pub mod runner;
+pub mod sensitivity;
 pub mod views;

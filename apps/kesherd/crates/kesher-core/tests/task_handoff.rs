@@ -4,6 +4,7 @@
 mod golden;
 
 use kesher_core::json::Value;
+use kesher_core::leak_guard::Context;
 use kesher_core::tasks::{failover as f, handoff as h, outcome::ChainStep};
 
 fn text(v: &Value, key: &str) -> String {
@@ -118,9 +119,9 @@ fn answer(function: &str, i: &Value) -> Value {
                 fail_note: text(i, "failNote"),
                 watch: texts(i, "watch"),
             };
-            Value::Str(h::build_note(&stopped, &str::to_string))
+            Value::Str(h::build_note(&stopped, &Context::default()).unwrap())
         }
-        "serverDropNote" => Value::Str(h::server_drop_note(number(i, "drops").unwrap() as u32, &text(i, "branch"), &text(i, "summary"), &text(i, "acceptance"), &str::to_string)),
+        "serverDropNote" => Value::Str(h::server_drop_note(number(i, "drops").unwrap() as u32, &text(i, "branch"), &text(i, "summary"), &text(i, "acceptance"), &Context::default()).unwrap()),
         other => panic!("{other}"),
     }
 }

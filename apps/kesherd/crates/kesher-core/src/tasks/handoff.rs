@@ -1,8 +1,10 @@
 //! The handoff notes (K105): what the next run reads about a stopped one. As `buildHandoffNote` and `serverDropNote`
 //! of packages/shared/src/task-handoff.ts: change them together. `tests/task_handoff.rs` replays what the TypeScript
-//! writes. The leak guard is not ported: the caller passes it in, and a note must never be sent without it.
+//! writes. A note is only ever made through the leak guard (`crate::leak_guard`): where it cannot check the text there is
+//! no note.
 
 use crate::agent_rules::js_space;
+use crate::leak_guard::{redact, Context, Refused};
 
 /// The note's line limit.
 pub const HANDOFF_MAX_LINES: usize = 40;
@@ -79,12 +81,12 @@ fn left_from_report(summary: &str) -> Vec<String> {
     kept.iter().map(bullet).collect()
 }
 
-fn capped(mut out: Vec<String>, redact: &dyn Fn(&str) -> String) -> String {
+fn capped(mut out: Vec<String>, guard: &Context) -> Result<String, Refused> {
     if out.len() > HANDOFF_MAX_LINES {
         out.truncate(HANDOFF_MAX_LINES - 1);
         out.push("…".into());
     }
-    redact(&out.join("\n"))
+    redact(&out.join("\n"), guard).map(|(text, _)| text)
 }
 
 fn s(n: usize) -> &'static str {
@@ -92,7 +94,7 @@ fn s(n: usize) -> &'static str {
 }
 
 /// The handoff note.
-pub fn build_note(r: &Stopped, redact: &dyn Fn(&str) -> String) -> String {
+pub fn build_note(r: &Stopped, guard: &Context) -> Result<String, Refused> {
     let mut files: Vec<&Changed> = r.files.iter().collect();
     files.sort_by_key(|f| std::cmp::Reverse(f.added + f.removed));
     let model = if r.model.is_empty() { String::new() } else { format!(" ({})", r.model) };
@@ -120,11 +122,11 @@ pub fn build_note(r: &Stopped, redact: &dyn Fn(&str) -> String) -> String {
     }
     out.push(String::new());
     out.push(if r.branch.is_empty() { "Start from the task's base; nothing was pushed.".into() } else { format!("Continue from the branch {}.", r.branch) });
-    capped(out, redact)
+    capped(out, guard)
 }
 
 /// The note at the top of the next run after a provider's server cut one.
-pub fn server_drop_note(drops: u32, branch: &str, summary: &str, acceptance: &str, redact: &dyn Fn(&str) -> String) -> String {
+pub fn server_drop_note(drops: u32, branch: &str, summary: &str, acceptance: &str, guard: &Context) -> Result<String, Refused> {
     let mut out = vec![format!("The model server cut the previous run of this task ({drops} time{} in a row); the run did not fail on its own.", s(drops as usize)), String::new()];
     out.push(if branch.is_empty() { "Nothing was kept from it: start from the task's base.".into() } else { format!("Its work so far is committed on {branch}, already in this folder: check it quickly (git log, git diff against the base), do not redo it.") });
     let left = left_from_report(summary);
@@ -138,5 +140,5 @@ pub fn server_drop_note(drops: u32, branch: &str, summary: &str, acceptance: &st
         out.extend(acceptance.iter().take(6).map(bullet));
     }
     out.extend([String::new(), "Work in stages: finish one part, run its check, then the next, so another cut loses only the part in progress.".into()]);
-    capped(out, redact)
+    capped(out, guard)
 }

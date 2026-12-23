@@ -43,6 +43,7 @@ mod endpoints;
 pub mod games;
 pub mod git_state;
 pub mod launcher;
+pub mod leak_guard;
 pub mod line_order;
 pub mod log_patterns;
 pub mod net;

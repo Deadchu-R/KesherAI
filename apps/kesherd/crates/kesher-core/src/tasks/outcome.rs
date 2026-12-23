@@ -4,8 +4,8 @@
 //! what the TypeScript writes.
 //!
 //! The hint texts, the summary, the diff reader and the handoff words are in `views.rs`, the choice of the next executor in
-//! `failover.rs` and the handoff notes in `handoff.rs`. Not ported: the Codex gates (they need the sensitivity words)
-//! and the leak guard.
+//! `failover.rs` and the handoff notes in `handoff.rs`. The Codex gates are in
+//! `sensitivity.rs`, the leak guard in `crate::leak_guard`.
 
 use std::sync::OnceLock;
 

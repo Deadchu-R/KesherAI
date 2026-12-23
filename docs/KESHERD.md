@@ -13,8 +13,10 @@ interface stays web/React (plan: docs/research/r-20261219-66.md). This is the fi
 - **TypeScript types**: `packages/shared/src/kesherd-rpc.ts`, generated from the JSON by `tools/gen-kesherd-types.mjs`
   (`pnpm kesherd-types`, which writes both; never edit either by hand). CI's lint job runs it with `--check`, and `kesherd-rpc.test.ts`
   compares the two as well. An endpoint's interface is `Kesherd<Id>` unless the endpoint names a `type`.
-- **The daemon**: `apps/kesherd`, a Rust workspace (std, and five crates.io dependencies: `rusqlite`, see Saved state, ripgrep's three for the code search, and `portable-pty` for the terminals):
-  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `endpoints` (one module per endpoint), `server`, `launcher`, `state`, `line_order`, `websocket`, `search`, `code_search`, `worktrees`, `git_state`, `sessions_usage`, `claude_sessions`, `chat_search`, `log_patterns`, `gzip`, `pty`) and `crates/kesherd` (the
+- **The daemon**: `apps/kesherd`, a Rust workspace (std, and five crates.io dependencies: `rusqlite`, see Saved state, ripgrep's three for the code search, and `portable-pty` for the terminals; and
+  `grep-matcher`, which was already under `grep-regex`, as a direct dependency of `kesher-core` for the leak guard's
+  match positions, approved by the owner, 23.12; no other new crate):
+  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `endpoints` (one module per endpoint), `server`, `launcher`, `state`, `line_order`, `websocket`, `search`, `code_search`, `worktrees`, `git_state`, `sessions_usage`, `claude_sessions`, `chat_search`, `log_patterns`, `gzip`, `pty`, `leak_guard`) and `crates/kesherd` (the
   binary, only `main`). Hand-written HTTP/1.1, one request per connection, at most 32 connections at once.
 - **The watchdog launcher**: `kesher-core::launcher`. `supervise` runs one child, restarts it after an
   error exit with a doubling pause (1 s up to 60 s, back to 1 s after a run of 60 s+), and stops after more than 5
@@ -424,7 +426,6 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 built or was not checked. "Built" means the Rust library is in `kesher-core`; most of it is not yet connected, and
 starting programs, downloads and sending with keys often stays in TypeScript. Part built, and what is left:
 
-- K105: the leak guard itself (the handoff notes take it from the caller) and the Codex gates (sensitivity words).
 - K129: running the heavy jobs (their worker is TypeScript), the processes and card readers, heavy-route's requests to the other computer.
 - K133: downloads.
 - K130: the downloads. K131: the whisper server, the cloud word list and the downloads (Kokoro stays in the app).
@@ -568,7 +569,7 @@ in its own place (a file and its fixtures) and no shared file.
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
 | K104 | join store, scheduling, runner and supervision and replay one task end to end | M | 6 | Claude | tasks/run.rs | inbox-runner.ts | one fixture task: same states, events and files as TypeScript | K10, K12, K13, K21 |
-| K105 | the rest of inbox-runner decisions: retries, failures, handoff, review (part built) | M | 6 | GhostCLI/Codex | tasks/outcome.rs | inbox-runner.ts, task-failure.ts, task-handoff.ts, task-review.ts (shared) | golden per function | K29 |
+| K105 | the rest of inbox-runner decisions: retries, failures, handoff, review (built) | M | 6 | GhostCLI/Codex | tasks/outcome.rs | inbox-runner.ts, task-failure.ts, task-handoff.ts, task-review.ts (shared) | golden per function | K29 |
 
 #### Agent
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
