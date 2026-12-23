@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
 import { PHONES, chosenPhones, phoneNote, summarize, type Phone } from "../phones.js";
 import { readPluggedPhone } from "../android-phone.js";
+import { phoneUseReport } from "../phone-model-use.js";
 
 /**
  * Target phones (Settings → For developers): the catalog, the chosen
@@ -22,6 +23,9 @@ export async function phoneRoutes(app: FastifyInstance, s: KesherServices): Prom
   };
 
   app.get("/api/phones", async () => view());
+
+  /** The paired phone's "when it answers" setting, and a change waiting for it (phone-model-use.ts). */
+  app.post<{ Body: unknown }>("/api/phone/model-use", async (req, reply) => (await phoneUseReport(s.paths.root, req.body)) ?? reply.code(400).send({ error: "use must be offline, always or off." }));
 
   /** The chosen phones (ids from the catalog or read over USB). */
   app.put<{ Body: { targets?: unknown } }>("/api/phones/targets", async (req, reply) => {

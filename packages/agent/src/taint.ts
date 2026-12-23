@@ -175,7 +175,7 @@ export const TOOL_TAINT_LIST: ReadonlyArray<readonly [string, ToolTaint]> = [
     "app_update_status", "autonomy_status", "autonomy_budget_status", "stale_move_status", "limit_fallback_status",
     "dispatcher_status", "agent_board_status", "task_sensitivity_status", "task_review_status", "logs_status",
     "own_network_status", "processor_status", "device_target_status", "schedule_status", "computer_help_status",
-    "step_permissions_status", "stuck_stop_status", "remote_capture_status", "remote_control_status",
+    "step_permissions_status", "stuck_stop_status", "remote_capture_status", "remote_control_status", "phone_model_status",
     "plugin_sandbox_status", "plugin_update_status", "provider_usage", "light_jobs_status", "lead_status", "who_waits", "calculate",
     "gemini_batch_status", "gemini_code_status", "research_reader_status", "design_canvas_status",
     "design_publish_status", "sites_status", "connector_tools_status", "connector_compat", "notify_categories_status",
@@ -190,7 +190,7 @@ export const TOOL_TAINT_LIST: ReadonlyArray<readonly [string, ToolTaint]> = [
   // The owner's answer, asked with their authority.
   ...group(USER, [A], ["ask_user", "question_box", "ask_member", "computer_use_app", "offer_install"]),
   // KesherAI's settings and grants: the owner's authority.
-  ...group(OWN, [A], ["change_setting", "stuck_stop_set", "remote_capture_set", "set_task_model", "manage_tasks", "schedule_task", "running_work"]),
+  ...group(OWN, [A], ["change_setting", "stuck_stop_set", "remote_capture_set", "phone_model_set", "set_task_model", "manage_tasks", "schedule_task", "running_work"]),
   // KesherAI's own memory (a file).
   ...group(OWN, [F], ["remember", "forget", "learn_skill", "worktree_cleanup"]),
   // Public web: the query leaves the computer, the answer is third-party text.

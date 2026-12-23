@@ -960,7 +960,9 @@
     if ((await nanoStatus()) === "unsupported") return;
     $("nanoWhenRow").hidden = false;
     $("nanoWhen").value = nanoUse();
-    $("nanoWhen").onchange = () => localStorage.setItem(PM.PHONE_MODEL_USE_KEY, $("nanoWhen").value);
+    $("nanoWhen").onchange = () => setNanoUse($("nanoWhen").value);
+    void syncNanoUse();
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void syncNanoUse(); });
   }, 0);
   $("setComputers").onclick = () => (location.href = "index.html?switch=1");
   /** Writes a line to the phone log (phone-log.js); never the user's words. */
@@ -1623,6 +1625,33 @@
   let nanoState = "unsupported";
   /** When the phone model answers: "off", "offline" (only when the computer cannot be reached) or "always". */
   const nanoUse = () => (PM ? PM.parsePhoneModelUse(localStorage.getItem(PM.PHONE_MODEL_USE_KEY)) : "off");
+  /** The owner's own change on this phone: saved, timed (it wins over an older request) and told to the computer. */
+  function setNanoUse(use) {
+    localStorage.setItem(PM.PHONE_MODEL_USE_KEY, use);
+    localStorage.setItem("kesherai-phone-model-use-at", String(Date.now()));
+    void syncNanoUse();
+  }
+  /** Tells the computer this phone's setting and takes a change asked there (6-NC, through the connector). */
+  async function syncNanoUse() {
+    const pc = computer();
+    if (!pc || !PM) return;
+    try {
+      const report = () => {
+        const at = Number(localStorage.getItem("kesherai-phone-model-use-at"));
+        const seen = localStorage.getItem("kesherai-phone-model-use-seen");
+        return postJson(`${pc.base}/api/phone/model-use`, { Authorization: `Bearer ${pc.token}` }, { use: nanoUse(), ready: nanoState === "ready", ...(seen ? { seen } : {}), ...(at ? { changedAgoMs: Math.max(0, Date.now() - at) } : {}) });
+      };
+      const wanted = (await report()).data?.wanted;
+      if (!wanted) return;
+      localStorage.setItem(PM.PHONE_MODEL_USE_KEY, PM.parsePhoneModelUse(wanted.use));
+      localStorage.setItem("kesherai-phone-model-use-seen", String(wanted.id));
+      $("nanoWhen").value = nanoUse();
+      plog("nano", `when it answers set from the computer: ${nanoUse()}`);
+      await report();
+    } catch (e) {
+      plog("nano", `setting not synced: ${e?.message || e}`);
+    }
+  }
   /** Asks Android whether Gemini Nano is ready, downloadable, downloading or not on this phone. */
   async function nanoStatus() {
     const was = nanoState;
@@ -1634,7 +1663,7 @@
   async function phoneUseInChat(text, cmd) {
     $("input").value = "";
     autosize();
-    if (cmd !== "show") localStorage.setItem(PM.PHONE_MODEL_USE_KEY, cmd);
+    if (cmd !== "show") setNanoUse(cmd);
     const use = nanoUse();
     $("nanoWhen").value = use;
     const said = {
@@ -1804,7 +1833,7 @@
       sel.options[1].textContent = T("תמיד בצ'אט בטלפון", "Always in the phone chat");
       sel.options[2].textContent = T("אף פעם", "Never");
       sel.value = nanoUse();
-      sel.onchange = () => localStorage.setItem(PM.PHONE_MODEL_USE_KEY, sel.value);
+      sel.onchange = () => setNanoUse(sel.value);
       card.append(when);
     }
     slot.replaceChildren(card);
