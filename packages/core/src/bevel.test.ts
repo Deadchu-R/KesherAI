@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bevel, BevelError, bevelFromWords, cleanBevelPlan, edgeAt, edgeKey, edgeLines, sharpEdges, toggleEdge, widthFor, LIMITS } from "../../../plugins/model-editor/ui/bevel.js";
+import { bevel, BevelError, bevelFromWords, cleanBevelPlan, edgeAt, edgeKey, edgeLines, sharpEdges, toggleEdge, widthFor, LIMITS, CONTOURS, contourAt, cleanContour } from "../../../plugins/model-editor/ui/bevel.js";
 
 /** A unit cube with 8 shared corners and 12 triangles (outward winding). */
 function cube() {
@@ -136,4 +136,21 @@ test("words and the model's plan become a clean bevel request", () => {
   assert.equal(cleanBevelPlan(false), null);
   assert.deepEqual(cleanBevelPlan(true), { width: 3, segments: 2, angle: 30 });
   assert.deepEqual(cleanBevelPlan({ width: "abc", segments: 99, angle: -5 }), { width: 3, segments: 8, angle: 1 });
+});
+
+test("contour curves: mirrored halves, the cube stays closed, a cove takes more away than the round profile", () => {
+  assert.equal(contourAt(null, 0.5), 0.5);
+  assert.equal(contourAt(CONTOURS.cove, 0.25), contourAt(CONTOURS.cove, 0.75));
+  assert.equal(contourAt([0.3, 0.6, 1], 0.5), 1);
+  assert.equal(contourAt([0.3, 0.6, 1], 0), 0);
+  assert.deepEqual(cleanContour([9, "x", -9]), [1, 0, -1]);
+  assert.equal(cleanContour("round"), null);
+  const all = sharpEdges(cube(), 30), vol = (contour: unknown) => {
+    const r = closed(bevel(cube(), all, { width: 0.1, segments: 6, contour }));
+    assert.equal(r.open, 0);
+    return r.volume;
+  };
+  const round = vol(null), flat = vol(CONTOURS.flat), cove = vol(CONTOURS.cove);
+  assert.ok(cove < flat && flat < round && round < 1, `${cove} ${flat} ${round}`);
+  for (const c of Object.values(CONTOURS)) vol(c);
 });

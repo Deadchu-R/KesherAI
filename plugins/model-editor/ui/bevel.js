@@ -25,6 +25,26 @@ export class BevelError extends Error {
 /** The name of the edge between two welded corners (the same either way round). */
 export const edgeKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
+/**
+ * Contour curves for the profile (Photoshop's Bevel contour, Blender's custom profile): three heights at 1/6, 1/3 and the
+ * middle of the strip, from the flat chamfer (0) toward the old corner (1) or away from it (negative); the other half is
+ * the mirror image, so chains of chosen edges still meet exactly. "round" is the usual quadratic curve.
+ */
+export const CONTOURS = { round: null, flat: [0, 0, 0], cove: [-0.28, -0.44, -0.5], bead: [0.55, 0.15, 0.55], step: [0.55, 0.55, 0.55] };
+
+/** Three safe heights (-1 to 1) from anything, or null for the round profile. */
+export function cleanContour(given) {
+  if (!Array.isArray(given) || given.length !== 3) return null;
+  return given.map((h) => (Number.isFinite(h) ? Math.min(1, Math.max(-1, h)) : 0));
+}
+
+/** The profile's height at `u` (0 to 1 across the strip): 2u(1-u) when `contour` is null, else straight lines through its points. */
+export function contourAt(contour, u) {
+  if (!contour) return 2 * u * (1 - u);
+  const x = Math.min(u, 1 - u) * 6, i = Math.min(2, Math.max(0, Math.floor(x))), pts = [0, ...contour];
+  return pts[i] + (pts[i + 1] - pts[i]) * Math.min(1, Math.max(0, x - i));
+}
+
 // ---------- small vector helpers on plain arrays ----------
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -141,7 +161,7 @@ export const trisAdded = (edges, segments) => edges * (2 * segments + 4 * segmen
  *
  * @param mesh - { positions, index?, uv?, skinned?: true when the part has bones }.
  * @param keys - The chosen edges (names from `edgeAt` / `sharpEdges`); anything that is not an inside edge is skipped.
- * @param opts - { width: in the mesh's units (more than half a triangle's height is lowered), segments: 1 to 8 }.
+ * @param opts - { width: in the mesh's units (more than half a triangle's height is lowered), segments: 1 to 8, contour: three heights (see CONTOURS), none = round }.
  * @returns { positions, index, uv?, width (the one used), clamped (the width was lowered), beveled, skipped }, typed arrays; always indexed.
  * @throws BevelError with code "bones", "input", "none" or "big".
  */
@@ -149,6 +169,7 @@ export function bevel(mesh, keys, opts = {}) {
   if (mesh?.skinned) throw new BevelError("bones", "This part has bones");
   const T = topo(mesh), pos = mesh.positions, uvIn = mesh.uv ?? null;
   const seg = Math.round(Math.min(LIMITS.segments[1], Math.max(LIMITS.segments[0], Number(opts.segments) || 1)));
+  const contour = cleanContour(opts.contour);
   const chosen = new Set();
   let skipped = 0;
   for (const k of new Set(keys)) { if (T.edges.get(k)?.faces.length === 2) chosen.add(k); else skipped++; }
@@ -248,7 +269,7 @@ export function bevel(mesh, keys, opts = {}) {
       const L = corner(f1, j1), R = corner(f2, j2), pl = place(L), pr = place(R), V = P(pos, v);
       const ids = [L];
       for (let s = 1; s < seg; s++) {
-        const u = s / seg, p = add(add(mul(pl, (1 - u) * (1 - u)), mul(V, 2 * u * (1 - u))), mul(pr, u * u));
+        const u = s / seg, mid = mul(add(pl, pr), 0.5), p = add(add(mul(pl, 1 - u), mul(pr, u)), mul(sub(V, mid), contourAt(contour, u)));
         ids.push(make(`${k}:${v}:${s}`, p, uvIn ? [(outUv[L * 2] * (1 - u)) + outUv[R * 2] * u, (outUv[L * 2 + 1] * (1 - u)) + outUv[R * 2 + 1] * u] : null));
       }
       ids.push(R);

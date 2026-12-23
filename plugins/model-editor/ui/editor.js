@@ -33,7 +33,7 @@ import { CleanError, analyze as analyzeMesh, cleanMesh, fillHoles, flipWinding, 
 import { canParent, depthOf, dropParent, dropZone, parentOptions, reexpressKeys } from "./rig.js";
 import { advance, animationChatMessages, autoKey, curveGraph, easePath, eulerToQuat, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
 import { SubdivideError, maxLevels, subdivide } from "./subdivide.js";
-import { BevelError, bevel, bevelFromWords, cleanBevelPlan, edgeAt, edgeLines, sharpEdges, toggleEdge, widthFor } from "./bevel.js";
+import { BevelError, CONTOURS, bevel, bevelFromWords, contourAt, cleanBevelPlan, edgeAt, edgeLines, sharpEdges, toggleEdge, widthFor } from "./bevel.js";
 import { AXES, LIMITS, addModifier, modifierChatMessages, moveModifier, parseModifierReply, planStack, removeModifier, restoreStack, subdivStep, toggleModifier, updateModifier } from "./modifier-stack.js";
 
 const $ = (id) => document.getElementById(id);
@@ -65,7 +65,7 @@ const HE = {
   relaxDone: (a, b) => `UV הורפו · מתיחה ${a} ← ${b}`, relaxSame: "הפריסה כבר אחידה", relaxNone: "לחלק אין UV להרפות; פרסו אותו קודם", tUnwrap: "נפרס לפי תפרים", tRelax: "UV הורפו",
   uvModeL: "סוג ההקרנה", uvAxisL: "ציר", uvBox: "קובייה (תיבה)", uvPlanar: "מישורית", uvCyl: "גלילית", uvAuto: "ציר אוטומטי", uvTileL: "אריח (יחידות, 0 = התאמה)", uvGo: "🗺 הקרנת UV", uvShow: "פריסת UV", uvChecker: "▦ משבצות", uvPack: "▤ סידור האיים", uvPackNone: "לחלק אין UV לסדר; הקרינו אותם קודם", uvPackDone: (n, pct) => `סודרו ${n} איי UV בתוך התמונה · ${pct}% מכוסה`, uvNeed: "בחרו חלק עם צורה", uvSkin: "בחלק יש עצמות; הקרינו UV לפני העצמות", uvMorph: "בחלק יש צורות מורף; אי אפשר להקרין UV", uvBad: "אי אפשר להקרין UV לחלק הזה", uvBig: "יותר מדי משולשים להקרנה", uvDone: (m, t, mir) => `הוקרנו UV (${m}) · ${t} משולשים${mir ? ` · ${mir} הפוכים (נורמלי במישורית)` : ""}`, uvNone: "לחלק אין UV. הקרינו אותם כדי לראות פריסה.", uvStat: (t, mir, out) => `${t} משולשים${mir ? ` · ${mir} הפוכים (באדום)` : ""}${out ? ` · ${out} מחוץ לתמונה (אריחים)` : ""}`, uvMade: "לחלק לא היו UV: נוצרו (הקרנת קובייה)", tUv: "UV הוקרנו",
   subd1: "החלקה ×1 (פי 4 משולשים)", subd2: "החלקה ×2 (פי 16)", subd3: "החלקה ×3 (פי 64)", subdLevelsL: "רמות החלקה", subdBtn: "◠ חלוקה והחלקה", subdDone: (n) => `החלק: ${n} משולשים`, subdNeed: "בחרו חלק", subdSkin: "לחלק יש עצמות; אי אפשר להחליק אותו", subdBig: "יותר מדי משולשים; בחרו רמה נמוכה יותר", subdBad: "אי אפשר להחליק את החלק הזה",
-  bevelEdges: "◢ בחירת קצוות", bevelSharp: "כל החדים", bevelClear: "נקה", bevelBtn: "◢ שיפוע לקצוות", bevelWidthL: "רוחב (% מהחלק)", bevelSegL: "מקטעים", bevelInfo: (n) => `${n} קצוות נבחרו`, bevelHint: "הקש על קצה של החלק כדי לבחור או לבטל; 'כל החדים' בוחר לפי הזווית.", bevelNeed: "בחרו חלק וקצוות", bevelNone: "בחרו קודם קצוות (הקשה על קצה, או 'כל החדים')", bevelOpen: "אי אפשר לשפע קצה פתוח", bevelSkin: "לחלק יש עצמות; אי אפשר לשפע אותו", bevelBig: "יותר מדי משולשים; בחרו פחות קצוות או פחות מקטעים", bevelBad: "אי אפשר לשפע את החלק הזה", bevelDone: (n, t) => `שופעו ${n} קצוות · ${t} משולשים`, bevelNarrow: "הרוחב הוקטן כדי שלא יקפל את המשולשים", tBevel: "שיפוע לקצוות",
+  bevelEdges: "◢ בחירת קצוות", bevelContourL: "קו מתאר", bevelContourA: "עקומת קו המתאר: גוררים את הנקודות", ctRound: "עגול", ctFlat: "ישר", ctCove: "שקוע", ctBead: "חרוז", ctStep: "מדרגה", ctCustom: "עקומה משלי", bevelSharp: "כל החדים", bevelClear: "נקה", bevelBtn: "◢ שיפוע לקצוות", bevelWidthL: "רוחב (% מהחלק)", bevelSegL: "מקטעים", bevelInfo: (n) => `${n} קצוות נבחרו`, bevelHint: "הקש על קצה של החלק כדי לבחור או לבטל; 'כל החדים' בוחר לפי הזווית.", bevelNeed: "בחרו חלק וקצוות", bevelNone: "בחרו קודם קצוות (הקשה על קצה, או 'כל החדים')", bevelOpen: "אי אפשר לשפע קצה פתוח", bevelSkin: "לחלק יש עצמות; אי אפשר לשפע אותו", bevelBig: "יותר מדי משולשים; בחרו פחות קצוות או פחות מקטעים", bevelBad: "אי אפשר לשפע את החלק הזה", bevelDone: (n, t) => `שופעו ${n} קצוות · ${t} משולשים`, bevelNarrow: "הרוחב הוקטן כדי שלא יקפל את המשולשים", tBevel: "שיפוע לקצוות",
   boolWith: "🧊 בוליאני עם…", bUnion: "איחוד", bSubtract: "חיסור", bIntersect: "חיתוך", boolBusy: "מחשב איחוד/חיסור/חיתוך…", boolDone: "הפעולה הושלמה", boolNeed: "בחרו חלק, ואז חלק שני לפעולה", boolNoLib: "ספריית הבוליאני לא נטענה, אפשר לנסות שוב", boolOpen: "אחד החלקים אינו גוף סגור (בלי חורים)", boolEmpty: "התוצאה ריקה: החלקים לא נוגעים", boolBig: "לחלק יש יותר מדי משולשים",
   splitH: "✂ חלוקה לחלקים…", sLoose: "לפי חלקים נפרדים", sMaterial: "לפי חומר", sAi: "לפי משמעות (AI)…", splitDone: (n) => `חולק ל-${n} חלקים`, splitNone: "החלק הזה הוא כבר חתיכה אחת",
   piece: "חתיכה",
@@ -2755,7 +2755,7 @@ function bevelChosen(plan) {
   const size = Math.max(...a.geometry.boundingBox.getSize(new THREE.Vector3()).toArray());
   const pct = plan ? plan.width : Number($("bevelWidth").value), segments = plan ? plan.segments : Number($("bevelSeg").value);
   try {
-    const r = bevel(data, keys, { width: widthFor(size, pct), segments });
+    const r = bevel(data, keys, { width: widthFor(size, pct), segments, contour: plan ? null : bevelContour });
     remember();
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(r.positions, 3));
@@ -2781,6 +2781,42 @@ function bevelChosen(plan) {
   }
 }
 $("bevelGo").onclick = () => bevelChosen();
+// The profile's contour curve: a preset, or its three points dragged in the small box (the other half mirrors it).
+let bevelContour = null;
+function drawContour() {
+  const pts = [];
+  for (let i = 0; i <= 24; i++) pts.push(`${(i / 24) * 120},${(48 - contourAt(bevelContour, i / 24) * 40).toFixed(1)}`);
+  $("contourLine").setAttribute("points", pts.join(" "));
+  const h = [1 / 6, 1 / 3, 0.5].map((x) => contourAt(bevelContour, x));
+  $("bevelContour").querySelectorAll("circle").forEach((d, i) => d.setAttribute("cy", String(48 - h[i] * 40)));
+}
+$("contourPreset").onchange = () => {
+  const name = $("contourPreset").value;
+  if (name !== "custom") bevelContour = CONTOURS[name] ? [...CONTOURS[name]] : null;
+  else bevelContour ??= [1 / 6, 1 / 3, 0.5].map((x) => contourAt(null, x));
+  // A shaped contour needs enough segments to show its shape.
+  if (name !== "round" && name !== "flat" && Number($("bevelSeg").value) < 6) $("bevelSeg").value = "6";
+  drawContour();
+};
+$("bevelContour").addEventListener("pointerdown", (e) => {
+  const box = $("bevelContour"), r = box.getBoundingClientRect();
+  // The nearest of the three points (across); it follows the pointer up and down.
+  const x = ((e.clientX - r.left) / r.width) * 120, i = Math.min(2, Math.max(0, Math.round(Math.min(x, 120 - x) / 20) - 1));
+  const move = (m) => {
+    bevelContour ??= [1 / 6, 1 / 3, 0.5].map((v) => contourAt(null, v));
+    const y = ((m.clientY - r.top) / r.height) * 96;
+    bevelContour[i] = Math.round(Math.min(1, Math.max(-1, (48 - y) / 40)) * 20) / 20;
+    $("contourPreset").value = "custom";
+    if (Number($("bevelSeg").value) < 6) $("bevelSeg").value = "6";
+    drawContour();
+  };
+  e.preventDefault();
+  box.setPointerCapture?.(e.pointerId);
+  move(e);
+  box.onpointermove = move;
+  box.onpointerup = box.onpointercancel = () => { box.onpointermove = box.onpointerup = box.onpointercancel = null; };
+});
+drawContour();
 // ---------- seams and unwrap: cut edges (marked from the tapped ones or by angle), flatten the pieces, relax the inside (uv-unwrap.js) ----------
 // `var` so that choose() may call showSeams() before this part of the file has run (it does nothing until then).
 var seamOverlay = null, seamUiReady = false, seaming = false, seamStart = null, seamDot = null; // seamStart: { mesh, corner } after the first tap of a seam path
