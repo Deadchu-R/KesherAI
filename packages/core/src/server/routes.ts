@@ -76,6 +76,8 @@ import { travelRoutes } from "../routes/travel.js";
 import { travelPageRoutes } from "../routes/travel-page.js";
 import { travelPlacesRoutes } from "../routes/travel-places.js";
 import { publicHttp } from "../travel/trip-from-link.js";
+import { visionServiceOf } from "../vision-service.js";
+import { heavyGate } from "../heavy-gate.js";
 import { travelSavedRoutes } from "../routes/travel-saved.js";
 import { engineAsk } from "../tool-router.js";
 import { travelTools } from "../travel/index.js";
@@ -195,7 +197,17 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await travelRoutes(app, services, travel.watches, travel.service.rates);
   // The Travel page's saved options, their comparison and scheduled price trackings (also rows of the Scheduled list).
   travelSavedRoutes(app, travel.saved, travel.watches, () => services.config.travel.everyHours);
-  travelPlacesRoutes(app, travel.places, { http: publicHttp, ask: () => (services.worker ? undefined : engineAsk({ baseUrl: () => services.engine.baseUrl, apiKey: services.engine.apiKey, ready: () => services.engine.status().running && !!services.engine.status().modelPath, slots: () => services.engine.slots(), parallelChats: () => services.engine.parallelChats(), maxTokens: 1500 })) });
+  travelPlacesRoutes(app, travel.places, { http: publicHttp, ask: () => (services.worker ? undefined : engineAsk({ baseUrl: () => services.engine.baseUrl, apiKey: services.engine.apiKey, ready: () => services.engine.status().running && !!services.engine.status().modelPath, slots: () => services.engine.slots(), parallelChats: () => services.engine.parallelChats(), maxTokens: 1500 })) }, () => {
+    const v = services.worker ? undefined : visionServiceOf(services.config);
+    if (!v) return undefined;
+    return {
+      // Only an installed model (nothing is downloaded), one heavy job at a time.
+      async read(q) {
+        if (!(v.model() ?? (await v.refresh(), v.model()))) return undefined;
+        return heavyGate.run({ en: "Places in a screenshot (local vision model)", he: "מקומות מצילום מסך (מודל ראייה מקומי)" }, () => v.plan({ system: q.system, user: q.user, image: q.image, maxTokens: 800, signal: q.signal }), q.signal);
+      },
+    };
+  });
   // The Travel page's searches run the chat's own travel tools (same rules, same providers).
   travelPageRoutes(app, () => travelTools({ ...travel, ask: () => (services.worker ? undefined : engineAsk({ baseUrl: () => services.engine.baseUrl, apiKey: services.engine.apiKey, ready: () => services.engine.status().running && !!services.engine.status().modelPath, slots: () => services.engine.slots(), parallelChats: () => services.engine.parallelChats(), maxTokens: 1500 })) }), () => travel.flights, () => travel.weather, () => travel.geocoder);
   if (services.geminiReader) await geminiReaderRoutes(app, services.geminiReader, () => services.hub, ((ti) => (ti ? () => ti.list() : undefined))(services.taskInbox));

@@ -57,6 +57,15 @@ export function PlacesTab({ initialText }: { initialText?: string | undefined })
       setBusy(false);
     }
   };
+  /** A screenshot goes to the installed local vision model on the computer. */
+  const picture = (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) return void toast(L("התמונה גדולה מדי (עד 10MB).", "The picture is too big (10 MB at most)."));
+    const reader = new FileReader();
+    reader.onload = () => void find({ image: { data: String(reader.result).split(",")[1] ?? "", mimeType: file.type } });
+    reader.onerror = () => toast(L("לא הצלחנו לקרוא את התמונה.", "The picture could not be read."));
+    reader.readAsDataURL(file);
+  };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (text.trim()) void find({ text });
@@ -81,6 +90,7 @@ export function PlacesTab({ initialText }: { initialText?: string | undefined })
         <label className="travel-field wide"><span>{L("קישור, כיתוב או טקסט", "A link, a caption or text")}</span><textarea dir="auto" rows={4} value={text} onChange={(e) => setText(e.target.value)} /></label>
         <p className="muted small">{L("הטקסט נקרא רק על ידי המודל המקומי, ושום דבר לא נשמר בלי שתסמנו.", "The text is read only by the local model, and nothing is saved unless you tick it.")}</p>
         <button type="submit" className="primary travel-go" disabled={busy || !text.trim()}>{busy ? L("מחפש…", "Searching…") : `📍 ${L("מצא מקומות", "Find places")}`}</button>
+        <label className="travel-field wide"><span>{L("או צילום מסך של הפוסט", "Or a screenshot of the post")}</span><input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(e) => { picture(e.target.files?.[0]); e.target.value = ""; }} /></label>
       </form>
       {answer && answer.status !== "ok" && <p className="travel-err small" role="status">{STATUS_TEXT[answer.status]()}</p>}
       {answer?.status === "ok" && (

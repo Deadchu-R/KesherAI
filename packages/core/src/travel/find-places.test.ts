@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanFoundPlaces, findPlaces, splitShare } from "./find-places.js";
+import { cleanFoundPlaces, findPlaces, findPlacesInImage, splitShare } from "./find-places.js";
 import type { AskJson } from "../tool-router.js";
 import type { HttpFetch } from "./types.js";
 
@@ -48,4 +48,14 @@ test("TikTok: the oEmbed caption is read; a failed link with no text is unreadab
 test("splitShare and cleanFoundPlaces", () => {
   assert.deepEqual(splitShare("look (https://a.example/x)."), { url: "https://a.example/x", rest: "look (" });
   assert.equal(cleanFoundPlaces({ nope: 1 }), undefined);
+});
+
+test("a screenshot goes to the vision model; with none installed it says so", async () => {
+  const image = { data: Buffer.from("x"), mimeType: "image/png" };
+  const r = await findPlacesInImage(image, { read: async (q) => (assert.equal(q.image, image), '```json\n{"places":[{"name":"Roscioli","kind":"food","city":"Rome","country":"Italy","sure":true}]}\n```') });
+  assert.equal(r.status, "ok");
+  assert.equal(r.places[0]!.sure, true);
+  assert.equal((await findPlacesInImage(image, undefined)).status, "no-vision");
+  assert.equal((await findPlacesInImage(image, { read: async () => undefined })).status, "no-vision");
+  assert.equal((await findPlacesInImage(image, { read: async () => "no idea" })).status, "none");
 });

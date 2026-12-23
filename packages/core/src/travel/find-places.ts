@@ -10,7 +10,7 @@
  *   without it the answer asks for a screenshot.
  */
 
-import { askJson } from "../ask-json.js";
+import { askJson, parseJsonAnswer } from "../ask-json.js";
 import type { AskJson } from "../tool-router.js";
 import { PLACE_KINDS, type PlaceKind } from "./places.js";
 import { MODEL_TEXT_CHARS, isPrivateHost, stripHtml, youtubeId, youtubeTranscript } from "./trip-from-link.js";
@@ -154,4 +154,26 @@ export async function findPlaces(input: string, d: FindPlacesDeps, signal?: Abor
   const text = read.slice(0, MODEL_TEXT_CHARS);
   const answer = cleanFoundPlaces(await askJson(ask, PLACES_SYSTEM, text, PLACES_SCHEMA as unknown as Record<string, unknown>, stop, (v) => cleanFoundPlaces(v) !== undefined), text);
   return answer?.length ? { status: "ok", places: answer, source: url } : { status: "none", places: [], source: url };
+}
+
+/** The local vision model, when one is installed. */
+export interface PlaceVision {
+  /** The picture and the question in, the model's text out; undefined when no vision model is installed (nothing is downloaded). */
+  read(req: { system: string; user: string; image: { data: Buffer; mimeType: string }; signal: AbortSignal }): Promise<string | undefined>;
+}
+
+/**
+ * Finds the places shown or written in a screenshot with the installed local vision model.
+ *
+ * @param image - The picture.
+ * @param vision - The vision model (undefined: none here).
+ * @param signal - Stops the model.
+ * @returns The status (`no-vision` when none is installed) and the places; nothing is saved.
+ */
+export async function findPlacesInImage(image: { data: Buffer; mimeType: string }, vision: PlaceVision | undefined, signal?: AbortSignal): Promise<FindPlacesResult | { status: "no-vision"; places: []; source: "" }> {
+  const stop = signal ? AbortSignal.any([signal, AbortSignal.timeout(180_000)]) : AbortSignal.timeout(180_000);
+  const text = await vision?.read({ system: PLACES_SYSTEM, user: "This is a screenshot of a post. List the places its text or picture names. Answer with the JSON object only.", image, signal: stop });
+  if (text === undefined) return { status: "no-vision", places: [], source: "" };
+  const places = cleanFoundPlaces(parseJsonAnswer(text));
+  return places?.length ? { status: "ok", places, source: "" } : { status: "none", places: [], source: "" };
 }
