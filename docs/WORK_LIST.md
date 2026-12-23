@@ -1802,3 +1802,7 @@ The 29.11 scan already covered 9c04349..6b276393; this one read 6b276393..origin
 ### Cloudflare hub: avoid the 100k row-write limit (X-24, part of X-23)
 - ✅ 20.12 Already done, nothing changed in code: `WRITE_PACE` in `apps/hub/src/hub.ts` (presence/busy/agents in memory, last-seen written at most every 15 min, snapshots one row per phone per minute), `cached-store.ts` (devices, settings, audit lines, queue size cached), `storage-guard.ts` (503 `hub-storage-limit` and live relay from memory when the quota is used up), `connect` audit at most once per `HUB_TIMES.connectAudit` per device, Gemini trace ring at most once per 10 s, cleanup hourly and skipped when nothing expiring was written. Tests: `storage-budget.test.ts`, `hub.test.ts`.
 - ⬜ Left (rest of X-23): other audit lines are still written one by one (all are rare events, not per frame); `/ws/signal` for WebRTC signalling and the status-bar icon for the active path (local / hub / Tailscale).
+
+### MCP connector status dashboard (r-20261127-09 T8)
+- ✅ 23.12 Core part: `buildMcpDashboard` (`packages/core/src/mcp-dashboard.ts`, pure: one row per connector with Hebrew and English state label, tool count, active flag, error; totals; errors sorted first; tools of a server waiting for tool approval not counted) and `GET /api/mcp/dashboard` (`routes/mcp.ts`). Test: `mcp-dashboard.test.ts`.
+- ⬜ Left: the screen (desktop Connections + phone card, polling the route, he/en, 390/1280 check) and the "data flow" part (per-connector call counts and last-call time; the manager keeps no counters yet).

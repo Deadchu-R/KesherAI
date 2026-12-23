@@ -3,6 +3,7 @@ import type { KesherServices } from "../services.js";
 import { isLocalRequest, pairedDeviceOf } from "../auth.js";
 import { forApp, MCP_PRESETS, type McpServerConfig } from "../mcp.js";
 import { findMcpServers, importMcpServer, type FoundMcpServer } from "../mcp-import.js";
+import { buildMcpDashboard } from "../mcp-dashboard.js";
 import { remoteBrowserOwner } from "./remote-browser.js";
 
 /**
@@ -19,6 +20,12 @@ export async function mcpRoutes(app: FastifyInstance, s: KesherServices): Promis
   app.get("/api/mcp", async () => {
     await s.mcp.load();
     return { servers: s.mcp.list(), presets: MCP_PRESETS };
+  });
+
+  // Connector status dashboard: one row per server and totals (poll it for a live view).
+  app.get("/api/mcp/dashboard", async () => {
+    await s.mcp.load();
+    return buildMcpDashboard(s.mcp.list().map((m) => m.status));
   });
 
   // An online connector (an address; no program starts on this computer) may also be added by the owner's paired phone:
