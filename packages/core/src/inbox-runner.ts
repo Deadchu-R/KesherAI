@@ -366,6 +366,8 @@ const RUNNABLE = new Set<InboxStatus>(["waiting", "failed", "partial", "deferred
 interface Active {
   id: string;
   agent?: AcpAgent;
+  /** The run still owns the slot, including startup and final checks. */
+  running?: boolean;
   why?: "stop" | StopReason;
   /** A rescue hint waiting to be sent as the next prompt (the turn was cancelled to send it). */
   hint?: string;
@@ -4513,9 +4515,10 @@ export class TaskInbox {
    * Never while the task waits for an approval or for Run (those are not `running`). A game does not hold it: these
    * runs are in the cloud. A local-model task (the board's agent) is judged the same.
    *
+   * @param includeAntigravity - Whether the watchdog may stop Antigravity runs.
    * @returns One short line per task stopped (the night self-check's report mentions them).
    */
-  async releaseHung(): Promise<string[]> {
+  async releaseHung(includeAntigravity = true): Promise<string[]> {
     await this.load();
     const min = this.s.hangMinutes ?? 45;
     if (!min) return [];
@@ -4531,7 +4534,7 @@ export class TaskInbox {
     ctl("Gemini Code", this.geminiCodeStop, this.geminiCodeRun, () => (this.geminiCodeStop = undefined), () => this.pumpGeminiCode());
     for (const r of this.ghostcliStops.values()) ctl("GhostCLI", r, this.ghostcliRun, () => void this.ghostcliStops.delete(r.id), () => this.pumpGhostcli());
     const a = this.active;
-    if (a)
+    if (includeAntigravity && a)
       slots.push({
         name: "Antigravity",
         id: a.id,
@@ -4579,47 +4582,48 @@ export class TaskInbox {
     return out;
   }
 
-  /** Stop entries seen without a running task (task id → when first seen), for {@link releaseStuckBusy}. */
-  private orphanStops = new Map<string, number>();
+  /** Stop entries seen without a running task (task id or Antigravity slot → when first seen). */
+  private orphanStops = new Map<string | Active, number>();
 
   /**
    * Frees an executor stuck as busy (the night self-check): a stop entry or run slot (Antigravity, Claude, Codex, OpenCode, Gemini Code, GhostCLI)
    * whose task is no longer running or waiting for an approval, and stayed that way for {@link ORPHAN_GRACE_MS} over two
-   * looks. A running task, one that waits for an approval and anything while a game runs are never touched.
+   * looks. Antigravity also needs to have no run or agent attached to the slot.
    *
    * @returns One short line per executor freed.
    */
   async releaseStuckBusy(): Promise<string[]> {
-    const hung = await this.releaseHung().catch(() => [] as string[]);
+    const hung = await this.releaseHung(false).catch(() => [] as string[]);
     if (this.d.gameActive?.() === true) return hung;
     const now = this.now();
-    const entries: Array<[string, string, () => void]> = [];
+    const entries: Array<[string, string, () => void, Active?]> = [];
     const add = (name: string, r: { id: string } | undefined, free: () => void) => void (r && entries.push([name, r.id, free]));
     const slot = this.active;
-    add("Antigravity", slot, () => {
-      if (this.active === slot) this.active = undefined;
-      slot?.end?.();
-    });
+    if (slot && !slot.running && !slot.agent) entries.push(["Antigravity", slot.id, () => {
+      this.active = undefined;
+      slot.end?.();
+    }, slot]);
     add("Claude Code", this.claudeStop, () => (this.claudeStop = undefined));
     add("Codex", this.codexStop, () => (this.codexStop = undefined));
     add("OpenCode", this.opencodeStop, () => (this.opencodeStop = undefined));
     add("Gemini Code", this.geminiCodeStop, () => (this.geminiCodeStop = undefined));
     for (const r of this.ghostcliStops.values()) add("GhostCLI", r, () => void this.ghostcliStops.delete(r.id));
-    const seen = new Set<string>();
+    const seen = new Set<string | Active>();
     const freed: string[] = [];
-    for (const [name, id, free] of entries) {
+    for (const [name, id, free, active] of entries) {
       const t = this.saved.tasks.find((x) => x.id === id);
       const live = !!t && (t.status === "running" || t.status === "needs-approval");
       if (live) continue;
-      seen.add(id);
-      const since = this.orphanStops.get(id);
+      const key = active ?? id;
+      seen.add(key);
+      const since = this.orphanStops.get(key);
       if (since === undefined) {
-        this.orphanStops.set(id, now);
+        this.orphanStops.set(key, now);
         continue;
       }
       if (now - since < ORPHAN_GRACE_MS) continue;
       free();
-      this.orphanStops.delete(id);
+      this.orphanStops.delete(key);
       freed.push(`${name} was stuck as busy on ${id}${t ? ` (${t.status})` : " (gone from the inbox)"}; released`);
     }
     for (const id of [...this.orphanStops.keys()]) if (!seen.has(id)) this.orphanStops.delete(id);
@@ -5673,13 +5677,14 @@ export class TaskInbox {
     t.note = "Starting…";
     // The task holds the one run slot from now on (another press queues behind it, as for a running task).
     let end!: () => void;
-    const active: Active = { id, ...("approvedBy" in how && how.approvedBy === "queue" ? { quiet: true } : {}), done: new Promise<void>((r) => (end = r)), end: () => end() };
+    const active: Active = { id, running: true, ...("approvedBy" in how && how.approvedBy === "queue" ? { quiet: true } : {}), done: new Promise<void>((r) => (end = r)), end: () => end() };
     this.active = active;
-    await this.save();
     try {
+      await this.save();
       return await this.begin(t, active, end);
     } catch (e) {
-      this.active = undefined;
+      active.running = false;
+      if (this.active === active) this.active = undefined;
       end();
       // It did not start: back to waiting, so it can be run again (with the reason as its note).
       t.status = before.status;
@@ -5731,7 +5736,8 @@ export class TaskInbox {
       Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now() });
       await this.save().catch(() => undefined);
     }).finally(async () => {
-      this.active = undefined;
+      active.running = false;
+      if (this.active === active) this.active = undefined;
       this.lastAgyEnd = { startedAt: now, endedAt: this.now(), status: t.status };
       // The next task of the line is asked about or started by the user's own queue tap (the ask is made before `idle` resolves).
       await this.slotFreed(t).catch(() => undefined);

@@ -85,6 +85,9 @@ test("the night release frees an orphaned Antigravity slot, not a live one", asy
     t.status = "waiting";
     assert.deepEqual(await inbox.releaseStuckBusy(), []);
     clock += 10 * 60_000;
+    priv.active = { id: t.id, done, end };
+    assert.deepEqual(await inbox.releaseStuckBusy(), [], "a replacement slot starts its own grace period");
+    clock += 10 * 60_000;
     game = true;
     assert.deepEqual(await inbox.releaseStuckBusy(), []);
     game = false;
@@ -94,6 +97,45 @@ test("the night release frees an orphaned Antigravity slot, not a live one", asy
     assert.equal(priv.active, undefined);
     await done;
     assert.equal(ended, true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("the night release keeps an Antigravity run or agent alive even when the inbox row changes", async () => {
+  const id = "c-20261220-08";
+  const { root, repo } = await setup({ [id]: TASK(id, "antigravity", "size: S\n") });
+  const { coder } = fakeCoder();
+  let clock = Date.now();
+  const { inbox } = inboxFor(repo, root, coder, { hangMinutes: 10 }, () => clock);
+  try {
+    await inbox.sync();
+    const slot = { id, running: true, done: new Promise<void>(() => undefined), end: () => assert.fail("Released a live slot") };
+    let cancelled = false;
+    const agent = { cancel: async () => void (cancelled = true) };
+    const priv = inbox as unknown as {
+      active?: typeof slot & { agent?: typeof agent };
+      saved: { tasks: Array<{ id: string; status: string; updatedAt?: number }> };
+    };
+    priv.active = slot;
+    for (let i = 0; i < 2; i++) {
+      clock += 11 * 60_000;
+      assert.deepEqual(await inbox.releaseStuckBusy(), []);
+      assert.equal(priv.active, slot);
+    }
+
+    const live = { ...slot, running: false, agent };
+    priv.active = live;
+    const row = priv.saved.tasks.find((t) => t.id === id)!;
+    row.status = "running";
+    row.updatedAt = clock - 11 * 60_000;
+    assert.deepEqual(await inbox.releaseStuckBusy(), []);
+    priv.saved.tasks.splice(priv.saved.tasks.indexOf(row), 1);
+    assert.deepEqual(await inbox.releaseStuckBusy(), []);
+    clock += 11 * 60_000;
+    assert.deepEqual(await inbox.releaseStuckBusy(), []);
+    assert.equal(priv.active, live);
+    assert.equal(cancelled, false);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
