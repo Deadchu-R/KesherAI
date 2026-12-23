@@ -16,7 +16,7 @@ const mask = (s: string) => s.split(root).join("ROOT").replace(/[0-9a-f]{8}-[0-9
 // The fake editor: the answer of each command; "fail" commands refuse.
 const answers: Record<string, unknown> = { list: { blueprints: [] }, level: { path: "/Game/L", actors: [] }, levels: { levels: [] }, level_material: { actor: "A", component: "M", slot: 0, from: "", to: "/Game/M", saved: false }, level_move: { moved: 1 } };
 let fail: string | undefined;
-let on: Record<string, (x?: unknown) => void> = {};
+const on: Record<string, (x?: unknown) => void> = {};
 const socket = {
   readyState: 1,
   on: (event: string, fn: (x?: unknown) => void) => void (on[event] = fn),
