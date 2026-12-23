@@ -186,9 +186,9 @@
 {"fn":"classifyFailure","in":{"status":"failed","note":"","steps":[],"checks":[{"name":"ok","ok":true},{"name":"paths","ok":false}],"files":2,"pushed":false},"out":{"side":"ours","code":"path-not-allowed","detail":"paths"}}
 {"fn":"classifyFailure","in":{"status":"failed","note":"","steps":[],"checks":[{"name":"ok","ok":true},{"name":"other","ok":false}],"files":2,"pushed":false},"out":{"side":"unknown","code":"unknown","detail":null}}
 {"fn":"classifyStepError","in":{"error":"Refused: this task may not change docs/a.md. It may change only files under: src/**."},"out":["path not allowed: docs/a.md","ours","path-not-allowed"]}
-{"fn":"classifyStepError","in":{"error":"Refused: this task may not change C:\\Users\\bob\\x.ts.  It may change only files under: a."},"out":["path not allowed: <path>","ours","path-not-allowed"]}
+{"fn":"classifyStepError","in":{"error":"Refused: this task may not change C:\\Users\\you\\x.ts.  It may change only files under: a."},"out":["path not allowed: <path>","ours","path-not-allowed"]}
 {"fn":"classifyStepError","in":{"error":"Refused: no"},"out":["Refused: no","ours","guard-refused"]}
-{"fn":"classifyStepError","in":{"error":"not allowed here: /home/bob/x (see ~/y)"},"out":["not allowed here: <path> (see <path>","ours","guard-refused"]}
+{"fn":"classifyStepError","in":{"error":"not allowed here: /home/you/x (see ~/y)"},"out":["not allowed here: <path> (see <path>","ours","guard-refused"]}
 {"fn":"classifyStepError","in":{"error":"HTTP 429 from /etc/hosts"},"out":["HTTP 429 from <path>","provider","rate-limit"]}
 {"fn":"classifyStepError","in":{"error":"model provider 500"},"out":["model provider 500","provider","provider-error"]}
 {"fn":"classifyStepError","in":{"error":"boom at d:/a/b.ts and /usrx/y and =/tmp/z"},"out":["boom at <path> and /usrx/y and =<path>","unknown","unknown"]}
@@ -311,7 +311,7 @@
 {"fn":"ghostcliLanes","in":{"parallel":1,"serialUntil":100,"now":50},"out":1}
 {"fn":"ghostcliLanes","in":{"parallel":2.5,"serialUntil":0,"now":50},"out":3}
 {"fn":"ghostcliLanes","in":{"parallel":2.5,"serialUntil":100,"now":50},"out":1}
-{"fn":"ghostcliLanes","in":{"parallel":9,"serialUntil":0,"now":50},"out":3}
+{"fn":"ghostcliLanes","in":{"parallel":9,"serialUntil":0,"now":50},"out":9}
 {"fn":"ghostcliLanes","in":{"parallel":9,"serialUntil":100,"now":50},"out":1}
 {"fn":"numbers","in":{"n":0},"out":[0,1800000]}
 {"fn":"numbers","in":{"n":1},"out":[0,1800000]}

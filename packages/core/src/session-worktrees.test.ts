@@ -152,13 +152,13 @@ test("worktrees go under the worktrees folder and the daily sweep removes only t
     for (const w of [dirty, local, busy]) assert.equal(existsSync(w.path), true, w.path);
     // Orphans: folders git forgot. Old ones go, unless a task still uses them.
     const { mkdir, utimes } = await import("node:fs/promises");
-    for (const n of ["orphan-old", "orphan-busy-1"]) {
+    for (const n of ["gcli-r-20261101-1-1", "gcli-r-20261101-2-1"]) {
       await mkdir(join(root, "proj", n, "node_modules"), { recursive: true });
       await utimes(join(root, "proj", n), new Date(0), new Date(0));
     }
-    const swept = await sweepWorktrees(repo, git, { now: later, isBusy: (p) => p.includes("busy-1") });
-    assert.deepEqual(swept.map((g) => [g.path.split(/[\\/]/).pop(), g.orphan]), [["orphan-old", true]]);
-    assert.equal(existsSync(join(root, "proj", "orphan-busy-1")), true);
+    const swept = await sweepWorktrees(repo, git, { now: later, isBusy: (p) => p.includes("busy-1") || p.includes("20261101-2-") });
+    assert.deepEqual(swept.map((g) => [g.path.split(/[\\/]/).pop(), g.orphan]), [["gcli-r-20261101-1-1", true]]);
+    assert.equal(existsSync(join(root, "proj", "gcli-r-20261101-2-1")), true);
   } finally {
     setWorktreesRoot(undefined);
   }

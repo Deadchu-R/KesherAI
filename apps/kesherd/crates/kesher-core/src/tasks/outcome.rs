@@ -16,7 +16,7 @@ use crate::agent_rules::{found, js_space, pattern};
 /// Minutes a task waits after the 1st, 2nd and 3rd transient provider failure.
 pub const TRANSIENT_BACKOFF_MIN: [u32; 3] = [2, 5, 15];
 /// GhostCLI's most tasks at once.
-pub const GHOSTCLI_MAX_LANES: f64 = 3.0;
+pub const GHOSTCLI_MAX_LANES: f64 = 12.0;
 /// The first wait of a research whose web search found nothing.
 pub const SEARCH_RETRY_MS: u64 = 30 * 60_000;
 /// How many such waits before it fails.

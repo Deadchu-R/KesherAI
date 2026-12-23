@@ -25,7 +25,7 @@ import { DispatchLog, DispatchRuns, runRowOf } from "./dispatch-runs.js";
 import type { AskJson } from "./tool-router.js";
 import type { RunNoteKind } from "./run-notify.js";
 import { cleanupWorktrees, recoverWorktree, type CleanupResult, type RecoverResult, type ListedWorktree } from "./worktree-cleanup.js";
-import { createSessionWorktree, excludeWorktrees, getWorktreesRoot, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, type Git } from "./session-worktrees.js";
+import { createSessionWorktree, excludeWorktrees, getWorktreesRoot, removeWorktree, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, type Git, type SweptWorktree } from "./session-worktrees.js";
 import { isOwnWorktree, type GitText } from "./worktree-guard.js";
 import { WorktreePool, worktreePerfLine } from "./worktree-pool.js";
 import { heavyGate } from "./heavy-gate.js";
@@ -6835,7 +6835,7 @@ export class TaskInbox {
       return g.code === 0 ? g.out : "";
     };
     if (existsSync(wt) && !(await isOwnWorktree(wt, repo, text))) {
-      await this.d.git(repo, ["worktree", "remove", "--force", wt]);
+      await removeWorktree(this.gitStrict, repo, wt, { force: true });
       await this.d.git(repo, ["worktree", "prune"]);
       if (existsSync(wt)) return undefined;
     }
@@ -7188,6 +7188,7 @@ export class TaskInbox {
       isBusy,
       now: this.now(),
       onRemove: (i) => void this.d.usage?.append({ level: "info", executor: "inbox", event: "cleanup", why: `Removed ${i.reason} worktree ${basename(i.path)}${i.branch ? ` (${i.branch})` : ""}.` }),
+      onFail: (p, e) => this.logRemovalFailure(p, e),
     });
     const by = (k: string) => r.removed.filter((x) => x.reason === k).length;
     this.saved.cleanup = { at: r.at, removed: r.removed.length, merged: by("merged"), empty: by("empty"), duplicate: by("duplicate"), kept: r.kept };
@@ -7252,6 +7253,11 @@ export class TaskInbox {
     return r;
   }
 
+  /** A work folder that could not be removed, in the usage log (the next sweep tries again). */
+  private logRemovalFailure(path: string, error: string): void {
+    void this.d.usage?.append({ level: "warning", executor: "inbox", event: "cleanup", why: `Could not remove ${basename(path)}: ${error}` });
+  }
+
   private async sweepNow(): Promise<string[]> {
     const open = new Set<InboxStatus>(["running", "needs-approval", "waiting", "queued", "deferred-quota"]);
     const ids = this.openMarks();
@@ -7266,14 +7272,15 @@ export class TaskInbox {
       const name = `-${basename(p)}-`;
       return list.some((id) => name.includes(id));
     };
+    // Logged at each removal, not at the end: a sweep cut off by a restart has still said what it did.
+    const log = (w: SweptWorktree) => void this.d.usage?.append({ level: "info", executor: "inbox", event: "cleanup", why: w.resumed ? `Finished an interrupted removal of ${basename(w.path)}.` : w.outputs ? `Removed the build output of finished worktree ${basename(w.path)}; its work stays.` : w.deps ? `Removed the packages (node_modules) of idle worktree ${basename(w.path)}; its work stays.` : `Removed ${w.orphan ? "leftover worktree folder" : "finished worktree"} ${basename(w.path)}${w.branch ? ` (${w.branch})` : ""}${w.orphan ? "" : ": closed, or pushed and clean"}.` });
     const gone = await sweepWorktrees(this.repo(), async (cwd, args) => {
       const r = await this.d.git(cwd, args);
       if (r.code) throw new Error(r.out.trim());
       return r.out;
-    }, { isBusy: (p) => named(p, this.openMarks()) || this.pool.isBusy(p), isActive: (p) => named(p, this.openMarks(true)) || this.pool.isBusy(p), isClosed: (p) => named(p, closed), ...(this.d.freeBytes ? { freeBytes: this.d.freeBytes } : {}) });
+    }, { isBusy: (p) => named(p, this.openMarks()) || this.pool.isBusy(p), isActive: (p) => named(p, this.openMarks(true)) || this.pool.isBusy(p), isClosed: (p) => named(p, closed), onRemoved: log, onFail: (p, e) => this.logRemovalFailure(p, e), ...(this.d.freeBytes ? { freeBytes: this.d.freeBytes } : {}) });
     await tidyWorktreesRoot();
     await this.cleanupOnce(ids).catch(() => undefined);
-    for (const w of gone) void this.d.usage?.append({ level: "info", executor: "inbox", event: "cleanup", why: w.outputs ? `Removed the build output of finished worktree ${basename(w.path)}; its work stays.` : w.deps ? `Removed the packages (node_modules) of idle worktree ${basename(w.path)}; its work stays.` : `Removed ${w.orphan ? "leftover worktree folder" : "finished worktree"} ${basename(w.path)}${w.branch ? ` (${w.branch})` : ""}${w.orphan ? "" : ": closed, or pushed and clean"}.` });
     return gone.map((w) => w.path);
   }
 
@@ -7704,8 +7711,7 @@ export class TaskInbox {
     if (!blocked && (t.pushed || !files.length)) {
       if (!(await this.pool.release(worktree))) {
         const t0 = Date.now();
-        await this.d.git(repo, ["worktree", "remove", "--force", worktree]).catch(() => undefined);
-        await this.d.git(repo, ["worktree", "prune"]).catch(() => undefined);
+        await removeWorktree(this.gitStrict, repo, worktree, { force: true, onError: (e) => this.logRemovalFailure(worktree, e) });
         console.info(worktreePerfLine("remove", Date.now() - t0, t.runBy));
         await tidyWorktreesRoot();
       }
@@ -8046,8 +8052,7 @@ export class TaskInbox {
     const drop = async (): Promise<void> => {
       // A pooled folder is given back (detached, so its branch can go); any other is removed as before.
       if (!(await this.pool.release(wt.path))) {
-        await this.d.git(repo, ["worktree", "remove", "--force", wt.path]).catch(() => undefined);
-        await this.d.git(repo, ["worktree", "prune"]).catch(() => undefined);
+        await removeWorktree(this.gitStrict, repo, wt.path, { force: true, onError: (e) => this.logRemovalFailure(wt.path, e) });
       }
       // The branch has no commit of its own yet: it goes with the folder.
       await this.d.git(repo, ["branch", "-D", wt.branch]).catch(() => undefined);

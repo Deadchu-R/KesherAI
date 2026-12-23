@@ -30,7 +30,7 @@ failure(input({ steps: [{ code: "path-not-allowed" }] }));
 for (const name of ["unit tests", "Typecheck", "type-check", "lint", "paths", "other"]) failure(input({ files: 2, checks: [{ name: "ok", ok: true }, { name, ok: false }] }));
 
 for (const error of [
-  "Refused: this task may not change docs/a.md. It may change only files under: src/**.", "Refused: this task may not change C:\\Users\\bob\\x.ts.  It may change only files under: a.", "Refused: no", "not allowed here: /home/bob/x (see ~/y)", "HTTP 429 from /etc/hosts", "model provider 500", "boom at d:/a/b.ts and /usrx/y and =/tmp/z", "a\n\n  b " + "c".repeat(200), "",
+  "Refused: this task may not change docs/a.md. It may change only files under: src/**.", "Refused: this task may not change C:\\Users\\you\\x.ts.  It may change only files under: a.", "Refused: no", "not allowed here: /home/you/x (see ~/y)", "HTTP 429 from /etc/hosts", "model provider 500", "boom at d:/a/b.ts and /usrx/y and =/tmp/z", "a\n\n  b " + "c".repeat(200), "",
 ]) {
   const r = classifyStepError(error);
   add("classifyStepError", { error }, [r.reason, r.fail.side, r.fail.code]);
