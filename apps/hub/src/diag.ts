@@ -62,7 +62,7 @@ export function scrubSecrets(text: string): string {
     .replace(/\b(?:kh2?|kc)_[\w.-]+/g, "<token>")
     .replace(/\bkt1\.[\w.-]+/g, "<ticket>")
     .replace(/\beyJ[\w-]+\.[\w-]+(\.[\w-]*)?/g, "<jwt>")
-    .replace(/[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+/g, "<email>")
+    .replace(/[^\s@<>"']{1,254}@[^\s@<>"']+\.[^\s@<>"']+/g, "<email>")
     .replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, "<ip>")
     .replace(/(?<![\w:])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)?::(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)?)(?![\w:])/gi, "<ip>");
 }

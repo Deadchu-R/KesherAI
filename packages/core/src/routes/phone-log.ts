@@ -18,9 +18,10 @@ export const PHONE_LOG_MAX = 200_000;
 export function cleanPhoneLog(text: string): string {
   return String(text ?? "")
     .slice(0, PHONE_LOG_MAX)
-    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "<email>")
+    .replace(/[\w.+-]{1,254}@[\w-]+(\.[\w-]+)+/g, "<email>")
     .replace(/\b(Bearer|token|key|apikey|api_key|password|secret)([=: ]+)[^\s&"',]+/gi, "$1$2<hidden>")
-    .replace(/(https?:\/\/[^\s?#"']+)\?[^\s"']*/g, "$1?<query>")
+    // The query is optional in the pattern, so a long run of addresses without one is read only once.
+    .replace(/(https?:\/\/[^\s?#"']+)(\?[^\s"']*)?/g, (_, url: string, query?: string) => (query === undefined ? url : `${url}?<query>`))
     .replace(/\b(?:sk|pk|ghp|gho|xox[abp]|AIza)[-_A-Za-z0-9]{12,}/g, "<key>")
     .replace(/[A-Za-z]:\\Users\\[^\\\s]+/gi, "<user folder>")
     .replace(/\/(home|Users)\/[^/\s]+/g, "/$1/<user>")

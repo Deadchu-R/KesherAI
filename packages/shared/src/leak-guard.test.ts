@@ -136,3 +136,10 @@ test("made-up keys from tests and docs are not leaks; real-looking ones still ar
   }
   assert.equal(looksFakeKey(["sk", "ant", "api03", "q8Zr2LpX7vNw4KmT9bHc"].join("-")), false);
 });
+
+test("a long run without spaces does not stall the scan", () => {
+  const started = performance.now();
+  for (const s of ["a".repeat(100_000), "a-".repeat(50_000), "a.".repeat(50_000)]) findLeaks(s);
+  assert.ok(performance.now() - started < 10_000);
+  assert.ok(findLeaks("postgres://admin:S3cretPw9x@db.internal/x").some((h) => h.kind === "password"));
+});

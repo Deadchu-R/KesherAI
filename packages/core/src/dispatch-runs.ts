@@ -32,7 +32,7 @@ export function cleanFailReason(note: string | undefined, me: { username?: strin
   let text = redactLeaks(note).text;
   text = redactReport(text, me).text;
   text = text
-    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "<email>")
+    .replace(/[\w.+-]{1,254}@[\w-]+(\.[\w-]+)+/g, "<email>")
     .replace(/\b[a-z]:[\\/][^\s"'`<>]*/gi, "<path>")
     .replace(/(^|[\s("'`=])~?(?:\/(?:home|Users|mnt|tmp|var|etc|opt|root|private|usr|srv|Volumes)\b|~[\\/])[^\s"'`<>]*/g, "$1<path>")
     .replace(/\s+/g, " ")

@@ -17,6 +17,14 @@ test("phone log: personal data is taken out", () => {
   assert.match(out, /Nano: error 7 at 362 ms/);
 });
 
+test("phone log: a long run without spaces does not stall the server", () => {
+  const started = performance.now();
+  cleanPhoneLog("a".repeat(200_000));
+  cleanPhoneLog("http://".repeat(28_000));
+  assert.ok(performance.now() - started < 3_000);
+  assert.equal(cleanPhoneLog("see https://example.org/a?q=1 and https://example.org/b"), "see https://example.org/a?<query> and https://example.org/b");
+});
+
 test("phone log: kept logs are listed with their first line and read back as JSON", async () => {
   const root = await mkdtemp(join(tmpdir(), "phone-log-"));
   const app = Fastify();

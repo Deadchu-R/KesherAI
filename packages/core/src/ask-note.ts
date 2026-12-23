@@ -95,7 +95,7 @@ export function askLabel(key: keyof typeof LABELS, lang: AskLang | undefined): s
  */
 export function askQuestionLine(text: string, home = homedir()): string {
   const line = redact(String(text ?? "").replace(/\s+/g, " "), home)
-    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "…")
+    .replace(/[\w.+-]{1,254}@[\w-]+(\.[\w-]+)+/g, "…")
     .replace(/(^|[\s"'`(=:])(?:[A-Za-z]:[\\/]|\\\\|~[\\/]|\/(?:home|Users|root|mnt|media|var|etc|tmp|opt|srv|private)\/)[^\s"'`)]*/g, "$1…")
     // A long run of letters and digits with no spaces is a key or a token (a relative path has "/" and stays).
     .replace(/\b(?=[A-Za-z_-]*\d)[A-Za-z0-9_-]{32,}={0,2}/g, "…")

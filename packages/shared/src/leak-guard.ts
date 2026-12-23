@@ -97,15 +97,15 @@ const KEY_PATTERNS: readonly RegExp[] = [
 const SECRET_NAME = /(pass(?:word|wd|phrase)?|pwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|auth[_-]?key|credentials?)$/i;
 const PASSWORD_NAME = /(pass(?:word|wd|phrase)?|pwd)$/i;
 /** `name = value` / `name: "value"` / `"name": "value"` (the value is hit, never the name). */
-const ASSIGN_RE = /(["']?)([A-Za-z_][\w-]*)\1[ \t]*(:|=)[ \t]*(["'`]?)([^\s"'`,;]+)\4/g;
+const ASSIGN_RE = /(["']?)([A-Za-z_][\w-]{0,200})\1[ \t]*(:|=)[ \t]*(["'`]?)([^\s"'`,;]+)\4/g;
 /** Values that are not a secret: placeholders, references and plain words for empty. */
 const NOT_SECRET = /^(<[^>]*>|\$\{?[\w.:-]+\}?|%\w+%|\{\{.*\}\}|x{3,}|\*+|\.{3,}|your[\w-]*|changeme|example[\w-]*|placeholder|null|undefined|none|true|false|redacted|dummy|string|number|boolean|process\.env\.\w+|\[[^\]]*hidden\])$/i;
 /** A password inside a URL: `scheme://user:password@host` (only the password is hit). */
-const URL_PASSWORD = /\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@]+:([^\s@/]+)@/gi;
+const URL_PASSWORD = /\b[a-z][a-z0-9+.-]{0,40}:\/\/[^\s:/@]+:([^\s@/]+)@/gi;
 /** A long token that may be random (checked for mixed characters and entropy). */
 const LONG_TOKEN = /(?<![\w+/=-])[A-Za-z0-9+_-]{32,128}={0,2}(?![\w+/=-])/g;
 
-const EMAIL_RE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b/g;
+const EMAIL_RE = /[\w.+-]{1,254}@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b/g;
 /** Addresses that are fine (examples, no-reply, git remotes). */
 const OK_EMAIL = /^(git@|noreply@|no-reply@)|@(example\.(com|org|net)|users\.noreply\.github\.com|noreply\.invalid|kesher\.invalid|localhost|test)$/i;
 const FILE_TLD = /\.(png|jpe?g|gif|svg|webp|js|ts|tsx|css|json|md)$/i;

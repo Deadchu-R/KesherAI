@@ -850,7 +850,7 @@ export function hashText(text: string): string {
  */
 export function scrub(text: string): string {
   return text
-    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "[email]")
+    .replace(/[\w.+-]{1,254}@[\w-]+(?:\.[\w-]+)+/g, "[email]")
     .replace(/(?:[A-Za-z]:\\Users\\|\/Users\/|\/home\/)[^\\/\s]+/g, "~");
 }
 
