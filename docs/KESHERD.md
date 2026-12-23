@@ -249,6 +249,36 @@ x64, into `apps/desktop/kesherd/`, and `extraResources` in `apps/desktop/package
    goes through while a leftover `kesherd.exe` runs.
 3. Moving more work into kesherd one area at a time (done: the folder search, the worktree list, the agent's code search, the Changes panel's git state, the Claude sessions' usage, the list of Claude Code sessions and the search across chats; then the server, the agent, the engines, tasks, storage, hub links).
 
+## The split
+
+### K4 — Route event-loop stalls
+
+Measured on Windows with Node 26.13.0. Run from the repo root with
+`node --conditions=source --import tsx apps/kesherd/scripts/measure-route-stalls.mjs`.
+The production `[perf] loop-lag` monitor reports process-wide windows above 200 ms, and `[perf] server` reports
+supervisor and heartbeat timing. For route attribution, the script injects one request at a time into the
+existing Fastify route handlers and reports the median of 11 per-request maximum gaps between `setImmediate` callbacks
+after 3 warm-ups. The idle median maximum gap over 20 ms was 0.11 ms. Request time includes body handling and
+serialization. Loop gaps include runtime and scheduler noise and can end just after injection resolves.
+
+| Next route to move | Loop stall (ms) | Request (ms) | Sample workload |
+| --- | ---: | ---: | --- |
+| `GET /api/sheets` | 54.72 | 107.10 | List 24 sheets with 20,000 cells each |
+| `GET /api/pages` | 20.05 | 24.18 | List 24 pages with 192 kB of text each |
+| `GET /api/docs` | 19.14 | 23.67 | List 24 documents with 192 kB of text each |
+| `POST /api/sheets` | 13.12 | 20.02 | Create one sheet from 20,000 cells |
+| `GET /api/sheets/:id` | 5.86 | 7.04 | Read one sheet with 20,000 cells |
+| `GET /api/canvases` | 4.53 | 10.32 | List 24 canvases with 2,000 shapes each |
+| `GET /api/history/changes` | 4.35 | 4.33 | Fetch 50 changes from 1,000 SQLite rows |
+| `GET /api/history` | 4.27 | 4.25 | Search 1,000 SQLite rows with 15 kB of text each, return 100 matches |
+| `PUT /api/canvases/:id` | 0.65 | 3.12 | Save one canvas with 2,000 shapes |
+| `GET /api/canvases/:id` | 0.57 | 1.07 | Read one canvas with 2,000 shapes |
+
+The ranking covers 12 offline cases on generated temporary files and in-memory SQLite. Routes that require live
+services, credentials, host access or external side effects could not be measured safely here. For example,
+`POST /api/docs/:id/write` requires a model and `GET /api/github/repos` requires a connected account.
+Open-ended event streams were also outside this request benchmark.
+
 ## How to run
 ```sh
 cd apps/kesherd
