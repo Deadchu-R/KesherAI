@@ -444,10 +444,10 @@ starting programs, downloads and sending with keys often stays in TypeScript. Pa
 - K143: status, compile, Python, open, package, plugins and porting, the Niagara tools, the material approval preview.
 - K146: an Unreal asset's class and users in the index (package headers); nothing else.
 
-**K69 to K101, what is not moved (23.12).** K79, K88, K94, K95 and K96 wait for a crate. Much of the rest answers from
-state the app holds in memory (the settings, running chats, jobs and programs), which kesherd cannot see; reading
-`config.json` instead would be a second copy of it. The file-only reads left (Godot and Unity scenes, Unreal source and
-logs, pipelines) need the project finding or JavaScript's sort order ported first.
+**K69 to K101, what is not moved (23.12).** K79, K88, K94, K95 and K96 wait for a crate. The other items without a
+"built" mark are still open, and not every route in them was read. Many of those read answer from state the app holds in
+memory (the settings, running chats, jobs and programs), which kesherd cannot see. Godot and Unity scenes, Unreal
+source and logs, and pipelines read files and could move, after the project finding or JavaScript's sort order.
 
 **Where the files go** (all under `apps/kesherd/crates/kesher-core/src/`): `port/` routes, `store/`, `tasks/`,
 `agent/`, `providers/`, `engines/`, `games/`, `appauth/`, `net/`. K30 creates these folders with a `build.rs` that lists
