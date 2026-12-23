@@ -443,7 +443,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K24 | Hub links | provider streaming over HTTPS (keys stay protected) (waits for crates) | M | 6 | Claude | K22, K33 |
 | K25 | Server | the next measured hot spot (read-only search and scan) into kesherd (built) | M | 5 | Claude | - |
 | K26 | Other crates | tests and clippy hardening of disk-scan, the Companion tray and remote capture (being built) | M | 4 | Claude | - |
-| K27 | Other crates | review the disk scanner's unsafe Windows calls and MFT parsing of bad input | S | 3 | Claude | K26 |
+| K27 | Other crates | review the disk scanner's unsafe Windows calls and MFT parsing of bad input (reviewed 23.12: the calls in `win.rs` and the record, run, boot sector and journal parsing; no defect found) | S | 3 | Claude | K26 |
 | K28 | Other crates | review the capture binding's unsafe code and the tray's protocol input | S | 3 | Claude | K26 |
 | K-G1 | Checks | tests for the gzip reader (r-20261223-66) (built) | S | 1.5 | GhostCLI | - |
 | K-G2 | Checks | tests for the WebSocket frames (r-20261223-67) (built) | S | 1.5 | GhostCLI | - |
@@ -474,8 +474,10 @@ starting programs, downloads and sending with keys often stays in TypeScript. Pa
 
 **K69 to K101, what is not moved (23.12).** K79, K88, K94, K95 and K96 wait for a crate. The other items without a
 "built" mark are still open, and not every route in them was read. Many of those read answer from state the app holds in
-memory (the settings, running chats, jobs and programs), which kesherd cannot see. Godot and Unity scenes, Unreal
-source and logs, and pipelines read files and could move, after the project finding or JavaScript's sort order.
+memory (the settings, running chats, jobs and programs), which kesherd cannot see. Of what reads files, the scene
+lists, the Unreal log and source, the pipelines and the phone logs have moved; reading one Godot or Unity scene (and its
+files) has not: `tscn.ts` has no Rust twin, `unity_scene.rs` does not expand placed prefabs, and pictures and models are
+bytes, which the app's asking side (JSON text only) does not pass on.
 
 **Where the files go** (all under `apps/kesherd/crates/kesher-core/src/`): `port/` routes, `store/`, `tasks/`,
 `agent/`, `providers/`, `engines/`, `games/`, `appauth/`, `net/`. K30 creates these folders with a `build.rs` that lists
