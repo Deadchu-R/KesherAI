@@ -503,6 +503,8 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
       bool("notWhileGame");
       bool("notWhileEditor");
       if (typeof b.loop === "boolean") cur.loop = b.loop;
+      // Off stops both worktree sweeps and the checkpoint cleanup's repack (inbox-runner.ts, checkpoint-tidy.ts).
+      if (typeof b.worktreeCleanup === "boolean") cur.worktreeCleanup = b.worktreeCleanup;
       // Starts the lead session again after a restart it did not come back from (lead-session.ts).
       if (typeof b.leadAutoResume === "boolean") cur.leadAutoResume = b.leadAutoResume;
       if (typeof b.nightSelfCheck === "boolean") cur.nightSelfCheck = b.nightSelfCheck;

@@ -7259,6 +7259,8 @@ export class TaskInbox {
   }
 
   private async sweepNow(): Promise<string[]> {
+    // Settings › Task inbox › worktreeCleanup off: neither sweep touches the drive (the manual cleanup button still works).
+    if (this.s.worktreeCleanup === false) return [];
     const open = new Set<InboxStatus>(["running", "needs-approval", "waiting", "queued", "deferred-quota"]);
     const ids = this.openMarks();
     // Closed (Roee 14.12: "once the task is merged or closed"): merged, skipped or declined, or dropped from the list.
