@@ -38,19 +38,19 @@ const snippets = [
   '"clientSecret": "Zm9vYmFyYmF6cXV4MTIz"', 'secret: "<your secret>"', "secret=${SECRET}", 'token: "aaaaaaaaaaaaaaaa"', "pwd=hunter2hunter2", "apikey : `q1w2e3r4t5y6`", "auth_key: a1b2c3d4e5", "PASSWORD=Correct-Horse",
   "access-key='not closed", "credentials:obj.value1", 'token="correcthorsebatterystaple"', 'API_KEY="your-key-here"', "x-secret :  'sixteen-chars-ok!'", "password=\"😀😀😀\"", "X".repeat(205) + "_TOKEN=abcd1234efgh",
   "postgres://admin:s3cretpw@db.local/x", "https://u:${PASS}@host", "redis://a:b:c@h", "git://x.y@z",
-  "dana.levi@corp.co.il", "git@github.com", "noreply@anything.io", "a@example.com", "icon@2x.png", "x@1.2.ab", "first+last@sub.domain.museum.",
+  "runner.levi@corp.co.il", "git@github.com", "noreply@anything.io", "a@example.com", "icon@2x.png", "x@1.2.ab", "first+last@sub.domain.museum.",
   "+972 50-123-4567", "+972 50 123 4567abc", "+1 (415) 555 0100 99", "052-1234567", "0521234567.", ".0521234567", "(415) 555-0100", "a(415) 555-0100", "12+972501234567", "version 1.0521234567",
   "ת.ז 123456782", 'ת"ז: 000000018', "ID: 123456782", "id: 123456782", "ID number 123456789", "national ID #123456782", "ID 1234567820",
   "123-45-6789", "000-45-6789", "666-45-6789", "912-45-6789", "123-00-6789", "123-45-0000", "1123-45-6789",
   "4111 1111 1111 1111", "4111-1111-1111-1111", "4111 1111-1111 1111", "4111111111111112", "5555555555554444 1", "3.4111111111111111", "4111 1111 1111 1111.",
-  "/home/dana/project/a.ts", "/home/runner/work", "/Users/Dana Levi/x", "C:\\Users\\dana\\x", "c:/users/Public/y", "D:\\Users\\<name>\\z", "/srv/people/dana/.cfg", "\\srv\\people\\Dana", "/srv/people/dana-old", "path\\dana\\", "/dana'", "/danas", "dana alone",
+  "/home/runner/project/a.ts", "/home/runner/work", "/Users/Runner Levi/x", "C:\\Users\\runner\\x", "c:/users/Public/y", "D:\\Users\\<name>\\z", "/srv/people/runner/.cfg", "\\srv\\people\\Runner", "/srv/people/runner-old", "path\\runner\\", "/runner'", "/danas", "runner alone",
   "Project Falcon", "project falconer", "xproject falcon", "שלום פלקון.", "ופלקון", "secret-plans/q3.txt", "secret-plans\\Q3.TXT", "C++ (v2)", "a.b*c",
   "plain words only", "commit 0123456789abcdef0123456789abcdef01234567", "const x = 1;", "שורה בעברית בלי כלום",
 ];
 const ctxs: LeakContext[] = [
   { platform: "linux" },
-  { platform: "linux", username: "dana", home: "/srv/people/dana", neverSend: ["Project Falcon", "פלקון", "secret-plans/q3.txt", "C++ (v2)", "a.b*c", " x "] },
-  { platform: "win32", username: "Dana", home: "\\srv\\people\\dana", neverSend: ["falcon", "/q3"] },
+  { platform: "linux", username: "runner", home: "/srv/people/runner", neverSend: ["Project Falcon", "פלקון", "secret-plans/q3.txt", "C++ (v2)", "a.b*c", " x "] },
+  { platform: "win32", username: "Runner", home: "\\srv\\people\\runner", neverSend: ["falcon", "/q3"] },
 ];
 // Byte offsets, as the Rust has them.
 const bytes = (text: string, at: number) => Buffer.byteLength(text.slice(0, at), "utf8");
@@ -65,9 +65,9 @@ const glue = [" ", "\n", "", "a", "_", "-", ".", ",", ":", "=", '"', "/", "\\", 
 for (let n = 0; n < 500; n++) scan(Array.from({ length: 1 + rand(4) }, () => one(glue) + one(snippets) + one(glue)).join(""), one(ctxs));
 for (const k of keys) add("looksFakeKey", { key: k }, looksFakeKey(k));
 
-for (const k of [keys[1]!, "dana.levi@corp.co.il"]) {
-  const r = { by: "claude" as const, status: "failed" as const, files: [{ path: "/home/dana/a.ts", added: 1, removed: 0 }], summary: `left: use ${k}`, watch: [`password=hunter22`] };
-  add("handoffNote", { by: "Claude", summary: r.summary, path: "/home/dana/a.ts", watch: r.watch[0] }, buildHandoffNote(r, { platform: "linux" }).replace("Claude Code", "Claude"));
+for (const k of [keys[1]!, "runner.levi@corp.co.il"]) {
+  const r = { by: "claude" as const, status: "failed" as const, files: [{ path: "/home/runner/a.ts", added: 1, removed: 0 }], summary: `left: use ${k}`, watch: [`password=hunter22`] };
+  add("handoffNote", { by: "Claude", summary: r.summary, path: "/home/runner/a.ts", watch: r.watch[0] }, buildHandoffNote(r, { platform: "linux" }).replace("Claude Code", "Claude"));
   add("dropNote", { summary: r.summary, acceptance: k }, serverDropNote({ drops: 2, summary: r.summary, acceptance: k }, { platform: "linux" }));
 }
 

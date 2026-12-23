@@ -139,7 +139,7 @@ fn folder_scans_and_choices_match() {
 fn known_folders_and_containment_match() {
     let slashes = |p: &Path| p.to_string_lossy().replace('\\', "/");
     for case in cases("known") {
-        let got: Vec<(String, String)> = known_model_folders(Path::new("/home/made-up"), |key| case.get("env").and_then(|e| e.get(key)).and_then(Value::as_str).map(Into::into))
+        let got: Vec<(String, String)> = known_model_folders(Path::new("/home/user"), |key| case.get("env").and_then(|e| e.get(key)).and_then(Value::as_str).map(Into::into))
             .into_iter()
             .map(|f| (slashes(&f.folder), f.source))
             .collect();

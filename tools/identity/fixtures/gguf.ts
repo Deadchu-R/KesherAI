@@ -138,7 +138,7 @@ const embeddings = [found, found.filter((m) => !/qwen/i.test(m.path)), []].map((
 cases.push({ fn: "scan", tree: made, scans, lists, matches, embeddings });
 
 for (const env of [{}, { APPDATA: "/a", LOCALAPPDATA: "/l", HF_HOME: "/hf/", OLLAMA_MODELS: "/o" }])
-  cases.push({ fn: "known", env, out: knownModelFolders("/home/made-up", env).map((f) => [f.folder, f.source]) });
+  cases.push({ fn: "known", env, out: knownModelFolders("/home/user", env).map((f) => [f.folder, f.source]) });
 for (const [path, folders] of [["/a/b/c", ["/a/b"]], ["/a/b", ["/a/b"]], ["/a/bc", ["/a/b/"]], ["/a/b/../c", ["/a/b"]], ["/a/./b/c", ["/x", "/a//b/"]]] as const)
   cases.push({ fn: "inside", path, folders, out: insideAny(path, folders) });
 
