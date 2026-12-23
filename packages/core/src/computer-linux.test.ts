@@ -100,3 +100,9 @@ test("shortcuts that lock, log out, switch consoles or open the run box are neve
   for (const combo of ["ctrl+l", "alt+F4", "F2", "shift+Delete", "ctrl+alt+t"]) await f.be.key(combo);
   assert.equal(f.inputs().length, 5);
 });
+
+test("Linux process names (cut to 15 letters): more terminals, launchers, browsers and password prompts are held back", () => {
+  for (const app of ["wezterm-gui", "deepin-terminal", "io.elementary.t", "cosmic-term", "sakura", "uxterm", "cool-retro-term", "krunner", "rofi", "gmrun", "xfce4-appfinder"]) assert.equal(appKind(app), "click-only", app);
+  for (const app of ["firefox.real", "qutebrowser", "falkon", "konqueror"]) assert.equal(appKind(app), "view-only", app);
+  for (const app of ["gcr-prompter", "ksshaskpass", "gnome-ssh-askpa", "x11-ssh-askpass", "lxqt-openssh-as", "lxqt-policykit-", "xfce-polkit", "kscreenlocker_g", "i3lock"]) assert.equal(isSecureWindow(app, "Unlock"), true, app);
+});

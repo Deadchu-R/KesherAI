@@ -53,9 +53,9 @@ import { isFinalTitle, isSensitiveTitle } from "./takeover.js";
 export type AppKind = "full" | "view-only" | "click-only";
 
 const BROWSERS =
-  /^(chrome|msedge|firefox|brave|opera|vivaldi|safari|arc|chromium|iexplore|google chrome|microsoft edge|chromium-browse|firefox-bin|firefox-esr|librewolf|waterfox|zen|zen-bin|epiphany|vivaldi-bin|brave-browser)$/i;
+  /^(chrome|msedge|firefox|brave|opera|vivaldi|safari|arc|chromium|iexplore|google chrome|microsoft edge|chromium-browse|firefox-bin|firefox-esr|librewolf|waterfox|zen|zen-bin|epiphany|vivaldi-bin|brave-browser|firefox\.real|qutebrowser|falkon|konqueror|midori)$/i;
 const CLICK_ONLY =
-  /^(cmd|powershell|pwsh|windowsterminal|wt|conhost|openconsole|terminal|iterm2|alacritty|wezterm|kitty|gnome-terminal|konsole|xterm|tilix|explorer|finder|nautilus|dolphin|thunar|regedit|taskmgr|mmc|code|code - insiders|cursor|windsurf|zed|devenv|idea|idea64|pycharm|pycharm64|webstorm|webstorm64|rider|rider64|clion|clion64|goland|goland64|rubymine64|phpstorm64|datagrip64|studio|studio64|eclipse|sublime_text|atom|nvim-qt|gvim|gnome-terminal-|xfce4-terminal|mate-terminal|lxterminal|qterminal|terminator|ptyxis|kgx|foot|footclient|st|urxvt|urxvtd|rxvt|ghostty|tilda|guake|yakuake|x-terminal-emul|nemo|caja|pcmanfm|pcmanfm-qt|codium)$/i;
+  /^(cmd|powershell|pwsh|windowsterminal|wt|conhost|openconsole|terminal|iterm2|alacritty|wezterm|kitty|gnome-terminal|konsole|xterm|tilix|explorer|finder|nautilus|dolphin|thunar|regedit|taskmgr|mmc|code|code - insiders|cursor|windsurf|zed|devenv|idea|idea64|pycharm|pycharm64|webstorm|webstorm64|rider|rider64|clion|clion64|goland|goland64|rubymine64|phpstorm64|datagrip64|studio|studio64|eclipse|sublime_text|atom|nvim-qt|gvim|gnome-terminal-|xfce4-terminal|mate-terminal|lxterminal|qterminal|terminator|ptyxis|kgx|foot|footclient|st|urxvt|urxvtd|rxvt|ghostty|tilda|guake|yakuake|x-terminal-emul|nemo|caja|pcmanfm|pcmanfm-qt|codium|wezterm-gui|deepin-terminal|io\.elementary\.t|cosmic-term|sakura|roxterm|termite|uxterm|rio|contour|cool-retro-term|blackbox|krunner|rofi|dmenu|gmrun|xfce4-appfinder|ulauncher|albert)$/i;
 const SENSITIVE =
   /(password|passcode|sign[ -]?in|log[ -]?in|2fa|two-factor|verification code|bank|payment|checkout|credit card|paypal|wallet|סיסמ|התחבר|כניסה לחשבון|תשלום|כרטיס אשראי|בנק)/i;
 

@@ -31,7 +31,7 @@ export interface UiaTarget {
 }
 
 /** UAC, the Windows sign-in screen and credential prompts: KesherAI never touches them, not even to read. */
-const SECURE_APPS = /^(consent|credentialuibroker|logonui|lockapp|winlogon|secure ?desktop|polkit-gnome-au|polkit-kde-auth|polkit-mate-aut|lxpolkit|pinentry(-.*)?)$/i;
+const SECURE_APPS = /^(consent|credentialuibroker|logonui|lockapp|winlogon|secure ?desktop|polkit-gnome-au|polkit-kde-auth|polkit-mate-aut|lxpolkit|lxqt-policykit-|xfce-polkit|ukui-polkit-aut|deepin-polkit-a|pinentry(-.*)?|gcr-prompter|ssh-askpass|ksshaskpass|gnome-ssh-askpa|x11-ssh-askpass|lxqt-openssh-as|kscreenlocker_g|i3lock|xscreensaver|xfce4-screensav|cinnamon-screen|mate-screensave)$/i;
 const SECURE_TITLES = /^(user account control|windows security|credential|בקרת חשבון משתמש|אבטחת windows)/i;
 /** System and security settings: may be looked at, never acted in (AGENTS.md: never change system settings). */
 const SETTINGS_APPS =
