@@ -14,6 +14,7 @@
 //! - [`pty`]: programs in pseudo-terminals (`/v1/pty`, only with `--allow-pty`).
 //! - [`routing`]: which answer a request gets.
 //! - [`search`]: the text search in a folder (`/v1/folder-search`), the first work moved from the app's server.
+//! - [`chat_search`]: the ranking of the search across chats (`/v1/chat-search`), read-only; [`gzip`] reads its big files.
 //! - [`sessions_usage`]: the token counts of Claude Code's session files (`/v1/sessions-usage`), read-only.
 //! - [`worktrees`]: the list of git worktrees with their status (`/v1/worktrees`), read-only.
 //! - [`server`]: the listener and the connection threads, and what `/v1/status` reports.
@@ -34,6 +35,8 @@ pub mod routing;
 pub mod search;
 pub mod server;
 pub mod sessions_usage;
+pub mod chat_search;
+pub mod gzip;
 pub mod state;
 pub mod websocket;
 pub mod worktrees;

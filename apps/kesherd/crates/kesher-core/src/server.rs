@@ -16,6 +16,7 @@ use crate::routing::{error_json, route, Reply};
 use crate::search::search_reply;
 use crate::claude_sessions::claude_sessions_reply;
 use crate::sessions_usage::sessions_usage_reply;
+use crate::chat_search::chat_search_reply;
 use crate::websocket::{
     close_frame, event_json, parse_call, pong_frame, pong_json, refused_json, status_reply_json, text_frame, upgrade_response, Decoder, Incoming,
     CLOSE_POLICY,
@@ -221,6 +222,10 @@ pub fn handle(mut stream: TcpStream, token: &str, heartbeat: Duration, status: &
         }
         Reply::ClaudeSessions(list) => {
             let (code, body) = claude_sessions_reply(&list);
+            let _ = stream.write_all(json_response(code, &body).as_bytes());
+        }
+        Reply::ChatSearch(search) => {
+            let (code, body) = chat_search_reply(&search);
             let _ = stream.write_all(json_response(code, &body).as_bytes());
         }
         Reply::Pty(accept, request) => serve_pty(&mut stream, &accept, &request, status),

@@ -424,26 +424,29 @@ impl<'a> Json<'a> {
         Ok(())
     }
 
+    /// The items of an array, each read by `item`.
+    pub(crate) fn array(&mut self, item: &mut dyn FnMut(&mut Json<'a>) -> Result<(), Bad>) -> Result<(), Bad> {
+        self.expect(b'[')?;
+        self.enter()?;
+        if !self.eat(b']') {
+            loop {
+                item(self)?;
+                if !self.eat(b',') {
+                    self.expect(b']')?;
+                    break;
+                }
+            }
+        }
+        self.depth -= 1;
+        Ok(())
+    }
+
     /// Passes any value.
     pub(crate) fn skip(&mut self) -> Result<(), Bad> {
         match self.peek() {
             Some(b'"') => self.raw_string().map(|_| ()),
             Some(b'{') => self.object(&mut |json, _| json.skip()),
-            Some(b'[') => {
-                self.at += 1;
-                self.enter()?;
-                if !self.eat(b']') {
-                    loop {
-                        self.skip()?;
-                        if !self.eat(b',') {
-                            self.expect(b']')?;
-                            break;
-                        }
-                    }
-                }
-                self.depth -= 1;
-                Ok(())
-            }
+            Some(b'[') => self.array(&mut |json| json.skip()),
             Some(b't') => self.word(b"true"),
             Some(b'f') => self.word(b"false"),
             Some(b'n') => self.word(b"null"),

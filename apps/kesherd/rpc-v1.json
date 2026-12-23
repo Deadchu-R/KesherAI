@@ -91,6 +91,14 @@
       "response": { "sessions": [{ "project": "string", "name": "string", "title": "string", "cwd": "string", "size": "number", "mtime": "number" }] }
     },
     {
+      "id": "chat-search",
+      "method": "GET",
+      "path": "/v1/chat-search",
+      "doc": "The search across chats, ranked as the app ranks it (BM25 over titles, tags and what was said) from the chat files under dir (the library folder, a full path); read-only, links are not followed. q is the words, skip is chat ids with commas to leave out, limit is 1 to 50. One hit per chat, best first, with the passage it came from (seq 0: the title or tags) and, for a guest's words, their label (else empty); more than limit when the last ones score the same. chats is how many were searched. 503 after 10 s, or for a file it cannot read the way the app would.",
+      "query": { "dir": "string", "q": "string", "skip": "string", "limit": "number" },
+      "response": { "chats": "number", "hits": [{ "id": "string", "seq": "number", "role": "string", "score": "number", "text": "string", "guest": "string" }] }
+    },
+    {
       "id": "pty",
       "method": "GET",
       "path": "/v1/pty",

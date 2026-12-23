@@ -2,12 +2,15 @@ import type { Library } from "./library.js";
 import { rank } from "./knowledge.js";
 import { guestLabelOf, guestUntrusted } from "./shared-chat.js";
 import { registerCache } from "./memory-watchdog.js";
+import { askKesherdChatSearch, type KesherdChatSearchOptions } from "./kesherd-chat-search.js";
 
 /**
  * Search across every conversation: what the user wrote and the answers,
  * ranked like the knowledge bases (BM25, Hebrew prefixes handled), with
  * the matching passage. Conversations are read once and kept until they
- * change.
+ * change. With kesherd on, kesherd reads and ranks them instead
+ * (kesherd-chat-search.ts; the same rules in Rust, `chat_search.rs`: change
+ * both together).
  */
 
 /** A result. */
@@ -35,8 +38,14 @@ type Passage = { text: string; seq: number; role: "user" | "assistant"; guest?: 
 export class ConversationSearch {
   private cache = new Map<string, { updatedAt: string; passages: Passage[] }>();
 
-  /** @param library - Where conversations are kept. */
-  constructor(private readonly library: Library) {
+  /**
+   * @param library - Where conversations are kept.
+   * @param kesherd - The library's folder, and whether and where kesherd runs (asked at each search).
+   */
+  constructor(
+    private readonly library: Library,
+    private readonly kesherd?: { dir: string; options: () => KesherdChatSearchOptions },
+  ) {
     // Rebuilt from the saved chats when needed, so the memory watchdog may empty it.
     registerCache("conversation-search", () => this.cache.clear());
   }
@@ -70,7 +79,10 @@ export class ConversationSearch {
     const q = query.trim();
     if (!q) return [];
     // Incognito chats are left out of search (as in Claude).
-    const convs = this.library.listConversations().filter((c) => !c.incognito).slice(0, 2000);
+    const listed = this.library.listConversations();
+    const convs = listed.filter((c) => !c.incognito).slice(0, 2000);
+    const fast = await this.askKesherd(q, limit, listed, convs);
+    if (fast) return fast.map((h) => hit(h.conv, q, h, opts.forModel));
     const all: Array<Passage & { conv: (typeof convs)[number] }> = [];
     for (const c of convs) {
       // The title counts as a passage too.
@@ -84,22 +96,40 @@ export class ConversationSearch {
     for (const h of rank(all, q, 400)) {
       if (seen.has(h.conv.id)) continue;
       seen.add(h.conv.id);
-      const text = snippet(h.text, q);
-      out.push({
-        id: h.conv.id,
-        title: h.conv.title,
-        updatedAt: h.conv.updatedAt,
-        kind: h.conv.kind,
-        snippet: h.guest && opts.forModel ? guestSnippet(h.guest, text) : text,
-        seq: h.seq,
-        role: h.role,
-        score: Math.round(h.score * 100) / 100,
-        ...(h.guest ? { guest: h.guest } : {}),
-      });
+      out.push(hit(h.conv, q, h, opts.forModel));
       if (out.length >= limit) break;
     }
     return out;
   }
+
+  /** The best passage of each matching chat from kesherd; undefined when it is off or cannot answer for these chats. */
+  private async askKesherd(query: string, limit: number, listed: Summary[], convs: Summary[]) {
+    const k = this.kesherd;
+    const options = k?.options();
+    // kesherd reads every chat in the folder, so past the 2000 searched here it is not asked.
+    if (!k || !options?.enabled || convs.length === 2000 || !Number.isInteger(limit) || limit < 1 || limit > 50) return undefined;
+    const hits = await askKesherdChatSearch({ dir: k.dir, query, limit, ids: convs.map((c) => c.id), skip: listed.filter((c) => c.incognito).map((c) => c.id) }, options);
+    const byId = new Map(convs.map((c) => [c.id, c]));
+    return hits?.map((h) => ({ conv: byId.get(h.id)!, text: h.text, seq: h.seq, role: h.role as "user" | "assistant", score: h.score, guest: h.guest || undefined }));
+  }
+}
+
+type Summary = ReturnType<Library["listConversations"]>[number];
+
+/** A ranked passage as a result. */
+function hit(conv: Summary, q: string, h: Passage & { score: number }, forModel?: boolean): ConversationHit {
+  const text = snippet(h.text, q);
+  return {
+    id: conv.id,
+    title: conv.title,
+    updatedAt: conv.updatedAt,
+    kind: conv.kind,
+    snippet: h.guest && forModel ? guestSnippet(h.guest, text) : text,
+    seq: h.seq,
+    role: h.role,
+    score: Math.round(h.score * 100) / 100,
+    ...(h.guest ? { guest: h.guest } : {}),
+  };
 }
 
 /**

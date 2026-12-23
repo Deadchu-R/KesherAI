@@ -163,6 +163,27 @@ export interface KesherdClaudeSessions {
   sessions: Array<{ project: string; name: string; title: string; cwd: string; size: number; mtime: number }>;
 }
 
+/** The query string of `GET /v1/chat-search`. */
+export interface KesherdChatSearchQuery {
+  dir: string;
+  q: string;
+  skip: string;
+  limit: number;
+}
+
+/**
+ * `GET /v1/chat-search`. The search across chats, ranked as the app ranks it (BM25 over titles, tags and what was
+ * said) from the chat files under dir (the library folder, a full path); read-only, links are not followed. q is the
+ * words, skip is chat ids with commas to leave out, limit is 1 to 50. One hit per chat, best first, with the passage
+ * it came from (seq 0: the title or tags) and, for a guest's words, their label (else empty); more than limit when the
+ * last ones score the same. chats is how many were searched. 503 after 10 s, or for a file it cannot read the way the
+ * app would.
+ */
+export interface KesherdChatSearch {
+  chats: number;
+  hits: Array<{ id: string; seq: number; role: string; score: number; text: string; guest: string }>;
+}
+
 /** The query string of `GET /v1/pty`. */
 export interface KesherdPtyQuery {
   program: string;
@@ -275,6 +296,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "code-search", method: "GET", path: "/v1/code-search", query: { root: "string", pattern: "string", glob: "string", prefix: "string", limit: "number" }, response: { hits: [{ path: "string", line: "number", text: "string" }] } },
   { id: "sessions-usage", method: "GET", path: "/v1/sessions-usage", query: { dir: "string", since: "number" }, response: { capped: "boolean", sessions: [{ project: "string", tokens: "number", cacheRead: "number", entrypoint: "string", cwd: "string" }] } },
   { id: "claude-sessions", method: "GET", path: "/v1/claude-sessions", query: { dir: "string", limit: "number" }, response: { sessions: [{ project: "string", name: "string", title: "string", cwd: "string", size: "number", mtime: "number" }] } },
+  { id: "chat-search", method: "GET", path: "/v1/chat-search", query: { dir: "string", q: "string", skip: "string", limit: "number" }, response: { chats: "number", hits: [{ id: "string", seq: "number", role: "string", score: "number", text: "string", guest: "string" }] } },
   { id: "pty", method: "GET", path: "/v1/pty", query: { program: "string", arg: "string", cwd: "string", cols: "number", rows: "number" }, events: { started: { pid: "number" }, output: { text: "string" }, exit: { code: "number" } } },
   { id: "socket", method: "GET", path: "/v1/socket", calls: { ping: "pong", status: "status-reply" }, events: { hello: { service: "string", version: "string", rpc: "string" }, heartbeat: { seq: "number", at: "number" }, pong: { id: "number" }, "status-reply": { id: "number", uptimeSecs: "number", restarts: "number", launcher: "string" }, refused: { id: "number", error: "string" } } },
 ];
@@ -376,4 +398,14 @@ export function isKesherdSessionsUsage(v: unknown): v is KesherdSessionsUsage {
  */
 export function isKesherdClaudeSessions(v: unknown): v is KesherdClaudeSessions {
   return hasShape(v, { sessions: [{ project: "string", name: "string", title: "string", cwd: "string", size: "number", mtime: "number" }] });
+}
+
+/**
+ * Whether a parsed `GET /v1/chat-search` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdChatSearch(v: unknown): v is KesherdChatSearch {
+  return hasShape(v, { chats: "number", hits: [{ id: "string", seq: "number", role: "string", score: "number", text: "string", guest: "string" }] });
 }

@@ -7,13 +7,13 @@ interface stays web/React (plan: docs/research/r-20261219-66.md). This is the fi
 - **The RPC v1 contract**: `apps/kesherd/rpc-v1.json`. The endpoints: `GET /v1/health`, `GET /v1/version`,
   `GET /v1/events` (server-sent events: one `hello`, then a `heartbeat` every 15 s), `GET /v1/socket` (the same on a WebSocket, both ways; below) and `GET /v1/status` (`uptimeSecs`,
   the launcher's `restarts` (the total kept in the data directory, when there is one) and state: `idle` until something runs one). Error bodies are `{ "error": … }`.
-  `GET /v1/folder-search`, `GET /v1/worktrees`, `GET /v1/git-state`, `GET /v1/code-search`, `GET /v1/sessions-usage` and `GET /v1/claude-sessions` are real work moved from the app (below). A key of an answer may be a list of objects, written as one
+  `GET /v1/folder-search`, `GET /v1/worktrees`, `GET /v1/git-state`, `GET /v1/code-search`, `GET /v1/sessions-usage`, `GET /v1/claude-sessions` and `GET /v1/chat-search` are real work moved from the app (below). A key of an answer may be a list of objects, written as one
   example (`[{ "path": "string" }]`), and `query` names the query-string keys.
 - **TypeScript types**: `packages/shared/src/kesherd-rpc.ts`, generated from the JSON by `tools/gen-kesherd-types.mjs`
   (`pnpm kesherd-types`; never edit it by hand). CI's lint job runs it with `--check`, and `kesherd-rpc.test.ts`
   compares the two as well. An endpoint's interface is `Kesherd<Id>` unless the endpoint names a `type`.
 - **The daemon**: `apps/kesherd`, a Rust workspace (std, and five crates.io dependencies: `rusqlite`, see Saved state, ripgrep's three for the code search, and `portable-pty` for the terminals):
-  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `server`, `launcher`, `state`, `websocket`, `search`, `code_search`, `worktrees`, `git_state`, `sessions_usage`, `claude_sessions`, `pty`) and `crates/kesherd` (the
+  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `server`, `launcher`, `state`, `websocket`, `search`, `code_search`, `worktrees`, `git_state`, `sessions_usage`, `claude_sessions`, `chat_search`, `gzip`, `pty`) and `crates/kesherd` (the
   binary, only `main`). Hand-written HTTP/1.1, one request per connection, at most 32 connections at once.
 - **The watchdog launcher**: `kesher-core::launcher`. `supervise` runs one child, restarts it after an
   error exit with a doubling pause (1 s up to 60 s, back to 1 s after a run of 60 s+), and stops after more than 5
@@ -160,6 +160,32 @@ and builds its chat only to find the title.
 - **Read-only:** it answers titles (which can be the start of the user's own first words), folder names, sizes and
   times. **Only the list moved:** importing a session still reads and checks the file in TypeScript.
 
+## Work moved into kesherd: the search across chats (`/v1/chat-search`)
+The list's search box, the chat's past-chat search and the ideas' "tried before" (`ConversationSearch`,
+`GET /api/conversations/search`). The TypeScript keeps each chat's passages, but cuts all of them into words again at
+every search, on the app's event loop.
+- **Who does it:** `askKesherdChatSearch` (`packages/core/src/kesherd-chat-search.ts`) asks kesherd when
+  `kesherd.enabled` is on; otherwise, or when kesherd is not running, older, over 11 s or answers oddly,
+  `conversation-search.ts` ranks them as before. It is also not asked when the incognito ids do not fit the address
+  (about 150 chats), or past 2000 chats. The snippet and the guest marking stay in TypeScript.
+- **What it saves:** measured on Linux (23.12, 4 CPUs, generated chats, gzipped as the app writes them; median of 5:
+  time of one search, and the longest stall of the event loop): 20 chats of 20 turns, 61 ms (60 ms stall) against
+  22 ms (7 ms); 100 chats of 20 turns, 256 ms (251 ms) against 61 ms (6 ms); 500 chats of 40 turns, 2990 ms (2985 ms)
+  against 850 ms (13 ms). The first search after a start also reads the files: 4 s (2.4 s stall) for the 500. The app
+  no longer holds the passages in memory while kesherd answers.
+- **The same rules in Rust** (`kesher-core::chat_search`): `words` and `rank` of `knowledge.ts`, the passages, the
+  guest label, one hit per chat among the best 400. Change both sides together. Over 300 generated chats (Hebrew,
+  guests, tags, incognito, emoji) 360 searches gave identical results. `\p{L}` and `\p{N}` come from the regular
+  expression library, built in at its Unicode version, so a very new character may differ.
+- **Different:** half a surrogate pair (a title cut inside an emoji) reads as U+FFFD, and a passage never ends in half
+  an emoji. kesherd reads every file at each search, so a chat whose save has not reached the disk is one save behind.
+- **Gzip** (`kesher-core::gzip`): big chats are gzipped on disk, so kesherd has its own small reader in std (no new
+  dependency). It checks the length, not the CRC.
+- **Left to the TypeScript** (kesherd answers 503): a link among the chat files, one it cannot read or parse, and over
+  10 s. The core also searches by itself when kesherd searched a different number of chats than it lists.
+- **Read-only:** it answers passages of the chats, which whoever has the token can already read through the folder
+  search.
+
 ## The WebSocket (`/v1/socket`)
 For messages both ways; `/v1/events` stays as it is. Nothing in the app uses it yet. By hand in std
 (`kesher-core::websocket`), no new dependency.
@@ -221,7 +247,7 @@ x64, into `apps/desktop/kesherd/`, and `extraResources` in `apps/desktop/package
 1. More in the saved state, as areas move into kesherd (the first slice holds only the launcher's totals).
 2. A check on a real installer: `resources/kesherd/` is there and the setting starts it (Windows and Linux), and on Windows an update
    goes through while a leftover `kesherd.exe` runs.
-3. Moving more work into kesherd one area at a time (done: the folder search, the worktree list, the agent's code search, the Changes panel's git state, the Claude sessions' usage and the list of Claude Code sessions; then the server, the agent, the engines, tasks, storage, hub links).
+3. Moving more work into kesherd one area at a time (done: the folder search, the worktree list, the agent's code search, the Changes panel's git state, the Claude sessions' usage, the list of Claude Code sessions and the search across chats; then the server, the agent, the engines, tasks, storage, hub links).
 
 ## How to run
 ```sh
