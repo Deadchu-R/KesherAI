@@ -473,3 +473,112 @@ fn package_names_and_files() {
     assert_eq!(package_file_of("/Script/Engine"), None);
     assert_eq!(package_file_of("/Game/../x"), None);
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Golden: what tools/identity/fixtures/uasset.ts wrote from the TypeScript.
+// ---------------------------------------------------------------------------------------------------------------
+
+use kesher_core::games::uasset::UassetHeader;
+use kesher_core::json::Value;
+
+fn obj(members: Vec<(&str, Option<Value>)>) -> Value {
+    Value::Obj(members.into_iter().filter_map(|(k, v)| v.map(|v| (k.to_string(), v))).collect())
+}
+
+fn texts(v: &[String]) -> Value {
+    Value::Arr(v.iter().map(Value::text).collect())
+}
+
+fn int(v: i64) -> Value {
+    Value::Num(v.to_string())
+}
+
+/// The header with the TypeScript's member names (a member it leaves out is left out).
+fn header_value(h: &UassetHeader) -> Value {
+    let imports = h.imports.iter().map(|i| {
+        obj(vec![("classPackage", Some(Value::text(&i.class_package))), ("className", Some(Value::text(&i.class_name))), ("objectName", Some(Value::text(&i.object_name))), ("outer", Some(int(i.outer)))])
+    });
+    let exports = h.exports.iter().map(|e| {
+        obj(vec![
+            ("className", Some(Value::text(&e.class_name))),
+            ("superName", e.super_name.as_ref().map(Value::text)),
+            ("objectName", Some(Value::text(&e.object_name))),
+            ("outer", Some(int(e.outer))),
+            ("serialSize", Some(int(e.serial_size))),
+            ("isAsset", Some(Value::Bool(e.is_asset))),
+        ])
+    });
+    let tags = h.tags.iter().map(|t| {
+        let map = t.tags.iter().map(|(k, v)| (k.clone(), Value::text(v))).collect();
+        obj(vec![("object", Some(Value::text(&t.object))), ("className", Some(Value::text(&t.class_name))), ("tags", Some(Value::Obj(map)))])
+    });
+    obj(vec![
+        ("ok", Some(Value::Bool(h.ok))),
+        ("error", h.error.as_ref().map(Value::text)),
+        ("problems", Some(texts(&h.problems))),
+        ("warnings", Some(texts(&h.warnings))),
+        ("legacyVersion", h.legacy_version.map(int)),
+        ("fileVersionUE4", h.file_version_ue4.map(int)),
+        ("fileVersionUE5", h.file_version_ue5.map(int)),
+        ("licenseeVersion", h.licensee_version.map(int)),
+        ("unversioned", Some(Value::Bool(h.unversioned))),
+        ("engine", h.engine.as_ref().map(Value::text)),
+        ("packageName", h.package_name.as_ref().map(Value::text)),
+        ("packageFlags", Some(int(i64::from(h.package_flags)))),
+        ("isMap", Some(Value::Bool(h.is_map))),
+        ("cooked", Some(Value::Bool(h.cooked))),
+        ("totalHeaderSize", h.total_header_size.map(int)),
+        ("names", Some(texts(&h.names))),
+        ("imports", Some(Value::Arr(imports.collect()))),
+        ("exports", Some(Value::Arr(exports.collect()))),
+        ("hardPackages", Some(texts(&h.hard_packages))),
+        ("softPackages", Some(texts(&h.soft_packages))),
+        ("tags", Some(Value::Arr(tags.collect()))),
+        ("thumbnails", Some(int(h.thumbnails))),
+    ])
+}
+
+/// Member order is not compared: the TypeScript adds optional members after the fixed ones.
+fn sorted(v: &Value) -> Value {
+    match v {
+        Value::Obj(m) => {
+            let mut m: Vec<(String, Value)> = m.iter().map(|(k, v)| (k.clone(), sorted(v))).collect();
+            m.sort_by(|a, b| a.0.cmp(&b.0));
+            Value::Obj(m)
+        }
+        Value::Arr(a) => Value::Arr(a.iter().map(sorted).collect()),
+        other => other.clone(),
+    }
+}
+
+fn unhex(s: &str) -> Vec<u8> {
+    (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap()).collect()
+}
+
+#[test]
+fn golden_headers_and_names_match_the_typescript() {
+    let mut wrong = Vec::new();
+    for line in include_str!("fixtures/games-uasset.jsonl").lines() {
+        let case = Value::parse(line).unwrap();
+        let text = |k: &str| case.get(k).and_then(Value::as_str).unwrap_or_default();
+        match text("fn") {
+            "header" => {
+                let bytes = unhex(text("hex"));
+                let h = parse_uasset_header(&bytes);
+                let needed = header_bytes_needed(&bytes).map_or(Value::Null, int);
+                if sorted(&header_value(&h)) != sorted(case.get("header").unwrap()) || &needed != case.get("needed").unwrap() {
+                    wrong.push(format!("{}\n  rust {}\n  ts   {}", text("name"), header_value(&h).write(), case.get("header").unwrap().write()));
+                }
+                let s = uasset_summary(&h, Some("BP_Door.uasset"));
+                let want = case.get("summary").unwrap();
+                let have = |k: &str| want.get(k).and_then(Value::as_str);
+                if (have("name"), have("className"), have("kind"), have("parent")) != (s.name.as_deref(), s.class_name.as_deref(), s.kind.as_deref(), s.parent.as_deref()) {
+                    wrong.push(format!("{}: summary {s:?} vs {}", text("name"), want.write()));
+                }
+            }
+            "name" => assert_eq!(package_name_of(text("path")).map_or(Value::Null, Value::text), case.get("out").cloned().unwrap(), "{}", text("path")),
+            _ => assert_eq!(package_file_of(text("pkg")).map_or(Value::Null, Value::text), case.get("out").cloned().unwrap(), "{}", text("pkg")),
+        }
+    }
+    assert!(wrong.is_empty(), "{} differ:\n{}", wrong.len(), wrong.iter().take(4).cloned().collect::<Vec<_>>().join("\n"));
+}

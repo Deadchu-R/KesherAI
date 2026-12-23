@@ -4,6 +4,7 @@
 //! open, package, plugins and porting, the Niagara tools and the level tools' approval preview (the other previews are
 //! in [`preview`]). Library only, no endpoint.
 
+use crate::v8_math;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -296,14 +297,14 @@ pub fn quat_to_rotator(q: &[f64]) -> [f64; 3] {
     let at = |i: usize, d: f64| q.get(i).copied().unwrap_or(d);
     let (x, y, z, w) = (at(0, 0.0), at(1, 0.0), at(2, 0.0), at(3, 1.0));
     let sing = z * x - w * y;
-    let yaw = (2.0 * (w * z + x * y)).atan2(1.0 - 2.0 * (y * y + z * z)) * RAD;
+    let yaw = v8_math::atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z)) * RAD;
     if sing < -0.499_999_5 {
-        return [-90.0, r1(yaw), r1(axis(-yaw - 2.0 * x.atan2(w) * RAD))];
+        return [-90.0, r1(yaw), r1(axis(-yaw - 2.0 * v8_math::atan2(x, w) * RAD))];
     }
     if sing > 0.499_999_5 {
-        return [90.0, r1(yaw), r1(axis(yaw - 2.0 * x.atan2(w) * RAD))];
+        return [90.0, r1(yaw), r1(axis(yaw - 2.0 * v8_math::atan2(x, w) * RAD))];
     }
-    [r1((2.0 * sing).asin() * RAD), r1(yaw), r1((-2.0 * (w * x + y * z)).atan2(1.0 - 2.0 * (x * x + y * y)) * RAD)]
+    [r1(v8_math::asin(2.0 * sing) * RAD), r1(yaw), r1(v8_math::atan2(-2.0 * (w * x + y * z), 1.0 - 2.0 * (x * x + y * y)) * RAD)]
 }
 
 fn short(path: &str) -> &str {

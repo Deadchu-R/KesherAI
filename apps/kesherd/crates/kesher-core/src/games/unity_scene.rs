@@ -3,11 +3,15 @@
 //! is ([`world_places`]). Library only, plain std: a scene is line-based, so no YAML or JSON crate.
 //!
 //! The input is untrusted: nothing here panics, and a parent loop is cut at 256 hops (UI layout is iterative).
-//! Not ported: expanding placed prefabs from their files (the TypeScript's optional `prefabs` argument); a placed
-//! prefab stays one object whose place is in the instance's overrides, as the TypeScript does without the files.
+//! A placed prefab is expanded into its own objects when its file's text is given ([`read_unity_scene_with`], with
+//! [`super::unity_prefabs`]); without it, it stays one object whose place is in the instance's overrides.
 
+use crate::v8_math;
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
+
+use super::unity_prefabs::{expand_prefabs, MAX_EXPANDED_DOCS, PREFAB_DEPTH};
 
 /// The most cells read from one Tilemap (a huge one shows its first ones).
 pub const MAX_TILES: usize = 50_000;
@@ -238,19 +242,26 @@ const XY: [&str; 2] = ["x", "y"];
 // Reading the YAML text (the helpers of unity-prefabs.ts the reader needs).
 // ---------------------------------------------------------------------------------------------------------------
 
-struct Doc<'a> {
-    cls: &'a str,
-    id: &'a str,
-    stripped: bool,
-    body: &'a str,
+#[derive(Clone)]
+pub(super) struct Doc<'a> {
+    pub(super) cls: Cow<'a, str>,
+    pub(super) id: Cow<'a, str>,
+    pub(super) stripped: bool,
+    pub(super) body: Cow<'a, str>,
+    /// "<guid>:<fileID>" names this object has in the prefab assets it came from.
+    pub(super) keys: Vec<String>,
+    /// On the root Transform of an expanded instance: the instance's id.
+    pub(super) instance_root: Option<String>,
+    /// With `instance_root`: the root Transform's fileID in its prefab.
+    pub(super) root_source: Option<String>,
 }
 
-fn indent_of(l: &str) -> usize {
+pub(super) fn indent_of(l: &str) -> usize {
     l.chars().count() - l.trim_start().chars().count()
 }
 
 /// Splits a Unity YAML file into its documents (`--- !u!<class> &<id>[ stripped]` and the text after).
-fn parse_docs(text: &str) -> Vec<Doc<'_>> {
+pub(super) fn parse_docs(text: &str) -> Vec<Doc<'_>> {
     const MARK: &str = "--- !u!";
     let mut starts = Vec::new();
     let mut pos = 0;
@@ -288,13 +299,13 @@ fn parse_docs(text: &str) -> Vec<Doc<'_>> {
         let id = &d[id_from..j];
         let stripped = d[j..].starts_with(" stripped");
         let body_from = d[j..].find('\n').map_or(d.len(), |k| j + k + 1);
-        out.push(Doc { cls, id, stripped, body: &d[body_from..] });
+        out.push(Doc { cls: cls.into(), id: id.into(), stripped, body: d[body_from..].into(), keys: Vec::new(), instance_root: None, root_source: None });
     }
     out
 }
 
 /// A field's text on its own line (`  m_Name: Crate` → "Crate"), the first one found at any depth.
-fn field<'a>(body: &'a str, key: &str) -> Option<&'a str> {
+pub(super) fn field<'a>(body: &'a str, key: &str) -> Option<&'a str> {
     for line in body.split('\n') {
         let t = line.trim_start();
         if t.len() == line.len() {
@@ -319,7 +330,7 @@ fn skip_ws(b: &[u8], mut i: usize) -> usize {
 }
 
 /// The end of a file id (`-?\d+(~-?\d+)*`) starting at `i`.
-fn file_id_end(b: &[u8], i: usize) -> Option<usize> {
+pub(super) fn file_id_end(b: &[u8], i: usize) -> Option<usize> {
     let digits = |mut j: usize| -> Option<usize> {
         if j < b.len() && b[j] == b'-' {
             j += 1;
@@ -358,13 +369,13 @@ fn all_file_ids(s: &str) -> Vec<String> {
     out
 }
 
-struct Ref {
-    file_id: String,
-    guid: Option<String>,
+pub(super) struct Ref {
+    pub(super) file_id: String,
+    pub(super) guid: Option<String>,
 }
 
 /// `{fileID: 123, guid: abc, type: 3}` → its parts.
-fn parse_ref(s: Option<&str>) -> Option<Ref> {
+pub(super) fn parse_ref(s: Option<&str>) -> Option<Ref> {
     let s = s?;
     let b = s.as_bytes();
     let mut from = 0;
@@ -628,7 +639,7 @@ fn parse_scalar(rest: &str, more: &[&str]) -> String {
 
 /// A scalar field's full value, as YAML reads it: plain, 'single-quoted' or "double-quoted", over several lines when
 /// Unity folded it.
-fn yaml_scalar(body: &str, key: &str) -> Option<String> {
+pub(super) fn yaml_scalar(body: &str, key: &str) -> Option<String> {
     let lines: Vec<&str> = body.split('\n').collect();
     for (i, line) in lines.iter().enumerate() {
         let t = line.trim_start();
@@ -657,15 +668,18 @@ fn yaml_scalar(body: &str, key: &str) -> Option<String> {
     None
 }
 
-/// One override of a prefab instance (only what the reader uses).
-struct Mod {
-    file_id: String,
-    path: String,
-    value: String,
+/// One override of a prefab instance.
+pub(super) struct Mod {
+    pub(super) file_id: String,
+    pub(super) guid: Option<String>,
+    pub(super) path: String,
+    pub(super) value: String,
+    /// The objectReference's text, for an override that points at an asset.
+    pub(super) obj_ref: Option<String>,
 }
 
 /// The overrides of a PrefabInstance document (m_Modification.m_Modifications), in file order.
-fn mods_of(body: &str) -> Vec<Mod> {
+pub(super) fn mods_of(body: &str) -> Vec<Mod> {
     let lines: Vec<&str> = body.split('\n').collect();
     let Some(start) = lines.iter().position(|l| l.trim() == "m_Modifications:") else { return Vec::new() };
     let key_indent = indent_of(lines[start]);
@@ -690,7 +704,8 @@ fn mods_of(body: &str) -> Vec<Mod> {
         if path.is_empty() {
             continue;
         }
-        out.push(Mod { file_id: t.file_id, path: path.to_string(), value: yaml_scalar(&chunk, "value").unwrap_or_default() });
+        let obj_ref = field(&chunk, "objectReference").map(|r| r.trim().to_string()).filter(|r| !r.is_empty());
+        out.push(Mod { file_id: t.file_id, guid: t.guid, path: path.to_string(), value: yaml_scalar(&chunk, "value").unwrap_or_default(), obj_ref });
     }
     out
 }
@@ -751,6 +766,8 @@ struct Tf {
     rotation: [f64; 4],
     scale: [f64; 3],
     rect: Option<RectTf>,
+    /// The root of an expanded prefab instance: its move key's two halves (instance, source).
+    root: Option<(String, String)>,
 }
 
 /// A laid-out RectTransform.
@@ -1215,10 +1232,19 @@ fn shape_points(body: &str) -> Vec<[f64; 2]> {
 /// # Errors
 /// [`SceneError`] when the text is not a Unity scene saved as text.
 pub fn read_unity_scene(text: &str) -> Result<Vec<UnityObject>, SceneError> {
+    read_unity_scene_with(text, &HashMap::new())
+}
+
+/// [`read_unity_scene`] with the prefabs' files (GUID → text), so that each placed prefab is expanded into its own
+/// objects, overrides applied and nested prefabs too.
+pub fn read_unity_scene_with(text: &str, prefabs: &HashMap<String, String>) -> Result<Vec<UnityObject>, SceneError> {
     if !text.starts_with("%YAML") || !text.contains("--- !u!") {
         return Err(SceneError);
     }
-    let docs = parse_docs(text);
+    let mut docs = parse_docs(text);
+    if !prefabs.is_empty() {
+        docs = expand_prefabs(docs, prefabs, PREFAB_DEPTH, MAX_EXPANDED_DOCS);
+    }
     let mut names: HashMap<String, String> = HashMap::new();
     let mut inactive: HashSet<String> = HashSet::new();
     let mut looks: HashMap<String, UnityLook> = HashMap::new();
@@ -1240,7 +1266,7 @@ pub fn read_unity_scene(text: &str) -> Result<Vec<UnityObject>, SceneError> {
     let mut ui = UiState::default();
 
     for d in &docs {
-        let (cls, id, stripped, body) = (d.cls, d.id, d.stripped, d.body);
+        let (cls, id, stripped, body) = (d.cls.as_ref(), d.id.as_ref(), d.stripped, d.body.as_ref());
         let f = |k: &str| field(body, k);
         class_of.insert(id.to_string(), cls.to_string());
         let go: Option<String> = if cls == "1" { None } else { parse_ref(f("m_GameObject")).map(|r| r.file_id) };
@@ -1331,6 +1357,7 @@ pub fn read_unity_scene(text: &str) -> Result<Vec<UnityObject>, SceneError> {
                     size: vec_of(f("m_SizeDelta"), XY, [100.0; 2]),
                     pivot: vec_of(f("m_Pivot"), XY, [0.5; 2]),
                 }),
+                root: d.instance_root.clone().map(|i| (i, d.root_source.clone().unwrap_or_else(|| "0".to_string()))),
             });
         } else if cls == "33" {
             // MeshFilter: the object's mesh.
@@ -1379,7 +1406,8 @@ pub fn read_unity_scene(text: &str) -> Result<Vec<UnityObject>, SceneError> {
                 components: Vec::new(),
                 sprite: None,
                 active: true,
-                read_only: None,
+                // One inside an expanded prefab (too deep, or a cycle) is not moved from here.
+                read_only: id.contains('~').then_some(ReadOnly::Prefab),
                 ui: None,
                 sprite_info: None,
                 tilemap: None,
@@ -1400,11 +1428,13 @@ pub fn read_unity_scene(text: &str) -> Result<Vec<UnityObject>, SceneError> {
         }
     }
     let by_instance: HashMap<String, String> = placed.iter().map(|o| (o.id.split_once(':').map_or("", |(_, i)| i).to_string(), o.id.clone())).collect();
+    // The id an object is moved by: an expanded prefab's root keeps its GlobalObjectId halves.
+    let out_id: HashMap<&str, String> = transforms.iter().filter_map(|t| t.root.as_ref().map(|(i, s)| (t.id.as_str(), format!("{s}:{i}")))).collect();
     // A parent that is a prefab's inner Transform: the placed prefab stands for it.
     let parent_of = |id: &str| -> String {
         match stripped_of.get(id) {
             Some(inst) => by_instance.get(inst.as_str()).map_or("0", String::as_str).to_string(),
-            None => id.to_string(),
+            None => out_id.get(id).cloned().unwrap_or_else(|| id.to_string()),
         }
     };
     let attached = |go: &str| -> (Vec<String>, Option<String>, Option<UnitySprite>) {
@@ -1452,14 +1482,14 @@ pub fn read_unity_scene(text: &str) -> Result<Vec<UnityObject>, SceneError> {
             }
         });
         out.push(UnityObject {
-            id: t.id.clone(),
+            id: out_id.get(t.id.as_str()).cloned().unwrap_or_else(|| t.id.clone()),
             name: names.get(&t.go).filter(|n| !n.is_empty()).cloned().unwrap_or_else(|| format!("Object {}", t.id)),
             parent: parent_of(&t.parent),
             position,
             // A Screen Space canvas: one canvas unit is a pixel, shown at 100 to a unit (Unity 2D's default).
             rotation: if screen { [0.0, 0.0, 0.0, 1.0] } else { t.rotation },
             scale: if screen { [0.01; 3] } else { t.scale },
-            prefab: false,
+            prefab: t.root.is_some(),
             look: looks.get(&t.go).cloned(),
             model: None,
             components,
@@ -1469,6 +1499,8 @@ pub fn read_unity_scene(text: &str) -> Result<Vec<UnityObject>, SceneError> {
                 Some(ReadOnly::Ui)
             } else if tilemap_of.contains_key(&t.go) {
                 Some(ReadOnly::Tilemap)
+            } else if t.id.contains('~') && t.root.is_none() {
+                Some(ReadOnly::Prefab)
             } else {
                 None
             },
@@ -1709,7 +1741,7 @@ pub fn world_places(objects: &[UnityObject]) -> HashMap<String, UnityWorld> {
             s if s == 0.0 || s.is_nan() => 1.0,
             s => s,
         };
-        out.insert(o.id.clone(), UnityWorld { position: [m[3], m[7], m[11]], yaw: (m[2] / sz).atan2(m[10] / sz) * 180.0 / std::f64::consts::PI, scale: [col(0), col(1), sz] });
+        out.insert(o.id.clone(), UnityWorld { position: [m[3], m[7], m[11]], yaw: v8_math::atan2(m[2] / sz, m[10] / sz) * 180.0 / std::f64::consts::PI, scale: [col(0), col(1), sz] });
     }
     out
 }
