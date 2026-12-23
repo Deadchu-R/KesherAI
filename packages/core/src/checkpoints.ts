@@ -484,14 +484,15 @@ export class Checkpoints {
    * background.
    *
    * @param live - The ids of the chats that still exist (stores of any other chat are removed); omit to keep all.
+   * @param repack - Asked before each repack; false leaves the stores unpacked and skips the size cap (which needs them).
    * @returns The bytes freed and how many checkpoints / old stores were removed.
    */
-  cleanup(live?: () => Iterable<string>): Promise<CleanupResult> {
-    this.cleaning ??= this.runCleanup(live ? new Set(live()) : undefined).finally(() => (this.cleaning = undefined));
+  cleanup(live?: () => Iterable<string>, repack: () => boolean = () => true): Promise<CleanupResult> {
+    this.cleaning ??= this.runCleanup(live ? new Set(live()) : undefined, repack).finally(() => (this.cleaning = undefined));
     return this.cleaning;
   }
 
-  private async runCleanup(live?: Set<string>): Promise<CleanupResult> {
+  private async runCleanup(live: Set<string> | undefined, repack: () => boolean): Promise<CleanupResult> {
     const start = await sizeOf(this.dir);
     const cutoff = this.o.now() - this.o.retentionDays() * DAY;
     let removed = 0;
@@ -521,11 +522,11 @@ export class Checkpoints {
       await rm(join(this.dir, l.name), { recursive: true, force: true });
       removed++;
     }
-    await this.reconcile(touched);
+    await this.reconcile(touched, repack);
     // The size cap: oldest first, in rounds (each round re-measures after the stores are packed).
     const cap = this.o.maxBytes();
     let size = await sizeOf(this.dir);
-    for (let round = 0; round < 8 && size > cap; round++) {
+    for (let round = 0; round < 8 && size > cap && repack(); round++) {
       const pool: Array<{ at: number; legacy?: string; key?: string; id?: string }> = (await legacy()).map((l) => ({ at: l.at, legacy: l.name }));
       for (const { key, rec } of await this.records()) for (const c of rec.list.slice(0, -1)) pool.push({ at: Date.parse(c.at), key, id: c.id });
       if (!pool.length) break;
@@ -540,11 +541,11 @@ export class Checkpoints {
         await this.saveRecord(key, { ...rec, list: rec.list.filter((c) => !ids.has(c.id)) });
       }
       removed += drop.length;
-      await this.reconcile(touched);
+      await this.reconcile(touched, repack);
       size = await sizeOf(this.dir);
     }
     // Stores nobody has touched still get their `gc --auto` (the first start after an update packs the old loose ones).
-    for (const d of await readdir(this.sharedDir()).catch(() => [] as string[])) if (d.endsWith(".git") && !touched.has(d.slice(0, -4))) await this.compact(d.slice(0, -4)).catch(() => undefined);
+    for (const d of await readdir(this.sharedDir()).catch(() => [] as string[])) if (d.endsWith(".git") && !touched.has(d.slice(0, -4)) && repack()) await this.compact(d.slice(0, -4)).catch(() => undefined);
     return { freed: Math.max(0, start - size), removed };
   }
 
@@ -552,7 +553,7 @@ export class Checkpoints {
    * After checkpoints were dropped from the lists: removes their names (and the indexes of chats that are gone) from
    * the shared stores, deletes a store nothing refers to, and repacks the others so the space really comes back.
    */
-  private async reconcile(stores: Set<string>): Promise<void> {
+  private async reconcile(stores: Set<string>, repack: () => boolean): Promise<void> {
     const all = await this.records();
     const wanted = new Set(all.flatMap(({ key, rec }) => rec.list.filter((c) => c.store).map((c) => `${c.store}:refs/kesher/${safe(key)}/${c.id}`)));
     const keys = new Set(all.map((r) => safe(r.key)));
@@ -568,7 +569,7 @@ export class Checkpoints {
       const refs = (await git(["for-each-ref", "--format=%(refname)", "refs/kesher/"], { GIT_DIR: store }).catch(() => "")).split("\n").filter(Boolean);
       const stale = refs.filter((r) => !wanted.has(`${sid}:${r}`));
       for (const r of stale) await git(["update-ref", "-d", r], { GIT_DIR: store }).catch(() => undefined);
-      if (stale.length || stores.has(sid)) await this.compact(sid, true).catch(() => undefined);
+      if ((stale.length || stores.has(sid)) && repack()) await this.compact(sid, true).catch(() => undefined);
     }
   }
 }

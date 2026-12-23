@@ -28,6 +28,7 @@ import { soundEffectTools } from "../sound-effect-tool.js";
 import { timerTools } from "../chat-timers.js";
 import type { BackgroundCommands } from "../background-commands.js";
 import { scheduleTools } from "../chat-schedule.js";
+import { startCheckpointTidy } from "../checkpoint-tidy.js";
 import { Checkpoints } from "../checkpoints.js";
 import { resolveCheckpointsDir } from "../data-drive.js";
 import { flowState, folderNames, readyFlows, setupFlow, withCheckpoints } from "../comfy-flows.js";
@@ -93,7 +94,6 @@ import type { DownloadManager } from "@kesher/downloads";
 import type { ProviderRegistry } from "@kesher/providers";
 import { reportClaudeError } from "../cooldown-handoff.js";
 
-const DAY_MS = 86_400_000;
 
 /** A file's size in bytes, or undefined when it cannot be read (model size per turn compares model files). */
 const fileSize = (path: string): number | undefined => {
@@ -224,10 +224,12 @@ export function buildConversations(p: ConversationParts): ConversationManager {
     minFreeBytes: Number(process.env.KESHER_CHECKPOINTS_MIN_FREE_GB ?? 20) * 1024 ** 3,
     onLowSpace: () => void notifier.send({ title: "KesherAI", body: "The drive is almost full (under 20 GB free): coding checkpoints are paused until there is space. / הכונן כמעט מלא (פחות מ-20GB פנויים): שמירת נקודות שחזור לצ'אטים של קוד מושהית עד שיתפנה מקום.", phone: true, tags: ["warning"] }).then(() => undefined, () => undefined),
   });
-  // The retention rules apply once shortly after start (so installing this version frees the old stores by itself), then daily.
-  const tidy = () => void checkpoints.cleanup(() => library.listConversations().map((c) => c.id)).catch(() => undefined);
-  setTimeout(tidy, 60_000).unref();
-  setInterval(tidy, DAY_MS).unref();
+  // The retention rules apply daily, not right after a start and not while the task inbox is paused (checkpoint-tidy.ts).
+  startCheckpointTidy({
+    stamp: join(paths.root, "checkpoints-tidy.txt"),
+    settings: () => config.taskInbox,
+    cleanup: (repack) => checkpoints.cleanup(() => library.listConversations().map((c) => c.id), repack),
+  });
   // The gate's model call, for the link reader when the gate itself calls it (the manager gets its gate later).
   const manager: ConversationManager = new ConversationManager({
     ...(p.freeCloud ? { freeCloud: p.freeCloud } : {}),
