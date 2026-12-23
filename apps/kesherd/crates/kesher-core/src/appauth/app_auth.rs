@@ -217,10 +217,9 @@ pub fn decide(req: AuthRequest, state: &AuthState, lockout: &mut Lockout) -> Dec
     if method == "POST" && path == "/api/watch/redeem" {
         return open;
     }
-    if path == "/api/pair" || one_time(&path, &["/api/pair/"], |id| hex_or(id, 36, true)) {
-        if (method == "POST" && path == "/api/pair") || (method == "GET" && path != "/api/pair") {
-            return open;
-        }
+    let pairing = path == "/api/pair" || one_time(&path, &["/api/pair/"], |id| hex_or(id, 36, true));
+    if pairing && ((method == "POST" && path == "/api/pair") || (method == "GET" && path != "/api/pair")) {
+        return open;
     }
     if let Some(key) = given.filter(|k| k.starts_with("kw_")) {
         let hash = sha256(key.as_bytes());
