@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="@@lang@@" dir="@@dir@@">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>@@title@@</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; }
+  iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+  .bar { position: fixed; top: max(8px, env(safe-area-inset-top)); inset-inline-start: 8px; display: flex; gap: 6px; z-index: 2; opacity: .55; }
+  .bar:hover, .bar:focus-within { opacity: 1; }
+  button { min-width: 44px; min-height: 44px; border: 0; border-radius: 22px; padding: 0 14px; background: #000a; color: #fff; font: 15px system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<iframe id="game" src="/@@id@@/" allow="fullscreen; autoplay; gamepad; accelerometer; gyroscope; cross-origin-isolated" allowfullscreen></iframe>
+<div class="bar">
+  <button type="button" id="back" aria-label="@@back@@">&#8592; @@back@@</button>
+  <button type="button" id="reload" aria-label="@@reload@@">&#8635;</button>
+</div>
+<script>
+  // The game origin has no home page: back goes to the app's page that opened this one, else the tab closes.
+  document.getElementById("back").onclick = () => { if (history.length > 1) history.back(); else window.close(); };
+  document.getElementById("reload").onclick = () => { document.getElementById("game").contentWindow.location.reload(); };
+</script>
+</body>
+</html>

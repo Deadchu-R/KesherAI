@@ -5,7 +5,8 @@
 //! change 3D models (K147, K148; [`mesh`] is what they share), [`unity_edit`] writes into Unity projects (K138),
 //! [`unity_cli`] drives Unity's command line (K137, in part),
 //! [`unreal_tools`] holds Unreal's source and level tools (K143, in part),
-//! [`unity_read`] Unity's read tools on the project's files (K139, in part).
+//! [`unity_read`] Unity's read tools on the project's files (K139, in part),
+//! [`web_builds`] a game's web build on the phone and [`projects`] finds projects and scripts (K146, in part).
 
 pub mod godot;
 pub mod mesh;
@@ -15,6 +16,8 @@ pub mod unity_checks;
 pub mod unity_cli;
 pub mod unity_edit;
 pub mod unity_read;
+pub mod web_builds;
+pub mod projects;
 pub mod unreal_checks;
 pub mod unreal_install;
 pub mod unreal_tools;
