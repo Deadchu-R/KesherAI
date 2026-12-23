@@ -277,7 +277,7 @@ The Provider interface and adapters for llama.cpp, LM Studio, Ollama, ComfyUI, O
 
 Types, zod schemas, branding and feature flags shared by every KesherAI package.
 
-- `src/`: 219 source files; folders: fixtures/ (0)
+- `src/`: 220 source files; folders: fixtures/ (0)
 - `index.ts`: `@kesher/shared` — types, schemas and configuration shared by every KesherAI package.
 - name groups: study* (11), hub* (10), task* (10), design* (7), gemini* (7), agent* (6), cluster* (5), inbox* (5), lead* (5), csharp* (4), phone* (4), claude* (3), media* (3), model* (3), provider* (3), relay* (3)
 
