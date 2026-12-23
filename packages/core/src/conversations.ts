@@ -164,7 +164,7 @@ export class ConversationManager {
    * Claude Code plugins' sub-agents and hooks (set by the server once the plugin store exists). The hooks are the user's
    * approved ones only; they reach each chat session below.
    */
-  plugins?: { agents(): AgentDef[]; hooks: { forSession(base: { sessionId: string; cwd?: string }): SessionHooks | undefined } };
+  plugins?: { agents(): AgentDef[]; hooks: { forSession(base: { sessionId: string; cwd?: string }): SessionHooks | undefined; forHelper(base: { sessionId: string; cwd?: string }): SessionHooks | undefined } };
   /** The message each conversation is sending right now (read by unityInChat before it becomes an event). */
   private readonly incoming = new Map<string, string>();
   /** Outside agents (their CLI processes) of open conversations. */
@@ -705,7 +705,7 @@ export class ConversationManager {
       },
       models: () => this.chatModelIds,
       workspace: () => this.sessions.get(id)?.workspace,
-      hooks: (cwd) => this.plugins?.hooks.forSession({ sessionId: id, ...(cwd ? { cwd } : {}) }),
+      hooks: (cwd) => this.plugins?.hooks.forHelper({ sessionId: id, ...(cwd ? { cwd } : {}) }),
       contextTokens: (m) => this.contextFor(m),
       worktree: () => this.helperWorktree(id),
       agents: () => this.helperAgents(id),

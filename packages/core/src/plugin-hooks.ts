@@ -2,7 +2,7 @@
  * Hooks from Claude Code plugins (`hooks/hooks.json`): shell commands that run when something happens in a chat.
  * Supported events: SessionStart (runs once, before the chat's first message; what it prints is context for the model, it cannot refuse), PreToolUse (may refuse a tool call, or rewrite its input with `updatedInput`; the new input still goes through every
  * KesherAI check and approval, and the chat shows that it changed), PostToolUse, UserPromptSubmit (may refuse a message or add
- * text for the model), Stop, Notification (the agent waits for an approval; the plugin is only told) and PreCompact (the chat is about
+ * text for the model), Stop, SubagentStop (a helper of the chat finished its part), Notification (the agent waits for an approval; the plugin is only told) and PreCompact (the chat is about
  * to be summarised; cannot refuse). Each command gets the event as JSON on its standard input, a timeout, and
  * `CLAUDE_PLUGIN_ROOT` (the plugin's folder) in its environment.
  *
@@ -24,11 +24,11 @@ import { childEnv } from "./child-env.js";
 import type { AskJson } from "./tool-router.js";
 
 /** The events KesherAI runs. Others in a plugin are listed as not used. */
-export const HOOK_EVENTS = ["SessionStart", "PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop", "Notification", "PreCompact"] as const;
+export const HOOK_EVENTS = ["SessionStart", "PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop", "SubagentStop", "Notification", "PreCompact"] as const;
 /** One of {@link HOOK_EVENTS}. */
 export type HookEvent = (typeof HOOK_EVENTS)[number];
 /** The events a prompt hook is used on (where KesherAI acts on a refusal: refuse a call or message, give feedback after a tool, or send the agent back to work at Stop). */
-export const PROMPT_HOOK_EVENTS: readonly HookEvent[] = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop"];
+export const PROMPT_HOOK_EVENTS: readonly HookEvent[] = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop", "SubagentStop"];
 
 /** One command from a plugin's `hooks.json`. */
 export interface HookCommand {
@@ -328,6 +328,22 @@ export class HookRunner {
       }
     }
     return out;
+  }
+
+  /**
+   * The handlers a helper of a chat uses: the tool events, and `SubagentStop` when the helper finishes. A helper's task
+   * is not a message the user sent and its cards are the chat's, so the other events are not fired for it.
+   *
+   * @param base - The chat's id and the helper's folder.
+   * @returns Handlers for the helper's `AgentSession.setHooks`.
+   */
+  forHelper(base: { sessionId: string; cwd?: string }): SessionHooks {
+    const { preTool, postTool } = this.forSession(base);
+    return {
+      preTool,
+      postTool,
+      stop: async (active) => (await this.fire("SubagentStop", undefined, { stop_hook_active: active }, base)).block,
+    };
   }
 
   /**

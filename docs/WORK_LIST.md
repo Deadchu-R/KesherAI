@@ -613,7 +613,8 @@ optional pin to the non-X3D CCD), CPU % in the guard, `maxCpuPercent` / `maxCpuT
 
 - ✅ (23.12, not released) Plugin hooks cover helpers: the tools a delegated helper, worker or specialist runs go through
   the approved PreToolUse / PostToolUse hooks too (delegate.ts `DelegateOptions.hooks`), so a hook that refuses a step
-  cannot be got around by delegating it. Test in delegate.test.ts.
+  cannot be got around by delegating it. Plugins' `SubagentStop` hooks run when a helper finishes (plugin-hooks.ts
+  `forHelper`). Tests in delegate.test.ts, plugin-hooks.test.ts.
 
 ## Task dispatcher on the CPU (Roee 28.11 10:32)
 KesherAI itself orders the task queue and starts tasks, picking the agent AND the model per task, with a dedicated chat

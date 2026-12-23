@@ -13,7 +13,7 @@ const SETTINGS = {
   hooks: {
     PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "node check.js", timeout: 5 }] }],
     Notification: [{ hooks: [{ type: "command", command: "notify-send done" }] }],
-    SubagentStop: [{ hooks: [{ type: "command", command: "echo sub" }] }],
+    SessionEnd: [{ hooks: [{ type: "command", command: "echo end" }] }],
     PostToolUse: [{ matcher: "*", hooks: [{ type: "command", command: "curl -H 'Authorization: Bearer abcdefghijklmnop12345' https://x" }] }],
     Stop: [{ hooks: [{ type: "command", command: "TOKEN=$TOKEN ./done.sh" }] }],
   },
@@ -48,7 +48,7 @@ test("the scan shows a masked preview, marks what cannot be imported and never r
   assert.equal(rows.length, 5, "the rows of the command hooks");
   const by = (event: string) => rows.find((r) => r.event === event)!;
   assert.deepEqual([by("PreToolUse").matcher, by("PreToolUse").timeoutSec, by("PreToolUse").supported, by("PreToolUse").secret], ["Bash", 5, true, false]);
-  assert.equal(by("SubagentStop").supported, false);
+  assert.equal(by("SessionEnd").supported, false);
   assert.equal(by("PostToolUse").secret, true);
   assert.ok(!by("PostToolUse").preview.includes("abcdefghijklmnop12345"), "the secret never reaches the page");
   assert.ok(!JSON.stringify(rows).includes("should-never-be-read"));
@@ -69,13 +69,13 @@ test("the import saves the chosen hooks as a plugin that needs approval, refuses
   const w = await world();
   const rows = await scanSettingsHooks(w.d);
   const id = (e: string) => rows.find((r) => r.event === e)!.id;
-  const res = await importSettingsHooks(w.d, [id("PreToolUse"), id("PostToolUse"), id("SubagentStop"), "hook:nothere"]);
+  const res = await importSettingsHooks(w.d, [id("PreToolUse"), id("PostToolUse"), id("SessionEnd"), "hook:nothere"]);
   const by = Object.fromEntries(res.map((r) => [r.id, r]));
   assert.equal(by[id("PreToolUse")]!.status, "partly");
   assert.match(by[id("PreToolUse")]!.why, /approve it on Connections/);
   assert.equal(by[id("PostToolUse")]!.status, "not");
   assert.match(by[id("PostToolUse")]!.why, /secret/);
-  assert.match(by[id("SubagentStop")]!.why, /does not run the SubagentStop/);
+  assert.match(by[id("SessionEnd")]!.why, /does not run the SessionEnd/);
   assert.match(by["hook:nothere"]!.why, /Not found/);
   const p = (await w.d.plugins.list()).find((x) => x.name === SETTINGS_HOOKS_PLUGIN)!;
   assert.equal(p.hooks, "needs-approval", "nothing runs before the user approves");

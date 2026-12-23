@@ -121,7 +121,7 @@ export interface DelegateOptions {
   /** The models a part may name (for the tool's description). */
   models: () => string[];
   workspace?: () => string | undefined;
-  /** The chat's plugin tool hooks for a helper working in `cwd`, so delegating a step never gets around them. */
+  /** The plugin hooks of a helper working in `cwd` (`HookRunner.forHelper`): the tool hooks, so delegating a step never gets around them. */
   hooks?: (cwd: string | undefined) => SessionHooks | undefined;
   contextTokens?: (modelId: string) => number;
   /** Named agents a part may name (personas with "when to use", a project's agent files). */
@@ -276,9 +276,8 @@ async function runHelper(
     // Kept after each step, so a restart continues from here (helper-store.ts).
     ...(saved?.transcript ? { onChange: (x: AgentSession) => saved.transcript!(x.messages.slice()) } : {}),
   });
-  // Only the tool hooks: a helper's task is not a message the user sent, and its cards are the chat's.
   const hooks = o.hooks?.(copy ?? o.workspace?.());
-  if (hooks) s.setHooks({ preTool: hooks.preTool, postTool: hooks.postTool });
+  if (hooks) s.setHooks(hooks);
   let last = "";
   let idle: (() => void) | undefined;
   /** @returns When the session next stops working (its answer, an error or a stop). */

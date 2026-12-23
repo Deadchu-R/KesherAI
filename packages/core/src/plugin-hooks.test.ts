@@ -210,3 +210,17 @@ test("prompt hooks get no model while a game runs", () => {
   blocked = false;
   assert.equal(ask(), model, "no game: the model");
 });
+
+test("a helper gets the tool hooks and SubagentStop, not the chat's message hooks", async () => {
+  const seen: string[] = [];
+  const exec: HookExec = async (o) => {
+    seen.push(JSON.parse(o.stdin).hook_event_name);
+    return result({ code: 2, stdout: "", stderr: "not yet" });
+  };
+  const events = ["SessionStart", "UserPromptSubmit", "PreToolUse", "Stop", "SubagentStop"] as const;
+  const h = new HookRunner(() => events.map((event) => hook({ event })), exec).forHelper({ sessionId: "s" });
+  assert.equal(h.userPrompt, undefined);
+  assert.match((await h.preTool!({ name: "read_file", input: {} })) as string, /not yet/);
+  assert.match((await h.stop!(false)) as string, /not yet/);
+  assert.deepEqual(seen, ["PreToolUse", "SubagentStop"]);
+});
