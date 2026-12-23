@@ -98,7 +98,8 @@ export class PluginMic {
   private refusedAt = -Infinity;
   /** Grows with every end, so a microphone that opens late (after a cancel) is closed at once. */
   private turn = 0;
-  private starting = false;
+  /** The turn whose microphone is being opened: a request that was cancelled meanwhile does not hold the next one. */
+  private starting: number | null = null;
   /** Which request this is: the bar is drawn anew for each, so its Start waits again. */
   request = 0;
 
@@ -130,9 +131,9 @@ export class PluginMic {
 
   /** The user pressed Start in the app's bar. Only the app calls this: no bridge method reaches it. */
   async allow(): Promise<void> {
-    if (this.phase !== "asking" || this.starting) return;
-    this.starting = true;
     const turn = this.turn;
+    if (this.phase !== "asking" || this.starting === turn) return;
+    this.starting = turn;
     try {
       const capture = await this.openCapture(
         (block) => this.block(block),
@@ -147,7 +148,7 @@ export class PluginMic {
     } catch (e) {
       if (turn === this.turn) this.end(e as Error);
     } finally {
-      this.starting = false;
+      if (this.starting === turn) this.starting = null;
     }
   }
 

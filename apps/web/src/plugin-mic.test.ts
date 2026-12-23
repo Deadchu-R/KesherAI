@@ -130,3 +130,23 @@ test("the microphones offered: the system's choice first, ids only when the brow
   assert.equal("deviceId" in micConstraints(""), false);
   assert.deepEqual(micConstraints("a").deviceId, { exact: "a" });
 });
+
+test("a cancelled request whose microphone never answers does not leave the next Start dead", async () => {
+  let time = 1000;
+  let opens = 0;
+  const session = new PluginMic(
+    () => (++opens === 1 ? new Promise(() => {}) : Promise.resolve({ sampleRate: 1000, close: () => {} })),
+    () => {},
+    () => time,
+  );
+  const first = session.open(true, true);
+  void session.allow();
+  session.discard();
+  await assert.rejects(first);
+  time += COOLDOWN_MS;
+  const second = session.open(true, true);
+  await session.allow();
+  assert.equal(opens, 2, "Start opens the microphone again");
+  assert.deepEqual(await second, { sampleRate: 1000 });
+  session.end();
+});
