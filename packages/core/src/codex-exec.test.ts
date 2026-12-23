@@ -244,3 +244,22 @@ test("runCodexAsk: a quick answer that runs a command is stopped and its text is
   const plain = await ask(fake([{ type: "item.completed", item: { id: "m1", type: "agent_message", text: "Up." } }, { type: "turn.completed" }]));
   assert.deepEqual([plain.ok, plain.text], [true, "Up."]);
 });
+
+/** A run of the fake CLI that ends with `lines` on stdout and `stderr`, exit 1. */
+async function failedRun(lines: unknown[], stderr = "") {
+  const f = fake(lines, { FAKE_STDERR: stderr, FAKE_CODE: "1" });
+  return runCodex({ cli: f.cli, cwd: f.dir, args: codexArgs({ cwd: f.dir, lastFile: join(f.dir, "last.txt") }), prompt: "p", env: f.env, signal: new AbortController().signal, onEvent: () => undefined });
+}
+const BOOM = { type: "turn.failed", error: { message: "The model gave up." } };
+
+test("runCodex: an MCP server's own sign-in error is not Codex's sign-in", async () => {
+  const stderr = [
+    "2026-12-23T10:00:00Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when AuthRequired(AuthRequiredError { www_authenticate_header: \"Bearer error=\\\"invalid_token\\\"\" })",
+    "2026-12-23T10:00:00Z ERROR codex_rmcp_client: request failed: HTTP 401 Unauthorized",
+    "Error: MCP server `linear` is not logged in. Run `codex mcp login linear`.",
+  ].join("\n");
+  assert.equal((await failedRun([], stderr)).auth, undefined);
+  const item = { type: "item.completed", item: { id: "e", type: "error", message: "MCP client for `github` failed to start: 401 Unauthorized" } };
+  assert.equal((await failedRun([item])).auth, undefined);
+  assert.equal((await failedRun([item, { type: "turn.failed", error: { message: "unexpected status 401 Unauthorized" } }])).auth, true);
+});

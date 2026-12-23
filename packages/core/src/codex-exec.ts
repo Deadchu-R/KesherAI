@@ -272,13 +272,16 @@ export function codexLimitOf(text: string, now: number): { until?: number } | un
 /** Codex's words for a sign-in problem (a 401, an expired or refused login). */
 const AUTH_RE = /\b401\b|unauthori[sz]ed|not logged in|log ?in again|sign ?in again|please (re-?)?(log|sign) ?in|codex login|token (has )?expired|refresh token|session expired/i;
 
+/** A line about an MCP server: its own sign-in (`codex mcp login`), never Codex's. */
+const MCP_RE = /mcp|AuthRequired/i;
+
 /**
- * Whether a message is a sign-in problem (the user must run `codex login` again).
+ * Whether a message is a sign-in problem (the user must run `codex login` again). Lines about an MCP server are not.
  *
  * @param text - The message.
  */
 export function codexAuthProblem(text: string): boolean {
-  return AUTH_RE.test(text);
+  return text.split(/\r?\n/).some((l) => !MCP_RE.test(l) && AUTH_RE.test(l));
 }
 
 /** A server-side failure that may pass by itself (5xx, a cut stream, an overload). */
