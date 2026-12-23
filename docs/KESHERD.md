@@ -7,7 +7,7 @@ interface stays web/React (plan: docs/research/r-20261219-66.md). This is the fi
 - **The RPC v1 contract**: `apps/kesherd/rpc-v1.json`. The endpoints: `GET /v1/health`, `GET /v1/version`,
   `GET /v1/events` (server-sent events: one `hello`, then a `heartbeat` every 15 s), `GET /v1/socket` (the same on a WebSocket, both ways; below) and `GET /v1/status` (`uptimeSecs`,
   the launcher's `restarts` (the total kept in the data directory, when there is one) and state: `idle` until something runs one). Error bodies are `{ "error": … }`.
-  `GET /v1/line-order` and `POST /v1/line-order` (below; the only request with a body), `GET /v1/folder-search`, `GET /v1/worktrees`, `GET /v1/git-state`, `GET /v1/code-search`, `GET /v1/sessions-usage`, `GET /v1/claude-sessions`, `GET /v1/chat-search` and `GET /v1/log-patterns` are real work moved from the app (below). A key of an answer may be a list of objects, written as one
+  `GET /v1/line-order` and `POST /v1/line-order` (below), `POST /v1/runs` and `GET /v1/runs` (D5, below; with line order the only requests with a body), `GET /v1/folder-search`, `GET /v1/worktrees`, `GET /v1/git-state`, `GET /v1/code-search`, `GET /v1/sessions-usage`, `GET /v1/claude-sessions`, `GET /v1/chat-search` and `GET /v1/log-patterns` are real work moved from the app (below). A key of an answer may be a list of objects, written as one
   example (`[{ "path": "string" }]`), and `query` names the query-string keys.
   `rpc-v1.json` is generated from `apps/kesherd/spec/` (below, "Adding an endpoint").
 - **TypeScript types**: `packages/shared/src/kesherd-rpc.ts`, generated from the JSON by `tools/gen-kesherd-types.mjs`

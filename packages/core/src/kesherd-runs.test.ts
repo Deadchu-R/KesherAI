@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdir, mkdtemp, rm, truncate, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { KesherConfigSchema } from "./config.js";
+import { scanComputerInKesherd } from "./kesherd-runs.js";
+import { scanComputer } from "./model-scan.js";
+import type { KesherServices } from "./services.js";
+
+const TOKEN = "test-token-0123456789";
+
+/** Just the services a run needs. */
+function services(kesherd: Record<string, unknown>, modelFolders: Array<{ folder: string; source: string }> = []): Pick<KesherServices, "config" | "paths" | "kesherd"> {
+  const config = KesherConfigSchema.parse({ kesherd, modelFolders });
+  return { config, paths: { root: tmpdir() } } as unknown as Pick<KesherServices, "config" | "paths" | "kesherd">;
+}
+
+/** A model-sized (sparse) file. */
+async function model(path: string): Promise<void> {
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, "GGUF");
+  await truncate(path, 51 * 1024 * 1024);
+}
+
+test("a run in kesherd: nothing while it is off, and any answer it cannot use leaves the work to the app", async (t) => {
+  const real = globalThis.fetch;
+  const token = process.env.KESHERD_TOKEN;
+  process.env.KESHERD_TOKEN = TOKEN;
+  t.after(() => {
+    globalThis.fetch = real;
+    if (token === undefined) delete process.env.KESHERD_TOKEN;
+    else process.env.KESHERD_TOKEN = token;
+  });
+  const home = join(tmpdir(), "no-such-home");
+  const on = services({ enabled: true, url: "http://127.0.0.1:9" });
+  let answers: Array<[number, string]> = [];
+  let asked = 0;
+  globalThis.fetch = (async () => {
+    const [status, body] = answers[Math.min(asked++, answers.length - 1)]!;
+    return new Response(body, { status });
+  }) as typeof fetch;
+  assert.equal(await scanComputerInKesherd(services({ enabled: false }), home, {}), undefined);
+  assert.equal(asked, 0);
+  for (const bad of [[[429, "{}"]], [[200, "{}"]], [[200, '{"run":1}'], [200, '{"state":"failed","models":[]}']], [[200, '{"run":1}'], [404, "{}"]]] as Array<Array<[number, string]>>) {
+    answers = bad;
+    asked = 0;
+    assert.equal(await scanComputerInKesherd(on, home, {}), undefined, JSON.stringify(bad));
+  }
+  answers = [[200, '{"run":1}'], [200, '{"state":"running","models":[]}'], [200, '{"state":"done","models":[]}']];
+  asked = 0;
+  assert.deepEqual(await scanComputerInKesherd(on, home, {}), []);
+  assert.equal(asked, 3);
+});
+
+// The identity check against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it).
+test("the model scan: kesherd's run finds what the app's scan finds", { skip: !process.env.KESHERD_BIN }, async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "kesherd-runs "));
+  const server = createServer();
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as { port: number };
+  server.close();
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  const token = process.env.KESHERD_TOKEN;
+  process.env.KESHERD_TOKEN = TOKEN;
+  t.after(async () => {
+    child.kill();
+    if (token === undefined) delete process.env.KESHERD_TOKEN;
+    else process.env.KESHERD_TOKEN = token;
+    await rm(dir, { recursive: true, force: true });
+  });
+  const home = join(dir, "home");
+  const own = join(dir, "מודלים של המשתמש");
+  await model(join(home, ".lmstudio", "models", "org", "a.gguf"));
+  await model(join(home, ".cache", "huggingface", "hub", "models--Qwen--Q", "snapshots", "sha", "q.safetensors"));
+  await model(join(home, ".ollama", "models", "blobs", "sha256-1"));
+  const manifest = join(home, ".ollama", "models", "manifests", "registry.ollama.ai", "library", "llama", "3b");
+  await mkdir(dirname(manifest), { recursive: true });
+  await writeFile(manifest, JSON.stringify({ layers: [{ mediaType: "application/vnd.ollama.image.model", digest: "sha256:1" }] }));
+  await model(join(own, "b.gguf"));
+  await model(join(own, "mmproj-b.gguf"));
+  const s = services({ enabled: true, url: `http://127.0.0.1:${port}` }, [{ folder: own, source: "Folder" }]);
+  let found: Awaited<ReturnType<typeof scanComputerInKesherd>>;
+  for (let i = 0; i < 50 && !found; i++) {
+    found = await scanComputerInKesherd(s, home, {});
+    if (!found) await new Promise((done) => setTimeout(done, 100));
+  }
+  const expected = await scanComputer([{ folder: own, source: "Folder" }], home, {});
+  assert.equal(expected.length, 4);
+  assert.deepEqual(found, expected);
+});

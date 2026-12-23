@@ -165,6 +165,23 @@ function hfName(hub: string, path: string): string {
 }
 
 /**
+ * The folders {@link scanComputer} looks in: every known app's and the given ones, each path once.
+ *
+ * @param extra - Folders the user added.
+ * @param home - Home folder (for tests).
+ * @param env - Environment (for tests).
+ */
+export function computerFolders(extra: readonly ModelFolder[] = [], home = homedir(), env: NodeJS.ProcessEnv = process.env): ModelFolder[] {
+  const seen = new Set<string>();
+  return [...knownModelFolders(home, env), ...extra].filter((f) => {
+    const key = normalize(f.folder).toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
  * Scans every known app folder plus the given ones.
  *
  * @param extra - Folders the user added.
@@ -177,14 +194,7 @@ export async function scanComputer(
   home = homedir(),
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<Array<ModelFolder & { models: FoundModel[] }>> {
-  const seen = new Set<string>();
-  const folders = [...knownModelFolders(home, env), ...extra].filter((f) => {
-    const key = normalize(f.folder).toLowerCase();
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-  const results = await Promise.all(folders.map(async (f) => ({ ...f, models: await scanFolder(f) })));
+  const results = await Promise.all(computerFolders(extra, home, env).map(async (f) => ({ ...f, models: await scanFolder(f) })));
   return results.filter((r) => r.models.length > 0);
 }
 

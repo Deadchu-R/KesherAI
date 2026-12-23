@@ -1,0 +1,34 @@
+//! `GET /v1/runs?run=&wait=`: where a run stands, waiting up to `wait` seconds for its end ([`crate::runs`]).
+
+use std::time::Duration;
+
+use crate::json::Value;
+use crate::protocol::{error_body, Request};
+use crate::routing::{error_json, Endpoint, Reply};
+use crate::runs::{State, RUNS};
+
+pub(super) static ENDPOINT: Endpoint = Endpoint::get("/v1/runs", accept);
+
+/// The longest wait of one request, which holds one of the server's connections.
+const MAX_WAIT: u64 = 10;
+
+fn accept(req: &Request) -> Reply {
+    let Some(id) = req.query_value("run").and_then(|v| v.parse::<u64>().ok()) else {
+        return error_json(400, "run is the run's number");
+    };
+    let wait = req.query_value("wait").and_then(|v| v.parse::<u64>().ok()).unwrap_or(0).min(MAX_WAIT);
+    Reply::work(move |_| {
+        let Some(run) = RUNS.follow(id, Duration::from_secs(wait)) else { return (404, error_body("no such run")) };
+        let models = match &run.state {
+            State::Done(result) => (**result).clone(),
+            _ => Value::Arr(Vec::new()),
+        };
+        let answer = Value::Obj(vec![
+            ("run".into(), Value::number(run.id as f64)),
+            ("kind".into(), Value::text(run.kind)),
+            ("state".into(), Value::text(run.state.as_str())),
+            ("models".into(), models),
+        ]);
+        (200, answer.write())
+    })
+}

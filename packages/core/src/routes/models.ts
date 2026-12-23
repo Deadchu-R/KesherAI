@@ -8,6 +8,7 @@ import { PROVIDER_PRESETS, type ProviderConfig, withDeadline, LOCAL_ENGINE_TYPE,
 import { detectHardwareCached, estimatePerformance, listHubFiles } from "@kesher/downloads";
 import type { KesherServices } from "../services.js";
 import { scanComputer, scanFolder } from "../model-scan.js";
+import { scanComputerInKesherd } from "../kesherd-runs.js";
 import { forgetFoundModels } from "./engine.js";
 import { findMmproj } from "../llamacpp.js";
 import { isLocalRequest } from "../auth.js";
@@ -362,7 +363,7 @@ export async function modelRoutes(app: FastifyInstance, s: KesherServices): Prom
   app.post("/api/models/scan", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Scanning runs only on this computer." });
     const hw = await detectHardwareCached();
-    const results = await scanComputer(s.config.modelFolders);
+    const results = (await scanComputerInKesherd(s)) ?? (await scanComputer(s.config.modelFolders));
     return results.map((r) => ({
       folder: r.folder,
       source: r.source,
