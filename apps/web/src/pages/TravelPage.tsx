@@ -475,7 +475,7 @@ export function TravelPage() {
         <>
           {tab === "flights" && <FlightsTab key={seed} st={st} reload={load} init={pre?.tab === "flights" ? pre.flights : undefined} />}
           {tab === "full" && <Suspense fallback={null}><TravelFull key={seed} origin={st.origin} init={pre?.tab === "full" ? pre.full : undefined} /></Suspense>}
-          {tab === "places" && <Suspense fallback={null}><PlacesTab key={seed} /></Suspense>}
+          {tab === "places" && <Suspense fallback={null}><PlacesTab key={seed} initialText={pre?.tab === "places" ? pre.places.text : undefined} /></Suspense>}
           {tab === "stays" && <StaysTab key={seed} init={pre?.tab === "stays" ? pre.stays : undefined} />}
           {tab === "tours" && <ToursTab key={seed} init={pre?.tab === "tours" ? pre.tours : undefined} />}
           {tab === "link" && <LinkTab />}

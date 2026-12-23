@@ -16,7 +16,8 @@ export type TravelPrefill =
   | { tab: "flights"; flights: Partial<FlightsForm> }
   | { tab: "stays"; stays: Partial<StaysForm> }
   | { tab: "tours"; tours: Partial<ToursForm> }
-  | { tab: "full"; full: Partial<FullForm> };
+  | { tab: "full"; full: Partial<FullForm> }
+  | { tab: "places"; places: { text?: string } };
 
 /** The storage key of the hand-off. */
 export const PREFILL_KEY = "kesher.travel.prefill";
@@ -123,6 +124,11 @@ export function cleanPrefill(raw: unknown): TravelPrefill | undefined {
     return { tab: "flights", flights: defined({ from: airport(f.from), to: airport(f.to), depart: dayOrMonth(f.depart), back, flexible: typeof f.flexible === "boolean" ? f.flexible : undefined }) };
   }
   if (r.tab === "full") return prefillFull(form("full"));
+  if (r.tab === "places") {
+    // A shared caption is longer than a form field, so it has its own limit.
+    const shared = form("places").text;
+    return { tab: "places", places: typeof shared === "string" ? { text: shared.slice(0, 4000) } : {} };
+  }
   if (r.tab === "stays") {
     const s = form("stays");
     return prefillFromStays({ ...s, city: s.city, checkin: s.checkin, checkout: s.checkout, guests: s.guests, type: s.type, maxPrice: typeof s.maxPrice === "string" ? Number(s.maxPrice) : undefined });

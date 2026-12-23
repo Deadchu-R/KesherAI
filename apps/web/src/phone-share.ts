@@ -6,6 +6,8 @@ import { api } from "./api";
 import { createConversation, toast } from "./library";
 import { getLocale, he$ } from "./i18n";
 import { setOpening, uploadToConversation } from "./phone";
+import { offerSavePlace } from "./share-place";
+import { PREFILL_EVENT } from "./travel-prefill";
 import { isUnreachable, outboxAdd, outboxDone, outboxDue, type PhoneOutboxItem } from "@kesher/shared";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -67,6 +69,12 @@ export function startPhoneShare(): void {
       void plugin.remove({ path: pic.path }).catch(() => undefined);
       return;
     }
+    // A social or maps link, or a caption with a pin: "Save place" (Travel › Saved places), or a chat as before.
+    const open = () => {
+      location.hash = "#/travel";
+      dispatchEvent(new Event(PREFILL_EVENT));
+    };
+    if (!later && offerSavePlace(s, { ask: () => confirm(L("שמור מקום? (ביטול: צ'אט חדש)", "Save place? (Cancel: a new chat)")), store: sessionStorage, open })) return;
     const id = await createConversation({ kind: "chat" });
     if (!id) return;
     if (s.action === "talk") return setOpening(id, { voice: true });
