@@ -16,6 +16,7 @@
 //! - [`git_state`]: what the Changes panel reads from git (`/v1/git-state`), read-only.
 //! - [`line_order`]: the task inbox's line order (`/v1/line-order`), kept in the saved state.
 //! - [`pty`]: programs in pseudo-terminals (`/v1/pty`, only with `--allow-pty`).
+//! - [`log_patterns`]: the smart log reader's patterns of one file (`/v1/log-patterns`), read-only.
 //! - [`routing`]: which answer a request gets.
 //! - [`search`]: the text search in a folder (`/v1/folder-search`), the first work moved from the app's server.
 //! - [`chat_search`]: the ranking of the search across chats (`/v1/chat-search`), read-only; [`gzip`] reads its big files.
@@ -39,6 +40,7 @@ mod endpoints;
 pub mod git_state;
 pub mod launcher;
 pub mod line_order;
+pub mod log_patterns;
 pub mod protocol;
 pub mod providers;
 pub mod pty;

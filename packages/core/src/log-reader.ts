@@ -17,6 +17,7 @@ import { carriedTimes, parseLogAsync, type LogEntry, type LogLevel } from "./log
 import { groupPatterns, isSurging, PATTERN_LABELS, recentPerHour, SURGE_FACTOR, surgeRatio, templateMatches, type LogPattern, type PatternLabel } from "./log-patterns.js";
 import { DEFAULT_HITS, MAX_HITS, searchEntries, type LogQuery, type LogSearchResult } from "./log-search.js";
 import { findProjectLog } from "./unreal-log.js";
+import { askKesherdLogPatterns, type KesherdLogPatternsOptions } from "./kesherd-log-patterns.js";
 import { editorLogPath } from "./unity-compile.js";
 import { freshErrorPatterns, type LogAlertState } from "./log-alerts.js";
 
@@ -53,6 +54,8 @@ export interface LogText {
 
 /** One adapter. */
 export interface LogSource {
+  /** The log file itself, when the source is its text as it is (kesherd can then read it). */
+  file?: string;
   info: LogSourceInfo;
   /** A short key that changes when the content changes (size and time for a file), for the parse cache. */
   version: () => Promise<string>;
@@ -61,6 +64,8 @@ export interface LogSource {
 
 /** What the reader needs from the server (injected, so it can be tested). */
 export interface LogReaderDeps {
+  /** Whether and where kesherd runs; it then groups a log file's patterns (kesherd-log-patterns.ts). */
+  kesherd?: () => KesherdLogPatternsOptions | undefined;
   /** KesherAI's data folder. */
   root: string;
   /** The user's home folder (added files must be inside it). */
@@ -194,6 +199,7 @@ async function fileSource(info: Omit<LogSourceInfo, "size" | "modified">, file: 
   const st = await stat(file).catch(() => undefined);
   if (!st?.isFile() && !opts.always) return undefined;
   return {
+    file,
     info: { ...info, ...(st?.isFile() ? { size: st.size, modified: st.mtimeMs } : {}) },
     version: async () => {
       const s = await stat(file).catch(() => undefined);
@@ -379,7 +385,7 @@ export class LogReader {
     const usageFile = (await readdir(usageDir).catch(() => [] as string[])).filter((f) => /^usage-\d{4}-\d{2}-\d{2}\.jsonl$/.test(f)).sort().at(-1);
     if (usageFile) {
       const s = await fileSource({ id: "usage", name: "Usage log", nameHe: "יומן השימוש", group: "kesher" }, join(usageDir, usageFile));
-      if (s) out.push({ ...s, read: async () => {
+      if (s) out.push({ ...s, file: undefined, read: async () => {
         const t = await s.read();
         return t && { ...t, text: usageLines(t.text).join("\n") };
       } });
@@ -506,15 +512,7 @@ export class LogReader {
    * @param opts.look - Remember these patterns as seen (default true).
    */
   async patterns(id: string, opts: { levels?: readonly LogLevel[]; since?: number; look?: boolean } = {}): Promise<{ source: LogSourceInfo; patterns: LogPattern[]; total: number; readTruncated: boolean }> {
-    const { source, entries, truncated } = await this.entries(id);
-    let list = entries;
-    let times = carriedTimes(entries);
-    if (opts.levels?.length || opts.since !== undefined) {
-      const keep = entries.map((e, i) => (!opts.levels?.length || opts.levels.includes(e.level)) && (opts.since === undefined || (times[i] ?? -1) >= opts.since));
-      list = entries.filter((_, i) => keep[i]);
-      times = times.filter((_, i) => keep[i]);
-    }
-    const patterns = groupPatterns(id, list, times);
+    const { source, patterns, total, truncated } = await this.group(id, opts);
     const store = await this.load();
     const labels = store.labels.filter((l) => l.source === id);
     const seen = store.seen[id];
@@ -537,7 +535,26 @@ export class LogReader {
       store.seen[id] = [...new Set([...(seen ?? []), ...patterns.map((p) => p.id)])].slice(-SEEN_MAX);
       void this.save();
     }
-    return { source, patterns, total: list.length, readTruncated: truncated };
+    return { source, patterns, total, readTruncated: truncated };
+  }
+
+  /** A source's patterns before the labels: from kesherd for a plain log file when it can, else grouped here. */
+  private async group(id: string, opts: { levels?: readonly LogLevel[]; since?: number }): Promise<{ source: LogSourceInfo; patterns: LogPattern[]; total: number; truncated: boolean }> {
+    const s = await this.source(id);
+    const kesherd = this.deps.kesherd?.();
+    if (kesherd && s.file) {
+      const fast = await askKesherdLogPatterns({ file: s.file, source: id, levels: opts.levels, since: opts.since }, kesherd);
+      if (fast) return { source: s.info, ...fast };
+    }
+    const { source, entries, truncated } = await this.entries(id);
+    let list = entries;
+    let times = carriedTimes(entries);
+    if (opts.levels?.length || opts.since !== undefined) {
+      const keep = entries.map((e, i) => (!opts.levels?.length || opts.levels.includes(e.level)) && (opts.since === undefined || (times[i] ?? -1) >= opts.since));
+      list = entries.filter((_, i) => keep[i]);
+      times = times.filter((_, i) => keep[i]);
+    }
+    return { source, patterns: groupPatterns(id, list, times), total: list.length, truncated };
   }
 
   /**

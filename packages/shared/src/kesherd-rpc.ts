@@ -163,6 +163,28 @@ export interface KesherdClaudeSessions {
   sessions: Array<{ project: string; name: string; title: string; cwd: string; size: number; mtime: number }>;
 }
 
+/** The query string of `GET /v1/log-patterns`. */
+export interface KesherdLogPatternsQuery {
+  file: string;
+  source: string;
+  levels: string;
+  since: number;
+}
+
+/**
+ * `GET /v1/log-patterns`. The smart log reader's patterns of one log file (file, a full path; its last 16 MB), grouped
+ * as the app groups them; read-only, a link is not followed. source is the log's id (part of each pattern's id),
+ * levels is error, warning, info or debug with commas (all when empty), since is a time in ms. total is the lines that
+ * passed the filters. Per pattern: cat is empty when it has none, first, last and sliceMs are 0 and trend is empty
+ * without times, trend and lines are numbers with commas. 503 after 10 s, or for a line it cannot read the way the app
+ * would (a time without a zone, a JSON line without a message).
+ */
+export interface KesherdLogPatterns {
+  total: number;
+  truncated: boolean;
+  patterns: Array<{ id: string; template: string; level: string; cat: string; count: number; first: number; last: number; sliceMs: number; rising: boolean; sample: string; sampleLine: number; trend: string; lines: string }>;
+}
+
 /** The query string of `GET /v1/chat-search`. */
 export interface KesherdChatSearchQuery {
   dir: string;
@@ -313,6 +335,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "code-search", method: "GET", path: "/v1/code-search", query: { root: "string", pattern: "string", glob: "string", prefix: "string", limit: "number" }, response: { hits: [{ path: "string", line: "number", text: "string" }] } },
   { id: "sessions-usage", method: "GET", path: "/v1/sessions-usage", query: { dir: "string", since: "number" }, response: { capped: "boolean", sessions: [{ project: "string", tokens: "number", cacheRead: "number", entrypoint: "string", cwd: "string" }] } },
   { id: "claude-sessions", method: "GET", path: "/v1/claude-sessions", query: { dir: "string", limit: "number" }, response: { sessions: [{ project: "string", name: "string", title: "string", cwd: "string", size: "number", mtime: "number" }] } },
+  { id: "log-patterns", method: "GET", path: "/v1/log-patterns", query: { file: "string", source: "string", levels: "string", since: "number" }, response: { total: "number", truncated: "boolean", patterns: [{ id: "string", template: "string", level: "string", cat: "string", count: "number", first: "number", last: "number", sliceMs: "number", rising: "boolean", sample: "string", sampleLine: "number", trend: "string", lines: "string" }] } },
   { id: "chat-search", method: "GET", path: "/v1/chat-search", query: { dir: "string", q: "string", skip: "string", limit: "number" }, response: { chats: "number", hits: [{ id: "string", seq: "number", role: "string", score: "number", text: "string", guest: "string" }] } },
   { id: "line-order", method: "GET", path: "/v1/line-order", response: { order: [{ id: "string" }] } },
   { id: "line-order-save", method: "POST", path: "/v1/line-order", response: { order: [{ id: "string" }] } },
@@ -417,6 +440,16 @@ export function isKesherdSessionsUsage(v: unknown): v is KesherdSessionsUsage {
  */
 export function isKesherdClaudeSessions(v: unknown): v is KesherdClaudeSessions {
   return hasShape(v, { sessions: [{ project: "string", name: "string", title: "string", cwd: "string", size: "number", mtime: "number" }] });
+}
+
+/**
+ * Whether a parsed `GET /v1/log-patterns` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdLogPatterns(v: unknown): v is KesherdLogPatterns {
+  return hasShape(v, { total: "number", truncated: "boolean", patterns: [{ id: "string", template: "string", level: "string", cat: "string", count: "number", first: "number", last: "number", sliceMs: "number", rising: "boolean", sample: "string", sampleLine: "number", trend: "string", lines: "string" }] });
 }
 
 /**

@@ -7,6 +7,7 @@ import { modelTurnFor } from "../model-turn.js";
 import { findGameProjects } from "../game-projects.js";
 import { gameBlockedMessage } from "../game-signal.js";
 import { findIdes, openInIde } from "../ide.js";
+import { kesherdTarget } from "../kesherd-probe.js";
 import { LOG_ALERT_EVERY_MS, logAlertNote } from "../log-alerts.js";
 import { resolveLogFile } from "../log-open.js";
 import { LOG_LEVELS, type LogLevel } from "../log-parse.js";
@@ -60,6 +61,7 @@ export function logRoutes(app: FastifyInstance, s: KesherServices): void {
     engineLog: () => s.engine.status().log,
     comfyLog: () => s.comfy.status().log,
     sdLogFile: () => s.sd.logFile,
+    kesherd: () => (s.config.kesherd?.enabled === true ? { enabled: true, target: kesherdTarget(s.config.kesherd, process.env), ...(s.kesherd ? { link: s.kesherd } : {}) } : undefined),
     unrealProjects: async () => (await findGameProjects({ ...(s.unreal.projectFile ? { unrealFile: s.unreal.projectFile } : {}) })).filter((p) => p.kind === "unreal"),
   });
 

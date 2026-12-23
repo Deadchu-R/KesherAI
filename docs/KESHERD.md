@@ -7,14 +7,14 @@ interface stays web/React (plan: docs/research/r-20261219-66.md). This is the fi
 - **The RPC v1 contract**: `apps/kesherd/rpc-v1.json`. The endpoints: `GET /v1/health`, `GET /v1/version`,
   `GET /v1/events` (server-sent events: one `hello`, then a `heartbeat` every 15 s), `GET /v1/socket` (the same on a WebSocket, both ways; below) and `GET /v1/status` (`uptimeSecs`,
   the launcher's `restarts` (the total kept in the data directory, when there is one) and state: `idle` until something runs one). Error bodies are `{ "error": … }`.
-  `GET /v1/line-order` and `POST /v1/line-order` (below; the only request with a body), `GET /v1/folder-search`, `GET /v1/worktrees`, `GET /v1/git-state`, `GET /v1/code-search`, `GET /v1/sessions-usage`, `GET /v1/claude-sessions` and `GET /v1/chat-search` are real work moved from the app (below). A key of an answer may be a list of objects, written as one
+  `GET /v1/line-order` and `POST /v1/line-order` (below; the only request with a body), `GET /v1/folder-search`, `GET /v1/worktrees`, `GET /v1/git-state`, `GET /v1/code-search`, `GET /v1/sessions-usage`, `GET /v1/claude-sessions`, `GET /v1/chat-search` and `GET /v1/log-patterns` are real work moved from the app (below). A key of an answer may be a list of objects, written as one
   example (`[{ "path": "string" }]`), and `query` names the query-string keys.
   `rpc-v1.json` is generated from `apps/kesherd/spec/` (below, "Adding an endpoint").
 - **TypeScript types**: `packages/shared/src/kesherd-rpc.ts`, generated from the JSON by `tools/gen-kesherd-types.mjs`
   (`pnpm kesherd-types`, which writes both; never edit either by hand). CI's lint job runs it with `--check`, and `kesherd-rpc.test.ts`
   compares the two as well. An endpoint's interface is `Kesherd<Id>` unless the endpoint names a `type`.
 - **The daemon**: `apps/kesherd`, a Rust workspace (std, and five crates.io dependencies: `rusqlite`, see Saved state, ripgrep's three for the code search, and `portable-pty` for the terminals):
-  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `endpoints` (one module per endpoint), `server`, `launcher`, `state`, `line_order`, `websocket`, `search`, `code_search`, `worktrees`, `git_state`, `sessions_usage`, `claude_sessions`, `chat_search`, `gzip`, `pty`) and `crates/kesherd` (the
+  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `endpoints` (one module per endpoint), `server`, `launcher`, `state`, `line_order`, `websocket`, `search`, `code_search`, `worktrees`, `git_state`, `sessions_usage`, `claude_sessions`, `chat_search`, `log_patterns`, `gzip`, `pty`) and `crates/kesherd` (the
   binary, only `main`). Hand-written HTTP/1.1, one request per connection, at most 32 connections at once.
 - **The watchdog launcher**: `kesher-core::launcher`. `supervise` runs one child, restarts it after an
   error exit with a doubling pause (1 s up to 60 s, back to 1 s after a run of 60 s+), and stops after more than 5
@@ -204,6 +204,39 @@ guessed one, the user's tap, urgent, the dispatcher's rank, the oldest, then the
   0.08 and 0.43 ms in TypeScript, against 5.3, 3.6 and 5.5 ms to ask kesherd (6, 4.5 and 10 ms when the line changed and
   is saved). It was moved as groundwork for the tasks living in kesherd, not for speed.
 
+## Work moved into kesherd: the log reader's patterns (`/v1/log-patterns`)
+The Logs page's patterns, "summarize the errors", a pattern's lines and labels, and the new-errors alert
+(`LogReader.patterns`). The TypeScript parses the log a slice at a time, but masks and groups every line in one go.
+- **Who does it:** `askKesherdLogPatterns` (`packages/core/src/kesherd-log-patterns.ts`) asks kesherd when
+  `kesherd.enabled` is on and the source is a plain file (main log, faults, engines, Unreal, Unity, added files);
+  otherwise, or when kesherd is not running, older, over 11 s or answers oddly, `log-reader.ts` does it as before.
+  The inbox, self-work, usage and in-memory logs, the search and the merged view stay in TypeScript. Labels, "new"
+  and "surging" are added in TypeScript.
+- **What it saves:** measured on Linux (23.12, 4 CPUs, generated `main.log`; median of 5: time of one patterns call on a
+  fresh reader, and the longest stall of the event loop): 1 MB, 138 ms (107 ms stall) against 116 ms (20 ms); 4 MB,
+  251 ms (184 ms) against 280 ms (27 ms); 16 MB (the most read), 1350 ms (893 ms) against 837-1222 ms (16-36 ms). The
+  time itself varies with what else the computer does; the stall is what is saved.
+- **The same rules in Rust** (`kesher-core::log_patterns`): `parseLog`, `maskMessage` and `groupPatterns`, with
+  JavaScript's regular expressions written out by hand (no new dependency). Change both sides together. Random logs
+  (50,000 runs, mixed line kinds, emoji, odd spaces) gave identical results. Both CIs check one fixture
+  (`crates/kesher-core/tests/fixtures/log-patterns.*`): `cargo test` that kesherd answers it, `kesherd-log-patterns.test.ts`
+  that the TypeScript makes the same of the log.
+- **Left to the TypeScript** (kesherd answers 503): a time without a zone (only JavaScript knows the computer's), a
+  JSON line without a `message` (or the like) or with a time kesherd does not read, a cut through an emoji, a link,
+  and over 10 s. A log with even one such line is read by the TypeScript.
+- **Read-only:** it answers patterns, sample lines and line numbers of the file it is given.
+
+### Other work measured on the event loop (23.12, same machine; not moved)
+Time and the longest stall of the event loop:
+- The agent's `code_map` / `find_symbol` (`code-intel.ts`): 5000 files, 2.6-2.9 s (165 ms stall), warm no faster,
+  because the cache's word budget is too small for them; this repository, 2.7 s (85 ms); 500 files, 0.4 s (15 ms).
+  The next candidate: it takes much of the loop's time, though no single stall is long.
+- Knowledge search by words (`knowledge.ts`): 11 MB of text, 0.5 s (5 ms); 64 MB, 3.6 s (35-70 ms). It reads a file at
+  a time, so the app stays responsive.
+- The history's JSON store (`history-db.ts`): first load of 3000 items, 1.4 s (5 ms); a search then, 1 ms.
+- A log search on parsed entries: 16 MB, 52 ms (51 ms).
+
+
 ## The WebSocket (`/v1/socket`)
 For messages both ways; `/v1/events` stays as it is. Nothing in the app uses it yet. By hand in std
 (`kesher-core::websocket`), no new dependency.
@@ -322,7 +355,7 @@ x64, into `apps/desktop/kesherd/`, and `extraResources` in `apps/desktop/package
    "Queue" lines stay in memory on purpose: a restart empties them, so nothing starts without a fresh tap.
 2. A check on a real installer: `resources/kesherd/` is there and the setting starts it (Windows and Linux), and on Windows an update
    goes through while a leftover `kesherd.exe` runs.
-3. Moving more work into kesherd one area at a time (done: the folder search, the worktree list, the agent's code search, the Changes panel's git state, the Claude sessions' usage, the list of Claude Code sessions, the search across chats and the task inbox's line order; then the server, the agent, the engines, tasks, storage, hub links).
+3. Moving more work into kesherd one area at a time (done: the folder search, the worktree list, the agent's code search, the Changes panel's git state, the Claude sessions' usage, the list of Claude Code sessions, the search across chats, the task inbox's line order and the log reader's patterns; then the server, the agent, the engines, tasks, storage, hub links).
 
 ### The split (23.12)
 165 items, about 706 agent-hours (Claude 497, GhostCLI and Codex 209); 10 of them (37 h) wait for a new crate. Hours are rough. S and M are the board's size marks.
