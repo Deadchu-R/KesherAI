@@ -27,6 +27,7 @@ pub mod auth;
 pub mod claude_sessions;
 pub mod code_search;
 pub mod config;
+pub mod context_budget;
 pub mod git_state;
 pub mod launcher;
 pub mod protocol;
