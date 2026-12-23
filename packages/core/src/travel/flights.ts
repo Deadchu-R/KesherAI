@@ -71,6 +71,20 @@ export interface FlightPrices {
    * what the date grid is made of. Absent when the source cannot give them.
    */
   pairs?(q: MonthQuery, signal?: AbortSignal): Promise<Fare[]>;
+  /** The cheapest fare to each destination from one origin ("anywhere"). Absent when the source cannot give it. */
+  anywhere?(q: { from: string; month?: string; currency: string }, signal?: AbortSignal): Promise<AnywhereCity[]>;
+}
+
+/** The cheapest known one-way fare to one destination city. */
+export interface AnywhereCity {
+  /** IATA city code (the airport code when the source gives no city). */
+  city: string;
+  airport: string;
+  date: string;
+  price: number;
+  airline: string;
+  transfers: number;
+  url?: string;
 }
 
 /** A 429: when to ask again. */
@@ -175,15 +189,18 @@ export function parseTravelpayoutsFare(raw: unknown): Fare | undefined {
 export function travelpayouts(o: { token: string; http: HttpFetch; now?: () => number }): FlightPrices {
   const now = o.now ?? Date.now;
   /** One `prices_for_dates` request: the fares as the API gives them (cheapest first). */
-  const fares = async (q: MonthQuery, signal?: AbortSignal): Promise<Fare[]> => {
-    const p = new URLSearchParams({ origin: q.from, destination: q.to, departure_at: q.month, ...(q.returnMonth ? { return_at: q.returnMonth } : {}), one_way: q.returnMonth ? "false" : "true", direct: "false", sorting: "price", limit: "1000", page: "1", currency: q.currency.toLowerCase() });
+  const rows = async (p: URLSearchParams, signal?: AbortSignal): Promise<unknown[]> => {
     const res = await o.http(`${TRAVELPAYOUTS_URL}?${p.toString()}`, { headers: { "X-Access-Token": o.token, Accept: "application/json" }, signal: timeoutSignal(signal) });
     if (res.status === 429) throw new RateLimitedError(retryAfterMs(res.headers?.get("retry-after"), now()));
     if (res.status === 401 || res.status === 403) throw new TravelError("http", "Travelpayouts refused the token (check it in Settings › Travel).");
     if (!res.ok) throw new TravelError("http", `Travelpayouts: HTTP ${res.status}.`);
     const body = obj(await res.json().catch(() => ({})));
     if (body.success === false) throw new TravelError("http", `Travelpayouts: ${str(body.error).slice(0, 160) || "the search failed"}.`);
-    return arr(body.data).map(parseTravelpayoutsFare).filter((f): f is Fare => !!f);
+    return arr(body.data);
+  };
+  const fares = async (q: MonthQuery, signal?: AbortSignal): Promise<Fare[]> => {
+    const p = new URLSearchParams({ origin: q.from, destination: q.to, departure_at: q.month, ...(q.returnMonth ? { return_at: q.returnMonth } : {}), one_way: q.returnMonth ? "false" : "true", direct: "false", sorting: "price", limit: "1000", page: "1", currency: q.currency.toLowerCase() });
+    return (await rows(p, signal)).map(parseTravelpayoutsFare).filter((f): f is Fare => !!f);
   };
   return {
     label: "Travelpayouts",
@@ -191,7 +208,48 @@ export function travelpayouts(o: { token: string; http: HttpFetch; now?: () => n
       return bestPerDay(await fares(q, signal));
     },
     pairs: fares,
+    async anywhere(q, signal) {
+      // Origin only with `unique=true`: the API's documented "only origin specified" switch. Not checked with a real
+      // token (RESEARCH_LOG 2026-12-23), so the answer is read defensively and de-duplicated here too.
+      const p = new URLSearchParams({ origin: q.from, ...(q.month ? { departure_at: q.month } : {}), unique: "true", one_way: "true", direct: "false", sorting: "price", limit: "100", page: "1", currency: q.currency.toLowerCase() });
+      return cheapestPerCity(await rows(p, signal), q.from);
+    },
   };
+}
+
+/**
+ * One row per destination city, cheapest first, from raw `prices_for_dates` entries of an origin-only search.
+ *
+ * @param raw - The entries.
+ * @param from - The origin, which is never a destination.
+ * @returns The cities (entries without a price, a day or a three-letter destination are dropped).
+ */
+export function cheapestPerCity(raw: readonly unknown[], from: string): AnywhereCity[] {
+  const best = new Map<string, AnywhereCity>();
+  for (const entry of raw) {
+    const f = parseTravelpayoutsFare(entry);
+    if (!f) continue;
+    const city = (str(obj(entry).destination) || f.destination).toUpperCase();
+    if (!/^[A-Z]{3}$/.test(city) || city === from) continue;
+    const had = best.get(city);
+    if (had && had.price <= f.price) continue;
+    best.set(city, { city, airport: f.destination, date: f.date, price: f.price, airline: f.airline, transfers: f.transfers, ...(f.url ? { url: f.url } : {}) });
+  }
+  return [...best.values()].sort((a, b) => a.price - b.price);
+}
+
+/** What an "anywhere" search gives, as the surface renders it. Prices are in USD. */
+export interface AnywhereResult {
+  anywhere: true;
+  from: string;
+  month?: string;
+  currency: "USD";
+  second?: { currency: string; rate: number; date: string; stale: boolean } | null;
+  cities: AnywhereCity[];
+  /** When the prices were fetched, ms. */
+  fetchedAt: number;
+  stale: boolean;
+  source: string;
 }
 
 /** How long cached month prices are used without asking again. */
@@ -478,6 +536,48 @@ export class FlightPricesService {
     if (this.pairCache.size >= 40) this.pairCache.delete(this.pairCache.keys().next().value as string);
     this.pairCache.set(key, { at: Date.now(), fares });
     return fares;
+  }
+
+  private readonly anywhereCache = new Map<string, { at: number; cities: AnywhereCity[] }>();
+
+  /**
+   * The cheapest destinations from an origin, kept for an hour; an older answer is served while the source asks to wait.
+   *
+   * @param q - The origin, optionally a departure month "YYYY-MM" and a second currency.
+   * @param signal - Stops the request.
+   * @returns The cities, cheapest first (none when the source has no prices).
+   * @throws TravelError "no-key" without a token; the source's errors.
+   */
+  async anywhere(q: { from: string; month?: string; currency2?: string }, signal?: AbortSignal): Promise<AnywhereResult> {
+    const src = this.source();
+    if (!src) throw new TravelError("no-key", "No Travelpayouts token is set.");
+    if (!src.anywhere) throw new TravelError("unsupported", "This price source cannot search anywhere.");
+    const key = `${q.from}|${q.month ?? ""}`;
+    let hit = this.anywhereCache.get(key);
+    let stale = false;
+    if (!hit || Date.now() - hit.at >= FLIGHTS_TTL_MS) {
+      try {
+        const cities = await src.anywhere({ from: q.from, ...(q.month ? { month: q.month } : {}), currency: "USD" }, signal);
+        hit = { at: Date.now(), cities };
+        if (this.anywhereCache.size >= 40) this.anywhereCache.delete(this.anywhereCache.keys().next().value as string);
+        this.anywhereCache.set(key, hit);
+      } catch (e) {
+        if (!hit || !(e instanceof RateLimitedError)) throw e;
+        stale = true;
+      }
+    }
+    const rate = q.currency2 && q.currency2 !== "USD" ? await this.rates.usdTo(q.currency2).catch(() => undefined) : undefined;
+    return {
+      anywhere: true,
+      from: q.from,
+      ...(q.month ? { month: q.month } : {}),
+      currency: "USD",
+      ...(q.currency2 && q.currency2 !== "USD" ? { second: rate ? { currency: q.currency2, ...rate } : null } : {}),
+      cities: hit.cities,
+      fetchedAt: hit.at,
+      stale,
+      source: "Travelpayouts (Aviasales data: prices people found in the last 48 h; the airline's site has the real price)",
+    };
   }
 
   /**

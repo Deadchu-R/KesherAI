@@ -1,7 +1,7 @@
 import type { SavedItem, SavedTravel } from "./saved.js";
 import type { AgentTool } from "@kesher/agent";
 import type { AskJson } from "../tool-router.js";
-import type { Fare, FlightPricesQuery, FlightPricesResult, FlightPricesService } from "./flights.js";
+import type { AnywhereResult, Fare, FlightPricesQuery, FlightPricesResult, FlightPricesService } from "./flights.js";
 import { buildGrid, gridAxes, type FlightGrid, type GridEntry } from "./flight-grid.js";
 import { FLIGHT_SITES, flightRowsText, flightSiteLinks, mergeFlightRows, rowFromOffer, type FlightRow, type FlightRowsResult, type FlightSiteSearch, type FlightSource } from "./flight-sites.js";
 import { flightsText, staysText } from "./format.js";
@@ -100,13 +100,46 @@ const CODE = /^[A-Z]{2,3}$/;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /**
- * Checks and cleans a `flight_prices` input.
+ * Checks the input of an "anywhere" search (`flight_prices` without `to`).
  *
- * @param raw - What the model gave.
+ * @param raw - What was given.
  * @param origin - The default departure airport.
  * @param now - The time, ms.
  * @returns The query.
- * @throws TravelError "bad-input" with what to fix.
+ * @throws TravelError "bad-input".
+ */
+export function cleanAnywhereQuery(raw: Record<string, unknown>, origin: string, now: number = Date.now()): { from: string; month?: string; currency2: string } {
+  const from = String(raw.from || origin).trim().toUpperCase();
+  if (!CODE.test(from)) throw new TravelError("bad-input", "from must be a 2-3 letter IATA city or airport code (e.g. TLV).");
+  const c = String(raw.currency2 ?? "ILS").trim().toUpperCase();
+  const currency2 = /^[A-Z]{3}$/.test(c) ? c : "ILS";
+  const month = String(raw.month || raw.depart || "").trim().slice(0, 7);
+  if (!month) return { from, currency2 };
+  if (!MONTH.test(month)) throw new TravelError("bad-input", "month must be YYYY-MM.");
+  const d = new Date(now);
+  if (month < `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`) throw new TravelError("bad-input", `${month} is in the past.`);
+  return { from, month, currency2 };
+}
+
+/** @returns The summary of an "anywhere" search the model reads. */
+export function anywhereText(r: AnywhereResult): string {
+  const from = `${r.from}${r.month ? `, ${r.month}` : ""}`;
+  if (!r.cities.length) return `No destinations with a price were found from ${from}. The data are fares people searched lately: try without a month, another month or a nearby airport.`;
+  const lines = [`Cheapest one-way destinations from ${from} (USD; fetched ${new Date(r.fetchedAt).toISOString().slice(0, 16)}Z):`];
+  r.cities.slice(0, 15).forEach((c, i) => lines.push(`${i + 1}. ${c.city}: $${Math.round(c.price)} on ${c.date}${c.transfers ? `, ${c.transfers} stop(s)` : ", direct"}`));
+  if (r.stale) lines.push("These prices are over an hour old (Travelpayouts asked to wait).");
+  lines.push("Prices are a guide (fares found in the last 48 h); the airline's site has the real price. You only search: never book or pay.");
+  return lines.join("\n");
+}
+
+/**
+ * Checks and cleans the input of `flight_prices`.
+ *
+ * @param raw - What was given.
+ * @param origin - The default departure airport.
+ * @param now - The time, ms.
+ * @returns The query.
+ * @throws TravelError "bad-input".
  */
 export function cleanFlightPricesQuery(raw: Record<string, unknown>, origin: string, now: number = Date.now()): FlightPricesQuery {
   const code = (v: unknown, what: string) => {
@@ -332,12 +365,12 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
           risk: "read",
           spec: {
             name: "flight_prices",
-            description: "USE THIS for \"when is it cheapest\", flexible dates, a whole month or a date grid (search only, no booking). Gives the month price calendar (cheapest price per departure day), and for a return trip the DATE GRID (rows = departure days, columns = return days, the cheapest round trip in each cell, from Travelpayouts), plus the cheapest ways to make the trip ranked: direct, one ticket with a connection, return ticket, two separate one-ways, and self-made connections through hub cities split by 0-3 days (separate tickets: always tell the user the risks). Give `month` (+ `return_month`) for a whole month, or `depart` + `return` (YYYY-MM-DD) for a grid of ± `spread_days` around those days. Prices in USD, plus shekels (ILS, the default) or currency2 beside them. Needs the free Travelpayouts key. The user sees the calendar and the grid, and moves between months in them by themselves. For flights on exact dates use travel_search_flights instead.",
+            description: "USE THIS for \"when is it cheapest\", flexible dates, a whole month or a date grid (search only, no booking). Gives the month price calendar (cheapest price per departure day), and for a return trip the DATE GRID (rows = departure days, columns = return days, the cheapest round trip in each cell, from Travelpayouts), plus the cheapest ways to make the trip ranked: direct, one ticket with a connection, return ticket, two separate one-ways, and self-made connections through hub cities split by 0-3 days (separate tickets: always tell the user the risks). Give `month` (+ `return_month`) for a whole month, or `depart` + `return` (YYYY-MM-DD) for a grid of ± `spread_days` around those days. Prices in USD, plus shekels (ILS, the default) or currency2 beside them. Needs the free Travelpayouts key. The user sees the calendar and the grid, and moves between months in them by themselves. Without `to` it answers \"anywhere\": the cheapest one-way destinations from `from` (in `month`, if given), a list of cities. For flights on exact dates use travel_search_flights instead.",
             inputSchema: {
               type: "object",
               properties: {
                 from: { type: "string", description: "Departure IATA city or airport code. Default: the user's home airport (TLV)." },
-                to: { type: "string", description: "Arrival IATA city or airport code (ROM, FCO)." },
+                to: { type: "string", description: "Arrival IATA city or airport code (ROM, FCO). Leave out for \"anywhere\"." },
                 month: { type: "string", description: "Departure month, YYYY-MM (not needed when `depart` is given)." },
                 return_month: { type: "string", description: "Return month, YYYY-MM; leave out for one way." },
                 depart: { type: "string", description: "Departure day, YYYY-MM-DD: with `return`, a date grid around these days." },
@@ -346,12 +379,16 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
                 currency2: { type: "string", description: "A second currency shown beside USD (ILS, EUR)." },
                 hubs: { type: "array", items: { type: "string" }, description: "Up to 3 hub city codes for self-transfer (e.g. ATH, IST, BUD)." },
               },
-              required: ["to"],
+              required: [],
             },
           },
           async run(input, ctx) {
             if (!flights.hasKey()) return { output: FLIGHT_PRICES_NO_KEY };
             try {
+              if (!input.to) {
+                const a = await flights.anywhere(cleanAnywhereQuery(input, origin()), ctx.signal);
+                return { output: anywhereText(a), surface: { kind: "flight-prices", data: a } };
+              }
               const r = await flights.search(cleanFlightPricesQuery(input, origin()), ctx.signal);
               return { output: flightPricesText(r), surface: { kind: "flight-prices", data: r } };
             } catch (e) {
