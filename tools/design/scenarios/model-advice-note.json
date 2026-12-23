@@ -1,0 +1,206 @@
+{
+ "group": "בוחר המודל · Model advice note",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "id": "ModelAdviceNote",
+   "title": "בוחר המודל כשנבחר מודל MoE מקומי (35B-A3B) וברשימה יש מודל צפוף 27B: שורת 💡 \"עדיף מודל צפוף\" עם שם המודל",
+   "titleEn": "The model menu with a local MoE model (35B-A3B) picked and a dense 27B in the list: a 💡 \"a dense model is better\" line naming it",
+   "route": "#/c/ma1",
+   "height": { "desktop": 800, "phone": 1100 },
+   "mocks": [
+    {
+     "url": "**/api/conversations/ma1",
+     "method": "GET",
+     "json": {
+      "id": "ma1",
+      "projectId": null,
+      "title": "סיכום קובץ",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.6-35B-A3B-Q4_K_M",
+      "mode": "ask",
+      "createdAt": { "$ago": "7m" },
+      "updatedAt": { "$ago": "1m" },
+      "messageCount": 2,
+      "session": {
+       "id": "ma1",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.6-35B-A3B-Q4_K_M",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       { "seq": 1, "at": { "$ago": "6m" }, "type": "user", "text": "תסכם לי את ה-README" },
+       { "seq": 2, "at": { "$ago": "5m" }, "type": "assistant", "turn": 1, "text": "הנה סיכום קצר של הקובץ." }
+      ]
+     }
+    },
+    { "url": "**/api/conversations/ma1/helpers", "json": { "runs": [], "agents": [] } },
+    { "url": "**/api/conversations/ma1/events*", "body": ": hi\n\n", "contentType": "text/event-stream" },
+    {
+     "url": "**/api/models",
+     "method": "GET",
+     "json": {
+      "models": [
+       { "id": "llamacpp/Qwen3.6-35B-A3B-Q4_K_M", "providerId": "llamacpp", "providerModelId": "Qwen3.6-35B-A3B-Q4_K_M", "name": "Qwen3.6-35B-A3B-Q4_K_M", "category": "chat", "location": "local" },
+       { "id": "llamacpp/Qwen3.8-27B-Q4_K_M", "providerId": "llamacpp", "providerModelId": "Qwen3.8-27B-Q4_K_M", "name": "Qwen3.8-27B-Q4_K_M", "category": "chat", "location": "local" },
+       { "id": "google/gemini-flash-latest", "providerId": "google", "providerModelId": "gemini-flash-latest", "name": "Gemini Flash (latest)", "category": "chat", "location": "cloud" }
+      ],
+      "errors": []
+     }
+    }
+   ],
+   "steps": [
+    { "local": { "key": "kesher-token", "value": "design" } },
+    { "wait": ".model-chip" },
+    { "click": ".model-chip" },
+    { "wait": ".model-advice-note" }
+   ],
+   "phoneSteps": [
+    { "local": { "key": "kesher-token", "value": "design" } },
+    { "wait": ".model-chip" },
+    { "click": ".model-chip", "force": true },
+    { "wait": ".model-advice-note" }
+   ]
+  },
+  {
+   "viewports": ["desktop", "phone"],
+   "locale": "en",
+   "id": "ModelAdviceNoteEn",
+   "title": "אותה שורה באנגלית: \"For agent work (tools, files) a dense model is better…\"",
+   "titleEn": "The same note in English: \"For agent work (tools, files) a dense model is better…\"",
+   "route": "#/c/ma2",
+   "height": { "desktop": 800, "phone": 1100 },
+   "mocks": [
+    {
+     "url": "**/api/conversations/ma2",
+     "method": "GET",
+     "json": {
+      "id": "ma2",
+      "projectId": null,
+      "title": "File summary",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.6-35B-A3B-Q4_K_M",
+      "mode": "ask",
+      "createdAt": { "$ago": "7m" },
+      "updatedAt": { "$ago": "1m" },
+      "messageCount": 2,
+      "session": {
+       "id": "ma2",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.6-35B-A3B-Q4_K_M",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       { "seq": 1, "at": { "$ago": "6m" }, "type": "user", "text": "Summarise the README" },
+       { "seq": 2, "at": { "$ago": "5m" }, "type": "assistant", "turn": 1, "text": "Here is a short summary of the file." }
+      ]
+     }
+    },
+    { "url": "**/api/conversations/ma2/helpers", "json": { "runs": [], "agents": [] } },
+    { "url": "**/api/conversations/ma2/events*", "body": ": hi\n\n", "contentType": "text/event-stream" },
+    {
+     "url": "**/api/models",
+     "method": "GET",
+     "json": {
+      "models": [
+       { "id": "llamacpp/Qwen3.6-35B-A3B-Q4_K_M", "providerId": "llamacpp", "providerModelId": "Qwen3.6-35B-A3B-Q4_K_M", "name": "Qwen3.6-35B-A3B-Q4_K_M", "category": "chat", "location": "local" },
+       { "id": "llamacpp/Qwen3.8-27B-Q4_K_M", "providerId": "llamacpp", "providerModelId": "Qwen3.8-27B-Q4_K_M", "name": "Qwen3.8-27B-Q4_K_M", "category": "chat", "location": "local" },
+       { "id": "google/gemini-flash-latest", "providerId": "google", "providerModelId": "gemini-flash-latest", "name": "Gemini Flash (latest)", "category": "chat", "location": "cloud" }
+      ],
+      "errors": []
+     }
+    }
+   ],
+   "steps": [
+    { "local": { "key": "kesher-token", "value": "design" } },
+    { "wait": ".model-chip" },
+    { "click": ".model-chip" },
+    { "wait": ".model-advice-note" }
+   ],
+   "phoneSteps": [
+    { "local": { "key": "kesher-token", "value": "design" } },
+    { "wait": ".model-chip" },
+    { "click": ".model-chip", "force": true },
+    { "wait": ".model-advice-note" }
+   ]
+  },
+  {
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "id": "ModelAdviceNoteNone",
+   "title": "בוחר המודל עם MoE אבל בלי מודל צפוף ברשימה: אין שורת הערה בכלל",
+   "titleEn": "The model menu with an MoE picked but no dense model in the list: no note at all",
+   "route": "#/c/ma3",
+   "height": { "desktop": 800, "phone": 1100 },
+   "mocks": [
+    {
+     "url": "**/api/conversations/ma3",
+     "method": "GET",
+     "json": {
+      "id": "ma3",
+      "projectId": null,
+      "title": "סיכום קובץ",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.6-35B-A3B-Q4_K_M",
+      "mode": "ask",
+      "createdAt": { "$ago": "7m" },
+      "updatedAt": { "$ago": "1m" },
+      "messageCount": 2,
+      "session": {
+       "id": "ma3",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.6-35B-A3B-Q4_K_M",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       { "seq": 1, "at": { "$ago": "6m" }, "type": "user", "text": "תסכם לי את ה-README" },
+       { "seq": 2, "at": { "$ago": "5m" }, "type": "assistant", "turn": 1, "text": "הנה סיכום קצר של הקובץ." }
+      ]
+     }
+    },
+    { "url": "**/api/conversations/ma3/helpers", "json": { "runs": [], "agents": [] } },
+    { "url": "**/api/conversations/ma3/events*", "body": ": hi\n\n", "contentType": "text/event-stream" },
+    {
+     "url": "**/api/models",
+     "method": "GET",
+     "json": {
+      "models": [
+       { "id": "llamacpp/Qwen3.6-35B-A3B-Q4_K_M", "providerId": "llamacpp", "providerModelId": "Qwen3.6-35B-A3B-Q4_K_M", "name": "Qwen3.6-35B-A3B-Q4_K_M", "category": "chat", "location": "local" },
+       { "id": "google/gemini-flash-latest", "providerId": "google", "providerModelId": "gemini-flash-latest", "name": "Gemini Flash (latest)", "category": "chat", "location": "cloud" }
+      ],
+      "errors": []
+     }
+    }
+   ],
+   "steps": [
+    { "local": { "key": "kesher-token", "value": "design" } },
+    { "wait": ".model-chip" },
+    { "click": ".model-chip" },
+    { "wait": ".model-pop" }
+   ],
+   "phoneSteps": [
+    { "local": { "key": "kesher-token", "value": "design" } },
+    { "wait": ".model-chip" },
+    { "click": ".model-chip", "force": true },
+    { "wait": ".model-pop" }
+   ]
+  }
+ ]
+}
