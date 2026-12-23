@@ -100,7 +100,7 @@ export function codeArgsFault(a) {
         return "risk must be low, normal or high.";
     return undefined;
 }
-/** Limits of the connector's line (the sealed answer must stay under the envelope cap: about 12 KB of plain text). */
+/** Limits of the connector's line (the sealed answer must stay under the envelope cap: about 12 KB). */
 export const CONNECTOR_LIMITS = {
     /** Tasks one `tasks` answer lists. */
     tasks: 30,
@@ -125,10 +125,14 @@ export const CONNECTOR_LIMITS = {
     maxAllowMinutes: 60,
     /** A row's title in a list. */
     titleChars: 120,
-    /** The plain answer, in characters, before it is sealed. */
-    answerChars: 10_000,
-    /** The words Claude reads with an answer (task lists, category times, the deadline): kept with their lines. */
-    textChars: 6000,
+    /**
+     * The most bytes of an answer's JSON before sealing, and of the bytes that are sealed (the envelope takes 16K base64url
+     * characters, about 12 KB). A bigger answer than `sealedBytes` is gzipped first (hub-crypto.ts `packConnectorAnswer`).
+     */
+    answerBytes: 40_000,
+    sealedBytes: 12_000,
+    /** The words Claude reads with an answer (task lists, category times, the deadline, a tool's JSON): kept with their lines. */
+    textChars: 24_000,
     /** How long the hub waits for the PC's answer to one try (a try that fails is made once more: see `retryBackoffMs`). */
     waitMs: 8_000,
     /** The pause before the hub's one retry of a try that got no answer, or a "busy:" answer (ms; shortened for short waits). */
@@ -271,10 +275,10 @@ function cleanDeadlinePlan(x) {
     if (!x || typeof x !== "object")
         return undefined;
     const p = x;
-    const lines = (v) => (Array.isArray(v) ? v.slice(0, 16) : []).flatMap((t) => {
+    const lines = (v) => (Array.isArray(v) ? v.slice(0, 40) : []).flatMap((t) => {
         const r = (t && typeof t === "object" ? t : {});
-        const he = str(r.he, 400);
-        const en = str(r.en, 400);
+        const he = str(r.he, 800);
+        const en = str(r.en, 800);
         return he && en ? [{ he, en }] : [];
     });
     const categories = (Array.isArray(p.categories) ? p.categories.slice(0, 30) : []).map((c) => str(c, 40)).filter(Boolean);
@@ -493,7 +497,24 @@ function cleanStep(x) {
     const tool = str(s.tool, 40).trim();
     if (!tool)
         return undefined;
-    return { tool, ...optStr("target", s.target, 120), at: num(s.at) ?? 0, ...(s.error === true ? { error: true } : {}) };
+    const f = s.fail && typeof s.fail === "object" ? s.fail : {};
+    const fail = /^[a-z][a-z-]{0,39}$/.test(String(f.side)) && /^[a-z][a-z0-9-]{0,39}$/.test(String(f.code)) ? { side: f.side, code: f.code } : undefined;
+    return { tool, ...optStr("target", s.target, 120), at: num(s.at) ?? 0, ...(s.error === true ? { error: true } : {}), ...optStr("reason", s.reason, 160), ...(fail ? { fail } : {}) };
+}
+/** A task's review from untrusted input: counts, paths and the diff (its lines kept), capped as the PC caps them. */
+function cleanReview(x) {
+    if (!x || typeof x !== "object")
+        return undefined;
+    const r = x;
+    const files = (Array.isArray(r.files) ? r.files.slice(0, 40) : []).flatMap((f) => {
+        if (!f || typeof f !== "object")
+            return [];
+        const v = f;
+        const path = str(v.path, 300);
+        return path ? [{ path, status: str(v.status, 20), added: num(v.added) ?? 0, removed: num(v.removed) ?? 0, binary: v.binary === true }] : [];
+    });
+    const diff = typeof r.diff === "string" ? r.diff.replace(/\p{Cc}/gu, (c) => (c === "\n" || c === "\t" ? c : " ")).slice(0, 6000) : "";
+    return { totalFiles: num(r.totalFiles) ?? files.length, added: num(r.added) ?? 0, removed: num(r.removed) ?? 0, files, ...(diff ? { diff } : {}), ...optStr("decision", r.decision, 40) };
 }
 /** A task row from untrusted input. */
 function cleanRow(x) {
@@ -613,7 +634,8 @@ export function parseConnectorAnswer(x) {
         const row = cleanRow({ ...t, title: str(t.title, 200) });
         if (row) {
             const steps = Array.isArray(t.stepLog) ? t.stepLog.slice(-CONNECTOR_LIMITS.steps).map(cleanStep).filter((s) => !!s) : [];
-            out.task = { ...row, title: str(t.title, 200).trim() || row.title, ...optStr("branch", t.branch, 200), ...optStr("result", t.result, 300), ...optStr("cause", t.cause, 160), ...optNum("startedAt", t.startedAt), ...optNum("endedAt", t.endedAt), stepLog: steps };
+            const review = cleanReview(t.review);
+            out.task = { ...row, title: str(t.title, 200).trim() || row.title, ...optStr("branch", t.branch, 200), ...optStr("result", t.result, 300), ...optStr("cause", t.cause, 160), ...optNum("startedAt", t.startedAt), ...optNum("endedAt", t.endedAt), ...optNum("tokens", t.tokens), ...optStr("lineReason", t.lineReason, 200), stepLog: steps, ...(review ? { review } : {}) };
         }
     }
     if (Array.isArray(a.quotas))
@@ -633,7 +655,7 @@ export function parseConnectorAnswer(x) {
     if (typeof a.canAnswer === "boolean")
         out.canAnswer = a.canAnswer;
     if (Array.isArray(a.categoryEta)) {
-        out.categoryEta = a.categoryEta.slice(0, 20).flatMap((c) => {
+        out.categoryEta = a.categoryEta.slice(0, 40).flatMap((c) => {
             if (!c || typeof c !== "object")
                 return [];
             const r = c;
@@ -679,37 +701,58 @@ export function parseConnectorAnswer(x) {
     return out;
 }
 /**
- * Makes an answer fit the sealed envelope: drops the oldest list rows and steps until its JSON is under
- * {@link CONNECTOR_LIMITS.answerChars}, and says how many rows were left out.
+ * Makes an answer fit its envelope, cutting the least needed parts first: the diff, old steps, changed-file rows, list
+ * rows beyond ten, the plan's assumptions, the category rows, then the rest of the lists, the plan and last the text.
+ * What was left out is said at the end of `text`; the text that was there stays.
  *
  * @param a - The answer.
- * @returns The same answer, small enough to seal.
+ * @param maxBytes - The most bytes of its JSON (UTF-8: Hebrew is two bytes a letter).
+ * @returns A copy that is small enough.
  */
-export function fitConnectorAnswer(a) {
-    const out = { ...a, ...(a.tasks ? { tasks: [...a.tasks] } : {}), ...(a.task ? { task: { ...a.task, stepLog: [...a.task.stepLog] } } : {}), ...(a.quotas ? { quotas: [...a.quotas] } : {}), ...(a.approvals ? { approvals: [...a.approvals] } : {}), ...(a.jobs ? { jobs: [...a.jobs] } : {}), ...(a.jobs ? { jobs: [...a.jobs] } : {}) };
-    let cut = 0;
-    const size = () => JSON.stringify(out).length;
+export function fitConnectorAnswer(a, maxBytes = CONNECTOR_LIMITS.answerBytes) {
+    const out = JSON.parse(JSON.stringify(a));
+    const enc = new TextEncoder();
     // Room for the "left out" note added below.
-    while (size() > CONNECTOR_LIMITS.answerChars - 60) {
-        if (out.tasks?.length) {
-            out.tasks.shift();
-            cut++;
+    const over = () => enc.encode(JSON.stringify(out)).length > maxBytes - 300;
+    const left = new Map();
+    const drop = (list, what, from, keep = 0) => {
+        while (over() && list && list.length > keep) {
+            if (from === "start")
+                list.shift();
+            else
+                list.pop();
+            left.set(what, (left.get(what) ?? 0) + 1);
         }
-        else if (out.task?.stepLog.length)
-            out.task.stepLog.shift();
-        else if (out.jobs?.length)
-            out.jobs.pop();
-        else if (out.approvals?.length)
-            out.approvals.pop();
-        else if (out.quotas?.length)
-            out.quotas.pop();
-        else if (out.agents?.length)
-            out.agents.pop();
+    };
+    const review = out.task?.review;
+    while (over() && review?.diff) {
+        if (review.diff.length > 400)
+            review.diff = `${review.diff.slice(0, review.diff.length >> 1)}\n... [cut]`;
         else
-            break;
+            delete review.diff;
     }
-    if (cut)
-        out.text = `${cut} older task(s) left out.`;
+    drop(out.task?.stepLog, "older step(s)", "start");
+    drop(review?.files, "changed file(s)", "end");
+    drop(out.tasks, "older task(s)", "start", 10);
+    drop(out.deadlinePlan?.assumptions, "plan assumption(s)", "end");
+    if (over() && out.categoryEta) {
+        left.set("category row(s)", out.categoryEta.length);
+        delete out.categoryEta;
+    }
+    drop(out.tasks, "older task(s)", "start");
+    drop(out.jobs, "older job(s)", "end");
+    // Approvals come oldest first: the oldest, which waited longest, stay.
+    drop(out.approvals, "newer approval card(s)", "end");
+    drop(out.quotas, "provider(s)", "end");
+    drop(out.agents, "agent(s)", "end");
+    if (over() && out.deadlinePlan) {
+        left.set("deadline plan", 1);
+        delete out.deadlinePlan;
+    }
+    while (over() && out.text && out.text.length > 200)
+        out.text = `${out.text.slice(0, Math.floor(out.text.length * 0.75))} ... [cut]`;
+    if (left.size)
+        out.text = [out.text, `Too long for one answer, left out: ${[...left].map(([what, n]) => `${n} ${what}`).join(", ")}.`].filter(Boolean).join("\n");
     return out;
 }
 /** The hub's task states that count as "open", "running" and "ended" for {@link ConnectorFilter}. */
@@ -728,14 +771,15 @@ export const CONNECTOR_FILTER_STATES = {
  */
 export function mapConnectorText(a, fn) {
     const row = (r) => ({ ...r, title: fn(r.title), ...(r.model ? { model: fn(r.model) } : {}) });
-    const step = (s) => ({ ...s, tool: fn(s.tool), ...(s.target ? { target: fn(s.target) } : {}) });
+    const step = (s) => ({ ...s, tool: fn(s.tool), ...(s.target ? { target: fn(s.target) } : {}), ...(s.reason ? { reason: fn(s.reason) } : {}) });
+    const review = (r) => ({ ...r, files: r.files.map((f) => ({ ...f, path: fn(f.path) })), ...(r.diff ? { diff: fn(r.diff) } : {}) });
     return {
         ...a,
         ...(a.text ? { text: fn(a.text) } : {}),
         ...(a.doc !== undefined ? { doc: fn(a.doc) } : {}),
         ...(a.tasks ? { tasks: a.tasks.map(row) } : {}),
         ...(a.task
-            ? { task: { ...row(a.task), ...(a.task.branch ? { branch: fn(a.task.branch) } : {}), ...(a.task.result ? { result: fn(a.task.result) } : {}), ...(a.task.cause ? { cause: fn(a.task.cause) } : {}), stepLog: a.task.stepLog.map(step) } }
+            ? { task: { ...row(a.task), ...(a.task.branch ? { branch: fn(a.task.branch) } : {}), ...(a.task.result ? { result: fn(a.task.result) } : {}), ...(a.task.cause ? { cause: fn(a.task.cause) } : {}), ...(a.task.lineReason ? { lineReason: fn(a.task.lineReason) } : {}), ...(a.task.review ? { review: review(a.task.review) } : {}), stepLog: a.task.stepLog.map(step) } }
             : {}),
         ...(a.quotas ? { quotas: a.quotas.map((q) => ({ ...q, name: fn(q.name), ...(q.model ? { model: fn(q.model) } : {}), ...(q.health ? { health: { ...q.health, model: fn(q.health.model) } } : {}), ...(q.movedTo ? { movedTo: q.movedTo.map((m) => ({ ...m, name: fn(m.name) })) } : {}) })) } : {}),
         ...(a.approvals ? { approvals: a.approvals.map((x) => ({ ...x, title: fn(x.title), tool: fn(x.tool), preview: fn(x.preview), reason: fn(x.reason), ...(x.who ? { who: fn(x.who) } : {}) })) } : {}),
