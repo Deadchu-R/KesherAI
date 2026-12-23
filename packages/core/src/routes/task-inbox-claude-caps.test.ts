@@ -10,7 +10,7 @@ import type { KesherServices } from "../services.js";
 async function setup() {
   const config = KesherConfigSchema.parse({});
   let saved = 0;
-  const inbox = { state: async () => ({ tasks: [] }), start: () => undefined, stopAll: async () => undefined, pumpOpencode: async () => undefined, pumpGhostcli: async () => undefined } as unknown as TaskInbox;
+  const inbox = { state: async () => ({ tasks: [] }), start: () => undefined, stopAll: async () => undefined, pumpOpencode: async () => undefined, pumpGhostcli: async () => undefined, pumpCodex: async () => undefined } as unknown as TaskInbox;
   const app = Fastify();
   await taskInboxRoutes(app, { config, saveConfig: async () => void saved++, agentLabels: undefined, paths: { root: "." } } as unknown as KesherServices, inbox);
   const put = (claude: Record<string, unknown>) => app.inject({ method: "PUT", url: "/api/task-inbox/settings", payload: { claude } });
