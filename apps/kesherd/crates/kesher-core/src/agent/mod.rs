@@ -2,6 +2,7 @@
 //! ported so far (library only, no endpoint).
 pub mod api;
 pub mod approvals;
+pub mod budget;
 pub mod code_intel;
 pub mod command_api;
 pub mod shell_host;
@@ -10,6 +11,7 @@ pub mod execute;
 pub mod external;
 pub mod finish;
 mod js;
+pub mod projection;
 pub mod prompt;
 mod prompt_text;
 pub mod routing;
