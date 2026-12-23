@@ -47,6 +47,26 @@ export function numbersText(n: Record<string, number> | undefined, he: boolean):
 }
 
 /**
+ * The entries a chat card shows: newest first, optionally only errors, at most `limit`.
+ *
+ * @param entries - The entries (oldest first, as the API gives them).
+ * @param errorsOnly - Keep only the "error" level.
+ * @param limit - The most entries shown.
+ */
+export function recentEntries(entries: readonly UsageEntry[], errorsOnly: boolean, limit = 8): UsageEntry[] {
+  return entries.filter((e) => !errorsOnly || e.level === "error").slice(-limit).reverse();
+}
+
+/**
+ * The entries as JSON text for the export button.
+ *
+ * @param entries - The entries to export.
+ */
+export function exportEntriesJson(entries: readonly UsageEntry[]): string {
+  return JSON.stringify(entries, null, 2);
+}
+
+/**
  * The executors that appear in the totals and entries (for the executor picker), sorted.
  *
  * @param totals - The daily totals.
