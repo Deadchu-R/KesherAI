@@ -6052,7 +6052,7 @@ export class TaskInbox {
       return optionFor(p, "deny");
     }
     const ms = this.d.approvalMs ?? 30 * 60_000;
-    const pending: InboxApprovalAsk = { requestId: `${t.id}-${t.decisions.length}`, what: v.what, ...(p.title ? { why: p.title.slice(0, 300) } : {}), where: t.branch, rule: v.rule, until: this.now() + ms, ...(ruleKey ? { ruleKey } : {}), ...(stepCommandOf(p) ? { editable: true } : {}) };
+    const pending: InboxApprovalAsk = { requestId: `${t.id}-${t.decisions.length}`, at: this.now(), what: v.what, ...(p.title ? { why: p.title.slice(0, 300) } : {}), where: t.branch, rule: v.rule, until: this.now() + ms, ...(ruleKey ? { ruleKey } : {}), ...(stepCommandOf(p) ? { editable: true } : {}) };
     t.pending = pending;
     a.asked = { ctx, rec, what: v.what };
     t.status = "needs-approval";

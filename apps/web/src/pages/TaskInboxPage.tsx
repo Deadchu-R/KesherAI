@@ -1094,7 +1094,7 @@ export function TaskPage({ id, state, act, busy, run, initial }: { id: string; s
       )}
 
       {t.pending && (
-        <StepApprovalCard pending={t.pending} ruleText={ruleText(t.pending.rule)} left={ago(Date.now() - t.pending.until)} busy={busy} onAnswer={(decision, edited) => void act(`/api/task-inbox/tasks/${t.id}/answer`, { requestId: t.pending!.requestId, decision, ...(edited ? { edited } : {}) })} />
+        <StepApprovalCard pending={t.pending} ruleText={ruleText(t.pending.rule)} left={`${t.pending.at ? L("ממתין ", "Waiting ") + ago(Date.now() - t.pending.at) + " · " : ""}${ago(Date.now() - t.pending.until)}`} busy={busy} onAnswer={(decision, edited) => void act(`/api/task-inbox/tasks/${t.id}/answer`, { requestId: t.pending!.requestId, decision, ...(edited ? { edited } : {}) })} />
       )}
 
       <div className="tinbox-cols">

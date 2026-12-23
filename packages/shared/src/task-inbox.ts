@@ -736,6 +736,8 @@ export interface InboxDecision {
 /** An agent step waiting for the user's answer. */
 export interface InboxApprovalAsk {
   requestId: string;
+  /** When the ask was raised (ms since epoch); the card shows how long it has waited. */
+  at?: number;
   what: string;
   /** The agent's own words for why (its step title), if any. */
   why?: string;
