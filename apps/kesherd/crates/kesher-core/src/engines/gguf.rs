@@ -1,7 +1,7 @@
 //! GGUF metadata and discovery of locally installed model weights (K126): packages/core's `gguf.ts`, `gguf-scan.ts`
 //! and `model-scan.ts`. Read-only. Not the same: an Ollama manifest whose digest is not a plain file name is ignored.
 
-use crate::sessions_usage::Json;
+use crate::json::Json;
 use grep_regex::{Error as RegexError, RegexMatcherBuilder};
 use grep_searcher::{sinks::UTF8, SearcherBuilder};
 use std::collections::{HashMap, HashSet};

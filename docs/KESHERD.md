@@ -390,7 +390,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 
 | Item | Area | What | Size | Hours | Owner | After |
 |---|---|---|---|---|---|---|
-| K1 | Server | shared JSON reader moved out of sessions_usage.rs | S | 2 | GhostCLI | K25, K30 |
+| K1 | Server | shared JSON reader moved out of sessions_usage.rs (built) | S | 2 | GhostCLI | K25, K30 |
 | K2 | Server | one module per endpoint, so routing.rs and server.rs stop being shared files (built) | M | 4 | Claude | K10, K25, K30 |
 | K3 | Server | POST with a JSON body: size caps, time limits, one reader | M | 4 | Claude | K30 |
 | K4 | Server | measure the event-loop stall of the app's routes and list the next ten to move | S | 3 | GhostCLI | - |
