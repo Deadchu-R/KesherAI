@@ -154,7 +154,7 @@ function main() {
 
   // Collect all .ts files for lookup
   const tsFiles = [];
-  for (const pkg of ["packages", "tools"]) {
+  for (const pkg of ["packages", "tools", "apps"]) {
     collectTsFiles(pkg, tsFiles);
   }
 
