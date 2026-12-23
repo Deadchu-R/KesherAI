@@ -1,0 +1,50 @@
+{
+ "group": "טלפון · Phone",
+ "target": "hub",
+ "boards": [
+  {
+   "id": "ServerLinkCardHe",
+   "title": "קישור שמבקש להחליף מחשב: כרטיס אישור · Connect link card",
+   "route": "/design/server-link-he",
+   "hub": {},
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".sl"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/design/server-link-he",
+     "contentType": "text/html; charset=utf-8",
+     "body": "<!DOCTYPE html><html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"></head><body style=\"margin:0;background:#0f1117\"><div class=\"sl\" role=\"alertdialog\" aria-modal=\"true\" style=\"position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(0,0,0,.6)\"><div style=\"box-sizing:border-box;width:100%;max-width:420px;max-height:100%;overflow:auto;padding:20px;border-radius:14px;background:#1b1b1f;color:#fff;font:15px/1.5 system-ui,sans-serif;overflow-wrap:anywhere\"><h2 style=\"margin:0 0 8px;font-size:18px\">להתחבר למחשב אחר?</h2><p style=\"margin:0 0 16px\">קישור מאפליקציה אחרת מבקש להחליף את המחשב של KesherAI בטלפון ל: <bdi>very-long-computer-name-in-the-living-room.tail1234.ts.net</bdi>. התחברו רק אם זה המחשב שלכם.</p><div style=\"display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end\"><button style=\"min-height:44px;padding:0 16px;border-radius:10px;border:1px solid currentColor;background:transparent;color:inherit;font:inherit\">ביטול</button><button style=\"min-height:44px;padding:0 16px;border-radius:10px;border:1px solid currentColor;background:transparent;color:inherit;font:inherit\">התחברות</button></div></div></div></body></html>"
+    }
+   ]
+  },
+  {
+   "id": "ServerLinkCardEn",
+   "title": "Connect link card (English)",
+   "route": "/design/server-link-en",
+   "hub": {},
+   "height": {
+    "desktop": 700,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".sl"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/design/server-link-en",
+     "contentType": "text/html; charset=utf-8",
+     "body": "<!DOCTYPE html><html lang=\"en\" dir=\"ltr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"></head><body style=\"margin:0;background:#0f1117\"><div class=\"sl\" role=\"alertdialog\" aria-modal=\"true\" style=\"position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(0,0,0,.6)\"><div style=\"box-sizing:border-box;width:100%;max-width:420px;max-height:100%;overflow:auto;padding:20px;border-radius:14px;background:#1b1b1f;color:#fff;font:15px/1.5 system-ui,sans-serif;overflow-wrap:anywhere\"><h2 style=\"margin:0 0 8px;font-size:18px\">Connect to another computer?</h2><p style=\"margin:0 0 16px\">A link from another app asks to switch KesherAI on this phone to: <bdi>very-long-computer-name-in-the-living-room.tail1234.ts.net</bdi>. Connect only if this is your own computer.</p><div style=\"display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end\"><button style=\"min-height:44px;padding:0 16px;border-radius:10px;border:1px solid currentColor;background:transparent;color:inherit;font:inherit\">Cancel</button><button style=\"min-height:44px;padding:0 16px;border-radius:10px;border:1px solid currentColor;background:transparent;color:inherit;font:inherit\">Connect</button></div></div></div></body></html>"
+    }
+   ]
+  }
+ ]
+}
