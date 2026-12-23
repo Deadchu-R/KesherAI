@@ -3,7 +3,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
-import { askKesherdFor, sendFromKesherd, type KesherdRead } from "../kesherd-port.js";
+import { sendFromKesherd, type KesherdRead } from "../kesherd-port.js";
 
 /** How many phone logs the computer keeps (the oldest go). */
 export const PHONE_LOG_KEEP = 20;

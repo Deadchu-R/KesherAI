@@ -30,7 +30,7 @@ fn utf16(s: &str) -> Vec<u16> {
 }
 
 fn scenes_json(scenes: &[String]) -> Json {
-    Json::Arr(scenes.iter().map(|s| Json::text(s)).collect())
+    Json::Arr(scenes.iter().map(Json::text).collect())
 }
 
 fn has_extension(name: &str, ext: &str) -> bool {

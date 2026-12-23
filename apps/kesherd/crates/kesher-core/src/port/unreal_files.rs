@@ -123,7 +123,9 @@ fn log(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
     let grep = grep.trim_matches(space).to_lowercase();
     let logs = dir.join("Saved").join("Logs");
     let own = format!("{}.log", name.to_lowercase());
-    let (mut newest, mut named): (Option<(String, u64, f64)>, Option<(String, u64, f64)>) = (None, None);
+    // Name, size and time of a log.
+    let mut newest: Option<(String, u64, f64)> = None;
+    let mut named = None;
     for (file, _) in list_folder(&logs)? {
         if !file.to_lowercase().ends_with(".log") {
             continue;
