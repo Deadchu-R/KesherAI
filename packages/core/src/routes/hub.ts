@@ -1,9 +1,11 @@
 import type { FastifyInstance } from "fastify";
+import { isLocalRequest } from "../auth.js";
 import type { HubClient } from "../hub-client.js";
 
 /**
  * Settings → Cloud hub: the status, the hub address, on/off, what this PC accepts, pairing and forgetting. Works from
- * the phone too (a paired device with full access); the token and the key never leave this computer.
+ * the phone too (a paired device with full access); the token and the key never leave this computer. Turning
+ * `sendProviders` on works only on this computer.
  *
  * @param app - The server.
  * @param hub - The hub link.
@@ -15,6 +17,8 @@ export async function hubRoutes(app: FastifyInstance, hub: HubClient): Promise<v
   /** Body: `{ url }`, `{ enabled }`, `{ sendProviders }` and/or `{ optIn: { acceptTasks, … } }`. */
   app.put<{ Body: { url?: unknown; enabled?: unknown; optIn?: unknown; sendProviders?: unknown } }>("/api/hub", async (req, reply) => {
     const b = req.body ?? {};
+    // It approves the phones seen now and sends them the API keys: a paired phone cannot do that for itself.
+    if (b.sendProviders === true && !isLocalRequest(req)) return reply.code(403).send({ error: "Sending the provider keys to phones can only be turned on on this computer." });
     try {
       if (typeof b.url === "string") await hub.setUrl(b.url);
       if (b.optIn && typeof b.optIn === "object") await hub.setOptIn(b.optIn as Record<string, boolean>);
