@@ -1653,8 +1653,9 @@ function renderMods() {
     } else if (m.kind === "solidify") {
       // The wall as a share of the part's size, and which side of the surface it grows to.
       const s = document.createElement("select");
-      for (const v of [0.005, 0.01, 0.02, 0.05, 0.1, 0.2]) s.append(new Option(`${v * 100}%`, String(v)));
-      if (![...s.options].some((o) => Number(o.value) === m.thickness)) s.append(new Option(`${Math.round(m.thickness * 1000) / 10}%`, String(m.thickness)));
+      const shares = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2];
+      // A thickness from a saved file or the model may be between the listed ones.
+      for (const v of shares.includes(m.thickness) ? shares : [...shares, m.thickness]) { const o = document.createElement("option"); o.value = String(v); o.textContent = `${Math.round(v * 1000) / 10}%`; s.append(o); }
       s.value = String(m.thickness);
       s.onchange = () => setStack(updateModifier(mods, i, { thickness: Number(s.value) }));
       const out = document.createElement("input"); out.type = "checkbox"; out.checked = m.outward;
