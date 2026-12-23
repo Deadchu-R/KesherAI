@@ -9,6 +9,8 @@
  * Storage: `node:sqlite` where the runtime has it (Node 22.13+). On older runtimes the caller should fall back to
  * the existing JSON-based inbox state; this module only exports the SQLite path because the task requires WAL.
  */
+import { readFile, writeFileSync } from "node:fs/promises";
+import { replaceFile } from "./replace-file.js";
 
 /** One of eight durable lifecycle states a task may hold in the store. */
 export type KesherTaskState =
@@ -93,22 +95,22 @@ export interface PreflightResult {
 
 /** The store's public surface. */
 export interface KesherSpecStore {
-  readonly kind: "sqlite";
-  /** Validate an input against the current schema without writing. */
-  preflight(input: KesherRecordInput): PreflightResult;
-  /** Insert or replace a record (after preflight). Throws on schema mismatch. */
-  upsert(input: KesherRecordInput): Promise<void>;
-  get(id: string): Promise<KesherRecord | undefined>;
-  list(kind?: KesherRecordKind): Promise<KesherRecord[]>;
-  setState(id: string, state: KesherTaskState): Promise<void>;
-  addEdge(edge: KesherEdge): Promise<void>;
-  removeEdge(fromId: string, toId: string, kind: string): Promise<void>;
-  edgesOf(id: string): Promise<KesherEdge[]>;
-  addInputToken(token: Omit<KesherInputToken, "createdAt"> & { createdAt?: number }): Promise<void>;
-  resolveInputToken(id: string): Promise<void>;
-  inputTokens(taskId?: string): Promise<KesherInputToken[]>;
-  close(): void;
-}
+   readonly kind: "sqlite" | "json";
+   /** Validate an input against the current schema without writing. */
+   preflight(input: KesherRecordInput): PreflightResult;
+   /** Insert or replace a record (after preflight). Throws on schema mismatch. */
+   upsert(input: KesherRecordInput): Promise<void>;
+   get(id: string): Promise<KesherRecord | undefined>;
+   list(kind?: KesherRecordKind): Promise<KesherRecord[]>;
+   setState(id: string, state: KesherTaskState): Promise<void>;
+   addEdge(edge: KesherEdge): Promise<void>;
+   removeEdge(fromId: string, toId: string, kind: string): Promise<void>;
+   edgesOf(id: string): Promise<KesherEdge[]>;
+   addInputToken(token: Omit<KesherInputToken, "createdAt"> & { createdAt?: number }): Promise<void>;
+   resolveInputToken(id: string): Promise<void>;
+   inputTokens(taskId?: string): Promise<KesherInputToken[]>;
+   close(): void;
+ }
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS kesher_records (
@@ -282,6 +284,66 @@ class SqliteSpecStore implements KesherSpecStore {
   }
 }
 
+/** JSON-file storage for runtimes without `node:sqlite`. */
+class JsonSpecStore implements KesherSpecStore {
+  readonly kind = "json" as const;
+  private data: JsonFile | undefined;
+  constructor(private readonly file: string) {}
+
+  private async load(): Promise<JsonFile> {
+    if (this.data) return this.data;
+    try {
+      const d = JSON.parse(await readFile(this.file, "utf8")) as JsonFile;
+      this.data = Array.isArray(d?.apps) ? d : { next: 1, apps: [] };
+    } catch {
+      this.data = { next: 1, apps: [] };
+    }
+    return this.data;
+  }
+
+  private async save(): Promise<void> {
+    const tmp = `${this.file}.${process.pid}.tmp`;
+    await writeFileSync(tmp, JSON.stringify(this.data), "utf8");
+    await replaceFile(tmp, this.file);
+  }
+
+  async add(app: MiniAppRecord): Promise<MiniAppRecord> {
+    const apps = await this.load();
+    const existing = apps.find((a) => a.id === app.id);
+    if (existing) throw new Error(`mini-app already exists: ${app.id}`);
+    const now = Date.now();
+    const newApp = { ...app, createdAt: now, updatedAt: now, versions: [{ version: app.currentVersion, manifest: app.manifest, createdAt: now }] };
+    apps.push(newApp);
+    await this.save();
+    return this.toRecord(newApp);
+  }
+
+  private toRecord(a: MiniAppRecord): MiniAppRecord {
+    return {
+      id: a.id,
+      currentVersion: a.currentVersion,
+      latestVersion: a.versions.at(-1)!.version,
+      manifest: a.versions.find((v) => v.version === a.currentVersion)!.manifest,
+      createdAt: a.createdAt,
+      updatedAt: a.updatedAt,
+    };
+  }
+
+  list(): MiniAppRecord[] {
+    return this.load()
+      .sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1))
+      .map((a) => this.toRecord(a));
+  }
+
+  get(id: string): MiniAppRecord | undefined {
+    return this.load().find((x) => x.id === id);
+  }
+
+  versions(id: string): MiniAppVersion[] {
+    return this.load().find((a) => a.id === id)?.versions ?? [];
+  }
+}
+
 function rowToRecord(row: Record<string, unknown>): KesherRecord {
   return {
     id: String(row.id),
@@ -310,11 +372,20 @@ function rowToToken(row: Record<string, unknown>): KesherInputToken {
  * Opens the SQLite-backed specs/changes store.
  *
  * @param dataRoot - KesherAI's data folder (the file is `kesher-specs.db` inside it).
+ * @param o.forceJson - Force JSON storage even when `node:sqlite` is present.
  * @throws When `node:sqlite` is unavailable (caller should fall back outside this module).
  */
-export async function openKesherSpecStore(dataRoot: string): Promise<KesherSpecStore> {
+export async function openKesherSpecStore(dataRoot: string, o: { forceJson?: boolean } = {}): Promise<KesherSpecStore> {
   const { join } = await import("node:path");
-  const mod = await import("node:sqlite");
-  const db = new (mod as unknown as { DatabaseSync: new (p: string) => Db }).DatabaseSync(join(dataRoot, "kesher-specs.db"));
-  return new SqliteSpecStore(db);
+  if (!o.forceJson) {
+    try {
+      const db = await import("node:sqlite").then((m) =>
+        new (m as unknown as { DatabaseSync: new (p: string) => Db }).DatabaseSync(join(dataRoot, "kesher-specs.db"))
+      );
+      return new SqliteSpecStore(db);
+    } catch {
+      // node:sqlite missing or throws → caller falls back to JSON below.
+    }
+  }
+  return new JsonSpecStore(join(dataRoot, "kesher-specs.json"));
 }
