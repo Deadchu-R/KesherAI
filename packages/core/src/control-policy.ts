@@ -279,7 +279,7 @@ export function decideControl(c: PolicyCall, s: PolicySettings): PolicyDecision 
   // Take-over (r-20261201-215): sign-in, payment / checkout and a form's final button are the user's own step, in
   // every mode and with every "Always": the input is never sent.
   const takeover = c.kind === "computer"
-    ? ((c.tool === "computer_key" || c.tool === "computer_hold_key") && isMoveKeys(c.keys) ? undefined : classifyDesktopTakeover({ tool: c.tool, ...(c.verb ? { verb: c.verb } : {}), ...(c.app ? { app: c.app } : {}), ...(c.window ? { window: c.window } : {}), ...(c.target ? { target: c.target } : {}) }))
+    ? ((c.tool === "computer_key" || c.tool === "computer_hold_key") && isMoveKeys(c.keys) ? undefined : classifyDesktopTakeover({ tool: c.tool, ...(c.verb ? { verb: c.verb } : {}), ...(c.app ? { app: c.app } : {}), ...(c.window ? { window: c.window } : {}), ...(c.target ? { target: c.target } : {}), ...(c.keys ? { keys: c.keys } : {}) }))
     : classifyTakeover({ tool: c.tool, ...(c.url ? { url: c.url } : c.site ? { url: `https://${c.site}/` } : {}), ...(c.target ? { target: c.target } : {}) });
   if (takeover) return { action: "takeover", reason: takeover.reason, why: ["takeover"], noAlways: true, takeover: takeover.kind };
   const sensitive = c.kind === "browser" ? sensitiveKind(c.site, c.url, s.sensitive) : undefined;

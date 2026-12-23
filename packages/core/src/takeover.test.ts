@@ -182,3 +182,13 @@ test("take-over: a domain that only starts with 127. is not this computer", () =
   assert.equal(isThisComputer("127.1.2.3", "desk"), true);
   assert.equal(classifyTakeover({ tool: "browser_click", url: "http://127.attacker.example/checkout", target: 'button "Pay now"' })?.kind, "payment");
 });
+
+test("take-over: Enter or Space in a confirm or delete window is the user's press, not the agent's", () => {
+  const s: PolicySettings = { mode: "skip", helperMode: "manual", skipAllowed: true, js: "ask", sensitive: [], blocked: [], helperAlways: false };
+  for (const keys of ["enter", "Return", "space", "ctrl+enter"]) {
+    const call: PolicyCall = { kind: "computer", tool: "computer_key", action: "act", app: "Files", window: "Confirm Delete", keys, always: true, taskSites: [] };
+    assert.equal(decideControl(call, s).action, "takeover", keys);
+  }
+  assert.equal(classifyDesktopTakeover({ tool: "computer_key", app: "Editor", window: "notes.txt", keys: "enter" }), undefined);
+  assert.equal(classifyDesktopTakeover({ tool: "computer_key", app: "Files", window: "Confirm Delete", keys: "ctrl+c" }), undefined);
+});
