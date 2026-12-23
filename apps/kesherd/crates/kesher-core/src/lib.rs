@@ -5,6 +5,7 @@
 //! `rusqlite` (the saved state) and ripgrep's `ignore`, `grep-searcher` and `grep-regex` (the code search), and `portable-pty` (the terminals): a hand-written HTTP/1.1 reader that takes one request per connection, and the
 //! WebSocket and JSON written by hand.
 //!
+//! - [`agent_rules`]: the agent's command parsing and permission rules (library only, no endpoint).
 //! - [`protocol`]: constants, request heads, JSON bodies, events, responses.
 //! - [`auth`]: loopback-only binding and the bearer token.
 //! - [`claude_sessions`]: Claude Code's session files with their titles (`/v1/claude-sessions`), read-only.
@@ -24,6 +25,7 @@
 //! - [`state`]: the SQLite file in the data directory (only with `--data-dir` or `KESHERD_DATA_DIR`).
 //! - [`websocket`]: the handshake, frames and messages of `/v1/socket`.
 
+pub mod agent_rules;
 pub mod auth;
 pub mod claude_sessions;
 pub mod code_search;
