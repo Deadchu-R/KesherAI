@@ -36,6 +36,8 @@ export interface DesktopTakeoverStep {
   target?: string;
   /** The key or shortcut of computer_key and computer_hold_key. */
   keys?: string;
+  /** What computer_type writes: a line break or a space presses the focused button. */
+  text?: string;
 }
 
 /** The take-over decision: why, and one English sentence for the model and the log. */
@@ -151,7 +153,9 @@ const DESKTOP_PRESSABLE = /^\s*(button|splitbutton|menuitem|hyperlink)\s+"/i;
 /** Keys that only move around: allowed on any screen. */
 const DESKTOP_MOVE_KEYS = /^(tab|shift\+tab|esc|escape|up|down|left|right|home|end|pageup|pagedown|page_up|page_down|alt\+tab)$/i;
 /** Keys that press the focused button (a dialog's default is its confirm button). */
-const DESKTOP_PRESS_KEYS = /(^|\+)\s*(enter|return|space)$/i;
+const DESKTOP_PRESS_KEYS = /(^|\+)\s*((kp_)?enter|return|space)$/i;
+/** Typed text that presses it too: a line break is sent as Enter, and only spaces press like the Space key. */
+const DESKTOP_PRESS_TEXT = /[\r\n]|^ +$/;
 /** Window titles of a sign-in screen (English and Hebrew), the same words the browser check uses for pages. */
 const DESKTOP_LOGIN_TITLE = /(password|passcode|sign[ -]?in|log[ -]?in|2fa|two-factor|verification code|סיסמ|התחבר|כניסה לחשבון|קוד אימות)/i;
 /** A control's name that takes a password or code (UI Automation names, `Edit "Password"`). */
@@ -187,7 +191,10 @@ export function classifyDesktopTakeover(step: DesktopTakeoverStep): TakeoverDeci
   // A batch carries no control name per step, so a final-step window (Confirm, Delete, Buy…) pauses the whole batch.
   if (step.tool === "computer_batch" && isFinalTitle(step.window)) return { kind: "submit", desktop: true, reason: `${where} ("${step.window}") is a final-step window (confirm, delete, buy, transfer or submit), and a batch cannot name the button it presses, so the user does this step themselves.` };
   // Enter or Space in a final-step window presses its button, the same as a click on it.
-  if ((step.tool === "computer_key" || step.tool === "computer_hold_key") && DESKTOP_PRESS_KEYS.test(step.keys?.trim() ?? "") && isFinalTitle(step.window)) return { kind: "submit", desktop: true, reason: `${where} ("${step.window}") is a final-step window (confirm, delete, buy, transfer or submit) and this key presses its button, so the user does this step themselves.` };
+  const pressKey =
+    ((step.tool === "computer_key" || step.tool === "computer_hold_key") && DESKTOP_PRESS_KEYS.test(step.keys?.trim() ?? "")) ||
+    (step.tool === "computer_type" && DESKTOP_PRESS_TEXT.test(step.text ?? ""));
+  if (pressKey && isFinalTitle(step.window)) return { kind: "submit", desktop: true, reason: `${where} ("${step.window}") is a final-step window (confirm, delete, buy, transfer or submit) and this key presses its button, so the user does this step themselves.` };
   if (!presses && step.window) {
     if (DESKTOP_LOGIN_TITLE.test(step.window)) return { kind: "login", desktop: true, reason: `${where} ("${step.window}") is a sign-in screen, so the user signs in themselves.` };
     if (DESKTOP_PAYMENT_TITLE.test(step.window)) return { kind: "payment", desktop: true, reason: `${where} ("${step.window}") is a payment screen, so the user does this step themselves.` };

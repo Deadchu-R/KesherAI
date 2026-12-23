@@ -192,3 +192,12 @@ test("take-over: Enter or Space in a confirm or delete window is the user's pres
   assert.equal(classifyDesktopTakeover({ tool: "computer_key", app: "Editor", window: "notes.txt", keys: "enter" }), undefined);
   assert.equal(classifyDesktopTakeover({ tool: "computer_key", app: "Files", window: "Confirm Delete", keys: "ctrl+c" }), undefined);
 });
+
+test("take-over: typing a line break or a space, and the keypad Enter, press a confirm window's button too", () => {
+  const s: PolicySettings = { mode: "skip", helperMode: "manual", skipAllowed: true, js: "ask", sensitive: [], blocked: [], helperAlways: false };
+  const base = { kind: "computer", action: "act", app: "Files", window: "Confirm Delete", always: true, taskSites: [] } as const;
+  for (const text of ["\n", " ", "yes\r\n"]) assert.equal(decideControl({ ...base, tool: "computer_type", text }, s).action, "takeover", JSON.stringify(text));
+  for (const keys of ["KP_Enter", "ctrl+KP_Enter"]) assert.equal(decideControl({ ...base, tool: "computer_key", keys }, s).action, "takeover", keys);
+  assert.equal(decideControl({ ...base, tool: "computer_type", text: "report 2026" }, s).action, "allow");
+  assert.equal(decideControl({ ...base, window: "notes.txt", tool: "computer_type", text: "a\nb" }, s).action, "allow");
+});

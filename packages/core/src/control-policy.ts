@@ -82,6 +82,8 @@ export interface PolicyCall {
   window?: string;
   /** The keys of computer_key or computer_hold_key, so Tab / arrows alone never pause. */
   keys?: string;
+  /** The text of computer_type, so a line break in a confirm window counts as Enter. */
+  text?: string;
   /** The call's own `action` for computer calls (computer_invoke's `expand`), so one that presses nothing never pauses. */
   verb?: string;
 }
@@ -279,7 +281,7 @@ export function decideControl(c: PolicyCall, s: PolicySettings): PolicyDecision 
   // Take-over (r-20261201-215): sign-in, payment / checkout and a form's final button are the user's own step, in
   // every mode and with every "Always": the input is never sent.
   const takeover = c.kind === "computer"
-    ? ((c.tool === "computer_key" || c.tool === "computer_hold_key") && isMoveKeys(c.keys) ? undefined : classifyDesktopTakeover({ tool: c.tool, ...(c.verb ? { verb: c.verb } : {}), ...(c.app ? { app: c.app } : {}), ...(c.window ? { window: c.window } : {}), ...(c.target ? { target: c.target } : {}), ...(c.keys ? { keys: c.keys } : {}) }))
+    ? ((c.tool === "computer_key" || c.tool === "computer_hold_key") && isMoveKeys(c.keys) ? undefined : classifyDesktopTakeover({ tool: c.tool, ...(c.verb ? { verb: c.verb } : {}), ...(c.app ? { app: c.app } : {}), ...(c.window ? { window: c.window } : {}), ...(c.target ? { target: c.target } : {}), ...(c.keys ? { keys: c.keys } : {}), ...(c.text ? { text: c.text } : {}) }))
     : classifyTakeover({ tool: c.tool, ...(c.url ? { url: c.url } : c.site ? { url: `https://${c.site}/` } : {}), ...(c.target ? { target: c.target } : {}) });
   if (takeover) return { action: "takeover", reason: takeover.reason, why: ["takeover"], noAlways: true, takeover: takeover.kind };
   const sensitive = c.kind === "browser" ? sensitiveKind(c.site, c.url, s.sensitive) : undefined;
