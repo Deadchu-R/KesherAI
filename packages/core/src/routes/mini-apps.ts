@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { isMiniAppRelPath, MINI_APP_IFRAME_SANDBOX, MINI_APP_PAGE_CSP, miniAppPermissionChanges, type MiniAppPermissionChange } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
+import { askKesherdFor } from "../kesherd-port.js";
 import { openMiniAppStore, type MiniAppRecord, type MiniAppStore } from "../mini-app-store.js";
 
 /** The biggest page file served (a mini-app page is one self-contained HTML file). */
@@ -61,15 +62,25 @@ export async function miniAppRoutes(app: FastifyInstance, s: KesherServices, ope
     }
   };
 
-  app.get("/api/mini-apps", async (_req, reply) => guard(reply, (st) => ({ apps: st.list().map((r) => miniAppView(st, r)) })));
+  // kesherd reads the same database when it is on (kesherd-port.ts); undefined: answered here.
+  const fast = async (url: string) => (store ? askKesherdFor(url, s) : undefined);
+  const JSON_TYPE = "application/json; charset=utf-8";
 
-  app.get<{ Params: { id: string } }>("/api/mini-apps/:id/versions", async (req, reply) =>
-    guard(reply, (st) => {
+  app.get("/api/mini-apps", async (req, reply) => {
+    const read = await fast(req.url);
+    if (read !== undefined) return reply.type(JSON_TYPE).send(read);
+    return guard(reply, (st) => ({ apps: st.list().map((r) => miniAppView(st, r)) }));
+  });
+
+  app.get<{ Params: { id: string } }>("/api/mini-apps/:id/versions", async (req, reply) => {
+    const read = await fast(req.url);
+    if (read !== undefined) return reply.type(JSON_TYPE).send(read);
+    return guard(reply, (st) => {
       const r = st.get(req.params.id);
       if (!r) return bad(reply, "No such mini-app.", 404);
       return { currentVersion: r.currentVersion, versions: st.versions(r.id).map((v) => ({ version: v.version, createdAt: v.createdAt, permission: v.manifest.permission, changes: miniAppPermissionChanges(r.manifest, v.manifest) })) };
-    }),
-  );
+    });
+  });
 
   app.post<{ Body: { manifest?: unknown } }>("/api/mini-apps", { bodyLimit: 256 * 1024 }, async (req, reply) =>
     guard(reply, (st) => ({ app: miniAppView(st, st.create(req.body?.manifest)) })),
