@@ -147,7 +147,7 @@ fn attributes(repo: &Path, paths: &[String], deadline: Instant) -> Result<HashMa
         args.extend(chunk.iter().map(String::as_str));
         let out = read(repo, &args, deadline)?;
         let fields: Vec<&str> = out.split('\0').collect();
-        for t in fields.chunks_exact(3) {
+        for t in fields.as_chunks::<3>().0 {
             let now = match (t[1], t[2]) {
                 (_, "unspecified") => Count::Sniff,
                 ("diff", "set") => Count::Text,
