@@ -767,7 +767,7 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
       } }, L("שמור הרצאה", "Save lecture"))));
     root.append(el("section", { class: "api" }, el("h2", {}, L("הרצאות", "Lectures")),
       ...[...c.lectures].reverse().map((l) => el("div", { class: "ph-row" },
-        el("span", { dir: "auto" }, l.title, el("br"), el("small", { class: "muted" }, l.summary ? L("✓ סוכם", "✓ Summarized") : L("לא סוכם", "Not summarized"))),
+        el("span", {}, el("span", { dir: "auto" }, l.title), el("br"), el("small", { class: "muted" }, l.summary ? L("✓ סוכם", "✓ Summarized") : L("לא סוכם", "Not summarized"))),
         el("button", { type: "button", onclick: () => go({ at: "lecture", course: c.id, lecture: l.id }) }, L("פתח", "Open")))),
       el("button", { type: "button", class: "link", onclick: () => {
         if (!confirm(L(`למחוק את "${c.name}" מהטלפון? אי אפשר לבטל.`, `Delete "${c.name}" from the phone? This cannot be undone.`))) return;
@@ -921,7 +921,7 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
         })));
   };
   /** The terms as rows; with the lecture `l`, each row also has her own picture (add, change, remove), kept on this phone only. */
-  const termRows = (list, c, l) => list.map((t) => el("div", { class: "ph-row" }, el("span", { dir: "auto", style: "min-width: 0; overflow-wrap: anywhere" }, el("b", {}, t.term), t.en && t.en !== t.term ? el("small", { class: "muted", dir: "ltr" }, " · " + t.en) : null, el("br"), el("small", {}, t.explain), c ? plus.whereBtn(c, t) : null, l ? termPicture(l, t) : null)));
+  const termRows = (list, c, l) => list.map((t) => el("div", { class: "ph-row" }, el("span", { style: "min-width: 0; overflow-wrap: anywhere" }, el("b", { dir: "auto" }, t.term), t.en && t.en !== t.term ? el("small", { class: "muted", dir: "ltr" }, " · " + t.en) : null, el("br"), el("small", { dir: "auto" }, t.explain), c ? plus.whereBtn(c, t) : null, l ? termPicture(l, t) : null)));
 
   /** One term's picture with its buttons (the picker takes a gallery image or a camera photo, shrunk to about 220 px). */
   function termPicture(l, t) {
@@ -1676,7 +1676,7 @@ export function renderPhoneStudy(root, ask, search, speech, sync, extract, say) 
 
   function labs() {
     root.append(back({ at: "home" }), el("p", { class: "muted" }, L("ערכים תקינים למבוגרים כפי שמלמדים בדרך כלל. לכל מעבדה טווחים משלה.", "Normal adult values as usually taught. Every lab has its own ranges.")),
-      el("section", { class: "api" }, ...LAB_VALUES.map((v) => el("div", { class: "ph-row" }, el("span", {}, v.he, " ", el("small", { class: "muted", dir: "ltr" }, v.name)), el("span", { dir: "ltr" }, `${v.range} ${v.unit}`)))));
+      el("section", { class: "api" }, ...LAB_VALUES.map((v) => el("div", { class: "ph-row" }, el("span", { dir: "auto" }, v.he, " ", el("small", { class: "muted", dir: "ltr" }, v.name)), el("span", { dir: "ltr" }, `${v.range} ${v.unit}`)))));
   }
 
   draw();

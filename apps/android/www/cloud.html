@@ -15,7 +15,7 @@
        explains how to connect one. */
     .wbar { position: sticky; top: 0; display: flex; align-items: center; gap: 8px; padding: max(8px, env(safe-area-inset-top)) 12px 8px; background: var(--bg); border-bottom: 1px solid var(--border); }
     .seg { display: flex; background: var(--panel); border: 1px solid #2a2a2e; border-radius: 10px; padding: 2px; gap: 2px; }
-    .seg a { display: grid; place-items: center; min-height: 32px; padding: 0 10px; border-radius: 8px; color: var(--muted); font-size: 12.5px; text-decoration: none; }
+    .seg a { display: grid; place-items: center; min-width: 44px; min-height: 44px; white-space: nowrap; padding: 0 10px; border-radius: 8px; color: var(--muted); font-size: 12.5px; text-decoration: none; }
     .seg a.on { background: #2e2e3a; color: var(--text); font-weight: 500; }
     main { max-width: 560px; margin: 0 auto; padding: 28px 18px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; }
     .logo { width: 76px; height: 76px; margin: 0 auto; border-radius: 22px; background: #262a3d; display: grid; place-items: center; font-size: 36px; }

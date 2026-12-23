@@ -41,7 +41,7 @@
     .api-conn { border: 1px solid var(--border); background: var(--panel); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
     .api-conn .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .api-models { display: flex; flex-wrap: wrap; gap: 6px; }
-    .api-models button { min-height: 34px; padding: 0 12px; border-radius: 999px; font-size: 13px; }
+    .api-models button { min-width: 0; min-height: 34px; padding: 0 12px; border-radius: 999px; font-size: 13px; }
     .api-conn .del { min-height: 32px; padding: 0 10px; font-size: 13px; background: transparent; }
     .small { font-size: 12.5px; }
     .rating { font-size: 12.5px; font-weight: 500; }
@@ -75,17 +75,17 @@
     .composer .circle { width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 22px; display: grid; place-items: center; background: #2e2e3a; color: var(--text); }
     .composer .circle.send { background: var(--accent); color: #121213; }
     .composer .circle.stop { background: var(--text); color: var(--bg); }
-    .queue { display: grid; gap: 4px; margin: 0 2px 8px; }
+    .queue { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0 2px 8px; }
     .q-head { font-size: 12px; color: var(--muted); padding: 0 4px; }
-    .q-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; background: var(--raised); border: 1px dashed rgb(255 255 255 / 0.14); font-size: 14px; }
+    .queue .q-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; background: var(--raised); border: 1px dashed rgb(255 255 255 / 0.14); font-size: 14px; }
     .q-n { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; background: var(--panel-2); color: var(--muted); flex: none; }
     .q-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .q-item button { min-height: 32px; width: 32px; padding: 0; border: 0; background: transparent; color: var(--muted); }
+    .queue .q-item button { min-height: 32px; width: 32px; padding: 0; border: 0; background: transparent; color: var(--muted); }
     /* The chat's title: the model in the middle, where it runs under it (like the design doc's chat screen). */
     .model-switch { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 0 8px; border: 0; border-radius: 12px; background: transparent; font-size: 15px; font-weight: 600; }
-    .model-switch .ms-top { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+    .model-switch .ms-top { display: inline-flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; min-width: 0; }
     .model-switch .ms-top svg { flex: none; color: var(--muted); }
-    .model-switch #modelName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .model-switch #modelName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .model-switch small { font-size: 11px; font-weight: 400; color: #7fd6a4; }
     .model-switch small.net { color: var(--accent); }
     .model-switch small.pc { color: #f0b37e; }
@@ -98,17 +98,20 @@
     .sheet-list .grp { font-size: 12px; color: var(--muted); padding: 10px 6px 4px; }
     .sheet-list button { min-height: 50px; text-align: start; display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 0; border-radius: 12px; background: transparent; font-size: 15px; }
     .sheet-list button.on { background: var(--raised); }
-    .sheet-list button small { color: var(--muted); font-size: 12px; }
+    .sheet-list button span { min-width: 0; }
+    .sheet-list button small { flex: none; color: var(--muted); font-size: 12px; }
     .attach-row { display: flex; gap: 6px; overflow-x: auto; margin: 0 2px 8px; }
     .q-card { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; padding: 12px; border-radius: 14px; border: 1px solid var(--accent); background: var(--raised); }
-    .q-item { display: flex; flex-direction: column; gap: 6px; }
+    /* The questions card's items stack; the queue's (same class) stay a row. */
+    .q-card .q-item { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
     .q-opts { display: flex; flex-wrap: wrap; gap: 6px; }
     .q-opts .chip { min-height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid var(--line, #2a2a2e); background: transparent; color: inherit; font: inherit; font-size: 14px; }
     .q-opts .chip[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
     .q-item input { min-height: 40px; border-radius: 10px; }
     .attach-row .chip { position: relative; flex: none; height: 56px; min-width: 56px; border-radius: 12px; background: var(--raised); display: grid; place-items: center; font-size: 12px; padding: 0 8px; overflow: hidden; }
     .attach-row .chip img { width: 56px; height: 56px; object-fit: cover; }
-    .attach-row .chip button { position: absolute; top: 2px; right: 2px; min-height: 20px; width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 0; background: rgb(0 0 0 / .6); font-size: 11px; }
+    /* A 44 px target that looks like a small round x in the corner. */
+    .attach-row .chip button { position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 0 0 20px 20px; border: 0; background: radial-gradient(circle at 70% 30%, rgb(0 0 0 / .6) 10px, transparent 11px); font-size: 11px; }
     /* + opens a sheet from the bottom (the design doc's "add" sheet), over a dimmed chat. */
     .plus-menu { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-height: 78vh; overflow-y: auto; display: flex; flex-direction: column; gap: 0; padding: 8px 12px max(16px, env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: #1e1e21; border-top: 1px solid #2c2d33; animation: sheet-in .22s cubic-bezier(.2,.9,.25,1); }
     .plus-menu .sheet-grip { margin: 2px auto 8px; }
@@ -144,7 +147,7 @@
     .live-caps[hidden] { display: none; }
     .live-prev { margin: 0; text-align: center; font-size: 14px; line-height: 1.5; color: var(--muted); }
     .live-caps b { font-weight: 500; color: var(--accent); }
-    .live-bar { position: absolute; bottom: max(28px, env(safe-area-inset-bottom)); display: flex; gap: 18px; }
+    .live-bar { position: absolute; bottom: max(28px, env(safe-area-inset-bottom)); display: flex; gap: min(18px, 2.2vw); }
     .live-bar button { width: 64px; height: 64px; min-height: 64px; border-radius: 50%; font-size: 22px; background: rgb(255 255 255 / .1); border: 1px solid rgb(255 255 255 / .14); }
     .live-bar .end { background: #d9534f; border-color: #d9534f; }
     .live-bar button.on { background: var(--accent); color: var(--accent-ink); }
@@ -177,12 +180,13 @@
     .ph-bite { min-height: 72vh; box-sizing: border-box; scroll-snap-align: start; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 20px 16px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
     .ph-row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
     .ph-row button, .ph-btns button { min-height: 40px; flex: none; }
-    .ph-btns { display: flex; gap: 6px; flex: none; }
+    .ph-btns { display: flex; flex-wrap: wrap; gap: 6px; flex: 0 1 auto; max-width: 100%; }
     .ph-week { display: flex; gap: 5px; align-items: flex-end; flex: none; }
     .ph-week span { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; color: var(--muted); }
     .ph-week i { display: block; width: 8px; border-radius: 3px; background: var(--accent); opacity: .8; }
     .ph-clock { font-size: 30px; font-variant-numeric: tabular-nums; }
-    .ph-filter { display: flex; gap: 8px; }
+    .ph-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .ph-filter select { flex: 1 1 130px; }
     .ph-filter input { flex: 1; min-width: 0; }
     #modelsView[data-tab="images"] #imgSection:not([hidden]) ~ #imgNone, #modelsView[data-tab="images"] #imgNone:has(~ #imgSection:not([hidden])) { display: none !important; }
     .ph-steps { margin: 0; padding-inline-start: 1.3em; display: grid; gap: 8px; line-height: 1.5; }
@@ -211,7 +215,18 @@
   /* The top bar's switch between the phone's screens and the computer's (remote). */
   .seg.mini { margin: 0; flex: none; padding: 2px; }
   .seg.mini button { min-height: 36px; font-size: 12.5px; padding: 0 10px; }
-  header h1 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The title's words are never cut: it takes two lines, and when a word does not fit, the where-switch moves down. */
+  header { flex-wrap: wrap; gap: 2px; padding-inline: 6px; }
+  header h1 { flex: 1; min-width: min-content; overflow-wrap: normal; line-height: 1.2; font-size: 16px; }
+  #whereBar { margin-inline-start: auto; }
+  #whereBar button { flex: none; padding: 0 5px; white-space: nowrap; }
+  /* Narrow phones keep one row: with the bottom bar showing, its "New" already goes home, and the cloud needs no glyph. */
+  @media (max-width: 420px) {
+    body.has-tabs #homeBtn { display: none; }
+    #whereCloud::first-letter { font-size: 0; }
+  }
+  /* Each change may be in either language: room for its bullet on both sides. */
+  #updChanges { padding-inline: 18px; }
   .home-hi { margin: 4px 0 12px; font-size: 24px; font-weight: 500; }
   .pc-note { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--panel); border: 1px solid var(--border); margin-bottom: 14px; font-size: 13px; color: #c9c9ce; }
   .pc-note button { min-height: 36px; font-size: 13px; padding: 0 12px; }
@@ -225,7 +240,7 @@
   .home-compose button { width: 48px; min-height: 48px; border-radius: 24px; padding: 0; }
   .tag { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #1f2a24; color: #7fd6a4; white-space: nowrap; margin-inline-start: auto; }
   .tag.pc { background: #2a2520; color: #f0b37e; }
-  .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 8px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border); margin-bottom: 8px; }
+  .switch-row { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 8px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border); margin-bottom: 8px; }
   .switch-row small { display: block; color: var(--muted); font-size: 12px; }
   .switch-row input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
   /* A row with a list to choose from: the title on top, the list on its own line (it never fits beside it at 390px). */
@@ -254,6 +269,8 @@
   .c-row > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .c-row b { font-weight: 500; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .c-row small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* A title or model name in the other language keeps its own order (the dots go at its end). */
+  .c-row b, .c-row small { unicode-bidi: plaintext; text-align: -webkit-match-parent; }
   .c-row .tag { flex: none; font-style: normal; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #1f2a24; color: #7fd6a4; }
   .c-row .tag.net { background: #232333; color: var(--accent); }
   .c-row .tag.pc { background: #2a2520; color: #f0b37e; }
@@ -427,7 +444,7 @@
   <div class="sheet-scrim" id="sheetScrim" hidden></div>
   <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true">
     <div class="sheet-grip" aria-hidden="true"></div>
-    <strong id="sheetTitle"></strong>
+    <strong id="sheetTitle" dir="auto"></strong>
     <div id="sheetList" class="sheet-list"></div>
   </div>
   <footer id="chatFoot" hidden>
@@ -673,10 +690,11 @@
     $("chatFoot").hidden = name !== "chatView";
     $("title").hidden = name === "chatView";
     $("title").textContent = title || (name === "homeView" ? "KesherAI" : T("בטלפון הזה", "On this phone"));
-    $("back").style.visibility = top && name === "homeView" ? "hidden" : "visible";
+    // Gone, not only unseen: on a narrow screen the home screen's title needs the room.
+    $("back").style.display = top && name === "homeView" ? "none" : "";
     // A chat's bar is menu, home, the model, new chat (the design doc's chat screen); the phone's Back still goes back.
     $("back").hidden = name === "chatView";
-    $("homeBtn").style.visibility = name === "homeView" ? "hidden" : "visible";
+    $("homeBtn").style.display = name === "homeView" ? "none" : "";
     $("whereBar").hidden = name === "chatView";
     const go = { homeView: "new", toolsView: "tools", settingsView: "settings", chatsView: "chats" }[name] ?? (name === "modelsView" && $("modelsView").dataset.tab === "study" ? "study" : "");
     document.querySelectorAll("#appTabs [data-go]").forEach((b) => (b.dataset.go === go ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
@@ -697,7 +715,7 @@
     const tiles = [...PARTS.filter((x) => on[x.id]), { id: "models", icon: "🧠", name: T("מודלים", "Models"), tab: "chat" }];
     $("tiles").replaceChildren(...tiles.map((x) => { const b = document.createElement("button"); b.type = "button"; b.className = "tile"; b.innerHTML = '<span class="i" aria-hidden="true"></span><span></span>'; lineIcon(b.firstChild, x.icon); b.lastChild.textContent = x.name; b.onclick = () => openPart(x.tab); return b; }));
     const recent = allChats().slice(0, 3);
-    $("homeRecent").replaceChildren(...(recent.length ? recent.map((c) => { const a = document.createElement("a"); a.className = "rec"; a.href = `local.html?c=${encodeURIComponent(c.id)}`; a.textContent = c.title || c.name || T("צ׳אט", "Chat"); return a; }) : [Object.assign(document.createElement("p"), { className: "muted", textContent: T("עוד אין צ׳אטים בטלפון. כתבי הודעה למטה.", "No chats on the phone yet. Write a message below.") })]));
+    $("homeRecent").replaceChildren(...(recent.length ? recent.map((c) => { const a = document.createElement("a"); a.className = "rec"; a.dir = "auto"; a.href = `local.html?c=${encodeURIComponent(c.id)}`; a.textContent = c.title || c.name || T("צ׳אט", "Chat"); return a; }) : [Object.assign(document.createElement("p"), { className: "muted", textContent: T("עוד אין צ׳אטים בטלפון. כתבי הודעה למטה.", "No chats on the phone yet. Write a message below.") })]));
     $("pcNote").hidden = !!sessionStorage.getItem("kesherai-pc-ok");
   }
   function drawTools() {
@@ -3093,7 +3111,7 @@
     items.forEach((q, i) => {
       const box = Object.assign(document.createElement("div"), { className: "q-item" });
       box.append(Object.assign(document.createElement("b"), { textContent: q.question, dir: "auto" }));
-      if (q.multi) box.append(Object.assign(document.createElement("small"), { className: "muted", textContent: T("אפשר לסמן כמה", "Pick any") }));
+      if (q.multi) box.append(Object.assign(document.createElement("small"), { className: "muted", dir: "auto", textContent: T("אפשר לסמן כמה", "Pick any") }));
       const row = Object.assign(document.createElement("div"), { className: "q-opts" });
       q.options.forEach((o) => {
         const b = Object.assign(document.createElement("button"), { type: "button", className: "chip", textContent: o, dir: "auto" });

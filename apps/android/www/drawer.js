@@ -46,7 +46,7 @@
     .kd-brand .kd-state { margin-inline-start: auto; font-size: 12px; font-weight: 400; color: #f0b37e; }
     .kd-brand .kd-state.on { color: #7fd6a4; }
     .kd-seg { display: flex; background: #121213; border: 1px solid #2a2a2e; border-radius: 12px; padding: 3px; gap: 2px; margin: 2px 0 8px; }
-    .kd-seg a { flex: 1; display: grid; place-items: center; height: 38px; border-radius: 9px; color: #c9c9ce; font-size: 14px; text-decoration: none; }
+    .kd-seg a { flex: 1; display: grid; place-items: center; height: 44px; border-radius: 9px; color: #c9c9ce; font-size: 14px; text-decoration: none; }
     .kd-seg a.on { background: #2e2e3a; color: var(--text); font-weight: 500; }
     /* Groups are parted by a line, like the remote's menu; the group's name stays small under it. */
     .kd-head { font-size: 12px; color: var(--muted); padding: 10px 12px 2px; margin: 6px 4px 0; border-top: 1px solid #2c2d33; }
@@ -68,7 +68,7 @@
     .kd-switch.on::after { inset-inline-start: 19px; background: var(--accent-ink); }
     .kd-foot { margin-top: auto; padding-top: 8px; }
     .kd-pcs { flex: none; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 2px 8px; }
-    .kd-pcs a { flex: none; display: inline-flex; align-items: center; height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid #2a2a2e; color: #c9c9ce; font-size: 13px; text-decoration: none; white-space: nowrap; }
+    .kd-pcs a { flex: none; display: inline-block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; line-height: 42px; height: 44px; padding: 0 12px; border-radius: 18px; border: 1px solid #2a2a2e; color: #c9c9ce; font-size: 13px; text-decoration: none; white-space: nowrap; }
     .kd-pcs a.on { border-color: var(--accent); color: var(--text); background: #2a2a33; }`;
   document.head.append(css);
 

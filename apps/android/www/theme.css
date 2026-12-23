@@ -21,3 +21,20 @@ button:disabled { opacity: .5; }
 input { height: 48px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel); padding: 0 14px; font-size: 15px; }
 .brand { display: flex; gap: 10px; align-items: center; font-size: 22px; font-weight: 500; margin: 0; }
 .muted { color: var(--muted); }
+
+/* Narrow phones (360-390 px), for every phone page. Long words and addresses wrap instead of leaving their box,
+   fields never grow past the screen, and whatever is pressed is at least 44 px. !important: these are floors that no
+   page's own smaller size may undo. Checked by scripts/phone-app-check.mjs. */
+body { overflow-wrap: anywhere; }
+/* A button keeps its words whole (it must not shrink to a letter a line); long names in lists may break anywhere. */
+button, .tag { overflow-wrap: break-word; }
+.api-models button, .sheet-list button, .computer button, .found button, .q-opts button { overflow-wrap: anywhere; min-width: 0; }
+input, select, textarea { max-width: 100%; min-width: 0; }
+button { max-width: 100%; }
+button, select, summary, textarea, input:not([type=checkbox], [type=radio], [type=hidden], [type=file]) { min-height: 44px !important; }
+button, select, input:not([type=checkbox], [type=radio], [type=hidden], [type=file]) { min-width: 44px !important; }
+input[type=checkbox], input[type=radio] { width: 22px; height: 22px; padding: 0; flex: none; }
+:where(label:has(> input[type=checkbox], > input[type=radio])) { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+/* A time or a date is never squeezed to its first digit: the row wraps instead. */
+input[type=time] { min-width: 120px !important; }
+input[type=date] { min-width: 150px !important; }
