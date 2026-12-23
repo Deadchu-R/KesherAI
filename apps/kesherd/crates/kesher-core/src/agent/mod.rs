@@ -9,6 +9,7 @@ mod js;
 pub mod prompt;
 mod prompt_text;
 pub mod safety;
+pub mod shape;
 pub mod text;
 pub mod undo;
 pub mod usage;
