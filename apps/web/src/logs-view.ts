@@ -294,6 +294,17 @@ export function defaultLogSource(sources: ReadonlyArray<{ id: string; group: str
 // The page also runs on the phone against an older PC, and a busy server may answer part of a list: every answer of
 // /api/logs/* goes through one reader below, so a row never meets a missing list, a `null` text or an unknown level.
 
+/**
+ * The text copied by the opid trace card: the opid, then one line per merged line, `[time] source LEVEL message`.
+ *
+ * @param opid - The operation id the trace is for (first line).
+ * @param lines - The merged lines (as in {@link LogMergedResult}).
+ */
+export function traceText(opid: string, lines: ReadonlyArray<{ source: string; entry: LogEntry }>): string {
+  const rows = lines.map(({ source, entry }) => (entry.t ? "[" + new Date(entry.t).toISOString() + "] " : "") + source + " " + entry.level.toUpperCase() + " " + entry.msg);
+  return ["opid " + opid, ...rows].join("\n");
+}
+
 /** A log source (GET /api/logs/sources). */
 export interface LogSourceRow { id: string; name: string; nameHe: string; group: "kesher" | "agents" | "engines" | "unreal" | "unity" | "added"; size?: number; modified?: number; removable?: boolean }
 /** One log line. */

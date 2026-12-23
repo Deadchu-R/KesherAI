@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ago, defaultLogSource, ignoredSurging, topPatterns, fileRefs, linkedSource, logQuery, mergedQuery, matchesIncludeExclude, patternFromLine, sizeText, surgeText, surgingFirst, trendPath } from "./logs-view";
+import { traceText, ago,defaultLogSource, ignoredSurging, topPatterns, fileRefs, linkedSource, logQuery, mergedQuery, matchesIncludeExclude, patternFromLine, sizeText, surgeText, surgingFirst, trendPath } from "./logs-view";
 
 test("surgingFirst: ignored-but-surging patterns on top by rate, the rest in their order", () => {
   const list = [{ id: "a" }, { id: "b", surging: true, surgeRatio: 3.2 }, { id: "c" }, { id: "d", surging: true, surgeRatio: 7 }];
@@ -40,6 +40,10 @@ test("ago, sizeText and links to a source", () => {
   assert.equal(linkedSource("#/logs?unreal=Shooter", list), "unreal-ab");
   assert.equal(linkedSource("#/logs?source=gone", list), undefined);
       assert.equal(linkedSource("#/logs", list), undefined);
+    });
+
+    test("traceText: opid first, one line per merged line", () => {
+      assert.equal(traceText("op1", [{ source: "kesher", entry: { n: 1, level: "error", msg: "boom" } }]), "opid op1\nkesher ERROR boom");
     });
 
     test("patternFromLine replaces numbers, ids, times and IPs with *", () => {

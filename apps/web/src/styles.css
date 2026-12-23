@@ -5550,6 +5550,12 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .remote-card-wake button { min-height: 44px; }
 .remote-card-wake small { min-width: 0; overflow-wrap: anywhere; }
 .remote-wake-note .remote-wake-cloud { flex: 1 1 100%; text-align: start; }
+/* OpidTraceCard: the in-chat merged trace; at most 560 px, lines scroll inside, 44 px buttons. */
+.opid-trace { box-sizing: border-box; width: 100%; max-width: 560px; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.opid-trace-lines { margin: 0; padding-inline-start: var(--sp-3); max-height: 240px; overflow: auto; min-width: 0; }
+.opid-trace-lines code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.opid-trace-actions { gap: var(--sp-2); }
+.opid-trace-actions .button, .opid-trace-actions button { min-height: 44px; }
 /* ModelTeamCheck: model rows with a check mark, a role tag and a status; 44 px touch rows (logical properties). */
 .team-check { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; max-width: 100%; }
 .team-check-row { box-sizing: border-box; min-width: 0; max-width: 100%; display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; width: 100%; padding-block: var(--sp-1); padding-inline: var(--sp-2); text-align: start; flex-wrap: wrap; }
