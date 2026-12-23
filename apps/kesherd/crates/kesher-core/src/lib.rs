@@ -38,6 +38,7 @@ pub mod sessions_usage;
 pub mod chat_search;
 pub mod gzip;
 pub mod state;
+pub mod task_time;
 pub mod websocket;
 pub mod worktrees;
 
