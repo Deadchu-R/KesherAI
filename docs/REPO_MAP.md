@@ -43,7 +43,7 @@ The KesherAI agent: a tool-calling loop with file and terminal tools, permission
 - `turn-shape.ts`: The shape of a chat turn, like Claude's (Roee 27.11, "usability just like Claude"): one short… [TURN_SHAPE_PROMPT, DEFAULT_SHORT_LINES, stripCode]
 - `unreal-cpp-check.ts`: Checks Unreal C++ for the mistakes models make most, without building… [unrealCppProblems, checkUnrealFolder]
 - `web-search.ts`: Web search with fallbacks. [SearchHit, SearchAsk, SearchBackend]
-- `workspace.ts`: Resolves a path the model gave against the workspace and refuses anything outside it — including… [resolveInWorkspace, displayPath, IGNORED_DIRS]
+- `workspace.ts`: Resolves a path the model gave against the workspace and refuses anything outside it — including… [resolveInWorkspace, physicalPath, leadsToPolicyPath]
 
 ## packages/companion
 
