@@ -1,0 +1,303 @@
+[
+ {
+  "config": {
+   "id": "lmstudio",
+   "type": "openai-compatible",
+   "name": "LM Studio",
+   "baseUrl": "http://localhost:1234/v1",
+   "location": "server"
+  },
+  "description": "Models already downloaded in LM Studio, through its local server.",
+  "autodetect": true
+ },
+ {
+  "config": {
+   "id": "lmstudio-bionic",
+   "type": "openai-compatible",
+   "name": "LM Studio Bionic",
+   "baseUrl": "http://localhost:1235/v1",
+   "location": "server"
+  },
+  "description": "Models loaded in LM Studio Bionic. It is a separate app from LM Studio and serves on port 1235 by default.",
+  "autodetect": true
+ },
+ {
+  "config": {
+   "id": "ollama",
+   "type": "openai-compatible",
+   "name": "Ollama",
+   "baseUrl": "http://localhost:11434/v1",
+   "location": "server"
+  },
+  "description": "Models pulled with Ollama.",
+  "autodetect": true
+ },
+ {
+  "config": {
+   "id": "jan",
+   "type": "openai-compatible",
+   "name": "Jan",
+   "baseUrl": "http://localhost:1337/v1",
+   "location": "server"
+  },
+  "description": "Models in Jan, through its local API server (Settings → Local API Server).",
+  "autodetect": true
+ },
+ {
+  "config": {
+   "id": "koboldcpp",
+   "type": "openai-compatible",
+   "name": "KoboldCpp",
+   "baseUrl": "http://localhost:5001/v1",
+   "location": "server"
+  },
+  "description": "The model loaded in KoboldCpp.",
+  "autodetect": true
+ },
+ {
+  "config": {
+   "id": "vllm",
+   "type": "openai-compatible",
+   "name": "vLLM",
+   "baseUrl": "http://localhost:8000/v1",
+   "location": "server"
+  },
+  "description": "Models served by vLLM (fast on NVIDIA cards).",
+  "autodetect": true
+ },
+ {
+  "config": {
+   "id": "textgen",
+   "type": "openai-compatible",
+   "name": "Text Generation WebUI",
+   "baseUrl": "http://localhost:5000/v1",
+   "location": "server"
+  },
+  "description": "The model loaded in oobabooga's text-generation-webui (start it with --api).",
+  "autodetect": true
+ },
+ {
+  "config": {
+   "id": "gpt4all",
+   "type": "openai-compatible",
+   "name": "GPT4All",
+   "baseUrl": "http://localhost:4891/v1",
+   "location": "server"
+  },
+  "description": "Models in GPT4All, through its local API server.",
+  "autodetect": true
+ },
+ {
+  "config": {
+   "id": "localai",
+   "type": "openai-compatible",
+   "name": "LocalAI / llamafile",
+   "baseUrl": "http://localhost:8080/v1",
+   "location": "server"
+  },
+  "description": "LocalAI or a llamafile, on their default port.",
+  "autodetect": true
+ },
+ {
+  "config": {
+   "id": "comfyui",
+   "type": "comfyui",
+   "name": "ComfyUI",
+   "baseUrl": "http://127.0.0.1:8188",
+   "location": "local"
+  },
+  "description": "Image, video and audio workflows in ComfyUI.",
+  "autodetect": true
+ },
+ {
+  "config": {
+   "id": "llamacpp",
+   "type": "openai-compatible",
+   "name": "llama.cpp (managed)",
+   "baseUrl": "http://127.0.0.1:8081/v1",
+   "location": "local"
+  },
+  "description": "The llama-server KesherAI starts for GGUF models you downloaded."
+ },
+ {
+  "config": {
+   "id": "openai",
+   "type": "openai-compatible",
+   "name": "OpenAI",
+   "baseUrl": "https://api.openai.com/v1",
+   "location": "cloud"
+  },
+  "description": "GPT models through the OpenAI API.",
+  "needsApiKey": true
+ },
+ {
+  "config": {
+   "id": "anthropic",
+   "type": "anthropic",
+   "name": "Anthropic",
+   "location": "cloud"
+  },
+  "description": "Claude models through the Anthropic API.",
+  "needsApiKey": true
+ },
+ {
+  "config": {
+   "id": "gemini",
+   "type": "openai-compatible",
+   "name": "Google Gemini",
+   "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+   "location": "cloud"
+  },
+  "description": "Gemini models through Google AI Studio (free API keys at aistudio.google.com).",
+  "needsApiKey": true,
+  "trainsOnData": "may"
+ },
+ {
+  "config": {
+   "id": "mistral",
+   "type": "openai-compatible",
+   "name": "Mistral",
+   "baseUrl": "https://api.mistral.ai/v1",
+   "location": "cloud"
+  },
+  "description": "Mistral and Codestral models through the Mistral API.",
+  "needsApiKey": true,
+  "trainsOnData": "may"
+ },
+ {
+  "config": {
+   "id": "deepseek",
+   "type": "openai-compatible",
+   "name": "DeepSeek",
+   "baseUrl": "https://api.deepseek.com/v1",
+   "location": "cloud"
+  },
+  "description": "DeepSeek chat and reasoning models.",
+  "needsApiKey": true
+ },
+ {
+  "config": {
+   "id": "xai",
+   "type": "openai-compatible",
+   "name": "xAI (Grok)",
+   "baseUrl": "https://api.x.ai/v1",
+   "location": "cloud"
+  },
+  "description": "Grok models through the xAI API.",
+  "needsApiKey": true
+ },
+ {
+  "config": {
+   "id": "openrouter",
+   "type": "openai-compatible",
+   "name": "OpenRouter",
+   "baseUrl": "https://openrouter.ai/api/v1",
+   "location": "cloud"
+  },
+  "description": "Hundreds of models from many labs behind one key.",
+  "needsApiKey": true,
+  "trainsOnData": "some"
+ },
+ {
+  "config": {
+   "id": "opencode-go",
+   "type": "openai-compatible",
+   "name": "OpenCode Go",
+   "baseUrl": "https://opencode.ai/zen/go/v1",
+   "location": "cloud"
+  },
+  "description": "Open coding models (Kimi, GLM, DeepSeek, Qwen, MiniMax, MiMo) on a flat $10/month plan with usage limits.",
+  "needsApiKey": true,
+  "trainsOnData": "some"
+ },
+ {
+  "config": {
+   "id": "zai",
+   "type": "openai-compatible",
+   "name": "Z.ai",
+   "baseUrl": "https://api.z.ai/api/paas/v4",
+   "location": "cloud"
+  },
+  "description": "GLM models (free glm-4.7-flash and glm-4.5-flash) from Z.ai.",
+  "needsApiKey": true
+ },
+ {
+  "config": {
+   "id": "nvidia-nim",
+   "type": "openai-compatible",
+   "name": "NVIDIA NIM",
+   "baseUrl": "https://integrate.api.nvidia.com/v1",
+   "location": "cloud"
+  },
+  "description": "NVIDIA's hosted model catalog on a free trial key (testing and evaluation).",
+  "needsApiKey": true,
+  "trainsOnData": "yes"
+ },
+ {
+  "config": {
+   "id": "ghostcli",
+   "type": "openai-compatible",
+   "name": "GhostCLI",
+   "baseUrl": "https://ghostcli.cloud/v1",
+   "location": "cloud"
+  },
+  "description": "Frontier coding models on a monthly plan through an unofficial relay (it sees what you send).",
+  "needsApiKey": true,
+  "trainsOnData": "may"
+ },
+ {
+  "config": {
+   "id": "cloudflare-ai",
+   "type": "openai-compatible",
+   "name": "Cloudflare Workers AI",
+   "baseUrl": "https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1",
+   "location": "cloud"
+  },
+  "description": "Open models on Cloudflare's network; a free daily allowance on every account (set your account id in the address).",
+  "needsApiKey": true
+ },
+ {
+  "config": {
+   "id": "sambanova",
+   "type": "openai-compatible",
+   "name": "SambaNova",
+   "baseUrl": "https://api.sambanova.ai/v1",
+   "location": "cloud"
+  },
+  "description": "Fast open models on a free tier with small daily limits (chat and research only).",
+  "needsApiKey": true
+ },
+ {
+  "config": {
+   "id": "cohere",
+   "type": "openai-compatible",
+   "name": "Cohere",
+   "baseUrl": "https://api.cohere.ai/compatibility/v1",
+   "location": "cloud"
+  },
+  "description": "Command models on a free trial key with rate limits (chat and research only).",
+  "needsApiKey": true
+ },
+ {
+  "config": {
+   "id": "ollama-cloud",
+   "type": "openai-compatible",
+   "name": "Ollama Cloud",
+   "baseUrl": "https://ollama.com/v1",
+   "location": "cloud"
+  },
+  "description": "Models hosted by Ollama; the free plan has a small monthly allowance (chat only).",
+  "needsApiKey": true
+ },
+ {
+  "config": {
+   "id": "groq",
+   "type": "openai-compatible",
+   "name": "Groq",
+   "baseUrl": "https://api.groq.com/openai/v1",
+   "location": "cloud"
+  },
+  "description": "Fast inference for open-weight models.",
+  "needsApiKey": true
+ }
+]
