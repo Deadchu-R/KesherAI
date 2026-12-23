@@ -449,7 +449,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K-G2 | Checks | tests for the WebSocket frames (r-20261223-67) (built) | S | 1.5 | GhostCLI | - |
 | K-G3 | Checks | tests for the HTTP request head parser (r-20261223-68) (built) | S | 1.5 | GhostCLI | - |
 | K-G4 | Checks | a test that rpc-v1.json and the router agree (r-20261223-69) (built) | S | 1.5 | GhostCLI | - |
-| K-G5 | Engines | the uasset header parser as a kesher-core module (r-20261223-70) (part built) | M | 4 | GhostCLI | - |
+| K-G5 | Engines | the uasset header parser as a kesher-core module (r-20261223-70) (built) | M | 4 | GhostCLI | - |
 | K-G6 | Engines | the Unity scene reader as a kesher-core module (r-20261223-71) (part built) | M | 4 | GhostCLI | - |
 | K-G7 | Engines | measure the stall of the engine and log parsers (r-20261223-72) (built) | S | 2 | GhostCLI | - |
 | K-G8 | Checks | a smoke script for a built kesherd (r-20261223-73) (built) | S | 2 | GhostCLI | - |
