@@ -163,7 +163,7 @@ export function opencodeCoder(p: { config: KesherConfig; registry: ProviderRegis
         ];
       }),
     ),
-    run: async ({ worktree, title, prompt, model, signal, onStep, attach, paths, run }) => {
+    run: async ({ worktree, title, prompt, model, signal, onStep, attach, paths, run, thinking }) => {
       // Only models the inbox may use run here (the free ones of OpenRouter, Z.ai, ...): a last guard. The runner has
       // already checked the task itself for the services that may train; here only the setting is known.
       // The relay's models pass here: the runner already checked the task with safeForRelay and the relay's last answer.
@@ -171,6 +171,8 @@ export function opencodeCoder(p: { config: KesherConfig; registry: ProviderRegis
       const chats = p.chats();
       // A run, not a chat the user opened: it lives on the Runs page, not in the chat list (runs.ts).
       const c = await chats.create({ kind: "code", workspace: worktree, mode: "auto", title, modelId: model, ...(run ? { run: { ...run, model, status: "working" as const, startedAt: Date.now() } } : {}) });
+      // The executor's reasoning setting, read at every turn of this run's chat.
+      if (thinking) await chats.update(c.id, { thinking });
       /** Follows the run's chat until its turn ends: the steps for the run guard, then the model's last answer. */
       const follow = async (): Promise<{ text: string }> => {
         const session = async () => (await chats.open(c.id))?.session;

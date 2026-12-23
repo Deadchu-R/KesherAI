@@ -93,6 +93,10 @@ export const SETTABLE: Record<string, Settable> = {
     check: (v) => (v === "" || (CLAUDE_EFFORTS as readonly unknown[]).includes(v) ? { value: v } : { error: "Choose low, medium, high or an empty string. בחרו low, medium, high או ריק." }),
   },
   "taskInbox.claude.cheapSmall": bool("Run small Claude Code tasks (docs only, style, one file) on the small Claude model at low effort (default on). משימות קטנות על מודל Claude קטן."),
+  "taskInbox.geminiCode.thinking": {
+    about: "Gemini code task reasoning (low, high, or empty for the model's own; default low). רמת חשיבה למשימות Gemini קוד.",
+    check: (v) => (v === "" || v === "low" || v === "high" ? { value: v } : { error: "Choose low, high or an empty string. בחרו low, high או ריק." }),
+  },
   "taskInbox.failover.askFirst": bool("When a provider runs out, ask the lead chat before moving waiting tasks to another provider (default on; off: they move by themselves). לשאול לפני העברת משימות לספק אחר."),
   "taskInbox.codex.model": codexModel(`Codex task model (default ${CODEX_DEFAULTS.model}; empty uses the CLI default). מודל Codex למשימות.`, (v) => /^[\w.:/-]{1,80}$/.test(v)),
   "taskInbox.codex.effort": codexEffort(`Codex task reasoning (low, medium, high; default ${CODEX_DEFAULTS.effort}). רמת חשיבה למשימות Codex.`),

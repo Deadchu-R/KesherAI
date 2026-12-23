@@ -76,7 +76,7 @@ async function setup(tasks: Record<string, string>, report?: string) {
 /** A fake coder with a ready Gemini connection holding a canary key; it records every run's options. */
 const CANARY = "AIzaSyCANARYKEY0123456789abcdefghijkl";
 function fakeCoder(o: { fail?: (model: string) => Error | undefined; geminiReady?: boolean } = {}) {
-  const runs: Array<{ model: string; title: string; prompt: string; keys: string[] }> = [];
+  const runs: Array<{ model: string; title: string; prompt: string; keys: string[]; thinking?: string }> = [];
   // The connection's key lives only in this closure (as in the provider registry); nothing the inbox sees carries it.
   const key = CANARY;
   const coder: NonNullable<TaskInboxDeps["coder"]> = {
@@ -84,7 +84,7 @@ function fakeCoder(o: { fail?: (model: string) => Error | undefined; geminiReady
     models: async () => ["opencode-go/mimo-v2.6-flash", "opencode-go/mimo-v2.6-pro"],
     free: { gemini: { ready: () => o.geminiReady ?? !!key, models: async () => ["gemini/gemini-2.5-flash"] } },
     run: async (opts) => {
-      runs.push({ model: opts.model, title: opts.title, prompt: opts.prompt, keys: Object.keys(opts) });
+      runs.push({ model: opts.model, title: opts.title, prompt: opts.prompt, keys: Object.keys(opts), ...(opts.thinking ? { thinking: opts.thinking } : {}) });
       const err = o.fail?.(opts.model);
       if (err) throw err;
       opts.onStep(2);
@@ -164,6 +164,8 @@ test("gemini-code: a safe S task runs on the Gemini model on a gcode/* branch, c
       assert.match(t.branch, /^gcode\//);
       assert.match(t.modelUsed ?? "", /gemini-2\.5-flash/);
     }
+    // No setting saved: the cheap reasoning level.
+    assert.ok(runs.length > 0 && runs.every((r) => r.thinking === "low"));
     // The private and the L task never reached the model.
     assert.ok(runs.every((r) => !/c-20261201-0[34]/.test(r.title)));
     assert.equal((await inbox.task("c-20261201-03")).status, "failed");

@@ -404,6 +404,7 @@ export const KesherConfigSchema = z.object({
           dailyCap: z.number().int().min(0).max(500).default(30),
           // The free tier may train on prompts: only low-risk non-security tasks go there; off stops them.
           freeTrainingOk: z.boolean().default(true),
+          thinking: z.enum(["low", "high", ""]).default("low"),
         })
         .prefault({}),
       // Gemini chat (chat-code.ts): a chat agent of the Gemini connector takes small low-risk code tasks and sends diffs.

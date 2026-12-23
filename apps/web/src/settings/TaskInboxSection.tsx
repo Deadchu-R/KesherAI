@@ -204,6 +204,14 @@ function GeminiCodeSettings({ s, put }: { s: InboxState; put: (body: Record<stri
         <input dir="ltr" defaultValue={c.model} maxLength={120} disabled={!c.enabled} aria-label={L("מודל Gemini קוד", "Gemini code model")} onBlur={(e) => e.target.value.trim() !== c.model && /^gemini\/[\w.:-]+$/.test(e.target.value.trim()) && set({ model: e.target.value.trim() })} />
       </label>
       <label className="row wrap small">
+        <span className="grow">{L("חשיבה", "Reasoning")}</span>
+        <select value={c.thinking ?? "low"} disabled={!c.enabled} onChange={(e) => set({ thinking: e.target.value })} aria-label={L("חשיבה למשימות Gemini קוד", "Reasoning for Gemini code tasks")}>
+          <option value="low">{L("נמוכה (ברירת מחדל)", "Low (default)")}</option>
+          <option value="high">{L("גבוהה", "High")}</option>
+          <option value="">{L("של המודל", "The model's own")}</option>
+        </select>
+      </label>
+      <label className="row wrap small">
         <input type="checkbox" checked={c.freeTrainingOk !== false} disabled={!c.enabled} onChange={(e) => set({ freeTrainingOk: e.target.checked })} />
         <span className="grow">{L("לאפשר שליחה לשכבה החינמית (עלולה לאמן על הבקשות): רק משימות בסיכון נמוך שאינן אבטחה", "Allow the free tier (it may train on prompts): only low-risk, non-security tasks")}</span>
       </label>

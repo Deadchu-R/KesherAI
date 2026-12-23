@@ -687,6 +687,10 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
           if (!/^gemini\/[\w.:-]{1,100}$/.test(m)) throw new Error("Pick a Gemini model (gemini/…).");
           gm.model = m;
         }
+        if (o.thinking !== undefined) {
+          if (o.thinking !== "low" && o.thinking !== "high" && o.thinking !== "") throw new Error("Gemini code thinking must be low, high or empty.");
+          gm.thinking = o.thinking;
+        }
         cur.geminiCode = gm as typeof cur.geminiCode;
       }
       // Gemini chat (Settings › Task inbox card): on/off and the daily cap of diffs taken in from a Gemini chat agent.

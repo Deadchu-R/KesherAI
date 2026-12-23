@@ -37,6 +37,7 @@ for (const [key, before, value, invalid] of [
   ["taskInbox.claude.sameFailureStop", 2, 3, 11],
   ["taskInbox.claude.model", "sonnet", "opus", "bad name"],
   ["taskInbox.claude.effort", "medium", "high", "max"],
+  ["taskInbox.geminiCode.thinking", "low", "high", "medium"],
   ["quickAsk.providerCap", 300, 5000, false],
   ["taskInbox.notWhileGame", true, false, "maybe"],
 ] as const) {
