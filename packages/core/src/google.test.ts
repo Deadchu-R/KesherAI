@@ -39,7 +39,9 @@ async function fakeGoogle() {
         .filter(([, f]) => !f.trashed)
         .filter(([, f]) => (parent ? (parent === "root" && !f.parents) || f.parents?.includes(parent) : q.includes("mimeType") ? f.mimeType === "application/vnd.google-apps.folder" : true))
         .map(([id, f]) => ({ id, name: f.name, appProperties: f.appProperties }));
-      return json(200, { files: list });
+      const size = Number(url.searchParams.get("pageSize") ?? 1000);
+      const from = Number(url.searchParams.get("pageToken") ?? 0);
+      return json(200, { files: list.slice(from, from + size), ...(list.length > from + size ? { nextPageToken: String(from + size) } : {}) });
     }
     if (url.pathname === "/api/files" && req.method === "POST") {
       const meta = JSON.parse(await read(req)) as { name: string; mimeType: string };
@@ -163,6 +165,21 @@ test("the card's folder: create and use, pick a listed one, refuse an unknown id
     assert.equal((await put({ id: first.id })).statusCode, 200);
     assert.equal((await chosen())?.id, first.id);
     assert.equal((await put({ id: "nope" })).statusCode, 400);
+  } finally {
+    await s.close();
+    g.close();
+  }
+});
+
+test("the card's folder is found past the first page of the Drive's folders, not made twice", async () => {
+  const g = await fakeGoogle();
+  const s = await createKesherServer({ dataDir: await mkdtemp(join(tmpdir(), "kesher-gd-")), autodetect: false, pluginRoots: [], googleEndpoints: g.endpoints });
+  try {
+    await s.app.inject({ method: "PUT", url: "/api/google/client", payload: { clientId: "cid" } });
+    await signIn(s);
+    for (let i = 0; i < 130; i++) g.files.set(`old${i}`, { name: `n${i}`, mimeType: "application/vnd.google-apps.folder" });
+    const res = await s.app.inject({ method: "PUT", url: "/api/google/folder", payload: { name: "n125" } });
+    assert.deepEqual(res.json(), { folder: { id: "old125", name: "n125" } });
   } finally {
     await s.close();
     g.close();
