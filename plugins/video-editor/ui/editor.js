@@ -851,16 +851,53 @@
     let v = m.volume;
     if (m.fadeIn && rel < m.fadeIn) v *= rel / m.fadeIn;
     if (m.fadeOut && end - rel < m.fadeOut) v *= Math.max(0, end - rel) / m.fadeOut;
-    // Someone speaking now (a transcript line under the playhead): lower, as the export's ducking does.
+    // Someone speaking now: lower, as the export's ducking does.
     if (m.duck) v *= duckFactor(m, t);
     return Math.min(1, v);
+  }
+  // The voice the player ducks under: the loudness of each file's own sound, read once, the first time ducking needs
+  // it. Kept by the file's address: the blobs themselves, because the page may not fetch (no connections at all).
+  const voiceBlobs = new Map();
+  const voiceLevels = new Map(); // address -> an envelope (duck.js), or null while it is read or when it cannot be
+  /** An address for a file's bytes, remembered so its sound can be read later. */
+  function mediaUrl(bytes, type) {
+    const blob = new Blob([bytes], type ? { type } : {}), url = URL.createObjectURL(blob);
+    voiceBlobs.set(url, blob);
+    return url;
+  }
+  function voiceOf(url) {
+    if (!voiceLevels.has(url) && voiceBlobs.has(url)) {
+      voiceLevels.set(url, null);
+      // 8 kHz is plenty for how loud a voice is, and keeps a long video small in memory.
+      void voiceBlobs.get(url).arrayBuffer()
+        .then((b) => new window.OfflineAudioContext(1, 1, 8000).decodeAudioData(b))
+        .then((a) => voiceLevels.set(url, window.KDuck.envelope(Array.from({ length: a.numberOfChannels }, (_, i) => a.getChannelData(i)), a.sampleRate)))
+        .catch(() => undefined); // no sound in the file, or a kind the browser cannot decode: the transcript stands in
+    }
+    return voiceLevels.get(url) ?? null;
+  }
+  /** How loud the video's own sound is (dB, at the clip's volume) at timeline second `t`, or null when not known. */
+  function voiceLevel(t) {
+    let start = 0;
+    for (const c of clips) {
+      const d = len(c);
+      if (t < start + d) {
+        if (media[mOf(c)]?.kind === "image") return -120;
+        const env = voiceOf(!mOf(c) && soundPath ? newAudio.src : media[mOf(c)]?.url);
+        return env ? window.KDuck.levelAt(env, c.from + (t - start) * spd(c)) + 20 * Math.log10((c.vol ?? 1) || 1e-6) : null;
+      }
+      start += d;
+    }
+    return null;
   }
   // The ducking the player applies eases with the same attack and release times as the export's compressor.
   let duckNow = 1;
   let duckAt = 0;
-  /** The multiplier for the music at `t`: down while a transcript line is spoken, going down and coming back at the set speeds. */
+  /** The multiplier for the music at `t`: down while the voice is over the threshold, going down and coming back at the set speeds. */
   function duckFactor(m, t) {
-    const target = captions().some((c) => t >= c.start && t <= c.end) ? window.KDuck.gainAt(m.duckKeys, t, m.duckDepth) : 1;
+    const level = voiceLevel(t);
+    const spoken = level === null ? captions().some((c) => t >= c.start && t <= c.end) : level >= m.duckThreshold;
+    const target = spoken ? window.KDuck.gainAt(m.duckKeys, t, m.duckDepth) : 1;
     const at = performance.now(), dt = at - duckAt;
     duckAt = at;
     // After a pause or a jump the music is simply where it should be.
@@ -951,7 +988,7 @@
   async function addClip(fileName, path, bytes, replace) {
     if (!path) throw new Error(T("needChat", "To add clips, open the video editor from a chat"));
     const kind = /\.(png|jpe?g|webp|gif|bmp)$/i.test(fileName) ? "image" : "video";
-    const url = URL.createObjectURL(new Blob([bytes]));
+    const url = mediaUrl(bytes);
     let duration = 5;
     if (kind === "video") {
       const v = document.createElement("video");
@@ -2139,7 +2176,7 @@
       if (!input?.bytes) return;
       $("empty").hidden = true;
       $("name").textContent = input.name;
-      video.src = URL.createObjectURL(new Blob([input.bytes], { type: input.type }));
+      video.src = mediaUrl(input.bytes, input.type);
       await new Promise((resolve, reject) => { video.onloadedmetadata = resolve; video.onerror = () => reject(new Error("The video could not be played here.")); });
       source = { name: input.name, path: input.path, duration: video.duration };
       media = [{ path: input.path, kind: "video", url: video.src, duration: video.duration, name: input.name }];
@@ -2152,7 +2189,7 @@
         // The added files come back from the chat's folder; a clip whose file is gone is left out.
         const back = await Promise.all((kept.media ?? []).map(async (md) => {
           const bytes = await kesher.call("media.bytes", { id: `chat:${md.path}` }).catch(() => null);
-          return bytes ? { ...md, url: URL.createObjectURL(new Blob([bytes])) } : null;
+          return bytes ? { ...md, url: mediaUrl(bytes) } : null;
         }));
         media = [media[0], ...back.map((b) => b ?? { kind: "gone" })];
         clips = kept.clips.filter((c) => media[mOf(c)] && media[mOf(c)].kind !== "gone").map((c) => ({ ...c, color: window.KColor.clean(c.color), voice: window.KVoice.clean(c.voice), grade: window.KGrade.clean(c.grade), orient: window.KOrient.clean(c.orient), crop: window.KCrop.clean(c.crop), ...Object.fromEntries(Object.entries(window.KKeyframes.PROPS).filter(([n]) => c[n]).map(([n, r]) => [n, window.KKeyframes.clean(c[n], r.min, r.max)])) }));
@@ -2165,7 +2202,7 @@
       }
       if (input.sound && input.soundBytes) {
         soundPath = input.sound;
-        newAudio.src = URL.createObjectURL(new Blob([input.soundBytes], { type: "audio/wav" }));
+        newAudio.src = mediaUrl(input.soundBytes, "audio/wav");
         video.muted = true;
         msg(T("replaced", "The sound was replaced from the sound editor"));
       }

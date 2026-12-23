@@ -1,7 +1,8 @@
 // The video editor's audio ducking, as pure functions (no page, no clock): how far the music is lowered under the voice
 // (depth, dB) and how loud the voice has to be (threshold, dB). packages/core/src/video-duck.ts holds the export's copy
-// (a test keeps the two the same). The player lowers the music by `gain(depth)` while a transcript line is spoken; the
-// export's side-chain compressor listens to the real voice level, so the threshold acts there.
+// (a test keeps the two the same). The player lowers the music by `gain(depth)` while the voice is louder than the
+// threshold (`envelope` / `levelAt` of the clip's own sound; a transcript line stands in until the sound is read), as
+// the export's side-chain compressor listens to the real voice level.
 (function () {
   "use strict";
 
@@ -66,5 +67,24 @@
     return globalThis.KKeyframes.addKey(cleanKeys(keys), Math.max(0, t), clean({ depth }).depth, undefined, RANGE.depth.min, RANGE.depth.max);
   }
 
-  globalThis.KDuck = { RANGE, TIMING, cleanTiming, follow, clean, gain, cleanKeys, depthAt, gainAt, setKey };
+  /** The length of one step of a voice envelope, in seconds. */
+  const STEP = 0.05;
+
+  /** The loudness of a sound over time: one RMS level in dB per {@link STEP}, over all its channels (arrays of samples). */
+  function envelope(channels, rate) {
+    const size = Math.max(1, Math.round(rate * STEP)), length = channels[0]?.length ?? 0;
+    const out = new Float32Array(Math.ceil(length / size));
+    for (let i = 0; i < out.length; i++) {
+      const from = i * size, to = Math.min(length, from + size);
+      let sum = 0;
+      for (const ch of channels) for (let n = from; n < to; n++) sum += ch[n] * ch[n];
+      out[i] = 10 * Math.log10(sum / ((to - from) * channels.length) || 1e-12);
+    }
+    return out;
+  }
+
+  /** The level (dB) of an envelope at second `t` of its sound; silence outside it. */
+  const levelAt = (env, t) => (t >= 0 && env[Math.floor(t / STEP)] !== undefined ? env[Math.floor(t / STEP)] : -120);
+
+  globalThis.KDuck = { RANGE, TIMING, cleanTiming, follow, clean, gain, cleanKeys, depthAt, gainAt, setKey, envelope, levelAt };
 })();

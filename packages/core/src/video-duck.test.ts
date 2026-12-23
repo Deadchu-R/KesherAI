@@ -114,3 +114,18 @@ test("the player's ducking follows the target: down at the attack time, back up 
   for (let i = 0; i < 100; i++) { const n = KT.follow(w, 0.3, 16, 200, 400); assert.ok(n <= w && n >= 0.3); w = n; }
   assert.equal(KT.follow(0.5, 0.3, 0, 20, 400), 0.3);
 });
+
+test("the player's voice level: an envelope in dB, silence where there is no sound", async () => {
+  // @ts-expect-error plain browser script, sets globalThis.KDuck
+  await import("../../../plugins/video-editor/ui/duck.js");
+  const D = (globalThis as unknown as { KDuck: { envelope(c: Float32Array[], rate: number): Float32Array; levelAt(e: Float32Array, t: number): number } }).KDuck;
+  const rate = 8000;
+  const s = new Float32Array(rate); // 1 s: quiet half, then a voice at half of full scale
+  for (let i = rate / 2; i < rate; i++) s[i] = i % 2 ? 0.5 : -0.5;
+  const env = D.envelope([s, s], rate);
+  assert.equal(env.length, 20);
+  assert.ok(D.levelAt(env, 0.2) < -100);
+  assert.ok(Math.abs(D.levelAt(env, 0.7) - -6.02) < 0.1);
+  assert.equal(D.levelAt(env, 5), -120);
+  assert.equal(D.levelAt(env, -1), -120);
+});
