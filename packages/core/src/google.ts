@@ -308,8 +308,17 @@ export class GoogleDrive {
    */
   async listFolders(): Promise<Array<{ id: string; name: string }>> {
     const q = encodeURIComponent(`mimeType='${FOLDER_MIME}' and 'root' in parents and trashed=false`);
-    const found = await this.call<{ files: Array<{ id: string; name: string; isAppAuthorized?: boolean; capabilities?: { canAddChildren?: boolean } }> }>(`${this.endpoints.api}/files?q=${q}&fields=files(id,name,isAppAuthorized,capabilities(canAddChildren))&orderBy=name&pageSize=100`);
-    return found.files.filter((f) => f.isAppAuthorized !== false && f.capabilities?.canAddChildren !== false).map(({ id, name }) => ({ id, name }));
+    type Folder = { id: string; name: string; isAppAuthorized?: boolean; capabilities?: { canAddChildren?: boolean } };
+    const files: Folder[] = [];
+    let page = "";
+    // Every page: the usable ones may come after a hundred of the user's own (at most 2,000 are read).
+    for (let i = 0; i < 20; i++) {
+      const found = await this.call<{ files: Folder[]; nextPageToken?: string }>(`${this.endpoints.api}/files?q=${q}&fields=nextPageToken,files(id,name,isAppAuthorized,capabilities(canAddChildren))&orderBy=name&pageSize=100${page}`);
+      files.push(...found.files);
+      if (!found.nextPageToken) break;
+      page = `&pageToken=${encodeURIComponent(found.nextPageToken)}`;
+    }
+    return files.filter((f) => f.isAppAuthorized !== false && f.capabilities?.canAddChildren !== false).map(({ id, name }) => ({ id, name }));
   }
 
   /**
