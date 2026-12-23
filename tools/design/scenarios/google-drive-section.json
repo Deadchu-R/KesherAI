@@ -1,0 +1,86 @@
+{
+  "id": "google-drive-section",
+  "title": "Google Drive: choose the folder for saved files and design batches",
+  "titleHe": "Google Drive: בחירת התיקייה לקבצים שמורים ולחבילות עיצוב",
+  "source": "apps/web/src/settings/GoogleDriveSection.tsx",
+  "commit": "eafac84",
+  "description": "Settings card for Google Drive. The user connects the account, picks the folder where saved files and design batches are stored, and syncs. States: not connected, connecting, connected, needs client id, waiting for sign-in, syncing, error.",
+  "descriptionHe": "כרטיס הגדרות ל-Google Drive. המשתמש מחבר את החשבון, בוחר את התיקייה שבה נשמרים הקבצים והחבילות, ומסנכרן. מצבים: לא מחובר, מתחבר, מחובר, חסר מזהה לקוח, ממתין לאימות, מסנכרן, שגיאה.",
+  "tokensOnly": true,
+  "viewports": [
+    { "name": "phone", "width": 390, "note": "Phone, Hebrew and English" },
+    { "name": "in-chat", "width": null, "note": "In-chat view, Hebrew and English" }
+  ],
+  "states": [
+    {
+      "id": "not-connected",
+      "label": "Not connected",
+      "labelHe": "לא מחובר",
+      "elements": [
+        { "type": "heading", "text": "Google Drive", "textHe": "Google Drive" },
+        { "type": "hint", "text": "Saved files and design batches are stored in a folder you choose in your Drive.", "textHe": "קבצים שמורים וחבילות עיצוב נשמרים בתיקייה שתבחר ב-Drive שלך." },
+        { "type": "button", "text": "Connect Google Drive", "textHe": "חבר Google Drive", "primary": true }
+      ]
+    },
+    {
+      "id": "needs-client",
+      "label": "Needs client id",
+      "labelHe": "חסר מזהה לקוח",
+      "elements": [
+        { "type": "heading", "text": "Google Drive", "textHe": "Google Drive" },
+        { "type": "hint", "text": "Add a Google OAuth client id in Settings before connecting.", "textHe": "הוסף מזהה לקוח של Google OAuth בהגדרות לפני החיבור." },
+        { "type": "button", "text": "Go to client settings", "textHe": "עבור להגדרות הלקוח", "primary": true }
+      ]
+    },
+    {
+      "id": "waiting",
+      "label": "Waiting for sign-in",
+      "labelHe": "ממתין לאימות",
+      "elements": [
+        { "type": "heading", "text": "Google Drive", "textHe": "Google Drive" },
+        { "type": "status", "text": "Waiting for you to sign in in the browser…", "textHe": "ממתין שתיכנס בדפדפן…", "tone": "pending" },
+        { "type": "button", "text": "Cancel", "textHe": "בטל" }
+      ]
+    },
+    {
+      "id": "connected",
+      "label": "Connected, choose folder",
+      "labelHe": "מחובר, בחירת תיקייה",
+      "elements": [
+        { "type": "heading", "text": "Google Drive", "textHe": "Google Drive" },
+        { "type": "status", "text": "Connected", "textHe": "מחובר", "tone": "ok" },
+        { "type": "field", "label": "Folder for saved files and design batches", "labelHe": "תיקייה לקבצים שמורים ולחבילות עיצוב", "placeholder": "Choose a folder…", "placeholderHe": "בחר תיקייה…" },
+        { "type": "hint", "text": "Saved files and design batches go to this folder.", "textHe": "קבצים שמורים וחבילות עיצוב יישמרו בתיקייה הזו." },
+        { "type": "button", "text": "Sync now", "textHe": "סנכרן עכשיו", "primary": true },
+        { "type": "button", "text": "Disconnect", "textHe": "נתק" },
+        { "type": "meta", "text": "Last sync: {time}", "textHe": "סנכרון אחרון: {time}" }
+      ]
+    },
+    {
+      "id": "syncing",
+      "label": "Syncing",
+      "labelHe": "מסנכרן",
+      "elements": [
+        { "type": "heading", "text": "Google Drive", "textHe": "Google Drive" },
+        { "type": "status", "text": "Syncing…", "textHe": "מסנכרן…", "tone": "pending" },
+        { "type": "button", "text": "Sync now", "textHe": "סנכרן עכשיו", "primary": true, "disabled": true }
+      ]
+    },
+    {
+      "id": "error",
+      "label": "Error",
+      "labelHe": "שגיאה",
+      "elements": [
+        { "type": "heading", "text": "Google Drive", "textHe": "Google Drive" },
+        { "type": "status", "text": "{error}", "textHe": "{error}", "tone": "error" },
+        { "type": "button", "text": "Try again", "textHe": "נסה שוב", "primary": true }
+      ]
+    }
+  ],
+  "notes": [
+    "Use tokens only (var(--...)); no hard-coded colors.",
+    "Hebrew and English in both the 390 px phone view and the in-chat view.",
+    "Every board title is at most 160 characters.",
+    "Claude only reviews and publishes."
+  ]
+}
