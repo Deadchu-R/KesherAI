@@ -239,20 +239,22 @@ fn close_code(payload: &[u8]) -> Result<Option<u16>, u16> {
     }
 }
 
-/// One call from the client: `{"call":"status","id":1}`.
+/// One call from the client: `{"call":"status","id":1}`, or `{"call":"watch","id":2,"run":7}`.
 #[derive(Debug, PartialEq)]
 pub struct Call {
     /// The call's name. It comes from the client: never put it in an answer.
     pub name: String,
     /// The client's number for the call; the answer repeats it.
     pub id: u64,
+    /// The run a `watch` call names.
+    pub run: Option<u64>,
 }
 
-/// Reads a call. Only this flat shape is taken: the two keys once each in any order, the name without escapes, the id
-/// a whole number up to 2^53 - 1. Anything else is `None`.
+/// Reads a call. Only this flat shape is taken: `call`, `id` and at most one `run`, once each in any order, the name
+/// without escapes, the numbers whole and up to 2^53 - 1. Anything else is `None`.
 pub fn parse_call(text: &str) -> Option<Call> {
     let mut rest = text.trim().strip_prefix('{')?;
-    let (mut name, mut id) = (None, None);
+    let (mut name, mut id, mut run) = (None, None, None);
     loop {
         let (key, after) = json_string(rest.trim_start())?;
         rest = after.trim_start().strip_prefix(':')?.trim_start();
@@ -262,21 +264,31 @@ pub fn parse_call(text: &str) -> Option<Call> {
                 (name, rest) = (Some(v.to_string()), after);
             }
             "id" if id.is_none() => {
-                let end = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
-                let (digits, after) = rest.split_at(end);
-                if digits.len() > 1 && digits.starts_with('0') {
-                    return None;
-                }
-                (id, rest) = (Some(digits.parse().ok().filter(|n| *n <= MAX_ID)?), after);
+                let (v, after) = json_count(rest)?;
+                (id, rest) = (Some(v), after);
+            }
+            "run" if run.is_none() => {
+                let (v, after) = json_count(rest)?;
+                (run, rest) = (Some(v), after);
             }
             _ => return None,
         }
         rest = rest.trim_start();
         match rest.strip_prefix(',') {
             Some(after) => rest = after,
-            None => return if rest == "}" { Some(Call { name: name?, id: id? }) } else { None },
+            None => return if rest == "}" { Some(Call { name: name?, id: id?, run }) } else { None },
         }
     }
+}
+
+/// A whole number up to 2^53 - 1 at the start of `s`, without a leading zero, and what follows it.
+fn json_count(s: &str) -> Option<(u64, &str)> {
+    let end = s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len());
+    let (digits, after) = s.split_at(end);
+    if digits.len() > 1 && digits.starts_with('0') {
+        return None;
+    }
+    Some((digits.parse().ok().filter(|n| *n <= MAX_ID)?, after))
 }
 
 /// A JSON string without escapes at the start of `s`, and what follows it.
@@ -419,7 +431,7 @@ mod tests {
 
     #[test]
     fn calls() {
-        let call = |name: &str, id| Some(Call { name: name.into(), id });
+        let call = |name: &str, id| Some(Call { name: name.into(), id, run: None });
         assert_eq!(parse_call(r#"{"call":"status","id":7}"#), call("status", 7));
         assert_eq!(parse_call(" { \"id\" : 0 , \"call\" : \"ping\" }\n"), call("ping", 0));
         assert_eq!(parse_call(r#"{"call":"a","id":9007199254740991}"#), call("a", MAX_ID));

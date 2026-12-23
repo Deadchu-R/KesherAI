@@ -161,12 +161,17 @@ fn parses_the_call_envelope() {
     let call = parse_call(" \n{\"id\":9007199254740991, \"call\":\"status\"}\t").expect("valid call");
     assert_eq!(call.id, 9_007_199_254_740_991);
     assert_eq!(call.name, "status");
+    assert_eq!(call.run, None);
+    assert_eq!(parse_call(r#"{"run":3,"call":"watch","id":2}"#).and_then(|c| c.run), Some(3));
 
     for invalid in [
         r#"{"call":"status","id":9007199254740992}"#,
         r#"{"call":"status","id":1,"id":2}"#,
         r#"{"call":"sta\u0074us","id":1}"#,
         r#"{"call":"status","id":1}{}"#,
+        r#"{"call":"watch","id":1,"run":"3"}"#,
+        r#"{"call":"watch","id":1,"run":3,"run":3}"#,
+        r#"{"call":"watch","id":1,"path":3}"#,
     ] {
         assert!(parse_call(invalid).is_none(), "accepted {invalid}");
     }

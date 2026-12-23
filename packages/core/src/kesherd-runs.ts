@@ -26,6 +26,32 @@ async function ask<T>(path: string, s: Services, body?: unknown): Promise<T | un
   }
 }
 
+/** Where a run stands, as `GET /v1/runs` answers. */
+interface RunAnswer {
+  state?: unknown;
+  folders?: unknown;
+  bytes?: unknown;
+  models?: unknown;
+}
+
+/**
+ * Starts a run and follows it to its end. A run given up on (too long, or an answer that cannot be read) is cancelled,
+ * so kesherd does not go on with work the app is about to do itself.
+ */
+async function runInKesherd(s: Services, body: { kind: string } & Record<string, unknown>, follows = MAX_FOLLOWS, progress?: (folders: number, bytes: number) => void): Promise<RunAnswer | undefined> {
+  const run = (await ask<{ run?: unknown }>("/v1/runs", s, body))?.run;
+  if (typeof run !== "number") return undefined;
+  for (let i = 0; i < follows; i++) {
+    const at = await ask<RunAnswer>(`/v1/runs?run=${run}&wait=${WAIT_SECONDS}`, s);
+    if (at?.state === "done") return at;
+    if (at?.state === "failed" || at?.state === "cancelled") return undefined;
+    if (at?.state !== "running") break;
+    if (typeof at.folders === "number" && typeof at.bytes === "number") progress?.(at.folders, at.bytes);
+  }
+  await ask("/v1/runs/cancel", s, { run });
+  return undefined;
+}
+
 /**
  * {@link import("./model-scan.js").scanComputer}, run in kesherd.
  *
@@ -39,14 +65,8 @@ export async function scanComputerInKesherd(s: Services, home?: string, env?: No
   const folders = computerFolders(s.config.modelFolders, home, env);
   // Node's `join` tidies a path and Rust keeps it as written, so only tidy full paths go to kesherd.
   if (folders.some((f) => !isAbsolute(f.folder) || join(f.folder) !== f.folder)) return undefined;
-  const run = (await ask<{ run?: unknown }>("/v1/runs", s, { kind: "model-scan", folders }))?.run;
-  if (typeof run !== "number") return undefined;
-  for (let i = 0; i < MAX_FOLLOWS; i++) {
-    const at = await ask<{ state?: unknown; models?: unknown }>(`/v1/runs?run=${run}&wait=${WAIT_SECONDS}`, s);
-    if (at?.state === "running") continue;
-    if (at?.state !== "done" || !Array.isArray(at.models)) return undefined;
-    const models = at.models as FoundModel[];
-    return folders.map((f) => ({ ...f, models: models.filter((m) => m.folder === f.folder) })).filter((f) => f.models.length > 0);
-  }
-  return undefined;
+  const at = await runInKesherd(s, { kind: "model-scan", folders });
+  if (!at || !Array.isArray(at.models)) return undefined;
+  const models = at.models as FoundModel[];
+  return folders.map((f) => ({ ...f, models: models.filter((m) => m.folder === f.folder) })).filter((f) => f.models.length > 0);
 }

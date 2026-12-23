@@ -18,7 +18,7 @@ const JSON_TYPES = new Set(["string", "number", "boolean"]);
 const URL_ENV = "KESHERD_URL";
 
 const pascal = (id) => id.split(/[^A-Za-z0-9]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join("");
-const key = (k) => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.stringify(k));
+const key = (k) => (/^[A-Za-z_$][\w$]*\??$/.test(k) ? k : JSON.stringify(k));
 
 /**
  * Checks one `{ key: "type" }` map and returns its entries. With `lists`, a key may also be a list of objects, written
@@ -137,7 +137,7 @@ export function buildKesherdTypes(spec) {
           ...docComment(`One message from ${route}: an event's name and its data.`),
           `export type ${name}Message = { [E in keyof ${name}]: { event: E; data: ${name}[E] } }[keyof ${name}];`,
           "",
-          ...iface(`${name}Call`, `One message to ${route}: a call, and a number that its answer repeats.`, [["call", Object.keys(e.calls).map((c) => JSON.stringify(c)).join(" | ")], ["id", "number"]]),
+          ...iface(`${name}Call`, `One message to ${route}: a call, and a number that its answer repeats.`, [["call", Object.keys(e.calls).map((c) => JSON.stringify(c)).join(" | ")], ["id", "number"], ...fields(e.callFields ?? {}, `${where}.callFields`).map(([k, t]) => [`${k}?`, t])]),
         );
         item.calls = e.calls;
         calls = true;

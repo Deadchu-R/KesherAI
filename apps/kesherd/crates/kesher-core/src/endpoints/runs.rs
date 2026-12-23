@@ -27,6 +27,8 @@ fn accept(req: &Request) -> Reply {
             ("run".into(), Value::number(run.id as f64)),
             ("kind".into(), Value::text(run.kind)),
             ("state".into(), Value::text(run.state.as_str())),
+            ("folders".into(), Value::number(run.progress.folders as f64)),
+            ("bytes".into(), Value::number(run.progress.bytes as f64)),
             ("models".into(), models),
         ]);
         (200, answer.write())

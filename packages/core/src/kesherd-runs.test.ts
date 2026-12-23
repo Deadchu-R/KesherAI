@@ -49,6 +49,22 @@ test("a run in kesherd: nothing while it is off, and any answer it cannot use le
     asked = 0;
     assert.equal(await scanComputerInKesherd(on, home, {}), undefined, JSON.stringify(bad));
   }
+  // A run it gives up on is cancelled; a failed one has ended by itself.
+  const posted: string[] = [];
+  const stub = globalThis.fetch;
+  globalThis.fetch = (async (url: URL, init?: RequestInit) => {
+    if (init?.method === "POST") posted.push(`${url.pathname} ${String(init.body)}`);
+    return stub(url, init);
+  }) as typeof fetch;
+  answers = [[200, '{"run":7}'], [200, "not json"], [200, "{}"]];
+  asked = 0;
+  assert.equal(await scanComputerInKesherd(on, home, {}), undefined);
+  assert.equal(posted.at(-1), '/v1/runs/cancel {"run":7}');
+  posted.length = 0;
+  answers = [[200, '{"run":8}'], [200, '{"state":"failed"}']];
+  asked = 0;
+  assert.equal(await scanComputerInKesherd(on, home, {}), undefined);
+  assert.equal(posted.length, 1, "only the start");
   answers = [[200, '{"run":1}'], [200, '{"state":"running","models":[]}'], [200, '{"state":"done","models":[]}']];
   asked = 0;
   assert.deepEqual(await scanComputerInKesherd(on, home, {}), []);

@@ -3,14 +3,16 @@
   "method": "GET",
   "path": "/v1/socket",
   "stream": "websocket",
-  "doc": "A WebSocket (RFC 6455, version 13), text messages only. kesherd sends {\"event\": name, \"data\": {...}}: hello first, then heartbeats and answers. The client sends {\"call\": name, \"id\": n}; the answer event repeats the id, and an unknown call gets refused. Anything else closes the connection.",
-  "calls": { "ping": "pong", "status": "status-reply" },
+  "doc": "A WebSocket (RFC 6455, version 13), text messages only. kesherd sends {\"event\": name, \"data\": {...}}: hello first, then heartbeats and answers. The client sends {\"call\": name, \"id\": n}; the answer event repeats the id, and an unknown call gets refused. The call watch also takes run (a run's number, POST /v1/runs): it is answered by a run event at once and at every change of its state or progress, until the run ends; at most 8 runs are watched. Anything else closes the connection.",
+  "calls": { "ping": "pong", "status": "status-reply", "watch": "run" },
+  "callFields": { "run": "number" },
   "events": {
     "hello": { "service": "string", "version": "string", "rpc": "string" },
     "heartbeat": { "seq": "number", "at": "number" },
     "pong": { "id": "number" },
     "status-reply": { "id": "number", "uptimeSecs": "number", "restarts": "number", "launcher": "string" },
-    "refused": { "id": "number", "error": "string" }
+    "refused": { "id": "number", "error": "string" },
+    "run": { "id": "number", "run": "number", "state": "string", "folders": "number", "bytes": "number" }
   },
   "heartbeatSeconds": 15,
   "maxMessageBytes": 4096

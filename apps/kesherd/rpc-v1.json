@@ -139,17 +139,26 @@
       "method": "GET",
       "path": "/v1/socket",
       "stream": "websocket",
-      "doc": "A WebSocket (RFC 6455, version 13), text messages only. kesherd sends {\"event\": name, \"data\": {...}}: hello first, then heartbeats and answers. The client sends {\"call\": name, \"id\": n}; the answer event repeats the id, and an unknown call gets refused. Anything else closes the connection.",
-      "calls": { "ping": "pong", "status": "status-reply" },
+      "doc": "A WebSocket (RFC 6455, version 13), text messages only. kesherd sends {\"event\": name, \"data\": {...}}: hello first, then heartbeats and answers. The client sends {\"call\": name, \"id\": n}; the answer event repeats the id, and an unknown call gets refused. The call watch also takes run (a run's number, POST /v1/runs): it is answered by a run event at once and at every change of its state or progress, until the run ends; at most 8 runs are watched. Anything else closes the connection.",
+      "calls": { "ping": "pong", "status": "status-reply", "watch": "run" },
+      "callFields": { "run": "number" },
       "events": {
         "hello": { "service": "string", "version": "string", "rpc": "string" },
         "heartbeat": { "seq": "number", "at": "number" },
         "pong": { "id": "number" },
         "status-reply": { "id": "number", "uptimeSecs": "number", "restarts": "number", "launcher": "string" },
-        "refused": { "id": "number", "error": "string" }
+        "refused": { "id": "number", "error": "string" },
+        "run": { "id": "number", "run": "number", "state": "string", "folders": "number", "bytes": "number" }
       },
       "heartbeatSeconds": 15,
       "maxMessageBytes": 4096
+    },
+    {
+      "id": "runs-cancel",
+      "method": "POST",
+      "path": "/v1/runs/cancel",
+      "doc": "Asks a run to stop. The body is JSON, {\"run\": <number>} and nothing else (up to 64 bytes). state is the run's state now: still running until its work has stopped, then cancelled; an ended run is left as it is. An unknown number is 404.",
+      "response": { "run": "number", "state": "string" }
     },
     {
       "id": "runs-start",
@@ -162,9 +171,9 @@
       "id": "runs",
       "method": "GET",
       "path": "/v1/runs",
-      "doc": "Where a run stands: run is its number, wait (0 to 10) the seconds to wait for its end. state is running, done or failed; models is the model files a done model-scan found (else empty). Runs are kept in memory only: an unknown number is 404.",
+      "doc": "Where a run stands: run is its number, wait (0 to 10) the seconds to wait for its end. state is running, done, failed or cancelled; folders and bytes say how far it is; models is the model files a done model-scan found (else empty). Runs are kept in memory only: an unknown number is 404.",
       "query": { "run": "string", "wait": "string" },
-      "response": { "run": "number", "kind": "string", "state": "string", "models": [{ "path": "string", "name": "string", "size": "number", "source": "string", "folder": "string", "format": "string" }] }
+      "response": { "run": "number", "kind": "string", "state": "string", "folders": "number", "bytes": "number", "models": [{ "path": "string", "name": "string", "size": "number", "source": "string", "folder": "string", "format": "string" }] }
     }
   ],
   "errors": {

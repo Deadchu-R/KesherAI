@@ -25,7 +25,7 @@ fn start(body: &[u8]) -> (u16, String) {
     // The list of kinds: a new one is a new arm here.
     let run = match body.get("kind").and_then(Value::as_str) {
         Some("model-scan") => match parse_folders(&body) {
-            Ok(folders) => RUNS.start("model-scan", move || scan(&folders)),
+            Ok(folders) => RUNS.start("model-scan", move |control| scan(&folders, control)),
             Err(message) => return (400, error_body(message)),
         },
         _ => return (400, error_body("no such kind of run")),

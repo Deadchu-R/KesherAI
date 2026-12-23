@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use crate::engines::gguf::{scan_folder, ModelFolder, ModelFormat, DEFAULT_MODEL_DEPTH};
 use crate::json::Value;
+use crate::runs::{Control, Progress};
 
 /// The most folders of one scan.
 const MAX_FOLDERS: usize = 256;
@@ -28,14 +29,21 @@ pub fn parse_folders(body: &Value) -> Result<Vec<ModelFolder>, &'static str> {
         .collect()
 }
 
-/// The models of every folder, in the folders' order; `None` for too many, or a path that is not UTF-8.
-pub fn scan(folders: &[ModelFolder]) -> Option<Value> {
+/// The models of every folder, in the folders' order; `None` for too many, a path that is not UTF-8, or a cancel.
+/// Progress counts the named folders done and the bytes of their models; a cancel is seen between folders.
+pub fn scan(folders: &[ModelFolder], control: &Control) -> Option<Value> {
     let mut out = Vec::new();
-    for folder in folders {
+    let mut bytes = 0;
+    for (done, folder) in folders.iter().enumerate() {
+        if control.cancelled() {
+            return None;
+        }
+        control.progress(Progress { folders: done as u64, bytes });
         for model in scan_folder(folder, DEFAULT_MODEL_DEPTH) {
             if out.len() >= MAX_MODELS {
                 return None;
             }
+            bytes += model.size;
             let format = match model.format {
                 ModelFormat::Gguf => "gguf",
                 ModelFormat::Safetensors => "safetensors",

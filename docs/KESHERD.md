@@ -922,11 +922,12 @@ number is unknown (404) and the app does the work itself. At most 4 run at once;
   A kind that runs a program or writes files needs its own decision, as `/v1/pty` did.
 - **Start:** `POST /v1/runs` with `{"kind": …, …}` answers the run's number. An unknown kind is 400, a full table 429.
 - **Follow:** `GET /v1/runs?run=<n>&wait=<seconds, at most 10>` answers at once when the run has ended, else when it
-  ends or the wait is over. Next, with the first kind that has progress: a `watch` call on `/v1/socket` pushes a `run`
-  event at every change, and the same endpoint gives the result.
+  ends or the wait is over. The answer says how far the run is (`folders`, `bytes`). On `/v1/socket`, a `watch` call
+  with the run's number pushes a `run` event at every change; the same endpoint gives the result.
 - **Fallback:** the app asks only with `kesherd.enabled` on. Any answer it cannot use (not running, 429, `failed`,
   its own time limit) means it does the work in TypeScript, as before.
-- **Cancel** comes with the first kind whose work can be stopped half way; until then an unwanted run ends by itself.
+- **Cancel:** `POST /v1/runs/cancel` with `{"run": <n>}`. The work sees the flag between its steps and the run ends
+  `cancelled`, without a result. The app cancels a run it gives up on.
 
 **Order:** read-only scans (model folders, K80's file parts), then downloads and install jobs, then programs
 (K61 to K68, K75, K78), then the running chats (K36 to K40).

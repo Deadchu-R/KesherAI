@@ -1,0 +1,7 @@
+{
+  "id": "runs-cancel",
+  "method": "POST",
+  "path": "/v1/runs/cancel",
+  "doc": "Asks a run to stop. The body is JSON, {\"run\": <number>} and nothing else (up to 64 bytes). state is the run's state now: still running until its work has stopped, then cancelled; an ended run is left as it is. An unknown number is 404.",
+  "response": { "run": "number", "state": "string" }
+}

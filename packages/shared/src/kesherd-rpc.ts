@@ -278,10 +278,21 @@ export interface KesherdRefused {
   error: string;
 }
 
+/** The `run` event on `GET /v1/socket`. */
+export interface KesherdRun {
+  id: number;
+  run: number;
+  state: string;
+  folders: number;
+  bytes: number;
+}
+
 /**
  * The events `GET /v1/socket` sends, by name. A WebSocket (RFC 6455, version 13), text messages only. kesherd sends
  * {"event": name, "data": {...}}: hello first, then heartbeats and answers. The client sends {"call": name, "id": n};
- * the answer event repeats the id, and an unknown call gets refused. Anything else closes the connection.
+ * the answer event repeats the id, and an unknown call gets refused. The call watch also takes run (a run's number,
+ * POST /v1/runs): it is answered by a run event at once and at every change of its state or progress, until the run
+ * ends; at most 8 runs are watched. Anything else closes the connection.
  */
 export interface KesherdSocket {
   hello: KesherdHello;
@@ -289,6 +300,7 @@ export interface KesherdSocket {
   pong: KesherdPong;
   "status-reply": KesherdStatusReply;
   refused: KesherdRefused;
+  run: KesherdRun;
 }
 
 /** One message from `GET /v1/socket`: an event's name and its data. */
@@ -296,8 +308,19 @@ export type KesherdSocketMessage = { [E in keyof KesherdSocket]: { event: E; dat
 
 /** One message to `GET /v1/socket`: a call, and a number that its answer repeats. */
 export interface KesherdSocketCall {
-  call: "ping" | "status";
+  call: "ping" | "status" | "watch";
   id: number;
+  run?: number;
+}
+
+/**
+ * `POST /v1/runs/cancel`. Asks a run to stop. The body is JSON, {"run": <number>} and nothing else (up to 64 bytes).
+ * state is the run's state now: still running until its work has stopped, then cancelled; an ended run is left as it
+ * is. An unknown number is 404.
+ */
+export interface KesherdRunsCancel {
+  run: number;
+  state: string;
 }
 
 /**
@@ -317,13 +340,15 @@ export interface KesherdRunsQuery {
 
 /**
  * `GET /v1/runs`. Where a run stands: run is its number, wait (0 to 10) the seconds to wait for its end. state is
- * running, done or failed; models is the model files a done model-scan found (else empty). Runs are kept in memory
- * only: an unknown number is 404.
+ * running, done, failed or cancelled; folders and bytes say how far it is; models is the model files a done model-scan
+ * found (else empty). Runs are kept in memory only: an unknown number is 404.
  */
 export interface KesherdRuns {
   run: number;
   kind: string;
   state: string;
+  folders: number;
+  bytes: number;
   models: Array<{ path: string; name: string; size: number; source: string; folder: string; format: string }>;
 }
 
@@ -367,9 +392,10 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "line-order", method: "GET", path: "/v1/line-order", response: { order: [{ id: "string" }] } },
   { id: "line-order-save", method: "POST", path: "/v1/line-order", response: { order: [{ id: "string" }] } },
   { id: "pty", method: "GET", path: "/v1/pty", query: { program: "string", arg: "string", cwd: "string", cols: "number", rows: "number" }, events: { started: { pid: "number" }, output: { text: "string" }, exit: { code: "number" } } },
-  { id: "socket", method: "GET", path: "/v1/socket", calls: { ping: "pong", status: "status-reply" }, events: { hello: { service: "string", version: "string", rpc: "string" }, heartbeat: { seq: "number", at: "number" }, pong: { id: "number" }, "status-reply": { id: "number", uptimeSecs: "number", restarts: "number", launcher: "string" }, refused: { id: "number", error: "string" } } },
+  { id: "socket", method: "GET", path: "/v1/socket", calls: { ping: "pong", status: "status-reply", watch: "run" }, events: { hello: { service: "string", version: "string", rpc: "string" }, heartbeat: { seq: "number", at: "number" }, pong: { id: "number" }, "status-reply": { id: "number", uptimeSecs: "number", restarts: "number", launcher: "string" }, refused: { id: "number", error: "string" }, run: { id: "number", run: "number", state: "string", folders: "number", bytes: "number" } } },
+  { id: "runs-cancel", method: "POST", path: "/v1/runs/cancel", response: { run: "number", state: "string" } },
   { id: "runs-start", method: "POST", path: "/v1/runs", response: { run: "number" } },
-  { id: "runs", method: "GET", path: "/v1/runs", query: { run: "string", wait: "string" }, response: { run: "number", kind: "string", state: "string", models: [{ path: "string", name: "string", size: "number", source: "string", folder: "string", format: "string" }] } },
+  { id: "runs", method: "GET", path: "/v1/runs", query: { run: "string", wait: "string" }, response: { run: "number", kind: "string", state: "string", folders: "number", bytes: "number", models: [{ path: "string", name: "string", size: "number", source: "string", folder: "string", format: "string" }] } },
 ];
 
 function hasShape(v: unknown, shape: NonNullable<KesherdEndpoint["response"]>): boolean {
@@ -512,6 +538,16 @@ export function isKesherdLineOrderSave(v: unknown): v is KesherdLineOrderSave {
 }
 
 /**
+ * Whether a parsed `POST /v1/runs/cancel` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdRunsCancel(v: unknown): v is KesherdRunsCancel {
+  return hasShape(v, { run: "number", state: "string" });
+}
+
+/**
  * Whether a parsed `POST /v1/runs` answer has the contract's shape.
  *
  * @param v - The parsed JSON.
@@ -528,5 +564,5 @@ export function isKesherdRunsStart(v: unknown): v is KesherdRunsStart {
  * @returns True for a well-formed answer.
  */
 export function isKesherdRuns(v: unknown): v is KesherdRuns {
-  return hasShape(v, { run: "number", kind: "string", state: "string", models: [{ path: "string", name: "string", size: "number", source: "string", folder: "string", format: "string" }] });
+  return hasShape(v, { run: "number", kind: "string", state: "string", folders: "number", bytes: "number", models: [{ path: "string", name: "string", size: "number", source: "string", folder: "string", format: "string" }] });
 }
