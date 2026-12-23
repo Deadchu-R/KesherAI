@@ -3,7 +3,7 @@ import { isTextModelId, textModelsOnly } from "./text-models.js";
 /** The connection id of the user's OpenCode Go plan (packages/providers/src/presets.ts). */
 export const OPENCODE_PROVIDER = "opencode-go";
 /** GhostCLI's defaults: on, 30 tasks a day, the relay's own best-first order, only at its good hours. */
-export const GHOSTCLI_DEFAULTS = { enabled: true, dailyCap: 300, models: [], goodHoursOnly: true, parallel: 3 };
+export const GHOSTCLI_DEFAULTS = { enabled: true, dailyCap: 300, models: [], goodHoursOnly: true, parallel: 3, thinking: "low" };
 /** Gemini code's defaults: on, a current Flash model, 30 tasks a day, training allowed for safe tasks. */
 export const GEMINI_CODE_DEFAULTS = { enabled: true, model: "gemini/gemini-2.5-flash", dailyCap: 30, freeTrainingOk: true, thinking: "low" };
 /** Gemini chat's defaults: on (low-risk tasks only, always), 60 a day (Roee, 3.12: our own caps are generous; Gemini's own limits are its concern). */
@@ -24,7 +24,7 @@ export function ghostcliCompat(executor, model) {
 /** The defaults: a cheap model for small work, a stronger (still cheap) one for the rest, 15 a day. */
 // Defaults by cost (Go plan, 2026-11-22, requests a month): Kimi K3 ~98 (44 requests spent a 5-hour window and 20% of
 // the month), MiMo-V2.6-Pro ~3,260, MiMo-V2.6-Flash ~30,100. An agent task makes tens of requests, so the cheap pair.
-export const OPENCODE_DEFAULTS = { enabled: true, small: "opencode-go/mimo-v2.6-flash", strong: "opencode-go/mimo-v2.6-pro", dailyCap: 15, freeTrainingOk: true };
+export const OPENCODE_DEFAULTS = { enabled: true, small: "opencode-go/mimo-v2.6-flash", strong: "opencode-go/mimo-v2.6-pro", dailyCap: 15, freeTrainingOk: true, thinking: "low" };
 /**
  * The OpenCode Go model for a task, by its size: the cheap one for S, the strong one for M and L (like OpenCode's own
  * `small_model` beside `model`, and Cline's separate Plan and Act models). A task's own `model` that names an OpenCode
@@ -139,6 +139,26 @@ export const FREE_PROVIDERS = [
 ];
 /** Fable / Mythos first (Roee, 10.12), then Opus, then Sonnet, then GLM 5.x and the rest; Haiku-size models are skipped (heavy tasks only). */
 const relayRank = (id) => (/fable|mythos/i.test(id) ? 0 : /opus/i.test(id) ? 1 : /sonnet/i.test(id) ? 2 : /glm-5/i.test(id) ? 3 : 4);
+/**
+ * The relay's models with the cheaper default first: Sonnet before the strongest ones (Roee's standing rule, 14.12: a
+ * cheap default for every provider). Used when the user set no model order; the rest keeps the relay's order.
+ *
+ * @param listed - The relay's models, strongest first.
+ * @returns The same models, Sonnet ones first.
+ */
+export const relayCheapFirst = (listed) => [...listed].sort((a, b) => Number(!/sonnet/i.test(a)) - Number(!/sonnet/i.test(b)));
+/**
+ * The reasoning level for a self-work run's chat (12-MP: local model tasks have a cheap default, low).
+ *
+ * @param modelId - The run's model (`llamacpp/…`, a `quick-…` engine or a paired `main/…` one).
+ * @param setting - `taskInbox.localThinking`.
+ * @returns The level to set on the chat, or undefined for another model or when the setting is the model's own.
+ */
+export function selfWorkThinking(modelId, setting) {
+    if (!modelId || !/^(main\/)?(llamacpp|quick-[\w-]+|ollama|lmstudio|engine-[\w-]+)\//.test(modelId))
+        return undefined;
+    return (setting ?? "low") || undefined;
+}
 /** The relays the task inbox can use. */
 export const RELAY_PROVIDERS = [
     {
