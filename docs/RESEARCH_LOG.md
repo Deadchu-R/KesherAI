@@ -6002,3 +6002,130 @@ provider facts below are from earlier knowledge and must be re-checked before re
   every 5 min, resumable from the inbox save, task state `waiting-batch`, sensitive tasks never sent); counters
   `batchTokens` / `batchSavedUsd` on the "Batch API" quota row; `packages/shared/src/boomerang.ts` used by `delegate`
   parts with `return: "summary"`. Batched research has no web search (one answer from the model), the report says so.
+
+## 2026-12-23 — Travel: multi-city, "anywhere", street map, full compare view (Claude helper; web search, code in view)
+Fills the gap left by KesherAI#52 and #53 (queued 07.12, no report in the repo). WebFetch was blocked for most sites
+here, so web facts come from search summaries of the named pages; what is marked (unverified) must be checked first.
+**Others.** Skyscanner "Everywhere": origin set, destination open, destinations listed by price, dates exact, a month or
+"cheapest month". Google Flights: Explore is a map with the destination left blank (filters budget, length, duration),
+plus date grid and price graph. Kiwi Nomad: several cities with a stay length each, it tries the orders and sells one
+price. Duffel: multi-city is one offer request with more than two `slices`; split tickets with `include_split_ticket`.
+**Data.** Travelpayouts `prices_for_dates` has a `unique` switch for "only origin specified" (so origin-only looks
+supported, unverified with a real token); `/v1/city-directions` is marked deprecated in favour of it. Prices are a cache
+of other users' searches: show their age, never as bookable. Our `duffel.ts` already sends `slices`.
+**Map.** OSM's own raster tiles: no offline or bulk download, a distinct User-Agent, cache at least 7 days. Nominatim:
+at most 1 request/s for the whole app, identify it, cache; no autocomplete (unverified wording). OpenFreeMap: free
+vector tiles (MapLibre), no key, no cookies, no request limit, no SLA, weekly PMTiles downloads. Gzip size, secondary
+sources: Leaflet about 40 KB, MapLibre GL about 200-250 KB.
+**Take.** Anywhere = a price-sorted city list from one cached call, tap a city for its month calendar. Multi-city = our
+own legs (2-5), priced separately with the self-transfer warnings we have, plus a single ticket through Duffel when its
+key is set, plus deep links to the sites' multi-city search. Compare view = the parts we have (flight cards, stay cards,
+saved compare) on one page: columns on the computer; List / Dates / Map tabs and a bottom-sheet filter on the phone.
+Map = MapLibre + OpenFreeMap in a lazy chunk; no WebGL or no network: today's distance chart.
+**Leave out.** Booking or payment; Kiwi-style guarantees; order optimisation for 6+ cities; live "Explore" map of the
+whole world; public OSM raster tiles as a default for every user; shipping offline map files.
+**Plan.** 1) anywhere in core + list; 2) multi-city in core + form; 3) compare page without a map; 4) stay coordinates
+(Nominatim, only when the map is opened, first 20, cached on disk); 5) street map (Roee's OK for the dependency).
+**Language and weight.** All TypeScript. Anywhere and multi-city are a few HTTP calls (network bound; 5 legs = 5 cached
+calls). Order optimisation for 5 cities = 120 orders, under 1 ms in JS; Rust/WASM would gain nothing. Map: MapLibre draws
+on the GPU (WebGL) on NVIDIA/AMD/Apple/Adreno/Mali alike; CPU-only or software WebGL gets the chart. Cost: one npm
+dependency, about +200 KB gzip loaded only with the map. Measure first: chunk size, first map draw on the phone, memory
+with 50 pins. Nearby airports by distance (optional): OurAirports (public domain), 3,244 large and medium airports with
+scheduled service, about 200 KB of text (computed here); `metro.ts` already covers city codes.
+**Stopped at:** not tested: origin-only Travelpayouts with a token, OpenFreeMap terms page, Nominatim policy page.
+Sources: https://www.skyscanner.com/flights/advice/choose-your-next-adventure-skyscanner-everywhere-search ,
+https://support.google.com/travel/answer/7664728 , https://www.kiwi.com/en/landing/anywhere ,
+https://duffel.com/docs/api/offer-requests , https://support.travelpayouts.com/hc/en-us/articles/203956163 ,
+https://operations.osmfoundation.org/policies/tiles/ , https://operations.osmfoundation.org/policies/nominatim/ ,
+https://github.com/hyperknot/openfreemap , https://github.com/davidmegginson/ourairports-data
+
+## 2026-12-23 — Share a place from social media (Claude helper; fills KesherAI#87)
+**Others.** Rhyme (was Roamy), ReelsMap, ReelTravel, PlanPin, Doko, Triply, Somedays: share a reel/link into the app, AI
+pulls the places, pins them on a map, builds a trip; mostly iOS, mostly freemium (Rhyme about $50 a year). Wanderlog
+added link and shared-video import in autumn 2026, into a trip only, and a competitor's test saw it miss 2 of 12 places.
+Google Maps lists are manual. No app named RYOKO turned up. All send the content to their servers.
+**What a link gives.** TikTok oEmbed returns title (the caption), author and thumbnail (keyless: unverified). Instagram
+oEmbed is tokenless since 15.6.2026 but returns embed code only: no caption, author or thumbnail. YouTube: we already
+read the transcript (`travel/trip-from-link.ts`). Android: `apps/android/plugins/share` already receives shared text and
+pictures.
+**Take.** One "Save place" flow: link or caption or screenshot in, local model out (name, kind, city, country, how sure),
+the user confirms each place before it is saved, saved on the PC grouped by country/city/kind, "plan a trip from these".
+When a link gives no text (Instagram), ask for a screenshot: a local vision model reads it. Nothing leaves the PC except
+the link fetch and, for the pin, the place's name and city.
+**Leave out.** Logging in to Instagram/TikTok, scraping behind their walls, downloading the video, a cloud model on the
+content by default, social feeds or sharing lists with strangers.
+**Plan.** 1) places store + routes; 2) extraction from link/caption; 3) Saved places tab; 4) phone "Save place" on share;
+5) screenshot path; 6) chat tool; 7) pin on the map (with the travel map).
+**Language and weight.** TypeScript: store, fetches and UI. The only heavy part is the model: already llama.cpp
+(CUDA / Vulkan / Metal / CPU per platform); a caption is about 1k tokens, seconds even on CPU (not measured). Screenshot:
+the installed local vision model, nothing new downloaded for text links. Rust or WASM: no gain. Measure first: places
+found and missed on 20 real Hebrew and English captions.
+**Stopped at:** TikTok oEmbed and what Instagram's page shows without a login: try on the PC with real links.
+Sources: https://developers.tiktok.com/doc/Embed ,
+https://developers.facebook.com/blog/post/2026/06/15/tokenless-access-to-meta-oembed-apis/ ,
+https://apps.apple.com/app/id6748781672 , https://apps.apple.com/us/app/id6755888482 ,
+https://getplotline.app/blog/wanderlog-review
+
+## 2026-12-23 — A small math model for Study, against Qwen3.5-9B (Claude helper)
+**Found.** TwIL-8B (webAI, 8.8B on Granite 4.2, Q4_K_M about 5 GB) claims MATH-500 98.2 against 96.6 for Qwen3.5-9B and
+38% fewer output tokens on AIME 2026: vendor numbers, on full-precision weights, and its licence is **non-commercial**.
+Qwen3.5-9B is Apache-2.0 (third-party listing, check the model card), a thinking model that wants a long output budget.
+No independent head-to-head of a permissively licensed 7-9B math model that is clearly better was found. Products for
+step-by-step maths (tutors, calculators) lean on a symbolic engine for the answer, not on a bigger model (from knowledge).
+**Decision.** Do not add a math model now. Keep the installed model, check final answers with the `calculate` tool we
+have, and make the question measurable with our own set in Hebrew and English; look again when a candidate with a
+permissive licence beats the installed model on it.
+**Leave out.** Bundling or auto-downloading any model; a non-commercial model in the list; training our own.
+**Plan.** 1) `evals/math` set + runner; 2) Study explanations verify the final number with `calculate`; 3) run the set on
+the PC.
+**Language and weight.** Runner in TypeScript like `evals/agents`. The exact check is our BigInt code (no download, every
+platform). SymPy would need Python (Pyodide/WASM about 10+ MB download, unverified): stays in the existing tool item.
+Models run in llama.cpp per platform. Measure first: share of correct final answers, tokens and seconds per problem.
+**Stopped at:** no model was run.
+Sources: https://huggingface.co/webAI-Official/TwIL-8B , https://huggingface.co/unsloth/Qwen3.5-9B-GGUF ,
+https://www.marktechpost.com/2026/11/04/webai-twil-8b-reasoning-model/
+
+## 2026-12-23 — Self-hosted hubs: "build your own" (Claude helper, code in view)
+**Others.** Cloudflare's "Deploy to Cloudflare" button clones the repo into the user's GitHub/GitLab, creates the Durable
+Object and asks for secrets listed in `.dev.vars.example`, with descriptions from package.json; public repos only; a
+subdirectory must be fully self-contained. Home Assistant and Tailscale onboarding: a short list, each step checked live
+(from knowledge).
+**Ours.** `apps/hub` imports `packages/shared` by relative path, so a deploy button on the subdirectory would fail to
+build (confirmed in the imports and Cloudflare's monorepo limit). The working path is the README's: fork, import in
+Workers Builds with root `apps/hub`, Google client ID, secrets typed in the dashboard, pair.
+**Take.** A wizard in Settings › Cloud hub that walks those steps and checks each one against the new hub; a hub page that
+says which setting is missing (yes/no only, never a value).
+**Leave out.** KesherAI holding a Cloudflare token or typing secrets; a shared hub run by us; a bundled wrangler; a
+separate template repo (only if Roee wants the button: it needs a second repo kept in step by CI).
+**Plan.** 1) setup status in the hub; 2) "missing" screen on the hub page; 3) wizard in the app. Later, decide: sign-in
+without a Google OAuth client (one-time setup code, then a passkey) — the Google step is the hardest one, but this is
+security work.
+**Language and weight.** TypeScript only (Worker, page, app). No PC weight; free Cloudflare plan. Measure first: how long
+a first set-up takes and at which step it stops.
+**Stopped at:** the wizard's steps were not walked on a fresh Cloudflare account.
+Sources: https://developers.cloudflare.com/workers/platform/deploy-buttons/ , apps/hub/README.md
+
+## 2026-12-23 — Edge and Firefox stores, computer control on macOS/Linux, embedded Tailscale (Claude helper)
+**Stores.** Edge Add-ons: free registration (Partner Center, a Microsoft account), upload the zip, listing, privacy
+declarations and policy URL; updates only through the store. Firefox: addons.mozilla.org signs both listed and unlisted
+add-ons; unlisted ones update through `browser_specific_settings.gecko.update_url`; listed ones through the store. Source
+upload is needed only for minified or bundled code (ours is plain files). `scripts/pack-extension.ts` already packs both;
+`extension-store.yml` publishes Chrome only. **Plan:** add Edge and Firefox (listed) steps that are skipped without their
+secrets, and listing text in docs/store. Leave out: self-hosted .xpi/.crx updates.
+**Computer control beyond Windows.** Linux Wayland: XDG RemoteDesktop portal + libei for input (GNOME 46+, KDE Plasma 6;
+not Hyprland), ScreenCast/PipeWire for pictures, AT-SPI2 for the element tree. X11: xdotool. macOS: Accessibility and
+Screen Recording permissions (from knowledge). **Plan:** first a read-only "what this computer can do" probe, then X11
+(smallest), then the portal, macOS when a Mac can test it. Leave out: root input tools (ydotool daemon).
+**Embedded Tailscale (KesherAI#55).** Community apps embed `tsnet` through gomobile with no VPN permission; Android needs
+the interface list passed from Kotlin and only one gomobile library per app. No official support found. **Decision:** not
+now; the Tailscale app button works. **Updates in parts (KesherAI#56):** no longer a research blocker: the manifest,
+downloader and swap are in the code (`packages/core/src/parts-*.ts`, `apps/desktop/src/parts-active.ts`).
+**Language and weight.** Stores: CI only, no weight. Linux control: TypeScript over D-Bus for the portal; libei needs a
+small native helper (C or Rust sidecar, built per distro: the main cost). macOS: a small Swift helper (needs a Mac to
+build and sign). Measure first: screenshot and click latency through each path. Tailscale: Go, several MB per APK ABI
+(unverified).
+**Stopped at:** macOS requirements and Chrome/AMO policy pages were not read this time.
+Sources: https://github.com/MicrosoftDocs/edge-developer (publish-extension.md),
+https://extensionworkshop.com/documentation/publish/source-code-submission/ ,
+https://github.com/mozilla/extension-workshop , https://chromium.googlesource.com/external/gitlab.freedesktop.org/libinput/libei.git ,
+https://github.com/GilangPambudi/protol , https://github.com/tailscale/tailscale/issues/17311
