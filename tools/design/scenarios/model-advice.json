@@ -1,0 +1,97 @@
+{
+  "group": "מודלים · Models",
+  "mocks": [
+    {
+      "url": "**/api/models",
+      "method": "GET",
+      "json": {
+        "models": [
+          {
+            "id": "llamacpp/Qwen3.6-35B-A3B",
+            "providerId": "llamacpp",
+            "providerModelId": "Qwen3.6-35B-A3B",
+            "name": "Qwen3.6-35B-A3B",
+            "category": "chat",
+            "location": "local"
+          },
+          {
+            "id": "llamacpp/Qwen3.6-27B",
+            "providerId": "llamacpp",
+            "providerModelId": "Qwen3.6-27B",
+            "name": "Qwen3.6-27B",
+            "category": "chat",
+            "location": "local"
+          }
+        ],
+        "errors": []
+      }
+    },
+    {
+      "url": "**/api/conversations/model-advice",
+      "method": "GET",
+      "json": {
+        "id": "model-advice",
+        "projectId": null,
+        "title": "Qwen3.6-35B-A3B",
+        "kind": "chat",
+        "modelId": "llamacpp/Qwen3.6-35B-A3B",
+        "auto": false,
+        "mode": "auto-edit",
+        "createdAt": { "$ago": "2m" },
+        "updatedAt": { "$ago": "2m" },
+        "messageCount": 0,
+        "session": {
+          "id": "model-advice",
+          "status": "idle",
+          "modelId": "llamacpp/Qwen3.6-35B-A3B",
+          "mode": "auto-edit",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": []
+      }
+    },
+    {
+      "url": "**/api/conversations/model-advice/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    }
+  ],
+  "boards": [
+    {
+      "id": "ModelAdviceNote",
+      "title": "המלצה למודל צפוף למשימות סוכן בבורר המודלים",
+      "titleEn": "Dense model recommendation for agent work in the model picker",
+      "locale": "he",
+      "route": "#/c/model-advice",
+      "viewports": ["desktop", "phone"],
+      "steps": [
+        { "click": ".model-chip:has-text('Qwen3.6-35B-A3B')" },
+        { "wait": ".model-advice-note" }
+      ],
+      "phoneSteps": [
+        { "click": ".model-chip:has-text('Qwen3.6-35B-A3B')", "force": true },
+        { "wait": ".model-advice-note" }
+      ]
+    },
+    {
+      "id": "ModelAdviceNoteEn",
+      "title": "המלצה למודל צפוף למשימות סוכן בבורר המודלים (אנגלית)",
+      "titleEn": "Dense model recommendation for agent work in the model picker (English)",
+      "locale": "en",
+      "route": "#/c/model-advice",
+      "viewports": ["desktop", "phone"],
+      "steps": [
+        { "click": ".model-chip:has-text('Qwen3.6-35B-A3B')" },
+        { "wait": ".model-advice-note" }
+      ],
+      "phoneSteps": [
+        { "click": ".model-chip:has-text('Qwen3.6-35B-A3B')", "force": true },
+        { "wait": ".model-advice-note" }
+      ]
+    }
+  ]
+}
