@@ -27,7 +27,7 @@ pub const IO_REPARSE_TAG_MOUNT_POINT: u32 = 0xA000_0003;
 const NS_POSIX: u8 = 0;
 #[allow(dead_code)]
 const NS_WIN32: u8 = 1;
-const NS_DOS: u8 = 2;
+pub const NS_DOS: u8 = 2;
 
 /// The largest NTFS cluster (2 MB); a bigger value means a damaged boot sector.
 const MAX_CLUSTER: u64 = 2 * 1024 * 1024;

@@ -4,7 +4,7 @@
 //! `build()` here: same limits, same "the rest" sums), so the server and the phone read it without knowing which
 //! engine made it. Only folders and large files keep a name, which keeps memory near 25 bytes per record.
 
-use crate::mft::Record;
+use crate::mft::{FileName, Record, NS_DOS};
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
@@ -24,6 +24,8 @@ const NONE: u32 = u32::MAX;
 const IN_USE: u8 = 1;
 const DIR: u8 = 2;
 const LINK: u8 = 4;
+/// The name held is the DOS 8.3 alias, so a long name that comes later replaces it.
+const DOS_NAMED: u8 = 8;
 
 /// Every record of the volume, by record number.
 #[derive(Default)]
@@ -74,15 +76,22 @@ impl Table {
         }
     }
 
-    /// Adds one parsed MFT record (a base record, or an extension record carrying its base's size).
+    /// Adds one parsed MFT record (a base record, or an extension record carrying its base's name or size).
     pub fn add_record(&mut self, no: u64, r: &Record) {
         if r.base != 0 {
-            if let (Some(s), Ok(base)) = (r.size, u32::try_from(r.base)) {
-                if base == NONE || (self.limit > 0 && base as usize >= self.limit) {
+            if let Ok(base) = u32::try_from(r.base) {
+                if base == NONE || (self.limit > 0 && base as usize >= self.limit) || (r.size.is_none() && r.name.is_none()) {
                     return;
                 }
                 self.ensure(base as usize);
-                self.size[base as usize] = s;
+                if let Some(s) = r.size {
+                    self.size[base as usize] = s;
+                }
+                // A record that overflowed (many hard links) can keep every name here. The base may be read
+                // later, so whether it is a folder or a large file is not known yet: the name is kept.
+                if let Some(f) = &r.name {
+                    self.set_name(base, f, true);
+                }
             }
             return;
         }
@@ -92,7 +101,7 @@ impl Table {
         }
         self.ensure(i as usize);
         let at = i as usize;
-        self.flags[at] = IN_USE | if r.is_dir { DIR } else { 0 } | if r.is_link() { LINK } else { 0 };
+        self.flags[at] = (self.flags[at] & DOS_NAMED) | IN_USE | if r.is_dir { DIR } else { 0 } | if r.is_link() { LINK } else { 0 };
         if let Some(s) = r.size {
             self.size[at] = s;
         }
@@ -100,12 +109,24 @@ impl Table {
             self.modified[at] = m;
         }
         if let Some(f) = &r.name {
-            self.parent[at] = u32::try_from(f.parent).unwrap_or(NONE);
             // Small files are only summed, so their names are not kept. A file whose size may sit in an extension
             // record keeps its name, as does any file that is already large.
-            if r.is_dir || r.has_attr_list || r.size.unwrap_or(0) >= KEEP_FILE_BYTES {
-                self.names.insert(i, f.name.as_str().into());
-            }
+            let keep = r.is_dir || r.has_attr_list || r.size.unwrap_or(0) >= KEEP_FILE_BYTES;
+            self.set_name(i, f, keep);
+        }
+    }
+
+    /// Takes a record's name and parent: the first one seen, except that a long name replaces a DOS alias.
+    fn set_name(&mut self, no: u32, f: &FileName, keep: bool) {
+        let at = no as usize;
+        let dos = f.namespace == NS_DOS;
+        if self.parent[at] != NONE && (dos || self.flags[at] & DOS_NAMED == 0) {
+            return;
+        }
+        self.parent[at] = u32::try_from(f.parent).unwrap_or(NONE);
+        self.flags[at] = if dos { self.flags[at] | DOS_NAMED } else { self.flags[at] & !DOS_NAMED };
+        if keep {
+            self.names.insert(no, f.name.as_str().into());
         }
     }
 
@@ -453,5 +474,51 @@ mod tests {
         assert_eq!(s, r#""a\"b\\c\u000aד""#);
         let tree = Node { n: "C:\\".into(), b: 5, c: 1, o: Some((5, 1)), ..Default::default() };
         assert_eq!(index_json("C:\\", 0, 7, 1, &tree), r#"{"at":"1970-01-01T00:00:00.000Z","ms":7,"root":"C:\\","engine":"mft","entries":1,"partial":false,"tree":{"n":"C:\\","b":5,"c":1,"o":{"b":5,"c":1}}}"#);
+    }
+
+    #[test]
+    fn a_name_kept_in_an_extension_record_is_used() {
+        // A record that overflowed (many hard links) keeps its $FILE_NAME in an extension record, in either order.
+        for ext_first in [false, true] {
+            let mut t = sample();
+            let base = Record { is_dir: true, has_attr_list: true, ..Default::default() };
+            let mut ext = rec(16, "linked", false, None);
+            ext.base = 30;
+            let file = rec(30, "in.iso", false, Some(20 * MB));
+            if ext_first {
+                t.add_record(29, &ext);
+                t.add_record(30, &base);
+            } else {
+                t.add_record(30, &base);
+                t.add_record(50, &ext);
+            }
+            t.add_record(51, &file);
+            assert_eq!(t.path_of(51, "C:\\").as_deref(), Some("C:\\Users\\linked\\in.iso"), "extension first: {ext_first}");
+            assert_eq!(t.build("C:\\").0.b, 50 * MB);
+        }
+    }
+
+    #[test]
+    fn a_dos_alias_does_not_replace_the_long_name() {
+        for ext_first in [false, true] {
+            let mut t = sample();
+            let mut long = rec(5, "Long name.bin", false, Some(20 * MB));
+            long.has_attr_list = true;
+            let mut dos = rec(5, "LONGNA~1.BIN", false, None);
+            dos.name.as_mut().unwrap().namespace = 2;
+            // Each of the two may be the one in the extension record.
+            for (base, mut ext) in [(long.clone(), dos.clone()), (dos, long)] {
+                ext.base = 30;
+                if ext_first {
+                    t.add_record(29, &ext);
+                    t.add_record(30, &base);
+                } else {
+                    t.add_record(30, &base);
+                    t.add_record(50, &ext);
+                }
+                assert_eq!(t.path_of(30, "C:\\").as_deref(), Some("C:\\Long name.bin"), "extension first: {ext_first}");
+                t.remove(30);
+            }
+        }
     }
 }
