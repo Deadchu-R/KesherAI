@@ -1,6 +1,7 @@
 //! The agent (docs/KESHERD.md, "The second split"): the interfaces its parts build against, and the parts of the loop
 //! ported so far (library only, no endpoint).
 pub mod api;
+pub mod approvals;
 pub mod command_api;
 pub mod shell_host;
 pub mod diff;
