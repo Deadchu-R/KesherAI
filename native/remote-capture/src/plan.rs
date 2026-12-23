@@ -68,15 +68,20 @@ impl Turn {
 }
 
 /// A keyframe as the phone needs it: when the encoder's IDR access unit has no SPS (some Media Foundation encoders
-/// keep it only in the media type's sequence header), the saved `header` (SPS + PPS in Annex-B) goes in front.
-/// Other units come back unchanged.
+/// keep it only in the media type's sequence header), the saved `header` (SPS + PPS in Annex-B) goes in front, or
+/// right after the access-unit delimiter, which must stay first (H.264 7.4.1.2.3). Other units come back unchanged.
 pub fn with_parameter_sets(au: Vec<u8>, header: &[u8]) -> Vec<u8> {
     if header.is_empty() || !annexb::is_keyframe(&au) || annexb::split(&au).iter().any(|n| annexb::nal_type(n) == Some(annexb::NAL_SPS)) {
         return au;
     }
+    let delimiter_end = match annexb::split(&au).first() {
+        Some(n) if annexb::nal_type(n) == Some(annexb::NAL_AUD) => n.as_ptr() as usize - au.as_ptr() as usize + n.len(),
+        _ => 0,
+    };
     let mut out = Vec::with_capacity(header.len() + au.len());
+    out.extend_from_slice(&au[..delimiter_end]);
     out.extend_from_slice(header);
-    out.extend_from_slice(&au);
+    out.extend_from_slice(&au[delimiter_end..]);
     out
 }
 
@@ -123,5 +128,14 @@ mod tests {
         let p = vec![0, 0, 0, 1, 0x41, 0x9a];
         assert_eq!(with_parameter_sets(p.clone(), &header), p);
         assert_eq!(with_parameter_sets(idr.clone(), &[]), idr);
+    }
+
+    #[test]
+    fn the_saved_header_goes_after_the_access_unit_delimiter() {
+        let header = [0, 0, 0, 1, 0x67, 0x4d, 0x40, 0x28, 0, 0, 0, 1, 0x68, 0xee];
+        let au = vec![0, 0, 0, 1, 0x09, 0x10, 0, 0, 1, 0x65, 0x88];
+        let fixed = with_parameter_sets(au, &header);
+        let types: Vec<u8> = annexb::split(&fixed).iter().filter_map(|n| annexb::nal_type(n)).collect();
+        assert_eq!(types, [9, annexb::NAL_SPS, annexb::NAL_PPS, annexb::NAL_IDR]);
     }
 }

@@ -7,6 +7,7 @@
 pub const NAL_IDR: u8 = 5;
 pub const NAL_SPS: u8 = 7;
 pub const NAL_PPS: u8 = 8;
+pub const NAL_AUD: u8 = 9;
 
 /// Splits an Annex-B buffer into NAL units (without their start codes). Bytes before the first start code are
 /// ignored; empty units (two start codes in a row) are skipped.
