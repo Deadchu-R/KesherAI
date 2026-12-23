@@ -186,51 +186,51 @@
 {"fn":"checkStepEdit","in":{"command":"echo hi","ctx":{"worktree":"/w/task","allowedPaths":["src/**","docs/*.md","{a,b}.txt"],"forbiddenPaths":["src/secret/**","*.lock"],"commands":["pnpm test","node script.js"],"research":false}},"out":{"verdict":"deny","rule":"your rule: blocked this kind","what":"echo hi"}}
 {"fn":"checkStepEdit","in":{"command":"git push","ctx":{"worktree":"/w/task","allowedPaths":["src/**","docs/*.md","{a,b}.txt"],"forbiddenPaths":["src/secret/**","*.lock"],"commands":["pnpm test","node script.js"],"research":false}},"out":{"verdict":"deny","rule":"only KesherAI commits and pushes","what":"git push"}}
 {"fn":"checkStepEdit","in":{"command":"pnpm test","ctx":{"worktree":"/w/task","allowedPaths":["src/**","docs/*.md","{a,b}.txt"],"forbiddenPaths":["src/secret/**","*.lock"],"commands":["pnpm test","node script.js"],"research":false}},"out":{"verdict":"allow","rule":"on the command list","what":"pnpm test"}}
-{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+key = \"AKIAAAAAAAAAAAAAAAAA\"\n key = \"AKIAAAAAAAAAAAAAAAAA\"\n-key = \"AKIAAAAAAAAAAAAAAAAA\"","username":"dana","home":"C:\\Users\\dana"},"out":[{"file":"src/a.ts","kind":"AWS key"}]}
-{"fn":"redactReport","in":{"text":"key = \"AKIAAAAAAAAAAAAAAAAA\"","username":"dana","home":"C:\\Users\\dana"},"out":{"text":"key = \"AKIAAAAAAAAAAAAAAAAA\"","count":0}}
-{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+t = ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n t = ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n-t = ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","username":"dana","home":"C:\\Users\\dana"},"out":[{"file":"src/a.ts","kind":"GitHub token"}]}
-{"fn":"redactReport","in":{"text":"t = ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","username":"dana","home":"C:\\Users\\dana"},"out":{"text":"t = ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","count":0}}
-{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+-----BEGIN RSA PRIVATE KEY-----\n -----BEGIN RSA PRIVATE KEY-----\n------BEGIN RSA PRIVATE KEY-----","username":"dana","home":"C:\\Users\\dana"},"out":[{"file":"src/a.ts","kind":"private key"}]}
-{"fn":"redactReport","in":{"text":"-----BEGIN RSA PRIVATE KEY-----","username":"dana","home":"C:\\Users\\dana"},"out":{"text":"-----BEGIN RSA PRIVATE KEY-----","count":0}}
-{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+sk-ant-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n sk-ant-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n-sk-ant-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","username":"dana","home":"C:\\Users\\dana"},"out":[{"file":"src/a.ts","kind":"API key"}]}
-{"fn":"redactReport","in":{"text":"sk-ant-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","username":"dana","home":"C:\\Users\\dana"},"out":{"text":"sk-ant-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","count":0}}
-{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+AIzaccccccccccccccccccccccccccccccccccc\n AIzaccccccccccccccccccccccccccccccccccc\n-AIzaccccccccccccccccccccccccccccccccccc","username":"dana","home":"C:\\Users\\dana"},"out":[{"file":"src/a.ts","kind":"Google key"}]}
-{"fn":"redactReport","in":{"text":"AIzaccccccccccccccccccccccccccccccccccc","username":"dana","home":"C:\\Users\\dana"},"out":{"text":"AIzaccccccccccccccccccccccccccccccccccc","count":0}}
-{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+xoxb-111111111111\n xoxb-111111111111\n-xoxb-111111111111","username":"dana","home":"C:\\Users\\dana"},"out":[{"file":"src/a.ts","kind":"Slack token"}]}
-{"fn":"redactReport","in":{"text":"xoxb-111111111111","username":"dana","home":"C:\\Users\\dana"},"out":{"text":"xoxb-111111111111","count":0}}
-{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+hf_dddddddddddddddddddddddddddddddd\n hf_dddddddddddddddddddddddddddddddd\n-hf_dddddddddddddddddddddddddddddddd","username":"dana","home":"C:\\Users\\dana"},"out":[{"file":"src/a.ts","kind":"Hugging Face token"}]}
-{"fn":"redactReport","in":{"text":"hf_dddddddddddddddddddddddddddddddd","username":"dana","home":"C:\\Users\\dana"},"out":{"text":"hf_dddddddddddddddddddddddddddddddd","count":0}}
-{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+mail someone@corp.io\n mail someone@corp.io\n-mail someone@corp.io","username":"dana","home":"C:\\Users\\dana"},"out":[{"file":"src/a.ts","kind":"email address"}]}
-{"fn":"redactReport","in":{"text":"mail someone@corp.io","username":"dana","home":"C:\\Users\\dana"},"out":{"text":"mail someone@corp.io","count":0}}
-{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+mail a@example.com b@users.noreply.github.com\n mail a@example.com b@users.noreply.github.com\n-mail a@example.com b@users.noreply.github.com","username":"dana","home":"C:\\Users\\dana"},"out":[]}
-{"fn":"redactReport","in":{"text":"mail a@example.com b@users.noreply.github.com","username":"dana","home":"C:\\Users\\dana"},"out":{"text":"mail a@example.com b@users.noreply.github.com","count":0}}
-{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+pkg@1.2.3\n pkg@1.2.3\n-pkg@1.2.3","username":"dana","home":"C:\\Users\\dana"},"out":[]}
-{"fn":"redactReport","in":{"text":"pkg@1.2.3","username":"dana","home":"C:\\Users\\dana"},"out":{"text":"pkg@1.2.3","count":0}}
-{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+x@y\n x@y\n-x@y","username":"dana","home":"C:\\Users\\dana"},"out":[]}
-{"fn":"redactReport","in":{"text":"x@y","username":"dana","home":"C:\\Users\\dana"},"out":{"text":"x@y","count":0}}
-{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+C:\\Users\\bob\\x\n C:\\Users\\bob\\x\n-C:\\Users\\bob\\x","username":"dana","home":"C:\\Users\\dana"},"out":[{"file":"src/a.ts","kind":"personal path"}]}
-{"fn":"redactReport","in":{"text":"C:\\Users\\bob\\x","username":"dana","home":"C:\\Users\\dana"},"out":{"text":"~\\x","count":1}}
-{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+c:/users/public/x\n c:/users/public/x\n-c:/users/public/x","username":"dana","home":"C:\\Users\\dana"},"out":[]}
-{"fn":"redactReport","in":{"text":"c:/users/public/x","username":"dana","home":"C:\\Users\\dana"},"out":{"text":"c:/users/public/x","count":0}}
-{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+/home/alice/x\n /home/alice/x\n-/home/alice/x","username":"dana","home":"C:\\Users\\dana"},"out":[{"file":"src/a.ts","kind":"personal path"}]}
-{"fn":"redactReport","in":{"text":"/home/alice/x","username":"dana","home":"C:\\Users\\dana"},"out":{"text":"~/x","count":1}}
-{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+/home/user/x\n /home/user/x\n-/home/user/x","username":"dana","home":"C:\\Users\\dana"},"out":[]}
-{"fn":"redactReport","in":{"text":"/home/user/x","username":"dana","home":"C:\\Users\\dana"},"out":{"text":"/home/user/x","count":0}}
-{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+/Users/<name>/x\n /Users/<name>/x\n-/Users/<name>/x","username":"dana","home":"C:\\Users\\dana"},"out":[]}
-{"fn":"redactReport","in":{"text":"/Users/<name>/x","username":"dana","home":"C:\\Users\\dana"},"out":{"text":"/Users/<name>/x","count":0}}
-{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+C:\\\\Users\\\\dana\\\\a\n C:\\\\Users\\\\dana\\\\a\n-C:\\\\Users\\\\dana\\\\a","username":"dana","home":"C:\\Users\\dana"},"out":[{"file":"src/a.ts","kind":"personal path"},{"file":"src/a.ts","kind":"user name"}]}
-{"fn":"redactReport","in":{"text":"C:\\\\Users\\\\dana\\\\a","username":"dana","home":"C:\\Users\\dana"},"out":{"text":"~\\\\a","count":1}}
-{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+see /mnt/c/Users/erin/notes\n see /mnt/c/Users/erin/notes\n-see /mnt/c/Users/erin/notes","username":"dana","home":"C:\\Users\\dana"},"out":[{"file":"src/a.ts","kind":"personal path"}]}
-{"fn":"redactReport","in":{"text":"see /mnt/c/Users/erin/notes","username":"dana","home":"C:\\Users\\dana"},"out":{"text":"see ~/notes","count":1}}
-{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+D:/work/DANA/x\n D:/work/DANA/x\n-D:/work/DANA/x","username":"dana","home":"C:\\Users\\dana"},"out":[{"file":"src/a.ts","kind":"user name"}]}
-{"fn":"redactReport","in":{"text":"D:/work/DANA/x","username":"dana","home":"C:\\Users\\dana"},"out":{"text":"D:/work/<user>/x","count":1}}
-{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+path \\dana\n path \\dana\n-path \\dana","username":"dana","home":"C:\\Users\\dana"},"out":[{"file":"src/a.ts","kind":"user name"}]}
-{"fn":"redactReport","in":{"text":"path \\dana","username":"dana","home":"C:\\Users\\dana"},"out":{"text":"path \\<user>","count":1}}
-{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+Dana wrote this\n Dana wrote this\n-Dana wrote this","username":"dana","home":"C:\\Users\\dana"},"out":[]}
-{"fn":"redactReport","in":{"text":"Dana wrote this","username":"dana","home":"C:\\Users\\dana"},"out":{"text":"Dana wrote this","count":0}}
-{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+nothing here\n nothing here\n-nothing here","username":"dana","home":"C:\\Users\\dana"},"out":[]}
-{"fn":"redactReport","in":{"text":"nothing here","username":"dana","home":"C:\\Users\\dana"},"out":{"text":"nothing here","count":0}}
-{"fn":"redactReport","in":{"text":"/srv/people/dana/a and \\srv\\people\\DANA\\b /srv/people/danah /x/dana.txt /x/dana/y","username":"dana","home":"/srv/people/dana"},"out":{"text":"~/a and ~\\b /srv/people/danah /x/dana.txt /x/<user>/y","count":3}}
+{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+key = \"AKIAAAAAAAAAAAAAAAAA\"\n key = \"AKIAAAAAAAAAAAAAAAAA\"\n-key = \"AKIAAAAAAAAAAAAAAAAA\"","username":"runner","home":"C:\\Users\\runner"},"out":[{"file":"src/a.ts","kind":"AWS key"}]}
+{"fn":"redactReport","in":{"text":"key = \"AKIAAAAAAAAAAAAAAAAA\"","username":"runner","home":"C:\\Users\\runner"},"out":{"text":"key = \"AKIAAAAAAAAAAAAAAAAA\"","count":0}}
+{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+t = ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n t = ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n-t = ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","username":"runner","home":"C:\\Users\\runner"},"out":[{"file":"src/a.ts","kind":"GitHub token"}]}
+{"fn":"redactReport","in":{"text":"t = ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","username":"runner","home":"C:\\Users\\runner"},"out":{"text":"t = ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","count":0}}
+{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+-----BEGIN RSA PRIVATE KEY-----\n -----BEGIN RSA PRIVATE KEY-----\n------BEGIN RSA PRIVATE KEY-----","username":"runner","home":"C:\\Users\\runner"},"out":[{"file":"src/a.ts","kind":"private key"}]}
+{"fn":"redactReport","in":{"text":"-----BEGIN RSA PRIVATE KEY-----","username":"runner","home":"C:\\Users\\runner"},"out":{"text":"-----BEGIN RSA PRIVATE KEY-----","count":0}}
+{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+sk-ant-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n sk-ant-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n-sk-ant-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","username":"runner","home":"C:\\Users\\runner"},"out":[{"file":"src/a.ts","kind":"API key"}]}
+{"fn":"redactReport","in":{"text":"sk-ant-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","username":"runner","home":"C:\\Users\\runner"},"out":{"text":"sk-ant-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","count":0}}
+{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+AIzaccccccccccccccccccccccccccccccccccc\n AIzaccccccccccccccccccccccccccccccccccc\n-AIzaccccccccccccccccccccccccccccccccccc","username":"runner","home":"C:\\Users\\runner"},"out":[{"file":"src/a.ts","kind":"Google key"}]}
+{"fn":"redactReport","in":{"text":"AIzaccccccccccccccccccccccccccccccccccc","username":"runner","home":"C:\\Users\\runner"},"out":{"text":"AIzaccccccccccccccccccccccccccccccccccc","count":0}}
+{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+xoxb-111111111111\n xoxb-111111111111\n-xoxb-111111111111","username":"runner","home":"C:\\Users\\runner"},"out":[{"file":"src/a.ts","kind":"Slack token"}]}
+{"fn":"redactReport","in":{"text":"xoxb-111111111111","username":"runner","home":"C:\\Users\\runner"},"out":{"text":"xoxb-111111111111","count":0}}
+{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+hf_dddddddddddddddddddddddddddddddd\n hf_dddddddddddddddddddddddddddddddd\n-hf_dddddddddddddddddddddddddddddddd","username":"runner","home":"C:\\Users\\runner"},"out":[{"file":"src/a.ts","kind":"Hugging Face token"}]}
+{"fn":"redactReport","in":{"text":"hf_dddddddddddddddddddddddddddddddd","username":"runner","home":"C:\\Users\\runner"},"out":{"text":"hf_dddddddddddddddddddddddddddddddd","count":0}}
+{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+mail someone@corp.io\n mail someone@corp.io\n-mail someone@corp.io","username":"runner","home":"C:\\Users\\runner"},"out":[{"file":"src/a.ts","kind":"email address"}]}
+{"fn":"redactReport","in":{"text":"mail someone@corp.io","username":"runner","home":"C:\\Users\\runner"},"out":{"text":"mail someone@corp.io","count":0}}
+{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+mail a@example.com b@users.noreply.github.com\n mail a@example.com b@users.noreply.github.com\n-mail a@example.com b@users.noreply.github.com","username":"runner","home":"C:\\Users\\runner"},"out":[]}
+{"fn":"redactReport","in":{"text":"mail a@example.com b@users.noreply.github.com","username":"runner","home":"C:\\Users\\runner"},"out":{"text":"mail a@example.com b@users.noreply.github.com","count":0}}
+{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+pkg@1.2.3\n pkg@1.2.3\n-pkg@1.2.3","username":"runner","home":"C:\\Users\\runner"},"out":[]}
+{"fn":"redactReport","in":{"text":"pkg@1.2.3","username":"runner","home":"C:\\Users\\runner"},"out":{"text":"pkg@1.2.3","count":0}}
+{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+x@y\n x@y\n-x@y","username":"runner","home":"C:\\Users\\runner"},"out":[]}
+{"fn":"redactReport","in":{"text":"x@y","username":"runner","home":"C:\\Users\\runner"},"out":{"text":"x@y","count":0}}
+{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+C:\\Users\\you\\x\n C:\\Users\\you\\x\n-C:\\Users\\you\\x","username":"runner","home":"C:\\Users\\runner"},"out":[]}
+{"fn":"redactReport","in":{"text":"C:\\Users\\you\\x","username":"runner","home":"C:\\Users\\runner"},"out":{"text":"C:\\Users\\you\\x","count":0}}
+{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+c:/users/public/x\n c:/users/public/x\n-c:/users/public/x","username":"runner","home":"C:\\Users\\runner"},"out":[]}
+{"fn":"redactReport","in":{"text":"c:/users/public/x","username":"runner","home":"C:\\Users\\runner"},"out":{"text":"c:/users/public/x","count":0}}
+{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+/home/someone/x\n /home/someone/x\n-/home/someone/x","username":"runner","home":"C:\\Users\\runner"},"out":[{"file":"src/a.ts","kind":"personal path"}]}
+{"fn":"redactReport","in":{"text":"/home/someone/x","username":"runner","home":"C:\\Users\\runner"},"out":{"text":"~/x","count":1}}
+{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+/home/user/x\n /home/user/x\n-/home/user/x","username":"runner","home":"C:\\Users\\runner"},"out":[]}
+{"fn":"redactReport","in":{"text":"/home/user/x","username":"runner","home":"C:\\Users\\runner"},"out":{"text":"/home/user/x","count":0}}
+{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+/Users/<name>/x\n /Users/<name>/x\n-/Users/<name>/x","username":"runner","home":"C:\\Users\\runner"},"out":[]}
+{"fn":"redactReport","in":{"text":"/Users/<name>/x","username":"runner","home":"C:\\Users\\runner"},"out":{"text":"/Users/<name>/x","count":0}}
+{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+C:\\\\Users\\\\runner\\\\a\n C:\\\\Users\\\\runner\\\\a\n-C:\\\\Users\\\\runner\\\\a","username":"runner","home":"C:\\Users\\runner"},"out":[{"file":"src/a.ts","kind":"user name"}]}
+{"fn":"redactReport","in":{"text":"C:\\\\Users\\\\runner\\\\a","username":"runner","home":"C:\\Users\\runner"},"out":{"text":"~\\\\a","count":1}}
+{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+see /mnt/c/Users/name/notes\n see /mnt/c/Users/name/notes\n-see /mnt/c/Users/name/notes","username":"runner","home":"C:\\Users\\runner"},"out":[]}
+{"fn":"redactReport","in":{"text":"see /mnt/c/Users/name/notes","username":"runner","home":"C:\\Users\\runner"},"out":{"text":"see /mnt/c/Users/name/notes","count":0}}
+{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+D:/work/DANA/x\n D:/work/DANA/x\n-D:/work/DANA/x","username":"runner","home":"C:\\Users\\runner"},"out":[]}
+{"fn":"redactReport","in":{"text":"D:/work/DANA/x","username":"runner","home":"C:\\Users\\runner"},"out":{"text":"D:/work/DANA/x","count":0}}
+{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+path \\runner\n path \\runner\n-path \\runner","username":"runner","home":"C:\\Users\\runner"},"out":[{"file":"src/a.ts","kind":"user name"}]}
+{"fn":"redactReport","in":{"text":"path \\runner","username":"runner","home":"C:\\Users\\runner"},"out":{"text":"path \\<user>","count":1}}
+{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+Dana wrote this\n Dana wrote this\n-Dana wrote this","username":"runner","home":"C:\\Users\\runner"},"out":[]}
+{"fn":"redactReport","in":{"text":"Dana wrote this","username":"runner","home":"C:\\Users\\runner"},"out":{"text":"Dana wrote this","count":0}}
+{"fn":"scanDiff","in":{"diff":"+++ b/src/a.ts\n+nothing here\n nothing here\n-nothing here","username":"runner","home":"C:\\Users\\runner"},"out":[]}
+{"fn":"redactReport","in":{"text":"nothing here","username":"runner","home":"C:\\Users\\runner"},"out":{"text":"nothing here","count":0}}
+{"fn":"redactReport","in":{"text":"/srv/people/runner/a and \\srv\\people\\DANA\\b /srv/people/danah /x/runner.txt /x/runner/y","username":"runner","home":"/srv/people/runner"},"out":{"text":"~/a and \\srv\\people\\DANA\\b /srv/people/danah /x/runner.txt /x/<user>/y","count":2}}
 {"fn":"changesVersion","in":{"diff":"+++ b/package.json\n+  \"version\": \"1\""},"out":true}
 {"fn":"changesVersion","in":{"diff":"+++ b/a/package.json\n-\"version\" : 2"},"out":true}
 {"fn":"changesVersion","in":{"diff":"+++ b/x.json\n+\"version\": 1"},"out":false}

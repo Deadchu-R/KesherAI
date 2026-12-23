@@ -77,18 +77,18 @@ for (const [c, list] of [[ctx, steps], [ctx, fetches.slice(0, 2)], [research, fe
 }
 for (const command of ["make build", "echo hi", "git push", "pnpm test"]) add("checkStepEdit", { command, ctx }, P.checkStepEdit(command, ctx, rules));
 
-const me = { username: "dana", home: "C:\\Users\\dana" };
+const me = { username: "runner", home: "C:\\Users\\runner" };
 const lines = [
   `key = "AKIA${"A".repeat(16)}"`, `t = ghp_${"a".repeat(36)}`, `-----BEGIN RSA PRIVATE KEY-----`, `sk-ant-${"b".repeat(30)}`, `AIza${"c".repeat(35)}`, `xoxb-${"1".repeat(12)}`, `hf_${"d".repeat(32)}`,
-  "mail someone@corp.io", "mail a@example.com b@users.noreply.github.com", "pkg@1.2.3", "x@y", "C:\\Users\\bob\\x", "c:/users/public/x", "/home/alice/x", "/home/user/x", "/Users/<name>/x", "C:\\\\Users\\\\dana\\\\a", "see /mnt/c/Users/erin/notes", "D:/work/DANA/x", "path \\dana", "Dana wrote this", "nothing here",
+  "mail someone@corp.io", "mail a@example.com b@users.noreply.github.com", "pkg@1.2.3", "x@y", "C:\\Users\\you\\x", "c:/users/public/x", "/home/someone/x", "/home/user/x", "/Users/<name>/x", "C:\\\\Users\\\\runner\\\\a", "see /mnt/c/Users/name/notes", "D:/work/DANA/x", "path \\runner", "Dana wrote this", "nothing here",
 ];
 for (const line of lines) {
   const diff = `+++ b/src/a.ts\n+${line}\n ${line}\n-${line}`;
   add("scanDiff", { diff, ...me }, P.scanDiff(diff, me));
   add("redactReport", { text: line, ...me }, P.redactReport(line, me));
 }
-const posix = { username: "dana", home: "/srv/people/dana" };
-for (const text of ["/srv/people/dana/a and \\srv\\people\\DANA\\b /srv/people/danah /x/dana.txt /x/dana/y"]) add("redactReport", { text, ...posix }, P.redactReport(text, posix));
+const posix = { username: "runner", home: "/srv/people/runner" };
+for (const text of ["/srv/people/runner/a and \\srv\\people\\DANA\\b /srv/people/danah /x/runner.txt /x/runner/y"]) add("redactReport", { text, ...posix }, P.redactReport(text, posix));
 for (const diff of ['+++ b/package.json\n+  "version": "1"', '+++ b/a/package.json\n-"version" : 2', '+++ b/x.json\n+"version": 1', '+++ b/package.json\n+"name": 1']) add("changesVersion", { diff }, P.changesVersion(diff));
 for (const path of ["docs/research/a.md", "docs/research/..md", "docs/research/x/a.md", "docs/a.md"]) add("isResearchReport", { path }, P.isResearchReport(path));
 for (const path of ["", "etc/passwd", "src/a"]) add("writeGuard", { path, allowed: ctx.allowedPaths, forbidden: ctx.forbiddenPaths }, P.writeGuardFor(ctx.allowedPaths, ctx.forbiddenPaths)(path));
