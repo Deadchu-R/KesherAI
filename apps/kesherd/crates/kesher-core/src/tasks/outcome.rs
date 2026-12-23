@@ -3,8 +3,9 @@
 //! pure functions of packages/core/src/inbox-runner.ts have it: change them together. `tests/task_outcome.rs` replays
 //! what the TypeScript writes.
 //!
-//! Not ported: the hint texts and the panel's summary, the choice of the next executor (it needs the failover rules),
-//! the handoff notes (they need the leak guard), the Codex gates and the reading of a diff.
+//! The hint texts, the summary, the diff reader and the handoff words are in `views.rs`. Not ported: the choice of the
+//! next executor (it needs the failover rules),
+//! the handoff notes (they need the leak guard) and the Codex gates.
 
 use std::sync::OnceLock;
 
