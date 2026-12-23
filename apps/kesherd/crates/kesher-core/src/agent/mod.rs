@@ -2,6 +2,7 @@
 //! ported so far (library only, no endpoint).
 pub mod api;
 pub mod approvals;
+pub mod code_intel;
 pub mod command_api;
 pub mod shell_host;
 pub mod diff;
@@ -14,10 +15,12 @@ mod prompt_text;
 pub mod routing;
 pub mod run;
 pub mod safety;
+mod scan;
 pub mod shape;
 pub mod team;
 pub mod text;
 pub mod tools_write;
+pub mod unreal_check;
 pub mod undo;
 pub mod usage;
 pub mod web_parse;
