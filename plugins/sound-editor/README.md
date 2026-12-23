@@ -12,7 +12,7 @@ A sound editor that runs inside KesherAI as an app plugin, laid out after Auditi
   Ctrl+Y, `+`/`−` zoom, ←/→ move the playhead a second, `?` shows them all.
 - **Transcript:** *Transcribe* runs whisper on your computer; each line shows its time, a tap selects it, ✂ cuts it, and
   *Remove long silences* cuts the pauses over a second.
-- **Record** (● or R): four clicks to count in, then the microphone.
+- **Record** (● or R): KesherAI shows its recording bar; press **Start recording** there, then four clicks count in. Stop with R, ●, or the bar; **Discard** throws the take away. ("microphone" in `uses`: the app records, the page is sandboxed.)
 - **To an instrument…**: the notes of a hum, a whistle or a sung line are found in the page (YIN pitch tracking, no
   model), shown in a piano roll, moved to the key (found by itself) and on the beat if you like, an octave up or down,
   and played by an instrument you pick: piano, acoustic or electric guitar, bass, violin, cello, strings, trumpet,

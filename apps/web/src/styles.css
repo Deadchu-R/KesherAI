@@ -606,6 +606,15 @@ html, body { overflow-x: hidden; }
 
 /* ---------- plugins and mods ---------- */
 .plugin-frame { width: 100%; height: 100%; border: 0; background: var(--bg); display: block; }
+/* The app's own recording bar for a plugin (PluginMicBar.tsx): top layer, above the frame. */
+.plugin-mic-bar { position: fixed; inset: auto; top: var(--sp-2); left: 0; right: 0; z-index: 1000; margin: 0 auto; width: min(640px, calc(100vw - 16px)); display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-4); background: var(--bg); color: var(--text); border: 2px solid var(--bad); border-radius: calc(14px * var(--r-scale, 1)); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); }
+.plugin-mic-text { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.plugin-mic-time { font-variant-numeric: tabular-nums; }
+.plugin-mic-buttons { display: flex; gap: var(--sp-2); margin-inline-start: auto; }
+.plugin-mic-buttons button { min-height: 40px; }
+.plugin-mic-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--bad); animation: plugin-mic-pulse 1.2s ease-in-out infinite; }
+@keyframes plugin-mic-pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .plugin-mic-dot { animation: none; } }
 .plugin-page { flex: 1; min-height: calc(100vh - var(--bar-h)); display: flex; position: relative; }
 /* "Return to <editor>" (editor-handoff.ts): a small pill at the page's lower corner, clear of the editors' own bars; 44 px tall to tap. */
 .return-chip { position: absolute; z-index: 30; inset-inline-start: 12px; bottom: 12px; min-height: 44px; max-width: calc(100% - 24px); padding: 0 var(--sp-4); border-radius: 22px; border: 1px solid var(--border-strong); background: var(--panel-2); color: var(--text); font-size: var(--fs-3); box-shadow: 0 6px 18px #0007; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -1,12 +1,14 @@
 // The plugin page's frame and what it may ask for. Apart from plugins.tsx, so that only the pages that show a
 // frame load it (not the first paint).
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { refreshParts } from "./parts";
 import type { GodotSceneInput, PageInput, UnitySceneInput, UnrealLevelInput } from "./page-input";
 import { api, withToken } from "./api";
 import { projectAssetCall, type OpenedProject } from "./project-assets-host";
 import { createConversation, toast } from "./library";
 import { getLocale } from "./i18n";
+import { PluginMic, type MicPhase } from "./plugin-mic";
+import { openPluginCapture, PluginMicBar } from "./PluginMicBar";
 import { pluginAskMessage, surfaceFrameEvent, type SurfaceFrameEvent } from "./plugin-surfaces";
 import { backHref, checkRequest, isEditor, openHref, runHandoff, ticketOf, image3dAvailable, type Capabilities, type EditorId, type HandoffDeps, type OpenRequest } from "./editor-handoff";
 import { offerPart, pluginFileUrl } from "./plugins";
@@ -202,6 +204,11 @@ async function guestCall(g: GuestSceneInput, pluginId: string, uses: string[], m
  */
 export function PluginFrame({ pluginId, file, title, conversationId, onInsertPrompt, uses = [], input, godot, unity, unreal, guest, surfaceItem }: { pluginId: string; file: string; title: string; conversationId?: string; onInsertPrompt?: (text: string) => void; uses?: string[]; input?: PageInput; godot?: GodotSceneInput; unity?: UnitySceneInput; unreal?: UnrealLevelInput; guest?: GuestSceneInput; surfaceItem?: SurfaceFrameItem }) {
   const ref = useRef<HTMLIFrameElement>(null);
+  // Recording for the page (the sandbox cannot open the microphone): the app's bar shows while there is a request.
+  const [micPhase, setMicPhase] = useState<MicPhase | null>(null);
+  const [mic] = useState(() => new PluginMic(openPluginCapture, setMicPhase));
+  // A take belongs to the page that asked for it: it is dropped when the frame goes away.
+  useEffect(() => () => mic.end(), [mic, pluginId, file]);
   useEffect(() => {
     const frame = ref.current;
     if (!frame) return;
@@ -281,6 +288,18 @@ export function PluginFrame({ pluginId, file, title, conversationId, onInsertPro
           }
           return { path, captions };
         }
+        // The microphone, recorded by the app (plugin-mic.ts). None of these can press the bar's Start button.
+        case "mic.open": {
+          const answer = await mic.open(uses.includes("microphone"), navigator.userActivation?.isActive !== false);
+          // The press was in the app's bar: the keys (R, Space) go back to the page.
+          frame.focus();
+          return answer;
+        }
+        case "mic.record":
+          return mic.record(() => reply(msg.id, { partial: "recording" }));
+        case "mic.stop":
+          mic.stop();
+          return true;
         // "A game is running" (the shared game signal behind the light profile): the sound editor's note model must not
         // load while it is true, on this computer or from the phone.
         case "sound.busy": {
@@ -804,5 +823,12 @@ export function PluginFrame({ pluginId, file, title, conversationId, onInsertPro
     addEventListener("message", on);
     return () => removeEventListener("message", on);
   }, [pluginId, conversationId, onInsertPrompt, uses.join(","), godot?.project, godot?.scene, unity?.project, unity?.scene, unreal?.level, unreal?.project, input?.conversationId, input?.path, input?.sound, input?.returnVideo, input?.returnTo?.path, input?.back?.path, input?.guide, guest?.engine, guest?.project, guest?.scene, guest?.role, guest?.filesKey, surfaceItem?.id, conversationId]);
-  return <iframe ref={ref} className="plugin-frame" title={title} src={pluginFileUrl(pluginId, file, guest?.filesKey)} sandbox="allow-scripts allow-forms allow-popups allow-downloads allow-modals" {...(uses.includes("sound") ? { allow: "microphone" } : {})} />;
+  // No `allow="microphone"`: an origin-less frame cannot use it; recording goes through mic.* above. A frame that loads
+  // again (the page reloaded or left) loses its take.
+  return (
+    <>
+      <iframe ref={ref} className="plugin-frame" title={title} src={pluginFileUrl(pluginId, file, guest?.filesKey)} sandbox="allow-scripts allow-forms allow-popups allow-downloads allow-modals" onLoad={() => mic.end()} />
+      {micPhase && <PluginMicBar key={mic.request} plugin={{ id: pluginId, title }} phase={micPhase} onStart={() => void mic.allow()} onStop={() => mic.stop()} onDiscard={() => mic.discard()} />}
+    </>
+  );
 }

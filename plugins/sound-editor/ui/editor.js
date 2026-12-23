@@ -2,7 +2,7 @@
 // a waveform with a selection, edits on the samples (cut, keep, silence, fades, gain, normalize) with undo, the
 // transcript from whisper, and a WAV sent back to the chat. A plugin page with no build step: it talks to KesherAI
 // only through window.kesher (kesher.js).
-/* global confirm, navigator, window, OfflineAudioContext, AudioWorkletNode, document, kesher, Blob, URL, AudioContext, requestAnimationFrame, addEventListener, setTimeout, clearTimeout, ResizeObserver, FileReader, devicePixelRatio, setInterval, clearInterval */
+/* global confirm, window, OfflineAudioContext, AudioWorkletNode, document, kesher, Blob, URL, AudioContext, requestAnimationFrame, addEventListener, setTimeout, clearTimeout, ResizeObserver, FileReader, devicePixelRatio, setInterval, clearInterval */
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -22,7 +22,7 @@
     toVideo: "↩ חזרה לווידאו", fromVideo: "הסאונד של הווידאו. כשתסיים: \"חזרה לווידאו\".", lengthChanged: "האורך השתנה, אז הסאונד לא יתאים לווידאו בדיוק. להמשיך?", backing: "מחזיר לווידאו…",
     rec: "הקלטה", stopRec: "עצור", toInst: "🎻 לכלי נגינה…", instH: "לכלי נגינה", snapKey: "לסולם", snapBeat: "על הקצב", octave: "אוקטבה", listen: "האזנה", origVol: "המקור",
     instMix: "ערבב מעל הסאונד", withChords: "אקורדים מתחת", cPiano: "פסנתר", cGuitar: "גיטרה", cStrings: "כלי קשת", cChoir: "מקהלה", instReplace: "החלף בכלי", instS: "כלי", instHint: "זמזם או שרוק צלילים נפרדים (\"טה טה\" עוזר); ביטבוקס הופך לתופים. הכלים: FluidR3 (CC BY 3.0, Frank Wen).",
-    found: (n) => `נמצאו ${n} תווים`, hitsFound: (n) => `נמצאו ${n} מכות`, none: "לא נמצאו תווים ברורים. נסה לזמזם חזק וברור יותר.", rendering: "מנגן את הכלי…", countIn: "ספירה…", recording: "מקליט… (R או עצור)", micNo: "אין גישה למיקרופון",
+    found: (n) => `נמצאו ${n} תווים`, hitsFound: (n) => `נמצאו ${n} מכות`, none: "לא נמצאו תווים ברורים. נסה לזמזם חזק וברור יותר.", rendering: "מנגן את הכלי…", countIn: "ספירה…", recording: "מקליט… (R או עצור)", recCancelled: "ההקלטה בוטלה", micAsk: "לחצו על ״להתחיל להקליט״ בפס שלמעלה",
     keyName: (k) => `לסולם: ${k}`,
     toNotes: "🎼 זמזום לתווים", toNotesHint: "זמזום או שריקה לתווים ברצועת סינת׳ (מודל בינה במכשיר, נטען בלחיצה הראשונה)", notesAdd: "＋ הוסף כרצועת סינת׳", notesDrop: "✕", notesFound: (n, lo, hi) => `נמצאו ${n} תווים, ${lo} עד ${hi}`, synthName: "סינת׳", rollBtn: "🎹 פסנתר (פיאנו רול)", notesEdit: "✎ עריכה", prLen: "תו", prWave: "צליל", wSaw: "משונן", wTri: "משולש", wSq: "מרובע", wSine: "סינוס", wDrums: "תופים", prPlay: "▶ נגן", prStop: "■ עצור", prQuant: "יישור", prClear: "ניקוי", prClose: "✕", busName: "מיקס", trackLevel: "עוצמת הרצועה", busFit: "התאם", busFit14: "התאם ל־14− LUFS", busFit16: "התאם ל־16− LUFS", busLufs: (v) => `עוצמה ${v} LUFS`, lufsHint: "עוצמה נתפסת (LUFS), כמו בסטרימינג", fitDone: (t, lim) => `הוגדר ל־${t} LUFS${lim ? " (המגביל הופעל)" : ""}`, fitShort: (v) => `הכי קרוב שאפשר: ${v} LUFS`, fitBusy: "מודד…", busLim: "מגביל −1 dB", busLimDb: (d) => `מגביל ${d} dB`, busAuto: "∿", busAutoT: "אפקטים ואוטומציה של הערוץ הראשי (תקרה, רוחב, מקהלה)", busGr: (d) => `המגביל מנמיך עד ${d} dB`, liveLevel: "עוצמה חיה", busMeter: (p, r, clip) => `שיא ${p} dB · ממוצע ${r} dB${clip ? " · קטיעה" : ""}`, prChat: "💬 פתח בצ׳אט", prCount: (n) => `${n} תווים`, prEmpty: "הקש על הרשת להוספת תו, על תו להסרה; גרור תו להזזה, גרור את קצהו לשינוי אורך",
     humLoading: "מוצא תווים… (בפעם הראשונה נטען המודל)", humPct: (p) => `מוצא תווים… ${p}%`, humTooLong: "הקטע ארוך מדקה. בחר קטע קצר יותר.", humSilent: "אין צליל בקטע הזה.",
@@ -551,15 +551,23 @@
     overdubbing = true;
     return record();
   }
+  let asking = false; // waiting for the app's Start button, or counting in
+  // The page is sandboxed and cannot open the microphone: the app records (mic.* of window.kesher), after the user
+  // presses Start in the app's own bar, and hands the whole take over when it ends.
+  const micError = (e) => (e.message === "Recording cancelled." ? T("recCancelled", "Recording cancelled.") : e.message);
   async function record() {
     if (recording) return recording.stop();
-    let stream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch { return msg(T("micNo", "No access to the microphone"), true); }
-    ctx ??= new AudioContext();
-    await ctx.resume();
+    if (asking) return void kesher.call("mic.stop").catch(() => {});
     // Over a playing sound the sound itself is the guide, so it counts in only when that is turned on.
     const over = overdubbing;
+    const into = recordInto;
     overdubbing = false;
+    recordInto = false;
+    asking = true;
+    ctx ??= new AudioContext();
+    await ctx.resume();
+    msg(T("micAsk", "Press Start recording in the bar above"));
+    try { await kesher.call("mic.open"); } catch (e) { asking = false; return msg(micError(e), true); }
     const OD = over ? await import("./overdub.js") : null;
     if (src) stop();
     // Four clicks at the tempo of the instrument dialog, so the notes land on the beat.
@@ -572,75 +580,67 @@
       o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.06);
     }
     if (counting) await new Promise((r) => setTimeout(r, 4 * beat * 1000));
-    const srcNode = ctx.createMediaStreamSource(stream);
-    const proc = ctx.createScriptProcessor(4096, 1, 1);
-    const pieces = [];
-    let got = 0;
-    proc.onaudioprocess = (e) => {
-      const block = e.inputBuffer.getChannelData(0);
-      if (OD && !OD.takeFits(got, block.length, ctx.sampleRate)) return recording?.stop();
-      got += block.length;
-      pieces.push(block.slice());
-    };
-    // The take is silent on the way out (a gain of 0), so the microphone is not heard back while it records.
-    const mute = ctx.createGain();
-    mute.gain.value = 0;
-    srcNode.connect(proc).connect(mute).connect(ctx.destination);
-    $("rec").classList.add("on");
     // An overdub: the sound plays from the playhead (or the start) while the take is recorded, and the take ends with it.
     const overAt = OD ? OD.overdubStart(head, length()) : 0;
     let watch = 0;
-    if (OD) {
-      head = overAt; sel = null;
-      play();
-      watch = setInterval(() => { if (!src) recording?.stop(); }, 100);
-    }
-    msg(over ? T("recOver", "Recording over the sound… use headphones (R or stop)") : T("recording", "Recording… (R or stop)"));
-    recording = {
-      stop() {
-        clearInterval(watch);
-        proc.disconnect(); srcNode.disconnect(); mute.disconnect(); stream.getTracks().forEach((t) => t.stop());
-        if (OD && src) stop();
-        $("rec").classList.remove("on");
-        recording = null;
-        const n = pieces.reduce((s, p) => s + p.length, 0);
-        if (!n) return;
-        const mono = new Float32Array(n);
-        let o = 0;
-        for (const p of pieces) { mono.set(p, o); o += p.length; }
-        // An overdub: lined up with what was heard (the speakers' and microphone's delay), mixed over the sound where it started.
-        if (OD) {
-          void resampled(mono, ctx.sampleRate).then((v) => {
-            const late = OD.latencySamples(ctx.baseLatency, ctx.outputLatency, rate, odExtraMs());
-            const aligned = OD.alignTake(v, late, rate);
-            if (!aligned[0].length) return msg(T("odShort", "The take was too short to use"), true);
-            putAt(aligned, overAt, true);
-            msg(T("odDone", "Recorded over the sound (Ctrl+Z undoes it)"));
-          });
-          return;
-        }
-        // Into the open sound at the playhead (Audacity records into the cursor), or a new sound.
-        if (length() && recordInto) {
-          recordInto = false;
-          const at = Math.min(head, length());
-          void resampled(mono, ctx.sampleRate).then((v) => { putAt(v, at, false); msg(addedMsg("🎙")); });
-          return;
-        }
-        remember();
-        rate = ctx.sampleRate;
-        chans = [mono];
-        parts = [];
-        name = "recording.wav";
-        $("name").textContent = name;
-        $("empty").hidden = true;
-        sel = null; head = 0; firstLength = length();
-        fitZoom(); after();
-      },
-      dcRemove: dcRemove,
-      trimZeroCross: trimZeroCrossing,
-      normalizeHeadroom: normalizeHeadroom,
-      makeLoop: makeLoop,
+    const done = () => {
+      clearInterval(watch);
+      if (OD && src) stop();
+      $("rec").classList.remove("on");
+      recording = null;
+      asking = false;
     };
+    const finish = (mono, micRate) => {
+      if (!mono.length) return;
+      // An overdub: lined up with what was heard (the speakers' and microphone's delay), mixed over the sound where it started.
+      if (OD) {
+        void resampled(mono, micRate).then((v) => {
+          const late = OD.latencySamples(ctx.baseLatency, ctx.outputLatency, rate, odExtraMs());
+          const aligned = OD.alignTake(v, late, rate);
+          if (!aligned[0].length) return msg(T("odShort", "The take was too short to use"), true);
+          putAt(aligned, overAt, true);
+          msg(T("odDone", "Recorded over the sound (Ctrl+Z undoes it)"));
+        });
+        return;
+      }
+      // Into the open sound at the playhead (Audacity records into the cursor), or a new sound.
+      if (length() && into) {
+        const at = Math.min(head, length());
+        void resampled(mono, micRate).then((v) => { putAt(v, at, false); msg(addedMsg("🎙")); });
+        return;
+      }
+      remember();
+      rate = micRate;
+      chans = [mono];
+      parts = [];
+      name = "recording.wav";
+      $("name").textContent = name;
+      $("empty").hidden = true;
+      sel = null; head = 0; firstLength = length();
+      fitZoom(); after();
+    };
+    const started = () => {
+      asking = false;
+      $("rec").classList.add("on");
+      if (OD) {
+        head = overAt; sel = null;
+        play();
+        watch = setInterval(() => { if (!src) recording?.stop(); }, 100);
+      }
+      msg(over ? T("recOver", "Recording over the sound… use headphones (R or stop)") : T("recording", "Recording… (R or stop)"));
+      recording = {
+        stop: () => void kesher.call("mic.stop").catch(() => {}),
+        dcRemove: dcRemove,
+        trimZeroCross: trimZeroCrossing,
+        normalizeHeadroom: normalizeHeadroom,
+        makeLoop: makeLoop,
+      };
+    };
+    // Resolves when the take ends (the app's Stop, R here, the end of the sound); refused when it was discarded.
+    kesher.call("mic.record", {}, started).then(
+      (take) => { done(); finish(new Float32Array(take.samples), take.sampleRate); },
+      (e) => { done(); msg(micError(e), true); },
+    );
   }
   $("rec").onclick = record;
 

@@ -193,9 +193,21 @@ A plugin can be a whole app inside KesherAI, such as an image editor or a music 
 ```
 
 - `"layout": "app"` shows the page edge to edge, with no margins.
-- `"uses"` lists the local models the app needs: `chat`, `image`, `speech`. The user sees them on the Plugins page before turning the plugin on. A call to a model kind the plugin did not declare is refused (`chat` is always allowed).
+- `"uses"` lists the local models the app needs: `chat`, `image`, `speech` (and `microphone` to record, see below). The user sees them on the Plugins page before turning the plugin on. A call to a model kind the plugin did not declare is refused (`chat` is always allowed).
 - The page stays in a sandbox, so it cannot read the app, its token or the user's files. It gets pictures and sound as `data:` URLs and saves its work with `storage.set`. It can also let the user download a file (`<a download>`) or pick one (`<input type="file">`).
 - An app is installed like any plugin: from the catalog on the Plugins page, or from a Git address.
+
+#### Recording
+
+A plugin's page has no origin, so the browser refuses it the microphone. With `"microphone"` in `uses`, KesherAI records for it:
+
+| Method | What it does |
+| --- | --- |
+| `mic.open` | Call it from a click or a key press. KesherAI shows its own bar with the plugin's name and a **Start recording** button. Resolves `{ sampleRate }` after the user presses it; fails on **Cancel**. |
+| `mic.record` | Starts keeping the sound (after your count-in; close within 30 s of `mic.open`). The partial `"recording"` marks the start. Resolves `{ samples, sampleRate }` (mono Float32 in an `ArrayBuffer`) when the take ends: `mic.stop`, the bar's **Stop and use**, or 10 minutes. Fails when the user presses **Discard**. |
+| `mic.stop` | Ends the take and keeps it; before `mic.record` it cancels. |
+
+The user is asked for every take. The bar stays in KesherAI's page while the microphone is open; the plugin cannot press, cover or hide it, and it gets no sound before the take ends. A take is dropped when the plugin's page closes or loads again. Guests of a shared project cannot record. A plugin that got a take holds that sound: install only plugins you trust.
 
 ### 5. Programs the models can start
 
