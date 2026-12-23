@@ -74,7 +74,7 @@ for (const chosen of [true, false]) {
 }
 
 const many = Array.from({ length: 90 }, (_, i) => ({ id: `A_${i}`, name: `A_${i}`, class: i % 2 ? "PointLight" : "StaticMeshActor" }));
-async function level(tool: string, input: Record<string, unknown>, o: { connected?: boolean; available?: boolean; bridge?: boolean; chosen?: boolean; read?: unknown; knows?: string; phones?: unknown[] } = {}) {
+async function level(tool: string, input: Record<string, unknown>, o: { connected?: boolean; available?: boolean; bridge?: boolean; chosen?: boolean; read?: unknown; knows?: string; phones?: unknown[]; card?: boolean } = {}) {
   const dir = project();
   const log: unknown[] = [];
   const read = o.read ?? { path: "/Game/Maps/Arena", actors };
@@ -91,7 +91,8 @@ async function level(tool: string, input: Record<string, unknown>, o: { connecte
   };
   const deps = { ...(o.bridge === false ? {} : { bridge: bridge as never }), projectDir: () => (o.chosen === false ? undefined : dir), phones: () => (o.phones ?? []) as never };
   const tools = [...unrealLevelTools(deps), ...unrealNiagaraWriteTools(deps)];
-  const said = (await tools.find((t) => t.spec.name === tool)!.run(input, {} as never)).output;
+  const found = tools.find((t) => t.spec.name === tool)!;
+  const said = o.card ? await found.preview!(input, {} as never) : (await found.run(input, {} as never)).output;
   cases.push({ fn: "level", tool, input, setup: o, said, log });
   rmSync(dir, { recursive: true, force: true });
 }
@@ -119,6 +120,11 @@ await level("unreal_niagara_set_scalability", { system: "/Engine/NS", scalabilit
 for (const system of ["/Game/../x", "/Other/x", "/Game/", "x", "/Game/a..b"]) await level("unreal_niagara_set_params", { system, params });
 await level("unreal_niagara_set_params", { system: "/Game/NS", params: [] });
 await level("unreal_niagara_set_scalability", { system: "/Game/NS", scalability: { cull: 1 } });
+for (const o of [{ connected: true }, {}, { bridge: false }]) {
+  for (const more of [{}, { slot: "1", component: "Mesh" }, { actor: "StaticMeshActor_0", slot: "0" }, { actor: "a>b", material: "/Engine/M" }, { component: "Other" }, { level: "x" }]) {
+    await level("unreal_apply_material", { ...ask, ...more }, { ...o, card: true });
+  }
+}
 // The approval cards' previews.
 for (const chosen of [true, false]) {
   const dir = project();

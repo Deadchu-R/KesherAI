@@ -146,18 +146,15 @@ fn the_calls_answers_and_files_are_those_of_the_typescript() {
                     Some(Value::Arr(a)) if !a.is_empty() => vec![Phone { name: "p".into(), tier: Tier::Low, hz: 60.0 }],
                     _ => Vec::new(),
                 };
-                let said = level_tool(
-                    &mut Levels {
-                        bridge: if is("bridge", true) { Some(&mut fake) } else { None },
-                        project: is("chosen", true).then_some(dir.as_path()),
-                        phones: &phones,
-                        header: &|_| None,
-                        now: "NOW",
-                    },
-                    text(&case, "tool"),
-                    case.get("input").unwrap(),
-                )
-                .unwrap_or_else(|e| e);
+                let mut levels = Levels {
+                    bridge: if is("bridge", true) { Some(&mut fake) } else { None },
+                    project: is("chosen", true).then_some(dir.as_path()),
+                    phones: &phones,
+                    header: &|_| None,
+                    now: "NOW",
+                };
+                let input = case.get("input").unwrap();
+                let said = if is("card", false) { material_preview(&mut levels, input) } else { level_tool(&mut levels, text(&case, "tool"), input).unwrap_or_else(|e| e) };
                 std::fs::remove_dir_all(&dir).unwrap();
                 (Value::Arr(vec![Value::Str(said), Value::Arr(fake.log.into_inner())]), Value::Arr(vec![case.get("said").unwrap().clone(), case.get("log").unwrap().clone()]))
             }

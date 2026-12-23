@@ -1,8 +1,8 @@
 //! Unreal's tools in the chat (K143), as unreal-tools.ts and unreal-level-tools.ts run them: a new phone project,
 //! `unreal_use_project`, the source files (list, read, write with its lint) and the level tools
 //! (`unreal_inspect_level`, `unreal_phone_budget`, `unreal_apply_material`). Status, compile, Python, open, package and
-//! the plugin tools are in `unreal_build`. Not here yet: the level tools' approval preview (the other previews are
-//! in [`preview`]). Library only, no endpoint.
+//! the plugin tools are in `unreal_build`. The approval previews are in [`preview`]
+//! and [`material_preview`]. Library only, no endpoint.
 
 use crate::v8_math;
 use std::fs;
@@ -547,7 +547,16 @@ fn phone_budget(d: &mut Levels<'_>, input: &Value) -> Result<String, String> {
     Ok(profile_text(&level, &profile_level(&actors, d.phones, &materials)))
 }
 
-fn apply_material(d: &mut Levels<'_>, input: &Value) -> Result<String, String> {
+/// What `unreal_apply_material` was asked, checked; `Err` is what the model is told.
+struct Material {
+    level: String,
+    actor: String,
+    material: String,
+    slot: String,
+    component: String,
+}
+
+fn material_input(input: &Value) -> Result<Material, String> {
     let level = level_name(input);
     let trimmed = |k: &str, max: usize| crate::engines::js::head(text(input.get(k)).trim(), max).to_string();
     let actor = trimmed("actor", 200);
@@ -568,9 +577,55 @@ fn apply_material(d: &mut Levels<'_>, input: &Value) -> Result<String, String> {
     } else {
         None
     };
-    if let Some(why) = refused {
-        return Ok(why.to_string());
+    match refused {
+        Some(why) => Err(why.to_string()),
+        None => Ok(Material { level, actor, material, slot, component }),
     }
+}
+
+/// The approval card of `unreal_apply_material`: the slot's old and new material, as `scenePreview` writes a change.
+pub fn material_preview(d: &mut Levels<'_>, input: &Value) -> String {
+    let m = match material_input(input) {
+        Ok(m) => m,
+        Err(why) => return why,
+    };
+    let live = d.bridge.as_ref().is_some_and(|b| b.connected());
+    let read = d.bridge.as_mut().and_then(|b| if live { b.stand_in("level", Some(&m.level)).ok() } else { b.kept(&m.level) });
+    let actors = items(read.as_ref().and_then(|r| r.get("actors")));
+    let found = actors.iter().find(|a| word(a, "name") == m.actor || word(a, "id") == m.actor);
+    let slots = items(found.and_then(|a| a.get("slots")));
+    let comp = if m.component.is_empty() { slots.first() } else { slots.iter().find(|s| word(s, "component") == m.component) };
+    let old = comp.and_then(|c| items(c.get("materials")).iter().enumerate().find(|(i, x)| word(x, "slot") == m.slot || i.to_string() == m.slot)).map(|(_, x)| x);
+    let component = comp.map(|c| word(c, "component")).unwrap_or(if m.component.is_empty() { "Mesh" } else { &m.component });
+    let label = format!("{component} slot {}", m.slot);
+    let from = old.map(|o| Some(word(o, "material")).filter(|f| !f.is_empty()).unwrap_or("None"));
+    let name = found.map(|a| word(a, "name")).unwrap_or(&m.actor);
+    let class = found.map(|a| word(a, "class")).filter(|c| !c.is_empty());
+    let string = |s: &str| Value::Str(s.to_string());
+    let mut prop = vec![("name".to_string(), string(&label))];
+    prop.extend(from.map(|f| ("from".to_string(), string(f))));
+    prop.push(("to".into(), string(&m.material)));
+    let mut object = vec![("kind".to_string(), string("changed")), ("name".into(), string(name))];
+    object.extend(class.map(|c| ("type".to_string(), string(c))));
+    object.push(("props".into(), Value::Arr(vec![Value::Obj(prop)])));
+    let diff = Value::Obj(vec![
+        ("engine".into(), string("unreal")),
+        ("scene".into(), string(&m.level)),
+        ("objects".into(), Value::Arr(vec![Value::Obj(object)])),
+        ("undo".into(), string(if live { "undo" } else { "queued" })),
+        ("readBefore".into(), Value::Bool(old.is_some())),
+    ]);
+    let kind = class.map_or_else(String::new, |c| format!(" ({c})"));
+    let was = from.map_or_else(String::new, |f| format!("{f} → "));
+    let marked = diff.write().replace('>', "\\u003e");
+    format!("Unreal level {}: 1 changed\n~ {name}{kind}\n    {label}: {was}{}\n<!--kesher-scene {marked}-->", m.level, m.material)
+}
+
+fn apply_material(d: &mut Levels<'_>, input: &Value) -> Result<String, String> {
+    let Material { level, actor, material, slot, component } = match material_input(input) {
+        Ok(m) => m,
+        Err(why) => return Ok(why),
+    };
     let Some(b) = d.bridge.as_mut().filter(|b| b.available()) else {
         return Ok("The KesherAI Bridge plugin is not set up for this project: open the project in Unreal once with it (the Unreal page installs it).".to_string());
     };
