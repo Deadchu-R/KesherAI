@@ -138,6 +138,8 @@ export interface TravelProvider {
   label: string;
   searchFlights(q: FlightQuery, signal?: AbortSignal): Promise<FlightOffer[]>;
   searchStays(q: StayQuery, signal?: AbortSignal): Promise<StayOffer[]>;
+  /** All the legs of a multi-city trip as one ticket: the cheapest offer. Only Duffel has it. */
+  searchMultiCity?(legs: ReadonlyArray<{ from: string; to: string; date: string }>, q: Pick<FlightQuery, "adults" | "childAges" | "cabin">, signal?: AbortSignal): Promise<{ price: number; currency: string; airline: string } | undefined>;
 }
 
 /** Why a search could not run or finish. `message` is safe to show: it never holds a key. */

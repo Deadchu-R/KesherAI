@@ -1,6 +1,7 @@
 import type { SavedItem, SavedTravel } from "./saved.js";
 import type { AgentTool } from "@kesher/agent";
 import type { AskJson } from "../tool-router.js";
+import { cleanLegs, multiCityText, priceMultiCity, type TripLeg } from "./multi-city.js";
 import type { AnywhereResult, Fare, FlightPricesQuery, FlightPricesResult, FlightPricesService } from "./flights.js";
 import { buildGrid, gridAxes, type FlightGrid, type GridEntry } from "./flight-grid.js";
 import { FLIGHT_SITES, flightRowsText, flightSiteLinks, mergeFlightRows, rowFromOffer, type FlightRow, type FlightRowsResult, type FlightSiteSearch, type FlightSource } from "./flight-sites.js";
@@ -358,6 +359,40 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
     checkout: { type: "string", description: "YYYY-MM-DD." },
     guests: { type: "integer", description: "Guests, 1-9 (default 2)." },
   };
+  /** One query's rows from every source that can answer, merged cheapest first. */
+  const searchRows = async (q: FlightQuery, sources: ReturnType<typeof cleanFlightSources>, signal: AbortSignal) => {
+    const providers = sources.has("providers") && d.service.providers().length > 0;
+    const useTp = sources.has("travelpayouts") && !!d.flights?.hasKey();
+    const sites = d.flightSites?.canRead() ? FLIGHT_SITES.filter((x) => sources.has(x)) : [];
+    const [prov, tp, site, ilsPerUsd] = await Promise.all([
+      providers ? d.service.searchFlights(q, signal).catch(() => undefined) : undefined,
+      useTp ? d.flights!.exact(q, signal).catch(() => null) : undefined,
+      sites.length ? d.flightSites!.search(q, sites, signal) : undefined,
+      d.flightSites?.ilsPerUsd(),
+    ]);
+    const provRows = (prov?.offers ?? []).map(rowFromOffer);
+    const tpRows = (tp ?? []).map((f) => rowFromFare(f));
+    const siteRows = site?.rows ?? [];
+    const rows = mergeFlightRows([provRows, siteRows, tpRows], ilsPerUsd);
+    const errors = [...(prov?.errors ?? []), ...(useTp && tp === null ? ["Travelpayouts: the price lookup failed."] : [])];
+    return { rows, errors, site, siteRows, ilsPerUsd };
+  };
+  /** A multi-city trip: each leg priced like a one-way, plus one Duffel ticket when its key is set. */
+  const multiCity = async (input: Record<string, unknown>, sources: ReturnType<typeof cleanFlightSources>, signal: AbortSignal) => {
+    const now = new Date();
+    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const legs = cleanLegs(input.legs, origin(), day);
+    const query = (l: TripLeg) => cleanFlightQuery({ ...input, from: l.from, to: l.to, depart: l.date, return: undefined }, origin());
+    const first = query(legs[0]!);
+    const duffel = sources.has("providers") ? d.service.providers().find((p) => p.searchMultiCity) : undefined;
+    return priceMultiCity(legs, {
+      adults: first.adults,
+      priceLeg: (l) => searchRows(query(l), sources, signal),
+      ...(duffel ? { ticket: (all: readonly TripLeg[]) => duffel.searchMultiCity!(all, first, signal) } : {}),
+      ilsPerUsd: await d.flightSites?.ilsPerUsd(),
+      signal,
+    });
+  };
   const flights = d.flights;
   const monthTool: AgentTool[] = flights
     ? [
@@ -481,15 +516,20 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
           properties: {
             ...flightProps,
             sources: { type: "array", items: { type: "string", enum: [...FLIGHT_SOURCE_NAMES] }, description: "Which sources to ask: providers (airline APIs), travelpayouts, google, skyscanner, kayak. Default: all." },
+            legs: { type: "array", minItems: 2, maxItems: 5, items: { type: "object", properties: { from: { type: "string" }, to: { type: "string" }, date: { type: "string", description: "YYYY-MM-DD." } }, required: ["to", "date"] }, description: "Multi-city trip: 2-5 one-way flights in date order (then leave out to, depart and return). Each is priced on its own (separate tickets); warn the user." },
             spread_days: { type: "integer", minimum: 1, maximum: 7, description: "Flexible by ± this many days: the return trip's date grid covers them, so cheaper nearby pairs show (default 3)." },
           },
-          required: ["to", "depart"],
+          required: [],
         },
       },
       async run(input, ctx) {
         try {
-          const q = cleanFlightQuery(input, origin());
           const sources = cleanFlightSources(input.sources);
+          if (input.legs !== undefined) {
+            const r = await multiCity(input, sources, ctx.signal);
+            return { output: multiCityText(r), surface: { kind: "flight-multi", data: r } };
+          }
+          const q = cleanFlightQuery(input, origin());
           const providers = sources.has("providers") && d.service.providers().length > 0;
           const useTp = sources.has("travelpayouts") && !!d.flights?.hasKey();
           const sites = d.flightSites?.canRead() ? FLIGHT_SITES.filter((x) => sources.has(x)) : [];
@@ -501,17 +541,7 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
           }
           // Only the airline keys in play: the answer is the provider table as ever.
           if (providers && !useTp && !sites.length) return providerFlights(q, await d.service.searchFlights(q, ctx.signal));
-          const [prov, tp, site, ilsPerUsd] = await Promise.all([
-            providers ? d.service.searchFlights(q, ctx.signal).catch(() => undefined) : undefined,
-            useTp ? d.flights!.exact(q, ctx.signal).catch(() => null) : undefined,
-            sites.length ? d.flightSites!.search(q, sites, ctx.signal) : undefined,
-            d.flightSites?.ilsPerUsd(),
-          ]);
-          const provRows = (prov?.offers ?? []).map(rowFromOffer);
-          const tpRows = (tp ?? []).map((f) => rowFromFare(f));
-          const siteRows = site?.rows ?? [];
-          const rows = mergeFlightRows([provRows, siteRows, tpRows], ilsPerUsd);
-          const errors = [...(prov?.errors ?? []), ...(useTp && tp === null ? ["Travelpayouts: the price lookup failed."] : [])];
+          const { rows, errors, site, siteRows } = await searchRows(q, sources, ctx.signal);
           // A return trip also gets its date grid: Travelpayouts' prices around the days, plus the asked pair from the sites.
           const spread = Number.isInteger(input.spread_days) && (input.spread_days as number) >= 1 && (input.spread_days as number) <= 7 ? (input.spread_days as number) : 3;
           const grid = q.return ? await gridFor(q, d.flights, useTp, siteRows, ctx.signal, errors, spread) : undefined;

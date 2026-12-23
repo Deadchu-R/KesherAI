@@ -37,6 +37,22 @@ export function duffel(o: { token: string; http: HttpFetch }): TravelProvider {
     return pax.every((p) => arr(p.baggages).some((b) => str(obj(b).type) === "checked" && Number(obj(b).quantity ?? 0) > 0));
   }
 
+  /** Creates one offer request and gives its offers. */
+  async function offerRequest(slices: Array<{ origin: string; destination: string; departure_date: string }>, q: Pick<FlightQuery, "adults" | "childAges" | "cabin">, signal?: AbortSignal): Promise<unknown[]> {
+    const body = JSON.stringify({ data: { slices, passengers: [...Array.from({ length: q.adults }, () => ({ type: "adult" })), ...(q.childAges ?? []).map((age) => ({ age }))], cabin_class: q.cabin } });
+    const res = await o.http(`${DUFFEL_URL}/air/offer_requests?return_offers=true&supplier_timeout=15000`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${o.token}`, "Duffel-Version": "v2", "Content-Type": "application/json", Accept: "application/json" },
+      body,
+      ...(signal ? { signal } : {}),
+    });
+    if (!res.ok) {
+      const err = obj(arr(obj(await res.json().catch(() => ({}))).errors)[0]);
+      throw new TravelError("http", res.status === 401 ? "Duffel refused the token (check it in Settings › Travel)." : `Duffel: ${str(err.title) || `HTTP ${res.status}`}${str(err.message) ? ` (${str(err.message).slice(0, 160)})` : ""}.`);
+    }
+    return arr(obj(obj(await res.json()).data).offers);
+  }
+
   return {
     id: "duffel",
     label: "Duffel",
@@ -44,18 +60,7 @@ export function duffel(o: { token: string; http: HttpFetch }): TravelProvider {
       const from = searchCode(q.from, q.nearby);
       const to = searchCode(q.to, q.nearby);
       const slices = [{ origin: from, destination: to, departure_date: q.depart }, ...(q.return ? [{ origin: to, destination: from, departure_date: q.return }] : [])];
-      const body = JSON.stringify({ data: { slices, passengers: [...Array.from({ length: q.adults }, () => ({ type: "adult" })), ...(q.childAges ?? []).map((age) => ({ age }))], cabin_class: q.cabin } });
-      const res = await o.http(`${DUFFEL_URL}/air/offer_requests?return_offers=true&supplier_timeout=15000`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${o.token}`, "Duffel-Version": "v2", "Content-Type": "application/json", Accept: "application/json" },
-        body,
-        ...(signal ? { signal } : {}),
-      });
-      if (!res.ok) {
-        const err = obj(arr(obj(await res.json().catch(() => ({}))).errors)[0]);
-        throw new TravelError("http", res.status === 401 ? "Duffel refused the token (check it in Settings › Travel)." : `Duffel: ${str(err.title) || `HTTP ${res.status}`}${str(err.message) ? ` (${str(err.message).slice(0, 160)})` : ""}.`);
-      }
-      const offers = arr(obj(obj(await res.json()).data).offers);
+      const offers = await offerRequest(slices, q, signal);
       const out: FlightOffer[] = [];
       for (const raw of offers) {
         const d = obj(raw);
@@ -79,6 +84,19 @@ export function duffel(o: { token: string; http: HttpFetch }): TravelProvider {
         });
       }
       return out.sort((a, b) => a.price - b.price).slice(0, 20);
+    },
+    async searchMultiCity(legs, q, signal) {
+      // One offer request with every leg as a slice (Duffel's multi-city). Not checked with a real token.
+      const data = await offerRequest(legs.map((l) => ({ origin: l.from, destination: l.to, departure_date: l.date })), q, signal);
+      let best: { price: number; currency: string; airline: string } | undefined;
+      for (const raw of data) {
+        const d = obj(raw);
+        const price = Number(d.total_amount);
+        if (arr(d.slices).length !== legs.length || !(price > 0) || (best && best.price <= price)) continue;
+        const owner = obj(d.owner);
+        best = { price, currency: str(d.total_currency) || "USD", airline: airlineName(str(owner.iata_code), str(owner.name) || undefined) };
+      }
+      return best;
     },
     async searchStays(): Promise<StayOffer[]> {
       throw new TravelError("unsupported", "Duffel stays are not supported yet (it needs map coordinates); use Amadeus for hotels.");
