@@ -631,7 +631,7 @@
     let watch = 0;
     const done = () => {
       clearInterval(watch);
-      if (OD && src) stop();
+      if (src) stop();
       $("rec").classList.remove("on");
       recording = null;
       asking = false;
