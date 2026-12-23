@@ -189,6 +189,14 @@ test("phoneUseCommand: the whole message names the phone model and says when it 
   assert.equal(phoneUseCommand("מתי ננו עונה?"), "show");
 });
 
+test("phoneUseCommand: only a whole message matches, in English and Hebrew", () => {
+  assert.equal(phoneUseCommand("  WHEN WILL the phone model answer!!  "), "show");
+  assert.equal(phoneUseCommand("מתי gemini nano יענה"), "show");
+  for (const text of ["please tell me when does nano answer", "when does nano answer in Hebrew?", "Nano: always, thanks", "מתי ננו עונה לי?", "ננו תענה תמיד בעברית", "nano: always " + "x".repeat(100)]) {
+    assert.equal(phoneUseCommand(text), undefined, text);
+  }
+});
+
 test("phoneUseCommand: ordinary questions are left to the model", () => {
   for (const text of ["always answer in Hebrew", "why does nano always answer in English?", "nano is always slow", "answer only when the computer is off", "ננו תמיד טועה", "", 5]) {
     assert.equal(phoneUseCommand(text), undefined, String(text));
