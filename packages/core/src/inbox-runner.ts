@@ -1718,7 +1718,7 @@ export class TaskInbox {
     // A design task a code executor's guard failed ("only low-risk tasks go to services that may train") goes back to waiting.
     const revived: string[] = [];
     for (const t of this.saved.tasks) {
-      if (t.kind === "design" && t.status === "failed" && /^Not sent to Gemini code:/.test(t.note ?? "") && !revived.includes(t.id)) {
+      if (t.kind === "design" && t.status === "failed" && /^Not sent to Gemini code: only low-risk tasks go to services that may train/.test(t.note ?? "") && !revived.includes(t.id)) {
         t.status = "waiting";
         delete t.endedAt;
         t.note = "A design task waits for the design agents; code executors do not take it.";
