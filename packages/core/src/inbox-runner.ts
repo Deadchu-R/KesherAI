@@ -5127,7 +5127,7 @@ export class TaskInbox {
     else if (out.auth) why = `Codex's sign-in failed (${said.slice(0, 160)}); sign in again: run codex login and sign in with ChatGPT.`;
     else if (server) why = `Codex's server did not complete the request (${said.slice(0, 160)}); the work so far is kept.`;
     else if (!out.ok) why = `Codex failed: ${said}`;
-    if (out.auth) this.codexCache.check = { ...(this.codexCache.check ?? { installed: true }), loggedIn: false, account: "none" };
+    if (out.auth && !run.why) this.codexCache.check = { ...(this.codexCache.check ?? { installed: true }), loggedIn: false, account: "none" };
     if (run.why === "privacy") this.noHandoff.add(t.id);
     await this.finish(t, wt.path, baseSha, repo, out.ok && !run.why && !limited && !held, why, limited || held || server ? "deferred-quota" : undefined, limited);
     // Put off by the limit and still Codex's (the failover may have moved it): it goes again by itself at the reset.
