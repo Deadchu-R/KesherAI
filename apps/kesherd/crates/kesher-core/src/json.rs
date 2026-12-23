@@ -226,6 +226,22 @@ impl<T: Wire> Wire for Vec<T> {
     }
 }
 
+/// A member that is always there and may be `null` (TypeScript's `T | null`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Nullable<T>(pub Option<T>);
+
+impl<T: Wire> Wire for Nullable<T> {
+    fn from_value(value: &Value) -> Option<Self> {
+        match value {
+            Value::Null => Some(Nullable(None)),
+            v => T::from_value(v).map(|v| Nullable(Some(v))),
+        }
+    }
+    fn to_value(&self) -> Value {
+        self.0.as_ref().map_or(Value::Null, Wire::to_value)
+    }
+}
+
 /// One member of a [`record!`](crate::record): required, or left out when it is `None`.
 pub trait Member: Sized {
     /// Reads the member, which may be absent.
