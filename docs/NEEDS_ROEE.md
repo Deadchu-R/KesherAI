@@ -1,46 +1,33 @@
-# Waiting on Roee (kept short; Claude repeats the open ones in the morning message)
+# מה מחכה לך (עודכן 23.12; לפי סדר הקטגוריות)
 
-New 15.12 (night 14→15.12; details in docs/MORNING_REPORT.md)
-- Answered 15.12: Claude Code starts inbox tasks by itself (`taskInbox.claude.askRun` = false, set on the PC 15.12). The guards stay: one at a time, stops at 80% of the 5-hour window and 85% of the week.
-- Answered 15.12: no Mac installer for now (no one to test it); macOS is out of the release build (.github/workflows/release.yml).
-- r-20261205-49 (extension sandbox) is back in Antigravity's line, which needs his OK per run; the lead can take it instead.
-- Correction to "Answered 14.12: lead auto-resume ON" below: the key `taskInbox.leadAutoResume` was not in the PC's config on 15.12, and no lead session was recorded, so nothing brought the lead back after 01:04. No action from him; the fix is in WORK_LIST 0a.
+קודם לוודא שבמחשב ובטלפון מותקנת 0.6.680 לפחות. עוד הוראות: docs/DEVICE_CHECKS.md, docs/TEST_CHECKLIST_0A.md.
 
-Decisions
-- Architecture audit: Q1-Q8 approved (Q4-Q8 on 11.12); Q4-Q7 released in 0.6.627. Q8 (Roee 11.12: "everything now"): the Android app moved to its own https address on main, not released; after that release the phone needs one re-pair of each computer and a new Google sign-in (its local data resets once). The Structural refactors R1-R11 still wait for his pick (Roee 12.12: maybe at the weekend, not before).
-- Self-release switch (Settings > Task inbox > Autonomy).
+## בדיקות במכשירים
+- 0a התראות התקדמות: להריץ משימה של GhostCLI, ‏OpenCode, ‏Codex או Claude Code. בטלפון: התראה אחת לכל משימה, עם שם המבצע, זמן שנותר ושעת סיום, שמתעדכנת ונסגרת בסוף. כפתור "עצור" בהתראה באמת עוצר.
+- 0a עדכון שנכשל: אם עדכון לא הותקן, בהפעלה הבאה מופיעה הודעה "העדכון לא הותקן" (בטלפון התראה). לבדוק כשזה קורה.
+- 0a סריקות אחסון (Windows): בריאות המחשב > "סרוק" ו"מקום בכוננים". האפליקציה והטלפון ממשיכים להגיב; אישור Windows אחד לסריקה המהירה; אחר כך מופיע "גדל מאז".
+- 0a משימה תקועה: הגדרות > תיבת משימות > שעות עבודה: "לעצור לבד משימה שנתקעה". ריצה בלי התקדמות נעצרת וחוזרת לתור.
+- 0a עדכון עצמי אמיתי במחשב: ההורדה, ההחלפה והחזרה לגרסה קודמת עובדות.
+- 0a Companion: אייקון ותפריט בעברית ליד השעון; נסגר בעדכון וחוזר; אחרי סגירת KesherAI לוחצים "הפעל" מהטלפון; Ctrl+Alt+K פותח צ'אט מהיר.
+- 0a רשימות: בתחתית תיבת המשימות, "פריטים ברשימת העבודה בלי משימה"; ובלשונית המחקר מחקרי Gemini עם מספר ומצב.
+- 0b כמה מסכים: מהטלפון, שליטה מרחוק, עם 2+ מסכים (אחד משמאל לראשי, קנה מידה שונה): בחירת מסך, "הכול", והקשה שנוחתת במקום הנכון.
+- 0b לכידה מהירה: במחשב, הגדרות > המחשב > שליטה מרחוק > "Faster capture" > Measure, ואז מהטלפון לפי docs/REMOTE_CAPTURE.md. עוד לא רץ אף פעם.
+- 0c שעון: הטלפון > הגדרות > שעון > התקנה על השעון. אחר כך: אישור/דחייה מהשעון (פעולה מסוכנת מאושרת רק בטלפון), רשימת צ'אטים ותשובה מהשעון.
+- 6 ננו: בצ'אט בטלפון לכתוב "ננו תענה רק כשהמחשב כבוי" ולראות שההגדרה השתנתה. בלשונית הקול: איכות תרגום ותקציר בעברית.
+- 9 טלפון (אם עוד לא): לצמד מחדש כל מחשב ולהתחבר שוב ל-Google; התחברות ברשת הביתית ודרך הענן.
+- 12 Claude Code: משימה חדשה רצה כברירת מחדל על Sonnet בחשיבה בינונית; אפשר לשנות בהגדרות > תיבת משימות ובצ'אט.
+- 13 עורך סאונד: זמזום לתווים בלי שהמסך נתקע; מחוון שחרור למגביל; מדי הערוצים זזים בניגון.
+- 15 פתיחה: במחשב ובטלפון המסך הראשון עולה מהר יותר ולא קופץ.
+- 15 עדכון בחלקים: אם עוד לא הגדרת ב-GitHub את PARTS_MIN_SHELL (Settings > Variables, גרסת המתקין המלא), להגדיר; בגרסה הבאה העדכון צריך להיכנס בלי מתקין מלא.
 
-- GitHub repo variable PARTS_MIN_SHELL (Settings > Secrets and variables > Actions > Variables) = the version of the full installer he installed (0.6.604), so the next release's parts update works in the app instead of saying "the full installer is needed". Claude cannot set it (proxy blocks it). Roee 12.12: he sets it tomorrow (13.12).
+## החלטות שלך
+- אישור לוחות העיצוב החדשים.
+- דף הלימוד עבר לפנייה ניטרלית בעברית: להשאיר?
+- שני דברים מוחזקים עד ניסיון ב-Windows: חלון ההתראה כשהתוכנה לא עולה אחרי עדכון, ונעילת כלי סריקת הדיסק. לאשר ניסיון?
+- ריפקטורים R1–R11: אילו לעשות.
+- למזג את agent/c3 (בדיקת כרטיס המסך כל 30 שניות במקום 10)? להוסיף `.kesher/automerge.yml`?
+- commit אחד ישן ב-main עם ה-Gmail האישי שלך: להשאיר, או לשכתב היסטוריה?
+- Codex: לבטל את Plus לפני החידוש, אלא אם המספרים אומרים להשאיר.
 
-Checks on his devices
-- After the next release, audit Q4-Q6 on the PC: record a meeting and a study recording (mic + the call's sound), dictation (main window and the key in another app), voice mode, avatar camera, sound editor mic, paste in Sheets, Copy buttons, a plugin's Save as, full screen (media, slides, YouTube lecture), a desktop notification; open the game helper, text helper, lens and dictation bar (size, on top, links open in the browser); delete a chat and type in New chat; then search main.log for "[permissions] denied".
-- Audit Q8 on the phone (after the release with the new APK; PC updated first): re-pair each computer, sign in to Google again; then on the same Wi-Fi the start screen finds the PC, Connect, notifications, voice and phone-only mode (the local model) work; through the hub (☁ Cloud) it still connects and "Switch computer" returns to the app.
-- Design page in the installed app (no code folder): press Render; boards should appear using KesherAI's own browser (code done, waiting for a check on device; `:has-text`/iframe plugin boards are the likeliest to differ).
-- GTA with game mode (no dropped frames); canvas fills after the game closes.
-- Update in parts: seen 8.12 10:10: 0.6.601 says full installer needed (expected: no PARTS_MIN_SHELL yet). After the full 0.6.604 install and the variable, test with the next release; laptop guard; Make 3D menu on the laptop; Edge render; signed .mcpb.
-- Phone: translate/digest blocks in the Voice tab (Hebrew quality on Nano; permission flow for other apps' notifications; the Android build with the new OtherNotes.java compiled only on CI, never locally); task inbox; Wear OS on a real watch; number-match on a real phone; Gemini connector mode (12 tasks).
-
-- Native remote capture on Windows (code done, waiting for a measurement on the PC; branch win-capture until merged):
-  switch on "Faster capture (experimental)" in Settings > Computer > Remote control and press Measure (no commands; see
-  docs/DEVICE_CHECKS.md), then the phone runs in docs/REMOTE_CAPTURE.md "How Roee measures" (latency, quality). Never run yet.
-
-- Codex (ChatGPT Plus trial, 14.12; code done on branch day/codex, not released; docs/CODEX_TRIAL.md):
-  1. Install it: `npm i -g @openai/codex` (a download, so it is his yes; Claude does not run it).
-  2. Run `codex login` and sign in with ChatGPT in the browser (his step; never an API key: KesherAI refuses that sign-in).
-  3. Optional: ChatGPT › Settings › Data controls › "Improve the model for everyone" off (KesherAI already sends Codex only tasks a training service may see).
-  4. Settings › Task inbox › Codex › "Check again", then turn it on (off by default; 20 tasks a day).
-  5. Reminder: cancel the Plus plan before it renews (ChatGPT › Settings › Account) unless the trial numbers say keep it.
-
-- Watch app from the phone (code done, waiting for a check on device; branch wear-install): phone app > Settings > Watch > "Install on watch", follow the 7 steps with a Wear OS 3+ watch on the same Wi-Fi. Check: the watch is found, the address fills in by itself, a right code pairs, a wrong code is explained, install shows progress and opens the app on the watch, "Install again / update" updates in place. If anything fails, the screen's "Details" line is what Claude needs.
-
-Answered 8.12 15:07: hub deploy approved; the hub already deploys itself from GitHub (Cloudflare Workers Builds), 0.6.606 is live, nothing left to do. Quiet-part button kept (marks quiet parts, he then selects and deletes).
-Answered 8.12 16:32: Basic Pitch approved (hum/whistle to notes in the sound editor; Apache-2.0, model ~20 MB, loaded only at first use, never while a game runs; build next, pick the lightest runtime).  Built 8.12 (pitch-m): model is ~0.9 MB, TF.js runtime chosen.
-Answered 8.12 15:04: Rust `windows` crate approved (DXGI capture + hardware H.264: code done, see the check above); manifold-3d approved (3D boolean, build next).
-Answered 8.12: LosslessScaling is not a game (done); native capture packages (napi) approved; parts-signing-key file deleted.
-Answered 12.12: the APK build fix approved (one Tink, lifecycle-process, the Java Tile copy reverted). New libraries approved: `androidx.wear:wear-phone-interactions` (Android, the watch bridge's BridgingManager dismissal sync; already in 0.6.632) and `ed25519-dalek` + `sha2` (Rust, the tool-call gateway's capability tokens, today TypeScript only). Category 9: "hub route" chosen for the phone's address finder (`linkBeacon`): the PC writes its sealed blob on its hub link, ntfy.sh stays only for users without a hub; now the buildable task in category 9 (docs/WORK_LIST.md).
-Found 13.12 ~01:00 (night): (1) Commit 17bfe5507 on main (PR #1, merged on GitHub 01.12) has Roee's personal Gmail as its author address (the only one in main's history; every later merge uses no-reply). Removing it means rewriting main's history and a force push: Roee's call (or leave it). (2) Every PR's CI fails `release:check` [identity] because GitHub's test merge commit (refs/pull/N/merge, never pushed) is made in the PR opener's name with that Gmail; so the autonomy loop sees every PR as failing CI. A fix in scripts/release-check.ts (skip only that test merge on pull_request runs) was blocked by Claude's own permission check as touching a privacy guard; not changed. Options: allow that change, or open PRs from an account whose public email is a no-reply address (GitHub Settings > Emails > Keep my email private).
-Answered 14.12: lead auto-resume ON (`taskInbox.leadAutoResume` = true; the lead session is started again after a restart if it does not come back in 10 min). Set in the PC config; HANDOFF "Connector rule".
-Answered 12.12 22:51: Antigravity needs Roee's approval on every run, so its waiting tasks go to GhostCLI: 26 moved that night; 4 GhostCLI refuses as sensitive (r-20261206-72, r-20261206-119, r-20261209-22, r-20261212-05) went to Claude; r-20261205-135/136 Claude built that night (Android: phone relay, computer routes, watch Chats screens; iOS: no iOS app in the repo). Self-release switch (Settings > Task inbox > Autonomy) turned on by Claude at his request (was dry-run; releases after 5 merges and 12 hours).
-Answered 12.12: 0c watch scope widened: the watch may write to chats through the phone's key, not only approvals and status (list, read, send, stop; high-risk approvals still on the phone; keys never cross the bridge). Unblocks r-20261205-135 and r-20261205-136; item under 0c in docs/WORK_LIST.md.
-- 11.12: merge branch `agent/c3`? (nvidia-smi every 30 s instead of 10 s while nothing is loaded: fewer runs, but a heavy non-game GPU program is noticed ~20 s later).
-- 11.12: add a `.kesher/automerge.yml` to the repo? (auto-merge limits, default 5 files / 150 lines; it can only make Settings stricter).
+## לידיעה (אין מה לעשות)
+- r-20261202-22 (משימת עיצוב ב-Gemini code): הבדיקות של הענף claude/r-20261202-22-gemini-code-r2 רצו ב-23.12: 51/51 עברו, ו-typecheck עבר. עוד לא מוזג.
