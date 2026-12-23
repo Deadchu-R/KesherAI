@@ -22,7 +22,7 @@
     lqMode: "סוג", lqPush: "דחיפה", lqBloat: "ניפוח", lqPucker: "כיווץ", lqTwirl: "סחרור", lqRestore: "שחזור", lqNothing: "אין מה לשחזר: קודם עצבו את השכבה.", lqStrength: "עוצמה", lqHint: "גרור כדי לדחוף את התמונה · ניפוח וכיווץ: הקש או גרור", hLiquify: "עיצוב נוזלי", lqNoMask: "אי אפשר לעצב על מסכה.", rbT: "מברשת ליטוש קצה", rbRange: "טווח", rbShift: "הזזת קצה", rbHint: "צבע על הקצה הרך של החיתוך כדי להצמיד אותו לקצה האמיתי · אפשר לחזור על אותו מקום", rbNoMask: "אי אפשר ללטש מסכה.",
     exportSizes: "ייצוא לפי גדלים…", xpT: "ייצוא לפי גדלים", xpQ: "איכות", xpHint: "סמן גדלים, ויורד קובץ אחד (ZIP) עם כולם", xpFill: "רקע ל-JPEG", xpCustom: "גודל משלך", xpWPh: "רוחב", xpHPh: "גובה", xpCover: "למלא ולחתוך", xpContain: "כל התמונה, עם שוליים", xpMax: "הצלע הארוכה", xpCustomHint: "רוחב ריק = בלי גודל משלך. גובה ריק = ריבוע.", xpGo: "ייצא", xpNone: "סמן לפחות גודל אחד", xpDone: "יוצאו {n} קבצים", xpBusy: "מייצא…", xpFail: "לא הצלחתי לכתוב את הקובץ",
     reT: "ליטוש קצה", reHint: "מצמיד את קצה החיתוך לקצה האמיתי בתמונה ומנקה צבעי רקע מהשוליים", reRadius: "טווח", reDetail: "דיוק", reShift: "הזזת קצה", reContrast: "חדות", reDecon: "נקה צבע בשוליים", reBefore: "לפני (מקור)", rePrevH: "תצוגה חיה על עותק קטן", reApply: "החל", reBig: "השכבה גדולה מדי לליטוש (מעל 12 מגה־פיקסל)", rfDone: "הקצה עבר ליטוש", reNothing: "אין קצה רך לליטוש בשכבה הזו", reName: "ליטוש קצה…",
-    rtMode: "מצב", rtSpot: "ריפוי נקודתי (אוטומטי)", rtHeal: "מכחול ריפוי (ממקור)", rtClone: "שיבוט", rtSetSource: "קבע מקור", rtAligned: "מיושר", rtNeedSource: "קודם קבע מקור: Alt והקשה, או הלחצן \"קבע מקור\" ואז הקשה.", rtSourceSet: "המקור נקבע. צייר על הפגם.", rtHint: "ריפוי נקודתי: הקש על פגם · ריפוי ושיבוט: קבע מקור ואז צייר", rtNoSource: "לא נמצא מקום מתאים בקרבת הפגם", rtPick: "מקור", hRetouch: "ריפוי ושיבוט", rtNoMask: "אי אפשר לשבט או לרפא על מסכה.",
+    rtMode: "מצב", rtSpot: "ריפוי נקודתי (אוטומטי)", rtHeal: "מכחול ריפוי (ממקור)", rtClone: "שיבוט", rtSetSource: "קבע מקור", rtAll: "דגימה גם מהשכבות שמתחת", rtAligned: "מיושר", rtNeedSource: "קודם קבע מקור: Alt והקשה, או הלחצן \"קבע מקור\" ואז הקשה.", rtSourceSet: "המקור נקבע. צייר על הפגם.", rtHint: "ריפוי נקודתי: הקש על פגם · ריפוי ושיבוט: קבע מקור ואז צייר", rtNoSource: "לא נמצא מקום מתאים בקרבת הפגם", rtPick: "מקור", hRetouch: "ריפוי ושיבוט", rtNoMask: "אי אפשר לשבט או לרפא על מסכה.",
     fxUnsharp: "חידוד (Unsharp mask)", fxVignette: "וינייטה", fxGrain: "גרעין פילם", fxLens: "טשטוש עדשה (לפי מסכה)", fxTilt: "טילט-שיפט", fxKindL: "אפקט", fAmount: "כמות", fRadius: "רדיוס", fThreshold: "סף", fSize: "גודל", fFeather: "ריכוך", fRound: "עגלגלות", fColour: "צבע", fCenter: "מיקום", fBand: "רצועה חדה", fAngle: "זווית", fxLensNote: "מסכת השכבה קובעת איפה מטשטשים: לבן = הכי הרבה טשטוש, שחור = חד. הוסף מסכה עם ◐ וצייר עליה. בלי מסכה הכול מטשטש באופן שווה.", fxTiltNote: "רצועה חדה לרוחב התמונה; ככל שמתרחקים ממנה הטשטוש גדל.", fxGrainNote: "אותו גרעין בכל פעם עבור דגם אחד; \"דגם חדש\" משנה אותו.", fxNewGrain: "דגם חדש", fxReset: "אפס", hFx: "שכבת אפקט", fxHint: "המחוונים משנים את השכבה הזו בזמן אמת. אפשר להסתיר, למסך או להגביל אותה בכל רגע.", fxAddT: "הוסף שכבת אפקט", fxAddB: "＋ אפקט",
     gGroup: "קבוצה", gGroupT: "קבוצה: הכנס את השכבה לתיקייה חדשה", gUngroupT: "פרק את הקבוצה", gMoveTo: "העבר לקבוצה", gNone: "ללא קבוצה", gPass: "מעבר דרך", gOpen: "פתח את הקבוצה", gClose: "סגור את הקבוצה", gEye: "הצג או הסתר את הקבוצה", gGrip: "גרור לתוך קבוצה או החוצה ממנה", gMove: "הזזה בין קבוצות", gDelete: "מחיקת קבוצה", hGroup: "קבוצה חדשה", hUngroup: "פירוק קבוצה", gMerge: "שתי השכבות לא באותה קבוצה. העבר אחת לקבוצה של השנייה קודם.", gLast: "בתמונה צריכה להישאר לפחות שכבה אחת מחוץ לקבוצה הזו.", gMade: "הקבוצה נוצרה. גרור שכבה בידית ⋮⋮ או השתמש ב\"העבר לקבוצה\" כדי להוסיף עוד.",
     layerClip: "הגבל לשכבה שמתחת", hLayerClip: "הגבלה לשכבה שמתחת (מסכת חיתוך)",
@@ -482,24 +482,36 @@
   let retouchSrc = null; // where the clone / heal samples from (picture coordinates), set by Alt+tap or the Set source button
   let retouchOff = null; // the offset from the brush to the source while a stroke runs (kept between strokes when Aligned)
   let settingSource = false; // the next tap sets the source (phones have no Alt)
-  /** One dab of the retouch tool on layer `l` at picture point `p`: reads a small patch, changes it, puts it back inside the disc and the selection. */
-  function retouchDab(l, p, mode, off) {
+  /** The picture as it shows up to and including the active layer (what "All layers below" samples). */
+  function composeUpToActive() {
+    const hidden = doc.layers.slice(doc.active + 1).filter((u) => u.visible);
+    for (const u of hidden) u.visible = false;
+    try { return compose(false); } finally { for (const u of hidden) u.visible = true; }
+  }
+  /**
+   * One dab of the retouch tool on layer `l` at picture point `p`: reads a small patch, changes it, puts it back inside the disc
+   * and the selection. With `all` (a picture-sized canvas of the layers) the patch is read from it instead of the layer, so an
+   * empty layer above the picture can take the repair; the result is drawn into `all` too, for the next dab.
+   */
+  function retouchDab(l, p, mode, off, all) {
     const r = Math.min(RT.MAX_RADIUS, Math.max(1, +$("size").value / 2));
     const cx = Math.round(p.x - l.x), cy = Math.round(p.y - l.y);
     let x0, y0, pw, ph, dst, ok = true;
+    // Where the patch is read: the layer, or the picture (layer coordinates plus the layer's place).
+    const from = all ? all.getContext("2d") : l.ctx, ox = all ? l.x : 0, oy = all ? l.y : 0;
     if (mode === "spot") {
       // A window of six radii round the spot: enough to find a matching place nearby.
       const reach = Math.ceil(r * 6);
       x0 = Math.max(0, cx - reach); y0 = Math.max(0, cy - reach);
       pw = Math.min(l.canvas.width, cx + reach + 1) - x0; ph = Math.min(l.canvas.height, cy + reach + 1) - y0;
       if (pw < 3 || ph < 3 || cx < 0 || cy < 0 || cx >= l.canvas.width || cy >= l.canvas.height) return false;
-      dst = l.ctx.getImageData(x0, y0, pw, ph);
+      dst = from.getImageData(x0 + ox, y0 + oy, pw, ph);
       ok = !!RT.spotHeal(dst.data, pw, ph, cx - x0, cy - y0, r);
     } else {
       const pad = Math.ceil(r) + 3;
       x0 = cx - pad; y0 = cy - pad; pw = ph = 2 * pad + 1;
-      dst = l.ctx.getImageData(x0, y0, pw, ph);
-      const src = l.ctx.getImageData(x0 + Math.round(off.dx), y0 + Math.round(off.dy), pw, ph);
+      dst = from.getImageData(x0 + ox, y0 + oy, pw, ph);
+      const src = from.getImageData(x0 + ox + Math.round(off.dx), y0 + oy + Math.round(off.dy), pw, ph);
       if (mode === "clone") RT.cloneDab(dst.data, src.data, pw, ph, cx - x0, cy - y0, r, +$("hardness").value / 100, +$("flow").value / 100);
       else RT.healDisc(dst.data, src.data, pw, ph, cx - x0, cy - y0, r);
     }
@@ -517,17 +529,27 @@
     g.clearRect(x0, y0, pw, ph);
     g.drawImage(tmp, x0, y0);
     g.restore();
+    if (all) {
+      // Keep the sampled picture current: what was just written, at its place in the picture.
+      const a = all.getContext("2d");
+      a.save();
+      a.beginPath();
+      a.arc(cx + l.x, cy + l.y, r, 0, Math.PI * 2);
+      a.clip();
+      a.drawImage(l.canvas, l.x, l.y);
+      a.restore();
+    }
     return true;
   }
   /** Dabs along a segment of the retouch stroke (spacing by the brush size: a clone is dense, a heal and a spot sparser). */
-  function retouchStroke(l, from, to, mode, off) {
+  function retouchStroke(l, from, to, mode, off, all) {
     const size = +$("size").value;
     const dist = Math.hypot(to.x - from.x, to.y - from.y);
     const step = Math.max(1, mode === "clone" ? size / 6 : mode === "heal" ? size / 3 : size / 2);
     let any = false;
     for (let i = 0; i <= dist; i += step) {
       const t = dist ? i / dist : 0;
-      any = retouchDab(l, { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }, mode, off) || any;
+      any = retouchDab(l, { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }, mode, off, all) || any;
     }
     return any;
   }
@@ -553,8 +575,8 @@
     }
     delete l.text;
     remember(T("hRetouch", "Retouch"));
-    drag.retouch = { mode, off: retouchOff };
-    if (!retouchStroke(l, p, p, mode, retouchOff)) { drag.retouch.none = true; msg(T("rtNoSource", "No matching place was found near the blemish"), true); }
+    drag.retouch = { mode, off: retouchOff, all: $("rtAll").checked ? composeUpToActive() : null };
+    if (!retouchStroke(l, p, p, mode, retouchOff, drag.retouch.all)) { drag.retouch.none = true; msg(T("rtNoSource", "No matching place was found near the blemish"), true); }
     renderLayers();
     draw();
   }
@@ -680,7 +702,7 @@
     } else if (drag.t === "refinebrush" && drag.refineBrush && l) {
       if (refineBrushMove(l, p)) draw();
     } else if (drag.t === "retouch" && drag.retouch && l) {
-      if (retouchStroke(l, drag.last, p, drag.retouch.mode, drag.retouch.off)) draw();
+      if (retouchStroke(l, drag.last, p, drag.retouch.mode, drag.retouch.off, drag.retouch.all)) draw();
     } else if (drag.t === "move" && l) {
       l.x = Math.round(drag.lx + p.x - drag.start.x);
       l.y = Math.round(drag.ly + p.y - drag.start.y);
