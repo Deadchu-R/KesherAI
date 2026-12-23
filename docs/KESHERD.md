@@ -404,7 +404,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K12 | Tasks | queue and policy decisions (inbox-queue.ts, inbox-policy.ts) (built) | M | 6 | Claude | K29 |
 | K13 | Tasks | the process runner for task executors (built) | M | 6 | Claude | K29 |
 | K14 | Agent | the agent's file read and list tools with the same path roots (built) | M | 4 | Claude | K25, K30 |
-| K15 | Agent | the command output filter (output-filter.ts) as a kesher-core module | M | 4 | GhostCLI | - |
+| K15 | Agent | the command output filter (output-filter.ts) as a kesher-core module (built) | M | 4 | GhostCLI | - |
 | K16 | Agent | context budget and projection (budget.ts, projection.ts) as a kesher-core module (built) | M | 6 | GhostCLI | - |
 | K17 | Agent | command parsing and permission rules (command-parse.ts, permissions.ts, desktop-risk.ts) (built) | M | 6 | Claude | - |
 | K18 | Agent | run_command through kesherd's terminal host (built) | M | 6 | Claude | K31 |
