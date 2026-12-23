@@ -6,7 +6,7 @@
 //! [`unity_cli`] drives Unity's command line (K137, in part),
 //! [`unreal_tools`] holds Unreal's source and level tools (K143, in part), [`unreal_bridge`] speaks to the
 //! editor's plugin (K141, in part),
-//! [`unity_read`] Unity's read tools on the project's files (K139, in part),
+//! [`unity_read`] and [`unity_live`] Unity's read tools, on the files and through the open Editor (K139, in part),
 //! [`web_builds`] a game's web build on the phone, [`projects`] finds projects and scripts and [`checkpoints`]
 //! keeps the files before an engine write (K146, in part).
 
@@ -18,6 +18,7 @@ pub mod unity_checks;
 pub mod unity_cli;
 pub mod unity_edit;
 pub mod unity_read;
+pub mod unity_live;
 pub mod web_builds;
 pub mod checkpoints;
 pub mod projects;
