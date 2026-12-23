@@ -9,7 +9,7 @@ import { clearPhoneNotes } from "./phoneNotify";
 import { CommandPalette } from "./CommandPalette";
 import { VersionWatch } from "./VersionWatch";
 import { AboutYou, loadUser, type User } from "./AboutYou";
-import { GuardBanner } from "./GuardSection";
+import { GuardBanner } from "./GuardBanner";
 import { CooldownBanner } from "./CooldownHandoff";
 import { StopSpeakingBar } from "./Speak";
 import { Welcome, useRole } from "./Welcome";

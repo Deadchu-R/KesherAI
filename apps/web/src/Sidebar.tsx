@@ -1,5 +1,5 @@
 import { BrandMark } from "./ui/BrandMark";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { askConfirm, askText } from "./ui/askText";
 import { splitArchived } from "./chat-archive";
@@ -12,9 +12,8 @@ import { NAV_ICONS } from "./nav-icons";
 import { SidebarShortcuts } from "./SidebarShortcuts";
 import { SidebarEdit } from "./SidebarEdit";
 import { useAppMenu } from "./AppMenu";
-import { LeadBadge } from "./pages/LeadLive";
+import { LeadBadge } from "./LeadBadge";
 import { api, appHome, disconnectComputer, isRemote } from "./api";
-import { ProjectShare } from "./ProjectShare";
 import { createConversation, desktop, refreshLibrary, toast, useActivity, useLibrary } from "./library";
 import { getLocale, setLocale, t } from "./i18n";
 import { SshFolder } from "./SshFolder";
@@ -28,6 +27,9 @@ import { Select } from "./ui/Select";
 import { Menu, MenuItem, MenuSeparator } from "./ui/Menu";
 import { reorderOver } from "./list-order";
 import { WindowedRows } from "./ShowMoreRows";
+
+// The sharing dialog loads when it is opened, not with the first paint.
+const ProjectShare = lazy(() => import("./ProjectShare").then((m) => ({ default: m.ProjectShare })));
 
 /** A dialog for a new code session or a new project. */
 function NewDialog({ kind, onClose }: { kind: "code" | "project"; onClose: () => void }) {
@@ -646,7 +648,7 @@ export function Sidebar({ hash, online, open: menuOpen, onLocale }: { hash: stri
           );
         })}
 
-        {sharing && <ProjectShare projectId={sharing.id} name={sharing.name} onClose={() => setSharing(null)} />}
+        {sharing && <Suspense fallback={null}><ProjectShare projectId={sharing.id} name={sharing.name} onClose={() => setSharing(null)} /></Suspense>}
         <div className="section-head">
           <span>{t("recents")}</span>
         </div>

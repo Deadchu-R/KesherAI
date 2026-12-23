@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Menu, MenuItem, MenuSeparator } from "./ui/Menu";
 import { useAppMenu } from "./AppMenu";
 import { categoryStyle } from "./category-hue";
-import { LeadBadge } from "./pages/LeadLive";
+import { LeadBadge } from "./LeadBadge";
 import { desktop } from "./library";
 import { api, appHome, disconnectComputer, isRemote } from "./api";
 import { getLocale, setLocale, t } from "./i18n";
