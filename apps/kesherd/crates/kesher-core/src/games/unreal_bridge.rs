@@ -78,7 +78,7 @@ fn items(v: Option<&Value>) -> &[Value] {
 }
 
 /// `new Date(ms).toISOString()` for years 1970 to 9999.
-fn iso(ms: f64) -> String {
+pub(crate) fn iso(ms: f64) -> String {
     let ms = ms.max(0.0) as u64;
     let (days, rest) = (ms / 86_400_000, ms % 86_400_000);
     // Civil date from days since 1970 (Howard Hinnant's algorithm).

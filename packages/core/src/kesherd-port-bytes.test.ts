@@ -1,13 +1,14 @@
 /** The identity check of the routes of bytes, events and Godot scenes moved to kesherd (design D6). */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import Fastify from "fastify";
 import { askKesherdBytes, askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
+import { fileRoutes } from "./routes/files.js";
 import { godotSceneRoutes } from "./routes/godot-scene.js";
 import { unitySceneRoutes } from "./routes/unity-scene.js";
 
@@ -78,6 +79,36 @@ async function setup(t: TestContext) {
   const left = async (url: string, headers: Record<string, string> = {}) => assert.equal(await askKesherdRoute(url, dir, options, headers), undefined, url);
   return { dir, app, same, sameBytes, left, target: options.target };
 }
+
+test("a chat's files: the list and a download equal the app's", { skip }, async (t) => {
+  const { dir, app, same, sameBytes, left, target } = await setup(t);
+  const root = join(dir, "chat folder");
+  await files(root, { "a.txt": "one", "sub/b \"q\" (1).md": "two", "sub/שלום.txt": "שלום", "node_modules/x.js": "x", "build/y": "y" });
+  await utimes(join(root, "a.txt"), 1_700_000_000.0009, 1_700_000_000.9996);
+  if (process.platform !== "win32") await symlink(join(dir, "up"), join(root, "link"));
+  await fileRoutes(app, { config: { kesherd: {} }, library: { summary: () => ({}) }, conversations: { workspaceOf: async () => root } } as never);
+  const folder = { "x-kesher-folder": root };
+  await same("/api/conversations/c/files", folder);
+  for (const path of ["a.txt", "sub/b \"q\" (1).md", "sub/שלום.txt"]) await sameBytes(`/api/conversations/c/files/download?path=${encodeURIComponent(path)}`, folder);
+  for (const path of ["", "sub", "../up", "/etc/hosts", "none"]) await left(`/api/conversations/c/files/download?path=${encodeURIComponent(path)}`, folder);
+  if (process.platform !== "win32") {
+    await writeFile(join(dir, "secret"), "s");
+    await symlink(join(dir, "secret"), join(root, "out.txt"));
+    await left("/api/conversations/c/files/download?path=out.txt", folder);
+  }
+  await left("/api/conversations/c/files");
+  await left("/api/conversations/c/files", { "x-kesher-folder": "relative" });
+  // The route with kesherd on answers as the route alone, through kesherd.
+  const on = Fastify();
+  t.after(() => on.close());
+  await fileRoutes(on, { config: { kesherd: { enabled: true } }, paths: { root: dir }, kesherd: { target: () => target }, library: { summary: () => ({}) }, conversations: { workspaceOf: async () => root } } as never);
+  const asked = t.mock.method(globalThis, "fetch");
+  for (const url of ["/api/conversations/c/files", "/api/conversations/c/files/download?path=a.txt"]) {
+    const [here, there] = [await app.inject({ url }), await on.inject({ url })];
+    assert.deepEqual([there.statusCode, there.body, there.headers["content-disposition"]], [200, here.body, here.headers["content-disposition"]], url);
+  }
+  assert.equal(asked.mock.callCount(), 2);
+});
 
 test("Godot: a scene and its files equal the app's", { skip }, async (t) => {
   const { dir, app, same, sameBytes, left } = await setup(t);

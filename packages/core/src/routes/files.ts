@@ -7,6 +7,7 @@ import { basename, extname, join, relative, sep } from "node:path";
 import { zipSync } from "../fflate-lazy.js";
 import { buildExecutableTool, csvRows, docxHtml, documentText, pptxSlides, resolveInWorkspace, xlsxSheets } from "@kesher/agent";
 import type { KesherServices } from "../services.js";
+import { askKesherdFor, kesherdSender, sendFromKesherd } from "../kesherd-port.js";
 import { ensureFfmpeg } from "../ffmpeg.js";
 import { paintModel, pictureTo3d } from "../chat-tools-media.js";
 import { cleanRunChoice } from "@kesher/shared";
@@ -67,6 +68,7 @@ async function listFiles(root: string): Promise<ConversationFile[]> {
  * @param s - Services.
  */
 export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
+  const fromKesherd = kesherdSender(s);
   let cutting = false;
   // Finding shot changes decodes the whole video, so one at a time too.
   let scanning = false;
@@ -79,6 +81,8 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
   app.get<{ Params: { id: string } }>("/api/conversations/:id/files", async (req, reply) => {
     const root = await folderOf(req.params.id);
     if (!root) return reply.code(404).send({ error: "Conversation not found" });
+    // kesherd walks the folder named here when it is on.
+    if (await sendFromKesherd((url) => askKesherdFor(url, s, { "x-kesher-folder": root }), req.url, reply)) return reply;
     return { folder: root, files: await listFiles(root) };
   });
 
@@ -401,6 +405,7 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
   app.get<{ Params: { id: string }; Querystring: { path?: string } }>("/api/conversations/:id/files/download", async (req, reply) => {
     const root = await folderOf(req.params.id);
     if (!root) return reply.code(404).send({ error: "Conversation not found" });
+    if (await fromKesherd(req.url, reply, { "x-kesher-folder": root })) return reply;
     let full: string;
     try {
       full = await resolveInWorkspace(root, req.query.path ?? "");
@@ -413,7 +418,7 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
     return reply
       .header("content-type", "application/octet-stream")
       .header("content-length", st.size)
-      .header("content-disposition", `attachment; filename="${name.replace(/"/g, "")}"; filename*=UTF-8''${encodeURIComponent(name)}`)
+      .header("content-disposition", `attachment; filename="${name.replace(/"/g, "").replace(/[^ -~]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(name)}`)
       .send(createReadStream(full));
   });
 
